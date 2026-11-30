@@ -9,7 +9,8 @@ import 'package:studio_model_install/studio_model_install.dart';
 /// `--pack realesrgan-x4plus@1.0.0` for the 4.50 official pin, or
 /// `--pack kokoro-82m@1.0.0` for the 4.52 official pin,
 /// `--pack cosyvoice2-0.5b@1.0.0` for the 4.54 official snapshot pin,
-/// or `--pack mobilesam-vit-t@1.0.0` for the 4.56 official pin.
+/// `--pack mobilesam-vit-t@1.0.0` for the 4.56 official pin, or
+/// `--pack sam2.1-hiera-tiny@1.0.0` for the 4.58 official pin.
 void main(List<String> args) async {
   String packId = packWhisperBase;
   var root = defaultStudioModelPackRoot;

@@ -544,7 +544,6 @@ final officialCosyvoice20p5bPin = OfficialModelPackPin(
   ],
 );
 
-
 /// Official ChaoningZhang/MobileSAM `vit_t` checkpoint
 /// `weights/mobile_sam.pt`, as named by s8o / s6b / s8u and published
 /// in the official GitHub repository
@@ -605,10 +604,76 @@ final officialMobilesamVitTPin = OfficialModelPackPin(
   ),
 );
 
+/// Official facebookresearch/sam2 SAM 2.1 Hiera Tiny checkpoint
+/// `sam2.1_hiera_tiny.pt`, as named by s8o / s6b / s10 and published
+/// by the official repository
+/// https://github.com/facebookresearch/sam2 through
+/// `checkpoints/download_ckpts.sh`. This is the official Apache-2.0
+/// SAM 2.1 Hiera Tiny weight, not the earlier SAM 2.0
+/// `sam2_hiera_tiny.pt` (072824), not SAM 2.1 small / base_plus /
+/// large, not SAM 3, not an unofficial or third-party
+/// ONNX/CoreML/quantized conversion, and not a BiRefNet or LaMa
+/// checkpoint.
+///
+/// URL, filename, and size were taken from the official
+/// `download_ckpts.sh` SAM 2.1 base URL (092824) and independently
+/// confirmed with a HEAD of the official public-files URL on
+/// 2026-11-30 (Asia/Shanghai) (`Content-Length: 156008466`). The
+/// official URL was introduced at sourceRevision
+/// `aa9b8722d0585b661ded4b3dff1bd103540554ae` (the SAM 2.1 Developer
+/// Suite commit) and is still present, unchanged, at official main
+/// `2b90b9f5ceec907a1c18123530e92e794ad901a4`. Production verify uses
+/// the full SHA-256 digest below, independently re-measured after
+/// install through `ModelPackInstaller`. The official
+/// facebook/sam2.1-hiera-tiny card lists the same digest; this pin
+/// uses the official public-files URL named by the upstream
+/// download script, not a third-party re-upload.
+final officialSam21HieraTinyPin = OfficialModelPackPin(
+  packId: packSam21HieraTiny,
+  version: '1.0.0',
+  payloadUrl: Uri.parse(
+    'https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_tiny.pt',
+  ),
+  filename: 'sam2.1_hiera_tiny.pt',
+  sizeBytes: 156008466,
+  digestSha256:
+      '7402e0d864fa82708a20fbd15bc84245c2f26dff0eb43a4b5b93452deb34be69',
+  payloadKind: 'torch-pth',
+  sourceRevisionNote:
+      'facebookresearch/sam2 official SAM 2.1 Hiera Tiny checkpoint '
+      'sam2.1_hiera_tiny.pt; sourceRevision '
+      'aa9b8722d0585b661ded4b3dff1bd103540554ae (the official SAM 2.1 '
+      'Developer Suite commit that added the 092824 URLs in '
+      'checkpoints/download_ckpts.sh). The same official URL is still '
+      'present at official main '
+      '2b90b9f5ceec907a1c18123530e92e794ad901a4, observed 2026-11-30 '
+      '(Asia/Shanghai). Official URL '
+      'https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_tiny.pt. '
+      'Size 156008466. This is not the SAM 2.0 checkpoint '
+      'sam2_hiera_tiny.pt from 072824. Apache-2.0 project LICENSE '
+      'evidence is recorded (official README: SAM 2 model checkpoints '
+      'are licensed under Apache 2.0). Demo Inter/Noto fonts under '
+      'SIL OFL are not part of this pack. SAM 3 uses a separate SAM '
+      'License and is not this pack. No Studio commercial grant is '
+      'recorded. This pack pin is the official upstream .pt, not an '
+      'ONNX or CoreML conversion and not a Linux SAM 2 runtime. '
+      'Install verifies the pinned upstream digest and does not '
+      'unpickle. Untrusted payloadKind pickle remains refused.',
+  licenseEvidence: ModelLicenseEvidence(
+    status: 'unknown',
+    licenseId: 'apache-2.0',
+    termsSha256:
+        'c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4',
+    evidenceUrl:
+        'https://raw.githubusercontent.com/facebookresearch/sam2/'
+        '2b90b9f5ceec907a1c18123530e92e794ad901a4/LICENSE',
+  ),
+);
+
 /// Official pins known in this increment: whisper-base@1.0.0 (4.45),
 /// demucs-htdemucs@1.0.0 (4.48), realesrgan-x4plus@1.0.0 (4.50),
-/// kokoro-82m@1.0.0 (4.52), cosyvoice2-0.5b@1.0.0 (4.54), and
-/// mobilesam-vit-t@1.0.0 (4.56).
+/// kokoro-82m@1.0.0 (4.52), cosyvoice2-0.5b@1.0.0 (4.54),
+/// mobilesam-vit-t@1.0.0 (4.56), and sam2.1-hiera-tiny@1.0.0 (4.58).
 final officialStudioPackPins = Map<String, OfficialModelPackPin>.unmodifiable({
   packWhisperBase: officialWhisperBasePin,
   packDemucsHtdemucs: officialDemucsHtdemucsPin,
@@ -616,4 +681,5 @@ final officialStudioPackPins = Map<String, OfficialModelPackPin>.unmodifiable({
   packKokoro82m: officialKokoro82mPin,
   packCosyvoice20p5b: officialCosyvoice20p5bPin,
   packMobilesamVitT: officialMobilesamVitTPin,
+  packSam21HieraTiny: officialSam21HieraTinyPin,
 });
