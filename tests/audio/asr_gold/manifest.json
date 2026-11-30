@@ -1,0 +1,51 @@
+{
+  "increment": "4.46",
+  "profile": "SMALL-AI",
+  "sampleRate": 16000,
+  "channels": 1,
+  "windowSeconds": 30,
+  "hopSeconds": 29,
+  "generatedAudioGitignored": true,
+  "generatedAudioDir": "artifacts/asr-v009",
+  "humanListeningScoresInvented": false,
+  "humanWordAlignmentOfNaturalSpeech": false,
+  "officialChineseCleanSpeechGoldAvailable": false,
+  "fixtures": [
+    {
+      "id": "clean_jfk",
+      "kind": "clean-speech",
+      "language": "en",
+      "source": "official whisper.cpp samples/jfk.wav",
+      "transcript": "And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country.",
+      "usedFor": ["cer", "wer"]
+    },
+    {
+      "id": "clean_load_en",
+      "kind": "clean-speech-load",
+      "language": "en",
+      "source": "28 concatenated official jfk.wav utterances with 300ms gaps (~5 minutes)",
+      "usedFor": ["cer", "wer", "rtf"]
+    },
+    {
+      "id": "word_ladder",
+      "kind": "constructed-truth-words",
+      "language": "en",
+      "source": "synthetic espeak-ng isolated English words with 400ms gaps",
+      "words": ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "north", "south", "east", "west", "open", "close"],
+      "usedFor": ["word-timestamp-median-error"]
+    },
+    {
+      "id": "silence_music_20",
+      "kind": "silence-and-music",
+      "source": "10 synthetic silence clips and 10 synthetic tone/music clips",
+      "usedFor": ["hallucination-not-auto-accepted"]
+    },
+    {
+      "id": "noise_jfk",
+      "kind": "noise-group",
+      "language": "en",
+      "source": "official jfk.wav mixed with synthetic white noise",
+      "usedFor": ["noise-group-separate-column"]
+    }
+  ]
+}

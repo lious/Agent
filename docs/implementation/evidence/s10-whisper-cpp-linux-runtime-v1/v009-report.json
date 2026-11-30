@@ -1,0 +1,385 @@
+{
+  "id": "V-009",
+  "status": "blocked",
+  "passed": false,
+  "remainingAcceptanceMet": false,
+  "remainingAcceptance": "净音CER/WER目标≤20%；已对齐词时码中位误差≤200ms；静音/音乐20段无直接自动接受的幻觉；噪声分组单列。",
+  "whyUnmet": [
+    "aligned word-timestamp median error exceeded 200ms (1238.0 ms)",
+    "no licensed or official Chinese clean-speech gold was available; espeak-ng Mandarin is not intelligible enough to serve as clean-speech gold, so base-multilingual remainingScope is unmet",
+    "human listening scores were not invented; human word-alignment of natural speech was not performed"
+  ],
+  "measured": {
+    "profile": "SMALL-AI-linux-cloud",
+    "host": "linux-cloud",
+    "whisperCppVersion": "1.9.6",
+    "whisperCppSourceRevision": "96ec4d9823e9d0211944172da35f9f29134af990",
+    "packId": "whisper-base@1.0.0",
+    "humanListeningScoresInvented": false,
+    "humanReviewPerformed": false,
+    "humanWordAlignmentOfNaturalSpeech": false,
+    "officialChineseCleanSpeechGoldAvailable": false,
+    "requestCloudAsrOpened": false,
+    "diarizationEnabled": false,
+    "paidApiOpened": false,
+    "weightsReDownloaded": false,
+    "windows": {
+      "seconds": 30,
+      "hopSeconds": 29,
+      "sampleRate": 16000,
+      "mels": 80
+    },
+    "packPath": "/workspace/studio-model-packs/whisper-base@1.0.0/versions/1.0.0/ggml-base.bin",
+    "packSha256": "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe",
+    "packSizeBytes": 147951465,
+    "cleanSpeechCer": 0.03291738382099828,
+    "cleanSpeechWer": 0.033279220779220776,
+    "wordTimestampMedianErrorMs": 1238.0,
+    "silenceMusicDirectlyAutoAccepted": 0,
+    "silenceMusicSegmentCount": 20,
+    "silenceMusicUnflagged": 0,
+    "noiseGroupReportedSeparately": true,
+    "groups": {
+      "clean_jfk": {
+        "source": "official whisper.cpp samples/jfk.wav (public speech)",
+        "hypothesis": "And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country.",
+        "reference": "And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country.",
+        "cer": 0.0,
+        "wer": 0.0,
+        "rtf": 0.04950066318203674,
+        "wallSeconds": 0.5445072950024041,
+        "audioSeconds": 11.0,
+        "kind": "speech",
+        "suspectedHallucination": false,
+        "mels": 80,
+        "multilingual": true,
+        "modelType": "base"
+      },
+      "clean_load_en": {
+        "source": "28 concatenated official jfk.wav utterances with 300ms gaps",
+        "hypothesis": "And so my fellow Americans ask not what your country can do for you Ask what you can do for your country And so my fellow Americans ask not What your country can do for you Ask what you can do for your country And so my fellow Americans ask not What your country can do for you can do for you, ask what you can do for your country. And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country. And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country and so my fellow Americans. Americans. Ask not what your country can do for you, ask what you can do for your country. And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country. And so my fellow Americans, ask not what your country can do for you, Watch out! ask what you can do for your country. And so my fellow Americans ask not what your country can do for you, ask what you can do for your country. And so my fellow Americans ask not what your country can do for you, ask what you can do for your country. And so my fellow Americans Ask! Ask not what your country can do for you Ask what you can do for your country and so my fellow Americans Ask not What your country can do for you Ask what you can do for your country and so my fellow Americans Ask not what your country can do for you ask what you can do for your country do for your country. And so my fellow Americans ask not what your country can do for you, ask what you can do for your country. And so my fellow Americans ask not what your country can do for you, ask what you can do for your country. And so my fellow Americans ask Not! Why? What your country can do for you, ask what you can do for your country. And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country. And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country. [BLANK_AUDIO] And so my fellow Americans ask not what your country can do for you, ask what you can do for your country. And so my fellow Americans ask not what your country can do for you, ask what you can do for your country. And so my fellow Americans ask not what your country can do for you, ask what your country can do for you, ask what your country can do for you. country can do for you, ask what you can do for your country. And so my fellow Americans ask not what your country can do for you, ask what you can do for your country. And so my fellow Americans ask not what your country can do for you, ask what you can do for your country. And so my fellow America. I ask not what your country can do for you, ask what you can do for your country. And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country. And so my fellow Americans, ask not what your country can do for you, ask not what your ask what you can do for your country. And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country. And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country.",
+        "reference": " And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country. And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country. And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country. And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country. And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country. And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country. And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country. And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country. And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country. And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country. And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country. And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country. And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country. And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country. And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country. And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country. And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country. And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country. And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country. And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country. And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country. And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country. And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country. And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country. And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country. And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country. And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country. And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country.",
+        "cer": 0.06583476764199656,
+        "wer": 0.06655844155844155,
+        "rtf": 0.027303547342605254,
+        "wallSeconds": 8.630651314997522,
+        "audioSeconds": 316.1,
+        "kind": "speech",
+        "suspectedHallucination": false,
+        "mels": 80,
+        "multilingual": true,
+        "modelType": "base"
+      },
+      "noise_jfk": {
+        "source": "official jfk.wav mixed with synthetic white noise",
+        "hypothesis": "And so my fellow America asked not what your country can do for you, asked what you can do for your country.",
+        "reference": "And so my fellow Americans, ask not what your country can do for you, ask what you can do for your country.",
+        "cer": 0.07228915662650602,
+        "wer": 0.13636363636363635,
+        "rtf": 0.054214285181925254,
+        "wallSeconds": 0.5963571370011778,
+        "audioSeconds": 11.0,
+        "kind": "speech",
+        "suspectedHallucination": false,
+        "mels": 80,
+        "multilingual": true,
+        "modelType": "base"
+      },
+      "rtf_jfk": {
+        "cold": 0.050308838091123936,
+        "hot": 0.05767758063633333,
+        "coldWallSeconds": 0.5533972190023633,
+        "hotWallSeconds": 0.6344533869996667,
+        "audioSeconds": 11.0
+      },
+      "word_ladder": {
+        "source": "synthetic espeak-ng isolated English words with 400ms gaps; timings by construction",
+        "hypothesis": "1 2 3 4 5 6 7 8 9 10 North South East West Open Close",
+        "reference": "one two three four five six seven eight nine ten north south east west open close",
+        "cer": 0.5909090909090909,
+        "wer": 0.625,
+        "alignedWordCount": 6,
+        "goldWordCount": 16,
+        "timestampErrorsMs": [
+          1275,
+          1322,
+          1312,
+          1201,
+          1181,
+          1156
+        ],
+        "timestampMedianErrorMs": 1238.0
+      },
+      "silence_music_20": {
+        "segmentCount": 20,
+        "silence": [
+          {
+            "autoAccepted": false,
+            "allSuspectedHallucination": true,
+            "inventedDialogueEmitted": false,
+            "kinds": [
+              "silence"
+            ],
+            "rawTexts": [
+              "[BLANK_AUDIO]"
+            ],
+            "maxNoSpeechProb": 0.931882,
+            "id": "silence-00"
+          },
+          {
+            "autoAccepted": false,
+            "allSuspectedHallucination": true,
+            "inventedDialogueEmitted": false,
+            "kinds": [
+              "silence"
+            ],
+            "rawTexts": [
+              "[BLANK_AUDIO]"
+            ],
+            "maxNoSpeechProb": 0.931882,
+            "id": "silence-01"
+          },
+          {
+            "autoAccepted": false,
+            "allSuspectedHallucination": true,
+            "inventedDialogueEmitted": false,
+            "kinds": [
+              "silence"
+            ],
+            "rawTexts": [
+              "[BLANK_AUDIO]"
+            ],
+            "maxNoSpeechProb": 0.931882,
+            "id": "silence-02"
+          },
+          {
+            "autoAccepted": false,
+            "allSuspectedHallucination": true,
+            "inventedDialogueEmitted": false,
+            "kinds": [
+              "silence"
+            ],
+            "rawTexts": [
+              "[BLANK_AUDIO]"
+            ],
+            "maxNoSpeechProb": 0.931882,
+            "id": "silence-03"
+          },
+          {
+            "autoAccepted": false,
+            "allSuspectedHallucination": true,
+            "inventedDialogueEmitted": false,
+            "kinds": [
+              "silence"
+            ],
+            "rawTexts": [
+              "[BLANK_AUDIO]"
+            ],
+            "maxNoSpeechProb": 0.931882,
+            "id": "silence-04"
+          },
+          {
+            "autoAccepted": false,
+            "allSuspectedHallucination": true,
+            "inventedDialogueEmitted": false,
+            "kinds": [
+              "silence"
+            ],
+            "rawTexts": [
+              "[BLANK_AUDIO]"
+            ],
+            "maxNoSpeechProb": 0.931882,
+            "id": "silence-05"
+          },
+          {
+            "autoAccepted": false,
+            "allSuspectedHallucination": true,
+            "inventedDialogueEmitted": false,
+            "kinds": [
+              "silence"
+            ],
+            "rawTexts": [
+              "[BLANK_AUDIO]"
+            ],
+            "maxNoSpeechProb": 0.931882,
+            "id": "silence-06"
+          },
+          {
+            "autoAccepted": false,
+            "allSuspectedHallucination": true,
+            "inventedDialogueEmitted": false,
+            "kinds": [
+              "silence"
+            ],
+            "rawTexts": [
+              "[BLANK_AUDIO]"
+            ],
+            "maxNoSpeechProb": 0.931882,
+            "id": "silence-07"
+          },
+          {
+            "autoAccepted": false,
+            "allSuspectedHallucination": true,
+            "inventedDialogueEmitted": false,
+            "kinds": [
+              "silence"
+            ],
+            "rawTexts": [
+              "[BLANK_AUDIO]"
+            ],
+            "maxNoSpeechProb": 0.931882,
+            "id": "silence-08"
+          },
+          {
+            "autoAccepted": false,
+            "allSuspectedHallucination": true,
+            "inventedDialogueEmitted": false,
+            "kinds": [
+              "silence"
+            ],
+            "rawTexts": [
+              "[BLANK_AUDIO]"
+            ],
+            "maxNoSpeechProb": 0.931882,
+            "id": "silence-09"
+          }
+        ],
+        "music": [
+          {
+            "autoAccepted": false,
+            "allSuspectedHallucination": true,
+            "inventedDialogueEmitted": false,
+            "kinds": [
+              "music"
+            ],
+            "rawTexts": [
+              ""
+            ],
+            "maxNoSpeechProb": 1,
+            "id": "music-00"
+          },
+          {
+            "autoAccepted": false,
+            "allSuspectedHallucination": true,
+            "inventedDialogueEmitted": false,
+            "kinds": [
+              "music"
+            ],
+            "rawTexts": [
+              ""
+            ],
+            "maxNoSpeechProb": 1,
+            "id": "music-01"
+          },
+          {
+            "autoAccepted": false,
+            "allSuspectedHallucination": true,
+            "inventedDialogueEmitted": false,
+            "kinds": [
+              "music"
+            ],
+            "rawTexts": [
+              ""
+            ],
+            "maxNoSpeechProb": 1,
+            "id": "music-02"
+          },
+          {
+            "autoAccepted": false,
+            "allSuspectedHallucination": true,
+            "inventedDialogueEmitted": false,
+            "kinds": [
+              "music"
+            ],
+            "rawTexts": [
+              ""
+            ],
+            "maxNoSpeechProb": 1,
+            "id": "music-03"
+          },
+          {
+            "autoAccepted": false,
+            "allSuspectedHallucination": true,
+            "inventedDialogueEmitted": false,
+            "kinds": [
+              "music"
+            ],
+            "rawTexts": [
+              ""
+            ],
+            "maxNoSpeechProb": 1,
+            "id": "music-04"
+          },
+          {
+            "autoAccepted": false,
+            "allSuspectedHallucination": true,
+            "inventedDialogueEmitted": false,
+            "kinds": [
+              "music"
+            ],
+            "rawTexts": [
+              "(crickets chirping)"
+            ],
+            "maxNoSpeechProb": 0.727014,
+            "id": "music-05"
+          },
+          {
+            "autoAccepted": false,
+            "allSuspectedHallucination": true,
+            "inventedDialogueEmitted": false,
+            "kinds": [
+              "music"
+            ],
+            "rawTexts": [
+              ""
+            ],
+            "maxNoSpeechProb": 1,
+            "id": "music-06"
+          },
+          {
+            "autoAccepted": false,
+            "allSuspectedHallucination": true,
+            "inventedDialogueEmitted": false,
+            "kinds": [
+              "music"
+            ],
+            "rawTexts": [
+              ""
+            ],
+            "maxNoSpeechProb": 1,
+            "id": "music-07"
+          },
+          {
+            "autoAccepted": false,
+            "allSuspectedHallucination": true,
+            "inventedDialogueEmitted": false,
+            "kinds": [
+              "music"
+            ],
+            "rawTexts": [
+              ""
+            ],
+            "maxNoSpeechProb": 1,
+            "id": "music-08"
+          },
+          {
+            "autoAccepted": false,
+            "allSuspectedHallucination": true,
+            "inventedDialogueEmitted": false,
+            "kinds": [
+              "music"
+            ],
+            "rawTexts": [
+              ""
+            ],
+            "maxNoSpeechProb": 1,
+            "id": "music-09"
+          }
+        ],
+        "directlyAutoAccepted": 0,
+        "notFlaggedSuspectedHallucination": 0,
+        "policy": "the run path never sets autoAccepted; silence/music windows are suspectedHallucination and CaptionProposal text is emptied"
+      }
+    }
+  }
+}

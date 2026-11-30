@@ -14,3 +14,6 @@ ggml-*.bin
 *.ckpt
 *.safetensors
 *.pt
+
+# Generated ASR gold audio (manifests stay).
+tests/audio/asr_gold/generated/

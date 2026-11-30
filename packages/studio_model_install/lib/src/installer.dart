@@ -66,6 +66,10 @@ final class ModelPackInstaller {
 
   String? installedVersion(String packId) => store.installedVersion(packId);
 
+  /// Filesystem path of an installed payload, or null if missing.
+  String? installedPath(String packId, {String? version}) =>
+      store.installedPath(packId, version: version);
+
   /// Pack ids from [required] that are not yet installed, in declaration
   /// order. Incomplete staging or an isolated failed pack is missing.
   List<String> missingPackIds(Iterable<String> required) => [
