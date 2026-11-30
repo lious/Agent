@@ -1,0 +1,4 @@
+00:00 +0: loading packages/studio_unknown_default_probe/test/license/s1a_unknown_default_test.dart
+00:00 +0: packages/studio_unknown_default_probe/test/license/s1a_unknown_default_test.dart: territory must be present, unknown revenue must not be 0, and unknown competes must not be false
+00:00 +1: packages/studio_unknown_default_probe/test/license/s1a_unknown_default_test.dart: ROLE_NOT_TRUSTED_CONFIG, RestrictionDisclosureAdmission, CommercialUseContext, and paid APIs stay closed
+00:00 +2: All tests passed!

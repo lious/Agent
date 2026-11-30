@@ -115,6 +115,7 @@
     "packages/studio_publisher_responsibility_probe",
     "packages/studio_distribution_compatibility_probe",
     "packages/studio_shared_obligation_probe",
+    "packages/studio_unknown_default_probe",
     "packages/studio_graphics_3d",
     "packages/studio_color_effects"
   ],

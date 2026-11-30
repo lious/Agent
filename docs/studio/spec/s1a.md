@@ -23,6 +23,8 @@
 
 [I-013 shared obligation DEV API v1](s1a-shared-obligation-v1.md) officializes the already-planned s1a 「共同义务」 leftover 「代码、权重、VAE、tokenizer、phonemizer、声库、训练数据和参考素材逐项SBOM/权利核验；保许可证/NOTICE/修改说明/归因/AUP」: each itemized component is admitted only when rights verification was declared and public license text, NOTICE, modification notice, attribution, and AUP were retained, and retaining those public artifacts is not storing a private contract body. Increment 4.17 is a DEV-PURE admission slice: it does not officialize Increment 3.35 `UPSTREAM_CONDITIONS_WASHED` or the Increment 4.08 package-public-license-info contract, does not invent a packing runtime or a secret-store, and does not re-qualify Increment 3.41 OutputAssuranceAdmission, Increment 4.16 DistributionCompatibilityAdmission, Increment 4.11, Increment 4.15, Increment 4.13, Increment 4.14, or I-033 「不代表许可grant」.
 
+[I-013 unknown default DEV API v1](s1a-unknown-default-v1.md) officializes the already-planned s1a comment leftover 「地域不能为空；…未知不能当0；competes未知不能当false」: territory must not be empty, unknown revenue must not be treated as 0, and unknown competition must not be treated as false. Increment 4.18 is a DEV-PURE admission slice: it does not officialize 「可信AppProfile商业角色不可被LLM/外部Skill/“个人模式”降级」 (already complete under Increment 3.35 `ROLE_NOT_TRUSTED_CONFIG` / `PERSONAL_EXEMPTION_SELF_SELECTED`), does not invent a `CommercialUseContext` evaluator or affiliate revenue aggregation, and does not re-qualify Increment 4.14 RestrictionDisclosureAdmission, Increment 4.17 SharedObligationAdmission, Increment 4.16, Increment 4.11, Increment 4.15, Increment 4.13, or I-033 「不代表许可grant」.
+
 ```text
 // contracts/commercial_use_v1.dart；harness/license_compliance_gate.dart
 CommercialUseContext {
