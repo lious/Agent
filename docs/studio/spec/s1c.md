@@ -16,6 +16,8 @@
 
 [I-013 old App policy support DEV API v1](s1c-old-app-policy-v1.md) officializes the already-planned s1c 「审批/多App」 leftover 「未实现策略的旧App标不支持，不能伪称当前App已执行」: an old App that has not implemented the policy must be marked unsupported, and the current App must not be claimed to have already executed there. Increment 4.28 is a DEV-PURE admission slice: it does not officialize Increment 4.10 `CrossAppRecheckAdmission` (crossing apps must recheck the target subject, region, and operation), does not invent an App Group runtime, a secret-store, or a billing runtime, and does not re-qualify Increment 4.27 UnknownOutputBanAdmission, Increment 4.26 PolicyRebaseAdmission, I-001 session isolation, Increment 3.32, I-033 「不代表许可grant」, or Increment 4.16.
 
+[I-013 user asset sharing DEV API v1](s1c-user-asset-sharing-v1.md) officializes the already-planned s1c 「归档/资产」 leftover 「用户源素材/肖像/voice不因本策略获共享权」: the 1C policy does not grant sharing rights over user source materials, portraits, or voice. Increment 4.29 is a DEV-PURE admission slice: it does not officialize 「不以缺证据另名硬阻断」 or 「不因缺许可资料退回block」 (already complete under the 1C `allow_with_warning` default / ADR 0001 and Increment 3.32), does not reopen ADR 0229 packing / session / omitted-history, and does not re-qualify Increment 4.28 OldAppPolicyAdmission, I-033 「费用/上传/肖像同意不能被许可warning豁免」, I-053 `WARNING_DOES_NOT_EXEMPT`, Increment 3.32, I-010, or I-033 「不代表许可grant」.
+
 ```text
 // harness/license_fact_assessor.dart + project_execution_policy.dart
 facts = LicenseComplianceGate.assessFacts(ctx); // 每个组件/操作真实事实，不签发不存在的grant

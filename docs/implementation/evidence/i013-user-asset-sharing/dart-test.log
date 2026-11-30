@@ -1,0 +1,4 @@
+00:00 +0: loading packages/studio_user_asset_sharing_probe/test/license/s1c_user_asset_sharing_test.dart
+00:00 +0: packages/studio_user_asset_sharing_probe/test/license/s1c_user_asset_sharing_test.dart: the 1C policy does not grant sharing rights over user source materials, portraits, or voice
+00:00 +1: packages/studio_user_asset_sharing_probe/test/license/s1c_user_asset_sharing_test.dart: allow_with_warning default, I-033 consent exemption, ADR 0229 packing, and typography stay closed
+00:00 +2: All tests passed!
