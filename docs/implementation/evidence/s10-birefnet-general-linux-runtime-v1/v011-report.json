@@ -1,0 +1,70 @@
+{
+  "increment": "4.61",
+  "profile": "SMALL-AI-linux-cloud",
+  "timezone": "Asia/Shanghai",
+  "host": "linux-cloud",
+  "v011RemainingAcceptance": "可见对象mask IoU中位目标≥0.85；人工锁区像素变化=0；填充审片中位≥3.5/5；所有处理网络调用=0。",
+  "v011RemainingAcceptanceMet": false,
+  "v011Passed": false,
+  "v011RemainsBlocked": true,
+  "i043RemainsPartial": true,
+  "i043RemainingAcceptanceUnchanged": true,
+  "iouMedianInvented": false,
+  "iouMedianMeasured": false,
+  "fillReviewMedianInvented": false,
+  "fillReviewMedianMeasured": false,
+  "constructedFixtureIou": 1.0,
+  "constructedFixtureIouIsOfficialMedian": false,
+  "constructedFixtureIsOfficialGold": false,
+  "lockedRegionPixelChange": 0,
+  "lockedRegionChangedPixels": 0,
+  "lockedPixels": 2304,
+  "lockedRegionMet": true,
+  "offlineNetworkRequestCount": 0,
+  "nonsquareNetworkRequestCount": 0,
+  "offlineNetworkMet": true,
+  "officialResizeAppliedSquare": true,
+  "officialInterpolateBackAppliedSquare": true,
+  "officialResizeAppliedNonsquare": true,
+  "officialInterpolateBackAppliedNonsquare": true,
+  "squareInputSize": [
+    1024,
+    1024
+  ],
+  "squareOriginalSize": [
+    256,
+    256
+  ],
+  "nonsquareInputSize": [
+    1024,
+    1024
+  ],
+  "nonsquareOriginalSize": [
+    320,
+    200
+  ],
+  "originalOverwritten": false,
+  "backend": "cpu",
+  "sourceRevision": "847fd9c325820b8b1649306d9f5afe0daf937f39",
+  "packDigestSha256": "9ab37426bf4de0567af6b5d21b16151357149139362e6e8992021b8ce356a154",
+  "payloadKind": "safetensors",
+  "trustRemoteCodeUsed": false,
+  "fromPretrainedUsed": false,
+  "refineForegroundUsed": false,
+  "officialOnnxUsedAsRunPath": false,
+  "cudaUsed": false,
+  "coremlUsed": false,
+  "mobileReadyClaimed": false,
+  "binaryMaskTreatedAsMatting": false,
+  "backgroundFilled": false,
+  "runnerCode": "OK",
+  "nonsquareRunnerCode": "OK",
+  "wallSeconds": 29.19076681137085,
+  "notes": [
+    "A constructed-fixture IoU on a synthetic red ellipse is a technical smoke test only. It is not a visible-object mask IoU median and is not official gold.",
+    "Official inference resizes to 1024x1024 and interpolates the official sigmoid probability back to the original size. This is official resize, not MobileSAM letterbox padding.",
+    "Official refine_foreground estimates an RGB foreground and is not this run path.",
+    "trust_remote_code and transformers from_pretrained were not used.",
+    "Locked-region pixel change was measured on a constructed lock fixture after official prediction; locked tiles of the base matte stayed unchanged."
+  ]
+}
