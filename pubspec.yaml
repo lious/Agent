@@ -124,6 +124,7 @@
     "packages/studio_personal_exception_scope_probe",
     "packages/studio_api_license_scope_probe",
     "packages/studio_policy_rebase_probe",
+    "packages/studio_unknown_output_ban_probe",
     "packages/studio_graphics_3d",
     "packages/studio_color_effects"
   ],

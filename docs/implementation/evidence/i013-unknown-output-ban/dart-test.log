@@ -1,0 +1,4 @@
+00:00 +0: loading packages/studio_unknown_output_ban_probe/test/license/s1b_unknown_output_ban_test.dart
+00:00 +0: packages/studio_unknown_output_ban_probe/test/license/s1b_unknown_output_ban_test.dart: an unclosed license chain does not ban all outputs as commercially forbidden
+00:00 +1: packages/studio_unknown_output_ban_probe/test/license/s1b_unknown_output_ban_test.dart: WARNING_DOES_NOT_EXEMPT, 不代表许可grant, OutputAssuranceAdmission, and paid APIs stay closed
+00:00 +2: All tests passed!
