@@ -1,0 +1,5 @@
+Analyzing studio_assets...
+
+   info - lib/craft/signed_import/importer.dart:232:8 - Use an initializing formal to assign a parameter to a field. Try using an initializing formal ('this._shelf') to initialize the field. - prefer_initializing_formals
+
+1 issue found.

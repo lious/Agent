@@ -337,3 +337,12 @@ The `retrieve(query)` leftover in [s8f.md](s8f.md) is now bound by
 as a DEV recall over the official SkillShelf. Acknowledgment still installs
 nothing. This is not production FTS/RAG, does not create an FTS5 index, and
 does not rewrite frozen I-036 `fts5Enabled==false` assertions.
+
+### Increment 3.71 — DEV shelf load by contentHash (t158u / t155u)
+
+The s8f.md sentence that a deterministic compiler loads full whitelisted
+steps by contentHash is now bound by
+[signed import load v1](s8f-signed-import-load-v1.md) and ADR 0270.
+Acknowledgment still installs nothing and is not execution approval.
+This is not project application, production FTS/RAG, or production
+installation.

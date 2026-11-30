@@ -13,6 +13,7 @@ import '../skill_privilege.dart';
 import 'film_schema.dart';
 import 'schema_check.dart';
 import 'backend.dart';
+import 'load.dart';
 import 'retrieve.dart';
 import 'shelf.dart';
 import 'strict_json.dart';
@@ -717,6 +718,51 @@ final class FilmSkillRepository {
       ranked.add((score, hit));
     }
     return boundRetrieveHits(ranked);
+  }
+
+  /// Deterministic load of admitted FilmCraft steps by installed
+  /// contentHash. This is not execute, project apply, or FTS/RAG.
+  SkillLoadedSteps loadWhitelistedSteps(String contentHash) {
+    if (!isHash(contentHash)) importFailure('HASH', 'contentHash');
+    final shelf = _shelf;
+    if (shelf == null) importFailure('INSTALL_REFUSED', 'shelf');
+    final record = shelf.findByContentHash(contentHash);
+    if (record == null) importFailure('INSTALL_REFUSED', 'contentHash');
+    final app = _snapshot();
+    if (app.namespace['appId'] != record.namespace['appId'] ||
+        app.namespace['tenantId'] != record.namespace['tenantId'] ||
+        app.namespace['workspaceId'] != record.namespace['workspaceId']) {
+      importFailure('SCOPE', 'namespace');
+    }
+    final bytes = shelf.envelopeBytes(record.installId);
+    if (bytes == null) importFailure('HASH', 'envelope');
+    SkillLoadedSteps? loaded;
+    try {
+      loaded = decodeInstalledSteps(record, bytes);
+    } on StudioException catch (error) {
+      if (error.code == skillPlanInvalid ||
+          error.code == 'UNSUPPORTED_EDIT_TECHNIQUE' ||
+          error.code == skillToolNotAllowed) {
+        rethrow;
+      }
+      importFailure('HASH', 'contentHash');
+    }
+    if (loaded == null) importFailure('HASH', 'contentHash');
+    final missing = loaded.requiredTools.where(
+      (tool) => !app.allowedTools.contains(tool),
+    );
+    if (missing.isNotEmpty) {
+      throw StudioException(skillToolNotAllowed, missing.first);
+    }
+    for (final step in loaded.steps) {
+      if (!admittedFilmCraftTools.contains(step.toolId)) {
+        throw StudioException('UNSUPPORTED_EDIT_TECHNIQUE', step.toolId);
+      }
+    }
+    if (loaded.steps.length > 16 || loadedStepsHaveCycle(loaded.steps)) {
+      throw const StudioException(skillPlanInvalid, 'steps');
+    }
+    return loaded;
   }
 
   void _safety(Map<String, dynamic> film) {

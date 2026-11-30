@@ -431,3 +431,16 @@ are not rewritten. fullA6AcceptanceComplete remains true only in the 3.66
 contract. I-037 remains partial. The original remainingScope sentence
 「签名包导入与 FTS 召回仍未打开」 is kept. No original remainingAcceptance
 wording is changed.
+
+## Increment 3.71 — DEV shelf load by contentHash (t158u)
+
+The [load v1](s8f-signed-import-load-v1.md) supplement and ADR 0270
+officialize a DEV SkillShelf load of admitted FilmCraft steps by
+installed contentHash. Acknowledgment still installs nothing and grants
+no execution authority. This increment does not apply a CraftProposal,
+claim production FTS/RAG, production installation, production publisher
+roots, or cross-namespace ShareGrant. Frozen I-036 `fts5Enabled==false`
+assertions are not rewritten. fullA6AcceptanceComplete remains true only
+in the 3.66 contract. I-037 remains partial. The original remainingScope
+sentence 「签名包导入与 FTS 召回仍未打开」 is kept. No original
+remainingAcceptance wording is changed.

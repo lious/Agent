@@ -138,7 +138,7 @@ List<String> _strings(Object? raw, int maxItems, int maxLen) {
 }
 
 /// Re-reads already-installed envelope bytes. Hash/parse failure returns null.
-SkillKnowledgeHit? decodeInstalledKnowledge(
+Map<String, dynamic>? decodeInstalledFilm(
   SkillShelfRecord record,
   Uint8List bytes,
 ) {
@@ -163,12 +163,24 @@ SkillKnowledgeHit? decodeInstalledKnowledge(
     );
     final film = object(strictJson(filmBytes, 1048576));
     requireThat(
-      film['id'] == record.skillId &&
-          film['version'] == record.version &&
-          film['title'] is String,
+      film['id'] == record.skillId && film['version'] == record.version,
       'SCHEMA',
       'identity',
     );
+    return film;
+  } on StudioException {
+    return null;
+  }
+}
+
+SkillKnowledgeHit? decodeInstalledKnowledge(
+  SkillShelfRecord record,
+  Uint8List bytes,
+) {
+  final film = decodeInstalledFilm(record, bytes);
+  if (film == null) return null;
+  try {
+    requireThat(film['title'] is String, 'SCHEMA', 'identity');
     return SkillKnowledgeHit(
       skillId: film['id'] as String,
       version: film['version'] as String,
