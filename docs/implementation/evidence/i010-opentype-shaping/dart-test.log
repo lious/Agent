@@ -1,0 +1,17 @@
+00:00 +0: loading packages/studio_text_shaper/test/text/shaping/i010_opentype_shaping_test.dart
+00:00 +0: (setUpAll)
+00:00 +0: FreeType, HarfBuzz, and FriBidi are the recorded Linux engine
+00:00 +1: GSUB liga executes: fi becomes a single ligature glyph
+00:00 +2: GPOS kern and mark lookups execute, not only report tables
+00:00 +3: bidirectional reordering is executed for mixed Latin and Hebrew
+00:00 +4: same inputs and engine produce a stable v2 glyphRunHash
+00:00 +5: explicit fontRef or hash is required; a system default is refused
+00:00 +6: a missing glyph takes a licensed fallback and is reported
+00:00 +7: captions still dodge safeArea; crop and burn-in stay closed
+00:00 +8: preview and export share TextNode; FFmpeg drawtext is refused
+00:00 +9: color-font tables are reported as COLR, sbix, CBDT, or SVG only
+00:00 +10: CPU SDF stays sharper at a larger size than a bitmap upscale
+00:00 +11: CPU stroke, blur, and shadow are composed from the same SDF
+00:00 +12: GPU SDF on Linux EGL/llvmpipe agrees with the CPU reference within tolerance
+00:00 +13: (tearDownAll)
+00:00 +13: All tests passed!

@@ -8,6 +8,7 @@
   "resolution": "workspace",
   "dependencies": {
     "crypto": "^3.0.8",
+    "ffi": "^2.1.4",
     "studio_contracts": {
       "path": "../studio_contracts"
     }

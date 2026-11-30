@@ -1,0 +1,39 @@
+{
+  "increment": "C.5",
+  "title": "Official I-010 FreeType/HarfBuzz OpenType shaping and SDF path",
+  "baseCommit": "3700e257e9c14196654f0881d860d23673331506",
+  "aggregateSha256": "53212fb2b0b2074314f4ef9c4c781ab50d12fd187c57f10777d99b9493c498ae",
+  "aggregateCanonical": "sha256 of sorted \"digest  path\\n\" lines of sourceSha256",
+  "newThisIncrement": {
+    "studio_text_shaper": 13,
+    "total": 13
+  },
+  "selected": {
+    "studio_text_shaper": {
+      "passed": 13,
+      "failed": 0,
+      "skipped": 0,
+      "newInThisIncrement": 13
+    },
+    "total": {
+      "passed": 13,
+      "failed": 0,
+      "skipped": 0
+    }
+  },
+  "support": {
+    "analyzer": 0,
+    "legacyAndKill": "notRe-run for this OpenType/SDF slice",
+    "gpuRenderer": "Mesa llvmpipe (LLVM 19.1.7, 256 bits)",
+    "engineId": "freetype/2.13.3 harfbuzz/10.2.0 fribidi/1.0.16"
+  },
+  "bounds": [
+    "packages/studio_text_shaper plus native/studio_text_shaper dynamically link system FreeType, HarfBuzz, and FriBidi. GSUB/GPOS, ligatures, marks, and bidirectional reordering are executed. glyphRunHash uses studio.glyphRun.v2 and includes the recorded engine versions. Preview and export still share TextNode(cueId, glyphRunHash). FFmpeg drawtext is refused.",
+    "Determinism is claimed only for the same text, style, font bytes, script/language/direction, and the same recorded engine versions. It is not a claim of bit-identical GPU raster across devices, lossless arbitrary ASS effects, or real-device acceptance.",
+    "CPU SDF/MSDF is the official reference for sharp glyphs at arbitrary sizes, plus stroke, blur, and shadow. The GLES2 path was exercised on Mesa llvmpipe. Color-font tables remain reported as COLR, sbix, CBDT, or SVG only and are not drawn. Web keeps the Dart contract; the native engine is Linux in this slice.",
+    "Increment C.4 / 2.94 / 2.95 frozen tests and evidence hashes are not rewritten. C.1-C.3, markers, and I-036 2.04 / 2.08 / 2.13 evidence are not rewritten. Source-interval crop and MP4/preview burn-in stay closed. tools/acceptance/run_task.py routing is unchanged.",
+    "I-005 and I-010 stay partial. fullTaskComplete stays false. This identifier continues the I-010 C.x series and does not occupy a published mainline 2.xx or 4.xx number. s7b is only a candidate and is not cited as landed license evidence."
+  ],
+  "asOf": "2026-11-30T15:05:00+08:00",
+  "timezone": "Asia/Shanghai"
+}
