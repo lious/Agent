@@ -1,0 +1,4 @@
+00:00 +0: loading packages/studio_operation_implication_probe/test/license/s1a_operation_implication_test.dart
+00:00 +0: packages/studio_operation_implication_probe/test/license/s1a_operation_implication_test.dart: admitting C, A, or O does not imply H, D, self-hosting, or a reverse weight-run grant
+00:00 +1: packages/studio_operation_implication_probe/test/license/s1a_operation_implication_test.dart: FONT_REDISTRIBUTION_FACT, LicenseExecutionAdmission, CrossAppRecheckAdmission, and paid APIs stay closed
+00:00 +2: All tests passed!

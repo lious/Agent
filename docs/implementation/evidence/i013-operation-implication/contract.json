@@ -1,0 +1,18 @@
+{
+  "increment": "4.11",
+  "base": "62b0f60aa08d5a0fc9f928d03fc3f919935a5da7",
+  "implementationSliceLanded": true,
+  "admissionOnly": true,
+  "i013MarkedComplete": false,
+  "commercialRedistributionOfficialized": false,
+  "legallySelfContainedOfficialized": false,
+  "paidApiCalled": false,
+  "userVersion": 9,
+  "inversePatchKind": "restoreSnapshot",
+  "unchangedSha256": {
+    "packages/studio_license_provenance_probe/lib/license_provenance_admission.dart": "4878c655e72d4e5be67fbbac2b915ee07072b4d6c9fdbf292ce287dacc706964",
+    "packages/studio_license_execution_probe/lib/license_execution_admission.dart": "a66f3b1dab389dbfefd7e512053fe5be7203baba4960bb14f1eb9a241673bb7e",
+    "packages/studio_document/lib/resource_closure.dart": "a830c4f6135da7ef7302868f52a54d2f94f967137cb44f0fb696cee91a5271dc",
+    "packages/studio_cross_app_recheck_probe/lib/cross_app_recheck_admission.dart": "f3a3641fcab0c5645184f34ae02cb2f9fa224e27155b77485671050798b278e7"
+  }
+}

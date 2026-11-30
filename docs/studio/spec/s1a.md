@@ -11,6 +11,8 @@
 
 [I-001 cross-App subject/region/operation recheck DEV API v1](s1a-cross-app-recheck-v1.md) officializes the already-planned s1a 「跨App按目标主体/地区/操作重检」 rule: a cross-App path is admitted only when the target subject, region, and operation were rechecked. Increment 4.10 is a DEV-PURE admission slice: it does not officialize 「未选择收集或物理缺失的权重列引用/缺失清单」 (already complete under `MODELS_REFERENCED_NOT_DOWNLOADED` and Increment 2.50), does not officialize 「商业再分发许可缺口按1C仅提示」, and does not re-qualify Increment 3.35 LicenseProvenanceAdmission, Increment 3.13 SharedLibraryAdmission, `workspace_test.dart` isolation, or I-001 「两App同asset字节但session不可互读」.
 
+[I-013 C/A/O operation implication DEV API v1](s1a-operation-implication-v1.md) officializes the already-planned s1a 「操作」 leftover 「C允许不推出H/D，A不推出自托管，O不反向授权违规运行权重」: admitting C does not imply H or D, admitting A does not imply self-hosting, and admitting O does not reverse-authorize a disallowed weight run. Increment 4.11 is a DEV-PURE admission slice: it does not officialize 「商业再分发许可缺口按1C仅提示，不剔除用户选定收集的字节」 (already complete under `FONT_REDISTRIBUTION_FACT`, Increment 3.32 LicenseExecutionAdmission, and s5d 「再分发/执行许可分开」), does not officialize 「禁止标合法自包含」, and does not re-qualify Increment 3.35 LicenseProvenanceAdmission, Increment 4.10 CrossAppRecheckAdmission, or I-001 「两App同asset字节但session不可互读」.
+
 ```text
 // contracts/commercial_use_v1.dart；harness/license_compliance_gate.dart
 CommercialUseContext {
