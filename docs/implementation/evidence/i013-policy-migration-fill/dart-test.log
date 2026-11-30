@@ -1,0 +1,4 @@
+00:00 +0: loading packages/studio_policy_migration_fill_probe/test/license/s1c_policy_migration_fill_test.dart
+00:00 +0: packages/studio_policy_migration_fill_probe/test/license/s1c_policy_migration_fill_test.dart: a missing old policy record must be explicitly filled with allow_with_warning on migration
+00:00 +1: packages/studio_policy_migration_fill_probe/test/license/s1c_policy_migration_fill_test.dart: risk-product wrap, 1C no-block, PolicyRebaseReceipt, C.5 typography, and FoundationApp stay closed
+00:00 +2: All tests passed!
