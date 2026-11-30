@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+PYTHON="${STUDIO_KOKORO_PYTHON:-/workspace/toolchains/kokoro-runtime/bin/python}"
+SCRIPT="${STUDIO_KOKORO_RUN_SCRIPT:-}"
+if [ -z "$SCRIPT" ]; then
+  SCRIPT="$(cd "$(dirname "$0")" && pwd)/studio_kokoro_run.py"
+fi
+if [ ! -x "$PYTHON" ]; then
+  echo "MODEL_ABI_UNVERIFIED: official kokoro runtime python is missing at $PYTHON" >&2
+  exit 2
+fi
+if [ ! -f "$SCRIPT" ]; then
+  echo "MODEL_ABI_UNVERIFIED: official studio_kokoro_run.py is missing at $SCRIPT" >&2
+  exit 2
+fi
+exec "$PYTHON" "$SCRIPT" "$@"
