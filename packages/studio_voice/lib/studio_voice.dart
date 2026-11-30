@@ -9,3 +9,4 @@ export 'voice_store.dart';
 export 'advanced_voice.dart';
 export 'voice_profile_display.dart';
 export 'kokoro_linux_runtime.dart';
+export 'cosyvoice_linux_runtime.dart';

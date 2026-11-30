@@ -55,3 +55,11 @@ PATH=/workspace/toolchains/flutter/bin:$PATH \
   --pack cosyvoice2-0.5b@1.0.0 \
   --root /workspace/studio-model-packs
 ```
+
+Increment 4.55 officializes the already-planned s8s Linux CosyVoice2
+run path for that already-installed pack. It does not re-download the
+snapshot. See `tools/spikes/cosyvoice/` and
+`docs/studio/spec/s10-cosyvoice2-0.5b-linux-runtime-v1.md`. This is
+not V-015 qualification, not CosyVoice-ttsfrd, and not a new
+CosyVoice3 / OpenVoiceV2 pack id.
+

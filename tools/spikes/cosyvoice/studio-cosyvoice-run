@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+PYTHON="${STUDIO_COSYVOICE_PYTHON:-/workspace/toolchains/cosyvoice-runtime/bin/python}"
+SCRIPT="${STUDIO_COSYVOICE_RUN_SCRIPT:-}"
+if [ -z "$SCRIPT" ]; then
+  SCRIPT="$(cd "$(dirname "$0")" && pwd)/studio_cosyvoice_run.py"
+fi
+if [ ! -x "$PYTHON" ]; then
+  echo "MODEL_ABI_UNVERIFIED: official cosyvoice runtime python is missing at $PYTHON" >&2
+  exit 2
+fi
+if [ ! -f "$SCRIPT" ]; then
+  echo "MODEL_ABI_UNVERIFIED: official studio_cosyvoice_run.py is missing at $SCRIPT" >&2
+  exit 2
+fi
+exec "$PYTHON" "$SCRIPT" "$@"
