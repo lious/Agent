@@ -17,6 +17,8 @@
 
 [I-013 known restriction disclosure DEV API v1](s1a-restriction-disclosure-v1.md) officializes the already-planned s1a 「状态」 leftover 「已知非商用、地域、营收、竞争限制如实展示」: known non-commercial, territory, revenue, and competition restrictions must be disclosed as-is and must not be hidden or rewritten as allowed. Increment 4.14 is a DEV-PURE admission slice: it does not officialize 「不伪造grant」 (already complete under I-033 「不代表许可grant」 and Increment 3.78 `assessModelPackLicense`), and does not re-qualify Increment 4.13 SubjectClassificationAdmission, Increment 3.35 LicenseProvenanceAdmission, Increment 4.11 OperationImplicationAdmission, or Increment 4.12 LegalSelfContainedAdmission.
 
+[I-013 publisher responsibility DEV API v1](s1a-publisher-responsibility-v1.md) officializes the already-planned s1a 「分发/API」 leftover 「用户主动下载不自动免除发行方责任」: a user-initiated download does not automatically exempt the publisher from distribution responsibility. Increment 4.15 is a DEV-PURE admission slice: it does not re-qualify Increment 4.11 OperationImplicationAdmission, Increment 4.13 SubjectClassificationAdmission, Increment 4.14 RestrictionDisclosureAdmission, or I-033 「不代表许可grant」, and does not officialize 「不因有API就推断获得自托管权利」 or App Store term checks.
+
 ```text
 // contracts/commercial_use_v1.dart；harness/license_compliance_gate.dart
 CommercialUseContext {

@@ -1,0 +1,4 @@
+00:00 +0: loading packages/studio_publisher_responsibility_probe/test/license/s1a_publisher_responsibility_test.dart
+00:00 +0: packages/studio_publisher_responsibility_probe/test/license/s1a_publisher_responsibility_test.dart: a user-initiated download does not automatically exempt the publisher
+00:00 +1: packages/studio_publisher_responsibility_probe/test/license/s1a_publisher_responsibility_test.dart: OperationImplicationAdmission, SubjectClassificationAdmission, RestrictionDisclosureAdmission, I-033 grant, and paid APIs stay closed
+00:00 +2: All tests passed!

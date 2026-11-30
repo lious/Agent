@@ -112,6 +112,7 @@
     "packages/studio_legal_self_contained_probe",
     "packages/studio_subject_classification_probe",
     "packages/studio_restriction_disclosure_probe",
+    "packages/studio_publisher_responsibility_probe",
     "packages/studio_graphics_3d",
     "packages/studio_color_effects"
   ],
