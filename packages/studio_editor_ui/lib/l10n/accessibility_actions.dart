@@ -75,6 +75,9 @@ const _catalog = <String, Map<String, String>>{
     'action.toggleTrackLock': 'Toggle track lock',
     'action.moveLayerUp': 'Move layer up',
     'action.numericTransform': 'Transform {axis} {value}',
+    'action.nudgeSample': 'Nudge one audio sample',
+    'action.moveLayerDown': 'Move layer down',
+    'action.trimEdge': 'Trim edge',
     'workbench.error': 'Error {code}',
   },
   localeZhHans: {
@@ -92,6 +95,9 @@ const _catalog = <String, Map<String, String>>{
     'action.toggleTrackLock': '切换轨道锁定',
     'action.moveLayerUp': '上移图层',
     'action.numericTransform': '变换 {axis} {value}',
+    'action.nudgeSample': '前移或后移一个音频样本',
+    'action.moveLayerDown': '下移图层',
+    'action.trimEdge': '修边',
     'workbench.error': '错误 {code}',
   },
   // RTL fixture only. Not a marketed language pack.
@@ -110,6 +116,9 @@ const _catalog = <String, Map<String, String>>{
     'action.toggleTrackLock': 'قفل المسار',
     'action.moveLayerUp': 'تحريك الطبقة لأعلى',
     'action.numericTransform': 'تحويل {axis} {value}',
+    'action.nudgeSample': 'تحريك عينة صوت واحدة',
+    'action.moveLayerDown': 'تحريك الطبقة لأسفل',
+    'action.trimEdge': 'قص الحافة',
     'workbench.error': 'خطأ {code}',
   },
 };
@@ -237,6 +246,9 @@ final class SemanticNode {
     this.track = 0,
     this.order = 0,
     this.ptsMicros = 0,
+    this.errorCode,
+    this.errorMessageKey,
+    this.colorOnlyError = false,
   }) {
     requireId(id);
   }
@@ -246,6 +258,13 @@ final class SemanticNode {
   final bool enabled;
   final List<EditorActionKind> actions;
   final int track, order, ptsMicros;
+  final String? errorCode, errorMessageKey;
+  final bool colorOnlyError;
+
+  bool get hasErrorText =>
+      (errorCode != null && errorCode!.isNotEmpty) ||
+      (errorMessageKey != null && errorMessageKey!.isNotEmpty) ||
+      valueText.isNotEmpty;
 }
 
 final class TimelineListAlternative {
@@ -398,7 +417,7 @@ final class AccessibilityAuditor {
         final label = bundle.message('action.${action.name}', locale: locale);
         final truncated = labelWidth(label, typeScale: typeScale) > slotWidth;
         if (truncated) {
-          throw StudioException(keyActionTruncated, '${locale}:${action.name}');
+          throw StudioException(keyActionTruncated, '$locale:${action.name}');
         }
         if (!actions.keyboardReachable(action)) {
           throw StudioException(dragOnlyAction, action.name);
