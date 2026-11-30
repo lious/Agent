@@ -1,0 +1,37 @@
+=== python 3.77 + prior 3.74/3.75 ===
+test_frozen_files_and_prior_contracts_stay (tools.tests.test_s10_model_pack_ids.ModelPackIdBindingTests.test_frozen_files_and_prior_contracts_stay) ... ok
+test_increment_binds_named_models_and_does_not_invent_rnnoise (tools.tests.test_s10_model_pack_ids.ModelPackIdBindingTests.test_increment_binds_named_models_and_does_not_invent_rnnoise) ... ok
+test_increment_does_not_complete_i030_or_claim_real_inference (tools.tests.test_s10_model_pack_install.ModelPackInstallTests.test_increment_does_not_complete_i030_or_claim_real_inference) ... ok
+test_library_is_generic_and_keeps_frozen_files (tools.tests.test_s10_model_pack_install.ModelPackInstallTests.test_library_is_generic_and_keeps_frozen_files) ... ok
+test_plan_binds_generic_module_and_multi_model_gate (tools.tests.test_s10_model_pack_install.ModelPackInstallTests.test_plan_binds_generic_module_and_multi_model_gate) ... ok
+test_increment_does_not_complete_i030_or_claim_real_inference (tools.tests.test_s10_model_pack_lifecycle.ModelPackLifecycleTests.test_increment_does_not_complete_i030_or_claim_real_inference) ... ok
+test_library_keeps_frozen_files_and_has_no_runtime (tools.tests.test_s10_model_pack_lifecycle.ModelPackLifecycleTests.test_library_keeps_frozen_files_and_has_no_runtime) ... ok
+test_plan_binds_independent_states_and_budget (tools.tests.test_s10_model_pack_lifecycle.ModelPackLifecycleTests.test_plan_binds_independent_states_and_budget) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.012s
+
+OK
+
+=== historical acceptance (known 5 pass / 1 remainingAcceptance inequality; not rewritten) ===
+test_all_87_overlay_rows_retain_original_acceptance_and_dependencies (tools.tests.test_acceptance.AcceptanceTests.test_all_87_overlay_rows_retain_original_acceptance_and_dependencies) ... FAIL
+test_frozen_v1_migration_sql_matches_actual_dart_bytes (tools.tests.test_acceptance.AcceptanceTests.test_frozen_v1_migration_sql_matches_actual_dart_bytes) ... ok
+test_hidden_loader_and_skipped_tests_are_not_counted (tools.tests.test_acceptance.AcceptanceTests.test_hidden_loader_and_skipped_tests_are_not_counted) ... ok
+test_schema_copy_and_embedded_constant_match_authoritative_document (tools.tests.test_acceptance.AcceptanceTests.test_schema_copy_and_embedded_constant_match_authoritative_document) ... ok
+test_timeout_becomes_failed_evidence (tools.tests.test_acceptance.AcceptanceTests.test_timeout_becomes_failed_evidence) ... ok
+test_unknown_task_exits_two (tools.tests.test_acceptance.AcceptanceTests.test_unknown_task_exits_two) ... ok
+
+======================================================================
+FAIL: test_all_87_overlay_rows_retain_original_acceptance_and_dependencies (tools.tests.test_acceptance.AcceptanceTests.test_all_87_overlay_rows_retain_original_acceptance_and_dependencies)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/agent-foundation-20261125/tools/tests/test_acceptance.py", line 52, in test_all_87_overlay_rows_retain_original_acceptance_and_dependencies
+    self.assertEqual(task['remainingAcceptance'],by_id[task['id']]['acceptance'])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'P0处理[64 chars]eason stay listed (already official in Linux A[573 chars]ned.' != 'P0处理[64 chars]eason。'
+Diff is 772 characters long. Set self.maxDiff to None to see it.
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.079s
+
+FAILED (failures=1)

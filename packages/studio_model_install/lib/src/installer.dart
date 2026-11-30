@@ -271,3 +271,18 @@ final class ModelDependentFeature {
 
   bool get paidCloudAutoPromoted => installer.paidCloudAutoPromoted;
 }
+
+/// Treat a missing shared module as no pack installed.
+void requireInstalledPack(ModelPackInstaller? installer, String packId) {
+  requireInstalledPacks(installer, [packId]);
+}
+
+void requireInstalledPacks(
+  ModelPackInstaller? installer,
+  Iterable<String> packIds,
+) {
+  if (installer == null) {
+    throw StudioException(modelNotInstalled, packIds.join(','));
+  }
+  installer.requireInstalledAll(packIds);
+}

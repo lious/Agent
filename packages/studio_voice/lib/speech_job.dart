@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:studio_contracts/studio_contracts.dart';
+import 'package:studio_model_install/studio_model_install.dart';
 
 import 'dialogue_plan.dart';
 import 'voice_codes.dart';
@@ -50,6 +51,7 @@ final class SpeechJob {
     required this.id,
     required this.plan,
     required this.backend,
+    this.modelInstall,
     this.consent,
     this.mode = 'speech',
     Set<CaptionLock>? captionLocks,
@@ -65,6 +67,7 @@ final class SpeechJob {
   final String id, mode;
   DialoguePlan plan;
   final SpeechBackend backend;
+  final ModelPackInstaller? modelInstall;
   final VoiceConsentLedger? consent;
   final Set<CaptionLock> captionLocks;
   final Set<ClipLock> clipLocks;
@@ -81,6 +84,7 @@ final class SpeechJob {
 
   PcmBuffer renderSentence(DialogueSentence sentence) {
     _requireVoice(sentence);
+    requireInstalledPack(modelInstall, packKokoro82m);
     final pcm = backend.synthesize(sentence, sampleRate: speechTargetHz);
     final resolved = pcm.sampleRate == speechTargetHz
         ? pcm
@@ -93,6 +97,10 @@ final class SpeechJob {
   /// Concatenate sentence PCM in plan order. Total samples equal the sum
   /// of planned sentence sample counts after a full 24 kHz render.
   PcmBuffer splice() {
+    for (final sentence in plan.sentences) {
+      _requireVoice(sentence);
+    }
+    requireInstalledPack(modelInstall, packKokoro82m);
     final parts = <int>[];
     for (final sentence in plan.sentences) {
       final pcm = cache.isFresh(sentence.id)

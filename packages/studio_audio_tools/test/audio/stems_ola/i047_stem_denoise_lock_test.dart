@@ -1,6 +1,11 @@
 import 'package:studio_audio_tools/studio_audio_tools.dart';
 import 'package:studio_contracts/studio_contracts.dart';
+import 'package:studio_model_install/studio_model_install.dart';
 import 'package:test/test.dart';
+
+/// Increment 2.67 official first I-047 slice, plus Increment 3.77
+/// official amendment: stem preview requires demucs-htdemucs@1.0.0.
+/// RNNoise stays built-in and has no pack id.
 
 /// Increment 2.67 official first I-047 slice: derived-stem
 /// provenance, original-audio preservation, 100-cancel State
@@ -20,15 +25,19 @@ Matcher code(String c) =>
 const originalHash =
     'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
 
-AudioRestoreSession session({bool resourceSufficient = true}) =>
+Future<ModelPackInstaller> stemsPack() =>
+    SyntheticModelPacks.install([packDemucsHtdemucs]);
+
+Future<AudioRestoreSession> session({bool resourceSufficient = true}) async =>
     AudioRestoreSession(
       originalHash: originalHash,
       resourceSufficient: resourceSufficient,
+      modelInstall: await stemsPack(),
     );
 
 void main() {
-  test('stems are derived candidates; the original is not overwritten and stays editable when resources are insufficient', () {
-    final restore = session();
+  test('stems are derived candidates; the original is not overwritten and stays editable when resources are insufficient', () async {
+    final restore = await session();
     final preview = restore.preview();
     expect(preview.stems, officialStemLabels);
     expect(preview.residualReported, isTrue);
@@ -59,7 +68,7 @@ void main() {
       code('UNSUPPORTED_EDIT_TECHNIQUE'),
     );
 
-    final paused = session(resourceSufficient: false).preview();
+    final paused = (await session(resourceSufficient: false)).preview();
     expect(paused.disposition, RestoreDisposition.paused);
     expect(paused.originalOverwritten, isFalse);
     expect(paused.originalEditable, isTrue);
@@ -73,7 +82,7 @@ void main() {
   test(
     '100 cancels each release DenoiseState; a released state cannot be reused',
     () {
-      final restore = session();
+      final restore = AudioRestoreSession(originalHash: originalHash);
       final leases = [for (var i = 0; i < 100; i++) restore.createState()];
       expect(restore.liveStates, 100);
       for (final lease in leases) {
@@ -96,7 +105,7 @@ void main() {
   );
 
   test('changing preprocess invalidates the ASR cache but does not rewrite locked captions; V-010 is required to auto-accept', () {
-    final restore = session();
+    final restore = AudioRestoreSession(originalHash: originalHash);
     expect(restore.asrCacheValid, isTrue);
     expect(restore.lockedCaptions.single.text, 'keep this line');
     restore.changePreprocess();
@@ -184,5 +193,29 @@ void main() {
     expect(restore.limiterInvented, isFalse);
     expect(restore.paidApiCalled, isFalse);
     expect(restore.submitted, isFalse);
+  });
+
+  test('stem preview without demucs-htdemucs is MODEL_NOT_INSTALLED; denoise State still works because RNNoise has no pack id', () {
+    final restore = AudioRestoreSession(originalHash: originalHash);
+    expect(
+      () => restore.preview(),
+      throwsA(
+        isA<StudioException>()
+            .having((e) => e.code, 'code', modelNotInstalled)
+            .having((e) => e.path, 'path', packDemucsHtdemucs),
+      ),
+    );
+    expect(
+      () => restore.downgradeProposal(),
+      throwsA(
+        isA<StudioException>().having((e) => e.code, 'code', modelNotInstalled),
+      ),
+    );
+    final lease = restore.createState();
+    expect(restore.liveStates, 1);
+    restore.cancel(lease);
+    expect(restore.liveStates, 0);
+    expect(restore.originalEditable, isTrue);
+    expect(restore.paidApiCalled, isFalse);
   });
 }

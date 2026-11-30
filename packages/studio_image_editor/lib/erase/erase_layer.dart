@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:studio_contracts/studio_contracts.dart';
+import 'package:studio_model_install/studio_model_install.dart';
 
 /// Pixel-center point in source or model space.
 final class SrcPoint {
@@ -156,12 +157,16 @@ final class EraseAcceptReceipt {
 /// DEV-PURE I-043 MaskService / EraseLayer. Does not invent
 /// auto-segmentation or a real inpainting engine.
 final class EraseLayerSession {
-  EraseLayerSession({required this.originalHash, MaskVersion? mask})
-    : mask =
-          mask ??
-          MaskVersion(id: 'mask-1', version: 1, sourceFrameHash: originalHash);
+  EraseLayerSession({
+    required this.originalHash,
+    this.modelInstall,
+    MaskVersion? mask,
+  }) : mask =
+           mask ??
+           MaskVersion(id: 'mask-1', version: 1, sourceFrameHash: originalHash);
 
   final String originalHash;
+  final ModelPackInstaller? modelInstall;
   MaskVersion mask;
   String? attachedLayerId;
   int transactionCount = 0;
@@ -226,6 +231,7 @@ final class EraseLayerSession {
     bool labelClassicAsIntelligent = false,
   }) {
     if (mode == EraseMode.removeAndFill) {
+      requireInstalledPack(modelInstall, packLamaBig);
       if (!packVerified && labelClassicAsIntelligent) {
         throw const StudioException(
           'UNSUPPORTED_EDIT_TECHNIQUE',
@@ -251,6 +257,7 @@ final class EraseLayerSession {
 
   EraseAcceptReceipt accept({required EraseMode mode}) {
     if (mode == EraseMode.removeAndFill) {
+      requireInstalledPack(modelInstall, packLamaBig);
       throw const StudioException('MODEL_ABI_UNVERIFIED', 'inpaint');
     }
     attachedLayerId = 'layer-erase-1';

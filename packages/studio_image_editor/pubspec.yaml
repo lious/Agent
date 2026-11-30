@@ -13,7 +13,10 @@
     },
     "crypto": "^3.0.8",
     "sqlite3": "^2.9.4",
-    "path": "^1.9.1"
+    "path": "^1.9.1",
+    "studio_model_install": {
+      "path": "../studio_model_install"
+    }
   },
   "dev_dependencies": {
     "test": "^1.26.3",

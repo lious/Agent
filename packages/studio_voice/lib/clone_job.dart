@@ -1,4 +1,5 @@
 import 'package:studio_contracts/studio_contracts.dart';
+import 'package:studio_model_install/studio_model_install.dart';
 
 import 'voice_codes.dart';
 import 'voice_consent.dart';
@@ -33,6 +34,7 @@ final class CloneJob {
     required this.ledger,
     required this.store,
     required this.backend,
+    this.modelInstall,
     this.subjectIsOwner = true,
   }) {
     requireId(id);
@@ -47,6 +49,7 @@ final class CloneJob {
   final VoiceConsentLedger ledger;
   final VoiceStore store;
   final CloneBackend backend;
+  final ModelPackInstaller? modelInstall;
   final bool subjectIsOwner;
   int attempts = 0;
 
@@ -58,6 +61,7 @@ final class CloneJob {
     } else {
       ledger.require(voiceProfileId, 'voiceClone');
     }
+    requireInstalledPack(modelInstall, packCosyvoice20p5b);
     attempts++;
     try {
       final embedding = backend.infer(

@@ -1,12 +1,16 @@
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_voice/studio_voice.dart';
+import 'package:studio_model_install/studio_model_install.dart';
 import 'package:test/test.dart';
+
+// Increment 3.77 official amendment: after consent, execute
+// requires cosyvoice2-0.5b@1.0.0, then remains CLONE_INFERENCE_UNAVAILABLE.
 
 Matcher code(String value) =>
     throwsA(isA<StudioException>().having((e) => e.code, 'code', value));
 
 void main() {
-  test('no consent and post-revoke new executions stay at zero', () {
+  test('no consent and post-revoke new executions stay at zero', () async {
     final ledger = VoiceConsentLedger();
     final store = VoiceStore();
     final job = CloneJob(
@@ -33,6 +37,22 @@ void main() {
     );
     expect(
       () => job.execute(referencePcm: const [1, 2, 3]),
+      throwsA(
+        isA<StudioException>().having((e) => e.code, 'code', modelNotInstalled),
+      ),
+    );
+    expect(ledger.executionCount('voice-ada'), 0);
+    final installed = CloneJob(
+      id: 'clone-1b',
+      voiceProfileId: 'voice-ada',
+      traceId: 'trace-1',
+      ledger: ledger,
+      store: store,
+      backend: FakeCloneBackend(),
+      modelInstall: await SyntheticModelPacks.install([packCosyvoice20p5b]),
+    );
+    expect(
+      () => installed.execute(referencePcm: const [1, 2, 3]),
       code(cloneInferenceUnavailable),
     );
     expect(ledger.executionCount('voice-ada'), 0);
@@ -44,57 +64,81 @@ void main() {
     expect(ledger.executionCount('voice-ada'), 0);
   });
 
-  test('third-party impersonation without consent is refused, not a blanket ban', () {
-    final ledger = VoiceConsentLedger();
-    final job = CloneJob(
-      id: 'clone-2',
-      voiceProfileId: 'voice-other',
-      traceId: 'trace-2',
-      ledger: ledger,
-      store: VoiceStore(),
-      backend: FakeCloneBackend(),
-      subjectIsOwner: false,
-    );
-    expect(
-      () => job.execute(referencePcm: const [0]),
-      code(consentRequired),
-    );
-    ledger.grant(
-      VoiceConsent(
-        consentId: 'consent-other',
-        subjectPersonId: 'other',
+  test(
+    'third-party impersonation without consent is refused, not a blanket ban',
+    () async {
+      final ledger = VoiceConsentLedger();
+      final job = CloneJob(
+        id: 'clone-2',
         voiceProfileId: 'voice-other',
-        uses: {'voiceClone'},
-        grantedAt: DateTime.utc(2026, 11, 27),
-      ),
-    );
-    // Consent is sufficient to pass the gate; inference is still unavailable.
-    expect(
-      () => job.execute(referencePcm: const [0]),
-      code(cloneInferenceUnavailable),
-    );
-  });
+        traceId: 'trace-2',
+        ledger: ledger,
+        store: VoiceStore(),
+        backend: FakeCloneBackend(),
+        subjectIsOwner: false,
+      );
+      expect(() => job.execute(referencePcm: const [0]), code(consentRequired));
+      ledger.grant(
+        VoiceConsent(
+          consentId: 'consent-other',
+          subjectPersonId: 'other',
+          voiceProfileId: 'voice-other',
+          uses: {'voiceClone'},
+          grantedAt: DateTime.utc(2026, 11, 27),
+        ),
+      );
+      // Consent is sufficient to pass the consent gate; the pack is
+      // required next, and inference stays unavailable once installed.
+      expect(
+        () => job.execute(referencePcm: const [0]),
+        throwsA(
+          isA<StudioException>().having(
+            (e) => e.code,
+            'code',
+            modelNotInstalled,
+          ),
+        ),
+      );
+      final installed = CloneJob(
+        id: 'clone-2b',
+        voiceProfileId: 'voice-other',
+        traceId: 'trace-2',
+        ledger: ledger,
+        store: VoiceStore(),
+        backend: FakeCloneBackend(),
+        subjectIsOwner: false,
+        modelInstall: await SyntheticModelPacks.install([packCosyvoice20p5b]),
+      );
+      expect(
+        () => installed.execute(referencePcm: const [0]),
+        code(cloneInferenceUnavailable),
+      );
+    },
+  );
 
-  test('embeddings never enter ordinary archive or log; refs stay traceable', () {
-    final store = VoiceStore();
-    const token = 'SECRET_EMBED_TOKEN';
-    store.putEmbedding(
-      VoiceEmbedding(
-        embeddingId: 'emb-1',
-        voiceProfileId: 'voice-ada',
-        traceId: 'trace-1',
-        bytes: token.codeUnits,
-      ),
-    );
-    store.assertNoEmbeddingLeak(token.codeUnits);
-    final archive = store.archiveProject(projectId: 'proj-1');
-    final refs = (archive.items.first['voiceRefs'] as List).cast<Map>();
-    expect(refs.single['traceId'], 'trace-1');
-    expect(refs.single['embeddingId'], 'emb-1');
-    expect(store.traces['emb-1'], 'trace-1');
-    expect(archive.containsKey('bytes'), isFalse);
-    expect(store.exportLog().any((l) => l.contains(token)), isFalse);
-  });
+  test(
+    'embeddings never enter ordinary archive or log; refs stay traceable',
+    () {
+      final store = VoiceStore();
+      const token = 'SECRET_EMBED_TOKEN';
+      store.putEmbedding(
+        VoiceEmbedding(
+          embeddingId: 'emb-1',
+          voiceProfileId: 'voice-ada',
+          traceId: 'trace-1',
+          bytes: token.codeUnits,
+        ),
+      );
+      store.assertNoEmbeddingLeak(token.codeUnits);
+      final archive = store.archiveProject(projectId: 'proj-1');
+      final refs = (archive.items.first['voiceRefs'] as List).cast<Map>();
+      expect(refs.single['traceId'], 'trace-1');
+      expect(refs.single['embeddingId'], 'emb-1');
+      expect(store.traces['emb-1'], 'trace-1');
+      expect(archive.containsKey('bytes'), isFalse);
+      expect(store.exportLog().any((l) => l.contains(token)), isFalse);
+    },
+  );
 
   test('revoked voice pin blocks new speech render', () {
     final ledger = VoiceConsentLedger();

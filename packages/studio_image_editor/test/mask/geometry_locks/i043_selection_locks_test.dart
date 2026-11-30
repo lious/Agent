@@ -1,6 +1,11 @@
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_image_editor/studio_image_editor.dart';
+import 'package:studio_model_install/studio_model_install.dart';
 import 'package:test/test.dart';
+
+/// Increment 2.64 official first I-043 slice, plus Increment 3.77
+/// official amendment: removeAndFill requires lama-big@1.0.0, then ABI.
+/// Manual alpha-only edit stays available without a pack.
 
 /// Increment 2.64 official first I-043 slice: source-coordinate
 /// round-trip, locked-mask refine, and erase-layer accept/undo. This
@@ -94,7 +99,7 @@ void main() {
     expect(session.v011Claimed, isFalse);
   });
 
-  test('text selection without a grounder is refused; alpha-only does not call inpaint; a missing pack is not relabeled as intelligent classic inpaint; a binary mask is not matting', () {
+  test('text selection without a grounder is refused; alpha-only does not call inpaint; a missing pack is not relabeled as intelligent classic inpaint; a binary mask is not matting', () async {
     const hash =
         'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
     final session = EraseLayerSession(originalHash: hash);
@@ -121,7 +126,25 @@ void main() {
     expect(alpha.binaryMaskTreatedAsMatting, isFalse);
     expect(alpha.inferredBackgroundIsFact, isFalse);
     expect(
-      () => session.propose(
+      () => session.propose(mode: EraseMode.removeAndFill, packVerified: false),
+      throwsA(
+        isA<StudioException>()
+            .having((e) => e.code, 'code', modelNotInstalled)
+            .having((e) => e.path, 'path', packLamaBig),
+      ),
+    );
+    expect(session.autoSegmentationInvented, isFalse);
+    expect(session.inpaintEngineInvented, isFalse);
+    expect(session.v011Claimed, isFalse);
+    expect(session.submitted, isFalse);
+    expect(session.paidApiCalled, isFalse);
+
+    final installed = EraseLayerSession(
+      originalHash: hash,
+      modelInstall: await SyntheticModelPacks.install([packLamaBig]),
+    );
+    expect(
+      () => installed.propose(
         mode: EraseMode.removeAndFill,
         packVerified: false,
         labelClassicAsIntelligent: true,
@@ -129,13 +152,13 @@ void main() {
       code('UNSUPPORTED_EDIT_TECHNIQUE'),
     );
     expect(
-      () => session.propose(mode: EraseMode.removeAndFill, packVerified: false),
+      () =>
+          installed.propose(mode: EraseMode.removeAndFill, packVerified: false),
       code('MODEL_ABI_UNVERIFIED'),
     );
-    expect(session.autoSegmentationInvented, isFalse);
-    expect(session.inpaintEngineInvented, isFalse);
-    expect(session.v011Claimed, isFalse);
-    expect(session.submitted, isFalse);
-    expect(session.paidApiCalled, isFalse);
+    expect(
+      () => installed.accept(mode: EraseMode.removeAndFill),
+      code('MODEL_ABI_UNVERIFIED'),
+    );
   });
 }

@@ -1,7 +1,11 @@
 import 'package:studio_audio_tools/studio_audio_tools.dart';
 import 'package:studio_contracts/studio_contracts.dart';
+import 'package:studio_model_install/studio_model_install.dart';
 import 'package:test/test.dart';
 
+/// Increment 2.55 official first I-046 slice, plus Increment 3.77
+/// official amendment: window transcription requires
+/// whisper-base@1.0.0 on the shared install module.
 /// Increment 2.55 official first I-046 slice: ASR CaptionProposal
 /// refusals. This file does not invent a real ASR engine, does not
 /// claim on-device inference or V-009 qualification, does not start
@@ -15,8 +19,11 @@ Matcher code(String c) =>
     throwsA(isA<StudioException>().having((e) => e.code, 'code', c));
 
 void main() {
-  test('silence or music suspected hallucinations are not auto-accepted; noAudio does not invent a transcript; diarization and cloud ASR are refused; inference is not claimed', () {
-    final job = TranscriptionJob();
+  Future<ModelPackInstaller> whisper() =>
+      SyntheticModelPacks.install([packWhisperBase]);
+
+  test('silence or music suspected hallucinations are not auto-accepted; noAudio does not invent a transcript; diarization and cloud ASR are refused; inference is not claimed', () async {
+    final job = TranscriptionJob(modelInstall: await whisper());
     final silence = job.transcribe(
       AsrSpec(
         sourceRef: 'audio-1',
@@ -73,8 +80,8 @@ void main() {
 
   test(
     'locked or hand-edited cues are not overwritten on transcribe or accept',
-    () {
-      final job = TranscriptionJob();
+    () async {
+      final job = TranscriptionJob(modelInstall: await whisper());
       final proposal = job.transcribe(
         AsrSpec(
           sourceRef: 'audio-5',
@@ -129,8 +136,8 @@ void main() {
     },
   );
 
-  test('overlapping 30s/29s windows dedup identical time and text, keep conflicting evidence without inventing a sentence, and a deleted source or late cancel does not hang a cue', () {
-    final job = TranscriptionJob();
+  test('overlapping 30s/29s windows dedup identical time and text, keep conflicting evidence without inventing a sentence, and a deleted source or late cancel does not hang a cue', () async {
+    final job = TranscriptionJob(modelInstall: await whisper());
     final firstStart = 0;
     final secondStart = asrHopSamples;
     final deduped = job.transcribe(
@@ -233,5 +240,37 @@ void main() {
     );
     expect(job.documentWrites, 0);
     expect(job.lateResultAttached, isFalse);
+  });
+
+  test('window transcription without whisper-base is MODEL_NOT_INSTALLED; noAudio and policy refusals still work; a missing pack is not auto-promoted to cloud', () {
+    final job = TranscriptionJob();
+    expect(
+      () => job.transcribe(
+        AsrSpec(
+          sourceRef: 'audio-missing',
+          windows: [
+            AsrWindow(
+              startSample: 0,
+              endSample: asrWindowSamples,
+              kind: AsrWindowKind.speech,
+              text: 'line',
+            ),
+          ],
+        ),
+      ),
+      throwsA(
+        isA<StudioException>()
+            .having((e) => e.code, 'code', modelNotInstalled)
+            .having((e) => e.path, 'path', packWhisperBase),
+      ),
+    );
+    final empty = job.transcribe(AsrSpec(sourceRef: 'audio-no', noAudio: true));
+    expect(empty.cues, isEmpty);
+    expect(
+      () => job.transcribe(
+        AsrSpec(sourceRef: 'audio-cloud', requestCloudAsr: true),
+      ),
+      code('TOOL_NOT_ALLOWED'),
+    );
   });
 }

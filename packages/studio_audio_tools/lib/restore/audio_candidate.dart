@@ -1,4 +1,5 @@
 import 'package:studio_contracts/studio_contracts.dart';
+import 'package:studio_model_install/studio_model_install.dart';
 
 const officialStemLabels = ['drums', 'bass', 'other', 'vocals'];
 
@@ -64,6 +65,7 @@ final class AudioDerivedCandidate {
 final class AudioRestoreSession {
   AudioRestoreSession({
     required this.originalHash,
+    this.modelInstall,
     this.v010Met = false,
     this.resourceSufficient = true,
     List<LockedCaptionRef>? lockedCaptions,
@@ -75,6 +77,7 @@ final class AudioRestoreSession {
        );
 
   final String originalHash;
+  final ModelPackInstaller? modelInstall;
   final bool v010Met, resourceSufficient;
   final List<LockedCaptionRef> lockedCaptions;
 
@@ -129,6 +132,7 @@ final class AudioRestoreSession {
   }
 
   AudioDerivedCandidate preview() {
+    requireInstalledPack(modelInstall, packDemucsHtdemucs);
     if (!resourceSufficient) {
       return AudioDerivedCandidate(
         originalHash: originalHash,
@@ -158,6 +162,7 @@ final class AudioRestoreSession {
   }
 
   AudioDerivedCandidate downgradeProposal() {
+    requireInstalledPack(modelInstall, packDemucsHtdemucs);
     return AudioDerivedCandidate(
       originalHash: originalHash,
       stems: officialStemLabels,

@@ -1,4 +1,5 @@
 import 'package:studio_contracts/studio_contracts.dart';
+import 'package:studio_model_install/studio_model_install.dart';
 
 enum EnhanceDisposition { preview, paused, resumed, cancelled }
 
@@ -39,6 +40,7 @@ final class EnhanceReceipt {
 final class RestoreImageJob {
   RestoreImageJob({
     required this.sourceHash,
+    this.modelInstall,
     this.nativeScale = 4,
     this.outputPreset = 'realesrganX4plus',
     this.coreTile = 256,
@@ -60,6 +62,7 @@ final class RestoreImageJob {
        failedFrames = List.unmodifiable(failedFrames ?? const [7]);
 
   final String sourceHash;
+  final ModelPackInstaller? modelInstall;
   final int nativeScale;
   final String outputPreset;
   final bool v013Met, imageGateMet, videoGateMet;
@@ -79,6 +82,7 @@ final class RestoreImageJob {
   bool autoAddedFps = false;
 
   EnhanceReceipt preview() {
+    requireInstalledPack(modelInstall, packRealesrganX4plus);
     return EnhanceReceipt(
       sourceHash: sourceHash,
       nativeScale: nativeScale,
@@ -95,6 +99,7 @@ final class RestoreImageJob {
   }
 
   EnhanceReceipt deliverDownsampledX2() {
+    requireInstalledPack(modelInstall, packRealesrganX4plus);
     return EnhanceReceipt(
       sourceHash: sourceHash,
       nativeScale: nativeScale,

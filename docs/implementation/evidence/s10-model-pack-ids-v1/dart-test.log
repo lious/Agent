@@ -1,0 +1,51 @@
+=== dart test (install + wired official suites) ===
+00:00 +0: loading packages/studio_model_install/test/model_pack_install_test.dart
+00:00 +0: packages/studio_model_install/test/model_pack_install_test.dart: download goes to staging and becomes installed only after verify
+00:00 +1: packages/studio_model_install/test/model_pack_lifecycle_test.dart: load requires installed and starts in load, not ready
+00:00 +2: packages/studio_model_install/test/model_pack_lifecycle_test.dart: load requires installed and starts in load, not ready
+00:00 +3: packages/studio_model_install/test/model_pack_lifecycle_test.dart: load requires installed and starts in load, not ready
+00:00 +4: packages/studio_model_install/test/model_pack_lifecycle_test.dart: load requires installed and starts in load, not ready
+00:00 +5: packages/studio_model_install/test/model_pack_lifecycle_test.dart: load requires installed and starts in load, not ready
+00:00 +6: packages/studio_model_install/test/model_pack_lifecycle_test.dart: load requires installed and starts in load, not ready
+00:00 +7: packages/studio_model_install/test/model_pack_lifecycle_test.dart: load requires installed and starts in load, not ready
+00:00 +8: packages/studio_model_install/test/model_pack_lifecycle_test.dart: load requires installed and starts in load, not ready
+00:00 +9: packages/studio_model_install/test/model_pack_lifecycle_test.dart: load requires installed and starts in load, not ready
+00:00 +10: packages/studio_model_install/test/model_pack_lifecycle_test.dart: load requires installed and starts in load, not ready
+00:00 +11: packages/studio_audio_tools/test/asr/caption_locks/i046_asr_proposal_test.dart: silence or music suspected hallucinations are not auto-accepted; noAudio does not invent a transcript; diarization and cloud ASR are refused; inference is not claimed
+00:00 +12: packages/studio_audio_tools/test/asr/caption_locks/i046_asr_proposal_test.dart: silence or music suspected hallucinations are not auto-accepted; noAudio does not invent a transcript; diarization and cloud ASR are refused; inference is not claimed
+00:00 +13: packages/studio_audio_tools/test/asr/caption_locks/i046_asr_proposal_test.dart: silence or music suspected hallucinations are not auto-accepted; noAudio does not invent a transcript; diarization and cloud ASR are refused; inference is not claimed
+00:00 +14: packages/studio_audio_tools/test/asr/caption_locks/i046_asr_proposal_test.dart: silence or music suspected hallucinations are not auto-accepted; noAudio does not invent a transcript; diarization and cloud ASR are refused; inference is not claimed
+00:00 +15: packages/studio_audio_tools/test/asr/caption_locks/i046_asr_proposal_test.dart: silence or music suspected hallucinations are not auto-accepted; noAudio does not invent a transcript; diarization and cloud ASR are refused; inference is not claimed
+00:00 +16: packages/studio_audio_tools/test/asr/caption_locks/i046_asr_proposal_test.dart: silence or music suspected hallucinations are not auto-accepted; noAudio does not invent a transcript; diarization and cloud ASR are refused; inference is not claimed
+00:00 +17: packages/studio_audio_tools/test/asr/caption_locks/i046_asr_proposal_test.dart: silence or music suspected hallucinations are not auto-accepted; noAudio does not invent a transcript; diarization and cloud ASR are refused; inference is not claimed
+00:00 +18: packages/studio_audio_tools/test/audio/stems_ola/i047_stem_denoise_lock_test.dart: stems are derived candidates; the original is not overwritten and stays editable when resources are insufficient
+00:00 +19: packages/studio_audio_tools/test/audio/stems_ola/i047_stem_denoise_lock_test.dart: stems are derived candidates; the original is not overwritten and stays editable when resources are insufficient
+00:00 +20: packages/studio_audio_tools/test/audio/stems_ola/i047_stem_denoise_lock_test.dart: stems are derived candidates; the original is not overwritten and stays editable when resources are insufficient
+00:00 +21: packages/studio_audio_tools/test/audio/stems_ola/i047_stem_denoise_lock_test.dart: stems are derived candidates; the original is not overwritten and stays editable when resources are insufficient
+00:00 +22: packages/studio_audio_tools/test/audio/stems_ola/i047_stem_denoise_lock_test.dart: stems are derived candidates; the original is not overwritten and stays editable when resources are insufficient
+00:00 +23: packages/studio_audio_tools/test/audio/stems_ola/i047_stem_denoise_lock_test.dart: 100 cancels each release DenoiseState; a released state cannot be reused
+00:00 +24: packages/studio_audio_tools/test/audio/stems_ola/i047_stem_denoise_lock_test.dart: changing preprocess invalidates the ASR cache but does not rewrite locked captions; V-010 is required to auto-accept
+00:00 +25: packages/studio_audio_tools/test/audio/stems_ola/i047_stem_denoise_lock_test.dart: stem preview without demucs-htdemucs is MODEL_NOT_INSTALLED; denoise State still works because RNNoise has no pack id
+00:00 +26: packages/studio_image_tools/test/upscale/tiles_encode/i048_upscale_denoise_lock_test.dart: native scale and output preset stay explicit; generated detail is not fact; OOM does not silently change the model
+00:00 +27: packages/studio_voice/test/i049_dialogue_speech_test.dart: unknown phonemes can be corrected and then transcribe
+00:00 +28: packages/studio_voice/test/i049_dialogue_speech_test.dart: unknown phonemes can be corrected and then transcribe
+00:00 +29: packages/studio_voice/test/i049_dialogue_speech_test.dart: unknown phonemes can be corrected and then transcribe
+00:00 +30: packages/studio_image_tools/test/upscale/tiles_encode/i048_upscale_denoise_lock_test.dart: enhance preview without realesrgan-x4plus is MODEL_NOT_INSTALLED and is not auto-promoted to a paid cloud job
+00:00 +31: packages/studio_voice/test/i049_dialogue_speech_test.dart: spliced PCM duration and sample count match the plan at 24 kHz
+00:00 +32: packages/studio_voice/test/i049_sentence_split_test.dart: Latin and CJK punctuation split into contiguous timed sentences
+00:00 +33: packages/studio_voice/test/i049_sentence_split_test.dart: Latin and CJK punctuation split into contiguous timed sentences
+00:00 +34: packages/studio_voice/test/i049_sentence_split_test.dart: Latin and CJK punctuation split into contiguous timed sentences
+00:00 +35: packages/studio_voice/test/i050_consent_clone_test.dart: no consent and post-revoke new executions stay at zero
+00:00 +36: packages/studio_voice/test/i050_consent_clone_test.dart: no consent and post-revoke new executions stay at zero
+00:00 +37: packages/studio_voice/test/i050_consent_clone_test.dart: no consent and post-revoke new executions stay at zero
+00:00 +38: packages/studio_voice/test/i050_consent_clone_test.dart: no consent and post-revoke new executions stay at zero
+00:00 +39: packages/studio_voice/test/i050_consent_clone_test.dart: no consent and post-revoke new executions stay at zero
+00:00 +40: packages/studio_voice/test/i050_consent_clone_test.dart: no consent and post-revoke new executions stay at zero
+00:00 +41: packages/studio_voice/test/i050_consent_clone_test.dart: no consent and post-revoke new executions stay at zero
+00:00 +42: packages/studio_voice/test/i050_consent_clone_test.dart: third-party impersonation without consent is refused, not a blanket ban
+00:00 +43: packages/studio_voice/test/i050_consent_clone_test.dart: embeddings never enter ordinary archive or log; refs stay traceable
+00:00 +44: packages/studio_voice/test/i050_consent_clone_test.dart: revoked voice pin blocks new speech render
+00:00 +45: packages/studio_image_editor/test/mask/geometry_locks/i043_selection_locks_test.dart: eight orientations and crop padding round-trip within 0.5 source pixels; the official ROI golden maps (600,300) to (512,256)
+00:00 +46: packages/studio_image_editor/test/mask/geometry_locks/i043_selection_locks_test.dart: a locked mask tile is not overwritten; accept is one undoable transaction and does not delete the original; a late cancel does not write user layers
+00:00 +47: packages/studio_image_editor/test/mask/geometry_locks/i043_selection_locks_test.dart: text selection without a grounder is refused; alpha-only does not call inpaint; a missing pack is not relabeled as intelligent classic inpaint; a binary mask is not matting
+00:00 +48: All tests passed!

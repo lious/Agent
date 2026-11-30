@@ -1,6 +1,10 @@
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_image_tools/studio_image_tools.dart';
+import 'package:studio_model_install/studio_model_install.dart';
 import 'package:test/test.dart';
+
+/// Increment 2.68 official first I-048 slice, plus Increment 3.77
+/// official amendment: enhance preview requires realesrgan-x4plus@1.0.0.
 
 /// Increment 2.68 official first I-048 slice: explicit native
 /// scale and output preset, OS-pause resume, watermark/text
@@ -21,11 +25,14 @@ Matcher code(String c) =>
 const sourceHash =
     'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc';
 
-RestoreImageJob job() => RestoreImageJob(sourceHash: sourceHash);
+Future<RestoreImageJob> job() async => RestoreImageJob(
+  sourceHash: sourceHash,
+  modelInstall: await SyntheticModelPacks.install([packRealesrganX4plus]),
+);
 
 void main() {
-  test('native scale and output preset stay explicit; generated detail is not fact; OOM does not silently change the model', () {
-    final enhance = job();
+  test('native scale and output preset stay explicit; generated detail is not fact; OOM does not silently change the model', () async {
+    final enhance = await job();
     final preview = enhance.preview();
     expect(preview.nativeScale, 4);
     expect(preview.outputPreset, 'realesrganX4plus');
@@ -75,8 +82,8 @@ void main() {
     );
   });
 
-  test('an OS pause is resumable; the full film is not held in RAM; an image pass does not license video', () {
-    final enhance = job();
+  test('an OS pause is resumable; the full film is not held in RAM; an image pass does not license video', () async {
+    final enhance = await job();
     enhance.pauseForOs();
     expect(enhance.disposition, EnhanceDisposition.paused);
     final resumed = enhance.resumeAfterOs();
@@ -99,8 +106,8 @@ void main() {
     expect(enhance.autoAddedFps, isFalse);
   });
 
-  test('watermark and text warnings are kept; failed frames and unmet V-013 cannot auto-accept', () {
-    final enhance = job();
+  test('watermark and text warnings are kept; failed frames and unmet V-013 cannot auto-accept', () async {
+    final enhance = await job();
     final preview = enhance.preview();
     expect(preview.warnings, isNotEmpty);
     expect(preview.warnings.single.id, 'watermark.logo');
@@ -134,5 +141,28 @@ void main() {
     expect(enhance.generatedDetailIsFact, isFalse);
     expect(enhance.paidApiCalled, isFalse);
     expect(enhance.submitted, isFalse);
+  });
+
+  test('enhance preview without realesrgan-x4plus is MODEL_NOT_INSTALLED and is not auto-promoted to a paid cloud job', () {
+    final enhance = RestoreImageJob(sourceHash: sourceHash);
+    expect(
+      () => enhance.preview(),
+      throwsA(
+        isA<StudioException>()
+            .having((e) => e.code, 'code', modelNotInstalled)
+            .having((e) => e.path, 'path', packRealesrganX4plus),
+      ),
+    );
+    expect(
+      () => enhance.deliverDownsampledX2(),
+      throwsA(
+        isA<StudioException>().having((e) => e.code, 'code', modelNotInstalled),
+      ),
+    );
+    expect(
+      () => enhance.fillWithoutQualifiedPack(),
+      code('MODEL_ABI_UNVERIFIED'),
+    );
+    expect(enhance.paidApiCalled, isFalse);
   });
 }

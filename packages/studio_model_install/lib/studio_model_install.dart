@@ -8,5 +8,7 @@ export 'src/installer.dart';
 export 'src/lifecycle.dart';
 export 'src/manifest.dart';
 export 'src/memory.dart';
+export 'src/pack_ids.dart';
+export 'src/synthetic_packs.dart';
 export 'src/store.dart';
 export 'src/transport.dart';

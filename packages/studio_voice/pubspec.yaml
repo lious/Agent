@@ -11,7 +11,10 @@
     "studio_contracts": {
       "path": "../studio_contracts"
     },
-    "crypto": "^3.0.8"
+    "crypto": "^3.0.8",
+    "studio_model_install": {
+      "path": "../studio_model_install"
+    }
   },
   "dev_dependencies": {
     "test": "^1.26.3",

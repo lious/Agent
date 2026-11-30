@@ -1,4 +1,5 @@
 import 'package:studio_contracts/studio_contracts.dart';
+import 'package:studio_model_install/studio_model_install.dart';
 
 /// Official s8r window: 16 kHz mono, 30 s window, 29 s hop.
 const asrSampleRate = 16000;
@@ -118,6 +119,11 @@ final class AsrSpec {
 /// DEV-PURE I-046 SubtitleService. This is not a real ASR engine, not
 /// V-009 qualification, and not an I-010 caption-table rewrite.
 final class TranscriptionJob {
+  TranscriptionJob({this.modelInstall});
+
+  /// Shared generic module. A null module means no pack is installed.
+  final ModelPackInstaller? modelInstall;
+
   int documentWrites = 0;
   var lateResultAttached = false;
   int? plannedRevision;
@@ -143,6 +149,8 @@ final class TranscriptionJob {
         cancelled: spec.cancelled,
       );
     }
+
+    requireInstalledPack(modelInstall, packWhisperBase);
 
     final cues = <CaptionProposalCue>[];
     final kept = <CaptionProposalCue>[];
