@@ -1,0 +1,10 @@
+00:00 +0: loading packages/studio_generation_resource_probe/test/storage/save/i012_generation_resource_test.dart
+00:00 +0: long-task progress stays in the outbox or candidate table and must not mint a revision, recopy weights, or forge a ready Asset
+00:00 +1: Shot+Gap is admitted; archive descriptions record only logicalId and stateAtFreeze; unreadied export is PENDING_MEDIA; save must disclose unfinished shots
+00:00 +2: I-040, I-033, I-024, Increment 2.50 packMode, I-004 attach, and I-013 job archival stay closed
+00:00 +3: All tests passed!
+00:00 +0: loading packages/studio_save_as_copy_probe/test/storage/save/i012_save_as_copy_test.dart
+00:00 +0: a new project copy defaults to fork a new projectId, and keeping the existing id is refused
+00:00 +1: relocate keeps the id and requires an explicit binding switch
+00:00 +2: SaveAsNamedVersionAdmission, ExplicitSaveAdmission, CheckpointIdentityAdmission, and I-014 fork-new-projectId stay closed
+00:00 +3: All tests passed!

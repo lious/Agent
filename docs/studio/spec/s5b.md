@@ -80,3 +80,8 @@ PreparedArchivePlan {planHash, projectId, revision, snapshotHash, options,
 ### I-012 Save As copy and relocate supplement
 
 [I-012 Save As copy and relocate DEV API v1](s5b-save-as-copy-v1.md) officializes the already-planned s5b leftovers that Increment 3.19 left unofficialized: a new project copy defaults to fork a new projectId, and saving the current project to a new location keeps the id and requires an explicit binding switch. Increment 3.97 is a DEV-PURE admission slice: it does not reopen Increment 3.19 SaveAsNamedVersionAdmission, Increment 3.10 ExplicitSaveAdmission, or Increment 3.11 CheckpointIdentityAdmission, re-qualify named-version media recopy or I-014 import/restore fork-new-projectId, invent a Flutter widget tree, StoragePort runtime, or I-014 RestoreService, or mark I-012 complete.
+
+
+### I-012 in-generation resource supplement
+
+[I-012 in-generation resource DEV API v1](s5b-generation-resource-v1.md) officializes the already-planned s5b 「生成中的资源」 rules: long-running tasks write progress in the workspace outbox or candidate table and must not mint a project revision or recopy weights; in-progress candidates must not forge a ready Asset; planned shots may be Shot+Gap; unfinished tasks record only logicalId and stateAtFreeze, never a resumable remote token; export of unreadied sources is PENDING_MEDIA; project save is allowed and must clearly show unfinished shots. Increment 3.99 is a DEV-PURE admission slice: it does not invent attach, a job-archival coordinator, a generation runtime, or a pending enum, re-qualify Increment 2.50 packMode or the s5c PENDING_MEDIA complete-archive sentence, reopen Increments 3.97 / 3.19 / 3.10 / 3.11 or ADR 0098, or mark I-012 / I-013 / I-024 / I-033 / I-040 complete.
