@@ -1,0 +1,14 @@
+=== dart test (I-059 + frozen V-006) ===
+00:00 +0: loading packages/studio_color_effects/test/color/hdr_export/i059_hdr_export_test.dart
+00:00 +0: packages/studio_color_effects/test/color/hdr_export/i059_hdr_export_test.dart: preview preserves PQ/BT.2020/limited metadata; without an HDR display it is numeric only and not appearance-qualified
+00:00 +1: packages/studio_color_probe/test/color/advanced/v006_color_pipeline_test.dart: HDR metadata and sample range are preserved; the original is not silently clipped or rewritten
+00:00 +2: packages/studio_color_probe/test/color/advanced/v006_color_pipeline_test.dart: HDR metadata and sample range are preserved; the original is not silently clipped or rewritten
+00:00 +3: packages/studio_color_effects/test/color/hdr_export/i059_hdr_export_test.dart: missing capability keeps original params read-only; metadata, range, and 8-bit clipping stay protected
+00:00 +4: packages/studio_color_probe/test/color/advanced/v006_color_pipeline_test.dart: without an HDR display, verification is numeric only; appearance and untested HDR publish are not claimed
+00:00 +5: packages/studio_color_effects/test/color/hdr_export/i059_hdr_export_test.dart: HDR export, appearance qualification, untested publish, and numeric auto-accept stay refused without V-006
+00:00 +6: packages/studio_color_probe/test/color/advanced/v006_color_pipeline_test.dart: silent tonemap is refused; missing capability keeps original params read-only; V-006 cannot auto-accept
+00:00 +7: All tests passed!
+
+=== dart analyze ===
+Analyzing color_effects.dart...
+No issues found!

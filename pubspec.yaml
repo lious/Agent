@@ -105,7 +105,8 @@
     "packages/studio_delete_kind_probe",
     "packages/studio_sibling_job_cancel_probe",
     "packages/studio_output_assurance_probe",
-    "packages/studio_graphics_3d"
+    "packages/studio_graphics_3d",
+    "packages/studio_color_effects"
   ],
   "dev_dependencies": {
     "lints": "^6.0.0",

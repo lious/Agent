@@ -1956,13 +1956,13 @@
       "id": "I-059",
       "title": "条件HDR/高级调色能力实现",
       "status": "planned",
-      "implementationStatus": "notStarted",
-      "verificationStatus": "notRun",
+      "implementationStatus": "partial",
+      "verificationStatus": "partial",
       "fullTaskComplete": false,
-      "implementedScope": "No implementation or verification claimed in this batch",
+      "implementedScope": "No implementation or verification claimed in this batch Increment 3.84 officializes a DEV I-059 ColorEffectsPack and HDR ExportProfile in packages/studio_color_effects/lib/color_effects.dart. Preview reuses ColorPipelineAdmission: PQ/BT.2020/limited metadata and range are preserved, the original hash is unchanged, and without an HDR display verification is numeric only and appearance stays unqualified. SDR export requires an explicit tonemap confirmation. A declared LUT hash does not load a runtime. Missing capability keeps original params read-only. HDR export, appearance qualification, untested publish, and numeric auto-accept without V-006 stay refused. Synthetic fixtures only. This is not an HDR/LUT runtime, not a measured ≤0.002 run, and does not open native color_pipeline.cpp. ColorPipelineAdmission.i059Started stays false.",
       "evidence": [],
-      "remainingAcceptance": "通过V-006数值/观感各自资格；无HDR硬件不标观感实测；缺功能保原参数只读；变更tonemap要用户确认。",
-      "remainingScope": "含已冻结色彩管线/LUT/tonemap；不扩大到未设计调色面板全集。",
+      "remainingAcceptance": "通过V-006数值/观感各自资格；无HDR硬件不标观感实测；缺功能保原参数只读；变更tonemap要用户确认。 Increment 3.84 已在 packages/studio_color_effects 的 ColorEffectsPack / HdrExportProfile 层官方化上述协议（无 HDR 显示器只做数值验证且不声称观感合格、缺功能保原参数只读、变更 tonemap 要用户确认、不得静默截成 8bit 或丢掉 metadata/range），但门禁 V-006=advanced-color 仍未满足，真实运行时与数值/观感实测仍未打开，不据此把 I-059 标 complete。",
+      "remainingScope": "含已冻结色彩管线/LUT/tonemap；不扩大到未设计调色面板全集。 Increment 3.84 已官方化开发用 ColorEffectsPack 与 HDR ExportProfile，仍未打开 V-006=advanced-color、真实 HDR/LUT 运行时、实测 ≤0.002 或观感资格，也未打开 native color_pipeline.cpp。不据此把 I-059 或 V-006 标 complete。",
       "hardDeps": [
         "I-022",
         "I-024"

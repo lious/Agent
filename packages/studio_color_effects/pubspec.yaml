@@ -1,0 +1,22 @@
+{
+  "name": "studio_color_effects",
+  "version": "0.1.0",
+  "publish_to": "none",
+  "description": "DEV I-059 ColorEffectsPack and HDR ExportProfile. Not an HDR/LUT runtime and not V-006 qualification.",
+  "environment": {
+    "sdk": "^3.14.0"
+  },
+  "resolution": "workspace",
+  "dependencies": {
+    "studio_contracts": {
+      "path": "../studio_contracts"
+    },
+    "studio_color_probe": {
+      "path": "../studio_color_probe"
+    }
+  },
+  "dev_dependencies": {
+    "test": "^1.26.3",
+    "lints": "^6.0.0"
+  }
+}
