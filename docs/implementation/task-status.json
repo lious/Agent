@@ -396,7 +396,7 @@
         "evidence/v020-qa-baseline/"
       ],
       "remainingAcceptance": "已知违规检测precision/recall初始目标≥0.8 仍未实测，不宣称已达成。 unknown不自动判好、锁片段覆盖=0、正确镜头重生数=0、人工标注与模型评分分列，已由 Increment 2.52 在 QaBaselineCompiler / 修复 oracle 层官方化（未知不升为 pass、无 calibrationHash 的硬项模型分不能自动放行、已通过镜头不重生、锁交集 NeedsReview、锁字幕不改写、仅靠 OCR 不能判画面正确、缺视频理解或未接口型同步不得伪造分数、未注册特效 UNSUPPORTED_EDIT_TECHNIQUE、未批准付费修复 APPROVAL_REQUIRED、默认最多 2 轮修复），但不据此把 V-020 标 complete。",
-      "remainingScope": "含叙事/人物/商品/运动/情绪/字幕视听标签；不靠一个LLM judge定真伪。 Increment 2.52 已官方化官方维度（semantic/story/identity/sku/motion/av/caption/instruction/emotion/rights）、人工标注与模型评分分列、unknown 不等于 pass、无校准模型分不能自动质量放行、修复 oracle 不覆盖锁字段且不重生已通过镜头、以及不把单一 LLM judge 当真伪。 20 条好/坏片段的实测 precision/recall、生产规模 held-out 标签集、I-035 产品 QAService/RepairPlanner/审片 UI、以及付费模型评测仍未打开；不据此把 V-020 标 complete。",
+      "remainingScope": "含叙事/人物/商品/运动/情绪/字幕视听标签；不靠一个LLM judge定真伪。 Increment 2.52 已官方化官方维度（semantic/story/identity/sku/motion/av/caption/instruction/emotion/rights）、人工标注与模型评分分列、unknown 不等于 pass、无校准模型分不能自动质量放行、修复 oracle 不覆盖锁字段且不重生已通过镜头、以及不把单一 LLM judge 当真伪。 20 条好/坏片段的实测 precision/recall、生产规模 held-out 标签集、I-035 产品 QAService/RepairPlanner/审片 UI、以及付费模型评测仍未打开；不据此把 V-020 标 complete。 Increment 3.81 打开的是 I-035 开发用产品闭环协议，不实测 precision/recall，不把 V-020 标通过。",
       "hardDeps": [],
       "blockers": []
     },
@@ -1440,13 +1440,13 @@
       "id": "I-035",
       "title": "影视QA与最小修复闭环",
       "status": "planned",
-      "implementationStatus": "notStarted",
-      "verificationStatus": "notRun",
+      "implementationStatus": "partial",
+      "verificationStatus": "partial",
       "fullTaskComplete": false,
-      "implementedScope": "No implementation or verification claimed in this batch",
+      "implementedScope": "No implementation or verification claimed in this batch Increment 3.81 officializes a DEV I-035 QAService / RepairPlanner / ReviewSession loop in packages/studio_quality/lib/{qa,repair}.dart: evaluate findings with the Increment 2.52 baseline rules, propose a minimal repair, and review hard unknowns on a DEV 审片 surface. Already-passed shots are not paid-regenerated, locked captions are not rewritten, low confidence does not auto-pass, unapproved paid quotes are APPROVAL_REQUIRED, and default rounds are capped at 2. Unclear model-only findings escalate to a human and cannot loop on self-score. Label fixtures only. This does not start paid generation, claim V-020 precision/recall, or open a pixel review UI.",
       "evidence": [],
-      "remainingAcceptance": "已正确镜头重新付费生成=0；锁字幕改动=0；低置信不自动通过；修复次数/付费不超批准上限。",
-      "remainingScope": "含规则/模型/人工分层、unknown、最小子图；不承诺零修改成片。",
+      "remainingAcceptance": "已正确镜头重新付费生成=0；锁字幕改动=0；低置信不自动通过；修复次数/付费不超批准上限。 Increment 3.81 已在 packages/studio_quality 的 QaService / RepairPlanner / ReviewSession 层官方化上述协议（passedShotsPaidRegenerated=0、lockedCaptionsRewritten=0、低置信不得 auto-pass、默认最多 2 轮、未批准付费报价 APPROVAL_REQUIRED、定位不明转人工），但门禁 V-020=qa 仍未满足，真实模型判断与像素审片 UI 仍未打开，不据此把 I-035 标 complete。",
+      "remainingScope": "含规则/模型/人工分层、unknown、最小子图；不承诺零修改成片。 Increment 3.81 已官方化开发用 QAService/RepairPlanner/审片协议，仍未打开真实模型评测、实测 precision/recall、付费修复或像素审片 UI；门禁 V-020=qa 仍未满足。不据此把 I-035 标 complete，也不把 V-020 标通过。",
       "hardDeps": [
         "I-032",
         "I-033"
