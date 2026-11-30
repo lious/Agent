@@ -63,3 +63,17 @@ snapshot. See `tools/spikes/cosyvoice/` and
 not V-015 qualification, not CosyVoice-ttsfrd, and not a new
 CosyVoice3 / OpenVoiceV2 pack id.
 
+
+Increment 4.56 also pins and installs `mobilesam-vit-t@1.0.0` (the official
+ChaoningZhang/MobileSAM `weights/mobile_sam.pt` vit_t checkpoint) through
+the same shared module (not a MobileSAM inference runtime, not an
+ONNX/CoreML conversion, not SAM 2 / BiRefNet / LaMa, and not V-011
+qualification):
+
+```text
+PATH=/workspace/toolchains/flutter/bin:$PATH \
+  dart run packages/studio_model_install/bin/install_official_pack.dart \
+  --pack mobilesam-vit-t@1.0.0 \
+  --root /workspace/studio-model-packs
+```
+

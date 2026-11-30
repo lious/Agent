@@ -544,13 +544,76 @@ final officialCosyvoice20p5bPin = OfficialModelPackPin(
   ],
 );
 
+
+/// Official ChaoningZhang/MobileSAM `vit_t` checkpoint
+/// `weights/mobile_sam.pt`, as named by s8o / s6b / s8u and published
+/// in the official GitHub repository
+/// https://github.com/ChaoningZhang/MobileSAM. This is the official
+/// Apache-2.0 MobileSAM weight used by `sam_model_registry["vit_t"]`,
+/// not MobileSAMv2, not EfficientSAM, not SAM 2, not an unofficial or
+/// third-party ONNX/CoreML/quantized conversion, and not a LaMa or
+/// BiRefNet checkpoint.
+///
+/// URL, filename, and size were taken from the official repository
+/// path `weights/mobile_sam.pt` and independently confirmed with a
+/// HEAD of the revision-pinned official raw URL on 2026-11-30
+/// (Asia/Shanghai) (`Content-Length: 40728226`). The file last
+/// changed at sourceRevision
+/// `a509aac54fdd7af59f843135f2f7cee307283c88` and is unchanged at
+/// current official master
+/// `f706ad9c4eb7f219c00d9050e46328518ffb65d2`. Production verify uses
+/// the full SHA-256 digest below, independently re-measured after
+/// install through `ModelPackInstaller`.
+final officialMobilesamVitTPin = OfficialModelPackPin(
+  packId: packMobilesamVitT,
+  version: '1.0.0',
+  payloadUrl: Uri.parse(
+    'https://raw.githubusercontent.com/ChaoningZhang/MobileSAM/a509aac54fdd7af59f843135f2f7cee307283c88/weights/mobile_sam.pt',
+  ),
+  filename: 'mobile_sam.pt',
+  sizeBytes: 40728226,
+  digestSha256:
+      '6dbb90523a35330fedd7f1d3dfc66f995213d81b29a5ca8108dbcdd4e37d6c2f',
+  payloadKind: 'torch-pth',
+  sourceRevisionNote:
+      'ChaoningZhang/MobileSAM official weights/mobile_sam.pt for '
+      'model_type vit_t; sourceRevision '
+      'a509aac54fdd7af59f843135f2f7cee307283c88 (the commit that last '
+      'changed this file). The same object is unchanged at official '
+      'master f706ad9c4eb7f219c00d9050e46328518ffb65d2, observed '
+      '2026-11-30 (Asia/Shanghai). Official URL '
+      'https://raw.githubusercontent.com/ChaoningZhang/MobileSAM/'
+      'a509aac54fdd7af59f843135f2f7cee307283c88/weights/mobile_sam.pt. '
+      'Size 40728226. Apache-2.0 project LICENSE evidence is recorded; '
+      'the official tree at this revision does not include a separate '
+      'TinyViT license file. No Studio commercial grant is recorded. '
+      's6b: the official export_onnx_model.py script exports the prompt '
+      'encoder + mask decoder with image_embeddings input; the image '
+      'encoder is not already exported, and README GPU/Mac demo timings '
+      'are not extrapolated to mobile. This pack pin is the official '
+      'upstream .pt, not an ONNX or CoreML conversion. Install verifies '
+      'the pinned upstream digest and does not unpickle. Untrusted '
+      'payloadKind pickle remains refused.',
+  licenseEvidence: ModelLicenseEvidence(
+    status: 'unknown',
+    licenseId: 'apache-2.0',
+    termsSha256:
+        'c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4',
+    evidenceUrl:
+        'https://raw.githubusercontent.com/ChaoningZhang/MobileSAM/'
+        'f706ad9c4eb7f219c00d9050e46328518ffb65d2/LICENSE',
+  ),
+);
+
 /// Official pins known in this increment: whisper-base@1.0.0 (4.45),
 /// demucs-htdemucs@1.0.0 (4.48), realesrgan-x4plus@1.0.0 (4.50),
-/// kokoro-82m@1.0.0 (4.52), and cosyvoice2-0.5b@1.0.0 (4.54).
+/// kokoro-82m@1.0.0 (4.52), cosyvoice2-0.5b@1.0.0 (4.54), and
+/// mobilesam-vit-t@1.0.0 (4.56).
 final officialStudioPackPins = Map<String, OfficialModelPackPin>.unmodifiable({
   packWhisperBase: officialWhisperBasePin,
   packDemucsHtdemucs: officialDemucsHtdemucsPin,
   packRealesrganX4plus: officialRealesrganX4plusPin,
   packKokoro82m: officialKokoro82mPin,
   packCosyvoice20p5b: officialCosyvoice20p5bPin,
+  packMobilesamVitT: officialMobilesamVitTPin,
 });
