@@ -1,0 +1,28 @@
+{
+  "increment": "4.34",
+  "base": "48105318f895f8a81e8e0e63ebc9c7de01a1ca26",
+  "implementationSliceLanded": true,
+  "admissionOnly": true,
+  "i013MarkedComplete": false,
+  "extraApprovalOfficialized": false,
+  "policyReplacesApprovalsOfficialized": false,
+  "packingClusterReopened": false,
+  "typographyRuntimeInvented": false,
+  "schemaV10Merged": false,
+  "editProposalsInvented": false,
+  "foundationAppRewritten": false,
+  "paidApiCalled": false,
+  "completeOpenTypeShapingClaimed": false,
+  "userVersion": 9,
+  "inversePatchKind": "restoreSnapshot",
+  "unchangedSha256": {
+    "packages/studio_unknown_failure_probe/lib/unknown_failure_admission.dart": "db10d20f689f267d98c461b92f80572d84a0aae2479d0efa6078b34ea5dcf8b4",
+    "packages/studio_license_facts_epoch_probe/lib/license_facts_epoch_admission.dart": "ac599ead8b8c0612f370079f7e7fab4cd89c0e19b19c34c3f29a33663f813dd7",
+    "packages/studio_unknown_extension_probe/lib/unknown_extension_admission.dart": "af60ed6514c78642f9c21498fea666af3f00b57fa204864be79f1f8d0472458d",
+    "packages/studio_policy_rebase_probe/lib/policy_rebase_admission.dart": "af4a67296ac33c09771f9af5859880b02cc0def45fc00902c1171b043b105c7e",
+    "packages/studio_license_execution_probe/lib/license_execution_admission.dart": "a66f3b1dab389dbfefd7e512053fe5be7203baba4960bb14f1eb9a241673bb7e",
+    "packages/studio_editor_ui/lib/workbench_product_chrome.dart": "d6b0ff1c43a2dfae559c1887ea7fc13ad84525a854b3b19f3a02ac7e4b2bdf5f",
+    "packages/studio_text_shaper/lib/studio_text_shaper.dart": "81a88a9fbe922c8631a16e702e64edf22823c797550757737c9a27229b7c664a",
+    "packages/studio_text_shaper/lib/src/opentype_shaper.dart": "194347c745e09123d787e9c3b4ff7e8edf3412bac31af16430cb18e245f22868"
+  }
+}

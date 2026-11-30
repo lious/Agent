@@ -1,0 +1,8 @@
+test_codes_and_plan_bind_the_s1b_leaderboard_license_leftover (tools.tests.test_s1b_leaderboard_license.LeaderboardLicenseAdmissionTests.test_codes_and_plan_bind_the_s1b_leaderboard_license_leftover) ... ok
+test_counts_and_frozen_admissions_unchanged (tools.tests.test_s1b_leaderboard_license.LeaderboardLicenseAdmissionTests.test_counts_and_frozen_admissions_unchanged) ... ok
+test_increment_lands_admission_without_opening_runtimes (tools.tests.test_s1b_leaderboard_license.LeaderboardLicenseAdmissionTests.test_increment_lands_admission_without_opening_runtimes) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.014s
+
+OK

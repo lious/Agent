@@ -1,0 +1,4 @@
+00:00 +0: loading packages/studio_leaderboard_license_probe/test/license/s1b_leaderboard_license_test.dart
+00:00 +0: packages/studio_leaderboard_license_probe/test/license/s1b_leaderboard_license_test.dart: a leaderboard must not be used to supplement license evidence
+00:00 +1: packages/studio_leaderboard_license_probe/test/license/s1b_leaderboard_license_test.dart: extra-approval wrap, MODEL_NAME_NOT_HASH, C.5 typography, and FoundationApp stay closed
+00:00 +2: All tests passed!
