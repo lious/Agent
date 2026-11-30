@@ -13,6 +13,8 @@
 
 [I-013 C/A/O operation implication DEV API v1](s1a-operation-implication-v1.md) officializes the already-planned s1a 「操作」 leftover 「C允许不推出H/D，A不推出自托管，O不反向授权违规运行权重」: admitting C does not imply H or D, admitting A does not imply self-hosting, and admitting O does not reverse-authorize a disallowed weight run. Increment 4.11 is a DEV-PURE admission slice: it does not officialize 「商业再分发许可缺口按1C仅提示，不剔除用户选定收集的字节」 (already complete under `FONT_REDISTRIBUTION_FACT`, Increment 3.32 LicenseExecutionAdmission, and s5d 「再分发/执行许可分开」), does not officialize 「禁止标合法自包含」, and does not re-qualify Increment 3.35 LicenseProvenanceAdmission, Increment 4.10 CrossAppRecheckAdmission, or I-001 「两App同asset字节但session不可互读」.
 
+[I-013 subject classification DEV API v1](s1a-subject-classification-v1.md) officializes the already-planned s1a 「适用主体」 leftovers 「免费获客也不能自动视为非商业」 and 「用户本人创作权利与运营方权利分别评估」: free user-acquisition must not automatically be treated as non-commercial, and the end-user's own creative rights must be evaluated separately from the operator's rights. Increment 4.13 is a DEV-PURE admission slice: it does not re-qualify Increment 3.35 LicenseProvenanceAdmission, Increment 4.11 OperationImplicationAdmission, Increment 4.12 LegalSelfContainedAdmission, or I-033 「不代表许可grant」.
+
 ```text
 // contracts/commercial_use_v1.dart；harness/license_compliance_gate.dart
 CommercialUseContext {

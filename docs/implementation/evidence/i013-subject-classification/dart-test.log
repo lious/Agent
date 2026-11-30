@@ -1,0 +1,4 @@
+00:00 +0: loading packages/studio_subject_classification_probe/test/license/s1a_subject_classification_test.dart
+00:00 +0: packages/studio_subject_classification_probe/test/license/s1a_subject_classification_test.dart: free acquisition is not automatically non-commercial, and creator and operator rights are evaluated separately
+00:00 +1: packages/studio_subject_classification_probe/test/license/s1a_subject_classification_test.dart: LicenseProvenanceAdmission, OperationImplicationAdmission, LegalSelfContainedAdmission, I-033 grant, and paid APIs stay closed
+00:00 +2: All tests passed!
