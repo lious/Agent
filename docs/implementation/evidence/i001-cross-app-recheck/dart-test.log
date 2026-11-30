@@ -1,0 +1,4 @@
+00:00 +0: loading packages/studio_cross_app_recheck_probe/test/license/s1a_cross_app_recheck_test.dart
+00:00 +0: packages/studio_cross_app_recheck_probe/test/license/s1a_cross_app_recheck_test.dart: crossing apps must recheck target subject, region, and operation
+00:00 +1: packages/studio_cross_app_recheck_probe/test/license/s1a_cross_app_recheck_test.dart: I-001 isolation, SharedLibraryAdmission, LicenseProvenanceAdmission, MODELS_REFERENCED_NOT_DOWNLOADED, and paid APIs stay closed
+00:00 +2: All tests passed!

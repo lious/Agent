@@ -9,6 +9,8 @@
 | 分发/API | D/R需核验App商店条款、链接/源代码义务与权重再分发是否相容；用户主动下载不自动免除发行方责任。A须验证具体vendor/offer/model/revision/地区/输出/转售与嵌入C端权限，不因有API就推断获得自托管权利；本轮没有接入/调用服务。 |
 | 多App/归档 | 可信AppProfile商业角色不可被LLM/外部Skill/“个人模式”降级；授权按App/租户隔离。工程仅存许可ID、条款hash、公开义务与可分发清单，不带密钥/合同私密正文。未选择收集或物理缺失的权重列引用/缺失清单；商业再分发许可缺口按1C仅提示，不剔除用户选定收集的字节。跨App按目标主体/地区/操作重检。 |
 
+[I-001 cross-App subject/region/operation recheck DEV API v1](s1a-cross-app-recheck-v1.md) officializes the already-planned s1a 「跨App按目标主体/地区/操作重检」 rule: a cross-App path is admitted only when the target subject, region, and operation were rechecked. Increment 4.10 is a DEV-PURE admission slice: it does not officialize 「未选择收集或物理缺失的权重列引用/缺失清单」 (already complete under `MODELS_REFERENCED_NOT_DOWNLOADED` and Increment 2.50), does not officialize 「商业再分发许可缺口按1C仅提示」, and does not re-qualify Increment 3.35 LicenseProvenanceAdmission, Increment 3.13 SharedLibraryAdmission, `workspace_test.dart` isolation, or I-001 「两App同asset字节但session不可互读」.
+
 ```text
 // contracts/commercial_use_v1.dart；harness/license_compliance_gate.dart
 CommercialUseContext {

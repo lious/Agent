@@ -1,0 +1,18 @@
+{
+  "increment": "4.10",
+  "base": "a8d8e395427516e2e001c990dcb7fcfd0f32f851",
+  "implementationSliceLanded": true,
+  "admissionOnly": true,
+  "i001MarkedComplete": false,
+  "missingWeightInventoryOfficialized": false,
+  "commercialRedistributionOfficialized": false,
+  "appGroupRuntimeInvented": false,
+  "paidApiCalled": false,
+  "userVersion": 9,
+  "inversePatchKind": "restoreSnapshot",
+  "unchangedSha256": {
+    "packages/studio_license_provenance_probe/lib/license_provenance_admission.dart": "4878c655e72d4e5be67fbbac2b915ee07072b4d6c9fdbf292ce287dacc706964",
+    "packages/studio_shared_library_probe/lib/shared_library_admission.dart": "54f01008b8d60dc0f5ad503a93f1184b595f07005dca3635d55101c1fe643e83",
+    "packages/studio_document/lib/resource_closure.dart": "a830c4f6135da7ef7302868f52a54d2f94f967137cb44f0fb696cee91a5271dc"
+  }
+}
