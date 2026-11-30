@@ -1,0 +1,239 @@
+import 'package:studio_contracts/studio_contracts.dart';
+
+import 'codes.dart';
+import 'manifest.dart';
+import 'store.dart';
+import 'transport.dart';
+
+final class ModelInstallRecord {
+  const ModelInstallRecord({
+    required this.packId,
+    required this.version,
+    required this.digestSha256,
+    required this.state,
+  });
+
+  final String packId, version, digestSha256, state;
+  bool get installed => state == 'installed';
+}
+
+/// Shared generic s10 model-management module: download and update use
+/// one staging / sliced-resume / signed-manifest+sha256 / installed
+/// pipeline. Feature code reuses this module and must not invent a
+/// per-feature downloader. This is not a real inference runtime and
+/// does not download production weights.
+final class ModelPackInstaller {
+  ModelPackInstaller({
+    required this.store,
+    required this.transport,
+    required this.trustedSignatures,
+    this.chunkSize = 65536,
+    this.blockManualEdit = false,
+  }) {
+    if (chunkSize <= 0) {
+      throw const StudioException('INVALID_ID', 'chunkSize');
+    }
+  }
+
+  final ModelPackStore store;
+  final ModelPackTransport transport;
+  final Map<String, String> trustedSignatures;
+  final int chunkSize;
+
+  /// If true, [assertManualEditAllowed] refuses. Default is false:
+  /// a missing model must not block manual editing (ADR 0237).
+  final bool blockManualEdit;
+
+  bool get paidCloudAutoPromoted => false;
+
+  List<String> recoveryOptions() =>
+      List<String>.unmodifiable(localRecoveryOptions);
+
+  bool isInstalled(String packId) => store.hasInstalled(packId);
+
+  String? installedVersion(String packId) => store.installedVersion(packId);
+
+  /// Pack ids from [required] that are not yet installed, in declaration
+  /// order. Incomplete staging or an isolated failed pack is missing.
+  List<String> missingPackIds(Iterable<String> required) => [
+    for (final id in required)
+      if (!isInstalled(id)) id,
+  ];
+
+  void requireInstalled(String packId) => requireInstalledAll([packId]);
+
+  void requireInstalledAll(Iterable<String> required) {
+    final missing = missingPackIds(required);
+    if (missing.isNotEmpty) {
+      throw StudioException(modelNotInstalled, missing.join(','));
+    }
+  }
+
+  /// Manual editing stays available while a model is missing.
+  void assertManualEditAllowed() {
+    if (blockManualEdit) {
+      throw const StudioException(modelMissingBlocksManualEdit, 'manualEdit');
+    }
+  }
+
+  /// s8u: missing models offer local retry/change-params/supplement,
+  /// never an automatic paid cloud job.
+  void refusePaidCloudAutoPromote() {
+    throw const StudioException(paidCloudAutoPromoteForbidden, 'cloud');
+  }
+
+  Future<ModelInstallRecord> downloadAndInstall({
+    required Uri payloadUrl,
+    required ModelInstallManifest manifest,
+  }) async {
+    final previous = store.installedVersion(manifest.packId);
+    final previousBytes = previous == null
+        ? null
+        : store.installedBytes(manifest.packId, version: previous);
+
+    try {
+      _checkSignature(manifest);
+      final bytes = await _downloadToStaging(payloadUrl, manifest);
+      _verify(manifest, bytes);
+      store.install(manifest.packId, manifest.version, bytes, {
+        'packId': manifest.packId,
+        'version': manifest.version,
+        'digestSha256': manifest.digestSha256,
+        'signatureSha256': manifest.signatureSha256,
+        'sizeBytes': manifest.sizeBytes,
+      });
+      return ModelInstallRecord(
+        packId: manifest.packId,
+        version: manifest.version,
+        digestSha256: manifest.digestSha256,
+        state: 'installed',
+      );
+    } on StudioException catch (error) {
+      // Transfer interruptions leave staging + progress so a later
+      // call can resume from the last complete chunk. Verify and disk
+      // failures isolate the bad pack and keep any previous version.
+      if (error.code != modelPackTransferInterrupted) {
+        store.isolateStaging(manifest.packId, manifest.version, error.code);
+        if (previous != null &&
+            previousBytes != null &&
+            !store.hasInstalled(manifest.packId)) {
+          store.install(manifest.packId, previous, previousBytes, {
+            'packId': manifest.packId,
+            'version': previous,
+          });
+        }
+      }
+      rethrow;
+    }
+  }
+
+  /// Same generic pipeline as [downloadAndInstall] for a new version of
+  /// an already-installed pack. The previous version stays current until
+  /// the new payload verifies. A pack that is not yet installed is
+  /// [modelNotInstalled], not a silent first install.
+  Future<ModelInstallRecord> update({
+    required Uri payloadUrl,
+    required ModelInstallManifest manifest,
+  }) async {
+    if (!isInstalled(manifest.packId)) {
+      throw StudioException(modelNotInstalled, manifest.packId);
+    }
+    return downloadAndInstall(payloadUrl: payloadUrl, manifest: manifest);
+  }
+
+  void _checkSignature(ModelInstallManifest manifest) {
+    final trusted = trustedSignatures[manifest.packId];
+    if (trusted == null || trusted != manifest.signatureSha256) {
+      throw StudioException(modelPackBadSignature, 'signature');
+    }
+  }
+
+  void _verify(ModelInstallManifest manifest, List<int> bytes) {
+    if (bytes.length != manifest.sizeBytes ||
+        sha256Hex(bytes) != manifest.digestSha256) {
+      throw StudioException(modelPackBadSignature, 'digest');
+    }
+  }
+
+  Future<List<int>> _downloadToStaging(
+    Uri payloadUrl,
+    ModelInstallManifest manifest,
+  ) async {
+    final packId = manifest.packId;
+    final version = manifest.version;
+    var offset = store.stagingLength(packId, version);
+    final progress = store.readProgress(packId, version);
+    if (progress != null) {
+      if (progress['digestSha256'] != manifest.digestSha256 ||
+          progress['signatureSha256'] != manifest.signatureSha256 ||
+          progress['sizeBytes'] != manifest.sizeBytes) {
+        store.isolateStaging(packId, version, 'staleProgress');
+        offset = 0;
+      }
+    }
+    if (store.availableBytes < manifest.sizeBytes - offset) {
+      throw StudioException(modelPackDiskInsufficient, packId);
+    }
+    while (offset < manifest.sizeBytes) {
+      if (store.availableBytes < manifest.sizeBytes - offset) {
+        throw StudioException(modelPackDiskInsufficient, packId);
+      }
+      final end = offset + chunkSize - 1;
+      final slice = await transport.fetch(
+        payloadUrl,
+        start: offset,
+        endInclusive: end >= manifest.sizeBytes ? manifest.sizeBytes - 1 : end,
+      );
+      if (slice.start != offset) {
+        throw const StudioException(modelPackTransferInterrupted, 'range');
+      }
+      store.appendStaging(packId, version, slice.bytes);
+      offset += slice.bytes.length;
+      store.writeProgress(packId, version, {
+        'offset': offset,
+        'sizeBytes': manifest.sizeBytes,
+        'digestSha256': manifest.digestSha256,
+        'signatureSha256': manifest.signatureSha256,
+      });
+    }
+    final bytes = store.stagingBytes(packId, version);
+    if (bytes == null) {
+      throw StudioException(modelPackBadSignature, 'staging');
+    }
+    return bytes;
+  }
+}
+
+/// Model-dependent feature entrypoint. The concrete feature may be used
+/// only when every required pack is installed. This is not a real
+/// inference runtime and has no private downloader.
+final class ModelDependentFeature {
+  ModelDependentFeature(this.installer, {required List<String> requiredPackIds})
+    : requiredPackIds = List<String>.unmodifiable(requiredPackIds) {
+    if (this.requiredPackIds.isEmpty) {
+      throw const StudioException('INVALID_ID', 'requiredPackIds');
+    }
+    for (final id in this.requiredPackIds) {
+      requireId(id);
+    }
+  }
+
+  final ModelPackInstaller installer;
+  final List<String> requiredPackIds;
+
+  List<String> get missingPackIds => installer.missingPackIds(requiredPackIds);
+
+  /// Refuses with [modelNotInstalled] naming every missing pack id, in
+  /// declaration order. Does not run a partial set or substitute another
+  /// installed pack.
+  void use() => installer.requireInstalledAll(requiredPackIds);
+
+  bool get manualEditAllowed {
+    installer.assertManualEditAllowed();
+    return true;
+  }
+
+  List<String> get recoveryOptions => installer.recoveryOptions();
+
+  bool get paidCloudAutoPromoted => installer.paidCloudAutoPromoted;
+}

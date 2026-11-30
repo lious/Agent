@@ -1,0 +1,8 @@
+test_increment_does_not_complete_i030_or_claim_real_inference (tools.tests.test_s10_model_pack_install.ModelPackInstallTests.test_increment_does_not_complete_i030_or_claim_real_inference) ... ok
+test_library_is_generic_and_keeps_frozen_files (tools.tests.test_s10_model_pack_install.ModelPackInstallTests.test_library_is_generic_and_keeps_frozen_files) ... ok
+test_plan_binds_generic_module_and_multi_model_gate (tools.tests.test_s10_model_pack_install.ModelPackInstallTests.test_plan_binds_generic_module_and_multi_model_gate) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.005s
+
+OK

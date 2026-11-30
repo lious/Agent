@@ -1,0 +1,20 @@
+{
+  "name": "studio_model_install",
+  "version": "0.1.0",
+  "publish_to": "none",
+  "description": "DEV s10 model-pack staging download, sliced resume, manifest+sha256 verify, and installed feature gate. No real-weight or inference claim.",
+  "environment": {
+    "sdk": "^3.14.0"
+  },
+  "resolution": "workspace",
+  "dependencies": {
+    "studio_contracts": {
+      "path": "../studio_contracts"
+    },
+    "crypto": "^3.0.7"
+  },
+  "dev_dependencies": {
+    "test": "^1.26.3",
+    "lints": "^6.0.0"
+  }
+}
