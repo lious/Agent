@@ -135,6 +135,7 @@
     "packages/studio_variant_capability_probe",
     "packages/studio_weight_license_scope_probe",
     "packages/studio_lama_temporal_probe",
+    "packages/studio_personal_output_right_probe",
     "packages/studio_graphics_3d",
     "packages/studio_color_effects"
   ],
