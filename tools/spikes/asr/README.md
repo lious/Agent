@@ -21,3 +21,10 @@ only when the pin is missing or the digest fails.
 Default binary after a local build:
 
 `/workspace/toolchains/whisper.cpp/build/bin/studio-whisper-run`
+
+Increment 4.47 / ADR 0330 officializes word-level energy forced
+alignment (`word_forced_align.h`) on this same runner. The binary
+emits a window-level `words` array with island-aligned times and
+keeps raw token times as `rawT0Ms` / `rawT1Ms`.
+`word_forced_align_test` covers isolated bursts, silence, continuous
+speech, and extra short noise islands without loading weights.

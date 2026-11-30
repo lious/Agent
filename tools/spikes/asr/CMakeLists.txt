@@ -14,3 +14,6 @@ target_link_libraries(studio-whisper-run PRIVATE whisper ggml ggml-cpu ggml-base
 set_target_properties(studio-whisper-run PROPERTIES
   BUILD_RPATH "${WHISPER_BUILD}/bin"
   INSTALL_RPATH "${WHISPER_BUILD}/bin")
+
+add_executable(word_forced_align_test word_forced_align_test.cpp)
+target_compile_features(word_forced_align_test PRIVATE cxx_std_17)

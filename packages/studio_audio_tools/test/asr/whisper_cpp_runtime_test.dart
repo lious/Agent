@@ -240,6 +240,15 @@ void main() {
         spoken.windows.first.text.toLowerCase(),
         contains('fellow americans'),
       );
+      expect(spoken.windows.first.words, isNotEmpty);
+      expect(spoken.windows.first.wordForcedAlignment, 'energy-islands');
+      expect(spoken.windows.first.speechIslandCount, greaterThan(0));
+      var previous = -1;
+      for (final word in spoken.windows.first.words) {
+        expect(word.t0Ms, greaterThanOrEqualTo(previous));
+        expect(word.t1Ms, greaterThanOrEqualTo(word.t0Ms));
+        previous = word.t0Ms;
+      }
     }
 
     // Locked / hand-edited cues are still omitted.

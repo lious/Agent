@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""Official V-009 Linux probe (Increment 4.46 / ADR 0329).
+"""Official V-009 Linux probe (Increment 4.46 / ADR 0329, Increment 4.47 / ADR 0330).
 
 Runs the official whisper.cpp v1.9.6 studio-whisper-run path against the
 already-installed whisper-base@1.0.0 pack. Measures objective CER/WER,
 word-timestamp median error, 20 silence/music auto-accept checks, and a
-separate noise group. Does not invent human listening scores, does not
-open a paid API, and does not mark V-009 passed unless official
-remainingAcceptance is actually met.
+separate noise group. Word-timestamp alignment uses the runtime's
+energy-island forced-aligned words when present, and number-word
+normalization (one↔1, …) so already-aligned words are fairly counted.
+Does not invent human listening scores or timings, does not open a paid
+API, and does not mark V-009 passed unless official remainingAcceptance
+is actually met and remainingScope leftovers are also honestly met.
 """
 from __future__ import annotations
 
@@ -60,6 +63,50 @@ LADDER_WORDS = [
     "open",
     "close",
 ]
+
+# Alignment-only number-word normalization. This does not rewrite CER/WER
+# hypotheses and does not invent timestamps.
+NUMBER_WORDS = {
+    "zero": "0",
+    "oh": "0",
+    "one": "1",
+    "two": "2",
+    "three": "3",
+    "four": "4",
+    "five": "5",
+    "six": "6",
+    "seven": "7",
+    "eight": "8",
+    "nine": "9",
+    "ten": "10",
+    "eleven": "11",
+    "twelve": "12",
+    "thirteen": "13",
+    "fourteen": "14",
+    "fifteen": "15",
+    "sixteen": "16",
+    "seventeen": "17",
+    "eighteen": "18",
+    "nineteen": "19",
+    "twenty": "20",
+    "thirty": "30",
+    "forty": "40",
+    "fifty": "50",
+    "sixty": "60",
+    "seventy": "70",
+    "eighty": "80",
+    "ninety": "90",
+    "hundred": "100",
+}
+
+
+def canonical_align_word(word: str) -> str:
+    token = word.lower()
+    if token in NUMBER_WORDS:
+        return NUMBER_WORDS[token]
+    if token.isdigit():
+        return str(int(token))
+    return token
 
 
 def sha256(path: Path) -> str:
@@ -323,28 +370,40 @@ def window_text(data: dict) -> str:
 
 
 def word_times(data: dict) -> list[tuple[str, int]]:
-    """Return (normalized_word, start_ms_in_source) for spoken tokens."""
+    """Return (canonical_word, start_ms_in_source) for spoken words."""
     out: list[tuple[str, int]] = []
     for window in data.get("windows", []):
         base_ms = int(round(window["startSample"] * 1000 / 16000))
+        words = window.get("words") or []
+        if words:
+            for item in words:
+                parts = normalize_words(item.get("text") or "")
+                if not parts:
+                    continue
+                out.append((canonical_align_word(parts[0]), base_ms + int(item["t0Ms"])))
+            continue
         for seg in window.get("segments", []):
             for tok in seg.get("tokens", []):
-                words = normalize_words(tok.get("text") or "")
-                if not words:
+                parts = normalize_words(tok.get("text") or "")
+                if not parts:
                     continue
-                out.append((words[0], base_ms + int(tok["t0Ms"])))
+                out.append((canonical_align_word(parts[0]), base_ms + int(tok["t0Ms"])))
     return out
 
 
 def align_timestamp_errors(gold: list[dict], hyp: list[tuple[str, int]]) -> list[float]:
-    """Align gold words to equal-text hyp words in order; return |dt| ms."""
+    """Align gold words to equal-text hyp words in order; return |dt| ms.
+
+    Number words are canonicalized (one↔1) so already-aligned words are
+    fairly measured. Timings are not invented.
+    """
     errors: list[float] = []
     j = 0
     for item in gold:
         target = normalize_words(item["word"])
         if not target:
             continue
-        word = target[0]
+        word = canonical_align_word(target[0])
         found = None
         for k in range(j, len(hyp)):
             if hyp[k][0] == word:
@@ -477,6 +536,8 @@ def main() -> int:
         "humanReviewPerformed": False,
         "humanWordAlignmentOfNaturalSpeech": False,
         "officialChineseCleanSpeechGoldAvailable": False,
+        "numberWordNormalizationUsed": True,
+        "wordForcedAlignment": "energy-islands",
         "requestCloudAsrOpened": False,
         "diarizationEnabled": False,
         "paidApiOpened": False,
@@ -567,6 +628,10 @@ def main() -> int:
             "goldWordCount": len(fixtures["ladder"]["words"]),
             "timestampErrorsMs": errors_ms,
             "timestampMedianErrorMs": median(errors_ms),
+            "numberWordNormalizationUsed": True,
+            "wordForcedAlignment": data.get("wordForcedAlignment")
+            or (data.get("windows") or [{}])[0].get("wordForcedAlignment"),
+            "speechIslandCount": (data.get("windows") or [{}])[0].get("speechIslandCount"),
         }
 
     silence_rows = []
@@ -614,6 +679,10 @@ def main() -> int:
         and groups["silence_music_20"]["directlyAutoAccepted"] == 0
     )
     multilingual_ok = measured["officialChineseCleanSpeechGoldAvailable"]
+    noise_ok = groups.get("noise_jfk") is not None and not groups["noise_jfk"].get("skipped")
+    # Official remainingAcceptance is only the four frozen clauses. Missing
+    # official Chinese gold is a remainingScope leftover and keeps V-009
+    # blocked, but it is not folded into remainingAcceptanceMet.
     remaining_met = (
         clean_cer is not None
         and clean_wer is not None
@@ -622,19 +691,23 @@ def main() -> int:
         and ts_median is not None
         and ts_median <= 200
         and twenty_ok
-        and multilingual_ok
-        and groups.get("noise_jfk") is not None
-        and not groups["noise_jfk"].get("skipped")
+        and noise_ok
     )
+    # Qualification also requires remainingScope leftovers that this host
+    # cannot honestly invent (official Chinese gold, human alignment).
+    qualified = remaining_met and multilingual_ok
     # Noise is reported separately; it is not folded into the clean-speech rate.
     report = {
         "id": "V-009",
-        "status": "passed" if remaining_met else "blocked",
-        "passed": remaining_met,
+        "status": "passed" if qualified else "blocked",
+        "passed": qualified,
         "remainingAcceptanceMet": remaining_met,
         "remainingAcceptance": "净音CER/WER目标≤20%；已对齐词时码中位误差≤200ms；静音/音乐20段无直接自动接受的幻觉；噪声分组单列。",
-        "whyUnmet": [] if remaining_met else _unmet_reasons(
-            clean_cer, clean_wer, ts_median, twenty_ok, multilingual_ok, groups
+        "whyUnmet": [] if remaining_met else _acceptance_unmet_reasons(
+            clean_cer, clean_wer, ts_median, twenty_ok, noise_ok
+        ),
+        "whyBlocked": [] if qualified else _blocked_reasons(
+            remaining_met, multilingual_ok
         ),
         "measured": measured
         | {
@@ -655,10 +728,10 @@ def main() -> int:
     print("measured.wordTimestampMedianErrorMs", ts_median)
     print("measured.silenceMusicDirectlyAutoAccepted", report["measured"]["silenceMusicDirectlyAutoAccepted"])
     print("report", report_path)
-    return 0 if remaining_met else 2
+    return 0 if qualified else 2
 
 
-def _unmet_reasons(cer, wer, ts, twenty_ok, multilingual_ok, groups) -> list[str]:
+def _acceptance_unmet_reasons(cer, wer, ts, twenty_ok, noise_ok) -> list[str]:
     reasons = []
     if cer is None or wer is None:
         reasons.append("clean-speech CER/WER was not measured")
@@ -670,12 +743,19 @@ def _unmet_reasons(cer, wer, ts, twenty_ok, multilingual_ok, groups) -> list[str
         reasons.append(f"aligned word-timestamp median error exceeded 200ms ({ts:.1f} ms)")
     if not twenty_ok:
         reasons.append("the 20 silence/music segments did not all stay free of directly auto-accepted hallucinations")
+    if not noise_ok:
+        reasons.append("noise group was not measured")
+    return reasons
+
+
+def _blocked_reasons(remaining_met: bool, multilingual_ok: bool) -> list[str]:
+    reasons = []
+    if not remaining_met:
+        reasons.append("official remainingAcceptance clauses were not all met")
     if not multilingual_ok:
         reasons.append(
             "no licensed or official Chinese clean-speech gold was available; espeak-ng Mandarin is not intelligible enough to serve as clean-speech gold, so base-multilingual remainingScope is unmet"
         )
-    if groups.get("noise_jfk", {}).get("skipped"):
-        reasons.append("noise group was not measured")
     reasons.append(
         "human listening scores were not invented; human word-alignment of natural speech was not performed"
     )

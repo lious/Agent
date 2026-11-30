@@ -1,10 +1,12 @@
-// Official Linux whisper.cpp run path for Increment 4.46 / ADR 0329.
+// Official Linux whisper.cpp run path for Increment 4.46 / ADR 0329,
+// with Increment 4.47 / ADR 0330 word-level energy forced alignment.
 // Loads a caller-supplied official ggml (the already-installed
 // whisper-base@1.0.0 pack). Feeds 16 kHz mono f32[-1,1] into
-// whisper.cpp's own PCM-to-mel. Emits token timestamps and
-// no_speech_prob. Does not enable diarization, does not call a
-// cloud ASR API, and does not download weights.
+// whisper.cpp's own PCM-to-mel. Emits token timestamps, refined
+// word times, and no_speech_prob. Does not enable diarization, does
+// not call a cloud ASR API, and does not download weights.
 #include "whisper.h"
+#include "word_forced_align.h"
 
 #include <cctype>
 #include <cmath>
@@ -259,6 +261,98 @@ std::vector<float> readWav16kMono(const std::string& path) {
     return pcm;
 }
 
+
+struct EmittedToken {
+    std::string text;
+    int t0Ms = 0;
+    int t1Ms = 0;
+    int rawT0Ms = 0;
+    int rawT1Ms = 0;
+    float p = 0.0f;
+};
+
+struct EmittedSegment {
+    std::string text;
+    int t0Ms = 0;
+    int t1Ms = 0;
+    float noSpeech = 0.0f;
+    std::vector<EmittedToken> tokens;
+};
+
+struct WordGroup {
+    studio_asr::WordPrior prior;
+    std::vector<std::pair<int, int>> tokenRefs;  // segment index, token index
+};
+
+bool tokenStartsWord(const std::string& text, bool firstOfWindow) {
+    if (firstOfWindow) return true;
+    if (text.empty()) return false;
+    return std::isspace(static_cast<unsigned char>(text[0]));
+}
+
+std::vector<WordGroup> groupTokensIntoWords(std::vector<EmittedSegment>& segments) {
+    std::vector<WordGroup> groups;
+    for (int si = 0; si < static_cast<int>(segments.size()); ++si) {
+        for (int ti = 0; ti < static_cast<int>(segments[static_cast<size_t>(si)].tokens.size()); ++ti) {
+            auto& tok = segments[static_cast<size_t>(si)].tokens[static_cast<size_t>(ti)];
+            const bool first = groups.empty();
+            if (first || tokenStartsWord(tok.text, false) || groups.empty()) {
+                WordGroup g;
+                g.prior.text = trimCopy(tok.text);
+                g.prior.rawT0Ms = tok.rawT0Ms;
+                g.prior.rawT1Ms = tok.rawT1Ms;
+                g.tokenRefs.push_back({si, ti});
+                groups.push_back(g);
+            } else {
+                auto& g = groups.back();
+                g.prior.text += trimCopy(tok.text);
+                if (tok.rawT1Ms > g.prior.rawT1Ms) g.prior.rawT1Ms = tok.rawT1Ms;
+                g.tokenRefs.push_back({si, ti});
+            }
+        }
+    }
+    return groups;
+}
+
+void applyAlignment(
+    std::vector<EmittedSegment>& segments,
+    const std::vector<WordGroup>& groups,
+    const std::vector<studio_asr::AlignedWord>& aligned) {
+    for (size_t i = 0; i < groups.size() && i < aligned.size(); ++i) {
+        const auto& word = aligned[i];
+        const auto& refs = groups[i].tokenRefs;
+        for (size_t r = 0; r < refs.size(); ++r) {
+            auto& tok = segments[static_cast<size_t>(refs[r].first)].tokens[static_cast<size_t>(refs[r].second)];
+            if (refs.size() == 1) {
+                tok.t0Ms = word.t0Ms;
+                tok.t1Ms = word.t1Ms;
+            } else if (r == 0) {
+                tok.t0Ms = word.t0Ms;
+                tok.t1Ms = word.t0Ms + std::max(10, (word.t1Ms - word.t0Ms) / static_cast<int>(refs.size()));
+            } else if (r + 1 == refs.size()) {
+                tok.t0Ms = std::max(word.t0Ms, tok.t0Ms);
+                tok.t1Ms = word.t1Ms;
+            } else {
+                const int slice = std::max(10, (word.t1Ms - word.t0Ms) / static_cast<int>(refs.size()));
+                tok.t0Ms = word.t0Ms + static_cast<int>(r) * slice;
+                tok.t1Ms = std::min(word.t1Ms, tok.t0Ms + slice);
+            }
+        }
+        // Keep token times monotonic within the word.
+        int cursor = word.t0Ms;
+        for (const auto& ref : refs) {
+            auto& tok = segments[static_cast<size_t>(ref.first)].tokens[static_cast<size_t>(ref.second)];
+            if (tok.t0Ms < cursor) tok.t0Ms = cursor;
+            if (tok.t1Ms <= tok.t0Ms) tok.t1Ms = std::min(word.t1Ms, tok.t0Ms + 10);
+            cursor = tok.t1Ms;
+        }
+        if (!refs.empty()) {
+            auto& last = segments[static_cast<size_t>(refs.back().first)].tokens[static_cast<size_t>(refs.back().second)];
+            last.t1Ms = word.t1Ms;
+        }
+    }
+}
+
 struct Args {
     std::string model;
     std::string wav;
@@ -337,6 +431,7 @@ int main(int argc, char** argv) {
     json << "  \"realInference\": true,\n";
     json << "  \"diarizationEnabled\": false,\n";
     json << "  \"cloudAsrStarted\": false,\n";
+    json << "  \"wordForcedAlignment\": \"energy-islands\",\n";
     json << "  \"windows\": [\n";
 
     const int total = static_cast<int>(pcm.size());
@@ -375,8 +470,8 @@ int main(int argc, char** argv) {
         float maxNoSpeech = 0.0f;
         float minNoSpeech = 1.0f;
         bool anySeg = false;
-        std::ostringstream segs;
-        segs << "      \"segments\": [\n";
+        std::vector<EmittedSegment> segments;
+        segments.reserve(static_cast<size_t>(nSeg));
         for (int i = 0; i < nSeg; ++i) {
             const char* segTextC = whisper_full_get_segment_text(ctx, i);
             const std::string segText = segTextC ? segTextC : "";
@@ -387,33 +482,79 @@ int main(int argc, char** argv) {
             if (noSpeech > maxNoSpeech) maxNoSpeech = noSpeech;
             if (noSpeech < minNoSpeech) minNoSpeech = noSpeech;
             text += segText;
-            if (i) segs << ",\n";
-            segs << "        {\n";
-            segs << "          \"text\": \"" << jsonEscape(segText) << "\",\n";
-            segs << "          \"t0Ms\": " << (t0 * 10) << ",\n";
-            segs << "          \"t1Ms\": " << (t1 * 10) << ",\n";
-            segs << "          \"noSpeechProb\": " << noSpeech << ",\n";
-            segs << "          \"tokens\": [\n";
+            EmittedSegment seg;
+            seg.text = segText;
+            seg.t0Ms = static_cast<int>(t0 * 10);
+            seg.t1Ms = static_cast<int>(t1 * 10);
+            seg.noSpeech = noSpeech;
             const int nTok = whisper_full_n_tokens(ctx, i);
-            bool firstTok = true;
             for (int j = 0; j < nTok; ++j) {
                 const char* tokTextC = whisper_full_get_token_text(ctx, i, j);
                 const std::string tokText = tokTextC ? tokTextC : "";
                 if (isSpecialToken(tokText) || trimCopy(tokText).empty()) continue;
                 const whisper_token_data data = whisper_full_get_token_data(ctx, i, j);
-                if (!firstTok) segs << ",\n";
-                firstTok = false;
+                EmittedToken tok;
+                tok.text = tokText;
+                tok.rawT0Ms = static_cast<int>(data.t0 * 10);
+                tok.rawT1Ms = static_cast<int>(data.t1 * 10);
+                tok.t0Ms = tok.rawT0Ms;
+                tok.t1Ms = tok.rawT1Ms;
+                tok.p = data.p;
+                seg.tokens.push_back(tok);
+            }
+            segments.push_back(seg);
+        }
+
+        auto groups = groupTokensIntoWords(segments);
+        std::vector<studio_asr::WordPrior> priors;
+        priors.reserve(groups.size());
+        for (const auto& g : groups) priors.push_back(g.prior);
+        const auto aligned = studio_asr::alignWords(priors, pcm.data() + start, n, kSampleRate);
+        applyAlignment(segments, groups, aligned);
+
+        std::ostringstream segs;
+        segs << "      \"segments\": [\n";
+        for (size_t i = 0; i < segments.size(); ++i) {
+            const auto& seg = segments[i];
+            if (i) segs << ",\n";
+            segs << "        {\n";
+            segs << "          \"text\": \"" << jsonEscape(seg.text) << "\",\n";
+            segs << "          \"t0Ms\": " << seg.t0Ms << ",\n";
+            segs << "          \"t1Ms\": " << seg.t1Ms << ",\n";
+            segs << "          \"noSpeechProb\": " << seg.noSpeech << ",\n";
+            segs << "          \"tokens\": [\n";
+            for (size_t j = 0; j < seg.tokens.size(); ++j) {
+                const auto& tok = seg.tokens[j];
+                if (j) segs << ",\n";
                 segs << "            {\n";
-                segs << "              \"text\": \"" << jsonEscape(tokText) << "\",\n";
-                segs << "              \"t0Ms\": " << (data.t0 * 10) << ",\n";
-                segs << "              \"t1Ms\": " << (data.t1 * 10) << ",\n";
-                segs << "              \"p\": " << data.p << "\n";
+                segs << "              \"text\": \"" << jsonEscape(tok.text) << "\",\n";
+                segs << "              \"t0Ms\": " << tok.t0Ms << ",\n";
+                segs << "              \"t1Ms\": " << tok.t1Ms << ",\n";
+                segs << "              \"rawT0Ms\": " << tok.rawT0Ms << ",\n";
+                segs << "              \"rawT1Ms\": " << tok.rawT1Ms << ",\n";
+                segs << "              \"p\": " << tok.p << "\n";
                 segs << "            }";
             }
             segs << "\n          ]\n";
             segs << "        }";
         }
         segs << "\n      ]";
+
+        std::ostringstream wordsJson;
+        wordsJson << "      \"words\": [\n";
+        for (size_t i = 0; i < aligned.size(); ++i) {
+            const auto& w = aligned[i];
+            if (i) wordsJson << ",\n";
+            wordsJson << "        {\n";
+            wordsJson << "          \"text\": \"" << jsonEscape(w.text) << "\",\n";
+            wordsJson << "          \"t0Ms\": " << w.t0Ms << ",\n";
+            wordsJson << "          \"t1Ms\": " << w.t1Ms << ",\n";
+            wordsJson << "          \"rawT0Ms\": " << w.rawT0Ms << ",\n";
+            wordsJson << "          \"rawT1Ms\": " << w.rawT1Ms << ",\n";
+            wordsJson << "          \"fromIsland\": " << (w.fromIsland ? "true" : "false") << "\n";
+            wordsJson << "        }";
+        }
+        wordsJson << "\n      ]";
 
         const float rms = rmsOf(pcm.data() + start, n);
         const std::string trimmed = trimCopy(text);
@@ -444,7 +585,10 @@ int main(int argc, char** argv) {
         json << "      \"kind\": \"" << kind << "\",\n";
         json << "      \"repetitive\": " << (repetitive ? "true" : "false") << ",\n";
         json << "      \"suspectedHallucination\": " << (suspected ? "true" : "false") << ",\n";
-        json << segs.str() << "\n";
+        json << "      \"speechIslandCount\": " << studio_asr::detectSpeechIslands(pcm.data() + start, n, kSampleRate).size() << ",\n";
+        json << "      \"wordForcedAlignment\": \"energy-islands\",\n";
+        json << segs.str() << ",\n";
+        json << wordsJson.str() << "\n";
         json << "    }";
 
         if (end >= total) break;

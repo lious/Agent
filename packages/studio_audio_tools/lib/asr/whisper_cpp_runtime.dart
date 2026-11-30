@@ -42,6 +42,34 @@ final class WhisperCppToken {
   }
 }
 
+/// One forced-aligned word from the official energy-island pass
+/// (Increment 4.47 / ADR 0330). Times are milliseconds in the window.
+final class WhisperCppWord {
+  WhisperCppWord({
+    required this.text,
+    required this.t0Ms,
+    required this.t1Ms,
+    required this.rawT0Ms,
+    required this.rawT1Ms,
+    required this.fromIsland,
+  });
+
+  final String text;
+  final int t0Ms, t1Ms, rawT0Ms, rawT1Ms;
+  final bool fromIsland;
+
+  factory WhisperCppWord.fromJson(Map<String, dynamic> json) {
+    return WhisperCppWord(
+      text: json['text'] as String? ?? '',
+      t0Ms: (json['t0Ms'] as num?)?.round() ?? 0,
+      t1Ms: (json['t1Ms'] as num?)?.round() ?? 0,
+      rawT0Ms: (json['rawT0Ms'] as num?)?.round() ?? (json['t0Ms'] as num?)?.round() ?? 0,
+      rawT1Ms: (json['rawT1Ms'] as num?)?.round() ?? (json['t1Ms'] as num?)?.round() ?? 0,
+      fromIsland: json['fromIsland'] as bool? ?? false,
+    );
+  }
+}
+
 final class WhisperCppSegment {
   WhisperCppSegment({
     required this.text,
@@ -83,6 +111,9 @@ final class WhisperCppWindow {
     required this.repetitive,
     required this.suspectedHallucination,
     required this.segments,
+    this.words = const [],
+    this.speechIslandCount = 0,
+    this.wordForcedAlignment = '',
   });
 
   final int startSample, endSample;
@@ -90,6 +121,9 @@ final class WhisperCppWindow {
   final double maxNoSpeechProb, rms;
   final bool repetitive, suspectedHallucination;
   final List<WhisperCppSegment> segments;
+  final List<WhisperCppWord> words;
+  final int speechIslandCount;
+  final String wordForcedAlignment;
 
   factory WhisperCppWindow.fromJson(Map<String, dynamic> json) {
     return WhisperCppWindow(
@@ -107,6 +141,12 @@ final class WhisperCppWindow {
         for (final item in json['segments'] as List? ?? const [])
           WhisperCppSegment.fromJson(Map<String, dynamic>.from(item as Map)),
       ],
+      words: [
+        for (final item in json['words'] as List? ?? const [])
+          WhisperCppWord.fromJson(Map<String, dynamic>.from(item as Map)),
+      ],
+      speechIslandCount: (json['speechIslandCount'] as num?)?.round() ?? 0,
+      wordForcedAlignment: json['wordForcedAlignment'] as String? ?? '',
     );
   }
 }

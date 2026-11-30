@@ -1,5 +1,7 @@
 {
   "increment": "4.46",
+  "alignmentIncrement": "4.47",
+  "numberWordNormalizationForAlignment": true,
   "profile": "SMALL-AI",
   "sampleRate": 16000,
   "channels": 1,
