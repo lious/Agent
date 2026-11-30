@@ -1,0 +1,4 @@
+00:00 +0: loading packages/studio_shared_obligation_probe/test/license/s1a_shared_obligation_test.dart
+00:00 +0: packages/studio_shared_obligation_probe/test/license/s1a_shared_obligation_test.dart: each itemized component is admitted only when rights were verified and license, NOTICE, modification notice, attribution, and AUP were retained
+00:00 +1: packages/studio_shared_obligation_probe/test/license/s1a_shared_obligation_test.dart: UPSTREAM_CONDITIONS_WASHED, package-public-license-info, packing, secret-store, and paid APIs stay closed
+00:00 +2: All tests passed!

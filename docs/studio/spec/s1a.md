@@ -21,6 +21,8 @@
 
 [I-013 D/R distribution compatibility DEV API v1](s1a-distribution-compatibility-v1.md) officializes the already-planned s1a 「分发/API」 leftover 「D/R需核验App商店条款、链接/源代码义务与权重再分发是否相容」: D or R is admitted only when those compatibility checks were declared, and a declared check is not a store-release claim. Increment 4.16 is a DEV-PURE admission slice: it does not officialize 「不因有API就推断获得自托管权利」 (already complete under Increment 4.11 `A_DOES_NOT_IMPLY_SELF_HOSTING`), does not invent a store-terms runtime, and does not re-qualify Increment 4.15 PublisherResponsibilityAdmission, Increment 4.13 SubjectClassificationAdmission, Increment 4.14 RestrictionDisclosureAdmission, or I-033 「不代表许可grant」.
 
+[I-013 shared obligation DEV API v1](s1a-shared-obligation-v1.md) officializes the already-planned s1a 「共同义务」 leftover 「代码、权重、VAE、tokenizer、phonemizer、声库、训练数据和参考素材逐项SBOM/权利核验；保许可证/NOTICE/修改说明/归因/AUP」: each itemized component is admitted only when rights verification was declared and public license text, NOTICE, modification notice, attribution, and AUP were retained, and retaining those public artifacts is not storing a private contract body. Increment 4.17 is a DEV-PURE admission slice: it does not officialize Increment 3.35 `UPSTREAM_CONDITIONS_WASHED` or the Increment 4.08 package-public-license-info contract, does not invent a packing runtime or a secret-store, and does not re-qualify Increment 3.41 OutputAssuranceAdmission, Increment 4.16 DistributionCompatibilityAdmission, Increment 4.11, Increment 4.15, Increment 4.13, Increment 4.14, or I-033 「不代表许可grant」.
+
 ```text
 // contracts/commercial_use_v1.dart；harness/license_compliance_gate.dart
 CommercialUseContext {
