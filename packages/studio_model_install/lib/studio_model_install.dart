@@ -5,6 +5,7 @@ library;
 
 export 'src/codes.dart';
 export 'src/installer.dart';
+export 'src/license.dart';
 export 'src/lifecycle.dart';
 export 'src/manifest.dart';
 export 'src/memory.dart';

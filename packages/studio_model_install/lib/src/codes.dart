@@ -14,6 +14,9 @@ const modelPackNotReady = 'MODEL_PACK_NOT_READY';
 const modelPackBusy = 'MODEL_PACK_BUSY';
 const modelPackMemoryInsufficient = 'MODEL_PACK_MEMORY_INSUFFICIENT';
 const modelPackIllegalState = 'MODEL_PACK_ILLEGAL_STATE';
+const licenseEvidenceMissing = 'LICENSE_EVIDENCE_MISSING';
+const commercialLicenseRequired = 'COMMERCIAL_LICENSE_REQUIRED';
+const untrustedModelPackFormat = 'UNTRUSTED_MODEL_PACK_FORMAT';
 
 const localRecoveryRetry = 'retry';
 const localRecoveryChangeParams = 'changeParams';

@@ -9,6 +9,47 @@ void requireSha256Hex(String value, [String path = 'digest']) {
 
 String sha256Hex(List<int> bytes) => sha256.convert(bytes).toString();
 
+/// Closed license-evidence record used at ModelPack verify time.
+/// This is not a production LicenseComplianceGate and does not mint a grant.
+final class ModelLicenseEvidence {
+  ModelLicenseEvidence({
+    this.status = 'missing',
+    this.licenseId = 'unknown',
+    this.termsSha256,
+    this.grantRef,
+    this.evidenceUrl,
+  }) {
+    if (!_statuses.contains(status)) {
+      throw const StudioException('INVALID_ID', 'licenseEvidence.status');
+    }
+    requireId(licenseId);
+    if (termsSha256 != null) {
+      requireSha256Hex(termsSha256!, 'termsSha256');
+    }
+    if (grantRef != null) requireId(grantRef!);
+    final localMissing =
+        evidenceUrl != null &&
+        evidenceUrl!.startsWith('urn:studio:missing-license:');
+    if (evidenceUrl != null && !localMissing && termsSha256 == null) {
+      throw const StudioException('INVALID_ID', 'evidenceUrl');
+    }
+    if (grantRef != null && (status != 'allowed' || termsSha256 == null)) {
+      throw const StudioException('INVALID_ID', 'grantRef');
+    }
+    if (status == 'allowed' && termsSha256 == null) {
+      throw const StudioException('INVALID_ID', 'termsSha256');
+    }
+  }
+
+  static const _statuses = {'missing', 'unknown', 'restricted', 'allowed'};
+
+  final String status;
+  final String licenseId;
+  final String? termsSha256;
+  final String? grantRef;
+  final String? evidenceUrl;
+}
+
 /// Closed signed install manifest. This is not a production publisher root.
 final class ModelInstallManifest {
   ModelInstallManifest({
@@ -17,6 +58,9 @@ final class ModelInstallManifest {
     required this.digestSha256,
     required this.signatureSha256,
     required this.sizeBytes,
+    this.licenseEvidence,
+    this.trustRemoteCode = false,
+    this.payloadKind = 'opaque',
   }) {
     requireId(packId);
     requireId(version);
@@ -25,8 +69,12 @@ final class ModelInstallManifest {
     if (sizeBytes <= 0) {
       throw const StudioException('INVALID_ID', 'sizeBytes');
     }
+    requireId(payloadKind);
   }
 
   final String packId, version, digestSha256, signatureSha256;
   final int sizeBytes;
+  final ModelLicenseEvidence? licenseEvidence;
+  final bool trustRemoteCode;
+  final String payloadKind;
 }

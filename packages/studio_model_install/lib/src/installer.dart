@@ -1,19 +1,25 @@
 import 'package:studio_contracts/studio_contracts.dart';
 
 import 'codes.dart';
+import 'license.dart';
 import 'manifest.dart';
 import 'store.dart';
 import 'transport.dart';
 
 final class ModelInstallRecord {
-  const ModelInstallRecord({
+  ModelInstallRecord({
     required this.packId,
     required this.version,
     required this.digestSha256,
     required this.state,
-  });
+    this.licenseStatus = 'missing',
+    List<String> warnings = const [],
+    this.grantRef,
+  }) : warnings = List<String>.unmodifiable(warnings);
 
-  final String packId, version, digestSha256, state;
+  final String packId, version, digestSha256, state, licenseStatus;
+  final List<String> warnings;
+  final String? grantRef;
   bool get installed => state == 'installed';
 }
 
@@ -93,20 +99,28 @@ final class ModelPackInstaller {
 
     try {
       _checkSignature(manifest);
+      refuseUntrustedModelPackFormat(manifest);
       final bytes = await _downloadToStaging(payloadUrl, manifest);
       _verify(manifest, bytes);
+      final license = assessModelPackLicense(manifest.licenseEvidence);
       store.install(manifest.packId, manifest.version, bytes, {
         'packId': manifest.packId,
         'version': manifest.version,
         'digestSha256': manifest.digestSha256,
         'signatureSha256': manifest.signatureSha256,
         'sizeBytes': manifest.sizeBytes,
+        'licenseStatus': license.status,
+        'warnings': license.warnings,
+        'grantRef': license.grantRef,
       });
       return ModelInstallRecord(
         packId: manifest.packId,
         version: manifest.version,
         digestSha256: manifest.digestSha256,
         state: 'installed',
+        licenseStatus: license.status,
+        warnings: license.warnings,
+        grantRef: license.grantRef,
       );
     } on StudioException catch (error) {
       // Transfer interruptions leave staging + progress so a later
