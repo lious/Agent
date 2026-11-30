@@ -75,3 +75,8 @@ PreparedArchivePlan {planHash, projectId, revision, snapshotHash, options,
 | 生成中的资源 | 长视频/音乐/分析任务在workspace outbox/候选表持续写自己的进度，不制造项目revision或重复写权重。媒体先staging，hash/size/probe通过后一次publish CAS，再允许attachArtifacts。处理中候选不伪造ready Asset、不增加pending enum；计划镜头可为Shot+Gap，未完成任务只在归档描述记录logicalId和stateAtFreeze，绝不含可resume远端token。成片导出对未就绪源报PENDING_MEDIA；工程保存允许并明确“有未完成镜头”。 |
 
 持久化边界：portable Project JSON、私有Session DB和媒体/角色/技法CAS分离。workspace SQLite保存工程头、命令、保存/接受回执及投影outbox；Session DB保存对话/Run/上下文，库索引保存共享资源元数据；同进程可由宿主选物理隔离，但跨库不承诺SQL原子。accept的“accepted group IDs”以workspace receipt为权威，Session索引落后时按receipt显示已接受而非重提。跨库资源先取得持久pin再提交工程，回执后转交长期pin；崩溃留孤儿pin可对账，不能先释放源pin制造GC窗口。独立Session备份或原始DB不进入工程包；可选会话导出另造经当前遗忘策略过滤的SessionArchive。
+
+
+### I-012 Save As copy and relocate supplement
+
+[I-012 Save As copy and relocate DEV API v1](s5b-save-as-copy-v1.md) officializes the already-planned s5b leftovers that Increment 3.19 left unofficialized: a new project copy defaults to fork a new projectId, and saving the current project to a new location keeps the id and requires an explicit binding switch. Increment 3.97 is a DEV-PURE admission slice: it does not reopen Increment 3.19 SaveAsNamedVersionAdmission, Increment 3.10 ExplicitSaveAdmission, or Increment 3.11 CheckpointIdentityAdmission, re-qualify named-version media recopy or I-014 import/restore fork-new-projectId, invent a Flutter widget tree, StoragePort runtime, or I-014 RestoreService, or mark I-012 complete.
