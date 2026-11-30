@@ -29,6 +29,8 @@ E/C/B/U是许可事实：原则允许/附条件/当前许可不涵盖/证据不�
 
 [I-013 local noncommercial DEV API v1](s1b-local-noncommercial-v1.md) officializes the already-planned s1b leftover 「本地不等于非商业」: a local or on-device run is not automatically non-commercial. Increment 4.22 is a DEV-PURE admission slice: it does not officialize 「Kokoro权重Apache不覆盖eSpeak GPL」 (already complete under Increment 4.17 `SharedObligationAdmission`), does not officialize Increment 4.13 `FREE_ACQUISITION_NOT_AUTOMATICALLY_NONCOMMERCIAL`, does not invent a `CommercialUseContext` evaluator, and does not re-qualify Increment 4.21 ChainImplicationAdmission, Increment 4.20, Increment 4.11, Increment 3.35, Increment 4.18, Increment 4.14, Increment 4.19, Increment 4.15, Increment 4.16, or I-033 「不代表许可grant」.
 
+[I-013 evidence inheritance DEV API v1](s1b-evidence-inheritance-v1.md) officializes the already-planned s1b leftover 「CosyVoice3不自动继承2的证据」: a later or derived version does not automatically inherit a prior version's license evidence, even when both are pinned by file hash. Increment 4.23 is a DEV-PURE admission slice: it does not officialize Increment 3.35 `MODEL_NAME_NOT_HASH`, does not invent a model-pack, training, or generation runtime, and does not re-qualify Increment 4.22 LocalNoncommercialAdmission, Increment 4.17, Increment 4.13, Increment 4.21, Increment 4.20, Increment 4.11, Increment 4.18, Increment 4.14, Increment 4.19, Increment 4.15, Increment 4.16, or I-033 「不代表许可grant」.
+
 | 原文证据 | 适用边界与官方链接 |
 | --- | --- |
 | Wan：license: apache-2.0 | https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B ；https://huggingface.co/Wan-AI/Wan2.2-I2V-A14B ；https://huggingface.co/Wan-AI/Wan2.2-T2V-A14B ；不覆盖任意第三方merge。 |

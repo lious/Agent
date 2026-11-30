@@ -120,6 +120,7 @@
     "packages/studio_personal_revenue_obligation_probe",
     "packages/studio_chain_implication_probe",
     "packages/studio_local_noncommercial_probe",
+    "packages/studio_evidence_inheritance_probe",
     "packages/studio_graphics_3d",
     "packages/studio_color_effects"
   ],
