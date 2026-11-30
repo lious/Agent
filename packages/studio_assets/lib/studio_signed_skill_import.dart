@@ -8,3 +8,4 @@ export 'craft/signed_import/shelf.dart';
 export 'craft/signed_import/shelf_io.dart';
 export 'craft/signed_import/retrieve.dart';
 export 'craft/signed_import/load.dart';
+export 'craft/signed_import/preview.dart';

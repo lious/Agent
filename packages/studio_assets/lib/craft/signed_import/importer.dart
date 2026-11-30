@@ -14,6 +14,7 @@ import 'film_schema.dart';
 import 'schema_check.dart';
 import 'backend.dart';
 import 'load.dart';
+import 'preview.dart';
 import 'retrieve.dart';
 import 'shelf.dart';
 import 'strict_json.dart';
@@ -763,6 +764,12 @@ final class FilmSkillRepository {
       throw const StudioException(skillPlanInvalid, 'steps');
     }
     return loaded;
+  }
+
+  /// s8f execute(compiled) preview/diff only. This is not project
+  /// apply, CommandCoordinator revision CAS, or FTS/RAG.
+  SkillCompilePreview previewCompiled(String contentHash) {
+    return previewFromLoadedSteps(loadWhitelistedSteps(contentHash));
   }
 
   void _safety(Map<String, dynamic> film) {

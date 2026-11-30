@@ -346,3 +346,13 @@ steps by contentHash is now bound by
 Acknowledgment still installs nothing and is not execution approval.
 This is not project application, production FTS/RAG, or production
 installation.
+
+### Increment 3.72 — DEV compile preview/diff (t158u / t155u)
+
+The s8f.md execute(compiled) sentence that preview/diff is emitted
+before CommandCoordinator revision CAS is now bound by
+[signed import compile preview v1](s8f-signed-import-compile-preview-v1.md)
+and ADR 0271.
+Acknowledgment still installs nothing and is not execution approval.
+This is not project application, CommandCoordinator revision CAS,
+production FTS/RAG, or production installation.

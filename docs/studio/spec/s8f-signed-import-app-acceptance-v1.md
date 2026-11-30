@@ -444,3 +444,17 @@ assertions are not rewritten. fullA6AcceptanceComplete remains true only
 in the 3.66 contract. I-037 remains partial. The original remainingScope
 sentence 「签名包导入与 FTS 召回仍未打开」 is kept. No original
 remainingAcceptance wording is changed.
+
+## Increment 3.72 — DEV compile preview/diff (t158u)
+
+The [compile preview v1](s8f-signed-import-compile-preview-v1.md) supplement
+and ADR 0271 officialize a DEV SkillShelf compile preview/diff of admitted
+FilmCraft steps loaded by installed contentHash. Acknowledgment still
+installs nothing and grants no execution authority. This increment does
+not apply a CraftProposal, call CommandCoordinator, claim production
+FTS/RAG, production installation, production publisher roots, or
+cross-namespace ShareGrant. Frozen I-036 `fts5Enabled==false` assertions
+are not rewritten. fullA6AcceptanceComplete remains true only in the
+3.66 contract. I-037 remains partial. The original remainingScope
+sentence 「签名包导入与 FTS 召回仍未打开」 is kept. No original
+remainingAcceptance wording is changed.
