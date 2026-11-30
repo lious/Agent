@@ -1,0 +1,4 @@
+00:00 +0: loading packages/studio_unknown_failure_probe/test/license/s1c_unknown_failure_test.dart
+00:00 +0: packages/studio_unknown_failure_probe/test/license/s1c_unknown_failure_test.dart: an unknown non-license failure must not be guessed as a licenseGap by name, and its reason must be retained
+00:00 +1: packages/studio_unknown_failure_probe/test/license/s1c_unknown_failure_test.dart: legacy mixed-block independent-gate bound, HTTP_403_NOT_LICENSE_WARNING, typography, and FoundationApp stay closed
+00:00 +2: All tests passed!
