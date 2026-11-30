@@ -117,6 +117,7 @@
     "packages/studio_shared_obligation_probe",
     "packages/studio_unknown_default_probe",
     "packages/studio_end_user_exception_probe",
+    "packages/studio_personal_revenue_obligation_probe",
     "packages/studio_graphics_3d",
     "packages/studio_color_effects"
   ],
