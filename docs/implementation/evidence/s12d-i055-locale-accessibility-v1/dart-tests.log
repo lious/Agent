@@ -1,0 +1,18 @@
+=== flutter test (I-055 + frozen I-025) ===
+00:00 +0: loading /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/accessibility/i055_accessibility_actions_test.dart
+00:00 +0: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/accessibility/i055_accessibility_actions_test.dart: en and zh-Hans look up stable keys with typed args; fragments and auto-translate are refused
+00:00 +1: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/accessibility/i055_accessibility_actions_test.dart: date formatting does not mutate the source Q time or original fact
+00:00 +2: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/accessibility/i055_accessibility_actions_test.dart: split, trim, save, and export are reachable from keyboard and the list, and drag is not the only path
+00:00 +3: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/accessibility/i055_accessibility_actions_test.dart: the timeline list alternative is ordered by track, order, and PTS; layers use numeric controls
+00:00 +4: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/accessibility/i055_accessibility_actions_test.dart: keyboard focus follows the official order and returns to the origin; a late AI result must not steal focus
+00:00 +5: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/accessibility/i055_accessibility_actions_test.dart: en, zh-Hans, and the RTL fixture do not truncate key actions at 200%, and confirm/cancel still fit
+00:00 +6: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/accessibility/i055_accessibility_actions_test.dart: missing glyphs are reported as a fallback or refused when none exists
+00:00 +7: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/visual_language/i025_workbench_visual_language_test.dart: 12D constants and the four collaboration zones are the constraint contract
+00:00 +8: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/visual_language/i025_workbench_visual_language_test.dart: WCAG contrast accepts 4.5:1 text and refuses a weaker pair
+00:00 +9: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/visual_language/i025_workbench_visual_language_test.dart: errors cannot be conveyed by color alone
+00:00 +10: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/visual_language/i025_workbench_visual_language_test.dart: command chrome below 48 logical pixels is refused
+00:00 +11: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/visual_language/i025_workbench_visual_language_test.dart: confirm and cancel stay hittable at 200% type scale and fail when the surface is too narrow
+00:00 +12: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/visual_language/i025_workbench_visual_language_test.dart: reduced motion stops autoplay and flicker preview but keeps program motion
+00:00 +13: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/visual_language/i025_workbench_visual_language_test.dart: progress is announced by phase, not per token, and a late result must not steal focus
+00:00 +14: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/visual_language/i025_workbench_visual_language_test.dart: the official command-workbench catalog audits clean at 200% with reduced motion
+00:00 +15: All tests passed!
