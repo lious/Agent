@@ -513,4 +513,66 @@ extension HarnessPersistence on DocumentRepository {
         .map((row) => Map<String, dynamic>.from(row))
         .toList();
   }
+
+  /// Read-only local contract: after an authorized coordinator boot is in
+  /// force, report which nodes of the *original* pinned PlanGraph may
+  /// continue. This does not invent a new plan, restore grants, observe the
+  /// wall clock, or write steps/outbox. A fenced boot cannot inspect or
+  /// silently continue. Inspect remains available when the wall budget is
+  /// exhausted. This is not a dynamic replan (maxReplans stays as pinned).
+  Map<String, dynamic> harnessPlanContinuation(
+    SessionRef session,
+    String planHash, {
+    required String coordinatorBoot,
+  }) {
+    session.requireScope(namespace);
+    requireId(coordinatorBoot);
+    final row = _planRow(session, planHash);
+    if (row['boot'] != coordinatorBoot) {
+      throw const StudioException('COORDINATOR_FENCED');
+    }
+    final plan = HarnessPlan(
+      jsonDecode(row['json'] as String) as Map<String, dynamic>,
+    );
+    final committed = <String>[];
+    final running = <String>[];
+    final ready = <String>[];
+    final blocked = <String>[];
+    final cancelled = <String>[];
+    for (final raw in plan.toJson()['nodes'] as List) {
+      final node = raw as Map<String, dynamic>;
+      final id = node['id'] as String;
+      final state = harnessStep(session, planHash, id);
+      if (state?.status == 'committed') {
+        committed.add(id);
+      } else if (state?.status == 'cancelled') {
+        cancelled.add(id);
+      } else if (state?.status == 'running' &&
+          state!.lease.coordinatorBoot == coordinatorBoot) {
+        running.add(id);
+      } else {
+        final depsOk = (node['deps'] as List).every(
+          (dep) =>
+              harnessStep(session, planHash, dep as String)?.status ==
+              'committed',
+        );
+        if (depsOk) {
+          ready.add(id);
+        } else {
+          blocked.add(id);
+        }
+      }
+    }
+    return {
+      'schemaVersion': 'harness-plan-continuation-1',
+      'sessionId': session.id,
+      'planHash': planHash,
+      'coordinatorBoot': coordinatorBoot,
+      'committed': committed,
+      'running': running,
+      'ready': ready,
+      'blocked': blocked,
+      'cancelled': cancelled,
+    };
+  }
 }
