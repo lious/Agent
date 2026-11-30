@@ -1,0 +1,4 @@
+00:00 +0: loading packages/studio_license_facts_epoch_probe/test/license/s1c_license_facts_epoch_test.dart
+00:00 +0: packages/studio_license_facts_epoch_probe/test/license/s1c_license_facts_epoch_test.dart: a license-fact-only change must not bump independent epochs, and a license warning must not re-block via a legacy mixed rightsEpoch
+00:00 +1: packages/studio_license_facts_epoch_probe/test/license/s1c_license_facts_epoch_test.dart: additionalProperties validation, ADR 0099, UnknownExtensionAdmission, typography, and FoundationApp stay closed
+00:00 +2: All tests passed!

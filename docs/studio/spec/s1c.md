@@ -18,6 +18,8 @@
 
 [I-013 user asset sharing DEV API v1](s1c-user-asset-sharing-v1.md) officializes the already-planned s1c 「归档/资产」 leftover 「用户源素材/肖像/voice不因本策略获共享权」: the 1C policy does not grant sharing rights over user source materials, portraits, or voice. Increment 4.29 is a DEV-PURE admission slice: it does not officialize 「不以缺证据另名硬阻断」 or 「不因缺许可资料退回block」 (already complete under the 1C `allow_with_warning` default / ADR 0001 and Increment 3.32), does not reopen ADR 0229 packing / session / omitted-history, and does not re-qualify Increment 4.28 OldAppPolicyAdmission, I-033 「费用/上传/肖像同意不能被许可warning豁免」, I-053 `WARNING_DOES_NOT_EXEMPT`, Increment 3.32, I-010, or I-033 「不代表许可grant」.
 
+[I-013 license facts epoch DEV API v1](s1c-license-facts-epoch-v1.md) officializes the already-planned s1c comment leftover 「licenseFactsVersion独立于privacy/portrait/voice/sourceConsentEpoch；仅商业许可变化不提升后者」: licenseFactsVersion stays independent of privacy, portrait, voice, and sourceConsent epochs, and a license-fact-only change must not bump those epochs. Increment 4.32 is a DEV-PURE admission slice: it does not officialize 「不向additionalProperties:false对象塞新字段」 (already complete under existing project and signed-import `additionalProperties: false` schema validation) or 「授权私密证明不进入可移植工程包」 (already complete under ADR 0099 / Increment 4.08), does not merge schema v10 or `edit_proposals`, and does not re-qualify Increment 4.31 UnknownExtensionAdmission, Increment 4.30 workbench chrome and semantic-tree contracts, Increment 3.32, Increment 4.26, I-058 `WARNING_IS_NOT_HARD_BLOCK`, I-010, or I-033 「不代表许可grant」.
+
 ```text
 // harness/license_fact_assessor.dart + project_execution_policy.dart
 facts = LicenseComplianceGate.assessFacts(ctx); // 每个组件/操作真实事实，不签发不存在的grant
