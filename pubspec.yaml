@@ -109,6 +109,7 @@
     "packages/studio_output_assurance_probe",
     "packages/studio_cross_app_recheck_probe",
     "packages/studio_operation_implication_probe",
+    "packages/studio_legal_self_contained_probe",
     "packages/studio_graphics_3d",
     "packages/studio_color_effects"
   ],

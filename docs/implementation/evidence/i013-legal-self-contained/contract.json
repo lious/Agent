@@ -1,0 +1,20 @@
+{
+  "increment": "4.12",
+  "base": "e755c70d32fdcd9884a3d69fee0276a444632d18",
+  "implementationSliceLanded": true,
+  "admissionOnly": true,
+  "i013MarkedComplete": false,
+  "commercialRedistributionOfficialized": false,
+  "i033GrantRequalified": false,
+  "packingRuntimeInvented": false,
+  "paidApiCalled": false,
+  "userVersion": 9,
+  "inversePatchKind": "restoreSnapshot",
+  "unchangedSha256": {
+    "packages/studio_document/lib/resource_closure.dart": "a830c4f6135da7ef7302868f52a54d2f94f967137cb44f0fb696cee91a5271dc",
+    "packages/studio_output_assurance_probe/lib/studio_output_assurance_probe.dart": "a17afc3d34d04833a980390e807d70bbcf480ed8d8dae1b114c6a08df3b0df4c",
+    "packages/studio_store/lib/project_archive.dart": "9330584cea1e9427c7cc1afc278b05fafa8cb19d7383343b05180c7f31d3448f",
+    "packages/studio_operation_implication_probe/lib/operation_implication_admission.dart": "143fe3103fd9f0e1374bca88e70d9368ef74dcd7868b5aad649abe4b1765754d",
+    "packages/studio_license_execution_probe/lib/license_execution_admission.dart": "a66f3b1dab389dbfefd7e512053fe5be7203baba4960bb14f1eb9a241673bb7e"
+  }
+}

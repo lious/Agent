@@ -10,6 +10,8 @@
 | 审批/多App | 本项目可信策略默认allow_with_warning；缺旧策略记录时迁移显式填该值，不因缺许可资料退回block。仅许可策略/事实hash变更可出PolicyRebaseReceipt复用同费用/素材/输入/provider/prompt/revision/writeScope的原批准，原签名不改；任何实际范围变化仍重新审批。跨App不带密钥/预算批准，执行用目标App支持的同合同策略；未实现策略的旧App标不支持，不能伪称当前App已执行。 |
 | 归档/资产 | 用户明确选择收集的模型/组件字节，不再仅因商业许可缺口排除；附未授权/受限事实、NOTICE和风险清单，禁止标“合法自包含”。默认referencesOnly仍是体积/可移植设计，不是许可禁用。缺字节、hash不符、危险路径、隐私或素材同意缺失仍阻断相应收集；用户源素材/肖像/voice不因本策略获共享权。 |
 
+[I-013 package must not be labeled legally self-contained DEV API v1](s1c-legal-self-contained-v1.md) officializes the already-planned 1C 「归档/资产」 leftover 「禁止标合法自包含」: a package must not be labeled legally self-contained, and technical `sourceCompleteness=selfContained` is not a legal redistribution claim. Increment 4.12 is a DEV-PURE admission slice: it does not re-qualify `FONT_REDISTRIBUTION_FACT`, I-033 「不代表许可grant」, Increment 2.50 packMode / `sourceCompleteness`, or Increment 3.41 OutputAssuranceAdmission, does not officialize 「商业再分发许可缺口按1C仅提示，不剔除用户选定收集的字节」, and does not reopen Increment 4.11 OperationImplicationAdmission.
+
 ```text
 // harness/license_fact_assessor.dart + project_execution_policy.dart
 facts = LicenseComplianceGate.assessFacts(ctx); // 每个组件/操作真实事实，不签发不存在的grant

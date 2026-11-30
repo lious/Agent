@@ -1,0 +1,4 @@
+00:00 +0: loading packages/studio_legal_self_contained_probe/test/license/s1c_legal_self_contained_test.dart
+00:00 +0: packages/studio_legal_self_contained_probe/test/license/s1c_legal_self_contained_test.dart: a package must not be labeled legally self-contained, even when sourceCompleteness is selfContained
+00:00 +1: packages/studio_legal_self_contained_probe/test/license/s1c_legal_self_contained_test.dart: FONT_REDISTRIBUTION_FACT, I-033 grant, sourceCompleteness, OutputAssuranceAdmission, and paid APIs stay closed
+00:00 +2: All tests passed!
