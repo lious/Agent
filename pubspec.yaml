@@ -132,6 +132,7 @@
     "packages/studio_license_facts_epoch_probe",
     "packages/studio_unknown_failure_probe",
     "packages/studio_leaderboard_license_probe",
+    "packages/studio_variant_capability_probe",
     "packages/studio_graphics_3d",
     "packages/studio_color_effects"
   ],

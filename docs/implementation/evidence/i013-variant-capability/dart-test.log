@@ -1,0 +1,4 @@
+00:00 +0: loading packages/studio_variant_capability_probe/test/license/s1b_variant_capability_test.dart
+00:00 +0: packages/studio_variant_capability_probe/test/license/s1b_variant_capability_test.dart: official variants must not be treated as capability-interchangeable
+00:00 +1: packages/studio_variant_capability_probe/test/license/s1b_variant_capability_test.dart: integrity/placeholder wrap, MODEL_NAME_NOT_HASH, C.5 typography, and FoundationApp stay closed
+00:00 +2: All tests passed!
