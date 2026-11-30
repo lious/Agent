@@ -1,0 +1,17 @@
+{
+  "increment": "4.21",
+  "base": "96df9577d8cd8dcf08d25b6fb98b90a34bfd2ab6",
+  "implementationSliceLanded": true,
+  "admissionOnly": true,
+  "i013MarkedComplete": false,
+  "sharedObligationOfficialized": false,
+  "commercialUseContextInvented": false,
+  "paidApiCalled": false,
+  "userVersion": 9,
+  "inversePatchKind": "restoreSnapshot",
+  "unchangedSha256": {
+    "packages/studio_shared_obligation_probe/lib/shared_obligation_admission.dart": "97d10718fe941f9708f86d9be70d24a5e2a18432bf2ceb32146d9594a57ebb0f",
+    "packages/studio_personal_revenue_obligation_probe/lib/personal_revenue_obligation_admission.dart": "bfae8e47f01c8dd625aa6df3b8cf46c0a6286d8dc8fe2526532067f2f23f5610",
+    "packages/studio_operation_implication_probe/lib/operation_implication_admission.dart": "143fe3103fd9f0e1374bca88e70d9368ef74dcd7868b5aad649abe4b1765754d"
+  }
+}

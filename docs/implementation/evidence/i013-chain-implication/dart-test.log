@@ -1,0 +1,4 @@
+00:00 +0: loading packages/studio_chain_implication_probe/test/license/s1b_chain_implication_test.dart
+00:00 +0: packages/studio_chain_implication_probe/test/license/s1b_chain_implication_test.dart: a commercializable component does not make a chained component or pipeline commercializable
+00:00 +1: packages/studio_chain_implication_probe/test/license/s1b_chain_implication_test.dart: SharedObligationAdmission, CommercialUseContext, and paid APIs stay closed
+00:00 +2: All tests passed!
