@@ -21,6 +21,8 @@ E/C/B/U是许可事实：原则允许/附条件/当前许可不涵盖/证据不�
 | LaMa big checkpoint / 未核实声库或转换包 | U / U / U | U / U / U | C / U | 代码Apache不自动证明选中LaMa checkpoint范围；Piper当前GPL-3与每个voice分别核验，未选声库unknown；本地不等于非商业。 |
 | ProPainter / E2FGVI官方 / AnimeGANv2受限配置 | B / B / B | B / B / B | C / C | 按8O已核实非商业/受限许可；可凭另授商业许可按范围重评。逐帧LaMa不能冒充已实现时序补全。API授权事实另评，缺许可默认风险放行；供应商真实拒绝/鉴权失败或接口能力不存在仍不可执行。 |
 
+[I-013 end-user exception DEV API v1](s1b-end-user-exception-v1.md) officializes the already-planned s1b leftover 「最终用户例外不解除发行方义务」: a license end-user exception does not lift the publisher's obligations, even when that exception is invoked. Increment 4.19 is a DEV-PURE admission slice: it does not officialize 「用户主动下载不自动免除发行方责任」 (already complete under Increment 4.15 `USER_DOWNLOAD_DOES_NOT_EXEMPT_PUBLISHER`), does not invent a `CommercialUseContext` evaluator, billing runtime, or revenue-aggregation runtime, and does not re-qualify Increment 4.18 UnknownDefaultAdmission, Increment 4.14 RestrictionDisclosureAdmission, Increment 4.17, Increment 4.16, Increment 4.11, Increment 4.13, or I-033 「不代表许可grant」.
+
 | 原文证据 | 适用边界与官方链接 |
 | --- | --- |
 | Wan：license: apache-2.0 | https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B ；https://huggingface.co/Wan-AI/Wan2.2-I2V-A14B ；https://huggingface.co/Wan-AI/Wan2.2-T2V-A14B ；不覆盖任意第三方merge。 |

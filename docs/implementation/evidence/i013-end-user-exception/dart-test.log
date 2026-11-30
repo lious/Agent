@@ -1,0 +1,4 @@
+00:00 +0: loading packages/studio_end_user_exception_probe/test/license/s1b_end_user_exception_test.dart
+00:00 +0: packages/studio_end_user_exception_probe/test/license/s1b_end_user_exception_test.dart: a license end-user exception does not lift publisher obligations, even when that exception is invoked
+00:00 +1: packages/studio_end_user_exception_probe/test/license/s1b_end_user_exception_test.dart: USER_DOWNLOAD_DOES_NOT_EXEMPT_PUBLISHER, CommercialUseContext, and paid APIs stay closed
+00:00 +2: All tests passed!
