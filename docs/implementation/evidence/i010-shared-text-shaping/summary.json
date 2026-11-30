@@ -1,0 +1,36 @@
+{
+  "increment": "C.4",
+  "title": "Official I-010 shared text-shaping and glyph path",
+  "baseCommit": "733ad1f410fc8b688b7ec5db39fba1b5fd9b18d2",
+  "aggregateSha256": "5e63fd97308a8437742ac5f6fed16aea1d0cb16533924a2b989e0c5a5cc75a38",
+  "aggregateCanonical": "sha256 of sorted \"digest  path\\n\" lines of sourceSha256",
+  "newThisIncrement": {
+    "studio_text_shaper": 13,
+    "total": 13
+  },
+  "selected": {
+    "studio_text_shaper": {
+      "passed": 13,
+      "failed": 0,
+      "skipped": 0,
+      "newInThisIncrement": 13
+    },
+    "total": {
+      "passed": 13,
+      "failed": 0,
+      "skipped": 0
+    }
+  },
+  "support": {
+    "analyzer": 0,
+    "legacyAndKill": "notRe-run for this shaping/glyph slice"
+  },
+  "bounds": [
+    "packages/studio_text_shaper is a shared Dart library that Linux and Web tests can exercise. It loads explicit fontRef / font-hash faces, produces glyph runs, reports licensed fallback, checks safeArea, and emits TextNode(cueId, glyphRunHash) for both preview and export. FFmpeg drawtext assembly is refused.",
+    "This is a bounded cmap + metrics shaper plus TrueType outline loading and CPU scanline rasterization (even-odd and non-zero). GSUB/GPOS, ligatures, and bidirectional reordering are not executed. Deterministic OpenType shaping is not claimed. Color-font tables are detected as COLR, sbix, CBDT, or SVG only. FreeType and HarfBuzz are not vendored.",
+    "Increment 2.94 CaptionSafeAreaAdmission and Increment 2.95 SystemFontLineBreakAdmission frozen tests and evidence hashes are not rewritten. C.1–C.3, markers M.1/M.2, and I-036 2.04 / 2.08 / 2.13 evidence are not rewritten. Source-interval crop and MP4/preview burn-in stay closed. tools/acceptance/run_task.py routing is unchanged.",
+    "I-005 and I-010 stay partial. fullTaskComplete stays false. This identifier continues the I-010 C.x series and does not occupy a published mainline 2.xx number."
+  ],
+  "asOf": "2026-11-30T14:28:31+08:00",
+  "timezone": "Asia/Shanghai"
+}

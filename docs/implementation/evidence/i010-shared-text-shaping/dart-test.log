@@ -1,0 +1,16 @@
+00:00 +0: loading packages/studio_text_shaper/test/text/shaping/i010_shared_text_shaping_test.dart
+00:00 +0: explicit fontRef or font hash is required; a platform system default is refused
+00:00 +1: font hash is the sha256 of the registered bytes and a mismatch is refused
+00:00 +2: shaping first produces glyph runs with ids and advances from the explicit face
+00:00 +3: a missing glyph takes a licensed fallback and is reported; coverage is not invented
+00:00 +4: an unlicensed face is not used as fallback; uncovered glyphs are reported and not dropped
+00:00 +5: letter spacing, line height, alignment, and the layout box are applied
+00:00 +6: captions dodge safeArea; a layout or ink that enters the margin is refused
+00:00 +7: TextNode uses cueId and glyphRunHash; the hash is stable for the same inputs
+00:00 +8: preview and export share the same TextNode; FFmpeg drawtext assembly is refused
+00:00 +9: color-font tables are reported as COLR, sbix, CBDT, or SVG, not invented product names
+00:00 +10: CPU scanline even-odd and non-zero winding differ on overlapping contours
+00:00 +11: composite glyphs and quadratic flattening belong to font loading and rasterization
+00:00 +12: source-interval crop, burn-in, and deterministic OpenType shaping stay closed
+00:00 +13: All tests passed!
+EXIT:0
