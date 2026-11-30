@@ -404,3 +404,17 @@ cross-namespace ShareGrant. Frozen I-036 `fts5Enabled==false` assertions
 are not rewritten. fullA6AcceptanceComplete remains true only in the 3.66
 contract. I-037 remains partial. No original remainingAcceptance wording
 is changed.
+
+## Increment 3.69 — DEV SkillShelf implementation (t158u)
+
+ADR 0268 amends the increment-local runtime-tree git-diff assertions in the
+3.63–3.68 official suites so they remain historical evidence and no longer
+freeze later official packages/ work. LICENSE.core and historical-contract
+hash checks stay current-tree checks. This increment then implements the
+already-official [install v1](s8f-signed-import-install-v1.md) DEV SkillShelf
+interface. Acknowledgment still installs nothing and grants no execution
+authority. This is not production installation, production publisher roots,
+production FTS/RAG, or cross-namespace ShareGrant. Frozen I-036
+`fts5Enabled==false` assertions are not rewritten. fullA6AcceptanceComplete
+remains true only in the 3.66 contract. I-037 remains partial. No original
+remainingAcceptance wording is changed.

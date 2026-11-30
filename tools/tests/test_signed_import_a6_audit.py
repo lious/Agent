@@ -80,8 +80,12 @@ class FullA6AuditTests(unittest.TestCase):
             self.contract['unchangedFiles']['packages/studio_assets/third_party/sodium_web/LICENSE.core'],
             '508a76d186356c0dd807a670ef510964f8724557024796a2c426c6c0e19ab683',
         )
+        # Increment-local historical evidence: 3.66 itself edited no runtime
+        # tree. This is not a freeze of later official packages/ work (ADR 0268).
         changed = subprocess.check_output(
-            ['git', 'diff', '--name-only', '0d1c66a8dacafc085681f47bdecb56fce7b206c2'],
+            ['git', 'diff', '--name-only',
+             '0d1c66a8dacafc085681f47bdecb56fce7b206c2',
+             '4f8f0996ab9c228585f3878c638276662d3f12fe'],
             cwd=ROOT, text=True,
         )
         forbidden = (
@@ -93,6 +97,16 @@ class FullA6AuditTests(unittest.TestCase):
         names = changed.splitlines()
         for path in forbidden:
             self.assertNotIn(path, names)
+            # These frozen files must also stay byte-identical in the current tree.
+            self.assertEqual(
+                subprocess.check_output(
+                    ['git', 'diff', '--name-only',
+                     '0d1c66a8dacafc085681f47bdecb56fce7b206c2', '--', path],
+                    cwd=ROOT, text=True,
+                ).strip(),
+                '',
+                path,
+            )
         runtime_prefixes = ('apps/', 'packages/', 'native/', 'fixtures/', 'pubspec.lock')
         runtime = [line for line in names if line.startswith(runtime_prefixes)]
         self.assertEqual(runtime, [], runtime)

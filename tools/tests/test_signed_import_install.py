@@ -109,8 +109,13 @@ class SignedImportInstallPlanTests(unittest.TestCase):
         unchanged = self.contract['unchangedFiles']
         for rel, digest in unchanged.items():
             self.assertEqual(sha256(ROOT / rel), digest, rel)
+        # Increment-local historical evidence: 3.68 itself edited no runtime
+        # tree and did not land shelf sources. This is not a freeze of later
+        # official packages/ work (ADR 0268).
+        landed = '4b1a85504e164ac304e282b34342cb1e47e24615'
         changed = subprocess.check_output(
-            ['git', 'diff', '--name-only', '501d6859ed9a634562270f05d374b9594f4a250a'],
+            ['git', 'diff', '--name-only',
+             '501d6859ed9a634562270f05d374b9594f4a250a', landed],
             cwd=ROOT, text=True,
         )
         names = changed.splitlines()
@@ -118,8 +123,25 @@ class SignedImportInstallPlanTests(unittest.TestCase):
         runtime = [line for line in names if line.startswith(runtime_prefixes)]
         self.assertEqual(runtime, [], runtime)
         self.assertNotIn('packages/studio_assets/third_party/sodium_web/LICENSE.core', names)
-        self.assertFalse((ROOT / 'packages/studio_assets/lib/craft/signed_import/shelf.dart').exists())
-        self.assertFalse((ROOT / 'packages/studio_assets/lib/craft/signed_import/shelf_io.dart').exists())
-        self.assertFalse((
-            ROOT / 'packages/studio_assets/test/skills/signed_import/installer_test.dart'
-        ).exists())
+        self.assertEqual(
+            subprocess.check_output(
+                ['git', 'diff', '--name-only',
+                 '501d6859ed9a634562270f05d374b9594f4a250a', '--',
+                 'packages/studio_assets/third_party/sodium_web/LICENSE.core'],
+                cwd=ROOT, text=True,
+            ).strip(),
+            '',
+        )
+        for rel in (
+            'packages/studio_assets/lib/craft/signed_import/shelf.dart',
+            'packages/studio_assets/lib/craft/signed_import/shelf_io.dart',
+            'packages/studio_assets/test/skills/signed_import/installer_test.dart',
+        ):
+            self.assertEqual(
+                subprocess.check_output(
+                    ['git', 'ls-tree', '--name-only', landed, rel],
+                    cwd=ROOT, text=True,
+                ).strip(),
+                '',
+                rel,
+            )

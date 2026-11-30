@@ -1,4 +1,5 @@
-/// Bounded opt-in import-to-preview entry point. No persistence/installation API.
+/// Bounded opt-in import-to-preview entry point. Durable installation is a
+/// separate, opt-in SkillShelf slice; acknowledgment still installs nothing.
 library;
 
 import 'dart:convert';
@@ -12,6 +13,7 @@ import '../skill_privilege.dart';
 import 'film_schema.dart';
 import 'schema_check.dart';
 import 'backend.dart';
+import 'shelf.dart';
 import 'strict_json.dart';
 
 const signedSkillPayloadType =
@@ -200,6 +202,8 @@ final class ImportUserActionPort {
   ImportUserActionPort.forTrustedUi();
   ImportUserGesture explicitPreviewConsent(String previewId) =>
       ImportUserGesture._(this, previewId);
+  ImportInstallGesture explicitInstallConsent(String previewId) =>
+      ImportInstallGesture._(this, previewId);
 }
 
 final class ImportUserGesture {
@@ -209,12 +213,27 @@ final class ImportUserGesture {
   bool _used = false;
 }
 
+/// Distinct from preview acknowledgment. One-use, port-bound, App-UI only.
+final class ImportInstallGesture {
+  ImportInstallGesture._(this._issuer, this._previewId);
+  final ImportUserActionPort _issuer;
+  final String _previewId;
+  bool _used = false;
+}
+
 final class FilmSkillRepository {
-  FilmSkillRepository(this._backend, this._snapshot, this._userActions);
+  FilmSkillRepository(
+    this._backend,
+    this._snapshot,
+    this._userActions, {
+    SkillShelf? shelf,
+  }) : _shelf = shelf;
   final SodiumVerifier _backend;
   final ImportAppSnapshot Function() _snapshot;
   final ImportUserActionPort _userActions;
+  final SkillShelf? _shelf;
   final _pending = <String, _Pending>{};
+  final _installable = <String, _Pending>{};
   final _random = Random.secure();
   static final _filmSchema =
       jsonDecode(filmSkillSchemaJson) as Map<String, dynamic>;
@@ -567,6 +586,10 @@ final class FilmSkillRepository {
         'PREVIEW_STALE',
       );
     }
+    if (_shelf != null && report.trustState == 'verified') {
+      requireThat(_installable.length < 16, 'LIMIT', 'installHolds');
+      _installable[previewId] = p;
+    }
     return SkillPreviewAcknowledgment._(
       report.previewId,
       report.payloadHash,
@@ -580,6 +603,95 @@ final class FilmSkillRepository {
 
   void discard(String previewId) {
     _pending.remove(previewId);
+    _installable.remove(previewId);
+  }
+
+  /// Separate App-UI install after a verified acknowledgment. Does not grant
+  /// tools, change scope, write ProjectDocument, or claim production roots.
+  SkillShelfRecord install(ImportInstallGesture gesture) {
+    ensureImportBackend(_backend);
+    requireThat(
+      identical(gesture._issuer, _userActions) && !gesture._used,
+      'PREVIEW_STALE',
+    );
+    gesture._used = true;
+    final previewId = gesture._previewId;
+    final hold = _installable[previewId];
+    final shelf = _shelf;
+    if (shelf == null || hold == null || hold.report.trustState != 'verified') {
+      importFailure('INSTALL_REFUSED', 'install');
+    }
+    final p = hold, report = p.report, app = _snapshot();
+    _requireInstallFresh(p, report, app);
+    final existing = shelf.findByEnvelopeSha256(report.envelopeHash);
+    if (existing != null) {
+      requireThat(
+        existing.contentHash == report.contentHash &&
+            existing.payloadHash == report.payloadHash,
+        'HASH',
+        'contentHash',
+      );
+      _installable.remove(previewId);
+      return existing;
+    }
+    final installId = base64Url
+        .encode(List<int>.generate(16, (_) => _random.nextInt(256)))
+        .replaceAll('=', '');
+    final record = SkillShelfRecord(
+      installId: installId,
+      envelopeSha256: report.envelopeHash,
+      payloadHash: report.payloadHash,
+      contentHash: report.contentHash,
+      permissionDiffHash: report.permissionDiffHash,
+      namespace: report.namespace,
+      policyEpoch: report.policyEpoch,
+      trustState: report.trustState,
+      skillId: report.knowledge['id'] as String,
+      version: report.knowledge['version'] as String,
+    );
+    shelf.put(record, p.bytes);
+    _installable.remove(previewId);
+    return record;
+  }
+
+  void _requireInstallFresh(
+    _Pending p,
+    SkillVerificationReport report,
+    ImportAppSnapshot app,
+  ) {
+    requireThat(
+      app.namespace['appId'] == report.namespace['appId'] &&
+          app.namespace['tenantId'] == report.namespace['tenantId'] &&
+          app.namespace['workspaceId'] == report.namespace['workspaceId'],
+      'SCOPE',
+      'namespace',
+    );
+    final policy = _policy(app, report.namespace);
+    requireThat(
+      app.clockConfident &&
+          !app.clockRollback &&
+          app.nowSeconds >= p.time &&
+          policy.epoch == report.policyEpoch &&
+          app.policy._json == p.policyJson &&
+          app.scopeHash == p.scopeHash &&
+          digest(p.bytes) == report.envelopeHash &&
+          digest(p.diffBytes) == report.permissionDiffHash,
+      'PREVIEW_STALE',
+    );
+    final eligible = policy.signers
+        .where(
+          (s) =>
+              !s.revoked &&
+              app.nowSeconds >= s.before &&
+              app.nowSeconds < s.after,
+        )
+        .map((s) => s.fingerprint)
+        .toSet();
+    requireThat(
+      report.verifiedKeyFingerprints.where(eligible.contains).length >=
+          policy.threshold,
+      'PREVIEW_STALE',
+    );
   }
 
   void _safety(Map<String, dynamic> film) {

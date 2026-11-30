@@ -130,10 +130,23 @@ class CombinedRunTests(unittest.TestCase):
         )
 
     def test_no_runtime_tree_edits_in_this_combined_run(self):
+        # Increment-local historical evidence: 3.65 itself edited no runtime
+        # tree. This is not a freeze of later official packages/ work (ADR 0268).
         changed = subprocess.check_output(
-            ['git', 'diff', '--name-only', '113ea94fd84106d5d624f9885fe3dc530a2c8d15'],
+            ['git', 'diff', '--name-only',
+             '113ea94fd84106d5d624f9885fe3dc530a2c8d15',
+             '0d1c66a8dacafc085681f47bdecb56fce7b206c2'],
             cwd=ROOT, text=True,
         )
         runtime_prefixes = ('apps/', 'packages/', 'native/', 'fixtures/', 'pubspec.lock')
         runtime = [line for line in changed.splitlines() if line.startswith(runtime_prefixes)]
         self.assertEqual(runtime, [], runtime)
+        self.assertEqual(
+            subprocess.check_output(
+                ['git', 'diff', '--name-only',
+                 '113ea94fd84106d5d624f9885fe3dc530a2c8d15', '--',
+                 'packages/studio_assets/third_party/sodium_web/LICENSE.core'],
+                cwd=ROOT, text=True,
+            ).strip(),
+            '',
+        )

@@ -83,13 +83,30 @@ class ResidualInventoryTests(unittest.TestCase):
             self.contract['unchangedFiles']['packages/studio_assets/third_party/sodium_web/LICENSE.core'],
             '508a76d186356c0dd807a670ef510964f8724557024796a2c426c6c0e19ab683',
         )
+        # Increment-local historical evidence: 3.67 itself edited no runtime
+        # tree. This is not a freeze of later official packages/ work (ADR 0268).
         changed = subprocess.check_output(
-            ['git', 'diff', '--name-only', '4f8f0996ab9c228585f3878c638276662d3f12fe'],
+            ['git', 'diff', '--name-only',
+             '4f8f0996ab9c228585f3878c638276662d3f12fe',
+             '501d6859ed9a634562270f05d374b9594f4a250a'],
             cwd=ROOT, text=True,
         )
         names = changed.splitlines()
-        self.assertNotIn('packages/studio_assets/third_party/sodium_web/LICENSE.core', names)
-        self.assertNotIn('docs/implementation/evidence/signed-import-app-a6-audit/contract.json', names)
+        frozen = (
+            'packages/studio_assets/third_party/sodium_web/LICENSE.core',
+            'docs/implementation/evidence/signed-import-app-a6-audit/contract.json',
+        )
+        for path in frozen:
+            self.assertNotIn(path, names)
+            self.assertEqual(
+                subprocess.check_output(
+                    ['git', 'diff', '--name-only',
+                     '4f8f0996ab9c228585f3878c638276662d3f12fe', '--', path],
+                    cwd=ROOT, text=True,
+                ).strip(),
+                '',
+                path,
+            )
         runtime_prefixes = ('apps/', 'packages/', 'native/', 'fixtures/', 'pubspec.lock')
         runtime = [line for line in names if line.startswith(runtime_prefixes)]
         self.assertEqual(runtime, [], runtime)

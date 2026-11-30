@@ -78,10 +78,23 @@ class CombinedPlanTests(unittest.TestCase):
         self.assertEqual(self.conditions['studioWebChangesSince360'], [])
 
     def test_no_runtime_tree_edits_in_this_binding(self):
+        # Increment-local historical evidence: 3.64 itself edited no runtime
+        # tree. This is not a freeze of later official packages/ work (ADR 0268).
         changed = subprocess.check_output(
-            ['git', 'diff', '--name-only', '79109119861569d1b32093f8ba2f0ad67f7ba58d'],
+            ['git', 'diff', '--name-only',
+             '79109119861569d1b32093f8ba2f0ad67f7ba58d',
+             '113ea94fd84106d5d624f9885fe3dc530a2c8d15'],
             cwd=ROOT, text=True,
         )
         runtime_prefixes = ('apps/', 'packages/', 'native/', 'fixtures/', 'pubspec.lock')
         runtime = [line for line in changed.splitlines() if line.startswith(runtime_prefixes)]
         self.assertEqual(runtime, [], runtime)
+        self.assertEqual(
+            subprocess.check_output(
+                ['git', 'diff', '--name-only',
+                 '79109119861569d1b32093f8ba2f0ad67f7ba58d', '--',
+                 'packages/studio_assets/third_party/sodium_web/LICENSE.core'],
+                cwd=ROOT, text=True,
+            ).strip(),
+            '',
+        )
