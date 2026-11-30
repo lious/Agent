@@ -7,3 +7,4 @@ export 'voice_codes.dart';
 export 'voice_consent.dart';
 export 'voice_store.dart';
 export 'advanced_voice.dart';
+export 'voice_profile_display.dart';

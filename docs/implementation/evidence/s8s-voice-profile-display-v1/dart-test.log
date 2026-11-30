@@ -1,0 +1,31 @@
+=== dart format / analyze / test (studio_voice) ===
+Formatted 3 files (0 changed) in 0.01 seconds.
+Analyzing voice_profile_display.dart, voice_profile_display_test.dart...
+No issues found!
+00:00 +0: loading test/voice_profile_display_test.dart
+00:00 +0: test/voice_profile_display_test.dart: presents languages, declared net duration, and cloning flag
+00:00 +1: test/i049_dialogue_speech_test.dart: unknown phonemes can be corrected and then transcribe
+00:00 +2: test/i049_dialogue_speech_test.dart: unknown phonemes can be corrected and then transcribe
+00:00 +3: test/i049_dialogue_speech_test.dart: unknown phonemes can be corrected and then transcribe
+00:00 +4: test/i049_dialogue_speech_test.dart: unknown phonemes can be corrected and then transcribe
+00:00 +5: test/voice_profile_display_test.dart: TTS is not singing and I-049 / I-050 runtimes are not opened
+00:00 +6: test/i049_dialogue_speech_test.dart: spliced PCM duration and sample count match the plan at 24 kHz
+00:00 +7: test/i050_consent_clone_test.dart: no consent and post-revoke new executions stay at zero
+00:00 +8: test/i050_consent_clone_test.dart: no consent and post-revoke new executions stay at zero
+00:00 +9: test/i050_consent_clone_test.dart: no consent and post-revoke new executions stay at zero
+00:00 +10: test/i050_consent_clone_test.dart: no consent and post-revoke new executions stay at zero
+00:00 +11: test/i050_consent_clone_test.dart: no consent and post-revoke new executions stay at zero
+00:00 +12: test/i050_consent_clone_test.dart: no consent and post-revoke new executions stay at zero
+00:00 +13: test/i050_consent_clone_test.dart: no consent and post-revoke new executions stay at zero
+00:00 +14: test/i050_advanced_voice_test.dart: CosyVoice3 without consent reports CONSENT_REQUIRED before install
+00:00 +15: test/i050_advanced_voice_test.dart: CosyVoice3 without consent reports CONSENT_REQUIRED before install
+00:00 +16: test/i050_consent_clone_test.dart: embeddings never enter ordinary archive or log; refs stay traceable
+00:00 +17: test/i050_advanced_voice_test.dart: CosyVoice3 after consent without install reports MODEL_NOT_INSTALLED
+00:00 +18: test/i050_consent_clone_test.dart: revoked voice pin blocks new speech render
+00:00 +19: test/i050_advanced_voice_test.dart: CosyVoice3 installed but not ready reports MODEL_PACK_NOT_READY
+00:00 +20: test/i050_advanced_voice_test.dart: CosyVoice3 installed but not ready reports MODEL_PACK_NOT_READY
+00:00 +21: test/i050_advanced_voice_test.dart: CosyVoice3 after ready stays CLONE_INFERENCE_UNAVAILABLE and does not replace CosyVoice2
+00:00 +22: test/i050_advanced_voice_test.dart: OpenVoice without consent reports CONSENT_REQUIRED before install
+00:00 +23: test/i050_advanced_voice_test.dart: OpenVoice after consent without install reports MODEL_NOT_INSTALLED
+00:00 +24: test/i050_advanced_voice_test.dart: OpenVoice after ready stays CLONE_INFERENCE_UNAVAILABLE and is not integral TTS
+00:00 +25: All tests passed!

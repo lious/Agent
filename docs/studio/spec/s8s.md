@@ -36,3 +36,8 @@ VoiceGateReport {rightsRecordId,subjectId,allowedUse,expiry,revocationEpoch,
 | 声音界面 | 角色@Voice选择预置朗读或授权克隆→显示语言/参考净时长/本地模型→试听短句→逐句候选→接受独立音轨。style/速度/读音可改，用户锁定字幕/音量不变；台词改字仅该句音频及依赖口型失效，视觉镜头不无故重做。 |
 | 拼接与时间 | 各句实际sample count为权威，不按字数假定秒数；按句边界留静音/短crossfade只在无辅音被切断时提议，不能重复发声。输出24k先保无损原候选，再libswresample→48k工程音轨，精确sample offset；limiter/响度是确定性独立提案。时长放不下提示改速/缩文/延长，不偷偷时伸锁定对白。 |
 | 独立合同 | 新增DialoguePlan定义tts/clone，不改闭合VerticalBrief.voiceMode枚举；旧voiceMode仅provider原生音轨策略，本地朗读不伪装nativeTrial/uploadedAudio。生成音频接受后是现有独立audio Asset/Clip。TTS不是唱歌，音色克隆不保证口型，lip-sync没有已验Profile时明确独立未支持。 |
+
+
+### VoiceProfile / VoiceRights display supplement
+
+[VoiceProfile / VoiceRights display DEV API v1](s8s-voice-profile-display-v1.md) officializes the already-planned display constraints for language, declared sample net duration, cloning-allowed, revocation, and export-without-samples. Increment 3.88 is a display-only DEV/interface slice: it does not open I-049 or I-050 runtimes, download Kokoro or CosyVoice weights, treat TTS as singing, package sample bytes, or rewrite FoundationApp chrome.
