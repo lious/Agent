@@ -1,0 +1,4 @@
+00:00 +0: loading packages/studio_legacy_context_adapter_probe/test/license/s1a_legacy_context_adapter_test.dart
+00:00 +0: packages/studio_legacy_context_adapter_probe/test/license/s1a_legacy_context_adapter_test.dart: the old 8D context is only an adapter layer and must not allow alone
+00:00 +1: packages/studio_legacy_context_adapter_probe/test/license/s1a_legacy_context_adapter_test.dart: unverified-terms wrap, 3.35 trusted-role, CommercialUseContext, C.5 typography, and FoundationApp stay closed
+00:00 +2: All tests passed!

@@ -140,6 +140,7 @@
     "packages/studio_audit_event_separation_probe",
     "packages/studio_operation_fact_decision_probe",
     "packages/studio_policy_migration_fill_probe",
+    "packages/studio_legacy_context_adapter_probe",
     "packages/studio_graphics_3d",
     "packages/studio_color_effects"
   ],
