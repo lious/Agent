@@ -1,0 +1,4 @@
+00:00 +0: loading packages/studio_old_app_policy_probe/test/license/s1c_old_app_policy_test.dart
+00:00 +0: packages/studio_old_app_policy_probe/test/license/s1c_old_app_policy_test.dart: an old App without the policy is marked unsupported and must not be claimed as already executed by the current App
+00:00 +1: packages/studio_old_app_policy_probe/test/license/s1c_old_app_policy_test.dart: CrossAppRecheckAdmission, secrets, billing, and paid APIs stay closed
+00:00 +2: All tests passed!
