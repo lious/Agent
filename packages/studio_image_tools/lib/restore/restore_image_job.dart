@@ -37,6 +37,23 @@ final class EnhanceReceipt {
 
 /// DEV-PURE I-048 RestoreImageJob protocol. This is not a real
 /// SR/denoise runtime and not a V-013 qualification.
+final class ScunetReceipt {
+  ScunetReceipt({
+    required this.sourceHash,
+    required this.packId,
+    required this.replacesRealesrganPreview,
+    required this.generatedDetailIsFact,
+    required this.realInferenceClaimed,
+    required this.autoAccepted,
+  });
+
+  final String sourceHash, packId;
+  final bool replacesRealesrganPreview,
+      generatedDetailIsFact,
+      realInferenceClaimed,
+      autoAccepted;
+}
+
 final class RestoreImageJob {
   RestoreImageJob({
     required this.sourceHash,
@@ -82,6 +99,23 @@ final class RestoreImageJob {
   bool paidApiCalled = false;
   bool submitted = false;
   bool autoAddedFps = false;
+
+  /// DEV s8o SCUNet color denoise preview. Does not replace RealESRGAN preview.
+  ScunetReceipt previewScunet() {
+    requireInstalledPack(modelInstall, packScunetColorRealPsnr);
+    requireReadyPack(modelLifecycle, packScunetColorRealPsnr);
+    paidApiCalled = false;
+    srEngineInvented = false;
+    denoiseEngineInvented = false;
+    return ScunetReceipt(
+      sourceHash: sourceHash,
+      packId: packScunetColorRealPsnr,
+      replacesRealesrganPreview: false,
+      generatedDetailIsFact: false,
+      realInferenceClaimed: false,
+      autoAccepted: false,
+    );
+  }
 
   EnhanceReceipt preview() {
     requireInstalledPack(modelInstall, packRealesrganX4plus);

@@ -1,0 +1,57 @@
+=== dart test (Increment 3.80 entrypoints + existing official suites) ===
+00:00 +0: loading packages/studio_image_editor/test/mask/geometry_locks/i043_smart_mask_matting_test.dart
+00:00 +0: packages/studio_image_editor/test/mask/geometry_locks/i043_smart_mask_matting_test.dart: manual brush and alpha-only stay available without MobileSAM or BiRefNet
+00:00 +1: packages/studio_image_editor/test/mask/geometry_locks/i043_smart_mask_matting_test.dart: proposeSmartMask without install reports MODEL_NOT_INSTALLED
+00:00 +2: packages/studio_video_tools/test/video/source_pts_masks/i044_sam2_memory_test.dart: flowAssisted and bboxOnly must not pose as SAM2 memory
+00:00 +3: packages/studio_video_tools/test/video/source_pts_masks/i044_sam2_memory_test.dart: flowAssisted and bboxOnly must not pose as SAM2 memory
+00:00 +4: packages/studio_video_tools/test/video/source_pts_masks/i044_sam2_memory_test.dart: flowAssisted and bboxOnly must not pose as SAM2 memory
+00:00 +5: packages/studio_video_tools/test/video/source_pts_masks/i044_sam2_memory_test.dart: flowAssisted and bboxOnly must not pose as SAM2 memory
+00:00 +6: packages/studio_video_tools/test/video/source_pts_masks/i044_sam2_memory_test.dart: flowAssisted and bboxOnly must not pose as SAM2 memory
+00:00 +7: packages/studio_audio_tools/test/audio/stems_ola/i047_deepfilter_test.dart: RNNoise State stays pack-free when DeepFilterNet3 is missing
+00:00 +8: packages/studio_audio_tools/test/audio/stems_ola/i047_deepfilter_test.dart: RNNoise State stays pack-free when DeepFilterNet3 is missing
+00:00 +9: packages/studio_video_tools/test/video/source_pts_masks/i044_sam2_memory_test.dart: memory tracker installed but not ready reports MODEL_PACK_NOT_READY
+00:00 +10: packages/studio_audio_tools/test/audio/stems_ola/i047_deepfilter_test.dart: previewDeepFilter without install reports MODEL_NOT_INSTALLED
+00:00 +11: packages/studio_audio_tools/test/audio/stems_ola/i047_deepfilter_test.dart: previewDeepFilter without install reports MODEL_NOT_INSTALLED
+00:00 +12: packages/studio_audio_tools/test/audio/stems_ola/i047_deepfilter_test.dart: previewDeepFilter installed but not ready reports MODEL_PACK_NOT_READY
+00:00 +13: packages/studio_image_tools/test/upscale/tiles_encode/i048_scunet_test.dart: previewScunet without install reports MODEL_NOT_INSTALLED
+00:00 +14: packages/studio_image_tools/test/upscale/tiles_encode/i048_scunet_test.dart: previewScunet without install reports MODEL_NOT_INSTALLED
+00:00 +15: packages/studio_image_tools/test/upscale/tiles_encode/i048_scunet_test.dart: previewScunet installed but not ready reports MODEL_PACK_NOT_READY
+00:00 +16: packages/studio_image_tools/test/upscale/tiles_encode/i048_scunet_test.dart: previewScunet after ready does not replace RealESRGAN and does not claim generated detail
+00:00 +17: packages/studio_voice/test/i050_advanced_voice_test.dart: CosyVoice3 without consent reports CONSENT_REQUIRED before install
+00:00 +18: packages/studio_voice/test/i050_advanced_voice_test.dart: CosyVoice3 after consent without install reports MODEL_NOT_INSTALLED
+00:00 +19: packages/studio_voice/test/i050_advanced_voice_test.dart: CosyVoice3 installed but not ready reports MODEL_PACK_NOT_READY
+00:00 +20: packages/studio_agent/test/i030_edit_agent_test.dart: a missing Qwen pack does not block manual editing and is not auto-promoted
+00:00 +21: packages/studio_voice/test/i050_advanced_voice_test.dart: CosyVoice3 after ready stays CLONE_INFERENCE_UNAVAILABLE and does not replace CosyVoice2
+00:00 +22: packages/studio_agent/test/i030_edit_agent_test.dart: proposeEditCommands installed but not ready reports MODEL_PACK_NOT_READY
+00:00 +23: packages/studio_agent/test/i030_edit_agent_test.dart: proposeEditCommands installed but not ready reports MODEL_PACK_NOT_READY
+00:00 +24: packages/studio_agent/test/i030_edit_agent_test.dart: proposeEditCommands installed but not ready reports MODEL_PACK_NOT_READY
+00:00 +25: packages/studio_agent/test/i030_edit_agent_test.dart: proposeEditCommands installed but not ready reports MODEL_PACK_NOT_READY
+00:00 +26: packages/studio_image_editor/test/mask/geometry_locks/i043_selection_locks_test.dart: eight orientations and crop padding round-trip within 0.5 source pixels; the official ROI golden maps (600,300) to (512,256)
+00:00 +27: packages/studio_image_editor/test/mask/geometry_locks/i043_selection_locks_test.dart: eight orientations and crop padding round-trip within 0.5 source pixels; the official ROI golden maps (600,300) to (512,256)
+00:00 +28: packages/studio_image_editor/test/mask/geometry_locks/i043_selection_locks_test.dart: eight orientations and crop padding round-trip within 0.5 source pixels; the official ROI golden maps (600,300) to (512,256)
+00:00 +29: packages/studio_image_editor/test/mask/geometry_locks/i043_selection_locks_test.dart: a locked mask tile is not overwritten; accept is one undoable transaction and does not delete the original; a late cancel does not write user layers
+00:00 +30: packages/studio_video_tools/test/video/source_pts_masks/i044_source_pts_masks_test.dart: VFR and 2x retime look up masks by source PTS, not edited frame numbers; trim does not change the source index
+00:00 +31: packages/studio_image_editor/test/mask/geometry_locks/i043_selection_locks_test.dart: text selection without a grounder is refused; alpha-only does not call inpaint; a missing pack is not relabeled as intelligent classic inpaint; a binary mask is not matting
+00:00 +32: packages/studio_image_editor/test/mask/geometry_locks/i043_selection_locks_test.dart: text selection without a grounder is refused; alpha-only does not call inpaint; a missing pack is not relabeled as intelligent classic inpaint; a binary mask is not matting
+00:00 +33: packages/studio_video_tools/test/video/source_pts_masks/i044_source_pts_masks_test.dart: a lost object becomes waitingCorrection; an empty mask is not treated as gone; auto-erase stops; bbox-only is not a precise mask
+00:00 +34: packages/studio_image_editor/test/mask/geometry_locks/i043_selection_locks_test.dart: removeAndFill with lama installed but not ready is MODEL_PACK_NOT_READY; alpha-only still works
+00:00 +35: packages/studio_audio_tools/test/audio/stems_ola/i047_stem_denoise_lock_test.dart: stems are derived candidates; the original is not overwritten and stays editable when resources are insufficient
+00:00 +36: packages/studio_image_tools/test/upscale/tiles_encode/i048_upscale_denoise_lock_test.dart: native scale and output preset stay explicit; generated detail is not fact; OOM does not silently change the model
+00:00 +37: packages/studio_image_tools/test/upscale/tiles_encode/i048_upscale_denoise_lock_test.dart: native scale and output preset stay explicit; generated detail is not fact; OOM does not silently change the model
+00:00 +38: packages/studio_image_tools/test/upscale/tiles_encode/i048_upscale_denoise_lock_test.dart: native scale and output preset stay explicit; generated detail is not fact; OOM does not silently change the model
+00:00 +39: packages/studio_image_tools/test/upscale/tiles_encode/i048_upscale_denoise_lock_test.dart: native scale and output preset stay explicit; generated detail is not fact; OOM does not silently change the model
+00:00 +40: packages/studio_image_tools/test/upscale/tiles_encode/i048_upscale_denoise_lock_test.dart: native scale and output preset stay explicit; generated detail is not fact; OOM does not silently change the model
+00:00 +41: packages/studio_voice/test/i050_consent_clone_test.dart: no consent and post-revoke new executions stay at zero
+00:00 +42: packages/studio_voice/test/i050_consent_clone_test.dart: no consent and post-revoke new executions stay at zero
+00:00 +43: packages/studio_voice/test/i050_consent_clone_test.dart: no consent and post-revoke new executions stay at zero
+00:00 +44: packages/studio_voice/test/i050_consent_clone_test.dart: no consent and post-revoke new executions stay at zero
+00:00 +45: packages/studio_voice/test/i050_consent_clone_test.dart: no consent and post-revoke new executions stay at zero
+00:00 +46: packages/studio_voice/test/i050_consent_clone_test.dart: third-party impersonation without consent is refused, not a blanket ban
+00:00 +47: packages/studio_voice/test/i050_consent_clone_test.dart: embeddings never enter ordinary archive or log; refs stay traceable
+00:00 +48: packages/studio_voice/test/i050_consent_clone_test.dart: revoked voice pin blocks new speech render
+00:00 +49: packages/studio_voice/test/i050_consent_clone_test.dart: clone execute after consent with pack installed but not ready is MODEL_PACK_NOT_READY
+00:00 +50: All tests passed!
+
+=== dart analyze ===
+Analyzing erase_layer.dart, mask_track.dart, audio_candidate.dart, restore_image_job.dart, advanced_voice.dart, edit_agent.dart...
+No issues found!

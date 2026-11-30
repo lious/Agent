@@ -14,3 +14,4 @@ export 'message_protocol.dart';
 export 'model_pack.dart';
 export 'plan_validator.dart';
 export 'tool_registry.dart';
+export 'edit_agent.dart';

@@ -1,4 +1,5 @@
 import 'package:studio_contracts/studio_contracts.dart';
+import 'package:studio_model_install/studio_model_install.dart';
 
 /// Normalized source presentation time. This is not a timeline frame
 /// number and not a constant-fps guess.
@@ -63,6 +64,19 @@ final class CutCandidate {
   final bool confirmed;
 }
 
+final class Sam2PropagateReceipt {
+  Sam2PropagateReceipt({
+    required this.packId,
+    required this.objectId,
+    required this.memoryUsed,
+    required this.realInferenceClaimed,
+    required this.posedAsFlowTracker,
+  });
+
+  final String packId, objectId;
+  final bool memoryUsed, realInferenceClaimed, posedAsFlowTracker;
+}
+
 final class RetrackPlan {
   RetrackPlan({
     required this.invalidatedDecodeIndexes,
@@ -83,12 +97,16 @@ final class MaskTrackService {
     required List<FrameMaskRef> sourceFrames,
     this.speed = 1,
     this.trackerKind = TrackerKind.flowAssisted,
+    this.modelInstall,
+    this.modelLifecycle,
   }) : sourceFrames = List.unmodifiable(sourceFrames);
 
   final String sourceBlobId;
   final List<FrameMaskRef> sourceFrames;
   final num speed;
   final TrackerKind trackerKind;
+  final ModelPackInstaller? modelInstall;
+  final ModelReadyGate? modelLifecycle;
 
   final _frames = <String, TrackFrame>{};
   final _cuts = <CutCandidate>[];
@@ -164,6 +182,26 @@ final class MaskTrackService {
     }
     documentWrites = 0;
     return chosen;
+  }
+
+  /// DEV s8o/s8q SAM2 memory propagation. Legal only for trackerKind.memory.
+  /// flowAssisted / bboxOnly must not pose as SAM2 memory.
+  Sam2PropagateReceipt propagateMemory({required String objectId}) {
+    requireId(objectId);
+    if (trackerKind != TrackerKind.memory) {
+      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE', 'sam2Memory');
+    }
+    requireInstalledPack(modelInstall, packSam21HieraTiny);
+    requireReadyPack(modelLifecycle, packSam21HieraTiny);
+    paidApiCalled = false;
+    realTrackerInvented = false;
+    return Sam2PropagateReceipt(
+      packId: packSam21HieraTiny,
+      objectId: objectId,
+      memoryUsed: true,
+      realInferenceClaimed: false,
+      posedAsFlowTracker: false,
+    );
   }
 
   void interpolateRetime() {

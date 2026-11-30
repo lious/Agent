@@ -156,6 +156,37 @@ final class EraseAcceptReceipt {
 
 /// DEV-PURE I-043 MaskService / EraseLayer. Does not invent
 /// auto-segmentation or a real inpainting engine.
+
+final class SmartMaskReceipt {
+  SmartMaskReceipt({
+    required this.packId,
+    required this.manualBrushAvailable,
+    required this.realInferenceClaimed,
+    required this.autoAccepted,
+  });
+
+  final String packId;
+  final bool manualBrushAvailable, realInferenceClaimed, autoAccepted;
+}
+
+final class MattingReceipt {
+  MattingReceipt({
+    required this.packId,
+    required this.foregroundProbability,
+    required this.physicalAlphaClaimed,
+    required this.backgroundFilled,
+    required this.realInferenceClaimed,
+    required this.autoAccepted,
+  });
+
+  final String packId;
+  final bool foregroundProbability,
+      physicalAlphaClaimed,
+      backgroundFilled,
+      realInferenceClaimed,
+      autoAccepted;
+}
+
 final class EraseLayerSession {
   EraseLayerSession({
     required this.originalHash,
@@ -277,6 +308,35 @@ final class EraseLayerSession {
       calledInpaint: false,
       binaryMaskTreatedAsMatting: false,
       inferredBackgroundIsFact: false,
+    );
+  }
+
+  /// DEV s8o/s8p MobileSAM point/box mask proposal. Not a real SAM runtime.
+  SmartMaskReceipt proposeSmartMask() {
+    requireInstalledPack(modelInstall, packMobilesamVitT);
+    requireReadyPack(modelLifecycle, packMobilesamVitT);
+    paidApiCalled = false;
+    return SmartMaskReceipt(
+      packId: packMobilesamVitT,
+      manualBrushAvailable: true,
+      realInferenceClaimed: false,
+      autoAccepted: false,
+    );
+  }
+
+  /// DEV s8o/s8p BiRefNet foreground-probability matting. Not fill, not
+  /// physical alpha, and not a real BiRefNet runtime.
+  MattingReceipt proposeMatting() {
+    requireInstalledPack(modelInstall, packBirefnetGeneral);
+    requireReadyPack(modelLifecycle, packBirefnetGeneral);
+    paidApiCalled = false;
+    return MattingReceipt(
+      packId: packBirefnetGeneral,
+      foregroundProbability: true,
+      physicalAlphaClaimed: false,
+      backgroundFilled: false,
+      realInferenceClaimed: false,
+      autoAccepted: false,
     );
   }
 

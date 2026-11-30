@@ -39,8 +39,8 @@ const packScunetColorRealPsnr = 'scunet-color-real-psnr@1.0.0';
 /// s8s CosyVoice3-0.5B-2512. Not required by I-050 CosyVoice2 execute.
 const packCosyvoice30p5b2512 = 'cosyvoice3-0.5b-2512@1.0.0';
 
-/// s8s OpenVoiceV2. Catalogued; no new run-OpenVoice entrypoint here.
+/// s8s OpenVoiceV2. Increment 3.80 binds OpenVoiceConversionJob.convert.
 const packOpenvoiceV2 = 'openvoice-v2@1.0.0';
 
-/// s10 Qwen3-1.7B. Catalogued; no new run-Qwen runtime here.
+/// s10 Qwen3-1.7B. Increment 3.80 binds EditAgentSession.proposeEditCommands.
 const packQwen317b = 'qwen3-1.7b@1.0.0';

@@ -62,6 +62,25 @@ final class AudioDerivedCandidate {
 /// DEV-PURE I-047 AudioDerivedCandidate protocol. This is not a
 /// real RNNoise or stem-separation engine and not a V-010
 /// qualification.
+final class DeepFilterReceipt {
+  DeepFilterReceipt({
+    required this.originalHash,
+    required this.packId,
+    required this.originalEditable,
+    required this.originalOverwritten,
+    required this.replacesRnnoiseState,
+    required this.realInferenceClaimed,
+    required this.autoAccepted,
+  });
+
+  final String originalHash, packId;
+  final bool originalEditable,
+      originalOverwritten,
+      replacesRnnoiseState,
+      realInferenceClaimed,
+      autoAccepted;
+}
+
 final class AudioRestoreSession {
   AudioRestoreSession({
     required this.originalHash,
@@ -131,6 +150,25 @@ final class AudioRestoreSession {
 
   void recreateStateEveryFrame() {
     throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE', 'perFrameCreate');
+  }
+
+  /// DEV s8o DeepFilterNet3 advanced denoise preview. Does not replace
+  /// built-in RNNoise State and is not stem separation.
+  DeepFilterReceipt previewDeepFilter() {
+    requireInstalledPack(modelInstall, packDeepfilternet3);
+    requireReadyPack(modelLifecycle, packDeepfilternet3);
+    paidApiCalled = false;
+    rnnoiseEngineInvented = false;
+    stemEngineInvented = false;
+    return DeepFilterReceipt(
+      originalHash: originalHash,
+      packId: packDeepfilternet3,
+      originalEditable: originalEditable,
+      originalOverwritten: false,
+      replacesRnnoiseState: false,
+      realInferenceClaimed: false,
+      autoAccepted: false,
+    );
   }
 
   AudioDerivedCandidate preview() {
