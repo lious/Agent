@@ -35,3 +35,8 @@ XD-003 / XD-006 / XD-010 标成完成。持久化独立于工程库，不扩展
 - 完整 UI、真实媒体管道、付费 API、远程现场监视、AR / 灯光控制、自动声线克隆
 - I-007、I-016/I-017/I-018、I-019 完整端口、I-020、I-026 或其他主线规划项
 - 阶段 B 局域网切片（留给下一次指示）
+
+
+## Increment 3.87 — visual vocabulary presentation
+
+[Play visual vocabulary DEV component interface v1](../studio/spec/play-visual-vocabulary-v1.md) officializes role-card, scene-marker, and script-binding presentation from the already-written design constraints. Increment 3.87 is a DEV/interface slice: it does not invent an 8L PlayRecipe, open I-038, open RTC, merge schema v10, rewrite FoundationApp chrome, or qualify Stage B LAN.

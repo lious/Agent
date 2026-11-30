@@ -1,0 +1,20 @@
+=== play visual vocabulary + frozen crew/mystery (cwd packages/studio_play) ===
+00:00 +0: loading test/play_visual_vocabulary_test.dart
+00:00 +0: test/play_visual_vocabulary_test.dart: performer role card shows official bible slots and own sides, not the full script
+00:00 +1: test/crew_play_test.dart: lock is immutable, non-directors and assistants cannot lock
+00:00 +2: test/crew_play_test.dart: lock is immutable, non-directors and assistants cannot lock
+00:00 +3: test/crew_play_test.dart: lock is immutable, non-directors and assistants cannot lock
+00:00 +4: test/play_visual_vocabulary_test.dart: script binding cites the version and refuses drift, silent overwrite, and auto-accept
+00:00 +5: test/mystery_play_test.dart: GM notebook sees the solution; the same account public screen does not
+00:00 +6: test/mystery_play_test.dart: GM notebook sees the solution; the same account public screen does not
+00:00 +7: test/mystery_play_test.dart: GM notebook sees the solution; the same account public screen does not
+00:00 +8: test/mystery_play_test.dart: GM notebook sees the solution; the same account public screen does not
+00:00 +9: test/mystery_play_test.dart: GM notebook sees the solution; the same account public screen does not
+00:00 +10: test/mystery_play_test.dart: GM notebook sees the solution; the same account public screen does not
+00:00 +11: test/mystery_play_test.dart: GM notebook sees the solution; the same account public screen does not
+00:00 +12: test/crew_play_test.dart: assistants cannot grant roles; play actions are unsupported as edit proposals
+00:00 +13: test/mystery_play_test.dart: private clues stay off other players and the public screen, including thumbnails, notices and logs
+00:00 +14: test/mystery_play_test.dart: public board stays empty until an explicit public reveal; only GM transitions acts
+00:00 +15: test/mystery_play_test.dart: compute rejects private inputs; results cannot advance the story or reveal the truth
+00:00 +16: test/mystery_play_test.dart: host offline pauses transitions; last page does not broadcast the truth; video needs consent
+00:00 +17: All tests passed!
