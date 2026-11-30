@@ -5,7 +5,8 @@ import 'package:studio_model_install/studio_model_install.dart';
 
 /// Installs one official pinned pack into a directory outside the git
 /// work tree. Default pack is whisper-base@1.0.0. Pass
-/// `--pack demucs-htdemucs@1.0.0` for the 4.48 official pin.
+/// `--pack demucs-htdemucs@1.0.0` for the 4.48 official pin, or
+/// `--pack realesrgan-x4plus@1.0.0` for the 4.50 official pin.
 void main(List<String> args) async {
   String packId = packWhisperBase;
   var root = defaultStudioModelPackRoot;

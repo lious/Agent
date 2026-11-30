@@ -21,3 +21,14 @@ qualification):
 ```text
 PATH=/workspace/toolchains/flutter/bin:$PATH   dart run packages/studio_model_install/bin/install_official_pack.dart   --pack demucs-htdemucs@1.0.0   --root /workspace/studio-model-packs
 ```
+
+Increment 4.50 also pins and installs `realesrgan-x4plus@1.0.0` through
+the same shared module (not a RealESRGAN/ncnn inference runtime and not
+V-013 qualification):
+
+```text
+PATH=/workspace/toolchains/flutter/bin:$PATH \
+  dart run packages/studio_model_install/bin/install_official_pack.dart \
+  --pack realesrgan-x4plus@1.0.0 \
+  --root /workspace/studio-model-packs
+```

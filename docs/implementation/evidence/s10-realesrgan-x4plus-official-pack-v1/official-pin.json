@@ -1,0 +1,37 @@
+{
+  "packId": "realesrgan-x4plus@1.0.0",
+  "version": "1.0.0",
+  "payloadUrl": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth",
+  "filename": "RealESRGAN_x4plus.pth",
+  "sizeBytes": 67040989,
+  "digestSha256": "4fa0d38905f75ac06eb49a7951b426670021be3018265fd191d2125df9d682f1",
+  "payloadKind": "torch-pth",
+  "verifyKind": "upstreamDigest",
+  "sourceRevision": {
+    "project": "xinntao/Real-ESRGAN",
+    "tag": "v0.1.0",
+    "sha": "4c05b20cb30aded73ed3731848a9fbbf70c7c0ac",
+    "readmeStillNamesUrlAt": {
+      "tag": "v0.3.0",
+      "sha": "fa4c8a03ae3dbc9ea6ed471a6ab5da94ac15c2ea"
+    },
+    "modelName": "RealESRGAN_x4plus",
+    "notAnime6B": true,
+    "notGeneralX4v3": true,
+    "notPortableNcnnZip": true,
+    "notUnofficialQuantization": true
+  },
+  "license": {
+    "status": "unknown",
+    "grantRef": null,
+    "warnings": [
+      "LICENSE_EVIDENCE_MISSING"
+    ],
+    "project": {
+      "licenseId": "bsd-3-clause",
+      "evidenceUrl": "https://raw.githubusercontent.com/xinntao/Real-ESRGAN/v0.3.0/LICENSE",
+      "termsSha256": "4a699ec4863d96a91fc265948a0c90033f7e8735d515524dcf3444736406e0c2",
+      "note": "LICENSE is absent at v0.1.0; added in 0573f32dd04a6ff9dbafff67df23f808dffc8811 and identical at v0.3.0 and master."
+    }
+  }
+}
