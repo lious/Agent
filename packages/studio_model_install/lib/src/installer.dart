@@ -300,3 +300,15 @@ void requireInstalledPacks(
   }
   installer.requireInstalledAll(packIds);
 }
+
+/// Treat a missing ready gate as no pack ready.
+void requireReadyPack(ModelReadyGate? lifecycle, String packId) {
+  requireReadyPacks(lifecycle, [packId]);
+}
+
+void requireReadyPacks(ModelReadyGate? lifecycle, Iterable<String> packIds) {
+  if (lifecycle == null) {
+    throw StudioException(modelPackNotReady, packIds.join(','));
+  }
+  lifecycle.requireReadyAll(packIds);
+}

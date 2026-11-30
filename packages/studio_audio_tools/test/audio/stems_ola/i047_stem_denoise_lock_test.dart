@@ -3,6 +3,8 @@ import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_model_install/studio_model_install.dart';
 import 'package:test/test.dart';
 
+/// Increment 3.79 official amendment: stem preview also requires
+/// demucs-htdemucs@1.0.0 to be ready. RNNoise still has no pack id.
 /// Increment 2.67 official first I-047 slice, plus Increment 3.77
 /// official amendment: stem preview requires demucs-htdemucs@1.0.0.
 /// RNNoise stays built-in and has no pack id.
@@ -25,15 +27,18 @@ Matcher code(String c) =>
 const originalHash =
     'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
 
-Future<ModelPackInstaller> stemsPack() =>
-    SyntheticModelPacks.install([packDemucsHtdemucs]);
+Future<SyntheticReadyPacks> stemsPack() =>
+    SyntheticModelPacks.installAndReady([packDemucsHtdemucs]);
 
-Future<AudioRestoreSession> session({bool resourceSufficient = true}) async =>
-    AudioRestoreSession(
-      originalHash: originalHash,
-      resourceSufficient: resourceSufficient,
-      modelInstall: await stemsPack(),
-    );
+Future<AudioRestoreSession> session({bool resourceSufficient = true}) async {
+  final packs = await stemsPack();
+  return AudioRestoreSession(
+    originalHash: originalHash,
+    resourceSufficient: resourceSufficient,
+    modelInstall: packs.installer,
+    modelLifecycle: packs.lifecycle,
+  );
+}
 
 void main() {
   test('stems are derived candidates; the original is not overwritten and stays editable when resources are insufficient', () async {
@@ -209,6 +214,26 @@ void main() {
       () => restore.downgradeProposal(),
       throwsA(
         isA<StudioException>().having((e) => e.code, 'code', modelNotInstalled),
+      ),
+    );
+    final lease = restore.createState();
+    expect(restore.liveStates, 1);
+    restore.cancel(lease);
+    expect(restore.liveStates, 0);
+    expect(restore.originalEditable, isTrue);
+    expect(restore.paidApiCalled, isFalse);
+  });
+  test('stem preview with demucs installed but not ready is MODEL_PACK_NOT_READY; denoise State still works', () async {
+    final restore = AudioRestoreSession(
+      originalHash: originalHash,
+      modelInstall: await SyntheticModelPacks.install([packDemucsHtdemucs]),
+    );
+    expect(
+      () => restore.preview(),
+      throwsA(
+        isA<StudioException>()
+            .having((e) => e.code, 'code', modelPackNotReady)
+            .having((e) => e.path, 'path', packDemucsHtdemucs),
       ),
     );
     final lease = restore.createState();

@@ -3,6 +3,8 @@ import 'package:studio_image_editor/studio_image_editor.dart';
 import 'package:studio_model_install/studio_model_install.dart';
 import 'package:test/test.dart';
 
+/// Increment 3.79 official amendment: removeAndFill also requires
+/// lama-big@1.0.0 to be ready, then ABI.
 /// Increment 2.64 official first I-043 slice, plus Increment 3.77
 /// official amendment: removeAndFill requires lama-big@1.0.0, then ABI.
 /// Manual alpha-only edit stays available without a pack.
@@ -139,9 +141,11 @@ void main() {
     expect(session.submitted, isFalse);
     expect(session.paidApiCalled, isFalse);
 
+    final packs = await SyntheticModelPacks.installAndReady([packLamaBig]);
     final installed = EraseLayerSession(
       originalHash: hash,
-      modelInstall: await SyntheticModelPacks.install([packLamaBig]),
+      modelInstall: packs.installer,
+      modelLifecycle: packs.lifecycle,
     );
     expect(
       () => installed.propose(
@@ -160,5 +164,24 @@ void main() {
       () => installed.accept(mode: EraseMode.removeAndFill),
       code('MODEL_ABI_UNVERIFIED'),
     );
+  });
+  test('removeAndFill with lama installed but not ready is MODEL_PACK_NOT_READY; alpha-only still works', () async {
+    const hash =
+        'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    final session = EraseLayerSession(
+      originalHash: hash,
+      modelInstall: await SyntheticModelPacks.install([packLamaBig]),
+    );
+    expect(
+      () => session.propose(mode: EraseMode.removeAndFill, packVerified: false),
+      throwsA(
+        isA<StudioException>()
+            .having((e) => e.code, 'code', modelPackNotReady)
+            .having((e) => e.path, 'path', packLamaBig),
+      ),
+    );
+    session.propose(mode: EraseMode.alphaOnly);
+    expect(session.inpaintEngineInvented, isFalse);
+    expect(session.paidApiCalled, isFalse);
   });
 }

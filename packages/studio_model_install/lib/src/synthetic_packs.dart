@@ -1,5 +1,7 @@
 import 'manifest.dart';
 import 'installer.dart';
+import 'lifecycle.dart';
+import 'memory.dart';
 import 'store.dart';
 import 'transport.dart';
 
@@ -39,4 +41,39 @@ final class SyntheticModelPacks {
     }
     return installer;
   }
+
+  /// Installs the fixtures and marks each pack ready. This is not a
+  /// real weight mapping and not a production inference runtime.
+  static Future<SyntheticReadyPacks> installAndReady(
+    Iterable<String> packIds, {
+    int memoryBudgetBytes = 1048576,
+  }) async {
+    final installer = await install(packIds);
+    final lifecycle = ModelPackLifecycle(
+      installer: installer,
+      memoryBudgetBytes: memoryBudgetBytes,
+    );
+    for (final id in packIds) {
+      lifecycle.load(
+        id,
+        ModelMemoryAccount(
+          weightsBytes: 16,
+          kvBytes: 0,
+          tempBufferBytes: 0,
+          mediaPanelBytes: 0,
+          fileSizeBytes: 16,
+        ),
+      );
+      lifecycle.markReady(id);
+    }
+    return SyntheticReadyPacks(installer, lifecycle);
+  }
+}
+
+/// DEV fixture that is installed and marked ready.
+final class SyntheticReadyPacks {
+  const SyntheticReadyPacks(this.installer, this.lifecycle);
+
+  final ModelPackInstaller installer;
+  final ModelPackLifecycle lifecycle;
 }

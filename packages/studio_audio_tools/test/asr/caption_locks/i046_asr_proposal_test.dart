@@ -3,6 +3,8 @@ import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_model_install/studio_model_install.dart';
 import 'package:test/test.dart';
 
+/// Increment 3.79 official amendment: window transcription also
+/// requires whisper-base@1.0.0 to be ready.
 /// Increment 2.55 official first I-046 slice, plus Increment 3.77
 /// official amendment: window transcription requires
 /// whisper-base@1.0.0 on the shared install module.
@@ -19,11 +21,19 @@ Matcher code(String c) =>
     throwsA(isA<StudioException>().having((e) => e.code, 'code', c));
 
 void main() {
-  Future<ModelPackInstaller> whisper() =>
-      SyntheticModelPacks.install([packWhisperBase]);
+  Future<SyntheticReadyPacks> whisper() =>
+      SyntheticModelPacks.installAndReady([packWhisperBase]);
+
+  Future<TranscriptionJob> whisperJob() async {
+    final packs = await whisper();
+    return TranscriptionJob(
+      modelInstall: packs.installer,
+      modelLifecycle: packs.lifecycle,
+    );
+  }
 
   test('silence or music suspected hallucinations are not auto-accepted; noAudio does not invent a transcript; diarization and cloud ASR are refused; inference is not claimed', () async {
-    final job = TranscriptionJob(modelInstall: await whisper());
+    final job = await whisperJob();
     final silence = job.transcribe(
       AsrSpec(
         sourceRef: 'audio-1',
@@ -81,7 +91,7 @@ void main() {
   test(
     'locked or hand-edited cues are not overwritten on transcribe or accept',
     () async {
-      final job = TranscriptionJob(modelInstall: await whisper());
+      final job = await whisperJob();
       final proposal = job.transcribe(
         AsrSpec(
           sourceRef: 'audio-5',
@@ -137,7 +147,7 @@ void main() {
   );
 
   test('overlapping 30s/29s windows dedup identical time and text, keep conflicting evidence without inventing a sentence, and a deleted source or late cancel does not hang a cue', () async {
-    final job = TranscriptionJob(modelInstall: await whisper());
+    final job = await whisperJob();
     final firstStart = 0;
     final secondStart = asrHopSamples;
     final deduped = job.transcribe(
@@ -271,6 +281,31 @@ void main() {
         AsrSpec(sourceRef: 'audio-cloud', requestCloudAsr: true),
       ),
       code('TOOL_NOT_ALLOWED'),
+    );
+  });
+  test('window transcription with whisper installed but not ready is MODEL_PACK_NOT_READY', () async {
+    final job = TranscriptionJob(
+      modelInstall: await SyntheticModelPacks.install([packWhisperBase]),
+    );
+    expect(
+      () => job.transcribe(
+        AsrSpec(
+          sourceRef: 'audio-not-ready',
+          windows: [
+            AsrWindow(
+              startSample: 0,
+              endSample: asrWindowSamples,
+              kind: AsrWindowKind.speech,
+              text: 'line',
+            ),
+          ],
+        ),
+      ),
+      throwsA(
+        isA<StudioException>()
+            .having((e) => e.code, 'code', modelPackNotReady)
+            .having((e) => e.path, 'path', packWhisperBase),
+      ),
     );
   });
 }

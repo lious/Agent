@@ -3,6 +3,8 @@ import 'package:studio_image_tools/studio_image_tools.dart';
 import 'package:studio_model_install/studio_model_install.dart';
 import 'package:test/test.dart';
 
+/// Increment 3.79 official amendment: enhance preview also requires
+/// realesrgan-x4plus@1.0.0 to be ready.
 /// Increment 2.68 official first I-048 slice, plus Increment 3.77
 /// official amendment: enhance preview requires realesrgan-x4plus@1.0.0.
 
@@ -25,10 +27,16 @@ Matcher code(String c) =>
 const sourceHash =
     'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc';
 
-Future<RestoreImageJob> job() async => RestoreImageJob(
-  sourceHash: sourceHash,
-  modelInstall: await SyntheticModelPacks.install([packRealesrganX4plus]),
-);
+Future<RestoreImageJob> job() async {
+  final packs = await SyntheticModelPacks.installAndReady([
+    packRealesrganX4plus,
+  ]);
+  return RestoreImageJob(
+    sourceHash: sourceHash,
+    modelInstall: packs.installer,
+    modelLifecycle: packs.lifecycle,
+  );
+}
 
 void main() {
   test('native scale and output preset stay explicit; generated detail is not fact; OOM does not silently change the model', () async {
@@ -164,5 +172,19 @@ void main() {
       code('MODEL_ABI_UNVERIFIED'),
     );
     expect(enhance.paidApiCalled, isFalse);
+  });
+  test('enhance preview with realesrgan installed but not ready is MODEL_PACK_NOT_READY', () async {
+    final enhance = RestoreImageJob(
+      sourceHash: sourceHash,
+      modelInstall: await SyntheticModelPacks.install([packRealesrganX4plus]),
+    );
+    expect(
+      () => enhance.preview(),
+      throwsA(
+        isA<StudioException>()
+            .having((e) => e.code, 'code', modelPackNotReady)
+            .having((e) => e.path, 'path', packRealesrganX4plus),
+      ),
+    );
   });
 }

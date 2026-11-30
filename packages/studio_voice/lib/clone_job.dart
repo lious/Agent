@@ -35,6 +35,7 @@ final class CloneJob {
     required this.store,
     required this.backend,
     this.modelInstall,
+    this.modelLifecycle,
     this.subjectIsOwner = true,
   }) {
     requireId(id);
@@ -50,6 +51,7 @@ final class CloneJob {
   final VoiceStore store;
   final CloneBackend backend;
   final ModelPackInstaller? modelInstall;
+  final ModelReadyGate? modelLifecycle;
   final bool subjectIsOwner;
   int attempts = 0;
 
@@ -62,6 +64,7 @@ final class CloneJob {
       ledger.require(voiceProfileId, 'voiceClone');
     }
     requireInstalledPack(modelInstall, packCosyvoice20p5b);
+    requireReadyPack(modelLifecycle, packCosyvoice20p5b);
     attempts++;
     try {
       final embedding = backend.infer(

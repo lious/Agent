@@ -41,6 +41,7 @@ final class RestoreImageJob {
   RestoreImageJob({
     required this.sourceHash,
     this.modelInstall,
+    this.modelLifecycle,
     this.nativeScale = 4,
     this.outputPreset = 'realesrganX4plus',
     this.coreTile = 256,
@@ -63,6 +64,7 @@ final class RestoreImageJob {
 
   final String sourceHash;
   final ModelPackInstaller? modelInstall;
+  final ModelReadyGate? modelLifecycle;
   final int nativeScale;
   final String outputPreset;
   final bool v013Met, imageGateMet, videoGateMet;
@@ -83,6 +85,7 @@ final class RestoreImageJob {
 
   EnhanceReceipt preview() {
     requireInstalledPack(modelInstall, packRealesrganX4plus);
+    requireReadyPack(modelLifecycle, packRealesrganX4plus);
     return EnhanceReceipt(
       sourceHash: sourceHash,
       nativeScale: nativeScale,
@@ -100,6 +103,7 @@ final class RestoreImageJob {
 
   EnhanceReceipt deliverDownsampledX2() {
     requireInstalledPack(modelInstall, packRealesrganX4plus);
+    requireReadyPack(modelLifecycle, packRealesrganX4plus);
     return EnhanceReceipt(
       sourceHash: sourceHash,
       nativeScale: nativeScale,

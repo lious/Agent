@@ -52,6 +52,7 @@ final class SpeechJob {
     required this.plan,
     required this.backend,
     this.modelInstall,
+    this.modelLifecycle,
     this.consent,
     this.mode = 'speech',
     Set<CaptionLock>? captionLocks,
@@ -68,6 +69,7 @@ final class SpeechJob {
   DialoguePlan plan;
   final SpeechBackend backend;
   final ModelPackInstaller? modelInstall;
+  final ModelReadyGate? modelLifecycle;
   final VoiceConsentLedger? consent;
   final Set<CaptionLock> captionLocks;
   final Set<ClipLock> clipLocks;
@@ -85,6 +87,7 @@ final class SpeechJob {
   PcmBuffer renderSentence(DialogueSentence sentence) {
     _requireVoice(sentence);
     requireInstalledPack(modelInstall, packKokoro82m);
+    requireReadyPack(modelLifecycle, packKokoro82m);
     final pcm = backend.synthesize(sentence, sampleRate: speechTargetHz);
     final resolved = pcm.sampleRate == speechTargetHz
         ? pcm
@@ -101,6 +104,7 @@ final class SpeechJob {
       _requireVoice(sentence);
     }
     requireInstalledPack(modelInstall, packKokoro82m);
+    requireReadyPack(modelLifecycle, packKokoro82m);
     final parts = <int>[];
     for (final sentence in plan.sentences) {
       final pcm = cache.isFresh(sentence.id)

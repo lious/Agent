@@ -29,3 +29,18 @@ const packKokoro82m = 'kokoro-82m@1.0.0';
 
 /// s8s CosyVoice2-0.5B
 const packCosyvoice20p5b = 'cosyvoice2-0.5b@1.0.0';
+
+/// s8o DeepFilterNet3 (advanced denoise). Not required by I-047 denoise State.
+const packDeepfilternet3 = 'deepfilternet3@1.0.0';
+
+/// s8o SCUNet color_real_psnr. Not required by I-048 RealESRGAN preview.
+const packScunetColorRealPsnr = 'scunet-color-real-psnr@1.0.0';
+
+/// s8s CosyVoice3-0.5B-2512. Not required by I-050 CosyVoice2 execute.
+const packCosyvoice30p5b2512 = 'cosyvoice3-0.5b-2512@1.0.0';
+
+/// s8s OpenVoiceV2. Catalogued; no new run-OpenVoice entrypoint here.
+const packOpenvoiceV2 = 'openvoice-v2@1.0.0';
+
+/// s10 Qwen3-1.7B. Catalogued; no new run-Qwen runtime here.
+const packQwen317b = 'qwen3-1.7b@1.0.0';

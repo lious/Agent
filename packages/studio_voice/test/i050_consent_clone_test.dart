@@ -3,6 +3,9 @@ import 'package:studio_voice/studio_voice.dart';
 import 'package:studio_model_install/studio_model_install.dart';
 import 'package:test/test.dart';
 
+// Increment 3.77 / 3.79 official amendment: after consent, execute
+// requires cosyvoice2-0.5b@1.0.0 installed and ready, then remains
+// CLONE_INFERENCE_UNAVAILABLE.
 // Increment 3.77 official amendment: after consent, execute
 // requires cosyvoice2-0.5b@1.0.0, then remains CLONE_INFERENCE_UNAVAILABLE.
 
@@ -10,6 +13,30 @@ Matcher code(String value) =>
     throwsA(isA<StudioException>().having((e) => e.code, 'code', value));
 
 void main() {
+  Future<CloneJob> readyClone({
+    required String id,
+    required String voiceProfileId,
+    required String traceId,
+    required VoiceConsentLedger ledger,
+    VoiceStore? store,
+    bool subjectIsOwner = true,
+  }) async {
+    final packs = await SyntheticModelPacks.installAndReady([
+      packCosyvoice20p5b,
+    ]);
+    return CloneJob(
+      id: id,
+      voiceProfileId: voiceProfileId,
+      traceId: traceId,
+      ledger: ledger,
+      store: store ?? VoiceStore(),
+      backend: FakeCloneBackend(),
+      subjectIsOwner: subjectIsOwner,
+      modelInstall: packs.installer,
+      modelLifecycle: packs.lifecycle,
+    );
+  }
+
   test('no consent and post-revoke new executions stay at zero', () async {
     final ledger = VoiceConsentLedger();
     final store = VoiceStore();
@@ -42,14 +69,12 @@ void main() {
       ),
     );
     expect(ledger.executionCount('voice-ada'), 0);
-    final installed = CloneJob(
+    final installed = await readyClone(
       id: 'clone-1b',
       voiceProfileId: 'voice-ada',
       traceId: 'trace-1',
       ledger: ledger,
       store: store,
-      backend: FakeCloneBackend(),
-      modelInstall: await SyntheticModelPacks.install([packCosyvoice20p5b]),
     );
     expect(
       () => installed.execute(referencePcm: const [1, 2, 3]),
@@ -99,15 +124,12 @@ void main() {
           ),
         ),
       );
-      final installed = CloneJob(
+      final installed = await readyClone(
         id: 'clone-2b',
         voiceProfileId: 'voice-other',
         traceId: 'trace-2',
         ledger: ledger,
-        store: VoiceStore(),
-        backend: FakeCloneBackend(),
         subjectIsOwner: false,
-        modelInstall: await SyntheticModelPacks.install([packCosyvoice20p5b]),
       );
       expect(
         () => installed.execute(referencePcm: const [0]),
@@ -170,5 +192,36 @@ void main() {
       consent: ledger,
     );
     expect(() => job.splice(), code(voicePinRevoked));
+  });
+
+  test('clone execute after consent with pack installed but not ready is MODEL_PACK_NOT_READY', () async {
+    final ledger = VoiceConsentLedger();
+    ledger.grant(
+      VoiceConsent(
+        consentId: 'consent-ready',
+        subjectPersonId: 'ada',
+        voiceProfileId: 'voice-ada',
+        uses: {'voiceClone'},
+        grantedAt: DateTime.utc(2026, 11, 27),
+      ),
+    );
+    final job = CloneJob(
+      id: 'clone-not-ready',
+      voiceProfileId: 'voice-ada',
+      traceId: 'trace-nr',
+      ledger: ledger,
+      store: VoiceStore(),
+      backend: FakeCloneBackend(),
+      modelInstall: await SyntheticModelPacks.install([packCosyvoice20p5b]),
+    );
+    expect(
+      () => job.execute(referencePcm: const [1, 2, 3]),
+      throwsA(
+        isA<StudioException>()
+            .having((e) => e.code, 'code', modelPackNotReady)
+            .having((e) => e.path, 'path', packCosyvoice20p5b),
+      ),
+    );
+    expect(ledger.executionCount('voice-ada'), 0);
   });
 }

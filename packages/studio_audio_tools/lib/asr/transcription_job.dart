@@ -119,10 +119,13 @@ final class AsrSpec {
 /// DEV-PURE I-046 SubtitleService. This is not a real ASR engine, not
 /// V-009 qualification, and not an I-010 caption-table rewrite.
 final class TranscriptionJob {
-  TranscriptionJob({this.modelInstall});
+  TranscriptionJob({this.modelInstall, this.modelLifecycle});
 
   /// Shared generic module. A null module means no pack is installed.
   final ModelPackInstaller? modelInstall;
+
+  /// Shared pointer lifecycle. A null lifecycle means no pack is ready.
+  final ModelReadyGate? modelLifecycle;
 
   int documentWrites = 0;
   var lateResultAttached = false;
@@ -151,6 +154,7 @@ final class TranscriptionJob {
     }
 
     requireInstalledPack(modelInstall, packWhisperBase);
+    requireReadyPack(modelLifecycle, packWhisperBase);
 
     final cues = <CaptionProposalCue>[];
     final kept = <CaptionProposalCue>[];

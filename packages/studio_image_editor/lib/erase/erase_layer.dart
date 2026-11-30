@@ -160,6 +160,7 @@ final class EraseLayerSession {
   EraseLayerSession({
     required this.originalHash,
     this.modelInstall,
+    this.modelLifecycle,
     MaskVersion? mask,
   }) : mask =
            mask ??
@@ -167,6 +168,7 @@ final class EraseLayerSession {
 
   final String originalHash;
   final ModelPackInstaller? modelInstall;
+  final ModelReadyGate? modelLifecycle;
   MaskVersion mask;
   String? attachedLayerId;
   int transactionCount = 0;
@@ -232,6 +234,7 @@ final class EraseLayerSession {
   }) {
     if (mode == EraseMode.removeAndFill) {
       requireInstalledPack(modelInstall, packLamaBig);
+      requireReadyPack(modelLifecycle, packLamaBig);
       if (!packVerified && labelClassicAsIntelligent) {
         throw const StudioException(
           'UNSUPPORTED_EDIT_TECHNIQUE',
@@ -258,6 +261,7 @@ final class EraseLayerSession {
   EraseAcceptReceipt accept({required EraseMode mode}) {
     if (mode == EraseMode.removeAndFill) {
       requireInstalledPack(modelInstall, packLamaBig);
+      requireReadyPack(modelLifecycle, packLamaBig);
       throw const StudioException('MODEL_ABI_UNVERIFIED', 'inpaint');
     }
     attachedLayerId = 'layer-erase-1';

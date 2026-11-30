@@ -73,11 +73,13 @@ void main() {
       id: 'plan-split-3',
       text: 'One. Two.',
     );
+    final packs = await SyntheticModelPacks.installAndReady([packKokoro82m]);
     final job = SpeechJob(
       id: 'job-split',
       plan: plan,
       backend: FakeSpeechBackend(),
-      modelInstall: await SyntheticModelPacks.install([packKokoro82m]),
+      modelInstall: packs.installer,
+      modelLifecycle: packs.lifecycle,
     );
     final pcm = job.splice();
     final expected = plan.sentences.fold<int>(0, (n, s) => n + s.sampleCount);
