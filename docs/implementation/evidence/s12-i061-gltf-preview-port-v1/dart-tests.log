@@ -1,0 +1,15 @@
+=== dart test (I-061 + frozen V-026) ===
+00:00 +0: loading packages/studio_graphics_3d/test/graphics/gltf_preview/i061_gltf_preview_test.dart
+00:00 +0: packages/studio_graphics_3d/test/graphics/gltf_preview/i061_gltf_preview_test.dart: a local core document can be admitted, preview-staged, and layer-referenced without inventing a runtime
+00:00 +1: packages/studio_gltf_probe/test/graphics/untrusted_3d/v026_untrusted_resource_test.dart: a local core document is admitted without fetching, previewing, or inventing a runtime
+00:00 +2: packages/studio_gltf_probe/test/graphics/untrusted_3d/v026_untrusted_resource_test.dart: a local core document is admitted without fetching, previewing, or inventing a runtime
+00:00 +3: packages/studio_gltf_probe/test/graphics/untrusted_3d/v026_untrusted_resource_test.dart: a local core document is admitted without fetching, previewing, or inventing a runtime
+00:00 +4: packages/studio_gltf_probe/test/graphics/untrusted_3d/v026_untrusted_resource_test.dart: a local core document is admitted without fetching, previewing, or inventing a runtime
+00:00 +5: packages/studio_gltf_probe/test/graphics/untrusted_3d/v026_untrusted_resource_test.dart: a local core document is admitted without fetching, previewing, or inventing a runtime
+00:00 +6: packages/studio_gltf_probe/test/graphics/untrusted_3d/v026_untrusted_resource_test.dart: external URLs and path traversal are refused with zero network requests; unsupported extensions are refused and not dropped
+00:00 +7: packages/studio_gltf_probe/test/graphics/untrusted_3d/v026_untrusted_resource_test.dart: 100 damaged inputs are refused without escaping or crashing, and none are auto-fetched
+00:00 +8: All tests passed!
+
+=== dart analyze ===
+Analyzing preview_3d_port.dart...
+No issues found!

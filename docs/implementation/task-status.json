@@ -1990,13 +1990,13 @@
       "id": "I-061",
       "title": "条件glTF受限预览与资产引用",
       "status": "planned",
-      "implementationStatus": "notStarted",
-      "verificationStatus": "notRun",
+      "implementationStatus": "partial",
+      "verificationStatus": "partial",
       "fullTaskComplete": false,
-      "implementedScope": "No implementation or verification claimed in this batch",
+      "implementedScope": "No implementation or verification claimed in this batch Increment 3.83 officializes a DEV I-061 Preview3DPort and feature declaration in packages/studio_graphics_3d/lib/preview_3d_port.dart. Admission reuses UntrustedGltfAdmission: external URIs are EXTERNAL_URL_FORBIDDEN with zero network requests, unsupported extensions are EXTENSION_UNSUPPORTED and are not dropped, and damaged input is DAMAGED_INPUT. Preview and layer reference require admission, use numeric transforms, and do not invent a runtime or claim V-026 preview consistency. A frozen archive keeps admitted data: URIs and never pulls an external link. NeRF and 3DGS stay closed. Synthetic fixtures only. This is not a glTF runtime and not V-026 qualification.",
       "evidence": [],
-      "remainingAcceptance": "V-026安全/预览fixture通过；未支持扩展不静默丢；归档不拉外链；未纳入版本则任务保持planned而非写ADR充实现。",
-      "remainingScope": "只做受限glTF预览/变换/图层引用；NeRF/3DGS训练编辑继续延期另拆。",
+      "remainingAcceptance": "V-026安全/预览fixture通过；未支持扩展不静默丢；归档不拉外链；未纳入版本则任务保持planned而非写ADR充实现。 Increment 3.83 已在 packages/studio_graphics_3d 的 Preview3DPort 层官方化受限预览/变换/图层引用与冻结归档协议（外链自动请求=0、未支持扩展不静默丢弃、归档不拉外链、NeRF/3DGS 关闭），但门禁 V-026=gltf-preview 仍未满足，真实运行时与预览一致性夹具仍未打开，不据此把 I-061 标 complete。",
+      "remainingScope": "只做受限glTF预览/变换/图层引用；NeRF/3DGS训练编辑继续延期另拆。 Increment 3.83 已官方化开发用 Preview3DPort 与 feature 声明，仍未打开 V-026=gltf-preview、真实 glTF 运行时或预览一致性夹具，也不打开 NeRF/3DGS。不据此把 I-061 或 V-026 标 complete。",
       "hardDeps": [
         "I-026",
         "I-022"

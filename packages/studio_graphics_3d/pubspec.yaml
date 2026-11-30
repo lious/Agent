@@ -1,0 +1,22 @@
+{
+  "name": "studio_graphics_3d",
+  "version": "0.1.0",
+  "publish_to": "none",
+  "description": "DEV I-061 Preview3DPort and feature declaration. Not a glTF runtime and not V-026 qualification.",
+  "environment": {
+    "sdk": "^3.14.0"
+  },
+  "resolution": "workspace",
+  "dependencies": {
+    "studio_contracts": {
+      "path": "../studio_contracts"
+    },
+    "studio_gltf_probe": {
+      "path": "../studio_gltf_probe"
+    }
+  },
+  "dev_dependencies": {
+    "test": "^1.26.3",
+    "lints": "^6.0.0"
+  }
+}
