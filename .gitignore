@@ -22,3 +22,6 @@ tests/audio/asr_gold/generated/
 
 # Generated V-010 known-mix audio (manifests stay).
 tests/audio/stems_gold/generated/
+
+# Generated V-013 synthetic images (manifests stay).
+tests/image/sr_gold/generated/

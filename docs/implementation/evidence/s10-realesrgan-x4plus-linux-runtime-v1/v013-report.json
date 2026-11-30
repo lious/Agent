@@ -1,0 +1,140 @@
+{
+  "profile": "FROZEN_PROFILE",
+  "remainingAcceptance": "\u5408\u6210tile\u63a5\u7f1d\u76ee\u6807\u22642/255\uff1b\u9759\u6b62patch\u5e27\u95f4\u5f52\u4e00RMS\u76ee\u6807\u22640.03\uff1b\u6587\u5b57/\u6c34\u5370\u4e0d\u5f97\u65e0\u63d0\u793a\u66ff\u6362\uff1b\u5931\u8d25\u5e27\u5019\u9009\u4e0d\u80fd\u81ea\u52a8\u5e94\u7528\u3002",
+  "remainingAcceptanceUnchanged": true,
+  "host": "linux-cloud",
+  "backend": "cpu",
+  "vulkanAvailable": false,
+  "vulkanPassInvented": false,
+  "ncnnDirectMetalZeroCopyClaimed": false,
+  "videoFlickerFreeClaimed": false,
+  "videoQualificationClaimed": false,
+  "magnificationIsNewRealDetail": false,
+  "generatedDetailIsFact": false,
+  "weightsReDownloaded": false,
+  "originalOverwritten": false,
+  "cloudJobStarted": false,
+  "v013AutoAccepted": false,
+  "fixture": {
+    "kind": "constructed-truth-synthetic",
+    "width": 128,
+    "height": 128,
+    "coreTile": 32,
+    "halo": 96,
+    "scale": 4,
+    "padding": "reflect101",
+    "channelOrder": "RGB"
+  },
+  "tiled": {
+    "tilesX": 4,
+    "tilesY": 4,
+    "hasNan": false,
+    "hasClip": true,
+    "wallSeconds": 107.62946790500428
+  },
+  "fullImage": {
+    "hasNan": false,
+    "hasClip": true,
+    "wallSeconds": 17.286106491999817
+  },
+  "tileSeam": {
+    "seamPixelCount": 12144,
+    "interiorSeamsX": [
+      128,
+      256,
+      384
+    ],
+    "interiorSeamsY": [
+      128,
+      256,
+      384
+    ],
+    "maxAbsUint8": 1,
+    "maxAbsOver255": 0.00392156862745098,
+    "meanAbsUint8": 0.005681818181818182,
+    "meanAbsOver255": 2.228163992869875e-05,
+    "targetOver255": 0.00784313725490196,
+    "met": true
+  },
+  "stillPatch": {
+    "normalizedRms": 0.0,
+    "target": 0.03,
+    "definition": "sqrt(mean(((frame1-frame2)/255)^2)) over RGB bytes; same still run twice",
+    "met": true,
+    "videoQualificationClaimed": false,
+    "flickerFreeVideoClaimed": false
+  },
+  "watermarkTextClause": {
+    "measuredBy": "RestoreImageJob protocol plus realesrgan Linux runtime gates; frozen I-048 suite and new runtime suite",
+    "warningsMustNotDrop": "WATERMARK_WARNING_REQUIRED",
+    "copyrightWatermark": "RIGHTS_FORBIDDEN",
+    "inventedPass": false,
+    "holds": true
+  },
+  "failedFrameClause": {
+    "measuredBy": "RestoreImageJob and realesrgan Linux runtime gates; frozen I-048 suite and new runtime suite",
+    "code": "FAILED_FRAME_NOT_AUTO_APPLIED",
+    "v013Gate": "V013_GATE_UNMET",
+    "inventedPass": false,
+    "holds": true
+  },
+  "wallSeconds": 233.39458301900595,
+  "objectiveClauses": {
+    "tileSeamMet": true,
+    "stillPatchRmsMet": true,
+    "watermarkTextWarningClauseHolds": true,
+    "failedFrameNotAutoAppliedClauseHolds": true
+  },
+  "objectiveClausesMet": true,
+  "subjectiveOrVideoClausesInvented": false,
+  "passed": false,
+  "remainingAcceptanceMet": true,
+  "v013RemainsBlockedUnlessRemainingMet": true,
+  "calibration": {
+    "fixture": "constructed-truth 128x128 RGB synthetic, coreTile 32, reflect101, RGB, official ncnn CPU vs full-image golden",
+    "s8tInitialHalo": 32,
+    "officialTorchAgreesHalo32Gap": true,
+    "curve": [
+      {
+        "halo": 32,
+        "centerSeamMaxAbsUint8": 76,
+        "allStitchMaxAbsUint8": null,
+        "met": false
+      },
+      {
+        "halo": 48,
+        "centerSeamMaxAbsUint8": 50,
+        "allStitchMaxAbsUint8": null,
+        "met": false
+      },
+      {
+        "halo": 64,
+        "centerSeamMaxAbsUint8": 5,
+        "allStitchMaxAbsUint8": null,
+        "met": false
+      },
+      {
+        "halo": 80,
+        "centerSeamMaxAbsUint8": 1,
+        "allStitchMaxAbsUint8": 3,
+        "met": false
+      },
+      {
+        "halo": 96,
+        "centerSeamMaxAbsUint8": 1,
+        "allStitchMaxAbsUint8": 1,
+        "wholeImageMaxAbsUint8": 1,
+        "met": true
+      }
+    ],
+    "adoptedHalo": 96,
+    "note": "s8t says initial halo 32 is to be calibrated with full-image golden seam error. Official torch shows the same halo-32 gap, so this is not an ncnn conversion error. Halo 96 is the first calibrated value whose all-stitch golden maxAbs was <=2/255 on this fixture."
+  },
+  "hasClipNote": "hasClip true means pre-clamp values were outside [0,255]. Official torch RRDBNet on the same fixtures also produces values below 0 and above 255. The runner clamps to uint8 for delivery. This is not a V-013 remainingAcceptance clause.",
+  "v013MarkedPassedInTaskCounts": false,
+  "v013RemainsBlocked": true,
+  "i048RemainsPartial": true,
+  "countsUnchanged": true,
+  "videoNotReleased": true,
+  "scunetRuntimeOpened": false
+}

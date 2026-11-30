@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Official Linux RealESRGAN_x4plus wrapper. Uses the toolchain runner
+# and the already-converted official ncnn pack. Does not download weights.
+set -euo pipefail
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+PYTHON="${STUDIO_REALESRGAN_PYTHON:-/workspace/toolchains/realesrgan-runtime/venv/bin/python}"
+if [ ! -x "$PYTHON" ]; then
+  echo "MODEL_ABI_UNVERIFIED: official realesrgan runtime python is missing at $PYTHON" >&2
+  exit 2
+fi
+exec "$PYTHON" "$SCRIPT_DIR/studio_realesrgan_run.py" "$@"
