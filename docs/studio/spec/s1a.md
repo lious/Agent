@@ -27,6 +27,8 @@
 
 [I-013 unknown extension read-only DEV API v1](s1a-unknown-extension-readonly-v1.md) officializes the already-planned s1a comment leftover 「旧端未知时只读呈现」: when an old client does not recognize an extension, that extension must be presented read-only. Increment 4.31 is a DEV-PURE admission slice: it does not officialize 「不要求逐次上传凭证或额外风险勾选才能继续」 or 「默认不是隐性needsReview排队」 (already complete under the 1C `allow_with_warning` default and I-058 `WARNING_IS_NOT_HARD_BLOCK`), does not merge schema v10 or `edit_proposals`, and does not re-qualify Increment 4.28 OldAppPolicyAdmission, Increment 4.30 workbench chrome and semantic-tree contracts, Increment 4.29, I-058, I-010, or I-033 「不代表许可grant」.
 
+[I-013 operation fact-decision DEV API v1](s1a-operation-fact-decision-v1.md) officializes the already-planned s1a leftover 「下载/submit/发行/归档/输出均记录事实+执行决定」: those operations must record both license facts and the execution decision, reusing existing 8D evidence records. Increment 4.41 is a DEV-PURE admission slice: it does not officialize 「构建完整性仍固定sourceRevision、文件SHA256与依赖SBOM」 (already complete under s1c 「不覆盖」, Increment 3.35 `MODEL_NAME_NOT_HASH`, and Increment 4.17 `SharedObligationAdmission`), does not officialize 「不能把warning当供应商鉴权」 (already complete under the Increment 4.27 wrap), does not invent I-013 job archival or a packing runtime, and does not re-qualify Increment 4.40, Increment 4.39, Increment 4.38, Increment 4.37, Increment 4.36, Increment 4.35, Increment 4.34, Increment 4.33, Increment 4.32, Increment 4.31, Increment 4.30, C.5 typography, I-010, or I-033 「不代表许可grant」.
+
 ```text
 // contracts/commercial_use_v1.dart；harness/license_compliance_gate.dart
 CommercialUseContext {
