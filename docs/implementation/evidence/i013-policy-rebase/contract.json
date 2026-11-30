@@ -1,0 +1,20 @@
+{
+  "increment": "4.26",
+  "base": "be012320461e9cec490938163362b838ff905dc1",
+  "implementationSliceLanded": true,
+  "admissionOnly": true,
+  "i013MarkedComplete": false,
+  "mobilePerformanceOfficialized": false,
+  "realDeviceQualificationInvented": false,
+  "billingRuntimeInvented": false,
+  "paidApiCalled": false,
+  "userVersion": 9,
+  "inversePatchKind": "restoreSnapshot",
+  "unchangedSha256": {
+    "packages/studio_api_license_scope_probe/lib/api_license_scope_admission.dart": "463ddb53712117856d86c2e0c9065305d03be92a1bb1f5bda5e5675cedd8bdb0",
+    "packages/studio_license_execution_probe/lib/license_execution_admission.dart": "a66f3b1dab389dbfefd7e512053fe5be7203baba4960bb14f1eb9a241673bb7e",
+    "packages/studio_release_probe/lib/release_qualifier.dart": "1bdc8b4036b6e0821715d21b9a5cc534b164d43c2b7d60dcfeee9ca89ecdf3e0",
+    "packages/studio_personal_exception_scope_probe/lib/personal_exception_scope_admission.dart": "26a00e9b233fd4a2cdb13d3a8c1661cf491658e8c8697e9e87cad7485e534e84",
+    "packages/studio_operation_implication_probe/lib/operation_implication_admission.dart": "143fe3103fd9f0e1374bca88e70d9368ef74dcd7868b5aad649abe4b1765754d"
+  }
+}

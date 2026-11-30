@@ -12,6 +12,8 @@
 
 [I-013 package must not be labeled legally self-contained DEV API v1](s1c-legal-self-contained-v1.md) officializes the already-planned 1C 「归档/资产」 leftover 「禁止标合法自包含」: a package must not be labeled legally self-contained, and technical `sourceCompleteness=selfContained` is not a legal redistribution claim. Increment 4.12 is a DEV-PURE admission slice: it does not re-qualify `FONT_REDISTRIBUTION_FACT`, I-033 「不代表许可grant」, Increment 2.50 packMode / `sourceCompleteness`, or Increment 3.41 OutputAssuranceAdmission, does not officialize 「商业再分发许可缺口按1C仅提示，不剔除用户选定收集的字节」, and does not reopen Increment 4.11 OperationImplicationAdmission.
 
+[I-013 PolicyRebaseReceipt DEV API v1](s1c-policy-rebase-v1.md) officializes the already-planned s1c 「审批/多App」 leftover 「仅许可策略/事实hash变更可出PolicyRebaseReceipt复用同费用/素材/输入/provider/prompt/revision/writeScope的原批准，原签名不改；任何实际范围变化仍重新审批」: a PolicyRebaseReceipt may reuse only a same-scope original approval without altering its hash. Increment 4.26 is a DEV-PURE admission slice: it does not officialize 「不代表手机性能已验证」 (already complete under the standing non-claim “do not claim real-device acceptance” and I-058 `FIXTURES_UNQUALIFIED`), does not invent a billing runtime, a quote/apply path, or a real-device qualification runtime, and does not re-qualify Increment 4.25 ApiLicenseScopeAdmission, Increment 3.32 LicenseExecutionAdmission, I-033 「不代表许可grant」, I-058, Increment 4.24, Increment 4.23, Increment 4.11, or Increment 4.16.
+
 ```text
 // harness/license_fact_assessor.dart + project_execution_policy.dart
 facts = LicenseComplianceGate.assessFacts(ctx); // 每个组件/操作真实事实，不签发不存在的grant

@@ -1,0 +1,4 @@
+00:00 +0: loading packages/studio_policy_rebase_probe/test/license/s1c_policy_rebase_test.dart
+00:00 +0: packages/studio_policy_rebase_probe/test/license/s1c_policy_rebase_test.dart: a PolicyRebaseReceipt is admitted only for a same-scope license fact or policy change without altering the original hash
+00:00 +1: packages/studio_policy_rebase_probe/test/license/s1c_policy_rebase_test.dart: FIXTURES_UNQUALIFIED, billing, paid APIs, and prior admissions stay closed
+00:00 +2: All tests passed!
