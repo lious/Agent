@@ -319,3 +319,13 @@ unchanged. Out-of-range non-byte integers cannot enter a captured byte token.
 ### Increment 3.47 Web composition plan
 
 [Web signed import-to-preview v1](s8f-signed-import-web-v1.md) completes the separately qualified browser artifact/bootstrap, concrete interop seam, App ownership and browser-test bindings. This is a plan-only supplement, not Web runtime qualification or a change to the accepted native/privilege boundaries.
+
+### Increment 3.68 — durable-installation interface (t158u / t155u)
+
+The "later durable installation" sentence at S4:212–216 is now bound by
+[signed import install v1](s8f-signed-import-install-v1.md) and ADR 0267.
+Preview acknowledgment still installs nothing. This increment officializes
+the DEV SkillShelf interface only; it does not land runtime code, and it
+does not claim production installation, production publisher roots,
+production FTS/RAG, or cross-namespace transfer, and does not enlarge
+privileges.

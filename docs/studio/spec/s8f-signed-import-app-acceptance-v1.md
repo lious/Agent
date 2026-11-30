@@ -389,3 +389,18 @@ cross-namespace import, or production FTS/RAG, and does not start I-035,
 I-055, I-059, I-061, or I-016–I-019. No legally advanceable implementation
 slice was found without inventing art-page APIs or a deferred runtime. No
 original remainingAcceptance wording is changed.
+
+## Increment 3.68 — durable-installation interface (t158u)
+
+The [install v1](s8f-signed-import-install-v1.md) supplement and ADR 0267
+officialize a DEV SkillShelf interface for the already-planned durable
+installation leftover. Acknowledgment still installs nothing and grants no
+execution authority. This increment lands the official binding only.
+Implementation is not committed, because frozen 3.63–3.67 official suites
+assert an empty runtime-tree `git diff` against earlier increment SHAs.
+Those tests are not rewritten here. This increment does not claim production
+installation, production publisher roots, production FTS/RAG, or
+cross-namespace ShareGrant. Frozen I-036 `fts5Enabled==false` assertions
+are not rewritten. fullA6AcceptanceComplete remains true only in the 3.66
+contract. I-037 remains partial. No original remainingAcceptance wording
+is changed.

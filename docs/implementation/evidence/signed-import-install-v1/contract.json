@@ -1,0 +1,93 @@
+{
+  "increment": "3.68",
+  "base": "501d6859ed9a634562270f05d374b9594f4a250a",
+  "kind": "official-plan-supplement-only",
+  "implementationSliceLanded": false,
+  "implementationDeferredForFrozenRuntimeTreeAssertions": true,
+  "officialPlanSupplement": "docs/studio/spec/s8f-signed-import-install-v1.md",
+  "adr": "docs/adr/0267-signed-import-install-interface.md",
+  "acknowledgmentStillInstallsNothing": true,
+  "productionInstallationClaimed": false,
+  "productionPublisherRootsClaimed": false,
+  "productionFtsRagClaimed": false,
+  "crossNamespaceShareGrantInvented": false,
+  "projectDocumentMutated": false,
+  "userVersion": 9,
+  "i036Fts5EnabledAssertionsRewritten": false,
+  "frozenRuntimeTreeAssertionsRewritten": false,
+  "fullA6AcceptanceCompleteIn366Only": true,
+  "frozen365FullA6RemainsFalse": true,
+  "i037RemainsPartial": true,
+  "i037RemainingAcceptanceUnchanged": true,
+  "doesNotCompleteI037": true,
+  "doesNotCompleteProgramOrT4": true,
+  "fullTasksCompleted": 0,
+  "counts": {
+    "complete": 0,
+    "partial": 62,
+    "planned": 12,
+    "blocked": 13
+  },
+  "frozenRuntimeTreeAssertions": [
+    {
+      "suite": "tools/tests/test_signed_import_a6_audit.py",
+      "test": "test_historical_contracts_and_license_were_not_rewritten",
+      "diffBase": "0d1c66a8dacafc085681f47bdecb56fce7b206c2"
+    },
+    {
+      "suite": "tools/tests/test_signed_import_residual_inventory.py",
+      "test": "test_no_runtime_tree_edits_and_license_untouched",
+      "diffBase": "4f8f0996ab9c228585f3878c638276662d3f12fe"
+    },
+    {
+      "suite": "tools/tests/test_signed_import_combined.py",
+      "test": "test_no_runtime_tree_edits_in_this_combined_run",
+      "diffBase": "113ea94fd84106d5d624f9885fe3dc530a2c8d15"
+    },
+    {
+      "suite": "tools/tests/test_signed_import_combined_plan.py",
+      "diffBase": "79109119861569d1b32093f8ba2f0ad67f7ba58d",
+      "test": "test_no_runtime_tree_edits_in_this_binding"
+    }
+  ],
+  "runtimePrefixesFrozenByThoseSuites": [
+    "apps/",
+    "packages/",
+    "native/",
+    "fixtures/",
+    "pubspec.lock"
+  ],
+  "standingNonClaims": [
+    "production installation qualification",
+    "production publisher roots / real publisher-root provisioning",
+    "production FTS/RAG / production FTS recall",
+    "cross-namespace ShareGrant",
+    "OS assistive-device or screen-reader qualification",
+    "device, model, provider, paid-API, or store-release acceptance",
+    "user Mac or XS",
+    "art-page widget APIs and 3.42 deferred runtimes",
+    "I-037 or T-4 / overall program completion"
+  ],
+  "doNotStart": [
+    "I-035",
+    "I-055",
+    "I-059",
+    "I-061",
+    "I-016",
+    "I-017",
+    "I-018",
+    "I-019"
+  ],
+  "historicalContractsLeftUnchanged": [
+    "docs/implementation/evidence/signed-import-app-a6-audit/contract.json",
+    "docs/implementation/evidence/signed-import-app-combined/contract.json",
+    "docs/implementation/evidence/i037-residual-inventory/contract.json"
+  ],
+  "unchangedFiles": {
+    "packages/studio_assets/third_party/sodium_web/LICENSE.core": "508a76d186356c0dd807a670ef510964f8724557024796a2c426c6c0e19ab683",
+    "tools/tests/test_acceptance.py": "b7e7d94a50e8ab93986f5a6e96bbe5221fab241bfce5c9bb4fbebb1c0cec858d",
+    "docs/implementation/evidence/signed-import-app-a6-audit/contract.json": "432c10697bcc01d651426256fa505747f79c756aded4735d840d741eae14331e",
+    "docs/implementation/evidence/i037-residual-inventory/contract.json": "052952f7d6048f9b0043f38aa57ef2c31d657b6a75e840e666e407ef504ae179"
+  },
+  "recommendedNextIncrement": "Increment 3.69: implement the official 3.68 DEV SkillShelf install binding only after an official amendment of the increment-local runtime-tree git-diff assertions in the 3.63\u20133.67 official suites, without dropping LICENSE.core or historical-contract hash checks and without rewriting frozen I-036 fts5Enabled==false assertions. The 3.68 binding is not production installation qualification. Do not invent a ShareGrant, production FTS/RAG, production publisher roots, default-entrypoint file-picker, or art-page widget APIs. Do not start I-035 while V-020=qa is unmet, and do not start I-055, I-059, I-061, or I-016\u2013I-019. I-037 and T-4 remain unfinished."
+}
