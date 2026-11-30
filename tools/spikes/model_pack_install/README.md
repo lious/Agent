@@ -77,3 +77,11 @@ PATH=/workspace/toolchains/flutter/bin:$PATH \
   --root /workspace/studio-model-packs
 ```
 
+
+Increment 4.57 officializes the already-planned s6b / s8o Linux MobileSAM
+vit_t run path for that already-installed pack. It does not re-download
+the checkpoint. See `tools/spikes/mobilesam/` and
+`docs/studio/spec/s10-mobilesam-vit-t-linux-runtime-v1.md`. This is not
+V-011 qualification, not an official-ONNX-as-complete-encoder claim, and
+not a SAM 2 / BiRefNet / LaMa pin.
+

@@ -12,4 +12,5 @@ export 'template_pack.dart';
 export 'template_service.dart';
 export 'template_validator.dart';
 export 'erase/erase_layer.dart';
+export 'erase/mobilesam_linux_runtime.dart';
 export 'template_prefab_display.dart';

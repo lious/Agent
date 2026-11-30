@@ -1,0 +1,69 @@
+{
+  "increment": "4.57",
+  "profile": "SMALL-AI-linux-cloud",
+  "timezone": "Asia/Shanghai",
+  "host": "linux-cloud",
+  "v011RemainingAcceptance": "可见对象mask IoU中位目标≥0.85；人工锁区像素变化=0；填充审片中位≥3.5/5；所有处理网络调用=0。",
+  "v011RemainingAcceptanceMet": false,
+  "v011Passed": false,
+  "v011RemainsBlocked": true,
+  "i043RemainsPartial": true,
+  "i043RemainingAcceptanceUnchanged": true,
+  "iouMedianInvented": false,
+  "iouMedianMeasured": false,
+  "fillReviewMedianInvented": false,
+  "fillReviewMedianMeasured": false,
+  "constructedFixtureIou": 0.999755859375,
+  "constructedFixtureIouIsOfficialMedian": false,
+  "constructedFixtureIsOfficialGold": false,
+  "lockedRegionPixelChange": 0,
+  "lockedRegionChangedPixels": 0,
+  "lockedPixels": 2304,
+  "lockedRegionMet": true,
+  "offlineNetworkRequestCount": 0,
+  "nonsquareNetworkRequestCount": 0,
+  "offlineNetworkMet": true,
+  "paddingInverseAppliedSquare": true,
+  "paddingInverseAppliedNonsquare": true,
+  "squareInputSize": [
+    1024,
+    1024
+  ],
+  "squareOriginalSize": [
+    256,
+    256
+  ],
+  "nonsquareInputSize": [
+    640,
+    1024
+  ],
+  "nonsquareOriginalSize": [
+    200,
+    320
+  ],
+  "nonsquareWasPadded": true,
+  "originalOverwritten": false,
+  "backend": "cpu",
+  "sourceRevision": "f706ad9c4eb7f219c00d9050e46328518ffb65d2",
+  "packDigestSha256": "6dbb90523a35330fedd7f1d3dfc66f995213d81b29a5ca8108dbcdd4e37d6c2f",
+  "weightsOnly": true,
+  "imageEncoder": "official-tinyvit-pytorch",
+  "imageEncoderExported": false,
+  "officialOnnxExportsImageEncoder": false,
+  "officialOnnxUsedAsRunPath": false,
+  "cudaUsed": false,
+  "coremlUsed": false,
+  "mobileReadyClaimed": false,
+  "readmeTimingsExtrapolatedToMobile": false,
+  "binaryMaskTreatedAsMatting": false,
+  "backgroundFilled": false,
+  "runnerCode": "OK",
+  "nonsquareRunnerCode": "OK",
+  "wallSeconds": 5.547799110412598,
+  "notes": [
+    "A constructed-fixture IoU on a synthetic red rectangle is a technical smoke test only. It is not a visible-object mask IoU median and is not official gold.",
+    "The official ONNX export script exports the prompt encoder + mask decoder with image_embeddings input. The image encoder is not treated as already exported, and that incomplete ONNX graph is not the delivered run path.",
+    "README GPU/Mac demo timings were not extrapolated to mobile.",
+    "Locked-region pixel change was measured on a constructed lock fixture after official prediction; locked tiles of the base mask stayed unchanged."
+  ]
+}
