@@ -72,13 +72,12 @@ void main() {
     },
   );
 
-  test('official sam2.1 pin does not invent rnnoise, a new SCUNet id, BiRefNet/LaMa pins, SAM 2.0, or a Studio grant', () {
+  test('official sam2.1 pin does not invent rnnoise, a new SCUNet id, LaMa pins, SAM 2.0, or a Studio grant', () {
     expect(officialStudioPackPins.containsKey('rnnoise@1.0.0'), isFalse);
     expect(
       officialStudioPackPins.containsKey(packScunetColorRealPsnr),
       isFalse,
     );
-    expect(officialStudioPackPins.containsKey(packBirefnetGeneral), isFalse);
     expect(officialStudioPackPins.containsKey(packLamaBig), isFalse);
     expect(officialStudioPackPins.containsKey(packCosyvoice30p5b2512), isFalse);
     expect(officialStudioPackPins.containsKey(packOpenvoiceV2), isFalse);

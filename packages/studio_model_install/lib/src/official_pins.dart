@@ -670,10 +670,78 @@ final officialSam21HieraTinyPin = OfficialModelPackPin(
   ),
 );
 
+/// Official ZhengPeng7/BiRefNet general checkpoint
+/// `model.safetensors`, as named by s8o / s6b / s10 and published
+/// on the official Hugging Face card
+/// https://huggingface.co/ZhengPeng7/BiRefNet, which official
+/// ZhengPeng7/BiRefNet GitHub README links as the official HF
+/// Model. This is the official MIT general-use BiRefNet weight,
+/// not BiRefNet_HR, not BiRefNet_lite, not BiRefNet-matting /
+/// portrait / HR-matting / dynamic, not a third-party GGUF or
+/// RMBG-2.0 re-upload, not an unofficial quantization, and not a
+/// LaMa or MobileSAM checkpoint. A binary mask is not matting;
+/// matting is not background fill.
+///
+/// URL, filename, and size were taken from the official HF card
+/// path `model.safetensors` and independently confirmed with a
+/// HEAD of the revision-pinned official resolve URL on 2026-11-30
+/// (Asia/Shanghai) (`X-Linked-Size` / `Content-Length: 444473596`).
+/// The file last changed at sourceRevision
+/// `6a62b7dcfa18a3829087877fb16c8006831e4220` (the official FP16
+/// weight commit) and is unchanged at official main
+/// `e2bf8e4460fc8fa32bba5ea4d94b3233d367b0e4`. Production verify
+/// uses the full SHA-256 digest below, independently re-measured
+/// after install through `ModelPackInstaller`.
+final officialBirefnetGeneralPin = OfficialModelPackPin(
+  packId: packBirefnetGeneral,
+  version: '1.0.0',
+  payloadUrl: Uri.parse(
+    'https://huggingface.co/ZhengPeng7/BiRefNet/resolve/6a62b7dcfa18a3829087877fb16c8006831e4220/model.safetensors',
+  ),
+  filename: 'model.safetensors',
+  sizeBytes: 444473596,
+  digestSha256:
+      '9ab37426bf4de0567af6b5d21b16151357149139362e6e8992021b8ce356a154',
+  payloadKind: 'safetensors',
+  sourceRevisionNote:
+      'ZhengPeng7/BiRefNet official general checkpoint '
+      'model.safetensors on the official HF card; sourceRevision '
+      '6a62b7dcfa18a3829087877fb16c8006831e4220 (the official commit '
+      'that last changed this file, turning the weights to FP16). '
+      'The same object is unchanged at official main '
+      'e2bf8e4460fc8fa32bba5ea4d94b3233d367b0e4, observed 2026-11-30 '
+      '(Asia/Shanghai). Official URL '
+      'https://huggingface.co/ZhengPeng7/BiRefNet/resolve/6a62b7dcfa18a3829087877fb16c8006831e4220/model.safetensors. '
+      'Size 444473596. Official GitHub README names this HF card as '
+      'the official model. This is not BiRefNet_HR, BiRefNet_lite, '
+      'BiRefNet-matting, a third-party GGUF/RMBG-2.0 re-upload, or '
+      'an official ONNX conversion (those need a later independent '
+      'pack). MIT project LICENSE evidence is recorded from official '
+      'GitHub main 847fd9c325820b8b1649306d9f5afe0daf937f39 (the HF '
+      'card has no LICENSE file). No Studio commercial grant is '
+      'recorded. A binary mask is not matting; matting is not '
+      'background fill. This pack pin is the official upstream '
+      'safetensors weight, not an ONNX or CoreML conversion and not '
+      'a Linux BiRefNet runtime. Install verifies the pinned '
+      'upstream digest and does not unpickle. Untrusted payloadKind '
+      'pickle remains refused. trust_remote_code is not this pack '
+      'install path.',
+  licenseEvidence: ModelLicenseEvidence(
+    status: 'unknown',
+    licenseId: 'mit',
+    termsSha256:
+        '92a7089e0915fc32bc40067560b398f1e6a7a5958abd7d04eda393629a5acefb',
+    evidenceUrl:
+        'https://raw.githubusercontent.com/ZhengPeng7/BiRefNet/'
+        '847fd9c325820b8b1649306d9f5afe0daf937f39/LICENSE',
+  ),
+);
+
 /// Official pins known in this increment: whisper-base@1.0.0 (4.45),
 /// demucs-htdemucs@1.0.0 (4.48), realesrgan-x4plus@1.0.0 (4.50),
 /// kokoro-82m@1.0.0 (4.52), cosyvoice2-0.5b@1.0.0 (4.54),
-/// mobilesam-vit-t@1.0.0 (4.56), and sam2.1-hiera-tiny@1.0.0 (4.58).
+/// mobilesam-vit-t@1.0.0 (4.56), sam2.1-hiera-tiny@1.0.0 (4.58),
+/// and birefnet-general@1.0.0 (4.60).
 final officialStudioPackPins = Map<String, OfficialModelPackPin>.unmodifiable({
   packWhisperBase: officialWhisperBasePin,
   packDemucsHtdemucs: officialDemucsHtdemucsPin,
@@ -682,4 +750,5 @@ final officialStudioPackPins = Map<String, OfficialModelPackPin>.unmodifiable({
   packCosyvoice20p5b: officialCosyvoice20p5bPin,
   packMobilesamVitT: officialMobilesamVitTPin,
   packSam21HieraTiny: officialSam21HieraTinyPin,
+  packBirefnetGeneral: officialBirefnetGeneralPin,
 });
