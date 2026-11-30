@@ -1,0 +1,13 @@
+# Pinned upstream tarballs for the I-010 C.6 wasm32 engine.
+# These are the same upstream versions recorded for the Linux C.5 engine.
+# SHA-256 is of the official release archives, not s7b admission.
+
+freetype-2.13.3.tar.xz  sha256:0550350666d427c74daeb85d5ac7bb353acba5f76956395995311a9c6f063289
+  https://download.savannah.gnu.org/releases/freetype/freetype-2.13.3.tar.xz
+  https://sourceforge.net/projects/freetype/files/freetype2/2.13.3/freetype-2.13.3.tar.xz/download
+
+harfbuzz-10.2.0.tar.xz  sha256:620e3468faec2ea8685d32c46a58469b850ef63040b3565cde05959825b48227
+  https://github.com/harfbuzz/harfbuzz/releases/download/10.2.0/harfbuzz-10.2.0.tar.xz
+
+fribidi-1.0.16.tar.xz   sha256:1b1cde5b235d40479e91be2f0e88a309e3214c8ab470ec8a2744d82a5a9ea05c
+  https://github.com/fribidi/fribidi/releases/download/v1.0.16/fribidi-1.0.16.tar.xz

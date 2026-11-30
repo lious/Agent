@@ -1,0 +1,17 @@
+00:00 +0: loading packages/studio_text_shaper/test/text/shaping/i010_web_wasm_shaping_test.dart
+00:00 +0: (setUpAll)
+00:00 +0: the recorded engine is a real wasm32 FreeType/HarfBuzz/FriBidi module
+00:00 +1: WASM GSUB liga executes: fi becomes a single ligature glyph
+00:00 +2: WASM GPOS kern and mark lookups execute, not only report tables
+00:00 +3: WASM bidirectional reordering is executed for mixed Latin and Hebrew
+00:00 +4: same inputs and recorded WASM engine produce a stable v2 glyphRunHash
+00:00 +5: v2 hash is bound to the wasm engine id and is not silently the Linux hash
+00:00 +6: explicit fontRef or hash is required; a system default is refused
+00:00 +7: a missing glyph takes a licensed fallback and is reported
+00:00 +8: captions still dodge safeArea; crop and burn-in stay closed
+00:00 +9: preview and export share TextNode; FFmpeg drawtext is refused
+00:00 +10: color-font tables are reported as COLR, sbix, CBDT, or SVG only
+00:00 +11: default VM OpenTypeTextShaper stays on the Linux native engine
+00:00 +12: the WASM host is the compiled Emscripten module, not a facade
+00:01 +13: (tearDownAll)
+00:01 +13: All tests passed!

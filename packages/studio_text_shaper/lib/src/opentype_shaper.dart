@@ -5,7 +5,10 @@ import 'package:crypto/crypto.dart';
 import 'package:studio_contracts/studio_contracts.dart';
 
 import 'font_loader.dart';
-import 'opentype_engine.dart';
+import 'opentype_engine_api.dart';
+import 'opentype_engine_loader.dart'
+    if (dart.library.io) 'opentype_engine_loader_io.dart'
+    if (dart.library.js_interop) 'opentype_engine_loader_web.dart';
 import 'shaper.dart';
 import 'types.dart';
 
@@ -96,17 +99,20 @@ final class OpenTypeFontRegistry {
 /// face used as the HarfBuzz font-functions backend. Outline flattening
 /// and SDF generation stay on the font/raster side, not in HarfBuzz.
 final class OpenTypeTextShaper {
-  OpenTypeTextShaper(this.registry, {this._engine});
+  OpenTypeTextShaper(this.registry, {OpenTypeEngine? engine})
+    : _injectedEngine = engine;
 
   final OpenTypeFontRegistry registry;
-  final OpenTypeNativeEngine? _engine;
+  final OpenTypeEngine? _injectedEngine;
 
   bool get deterministicShapingClaimed => true;
   bool get sourceIntervalCropOpened => false;
   bool get burnInOpened => false;
   bool get ffmpegDrawtextUsed => false;
 
-  OpenTypeNativeEngine get engine => _engine ?? OpenTypeNativeEngine.instance();
+  /// Defaults to the Linux native engine on the VM and to the Web/WASM
+  /// engine on the web. Tests can inject either backend explicitly.
+  OpenTypeEngine get engine => _injectedEngine ?? defaultOpenTypeEngine();
 
   OpenTypeShapedText shape(OpenTypeShapeRequest request) {
     final base = request.base;

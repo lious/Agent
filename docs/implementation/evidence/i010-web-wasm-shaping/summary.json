@@ -1,0 +1,46 @@
+{
+  "increment": "C.6",
+  "title": "Official I-010 Web/WASM OpenType shaping engine",
+  "baseCommit": "50f2eddc462d716a42f693d8deea96ff17cda058",
+  "aggregateSha256": "eed49397f650b6e73caaea48b0856893518fd3912d488f06d7cb989d2ebf38d9",
+  "aggregateCanonical": "sha256 of sorted \"digest  path\\n\" lines of sourceSha256",
+  "newThisIncrement": {
+    "studio_text_shaper": 13,
+    "total": 13
+  },
+  "selected": {
+    "studio_text_shaper": {
+      "passed": 13,
+      "failed": 0,
+      "skipped": 0,
+      "newInThisIncrement": 13
+    },
+    "total": {
+      "passed": 13,
+      "failed": 0,
+      "skipped": 0
+    }
+  },
+  "support": {
+    "analyzer": 0,
+    "legacyAndKill": "notRe-run for this Web/WASM slice",
+    "engineId": "freetype/2.13.3 harfbuzz/10.2.0 fribidi/1.0.16 wasm32",
+    "emscripten": "3.1.69",
+    "wasmTarget": "wasm32-unknown-emscripten",
+    "wasmSha256": "396ec4327fe458a41eeb6195ace020563677ad34dc58c99fbce570c2ba197d6c",
+    "wasmBytes": 1401015,
+    "jsSha256": "6c4532340bbbda0abfa94ca88e17b37ae37ac58d84bea9023021bf456c5211ac",
+    "dart2jsDriver": "packages/studio_text_shaper/web/i010_wasm_driver.dart compiled successfully with dart compile js; not a headed-browser admission",
+    "nodeHost": "native/studio_text_shaper/wasm/studio_ot_wasm_host.js loads the same JS+wasm a browser would load",
+    "frozenRegression": "C.4 13 passed; C.5 13 passed; not counted as new"
+  },
+  "bounds": [
+    "packages/studio_text_shaper plus native/studio_text_shaper/wasm statically compile pinned FreeType 2.13.3, HarfBuzz 10.2.0, and FriBidi 1.0.16 to wasm32-unknown-emscripten. GSUB/GPOS, ligatures, marks, and bidirectional reordering are executed. glyphRunHash uses studio.glyphRun.v2 and includes the recorded WASM/engine versions. Preview and export still share TextNode(cueId, glyphRunHash). FFmpeg drawtext is refused.",
+    "Determinism is claimed only for the same text, style, font bytes, script/language/direction, and the same recorded WASM/engine versions. The wasm32 engineId tag means the hash is not required to match the Linux C.5 .so path. This is not a claim of bit-identical GPU raster, lossless arbitrary ASS effects, real-device acceptance, or a headed-browser admission.",
+    "Official tests on this Linux box compile the wasm module and exercise the Dart contract through a Node host that loads the same JS+wasm a browser would load. dart compile js of the ffi-free web barrel succeeded. Color-font tables remain reported as COLR, sbix, CBDT, or SVG only and are not drawn. The default VM OpenTypeTextShaper stays on the Linux native engine.",
+    "Increment C.5 / C.4 / 2.94 / 2.95 frozen tests and evidence hashes are not rewritten. C.1-C.3, markers, and I-036 2.04 / 2.08 / 2.13 evidence are not rewritten. Source-interval crop and MP4/preview burn-in stay closed. tools/acceptance/run_task.py routing is unchanged.",
+    "I-005 and I-010 stay partial. fullTaskComplete stays false. This identifier continues the I-010 C.x series and does not occupy a published mainline 2.xx or 4.xx number. s7b is only a candidate and is not cited as landed license evidence. FriBidi is statically linked; the relink path is native/studio_text_shaper/wasm/build.sh plus the pinned tarball."
+  ],
+  "asOf": "2026-11-30T16:32:00+08:00",
+  "timezone": "Asia/Shanghai"
+}

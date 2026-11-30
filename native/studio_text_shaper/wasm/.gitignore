@@ -1,0 +1,6 @@
+# Build outputs and fetched third-party sources are not committed.
+# Isolated-replay rebuilds them with build.sh from the pinned SHA-256.
+deps/
+prefix-wasm32/
+build/
+*.partial

@@ -5,70 +5,9 @@ import 'dart:typed_data';
 import 'package:ffi/ffi.dart';
 import 'package:studio_contracts/studio_contracts.dart';
 
-/// Packed glyph emitted by the native FreeType + HarfBuzz + FriBidi engine.
-final class NativeShapedGlyph {
-  const NativeShapedGlyph({
-    required this.glyphId,
-    required this.cluster,
-    required this.codePoint,
-    required this.xAdvance,
-    required this.yAdvance,
-    required this.xOffset,
-    required this.yOffset,
-    required this.fontIndex,
-    required this.bidiLevel,
-    required this.fromFallback,
-    required this.uncovered,
-  });
+import 'opentype_engine_api.dart';
 
-  final int glyphId, cluster, codePoint, fontIndex, bidiLevel;
-  final double xAdvance, yAdvance, xOffset, yOffset;
-  final bool fromFallback, uncovered;
-}
-
-final class NativeShapeResult {
-  const NativeShapeResult({
-    required this.engineId,
-    required this.freetypeVersion,
-    required this.harfbuzzVersion,
-    required this.fribidiVersion,
-    required this.scriptTag,
-    required this.languageTag,
-    required this.direction,
-    required this.gsubExecuted,
-    required this.gposExecuted,
-    required this.ligatureApplied,
-    required this.bidiReordered,
-    required this.paragraphRtl,
-    required this.colorColr,
-    required this.colorSbix,
-    required this.colorCbdt,
-    required this.colorSvg,
-    required this.unitsPerEm,
-    required this.ascentFUnit,
-    required this.descentFUnit,
-    required this.glyphs,
-  });
-
-  final String engineId,
-      freetypeVersion,
-      harfbuzzVersion,
-      fribidiVersion,
-      scriptTag,
-      languageTag,
-      direction;
-  final bool gsubExecuted,
-      gposExecuted,
-      ligatureApplied,
-      bidiReordered,
-      paragraphRtl,
-      colorColr,
-      colorSbix,
-      colorCbdt,
-      colorSvg;
-  final int unitsPerEm, ascentFUnit, descentFUnit;
-  final List<NativeShapedGlyph> glyphs;
-}
+export 'opentype_engine_api.dart';
 
 final class NativeGpuRender {
   const NativeGpuRender({
@@ -263,7 +202,7 @@ String _arrayString(Array<Uint8> data, int max) {
 double _from266(int value) => value / 64.0;
 
 /// Locates and loads `libstudio_text_shaper.so`. Linux only.
-final class OpenTypeNativeEngine {
+final class OpenTypeNativeEngine implements OpenTypeEngine {
   OpenTypeNativeEngine._({
     required this._shape,
     required this._freeShape,
@@ -361,6 +300,7 @@ final class OpenTypeNativeEngine {
     ];
   }
 
+  @override
   NativeShapeResult shape({
     required List<({Uint8List bytes, String fontRef, bool licensedForFallback})>
     fonts,

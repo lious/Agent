@@ -1,0 +1,11 @@
+{
+  "freetype": "2.13.3",
+  "harfbuzz": "10.2.0",
+  "fribidi": "1.0.16",
+  "engineId": "freetype/2.13.3 harfbuzz/10.2.0 fribidi/1.0.16 wasm32",
+  "emscripten": "3.1.69",
+  "wasmSha256": "396ec4327fe458a41eeb6195ace020563677ad34dc58c99fbce570c2ba197d6c",
+  "jsSha256": "6c4532340bbbda0abfa94ca88e17b37ae37ac58d84bea9023021bf456c5211ac",
+  "wasmBytes": 1401015,
+  "target": "wasm32-unknown-emscripten"
+}
