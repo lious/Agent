@@ -19,6 +19,8 @@
 
 [I-013 publisher responsibility DEV API v1](s1a-publisher-responsibility-v1.md) officializes the already-planned s1a 「分发/API」 leftover 「用户主动下载不自动免除发行方责任」: a user-initiated download does not automatically exempt the publisher from distribution responsibility. Increment 4.15 is a DEV-PURE admission slice: it does not re-qualify Increment 4.11 OperationImplicationAdmission, Increment 4.13 SubjectClassificationAdmission, Increment 4.14 RestrictionDisclosureAdmission, or I-033 「不代表许可grant」, and does not officialize 「不因有API就推断获得自托管权利」 or App Store term checks.
 
+[I-013 D/R distribution compatibility DEV API v1](s1a-distribution-compatibility-v1.md) officializes the already-planned s1a 「分发/API」 leftover 「D/R需核验App商店条款、链接/源代码义务与权重再分发是否相容」: D or R is admitted only when those compatibility checks were declared, and a declared check is not a store-release claim. Increment 4.16 is a DEV-PURE admission slice: it does not officialize 「不因有API就推断获得自托管权利」 (already complete under Increment 4.11 `A_DOES_NOT_IMPLY_SELF_HOSTING`), does not invent a store-terms runtime, and does not re-qualify Increment 4.15 PublisherResponsibilityAdmission, Increment 4.13 SubjectClassificationAdmission, Increment 4.14 RestrictionDisclosureAdmission, or I-033 「不代表许可grant」.
+
 ```text
 // contracts/commercial_use_v1.dart；harness/license_compliance_gate.dart
 CommercialUseContext {

@@ -1,0 +1,4 @@
+00:00 +0: loading packages/studio_distribution_compatibility_probe/test/license/s1a_distribution_compatibility_test.dart
+00:00 +0: packages/studio_distribution_compatibility_probe/test/license/s1a_distribution_compatibility_test.dart: D or R is admitted only when store terms, link/source obligations, and weight redistribution were declared checked
+00:00 +1: packages/studio_distribution_compatibility_probe/test/license/s1a_distribution_compatibility_test.dart: A_DOES_NOT_IMPLY_SELF_HOSTING, PublisherResponsibilityAdmission, I-033 grant, store-terms runtime, and paid APIs stay closed
+00:00 +2: All tests passed!

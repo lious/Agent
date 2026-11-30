@@ -1,0 +1,17 @@
+{
+  "increment": "4.16",
+  "base": "b467ff899eb0b3f23f986ef72d3e26e08fc59d63",
+  "implementationSliceLanded": true,
+  "admissionOnly": true,
+  "i013MarkedComplete": false,
+  "apiSelfHostingOfficialized": false,
+  "storeTermsRuntimeInvented": false,
+  "storeReleaseClaimed": false,
+  "paidApiCalled": false,
+  "userVersion": 9,
+  "inversePatchKind": "restoreSnapshot",
+  "unchangedSha256": {
+    "packages/studio_operation_implication_probe/lib/operation_implication_admission.dart": "143fe3103fd9f0e1374bca88e70d9368ef74dcd7868b5aad649abe4b1765754d",
+    "packages/studio_publisher_responsibility_probe/lib/publisher_responsibility_admission.dart": "5f4b61a18aa8039fec84d27db22ef953c0c37acec6ccd7d660de10eb2ac8adca"
+  }
+}
