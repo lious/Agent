@@ -6,6 +6,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:studio_peer_io/studio_peer_io.dart';
+import 'package:studio_peer_io/pending_result_file.dart';
 import 'package:studio_harness/studio_harness.dart';
 import 'package:studio_harness/builtin_compute.dart';
 
@@ -38,6 +39,29 @@ Future<void> main(List<String> args) async {
       'operation': op,
       'payload': payload,
     };
+    final outboxPath = Platform.environment['STUDIO_PENDING_RESULT_OUTBOX'];
+    final outbox = outboxPath == null
+        ? null
+        : FilePendingResultOutbox(outboxPath);
+    if (outbox != null) {
+      final pending = outbox.pending().where(
+        (r) =>
+            r['sessionId'] == args[5] &&
+            r['planHash'] == args[6] &&
+            r['nodeId'] == args[7] &&
+            r['epoch'] == args[8],
+      );
+      if (pending.isNotEmpty) {
+        final record = pending.first;
+        final response = await deliverFilePendingResult(
+          outbox,
+          record,
+          client.send,
+        );
+        stdout.writeln(jsonEncode(response));
+        return;
+      }
+    }
     final timer = Stopwatch()..start();
     final claim = await client.send(request('claim', {'leaseMs': 1000}));
     if (harnessHash(claim['input']) != claim['contentHash']) {
@@ -50,13 +74,29 @@ Future<void> main(List<String> args) async {
     if (timer.elapsedMilliseconds >= remaining) {
       throw const FormatException('Lease expired locally');
     }
-    final response = await client.send(
-      request('finish', {
-        'lease': claim['lease'],
-        'result': result,
-        'resultHash': harnessHash(result),
-      }),
-    );
+    final finish = request('finish', {
+      'lease': claim['lease'],
+      'result': result,
+      'resultHash': harnessHash(result),
+    });
+    Map<String, dynamic>? pendingRecord;
+    if (outbox != null) {
+      pendingRecord = pendingResultRecord(
+        sessionId: args[5],
+        planHash: args[6],
+        nodeId: args[7],
+        epoch: args[8],
+        operationId: finish['id'] as String,
+        lease: Map<String, dynamic>.from(claim['lease'] as Map),
+        result: result,
+        resultHash: harnessHash(result),
+      );
+      outbox.put(pendingRecord);
+    }
+    final response = await client.send(finish);
+    if (pendingRecord != null) {
+      outbox!.acknowledge(pendingResultKey(pendingRecord));
+    }
     stdout.writeln(jsonEncode(response));
   } catch (_) {
     stderr.writeln(

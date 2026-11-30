@@ -29,8 +29,9 @@ class _WebPeerPanelState extends State<WebPeerPanel> {
   Map<String, dynamic>? _invitation;
   final _fingerprint = TextEditingController(),
       _signal = TextEditingController(),
-      _output = TextEditingController();
-  bool _consent = false, _busy = false;
+      _output = TextEditingController(),
+      _recovery = TextEditingController();
+  bool _consent = false, _recoveryConsent = false, _busy = false;
   String _status = 'No identity loaded; no connection or task enabled.';
   Future<void> _run(Future<String> Function() action) async {
     if (_busy) return;
@@ -252,6 +253,69 @@ class _WebPeerPanelState extends State<WebPeerPanel> {
         );
         return 'Saved receipts only; NO coordinator/permission resumed: ${jsonEncode(history)}';
       }),
+      _button('rtc-list-recovery', 'List saved SAME-session recovery choices', () async {
+        if (_identity == null) {
+          throw const StudioException('PEER_EXPLICIT_CONSENT_REQUIRED');
+        }
+        final entries = await BrowserComputeCoordinator.listRecoverable(
+          widget.store,
+          widget.projectId,
+          _identity!.fingerprint,
+        );
+        setState(() {
+          _recovery.text = entries.isEmpty ? '' : jsonEncode(entries.first);
+        });
+        return 'Owner-bound persisted sessions (choose explicitly): ${jsonEncode(entries)}';
+      }),
+      TextField(
+        key: const Key('rtc-recovery-choice'),
+        controller: _recovery,
+        enabled: !_busy,
+        decoration: const InputDecoration(
+          labelText: 'Chosen sessionId/planHash JSON (no automatic restore)',
+        ),
+      ),
+      CheckboxListTile(
+        key: const Key('rtc-recovery-consent'),
+        value: _recoveryConsent,
+        onChanged: _busy
+            ? null
+            : (v) => setState(() => _recoveryConsent = v ?? false),
+        title: const Text(
+          'Explicitly recover this session and REVOKE every previous peer grant; no automatic permission renewal',
+        ),
+      ),
+      _button('rtc-recover', 'Recover chosen SAME session (no peer renewal)', () async {
+        if (!_recoveryConsent || _identity == null) {
+          throw const StudioException('RECOVERY_EXPLICIT_CONSENT_REQUIRED');
+        }
+        if (_coordinator != null) {
+          throw const StudioException('SESSION_CLOSE_BEFORE_RECOVERY');
+        }
+        if (_recovery.text.length > 4096) {
+          throw const StudioException('PEER_INPUT_LIMIT');
+        }
+        final choice = jsonDecode(_recovery.text) as Map<String, dynamic>;
+        if (choice.length != 2) {
+          throw const StudioException('RECOVERY_CHOICE_INVALID');
+        }
+        final recovered = await BrowserComputeCoordinator.recover(
+          widget.store,
+          widget.projectId,
+          _identity!.fingerprint,
+          sessionId: choice['sessionId'] as String,
+          planHash: choice['planHash'] as String,
+          recoveryConsent: _recoveryConsent,
+        );
+        _coordinator = recovered;
+        _link?.close();
+        _link = null;
+        _invitation = null;
+        _recoveryConsent = false;
+        _consent = false;
+        final s = await recovered.status();
+        return 'Recovered SAME session ${recovered.id}, old grants revoked. No listener or peer authorization restored. candidates=${(s['outbox'] as Map).length}';
+      }),
       _button('rtc-revoke', 'Revoke session + close direct connection', _stop),
       SelectableText(_status, key: const Key('rtc-status')),
     ],
@@ -262,6 +326,7 @@ class _WebPeerPanelState extends State<WebPeerPanel> {
     _fingerprint.dispose();
     _signal.dispose();
     _output.dispose();
+    _recovery.dispose();
     super.dispose();
   }
 }

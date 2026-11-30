@@ -3,6 +3,7 @@ import 'package:studio_contracts/studio_contracts.dart';
 export 'approval.dart';
 export 'budget.dart';
 export 'device_scheduler.dart';
+export 'pending_result.dart';
 export 'mailbox.dart';
 export 'roles.dart';
 export 'reconcile.dart';

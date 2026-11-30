@@ -9,6 +9,7 @@ import 'package:studio_harness/studio_harness.dart';
 import 'package:studio_harness/builtin_compute.dart';
 
 import 'browser_store.dart';
+import 'pending_result_idb.dart';
 import 'rtc_peer.dart';
 
 String newPeerId() =>
@@ -145,6 +146,135 @@ final class BrowserComputeCoordinator {
     );
   }
 
+  /// Owner-bound listing only. This does not resume a coordinator or grant.
+  static Future<List<Map<String, dynamic>>> listRecoverable(
+    BrowserProjectStore store,
+    String projectId,
+    String ownerFingerprint,
+  ) async {
+    final owner = normalizeFingerprint(ownerFingerprint);
+    final listed = await store.peerTransaction(projectId, (_, r) {
+      return {
+        'sessions': [
+          for (final e in (r['sessions'] as Map).entries)
+            if (e.value['owner'] == owner && e.value['projectId'] == projectId)
+              {'sessionId': e.key, 'planHash': e.value['planHash']},
+        ],
+      };
+    });
+    return [
+      for (final row in listed['sessions'] as List)
+        Map<String, dynamic>.from(row as Map),
+    ];
+  }
+
+  /// Explicit SAME-session recovery. Browser has no trusted boot clock, so
+  /// unobserved downtime is unknown and consumes remaining wall budget. Old
+  /// grants are revoked and not restored; listeners/consent are not resumed.
+  static Future<BrowserComputeCoordinator> recover(
+    BrowserProjectStore store,
+    String projectId,
+    String ownerFingerprint, {
+    required String sessionId,
+    required String planHash,
+    required bool recoveryConsent,
+    String? operationId,
+    String? newBoot,
+    String? expectedBoot,
+  }) async {
+    final owner = normalizeFingerprint(ownerFingerprint);
+    if (!recoveryConsent || web.document.visibilityState != 'visible') {
+      throw const StudioException('RECOVERY_EXPLICIT_CONSENT_REQUIRED');
+    }
+    requireId(sessionId);
+    final op = operationId ?? newPeerId(), boot = newBoot ?? newPeerId();
+    requireId(op);
+    requireId(boot);
+    final restored = await store.peerTransaction(projectId, (doc, r) {
+      final sessions = r['sessions'] as Map, raw = sessions[sessionId] as Map?;
+      if (raw == null) {
+        throw const StudioException('RECOVERY_NOT_REGISTERED');
+      }
+      final s = Map<String, dynamic>.from(raw);
+      if (s['owner'] != owner) {
+        throw const StudioException('RECOVERY_OWNER_MISMATCH');
+      }
+      if (s['projectId'] != projectId) {
+        throw const StudioException('NAMESPACE_MISMATCH');
+      }
+      final plan = HarnessPlan(Map<String, dynamic>.from(s['plan'] as Map));
+      if (s['planHash'] != planHash ||
+          plan.hash != planHash ||
+          harnessHash(s['plan']) != planHash) {
+        throw const StudioException('RECOVERY_INTEGRITY');
+      }
+      final inputs = Map<String, dynamic>.from(s['inputs'] as Map);
+      if (utf8.encode(jsonEncode(inputs)).length > 16384) {
+        throw const StudioException('RECOVERY_INTEGRITY');
+      }
+      for (final rawNode in plan.toJson()['nodes'] as List) {
+        final node = rawNode as Map, pin = node['handlerPin'] as Map;
+        if (node['kind'] != 'tool' ||
+            pin['id'] != 'core.digest-json' ||
+            harnessHash(inputs[node['inputRef']['hash']]) !=
+                node['inputRef']['hash']) {
+          throw const StudioException('RECOVERY_INTEGRITY');
+        }
+      }
+      if (doc.revision != u63(plan.toJson()['baseRevision'])) {
+        throw const StudioException('REVISION_CONFLICT');
+      }
+      const downtime = 600000;
+      final currentBoot = s['boot'] as String;
+      final expected = expectedBoot ?? currentBoot;
+      requireId(expected);
+      final requestHash = harnessHash({
+        'expectedBoot': expected,
+        'newBoot': boot,
+        'downtimeUpperBoundMs': downtime,
+      });
+      if (s['lastRecoveryOperation'] == op) {
+        if (s['lastRecoveryHash'] != requestHash) {
+          throw const StudioException('IDEMPOTENCY_CONFLICT');
+        }
+        if (s['boot'] != boot) {
+          throw const StudioException('COORDINATOR_FENCED');
+        }
+        return {'plan': plan.toJson(), 'boot': boot};
+      }
+      if (currentBoot != expected) {
+        throw const StudioException('COORDINATOR_FENCED');
+      }
+      if (expected == boot) {
+        throw const StudioException('COORDINATOR_TAKEOVER_INVALID');
+      }
+      s['elapsed'] = max(s['elapsed'] as int, downtime);
+      s['lastWall'] = max(
+        DateTime.now().millisecondsSinceEpoch,
+        s['lastWall'] as int,
+      );
+      s['suspended'] = false;
+      final grant = s['grant'] as Map?;
+      if (grant != null && grant['revoked'] != true) {
+        grant['revoked'] = true;
+        grant['epoch'] = (int.parse(grant['epoch'] as String) + 1).toString();
+      }
+      s['boot'] = boot;
+      s['lastRecoveryOperation'] = op;
+      s['lastRecoveryHash'] = requestHash;
+      sessions[sessionId] = s;
+      return {'plan': plan.toJson(), 'boot': boot};
+    });
+    return BrowserComputeCoordinator._(
+      store,
+      projectId,
+      owner,
+      sessionId,
+      restored['boot'] as String,
+      HarnessPlan(Map<String, dynamic>.from(restored['plan'] as Map)),
+    );
+  }
+
   Map<String, dynamic> _state(Map<String, dynamic> runtime) {
     final s = (runtime['sessions'] as Map)[id] as Map<String, dynamic>?;
     if (s == null || s['boot'] != boot || s['owner'] != ownerFingerprint) {
@@ -185,8 +315,8 @@ final class BrowserComputeCoordinator {
     await _observe();
     await store.peerTransaction(projectId, (doc, r) {
       final s = _state(r);
-      _admit(doc, s);
-      if (s['grant'] != null) {
+      _admit(doc, s, executing: false);
+      if (s['grant'] != null && s['grant']['revoked'] != true) {
         throw const StudioException('SESSION_PAIRING_ALREADY_FIXED');
       }
       s['grant'] = {'fingerprint': fp, 'epoch': '1', 'revoked': false};
@@ -194,13 +324,18 @@ final class BrowserComputeCoordinator {
     });
   }
 
-  void _admit(ProjectDocument doc, Map<String, dynamic> s) {
+  void _admit(
+    ProjectDocument doc,
+    Map<String, dynamic> s, {
+    bool executing = true,
+  }) {
     if (s['revoked'] == true) {
       throw const StudioException('PEER_NOT_AUTHORIZED');
     }
     if (doc.revision != u63(plan.toJson()['baseRevision'])) {
       throw const StudioException('REVISION_CONFLICT');
     }
+    if (!executing) return;
     if (s['suspended'] == true) {
       throw const StudioException('WEB_SESSION_SUSPENDED');
     }
@@ -229,7 +364,6 @@ final class BrowserComputeCoordinator {
     await _observe();
     return store.peerTransaction(projectId, (doc, r) {
       final s = _state(r);
-      _admit(doc, s);
       const fields = {
         'schemaVersion',
         'id',
@@ -263,6 +397,7 @@ final class BrowserComputeCoordinator {
           nodeId != 'digest-0') {
         throw const StudioException('PEER_NOT_AUTHORIZED');
       }
+      _admit(doc, s);
       final receipts = s['receipts'] as Map,
           key = '${request['epoch']}/$rid',
           inputHash = harnessHash(request),
@@ -521,6 +656,7 @@ Future<Map<String, dynamic>> runBrowserPeerDigest(
   Map<String, dynamic> invite, {
   required String operationId,
   required bool metadataConsent,
+  BrowserPendingResultOutbox? outbox,
 }) async {
   if (!metadataConsent || web.document.visibilityState != 'visible') {
     throw const StudioException('PEER_EXPLICIT_CONSENT_REQUIRED');
@@ -561,11 +697,28 @@ Future<Map<String, dynamic>> runBrowserPeerDigest(
       clock.elapsedMilliseconds >= (claim['remainingMs'] as int)) {
     throw const StudioException('LEASE_FENCED');
   }
-  return link.request(
-    request('finish', 'finish', {
-      'lease': claim['lease'],
-      'result': result,
-      'resultHash': harnessHash(result),
-    }),
-  );
+  final finish = request('finish', 'finish', {
+    'lease': claim['lease'],
+    'result': result,
+    'resultHash': harnessHash(result),
+  });
+  Map<String, dynamic>? pendingRecord;
+  if (outbox != null) {
+    pendingRecord = pendingResultRecord(
+      sessionId: invite['sessionId'] as String,
+      planHash: invite['planHash'] as String,
+      nodeId: 'digest-0',
+      epoch: invite['epoch'] as String,
+      operationId: finish['id'] as String,
+      lease: Map<String, dynamic>.from(claim['lease'] as Map),
+      result: result,
+      resultHash: harnessHash(result),
+    );
+    await outbox.put(pendingRecord);
+  }
+  final receipt = await link.request(finish);
+  if (pendingRecord != null) {
+    await outbox!.acknowledge(pendingResultKey(pendingRecord));
+  }
+  return receipt;
 }

@@ -15,6 +15,7 @@ import 'package:studio_harness/builtin_compute.dart';
 import 'package:studio_web/rtc_peer.dart';
 import 'package:studio_web/browser_store.dart';
 import 'package:studio_web/browser_compute.dart';
+import 'package:studio_web/pending_result_idb.dart';
 
 Matcher code(String value) =>
     throwsA(isA<StudioException>().having((e) => e.code, 'code', value));
@@ -345,6 +346,263 @@ void main() {
       expect((await coordinator.status())['outbox'], hasLength(1));
       expect((await store.read('p')).hash, project.hash);
     } finally {
+      store.close();
+    }
+  });
+
+  test('REAL Chrome IDB explicit SAME-session coordinator recovery (NOT transport): preserves plan/inputs/results, fences old boot, revokes grants, unknown downtime exhausts wall budget', () async {
+    final ns = Namespace('studio', 'local', 'recover'), name = newPeerId();
+    var store = await BrowserProjectStore.open(name, ns);
+    await store.openProject(
+      ProjectDocument.empty(namespace: ns, projectId: 'p', title: 'owner'),
+    );
+    final owner = await RtcIdentity.loadOrCreate(newPeerId()),
+        worker = await RtcIdentity.loadOrCreate(newPeerId());
+    final original = await BrowserComputeCoordinator.create(
+      store,
+      'p',
+      owner.fingerprint,
+    );
+    await original.approve(worker.fingerprint, metadataConsent: true);
+    Map<String, dynamic> req(
+      String id,
+      String op,
+      Map<String, dynamic> payload,
+    ) => {
+      'schemaVersion': '1.0.0',
+      'id': id,
+      'sessionId': original.id,
+      'planHash': original.plan.hash,
+      'epoch': '1',
+      'nodeId': 'digest-0',
+      'operation': op,
+      'payload': payload,
+    };
+    final claim = await original.executePeerRequest(
+      worker.fingerprint,
+      req('claim', 'claim', {'leaseMs': 1000}),
+    );
+    final result = BuiltinCompute.execute(
+      Map<String, dynamic>.from(claim['handlerPin'] as Map),
+      claim['input'],
+    );
+    await original.executePeerRequest(
+      worker.fingerprint,
+      req('finish', 'finish', {
+        'lease': claim['lease'],
+        'result': result,
+        'resultHash': harnessHash(result),
+      }),
+    );
+    await original.runLocal();
+    final before = await original.status();
+    expect(before['outbox'], hasLength(2));
+    expect(
+      await BrowserComputeCoordinator.listRecoverable(
+        store,
+        'p',
+        owner.fingerprint,
+      ),
+      [
+        {'sessionId': original.id, 'planHash': original.plan.hash},
+      ],
+    );
+    expect(
+      await BrowserComputeCoordinator.listRecoverable(
+        store,
+        'p',
+        worker.fingerprint,
+      ),
+      isEmpty,
+    );
+    await expectLater(
+      BrowserComputeCoordinator.recover(
+        store,
+        'p',
+        owner.fingerprint,
+        sessionId: original.id,
+        planHash: original.plan.hash,
+        recoveryConsent: false,
+      ),
+      code('RECOVERY_EXPLICIT_CONSENT_REQUIRED'),
+    );
+    await expectLater(
+      BrowserComputeCoordinator.recover(
+        store,
+        'p',
+        worker.fingerprint,
+        sessionId: original.id,
+        planHash: original.plan.hash,
+        recoveryConsent: true,
+      ),
+      code('RECOVERY_OWNER_MISMATCH'),
+    );
+    const operation = 'recover-op-1';
+    final recovered = await BrowserComputeCoordinator.recover(
+      store,
+      'p',
+      owner.fingerprint,
+      sessionId: original.id,
+      planHash: original.plan.hash,
+      recoveryConsent: true,
+      operationId: operation,
+      expectedBoot: original.boot,
+      newBoot: 'boot-recovered-1',
+    );
+    expect(recovered.id, original.id);
+    expect(recovered.plan.hash, original.plan.hash);
+    expect(recovered.boot, 'boot-recovered-1');
+    expect(recovered.boot, isNot(original.boot));
+    final state = await recovered.status();
+    expect(state['outbox'], before['outbox']);
+    expect(state['inputs'], before['inputs']);
+    expect(state['grant']['revoked'], isTrue);
+    expect(state['revoked'], isFalse);
+    expect(state['elapsed'], 600000);
+    await expectLater(original.status(), code('COORDINATOR_FENCED'));
+    await expectLater(original.runLocal(), code('COORDINATOR_FENCED'));
+    await expectLater(
+      original.executePeerRequest(
+        worker.fingerprint,
+        req('late', 'finish', {
+          'lease': claim['lease'],
+          'result': result,
+          'resultHash': harnessHash(result),
+        }),
+      ),
+      code('COORDINATOR_FENCED'),
+    );
+    await expectLater(recovered.runLocal(), code('PLAN_WALL_BUDGET_EXHAUSTED'));
+    await expectLater(
+      recovered.executePeerRequest(
+        worker.fingerprint,
+        req('post-recover', 'claim', {'leaseMs': 1000}),
+      ),
+      code('PEER_NOT_AUTHORIZED'),
+    );
+    await recovered.approve(worker.fingerprint, metadataConsent: true);
+    expect((await recovered.status())['grant']['revoked'], isFalse);
+    final replayed = await BrowserComputeCoordinator.recover(
+      store,
+      'p',
+      owner.fingerprint,
+      sessionId: original.id,
+      planHash: original.plan.hash,
+      recoveryConsent: true,
+      operationId: operation,
+      expectedBoot: original.boot,
+      newBoot: 'boot-recovered-1',
+    );
+    expect(
+      (await replayed.status())['grant']['revoked'],
+      isFalse,
+      reason: 'exact recovery replay must not revoke a newly approved grant',
+    );
+    expect((await replayed.status())['outbox'], hasLength(2));
+    await expectLater(
+      store.peerTransaction('p', (_, r) {
+        (r['sessions'] as Map)[original.id]['boot'] = 'partial';
+        throw const StudioException('INJECTED_TRANSACTION_ABORT');
+      }),
+      code('INJECTED_TRANSACTION_ABORT'),
+    );
+    expect((await replayed.status())['boot'], 'boot-recovered-1');
+    store.close();
+    store = await BrowserProjectStore.open(name, ns);
+    final afterReopen = await BrowserComputeCoordinator.recover(
+      store,
+      'p',
+      owner.fingerprint,
+      sessionId: original.id,
+      planHash: original.plan.hash,
+      recoveryConsent: true,
+    );
+    expect((await afterReopen.status())['outbox'], hasLength(2));
+    expect((await store.read('p')).revision, BigInt.zero);
+    await store.edit(
+      'p',
+      const RenameProject('drift'),
+      commandId: 'rename',
+      expectedRevision: BigInt.zero,
+    );
+    await expectLater(
+      BrowserComputeCoordinator.recover(
+        store,
+        'p',
+        owner.fingerprint,
+        sessionId: original.id,
+        planHash: original.plan.hash,
+        recoveryConsent: true,
+      ),
+      code('REVISION_CONFLICT'),
+    );
+    store.close();
+  });
+  test('REAL Chrome worker pending-result IDB outbox survives failed finish and delivers after reopen (NOT transport)', () async {
+    final ns = Namespace('studio', 'local', 'worker-outbox');
+    final store = await BrowserProjectStore.open(newPeerId(), ns);
+    final outboxName = newPeerId();
+    var outbox = await BrowserPendingResultOutbox.open(outboxName);
+    try {
+      await store.openProject(
+        ProjectDocument.empty(namespace: ns, projectId: 'p', title: 'outbox'),
+      );
+      final owner = (await RtcIdentity.loadOrCreate(newPeerId())).fingerprint,
+          peer = (await RtcIdentity.loadOrCreate(newPeerId())).fingerprint;
+      final c = await BrowserComputeCoordinator.create(store, 'p', owner);
+      await c.approve(peer, metadataConsent: true);
+      final claim = await c.executePeerRequest(peer, {
+        'schemaVersion': '1.0.0',
+        'id': 'claim',
+        'sessionId': c.id,
+        'planHash': c.plan.hash,
+        'epoch': '1',
+        'nodeId': 'digest-0',
+        'operation': 'claim',
+        'payload': {'leaseMs': 1000},
+      });
+      final result = BuiltinCompute.execute(
+        Map<String, dynamic>.from(claim['handlerPin'] as Map),
+        claim['input'],
+      );
+      final record = pendingResultRecord(
+        sessionId: c.id,
+        planHash: c.plan.hash,
+        nodeId: 'digest-0',
+        epoch: '1',
+        operationId: 'finish-pending',
+        lease: Map<String, dynamic>.from(claim['lease'] as Map),
+        result: result,
+        resultHash: harnessHash(result),
+      );
+      await outbox.put(record);
+      await expectLater(
+        deliverBrowserPendingResult(outbox, record, (request) async {
+          throw const StudioException('PEER_UNREACHABLE');
+        }, metadataConsent: true),
+        code('PEER_UNREACHABLE'),
+      );
+      expect(await outbox.pending(), hasLength(1));
+      outbox.close();
+      outbox = await BrowserPendingResultOutbox.open(outboxName);
+      final pending = await outbox.pending();
+      expect(pending, hasLength(1));
+      expect((await c.status())['outbox'], isEmpty);
+      final receipt = await deliverBrowserPendingResult(
+        outbox,
+        pending.single,
+        (request) => c.executePeerRequest(peer, request),
+        metadataConsent: true,
+      );
+      expect(receipt['resultHash'], harnessHash(result));
+      expect(await outbox.pending(), isEmpty);
+      expect((await c.status())['outbox'], hasLength(1));
+      expect(
+        await c.executePeerRequest(peer, pendingResultFinishRequest(record)),
+        receipt,
+      );
+    } finally {
+      outbox.close();
       store.close();
     }
   });
