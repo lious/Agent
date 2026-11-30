@@ -1,0 +1,26 @@
+{
+  "increment": "4.31",
+  "base": "6cd00f6765e2974e158178dfa72a51d4d768850e",
+  "implementationSliceLanded": true,
+  "admissionOnly": true,
+  "i013MarkedComplete": false,
+  "warningIsNotHardBlockOfficialized": false,
+  "credentialUploadOfficialized": false,
+  "implicitNeedsReviewOfficialized": false,
+  "packingClusterReopened": false,
+  "typographyRuntimeInvented": false,
+  "schemaV10Merged": false,
+  "editProposalsInvented": false,
+  "foundationAppRewritten": false,
+  "paidApiCalled": false,
+  "userVersion": 9,
+  "inversePatchKind": "restoreSnapshot",
+  "unchangedSha256": {
+    "packages/studio_user_asset_sharing_probe/lib/user_asset_sharing_admission.dart": "9b52d466af0989b52159088b66bedd2b931991f8da1e16d7266923850764ecf0",
+    "packages/studio_old_app_policy_probe/lib/old_app_policy_admission.dart": "27d7e12bbdeb55db1d206f7eb13fefba77a32c5d3471bbc031a01718dd802021",
+    "packages/studio_license_execution_probe/lib/license_execution_admission.dart": "a66f3b1dab389dbfefd7e512053fe5be7203baba4960bb14f1eb9a241673bb7e",
+    "packages/studio_release_probe/lib/release_qualifier.dart": "1bdc8b4036b6e0821715d21b9a5cc534b164d43c2b7d60dcfeee9ca89ecdf3e0",
+    "packages/studio_editor_ui/lib/workbench_product_chrome.dart": "d6b0ff1c43a2dfae559c1887ea7fc13ad84525a854b3b19f3a02ac7e4b2bdf5f",
+    "packages/studio_editor_ui/lib/l10n/semantic_tree.dart": "bd004004dcefdbc60c86c709ee9db07cbf66f33d903525ee8d8633294a625def"
+  }
+}

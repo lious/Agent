@@ -25,6 +25,8 @@
 
 [I-013 unknown default DEV API v1](s1a-unknown-default-v1.md) officializes the already-planned s1a comment leftover 「地域不能为空；…未知不能当0；competes未知不能当false」: territory must not be empty, unknown revenue must not be treated as 0, and unknown competition must not be treated as false. Increment 4.18 is a DEV-PURE admission slice: it does not officialize 「可信AppProfile商业角色不可被LLM/外部Skill/“个人模式”降级」 (already complete under Increment 3.35 `ROLE_NOT_TRUSTED_CONFIG` / `PERSONAL_EXEMPTION_SELF_SELECTED`), does not invent a `CommercialUseContext` evaluator or affiliate revenue aggregation, and does not re-qualify Increment 4.14 RestrictionDisclosureAdmission, Increment 4.17 SharedObligationAdmission, Increment 4.16, Increment 4.11, Increment 4.15, Increment 4.13, or I-033 「不代表许可grant」.
 
+[I-013 unknown extension read-only DEV API v1](s1a-unknown-extension-readonly-v1.md) officializes the already-planned s1a comment leftover 「旧端未知时只读呈现」: when an old client does not recognize an extension, that extension must be presented read-only. Increment 4.31 is a DEV-PURE admission slice: it does not officialize 「不要求逐次上传凭证或额外风险勾选才能继续」 or 「默认不是隐性needsReview排队」 (already complete under the 1C `allow_with_warning` default and I-058 `WARNING_IS_NOT_HARD_BLOCK`), does not merge schema v10 or `edit_proposals`, and does not re-qualify Increment 4.28 OldAppPolicyAdmission, Increment 4.30 workbench chrome and semantic-tree contracts, Increment 4.29, I-058, I-010, or I-033 「不代表许可grant」.
+
 ```text
 // contracts/commercial_use_v1.dart；harness/license_compliance_gate.dart
 CommercialUseContext {

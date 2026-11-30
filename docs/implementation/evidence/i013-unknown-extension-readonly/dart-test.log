@@ -1,0 +1,4 @@
+00:00 +0: loading packages/studio_unknown_extension_probe/test/license/s1a_unknown_extension_test.dart
+00:00 +0: packages/studio_unknown_extension_probe/test/license/s1a_unknown_extension_test.dart: an unrecognized extension must be presented read-only and must not be treated as writable
+00:00 +1: packages/studio_unknown_extension_probe/test/license/s1a_unknown_extension_test.dart: WARNING_IS_NOT_HARD_BLOCK, OldAppPolicyAdmission, schema v10, typography, and FoundationApp stay closed
+00:00 +2: All tests passed!
