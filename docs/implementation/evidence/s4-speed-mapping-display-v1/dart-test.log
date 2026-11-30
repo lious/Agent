@@ -1,0 +1,22 @@
+=== dart format / analyze / test ===
+Formatted 3 files (0 changed) in 0.01 seconds.
+Analyzing speed_mapping_display.dart, studio_document.dart, speed_mapping_display_test.dart...
+No issues found!
+00:00 +0: loading test/nle/retime/speed_mapping_display_test.dart
+00:00 +0: linear rates inside 0.25..4x are the first-opened UI constant speed
+00:00 +1: piecewise TimeMap is expressible in data; curve-point editing is not opened
+00:00 +2: reverse, freeze, and smooth curves are not ordinary positive-speed retiming
+00:00 +3: remapping and nest runtimes are not opened and V-003 stays unmet
+00:00 +4: display does not invent a widget tree or write a project document
+00:00 +5: All tests passed!
+=== frozen I-007 retime/nest suite (repo root) ===
+00:00 +0: loading packages/studio_document/test/nle/retime/i007_retime_nest_test.dart
+00:00 +0: piecewise knots map local 3s to source offset 3s and invert exactly
+00:00 +1: split at 3s inserts the same mapping point on both segments
+00:00 +2: 30000/1001 with 48k has no cumulative drift through a linear TimeMap
+00:00 +3: caption source anchors use inverse TimeMap, not a frame index
+00:00 +4: optical-flow interpolation is refused and does not steal duration
+00:00 +5: reverse, freeze, and non-monotone maps are refused, not faked as +rate
+00:00 +6: nested cycles and depth over 8 are refused
+00:00 +7: sourceAt composes through a nest stack with exact Q, not frame indexes
+00:00 +8: All tests passed!

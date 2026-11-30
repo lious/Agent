@@ -32,6 +32,7 @@ export 'local_admission.dart';
 export 'restore_version.dart';
 export 'luma_wipe.dart';
 export 'effect_availability_display.dart';
+export 'speed_mapping_display.dart';
 
 String contentHash(Object? value) =>
     'sha256:${sha256.convert(canonicalizeUtf8(value))}';
