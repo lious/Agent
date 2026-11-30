@@ -1,0 +1,4 @@
+00:00 +0: loading packages/studio_personal_exception_scope_probe/test/license/s1b_personal_exception_scope_test.dart
+00:00 +0: packages/studio_personal_exception_scope_probe/test/license/s1b_personal_exception_scope_test.dart: a personal-creator exception does not derive commercial hosting or weight redistribution
+00:00 +1: packages/studio_personal_exception_scope_probe/test/license/s1b_personal_exception_scope_test.dart: MODEL_NAME_NOT_HASH, C_DOES_NOT_IMPLY_H, CREATOR_AND_OPERATOR_RIGHTS_MUST_BE_SEPARATE, and paid APIs stay closed
+00:00 +2: All tests passed!
