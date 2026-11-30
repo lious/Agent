@@ -204,29 +204,63 @@ final class ModelPackInstaller {
   }
 }
 
+/// Ready-state query used by a model-dependent feature. Implemented by
+/// the pointer lifecycle in the same generic module.
+abstract class ModelReadyGate {
+  List<String> notReadyPackIds(Iterable<String> required);
+  void requireReadyAll(Iterable<String> required);
+}
+
 /// Model-dependent feature entrypoint. The concrete feature may be used
-/// only when every required pack is installed. This is not a real
-/// inference runtime and has no private downloader.
+/// only when every required pack is installed, and, if ready is required,
+/// only when every ready-required pack is in ready. This is not a real
+/// inference runtime and has no private downloader or loader.
 final class ModelDependentFeature {
-  ModelDependentFeature(this.installer, {required List<String> requiredPackIds})
-    : requiredPackIds = List<String>.unmodifiable(requiredPackIds) {
+  ModelDependentFeature(
+    this.installer, {
+    required List<String> requiredPackIds,
+    this.lifecycle,
+    List<String>? requiredReadyPackIds,
+  }) : requiredPackIds = List<String>.unmodifiable(requiredPackIds),
+       requiredReadyPackIds = List<String>.unmodifiable(
+         requiredReadyPackIds ?? const <String>[],
+       ) {
     if (this.requiredPackIds.isEmpty) {
       throw const StudioException('INVALID_ID', 'requiredPackIds');
     }
     for (final id in this.requiredPackIds) {
       requireId(id);
     }
+    for (final id in this.requiredReadyPackIds) {
+      requireId(id);
+    }
+    if (this.requiredReadyPackIds.isNotEmpty && lifecycle == null) {
+      throw const StudioException('INVALID_ID', 'lifecycle');
+    }
   }
 
   final ModelPackInstaller installer;
+  final ModelReadyGate? lifecycle;
   final List<String> requiredPackIds;
+  final List<String> requiredReadyPackIds;
 
   List<String> get missingPackIds => installer.missingPackIds(requiredPackIds);
 
-  /// Refuses with [modelNotInstalled] naming every missing pack id, in
-  /// declaration order. Does not run a partial set or substitute another
-  /// installed pack.
-  void use() => installer.requireInstalledAll(requiredPackIds);
+  List<String> get notReadyPackIds {
+    final gate = lifecycle;
+    if (gate == null) return const [];
+    return gate.notReadyPackIds(requiredReadyPackIds);
+  }
+
+  /// Refuses with [modelNotInstalled] or a ready-gate error naming the
+  /// missing requirement, in declaration order. Does not run a partial
+  /// set or substitute another installed or ready pack.
+  void use() {
+    installer.requireInstalledAll(requiredPackIds);
+    if (requiredReadyPackIds.isNotEmpty) {
+      lifecycle!.requireReadyAll(requiredReadyPackIds);
+    }
+  }
 
   bool get manualEditAllowed {
     installer.assertManualEditAllowed();

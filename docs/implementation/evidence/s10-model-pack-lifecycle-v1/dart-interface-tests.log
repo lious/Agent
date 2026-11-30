@@ -1,0 +1,20 @@
+00:00 +0: loading packages/studio_model_install/test/model_pack_install_test.dart
+00:00 +0: packages/studio_model_install/test/model_pack_lifecycle_test.dart: load requires installed and starts in load, not ready
+00:00 +1: packages/studio_model_install/test/model_pack_install_test.dart: download goes to staging and becomes installed only after verify
+00:00 +2: packages/studio_model_install/test/model_pack_install_test.dart: download goes to staging and becomes installed only after verify
+00:00 +3: packages/studio_model_install/test/model_pack_lifecycle_test.dart: unload from ready without drain is illegal; load can unload if not busy
+00:00 +4: packages/studio_model_install/test/model_pack_install_test.dart: sliced transfer resumes from the last complete chunk after interruption
+00:00 +5: packages/studio_model_install/test/model_pack_lifecycle_test.dart: peak RAM is weights+KV+temp+panel and file size is not peak RAM
+00:00 +6: packages/studio_model_install/test/model_pack_install_test.dart: failed verify isolates the bad pack and keeps the previous version
+00:00 +7: packages/studio_model_install/test/model_pack_install_test.dart: failed verify isolates the bad pack and keeps the previous version
+00:00 +8: packages/studio_model_install/test/model_pack_lifecycle_test.dart: multi-model ready gate names a miss and does not substitute another pack
+00:00 +9: packages/studio_model_install/test/model_pack_lifecycle_test.dart: multi-model ready gate names a miss and does not substitute another pack
+00:00 +10: packages/studio_model_install/test/model_pack_install_test.dart: feature refuses MODEL_NOT_INSTALLED and does not run a fake installed pack
+00:00 +11: packages/studio_model_install/test/model_pack_lifecycle_test.dart: manual editing stays possible when a pack is not loaded or not ready
+00:00 +12: packages/studio_model_install/test/model_pack_install_test.dart: manual editing remains possible while the model is missing
+00:00 +13: packages/studio_model_install/test/model_pack_lifecycle_test.dart: beginUse is only legal in ready; endUse cannot go below zero
+00:00 +14: packages/studio_model_install/test/model_pack_install_test.dart: bad signature never leaves staging as installed
+00:00 +15: packages/studio_model_install/test/model_pack_install_test.dart: update uses the same pipeline and keeps the old version until verify
+00:00 +16: packages/studio_model_install/test/model_pack_install_test.dart: failed update isolates the new version and keeps the old one
+00:00 +17: packages/studio_model_install/test/model_pack_install_test.dart: multi-model feature waits for every required pack and names a miss
+00:00 +18: All tests passed!

@@ -1,0 +1,8 @@
+test_increment_does_not_complete_i030_or_claim_real_inference (tools.tests.test_s10_model_pack_lifecycle.ModelPackLifecycleTests.test_increment_does_not_complete_i030_or_claim_real_inference) ... ok
+test_library_keeps_frozen_files_and_has_no_runtime (tools.tests.test_s10_model_pack_lifecycle.ModelPackLifecycleTests.test_library_keeps_frozen_files_and_has_no_runtime) ... ok
+test_plan_binds_independent_states_and_budget (tools.tests.test_s10_model_pack_lifecycle.ModelPackLifecycleTests.test_plan_binds_independent_states_and_budget) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.004s
+
+OK
