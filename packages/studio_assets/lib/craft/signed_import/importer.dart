@@ -13,6 +13,7 @@ import '../skill_privilege.dart';
 import 'film_schema.dart';
 import 'schema_check.dart';
 import 'backend.dart';
+import 'retrieve.dart';
 import 'shelf.dart';
 import 'strict_json.dart';
 
@@ -692,6 +693,30 @@ final class FilmSkillRepository {
           policy.threshold,
       'PREVIEW_STALE',
     );
+  }
+
+  /// App-owned DEV recall of already-installed verified packs. Not FTS/RAG.
+  List<SkillKnowledgeHit> retrieve(SkillRetrieveQuery query) {
+    final shelf = _shelf;
+    if (shelf == null) return const [];
+    final app = _snapshot();
+    final ranked = <(int, SkillKnowledgeHit)>[];
+    for (final record in shelf.list()) {
+      if (app.namespace['appId'] != record.namespace['appId'] ||
+          app.namespace['tenantId'] != record.namespace['tenantId'] ||
+          app.namespace['workspaceId'] != record.namespace['workspaceId']) {
+        continue;
+      }
+      final bytes = shelf.envelopeBytes(record.installId);
+      if (bytes == null) continue;
+      final hit = decodeInstalledKnowledge(record, bytes);
+      if (hit == null) continue;
+      if (!hit.requiredTools.every(app.allowedTools.contains)) continue;
+      final score = retrieveScore(query, hit);
+      if (score < 0) continue;
+      ranked.add((score, hit));
+    }
+    return boundRetrieveHits(ranked);
   }
 
   void _safety(Map<String, dynamic> film) {

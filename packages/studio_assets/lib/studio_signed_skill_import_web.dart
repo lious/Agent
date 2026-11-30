@@ -7,6 +7,7 @@ import 'craft/signed_import/importer.dart';
 import 'craft/signed_import/backend.dart';
 export 'craft/signed_import/importer.dart';
 export 'craft/signed_import/shelf.dart';
+export 'craft/signed_import/retrieve.dart';
 export 'craft/signed_import/backend.dart' show SodiumVerifier;
 
 Future<FilmSkillRepository> createWebSignedSkillRepository(

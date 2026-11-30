@@ -164,6 +164,8 @@ final class PackFixture {
     ],
   };
   Map<String, List<int>>? rawFiles;
+  String? payloadSkillId;
+  String? payloadVersion;
   Map<String, dynamic> payload() {
     final fixtureBytes = utf8.encode(jsonEncode(fixtures)),
         fh = digest(fixtureBytes);
@@ -179,8 +181,8 @@ final class PackFixture {
     return {
       'schemaVersion': '1.0.0',
       'contentType': 'filmCraft',
-      'skillId': 'camera.test',
-      'version': '1.0.0',
+      'skillId': payloadSkillId ?? 'camera.test',
+      'version': payloadVersion ?? '1.0.0',
       'manifestHash': digest(files['skill-manifest.json']!),
       'entrypoint': 'film-skill.json',
       'files': [

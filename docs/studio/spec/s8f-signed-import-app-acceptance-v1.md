@@ -418,3 +418,16 @@ production FTS/RAG, or cross-namespace ShareGrant. Frozen I-036
 `fts5Enabled==false` assertions are not rewritten. fullA6AcceptanceComplete
 remains true only in the 3.66 contract. I-037 remains partial. No original
 remainingAcceptance wording is changed.
+
+## Increment 3.70 — DEV shelf retrieve (t158u)
+
+The [retrieve v1](s8f-signed-import-retrieve-v1.md) supplement and ADR 0269
+officialize a DEV SkillShelf recall interface for the already-planned
+s8f `retrieve(query)` leftover. Acknowledgment still installs nothing and
+grants no execution authority. This increment does not claim production
+FTS/RAG, production installation, production publisher roots, or
+cross-namespace ShareGrant. Frozen I-036 `fts5Enabled==false` assertions
+are not rewritten. fullA6AcceptanceComplete remains true only in the 3.66
+contract. I-037 remains partial. The original remainingScope sentence
+「签名包导入与 FTS 召回仍未打开」 is kept. No original remainingAcceptance
+wording is changed.

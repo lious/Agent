@@ -329,3 +329,11 @@ the DEV SkillShelf interface only; it does not land runtime code, and it
 does not claim production installation, production publisher roots,
 production FTS/RAG, or cross-namespace transfer, and does not enlarge
 privileges.
+
+### Increment 3.70 — DEV shelf retrieve (t158u / t155u)
+
+The `retrieve(query)` leftover in [s8f.md](s8f.md) is now bound by
+[signed import retrieve v1](s8f-signed-import-retrieve-v1.md) and ADR 0269
+as a DEV recall over the official SkillShelf. Acknowledgment still installs
+nothing. This is not production FTS/RAG, does not create an FTS5 index, and
+does not rewrite frozen I-036 `fts5Enabled==false` assertions.

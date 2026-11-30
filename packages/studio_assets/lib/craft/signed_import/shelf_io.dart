@@ -5,6 +5,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:studio_contracts/studio_contracts.dart';
+
 import 'shelf.dart';
 import 'strict_json.dart';
 
@@ -140,7 +142,12 @@ final class DirectorySkillShelf implements SkillShelf {
     for (final entity in dir.listSync()) {
       if (entity is! File || !entity.path.endsWith('.json')) continue;
       final id = entity.uri.pathSegments.last.replaceAll('.json', '');
-      if (_safeId.hasMatch(id)) records.add(_read(id));
+      if (!_safeId.hasMatch(id)) continue;
+      try {
+        records.add(_read(id));
+      } on StudioException {
+        // Corrupt records are dropped from list; explicit reads still fail closed.
+      }
     }
     return List.unmodifiable(records);
   }

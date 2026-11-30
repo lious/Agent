@@ -6,3 +6,4 @@ export 'craft/signed_import/importer.dart';
 export 'craft/signed_import/backend.dart';
 export 'craft/signed_import/shelf.dart';
 export 'craft/signed_import/shelf_io.dart';
+export 'craft/signed_import/retrieve.dart';
