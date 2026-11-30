@@ -1,0 +1,19 @@
+{
+  "increment": "4.25",
+  "base": "733ad1f410fc8b688b7ec5db39fba1b5fd9b18d2",
+  "implementationSliceLanded": true,
+  "admissionOnly": true,
+  "i013MarkedComplete": false,
+  "sameSurfaceSelfHostingOfficialized": false,
+  "commercialUseContextInvented": false,
+  "paidApiCalled": false,
+  "userVersion": 9,
+  "inversePatchKind": "restoreSnapshot",
+  "unchangedSha256": {
+    "packages/studio_operation_implication_probe/lib/operation_implication_admission.dart": "143fe3103fd9f0e1374bca88e70d9368ef74dcd7868b5aad649abe4b1765754d",
+    "packages/studio_personal_exception_scope_probe/lib/personal_exception_scope_admission.dart": "26a00e9b233fd4a2cdb13d3a8c1661cf491658e8c8697e9e87cad7485e534e84",
+    "packages/studio_evidence_inheritance_probe/lib/evidence_inheritance_admission.dart": "b20a7adb0b5952479a588792d65c1c271da8131db469b68d88d893c8a0c604d9",
+    "packages/studio_license_provenance_probe/lib/license_provenance_admission.dart": "4878c655e72d4e5be67fbbac2b915ee07072b4d6c9fdbf292ce287dacc706964",
+    "packages/studio_chain_implication_probe/lib/chain_implication_admission.dart": "0d26f473e6ddca1a2beaf81d3c9b045e404c113ccb5a63ef64acb29deebd0606"
+  }
+}

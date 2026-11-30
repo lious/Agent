@@ -1,0 +1,4 @@
+00:00 +0: loading packages/studio_api_license_scope_probe/test/license/s1b_api_license_scope_test.dart
+00:00 +0: packages/studio_api_license_scope_probe/test/license/s1b_api_license_scope_test.dart: an API license for one model does not transfer to other weight packs
+00:00 +1: packages/studio_api_license_scope_probe/test/license/s1b_api_license_scope_test.dart: A_DOES_NOT_IMPLY_SELF_HOSTING, paid APIs, and prior admissions stay closed
+00:00 +2: All tests passed!

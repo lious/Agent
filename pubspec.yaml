@@ -122,6 +122,7 @@
     "packages/studio_local_noncommercial_probe",
     "packages/studio_evidence_inheritance_probe",
     "packages/studio_personal_exception_scope_probe",
+    "packages/studio_api_license_scope_probe",
     "packages/studio_graphics_3d",
     "packages/studio_color_effects"
   ],
