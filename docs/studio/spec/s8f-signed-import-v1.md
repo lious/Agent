@@ -356,3 +356,15 @@ and ADR 0271.
 Acknowledgment still installs nothing and is not execution approval.
 This is not project application, CommandCoordinator revision CAS,
 production FTS/RAG, or production installation.
+
+### Increment 3.73 — DEV pinned-upgrade diff (t158u / t155u)
+
+The s8f.md sentences that a skill upgrade needs an explicit diff and
+recompile, and that a later library update must not rewrite a hand-tuned
+timeline, are now bound by
+[signed import upgrade v1](s8f-signed-import-upgrade-v1.md)
+and ADR 0272.
+Acknowledgment still installs nothing and is not execution approval.
+This is not ProjectDocument recipe persistence, project application,
+CommandCoordinator revision CAS, production FTS/RAG, or production
+installation.

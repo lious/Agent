@@ -15,6 +15,7 @@ import 'schema_check.dart';
 import 'backend.dart';
 import 'load.dart';
 import 'preview.dart';
+import 'upgrade.dart';
 import 'retrieve.dart';
 import 'shelf.dart';
 import 'strict_json.dart';
@@ -770,6 +771,37 @@ final class FilmSkillRepository {
   /// apply, CommandCoordinator revision CAS, or FTS/RAG.
   SkillCompilePreview previewCompiled(String contentHash) {
     return previewFromLoadedSteps(loadWhitelistedSteps(contentHash));
+  }
+
+  /// s8f upgrade: explicit diff and recompile only. This is not
+  /// project save, CommandCoordinator apply, or FTS/RAG.
+  SkillUpgradeDiff previewUpgrade(
+    SkillPinnedRef pinned,
+    String candidateContentHash,
+  ) {
+    if (!isHash(candidateContentHash)) importFailure('HASH', 'contentHash');
+    if (candidateContentHash == pinned.contentHash) {
+      return upgradeDiffFromIdentities(
+        pinned: pinned,
+        candidateSkillId: pinned.skillId,
+        candidateVersion: pinned.version,
+        candidateContentHash: pinned.contentHash,
+      );
+    }
+    final shelf = _shelf;
+    if (shelf == null) importFailure('INSTALL_REFUSED', 'shelf');
+    final identity = installedUpgradeIdentity(
+      shelf,
+      candidateContentHash,
+      _snapshot().namespace,
+    );
+    if (identity == null) importFailure('INSTALL_REFUSED', 'contentHash');
+    return upgradeDiffFromIdentities(
+      pinned: pinned,
+      candidateSkillId: identity.skillId,
+      candidateVersion: identity.version,
+      candidateContentHash: identity.contentHash,
+    );
   }
 
   void _safety(Map<String, dynamic> film) {
