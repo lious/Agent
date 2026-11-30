@@ -1,0 +1,29 @@
+{
+  "timezone": "Asia/Shanghai",
+  "startedAt": "2026-11-30T17:20:54+08:00",
+  "endedAt": "2026-11-30T17:20:58+08:00",
+  "installer": "packages/studio_model_install/bin/install_official_pack.dart",
+  "method": "ModelPackInstaller.downloadAndInstall",
+  "store": "FilesystemModelPackStore",
+  "transport": "HttpRangeModelPackTransport",
+  "packRoot": "/workspace/studio-model-packs",
+  "artifactPath": "/workspace/studio-model-packs/demucs-htdemucs@1.0.0/versions/1.0.0/955717e8-8726e21a.th",
+  "state": "installed",
+  "sizeBytes": 84141911,
+  "digestSha256Measured": "8726e21a993978c7ba086d3872e7608d7d5bfca646ca4aca459ffda844faa8b4",
+  "digestMatchesPin": true,
+  "licenseStatus": "unknown",
+  "warnings": [
+    "LICENSE_EVIDENCE_MISSING"
+  ],
+  "grantRef": null,
+  "studioSignatureMinted": false,
+  "uninstalledInThisSlice": false,
+  "whisperPackKept": true,
+  "whisperPackPath": "/workspace/studio-model-packs/whisper-base@1.0.0/versions/1.0.0/ggml-base.bin",
+  "htdemucsRuntimePresent": false,
+  "v010Measurements": null,
+  "v010Status": "blocked",
+  "v010RemainingAcceptanceMet": false,
+  "subjectiveMedianInvented": false
+}

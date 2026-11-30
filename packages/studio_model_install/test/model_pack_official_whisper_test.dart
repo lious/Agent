@@ -82,7 +82,7 @@ void main() {
       'https://raw.githubusercontent.com/openai/whisper/main/LICENSE',
     );
     expect(officialStudioPackPins[packWhisperBase], same(pin));
-    expect(officialStudioPackPins.length, 1);
+    expect(officialStudioPackPins.containsKey(packWhisperBase), isTrue);
   });
 
   test('upstream digest install does not use a Studio signature', () async {

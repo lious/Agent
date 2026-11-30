@@ -77,7 +77,54 @@ final officialWhisperBasePin = OfficialModelPackPin(
   ),
 );
 
-/// Official pins known in this increment. Only whisper-base@1.0.0 is pinned.
+/// Official facebookresearch/demucs v4 Hybrid Transformer model `htdemucs`
+/// (single model, not the `htdemucs_ft` four-model bag).
+///
+/// URL, filename, and size were taken from the official remote mapping
+/// `demucs/remote/files.txt` / `demucs/remote/htdemucs.yaml` (`models:
+/// ['955717e8']`) as released in v4.0.1 and still present at main, and
+/// independently confirmed with a HEAD of the official
+/// `dl.fbaipublicfiles.com` object on 2026-11-30 (Asia/Shanghai)
+/// (`Content-Length: 84141911`). The official LocalRepo checksum is the
+/// first eight hex digits of the sha256, which is the `8726e21a` suffix
+/// of the filename; production verify uses the full SHA-256 digest
+/// below, independently re-measured after install through
+/// `ModelPackInstaller`.
+final officialDemucsHtdemucsPin = OfficialModelPackPin(
+  packId: packDemucsHtdemucs,
+  version: '1.0.0',
+  payloadUrl: Uri.parse(
+    'https://dl.fbaipublicfiles.com/demucs/hybrid_transformer/955717e8-8726e21a.th',
+  ),
+  filename: '955717e8-8726e21a.th',
+  sizeBytes: 84141911,
+  digestSha256:
+      '8726e21a993978c7ba086d3872e7608d7d5bfca646ca4aca459ffda844faa8b4',
+  payloadKind: 'torch-th',
+  sourceRevisionNote:
+      'facebookresearch/demucs v4 official htdemucs checkpoint '
+      '(DEFAULT_MODEL=htdemucs, signature 955717e8); sourceRevision '
+      'v4.0.1 ef66d254cd6d558e207eeff2c4b8d053db2e77dd. The same '
+      'files.txt entry is unchanged at main '
+      'e976d93ecc3865e5757426930257e200846a520a. Official URL root '
+      'https://dl.fbaipublicfiles.com/demucs/hybrid_transformer/. '
+      'Single model, not htdemucs_ft. Size 84141911. MIT project '
+      'evidence is recorded; no Studio commercial grant is recorded. '
+      'Install verifies the pinned upstream digest and does not unpickle. '
+      'Untrusted payloadKind pickle remains refused.',
+  licenseEvidence: ModelLicenseEvidence(
+    status: 'unknown',
+    licenseId: 'mit',
+    termsSha256:
+        'cf9b17822d1fcd4ff32ccbe14183386fb3adf6f2ff92dc184130823f7fc28173',
+    evidenceUrl:
+        'https://raw.githubusercontent.com/facebookresearch/demucs/v4.0.1/LICENSE',
+  ),
+);
+
+/// Official pins known in this increment: whisper-base@1.0.0 (4.45) and
+/// demucs-htdemucs@1.0.0 (4.48).
 final officialStudioPackPins = Map<String, OfficialModelPackPin>.unmodifiable({
   packWhisperBase: officialWhisperBasePin,
+  packDemucsHtdemucs: officialDemucsHtdemucsPin,
 });

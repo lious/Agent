@@ -13,3 +13,11 @@ PATH=/workspace/toolchains/flutter/bin:$PATH \
 
 The pack root must stay outside the git work tree. Weight files must
 not be committed.
+
+Increment 4.48 also pins and installs `demucs-htdemucs@1.0.0` through
+the same shared module (not a Demucs inference runtime and not V-010
+qualification):
+
+```text
+PATH=/workspace/toolchains/flutter/bin:$PATH   dart run packages/studio_model_install/bin/install_official_pack.dart   --pack demucs-htdemucs@1.0.0   --root /workspace/studio-model-packs
+```

@@ -1,0 +1,32 @@
+{
+  "packId": "demucs-htdemucs@1.0.0",
+  "version": "1.0.0",
+  "payloadUrl": "https://dl.fbaipublicfiles.com/demucs/hybrid_transformer/955717e8-8726e21a.th",
+  "filename": "955717e8-8726e21a.th",
+  "sizeBytes": 84141911,
+  "digestSha256": "8726e21a993978c7ba086d3872e7608d7d5bfca646ca4aca459ffda844faa8b4",
+  "officialLocalRepoChecksumPrefix": "8726e21a",
+  "payloadKind": "torch-th",
+  "verifyKind": "upstreamDigest",
+  "sourceRevision": {
+    "project": "facebookresearch/demucs",
+    "tag": "v4.0.1",
+    "sha": "ef66d254cd6d558e207eeff2c4b8d053db2e77dd",
+    "mainShaUnchangedMapping": "e976d93ecc3865e5757426930257e200846a520a",
+    "remoteMapping": "demucs/remote/files.txt + demucs/remote/htdemucs.yaml models: ['955717e8']",
+    "modelName": "htdemucs",
+    "notTheFtBag": true
+  },
+  "license": {
+    "status": "unknown",
+    "grantRef": null,
+    "warnings": [
+      "LICENSE_EVIDENCE_MISSING"
+    ],
+    "project": {
+      "licenseId": "mit",
+      "evidenceUrl": "https://raw.githubusercontent.com/facebookresearch/demucs/v4.0.1/LICENSE",
+      "termsSha256": "cf9b17822d1fcd4ff32ccbe14183386fb3adf6f2ff92dc184130823f7fc28173"
+    }
+  }
+}
