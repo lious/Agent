@@ -1,0 +1,94 @@
+{
+  "id": "V-010",
+  "status": "blocked",
+  "passed": false,
+  "remainingAcceptanceMet": false,
+  "remainingAcceptance": "\u5df2\u77e5\u6df7\u97f3SI-SDR\u6539\u5584\u76ee\u6807\u22653dB\uff1b\u8f93\u51fa\u65e0NaN/clip\uff1b\u542bresidual\u91cd\u5efa\u76f8\u5bf9RMS\u8bef\u5dee\u22641e-5\uff1b10\u6bb5\u8bed\u97f3\u4e3b\u89c2\u4e2d\u4f4d\u22653.5/5\u3002",
+  "whyUnmet": [
+    "10-clip subjective median was not invented and was not measured"
+  ],
+  "objectiveClausesMet": true,
+  "subjectiveMedianInvented": false,
+  "subjectiveMedianMeasured": false,
+  "measured": {
+    "profile": "SMALL-AI-linux-cloud",
+    "host": "linux-cloud",
+    "demucsVersion": "4.0.1",
+    "demucsSourceRevision": "ef66d254cd6d558e207eeff2c4b8d053db2e77dd",
+    "torchVersion": "2.15.0+cpu",
+    "packId": "demucs-htdemucs@1.0.0",
+    "packPath": "/workspace/studio-model-packs/demucs-htdemucs@1.0.0/versions/1.0.0/955717e8-8726e21a.th",
+    "packSha256": "8726e21a993978c7ba086d3872e7608d7d5bfca646ca4aca459ffda844faa8b4",
+    "packSizeBytes": 84141911,
+    "weightsReDownloaded": false,
+    "htdemucsFtBagUsed": false,
+    "unofficialQuantizationUsed": false,
+    "crossBackendBitExactClaimed": false,
+    "paidApiOpened": false,
+    "cloudJobStarted": false,
+    "originalOverwritten": false,
+    "segmentSeconds": 6.0,
+    "segmentCapSeconds": 7.8,
+    "overlap": 0.25,
+    "shifts": 0,
+    "sampleRate": 44100,
+    "channels": 2,
+    "knownMix": {
+      "kind": "constructed-truth",
+      "durationSeconds": 9.0,
+      "materials": "synthetic drums (kick/snare/hat), monophonic low bass, mid plucked chords, and an espeak-ng en-us vocal; mixed with one shared scale so the four stems are known",
+      "espeakNgVoice": "en-us",
+      "peak": 0.800000011920929
+    },
+    "siSdrImprovementDbMean": 24.161254228907374,
+    "siSdrImprovementDbMin": 16.96550508787746,
+    "siSdrImprovementTargetDb": 3.0,
+    "siSdrImprovementMet": true,
+    "stems": {
+      "drums": {
+        "siSdrDb": 14.956566567364536,
+        "mixtureSiSdrDb": -7.241157718199087,
+        "siSdrImprovementDb": 22.197724285563623,
+        "estimatePeak": 0.6295258402824402
+      },
+      "bass": {
+        "siSdrDb": 23.33718535225026,
+        "mixtureSiSdrDb": 6.371680264372797,
+        "siSdrImprovementDb": 16.96550508787746,
+        "estimatePeak": 0.31084904074668884
+      },
+      "other": {
+        "siSdrDb": 14.906581298386321,
+        "mixtureSiSdrDb": -13.727398627980254,
+        "siSdrImprovementDb": 28.633979926366575,
+        "estimatePeak": 0.24614156782627106
+      },
+      "vocals": {
+        "siSdrDb": 11.909459353600793,
+        "mixtureSiSdrDb": -16.938348262221034,
+        "siSdrImprovementDb": 28.84780761582183,
+        "estimatePeak": 0.21716880798339844
+      }
+    },
+    "hasNan": false,
+    "hasClip": false,
+    "residualRelativeRms": 0.04335817349778335,
+    "residualIsZeroClaimed": false,
+    "reconstructionWithResidualRelativeRms": 0.0,
+    "reconstructionTarget": 1e-05,
+    "reconstructionMet": true,
+    "inputSampleCount": 396900,
+    "outputSampleCount": 396900,
+    "lengthPreserved": true,
+    "wallSeconds": 5.644943234998209,
+    "rtf": 0.627215914999801,
+    "runnerCode": "OK",
+    "runnerExit": 0,
+    "normalization": {
+      "kind": "official-separate-global-mean-std",
+      "mean": 0.001874779351055622,
+      "std": 0.16759057343006134,
+      "perStemPeakNormalize": false
+    }
+  }
+}

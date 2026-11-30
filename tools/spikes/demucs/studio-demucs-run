@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Official Linux htdemucs wrapper. Uses the toolchain venv python and
+# this spike's runner. Does not download weights.
+set -euo pipefail
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+PYTHON="${STUDIO_DEMUCS_PYTHON:-/workspace/toolchains/demucs-runtime/bin/python}"
+if [ ! -x "$PYTHON" ]; then
+  echo "MODEL_ABI_UNVERIFIED: official demucs runtime python is missing at $PYTHON" >&2
+  exit 2
+fi
+exec "$PYTHON" "$SCRIPT_DIR/studio_demucs_run.py" "$@"
