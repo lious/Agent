@@ -1,0 +1,16 @@
+{
+  "increment": "4.14",
+  "base": "b6aaca8b22bf73413bd06a2785e972fc653be311",
+  "implementationSliceLanded": true,
+  "admissionOnly": true,
+  "i013MarkedComplete": false,
+  "fabricatedGrantOfficialized": false,
+  "i033GrantRequalified": false,
+  "paidApiCalled": false,
+  "userVersion": 9,
+  "inversePatchKind": "restoreSnapshot",
+  "unchangedSha256": {
+    "packages/studio_subject_classification_probe/lib/subject_classification_admission.dart": "27eb43222c6d52bc5f37fbb0145e152f201914b1716c017408f51148f14de03a",
+    "packages/studio_model_install/lib/src/license.dart": "5c0c1094b2022d87069111418b5aca4dafd1a5c90d610d478f0df269b81028e4"
+  }
+}

@@ -1,0 +1,4 @@
+00:00 +0: loading packages/studio_restriction_disclosure_probe/test/license/s1a_restriction_disclosure_test.dart
+00:00 +0: packages/studio_restriction_disclosure_probe/test/license/s1a_restriction_disclosure_test.dart: known non-commercial, territory, revenue, and competition restrictions must be disclosed as-is
+00:00 +1: packages/studio_restriction_disclosure_probe/test/license/s1a_restriction_disclosure_test.dart: I-033 grant wording, Increment 3.78 assessModelPackLicense, SubjectClassificationAdmission, and paid APIs stay closed
+00:00 +2: All tests passed!

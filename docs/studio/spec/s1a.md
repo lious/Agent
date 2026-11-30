@@ -15,6 +15,8 @@
 
 [I-013 subject classification DEV API v1](s1a-subject-classification-v1.md) officializes the already-planned s1a 「适用主体」 leftovers 「免费获客也不能自动视为非商业」 and 「用户本人创作权利与运营方权利分别评估」: free user-acquisition must not automatically be treated as non-commercial, and the end-user's own creative rights must be evaluated separately from the operator's rights. Increment 4.13 is a DEV-PURE admission slice: it does not re-qualify Increment 3.35 LicenseProvenanceAdmission, Increment 4.11 OperationImplicationAdmission, Increment 4.12 LegalSelfContainedAdmission, or I-033 「不代表许可grant」.
 
+[I-013 known restriction disclosure DEV API v1](s1a-restriction-disclosure-v1.md) officializes the already-planned s1a 「状态」 leftover 「已知非商用、地域、营收、竞争限制如实展示」: known non-commercial, territory, revenue, and competition restrictions must be disclosed as-is and must not be hidden or rewritten as allowed. Increment 4.14 is a DEV-PURE admission slice: it does not officialize 「不伪造grant」 (already complete under I-033 「不代表许可grant」 and Increment 3.78 `assessModelPackLicense`), and does not re-qualify Increment 4.13 SubjectClassificationAdmission, Increment 3.35 LicenseProvenanceAdmission, Increment 4.11 OperationImplicationAdmission, or Increment 4.12 LegalSelfContainedAdmission.
+
 ```text
 // contracts/commercial_use_v1.dart；harness/license_compliance_gate.dart
 CommercialUseContext {
