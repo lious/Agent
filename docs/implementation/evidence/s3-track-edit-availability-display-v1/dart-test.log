@@ -1,0 +1,17 @@
+=== dart format / analyze / test ===
+Formatted 3 files (0 changed) in 0.01 seconds.
+Analyzing track_edit_availability_display.dart, studio_document.dart, track_edit_availability_display_test.dart...
+No issues found!
+00:00 +0: loading test/nle/track_edit_availability_display_test.dart
+00:00 +0: locked and syncLock are available; video muted/solo are not opened
+00:00 +1: audio muted/solo stay on SetAudioTrackState; caption solo does not mute picture
+00:00 +2: TrimPlanner is not added and cannot plan or apply a trim
+00:00 +3: silently breaking sync is refused and no new invert algebra is invented
+00:00 +4: display does not invent a widget tree or write a project document
+00:00 +5: All tests passed!
+=== frozen I-006 sync-lock suite (repo root) ===
+00:00 +0: loading packages/studio_document/test/i006_sync_lock_bounds_test.dart
+00:00 +0: SetTrackState can clear syncLock without changing locked, including on a locked track
+00:00 +1: a locked syncLock track is SYNC_LOCKED on default insert ripple; clearing syncLock excludes it and does not half-write
+00:00 +2: an explicit rippleTrackIds list is not auto-expanded to other syncLock tracks
+00:00 +3: All tests passed!
