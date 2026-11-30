@@ -1,0 +1,26 @@
+=== dart format / analyze / test (studio_image_editor) ===
+Formatted 3 files (0 changed) in 0.01 seconds.
+Analyzing template_prefab_display.dart, template_prefab_display_test.dart...
+No issues found!
+00:00 +0: loading test/graphics/prefab/template_prefab_display_test.dart
+00:00 +0: test/graphics/prefab/template_prefab_display_test.dart: official catalog slots present safeRect inside the pack canvas
+00:00 +1: test/graphics/prefab/template_prefab_display_test.dart: selection is not redistribution; shared embed needs a live right
+00:00 +2: test/graphics/prefab/template_prefab_display_test.dart: publishing a new head leaves other project pins at the old version
+00:00 +3: test/graphics/prefab/template_prefab_display_test.dart: three-way conflicts need confirmation; unknown metadata blocks upgrade
+00:00 +4: test/graphics/prefab/template_prefab_display_test.dart: official families are design samples, not a sticker product or widget tree
+00:00 +5: test/graphics/layer_templates/i026_layer_templates_test.dart: catalog has ten official layered templates across the planned families
+00:00 +6: test/graphics/library/i026_graphics_library_store_test.dart: graphics-library/1 is a private library and does not write project user_version
+00:00 +7: test/graphics/library/i026_graphics_library_store_test.dart: graphics-library/1 is a private library and does not write project user_version
+00:00 +8: test/graphics/library/i026_graphics_library_store_test.dart: graphics-library/1 is a private library and does not write project user_version
+00:00 +9: test/graphics/layer_templates/i026_layer_templates_test.dart: locked layers are not changed by a batch reference grade
+00:00 +10: test/graphics/library/i026_graphics_library_store_test.dart: the same Graphic@1 stays pinned in P and Q after @2 is published; only Q upgrades
+00:00 +11: test/graphics/library/i026_graphics_library_store_test.dart: the same Graphic@1 stays pinned in P and Q after @2 is published; only Q upgrades
+00:00 +12: test/graphics/library/i026_graphics_library_store_test.dart: the same Graphic@1 stays pinned in P and Q after @2 is published; only Q upgrades
+00:00 +13: test/graphics/library/i026_graphics_library_store_test.dart: the same Graphic@1 stays pinned in P and Q after @2 is published; only Q upgrades
+00:00 +14: test/graphics/library/i026_graphics_library_store_test.dart: deleting a library head leaves pinned versions loadable; pinned versions are GRAPHIC_IN_USE
+00:00 +15: test/graphics/library/i026_graphics_library_store_test.dart: unauthorized material cannot enter a shared template; selection does not grant redistribution
+00:00 +16: test/graphics/library/i026_graphics_library_store_test.dart: empty or too-long names are refused, tags are casefold-deduped, and search is namespace-first
+00:00 +17: test/graphics/library/i026_graphics_library_store_test.dart: template editor rebinds a photo without flattening or changing text, ids, or transforms
+00:00 +18: test/graphics/library/i026_graphics_library_store_test.dart: a required empty slot may stay as a draft but blocks delivery; unknown template metadata refuses upgrade/rebind
+00:00 +19: test/graphics/library/i026_graphics_library_store_test.dart: published versions are immutable
+00:00 +20: All tests passed!

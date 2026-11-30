@@ -12,3 +12,4 @@ export 'template_pack.dart';
 export 'template_service.dart';
 export 'template_validator.dart';
 export 'erase/erase_layer.dart';
+export 'template_prefab_display.dart';

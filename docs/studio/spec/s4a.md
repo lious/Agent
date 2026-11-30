@@ -69,3 +69,8 @@ CREATE TABLE graphic_heads(ns TEXT NOT NULL,kind TEXT NOT NULL,id TEXT NOT NULL,
 -- 删除元数据仅RetentionService；普通Agent无SQL入口。数字版本比较不按TEXT字典序。
 
 ```
+
+
+### TemplateSlot safeRect / license / pin-upgrade display supplement
+
+[TemplateSlot safeRect / license / pin-upgrade display DEV API v1](s4a-template-slot-display-v1.md) officializes the already-planned 4A display constraints for slot safeRect, license, and pin upgrade. Increment 3.89 is a display-only DEV/interface slice: it does not invent ImageDocument operators, mark I-026 complete, open I-004 attach or V-003, or rewrite FoundationApp chrome.
