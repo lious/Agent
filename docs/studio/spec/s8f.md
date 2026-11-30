@@ -95,3 +95,8 @@ execute(compiled):
 [App selection / preview-consent composition v1](s8f-signed-import-app-v1.md) completes the explicit App-owned source/read/presentation/one-use-consent planning prerequisite. Increment 3.49 is plan only, not UI/picker qualification or installation/tool approval.
 
 [FilmCraft operator mapping v1](s8f-filmcraft-operator-mapping-v1.md) officializes the already-planned mapping of admitted FilmCraft toolIds onto CraftSkillCompiler proposal slots after the DEV compile preview. Increment 3.85 is a DEV/interface slice: it does not apply a CraftProposal, call CommandCoordinator, write ProjectDocument, start paid generation, or qualify production FTS/RAG.
+
+
+### EffectRegistry / transition availability display
+
+The display contract for already-admitted versus refused fx techniques, including that parameterized luma stays closed in this slice, is officialized in [EffectRegistry / transition availability display DEV API v1](s4-effect-availability-display-v1.md). Increment 3.90 does not open a lumaWipe runtime or requalify FilmCraft operator mapping.

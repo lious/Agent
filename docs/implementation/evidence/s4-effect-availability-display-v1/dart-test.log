@@ -1,0 +1,21 @@
+=== dart format / analyze / test ===
+Formatted 3 files (0 changed) in 0.01 seconds.
+Analyzing effect_availability_display.dart, studio_document.dart, effect_availability_display_test.dart...
+No issues found!
+00:00 +0: loading test/effects/effect_availability_display_test.dart
+00:00 +0: admitted EffectRegistry techniques are presented as available
+00:00 +1: luma, unregistered plugins, and unregistered animated transform stay refused
+00:00 +2: a full filter suite, I-059, I-060, and 4B stay closed
+00:00 +3: missing handles are not available and not all transitions are implemented
+00:00 +4: display does not invent a widget tree or write a project document
+00:00 +5: All tests passed!
+=== frozen I-008 suites (repo root) ===
+00:00 +0: loading packages/studio_document/test/i008_unsupported_edit_technique_test.dart
+00:00 +0: packages/studio_document/test/i008_unsupported_edit_technique_test.dart: unknown opacity interpolation is UNSUPPORTED_EDIT_TECHNIQUE and does not half-write
+00:00 +1: packages/studio_document/test/effects/i008_leftover_acceptance_test.dart: missing dissolve and luma handles are refused without freeze fallback or a document change
+00:00 +2: packages/studio_document/test/effects/i008_leftover_acceptance_test.dart: missing dissolve and luma handles are refused without freeze fallback or a document change
+00:00 +3: packages/studio_document/test/effects/i008_leftover_acceptance_test.dart: missing dissolve and luma handles are refused without freeze fallback or a document change
+00:00 +4: packages/studio_document/test/effects/i008_leftover_acceptance_test.dart: transform2d linear keys stay continuous at knots, split, and trim boundaries
+00:00 +5: packages/studio_document/test/effects/i008_leftover_acceptance_test.dart: a thirty-sample keyframe drag is one proposal; restoreSnapshot restores the start hash
+00:00 +6: packages/studio_document/test/effects/i008_leftover_acceptance_test.dart: cancel writes nothing; a failing later key does not half-write the proposal
+00:00 +7: All tests passed!
