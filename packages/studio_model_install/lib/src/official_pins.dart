@@ -3,8 +3,56 @@
 /// production publisher root and does not provision signing keys.
 library;
 
+import 'dart:convert';
+
+import 'package:studio_contracts/studio_contracts.dart';
+
 import 'manifest.dart';
 import 'pack_ids.dart';
+
+/// One official upstream file in a pinned snapshot pack.
+final class OfficialModelPackArtifact {
+  OfficialModelPackArtifact({
+    required this.payloadUrl,
+    required this.relativePath,
+    required this.sizeBytes,
+    required this.digestSha256,
+    this.payloadKind = 'opaque',
+  }) {
+    requirePackRelativePath(relativePath);
+    requireSha256Hex(digestSha256);
+    if (sizeBytes <= 0) {
+      throw const StudioException('INVALID_ID', 'sizeBytes');
+    }
+    requireId(payloadKind);
+  }
+
+  final Uri payloadUrl;
+  final String relativePath;
+  final int sizeBytes;
+  final String digestSha256;
+  final String payloadKind;
+}
+
+/// Catalog digest of official file digests. This is a pin identity for
+/// a multi-file official snapshot, derived only from official upstream
+/// path / size / sha256 lines. It is not a Studio publisher signature.
+String officialSnapshotCatalogDigest(
+  Iterable<OfficialModelPackArtifact> files,
+) {
+  final items = files.toList()
+    ..sort((a, b) => a.relativePath.compareTo(b.relativePath));
+  final catalog = items
+      .map(
+        (file) =>
+            '${file.relativePath} ${file.sizeBytes} ${file.digestSha256}\n',
+      )
+      .join();
+  return sha256Hex(utf8.encode(catalog));
+}
+
+int officialSnapshotSize(Iterable<OfficialModelPackArtifact> files) =>
+    files.fold(0, (sum, file) => sum + file.sizeBytes);
 
 /// Closed official pin for one Studio pack id.
 final class OfficialModelPackPin {
@@ -18,6 +66,7 @@ final class OfficialModelPackPin {
     required this.licenseEvidence,
     this.payloadKind = 'ggml',
     this.sourceRevisionNote = '',
+    this.snapshotArtifacts,
   });
 
   final String packId;
@@ -29,6 +78,23 @@ final class OfficialModelPackPin {
   final ModelLicenseEvidence licenseEvidence;
   final String payloadKind;
   final String sourceRevisionNote;
+  final List<OfficialModelPackArtifact>? snapshotArtifacts;
+
+  /// Official files in this pin. A single-payload pin is one artifact.
+  List<OfficialModelPackArtifact> get artifacts => List.unmodifiable(
+    snapshotArtifacts ??
+        [
+          OfficialModelPackArtifact(
+            payloadUrl: payloadUrl,
+            relativePath: filename,
+            sizeBytes: sizeBytes,
+            digestSha256: digestSha256,
+            payloadKind: payloadKind,
+          ),
+        ],
+  );
+
+  bool get isSnapshot => (snapshotArtifacts?.length ?? 0) > 1;
 
   ModelInstallManifest toManifest() => ModelInstallManifest(
     packId: packId,
@@ -228,12 +294,263 @@ final officialKokoro82mPin = OfficialModelPackPin(
   ),
 );
 
+/// Official FunAudioLLM/CosyVoice2-0.5B snapshot, as named by s8o / s8s /
+/// s8u and published on the official Hugging Face card
+/// https://huggingface.co/FunAudioLLM/CosyVoice2-0.5B. Official install
+/// is `huggingface_hub.snapshot_download('FunAudioLLM/CosyVoice2-0.5B')`
+/// of that repository, not a single weight and not an unofficial or
+/// third-party quantization. CosyVoice-ttsfrd is a separate optional
+/// official resource (wetext is the official default when it is absent)
+/// and is not this Studio pack. CosyVoice3 and OpenVoiceV2 remain
+/// separate already-official pack ids and are not this pin.
+///
+/// File sizes and sha256 digests were taken from the official Hugging
+/// Face tree / LFS pointers at sourceRevision
+/// `eec1ae6c79877dbd9379285cf8789c9e0879293d` (current main on
+/// 2026-11-30, Asia/Shanghai) and independently confirmed: small files
+/// by downloading the official resolve URL, LFS payloads by official
+/// `oid sha256` plus `Content-Length` from a HEAD of each official
+/// resolve URL. Hugging Face Xet CDN ETags are xet hashes, not the
+/// payload sha256; production verify uses the official LFS / content
+/// sha256 of each file, independently re-measured after install.
+/// The pack-level digest is the catalog sha256 of official
+/// `path size sha256` lines, derived only from those official file
+/// digests. It is not a Studio publisher signature.
+final officialCosyvoice20p5bPin = OfficialModelPackPin(
+  packId: packCosyvoice20p5b,
+  version: '1.0.0',
+  payloadUrl: Uri.parse('https://huggingface.co/FunAudioLLM/CosyVoice2-0.5B'),
+  filename: 'CosyVoice2-0.5B',
+  sizeBytes: 4856505002,
+  digestSha256:
+      'd82d9ed7aa77ad8735da7c06b7a28a98d679078b415c43496cf8954fb69353b5',
+  payloadKind: 'official-snapshot',
+  sourceRevisionNote:
+      'FunAudioLLM/CosyVoice2-0.5B official snapshot at Hugging Face '
+      'commit eec1ae6c79877dbd9379285cf8789c9e0879293d, which was current main on 2026-11-30 '
+      '(Asia/Shanghai). Official yaml sample_rate is 24000. Apache-2.0 '
+      'project evidence is recorded from FunAudioLLM/CosyVoice; no Studio '
+      'commercial grant is recorded. Internal tokenizer / embedding / '
+      'codec / normalizer files in this official card, including '
+      'CosyVoice-BlankEN (Qwen2 tokenizer / backbone files on the official '
+      'card, not a separate Studio pack id and not qwen3-1.7b@1.0.0), '
+      'are part of this pack and are not a license grant. CosyVoice-ttsfrd '
+      'is not included; it is a separate optional official resource and is '
+      'not covered by inventing a new Studio pack id. Official yaml is '
+      'stored and not evaluated. Install verifies each official upstream '
+      'file digest and does not unpickle. Untrusted payloadKind pickle / '
+      'yaml-new / eval-script remain refused. This is not a CosyVoice '
+      'inference runtime and does not claim TTS is singing.',
+  licenseEvidence: ModelLicenseEvidence(
+    status: 'unknown',
+    licenseId: 'apache-2.0',
+    termsSha256:
+        'c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4',
+    evidenceUrl:
+        'https://raw.githubusercontent.com/FunAudioLLM/CosyVoice/'
+        '074ca6dc9e80a2f424f1f74b48bdd7d3fea531cc/LICENSE',
+  ),
+  snapshotArtifacts: [
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/FunAudioLLM/CosyVoice2-0.5B/resolve/eec1ae6c79877dbd9379285cf8789c9e0879293d/.gitattributes',
+      ),
+      relativePath: '.gitattributes',
+      sizeBytes: 1914,
+      digestSha256:
+          '73138813a47c81e47a6ab599a0d179d0c4362ff3474941f7aad5c7a7b0d14aa7',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/FunAudioLLM/CosyVoice2-0.5B/resolve/eec1ae6c79877dbd9379285cf8789c9e0879293d/CosyVoice-BlankEN/config.json',
+      ),
+      relativePath: 'CosyVoice-BlankEN/config.json',
+      sizeBytes: 659,
+      digestSha256:
+          '168aa1bd401abc3bc262ba15ba4e499627a8b4e006e9d050b47c22de20660185',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/FunAudioLLM/CosyVoice2-0.5B/resolve/eec1ae6c79877dbd9379285cf8789c9e0879293d/CosyVoice-BlankEN/generation_config.json',
+      ),
+      relativePath: 'CosyVoice-BlankEN/generation_config.json',
+      sizeBytes: 242,
+      digestSha256:
+          'e558847a8b4402616f1273797b015104dc266fe4b520056fca88823ba8f8ebe6',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/FunAudioLLM/CosyVoice2-0.5B/resolve/eec1ae6c79877dbd9379285cf8789c9e0879293d/CosyVoice-BlankEN/merges.txt',
+      ),
+      relativePath: 'CosyVoice-BlankEN/merges.txt',
+      sizeBytes: 1402109,
+      digestSha256:
+          'ac8ff86a72bee70828fbc1119bc4398c6f3a9a6e490d7b0dbe917be025478bd0',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/FunAudioLLM/CosyVoice2-0.5B/resolve/eec1ae6c79877dbd9379285cf8789c9e0879293d/CosyVoice-BlankEN/model.safetensors',
+      ),
+      relativePath: 'CosyVoice-BlankEN/model.safetensors',
+      sizeBytes: 988097824,
+      digestSha256:
+          '130282af0dfa9fe5840737cc49a0d339d06075f83c5a315c3372c9a0740d0b96',
+      payloadKind: 'safetensors',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/FunAudioLLM/CosyVoice2-0.5B/resolve/eec1ae6c79877dbd9379285cf8789c9e0879293d/CosyVoice-BlankEN/tokenizer_config.json',
+      ),
+      relativePath: 'CosyVoice-BlankEN/tokenizer_config.json',
+      sizeBytes: 1287,
+      digestSha256:
+          '482bd979881423375ca5414e4e0d94cd7c5349dbb17fffd46b4d36d71e62a1bc',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/FunAudioLLM/CosyVoice2-0.5B/resolve/eec1ae6c79877dbd9379285cf8789c9e0879293d/CosyVoice-BlankEN/vocab.json',
+      ),
+      relativePath: 'CosyVoice-BlankEN/vocab.json',
+      sizeBytes: 2776833,
+      digestSha256:
+          'ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/FunAudioLLM/CosyVoice2-0.5B/resolve/eec1ae6c79877dbd9379285cf8789c9e0879293d/README.md',
+      ),
+      relativePath: 'README.md',
+      sizeBytes: 12073,
+      digestSha256:
+          '7b00725016d3fe143fc13cef1df27615df6ba9cd98c6716c5b98bbc54aefd525',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/FunAudioLLM/CosyVoice2-0.5B/resolve/eec1ae6c79877dbd9379285cf8789c9e0879293d/asset/dingding.png',
+      ),
+      relativePath: 'asset/dingding.png',
+      sizeBytes: 122824,
+      digestSha256:
+          '7f04815e2e676d31b089af6fa270135f3214f2193d5e0ad98b491d007d48f1c6',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/FunAudioLLM/CosyVoice2-0.5B/resolve/eec1ae6c79877dbd9379285cf8789c9e0879293d/campplus.onnx',
+      ),
+      relativePath: 'campplus.onnx',
+      sizeBytes: 28303423,
+      digestSha256:
+          'a6ac6a63997761ae2997373e2ee1c47040854b4b759ea41ec48e4e42df0f4d73',
+      payloadKind: 'onnx',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/FunAudioLLM/CosyVoice2-0.5B/resolve/eec1ae6c79877dbd9379285cf8789c9e0879293d/config.json',
+      ),
+      relativePath: 'config.json',
+      sizeBytes: 2,
+      digestSha256:
+          '44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/FunAudioLLM/CosyVoice2-0.5B/resolve/eec1ae6c79877dbd9379285cf8789c9e0879293d/configuration.json',
+      ),
+      relativePath: 'configuration.json',
+      sizeBytes: 47,
+      digestSha256:
+          'c502b6328c67638b401df8dd05de89e9e8d1cff9cd0ada10dfbdbe13556c20de',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/FunAudioLLM/CosyVoice2-0.5B/resolve/eec1ae6c79877dbd9379285cf8789c9e0879293d/cosyvoice2.yaml',
+      ),
+      relativePath: 'cosyvoice2.yaml',
+      sizeBytes: 7330,
+      digestSha256:
+          '0af2c0d010c477187c39f3e8fd5f1ae2e4e6f90ad03ba37c10ed6c6a87b05959',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/FunAudioLLM/CosyVoice2-0.5B/resolve/eec1ae6c79877dbd9379285cf8789c9e0879293d/flow.decoder.estimator.fp32.onnx',
+      ),
+      relativePath: 'flow.decoder.estimator.fp32.onnx',
+      sizeBytes: 286317026,
+      digestSha256:
+          'cd54e4281701e6630730da64502d77b7e8b6e5c057cca65128bffb50f85cbf98',
+      payloadKind: 'onnx',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/FunAudioLLM/CosyVoice2-0.5B/resolve/eec1ae6c79877dbd9379285cf8789c9e0879293d/flow.pt',
+      ),
+      relativePath: 'flow.pt',
+      sizeBytes: 450575567,
+      digestSha256:
+          'ff4c2f867674411e0a08cee702996df13fa67c1cd864c06108da88d16d088541',
+      payloadKind: 'torch-pth',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/FunAudioLLM/CosyVoice2-0.5B/resolve/eec1ae6c79877dbd9379285cf8789c9e0879293d/hift.pt',
+      ),
+      relativePath: 'hift.pt',
+      sizeBytes: 83390254,
+      digestSha256:
+          '3386cc880324d4e98e05987b99107f49e40ed925b8ecc87c1f4939432d429879',
+      payloadKind: 'torch-pth',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/FunAudioLLM/CosyVoice2-0.5B/resolve/eec1ae6c79877dbd9379285cf8789c9e0879293d/llm.pt',
+      ),
+      relativePath: 'llm.pt',
+      sizeBytes: 2023316821,
+      digestSha256:
+          'b144ef55b51ce8cfb79a73c90dbba0bdaba4e451c0ebcfab20f769264f84a608',
+      payloadKind: 'torch-pth',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/FunAudioLLM/CosyVoice2-0.5B/resolve/eec1ae6c79877dbd9379285cf8789c9e0879293d/speech_tokenizer_v2.batch.onnx',
+      ),
+      relativePath: 'speech_tokenizer_v2.batch.onnx',
+      sizeBytes: 496095794,
+      digestSha256:
+          '5b45a98572ed21e3a3ebf50201f3020567f7db40e9a57509b790b2982f5c07b7',
+      payloadKind: 'onnx',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/FunAudioLLM/CosyVoice2-0.5B/resolve/eec1ae6c79877dbd9379285cf8789c9e0879293d/speech_tokenizer_v2.onnx',
+      ),
+      relativePath: 'speech_tokenizer_v2.onnx',
+      sizeBytes: 496082973,
+      digestSha256:
+          'd43342aa12163a80bf07bffb94c9de2e120a8df2f9917cd2f642e7f4219c6f71',
+      payloadKind: 'onnx',
+    ),
+  ],
+);
+
 /// Official pins known in this increment: whisper-base@1.0.0 (4.45),
-/// demucs-htdemucs@1.0.0 (4.48), realesrgan-x4plus@1.0.0 (4.50), and
-/// kokoro-82m@1.0.0 (4.52).
+/// demucs-htdemucs@1.0.0 (4.48), realesrgan-x4plus@1.0.0 (4.50),
+/// kokoro-82m@1.0.0 (4.52), and cosyvoice2-0.5b@1.0.0 (4.54).
 final officialStudioPackPins = Map<String, OfficialModelPackPin>.unmodifiable({
   packWhisperBase: officialWhisperBasePin,
   packDemucsHtdemucs: officialDemucsHtdemucsPin,
   packRealesrganX4plus: officialRealesrganX4plusPin,
   packKokoro82m: officialKokoro82mPin,
+  packCosyvoice20p5b: officialCosyvoice20p5bPin,
 });

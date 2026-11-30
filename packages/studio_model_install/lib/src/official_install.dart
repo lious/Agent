@@ -35,6 +35,9 @@ Future<ModelInstallRecord> installOfficialPack({
       officialPins: officialStudioPackPins,
       chunkSize: chunkSize,
     );
+    if (pin.isSnapshot) {
+      return await installer.downloadAndInstallSnapshot(pin);
+    }
     return await installer.downloadAndInstall(
       payloadUrl: pin.payloadUrl,
       manifest: pin.toManifest(),

@@ -9,6 +9,42 @@ void requireSha256Hex(String value, [String path = 'digest']) {
 
 String sha256Hex(List<int> bytes) => sha256.convert(bytes).toString();
 
+final _windowsReserved = RegExp(
+  r'^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$',
+  caseSensitive: false,
+);
+final _packPathSegment = RegExp(r'^[A-Za-z0-9._-]+$');
+
+/// s8u pack-relative POSIX path: no empty / `.` / `..` segments, no
+/// backslash, colon, NUL, leading slash, trailing slash or trailing dot.
+void requirePackRelativePath(String path) {
+  if (path.isEmpty ||
+      path.startsWith('/') ||
+      path.contains('\\') ||
+      path.contains(':') ||
+      path.contains('\u0000') ||
+      path.endsWith('/') ||
+      path.endsWith('.') ||
+      path.endsWith(' ')) {
+    throw StudioException('INVALID_ID', path);
+  }
+  final segments = path.split('/');
+  if (segments.isEmpty) {
+    throw StudioException('INVALID_ID', path);
+  }
+  for (final segment in segments) {
+    if (segment.isEmpty ||
+        segment == '.' ||
+        segment == '..' ||
+        segment.endsWith('.') ||
+        segment.endsWith(' ') ||
+        !_packPathSegment.hasMatch(segment) ||
+        _windowsReserved.hasMatch(segment)) {
+      throw StudioException('INVALID_ID', path);
+    }
+  }
+}
+
 /// How a pack manifest is verified before install.
 enum ModelPackVerifyKind {
   /// DEV policy map. Not a production publisher root (Increment 3.74).

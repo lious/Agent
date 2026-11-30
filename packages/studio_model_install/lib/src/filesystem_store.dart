@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:studio_contracts/studio_contracts.dart';
 
+import 'manifest.dart';
 import 'store.dart';
 
 /// Durable directory-tree pack store. The pack root must live outside the
@@ -32,6 +33,8 @@ final class FilesystemModelPackStore implements ModelPackStore {
   static const stagingPayloadName = 'payload.partial';
   static const progressName = 'progress.json';
   static const defaultPayloadName = 'payload.bin';
+  static const stagingPayloadSuffix = '.partial';
+  static const progressSuffix = '.progress.json';
 
   Directory _packDir(String packId) =>
       Directory('${root.path}/${_seg(packId)}');
@@ -45,11 +48,25 @@ final class FilesystemModelPackStore implements ModelPackStore {
   Directory _isolatedDir(String packId, String version) =>
       Directory('${_packDir(packId).path}/isolated/${_seg(version)}');
 
-  File _stagingFile(String packId, String version) =>
-      File('${_stagingDir(packId, version).path}/$stagingPayloadName');
+  File _stagingFile(String packId, String version, {String? relativePath}) {
+    if (relativePath == null) {
+      return File('${_stagingDir(packId, version).path}/$stagingPayloadName');
+    }
+    requirePackRelativePath(relativePath);
+    return File(
+      '${_stagingDir(packId, version).path}/files/$relativePath$stagingPayloadSuffix',
+    );
+  }
 
-  File _progressFile(String packId, String version) =>
-      File('${_stagingDir(packId, version).path}/$progressName');
+  File _progressFile(String packId, String version, {String? relativePath}) {
+    if (relativePath == null) {
+      return File('${_stagingDir(packId, version).path}/$progressName');
+    }
+    requirePackRelativePath(relativePath);
+    return File(
+      '${_stagingDir(packId, version).path}/files/$relativePath$progressSuffix',
+    );
+  }
 
   File _currentFile(String packId) =>
       File('${_packDir(packId).path}/$currentName');
@@ -91,27 +108,47 @@ final class FilesystemModelPackStore implements ModelPackStore {
   }
 
   @override
-  int stagingLength(String packId, String version) {
-    final file = _stagingFile(packId, version);
+  int stagingLength(String packId, String version, {String? relativePath}) {
+    final file = _stagingFile(packId, version, relativePath: relativePath);
     return file.existsSync() ? file.lengthSync() : 0;
   }
 
   @override
-  List<int>? stagingBytes(String packId, String version) {
-    final file = _stagingFile(packId, version);
+  List<int>? stagingBytes(
+    String packId,
+    String version, {
+    String? relativePath,
+  }) {
+    final file = _stagingFile(packId, version, relativePath: relativePath);
     if (!file.existsSync()) return null;
     return file.readAsBytesSync();
   }
 
   @override
-  void appendStaging(String packId, String version, List<int> chunk) {
-    final file = _stagingFile(packId, version);
+  void appendStaging(
+    String packId,
+    String version,
+    List<int> chunk, {
+    String? relativePath,
+  }) {
+    final file = _stagingFile(packId, version, relativePath: relativePath);
     file.parent.createSync(recursive: true);
     file.writeAsBytesSync(chunk, mode: FileMode.append);
   }
 
   @override
-  void clearStaging(String packId, String version) {
+  void clearStaging(String packId, String version, {String? relativePath}) {
+    if (relativePath != null) {
+      final file = _stagingFile(packId, version, relativePath: relativePath);
+      if (file.existsSync()) file.deleteSync();
+      final progress = _progressFile(
+        packId,
+        version,
+        relativePath: relativePath,
+      );
+      if (progress.existsSync()) progress.deleteSync();
+      return;
+    }
     final dir = _stagingDir(packId, version);
     if (dir.existsSync()) {
       dir.deleteSync(recursive: true);
@@ -119,8 +156,12 @@ final class FilesystemModelPackStore implements ModelPackStore {
   }
 
   @override
-  Map<String, Object?>? readProgress(String packId, String version) {
-    final file = _progressFile(packId, version);
+  Map<String, Object?>? readProgress(
+    String packId,
+    String version, {
+    String? relativePath,
+  }) {
+    final file = _progressFile(packId, version, relativePath: relativePath);
     if (!file.existsSync()) return null;
     final decoded = jsonDecode(file.readAsStringSync());
     if (decoded is! Map) return null;
@@ -131,9 +172,10 @@ final class FilesystemModelPackStore implements ModelPackStore {
   void writeProgress(
     String packId,
     String version,
-    Map<String, Object?> progress,
-  ) {
-    final file = _progressFile(packId, version);
+    Map<String, Object?> progress, {
+    String? relativePath,
+  }) {
+    final file = _progressFile(packId, version, relativePath: relativePath);
     file.parent.createSync(recursive: true);
     file.writeAsStringSync(jsonEncode(progress));
   }
@@ -206,6 +248,38 @@ final class FilesystemModelPackStore implements ModelPackStore {
   }
 
   @override
+  void installSnapshot(
+    String packId,
+    String version,
+    List<String> files,
+    Map<String, Object?> manifest,
+  ) {
+    final destDir = _versionDir(packId, version);
+    destDir.createSync(recursive: true);
+    for (final relativePath in files) {
+      requirePackRelativePath(relativePath);
+      final dest = File('${destDir.path}/$relativePath');
+      dest.parent.createSync(recursive: true);
+      final staging = _stagingFile(packId, version, relativePath: relativePath);
+      if (!staging.existsSync()) {
+        throw StudioException('INVALID_ID', relativePath);
+      }
+      if (dest.existsSync()) dest.deleteSync();
+      staging.renameSync(dest.path);
+    }
+    File('${destDir.path}/$manifestName')
+        .writeAsStringSync(jsonEncode(manifest));
+    final order = [
+      for (final item in _order(packId))
+        if (item != version) item,
+    ];
+    order.add(version);
+    _writeOrder(packId, order);
+    _currentFile(packId).writeAsStringSync(version);
+    clearStaging(packId, version);
+  }
+
+  @override
   bool hasInstalled(String packId) => installedVersion(packId) != null;
 
   @override
@@ -221,9 +295,38 @@ final class FilesystemModelPackStore implements ModelPackStore {
     return versions.isEmpty ? null : versions.last;
   }
 
+  bool _isSnapshot(Map<String, Object?> meta) {
+    final files = meta['files'];
+    return meta['snapshot'] == true && files is List && files.isNotEmpty;
+  }
+
+  bool _snapshotFilesExist(
+    String packId,
+    String version,
+    Map<String, Object?> meta,
+  ) {
+    final files = meta['files'];
+    if (files is! List) return false;
+    final destDir = _versionDir(packId, version);
+    for (final item in files) {
+      if (item is! Map) return false;
+      final relativePath = item['relativePath'];
+      if (relativePath is! String) return false;
+      requirePackRelativePath(relativePath);
+      final file = File('${destDir.path}/$relativePath');
+      if (!file.existsSync()) return false;
+      final size = item['sizeBytes'];
+      if (size is int && file.lengthSync() != size) return false;
+    }
+    return true;
+  }
+
   bool _payloadExists(String packId, String version) {
     final meta = _meta(packId, version);
     if (meta == null) return false;
+    if (_isSnapshot(meta)) {
+      return _snapshotFilesExist(packId, version, meta);
+    }
     return _payloadFile(packId, version, meta).existsSync();
   }
 
@@ -315,6 +418,9 @@ final class FilesystemModelPackStore implements ModelPackStore {
     if (resolved == null) return null;
     final meta = _meta(packId, resolved);
     if (meta == null) return null;
+    if (_isSnapshot(meta) && _snapshotFilesExist(packId, resolved, meta)) {
+      return _versionDir(packId, resolved).path;
+    }
     final file = _payloadFile(packId, resolved, meta);
     return file.existsSync() ? file.path : null;
   }

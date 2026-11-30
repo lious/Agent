@@ -43,3 +43,15 @@ PATH=/workspace/toolchains/flutter/bin:$PATH \
   --pack kokoro-82m@1.0.0 \
   --root /workspace/studio-model-packs
 ```
+
+Increment 4.54 also pins and installs `cosyvoice2-0.5b@1.0.0` (the official
+FunAudioLLM/CosyVoice2-0.5B snapshot) through the same shared module
+(not a CosyVoice inference runtime, not CosyVoice-ttsfrd, not
+CosyVoice3 / OpenVoiceV2, and not V-015 qualification):
+
+```text
+PATH=/workspace/toolchains/flutter/bin:$PATH \
+  dart run packages/studio_model_install/bin/install_official_pack.dart \
+  --pack cosyvoice2-0.5b@1.0.0 \
+  --root /workspace/studio-model-packs
+```

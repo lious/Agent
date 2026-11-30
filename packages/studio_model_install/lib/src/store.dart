@@ -1,19 +1,38 @@
+import 'package:studio_contracts/studio_contracts.dart';
+
+import 'codes.dart';
+import 'manifest.dart';
+
 /// Durable staging / installed / isolated layout. Implementations may be
 /// in-memory or a directory tree. This is not a ProjectDocument writer.
 abstract class ModelPackStore {
   int get availableBytes;
 
-  int stagingLength(String packId, String version);
-  List<int>? stagingBytes(String packId, String version);
-  void appendStaging(String packId, String version, List<int> chunk);
-  void clearStaging(String packId, String version);
+  int stagingLength(String packId, String version, {String? relativePath});
+  List<int>? stagingBytes(
+    String packId,
+    String version, {
+    String? relativePath,
+  });
+  void appendStaging(
+    String packId,
+    String version,
+    List<int> chunk, {
+    String? relativePath,
+  });
+  void clearStaging(String packId, String version, {String? relativePath});
 
-  Map<String, Object?>? readProgress(String packId, String version);
+  Map<String, Object?>? readProgress(
+    String packId,
+    String version, {
+    String? relativePath,
+  });
   void writeProgress(
     String packId,
     String version,
-    Map<String, Object?> progress,
-  );
+    Map<String, Object?> progress, {
+    String? relativePath,
+  });
 
   void install(
     String packId,
@@ -21,6 +40,16 @@ abstract class ModelPackStore {
     List<int> bytes,
     Map<String, Object?> manifest,
   );
+
+  /// Promotes already-verified staged snapshot files into the installed
+  /// version directory. [files] is the official relative-path list.
+  void installSnapshot(
+    String packId,
+    String version,
+    List<String> files,
+    Map<String, Object?> manifest,
+  );
+
   bool hasInstalled(String packId);
   String? installedVersion(String packId);
   List<int>? installedBytes(String packId, {String? version});
@@ -36,7 +65,8 @@ abstract class ModelPackStore {
   void uninstall(String packId, {String? version});
 
   /// Filesystem path of an installed payload, if this store is durable.
-  /// The in-memory store returns null.
+  /// The in-memory store returns null. For an official snapshot pack
+  /// the filesystem store returns the version directory.
   String? installedPath(String packId, {String? version});
 }
 
@@ -51,35 +81,66 @@ final class MemoryModelPackStore implements ModelPackStore {
   final Map<String, Map<String, Object?>> _progress = {};
   final Map<String, Map<String, List<int>>> _installed = {};
   final Map<String, Map<String, Map<String, Object?>>> _installedMeta = {};
+  final Map<String, Map<String, Map<String, List<int>>>> _snapshotFiles = {};
   final Set<String> _isolated = {};
-  String _key(String packId, String version) => '$packId@$version';
+  String _key(String packId, String version, [String? relativePath]) =>
+      relativePath == null
+      ? '$packId@$version'
+      : '$packId@$version#$relativePath';
 
   @override
-  int stagingLength(String packId, String version) =>
-      _staging[_key(packId, version)]?.length ?? 0;
+  int stagingLength(String packId, String version, {String? relativePath}) =>
+      _staging[_key(packId, version, relativePath)]?.length ?? 0;
 
   @override
-  List<int>? stagingBytes(String packId, String version) {
-    final bytes = _staging[_key(packId, version)];
+  List<int>? stagingBytes(
+    String packId,
+    String version, {
+    String? relativePath,
+  }) {
+    final bytes = _staging[_key(packId, version, relativePath)];
     return bytes == null ? null : List.unmodifiable(bytes);
   }
 
   @override
-  void appendStaging(String packId, String version, List<int> chunk) {
-    final key = _key(packId, version);
+  void appendStaging(
+    String packId,
+    String version,
+    List<int> chunk, {
+    String? relativePath,
+  }) {
+    final key = _key(packId, version, relativePath);
     _staging[key] = [...(_staging[key] ?? const <int>[]), ...chunk];
   }
 
   @override
-  void clearStaging(String packId, String version) {
-    final key = _key(packId, version);
-    _staging.remove(key);
-    _progress.remove(key);
+  void clearStaging(String packId, String version, {String? relativePath}) {
+    if (relativePath != null) {
+      final key = _key(packId, version, relativePath);
+      _staging.remove(key);
+      _progress.remove(key);
+      return;
+    }
+    final prefix = _key(packId, version);
+    for (final key in [..._staging.keys]) {
+      if (key == prefix || key.startsWith('$prefix#')) {
+        _staging.remove(key);
+      }
+    }
+    for (final key in [..._progress.keys]) {
+      if (key == prefix || key.startsWith('$prefix#')) {
+        _progress.remove(key);
+      }
+    }
   }
 
   @override
-  Map<String, Object?>? readProgress(String packId, String version) {
-    final raw = _progress[_key(packId, version)];
+  Map<String, Object?>? readProgress(
+    String packId,
+    String version, {
+    String? relativePath,
+  }) {
+    final raw = _progress[_key(packId, version, relativePath)];
     return raw == null ? null : Map<String, Object?>.from(raw);
   }
 
@@ -87,9 +148,12 @@ final class MemoryModelPackStore implements ModelPackStore {
   void writeProgress(
     String packId,
     String version,
-    Map<String, Object?> progress,
-  ) {
-    _progress[_key(packId, version)] = Map<String, Object?>.from(progress);
+    Map<String, Object?> progress, {
+    String? relativePath,
+  }) {
+    _progress[_key(packId, version, relativePath)] = Map<String, Object?>.from(
+      progress,
+    );
   }
 
   @override
@@ -107,7 +171,34 @@ final class MemoryModelPackStore implements ModelPackStore {
   }
 
   @override
-  bool hasInstalled(String packId) => _installed[packId]?.isNotEmpty ?? false;
+  void installSnapshot(
+    String packId,
+    String version,
+    List<String> files,
+    Map<String, Object?> manifest,
+  ) {
+    final stored = <String, List<int>>{};
+    for (final relativePath in files) {
+      requirePackRelativePath(relativePath);
+      final bytes = stagingBytes(packId, version, relativePath: relativePath);
+      if (bytes == null) {
+        throw StudioException(modelPackBadSignature, relativePath);
+      }
+      stored[relativePath] = List.unmodifiable(bytes);
+    }
+    _installed.putIfAbsent(packId, () => {});
+    _installedMeta.putIfAbsent(packId, () => {});
+    _snapshotFiles.putIfAbsent(packId, () => {});
+    _installed[packId]![version] = const [];
+    _installedMeta[packId]![version] = Map<String, Object?>.from(manifest);
+    _snapshotFiles[packId]![version] = stored;
+    clearStaging(packId, version);
+  }
+
+  @override
+  bool hasInstalled(String packId) =>
+      (_installed[packId]?.isNotEmpty ?? false) ||
+      (_snapshotFiles[packId]?.isNotEmpty ?? false);
 
   @override
   String? installedVersion(String packId) {
@@ -119,12 +210,18 @@ final class MemoryModelPackStore implements ModelPackStore {
   List<int>? installedBytes(String packId, {String? version}) {
     final v = version ?? installedVersion(packId);
     if (v == null) return null;
+    if (_snapshotFiles[packId]?[v] != null) return null;
     return _installed[packId]?[v];
   }
 
   @override
-  List<String> installedVersions(String packId) =>
-      List.unmodifiable(_installed[packId]?.keys.toList() ?? const []);
+  List<String> installedVersions(String packId) {
+    final versions = <String>{
+      ...?_installed[packId]?.keys,
+      ...?_snapshotFiles[packId]?.keys,
+    };
+    return List.unmodifiable(versions.toList());
+  }
 
   @override
   void isolateStaging(String packId, String version, String reason) {
@@ -145,14 +242,19 @@ final class MemoryModelPackStore implements ModelPackStore {
       }
       _installed.remove(packId);
       _installedMeta.remove(packId);
+      _snapshotFiles.remove(packId);
       return;
     }
     clearStaging(packId, version);
     _installed[packId]?.remove(version);
     _installedMeta[packId]?.remove(version);
+    _snapshotFiles[packId]?.remove(version);
     if (_installed[packId]?.isEmpty ?? true) {
       _installed.remove(packId);
       _installedMeta.remove(packId);
+    }
+    if (_snapshotFiles[packId]?.isEmpty ?? true) {
+      _snapshotFiles.remove(packId);
     }
   }
 

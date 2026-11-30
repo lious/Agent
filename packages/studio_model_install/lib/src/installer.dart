@@ -225,18 +225,33 @@ final class ModelPackInstaller {
 
   Future<List<int>> _downloadToStaging(
     Uri payloadUrl,
-    ModelInstallManifest manifest,
-  ) async {
+    ModelInstallManifest manifest, {
+    String? relativePath,
+  }) async {
     final packId = manifest.packId;
     final version = manifest.version;
-    var offset = store.stagingLength(packId, version);
-    final progress = store.readProgress(packId, version);
+    var offset = store.stagingLength(
+      packId,
+      version,
+      relativePath: relativePath,
+    );
+    final progress = store.readProgress(
+      packId,
+      version,
+      relativePath: relativePath,
+    );
     if (progress != null) {
       if (progress['digestSha256'] != manifest.digestSha256 ||
           progress['signatureSha256'] != (manifest.signatureSha256 ?? '') ||
           progress['sizeBytes'] != manifest.sizeBytes ||
-          progress['verifyKind'] != manifest.verifyKind.name) {
-        store.isolateStaging(packId, version, 'staleProgress');
+          progress['verifyKind'] != manifest.verifyKind.name ||
+          (progress['payloadUrl'] != null &&
+              progress['payloadUrl'] != payloadUrl.toString())) {
+        if (relativePath == null) {
+          store.isolateStaging(packId, version, 'staleProgress');
+        } else {
+          store.clearStaging(packId, version, relativePath: relativePath);
+        }
         offset = 0;
       }
     }
@@ -256,7 +271,12 @@ final class ModelPackInstaller {
       if (slice.start != offset) {
         throw const StudioException(modelPackTransferInterrupted, 'range');
       }
-      store.appendStaging(packId, version, slice.bytes);
+      store.appendStaging(
+        packId,
+        version,
+        slice.bytes,
+        relativePath: relativePath,
+      );
       offset += slice.bytes.length;
       store.writeProgress(packId, version, {
         'offset': offset,
@@ -264,13 +284,153 @@ final class ModelPackInstaller {
         'digestSha256': manifest.digestSha256,
         'signatureSha256': manifest.signatureSha256 ?? '',
         'verifyKind': manifest.verifyKind.name,
-      });
+        'payloadUrl': payloadUrl.toString(),
+      }, relativePath: relativePath);
     }
-    final bytes = store.stagingBytes(packId, version);
+    final bytes = store.stagingBytes(
+      packId,
+      version,
+      relativePath: relativePath,
+    );
     if (bytes == null) {
       throw StudioException(modelPackBadSignature, 'staging');
     }
     return bytes;
+  }
+
+  /// Installs an official multi-file upstream snapshot. Production verify
+  /// is each official file digest plus the catalog digest derived from
+  /// those official digests. This is not a Studio publisher signature.
+  Future<ModelInstallRecord> downloadAndInstallSnapshot(
+    OfficialModelPackPin pin,
+  ) async {
+    final official = officialPins[pin.packId];
+    if (official == null ||
+        official.version != pin.version ||
+        official.digestSha256 != pin.digestSha256 ||
+        official.sizeBytes != pin.sizeBytes ||
+        official.payloadUrl != pin.payloadUrl ||
+        !_sameOfficialArtifacts(official, pin)) {
+      throw const StudioException(modelPackBadSignature, 'upstreamPin');
+    }
+    final artifacts = pin.artifacts;
+    if (artifacts.length < 2) {
+      throw const StudioException('INVALID_ID', 'snapshot');
+    }
+    if (officialSnapshotCatalogDigest(artifacts) != pin.digestSha256 ||
+        officialSnapshotSize(artifacts) != pin.sizeBytes) {
+      throw const StudioException(modelPackBadSignature, 'catalog');
+    }
+    refuseUntrustedModelPackFormat(pin.toManifest());
+    for (final artifact in artifacts) {
+      refuseUntrustedModelPackFormat(
+        ModelInstallManifest(
+          packId: pin.packId,
+          version: pin.version,
+          digestSha256: artifact.digestSha256,
+          sizeBytes: artifact.sizeBytes,
+          verifyKind: ModelPackVerifyKind.upstreamDigest,
+          licenseEvidence: pin.licenseEvidence,
+          payloadKind: artifact.payloadKind,
+        ),
+      );
+    }
+    try {
+      var remaining = 0;
+      for (final artifact in artifacts) {
+        remaining +=
+            artifact.sizeBytes -
+            store.stagingLength(
+              pin.packId,
+              pin.version,
+              relativePath: artifact.relativePath,
+            );
+      }
+      if (store.availableBytes < remaining) {
+        throw StudioException(modelPackDiskInsufficient, pin.packId);
+      }
+      for (final artifact in artifacts) {
+        final fileManifest = ModelInstallManifest(
+          packId: pin.packId,
+          version: pin.version,
+          digestSha256: artifact.digestSha256,
+          sizeBytes: artifact.sizeBytes,
+          verifyKind: ModelPackVerifyKind.upstreamDigest,
+          licenseEvidence: pin.licenseEvidence,
+          payloadKind: artifact.payloadKind,
+        );
+        final bytes = await _downloadToStaging(
+          artifact.payloadUrl,
+          fileManifest,
+          relativePath: artifact.relativePath,
+        );
+        _verify(fileManifest, bytes);
+      }
+      final license = assessModelPackLicense(pin.licenseEvidence);
+      store.installSnapshot(
+        pin.packId,
+        pin.version,
+        [for (final artifact in artifacts) artifact.relativePath],
+        {
+          'packId': pin.packId,
+          'version': pin.version,
+          'digestSha256': pin.digestSha256,
+          'sizeBytes': pin.sizeBytes,
+          'licenseStatus': license.status,
+          'warnings': license.warnings,
+          'grantRef': license.grantRef,
+          'verifyKind': ModelPackVerifyKind.upstreamDigest.name,
+          'snapshot': true,
+          'filename': pin.filename,
+          'payloadKind': pin.payloadKind,
+          'payloadUrl': pin.payloadUrl.toString(),
+          'files': [
+            for (final artifact in artifacts)
+              {
+                'relativePath': artifact.relativePath,
+                'sizeBytes': artifact.sizeBytes,
+                'digestSha256': artifact.digestSha256,
+                'payloadUrl': artifact.payloadUrl.toString(),
+                'payloadKind': artifact.payloadKind,
+              },
+          ],
+        },
+      );
+      return ModelInstallRecord(
+        packId: pin.packId,
+        version: pin.version,
+        digestSha256: pin.digestSha256,
+        state: 'installed',
+        licenseStatus: license.status,
+        warnings: license.warnings,
+        grantRef: license.grantRef,
+        artifactPath: store.installedPath(pin.packId, version: pin.version),
+      );
+    } on StudioException catch (error) {
+      if (error.code != modelPackTransferInterrupted) {
+        store.isolateStaging(pin.packId, pin.version, error.code);
+      }
+      rethrow;
+    }
+  }
+
+  bool _sameOfficialArtifacts(
+    OfficialModelPackPin left,
+    OfficialModelPackPin right,
+  ) {
+    if (left.artifacts.length != right.artifacts.length) return false;
+    for (var i = 0; i < left.artifacts.length; i++) {
+      final a = left.artifacts[i];
+      final b = right.artifacts[i];
+      if (a.relativePath != b.relativePath ||
+          a.sizeBytes != b.sizeBytes ||
+          a.digestSha256 != b.digestSha256 ||
+          a.payloadUrl != b.payloadUrl ||
+          a.payloadKind != b.payloadKind) {
+        return false;
+      }
+    }
+    return true;
   }
 }
 

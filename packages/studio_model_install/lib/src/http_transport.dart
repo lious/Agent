@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -58,7 +59,11 @@ final class HttpRangeModelPackTransport implements ModelPackTransport {
         HttpHeaders.userAgentHeader,
         'studio-model-install/0.1',
       );
-      response = await request.close().timeout(timeout);
+      try {
+        response = await request.close().timeout(timeout);
+      } on TimeoutException {
+        throw const StudioException(modelPackTransferInterrupted, 'timeout');
+      }
       if (response.isRedirect) {
         final location = response.headers.value(HttpHeaders.locationHeader);
         await response.drain();
@@ -81,7 +86,12 @@ final class HttpRangeModelPackTransport implements ModelPackTransport {
         endInclusive: endInclusive,
       );
     } on StudioException {
-      await body.drain();
+      try {
+        await body.drain();
+      } catch (_) {
+        // The body stream may already have been listened to, for
+        // example after a read timeout.
+      }
       rethrow;
     }
   }
@@ -149,15 +159,19 @@ final class HttpRangeModelPackTransport implements ModelPackTransport {
     bool allowShorter = false,
   }) async {
     final builder = BytesBuilder(copy: false);
-    await for (final chunk in response.timeout(timeout)) {
-      final remaining = length - builder.length;
-      if (remaining <= 0) break;
-      if (chunk.length <= remaining) {
-        builder.add(chunk);
-      } else {
-        builder.add(chunk.sublist(0, remaining));
-        break;
+    try {
+      await for (final chunk in response.timeout(timeout)) {
+        final remaining = length - builder.length;
+        if (remaining <= 0) break;
+        if (chunk.length <= remaining) {
+          builder.add(chunk);
+        } else {
+          builder.add(chunk.sublist(0, remaining));
+          break;
+        }
       }
+    } on TimeoutException {
+      throw const StudioException(modelPackTransferInterrupted, 'timeout');
     }
     if (!allowShorter && builder.length != length) {
       throw const StudioException(modelPackTransferInterrupted, 'short');

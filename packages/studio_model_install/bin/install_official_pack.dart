@@ -7,7 +7,8 @@ import 'package:studio_model_install/studio_model_install.dart';
 /// work tree. Default pack is whisper-base@1.0.0. Pass
 /// `--pack demucs-htdemucs@1.0.0` for the 4.48 official pin,
 /// `--pack realesrgan-x4plus@1.0.0` for the 4.50 official pin, or
-/// `--pack kokoro-82m@1.0.0` for the 4.52 official pin.
+/// `--pack kokoro-82m@1.0.0` for the 4.52 official pin, or
+/// `--pack cosyvoice2-0.5b@1.0.0` for the 4.54 official snapshot pin.
 void main(List<String> args) async {
   String packId = packWhisperBase;
   var root = defaultStudioModelPackRoot;
@@ -50,6 +51,15 @@ void main(List<String> args) async {
     stdout.writeln('grantRef ${record.grantRef ?? ''}');
     stdout.writeln('artifactPath ${record.artifactPath ?? ''}');
     stdout.writeln('digestSha256 ${record.digestSha256}');
+    if (pin.isSnapshot) {
+      stdout.writeln('snapshot files ${pin.artifacts.length}');
+      for (final artifact in pin.artifacts) {
+        stdout.writeln(
+          'file ${artifact.relativePath} ${artifact.sizeBytes} '
+          '${artifact.digestSha256}',
+        );
+      }
+    }
     if (!record.installed) {
       exitCode = 1;
     }

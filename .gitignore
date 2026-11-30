@@ -16,6 +16,7 @@ ggml-*.bin
 *.pt
 *.pth
 *.th
+*.onnx
 
 # Generated ASR gold audio (manifests stay).
 tests/audio/asr_gold/generated/
