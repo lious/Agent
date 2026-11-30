@@ -39,7 +39,6 @@ void main() {
     expect(officialStudioPackPins[packWhisperBase], officialWhisperBasePin);
     expect(officialStudioPackPins[packDemucsHtdemucs], officialDemucsHtdemucsPin);
     expect(officialStudioPackPins.containsKey(packRealesrganX4plus), isTrue);
-    expect(officialStudioPackPins.length, 3);
     expect(pin.toManifest().verifyKind, ModelPackVerifyKind.upstreamDigest);
     expect(pin.toManifest().payloadKind, 'torch-pth');
   });

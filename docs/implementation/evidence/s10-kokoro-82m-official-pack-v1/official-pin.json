@@ -1,0 +1,34 @@
+{
+  "packId": "kokoro-82m@1.0.0",
+  "version": "1.0.0",
+  "payloadUrl": "https://huggingface.co/hexgrad/Kokoro-82M/resolve/main/kokoro-v1_0.pth",
+  "filename": "kokoro-v1_0.pth",
+  "sizeBytes": 327212226,
+  "digestSha256": "496dba118d1a58f5f3db2efc88dbdc216e0483fc89fe6e47ee1f2c53f18ad1e4",
+  "payloadKind": "torch-pth",
+  "verifyKind": "upstreamDigest",
+  "sourceRevision": {
+    "project": "hexgrad/Kokoro-82M",
+    "codeRepo": "hexgrad/kokoro",
+    "sha": "41e5892b9d8b43e56fc560f892312a328a410973",
+    "stillPresentAtMain": "f3ff3571791e39611d31c381e3a41a3af07b4987",
+    "modelName": "Kokoro-82M v1.0",
+    "notV019": true,
+    "notSherpaMultiLangTarball": true,
+    "notUnofficialQuantization": true,
+    "espeakNgDataNotCopied": true
+  },
+  "license": {
+    "status": "unknown",
+    "grantRef": null,
+    "warnings": [
+      "LICENSE_EVIDENCE_MISSING"
+    ],
+    "project": {
+      "licenseId": "apache-2.0",
+      "evidenceUrl": "https://raw.githubusercontent.com/hexgrad/kokoro/dfb907a02bba8152ca444717ca5d78747ccb4bec/LICENSE",
+      "termsSha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+      "note": "Official hexgrad/kokoro Apache-2.0 LICENSE, identical at initial commit c5a6658a43c3cdbea4d6d062d929dad6cbdf9fb9 and at main dfb907a02bba8152ca444717ca5d78747ccb4bec observed 2026-11-30 (Asia/Shanghai). The code repo has no git tags. No Studio commercial grant is recorded."
+    }
+  }
+}

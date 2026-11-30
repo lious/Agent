@@ -117,8 +117,7 @@ final officialDemucsHtdemucsPin = OfficialModelPackPin(
     licenseId: 'mit',
     termsSha256:
         'cf9b17822d1fcd4ff32ccbe14183386fb3adf6f2ff92dc184130823f7fc28173',
-    evidenceUrl:
-        'https://raw.githubusercontent.com/facebookresearch/demucs/v4.0.1/LICENSE',
+    evidenceUrl: 'https://raw.githubusercontent.com/facebookresearch/demucs/v4.0.1/LICENSE',
   ),
 );
 
@@ -171,10 +170,70 @@ final officialRealesrganX4plusPin = OfficialModelPackPin(
   ),
 );
 
+/// Official hexgrad/Kokoro-82M v1.0 checkpoint `kokoro-v1_0.pth`, as
+/// named by s8o / s8s / s6b / s8u and published on the official
+/// Hugging Face card https://huggingface.co/hexgrad/Kokoro-82M. This
+/// is the official Apache-2.0 82M v1.0 weight, not `kokoro-v0_19.pth`,
+/// not an unofficial or third-party ONNX/GGUF quantization, and not
+/// the sherpa-onnx `kokoro-multi-lang-v1_0` example tarball (s8s: that
+/// official example packs espeak-ng-data; eSpeak GPL is not covered by
+/// Kokoro Apache, and a closed-source mobile build must not copy that
+/// pack as-is).
+///
+/// URL, filename, and size were taken from the official Hugging Face
+/// LFS pointer (`oid sha256` / `size`) and independently confirmed
+/// with a HEAD of the official resolve URL on 2026-11-30
+/// (Asia/Shanghai) (`X-Linked-Size: 327212226`, `X-Linked-ETag:
+/// "496dba118d1a58f5f3db2efc88dbdc216e0483fc89fe6e47ee1f2c53f18ad1e4"`,
+/// final `Content-Length: 327212226`). The official model card
+/// publishes the same full SHA-256 for v1.0. Production verify uses
+/// that digest, independently re-measured after install through
+/// `ModelPackInstaller`.
+final officialKokoro82mPin = OfficialModelPackPin(
+  packId: packKokoro82m,
+  version: '1.0.0',
+  payloadUrl: Uri.parse(
+    'https://huggingface.co/hexgrad/Kokoro-82M/resolve/main/kokoro-v1_0.pth',
+  ),
+  filename: 'kokoro-v1_0.pth',
+  sizeBytes: 327212226,
+  digestSha256:
+      '496dba118d1a58f5f3db2efc88dbdc216e0483fc89fe6e47ee1f2c53f18ad1e4',
+  payloadKind: 'torch-pth',
+  sourceRevisionNote:
+      'hexgrad/Kokoro-82M official kokoro-v1_0.pth; sourceRevision is '
+      'the Hugging Face commit that first published this v1.0 weight, '
+      '41e5892b9d8b43e56fc560f892312a328a410973. Current main '
+      'f3ff3571791e39611d31c381e3a41a3af07b4987 still has the same LFS '
+      'oid and size 327212226. Official card SHA-256 for v1.0 is this '
+      'digest. Apache-2.0 project evidence is recorded from '
+      'hexgrad/kokoro; no Studio commercial grant is recorded. s8s '
+      'requires model/voices.bin/tokens/lexicon to be pinned for a '
+      'runtime; this pack pin is the official upstream .pth, not a '
+      'sherpa-onnx archive and not a G2P/eSpeak frontend. Official '
+      'pretrained voice tensors live in the same HF repo under '
+      'voices/*.pt and are not a second Studio pack id. Install '
+      'verifies the pinned upstream digest and does not unpickle. '
+      'Untrusted payloadKind pickle remains refused. 24k mono output '
+      'and pretrained-voice selection (not zero-shot cloning) remain '
+      'runtime facts, not this install slice.',
+  licenseEvidence: ModelLicenseEvidence(
+    status: 'unknown',
+    licenseId: 'apache-2.0',
+    termsSha256:
+        'c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4',
+    evidenceUrl:
+        'https://raw.githubusercontent.com/hexgrad/kokoro/'
+        'dfb907a02bba8152ca444717ca5d78747ccb4bec/LICENSE',
+  ),
+);
+
 /// Official pins known in this increment: whisper-base@1.0.0 (4.45),
-/// demucs-htdemucs@1.0.0 (4.48), and realesrgan-x4plus@1.0.0 (4.50).
+/// demucs-htdemucs@1.0.0 (4.48), realesrgan-x4plus@1.0.0 (4.50), and
+/// kokoro-82m@1.0.0 (4.52).
 final officialStudioPackPins = Map<String, OfficialModelPackPin>.unmodifiable({
   packWhisperBase: officialWhisperBasePin,
   packDemucsHtdemucs: officialDemucsHtdemucsPin,
   packRealesrganX4plus: officialRealesrganX4plusPin,
+  packKokoro82m: officialKokoro82mPin,
 });

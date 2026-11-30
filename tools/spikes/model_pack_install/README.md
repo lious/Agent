@@ -32,3 +32,14 @@ PATH=/workspace/toolchains/flutter/bin:$PATH \
   --pack realesrgan-x4plus@1.0.0 \
   --root /workspace/studio-model-packs
 ```
+
+Increment 4.52 also pins and installs `kokoro-82m@1.0.0` through
+the same shared module (not a Kokoro inference runtime, not a
+sherpa-onnx / eSpeak pack, and not V-014 qualification):
+
+```text
+PATH=/workspace/toolchains/flutter/bin:$PATH \
+  dart run packages/studio_model_install/bin/install_official_pack.dart \
+  --pack kokoro-82m@1.0.0 \
+  --root /workspace/studio-model-packs
+```
