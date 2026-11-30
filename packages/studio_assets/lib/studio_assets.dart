@@ -7,6 +7,7 @@ export 'character/character_repository.dart';
 export 'character/character_resolver.dart';
 export 'character/character_upgrade_planner.dart';
 export 'character/library_store.dart';
+export 'character/look_three_view_preview.dart';
 export 'character/portrait_rights.dart';
 export 'character/portrait_rights_gate.dart';
 export 'character/portrait_revocation_coordinator.dart';

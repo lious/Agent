@@ -1,0 +1,22 @@
+=== Look / three-view + frozen I-036 (cwd repo root) ===
+00:00 +0: loading packages/studio_assets/test/assets/character_versions/i036_look_three_view_preview_test.dart
+00:00 +0: packages/studio_assets/test/assets/character_versions/i036_look_three_view_preview_test.dart: front-only Look is not three-view complete and missing sides are marked
+00:00 +1: packages/studio_assets/test/assets/character_versions/i036_look_three_view_preview_test.dart: front plus both sides is three-view complete, but exact 3D and pixel lock stay refused
+00:00 +2: packages/studio_assets/test/assets/character_versions/i036_look_three_view_preview_test.dart: syntheticApproved is not presented as a real capture
+00:00 +3: packages/studio_assets/test/assets/character_versions/i036_look_three_view_preview_test.dart: unapproved generated fill is refused; approved fill does not overwrite
+00:00 +4: packages/studio_assets/test/assets/character_versions/i036_look_three_view_preview_test.dart: I-004 attach and unknown roles are refused; look mismatch is refused
+00:00 +5: packages/studio_assets/test/assets/character_versions/i036_look_three_view_preview_test.dart: preview does not invent a widget tree or rewrite FoundationApp
+00:00 +6: packages/studio_assets/test/assets/character_versions/i036_character_binding_test.dart: @ mention scan searches only the authorized library and records a locked-version ref without uploading pack images
+00:00 +7: packages/studio_assets/test/assets/character_versions/i036_character_binding_test.dart: @ mention scan searches only the authorized library and records a locked-version ref without uploading pack images
+00:00 +8: packages/studio_assets/test/assets/character_versions/i036_character_binding_test.dart: @ mention scan searches only the authorized library and records a locked-version ref without uploading pack images
+00:00 +9: packages/studio_assets/test/assets/character_versions/i036_character_pack_library_test.dart: global library upgrade does not change old project pins
+00:00 +10: packages/studio_assets/test/assets/character_versions/i036_character_binding_test.dart: ProjectCharacterResolver.resolve applies legal overrides and fails closed on revoked live rights
+00:00 +11: packages/studio_assets/test/assets/character_versions/i036_character_pack_library_test.dart: upgrade keeps local wardrobe override and does not overwrite hand-edited captions
+00:00 +12: packages/studio_assets/test/assets/character_versions/i036_character_binding_test.dart: CharacterPromptInjector.compile injects only this shot appearance, wardrobe, action, and anti-drift constraints
+00:00 +13: packages/studio_assets/test/assets/character_versions/i036_character_pack_library_test.dart: after revoke, new generation and cache hits are 0
+00:00 +14: packages/studio_assets/test/assets/character_versions/i036_character_binding_test.dart: CharacterPromptInjector returns REFERENCE_SLOT_CONFLICT when a single first-frame slot would drop one side
+00:00 +15: packages/studio_assets/test/assets/character_versions/i036_character_pack_library_test.dart: cross-app import does not inherit source grants or permissions
+00:00 +16: packages/studio_assets/test/assets/character_versions/i036_character_pack_library_test.dart: cross-app import does not inherit source grants or permissions
+00:00 +17: packages/studio_assets/test/assets/character_versions/i036_character_pack_library_test.dart: cross-app import does not inherit source grants or permissions
+00:00 +18: packages/studio_assets/test/assets/character_versions/i036_character_pack_library_test.dart: publish is refused on head conflict and leaves no half-published version
+00:00 +19: All tests passed!

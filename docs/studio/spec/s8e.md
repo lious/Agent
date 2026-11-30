@@ -53,3 +53,8 @@ Project.extensions["studio.character-library.v1"] = {
 | 归档与GC | 角色包manifest列所有相对路径/hash/bytes/role/rights，固化Schema版本与签名声明；采用既有路径防穿越/大小限制/atomic写包协议。Project pins、导出pin和候选任务pin均为GC roots，删除库head不删被旧项目引用v1。只有零引用且不在保留/撤销清理计划内可回收；撤销先阻访问，物理GC可重试。 |
 
 合成例：角色“岚”v1（短发、蓝外套）被第1集pin1和第2集pin1复用；第2集只override衣服为绿。库发布v2长发后，两集画面不变。用户仅升级第2集→new packHash，保绿衣override、仅其人物镜头PromptDraft stale；手工trim/字幕锁仍保留。真人授权随后撤销→所有已知引用这一rightsId的新生成阻断，v1也不例外；无人物镜头和独立产品音效不无谓失效，关联voice授权是否撤销按它自己的记录检查。
+
+
+### Look / three-view preview supplement
+
+[Look / three-view DEV preview API v1](s8e-look-three-view-preview-v1.md) officializes the already-planned Look / three-view presentation constraints as a component-interface contract after the I-036 schema slice. Increment 3.86 is a DEV/interface slice: it does not attach I-004 project Assets, mutate CharacterPack schema, synthesize missing sides as real captures, claim exact 3D reconstruction or a pixel identity lock, rewrite FoundationApp chrome, or qualify production FTS/RAG.
