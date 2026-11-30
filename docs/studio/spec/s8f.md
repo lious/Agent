@@ -93,3 +93,5 @@ execute(compiled):
 [Web import composition v1](s8f-signed-import-web-v1.md) specifies the browser-only prerequisite and independent tests; Increment 3.47 does not implement or qualify that port.
 
 [App selection / preview-consent composition v1](s8f-signed-import-app-v1.md) completes the explicit App-owned source/read/presentation/one-use-consent planning prerequisite. Increment 3.49 is plan only, not UI/picker qualification or installation/tool approval.
+
+[FilmCraft operator mapping v1](s8f-filmcraft-operator-mapping-v1.md) officializes the already-planned mapping of admitted FilmCraft toolIds onto CraftSkillCompiler proposal slots after the DEV compile preview. Increment 3.85 is a DEV/interface slice: it does not apply a CraftProposal, call CommandCoordinator, write ProjectDocument, start paid generation, or qualify production FTS/RAG.

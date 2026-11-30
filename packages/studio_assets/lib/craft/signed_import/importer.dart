@@ -14,6 +14,7 @@ import 'film_schema.dart';
 import 'schema_check.dart';
 import 'backend.dart';
 import 'load.dart';
+import 'operator_mapping.dart';
 import 'preview.dart';
 import 'upgrade.dart';
 import 'retrieve.dart';
@@ -771,6 +772,26 @@ final class FilmSkillRepository {
   /// apply, CommandCoordinator revision CAS, or FTS/RAG.
   SkillCompilePreview previewCompiled(String contentHash) {
     return previewFromLoadedSteps(loadWhitelistedSteps(contentHash));
+  }
+
+  /// s8f / s8g mapping of admitted FilmCraft toolIds onto existing
+  /// Craft proposal slots. This is not project apply, CommandCoordinator
+  /// revision CAS, paid generation, or FTS/RAG.
+  FilmCraftOperatorMap mapCompiledOperators(String contentHash) {
+    final loaded = loadWhitelistedSteps(contentHash);
+    final shelf = _shelf;
+    if (shelf == null) importFailure('INSTALL_REFUSED', 'shelf');
+    final record = shelf.findByContentHash(contentHash);
+    if (record == null) importFailure('INSTALL_REFUSED', 'contentHash');
+    final bytes = shelf.envelopeBytes(record.installId);
+    if (bytes == null) importFailure('HASH', 'envelope');
+    final film = decodeInstalledFilm(record, bytes);
+    if (film == null) importFailure('HASH', 'contentHash');
+    final family = film['family'];
+    if (family is! String) {
+      throw const StudioException(skillPlanInvalid, 'family');
+    }
+    return mapFilmCraftOperators(loaded: loaded, family: family);
   }
 
   /// s8f upgrade: explicit diff and recompile only. This is not
