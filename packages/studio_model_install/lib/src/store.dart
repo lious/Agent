@@ -28,6 +28,16 @@ abstract class ModelPackStore {
 
   void isolateStaging(String packId, String version, String reason);
   bool isIsolated(String packId, String version);
+
+  /// Removes an installed version, or every installed version when
+  /// [version] is omitted. Staging and progress for the removed version
+  /// are also cleared. A missing install is a no-op on the store; the
+  /// installer decides whether to raise [modelNotInstalled].
+  void uninstall(String packId, {String? version});
+
+  /// Filesystem path of an installed payload, if this store is durable.
+  /// The in-memory store returns null.
+  String? installedPath(String packId, {String? version});
 }
 
 /// In-memory store used by interface tests.
@@ -125,4 +135,27 @@ final class MemoryModelPackStore implements ModelPackStore {
   @override
   bool isIsolated(String packId, String version) =>
       _isolated.any((e) => e.startsWith('${_key(packId, version)}:'));
+
+  @override
+  void uninstall(String packId, {String? version}) {
+    if (version == null) {
+      final versions = installedVersions(packId);
+      for (final item in versions) {
+        clearStaging(packId, item);
+      }
+      _installed.remove(packId);
+      _installedMeta.remove(packId);
+      return;
+    }
+    clearStaging(packId, version);
+    _installed[packId]?.remove(version);
+    _installedMeta[packId]?.remove(version);
+    if (_installed[packId]?.isEmpty ?? true) {
+      _installed.remove(packId);
+      _installedMeta.remove(packId);
+    }
+  }
+
+  @override
+  String? installedPath(String packId, {String? version}) => null;
 }

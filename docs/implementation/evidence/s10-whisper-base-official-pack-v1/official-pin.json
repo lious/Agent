@@ -1,0 +1,28 @@
+{
+  "packId": "whisper-base@1.0.0",
+  "version": "1.0.0",
+  "payloadUrl": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin",
+  "filename": "ggml-base.bin",
+  "sizeBytes": 147951465,
+  "digestSha256": "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe",
+  "historicalWhisperCppReadmeSha1": "465707469ff3a37a2b9b8d8f89f2f99de7299dac",
+  "payloadKind": "ggml",
+  "verifyKind": "upstreamDigest",
+  "license": {
+    "status": "unknown",
+    "grantRef": null,
+    "warnings": [
+      "LICENSE_EVIDENCE_MISSING"
+    ],
+    "weights": {
+      "licenseId": "mit",
+      "evidenceUrl": "https://raw.githubusercontent.com/openai/whisper/main/LICENSE",
+      "termsSha256": "b5d65a59060e68c4ff940e1eddfa6f94b2d68fdf58ed7f4dd57721c997e35e9d"
+    },
+    "code": {
+      "licenseId": "mit",
+      "evidenceUrl": "https://raw.githubusercontent.com/ggml-org/whisper.cpp/master/LICENSE",
+      "termsSha256": "94f29bbed6a22c35b992c5c6ebf0e7c92f13b836b90f36f461c9cf2f0f1d010d"
+    }
+  }
+}

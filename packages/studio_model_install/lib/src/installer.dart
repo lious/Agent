@@ -4,6 +4,7 @@ import 'codes.dart';
 import 'license.dart';
 import 'manifest.dart';
 import 'store.dart';
+import 'official_pins.dart';
 import 'transport.dart';
 
 final class ModelInstallRecord {
@@ -15,24 +16,29 @@ final class ModelInstallRecord {
     this.licenseStatus = 'missing',
     List<String> warnings = const [],
     this.grantRef,
+    this.artifactPath,
   }) : warnings = List<String>.unmodifiable(warnings);
 
   final String packId, version, digestSha256, state, licenseStatus;
   final List<String> warnings;
   final String? grantRef;
+  final String? artifactPath;
   bool get installed => state == 'installed';
 }
 
 /// Shared generic s10 model-management module: download and update use
-/// one staging / sliced-resume / signed-manifest+sha256 / installed
-/// pipeline. Feature code reuses this module and must not invent a
-/// per-feature downloader. This is not a real inference runtime and
-/// does not download production weights.
+/// one staging / sliced-resume / verify / installed pipeline. Feature
+/// code reuses this module and must not invent a per-feature downloader.
+/// DEV installs use a trusted-signature map, which is not a production
+/// publisher root. Official production packs verify a pinned upstream
+/// digest plus recorded license evidence. This is not a real inference
+/// runtime.
 final class ModelPackInstaller {
   ModelPackInstaller({
     required this.store,
     required this.transport,
     required this.trustedSignatures,
+    this.officialPins = const {},
     this.chunkSize = 65536,
     this.blockManualEdit = false,
   }) {
@@ -44,6 +50,7 @@ final class ModelPackInstaller {
   final ModelPackStore store;
   final ModelPackTransport transport;
   final Map<String, String> trustedSignatures;
+  final Map<String, OfficialModelPackPin> officialPins;
   final int chunkSize;
 
   /// If true, [assertManualEditAllowed] refuses. Default is false:
@@ -88,6 +95,24 @@ final class ModelPackInstaller {
     throw const StudioException(paidCloudAutoPromoteForbidden, 'cloud');
   }
 
+  /// Removes an installed pack or one of its versions. Does not invent a
+  /// second downloader. A missing install is [modelNotInstalled].
+  void uninstall(String packId, {String? version}) {
+    requireId(packId);
+    if (version != null) requireId(version);
+    if (version == null) {
+      if (!isInstalled(packId) && store.installedVersions(packId).isEmpty) {
+        throw StudioException(modelNotInstalled, packId);
+      }
+      store.uninstall(packId);
+      return;
+    }
+    if (!store.installedVersions(packId).contains(version)) {
+      throw StudioException(modelNotInstalled, packId);
+    }
+    store.uninstall(packId, version: version);
+  }
+
   Future<ModelInstallRecord> downloadAndInstall({
     required Uri payloadUrl,
     required ModelInstallManifest manifest,
@@ -98,11 +123,18 @@ final class ModelPackInstaller {
         : store.installedBytes(manifest.packId, version: previous);
 
     try {
-      _checkSignature(manifest);
+      _checkSignature(manifest, payloadUrl);
       refuseUntrustedModelPackFormat(manifest);
       final bytes = await _downloadToStaging(payloadUrl, manifest);
       _verify(manifest, bytes);
       final license = assessModelPackLicense(manifest.licenseEvidence);
+      final pin = officialPins[manifest.packId];
+      final filename =
+          pin != null &&
+              pin.version == manifest.version &&
+              pin.digestSha256 == manifest.digestSha256
+          ? pin.filename
+          : null;
       store.install(manifest.packId, manifest.version, bytes, {
         'packId': manifest.packId,
         'version': manifest.version,
@@ -112,6 +144,9 @@ final class ModelPackInstaller {
         'licenseStatus': license.status,
         'warnings': license.warnings,
         'grantRef': license.grantRef,
+        'verifyKind': manifest.verifyKind.name,
+        'filename': ?filename,
+        'payloadUrl': payloadUrl.toString(),
       });
       return ModelInstallRecord(
         packId: manifest.packId,
@@ -121,6 +156,10 @@ final class ModelPackInstaller {
         licenseStatus: license.status,
         warnings: license.warnings,
         grantRef: license.grantRef,
+        artifactPath: store.installedPath(
+          manifest.packId,
+          version: manifest.version,
+        ),
       );
     } on StudioException catch (error) {
       // Transfer interruptions leave staging + progress so a later
@@ -155,7 +194,18 @@ final class ModelPackInstaller {
     return downloadAndInstall(payloadUrl: payloadUrl, manifest: manifest);
   }
 
-  void _checkSignature(ModelInstallManifest manifest) {
+  void _checkSignature(ModelInstallManifest manifest, Uri payloadUrl) {
+    if (manifest.verifyKind == ModelPackVerifyKind.upstreamDigest) {
+      final pin = officialPins[manifest.packId];
+      if (pin == null ||
+          pin.version != manifest.version ||
+          pin.digestSha256 != manifest.digestSha256 ||
+          pin.sizeBytes != manifest.sizeBytes ||
+          pin.payloadUrl != payloadUrl) {
+        throw const StudioException(modelPackBadSignature, 'upstreamPin');
+      }
+      return;
+    }
     final trusted = trustedSignatures[manifest.packId];
     if (trusted == null || trusted != manifest.signatureSha256) {
       throw StudioException(modelPackBadSignature, 'signature');
@@ -179,8 +229,9 @@ final class ModelPackInstaller {
     final progress = store.readProgress(packId, version);
     if (progress != null) {
       if (progress['digestSha256'] != manifest.digestSha256 ||
-          progress['signatureSha256'] != manifest.signatureSha256 ||
-          progress['sizeBytes'] != manifest.sizeBytes) {
+          progress['signatureSha256'] != (manifest.signatureSha256 ?? '') ||
+          progress['sizeBytes'] != manifest.sizeBytes ||
+          progress['verifyKind'] != manifest.verifyKind.name) {
         store.isolateStaging(packId, version, 'staleProgress');
         offset = 0;
       }
@@ -207,7 +258,8 @@ final class ModelPackInstaller {
         'offset': offset,
         'sizeBytes': manifest.sizeBytes,
         'digestSha256': manifest.digestSha256,
-        'signatureSha256': manifest.signatureSha256,
+        'signatureSha256': manifest.signatureSha256 ?? '',
+        'verifyKind': manifest.verifyKind.name,
       });
     }
     final bytes = store.stagingBytes(packId, version);

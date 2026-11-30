@@ -1,0 +1,57 @@
+import 'dart:io';
+
+import 'package:studio_contracts/studio_contracts.dart';
+import 'package:studio_model_install/studio_model_install.dart';
+
+/// Installs one official pinned pack into a directory outside the git
+/// work tree. Default pack is whisper-base@1.0.0.
+void main(List<String> args) async {
+  String packId = packWhisperBase;
+  var root = defaultStudioModelPackRoot;
+  for (var i = 0; i < args.length; i++) {
+    final arg = args[i];
+    if (arg == '--pack' && i + 1 < args.length) {
+      packId = args[++i];
+    } else if (arg == '--root' && i + 1 < args.length) {
+      root = args[++i];
+    } else if (arg == '--help' || arg == '-h') {
+      stdout.writeln(
+        'usage: install_official_pack.dart [--pack id] [--root path]',
+      );
+      return;
+    } else {
+      stderr.writeln('unknown argument: $arg');
+      exitCode = 2;
+      return;
+    }
+  }
+  final pin = officialStudioPackPins[packId];
+  if (pin == null) {
+    stderr.writeln('no official pin for $packId');
+    exitCode = 2;
+    return;
+  }
+  stdout.writeln('installing ${pin.packId} ${pin.filename}');
+  stdout.writeln('url ${pin.payloadUrl}');
+  stdout.writeln('size ${pin.sizeBytes}');
+  stdout.writeln('sha256 ${pin.digestSha256}');
+  stdout.writeln('root $root');
+  try {
+    final record = await installOfficialPack(
+      pin: pin,
+      packRoot: Directory(root),
+    );
+    stdout.writeln('state ${record.state}');
+    stdout.writeln('licenseStatus ${record.licenseStatus}');
+    stdout.writeln('warnings ${record.warnings.join(',')}');
+    stdout.writeln('grantRef ${record.grantRef ?? ''}');
+    stdout.writeln('artifactPath ${record.artifactPath ?? ''}');
+    stdout.writeln('digestSha256 ${record.digestSha256}');
+    if (!record.installed) {
+      exitCode = 1;
+    }
+  } on StudioException catch (error) {
+    stderr.writeln('${error.code} at ${error.path}');
+    exitCode = 1;
+  }
+}
