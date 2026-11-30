@@ -1,0 +1,30 @@
+# ADR 0306 — Official s1b a local or on-device run is not automatically non-commercial
+
+## Status
+
+Accepted for Increment 4.22 as a distinct already-specified s1b leftover on the LaMa big checkpoint / 未核实声库或转换包 row: a local or on-device run is not automatically non-commercial. The first-check leftover 「Kokoro权重Apache不覆盖eSpeak GPL」 is already complete under Increment 4.17 `SharedObligationAdmission` (weights and phonemizer are separate itemized kinds, and each must retain its own license) and is not officialized or re-qualified here. Increment 4.13 `FREE_ACQUISITION_NOT_AUTOMATICALLY_NONCOMMERCIAL` officializes only that free acquisition is not automatically non-commercial; locality is a different fact and is not re-qualified here. Same-row 「代码Apache不自动证明选中LaMa checkpoint范围」 and 「Piper当前GPL-3与每个voice分别核验，未选声库unknown」 are not officialized, because those would wrap Increment 4.17. 「GPL可商用但闭源App分发需履约/合规前端」 is not officialized, because that would re-qualify Increment 4.16 or invent a store-terms / packing runtime. This is not a `CommercialUseContext` evaluator. This is not a re-qualification of Increment 4.17 SharedObligationAdmission, Increment 4.13 SubjectClassificationAdmission, Increment 4.21 ChainImplicationAdmission, Increment 4.20 PersonalRevenueObligationAdmission, Increment 4.11 OperationImplicationAdmission, Increment 3.35 LicenseProvenanceAdmission, Increment 4.18 UnknownDefaultAdmission, Increment 4.14 RestrictionDisclosureAdmission, Increment 4.19 EndUserExceptionAdmission, Increment 4.15 PublisherResponsibilityAdmission, Increment 4.16 DistributionCompatibilityAdmission, Increment 3.32 LicenseExecutionAdmission, Increment 3.41 OutputAssuranceAdmission, Increment 3.78 `assessModelPackLicense`, I-033 「不代表许可grant」, or I-001 session isolation. 「OpenVoice可商用不使串接F5预训练变成可商用」, 「§2(d)输出可商业使用不等于商业运行权重获准」, 「量化不绕过」, 「最终用户例外不解除发行方义务」, 「用户主动下载不自动免除发行方责任」, 「可信AppProfile商业角色不可被LLM/外部Skill/“个人模式”降级」, 「不因有API就推断获得自托管权利」, and 「不伪造grant」 are not officialized again. I-013 stays partial and is not marked complete. Existing I-013 remainingAcceptance wording is not silently rewritten or cleared. I-001 「两App同asset字节但session不可互读」 and I-003 「namespace越界读写=0」 are not cleared. I-033 「真实资金对账仍未打开」 and 「不代表许可grant」 stay listed. A paid API, billing, quote/apply, packing, store-terms, secret-store, job-archival, training, or revenue-aggregation runtime is not invented. Schema v10 is not merged. Project `user_version` stays 9. InversePatch kind stays `restoreSnapshot`. I-001, I-003, I-004, I-005, I-011, I-012, I-013, I-014, I-024, I-025, I-026, I-027, I-029, I-033, I-040, I-042, I-053, and I-054 stay partial and are not marked complete. `fullTaskComplete` stays false. `fullTasksCompleted` stays 0. `run_probe.py` and `run_qualification.py` are not opened as a claimed qualification.
+
+## Decision
+
+s1b states that local is not equal to non-commercial. Increment 4.17 officializes only itemized verification and artifact retention. Increment 4.13 officializes only that free acquisition is not automatically non-commercial. Those bounds are not taken here.
+
+This increment officializes only that locality bound as a DEV-PURE `LocalNoncommercialAdmission` compiler at the official entry path `packages/studio_local_noncommercial_probe/lib/local_noncommercial_admission.dart`:
+
+- `localNoncommercial` is admitted only when the caller does not treat a local or on-device run as automatically non-commercial (`localTreatedAsNonCommercial=false`, even when `runsLocally` is true).
+- An unknown kind is `LOCAL_NONCOMMERCIAL_KIND_UNKNOWN`.
+- Treating a local or on-device run as automatically non-commercial is `LOCAL_DOES_NOT_MEAN_NONCOMMERCIAL`.
+- `subjectClassificationRequalified`, `sharedObligationRequalified`, `chainImplicationRequalified`, `operationImplicationRequalified`, `licenseProvenanceRequalified`, `personalRevenueObligationRequalified`, `unknownDefaultRequalified`, `restrictionDisclosureRequalified`, `endUserExceptionRequalified`, `publisherResponsibilityRequalified`, `i033GrantRequalified`, `paidApiCalled`, `jobArchivalInvented`, `quoteApplyStarted`, `secretStoreInvented`, `packingRuntimeInvented`, `billingRuntimeInvented`, `commercialUseContextInvented`, `storeTermsRuntimeInvented`, `storeReleaseClaimed`, and `affiliateRevenueAggregated` stay false.
+
+`tools/spikes/local_noncommercial/README.md` points at the Dart admission; `run_probe.py` and `run_qualification.py` are not opened. Existing Increment 4.17 and Increment 4.13 suites are not rewritten. Actual commercial use is not evaluated.
+
+## Consequences
+
+The s1b locality-is-not-noncommercial bound is officialized at this admission. I-013 remainingAcceptance job-archival and packing labels stay listed, so I-013 stays partial and is not marked complete. 87-task counts stay 0 complete / 62 partial / 12 planned / 13 blocked. T-4 and the overall program stay not done.
+
+## Evidence
+
+`docs/implementation/evidence/i013-local-noncommercial/`.
+
+## Follow-up
+
+The next increment should pick a still-doable leftover that is not already officialized and does not invent a deferred runtime. Do not re-qualify this local-noncommercial admission, Increment 4.17 SharedObligationAdmission, Increment 4.13 `FREE_ACQUISITION_NOT_AUTOMATICALLY_NONCOMMERCIAL`, Increment 4.21, Increment 4.20, Increment 4.11, Increment 3.35, Increment 4.18, Increment 4.14, Increment 4.19, Increment 4.15, Increment 4.16, or I-033 「不代表许可grant」. Do not officialize “Kokoro权重Apache不覆盖eSpeak GPL”, “OpenVoice可商用不使串接F5预训练变成可商用”, “§2(d)输出可商业使用不等于商业运行权重获准”, “量化不绕过”, “最终用户例外不解除发行方义务”, “用户主动下载不自动免除发行方责任”, “可信AppProfile商业角色不可被LLM/外部Skill/‘个人模式’降级”, “不因有API就推断获得自托管权利”, or “不伪造grant” again. First-check s1b “CosyVoice3不自动继承2的证据” against Increment 3.35 `MODEL_NAME_NOT_HASH`. Do not invent a paid API, a secret-store, a billing runtime, a packing runtime, a store-terms runtime, a revenue-aggregation runtime, a training runtime, or a `CommercialUseContext` evaluator. Do not return to the exhausted I-013 packing / session / omitted-history cluster. Do not invent I-013 job archival. Do not start quote/apply or paid APIs. Do not claim store-release acceptance.

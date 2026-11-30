@@ -1,0 +1,4 @@
+00:00 +0: loading packages/studio_local_noncommercial_probe/test/license/s1b_local_noncommercial_test.dart
+00:00 +0: packages/studio_local_noncommercial_probe/test/license/s1b_local_noncommercial_test.dart: a local or on-device run is not automatically non-commercial
+00:00 +1: packages/studio_local_noncommercial_probe/test/license/s1b_local_noncommercial_test.dart: SharedObligationAdmission, FREE_ACQUISITION_NOT_AUTOMATICALLY_NONCOMMERCIAL, and paid APIs stay closed
+00:00 +2: All tests passed!

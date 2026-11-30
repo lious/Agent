@@ -1,0 +1,18 @@
+{
+  "increment": "4.22",
+  "base": "4bc500cc743c1026d198b3564cc9603ab76e1970",
+  "implementationSliceLanded": true,
+  "admissionOnly": true,
+  "i013MarkedComplete": false,
+  "kokoroEspeakOfficialized": false,
+  "freeAcquisitionOfficialized": false,
+  "commercialUseContextInvented": false,
+  "paidApiCalled": false,
+  "userVersion": 9,
+  "inversePatchKind": "restoreSnapshot",
+  "unchangedSha256": {
+    "packages/studio_shared_obligation_probe/lib/shared_obligation_admission.dart": "97d10718fe941f9708f86d9be70d24a5e2a18432bf2ceb32146d9594a57ebb0f",
+    "packages/studio_subject_classification_probe/lib/subject_classification_admission.dart": "27eb43222c6d52bc5f37fbb0145e152f201914b1716c017408f51148f14de03a",
+    "packages/studio_chain_implication_probe/lib/chain_implication_admission.dart": "0d26f473e6ddca1a2beaf81d3c9b045e404c113ccb5a63ef64acb29deebd0606"
+  }
+}

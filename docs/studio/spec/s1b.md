@@ -27,6 +27,8 @@ E/C/B/U是许可事实：原则允许/附条件/当前许可不涵盖/证据不�
 
 [I-013 chain implication DEV API v1](s1b-chain-implication-v1.md) officializes the already-planned s1b leftover 「OpenVoice可商用不使串接F5预训练变成可商用」: one component being commercializable does not make a chained or composed component, or the pipeline, commercializable. Increment 4.21 is a DEV-PURE admission slice: it does not officialize Increment 4.17 `SharedObligationAdmission` (per-component rights verification and retained license/NOTICE/modification/attribution/AUP), does not invent a generation runtime or a `CommercialUseContext` evaluator, and does not re-qualify Increment 4.20 PersonalRevenueObligationAdmission, Increment 4.11, Increment 3.35, Increment 4.18, Increment 4.14, Increment 4.19, Increment 4.15, Increment 4.16, Increment 4.13, or I-033 「不代表许可grant」.
 
+[I-013 local noncommercial DEV API v1](s1b-local-noncommercial-v1.md) officializes the already-planned s1b leftover 「本地不等于非商业」: a local or on-device run is not automatically non-commercial. Increment 4.22 is a DEV-PURE admission slice: it does not officialize 「Kokoro权重Apache不覆盖eSpeak GPL」 (already complete under Increment 4.17 `SharedObligationAdmission`), does not officialize Increment 4.13 `FREE_ACQUISITION_NOT_AUTOMATICALLY_NONCOMMERCIAL`, does not invent a `CommercialUseContext` evaluator, and does not re-qualify Increment 4.21 ChainImplicationAdmission, Increment 4.20, Increment 4.11, Increment 3.35, Increment 4.18, Increment 4.14, Increment 4.19, Increment 4.15, Increment 4.16, or I-033 「不代表许可grant」.
+
 | 原文证据 | 适用边界与官方链接 |
 | --- | --- |
 | Wan：license: apache-2.0 | https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B ；https://huggingface.co/Wan-AI/Wan2.2-I2V-A14B ；https://huggingface.co/Wan-AI/Wan2.2-T2V-A14B ；不覆盖任意第三方merge。 |
