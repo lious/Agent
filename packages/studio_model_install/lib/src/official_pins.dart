@@ -851,12 +851,365 @@ final officialQwen317bPin = OfficialModelPackPin(
   ),
 );
 
+/// Official ACE-Step/Ace-Step1.5 main snapshot for the plan-grounded
+/// acestep-1.5@1.0.0 pack (s8d / s6b R12 / V-016). Official Hugging
+/// Face card ACE-Step/Ace-Step1.5, observed 2026-12-01 (Asia/Shanghai)
+/// at official revision 19671f406d603126926c1b7e2adc169acbcade22, is
+/// the official main download in the ACE-Step 1.5 INSTALL guide and
+/// bundles acestep-v15-turbo, acestep-5Hz-lm-1.7B, the official VAE,
+/// and Qwen3-Embedding-0.6B. This is the planned turbo+LM combination,
+/// not the official promotional speed as an SLA, and not ACE-Step 1.5
+/// XL / base / sft or the separate 0.6B / 4B LM cards. The live card
+/// URL ACE-Step/Ace-Step1.5 currently redirects to the same official
+/// snapshot under ACE-Music/Ace-Step1.5; both are ungated. Official
+/// file sizes and LFS sha256 oids were taken from the official tree at
+/// that revision and independently confirmed: small files by
+/// downloading the official resolve URL, LFS payloads by official
+/// `oid sha256` plus `Content-Length` from a HEAD of each official
+/// resolve URL, then independently re-measured after install.
+/// Hugging Face Xet CDN ETags are xet hashes, not the payload sha256;
+/// production verify uses the official LFS / content sha256 of each
+/// file. The pack-level digest is the catalog sha256 of official
+/// `path size sha256` lines, derived only from those official file
+/// digests. It is not a Studio publisher signature. Official project
+/// LICENSE on ACE-Music/ACE-Step-1.5 is MIT; the official weights
+/// snapshot itself has no LICENSE file (HTTP 404). Commercial-grant
+/// evidence stays unknown with allow_with_warning. No Studio
+/// commercial grant is recorded. Qwen3-Embedding-0.6B files on this
+/// official card are part of this pack and are not a separate Studio
+/// pack id and not qwen3-1.7b@1.0.0. Official Python modeling files
+/// are stored and not executed. silence_latent.pt is digest-verified
+/// and is not unpickled. Untrusted payloadKind pickle / yaml-new /
+/// eval-script remain refused. This increment does not invent an
+/// RNNoise pack id, a SCUNet Studio pack id, or CosyVoice3 /
+/// OpenVoiceV2 pack ids. This pack pin is not an ACE-Step Linux
+/// runtime and not a V-016 inference probe.
+final officialAcestep15Pin = OfficialModelPackPin(
+  packId: packAcestep15,
+  version: '1.0.0',
+  payloadUrl: Uri.parse('https://huggingface.co/ACE-Step/Ace-Step1.5'),
+  filename: 'Ace-Step1.5',
+  sizeBytes: 10092102593,
+  digestSha256:
+      '9be55a72fba19f6d1e9287aaf3ca8f2efa14da0a14a7ebab3c7dc9ea396f2d7a',
+  payloadKind: 'official-snapshot',
+  sourceRevisionNote:
+      'Official ACE-Step/Ace-Step1.5 main snapshot at Hugging Face '
+      'commit 19671f406d603126926c1b7e2adc169acbcade22, which was current '
+      'main on 2026-12-01 (Asia/Shanghai) and last modified 2026-02-03. '
+      'The official INSTALL main download is this card: vae, '
+      'Qwen3-Embedding-0.6B, acestep-v15-turbo, and acestep-5Hz-lm-1.7B. '
+      'This is the planned V-016 turbo+LM combination. Official ACE-Step '
+      '1.5 base, sft, XL, and the separate 0.6B / 4B LM cards are not '
+      'this pack and do not get new invented Studio pack ids here. The '
+      's6b URL ACE-Step/Ace-Step1.5 redirects to the same official '
+      'ACE-Music/Ace-Step1.5 snapshot and is ungated. Size 10092102593. '
+      'Official project LICENSE on ACE-Music/ACE-Step-1.5 is MIT; the '
+      'weights snapshot has no LICENSE file. Commercial-grant evidence '
+      'stays unknown with allow_with_warning. No Studio commercial grant '
+      'is recorded. Install verifies each official upstream file digest '
+      'and does not unpickle or execute official modeling Python. This '
+      'is not an ACE-Step inference runtime and does not invent listening '
+      'scores, official promotional speed as an SLA, or a V-016 pass. This increment does not invent an RNNoise pack id, a SCUNet Studio pack id, or CosyVoice3 / OpenVoiceV2 pack ids.',
+  licenseEvidence: ModelLicenseEvidence(
+    status: 'unknown',
+    licenseId: 'mit',
+    termsSha256:
+        '05a6bce42a62636d2cfb24139cc008b6b899754e244175814bb5dd2f4a485357',
+    evidenceUrl:
+        'https://raw.githubusercontent.com/ACE-Music/ACE-Step-1.5/'
+        '910a4dd82aa663925451d0b161a32d21d92ac297/LICENSE',
+  ),
+  snapshotArtifacts: [
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/.gitattributes',
+      ),
+      relativePath: '.gitattributes',
+      sizeBytes: 1740,
+      digestSha256:
+          '0a013ab5b4ca453b13b3a7b68978a2d5364eb956d2bac03d4e63225f274a6d68',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/Qwen3-Embedding-0.6B/added_tokens.json',
+      ),
+      relativePath: 'Qwen3-Embedding-0.6B/added_tokens.json',
+      sizeBytes: 707,
+      digestSha256:
+          'c0284b582e14987fbd3d5a2cb2bd139084371ed9acbae488829a1c900833c680',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/Qwen3-Embedding-0.6B/chat_template.jinja',
+      ),
+      relativePath: 'Qwen3-Embedding-0.6B/chat_template.jinja',
+      sizeBytes: 4116,
+      digestSha256:
+          '87a2728cb8dc9fe424d624542f6060ec05a1d285ebbec578bb078900e33396b5',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/Qwen3-Embedding-0.6B/config.json',
+      ),
+      relativePath: 'Qwen3-Embedding-0.6B/config.json',
+      sizeBytes: 1359,
+      digestSha256:
+          'bb23c1607cfe059a58d8f0196cf1cebb52082b1056b8e358a579da80a5759420',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/Qwen3-Embedding-0.6B/merges.txt',
+      ),
+      relativePath: 'Qwen3-Embedding-0.6B/merges.txt',
+      sizeBytes: 1671853,
+      digestSha256:
+          '8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/Qwen3-Embedding-0.6B/model.safetensors',
+      ),
+      relativePath: 'Qwen3-Embedding-0.6B/model.safetensors',
+      sizeBytes: 1191586416,
+      digestSha256:
+          '0437e45c94563b09e13cb7a64478fc406947a93cb34a7e05870fc8dcd48e23fd',
+      payloadKind: 'safetensors',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/Qwen3-Embedding-0.6B/special_tokens_map.json',
+      ),
+      relativePath: 'Qwen3-Embedding-0.6B/special_tokens_map.json',
+      sizeBytes: 613,
+      digestSha256:
+          '76862e765266b85aa9459767e33cbaf13970f327a0e88d1c65846c2ddd3a1ecd',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/Qwen3-Embedding-0.6B/tokenizer.json',
+      ),
+      relativePath: 'Qwen3-Embedding-0.6B/tokenizer.json',
+      sizeBytes: 11423705,
+      digestSha256:
+          'def76fb086971c7867b829c23a26261e38d9d74e02139253b38aeb9df8b4b50a',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/Qwen3-Embedding-0.6B/tokenizer_config.json',
+      ),
+      relativePath: 'Qwen3-Embedding-0.6B/tokenizer_config.json',
+      sizeBytes: 5404,
+      digestSha256:
+          '443bfa629eb16387a12edbf92a76f6a6f10b2af3b53d87ba1550adfcf45f7fa0',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/Qwen3-Embedding-0.6B/vocab.json',
+      ),
+      relativePath: 'Qwen3-Embedding-0.6B/vocab.json',
+      sizeBytes: 2776833,
+      digestSha256:
+          'ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/README.md',
+      ),
+      relativePath: 'README.md',
+      sizeBytes: 5496,
+      digestSha256:
+          '69d69b89e313706b93b420b13aa6232259b207a1cd19b0b70358d166e8e451a0',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/acestep-5Hz-lm-1.7B/added_tokens.json',
+      ),
+      relativePath: 'acestep-5Hz-lm-1.7B/added_tokens.json',
+      sizeBytes: 2217787,
+      digestSha256:
+          'db08b66a515fb5d6acca0b3492d25bb44e0deda6241fc1113ac0679d40558c48',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/acestep-5Hz-lm-1.7B/chat_template.jinja',
+      ),
+      relativePath: 'acestep-5Hz-lm-1.7B/chat_template.jinja',
+      sizeBytes: 4168,
+      digestSha256:
+          'a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/acestep-5Hz-lm-1.7B/config.json',
+      ),
+      relativePath: 'acestep-5Hz-lm-1.7B/config.json',
+      sizeBytes: 1385,
+      digestSha256:
+          '73515ca4bfd86a5b56f28bf680311d1911e159c85d7f7ceb2188e310007c9010',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/acestep-5Hz-lm-1.7B/merges.txt',
+      ),
+      relativePath: 'acestep-5Hz-lm-1.7B/merges.txt',
+      sizeBytes: 1671853,
+      digestSha256:
+          '8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/acestep-5Hz-lm-1.7B/model.safetensors',
+      ),
+      relativePath: 'acestep-5Hz-lm-1.7B/model.safetensors',
+      sizeBytes: 3708521528,
+      digestSha256:
+          'f161689da73e5ecefa28ff780d51c2d92a00f056d021d7933c779ed5c6cd7db8',
+      payloadKind: 'safetensors',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/acestep-5Hz-lm-1.7B/special_tokens_map.json',
+      ),
+      relativePath: 'acestep-5Hz-lm-1.7B/special_tokens_map.json',
+      sizeBytes: 1824199,
+      digestSha256:
+          '76e233bfc357b0b03d7b6e6ba8e799244f358552575a7cdadb78d3d19106b298',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/acestep-5Hz-lm-1.7B/tokenizer.json',
+      ),
+      relativePath: 'acestep-5Hz-lm-1.7B/tokenizer.json',
+      sizeBytes: 24321939,
+      digestSha256:
+          '35af56c3f5cb3ea2cc578aa28a8937770981d504f183ac5c8c38baf4bbd4af4d',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/acestep-5Hz-lm-1.7B/tokenizer_config.json',
+      ),
+      relativePath: 'acestep-5Hz-lm-1.7B/tokenizer_config.json',
+      sizeBytes: 14072925,
+      digestSha256:
+          '6cd70cdd89425971794f5235562edcc608b0629a6c4686ae51a8b8c8b8ba5e95',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/acestep-5Hz-lm-1.7B/vocab.json',
+      ),
+      relativePath: 'acestep-5Hz-lm-1.7B/vocab.json',
+      sizeBytes: 2776833,
+      digestSha256:
+          'ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/acestep-v15-turbo/config.json',
+      ),
+      relativePath: 'acestep-v15-turbo/config.json',
+      sizeBytes: 1968,
+      digestSha256:
+          '74745ff704ea49164c3d2d1c99fc0670f3fc635a869f0aec2d1311e6a52d400a',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/acestep-v15-turbo/configuration_acestep_v15.py',
+      ),
+      relativePath: 'acestep-v15-turbo/configuration_acestep_v15.py',
+      sizeBytes: 13130,
+      digestSha256:
+          'b89870c5c7a7ce060eb0bcdbb5ffc86b0b1a324ca325a26be552ea1b42496dc5',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/acestep-v15-turbo/model.safetensors',
+      ),
+      relativePath: 'acestep-v15-turbo/model.safetensors',
+      sizeBytes: 4787825604,
+      digestSha256:
+          '3f6e0797fad420a39bd33979eb6e840e30989e34a3794e843d23b60ec6e422d7',
+      payloadKind: 'safetensors',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/acestep-v15-turbo/modeling_acestep_v15_turbo.py',
+      ),
+      relativePath: 'acestep-v15-turbo/modeling_acestep_v15_turbo.py',
+      sizeBytes: 96036,
+      digestSha256:
+          'c1ab0dd547124fee7ada449b2b86eae8201dc7d15889932643bbb67e3c982444',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/acestep-v15-turbo/silence_latent.pt',
+      ),
+      relativePath: 'acestep-v15-turbo/silence_latent.pt',
+      sizeBytes: 3841215,
+      digestSha256:
+          'a778e9dd942f5e8b2c09c55370782d318834432b03dabbcdf70e6ed49ad6358b',
+      payloadKind: 'torch-pth',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/config.json',
+      ),
+      relativePath: 'config.json',
+      sizeBytes: 1968,
+      digestSha256:
+          '74745ff704ea49164c3d2d1c99fc0670f3fc635a869f0aec2d1311e6a52d400a',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/vae/config.json',
+      ),
+      relativePath: 'vae/config.json',
+      sizeBytes: 425,
+      digestSha256:
+          '14e019904df567f26df750317a70e2bd08f9f8f3c40ff4a24c97d1cd3f20ccd2',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/vae/diffusion_pytorch_model.safetensors',
+      ),
+      relativePath: 'vae/diffusion_pytorch_model.safetensors',
+      sizeBytes: 337431388,
+      digestSha256:
+          'da17edb604c40deaf09e9b24974e590d1ca83a374070e5d0884cfa4bed9a99b0',
+      payloadKind: 'safetensors',
+    ),
+  ],
+);
+
 /// Official pins known in this increment: whisper-base@1.0.0 (4.45),
 /// demucs-htdemucs@1.0.0 (4.48), realesrgan-x4plus@1.0.0 (4.50),
 /// kokoro-82m@1.0.0 (4.52), cosyvoice2-0.5b@1.0.0 (4.54),
 /// mobilesam-vit-t@1.0.0 (4.56), sam2.1-hiera-tiny@1.0.0 (4.58),
-/// birefnet-general@1.0.0 (4.60), lama-big@1.0.0 (4.62), and
-/// qwen3-1.7b@1.0.0 (4.64).
+/// birefnet-general@1.0.0 (4.60), lama-big@1.0.0 (4.62),
+/// qwen3-1.7b@1.0.0 (4.64), and acestep-1.5@1.0.0 (4.66).
 final officialStudioPackPins = Map<String, OfficialModelPackPin>.unmodifiable({
   packWhisperBase: officialWhisperBasePin,
   packDemucsHtdemucs: officialDemucsHtdemucsPin,
@@ -868,4 +1221,5 @@ final officialStudioPackPins = Map<String, OfficialModelPackPin>.unmodifiable({
   packBirefnetGeneral: officialBirefnetGeneralPin,
   packLamaBig: officialLamaBigPin,
   packQwen317b: officialQwen317bPin,
+  packAcestep15: officialAcestep15Pin,
 });

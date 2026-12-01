@@ -1,0 +1,239 @@
+{
+  "packId": "acestep-1.5@1.0.0",
+  "version": "1.0.0",
+  "payloadUrl": "https://huggingface.co/ACE-Step/Ace-Step1.5",
+  "filename": "Ace-Step1.5",
+  "sizeBytes": 10092102593,
+  "digestSha256": "9be55a72fba19f6d1e9287aaf3ca8f2efa14da0a14a7ebab3c7dc9ea396f2d7a",
+  "payloadKind": "official-snapshot",
+  "verifyKind": "upstreamDigest",
+  "fileCount": 28,
+  "files": [
+    {
+      "relativePath": ".gitattributes",
+      "payloadUrl": "https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/.gitattributes",
+      "sizeBytes": 1740,
+      "digestSha256": "0a013ab5b4ca453b13b3a7b68978a2d5364eb956d2bac03d4e63225f274a6d68",
+      "payloadKind": "opaque"
+    },
+    {
+      "relativePath": "Qwen3-Embedding-0.6B/added_tokens.json",
+      "payloadUrl": "https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/Qwen3-Embedding-0.6B/added_tokens.json",
+      "sizeBytes": 707,
+      "digestSha256": "c0284b582e14987fbd3d5a2cb2bd139084371ed9acbae488829a1c900833c680",
+      "payloadKind": "opaque"
+    },
+    {
+      "relativePath": "Qwen3-Embedding-0.6B/chat_template.jinja",
+      "payloadUrl": "https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/Qwen3-Embedding-0.6B/chat_template.jinja",
+      "sizeBytes": 4116,
+      "digestSha256": "87a2728cb8dc9fe424d624542f6060ec05a1d285ebbec578bb078900e33396b5",
+      "payloadKind": "opaque"
+    },
+    {
+      "relativePath": "Qwen3-Embedding-0.6B/config.json",
+      "payloadUrl": "https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/Qwen3-Embedding-0.6B/config.json",
+      "sizeBytes": 1359,
+      "digestSha256": "bb23c1607cfe059a58d8f0196cf1cebb52082b1056b8e358a579da80a5759420",
+      "payloadKind": "opaque"
+    },
+    {
+      "relativePath": "Qwen3-Embedding-0.6B/merges.txt",
+      "payloadUrl": "https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/Qwen3-Embedding-0.6B/merges.txt",
+      "sizeBytes": 1671853,
+      "digestSha256": "8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5",
+      "payloadKind": "opaque"
+    },
+    {
+      "relativePath": "Qwen3-Embedding-0.6B/model.safetensors",
+      "payloadUrl": "https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/Qwen3-Embedding-0.6B/model.safetensors",
+      "sizeBytes": 1191586416,
+      "digestSha256": "0437e45c94563b09e13cb7a64478fc406947a93cb34a7e05870fc8dcd48e23fd",
+      "payloadKind": "safetensors"
+    },
+    {
+      "relativePath": "Qwen3-Embedding-0.6B/special_tokens_map.json",
+      "payloadUrl": "https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/Qwen3-Embedding-0.6B/special_tokens_map.json",
+      "sizeBytes": 613,
+      "digestSha256": "76862e765266b85aa9459767e33cbaf13970f327a0e88d1c65846c2ddd3a1ecd",
+      "payloadKind": "opaque"
+    },
+    {
+      "relativePath": "Qwen3-Embedding-0.6B/tokenizer.json",
+      "payloadUrl": "https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/Qwen3-Embedding-0.6B/tokenizer.json",
+      "sizeBytes": 11423705,
+      "digestSha256": "def76fb086971c7867b829c23a26261e38d9d74e02139253b38aeb9df8b4b50a",
+      "payloadKind": "opaque"
+    },
+    {
+      "relativePath": "Qwen3-Embedding-0.6B/tokenizer_config.json",
+      "payloadUrl": "https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/Qwen3-Embedding-0.6B/tokenizer_config.json",
+      "sizeBytes": 5404,
+      "digestSha256": "443bfa629eb16387a12edbf92a76f6a6f10b2af3b53d87ba1550adfcf45f7fa0",
+      "payloadKind": "opaque"
+    },
+    {
+      "relativePath": "Qwen3-Embedding-0.6B/vocab.json",
+      "payloadUrl": "https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/Qwen3-Embedding-0.6B/vocab.json",
+      "sizeBytes": 2776833,
+      "digestSha256": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910",
+      "payloadKind": "opaque"
+    },
+    {
+      "relativePath": "README.md",
+      "payloadUrl": "https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/README.md",
+      "sizeBytes": 5496,
+      "digestSha256": "69d69b89e313706b93b420b13aa6232259b207a1cd19b0b70358d166e8e451a0",
+      "payloadKind": "opaque"
+    },
+    {
+      "relativePath": "acestep-5Hz-lm-1.7B/added_tokens.json",
+      "payloadUrl": "https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/acestep-5Hz-lm-1.7B/added_tokens.json",
+      "sizeBytes": 2217787,
+      "digestSha256": "db08b66a515fb5d6acca0b3492d25bb44e0deda6241fc1113ac0679d40558c48",
+      "payloadKind": "opaque"
+    },
+    {
+      "relativePath": "acestep-5Hz-lm-1.7B/chat_template.jinja",
+      "payloadUrl": "https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/acestep-5Hz-lm-1.7B/chat_template.jinja",
+      "sizeBytes": 4168,
+      "digestSha256": "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8",
+      "payloadKind": "opaque"
+    },
+    {
+      "relativePath": "acestep-5Hz-lm-1.7B/config.json",
+      "payloadUrl": "https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/acestep-5Hz-lm-1.7B/config.json",
+      "sizeBytes": 1385,
+      "digestSha256": "73515ca4bfd86a5b56f28bf680311d1911e159c85d7f7ceb2188e310007c9010",
+      "payloadKind": "opaque"
+    },
+    {
+      "relativePath": "acestep-5Hz-lm-1.7B/merges.txt",
+      "payloadUrl": "https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/acestep-5Hz-lm-1.7B/merges.txt",
+      "sizeBytes": 1671853,
+      "digestSha256": "8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5",
+      "payloadKind": "opaque"
+    },
+    {
+      "relativePath": "acestep-5Hz-lm-1.7B/model.safetensors",
+      "payloadUrl": "https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/acestep-5Hz-lm-1.7B/model.safetensors",
+      "sizeBytes": 3708521528,
+      "digestSha256": "f161689da73e5ecefa28ff780d51c2d92a00f056d021d7933c779ed5c6cd7db8",
+      "payloadKind": "safetensors"
+    },
+    {
+      "relativePath": "acestep-5Hz-lm-1.7B/special_tokens_map.json",
+      "payloadUrl": "https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/acestep-5Hz-lm-1.7B/special_tokens_map.json",
+      "sizeBytes": 1824199,
+      "digestSha256": "76e233bfc357b0b03d7b6e6ba8e799244f358552575a7cdadb78d3d19106b298",
+      "payloadKind": "opaque"
+    },
+    {
+      "relativePath": "acestep-5Hz-lm-1.7B/tokenizer.json",
+      "payloadUrl": "https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/acestep-5Hz-lm-1.7B/tokenizer.json",
+      "sizeBytes": 24321939,
+      "digestSha256": "35af56c3f5cb3ea2cc578aa28a8937770981d504f183ac5c8c38baf4bbd4af4d",
+      "payloadKind": "opaque"
+    },
+    {
+      "relativePath": "acestep-5Hz-lm-1.7B/tokenizer_config.json",
+      "payloadUrl": "https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/acestep-5Hz-lm-1.7B/tokenizer_config.json",
+      "sizeBytes": 14072925,
+      "digestSha256": "6cd70cdd89425971794f5235562edcc608b0629a6c4686ae51a8b8c8b8ba5e95",
+      "payloadKind": "opaque"
+    },
+    {
+      "relativePath": "acestep-5Hz-lm-1.7B/vocab.json",
+      "payloadUrl": "https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/acestep-5Hz-lm-1.7B/vocab.json",
+      "sizeBytes": 2776833,
+      "digestSha256": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910",
+      "payloadKind": "opaque"
+    },
+    {
+      "relativePath": "acestep-v15-turbo/config.json",
+      "payloadUrl": "https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/acestep-v15-turbo/config.json",
+      "sizeBytes": 1968,
+      "digestSha256": "74745ff704ea49164c3d2d1c99fc0670f3fc635a869f0aec2d1311e6a52d400a",
+      "payloadKind": "opaque"
+    },
+    {
+      "relativePath": "acestep-v15-turbo/configuration_acestep_v15.py",
+      "payloadUrl": "https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/acestep-v15-turbo/configuration_acestep_v15.py",
+      "sizeBytes": 13130,
+      "digestSha256": "b89870c5c7a7ce060eb0bcdbb5ffc86b0b1a324ca325a26be552ea1b42496dc5",
+      "payloadKind": "opaque"
+    },
+    {
+      "relativePath": "acestep-v15-turbo/model.safetensors",
+      "payloadUrl": "https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/acestep-v15-turbo/model.safetensors",
+      "sizeBytes": 4787825604,
+      "digestSha256": "3f6e0797fad420a39bd33979eb6e840e30989e34a3794e843d23b60ec6e422d7",
+      "payloadKind": "safetensors"
+    },
+    {
+      "relativePath": "acestep-v15-turbo/modeling_acestep_v15_turbo.py",
+      "payloadUrl": "https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/acestep-v15-turbo/modeling_acestep_v15_turbo.py",
+      "sizeBytes": 96036,
+      "digestSha256": "c1ab0dd547124fee7ada449b2b86eae8201dc7d15889932643bbb67e3c982444",
+      "payloadKind": "opaque"
+    },
+    {
+      "relativePath": "acestep-v15-turbo/silence_latent.pt",
+      "payloadUrl": "https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/acestep-v15-turbo/silence_latent.pt",
+      "sizeBytes": 3841215,
+      "digestSha256": "a778e9dd942f5e8b2c09c55370782d318834432b03dabbcdf70e6ed49ad6358b",
+      "payloadKind": "torch-pth"
+    },
+    {
+      "relativePath": "config.json",
+      "payloadUrl": "https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/config.json",
+      "sizeBytes": 1968,
+      "digestSha256": "74745ff704ea49164c3d2d1c99fc0670f3fc635a869f0aec2d1311e6a52d400a",
+      "payloadKind": "opaque"
+    },
+    {
+      "relativePath": "vae/config.json",
+      "payloadUrl": "https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/vae/config.json",
+      "sizeBytes": 425,
+      "digestSha256": "14e019904df567f26df750317a70e2bd08f9f8f3c40ff4a24c97d1cd3f20ccd2",
+      "payloadKind": "opaque"
+    },
+    {
+      "relativePath": "vae/diffusion_pytorch_model.safetensors",
+      "payloadUrl": "https://huggingface.co/ACE-Step/Ace-Step1.5/resolve/19671f406d603126926c1b7e2adc169acbcade22/vae/diffusion_pytorch_model.safetensors",
+      "sizeBytes": 337431388,
+      "digestSha256": "da17edb604c40deaf09e9b24974e590d1ca83a374070e5d0884cfa4bed9a99b0",
+      "payloadKind": "safetensors"
+    }
+  ],
+  "sourceRevision": {
+    "project": "ACE-Step/Ace-Step1.5",
+    "resolvedProject": "ACE-Music/Ace-Step1.5",
+    "codeRepo": "ACE-Music/ACE-Step-1.5",
+    "codeRepoAlias": "ace-step/ACE-Step-1.5",
+    "sha": "19671f406d603126926c1b7e2adc169acbcade22",
+    "modelName": "Ace-Step1.5",
+    "officialMainSnapshot": true,
+    "includesTurboDit": true,
+    "includesLm17B": true,
+    "includesVae": true,
+    "includesQwen3Embedding06B": true,
+    "baseSftXlNotThisPack": true,
+    "lm06BAnd4BNotThisPack": true,
+    "weightsSnapshotLicenseFileMissing": true,
+    "gated": false
+  },
+  "license": {
+    "status": "unknown",
+    "grantRef": null,
+    "warnings": [
+      "LICENSE_EVIDENCE_MISSING"
+    ],
+    "project": {
+      "licenseId": "mit",
+      "evidenceUrl": "https://raw.githubusercontent.com/ACE-Music/ACE-Step-1.5/910a4dd82aa663925451d0b161a32d21d92ac297/LICENSE",
+      "termsSha256": "05a6bce42a62636d2cfb24139cc008b6b899754e244175814bb5dd2f4a485357",
+      "note": "Official ACE-Music/ACE-Step-1.5 MIT LICENSE, last changed at 910a4dd82aa663925451d0b161a32d21d92ac297 and unchanged at main ca1e85fe9430179831e6bc6be790c332190a3866 observed 2026-12-01 (Asia/Shanghai). The official weights snapshot ACE-Step/Ace-Step1.5 at 19671f406d603126926c1b7e2adc169acbcade22 has no LICENSE file (HTTP 404). Model card metadata records license=mit. No Studio commercial grant is recorded."
+    }
+  }
+}

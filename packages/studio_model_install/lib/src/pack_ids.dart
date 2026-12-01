@@ -44,3 +44,6 @@ const packOpenvoiceV2 = 'openvoice-v2@1.0.0';
 
 /// s10 Qwen3-1.7B. Increment 3.80 binds EditAgentSession.proposeEditCommands.
 const packQwen317b = 'qwen3-1.7b@1.0.0';
+
+/// s8d / s6b / V-016 ACE-Step 1.5 official main snapshot (turbo + LM 1.7B).
+const packAcestep15 = 'acestep-1.5@1.0.0';
