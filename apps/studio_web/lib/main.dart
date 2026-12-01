@@ -1,4 +1,5 @@
 import 'package:studio_editor_ui/project_inspector.dart';
+import 'package:studio_editor_ui/model_pack_manager.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -272,6 +273,7 @@ class _WebStudioState extends State<WebStudioApp> {
               'Browser IndexedDB metadata/caption editing only. No media renderer, model or paid service. Peer networking requires separate explicit WebRTC pairing below. Browser storage can be evicted: export JSON; this is not a complete portable media archive.',
             ),
             const ProjectInspectorPanel(),
+            const ModelPackManagerPanel(),
             if (_fixture != null) ...[
               Text('Fixture App rebuild: $_fixtureRebuilds'),
               TextButton(

@@ -1,5 +1,6 @@
 import 'resource_preservation_panel.dart';
 import 'project_inspector.dart';
+import 'model_pack_manager.dart';
 
 import 'package:studio_peer_ui/studio_peer_ui.dart';
 
@@ -2794,6 +2795,7 @@ class _FoundationAppState extends State<FoundationApp>
                     ProjectInspectorPanel(
                       loadSelectedBytes: _readInspectionFile,
                     ),
+                    const ModelPackManagerPanel(),
                     ExpansionTile(
                       key: const Key('caption-panel'),
                       title: const Text('Caption editor'),
