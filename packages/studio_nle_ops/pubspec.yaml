@@ -1,0 +1,22 @@
+{
+  "name": "studio_nle_ops",
+  "version": "0.1.0",
+  "publish_to": "none",
+  "description": "Additive I-005 NLE edit-algebra operations (insert, overwrite, three-point, lift/extract, constant-rate stretch, batch). This is a code-layer package, not an I-005 completion, and it does not invent TrimPlanner or PlanGraph or start I-004 attach.",
+  "environment": {
+    "sdk": "^3.14.0"
+  },
+  "resolution": "workspace",
+  "dependencies": {
+    "studio_contracts": {
+      "path": "../studio_contracts"
+    },
+    "studio_document": {
+      "path": "../studio_document"
+    }
+  },
+  "dev_dependencies": {
+    "test": "^1.26.3",
+    "lints": "^6.0.0"
+  }
+}

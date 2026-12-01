@@ -1,0 +1,17 @@
+{
+  "increment": "4.88",
+  "base": "32f66f53bf2066ebcf83baa4532124da7b8005d7",
+  "adr": "0371",
+  "tasks": [
+    "I-005"
+  ],
+  "dartIoImportedByWebSafeBarrel": false,
+  "sqliteUserVersion": 9,
+  "i005Claimed": false,
+  "i004AttachOpened": false,
+  "i007Claimed": false,
+  "trimPlannerInvented": false,
+  "planGraphInvented": false,
+  "remainingAcceptanceSha256": "020aac0478a449aee3edbd844c804b66ed04b5590dda87e711a957bd47295177",
+  "frozenI005CoreUntouched": true
+}
