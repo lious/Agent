@@ -2,6 +2,7 @@ import 'package:studio_editor_ui/project_inspector.dart';
 import 'package:studio_editor_ui/model_pack_manager.dart';
 import 'package:studio_editor_ui/ai_workbench_actions.dart';
 import 'package:studio_editor_ui/ai_project_writeback.dart';
+import 'package:studio_editor_ui/model_pack_transfer.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -104,6 +105,7 @@ class _WebStudioState extends State<WebStudioApp> {
   String _fixtureLifecycle = 'none';
   late final EditorModelCatalogController _modelCatalog;
   late final EditorAiActionController _aiActions;
+  late final EditorModelPackTransferController _packTransfer;
   EditorAiWritebackController? _writeback;
   BrowserProjectCommandPort? _commands;
   @override
@@ -113,6 +115,10 @@ class _WebStudioState extends State<WebStudioApp> {
     _aiActions = EditorAiActionController(
       catalog: _modelCatalog,
       runner: const LocalRuntimeUnavailableRunner(),
+    );
+    _packTransfer = EditorModelPackTransferController(
+      catalog: _modelCatalog,
+      delegate: const WebModelPackTransferUnavailableDelegate(),
     );
     _fixture = widget.importFixture;
     unawaited(_open());
@@ -286,6 +292,7 @@ class _WebStudioState extends State<WebStudioApp> {
     _writeback?.removeListener(_onWriteback);
     _writeback?.dispose();
     _aiActions.dispose();
+    _packTransfer.dispose();
     _modelCatalog.dispose();
     _importLifetime.invalidateBeforePublication();
     _store?.close();
@@ -309,7 +316,10 @@ class _WebStudioState extends State<WebStudioApp> {
               'Browser IndexedDB metadata/caption editing only. No media renderer, model or paid service. Peer networking requires separate explicit WebRTC pairing below. Browser storage can be evicted: export JSON; this is not a complete portable media archive.',
             ),
             const ProjectInspectorPanel(),
-            ModelPackManagerPanel(controller: _modelCatalog),
+            ModelPackManagerPanel(
+              controller: _modelCatalog,
+              transfer: _packTransfer,
+            ),
             AiWorkbenchActionPanel(
               controller: _aiActions,
               writeback: _writeback,

@@ -1,9 +1,11 @@
 import 'resource_preservation_panel.dart';
 import 'project_inspector.dart';
 import 'model_pack_manager.dart';
+import 'model_pack_transfer.dart';
 import 'ai_workbench_actions.dart';
 import 'ai_project_writeback.dart';
 export 'ai_project_writeback.dart';
+export 'model_pack_transfer.dart';
 
 import 'package:studio_peer_ui/studio_peer_ui.dart';
 
@@ -60,10 +62,12 @@ class FoundationApp extends StatefulWidget {
     required this.workspace,
     this.modelCatalog,
     this.aiActionRunner,
+    this.packTransfer,
   });
   final StudioWorkspace workspace;
   final EditorModelCatalogController? modelCatalog;
   final EditorAiActionRunner? aiActionRunner;
+  final EditorModelPackTransferController? packTransfer;
   @override
   State<FoundationApp> createState() => _FoundationAppState();
 }
@@ -96,7 +100,9 @@ class _FoundationAppState extends State<FoundationApp>
   late final EditorModelCatalogController _modelCatalog;
   late final EditorAiActionController _aiActions;
   late final EditorAiWritebackController _writeback;
+  late final EditorModelPackTransferController _packTransfer;
   late final bool _ownedModelCatalog;
+  late final bool _ownedPackTransfer;
 
   Future<List<int>> _readInspectionFile() async {
     final file = LocalFileGrant.fromUserSelection(File(_inspectionPath.text))
@@ -375,6 +381,12 @@ class _FoundationAppState extends State<FoundationApp>
     _writeback = EditorAiWritebackController(
       port: WorkspaceProjectCommandPort(widget.workspace),
     );
+    _ownedPackTransfer = widget.packTransfer == null;
+    _packTransfer = widget.packTransfer ??
+        EditorModelPackTransferController(
+          catalog: _modelCatalog,
+          delegate: const WebModelPackTransferUnavailableDelegate(),
+        );
     _project = widget.workspace.openDemo();
     _title = TextEditingController(text: _project.title);
     _masterGain.text = '${_project.toJson()['audioBuses'][0]['gainDb']}';
@@ -645,6 +657,7 @@ class _FoundationAppState extends State<FoundationApp>
   void dispose() {
     _writeback.dispose();
     _aiActions.dispose();
+    if (_ownedPackTransfer) _packTransfer.dispose();
     if (_ownedModelCatalog) _modelCatalog.dispose();
     _pasteAt.dispose();
     _invertCommandId.dispose();
@@ -2851,7 +2864,10 @@ class _FoundationAppState extends State<FoundationApp>
                     ProjectInspectorPanel(
                       loadSelectedBytes: _readInspectionFile,
                     ),
-                    ModelPackManagerPanel(controller: _modelCatalog),
+                    ModelPackManagerPanel(
+                      controller: _modelCatalog,
+                      transfer: _packTransfer,
+                    ),
                     AiWorkbenchActionPanel(
                       controller: _aiActions,
                       writeback: _writeback,

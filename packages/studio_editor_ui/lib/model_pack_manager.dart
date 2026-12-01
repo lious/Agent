@@ -7,6 +7,8 @@ library;
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_model_install/studio_model_install_catalog.dart';
 
+import 'model_pack_transfer.dart';
+
 const officialV017RemainingAcceptanceForEditor =
     '4种用途至少3种人评≥3.5/5；44.1k stereo/时长合法100%；无网络、无OOM；无法完整导出则保持实验。';
 
@@ -387,9 +389,14 @@ const _touch = Size(48, 48);
 /// Workbench panel listing official packs, capability preflight, and a
 /// gated Hugging Face token field (`obscureText: true`).
 class ModelPackManagerPanel extends StatefulWidget {
-  const ModelPackManagerPanel({super.key, this.controller});
+  const ModelPackManagerPanel({
+    super.key,
+    this.controller,
+    this.transfer,
+  });
 
   final EditorModelCatalogController? controller;
+  final EditorModelPackTransferController? transfer;
 
   @override
   State<ModelPackManagerPanel> createState() => _ModelPackManagerPanelState();
@@ -406,6 +413,16 @@ class _ModelPackManagerPanelState extends State<ModelPackManagerPanel> {
     _owned = widget.controller == null;
     _controller = widget.controller ?? EditorModelCatalogController();
     _controller.addListener(_onChange);
+    widget.transfer?.addListener(_onChange);
+  }
+
+  @override
+  void didUpdateWidget(covariant ModelPackManagerPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.transfer != widget.transfer) {
+      oldWidget.transfer?.removeListener(_onChange);
+      widget.transfer?.addListener(_onChange);
+    }
   }
 
   void _onChange() {
@@ -414,6 +431,7 @@ class _ModelPackManagerPanelState extends State<ModelPackManagerPanel> {
 
   @override
   void dispose() {
+    widget.transfer?.removeListener(_onChange);
     _controller.removeListener(_onChange);
     if (_owned) _controller.dispose();
     _token.dispose();
@@ -452,18 +470,8 @@ class _ModelPackManagerPanelState extends State<ModelPackManagerPanel> {
           key: const Key('model-pack-manual-edit-available'),
         ),
         const SizedBox(height: 8),
-        for (final pack in catalog.packs)
-          ListTile(
-            key: Key('model-pack-row-${pack.id}'),
-            title: Text(pack.title),
-            subtitle: Text(
-              '${pack.id} · ${pack.status.name}'
-              '${pack.sizeBytes == null ? '' : ' · ${pack.sizeBytes} bytes'}'
-              '${pack.gated ? ' · gated · pinnedDigestsReady=${pack.pinnedDigestsReady}' : ''}'
-              '\n${pack.licenseBanner}',
-            ),
-            isThreeLine: true,
-          ),
+        ..._diskBanner(widget.transfer),
+        for (final pack in catalog.packs) _packRow(pack, widget.transfer),
         const SizedBox(height: 8),
         const Text('Capability preflight'),
         for (final capability in officialEditorAiCapabilities)
@@ -513,6 +521,123 @@ class _ModelPackManagerPanelState extends State<ModelPackManagerPanel> {
             '${catalog.gatedDiagnostics.isEmpty ? '' : ' · ${catalog.gatedDiagnostics}'}',
             key: const Key('gated-error'),
           ),
+      ],
+    );
+  }
+
+  List<Widget> _diskBanner(EditorModelPackTransferController? transfer) {
+    if (transfer == null) return const [];
+    final available = transfer.lastAvailableDiskBytes;
+    final reclaimed = transfer.lastReclaimedBytes;
+    return [
+      Text(
+        'Disk space: '
+        '${available == null ? 'not probed' : '$available bytes available'}'
+        '${reclaimed == null ? '' : ' · reclaimed $reclaimed bytes'}'
+        '${transfer.lastErrorCode == null ? '' : ' · ${transfer.lastErrorCode}'}',
+        key: const Key('model-pack-disk-banner'),
+      ),
+      Text(
+        'Transfer manual editing available: ${transfer.manualEditingAvailable}',
+        key: const Key('model-pack-transfer-manual-edit'),
+      ),
+      const SizedBox(height: 8),
+    ];
+  }
+
+  Widget _packRow(
+    EditorModelPackEntry pack,
+    EditorModelPackTransferController? transfer,
+  ) {
+    final progress = transfer?.progressFor(pack.id);
+    final phase = progress?.phase ?? ModelPackTransferPhase.idle;
+    final active = phase == ModelPackTransferPhase.downloading ||
+        phase == ModelPackTransferPhase.checkingDisk ||
+        phase == ModelPackTransferPhase.verifying;
+    final paused = phase == ModelPackTransferPhase.paused;
+    final installed = pack.status == ModelPackUiStatus.ready ||
+        pack.status == ModelPackUiStatus.installed;
+    return Column(
+      key: Key('model-pack-row-${pack.id}'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ListTile(
+          title: Text(pack.title),
+          subtitle: Text(
+            '${pack.id} · ${pack.status.name}'
+            '${pack.sizeBytes == null ? '' : ' · ${pack.sizeBytes} bytes'}'
+            '${pack.gated ? ' · gated · pinnedDigestsReady=${pack.pinnedDigestsReady}' : ''}'
+            '\n${pack.licenseBanner}',
+          ),
+          isThreeLine: true,
+        ),
+        if (transfer != null)
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton(
+                key: Key('model-pack-install-${pack.id}'),
+                style: OutlinedButton.styleFrom(minimumSize: _touch),
+                onPressed: pack.gated || installed || transfer.isBusy
+                    ? null
+                    : () => transfer.installOrResume(pack.id),
+                child: Text(paused ? 'Resume' : 'Install'),
+              ),
+              OutlinedButton(
+                key: Key('model-pack-resume-${pack.id}'),
+                style: OutlinedButton.styleFrom(minimumSize: _touch),
+                onPressed: pack.gated || !paused || transfer.isBusy
+                    ? null
+                    : () => transfer.installOrResume(pack.id),
+                child: const Text('Resume'),
+              ),
+              OutlinedButton(
+                key: Key('model-pack-pause-${pack.id}'),
+                style: OutlinedButton.styleFrom(minimumSize: _touch),
+                onPressed: active ? transfer.pause : null,
+                child: const Text('Pause'),
+              ),
+              OutlinedButton(
+                key: Key('model-pack-cancel-${pack.id}'),
+                style: OutlinedButton.styleFrom(minimumSize: _touch),
+                onPressed: active ? transfer.cancel : null,
+                child: const Text('Cancel'),
+              ),
+              OutlinedButton(
+                key: Key('model-pack-uninstall-${pack.id}'),
+                style: OutlinedButton.styleFrom(minimumSize: _touch),
+                onPressed: pack.gated || !installed || transfer.isBusy
+                    ? null
+                    : () => transfer.uninstall(pack.id),
+                child: const Text('Uninstall'),
+              ),
+            ],
+          ),
+        if (progress != null &&
+            (active ||
+                paused ||
+                phase == ModelPackTransferPhase.failed ||
+                progress.downloadedBytes > 0 ||
+                progress.errorCode != null)) ...[
+          const SizedBox(height: 4),
+          LinearProgressIndicator(
+            key: Key('model-pack-progress-${pack.id}'),
+            value: progress.fraction,
+            minHeight: 8,
+          ),
+          Text(
+            'Transfer: ${phase.name}'
+            ' · ${progress.downloadedBytes}/${progress.totalBytes}'
+            ' · resumedFrom ${progress.resumedFromBytes}'
+            '${progress.requiredDiskBytes == null ? '' : ' · need ${progress.requiredDiskBytes}'}'
+            '${progress.availableDiskBytes == null ? '' : ' · have ${progress.availableDiskBytes}'}'
+            '${progress.reclaimedBytes == null ? '' : ' · reclaimed ${progress.reclaimedBytes}'}'
+            '${progress.errorCode == null ? '' : ' · ${progress.errorCode}'}'
+            '${progress.message.isEmpty ? '' : ' · ${progress.message}'}',
+            key: Key('model-pack-transfer-status-${pack.id}'),
+          ),
+        ],
       ],
     );
   }

@@ -6,9 +6,11 @@ import 'package:flutter/widgets.dart';
 import 'package:studio_sdk/studio_sdk.dart';
 import 'package:studio_editor_ui/model_pack_manager.dart';
 import 'package:studio_editor_ui/studio_editor_ui.dart';
+import 'package:studio_model_install/studio_model_install.dart';
 
 import 'linux_ai_action_runner.dart';
 import 'linux_gated_download_bridge.dart';
+import 'linux_model_pack_transfer_bridge.dart';
 
 void main(List<String> args) {
   WidgetsFlutterBinding.ensureInitialized();
@@ -35,6 +37,14 @@ void main(List<String> args) {
   );
   hydrateReadyOfficialPacks(modelCatalog);
   final aiActionRunner = LinuxEditorAiActionRunner();
+  final packRoot = Directory(
+    Platform.environment['STUDIO_MODEL_PACK_ROOT'] ??
+        defaultStudioModelPackRoot,
+  );
+  final packTransfer = EditorModelPackTransferController(
+    catalog: modelCatalog,
+    delegate: LinuxModelPackTransferBridge(packRoot: packRoot),
+  );
   runApp(
     const bool.fromEnvironment('STUDIO_SIGNED_IMPORT_PREVIEW')
         ? SkillImportHost(workspace: workspace)
@@ -42,6 +52,7 @@ void main(List<String> args) {
             workspace: workspace,
             modelCatalog: modelCatalog,
             aiActionRunner: aiActionRunner,
+            packTransfer: packTransfer,
           ),
   );
   if (args.contains('--smoke-test')) {
