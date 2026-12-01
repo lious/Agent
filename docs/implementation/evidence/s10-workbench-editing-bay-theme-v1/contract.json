@@ -1,0 +1,18 @@
+{
+  "increment": "4.90",
+  "base": "dbc63c1a6f9bd0e0765568e304fe09db4998c7d1",
+  "adr": "0373",
+  "tasks": ["I-025", "I-055", "I-061"],
+  "dartIoImportedByNewLibraries": false,
+  "sqliteUserVersion": 9,
+  "i025Claimed": false,
+  "i055Claimed": false,
+  "i061Claimed": false,
+  "v026Claimed": false,
+  "foundationAppRewritten": false,
+  "countsUnchanged": "0/62/12/13",
+  "xdCountsUnchanged": "0/8/1/1",
+  "frozenVisualLanguageUntouched": true,
+  "frozenI055SuiteUntouched": true,
+  "licenseCoreUntouched": true
+}

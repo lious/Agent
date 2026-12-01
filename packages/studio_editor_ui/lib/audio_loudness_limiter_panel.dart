@@ -6,6 +6,8 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_audio_dsp/studio_audio_dsp.dart';
+import 'package:studio_editor_ui/workbench_editing_bay_components.dart';
+import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 
 final class EditorLoudnessMeterController extends ChangeNotifier {
   EditorLoudnessMeterController({LoudnessNormalizer? normalizer})
@@ -112,116 +114,126 @@ class AudioLoudnessLimiterPanel extends StatelessWidget {
       builder: (context, _) {
         final reading = controller.lastReading;
         final report = controller.lastReport;
-        return ExpansionTile(
-          key: const Key('audio-loudness-limiter-panel'),
-          title: const Text('Loudness and true-peak limiter'),
-          subtitle: Text(
-            reading == null
-                ? 'No measurement yet · ${controller.preset.label}'
-                : '${reading.display(reading.integratedLufs)} · ${controller.preset.label}',
-          ),
-          children: [
-            const ListTile(
-              key: Key('loudness-dsp-badge'),
-              title: Text('code-layer DSP / V-024 and I-060 remain planned'),
-              subtitle: Text(
-                'This preview uses the same DSP node as export would. The limiter is not on the default export path and is not a V-024 or I-060 pass.',
-              ),
+        return EditingBayTheme.wrap(
+          panel: EditingBayPanelId.audioLoudness,
+          child: ExpansionTile(
+            leading: editingBayPanelLeading(EditingBayPanelId.audioLoudness),
+            key: const Key('audio-loudness-limiter-panel'),
+            title: const Text('Loudness and true-peak limiter'),
+            subtitle: Text(
+              reading == null
+                  ? 'No measurement yet · ${controller.preset.label}'
+                  : '${reading.display(reading.integratedLufs)} · ${controller.preset.label}',
             ),
-            ListTile(
-              key: const Key('loudness-meter-readout'),
-              title: Text(
-                reading == null
-                    ? 'Integrated / Short-term / Momentary: —'
-                    : 'I ${reading.display(reading.integratedLufs)} · '
-                          'S ${reading.display(reading.shortTermLufs)} · '
-                          'M ${reading.display(reading.momentaryLufs)}',
+            children: [
+              EditingBayHonestyFrame(
+                child: ListTile(
+                  key: Key('loudness-dsp-badge'),
+                  title: Text(
+                    'code-layer DSP / V-024 and I-060 remain planned',
+                  ),
+                  subtitle: Text(
+                    'This preview uses the same DSP node as export would. The limiter is not on the default export path and is not a V-024 or I-060 pass.',
+                  ),
+                ),
               ),
-              subtitle: Text(
-                reading == null
-                    ? 'True-peak: — · Gain reduction: —'
-                    : 'True-peak ${reading.display(reading.truePeakDbTp, unit: 'dBTP')} · '
-                          'GR ${controller.maxGainReductionDb.toStringAsFixed(1)} dB · '
-                          'ceiling ${controller.ceilingDbTp.toStringAsFixed(1)} dBTP',
-              ),
-            ),
-            if (report != null)
               ListTile(
-                key: const Key('loudness-normalize-report'),
+                key: const Key('loudness-meter-readout'),
                 title: Text(
-                  report.twoPass
-                      ? 'Two-pass normalizer'
-                      : 'Single-pass preview',
+                  reading == null
+                      ? 'Integrated / Short-term / Momentary: —'
+                      : 'I ${reading.display(reading.integratedLufs)} · '
+                            'S ${reading.display(reading.shortTermLufs)} · '
+                            'M ${reading.display(reading.momentaryLufs)}',
                 ),
                 subtitle: Text(
-                  'target ${report.targetLufs.toStringAsFixed(1)} LUFS · '
-                  'gain ${report.appliedNormalizerGainDb.toStringAsFixed(1)} dB · '
-                  'manual ${report.manualGainDb.toStringAsFixed(1)} dB · '
-                  'reached=${report.targetReached}',
+                  reading == null
+                      ? 'True-peak: — · Gain reduction: —'
+                      : 'True-peak ${reading.display(reading.truePeakDbTp, unit: 'dBTP')} · '
+                            'GR ${controller.maxGainReductionDb.toStringAsFixed(1)} dB · '
+                            'ceiling ${controller.ceilingDbTp.toStringAsFixed(1)} dBTP',
                 ),
               ),
-            if (controller.lastError != null)
-              ListTile(
-                key: const Key('loudness-last-error'),
-                title: Text('${controller.lastError}'),
+              if (report != null)
+                ListTile(
+                  key: const Key('loudness-normalize-report'),
+                  title: Text(
+                    report.twoPass
+                        ? 'Two-pass normalizer'
+                        : 'Single-pass preview',
+                  ),
+                  subtitle: Text(
+                    'target ${report.targetLufs.toStringAsFixed(1)} LUFS · '
+                    'gain ${report.appliedNormalizerGainDb.toStringAsFixed(1)} dB · '
+                    'manual ${report.manualGainDb.toStringAsFixed(1)} dB · '
+                    'reached=${report.targetReached}',
+                  ),
+                ),
+              if (controller.lastError != null)
+                ListTile(
+                  key: const Key('loudness-last-error'),
+                  title: Text('${controller.lastError}'),
+                ),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final preset in LoudnessPreset.catalog)
+                    OutlinedButton(
+                      key: Key('loudness-preset-${preset.id}'),
+                      onPressed: () => controller.selectPreset(preset),
+                      child: Text(
+                        '${preset.targetLufs.toStringAsFixed(0)} LUFS',
+                      ),
+                    ),
+                  OutlinedButton(
+                    key: const Key('loudness-preset-undo'),
+                    onPressed: controller.canUndoPreset
+                        ? controller.undoPreset
+                        : null,
+                    child: const Text('Undo preset'),
+                  ),
+                  for (final ceiling in const [-0.5, -1.0, -2.0])
+                    OutlinedButton(
+                      key: Key('loudness-ceiling-$ceiling'),
+                      onPressed: () => controller.setCeiling(ceiling),
+                      child: Text('${ceiling.toStringAsFixed(1)} dBTP'),
+                    ),
+                ],
               ),
-            Wrap(
-              spacing: 8,
-              children: [
-                for (final preset in LoudnessPreset.catalog)
+              Wrap(
+                spacing: 8,
+                children: [
                   OutlinedButton(
-                    key: Key('loudness-preset-${preset.id}'),
-                    onPressed: () => controller.selectPreset(preset),
-                    child: Text('${preset.targetLufs.toStringAsFixed(0)} LUFS'),
+                    key: const Key('loudness-measure'),
+                    onPressed: () {
+                      try {
+                        controller.measure();
+                      } catch (_) {}
+                    },
+                    child: const Text('Measure'),
                   ),
-                OutlinedButton(
-                  key: const Key('loudness-preset-undo'),
-                  onPressed: controller.canUndoPreset
-                      ? controller.undoPreset
-                      : null,
-                  child: const Text('Undo preset'),
-                ),
-                for (final ceiling in const [-0.5, -1.0, -2.0])
                   OutlinedButton(
-                    key: Key('loudness-ceiling-$ceiling'),
-                    onPressed: () => controller.setCeiling(ceiling),
-                    child: Text('${ceiling.toStringAsFixed(1)} dBTP'),
+                    key: const Key('loudness-normalize'),
+                    onPressed: () {
+                      try {
+                        controller.normalize();
+                      } catch (_) {}
+                    },
+                    child: const Text('Normalize (two-pass)'),
                   ),
-              ],
-            ),
-            Wrap(
-              spacing: 8,
-              children: [
-                OutlinedButton(
-                  key: const Key('loudness-measure'),
-                  onPressed: () {
-                    try {
-                      controller.measure();
-                    } catch (_) {}
-                  },
-                  child: const Text('Measure'),
-                ),
-                OutlinedButton(
-                  key: const Key('loudness-normalize'),
-                  onPressed: () {
-                    try {
-                      controller.normalize();
-                    } catch (_) {}
-                  },
-                  child: const Text('Normalize (two-pass)'),
-                ),
-                OutlinedButton(
-                  key: const Key('loudness-preview-single'),
-                  onPressed: () {
-                    try {
-                      controller.normalize(twoPass: false);
-                    } catch (_) {}
-                  },
-                  child: const Text('Preview (single-pass)'),
-                ),
-              ],
-            ),
-          ],
+                  OutlinedButton(
+                    key: const Key('loudness-preview-single'),
+                    onPressed: () {
+                      try {
+                        controller.normalize(twoPass: false);
+                      } catch (_) {}
+                    },
+                    child: const Text('Preview (single-pass)'),
+                  ),
+                ],
+              ),
+            ],
+          ),
         );
       },
     );

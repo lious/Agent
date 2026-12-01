@@ -7,6 +7,8 @@ library;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_i18n_a11y/studio_i18n_a11y.dart';
+import 'package:studio_editor_ui/workbench_editing_bay_components.dart';
+import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 
 final class EditorLocaleA11yController extends ChangeNotifier {
   EditorLocaleA11yController({LocaleA11yCoordinator? coordinator})
@@ -196,107 +198,118 @@ class LocaleAccessibilityPanel extends StatelessWidget {
 
   Widget _panelBody(EditorLocaleA11yController controller) {
     final announcement = controller.liveAnnouncement;
-    return ExpansionTile(
-      key: const Key('locale-accessibility-panel'),
-      title: Text(controller.t('panel.title')),
-      subtitle: Text(controller.t('panel.subtitle')),
-      children: [
-        Semantics(
-          container: true,
-          explicitChildNodes: true,
-          label: controller.t('panel.title'),
-          child: ListTile(
-            key: const Key('i055-honesty-badge'),
-            contentPadding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 0),
-            title: Text(controller.t('badge.honesty')),
-            subtitle: Text(controller.t('panel.subtitle')),
-          ),
-        ),
-        ListTile(
-          key: const Key('i055-rtl-indicator'),
-          title: Text(
-            controller.t(controller.isRtl ? 'rtl.indicatorOn' : 'rtl.indicatorOff'),
-          ),
-          trailing: Text(controller.isRtl ? 'RTL' : 'LTR'),
-        ),
-        Semantics(
-          liveRegion: true,
-          container: true,
-          label: announcement ?? '',
-          child: ListTile(
-            key: const Key('a11y-live-region'),
-            title: Text(announcement ?? '—'),
-          ),
-        ),
-        Wrap(
-          spacing: 8,
-          children: [
-            for (final locale in StudioUiLocale.values)
-              OutlinedButton(
-                key: Key('i055-locale-${locale.bcp47}'),
-                onPressed: () => controller.selectLocale(locale),
-                child: Text(controller.t('locale.${_localeKey(locale)}')),
+    return EditingBayTheme.wrap(
+      panel: EditingBayPanelId.localeAccessibility,
+      child: ExpansionTile(
+        leading: editingBayPanelLeading(EditingBayPanelId.localeAccessibility),
+        key: const Key('locale-accessibility-panel'),
+        title: Text(controller.t('panel.title')),
+        subtitle: Text(controller.t('panel.subtitle')),
+        children: [
+          Semantics(
+            container: true,
+            explicitChildNodes: true,
+            label: controller.t('panel.title'),
+            child: EditingBayHonestyFrame(
+              child: ListTile(
+                key: const Key('i055-honesty-badge'),
+                contentPadding: const EdgeInsetsDirectional.fromSTEB(
+                  16,
+                  0,
+                  16,
+                  0,
+                ),
+                title: Text(controller.t('badge.honesty')),
+                subtitle: Text(controller.t('panel.subtitle')),
               ),
-            OutlinedButton(
-              key: const Key('i055-rtl-preview'),
-              onPressed: () => controller.setForceRtlPreview(
-                !controller.coordinator.forceRtlPreview,
-              ),
-              child: Text(controller.t('rtl.previewToggle')),
             ),
-          ],
-        ),
-        SwitchListTile(
-          key: const Key('i055-high-contrast'),
-          title: Text(controller.t('a11y.highContrast')),
-          value: controller.highContrast,
-          onChanged: controller.setHighContrast,
-        ),
-        SwitchListTile(
-          key: const Key('i055-reduce-motion'),
-          title: Text(controller.t('a11y.reduceMotion')),
-          value: controller.reduceMotion,
-          onChanged: controller.setReduceMotion,
-        ),
-        Wrap(
-          spacing: 8,
-          children: [
-            for (final scale in A11yPreferences.textScaleStops)
+          ),
+          ListTile(
+            key: const Key('i055-rtl-indicator'),
+            title: Text(
+              controller.t(
+                controller.isRtl ? 'rtl.indicatorOn' : 'rtl.indicatorOff',
+              ),
+            ),
+            trailing: Text(controller.isRtl ? 'RTL' : 'LTR'),
+          ),
+          Semantics(
+            liveRegion: true,
+            container: true,
+            label: announcement ?? '',
+            child: ListTile(
+              key: const Key('a11y-live-region'),
+              title: Text(announcement ?? '—'),
+            ),
+          ),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final locale in StudioUiLocale.values)
+                OutlinedButton(
+                  key: Key('i055-locale-${locale.bcp47}'),
+                  onPressed: () => controller.selectLocale(locale),
+                  child: Text(controller.t('locale.${_localeKey(locale)}')),
+                ),
               OutlinedButton(
-                key: Key('i055-text-scale-$scale'),
-                onPressed: () => controller.setTextScale(scale),
+                key: const Key('i055-rtl-preview'),
+                onPressed: () => controller.setForceRtlPreview(
+                  !controller.coordinator.forceRtlPreview,
+                ),
+                child: Text(controller.t('rtl.previewToggle')),
+              ),
+            ],
+          ),
+          SwitchListTile(
+            key: const Key('i055-high-contrast'),
+            title: Text(controller.t('a11y.highContrast')),
+            value: controller.highContrast,
+            onChanged: controller.setHighContrast,
+          ),
+          SwitchListTile(
+            key: const Key('i055-reduce-motion'),
+            title: Text(controller.t('a11y.reduceMotion')),
+            value: controller.reduceMotion,
+            onChanged: controller.setReduceMotion,
+          ),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final scale in A11yPreferences.textScaleStops)
+                OutlinedButton(
+                  key: Key('i055-text-scale-$scale'),
+                  onPressed: () => controller.setTextScale(scale),
+                  child: Text(controller.t('a11y.textScale', {'value': scale})),
+                ),
+              OutlinedButton(
+                key: const Key('i055-play-pause'),
+                onPressed: controller.playPause,
                 child: Text(
-                  controller.t('a11y.textScale', {'value': scale}),
+                  controller.t(
+                    controller.coordinator.playing
+                        ? 'transport.pause'
+                        : 'transport.play',
+                  ),
                 ),
               ),
-            OutlinedButton(
-              key: const Key('i055-play-pause'),
-              onPressed: controller.playPause,
-              child: Text(
-                controller.t(
-                  controller.coordinator.playing
-                      ? 'transport.pause'
-                      : 'transport.play',
-                ),
+              OutlinedButton(
+                key: const Key('i055-export-status'),
+                onPressed: () => controller.announceExport(done: true),
+                child: Text(controller.t('status.exportDone')),
               ),
-            ),
-            OutlinedButton(
-              key: const Key('i055-export-status'),
-              onPressed: () => controller.announceExport(done: true),
-              child: Text(controller.t('status.exportDone')),
-            ),
-          ],
-        ),
-        ListTile(
-          key: const Key('i055-shortcut-cheatsheet'),
-          title: Text(controller.t('shortcut.cheatsheet')),
-          subtitle: Text(
-            EditorShortcutRegistry.bindings
-                .map((binding) => controller.t(binding.messageKey))
-                .join(' · '),
+            ],
           ),
-        ),
-      ],
+          ListTile(
+            key: const Key('i055-shortcut-cheatsheet'),
+            title: Text(controller.t('shortcut.cheatsheet')),
+            subtitle: Text(
+              EditorShortcutRegistry.bindings
+                  .map((binding) => controller.t(binding.messageKey))
+                  .join(' · '),
+            ),
+          ),
+        ],
+      ),
     );
   }
 

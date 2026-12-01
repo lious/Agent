@@ -6,6 +6,8 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_release_compliance/studio_release_compliance.dart';
+import 'package:studio_editor_ui/workbench_editing_bay_components.dart';
+import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 
 final class EditorComplianceController extends ChangeNotifier {
   EditorComplianceController({ReleaseComplianceCoordinator? coordinator})
@@ -62,9 +64,7 @@ final class EditorComplianceController extends ChangeNotifier {
   }
 
   void previewRedaction([String? raw]) {
-    lastRedactionPreview = coordinator.crash.previewRedaction(
-      raw ?? samplePii,
-    );
+    lastRedactionPreview = coordinator.crash.previewRedaction(raw ?? samplePii);
     notifyListeners();
   }
 
@@ -103,118 +103,126 @@ class ReleaseCompliancePanel extends StatelessWidget {
       builder: (context, _) {
         final report = controller.lastReport;
         final policy = controller.policy;
-        return ExpansionTile(
-          key: const Key('release-compliance-panel'),
-          title: const Text('Store release compliance'),
-          subtitle: Text(
-            report == null
-                ? 'No preflight yet · ${policy.label}'
-                : 'Preflight ${report.consistent ? 'consistent' : 'inconsistent'} · ${policy.label}',
-          ),
-          children: [
-            ListTile(
-              key: const Key('compliance-preflight-badge'),
-              title: const Text(
-                'code-layer preflight / not submitted to live stores',
-              ),
-              subtitle: const Text(
-                'This is not a live store submission, not a crash-vendor session, and not a V-022 pass.',
-              ),
+        return EditingBayTheme.wrap(
+          panel: EditingBayPanelId.compliancePreflight,
+          child: ExpansionTile(
+            leading: editingBayPanelLeading(
+              EditingBayPanelId.compliancePreflight,
             ),
-            ListTile(
-              key: const Key('compliance-region-policy'),
-              title: Text('Region: ${policy.label}'),
-              subtitle: Text(
-                'telemetryDefaultOptIn=${policy.telemetryDefaultOptIn}'
-                ' · cloudAi=${policy.cloudAiAvailable}'
-                ' · storeRestricted=${policy.storeRestricted}'
-                ' · rights delete/export=${policy.rightToDelete}/${policy.rightToExportData}'
-                ' · storeDistributionReady=${policy.storeDistributionReady}',
-              ),
+            key: const Key('release-compliance-panel'),
+            title: const Text('Store release compliance'),
+            subtitle: Text(
+              report == null
+                  ? 'No preflight yet · ${policy.label}'
+                  : 'Preflight ${report.consistent ? 'consistent' : 'inconsistent'} · ${policy.label}',
             ),
-            Wrap(
-              spacing: 8,
-              children: [
-                for (final region in ComplianceRegion.values)
-                  OutlinedButton(
-                    key: Key('compliance-region-${region.name}'),
-                    onPressed: () => controller.selectRegion(region),
-                    child: Text(region.name.toUpperCase()),
+            children: [
+              EditingBayHonestyFrame(
+                child: ListTile(
+                  key: const Key('compliance-preflight-badge'),
+                  title: const Text(
+                    'code-layer preflight / not submitted to live stores',
                   ),
-              ],
-            ),
-            SwitchListTile(
-              key: const Key('compliance-crash-opt-in'),
-              title: const Text('Crash telemetry opt-in'),
-              subtitle: Text(
-                'optIn=${controller.crashTelemetryOptIn}'
-                ' · liveVendorConnected=${controller.liveVendorConnected}'
-                ' · networkRequestCount=${controller.networkRequestCount}',
-              ),
-              value: controller.crashTelemetryOptIn,
-              onChanged: controller.setCrashOptIn,
-            ),
-            if (controller.lastRedactionPreview != null)
-              ListTile(
-                key: const Key('compliance-redaction-preview'),
-                title: const Text('Redacted preview'),
-                subtitle: Text(controller.lastRedactionPreview!),
-              ),
-            if (report != null)
-              ListTile(
-                key: const Key('compliance-preflight-result'),
-                title: Text(
-                  report.consistent
-                      ? 'Manifest consistent (code-layer only)'
-                      : 'Manifest inconsistent',
+                  subtitle: const Text(
+                    'This is not a live store submission, not a crash-vendor session, and not a V-022 pass.',
+                  ),
                 ),
+              ),
+              ListTile(
+                key: const Key('compliance-region-policy'),
+                title: Text('Region: ${policy.label}'),
                 subtitle: Text(
-                  'commercialRisk=${report.commercialRiskPresent}'
-                  ' · storeReviewPassed=${report.storeReviewPassed}'
-                  ' · v022Claimed=${report.v022Claimed}'
-                  '${report.findings.isEmpty ? '' : ' · ${report.findings.map((item) => item.code).join(', ')}'}',
+                  'telemetryDefaultOptIn=${policy.telemetryDefaultOptIn}'
+                  ' · cloudAi=${policy.cloudAiAvailable}'
+                  ' · storeRestricted=${policy.storeRestricted}'
+                  ' · rights delete/export=${policy.rightToDelete}/${policy.rightToExportData}'
+                  ' · storeDistributionReady=${policy.storeDistributionReady}',
                 ),
               ),
-            if (controller.lastError != null)
-              ListTile(
-                key: const Key('compliance-last-error'),
-                title: Text('${controller.lastError}'),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final region in ComplianceRegion.values)
+                    OutlinedButton(
+                      key: Key('compliance-region-${region.name}'),
+                      onPressed: () => controller.selectRegion(region),
+                      child: Text(region.name.toUpperCase()),
+                    ),
+                ],
               ),
-            Wrap(
-              spacing: 8,
-              children: [
-                OutlinedButton(
-                  key: const Key('compliance-run-preflight'),
-                  onPressed: () {
-                    try {
-                      controller.runPreflight();
-                    } catch (_) {}
-                  },
-                  child: const Text('Run preflight'),
+              SwitchListTile(
+                key: const Key('compliance-crash-opt-in'),
+                title: const Text('Crash telemetry opt-in'),
+                subtitle: Text(
+                  'optIn=${controller.crashTelemetryOptIn}'
+                  ' · liveVendorConnected=${controller.liveVendorConnected}'
+                  ' · networkRequestCount=${controller.networkRequestCount}',
                 ),
-                OutlinedButton(
-                  key: const Key('compliance-mark-store-pass'),
-                  onPressed: controller.tryMarkStoreReviewPassed,
-                  child: const Text('Mark store review passed'),
+                value: controller.crashTelemetryOptIn,
+                onChanged: controller.setCrashOptIn,
+              ),
+              if (controller.lastRedactionPreview != null)
+                ListTile(
+                  key: const Key('compliance-redaction-preview'),
+                  title: const Text('Redacted preview'),
+                  subtitle: Text(controller.lastRedactionPreview!),
                 ),
-                OutlinedButton(
-                  key: const Key('compliance-preview-redaction'),
-                  onPressed: () => controller.previewRedaction(),
-                  child: const Text('Preview redaction'),
+              if (report != null)
+                ListTile(
+                  key: const Key('compliance-preflight-result'),
+                  title: Text(
+                    report.consistent
+                        ? 'Manifest consistent (code-layer only)'
+                        : 'Manifest inconsistent',
+                  ),
+                  subtitle: Text(
+                    'commercialRisk=${report.commercialRiskPresent}'
+                    ' · storeReviewPassed=${report.storeReviewPassed}'
+                    ' · v022Claimed=${report.v022Claimed}'
+                    '${report.findings.isEmpty ? '' : ' · ${report.findings.map((item) => item.code).join(', ')}'}',
+                  ),
                 ),
-                OutlinedButton(
-                  key: const Key('compliance-request-export'),
-                  onPressed: controller.requestExport,
-                  child: const Text('Export my data'),
+              if (controller.lastError != null)
+                ListTile(
+                  key: const Key('compliance-last-error'),
+                  title: Text('${controller.lastError}'),
                 ),
-                OutlinedButton(
-                  key: const Key('compliance-request-deletion'),
-                  onPressed: controller.requestDeletion,
-                  child: const Text('Delete my data'),
-                ),
-              ],
-            ),
-          ],
+              Wrap(
+                spacing: 8,
+                children: [
+                  OutlinedButton(
+                    key: const Key('compliance-run-preflight'),
+                    onPressed: () {
+                      try {
+                        controller.runPreflight();
+                      } catch (_) {}
+                    },
+                    child: const Text('Run preflight'),
+                  ),
+                  OutlinedButton(
+                    key: const Key('compliance-mark-store-pass'),
+                    onPressed: controller.tryMarkStoreReviewPassed,
+                    child: const Text('Mark store review passed'),
+                  ),
+                  OutlinedButton(
+                    key: const Key('compliance-preview-redaction'),
+                    onPressed: () => controller.previewRedaction(),
+                    child: const Text('Preview redaction'),
+                  ),
+                  OutlinedButton(
+                    key: const Key('compliance-request-export'),
+                    onPressed: controller.requestExport,
+                    child: const Text('Export my data'),
+                  ),
+                  OutlinedButton(
+                    key: const Key('compliance-request-deletion'),
+                    onPressed: controller.requestDeletion,
+                    child: const Text('Delete my data'),
+                  ),
+                ],
+              ),
+            ],
+          ),
         );
       },
     );

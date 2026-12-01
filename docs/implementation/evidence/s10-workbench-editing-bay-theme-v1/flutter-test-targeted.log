@@ -1,0 +1,128 @@
+Resolving dependencies in `/workspace/studio-art-workbench-assets`...
+Downloading packages...
+  cli_util 0.6.1 (0.6.2 available)
+  cross_file 0.3.5+5 (0.4.0 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+  material_ui 1.11.1 (1.12.0 available)
+  sqlite3 2.9.4 (3.9.2 available)
+  test 1.32.0 (1.33.0 available)
+  test_api 0.7.14 (0.7.15 available)
+  test_core 0.6.20 (0.6.21 available)
+Got dependencies in `/workspace/studio-art-workbench-assets`!
+8 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+00:00 +0: loading /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/workbench/editing_bay/editing_bay_components_test.dart
+00:00 +0: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/workbench/editing_bay/editing_bay_components_test.dart: honesty frame keeps child keys and copy and announces a status label
+00:00 +1: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/workbench/editing_bay/editing_bay_components_test.dart: honesty frame keeps child keys and copy and announces a status label
+00:00 +2: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/workbench/editing_bay/editing_bay_components_test.dart: honesty frame keeps child keys and copy and announces a status label
+00:00 +3: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/workbench/editing_bay/editing_bay_components_test.dart: honesty frame keeps child keys and copy and announces a status label
+00:00 +4: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/workbench/editing_bay/editing_bay_components_test.dart: honesty frame keeps child keys and copy and announces a status label
+00:00 +5: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/workbench/editing_bay/editing_bay_components_test.dart: honesty frame keeps child keys and copy and announces a status label
+00:00 +6: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/workbench/editing_bay/editing_bay_components_test.dart: honesty frame keeps child keys and copy and announces a status label
+00:00 +7: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/workbench/editing_bay/editing_bay_theme_test.dart: EditingBayTheme applies dark tokens over a seeded Material theme
+00:00 +8: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/workbench/editing_bay/editing_bay_theme_test.dart: EditingBayTheme applies dark tokens over a seeded Material theme
+00:00 +9: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/workbench/editing_bay/editing_bay_theme_test.dart: EditingBayTheme applies dark tokens over a seeded Material theme
+00:00 +10: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/workbench/editing_bay/editing_bay_theme_test.dart: EditingBayTheme applies dark tokens over a seeded Material theme
+00:00 +11: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/workbench/editing_bay/editing_bay_theme_test.dart: EditingBayTheme applies dark tokens over a seeded Material theme
+00:00 +12: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/workbench/editing_bay/editing_bay_components_test.dart: all twelve official panels keep their keys, titles, and honesty copy
+00:00 +13: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/workbench/editing_bay/editing_bay_components_test.dart: all twelve official panels keep their keys, titles, and honesty copy
+00:00 +14: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/workbench/editing_bay/editing_bay_components_test.dart: all twelve official panels keep their keys, titles, and honesty copy
+00:01 +15: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/workbench/editing_bay/editing_bay_components_test.dart: all twelve official panels keep their keys, titles, and honesty copy
+00:01 +16: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/workbench/editing_bay/editing_bay_components_test.dart: all twelve official panels keep their keys, titles, and honesty copy
+00:01 +17: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/workbench/editing_bay/editing_bay_components_test.dart: all twelve official panels keep their keys, titles, and honesty copy
+00:01 +18: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/workbench/editing_bay/editing_bay_components_test.dart: all twelve official panels keep their keys, titles, and honesty copy
+00:01 +19: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/workbench/editing_bay/editing_bay_components_test.dart: all twelve official panels keep their keys, titles, and honesty copy
+00:01 +20: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/workbench/editing_bay/editing_bay_components_test.dart: all twelve official panels keep their keys, titles, and honesty copy
+00:01 +21: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/workbench/editing_bay/editing_bay_components_test.dart: all twelve official panels keep their keys, titles, and honesty copy
+00:01 +22: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/workbench/editing_bay/editing_bay_components_test.dart: all twelve official panels keep their keys, titles, and honesty copy
+00:01 +23: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/workbench/editing_bay/editing_bay_components_test.dart: all twelve official panels keep their keys, titles, and honesty copy
+00:01 +24: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/workbench/editing_bay/editing_bay_components_test.dart: all twelve official panels keep their keys, titles, and honesty copy
+00:01 +25: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/workbench/editing_bay/editing_bay_components_test.dart: all twelve official panels keep their keys, titles, and honesty copy
+00:01 +26: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/workbench/editing_bay/editing_bay_components_test.dart: all twelve official panels keep their keys, titles, and honesty copy
+00:01 +27: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/workbench/editing_bay/editing_bay_components_test.dart: all twelve official panels keep their keys, titles, and honesty copy
+00:01 +28: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/workbench/editing_bay/editing_bay_components_test.dart: all twelve official panels keep their keys, titles, and honesty copy
+00:01 +29: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/workbench/editing_bay/editing_bay_components_test.dart: all twelve official panels keep their keys, titles, and honesty copy
+00:01 +30: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/workbench/editing_bay/editing_bay_components_test.dart: all twelve official panels keep their keys, titles, and honesty copy
+00:02 +31: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/workbench/editing_bay/editing_bay_components_test.dart: all twelve official panels keep their keys, titles, and honesty copy
+00:02 +32: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/workbench/editing_bay/editing_bay_components_test.dart: all twelve official panels keep their keys, titles, and honesty copy
+00:02 +33: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/workbench/editing_bay/editing_bay_components_test.dart: all twelve official panels keep their keys, titles, and honesty copy
+00:02 +34: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/workbench/editing_bay/editing_bay_components_test.dart: all twelve official panels keep their keys, titles, and honesty copy
+00:02 +35: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/workbench/editing_bay/editing_bay_components_test.dart: all twelve official panels keep their keys, titles, and honesty copy
+00:02 +36: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/workbench/editing_bay/editing_bay_components_test.dart: all twelve official panels keep their keys, titles, and honesty copy
+00:02 +37: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/accessibility/i055_accessibility_actions_test.dart: en and zh-Hans look up stable keys with typed args; fragments and auto-translate are refused
+00:02 +38: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/accessibility/i055_accessibility_actions_test.dart: date formatting does not mutate the source Q time or original fact
+00:02 +39: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/accessibility/i055_accessibility_actions_test.dart: split, trim, save, and export are reachable from keyboard and the list, and drag is not the only path
+00:02 +40: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/accessibility/i055_accessibility_actions_test.dart: the timeline list alternative is ordered by track, order, and PTS; layers use numeric controls
+00:02 +41: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/accessibility/i055_accessibility_actions_test.dart: keyboard focus follows the official order and returns to the origin; a late AI result must not steal focus
+00:02 +42: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/accessibility/i055_accessibility_actions_test.dart: en, zh-Hans, and the RTL fixture do not truncate key actions at 200%, and confirm/cancel still fit
+00:02 +43: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/accessibility/i055_accessibility_actions_test.dart: missing glyphs are reported as a fallback or refused when none exists
+00:02 +44: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/model_pack_manager_ui_test.dart: catalog exposes 12 official pins and an unpinned V-017 row
+00:02 +45: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/model_pack_manager_ui_test.dart: capability preflight refuses missing, unready, or gated packs and keeps editing
+00:02 +46: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/model_pack_manager_ui_test.dart: gated submit never stores the raw token and redacts diagnostics
+00:02 +47: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/model_pack_manager_ui_test.dart: panel renders 12 pins plus V-017 with license warnings
+00:02 +48: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/model_pack_manager_ui_test.dart: panel renders 12 pins plus V-017 with license warnings
+00:03 +49: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/model_pack_manager_ui_test.dart: panel renders 12 pins plus V-017 with license warnings
+00:03 +50: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/model_pack_manager_ui_test.dart: panel renders 12 pins plus V-017 with license warnings
+00:03 +51: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/model_pack_manager_ui_test.dart: panel renders 12 pins plus V-017 with license warnings
+00:03 +52: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/model_pack_manager_ui_test.dart: panel renders 12 pins plus V-017 with license warnings
+00:03 +53: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/model_pack_manager_ui_test.dart: panel renders 12 pins plus V-017 with license warnings
+00:03 +54: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/model_pack_manager_ui_test.dart: panel renders 12 pins plus V-017 with license warnings
+00:03 +55: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/model_pack_manager_ui_test.dart: panel renders 12 pins plus V-017 with license warnings
+00:03 +56: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/model_pack_manager_ui_test.dart: panel renders 12 pins plus V-017 with license warnings
+00:03 +57: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/model_pack_manager_ui_test.dart: panel renders 12 pins plus V-017 with license warnings
+00:03 +58: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/model_pack_manager_ui_test.dart: panel renders 12 pins plus V-017 with license warnings
+00:03 +59: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/model_pack_manager_ui_test.dart: panel renders 12 pins plus V-017 with license warnings
+00:03 +60: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/model_pack_manager_ui_test.dart: panel renders 12 pins plus V-017 with license warnings
+00:03 +61: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/model_pack_transfer_ui_test.dart: install streams progress, pause/cancel stay resumable, resume reaches ready
+00:03 +62: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/model_pack_transfer_ui_test.dart: install streams progress, pause/cancel stay resumable, resume reaches ready
+00:04 +63: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/model_pack_transfer_ui_test.dart: install streams progress, pause/cancel stay resumable, resume reaches ready
+00:04 +64: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/model_pack_transfer_ui_test.dart: install streams progress, pause/cancel stay resumable, resume reaches ready
+00:04 +65: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/model_pack_transfer_ui_test.dart: install streams progress, pause/cancel stay resumable, resume reaches ready
+00:04 +66: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/model_pack_transfer_ui_test.dart: install streams progress, pause/cancel stay resumable, resume reaches ready
+00:04 +67: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/ai_project_writeback_test.dart: Apply, Undo, and Redo update revision badges and keep editing
+00:04 +68: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/ai_workbench_action_ui_test.dart: ready pack run shows license warning and success, then clear
+00:05 +69: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/model_pack_transfer_ui_test.dart: uninstall ready pack reclaims bytes and leaves manual editing unblocked
+00:05 +70: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/ai_workbench_action_ui_test.dart: cancel button stops a running action
+00:05 +71: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/ai_workbench_action_ui_test.dart: cancel button stops a running action
+00:05 +72: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/ai_workbench_action_ui_test.dart: cancel button stops a running action
+00:05 +73: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/ai_workbench_action_ui_test.dart: cancel button stops a running action
+00:05 +74: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/collab_edit_panel_test.dart: panel shows lease, auto-merge, conflict, and accept-local
+00:05 +75: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/collab_edit_panel_test.dart: panel shows lease, auto-merge, conflict, and accept-local
+00:05 +76: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/collab_edit_panel_test.dart: panel shows lease, auto-merge, conflict, and accept-local
+00:05 +77: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/subscription_paywall_panel_test.dart: paywall shows simulated badge, free plan, and local editing
+00:06 +78: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/subscription_paywall_panel_test.dart: paywall shows simulated badge, free plan, and local editing
+00:06 +79: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/cloud_jobs_quota_panel_test.dart: panel shows simulated badge and closed circuit breaker
+00:06 +80: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/subscription_paywall_panel_test.dart: purchase, quota, restore, and cancel renewal are inspectable
+00:06 +81: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/release_compliance_panel_test.dart: panel shows the code-layer preflight badge
+00:06 +82: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/release_compliance_panel_test.dart: panel shows the code-layer preflight badge
+00:06 +83: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/release_compliance_panel_test.dart: panel shows the code-layer preflight badge
+00:06 +84: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/release_compliance_panel_test.dart: panel shows the code-layer preflight badge
+00:06 +85: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/audio_loudness_limiter_panel_test.dart: panel shows the planned DSP honesty badge
+00:07 +86: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/audio_loudness_limiter_panel_test.dart: panel shows the planned DSP honesty badge
+00:07 +87: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/audio_loudness_limiter_panel_test.dart: panel shows the planned DSP honesty badge
+00:07 +88: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/locale_accessibility_panel_test.dart: panel shows the planned i18n/a11y honesty badge
+00:07 +89: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/locale_accessibility_panel_test.dart: panel shows the planned i18n/a11y honesty badge
+00:08 +90: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/hdr_color_capability_panel_test.dart: panel shows the planned numerical HDR honesty badge
+00:08 +91: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/audio_loudness_limiter_panel_test.dart: measure and two-pass normalize show LUFS and true-peak
+00:08 +92: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/audio_loudness_limiter_panel_test.dart: measure and two-pass normalize show LUFS and true-peak
+00:08 +93: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/audio_loudness_limiter_panel_test.dart: measure and two-pass normalize show LUFS and true-peak
+00:08 +94: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/preview_3d_panel_test.dart: panel shows the planned 3D preview honesty badge
+00:08 +95: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/preview_3d_panel_test.dart: panel shows the planned 3D preview honesty badge
+00:08 +96: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/preview_3d_panel_test.dart: panel shows the planned 3D preview honesty badge
+00:08 +97: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/preview_3d_panel_test.dart: panel shows the planned 3D preview honesty badge
+00:08 +98: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/hdr_color_capability_panel_test.dart: confirmed preview shows a numerical EETF readout
+00:08 +99: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/locale_accessibility_panel_test.dart: 1.5x and 2.0x text scale do not overflow the panel
+00:08 +100: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/locale_accessibility_panel_test.dart: 1.5x and 2.0x text scale do not overflow the panel
+00:08 +101: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/preview_3d_panel_test.dart: unsupported required extensions are reported, not dropped
+00:08 +102: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/preview_3d_panel_test.dart: external URIs are refused without a network fetch
+00:09 +103: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/hw_codec_diagnostics_panel_test.dart: panel shows the planned hardware codec honesty badge
+00:09 +104: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/qa_erase_workbench_panel_test.dart: panel shows the planned/partial honesty badge
+00:09 +105: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/hw_codec_diagnostics_panel_test.dart: default LGPL commercial gate surfaces HW_CODEC_GPL_FORBIDDEN
+00:09 +106: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/qa_erase_workbench_panel_test.dart: QA evaluate lists proposals and accept is undoable
+00:10 +107: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/qa_erase_workbench_panel_test.dart: QA evaluate lists proposals and accept is undoable
+00:10 +108: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/hw_codec_diagnostics_panel_test.dart: inspecting the Linux bridge reports an explicit CPU fallback and zero ledger leaks
+00:10 +109: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/qa_erase_workbench_panel_test.dart: locked-caption accept is refused in the workbench
+00:10 +110: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/qa_erase_workbench_panel_test.dart: locked-caption accept is refused in the workbench
+00:10 +111: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/qa_erase_workbench_panel_test.dart: locked-caption accept is refused in the workbench
+00:10 +112: /workspace/studio-art-workbench-assets/packages/studio_editor_ui/test/qa_erase_workbench_panel_test.dart: erase review gate and single-transaction accept
+00:10 +113: All tests passed!

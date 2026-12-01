@@ -8,6 +8,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:studio_billing/studio_billing.dart';
 import 'package:studio_cloud_ports/studio_cloud_ports.dart';
 import 'package:studio_contracts/studio_contracts.dart';
+import 'package:studio_editor_ui/workbench_editing_bay_components.dart';
+import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 
 final class EditorCloudGatewayController extends ChangeNotifier {
   EditorCloudGatewayController({
@@ -37,7 +39,8 @@ final class EditorCloudGatewayController extends ChangeNotifier {
   int get paidApiSpendUsd => coordinator.paidApiSpendUsd;
   int get remainingCredits => coordinator.credits.remainingCredits;
   List<CloudOutboxJob> get jobs => coordinator.jobs;
-  List<CloudCapabilityDescriptor> get capabilities => CloudCapabilityCatalog.all;
+  List<CloudCapabilityDescriptor> get capabilities =>
+      CloudCapabilityCatalog.all;
   bool get circuitOpen =>
       lastError is StudioException &&
       ((lastError as StudioException).code == cloudBudgetCapExceeded ||
@@ -129,114 +132,120 @@ class CloudJobsQuotaPanel extends StatelessWidget {
       builder: (context, _) {
         final quote = controller.lastQuote;
         final job = controller.lastJob;
-        return ExpansionTile(
-          key: const Key('cloud-jobs-quota-panel'),
-          title: const Text('Cloud jobs and budget'),
-          subtitle: Text(
-            job == null
-                ? 'No outbox job'
-                : 'Job ${job.idempotencyKey} · ${job.state.name}',
-          ),
-          children: [
-            ListTile(
-              key: const Key('cloud-simulated-badge'),
-              title: Text(
-                controller.simulated
-                    ? 'simulated / live cloud provider disabled'
-                    : 'store connection state unknown',
-              ),
-              subtitle: const Text(
-                'This is a code-layer simulator. It is not a live provider, does not call a paid API, and is not a V-019 or V-021 pass.',
-              ),
+        return EditingBayTheme.wrap(
+          panel: EditingBayPanelId.cloudQuota,
+          child: ExpansionTile(
+            leading: editingBayPanelLeading(EditingBayPanelId.cloudQuota),
+            key: const Key('cloud-jobs-quota-panel'),
+            title: const Text('Cloud jobs and budget'),
+            subtitle: Text(
+              job == null
+                  ? 'No outbox job'
+                  : 'Job ${job.idempotencyKey} · ${job.state.name}',
             ),
-            ListTile(
-              key: const Key('cloud-budget-indicator'),
-              title: Text(
-                controller.circuitOpen
-                    ? 'Circuit breaker open'
-                    : 'Circuit breaker closed',
+            children: [
+              EditingBayHonestyFrame(
+                child: ListTile(
+                  key: const Key('cloud-simulated-badge'),
+                  title: Text(
+                    controller.simulated
+                        ? 'simulated / live cloud provider disabled'
+                        : 'store connection state unknown',
+                  ),
+                  subtitle: const Text(
+                    'This is a code-layer simulator. It is not a live provider, does not call a paid API, and is not a V-019 or V-021 pass.',
+                  ),
+                ),
               ),
-              subtitle: Text(
-                'Credits remaining: ${controller.remainingCredits}'
-                ' · liveNetworkCalls=${controller.liveNetworkCalls}'
-                ' · paidApiSpendUsd=${controller.paidApiSpendUsd}',
-              ),
-            ),
-            if (quote != null)
               ListTile(
-                key: const Key('cloud-quote-preview'),
+                key: const Key('cloud-budget-indicator'),
                 title: Text(
-                  'Quote ${quote.quoteId}: ${quote.creditCost} credits / ${quote.estimatedMicroUsd} µUSD',
+                  controller.circuitOpen
+                      ? 'Circuit breaker open'
+                      : 'Circuit breaker closed',
                 ),
                 subtitle: Text(
-                  '${quote.capabilityId} · ${quote.mode}'
-                  '${quote.localPackMissing ? ' · local pack missing, confirmation required' : ''}',
+                  'Credits remaining: ${controller.remainingCredits}'
+                  ' · liveNetworkCalls=${controller.liveNetworkCalls}'
+                  ' · paidApiSpendUsd=${controller.paidApiSpendUsd}',
                 ),
               ),
-            if (controller.lastConfirmation != null)
-              ListTile(
-                key: const Key('cloud-confirmation'),
-                title: const Text('Quote confirmed'),
-                subtitle: Text(controller.lastConfirmation!.token),
+              if (quote != null)
+                ListTile(
+                  key: const Key('cloud-quote-preview'),
+                  title: Text(
+                    'Quote ${quote.quoteId}: ${quote.creditCost} credits / ${quote.estimatedMicroUsd} µUSD',
+                  ),
+                  subtitle: Text(
+                    '${quote.capabilityId} · ${quote.mode}'
+                    '${quote.localPackMissing ? ' · local pack missing, confirmation required' : ''}',
+                  ),
+                ),
+              if (controller.lastConfirmation != null)
+                ListTile(
+                  key: const Key('cloud-confirmation'),
+                  title: const Text('Quote confirmed'),
+                  subtitle: Text(controller.lastConfirmation!.token),
+                ),
+              if (job != null)
+                ListTile(
+                  key: const Key('cloud-outbox-status'),
+                  title: Text('Outbox: ${job.state.name}'),
+                  subtitle: Text(
+                    'attempts ${job.attemptCount} · ${job.detail}',
+                  ),
+                ),
+              if (controller.lastError != null)
+                ListTile(
+                  key: const Key('cloud-last-error'),
+                  title: Text('${controller.lastError}'),
+                ),
+              Wrap(
+                spacing: 8,
+                children: [
+                  OutlinedButton(
+                    key: const Key('cloud-quote-image'),
+                    onPressed: () {
+                      try {
+                        controller.quote('cloud-image-gen', 'text-to-image');
+                      } catch (_) {}
+                    },
+                    child: const Text('Quote image job'),
+                  ),
+                  OutlinedButton(
+                    key: const Key('cloud-confirm-quote'),
+                    onPressed: controller.lastQuote == null
+                        ? null
+                        : controller.confirmQuote,
+                    child: const Text('Confirm quote'),
+                  ),
+                  OutlinedButton(
+                    key: const Key('cloud-submit-job'),
+                    onPressed: () async {
+                      try {
+                        await controller.submit(
+                          idempotencyKey:
+                              'ui-${controller.lastQuote?.quoteId ?? 'none'}',
+                        );
+                      } catch (_) {}
+                    },
+                    child: const Text('Submit job'),
+                  ),
+                  OutlinedButton(
+                    key: const Key('cloud-dispatch-job'),
+                    onPressed: controller.lastJob == null
+                        ? null
+                        : () {
+                            try {
+                              controller.dispatchCurrent();
+                            } catch (_) {}
+                          },
+                    child: const Text('Dispatch job'),
+                  ),
+                ],
               ),
-            if (job != null)
-              ListTile(
-                key: const Key('cloud-outbox-status'),
-                title: Text('Outbox: ${job.state.name}'),
-                subtitle: Text(
-                  'attempts ${job.attemptCount} · ${job.detail}',
-                ),
-              ),
-            if (controller.lastError != null)
-              ListTile(
-                key: const Key('cloud-last-error'),
-                title: Text('${controller.lastError}'),
-              ),
-            Wrap(
-              spacing: 8,
-              children: [
-                OutlinedButton(
-                  key: const Key('cloud-quote-image'),
-                  onPressed: () {
-                    try {
-                      controller.quote('cloud-image-gen', 'text-to-image');
-                    } catch (_) {}
-                  },
-                  child: const Text('Quote image job'),
-                ),
-                OutlinedButton(
-                  key: const Key('cloud-confirm-quote'),
-                  onPressed: controller.lastQuote == null
-                      ? null
-                      : controller.confirmQuote,
-                  child: const Text('Confirm quote'),
-                ),
-                OutlinedButton(
-                  key: const Key('cloud-submit-job'),
-                  onPressed: () async {
-                    try {
-                      await controller.submit(
-                        idempotencyKey:
-                            'ui-${controller.lastQuote?.quoteId ?? 'none'}',
-                      );
-                    } catch (_) {}
-                  },
-                  child: const Text('Submit job'),
-                ),
-                OutlinedButton(
-                  key: const Key('cloud-dispatch-job'),
-                  onPressed: controller.lastJob == null
-                      ? null
-                      : () {
-                          try {
-                            controller.dispatchCurrent();
-                          } catch (_) {}
-                        },
-                  child: const Text('Dispatch job'),
-                ),
-              ],
-            ),
-          ],
+            ],
+          ),
         );
       },
     );

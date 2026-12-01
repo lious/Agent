@@ -9,9 +9,11 @@ import 'package:studio_model_install/studio_model_install_catalog.dart';
 
 import 'model_pack_transfer.dart';
 
+import 'package:studio_editor_ui/workbench_editing_bay_components.dart';
+import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
+
 const officialV017RemainingAcceptanceForEditor =
     '4种用途至少3种人评≥3.5/5；44.1k stereo/时长合法100%；无网络、无OOM；无法完整导出则保持实验。';
-
 
 /// Official pinned pack ids shown in the editor catalog, in product
 /// order. This does not invent a V-017 pack id.
@@ -132,11 +134,7 @@ const officialEditorAiCapabilities = <EditorAiCapability>[
     label: 'Video mask tracking',
     requiredPackIds: [packSam21HieraTiny],
   ),
-  EditorAiCapability(
-    id: 'tts',
-    label: 'TTS',
-    requiredPackIds: [packKokoro82m],
-  ),
+  EditorAiCapability(id: 'tts', label: 'TTS', requiredPackIds: [packKokoro82m]),
   EditorAiCapability(
     id: 'voiceClone',
     label: 'Voice clone',
@@ -277,8 +275,8 @@ final class EditorModelCatalogController extends ChangeNotifier {
       status: _statuses[packId] ?? ModelPackUiStatus.notInstalled,
       sizeBytes: pin.sizeBytes,
       licenseStatus: pin.licenseEvidence.status,
-      licenseDisposition: assessModelPackLicense(pin.licenseEvidence).status ==
-              'allowed'
+      licenseDisposition:
+          assessModelPackLicense(pin.licenseEvidence).status == 'allowed'
           ? 'allowed'
           : 'allow_with_warning',
       grantRef: pin.licenseEvidence.grantRef,
@@ -298,7 +296,9 @@ final class EditorModelCatalogController extends ChangeNotifier {
   }
 
   CapabilityPreflight preflight(String capabilityId) {
-    final capability = officialEditorAiCapabilities.where((item) => item.id == capabilityId).firstOrNull;
+    final capability = officialEditorAiCapabilities
+        .where((item) => item.id == capabilityId)
+        .firstOrNull;
     if (capability == null) {
       throw ArgumentError.value(capabilityId, 'capabilityId');
     }
@@ -334,7 +334,8 @@ final class EditorModelCatalogController extends ChangeNotifier {
     _gatedCardUrl = officialV017StableAudioOpenSmallRepo.cardUrl;
     if (trimmed.isEmpty) {
       _gatedErrorCode = gatedTokenRequired;
-      _gatedDiagnostics = 'A Hugging Face token is required. Token was not stored.';
+      _gatedDiagnostics =
+          'A Hugging Face token is required. Token was not stored.';
       notifyListeners();
       return;
     }
@@ -389,11 +390,7 @@ const _touch = Size(48, 48);
 /// Workbench panel listing official packs, capability preflight, and a
 /// gated Hugging Face token field (`obscureText: true`).
 class ModelPackManagerPanel extends StatefulWidget {
-  const ModelPackManagerPanel({
-    super.key,
-    this.controller,
-    this.transfer,
-  });
+  const ModelPackManagerPanel({super.key, this.controller, this.transfer});
 
   final EditorModelCatalogController? controller;
   final EditorModelPackTransferController? transfer;
@@ -448,80 +445,90 @@ class _ModelPackManagerPanelState extends State<ModelPackManagerPanel> {
   Widget build(BuildContext context) {
     final catalog = _controller;
     final error = catalog.gatedErrorCode;
-    return ExpansionTile(
-      key: const Key('model-pack-manager-panel'),
-      title: const Text('Model packs and AI capability readiness'),
-      children: [
-        const Text(
-          'Official local packs and the gated V-017 repository. '
-          'Missing packs refuse AI features with an explicit code. '
-          'Manual editing stays available. Commercial license clearance '
-          'is not claimed. V-017 file digests are not invented.',
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'License warning: official packs and V-017 stay '
-          'unknown / allow_with_warning unless a Studio commercial grant '
-          'is recorded. No grant is minted here.',
-          key: const Key('model-pack-license-banner'),
-        ),
-        Text(
-          'Manual editing available: ${catalog.manualEditingAvailable}',
-          key: const Key('model-pack-manual-edit-available'),
-        ),
-        const SizedBox(height: 8),
-        ..._diskBanner(widget.transfer),
-        for (final pack in catalog.packs) _packRow(pack, widget.transfer),
-        const SizedBox(height: 8),
-        const Text('Capability preflight'),
-        for (final capability in officialEditorAiCapabilities)
-          Builder(
-            builder: (context) {
-              final result = catalog.preflight(capability.id);
-              return ListTile(
-                key: Key('model-pack-capability-${capability.id}'),
-                title: Text(capability.label),
-                subtitle: Text(
-                  result.ready
-                      ? 'ready · manual editing available'
-                      : '${result.refusalCode} · manual editing available',
-                  key: Key('model-pack-capability-preflight-${capability.id}'),
-                ),
-                minVerticalPadding: 12,
-              );
-            },
+    return EditingBayTheme.wrap(
+      panel: EditingBayPanelId.modelPackManager,
+      child: ExpansionTile(
+        leading: editingBayPanelLeading(EditingBayPanelId.modelPackManager),
+        key: const Key('model-pack-manager-panel'),
+        title: const Text('Model packs and AI capability readiness'),
+        children: [
+          EditingBayHonestyFrame(
+            child: const Text(
+              'Official local packs and the gated V-017 repository. '
+              'Missing packs refuse AI features with an explicit code. '
+              'Manual editing stays available. Commercial license clearance '
+              'is not claimed. V-017 file digests are not invented.',
+            ),
           ),
-        const SizedBox(height: 8),
-        const Text('V-017 gated Hugging Face token'),
-        Text(
-          'Official card: ${officialV017StableAudioOpenSmallRepo.cardUrl}',
-          key: const Key('gated-card-url'),
-        ),
-        TextField(
-          key: const Key('gated-token-field'),
-          controller: _token,
-          obscureText: true,
-          autocorrect: false,
-          enableSuggestions: false,
-          decoration: const InputDecoration(
-            labelText: 'Hugging Face token (not stored)',
+          const SizedBox(height: 8),
+          EditingBayHonestyFrame(
+            child: Text(
+              'License warning: official packs and V-017 stay '
+              'unknown / allow_with_warning unless a Studio commercial grant '
+              'is recorded. No grant is minted here.',
+              key: const Key('model-pack-license-banner'),
+            ),
           ),
-        ),
-        const SizedBox(height: 8),
-        OutlinedButton(
-          key: const Key('gated-token-submit'),
-          style: OutlinedButton.styleFrom(minimumSize: _touch),
-          onPressed: _submit,
-          child: const Text('Submit token for gated preflight'),
-        ),
-        if (error != null)
           Text(
-            '$error'
-            '${catalog.gatedCardUrl == null ? '' : ' · card=${catalog.gatedCardUrl}'}'
-            '${catalog.gatedDiagnostics.isEmpty ? '' : ' · ${catalog.gatedDiagnostics}'}',
-            key: const Key('gated-error'),
+            'Manual editing available: ${catalog.manualEditingAvailable}',
+            key: const Key('model-pack-manual-edit-available'),
           ),
-      ],
+          const SizedBox(height: 8),
+          ..._diskBanner(widget.transfer),
+          for (final pack in catalog.packs) _packRow(pack, widget.transfer),
+          const SizedBox(height: 8),
+          const Text('Capability preflight'),
+          for (final capability in officialEditorAiCapabilities)
+            Builder(
+              builder: (context) {
+                final result = catalog.preflight(capability.id);
+                return ListTile(
+                  key: Key('model-pack-capability-${capability.id}'),
+                  title: Text(capability.label),
+                  subtitle: Text(
+                    result.ready
+                        ? 'ready · manual editing available'
+                        : '${result.refusalCode} · manual editing available',
+                    key: Key(
+                      'model-pack-capability-preflight-${capability.id}',
+                    ),
+                  ),
+                  minVerticalPadding: 12,
+                );
+              },
+            ),
+          const SizedBox(height: 8),
+          const Text('V-017 gated Hugging Face token'),
+          Text(
+            'Official card: ${officialV017StableAudioOpenSmallRepo.cardUrl}',
+            key: const Key('gated-card-url'),
+          ),
+          TextField(
+            key: const Key('gated-token-field'),
+            controller: _token,
+            obscureText: true,
+            autocorrect: false,
+            enableSuggestions: false,
+            decoration: const InputDecoration(
+              labelText: 'Hugging Face token (not stored)',
+            ),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton(
+            key: const Key('gated-token-submit'),
+            style: OutlinedButton.styleFrom(minimumSize: _touch),
+            onPressed: _submit,
+            child: const Text('Submit token for gated preflight'),
+          ),
+          if (error != null)
+            Text(
+              '$error'
+              '${catalog.gatedCardUrl == null ? '' : ' · card=${catalog.gatedCardUrl}'}'
+              '${catalog.gatedDiagnostics.isEmpty ? '' : ' · ${catalog.gatedDiagnostics}'}',
+              key: const Key('gated-error'),
+            ),
+        ],
+      ),
     );
   }
 
@@ -551,11 +558,13 @@ class _ModelPackManagerPanelState extends State<ModelPackManagerPanel> {
   ) {
     final progress = transfer?.progressFor(pack.id);
     final phase = progress?.phase ?? ModelPackTransferPhase.idle;
-    final active = phase == ModelPackTransferPhase.downloading ||
+    final active =
+        phase == ModelPackTransferPhase.downloading ||
         phase == ModelPackTransferPhase.checkingDisk ||
         phase == ModelPackTransferPhase.verifying;
     final paused = phase == ModelPackTransferPhase.paused;
-    final installed = pack.status == ModelPackUiStatus.ready ||
+    final installed =
+        pack.status == ModelPackUiStatus.ready ||
         pack.status == ModelPackUiStatus.installed;
     return Column(
       key: Key('model-pack-row-${pack.id}'),

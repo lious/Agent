@@ -1,0 +1,8 @@
+# dart:io static check for Increment 4.90 new/panel libraries
+date: Tue, 01 Dec 2026 17:32:52 +0800
+
+Imports of dart:io in packages/studio_editor_ui/lib:
+packages/studio_editor_ui/lib/studio_editor_ui.dart:33:import 'dart:io';
+packages/studio_editor_ui/lib/resource_preservation_panel.dart:2:import 'dart:io';
+
+No dart:io import was added. Pre-existing imports remain only in studio_editor_ui.dart (Linux FoundationApp barrel) and resource_preservation_panel.dart.

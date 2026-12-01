@@ -6,6 +6,8 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_preview_3d/studio_preview_3d.dart';
+import 'package:studio_editor_ui/workbench_editing_bay_components.dart';
+import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 
 final class EditorPreview3DController extends ChangeNotifier {
   EditorPreview3DController({Preview3DAdapter? adapter})
@@ -96,109 +98,117 @@ class Preview3DPanel extends StatelessWidget {
       builder: (context, _) {
         final load = controller.lastLoad;
         final frame = controller.frame;
-        return ExpansionTile(
-          key: const Key('preview-3d-panel'),
-          title: const Text('glTF / 3D preview'),
-          children: [
-            const ListTile(
-              key: Key('i061-honesty-badge'),
-              title: Text('code-layer 3D preview / I-061 remains planned'),
-              subtitle: Text(
-                'Software wireframe only. No GPU PBR renderer, no external fetch, and V-026=gltf-preview is unmet.',
-              ),
-            ),
-            SizedBox(
-              key: const Key('preview-3d-viewport'),
-              width: 320,
-              height: 240,
-              child: CustomPaint(
-                painter: _WireframePainter(frame),
-                child: const SizedBox.expand(),
-              ),
-            ),
-            if (load != null && load.admitted)
-              ListTile(
-                key: const Key('preview-3d-stats'),
-                title: Text(
-                  'Nodes ${load.nodeCount}, vertices ${load.vertexCount}, triangles ${load.triangleCount}',
-                ),
-                subtitle: Text(
-                  load.warnings.isEmpty
-                      ? 'networkRequestCount ${load.networkRequestCount}'
-                      : load.warnings.join(', '),
+        return EditingBayTheme.wrap(
+          panel: EditingBayPanelId.preview3d,
+          child: ExpansionTile(
+            leading: editingBayPanelLeading(EditingBayPanelId.preview3d),
+            key: const Key('preview-3d-panel'),
+            title: const Text('glTF / 3D preview'),
+            children: [
+              EditingBayHonestyFrame(
+                child: ListTile(
+                  key: Key('i061-honesty-badge'),
+                  title: Text('code-layer 3D preview / I-061 remains planned'),
+                  subtitle: Text(
+                    'Software wireframe only. No GPU PBR renderer, no external fetch, and V-026=gltf-preview is unmet.',
+                  ),
                 ),
               ),
-            if (load != null && !load.admitted)
-              ListTile(
-                key: const Key('preview-3d-error'),
-                title: Text(load.refusalCode ?? 'GLTF_NOT_ADMITTED'),
+              SizedBox(
+                key: const Key('preview-3d-viewport'),
+                width: 320,
+                height: 240,
+                child: CustomPaint(
+                  painter: _WireframePainter(frame),
+                  child: const SizedBox.expand(),
+                ),
               ),
-            Wrap(
-              spacing: 8,
-              children: [
-                OutlinedButton(
-                  key: const Key('preview-3d-load-cube'),
-                  onPressed: controller.loadUnitCube,
-                  child: const Text('Load unit cube'),
+              if (load != null && load.admitted)
+                ListTile(
+                  key: const Key('preview-3d-stats'),
+                  title: Text(
+                    'Nodes ${load.nodeCount}, vertices ${load.vertexCount}, triangles ${load.triangleCount}',
+                  ),
+                  subtitle: Text(
+                    load.warnings.isEmpty
+                        ? 'networkRequestCount ${load.networkRequestCount}'
+                        : load.warnings.join(', '),
+                  ),
                 ),
-                OutlinedButton(
-                  key: const Key('preview-3d-load-extension'),
-                  onPressed: controller.loadUnsupportedExtension,
-                  child: const Text('Test required extension'),
+              if (load != null && !load.admitted)
+                ListTile(
+                  key: const Key('preview-3d-error'),
+                  title: Text(load.refusalCode ?? 'GLTF_NOT_ADMITTED'),
                 ),
-                OutlinedButton(
-                  key: const Key('preview-3d-load-external'),
-                  onPressed: controller.loadExternalUri,
-                  child: const Text('Test external URI'),
-                ),
-              ],
-            ),
-            Wrap(
-              spacing: 8,
-              children: [
-                OutlinedButton(
-                  key: const Key('preview-3d-yaw-left'),
-                  onPressed: controller.yawLeft,
-                  child: const Text('Yaw −'),
-                ),
-                OutlinedButton(
-                  key: const Key('preview-3d-yaw-right'),
-                  onPressed: controller.yawRight,
-                  child: const Text('Yaw +'),
-                ),
-                OutlinedButton(
-                  key: const Key('preview-3d-pitch-up'),
-                  onPressed: controller.pitchUp,
-                  child: const Text('Pitch +'),
-                ),
-                OutlinedButton(
-                  key: const Key('preview-3d-pitch-down'),
-                  onPressed: controller.pitchDown,
-                  child: const Text('Pitch −'),
-                ),
-                OutlinedButton(
-                  key: const Key('preview-3d-zoom-in'),
-                  onPressed: controller.zoomIn,
-                  child: const Text('Zoom in'),
-                ),
-                OutlinedButton(
-                  key: const Key('preview-3d-zoom-out'),
-                  onPressed: controller.zoomOut,
-                  child: const Text('Zoom out'),
-                ),
-                OutlinedButton(
-                  key: const Key('preview-3d-reset'),
-                  onPressed: controller.resetCamera,
-                  child: const Text('Reset camera'),
-                ),
-                OutlinedButton(
-                  key: const Key('preview-3d-undo'),
-                  onPressed: controller.canUndo ? controller.undoCamera : null,
-                  child: const Text('Undo camera'),
-                ),
-              ],
-            ),
-          ],
+              Wrap(
+                spacing: 8,
+                children: [
+                  OutlinedButton(
+                    key: const Key('preview-3d-load-cube'),
+                    onPressed: controller.loadUnitCube,
+                    child: const Text('Load unit cube'),
+                  ),
+                  OutlinedButton(
+                    key: const Key('preview-3d-load-extension'),
+                    onPressed: controller.loadUnsupportedExtension,
+                    child: const Text('Test required extension'),
+                  ),
+                  OutlinedButton(
+                    key: const Key('preview-3d-load-external'),
+                    onPressed: controller.loadExternalUri,
+                    child: const Text('Test external URI'),
+                  ),
+                ],
+              ),
+              Wrap(
+                spacing: 8,
+                children: [
+                  OutlinedButton(
+                    key: const Key('preview-3d-yaw-left'),
+                    onPressed: controller.yawLeft,
+                    child: const Text('Yaw −'),
+                  ),
+                  OutlinedButton(
+                    key: const Key('preview-3d-yaw-right'),
+                    onPressed: controller.yawRight,
+                    child: const Text('Yaw +'),
+                  ),
+                  OutlinedButton(
+                    key: const Key('preview-3d-pitch-up'),
+                    onPressed: controller.pitchUp,
+                    child: const Text('Pitch +'),
+                  ),
+                  OutlinedButton(
+                    key: const Key('preview-3d-pitch-down'),
+                    onPressed: controller.pitchDown,
+                    child: const Text('Pitch −'),
+                  ),
+                  OutlinedButton(
+                    key: const Key('preview-3d-zoom-in'),
+                    onPressed: controller.zoomIn,
+                    child: const Text('Zoom in'),
+                  ),
+                  OutlinedButton(
+                    key: const Key('preview-3d-zoom-out'),
+                    onPressed: controller.zoomOut,
+                    child: const Text('Zoom out'),
+                  ),
+                  OutlinedButton(
+                    key: const Key('preview-3d-reset'),
+                    onPressed: controller.resetCamera,
+                    child: const Text('Reset camera'),
+                  ),
+                  OutlinedButton(
+                    key: const Key('preview-3d-undo'),
+                    onPressed: controller.canUndo
+                        ? controller.undoCamera
+                        : null,
+                    child: const Text('Undo camera'),
+                  ),
+                ],
+              ),
+            ],
+          ),
         );
       },
     );

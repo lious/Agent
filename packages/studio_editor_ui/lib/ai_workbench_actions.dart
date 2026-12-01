@@ -13,6 +13,9 @@ import 'package:studio_contracts/studio_contracts.dart';
 import 'model_pack_manager.dart';
 import 'ai_project_writeback.dart';
 
+import 'package:studio_editor_ui/workbench_editing_bay_components.dart';
+import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
+
 const localRuntimeUnavailable = 'LOCAL_RUNTIME_UNAVAILABLE';
 const aiActionInProgress = 'AI_ACTION_IN_PROGRESS';
 const aiActionInputRequired = 'AI_ACTION_INPUT_REQUIRED';
@@ -167,10 +170,7 @@ final class EditorAiActionController extends ChangeNotifier {
     runnerInvocationCount++;
     try {
       final result = await runner.run(
-        EditorAiActionRequest(
-          capabilityId: capabilityId,
-          inputPath: inputPath,
-        ),
+        EditorAiActionRequest(capabilityId: capabilityId, inputPath: inputPath),
         cancelled: cancel.future,
       );
       if (generation != _generation) return;
@@ -325,7 +325,8 @@ class _AiWorkbenchActionPanelState extends State<AiWorkbenchActionPanel> {
 
   List<Widget> _writebackControls(EditorAiActionOutcome? outcome) {
     final writeback = widget.writeback!;
-    final canApply = outcome != null &&
+    final canApply =
+        outcome != null &&
         outcome.status == EditorAiActionStatus.succeeded &&
         outcome.refusalCode == null;
     return [
@@ -381,113 +382,119 @@ class _AiWorkbenchActionPanelState extends State<AiWorkbenchActionPanel> {
   Widget build(BuildContext context) {
     final action = widget.controller;
     final outcome = action.outcome;
-    return ExpansionTile(
-      key: const Key('ai-workbench-action-panel'),
-      title: const Text('AI workbench actions'),
-      children: [
-        const Text(
-          'Run a local AI capability after catalog preflight. '
-          'Missing, unready, or gated packs refuse immediately. '
-          'Web and unconfigured profiles fail closed with '
-          'LOCAL_RUNTIME_UNAVAILABLE. No paid cloud job is started. '
-          'Manual editing stays available.',
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'License warning: unknown / allow_with_warning. '
-          'No commercial grant is minted here.',
-          key: const Key('ai-action-license-banner'),
-        ),
-        Text(
-          'Manual editing available: ${action.manualEditingAvailable}',
-          key: const Key('ai-action-manual-edit'),
-        ),
-        Text(
-          'Status: ${action.status.name}',
-          key: const Key('ai-action-status'),
-        ),
-        const SizedBox(height: 8),
-        TextField(
-          key: const Key('ai-action-input'),
-          controller: _input,
-          decoration: const InputDecoration(
-            labelText: 'Local input path (never uploaded)',
+    return EditingBayTheme.wrap(
+      panel: EditingBayPanelId.aiExecution,
+      child: ExpansionTile(
+        leading: editingBayPanelLeading(EditingBayPanelId.aiExecution),
+        key: const Key('ai-workbench-action-panel'),
+        title: const Text('AI workbench actions'),
+        children: [
+          EditingBayHonestyFrame(
+            child: const Text(
+              'Run a local AI capability after catalog preflight. '
+              'Missing, unready, or gated packs refuse immediately. '
+              'Web and unconfigured profiles fail closed with '
+              'LOCAL_RUNTIME_UNAVAILABLE. No paid cloud job is started. '
+              'Manual editing stays available.',
+            ),
           ),
-        ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            OutlinedButton(
-              key: const Key('ai-action-cancel'),
-              style: OutlinedButton.styleFrom(minimumSize: _touch),
-              onPressed: action.isRunning ? action.cancel : null,
-              child: const Text('Cancel'),
+          const SizedBox(height: 8),
+          EditingBayHonestyFrame(
+            child: Text(
+              'License warning: unknown / allow_with_warning. '
+              'No commercial grant is minted here.',
+              key: const Key('ai-action-license-banner'),
             ),
-            OutlinedButton(
-              key: const Key('ai-action-clear'),
-              style: OutlinedButton.styleFrom(minimumSize: _touch),
-              onPressed: action.isRunning ? null : action.clear,
-              child: const Text('Clear'),
-            ),
-            OutlinedButton(
-              key: const Key('ai-action-retry'),
-              style: OutlinedButton.styleFrom(minimumSize: _touch),
-              onPressed: action.isRunning || outcome == null
-                  ? null
-                  : () => action.run(
-                      outcome.capabilityId,
-                      inputPath: _input.text,
-                    ),
-              child: const Text('Retry'),
-            ),
-          ],
-        ),
-        if (widget.writeback != null) ..._writebackControls(outcome),
-        if (outcome != null)
+          ),
           Text(
-            '${outcome.status.name}'
-            '${outcome.refusalCode == null ? '' : ' · ${outcome.refusalCode}'}'
-            ' · ${outcome.summary}'
-            '${outcome.artifactPath == null ? '' : ' · artifact=${outcome.artifactPath}'}'
-            ' · elapsedMs=${outcome.elapsedMs}'
-            ' · networkRequestCount=${outcome.networkRequestCount}'
-            ' · licenseStatus=${outcome.licenseStatus}'
-            ' · ${outcome.licenseDisposition}'
-            ' · manual editing available',
-            key: const Key('ai-action-banner'),
+            'Manual editing available: ${action.manualEditingAvailable}',
+            key: const Key('ai-action-manual-edit'),
           ),
-        const SizedBox(height: 8),
-        for (final capability in officialEditorAiCapabilities)
-          Builder(
-            builder: (context) {
-              final preflight = action.catalog.preflight(capability.id);
-              return ListTile(
-                key: Key('ai-action-row-${capability.id}'),
-                title: Text(capability.label),
-                subtitle: Text(
-                  preflight.ready
-                      ? 'ready · manual editing available'
-                      : '${preflight.refusalCode} · manual editing available',
-                  key: Key('ai-action-preflight-${capability.id}'),
-                ),
-                trailing: OutlinedButton(
-                  key: Key('ai-action-run-${capability.id}'),
-                  style: OutlinedButton.styleFrom(minimumSize: _touch),
-                  onPressed: action.isRunning
-                      ? null
-                      : () => action.run(
-                          capability.id,
-                          inputPath: _input.text,
-                        ),
-                  child: const Text('Run'),
-                ),
-                minVerticalPadding: 12,
-              );
-            },
+          Text(
+            'Status: ${action.status.name}',
+            key: const Key('ai-action-status'),
           ),
-      ],
+          const SizedBox(height: 8),
+          TextField(
+            key: const Key('ai-action-input'),
+            controller: _input,
+            decoration: const InputDecoration(
+              labelText: 'Local input path (never uploaded)',
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton(
+                key: const Key('ai-action-cancel'),
+                style: OutlinedButton.styleFrom(minimumSize: _touch),
+                onPressed: action.isRunning ? action.cancel : null,
+                child: const Text('Cancel'),
+              ),
+              OutlinedButton(
+                key: const Key('ai-action-clear'),
+                style: OutlinedButton.styleFrom(minimumSize: _touch),
+                onPressed: action.isRunning ? null : action.clear,
+                child: const Text('Clear'),
+              ),
+              OutlinedButton(
+                key: const Key('ai-action-retry'),
+                style: OutlinedButton.styleFrom(minimumSize: _touch),
+                onPressed: action.isRunning || outcome == null
+                    ? null
+                    : () => action.run(
+                        outcome.capabilityId,
+                        inputPath: _input.text,
+                      ),
+                child: const Text('Retry'),
+              ),
+            ],
+          ),
+          if (widget.writeback != null) ..._writebackControls(outcome),
+          if (outcome != null)
+            Text(
+              '${outcome.status.name}'
+              '${outcome.refusalCode == null ? '' : ' · ${outcome.refusalCode}'}'
+              ' · ${outcome.summary}'
+              '${outcome.artifactPath == null ? '' : ' · artifact=${outcome.artifactPath}'}'
+              ' · elapsedMs=${outcome.elapsedMs}'
+              ' · networkRequestCount=${outcome.networkRequestCount}'
+              ' · licenseStatus=${outcome.licenseStatus}'
+              ' · ${outcome.licenseDisposition}'
+              ' · manual editing available',
+              key: const Key('ai-action-banner'),
+            ),
+          const SizedBox(height: 8),
+          for (final capability in officialEditorAiCapabilities)
+            Builder(
+              builder: (context) {
+                final preflight = action.catalog.preflight(capability.id);
+                return ListTile(
+                  key: Key('ai-action-row-${capability.id}'),
+                  title: Text(capability.label),
+                  subtitle: Text(
+                    preflight.ready
+                        ? 'ready · manual editing available'
+                        : '${preflight.refusalCode} · manual editing available',
+                    key: Key('ai-action-preflight-${capability.id}'),
+                  ),
+                  trailing: OutlinedButton(
+                    key: Key('ai-action-run-${capability.id}'),
+                    style: OutlinedButton.styleFrom(minimumSize: _touch),
+                    onPressed: action.isRunning
+                        ? null
+                        : () =>
+                              action.run(capability.id, inputPath: _input.text),
+                    child: const Text('Run'),
+                  ),
+                  minVerticalPadding: 12,
+                );
+              },
+            ),
+        ],
+      ),
     );
   }
 }

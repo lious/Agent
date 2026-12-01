@@ -12,6 +12,8 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_hw_codec_ports/studio_hw_codec_ports.dart';
+import 'package:studio_editor_ui/workbench_editing_bay_components.dart';
+import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 
 /// Canned GPL-tainted inventory used when no live host probe is
 /// injected (for example widget tests). This is not a claim about the
@@ -145,8 +147,7 @@ final class SimulatedHwCodecProbeDelegate implements HwCodecHostProbeDelegate {
       gplFlagsFound: inventory.gplFlagsFound.toList()..sort(),
       notes: [
         'This is a canned diagnostic inventory, not a live host measurement.',
-        if (inventory.gplEnabled)
-          'Inventory is GPL-configured and is not approved for LGPL-only commercial distribution.',
+        if (inventory.gplEnabled) 'Inventory is GPL-configured and is not approved for LGPL-only commercial distribution.',
         'VAAPI render node is not verified in this simulated probe.',
       ],
       inventory: inventory,
@@ -334,8 +335,7 @@ final class EditorHwCodecController extends ChangeNotifier {
     return HwBridgeDiagnostic(
       platform: platform,
       encoder: selection?.encoder ?? requestedEncoder,
-      executionPath:
-          selection?.executionPath ?? HwExecutionPath.cpuFallback,
+      executionPath: selection?.executionPath ?? HwExecutionPath.cpuFallback,
       liveHandlesAfterClose: port.ledger.liveCount,
       fallbackReason: selection?.fallbackReason,
     );
@@ -351,12 +351,10 @@ final class EditorHwCodecController extends ChangeNotifier {
     return HwCodecSelection(
       encoder: encoder,
       executionPath: HwExecutionPath.cpuFallback,
-      fallbackReason:
-          'Host is not this platform; contract diagnostic only, not a real-device probe.',
+      fallbackReason: 'Host is not this platform; contract diagnostic only, not a real-device probe.',
     );
   }
 }
-
 
 class HwCodecDiagnosticsPanel extends StatefulWidget {
   const HwCodecDiagnosticsPanel({super.key, required this.controller});
@@ -372,8 +370,7 @@ class _HwCodecDiagnosticsPanelState extends State<HwCodecDiagnosticsPanel> {
   @override
   void initState() {
     super.initState();
-    if (widget.controller.lastProbe == null &&
-        !widget.controller.probing) {
+    if (widget.controller.lastProbe == null && !widget.controller.probing) {
       unawaited(widget.controller.refreshProbe());
     }
   }
@@ -386,106 +383,119 @@ class _HwCodecDiagnosticsPanelState extends State<HwCodecDiagnosticsPanel> {
         final controller = widget.controller;
         final probe = controller.lastProbe;
         final diagnostic = controller.lastDiagnostic;
-        return ExpansionTile(
-          key: const Key('hw-codec-diagnostics-panel'),
-          title: const Text('Hardware codec ports'),
-          children: [
-            const ListTile(
-              key: Key('hw-codec-honesty-badge'),
-              title: Text(
-                'code-layer HW codec ports / I-016..I-019 remain planned',
-              ),
-              subtitle: Text(
-                'Contract diagnostics only. This panel never marks I-016–I-019 or commercial LGPL compliance as passed.',
-              ),
-            ),
-            SwitchListTile(
-              key: const Key('hw-codec-lgpl-gate'),
-              title: const Text('Require LGPL-only (commercial distribution gate)'),
-              value: controller.requireLgplOnly,
-              onChanged: controller.setRequireLgplOnly,
-            ),
-            if (controller.devOnlyMode)
-              const ListTile(
-                key: Key('hw-codec-dev-only-banner'),
-                title: Text('dev-only / non-commercial'),
-                subtitle: Text(
-                  'The LGPL commercial gate is off for this session. This is a development warning only and is not a commercial compliance pass.',
-                ),
-              ),
-            ListTile(
-              key: const Key('hw-codec-probe-host'),
-              title: Text(probe?.hostLabel ?? 'Host probe not yet run'),
-              subtitle: Text(
-                [
-                  if (probe?.versionLine != null) probe!.versionLine!,
-                  if (probe?.gplEnabled == true) 'GPL-configured FFmpeg',
-                  if (probe != null)
-                    'VAAPI usable on this host: ${probe.vaapiUsableOnThisHost}',
-                  if (probe != null)
-                    'commercialCompliancePassed: ${probe.commercialCompliancePassed}',
-                ].join(' · '),
-              ),
-            ),
-            if (controller.lastErrorCode != null)
-              ListTile(
-                key: const Key('hw-codec-policy-error'),
-                title: Text(controller.lastErrorCode!),
-              ),
-            Wrap(
-              spacing: 8,
-              children: [
-                for (final platform in HwPortPlatform.values)
-                  OutlinedButton(
-                    key: Key('hw-codec-platform-${platform.name}'),
-                    onPressed: () => controller.selectPlatform(platform),
-                    child: Text(switch (platform) {
-                      HwPortPlatform.apple => 'Apple (I-016)',
-                      HwPortPlatform.android => 'Android (I-017)',
-                      HwPortPlatform.windows => 'Windows (I-018)',
-                      HwPortPlatform.linux => 'Linux (I-019)',
-                    }),
+        return EditingBayTheme.wrap(
+          panel: EditingBayPanelId.hwCodec,
+          child: ExpansionTile(
+            leading: editingBayPanelLeading(EditingBayPanelId.hwCodec),
+            key: const Key('hw-codec-diagnostics-panel'),
+            title: const Text('Hardware codec ports'),
+            children: [
+              EditingBayHonestyFrame(
+                child: ListTile(
+                  key: Key('hw-codec-honesty-badge'),
+                  title: Text(
+                    'code-layer HW codec ports / I-016..I-019 remain planned',
                   ),
-                for (final encoder in EditorHwCodecController.officialEncoders)
-                  OutlinedButton(
-                    key: Key('hw-codec-encoder-$encoder'),
-                    onPressed: () => controller.selectRequestedEncoder(encoder),
-                    child: Text(encoder),
+                  subtitle: Text(
+                    'Contract diagnostics only. This panel never marks I-016–I-019 or commercial LGPL compliance as passed.',
                   ),
-                OutlinedButton(
-                  key: const Key('hw-codec-apply-policy'),
-                  onPressed: controller.applyPolicySelection,
-                  child: const Text('Apply LGPL policy'),
                 ),
-                OutlinedButton(
-                  key: const Key('hw-codec-inspect-bridge'),
-                  onPressed: controller.inspectSelectedBridge,
-                  child: const Text('Inspect bridge'),
-                ),
-              ],
-            ),
-            if (controller.lastSelection != null)
-              ListTile(
-                key: const Key('hw-codec-selection'),
-                title: Text(
-                  'Selected ${controller.lastSelection!.encoder} (${controller.lastSelection!.executionPath.name})',
-                ),
-                subtitle: Text(controller.lastSelection!.fallbackReason ?? 'hardware path'),
               ),
-            if (diagnostic != null)
-              ListTile(
-                key: const Key('hw-codec-bridge-diagnostic'),
-                title: Text(
-                  '${diagnostic.platform.name}: ${diagnostic.encoder} / ${diagnostic.executionPath.name}',
+              SwitchListTile(
+                key: const Key('hw-codec-lgpl-gate'),
+                title: const Text(
+                  'Require LGPL-only (commercial distribution gate)',
                 ),
+                value: controller.requireLgplOnly,
+                onChanged: controller.setRequireLgplOnly,
+              ),
+              if (controller.devOnlyMode)
+                const ListTile(
+                  key: Key('hw-codec-dev-only-banner'),
+                  title: Text('dev-only / non-commercial'),
+                  subtitle: Text(
+                    'The LGPL commercial gate is off for this session. This is a development warning only and is not a commercial compliance pass.',
+                  ),
+                ),
+              ListTile(
+                key: const Key('hw-codec-probe-host'),
+                title: Text(probe?.hostLabel ?? 'Host probe not yet run'),
                 subtitle: Text(
                   [
-                    if (diagnostic.fallbackReason != null) diagnostic.fallbackReason!,
-                    'ledger leaks ${diagnostic.liveHandlesAfterClose}',
+                    if (probe?.versionLine != null) probe!.versionLine!,
+                    if (probe?.gplEnabled == true) 'GPL-configured FFmpeg',
+                    if (probe != null)
+                      'VAAPI usable on this host: ${probe.vaapiUsableOnThisHost}',
+                    if (probe != null)
+                      'commercialCompliancePassed: ${probe.commercialCompliancePassed}',
                   ].join(' · '),
                 ),
               ),
-          ],
+              if (controller.lastErrorCode != null)
+                ListTile(
+                  key: const Key('hw-codec-policy-error'),
+                  title: Text(controller.lastErrorCode!),
+                ),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final platform in HwPortPlatform.values)
+                    OutlinedButton(
+                      key: Key('hw-codec-platform-${platform.name}'),
+                      onPressed: () => controller.selectPlatform(platform),
+                      child: Text(switch (platform) {
+                        HwPortPlatform.apple => 'Apple (I-016)',
+                        HwPortPlatform.android => 'Android (I-017)',
+                        HwPortPlatform.windows => 'Windows (I-018)',
+                        HwPortPlatform.linux => 'Linux (I-019)',
+                      }),
+                    ),
+                  for (final encoder
+                      in EditorHwCodecController.officialEncoders)
+                    OutlinedButton(
+                      key: Key('hw-codec-encoder-$encoder'),
+                      onPressed: () =>
+                          controller.selectRequestedEncoder(encoder),
+                      child: Text(encoder),
+                    ),
+                  OutlinedButton(
+                    key: const Key('hw-codec-apply-policy'),
+                    onPressed: controller.applyPolicySelection,
+                    child: const Text('Apply LGPL policy'),
+                  ),
+                  OutlinedButton(
+                    key: const Key('hw-codec-inspect-bridge'),
+                    onPressed: controller.inspectSelectedBridge,
+                    child: const Text('Inspect bridge'),
+                  ),
+                ],
+              ),
+              if (controller.lastSelection != null)
+                ListTile(
+                  key: const Key('hw-codec-selection'),
+                  title: Text(
+                    'Selected ${controller.lastSelection!.encoder} (${controller.lastSelection!.executionPath.name})',
+                  ),
+                  subtitle: Text(
+                    controller.lastSelection!.fallbackReason ?? 'hardware path',
+                  ),
+                ),
+              if (diagnostic != null)
+                ListTile(
+                  key: const Key('hw-codec-bridge-diagnostic'),
+                  title: Text(
+                    '${diagnostic.platform.name}: ${diagnostic.encoder} / ${diagnostic.executionPath.name}',
+                  ),
+                  subtitle: Text(
+                    [
+                      if (diagnostic.fallbackReason != null)
+                        diagnostic.fallbackReason!,
+                      'ledger leaks ${diagnostic.liveHandlesAfterClose}',
+                    ].join(' · '),
+                  ),
+                ),
+            ],
+          ),
         );
       },
     );

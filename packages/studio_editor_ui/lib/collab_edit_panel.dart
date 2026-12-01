@@ -8,6 +8,9 @@ import 'package:studio_document/studio_document.dart';
 
 import 'ai_project_writeback.dart';
 
+import 'package:studio_editor_ui/workbench_editing_bay_components.dart';
+import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
+
 final class ProjectCommandCollabPort implements CollabProjectPort {
   ProjectCommandCollabPort(this.delegate);
   final ProjectCommandPort delegate;
@@ -25,8 +28,7 @@ final class ProjectCommandCollabPort implements CollabProjectPort {
   Future<ProjectDocument> edit(
     EditOperation operation, {
     required BigInt expectedRevision,
-  }) =>
-      delegate.edit(operation, expectedRevision: expectedRevision);
+  }) => delegate.edit(operation, expectedRevision: expectedRevision);
 
   @override
   Future<ProjectDocument> undo({required BigInt expectedRevision}) =>
@@ -153,70 +155,78 @@ class CollabEditPanel extends StatelessWidget {
       listenable: controller,
       builder: (context, _) {
         final conflicts = controller.conflicts;
-        return ExpansionTile(
-          key: const Key('collab-edit-panel'),
-          title: const Text('Cross-device edit proposals'),
-          subtitle: Text(
-            'Device ${controller.deviceLabel} · revision ${controller.revision} · '
-            '${conflicts.length} conflict(s)',
-          ),
-          children: [
-            ListTile(
-              key: const Key('collab-lease-status'),
-              title: Text(
-                controller.holdsWriterLease
-                    ? 'Writer lease held by ${controller.deviceId}'
-                    : 'Writer lease not held',
-              ),
-              trailing: OutlinedButton(
-                key: const Key('collab-lease-toggle'),
-                onPressed: controller.holdsWriterLease
-                    ? controller.releaseLease
-                    : controller.acquireLease,
-                child: Text(
-                  controller.holdsWriterLease ? 'Release lease' : 'Acquire lease',
-                ),
-              ),
+        return EditingBayTheme.wrap(
+          panel: EditingBayPanelId.collabConflict,
+          child: ExpansionTile(
+            leading: editingBayPanelLeading(EditingBayPanelId.collabConflict),
+            key: const Key('collab-edit-panel'),
+            title: const Text('Cross-device edit proposals'),
+            subtitle: Text(
+              'Device ${controller.deviceLabel} · revision ${controller.revision} · '
+              '${conflicts.length} conflict(s)',
             ),
-            ListTile(
-              key: const Key('collab-revision'),
-              title: Text('Project revision ${controller.revision}'),
-              subtitle: Text(
-                'Manual editing available: ${controller.manualEditingAvailable}',
-              ),
-            ),
-            ListTile(
-              key: const Key('collab-pending-count'),
-              title: Text('Pending proposals: ${controller.pending.length}'),
-              subtitle: Text('Conflicts: ${conflicts.length}'),
-            ),
-            if (controller.lastError != null)
+            children: [
               ListTile(
-                key: const Key('collab-last-error'),
-                title: Text('${controller.lastError}'),
-              ),
-            if (controller.lastOutcome != null)
-              ListTile(
-                key: const Key('collab-last-outcome'),
+                key: const Key('collab-lease-status'),
                 title: Text(
-                  'Last outcome: ${controller.lastOutcome!.kind.name}'
-                  '${controller.lastOutcome!.code == null ? '' : ' (${controller.lastOutcome!.code})'}',
+                  controller.holdsWriterLease
+                      ? 'Writer lease held by ${controller.deviceId}'
+                      : 'Writer lease not held',
                 ),
-                subtitle: Text(controller.lastOutcome!.detail),
+                trailing: OutlinedButton(
+                  key: const Key('collab-lease-toggle'),
+                  onPressed: controller.holdsWriterLease
+                      ? controller.releaseLease
+                      : controller.acquireLease,
+                  child: Text(
+                    controller.holdsWriterLease
+                        ? 'Release lease'
+                        : 'Acquire lease',
+                  ),
+                ),
               ),
-            for (final conflict in conflicts)
-              _ConflictRow(
-                record: conflict,
-                onResolve: (strategy) =>
-                    controller.resolve(conflict.proposal.proposalId, strategy),
-              ),
-            if (controller.auditTrail.isNotEmpty)
               ListTile(
-                key: const Key('collab-last-audit'),
-                title: Text('Last audit: ${controller.auditTrail.last.kind}'),
-                subtitle: Text(controller.auditTrail.last.detail),
+                key: const Key('collab-revision'),
+                title: Text('Project revision ${controller.revision}'),
+                subtitle: Text(
+                  'Manual editing available: ${controller.manualEditingAvailable}',
+                ),
               ),
-          ],
+              ListTile(
+                key: const Key('collab-pending-count'),
+                title: Text('Pending proposals: ${controller.pending.length}'),
+                subtitle: Text('Conflicts: ${conflicts.length}'),
+              ),
+              if (controller.lastError != null)
+                ListTile(
+                  key: const Key('collab-last-error'),
+                  title: Text('${controller.lastError}'),
+                ),
+              if (controller.lastOutcome != null)
+                ListTile(
+                  key: const Key('collab-last-outcome'),
+                  title: Text(
+                    'Last outcome: ${controller.lastOutcome!.kind.name}'
+                    '${controller.lastOutcome!.code == null ? '' : ' (${controller.lastOutcome!.code})'}',
+                  ),
+                  subtitle: Text(controller.lastOutcome!.detail),
+                ),
+              for (final conflict in conflicts)
+                _ConflictRow(
+                  record: conflict,
+                  onResolve: (strategy) => controller.resolve(
+                    conflict.proposal.proposalId,
+                    strategy,
+                  ),
+                ),
+              if (controller.auditTrail.isNotEmpty)
+                ListTile(
+                  key: const Key('collab-last-audit'),
+                  title: Text('Last audit: ${controller.auditTrail.last.kind}'),
+                  subtitle: Text(controller.auditTrail.last.detail),
+                ),
+            ],
+          ),
         );
       },
     );
@@ -238,10 +248,7 @@ class _ConflictRow extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            key: Key('collab-conflict-row-$id'),
-            'Conflict $id · $code',
-          ),
+          Text(key: Key('collab-conflict-row-$id'), 'Conflict $id · $code'),
           Wrap(
             spacing: 8,
             children: [
