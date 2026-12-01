@@ -4,6 +4,7 @@ export 'approval.dart';
 export 'budget.dart';
 export 'device_scheduler.dart';
 export 'pending_result.dart';
+export 'loopback_compute_adapter.dart';
 export 'mailbox.dart';
 export 'roles.dart';
 export 'reconcile.dart';

@@ -16,6 +16,7 @@
     "packages/studio_editor_ui",
     "packages/studio_media",
     "apps/studio_web",
+    "apps/studio_android_harness",
     "packages/studio_peer_io",
     "packages/studio_peer_ui",
     "packages/studio_play",

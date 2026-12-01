@@ -1,0 +1,28 @@
+name: studio_android_harness
+description: Same-box Android loopback harness. Not physical E2E or XD-010.
+publish_to: "none"
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.0
+
+resolution: workspace
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: 1.11.1
+  studio_contracts:
+    path: ../../packages/studio_contracts
+  studio_harness:
+    path: ../../packages/studio_harness
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  integration_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
