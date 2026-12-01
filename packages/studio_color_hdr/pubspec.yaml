@@ -1,0 +1,19 @@
+{
+  "name": "studio_color_hdr",
+  "version": "0.1.0",
+  "publish_to": "none",
+  "description": "I-059 HDR/color capability, tone-map confirmation, and numerical EETF contracts. This is a code-layer package, not an I-059 or V-006 qualification, and not an appearance measurement.",
+  "environment": {
+    "sdk": "^3.14.0"
+  },
+  "resolution": "workspace",
+  "dependencies": {
+    "studio_contracts": {
+      "path": "../studio_contracts"
+    }
+  },
+  "dev_dependencies": {
+    "test": "^1.26.3",
+    "lints": "^6.0.0"
+  }
+}

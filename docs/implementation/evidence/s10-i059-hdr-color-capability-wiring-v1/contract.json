@@ -1,0 +1,18 @@
+{
+  "increment": "4.85",
+  "base": "18d0d167e8836d3fe0025b033b5a9792a1fc9ece",
+  "adr": "0368",
+  "tasks": [
+    "I-059"
+  ],
+  "dartIoImportedByWebSafeBarrel": false,
+  "sqliteUserVersion": 9,
+  "i059Claimed": false,
+  "v006Claimed": false,
+  "appearanceQualified": false,
+  "hdrDisplayVerifiedOnHostDefault": false,
+  "numericOnlyWithoutVerifiedDisplay": true,
+  "silentTonemapForbidden": true,
+  "frozenColorEffectsUntouched": true,
+  "frozenColorPipelineAdmissionUntouched": true
+}

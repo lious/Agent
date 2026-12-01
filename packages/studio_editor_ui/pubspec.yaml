@@ -43,6 +43,9 @@
     },
     "studio_i18n_a11y": {
       "path": "../studio_i18n_a11y"
+    },
+    "studio_color_hdr": {
+      "path": "../studio_color_hdr"
     }
   },
   "dev_dependencies": {

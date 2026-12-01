@@ -9,6 +9,7 @@ import 'package:studio_editor_ui/cloud_jobs_quota_panel.dart';
 import 'package:studio_editor_ui/release_compliance_panel.dart';
 import 'package:studio_editor_ui/audio_loudness_limiter_panel.dart';
 import 'package:studio_editor_ui/locale_accessibility_panel.dart';
+import 'package:studio_editor_ui/hdr_color_capability_panel.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -119,6 +120,7 @@ class _WebStudioState extends State<WebStudioApp> {
   EditorComplianceController? _compliance;
   EditorLoudnessMeterController? _loudness;
   EditorLocaleA11yController? _localeA11y;
+  EditorHdrColorController? _hdrColor;
   BrowserProjectCommandPort? _commands;
   @override
   void initState() {
@@ -266,6 +268,11 @@ class _WebStudioState extends State<WebStudioApp> {
         final localeA11y = EditorLocaleA11yController();
         localeA11y.addListener(_onLocaleA11y);
         _localeA11y = localeA11y;
+        _hdrColor?.removeListener(_onHdrColor);
+        _hdrColor?.dispose();
+        final hdrColor = EditorHdrColorController();
+        hdrColor.addListener(_onHdrColor);
+        _hdrColor = hdrColor;
       });
       writeback.addListener(_onWriteback);
     } catch (e) {
@@ -308,6 +315,10 @@ class _WebStudioState extends State<WebStudioApp> {
   }
 
   void _onLocaleA11y() {
+    if (mounted) setState(() {});
+  }
+
+  void _onHdrColor() {
     if (mounted) setState(() {});
   }
 
@@ -379,6 +390,8 @@ class _WebStudioState extends State<WebStudioApp> {
     _loudness?.dispose();
     _localeA11y?.removeListener(_onLocaleA11y);
     _localeA11y?.dispose();
+    _hdrColor?.removeListener(_onHdrColor);
+    _hdrColor?.dispose();
     _aiActions.dispose();
     _packTransfer.dispose();
     _modelCatalog.dispose();
@@ -430,6 +443,8 @@ class _WebStudioState extends State<WebStudioApp> {
               AudioLoudnessLimiterPanel(controller: _loudness!),
             if (_localeA11y != null)
               LocaleAccessibilityPanel(controller: _localeA11y!),
+            if (_hdrColor != null)
+              HdrColorCapabilityPanel(controller: _hdrColor!),
             if (_fixture != null) ...[
               Text('Fixture App rebuild: $_fixtureRebuilds'),
               TextButton(
