@@ -52,6 +52,9 @@
     },
     "studio_hw_codec_ports": {
       "path": "../studio_hw_codec_ports"
+    },
+    "studio_qa_loop": {
+      "path": "../studio_qa_loop"
     }
   },
   "dev_dependencies": {

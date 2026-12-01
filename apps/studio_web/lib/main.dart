@@ -12,6 +12,7 @@ import 'package:studio_editor_ui/locale_accessibility_panel.dart';
 import 'package:studio_editor_ui/hdr_color_capability_panel.dart';
 import 'package:studio_editor_ui/preview_3d_panel.dart';
 import 'package:studio_editor_ui/hw_codec_diagnostics_panel.dart';
+import 'package:studio_editor_ui/qa_erase_workbench_panel.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -125,6 +126,8 @@ class _WebStudioState extends State<WebStudioApp> {
   EditorHdrColorController? _hdrColor;
   EditorPreview3DController? _preview3d;
   EditorHwCodecController? _hwCodec;
+  EditorQaLoopController? _qaLoop;
+  EditorEraseSessionController? _eraseSession;
   BrowserProjectCommandPort? _commands;
   @override
   void initState() {
@@ -289,6 +292,16 @@ class _WebStudioState extends State<WebStudioApp> {
         );
         hwCodec.addListener(_onHwCodec);
         _hwCodec = hwCodec;
+        _qaLoop?.removeListener(_onQaLoop);
+        _qaLoop?.dispose();
+        final qaLoop = EditorQaLoopController();
+        qaLoop.addListener(_onQaLoop);
+        _qaLoop = qaLoop;
+        _eraseSession?.removeListener(_onEraseSession);
+        _eraseSession?.dispose();
+        final eraseSession = EditorEraseSessionController();
+        eraseSession.addListener(_onEraseSession);
+        _eraseSession = eraseSession;
       });
       writeback.addListener(_onWriteback);
     } catch (e) {
@@ -343,6 +356,14 @@ class _WebStudioState extends State<WebStudioApp> {
   }
 
   void _onHwCodec() {
+    if (mounted) setState(() {});
+  }
+
+  void _onQaLoop() {
+    if (mounted) setState(() {});
+  }
+
+  void _onEraseSession() {
     if (mounted) setState(() {});
   }
 
@@ -420,6 +441,10 @@ class _WebStudioState extends State<WebStudioApp> {
     _preview3d?.dispose();
     _hwCodec?.removeListener(_onHwCodec);
     _hwCodec?.dispose();
+    _qaLoop?.removeListener(_onQaLoop);
+    _qaLoop?.dispose();
+    _eraseSession?.removeListener(_onEraseSession);
+    _eraseSession?.dispose();
     _aiActions.dispose();
     _packTransfer.dispose();
     _modelCatalog.dispose();
@@ -477,6 +502,8 @@ class _WebStudioState extends State<WebStudioApp> {
               Preview3DPanel(controller: _preview3d!),
             if (_hwCodec != null)
               HwCodecDiagnosticsPanel(controller: _hwCodec!),
+            if (_qaLoop != null && _eraseSession != null)
+              QaAndEraseWorkbenchPanel(qa: _qaLoop!, erase: _eraseSession!),
             if (_fixture != null) ...[
               Text('Fixture App rebuild: $_fixtureRebuilds'),
               TextButton(

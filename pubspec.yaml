@@ -52,6 +52,7 @@
     "packages/studio_color_hdr",
     "packages/studio_preview_3d",
     "packages/studio_nle_ops",
+    "packages/studio_qa_loop",
     "packages/studio_resource_admission",
     "packages/studio_container_probe",
     "packages/studio_delivery_fps",

@@ -1,0 +1,19 @@
+{
+  "increment": "4.89",
+  "base": "bb8ea2209b6bedaf7052f8e185ba95212cb6ee53",
+  "adr": "0372",
+  "tasks": [
+    "I-035",
+    "I-045"
+  ],
+  "dartIoImportedByWebSafeBarrel": false,
+  "sqliteUserVersion": 9,
+  "i035Claimed": false,
+  "i045Claimed": false,
+  "i043Claimed": false,
+  "autoPassEnabled": false,
+  "proposeSmartMaskInvoked": false,
+  "v020Passed": false,
+  "v012Passed": false,
+  "frozenQaAndEraseSourcesUntouched": true
+}
