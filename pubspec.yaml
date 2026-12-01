@@ -42,6 +42,7 @@
     "packages/studio_fallback_probe",
     "packages/studio_compat_registry",
     "packages/studio_codec_probe",
+    "packages/studio_hw_codec_ports",
     "packages/studio_resource_admission",
     "packages/studio_container_probe",
     "packages/studio_delivery_fps",
