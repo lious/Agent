@@ -4,6 +4,7 @@ import 'package:studio_editor_ui/ai_workbench_actions.dart';
 import 'package:studio_editor_ui/ai_project_writeback.dart';
 import 'package:studio_editor_ui/model_pack_transfer.dart';
 import 'package:studio_editor_ui/collab_edit_panel.dart';
+import 'package:studio_editor_ui/subscription_paywall.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -109,6 +110,7 @@ class _WebStudioState extends State<WebStudioApp> {
   late final EditorModelPackTransferController _packTransfer;
   EditorAiWritebackController? _writeback;
   EditorCollabEditController? _collab;
+  EditorSubscriptionController? _subscription;
   BrowserProjectCommandPort? _commands;
   @override
   void initState() {
@@ -231,6 +233,11 @@ class _WebStudioState extends State<WebStudioApp> {
         collab.acquireLease();
         collab.addListener(_onCollab);
         _collab = collab;
+        _subscription?.removeListener(_onSubscription);
+        _subscription?.dispose();
+        final subscription = EditorSubscriptionController();
+        subscription.addListener(_onSubscription);
+        _subscription = subscription;
       });
       writeback.addListener(_onWriteback);
     } catch (e) {
@@ -254,6 +261,10 @@ class _WebStudioState extends State<WebStudioApp> {
       _project = document;
       _title.text = document.title;
     });
+  }
+
+  void _onSubscription() {
+    if (mounted) setState(() {});
   }
 
   Future<void> _edit(EditOperation operation) async {
@@ -314,6 +325,8 @@ class _WebStudioState extends State<WebStudioApp> {
     _writeback?.dispose();
     _collab?.removeListener(_onCollab);
     _collab?.dispose();
+    _subscription?.removeListener(_onSubscription);
+    _subscription?.dispose();
     _aiActions.dispose();
     _packTransfer.dispose();
     _modelCatalog.dispose();
@@ -348,6 +361,8 @@ class _WebStudioState extends State<WebStudioApp> {
               writeback: _writeback,
             ),
             if (_collab != null) CollabEditPanel(controller: _collab!),
+            if (_subscription != null)
+              SubscriptionPaywallPanel(controller: _subscription!),
             if (_fixture != null) ...[
               Text('Fixture App rebuild: $_fixtureRebuilds'),
               TextButton(

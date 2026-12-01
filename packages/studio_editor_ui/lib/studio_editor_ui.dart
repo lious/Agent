@@ -5,9 +5,11 @@ import 'model_pack_transfer.dart';
 import 'ai_workbench_actions.dart';
 import 'ai_project_writeback.dart';
 import 'collab_edit_panel.dart';
+import 'subscription_paywall.dart';
 export 'ai_project_writeback.dart';
 export 'model_pack_transfer.dart';
 export 'collab_edit_panel.dart';
+export 'subscription_paywall.dart';
 
 import 'package:studio_peer_ui/studio_peer_ui.dart';
 
@@ -104,6 +106,7 @@ class _FoundationAppState extends State<FoundationApp>
   late final EditorAiWritebackController _writeback;
   late final EditorModelPackTransferController _packTransfer;
   late final EditorCollabEditController _collab;
+  late final EditorSubscriptionController _subscription;
   late final bool _ownedModelCatalog;
   late final bool _ownedPackTransfer;
 
@@ -399,6 +402,8 @@ class _FoundationAppState extends State<FoundationApp>
     );
     _collab.acquireLease();
     _collab.addListener(_onCollab);
+    _subscription = EditorSubscriptionController();
+    _subscription.addListener(_onSubscription);
     _project = widget.workspace.openDemo();
     _title = TextEditingController(text: _project.title);
     _masterGain.text = '${_project.toJson()['audioBuses'][0]['gainDb']}';
@@ -672,12 +677,18 @@ class _FoundationAppState extends State<FoundationApp>
     }
   }
 
+  void _onSubscription() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
     _writeback.dispose();
     _aiActions.dispose();
     _collab.removeListener(_onCollab);
     _collab.dispose();
+    _subscription.removeListener(_onSubscription);
+    _subscription.dispose();
     if (_ownedPackTransfer) _packTransfer.dispose();
     if (_ownedModelCatalog) _modelCatalog.dispose();
     _pasteAt.dispose();
@@ -2894,6 +2905,7 @@ class _FoundationAppState extends State<FoundationApp>
                       writeback: _writeback,
                     ),
                     CollabEditPanel(controller: _collab),
+                    SubscriptionPaywallPanel(controller: _subscription),
                     ExpansionTile(
                       key: const Key('caption-panel'),
                       title: const Text('Caption editor'),

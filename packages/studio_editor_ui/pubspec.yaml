@@ -28,6 +28,9 @@
     },
     "studio_collab_edit": {
       "path": "../studio_collab_edit"
+    },
+    "studio_billing": {
+      "path": "../studio_billing"
     }
   },
   "dev_dependencies": {

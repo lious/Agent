@@ -1,0 +1,14 @@
+{
+  "increment": "4.80",
+  "base": "e9b409ad11bf38de87a030001c3973ac95aa99c4",
+  "adr": "0363",
+  "task": "I-053",
+  "dartIoImportedByWebSafeBarrel": false,
+  "sqliteUserVersion": 9,
+  "i053MarkedComplete": false,
+  "v022Claimed": false,
+  "paidApiCalled": false,
+  "storeSdkConnected": false,
+  "liveStoreConnected": false,
+  "catalogIsLiveStorePrice": false
+}
