@@ -1,0 +1,143 @@
+{
+  "asrTranscript": "Open the North Gate now!",
+  "constructedFixtureSmoke": true,
+  "dartClass": "MultimodalIngestLinuxRunner",
+  "dartPackage": "packages/studio_context",
+  "evidenceRefValidRate": 1.0,
+  "extractedFactCount": 5,
+  "factAccuracy": 1.0,
+  "factAccuracyNote": "Accuracy is measured only on constructed Linux fixtures (plain text, 3-page PDF, tesseract OCR of a raster page, and whisper-base ASR of espeak-ng speech). This is not a substitute for real-world VL visual inference or multi-document QA.",
+  "facts": [
+    {
+      "evidence": {
+        "endByte": 46,
+        "page": 1,
+        "startByte": 35
+      },
+      "id": "text-willow-1188",
+      "lane": "text",
+      "sourceId": "fixture-text",
+      "text": "WILLOW-1188"
+    },
+    {
+      "evidence": {
+        "bbox": [
+          0.3432058823529412,
+          0.0745909090909091,
+          0.17164705882352937,
+          0.02102272727272727
+        ],
+        "page": 1
+      },
+      "id": "pdf-alpha-7259-p1",
+      "lane": "pdf",
+      "sourceId": "fixture-pdf",
+      "text": "ALPHA-7259"
+    },
+    {
+      "evidence": {
+        "bbox": [
+          0.3693823529411765,
+          0.0745909090909091,
+          0.20102941176470585,
+          0.02102272727272727
+        ],
+        "page": 2
+      },
+      "id": "pdf-harbor-3302-p2",
+      "lane": "pdf",
+      "sourceId": "fixture-pdf",
+      "text": "HARBOR-3302"
+    },
+    {
+      "evidence": {
+        "bbox": [
+          0.12156862745098039,
+          0.08969696969696969,
+          0.2784313725490196,
+          0.02666666666666667
+        ],
+        "page": 1
+      },
+      "id": "ocr-bridge-4401",
+      "lane": "ocr",
+      "sourceId": "fixture-ocr",
+      "text": "BRIDGE-4401"
+    },
+    {
+      "evidence": {
+        "ptsMs": 0
+      },
+      "id": "asr-north-gate",
+      "lane": "asr",
+      "sourceId": "fixture-video",
+      "text": "NORTH GATE"
+    }
+  ],
+  "foundFactIds": [
+    "alpha-7259",
+    "bridge-4401",
+    "harbor-3302",
+    "north-gate",
+    "willow-1188"
+  ],
+  "fullMotionCoverageClaimed": false,
+  "goldFactIds": [
+    "willow-1188",
+    "alpha-7259",
+    "harbor-3302",
+    "bridge-4401",
+    "north-gate"
+  ],
+  "inTreeEvidenceWritten": false,
+  "keyframeCount": 1,
+  "keyframes": [
+    {
+      "fullMotionCoverageClaimed": false,
+      "path": "keyframe_00000.png",
+      "pictType": "I",
+      "ptsMs": 0
+    }
+  ],
+  "listeningMedianInvented": false,
+  "networkRequestCount": 0,
+  "ocrText": "BRIDGE-4401 OCR raster page",
+  "paidApiSpendUsd": 0,
+  "pdfInfo": "Custom Metadata: no\nMetadata Stream: no\nTagged:          no\nUserProperties:  no\nSuspects:        no\nForm:            none\nJavaScript:      no\nPages:           3\nEncrypted:       no\nPage size:       612 x 792 pts (letter)\nPage rot:        0\nFile size:       1349 bytes\nOptimized:       no\nPDF version:     1.4\n",
+  "postDeleteHitCount": 0,
+  "postDeleteHitCountBySource": {
+    "fixture-ocr": 0,
+    "fixture-pdf": 0,
+    "fixture-text": 0,
+    "fixture-video": 0
+  },
+  "preDeleteHitCountBySource": {
+    "fixture-ocr": 1,
+    "fixture-pdf": 2,
+    "fixture-text": 1,
+    "fixture-video": 1
+  },
+  "probePath": "tools/spikes/multimodal/run_probe.py",
+  "profile": "ANALYSIS-linux-local",
+  "sameHashSameParamsPaidParseCount": 0,
+  "sameHashSameParamsParseExecuteCount": 1,
+  "sampledKeyframesDoNotClaimFullMotion": true,
+  "taskId": "V-025",
+  "tools": {
+    "espeakNg": "espeak-ng",
+    "ffmpeg": "ffmpeg version 7.1.5-0+deb13u1 Copyright (c) 2000-2026 the FFmpeg developers",
+    "pdfinfo": "poppler-utils pdfinfo",
+    "pdftoppm": "poppler-utils pdftoppm",
+    "pdftotext": "poppler-utils pdftotext",
+    "tesseract": "tesseract 5.5.0",
+    "whisperModel": "/workspace/studio-model-packs/whisper-base@1.0.0/versions/1.0.0/ggml-base.bin",
+    "whisperRunner": "/workspace/toolchains/whisper.cpp/build/bin/studio-whisper-run",
+    "whisperSourceRevision": "96ec4d9823e9d0211944172da35f9f29134af990",
+    "whisperVersion": "1.9.6"
+  },
+  "v025RemainingAcceptance": "\u5df2\u77e5\u6587\u672c\u4e8b\u5b9e\u63d0\u53d6\u51c6\u786e\u7387\u76ee\u6807\u226595%\uff1b\u6bcf\u6761\u4e8b\u5b9e\u8bc1\u636e\u9875/\u6846/PTS\u5f15\u7528\u6709\u6548=100%\uff1b\u540chash\u540c\u53c2\u6570\u4ed8\u8d39\u89e3\u6790\u22641\uff1b\u5220\u9664\u540e\u547d\u4e2d=0\u3002",
+  "v025RemainingAcceptanceMet": false,
+  "vlLane": "unprovisioned",
+  "vlVisualInferenceClaimed": false,
+  "wallSeconds": 1.2878896809997968
+}

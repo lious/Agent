@@ -4,6 +4,7 @@ export 'context_codes.dart';
 export 'grants.dart';
 export 'hashing.dart';
 export 'ingest.dart';
+export 'multimodal_ingest_linux.dart';
 export 'locators.dart';
 export 'projection.dart';
 export 'reducer.dart';
