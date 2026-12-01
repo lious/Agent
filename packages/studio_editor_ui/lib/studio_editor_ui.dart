@@ -8,12 +8,14 @@ import 'collab_edit_panel.dart';
 import 'subscription_paywall.dart';
 import 'cloud_jobs_quota_panel.dart';
 import 'release_compliance_panel.dart';
+import 'audio_loudness_limiter_panel.dart';
 export 'ai_project_writeback.dart';
 export 'model_pack_transfer.dart';
 export 'collab_edit_panel.dart';
 export 'subscription_paywall.dart';
 export 'cloud_jobs_quota_panel.dart';
 export 'release_compliance_panel.dart';
+export 'audio_loudness_limiter_panel.dart';
 
 import 'package:studio_peer_ui/studio_peer_ui.dart';
 
@@ -113,6 +115,7 @@ class _FoundationAppState extends State<FoundationApp>
   late final EditorSubscriptionController _subscription;
   late final EditorCloudGatewayController _cloud;
   late final EditorComplianceController _compliance;
+  late final EditorLoudnessMeterController _loudness;
   late final bool _ownedModelCatalog;
   late final bool _ownedPackTransfer;
 
@@ -414,6 +417,8 @@ class _FoundationAppState extends State<FoundationApp>
     _cloud.addListener(_onCloud);
     _compliance = EditorComplianceController();
     _compliance.addListener(_onCompliance);
+    _loudness = EditorLoudnessMeterController();
+    _loudness.addListener(_onLoudness);
     _project = widget.workspace.openDemo();
     _title = TextEditingController(text: _project.title);
     _masterGain.text = '${_project.toJson()['audioBuses'][0]['gainDb']}';
@@ -699,6 +704,10 @@ class _FoundationAppState extends State<FoundationApp>
     if (mounted) setState(() {});
   }
 
+  void _onLoudness() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
     _writeback.dispose();
@@ -711,6 +720,8 @@ class _FoundationAppState extends State<FoundationApp>
     _cloud.dispose();
     _compliance.removeListener(_onCompliance);
     _compliance.dispose();
+    _loudness.removeListener(_onLoudness);
+    _loudness.dispose();
     if (_ownedPackTransfer) _packTransfer.dispose();
     if (_ownedModelCatalog) _modelCatalog.dispose();
     _pasteAt.dispose();
@@ -2930,6 +2941,7 @@ class _FoundationAppState extends State<FoundationApp>
                     SubscriptionPaywallPanel(controller: _subscription),
                     CloudJobsQuotaPanel(controller: _cloud),
                     ReleaseCompliancePanel(controller: _compliance),
+                    AudioLoudnessLimiterPanel(controller: _loudness),
                     ExpansionTile(
                       key: const Key('caption-panel'),
                       title: const Text('Caption editor'),

@@ -1,0 +1,16 @@
+{
+  "increment": "4.83",
+  "base": "aa572566c9266ee83a4dba37138ca6015d9b0632",
+  "adr": "0366",
+  "tasks": ["V-024", "I-060"],
+  "dartIoImportedByWebSafeBarrel": false,
+  "sqliteUserVersion": 9,
+  "v024Claimed": false,
+  "i060Claimed": false,
+  "advancedDspQualified": false,
+  "defaultExportUsesLimiter": false,
+  "previewUsesExportAlgorithm": true,
+  "truePeakCeilingDbTpDefault": -1.0,
+  "truePeakToleranceDb": 0.1,
+  "lengthErrorSamplesMax": 1
+}

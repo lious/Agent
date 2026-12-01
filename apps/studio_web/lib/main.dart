@@ -7,6 +7,7 @@ import 'package:studio_editor_ui/collab_edit_panel.dart';
 import 'package:studio_editor_ui/subscription_paywall.dart';
 import 'package:studio_editor_ui/cloud_jobs_quota_panel.dart';
 import 'package:studio_editor_ui/release_compliance_panel.dart';
+import 'package:studio_editor_ui/audio_loudness_limiter_panel.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -115,6 +116,7 @@ class _WebStudioState extends State<WebStudioApp> {
   EditorSubscriptionController? _subscription;
   EditorCloudGatewayController? _cloud;
   EditorComplianceController? _compliance;
+  EditorLoudnessMeterController? _loudness;
   BrowserProjectCommandPort? _commands;
   @override
   void initState() {
@@ -252,6 +254,11 @@ class _WebStudioState extends State<WebStudioApp> {
         final compliance = EditorComplianceController();
         compliance.addListener(_onCompliance);
         _compliance = compliance;
+        _loudness?.removeListener(_onLoudness);
+        _loudness?.dispose();
+        final loudness = EditorLoudnessMeterController();
+        loudness.addListener(_onLoudness);
+        _loudness = loudness;
       });
       writeback.addListener(_onWriteback);
     } catch (e) {
@@ -286,6 +293,10 @@ class _WebStudioState extends State<WebStudioApp> {
   }
 
   void _onCompliance() {
+    if (mounted) setState(() {});
+  }
+
+  void _onLoudness() {
     if (mounted) setState(() {});
   }
 
@@ -353,6 +364,8 @@ class _WebStudioState extends State<WebStudioApp> {
     _cloud?.dispose();
     _compliance?.removeListener(_onCompliance);
     _compliance?.dispose();
+    _loudness?.removeListener(_onLoudness);
+    _loudness?.dispose();
     _aiActions.dispose();
     _packTransfer.dispose();
     _modelCatalog.dispose();
@@ -392,6 +405,8 @@ class _WebStudioState extends State<WebStudioApp> {
             if (_cloud != null) CloudJobsQuotaPanel(controller: _cloud!),
             if (_compliance != null)
               ReleaseCompliancePanel(controller: _compliance!),
+            if (_loudness != null)
+              AudioLoudnessLimiterPanel(controller: _loudness!),
             if (_fixture != null) ...[
               Text('Fixture App rebuild: $_fixtureRebuilds'),
               TextButton(
