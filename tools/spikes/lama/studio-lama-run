@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -euo pipefail
+PYTHON="${STUDIO_LAMA_PYTHON:-/workspace/toolchains/lama-runtime/bin/python}"
+SCRIPT="${STUDIO_LAMA_RUN_SCRIPT:-/workspace/agent-foundation-20261125/tools/spikes/lama/studio_lama_run.py}"
+if [ ! -x "$PYTHON" ]; then
+  echo "MODEL_ABI_UNVERIFIED: official lama runtime python is missing at $PYTHON" >&2
+  exit 2
+fi
+if [ ! -f "$SCRIPT" ]; then
+  echo "MODEL_ABI_UNVERIFIED: official studio_lama_run.py is missing at $SCRIPT" >&2
+  exit 2
+fi
+exec "$PYTHON" "$SCRIPT" "$@"
