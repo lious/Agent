@@ -1,0 +1,43 @@
+{
+  "packId": "lama-big@1.0.0",
+  "version": "1.0.0",
+  "payloadUrl": "https://huggingface.co/smartywu/big-lama/resolve/05cb2be7f8dbe6ca7c6e78f4fc827a4b2baaa4a9/big-lama.zip",
+  "filename": "big-lama.zip",
+  "sizeBytes": 381428720,
+  "digestSha256": "f1b358ca24093b93a106183b98a3dea6e8ed09f3b43ea7251eb2c81e7b4575f6",
+  "payloadKind": "zip",
+  "verifyKind": "upstreamDigest",
+  "sourceRevision": {
+    "project": "advimman/lama official README best-model zip",
+    "codeRepo": "https://github.com/advimman/lama",
+    "sha": "786f5936b27fb3dacd2b1ad799e4de968ea697e7",
+    "officialReadmeFirstNamedHfUrlAt": "d4239d84c0e1040aabf7a95e3dc85cf728dfc9f4",
+    "officialZipArtifactRevision": "05cb2be7f8dbe6ca7c6e78f4fc827a4b2baaa4a9",
+    "hfCardNamedByOfficialReadme": "https://huggingface.co/smartywu/big-lama",
+    "officialPath": "big-lama.zip",
+    "innerOfficialFiles": [
+      "big-lama/config.yaml",
+      "big-lama/models/best.ckpt"
+    ],
+    "notRenamedToLastCkpt": true,
+    "notUnofficialQuantization": true,
+    "notThirdPartyReuploadInventedByThisSlice": true,
+    "notLamaCleaner": true,
+    "notCoreMLaMa": true,
+    "notMatting": true,
+    "notMobileSam": true
+  },
+  "license": {
+    "status": "unknown",
+    "grantRef": null,
+    "warnings": [
+      "LICENSE_EVIDENCE_MISSING"
+    ],
+    "project": {
+      "licenseId": "apache-2.0",
+      "evidenceUrl": "https://raw.githubusercontent.com/advimman/lama/786f5936b27fb3dacd2b1ad799e4de968ea697e7/LICENSE",
+      "termsSha256": "4ceeeac5a802e86c413c22b16cce8e9a22027b0250c97e6f8ac97c14cf0542c0",
+      "note": "Official advimman/lama Apache-2.0 LICENSE from official main 786f5936b27fb3dacd2b1ad799e4de968ea697e7, observed 2026-11-30 (Asia/Shanghai). Official README does not separately clarify checkpoint license scope. Commercial-grant evidence stays unknown. No Studio commercial grant is recorded."
+    }
+  }
+}

@@ -737,11 +737,75 @@ final officialBirefnetGeneralPin = OfficialModelPackPin(
   ),
 );
 
+/// Official advimman/lama "best model" (Places2, Places Challenge)
+/// download `big-lama.zip`, as named by official README at official
+/// main and first named at d4239d84c0e1040aabf7a95e3dc85cf728dfc9f4
+/// after official Yandex disk links went bad:
+/// `curl -LJO https://huggingface.co/smartywu/big-lama/resolve/main/big-lama.zip`.
+/// This is the official-README-named best-model zip, not a third-party
+/// quantization, not lama-cleaner / CoreMLaMa, not big-lama-regular,
+/// and not a LaMa runtime. s8o names the training checkpoint as
+/// big-lama/last.ckpt; the official published zip contains
+/// big-lama/models/best.ckpt plus big-lama/config.yaml. This pin does
+/// not rename best.ckpt to last.ckpt. LaMa is ROI fill, not matting
+/// and not MobileSAM intelligent point/box.
+///
+/// URL, filename, and size were taken from the official-README-named
+/// resolve URL, revision-pinned to the official HF artifact commit,
+/// and independently confirmed with a HEAD on 2026-11-30
+/// (Asia/Shanghai) (`X-Linked-Size` / Content-Length: 381428720).
+/// Production verify uses the full SHA-256 digest of the official
+/// zip, independently re-measured after install through
+/// `ModelPackInstaller`. Inner official files are recorded in
+/// evidence after unzip of that verified zip and are not separate
+/// official download URLs.
+final officialLamaBigPin = OfficialModelPackPin(
+  packId: packLamaBig,
+  version: '1.0.0',
+  payloadUrl: Uri.parse(
+    'https://huggingface.co/smartywu/big-lama/resolve/05cb2be7f8dbe6ca7c6e78f4fc827a4b2baaa4a9/big-lama.zip',
+  ),
+  filename: 'big-lama.zip',
+  sizeBytes: 381428720,
+  digestSha256:
+      'f1b358ca24093b93a106183b98a3dea6e8ed09f3b43ea7251eb2c81e7b4575f6',
+  payloadKind: 'zip',
+  sourceRevisionNote:
+      'Official advimman/lama README "best model" download big-lama.zip, '
+      'named at official main 786f5936b27fb3dacd2b1ad799e4de968ea697e7 '
+      '(observed 2026-11-30, Asia/Shanghai) and first named in official '
+      'README at d4239d84c0e1040aabf7a95e3dc85cf728dfc9f4 after official '
+      'Yandex disk links went bad. Official URL '
+      'https://huggingface.co/smartywu/big-lama/resolve/05cb2be7f8dbe6ca7c6e78f4fc827a4b2baaa4a9/big-lama.zip '
+      '(artifact revision 05cb2be7f8dbe6ca7c6e78f4fc827a4b2baaa4a9). '
+      'Size 381428720. Official unzip yields big-lama/config.yaml and '
+      'big-lama/models/best.ckpt; this pin does not rename best.ckpt to '
+      'last.ckpt. Official Google Drive folder is the official all-models '
+      'path and is not this best-model pin. Official project LICENSE is '
+      'Apache-2.0; official README does not separately clarify checkpoint '
+      'license scope, so commercial-grant evidence stays unknown with '
+      'allow_with_warning. No Studio commercial grant is recorded. LaMa '
+      'is ROI fill, not matting and not MobileSAM intelligent point/box. '
+      'This pack pin is the official upstream zip, not an ONNX or CoreML '
+      'conversion and not a Linux LaMa runtime. Install verifies the '
+      'pinned official zip digest and does not unpickle the inner '
+      'checkpoint. Untrusted payloadKind pickle remains refused.',
+  licenseEvidence: ModelLicenseEvidence(
+    status: 'unknown',
+    licenseId: 'apache-2.0',
+    termsSha256:
+        '4ceeeac5a802e86c413c22b16cce8e9a22027b0250c97e6f8ac97c14cf0542c0',
+    evidenceUrl:
+        'https://raw.githubusercontent.com/advimman/lama/'
+        '786f5936b27fb3dacd2b1ad799e4de968ea697e7/LICENSE',
+  ),
+);
+
 /// Official pins known in this increment: whisper-base@1.0.0 (4.45),
 /// demucs-htdemucs@1.0.0 (4.48), realesrgan-x4plus@1.0.0 (4.50),
 /// kokoro-82m@1.0.0 (4.52), cosyvoice2-0.5b@1.0.0 (4.54),
 /// mobilesam-vit-t@1.0.0 (4.56), sam2.1-hiera-tiny@1.0.0 (4.58),
-/// and birefnet-general@1.0.0 (4.60).
+/// birefnet-general@1.0.0 (4.60), and lama-big@1.0.0 (4.62).
 final officialStudioPackPins = Map<String, OfficialModelPackPin>.unmodifiable({
   packWhisperBase: officialWhisperBasePin,
   packDemucsHtdemucs: officialDemucsHtdemucsPin,
@@ -751,4 +815,5 @@ final officialStudioPackPins = Map<String, OfficialModelPackPin>.unmodifiable({
   packMobilesamVitT: officialMobilesamVitTPin,
   packSam21HieraTiny: officialSam21HieraTinyPin,
   packBirefnetGeneral: officialBirefnetGeneralPin,
+  packLamaBig: officialLamaBigPin,
 });

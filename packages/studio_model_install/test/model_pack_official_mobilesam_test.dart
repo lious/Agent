@@ -58,13 +58,12 @@ void main() {
     expect(pin.toManifest().payloadKind, 'torch-pth');
   });
 
-  test('official mobilesam pin does not invent rnnoise, a new SCUNet id, LaMa pins, or a Studio grant', () {
+  test('official mobilesam pin does not invent rnnoise, a new SCUNet id, or a Studio grant', () {
     expect(officialStudioPackPins.containsKey('rnnoise@1.0.0'), isFalse);
     expect(
       officialStudioPackPins.containsKey(packScunetColorRealPsnr),
       isFalse,
     );
-    expect(officialStudioPackPins.containsKey(packLamaBig), isFalse);
     expect(officialStudioPackPins.containsKey(packCosyvoice30p5b2512), isFalse);
     expect(officialStudioPackPins.containsKey(packOpenvoiceV2), isFalse);
     expect(officialMobilesamVitTPin.licenseEvidence.grantRef, isNull);
