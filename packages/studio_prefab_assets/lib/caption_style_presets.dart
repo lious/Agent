@@ -31,6 +31,17 @@ final class CaptionStylePreset {
     required this.minContrast,
     required this.largeText,
     required this.accessibilityPreset,
+    this.subcategory = '',
+    this.tags = const [],
+    this.accentColour,
+    this.highlightFill,
+    this.gradientEndColour,
+    this.outlineInner = 0,
+    this.glow = 0,
+    this.letterSpacing = 0,
+    this.lineHeight = 1.2,
+    this.cornerRadius = 0,
+    this.padding = const [0, 0, 0, 0],
   });
 
   final String id, styleName, label, requestedFontFamily;
@@ -40,6 +51,12 @@ final class CaptionStylePreset {
   final List<double> safeAreaInsets, layoutNormalized;
   final double minContrast;
   final bool largeText, accessibilityPreset;
+  final String subcategory;
+  final List<String> tags;
+  final String? accentColour, highlightFill, gradientEndColour;
+  final int outlineInner, glow;
+  final double letterSpacing, lineHeight, cornerRadius;
+  final List<double> padding;
 
   bool get fontFileEmbedded => false;
   bool get admitsTimelineStyleFields => false;
@@ -54,28 +71,65 @@ final class CaptionStylePreset {
       return [for (final item in value) (item as num).toDouble()];
     }
 
+    int asInt(String key, [int fallback = 0]) {
+      final value = json[key];
+      if (value is int) return value;
+      if (value is num) return value.toInt();
+      return fallback;
+    }
+
+    double asDouble(String key, [double fallback = 0]) {
+      final value = json[key];
+      if (value is num) return value.toDouble();
+      return fallback;
+    }
+
+    List<double> paddingOf() {
+      final value = json['padding'];
+      if (value is! List || value.length != 4) {
+        return const [0, 0, 0, 0];
+      }
+      return [for (final item in value) (item as num).toDouble()];
+    }
+
+    final tagsJson = json['tags'];
     final style = CaptionStylePreset(
       id: json['id'] as String,
       styleName: json['styleName'] as String,
       label: json['label'] as String,
       requestedFontFamily: json['requestedFontFamily'] as String,
-      fontSize: json['fontSize'] as int,
+      fontSize: asInt('fontSize'),
       primaryColour: json['primaryColour'] as String,
       outlineColour: json['outlineColour'] as String,
       backColour: json['backColour'] as String,
-      outline: json['outline'] as int,
-      shadow: json['shadow'] as int,
-      alignment: json['alignment'] as int,
-      marginL: json['marginL'] as int,
-      marginR: json['marginR'] as int,
-      marginV: json['marginV'] as int,
-      playResX: json['playResX'] as int,
-      playResY: json['playResY'] as int,
+      outline: asInt('outline'),
+      shadow: asInt('shadow'),
+      alignment: asInt('alignment'),
+      marginL: asInt('marginL'),
+      marginR: asInt('marginR'),
+      marginV: asInt('marginV'),
+      playResX: asInt('playResX'),
+      playResY: asInt('playResY'),
       safeAreaInsets: nums('safeAreaInsets'),
       layoutNormalized: nums('layoutNormalized'),
       minContrast: (json['minContrast'] as num).toDouble(),
       largeText: json['largeText'] == true,
       accessibilityPreset: json['accessibilityPreset'] == true,
+      subcategory: json['subcategory'] as String? ?? '',
+      tags: [
+        if (tagsJson is List)
+          for (final item in tagsJson)
+            if (item is String) item,
+      ],
+      accentColour: json['accentColour'] as String?,
+      highlightFill: json['highlightFill'] as String?,
+      gradientEndColour: json['gradientEndColour'] as String?,
+      outlineInner: asInt('outlineInner'),
+      glow: asInt('glow'),
+      letterSpacing: asDouble('letterSpacing'),
+      lineHeight: asDouble('lineHeight', 1.2),
+      cornerRadius: asDouble('cornerRadius'),
+      padding: paddingOf(),
     );
     style.assertSafeArea();
     if (style.fontSize <= 0 ||

@@ -27,12 +27,19 @@ void main() {
     expect(registry.assetLumaOpened, isFalse);
     expect(registry.assetAlphaOpened, isFalse);
     expect(registry.fontFilesEmbedded, isFalse);
-    expect(registry.ofType('lutCube').length, 5);
-    expect(registry.ofType('sticker').length, 8);
-    expect(registry.ofType('captionStyle').length, 7);
-    expect(registry.ofType('transitionPreset').length, 6);
+    expect(registry.ofType('lutCube').length, 24);
+    expect(registry.ofType('sticker').length, 32);
+    expect(registry.ofType('captionStyle').length, 24);
+    expect(registry.ofType('transitionPreset').length, 18);
     expect(registry.ofType('lookView').length, 4);
-    expect(registry.ofType('playCover').length, 3);
+    expect(registry.ofType('playCover').length, 12);
+    expect(
+      registry.assets.where((asset) =>
+        asset.type == 'appWordmark' ||
+        asset.type == 'appEmptyState' ||
+        asset.type == 'appBadge').length,
+      12,
+    );
   });
 
   test('every registered path loads from AssetBundle and matches sha256', () async {
@@ -62,7 +69,7 @@ void main() {
         svgs++;
       }
     }
-    expect(pngs, greaterThanOrEqualTo(8 + 4 + 3 + 5));
-    expect(svgs, greaterThanOrEqualTo(8 + 4 + 3 + 5));
+    expect(pngs, greaterThanOrEqualTo(32 + 4 + 12 + 12));
+    expect(svgs, greaterThanOrEqualTo(32 + 4 + 12 + 12));
   });
 }

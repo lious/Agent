@@ -64,6 +64,30 @@ bool _isAppVisual(PrefabAsset asset) =>
     asset.type == 'appEmptyState' ||
     asset.type == 'appBadge';
 
+String prefabSubcategory(PrefabAsset asset) {
+  final value = asset.meta['subcategory'];
+  return value is String ? value : '';
+}
+
+List<String> prefabTags(PrefabAsset asset) {
+  final value = asset.meta['tags'];
+  if (value is! List) return const [];
+  return [for (final item in value) if (item is String) item];
+}
+
+bool prefabMatchesQuery(PrefabAsset asset, String query) {
+  final needle = query.trim().toLowerCase();
+  if (needle.isEmpty) return true;
+  final haystack = [
+    asset.id,
+    asset.label,
+    asset.type,
+    prefabSubcategory(asset),
+    ...prefabTags(asset),
+  ].join(' ').toLowerCase();
+  return haystack.contains(needle);
+}
+
 /// Browse and preview packable starter prefab assets. Linux/Web safe.
 class PrefabAssetBrowser extends StatefulWidget {
   const PrefabAssetBrowser({
@@ -92,6 +116,9 @@ class PrefabAssetBrowserState extends State<PrefabAssetBrowser> {
   PrefabRegistry? _registry;
   Object? _error;
   String? _filter;
+  String? _subcategory;
+  String _query = '';
+  late final TextEditingController _search;
   String? _selectedId;
   Uint8List? _selectedBytes;
   CubeLut? _selectedLut;
@@ -103,6 +130,7 @@ class PrefabAssetBrowserState extends State<PrefabAssetBrowser> {
   @override
   void initState() {
     super.initState();
+    _search = TextEditingController();
     _loader = widget.loader ?? PrefabAssetLoader();
     _registry = widget.registry;
     if (_registry != null) {
@@ -111,6 +139,12 @@ class PrefabAssetBrowserState extends State<PrefabAssetBrowser> {
     } else {
       _load();
     }
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -192,15 +226,55 @@ class PrefabAssetBrowserState extends State<PrefabAssetBrowser> {
   }
 
   List<PrefabAsset> _visible(PrefabRegistry registry) {
+    List<PrefabAsset> items;
     if (_filter == null) {
-      return [
+      items = [
         for (final lane in PrefabCatalogLane.values) ..._laneItems(registry, lane),
       ];
+    } else if (_filter == 'appVisual') {
+      items = _laneItems(registry, PrefabCatalogLane.app);
+    } else {
+      items = registry.ofType(_filter!).toList();
     }
-    if (_filter == 'appVisual') {
-      return _laneItems(registry, PrefabCatalogLane.app);
+    if (_subcategory != null) {
+      items = [
+        for (final asset in items)
+          if (prefabSubcategory(asset) == _subcategory) asset,
+      ];
     }
-    return registry.ofType(_filter!).toList();
+    if (_query.trim().isNotEmpty) {
+      items = [
+        for (final asset in items)
+          if (prefabMatchesQuery(asset, _query)) asset,
+      ];
+    }
+    return items;
+  }
+
+  List<String> _subcategories(PrefabRegistry registry) {
+    final items = _filter == null
+        ? [
+            for (final lane in PrefabCatalogLane.values)
+              ..._laneItems(registry, lane),
+          ]
+        : _filter == 'appVisual'
+        ? _laneItems(registry, PrefabCatalogLane.app)
+        : registry.ofType(_filter!).toList();
+    final seen = <String>{};
+    final labels = <String>[];
+    for (final asset in items) {
+      final value = prefabSubcategory(asset);
+      if (value.isEmpty || !seen.add(value)) continue;
+      labels.add(value);
+    }
+    return labels;
+  }
+
+  void _setLane(String? type) {
+    setState(() {
+      _filter = type;
+      _subcategory = null;
+    });
   }
 
   @override
@@ -259,6 +333,31 @@ class PrefabAssetBrowserState extends State<PrefabAssetBrowser> {
               ),
             if (registry != null) ...[
               const SizedBox(height: 12),
+              Semantics(
+                label: 'Search prefab assets',
+                textField: true,
+                child: TextField(
+                  key: const Key('prefab-search-field'),
+                  controller: _search,
+                  onChanged: (value) => setState(() => _query = value),
+                  style: TextStyle(color: ink, fontSize: 14),
+                  decoration: InputDecoration(
+                    hintText: 'Search labels, tags, or subcategories',
+                    hintStyle: TextStyle(color: muted),
+                    filled: true,
+                    fillColor: surface,
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 12,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -267,7 +366,7 @@ class PrefabAssetBrowserState extends State<PrefabAssetBrowser> {
                     'All',
                     'all',
                     _filter == null,
-                    () => setState(() => _filter = null),
+                    () => _setLane(null),
                     ink,
                     surface,
                   ),
@@ -276,7 +375,7 @@ class PrefabAssetBrowserState extends State<PrefabAssetBrowser> {
                       lane.label,
                       lane.type,
                       _filter == lane.type,
-                      () => setState(() => _filter = lane.type),
+                      () => _setLane(lane.type),
                       ink,
                       surface,
                       key: Key(lane.categoryKey),
@@ -284,11 +383,51 @@ class PrefabAssetBrowserState extends State<PrefabAssetBrowser> {
                     ),
                 ],
               ),
+              if (_filter != null && _subcategories(registry).isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  key: const Key('prefab-subcategory-row'),
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final sub in _subcategories(registry))
+                      _chip(
+                        sub,
+                        sub,
+                        _subcategory == sub,
+                        () => setState(() {
+                          _subcategory = _subcategory == sub ? null : sub;
+                        }),
+                        ink,
+                        surface,
+                        key: Key('prefab-subcategory-$sub'),
+                        hint: 'Subcategory $sub',
+                      ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 12),
               Text(
-                '${items.length} assets · ${registry.license} · commercial=${registry.rights.commercial}',
+                '${items.length} visible · ${registry.assets.length} packed · ${registry.license} · commercial=${registry.rights.commercial} · original procedural',
                 key: const Key('prefab-registry-summary'),
                 style: TextStyle(color: muted, fontSize: 13),
+              ),
+              Text(
+                '${items.length} of ${registry.assets.length} visible · CC0-1.0 original',
+                key: const Key('prefab-asset-count'),
+                style: TextStyle(color: muted, fontSize: 12),
+              ),
+              const SizedBox(height: 4),
+              Semantics(
+                label: 'Original CC0-1.0 license badge',
+                child: Text(
+                  'CC0-1.0 · original procedural · third-party capture=false',
+                  key: const Key('prefab-license-badge'),
+                  style: TextStyle(
+                    color: highContrast ? ink : PrefabBayColors.statusOk,
+                    fontSize: 12,
+                  ),
+                ),
               ),
               const SizedBox(height: 12),
               Wrap(
@@ -368,10 +507,10 @@ class PrefabAssetBrowserState extends State<PrefabAssetBrowser> {
             key: Key('prefab-card-${asset.id}'),
             onTap: () => _select(asset),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(
+              constraints: BoxConstraints(
                 minWidth: 48,
                 minHeight: 48,
-                maxWidth: 200,
+                maxWidth: asset.type == 'playCover' ? 260 : 200,
               ),
               child: Ink(
                 decoration: BoxDecoration(
@@ -389,8 +528,8 @@ class PrefabAssetBrowserState extends State<PrefabAssetBrowser> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       SizedBox(
-                        height: 72,
-                        width: 184,
+                        height: asset.type == 'playCover' ? 96 : 72,
+                        width: asset.type == 'playCover' ? 244 : 184,
                         child: DecoratedBox(
                           decoration: BoxDecoration(
                             color: raised,
@@ -411,7 +550,9 @@ class PrefabAssetBrowserState extends State<PrefabAssetBrowser> {
                         ),
                       ),
                       Text(
-                        '${asset.type} · ${asset.license}',
+                        prefabSubcategory(asset).isEmpty
+                            ? '${asset.type} · ${asset.license}'
+                            : '${prefabSubcategory(asset)} · ${asset.license}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(color: muted, fontSize: 11),
@@ -480,6 +621,16 @@ class PrefabAssetBrowserState extends State<PrefabAssetBrowser> {
           Text(asset.label, style: TextStyle(color: ink, fontSize: 16)),
           const SizedBox(height: 6),
           Text('id=${asset.id}', style: TextStyle(color: muted, fontSize: 12)),
+          if (prefabSubcategory(asset).isNotEmpty)
+            Text(
+              'subcategory=${prefabSubcategory(asset)}',
+              style: TextStyle(color: muted, fontSize: 12),
+            ),
+          if (prefabTags(asset).isNotEmpty)
+            Text(
+              'tags=${prefabTags(asset).join(', ')}',
+              style: TextStyle(color: muted, fontSize: 12),
+            ),
           Text(
             key: const Key('prefab-detail-license'),
             'license=${asset.license} commercial=${asset.rights.commercial} origin=${asset.rights.origin}',
@@ -553,17 +704,20 @@ class _LutSwatchPainter extends CustomPainter {
   final CubeLut lut;
 
   static const chips = <List<double>>[
+    [0.2, 0.2, 0.2],
+    [0.5, 0.5, 0.5],
+    [0.85, 0.85, 0.85],
+    [0.76, 0.58, 0.48],
+    [0.15, 0.35, 0.75],
+    [0.20, 0.55, 0.22],
     [1, 0, 0],
     [0, 1, 0],
     [0, 0, 1],
-    [1, 1, 0],
-    [0, 1, 1],
-    [1, 0, 1],
   ];
 
   @override
   void paint(Canvas canvas, Size size) {
-    final rampWidth = size.width * 0.7;
+    final rampWidth = size.width * 0.46;
     const stops = 32;
     final stopW = rampWidth / stops;
     for (var i = 0; i < stops; i++) {
@@ -668,6 +822,20 @@ class _TransitionPainter extends CustomPainter {
         bar,
       );
     }
+    final total = preset.beforeSeconds + preset.afterSeconds;
+    final beforeW = size.width * (preset.beforeSeconds / total);
+    final rhythm = Paint()..color = const Color(0xFFE8C15A);
+    canvas.drawRect(Rect.fromLTWH(0, size.height - 5, beforeW, 5), rhythm);
+    canvas.drawRect(
+      Rect.fromLTWH(beforeW, size.height - 5, size.width - beforeW, 5),
+      Paint()..color = const Color(0xFF8ED9A4),
+    );
+    final ticks = total <= 0.4 ? 6 : total <= 1.0 ? 4 : 3;
+    final tick = Paint()..color = const Color(0xFFF4F6FA);
+    for (var i = 1; i < ticks; i++) {
+      final x = size.width * (i / ticks);
+      canvas.drawRect(Rect.fromLTWH(x, size.height - 7, 1.5, 7), tick);
+    }
   }
 
   @override
@@ -690,51 +858,104 @@ class PrefabCaptionStylePreview extends StatelessWidget {
     final fill = _hex(style.primaryColour);
     final outline = _hex(style.outlineColour);
     final back = _hex(style.backColour);
-    final width = style.outline.toDouble().clamp(1, 6).toDouble();
-    final shadows = style.shadow <= 0
-        ? const <Shadow>[]
-        : [
-            Shadow(
-              color: back.withValues(alpha: 0.85),
-              offset: Offset(0, style.shadow.toDouble()),
-              blurRadius: style.shadow.toDouble() * 1.4,
-            ),
-          ];
-    final bar = style.id.endsWith('bar-readable') ||
-        style.id.endsWith('lower-third-documentary');
+    final plate = style.highlightFill != null
+        ? _hex(style.highlightFill!)
+        : (style.id.contains('bar') ||
+                  style.id.contains('pill') ||
+                  style.id.contains('chip') ||
+                  style.id.contains('card') ||
+                  style.id.contains('info')
+              ? back
+              : const Color(0xFF1B1E28));
+    final outer = style.outline <= 0
+        ? 0.0
+        : style.outline.toDouble().clamp(1, 8).toDouble();
+    final inner = style.outlineInner <= 0
+        ? 0.0
+        : style.outlineInner.toDouble().clamp(1, 6).toDouble();
+    final shadows = <Shadow>[
+      if (style.shadow > 0)
+        Shadow(
+          color: back.withValues(alpha: 0.85),
+          offset: Offset(0, style.shadow.toDouble()),
+          blurRadius: style.shadow.toDouble() * 1.4,
+        ),
+      if (style.glow > 0)
+        Shadow(
+          color: (style.accentColour != null ? _hex(style.accentColour!) : fill)
+              .withValues(alpha: 0.7),
+          offset: Offset.zero,
+          blurRadius: style.glow.toDouble() * 1.8,
+        ),
+    ];
+    final pad = style.padding;
+    final lettering = <Widget>[
+      if (outer > 0)
+        Text(
+          sample,
+          style: TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.w700,
+            height: style.lineHeight <= 0 ? 1 : style.lineHeight,
+            letterSpacing: style.letterSpacing,
+            foreground: Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = outer
+              ..color = outline,
+            shadows: shadows,
+          ),
+        ),
+      if (inner > 0)
+        Text(
+          sample,
+          style: TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.w700,
+            height: style.lineHeight <= 0 ? 1 : style.lineHeight,
+            letterSpacing: style.letterSpacing,
+            foreground: Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = inner
+              ..color = back,
+          ),
+        ),
+      Text(
+        sample,
+        style: TextStyle(
+          fontSize: 22,
+          fontWeight: FontWeight.w700,
+          height: style.lineHeight <= 0 ? 1 : style.lineHeight,
+          letterSpacing: style.letterSpacing,
+          color: fill,
+          shadows: outer > 0 ? const [] : shadows,
+        ),
+      ),
+    ];
+    Widget text = Stack(alignment: Alignment.center, children: lettering);
+    if (style.gradientEndColour != null) {
+      text = ShaderMask(
+        shaderCallback: (rect) => LinearGradient(
+          colors: [fill, _hex(style.gradientEndColour!)],
+        ).createShader(rect),
+        blendMode: BlendMode.srcIn,
+        child: text,
+      );
+    }
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: bar ? back.withValues(alpha: 0.92) : const Color(0xFF1B1E28),
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Center(
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Text(
-              sample,
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w700,
-                height: 1,
-                foreground: Paint()
-                  ..style = PaintingStyle.stroke
-                  ..strokeWidth = width
-                  ..color = outline,
-                shadows: shadows,
-              ),
-            ),
-            Text(
-              sample,
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w700,
-                height: 1,
-                color: fill,
-              ),
-            ),
-          ],
+        color: plate.withValues(alpha: 0.94),
+        borderRadius: BorderRadius.circular(
+          style.cornerRadius > 0 ? style.cornerRadius.clamp(0, 18).toDouble() : 4,
         ),
+      ),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          pad.isEmpty ? 4 : pad[0].clamp(0, 16).toDouble(),
+          pad.length > 1 ? pad[1].clamp(0, 12).toDouble() : 4,
+          pad.length > 2 ? pad[2].clamp(0, 16).toDouble() : 4,
+          pad.length > 3 ? pad[3].clamp(0, 12).toDouble() : 4,
+        ),
+        child: Center(child: text),
       ),
     );
   }

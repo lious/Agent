@@ -12,10 +12,19 @@ void main() {
 
   test('transition pack only admits dissolve and incomingLuma', () async {
     final pack = await loader.loadTransitions();
-    expect(pack.presets, hasLength(6));
+    expect(pack.presets, hasLength(18));
     expect(
       pack.presets.map((p) => p.kind).toSet(),
       {'dissolve', 'incomingLuma'},
+    );
+    expect(
+      pack.presets.map((p) => p.id),
+      containsAll([
+        'transition.dissolve.medium',
+        'transition.luma-wipe.soft',
+        'transition.dissolve.beat',
+        'transition.luma-wipe.highlight-first',
+      ]),
     );
     for (final preset in pack.presets.where((p) => p.kind == 'incomingLuma')) {
       expect(preset.maskMode, lumaWipeMaskIncoming);
@@ -42,7 +51,7 @@ void main() {
     final pack = await loader.loadCaptionStyles();
     expect(pack.fontFilesEmbedded, isFalse);
     expect(pack.admitsTimelineStyleFields, isFalse);
-    expect(pack.styles, hasLength(7));
+    expect(pack.styles, hasLength(24));
     for (final style in pack.styles) {
       style.assertSafeArea();
       expect(style.fontFileEmbedded, isFalse);
@@ -50,6 +59,15 @@ void main() {
       expect(style.requestedFontFamily, 'sans-serif');
     }
     expect(pack.styles.where((s) => s.accessibilityPreset), isNotEmpty);
+    expect(pack.styles.map((s) => s.id), containsAll([
+      'caption.style.outline-poster',
+      'caption.style.bar-readable',
+      'caption.style.high-contrast-bottom',
+      'caption.style.neon-cyan',
+    ]));
+    for (final style in pack.styles) {
+      expect(style.subcategory, isNotEmpty);
+    }
   });
 
   test('look example is a complete three-view placeholder and does not claim I-061', () async {

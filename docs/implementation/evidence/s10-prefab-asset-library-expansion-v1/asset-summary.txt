@@ -1,0 +1,12 @@
+Prefab expansion asset summary
+disk_files=150
+disk_bytes=3946507
+registry_entries=191
+lutCube=24
+sticker=32 (svg+256x256 png)
+captionStyle=24
+transitionPreset=18
+playCover=12 (640x360)
+appVisuals=12
+lookView=4 (example-traveler unchanged contract)
+sha256_mismatches=0

@@ -1,0 +1,13 @@
+test_increment_lands_original_pack_without_completing_gates_or_copying_brands (tools.tests.test_packable_prefab_asset_library.PackablePrefabAssetLibraryTests.test_increment_lands_original_pack_without_completing_gates_or_copying_brands) ... ok
+test_license_core_and_frozen_suites_were_not_rewritten (tools.tests.test_packable_prefab_asset_library.PackablePrefabAssetLibraryTests.test_license_core_and_frozen_suites_were_not_rewritten) ... ok
+test_new_libraries_do_not_import_dart_io (tools.tests.test_packable_prefab_asset_library.PackablePrefabAssetLibraryTests.test_new_libraries_do_not_import_dart_io) ... ok
+test_registry_paths_exist_match_sha256_and_are_declared_for_flutter (tools.tests.test_packable_prefab_asset_library.PackablePrefabAssetLibraryTests.test_registry_paths_exist_match_sha256_and_are_declared_for_flutter) ... ok
+test_expanded_counts_hashes_and_pubspec_declarations (tools.tests.test_prefab_asset_expansion.PrefabAssetExpansionTests.test_expanded_counts_hashes_and_pubspec_declarations) ... ok
+test_increment_expands_the_pack_without_completing_gates_or_copying_brands (tools.tests.test_prefab_asset_expansion.PrefabAssetExpansionTests.test_increment_expands_the_pack_without_completing_gates_or_copying_brands) ... ok
+test_license_core_and_frozen_suites_were_not_rewritten (tools.tests.test_prefab_asset_expansion.PrefabAssetExpansionTests.test_license_core_and_frozen_suites_were_not_rewritten) ... ok
+test_new_libraries_do_not_import_dart_io (tools.tests.test_prefab_asset_expansion.PrefabAssetExpansionTests.test_new_libraries_do_not_import_dart_io) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.053s
+
+OK

@@ -20,6 +20,9 @@ final class TransitionPreset {
     this.maskMode,
     this.softness,
     this.invert,
+    this.subcategory = '',
+    this.tags = const [],
+    this.rhythm = '',
   });
 
   final String id, kind, label;
@@ -27,6 +30,8 @@ final class TransitionPreset {
   final String? effectType, pluginVersion, maskMode;
   final double? softness;
   final bool? invert;
+  final String subcategory, rhythm;
+  final List<String> tags;
 
   factory TransitionPreset.fromJson(Map<String, Object?> json) {
     final id = json['id'];
@@ -77,6 +82,14 @@ final class TransitionPreset {
         maskMode: lumaWipeMaskIncoming,
         softness: softness.toDouble(),
         invert: invert,
+ 
+        subcategory: json['subcategory'] as String? ?? '',
+        tags: [
+          if (json['tags'] is List)
+            for (final item in json['tags'] as List)
+              if (item is String) item,
+        ],
+        rhythm: json['rhythm'] as String? ?? '',
       );
     }
     return TransitionPreset(
@@ -85,6 +98,13 @@ final class TransitionPreset {
       label: label,
       beforeSeconds: before.toDouble(),
       afterSeconds: after.toDouble(),
+        subcategory: json['subcategory'] as String? ?? '',
+        tags: [
+          if (json['tags'] is List)
+            for (final item in json['tags'] as List)
+              if (item is String) item,
+        ],
+        rhythm: json['rhythm'] as String? ?? '',
     );
   }
 }

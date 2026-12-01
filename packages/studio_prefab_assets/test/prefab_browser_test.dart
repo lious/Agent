@@ -8,7 +8,7 @@ Widget _host(Widget child, {ThemeData? theme}) => MaterialApp(
 );
 
 Future<void> _pump(WidgetTester tester, {ThemeData? theme}) async {
-  tester.view.physicalSize = const Size(800, 2400);
+  tester.view.physicalSize = const Size(800, 3200);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
@@ -17,7 +17,7 @@ Future<void> _pump(WidgetTester tester, {ThemeData? theme}) async {
 }
 
 Future<void> _waitForCatalog(WidgetTester tester) async {
-  for (var i = 0; i < 40; i++) {
+  for (var i = 0; i < 80; i++) {
     await tester.pump(const Duration(milliseconds: 50));
     if (find
         .byKey(const Key('prefab-card-lut.neutral-calibration'))
@@ -34,7 +34,7 @@ void main() {
     tester,
   ) async {
     PrefabRegistry? seen;
-    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.physicalSize = const Size(800, 3200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -61,6 +61,8 @@ void main() {
     tester,
   ) async {
     await _pump(tester);
+    await tester.tap(find.byKey(const Key('prefab-category-lutCube')));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.byKey(const Key('prefab-card-lut.warm-cinema')));
     await tester.tap(find.byKey(const Key('prefab-card-lut.warm-cinema')));
     await tester.pumpAndSettle();
@@ -128,7 +130,7 @@ void main() {
   testWidgets('reduced motion zeroes chrome duration and leaves the catalog visible', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.physicalSize = const Size(800, 3200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);

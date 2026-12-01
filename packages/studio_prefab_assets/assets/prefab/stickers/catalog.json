@@ -5,8 +5,62 @@
       "id": "sticker.clapboard",
       "svg": "stickers/clapboard.svg",
       "thumbnail": "stickers/clapboard.png",
-      "category": "production",
+      "category": "productionSlate",
+      "subcategory": "productionSlate",
       "label": "Clapboard",
+      "tags": [
+        "slate",
+        "crew",
+        "production"
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "defaultScale": 1.0,
+      "safeArea": [
+        0.1,
+        0.1,
+        0.1,
+        0.1
+      ]
+    },
+    {
+      "id": "sticker.film-frame",
+      "svg": "stickers/film-frame.svg",
+      "thumbnail": "stickers/film-frame.png",
+      "category": "productionSlate",
+      "subcategory": "productionSlate",
+      "label": "Film frame",
+      "tags": [
+        "film",
+        "frame",
+        "production"
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "defaultScale": 1.0,
+      "safeArea": [
+        0.08,
+        0.14,
+        0.08,
+        0.14
+      ]
+    },
+    {
+      "id": "sticker.camera-body",
+      "svg": "stickers/camera-body.svg",
+      "thumbnail": "stickers/camera-body.png",
+      "category": "productionSlate",
+      "subcategory": "productionSlate",
+      "label": "Camera body",
+      "tags": [
+        "camera",
+        "body",
+        "production"
+      ],
       "anchor": [
         0.5,
         0.5
@@ -20,11 +74,64 @@
       ]
     },
     {
+      "id": "sticker.timecode-plaque",
+      "svg": "stickers/timecode-plaque.svg",
+      "thumbnail": "stickers/timecode-plaque.png",
+      "category": "productionSlate",
+      "subcategory": "productionSlate",
+      "label": "Timecode plaque",
+      "tags": [
+        "timecode",
+        "plaque",
+        "production"
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "defaultScale": 1.0,
+      "safeArea": [
+        0.08,
+        0.08,
+        0.08,
+        0.08
+      ]
+    },
+    {
+      "id": "sticker.shot-marker",
+      "svg": "stickers/shot-marker.svg",
+      "thumbnail": "stickers/shot-marker.png",
+      "category": "productionSlate",
+      "subcategory": "productionSlate",
+      "label": "Shot marker",
+      "tags": [
+        "shot",
+        "marker",
+        "warning"
+      ],
+      "anchor": [
+        0.5,
+        0.62
+      ],
+      "defaultScale": 1.0,
+      "safeArea": [
+        0.08,
+        0.08,
+        0.08,
+        0.08
+      ]
+    },
+    {
       "id": "sticker.star",
       "svg": "stickers/star.svg",
       "thumbnail": "stickers/star.png",
-      "category": "accent",
+      "category": "starburstFlare",
+      "subcategory": "starburstFlare",
       "label": "Star burst",
+      "tags": [
+        "star",
+        "accent"
+      ],
       "anchor": [
         0.5,
         0.5
@@ -41,8 +148,13 @@
       "id": "sticker.pin",
       "svg": "stickers/pin.svg",
       "thumbnail": "stickers/pin.png",
-      "category": "location",
+      "category": "arrowsCallout",
+      "subcategory": "arrowsCallout",
       "label": "Location pin",
+      "tags": [
+        "pin",
+        "location"
+      ],
       "anchor": [
         0.5,
         0.82
@@ -59,8 +171,13 @@
       "id": "sticker.heart",
       "svg": "stickers/heart.svg",
       "thumbnail": "stickers/heart.png",
-      "category": "accent",
+      "category": "vlogMood",
+      "subcategory": "vlogMood",
       "label": "Heart",
+      "tags": [
+        "heart",
+        "mood"
+      ],
       "anchor": [
         0.5,
         0.55
@@ -77,8 +194,13 @@
       "id": "sticker.spark",
       "svg": "stickers/spark.svg",
       "thumbnail": "stickers/spark.png",
-      "category": "accent",
+      "category": "starburstFlare",
+      "subcategory": "starburstFlare",
       "label": "Spark",
+      "tags": [
+        "spark",
+        "accent"
+      ],
       "anchor": [
         0.5,
         0.47
@@ -86,17 +208,22 @@
       "defaultScale": 0.85,
       "safeArea": [
         0.1,
-        0.08,
         0.1,
-        0.08
+        0.1,
+        0.1
       ]
     },
     {
       "id": "sticker.chevron",
       "svg": "stickers/chevron.svg",
       "thumbnail": "stickers/chevron.png",
-      "category": "direction",
+      "category": "arrowsCallout",
+      "subcategory": "arrowsCallout",
       "label": "Chevron",
+      "tags": [
+        "arrow",
+        "chevron"
+      ],
       "anchor": [
         0.55,
         0.5
@@ -113,8 +240,13 @@
       "id": "sticker.check",
       "svg": "stickers/check.svg",
       "thumbnail": "stickers/check.png",
-      "category": "status",
+      "category": "arrowsCallout",
+      "subcategory": "arrowsCallout",
       "label": "Check badge",
+      "tags": [
+        "check",
+        "status"
+      ],
       "anchor": [
         0.5,
         0.5
@@ -128,11 +260,17 @@
       ]
     },
     {
-      "id": "sticker.film-frame",
-      "svg": "stickers/film-frame.svg",
-      "thumbnail": "stickers/film-frame.png",
-      "category": "production",
-      "label": "Film frame",
+      "id": "sticker.mood-good",
+      "svg": "stickers/mood-good.svg",
+      "thumbnail": "stickers/mood-good.png",
+      "category": "vlogMood",
+      "subcategory": "vlogMood",
+      "label": "Good mood badge",
+      "tags": [
+        "mood",
+        "vlog",
+        "smile"
+      ],
       "anchor": [
         0.5,
         0.5
@@ -140,9 +278,478 @@
       "defaultScale": 1.0,
       "safeArea": [
         0.08,
-        0.14,
         0.08,
+        0.08,
+        0.08
+      ]
+    },
+    {
+      "id": "sticker.mood-wow",
+      "svg": "stickers/mood-wow.svg",
+      "thumbnail": "stickers/mood-wow.png",
+      "category": "vlogMood",
+      "subcategory": "vlogMood",
+      "label": "Wow burst badge",
+      "tags": [
+        "mood",
+        "wow",
+        "burst"
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "defaultScale": 0.92,
+      "safeArea": [
+        0.08,
+        0.08,
+        0.08,
+        0.08
+      ]
+    },
+    {
+      "id": "sticker.tag-today",
+      "svg": "stickers/tag-today.svg",
+      "thumbnail": "stickers/tag-today.png",
+      "category": "vlogMood",
+      "subcategory": "vlogMood",
+      "label": "Today tag",
+      "tags": [
+        "tag",
+        "today",
+        "vlog"
+      ],
+      "anchor": [
+        0.45,
+        0.5
+      ],
+      "defaultScale": 1.0,
+      "safeArea": [
+        0.08,
+        0.08,
+        0.08,
+        0.08
+      ]
+    },
+    {
+      "id": "sticker.arrow-up",
+      "svg": "stickers/arrow-up.svg",
+      "thumbnail": "stickers/arrow-up.png",
+      "category": "arrowsCallout",
+      "subcategory": "arrowsCallout",
+      "label": "Arrow up",
+      "tags": [
+        "arrow",
+        "up"
+      ],
+      "anchor": [
+        0.5,
+        0.45
+      ],
+      "defaultScale": 1.0,
+      "safeArea": [
+        0.08,
+        0.08,
+        0.08,
+        0.08
+      ]
+    },
+    {
+      "id": "sticker.arrow-bend",
+      "svg": "stickers/arrow-bend.svg",
+      "thumbnail": "stickers/arrow-bend.png",
+      "category": "arrowsCallout",
+      "subcategory": "arrowsCallout",
+      "label": "Bent arrow",
+      "tags": [
+        "arrow",
+        "bend"
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "defaultScale": 1.0,
+      "safeArea": [
+        0.08,
+        0.08,
+        0.08,
+        0.08
+      ]
+    },
+    {
+      "id": "sticker.callout-dot",
+      "svg": "stickers/callout-dot.svg",
+      "thumbnail": "stickers/callout-dot.png",
+      "category": "arrowsCallout",
+      "subcategory": "arrowsCallout",
+      "label": "Callout dot",
+      "tags": [
+        "callout",
+        "emphasis"
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "defaultScale": 1.0,
+      "safeArea": [
+        0.08,
+        0.08,
+        0.08,
+        0.08
+      ]
+    },
+    {
+      "id": "sticker.highlight-bracket",
+      "svg": "stickers/highlight-bracket.svg",
+      "thumbnail": "stickers/highlight-bracket.png",
+      "category": "arrowsCallout",
+      "subcategory": "arrowsCallout",
+      "label": "Highlight bracket",
+      "tags": [
+        "bracket",
+        "highlight"
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "defaultScale": 1.0,
+      "safeArea": [
+        0.08,
+        0.08,
+        0.08,
+        0.08
+      ]
+    },
+    {
+      "id": "sticker.viewfinder",
+      "svg": "stickers/viewfinder.svg",
+      "thumbnail": "stickers/viewfinder.png",
+      "category": "frameViewfinder",
+      "subcategory": "frameViewfinder",
+      "label": "Viewfinder",
+      "tags": [
+        "viewfinder",
+        "frame"
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "defaultScale": 1.0,
+      "safeArea": [
+        0.1,
+        0.14,
+        0.1,
         0.14
+      ]
+    },
+    {
+      "id": "sticker.frame-rounded",
+      "svg": "stickers/frame-rounded.svg",
+      "thumbnail": "stickers/frame-rounded.png",
+      "category": "frameViewfinder",
+      "subcategory": "frameViewfinder",
+      "label": "Rounded frame",
+      "tags": [
+        "frame",
+        "rounded"
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "defaultScale": 1.0,
+      "safeArea": [
+        0.1,
+        0.14,
+        0.1,
+        0.14
+      ]
+    },
+    {
+      "id": "sticker.corner-marks",
+      "svg": "stickers/corner-marks.svg",
+      "thumbnail": "stickers/corner-marks.png",
+      "category": "frameViewfinder",
+      "subcategory": "frameViewfinder",
+      "label": "Corner marks",
+      "tags": [
+        "corners",
+        "marks",
+        "frame"
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "defaultScale": 1.0,
+      "safeArea": [
+        0.08,
+        0.08,
+        0.08,
+        0.08
+      ]
+    },
+    {
+      "id": "sticker.frame-polar",
+      "svg": "stickers/frame-polar.svg",
+      "thumbnail": "stickers/frame-polar.png",
+      "category": "frameViewfinder",
+      "subcategory": "frameViewfinder",
+      "label": "Polar frame",
+      "tags": [
+        "frame",
+        "polaroid-like"
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "defaultScale": 0.95,
+      "safeArea": [
+        0.1,
+        0.08,
+        0.1,
+        0.08
+      ]
+    },
+    {
+      "id": "sticker.flare-orb",
+      "svg": "stickers/flare-orb.svg",
+      "thumbnail": "stickers/flare-orb.png",
+      "category": "starburstFlare",
+      "subcategory": "starburstFlare",
+      "label": "Flare orb",
+      "tags": [
+        "flare",
+        "orb",
+        "light"
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "defaultScale": 0.9,
+      "safeArea": [
+        0.08,
+        0.08,
+        0.08,
+        0.08
+      ]
+    },
+    {
+      "id": "sticker.sparkle-cluster",
+      "svg": "stickers/sparkle-cluster.svg",
+      "thumbnail": "stickers/sparkle-cluster.png",
+      "category": "starburstFlare",
+      "subcategory": "starburstFlare",
+      "label": "Sparkle cluster",
+      "tags": [
+        "sparkle",
+        "cluster"
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "defaultScale": 0.92,
+      "safeArea": [
+        0.08,
+        0.08,
+        0.08,
+        0.08
+      ]
+    },
+    {
+      "id": "sticker.ray-burst",
+      "svg": "stickers/ray-burst.svg",
+      "thumbnail": "stickers/ray-burst.png",
+      "category": "starburstFlare",
+      "subcategory": "starburstFlare",
+      "label": "Ray burst",
+      "tags": [
+        "rays",
+        "burst"
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "defaultScale": 0.9,
+      "safeArea": [
+        0.08,
+        0.08,
+        0.08,
+        0.08
+      ]
+    },
+    {
+      "id": "sticker.speech-bubble",
+      "svg": "stickers/speech-bubble.svg",
+      "thumbnail": "stickers/speech-bubble.png",
+      "category": "bubbleTape",
+      "subcategory": "bubbleTape",
+      "label": "Speech bubble",
+      "tags": [
+        "speech",
+        "bubble"
+      ],
+      "anchor": [
+        0.45,
+        0.42
+      ],
+      "defaultScale": 1.0,
+      "safeArea": [
+        0.1,
+        0.1,
+        0.1,
+        0.08
+      ]
+    },
+    {
+      "id": "sticker.thought-bubble",
+      "svg": "stickers/thought-bubble.svg",
+      "thumbnail": "stickers/thought-bubble.png",
+      "category": "bubbleTape",
+      "subcategory": "bubbleTape",
+      "label": "Thought bubble",
+      "tags": [
+        "thought",
+        "bubble"
+      ],
+      "anchor": [
+        0.5,
+        0.4
+      ],
+      "defaultScale": 1.0,
+      "safeArea": [
+        0.08,
+        0.08,
+        0.08,
+        0.08
+      ]
+    },
+    {
+      "id": "sticker.washi-strip",
+      "svg": "stickers/washi-strip.svg",
+      "thumbnail": "stickers/washi-strip.png",
+      "category": "bubbleTape",
+      "subcategory": "bubbleTape",
+      "label": "Washi strip",
+      "tags": [
+        "washi",
+        "tape",
+        "journal"
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "defaultScale": 1.0,
+      "safeArea": [
+        0.12,
+        0.12,
+        0.12,
+        0.12
+      ]
+    },
+    {
+      "id": "sticker.washi-tab",
+      "svg": "stickers/washi-tab.svg",
+      "thumbnail": "stickers/washi-tab.png",
+      "category": "bubbleTape",
+      "subcategory": "bubbleTape",
+      "label": "Washi tab",
+      "tags": [
+        "washi",
+        "tab",
+        "bookmark"
+      ],
+      "anchor": [
+        0.5,
+        0.4
+      ],
+      "defaultScale": 1.0,
+      "safeArea": [
+        0.08,
+        0.08,
+        0.08,
+        0.08
+      ]
+    },
+    {
+      "id": "sticker.waveform",
+      "svg": "stickers/waveform.svg",
+      "thumbnail": "stickers/waveform.png",
+      "category": "beatWave",
+      "subcategory": "beatWave",
+      "label": "Waveform",
+      "tags": [
+        "waveform",
+        "audio",
+        "beat"
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "defaultScale": 1.0,
+      "safeArea": [
+        0.08,
+        0.08,
+        0.08,
+        0.08
+      ]
+    },
+    {
+      "id": "sticker.beat-bars",
+      "svg": "stickers/beat-bars.svg",
+      "thumbnail": "stickers/beat-bars.png",
+      "category": "beatWave",
+      "subcategory": "beatWave",
+      "label": "Beat bars",
+      "tags": [
+        "bars",
+        "beat",
+        "audio"
+      ],
+      "anchor": [
+        0.5,
+        0.6
+      ],
+      "defaultScale": 1.0,
+      "safeArea": [
+        0.08,
+        0.08,
+        0.08,
+        0.08
+      ]
+    },
+    {
+      "id": "sticker.pulse-ring",
+      "svg": "stickers/pulse-ring.svg",
+      "thumbnail": "stickers/pulse-ring.png",
+      "category": "beatWave",
+      "subcategory": "beatWave",
+      "label": "Pulse ring",
+      "tags": [
+        "pulse",
+        "ring",
+        "audio"
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "defaultScale": 0.92,
+      "safeArea": [
+        0.08,
+        0.08,
+        0.08,
+        0.08
       ]
     }
   ]

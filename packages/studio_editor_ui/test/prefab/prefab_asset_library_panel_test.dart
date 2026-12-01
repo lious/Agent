@@ -10,7 +10,7 @@ Widget _host() => const MaterialApp(
 );
 
 Future<void> _waitForCatalog(WidgetTester tester) async {
-  for (var i = 0; i < 40; i++) {
+  for (var i = 0; i < 80; i++) {
     await tester.pump(const Duration(milliseconds: 50));
     if (find
         .byKey(const Key('prefab-card-lut.neutral-calibration'))
@@ -26,7 +26,7 @@ void main() {
   testWidgets('workbench panel expands to the prefab browser and honesty badge', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.physicalSize = const Size(800, 3200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -44,7 +44,7 @@ void main() {
   testWidgets('panel can preview a packed sticker thumbnail from AssetBundle', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.physicalSize = const Size(800, 3200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -53,6 +53,8 @@ void main() {
     await tester.pumpAndSettle();
     await _waitForCatalog(tester);
     await tester.tap(find.byKey(const Key('prefab-category-sticker')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('prefab-search-field')), 'star burst');
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('prefab-thumb-sticker.star')), findsOneWidget);
     await tester.ensureVisible(find.byKey(const Key('prefab-card-sticker.star')));
