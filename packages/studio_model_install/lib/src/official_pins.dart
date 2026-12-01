@@ -1680,3 +1680,13 @@ final officialStudioPackPins = Map<String, OfficialModelPackPin>.unmodifiable({
   packAcestep15: officialAcestep15Pin,
   packYue23b: officialYue23bPin,
 });
+
+
+/// Official V-017 `stabilityai/stable-audio-open-small` is not in
+/// [officialStudioPackPins]. Increment 4.68 live-checked the official
+/// card as gated (`gated=auto`; anonymous LICENSE and weight resolve
+/// return HTTP 401, `x-error-code: GatedRepo`). Official file digests,
+/// sizes, and snapshot commits are not fabricated here and no unofficial
+/// mirror is used. The client channel that can attach a user-supplied
+/// Hugging Face token is `GatedDownloadAuthChannel` together with
+/// `officialV017StableAudioOpenSmallRepo`.

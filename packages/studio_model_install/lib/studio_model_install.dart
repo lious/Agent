@@ -7,6 +7,7 @@ library;
 
 export 'src/codes.dart';
 export 'src/filesystem_store.dart';
+export 'src/gated_download.dart';
 export 'src/http_transport.dart';
 export 'src/installer.dart';
 export 'src/license.dart';

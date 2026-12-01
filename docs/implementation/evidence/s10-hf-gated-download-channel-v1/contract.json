@@ -1,0 +1,41 @@
+{
+  "increment": "4.71",
+  "adr": "0354",
+  "base": "2848a8cd83af7c43bb620e9cf67953e48c4fd471",
+  "taskId": "V-017",
+  "dartPackage": "packages/studio_model_install",
+  "dartTypes": [
+    "GatedRepoDescriptor",
+    "GatedDownloadAuthChannel",
+    "HfTokenProvider",
+    "GatedDownloadPreflight",
+    "GatedDownloadErrorCode",
+    "GatedDownloadException"
+  ],
+  "officialDescriptor": "officialV017StableAudioOpenSmallRepo",
+  "cardUrl": "https://huggingface.co/stabilityai/stable-audio-open-small",
+  "repoId": "stabilityai/stable-audio-open-small",
+  "gated": true,
+  "licenseAcceptanceRequired": true,
+  "authScheme": "bearer",
+  "pinnedDigestsReady": false,
+  "officialPinAdded": false,
+  "unofficialMirrorUsed": false,
+  "tokenPersisted": false,
+  "defaultAllowedHosts": [
+    "huggingface.co"
+  ],
+  "authorizationStrippedOnNonAllowlistedRedirect": true,
+  "licenseStatus": "unknown",
+  "licenseDisposition": "allow_with_warning",
+  "grantMinted": false,
+  "v017Passed": false,
+  "v017RemainsBlocked": true,
+  "v017RemainingAcceptanceUnchanged": true,
+  "v017RemainingAcceptance": "4种用途至少3种人评≥3.5/5；44.1k stereo/时长合法100%；无网络、无OOM；无法完整导出则保持实验。",
+  "licenseCoreTouched": false,
+  "licenseCoreSha256": "508a76d186356c0dd807a670ef510964f8724557024796a2c426c6c0e19ab683",
+  "userVersion": 9,
+  "frozenTestsRewritten": false,
+  "weightsCommitted": false
+}

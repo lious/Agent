@@ -27,3 +27,9 @@ const localRecoveryOptions = [
   localRecoveryChangeParams,
   localRecoverySupplement,
 ];
+
+/// Client gated-model download channel (Increment 4.71 / ADR 0354).
+const gatedTokenRequired = 'GATED_TOKEN_REQUIRED';
+const gatedAuthHostDisallowed = 'GATED_AUTH_HOST_DISALLOWED';
+const gatedAuthUnauthorized = 'GATED_AUTH_UNAUTHORIZED';
+const gatedLicenseNotAccepted = 'GATED_LICENSE_NOT_ACCEPTED';
