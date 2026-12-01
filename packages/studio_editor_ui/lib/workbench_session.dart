@@ -76,16 +76,54 @@ final class WorkbenchTrack {
   );
 }
 
+enum AppliedPrefabKind { lut, sticker, caption, transition, template, other }
+
+AppliedPrefabKind appliedPrefabKindFor(String type) => switch (type) {
+  'lutCube' => AppliedPrefabKind.lut,
+  'sticker' => AppliedPrefabKind.sticker,
+  'captionStyle' => AppliedPrefabKind.caption,
+  'transitionPreset' => AppliedPrefabKind.transition,
+  'playCover' => AppliedPrefabKind.template,
+  _ => AppliedPrefabKind.other,
+};
+
+/// A prefab currently mounted on the project or a selected clip.
+final class AppliedPrefab {
+  const AppliedPrefab({
+    required this.id,
+    required this.assetId,
+    required this.label,
+    required this.type,
+    this.clipId,
+  });
+
+  final String id;
+  final String assetId;
+  final String label;
+  final String type;
+  final String? clipId;
+
+  AppliedPrefabKind get kind => appliedPrefabKindFor(type);
+}
+
 final class _Snapshot {
   const _Snapshot({
     required this.clips,
     required this.tracks,
     required this.playheadUs,
+    required this.appliedPrefabs,
+    this.mountedTemplateId,
+    this.mountedTemplateLabel,
+    this.prefabSeq = 0,
   });
 
   final List<WorkbenchClip> clips;
   final List<WorkbenchTrack> tracks;
   final int playheadUs;
+  final List<AppliedPrefab> appliedPrefabs;
+  final String? mountedTemplateId;
+  final String? mountedTemplateLabel;
+  final int prefabSeq;
 }
 
 /// Editing-bay workbench state the shell binds shortcuts and pointers to.
@@ -124,6 +162,11 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   final _redo = <_Snapshot>[];
   late List<WorkbenchClip> _clips;
   late List<WorkbenchTrack> _tracks;
+  List<AppliedPrefab> _appliedPrefabs = const [];
+  int _prefabSeq = 0;
+  String? boundDraftId;
+  String? mountedTemplateId;
+  String? mountedTemplateLabel;
 
   int playheadUs = 0;
   int? inPointUs;
@@ -147,6 +190,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
 
   List<WorkbenchClip> get clips => List.unmodifiable(_clips);
   List<WorkbenchTrack> get tracks => List.unmodifiable(_tracks);
+  List<AppliedPrefab> get appliedPrefabs => List.unmodifiable(_appliedPrefabs);
   bool get canUndo => _undo.isNotEmpty;
   bool get canRedo => _redo.isNotEmpty;
   Iterable<WorkbenchClip> get selected => _clips.where((c) => c.selected);
@@ -395,6 +439,83 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Rebind the in-memory session to a draft. Auto-mounts a play-cover
+  /// template when the draft carries a prefab id.
+  void bindDraft({
+    required String draftId,
+    String? prefabId,
+    String? prefabLabel,
+  }) {
+    if (boundDraftId == draftId) return;
+    boundDraftId = draftId;
+    _appliedPrefabs = const [];
+    _undo.clear();
+    _redo.clear();
+    _prefabSeq = 0;
+    mountedTemplateId = null;
+    mountedTemplateLabel = null;
+    if (prefabId != null) {
+      applyPrefab(
+        assetId: prefabId,
+        label: prefabLabel ?? prefabId,
+        type: 'playCover',
+      );
+      return;
+    }
+    notifyListeners();
+  }
+
+  void applyPrefab({
+    required String assetId,
+    required String label,
+    required String type,
+    String? clipId,
+  }) {
+    _pushUndo();
+    String? target = clipId;
+    if (target == null) {
+      for (final clip in _clips) {
+        if (clip.selected) {
+          target = clip.id;
+          break;
+        }
+      }
+    }
+    _prefabSeq += 1;
+    _appliedPrefabs = [
+      ..._appliedPrefabs,
+      AppliedPrefab(
+        id: 'applied-$_prefabSeq',
+        assetId: assetId,
+        label: label,
+        type: type,
+        clipId: target,
+      ),
+    ];
+    if (type == 'playCover') {
+      mountedTemplateId = assetId;
+      mountedTemplateLabel = label;
+    }
+    notifyListeners();
+  }
+
+  void removePrefab(String appliedId) {
+    final match = _appliedPrefabs.where((item) => item.id == appliedId);
+    if (match.isEmpty) return;
+    _pushUndo();
+    final removed = match.first;
+    _appliedPrefabs = [
+      for (final item in _appliedPrefabs)
+        if (item.id != appliedId) item,
+    ];
+    if (removed.assetId == mountedTemplateId &&
+        !_appliedPrefabs.any((item) => item.assetId == mountedTemplateId)) {
+      mountedTemplateId = null;
+      mountedTemplateLabel = null;
+    }
+    notifyListeners();
+  }
+
   void setLeftFraction(double value) {
     leftFraction = _clampPane(value, minLeftFraction, 0.4);
     notifyListeners();
@@ -451,12 +572,20 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     clips: [for (final c in _clips) c],
     tracks: [for (final t in _tracks) t],
     playheadUs: playheadUs,
+    appliedPrefabs: [for (final item in _appliedPrefabs) item],
+    mountedTemplateId: mountedTemplateId,
+    mountedTemplateLabel: mountedTemplateLabel,
+    prefabSeq: _prefabSeq,
   );
 
   void _restore(_Snapshot snap) {
     _clips = [for (final c in snap.clips) c];
     _tracks = [for (final t in snap.tracks) t];
     playheadUs = snap.playheadUs;
+    _appliedPrefabs = [for (final item in snap.appliedPrefabs) item];
+    mountedTemplateId = snap.mountedTemplateId;
+    mountedTemplateLabel = snap.mountedTemplateLabel;
+    _prefabSeq = snap.prefabSeq;
   }
 
   double _clampPane(double value, double min, double max) =>

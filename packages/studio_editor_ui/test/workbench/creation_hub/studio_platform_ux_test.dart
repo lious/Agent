@@ -239,4 +239,43 @@ void main() {
     );
     expect(session.zoom, greaterThan(before));
   });
+
+  test('workbench session applies and removes prefabs through undo and redo', () {
+    final session = DesktopWorkbenchSession();
+    session.selectClip('clip-v1');
+    session.applyPrefab(
+      assetId: 'prefab.luts.warm-cinema',
+      label: 'Warm cinema',
+      type: 'lutCube',
+    );
+    expect(session.appliedPrefabs, hasLength(1));
+    expect(session.appliedPrefabs.single.clipId, 'clip-v1');
+    expect(session.appliedPrefabs.single.kind, AppliedPrefabKind.lut);
+    session.applyPrefab(
+      assetId: 'play-cover.story-template',
+      label: 'Story template cover',
+      type: 'playCover',
+    );
+    expect(session.appliedPrefabs, hasLength(2));
+    expect(session.mountedTemplateId, 'play-cover.story-template');
+    session.undo();
+    expect(session.appliedPrefabs, hasLength(1));
+    expect(session.mountedTemplateId, isNull);
+    session.redo();
+    expect(session.mountedTemplateId, 'play-cover.story-template');
+    session.removePrefab(session.appliedPrefabs.last.id);
+    expect(session.appliedPrefabs, hasLength(1));
+    session.undo();
+    expect(session.appliedPrefabs, hasLength(2));
+    session.bindDraft(
+      draftId: 'draft-template-1',
+      prefabId: 'play-cover.vlog-diary',
+      prefabLabel: 'Vlog diary cover',
+    );
+    expect(session.boundDraftId, 'draft-template-1');
+    expect(session.appliedPrefabs, hasLength(1));
+    expect(session.mountedTemplateLabel, 'Vlog diary cover');
+    session.undo();
+    expect(session.appliedPrefabs, isEmpty);
+  });
 }

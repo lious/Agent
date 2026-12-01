@@ -13,6 +13,7 @@ import 'package:studio_editor_ui/shell_panel_host.dart';
 import 'package:studio_editor_ui/studio_platform_ux.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_editor_ui/workbench_session.dart';
+import 'package:studio_prefab_assets/studio_prefab_assets.dart';
 
 export 'settings_capability_center.dart';
 
@@ -28,6 +29,8 @@ class StudioDesktopShellApp extends StatefulWidget {
     this.session,
     this.initialRoute = StudioDesktopRoute.hub,
     this.initialWidth,
+    this.prefabLoader,
+    this.prefabRegistry,
   });
 
   final StudioPlatformUxKind? kindOverride;
@@ -37,6 +40,8 @@ class StudioDesktopShellApp extends StatefulWidget {
   final DesktopWorkbenchSession? session;
   final StudioDesktopRoute initialRoute;
   final double? initialWidth;
+  final PrefabAssetLoader? prefabLoader;
+  final PrefabRegistry? prefabRegistry;
 
   @override
   State<StudioDesktopShellApp> createState() => StudioDesktopShellAppState();
@@ -46,6 +51,8 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
   late final CreationDraftsController drafts;
   late final DesktopWorkbenchSession session;
   late final ShellPanelControllers controllers;
+  late final PrefabAssetLoader prefabLoader;
+  PrefabRegistry? prefabRegistry;
   late final bool _ownedDrafts;
   late final bool _ownedSession;
   late StudioDesktopRoute route;
@@ -61,6 +68,8 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
     drafts = widget.drafts ?? CreationDraftsController();
     session = widget.session ?? DesktopWorkbenchSession();
     controllers = ShellPanelControllers();
+    prefabLoader = widget.prefabLoader ?? PrefabAssetLoader();
+    prefabRegistry = widget.prefabRegistry;
     route = widget.initialRoute;
     drafts.addListener(_onChange);
     session.addListener(_onChange);
@@ -99,7 +108,22 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
 
   void openWorkbench(CreationDraft draft) {
     drafts.open(draft.id);
+    session.bindDraft(
+      draftId: draft.id,
+      prefabId: draft.prefabId,
+      prefabLabel: draft.prefabLabel,
+    );
     setState(() => route = StudioDesktopRoute.workbench);
+  }
+
+  void useTemplate(PrefabAsset asset) {
+    final draft = drafts.create(
+      kind: CreationDraftKind.template,
+      title: asset.label,
+      prefabId: asset.id,
+      prefabLabel: asset.label,
+    );
+    openWorkbench(draft);
   }
 
   void handleHubAction(StudioFeatureEntry entry) {
@@ -170,6 +194,8 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
                   onBackToHub: openHub,
                   onOpenSettings: openSettings,
                   widthOverride: width,
+                  prefabLoader: prefabLoader,
+                  prefabRegistry: prefabRegistry,
                 )
               : CreationHubScreen(
                   drafts: drafts,
@@ -177,6 +203,9 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
                   onOpenDraft: openWorkbench,
                   onHubAction: handleHubAction,
                   onOpenSettings: openSettings,
+                  onUseTemplate: useTemplate,
+                  prefabLoader: prefabLoader,
+                  prefabRegistry: prefabRegistry,
                   onOpenHandoff: () {
                     session.openDrawer(StudioFeatureEntry.collabConflict);
                     if (drafts.openDraft == null) {

@@ -95,11 +95,25 @@ class PrefabAssetBrowser extends StatefulWidget {
     this.loader,
     this.registry,
     this.onClaimCheck,
+    this.onApply,
+    this.initialFilter,
+    this.visibleLanes,
+    this.laneLabels,
+    this.allLaneLabel,
+    this.searchHint,
+    this.applyLabel,
   });
 
   final PrefabAssetLoader? loader;
   final PrefabRegistry? registry;
   final void Function(PrefabRegistry registry)? onClaimCheck;
+  final void Function(PrefabAsset asset)? onApply;
+  final String? initialFilter;
+  final List<PrefabCatalogLane>? visibleLanes;
+  final Map<String, String>? laneLabels;
+  final String? allLaneLabel;
+  final String? searchHint;
+  final String? applyLabel;
 
   static const panelKey = Key('prefab-asset-browser-panel');
   static const honestyKey = Key('prefab-honesty-badge');
@@ -133,11 +147,23 @@ class PrefabAssetBrowserState extends State<PrefabAssetBrowser> {
     _search = TextEditingController();
     _loader = widget.loader ?? PrefabAssetLoader();
     _registry = widget.registry;
+    _filter = widget.initialFilter;
     if (_registry != null) {
       widget.onClaimCheck?.call(_registry!);
       _hydrate(_registry!);
     } else {
       _load();
+    }
+  }
+
+  @override
+  void didUpdateWidget(PrefabAssetBrowser oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialFilter != widget.initialFilter) {
+      setState(() {
+        _filter = widget.initialFilter;
+        _subcategory = null;
+      });
     }
   }
 
@@ -270,6 +296,19 @@ class PrefabAssetBrowserState extends State<PrefabAssetBrowser> {
     return labels;
   }
 
+  List<PrefabCatalogLane> get _lanes =>
+      widget.visibleLanes ?? PrefabCatalogLane.values;
+
+  String _laneLabel(String type) {
+    final override = widget.laneLabels?[type];
+    if (override != null) return override;
+    if (type == 'all') return widget.allLaneLabel ?? 'All';
+    for (final lane in _lanes) {
+      if (lane.type == type) return lane.label;
+    }
+    return type;
+  }
+
   void _setLane(String? type) {
     setState(() {
       _filter = type;
@@ -301,10 +340,12 @@ class PrefabAssetBrowserState extends State<PrefabAssetBrowser> {
       color: canvas,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-        child: ListView(
+        child: SingleChildScrollView(
           key: PrefabAssetBrowser.panelKey,
           padding: const EdgeInsets.all(16),
-          children: [
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
             Semantics(
               label: PrefabAssetBrowser.honestyCopy,
               child: Container(
@@ -342,7 +383,7 @@ class PrefabAssetBrowserState extends State<PrefabAssetBrowser> {
                   onChanged: (value) => setState(() => _query = value),
                   style: TextStyle(color: ink, fontSize: 14),
                   decoration: InputDecoration(
-                    hintText: 'Search labels, tags, or subcategories',
+                    hintText: widget.searchHint ?? 'Search labels, tags, or subcategories',
                     hintStyle: TextStyle(color: muted),
                     filled: true,
                     fillColor: surface,
@@ -363,16 +404,17 @@ class PrefabAssetBrowserState extends State<PrefabAssetBrowser> {
                 runSpacing: 8,
                 children: [
                   _chip(
-                    'All',
+                    _laneLabel('all'),
                     'all',
                     _filter == null,
                     () => _setLane(null),
                     ink,
                     surface,
+                    key: const Key('prefab-category-all'),
                   ),
-                  for (final lane in PrefabCatalogLane.values)
+                  for (final lane in _lanes)
                     _chip(
-                      lane.label,
+                      _laneLabel(lane.type),
                       lane.type,
                       _filter == lane.type,
                       () => _setLane(lane.type),
@@ -441,7 +483,8 @@ class PrefabAssetBrowserState extends State<PrefabAssetBrowser> {
               ),
               if (_selectedId != null) _detail(ink, muted, surface, raised),
             ],
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -557,6 +600,20 @@ class PrefabAssetBrowserState extends State<PrefabAssetBrowser> {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(color: muted, fontSize: 11),
                       ),
+                      if (widget.onApply != null) ...[
+                        const SizedBox(height: 6),
+                        FilledButton(
+                          key: Key('prefab-apply-card-${asset.id}'),
+                          onPressed: () => widget.onApply!(asset),
+                          child: Text(
+                            asset.type == 'playCover'
+                                ? (widget.applyLabel ?? 'Apply')
+                                : (widget.applyLabel ?? 'Apply'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -678,6 +735,14 @@ class PrefabAssetBrowserState extends State<PrefabAssetBrowser> {
                 filterQuality: FilterQuality.none,
               ),
             ),
+          if (widget.onApply != null) ...[
+            const SizedBox(height: 12),
+            FilledButton(
+              key: Key('prefab-apply-${asset.id}'),
+              onPressed: () => widget.onApply!(asset),
+              child: Text(widget.applyLabel ?? 'Apply'),
+            ),
+          ],
         ],
       ),
     );

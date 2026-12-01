@@ -11,7 +11,9 @@ import 'package:studio_editor_ui/shell_panel_host.dart';
 import 'package:studio_editor_ui/studio_platform_ux.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_components.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
+import 'package:studio_editor_ui/prefab_shell_wiring.dart';
 import 'package:studio_editor_ui/workbench_session.dart';
+import 'package:studio_prefab_assets/studio_prefab_assets.dart';
 
 class DesktopWorkbenchShell extends StatelessWidget {
   const DesktopWorkbenchShell({
@@ -23,6 +25,8 @@ class DesktopWorkbenchShell extends StatelessWidget {
     required this.onBackToHub,
     required this.onOpenSettings,
     this.widthOverride,
+    this.prefabLoader,
+    this.prefabRegistry,
   });
 
   final DesktopWorkbenchSession session;
@@ -32,6 +36,8 @@ class DesktopWorkbenchShell extends StatelessWidget {
   final VoidCallback onBackToHub;
   final VoidCallback onOpenSettings;
   final double? widthOverride;
+  final PrefabAssetLoader? prefabLoader;
+  final PrefabRegistry? prefabRegistry;
 
   @override
   Widget build(BuildContext context) {
@@ -61,6 +67,8 @@ class DesktopWorkbenchShell extends StatelessWidget {
                         controllers: controllers,
                         layout: layout,
                         width: width,
+                        prefabLoader: prefabLoader,
+                        prefabRegistry: prefabRegistry,
                       ),
                     ),
                     _TimelineDock(
@@ -261,6 +269,8 @@ class _UpperStage extends StatelessWidget {
     required this.controllers,
     required this.layout,
     required this.width,
+    this.prefabLoader,
+    this.prefabRegistry,
   });
 
   final DesktopWorkbenchSession session;
@@ -268,6 +278,8 @@ class _UpperStage extends StatelessWidget {
   final ShellPanelControllers controllers;
   final WorkbenchLayoutWidth layout;
   final double width;
+  final PrefabAssetLoader? prefabLoader;
+  final PrefabRegistry? prefabRegistry;
 
   @override
   Widget build(BuildContext context) {
@@ -276,7 +288,33 @@ class _UpperStage extends StatelessWidget {
     if (compact) {
       return Column(
         children: [
-          Expanded(child: _Preview(session: session)),
+          Expanded(
+            child: DefaultTabController(
+              length: 2,
+              child: Column(
+                children: [
+                  const TabBar(
+                    tabs: [
+                      Tab(key: Key('workbench-compact-preview-tab'), text: '预览'),
+                      Tab(key: Key('workbench-compact-media-tab'), text: '素材'),
+                    ],
+                  ),
+                  Expanded(
+                    child: TabBarView(
+                      children: [
+                        _Preview(session: session),
+                        _MediaPane(
+                          session: session,
+                          loader: prefabLoader,
+                          registry: prefabRegistry,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
           SizedBox(
             height: 220,
             child: _DrawerPane(session: session, controllers: controllers),
@@ -290,7 +328,11 @@ class _UpperStage extends StatelessWidget {
       children: [
         SizedBox(
           width: left.clamp(160, width * 0.4),
-          child: _MediaPane(session: session),
+          child: _MediaPane(
+            session: session,
+            loader: prefabLoader,
+            registry: prefabRegistry,
+          ),
         ),
         _Splitter(
           keyName: 'workbench-splitter-left',
@@ -317,36 +359,25 @@ class _UpperStage extends StatelessWidget {
 }
 
 class _MediaPane extends StatelessWidget {
-  const _MediaPane({required this.session});
+  const _MediaPane({
+    required this.session,
+    this.loader,
+    this.registry,
+  });
 
   final DesktopWorkbenchSession session;
+  final PrefabAssetLoader? loader;
+  final PrefabRegistry? registry;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Theme.of(context).colorScheme.surface,
-      child: DefaultTabController(
-        length: 3,
-        child: Column(
-          children: const [
-            TabBar(
-              tabs: [
-                Tab(text: '素材'),
-                Tab(text: '快捷工具'),
-                Tab(text: '模板'),
-              ],
-            ),
-            Expanded(
-              child: TabBarView(
-                children: [
-                  Center(child: Text('素材库')),
-                  Center(child: Text('从右侧打开工具抽屉')),
-                  Center(child: Text('模板')),
-                ],
-              ),
-            ),
-          ],
-        ),
+    return WorkbenchPrefabMediaPane(
+      loader: loader,
+      registry: registry,
+      onApply: (asset) => session.applyPrefab(
+        assetId: asset.id,
+        label: asset.label,
+        type: asset.type,
       ),
     );
   }
@@ -373,6 +404,19 @@ class _Preview extends StatelessWidget {
             ),
           ),
         ),
+        AppliedPrefabStatusBar(
+          items: session.appliedPrefabs,
+          onRemove: session.removePrefab,
+        ),
+        if (session.mountedTemplateLabel != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Text(
+              '已挂载模板：${session.mountedTemplateLabel}',
+              key: const Key('workbench-mounted-template'),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
         Material(
           color: Theme.of(context).colorScheme.surface,
           child: SingleChildScrollView(
@@ -457,6 +501,10 @@ class _DrawerPane extends StatelessWidget {
             ),
           ),
           const Divider(height: 1),
+          AppliedPrefabStatusBar(
+            items: session.appliedPrefabs,
+            onRemove: session.removePrefab,
+          ),
           Expanded(
             child: session.drawerTool == null
                 ? const Center(child: Text('选择一个工具抽屉'))
@@ -506,6 +554,16 @@ class _TimelineDock extends StatelessWidget {
               );
             },
             onReset: session.resetLayout,
+          ),
+        if (session.appliedPrefabs.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Text(
+              '时间线预制：${session.appliedPrefabs.map((item) => item.label).join(' · ')}',
+              key: const Key('workbench-timeline-applied'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
         SizedBox(
           height: height.clamp(120, 480),

@@ -46,22 +46,30 @@ final class CreationDraft {
     required this.title,
     required this.kind,
     required this.updatedAt,
+    this.prefabId,
+    this.prefabLabel,
   });
 
   final String id;
   final String title;
   final CreationDraftKind kind;
   final DateTime updatedAt;
+  final String? prefabId;
+  final String? prefabLabel;
 
   CreationDraft copyWith({
     String? title,
     CreationDraftKind? kind,
     DateTime? updatedAt,
+    String? prefabId,
+    String? prefabLabel,
   }) => CreationDraft(
     id: id,
     title: title ?? this.title,
     kind: kind ?? this.kind,
     updatedAt: updatedAt ?? this.updatedAt,
+    prefabId: prefabId ?? this.prefabId,
+    prefabLabel: prefabLabel ?? this.prefabLabel,
   );
 }
 
@@ -150,6 +158,8 @@ final class CreationDraftsController extends ChangeNotifier {
     CreationDraftKind kind = CreationDraftKind.video,
     String? title,
     bool open = true,
+    String? prefabId,
+    String? prefabLabel,
   }) {
     _seq += 1;
     final draft = CreationDraft(
@@ -157,6 +167,8 @@ final class CreationDraftsController extends ChangeNotifier {
       title: title ?? _defaultTitle(kind),
       kind: kind,
       updatedAt: _clock(),
+      prefabId: prefabId,
+      prefabLabel: prefabLabel,
     );
     _drafts.add(draft);
     if (open) openDraftId = draft.id;
@@ -194,6 +206,8 @@ final class CreationDraftsController extends ChangeNotifier {
       title: '${source.title} 副本',
       kind: source.kind,
       updatedAt: _clock(),
+      prefabId: source.prefabId,
+      prefabLabel: source.prefabLabel,
     );
     _drafts.add(copy);
     notifyListeners();

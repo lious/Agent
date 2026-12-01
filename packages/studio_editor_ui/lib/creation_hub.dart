@@ -1,4 +1,4 @@
-/// CapCut-inspired creation hub: a three-layer home that never stacks
+/// Three-layer creation hub: a three-layer home that never stacks
 /// settings, diagnostics, or compliance panels. Web-safe, no dart:io.
 library;
 
@@ -6,7 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:studio_editor_ui/creation_drafts.dart';
 import 'package:studio_editor_ui/studio_platform_ux.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
+import 'package:studio_editor_ui/prefab_shell_wiring.dart';
 import 'package:studio_editor_ui/workbench_visual_language.dart';
+import 'package:studio_prefab_assets/studio_prefab_assets.dart';
 
 class CreationHubScreen extends StatelessWidget {
   const CreationHubScreen({
@@ -17,6 +19,9 @@ class CreationHubScreen extends StatelessWidget {
     required this.onHubAction,
     required this.onOpenSettings,
     this.onOpenHandoff,
+    this.onUseTemplate,
+    this.prefabLoader,
+    this.prefabRegistry,
   });
 
   final CreationDraftsController drafts;
@@ -25,6 +30,9 @@ class CreationHubScreen extends StatelessWidget {
   final ValueChanged<StudioFeatureEntry> onHubAction;
   final VoidCallback onOpenSettings;
   final VoidCallback? onOpenHandoff;
+  final ValueChanged<PrefabAsset>? onUseTemplate;
+  final PrefabAssetLoader? prefabLoader;
+  final PrefabRegistry? prefabRegistry;
 
   @override
   Widget build(BuildContext context) {
@@ -154,12 +162,18 @@ class CreationHubScreen extends StatelessWidget {
   }
 
   Widget _body(BuildContext context) {
+    if (drafts.section == CreationHubSection.templates) {
+      return Column(
+        children: [
+          _header(context),
+          Expanded(child: _templates(context)),
+        ],
+      );
+    }
     return CustomScrollView(
       slivers: [
         SliverToBoxAdapter(child: _header(context)),
-        if (drafts.section == CreationHubSection.templates)
-          SliverToBoxAdapter(child: _templates(context))
-        else if (drafts.section == CreationHubSection.drafts)
+        if (drafts.section == CreationHubSection.drafts)
           SliverToBoxAdapter(child: _draftsSection(context))
         else ...[
           SliverToBoxAdapter(child: _hero(context)),
@@ -313,27 +327,18 @@ class CreationHubScreen extends StatelessWidget {
   }
 
   Widget _templates(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('玩法模板', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final scene in officialSceneEntries)
-                OutlinedButton(
-                  key: Key('creation-hub-template-${sceneIdFor(scene)}'),
-                  onPressed: () => onHubAction(scene),
-                  child: Text(featureEntryTitle(scene)),
-                ),
-            ],
-          ),
-        ],
-      ),
+    return CreationHubTemplateGallery(
+      loader: prefabLoader,
+      registry: prefabRegistry,
+      compact: profile.showBottomNavigation,
+      onUseTemplate: (asset) {
+        final callback = onUseTemplate;
+        if (callback != null) {
+          callback(asset);
+        } else {
+          onHubAction(StudioFeatureEntry.toolTemplates);
+        }
+      },
     );
   }
 
