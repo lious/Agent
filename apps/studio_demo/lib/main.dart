@@ -8,6 +8,7 @@ import 'package:studio_editor_ui/model_pack_manager.dart';
 import 'package:studio_editor_ui/studio_editor_ui.dart';
 
 import 'linux_ai_action_runner.dart';
+import 'linux_gated_download_bridge.dart';
 
 void main(List<String> args) {
   WidgetsFlutterBinding.ensureInitialized();
@@ -29,7 +30,9 @@ void main(List<String> args) {
     tenantId: 'local',
     workspaceId: 'default',
   );
-  final modelCatalog = EditorModelCatalogController();
+  final modelCatalog = EditorModelCatalogController(
+    gatedPort: LinuxGatedDownloadBridge(),
+  );
   hydrateReadyOfficialPacks(modelCatalog);
   final aiActionRunner = LinuxEditorAiActionRunner();
   runApp(

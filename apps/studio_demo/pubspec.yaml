@@ -25,6 +25,27 @@
     "studio_contracts": {
       "path": "../../packages/studio_contracts"
     },
+    "studio_image_editor": {
+      "path": "../../packages/studio_image_editor"
+    },
+    "studio_image_tools": {
+      "path": "../../packages/studio_image_tools"
+    },
+    "studio_video_tools": {
+      "path": "../../packages/studio_video_tools"
+    },
+    "studio_voice": {
+      "path": "../../packages/studio_voice"
+    },
+    "studio_agent": {
+      "path": "../../packages/studio_agent"
+    },
+    "studio_generation": {
+      "path": "../../packages/studio_generation"
+    },
+    "studio_context": {
+      "path": "../../packages/studio_context"
+    },
     "studio_assets": {
       "path": "../../packages/studio_assets"
     },

@@ -151,6 +151,10 @@ const officialEditorAiCapabilities = <EditorAiCapability>[
     requiredPackIds: [packAcestep15, packYue23b],
   ),
   EditorAiCapability(
+    id: 'offlineMultimodalIngest',
+    label: 'Offline multimodal ingest',
+  ),
+  EditorAiCapability(
     id: 'localSfxGated',
     label: 'Local SFX gated',
     requiresGatedSfx: true,

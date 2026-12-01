@@ -334,6 +334,34 @@ void main() {
     expect(find.textContaining('Manual editing available: true'), findsWidgets);
     expect(find.byKey(const Key('ai-action-retry')), findsOneWidget);
   });
+
+  testWidgets('offline multimodal ingest capability is visible and stays editable', (
+    tester,
+  ) async {
+    final runner = _ScriptedRunner();
+    final catalog = EditorModelCatalogController();
+    final actions = EditorAiActionController(catalog: catalog, runner: runner);
+    expect(catalog.preflight('offlineMultimodalIngest').ready, isTrue);
+    expect(catalog.preflight('offlineMultimodalIngest').manualEditingAvailable, isTrue);
+    await tester.pumpWidget(_host(actions));
+    await _openActions(tester);
+    await tester.ensureVisible(
+      find.byKey(const Key('ai-action-run-offlineMultimodalIngest')),
+    );
+    expect(
+      find.byKey(const Key('ai-action-row-offlineMultimodalIngest')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const Key('ai-action-run-offlineMultimodalIngest')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('ai-action-banner')), findsOneWidget);
+    expect(find.textContaining('Status: succeeded'), findsOneWidget);
+    expect(find.textContaining('succeeded'), findsWidgets);
+    expect(actions.outcome?.refusalCode, isNot(localRuntimeUnavailable));
+    expect(find.textContaining('Manual editing available: true'), findsWidgets);
+    expect(runner.calls, 1);
+  });
+
 }
 
 final class _HoldUntilCompleteRunner implements EditorAiActionRunner {
