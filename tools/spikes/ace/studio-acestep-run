@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+PYTHON="${STUDIO_ACESTEP_PYTHON:-/workspace/toolchains/acestep-runtime/bin/python}"
+SCRIPT="${STUDIO_ACESTEP_RUN_SCRIPT:-}"
+if [ -z "$SCRIPT" ]; then
+  SCRIPT="$(cd "$(dirname "$0")" && pwd)/studio_acestep_run.py"
+fi
+if [ ! -x "$PYTHON" ]; then
+  echo "MODEL_ABI_UNVERIFIED: official acestep runtime python is missing at $PYTHON" >&2
+  exit 2
+fi
+if [ ! -f "$SCRIPT" ]; then
+  echo "MODEL_ABI_UNVERIFIED: official studio_acestep_run.py is missing at $SCRIPT" >&2
+  exit 2
+fi
+exec "$PYTHON" "$SCRIPT" "$@"
