@@ -10,6 +10,7 @@ import 'package:studio_editor_ui/release_compliance_panel.dart';
 import 'package:studio_editor_ui/audio_loudness_limiter_panel.dart';
 import 'package:studio_editor_ui/locale_accessibility_panel.dart';
 import 'package:studio_editor_ui/hdr_color_capability_panel.dart';
+import 'package:studio_editor_ui/preview_3d_panel.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -121,6 +122,7 @@ class _WebStudioState extends State<WebStudioApp> {
   EditorLoudnessMeterController? _loudness;
   EditorLocaleA11yController? _localeA11y;
   EditorHdrColorController? _hdrColor;
+  EditorPreview3DController? _preview3d;
   BrowserProjectCommandPort? _commands;
   @override
   void initState() {
@@ -273,6 +275,11 @@ class _WebStudioState extends State<WebStudioApp> {
         final hdrColor = EditorHdrColorController();
         hdrColor.addListener(_onHdrColor);
         _hdrColor = hdrColor;
+        _preview3d?.removeListener(_onPreview3d);
+        _preview3d?.dispose();
+        final preview3d = EditorPreview3DController();
+        preview3d.addListener(_onPreview3d);
+        _preview3d = preview3d;
       });
       writeback.addListener(_onWriteback);
     } catch (e) {
@@ -319,6 +326,10 @@ class _WebStudioState extends State<WebStudioApp> {
   }
 
   void _onHdrColor() {
+    if (mounted) setState(() {});
+  }
+
+  void _onPreview3d() {
     if (mounted) setState(() {});
   }
 
@@ -392,6 +403,8 @@ class _WebStudioState extends State<WebStudioApp> {
     _localeA11y?.dispose();
     _hdrColor?.removeListener(_onHdrColor);
     _hdrColor?.dispose();
+    _preview3d?.removeListener(_onPreview3d);
+    _preview3d?.dispose();
     _aiActions.dispose();
     _packTransfer.dispose();
     _modelCatalog.dispose();
@@ -445,6 +458,8 @@ class _WebStudioState extends State<WebStudioApp> {
               LocaleAccessibilityPanel(controller: _localeA11y!),
             if (_hdrColor != null)
               HdrColorCapabilityPanel(controller: _hdrColor!),
+            if (_preview3d != null)
+              Preview3DPanel(controller: _preview3d!),
             if (_fixture != null) ...[
               Text('Fixture App rebuild: $_fixtureRebuilds'),
               TextButton(

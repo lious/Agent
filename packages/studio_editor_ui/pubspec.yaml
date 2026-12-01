@@ -46,6 +46,9 @@
     },
     "studio_color_hdr": {
       "path": "../studio_color_hdr"
+    },
+    "studio_preview_3d": {
+      "path": "../studio_preview_3d"
     }
   },
   "dev_dependencies": {

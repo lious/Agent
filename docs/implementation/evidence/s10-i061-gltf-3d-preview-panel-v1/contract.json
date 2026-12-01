@@ -1,0 +1,17 @@
+{
+  "increment": "4.86",
+  "base": "4de39219fda6726e9aefd188ac9eeff861e3dd64",
+  "adr": "0369",
+  "tasks": [
+    "I-061"
+  ],
+  "dartIoImportedByWebSafeBarrel": false,
+  "sqliteUserVersion": 9,
+  "i061Claimed": false,
+  "v026Claimed": false,
+  "gpuPbrRendererQualified": false,
+  "externalFetchPerformed": false,
+  "networkRequestCount": 0,
+  "frozenPreview3DPortUntouched": true,
+  "frozenUntrustedGltfAdmissionUntouched": true
+}

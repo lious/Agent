@@ -11,6 +11,7 @@ import 'release_compliance_panel.dart';
 import 'audio_loudness_limiter_panel.dart';
 import 'locale_accessibility_panel.dart';
 import 'hdr_color_capability_panel.dart';
+import 'preview_3d_panel.dart';
 export 'ai_project_writeback.dart';
 export 'model_pack_transfer.dart';
 export 'collab_edit_panel.dart';
@@ -20,6 +21,7 @@ export 'release_compliance_panel.dart';
 export 'audio_loudness_limiter_panel.dart';
 export 'locale_accessibility_panel.dart';
 export 'hdr_color_capability_panel.dart';
+export 'preview_3d_panel.dart';
 
 import 'package:studio_peer_ui/studio_peer_ui.dart';
 
@@ -122,6 +124,7 @@ class _FoundationAppState extends State<FoundationApp>
   late final EditorLoudnessMeterController _loudness;
   late final EditorLocaleA11yController _localeA11y;
   late final EditorHdrColorController _hdrColor;
+  late final EditorPreview3DController _preview3d;
   late final bool _ownedModelCatalog;
   late final bool _ownedPackTransfer;
 
@@ -429,6 +432,8 @@ class _FoundationAppState extends State<FoundationApp>
     _localeA11y.addListener(_onLocaleA11y);
     _hdrColor = EditorHdrColorController();
     _hdrColor.addListener(_onHdrColor);
+    _preview3d = EditorPreview3DController();
+    _preview3d.addListener(_onPreview3d);
     _project = widget.workspace.openDemo();
     _title = TextEditingController(text: _project.title);
     _masterGain.text = '${_project.toJson()['audioBuses'][0]['gainDb']}';
@@ -726,6 +731,10 @@ class _FoundationAppState extends State<FoundationApp>
     if (mounted) setState(() {});
   }
 
+  void _onPreview3d() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
     _writeback.dispose();
@@ -744,6 +753,8 @@ class _FoundationAppState extends State<FoundationApp>
     _localeA11y.dispose();
     _hdrColor.removeListener(_onHdrColor);
     _hdrColor.dispose();
+    _preview3d.removeListener(_onPreview3d);
+    _preview3d.dispose();
     if (_ownedPackTransfer) _packTransfer.dispose();
     if (_ownedModelCatalog) _modelCatalog.dispose();
     _pasteAt.dispose();
@@ -2967,6 +2978,7 @@ class _FoundationAppState extends State<FoundationApp>
                     AudioLoudnessLimiterPanel(controller: _loudness),
                     LocaleAccessibilityPanel(controller: _localeA11y),
                     HdrColorCapabilityPanel(controller: _hdrColor),
+                    Preview3DPanel(controller: _preview3d),
                     ExpansionTile(
                       key: const Key('caption-panel'),
                       title: const Text('Caption editor'),

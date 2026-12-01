@@ -50,6 +50,7 @@
     "packages/studio_audio_dsp",
     "packages/studio_i18n_a11y",
     "packages/studio_color_hdr",
+    "packages/studio_preview_3d",
     "packages/studio_resource_admission",
     "packages/studio_container_probe",
     "packages/studio_delivery_fps",

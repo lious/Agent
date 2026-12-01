@@ -1,0 +1,19 @@
+{
+  "name": "studio_preview_3d",
+  "version": "0.1.0",
+  "publish_to": "none",
+  "description": "I-061 glTF scene validation, orbit camera, and software wireframe preview. This is a code-layer package, not an I-061 or V-026 qualification, and not a GPU PBR renderer.",
+  "environment": {
+    "sdk": "^3.14.0"
+  },
+  "resolution": "workspace",
+  "dependencies": {
+    "studio_contracts": {
+      "path": "../studio_contracts"
+    }
+  },
+  "dev_dependencies": {
+    "test": "^1.26.3",
+    "lints": "^6.0.0"
+  }
+}
