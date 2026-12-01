@@ -1,5 +1,6 @@
 import 'package:studio_editor_ui/project_inspector.dart';
 import 'package:studio_editor_ui/model_pack_manager.dart';
+import 'package:studio_editor_ui/ai_workbench_actions.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -99,9 +100,16 @@ class _WebStudioState extends State<WebStudioApp> {
   int _fixtureRebuilds = 0;
   bool _fixturePanelMounted = true;
   String _fixtureLifecycle = 'none';
+  late final EditorModelCatalogController _modelCatalog;
+  late final EditorAiActionController _aiActions;
   @override
   void initState() {
     super.initState();
+    _modelCatalog = EditorModelCatalogController();
+    _aiActions = EditorAiActionController(
+      catalog: _modelCatalog,
+      runner: const LocalRuntimeUnavailableRunner(),
+    );
     _fixture = widget.importFixture;
     unawaited(_open());
   }
@@ -251,6 +259,8 @@ class _WebStudioState extends State<WebStudioApp> {
 
   @override
   void dispose() {
+    _aiActions.dispose();
+    _modelCatalog.dispose();
     _importLifetime.invalidateBeforePublication();
     _store?.close();
     _title.dispose();
@@ -273,7 +283,8 @@ class _WebStudioState extends State<WebStudioApp> {
               'Browser IndexedDB metadata/caption editing only. No media renderer, model or paid service. Peer networking requires separate explicit WebRTC pairing below. Browser storage can be evicted: export JSON; this is not a complete portable media archive.',
             ),
             const ProjectInspectorPanel(),
-            const ModelPackManagerPanel(),
+            ModelPackManagerPanel(controller: _modelCatalog),
+            AiWorkbenchActionPanel(controller: _aiActions),
             if (_fixture != null) ...[
               Text('Fixture App rebuild: $_fixtureRebuilds'),
               TextButton(

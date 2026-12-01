@@ -1,6 +1,7 @@
 import 'resource_preservation_panel.dart';
 import 'project_inspector.dart';
 import 'model_pack_manager.dart';
+import 'ai_workbench_actions.dart';
 
 import 'package:studio_peer_ui/studio_peer_ui.dart';
 
@@ -22,8 +23,15 @@ part 'clipboard_controls.dart';
 /// Shared local-video workbench. Unsupported media/operations fail explicitly;
 /// this is not the complete timeline, preview, audio mixer, or AI product UI.
 class FoundationApp extends StatefulWidget {
-  const FoundationApp({super.key, required this.workspace});
+  const FoundationApp({
+    super.key,
+    required this.workspace,
+    this.modelCatalog,
+    this.aiActionRunner,
+  });
   final StudioWorkspace workspace;
+  final EditorModelCatalogController? modelCatalog;
+  final EditorAiActionRunner? aiActionRunner;
   @override
   State<FoundationApp> createState() => _FoundationAppState();
 }
@@ -53,6 +61,9 @@ class _FoundationAppState extends State<FoundationApp>
   String? _markerSelected;
   final _peerHash = TextEditingController();
   final _inspectionPath = TextEditingController();
+  late final EditorModelCatalogController _modelCatalog;
+  late final EditorAiActionController _aiActions;
+  late final bool _ownedModelCatalog;
 
   Future<List<int>> _readInspectionFile() async {
     final file = LocalFileGrant.fromUserSelection(File(_inspectionPath.text))
@@ -322,6 +333,12 @@ class _FoundationAppState extends State<FoundationApp>
   @override
   void initState() {
     super.initState();
+    _ownedModelCatalog = widget.modelCatalog == null;
+    _modelCatalog = widget.modelCatalog ?? EditorModelCatalogController();
+    _aiActions = EditorAiActionController(
+      catalog: _modelCatalog,
+      runner: widget.aiActionRunner ?? const LocalRuntimeUnavailableRunner(),
+    );
     _project = widget.workspace.openDemo();
     _title = TextEditingController(text: _project.title);
     _masterGain.text = '${_project.toJson()['audioBuses'][0]['gainDb']}';
@@ -590,6 +607,8 @@ class _FoundationAppState extends State<FoundationApp>
 
   @override
   void dispose() {
+    _aiActions.dispose();
+    if (_ownedModelCatalog) _modelCatalog.dispose();
     _pasteAt.dispose();
     _invertCommandId.dispose();
     _rippleCloseStart.dispose();
@@ -2795,7 +2814,8 @@ class _FoundationAppState extends State<FoundationApp>
                     ProjectInspectorPanel(
                       loadSelectedBytes: _readInspectionFile,
                     ),
-                    const ModelPackManagerPanel(),
+                    ModelPackManagerPanel(controller: _modelCatalog),
+                    AiWorkbenchActionPanel(controller: _aiActions),
                     ExpansionTile(
                       key: const Key('caption-panel'),
                       title: const Text('Caption editor'),

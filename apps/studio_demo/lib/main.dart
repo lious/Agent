@@ -4,7 +4,10 @@ import 'skill_import_host.dart';
 
 import 'package:flutter/widgets.dart';
 import 'package:studio_sdk/studio_sdk.dart';
+import 'package:studio_editor_ui/model_pack_manager.dart';
 import 'package:studio_editor_ui/studio_editor_ui.dart';
+
+import 'linux_ai_action_runner.dart';
 
 void main(List<String> args) {
   WidgetsFlutterBinding.ensureInitialized();
@@ -26,10 +29,17 @@ void main(List<String> args) {
     tenantId: 'local',
     workspaceId: 'default',
   );
+  final modelCatalog = EditorModelCatalogController();
+  hydrateReadyOfficialPacks(modelCatalog);
+  final aiActionRunner = LinuxEditorAiActionRunner();
   runApp(
     const bool.fromEnvironment('STUDIO_SIGNED_IMPORT_PREVIEW')
         ? SkillImportHost(workspace: workspace)
-        : FoundationApp(workspace: workspace),
+        : FoundationApp(
+            workspace: workspace,
+            modelCatalog: modelCatalog,
+            aiActionRunner: aiActionRunner,
+          ),
   );
   if (args.contains('--smoke-test')) {
     WidgetsBinding.instance.addPostFrameCallback((_) {

@@ -2,6 +2,10 @@
 /// with a user-supplied token. The token is supplied per download, is
 /// never persisted, and is never written into manifests, logs, or
 /// exception text. Official file digests are not fabricated.
+/// Official V-017 card: https://huggingface.co/stabilityai/stable-audio-open-small
+/// Official V-017 stays unpinned (`pinnedDigestsReady = false`).
+/// Official V-017 remainingAcceptance stays exactly:
+/// 4种用途至少3种人评≥3.5/5；44.1k stereo/时长合法100%；无网络、无OOM；无法完整导出则保持实验。
 library;
 
 import 'dart:async';

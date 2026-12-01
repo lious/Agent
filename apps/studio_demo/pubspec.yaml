@@ -16,6 +16,15 @@
     "studio_editor_ui": {
       "path": "../../packages/studio_editor_ui"
     },
+    "studio_audio_tools": {
+      "path": "../../packages/studio_audio_tools"
+    },
+    "studio_model_install": {
+      "path": "../../packages/studio_model_install"
+    },
+    "studio_contracts": {
+      "path": "../../packages/studio_contracts"
+    },
     "studio_assets": {
       "path": "../../packages/studio_assets"
     },
