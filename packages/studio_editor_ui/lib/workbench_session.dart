@@ -1,0 +1,464 @@
+/// In-memory four-zone workbench session: transport, timeline clips,
+/// layout split fractions, undo/redo, and drawer / settings selection.
+/// This library does not import dart:io and can be used by Linux and Web.
+library;
+
+import 'package:flutter/foundation.dart';
+import 'package:studio_editor_ui/desktop_interaction.dart';
+import 'package:studio_editor_ui/studio_platform_ux.dart';
+
+const defaultLeftFraction = 0.22;
+const defaultRightFraction = 0.24;
+const defaultTimelineFraction = 0.30;
+const minLeftFraction = 0.12;
+const minRightFraction = 0.16;
+const minCenterFraction = 0.28;
+const minTimelineFraction = 0.16;
+const maxTimelineFraction = 0.52;
+const frameDurationUs = 33333;
+const secondDurationUs = 1000000;
+const minZoom = 0.25;
+const maxZoom = 8.0;
+
+final class WorkbenchClip {
+  const WorkbenchClip({
+    required this.id,
+    required this.trackId,
+    required this.label,
+    required this.startUs,
+    required this.durationUs,
+    this.muted = false,
+    this.selected = false,
+  });
+
+  final String id;
+  final String trackId;
+  final String label;
+  final int startUs;
+  final int durationUs;
+  final bool muted;
+  final bool selected;
+
+  int get endUs => startUs + durationUs;
+
+  WorkbenchClip copyWith({
+    int? startUs,
+    int? durationUs,
+    bool? muted,
+    bool? selected,
+    String? label,
+  }) => WorkbenchClip(
+    id: id,
+    trackId: trackId,
+    label: label ?? this.label,
+    startUs: startUs ?? this.startUs,
+    durationUs: durationUs ?? this.durationUs,
+    muted: muted ?? this.muted,
+    selected: selected ?? this.selected,
+  );
+}
+
+final class WorkbenchTrack {
+  const WorkbenchTrack({
+    required this.id,
+    this.muted = false,
+    this.locked = false,
+  });
+
+  final String id;
+  final bool muted;
+  final bool locked;
+
+  WorkbenchTrack copyWith({bool? muted, bool? locked}) => WorkbenchTrack(
+    id: id,
+    muted: muted ?? this.muted,
+    locked: locked ?? this.locked,
+  );
+}
+
+final class _Snapshot {
+  const _Snapshot({
+    required this.clips,
+    required this.tracks,
+    required this.playheadUs,
+  });
+
+  final List<WorkbenchClip> clips;
+  final List<WorkbenchTrack> tracks;
+  final int playheadUs;
+}
+
+/// Editing-bay workbench state the shell binds shortcuts and pointers to.
+final class DesktopWorkbenchSession extends ChangeNotifier {
+  DesktopWorkbenchSession() {
+    _clips = [
+      const WorkbenchClip(
+        id: 'clip-v1',
+        trackId: 'V1',
+        label: 'A-roll',
+        startUs: 0,
+        durationUs: 4000000,
+      ),
+      const WorkbenchClip(
+        id: 'clip-v2',
+        trackId: 'V1',
+        label: 'B-roll',
+        startUs: 5000000,
+        durationUs: 3000000,
+      ),
+      const WorkbenchClip(
+        id: 'clip-a1',
+        trackId: 'A1',
+        label: 'VO',
+        startUs: 0,
+        durationUs: 8000000,
+      ),
+    ];
+    _tracks = const [
+      WorkbenchTrack(id: 'V1'),
+      WorkbenchTrack(id: 'A1'),
+    ];
+  }
+
+  final _undo = <_Snapshot>[];
+  final _redo = <_Snapshot>[];
+  late List<WorkbenchClip> _clips;
+  late List<WorkbenchTrack> _tracks;
+
+  int playheadUs = 0;
+  int? inPointUs;
+  int? outPointUs;
+  bool isPlaying = false;
+  int shuttleRate = 0;
+  double zoom = 1;
+  double scrollOffset = 0;
+  double leftFraction = defaultLeftFraction;
+  double rightFraction = defaultRightFraction;
+  double timelineFraction = defaultTimelineFraction;
+  bool cheatsheetOpen = false;
+  bool settingsOpen = false;
+  bool leftCollapsed = false;
+  StudioFeatureEntry? drawerTool;
+  StudioFeatureEntry? settingsEntry;
+  int saveCount = 0;
+  int exportCount = 0;
+  String? contextMenuForClip;
+  String? contextMenuForDraft;
+
+  List<WorkbenchClip> get clips => List.unmodifiable(_clips);
+  List<WorkbenchTrack> get tracks => List.unmodifiable(_tracks);
+  bool get canUndo => _undo.isNotEmpty;
+  bool get canRedo => _redo.isNotEmpty;
+  Iterable<WorkbenchClip> get selected => _clips.where((c) => c.selected);
+  int get timelineDurationUs {
+    var maxEnd = secondDurationUs * 10;
+    for (final clip in _clips) {
+      if (clip.endUs > maxEnd) maxEnd = clip.endUs;
+    }
+    return maxEnd;
+  }
+
+  WorkbenchTrack trackById(String id) =>
+      _tracks.firstWhere((t) => t.id == id, orElse: () => WorkbenchTrack(id: id));
+
+  bool isTrackLocked(String trackId) => trackById(trackId).locked;
+
+  void handleShortcut(DesktopShortcutId id) {
+    switch (id) {
+      case DesktopShortcutId.playPause:
+        isPlaying = !isPlaying;
+        shuttleRate = isPlaying ? 1 : 0;
+      case DesktopShortcutId.shuttleReverse:
+        shuttleRate = shuttleRate > 0 || shuttleRate == 0
+            ? -1
+            : (shuttleRate * 2).clamp(-8, -1);
+        isPlaying = true;
+      case DesktopShortcutId.shuttlePause:
+        isPlaying = false;
+        shuttleRate = 0;
+      case DesktopShortcutId.shuttleForward:
+        shuttleRate = shuttleRate < 0 || shuttleRate == 0
+            ? 1
+            : (shuttleRate * 2).clamp(1, 8);
+        isPlaying = true;
+      case DesktopShortcutId.frameBack:
+        _nudgePlayhead(-frameDurationUs);
+      case DesktopShortcutId.frameForward:
+        _nudgePlayhead(frameDurationUs);
+      case DesktopShortcutId.skipBack1s:
+        _nudgePlayhead(-secondDurationUs);
+      case DesktopShortcutId.skipForward1s:
+        _nudgePlayhead(secondDurationUs);
+      case DesktopShortcutId.goStart:
+        playheadUs = 0;
+        isPlaying = false;
+      case DesktopShortcutId.goEnd:
+        playheadUs = timelineDurationUs;
+        isPlaying = false;
+      case DesktopShortcutId.markIn:
+        inPointUs = playheadUs;
+      case DesktopShortcutId.markOut:
+        outPointUs = playheadUs;
+      case DesktopShortcutId.undo:
+        undo();
+        return;
+      case DesktopShortcutId.redo:
+        redo();
+        return;
+      case DesktopShortcutId.split:
+        splitAtPlayhead();
+        return;
+      case DesktopShortcutId.deleteSelection:
+        deleteSelected();
+        return;
+      case DesktopShortcutId.selectAll:
+        selectAll();
+        return;
+      case DesktopShortcutId.escape:
+        clearSelection();
+        cheatsheetOpen = false;
+        contextMenuForClip = null;
+        contextMenuForDraft = null;
+        if (settingsOpen && settingsEntry == null) {
+          settingsOpen = false;
+        } else if (settingsEntry != null) {
+          settingsEntry = null;
+        }
+      case DesktopShortcutId.save:
+        saveCount += 1;
+      case DesktopShortcutId.export:
+        exportCount += 1;
+      case DesktopShortcutId.newDraft:
+        // Routed by the shell so the drafts controller can create one.
+        break;
+      case DesktopShortcutId.zoomIn:
+        zoomTimeline(zoom * 1.25);
+      case DesktopShortcutId.zoomOut:
+        zoomTimeline(zoom / 1.25);
+      case DesktopShortcutId.zoomFit:
+        zoomTimeline(1);
+        scrollOffset = 0;
+      case DesktopShortcutId.toggleCheatsheet:
+        cheatsheetOpen = !cheatsheetOpen;
+    }
+    notifyListeners();
+  }
+
+  void zoomTimeline(double next) {
+    zoom = next.clamp(minZoom, maxZoom);
+    notifyListeners();
+  }
+
+  void panTimeline(double delta) {
+    scrollOffset = (scrollOffset + delta).clamp(0, 4000);
+    notifyListeners();
+  }
+
+  void handlePointerScroll({
+    required DesktopPointerIntent intent,
+    required double delta,
+  }) {
+    switch (intent) {
+      case DesktopPointerIntent.zoomTimeline:
+        zoomTimeline(delta < 0 ? zoom * 1.1 : zoom / 1.1);
+      case DesktopPointerIntent.panTimeline:
+        panTimeline(delta);
+      case DesktopPointerIntent.none:
+        break;
+    }
+  }
+
+  void scrubTo(int us) {
+    playheadUs = us.clamp(0, timelineDurationUs);
+    isPlaying = false;
+    notifyListeners();
+  }
+
+  void selectClip(String id, {bool additive = false}) {
+    _clips = [
+      for (final clip in _clips)
+        clip.copyWith(
+          selected: clip.id == id
+              ? true
+              : (additive ? clip.selected : false),
+        ),
+    ];
+    notifyListeners();
+  }
+
+  void selectAll() {
+    _clips = [for (final clip in _clips) clip.copyWith(selected: true)];
+    notifyListeners();
+  }
+
+  void clearSelection() {
+    _clips = [for (final clip in _clips) clip.copyWith(selected: false)];
+    notifyListeners();
+  }
+
+  void splitAtPlayhead() {
+    final targets = selected.isEmpty
+        ? _clips.where(
+            (c) =>
+                playheadUs > c.startUs &&
+                playheadUs < c.endUs &&
+                !isTrackLocked(c.trackId),
+          )
+        : selected.where(
+            (c) =>
+                playheadUs > c.startUs &&
+                playheadUs < c.endUs &&
+                !isTrackLocked(c.trackId),
+          );
+    if (targets.isEmpty) return;
+    _pushUndo();
+    final keep = <WorkbenchClip>[];
+    for (final clip in _clips) {
+      if (!targets.any((t) => t.id == clip.id)) {
+        keep.add(clip);
+        continue;
+      }
+      keep.add(
+        clip.copyWith(
+          durationUs: playheadUs - clip.startUs,
+          selected: false,
+        ),
+      );
+      keep.add(
+        WorkbenchClip(
+          id: '${clip.id}-r',
+          trackId: clip.trackId,
+          label: clip.label,
+          startUs: playheadUs,
+          durationUs: clip.endUs - playheadUs,
+          muted: clip.muted,
+        ),
+      );
+    }
+    _clips = keep;
+    notifyListeners();
+  }
+
+  void deleteSelected() {
+    final ids = selected
+        .where((c) => !isTrackLocked(c.trackId))
+        .map((c) => c.id)
+        .toSet();
+    if (ids.isEmpty) return;
+    _pushUndo();
+    _clips = [for (final clip in _clips) if (!ids.contains(clip.id)) clip];
+    notifyListeners();
+  }
+
+  void toggleMuteSelected() {
+    final ids = selected.map((c) => c.id).toSet();
+    if (ids.isEmpty) return;
+    _pushUndo();
+    _clips = [
+      for (final clip in _clips)
+        ids.contains(clip.id) ? clip.copyWith(muted: !clip.muted) : clip,
+    ];
+    notifyListeners();
+  }
+
+  void duplicateSelected() {
+    final copies = selected
+        .where((c) => !isTrackLocked(c.trackId))
+        .map(
+          (c) => WorkbenchClip(
+            id: '${c.id}-copy',
+            trackId: c.trackId,
+            label: '${c.label} 副本',
+            startUs: c.endUs,
+            durationUs: c.durationUs,
+            muted: c.muted,
+          ),
+        )
+        .toList();
+    if (copies.isEmpty) return;
+    _pushUndo();
+    _clips = [..._clips, ...copies];
+    notifyListeners();
+  }
+
+  void undo() {
+    if (_undo.isEmpty) return;
+    _redo.add(_snap());
+    _restore(_undo.removeLast());
+    notifyListeners();
+  }
+
+  void redo() {
+    if (_redo.isEmpty) return;
+    _undo.add(_snap());
+    _restore(_redo.removeLast());
+    notifyListeners();
+  }
+
+  void setLeftFraction(double value) {
+    leftFraction = _clampPane(value, minLeftFraction, 0.4);
+    notifyListeners();
+  }
+
+  void setRightFraction(double value) {
+    rightFraction = _clampPane(value, minRightFraction, 0.45);
+    notifyListeners();
+  }
+
+  void setTimelineFraction(double value) {
+    timelineFraction = value.clamp(minTimelineFraction, maxTimelineFraction);
+    notifyListeners();
+  }
+
+  void resetLayout() {
+    leftFraction = defaultLeftFraction;
+    rightFraction = defaultRightFraction;
+    timelineFraction = defaultTimelineFraction;
+    leftCollapsed = false;
+    notifyListeners();
+  }
+
+  void openDrawer(StudioFeatureEntry entry) {
+    if (!workbenchDrawerEntries.contains(entry)) return;
+    drawerTool = entry;
+    notifyListeners();
+  }
+
+  void openSettings([StudioFeatureEntry? entry]) {
+    if (entry != null && !settingsCenterEntries.contains(entry)) return;
+    settingsOpen = true;
+    settingsEntry = entry;
+    notifyListeners();
+  }
+
+  void closeSettings() {
+    settingsOpen = false;
+    settingsEntry = null;
+    notifyListeners();
+  }
+
+  void _nudgePlayhead(int delta) {
+    playheadUs = (playheadUs + delta).clamp(0, timelineDurationUs);
+    isPlaying = false;
+  }
+
+  void _pushUndo() {
+    _undo.add(_snap());
+    _redo.clear();
+  }
+
+  _Snapshot _snap() => _Snapshot(
+    clips: [for (final c in _clips) c],
+    tracks: [for (final t in _tracks) t],
+    playheadUs: playheadUs,
+  );
+
+  void _restore(_Snapshot snap) {
+    _clips = [for (final c in snap.clips) c];
+    _tracks = [for (final t in snap.tracks) t];
+    playheadUs = snap.playheadUs;
+  }
+
+  double _clampPane(double value, double min, double max) =>
+      value.clamp(min, max);
+}

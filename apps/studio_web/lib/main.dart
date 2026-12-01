@@ -13,6 +13,7 @@ import 'package:studio_editor_ui/hdr_color_capability_panel.dart';
 import 'package:studio_editor_ui/preview_3d_panel.dart';
 import 'package:studio_editor_ui/hw_codec_diagnostics_panel.dart';
 import 'package:studio_editor_ui/qa_erase_workbench_panel.dart';
+import 'package:studio_editor_ui/studio_desktop_shell_app.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -33,7 +34,7 @@ import 'skill_source_web.dart';
 import 'peer_panel.dart';
 import 'import_fixture_composition.dart';
 
-void main() => runApp(const WebStudioApp());
+void main() => runApp(const StudioDesktopShellApp());
 
 class WebStudioApp extends StatefulWidget {
   const WebStudioApp({super.key}) : importFixture = null;

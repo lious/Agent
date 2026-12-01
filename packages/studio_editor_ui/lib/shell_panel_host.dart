@@ -1,0 +1,113 @@
+/// Lazy constructors for the twelve Increment 4.72–4.89 panels, used by
+/// the workbench drawer and the settings / capability center. This
+/// library does not import dart:io.
+library;
+
+import 'package:material_ui/material_ui.dart';
+import 'package:studio_contracts/studio_contracts.dart';
+import 'package:studio_document/studio_document.dart';
+import 'package:studio_editor_ui/ai_project_writeback.dart';
+import 'package:studio_editor_ui/ai_workbench_actions.dart';
+import 'package:studio_editor_ui/audio_loudness_limiter_panel.dart';
+import 'package:studio_editor_ui/cloud_jobs_quota_panel.dart';
+import 'package:studio_editor_ui/collab_edit_panel.dart';
+import 'package:studio_editor_ui/hdr_color_capability_panel.dart';
+import 'package:studio_editor_ui/hw_codec_diagnostics_panel.dart';
+import 'package:studio_editor_ui/locale_accessibility_panel.dart';
+import 'package:studio_editor_ui/model_pack_manager.dart';
+import 'package:studio_editor_ui/preview_3d_panel.dart';
+import 'package:studio_editor_ui/qa_erase_workbench_panel.dart';
+import 'package:studio_editor_ui/release_compliance_panel.dart';
+import 'package:studio_editor_ui/studio_platform_ux.dart';
+import 'package:studio_editor_ui/subscription_paywall.dart';
+
+/// Owns default in-memory controllers for the official panels.
+final class ShellPanelControllers {
+  ShellPanelControllers() {
+    catalog = EditorModelCatalogController();
+    aiActions = EditorAiActionController(catalog: catalog);
+    final port = MemoryProjectCommandPort(
+      ProjectDocument.empty(
+        namespace: Namespace('studio', 'local', 'creation-hub'),
+        projectId: 'creation-hub',
+        title: 'Untitled',
+      ),
+    );
+    collab = EditorCollabEditController(
+      port: ProjectCommandCollabPort(port),
+      deviceId: 'desktop-shell',
+      deviceLabel: 'Desktop shell',
+    );
+    subscription = EditorSubscriptionController();
+    cloud = EditorCloudGatewayController(billing: subscription.service);
+    compliance = EditorComplianceController();
+    loudness = EditorLoudnessMeterController();
+    localeA11y = EditorLocaleA11yController();
+    hdrColor = EditorHdrColorController();
+    preview3d = EditorPreview3DController();
+    hwCodec = EditorHwCodecController();
+    qaLoop = EditorQaLoopController();
+    eraseSession = EditorEraseSessionController();
+  }
+
+  late final EditorModelCatalogController catalog;
+  late final EditorAiActionController aiActions;
+  late final EditorCollabEditController collab;
+  late final EditorSubscriptionController subscription;
+  late final EditorCloudGatewayController cloud;
+  late final EditorComplianceController compliance;
+  late final EditorLoudnessMeterController loudness;
+  late final EditorLocaleA11yController localeA11y;
+  late final EditorHdrColorController hdrColor;
+  late final EditorPreview3DController preview3d;
+  late final EditorHwCodecController hwCodec;
+  late final EditorQaLoopController qaLoop;
+  late final EditorEraseSessionController eraseSession;
+
+  Widget buildPanel(StudioFeatureEntry entry) {
+    switch (entry) {
+      case StudioFeatureEntry.aiExecution:
+        return AiWorkbenchActionPanel(controller: aiActions);
+      case StudioFeatureEntry.audioLoudness:
+        return AudioLoudnessLimiterPanel(controller: loudness);
+      case StudioFeatureEntry.hdrColor:
+        return HdrColorCapabilityPanel(controller: hdrColor);
+      case StudioFeatureEntry.preview3d:
+        return Preview3DPanel(controller: preview3d);
+      case StudioFeatureEntry.qaErase:
+        return QaAndEraseWorkbenchPanel(qa: qaLoop, erase: eraseSession);
+      case StudioFeatureEntry.collabConflict:
+        return CollabEditPanel(controller: collab);
+      case StudioFeatureEntry.modelPacks:
+        return ModelPackManagerPanel(controller: catalog);
+      case StudioFeatureEntry.hwCodec:
+        return HwCodecDiagnosticsPanel(controller: hwCodec);
+      case StudioFeatureEntry.subscription:
+        return SubscriptionPaywallPanel(controller: subscription);
+      case StudioFeatureEntry.cloudQuota:
+        return CloudJobsQuotaPanel(controller: cloud);
+      case StudioFeatureEntry.localeA11y:
+        return LocaleAccessibilityPanel(controller: localeA11y);
+      case StudioFeatureEntry.releaseCompliance:
+        return ReleaseCompliancePanel(controller: compliance);
+      default:
+        return const SizedBox.shrink();
+    }
+  }
+
+  void dispose() {
+    catalog.dispose();
+    aiActions.dispose();
+    collab.dispose();
+    subscription.dispose();
+    cloud.dispose();
+    compliance.dispose();
+    loudness.dispose();
+    localeA11y.dispose();
+    hdrColor.dispose();
+    preview3d.dispose();
+    hwCodec.dispose();
+    qaLoop.dispose();
+    eraseSession.dispose();
+  }
+}
