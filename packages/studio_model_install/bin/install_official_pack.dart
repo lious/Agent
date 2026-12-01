@@ -14,7 +14,8 @@ import 'package:studio_model_install/studio_model_install.dart';
 /// `--pack birefnet-general@1.0.0` for the 4.60 official pin, or
 /// `--pack lama-big@1.0.0` for the 4.62 official pin, or
 /// `--pack qwen3-1.7b@1.0.0` for the 4.64 official pin, or
-/// `--pack acestep-1.5@1.0.0` for the 4.66 official snapshot pin.
+/// `--pack acestep-1.5@1.0.0` for the 4.66 official snapshot pin, or
+/// `--pack yue2-3b@1.0.0` for the 4.68 official snapshot pin.
 void main(List<String> args) async {
   String packId = packWhisperBase;
   var root = defaultStudioModelPackRoot;

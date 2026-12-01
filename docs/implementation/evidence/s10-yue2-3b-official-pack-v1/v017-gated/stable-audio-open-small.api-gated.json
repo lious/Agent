@@ -1,0 +1,13 @@
+{
+  "id": "stabilityai/stable-audio-open-small",
+  "private": false,
+  "gated": "auto",
+  "sha": "ea2772170fc06f80dfd02bea6e57a44d9d4bc9d3",
+  "license": "other",
+  "license_name": "stability-ai-community",
+  "anonymousLicenseRawHttp": 401,
+  "anonymousWeightResolveHttp": 401,
+  "xErrorCode": "GatedRepo",
+  "xErrorMessage": "Access to model stabilityai/stable-audio-open-small is restricted. You must have access to it and be authenticated to access it. Please log in.",
+  "unofficialMirrorUsed": false
+}

@@ -1204,12 +1204,468 @@ final officialAcestep15Pin = OfficialModelPackPin(
   ],
 );
 
+
+final officialYue23bPin = OfficialModelPackPin(
+  packId: packYue23b,
+  version: '1.0.0',
+  payloadUrl: Uri.parse('https://huggingface.co/m-a-p/YuE2-3B'),
+  filename: 'YuE2-3B',
+  sizeBytes: 7827121998,
+  digestSha256:
+      '4c1cca66e69fdfc3869607fab55644ab38b642f91e7e273eac65b6e5361918c0',
+  payloadKind: 'official-snapshot',
+  sourceRevisionNote:
+      "Official m-a-p/YuE2-3B snapshot at Hugging Face commit 8f24312f187763b9854adeec87e437e2b03bbff1 plus the official companion m-a-p/YuE2-Vae snapshot at 152733a19ad43aa67e367f9b5503ef8075bb5126, which were current official main on 2026-12-01 (Asia/Shanghai). This is the planned s8d / s6b V-018 combination (YuE2-3B + YuE2-Vae). Official YuE2-Vae-legacy, SheetSage2, and MERT2 cards are not this pack and do not get new invented Studio pack ids here. Increment 4.68 first checked official V-017 stabilityai/stable-audio-open-small: the model card and API are HTTP 200 but gated=auto, and anonymous LICENSE/weight resolve returns HTTP 401 with x-error-code GatedRepo; no unofficial mirror was used. Official YuE2 weights and LICENSE files are public and ungated (gated=false, HTTP 200). Size 7827121998. officialSnapshotCatalogDigest is 4c1cca66e69fdfc3869607fab55644ab38b642f91e7e273eac65b6e5361918c0. Official weight LICENSE on both cards is CC BY-NC 4.0 (identical file, terms sha256 recorded); official GitHub multimodal-art-projection/YuE code is Apache-2.0, and MODEL_LICENSE records the 2026-09-16 personal-creator addendum. Commercial-grant evidence stays unknown with allow_with_warning. No Studio commercial grant is recorded. Install verifies each official upstream file digest and does not unpickle or execute official modeling Python. This is not a YuE2 inference runtime and does not invent listening scores or a V-018 pass. This increment does not invent an RNNoise pack id, a SCUNet Studio pack id, or CosyVoice3 / OpenVoiceV2 pack ids.",
+  licenseEvidence: ModelLicenseEvidence(
+    status: 'unknown',
+    licenseId: 'cc-by-nc-4.0',
+    termsSha256:
+        '060985741d20e70613b4c189c7de106cabd3fb2109fbbfb6d705c9d619417dd0',
+    evidenceUrl:
+        'https://huggingface.co/m-a-p/YuE2-3B/resolve/'
+        '8f24312f187763b9854adeec87e437e2b03bbff1/LICENSE',
+  ),
+  snapshotArtifacts: [
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/m-a-p/YuE2-3B/resolve/8f24312f187763b9854adeec87e437e2b03bbff1/.gitattributes',
+      ),
+      relativePath: 'YuE2-3B/.gitattributes',
+      sizeBytes: 2134,
+      digestSha256:
+          '12ed2bedb5bdcaec199eeee105d8f37af6ecb6d1eabcde581268fda26c09c3ec',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/m-a-p/YuE2-3B/resolve/8f24312f187763b9854adeec87e437e2b03bbff1/LICENSE',
+      ),
+      relativePath: 'YuE2-3B/LICENSE',
+      sizeBytes: 20309,
+      digestSha256:
+          '060985741d20e70613b4c189c7de106cabd3fb2109fbbfb6d705c9d619417dd0',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/m-a-p/YuE2-3B/resolve/8f24312f187763b9854adeec87e437e2b03bbff1/README.md',
+      ),
+      relativePath: 'YuE2-3B/README.md',
+      sizeBytes: 21898,
+      digestSha256:
+          '469ac88a01ef1be99a60ece8fdf1f3b81221e7c6943048782ed7487e06d159f0',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/m-a-p/YuE2-3B/resolve/8f24312f187763b9854adeec87e437e2b03bbff1/THIRD_PARTY_NOTICES.md',
+      ),
+      relativePath: 'YuE2-3B/THIRD_PARTY_NOTICES.md',
+      sizeBytes: 793,
+      digestSha256:
+          '14d3fd9f6fee86b4260b69b0979735b99ffec8c6b4db254567047a4215cd9af3',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/m-a-p/YuE2-3B/resolve/8f24312f187763b9854adeec87e437e2b03bbff1/assets/architecture.png',
+      ),
+      relativePath: 'YuE2-3B/assets/architecture.png',
+      sizeBytes: 407643,
+      digestSha256:
+          '53345d556ec1762dc7071b76ab0d79518c8cdf52bbf48ad434c3c34926ff74a3',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/m-a-p/YuE2-3B/resolve/8f24312f187763b9854adeec87e437e2b03bbff1/assets/audio/auld-lang-syne-jazz-funk-cover.mp3',
+      ),
+      relativePath: 'YuE2-3B/assets/audio/auld-lang-syne-jazz-funk-cover.mp3',
+      sizeBytes: 4559660,
+      digestSha256:
+          '2920e32d6723181da2b26b766b11b34c78f162417229f7394a90a06d2db50141',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/m-a-p/YuE2-3B/resolve/8f24312f187763b9854adeec87e437e2b03bbff1/assets/audio/cyber-metal.mp3',
+      ),
+      relativePath: 'YuE2-3B/assets/audio/cyber-metal.mp3',
+      sizeBytes: 7215020,
+      digestSha256:
+          '997171848c1fbabeece4885877dd4aa62374576042392e0583ba64b038c4af48',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/m-a-p/YuE2-3B/resolve/8f24312f187763b9854adeec87e437e2b03bbff1/assets/audio/examples.json',
+      ),
+      relativePath: 'YuE2-3B/assets/audio/examples.json',
+      sizeBytes: 4432,
+      digestSha256:
+          'c64d8f79f57781f72b593efd7dbb01cb9b1cebe72ee1fe7fb49d1d6a4dc9e858',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/m-a-p/YuE2-3B/resolve/8f24312f187763b9854adeec87e437e2b03bbff1/assets/audio/jingle-bells-heavy-metal-cover.mp3',
+      ),
+      relativePath: 'YuE2-3B/assets/audio/jingle-bells-heavy-metal-cover.mp3',
+      sizeBytes: 1657196,
+      digestSha256:
+          '44d15f0e04949207f44bbaf07c392012fbae84a1e4d89f44e4b055a0c21fa845',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/m-a-p/YuE2-3B/resolve/8f24312f187763b9854adeec87e437e2b03bbff1/assets/audio/passion.mp3',
+      ),
+      relativePath: 'YuE2-3B/assets/audio/passion.mp3',
+      sizeBytes: 5633900,
+      digestSha256:
+          '87fec41a160e430cfde543be76e1da81f7442ff3e0aca09455cf8fea9048cc63',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/m-a-p/YuE2-3B/resolve/8f24312f187763b9854adeec87e437e2b03bbff1/assets/audio/tonight-awake.mp3',
+      ),
+      relativePath: 'YuE2-3B/assets/audio/tonight-awake.mp3',
+      sizeBytes: 4885100,
+      digestSha256:
+          '54f642933f796e4244f0a308d3d0603c09b4d87f04e0bc42fbcbb9df0bffbcf9',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/m-a-p/YuE2-3B/resolve/8f24312f187763b9854adeec87e437e2b03bbff1/assets/audio/zuixuan-ballad-cover.mp3',
+      ),
+      relativePath: 'YuE2-3B/assets/audio/zuixuan-ballad-cover.mp3',
+      sizeBytes: 6838316,
+      digestSha256:
+          'fbd0cc2131924fee15c8f5e7519c577f8cd53005302508cc9d959461d31b935f',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/m-a-p/YuE2-3B/resolve/8f24312f187763b9854adeec87e437e2b03bbff1/assets/figure1.pdf',
+      ),
+      relativePath: 'YuE2-3B/assets/figure1.pdf',
+      sizeBytes: 31395,
+      digestSha256:
+          '58d5f5ce6195e63561bc3fc051e233845581056cf2cebfbdee05bba7cd935cd6',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/m-a-p/YuE2-3B/resolve/8f24312f187763b9854adeec87e437e2b03bbff1/assets/figure1.png',
+      ),
+      relativePath: 'YuE2-3B/assets/figure1.png',
+      sizeBytes: 172053,
+      digestSha256:
+          '0f7e859bfee94eb456a1c38650eb6474568721356349ef490ac4a7e8bc49c68f',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/m-a-p/YuE2-3B/resolve/8f24312f187763b9854adeec87e437e2b03bbff1/assets/figure1.svg',
+      ),
+      relativePath: 'YuE2-3B/assets/figure1.svg',
+      sizeBytes: 144767,
+      digestSha256:
+          'bf4f12a2e8178e42461046a6b6294ca52303b55d487b3d07db91bc2e3585d036',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/m-a-p/YuE2-3B/resolve/8f24312f187763b9854adeec87e437e2b03bbff1/assets/logo.png',
+      ),
+      relativePath: 'YuE2-3B/assets/logo.png',
+      sizeBytes: 14085,
+      digestSha256:
+          'd57837783827061e6e4c6c817468c3e904cce06015a51a95fbd46add27f7af48',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/m-a-p/YuE2-3B/resolve/8f24312f187763b9854adeec87e437e2b03bbff1/config.json',
+      ),
+      relativePath: 'YuE2-3B/config.json',
+      sizeBytes: 959,
+      digestSha256:
+          'ad3477bbef890bf98ae196c1e4b44779494a6231c4ab66f32708eabadf265329',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/m-a-p/YuE2-3B/resolve/8f24312f187763b9854adeec87e437e2b03bbff1/examples/tonight-awake.json',
+      ),
+      relativePath: 'YuE2-3B/examples/tonight-awake.json',
+      sizeBytes: 1734,
+      digestSha256:
+          '96087e19caa63beda8a0509afe2f2fe9f8779d300c31bd8947d6504733bd54cf',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/m-a-p/YuE2-3B/resolve/8f24312f187763b9854adeec87e437e2b03bbff1/generation_config.json',
+      ),
+      relativePath: 'YuE2-3B/generation_config.json',
+      sizeBytes: 204,
+      digestSha256:
+          'ccc842772f029049fadf9b288393bcdd9f79271b361c0f1875ec1218e4ba5170',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/m-a-p/YuE2-3B/resolve/8f24312f187763b9854adeec87e437e2b03bbff1/licenses/SnakeBeta-NVIDIA-MIT.txt',
+      ),
+      relativePath: 'YuE2-3B/licenses/SnakeBeta-NVIDIA-MIT.txt',
+      sizeBytes: 1076,
+      digestSha256:
+          'da9858d516047d82096d01c112a61bd67f26d289039464d668a1d45f91738ecc',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/m-a-p/YuE2-3B/resolve/8f24312f187763b9854adeec87e437e2b03bbff1/licenses/stable-audio-tools-MIT.txt',
+      ),
+      relativePath: 'YuE2-3B/licenses/stable-audio-tools-MIT.txt',
+      sizeBytes: 1069,
+      digestSha256:
+          'a1fac33b7bcd791b74fb33aeb439f825e7277e239fc119fb7d2ab6f084a0c101',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/m-a-p/YuE2-3B/resolve/8f24312f187763b9854adeec87e437e2b03bbff1/model.safetensors',
+      ),
+      relativePath: 'YuE2-3B/model.safetensors',
+      sizeBytes: 7261441640,
+      digestSha256:
+          '1d55c42c1a9875c34f5d736e15078449992b044e807ce2a138e6cf289a1e59e9',
+      payloadKind: 'safetensors',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/m-a-p/YuE2-3B/resolve/8f24312f187763b9854adeec87e437e2b03bbff1/modeling_yue2.py',
+      ),
+      relativePath: 'YuE2-3B/modeling_yue2.py',
+      sizeBytes: 32983,
+      digestSha256:
+          '62d2bd758c8fff1a0d64584a699343076fca9a7880db5d8e19263bc30ae79d7c',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/m-a-p/YuE2-3B/resolve/8f24312f187763b9854adeec87e437e2b03bbff1/qwen.tiktoken',
+      ),
+      relativePath: 'YuE2-3B/qwen.tiktoken',
+      sizeBytes: 2561218,
+      digestSha256:
+          'b2b1b8dfb5cc5f024bafc373121c6aba3f66f9a5a0269e243470a1de16a33186',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/m-a-p/YuE2-3B/resolve/8f24312f187763b9854adeec87e437e2b03bbff1/weights_manifest.json',
+      ),
+      relativePath: 'YuE2-3B/weights_manifest.json',
+      sizeBytes: 179,
+      digestSha256:
+          '2296f82c29dcb11aeefde07e216403a32fc86c8f6da2ec15a70102abfd936a93',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/m-a-p/YuE2-3B/resolve/8f24312f187763b9854adeec87e437e2b03bbff1/yue2_generation_config.json',
+      ),
+      relativePath: 'YuE2-3B/yue2_generation_config.json',
+      sizeBytes: 466,
+      digestSha256:
+          '203830cebde6e3644eb291925362990d198e66c3b6006cd11f1aaa21904bcc61',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/m-a-p/YuE2-3B/resolve/8f24312f187763b9854adeec87e437e2b03bbff1/yue2_infer-0.1.3-py3-none-any.whl',
+      ),
+      relativePath: 'YuE2-3B/yue2_infer-0.1.3-py3-none-any.whl',
+      sizeBytes: 60853,
+      digestSha256:
+          '156d6b8b7e46c3bd23cf22a50d3c20c403e5dc7f4a315582a224a840b01f4f07',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/m-a-p/YuE2-3B/resolve/8f24312f187763b9854adeec87e437e2b03bbff1/yue2_infer-0.1.5-py3-none-any.whl',
+      ),
+      relativePath: 'YuE2-3B/yue2_infer-0.1.5-py3-none-any.whl',
+      sizeBytes: 66117,
+      digestSha256:
+          '8801e2c0d969db02df78d2994150b4ccd86077d87c24fdb8509b1f6f31462641',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/m-a-p/YuE2-Vae/resolve/152733a19ad43aa67e367f9b5503ef8075bb5126/.gitattributes',
+      ),
+      relativePath: 'YuE2-Vae/.gitattributes',
+      sizeBytes: 1634,
+      digestSha256:
+          '2344624b5ce0c6809fc513e84f41a93ba7f9bd82cd80dc916dd404f19edc9a3d',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/m-a-p/YuE2-Vae/resolve/152733a19ad43aa67e367f9b5503ef8075bb5126/LICENSE',
+      ),
+      relativePath: 'YuE2-Vae/LICENSE',
+      sizeBytes: 20309,
+      digestSha256:
+          '060985741d20e70613b4c189c7de106cabd3fb2109fbbfb6d705c9d619417dd0',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/m-a-p/YuE2-Vae/resolve/152733a19ad43aa67e367f9b5503ef8075bb5126/README.md',
+      ),
+      relativePath: 'YuE2-Vae/README.md',
+      sizeBytes: 10434,
+      digestSha256:
+          '7c4359464599b946cbcb979a6143c81ea8f047023638b18d709702b8f97d52b2',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/m-a-p/YuE2-Vae/resolve/152733a19ad43aa67e367f9b5503ef8075bb5126/THIRD_PARTY_NOTICES.md',
+      ),
+      relativePath: 'YuE2-Vae/THIRD_PARTY_NOTICES.md',
+      sizeBytes: 793,
+      digestSha256:
+          '14d3fd9f6fee86b4260b69b0979735b99ffec8c6b4db254567047a4215cd9af3',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/m-a-p/YuE2-Vae/resolve/152733a19ad43aa67e367f9b5503ef8075bb5126/assets/architecture.png',
+      ),
+      relativePath: 'YuE2-Vae/assets/architecture.png',
+      sizeBytes: 407643,
+      digestSha256:
+          '53345d556ec1762dc7071b76ab0d79518c8cdf52bbf48ad434c3c34926ff74a3',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/m-a-p/YuE2-Vae/resolve/152733a19ad43aa67e367f9b5503ef8075bb5126/assets/figure1.pdf',
+      ),
+      relativePath: 'YuE2-Vae/assets/figure1.pdf',
+      sizeBytes: 31395,
+      digestSha256:
+          '58d5f5ce6195e63561bc3fc051e233845581056cf2cebfbdee05bba7cd935cd6',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/m-a-p/YuE2-Vae/resolve/152733a19ad43aa67e367f9b5503ef8075bb5126/assets/figure1.png',
+      ),
+      relativePath: 'YuE2-Vae/assets/figure1.png',
+      sizeBytes: 172053,
+      digestSha256:
+          '0f7e859bfee94eb456a1c38650eb6474568721356349ef490ac4a7e8bc49c68f',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/m-a-p/YuE2-Vae/resolve/152733a19ad43aa67e367f9b5503ef8075bb5126/assets/figure1.svg',
+      ),
+      relativePath: 'YuE2-Vae/assets/figure1.svg',
+      sizeBytes: 144767,
+      digestSha256:
+          'bf4f12a2e8178e42461046a6b6294ca52303b55d487b3d07db91bc2e3585d036',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/m-a-p/YuE2-Vae/resolve/152733a19ad43aa67e367f9b5503ef8075bb5126/assets/logo.png',
+      ),
+      relativePath: 'YuE2-Vae/assets/logo.png',
+      sizeBytes: 14085,
+      digestSha256:
+          'd57837783827061e6e4c6c817468c3e904cce06015a51a95fbd46add27f7af48',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/m-a-p/YuE2-Vae/resolve/152733a19ad43aa67e367f9b5503ef8075bb5126/config.json',
+      ),
+      relativePath: 'YuE2-Vae/config.json',
+      sizeBytes: 1378,
+      digestSha256:
+          'f0191bb9694009956de44e0c361a6f1334760be4c8f848e599bde242a54a0970',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/m-a-p/YuE2-Vae/resolve/152733a19ad43aa67e367f9b5503ef8075bb5126/licenses/SnakeBeta-NVIDIA-MIT.txt',
+      ),
+      relativePath: 'YuE2-Vae/licenses/SnakeBeta-NVIDIA-MIT.txt',
+      sizeBytes: 1076,
+      digestSha256:
+          'da9858d516047d82096d01c112a61bd67f26d289039464d668a1d45f91738ecc',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/m-a-p/YuE2-Vae/resolve/152733a19ad43aa67e367f9b5503ef8075bb5126/licenses/stable-audio-tools-MIT.txt',
+      ),
+      relativePath: 'YuE2-Vae/licenses/stable-audio-tools-MIT.txt',
+      sizeBytes: 1069,
+      digestSha256:
+          'a1fac33b7bcd791b74fb33aeb439f825e7277e239fc119fb7d2ab6f084a0c101',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/m-a-p/YuE2-Vae/resolve/152733a19ad43aa67e367f9b5503ef8075bb5126/model.safetensors',
+      ),
+      relativePath: 'YuE2-Vae/model.safetensors',
+      sizeBytes: 530512720,
+      digestSha256:
+          '807ce9d5149fa27c5ad3e6582058469852e908f6c5acc8c8aa338e7ab7751346',
+      payloadKind: 'safetensors',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/m-a-p/YuE2-Vae/resolve/152733a19ad43aa67e367f9b5503ef8075bb5126/modeling_vae.py',
+      ),
+      relativePath: 'YuE2-Vae/modeling_vae.py',
+      sizeBytes: 25265,
+      digestSha256:
+          'b6578ff461e6be9fd079ca5ddf12893940f3b3338ff3435fceae89c466486f5a',
+      payloadKind: 'opaque',
+    ),
+    OfficialModelPackArtifact(
+      payloadUrl: Uri.parse(
+        'https://huggingface.co/m-a-p/YuE2-Vae/resolve/152733a19ad43aa67e367f9b5503ef8075bb5126/weights_manifest.json',
+      ),
+      relativePath: 'YuE2-Vae/weights_manifest.json',
+      sizeBytes: 178,
+      digestSha256:
+          '017d64a4d288217a43fcac3866a0e1d55f796fa891d4dfb6de0bd170ab750026',
+      payloadKind: 'opaque',
+    ),
+  ],
+);
+
 /// Official pins known in this increment: whisper-base@1.0.0 (4.45),
 /// demucs-htdemucs@1.0.0 (4.48), realesrgan-x4plus@1.0.0 (4.50),
 /// kokoro-82m@1.0.0 (4.52), cosyvoice2-0.5b@1.0.0 (4.54),
 /// mobilesam-vit-t@1.0.0 (4.56), sam2.1-hiera-tiny@1.0.0 (4.58),
 /// birefnet-general@1.0.0 (4.60), lama-big@1.0.0 (4.62),
-/// qwen3-1.7b@1.0.0 (4.64), and acestep-1.5@1.0.0 (4.66).
+/// qwen3-1.7b@1.0.0 (4.64), acestep-1.5@1.0.0 (4.66), and
+/// yue2-3b@1.0.0 (4.68).
 final officialStudioPackPins = Map<String, OfficialModelPackPin>.unmodifiable({
   packWhisperBase: officialWhisperBasePin,
   packDemucsHtdemucs: officialDemucsHtdemucsPin,
@@ -1222,4 +1678,5 @@ final officialStudioPackPins = Map<String, OfficialModelPackPin>.unmodifiable({
   packLamaBig: officialLamaBigPin,
   packQwen317b: officialQwen317bPin,
   packAcestep15: officialAcestep15Pin,
+  packYue23b: officialYue23bPin,
 });

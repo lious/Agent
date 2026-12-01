@@ -47,3 +47,6 @@ const packQwen317b = 'qwen3-1.7b@1.0.0';
 
 /// s8d / s6b / V-016 ACE-Step 1.5 official main snapshot (turbo + LM 1.7B).
 const packAcestep15 = 'acestep-1.5@1.0.0';
+
+/// s8d / s6b / V-018 official YuE2 combination (YuE2-3B + YuE2-Vae).
+const packYue23b = 'yue2-3b@1.0.0';
