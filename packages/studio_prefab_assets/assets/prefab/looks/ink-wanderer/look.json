@@ -1,0 +1,47 @@
+{
+  "schema": "studio.prefab.look-example.v1",
+  "lookId": "look_ink_wanderer",
+  "label": "Ink wanderer (original 2D placeholder)",
+  "wardrobe": "Ink-blue robe, jade sash, wooden hair pin",
+  "stateDescription": "Original geometric wanderer look with a layered robe, sash, and topknot. Starter 2D three-view placeholder, not a captured likeness.",
+  "placeholder": true,
+  "i061Claimed": false,
+  "v026Claimed": false,
+  "exact3dReconstructionClaimed": false,
+  "nerfOr3dgsOpened": false,
+  "characterPackMutated": false,
+  "roles": {
+    "front": {
+      "svg": "looks/ink-wanderer/front.svg",
+      "png": "looks/ink-wanderer/front.png",
+      "blobHash": "sha256:7fb76d2bf688bd22908ec4a4b3dd48911d69123055f01d87ccfc6e3367fadd0d",
+      "source": "originalProcedural"
+    },
+    "left": {
+      "svg": "looks/ink-wanderer/left.svg",
+      "png": "looks/ink-wanderer/left.png",
+      "blobHash": "sha256:6be677f8393f14706ed417114ed96146aa369f3d11208938e3d38bd2351c04ad",
+      "source": "originalProcedural"
+    },
+    "right": {
+      "svg": "looks/ink-wanderer/right.svg",
+      "png": "looks/ink-wanderer/right.png",
+      "blobHash": "sha256:c3562ce57073a78f5360355763cac83137a9bad57465229c77f474869e02741f",
+      "source": "originalProcedural"
+    },
+    "back": {
+      "svg": "looks/ink-wanderer/back.svg",
+      "png": "looks/ink-wanderer/back.png",
+      "blobHash": "sha256:65d89f75c070bc6d60353f3e3961d0081579868bff7e189d03d3a781a0b3ceb2",
+      "source": "originalProcedural"
+    }
+  },
+  "officialThreeViewRoles": [
+    "front",
+    "left",
+    "right"
+  ],
+  "alsoIncludes": [
+    "back"
+  ]
+}

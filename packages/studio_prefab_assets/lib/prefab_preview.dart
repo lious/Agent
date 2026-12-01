@@ -3,53 +3,31 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 
 import 'caption_style_presets.dart';
+import 'character_look_preview.dart';
+import 'prefab_theme.dart';
 import 'lut_cube.dart';
 import 'prefab_loader.dart';
 import 'prefab_registry.dart';
 import 'transition_presets.dart';
-
-/// Dark-bay colors compatible with the already-planned 12D workbench
-/// visual language and the Increment 4.90/4.91 editing-bay tokens.
-/// This is not a second token API, does not overwrite an I-055
-/// high-contrast paper/ink theme, and does not copy any third-party
-/// editor's assets, icons, fonts, names, or brand marks. The card
-/// hierarchy borrows only a generic professional NLE information
-/// structure: high-contrast dark bay, clear toolbar / card / detail
-/// layers, and restrained 120 ms chrome feedback.
-final class PrefabBayColors {
-  const PrefabBayColors._();
-
-  static const canvas = Color(0xFF12141A);
-  static const surface = Color(0xFF1B1E28);
-  static const surfaceRaised = Color(0xFF242833);
-  static const hairline = Color(0xFF4A5163);
-  static const accent = Color(0xFF8EC0FF);
-  static const onAccent = Color(0xFF0B1220);
-  static const textPrimary = Color(0xFFF4F6FA);
-  static const textSecondary = Color(0xFFC8CEDA);
-  static const statusOk = Color(0xFF8ED9A4);
-  static const statusWarn = Color(0xFFE8C15A);
-
-  static bool looksLikeHighContrast(ThemeData theme) =>
-      theme.colorScheme.surface == const Color(0xFFFFFFFF) &&
-      theme.colorScheme.onSurface == const Color(0xFF000000);
-
-  /// 12D: chrome motion is zero when reduced motion is on. This never
-  /// strips authored program motion; the browser has no autoplay or
-  /// flicker preview.
-  static Duration chromeDuration(BuildContext context) {
-    final reduced = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
-    return Duration(milliseconds: reduced ? 0 : 120);
-  }
-}
+export 'prefab_theme.dart';
 
 /// User-facing catalog lanes. Keys stay type-stable for tests.
 enum PrefabCatalogLane {
   filters('lutCube', 'Filters', 'Filter LUT colour cards'),
-  transitions('transitionPreset', 'Transitions', 'Admitted transition diagrams'),
+  transitions(
+    'transitionPreset',
+    'Transitions',
+    'Admitted transition diagrams',
+  ),
   stickers('sticker', 'Stickers', 'Original sticker thumbnails'),
-  captions('captionStyle', 'Caption styles', 'Readable lettering / caption style cards'),
+  captions(
+    'captionStyle',
+    'Caption styles',
+    'Readable lettering / caption style cards',
+  ),
   looks('lookView', 'Looks', 'Starter three-view placeholders'),
+  scenes('playScene', 'Scenes', 'Play and crew scene backgrounds'),
+  props('playProp', 'Props', 'Play and clue prop tiles'),
   covers('playCover', 'Covers', 'Play template covers'),
   app('appVisual', 'App', 'Original app marks and empty states');
 
@@ -72,7 +50,10 @@ String prefabSubcategory(PrefabAsset asset) {
 List<String> prefabTags(PrefabAsset asset) {
   final value = asset.meta['tags'];
   if (value is! List) return const [];
-  return [for (final item in value) if (item is String) item];
+  return [
+    for (final item in value)
+      if (item is String) item,
+  ];
 }
 
 bool prefabMatchesQuery(PrefabAsset asset, String query) {
@@ -198,11 +179,18 @@ class PrefabAssetBrowserState extends State<PrefabAssetBrowser> {
       }
       for (final asset in [
         ...registry.ofType('lookView'),
+        ...registry.ofType('characterLookView'),
+        ...registry.ofType('lookExpression'),
         ...registry.ofType('playCover'),
+        ...registry.ofType('playScene'),
         ...registry.assets.where(_isAppVisual),
       ]) {
         final png = asset.meta['png'];
         if (png is String) thumbs[asset.id] = png;
+      }
+      for (final asset in registry.ofType('playProp')) {
+        final thumb = asset.meta['thumbnail'];
+        if (thumb is String) thumbs[asset.id] = thumb;
       }
       for (final entry in thumbs.entries) {
         _images[entry.key] = await _loader.loadBytes(entry.value);
@@ -244,9 +232,21 @@ class PrefabAssetBrowserState extends State<PrefabAssetBrowser> {
     }
   }
 
-  List<PrefabAsset> _laneItems(PrefabRegistry registry, PrefabCatalogLane lane) {
+  List<PrefabAsset> _laneItems(
+    PrefabRegistry registry,
+    PrefabCatalogLane lane,
+  ) {
     if (lane == PrefabCatalogLane.app) {
-      return [for (final asset in registry.assets) if (_isAppVisual(asset)) asset];
+      return [
+        for (final asset in registry.assets)
+          if (_isAppVisual(asset)) asset,
+      ];
+    }
+    if (lane == PrefabCatalogLane.looks) {
+      return [
+        ...registry.ofType('lookView'),
+        ...registry.ofType('characterLookView'),
+      ];
     }
     return registry.ofType(lane.type).toList();
   }
@@ -255,10 +255,13 @@ class PrefabAssetBrowserState extends State<PrefabAssetBrowser> {
     List<PrefabAsset> items;
     if (_filter == null) {
       items = [
-        for (final lane in PrefabCatalogLane.values) ..._laneItems(registry, lane),
+        for (final lane in PrefabCatalogLane.values)
+          ..._laneItems(registry, lane),
       ];
     } else if (_filter == 'appVisual') {
       items = _laneItems(registry, PrefabCatalogLane.app);
+    } else if (_filter == 'lookView') {
+      items = _laneItems(registry, PrefabCatalogLane.looks);
     } else {
       items = registry.ofType(_filter!).toList();
     }
@@ -285,6 +288,8 @@ class PrefabAssetBrowserState extends State<PrefabAssetBrowser> {
           ]
         : _filter == 'appVisual'
         ? _laneItems(registry, PrefabCatalogLane.app)
+        : _filter == 'lookView'
+        ? _laneItems(registry, PrefabCatalogLane.looks)
         : registry.ofType(_filter!).toList();
     final seen = <String>{};
     final labels = <String>[];
@@ -320,7 +325,9 @@ class PrefabAssetBrowserState extends State<PrefabAssetBrowser> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final highContrast = PrefabBayColors.looksLikeHighContrast(theme);
-    final canvas = highContrast ? theme.colorScheme.surface : PrefabBayColors.canvas;
+    final canvas = highContrast
+        ? theme.colorScheme.surface
+        : PrefabBayColors.canvas;
     final surface = highContrast
         ? theme.colorScheme.surface
         : PrefabBayColors.surface;
@@ -346,143 +353,149 @@ class PrefabAssetBrowserState extends State<PrefabAssetBrowser> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-            Semantics(
-              label: PrefabAssetBrowser.honestyCopy,
-              child: Container(
-                key: PrefabAssetBrowser.honestyKey,
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: surface,
-                  border: Border.all(
-                    color: highContrast
-                        ? theme.colorScheme.onSurface
-                        : PrefabBayColors.hairline,
-                  ),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  PrefabAssetBrowser.honestyCopy,
-                  style: TextStyle(color: ink, fontSize: 14, height: 1.3),
-                ),
-              ),
-            ),
-            if (_error != null)
-              Padding(
-                key: const Key('prefab-load-error'),
-                padding: const EdgeInsets.only(top: 12),
-                child: Text('$_error', style: TextStyle(color: muted)),
-              ),
-            if (registry != null) ...[
-              const SizedBox(height: 12),
               Semantics(
-                label: 'Search prefab assets',
-                textField: true,
-                child: TextField(
-                  key: const Key('prefab-search-field'),
-                  controller: _search,
-                  onChanged: (value) => setState(() => _query = value),
-                  style: TextStyle(color: ink, fontSize: 14),
-                  decoration: InputDecoration(
-                    hintText: widget.searchHint ?? 'Search labels, tags, or subcategories',
-                    hintStyle: TextStyle(color: muted),
-                    filled: true,
-                    fillColor: surface,
-                    isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 12,
+                label: PrefabAssetBrowser.honestyCopy,
+                child: Container(
+                  key: PrefabAssetBrowser.honestyKey,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: surface,
+                    border: Border.all(
+                      color: highContrast
+                          ? theme.colorScheme.onSurface
+                          : PrefabBayColors.hairline,
                     ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    PrefabAssetBrowser.honestyCopy,
+                    style: TextStyle(color: ink, fontSize: 14, height: 1.3),
                   ),
                 ),
               ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  _chip(
-                    _laneLabel('all'),
-                    'all',
-                    _filter == null,
-                    () => _setLane(null),
-                    ink,
-                    surface,
-                    key: const Key('prefab-category-all'),
-                  ),
-                  for (final lane in _lanes)
-                    _chip(
-                      _laneLabel(lane.type),
-                      lane.type,
-                      _filter == lane.type,
-                      () => _setLane(lane.type),
-                      ink,
-                      surface,
-                      key: Key(lane.categoryKey),
-                      hint: lane.hint,
+              if (_error != null)
+                Padding(
+                  key: const Key('prefab-load-error'),
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text('$_error', style: TextStyle(color: muted)),
+                ),
+              if (registry != null) ...[
+                const SizedBox(height: 12),
+                Semantics(
+                  label: 'Search prefab assets',
+                  textField: true,
+                  child: TextField(
+                    key: const Key('prefab-search-field'),
+                    controller: _search,
+                    onChanged: (value) => setState(() => _query = value),
+                    style: TextStyle(color: ink, fontSize: 14),
+                    decoration: InputDecoration(
+                      hintText:
+                          widget.searchHint ??
+                          'Search labels, tags, or subcategories',
+                      hintStyle: TextStyle(color: muted),
+                      filled: true,
+                      fillColor: surface,
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 12,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
                     ),
-                ],
-              ),
-              if (_filter != null && _subcategories(registry).isNotEmpty) ...[
-                const SizedBox(height: 8),
+                  ),
+                ),
+                const SizedBox(height: 12),
                 Wrap(
-                  key: const Key('prefab-subcategory-row'),
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    for (final sub in _subcategories(registry))
+                    _chip(
+                      _laneLabel('all'),
+                      'all',
+                      _filter == null,
+                      () => _setLane(null),
+                      ink,
+                      surface,
+                      key: const Key('prefab-category-all'),
+                    ),
+                    for (final lane in _lanes)
                       _chip(
-                        sub,
-                        sub,
-                        _subcategory == sub,
-                        () => setState(() {
-                          _subcategory = _subcategory == sub ? null : sub;
-                        }),
+                        _laneLabel(lane.type),
+                        lane.type,
+                        _filter == lane.type,
+                        () => _setLane(lane.type),
                         ink,
                         surface,
-                        key: Key('prefab-subcategory-$sub'),
-                        hint: 'Subcategory $sub',
+                        key: Key(lane.categoryKey),
+                        hint: lane.hint,
                       ),
                   ],
                 ),
-              ],
-              const SizedBox(height: 12),
-              Text(
-                '${items.length} visible · ${registry.assets.length} packed · ${registry.license} · commercial=${registry.rights.commercial} · original procedural',
-                key: const Key('prefab-registry-summary'),
-                style: TextStyle(color: muted, fontSize: 13),
-              ),
-              Text(
-                '${items.length} of ${registry.assets.length} visible · CC0-1.0 original',
-                key: const Key('prefab-asset-count'),
-                style: TextStyle(color: muted, fontSize: 12),
-              ),
-              const SizedBox(height: 4),
-              Semantics(
-                label: 'Original CC0-1.0 license badge',
-                child: Text(
-                  'CC0-1.0 · original procedural · third-party capture=false',
-                  key: const Key('prefab-license-badge'),
-                  style: TextStyle(
-                    color: highContrast ? ink : PrefabBayColors.statusOk,
-                    fontSize: 12,
+                if (_filter != null && _subcategories(registry).isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Wrap(
+                    key: const Key('prefab-subcategory-row'),
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final sub in _subcategories(registry))
+                        _chip(
+                          sub,
+                          sub,
+                          _subcategory == sub,
+                          () => setState(() {
+                            _subcategory = _subcategory == sub ? null : sub;
+                          }),
+                          ink,
+                          surface,
+                          key: Key('prefab-subcategory-$sub'),
+                          hint: 'Subcategory $sub',
+                        ),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: 12),
+                Text(
+                  '${items.length} visible · ${registry.assets.length} packed · ${registry.license} · commercial=${registry.rights.commercial} · original procedural',
+                  key: const Key('prefab-registry-summary'),
+                  style: TextStyle(color: muted, fontSize: 13),
+                ),
+                Text(
+                  '${items.length} of ${registry.assets.length} visible · CC0-1.0 original',
+                  key: const Key('prefab-asset-count'),
+                  style: TextStyle(color: muted, fontSize: 12),
+                ),
+                const SizedBox(height: 4),
+                Semantics(
+                  label: 'Original CC0-1.0 license badge',
+                  child: Text(
+                    'CC0-1.0 · original procedural · third-party capture=false',
+                    key: const Key('prefab-license-badge'),
+                    style: TextStyle(
+                      color: highContrast ? ink : PrefabBayColors.statusOk,
+                      fontSize: 12,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                key: const Key('prefab-card-grid'),
-                spacing: 10,
-                runSpacing: 10,
-                children: [
-                  for (final asset in items)
-                    _card(asset, ink, muted, surface, raised, highContrast),
+                if (_filter == 'lookView') ...[
+                  const SizedBox(height: 12),
+                  CharacterLookPreview(loader: _loader),
                 ],
-              ),
-              if (_selectedId != null) _detail(ink, muted, surface, raised),
-            ],
+                const SizedBox(height: 12),
+                Wrap(
+                  key: const Key('prefab-card-grid'),
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    for (final asset in items)
+                      _card(asset, ink, muted, surface, raised, highContrast),
+                  ],
+                ),
+                if (_selectedId != null) _detail(ink, muted, surface, raised),
+              ],
             ],
           ),
         ),
@@ -526,6 +539,9 @@ class PrefabAssetBrowserState extends State<PrefabAssetBrowser> {
     );
   }
 
+  bool _wideCard(PrefabAsset asset) =>
+      asset.type == 'playCover' || asset.type == 'playScene';
+
   Widget _card(
     PrefabAsset asset,
     Color ink,
@@ -553,7 +569,7 @@ class PrefabAssetBrowserState extends State<PrefabAssetBrowser> {
               constraints: BoxConstraints(
                 minWidth: 48,
                 minHeight: 48,
-                maxWidth: asset.type == 'playCover' ? 260 : 200,
+                maxWidth: _wideCard(asset) ? 260 : 200,
               ),
               child: Ink(
                 decoration: BoxDecoration(
@@ -571,8 +587,8 @@ class PrefabAssetBrowserState extends State<PrefabAssetBrowser> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       SizedBox(
-                        height: asset.type == 'playCover' ? 96 : 72,
-                        width: asset.type == 'playCover' ? 244 : 184,
+                        height: _wideCard(asset) ? 96 : 72,
+                        width: _wideCard(asset) ? 244 : 184,
                         child: DecoratedBox(
                           decoration: BoxDecoration(
                             color: raised,
@@ -586,11 +602,7 @@ class PrefabAssetBrowserState extends State<PrefabAssetBrowser> {
                         asset.label,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: ink,
-                          fontSize: 13,
-                          height: 1.2,
-                        ),
+                        style: TextStyle(color: ink, fontSize: 13, height: 1.2),
                       ),
                       Text(
                         prefabSubcategory(asset).isEmpty
@@ -871,7 +883,10 @@ class _TransitionPainter extends CustomPainter {
         ..shader = LinearGradient(
           colors: const [Color(0x00000000), Color(0xFF8EC0FF)],
         ).createShader(Rect.fromLTWH(mid - 24, 0, 48, size.height));
-      canvas.drawRect(Rect.fromLTWH(mid - 8, 0, size.width - mid + 8, size.height), b);
+      canvas.drawRect(
+        Rect.fromLTWH(mid - 8, 0, size.width - mid + 8, size.height),
+        b,
+      );
       canvas.drawRect(Rect.fromLTWH(mid - 24, 0, 48, size.height), fade);
     } else {
       // incomingLuma: A left, B right, threshold bar whose thickness
@@ -879,7 +894,10 @@ class _TransitionPainter extends CustomPainter {
       final left = preset.invert == true ? b : a;
       final right = preset.invert == true ? a : b;
       canvas.drawRect(Rect.fromLTWH(0, 0, mid, size.height), left);
-      canvas.drawRect(Rect.fromLTWH(mid, 0, size.width - mid, size.height), right);
+      canvas.drawRect(
+        Rect.fromLTWH(mid, 0, size.width - mid, size.height),
+        right,
+      );
       final soft = ((preset.softness ?? 0.1) * size.width).clamp(4.0, 28.0);
       final bar = Paint()..color = const Color(0xFFF4F6FA);
       canvas.drawRect(
@@ -895,7 +913,11 @@ class _TransitionPainter extends CustomPainter {
       Rect.fromLTWH(beforeW, size.height - 5, size.width - beforeW, 5),
       Paint()..color = const Color(0xFF8ED9A4),
     );
-    final ticks = total <= 0.4 ? 6 : total <= 1.0 ? 4 : 3;
+    final ticks = total <= 0.4
+        ? 6
+        : total <= 1.0
+        ? 4
+        : 3;
     final tick = Paint()..color = const Color(0xFFF4F6FA);
     for (var i = 1; i < ticks; i++) {
       final x = size.width * (i / ticks);
@@ -999,9 +1021,9 @@ class PrefabCaptionStylePreview extends StatelessWidget {
     Widget text = Stack(alignment: Alignment.center, children: lettering);
     if (style.gradientEndColour != null) {
       text = ShaderMask(
-        shaderCallback: (rect) => LinearGradient(
-          colors: [fill, _hex(style.gradientEndColour!)],
-        ).createShader(rect),
+        shaderCallback: (rect) =>
+            LinearGradient(colors: [fill, _hex(style.gradientEndColour!)])
+                .createShader(rect),
         blendMode: BlendMode.srcIn,
         child: text,
       );
@@ -1010,7 +1032,9 @@ class PrefabCaptionStylePreview extends StatelessWidget {
       decoration: BoxDecoration(
         color: plate.withValues(alpha: 0.94),
         borderRadius: BorderRadius.circular(
-          style.cornerRadius > 0 ? style.cornerRadius.clamp(0, 18).toDouble() : 4,
+          style.cornerRadius > 0
+              ? style.cornerRadius.clamp(0, 18).toDouble()
+              : 4,
         ),
       ),
       child: Padding(

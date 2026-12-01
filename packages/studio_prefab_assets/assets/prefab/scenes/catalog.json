@@ -1,0 +1,137 @@
+{
+  "schema": "studio.prefab.play-scenes.v1",
+  "items": [
+    {
+      "id": "play-scene.vintage-study",
+      "svg": "scenes/vintage-study.svg",
+      "png": "scenes/vintage-study.png",
+      "slug": "vintage-study",
+      "label": "Vintage study clue room",
+      "subcategory": "mysteryInterior",
+      "tags": [
+        "study",
+        "clue",
+        "warm",
+        "interior"
+      ]
+    },
+    {
+      "id": "play-scene.neon-rain-street",
+      "svg": "scenes/neon-rain-street.svg",
+      "png": "scenes/neon-rain-street.png",
+      "slug": "neon-rain-street",
+      "label": "Neon rain street corner",
+      "subcategory": "nightExterior",
+      "tags": [
+        "neon",
+        "rain",
+        "street",
+        "night"
+      ]
+    },
+    {
+      "id": "play-scene.theater-stage",
+      "svg": "scenes/theater-stage.svg",
+      "png": "scenes/theater-stage.png",
+      "slug": "theater-stage",
+      "label": "Theater stage curtains",
+      "subcategory": "performance",
+      "tags": [
+        "stage",
+        "curtain",
+        "spotlight"
+      ]
+    },
+    {
+      "id": "play-scene.sunset-deck",
+      "svg": "scenes/sunset-deck.svg",
+      "png": "scenes/sunset-deck.png",
+      "slug": "sunset-deck",
+      "label": "Sunset sea deck",
+      "subcategory": "exteriorHorizon",
+      "tags": [
+        "sunset",
+        "deck",
+        "sea"
+      ]
+    },
+    {
+      "id": "play-scene.photo-studio",
+      "svg": "scenes/photo-studio.svg",
+      "png": "scenes/photo-studio.png",
+      "slug": "photo-studio",
+      "label": "Minimal photo studio",
+      "subcategory": "production",
+      "tags": [
+        "studio",
+        "cyclorama",
+        "softbox"
+      ]
+    },
+    {
+      "id": "play-scene.ancient-teahouse",
+      "svg": "scenes/ancient-teahouse.svg",
+      "png": "scenes/ancient-teahouse.png",
+      "slug": "ancient-teahouse",
+      "label": "Old-city teahouse",
+      "subcategory": "periodInterior",
+      "tags": [
+        "teahouse",
+        "lantern",
+        "lattice"
+      ]
+    },
+    {
+      "id": "play-scene.sci-fi-lab",
+      "svg": "scenes/sci-fi-lab.svg",
+      "png": "scenes/sci-fi-lab.png",
+      "slug": "sci-fi-lab",
+      "label": "Sci-fi lab console",
+      "subcategory": "sciFiInterior",
+      "tags": [
+        "lab",
+        "console",
+        "cool"
+      ]
+    },
+    {
+      "id": "play-scene.forest-camp",
+      "svg": "scenes/forest-camp.svg",
+      "png": "scenes/forest-camp.png",
+      "slug": "forest-camp",
+      "label": "Forest camp at night",
+      "subcategory": "nightExterior",
+      "tags": [
+        "forest",
+        "camp",
+        "fire"
+      ]
+    },
+    {
+      "id": "play-scene.train-cabin",
+      "svg": "scenes/train-cabin.svg",
+      "png": "scenes/train-cabin.png",
+      "slug": "train-cabin",
+      "label": "Vintage train cabin",
+      "subcategory": "periodInterior",
+      "tags": [
+        "train",
+        "cabin",
+        "window"
+      ]
+    },
+    {
+      "id": "play-scene.podcast-studio",
+      "svg": "scenes/podcast-studio.svg",
+      "png": "scenes/podcast-studio.png",
+      "slug": "podcast-studio",
+      "label": "Modern podcast studio",
+      "subcategory": "production",
+      "tags": [
+        "podcast",
+        "mic",
+        "acoustic"
+      ]
+    }
+  ]
+}

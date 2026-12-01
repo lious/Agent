@@ -1,0 +1,47 @@
+{
+  "schema": "studio.prefab.look-example.v1",
+  "lookId": "look_urban_director",
+  "label": "Urban director (original 2D placeholder)",
+  "wardrobe": "Camel blazer, black turtleneck, gold-frame glasses",
+  "stateDescription": "Original geometric director look with a blazer, turtleneck, and glasses. Starter 2D three-view placeholder, not a captured likeness.",
+  "placeholder": true,
+  "i061Claimed": false,
+  "v026Claimed": false,
+  "exact3dReconstructionClaimed": false,
+  "nerfOr3dgsOpened": false,
+  "characterPackMutated": false,
+  "roles": {
+    "front": {
+      "svg": "looks/urban-director/front.svg",
+      "png": "looks/urban-director/front.png",
+      "blobHash": "sha256:d87aa019eae77eb5085a530235861e57a67bee32dcd5b3dcf04a6e2869c51b0e",
+      "source": "originalProcedural"
+    },
+    "left": {
+      "svg": "looks/urban-director/left.svg",
+      "png": "looks/urban-director/left.png",
+      "blobHash": "sha256:07eec96ae4e724b03954acf79e73183951f6ac4ff3a7828a1605c5c473bc989c",
+      "source": "originalProcedural"
+    },
+    "right": {
+      "svg": "looks/urban-director/right.svg",
+      "png": "looks/urban-director/right.png",
+      "blobHash": "sha256:56348fcacf4b408def93b9906ac90235e7028ec09973066f3d78768b8b39fdf0",
+      "source": "originalProcedural"
+    },
+    "back": {
+      "svg": "looks/urban-director/back.svg",
+      "png": "looks/urban-director/back.png",
+      "blobHash": "sha256:c20b0d95604c1b98e5653434a0a7673a9a30342837fa5819c755b0f80ef6fa59",
+      "source": "originalProcedural"
+    }
+  },
+  "officialThreeViewRoles": [
+    "front",
+    "left",
+    "right"
+  ],
+  "alsoIncludes": [
+    "back"
+  ]
+}

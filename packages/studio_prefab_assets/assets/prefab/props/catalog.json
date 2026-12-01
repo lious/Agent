@@ -1,0 +1,277 @@
+{
+  "schema": "studio.prefab.play-props.v1",
+  "items": [
+    {
+      "id": "play-prop.magnifier",
+      "svg": "props/magnifier.svg",
+      "thumbnail": "props/magnifier.png",
+      "slug": "magnifier",
+      "label": "Brass magnifier",
+      "subcategory": "clueTool",
+      "tags": [
+        "magnifier",
+        "clue",
+        "brass"
+      ],
+      "anchor": [
+        128,
+        150
+      ]
+    },
+    {
+      "id": "play-prop.brass-key",
+      "svg": "props/brass-key.svg",
+      "thumbnail": "props/brass-key.png",
+      "slug": "brass-key",
+      "label": "Brass key",
+      "subcategory": "clueTool",
+      "tags": [
+        "key",
+        "brass",
+        "lock"
+      ],
+      "anchor": [
+        128,
+        128
+      ]
+    },
+    {
+      "id": "play-prop.wax-envelope",
+      "svg": "props/wax-envelope.svg",
+      "thumbnail": "props/wax-envelope.png",
+      "slug": "wax-envelope",
+      "label": "Wax-seal envelope",
+      "subcategory": "document",
+      "tags": [
+        "envelope",
+        "wax",
+        "letter"
+      ],
+      "anchor": [
+        128,
+        140
+      ]
+    },
+    {
+      "id": "play-prop.pocket-watch",
+      "svg": "props/pocket-watch.svg",
+      "thumbnail": "props/pocket-watch.png",
+      "slug": "pocket-watch",
+      "label": "Vintage pocket watch",
+      "subcategory": "clueTool",
+      "tags": [
+        "watch",
+        "time",
+        "brass"
+      ],
+      "anchor": [
+        128,
+        120
+      ]
+    },
+    {
+      "id": "play-prop.film-camera",
+      "svg": "props/film-camera.svg",
+      "thumbnail": "props/film-camera.png",
+      "slug": "film-camera",
+      "label": "Film camera",
+      "subcategory": "productionProp",
+      "tags": [
+        "camera",
+        "film",
+        "crew"
+      ],
+      "anchor": [
+        128,
+        140
+      ]
+    },
+    {
+      "id": "play-prop.clapperboard",
+      "svg": "props/clapperboard.svg",
+      "thumbnail": "props/clapperboard.png",
+      "slug": "clapperboard",
+      "label": "Scene clapperboard",
+      "subcategory": "productionProp",
+      "tags": [
+        "slate",
+        "crew",
+        "scene"
+      ],
+      "anchor": [
+        128,
+        150
+      ]
+    },
+    {
+      "id": "play-prop.boom-mic",
+      "svg": "props/boom-mic.svg",
+      "thumbnail": "props/boom-mic.png",
+      "slug": "boom-mic",
+      "label": "Boom microphone",
+      "subcategory": "productionProp",
+      "tags": [
+        "mic",
+        "boom",
+        "audio"
+      ],
+      "anchor": [
+        128,
+        80
+      ]
+    },
+    {
+      "id": "play-prop.spotlight",
+      "svg": "props/spotlight.svg",
+      "thumbnail": "props/spotlight.png",
+      "slug": "spotlight",
+      "label": "Stage spotlight",
+      "subcategory": "productionProp",
+      "tags": [
+        "light",
+        "stage",
+        "spot"
+      ],
+      "anchor": [
+        128,
+        90
+      ]
+    },
+    {
+      "id": "play-prop.id-frame",
+      "svg": "props/id-frame.svg",
+      "thumbnail": "props/id-frame.png",
+      "slug": "id-frame",
+      "label": "Identity card frame",
+      "subcategory": "document",
+      "tags": [
+        "id",
+        "card",
+        "frame"
+      ],
+      "anchor": [
+        128,
+        128
+      ]
+    },
+    {
+      "id": "play-prop.evidence-bag",
+      "svg": "props/evidence-bag.svg",
+      "thumbnail": "props/evidence-bag.png",
+      "slug": "evidence-bag",
+      "label": "Evidence bag tag",
+      "subcategory": "clueTool",
+      "tags": [
+        "evidence",
+        "bag",
+        "tag"
+      ],
+      "anchor": [
+        128,
+        150
+      ]
+    },
+    {
+      "id": "play-prop.timeline-pointer",
+      "svg": "props/timeline-pointer.svg",
+      "thumbnail": "props/timeline-pointer.png",
+      "slug": "timeline-pointer",
+      "label": "Timeline pointer",
+      "subcategory": "marker",
+      "tags": [
+        "timeline",
+        "pointer",
+        "marker"
+      ],
+      "anchor": [
+        128,
+        160
+      ]
+    },
+    {
+      "id": "play-prop.map-pin",
+      "svg": "props/map-pin.svg",
+      "thumbnail": "props/map-pin.png",
+      "slug": "map-pin",
+      "label": "Map pin",
+      "subcategory": "marker",
+      "tags": [
+        "map",
+        "pin",
+        "location"
+      ],
+      "anchor": [
+        128,
+        200
+      ]
+    },
+    {
+      "id": "play-prop.access-card",
+      "svg": "props/access-card.svg",
+      "thumbnail": "props/access-card.png",
+      "slug": "access-card",
+      "label": "Access card",
+      "subcategory": "document",
+      "tags": [
+        "card",
+        "access",
+        "chip"
+      ],
+      "anchor": [
+        128,
+        128
+      ]
+    },
+    {
+      "id": "play-prop.flashlight",
+      "svg": "props/flashlight.svg",
+      "thumbnail": "props/flashlight.png",
+      "slug": "flashlight",
+      "label": "Tactical flashlight",
+      "subcategory": "clueTool",
+      "tags": [
+        "flashlight",
+        "beam",
+        "tool"
+      ],
+      "anchor": [
+        128,
+        140
+      ]
+    },
+    {
+      "id": "play-prop.old-diary",
+      "svg": "props/old-diary.svg",
+      "thumbnail": "props/old-diary.png",
+      "slug": "old-diary",
+      "label": "Old diary",
+      "subcategory": "document",
+      "tags": [
+        "diary",
+        "book",
+        "notes"
+      ],
+      "anchor": [
+        128,
+        140
+      ]
+    },
+    {
+      "id": "play-prop.clue-tape",
+      "svg": "props/clue-tape.svg",
+      "thumbnail": "props/clue-tape.png",
+      "slug": "clue-tape",
+      "label": "Clue marking tape",
+      "subcategory": "marker",
+      "tags": [
+        "tape",
+        "clue",
+        "mark"
+      ],
+      "anchor": [
+        128,
+        128
+      ]
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "schema": "studio.prefab.look-example.v1",
+  "lookId": "look_mystery_detective",
+  "label": "Mystery detective (original 2D placeholder)",
+  "wardrobe": "Navy trench, burgundy scarf, charcoal fedora",
+  "stateDescription": "Original geometric detective look with a fedora, trench, and scarf. Starter 2D three-view placeholder, not a captured likeness.",
+  "placeholder": true,
+  "i061Claimed": false,
+  "v026Claimed": false,
+  "exact3dReconstructionClaimed": false,
+  "nerfOr3dgsOpened": false,
+  "characterPackMutated": false,
+  "roles": {
+    "front": {
+      "svg": "looks/mystery-detective/front.svg",
+      "png": "looks/mystery-detective/front.png",
+      "blobHash": "sha256:b990d12f9c042fba29578a64b377b3b35b62e3cb78acd44484698a338b29bd89",
+      "source": "originalProcedural"
+    },
+    "left": {
+      "svg": "looks/mystery-detective/left.svg",
+      "png": "looks/mystery-detective/left.png",
+      "blobHash": "sha256:eb6055178b7327849d175fe6d886fd00087679c7f120f7f0c5b8a35bd1880978",
+      "source": "originalProcedural"
+    },
+    "right": {
+      "svg": "looks/mystery-detective/right.svg",
+      "png": "looks/mystery-detective/right.png",
+      "blobHash": "sha256:734ca265309ce2e65a598588b7f69e694bb900b89284239cb5b0dfed0a8ccf6e",
+      "source": "originalProcedural"
+    },
+    "back": {
+      "svg": "looks/mystery-detective/back.svg",
+      "png": "looks/mystery-detective/back.png",
+      "blobHash": "sha256:31f484aeab9c3ecfbb637af36aeca8626e8677938d3bb2c2ff28b0c62eacdc5e",
+      "source": "originalProcedural"
+    }
+  },
+  "officialThreeViewRoles": [
+    "front",
+    "left",
+    "right"
+  ],
+  "alsoIncludes": [
+    "back"
+  ]
+}

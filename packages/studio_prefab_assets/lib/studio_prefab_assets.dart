@@ -4,6 +4,8 @@
 library;
 
 export 'caption_style_presets.dart';
+export 'character_look_preview.dart';
+export 'look_catalog.dart';
 export 'look_example.dart';
 export 'lut_cube.dart';
 export 'prefab_codes.dart';

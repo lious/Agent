@@ -1,0 +1,602 @@
+{
+  "schema": "studio.prefab.look-catalog.v1",
+  "placeholder": true,
+  "i061Claimed": false,
+  "v026Claimed": false,
+  "exact3dReconstructionClaimed": false,
+  "nerfOr3dgsOpened": false,
+  "characterPackMutated": false,
+  "honesty": "original 2D starter three-view placeholders; not a captured likeness, not glTF, not NeRF/3DGS; I-061 and V-026 remain unclaimed",
+  "officialThreeViewRoles": [
+    "front",
+    "left",
+    "right"
+  ],
+  "alsoIncludes": [
+    "back"
+  ],
+  "expressions": [
+    "neutral",
+    "smile",
+    "surprised",
+    "focused"
+  ],
+  "looks": [
+    {
+      "lookId": "look_example_traveler",
+      "slug": "example-traveler",
+      "label": "Starter traveler (original placeholder)",
+      "wardrobe": "Light shirt, dark trousers",
+      "stateDescription": "Geometric mannequin used as a packable three-view starter. Not a captured likeness.",
+      "personality": [
+        "curious",
+        "easygoing",
+        "observant"
+      ],
+      "playTypes": [
+        "vlog",
+        "travel",
+        "crew"
+      ],
+      "outfits": [
+        {
+          "id": "default",
+          "label": "Daylight travel",
+          "colors": {
+            "shirt": "#8EC0FF",
+            "pants": "#2A3144",
+            "hair": "#3A2A22"
+          }
+        },
+        {
+          "id": "dusk",
+          "label": "Dusk layer",
+          "colors": {
+            "shirt": "#E8C15A",
+            "pants": "#1B1E28",
+            "hair": "#3A2A22"
+          }
+        },
+        {
+          "id": "rain",
+          "label": "Rain jacket",
+          "colors": {
+            "shirt": "#4A5163",
+            "pants": "#2A3144",
+            "hair": "#3A2A22"
+          }
+        }
+      ],
+      "manifestPath": "looks/example-traveler/look.json",
+      "placeholder": true,
+      "i061Claimed": false,
+      "v026Claimed": false,
+      "exact3dReconstructionClaimed": false,
+      "nerfOr3dgsOpened": false,
+      "roles": {
+        "front": {
+          "svg": "looks/example-traveler/front.svg",
+          "png": "looks/example-traveler/front.png",
+          "blobHash": "sha256:c134a6df05a566ecadf0a3e19662a5705c435de2513c3e62b26c41f7736e364d",
+          "source": "originalProcedural"
+        },
+        "left": {
+          "svg": "looks/example-traveler/left.svg",
+          "png": "looks/example-traveler/left.png",
+          "blobHash": "sha256:3e4ff15300051f33e0af4dd18e3c0ed167c919283d580c4f610eda004e260c50",
+          "source": "originalProcedural"
+        },
+        "right": {
+          "svg": "looks/example-traveler/right.svg",
+          "png": "looks/example-traveler/right.png",
+          "blobHash": "sha256:58716747f78325735bd813446ff664063029e8ecf7ab57b31a01ce74d289c304",
+          "source": "originalProcedural"
+        },
+        "back": {
+          "svg": "looks/example-traveler/back.svg",
+          "png": "looks/example-traveler/back.png",
+          "blobHash": "sha256:e5255ff9a6c626536a49365c645fa3548d24e8b3b577c37a5f24af0d7017082f",
+          "source": "originalProcedural"
+        }
+      },
+      "expressions": {
+        "neutral": {
+          "svg": "looks/example-traveler/expressions/neutral.svg",
+          "png": "looks/example-traveler/expressions/neutral.png"
+        },
+        "smile": {
+          "svg": "looks/example-traveler/expressions/smile.svg",
+          "png": "looks/example-traveler/expressions/smile.png"
+        },
+        "surprised": {
+          "svg": "looks/example-traveler/expressions/surprised.svg",
+          "png": "looks/example-traveler/expressions/surprised.png"
+        },
+        "focused": {
+          "svg": "looks/example-traveler/expressions/focused.svg",
+          "png": "looks/example-traveler/expressions/focused.png"
+        }
+      }
+    },
+    {
+      "lookId": "look_mystery_detective",
+      "slug": "mystery-detective",
+      "label": "Mystery detective (original 2D placeholder)",
+      "wardrobe": "Navy trench, burgundy scarf, charcoal fedora",
+      "stateDescription": "Original geometric detective look with a fedora, trench, and scarf. Starter 2D three-view placeholder, not a captured likeness.",
+      "personality": [
+        "observant",
+        "dry",
+        "methodical"
+      ],
+      "playTypes": [
+        "mystery",
+        "larp",
+        "crew"
+      ],
+      "outfits": [
+        {
+          "id": "default",
+          "label": "Night inquiry",
+          "colors": {
+            "coat": "#24324A",
+            "scarf": "#8A2A3B",
+            "hat": "#2B2E36"
+          }
+        },
+        {
+          "id": "archive",
+          "label": "Archive hours",
+          "colors": {
+            "coat": "#3A2E24",
+            "scarf": "#C9A36A",
+            "hat": "#1B1E28"
+          }
+        },
+        {
+          "id": "rain",
+          "label": "Dockside rain",
+          "colors": {
+            "coat": "#1A2436",
+            "scarf": "#4A5163",
+            "hat": "#0B1220"
+          }
+        }
+      ],
+      "manifestPath": "looks/mystery-detective/look.json",
+      "placeholder": true,
+      "i061Claimed": false,
+      "v026Claimed": false,
+      "exact3dReconstructionClaimed": false,
+      "nerfOr3dgsOpened": false,
+      "roles": {
+        "front": {
+          "svg": "looks/mystery-detective/front.svg",
+          "png": "looks/mystery-detective/front.png",
+          "blobHash": "sha256:b990d12f9c042fba29578a64b377b3b35b62e3cb78acd44484698a338b29bd89",
+          "source": "originalProcedural"
+        },
+        "left": {
+          "svg": "looks/mystery-detective/left.svg",
+          "png": "looks/mystery-detective/left.png",
+          "blobHash": "sha256:eb6055178b7327849d175fe6d886fd00087679c7f120f7f0c5b8a35bd1880978",
+          "source": "originalProcedural"
+        },
+        "right": {
+          "svg": "looks/mystery-detective/right.svg",
+          "png": "looks/mystery-detective/right.png",
+          "blobHash": "sha256:734ca265309ce2e65a598588b7f69e694bb900b89284239cb5b0dfed0a8ccf6e",
+          "source": "originalProcedural"
+        },
+        "back": {
+          "svg": "looks/mystery-detective/back.svg",
+          "png": "looks/mystery-detective/back.png",
+          "blobHash": "sha256:31f484aeab9c3ecfbb637af36aeca8626e8677938d3bb2c2ff28b0c62eacdc5e",
+          "source": "originalProcedural"
+        }
+      },
+      "expressions": {
+        "neutral": {
+          "svg": "looks/mystery-detective/expressions/neutral.svg",
+          "png": "looks/mystery-detective/expressions/neutral.png"
+        },
+        "smile": {
+          "svg": "looks/mystery-detective/expressions/smile.svg",
+          "png": "looks/mystery-detective/expressions/smile.png"
+        },
+        "surprised": {
+          "svg": "looks/mystery-detective/expressions/surprised.svg",
+          "png": "looks/mystery-detective/expressions/surprised.png"
+        },
+        "focused": {
+          "svg": "looks/mystery-detective/expressions/focused.svg",
+          "png": "looks/mystery-detective/expressions/focused.png"
+        }
+      }
+    },
+    {
+      "lookId": "look_urban_director",
+      "slug": "urban-director",
+      "label": "Urban director (original 2D placeholder)",
+      "wardrobe": "Camel blazer, black turtleneck, gold-frame glasses",
+      "stateDescription": "Original geometric director look with a blazer, turtleneck, and glasses. Starter 2D three-view placeholder, not a captured likeness.",
+      "personality": [
+        "precise",
+        "restless",
+        "visual"
+      ],
+      "playTypes": [
+        "crew",
+        "short-drama",
+        "interview"
+      ],
+      "outfits": [
+        {
+          "id": "default",
+          "label": "Set day",
+          "colors": {
+            "blazer": "#C4A074",
+            "turtleneck": "#1A1C22",
+            "pants": "#2A3140"
+          }
+        },
+        {
+          "id": "night-cut",
+          "label": "Night cut",
+          "colors": {
+            "blazer": "#2A3140",
+            "turtleneck": "#1A1C22",
+            "pants": "#1B1E28"
+          }
+        },
+        {
+          "id": "table-read",
+          "label": "Table read",
+          "colors": {
+            "blazer": "#8EC0FF",
+            "turtleneck": "#1A1C22",
+            "pants": "#2A3140"
+          }
+        }
+      ],
+      "manifestPath": "looks/urban-director/look.json",
+      "placeholder": true,
+      "i061Claimed": false,
+      "v026Claimed": false,
+      "exact3dReconstructionClaimed": false,
+      "nerfOr3dgsOpened": false,
+      "roles": {
+        "front": {
+          "svg": "looks/urban-director/front.svg",
+          "png": "looks/urban-director/front.png",
+          "blobHash": "sha256:d87aa019eae77eb5085a530235861e57a67bee32dcd5b3dcf04a6e2869c51b0e",
+          "source": "originalProcedural"
+        },
+        "left": {
+          "svg": "looks/urban-director/left.svg",
+          "png": "looks/urban-director/left.png",
+          "blobHash": "sha256:07eec96ae4e724b03954acf79e73183951f6ac4ff3a7828a1605c5c473bc989c",
+          "source": "originalProcedural"
+        },
+        "right": {
+          "svg": "looks/urban-director/right.svg",
+          "png": "looks/urban-director/right.png",
+          "blobHash": "sha256:56348fcacf4b408def93b9906ac90235e7028ec09973066f3d78768b8b39fdf0",
+          "source": "originalProcedural"
+        },
+        "back": {
+          "svg": "looks/urban-director/back.svg",
+          "png": "looks/urban-director/back.png",
+          "blobHash": "sha256:c20b0d95604c1b98e5653434a0a7673a9a30342837fa5819c755b0f80ef6fa59",
+          "source": "originalProcedural"
+        }
+      },
+      "expressions": {
+        "neutral": {
+          "svg": "looks/urban-director/expressions/neutral.svg",
+          "png": "looks/urban-director/expressions/neutral.png"
+        },
+        "smile": {
+          "svg": "looks/urban-director/expressions/smile.svg",
+          "png": "looks/urban-director/expressions/smile.png"
+        },
+        "surprised": {
+          "svg": "looks/urban-director/expressions/surprised.svg",
+          "png": "looks/urban-director/expressions/surprised.png"
+        },
+        "focused": {
+          "svg": "looks/urban-director/expressions/focused.svg",
+          "png": "looks/urban-director/expressions/focused.png"
+        }
+      }
+    },
+    {
+      "lookId": "look_ink_wanderer",
+      "slug": "ink-wanderer",
+      "label": "Ink wanderer (original 2D placeholder)",
+      "wardrobe": "Ink-blue robe, jade sash, wooden hair pin",
+      "stateDescription": "Original geometric wanderer look with a layered robe, sash, and topknot. Starter 2D three-view placeholder, not a captured likeness.",
+      "personality": [
+        "quiet",
+        "principled",
+        "wandering"
+      ],
+      "playTypes": [
+        "period",
+        "crew",
+        "larp"
+      ],
+      "outfits": [
+        {
+          "id": "default",
+          "label": "Mist road",
+          "colors": {
+            "robe": "#1E3A4C",
+            "sash": "#B7C9A3",
+            "inner": "#E8DCC8"
+          }
+        },
+        {
+          "id": "festival",
+          "label": "Festival dusk",
+          "colors": {
+            "robe": "#6B1D2A",
+            "sash": "#C9A36A",
+            "inner": "#F2E6D4"
+          }
+        },
+        {
+          "id": "snow",
+          "label": "Snow pass",
+          "colors": {
+            "robe": "#2A3144",
+            "sash": "#C8CEDA",
+            "inner": "#F4F6FA"
+          }
+        }
+      ],
+      "manifestPath": "looks/ink-wanderer/look.json",
+      "placeholder": true,
+      "i061Claimed": false,
+      "v026Claimed": false,
+      "exact3dReconstructionClaimed": false,
+      "nerfOr3dgsOpened": false,
+      "roles": {
+        "front": {
+          "svg": "looks/ink-wanderer/front.svg",
+          "png": "looks/ink-wanderer/front.png",
+          "blobHash": "sha256:7fb76d2bf688bd22908ec4a4b3dd48911d69123055f01d87ccfc6e3367fadd0d",
+          "source": "originalProcedural"
+        },
+        "left": {
+          "svg": "looks/ink-wanderer/left.svg",
+          "png": "looks/ink-wanderer/left.png",
+          "blobHash": "sha256:6be677f8393f14706ed417114ed96146aa369f3d11208938e3d38bd2351c04ad",
+          "source": "originalProcedural"
+        },
+        "right": {
+          "svg": "looks/ink-wanderer/right.svg",
+          "png": "looks/ink-wanderer/right.png",
+          "blobHash": "sha256:c3562ce57073a78f5360355763cac83137a9bad57465229c77f474869e02741f",
+          "source": "originalProcedural"
+        },
+        "back": {
+          "svg": "looks/ink-wanderer/back.svg",
+          "png": "looks/ink-wanderer/back.png",
+          "blobHash": "sha256:65d89f75c070bc6d60353f3e3961d0081579868bff7e189d03d3a781a0b3ceb2",
+          "source": "originalProcedural"
+        }
+      },
+      "expressions": {
+        "neutral": {
+          "svg": "looks/ink-wanderer/expressions/neutral.svg",
+          "png": "looks/ink-wanderer/expressions/neutral.png"
+        },
+        "smile": {
+          "svg": "looks/ink-wanderer/expressions/smile.svg",
+          "png": "looks/ink-wanderer/expressions/smile.png"
+        },
+        "surprised": {
+          "svg": "looks/ink-wanderer/expressions/surprised.svg",
+          "png": "looks/ink-wanderer/expressions/surprised.png"
+        },
+        "focused": {
+          "svg": "looks/ink-wanderer/expressions/focused.svg",
+          "png": "looks/ink-wanderer/expressions/focused.png"
+        }
+      }
+    },
+    {
+      "lookId": "look_orbital_engineer",
+      "slug": "orbital-engineer",
+      "label": "Orbital engineer (original 2D placeholder)",
+      "wardrobe": "Slate utility suit, teal piping, visor and tool belt",
+      "stateDescription": "Original geometric engineer look with a visor, utility suit, and belt pouches. Starter 2D three-view placeholder, not a captured likeness.",
+      "personality": [
+        "curious",
+        "systematic",
+        "optimistic"
+      ],
+      "playTypes": [
+        "sci-fi",
+        "crew",
+        "vlog"
+      ],
+      "outfits": [
+        {
+          "id": "default",
+          "label": "Dock shift",
+          "colors": {
+            "suit": "#3A4654",
+            "piping": "#2EC4B6",
+            "visor": "#6EE0D4"
+          }
+        },
+        {
+          "id": "eva",
+          "label": "EVA prep",
+          "colors": {
+            "suit": "#1B2430",
+            "piping": "#8EC0FF",
+            "visor": "#8EC0FF"
+          }
+        },
+        {
+          "id": "lab",
+          "label": "Lab white",
+          "colors": {
+            "suit": "#C8CEDA",
+            "piping": "#2EC4B6",
+            "visor": "#2A3144"
+          }
+        }
+      ],
+      "manifestPath": "looks/orbital-engineer/look.json",
+      "placeholder": true,
+      "i061Claimed": false,
+      "v026Claimed": false,
+      "exact3dReconstructionClaimed": false,
+      "nerfOr3dgsOpened": false,
+      "roles": {
+        "front": {
+          "svg": "looks/orbital-engineer/front.svg",
+          "png": "looks/orbital-engineer/front.png",
+          "blobHash": "sha256:e3d64f23b2ec9836d3b9df754413c0e3cc8119fefdf12a9f05c208288f4d219a",
+          "source": "originalProcedural"
+        },
+        "left": {
+          "svg": "looks/orbital-engineer/left.svg",
+          "png": "looks/orbital-engineer/left.png",
+          "blobHash": "sha256:518d4ccd24e294efda8e26b8365c99a25a1c2389d311c3438baa24cc32c6a9d5",
+          "source": "originalProcedural"
+        },
+        "right": {
+          "svg": "looks/orbital-engineer/right.svg",
+          "png": "looks/orbital-engineer/right.png",
+          "blobHash": "sha256:adb4788f3b9f851681f4804abc3705e4dea296e1f204a2682d2c2edbb9f297e0",
+          "source": "originalProcedural"
+        },
+        "back": {
+          "svg": "looks/orbital-engineer/back.svg",
+          "png": "looks/orbital-engineer/back.png",
+          "blobHash": "sha256:4ec07c599539b60302079633b0447ccf9d7d1f895546c8ec079241105e372779",
+          "source": "originalProcedural"
+        }
+      },
+      "expressions": {
+        "neutral": {
+          "svg": "looks/orbital-engineer/expressions/neutral.svg",
+          "png": "looks/orbital-engineer/expressions/neutral.png"
+        },
+        "smile": {
+          "svg": "looks/orbital-engineer/expressions/smile.svg",
+          "png": "looks/orbital-engineer/expressions/smile.png"
+        },
+        "surprised": {
+          "svg": "looks/orbital-engineer/expressions/surprised.svg",
+          "png": "looks/orbital-engineer/expressions/surprised.png"
+        },
+        "focused": {
+          "svg": "looks/orbital-engineer/expressions/focused.svg",
+          "png": "looks/orbital-engineer/expressions/focused.png"
+        }
+      }
+    },
+    {
+      "lookId": "look_campus_reporter",
+      "slug": "campus-reporter",
+      "label": "Campus reporter (original 2D placeholder)",
+      "wardrobe": "Denim jacket, cream vest, press badge and bag strap",
+      "stateDescription": "Original geometric reporter look with a vest, jacket, bob, and press badge. Starter 2D three-view placeholder, not a captured likeness.",
+      "personality": [
+        "eager",
+        "sharp",
+        "friendly"
+      ],
+      "playTypes": [
+        "campus",
+        "interview",
+        "vlog"
+      ],
+      "outfits": [
+        {
+          "id": "default",
+          "label": "Campus beat",
+          "colors": {
+            "jacket": "#3A5A7A",
+            "vest": "#E8D9A8",
+            "pants": "#B85C38"
+          }
+        },
+        {
+          "id": "evening",
+          "label": "Evening desk",
+          "colors": {
+            "jacket": "#1B1E28",
+            "vest": "#F4F0E8",
+            "pants": "#2A3144"
+          }
+        },
+        {
+          "id": "field",
+          "label": "Field bag",
+          "colors": {
+            "jacket": "#4A5E4A",
+            "vest": "#E8D9A8",
+            "pants": "#2A3144"
+          }
+        }
+      ],
+      "manifestPath": "looks/campus-reporter/look.json",
+      "placeholder": true,
+      "i061Claimed": false,
+      "v026Claimed": false,
+      "exact3dReconstructionClaimed": false,
+      "nerfOr3dgsOpened": false,
+      "roles": {
+        "front": {
+          "svg": "looks/campus-reporter/front.svg",
+          "png": "looks/campus-reporter/front.png",
+          "blobHash": "sha256:6cd786d5567375146ad7ad2ddd32a1ab81de0f64be65c922376c7fe01919ac86",
+          "source": "originalProcedural"
+        },
+        "left": {
+          "svg": "looks/campus-reporter/left.svg",
+          "png": "looks/campus-reporter/left.png",
+          "blobHash": "sha256:d75b42d8e1f33c1496d293b9a94dd5eb2e28804f545980fadb63344ae4a8f77e",
+          "source": "originalProcedural"
+        },
+        "right": {
+          "svg": "looks/campus-reporter/right.svg",
+          "png": "looks/campus-reporter/right.png",
+          "blobHash": "sha256:2140889f2299801adacf1d32ca9cff574f81a36cd8e655dc3f6af723ac4c7c07",
+          "source": "originalProcedural"
+        },
+        "back": {
+          "svg": "looks/campus-reporter/back.svg",
+          "png": "looks/campus-reporter/back.png",
+          "blobHash": "sha256:31bbe2d4fc886356f82bb0b6ea8b700c989077bccb557c109afa0a3df86a18f4",
+          "source": "originalProcedural"
+        }
+      },
+      "expressions": {
+        "neutral": {
+          "svg": "looks/campus-reporter/expressions/neutral.svg",
+          "png": "looks/campus-reporter/expressions/neutral.png"
+        },
+        "smile": {
+          "svg": "looks/campus-reporter/expressions/smile.svg",
+          "png": "looks/campus-reporter/expressions/smile.png"
+        },
+        "surprised": {
+          "svg": "looks/campus-reporter/expressions/surprised.svg",
+          "png": "looks/campus-reporter/expressions/surprised.png"
+        },
+        "focused": {
+          "svg": "looks/campus-reporter/expressions/focused.svg",
+          "png": "looks/campus-reporter/expressions/focused.png"
+        }
+      }
+    }
+  ]
+}

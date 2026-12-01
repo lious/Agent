@@ -1,0 +1,47 @@
+{
+  "schema": "studio.prefab.look-example.v1",
+  "lookId": "look_orbital_engineer",
+  "label": "Orbital engineer (original 2D placeholder)",
+  "wardrobe": "Slate utility suit, teal piping, visor and tool belt",
+  "stateDescription": "Original geometric engineer look with a visor, utility suit, and belt pouches. Starter 2D three-view placeholder, not a captured likeness.",
+  "placeholder": true,
+  "i061Claimed": false,
+  "v026Claimed": false,
+  "exact3dReconstructionClaimed": false,
+  "nerfOr3dgsOpened": false,
+  "characterPackMutated": false,
+  "roles": {
+    "front": {
+      "svg": "looks/orbital-engineer/front.svg",
+      "png": "looks/orbital-engineer/front.png",
+      "blobHash": "sha256:e3d64f23b2ec9836d3b9df754413c0e3cc8119fefdf12a9f05c208288f4d219a",
+      "source": "originalProcedural"
+    },
+    "left": {
+      "svg": "looks/orbital-engineer/left.svg",
+      "png": "looks/orbital-engineer/left.png",
+      "blobHash": "sha256:518d4ccd24e294efda8e26b8365c99a25a1c2389d311c3438baa24cc32c6a9d5",
+      "source": "originalProcedural"
+    },
+    "right": {
+      "svg": "looks/orbital-engineer/right.svg",
+      "png": "looks/orbital-engineer/right.png",
+      "blobHash": "sha256:adb4788f3b9f851681f4804abc3705e4dea296e1f204a2682d2c2edbb9f297e0",
+      "source": "originalProcedural"
+    },
+    "back": {
+      "svg": "looks/orbital-engineer/back.svg",
+      "png": "looks/orbital-engineer/back.png",
+      "blobHash": "sha256:4ec07c599539b60302079633b0447ccf9d7d1f895546c8ec079241105e372779",
+      "source": "originalProcedural"
+    }
+  },
+  "officialThreeViewRoles": [
+    "front",
+    "left",
+    "right"
+  ],
+  "alsoIncludes": [
+    "back"
+  ]
+}

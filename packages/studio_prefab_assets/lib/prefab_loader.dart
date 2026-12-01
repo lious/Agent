@@ -4,6 +4,7 @@ import 'package:flutter/services.dart' show AssetBundle, rootBundle;
 import 'package:studio_contracts/studio_contracts.dart';
 
 import 'caption_style_presets.dart';
+import 'look_catalog.dart';
 import 'look_example.dart';
 import 'lut_cube.dart';
 import 'prefab_codes.dart';
@@ -91,6 +92,11 @@ final class PrefabAssetLoader {
   Future<LookExample> loadLookExample() async {
     final bytes = await loadVerified('look.example-traveler');
     return LookExample.parse(bytes);
+  }
+
+  Future<LookCatalog> loadLookCatalog() async {
+    final bytes = await loadVerified('pack.looks.catalog-v1');
+    return LookCatalog.parse(bytes);
   }
 
   /// Verify every registered path against the digest in the manifest.

@@ -2,6 +2,8 @@
   "schema": "studio.prefab.registry.v1",
   "increment": "4.93",
   "adr": "0376",
+  "castIncrement": "4.96",
+  "castAdr": "0379",
   "package": "studio_prefab_assets",
   "assetRoot": "assets/prefab",
   "license": "CC0-1.0",
@@ -8935,6 +8937,2674 @@
       }
     },
     {
+      "id": "look.mystery-detective.front",
+      "type": "characterLookView",
+      "path": "looks/mystery-detective/front.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 5314,
+      "sha256": "b990d12f9c042fba29578a64b377b3b35b62e3cb78acd44484698a338b29bd89",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Mystery detective (original 2D placeholder) front",
+      "meta": {
+        "lookId": "look_mystery_detective",
+        "slug": "mystery-detective",
+        "role": "front",
+        "placeholder": true,
+        "source": "originalProcedural",
+        "png": "looks/mystery-detective/front.png",
+        "subcategory": "characterLook",
+        "tags": [
+          "placeholder",
+          "three-view",
+          "front",
+          "mystery-detective"
+        ],
+        "i061Claimed": false,
+        "v026Claimed": false,
+        "exact3dReconstructionClaimed": false,
+        "nerfOr3dgsOpened": false
+      }
+    },
+    {
+      "id": "look.mystery-detective.front.raster",
+      "type": "characterLookViewRaster",
+      "path": "looks/mystery-detective/front.png",
+      "mediaType": "image/png",
+      "bytes": 2701,
+      "sha256": "dfd742c6fe7558d8f089a4f00baa3c3c0f56c9715ca51009bd9615b0bc0a07b7",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Mystery detective (original 2D placeholder) front raster",
+      "meta": {
+        "lookId": "look_mystery_detective",
+        "slug": "mystery-detective",
+        "role": "front",
+        "width": 256,
+        "height": 256
+      }
+    },
+    {
+      "id": "look.mystery-detective.left",
+      "type": "characterLookView",
+      "path": "looks/mystery-detective/left.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 3661,
+      "sha256": "eb6055178b7327849d175fe6d886fd00087679c7f120f7f0c5b8a35bd1880978",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Mystery detective (original 2D placeholder) left",
+      "meta": {
+        "lookId": "look_mystery_detective",
+        "slug": "mystery-detective",
+        "role": "left",
+        "placeholder": true,
+        "source": "originalProcedural",
+        "png": "looks/mystery-detective/left.png",
+        "subcategory": "characterLook",
+        "tags": [
+          "placeholder",
+          "three-view",
+          "left",
+          "mystery-detective"
+        ],
+        "i061Claimed": false,
+        "v026Claimed": false,
+        "exact3dReconstructionClaimed": false,
+        "nerfOr3dgsOpened": false
+      }
+    },
+    {
+      "id": "look.mystery-detective.left.raster",
+      "type": "characterLookViewRaster",
+      "path": "looks/mystery-detective/left.png",
+      "mediaType": "image/png",
+      "bytes": 1960,
+      "sha256": "f1baacee0f754d16f40f4c8ad8d84c8f36cd3ade7620bda202acc16123dc56da",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Mystery detective (original 2D placeholder) left raster",
+      "meta": {
+        "lookId": "look_mystery_detective",
+        "slug": "mystery-detective",
+        "role": "left",
+        "width": 256,
+        "height": 256
+      }
+    },
+    {
+      "id": "look.mystery-detective.right",
+      "type": "characterLookView",
+      "path": "looks/mystery-detective/right.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 3661,
+      "sha256": "734ca265309ce2e65a598588b7f69e694bb900b89284239cb5b0dfed0a8ccf6e",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Mystery detective (original 2D placeholder) right",
+      "meta": {
+        "lookId": "look_mystery_detective",
+        "slug": "mystery-detective",
+        "role": "right",
+        "placeholder": true,
+        "source": "originalProcedural",
+        "png": "looks/mystery-detective/right.png",
+        "subcategory": "characterLook",
+        "tags": [
+          "placeholder",
+          "three-view",
+          "right",
+          "mystery-detective"
+        ],
+        "i061Claimed": false,
+        "v026Claimed": false,
+        "exact3dReconstructionClaimed": false,
+        "nerfOr3dgsOpened": false
+      }
+    },
+    {
+      "id": "look.mystery-detective.right.raster",
+      "type": "characterLookViewRaster",
+      "path": "looks/mystery-detective/right.png",
+      "mediaType": "image/png",
+      "bytes": 2010,
+      "sha256": "dff05577b201b574656e90fcc922cd6a491c15018f0ad5a44b84e5b0e0d78e19",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Mystery detective (original 2D placeholder) right raster",
+      "meta": {
+        "lookId": "look_mystery_detective",
+        "slug": "mystery-detective",
+        "role": "right",
+        "width": 256,
+        "height": 256
+      }
+    },
+    {
+      "id": "look.mystery-detective.back",
+      "type": "characterLookView",
+      "path": "looks/mystery-detective/back.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 3878,
+      "sha256": "31f484aeab9c3ecfbb637af36aeca8626e8677938d3bb2c2ff28b0c62eacdc5e",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Mystery detective (original 2D placeholder) back",
+      "meta": {
+        "lookId": "look_mystery_detective",
+        "slug": "mystery-detective",
+        "role": "back",
+        "placeholder": true,
+        "source": "originalProcedural",
+        "png": "looks/mystery-detective/back.png",
+        "subcategory": "characterLook",
+        "tags": [
+          "placeholder",
+          "three-view",
+          "back",
+          "mystery-detective"
+        ],
+        "i061Claimed": false,
+        "v026Claimed": false,
+        "exact3dReconstructionClaimed": false,
+        "nerfOr3dgsOpened": false
+      }
+    },
+    {
+      "id": "look.mystery-detective.back.raster",
+      "type": "characterLookViewRaster",
+      "path": "looks/mystery-detective/back.png",
+      "mediaType": "image/png",
+      "bytes": 2212,
+      "sha256": "a4cd60783d7ad2c987c4030fb4239f213433eb91d54968c07209dbffc6b3b390",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Mystery detective (original 2D placeholder) back raster",
+      "meta": {
+        "lookId": "look_mystery_detective",
+        "slug": "mystery-detective",
+        "role": "back",
+        "width": 256,
+        "height": 256
+      }
+    },
+    {
+      "id": "look.mystery-detective",
+      "type": "characterLook",
+      "path": "looks/mystery-detective/look.json",
+      "mediaType": "application/json",
+      "bytes": 1660,
+      "sha256": "dcdf659d2c2d267f8771de2bde77c1a55e0bd4cb2fee3fc7e65575acbfedc1e2",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Mystery detective (original 2D placeholder)",
+      "meta": {
+        "lookId": "look_mystery_detective",
+        "slug": "mystery-detective",
+        "placeholder": true,
+        "i061Claimed": false,
+        "v026Claimed": false,
+        "personality": [
+          "observant",
+          "dry",
+          "methodical"
+        ],
+        "playTypes": [
+          "mystery",
+          "larp",
+          "crew"
+        ]
+      }
+    },
+    {
+      "id": "look.urban-director.front",
+      "type": "characterLookView",
+      "path": "looks/urban-director/front.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 4663,
+      "sha256": "d87aa019eae77eb5085a530235861e57a67bee32dcd5b3dcf04a6e2869c51b0e",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Urban director (original 2D placeholder) front",
+      "meta": {
+        "lookId": "look_urban_director",
+        "slug": "urban-director",
+        "role": "front",
+        "placeholder": true,
+        "source": "originalProcedural",
+        "png": "looks/urban-director/front.png",
+        "subcategory": "characterLook",
+        "tags": [
+          "placeholder",
+          "three-view",
+          "front",
+          "urban-director"
+        ],
+        "i061Claimed": false,
+        "v026Claimed": false,
+        "exact3dReconstructionClaimed": false,
+        "nerfOr3dgsOpened": false
+      }
+    },
+    {
+      "id": "look.urban-director.front.raster",
+      "type": "characterLookViewRaster",
+      "path": "looks/urban-director/front.png",
+      "mediaType": "image/png",
+      "bytes": 2402,
+      "sha256": "ebed44ca752f7803decb8e5e6f50a3728426d418cbefeed198e4e232b3abe9c6",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Urban director (original 2D placeholder) front raster",
+      "meta": {
+        "lookId": "look_urban_director",
+        "slug": "urban-director",
+        "role": "front",
+        "width": 256,
+        "height": 256
+      }
+    },
+    {
+      "id": "look.urban-director.left",
+      "type": "characterLookView",
+      "path": "looks/urban-director/left.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 3365,
+      "sha256": "07eec96ae4e724b03954acf79e73183951f6ac4ff3a7828a1605c5c473bc989c",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Urban director (original 2D placeholder) left",
+      "meta": {
+        "lookId": "look_urban_director",
+        "slug": "urban-director",
+        "role": "left",
+        "placeholder": true,
+        "source": "originalProcedural",
+        "png": "looks/urban-director/left.png",
+        "subcategory": "characterLook",
+        "tags": [
+          "placeholder",
+          "three-view",
+          "left",
+          "urban-director"
+        ],
+        "i061Claimed": false,
+        "v026Claimed": false,
+        "exact3dReconstructionClaimed": false,
+        "nerfOr3dgsOpened": false
+      }
+    },
+    {
+      "id": "look.urban-director.left.raster",
+      "type": "characterLookViewRaster",
+      "path": "looks/urban-director/left.png",
+      "mediaType": "image/png",
+      "bytes": 1908,
+      "sha256": "8b21fc7ca6c299edfdafa64f9af71bdd23d3b34ca9897d18dae721b4537c0101",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Urban director (original 2D placeholder) left raster",
+      "meta": {
+        "lookId": "look_urban_director",
+        "slug": "urban-director",
+        "role": "left",
+        "width": 256,
+        "height": 256
+      }
+    },
+    {
+      "id": "look.urban-director.right",
+      "type": "characterLookView",
+      "path": "looks/urban-director/right.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 3365,
+      "sha256": "56348fcacf4b408def93b9906ac90235e7028ec09973066f3d78768b8b39fdf0",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Urban director (original 2D placeholder) right",
+      "meta": {
+        "lookId": "look_urban_director",
+        "slug": "urban-director",
+        "role": "right",
+        "placeholder": true,
+        "source": "originalProcedural",
+        "png": "looks/urban-director/right.png",
+        "subcategory": "characterLook",
+        "tags": [
+          "placeholder",
+          "three-view",
+          "right",
+          "urban-director"
+        ],
+        "i061Claimed": false,
+        "v026Claimed": false,
+        "exact3dReconstructionClaimed": false,
+        "nerfOr3dgsOpened": false
+      }
+    },
+    {
+      "id": "look.urban-director.right.raster",
+      "type": "characterLookViewRaster",
+      "path": "looks/urban-director/right.png",
+      "mediaType": "image/png",
+      "bytes": 1884,
+      "sha256": "90af753010d633e15a4ef604ae93993a7b31a1d9368d45d7cd608379d47972fd",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Urban director (original 2D placeholder) right raster",
+      "meta": {
+        "lookId": "look_urban_director",
+        "slug": "urban-director",
+        "role": "right",
+        "width": 256,
+        "height": 256
+      }
+    },
+    {
+      "id": "look.urban-director.back",
+      "type": "characterLookView",
+      "path": "looks/urban-director/back.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 3515,
+      "sha256": "c20b0d95604c1b98e5653434a0a7673a9a30342837fa5819c755b0f80ef6fa59",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Urban director (original 2D placeholder) back",
+      "meta": {
+        "lookId": "look_urban_director",
+        "slug": "urban-director",
+        "role": "back",
+        "placeholder": true,
+        "source": "originalProcedural",
+        "png": "looks/urban-director/back.png",
+        "subcategory": "characterLook",
+        "tags": [
+          "placeholder",
+          "three-view",
+          "back",
+          "urban-director"
+        ],
+        "i061Claimed": false,
+        "v026Claimed": false,
+        "exact3dReconstructionClaimed": false,
+        "nerfOr3dgsOpened": false
+      }
+    },
+    {
+      "id": "look.urban-director.back.raster",
+      "type": "characterLookViewRaster",
+      "path": "looks/urban-director/back.png",
+      "mediaType": "image/png",
+      "bytes": 1953,
+      "sha256": "23f4ecbc0637246330a21ca2351626ce4ad5255817c9e77469b64981b61b4499",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Urban director (original 2D placeholder) back raster",
+      "meta": {
+        "lookId": "look_urban_director",
+        "slug": "urban-director",
+        "role": "back",
+        "width": 256,
+        "height": 256
+      }
+    },
+    {
+      "id": "look.urban-director",
+      "type": "characterLook",
+      "path": "looks/urban-director/look.json",
+      "mediaType": "application/json",
+      "bytes": 1641,
+      "sha256": "f7071dd017fea4353c8a487d6db96821f72fe59192338a08ddfce6426984a107",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Urban director (original 2D placeholder)",
+      "meta": {
+        "lookId": "look_urban_director",
+        "slug": "urban-director",
+        "placeholder": true,
+        "i061Claimed": false,
+        "v026Claimed": false,
+        "personality": [
+          "precise",
+          "restless",
+          "visual"
+        ],
+        "playTypes": [
+          "crew",
+          "short-drama",
+          "interview"
+        ]
+      }
+    },
+    {
+      "id": "look.ink-wanderer.front",
+      "type": "characterLookView",
+      "path": "looks/ink-wanderer/front.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 4486,
+      "sha256": "7fb76d2bf688bd22908ec4a4b3dd48911d69123055f01d87ccfc6e3367fadd0d",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Ink wanderer (original 2D placeholder) front",
+      "meta": {
+        "lookId": "look_ink_wanderer",
+        "slug": "ink-wanderer",
+        "role": "front",
+        "placeholder": true,
+        "source": "originalProcedural",
+        "png": "looks/ink-wanderer/front.png",
+        "subcategory": "characterLook",
+        "tags": [
+          "placeholder",
+          "three-view",
+          "front",
+          "ink-wanderer"
+        ],
+        "i061Claimed": false,
+        "v026Claimed": false,
+        "exact3dReconstructionClaimed": false,
+        "nerfOr3dgsOpened": false
+      }
+    },
+    {
+      "id": "look.ink-wanderer.front.raster",
+      "type": "characterLookViewRaster",
+      "path": "looks/ink-wanderer/front.png",
+      "mediaType": "image/png",
+      "bytes": 2456,
+      "sha256": "1b181d61352ddcab6a0a64905665ec713b97015292721868cfacbe80d100f6be",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Ink wanderer (original 2D placeholder) front raster",
+      "meta": {
+        "lookId": "look_ink_wanderer",
+        "slug": "ink-wanderer",
+        "role": "front",
+        "width": 256,
+        "height": 256
+      }
+    },
+    {
+      "id": "look.ink-wanderer.left",
+      "type": "characterLookView",
+      "path": "looks/ink-wanderer/left.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 3468,
+      "sha256": "6be677f8393f14706ed417114ed96146aa369f3d11208938e3d38bd2351c04ad",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Ink wanderer (original 2D placeholder) left",
+      "meta": {
+        "lookId": "look_ink_wanderer",
+        "slug": "ink-wanderer",
+        "role": "left",
+        "placeholder": true,
+        "source": "originalProcedural",
+        "png": "looks/ink-wanderer/left.png",
+        "subcategory": "characterLook",
+        "tags": [
+          "placeholder",
+          "three-view",
+          "left",
+          "ink-wanderer"
+        ],
+        "i061Claimed": false,
+        "v026Claimed": false,
+        "exact3dReconstructionClaimed": false,
+        "nerfOr3dgsOpened": false
+      }
+    },
+    {
+      "id": "look.ink-wanderer.left.raster",
+      "type": "characterLookViewRaster",
+      "path": "looks/ink-wanderer/left.png",
+      "mediaType": "image/png",
+      "bytes": 1940,
+      "sha256": "4be969d0bd6dd6d76a850dc25d80a2a32c17751075b9777b0af58c4fefaab41e",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Ink wanderer (original 2D placeholder) left raster",
+      "meta": {
+        "lookId": "look_ink_wanderer",
+        "slug": "ink-wanderer",
+        "role": "left",
+        "width": 256,
+        "height": 256
+      }
+    },
+    {
+      "id": "look.ink-wanderer.right",
+      "type": "characterLookView",
+      "path": "looks/ink-wanderer/right.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 3470,
+      "sha256": "c3562ce57073a78f5360355763cac83137a9bad57465229c77f474869e02741f",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Ink wanderer (original 2D placeholder) right",
+      "meta": {
+        "lookId": "look_ink_wanderer",
+        "slug": "ink-wanderer",
+        "role": "right",
+        "placeholder": true,
+        "source": "originalProcedural",
+        "png": "looks/ink-wanderer/right.png",
+        "subcategory": "characterLook",
+        "tags": [
+          "placeholder",
+          "three-view",
+          "right",
+          "ink-wanderer"
+        ],
+        "i061Claimed": false,
+        "v026Claimed": false,
+        "exact3dReconstructionClaimed": false,
+        "nerfOr3dgsOpened": false
+      }
+    },
+    {
+      "id": "look.ink-wanderer.right.raster",
+      "type": "characterLookViewRaster",
+      "path": "looks/ink-wanderer/right.png",
+      "mediaType": "image/png",
+      "bytes": 1888,
+      "sha256": "7b24b3a18c462a2070603e4c15fe91242970d93c264dd5650c62af97ec059ed4",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Ink wanderer (original 2D placeholder) right raster",
+      "meta": {
+        "lookId": "look_ink_wanderer",
+        "slug": "ink-wanderer",
+        "role": "right",
+        "width": 256,
+        "height": 256
+      }
+    },
+    {
+      "id": "look.ink-wanderer.back",
+      "type": "characterLookView",
+      "path": "looks/ink-wanderer/back.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 3637,
+      "sha256": "65d89f75c070bc6d60353f3e3961d0081579868bff7e189d03d3a781a0b3ceb2",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Ink wanderer (original 2D placeholder) back",
+      "meta": {
+        "lookId": "look_ink_wanderer",
+        "slug": "ink-wanderer",
+        "role": "back",
+        "placeholder": true,
+        "source": "originalProcedural",
+        "png": "looks/ink-wanderer/back.png",
+        "subcategory": "characterLook",
+        "tags": [
+          "placeholder",
+          "three-view",
+          "back",
+          "ink-wanderer"
+        ],
+        "i061Claimed": false,
+        "v026Claimed": false,
+        "exact3dReconstructionClaimed": false,
+        "nerfOr3dgsOpened": false
+      }
+    },
+    {
+      "id": "look.ink-wanderer.back.raster",
+      "type": "characterLookViewRaster",
+      "path": "looks/ink-wanderer/back.png",
+      "mediaType": "image/png",
+      "bytes": 2111,
+      "sha256": "1320d5ead9ae21afab78a48d403887100d26f0736d577af4314d6c354bb232e2",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Ink wanderer (original 2D placeholder) back raster",
+      "meta": {
+        "lookId": "look_ink_wanderer",
+        "slug": "ink-wanderer",
+        "role": "back",
+        "width": 256,
+        "height": 256
+      }
+    },
+    {
+      "id": "look.ink-wanderer",
+      "type": "characterLook",
+      "path": "looks/ink-wanderer/look.json",
+      "mediaType": "application/json",
+      "bytes": 1612,
+      "sha256": "fb974001d137398d7708aeee61e500e7a877881629d848d13d72ea707109245f",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Ink wanderer (original 2D placeholder)",
+      "meta": {
+        "lookId": "look_ink_wanderer",
+        "slug": "ink-wanderer",
+        "placeholder": true,
+        "i061Claimed": false,
+        "v026Claimed": false,
+        "personality": [
+          "quiet",
+          "principled",
+          "wandering"
+        ],
+        "playTypes": [
+          "period",
+          "crew",
+          "larp"
+        ]
+      }
+    },
+    {
+      "id": "look.orbital-engineer.front",
+      "type": "characterLookView",
+      "path": "looks/orbital-engineer/front.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 4701,
+      "sha256": "e3d64f23b2ec9836d3b9df754413c0e3cc8119fefdf12a9f05c208288f4d219a",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Orbital engineer (original 2D placeholder) front",
+      "meta": {
+        "lookId": "look_orbital_engineer",
+        "slug": "orbital-engineer",
+        "role": "front",
+        "placeholder": true,
+        "source": "originalProcedural",
+        "png": "looks/orbital-engineer/front.png",
+        "subcategory": "characterLook",
+        "tags": [
+          "placeholder",
+          "three-view",
+          "front",
+          "orbital-engineer"
+        ],
+        "i061Claimed": false,
+        "v026Claimed": false,
+        "exact3dReconstructionClaimed": false,
+        "nerfOr3dgsOpened": false
+      }
+    },
+    {
+      "id": "look.orbital-engineer.front.raster",
+      "type": "characterLookViewRaster",
+      "path": "looks/orbital-engineer/front.png",
+      "mediaType": "image/png",
+      "bytes": 2177,
+      "sha256": "319c63c528ddb0b76253ca890287c98c94f13867b6b4be3d59bbabbf01e683be",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Orbital engineer (original 2D placeholder) front raster",
+      "meta": {
+        "lookId": "look_orbital_engineer",
+        "slug": "orbital-engineer",
+        "role": "front",
+        "width": 256,
+        "height": 256
+      }
+    },
+    {
+      "id": "look.orbital-engineer.left",
+      "type": "characterLookView",
+      "path": "looks/orbital-engineer/left.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 3488,
+      "sha256": "518d4ccd24e294efda8e26b8365c99a25a1c2389d311c3438baa24cc32c6a9d5",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Orbital engineer (original 2D placeholder) left",
+      "meta": {
+        "lookId": "look_orbital_engineer",
+        "slug": "orbital-engineer",
+        "role": "left",
+        "placeholder": true,
+        "source": "originalProcedural",
+        "png": "looks/orbital-engineer/left.png",
+        "subcategory": "characterLook",
+        "tags": [
+          "placeholder",
+          "three-view",
+          "left",
+          "orbital-engineer"
+        ],
+        "i061Claimed": false,
+        "v026Claimed": false,
+        "exact3dReconstructionClaimed": false,
+        "nerfOr3dgsOpened": false
+      }
+    },
+    {
+      "id": "look.orbital-engineer.left.raster",
+      "type": "characterLookViewRaster",
+      "path": "looks/orbital-engineer/left.png",
+      "mediaType": "image/png",
+      "bytes": 1912,
+      "sha256": "609f118fd1105048d137baab71a67cbbbadf7bbc654fcfa37acdca7269c86be9",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Orbital engineer (original 2D placeholder) left raster",
+      "meta": {
+        "lookId": "look_orbital_engineer",
+        "slug": "orbital-engineer",
+        "role": "left",
+        "width": 256,
+        "height": 256
+      }
+    },
+    {
+      "id": "look.orbital-engineer.right",
+      "type": "characterLookView",
+      "path": "looks/orbital-engineer/right.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 3488,
+      "sha256": "adb4788f3b9f851681f4804abc3705e4dea296e1f204a2682d2c2edbb9f297e0",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Orbital engineer (original 2D placeholder) right",
+      "meta": {
+        "lookId": "look_orbital_engineer",
+        "slug": "orbital-engineer",
+        "role": "right",
+        "placeholder": true,
+        "source": "originalProcedural",
+        "png": "looks/orbital-engineer/right.png",
+        "subcategory": "characterLook",
+        "tags": [
+          "placeholder",
+          "three-view",
+          "right",
+          "orbital-engineer"
+        ],
+        "i061Claimed": false,
+        "v026Claimed": false,
+        "exact3dReconstructionClaimed": false,
+        "nerfOr3dgsOpened": false
+      }
+    },
+    {
+      "id": "look.orbital-engineer.right.raster",
+      "type": "characterLookViewRaster",
+      "path": "looks/orbital-engineer/right.png",
+      "mediaType": "image/png",
+      "bytes": 1924,
+      "sha256": "081d93259ab186939da9dba40d7b4e3394540c0d68fcb305418605e3f81c62c6",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Orbital engineer (original 2D placeholder) right raster",
+      "meta": {
+        "lookId": "look_orbital_engineer",
+        "slug": "orbital-engineer",
+        "role": "right",
+        "width": 256,
+        "height": 256
+      }
+    },
+    {
+      "id": "look.orbital-engineer.back",
+      "type": "characterLookView",
+      "path": "looks/orbital-engineer/back.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 4041,
+      "sha256": "4ec07c599539b60302079633b0447ccf9d7d1f895546c8ec079241105e372779",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Orbital engineer (original 2D placeholder) back",
+      "meta": {
+        "lookId": "look_orbital_engineer",
+        "slug": "orbital-engineer",
+        "role": "back",
+        "placeholder": true,
+        "source": "originalProcedural",
+        "png": "looks/orbital-engineer/back.png",
+        "subcategory": "characterLook",
+        "tags": [
+          "placeholder",
+          "three-view",
+          "back",
+          "orbital-engineer"
+        ],
+        "i061Claimed": false,
+        "v026Claimed": false,
+        "exact3dReconstructionClaimed": false,
+        "nerfOr3dgsOpened": false
+      }
+    },
+    {
+      "id": "look.orbital-engineer.back.raster",
+      "type": "characterLookViewRaster",
+      "path": "looks/orbital-engineer/back.png",
+      "mediaType": "image/png",
+      "bytes": 2112,
+      "sha256": "7b2ddea096fc3364f830e652174ef5ea2ddc5c3cfa415fc476a829d698f4df11",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Orbital engineer (original 2D placeholder) back raster",
+      "meta": {
+        "lookId": "look_orbital_engineer",
+        "slug": "orbital-engineer",
+        "role": "back",
+        "width": 256,
+        "height": 256
+      }
+    },
+    {
+      "id": "look.orbital-engineer",
+      "type": "characterLook",
+      "path": "looks/orbital-engineer/look.json",
+      "mediaType": "application/json",
+      "bytes": 1669,
+      "sha256": "39a1842b4daf2125888c49573b1659b226ac8071d9deeb575f0c1613c3476000",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Orbital engineer (original 2D placeholder)",
+      "meta": {
+        "lookId": "look_orbital_engineer",
+        "slug": "orbital-engineer",
+        "placeholder": true,
+        "i061Claimed": false,
+        "v026Claimed": false,
+        "personality": [
+          "curious",
+          "systematic",
+          "optimistic"
+        ],
+        "playTypes": [
+          "sci-fi",
+          "crew",
+          "vlog"
+        ]
+      }
+    },
+    {
+      "id": "look.campus-reporter.front",
+      "type": "characterLookView",
+      "path": "looks/campus-reporter/front.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 4733,
+      "sha256": "6cd786d5567375146ad7ad2ddd32a1ab81de0f64be65c922376c7fe01919ac86",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Campus reporter (original 2D placeholder) front",
+      "meta": {
+        "lookId": "look_campus_reporter",
+        "slug": "campus-reporter",
+        "role": "front",
+        "placeholder": true,
+        "source": "originalProcedural",
+        "png": "looks/campus-reporter/front.png",
+        "subcategory": "characterLook",
+        "tags": [
+          "placeholder",
+          "three-view",
+          "front",
+          "campus-reporter"
+        ],
+        "i061Claimed": false,
+        "v026Claimed": false,
+        "exact3dReconstructionClaimed": false,
+        "nerfOr3dgsOpened": false
+      }
+    },
+    {
+      "id": "look.campus-reporter.front.raster",
+      "type": "characterLookViewRaster",
+      "path": "looks/campus-reporter/front.png",
+      "mediaType": "image/png",
+      "bytes": 2401,
+      "sha256": "647d5873acfe8065d7a60d2f3fdf2726225e06385128c8f6f463c3845d997f54",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Campus reporter (original 2D placeholder) front raster",
+      "meta": {
+        "lookId": "look_campus_reporter",
+        "slug": "campus-reporter",
+        "role": "front",
+        "width": 256,
+        "height": 256
+      }
+    },
+    {
+      "id": "look.campus-reporter.left",
+      "type": "characterLookView",
+      "path": "looks/campus-reporter/left.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 3568,
+      "sha256": "d75b42d8e1f33c1496d293b9a94dd5eb2e28804f545980fadb63344ae4a8f77e",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Campus reporter (original 2D placeholder) left",
+      "meta": {
+        "lookId": "look_campus_reporter",
+        "slug": "campus-reporter",
+        "role": "left",
+        "placeholder": true,
+        "source": "originalProcedural",
+        "png": "looks/campus-reporter/left.png",
+        "subcategory": "characterLook",
+        "tags": [
+          "placeholder",
+          "three-view",
+          "left",
+          "campus-reporter"
+        ],
+        "i061Claimed": false,
+        "v026Claimed": false,
+        "exact3dReconstructionClaimed": false,
+        "nerfOr3dgsOpened": false
+      }
+    },
+    {
+      "id": "look.campus-reporter.left.raster",
+      "type": "characterLookViewRaster",
+      "path": "looks/campus-reporter/left.png",
+      "mediaType": "image/png",
+      "bytes": 1925,
+      "sha256": "ef1debe403dcc53b50e4d1b91f816ef7c6e4aebbdc53dfadbc45a4fe592bcbc3",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Campus reporter (original 2D placeholder) left raster",
+      "meta": {
+        "lookId": "look_campus_reporter",
+        "slug": "campus-reporter",
+        "role": "left",
+        "width": 256,
+        "height": 256
+      }
+    },
+    {
+      "id": "look.campus-reporter.right",
+      "type": "characterLookView",
+      "path": "looks/campus-reporter/right.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 3568,
+      "sha256": "2140889f2299801adacf1d32ca9cff574f81a36cd8e655dc3f6af723ac4c7c07",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Campus reporter (original 2D placeholder) right",
+      "meta": {
+        "lookId": "look_campus_reporter",
+        "slug": "campus-reporter",
+        "role": "right",
+        "placeholder": true,
+        "source": "originalProcedural",
+        "png": "looks/campus-reporter/right.png",
+        "subcategory": "characterLook",
+        "tags": [
+          "placeholder",
+          "three-view",
+          "right",
+          "campus-reporter"
+        ],
+        "i061Claimed": false,
+        "v026Claimed": false,
+        "exact3dReconstructionClaimed": false,
+        "nerfOr3dgsOpened": false
+      }
+    },
+    {
+      "id": "look.campus-reporter.right.raster",
+      "type": "characterLookViewRaster",
+      "path": "looks/campus-reporter/right.png",
+      "mediaType": "image/png",
+      "bytes": 1885,
+      "sha256": "15a36a69187ce0dbb2df47cac7ebf41afa86479db3e0030974b4f5dd0f872abb",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Campus reporter (original 2D placeholder) right raster",
+      "meta": {
+        "lookId": "look_campus_reporter",
+        "slug": "campus-reporter",
+        "role": "right",
+        "width": 256,
+        "height": 256
+      }
+    },
+    {
+      "id": "look.campus-reporter.back",
+      "type": "characterLookView",
+      "path": "looks/campus-reporter/back.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 3650,
+      "sha256": "31bbe2d4fc886356f82bb0b6ea8b700c989077bccb557c109afa0a3df86a18f4",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Campus reporter (original 2D placeholder) back",
+      "meta": {
+        "lookId": "look_campus_reporter",
+        "slug": "campus-reporter",
+        "role": "back",
+        "placeholder": true,
+        "source": "originalProcedural",
+        "png": "looks/campus-reporter/back.png",
+        "subcategory": "characterLook",
+        "tags": [
+          "placeholder",
+          "three-view",
+          "back",
+          "campus-reporter"
+        ],
+        "i061Claimed": false,
+        "v026Claimed": false,
+        "exact3dReconstructionClaimed": false,
+        "nerfOr3dgsOpened": false
+      }
+    },
+    {
+      "id": "look.campus-reporter.back.raster",
+      "type": "characterLookViewRaster",
+      "path": "looks/campus-reporter/back.png",
+      "mediaType": "image/png",
+      "bytes": 2307,
+      "sha256": "296d78fa96524563a36334a7c613a2be2bb84351452e1068dbe1d427e89be814",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Campus reporter (original 2D placeholder) back raster",
+      "meta": {
+        "lookId": "look_campus_reporter",
+        "slug": "campus-reporter",
+        "role": "back",
+        "width": 256,
+        "height": 256
+      }
+    },
+    {
+      "id": "look.campus-reporter",
+      "type": "characterLook",
+      "path": "looks/campus-reporter/look.json",
+      "mediaType": "application/json",
+      "bytes": 1655,
+      "sha256": "b0c736d7783a7323c8baf44c9b8ac13cf7f1d69cc0ad651a32de065338fa700a",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Campus reporter (original 2D placeholder)",
+      "meta": {
+        "lookId": "look_campus_reporter",
+        "slug": "campus-reporter",
+        "placeholder": true,
+        "i061Claimed": false,
+        "v026Claimed": false,
+        "personality": [
+          "eager",
+          "sharp",
+          "friendly"
+        ],
+        "playTypes": [
+          "campus",
+          "interview",
+          "vlog"
+        ]
+      }
+    },
+    {
+      "id": "look.example-traveler.expression.neutral",
+      "type": "lookExpression",
+      "path": "looks/example-traveler/expressions/neutral.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 991,
+      "sha256": "0bad110262af260421cd88db2b727ebab588b31c52e10311b29b2693a08e25e9",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Starter traveler (original placeholder) neutral",
+      "meta": {
+        "lookId": "look_example_traveler",
+        "slug": "example-traveler",
+        "expression": "neutral",
+        "placeholder": true,
+        "png": "looks/example-traveler/expressions/neutral.png",
+        "subcategory": "expression",
+        "tags": [
+          "placeholder",
+          "expression",
+          "neutral",
+          "example-traveler"
+        ],
+        "i061Claimed": false,
+        "v026Claimed": false
+      }
+    },
+    {
+      "id": "look.example-traveler.expression.neutral.raster",
+      "type": "lookExpressionRaster",
+      "path": "looks/example-traveler/expressions/neutral.png",
+      "mediaType": "image/png",
+      "bytes": 1008,
+      "sha256": "03d4d76098c926b1da38328e98bc787217e05d1180e9dd97f7c9eba70a4972b9",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Starter traveler (original placeholder) neutral raster",
+      "meta": {
+        "lookId": "look_example_traveler",
+        "slug": "example-traveler",
+        "expression": "neutral",
+        "width": 128,
+        "height": 128
+      }
+    },
+    {
+      "id": "look.example-traveler.expression.smile",
+      "type": "lookExpression",
+      "path": "looks/example-traveler/expressions/smile.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 991,
+      "sha256": "334898c2227060a5467e77d64dce86a228d7121c3efe5baf43330da6b9c02903",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Starter traveler (original placeholder) smile",
+      "meta": {
+        "lookId": "look_example_traveler",
+        "slug": "example-traveler",
+        "expression": "smile",
+        "placeholder": true,
+        "png": "looks/example-traveler/expressions/smile.png",
+        "subcategory": "expression",
+        "tags": [
+          "placeholder",
+          "expression",
+          "smile",
+          "example-traveler"
+        ],
+        "i061Claimed": false,
+        "v026Claimed": false
+      }
+    },
+    {
+      "id": "look.example-traveler.expression.smile.raster",
+      "type": "lookExpressionRaster",
+      "path": "looks/example-traveler/expressions/smile.png",
+      "mediaType": "image/png",
+      "bytes": 1051,
+      "sha256": "437dd50bff3d3e72ea29eb5b4f4d7b446d7a5645a1ddc58961dbe3a22901bde1",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Starter traveler (original placeholder) smile raster",
+      "meta": {
+        "lookId": "look_example_traveler",
+        "slug": "example-traveler",
+        "expression": "smile",
+        "width": 128,
+        "height": 128
+      }
+    },
+    {
+      "id": "look.example-traveler.expression.surprised",
+      "type": "lookExpression",
+      "path": "looks/example-traveler/expressions/surprised.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 972,
+      "sha256": "d668ab532780211f0507df302fd460f3e28a6032dbadd4ae0ac7aadaab988d3b",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Starter traveler (original placeholder) surprised",
+      "meta": {
+        "lookId": "look_example_traveler",
+        "slug": "example-traveler",
+        "expression": "surprised",
+        "placeholder": true,
+        "png": "looks/example-traveler/expressions/surprised.png",
+        "subcategory": "expression",
+        "tags": [
+          "placeholder",
+          "expression",
+          "surprised",
+          "example-traveler"
+        ],
+        "i061Claimed": false,
+        "v026Claimed": false
+      }
+    },
+    {
+      "id": "look.example-traveler.expression.surprised.raster",
+      "type": "lookExpressionRaster",
+      "path": "looks/example-traveler/expressions/surprised.png",
+      "mediaType": "image/png",
+      "bytes": 1073,
+      "sha256": "26399f2aa908880c9aa4f0c1c7cafea5af7676fd87bcfc961d4bbb3441634d6a",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Starter traveler (original placeholder) surprised raster",
+      "meta": {
+        "lookId": "look_example_traveler",
+        "slug": "example-traveler",
+        "expression": "surprised",
+        "width": 128,
+        "height": 128
+      }
+    },
+    {
+      "id": "look.example-traveler.expression.focused",
+      "type": "lookExpression",
+      "path": "looks/example-traveler/expressions/focused.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 979,
+      "sha256": "45f885fa967007700ab8a9c58abf4aa9943fe57441e1fdc92917b7d79c882a23",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Starter traveler (original placeholder) focused",
+      "meta": {
+        "lookId": "look_example_traveler",
+        "slug": "example-traveler",
+        "expression": "focused",
+        "placeholder": true,
+        "png": "looks/example-traveler/expressions/focused.png",
+        "subcategory": "expression",
+        "tags": [
+          "placeholder",
+          "expression",
+          "focused",
+          "example-traveler"
+        ],
+        "i061Claimed": false,
+        "v026Claimed": false
+      }
+    },
+    {
+      "id": "look.example-traveler.expression.focused.raster",
+      "type": "lookExpressionRaster",
+      "path": "looks/example-traveler/expressions/focused.png",
+      "mediaType": "image/png",
+      "bytes": 987,
+      "sha256": "ab877de4f3d5284e3d8f0f69ff14d4859ad488db263257a0c7caeb65930e8640",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Starter traveler (original placeholder) focused raster",
+      "meta": {
+        "lookId": "look_example_traveler",
+        "slug": "example-traveler",
+        "expression": "focused",
+        "width": 128,
+        "height": 128
+      }
+    },
+    {
+      "id": "look.mystery-detective.expression.neutral",
+      "type": "lookExpression",
+      "path": "looks/mystery-detective/expressions/neutral.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 2130,
+      "sha256": "a7373b64606593ee1325fbc9088b1d481a32c2980aa9aea39b80ac1dc17d20d5",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Mystery detective (original 2D placeholder) neutral",
+      "meta": {
+        "lookId": "look_mystery_detective",
+        "slug": "mystery-detective",
+        "expression": "neutral",
+        "placeholder": true,
+        "png": "looks/mystery-detective/expressions/neutral.png",
+        "subcategory": "expression",
+        "tags": [
+          "placeholder",
+          "expression",
+          "neutral",
+          "mystery-detective"
+        ],
+        "i061Claimed": false,
+        "v026Claimed": false
+      }
+    },
+    {
+      "id": "look.mystery-detective.expression.neutral.raster",
+      "type": "lookExpressionRaster",
+      "path": "looks/mystery-detective/expressions/neutral.png",
+      "mediaType": "image/png",
+      "bytes": 1209,
+      "sha256": "a97a3d55d04f3c64d1dfd9438052cac7ab629cc8d48be964921e2fc6b5856d4b",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Mystery detective (original 2D placeholder) neutral raster",
+      "meta": {
+        "lookId": "look_mystery_detective",
+        "slug": "mystery-detective",
+        "expression": "neutral",
+        "width": 128,
+        "height": 128
+      }
+    },
+    {
+      "id": "look.mystery-detective.expression.smile",
+      "type": "lookExpression",
+      "path": "looks/mystery-detective/expressions/smile.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 2130,
+      "sha256": "a13418164589e479f266782089bc1ca170a0ec464a115bcd58f016da6f16887f",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Mystery detective (original 2D placeholder) smile",
+      "meta": {
+        "lookId": "look_mystery_detective",
+        "slug": "mystery-detective",
+        "expression": "smile",
+        "placeholder": true,
+        "png": "looks/mystery-detective/expressions/smile.png",
+        "subcategory": "expression",
+        "tags": [
+          "placeholder",
+          "expression",
+          "smile",
+          "mystery-detective"
+        ],
+        "i061Claimed": false,
+        "v026Claimed": false
+      }
+    },
+    {
+      "id": "look.mystery-detective.expression.smile.raster",
+      "type": "lookExpressionRaster",
+      "path": "looks/mystery-detective/expressions/smile.png",
+      "mediaType": "image/png",
+      "bytes": 1243,
+      "sha256": "392be7794d7b7a7b0ba28d507414d180320caeaba1f3d6327e5f1155fe5b7aaf",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Mystery detective (original 2D placeholder) smile raster",
+      "meta": {
+        "lookId": "look_mystery_detective",
+        "slug": "mystery-detective",
+        "expression": "smile",
+        "width": 128,
+        "height": 128
+      }
+    },
+    {
+      "id": "look.mystery-detective.expression.surprised",
+      "type": "lookExpression",
+      "path": "looks/mystery-detective/expressions/surprised.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 2111,
+      "sha256": "5cc3bcae5aaa16442ce61e7ef327aca6d7888535a57de68bd657f0b25a4a4aac",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Mystery detective (original 2D placeholder) surprised",
+      "meta": {
+        "lookId": "look_mystery_detective",
+        "slug": "mystery-detective",
+        "expression": "surprised",
+        "placeholder": true,
+        "png": "looks/mystery-detective/expressions/surprised.png",
+        "subcategory": "expression",
+        "tags": [
+          "placeholder",
+          "expression",
+          "surprised",
+          "mystery-detective"
+        ],
+        "i061Claimed": false,
+        "v026Claimed": false
+      }
+    },
+    {
+      "id": "look.mystery-detective.expression.surprised.raster",
+      "type": "lookExpressionRaster",
+      "path": "looks/mystery-detective/expressions/surprised.png",
+      "mediaType": "image/png",
+      "bytes": 1269,
+      "sha256": "346a603dcb78459b9f1068b9abca5a5eb7635ee8b0e7617345989f22b08adb1b",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Mystery detective (original 2D placeholder) surprised raster",
+      "meta": {
+        "lookId": "look_mystery_detective",
+        "slug": "mystery-detective",
+        "expression": "surprised",
+        "width": 128,
+        "height": 128
+      }
+    },
+    {
+      "id": "look.mystery-detective.expression.focused",
+      "type": "lookExpression",
+      "path": "looks/mystery-detective/expressions/focused.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 2118,
+      "sha256": "506937c6e0353121f854fc74d55877ddb36325eb8dc9372cf493910ff9445681",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Mystery detective (original 2D placeholder) focused",
+      "meta": {
+        "lookId": "look_mystery_detective",
+        "slug": "mystery-detective",
+        "expression": "focused",
+        "placeholder": true,
+        "png": "looks/mystery-detective/expressions/focused.png",
+        "subcategory": "expression",
+        "tags": [
+          "placeholder",
+          "expression",
+          "focused",
+          "mystery-detective"
+        ],
+        "i061Claimed": false,
+        "v026Claimed": false
+      }
+    },
+    {
+      "id": "look.mystery-detective.expression.focused.raster",
+      "type": "lookExpressionRaster",
+      "path": "looks/mystery-detective/expressions/focused.png",
+      "mediaType": "image/png",
+      "bytes": 1190,
+      "sha256": "b4c1e6127c71460962106d6f72fe3728847dae7e5271da6f38c4fce12ca611c7",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Mystery detective (original 2D placeholder) focused raster",
+      "meta": {
+        "lookId": "look_mystery_detective",
+        "slug": "mystery-detective",
+        "expression": "focused",
+        "width": 128,
+        "height": 128
+      }
+    },
+    {
+      "id": "look.urban-director.expression.neutral",
+      "type": "lookExpression",
+      "path": "looks/urban-director/expressions/neutral.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 2033,
+      "sha256": "adcdd9a02770cf92a769addae8b7dd42d3f1e552aa164c710907a66544407ce6",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Urban director (original 2D placeholder) neutral",
+      "meta": {
+        "lookId": "look_urban_director",
+        "slug": "urban-director",
+        "expression": "neutral",
+        "placeholder": true,
+        "png": "looks/urban-director/expressions/neutral.png",
+        "subcategory": "expression",
+        "tags": [
+          "placeholder",
+          "expression",
+          "neutral",
+          "urban-director"
+        ],
+        "i061Claimed": false,
+        "v026Claimed": false
+      }
+    },
+    {
+      "id": "look.urban-director.expression.neutral.raster",
+      "type": "lookExpressionRaster",
+      "path": "looks/urban-director/expressions/neutral.png",
+      "mediaType": "image/png",
+      "bytes": 1189,
+      "sha256": "6d2304cae7a71dcf45c3031d07b98cd9ac170134696a69f974ab3d47da57ff21",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Urban director (original 2D placeholder) neutral raster",
+      "meta": {
+        "lookId": "look_urban_director",
+        "slug": "urban-director",
+        "expression": "neutral",
+        "width": 128,
+        "height": 128
+      }
+    },
+    {
+      "id": "look.urban-director.expression.smile",
+      "type": "lookExpression",
+      "path": "looks/urban-director/expressions/smile.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 2033,
+      "sha256": "ad727d2b3dee09ee4ede7f5a3b4f94901536ed68094e28c661800ce9a3537fe1",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Urban director (original 2D placeholder) smile",
+      "meta": {
+        "lookId": "look_urban_director",
+        "slug": "urban-director",
+        "expression": "smile",
+        "placeholder": true,
+        "png": "looks/urban-director/expressions/smile.png",
+        "subcategory": "expression",
+        "tags": [
+          "placeholder",
+          "expression",
+          "smile",
+          "urban-director"
+        ],
+        "i061Claimed": false,
+        "v026Claimed": false
+      }
+    },
+    {
+      "id": "look.urban-director.expression.smile.raster",
+      "type": "lookExpressionRaster",
+      "path": "looks/urban-director/expressions/smile.png",
+      "mediaType": "image/png",
+      "bytes": 1219,
+      "sha256": "5f4b237ba7a3f2dfd6e3f9fa54da3fedd326fb0cfa0b6ab487f5b09a6ba3e335",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Urban director (original 2D placeholder) smile raster",
+      "meta": {
+        "lookId": "look_urban_director",
+        "slug": "urban-director",
+        "expression": "smile",
+        "width": 128,
+        "height": 128
+      }
+    },
+    {
+      "id": "look.urban-director.expression.surprised",
+      "type": "lookExpression",
+      "path": "looks/urban-director/expressions/surprised.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 2014,
+      "sha256": "0291ddc2ea84268d0d8ef52aa0fce590499b7bd2ca02b89330e86a9751ed4687",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Urban director (original 2D placeholder) surprised",
+      "meta": {
+        "lookId": "look_urban_director",
+        "slug": "urban-director",
+        "expression": "surprised",
+        "placeholder": true,
+        "png": "looks/urban-director/expressions/surprised.png",
+        "subcategory": "expression",
+        "tags": [
+          "placeholder",
+          "expression",
+          "surprised",
+          "urban-director"
+        ],
+        "i061Claimed": false,
+        "v026Claimed": false
+      }
+    },
+    {
+      "id": "look.urban-director.expression.surprised.raster",
+      "type": "lookExpressionRaster",
+      "path": "looks/urban-director/expressions/surprised.png",
+      "mediaType": "image/png",
+      "bytes": 1225,
+      "sha256": "8382c7854fa8057af395b2980e3952f50485657b8323749c674c46826404916a",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Urban director (original 2D placeholder) surprised raster",
+      "meta": {
+        "lookId": "look_urban_director",
+        "slug": "urban-director",
+        "expression": "surprised",
+        "width": 128,
+        "height": 128
+      }
+    },
+    {
+      "id": "look.urban-director.expression.focused",
+      "type": "lookExpression",
+      "path": "looks/urban-director/expressions/focused.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 2021,
+      "sha256": "6e7fb9263638aef5a62bd550afa12feb48b944a49c2d35221db69679d4e5060e",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Urban director (original 2D placeholder) focused",
+      "meta": {
+        "lookId": "look_urban_director",
+        "slug": "urban-director",
+        "expression": "focused",
+        "placeholder": true,
+        "png": "looks/urban-director/expressions/focused.png",
+        "subcategory": "expression",
+        "tags": [
+          "placeholder",
+          "expression",
+          "focused",
+          "urban-director"
+        ],
+        "i061Claimed": false,
+        "v026Claimed": false
+      }
+    },
+    {
+      "id": "look.urban-director.expression.focused.raster",
+      "type": "lookExpressionRaster",
+      "path": "looks/urban-director/expressions/focused.png",
+      "mediaType": "image/png",
+      "bytes": 1202,
+      "sha256": "032143a1f04aabe260f0e735ca70911d768047a6580855af0b9dd00980263d86",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Urban director (original 2D placeholder) focused raster",
+      "meta": {
+        "lookId": "look_urban_director",
+        "slug": "urban-director",
+        "expression": "focused",
+        "width": 128,
+        "height": 128
+      }
+    },
+    {
+      "id": "look.ink-wanderer.expression.neutral",
+      "type": "lookExpression",
+      "path": "looks/ink-wanderer/expressions/neutral.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 2274,
+      "sha256": "b0bef622b1ed1260d94caf0445833a3a01377a28cf60b0773ba01965d648ac1f",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Ink wanderer (original 2D placeholder) neutral",
+      "meta": {
+        "lookId": "look_ink_wanderer",
+        "slug": "ink-wanderer",
+        "expression": "neutral",
+        "placeholder": true,
+        "png": "looks/ink-wanderer/expressions/neutral.png",
+        "subcategory": "expression",
+        "tags": [
+          "placeholder",
+          "expression",
+          "neutral",
+          "ink-wanderer"
+        ],
+        "i061Claimed": false,
+        "v026Claimed": false
+      }
+    },
+    {
+      "id": "look.ink-wanderer.expression.neutral.raster",
+      "type": "lookExpressionRaster",
+      "path": "looks/ink-wanderer/expressions/neutral.png",
+      "mediaType": "image/png",
+      "bytes": 1351,
+      "sha256": "4770e635df6cdf533992aa6580ead1cd78308f3a400d058b33cd28e01ae26441",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Ink wanderer (original 2D placeholder) neutral raster",
+      "meta": {
+        "lookId": "look_ink_wanderer",
+        "slug": "ink-wanderer",
+        "expression": "neutral",
+        "width": 128,
+        "height": 128
+      }
+    },
+    {
+      "id": "look.ink-wanderer.expression.smile",
+      "type": "lookExpression",
+      "path": "looks/ink-wanderer/expressions/smile.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 2274,
+      "sha256": "fcf43185f18adb4623fe6c6a0e61489b117f61494a873f770af6ee916a27ef68",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Ink wanderer (original 2D placeholder) smile",
+      "meta": {
+        "lookId": "look_ink_wanderer",
+        "slug": "ink-wanderer",
+        "expression": "smile",
+        "placeholder": true,
+        "png": "looks/ink-wanderer/expressions/smile.png",
+        "subcategory": "expression",
+        "tags": [
+          "placeholder",
+          "expression",
+          "smile",
+          "ink-wanderer"
+        ],
+        "i061Claimed": false,
+        "v026Claimed": false
+      }
+    },
+    {
+      "id": "look.ink-wanderer.expression.smile.raster",
+      "type": "lookExpressionRaster",
+      "path": "looks/ink-wanderer/expressions/smile.png",
+      "mediaType": "image/png",
+      "bytes": 1372,
+      "sha256": "fc517fbbe06fb648eeeb69315aece88f4306c9530869b2fb59e7aa230820efc0",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Ink wanderer (original 2D placeholder) smile raster",
+      "meta": {
+        "lookId": "look_ink_wanderer",
+        "slug": "ink-wanderer",
+        "expression": "smile",
+        "width": 128,
+        "height": 128
+      }
+    },
+    {
+      "id": "look.ink-wanderer.expression.surprised",
+      "type": "lookExpression",
+      "path": "looks/ink-wanderer/expressions/surprised.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 2255,
+      "sha256": "9675f0970f500304fc8c9668354bec108ca353a6d5457095c3919996cdaa38bc",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Ink wanderer (original 2D placeholder) surprised",
+      "meta": {
+        "lookId": "look_ink_wanderer",
+        "slug": "ink-wanderer",
+        "expression": "surprised",
+        "placeholder": true,
+        "png": "looks/ink-wanderer/expressions/surprised.png",
+        "subcategory": "expression",
+        "tags": [
+          "placeholder",
+          "expression",
+          "surprised",
+          "ink-wanderer"
+        ],
+        "i061Claimed": false,
+        "v026Claimed": false
+      }
+    },
+    {
+      "id": "look.ink-wanderer.expression.surprised.raster",
+      "type": "lookExpressionRaster",
+      "path": "looks/ink-wanderer/expressions/surprised.png",
+      "mediaType": "image/png",
+      "bytes": 1396,
+      "sha256": "f61e481ca59d83836a56816d9eeaf8e9994692bc7da7e4937d2ffbadbe73ac06",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Ink wanderer (original 2D placeholder) surprised raster",
+      "meta": {
+        "lookId": "look_ink_wanderer",
+        "slug": "ink-wanderer",
+        "expression": "surprised",
+        "width": 128,
+        "height": 128
+      }
+    },
+    {
+      "id": "look.ink-wanderer.expression.focused",
+      "type": "lookExpression",
+      "path": "looks/ink-wanderer/expressions/focused.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 2262,
+      "sha256": "81ce9dc6846256a3cff31ad5f477e05751c8e21e8b40ad0d4aec57ad17bf327c",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Ink wanderer (original 2D placeholder) focused",
+      "meta": {
+        "lookId": "look_ink_wanderer",
+        "slug": "ink-wanderer",
+        "expression": "focused",
+        "placeholder": true,
+        "png": "looks/ink-wanderer/expressions/focused.png",
+        "subcategory": "expression",
+        "tags": [
+          "placeholder",
+          "expression",
+          "focused",
+          "ink-wanderer"
+        ],
+        "i061Claimed": false,
+        "v026Claimed": false
+      }
+    },
+    {
+      "id": "look.ink-wanderer.expression.focused.raster",
+      "type": "lookExpressionRaster",
+      "path": "looks/ink-wanderer/expressions/focused.png",
+      "mediaType": "image/png",
+      "bytes": 1357,
+      "sha256": "ad8dec706f3963dc1e2dd94a76ded5076ddf0dd15b9413ca4b913f58dcc9c675",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Ink wanderer (original 2D placeholder) focused raster",
+      "meta": {
+        "lookId": "look_ink_wanderer",
+        "slug": "ink-wanderer",
+        "expression": "focused",
+        "width": 128,
+        "height": 128
+      }
+    },
+    {
+      "id": "look.orbital-engineer.expression.neutral",
+      "type": "lookExpression",
+      "path": "looks/orbital-engineer/expressions/neutral.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 1807,
+      "sha256": "badd403a4ace29df82dffae366c5e336021f6e335d6766b7ef1e272a3a5b13fc",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Orbital engineer (original 2D placeholder) neutral",
+      "meta": {
+        "lookId": "look_orbital_engineer",
+        "slug": "orbital-engineer",
+        "expression": "neutral",
+        "placeholder": true,
+        "png": "looks/orbital-engineer/expressions/neutral.png",
+        "subcategory": "expression",
+        "tags": [
+          "placeholder",
+          "expression",
+          "neutral",
+          "orbital-engineer"
+        ],
+        "i061Claimed": false,
+        "v026Claimed": false
+      }
+    },
+    {
+      "id": "look.orbital-engineer.expression.neutral.raster",
+      "type": "lookExpressionRaster",
+      "path": "looks/orbital-engineer/expressions/neutral.png",
+      "mediaType": "image/png",
+      "bytes": 1094,
+      "sha256": "87320a005eabc1ead0b398cf17a39dbc7da9044058173bded48e9c6267b32799",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Orbital engineer (original 2D placeholder) neutral raster",
+      "meta": {
+        "lookId": "look_orbital_engineer",
+        "slug": "orbital-engineer",
+        "expression": "neutral",
+        "width": 128,
+        "height": 128
+      }
+    },
+    {
+      "id": "look.orbital-engineer.expression.smile",
+      "type": "lookExpression",
+      "path": "looks/orbital-engineer/expressions/smile.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 1807,
+      "sha256": "7fd5d6ce626ffce6505de8c789506f76997f420c0d975418aa7e2271cc9e447c",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Orbital engineer (original 2D placeholder) smile",
+      "meta": {
+        "lookId": "look_orbital_engineer",
+        "slug": "orbital-engineer",
+        "expression": "smile",
+        "placeholder": true,
+        "png": "looks/orbital-engineer/expressions/smile.png",
+        "subcategory": "expression",
+        "tags": [
+          "placeholder",
+          "expression",
+          "smile",
+          "orbital-engineer"
+        ],
+        "i061Claimed": false,
+        "v026Claimed": false
+      }
+    },
+    {
+      "id": "look.orbital-engineer.expression.smile.raster",
+      "type": "lookExpressionRaster",
+      "path": "looks/orbital-engineer/expressions/smile.png",
+      "mediaType": "image/png",
+      "bytes": 1127,
+      "sha256": "3cf9fa5ac68c25532eedb7c334e837ce4bb105ab396bb81f389cc1f459572891",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Orbital engineer (original 2D placeholder) smile raster",
+      "meta": {
+        "lookId": "look_orbital_engineer",
+        "slug": "orbital-engineer",
+        "expression": "smile",
+        "width": 128,
+        "height": 128
+      }
+    },
+    {
+      "id": "look.orbital-engineer.expression.surprised",
+      "type": "lookExpression",
+      "path": "looks/orbital-engineer/expressions/surprised.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 1788,
+      "sha256": "e07f12a3bf6e3451d8f18e2c15a025ab133ec82137600eda6c30aa7606ab3876",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Orbital engineer (original 2D placeholder) surprised",
+      "meta": {
+        "lookId": "look_orbital_engineer",
+        "slug": "orbital-engineer",
+        "expression": "surprised",
+        "placeholder": true,
+        "png": "looks/orbital-engineer/expressions/surprised.png",
+        "subcategory": "expression",
+        "tags": [
+          "placeholder",
+          "expression",
+          "surprised",
+          "orbital-engineer"
+        ],
+        "i061Claimed": false,
+        "v026Claimed": false
+      }
+    },
+    {
+      "id": "look.orbital-engineer.expression.surprised.raster",
+      "type": "lookExpressionRaster",
+      "path": "looks/orbital-engineer/expressions/surprised.png",
+      "mediaType": "image/png",
+      "bytes": 1131,
+      "sha256": "a955b91d224ddb36e7ea4c135826e2763bfe6eb424961b1637072c349c0c7b05",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Orbital engineer (original 2D placeholder) surprised raster",
+      "meta": {
+        "lookId": "look_orbital_engineer",
+        "slug": "orbital-engineer",
+        "expression": "surprised",
+        "width": 128,
+        "height": 128
+      }
+    },
+    {
+      "id": "look.orbital-engineer.expression.focused",
+      "type": "lookExpression",
+      "path": "looks/orbital-engineer/expressions/focused.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 1795,
+      "sha256": "5721eb31ac890273e8eec17d64d19ff3c9bc5b54416a2feb105c769e4ea4ca15",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Orbital engineer (original 2D placeholder) focused",
+      "meta": {
+        "lookId": "look_orbital_engineer",
+        "slug": "orbital-engineer",
+        "expression": "focused",
+        "placeholder": true,
+        "png": "looks/orbital-engineer/expressions/focused.png",
+        "subcategory": "expression",
+        "tags": [
+          "placeholder",
+          "expression",
+          "focused",
+          "orbital-engineer"
+        ],
+        "i061Claimed": false,
+        "v026Claimed": false
+      }
+    },
+    {
+      "id": "look.orbital-engineer.expression.focused.raster",
+      "type": "lookExpressionRaster",
+      "path": "looks/orbital-engineer/expressions/focused.png",
+      "mediaType": "image/png",
+      "bytes": 1092,
+      "sha256": "51924c9913a4547cd9485469569f3a58a3396409c51805ff5e947dbf450fabfb",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Orbital engineer (original 2D placeholder) focused raster",
+      "meta": {
+        "lookId": "look_orbital_engineer",
+        "slug": "orbital-engineer",
+        "expression": "focused",
+        "width": 128,
+        "height": 128
+      }
+    },
+    {
+      "id": "look.campus-reporter.expression.neutral",
+      "type": "lookExpression",
+      "path": "looks/campus-reporter/expressions/neutral.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 2401,
+      "sha256": "6c8758a198d956c3d98ba41112826fa8c7b2d6131c686b83cb6afbaf58782103",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Campus reporter (original 2D placeholder) neutral",
+      "meta": {
+        "lookId": "look_campus_reporter",
+        "slug": "campus-reporter",
+        "expression": "neutral",
+        "placeholder": true,
+        "png": "looks/campus-reporter/expressions/neutral.png",
+        "subcategory": "expression",
+        "tags": [
+          "placeholder",
+          "expression",
+          "neutral",
+          "campus-reporter"
+        ],
+        "i061Claimed": false,
+        "v026Claimed": false
+      }
+    },
+    {
+      "id": "look.campus-reporter.expression.neutral.raster",
+      "type": "lookExpressionRaster",
+      "path": "looks/campus-reporter/expressions/neutral.png",
+      "mediaType": "image/png",
+      "bytes": 1269,
+      "sha256": "43bd8f3722c48441e8ef35d96d94ad78065c31c34d8bd4895620ddfea2557ec1",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Campus reporter (original 2D placeholder) neutral raster",
+      "meta": {
+        "lookId": "look_campus_reporter",
+        "slug": "campus-reporter",
+        "expression": "neutral",
+        "width": 128,
+        "height": 128
+      }
+    },
+    {
+      "id": "look.campus-reporter.expression.smile",
+      "type": "lookExpression",
+      "path": "looks/campus-reporter/expressions/smile.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 2401,
+      "sha256": "b934fb8f4ce2ad3cffc2f44267f69b35d221850b9c2542582c9825517b17db44",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Campus reporter (original 2D placeholder) smile",
+      "meta": {
+        "lookId": "look_campus_reporter",
+        "slug": "campus-reporter",
+        "expression": "smile",
+        "placeholder": true,
+        "png": "looks/campus-reporter/expressions/smile.png",
+        "subcategory": "expression",
+        "tags": [
+          "placeholder",
+          "expression",
+          "smile",
+          "campus-reporter"
+        ],
+        "i061Claimed": false,
+        "v026Claimed": false
+      }
+    },
+    {
+      "id": "look.campus-reporter.expression.smile.raster",
+      "type": "lookExpressionRaster",
+      "path": "looks/campus-reporter/expressions/smile.png",
+      "mediaType": "image/png",
+      "bytes": 1308,
+      "sha256": "253aad0c31d1ff19953101ea0c333e43cc691f01efde39e6d317a9ef486db262",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Campus reporter (original 2D placeholder) smile raster",
+      "meta": {
+        "lookId": "look_campus_reporter",
+        "slug": "campus-reporter",
+        "expression": "smile",
+        "width": 128,
+        "height": 128
+      }
+    },
+    {
+      "id": "look.campus-reporter.expression.surprised",
+      "type": "lookExpression",
+      "path": "looks/campus-reporter/expressions/surprised.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 2382,
+      "sha256": "bac85f53d4ee28b90e55f50ed5ebd792efadd2d5ce38a54dc762b8c512988d77",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Campus reporter (original 2D placeholder) surprised",
+      "meta": {
+        "lookId": "look_campus_reporter",
+        "slug": "campus-reporter",
+        "expression": "surprised",
+        "placeholder": true,
+        "png": "looks/campus-reporter/expressions/surprised.png",
+        "subcategory": "expression",
+        "tags": [
+          "placeholder",
+          "expression",
+          "surprised",
+          "campus-reporter"
+        ],
+        "i061Claimed": false,
+        "v026Claimed": false
+      }
+    },
+    {
+      "id": "look.campus-reporter.expression.surprised.raster",
+      "type": "lookExpressionRaster",
+      "path": "looks/campus-reporter/expressions/surprised.png",
+      "mediaType": "image/png",
+      "bytes": 1308,
+      "sha256": "7f3f8e10ff3713708a8d33d194793fa9f9ff1825a1490e19ffa164804490cedd",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Campus reporter (original 2D placeholder) surprised raster",
+      "meta": {
+        "lookId": "look_campus_reporter",
+        "slug": "campus-reporter",
+        "expression": "surprised",
+        "width": 128,
+        "height": 128
+      }
+    },
+    {
+      "id": "look.campus-reporter.expression.focused",
+      "type": "lookExpression",
+      "path": "looks/campus-reporter/expressions/focused.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 2389,
+      "sha256": "1df95d22562ab6fe6101c2cf177a825580dabdcdea3800d7e544ac97c52d645a",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Campus reporter (original 2D placeholder) focused",
+      "meta": {
+        "lookId": "look_campus_reporter",
+        "slug": "campus-reporter",
+        "expression": "focused",
+        "placeholder": true,
+        "png": "looks/campus-reporter/expressions/focused.png",
+        "subcategory": "expression",
+        "tags": [
+          "placeholder",
+          "expression",
+          "focused",
+          "campus-reporter"
+        ],
+        "i061Claimed": false,
+        "v026Claimed": false
+      }
+    },
+    {
+      "id": "look.campus-reporter.expression.focused.raster",
+      "type": "lookExpressionRaster",
+      "path": "looks/campus-reporter/expressions/focused.png",
+      "mediaType": "image/png",
+      "bytes": 1284,
+      "sha256": "cc7171e870643b8c8889ee5b10542d08bc3fafeb5d08544446aeabdb062933c0",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Campus reporter (original 2D placeholder) focused raster",
+      "meta": {
+        "lookId": "look_campus_reporter",
+        "slug": "campus-reporter",
+        "expression": "focused",
+        "width": 128,
+        "height": 128
+      }
+    },
+    {
+      "id": "pack.looks.catalog-v1",
+      "type": "lookCatalog",
+      "path": "looks/catalog.json",
+      "mediaType": "application/json",
+      "bytes": 19778,
+      "sha256": "17c0a8870b20be242bec20f19a30c54c44275902ac3a4de30315c01aa3d6c7b4",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Original 2D character look catalog",
+      "meta": {
+        "lookCount": 6,
+        "placeholder": true,
+        "i061Claimed": false,
+        "v026Claimed": false,
+        "nerfOr3dgsOpened": false
+      }
+    },
+    {
       "id": "play-cover.crew-call-sheet",
       "type": "playCover",
       "path": "play-covers/crew.svg",
@@ -10085,6 +12755,1378 @@
         "parent": "app.nav-categories",
         "subcategory": "navMark"
       }
+    },
+    {
+      "id": "play-scene.vintage-study",
+      "type": "playScene",
+      "path": "scenes/vintage-study.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 4736,
+      "sha256": "216a4d66545308191ed8009d4ce64a05b1c51e0074a097c9525349e6a5d51a1a",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Vintage study clue room",
+      "meta": {
+        "png": "scenes/vintage-study.png",
+        "subcategory": "mysteryInterior",
+        "tags": [
+          "study",
+          "clue",
+          "warm",
+          "interior"
+        ],
+        "width": 640,
+        "height": 360
+      }
+    },
+    {
+      "id": "play-scene.vintage-study.raster",
+      "type": "playSceneRaster",
+      "path": "scenes/vintage-study.png",
+      "mediaType": "image/png",
+      "bytes": 16628,
+      "sha256": "e591a946055819a99d11420d297fe4c280284b022175d51d53809c3da136aae5",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Vintage study clue room raster",
+      "meta": {
+        "parent": "play-scene.vintage-study",
+        "width": 640,
+        "height": 360,
+        "subcategory": "mysteryInterior"
+      }
+    },
+    {
+      "id": "play-scene.neon-rain-street",
+      "type": "playScene",
+      "path": "scenes/neon-rain-street.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 4485,
+      "sha256": "1329270499585dc94eabe6cab65d8e0c8b5d8c95d9390fec9f6f78bdbc2af64f",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Neon rain street corner",
+      "meta": {
+        "png": "scenes/neon-rain-street.png",
+        "subcategory": "nightExterior",
+        "tags": [
+          "neon",
+          "rain",
+          "street",
+          "night"
+        ],
+        "width": 640,
+        "height": 360
+      }
+    },
+    {
+      "id": "play-scene.neon-rain-street.raster",
+      "type": "playSceneRaster",
+      "path": "scenes/neon-rain-street.png",
+      "mediaType": "image/png",
+      "bytes": 41872,
+      "sha256": "c346e120f31bfcb53ac50e9217d63990c33ecb203468938ee4456daea1ffa37f",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Neon rain street corner raster",
+      "meta": {
+        "parent": "play-scene.neon-rain-street",
+        "width": 640,
+        "height": 360,
+        "subcategory": "nightExterior"
+      }
+    },
+    {
+      "id": "play-scene.theater-stage",
+      "type": "playScene",
+      "path": "scenes/theater-stage.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 1194,
+      "sha256": "32142dbde7c8fa486dad9ccc8f61a662cfe6ca06b29b47b1b7e608d26de2518c",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Theater stage curtains",
+      "meta": {
+        "png": "scenes/theater-stage.png",
+        "subcategory": "performance",
+        "tags": [
+          "stage",
+          "curtain",
+          "spotlight"
+        ],
+        "width": 640,
+        "height": 360
+      }
+    },
+    {
+      "id": "play-scene.theater-stage.raster",
+      "type": "playSceneRaster",
+      "path": "scenes/theater-stage.png",
+      "mediaType": "image/png",
+      "bytes": 19548,
+      "sha256": "88e8558c3638de44ef193d578356c7a71003c2122cfcddf2a20c858b24f4b6d9",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Theater stage curtains raster",
+      "meta": {
+        "parent": "play-scene.theater-stage",
+        "width": 640,
+        "height": 360,
+        "subcategory": "performance"
+      }
+    },
+    {
+      "id": "play-scene.sunset-deck",
+      "type": "playScene",
+      "path": "scenes/sunset-deck.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 2311,
+      "sha256": "b9f5fdf4877abf01bd584f174e6c9a828297b5d3853f1999d1f9cc3214254c2d",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Sunset sea deck",
+      "meta": {
+        "png": "scenes/sunset-deck.png",
+        "subcategory": "exteriorHorizon",
+        "tags": [
+          "sunset",
+          "deck",
+          "sea"
+        ],
+        "width": 640,
+        "height": 360
+      }
+    },
+    {
+      "id": "play-scene.sunset-deck.raster",
+      "type": "playSceneRaster",
+      "path": "scenes/sunset-deck.png",
+      "mediaType": "image/png",
+      "bytes": 3218,
+      "sha256": "7edfaa7145ef5f321b039d5a51011b026fd5b322201fb40d22e73b6f0a3f3580",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Sunset sea deck raster",
+      "meta": {
+        "parent": "play-scene.sunset-deck",
+        "width": 640,
+        "height": 360,
+        "subcategory": "exteriorHorizon"
+      }
+    },
+    {
+      "id": "play-scene.photo-studio",
+      "type": "playScene",
+      "path": "scenes/photo-studio.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 690,
+      "sha256": "26c4618be75b28c878f30a134a8a0f02a0763c2a6d48cd0a0ce019863c71d255",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Minimal photo studio",
+      "meta": {
+        "png": "scenes/photo-studio.png",
+        "subcategory": "production",
+        "tags": [
+          "studio",
+          "cyclorama",
+          "softbox"
+        ],
+        "width": 640,
+        "height": 360
+      }
+    },
+    {
+      "id": "play-scene.photo-studio.raster",
+      "type": "playSceneRaster",
+      "path": "scenes/photo-studio.png",
+      "mediaType": "image/png",
+      "bytes": 17436,
+      "sha256": "11122c9a3efdd0d2ffb79e527ba101f5c8fa8388ca3153e0fe17e4b40dc103cb",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Minimal photo studio raster",
+      "meta": {
+        "parent": "play-scene.photo-studio",
+        "width": 640,
+        "height": 360,
+        "subcategory": "production"
+      }
+    },
+    {
+      "id": "play-scene.ancient-teahouse",
+      "type": "playScene",
+      "path": "scenes/ancient-teahouse.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 1850,
+      "sha256": "879121cfd0c497c5f5f69119407559a2dbbcb05b52bc682ad9f3b6e4cad4f0ec",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Old-city teahouse",
+      "meta": {
+        "png": "scenes/ancient-teahouse.png",
+        "subcategory": "periodInterior",
+        "tags": [
+          "teahouse",
+          "lantern",
+          "lattice"
+        ],
+        "width": 640,
+        "height": 360
+      }
+    },
+    {
+      "id": "play-scene.ancient-teahouse.raster",
+      "type": "playSceneRaster",
+      "path": "scenes/ancient-teahouse.png",
+      "mediaType": "image/png",
+      "bytes": 20808,
+      "sha256": "b59d254fced061d615969923c2a42e67ee8f108c065258795fd70ad1704f9600",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Old-city teahouse raster",
+      "meta": {
+        "parent": "play-scene.ancient-teahouse",
+        "width": 640,
+        "height": 360,
+        "subcategory": "periodInterior"
+      }
+    },
+    {
+      "id": "play-scene.sci-fi-lab",
+      "type": "playScene",
+      "path": "scenes/sci-fi-lab.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 1992,
+      "sha256": "7d707c584a8b856c68c66814b424205d0b6a89d30514b86500aad27cf1e432b6",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Sci-fi lab console",
+      "meta": {
+        "png": "scenes/sci-fi-lab.png",
+        "subcategory": "sciFiInterior",
+        "tags": [
+          "lab",
+          "console",
+          "cool"
+        ],
+        "width": 640,
+        "height": 360
+      }
+    },
+    {
+      "id": "play-scene.sci-fi-lab.raster",
+      "type": "playSceneRaster",
+      "path": "scenes/sci-fi-lab.png",
+      "mediaType": "image/png",
+      "bytes": 33775,
+      "sha256": "d74b69b26caf2a0a5813cffd26c6803e193286d49182a2d0b180a120fdf16642",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Sci-fi lab console raster",
+      "meta": {
+        "parent": "play-scene.sci-fi-lab",
+        "width": 640,
+        "height": 360,
+        "subcategory": "sciFiInterior"
+      }
+    },
+    {
+      "id": "play-scene.forest-camp",
+      "type": "playScene",
+      "path": "scenes/forest-camp.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 3359,
+      "sha256": "c003f491387819da6ce4ad2be8643435d797dc7af174e163cc6a2782bca9a063",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Forest camp at night",
+      "meta": {
+        "png": "scenes/forest-camp.png",
+        "subcategory": "nightExterior",
+        "tags": [
+          "forest",
+          "camp",
+          "fire"
+        ],
+        "width": 640,
+        "height": 360
+      }
+    },
+    {
+      "id": "play-scene.forest-camp.raster",
+      "type": "playSceneRaster",
+      "path": "scenes/forest-camp.png",
+      "mediaType": "image/png",
+      "bytes": 16851,
+      "sha256": "33071f269105bc0aab429e2a57bc8268f7234463f58c094b8bf8c800820cbd69",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Forest camp at night raster",
+      "meta": {
+        "parent": "play-scene.forest-camp",
+        "width": 640,
+        "height": 360,
+        "subcategory": "nightExterior"
+      }
+    },
+    {
+      "id": "play-scene.train-cabin",
+      "type": "playScene",
+      "path": "scenes/train-cabin.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 2526,
+      "sha256": "27e684ece2e07119a6d161149b7e35068009bcfbc2fe784b74f1b3c74b58f895",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Vintage train cabin",
+      "meta": {
+        "png": "scenes/train-cabin.png",
+        "subcategory": "periodInterior",
+        "tags": [
+          "train",
+          "cabin",
+          "window"
+        ],
+        "width": 640,
+        "height": 360
+      }
+    },
+    {
+      "id": "play-scene.train-cabin.raster",
+      "type": "playSceneRaster",
+      "path": "scenes/train-cabin.png",
+      "mediaType": "image/png",
+      "bytes": 17000,
+      "sha256": "3183c8da64096a9c989e5a696b6ea0485bc89b7ef2834b94625822957cdd58f5",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Vintage train cabin raster",
+      "meta": {
+        "parent": "play-scene.train-cabin",
+        "width": 640,
+        "height": 360,
+        "subcategory": "periodInterior"
+      }
+    },
+    {
+      "id": "play-scene.podcast-studio",
+      "type": "playScene",
+      "path": "scenes/podcast-studio.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 4632,
+      "sha256": "1e05b6f9e8ee39be4f18b8554e9ebf6b91554f25b846e259a0229d5bba1c310b",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Modern podcast studio",
+      "meta": {
+        "png": "scenes/podcast-studio.png",
+        "subcategory": "production",
+        "tags": [
+          "podcast",
+          "mic",
+          "acoustic"
+        ],
+        "width": 640,
+        "height": 360
+      }
+    },
+    {
+      "id": "play-scene.podcast-studio.raster",
+      "type": "playSceneRaster",
+      "path": "scenes/podcast-studio.png",
+      "mediaType": "image/png",
+      "bytes": 15099,
+      "sha256": "b6c1b18eacdee79973205d6321db01e3b4d821425440e70ff2237f9ad96db4f4",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Modern podcast studio raster",
+      "meta": {
+        "parent": "play-scene.podcast-studio",
+        "width": 640,
+        "height": 360,
+        "subcategory": "production"
+      }
+    },
+    {
+      "id": "pack.scenes.catalog-v1",
+      "type": "playScenePack",
+      "path": "scenes/catalog.json",
+      "mediaType": "application/json",
+      "bytes": 3272,
+      "sha256": "a8c4833db940086e47c0aa1585f098b77deaef84b567b6d6d1d25bad60c344b1",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Original play and crew scene backgrounds"
+    },
+    {
+      "id": "play-prop.magnifier",
+      "type": "playProp",
+      "path": "props/magnifier.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 1398,
+      "sha256": "4476018bbd1c930a33ff1d68a89edcadbea39e964f974246e2c8a92b9d02ac32",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Brass magnifier",
+      "meta": {
+        "thumbnail": "props/magnifier.png",
+        "subcategory": "clueTool",
+        "tags": [
+          "magnifier",
+          "clue",
+          "brass"
+        ],
+        "anchor": [
+          128,
+          150
+        ],
+        "safeInset": 20,
+        "transparent": true
+      }
+    },
+    {
+      "id": "play-prop.magnifier.raster",
+      "type": "playPropThumbnail",
+      "path": "props/magnifier.png",
+      "mediaType": "image/png",
+      "bytes": 7041,
+      "sha256": "a5f0306584c14f739d16ab76a7bbe511acbe9c3da6f427341ba7ed30486637af",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Brass magnifier thumbnail",
+      "meta": {
+        "parent": "play-prop.magnifier",
+        "width": 256,
+        "height": 256,
+        "subcategory": "clueTool"
+      }
+    },
+    {
+      "id": "play-prop.brass-key",
+      "type": "playProp",
+      "path": "props/brass-key.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 1440,
+      "sha256": "917a8986ccf68cb37650f4e5d1cf5b76f606e648b54740eb8a8ddc07005f7c14",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Brass key",
+      "meta": {
+        "thumbnail": "props/brass-key.png",
+        "subcategory": "clueTool",
+        "tags": [
+          "key",
+          "brass",
+          "lock"
+        ],
+        "anchor": [
+          128,
+          128
+        ],
+        "safeInset": 20,
+        "transparent": true
+      }
+    },
+    {
+      "id": "play-prop.brass-key.raster",
+      "type": "playPropThumbnail",
+      "path": "props/brass-key.png",
+      "mediaType": "image/png",
+      "bytes": 4294,
+      "sha256": "d5eaa01f96c7056055997100d3a16208c7bcbd67d08fc5b18e7834b8d00c981e",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Brass key thumbnail",
+      "meta": {
+        "parent": "play-prop.brass-key",
+        "width": 256,
+        "height": 256,
+        "subcategory": "clueTool"
+      }
+    },
+    {
+      "id": "play-prop.wax-envelope",
+      "type": "playProp",
+      "path": "props/wax-envelope.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 1373,
+      "sha256": "01c86ec0219b3d002999e3050dba65994e98a41f5c572dcc62ea9962f4a2cc5b",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Wax-seal envelope",
+      "meta": {
+        "thumbnail": "props/wax-envelope.png",
+        "subcategory": "document",
+        "tags": [
+          "envelope",
+          "wax",
+          "letter"
+        ],
+        "anchor": [
+          128,
+          140
+        ],
+        "safeInset": 20,
+        "transparent": true
+      }
+    },
+    {
+      "id": "play-prop.wax-envelope.raster",
+      "type": "playPropThumbnail",
+      "path": "props/wax-envelope.png",
+      "mediaType": "image/png",
+      "bytes": 2591,
+      "sha256": "df6e3d65c8d769b72d0f095bbbbd68921d2a1dbd7a16afc52047744f2fd7067d",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Wax-seal envelope thumbnail",
+      "meta": {
+        "parent": "play-prop.wax-envelope",
+        "width": 256,
+        "height": 256,
+        "subcategory": "document"
+      }
+    },
+    {
+      "id": "play-prop.pocket-watch",
+      "type": "playProp",
+      "path": "props/pocket-watch.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 2836,
+      "sha256": "6de1a1d976cddc998a7301405f953ce3e6a34ce3f699750d37be8ccbee31aa1c",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Vintage pocket watch",
+      "meta": {
+        "thumbnail": "props/pocket-watch.png",
+        "subcategory": "clueTool",
+        "tags": [
+          "watch",
+          "time",
+          "brass"
+        ],
+        "anchor": [
+          128,
+          120
+        ],
+        "safeInset": 20,
+        "transparent": true
+      }
+    },
+    {
+      "id": "play-prop.pocket-watch.raster",
+      "type": "playPropThumbnail",
+      "path": "props/pocket-watch.png",
+      "mediaType": "image/png",
+      "bytes": 4851,
+      "sha256": "69bfaa1ecdb9d96743a3c3ab36c4ee03c11fe15839d01f3d93b228e7e5cabd73",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Vintage pocket watch thumbnail",
+      "meta": {
+        "parent": "play-prop.pocket-watch",
+        "width": 256,
+        "height": 256,
+        "subcategory": "clueTool"
+      }
+    },
+    {
+      "id": "play-prop.film-camera",
+      "type": "playProp",
+      "path": "props/film-camera.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 1582,
+      "sha256": "deeac9fdd945b1c67505d907c721540af23b57ba98e5fa4f00e91fb3569d05ad",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Film camera",
+      "meta": {
+        "thumbnail": "props/film-camera.png",
+        "subcategory": "productionProp",
+        "tags": [
+          "camera",
+          "film",
+          "crew"
+        ],
+        "anchor": [
+          128,
+          140
+        ],
+        "safeInset": 20,
+        "transparent": true
+      }
+    },
+    {
+      "id": "play-prop.film-camera.raster",
+      "type": "playPropThumbnail",
+      "path": "props/film-camera.png",
+      "mediaType": "image/png",
+      "bytes": 3443,
+      "sha256": "6c286d7b5c709ab6d2ae2f90a41bd76a7eb80aa6525b6cbf02722fe90d333816",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Film camera thumbnail",
+      "meta": {
+        "parent": "play-prop.film-camera",
+        "width": 256,
+        "height": 256,
+        "subcategory": "productionProp"
+      }
+    },
+    {
+      "id": "play-prop.clapperboard",
+      "type": "playProp",
+      "path": "props/clapperboard.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 2031,
+      "sha256": "bc78e45fd9c9012063b7f29b43e4b4eaa836ecc79f9c9477720100e558a67ec6",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Scene clapperboard",
+      "meta": {
+        "thumbnail": "props/clapperboard.png",
+        "subcategory": "productionProp",
+        "tags": [
+          "slate",
+          "crew",
+          "scene"
+        ],
+        "anchor": [
+          128,
+          150
+        ],
+        "safeInset": 20,
+        "transparent": true
+      }
+    },
+    {
+      "id": "play-prop.clapperboard.raster",
+      "type": "playPropThumbnail",
+      "path": "props/clapperboard.png",
+      "mediaType": "image/png",
+      "bytes": 2292,
+      "sha256": "759a59de0526ff8350899d147e8f819669683f174b8e1f13ac964f55f8f5ffa1",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Scene clapperboard thumbnail",
+      "meta": {
+        "parent": "play-prop.clapperboard",
+        "width": 256,
+        "height": 256,
+        "subcategory": "productionProp"
+      }
+    },
+    {
+      "id": "play-prop.boom-mic",
+      "type": "playProp",
+      "path": "props/boom-mic.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 1356,
+      "sha256": "ac2ac15b6977916d6a7f17e72472dc6a6518219fee4b480c3bcf3f06141af36c",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Boom microphone",
+      "meta": {
+        "thumbnail": "props/boom-mic.png",
+        "subcategory": "productionProp",
+        "tags": [
+          "mic",
+          "boom",
+          "audio"
+        ],
+        "anchor": [
+          128,
+          80
+        ],
+        "safeInset": 20,
+        "transparent": true
+      }
+    },
+    {
+      "id": "play-prop.boom-mic.raster",
+      "type": "playPropThumbnail",
+      "path": "props/boom-mic.png",
+      "mediaType": "image/png",
+      "bytes": 3413,
+      "sha256": "75f84a342606f409a8b68ea3d68640f58a275397b38b850f511a427f5f48ce8a",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Boom microphone thumbnail",
+      "meta": {
+        "parent": "play-prop.boom-mic",
+        "width": 256,
+        "height": 256,
+        "subcategory": "productionProp"
+      }
+    },
+    {
+      "id": "play-prop.spotlight",
+      "type": "playProp",
+      "path": "props/spotlight.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 1505,
+      "sha256": "3795b19f0a018b3a121f7592b3df97b60d99a05128eac588982c3779c8edf3a1",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Stage spotlight",
+      "meta": {
+        "thumbnail": "props/spotlight.png",
+        "subcategory": "productionProp",
+        "tags": [
+          "light",
+          "stage",
+          "spot"
+        ],
+        "anchor": [
+          128,
+          90
+        ],
+        "safeInset": 20,
+        "transparent": true
+      }
+    },
+    {
+      "id": "play-prop.spotlight.raster",
+      "type": "playPropThumbnail",
+      "path": "props/spotlight.png",
+      "mediaType": "image/png",
+      "bytes": 5028,
+      "sha256": "371fe8a909a55ae8549674d2a2121d4c7433f2e04e06a83c809650004baec5bd",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Stage spotlight thumbnail",
+      "meta": {
+        "parent": "play-prop.spotlight",
+        "width": 256,
+        "height": 256,
+        "subcategory": "productionProp"
+      }
+    },
+    {
+      "id": "play-prop.id-frame",
+      "type": "playProp",
+      "path": "props/id-frame.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 1549,
+      "sha256": "9aceca063e5491f778f609b6a2e6cef045f18439603e9f31fb45e1f3c9d5f754",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Identity card frame",
+      "meta": {
+        "thumbnail": "props/id-frame.png",
+        "subcategory": "document",
+        "tags": [
+          "id",
+          "card",
+          "frame"
+        ],
+        "anchor": [
+          128,
+          128
+        ],
+        "safeInset": 20,
+        "transparent": true
+      }
+    },
+    {
+      "id": "play-prop.id-frame.raster",
+      "type": "playPropThumbnail",
+      "path": "props/id-frame.png",
+      "mediaType": "image/png",
+      "bytes": 2315,
+      "sha256": "b1600f41bc2ba98847da016a2cd787d02f624923e3918916926d6bad7b2d8182",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Identity card frame thumbnail",
+      "meta": {
+        "parent": "play-prop.id-frame",
+        "width": 256,
+        "height": 256,
+        "subcategory": "document"
+      }
+    },
+    {
+      "id": "play-prop.evidence-bag",
+      "type": "playProp",
+      "path": "props/evidence-bag.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 1609,
+      "sha256": "e2af2cbc194cfab789d6d28d87bf3ec2d4fe6cff1f2c0fdb39999145abe69b33",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Evidence bag tag",
+      "meta": {
+        "thumbnail": "props/evidence-bag.png",
+        "subcategory": "clueTool",
+        "tags": [
+          "evidence",
+          "bag",
+          "tag"
+        ],
+        "anchor": [
+          128,
+          150
+        ],
+        "safeInset": 20,
+        "transparent": true
+      }
+    },
+    {
+      "id": "play-prop.evidence-bag.raster",
+      "type": "playPropThumbnail",
+      "path": "props/evidence-bag.png",
+      "mediaType": "image/png",
+      "bytes": 2609,
+      "sha256": "2e0f3856d53fed65d2db11828a20bfd31804e87a1d2fdd8203b2761b3f0cf394",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Evidence bag tag thumbnail",
+      "meta": {
+        "parent": "play-prop.evidence-bag",
+        "width": 256,
+        "height": 256,
+        "subcategory": "clueTool"
+      }
+    },
+    {
+      "id": "play-prop.timeline-pointer",
+      "type": "playProp",
+      "path": "props/timeline-pointer.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 1718,
+      "sha256": "bdc55cc84ce8b90a1dcbab50ba182c22aa5e8459721824f325404d39fd37e440",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Timeline pointer",
+      "meta": {
+        "thumbnail": "props/timeline-pointer.png",
+        "subcategory": "marker",
+        "tags": [
+          "timeline",
+          "pointer",
+          "marker"
+        ],
+        "anchor": [
+          128,
+          160
+        ],
+        "safeInset": 20,
+        "transparent": true
+      }
+    },
+    {
+      "id": "play-prop.timeline-pointer.raster",
+      "type": "playPropThumbnail",
+      "path": "props/timeline-pointer.png",
+      "mediaType": "image/png",
+      "bytes": 3711,
+      "sha256": "0ebaf635c07cd830fa9a22fa3628ee94e9ce0347f0cd42f891f9b37eec30f9e3",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Timeline pointer thumbnail",
+      "meta": {
+        "parent": "play-prop.timeline-pointer",
+        "width": 256,
+        "height": 256,
+        "subcategory": "marker"
+      }
+    },
+    {
+      "id": "play-prop.map-pin",
+      "type": "playProp",
+      "path": "props/map-pin.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 1234,
+      "sha256": "adc502e925f71979e62388b7abf3a06e03213933f6a72b8b4db55bd5d5dd1376",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Map pin",
+      "meta": {
+        "thumbnail": "props/map-pin.png",
+        "subcategory": "marker",
+        "tags": [
+          "map",
+          "pin",
+          "location"
+        ],
+        "anchor": [
+          128,
+          200
+        ],
+        "safeInset": 20,
+        "transparent": true
+      }
+    },
+    {
+      "id": "play-prop.map-pin.raster",
+      "type": "playPropThumbnail",
+      "path": "props/map-pin.png",
+      "mediaType": "image/png",
+      "bytes": 3358,
+      "sha256": "1ecb2e2e3aa254ce7b514b24df359bf43188655470cac578fdb3f1d852566716",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Map pin thumbnail",
+      "meta": {
+        "parent": "play-prop.map-pin",
+        "width": 256,
+        "height": 256,
+        "subcategory": "marker"
+      }
+    },
+    {
+      "id": "play-prop.access-card",
+      "type": "playProp",
+      "path": "props/access-card.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 1405,
+      "sha256": "34bcb9565845e1e0481d66954a212ad9975bbf5d57b0a2aadbea1b3d270f26e1",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Access card",
+      "meta": {
+        "thumbnail": "props/access-card.png",
+        "subcategory": "document",
+        "tags": [
+          "card",
+          "access",
+          "chip"
+        ],
+        "anchor": [
+          128,
+          128
+        ],
+        "safeInset": 20,
+        "transparent": true
+      }
+    },
+    {
+      "id": "play-prop.access-card.raster",
+      "type": "playPropThumbnail",
+      "path": "props/access-card.png",
+      "mediaType": "image/png",
+      "bytes": 2282,
+      "sha256": "44b634df565f80bec096199cc824839861b93bae23aca9c3f111d5eed405b1b2",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Access card thumbnail",
+      "meta": {
+        "parent": "play-prop.access-card",
+        "width": 256,
+        "height": 256,
+        "subcategory": "document"
+      }
+    },
+    {
+      "id": "play-prop.flashlight",
+      "type": "playProp",
+      "path": "props/flashlight.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 1476,
+      "sha256": "6aab5065063f75b18daa65f05c6879974ae14e41e8b57ff589c2ef4aec0a7777",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Tactical flashlight",
+      "meta": {
+        "thumbnail": "props/flashlight.png",
+        "subcategory": "clueTool",
+        "tags": [
+          "flashlight",
+          "beam",
+          "tool"
+        ],
+        "anchor": [
+          128,
+          140
+        ],
+        "safeInset": 20,
+        "transparent": true
+      }
+    },
+    {
+      "id": "play-prop.flashlight.raster",
+      "type": "playPropThumbnail",
+      "path": "props/flashlight.png",
+      "mediaType": "image/png",
+      "bytes": 3485,
+      "sha256": "9b6fe3aab64b9756b2a3196a6a9d580e4e5050659e054972745e7619948e6e32",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Tactical flashlight thumbnail",
+      "meta": {
+        "parent": "play-prop.flashlight",
+        "width": 256,
+        "height": 256,
+        "subcategory": "clueTool"
+      }
+    },
+    {
+      "id": "play-prop.old-diary",
+      "type": "playProp",
+      "path": "props/old-diary.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 1669,
+      "sha256": "b0379f7fa7243cdea8069cf036236dbadbda81edd98e5d9693408136ab36805d",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Old diary",
+      "meta": {
+        "thumbnail": "props/old-diary.png",
+        "subcategory": "document",
+        "tags": [
+          "diary",
+          "book",
+          "notes"
+        ],
+        "anchor": [
+          128,
+          140
+        ],
+        "safeInset": 20,
+        "transparent": true
+      }
+    },
+    {
+      "id": "play-prop.old-diary.raster",
+      "type": "playPropThumbnail",
+      "path": "props/old-diary.png",
+      "mediaType": "image/png",
+      "bytes": 1891,
+      "sha256": "5464ec9346ac3a0ec69f617b269a4c792cae85147762990cbde2cfb0e409b94b",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Old diary thumbnail",
+      "meta": {
+        "parent": "play-prop.old-diary",
+        "width": 256,
+        "height": 256,
+        "subcategory": "document"
+      }
+    },
+    {
+      "id": "play-prop.clue-tape",
+      "type": "playProp",
+      "path": "props/clue-tape.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 2014,
+      "sha256": "45c0bc006cd4321d5a1f8b3f434f05695c89d3d3324f891c972aeb193638d948",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Clue marking tape",
+      "meta": {
+        "thumbnail": "props/clue-tape.png",
+        "subcategory": "marker",
+        "tags": [
+          "tape",
+          "clue",
+          "mark"
+        ],
+        "anchor": [
+          128,
+          128
+        ],
+        "safeInset": 20,
+        "transparent": true
+      }
+    },
+    {
+      "id": "play-prop.clue-tape.raster",
+      "type": "playPropThumbnail",
+      "path": "props/clue-tape.png",
+      "mediaType": "image/png",
+      "bytes": 6682,
+      "sha256": "8e0fc88c831f16e006da4cda858883086811fec34f540cfbbc238123e0eacc6d",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Clue marking tape thumbnail",
+      "meta": {
+        "parent": "play-prop.clue-tape",
+        "width": 256,
+        "height": 256,
+        "subcategory": "marker"
+      }
+    },
+    {
+      "id": "pack.props.catalog-v1",
+      "type": "playPropPack",
+      "path": "props/catalog.json",
+      "mediaType": "application/json",
+      "bytes": 5682,
+      "sha256": "a41e0df556b87777e1be62904ea1ef6e2d732dacd98df5e7536b3824a8242e0c",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Original play and clue prop tiles"
     }
   ]
 }

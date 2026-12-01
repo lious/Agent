@@ -1,0 +1,47 @@
+{
+  "schema": "studio.prefab.look-example.v1",
+  "lookId": "look_campus_reporter",
+  "label": "Campus reporter (original 2D placeholder)",
+  "wardrobe": "Denim jacket, cream vest, press badge and bag strap",
+  "stateDescription": "Original geometric reporter look with a vest, jacket, bob, and press badge. Starter 2D three-view placeholder, not a captured likeness.",
+  "placeholder": true,
+  "i061Claimed": false,
+  "v026Claimed": false,
+  "exact3dReconstructionClaimed": false,
+  "nerfOr3dgsOpened": false,
+  "characterPackMutated": false,
+  "roles": {
+    "front": {
+      "svg": "looks/campus-reporter/front.svg",
+      "png": "looks/campus-reporter/front.png",
+      "blobHash": "sha256:6cd786d5567375146ad7ad2ddd32a1ab81de0f64be65c922376c7fe01919ac86",
+      "source": "originalProcedural"
+    },
+    "left": {
+      "svg": "looks/campus-reporter/left.svg",
+      "png": "looks/campus-reporter/left.png",
+      "blobHash": "sha256:d75b42d8e1f33c1496d293b9a94dd5eb2e28804f545980fadb63344ae4a8f77e",
+      "source": "originalProcedural"
+    },
+    "right": {
+      "svg": "looks/campus-reporter/right.svg",
+      "png": "looks/campus-reporter/right.png",
+      "blobHash": "sha256:2140889f2299801adacf1d32ca9cff574f81a36cd8e655dc3f6af723ac4c7c07",
+      "source": "originalProcedural"
+    },
+    "back": {
+      "svg": "looks/campus-reporter/back.svg",
+      "png": "looks/campus-reporter/back.png",
+      "blobHash": "sha256:31bbe2d4fc886356f82bb0b6ea8b700c989077bccb557c109afa0a3df86a18f4",
+      "source": "originalProcedural"
+    }
+  },
+  "officialThreeViewRoles": [
+    "front",
+    "left",
+    "right"
+  ],
+  "alsoIncludes": [
+    "back"
+  ]
+}

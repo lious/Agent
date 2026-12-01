@@ -35,6 +35,19 @@ from common import (
 )
 from covers import COVERS, play_cover_png, play_cover_svg
 from looks import mannequin_png, mannequin_svg
+from looks_cast import (
+    CHARACTERS,
+    EXPRESSIONS,
+    NEW_CHARACTERS,
+    ROLES,
+    VIEW_SIZE,
+    catalog_document,
+    character_view_png,
+    character_view_svg,
+    expression_png,
+    expression_svg,
+    look_document,
+)
 from luts import (
     LUTS,
     SAMPLE_POINTS,
@@ -43,6 +56,8 @@ from luts import (
     trilinear,
     write_cube,
 )
+from props import PROPS, prop_png, prop_svg
+from scenes import SCENES, scene_png, scene_svg
 from stickers import raster_sticker, sticker_svgs
 from transitions import TRANSITION_PRESETS
 
@@ -128,6 +143,14 @@ def main() -> None:
         raise SystemExit(f"expected 12 covers, got {len(COVERS)}")
     if len(APP_VISUALS) != 12:
         raise SystemExit(f"expected 12 app visuals, got {len(APP_VISUALS)}")
+    if len(NEW_CHARACTERS) != 5:
+        raise SystemExit(f"expected 5 new characters, got {len(NEW_CHARACTERS)}")
+    if len(CHARACTERS) != 6:
+        raise SystemExit(f"expected 6 catalog characters, got {len(CHARACTERS)}")
+    if len(SCENES) != 10:
+        raise SystemExit(f"expected 10 scenes, got {len(SCENES)}")
+    if len(PROPS) != 16:
+        raise SystemExit(f"expected 16 props, got {len(PROPS)}")
     stickers = sticker_svgs()
     if len(stickers) != 32:
         raise SystemExit(f"expected 32 stickers, got {len(stickers)}")
@@ -373,6 +396,178 @@ def main() -> None:
         )
     )
 
+    # Increment 4.96 character / expression / catalog expansion. The traveler
+    # look.json and four official views above stay byte-identical.
+    catalog_looks = []
+    all_look_roles = {"example-traveler": look_roles}
+    for spec in NEW_CHARACTERS:
+        slug = spec["slug"]
+        roles = {}
+        for role in ROLES:
+            svg_rel = f"looks/{slug}/{role}.svg"
+            png_rel = f"looks/{slug}/{role}.png"
+            svg_data = write_text(OUT / svg_rel, character_view_svg(slug, role))
+            png_data = write_png(OUT / png_rel, character_view_png(slug, role))
+            roles[role] = {
+                "svg": svg_rel,
+                "png": png_rel,
+                "blobHash": f"sha256:{sha256_hex(svg_data)}",
+                "source": "originalProcedural",
+            }
+            assets.append(
+                asset_entry(
+                    id=f"look.{slug}.{role}",
+                    type="characterLookView",
+                    path=svg_rel,
+                    data=svg_data,
+                    media_type="image/svg+xml",
+                    label=f"{spec['label']} {role}",
+                    meta={
+                        "lookId": spec["lookId"],
+                        "slug": slug,
+                        "role": role,
+                        "placeholder": True,
+                        "source": "originalProcedural",
+                        "png": png_rel,
+                        "subcategory": "characterLook",
+                        "tags": ["placeholder", "three-view", role, slug],
+                        "i061Claimed": False,
+                        "v026Claimed": False,
+                        "exact3dReconstructionClaimed": False,
+                        "nerfOr3dgsOpened": False,
+                    },
+                )
+            )
+            assets.append(
+                asset_entry(
+                    id=f"look.{slug}.{role}.raster",
+                    type="characterLookViewRaster",
+                    path=png_rel,
+                    data=png_data,
+                    media_type="image/png",
+                    label=f"{spec['label']} {role} raster",
+                    meta={
+                        "lookId": spec["lookId"],
+                        "slug": slug,
+                        "role": role,
+                        "width": VIEW_SIZE,
+                        "height": VIEW_SIZE,
+                    },
+                )
+            )
+        all_look_roles[slug] = roles
+        char_doc = look_document(spec, roles)
+        char_path = f"looks/{slug}/look.json"
+        char_data = write_text(OUT / char_path, json.dumps(char_doc, indent=2) + "\n")
+        assets.append(
+            asset_entry(
+                id=f"look.{slug}",
+                type="characterLook",
+                path=char_path,
+                data=char_data,
+                media_type="application/json",
+                label=spec["label"],
+                meta={
+                    "lookId": spec["lookId"],
+                    "slug": slug,
+                    "placeholder": True,
+                    "i061Claimed": False,
+                    "v026Claimed": False,
+                    "personality": spec["personality"],
+                    "playTypes": spec["playTypes"],
+                },
+            )
+        )
+
+    for spec in CHARACTERS:
+        slug = spec["slug"]
+        expressions = {}
+        for emotion in EXPRESSIONS:
+            svg_rel = f"looks/{slug}/expressions/{emotion}.svg"
+            png_rel = f"looks/{slug}/expressions/{emotion}.png"
+            svg_data = write_text(OUT / svg_rel, expression_svg(slug, emotion))
+            png_data = write_png(OUT / png_rel, expression_png(slug, emotion))
+            expressions[emotion] = {"svg": svg_rel, "png": png_rel}
+            assets.append(
+                asset_entry(
+                    id=f"look.{slug}.expression.{emotion}",
+                    type="lookExpression",
+                    path=svg_rel,
+                    data=svg_data,
+                    media_type="image/svg+xml",
+                    label=f"{spec['label']} {emotion}",
+                    meta={
+                        "lookId": spec["lookId"],
+                        "slug": slug,
+                        "expression": emotion,
+                        "placeholder": True,
+                        "png": png_rel,
+                        "subcategory": "expression",
+                        "tags": ["placeholder", "expression", emotion, slug],
+                        "i061Claimed": False,
+                        "v026Claimed": False,
+                    },
+                )
+            )
+            assets.append(
+                asset_entry(
+                    id=f"look.{slug}.expression.{emotion}.raster",
+                    type="lookExpressionRaster",
+                    path=png_rel,
+                    data=png_data,
+                    media_type="image/png",
+                    label=f"{spec['label']} {emotion} raster",
+                    meta={
+                        "lookId": spec["lookId"],
+                        "slug": slug,
+                        "expression": emotion,
+                        "width": 128,
+                        "height": 128,
+                    },
+                )
+            )
+        catalog_looks.append(
+            {
+                "lookId": spec["lookId"],
+                "slug": slug,
+                "label": spec["label"],
+                "wardrobe": spec["wardrobe"],
+                "stateDescription": spec["stateDescription"],
+                "personality": spec["personality"],
+                "playTypes": spec["playTypes"],
+                "outfits": spec["outfits"],
+                "manifestPath": f"looks/{slug}/look.json",
+                "placeholder": True,
+                "i061Claimed": False,
+                "v026Claimed": False,
+                "exact3dReconstructionClaimed": False,
+                "nerfOr3dgsOpened": False,
+                "roles": all_look_roles[slug],
+                "expressions": expressions,
+            }
+        )
+
+    catalog = catalog_document(catalog_looks)
+    cat_path = "looks/catalog.json"
+    cat_data = write_text(OUT / cat_path, json.dumps(catalog, indent=2) + "\n")
+    assets.append(
+        asset_entry(
+            id="pack.looks.catalog-v1",
+            type="lookCatalog",
+            path=cat_path,
+            data=cat_data,
+            media_type="application/json",
+            label="Original 2D character look catalog",
+            meta={
+                "lookCount": len(CHARACTERS),
+                "placeholder": True,
+                "i061Claimed": False,
+                "v026Claimed": False,
+                "nerfOr3dgsOpened": False,
+            },
+        )
+    )
+
     for cid, kind, label, audience, subcategory, tags in COVERS:
         svg_rel = f"play-covers/{kind}.svg"
         png_rel = f"play-covers/{kind}.png"
@@ -438,6 +633,106 @@ def main() -> None:
             )
         )
 
+
+    scene_catalog = {"schema": "studio.prefab.play-scenes.v1", "items": []}
+    for spec in SCENES:
+        slug = spec["slug"]
+        svg_rel = f"scenes/{slug}.svg"
+        png_rel = f"scenes/{slug}.png"
+        svg_data = write_text(OUT / svg_rel, scene_svg(slug))
+        png_data = write_png(OUT / png_rel, scene_png(slug))
+        assets.append(
+            asset_entry(
+                id=spec["id"],
+                type="playScene",
+                path=svg_rel,
+                data=svg_data,
+                media_type="image/svg+xml",
+                label=spec["label"],
+                meta={
+                    "png": png_rel,
+                    "subcategory": spec["subcategory"],
+                    "tags": spec["tags"],
+                    "width": COVER_W,
+                    "height": COVER_H,
+                },
+            )
+        )
+        assets.append(
+            asset_entry(
+                id=f"{spec['id']}.raster",
+                type="playSceneRaster",
+                path=png_rel,
+                data=png_data,
+                media_type="image/png",
+                label=f"{spec['label']} raster",
+                meta={"parent": spec["id"], "width": COVER_W, "height": COVER_H, "subcategory": spec["subcategory"]},
+            )
+        )
+        scene_catalog["items"].append({"id": spec["id"], "svg": svg_rel, "png": png_rel, **{k: spec[k] for k in ("slug", "label", "subcategory", "tags")}})
+    sc_path = "scenes/catalog.json"
+    sc_data = write_text(OUT / sc_path, json.dumps(scene_catalog, indent=2) + "\n")
+    assets.append(
+        asset_entry(
+            id="pack.scenes.catalog-v1",
+            type="playScenePack",
+            path=sc_path,
+            data=sc_data,
+            media_type="application/json",
+            label="Original play and crew scene backgrounds",
+        )
+    )
+
+    prop_catalog = {"schema": "studio.prefab.play-props.v1", "items": []}
+    for spec in PROPS:
+        slug = spec["slug"]
+        svg_rel = f"props/{slug}.svg"
+        png_rel = f"props/{slug}.png"
+        svg_data = write_text(OUT / svg_rel, prop_svg(slug))
+        png_data = write_png(OUT / png_rel, prop_png(slug))
+        assets.append(
+            asset_entry(
+                id=spec["id"],
+                type="playProp",
+                path=svg_rel,
+                data=svg_data,
+                media_type="image/svg+xml",
+                label=spec["label"],
+                meta={
+                    "thumbnail": png_rel,
+                    "subcategory": spec["subcategory"],
+                    "tags": spec["tags"],
+                    "anchor": spec["anchor"],
+                    "safeInset": 20,
+                    "transparent": True,
+                },
+            )
+        )
+        assets.append(
+            asset_entry(
+                id=f"{spec['id']}.raster",
+                type="playPropThumbnail",
+                path=png_rel,
+                data=png_data,
+                media_type="image/png",
+                label=f"{spec['label']} thumbnail",
+                meta={"parent": spec["id"], "width": STICKER_SIZE, "height": STICKER_SIZE, "subcategory": spec["subcategory"]},
+            )
+        )
+        prop_catalog["items"].append({"id": spec["id"], "svg": svg_rel, "thumbnail": png_rel, **{k: spec[k] for k in ("slug", "label", "subcategory", "tags", "anchor")}})
+    pc_path = "props/catalog.json"
+    pc_data = write_text(OUT / pc_path, json.dumps(prop_catalog, indent=2) + "\n")
+    assets.append(
+        asset_entry(
+            id="pack.props.catalog-v1",
+            type="playPropPack",
+            path=pc_path,
+            data=pc_data,
+            media_type="application/json",
+            label="Original play and clue prop tiles",
+        )
+    )
+
     license_data = write_text(OUT / "LICENSE", LICENSE_TEXT)
     assets.insert(
         0,
@@ -455,6 +750,8 @@ def main() -> None:
         "schema": "studio.prefab.registry.v1",
         "increment": "4.93",
         "adr": "0376",
+        "castIncrement": "4.96",
+        "castAdr": "0379",
         "package": "studio_prefab_assets",
         "assetRoot": "assets/prefab",
         "license": LICENSE_ID,
