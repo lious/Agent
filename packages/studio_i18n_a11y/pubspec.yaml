@@ -1,0 +1,19 @@
+{
+  "name": "studio_i18n_a11y",
+  "version": "0.1.0",
+  "publish_to": "none",
+  "description": "I-055 localization, RTL, and accessibility contracts. This is a code-layer package, not an I-055 qualification or marketed language pack.",
+  "environment": {
+    "sdk": "^3.14.0"
+  },
+  "resolution": "workspace",
+  "dependencies": {
+    "studio_contracts": {
+      "path": "../studio_contracts"
+    }
+  },
+  "dev_dependencies": {
+    "test": "^1.26.3",
+    "lints": "^6.0.0"
+  }
+}

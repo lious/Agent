@@ -8,6 +8,7 @@ import 'package:studio_editor_ui/subscription_paywall.dart';
 import 'package:studio_editor_ui/cloud_jobs_quota_panel.dart';
 import 'package:studio_editor_ui/release_compliance_panel.dart';
 import 'package:studio_editor_ui/audio_loudness_limiter_panel.dart';
+import 'package:studio_editor_ui/locale_accessibility_panel.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -117,6 +118,7 @@ class _WebStudioState extends State<WebStudioApp> {
   EditorCloudGatewayController? _cloud;
   EditorComplianceController? _compliance;
   EditorLoudnessMeterController? _loudness;
+  EditorLocaleA11yController? _localeA11y;
   BrowserProjectCommandPort? _commands;
   @override
   void initState() {
@@ -259,6 +261,11 @@ class _WebStudioState extends State<WebStudioApp> {
         final loudness = EditorLoudnessMeterController();
         loudness.addListener(_onLoudness);
         _loudness = loudness;
+        _localeA11y?.removeListener(_onLocaleA11y);
+        _localeA11y?.dispose();
+        final localeA11y = EditorLocaleA11yController();
+        localeA11y.addListener(_onLocaleA11y);
+        _localeA11y = localeA11y;
       });
       writeback.addListener(_onWriteback);
     } catch (e) {
@@ -297,6 +304,10 @@ class _WebStudioState extends State<WebStudioApp> {
   }
 
   void _onLoudness() {
+    if (mounted) setState(() {});
+  }
+
+  void _onLocaleA11y() {
     if (mounted) setState(() {});
   }
 
@@ -366,6 +377,8 @@ class _WebStudioState extends State<WebStudioApp> {
     _compliance?.dispose();
     _loudness?.removeListener(_onLoudness);
     _loudness?.dispose();
+    _localeA11y?.removeListener(_onLocaleA11y);
+    _localeA11y?.dispose();
     _aiActions.dispose();
     _packTransfer.dispose();
     _modelCatalog.dispose();
@@ -379,6 +392,14 @@ class _WebStudioState extends State<WebStudioApp> {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
+    theme: _localeA11y != null && _localeA11y!.highContrast
+        ? _localeA11y!.themeOr(ThemeData(colorSchemeSeed: Colors.indigo))
+        : null,
+    builder: (context, child) {
+      final localeA11y = _localeA11y;
+      if (localeA11y == null) return child ?? const SizedBox.shrink();
+      return localeA11y.wrap(context, child ?? const SizedBox.shrink());
+    },
     home: Scaffold(
       appBar: AppBar(
         title: const Text('Studio Web · editable local-first preview'),
@@ -407,6 +428,8 @@ class _WebStudioState extends State<WebStudioApp> {
               ReleaseCompliancePanel(controller: _compliance!),
             if (_loudness != null)
               AudioLoudnessLimiterPanel(controller: _loudness!),
+            if (_localeA11y != null)
+              LocaleAccessibilityPanel(controller: _localeA11y!),
             if (_fixture != null) ...[
               Text('Fixture App rebuild: $_fixtureRebuilds'),
               TextButton(

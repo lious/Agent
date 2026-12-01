@@ -40,6 +40,9 @@
     },
     "studio_audio_dsp": {
       "path": "../studio_audio_dsp"
+    },
+    "studio_i18n_a11y": {
+      "path": "../studio_i18n_a11y"
     }
   },
   "dev_dependencies": {
