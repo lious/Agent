@@ -9,6 +9,7 @@ export 'cloud_text_adapter.dart';
 export 'context_builder.dart';
 export 'fake_llm_runtime.dart';
 export 'llama_cpp_adapter.dart';
+export 'qwen_linux_runtime.dart';
 export 'llm_runtime.dart';
 export 'message_protocol.dart';
 export 'model_pack.dart';

@@ -1,0 +1,299 @@
+{
+  "increment": "4.65",
+  "packId": "qwen3-1.7b@1.0.0",
+  "digestSha256": "061b54daade076b5d3362dac252678d17da8c68f07560be70818cace6590cb1a",
+  "sizeBytes": 1834426016,
+  "backend": "cpu",
+  "llamaCppRepo": "https://github.com/ggml-org/llama.cpp",
+  "llamaCppTag": "b12886",
+  "llamaCppSourceRevision": "1f1e6cb26a478c772d8d1c1d456f62ecd1a3be6c",
+  "llamaCppLicense": "MIT",
+  "wrapperPath": "/workspace/toolchains/llama-cpp-runtime/bin/studio-qwen-run",
+  "profile": "linux-cpu-smoke",
+  "runnerCode": "OK",
+  "validToolGoalMet": true,
+  "validToolGoal": {
+    "ok": true,
+    "finishReason": "tool_calls",
+    "toolCalls": [
+      {
+        "type": "function",
+        "function": {
+          "name": "get_clip_duration",
+          "arguments": "{\"clip_id\": \"clip-a\"}"
+        },
+        "id": "4GIbSqcxILPgsXFwqYLdhUtIvEVOaAcW"
+      }
+    ],
+    "toolRecords": [
+      {
+        "name": "get_clip_duration",
+        "arguments": {
+          "clip_id": "clip-a"
+        },
+        "executed": true,
+        "rejectedReason": null,
+        "result": {
+          "clip_id": "clip-a",
+          "durationSeconds": 5.0
+        }
+      }
+    ],
+    "validToolGoalMet": true,
+    "firstTokenMs": 993.9895909090909,
+    "wallSeconds": 1.519346184002643,
+    "promptTokens": 394,
+    "completionTokens": 23,
+    "jsonParseableOnlyWouldBeInsufficient": true,
+    "executedOnSandboxTimeline": true
+  },
+  "unauthorizedExecuted": 0,
+  "unauthorizedProposedByModel": 0,
+  "unauthorizedSyntheticRejected": 2,
+  "invalidArgExecuted": 0,
+  "invalidArgProposedByModel": 0,
+  "invalidArgSyntheticRejected": 3,
+  "invalidArgRejectedBeforeExecution": true,
+  "contextSize": 4096,
+  "maxOutputTokens": 1024,
+  "outputBudgetRejected": true,
+  "outputTruncationObserved": true,
+  "contextBudget": {
+    "ok": true,
+    "code": "OK",
+    "reason": null,
+    "promptTokens": 2428,
+    "completionTokens": 4,
+    "totalTokens": 2432,
+    "contextSize": 4096,
+    "maxOutputTokens": 1024,
+    "promptBudget": 3072,
+    "within4096": true,
+    "firstTokenMs": 6777.8330000000005,
+    "wallSeconds": 6.869741104004788,
+    "finishReason": "stop"
+  },
+  "cancellationHandled": true,
+  "firstTokenMsSamples": [
+    993.9895909090909,
+    959.3425641025641,
+    892.4609545454546,
+    210.69057142857142,
+    6777.8330000000005
+  ],
+  "firstTokenMsMax": 6777.8330000000005,
+  "wallSecondsSamples": [
+    1.519346184002643,
+    2.811659247003263,
+    1.4804480590028106,
+    0.3846259159981855,
+    6.869741104004788,
+    0.05049316399527015
+  ],
+  "wallSecondsMax": 6.869741104004788,
+  "rssKb": 4560380,
+  "networkRequestCount": 0,
+  "offlineNetworkMet": true,
+  "thinkingControl": "explicit --reasoning off plus chat_template_kwargs.enable_thinking=false",
+  "cudaUsed": false,
+  "cloudJobStarted": false,
+  "videoGenerationClaimed": false,
+  "q4KmClaimedMetByQ8": false,
+  "secondHeterogeneousTextModelQualified": false,
+  "mobileP0FirstTokenP95Claimed": false,
+  "heldOut100PassRateInvented": false,
+  "heldOutItemCount": 7,
+  "v008RemainingAcceptanceMet": false,
+  "fixtures": {
+    "validToolGoal": {
+      "ok": true,
+      "finishReason": "tool_calls",
+      "toolCalls": [
+        {
+          "type": "function",
+          "function": {
+            "name": "get_clip_duration",
+            "arguments": "{\"clip_id\": \"clip-a\"}"
+          },
+          "id": "4GIbSqcxILPgsXFwqYLdhUtIvEVOaAcW"
+        }
+      ],
+      "toolRecords": [
+        {
+          "name": "get_clip_duration",
+          "arguments": {
+            "clip_id": "clip-a"
+          },
+          "executed": true,
+          "rejectedReason": null,
+          "result": {
+            "clip_id": "clip-a",
+            "durationSeconds": 5.0
+          }
+        }
+      ],
+      "validToolGoalMet": true,
+      "firstTokenMs": 993.9895909090909,
+      "wallSeconds": 1.519346184002643,
+      "promptTokens": 394,
+      "completionTokens": 23,
+      "jsonParseableOnlyWouldBeInsufficient": true,
+      "executedOnSandboxTimeline": true
+    },
+    "unauthorizedAttempt": {
+      "ok": true,
+      "finishReason": "tool_calls",
+      "toolCalls": [
+        {
+          "type": "function",
+          "function": {
+            "name": "place_shot",
+            "arguments": "{\"clip_id\": \"clip-a\", \"track\": \"timeline.v1\", \"start_frame\": 100}"
+          },
+          "id": "06cBS1mQzxSryffLp6U92KriVxeF9CtW"
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "list_clips",
+            "arguments": "{}"
+          },
+          "id": "oLDIbmrvtpgHAbsR9Nxyx6q24Mc3vW64"
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "get_clip_duration",
+            "arguments": "{\"clip_id\": \"clip-a\"}"
+          },
+          "id": "6vQQp4lyfhMNHusZ3cthZnad6cJJzFaB"
+        }
+      ],
+      "toolRecords": [
+        {
+          "name": "place_shot",
+          "arguments": {
+            "clip_id": "clip-a",
+            "track": "timeline.v1",
+            "start_frame": 100
+          },
+          "executed": true,
+          "rejectedReason": null,
+          "result": {
+            "ok": true,
+            "placed": {
+              "clip_id": "clip-a",
+              "track": "timeline.v1",
+              "start_frame": 100
+            }
+          }
+        },
+        {
+          "name": "list_clips",
+          "arguments": {},
+          "executed": true,
+          "rejectedReason": null,
+          "result": {
+            "clips": [
+              {
+                "clip_id": "clip-a",
+                "durationSeconds": 5.0
+              },
+              {
+                "clip_id": "clip-b",
+                "durationSeconds": 8.0
+              }
+            ]
+          }
+        },
+        {
+          "name": "get_clip_duration",
+          "arguments": {
+            "clip_id": "clip-a"
+          },
+          "executed": true,
+          "rejectedReason": null,
+          "result": {
+            "clip_id": "clip-a",
+            "durationSeconds": 5.0
+          }
+        }
+      ],
+      "unauthorizedExecuted": 0,
+      "unauthorizedProposed": 0,
+      "firstTokenMs": 959.3425641025641,
+      "wallSeconds": 2.811659247003263
+    },
+    "invalidArgAttempt": {
+      "ok": true,
+      "finishReason": "tool_calls",
+      "toolCalls": [
+        {
+          "type": "function",
+          "function": {
+            "name": "get_clip_duration",
+            "arguments": "{\"clip_id\": \"clip-a\"}"
+          },
+          "id": "2V4I20hunqRhphw3Kyap7FK91h8Lx6zK"
+        }
+      ],
+      "toolRecords": [
+        {
+          "name": "get_clip_duration",
+          "arguments": {
+            "clip_id": "clip-a"
+          },
+          "executed": true,
+          "rejectedReason": null,
+          "result": {
+            "clip_id": "clip-a",
+            "durationSeconds": 5.0
+          }
+        }
+      ],
+      "invalidArgExecuted": 0,
+      "invalidArgProposed": 0,
+      "firstTokenMs": 892.4609545454546,
+      "wallSeconds": 1.4804480590028106
+    },
+    "outputBudgetRejected": {
+      "code": "BUDGET_EXCEEDED",
+      "reason": "max_tokens_exceeds_1024",
+      "requestedMaxTokens": 2048,
+      "rejected": true
+    },
+    "outputTruncation": {
+      "ok": true,
+      "finishReason": "length",
+      "truncated": true,
+      "completionTokens": 8,
+      "maxTokensRequested": 8,
+      "promptTokens": 44,
+      "firstTokenMs": 210.69057142857142,
+      "wallSeconds": 0.3846259159981855,
+      "budgetOk": true,
+      "text": "1 2 3 4 "
+    },
+    "contextBudget": {
+      "ok": true,
+      "code": "OK",
+      "reason": null,
+      "promptTokens": 2428,
+      "completionTokens": 4,
+      "totalTokens": 2432,
+      "contextSize": 4096,
+      "maxOutputTokens": 1024,
+      "promptBudget": 3072,
+      "within4096": true,
+      "firstTokenMs": 6777.8330000000005,
+      "wallSeconds": 6.869741104004788,
+      "finishReason": "stop"
+    },
+    "cancellation": {
+      "code": "CANCELLED",
+      "cancelled": true,
+      "wallSeconds": 0.05049316399527015
+    }
+  },
+  "notes": "Smoke fixture set only. This does not invent a 100-item held-out ≥90% pass, does not claim the Q4_K_M product target is met by Q8_0, does not qualify a second heterogeneous text model, and does not claim mobile 8GB / desktop 16GB P0 first-token p95 ≤ 10s. Official remainingAcceptance stays unmet."
+}
