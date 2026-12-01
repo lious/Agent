@@ -6,6 +6,7 @@ import 'package:studio_editor_ui/model_pack_transfer.dart';
 import 'package:studio_editor_ui/collab_edit_panel.dart';
 import 'package:studio_editor_ui/subscription_paywall.dart';
 import 'package:studio_editor_ui/cloud_jobs_quota_panel.dart';
+import 'package:studio_editor_ui/release_compliance_panel.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -113,6 +114,7 @@ class _WebStudioState extends State<WebStudioApp> {
   EditorCollabEditController? _collab;
   EditorSubscriptionController? _subscription;
   EditorCloudGatewayController? _cloud;
+  EditorComplianceController? _compliance;
   BrowserProjectCommandPort? _commands;
   @override
   void initState() {
@@ -245,6 +247,11 @@ class _WebStudioState extends State<WebStudioApp> {
         final cloud = EditorCloudGatewayController(billing: subscription.service);
         cloud.addListener(_onCloud);
         _cloud = cloud;
+        _compliance?.removeListener(_onCompliance);
+        _compliance?.dispose();
+        final compliance = EditorComplianceController();
+        compliance.addListener(_onCompliance);
+        _compliance = compliance;
       });
       writeback.addListener(_onWriteback);
     } catch (e) {
@@ -275,6 +282,10 @@ class _WebStudioState extends State<WebStudioApp> {
   }
 
   void _onCloud() {
+    if (mounted) setState(() {});
+  }
+
+  void _onCompliance() {
     if (mounted) setState(() {});
   }
 
@@ -340,6 +351,8 @@ class _WebStudioState extends State<WebStudioApp> {
     _subscription?.dispose();
     _cloud?.removeListener(_onCloud);
     _cloud?.dispose();
+    _compliance?.removeListener(_onCompliance);
+    _compliance?.dispose();
     _aiActions.dispose();
     _packTransfer.dispose();
     _modelCatalog.dispose();
@@ -377,6 +390,8 @@ class _WebStudioState extends State<WebStudioApp> {
             if (_subscription != null)
               SubscriptionPaywallPanel(controller: _subscription!),
             if (_cloud != null) CloudJobsQuotaPanel(controller: _cloud!),
+            if (_compliance != null)
+              ReleaseCompliancePanel(controller: _compliance!),
             if (_fixture != null) ...[
               Text('Fixture App rebuild: $_fixtureRebuilds'),
               TextButton(

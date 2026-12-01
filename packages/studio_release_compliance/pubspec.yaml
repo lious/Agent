@@ -1,0 +1,19 @@
+{
+  "name": "studio_release_compliance",
+  "version": "0.1.0",
+  "publish_to": "none",
+  "description": "V-022 store-release compliance, privacy-manifest consistency, crash-reporting port, and region policy fixtures. This is not a live store submission or a V-022 qualification.",
+  "environment": {
+    "sdk": "^3.14.0"
+  },
+  "resolution": "workspace",
+  "dependencies": {
+    "studio_contracts": {
+      "path": "../studio_contracts"
+    }
+  },
+  "dev_dependencies": {
+    "test": "^1.26.3",
+    "lints": "^6.0.0"
+  }
+}

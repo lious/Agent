@@ -1,0 +1,15 @@
+{
+  "increment": "4.82",
+  "base": "f95fafb3a3489420b92ae476e245214e6ccabb82",
+  "adr": "0365",
+  "tasks": ["V-022"],
+  "dartIoImportedByWebSafeBarrel": false,
+  "sqliteUserVersion": 9,
+  "v022Claimed": false,
+  "storeReviewPassed": false,
+  "liveStoreSubmitted": false,
+  "liveVendorConnected": false,
+  "networkRequestCount": 0,
+  "crashTelemetryOptInDefault": false,
+  "commercialRiskBlocksStorePass": true
+}

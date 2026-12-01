@@ -45,6 +45,7 @@
     "packages/studio_hw_codec_ports",
     "packages/studio_collab_edit",
     "packages/studio_cloud_ports",
+    "packages/studio_release_compliance",
     "packages/studio_resource_admission",
     "packages/studio_container_probe",
     "packages/studio_delivery_fps",
