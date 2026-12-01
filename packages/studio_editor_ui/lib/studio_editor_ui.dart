@@ -26,6 +26,7 @@ export 'hdr_color_capability_panel.dart';
 export 'preview_3d_panel.dart';
 export 'hw_codec_diagnostics_panel.dart';
 export 'qa_erase_workbench_panel.dart';
+export 'prefab_asset_library_panel.dart';
 
 import 'package:studio_peer_ui/studio_peer_ui.dart';
 

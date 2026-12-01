@@ -1,0 +1,71 @@
+{
+  "schema": "studio.prefab.transition-presets.v1",
+  "admittedKinds": [
+    "dissolve",
+    "incomingLuma"
+  ],
+  "refusedKinds": [
+    "maskWipe",
+    "assetLuma",
+    "assetAlpha"
+  ],
+  "presets": [
+    {
+      "id": "transition.dissolve.short",
+      "kind": "dissolve",
+      "label": "Dissolve short",
+      "beforeSeconds": 0.2,
+      "afterSeconds": 0.2
+    },
+    {
+      "id": "transition.dissolve.medium",
+      "kind": "dissolve",
+      "label": "Dissolve medium",
+      "beforeSeconds": 0.4,
+      "afterSeconds": 0.4
+    },
+    {
+      "id": "transition.dissolve.long",
+      "kind": "dissolve",
+      "label": "Dissolve long",
+      "beforeSeconds": 0.8,
+      "afterSeconds": 0.8
+    },
+    {
+      "id": "transition.luma-wipe.crisp",
+      "kind": "incomingLuma",
+      "label": "Luma wipe crisp",
+      "effectType": "studio.fx/lumaWipe",
+      "pluginVersion": "1.0.0",
+      "maskMode": "incomingLuma",
+      "softness": 0.02,
+      "invert": false,
+      "beforeSeconds": 0.4,
+      "afterSeconds": 0.4
+    },
+    {
+      "id": "transition.luma-wipe.soft",
+      "kind": "incomingLuma",
+      "label": "Luma wipe soft",
+      "effectType": "studio.fx/lumaWipe",
+      "pluginVersion": "1.0.0",
+      "maskMode": "incomingLuma",
+      "softness": 0.2,
+      "invert": false,
+      "beforeSeconds": 0.5,
+      "afterSeconds": 0.5
+    },
+    {
+      "id": "transition.luma-wipe.inverted",
+      "kind": "incomingLuma",
+      "label": "Luma wipe inverted",
+      "effectType": "studio.fx/lumaWipe",
+      "pluginVersion": "1.0.0",
+      "maskMode": "incomingLuma",
+      "softness": 0.12,
+      "invert": true,
+      "beforeSeconds": 0.5,
+      "afterSeconds": 0.5
+    }
+  ]
+}

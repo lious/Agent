@@ -1,0 +1,240 @@
+{
+  "schema": "studio.prefab.caption-styles.v1",
+  "fontFilesEmbedded": false,
+  "admitsTimelineStyleFields": false,
+  "styles": [
+    {
+      "id": "caption.style.high-contrast-bottom",
+      "styleName": "HighContrastBottom",
+      "label": "High-contrast bottom",
+      "requestedFontFamily": "sans-serif",
+      "fontSize": 52,
+      "primaryColour": "FFFFFF",
+      "outlineColour": "000000",
+      "backColour": "000000",
+      "outline": 3,
+      "shadow": 0,
+      "alignment": 2,
+      "marginL": 80,
+      "marginR": 80,
+      "marginV": 64,
+      "playResX": 1920,
+      "playResY": 1080,
+      "safeAreaInsets": [
+        0.075,
+        0.075,
+        0.075,
+        0.075
+      ],
+      "layoutNormalized": [
+        0.12,
+        0.82,
+        0.88,
+        0.925
+      ],
+      "minContrast": 4.5,
+      "largeText": true,
+      "accessibilityPreset": true
+    },
+    {
+      "id": "caption.style.accessibility-large",
+      "styleName": "AccessibilityLarge",
+      "label": "Accessibility large",
+      "requestedFontFamily": "sans-serif",
+      "fontSize": 64,
+      "primaryColour": "FFFFFF",
+      "outlineColour": "000000",
+      "backColour": "000000",
+      "outline": 4,
+      "shadow": 0,
+      "alignment": 2,
+      "marginL": 96,
+      "marginR": 96,
+      "marginV": 80,
+      "playResX": 1920,
+      "playResY": 1080,
+      "safeAreaInsets": [
+        0.08,
+        0.08,
+        0.08,
+        0.08
+      ],
+      "layoutNormalized": [
+        0.12,
+        0.78,
+        0.88,
+        0.915
+      ],
+      "minContrast": 4.5,
+      "largeText": true,
+      "accessibilityPreset": true
+    },
+    {
+      "id": "caption.style.lower-third-documentary",
+      "styleName": "LowerThirdDocumentary",
+      "label": "Lower-third documentary",
+      "requestedFontFamily": "sans-serif",
+      "fontSize": 42,
+      "primaryColour": "F4F6FA",
+      "outlineColour": "0B1220",
+      "backColour": "0B1220",
+      "outline": 2,
+      "shadow": 1,
+      "alignment": 1,
+      "marginL": 120,
+      "marginR": 120,
+      "marginV": 96,
+      "playResX": 1920,
+      "playResY": 1080,
+      "safeAreaInsets": [
+        0.08,
+        0.08,
+        0.08,
+        0.1
+      ],
+      "layoutNormalized": [
+        0.1,
+        0.8,
+        0.62,
+        0.9
+      ],
+      "minContrast": 4.5,
+      "largeText": true,
+      "accessibilityPreset": false
+    },
+    {
+      "id": "caption.style.soft-shadow",
+      "styleName": "SoftShadow",
+      "label": "Soft shadow subtitle",
+      "requestedFontFamily": "sans-serif",
+      "fontSize": 48,
+      "primaryColour": "F4F6FA",
+      "outlineColour": "12141A",
+      "backColour": "12141A",
+      "outline": 1,
+      "shadow": 3,
+      "alignment": 2,
+      "marginL": 80,
+      "marginR": 80,
+      "marginV": 72,
+      "playResX": 1920,
+      "playResY": 1080,
+      "safeAreaInsets": [
+        0.075,
+        0.075,
+        0.075,
+        0.08
+      ],
+      "layoutNormalized": [
+        0.14,
+        0.83,
+        0.86,
+        0.92
+      ],
+      "minContrast": 4.5,
+      "largeText": true,
+      "accessibilityPreset": false
+    },
+    {
+      "id": "caption.style.title-card",
+      "styleName": "TitleCard",
+      "label": "Title card center",
+      "requestedFontFamily": "sans-serif",
+      "fontSize": 72,
+      "primaryColour": "F4F6FA",
+      "outlineColour": "0B1220",
+      "backColour": "0B1220",
+      "outline": 2,
+      "shadow": 2,
+      "alignment": 5,
+      "marginL": 160,
+      "marginR": 160,
+      "marginV": 160,
+      "playResX": 1920,
+      "playResY": 1080,
+      "safeAreaInsets": [
+        0.1,
+        0.1,
+        0.1,
+        0.1
+      ],
+      "layoutNormalized": [
+        0.18,
+        0.4,
+        0.82,
+        0.6
+      ],
+      "minContrast": 4.5,
+      "largeText": true,
+      "accessibilityPreset": false
+    },
+    {
+      "id": "caption.style.outline-poster",
+      "styleName": "OutlinePoster",
+      "label": "Outline poster lettering",
+      "requestedFontFamily": "sans-serif",
+      "fontSize": 68,
+      "primaryColour": "F4F6FA",
+      "outlineColour": "0B1220",
+      "backColour": "0B1220",
+      "outline": 5,
+      "shadow": 0,
+      "alignment": 5,
+      "marginL": 140,
+      "marginR": 140,
+      "marginV": 140,
+      "playResX": 1920,
+      "playResY": 1080,
+      "safeAreaInsets": [
+        0.1,
+        0.1,
+        0.1,
+        0.1
+      ],
+      "layoutNormalized": [
+        0.16,
+        0.38,
+        0.84,
+        0.62
+      ],
+      "minContrast": 4.5,
+      "largeText": true,
+      "accessibilityPreset": false,
+      "lettering": true
+    },
+    {
+      "id": "caption.style.bar-readable",
+      "styleName": "BarReadable",
+      "label": "Readable lower bar",
+      "requestedFontFamily": "sans-serif",
+      "fontSize": 48,
+      "primaryColour": "FFFFFF",
+      "outlineColour": "000000",
+      "backColour": "12141A",
+      "outline": 2,
+      "shadow": 0,
+      "alignment": 2,
+      "marginL": 96,
+      "marginR": 96,
+      "marginV": 72,
+      "playResX": 1920,
+      "playResY": 1080,
+      "safeAreaInsets": [
+        0.08,
+        0.08,
+        0.08,
+        0.08
+      ],
+      "layoutNormalized": [
+        0.12,
+        0.82,
+        0.88,
+        0.92
+      ],
+      "minContrast": 4.5,
+      "largeText": true,
+      "accessibilityPreset": true,
+      "lettering": true
+    }
+  ]
+}

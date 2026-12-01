@@ -1,0 +1,47 @@
+{
+  "schema": "studio.prefab.look-example.v1",
+  "lookId": "look_example_traveler",
+  "label": "Starter traveler (original placeholder)",
+  "wardrobe": "Light shirt, dark trousers",
+  "stateDescription": "Geometric mannequin used as a packable three-view starter. Not a captured likeness.",
+  "placeholder": true,
+  "i061Claimed": false,
+  "v026Claimed": false,
+  "exact3dReconstructionClaimed": false,
+  "nerfOr3dgsOpened": false,
+  "characterPackMutated": false,
+  "roles": {
+    "front": {
+      "svg": "looks/example-traveler/front.svg",
+      "png": "looks/example-traveler/front.png",
+      "blobHash": "sha256:c134a6df05a566ecadf0a3e19662a5705c435de2513c3e62b26c41f7736e364d",
+      "source": "originalProcedural"
+    },
+    "left": {
+      "svg": "looks/example-traveler/left.svg",
+      "png": "looks/example-traveler/left.png",
+      "blobHash": "sha256:3e4ff15300051f33e0af4dd18e3c0ed167c919283d580c4f610eda004e260c50",
+      "source": "originalProcedural"
+    },
+    "right": {
+      "svg": "looks/example-traveler/right.svg",
+      "png": "looks/example-traveler/right.png",
+      "blobHash": "sha256:58716747f78325735bd813446ff664063029e8ecf7ab57b31a01ce74d289c304",
+      "source": "originalProcedural"
+    },
+    "back": {
+      "svg": "looks/example-traveler/back.svg",
+      "png": "looks/example-traveler/back.png",
+      "blobHash": "sha256:e5255ff9a6c626536a49365c645fa3548d24e8b3b577c37a5f24af0d7017082f",
+      "source": "originalProcedural"
+    }
+  },
+  "officialThreeViewRoles": [
+    "front",
+    "left",
+    "right"
+  ],
+  "alsoIncludes": [
+    "back"
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "increment": "4.92",
+  "base": "dbc63c1a6f9bd0e0765568e304fe09db4998c7d1",
+  "adr": "0375",
+  "title": "Packable original starter prefab asset library",
+  "plans": [
+    "docs/studio/spec/s10-packable-prefab-asset-library-v1.md"
+  ],
+  "implementationSliceLanded": true,
+  "officialAmendmentNotSilentRewrite": true,
+  "dartIoImportedByNewLibraries": false,
+  "sqliteUserVersion": 9,
+  "thirdPartyCapture": false,
+  "jianyingOrCapCutAssetsUsed": false,
+  "i025Claimed": false,
+  "i055Claimed": false,
+  "i061Claimed": false,
+  "i036Claimed": false,
+  "i026Claimed": false,
+  "v026Claimed": false,
+  "nerfOr3dgsOpened": false,
+  "maskWipeOpened": false,
+  "assetLumaOpened": false,
+  "assetAlphaOpened": false,
+  "foundationAppRewritten": false,
+  "countsUnchanged": "0/62/12/13",
+  "xdCountsUnchanged": "0/8/1/1",
+  "frozenVisualLanguageUntouched": true,
+  "frozenI055SuiteUntouched": true,
+  "foundationAppTestRewritten": false,
+  "licenseCoreUntouched": true
+}

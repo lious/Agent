@@ -1,0 +1,149 @@
+{
+  "schema": "studio.prefab.stickers.v1",
+  "items": [
+    {
+      "id": "sticker.clapboard",
+      "svg": "stickers/clapboard.svg",
+      "thumbnail": "stickers/clapboard.png",
+      "category": "production",
+      "label": "Clapboard",
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "defaultScale": 1.0,
+      "safeArea": [
+        0.08,
+        0.08,
+        0.08,
+        0.08
+      ]
+    },
+    {
+      "id": "sticker.star",
+      "svg": "stickers/star.svg",
+      "thumbnail": "stickers/star.png",
+      "category": "accent",
+      "label": "Star burst",
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "defaultScale": 0.9,
+      "safeArea": [
+        0.1,
+        0.1,
+        0.1,
+        0.1
+      ]
+    },
+    {
+      "id": "sticker.pin",
+      "svg": "stickers/pin.svg",
+      "thumbnail": "stickers/pin.png",
+      "category": "location",
+      "label": "Location pin",
+      "anchor": [
+        0.5,
+        0.82
+      ],
+      "defaultScale": 1.0,
+      "safeArea": [
+        0.12,
+        0.08,
+        0.12,
+        0.04
+      ]
+    },
+    {
+      "id": "sticker.heart",
+      "svg": "stickers/heart.svg",
+      "thumbnail": "stickers/heart.png",
+      "category": "accent",
+      "label": "Heart",
+      "anchor": [
+        0.5,
+        0.55
+      ],
+      "defaultScale": 0.95,
+      "safeArea": [
+        0.12,
+        0.1,
+        0.12,
+        0.08
+      ]
+    },
+    {
+      "id": "sticker.spark",
+      "svg": "stickers/spark.svg",
+      "thumbnail": "stickers/spark.png",
+      "category": "accent",
+      "label": "Spark",
+      "anchor": [
+        0.5,
+        0.47
+      ],
+      "defaultScale": 0.85,
+      "safeArea": [
+        0.1,
+        0.08,
+        0.1,
+        0.08
+      ]
+    },
+    {
+      "id": "sticker.chevron",
+      "svg": "stickers/chevron.svg",
+      "thumbnail": "stickers/chevron.png",
+      "category": "direction",
+      "label": "Chevron",
+      "anchor": [
+        0.55,
+        0.5
+      ],
+      "defaultScale": 0.9,
+      "safeArea": [
+        0.12,
+        0.12,
+        0.1,
+        0.12
+      ]
+    },
+    {
+      "id": "sticker.check",
+      "svg": "stickers/check.svg",
+      "thumbnail": "stickers/check.png",
+      "category": "status",
+      "label": "Check badge",
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "defaultScale": 0.9,
+      "safeArea": [
+        0.1,
+        0.1,
+        0.1,
+        0.1
+      ]
+    },
+    {
+      "id": "sticker.film-frame",
+      "svg": "stickers/film-frame.svg",
+      "thumbnail": "stickers/film-frame.png",
+      "category": "production",
+      "label": "Film frame",
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "defaultScale": 1.0,
+      "safeArea": [
+        0.08,
+        0.14,
+        0.08,
+        0.14
+      ]
+    }
+  ]
+}

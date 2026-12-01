@@ -1,0 +1,39 @@
+{
+  "name": "studio_prefab_assets",
+  "version": "0.1.0",
+  "publish_to": "none",
+  "description": "Original, packable starter prefab assets, registry, and loaders.",
+  "environment": {
+    "sdk": "^3.14.0"
+  },
+  "resolution": "workspace",
+  "dependencies": {
+    "flutter": {
+      "sdk": "flutter"
+    },
+    "studio_contracts": {
+      "path": "../studio_contracts"
+    },
+    "crypto": "^3.0.8",
+    "material_ui": "1.11.1"
+  },
+  "dev_dependencies": {
+    "flutter_test": {
+      "sdk": "flutter"
+    },
+    "flutter_lints": "^6.0.0"
+  },
+  "flutter": {
+    "assets": [
+      "assets/prefab/LICENSE",
+      "assets/prefab/manifest.json",
+      "assets/prefab/luts/",
+      "assets/prefab/transitions/",
+      "assets/prefab/stickers/",
+      "assets/prefab/captions/",
+      "assets/prefab/looks/example-traveler/",
+      "assets/prefab/play-covers/",
+      "assets/prefab/app/"
+    ]
+  }
+}

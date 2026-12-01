@@ -1,0 +1,9 @@
+registry entries: 63
+unique files: 50
+unique file bytes: 707029
+license: CC0-1.0
+origin: original-procedural
+thirdPartyCapture: False
+increment: 4.92
+adr: 0375
+verified sha256 matches: 63/63

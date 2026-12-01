@@ -55,6 +55,9 @@
     },
     "studio_qa_loop": {
       "path": "../studio_qa_loop"
+    },
+    "studio_prefab_assets": {
+      "path": "../studio_prefab_assets"
     }
   },
   "dev_dependencies": {

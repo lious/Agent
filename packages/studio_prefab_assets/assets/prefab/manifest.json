@@ -1,0 +1,1676 @@
+{
+  "schema": "studio.prefab.registry.v1",
+  "increment": "4.92",
+  "adr": "0375",
+  "package": "studio_prefab_assets",
+  "assetRoot": "assets/prefab",
+  "license": "CC0-1.0",
+  "rights": {
+    "commercial": true,
+    "redistributable": true,
+    "origin": "original-procedural",
+    "thirdPartyCapture": false
+  },
+  "thirdPartyCapture": false,
+  "i036CharacterPackMutated": false,
+  "i061Claimed": false,
+  "v026Claimed": false,
+  "i055Claimed": false,
+  "i026Claimed": false,
+  "nerfOr3dgsOpened": false,
+  "maskWipeOpened": false,
+  "assetLumaOpened": false,
+  "assetAlphaOpened": false,
+  "fontFilesEmbedded": false,
+  "assets": [
+    {
+      "id": "prefab.license",
+      "type": "licenseNotice",
+      "path": "LICENSE",
+      "mediaType": "text/plain",
+      "bytes": 1055,
+      "sha256": "0abb147b363c80c95fd110db9f6ba4194ed5d40f462b573b34636823c3620bfa",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Prefab pack license notice"
+    },
+    {
+      "id": "lut.neutral-calibration",
+      "type": "lutCube",
+      "path": "luts/neutral-calibration.cube",
+      "mediaType": "application/x-cube",
+      "bytes": 132747,
+      "sha256": "37f1b9dcefb85d67653296b6a0bf32987530752ec560cb9a198da8f2e9e5e85b",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Neutral calibration",
+      "meta": {
+        "title": "Studio Neutral Calibration",
+        "style": "neutral",
+        "size": 17
+      }
+    },
+    {
+      "id": "lut.warm-cinema",
+      "type": "lutCube",
+      "path": "luts/warm-cinema.cube",
+      "mediaType": "application/x-cube",
+      "bytes": 132739,
+      "sha256": "8cec07616182d0bcefd1765bc55ae4bf93810378ef7f1d93028d3e20c2992e95",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Warm cinema",
+      "meta": {
+        "title": "Studio Warm Cinema",
+        "style": "warmCinema",
+        "size": 17
+      }
+    },
+    {
+      "id": "lut.cool-documentary",
+      "type": "lutCube",
+      "path": "luts/cool-documentary.cube",
+      "mediaType": "application/x-cube",
+      "bytes": 132744,
+      "sha256": "0deaaff11c7bdaf2cb5ba42640c335dc672e1b6f4d3710232070622b011acaf2",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Cool documentary",
+      "meta": {
+        "title": "Studio Cool Documentary",
+        "style": "coolDocumentary",
+        "size": 17
+      }
+    },
+    {
+      "id": "lut.film-high-contrast",
+      "type": "lutCube",
+      "path": "luts/film-high-contrast.cube",
+      "mediaType": "application/x-cube",
+      "bytes": 132746,
+      "sha256": "dc0c3697774dc0b04d1e2700412655f4087abed710c7e2aab106f0a0b3e6822d",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Film high contrast",
+      "meta": {
+        "title": "Studio Film High Contrast",
+        "style": "filmHighContrast",
+        "size": 17
+      }
+    },
+    {
+      "id": "lut.soft-japanese",
+      "type": "lutCube",
+      "path": "luts/soft-japanese.cube",
+      "mediaType": "application/x-cube",
+      "bytes": 132741,
+      "sha256": "0c0195f49c8ae486c16f451a1e495c9c79ee15fa582a0df32cc69347e5892b58",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Soft Japanese",
+      "meta": {
+        "title": "Studio Soft Japanese",
+        "style": "softJapanese",
+        "size": 17
+      }
+    },
+    {
+      "id": "pack.transitions.admitted-v1",
+      "type": "transitionPack",
+      "path": "transitions/presets.json",
+      "mediaType": "application/json",
+      "bytes": 1696,
+      "sha256": "cec7ba309e71ec06fae265ead1d962b6fa10f98abaf27ff35cd9cb60294e6aa6",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Admitted transition presets",
+      "meta": {
+        "presetCount": 6,
+        "admittedKinds": [
+          "dissolve",
+          "incomingLuma"
+        ]
+      }
+    },
+    {
+      "id": "transition.dissolve.short",
+      "type": "transitionPreset",
+      "path": "transitions/presets.json",
+      "mediaType": "application/json",
+      "bytes": 1696,
+      "sha256": "cec7ba309e71ec06fae265ead1d962b6fa10f98abaf27ff35cd9cb60294e6aa6",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Dissolve short",
+      "meta": {
+        "id": "transition.dissolve.short",
+        "kind": "dissolve",
+        "label": "Dissolve short",
+        "beforeSeconds": 0.2,
+        "afterSeconds": 0.2
+      }
+    },
+    {
+      "id": "transition.dissolve.medium",
+      "type": "transitionPreset",
+      "path": "transitions/presets.json",
+      "mediaType": "application/json",
+      "bytes": 1696,
+      "sha256": "cec7ba309e71ec06fae265ead1d962b6fa10f98abaf27ff35cd9cb60294e6aa6",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Dissolve medium",
+      "meta": {
+        "id": "transition.dissolve.medium",
+        "kind": "dissolve",
+        "label": "Dissolve medium",
+        "beforeSeconds": 0.4,
+        "afterSeconds": 0.4
+      }
+    },
+    {
+      "id": "transition.dissolve.long",
+      "type": "transitionPreset",
+      "path": "transitions/presets.json",
+      "mediaType": "application/json",
+      "bytes": 1696,
+      "sha256": "cec7ba309e71ec06fae265ead1d962b6fa10f98abaf27ff35cd9cb60294e6aa6",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Dissolve long",
+      "meta": {
+        "id": "transition.dissolve.long",
+        "kind": "dissolve",
+        "label": "Dissolve long",
+        "beforeSeconds": 0.8,
+        "afterSeconds": 0.8
+      }
+    },
+    {
+      "id": "transition.luma-wipe.crisp",
+      "type": "transitionPreset",
+      "path": "transitions/presets.json",
+      "mediaType": "application/json",
+      "bytes": 1696,
+      "sha256": "cec7ba309e71ec06fae265ead1d962b6fa10f98abaf27ff35cd9cb60294e6aa6",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Luma wipe crisp",
+      "meta": {
+        "id": "transition.luma-wipe.crisp",
+        "kind": "incomingLuma",
+        "label": "Luma wipe crisp",
+        "effectType": "studio.fx/lumaWipe",
+        "pluginVersion": "1.0.0",
+        "maskMode": "incomingLuma",
+        "softness": 0.02,
+        "invert": false,
+        "beforeSeconds": 0.4,
+        "afterSeconds": 0.4
+      }
+    },
+    {
+      "id": "transition.luma-wipe.soft",
+      "type": "transitionPreset",
+      "path": "transitions/presets.json",
+      "mediaType": "application/json",
+      "bytes": 1696,
+      "sha256": "cec7ba309e71ec06fae265ead1d962b6fa10f98abaf27ff35cd9cb60294e6aa6",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Luma wipe soft",
+      "meta": {
+        "id": "transition.luma-wipe.soft",
+        "kind": "incomingLuma",
+        "label": "Luma wipe soft",
+        "effectType": "studio.fx/lumaWipe",
+        "pluginVersion": "1.0.0",
+        "maskMode": "incomingLuma",
+        "softness": 0.2,
+        "invert": false,
+        "beforeSeconds": 0.5,
+        "afterSeconds": 0.5
+      }
+    },
+    {
+      "id": "transition.luma-wipe.inverted",
+      "type": "transitionPreset",
+      "path": "transitions/presets.json",
+      "mediaType": "application/json",
+      "bytes": 1696,
+      "sha256": "cec7ba309e71ec06fae265ead1d962b6fa10f98abaf27ff35cd9cb60294e6aa6",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Luma wipe inverted",
+      "meta": {
+        "id": "transition.luma-wipe.inverted",
+        "kind": "incomingLuma",
+        "label": "Luma wipe inverted",
+        "effectType": "studio.fx/lumaWipe",
+        "pluginVersion": "1.0.0",
+        "maskMode": "incomingLuma",
+        "softness": 0.12,
+        "invert": true,
+        "beforeSeconds": 0.5,
+        "afterSeconds": 0.5
+      }
+    },
+    {
+      "id": "sticker.clapboard",
+      "type": "sticker",
+      "path": "stickers/clapboard.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 586,
+      "sha256": "d800bc7f9efe9dc1dd80f88479f999c0b37ff255d9cffbdf044dc01af6285d3d",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Clapboard",
+      "meta": {
+        "category": "production",
+        "label": "Clapboard",
+        "anchor": [
+          0.5,
+          0.5
+        ],
+        "defaultScale": 1.0,
+        "safeArea": [
+          0.08,
+          0.08,
+          0.08,
+          0.08
+        ],
+        "thumbnail": "stickers/clapboard.png",
+        "format": "svg"
+      }
+    },
+    {
+      "id": "sticker.clapboard.thumb",
+      "type": "stickerThumbnail",
+      "path": "stickers/clapboard.png",
+      "mediaType": "image/png",
+      "bytes": 568,
+      "sha256": "aefa06ada38b543a866276c8cfa89987eac07e5aca76cb486cec768ebc785a96",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Clapboard thumbnail",
+      "meta": {
+        "parent": "sticker.clapboard",
+        "width": 128,
+        "height": 128
+      }
+    },
+    {
+      "id": "sticker.star",
+      "type": "sticker",
+      "path": "stickers/star.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 321,
+      "sha256": "af775650cbfe406234b334a2ac76e0a309dc5fab2f3905e4556cd85b97879f6d",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Star burst",
+      "meta": {
+        "category": "accent",
+        "label": "Star burst",
+        "anchor": [
+          0.5,
+          0.5
+        ],
+        "defaultScale": 0.9,
+        "safeArea": [
+          0.1,
+          0.1,
+          0.1,
+          0.1
+        ],
+        "thumbnail": "stickers/star.png",
+        "format": "svg"
+      }
+    },
+    {
+      "id": "sticker.star.thumb",
+      "type": "stickerThumbnail",
+      "path": "stickers/star.png",
+      "mediaType": "image/png",
+      "bytes": 683,
+      "sha256": "bc1d0cf8b1e98695c65727dbfcd3058d5c655a146f6c2def810f62ff326e5b09",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Star burst thumbnail",
+      "meta": {
+        "parent": "sticker.star",
+        "width": 128,
+        "height": 128
+      }
+    },
+    {
+      "id": "sticker.pin",
+      "type": "sticker",
+      "path": "stickers/pin.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 285,
+      "sha256": "8d25f3c96f7fcadb8685a88cdb477c214f2d4f27fa17378e3b05630dd345e872",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Location pin",
+      "meta": {
+        "category": "location",
+        "label": "Location pin",
+        "anchor": [
+          0.5,
+          0.82
+        ],
+        "defaultScale": 1.0,
+        "safeArea": [
+          0.12,
+          0.08,
+          0.12,
+          0.04
+        ],
+        "thumbnail": "stickers/pin.png",
+        "format": "svg"
+      }
+    },
+    {
+      "id": "sticker.pin.thumb",
+      "type": "stickerThumbnail",
+      "path": "stickers/pin.png",
+      "mediaType": "image/png",
+      "bytes": 885,
+      "sha256": "e5a9673cab20f02e753bea0b97d2b746a667d9ae090f273ebc46e046bdcbaa4d",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Location pin thumbnail",
+      "meta": {
+        "parent": "sticker.pin",
+        "width": 128,
+        "height": 128
+      }
+    },
+    {
+      "id": "sticker.heart",
+      "type": "sticker",
+      "path": "stickers/heart.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 286,
+      "sha256": "38fba467ae1be975d0f95a032eab49f67225164e509728385e888d4018fbf129",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Heart",
+      "meta": {
+        "category": "accent",
+        "label": "Heart",
+        "anchor": [
+          0.5,
+          0.55
+        ],
+        "defaultScale": 0.95,
+        "safeArea": [
+          0.12,
+          0.1,
+          0.12,
+          0.08
+        ],
+        "thumbnail": "stickers/heart.png",
+        "format": "svg"
+      }
+    },
+    {
+      "id": "sticker.heart.thumb",
+      "type": "stickerThumbnail",
+      "path": "stickers/heart.png",
+      "mediaType": "image/png",
+      "bytes": 777,
+      "sha256": "835dea684bfb09dc84e6a7e0b5575e8addec7a574c336f77d6e8f21dae0acfe4",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Heart thumbnail",
+      "meta": {
+        "parent": "sticker.heart",
+        "width": 128,
+        "height": 128
+      }
+    },
+    {
+      "id": "sticker.spark",
+      "type": "sticker",
+      "path": "stickers/spark.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 286,
+      "sha256": "da32742c31fbd6666f7e2025f099555c011b14da0c500c8ecb0561bbb7ffa9c8",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Spark",
+      "meta": {
+        "category": "accent",
+        "label": "Spark",
+        "anchor": [
+          0.5,
+          0.47
+        ],
+        "defaultScale": 0.85,
+        "safeArea": [
+          0.1,
+          0.08,
+          0.1,
+          0.08
+        ],
+        "thumbnail": "stickers/spark.png",
+        "format": "svg"
+      }
+    },
+    {
+      "id": "sticker.spark.thumb",
+      "type": "stickerThumbnail",
+      "path": "stickers/spark.png",
+      "mediaType": "image/png",
+      "bytes": 633,
+      "sha256": "fb570589d16d4285b4940212311fd4c2d7bf02618cd886186fad9de78c30685b",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Spark thumbnail",
+      "meta": {
+        "parent": "sticker.spark",
+        "width": 128,
+        "height": 128
+      }
+    },
+    {
+      "id": "sticker.chevron",
+      "type": "sticker",
+      "path": "stickers/chevron.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 216,
+      "sha256": "011f625847bb2facb965a423b9b4177bccd74c09a768e40a9a1c592e1daababb",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Chevron",
+      "meta": {
+        "category": "direction",
+        "label": "Chevron",
+        "anchor": [
+          0.55,
+          0.5
+        ],
+        "defaultScale": 0.9,
+        "safeArea": [
+          0.12,
+          0.12,
+          0.1,
+          0.12
+        ],
+        "thumbnail": "stickers/chevron.png",
+        "format": "svg"
+      }
+    },
+    {
+      "id": "sticker.chevron.thumb",
+      "type": "stickerThumbnail",
+      "path": "stickers/chevron.png",
+      "mediaType": "image/png",
+      "bytes": 665,
+      "sha256": "1eeeb4d285ed8252af248e3765f78f52cd6c5234d7f87ecbb7b9ae56227c41c1",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Chevron thumbnail",
+      "meta": {
+        "parent": "sticker.chevron",
+        "width": 128,
+        "height": 128
+      }
+    },
+    {
+      "id": "sticker.check",
+      "type": "sticker",
+      "path": "stickers/check.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 310,
+      "sha256": "3e63a1dc40e30785b394cd52b927fa76e278d25527e165d29bb48f643eb995a8",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Check badge",
+      "meta": {
+        "category": "status",
+        "label": "Check badge",
+        "anchor": [
+          0.5,
+          0.5
+        ],
+        "defaultScale": 0.9,
+        "safeArea": [
+          0.1,
+          0.1,
+          0.1,
+          0.1
+        ],
+        "thumbnail": "stickers/check.png",
+        "format": "svg"
+      }
+    },
+    {
+      "id": "sticker.check.thumb",
+      "type": "stickerThumbnail",
+      "path": "stickers/check.png",
+      "mediaType": "image/png",
+      "bytes": 892,
+      "sha256": "8ebe59ea66e21844e4fce3ed4dd40a0982d79acecc432180f0e857b56718472f",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Check badge thumbnail",
+      "meta": {
+        "parent": "sticker.check",
+        "width": 128,
+        "height": 128
+      }
+    },
+    {
+      "id": "sticker.film-frame",
+      "type": "sticker",
+      "path": "stickers/film-frame.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 725,
+      "sha256": "47e5b311747101b040b7575a5dce4538c1fc4f762791e558b30a944ebccb22f0",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Film frame",
+      "meta": {
+        "category": "production",
+        "label": "Film frame",
+        "anchor": [
+          0.5,
+          0.5
+        ],
+        "defaultScale": 1.0,
+        "safeArea": [
+          0.08,
+          0.14,
+          0.08,
+          0.14
+        ],
+        "thumbnail": "stickers/film-frame.png",
+        "format": "svg"
+      }
+    },
+    {
+      "id": "sticker.film-frame.thumb",
+      "type": "stickerThumbnail",
+      "path": "stickers/film-frame.png",
+      "mediaType": "image/png",
+      "bytes": 390,
+      "sha256": "a6a505f5f0587a846a995b3374fba98a7161ca4bad5383ec79dc3264bda42a55",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Film frame thumbnail",
+      "meta": {
+        "parent": "sticker.film-frame",
+        "width": 128,
+        "height": 128
+      }
+    },
+    {
+      "id": "pack.stickers.starter-v1",
+      "type": "stickerPack",
+      "path": "stickers/catalog.json",
+      "mediaType": "application/json",
+      "bytes": 2777,
+      "sha256": "70f1e60721034d320c3b46f38e79d77609e9d16ef79ddac9dcaf3ffa146b13ff",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Starter sticker pack",
+      "meta": {
+        "stickerCount": 8
+      }
+    },
+    {
+      "id": "pack.captions.starter-v1",
+      "type": "captionStylePack",
+      "path": "captions/styles.json",
+      "mediaType": "application/json",
+      "bytes": 5338,
+      "sha256": "dac3621f2a0cfa4128e7a4118b5c4d899ea06ffe798857f8b6e1e51cc8de8ac6",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Starter caption style pack",
+      "meta": {
+        "styleCount": 7,
+        "fontFilesEmbedded": false
+      }
+    },
+    {
+      "id": "caption.style.high-contrast-bottom",
+      "type": "captionStyle",
+      "path": "captions/styles.json",
+      "mediaType": "application/json",
+      "bytes": 5338,
+      "sha256": "dac3621f2a0cfa4128e7a4118b5c4d899ea06ffe798857f8b6e1e51cc8de8ac6",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "High-contrast bottom",
+      "meta": {
+        "id": "caption.style.high-contrast-bottom",
+        "styleName": "HighContrastBottom",
+        "label": "High-contrast bottom",
+        "requestedFontFamily": "sans-serif",
+        "fontSize": 52,
+        "primaryColour": "FFFFFF",
+        "outlineColour": "000000",
+        "backColour": "000000",
+        "outline": 3,
+        "shadow": 0,
+        "alignment": 2,
+        "marginL": 80,
+        "marginR": 80,
+        "marginV": 64,
+        "playResX": 1920,
+        "playResY": 1080,
+        "safeAreaInsets": [
+          0.075,
+          0.075,
+          0.075,
+          0.075
+        ],
+        "layoutNormalized": [
+          0.12,
+          0.82,
+          0.88,
+          0.925
+        ],
+        "minContrast": 4.5,
+        "largeText": true,
+        "accessibilityPreset": true
+      }
+    },
+    {
+      "id": "caption.style.accessibility-large",
+      "type": "captionStyle",
+      "path": "captions/styles.json",
+      "mediaType": "application/json",
+      "bytes": 5338,
+      "sha256": "dac3621f2a0cfa4128e7a4118b5c4d899ea06ffe798857f8b6e1e51cc8de8ac6",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Accessibility large",
+      "meta": {
+        "id": "caption.style.accessibility-large",
+        "styleName": "AccessibilityLarge",
+        "label": "Accessibility large",
+        "requestedFontFamily": "sans-serif",
+        "fontSize": 64,
+        "primaryColour": "FFFFFF",
+        "outlineColour": "000000",
+        "backColour": "000000",
+        "outline": 4,
+        "shadow": 0,
+        "alignment": 2,
+        "marginL": 96,
+        "marginR": 96,
+        "marginV": 80,
+        "playResX": 1920,
+        "playResY": 1080,
+        "safeAreaInsets": [
+          0.08,
+          0.08,
+          0.08,
+          0.08
+        ],
+        "layoutNormalized": [
+          0.12,
+          0.78,
+          0.88,
+          0.915
+        ],
+        "minContrast": 4.5,
+        "largeText": true,
+        "accessibilityPreset": true
+      }
+    },
+    {
+      "id": "caption.style.lower-third-documentary",
+      "type": "captionStyle",
+      "path": "captions/styles.json",
+      "mediaType": "application/json",
+      "bytes": 5338,
+      "sha256": "dac3621f2a0cfa4128e7a4118b5c4d899ea06ffe798857f8b6e1e51cc8de8ac6",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Lower-third documentary",
+      "meta": {
+        "id": "caption.style.lower-third-documentary",
+        "styleName": "LowerThirdDocumentary",
+        "label": "Lower-third documentary",
+        "requestedFontFamily": "sans-serif",
+        "fontSize": 42,
+        "primaryColour": "F4F6FA",
+        "outlineColour": "0B1220",
+        "backColour": "0B1220",
+        "outline": 2,
+        "shadow": 1,
+        "alignment": 1,
+        "marginL": 120,
+        "marginR": 120,
+        "marginV": 96,
+        "playResX": 1920,
+        "playResY": 1080,
+        "safeAreaInsets": [
+          0.08,
+          0.08,
+          0.08,
+          0.1
+        ],
+        "layoutNormalized": [
+          0.1,
+          0.8,
+          0.62,
+          0.9
+        ],
+        "minContrast": 4.5,
+        "largeText": true,
+        "accessibilityPreset": false
+      }
+    },
+    {
+      "id": "caption.style.soft-shadow",
+      "type": "captionStyle",
+      "path": "captions/styles.json",
+      "mediaType": "application/json",
+      "bytes": 5338,
+      "sha256": "dac3621f2a0cfa4128e7a4118b5c4d899ea06ffe798857f8b6e1e51cc8de8ac6",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Soft shadow subtitle",
+      "meta": {
+        "id": "caption.style.soft-shadow",
+        "styleName": "SoftShadow",
+        "label": "Soft shadow subtitle",
+        "requestedFontFamily": "sans-serif",
+        "fontSize": 48,
+        "primaryColour": "F4F6FA",
+        "outlineColour": "12141A",
+        "backColour": "12141A",
+        "outline": 1,
+        "shadow": 3,
+        "alignment": 2,
+        "marginL": 80,
+        "marginR": 80,
+        "marginV": 72,
+        "playResX": 1920,
+        "playResY": 1080,
+        "safeAreaInsets": [
+          0.075,
+          0.075,
+          0.075,
+          0.08
+        ],
+        "layoutNormalized": [
+          0.14,
+          0.83,
+          0.86,
+          0.92
+        ],
+        "minContrast": 4.5,
+        "largeText": true,
+        "accessibilityPreset": false
+      }
+    },
+    {
+      "id": "caption.style.title-card",
+      "type": "captionStyle",
+      "path": "captions/styles.json",
+      "mediaType": "application/json",
+      "bytes": 5338,
+      "sha256": "dac3621f2a0cfa4128e7a4118b5c4d899ea06ffe798857f8b6e1e51cc8de8ac6",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Title card center",
+      "meta": {
+        "id": "caption.style.title-card",
+        "styleName": "TitleCard",
+        "label": "Title card center",
+        "requestedFontFamily": "sans-serif",
+        "fontSize": 72,
+        "primaryColour": "F4F6FA",
+        "outlineColour": "0B1220",
+        "backColour": "0B1220",
+        "outline": 2,
+        "shadow": 2,
+        "alignment": 5,
+        "marginL": 160,
+        "marginR": 160,
+        "marginV": 160,
+        "playResX": 1920,
+        "playResY": 1080,
+        "safeAreaInsets": [
+          0.1,
+          0.1,
+          0.1,
+          0.1
+        ],
+        "layoutNormalized": [
+          0.18,
+          0.4,
+          0.82,
+          0.6
+        ],
+        "minContrast": 4.5,
+        "largeText": true,
+        "accessibilityPreset": false
+      }
+    },
+    {
+      "id": "caption.style.outline-poster",
+      "type": "captionStyle",
+      "path": "captions/styles.json",
+      "mediaType": "application/json",
+      "bytes": 5338,
+      "sha256": "dac3621f2a0cfa4128e7a4118b5c4d899ea06ffe798857f8b6e1e51cc8de8ac6",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Outline poster lettering",
+      "meta": {
+        "id": "caption.style.outline-poster",
+        "styleName": "OutlinePoster",
+        "label": "Outline poster lettering",
+        "requestedFontFamily": "sans-serif",
+        "fontSize": 68,
+        "primaryColour": "F4F6FA",
+        "outlineColour": "0B1220",
+        "backColour": "0B1220",
+        "outline": 5,
+        "shadow": 0,
+        "alignment": 5,
+        "marginL": 140,
+        "marginR": 140,
+        "marginV": 140,
+        "playResX": 1920,
+        "playResY": 1080,
+        "safeAreaInsets": [
+          0.1,
+          0.1,
+          0.1,
+          0.1
+        ],
+        "layoutNormalized": [
+          0.16,
+          0.38,
+          0.84,
+          0.62
+        ],
+        "minContrast": 4.5,
+        "largeText": true,
+        "accessibilityPreset": false,
+        "lettering": true
+      }
+    },
+    {
+      "id": "caption.style.bar-readable",
+      "type": "captionStyle",
+      "path": "captions/styles.json",
+      "mediaType": "application/json",
+      "bytes": 5338,
+      "sha256": "dac3621f2a0cfa4128e7a4118b5c4d899ea06ffe798857f8b6e1e51cc8de8ac6",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Readable lower bar",
+      "meta": {
+        "id": "caption.style.bar-readable",
+        "styleName": "BarReadable",
+        "label": "Readable lower bar",
+        "requestedFontFamily": "sans-serif",
+        "fontSize": 48,
+        "primaryColour": "FFFFFF",
+        "outlineColour": "000000",
+        "backColour": "12141A",
+        "outline": 2,
+        "shadow": 0,
+        "alignment": 2,
+        "marginL": 96,
+        "marginR": 96,
+        "marginV": 72,
+        "playResX": 1920,
+        "playResY": 1080,
+        "safeAreaInsets": [
+          0.08,
+          0.08,
+          0.08,
+          0.08
+        ],
+        "layoutNormalized": [
+          0.12,
+          0.82,
+          0.88,
+          0.92
+        ],
+        "minContrast": 4.5,
+        "largeText": true,
+        "accessibilityPreset": true,
+        "lettering": true
+      }
+    },
+    {
+      "id": "look.example-traveler.front",
+      "type": "lookView",
+      "path": "looks/example-traveler/front.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 1472,
+      "sha256": "c134a6df05a566ecadf0a3e19662a5705c435de2513c3e62b26c41f7736e364d",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Starter traveler front (placeholder)",
+      "meta": {
+        "lookId": "look_example_traveler",
+        "role": "front",
+        "placeholder": true,
+        "source": "originalProcedural",
+        "png": "looks/example-traveler/front.png",
+        "i061Claimed": false,
+        "v026Claimed": false,
+        "exact3dReconstructionClaimed": false,
+        "nerfOr3dgsOpened": false
+      }
+    },
+    {
+      "id": "look.example-traveler.front.raster",
+      "type": "lookViewRaster",
+      "path": "looks/example-traveler/front.png",
+      "mediaType": "image/png",
+      "bytes": 1856,
+      "sha256": "72e41b8f05694219bc74c6814da3880228859f8cb25d73174bb50dada5097164",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Starter traveler front raster",
+      "meta": {
+        "lookId": "look_example_traveler",
+        "role": "front",
+        "width": 256,
+        "height": 320
+      }
+    },
+    {
+      "id": "look.example-traveler.left",
+      "type": "lookView",
+      "path": "looks/example-traveler/left.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 1169,
+      "sha256": "3e4ff15300051f33e0af4dd18e3c0ed167c919283d580c4f610eda004e260c50",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Starter traveler left (placeholder)",
+      "meta": {
+        "lookId": "look_example_traveler",
+        "role": "left",
+        "placeholder": true,
+        "source": "originalProcedural",
+        "png": "looks/example-traveler/left.png",
+        "i061Claimed": false,
+        "v026Claimed": false,
+        "exact3dReconstructionClaimed": false,
+        "nerfOr3dgsOpened": false
+      }
+    },
+    {
+      "id": "look.example-traveler.left.raster",
+      "type": "lookViewRaster",
+      "path": "looks/example-traveler/left.png",
+      "mediaType": "image/png",
+      "bytes": 1828,
+      "sha256": "c9e6547588cfb9cf02c2fe154f4d88096e2c7f0be33478c03fe1b56799b8ab52",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Starter traveler left raster",
+      "meta": {
+        "lookId": "look_example_traveler",
+        "role": "left",
+        "width": 256,
+        "height": 320
+      }
+    },
+    {
+      "id": "look.example-traveler.right",
+      "type": "lookView",
+      "path": "looks/example-traveler/right.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 1169,
+      "sha256": "58716747f78325735bd813446ff664063029e8ecf7ab57b31a01ce74d289c304",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Starter traveler right (placeholder)",
+      "meta": {
+        "lookId": "look_example_traveler",
+        "role": "right",
+        "placeholder": true,
+        "source": "originalProcedural",
+        "png": "looks/example-traveler/right.png",
+        "i061Claimed": false,
+        "v026Claimed": false,
+        "exact3dReconstructionClaimed": false,
+        "nerfOr3dgsOpened": false
+      }
+    },
+    {
+      "id": "look.example-traveler.right.raster",
+      "type": "lookViewRaster",
+      "path": "looks/example-traveler/right.png",
+      "mediaType": "image/png",
+      "bytes": 1824,
+      "sha256": "a289ee9fa9680c48bc0fbc3ec7efe490d7d7abf68780e80e7093d8e22f8fa8ee",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Starter traveler right raster",
+      "meta": {
+        "lookId": "look_example_traveler",
+        "role": "right",
+        "width": 256,
+        "height": 320
+      }
+    },
+    {
+      "id": "look.example-traveler.back",
+      "type": "lookView",
+      "path": "looks/example-traveler/back.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 1270,
+      "sha256": "e5255ff9a6c626536a49365c645fa3548d24e8b3b577c37a5f24af0d7017082f",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Starter traveler back (placeholder)",
+      "meta": {
+        "lookId": "look_example_traveler",
+        "role": "back",
+        "placeholder": true,
+        "source": "originalProcedural",
+        "png": "looks/example-traveler/back.png",
+        "i061Claimed": false,
+        "v026Claimed": false,
+        "exact3dReconstructionClaimed": false,
+        "nerfOr3dgsOpened": false
+      }
+    },
+    {
+      "id": "look.example-traveler.back.raster",
+      "type": "lookViewRaster",
+      "path": "looks/example-traveler/back.png",
+      "mediaType": "image/png",
+      "bytes": 1788,
+      "sha256": "92a70d1c708574704b9aa98b1042b5b8d12739bf26456200d49c32e865f4ad38",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Starter traveler back raster",
+      "meta": {
+        "lookId": "look_example_traveler",
+        "role": "back",
+        "width": 256,
+        "height": 320
+      }
+    },
+    {
+      "id": "look.example-traveler",
+      "type": "lookExample",
+      "path": "looks/example-traveler/look.json",
+      "mediaType": "application/json",
+      "bytes": 1585,
+      "sha256": "8a9f711c8695381428b5c74250e6fcbef1bd8f398e3bb4f39848b9f34887a863",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Starter traveler three-view example",
+      "meta": {
+        "placeholder": true,
+        "i061Claimed": false,
+        "v026Claimed": false
+      }
+    },
+    {
+      "id": "play-cover.crew-call-sheet",
+      "type": "playCover",
+      "path": "play-covers/crew.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 767,
+      "sha256": "b46d4a85c065e4590a0e3352f2ac993357863724115f24e3a250d7018aeb3db3",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Crew call-sheet cover",
+      "meta": {
+        "vocabulary": "crew",
+        "audienceHint": "crewDirector",
+        "png": "play-covers/crew.png",
+        "playRecipeInvented": false
+      }
+    },
+    {
+      "id": "play-cover.crew-call-sheet.raster",
+      "type": "playCoverRaster",
+      "path": "play-covers/crew.png",
+      "mediaType": "image/png",
+      "bytes": 1141,
+      "sha256": "353224bdd46f40c53145b94b7653666caff175668d138e7dc89f00d5f2d92a08",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Crew call-sheet cover raster",
+      "meta": {
+        "parent": "play-cover.crew-call-sheet",
+        "width": 320,
+        "height": 200
+      }
+    },
+    {
+      "id": "play-cover.mystery-script",
+      "type": "playCover",
+      "path": "play-covers/mystery.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 653,
+      "sha256": "44a2c699943138af5bb85ac0e254c010f650c310cdcbd3ffc00d2de2dc964493",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Mystery script cover",
+      "meta": {
+        "vocabulary": "mystery",
+        "audienceHint": "mysteryGm",
+        "png": "play-covers/mystery.png",
+        "playRecipeInvented": false
+      }
+    },
+    {
+      "id": "play-cover.mystery-script.raster",
+      "type": "playCoverRaster",
+      "path": "play-covers/mystery.png",
+      "mediaType": "image/png",
+      "bytes": 942,
+      "sha256": "a6417772aa1414e65a5419bd1349ae521a14e404f21910beb4221eb5a21e9c3c",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Mystery script cover raster",
+      "meta": {
+        "parent": "play-cover.mystery-script",
+        "width": 320,
+        "height": 200
+      }
+    },
+    {
+      "id": "play-cover.story-template",
+      "type": "playCover",
+      "path": "play-covers/story.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 456,
+      "sha256": "ae248aa12c37d3d72c6dce9996d7781d1a0d93c0f945072df43868815bc0a941",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Story template cover",
+      "meta": {
+        "vocabulary": "story",
+        "audienceHint": "crewDirector",
+        "png": "play-covers/story.png",
+        "playRecipeInvented": false
+      }
+    },
+    {
+      "id": "play-cover.story-template.raster",
+      "type": "playCoverRaster",
+      "path": "play-covers/story.png",
+      "mediaType": "image/png",
+      "bytes": 932,
+      "sha256": "96b4d62859e73c029e570cccc6bd01e31607599ce349f92bd9a2873fced85c2d",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Story template cover raster",
+      "meta": {
+        "parent": "play-cover.story-template",
+        "width": 320,
+        "height": 200
+      }
+    },
+    {
+      "id": "app.wordmark",
+      "type": "appWordmark",
+      "path": "app/wordmark.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 611,
+      "sha256": "18a4d91a05b88535e5ebd1aa85b1a899f9ab7b128ae7c2ee96831fd9951ff9b8",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Workbench wordmark",
+      "meta": {
+        "png": "app/wordmark.png"
+      }
+    },
+    {
+      "id": "app.wordmark.raster",
+      "type": "appWordmarkRaster",
+      "path": "app/wordmark.png",
+      "mediaType": "image/png",
+      "bytes": 802,
+      "sha256": "b1b787372c5dd99c40a2bebb2f6ee86cdc2eafe6912d1b67b448e7b552a26e92",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Workbench wordmark raster",
+      "meta": {
+        "parent": "app.wordmark"
+      }
+    },
+    {
+      "id": "app.empty-state",
+      "type": "appEmptyState",
+      "path": "app/empty-state.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 482,
+      "sha256": "cf68a84cfb8070d801ac55758cc5eef77d7e01765385f3ecbd52564a6af93a42",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Empty timeline illustration",
+      "meta": {
+        "png": "app/empty-state.png"
+      }
+    },
+    {
+      "id": "app.empty-state.raster",
+      "type": "appEmptyStateRaster",
+      "path": "app/empty-state.png",
+      "mediaType": "image/png",
+      "bytes": 730,
+      "sha256": "05c045931ec5eaef0efc47f7b5328e0ea640f04123d24c90124d5dddc8412545",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Empty timeline illustration raster",
+      "meta": {
+        "parent": "app.empty-state"
+      }
+    },
+    {
+      "id": "app.badge-original",
+      "type": "appBadge",
+      "path": "app/badge-original.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 249,
+      "sha256": "725b2fdd70401315c25cf7b3d57f09a11ad2378657c925b9d16d3a0ef75bad60",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Original-asset badge",
+      "meta": {
+        "png": "app/badge-original.png"
+      }
+    },
+    {
+      "id": "app.badge-original.raster",
+      "type": "appBadgeRaster",
+      "path": "app/badge-original.png",
+      "mediaType": "image/png",
+      "bytes": 687,
+      "sha256": "3dbe1eeaa053f6d8dc01bdf10d7ba1fd1e9034f7c7f2968bc151a3d19264630e",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Original-asset badge raster",
+      "meta": {
+        "parent": "app.badge-original"
+      }
+    },
+    {
+      "id": "app.badge-packable",
+      "type": "appBadge",
+      "path": "app/badge-packable.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 375,
+      "sha256": "6dd7ff69da05caf22d474fa87a4dbc72018eb1cac4fd7bf4eb2d4fff45271694",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Packable-asset badge",
+      "meta": {
+        "png": "app/badge-packable.png"
+      }
+    },
+    {
+      "id": "app.badge-packable.raster",
+      "type": "appBadgeRaster",
+      "path": "app/badge-packable.png",
+      "mediaType": "image/png",
+      "bytes": 351,
+      "sha256": "d2934aa217b8b46af205a65ae46f3f125c02c922a3ad1ae7fb89ee39b561e11f",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Packable-asset badge raster",
+      "meta": {
+        "parent": "app.badge-packable"
+      }
+    },
+    {
+      "id": "app.badge-starter",
+      "type": "appBadge",
+      "path": "app/badge-starter.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 259,
+      "sha256": "d3a6205556948048a21f8a12ae28b60862b5b773fb7d268b7c079faff1f655df",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Starter-pack badge",
+      "meta": {
+        "png": "app/badge-starter.png"
+      }
+    },
+    {
+      "id": "app.badge-starter.raster",
+      "type": "appBadgeRaster",
+      "path": "app/badge-starter.png",
+      "mediaType": "image/png",
+      "bytes": 540,
+      "sha256": "20b828f8adca32a9a4e67da8a1b1a1774985936fcf74b3154f1fe18fe9b295f2",
+      "license": "CC0-1.0",
+      "rights": {
+        "commercial": true,
+        "redistributable": true,
+        "origin": "original-procedural",
+        "thirdPartyCapture": false
+      },
+      "label": "Starter-pack badge raster",
+      "meta": {
+        "parent": "app.badge-starter"
+      }
+    }
+  ]
+}
