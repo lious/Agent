@@ -1,0 +1,22 @@
+{
+  "name": "studio_collab_edit",
+  "version": "0.1.0",
+  "publish_to": "none",
+  "description": "XD-008 cross-device edit proposal and conflict integration. This is not a real-device XD-010 qualification and is not a CRDT or last-writer-wins merge.",
+  "environment": {
+    "sdk": "^3.14.0"
+  },
+  "resolution": "workspace",
+  "dependencies": {
+    "studio_contracts": {
+      "path": "../studio_contracts"
+    },
+    "studio_document": {
+      "path": "../studio_document"
+    }
+  },
+  "dev_dependencies": {
+    "test": "^1.26.3",
+    "lints": "^6.0.0"
+  }
+}

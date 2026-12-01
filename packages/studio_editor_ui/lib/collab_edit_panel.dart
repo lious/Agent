@@ -1,0 +1,274 @@
+/// XD-008 collaboration proposal and conflict panel.
+/// This library does not import dart:io and can be used by Linux and Web.
+library;
+
+import 'package:material_ui/material_ui.dart';
+import 'package:studio_collab_edit/studio_collab_edit.dart';
+import 'package:studio_document/studio_document.dart';
+
+import 'ai_project_writeback.dart';
+
+final class ProjectCommandCollabPort implements CollabProjectPort {
+  ProjectCommandCollabPort(this.delegate);
+  final ProjectCommandPort delegate;
+
+  @override
+  ProjectDocument get current => delegate.current;
+  @override
+  bool get canUndo => delegate.canUndo;
+  @override
+  bool get canRedo => delegate.canRedo;
+  @override
+  bool get manualEditingAvailable => delegate.manualEditingAvailable;
+
+  @override
+  Future<ProjectDocument> edit(
+    EditOperation operation, {
+    required BigInt expectedRevision,
+  }) =>
+      delegate.edit(operation, expectedRevision: expectedRevision);
+
+  @override
+  Future<ProjectDocument> undo({required BigInt expectedRevision}) =>
+      delegate.undo(expectedRevision: expectedRevision);
+
+  @override
+  Future<ProjectDocument> redo({required BigInt expectedRevision}) =>
+      delegate.redo(expectedRevision: expectedRevision);
+}
+
+/// Editor-facing wrapper around [CollabSession].
+final class EditorCollabEditController extends ChangeNotifier {
+  EditorCollabEditController({
+    required CollabProjectPort port,
+    required this.deviceId,
+    this.deviceLabel = 'This device',
+  }) : session = CollabSession(port: port, localDeviceId: deviceId);
+
+  final String deviceId;
+  final String deviceLabel;
+  final CollabSession session;
+  Object? lastError;
+  ApplyOutcome? lastOutcome;
+
+  ProjectDocument get project => session.project;
+  BigInt get revision => session.revision;
+  bool get holdsWriterLease => session.holdsWriterLease;
+  List<ProposalRecord> get conflicts => session.conflicts;
+  List<ProposalRecord> get pending => session.pendingProposals;
+  List<AuditEvent> get auditTrail => session.auditTrail;
+  bool get canUndo => session.canUndo;
+  bool get canRedo => session.canRedo;
+  bool get manualEditingAvailable => session.manualEditingAvailable;
+
+  void acquireLease() {
+    lastError = null;
+    session.acquireLease();
+    notifyListeners();
+  }
+
+  void releaseLease() {
+    lastError = null;
+    session.releaseLease();
+    notifyListeners();
+  }
+
+  Future<ApplyOutcome> submitIntent(
+    CollabIntent intent, {
+    required String proposalId,
+    required String idempotencyKey,
+  }) async {
+    lastError = null;
+    try {
+      final proposal = session.proposalFromIntent(
+        intent: intent,
+        proposalId: proposalId,
+        idempotencyKey: idempotencyKey,
+      );
+      lastOutcome = await session.submitLocal(proposal);
+      notifyListeners();
+      return lastOutcome!;
+    } catch (error) {
+      lastError = error;
+      notifyListeners();
+      rethrow;
+    }
+  }
+
+  Future<ApplyOutcome> ingestRemote(EditProposal proposal) async {
+    lastError = null;
+    try {
+      lastOutcome = await session.ingestRemote(proposal);
+      notifyListeners();
+      return lastOutcome!;
+    } catch (error) {
+      lastError = error;
+      notifyListeners();
+      rethrow;
+    }
+  }
+
+  Future<ApplyOutcome> resolve(
+    String proposalId,
+    ResolutionStrategy strategy, {
+    CollabIntent? manualIntent,
+  }) async {
+    lastError = null;
+    try {
+      lastOutcome = await session.resolve(
+        proposalId: proposalId,
+        strategy: strategy,
+        manualIntent: manualIntent,
+      );
+      notifyListeners();
+      return lastOutcome!;
+    } catch (error) {
+      lastError = error;
+      notifyListeners();
+      rethrow;
+    }
+  }
+
+  Future<void> undo() async {
+    lastError = null;
+    await session.undo();
+    notifyListeners();
+  }
+
+  Future<void> redo() async {
+    lastError = null;
+    await session.redo();
+    notifyListeners();
+  }
+}
+
+class CollabEditPanel extends StatelessWidget {
+  const CollabEditPanel({super.key, required this.controller});
+
+  final EditorCollabEditController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        final conflicts = controller.conflicts;
+        return ExpansionTile(
+          key: const Key('collab-edit-panel'),
+          title: const Text('Cross-device edit proposals'),
+          subtitle: Text(
+            'Device ${controller.deviceLabel} · revision ${controller.revision} · '
+            '${conflicts.length} conflict(s)',
+          ),
+          children: [
+            ListTile(
+              key: const Key('collab-lease-status'),
+              title: Text(
+                controller.holdsWriterLease
+                    ? 'Writer lease held by ${controller.deviceId}'
+                    : 'Writer lease not held',
+              ),
+              trailing: OutlinedButton(
+                key: const Key('collab-lease-toggle'),
+                onPressed: controller.holdsWriterLease
+                    ? controller.releaseLease
+                    : controller.acquireLease,
+                child: Text(
+                  controller.holdsWriterLease ? 'Release lease' : 'Acquire lease',
+                ),
+              ),
+            ),
+            ListTile(
+              key: const Key('collab-revision'),
+              title: Text('Project revision ${controller.revision}'),
+              subtitle: Text(
+                'Manual editing available: ${controller.manualEditingAvailable}',
+              ),
+            ),
+            ListTile(
+              key: const Key('collab-pending-count'),
+              title: Text('Pending proposals: ${controller.pending.length}'),
+              subtitle: Text('Conflicts: ${conflicts.length}'),
+            ),
+            if (controller.lastError != null)
+              ListTile(
+                key: const Key('collab-last-error'),
+                title: Text('${controller.lastError}'),
+              ),
+            if (controller.lastOutcome != null)
+              ListTile(
+                key: const Key('collab-last-outcome'),
+                title: Text(
+                  'Last outcome: ${controller.lastOutcome!.kind.name}'
+                  '${controller.lastOutcome!.code == null ? '' : ' (${controller.lastOutcome!.code})'}',
+                ),
+                subtitle: Text(controller.lastOutcome!.detail),
+              ),
+            for (final conflict in conflicts)
+              _ConflictRow(
+                record: conflict,
+                onResolve: (strategy) =>
+                    controller.resolve(conflict.proposal.proposalId, strategy),
+              ),
+            if (controller.auditTrail.isNotEmpty)
+              ListTile(
+                key: const Key('collab-last-audit'),
+                title: Text('Last audit: ${controller.auditTrail.last.kind}'),
+                subtitle: Text(controller.auditTrail.last.detail),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _ConflictRow extends StatelessWidget {
+  const _ConflictRow({required this.record, required this.onResolve});
+
+  final ProposalRecord record;
+  final Future<void> Function(ResolutionStrategy strategy) onResolve;
+
+  @override
+  Widget build(BuildContext context) {
+    final id = record.proposal.proposalId;
+    final code = record.classification?.code ?? conflictUnresolved;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            key: Key('collab-conflict-row-$id'),
+            'Conflict $id · $code',
+          ),
+          Wrap(
+            spacing: 8,
+            children: [
+              OutlinedButton(
+                key: Key('collab-accept-local-$id'),
+                onPressed: () => onResolve(ResolutionStrategy.acceptLocal),
+                child: const Text('Accept local'),
+              ),
+              OutlinedButton(
+                key: Key('collab-accept-remote-$id'),
+                onPressed: () => onResolve(ResolutionStrategy.acceptRemote),
+                child: const Text('Accept remote'),
+              ),
+              OutlinedButton(
+                key: Key('collab-rebase-$id'),
+                onPressed: () => onResolve(ResolutionStrategy.rebaseProposal),
+                child: const Text('Rebase'),
+              ),
+              OutlinedButton(
+                key: Key('collab-manual-merge-$id'),
+                onPressed: () => onResolve(ResolutionStrategy.manualMerge),
+                child: const Text('Manual merge'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}

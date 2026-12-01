@@ -4,8 +4,10 @@ import 'model_pack_manager.dart';
 import 'model_pack_transfer.dart';
 import 'ai_workbench_actions.dart';
 import 'ai_project_writeback.dart';
+import 'collab_edit_panel.dart';
 export 'ai_project_writeback.dart';
 export 'model_pack_transfer.dart';
+export 'collab_edit_panel.dart';
 
 import 'package:studio_peer_ui/studio_peer_ui.dart';
 
@@ -101,6 +103,7 @@ class _FoundationAppState extends State<FoundationApp>
   late final EditorAiActionController _aiActions;
   late final EditorAiWritebackController _writeback;
   late final EditorModelPackTransferController _packTransfer;
+  late final EditorCollabEditController _collab;
   late final bool _ownedModelCatalog;
   late final bool _ownedPackTransfer;
 
@@ -387,6 +390,15 @@ class _FoundationAppState extends State<FoundationApp>
           catalog: _modelCatalog,
           delegate: const WebModelPackTransferUnavailableDelegate(),
         );
+    _collab = EditorCollabEditController(
+      port: ProjectCommandCollabPort(
+        WorkspaceProjectCommandPort(widget.workspace),
+      ),
+      deviceId: 'linux-desktop',
+      deviceLabel: 'Linux desktop',
+    );
+    _collab.acquireLease();
+    _collab.addListener(_onCollab);
     _project = widget.workspace.openDemo();
     _title = TextEditingController(text: _project.title);
     _masterGain.text = '${_project.toJson()['audioBuses'][0]['gainDb']}';
@@ -653,10 +665,19 @@ class _FoundationAppState extends State<FoundationApp>
     }
   }
 
+  void _onCollab() {
+    if (mounted) {
+      _project = widget.workspace.current;
+      setState(() {});
+    }
+  }
+
   @override
   void dispose() {
     _writeback.dispose();
     _aiActions.dispose();
+    _collab.removeListener(_onCollab);
+    _collab.dispose();
     if (_ownedPackTransfer) _packTransfer.dispose();
     if (_ownedModelCatalog) _modelCatalog.dispose();
     _pasteAt.dispose();
@@ -2872,6 +2893,7 @@ class _FoundationAppState extends State<FoundationApp>
                       controller: _aiActions,
                       writeback: _writeback,
                     ),
+                    CollabEditPanel(controller: _collab),
                     ExpansionTile(
                       key: const Key('caption-panel'),
                       title: const Text('Caption editor'),

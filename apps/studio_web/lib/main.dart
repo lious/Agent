@@ -3,6 +3,7 @@ import 'package:studio_editor_ui/model_pack_manager.dart';
 import 'package:studio_editor_ui/ai_workbench_actions.dart';
 import 'package:studio_editor_ui/ai_project_writeback.dart';
 import 'package:studio_editor_ui/model_pack_transfer.dart';
+import 'package:studio_editor_ui/collab_edit_panel.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -107,6 +108,7 @@ class _WebStudioState extends State<WebStudioApp> {
   late final EditorAiActionController _aiActions;
   late final EditorModelPackTransferController _packTransfer;
   EditorAiWritebackController? _writeback;
+  EditorCollabEditController? _collab;
   BrowserProjectCommandPort? _commands;
   @override
   void initState() {
@@ -219,6 +221,16 @@ class _WebStudioState extends State<WebStudioApp> {
         _title.text = project.title;
         _commands = commands;
         _writeback = writeback;
+        _collab?.removeListener(_onCollab);
+        _collab?.dispose();
+        final collab = EditorCollabEditController(
+          port: ProjectCommandCollabPort(commands),
+          deviceId: 'web-browser',
+          deviceLabel: 'Web browser',
+        );
+        collab.acquireLease();
+        collab.addListener(_onCollab);
+        _collab = collab;
       });
       writeback.addListener(_onWriteback);
     } catch (e) {
@@ -228,6 +240,15 @@ class _WebStudioState extends State<WebStudioApp> {
 
   void _onWriteback() {
     final document = _writeback?.project;
+    if (!mounted || document == null) return;
+    setState(() {
+      _project = document;
+      _title.text = document.title;
+    });
+  }
+
+  void _onCollab() {
+    final document = _collab?.project;
     if (!mounted || document == null) return;
     setState(() {
       _project = document;
@@ -291,6 +312,8 @@ class _WebStudioState extends State<WebStudioApp> {
   void dispose() {
     _writeback?.removeListener(_onWriteback);
     _writeback?.dispose();
+    _collab?.removeListener(_onCollab);
+    _collab?.dispose();
     _aiActions.dispose();
     _packTransfer.dispose();
     _modelCatalog.dispose();
@@ -324,6 +347,7 @@ class _WebStudioState extends State<WebStudioApp> {
               controller: _aiActions,
               writeback: _writeback,
             ),
+            if (_collab != null) CollabEditPanel(controller: _collab!),
             if (_fixture != null) ...[
               Text('Fixture App rebuild: $_fixtureRebuilds'),
               TextButton(

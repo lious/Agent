@@ -25,6 +25,9 @@
     },
     "studio_model_install": {
       "path": "../studio_model_install"
+    },
+    "studio_collab_edit": {
+      "path": "../studio_collab_edit"
     }
   },
   "dev_dependencies": {

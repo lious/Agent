@@ -1,0 +1,17 @@
+{
+  "increment": "4.79",
+  "base": "68e9eea5a4622e067b3c20a164377798f3db31dc",
+  "adr": "0362",
+  "task": "XD-008",
+  "dartIoImportedByWebSafeBarrel": false,
+  "sqliteUserVersion": 9,
+  "editProposalsTableAdded": false,
+  "xd008MarkedCompleteOrPartial": false,
+  "lwwOrCrdtClaimed": false,
+  "resolutionStrategies": [
+    "acceptLocal",
+    "acceptRemote",
+    "manualMerge",
+    "rebaseProposal"
+  ]
+}
