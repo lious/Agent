@@ -5,6 +5,7 @@ import 'package:studio_editor_ui/ai_project_writeback.dart';
 import 'package:studio_editor_ui/model_pack_transfer.dart';
 import 'package:studio_editor_ui/collab_edit_panel.dart';
 import 'package:studio_editor_ui/subscription_paywall.dart';
+import 'package:studio_editor_ui/cloud_jobs_quota_panel.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -111,6 +112,7 @@ class _WebStudioState extends State<WebStudioApp> {
   EditorAiWritebackController? _writeback;
   EditorCollabEditController? _collab;
   EditorSubscriptionController? _subscription;
+  EditorCloudGatewayController? _cloud;
   BrowserProjectCommandPort? _commands;
   @override
   void initState() {
@@ -238,6 +240,11 @@ class _WebStudioState extends State<WebStudioApp> {
         final subscription = EditorSubscriptionController();
         subscription.addListener(_onSubscription);
         _subscription = subscription;
+        _cloud?.removeListener(_onCloud);
+        _cloud?.dispose();
+        final cloud = EditorCloudGatewayController(billing: subscription.service);
+        cloud.addListener(_onCloud);
+        _cloud = cloud;
       });
       writeback.addListener(_onWriteback);
     } catch (e) {
@@ -264,6 +271,10 @@ class _WebStudioState extends State<WebStudioApp> {
   }
 
   void _onSubscription() {
+    if (mounted) setState(() {});
+  }
+
+  void _onCloud() {
     if (mounted) setState(() {});
   }
 
@@ -327,6 +338,8 @@ class _WebStudioState extends State<WebStudioApp> {
     _collab?.dispose();
     _subscription?.removeListener(_onSubscription);
     _subscription?.dispose();
+    _cloud?.removeListener(_onCloud);
+    _cloud?.dispose();
     _aiActions.dispose();
     _packTransfer.dispose();
     _modelCatalog.dispose();
@@ -363,6 +376,7 @@ class _WebStudioState extends State<WebStudioApp> {
             if (_collab != null) CollabEditPanel(controller: _collab!),
             if (_subscription != null)
               SubscriptionPaywallPanel(controller: _subscription!),
+            if (_cloud != null) CloudJobsQuotaPanel(controller: _cloud!),
             if (_fixture != null) ...[
               Text('Fixture App rebuild: $_fixtureRebuilds'),
               TextButton(

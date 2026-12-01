@@ -1,0 +1,22 @@
+{
+  "name": "studio_cloud_ports",
+  "version": "0.1.0",
+  "publish_to": "none",
+  "description": "V-019/V-021 cloud capability, quote, outbox, and cost-guard contracts. This is not a live provider or a V-019/V-021 qualification.",
+  "environment": {
+    "sdk": "^3.14.0"
+  },
+  "resolution": "workspace",
+  "dependencies": {
+    "studio_contracts": {
+      "path": "../studio_contracts"
+    },
+    "studio_billing": {
+      "path": "../studio_billing"
+    }
+  },
+  "dev_dependencies": {
+    "test": "^1.26.3",
+    "lints": "^6.0.0"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "increment": "4.81",
+  "base": "2b07211c5404d94e1e18a7f8e4604669fb839e8f",
+  "adr": "0364",
+  "tasks": ["V-019", "V-021"],
+  "dartIoImportedByWebSafeBarrel": false,
+  "sqliteUserVersion": 9,
+  "v019Claimed": false,
+  "v021Claimed": false,
+  "paidApiCalled": false,
+  "liveProviderConnected": false,
+  "liveNetworkCalls": 0,
+  "paidApiSpendUsd": 0,
+  "requestCloudAsrStillToolNotAllowed": true,
+  "localPackMissingSilentPromotionForbidden": true
+}

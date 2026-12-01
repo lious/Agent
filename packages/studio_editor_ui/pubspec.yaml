@@ -31,6 +31,9 @@
     },
     "studio_billing": {
       "path": "../studio_billing"
+    },
+    "studio_cloud_ports": {
+      "path": "../studio_cloud_ports"
     }
   },
   "dev_dependencies": {
