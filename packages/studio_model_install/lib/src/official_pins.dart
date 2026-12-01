@@ -801,11 +801,62 @@ final officialLamaBigPin = OfficialModelPackPin(
   ),
 );
 
+/// Official Qwen/Qwen3-1.7B-GGUF Q8_0 for the already-named
+/// qwen3-1.7b@1.0.0 pack (s10 / s12a / Increment 3.79 catalog). Official
+/// Hugging Face card Qwen/Qwen3-1.7B-GGUF, observed 2026-12-01
+/// (Asia/Shanghai) at official revision
+/// 90862c4b9d2787eaed51d12237eafdfe7c5f6077, publishes only
+/// Qwen3-1.7B-Q8_0.gguf. s6b R02 already recorded that the official
+/// GGUF card confirms Q8_0 and forbids claiming a self-built Q4 as an
+/// official release. The product target remains Q4_K_M and Q8 stays the
+/// official quality baseline; this pin is the official published Q8_0
+/// file, not a third-party Q4_K_M and not a self-built quantization.
+final officialQwen317bPin = OfficialModelPackPin(
+  packId: packQwen317b,
+  version: '1.0.0',
+  payloadUrl: Uri.parse(
+    'https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/90862c4b9d2787eaed51d12237eafdfe7c5f6077/Qwen3-1.7B-Q8_0.gguf',
+  ),
+  filename: 'Qwen3-1.7B-Q8_0.gguf',
+  sizeBytes: 1834426016,
+  digestSha256:
+      '061b54daade076b5d3362dac252678d17da8c68f07560be70818cace6590cb1a',
+  payloadKind: 'gguf',
+  sourceRevisionNote:
+      'Official Qwen/Qwen3-1.7B-GGUF Qwen3-1.7B-Q8_0.gguf at official '
+      'revision 90862c4b9d2787eaed51d12237eafdfe7c5f6077 (observed '
+      '2026-12-01, Asia/Shanghai). Official card and README name only '
+      'q8_0; official llama.cpp quickstart uses Q8_0. Size 1834426016. '
+      'This is the official Qwen org GGUF, not a third-party '
+      'quantization and not a self-built Q4_K_M. s10 / s12a / V-008 '
+      'keep Q4_K_M as the product target and Q8 as the official quality '
+      'baseline; this increment does not invent an unofficial Q4 or '
+      'claim V-008 passed. Official project LICENSE is Apache-2.0; '
+      'commercial-grant evidence stays unknown with allow_with_warning. '
+      'No Studio commercial grant is recorded. Pack id remains the '
+      'already-official qwen3-1.7b@1.0.0 from Increment 3.79 / 3.80; '
+      't170u fills the missing 3.77 pack pin without inventing a new '
+      'Qwen pack id and without inventing an RNNoise pack id, a SCUNet '
+      'Studio pack id, or CosyVoice3 / OpenVoiceV2 pack ids. This pack '
+      'pin is not a llama.cpp Linux runtime and not a V-008 inference '
+      'probe. Untrusted payloadKind pickle remains refused.',
+  licenseEvidence: ModelLicenseEvidence(
+    status: 'unknown',
+    licenseId: 'apache-2.0',
+    termsSha256:
+        '5de36594c10839788a8c589443a8ef9d8b8d17c65a1b5807206ae037fc36c6bd',
+    evidenceUrl:
+        'https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/'
+        '90862c4b9d2787eaed51d12237eafdfe7c5f6077/LICENSE',
+  ),
+);
+
 /// Official pins known in this increment: whisper-base@1.0.0 (4.45),
 /// demucs-htdemucs@1.0.0 (4.48), realesrgan-x4plus@1.0.0 (4.50),
 /// kokoro-82m@1.0.0 (4.52), cosyvoice2-0.5b@1.0.0 (4.54),
 /// mobilesam-vit-t@1.0.0 (4.56), sam2.1-hiera-tiny@1.0.0 (4.58),
-/// birefnet-general@1.0.0 (4.60), and lama-big@1.0.0 (4.62).
+/// birefnet-general@1.0.0 (4.60), lama-big@1.0.0 (4.62), and
+/// qwen3-1.7b@1.0.0 (4.64).
 final officialStudioPackPins = Map<String, OfficialModelPackPin>.unmodifiable({
   packWhisperBase: officialWhisperBasePin,
   packDemucsHtdemucs: officialDemucsHtdemucsPin,
@@ -816,4 +867,5 @@ final officialStudioPackPins = Map<String, OfficialModelPackPin>.unmodifiable({
   packSam21HieraTiny: officialSam21HieraTinyPin,
   packBirefnetGeneral: officialBirefnetGeneralPin,
   packLamaBig: officialLamaBigPin,
+  packQwen317b: officialQwen317bPin,
 });

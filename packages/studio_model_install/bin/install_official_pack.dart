@@ -12,7 +12,8 @@ import 'package:studio_model_install/studio_model_install.dart';
 /// `--pack mobilesam-vit-t@1.0.0` for the 4.56 official pin,
 /// `--pack sam2.1-hiera-tiny@1.0.0` for the 4.58 official pin,
 /// `--pack birefnet-general@1.0.0` for the 4.60 official pin, or
-/// `--pack lama-big@1.0.0` for the 4.62 official pin.
+/// `--pack lama-big@1.0.0` for the 4.62 official pin, or
+/// `--pack qwen3-1.7b@1.0.0` for the 4.64 official pin.
 void main(List<String> args) async {
   String packId = packWhisperBase;
   var root = defaultStudioModelPackRoot;

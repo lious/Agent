@@ -10,6 +10,7 @@ __pycache__/
 
 # Model weight artifacts must never be committed.
 *.ggml
+*.gguf
 ggml-*.bin
 *.ckpt
 *.safetensors
