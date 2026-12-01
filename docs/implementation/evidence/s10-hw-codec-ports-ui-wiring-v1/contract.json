@@ -1,0 +1,21 @@
+{
+  "increment": "4.87",
+  "base": "6e6cf49167ee1f581f4f144c37f6712bcdea49c6",
+  "adr": "0370",
+  "tasks": [
+    "I-016",
+    "I-017",
+    "I-018",
+    "I-019"
+  ],
+  "dartIoImportedByWebSafePanel": false,
+  "dartIoImportedByWebApp": false,
+  "sqliteUserVersion": 9,
+  "i016Claimed": false,
+  "i017Claimed": false,
+  "i018Claimed": false,
+  "i019Claimed": false,
+  "commercialCompliancePassed": false,
+  "requireLgplOnlyDefault": true,
+  "frozenHwCodecPortsUntouched": true
+}

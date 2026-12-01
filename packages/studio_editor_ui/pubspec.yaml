@@ -49,6 +49,9 @@
     },
     "studio_preview_3d": {
       "path": "../studio_preview_3d"
+    },
+    "studio_hw_codec_ports": {
+      "path": "../studio_hw_codec_ports"
     }
   },
   "dev_dependencies": {

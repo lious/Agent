@@ -49,6 +49,9 @@
     "studio_assets": {
       "path": "../../packages/studio_assets"
     },
+    "studio_hw_codec_ports": {
+      "path": "../../packages/studio_hw_codec_ports"
+    },
     "file_selector_linux": "0.9.4+1",
     "file_selector_platform_interface": "2.7.0",
     "cross_file": "0.3.5+5",

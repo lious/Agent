@@ -11,6 +11,7 @@ import 'package:studio_model_install/studio_model_install.dart';
 import 'linux_ai_action_runner.dart';
 import 'linux_gated_download_bridge.dart';
 import 'linux_model_pack_transfer_bridge.dart';
+import 'linux_hw_codec_probe_delegate.dart';
 
 void main(List<String> args) {
   WidgetsFlutterBinding.ensureInitialized();
@@ -53,6 +54,7 @@ void main(List<String> args) {
             modelCatalog: modelCatalog,
             aiActionRunner: aiActionRunner,
             packTransfer: packTransfer,
+            hwCodecProbe: LinuxHwCodecProbeDelegate(),
           ),
   );
   if (args.contains('--smoke-test')) {

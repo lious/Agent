@@ -12,6 +12,7 @@ import 'audio_loudness_limiter_panel.dart';
 import 'locale_accessibility_panel.dart';
 import 'hdr_color_capability_panel.dart';
 import 'preview_3d_panel.dart';
+import 'hw_codec_diagnostics_panel.dart';
 export 'ai_project_writeback.dart';
 export 'model_pack_transfer.dart';
 export 'collab_edit_panel.dart';
@@ -22,6 +23,7 @@ export 'audio_loudness_limiter_panel.dart';
 export 'locale_accessibility_panel.dart';
 export 'hdr_color_capability_panel.dart';
 export 'preview_3d_panel.dart';
+export 'hw_codec_diagnostics_panel.dart';
 
 import 'package:studio_peer_ui/studio_peer_ui.dart';
 
@@ -79,11 +81,13 @@ class FoundationApp extends StatefulWidget {
     this.modelCatalog,
     this.aiActionRunner,
     this.packTransfer,
+    this.hwCodecProbe,
   });
   final StudioWorkspace workspace;
   final EditorModelCatalogController? modelCatalog;
   final EditorAiActionRunner? aiActionRunner;
   final EditorModelPackTransferController? packTransfer;
+  final HwCodecHostProbeDelegate? hwCodecProbe;
   @override
   State<FoundationApp> createState() => _FoundationAppState();
 }
@@ -125,6 +129,7 @@ class _FoundationAppState extends State<FoundationApp>
   late final EditorLocaleA11yController _localeA11y;
   late final EditorHdrColorController _hdrColor;
   late final EditorPreview3DController _preview3d;
+  late final EditorHwCodecController _hwCodec;
   late final bool _ownedModelCatalog;
   late final bool _ownedPackTransfer;
 
@@ -434,6 +439,8 @@ class _FoundationAppState extends State<FoundationApp>
     _hdrColor.addListener(_onHdrColor);
     _preview3d = EditorPreview3DController();
     _preview3d.addListener(_onPreview3d);
+    _hwCodec = EditorHwCodecController(probe: widget.hwCodecProbe);
+    _hwCodec.addListener(_onHwCodec);
     _project = widget.workspace.openDemo();
     _title = TextEditingController(text: _project.title);
     _masterGain.text = '${_project.toJson()['audioBuses'][0]['gainDb']}';
@@ -735,6 +742,10 @@ class _FoundationAppState extends State<FoundationApp>
     if (mounted) setState(() {});
   }
 
+  void _onHwCodec() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
     _writeback.dispose();
@@ -755,6 +766,8 @@ class _FoundationAppState extends State<FoundationApp>
     _hdrColor.dispose();
     _preview3d.removeListener(_onPreview3d);
     _preview3d.dispose();
+    _hwCodec.removeListener(_onHwCodec);
+    _hwCodec.dispose();
     if (_ownedPackTransfer) _packTransfer.dispose();
     if (_ownedModelCatalog) _modelCatalog.dispose();
     _pasteAt.dispose();
@@ -2979,6 +2992,7 @@ class _FoundationAppState extends State<FoundationApp>
                     LocaleAccessibilityPanel(controller: _localeA11y),
                     HdrColorCapabilityPanel(controller: _hdrColor),
                     Preview3DPanel(controller: _preview3d),
+                    HwCodecDiagnosticsPanel(controller: _hwCodec),
                     ExpansionTile(
                       key: const Key('caption-panel'),
                       title: const Text('Caption editor'),
