@@ -1,0 +1,26 @@
+{
+  "increment": "4.95",
+  "base": "0e2d1526478d80ed3d24efaaadb6f7c16c8807e8",
+  "adr": "0378",
+  "tasks": ["I-025", "I-055", "I-061", "I-008"],
+  "dartIoImportedByNewLibraries": false,
+  "sqliteUserVersion": 9,
+  "i025Claimed": false,
+  "i055Claimed": false,
+  "i061Claimed": false,
+  "v026Claimed": false,
+  "i008Claimed": false,
+  "foundationAppRewritten": false,
+  "countsUnchanged": "0/62/12/13",
+  "xdCountsUnchanged": "0/8/1/1",
+  "frozenVisualLanguageUntouched": true,
+  "frozenI055SuiteUntouched": true,
+  "licenseCoreUntouched": true,
+  "newOfficialTests": {
+    "document": 0,
+    "sdk": 0,
+    "ui": 14
+  },
+  "targetedRegressionPassed": 126,
+  "renumberNote": "Renumbered to Increment 4.95 / ADR 0378 on isolated replay onto tip 90014fe, which already occupied Increment 4.94 / ADR 0377 (prefab library shell wiring). Originally local 4.94 / ADR 0377 because 4.93 / ADR 0376 was reserved for in-flight prefab expansion."
+}
