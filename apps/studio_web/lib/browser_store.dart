@@ -226,12 +226,29 @@ final class BrowserProjectStore {
         'revision': next.revision.toString(),
         'snapshotHash': next.hash,
       };
+      var undoHeads = [
+        for (final item in (record['undoHeads'] as List? ?? const []))
+          item,
+      ];
+      var redoHeads = [
+        for (final item in (record['redoHeads'] as List? ?? const []))
+          item,
+      ];
+      if (next.hash != before.hash) {
+        undoHeads.add(before.toJson());
+        if (undoHeads.length > 64) {
+          undoHeads = undoHeads.sublist(undoHeads.length - 64);
+        }
+        redoHeads = [];
+      }
       return {
         ...record,
         'head': next.toJson(),
         'versions': versions,
         'receipts': receipts,
         'idCounter': counter.toString(),
+        'undoHeads': undoHeads,
+        'redoHeads': redoHeads,
       };
     });
   }
@@ -298,6 +315,113 @@ final class BrowserProjectStore {
     tx.onabort = abort.toJS;
     tx.onerror = abort.toJS;
     return c.future;
+  }
+
+  bool canUndoRecord(Map<String, dynamic> record) =>
+      (record['undoHeads'] as List? ?? const []).isNotEmpty;
+
+  Future<({bool canUndo, bool canRedo})> historyFlags(String id) async {
+    final document = await _record(id);
+    final undo = document['undoHeads'] as List? ?? const [];
+    final redo = document['redoHeads'] as List? ?? const [];
+    return (canUndo: undo.isNotEmpty, canRedo: redo.isNotEmpty);
+  }
+
+  Future<Map<String, dynamic>> _record(String id) async {
+    final tx = _db.transaction('projects'.toJS),
+        r = tx.objectStore('projects').get(_key(id).toJS),
+        c = Completer<Map<String, dynamic>>();
+    r.onsuccess = ((web.Event e) {
+      try {
+        if (r.result == null) throw const StudioException('PROJECT_NOT_FOUND');
+        final data =
+            jsonDecode((r.result as JSString).toDart) as Map<String, dynamic>;
+        _verified(data, id);
+        c.complete(data);
+      } catch (e) {
+        c.completeError(e);
+      }
+    }).toJS;
+    r.onerror = ((web.Event e) {
+      c.completeError(const StudioException('WEB_STORAGE_READ_FAILED'));
+    }).toJS;
+    return c.future;
+  }
+
+  Future<ProjectDocument> undo(
+    String id, {
+    required BigInt expectedRevision,
+  }) {
+    return _write(id, (record) {
+      if (record == null) throw const StudioException('PROJECT_NOT_FOUND');
+      final before = ProjectDocument.fromJson(
+        record['head'] as Map<String, dynamic>,
+      );
+      if (before.revision != expectedRevision) {
+        throw const StudioException('REVISION_CONFLICT');
+      }
+      final undoHeads = [
+        for (final item in (record['undoHeads'] as List? ?? const [])) item,
+      ];
+      if (undoHeads.isEmpty) {
+        throw const StudioException('NOTHING_TO_UNDO');
+      }
+      final previous = ProjectDocument.fromJson(
+        Map<String, dynamic>.from(undoHeads.removeLast() as Map),
+      );
+      final redoHeads = [
+        for (final item in (record['redoHeads'] as List? ?? const [])) item,
+        before.toJson(),
+      ];
+      final next = previous.withTitle(
+        previous.title,
+        before.revision + BigInt.one,
+      );
+      return {
+        ...record,
+        'head': next.toJson(),
+        'undoHeads': undoHeads,
+        'redoHeads': redoHeads,
+      };
+    });
+  }
+
+  Future<ProjectDocument> redo(
+    String id, {
+    required BigInt expectedRevision,
+  }) {
+    return _write(id, (record) {
+      if (record == null) throw const StudioException('PROJECT_NOT_FOUND');
+      final before = ProjectDocument.fromJson(
+        record['head'] as Map<String, dynamic>,
+      );
+      if (before.revision != expectedRevision) {
+        throw const StudioException('REVISION_CONFLICT');
+      }
+      final redoHeads = [
+        for (final item in (record['redoHeads'] as List? ?? const [])) item,
+      ];
+      if (redoHeads.isEmpty) {
+        throw const StudioException('NOTHING_TO_REDO');
+      }
+      final restored = ProjectDocument.fromJson(
+        Map<String, dynamic>.from(redoHeads.removeLast() as Map),
+      );
+      final undoHeads = [
+        for (final item in (record['undoHeads'] as List? ?? const [])) item,
+        before.toJson(),
+      ];
+      final next = restored.withTitle(
+        restored.title,
+        before.revision + BigInt.one,
+      );
+      return {
+        ...record,
+        'head': next.toJson(),
+        'undoHeads': undoHeads,
+        'redoHeads': redoHeads,
+      };
+    });
   }
 
   void close() => _db.close();

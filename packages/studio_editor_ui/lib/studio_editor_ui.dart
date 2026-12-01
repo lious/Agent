@@ -2,6 +2,8 @@ import 'resource_preservation_panel.dart';
 import 'project_inspector.dart';
 import 'model_pack_manager.dart';
 import 'ai_workbench_actions.dart';
+import 'ai_project_writeback.dart';
+export 'ai_project_writeback.dart';
 
 import 'package:studio_peer_ui/studio_peer_ui.dart';
 
@@ -22,6 +24,36 @@ part 'clipboard_controls.dart';
 
 /// Shared local-video workbench. Unsupported media/operations fail explicitly;
 /// this is not the complete timeline, preview, audio mixer, or AI product UI.
+/// Desktop adapter over the official [StudioWorkspace] command stack.
+final class WorkspaceProjectCommandPort implements ProjectCommandPort {
+  WorkspaceProjectCommandPort(this.workspace);
+  final StudioWorkspace workspace;
+
+  @override
+  ProjectDocument get current => workspace.current;
+  @override
+  bool get canUndo => workspace.canUndo;
+  @override
+  bool get canRedo => workspace.canRedo;
+  @override
+  bool get manualEditingAvailable => true;
+
+  @override
+  Future<ProjectDocument> edit(
+    EditOperation operation, {
+    required BigInt expectedRevision,
+  }) async =>
+      workspace.edit(operation, expectedRevision: expectedRevision);
+
+  @override
+  Future<ProjectDocument> undo({required BigInt expectedRevision}) async =>
+      workspace.undo(expectedRevision: expectedRevision);
+
+  @override
+  Future<ProjectDocument> redo({required BigInt expectedRevision}) async =>
+      workspace.redo(expectedRevision: expectedRevision);
+}
+
 class FoundationApp extends StatefulWidget {
   const FoundationApp({
     super.key,
@@ -63,6 +95,7 @@ class _FoundationAppState extends State<FoundationApp>
   final _inspectionPath = TextEditingController();
   late final EditorModelCatalogController _modelCatalog;
   late final EditorAiActionController _aiActions;
+  late final EditorAiWritebackController _writeback;
   late final bool _ownedModelCatalog;
 
   Future<List<int>> _readInspectionFile() async {
@@ -339,6 +372,9 @@ class _FoundationAppState extends State<FoundationApp>
       catalog: _modelCatalog,
       runner: widget.aiActionRunner ?? const LocalRuntimeUnavailableRunner(),
     );
+    _writeback = EditorAiWritebackController(
+      port: WorkspaceProjectCommandPort(widget.workspace),
+    );
     _project = widget.workspace.openDemo();
     _title = TextEditingController(text: _project.title);
     _masterGain.text = '${_project.toJson()['audioBuses'][0]['gainDb']}';
@@ -607,6 +643,7 @@ class _FoundationAppState extends State<FoundationApp>
 
   @override
   void dispose() {
+    _writeback.dispose();
     _aiActions.dispose();
     if (_ownedModelCatalog) _modelCatalog.dispose();
     _pasteAt.dispose();
@@ -2815,7 +2852,10 @@ class _FoundationAppState extends State<FoundationApp>
                       loadSelectedBytes: _readInspectionFile,
                     ),
                     ModelPackManagerPanel(controller: _modelCatalog),
-                    AiWorkbenchActionPanel(controller: _aiActions),
+                    AiWorkbenchActionPanel(
+                      controller: _aiActions,
+                      writeback: _writeback,
+                    ),
                     ExpansionTile(
                       key: const Key('caption-panel'),
                       title: const Text('Caption editor'),

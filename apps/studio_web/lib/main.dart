@@ -1,6 +1,7 @@
 import 'package:studio_editor_ui/project_inspector.dart';
 import 'package:studio_editor_ui/model_pack_manager.dart';
 import 'package:studio_editor_ui/ai_workbench_actions.dart';
+import 'package:studio_editor_ui/ai_project_writeback.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -12,6 +13,7 @@ import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/studio_document.dart';
 
 import 'browser_store.dart';
+import 'browser_command_port.dart';
 
 import 'package:studio_assets/studio_signed_skill_import_web.dart';
 
@@ -102,6 +104,8 @@ class _WebStudioState extends State<WebStudioApp> {
   String _fixtureLifecycle = 'none';
   late final EditorModelCatalogController _modelCatalog;
   late final EditorAiActionController _aiActions;
+  EditorAiWritebackController? _writeback;
+  BrowserProjectCommandPort? _commands;
   @override
   void initState() {
     super.initState();
@@ -196,14 +200,33 @@ class _WebStudioState extends State<WebStudioApp> {
         store.close();
         return;
       }
+      final commands = BrowserProjectCommandPort(store, project.projectId, project);
+      final writeback = EditorAiWritebackController(port: commands);
+      if (!mounted) {
+        writeback.dispose();
+        store.close();
+        return;
+      }
       setState(() {
         _store = store;
         _project = project;
         _title.text = project.title;
+        _commands = commands;
+        _writeback = writeback;
       });
+      writeback.addListener(_onWriteback);
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
     }
+  }
+
+  void _onWriteback() {
+    final document = _writeback?.project;
+    if (!mounted || document == null) return;
+    setState(() {
+      _project = document;
+      _title.text = document.title;
+    });
   }
 
   Future<void> _edit(EditOperation operation) async {
@@ -216,6 +239,7 @@ class _WebStudioState extends State<WebStudioApp> {
         expectedRevision: _project!.revision,
       );
       if (mounted) {
+        await _commands?.syncFrom(p);
         setState(() {
           _project = p;
           _error = null;
@@ -259,6 +283,8 @@ class _WebStudioState extends State<WebStudioApp> {
 
   @override
   void dispose() {
+    _writeback?.removeListener(_onWriteback);
+    _writeback?.dispose();
     _aiActions.dispose();
     _modelCatalog.dispose();
     _importLifetime.invalidateBeforePublication();
@@ -284,7 +310,10 @@ class _WebStudioState extends State<WebStudioApp> {
             ),
             const ProjectInspectorPanel(),
             ModelPackManagerPanel(controller: _modelCatalog),
-            AiWorkbenchActionPanel(controller: _aiActions),
+            AiWorkbenchActionPanel(
+              controller: _aiActions,
+              writeback: _writeback,
+            ),
             if (_fixture != null) ...[
               Text('Fixture App rebuild: $_fixtureRebuilds'),
               TextButton(

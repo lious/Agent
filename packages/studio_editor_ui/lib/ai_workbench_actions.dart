@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:studio_contracts/studio_contracts.dart';
 
 import 'model_pack_manager.dart';
+import 'ai_project_writeback.dart';
 
 const localRuntimeUnavailable = 'LOCAL_RUNTIME_UNAVAILABLE';
 const aiActionInProgress = 'AI_ACTION_IN_PROGRESS';
@@ -274,9 +275,14 @@ const _touch = Size(48, 48);
 /// Per-capability Run / Cancel workbench. Lives beside the catalog
 /// panel and shares the same [EditorModelCatalogController].
 class AiWorkbenchActionPanel extends StatefulWidget {
-  const AiWorkbenchActionPanel({super.key, required this.controller});
+  const AiWorkbenchActionPanel({
+    super.key,
+    required this.controller,
+    this.writeback,
+  });
 
   final EditorAiActionController controller;
+  final EditorAiWritebackController? writeback;
 
   @override
   State<AiWorkbenchActionPanel> createState() => _AiWorkbenchActionPanelState();
@@ -289,6 +295,7 @@ class _AiWorkbenchActionPanelState extends State<AiWorkbenchActionPanel> {
   void initState() {
     super.initState();
     widget.controller.addListener(_onChange);
+    widget.writeback?.addListener(_onChange);
   }
 
   @override
@@ -297,6 +304,10 @@ class _AiWorkbenchActionPanelState extends State<AiWorkbenchActionPanel> {
     if (oldWidget.controller != widget.controller) {
       oldWidget.controller.removeListener(_onChange);
       widget.controller.addListener(_onChange);
+    }
+    if (oldWidget.writeback != widget.writeback) {
+      oldWidget.writeback?.removeListener(_onChange);
+      widget.writeback?.addListener(_onChange);
     }
   }
 
@@ -307,8 +318,63 @@ class _AiWorkbenchActionPanelState extends State<AiWorkbenchActionPanel> {
   @override
   void dispose() {
     widget.controller.removeListener(_onChange);
+    widget.writeback?.removeListener(_onChange);
     _input.dispose();
     super.dispose();
+  }
+
+  List<Widget> _writebackControls(EditorAiActionOutcome? outcome) {
+    final writeback = widget.writeback!;
+    final canApply = outcome != null &&
+        outcome.status == EditorAiActionStatus.succeeded &&
+        outcome.refusalCode == null;
+    return [
+      const SizedBox(height: 8),
+      Text(
+        'Project revision: ${writeback.revision}',
+        key: const Key('ai-writeback-revision'),
+      ),
+      Text(
+        'Applied entries: ${writeback.appliedCount}',
+        key: const Key('ai-writeback-applied-count'),
+      ),
+      Text(
+        'Writeback: ${writeback.lastStatus}'
+        '${writeback.lastErrorCode == null ? '' : ' · ${writeback.lastErrorCode}'}',
+        key: const Key('ai-writeback-status'),
+      ),
+      Text(
+        'Manual editing available: ${writeback.manualEditingAvailable}',
+        key: const Key('ai-writeback-manual-edit'),
+      ),
+      const SizedBox(height: 8),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          OutlinedButton(
+            key: const Key('ai-writeback-apply'),
+            style: OutlinedButton.styleFrom(minimumSize: _touch),
+            onPressed: canApply
+                ? () => writeback.applySucceededOutcome(outcome)
+                : null,
+            child: const Text('Apply to Project'),
+          ),
+          OutlinedButton(
+            key: const Key('ai-writeback-undo'),
+            style: OutlinedButton.styleFrom(minimumSize: _touch),
+            onPressed: writeback.canUndo ? writeback.undo : null,
+            child: const Text('Undo'),
+          ),
+          OutlinedButton(
+            key: const Key('ai-writeback-redo'),
+            style: OutlinedButton.styleFrom(minimumSize: _touch),
+            onPressed: writeback.canRedo ? writeback.redo : null,
+            child: const Text('Redo'),
+          ),
+        ],
+      ),
+    ];
   }
 
   @override
@@ -378,6 +444,7 @@ class _AiWorkbenchActionPanelState extends State<AiWorkbenchActionPanel> {
             ),
           ],
         ),
+        if (widget.writeback != null) ..._writebackControls(outcome),
         if (outcome != null)
           Text(
             '${outcome.status.name}'
