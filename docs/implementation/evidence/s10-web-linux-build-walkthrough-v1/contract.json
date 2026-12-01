@@ -1,0 +1,15 @@
+{
+  "increment": "4.77",
+  "adr": "0360",
+  "base": "562a1060c2c223220a1cc2d4d6c6f2de82412b65",
+  "dartIoImportedByStudioWeb": false,
+  "analyzerIssuesAfterCleanup": 0,
+  "buildArtifactsCommitted": false,
+  "v017Passed": false,
+  "v025Passed": false,
+  "v017RemainsBlocked": true,
+  "v025RemainsPlanned": true,
+  "v017Card": "https://huggingface.co/stabilityai/stable-audio-open-small",
+  "v017RemainingAcceptance": "4种用途至少3种人评≥3.5/5；44.1k stereo/时长合法100%；无网络、无OOM；无法完整导出则保持实验。",
+  "v025RemainingAcceptance": "已知文本事实提取准确率目标≥95%；每条事实证据页/框/PTS引用有效=100%；同hash同参数付费解析≤1；删除后命中=0。"
+}

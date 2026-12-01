@@ -110,10 +110,10 @@ final class BrowserPendingResultOutbox {
         final raw = cursor.result;
         if (raw == null) return;
         final row = raw as web.IDBCursorWithValue, value = row.value;
-        if (value is! JSString) {
+        if (value == null || value.isA<JSString>() != true) {
           throw const StudioException('PENDING_RESULT_INTEGRITY');
         }
-        final record = jsonDecode(value.toDart) as Map<String, dynamic>;
+        final record = jsonDecode((value as JSString).toDart) as Map<String, dynamic>;
         if (pendingResultKey(record) != (row.key as JSString).toDart) {
           throw const StudioException('PENDING_RESULT_INTEGRITY');
         }

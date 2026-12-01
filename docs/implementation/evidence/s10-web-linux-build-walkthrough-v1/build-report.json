@@ -1,0 +1,74 @@
+{
+  "timezone": "Asia/Shanghai",
+  "recordedAt": "2026-12-01T14:35:15+08:00",
+  "flutterVersion": "3.50.1",
+  "dartVersion": "3.14.0",
+  "host": "Debian GNU/Linux 13 (trixie) linux-x64",
+  "analyzer": {
+    "command": "flutter analyze packages/studio_editor_ui packages/studio_model_install apps/studio_demo apps/studio_web",
+    "exitCode": 0,
+    "summary": "No issues found!"
+  },
+  "webTests": {
+    "command": "flutter test",
+    "workingDirectory": "apps/studio_web",
+    "exitCode": 0,
+    "passed": 15,
+    "durationSeconds": 9.151,
+    "note": "Default VM target. Files annotated @TestOn('browser') are covered by the Chrome run below."
+  },
+  "webChromeTests": {
+    "command": "flutter test --platform chrome",
+    "workingDirectory": "apps/studio_web",
+    "exitCode": 0,
+    "passed": 27,
+    "durationSeconds": 56.821
+  },
+  "webBuild": {
+    "command": "flutter build web",
+    "workingDirectory": "apps/studio_web",
+    "exitCode": 0,
+    "durationSeconds": 39.210,
+    "compilerReportedSeconds": 38.5,
+    "outputDirectory": "apps/studio_web/build/web",
+    "notes": [
+      "Wasm dry run succeeded. This is a Flutter informational notice, not a build failure. The committed report does not claim a --wasm production build was shipped."
+    ],
+    "artifactsBytes": {
+      "index.html": 235,
+      "main.dart.js": 2979714,
+      "flutter.js": 13169,
+      "flutter.js.map": 58794,
+      "flutter_bootstrap.js": 14829,
+      "flutter_service_worker.js": 784,
+      "version.json": 71
+    },
+    "committed": false
+  },
+  "linuxBuild": {
+    "command": "flutter build linux --debug",
+    "workingDirectory": "apps/studio_demo",
+    "exitCode": 0,
+    "durationSeconds": 21.290,
+    "outputBundle": "apps/studio_demo/build/linux/x64/debug/bundle",
+    "executablePath": "apps/studio_demo/build/linux/x64/debug/bundle/studio_demo",
+    "executableBytes": 47016,
+    "executableKind": "ELF 64-bit LSB pie executable, x86-64, dynamically linked, with debug_info, not stripped",
+    "flutterEngineLibraryPath": "apps/studio_demo/build/linux/x64/debug/bundle/lib/libflutter_linux_gtk.so",
+    "flutterEngineLibraryBytes": 43442920,
+    "pluginLibrariesBytes": {
+      "libfile_selector_linux_plugin.so": 165632,
+      "libflutter_secure_storage_linux_plugin.so": 1770384
+    },
+    "toolchain": {
+      "clang": "Debian clang version 19.1.7 (3+b1)",
+      "cmake": "3.31.6",
+      "ninja": "1.12.1",
+      "pkgConfig": "1.8.1",
+      "gtk3": "3.24.49",
+      "doctorLinuxToolchain": "available",
+      "doctorNote": "flutter doctor reported that eglinfo could not access driver information (mesa-utils). The debug bundle still linked against system libgtk-3.so.0 and built successfully."
+    },
+    "committed": false
+  }
+}
