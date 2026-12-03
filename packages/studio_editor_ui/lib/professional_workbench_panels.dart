@@ -104,7 +104,7 @@ class ProfessionalInspector extends StatelessWidget {
           ...switch (tab) {
             '动效' => [..._motion(c), ...phase6ReframeWidgets(c), ...phase8MattingWidgets(c), ...phase9SceneCutWidgets(c)],
             '调色' => _color(c),
-            '混音' => [..._mixer(c), ...phase6LoudnessWidgets(c), ...phase8VoiceEnhanceWidgets(c)],
+            '混音' => [..._mixer(c), ...phase6LoudnessWidgets(c), ...phase8VoiceEnhanceWidgets(c), ...phase10BeatSyncWidgets(c)],
             '动态字幕' => [
               ..._caption(context, c),
               ...phase6SilenceAndTextWidgets(c),
@@ -582,6 +582,7 @@ class _InterchangeDialogState extends State<_InterchangeDialog> {
                 child: const Text('往返预览'),
               ),
               Text(message, key: const Key('pro-interchange-result')),
+              ...phase10ProjectArchiveWidgets(widget.controller),
               TextButton(
                 key: const Key('pro-interchange-apply'),
                 onPressed: imported == null
@@ -637,6 +638,8 @@ Future<void> showProfessionalQueue(
                   ),
                   ...phase6FiltergraphQueueWidgets(c),
                   ...phase9AiPipelineCompileWidgets(c),
+                  ...phase10DeliveryMatrixWidgets(c),
+                  ...phase10ProjectArchiveWidgets(c),
                   const SizedBox(height: 8),
                   Wrap(
                     children: [

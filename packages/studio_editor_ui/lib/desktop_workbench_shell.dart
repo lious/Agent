@@ -820,6 +820,7 @@ class _TimelineDock extends StatelessWidget {
             ),
           ),
         SmartPreRenderStatusBar(session: session),
+        BackgroundIdleSchedulerStatusBar(session: session),
         ProfessionalEditingToolbar(controller: session.professional),
         SizedBox(
           height: (height - 40).clamp(120, 480),

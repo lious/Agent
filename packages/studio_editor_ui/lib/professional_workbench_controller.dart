@@ -93,6 +93,17 @@ final class ProfessionalWorkbenchController {
   exchange.AiPipelineCompileResult? aiPipelineCompileResult;
   bool handoffSimulatePeer = false;
   String? handoffNote;
+  // Phase 10 workbench assembly state.
+  String beatSyncMode = 'strongBeat';
+  String? beatSyncNote;
+  audio.BeatSyncCutPlan? beatSyncPlan;
+  String? deliveryMatrixNote;
+  motion.BatchDeliveryMatrix? deliveryMatrix;
+  motion.DeliveryPreflightReport? deliveryPreflight;
+  String archiveMode = 'fullMaster';
+  String? archiveNote;
+  exchange.ProjectArchiveManifest? archiveManifest;
+  exchange.ProjectArchiveVerification? archiveVerification;
   void clearInputs() {
     pixels.clear();
     pcm.clear();
@@ -1671,6 +1682,182 @@ final class ProfessionalWorkbenchController {
         'progress=${((job?.progress ?? 0) * 100).round()}% · code=$wire · '
         '${pending ? "诚实挂起并保留检查点" : "已分配/可接管"} · ${started.reasonZh}';
     status(handoffNote!);
+  }
+
+
+  void setBeatSyncMode(String mode) {
+    beatSyncMode = mode;
+    status('节拍卡点模式：$mode');
+  }
+
+  void runBeatSyncCutPreview() {
+    // Deterministic 120 BPM demo grid (8s, 4/4) without dart:io audio IO.
+    const bpm = 120.0;
+    const durationSec = 8.0;
+    final interval = 60.0 / bpm;
+    final markers = <audio.BeatMarker>[
+      for (var i = 0; i * interval < durationSec - 1e-9; i++)
+        audio.BeatMarker(
+          timeSeconds: i * interval,
+          sampleIndex: (i * interval * 48000).round(),
+          strength: (i % 4 == 0) ? 1.0 : 0.55,
+          confidence: 0.95,
+        ),
+    ];
+    final mode = switch (beatSyncMode) {
+      'measure' => audio.BeatSyncCutMode.measure,
+      'everyBeat' => audio.BeatSyncCutMode.everyBeat,
+      _ => audio.BeatSyncCutMode.strongBeat,
+    };
+    final policy = audio.BeatSyncCutPolicy(mode: mode, beatsPerMeasure: 4);
+    final plan = const audio.BeatSyncCutPlanner().planFromMarkers(
+      markers,
+      totalDurationSec: durationSec,
+      policy: policy,
+    );
+    beatSyncPlan = plan;
+    final transitions = plan.points
+        .map((p) => p.recommendedTransition.wireName)
+        .toSet()
+        .join(',');
+    beatSyncNote =
+        '音乐节拍自动卡点：mode=${mode.name} · beats=${plan.stats.markerCount} · '
+        'cuts=${plan.points.length} · segments=${plan.segments.length} · '
+        'transitions=$transitions';
+    final d = Map<String, dynamic>.from(data);
+    d['beatSyncPreview'] = {
+      'mode': mode.name,
+      'markerCount': plan.stats.markerCount,
+      'cutCount': plan.points.length,
+      'segmentCount': plan.segments.length,
+    };
+    session.commitProfessional(d, message: '已生成音乐节拍卡点预览');
+    status(beatSyncNote!);
+  }
+
+  void setArchiveMode(String mode) {
+    archiveMode = mode;
+    status('归档模式：$mode');
+  }
+
+  void runProjectArchivePlan() {
+    final mode = archiveMode == 'trimmedWithHandles'
+        ? exchange.ProjectArchiveMode.trimmedWithHandles
+        : exchange.ProjectArchiveMode.fullMaster;
+    final masterBytes = List<int>.generate(64, (i) => i);
+    final proxyBytes = List<int>.generate(32, (i) => 200 - i);
+    final captionBytes = 'demo caption'.codeUnits;
+    final masterSha = exchange.sha256Hex(masterBytes);
+    final proxySha = exchange.sha256Hex(proxyBytes);
+    final captionSha = exchange.sha256Hex(captionBytes);
+    final sources = [
+      exchange.ArchiveAssetSource(
+        assetId: 'media.master',
+        kind: exchange.ArchiveAssetKind.media,
+        originalPath: r'C:\Projects\demo\master.mp4',
+        byteLength: masterBytes.length,
+        sha256: masterSha,
+        sourceDurationMs: 8000,
+        usages: const [
+          exchange.SourceUsageInterval(startMs: 1000, endMs: 5000),
+        ],
+      ),
+      exchange.ArchiveAssetSource(
+        assetId: 'media.proxy',
+        kind: exchange.ArchiveAssetKind.media,
+        originalPath: '/cache/proxies/master_1_4.mp4',
+        byteLength: proxyBytes.length,
+        sha256: proxySha,
+        isProxy: true,
+      ),
+      exchange.ArchiveAssetSource(
+        assetId: 'caption.main',
+        kind: exchange.ArchiveAssetKind.caption,
+        originalPath: '/Users/demo/captions/main.srt',
+        byteLength: captionBytes.length,
+        sha256: captionSha,
+      ),
+    ];
+    final manifest = const exchange.ProjectArchivePlanner().plan(
+      projectId: 'workbench-demo',
+      projectName: 'Phase10 Archive Demo',
+      mode: mode,
+      assets: sources,
+      handleMs: 500,
+    );
+    archiveManifest = manifest;
+    final unpacked = [
+      for (final asset in manifest.assets)
+        exchange.UnpackedArchiveFile(
+          relativePath: asset.archiveRelativePath,
+          byteLength: asset.byteLength,
+          sha256: asset.sha256,
+        ),
+    ];
+    final verification = const exchange.ProjectArchiveVerifier().verify(
+      manifest: manifest,
+      unpacked: unpacked,
+    );
+    archiveVerification = verification;
+    final remapped = manifest.assets
+        .map((a) => '${a.assetId}->${a.archiveRelativePath}')
+        .join(', ');
+    archiveNote =
+        '一键归档：mode=${mode.name} · packed=${manifest.assets.length} · '
+        'omitted=${manifest.omitted.length} · '
+        'integrity=${manifest.integrityTable.length} · '
+        'sha256Ok=${verification.passed} · remapped=[$remapped]';
+    final d = Map<String, dynamic>.from(data);
+    d['projectArchive'] = {
+      'mode': mode.name,
+      'packed': manifest.assets.length,
+      'omitted': manifest.omitted.length,
+      'sha256Ok': verification.passed,
+    };
+    session.commitProfessional(d, message: '已生成工程归档打包计划');
+    status(archiveNote!);
+  }
+
+  void runBatchDeliveryMatrixAndPreflight() {
+    final master = motion.DeliveryMasterSpec(
+      projectId: 'workbench-demo',
+      sourceAspect: motion.AdmittedAspects.source16x9,
+      sourceWidth: 1920,
+      sourceHeight: 1080,
+      sourceFps: 30,
+      durationMs: 45000,
+      measuredLoudnessLufs: -16.0,
+      measuredTruePeakDb: -1.2,
+    );
+    final presets = [
+      motion.SocialDeliveryPreset.youtube16x9,
+      motion.SocialDeliveryPreset.tiktok9x16,
+      motion.SocialDeliveryPreset.bilibili16x9At60fps,
+    ];
+    final matrix = const motion.BatchDeliveryMatrixPlanner().plan(
+      master: master,
+      presets: presets,
+    );
+    final report = const motion.DeliveryPreflightChecker().checkMatrix(matrix);
+    deliveryMatrix = matrix;
+    deliveryPreflight = report;
+    final variants = matrix.variants
+        .map((v) => '${v.preset.displayName}@${v.preset.width}x${v.preset.height}')
+        .join(' / ');
+    deliveryMatrixNote =
+        '多平台分发矩阵：variants=${matrix.variants.length} · $variants · '
+        'blocking=${report.blockingCount} · warning=${report.warningCount} · '
+        'canExport=${report.canExport}';
+    final d = Map<String, dynamic>.from(data);
+    d['deliveryMatrix'] = {
+      'variantCount': matrix.variants.length,
+      'blocking': report.blockingCount,
+      'warning': report.warningCount,
+      'canExport': report.canExport,
+      'presets': [for (final v in matrix.variants) v.preset.id.name],
+    };
+    session.commitProfessional(d, message: '已生成多平台分发矩阵与质检');
+    status(deliveryMatrixNote!);
   }
 
   void setLoudnessPreset(String id) {

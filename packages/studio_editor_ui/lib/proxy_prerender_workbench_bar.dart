@@ -107,3 +107,57 @@ class SmartPreRenderStatusBar extends StatelessWidget {
     );
   }
 }
+
+/// Background idle auto-proxy / prerender scheduler status (Phase 10.01).
+class BackgroundIdleSchedulerStatusBar extends StatelessWidget {
+  const BackgroundIdleSchedulerStatusBar({super.key, required this.session});
+
+  final DesktopWorkbenchSession session;
+
+  @override
+  Widget build(BuildContext context) {
+    final note = session.backgroundSchedulerNote ??
+        '后台空闲调度：待初始化 · 播放中自动暂停 / 空闲自动恢复';
+    return Material(
+      key: const Key('p10-bg-scheduler-status-bar'),
+      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        child: Row(
+          children: [
+            Icon(Icons.schedule, size: 18, color: Colors.blue.shade700),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                key: const Key('p10-bg-scheduler-note'),
+                note,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            FilterChip(
+              key: const Key('p10-bg-scheduler-playing-toggle'),
+              label: Text(
+                session.backgroundSchedulerSimPlaying ? '模拟播放中' : '模拟空闲',
+              ),
+              selected: session.backgroundSchedulerSimPlaying,
+              onSelected: session.setBackgroundSchedulerSimPlaying,
+            ),
+            const SizedBox(width: 8),
+            TextButton(
+              key: const Key('p10-bg-scheduler-seed'),
+              onPressed: session.seedDemoBackgroundSchedulerJobs,
+              child: const Text('示例作业'),
+            ),
+            TextButton(
+              key: const Key('p10-bg-scheduler-refresh'),
+              onPressed: session.refreshBackgroundSchedulerStatus,
+              child: const Text('刷新调度'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+

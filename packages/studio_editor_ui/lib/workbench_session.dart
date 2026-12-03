@@ -269,6 +269,14 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   String? demoPreRenderSourcePath;
   String demoProxyOutputDir = '';
   String demoPreRenderOutputDir = '';
+  // Phase 10.01 — background idle scheduler demo state (Web-safe).
+  final BackgroundMediaJobScheduler backgroundScheduler =
+      BackgroundMediaJobScheduler();
+  bool backgroundSchedulerSimPlaying = false;
+  String? backgroundSchedulerNote;
+  int backgroundSchedulerPendingCount = 0;
+  int backgroundSchedulerRunningCount = 0;
+  bool backgroundSchedulerSeeded = false;
   Map<String, MediaCacheSource> get mediaSources {
     final manager = ProxyMediaManager()..globalMode = proxyMode;
     final result = <String, MediaCacheSource>{};
@@ -317,6 +325,88 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   void setPreferProxyForEdit(bool value) {
     preferProxyForEdit = value;
     proxyPlaybackSwitch.preferProxyForEdit = value;
+    notifyListeners();
+  }
+
+  void setBackgroundSchedulerSimPlaying(bool playing) {
+    backgroundSchedulerSimPlaying = playing;
+    refreshBackgroundSchedulerStatus();
+  }
+
+  void seedDemoBackgroundSchedulerJobs() {
+    final now = DateTime.utc(2026, 12, 3, 10, 0, 0);
+    backgroundScheduler.applySignals(
+      SchedulerRuntimeSignals(
+        isPlaying: backgroundSchedulerSimPlaying,
+        lastActivityAt: now.subtract(const Duration(seconds: 30)),
+        now: now,
+        batteryLevelPercent: 80,
+        isCharging: true,
+        thermalState: SchedulerThermalState.nominal,
+        availableDiskBudgetBytes: 8 * 1024 * 1024 * 1024,
+      ),
+    );
+    if (!backgroundSchedulerSeeded) {
+      backgroundScheduler.enqueue(
+        BackgroundMediaJobRequest(
+          fingerprint: 'demo.prerender.dirty.near',
+          priority: MediaJobPriority.playheadDirtyPrerender,
+          estimatedBytes: 12 * 1024 * 1024,
+          distanceToPlayheadMs: 120,
+          sourceId: 'workbench-demo',
+        ),
+      );
+      backgroundScheduler.enqueue(
+        BackgroundMediaJobRequest(
+          fingerprint: 'demo.proxy.selected',
+          priority: MediaJobPriority.selectedHighResProxy,
+          estimatedBytes: 40 * 1024 * 1024,
+          distanceToPlayheadMs: 0,
+          sourceId: 'workbench-demo',
+        ),
+      );
+      backgroundScheduler.enqueue(
+        BackgroundMediaJobRequest(
+          fingerprint: 'demo.proxy.project',
+          priority: MediaJobPriority.projectBackgroundProxy,
+          estimatedBytes: 120 * 1024 * 1024,
+          distanceToPlayheadMs: 5000,
+          sourceId: 'workbench-demo',
+        ),
+      );
+      backgroundSchedulerSeeded = true;
+    }
+    refreshBackgroundSchedulerStatus();
+  }
+
+  void refreshBackgroundSchedulerStatus() {
+    final now = DateTime.utc(2026, 12, 3, 10, 0, 0);
+    final lastActivity = backgroundSchedulerSimPlaying
+        ? now
+        : now.subtract(const Duration(seconds: 30));
+    final decision = backgroundScheduler.applySignals(
+      SchedulerRuntimeSignals(
+        isPlaying: backgroundSchedulerSimPlaying,
+        lastActivityAt: lastActivity,
+        now: now,
+        batteryLevelPercent: 80,
+        isCharging: true,
+        thermalState: SchedulerThermalState.nominal,
+        availableDiskBudgetBytes: 8 * 1024 * 1024 * 1024,
+      ),
+    );
+    final snap = backgroundScheduler.snapshot();
+    backgroundSchedulerPendingCount = snap.countOf(BackgroundMediaJobStatus.queued) +
+        snap.countOf(BackgroundMediaJobStatus.paused);
+    backgroundSchedulerRunningCount =
+        snap.countOf(BackgroundMediaJobStatus.running);
+    final mode = backgroundSchedulerSimPlaying ? '播放中' : '空闲';
+    backgroundSchedulerNote =
+        '后台空闲调度：$mode · paused=${decision.isPaused} · '
+        'reason=${decision.primaryReason.wireName} · '
+        '待跑=$backgroundSchedulerPendingCount · '
+        '在跑=$backgroundSchedulerRunningCount · '
+        '${decision.messageZh}';
     notifyListeners();
   }
 

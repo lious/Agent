@@ -572,3 +572,71 @@ List<Widget> phase9AiPipelineCompileWidgets(ProfessionalWorkbenchController c) =
   if (c.aiPipelineCompileNote != null)
     Text(c.aiPipelineCompileNote!, key: const Key('p9-ai-pipeline-note')),
 ];
+
+List<Widget> phase10BeatSyncWidgets(ProfessionalWorkbenchController c) => [
+  const Divider(),
+  const Text('Phase 10 · 音乐节拍自动卡点', key: Key('p10-beat-sync-title')),
+  const Text('BeatSyncCutPlanner：按强拍/小节生成卡点切分预览与转场建议（纯 Dart 演示网格）。'),
+  Wrap(
+    spacing: 6,
+    children: [
+      for (final mode in const ['strongBeat', 'measure', 'everyBeat'])
+        FilterChip(
+          key: Key('p10-beat-sync-mode-$mode'),
+          label: Text(mode),
+          selected: c.beatSyncMode == mode,
+          onSelected: (_) => c.setBeatSyncMode(mode),
+        ),
+    ],
+  ),
+  OutlinedButton(
+    key: const Key('p10-beat-sync-run'),
+    onPressed: c.runBeatSyncCutPreview,
+    child: const Text('生成卡点切分预览'),
+  ),
+  if (c.beatSyncNote != null)
+    Text(c.beatSyncNote!, key: const Key('p10-beat-sync-note')),
+];
+
+List<Widget> phase10DeliveryMatrixWidgets(ProfessionalWorkbenchController c) => [
+  const Divider(),
+  const Text('Phase 10 · 多平台批量分发矩阵与导出前质检',
+      key: Key('p10-delivery-matrix-title')),
+  const Text(
+      'BatchDeliveryMatrixPlanner + DeliveryPreflightChecker：YouTube 16:9 / TikTok 9:16 / Bilibili 60fps。'),
+  OutlinedButton(
+    key: const Key('p10-delivery-matrix-run'),
+    onPressed: c.runBatchDeliveryMatrixAndPreflight,
+    child: const Text('一键生成分发矩阵与质检清单'),
+  ),
+  if (c.deliveryMatrixNote != null)
+    Text(c.deliveryMatrixNote!, key: const Key('p10-delivery-matrix-note')),
+];
+
+List<Widget> phase10ProjectArchiveWidgets(ProfessionalWorkbenchController c) => [
+  const Divider(),
+  const Text('Phase 10 · 一键归档打包与跨机迁移校验',
+      key: Key('p10-project-archive-title')),
+  const Text(
+      'ProjectArchivePlanner + ProjectArchiveVerifier：完整母版 / 余量裁剪剥离代理，相对路径重映射与 SHA-256。'),
+  Wrap(
+    spacing: 6,
+    children: [
+      for (final mode in const ['fullMaster', 'trimmedWithHandles'])
+        FilterChip(
+          key: Key('p10-archive-mode-$mode'),
+          label: Text(mode),
+          selected: c.archiveMode == mode,
+          onSelected: (_) => c.setArchiveMode(mode),
+        ),
+    ],
+  ),
+  OutlinedButton(
+    key: const Key('p10-project-archive-run'),
+    onPressed: c.runProjectArchivePlan,
+    child: const Text('生成归档打包与校验计划'),
+  ),
+  if (c.archiveNote != null)
+    Text(c.archiveNote!, key: const Key('p10-project-archive-note')),
+];
+
