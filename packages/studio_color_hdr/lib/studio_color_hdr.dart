@@ -34,3 +34,4 @@ export 'src/qualifier/power_window_spec.dart';
 export 'src/qualifier/secondary_color_grade_node.dart';
 export 'src/optical/optical.dart';
 export 'src/scopes/scopes.dart';
+export 'src/batch_match/batch_match.dart';
