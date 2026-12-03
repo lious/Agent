@@ -14,6 +14,8 @@ import 'hdr_color_capability_panel.dart';
 import 'preview_3d_panel.dart';
 import 'hw_codec_diagnostics_panel.dart';
 import 'qa_erase_workbench_panel.dart';
+export 'pro_timeline_editor.dart';
+export 'default_workbench_live_preview.dart';
 export 'ai_project_writeback.dart';
 export 'model_pack_transfer.dart';
 export 'collab_edit_panel.dart';

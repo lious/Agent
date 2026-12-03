@@ -1,0 +1,620 @@
+/// Web-safe timeline. PCM peaks are measured, not invented from clip names.
+library;
+
+import 'dart:math' as math;
+
+import 'package:material_ui/material_ui.dart';
+
+import 'workbench_session.dart';
+import 'workbench_motion_language.dart';
+
+final class AudioWaveformPeaks {
+  AudioWaveformPeaks(List<double> values) : values = List.unmodifiable(values);
+  final List<double> values;
+  factory AudioWaveformPeaks.fromPcm(List<double> pcm, {int bucketSize = 128}) {
+    if (bucketSize <= 0) throw ArgumentError.value(bucketSize);
+    final result = <double>[];
+    for (var i = 0; i < pcm.length; i += bucketSize) {
+      var peak = 0.0;
+      for (var j = i; j < math.min(i + bucketSize, pcm.length); j++) {
+        if (!pcm[j].isFinite) throw ArgumentError('Non-finite PCM');
+        peak = math.max(peak, pcm[j].abs());
+      }
+      result.add(peak);
+    }
+    return AudioWaveformPeaks(result);
+  }
+}
+
+class FilmstripPainter extends CustomPainter {
+  const FilmstripPainter({
+    required this.pixelsPerSecond,
+    required this.durationSeconds,
+  });
+  final double pixelsPerSecond, durationSeconds;
+  int get frameCount =>
+      (durationSeconds * pixelsPerSecond / 48).ceil().clamp(1, 512);
+  @override
+  void paint(Canvas canvas, Size size) {
+    final n = frameCount;
+    for (var i = 0; i < n; i++) {
+      final x = i * size.width / n;
+      final rect = Rect.fromLTWH(x + 1, 0, size.width / n - 2, size.height);
+      canvas.drawRect(
+        rect,
+        Paint()
+          ..color = Color.lerp(
+            const Color(0xff17405b),
+            const Color(0xff567963),
+            (i % 7) / 6,
+          )!,
+      );
+      final path = Path()
+        ..moveTo(x + 2, size.height * .8)
+        ..lineTo(x + size.width / n * .4, size.height * .3)
+        ..lineTo(x + size.width / n * .7, size.height * .7)
+        ..lineTo(x + size.width / n - 2, size.height * .2);
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = const Color(0xffb3cbd2)
+          ..style = PaintingStyle.stroke,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant FilmstripPainter old) =>
+      old.pixelsPerSecond != pixelsPerSecond ||
+      old.durationSeconds != durationSeconds;
+}
+
+class AudioWaveformPainter extends CustomPainter {
+  const AudioWaveformPainter({
+    required this.peaks,
+    this.muted = false,
+    this.gainDb = 0,
+  });
+  final AudioWaveformPeaks peaks;
+  final bool muted;
+  final double gainDb;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final count = peaks.values.length;
+    if (count == 0) return;
+    final bars = math.max(1, (size.width / 3).floor());
+    final gain = math.pow(10, gainDb / 20);
+    for (var i = 0; i < bars; i++) {
+      var peak = 0.0;
+      final start = (i * count / bars).floor();
+      final end = math
+          .max(start + 1, ((i + 1) * count / bars).ceil())
+          .clamp(0, count);
+      for (var j = start; j < end; j++) {
+        peak = math.max(peak, peaks.values[j] * gain);
+      }
+      final h = peak.clamp(0, 1) * size.height;
+      canvas.drawLine(
+        Offset(i * size.width / bars, (size.height - h) / 2),
+        Offset(i * size.width / bars, (size.height + h) / 2),
+        Paint()
+          ..strokeWidth = 2
+          ..color = muted
+              ? const Color(0xff777777)
+              : peak >= .98
+              ? const Color(0xffff705e)
+              : const Color(0xff61dba1),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant AudioWaveformPainter old) =>
+      old.peaks != peaks || old.muted != muted || old.gainDb != gainDb;
+}
+
+class ProTimelineEditor extends StatefulWidget {
+  const ProTimelineEditor({
+    super.key,
+    required this.session,
+    this.audioPeaks = const {},
+  });
+  final DesktopWorkbenchSession session;
+
+  /// Inject PCM-derived peaks by source asset/clip id. No fake media decoding.
+  final Map<String, AudioWaveformPeaks> audioPeaks;
+  @override
+  State<ProTimelineEditor> createState() => _ProTimelineEditorState();
+}
+
+class _ProTimelineEditorState extends State<ProTimelineEditor> {
+  DesktopWorkbenchSession get s => widget.session;
+  double? guide;
+  String dragSide = "move";
+  int? dragTarget;
+  double delta = 0;
+  String? active;
+  static const headerWidth = 170.0;
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: widget.session,
+    builder: (context, _) => _buildTimeline(context),
+  );
+
+  Widget _buildTimeline(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final canvasWidth = math.max(1.0, box.maxWidth - headerWidth);
+      final pps = canvasWidth / (s.timelineDurationUs / 1e6) * s.zoom;
+      int us(double x) => ((x + s.scrollOffset) / pps * 1e6).round().clamp(
+        0,
+        s.timelineDurationUs,
+      );
+      return Column(
+        key: const Key('pro-timeline-editor'),
+        children: [
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                TextButton(
+                  onPressed: s.splitAtPlayhead,
+                  child: const Text('分割'),
+                ),
+                TextButton(
+                  onPressed: s.deleteSelected,
+                  child: const Text('提升删除'),
+                ),
+                TextButton(
+                  onPressed: s.extractSelected,
+                  child: const Text('提取删除'),
+                ),
+                TextButton(
+                  onPressed: s.duplicateSelected,
+                  child: const Text('复制片段'),
+                ),
+                for (final rate in [0.5, 1.0, 1.5, 2.0])
+                  TextButton(
+                    onPressed: () => s.rateStretchSelected(rate),
+                    child: Text('${rate}x'),
+                  ),
+                TextButton(
+                  onPressed: s.toggleSnapping,
+                  child: Text('磁吸 ${s.snapping ? "ON" : "OFF"}'),
+                ),
+                TextButton(
+                  onPressed: s.toggleMarker,
+                  child: const Text('标记 M'),
+                ),
+                for (final kind in ['V', 'A', 'C', 'FX'])
+                  TextButton(
+                    onPressed: () => s.addTrack(kind),
+                    child: Text('+$kind 轨'),
+                  ),
+                TextButton(onPressed: s.undo, child: const Text('撤销')),
+                TextButton(onPressed: s.redo, child: const Text('重做')),
+              ],
+            ),
+          ),
+          Row(
+            children: [
+              const SizedBox(width: headerWidth),
+              Expanded(
+                child: GestureDetector(
+                  key: const Key('workbench-ruler'),
+                  behavior: HitTestBehavior.opaque,
+                  onTapDown: (d) => s.scrubTo(us(d.localPosition.dx)),
+                  onHorizontalDragUpdate: (d) =>
+                      s.scrubTo(us(d.localPosition.dx)),
+                  child: SizedBox(
+                    height: 24,
+                    child: CustomPaint(
+                      painter: ProRulerPainter(
+                        pixelsPerSecond: pps,
+                        offset: s.scrollOffset,
+                        playheadUs: s.playheadUs,
+                        markers: s.markers,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (s.editMessage != null) Text(s.editMessage!, maxLines: 1),
+          Expanded(
+            child: ListView(
+              children: [
+                for (final track in s.tracks)
+                  SizedBox(
+                    height: 70,
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: headerWidth,
+                          child: Column(
+                            children: [
+                              Text(
+                                '${track.id} ${track.id.startsWith("A")
+                                    ? "Audio"
+                                    : track.id.startsWith("C")
+                                    ? "Caption"
+                                    : track.id.startsWith("FX")
+                                    ? "Effect"
+                                    : "Video"}',
+                                key: Key('workbench-track-${track.id}'),
+                              ),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  _flag(
+                                    'M',
+                                    track.muted,
+                                    () => s.setTrack(
+                                      track.id,
+                                      muted: !track.muted,
+                                    ),
+                                  ),
+                                  _flag(
+                                    'S',
+                                    track.solo,
+                                    () =>
+                                        s.setTrack(track.id, solo: !track.solo),
+                                  ),
+                                  _flag(
+                                    'L',
+                                    track.locked,
+                                    () => s.setTrack(
+                                      track.id,
+                                      locked: !track.locked,
+                                    ),
+                                  ),
+                                  _flag(
+                                    'Eye',
+                                    track.visible,
+                                    () => s.setTrack(
+                                      track.id,
+                                      visible: !track.visible,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        Expanded(
+                          child: ClipRect(
+                            child: Stack(
+                              children: [
+                                if (track.visible)
+                                  for (final clip in s.clips.where(
+                                    (c) => c.trackId == track.id,
+                                  ))
+                                    Positioned(
+                                      left:
+                                          ((active == clip.id &&
+                                                          dragSide != 'right'
+                                                      ? dragTarget
+                                                      : null) ??
+                                                  clip.startUs) /
+                                              1e6 *
+                                              pps -
+                                          s.scrollOffset,
+                                      width: math.max(
+                                        24,
+                                        (active == clip.id &&
+                                                    dragTarget != null &&
+                                                    dragSide != 'move'
+                                                ? (dragSide == 'left'
+                                                      ? clip.endUs - dragTarget!
+                                                      : dragTarget! -
+                                                            clip.startUs)
+                                                : clip.durationUs) /
+                                            1e6 *
+                                            pps,
+                                      ),
+                                      top: 2,
+                                      bottom: 2,
+                                      child: _clip(context, clip, track, pps),
+                                    ),
+                                Positioned(
+                                  left:
+                                      s.playheadUs / 1e6 * pps - s.scrollOffset,
+                                  top: 0,
+                                  bottom: 0,
+                                  child: Container(
+                                    width: 2,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .primary,
+                                  ),
+                                ),
+                                if (guide != null)
+                                  Positioned(
+                                    left: guide!,
+                                    top: 0,
+                                    bottom: 0,
+                                    child: Container(
+                                      key: const Key('timeline-snap-guide'),
+                                      width: 2,
+                                      color: const Color(0xffffffff),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      );
+    },
+  );
+
+  Widget _flag(String label, bool selected, VoidCallback tap) => SizedBox(
+    width: 38,
+    height: 30,
+    child: TextButton(
+      onPressed: tap,
+      child: Text(
+        label,
+        style: TextStyle(
+          fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+        ),
+      ),
+    ),
+  );
+
+  Widget _clip(
+    BuildContext context,
+    WorkbenchClip c,
+    WorkbenchTrack track,
+    double pps,
+  ) {
+    final audio = c.trackId.startsWith('A');
+    final peaks = widget.audioPeaks[c.assetId ?? c.id];
+    return GestureDetector(
+      onTap: () => s.selectClip(c.id),
+      onSecondaryTapDown: (d) => _menu(context, c, d.globalPosition),
+      child: DecoratedBox(
+        key: Key('workbench-clip-${c.id}'),
+        decoration: BoxDecoration(
+          color: c.selected
+              ? Theme.of(context).colorScheme.primaryContainer
+              : Theme.of(context).colorScheme.surfaceContainerHighest,
+          border: Border.all(color: Theme.of(context).colorScheme.outline),
+        ),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: Opacity(
+                opacity: .55,
+                child: audio
+                    ? peaks == null
+                          ? const Center(child: Text('未生成 PCM 波形'))
+                          : CustomPaint(
+                              key: Key('waveform-${c.id}'),
+                              painter: AudioWaveformPainter(
+                                peaks: peaks,
+                                muted: c.muted || !s.trackAudible(track.id),
+                                gainDb:
+                                    track.gainDb +
+                                    c.gainDb +
+                                    s.previewValue(
+                                      AdmittedKeyframeChannel.gain,
+                                    ),
+                              ),
+                            )
+                    : CustomPaint(
+                        key: Key('filmstrip-${c.id}'),
+                        painter: FilmstripPainter(
+                          pixelsPerSecond: pps,
+                          durationSeconds: c.durationUs / 1e6,
+                        ),
+                      ),
+              ),
+            ),
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onHorizontalDragStart: (_) => setState(() {
+                  active = c.id;
+                  dragSide = 'move';
+                  dragTarget = null;
+                  delta = 0;
+                }),
+                onHorizontalDragUpdate: (d) =>
+                    _drag(c, pps, d.delta.dx, 'move'),
+                onHorizontalDragEnd: (_) => _commit(c, pps, 'move'),
+                onHorizontalDragCancel: _cancelDrag,
+                child: Center(
+                  child: Text(
+                    '${s.appliedPrefabs.where((a) => a.clipId == c.id).isNotEmpty ? '◆ ' : ''}${c.label} ${(c.durationUs / 1e6).toStringAsFixed(2)}s ${c.rate}x${c.muted ? " 静音" : ""}\n${active == c.id
+                        ? "Δ ${(delta / pps).toStringAsFixed(3)}s"
+                        : audio
+                        ? ""
+                        : "参考帧瓦片（非解码帧）"}',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: _handle(c, pps, 'left'),
+            ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: _handle(c, pps, 'right'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _handle(WorkbenchClip c, double pps, String side) => MouseRegion(
+    cursor: SystemMouseCursors.resizeColumn,
+    child: GestureDetector(
+      key: Key('trim-$side-${c.id}'),
+      behavior: HitTestBehavior.opaque,
+      onHorizontalDragStart: (_) => setState(() {
+        active = c.id;
+        dragSide = side;
+        dragTarget = null;
+        delta = 0;
+      }),
+      onHorizontalDragUpdate: (d) => _drag(c, pps, d.delta.dx, side),
+      onHorizontalDragEnd: (_) => _commit(c, pps, side),
+      onHorizontalDragCancel: _cancelDrag,
+      child: const SizedBox(width: 8, height: 70),
+    ),
+  );
+  void _drag(WorkbenchClip c, double pps, double dx, String side) {
+    setState(() {
+      dragSide = side;
+      delta += dx;
+      final raw =
+          (side == 'right' ? c.endUs : c.startUs) + (delta / pps * 1e6).round();
+      final snapped = s.snapPosition(
+        c.id,
+        raw,
+        toleranceUs: (8 / pps * 1e6).round(),
+      );
+      final minStart = math.max(0, c.startUs - (c.sourceInUs / c.rate).floor());
+      dragTarget = side == 'left'
+          ? snapped.clamp(minStart, c.endUs - 1)
+          : side == 'right'
+          ? math.max(c.startUs + 1, snapped)
+          : math.max(0, snapped);
+      guide = s.snapping && snapped != raw
+          ? snapped / 1e6 * pps - s.scrollOffset
+          : null;
+    });
+  }
+
+  void _commit(WorkbenchClip c, double pps, String side) {
+    final raw =
+        (side == 'right' ? c.endUs : c.startUs) + (delta / pps * 1e6).round();
+    final target = s.snapPosition(
+      c.id,
+      raw,
+      toleranceUs: (8 / pps * 1e6).round(),
+    );
+    final bounded = dragTarget ?? target;
+    if (side == 'right') {
+      s.editClip(c.id, endUs: bounded);
+    } else {
+      s.editClip(c.id, startUs: bounded, trimLeft: side == 'left');
+    }
+    setState(() {
+      active = null;
+      dragTarget = null;
+      delta = 0;
+      guide = null;
+    });
+  }
+
+  void _cancelDrag() => setState(() {
+    active = null;
+    dragTarget = null;
+    delta = 0;
+    guide = null;
+  });
+
+  Future<void> _menu(BuildContext context, WorkbenchClip c, Offset pos) async {
+    s.selectClip(c.id);
+    final action = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromLTRB(pos.dx, pos.dy, pos.dx, pos.dy),
+      items: [
+        for (final label in [
+          '分割',
+          '复制',
+          '静音',
+          '提升删除',
+          '提取删除',
+          '增益 +3 dB',
+          '增益 -3 dB',
+        ])
+          PopupMenuItem(value: label, child: Text(label)),
+      ],
+    );
+    switch (action) {
+      case '增益 +3 dB':
+        s.setClipGain(c.id, (c.gainDb + 3).clamp(-60, 12));
+      case '增益 -3 dB':
+        s.setClipGain(c.id, (c.gainDb - 3).clamp(-60, 12));
+      case '分割':
+        s.splitAtPlayhead();
+      case '复制':
+        s.duplicateSelected();
+      case '静音':
+        s.toggleMuteSelected();
+      case '提升删除':
+        s.deleteSelected();
+      case '提取删除':
+        s.extractSelected();
+    }
+  }
+}
+
+class ProRulerPainter extends CustomPainter {
+  const ProRulerPainter({
+    required this.pixelsPerSecond,
+    required this.offset,
+    required this.playheadUs,
+    required this.markers,
+  });
+  final double pixelsPerSecond, offset;
+  final int playheadUs;
+  final List<int> markers;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final step = pixelsPerSecond > 120
+        ? 0.1
+        : pixelsPerSecond > 40
+        ? 0.5
+        : 1.0;
+    final first = (offset / pixelsPerSecond / step).floor();
+    for (
+      var i = first;
+      i < (offset + size.width) / pixelsPerSecond / step;
+      i++
+    ) {
+      final x = i * step * pixelsPerSecond - offset;
+      canvas.drawLine(
+        Offset(x, 24),
+        Offset(x, i % 5 == 0 ? 4 : 16),
+        Paint()..color = const Color(0xffb5c5ce),
+      );
+      if (i % 5 == 0) {
+        final text = TextPainter(
+          text: TextSpan(
+            text: '${(i * step).toStringAsFixed(1)}s',
+            style: const TextStyle(fontSize: 10, color: Color(0xffeeeeee)),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        text.paint(canvas, Offset(x + 2, 0));
+      }
+    }
+    for (final us in [playheadUs, ...markers]) {
+      final x = us / 1e6 * pixelsPerSecond - offset;
+      canvas.drawLine(
+        Offset(x, 0),
+        Offset(x, 24),
+        Paint()
+          ..color = const Color(0xffffd66b)
+          ..strokeWidth = 2,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant ProRulerPainter old) => true;
+}

@@ -2,9 +2,10 @@
 /// desktop splitters, and a timeline. Web-safe, no dart:io.
 library;
 
+import 'pro_timeline_editor.dart';
+import 'default_workbench_live_preview.dart';
 import 'mounted_cast_panel.dart';
 
-import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_editor_ui/creation_drafts.dart';
 import 'package:studio_editor_ui/desktop_interaction.dart';
@@ -29,6 +30,7 @@ class DesktopWorkbenchShell extends StatelessWidget {
     this.widthOverride,
     this.prefabLoader,
     this.prefabRegistry,
+    this.audioPeaks = const {},
   });
 
   final DesktopWorkbenchSession session;
@@ -40,6 +42,7 @@ class DesktopWorkbenchShell extends StatelessWidget {
   final double? widthOverride;
   final PrefabAssetLoader? prefabLoader;
   final PrefabRegistry? prefabRegistry;
+  final Map<String, AudioWaveformPeaks> audioPeaks;
 
   @override
   Widget build(BuildContext context) {
@@ -75,6 +78,7 @@ class DesktopWorkbenchShell extends StatelessWidget {
                     ),
                     _TimelineDock(
                       session: session,
+                      audioPeaks: audioPeaks,
                       profile: profile,
                       layout: layout,
                       height:
@@ -424,7 +428,16 @@ class _Preview extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Flexible(child: MountedCastPanel(session: session)),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        children: [
+                          DefaultWorkbenchLivePreview(session: session),
+                          MountedCastPanel(session: session),
+                        ],
+                      ),
+                    ),
+                  ),
                   Text(
                     _timecode(session.playheadUs),
                     key: const Key('workbench-preview'),
@@ -538,7 +551,17 @@ class _DrawerPane extends StatelessWidget {
           ),
           Expanded(
             child: session.drawerTool == null
-                ? MountedCastPanel(session: session, controls: true)
+                ? SingleChildScrollView(
+                    child: Column(
+                      children: [
+                        DefaultWorkbenchLivePreview(
+                          session: session,
+                          controls: true,
+                        ),
+                        MountedCastPanel(session: session, controls: true),
+                      ],
+                    ),
+                  )
                 : SingleChildScrollView(
                     key: const Key('workbench-drawer-body'),
                     child: controllers.buildPanel(session.drawerTool!),
@@ -553,12 +576,14 @@ class _DrawerPane extends StatelessWidget {
 class _TimelineDock extends StatelessWidget {
   const _TimelineDock({
     required this.session,
+    this.audioPeaks = const {},
     required this.profile,
     required this.layout,
     required this.height,
   });
 
   final DesktopWorkbenchSession session;
+  final Map<String, AudioWaveformPeaks> audioPeaks;
   final StudioPlatformUxProfile profile;
   final WorkbenchLayoutWidth layout;
   final double height;
@@ -597,307 +622,11 @@ class _TimelineDock extends StatelessWidget {
           ),
         SizedBox(
           height: height.clamp(120, 480),
-          child: _TimelineBody(session: session),
+          child: ProTimelineEditor(session: session, audioPeaks: audioPeaks),
         ),
       ],
     );
   }
-}
-
-class _TimelineBody extends StatelessWidget {
-  const _TimelineBody({required this.session});
-
-  final DesktopWorkbenchSession session;
-
-  @override
-  Widget build(BuildContext context) {
-    final duration = session.timelineDurationUs;
-    return Listener(
-      onPointerSignal: (event) {
-        if (event is PointerScrollEvent) {
-          // Modifier state is applied by the parent shell; default to pan
-          // here only if the shell already resolved the intent.
-        }
-      },
-      child: Column(
-        children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                TextButton(
-                  onPressed: session.splitAtPlayhead,
-                  child: const Text('分割'),
-                ),
-                TextButton(
-                  onPressed: session.deleteSelected,
-                  child: const Text('提升删除'),
-                ),
-                TextButton(
-                  onPressed: session.extractSelected,
-                  child: const Text('提取删除'),
-                ),
-                TextButton(
-                  onPressed: session.duplicateSelected,
-                  child: const Text('复制片段'),
-                ),
-                for (final rate in [0.5, 1.0, 1.5, 2.0])
-                  TextButton(
-                    onPressed: () => session.rateStretchSelected(rate),
-                    child: Text('${rate}x'),
-                  ),
-                TextButton(
-                  onPressed: () =>
-                      session.trimSelected(leftDeltaUs: frameDurationUs),
-                  child: const Text('入点+'),
-                ),
-                TextButton(
-                  onPressed: () =>
-                      session.trimSelected(leftDeltaUs: -frameDurationUs),
-                  child: const Text('入点−'),
-                ),
-                TextButton(
-                  onPressed: () =>
-                      session.trimSelected(rightDeltaUs: frameDurationUs),
-                  child: const Text('出点+'),
-                ),
-                TextButton(
-                  onPressed: () =>
-                      session.trimSelected(rightDeltaUs: -frameDurationUs),
-                  child: const Text('出点−'),
-                ),
-                TextButton(onPressed: session.undo, child: const Text('撤销')),
-                TextButton(onPressed: session.redo, child: const Text('重做')),
-              ],
-            ),
-          ),
-          SizedBox(
-            height: 28,
-            child: GestureDetector(
-              key: const Key('workbench-ruler'),
-              onTapDown: (details) =>
-                  _scrub(details.localPosition.dx, duration),
-              onHorizontalDragUpdate: (details) =>
-                  _scrub(details.localPosition.dx, duration),
-              child: CustomPaint(
-                painter: _RulerPainter(
-                  durationUs: duration,
-                  playheadUs: session.playheadUs,
-                  zoom: session.zoom,
-                  scrollOffset: session.scrollOffset,
-                ),
-                child: const SizedBox.expand(),
-              ),
-            ),
-          ),
-          Expanded(
-            child: ListView(
-              children: [
-                for (final track in session.tracks)
-                  _TrackLane(
-                    session: session,
-                    track: track,
-                    duration: duration,
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _scrub(double dx, int duration) {
-    // 800 px default mapping; LayoutBuilder would be more precise.
-    final visual = (dx + session.scrollOffset) / session.zoom;
-    final us = (visual / 800 * duration).round();
-    session.scrubTo(us);
-  }
-}
-
-class _TrackLane extends StatelessWidget {
-  const _TrackLane({
-    required this.session,
-    required this.track,
-    required this.duration,
-  });
-
-  final DesktopWorkbenchSession session;
-  final WorkbenchTrack track;
-  final int duration;
-
-  @override
-  Widget build(BuildContext context) {
-    final clips = session.clips.where((c) => c.trackId == track.id);
-    return SizedBox(
-      height: 48,
-      child: Row(
-        children: [
-          SizedBox(
-            width: 56,
-            child: Text(
-              '${track.id}${track.locked ? ' 锁' : ''}${track.muted ? ' 静音' : ''}',
-              key: Key('workbench-track-${track.id}'),
-            ),
-          ),
-          Expanded(
-            child: Stack(
-              children: [
-                for (final clip in clips)
-                  _ClipBlock(session: session, clip: clip, duration: duration),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ClipBlock extends StatelessWidget {
-  const _ClipBlock({
-    required this.session,
-    required this.clip,
-    required this.duration,
-  });
-
-  final DesktopWorkbenchSession session;
-  final WorkbenchClip clip;
-  final int duration;
-
-  @override
-  Widget build(BuildContext context) {
-    return Positioned.fill(
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final width = constraints.maxWidth;
-          final left =
-              clip.startUs / duration * width * session.zoom -
-              session.scrollOffset;
-          final clipWidth = clip.durationUs / duration * width * session.zoom;
-          return Stack(
-            children: [
-              Positioned(
-                left: left.clamp(-40, width),
-                width: clipWidth.clamp(24, width * 2),
-                top: 4,
-                bottom: 4,
-                child: MouseRegion(
-                  cursor: SystemMouseCursors.click,
-                  child: GestureDetector(
-                    onTap: () => session.selectClip(clip.id),
-                    onSecondaryTapDown: (details) =>
-                        _clipMenu(context, details.globalPosition),
-                    child: DecoratedBox(
-                      key: Key('workbench-clip-${clip.id}'),
-                      decoration: BoxDecoration(
-                        color: Color(
-                          clip.selected
-                              ? EditingBayTokens.accent
-                              : EditingBayTokens.surfaceRaised,
-                        ),
-                        borderRadius: BorderRadius.circular(4),
-                        border: Border.all(
-                          color: Color(EditingBayTokens.hairline),
-                        ),
-                      ),
-                      child: Center(
-                        child: Text(
-                          clip.muted ? '${clip.label} 静音' : clip.label,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-  }
-
-  Future<void> _clipMenu(BuildContext context, Offset global) async {
-    session.selectClip(clip.id);
-    final action = await showMenu<String>(
-      context: context,
-      position: RelativeRect.fromLTRB(
-        global.dx,
-        global.dy,
-        global.dx,
-        global.dy,
-      ),
-      items: [
-        PopupMenuItem(value: 'split', child: Text('分割')),
-        PopupMenuItem(value: 'duplicate', child: Text('复制')),
-        PopupMenuItem(value: 'mute', child: Text('静音')),
-        PopupMenuItem(value: 'delete', child: Text('删除')),
-        PopupMenuItem(value: 'extract', child: Text('涟漪提取删除')),
-        for (final rate in ['0.5', '1.0', '1.5', '2.0'])
-          PopupMenuItem(value: 'rate-$rate', child: Text('${rate}x')),
-        PopupMenuItem(value: 'trim-left', child: Text('入点 +1帧')),
-        PopupMenuItem(value: 'trim-right', child: Text('出点 -1帧')),
-      ],
-    );
-    if (action == null) return;
-    switch (action) {
-      case 'extract':
-        session.extractSelected();
-      case 'trim-left':
-        session.trimSelected(leftDeltaUs: frameDurationUs);
-      case 'trim-right':
-        session.trimSelected(rightDeltaUs: -frameDurationUs);
-      case 'rate-0.5':
-        session.rateStretchSelected(0.5);
-      case 'rate-1.0':
-        session.rateStretchSelected(1);
-      case 'rate-1.5':
-        session.rateStretchSelected(1.5);
-      case 'rate-2.0':
-        session.rateStretchSelected(2);
-      case 'split':
-        session.splitAtPlayhead();
-      case 'duplicate':
-        session.duplicateSelected();
-      case 'mute':
-        session.toggleMuteSelected();
-      case 'delete':
-        session.deleteSelected();
-    }
-  }
-}
-
-class _RulerPainter extends CustomPainter {
-  const _RulerPainter({
-    required this.durationUs,
-    required this.playheadUs,
-    required this.zoom,
-    required this.scrollOffset,
-  });
-
-  final int durationUs;
-  final int playheadUs;
-  final double zoom;
-  final double scrollOffset;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = const Color(EditingBayTokens.hairline);
-    canvas.drawRect(
-      Offset.zero & size,
-      paint..color = const Color(EditingBayTokens.surface),
-    );
-    final playX = playheadUs / durationUs * size.width * zoom - scrollOffset;
-    final head = Paint()..color = const Color(EditingBayTokens.accent);
-    canvas.drawRect(Rect.fromLTWH(playX - 1, 0, 2, size.height), head);
-  }
-
-  @override
-  bool shouldRepaint(covariant _RulerPainter old) =>
-      old.playheadUs != playheadUs ||
-      old.zoom != zoom ||
-      old.scrollOffset != scrollOffset;
 }
 
 class _Splitter extends StatelessWidget {

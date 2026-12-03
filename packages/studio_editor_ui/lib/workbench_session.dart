@@ -3,6 +3,9 @@
 /// This library does not import dart:io and can be used by Linux and Web.
 library;
 
+import 'workbench_motion_language.dart';
+import 'live_preview_math.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:studio_editor_ui/desktop_interaction.dart';
 import 'package:studio_editor_ui/studio_platform_ux.dart';
@@ -30,6 +33,7 @@ final class WorkbenchClip {
     this.muted = false,
     this.selected = false,
     this.rate = 1,
+    this.gainDb = 0,
     this.sourceInUs = 0,
     this.assetId,
   });
@@ -42,6 +46,7 @@ final class WorkbenchClip {
   final bool muted;
   final bool selected;
   final double rate;
+  final double gainDb;
   final int sourceInUs;
   final String? assetId;
 
@@ -54,6 +59,7 @@ final class WorkbenchClip {
     bool? selected,
     String? label,
     double? rate,
+    double? gainDb,
     int? sourceInUs,
   }) => WorkbenchClip(
     id: id,
@@ -64,6 +70,7 @@ final class WorkbenchClip {
     muted: muted ?? this.muted,
     selected: selected ?? this.selected,
     rate: rate ?? this.rate,
+    gainDb: gainDb ?? this.gainDb,
     sourceInUs: sourceInUs ?? this.sourceInUs,
     assetId: assetId,
   );
@@ -74,16 +81,31 @@ final class WorkbenchTrack {
     required this.id,
     this.muted = false,
     this.locked = false,
+    this.solo = false,
+    this.visible = true,
+    this.gainDb = 0,
   });
 
   final String id;
   final bool muted;
   final bool locked;
+  final bool solo;
+  final bool visible;
+  final double gainDb;
 
-  WorkbenchTrack copyWith({bool? muted, bool? locked}) => WorkbenchTrack(
+  WorkbenchTrack copyWith({
+    bool? muted,
+    bool? locked,
+    bool? solo,
+    bool? visible,
+    double? gainDb,
+  }) => WorkbenchTrack(
     id: id,
     muted: muted ?? this.muted,
     locked: locked ?? this.locked,
+    solo: solo ?? this.solo,
+    visible: visible ?? this.visible,
+    gainDb: gainDb ?? this.gainDb,
   );
 }
 
@@ -130,8 +152,16 @@ final class _Snapshot {
     this.mountedTemplateId,
     this.mountedTemplateLabel,
     this.prefabSeq = 0,
+    this.markers = const [],
+    this.snapping = true,
+    this.keyframes = const [],
+    this.previewStrength = 1,
   });
 
+  final List<AdmittedKeyframeMark> keyframes;
+  final double previewStrength;
+  final List<int> markers;
+  final bool snapping;
   final List<WorkbenchClip> clips;
   final List<WorkbenchTrack> tracks;
   final int playheadUs;
@@ -181,6 +211,35 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   String? mountedTemplateLabel;
 
   int playheadUs = 0;
+  List<int> markers = [];
+  bool snapping = true;
+  String? editMessage;
+  List<AdmittedKeyframeMark> keyframes = const [];
+  double previewValue(AdmittedKeyframeChannel channel) =>
+      interpolateAdmittedKeyframes(
+        marks: keyframes.where((m) => m.channel == channel).toList(),
+        timeSeconds: playheadUs / 1e6,
+        defaultValue: channel == AdmittedKeyframeChannel.gain ? 0 : 1,
+      );
+  void setKeyframe(AdmittedKeyframeChannel channel, double value) {
+    if (!value.isFinite) return;
+    _pushUndo();
+    final time = playheadUs / 1e6;
+    keyframes = [
+      ...keyframes.where((m) => m.channel != channel || m.timeSeconds != time),
+      AdmittedKeyframeMark(channel: channel, timeSeconds: time, value: value),
+    ];
+    notifyListeners();
+  }
+
+  double previewStrength = 1;
+  void setPreviewStrength(double value) {
+    if (!value.isFinite) return;
+    _pushUndo();
+    previewStrength = value.clamp(0, 1);
+    notifyListeners();
+  }
+
   int? inPointUs;
   int? outPointUs;
   bool isPlaying = false;
@@ -265,6 +324,21 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
         return;
       case DesktopShortcutId.split:
         splitAtPlayhead();
+        return;
+      case DesktopShortcutId.toggleSnapping:
+        toggleSnapping();
+        return;
+      case DesktopShortcutId.toggleMarker:
+        toggleMarker();
+        return;
+      case DesktopShortcutId.trimInToHead:
+        trimSelectionToPlayhead(left: true);
+        return;
+      case DesktopShortcutId.trimOutToHead:
+        trimSelectionToPlayhead(left: false);
+        return;
+      case DesktopShortcutId.splitAll:
+        splitAllAtPlayhead();
         return;
       case DesktopShortcutId.extractSelection:
         extractSelected();
@@ -359,6 +433,10 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   }
 
   void splitAtPlayhead() {
+    if (selected.any((c) => isTrackLocked(c.trackId))) {
+      editMessage = '轨道已锁定：拒绝编辑锁定片段';
+      notifyListeners();
+    }
     final targets = selected.isEmpty
         ? _clips.where(
             (c) =>
@@ -388,6 +466,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
           id: _uniqueClipId('${clip.id}-r'),
           assetId: clip.assetId,
           rate: clip.rate,
+          gainDb: clip.gainDb,
           sourceInUs:
               clip.sourceInUs +
               ((playheadUs - clip.startUs) * clip.rate).round(),
@@ -404,6 +483,10 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   }
 
   void deleteSelected() {
+    if (selected.any((c) => isTrackLocked(c.trackId))) {
+      editMessage = '轨道已锁定：拒绝编辑锁定片段';
+      notifyListeners();
+    }
     final ids = selected
         .where((c) => !isTrackLocked(c.trackId))
         .map((c) => c.id)
@@ -418,7 +501,14 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   }
 
   void toggleMuteSelected() {
-    final ids = selected.map((c) => c.id).toSet();
+    if (selected.any((c) => isTrackLocked(c.trackId))) {
+      editMessage = '轨道已锁定：拒绝编辑锁定片段';
+      notifyListeners();
+    }
+    final ids = selected
+        .where((c) => !isTrackLocked(c.trackId))
+        .map((c) => c.id)
+        .toSet();
     if (ids.isEmpty) return;
     _pushUndo();
     _clips = [
@@ -429,6 +519,10 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   }
 
   void duplicateSelected() {
+    if (selected.any((c) => isTrackLocked(c.trackId))) {
+      editMessage = '轨道已锁定：拒绝编辑锁定片段';
+      notifyListeners();
+    }
     final targets = selected.where((c) => !isTrackLocked(c.trackId)).toList()
       ..sort((a, b) => b.startUs.compareTo(a.startUs));
     if (targets.isEmpty) return;
@@ -447,6 +541,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
           startUs: c.endUs,
           durationUs: c.durationUs,
           rate: c.rate,
+          gainDb: c.gainDb,
           sourceInUs: c.sourceInUs,
           muted: c.muted,
         ),
@@ -466,6 +561,10 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
 
   /// Extract removes each selected interval and ripples only its unlocked track.
   void extractSelected() {
+    if (selected.any((c) => isTrackLocked(c.trackId))) {
+      editMessage = '轨道已锁定：拒绝编辑锁定片段';
+      notifyListeners();
+    }
     final targets = selected.where((c) => !isTrackLocked(c.trackId)).toList()
       ..sort((a, b) => b.startUs.compareTo(a.startUs));
     if (targets.isEmpty) return;
@@ -483,6 +582,10 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   }
 
   void rateStretchSelected(double rate) {
+    if (selected.any((c) => isTrackLocked(c.trackId))) {
+      editMessage = '轨道已锁定：拒绝编辑锁定片段';
+      notifyListeners();
+    }
     if (![0.5, 1.0, 1.5, 2.0].contains(rate)) return;
     final targets = selected.where((c) => !isTrackLocked(c.trackId)).toList()
       ..sort((a, b) => b.startUs.compareTo(a.startUs));
@@ -563,6 +666,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
               startUs: end,
               durationUs: c.endUs - sourceAt,
               rate: c.rate,
+              gainDb: c.gainDb,
               muted: c.muted,
               sourceInUs:
                   c.sourceInUs + ((sourceAt - c.startUs) * c.rate).round(),
@@ -626,6 +730,18 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
 
   Map<String, dynamic> toProjectJson() => {
     'playheadUs': playheadUs,
+    'previewStrength': previewStrength,
+    'keyframes': [
+      for (final m in keyframes)
+        {
+          'channel': m.channel.name,
+          'time': m.timeSeconds,
+          'value': m.value,
+          'interpolation': m.interpolation.name,
+        },
+    ],
+    'markers': markers,
+    'snapping': snapping,
     'prefabSeq': _prefabSeq,
     'mountedTemplateId': mountedTemplateId,
     'mountedTemplateLabel': mountedTemplateLabel,
@@ -640,13 +756,21 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
           'sourceInUs': c.sourceInUs,
           'assetId': c.assetId,
           'rate': c.rate,
+          'gainDb': c.gainDb,
           'muted': c.muted,
           'selected': c.selected,
         },
     ],
     'tracks': [
       for (final t in _tracks)
-        {'id': t.id, 'locked': t.locked, 'muted': t.muted},
+        {
+          'id': t.id,
+          'locked': t.locked,
+          'solo': t.solo,
+          'visible': t.visible,
+          'gainDb': t.gainDb,
+          'muted': t.muted,
+        },
     ],
     'prefabs': [
       for (final a in _appliedPrefabs)
@@ -675,6 +799,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
             durationUs: c['durationUs'] as int,
             sourceInUs: c['sourceInUs'] as int? ?? 0,
             rate: (c['rate'] as num? ?? 1).toDouble(),
+            gainDb: (c['gainDb'] as num? ?? 0).toDouble(),
             muted: c['muted'] as bool? ?? false,
             selected: c['selected'] as bool? ?? false,
           ),
@@ -684,6 +809,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
                 c.startUs < 0 ||
                 c.durationUs <= 0 ||
                 c.sourceInUs < 0 ||
+                !c.gainDb.isFinite ||
                 !c.rate.isFinite ||
                 c.rate <= 0,
           ) ||
@@ -695,6 +821,9 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
           WorkbenchTrack(
             id: t['id'] as String,
             locked: t['locked'] as bool,
+            solo: t['solo'] as bool? ?? false,
+            visible: t['visible'] as bool? ?? true,
+            gainDb: (t['gainDb'] as num? ?? 0).toDouble(),
             muted: t['muted'] as bool,
           ),
       ];
@@ -726,7 +855,40 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       final seq = json['prefabSeq'] as int;
       final template = json['mountedTemplateId'] as String?;
       final templateLabel = json['mountedTemplateLabel'] as String?;
+      final loadedMarkers = List<int>.from(json['markers'] as List? ?? []);
+      final loadedSnapping = json['snapping'] as bool? ?? true;
+      final loadedKeys = [
+        for (final m in json['keyframes'] as List? ?? [])
+          AdmittedKeyframeMark(
+            channel: AdmittedKeyframeChannel.values.byName(
+              m['channel'] as String,
+            ),
+            timeSeconds: (m['time'] as num).toDouble(),
+            value: (m['value'] as num).toDouble(),
+            interpolation: AdmittedKeyframeInterpolation.values.byName(
+              m['interpolation'] as String,
+            ),
+          ),
+      ];
+      final loadedStrength = (json['previewStrength'] as num? ?? 1).toDouble();
+      if (!loadedStrength.isFinite ||
+          loadedStrength < 0 ||
+          loadedStrength > 1 ||
+          loadedKeys.any(
+            (m) =>
+                !m.value.isFinite ||
+                !m.timeSeconds.isFinite ||
+                m.timeSeconds < 0,
+          ) ||
+          loadedMarkers.any((m) => m < 0) ||
+          tracks.any((t) => !t.gainDb.isFinite)) {
+        return false;
+      }
+      keyframes = loadedKeys;
+      previewStrength = loadedStrength;
       _clips = clips;
+      markers = loadedMarkers;
+      snapping = loadedSnapping;
       _tracks = tracks;
       _appliedPrefabs = prefabs;
       playheadUs = playhead;
@@ -739,6 +901,208 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       return true;
     } catch (_) {
       return false;
+    }
+  }
+
+  void setClipGain(String id, double value) {
+    if (!value.isFinite || value < -60 || value > 12) return;
+    final c = _clips.where((c) => c.id == id).firstOrNull;
+    if (c == null) return;
+    if (isTrackLocked(c.trackId)) {
+      editMessage = '轨道已锁定：拒绝编辑';
+      notifyListeners();
+      return;
+    }
+    _pushUndo();
+    _clips = [
+      for (final c in _clips) c.id == id ? c.copyWith(gainDb: value) : c,
+    ];
+    notifyListeners();
+  }
+
+  void toggleSnapping() {
+    snapping = !snapping;
+    notifyListeners();
+  }
+
+  void toggleMarker() {
+    _pushUndo();
+    markers = markers.contains(playheadUs)
+        ? markers.where((m) => m != playheadUs).toList()
+        : ([...markers, playheadUs]..sort());
+    notifyListeners();
+  }
+
+  void setTrack(
+    String id, {
+    bool? muted,
+    bool? solo,
+    bool? locked,
+    bool? visible,
+    double? gainDb,
+  }) {
+    if (!_tracks.any((t) => t.id == id)) return;
+    _pushUndo();
+    _tracks = [
+      for (final t in _tracks)
+        t.id != id
+            ? t
+            : t.copyWith(
+                muted: muted,
+                solo: solo,
+                locked: locked,
+                visible: visible,
+                gainDb: gainDb,
+              ),
+    ];
+    notifyListeners();
+  }
+
+  void addTrack(String kind) {
+    if (!['V', 'A', 'C', 'FX'].contains(kind)) return;
+    _pushUndo();
+    var n = 1;
+    while (_tracks.any((t) => t.id == '$kind$n')) {
+      n++;
+    }
+    _tracks = [..._tracks, WorkbenchTrack(id: '$kind$n')];
+    notifyListeners();
+  }
+
+  bool trackAudible(String id) {
+    final t = trackById(id);
+    return !t.muted && (!_tracks.any((t) => t.solo) || t.solo);
+  }
+
+  int snapPosition(String clipId, int us, {int toleranceUs = 100000}) {
+    var result = us.clamp(0, 1 << 53);
+    if (!snapping) return result;
+    var distance = toleranceUs + 1;
+    for (final edge in [
+      0,
+      playheadUs,
+      for (final c in _clips)
+        if (c.id != clipId) ...[c.startUs, c.endUs],
+    ]) {
+      final d = (edge - us).abs();
+      if (d < distance && d <= toleranceUs) {
+        result = edge;
+        distance = d;
+      }
+    }
+    return result;
+  }
+
+  /// Commit a single pointer transaction. Overlap and locked tracks fail closed.
+  bool editClip(String id, {int? startUs, int? endUs, bool trimLeft = false}) {
+    final matches = _clips.where((c) => c.id == id);
+    if (matches.isEmpty) return false;
+    final c = matches.first;
+    if (isTrackLocked(c.trackId)) {
+      editMessage = '轨道已锁定：拒绝编辑';
+      notifyListeners();
+      return false;
+    }
+    final start = startUs ?? c.startUs;
+    final end = endUs ?? (trimLeft ? c.endUs : start + c.durationUs);
+    final source = trimLeft
+        ? c.sourceInUs + ((start - c.startUs) * c.rate).round()
+        : c.sourceInUs;
+    if (start < 0 ||
+        end <= start ||
+        source < 0 ||
+        _clips.any(
+          (o) =>
+              o.id != id &&
+              o.trackId == c.trackId &&
+              start < o.endUs &&
+              end > o.startUs,
+        )) {
+      editMessage = '边界或重叠限制：拒绝编辑';
+      notifyListeners();
+      return false;
+    }
+    if (start == c.startUs && end == c.endUs) return false;
+    _pushUndo();
+    _clips = [
+      for (final other in _clips)
+        other.id == id
+            ? other.copyWith(
+                startUs: start,
+                durationUs: end - start,
+                sourceInUs: source,
+              )
+            : other,
+    ];
+    editMessage = null;
+    notifyListeners();
+    return true;
+  }
+
+  void trimSelectionToPlayhead({required bool left}) {
+    if (selected.any((c) => isTrackLocked(c.trackId))) {
+      editMessage = '轨道已锁定：拒绝编辑锁定片段';
+      notifyListeners();
+    }
+    final targets = selected.toList();
+    if (targets.isEmpty) return;
+    // One command for multi-selection; boundaries outside a clip are ignored.
+    final valid = targets
+        .where(
+          (c) =>
+              !isTrackLocked(c.trackId) &&
+              playheadUs > c.startUs &&
+              playheadUs < c.endUs,
+        )
+        .toList();
+    if (valid.isEmpty) return;
+    _pushUndo();
+    _clips = [
+      for (final c in _clips)
+        !valid.any((v) => v.id == c.id)
+            ? c
+            : left
+            ? c.copyWith(
+                startUs: playheadUs,
+                durationUs: c.endUs - playheadUs,
+                sourceInUs:
+                    c.sourceInUs + ((playheadUs - c.startUs) * c.rate).round(),
+              )
+            : c.copyWith(durationUs: playheadUs - c.startUs),
+    ];
+    notifyListeners();
+  }
+
+  void splitAllAtPlayhead() {
+    if (!_clips.any(
+      (c) =>
+          !isTrackLocked(c.trackId) &&
+          playheadUs > c.startUs &&
+          playheadUs < c.endUs,
+    )) {
+      return;
+    }
+    final before = _clips;
+    _clips = [for (final c in _clips) c.copyWith(selected: false)];
+    splitAtPlayhead();
+    // Preserve original selection in the inverse snapshot too.
+    if (_undo.isNotEmpty) {
+      final last = _undo.removeLast();
+      _undo.add(
+        _Snapshot(
+          clips: before,
+          tracks: last.tracks,
+          playheadUs: last.playheadUs,
+          appliedPrefabs: last.appliedPrefabs,
+          mountedTemplateId: last.mountedTemplateId,
+          mountedTemplateLabel: last.mountedTemplateLabel,
+          prefabSeq: last.prefabSeq,
+          markers: last.markers,
+          snapping: last.snapping,
+          keyframes: last.keyframes,
+          previewStrength: last.previewStrength,
+        ),
+      );
     }
   }
 
@@ -764,6 +1128,11 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     String? prefabLabel,
   }) {
     if (boundDraftId == draftId) return;
+    markers = [];
+    snapping = true;
+    keyframes = const [];
+    previewStrength = 1;
+    editMessage = null;
     final fresh = DesktopWorkbenchSession();
     _clips = List.of(fresh._clips);
     _tracks = List.of(fresh._tracks);
@@ -914,9 +1283,15 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     mountedTemplateId: mountedTemplateId,
     mountedTemplateLabel: mountedTemplateLabel,
     prefabSeq: _prefabSeq,
+    markers: List.of(markers),
+    snapping: snapping,
+    keyframes: keyframes,
+    previewStrength: previewStrength,
   );
 
   void _restore(_Snapshot snap) {
+    keyframes = snap.keyframes;
+    previewStrength = snap.previewStrength;
     _clips = [for (final c in snap.clips) c];
     _tracks = [for (final t in snap.tracks) t];
     playheadUs = snap.playheadUs;
@@ -924,6 +1299,8 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     mountedTemplateId = snap.mountedTemplateId;
     mountedTemplateLabel = snap.mountedTemplateLabel;
     _prefabSeq = snap.prefabSeq;
+    markers = List.of(snap.markers);
+    snapping = snap.snapping;
   }
 
   double _clampPane(double value, double min, double max) =>

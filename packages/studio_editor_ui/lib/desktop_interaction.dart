@@ -39,6 +39,11 @@ enum DesktopShortcutId {
   deleteSelection,
   extractSelection,
   duplicateSelection,
+  toggleSnapping,
+  toggleMarker,
+  trimInToHead,
+  trimOutToHead,
+  splitAll,
   selectAll,
   escape,
   save,
@@ -118,6 +123,36 @@ final class DesktopShortcutSpec {
 }
 
 const officialDesktopShortcutSpecs = <DesktopShortcutSpec>[
+  DesktopShortcutSpec(
+    id: DesktopShortcutId.toggleSnapping,
+    label: '磁吸',
+    macHint: 'N',
+    linuxHint: 'N',
+  ),
+  DesktopShortcutSpec(
+    id: DesktopShortcutId.toggleMarker,
+    label: '标记播放头',
+    macHint: 'M',
+    linuxHint: 'M',
+  ),
+  DesktopShortcutSpec(
+    id: DesktopShortcutId.trimInToHead,
+    label: '入点裁切到播放头',
+    macHint: '[',
+    linuxHint: '[',
+  ),
+  DesktopShortcutSpec(
+    id: DesktopShortcutId.trimOutToHead,
+    label: '出点裁切到播放头',
+    macHint: ']',
+    linuxHint: ']',
+  ),
+  DesktopShortcutSpec(
+    id: DesktopShortcutId.splitAll,
+    label: '分割所有未锁定轨道',
+    macHint: '⌘⇧B',
+    linuxHint: 'Ctrl+Shift+B',
+  ),
   DesktopShortcutSpec(
     id: DesktopShortcutId.playPause,
     label: 'Play / pause',
@@ -310,6 +345,11 @@ final class DesktopKeyRouter {
     DesktopShortcutId.deleteSelection,
     DesktopShortcutId.extractSelection,
     DesktopShortcutId.duplicateSelection,
+    DesktopShortcutId.toggleSnapping,
+    DesktopShortcutId.toggleMarker,
+    DesktopShortcutId.trimInToHead,
+    DesktopShortcutId.trimOutToHead,
+    DesktopShortcutId.splitAll,
     DesktopShortcutId.toggleCheatsheet, // bare ?
   };
 
@@ -321,6 +361,11 @@ final class DesktopKeyRouter {
     DesktopShortcutId.deleteSelection,
     DesktopShortcutId.extractSelection,
     DesktopShortcutId.duplicateSelection,
+    DesktopShortcutId.toggleSnapping,
+    DesktopShortcutId.toggleMarker,
+    DesktopShortcutId.trimInToHead,
+    DesktopShortcutId.trimOutToHead,
+    DesktopShortcutId.splitAll,
   };
 
   DesktopShortcutId? resolve({
@@ -412,7 +457,9 @@ final class DesktopKeyRouter {
       if (key == LogicalKeyboardKey.keyD) {
         return DesktopShortcutId.duplicateSelection;
       }
-      if (key == LogicalKeyboardKey.keyB) return DesktopShortcutId.split;
+      if (key == LogicalKeyboardKey.keyB) {
+        return shift ? DesktopShortcutId.splitAll : DesktopShortcutId.split;
+      }
       if (key == LogicalKeyboardKey.keyA) return DesktopShortcutId.selectAll;
       if (key == LogicalKeyboardKey.keyS) return DesktopShortcutId.save;
       if (key == LogicalKeyboardKey.keyE) return DesktopShortcutId.export;
@@ -463,6 +510,14 @@ final class DesktopKeyRouter {
     if (key == LogicalKeyboardKey.end) return DesktopShortcutId.goEnd;
     if (key == LogicalKeyboardKey.keyI) return DesktopShortcutId.markIn;
     if (key == LogicalKeyboardKey.keyO) return DesktopShortcutId.markOut;
+    if (key == LogicalKeyboardKey.keyN) return DesktopShortcutId.toggleSnapping;
+    if (key == LogicalKeyboardKey.keyM) return DesktopShortcutId.toggleMarker;
+    if (key == LogicalKeyboardKey.bracketLeft) {
+      return DesktopShortcutId.trimInToHead;
+    }
+    if (key == LogicalKeyboardKey.bracketRight) {
+      return DesktopShortcutId.trimOutToHead;
+    }
     if (key == LogicalKeyboardKey.keyS) return DesktopShortcutId.split;
     if (key == LogicalKeyboardKey.delete ||
         key == LogicalKeyboardKey.backspace) {
