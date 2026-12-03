@@ -202,6 +202,31 @@ final class ProfessionalWorkbenchController {
   String? reviewNote;
   String? reviewExportKind;
   String? reviewChecklistExportPreview;
+  // Phase 15 workbench assembly state.
+  String autoDuckPresetId = 'podcast_dialogue';
+  String? autoDuckNote;
+  audio.SidechainDuckingPlan? autoDuckPlan;
+  audio.DialogueMusicBalanceReport? autoDuckAudit;
+  String filmLookPresetId = 'kodak_2383_print';
+  String? filmLookNote;
+  color.OpticalLookPipeline? filmLookPipeline;
+  color.Rgb? filmLookSample;
+  int? filmLookUniformCount;
+  double cameraProgress = 0.5;
+  String? cameraNote;
+  motion.CameraPathEvaluation? cameraEvaluation;
+  String transitionPresetId = 'whip_pan_blur';
+  double transitionProgress = 0.5;
+  motion.CompiledTransitionUniforms? transitionUniforms;
+  String subtitleLocaleId = 'zh-Hans';
+  String? subtitleNote;
+  String? subtitleExportKind;
+  String? subtitleExportPreview;
+  doc.TranslationGlossary? subtitleGlossary;
+  List<doc.GlossaryViolation> subtitleViolations = const [];
+  doc.LocaleComplianceReport? subtitleAudit;
+  doc.MultilingualSubtitleExport? subtitleExport;
+  List<doc.SubtitleLocaleTrack>? subtitleTracks;
   void clearInputs() {
     pixels.clear();
     pcm.clear();
@@ -3796,5 +3821,339 @@ drm
     reviewExportKind = kind == 'csv' || kind == 'edl' ? kind : 'markdown';
     reviewChecklistExportPreview = preview;
     _publishReviewNote('export');
+  }
+
+  void setAutoDuckPreset(String id) {
+    autoDuckPresetId = id;
+    compileAutoDucking();
+  }
+
+  void compileAutoDucking() {
+    final preset = audio.AutoDuckingPreset.fromId(autoDuckPresetId);
+    final spec = audio.AutoDuckingSpec.preset(preset);
+    const musicDurationSec = 6.0;
+    final plan = const audio.SidechainDuckingPlanner().plan(
+      spec: spec,
+      musicDurationSec: musicDurationSec,
+      speechRegions: [audio.DuckingSpeechRegion(startSec: 1.5, endSec: 3.5)],
+    );
+    // Deterministic loudness fixture: dialogue stays above the ducked bed
+    // so every catalogued preset still grades `pass`. Headroom follows the
+    // planned duck amount.
+    const dialogueDb = -8.0;
+    const unduckedDb = -14.0;
+    final duckedDb = unduckedDb - spec.duckAmountDb;
+    final audit = const audio.DialogueMusicBalanceAuditor().audit(
+      dialogueActiveLoudnessDb: dialogueDb,
+      musicUnduckedLoudnessDb: unduckedDb,
+      musicDuckedLoudnessDb: duckedDb,
+      plan: plan,
+    );
+    autoDuckPlan = plan;
+    autoDuckAudit = audit;
+    autoDuckNote =
+        '侧链闪避：preset=${preset.id} · ${preset.nameZh} · '
+        'duck=${spec.duckAmountDb.toStringAsFixed(1)}dB · '
+        'headroom=${audit.duckingHeadroomDb.toStringAsFixed(1)}dB · '
+        'snrDucked=${audit.snrDuckedDb.toStringAsFixed(1)}dB · '
+        'status=${audit.status.id} · vf=${plan.sidechainFilterGraph}';
+    final d = Map<String, dynamic>.from(data);
+    d['autoDucking'] = {
+      'presetId': preset.id,
+      'duckAmountDb': spec.duckAmountDb,
+      'headroomDb': audit.duckingHeadroomDb,
+      'status': audit.status.id,
+      'sidechainFilterGraph': plan.sidechainFilterGraph,
+    };
+    session.commitProfessional(d, message: '已编译音频侧链闪避规划');
+    status(autoDuckNote!);
+  }
+
+  void setFilmLookPreset(String id) {
+    filmLookPresetId = id;
+    previewFilmOpticalLook();
+  }
+
+  void previewFilmOpticalLook() {
+    final preset = color.FilmStockLookPreset.byId(filmLookPresetId);
+    final pipeline = color.OpticalLookPipeline.fromPreset(preset);
+    final uniforms = pipeline.compileUniforms();
+    // Mid-frame highlight sample so bloom / monochrome differences are visible.
+    const srcR = 0.85, srcG = 0.55, srcB = 0.35;
+    final sample = pipeline.evaluatePixel(srcR, srcG, srcB, u: 0.5, v: 0.5);
+    filmLookPipeline = pipeline;
+    filmLookSample = sample;
+    filmLookUniformCount = uniforms.length;
+    filmLookNote =
+        '胶片光学：preset=${preset.id} · ${preset.nameZh} · '
+        'uniforms=${uniforms.length} · '
+        'src=($srcR,$srcG,$srcB) · '
+        'out=(${sample.r.toStringAsFixed(3)},'
+        '${sample.g.toStringAsFixed(3)},'
+        '${sample.b.toStringAsFixed(3)}) · '
+        'luma=${sample.rec709Luminance.toStringAsFixed(3)} · '
+        'mono=${preset.monochromeMix.toStringAsFixed(2)}';
+    final d = Map<String, dynamic>.from(data);
+    d['filmOpticalLook'] = {
+      'presetId': preset.id,
+      'uniformCount': uniforms.length,
+      'outR': sample.r,
+      'outG': sample.g,
+      'outB': sample.b,
+    };
+    session.commitProfessional(d, message: '已预览胶片与光学模拟');
+    status(filmLookNote!);
+  }
+
+  void setCameraProgress(double progress) {
+    cameraProgress = progress;
+    evaluateCameraPath();
+  }
+
+  void setTransitionPreset(String id) {
+    transitionPresetId = id;
+    evaluateCameraPath();
+  }
+
+  void setTransitionProgress(double progress) {
+    transitionProgress = progress;
+    evaluateCameraPath();
+  }
+
+  void evaluateCameraPath() {
+    const pathEndMs = 2000.0;
+    final evaluator = motion.CameraPathEvaluator(
+      keyframes: [
+        motion.CameraRig3DKeyframe(
+          timeMs: 0,
+          interpolation: motion.CameraInterpolationMode.easeInOut,
+        ),
+        motion.CameraRig3DKeyframe(
+          timeMs: 2000,
+          x: 2,
+          y: 0.5,
+          z: -1,
+          yawDeg: 30,
+          interpolation: motion.CameraInterpolationMode.linear,
+        ),
+      ],
+    );
+    final evaluation = evaluator.evaluate(pathEndMs * cameraProgress);
+    final preset = motion.TransitionShaderSpec.byId(transitionPresetId);
+    final compiled = preset.compile(
+      progress: transitionProgress,
+      shutter: evaluator.shutter,
+    );
+    cameraEvaluation = evaluation;
+    transitionUniforms = compiled;
+    cameraNote =
+        '3D 摄像机：t=${evaluation.timeMs.toStringAsFixed(0)}ms · '
+        'pos=(${evaluation.x.toStringAsFixed(3)},'
+        '${evaluation.y.toStringAsFixed(3)},'
+        '${evaluation.z.toStringAsFixed(3)}) · '
+        'yaw=${evaluation.yawDeg.toStringAsFixed(2)} · '
+        'blur=${evaluation.motionBlurIntensity.toStringAsFixed(3)} · '
+        'shutter=${evaluation.shutter.shutterAngleDeg.toStringAsFixed(0)}° · '
+        '转场=${preset.id} · ${preset.nameZh} · '
+        'progress=${compiled.progress.toStringAsFixed(2)} · '
+        'uniforms=${compiled.uniforms.length} · '
+        'mix=${compiled.uniforms['u_mix']!.toStringAsFixed(3)}';
+    final d = Map<String, dynamic>.from(data);
+    d['cameraTransition'] = {
+      'timeMs': evaluation.timeMs,
+      'x': evaluation.x,
+      'y': evaluation.y,
+      'z': evaluation.z,
+      'motionBlurIntensity': evaluation.motionBlurIntensity,
+      'transitionPresetId': preset.id,
+      'transitionProgress': compiled.progress,
+      'uniformCount': compiled.uniforms.length,
+    };
+    session.commitProfessional(d, message: '已求值 3D 摄像机与转场着色器');
+    status(cameraNote!);
+  }
+
+  List<doc.SubtitleLocaleTrack> _demoSubtitleTracks() {
+    const start = 0;
+    const mid = 2000;
+    const end = 4000;
+    return [
+      doc.SubtitleLocaleTrack(
+        trackId: 'track-en',
+        locale: 'en-US',
+        primaryLocale: 'en-US',
+        secondaryLocale: 'zh-Hans',
+        cues: [
+          doc.LocalizedSubtitleCue(
+            cueId: 'cue-welcome',
+            startMs: start,
+            endMs: mid,
+            sourceText: 'Welcome to Studio.',
+            translatedText: 'Welcome to Studio.',
+            status: doc.SubtitleTranslationStatus.reviewed,
+          ),
+          doc.LocalizedSubtitleCue(
+            cueId: 'cue-pack',
+            startMs: mid + 200,
+            endMs: end,
+            sourceText: 'Studio pack',
+            translatedText: 'Studio pack',
+            status: doc.SubtitleTranslationStatus.machineDraft,
+          ),
+        ],
+      ),
+      doc.SubtitleLocaleTrack(
+        trackId: 'track-zh',
+        locale: 'zh-Hans',
+        primaryLocale: 'en-US',
+        secondaryLocale: 'zh-Hans',
+        cues: [
+          doc.LocalizedSubtitleCue(
+            cueId: 'cue-welcome',
+            startMs: start,
+            endMs: mid,
+            sourceText: 'Welcome to Studio.',
+            translatedText: '欢迎来到工作室。',
+            status: doc.SubtitleTranslationStatus.reviewed,
+          ),
+          doc.LocalizedSubtitleCue(
+            cueId: 'cue-pack',
+            startMs: mid + 200,
+            endMs: end,
+            sourceText: 'Studio pack',
+            translatedText: 'Studio 套件',
+            status: doc.SubtitleTranslationStatus.machineDraft,
+          ),
+        ],
+      ),
+      doc.SubtitleLocaleTrack(
+        trackId: 'track-ar',
+        locale: 'ar-SA',
+        cues: [
+          doc.LocalizedSubtitleCue(
+            cueId: 'cue-welcome',
+            startMs: start,
+            endMs: mid,
+            sourceText: 'Welcome to Studio.',
+            translatedText: 'مرحبًا في Studio.',
+            status: doc.SubtitleTranslationStatus.machineDraft,
+          ),
+        ],
+      ),
+    ];
+  }
+
+  doc.TranslationGlossary _demoSubtitleGlossary() => doc.TranslationGlossary(
+    glossaryId: 'glossary-studio',
+    entries: [
+      doc.TranslationGlossaryEntry(
+        entryId: 'term-studio',
+        sourceTerm: 'Studio',
+        translations: const {'zh-Hans': '工作室', 'ar-SA': 'ستوديو'},
+        caseSensitive: false,
+        wholeWord: true,
+      ),
+      doc.TranslationGlossaryEntry(
+        entryId: 'term-grok',
+        sourceTerm: 'Grok',
+        doNotTranslate: true,
+        caseSensitive: true,
+        wholeWord: true,
+      ),
+    ],
+  );
+
+  doc.SubtitleLocaleTrack? get subtitleSelectedTrack {
+    final tracks = subtitleTracks;
+    if (tracks == null || tracks.isEmpty) return null;
+    for (final track in tracks) {
+      if (track.locale == subtitleLocaleId) return track;
+    }
+    return tracks.first;
+  }
+
+  void seedSubtitleLocalization() {
+    subtitleTracks = _demoSubtitleTracks();
+    subtitleGlossary = _demoSubtitleGlossary();
+    subtitleViolations = const [];
+    subtitleAudit = null;
+    subtitleExport = null;
+    subtitleExportKind = null;
+    subtitleExportPreview = null;
+    _publishSubtitleNote('seed');
+  }
+
+  void setSubtitleLocale(String id) {
+    subtitleLocaleId = id;
+    subtitleTracks ??= _demoSubtitleTracks();
+    subtitleGlossary ??= _demoSubtitleGlossary();
+    _publishSubtitleNote('locale');
+  }
+
+  void checkSubtitleGlossary() {
+    subtitleTracks ??= _demoSubtitleTracks();
+    subtitleGlossary ??= _demoSubtitleGlossary();
+    final track = subtitleSelectedTrack!;
+    subtitleViolations = subtitleGlossary!.detectViolations(
+      track,
+      targetLocale: track.locale,
+    );
+    _publishSubtitleNote('glossary');
+  }
+
+  void auditSubtitleTiming() {
+    subtitleTracks ??= _demoSubtitleTracks();
+    final track = subtitleSelectedTrack!;
+    subtitleAudit = const doc.LocaleTimingComplianceAuditor().audit(track);
+    _publishSubtitleNote('audit');
+  }
+
+  void exportSubtitleBundle(String kind) {
+    subtitleTracks ??= _demoSubtitleTracks();
+    final format = switch (kind) {
+      'vtt' => doc.SubtitleExportFormat.vtt,
+      'ass' => doc.SubtitleExportFormat.ass,
+      _ => doc.SubtitleExportFormat.srt,
+    };
+    subtitleExportKind = kind == 'vtt' || kind == 'ass' ? kind : 'srt';
+    final bundle = const doc.LocaleTimingComplianceAuditor().exportBatch(
+      subtitleTracks!,
+      formats: {format},
+    );
+    subtitleExport = bundle;
+    final keys = bundle.files.keys.toList();
+    final preview = StringBuffer();
+    preview.writeln('files=${keys.join(",")}');
+    preview.writeln('hash=${bundle.canonicalHash}');
+    final preferred = keys.firstWhere(
+      (key) => key.startsWith(subtitleLocaleId),
+      orElse: () => keys.first,
+    );
+    preview.write(bundle.files[preferred]);
+    subtitleExportPreview = preview.toString();
+    _publishSubtitleNote('export');
+  }
+
+  void _publishSubtitleNote(String action) {
+    final track = subtitleSelectedTrack;
+    final audit = subtitleAudit;
+    subtitleNote =
+        '多语言字幕：action=$action · locale=$subtitleLocaleId · '
+        'tracks=${subtitleTracks?.length ?? 0} · '
+        'cues=${track?.cues.length ?? 0} · '
+        'rtl=${track?.isRtl ?? false} · '
+        'glossaryHits=${subtitleViolations.length} · '
+        'audit=${audit == null ? "pending" : (audit.passed ? "pass" : "issues=${audit.issues.length}")} · '
+        'export=${subtitleExportKind ?? "none"}';
+    final d = Map<String, dynamic>.from(data);
+    d['multilocaleSubtitles'] = {
+      'action': action,
+      'locale': subtitleLocaleId,
+      'trackCount': subtitleTracks?.length ?? 0,
+      'glossaryHits': subtitleViolations.length,
+      'exportKind': subtitleExportKind,
+    };
+    session.commitProfessional(d, message: '已更新多语言字幕本地化');
+    status(subtitleNote!);
   }
 }

@@ -3,6 +3,7 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_audio_dsp/studio_audio_dsp.dart' as audio;
+import 'package:studio_color_hdr/studio_color_hdr.dart' as color;
 import 'package:studio_motion_fx/studio_motion_fx.dart' as motion;
 import 'package:studio_prefab_assets/studio_prefab_assets.dart' as prefab;
 
@@ -1477,3 +1478,219 @@ List<Widget> phase14ReviewCommentsWidgets(ProfessionalWorkbenchController c) =>
       if (c.reviewNote != null)
         Text(c.reviewNote!, key: const Key('p14-review-note')),
     ];
+
+List<Widget> phase15AutoDuckingWidgets(ProfessionalWorkbenchController c) => [
+  const Divider(),
+  const Text('Phase 15 · 音频侧链闪避', key: Key('p15-duck-title')),
+  Wrap(
+    children: [
+      for (final preset in audio.AutoDuckingPreset.catalog)
+        _p6SelectChip(
+          key: Key('p15-duck-preset-${preset.id}'),
+          label: '${preset.nameZh} / ${preset.nameEn}',
+          selected: c.autoDuckPresetId == preset.id,
+          onTap: () => c.setAutoDuckPreset(preset.id),
+        ),
+    ],
+  ),
+  OutlinedButton(
+    key: const Key('p15-duck-compile'),
+    onPressed: c.compileAutoDucking,
+    child: const Text('编译闪避规划'),
+  ),
+  if (c.autoDuckPlan != null)
+    Text(
+      'sidechain=${c.autoDuckPlan!.sidechainFilterGraph}',
+      key: const Key('p15-duck-graph'),
+    ),
+  if (c.autoDuckAudit != null)
+    Text(
+      'headroom=${c.autoDuckAudit!.duckingHeadroomDb.toStringAsFixed(1)}dB · '
+      'status=${c.autoDuckAudit!.status.id}',
+      key: const Key('p15-duck-audit'),
+    ),
+  if (c.autoDuckNote != null)
+    Text(c.autoDuckNote!, key: const Key('p15-duck-note')),
+];
+
+List<Widget> phase15FilmOpticalWidgets(ProfessionalWorkbenchController c) => [
+  const Divider(),
+  const Text('Phase 15 · 胶片与光学模拟', key: Key('p15-look-title')),
+  Wrap(
+    children: [
+      for (final preset in color.FilmStockLookPreset.builtIn)
+        _p6SelectChip(
+          key: Key('p15-look-preset-${preset.id}'),
+          label: preset.nameZh,
+          selected: c.filmLookPresetId == preset.id,
+          onTap: () => c.setFilmLookPreset(preset.id),
+        ),
+    ],
+  ),
+  OutlinedButton(
+    key: const Key('p15-look-preview'),
+    onPressed: c.previewFilmOpticalLook,
+    child: const Text('预览光学管线'),
+  ),
+  if (c.filmLookUniformCount != null)
+    Text(
+      'uniforms=${c.filmLookUniformCount}',
+      key: const Key('p15-look-uniforms'),
+    ),
+  if (c.filmLookSample != null)
+    Text(
+      'out='
+      '(${c.filmLookSample!.r.toStringAsFixed(3)},'
+      '${c.filmLookSample!.g.toStringAsFixed(3)},'
+      '${c.filmLookSample!.b.toStringAsFixed(3)}) · '
+      'luma=${c.filmLookSample!.rec709Luminance.toStringAsFixed(3)}',
+      key: const Key('p15-look-sample'),
+    ),
+  if (c.filmLookNote != null)
+    Text(c.filmLookNote!, key: const Key('p15-look-note')),
+];
+
+List<Widget> phase15CameraTransitionWidgets(ProfessionalWorkbenchController c) =>
+    [
+      const Divider(),
+      const Text('Phase 15 · 3D 摄像机与转场', key: Key('p15-cam-title')),
+      Wrap(
+        children: [
+          for (final entry in const [('0', 0.0), ('50', 0.5), ('100', 1.0)])
+            _p6SelectChip(
+              key: Key('p15-cam-progress-${entry.$1}'),
+              label: '路径 ${entry.$1}%',
+              selected: c.cameraProgress == entry.$2,
+              onTap: () => c.setCameraProgress(entry.$2),
+            ),
+        ],
+      ),
+      Wrap(
+        children: [
+          for (final preset in motion.TransitionShaderSpec.builtInPresets)
+            _p6SelectChip(
+              key: Key('p15-cam-transition-${preset.id}'),
+              label: preset.nameZh,
+              selected: c.transitionPresetId == preset.id,
+              onTap: () => c.setTransitionPreset(preset.id),
+            ),
+        ],
+      ),
+      Wrap(
+        children: [
+          for (final entry in const [('0', 0.0), ('50', 0.5), ('100', 1.0)])
+            _p6SelectChip(
+              key: Key('p15-cam-tprogress-${entry.$1}'),
+              label: '转场 ${entry.$1}%',
+              selected: c.transitionProgress == entry.$2,
+              onTap: () => c.setTransitionProgress(entry.$2),
+            ),
+        ],
+      ),
+      OutlinedButton(
+        key: const Key('p15-cam-evaluate'),
+        onPressed: c.evaluateCameraPath,
+        child: const Text('求值摄像机与转场'),
+      ),
+      if (c.cameraEvaluation != null)
+        Text(
+          'pose=('
+          '${c.cameraEvaluation!.x.toStringAsFixed(3)},'
+          '${c.cameraEvaluation!.y.toStringAsFixed(3)},'
+          '${c.cameraEvaluation!.z.toStringAsFixed(3)}) · '
+          'yaw=${c.cameraEvaluation!.yawDeg.toStringAsFixed(2)} · '
+          'blur=${c.cameraEvaluation!.motionBlurIntensity.toStringAsFixed(3)}',
+          key: const Key('p15-cam-pose'),
+        ),
+      if (c.transitionUniforms != null)
+        Text(
+          'transition=${c.transitionUniforms!.presetId} · '
+          'uniforms=${c.transitionUniforms!.uniforms.length} · '
+          'mix=${c.transitionUniforms!.uniforms['u_mix']!.toStringAsFixed(3)} · '
+          'weight=${c.transitionUniforms!.motionBlurWeight.toStringAsFixed(3)}',
+          key: const Key('p15-cam-uniforms'),
+        ),
+      if (c.cameraNote != null)
+        Text(c.cameraNote!, key: const Key('p15-cam-note')),
+    ];
+
+List<Widget> phase15MultilocaleSubtitleWidgets(
+  ProfessionalWorkbenchController c,
+) => [
+  const Divider(),
+  const Text('Phase 15 · 多语言字幕本地化', key: Key('p15-sub-title')),
+  Wrap(
+    children: [
+      for (final entry in const [
+        ('en-US', '英语 en-US'),
+        ('zh-Hans', '简体中文 zh-Hans'),
+        ('ar-SA', '阿拉伯语 ar-SA'),
+      ])
+        _p6SelectChip(
+          key: Key('p15-sub-locale-${entry.$1}'),
+          label: entry.$2,
+          selected: c.subtitleLocaleId == entry.$1,
+          onTap: () => c.setSubtitleLocale(entry.$1),
+        ),
+    ],
+  ),
+  Wrap(
+    children: [
+      OutlinedButton(
+        key: const Key('p15-sub-seed'),
+        onPressed: c.seedSubtitleLocalization,
+        child: const Text('载入示例轨道'),
+      ),
+      OutlinedButton(
+        key: const Key('p15-sub-glossary'),
+        onPressed: c.checkSubtitleGlossary,
+        child: const Text('检查术语表'),
+      ),
+      OutlinedButton(
+        key: const Key('p15-sub-audit'),
+        onPressed: c.auditSubtitleTiming,
+        child: const Text('时序合规审计'),
+      ),
+      OutlinedButton(
+        key: const Key('p15-sub-export-srt'),
+        onPressed: () => c.exportSubtitleBundle('srt'),
+        child: const Text('导出 SRT'),
+      ),
+      OutlinedButton(
+        key: const Key('p15-sub-export-vtt'),
+        onPressed: () => c.exportSubtitleBundle('vtt'),
+        child: const Text('导出 WebVTT'),
+      ),
+      OutlinedButton(
+        key: const Key('p15-sub-export-ass'),
+        onPressed: () => c.exportSubtitleBundle('ass'),
+        child: const Text('导出 ASS'),
+      ),
+    ],
+  ),
+  if (c.subtitleSelectedTrack != null)
+    Text(
+      'track=${c.subtitleSelectedTrack!.trackId} · '
+      'locale=${c.subtitleSelectedTrack!.locale} · '
+      'rtl=${c.subtitleSelectedTrack!.isRtl} · '
+      'cues=${c.subtitleSelectedTrack!.cues.length}',
+      key: const Key('p15-sub-track'),
+    ),
+  if (c.subtitleGlossary != null)
+    Text(
+      'glossary=${c.subtitleGlossary!.glossaryId} · '
+      'hits=${c.subtitleViolations.length}',
+      key: const Key('p15-sub-glossary-badge'),
+    ),
+  if (c.subtitleAudit != null)
+    Text(
+      'audit=${c.subtitleAudit!.passed ? "pass" : "issues"} · '
+      'errors=${c.subtitleAudit!.errorCount} · '
+      'warnings=${c.subtitleAudit!.warningCount}',
+      key: const Key('p15-sub-audit-badge'),
+    ),
+  if (c.subtitleExportPreview != null)
+    Text(c.subtitleExportPreview!, key: const Key('p15-sub-export')),
+  if (c.subtitleNote != null)
+    Text(c.subtitleNote!, key: const Key('p15-sub-note')),
+];

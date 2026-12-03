@@ -109,11 +109,13 @@ class ProfessionalInspector extends StatelessWidget {
               ...phase9SceneCutWidgets(c),
               ...phase13VectorMaskWidgets(c),
               ...phase13KeyframeCurveWidgets(c),
+              ...phase15CameraTransitionWidgets(c),
             ],
             '调色' => [
               ..._color(c),
               ...phase11ColorMatchWidgets(c),
               ...phase14SecondaryGradeWidgets(c),
+              ...phase15FilmOpticalWidgets(c),
             ],
             '混音' => [
               ..._mixer(c),
@@ -122,6 +124,7 @@ class ProfessionalInspector extends StatelessWidget {
               ...phase10BeatSyncWidgets(c),
               ...phase12LoudnessBusWidgets(c),
               ...phase13AudioFxChainWidgets(c),
+              ...phase15AutoDuckingWidgets(c),
             ],
             '动态字幕' => [
               ..._caption(context, c),
@@ -130,6 +133,7 @@ class ProfessionalInspector extends StatelessWidget {
               ...phase9CaptionTranslateWidgets(c),
               ...phase11CaptionQaWidgets(c),
               ...phase14KineticTitleWidgets(c),
+              ...phase15MultilocaleSubtitleWidgets(c),
             ],
             '品牌' => phase6BrandWidgets(c),
             _ => const <Widget>[],
