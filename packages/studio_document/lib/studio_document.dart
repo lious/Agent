@@ -27,6 +27,7 @@ export 'src/caption_post_processor.dart';
 export 'src/caption_translator.dart';
 export 'src/caption_qa_engine.dart';
 export 'src/compound_clip.dart';
+export 'src/recovery/recovery.dart';
 export 'marker.dart';
 export 'marker_sidecar.dart';
 export 'audio_bus.dart';
