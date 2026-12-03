@@ -2,6 +2,7 @@
 library;
 
 export 'src/io/local_whisper_asr_transcriber.dart';
+export 'src/io/local_process_vision_tracker.dart';
 
 import 'dart:convert';
 import 'dart:io';

@@ -10,5 +10,7 @@ dependencies:
     path: ../studio_document
   studio_interchange:
     path: ../studio_interchange
+  studio_motion_fx:
+    path: ../studio_motion_fx
 dev_dependencies:
   test: ^1.25.0

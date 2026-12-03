@@ -10,6 +10,7 @@ import 'professional_workbench_panels.dart';
 import 'media_bin_panel.dart';
 
 import 'package:studio_media_cache/studio_media_cache.dart';
+import 'package:studio_motion_fx/studio_motion_fx.dart' as motion;
 
 import 'dart:async';
 
@@ -53,6 +54,7 @@ class StudioDesktopShellApp extends StatefulWidget {
     this.renderOutputDirectory,
     this.renderPayloadExists,
     this.asrTranscriber,
+    this.visionTracker,
     this.waveformCache,
     this.mediaProbe,
     this.proxyGenerator,
@@ -75,6 +77,7 @@ class StudioDesktopShellApp extends StatefulWidget {
   final ProfessionalPcmLoader? professionalPcmLoader;
   final exchange.RenderJobExecutor? renderExecutor;
   final LocalAsrTranscriber? asrTranscriber;
+  final motion.LocalVisionTracker? visionTracker;
   final String? renderOutputDirectory;
   final exchange.RenderPayloadExists? renderPayloadExists;
   final WaveformPeakCachePort? waveformCache;
@@ -351,6 +354,7 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
                   professionalPcmLoader: widget.professionalPcmLoader,
                   renderExecutor: widget.renderExecutor,
                   asrTranscriber: widget.asrTranscriber,
+                  visionTracker: widget.visionTracker,
                   renderOutputDirectory: widget.renderOutputDirectory,
                   renderPayloadExists: widget.renderPayloadExists,
                   waveformCache: widget.waveformCache,

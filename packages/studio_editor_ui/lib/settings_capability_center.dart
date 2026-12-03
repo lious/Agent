@@ -10,6 +10,7 @@ import 'professional_keymaps.dart';
 import 'package:studio_editor_ui/shell_panel_host.dart';
 import 'package:studio_editor_ui/studio_platform_ux.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
+import 'package:studio_editor_ui/phase7_model_runtime_settings.dart';
 
 class SettingsCapabilityCenter extends StatelessWidget {
   const SettingsCapabilityCenter({
@@ -99,12 +100,22 @@ class SettingsCapabilityCenter extends StatelessWidget {
                   ),
                   const VerticalDivider(width: 1),
                   Expanded(
-                    child: selected == null
-                        ? const Center(child: Text('选择一项能力设置'))
-                        : SingleChildScrollView(
-                            key: const Key('settings-panel-body'),
-                            child: controllers.buildPanel(selected!),
-                          ),
+                    child: SingleChildScrollView(
+                      key: const Key('settings-panel-body'),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Phase7ModelRuntimeSettingsCard(profile: profile),
+                          if (selected == null)
+                            const Padding(
+                              padding: EdgeInsets.all(24),
+                              child: Center(child: Text('选择一项能力设置')),
+                            )
+                          else
+                            controllers.buildPanel(selected!),
+                        ],
+                      ),
+                    ),
                   ),
                 ],
               ),

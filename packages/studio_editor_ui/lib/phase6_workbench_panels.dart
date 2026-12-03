@@ -121,6 +121,19 @@ List<Widget> phase6ReframeWidgets(ProfessionalWorkbenchController c) => [
     onPressed: c.planAutoReframe,
     child: const Text('生成 AutoReframe 裁切框'),
   ),
+  OutlinedButton(
+    key: const Key('p7-vision-track'),
+    onPressed: () {
+      c.runLocalVisionTrack();
+    },
+    child: const Text('本地视觉主体追踪'),
+  ),
+  Text(
+    key: const Key('p7-vision-track-note'),
+    c.visionTracker.isAvailable
+        ? (c.visionNote ?? c.visionTracker.availabilityNote)
+        : c.visionTracker.availabilityNote,
+  ),
   if (c.reframeNote != null)
     Text(c.reframeNote!, key: const Key('p6-reframe-note')),
 ];

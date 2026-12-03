@@ -62,6 +62,10 @@ final class ProfessionalWorkbenchController {
   LocalAsrTranscriber asrTranscriber = const UnavailableLocalAsrTranscriber();
   String? asrNote;
   AsrTranscriptionResult? asrResult;
+  motion.LocalVisionTracker visionTracker =
+      const motion.UnavailableLocalVisionTracker();
+  String? visionNote;
+  motion.VisionTrackResult? visionResult;
   void clearInputs() {
     pixels.clear();
     pcm.clear();
@@ -1128,6 +1132,72 @@ final class ProfessionalWorkbenchController {
     } catch (e) {
       reframeNote = '重构图约束：$e';
       status(reframeNote!);
+    }
+  }
+
+
+  String? resolveVisionMediaPath() {
+    final configured = text('visionMediaPath', '');
+    if (configured.isNotEmpty) return configured;
+    return resolveAsrMediaPath();
+  }
+
+  Future<void> runLocalVisionTrack({String? mediaPath}) async {
+    if (!visionTracker.isAvailable) {
+      visionNote = visionTracker.availabilityNote;
+      status(visionNote!);
+      return;
+    }
+    final path = mediaPath ?? resolveVisionMediaPath();
+    if (path == null || path.isEmpty) {
+      visionNote = '请先导入本地视频，或设置 visionMediaPath / asrMediaPath';
+      status(visionNote!);
+      return;
+    }
+    visionNote = '本地视觉主体追踪中…';
+    status(visionNote!);
+    final result = await visionTracker.track(
+      motion.VisionTrackRequest(mediaRef: path),
+    );
+    visionResult = result;
+    if (!result.available) {
+      visionNote =
+          '本地视觉追踪不可用：${result.unavailableReasonCode ?? "unavailable"} — ${result.honesty}';
+      status(visionNote!);
+      return;
+    }
+    try {
+      final plan = const motion.AutoReframePlanner().planFromVisionTrack(
+        targetAspect: aspectTarget,
+        vision: result,
+      );
+      reframePlan = plan;
+      visionNote =
+          '视觉追踪 ${result.runnerId} · model=${result.modelId} · '
+          'frames=${result.usableFrameCount} · '
+          'performsModelInference=${plan.metadata.performsModelInference} · '
+          'driver=${plan.metadata.driver.name}';
+      reframeNote = visionNote;
+      session.commitProfessional({
+        ...data,
+        'clips': {
+          ...Map<String, dynamic>.from(data['clips'] as Map? ?? {}),
+          clipId: {
+            ...config,
+            'visionMediaPath': path,
+            'visionRunnerId': result.runnerId,
+            'visionModelId': result.modelId,
+            'visionBackend': result.backend,
+            'visionPerformsModelInference': result.performsModelInference,
+            'visionUsableFrames': result.usableFrameCount,
+            'reframePlan': plan.toJson(),
+          },
+        },
+      }, message: '本地视觉主体追踪已驱动 AutoReframe（可撤销）');
+      status(visionNote!);
+    } catch (e) {
+      visionNote = '视觉追踪结果无法驱动重构图：$e';
+      status(visionNote!);
     }
   }
 

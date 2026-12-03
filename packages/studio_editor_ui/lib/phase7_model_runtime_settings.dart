@@ -1,0 +1,212 @@
+/// Phase 7 settings card: six-platform model routing + LRU preview.
+/// Web-safe: no dart:io.
+library;
+
+import 'package:material_ui/material_ui.dart';
+import 'package:studio_model_runtime/studio_model_runtime.dart' as runtime;
+
+import 'studio_platform_ux.dart';
+
+/// Maps product UX kind to the 7.03 runtime platform enum.
+runtime.StudioPlatform studioPlatformForUx(StudioPlatformUxKind kind) {
+  return switch (kind) {
+    StudioPlatformUxKind.macOSDesktop => runtime.StudioPlatform.macos,
+    StudioPlatformUxKind.linuxDesktop => runtime.StudioPlatform.linux,
+    StudioPlatformUxKind.webDesktop => runtime.StudioPlatform.web,
+    StudioPlatformUxKind.mobileCompact => runtime.StudioPlatform.android,
+  };
+}
+
+runtime.AcceleratorProfile _defaultAccelerators(runtime.StudioPlatform p) {
+  return switch (p) {
+    runtime.StudioPlatform.macos => const runtime.AcceleratorProfile(
+        hasMetal: true,
+        hasCoreMl: true,
+      ),
+    runtime.StudioPlatform.ios => const runtime.AcceleratorProfile(
+        hasMetal: true,
+        hasCoreMl: true,
+      ),
+    runtime.StudioPlatform.windows => const runtime.AcceleratorProfile(
+        hasDirectMl: true,
+      ),
+    runtime.StudioPlatform.linux => const runtime.AcceleratorProfile(),
+    runtime.StudioPlatform.android => const runtime.AcceleratorProfile(
+        hasNnapi: true,
+      ),
+    runtime.StudioPlatform.web => const runtime.AcceleratorProfile(
+        // Demo defaults omit WebGPU/WASM so the settings card can show
+        // honest degrade vs remotePeerOffload when a peer is toggled.
+        hasWebGpu: false,
+        hasWasmSimd: false,
+      ),
+  };
+}
+
+runtime.DeviceRuntimeProfile buildDefaultDeviceProfile(
+  runtime.StudioPlatform platform, {
+  bool simulateOnlineDesktopPeer = false,
+}) {
+  final peers = <runtime.OnlinePeerCapability>[
+    if (simulateOnlineDesktopPeer)
+      const runtime.OnlinePeerCapability(
+        peerId: 'peer.linux.demo',
+        platform: runtime.StudioPlatform.linux,
+        availableMemoryMb: 8192,
+        availableDiskMb: 51200,
+        supportedTasks: {
+          runtime.ModelTaskKind.asr,
+          runtime.ModelTaskKind.visionTracking,
+        },
+        supportedBackends: {runtime.ModelBackend.cpuInt8},
+      ),
+  ];
+  final memory = platform.isMobile
+      ? 3072
+      : platform.isWeb
+          ? 2048
+          : 16384;
+  final disk = platform.isMobile
+      ? 8192
+      : platform.isWeb
+          ? 512
+          : 102400;
+  return runtime.DeviceRuntimeProfile(
+    platform: platform,
+    availableMemoryMb: memory,
+    availableDiskMb: disk,
+    accelerators: _defaultAccelerators(platform),
+    batteryLevelPercent: platform.isMobile ? 80 : null,
+    isCharging: false,
+    thermalState: runtime.ThermalState.nominal,
+    onlinePeers: peers,
+  );
+}
+
+class Phase7ModelRuntimeSettingsCard extends StatefulWidget {
+  const Phase7ModelRuntimeSettingsCard({
+    super.key,
+    required this.profile,
+  });
+
+  final StudioPlatformUxProfile profile;
+
+  @override
+  State<Phase7ModelRuntimeSettingsCard> createState() =>
+      _Phase7ModelRuntimeSettingsCardState();
+}
+
+class _Phase7ModelRuntimeSettingsCardState
+    extends State<Phase7ModelRuntimeSettingsCard> {
+  bool _simulatePeer = false;
+  late final runtime.PlatformModelRouter _router =
+      runtime.PlatformModelRouter();
+  late final runtime.ModelCatalog _catalog = runtime.ModelCatalog.official();
+
+  @override
+  Widget build(BuildContext context) {
+    final platform = studioPlatformForUx(widget.profile.kind);
+    final device = buildDefaultDeviceProfile(
+      platform,
+      simulateOnlineDesktopPeer: _simulatePeer,
+    );
+    final pref = runtime.RoutePreference(allowRemoteOffload: true);
+    final asr = _router.route(
+      task: runtime.ModelTaskKind.asr,
+      profile: device,
+      preference: pref,
+    );
+    final vision = _router.route(
+      task: runtime.ModelTaskKind.visionTracking,
+      profile: device,
+      preference: pref,
+    );
+
+    // Demo LRU: pretend tiny.en int8 is installed and a larger variant arrives.
+    final installed = <runtime.InstalledModelEntry>[
+      runtime.InstalledModelEntry(
+        modelId: 'whisper-tiny.en-int8',
+        sizeBytes: 43550795,
+        lastUsedAt: DateTime.utc(2026, 11, 1),
+      ),
+      runtime.InstalledModelEntry(
+        modelId: 'sam2.1-hiera-tiny',
+        sizeBytes: 156008466,
+        lastUsedAt: DateTime.utc(2026, 10, 1),
+        pinned: true,
+      ),
+    ];
+    final incoming = _catalog.byId('whisper-small-int8') ??
+        _catalog.byTask(runtime.ModelTaskKind.asr).last;
+    final eviction = const runtime.ModelCacheEvictionPlanner().plan(
+      maxBudgetBytes: 200 * 1024 * 1024,
+      installed: installed,
+      incomingSizeBytes: incoming.sizeBytes,
+      incomingModelId: incoming.id,
+    );
+
+    String summarize(runtime.ModelRouteDecision d) {
+      final backend = d.selectedBackend?.name ?? 'none';
+      final variant = d.selectedVariant?.id ?? '-';
+      final offload = d.offloadToPeer
+          ? ' · peer=${d.targetPeerId} (${d.peerBackend?.name})'
+          : '';
+      return '${d.availability.name} · $backend · $variant$offload\n${d.reasonZh}';
+    }
+
+    return Card(
+      key: const Key('p7-model-runtime-settings'),
+      margin: const EdgeInsets.all(12),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              '本地模型与跨端算力路由',
+              key: Key('p7-model-runtime-title'),
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              key: const Key('p7-model-runtime-platform'),
+              '当前平台：${platform.name}（由 UX ${widget.profile.kind.name} 映射；真机后端尚未实机验证）',
+            ),
+            SwitchListTile(
+              key: const Key('p7-model-runtime-simulate-peer'),
+              title: const Text('模拟在线桌面同伴（remotePeerOffload）'),
+              subtitle: const Text(
+                'Web 或资源不足时可查看跨端卸载路由；关闭后展示无同伴诚实降级。',
+              ),
+              value: _simulatePeer,
+              onChanged: (v) => setState(() => _simulatePeer = v),
+            ),
+            const Divider(),
+            const Text('ASR 推荐路由', style: TextStyle(fontWeight: FontWeight.w600)),
+            Text(key: const Key('p7-model-runtime-asr'), summarize(asr)),
+            const SizedBox(height: 8),
+            const Text('视觉追踪推荐路由',
+                style: TextStyle(fontWeight: FontWeight.w600)),
+            Text(key: const Key('p7-model-runtime-vision'), summarize(vision)),
+            const Divider(),
+            const Text('磁盘预算 LRU 淘汰预览',
+                style: TextStyle(fontWeight: FontWeight.w600)),
+            Text(
+              key: const Key('p7-model-runtime-lru'),
+              'incoming=${incoming.id} (${incoming.sizeBytes}B) · '
+              'canProceed=${eviction.canProceed} · code=${eviction.code.wireCode}\n'
+              'evict=${eviction.evictModelIds.join(",")} · '
+              'freed=${eviction.freedBytes} · shortfall=${eviction.shortfallBytes}\n'
+              '${eviction.reasonZh}',
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              '说明：此处仅展示 7.03 决策引擎与清单元数据；不下载权重，不声称真机 CoreML/DirectML/NNAPI 已验证。',
+              style: TextStyle(fontSize: 12),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -50,6 +50,9 @@ void main(List<String> args) {
             asrTranscriber: LocalWhisperAsrTranscriber(
               defaultModelDir: '/workspace/models/whisper',
             ),
+            visionTracker: LocalProcessVisionTracker(
+              defaultModelDir: '/workspace/models/vision',
+            ),
             renderOutputDirectory: '$root/media-cache/renders',
             renderPayloadExists: (path) async {
               final file = File(path);
