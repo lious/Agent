@@ -12,3 +12,8 @@ export 'src/scene_detect/scene_cut_point.dart';
 export 'src/scene_detect/scene_cut_detect_result.dart';
 export 'src/scene_detect/local_scene_cut_detector.dart';
 export 'src/scene_detect/scene_cut_split_planner.dart';
+export 'src/multicam/multicam_codes.dart';
+export 'src/multicam/timecode.dart';
+export 'src/multicam/multicam_angle_source.dart';
+export 'src/multicam/multicam_sync_planner.dart';
+export 'src/multicam/multicam_angle_switcher.dart';
