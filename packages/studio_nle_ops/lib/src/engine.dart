@@ -4,10 +4,12 @@ library;
 import 'dart:convert';
 
 import 'package:studio_contracts/studio_contracts.dart';
-import 'package:studio_document/studio_document.dart';
+import 'package:studio_document/studio_document.dart' hide compoundExternalLink;
 
 import 'codes.dart';
 import 'ops.dart';
+
+part 'editorial_apply.dart';
 
 final class NleResult {
   const NleResult({required this.document, required this.inverse});
@@ -130,6 +132,24 @@ final class NleEngine {
         throw const StudioException(nleBatchAborted, 'nested');
       case RestoreSlice():
         throw const StudioException(nleBatchAborted, 'restore-in-applyOne');
+      case RippleTrimOp():
+        _rippleTrim(d, operation, alloc);
+      case RollEditOp():
+        _rollEdit(d, operation);
+      case SlipClipOp():
+        _slipClip(d, operation);
+      case SlideClipOp():
+        _slideClip(d, operation);
+      case DetachAudioOp():
+        _detachAudio(d, operation);
+      case RelinkAudioOp():
+        _relinkAudio(d, operation, alloc);
+      case SplitEditJLCutOp():
+        _splitEditJlCut(d, operation, alloc);
+      case CreateCompoundClipOp():
+        _createCompound(d, operation, alloc);
+      case DecomposeCompoundClipOp():
+        _decomposeCompound(d, operation, alloc);
     }
   }
 
@@ -683,38 +703,46 @@ final class NleEngine {
   }
 
   void _recomputeDuration(Map<String, dynamic> d) {
-    var covered = Q.of(0);
-    for (final track in d['sequences'][0]['tracks'] as List) {
-      for (final item in track['items'] as List) {
-        final end =
-            _q(item['timelineRange']['start']) +
-            _q(item['timelineRange']['duration']);
-        if (end > covered) covered = end;
+    final captions = d['captions'] as List? ?? const [];
+    final rootId = d['rootSequenceId'];
+    for (final seq in d['sequences'] as List) {
+      var covered = Q.of(0);
+      for (final track in seq['tracks'] as List) {
+        for (final item in track['items'] as List) {
+          final end =
+              _q(item['timelineRange']['start']) +
+              _q(item['timelineRange']['duration']);
+          if (end > covered) covered = end;
+        }
       }
+      if (seq['id'] == rootId) {
+        for (final cue in captions) {
+          final end =
+              _q(cue['timelineRange']['start']) +
+              _q(cue['timelineRange']['duration']);
+          if (end > covered) covered = end;
+        }
+      }
+      seq['duration'] = covered.toJson();
     }
-    for (final cue in d['captions'] as List) {
-      final end =
-          _q(cue['timelineRange']['start']) +
-          _q(cue['timelineRange']['duration']);
-      if (end > covered) covered = end;
-    }
-    d['sequences'][0]['duration'] = covered.toJson();
   }
 
   void _assertInvariants(Map<String, dynamic> d) {
-    for (final track in d['sequences'][0]['tracks'] as List) {
-      if (track['kind'] != 'video' && track['kind'] != 'audio') continue;
-      var cursor = Q.of(0);
-      for (final item in track['items'] as List) {
-        final start = _q(item['timelineRange']['start']);
-        final duration = _q(item['timelineRange']['duration']);
-        if (start < Q.of(0) || duration <= Q.of(0)) {
-          throw const StudioException(negativeDuration, 'invariant');
+    for (final seq in d['sequences'] as List) {
+      for (final track in seq['tracks'] as List) {
+        if (track['kind'] != 'video' && track['kind'] != 'audio') continue;
+        var cursor = Q.of(0);
+        for (final item in track['items'] as List) {
+          final start = _q(item['timelineRange']['start']);
+          final duration = _q(item['timelineRange']['duration']);
+          if (start < Q.of(0) || duration <= Q.of(0)) {
+            throw const StudioException(negativeDuration, 'invariant');
+          }
+          if (start < cursor) {
+            throw const StudioException(overlappingClips, 'invariant');
+          }
+          cursor = start + duration;
         }
-        if (start < cursor) {
-          throw const StudioException(overlappingClips, 'invariant');
-        }
-        cursor = start + duration;
       }
     }
   }

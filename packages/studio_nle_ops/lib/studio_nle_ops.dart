@@ -6,3 +6,4 @@ library;
 export 'src/codes.dart';
 export 'src/engine.dart';
 export 'src/ops.dart';
+export 'src/multicam_audio_sync.dart';

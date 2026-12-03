@@ -157,3 +157,137 @@ final class RestoreSlice extends NleOp {
 
   final Object sequences, transitions, linkGroups, effects, captions, markers;
 }
+
+/// Ripple-trim [clipId] on an in or out edge, then shift later clips on
+/// the home track and any explicit / sync-locked ripple tracks.
+///
+/// [delta] follows the admitted document convention: on `out`, a positive
+/// value lengthens the tail; on `in`, the timeline start is pinned, so a
+/// positive value shortens the head (source in moves later).
+final class RippleTrimOp extends NleOp {
+  RippleTrimOp({
+    required this.clipId,
+    required this.edge,
+    required this.delta,
+    this.rippleTrackIds,
+    this.includeLinks = true,
+  }) {
+    if (edge != 'in' && edge != 'out') {
+      throw const StudioException(invalidEdge, 'ripple-trim');
+    }
+  }
+
+  final String clipId, edge;
+  final Q delta;
+  final List<String>? rippleTrackIds;
+  final bool includeLinks;
+}
+
+/// Roll the shared cut of two adjacent clips: the left out-point and the
+/// right in-point move together by [delta] (positive = cut moves later).
+final class RollEditOp extends NleOp {
+  const RollEditOp({
+    required this.leftId,
+    required this.rightId,
+    required this.delta,
+  });
+
+  final String leftId, rightId;
+  final Q delta;
+}
+
+/// Keep [clipId]'s timeline position and duration, slide its source window
+/// by [sourceDelta] (positive = later source).
+final class SlipClipOp extends NleOp {
+  const SlipClipOp({required this.clipId, required this.sourceDelta});
+
+  final String clipId;
+  final Q sourceDelta;
+}
+
+/// Slide [clipId] between adjacent [leftId] and [rightId]. Positive [delta]
+/// moves the clip later, extending the left out-point and shortening the
+/// right in-point.
+final class SlideClipOp extends NleOp {
+  const SlideClipOp({
+    required this.leftId,
+    required this.clipId,
+    required this.rightId,
+    required this.delta,
+  });
+
+  final String leftId, clipId, rightId;
+  final Q delta;
+}
+
+/// Unlink a linked audio/video group. Clips remain on their tracks.
+final class DetachAudioOp extends NleOp {
+  DetachAudioOp({this.groupId, this.clipId}) {
+    if ((groupId == null || groupId!.isEmpty) &&
+        (clipId == null || clipId!.isEmpty)) {
+      throw const StudioException(linkGroupNotFound, 'detach');
+    }
+  }
+
+  final String? groupId, clipId;
+}
+
+/// Re-associate a video clip and an audio clip into a link group.
+final class RelinkAudioOp extends NleOp {
+  const RelinkAudioOp({
+    required this.videoClipId,
+    required this.audioClipId,
+    this.newGroupId,
+  });
+
+  final String videoClipId, audioClipId;
+  final String? newGroupId;
+}
+
+/// Offset one edge of a linked audio/video pair independently, forming a
+/// J-cut (audio in earlier) or L-cut (audio out later). [target] is
+/// `audio` or `video` and names which clip's [edge] (`in` or `out`) moves.
+final class SplitEditJLCutOp extends NleOp {
+  SplitEditJLCutOp({
+    required this.videoClipId,
+    required this.audioClipId,
+    required this.edge,
+    required this.delta,
+    this.target = 'audio',
+  }) {
+    if (edge != 'in' && edge != 'out') {
+      throw const StudioException(invalidEdge, 'jl-cut');
+    }
+    if (target != 'audio' && target != 'video') {
+      throw const StudioException(jlCutTargetInvalid, 'jl-cut');
+    }
+  }
+
+  final String videoClipId, audioClipId, edge, target;
+  final Q delta;
+}
+
+/// Pack [clipIds] into a nested compound sequence and replace them with
+/// nest clip(s) on the parent track(s).
+final class CreateCompoundClipOp extends NleOp {
+  CreateCompoundClipOp({
+    required List<String> clipIds,
+    required this.newSequenceId,
+    this.name = 'compound',
+  }) : clipIds = List<String>.unmodifiable(clipIds) {
+    if (this.clipIds.isEmpty) {
+      throw const StudioException(compoundEmpty, 'create');
+    }
+  }
+
+  final List<String> clipIds;
+  final String newSequenceId, name;
+}
+
+/// Expand a compound/nest clip (and sibling nest clips of the same child
+/// sequence on the same parent) back into the original media clips.
+final class DecomposeCompoundClipOp extends NleOp {
+  const DecomposeCompoundClipOp({required this.clipId});
+
+  final String clipId;
+}

@@ -15,3 +15,20 @@ const notOnSample = 'NOT_ON_SAMPLE';
 const nleBatchAborted = 'NLE_BATCH_ABORTED';
 const i004AttachNotOpened = 'I004_ATTACH_NOT_OPENED';
 const i005NotComplete = 'I005_NOT_COMPLETE';
+
+// Phase 5B professional trim / structure-edit refusals.
+const clipsNotAdjacent = 'CLIPS_NOT_ADJACENT';
+const invalidEdge = 'INVALID_EDGE';
+const clipTooShort = 'CLIP_TOO_SHORT';
+const alreadyLinked = 'CLIP_ALREADY_LINKED';
+const notLinked = 'NOT_LINKED';
+const linkGroupNotFound = 'LINK_GROUP_NOT_FOUND';
+const linkTrackMismatch = 'LINK_TRACK_MISMATCH';
+const compoundEmpty = 'COMPOUND_EMPTY';
+const compoundCollision = 'COMPOUND_COLLISION';
+const compoundNotFound = 'COMPOUND_NOT_FOUND';
+const compoundCrossSequence = 'COMPOUND_CROSS_SEQUENCE';
+const compoundExternalLink = 'COMPOUND_EXTERNAL_LINK';
+const jlCutInvalid = 'JL_CUT_INVALID';
+const jlCutTargetInvalid = 'JL_CUT_TARGET_INVALID';
+const duplicateId = 'DUPLICATE_ID';
