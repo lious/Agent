@@ -18,5 +18,6 @@ export 'src/render/export_preset.dart';
 export 'src/render/render_queue.dart';
 export 'src/render/smart_render_cache.dart';
 export 'src/render/render_executor.dart';
+export 'src/render/ai_pipeline_render_compiler.dart';
 export 'src/review/project_snapshots.dart';
 export 'src/review/review_annotations.dart';
