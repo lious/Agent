@@ -178,6 +178,30 @@ final class ProfessionalWorkbenchController {
   String? snapshotRecoveryNote;
   doc.ProjectSnapshotDiff? projectSnapshotDiff;
   doc.CrashRecoveryPlan? crashRecoveryPlan;
+  // Phase 14 workbench assembly state.
+  String retimePresetId = 'slow-optical';
+  String? retimeNote;
+  nle.SpeedRampRetimePlan? retimePlan;
+  String secondaryQualifierId = 'skin';
+  String powerWindowTypeId = 'circle';
+  String secondaryCombineId = 'and';
+  bool secondaryInvert = false;
+  String? secondaryGradeNote;
+  color.SecondaryColorGradeNode? secondaryGradeNode;
+  color.SecondaryGradePixelResult? secondaryGradeSample;
+  double? secondaryMaskAlpha;
+  String kineticTitleTemplateId = 'lower_third_broadcast';
+  String kineticTitleAspectId = '16x9';
+  String kineticTitleStaggerId = 'glyph';
+  double kineticTitleProgress = 0.5;
+  static const kineticTitleDemoText = 'Studio 标题 Title 🎬';
+  String? kineticTitleNote;
+  motion.KineticTitleFrameState? kineticTitleFrame;
+  doc.ReviewChecklistManager? reviewChecklist;
+  String reviewFilterStatusId = 'all';
+  String? reviewNote;
+  String? reviewExportKind;
+  String? reviewChecklistExportPreview;
   void clearInputs() {
     pixels.clear();
     pcm.clear();
@@ -2924,16 +2948,20 @@ drm
   audio.AudioFxStage _stageWithBypass(audio.AudioFxStage stage) {
     final bypass = audioFxStageBypass[stage.kind.id] ?? false;
     return switch (stage) {
-      audio.EqAudioFxStage(:final eq) =>
-        audio.EqAudioFxStage(eq.copyWith(bypass: bypass)),
-      audio.GateAudioFxStage(:final gate) =>
-        audio.GateAudioFxStage(gate.copyWith(bypass: bypass)),
+      audio.EqAudioFxStage(:final eq) => audio.EqAudioFxStage(
+        eq.copyWith(bypass: bypass),
+      ),
+      audio.GateAudioFxStage(:final gate) => audio.GateAudioFxStage(
+        gate.copyWith(bypass: bypass),
+      ),
       audio.CompressorAudioFxStage(:final compressor) =>
         audio.CompressorAudioFxStage(compressor.copyWith(bypass: bypass)),
-      audio.DeEsserAudioFxStage(:final deesser) =>
-        audio.DeEsserAudioFxStage(deesser.copyWith(bypass: bypass)),
-      audio.LimiterAudioFxStage(:final limiter) =>
-        audio.LimiterAudioFxStage(limiter.copyWith(bypass: bypass)),
+      audio.DeEsserAudioFxStage(:final deesser) => audio.DeEsserAudioFxStage(
+        deesser.copyWith(bypass: bypass),
+      ),
+      audio.LimiterAudioFxStage(:final limiter) => audio.LimiterAudioFxStage(
+        limiter.copyWith(bypass: bypass),
+      ),
     };
   }
 
@@ -3095,12 +3123,7 @@ drm
       propertyId: 'transform.opacity',
       defaultValue: 0,
       keyframes: [
-        nle.KeyframePoint(
-          id: 'kf-start',
-          timeUs: 0,
-          value: 0,
-          easing: easing,
-        ),
+        nle.KeyframePoint(id: 'kf-start', timeUs: 0, value: 0, easing: easing),
         nle.KeyframePoint(
           id: 'kf-end',
           timeUs: 1000000,
@@ -3175,10 +3198,16 @@ drm
               language: 'en',
             ),
           ],
-      markers: markers ??
+      markers:
+          markers ??
           [doc.SnapshotMarker(id: 'mk-a', timeMs: 400, name: 'Beat')],
       tracks: [
-        doc.SnapshotTrack(id: 'track-v', name: 'Video', type: 'video', index: 0),
+        doc.SnapshotTrack(
+          id: 'track-v',
+          name: 'Video',
+          type: 'video',
+          index: 0,
+        ),
         doc.SnapshotTrack(
           id: 'track-c',
           name: 'Captions',
@@ -3315,4 +3344,457 @@ drm
     status(snapshotRecoveryNote!);
   }
 
+  static const _retimePlanner = nle.SpeedRampRetimePlanner();
+  static const _titleEvaluator = motion.KineticTitleEvaluator();
+
+  void setRetimePreset(String id) {
+    retimePresetId = id;
+    compileSpeedRampRetime();
+  }
+
+  void compileSpeedRampRetime() {
+    const sourceDurationSec = 2.0;
+    const sourceFps = 30.0;
+    late final nle.SpeedRampRetimeSpec spec;
+    switch (retimePresetId) {
+      case 'fast-nearest':
+        spec = nle.SpeedRampRetimeSpec.seconds(
+          sourceDurationSec: sourceDurationSec,
+          sourceFps: sourceFps,
+          targetFps: sourceFps,
+          curve: nle.SpeedRampCurve.constant(2.0),
+          interpMode: nle.RetimeFrameInterpMode.nearest,
+        );
+      case 'freeze':
+        spec = nle.SpeedRampRetimeSpec.seconds(
+          sourceDurationSec: sourceDurationSec,
+          sourceFps: sourceFps,
+          targetFps: sourceFps,
+          curve: nle.SpeedRampCurve.constant(1.0),
+          interpMode: nle.RetimeFrameInterpMode.nearest,
+          freezeSegments: [
+            nle.FreezeFrameSegment.seconds(
+              sourceTimeSec: 1.0,
+              holdDurationSec: 0.5,
+            ),
+          ],
+        );
+      case 'reverse':
+        spec = nle.SpeedRampRetimeSpec.seconds(
+          sourceDurationSec: sourceDurationSec,
+          sourceFps: sourceFps,
+          targetFps: sourceFps,
+          curve: nle.SpeedRampCurve.constant(1.0),
+          interpMode: nle.RetimeFrameInterpMode.nearest,
+          reverseSegments: [
+            nle.ReverseSegment.seconds(
+              sourceStartSec: 0,
+              sourceEndSec: sourceDurationSec,
+            ),
+          ],
+        );
+      default:
+        retimePresetId = 'slow-optical';
+        spec = nle.SpeedRampRetimeSpec.seconds(
+          sourceDurationSec: sourceDurationSec,
+          sourceFps: sourceFps,
+          targetFps: sourceFps,
+          curve: nle.SpeedRampCurve.constant(0.5),
+          interpMode: nle.RetimeFrameInterpMode.opticalFlow,
+        );
+    }
+    final plan = _retimePlanner.compile(spec);
+    retimePlan = plan;
+    retimeNote =
+        '变速规划：preset=$retimePresetId · speed=${plan.averageSpeed.toStringAsFixed(3)} · '
+        'duration=${plan.outputDurationSec.toStringAsFixed(3)}s · '
+        'interp=${plan.spec.interpMode.name} · '
+        'vf=${plan.videoFilterGraph} · af=${plan.audioFilterGraph}';
+    final d = Map<String, dynamic>.from(data);
+    d['speedRampRetime'] = {
+      'presetId': retimePresetId,
+      'outputDurationSec': plan.outputDurationSec,
+      'interpMode': plan.spec.interpMode.name,
+      'videoFilterGraph': plan.videoFilterGraph,
+      'audioFilterGraph': plan.audioFilterGraph,
+    };
+    session.commitProfessional(d, message: '已编译变速与光流补帧规划');
+    status(retimeNote!);
+  }
+
+  void setSecondaryQualifier(String id) {
+    secondaryQualifierId = id;
+    previewSecondaryGrade();
+  }
+
+  void setPowerWindowType(String id) {
+    powerWindowTypeId = id;
+    previewSecondaryGrade();
+  }
+
+  void setSecondaryCombine(String id) {
+    secondaryCombineId = id;
+    previewSecondaryGrade();
+  }
+
+  void setSecondaryInvert(bool invert) {
+    secondaryInvert = invert;
+    previewSecondaryGrade();
+  }
+
+  color.HslQualifierSpec _secondaryQualifier() {
+    final invert = secondaryInvert;
+    return switch (secondaryQualifierId) {
+      'sky' => color.HslQualifierSpec(
+        hueCenterDeg: 210,
+        hueWidthDeg: 50,
+        hueSoftnessDeg: 12,
+        satCenter: 0.45,
+        satWidth: 0.7,
+        satSoftness: 0.08,
+        lumaCenter: 0.55,
+        lumaWidth: 0.7,
+        lumaSoftness: 0.08,
+        invert: invert,
+      ),
+      'foliage' => color.HslQualifierSpec(
+        hueCenterDeg: 120,
+        hueWidthDeg: 50,
+        hueSoftnessDeg: 12,
+        satCenter: 0.45,
+        satWidth: 0.7,
+        satSoftness: 0.08,
+        lumaCenter: 0.45,
+        lumaWidth: 0.7,
+        lumaSoftness: 0.08,
+        invert: invert,
+      ),
+      'full' => color.HslQualifierSpec(invert: invert),
+      _ => color.HslQualifierSpec(
+        hueCenterDeg: 30,
+        hueWidthDeg: 50,
+        hueSoftnessDeg: 12,
+        satCenter: 0.4,
+        satWidth: 0.55,
+        satSoftness: 0.08,
+        lumaCenter: 0.55,
+        lumaWidth: 0.6,
+        lumaSoftness: 0.08,
+        invert: invert,
+      ),
+    };
+  }
+
+  color.PowerWindowSpec _secondaryWindow() {
+    final invert = secondaryInvert;
+    return switch (powerWindowTypeId) {
+      'linear' => color.PowerWindowSpec.linearGradient(
+        centerX: 0.5,
+        centerY: 0.5,
+        rotationDeg: 0,
+        feather: 0.12,
+        invert: invert,
+      ),
+      'polygon' => color.PowerWindowSpec.polygon(
+        vertices: [
+          color.PowerWindowVertex(x: 0.25, y: 0.25),
+          color.PowerWindowVertex(x: 0.75, y: 0.25),
+          color.PowerWindowVertex(x: 0.75, y: 0.75),
+          color.PowerWindowVertex(x: 0.25, y: 0.75),
+        ],
+        feather: 0.04,
+        invert: invert,
+      ),
+      _ => color.PowerWindowSpec.circle(
+        centerX: 0.5,
+        centerY: 0.5,
+        radius: 0.35,
+        aspectRatio: 1.2,
+        feather: 0.08,
+        invert: invert,
+      ),
+    };
+  }
+
+  void previewSecondaryGrade() {
+    if (secondaryQualifierId != 'skin' &&
+        secondaryQualifierId != 'sky' &&
+        secondaryQualifierId != 'foliage' &&
+        secondaryQualifierId != 'full') {
+      secondaryQualifierId = 'skin';
+    }
+    if (powerWindowTypeId != 'circle' &&
+        powerWindowTypeId != 'linear' &&
+        powerWindowTypeId != 'polygon') {
+      powerWindowTypeId = 'circle';
+    }
+    final combine = switch (secondaryCombineId) {
+      'or' => color.QualifierCombineMode.or,
+      'subtract' => color.QualifierCombineMode.subtract,
+      _ => color.QualifierCombineMode.and,
+    };
+    secondaryCombineId = combine.name;
+    final node = color.SecondaryColorGradeNode(
+      qualifier: _secondaryQualifier(),
+      window: _secondaryWindow(),
+      combineMode: combine,
+      adjustment: color.SecondaryGradeAdjustment(
+        hueShiftDeg: 12,
+        saturation: 1.15,
+        lumaOffset: 0.04,
+        temperature: 0.08,
+        mix: 1,
+      ),
+    );
+    // Mid-skin sample at the window centre — high mask for the skin preset.
+    const sampleR = 0.72,
+        sampleG = 0.54,
+        sampleB = 0.45,
+        sampleX = 0.5,
+        sampleY = 0.5;
+    final result = node.applyToPixel(
+      sampleR,
+      sampleG,
+      sampleB,
+      sampleX,
+      sampleY,
+    );
+    secondaryGradeNode = node;
+    secondaryGradeSample = result;
+    secondaryMaskAlpha = result.maskAlpha;
+    secondaryGradeNote =
+        '二级调色：qualifier=$secondaryQualifierId · window=$powerWindowTypeId · '
+        'combine=${combine.name} · invert=$secondaryInvert · '
+        'mask=${result.maskAlpha.toStringAsFixed(3)} · '
+        'rgb=${result.r.toStringAsFixed(3)},${result.g.toStringAsFixed(3)},${result.b.toStringAsFixed(3)}';
+    final d = Map<String, dynamic>.from(data);
+    d['secondaryGrade'] = {
+      'qualifierId': secondaryQualifierId,
+      'windowType': powerWindowTypeId,
+      'combineMode': combine.name,
+      'invert': secondaryInvert,
+      'maskAlpha': result.maskAlpha,
+    };
+    session.commitProfessional(d, message: '已预览局部二级调色');
+    status(secondaryGradeNote!);
+  }
+
+  void setKineticTitleTemplate(String id) {
+    kineticTitleTemplateId = id;
+    evaluateKineticTitle();
+  }
+
+  void setKineticTitleAspect(String id) {
+    kineticTitleAspectId = id;
+    evaluateKineticTitle();
+  }
+
+  void setKineticTitleStagger(String id) {
+    kineticTitleStaggerId = id;
+    evaluateKineticTitle();
+  }
+
+  void setKineticTitleProgress(double progress) {
+    kineticTitleProgress = progress;
+    evaluateKineticTitle();
+  }
+
+  void evaluateKineticTitle() {
+    final template = motion.KineticTitleTemplate.byId(kineticTitleTemplateId);
+    final aspect = switch (kineticTitleAspectId) {
+      '9x16' => motion.TitleAspectRatioPreset.portrait9x16,
+      '1x1' => motion.TitleAspectRatioPreset.square1x1,
+      _ => motion.TitleAspectRatioPreset.landscape16x9,
+    };
+    kineticTitleAspectId = switch (aspect) {
+      motion.TitleAspectRatioPreset.portrait9x16 => '9x16',
+      motion.TitleAspectRatioPreset.square1x1 => '1x1',
+      motion.TitleAspectRatioPreset.landscape16x9 => '16x9',
+    };
+    final stagger = kineticTitleStaggerId == 'word'
+        ? motion.TitleStaggerUnit.word
+        : motion.TitleStaggerUnit.glyph;
+    kineticTitleStaggerId = stagger.name;
+    final timeUs = (template.totalDurationUs * kineticTitleProgress).round();
+    final frame = _titleEvaluator.evaluate(
+      template: template,
+      text: kineticTitleDemoText,
+      timeUs: timeUs,
+      staggerUnit: stagger,
+      aspectRatio: aspect,
+    );
+    kineticTitleFrame = frame;
+    final visible = frame.units.where((unit) => unit.visible).length;
+    kineticTitleNote =
+        '动态标题：template=${frame.templateId} · name=${template.displayNameZh} · '
+        'progress=$kineticTitleProgress · phase=${frame.phase.name} · '
+        'stagger=${frame.staggerUnit.name} · aspect=${frame.aspectRatio.name} · '
+        'units=${frame.units.length} · visible=$visible · '
+        'anchor=${frame.clampedAnchorX.toStringAsFixed(3)},${frame.clampedAnchorY.toStringAsFixed(3)} · '
+        'clamped=${frame.wasAnchorClampedToSafeArea}';
+    final d = Map<String, dynamic>.from(data);
+    d['kineticTitle'] = {
+      'templateId': frame.templateId,
+      'progress': kineticTitleProgress,
+      'phase': frame.phase.name,
+      'unitCount': frame.units.length,
+      'aspectRatio': frame.aspectRatio.name,
+    };
+    session.commitProfessional(d, message: '已求值动态标题动画');
+    status(kineticTitleNote!);
+  }
+
+  List<doc.ReviewCommentThread> get reviewFilteredThreads {
+    final manager = reviewChecklist;
+    if (manager == null) return const [];
+    return switch (reviewFilterStatusId) {
+      'open' => manager.filter(status: doc.ReviewCommentStatus.open),
+      'resolved' => manager.filter(status: doc.ReviewCommentStatus.resolved),
+      'unresolved' => manager.filter(
+        statuses: [
+          doc.ReviewCommentStatus.open,
+          doc.ReviewCommentStatus.inProgress,
+        ],
+      ),
+      _ => manager.filter(),
+    };
+  }
+
+  void _publishReviewNote(String action) {
+    final manager = reviewChecklist!;
+    final stats = manager.stats();
+    final filtered = reviewFilteredThreads;
+    reviewNote =
+        '审片清单：action=$action · filter=$reviewFilterStatusId · '
+        'shown=${filtered.length} · total=${stats.total} · '
+        'unresolved=${stats.unresolvedCount} · resolved=${stats.resolvedCount} · '
+        'hash=${manager.canonicalHash}';
+    if (reviewChecklistExportPreview != null && reviewExportKind != null) {
+      reviewNote = '$reviewNote · export=$reviewExportKind';
+    }
+    final d = Map<String, dynamic>.from(data);
+    d['reviewChecklist'] = {
+      'filter': reviewFilterStatusId,
+      'total': stats.total,
+      'unresolved': stats.unresolvedCount,
+      'hash': manager.canonicalHash,
+      'exportKind': reviewExportKind,
+    };
+    session.commitProfessional(d, message: '已更新时间码评审批注');
+    status(reviewNote!);
+  }
+
+  doc.ReviewChecklistManager _demoReviewChecklist() {
+    final logo = doc.ReviewCommentThread(
+      threadId: 'thread-logo',
+      rootComment: doc.ReviewCommentItem(
+        commentId: 'c-logo',
+        authorId: 'alice',
+        authorName: 'Alice',
+        body: '请检查 Logo。',
+        createdAtMs: 1700000000000,
+        startMs: 10000,
+        annotationPoint: doc.NormalizedAnnotationPoint(x: 0.72, y: 0.18),
+      ),
+    );
+    final audioThread = doc.ReviewCommentThread(
+      threadId: 'thread-audio',
+      rootComment: doc.ReviewCommentItem(
+        commentId: 'c-audio',
+        authorId: 'bob',
+        authorName: 'Bob',
+        body: '对白太轻。',
+        createdAtMs: 1700000001000,
+        startMs: 20000,
+        endMs: 25000,
+      ),
+      status: doc.ReviewCommentStatus.inProgress,
+    );
+    return doc.ReviewChecklistManager(
+      projectId: 'proj-demo',
+      title: 'Feature Cut v3',
+      fps: 24,
+      threads: [logo, audioThread],
+    );
+  }
+
+  void seedReviewChecklist() {
+    reviewChecklist = _demoReviewChecklist();
+    reviewExportKind = null;
+    reviewChecklistExportPreview = null;
+    reviewFilterStatusId = 'all';
+    _publishReviewNote('seed');
+  }
+
+  void addReviewComment() {
+    var manager = reviewChecklist ?? _demoReviewChecklist();
+    if (manager.threadById('thread-added') != null) {
+      reviewChecklist = manager;
+      _publishReviewNote('add-exists');
+      return;
+    }
+    manager = manager.addThread(
+      doc.ReviewCommentThread(
+        threadId: 'thread-added',
+        rootComment: doc.ReviewCommentItem(
+          commentId: 'c-added',
+          authorId: 'carol',
+          authorName: 'Carol',
+          body: '字幕出安全区。',
+          createdAtMs: 1700000002000,
+          startMs: 32000,
+          endMs: 36000,
+        ),
+      ),
+    );
+    reviewChecklist = manager;
+    _publishReviewNote('add');
+  }
+
+  void resolveReviewComment() {
+    var manager = reviewChecklist ?? _demoReviewChecklist();
+    final target =
+        manager.threadById('thread-logo') ??
+        manager.threads
+            .where((thread) => thread.status.isUnresolved)
+            .firstOrNull;
+    if (target == null) {
+      reviewChecklist = manager;
+      _publishReviewNote('resolve-none');
+      return;
+    }
+    if (target.status.isClosed) {
+      reviewChecklist = manager;
+      _publishReviewNote('resolve-already');
+      return;
+    }
+    reviewChecklist = manager.transitionThread(
+      target.threadId,
+      doc.ReviewCommentStatus.resolved,
+      actorId: 'alice',
+      actorName: 'Alice',
+      atMs: 1700000005000,
+      note: '已在工作台标记解决',
+    );
+    _publishReviewNote('resolve');
+  }
+
+  void setReviewFilter(String id) {
+    reviewFilterStatusId = id;
+    reviewChecklist ??= _demoReviewChecklist();
+    _publishReviewNote('filter');
+  }
+
+  void exportReviewChecklist(String kind) {
+    final manager = reviewChecklist ?? _demoReviewChecklist();
+    reviewChecklist = manager;
+    final preview = switch (kind) {
+      'csv' => manager.exportCsv(),
+      'edl' => manager.exportEdl(),
+      _ => manager.exportMarkdown(),
+    };
+    reviewExportKind = kind == 'csv' || kind == 'edl' ? kind : 'markdown';
+    reviewChecklistExportPreview = preview;
+    _publishReviewNote('export');
+  }
 }

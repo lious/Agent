@@ -296,9 +296,13 @@ final class ReviewChecklistManager {
         if (!hit) continue;
       }
       if (rangeStart != null || rangeEnd != null) {
-        final startBound = rangeStart ?? 0;
-        final endBound = rangeEnd ?? 0x7fffffffffffffff;
-        if (!thread.rootComment.overlapsRange(startBound, endBound)) {
+        final comment = thread.rootComment;
+        // A null rangeEnd is treated as unbounded so this stays Dart2JS /
+        // Web-safe (no int64-max sentinel that cannot be represented in JS).
+        final overlaps = rangeEnd == null
+            ? comment.resolvedEndMs >= (rangeStart ?? 0)
+            : comment.overlapsRange(rangeStart ?? 0, rangeEnd);
+        if (!overlaps) {
           continue;
         }
       }

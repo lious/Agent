@@ -977,7 +977,6 @@ List<Widget> phase12RoundtripWidgets(ProfessionalWorkbenchController c) => [
     Text(c.interchangeRoundtripNote!, key: const Key('p12-roundtrip-note')),
 ];
 
-
 List<Widget> phase13AudioFxChainWidgets(ProfessionalWorkbenchController c) => [
   const Divider(),
   const Text('Phase 13 · 音频动态效果链', key: Key('p13-fx-title')),
@@ -1001,7 +1000,13 @@ List<Widget> phase13AudioFxChainWidgets(ProfessionalWorkbenchController c) => [
   Wrap(
     spacing: 6,
     children: [
-      for (final kind in const ['eq', 'gate', 'compressor', 'deesser', 'limiter'])
+      for (final kind in const [
+        'eq',
+        'gate',
+        'compressor',
+        'deesser',
+        'limiter',
+      ])
         FilterChip(
           key: Key('p13-fx-bypass-$kind'),
           label: Text('$kind 旁通'),
@@ -1161,7 +1166,9 @@ List<Widget> phase13KeyframeCurveWidgets(ProfessionalWorkbenchController c) => [
     Text(c.keyframeCurveNote!, key: const Key('p13-kf-note')),
 ];
 
-List<Widget> phase13SnapshotRecoveryWidgets(ProfessionalWorkbenchController c) => [
+List<Widget> phase13SnapshotRecoveryWidgets(
+  ProfessionalWorkbenchController c,
+) => [
   const Divider(),
   const Text('Phase 13 · 工程快照对比与崩溃自愈', key: Key('p13-recovery-title')),
   const Text(
@@ -1201,3 +1208,272 @@ List<Widget> phase13SnapshotRecoveryWidgets(ProfessionalWorkbenchController c) =
   if (c.snapshotRecoveryNote != null)
     Text(c.snapshotRecoveryNote!, key: const Key('p13-recovery-note')),
 ];
+
+List<Widget> phase14SpeedRampWidgets(ProfessionalWorkbenchController c) => [
+  const Divider(),
+  const Text('Phase 14 · 变速与光流补帧', key: Key('p14-retime-title')),
+  const Text(
+    'SpeedRampRetimePlanner：0.5× 光流补帧 / 2.0× 近邻抽帧、定格与倒放预览，'
+    '实时显示输出时长与编译后的 FFmpeg 视频 / 音频滤镜图。演示规划器，不在工作台内启动 FFmpeg。',
+  ),
+  Wrap(
+    spacing: 6,
+    children: [
+      for (final entry in const [
+        ('slow-optical', '0.5× 光流'),
+        ('fast-nearest', '2.0× 近邻'),
+        ('freeze', '定格预览'),
+        ('reverse', '倒放预览'),
+      ])
+        FilterChip(
+          key: Key('p14-retime-preset-${entry.$1}'),
+          label: Text(entry.$2),
+          selected: c.retimePresetId == entry.$1,
+          onSelected: (_) => c.setRetimePreset(entry.$1),
+        ),
+    ],
+  ),
+  OutlinedButton(
+    key: const Key('p14-retime-compile'),
+    onPressed: c.compileSpeedRampRetime,
+    child: const Text('编译变速规划'),
+  ),
+  if (c.retimePlan != null) ...[
+    Text(
+      '输出时长：${c.retimePlan!.outputDurationSec.toStringAsFixed(3)}s',
+      key: const Key('p14-retime-duration'),
+    ),
+    Text(
+      '视频滤镜：${c.retimePlan!.videoFilterGraph}',
+      key: const Key('p14-retime-vf'),
+    ),
+    Text(
+      '音频滤镜：${c.retimePlan!.audioFilterGraph}',
+      key: const Key('p14-retime-af'),
+    ),
+  ],
+  if (c.retimeNote != null)
+    Text(c.retimeNote!, key: const Key('p14-retime-note')),
+];
+
+List<Widget> phase14SecondaryGradeWidgets(ProfessionalWorkbenchController c) =>
+    [
+      const Divider(),
+      const Text('Phase 14 · 局部二级调色', key: Key('p14-grade-title')),
+      const Text(
+        'HslQualifierSpec + PowerWindowSpec + SecondaryColorGradeNode：'
+        '肤色 / 天空 / 绿叶 / 全选 HSL 选区，圆形 / 线性渐变 / 多边形 Power Window，'
+        '与 and / or / subtract 组合及反相遮罩预览。CPU 参考求值，非 GPU 调色后端。',
+      ),
+      Wrap(
+        spacing: 6,
+        children: [
+          for (final entry in const [
+            ('skin', '肤色'),
+            ('sky', '天空'),
+            ('foliage', '绿叶'),
+            ('full', '全选'),
+          ])
+            FilterChip(
+              key: Key('p14-grade-qualifier-${entry.$1}'),
+              label: Text(entry.$2),
+              selected: c.secondaryQualifierId == entry.$1,
+              onSelected: (_) => c.setSecondaryQualifier(entry.$1),
+            ),
+        ],
+      ),
+      Wrap(
+        spacing: 6,
+        children: [
+          for (final entry in const [
+            ('circle', '圆形'),
+            ('linear', '线性渐变'),
+            ('polygon', '多边形'),
+          ])
+            FilterChip(
+              key: Key('p14-grade-window-${entry.$1}'),
+              label: Text(entry.$2),
+              selected: c.powerWindowTypeId == entry.$1,
+              onSelected: (_) => c.setPowerWindowType(entry.$1),
+            ),
+        ],
+      ),
+      Wrap(
+        spacing: 6,
+        children: [
+          for (final id in const ['and', 'or', 'subtract'])
+            FilterChip(
+              key: Key('p14-grade-combine-$id'),
+              label: Text(id),
+              selected: c.secondaryCombineId == id,
+              onSelected: (_) => c.setSecondaryCombine(id),
+            ),
+          FilterChip(
+            key: const Key('p14-grade-invert-on'),
+            label: const Text('反相开'),
+            selected: c.secondaryInvert,
+            onSelected: (_) => c.setSecondaryInvert(true),
+          ),
+          FilterChip(
+            key: const Key('p14-grade-invert-off'),
+            label: const Text('反相关'),
+            selected: !c.secondaryInvert,
+            onSelected: (_) => c.setSecondaryInvert(false),
+          ),
+        ],
+      ),
+      OutlinedButton(
+        key: const Key('p14-grade-preview'),
+        onPressed: c.previewSecondaryGrade,
+        child: const Text('预览二级调色'),
+      ),
+      if (c.secondaryMaskAlpha != null)
+        Text(
+          '遮罩 α：${c.secondaryMaskAlpha!.toStringAsFixed(3)}',
+          key: const Key('p14-grade-mask'),
+        ),
+      if (c.secondaryGradeNote != null)
+        Text(c.secondaryGradeNote!, key: const Key('p14-grade-note')),
+    ];
+
+List<Widget> phase14KineticTitleWidgets(ProfessionalWorkbenchController c) => [
+  const Divider(),
+  const Text('Phase 14 · 动态标题与 3D 字幕', key: Key('p14-title-title')),
+  const Text(
+    'KineticTitleTemplate + KineticTitleEvaluator + TitleSafeAreaSpec：'
+    '六套内置模板，glyph / word 交错，16:9 / 9:16 / 1:1 安全区钳制，'
+    '按播放头进度实时读出变换摘要。动画规划器，非 GPU 字幕渲染器。',
+  ),
+  Wrap(
+    spacing: 6,
+    children: [
+      for (final template in motion.KineticTitleTemplate.builtInPresets)
+        FilterChip(
+          key: Key('p14-title-template-${template.id}'),
+          label: Text(template.displayNameZh),
+          selected: c.kineticTitleTemplateId == template.id,
+          onSelected: (_) => c.setKineticTitleTemplate(template.id),
+        ),
+    ],
+  ),
+  Wrap(
+    spacing: 6,
+    children: [
+      for (final entry in const [
+        ('16x9', '16:9'),
+        ('9x16', '9:16'),
+        ('1x1', '1:1'),
+      ])
+        FilterChip(
+          key: Key('p14-title-aspect-${entry.$1}'),
+          label: Text(entry.$2),
+          selected: c.kineticTitleAspectId == entry.$1,
+          onSelected: (_) => c.setKineticTitleAspect(entry.$1),
+        ),
+      for (final id in const ['glyph', 'word'])
+        FilterChip(
+          key: Key('p14-title-stagger-$id'),
+          label: Text(id),
+          selected: c.kineticTitleStaggerId == id,
+          onSelected: (_) => c.setKineticTitleStagger(id),
+        ),
+      for (final entry in const [('0', 0.0), ('50', 0.5), ('100', 1.0)])
+        FilterChip(
+          key: Key('p14-title-progress-${entry.$1}'),
+          label: Text('${entry.$1}%'),
+          selected: c.kineticTitleProgress == entry.$2,
+          onSelected: (_) => c.setKineticTitleProgress(entry.$2),
+        ),
+    ],
+  ),
+  OutlinedButton(
+    key: const Key('p14-title-evaluate'),
+    onPressed: c.evaluateKineticTitle,
+    child: const Text('求值标题动画'),
+  ),
+  if (c.kineticTitleFrame != null)
+    Text(
+      '变换：template=${c.kineticTitleFrame!.templateId} · '
+      'phase=${c.kineticTitleFrame!.phase.name} · '
+      'units=${c.kineticTitleFrame!.units.length} · '
+      'aspect=${c.kineticTitleFrame!.aspectRatio.name} · '
+      'clamped=${c.kineticTitleFrame!.wasAnchorClampedToSafeArea}',
+      key: const Key('p14-title-summary'),
+    ),
+  if (c.kineticTitleNote != null)
+    Text(c.kineticTitleNote!, key: const Key('p14-title-note')),
+];
+
+List<Widget> phase14ReviewCommentsWidgets(ProfessionalWorkbenchController c) =>
+    [
+      const Divider(),
+      const Text('Phase 14 · 时间码评审批注', key: Key('p14-review-title')),
+      const Text(
+        'ReviewCommentItem + ReviewChecklistManager：离线评审批注线程，'
+        '按状态筛选，一键解决，并确定性导出 Markdown / CSV / CMX 3600 EDL 预览。'
+        '文档层清单，非云端协同审片服务。',
+      ),
+      Wrap(
+        spacing: 6,
+        children: [
+          for (final entry in const [
+            ('all', '全部'),
+            ('unresolved', '未解决'),
+            ('open', '待处理'),
+            ('resolved', '已解决'),
+          ])
+            FilterChip(
+              key: Key('p14-review-filter-${entry.$1}'),
+              label: Text(entry.$2),
+              selected: c.reviewFilterStatusId == entry.$1,
+              onSelected: (_) => c.setReviewFilter(entry.$1),
+            ),
+        ],
+      ),
+      Wrap(
+        spacing: 6,
+        children: [
+          OutlinedButton(
+            key: const Key('p14-review-seed'),
+            onPressed: c.seedReviewChecklist,
+            child: const Text('载入审片清单'),
+          ),
+          OutlinedButton(
+            key: const Key('p14-review-add'),
+            onPressed: c.addReviewComment,
+            child: const Text('添加批注'),
+          ),
+          OutlinedButton(
+            key: const Key('p14-review-resolve'),
+            onPressed: c.resolveReviewComment,
+            child: const Text('标记已解决'),
+          ),
+          OutlinedButton(
+            key: const Key('p14-review-export-markdown'),
+            onPressed: () => c.exportReviewChecklist('markdown'),
+            child: const Text('导出 Markdown'),
+          ),
+          OutlinedButton(
+            key: const Key('p14-review-export-csv'),
+            onPressed: () => c.exportReviewChecklist('csv'),
+            child: const Text('导出 CSV'),
+          ),
+          OutlinedButton(
+            key: const Key('p14-review-export-edl'),
+            onPressed: () => c.exportReviewChecklist('edl'),
+            child: const Text('导出 EDL'),
+          ),
+        ],
+      ),
+      if (c.reviewChecklist != null)
+        Text(
+          '清单：total=${c.reviewFilteredThreads.length} · '
+          'unresolved=${c.reviewChecklist!.stats().unresolvedCount} · '
+          'hash=${c.reviewChecklist!.canonicalHash}',
+          key: const Key('p14-review-badge'),
+        ),
+      if (c.reviewChecklistExportPreview != null)
+        Text(c.reviewChecklistExportPreview!, key: const Key('p14-review-export')),
+      if (c.reviewNote != null)
+        Text(c.reviewNote!, key: const Key('p14-review-note')),
+    ];
