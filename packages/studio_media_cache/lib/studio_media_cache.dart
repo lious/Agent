@@ -2,6 +2,7 @@ library;
 
 export 'proxy_relink.dart';
 export 'timeline_filtergraph.dart';
+export 'local_asr.dart';
 
 import 'dart:convert';
 import 'dart:math' as math;

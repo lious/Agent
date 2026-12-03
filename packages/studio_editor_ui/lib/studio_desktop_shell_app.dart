@@ -52,6 +52,7 @@ class StudioDesktopShellApp extends StatefulWidget {
     this.renderExecutor,
     this.renderOutputDirectory,
     this.renderPayloadExists,
+    this.asrTranscriber,
     this.waveformCache,
     this.mediaProbe,
     this.proxyGenerator,
@@ -73,6 +74,7 @@ class StudioDesktopShellApp extends StatefulWidget {
   final FilmstripCachePort? filmstripCache;
   final ProfessionalPcmLoader? professionalPcmLoader;
   final exchange.RenderJobExecutor? renderExecutor;
+  final LocalAsrTranscriber? asrTranscriber;
   final String? renderOutputDirectory;
   final exchange.RenderPayloadExists? renderPayloadExists;
   final WaveformPeakCachePort? waveformCache;
@@ -348,6 +350,7 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
                   filmstripCache: widget.filmstripCache,
                   professionalPcmLoader: widget.professionalPcmLoader,
                   renderExecutor: widget.renderExecutor,
+                  asrTranscriber: widget.asrTranscriber,
                   renderOutputDirectory: widget.renderOutputDirectory,
                   renderPayloadExists: widget.renderPayloadExists,
                   waveformCache: widget.waveformCache,

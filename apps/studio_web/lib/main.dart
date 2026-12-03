@@ -1,3 +1,4 @@
+import 'package:studio_media_cache/studio_media_cache.dart';
 import 'creation_drafts_web_storage.dart';
 
 import 'package:studio_editor_ui/project_inspector.dart';
@@ -45,6 +46,7 @@ void main() => runApp(
       setItem: (key, value) => web.window.localStorage.setItem(key, value),
     ),
     renderExecutor: const UnavailableRenderExecutor(),
+    asrTranscriber: const UnavailableLocalAsrTranscriber(),
   ),
 );
 

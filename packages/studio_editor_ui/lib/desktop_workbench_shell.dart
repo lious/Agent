@@ -43,6 +43,7 @@ class DesktopWorkbenchShell extends StatelessWidget {
     this.filmstripCache,
     this.professionalPcmLoader,
     this.renderExecutor,
+    this.asrTranscriber,
     this.renderOutputDirectory,
     this.renderPayloadExists,
     this.waveformCache,
@@ -64,6 +65,7 @@ class DesktopWorkbenchShell extends StatelessWidget {
   final FilmstripCachePort? filmstripCache;
   final ProfessionalPcmLoader? professionalPcmLoader;
   final exchange.RenderJobExecutor? renderExecutor;
+  final LocalAsrTranscriber? asrTranscriber;
   final String? renderOutputDirectory;
   final exchange.RenderPayloadExists? renderPayloadExists;
   final WaveformPeakCachePort? waveformCache;
@@ -75,6 +77,9 @@ class DesktopWorkbenchShell extends StatelessWidget {
     session.professional.pcmLoader = professionalPcmLoader;
     if (renderExecutor != null) {
       session.professional.renderExecutor = renderExecutor!;
+    }
+    if (asrTranscriber != null) {
+      session.professional.asrTranscriber = asrTranscriber!;
     }
     session.professional.renderOutputDirectory = renderOutputDirectory;
     session.professional.renderPayloadExists = renderPayloadExists;

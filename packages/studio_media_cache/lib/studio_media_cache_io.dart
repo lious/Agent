@@ -1,6 +1,8 @@
 /// Desktop-only external-tool delegate. Never export from the Web-safe library.
 library;
 
+export 'src/io/local_whisper_asr_transcriber.dart';
+
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';

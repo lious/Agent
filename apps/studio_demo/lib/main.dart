@@ -47,6 +47,9 @@ void main(List<String> args) {
             renderExecutor: FfmpegRenderExecutor(
               outputDirectory: '$root/media-cache/renders',
             ),
+            asrTranscriber: LocalWhisperAsrTranscriber(
+              defaultModelDir: '/workspace/models/whisper',
+            ),
             renderOutputDirectory: '$root/media-cache/renders',
             renderPayloadExists: (path) async {
               final file = File(path);

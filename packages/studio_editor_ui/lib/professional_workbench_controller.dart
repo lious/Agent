@@ -59,6 +59,9 @@ final class ProfessionalWorkbenchController {
       const exchange.UnavailableRenderExecutor();
   exchange.RenderPayloadExists? renderPayloadExists;
   String? renderOutputDirectory;
+  LocalAsrTranscriber asrTranscriber = const UnavailableLocalAsrTranscriber();
+  String? asrNote;
+  AsrTranscriptionResult? asrResult;
   void clearInputs() {
     pixels.clear();
     pcm.clear();
@@ -480,8 +483,38 @@ final class ProfessionalWorkbenchController {
           secondary ? 'secondaryLanguage' : 'primaryLanguage',
           secondary ? 'en' : 'zh',
         );
-    final words = textValue.runes.map(String.fromCharCode).toList(),
-        duration = math.max(1, (clip?.durationUs ?? 1000000) ~/ 1000);
+    final duration = math.max(1, (clip?.durationUs ?? 1000000) ~/ 1000);
+    if (!secondary) {
+      final rawAsr = config['asrWords'];
+      if (rawAsr is List && rawAsr.isNotEmpty) {
+        final timed = <doc.TimedWord>[];
+        for (var i = 0; i < rawAsr.length; i++) {
+          final item = rawAsr[i];
+          if (item is! Map) continue;
+          final m = Map<String, dynamic>.from(item);
+          final t = (m['text'] as String? ?? '').trim();
+          if (t.isEmpty) continue;
+          final start = (m['startMs'] as num?)?.round() ?? 0;
+          var end = (m['endMs'] as num?)?.round() ?? start;
+          if (end < start) end = start;
+          timed.add(doc.TimedWord(text: t, startMs: start, endMs: end, index: i));
+        }
+        if (timed.isNotEmpty) {
+          final startMs = timed.first.startMs;
+          var endMs = timed.last.endMs;
+          if (endMs <= startMs) endMs = startMs + 1;
+          return doc.WordTimedCaption(
+            id: 'asr-primary',
+            startMs: startMs,
+            endMs: endMs,
+            language: text('asrLanguage', language),
+            text: timed.map((w) => w.text).join(' '),
+            words: timed,
+          );
+        }
+      }
+    }
+    final words = textValue.runes.map(String.fromCharCode).toList();
     return doc.WordTimedCaption(
       id: secondary ? 'caption-secondary' : 'caption-primary',
       startMs: 0,
@@ -962,10 +995,11 @@ final class ProfessionalWorkbenchController {
   }
 
   void applyWordDeletes() {
-    final binding = doc.WordLevelCaptionBinding(captions: [caption()]);
+    final cue = caption();
+    final binding = doc.WordLevelCaptionBinding(captions: [cue]);
     final specs = [
       for (final i in selectedWordIndexes.toList()..sort())
-        doc.WordDeletionSpec.index(captionId: 'caption-primary', wordIndex: i),
+        doc.WordDeletionSpec.index(captionId: cue.id, wordIndex: i),
     ];
     final result = const doc.TextBasedEditEngine().deleteWords(
       binding: binding,
@@ -1001,6 +1035,72 @@ final class ProfessionalWorkbenchController {
     textEditNote =
         '已删词并 ripple：${result.intervals.length} 区间 · hash=${result.canonicalHash}';
     status(textEditNote!);
+  }
+
+  String? resolveAsrMediaPath() {
+    final configured = text('asrMediaPath', '');
+    if (configured.isNotEmpty) return configured;
+    for (final source in session.mediaSources.values) {
+      if (source.uri.isNotEmpty) return source.uri;
+    }
+    return null;
+  }
+
+  Future<void> runLocalWhisperAsr({String? mediaPath}) async {
+    if (!asrTranscriber.supportsLocalInference) {
+      asrNote = asrTranscriber.capabilityNote;
+      status(asrNote!);
+      return;
+    }
+    final path = mediaPath ?? resolveAsrMediaPath();
+    if (path == null || path.isEmpty) {
+      asrNote = '请先导入本地音视频，或设置 asrMediaPath';
+      status(asrNote!);
+      return;
+    }
+    asrNote = '本地 Whisper 识别中…';
+    status(asrNote!);
+    final result = await asrTranscriber.transcribe(
+      AsrTranscriptionRequest(
+        mediaPath: path,
+        captionId: 'asr-primary',
+      ),
+    );
+    asrResult = result;
+    if (!result.isOk) {
+      asrNote =
+          '本地 Whisper 失败：${result.errorCode ?? "ASR_FAILED"} — ${result.errorMessage ?? result.capabilityNote ?? ""}';
+      status(asrNote!);
+      return;
+    }
+    final binding = toWordLevelCaptionBinding(result, captionId: 'asr-primary');
+    final joined = binding.captions.first.words.map((w) => w.text).join(' ');
+    session.commitProfessional({
+      ...data,
+      'clips': {
+        ...Map<String, dynamic>.from(data['clips'] as Map? ?? {}),
+        clipId: {
+          ...config,
+          'primaryText': joined,
+          'asrLanguage': result.language ?? 'en',
+          'asrMediaPath': path,
+          'asrModel': result.model,
+          'asrWords': [
+            for (final w in result.words)
+              {
+                'text': w.text,
+                'startMs': w.startMs,
+                'endMs': w.endMs,
+                'confidence': w.confidence,
+              },
+          ],
+        },
+      },
+    }, message: '本地 Whisper 词级字幕已写入（可撤销）');
+    selectedWordIndexes.clear();
+    asrNote =
+        'Whisper ${result.model} · ${result.words.length} 词 · ${result.elapsedMs}ms · 非云端 API';
+    status(asrNote!);
   }
 
   void setAspectTarget(String key) {

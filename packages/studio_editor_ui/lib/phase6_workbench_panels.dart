@@ -57,7 +57,20 @@ List<Widget> phase6SilenceAndTextWidgets(ProfessionalWorkbenchController c) => [
         onPressed: c.applySilenceRipple,
         child: const Text('一键可撤销波纹删除'),
       ),
+      OutlinedButton(
+        key: const Key('p6-whisper-asr'),
+        onPressed: () {
+          c.runLocalWhisperAsr();
+        },
+        child: const Text('本地 Whisper 识别词级字幕'),
+      ),
     ],
+  ),
+  Text(
+    c.asrTranscriber.supportsLocalInference
+        ? (c.asrNote ?? c.asrTranscriber.capabilityNote)
+        : c.asrTranscriber.capabilityNote,
+    key: const Key('p6-whisper-asr-note'),
   ),
   if (c.silenceNote != null)
     Text(c.silenceNote!, key: const Key('p6-silence-note')),
