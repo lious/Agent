@@ -6,6 +6,7 @@ export 'high_res_proxy.dart';
 export 'timeline_prerender.dart';
 export 'timeline_filtergraph.dart';
 export 'local_asr.dart';
+export 'src/scheduler/scheduler.dart';
 
 import 'dart:convert';
 import 'dart:math' as math;
