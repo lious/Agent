@@ -66,6 +66,18 @@ final class ProfessionalWorkbenchController {
       const motion.UnavailableLocalVisionTracker();
   String? visionNote;
   motion.VisionTrackResult? visionResult;
+  motion.LocalPortraitMatter portraitMatter =
+      const motion.UnavailableLocalPortraitMatter();
+  String? mattingNote;
+  motion.PortraitMatteResult? mattingResult;
+  String mattingBackgroundMode = 'solidColor';
+  audio.LocalVoiceEnhancer voiceEnhancer =
+      const audio.UnavailableLocalVoiceEnhancer();
+  String? voiceEnhanceNote;
+  audio.VoiceEnhanceResult? voiceEnhanceResult;
+  String voiceEnhancePresetId = 'podcast';
+  String? captionAiNote;
+  doc.CaptionPostProcessResult? captionAiResult;
   void clearInputs() {
     pixels.clear();
     pcm.clear();
@@ -1199,6 +1211,200 @@ final class ProfessionalWorkbenchController {
       visionNote = '视觉追踪结果无法驱动重构图：$e';
       status(visionNote!);
     }
+  }
+
+
+  Future<void> runLocalPortraitMatte({String? mediaPath}) async {
+    if (!portraitMatter.isAvailable) {
+      mattingNote = portraitMatter.availabilityNote;
+      status(mattingNote!);
+      return;
+    }
+    final path = mediaPath ?? resolveVisionMediaPath() ?? resolveAsrMediaPath();
+    if (path == null || path.isEmpty) {
+      mattingNote = '请先导入本地视频，或设置 visionMediaPath / asrMediaPath';
+      status(mattingNote!);
+      return;
+    }
+    final background = switch (mattingBackgroundMode) {
+      'gaussianBlur' => motion.BackgroundReplacementSpec.gaussianBlur(
+          blurRadius: 21,
+        ),
+      'customImage' => motion.BackgroundReplacementSpec.customImage(
+          imageRef: text('mattingCustomImageRef', 'studio://placeholder-bg'),
+        ),
+      _ => motion.BackgroundReplacementSpec.solidColor('#00FF00'),
+    };
+    mattingNote = '本地人像抠像中…';
+    status(mattingNote!);
+    final result = await portraitMatter.matte(
+      motion.PortraitMatteRequest(mediaRef: path, background: background),
+    );
+    mattingResult = result;
+    if (!result.available) {
+      mattingNote =
+          '本地人像抠像不可用：${result.reasonCode ?? "unavailable"} — ${result.message}';
+      status(mattingNote!);
+      return;
+    }
+    mattingNote =
+        '人像抠像 ${result.runnerId} · model=${result.modelId} · '
+        'frames=${result.frameCount} · meanFG=${result.meanForegroundRatio.toStringAsFixed(4)} · '
+        'performsModelInference=${result.performsModelInference} · mode=${result.backgroundReplacement.mode.name}';
+    session.commitProfessional({
+      ...data,
+      'clips': {
+        ...Map<String, dynamic>.from(data['clips'] as Map? ?? {}),
+        clipId: {
+          ...config,
+          'mattingMediaPath': path,
+          'mattingModelId': result.modelId,
+          'mattingRunnerId': result.runnerId,
+          'mattingPerformsModelInference': result.performsModelInference,
+          'mattingBackgroundMode': result.backgroundReplacement.mode.name,
+          'mattingMeanForegroundRatio': result.meanForegroundRatio,
+        },
+      },
+    }, message: '本地人像抠像与背景替换已写入（可撤销）');
+    status(mattingNote!);
+  }
+
+  void setMattingBackgroundMode(String mode) {
+    mattingBackgroundMode = mode;
+    status('抠像背景模式：$mode');
+  }
+
+  void setVoiceEnhancePreset(String id) {
+    voiceEnhancePresetId = id;
+    status('语音降噪预设：$id');
+  }
+
+  Future<void> runLocalVoiceEnhance({String? mediaPath}) async {
+    if (!voiceEnhancer.isAvailable) {
+      voiceEnhanceNote = voiceEnhancer.capabilityNote;
+      status(voiceEnhanceNote!);
+      return;
+    }
+    final path = mediaPath ?? resolveAsrMediaPath();
+    if (path == null || path.isEmpty) {
+      voiceEnhanceNote = '请先导入本地音视频，或设置 asrMediaPath';
+      status(voiceEnhanceNote!);
+      return;
+    }
+    final preset =
+        audio.VoiceEnhancePreset.tryParse(voiceEnhancePresetId) ??
+        audio.VoiceEnhancePreset.podcast;
+    voiceEnhanceNote = '本地语音降噪中…';
+    status(voiceEnhanceNote!);
+    final result = await voiceEnhancer.enhance(
+      audio.VoiceEnhanceRequest(
+        inputPath: path,
+        outputPath: '/tmp/studio-voice-enhance-workbench.wav',
+        preset: preset,
+      ),
+    );
+    voiceEnhanceResult = result;
+    if (!result.ok) {
+      voiceEnhanceNote =
+          '本地语音降噪失败：${result.errorCode.isEmpty ? "FAILED" : result.errorCode} — ${result.message.isEmpty ? voiceEnhancer.capabilityNote : result.message}';
+      status(voiceEnhanceNote!);
+      return;
+    }
+    voiceEnhanceNote =
+        '语音降噪 ${result.engineId} · preset=${result.preset.id} · '
+        'noiseFloorReductionDb=${result.noiseFloorReductionDb.toStringAsFixed(2)} · '
+        'performsModelInference=${result.performsModelInference}';
+    session.commitProfessional({
+      ...data,
+      'clips': {
+        ...Map<String, dynamic>.from(data['clips'] as Map? ?? {}),
+        clipId: {
+          ...config,
+          'voiceEnhancePresetId': result.preset.id,
+          'voiceEnhanceEngineId': result.engineId,
+          'voiceEnhanceNoiseFloorReductionDb': result.noiseFloorReductionDb,
+          'voiceEnhancePerformsModelInference': result.performsModelInference,
+        },
+      },
+    }, message: '本地语音降噪结果已写入（可撤销）');
+    status(voiceEnhanceNote!);
+  }
+
+  void runCaptionAiPostProcess() {
+    final glossary = [
+      doc.GlossaryRule(from: 'AI', to: '人工智能', wholeWord: true),
+      doc.GlossaryRule(from: 'Studio', to: '工作室', caseSensitive: false),
+    ];
+    final processor = doc.CaptionPostProcessor(glossary: glossary);
+    final asrWords = config['asrWords'];
+    List<doc.TimedWord> words = [];
+    if (asrWords is List && asrWords.isNotEmpty) {
+      for (final raw in asrWords) {
+        if (raw is! Map) continue;
+        words.add(
+          doc.TimedWord(
+            text: '${raw['text'] ?? ''}',
+            startMs: (raw['startMs'] as num?)?.round() ?? 0,
+            endMs: (raw['endMs'] as num?)?.round() ?? 0,
+          ),
+        );
+      }
+    }
+    if (words.isEmpty) {
+      // Demo fixture when Whisper words are not present yet.
+      words = [
+        doc.TimedWord(text: '你好', startMs: 0, endMs: 300),
+        doc.TimedWord(text: 'Studio', startMs: 300, endMs: 700),
+        doc.TimedWord(text: 'AI', startMs: 700, endMs: 1000),
+        doc.TimedWord(text: '剪辑', startMs: 1000, endMs: 1400),
+        doc.TimedWord(text: '工作台', startMs: 1400, endMs: 1900),
+      ];
+    }
+    final primary = processor.processWords(words, captionId: 'asr-primary');
+    final protected = processor.processCues([
+      doc.CaptionPostProcessInput(
+        caption: doc.WordTimedCaption(
+          id: 'hand-edited',
+          startMs: 0,
+          endMs: 1000,
+          language: 'zh',
+          words: [
+            doc.TimedWord(text: '手改', startMs: 0, endMs: 500),
+            doc.TimedWord(text: '字幕', startMs: 500, endMs: 1000),
+          ],
+        ),
+        handEdited: true,
+      ),
+      doc.CaptionPostProcessInput(
+        caption: doc.WordTimedCaption(
+          id: 'open',
+          startMs: 1000,
+          endMs: 1900,
+          language: 'zh',
+          words: words.length >= 2 ? words.sublist(0, 2) : words,
+        ),
+      ),
+    ]);
+    captionAiResult = primary;
+    captionAiNote =
+        '智能断句 cues=${primary.cues.length} · glossary=${primary.glossaryReplacements.length} · '
+        'warnings=${primary.warnings.length} · protectedSkipped=${protected.protectedSkipped.length}';
+    session.commitProfessional({
+      ...data,
+      'clips': {
+        ...Map<String, dynamic>.from(data['clips'] as Map? ?? {}),
+        clipId: {
+          ...config,
+          'captionAiCueCount': primary.cues.length,
+          'captionAiGlossaryCount': primary.glossaryReplacements.length,
+          'captionAiProtectedSkipped': protected.protectedSkipped.length,
+          'primaryText': primary.captions.isEmpty
+              ? text('primaryText', '')
+              : primary.captions.first.words.map((w) => w.text).join(''),
+        },
+      },
+    }, message: 'AI 字幕智能断句/专词表预览已写入（可撤销）');
+    status(captionAiNote!);
   }
 
   void setLoudnessPreset(String id) {

@@ -12,5 +12,7 @@ dependencies:
     path: ../studio_interchange
   studio_motion_fx:
     path: ../studio_motion_fx
+  studio_audio_dsp:
+    path: ../studio_audio_dsp
 dev_dependencies:
   test: ^1.25.0

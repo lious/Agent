@@ -199,9 +199,61 @@ class _Phase7ModelRuntimeSettingsCardState
               'freed=${eviction.freedBytes} · shortfall=${eviction.shortfallBytes}\n'
               '${eviction.reasonZh}',
             ),
+            const Divider(),
+            const Text('断点校验下载规划（8.03）',
+                style: TextStyle(fontWeight: FontWeight.w600)),
+            Builder(
+              builder: (context) {
+                final plan = const runtime.ModelDownloadPlanner().plan(
+                  variant: incoming,
+                  maxBudgetBytes: 200 * 1024 * 1024,
+                  installed: installed,
+                );
+                return Text(
+                  key: const Key('p8-model-download-plan'),
+                  'canProceed=${plan.canProceed} · chunks=${plan.chunks.length} · '
+                  'remainingBytes=${plan.remainingBytes} · '
+                  'shortfall=${plan.shortfallBytes}\n${plan.reasonZh}',
+                );
+              },
+            ),
+            const SizedBox(height: 8),
+            const Text('同会话跨端卸载租约（8.03）',
+                style: TextStyle(fontWeight: FontWeight.w600)),
+            Builder(
+              builder: (context) {
+                final now = DateTime.utc(2026, 12, 3, 9, 0, 0);
+                final coordinator = runtime.RemoteOffloadSessionCoordinator();
+                if (_simulatePeer) {
+                  coordinator.registerPeer(
+                    capability: const runtime.OnlinePeerCapability(
+                      peerId: 'peer.linux.demo',
+                      platform: runtime.StudioPlatform.linux,
+                      availableMemoryMb: 8192,
+                      availableDiskMb: 51200,
+                      supportedTasks: {
+                        runtime.ModelTaskKind.asr,
+                        runtime.ModelTaskKind.visionTracking,
+                      },
+                      supportedBackends: {runtime.ModelBackend.cpuInt8},
+                    ),
+                    now: now,
+                  );
+                }
+                final peers = coordinator.peers(now: now);
+                final summary = peers.isEmpty
+                    ? '无在线桌面同伴；本地不可用时将诚实降级（真机网络传输未验证）。'
+                    : 'peers=${peers.map((p) => "${p.peerId}:${p.alive ? "alive" : "stale"}").join(",")} · '
+                        'lease 心跳协议已就绪（真机传输未验证）。';
+                return Text(
+                  key: const Key('p8-model-offload-lease'),
+                  summary,
+                );
+              },
+            ),
             const SizedBox(height: 8),
             const Text(
-              '说明：此处仅展示 7.03 决策引擎与清单元数据；不下载权重，不声称真机 CoreML/DirectML/NNAPI 已验证。',
+              '说明：此处展示 7.03/8.03 决策与调度契约；不下载权重，不声称真机 CoreML/DirectML/NNAPI 或多设备网络传输已验证。',
               style: TextStyle(fontSize: 12),
             ),
           ],

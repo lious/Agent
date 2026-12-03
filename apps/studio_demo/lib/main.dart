@@ -53,6 +53,12 @@ void main(List<String> args) {
             visionTracker: LocalProcessVisionTracker(
               defaultModelDir: '/workspace/models/vision',
             ),
+            portraitMatter: LocalProcessPortraitMatter(
+              defaultModelDir: '/workspace/models/matting',
+            ),
+            voiceEnhancer: LocalProcessVoiceEnhancer(
+              defaultModelDir: '/workspace/models/audio',
+            ),
             renderOutputDirectory: '$root/media-cache/renders',
             renderPayloadExists: (path) async {
               final file = File(path);

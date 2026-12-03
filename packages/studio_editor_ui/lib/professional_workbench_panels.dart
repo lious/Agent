@@ -102,12 +102,13 @@ class ProfessionalInspector extends StatelessWidget {
             key: const Key('pro-selected-clip'),
           ),
           ...switch (tab) {
-            '动效' => [..._motion(c), ...phase6ReframeWidgets(c)],
+            '动效' => [..._motion(c), ...phase6ReframeWidgets(c), ...phase8MattingWidgets(c)],
             '调色' => _color(c),
-            '混音' => [..._mixer(c), ...phase6LoudnessWidgets(c)],
+            '混音' => [..._mixer(c), ...phase6LoudnessWidgets(c), ...phase8VoiceEnhanceWidgets(c)],
             '动态字幕' => [
               ..._caption(context, c),
               ...phase6SilenceAndTextWidgets(c),
+              ...phase8CaptionAiWidgets(c),
             ],
             '品牌' => phase6BrandWidgets(c),
             _ => const <Widget>[],

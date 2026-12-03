@@ -1,5 +1,6 @@
 import 'package:studio_media_cache/studio_media_cache.dart';
 import 'package:studio_motion_fx/studio_motion_fx.dart';
+import 'package:studio_audio_dsp/studio_audio_dsp.dart';
 import 'creation_drafts_web_storage.dart';
 
 import 'package:studio_editor_ui/project_inspector.dart';
@@ -49,6 +50,8 @@ void main() => runApp(
     renderExecutor: const UnavailableRenderExecutor(),
     asrTranscriber: const UnavailableLocalAsrTranscriber(),
     visionTracker: const UnavailableLocalVisionTracker(),
+    portraitMatter: const UnavailableLocalPortraitMatter(),
+    voiceEnhancer: const UnavailableLocalVoiceEnhancer(),
   ),
 );
 

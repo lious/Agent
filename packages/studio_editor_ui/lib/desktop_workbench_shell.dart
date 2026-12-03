@@ -8,6 +8,7 @@ import 'professional_workbench_controller.dart';
 
 import 'package:studio_media_cache/studio_media_cache.dart';
 import 'package:studio_motion_fx/studio_motion_fx.dart' as motion;
+import 'package:studio_audio_dsp/studio_audio_dsp.dart' as audio;
 
 import 'pro_timeline_editor.dart';
 import 'professional_workbench_panels.dart';
@@ -46,6 +47,8 @@ class DesktopWorkbenchShell extends StatelessWidget {
     this.renderExecutor,
     this.asrTranscriber,
     this.visionTracker,
+    this.portraitMatter,
+    this.voiceEnhancer,
     this.renderOutputDirectory,
     this.renderPayloadExists,
     this.waveformCache,
@@ -69,6 +72,8 @@ class DesktopWorkbenchShell extends StatelessWidget {
   final exchange.RenderJobExecutor? renderExecutor;
   final LocalAsrTranscriber? asrTranscriber;
   final motion.LocalVisionTracker? visionTracker;
+  final motion.LocalPortraitMatter? portraitMatter;
+  final audio.LocalVoiceEnhancer? voiceEnhancer;
   final String? renderOutputDirectory;
   final exchange.RenderPayloadExists? renderPayloadExists;
   final WaveformPeakCachePort? waveformCache;
@@ -86,6 +91,12 @@ class DesktopWorkbenchShell extends StatelessWidget {
     }
     if (visionTracker != null) {
       session.professional.visionTracker = visionTracker!;
+    }
+    if (portraitMatter != null) {
+      session.professional.portraitMatter = portraitMatter!;
+    }
+    if (voiceEnhancer != null) {
+      session.professional.voiceEnhancer = voiceEnhancer!;
     }
     session.professional.renderOutputDirectory = renderOutputDirectory;
     session.professional.renderPayloadExists = renderPayloadExists;

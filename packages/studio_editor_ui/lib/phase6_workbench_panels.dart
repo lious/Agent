@@ -435,3 +435,86 @@ List<Widget> phase6FiltergraphQueueWidgets(
     ),
   ],
 ];
+
+
+List<Widget> phase8MattingWidgets(ProfessionalWorkbenchController c) => [
+  const Divider(),
+  const Text('Phase 8 · 本地人像抠像与背景替换', key: Key('p8-matting-title')),
+  const Text('ONNX PP-HumanSeg；非云端抠像 API，真机后端未标通过。'),
+  Wrap(
+    children: [
+      for (final mode in [
+        ('solidColor', '纯色'),
+        ('gaussianBlur', '高斯虚化'),
+        ('customImage', '自定义背景'),
+      ])
+        _p6SelectChip(
+          key: Key('p8-matting-mode-${mode.$1}'),
+          label: mode.$2,
+          selected: c.mattingBackgroundMode == mode.$1,
+          onTap: () => c.setMattingBackgroundMode(mode.$1),
+        ),
+    ],
+  ),
+  OutlinedButton(
+    key: const Key('p8-matting-run'),
+    onPressed: () {
+      c.runLocalPortraitMatte();
+    },
+    child: const Text('一键本地人像抠像'),
+  ),
+  Text(
+    key: const Key('p8-matting-note'),
+    c.portraitMatter.isAvailable
+        ? (c.mattingNote ?? c.portraitMatter.availabilityNote)
+        : c.portraitMatter.availabilityNote,
+  ),
+];
+
+List<Widget> phase8VoiceEnhanceWidgets(ProfessionalWorkbenchController c) => [
+  const Divider(),
+  const Text('Phase 8 · 本地语音降噪与人声增强', key: Key('p8-voice-title')),
+  const Text('FFmpeg arnndn + Xiph RNNoise；Web 端诚实不可用。'),
+  Wrap(
+    children: [
+      for (final preset in [
+        ('podcast', '播客口播'),
+        ('outdoor_interview', '户外采访'),
+        ('strong_denoise', '强力降噪'),
+        ('light_fidelity', '轻度保真'),
+      ])
+        _p6SelectChip(
+          key: Key('p8-voice-preset-${preset.$1}'),
+          label: preset.$2,
+          selected: c.voiceEnhancePresetId == preset.$1,
+          onTap: () => c.setVoiceEnhancePreset(preset.$1),
+        ),
+    ],
+  ),
+  OutlinedButton(
+    key: const Key('p8-voice-run'),
+    onPressed: () {
+      c.runLocalVoiceEnhance();
+    },
+    child: const Text('一键本地语音降噪'),
+  ),
+  Text(
+    key: const Key('p8-voice-note'),
+    c.voiceEnhancer.isAvailable
+        ? (c.voiceEnhanceNote ?? c.voiceEnhancer.capabilityNote)
+        : c.voiceEnhancer.capabilityNote,
+  ),
+];
+
+List<Widget> phase8CaptionAiWidgets(ProfessionalWorkbenchController c) => [
+  const Divider(),
+  const Text('Phase 8 · AI 智能断句与双语对齐', key: Key('p8-caption-ai-title')),
+  const Text('后处理 Whisper 词级时间戳；不伪造 ASR，手改字幕受保护跳过。'),
+  OutlinedButton(
+    key: const Key('p8-caption-ai-run'),
+    onPressed: c.runCaptionAiPostProcess,
+    child: const Text('一键智能断句 / 专词表 / 保护预览'),
+  ),
+  if (c.captionAiNote != null)
+    Text(c.captionAiNote!, key: const Key('p8-caption-ai-note')),
+];

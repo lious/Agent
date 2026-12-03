@@ -11,6 +11,7 @@ import 'media_bin_panel.dart';
 
 import 'package:studio_media_cache/studio_media_cache.dart';
 import 'package:studio_motion_fx/studio_motion_fx.dart' as motion;
+import 'package:studio_audio_dsp/studio_audio_dsp.dart' as audio;
 
 import 'dart:async';
 
@@ -55,6 +56,8 @@ class StudioDesktopShellApp extends StatefulWidget {
     this.renderPayloadExists,
     this.asrTranscriber,
     this.visionTracker,
+    this.portraitMatter,
+    this.voiceEnhancer,
     this.waveformCache,
     this.mediaProbe,
     this.proxyGenerator,
@@ -78,6 +81,8 @@ class StudioDesktopShellApp extends StatefulWidget {
   final exchange.RenderJobExecutor? renderExecutor;
   final LocalAsrTranscriber? asrTranscriber;
   final motion.LocalVisionTracker? visionTracker;
+  final motion.LocalPortraitMatter? portraitMatter;
+  final audio.LocalVoiceEnhancer? voiceEnhancer;
   final String? renderOutputDirectory;
   final exchange.RenderPayloadExists? renderPayloadExists;
   final WaveformPeakCachePort? waveformCache;
@@ -355,6 +360,8 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
                   renderExecutor: widget.renderExecutor,
                   asrTranscriber: widget.asrTranscriber,
                   visionTracker: widget.visionTracker,
+                  portraitMatter: widget.portraitMatter,
+                  voiceEnhancer: widget.voiceEnhancer,
                   renderOutputDirectory: widget.renderOutputDirectory,
                   renderPayloadExists: widget.renderPayloadExists,
                   waveformCache: widget.waveformCache,

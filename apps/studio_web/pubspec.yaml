@@ -35,6 +35,9 @@
     },
     "studio_motion_fx": {
       "path": "../../packages/studio_motion_fx"
+    },
+    "studio_audio_dsp": {
+      "path": "../../packages/studio_audio_dsp"
     }
   },
   "dev_dependencies": {
