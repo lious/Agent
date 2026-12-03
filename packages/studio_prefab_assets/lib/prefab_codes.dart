@@ -9,6 +9,11 @@ const prefabUnsupportedTechnique = 'PREFAB_UNSUPPORTED_TECHNIQUE';
 const prefabSafeAreaViolation = 'PREFAB_SAFE_AREA_VIOLATION';
 const prefabLicenseInvalid = 'PREFAB_LICENSE_INVALID';
 
+const brandKitFontPolicyMissing = 'BRAND_KIT_FONT_POLICY_MISSING';
+const brandKitInvalid = 'BRAND_KIT_INVALID';
+const brandKitLicenseInvalid = 'BRAND_KIT_LICENSE_INVALID';
+const titleCardTemplateInvalid = 'TITLE_CARD_TEMPLATE_INVALID';
+
 const admittedTransitionKinds = ['dissolve', 'incomingLuma'];
 const refusedTransitionKinds = ['maskWipe', 'assetLuma', 'assetAlpha'];
 

@@ -3,6 +3,8 @@
 /// import dart:io.
 library;
 
+export 'brand_kit.dart';
+export 'brand_kit_applier.dart';
 export 'caption_style_presets.dart';
 export 'character_look_preview.dart';
 export 'look_catalog.dart';
@@ -13,4 +15,5 @@ export 'prefab_license.dart';
 export 'prefab_loader.dart';
 export 'prefab_preview.dart';
 export 'prefab_registry.dart';
+export 'title_card_template.dart';
 export 'transition_presets.dart';
