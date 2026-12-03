@@ -99,6 +99,8 @@ class Phase7ModelRuntimeSettingsCard extends StatefulWidget {
 class _Phase7ModelRuntimeSettingsCardState
     extends State<Phase7ModelRuntimeSettingsCard> {
   bool _simulatePeer = false;
+  bool _handoffSimulatePeer = false;
+  String? _handoffNote;
   late final runtime.PlatformModelRouter _router =
       runtime.PlatformModelRouter();
   late final runtime.ModelCatalog _catalog = runtime.ModelCatalog.official();
@@ -252,13 +254,90 @@ class _Phase7ModelRuntimeSettingsCardState
               },
             ),
             const SizedBox(height: 8),
+            const SizedBox(height: 8),
+            const Text('跨端断点接力状态（9.04）',
+                style: TextStyle(fontWeight: FontWeight.w600)),
+            Wrap(
+              spacing: 8,
+              children: [
+                FilterChip(
+                  key: const Key('p9-handoff-simulate-peer'),
+                  label: Text(
+                    _handoffSimulatePeer ? '模拟在线同伴：开' : '模拟在线同伴：关',
+                  ),
+                  selected: _handoffSimulatePeer,
+                  onSelected: (v) {
+                    setState(() {
+                      _handoffSimulatePeer = v;
+                      _handoffNote = _demoHandoffNote(simulatePeer: v);
+                    });
+                  },
+                ),
+                OutlinedButton(
+                  key: const Key('p9-handoff-refresh'),
+                  onPressed: () {
+                    setState(() {
+                      _handoffNote = _demoHandoffNote(
+                        simulatePeer: _handoffSimulatePeer,
+                      );
+                    });
+                  },
+                  child: const Text('刷新断点接力状态'),
+                ),
+              ],
+            ),
+            Text(
+              key: const Key('p9-handoff-status'),
+              _handoffNote ??
+                  '尚未刷新。无在线同伴时进入 handoffPending / NO_ELIGIBLE_PEER 并保留检查点。',
+            ),
+            const SizedBox(height: 8),
             const Text(
-              '说明：此处展示 7.03/8.03 决策与调度契约；不下载权重，不声称真机 CoreML/DirectML/NNAPI 或多设备网络传输已验证。',
+              '说明：此处展示 7.03/8.03/9.04 决策与调度契约；不下载权重，不声称真机 CoreML/DirectML/NNAPI 或多设备网络传输已验证。',
               style: TextStyle(fontSize: 12),
             ),
           ],
         ),
       ),
     );
+  }
+
+  String _demoHandoffNote({required bool simulatePeer}) {
+    final now = DateTime.utc(2026, 12, 3, 10, 0, 0);
+    final coordinator = runtime.CrossDeviceHandoffCoordinator(
+      defaultLeaseTtlMs: 60 * 1000,
+    );
+    if (simulatePeer) {
+      coordinator.registerPeer(
+        capability: const runtime.HandoffPeerCapability(
+          peerId: 'peer.linux.demo',
+          platform: runtime.StudioPlatform.linux,
+          availableMemoryMb: 8192,
+          supportedJobs: {
+            runtime.HandoffJobKind.asr,
+            runtime.HandoffJobKind.renderExport,
+            runtime.HandoffJobKind.translation,
+          },
+        ),
+        now: now,
+      );
+    }
+    final started = coordinator.startJob(
+      jobId: 'workbench-demo-render',
+      sessionId: 'session-demo',
+      jobKind: runtime.HandoffJobKind.renderExport,
+      totalStages: 1,
+      chunks: [
+        runtime.HandoffChunkSnapshot(chunkId: 'chunk-0', index: 0, stage: 1),
+      ],
+      now: now,
+    );
+    final job = started.job;
+    final pending = job?.status == runtime.HandoffJobStatus.handoffPending;
+    return '跨端断点接力：status=${job?.status.name ?? "none"} · '
+        'owner=${job?.ownerPeerId ?? "-"} · '
+        'progress=${((job?.progress ?? 0) * 100).round()}% · '
+        'code=${started.code.wireCode} · '
+        '${pending ? "诚实挂起并保留检查点" : "已分配/可接管"} · ${started.reasonZh}';
   }
 }

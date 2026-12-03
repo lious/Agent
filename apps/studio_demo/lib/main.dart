@@ -67,6 +67,8 @@ void main(List<String> args) {
             ),
             proxyTranscoder: FfmpegProxyTranscoder(),
             preRenderExecutor: FfmpegPreRenderExecutor(),
+            sceneCutDetector: LocalProcessSceneCutDetector(),
+            captionTranslator: LocalProcessCaptionTranslator(),
             renderOutputDirectory: '$root/media-cache/renders',
             renderPayloadExists: (path) async {
               final file = File(path);

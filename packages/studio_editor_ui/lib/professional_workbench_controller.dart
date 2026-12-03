@@ -9,6 +9,7 @@ import 'dart:ui' as ui;
 import 'package:studio_document/studio_document.dart' as doc;
 import 'package:studio_nle_ops/studio_nle_ops.dart' as nle;
 import 'package:studio_interchange/studio_interchange.dart' as exchange;
+import 'package:studio_model_runtime/studio_model_runtime.dart' as runtime;
 import 'package:studio_motion_fx/studio_motion_fx.dart' as motion;
 import 'package:studio_color_hdr/studio_color_hdr.dart' as color;
 import 'package:studio_audio_dsp/studio_audio_dsp.dart' as audio;
@@ -78,6 +79,20 @@ final class ProfessionalWorkbenchController {
   String voiceEnhancePresetId = 'podcast';
   String? captionAiNote;
   doc.CaptionPostProcessResult? captionAiResult;
+  nle.LocalSceneCutDetector sceneCutDetector =
+      const nle.UnavailableLocalSceneCutDetector();
+  String? sceneCutNote;
+  nle.SceneCutDetectResult? sceneCutResult;
+  nle.SceneCutSplitPlan? sceneCutSplitPlan;
+  doc.LocalCaptionTranslator captionTranslator =
+      const doc.UnavailableLocalCaptionTranslator();
+  String? captionTranslateNote;
+  doc.CaptionTranslationResult? captionTranslateResult;
+  doc.CaptionTranslationMergeResult? captionTranslateMerge;
+  String? aiPipelineCompileNote;
+  exchange.AiPipelineCompileResult? aiPipelineCompileResult;
+  bool handoffSimulatePeer = false;
+  String? handoffNote;
   void clearInputs() {
     pixels.clear();
     pcm.clear();
@@ -1405,6 +1420,257 @@ final class ProfessionalWorkbenchController {
       },
     }, message: 'AI 字幕智能断句/专词表预览已写入（可撤销）');
     status(captionAiNote!);
+  }
+
+
+  Future<void> runLocalSceneCutDetect({String? mediaPath}) async {
+    if (!sceneCutDetector.isAvailable) {
+      sceneCutNote = sceneCutDetector.availabilityNote;
+      status(sceneCutNote!);
+      return;
+    }
+    var resolved = mediaPath ?? '';
+    if (resolved.isEmpty) {
+      resolved = text('visionMediaPath', '');
+    }
+    if (resolved.isEmpty) {
+      resolved = text('asrMediaPath', '');
+    }
+    if (resolved.isEmpty) {
+      sceneCutResult = nle.SceneCutDetectResult(
+        available: true,
+        status: nle.SceneCutDetectStatus.available,
+        engineId: sceneCutDetector.engineId,
+        fps: 25,
+        durationMs: 6000,
+        sceneCount: 3,
+        performsModelInference: false,
+        cutTimestampsMs: const [2000, 4000],
+        cuts: [
+          nle.SceneCutPoint(timestampMs: 2000, confidence: 0.9, reason: 'demo'),
+          nle.SceneCutPoint(timestampMs: 4000, confidence: 0.9, reason: 'demo'),
+        ],
+        mediaRef: 'demo://scene',
+        message: '示例切点（未绑定本地视频）',
+      );
+      sceneCutSplitPlan = const nle.SceneCutSplitPlanner().plan(
+        result: sceneCutResult!,
+        clipId: clipId,
+        trackId: 'V1',
+        clipStartMs: 0,
+        durationMs: 6000,
+      );
+      sceneCutNote =
+          '镜头切点示例：cuts=${sceneCutResult!.cutTimestampsMs} · '
+          'segments=${sceneCutSplitPlan!.segments.length}（请设置 visionMediaPath 跑真实检测）';
+      status(sceneCutNote!);
+      return;
+    }
+    sceneCutNote = '本地镜头切点检测中…';
+    status(sceneCutNote!);
+    final result = await sceneCutDetector.detect(
+      nle.SceneCutDetectRequest(mediaRef: resolved),
+    );
+    sceneCutResult = result;
+    if (!result.available) {
+      sceneCutSplitPlan = null;
+      sceneCutNote =
+          '镜头切点不可用：${result.reasonCode ?? "unavailable"} — ${result.message}';
+      status(sceneCutNote!);
+      return;
+    }
+    sceneCutSplitPlan = const nle.SceneCutSplitPlanner().plan(
+      result: result,
+      clipId: clipId,
+      trackId: 'V1',
+      clipStartMs: 0,
+      durationMs: result.durationMs > 0 ? result.durationMs : 6000,
+    );
+    sceneCutNote =
+        '镜头切点：cuts=${result.cutTimestampsMs} · scenes=${result.sceneCount} · '
+        'segments=${sceneCutSplitPlan!.segments.length} · '
+        'engine=${result.engineId} · performsModelInference=${result.performsModelInference}';
+    status(sceneCutNote!);
+  }
+
+  Future<void> runLocalCaptionTranslate() async {
+    if (!captionTranslator.isAvailable) {
+      captionTranslateNote = captionTranslator.capabilityNote;
+      status(captionTranslateNote!);
+      return;
+    }
+    final segments = <doc.CaptionTranslationSegment>[
+      doc.CaptionTranslationSegment(
+        id: 'c1',
+        startMs: 0,
+        endMs: 1480,
+        sourceText: 'Welcome aboard.',
+      ),
+      doc.CaptionTranslationSegment(
+        id: 'c2',
+        startMs: 1600,
+        endMs: 3125,
+        sourceText: 'Today we talk about local offline translation.',
+      ),
+      doc.CaptionTranslationSegment(
+        id: 'c3',
+        startMs: 3200,
+        endMs: 4550,
+        sourceText: 'Please keep the timestamps.',
+        protected: true,
+      ),
+      doc.CaptionTranslationSegment(
+        id: 'c4',
+        startMs: 4700,
+        endMs: 5900,
+        sourceText: 'Thank you for watching.',
+      ),
+    ];
+    captionTranslateNote = '本地离线字幕翻译中…';
+    status(captionTranslateNote!);
+    final request = doc.CaptionTranslationRequest(
+      sourceLang: 'en',
+      targetLang: 'zh',
+      segments: segments,
+    );
+    final result = await captionTranslator.translate(request);
+    captionTranslateResult = result;
+    if (!result.ok) {
+      captionTranslateNote =
+          '本地离线翻译失败：${result.errorCode} — ${result.message}';
+      status(captionTranslateNote!);
+      return;
+    }
+    final track = doc.BilingualSubtitleTrack(
+      primaryLanguage: 'en',
+      secondaryLanguage: 'zh',
+      cues: [
+        for (final s in segments)
+          doc.BilingualSubtitleCue(
+            id: s.id,
+            startMs: s.startMs,
+            endMs: s.endMs,
+            primaryText: s.sourceText,
+            secondaryText: '',
+            primaryLanguage: 'en',
+            secondaryLanguage: 'zh',
+          ),
+      ],
+    );
+    captionTranslateMerge = const doc.CaptionTranslationMerger().merge(
+      track: track,
+      translation: result,
+      protectedIds: {'c3'},
+    );
+    captionTranslateNote =
+        '本地离线翻译 OK · engine=${result.engine} · modelId=${result.modelId} · '
+        'performsModelInference=${result.performsModelInference} · '
+        'updated=${captionTranslateMerge!.updatedCount} · '
+        'protectedSkipped=${captionTranslateMerge!.skippedProtectedCount}';
+    status(captionTranslateNote!);
+  }
+
+  void compileAiPipelinePreview({
+    bool includeReframe = true,
+    bool includeLoudness = true,
+    bool includeSubtitle = false,
+  }) {
+    try {
+      final configured = text('visionMediaPath', '');
+      final video = configured.isNotEmpty
+          ? configured
+          : '/tmp/studio_p9_ai_render_e2e/src.mp4';
+      final out = '/tmp/studio_p9_ai_render_e2e/workbench_preview.mp4';
+      final voice = text('asrMediaPath', '');
+      final spec = exchange.AiRenderPipelineSpec(
+        inputVideoPath: video,
+        outputPath: out,
+        inputAudioPath: voice.isEmpty ? null : voice,
+        reframe: includeReframe
+            ? exchange.ReframeSpec(
+                crop: exchange.CropBox(width: 720, height: 720, x: 280, y: 0),
+                target: exchange.TargetFrameSize.nineBySixteen(width: 720),
+              )
+            : null,
+        loudness: includeLoudness
+            ? exchange.PlatformLoudnessSpec.preset('youtube')
+            : null,
+        subtitle: includeSubtitle
+            ? exchange.SubtitleSpec(
+                path: '/tmp/studio_p9_ai_render_e2e/bilingual.srt',
+                format: exchange.SubtitleFormat.srt,
+                mode: exchange.SubtitleMuxMode.hardBurn,
+              )
+            : null,
+        voiceReplace: voice.isEmpty
+            ? null
+            : exchange.VoiceReplaceSpec(denoisedAudioPath: voice),
+      );
+      final compiled = const exchange.AiPipelineRenderCompiler().compile(spec);
+      aiPipelineCompileResult = compiled;
+      aiPipelineCompileNote =
+          'AI 全链路导出编译：filter_complex=${compiled.filterComplex} · '
+          'args=${compiled.args.length} · maps=${compiled.mappedStreams.join(",")}';
+      final d = Map<String, dynamic>.from(data);
+      d['aiPipelineCompile'] = {
+        'filterComplex': compiled.filterComplex,
+        'argCount': compiled.args.length,
+        'mappedStreams': compiled.mappedStreams,
+        'metadata': compiled.metadata,
+      };
+      session.commitProfessional(d, message: '已生成 AI 全链路导出编译预览');
+      status(aiPipelineCompileNote!);
+    } on exchange.AiPipelineRenderException catch (e) {
+      aiPipelineCompileResult = null;
+      aiPipelineCompileNote = 'AI 导出编译失败：${e.code} ${e.detail ?? ""}';
+      status(aiPipelineCompileNote!);
+    }
+  }
+
+  void refreshCrossDeviceHandoffStatus({bool? simulatePeer}) {
+    if (simulatePeer != null) handoffSimulatePeer = simulatePeer;
+    final now = DateTime.utc(2026, 12, 3, 10, 0, 0);
+    final coordinator = runtime.CrossDeviceHandoffCoordinator(
+      defaultLeaseTtlMs: 60 * 1000,
+    );
+    if (handoffSimulatePeer) {
+      coordinator.registerPeer(
+        capability: const runtime.HandoffPeerCapability(
+          peerId: 'peer.linux.demo',
+          platform: runtime.StudioPlatform.linux,
+          availableMemoryMb: 8192,
+          supportedJobs: {
+            runtime.HandoffJobKind.asr,
+            runtime.HandoffJobKind.renderExport,
+            runtime.HandoffJobKind.translation,
+          },
+        ),
+        now: now,
+      );
+    }
+    final started = coordinator.startJob(
+      jobId: 'workbench-demo-render',
+      sessionId: 'session-demo',
+      jobKind: runtime.HandoffJobKind.renderExport,
+      totalStages: 1,
+      chunks: [
+        runtime.HandoffChunkSnapshot(
+          chunkId: 'chunk-0',
+          index: 0,
+          stage: 1,
+        ),
+      ],
+      now: now,
+    );
+    final job = started.job;
+    final code = started.code;
+    final pending = job?.status == runtime.HandoffJobStatus.handoffPending;
+    final wire = code.wireCode;
+    handoffNote =
+        '跨端断点接力：status=${job?.status.name ?? "none"} · owner=${job?.ownerPeerId ?? "-"} · '
+        'progress=${((job?.progress ?? 0) * 100).round()}% · code=$wire · '
+        '${pending ? "诚实挂起并保留检查点" : "已分配/可接管"} · ${started.reasonZh}';
+    status(handoffNote!);
   }
 
   void setLoudnessPreset(String id) {

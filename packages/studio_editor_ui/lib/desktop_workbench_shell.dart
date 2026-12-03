@@ -9,6 +9,8 @@ import 'professional_workbench_controller.dart';
 import 'package:studio_media_cache/studio_media_cache.dart';
 import 'package:studio_motion_fx/studio_motion_fx.dart' as motion;
 import 'package:studio_audio_dsp/studio_audio_dsp.dart' as audio;
+import 'package:studio_nle_ops/studio_nle_ops.dart' as nle;
+import 'package:studio_document/studio_document.dart' as doc;
 
 import 'pro_timeline_editor.dart';
 import 'professional_workbench_panels.dart';
@@ -50,6 +52,8 @@ class DesktopWorkbenchShell extends StatelessWidget {
     this.visionTracker,
     this.portraitMatter,
     this.voiceEnhancer,
+    this.sceneCutDetector,
+    this.captionTranslator,
     this.renderOutputDirectory,
     this.renderPayloadExists,
     this.waveformCache,
@@ -75,6 +79,8 @@ class DesktopWorkbenchShell extends StatelessWidget {
   final motion.LocalVisionTracker? visionTracker;
   final motion.LocalPortraitMatter? portraitMatter;
   final audio.LocalVoiceEnhancer? voiceEnhancer;
+  final nle.LocalSceneCutDetector? sceneCutDetector;
+  final doc.LocalCaptionTranslator? captionTranslator;
   final String? renderOutputDirectory;
   final exchange.RenderPayloadExists? renderPayloadExists;
   final WaveformPeakCachePort? waveformCache;
@@ -98,6 +104,12 @@ class DesktopWorkbenchShell extends StatelessWidget {
     }
     if (voiceEnhancer != null) {
       session.professional.voiceEnhancer = voiceEnhancer!;
+    }
+    if (sceneCutDetector != null) {
+      session.professional.sceneCutDetector = sceneCutDetector!;
+    }
+    if (captionTranslator != null) {
+      session.professional.captionTranslator = captionTranslator!;
     }
     session.professional.renderOutputDirectory = renderOutputDirectory;
     session.professional.renderPayloadExists = renderPayloadExists;

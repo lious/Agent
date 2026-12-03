@@ -518,3 +518,57 @@ List<Widget> phase8CaptionAiWidgets(ProfessionalWorkbenchController c) => [
   if (c.captionAiNote != null)
     Text(c.captionAiNote!, key: const Key('p8-caption-ai-note')),
 ];
+
+
+List<Widget> phase9SceneCutWidgets(ProfessionalWorkbenchController c) => [
+  const Divider(),
+  const Text('Phase 9 · 镜头切点自动切分', key: Key('p9-scene-cut-title')),
+  const Text('本地 HSV 帧差切点 + 时间轴切分计划；Web 端诚实不可用。'),
+  OutlinedButton(
+    key: const Key('p9-scene-cut-run'),
+    onPressed: () {
+      c.runLocalSceneCutDetect();
+    },
+    child: const Text('一键镜头切点检测 / 切分预览'),
+  ),
+  Text(
+    key: const Key('p9-scene-cut-note'),
+    c.sceneCutDetector.isAvailable
+        ? (c.sceneCutNote ?? c.sceneCutDetector.availabilityNote)
+        : c.sceneCutDetector.availabilityNote,
+  ),
+];
+
+List<Widget> phase9CaptionTranslateWidgets(ProfessionalWorkbenchController c) => [
+  const Divider(),
+  const Text('Phase 9 · 本地离线字幕翻译（en→zh）', key: Key('p9-caption-translate-title')),
+  const Text('Argos Translate；保护已手改字幕并汇报跳过计数；Web 端诚实不可用。'),
+  OutlinedButton(
+    key: const Key('p9-caption-translate-run'),
+    onPressed: () {
+      c.runLocalCaptionTranslate();
+    },
+    child: const Text('一键本地离线翻译'),
+  ),
+  Text(
+    key: const Key('p9-caption-translate-note'),
+    c.captionTranslator.isAvailable
+        ? (c.captionTranslateNote ?? c.captionTranslator.capabilityNote)
+        : c.captionTranslator.capabilityNote,
+  ),
+];
+
+List<Widget> phase9AiPipelineCompileWidgets(ProfessionalWorkbenchController c) => [
+  const Divider(),
+  const Text('Phase 9 · AI 全链路导出编译预览', key: Key('p9-ai-pipeline-title')),
+  const Text('AiPipelineRenderCompiler 确定性 FFmpeg 参数摘要；不声称已完成真实导出。'),
+  OutlinedButton(
+    key: const Key('p9-ai-pipeline-compile'),
+    onPressed: () {
+      c.compileAiPipelinePreview(includeSubtitle: false);
+    },
+    child: const Text('编译 AI 全链路导出预览'),
+  ),
+  if (c.aiPipelineCompileNote != null)
+    Text(c.aiPipelineCompileNote!, key: const Key('p9-ai-pipeline-note')),
+];

@@ -38,6 +38,9 @@
     },
     "studio_audio_dsp": {
       "path": "../../packages/studio_audio_dsp"
+    },
+    "studio_nle_ops": {
+      "path": "../../packages/studio_nle_ops"
     }
   },
   "dev_dependencies": {

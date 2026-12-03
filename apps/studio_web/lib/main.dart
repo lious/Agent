@@ -1,6 +1,7 @@
 import 'package:studio_media_cache/studio_media_cache.dart';
 import 'package:studio_motion_fx/studio_motion_fx.dart';
 import 'package:studio_audio_dsp/studio_audio_dsp.dart';
+import 'package:studio_nle_ops/studio_nle_ops.dart';
 import 'creation_drafts_web_storage.dart';
 
 import 'package:studio_editor_ui/project_inspector.dart';
@@ -54,6 +55,8 @@ void main() => runApp(
     voiceEnhancer: const UnavailableLocalVoiceEnhancer(),
     proxyTranscoder: const UnavailableProxyTranscoder(),
     preRenderExecutor: const UnavailablePreRenderExecutor(),
+    sceneCutDetector: const UnavailableLocalSceneCutDetector(),
+    captionTranslator: const UnavailableLocalCaptionTranslator(),
   ),
 );
 

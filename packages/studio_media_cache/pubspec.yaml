@@ -14,5 +14,7 @@ dependencies:
     path: ../studio_motion_fx
   studio_audio_dsp:
     path: ../studio_audio_dsp
+  studio_nle_ops:
+    path: ../studio_nle_ops
 dev_dependencies:
   test: ^1.25.0
