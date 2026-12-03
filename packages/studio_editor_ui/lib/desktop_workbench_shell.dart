@@ -201,7 +201,9 @@ class _TopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final compact = MediaQuery.sizeOf(context).width < 600;
+    final width = MediaQuery.sizeOf(context).width;
+    final compact = width < 600;
+    final tight = width < 1100;
     final modifier = profile.primaryModifierLabel;
     final title = drafts.openDraft?.title ?? '未命名工程';
     return Material(
@@ -219,97 +221,140 @@ class _TopBar extends StatelessWidget {
             Expanded(
               child: _TitleField(drafts: drafts, title: title),
             ),
-
-            if (!compact)
-              IconButton(
-                key: const Key('pro-interchange'),
-                tooltip: '工程互通',
-                icon: const Icon(Icons.swap_horiz),
-                onPressed: () =>
-                    showProfessionalInterchange(context, session.professional),
+            Flexible(
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (!compact)
+                        IconButton(
+                          key: const Key('pro-interchange'),
+                          tooltip: '工程互通',
+                          icon: const Icon(Icons.swap_horiz),
+                          onPressed: () => showProfessionalInterchange(
+                            context,
+                            session.professional,
+                          ),
+                        ),
+                      if (!compact)
+                        IconButton(
+                          key: const Key('pro-render-queue'),
+                          tooltip: '渲染队列',
+                          icon: const Icon(Icons.queue),
+                          onPressed: () => showProfessionalQueue(
+                            context,
+                            session.professional,
+                          ),
+                        ),
+                      if (!compact)
+                        IconButton(
+                          key: const Key('p6-review-open'),
+                          tooltip: '审片与快照',
+                          icon: const Icon(Icons.rate_review_outlined),
+                          onPressed: () => showPhase6ReviewDialog(
+                            context,
+                            session.professional,
+                          ),
+                        ),
+                      _iconAction(
+                        key: 'workbench-undo',
+                        icon: Icons.undo,
+                        tooltip: profile.showShortcutBadges
+                            ? '撤销 $modifier+Z'
+                            : '撤销',
+                        onPressed: session.canUndo ? session.undo : null,
+                      ),
+                      _iconAction(
+                        key: 'workbench-redo',
+                        icon: Icons.redo,
+                        tooltip: profile.showShortcutBadges
+                            ? '重做 $modifier+Shift+Z'
+                            : '重做',
+                        onPressed: session.canRedo ? session.redo : null,
+                      ),
+                      if (!tight)
+                        Text(
+                          '${(session.zoom * 100).round()}%',
+                          key: const Key('workbench-zoom-label'),
+                        ),
+                      EditingBayActionButton(
+                        key: const Key('workbench-export'),
+                        label: tight
+                            ? '导出'
+                            : (profile.showShortcutBadges
+                                  ? '导出 $modifier+E'
+                                  : '导出'),
+                        onPressed: () =>
+                            session.handleShortcut(DesktopShortcutId.export),
+                      ),
+                      if (compact)
+                        PopupMenuButton<String>(
+                          key: const Key('pro-compact-menu'),
+                          tooltip: '更多专业工具',
+                          itemBuilder: (_) => const [
+                            PopupMenuItem(
+                              value: 'interchange',
+                              child: Text('工程互通'),
+                            ),
+                            PopupMenuItem(value: 'queue', child: Text('渲染队列')),
+                            PopupMenuItem(
+                              value: 'review',
+                              child: Text('审片与快照'),
+                            ),
+                            PopupMenuItem(
+                              value: 'shortcuts',
+                              child: Text('快捷键速查'),
+                            ),
+                          ],
+                          onSelected: (value) {
+                            switch (value) {
+                              case 'interchange':
+                                showProfessionalInterchange(
+                                  context,
+                                  session.professional,
+                                );
+                              case 'queue':
+                                showProfessionalQueue(
+                                  context,
+                                  session.professional,
+                                );
+                              case 'review':
+                                showPhase6ReviewDialog(
+                                  context,
+                                  session.professional,
+                                );
+                              case 'shortcuts':
+                                session.handleShortcut(
+                                  DesktopShortcutId.toggleCheatsheet,
+                                );
+                            }
+                          },
+                        )
+                      else
+                        IconButton(
+                          key: const Key('workbench-cheatsheet-toggle'),
+                          tooltip: '快捷键速查',
+                          onPressed: () => session.handleShortcut(
+                            DesktopShortcutId.toggleCheatsheet,
+                          ),
+                          icon: const Icon(Icons.help_outline),
+                        ),
+                      PreferProxyPreviewSwitch(session: session),
+                      const SizedBox(width: 8),
+                      IconButton(
+                        key: const Key('workbench-settings'),
+                        tooltip: '设置与能力',
+                        onPressed: onOpenSettings,
+                        icon: const Icon(Icons.settings_outlined),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-            if (!compact)
-              IconButton(
-                key: const Key('pro-render-queue'),
-                tooltip: '渲染队列',
-                icon: const Icon(Icons.queue),
-                onPressed: () =>
-                    showProfessionalQueue(context, session.professional),
-              ),
-            if (!compact)
-              IconButton(
-                key: const Key('p6-review-open'),
-                tooltip: '审片与快照',
-                icon: const Icon(Icons.rate_review_outlined),
-                onPressed: () =>
-                    showPhase6ReviewDialog(context, session.professional),
-              ),
-            _iconAction(
-              key: 'workbench-undo',
-              icon: Icons.undo,
-              tooltip: profile.showShortcutBadges ? '撤销 $modifier+Z' : '撤销',
-              onPressed: session.canUndo ? session.undo : null,
-            ),
-            _iconAction(
-              key: 'workbench-redo',
-              icon: Icons.redo,
-              tooltip: profile.showShortcutBadges
-                  ? '重做 $modifier+Shift+Z'
-                  : '重做',
-              onPressed: session.canRedo ? session.redo : null,
-            ),
-            Text(
-              '${(session.zoom * 100).round()}%',
-              key: const Key('workbench-zoom-label'),
-            ),
-            EditingBayActionButton(
-              key: const Key('workbench-export'),
-              label: profile.showShortcutBadges ? '导出 $modifier+E' : '导出',
-              onPressed: () => session.handleShortcut(DesktopShortcutId.export),
-            ),
-            if (compact)
-              PopupMenuButton<String>(
-                key: const Key('pro-compact-menu'),
-                tooltip: '更多专业工具',
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'interchange', child: Text('工程互通')),
-                  PopupMenuItem(value: 'queue', child: Text('渲染队列')),
-                  PopupMenuItem(value: 'review', child: Text('审片与快照')),
-                  PopupMenuItem(value: 'shortcuts', child: Text('快捷键速查')),
-                ],
-                onSelected: (value) {
-                  switch (value) {
-                    case 'interchange':
-                      showProfessionalInterchange(
-                        context,
-                        session.professional,
-                      );
-                    case 'queue':
-                      showProfessionalQueue(context, session.professional);
-                    case 'review':
-                      showPhase6ReviewDialog(context, session.professional);
-                    case 'shortcuts':
-                      session.handleShortcut(
-                        DesktopShortcutId.toggleCheatsheet,
-                      );
-                  }
-                },
-              )
-            else
-              IconButton(
-                key: const Key('workbench-cheatsheet-toggle'),
-                tooltip: '快捷键速查',
-                onPressed: () =>
-                    session.handleShortcut(DesktopShortcutId.toggleCheatsheet),
-                icon: const Icon(Icons.help_outline),
-              ),
-            PreferProxyPreviewSwitch(session: session),
-            const SizedBox(width: 8),
-            IconButton(
-              key: const Key('workbench-settings'),
-              tooltip: '设置与能力',
-              onPressed: onOpenSettings,
-              icon: const Icon(Icons.settings_outlined),
             ),
           ],
         ),

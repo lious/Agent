@@ -102,14 +102,25 @@ class ProfessionalInspector extends StatelessWidget {
             key: const Key('pro-selected-clip'),
           ),
           ...switch (tab) {
-            '动效' => [..._motion(c), ...phase6ReframeWidgets(c), ...phase8MattingWidgets(c), ...phase9SceneCutWidgets(c)],
-            '调色' => _color(c),
-            '混音' => [..._mixer(c), ...phase6LoudnessWidgets(c), ...phase8VoiceEnhanceWidgets(c), ...phase10BeatSyncWidgets(c)],
+            '动效' => [
+              ..._motion(c),
+              ...phase6ReframeWidgets(c),
+              ...phase8MattingWidgets(c),
+              ...phase9SceneCutWidgets(c),
+            ],
+            '调色' => [..._color(c), ...phase11ColorMatchWidgets(c)],
+            '混音' => [
+              ..._mixer(c),
+              ...phase6LoudnessWidgets(c),
+              ...phase8VoiceEnhanceWidgets(c),
+              ...phase10BeatSyncWidgets(c),
+            ],
             '动态字幕' => [
               ..._caption(context, c),
               ...phase6SilenceAndTextWidgets(c),
               ...phase8CaptionAiWidgets(c),
               ...phase9CaptionTranslateWidgets(c),
+              ...phase11CaptionQaWidgets(c),
             ],
             '品牌' => phase6BrandWidgets(c),
             _ => const <Widget>[],
@@ -640,6 +651,7 @@ Future<void> showProfessionalQueue(
                   ...phase9AiPipelineCompileWidgets(c),
                   ...phase10DeliveryMatrixWidgets(c),
                   ...phase10ProjectArchiveWidgets(c),
+                  ...phase11HardwareCodecWidgets(c),
                   const SizedBox(height: 8),
                   Wrap(
                     children: [

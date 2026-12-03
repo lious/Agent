@@ -7,9 +7,12 @@ import 'package:studio_editor_ui/workbench_session.dart';
 
 /// Compact strip between the preview stage and timeline dock.
 ///
-/// Shows target FPS, discrete J-K-L rates (-2x/-1x/pause/1x/2x), playback
-/// source (proxy vs master), prerender hit rate, and background scheduler
-/// status. All interactive controls carry Semantics labels.
+/// Shows target FPS chips, adaptive preview quality, frame-budget / drop
+/// state, prefetch count, discrete J-K-L rates (-2x/-1x/pause/1x/2x),
+/// playback source (proxy vs master), prerender hit rate, and background
+/// scheduler status. The strip stays a single row and scrolls horizontally
+/// on narrow shells so the timeline dock does not grow vertically. All
+/// interactive controls carry Semantics labels.
 class PlaybackPerfHudStrip extends StatelessWidget {
   const PlaybackPerfHudStrip({super.key, required this.session});
 
@@ -48,70 +51,107 @@ class PlaybackPerfHudStrip extends StatelessWidget {
         container: true,
         label:
             '回放性能条：目标 ${session.previewTargetFps} FPS，'
+            '画质 ${session.playbackPreviewQuality.wireName}，'
+            '前瞻 ${session.playbackPrefetchCount}，'
             '变速 ${session.shuttleRateHudLabel}，'
             '回放源 $sourceLabel，'
             '预渲染命中 $hitPct%，'
-            '后台调度 $schedulerShort',
+            '后台调度 $schedulerShort'
+            '${session.playbackBudgetNote == null ? "" : "，${session.playbackBudgetNote}"}',
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          child: Row(
-            children: [
-              Icon(Icons.speed, size: 18, color: Colors.teal.shade700),
-              const SizedBox(width: 6),
-              Text(
-                key: const Key('playback-perf-hud-fps'),
-                '目标 ${session.previewTargetFps} FPS',
-                style: theme.textTheme.bodySmall,
-              ),
-              const SizedBox(width: 12),
-              Text('J-K-L', style: theme.textTheme.labelSmall),
-              const SizedBox(width: 6),
-              for (final rate in DesktopWorkbenchSession.kShuttleHudRates)
-                Padding(
-                  padding: const EdgeInsets.only(right: 4),
-                  child: Semantics(
-                    button: true,
-                    label: '切换变速为 ${_rateSpokenLabel(rate)}',
-                    selected: session.shuttleRate == rate,
-                    child: FilterChip(
-                      key: Key('playback-perf-hud-rate-$rate'),
-                      label: Text(_rateChipLabel(rate)),
-                      selected: session.shuttleRate == rate,
-                      onSelected: (_) => session.setShuttleRateHud(rate),
-                      visualDensity: VisualDensity.compact,
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                Icon(Icons.speed, size: 18, color: Colors.teal.shade700),
+                const SizedBox(width: 6),
+                Text(
+                  key: const Key('playback-perf-hud-fps'),
+                  '目标 ${session.previewTargetFps} FPS',
+                  style: theme.textTheme.bodySmall,
+                ),
+                for (final fps
+                    in DesktopWorkbenchSession.kPreviewTargetFpsChoices)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 4),
+                    child: Semantics(
+                      button: true,
+                      label: '切换目标帧率为 $fps FPS',
+                      selected: session.previewTargetFps == fps,
+                      child: FilterChip(
+                        key: Key('playback-perf-hud-fps-$fps'),
+                        label: Text('$fps'),
+                        selected: session.previewTargetFps == fps,
+                        onSelected: (_) => session.setPreviewTargetFps(fps),
+                        visualDensity: VisualDensity.compact,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
                     ),
                   ),
+                const SizedBox(width: 8),
+                Text(
+                  key: const Key('playback-perf-hud-quality'),
+                  '画质 ${session.playbackPreviewQuality.wireName}',
+                  style: theme.textTheme.bodySmall,
                 ),
-              Text(
-                key: const Key('playback-perf-hud-rate-status'),
-                '当前：${session.shuttleRateHudLabel}',
-                style: theme.textTheme.bodySmall,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                key: const Key('playback-perf-hud-source'),
-                '回放源：$sourceLabel',
-                style: theme.textTheme.bodySmall,
-              ),
-              const SizedBox(width: 12),
-              Text(
-                key: const Key('playback-perf-hud-prerender'),
-                '预渲染：绿 ${session.preRenderValidCount}/$totalSeg（$hitPct%）',
-                style: TextStyle(color: Colors.green.shade700, fontSize: 12),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
+                const SizedBox(width: 8),
+                Text(
+                  key: const Key('playback-perf-hud-budget'),
+                  '掉帧 ${session.playbackDroppedStreak}'
+                  '${session.playbackShouldSkip ? " 跳帧" : " 稳"}',
+                  style: theme.textTheme.bodySmall,
+                ),
+                Text(
+                  key: const Key('playback-perf-hud-prefetch'),
+                  '前瞻 ${session.playbackPrefetchCount}',
+                  style: theme.textTheme.bodySmall,
+                ),
+                const SizedBox(width: 12),
+                Text('J-K-L', style: theme.textTheme.labelSmall),
+                const SizedBox(width: 6),
+                for (final rate in DesktopWorkbenchSession.kShuttleHudRates)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 4),
+                    child: Semantics(
+                      button: true,
+                      label: '切换变速为 ${_rateSpokenLabel(rate)}',
+                      selected: session.shuttleRate == rate,
+                      child: FilterChip(
+                        key: Key('playback-perf-hud-rate-$rate'),
+                        label: Text(_rateChipLabel(rate)),
+                        selected: session.shuttleRate == rate,
+                        onSelected: (_) => session.setShuttleRateHud(rate),
+                        visualDensity: VisualDensity.compact,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                    ),
+                  ),
+                Text(
+                  key: const Key('playback-perf-hud-rate-status'),
+                  '当前：${session.shuttleRateHudLabel}',
+                  style: theme.textTheme.bodySmall,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  key: const Key('playback-perf-hud-source'),
+                  '回放源：$sourceLabel',
+                  style: theme.textTheme.bodySmall,
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  key: const Key('playback-perf-hud-prerender'),
+                  '预渲染：绿 ${session.preRenderValidCount}/$totalSeg（$hitPct%）',
+                  style: TextStyle(color: Colors.green.shade700, fontSize: 12),
+                ),
+                Text(
                   key: const Key('playback-perf-hud-scheduler'),
                   '调度：$schedulerShort'
                   '${session.backgroundSchedulerPendingCount > 0 ? " · 待跑 ${session.backgroundSchedulerPendingCount}" : ""}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodySmall,
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

@@ -210,6 +210,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       ),
     ];
     _tracks = const [WorkbenchTrack(id: 'V1'), WorkbenchTrack(id: 'A1')];
+    refreshPlaybackBudget(notify: false);
   }
 
   Map<String, dynamic> _professional = {};
@@ -255,7 +256,8 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   final ProxyPlaybackSwitchController proxyPlaybackSwitch =
       ProxyPlaybackSwitchController(preferProxyForEdit: true);
   ProxyTranscoderPort proxyTranscoder = const UnavailableProxyTranscoder();
-  PreRenderExecutorPort preRenderExecutor = const UnavailablePreRenderExecutor();
+  PreRenderExecutorPort preRenderExecutor =
+      const UnavailablePreRenderExecutor();
   HighResProxyPlan? lastHighResProxyPlan;
   String? highResProxyPath;
   bool highResProxyReady = false;
@@ -396,10 +398,12 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       ),
     );
     final snap = backgroundScheduler.snapshot();
-    backgroundSchedulerPendingCount = snap.countOf(BackgroundMediaJobStatus.queued) +
+    backgroundSchedulerPendingCount =
+        snap.countOf(BackgroundMediaJobStatus.queued) +
         snap.countOf(BackgroundMediaJobStatus.paused);
-    backgroundSchedulerRunningCount =
-        snap.countOf(BackgroundMediaJobStatus.running);
+    backgroundSchedulerRunningCount = snap.countOf(
+      BackgroundMediaJobStatus.running,
+    );
     final mode = backgroundSchedulerSimPlaying ? '播放中' : '空闲';
     backgroundSchedulerNote =
         '后台空闲调度：$mode · paused=${decision.isPaused} · '
@@ -603,9 +607,11 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
           .where((s) => s.status == TimelinePreRenderStatus.valid)
           .length;
       preRenderStaleCount = next
-          .where((s) =>
-              s.status == TimelinePreRenderStatus.stale ||
-              s.status == TimelinePreRenderStatus.failed)
+          .where(
+            (s) =>
+                s.status == TimelinePreRenderStatus.stale ||
+                s.status == TimelinePreRenderStatus.failed,
+          )
           .length;
       proxyPrerenderNote =
           '智能预渲染完成：绿 $preRenderValidCount · 红 $preRenderStaleCount';
@@ -616,7 +622,6 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       notifyListeners();
     }
   }
-
 
   int playheadUs = 0;
   List<int> markers = [];
@@ -659,6 +664,26 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   /// Target preview FPS for the playback performance HUD (≈ frameDurationUs).
   int previewTargetFps = 30;
 
+  /// Phase 11.02 — frame budget + multitrack prefetch (Web-safe).
+  final PlaybackFrameBudgetEngine playbackBudgetEngine =
+      PlaybackFrameBudgetEngine();
+  final MultiTrackFramePrefetcher playbackPrefetcher =
+      MultiTrackFramePrefetcher();
+  AdaptivePreviewQuality playbackPreviewQuality = AdaptivePreviewQuality.full;
+  int playbackPrefetchCount = 0;
+  int playbackDroppedStreak = 0;
+  bool playbackShouldSkip = false;
+  String? playbackBudgetNote;
+
+  static const List<int> kPreviewTargetFpsChoices = [24, 25, 30, 60];
+
+  void setPreviewTargetFps(int fps) {
+    if (!kPreviewTargetFpsChoices.contains(fps)) return;
+    previewTargetFps = fps;
+    playbackBudgetEngine.setTargetFramesPerSecond(fps);
+    refreshPlaybackBudget();
+  }
+
   void setShuttleRateHud(int rate) {
     var next = rate;
     if (!kShuttleHudRates.contains(next)) {
@@ -668,7 +693,75 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     }
     shuttleRate = next;
     isPlaying = next != 0;
-    notifyListeners();
+    refreshPlaybackBudget();
+  }
+
+  /// Re-run the budget engine and prefetcher from the current shuttle / FPS.
+  ///
+  /// High J-K-L rates inject over-budget dropped-frame samples so quality
+  /// steps down; pause / 1x inject in-budget samples after a reset.
+  void refreshPlaybackBudget({bool notify = true}) {
+    playbackBudgetEngine.setTargetFramesPerSecond(previewTargetFps);
+    playbackBudgetEngine.reset();
+    final rate = shuttleRate.toDouble();
+    final stressed = shuttleRate.abs() >= 2;
+    final frameTimeMs = stressed ? 80.0 : 8.0;
+    final sampleCount = stressed ? 4 : 3;
+    PlaybackFrameDecision? last;
+    for (var i = 0; i < sampleCount; i++) {
+      last = playbackBudgetEngine.recordFrame(
+        PlaybackFrameSample(
+          frameIndex: i,
+          frameTimeMs: frameTimeMs,
+          dropped: stressed,
+          activeOverlayTracks: stressed ? 5 : 1,
+          hasPrerenderCache: preRenderValidCount > 0,
+          hasProxySource: highResProxyReady,
+          playbackRate: rate,
+        ),
+      );
+    }
+    playbackPreviewQuality = playbackBudgetEngine.quality;
+    playbackDroppedStreak = playbackBudgetEngine
+        .snapshot()
+        .consecutiveDroppedFrames;
+    playbackShouldSkip = last?.shouldDropFrame ?? false;
+    final playheadFrame = (playheadUs / frameDurationUs).round().clamp(
+      0,
+      1 << 20,
+    );
+    final quality = playbackPreviewQuality;
+    final plan = playbackPrefetcher.plan(
+      playheadFrame: playheadFrame,
+      playbackRate: rate,
+      tracks: [
+        PrefetchTrackSpec(
+          trackId: 'V1',
+          startFrame: 0,
+          endFrame: 300,
+          bytesPerFullQualityFrame: 2 * 1024 * 1024,
+          quality: quality,
+          hasPrerenderCache: preRenderValidCount > 0,
+          hasProxySource: highResProxyReady,
+        ),
+        PrefetchTrackSpec(
+          trackId: 'A1',
+          kind: PrefetchTrackKind.audio,
+          startFrame: 0,
+          endFrame: 300,
+          bytesPerFullQualityFrame: 8 * 1024,
+          quality: quality,
+        ),
+      ],
+      memoryBudgetBytes: 64 * 1024 * 1024,
+      qualityOverride: quality,
+    );
+    playbackPrefetchCount = plan.entries.length;
+    final skip = playbackShouldSkip ? '建议跳帧' : '无需跳帧';
+    playbackBudgetNote =
+        '画质=${quality.wireName} · 掉帧连击=$playbackDroppedStreak · '
+        '$skip · 前瞻=${plan.entries.length}';
+    if (notify) notifyListeners();
   }
 
   String get shuttleRateHudLabel {
@@ -682,6 +775,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     if (total <= 0) return 0;
     return preRenderValidCount / total;
   }
+
   double zoom = 1;
   double scrollOffset = 0;
   double leftFraction = defaultLeftFraction;

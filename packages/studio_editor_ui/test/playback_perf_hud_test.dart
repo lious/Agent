@@ -58,13 +58,25 @@ void main() {
     expect(find.textContaining('原始母版'), findsWidgets);
 
     await click(t, 'smart-prerender-seed-demo');
-    expect(find.byKey(const Key('playback-perf-hud-prerender')), findsOneWidget);
+    expect(
+      find.byKey(const Key('playback-perf-hud-prerender')),
+      findsOneWidget,
+    );
     expect(find.textContaining('绿 1/2'), findsOneWidget);
+
+    expect(find.byKey(const Key('playback-perf-hud-quality')), findsOneWidget);
+    expect(find.byKey(const Key('playback-perf-hud-prefetch')), findsOneWidget);
+    expect(s.playbackPreviewQuality, AdaptivePreviewQuality.full);
 
     await click(t, 'playback-perf-hud-rate-2');
     expect(s.shuttleRate, 2);
     expect(s.isPlaying, isTrue);
     expect(s.shuttleRateHudLabel, '2x');
+    expect(s.playbackPreviewQuality, isNot(AdaptivePreviewQuality.full));
+    expect(s.playbackPrefetchCount, greaterThan(0));
+
+    await click(t, 'playback-perf-hud-fps-24');
+    expect(s.previewTargetFps, 24);
 
     await click(t, 'playback-perf-hud-rate--2');
     expect(s.shuttleRate, -2);
@@ -74,11 +86,18 @@ void main() {
     expect(s.shuttleRate, 0);
     expect(s.isPlaying, isFalse);
     expect(s.shuttleRateHudLabel, '暂停');
-    expect(find.byKey(const Key('playback-perf-hud-rate-status')), findsOneWidget);
+    expect(s.playbackPreviewQuality, AdaptivePreviewQuality.full);
+    expect(
+      find.byKey(const Key('playback-perf-hud-rate-status')),
+      findsOneWidget,
+    );
     expect(find.textContaining('当前：暂停'), findsOneWidget);
 
     await click(t, 'p10-bg-scheduler-seed');
-    expect(find.byKey(const Key('playback-perf-hud-scheduler')), findsOneWidget);
+    expect(
+      find.byKey(const Key('playback-perf-hud-scheduler')),
+      findsOneWidget,
+    );
     expect(find.textContaining('调度：'), findsWidgets);
   });
 }

@@ -132,49 +132,58 @@ class _WorkbenchPrefabMediaPaneState extends State<WorkbenchPrefabMediaPane> {
     return Material(
       key: const Key('workbench-prefab-media-pane'),
       color: Theme.of(context).colorScheme.surface,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-            child: Text(
-              '素材库',
-              key: const Key('workbench-media-library-title'),
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-          ),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
-            child: Row(
-              children: [
-                for (final lane in lanes)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 4),
-                    child: ChoiceChip(
-                      key: Key(lane.$3),
-                      label: Text(lane.$2),
-                      selected: _filter == lane.$1,
-                      onSelected: (_) => setState(() => _filter = lane.$1),
-                    ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final showTitle = constraints.maxHeight >= 36;
+          final showLanes = constraints.maxHeight >= 88;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (showTitle)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                  child: Text(
+                    '素材库',
+                    key: const Key('workbench-media-library-title'),
+                    style: Theme.of(context).textTheme.titleSmall,
                   ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: PrefabAssetBrowser(
-              loader: widget.loader,
-              registry: widget.registry,
-              initialFilter: _filter,
-              visibleLanes: workbenchPrefabLanes,
-              laneLabels: shellPrefabLaneLabels,
-              allLaneLabel: '全部',
-              searchHint: '搜索滤镜、贴纸、花字、转场或模板',
-              applyLabel: '应用到工程',
-              onApply: widget.onApply,
-            ),
-          ),
-        ],
+                ),
+              if (showLanes)
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+                  child: Row(
+                    children: [
+                      for (final lane in lanes)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 4),
+                          child: ChoiceChip(
+                            key: Key(lane.$3),
+                            label: Text(lane.$2),
+                            selected: _filter == lane.$1,
+                            onSelected: (_) =>
+                                setState(() => _filter = lane.$1),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              Expanded(
+                child: PrefabAssetBrowser(
+                  loader: widget.loader,
+                  registry: widget.registry,
+                  initialFilter: _filter,
+                  visibleLanes: workbenchPrefabLanes,
+                  laneLabels: shellPrefabLaneLabels,
+                  allLaneLabel: '全部',
+                  searchHint: '搜索滤镜、贴纸、花字、转场或模板',
+                  applyLabel: '应用到工程',
+                  onApply: widget.onApply,
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

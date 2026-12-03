@@ -27,7 +27,9 @@ Widget _p6SelectChip({
             color: selected ? const Color(0xFF3A4A6A) : const Color(0xFF1E2433),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: selected ? const Color(0xFF7EA2FF) : const Color(0xFF3A4155),
+              color: selected
+                  ? const Color(0xFF7EA2FF)
+                  : const Color(0xFF3A4155),
             ),
           ),
           child: Padding(
@@ -39,7 +41,6 @@ Widget _p6SelectChip({
     ),
   );
 }
-
 
 List<Widget> phase6SilenceAndTextWidgets(ProfessionalWorkbenchController c) => [
   const Divider(),
@@ -436,7 +437,6 @@ List<Widget> phase6FiltergraphQueueWidgets(
   ],
 ];
 
-
 List<Widget> phase8MattingWidgets(ProfessionalWorkbenchController c) => [
   const Divider(),
   const Text('Phase 8 · 本地人像抠像与背景替换', key: Key('p8-matting-title')),
@@ -519,7 +519,6 @@ List<Widget> phase8CaptionAiWidgets(ProfessionalWorkbenchController c) => [
     Text(c.captionAiNote!, key: const Key('p8-caption-ai-note')),
 ];
 
-
 List<Widget> phase9SceneCutWidgets(ProfessionalWorkbenchController c) => [
   const Divider(),
   const Text('Phase 9 · 镜头切点自动切分', key: Key('p9-scene-cut-title')),
@@ -539,26 +538,32 @@ List<Widget> phase9SceneCutWidgets(ProfessionalWorkbenchController c) => [
   ),
 ];
 
-List<Widget> phase9CaptionTranslateWidgets(ProfessionalWorkbenchController c) => [
-  const Divider(),
-  const Text('Phase 9 · 本地离线字幕翻译（en→zh）', key: Key('p9-caption-translate-title')),
-  const Text('Argos Translate；保护已手改字幕并汇报跳过计数；Web 端诚实不可用。'),
-  OutlinedButton(
-    key: const Key('p9-caption-translate-run'),
-    onPressed: () {
-      c.runLocalCaptionTranslate();
-    },
-    child: const Text('一键本地离线翻译'),
-  ),
-  Text(
-    key: const Key('p9-caption-translate-note'),
-    c.captionTranslator.isAvailable
-        ? (c.captionTranslateNote ?? c.captionTranslator.capabilityNote)
-        : c.captionTranslator.capabilityNote,
-  ),
-];
+List<Widget> phase9CaptionTranslateWidgets(ProfessionalWorkbenchController c) =>
+    [
+      const Divider(),
+      const Text(
+        'Phase 9 · 本地离线字幕翻译（en→zh）',
+        key: Key('p9-caption-translate-title'),
+      ),
+      const Text('Argos Translate；保护已手改字幕并汇报跳过计数；Web 端诚实不可用。'),
+      OutlinedButton(
+        key: const Key('p9-caption-translate-run'),
+        onPressed: () {
+          c.runLocalCaptionTranslate();
+        },
+        child: const Text('一键本地离线翻译'),
+      ),
+      Text(
+        key: const Key('p9-caption-translate-note'),
+        c.captionTranslator.isAvailable
+            ? (c.captionTranslateNote ?? c.captionTranslator.capabilityNote)
+            : c.captionTranslator.capabilityNote,
+      ),
+    ];
 
-List<Widget> phase9AiPipelineCompileWidgets(ProfessionalWorkbenchController c) => [
+List<Widget> phase9AiPipelineCompileWidgets(
+  ProfessionalWorkbenchController c,
+) => [
   const Divider(),
   const Text('Phase 9 · AI 全链路导出编译预览', key: Key('p9-ai-pipeline-title')),
   const Text('AiPipelineRenderCompiler 确定性 FFmpeg 参数摘要；不声称已完成真实导出。'),
@@ -598,27 +603,33 @@ List<Widget> phase10BeatSyncWidgets(ProfessionalWorkbenchController c) => [
     Text(c.beatSyncNote!, key: const Key('p10-beat-sync-note')),
 ];
 
-List<Widget> phase10DeliveryMatrixWidgets(ProfessionalWorkbenchController c) => [
-  const Divider(),
-  const Text('Phase 10 · 多平台批量分发矩阵与导出前质检',
-      key: Key('p10-delivery-matrix-title')),
-  const Text(
-      'BatchDeliveryMatrixPlanner + DeliveryPreflightChecker：YouTube 16:9 / TikTok 9:16 / Bilibili 60fps。'),
-  OutlinedButton(
-    key: const Key('p10-delivery-matrix-run'),
-    onPressed: c.runBatchDeliveryMatrixAndPreflight,
-    child: const Text('一键生成分发矩阵与质检清单'),
-  ),
-  if (c.deliveryMatrixNote != null)
-    Text(c.deliveryMatrixNote!, key: const Key('p10-delivery-matrix-note')),
-];
+List<Widget> phase10DeliveryMatrixWidgets(ProfessionalWorkbenchController c) =>
+    [
+      const Divider(),
+      const Text(
+        'Phase 10 · 多平台批量分发矩阵与导出前质检',
+        key: Key('p10-delivery-matrix-title'),
+      ),
+      const Text(
+        'BatchDeliveryMatrixPlanner + DeliveryPreflightChecker：YouTube 16:9 / TikTok 9:16 / Bilibili 60fps。',
+      ),
+      OutlinedButton(
+        key: const Key('p10-delivery-matrix-run'),
+        onPressed: c.runBatchDeliveryMatrixAndPreflight,
+        child: const Text('一键生成分发矩阵与质检清单'),
+      ),
+      if (c.deliveryMatrixNote != null)
+        Text(c.deliveryMatrixNote!, key: const Key('p10-delivery-matrix-note')),
+    ];
 
-List<Widget> phase10ProjectArchiveWidgets(ProfessionalWorkbenchController c) => [
+List<Widget> phase10ProjectArchiveWidgets(
+  ProfessionalWorkbenchController c,
+) => [
   const Divider(),
-  const Text('Phase 10 · 一键归档打包与跨机迁移校验',
-      key: Key('p10-project-archive-title')),
+  const Text('Phase 10 · 一键归档打包与跨机迁移校验', key: Key('p10-project-archive-title')),
   const Text(
-      'ProjectArchivePlanner + ProjectArchiveVerifier：完整母版 / 余量裁剪剥离代理，相对路径重映射与 SHA-256。'),
+    'ProjectArchivePlanner + ProjectArchiveVerifier：完整母版 / 余量裁剪剥离代理，相对路径重映射与 SHA-256。',
+  ),
   Wrap(
     spacing: 6,
     children: [
@@ -640,3 +651,120 @@ List<Widget> phase10ProjectArchiveWidgets(ProfessionalWorkbenchController c) => 
     Text(c.archiveNote!, key: const Key('p10-project-archive-note')),
 ];
 
+List<Widget> phase11HardwareCodecWidgets(ProfessionalWorkbenchController c) => [
+  const Divider(),
+  const Text('Phase 11 · 硬件编解码探测与自适应编码器', key: Key('p11-hw-codec-title')),
+  const Text(
+    'AdaptiveEncoderPlanner：Linux 目录演示探测，可切换偏好硬件 / 软件，查看选中编码器与中英双语回退原因。',
+  ),
+  Wrap(
+    spacing: 6,
+    children: [
+      FilterChip(
+        key: const Key('p11-hw-codec-prefer-hw'),
+        label: const Text('偏好硬件'),
+        selected: c.preferHardwareEncoder,
+        onSelected: (_) => c.setPreferHardwareEncoder(true),
+      ),
+      FilterChip(
+        key: const Key('p11-hw-codec-prefer-sw'),
+        label: const Text('偏好软件'),
+        selected: !c.preferHardwareEncoder,
+        onSelected: (_) => c.setPreferHardwareEncoder(false),
+      ),
+    ],
+  ),
+  OutlinedButton(
+    key: const Key('p11-hw-codec-plan'),
+    onPressed: c.planHardwareCodec,
+    child: const Text('生成编码器规划'),
+  ),
+  if (c.hardwareCodecNote != null)
+    Text(c.hardwareCodecNote!, key: const Key('p11-hw-codec-note')),
+];
+
+List<Widget> phase11ColorMatchWidgets(ProfessionalWorkbenchController c) => [
+  const Divider(),
+  const Text('Phase 11 · 色彩空间映射与参考镜头配色', key: Key('p11-color-cst-title')),
+  const Text(
+    'ColorSpaceTransformSpec + ShotColorMatcher：Rec.709 / sRGB / Display P3 / Rec.2020 HLG / Rec.2020 PQ / Log-to-Rec.709，带色域与 HDR 警告。',
+  ),
+  Wrap(
+    spacing: 6,
+    children: [
+      for (final id in const [
+        'rec709',
+        'srgb',
+        'displayP3',
+        'rec2020Hlg',
+        'rec2020Pq',
+        'logToRec709',
+      ])
+        FilterChip(
+          key: Key('p11-color-cst-$id'),
+          label: Text(id),
+          selected: c.colorTransformId == id,
+          onSelected: (_) => c.setColorTransformId(id),
+        ),
+    ],
+  ),
+  if (c.colorTransformNote != null)
+    Text(c.colorTransformNote!, key: const Key('p11-color-cst-note')),
+  const Text('参考镜头匹配强度'),
+  Wrap(
+    spacing: 6,
+    children: [
+      for (final entry in const [('0', 0.0), ('50', 0.5), ('100', 1.0)])
+        FilterChip(
+          key: Key('p11-color-match-strength-${entry.$1}'),
+          label: Text('${entry.$1}%'),
+          selected: (c.colorMatchStrength - entry.$2).abs() < 0.001,
+          onSelected: (_) => c.setColorMatchStrength(entry.$2),
+        ),
+    ],
+  ),
+  OutlinedButton(
+    key: const Key('p11-color-match-run'),
+    onPressed: c.runShotColorMatch,
+    child: const Text('生成参考镜头配色预览'),
+  ),
+  if (c.colorMatchNote != null)
+    Text(c.colorMatchNote!, key: const Key('p11-color-match-note')),
+];
+
+List<Widget> phase11CaptionQaWidgets(ProfessionalWorkbenchController c) => [
+  const Divider(),
+  const Text('Phase 11 · 字幕行业合规质检与非破坏性自动修复', key: Key('p11-caption-qa-title')),
+  const Text(
+    'CaptionQaEngine + CaptionAutoFixer：Netflix / YouTube / 短视频竖屏规范，跳过已手改 userEdited 段落。',
+  ),
+  Wrap(
+    spacing: 6,
+    children: [
+      for (final id in const ['netflix', 'youtube', 'shortVideoVertical'])
+        FilterChip(
+          key: Key('p11-caption-qa-preset-$id'),
+          label: Text(id),
+          selected: c.captionQaPresetId == id,
+          onSelected: (_) => c.setCaptionQaPresetId(id),
+        ),
+    ],
+  ),
+  Wrap(
+    spacing: 6,
+    children: [
+      OutlinedButton(
+        key: const Key('p11-caption-qa-inspect'),
+        onPressed: c.runCaptionQaInspect,
+        child: const Text('运行字幕质检'),
+      ),
+      OutlinedButton(
+        key: const Key('p11-caption-qa-autofix'),
+        onPressed: c.runCaptionAutoFix,
+        child: const Text('一键非破坏性修复'),
+      ),
+    ],
+  ),
+  if (c.captionQaNote != null)
+    Text(c.captionQaNote!, key: const Key('p11-caption-qa-note')),
+];

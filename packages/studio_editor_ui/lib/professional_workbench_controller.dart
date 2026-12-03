@@ -104,6 +104,20 @@ final class ProfessionalWorkbenchController {
   String? archiveNote;
   exchange.ProjectArchiveManifest? archiveManifest;
   exchange.ProjectArchiveVerification? archiveVerification;
+  // Phase 11 workbench assembly state.
+  bool preferHardwareEncoder = true;
+  String? hardwareCodecNote;
+  exchange.AdaptiveEncoderPlan? hardwareCodecPlan;
+  String colorTransformId = 'rec709';
+  String? colorTransformNote;
+  color.ColorSpaceTransformSpec? colorTransformSpec;
+  double colorMatchStrength = 1;
+  String? colorMatchNote;
+  color.ShotColorMatchResult? colorMatchResult;
+  String captionQaPresetId = 'netflix';
+  String? captionQaNote;
+  doc.CaptionQaReport? captionQaReport;
+  doc.CaptionAutoFixResult? captionAutoFixResult;
   void clearInputs() {
     pixels.clear();
     pcm.clear();
@@ -539,7 +553,9 @@ final class ProfessionalWorkbenchController {
           final start = (m['startMs'] as num?)?.round() ?? 0;
           var end = (m['endMs'] as num?)?.round() ?? start;
           if (end < start) end = start;
-          timed.add(doc.TimedWord(text: t, startMs: start, endMs: end, index: i));
+          timed.add(
+            doc.TimedWord(text: t, startMs: start, endMs: end, index: i),
+          );
         }
         if (timed.isNotEmpty) {
           final startMs = timed.first.startMs;
@@ -1103,10 +1119,7 @@ final class ProfessionalWorkbenchController {
     asrNote = '本地 Whisper 识别中…';
     status(asrNote!);
     final result = await asrTranscriber.transcribe(
-      AsrTranscriptionRequest(
-        mediaPath: path,
-        captionId: 'asr-primary',
-      ),
+      AsrTranscriptionRequest(mediaPath: path, captionId: 'asr-primary'),
     );
     asrResult = result;
     if (!result.isOk) {
@@ -1173,7 +1186,6 @@ final class ProfessionalWorkbenchController {
     }
   }
 
-
   String? resolveVisionMediaPath() {
     final configured = text('visionMediaPath', '');
     if (configured.isNotEmpty) return configured;
@@ -1239,7 +1251,6 @@ final class ProfessionalWorkbenchController {
     }
   }
 
-
   Future<void> runLocalPortraitMatte({String? mediaPath}) async {
     if (!portraitMatter.isAvailable) {
       mattingNote = portraitMatter.availabilityNote;
@@ -1254,11 +1265,11 @@ final class ProfessionalWorkbenchController {
     }
     final background = switch (mattingBackgroundMode) {
       'gaussianBlur' => motion.BackgroundReplacementSpec.gaussianBlur(
-          blurRadius: 21,
-        ),
+        blurRadius: 21,
+      ),
       'customImage' => motion.BackgroundReplacementSpec.customImage(
-          imageRef: text('mattingCustomImageRef', 'studio://placeholder-bg'),
-        ),
+        imageRef: text('mattingCustomImageRef', 'studio://placeholder-bg'),
+      ),
       _ => motion.BackgroundReplacementSpec.solidColor('#00FF00'),
     };
     mattingNote = '本地人像抠像中…';
@@ -1433,7 +1444,6 @@ final class ProfessionalWorkbenchController {
     status(captionAiNote!);
   }
 
-
   Future<void> runLocalSceneCutDetect({String? mediaPath}) async {
     if (!sceneCutDetector.isAvailable) {
       sceneCutNote = sceneCutDetector.availabilityNote;
@@ -1547,8 +1557,7 @@ final class ProfessionalWorkbenchController {
     final result = await captionTranslator.translate(request);
     captionTranslateResult = result;
     if (!result.ok) {
-      captionTranslateNote =
-          '本地离线翻译失败：${result.errorCode} — ${result.message}';
+      captionTranslateNote = '本地离线翻译失败：${result.errorCode} — ${result.message}';
       status(captionTranslateNote!);
       return;
     }
@@ -1665,11 +1674,7 @@ final class ProfessionalWorkbenchController {
       jobKind: runtime.HandoffJobKind.renderExport,
       totalStages: 1,
       chunks: [
-        runtime.HandoffChunkSnapshot(
-          chunkId: 'chunk-0',
-          index: 0,
-          stage: 1,
-        ),
+        runtime.HandoffChunkSnapshot(chunkId: 'chunk-0', index: 0, stage: 1),
       ],
       now: now,
     );
@@ -1684,6 +1689,274 @@ final class ProfessionalWorkbenchController {
     status(handoffNote!);
   }
 
+  static const _demoLinuxEncoders = '''
+Encoders:
+ V..... = Video
+ A..... = Audio
+ ------
+ V....D libx264              libx264 H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10 (codec h264)
+ V....D libx264rgb           libx264 H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10 RGB (codec h264)
+ V....D h264_nvenc           NVIDIA NVENC H.264 encoder (codec h264)
+ V..... h264_qsv             H.264 / AVC (Intel Quick Sync Video acceleration) (codec h264)
+ V....D h264_vaapi           H.264/AVC (VAAPI) (codec h264)
+ V....D libx265              libx265 H.265 / HEVC (codec hevc)
+ V....D hevc_nvenc           NVIDIA NVENC hevc encoder (codec hevc)
+ V..... hevc_qsv             HEVC (Intel Quick Sync Video acceleration) (codec hevc)
+ V....D hevc_vaapi           H.265/HEVC (VAAPI) (codec hevc)
+ VFS... prores_ks            Apple ProRes (iCodec Pro) (codec prores)
+ V....D libvpx               libvpx VP8 (codec vp8)
+ V....D libvpx-vp9           libvpx VP9 (codec vp9)
+ V....D vp9_vaapi            VP9 (VAAPI) (codec vp9)
+ V..... vp9_qsv              VP9 video (Intel Quick Sync Video acceleration) (codec vp9)
+ A....D aac                  AAC (Advanced Audio Coding)
+ A....D libopus              libopus Opus (codec opus)
+''';
+
+  static const _demoLinuxHwaccels = '''
+Hardware acceleration methods:
+vdpau
+cuda
+vaapi
+qsv
+drm
+''';
+
+  void setPreferHardwareEncoder(bool prefer) {
+    preferHardwareEncoder = prefer;
+    planHardwareCodec();
+  }
+
+  void planHardwareCodec() {
+    final failed = preferHardwareEncoder
+        ? const <String>{}
+        : const {'h264_nvenc', 'h264_qsv', 'h264_vaapi'};
+    try {
+      final plan = const exchange.AdaptiveEncoderPlanner().planFromProbeTexts(
+        encodersText: _demoLinuxEncoders,
+        hwaccelsText: _demoLinuxHwaccels,
+        request: exchange.AdaptiveEncoderRequest(
+          targetCodec: exchange.VideoCodecFamily.h264,
+          platform: exchange.TargetPlatformKind.linux,
+          failedEncoders: failed,
+        ),
+      );
+      hardwareCodecPlan = plan;
+      final kind = plan.isHardware ? '硬件' : '软件';
+      final fallback = plan.usedFallback
+          ? 'usedFallback=true · ${plan.fallbackReasonZh} / ${plan.fallbackReasonEn}'
+          : 'usedFallback=false · 未回退';
+      hardwareCodecNote =
+          '硬件编码规划：preferHardware=$preferHardwareEncoder · '
+          'encoder=${plan.encoder} · backend=${plan.selected.backend.id} · '
+          '类型=$kind · $fallback';
+      final d = Map<String, dynamic>.from(data);
+      d['hardwareCodecPlan'] = {
+        'encoder': plan.encoder,
+        'backend': plan.selected.backend.id,
+        'usedFallback': plan.usedFallback,
+        'preferHardware': preferHardwareEncoder,
+      };
+      session.commitProfessional(d, message: '已生成硬件编码器规划');
+      status(hardwareCodecNote!);
+    } on exchange.HardwareCodecPlannerException catch (e) {
+      hardwareCodecPlan = null;
+      hardwareCodecNote = '硬件编码规划失败：${e.code} ${e.detail ?? ""}';
+      status(hardwareCodecNote!);
+    }
+  }
+
+  color.ColorSpaceTransformSpec _colorTransformById(String id) {
+    return switch (id) {
+      'srgb' => color.ColorSpaceTransformSpec.srgb,
+      'displayP3' => color.ColorSpaceTransformSpec.displayP3,
+      'rec2020Hlg' => color.ColorSpaceTransformSpec.rec2020HlgToRec709,
+      'rec2020Pq' => color.ColorSpaceTransformSpec.rec2020PqToRec709,
+      'logToRec709' => color.ColorSpaceTransformSpec.logToRec709,
+      _ => color.ColorSpaceTransformSpec.rec709,
+    };
+  }
+
+  void setColorTransformId(String id) {
+    colorTransformId = id;
+    final spec = _colorTransformById(id);
+    colorTransformSpec = spec;
+    colorTransformNote =
+        '色彩空间：id=${spec.id} · gamutCompression=${spec.gamutCompressionRequired} · '
+        'hdrToneMap=${spec.hdrToneMappingRequired} · '
+        '${spec.warningMessageZh}';
+    status(colorTransformNote!);
+  }
+
+  void setColorMatchStrength(double strength) {
+    colorMatchStrength = strength;
+    runShotColorMatch();
+  }
+
+  color.ShotColorStats _demoSourceStats() => color.ShotColorStats(
+    shadows: color.TonalZoneStats(
+      meanR: 0.08,
+      meanG: 0.10,
+      meanB: 0.16,
+      stdR: 0.04,
+      stdG: 0.04,
+      stdB: 0.05,
+    ),
+    midtones: color.TonalZoneStats(
+      meanR: 0.32,
+      meanG: 0.36,
+      meanB: 0.44,
+      stdR: 0.06,
+      stdG: 0.05,
+      stdB: 0.06,
+    ),
+    highlights: color.TonalZoneStats(
+      meanR: 0.62,
+      meanG: 0.66,
+      meanB: 0.74,
+      stdR: 0.07,
+      stdG: 0.06,
+      stdB: 0.06,
+    ),
+  );
+
+  color.ShotColorStats _demoReferenceStats() => color.ShotColorStats(
+    shadows: color.TonalZoneStats(
+      meanR: 0.16,
+      meanG: 0.11,
+      meanB: 0.08,
+      stdR: 0.04,
+      stdG: 0.04,
+      stdB: 0.03,
+    ),
+    midtones: color.TonalZoneStats(
+      meanR: 0.52,
+      meanG: 0.44,
+      meanB: 0.34,
+      stdR: 0.05,
+      stdG: 0.05,
+      stdB: 0.05,
+    ),
+    highlights: color.TonalZoneStats(
+      meanR: 0.86,
+      meanG: 0.78,
+      meanB: 0.64,
+      stdR: 0.06,
+      stdG: 0.06,
+      stdB: 0.06,
+    ),
+  );
+
+  void runShotColorMatch() {
+    final spec = _colorTransformById(colorTransformId);
+    colorTransformSpec = spec;
+    final result = const color.ShotColorMatcher().match(
+      source: _demoSourceStats(),
+      reference: _demoReferenceStats(),
+      strength: colorMatchStrength,
+      targetSpec: spec,
+    );
+    colorMatchResult = result;
+    final p = result.params;
+    colorMatchNote =
+        '镜头配色：strength=${result.strength} · cst=${spec.id} · '
+        'lift=${p.lift.r.toStringAsFixed(3)},${p.lift.g.toStringAsFixed(3)},${p.lift.b.toStringAsFixed(3)} · '
+        'gamma=${p.gamma.r.toStringAsFixed(3)},${p.gamma.g.toStringAsFixed(3)},${p.gamma.b.toStringAsFixed(3)} · '
+        'gain=${p.gain.r.toStringAsFixed(3)},${p.gain.g.toStringAsFixed(3)},${p.gain.b.toStringAsFixed(3)} · '
+        'sat=${p.saturation.toStringAsFixed(3)} · gamutWarning=${p.gamutWarning}';
+    colorTransformNote =
+        '色彩空间：id=${spec.id} · gamutCompression=${spec.gamutCompressionRequired} · '
+        'hdrToneMap=${spec.hdrToneMappingRequired} · '
+        '${spec.warningMessageZh}';
+    final d = Map<String, dynamic>.from(data);
+    d['shotColorMatch'] = {
+      'strength': result.strength,
+      'cst': spec.id,
+      'saturation': p.saturation,
+      'gamutWarning': p.gamutWarning,
+    };
+    session.commitProfessional(d, message: '已生成参考镜头色彩匹配');
+    status(colorMatchNote!);
+  }
+
+  doc.CaptionQaPreset _captionQaPresetById(String id) => switch (id) {
+    'youtube' => doc.CaptionQaPreset.youtube,
+    'shortVideoVertical' => doc.CaptionQaPreset.shortVideoVertical,
+    _ => doc.CaptionQaPreset.netflix,
+  };
+
+  List<doc.CaptionQaCue> _demoCaptionQaCues() => [
+    doc.CaptionQaCue(
+      id: 'c1',
+      startMs: 0,
+      endMs: 2000,
+      text: 'Hello world from the first cue.',
+    ),
+    doc.CaptionQaCue(
+      id: 'c2',
+      startMs: 1500,
+      endMs: 3600,
+      text: 'This cue overlaps the previous one on purpose.',
+    ),
+    doc.CaptionQaCue(
+      id: 'c3',
+      startMs: 4000,
+      endMs: 5200,
+      text: '这是一段故意写得很长很长很长很长很长很长很长很长很长很长的中文字幕用来触发超长行检查。',
+    ),
+    doc.CaptionQaCue(
+      id: 'c4',
+      startMs: 8000,
+      endMs: 9500,
+      text: '这是一段被用户手改过的超长超长超长超长超长超长超长超长超长超长中文字幕绝不能被自动换行。',
+      userEdited: true,
+    ),
+  ];
+
+  void setCaptionQaPresetId(String id) {
+    captionQaPresetId = id;
+    status('字幕质检规范：$id');
+  }
+
+  void runCaptionQaInspect() {
+    final preset = _captionQaPresetById(captionQaPresetId);
+    final report = doc.CaptionQaEngine(preset: preset)
+        .inspect(_demoCaptionQaCues());
+    captionQaReport = report;
+    captionQaNote =
+        '字幕质检：preset=${preset.id} · errors=${report.errorCount} · '
+        'warnings=${report.warningCount} · affected=${report.affectedCueIds.length} · '
+        'hash=${report.canonicalHash}';
+    final d = Map<String, dynamic>.from(data);
+    d['captionQa'] = {
+      'preset': preset.id,
+      'errors': report.errorCount,
+      'warnings': report.warningCount,
+      'hash': report.canonicalHash,
+    };
+    session.commitProfessional(d, message: '已运行字幕合规质检');
+    status(captionQaNote!);
+  }
+
+  void runCaptionAutoFix() {
+    final preset = _captionQaPresetById(captionQaPresetId);
+    final result = doc.CaptionAutoFixer(preset: preset)
+        .fix(_demoCaptionQaCues());
+    captionAutoFixResult = result;
+    captionQaReport = result.reportAfter;
+    captionQaNote =
+        '字幕自动修复：preset=${preset.id} · fixed=${result.changes.length} · '
+        'skippedUserEdited=${result.skippedUserEditedCount} · '
+        'beforeE=${result.reportBefore.errorCount}/W=${result.reportBefore.warningCount} · '
+        'afterE=${result.reportAfter.errorCount}/W=${result.reportAfter.warningCount}';
+    final d = Map<String, dynamic>.from(data);
+    d['captionAutoFix'] = {
+      'preset': preset.id,
+      'fixed': result.changes.length,
+      'skippedUserEdited': result.skippedUserEditedCount,
+    };
+    session.commitProfessional(d, message: '已执行非破坏性字幕自动修复');
+    status(captionQaNote!);
+  }
 
   void setBeatSyncMode(String mode) {
     beatSyncMode = mode;
@@ -1842,7 +2115,9 @@ final class ProfessionalWorkbenchController {
     deliveryMatrix = matrix;
     deliveryPreflight = report;
     final variants = matrix.variants
-        .map((v) => '${v.preset.displayName}@${v.preset.width}x${v.preset.height}')
+        .map(
+          (v) => '${v.preset.displayName}@${v.preset.width}x${v.preset.height}',
+        )
         .join(' / ');
     deliveryMatrixNote =
         '多平台分发矩阵：variants=${matrix.variants.length} · $variants · '

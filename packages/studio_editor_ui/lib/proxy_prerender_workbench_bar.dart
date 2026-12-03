@@ -15,6 +15,9 @@ class PreferProxyPreviewSwitch extends StatelessWidget {
   Widget build(BuildContext context) {
     final decision = session.currentPlaybackDecision();
     final sourceLabel = decision.usingProxy ? '代理' : '母版';
+    final width = MediaQuery.sizeOf(context).width;
+    final compact = width < 600;
+    final tight = width < 1200;
     return Row(
       key: const Key('prefer-proxy-preview-row'),
       mainAxisSize: MainAxisSize.min,
@@ -22,23 +25,33 @@ class PreferProxyPreviewSwitch extends StatelessWidget {
         FilterChip(
           key: const Key('prefer-proxy-preview-toggle'),
           label: Text(
-            session.preferProxyForEdit ? '优先代理预览' : '母版预览',
+            compact
+                ? (session.preferProxyForEdit ? '代理' : '母版')
+                : (session.preferProxyForEdit ? '优先代理预览' : '母版预览'),
           ),
           selected: session.preferProxyForEdit,
           onSelected: session.setPreferProxyForEdit,
+          visualDensity: VisualDensity.compact,
+          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
-        const SizedBox(width: 8),
-        Text(
-          key: const Key('prefer-proxy-playback-source'),
-          '编辑回放：$sourceLabel · 导出始终高分母版',
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-        const SizedBox(width: 8),
-        TextButton(
-          key: const Key('high-res-proxy-generate'),
-          onPressed: session.proxyBusy ? null : () => session.generateDemoHighResProxy(),
-          child: Text(session.proxyBusy ? '代理生成中…' : '生成高分代理'),
-        ),
+        if (!tight) ...[
+          const SizedBox(width: 8),
+          Text(
+            key: const Key('prefer-proxy-playback-source'),
+            '编辑回放：$sourceLabel · 导出始终高分母版',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
+        if (!tight) ...[
+          const SizedBox(width: 8),
+          TextButton(
+            key: const Key('high-res-proxy-generate'),
+            onPressed: session.proxyBusy
+                ? null
+                : () => session.generateDemoHighResProxy(),
+            child: Text(session.proxyBusy ? '代理生成中…' : '生成高分代理'),
+          ),
+        ],
       ],
     );
   }
@@ -54,8 +67,8 @@ class SmartPreRenderStatusBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final valid = session.preRenderValidCount;
     final stale = session.preRenderStaleCount;
-    final note = session.proxyPrerenderNote ??
-        '智能预渲染：绿 $valid 已缓存 · 红 $stale 脏区';
+    final note =
+        session.proxyPrerenderNote ?? '智能预渲染：绿 $valid 已缓存 · 红 $stale 脏区';
     return Material(
       key: const Key('smart-prerender-status-bar'),
       color: Theme.of(context).colorScheme.surfaceContainerHighest,
@@ -92,9 +105,7 @@ class SmartPreRenderStatusBar extends StatelessWidget {
               onPressed: session.prerenderBusy
                   ? null
                   : () => session.runDirtyPreRenders(),
-              child: Text(
-                session.prerenderBusy ? '预渲染中…' : '一键预渲染脏区',
-              ),
+              child: Text(session.prerenderBusy ? '预渲染中…' : '一键预渲染脏区'),
             ),
             TextButton(
               key: const Key('smart-prerender-seed-demo'),
@@ -116,8 +127,8 @@ class BackgroundIdleSchedulerStatusBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final note = session.backgroundSchedulerNote ??
-        '后台空闲调度：待初始化 · 播放中自动暂停 / 空闲自动恢复';
+    final note =
+        session.backgroundSchedulerNote ?? '后台空闲调度：待初始化 · 播放中自动暂停 / 空闲自动恢复';
     return Material(
       key: const Key('p10-bg-scheduler-status-bar'),
       color: Theme.of(context).colorScheme.surfaceContainerHighest,
@@ -160,4 +171,3 @@ class BackgroundIdleSchedulerStatusBar extends StatelessWidget {
     );
   }
 }
-
