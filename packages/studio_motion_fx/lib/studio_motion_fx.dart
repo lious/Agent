@@ -21,3 +21,4 @@ export 'src/masking/normalized_box.dart';
 export 'src/masking/vector_mask_shape.dart';
 export 'src/masking/vector_mask_stack.dart';
 export 'src/masking/tracked_mask_planner.dart';
+export 'src/titles/titles.dart';
