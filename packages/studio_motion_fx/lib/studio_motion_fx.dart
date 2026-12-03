@@ -24,3 +24,4 @@ export 'src/masking/tracked_mask_planner.dart';
 export 'src/titles/titles.dart';
 export 'src/camera/camera.dart';
 export 'src/thumbnail/thumbnail.dart';
+export 'src/data_graphics/data_graphics.dart';
