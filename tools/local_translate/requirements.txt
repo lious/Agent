@@ -1,0 +1,2 @@
+# Local neural caption translation. Models stay in /workspace/models/translate/.
+argostranslate==1.11.0
