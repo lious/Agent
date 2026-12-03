@@ -1,0 +1,411 @@
+/// Phase 6 creator-workflow panels. Web-safe: no dart:io.
+library;
+
+import 'package:material_ui/material_ui.dart';
+import 'package:studio_motion_fx/studio_motion_fx.dart' as motion;
+import 'package:studio_prefab_assets/studio_prefab_assets.dart' as prefab;
+
+import 'professional_workbench_controller.dart';
+
+Widget _p6SelectChip({
+  required Key key,
+  required String label,
+  required bool selected,
+  required VoidCallback onTap,
+}) {
+  return Padding(
+    padding: const EdgeInsets.only(right: 6, bottom: 6),
+    child: Material(
+      color: Colors.transparent,
+      child: InkWell(
+        key: key,
+        splashFactory: NoSplash.splashFactory,
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Ink(
+          decoration: BoxDecoration(
+            color: selected ? const Color(0xFF3A4A6A) : const Color(0xFF1E2433),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: selected ? const Color(0xFF7EA2FF) : const Color(0xFF3A4155),
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Text(label),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+
+List<Widget> phase6SilenceAndTextWidgets(ProfessionalWorkbenchController c) => [
+  const Divider(),
+  const Text('Phase 6 · 智能粗剪 / 字级文本剪辑', key: Key('p6-roughcut-title')),
+  const Text('气口/静音检测基于音频能量 RMS/dBFS，明确非 ASR。'),
+  Wrap(
+    children: [
+      OutlinedButton(
+        key: const Key('p6-silence-detect'),
+        onPressed: c.detectSilenceCandidates,
+        child: const Text('检测气口/静音候选'),
+      ),
+      OutlinedButton(
+        key: const Key('p6-silence-apply'),
+        onPressed: c.applySilenceRipple,
+        child: const Text('一键可撤销波纹删除'),
+      ),
+    ],
+  ),
+  if (c.silenceNote != null)
+    Text(c.silenceNote!, key: const Key('p6-silence-note')),
+  if (c.silenceResult != null)
+    Text(
+      '候选数：${c.silenceResult!.candidates.length}',
+      key: const Key('p6-silence-count'),
+    ),
+  const SizedBox(height: 8),
+  const Text('字级删字即删画面；无字级时间戳时诚实降级，绝不伪造 ASR。'),
+  Wrap(
+    children: [
+      for (var i = 0; i < c.caption().words.length; i++)
+        _p6SelectChip(
+          key: Key('p6-word-$i'),
+          label: c.caption().words[i].text,
+          selected: c.selectedWordIndexes.contains(i),
+          onTap: () => c.toggleWordSelection(i),
+        ),
+    ],
+  ),
+  OutlinedButton(
+    key: const Key('p6-word-delete'),
+    onPressed: c.applyWordDeletes,
+    child: const Text('删词并 ripple'),
+  ),
+  if (c.textEditNote != null)
+    Text(c.textEditNote!, key: const Key('p6-text-edit-note')),
+];
+
+List<Widget> phase6ReframeWidgets(ProfessionalWorkbenchController c) => [
+  const Divider(),
+  const Text('Phase 6 · 多平台重构图', key: Key('p6-reframe-title')),
+  const Text('规则裁切框 + MotionTrackPath；非通用 AI 主体检测。'),
+  Wrap(
+    children: [
+      for (final key in ['16:9', '9:16', '1:1', '4:5'])
+        _p6SelectChip(
+          key: Key('p6-aspect-$key'),
+          label: key,
+          selected: c.aspectTargetKey == key,
+          onTap: () => c.setAspectTarget(key),
+        ),
+    ],
+  ),
+  OutlinedButton(
+    key: const Key('p6-reframe-plan'),
+    onPressed: c.planAutoReframe,
+    child: const Text('生成 AutoReframe 裁切框'),
+  ),
+  if (c.reframeNote != null)
+    Text(c.reframeNote!, key: const Key('p6-reframe-note')),
+];
+
+List<Widget> phase6LoudnessWidgets(ProfessionalWorkbenchController c) => [
+  const Divider(),
+  const Text('Phase 6 · 平台 LUFS 标准化', key: Key('p6-loudness-title')),
+  const Text('规划 loudnorm 参数与缓存指纹；测量≠平台过审。'),
+  Wrap(
+    children: [
+      for (final preset in [
+        ('youtube', 'YouTube (-14)'),
+        ('apple-podcasts', 'Podcasts (-16)'),
+        ('ebu-r128', 'EBU R128 (-23)'),
+      ])
+        _p6SelectChip(
+          key: Key('p6-lufs-${preset.$1}'),
+          label: preset.$2,
+          selected: c.loudnessPresetId == preset.$1,
+          onTap: () => c.setLoudnessPreset(preset.$1),
+        ),
+    ],
+  ),
+  if (c.loudnessNote != null)
+    Text(c.loudnessNote!, key: const Key('p6-loudness-note')),
+];
+
+List<Widget> phase6BrandWidgets(ProfessionalWorkbenchController c) => [
+  const Text('Phase 6 · Brand Kit / 参数化标题卡', key: Key('p6-brand-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p6-brand-starter'),
+        label: 'Studio Starter',
+        selected: c.brandKitChoice == 'starter',
+        onTap: () => c.selectBrandKit('starter'),
+      ),
+      _p6SelectChip(
+        key: const Key('p6-brand-incomplete'),
+        label: '缺字体策略（拒签）',
+        selected: c.brandKitChoice == 'incomplete',
+        onTap: () => c.selectBrandKit('incomplete'),
+      ),
+    ],
+  ),
+  Wrap(
+    children: [
+      for (final t in prefab.BuiltInTitleCardTemplates.all)
+        _p6SelectChip(
+          key: Key('p6-title-${t.id}'),
+          label: t.name,
+          selected: c.brandTemplateId == t.id,
+          onTap: () => c.selectBrandTemplate(t.id),
+        ),
+    ],
+  ),
+  OutlinedButton(
+    key: const Key('p6-brand-apply'),
+    onPressed: c.applyBrandKit,
+    child: const Text('一键套用 Brand Kit'),
+  ),
+  if (c.brandNote != null) Text(c.brandNote!, key: const Key('p6-brand-note')),
+  if (c.brandApplyResult != null)
+    Text(
+      'Diff 条目：${c.brandApplyResult!.diff.changes.length}',
+      key: const Key('p6-brand-diff'),
+    ),
+];
+
+/// Monitor toolbar: aspect + safe-zone overlay painter.
+class Phase6MonitorOverlayBar extends StatelessWidget {
+  const Phase6MonitorOverlayBar({super.key, required this.controller});
+  final ProfessionalWorkbenchController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = controller;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              const Text('画幅'),
+              for (final key in ['16:9', '9:16', '1:1', '4:5'])
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: _p6SelectChip(
+                    key: Key('p6-monitor-aspect-$key'),
+                    label: key,
+                    selected: c.aspectTargetKey == key,
+                    onTap: () => c.setAspectTarget(key),
+                  ),
+                ),
+              const SizedBox(width: 8),
+              const Text('安全区'),
+              for (final spec in motion.PlatformSafeZoneSpec.all)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: _p6SelectChip(
+                    key: Key('p6-safe-${spec.id.name}'),
+                    label: spec.displayName,
+                    selected: c.safeZoneKey == spec.id.name,
+                    onTap: () => c.setSafeZone(
+                      c.safeZoneKey == spec.id.name ? null : spec.id.name,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        SizedBox(
+          height: 120,
+          width: 180,
+          child: CustomPaint(
+            key: const Key('p6-safezone-painter'),
+            painter: _SafeZonePainter(
+              safe: c.activeSafeZone,
+              crop: c.reframePlan?.keys.isNotEmpty == true
+                  ? c.reframePlan!.keys.first.rect
+                  : null,
+            ),
+            child: const Center(
+              child: Text('预览叠层', key: Key('p6-monitor-overlay-label')),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SafeZonePainter extends CustomPainter {
+  _SafeZonePainter({required this.safe, required this.crop});
+  final motion.PlatformSafeZoneSpec? safe;
+  final motion.NormalizedRect? crop;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final frame = Paint()
+      ..style = PaintingStyle.stroke
+      ..color = const Color(0xFF88AACC)
+      ..strokeWidth = 1;
+    canvas.drawRect(Offset.zero & size, frame);
+    if (crop != null) {
+      final r = Rect.fromLTWH(
+        crop!.x * size.width,
+        crop!.y * size.height,
+        crop!.width * size.width,
+        crop!.height * size.height,
+      );
+      canvas.drawRect(
+        r,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..color = const Color(0xFFE8A23A)
+          ..strokeWidth = 2,
+      );
+    }
+    if (safe != null) {
+      final inset = safe!.insets;
+      final r = Rect.fromLTRB(
+        inset.left * size.width,
+        inset.top * size.height,
+        size.width * (1 - inset.right),
+        size.height * (1 - inset.bottom),
+      );
+      canvas.drawRect(
+        r,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..color = const Color(0xFF66CC99)
+          ..strokeWidth = 1.5,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _SafeZonePainter oldDelegate) =>
+      oldDelegate.safe != safe || oldDelegate.crop != crop;
+}
+
+Future<void> showPhase6ReviewDialog(
+  BuildContext context,
+  ProfessionalWorkbenchController c,
+) => showDialog<void>(
+  context: context,
+  builder: (context) => AnimatedBuilder(
+    animation: c.session,
+    builder: (context, _) => AlertDialog(
+      title: const Text('审片与快照'),
+      content: SizedBox(
+        width: 560,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                key: const Key('p6-review-body'),
+                decoration: const InputDecoration(labelText: '批注内容'),
+                onSubmitted: (v) {
+                  if (v.trim().isNotEmpty) c.addReviewNote(v.trim());
+                },
+              ),
+              OutlinedButton(
+                key: const Key('p6-review-add'),
+                onPressed: () => c.addReviewNote('playhead note'),
+                child: const Text('在当前时间码添加批注'),
+              ),
+              for (final note in c.reviewStore.list())
+                ListTile(
+                  key: Key('p6-review-item-${note.id}'),
+                  title: Text('${note.timecode} · ${note.body}'),
+                  subtitle: Text(note.status.name),
+                  trailing: note.status.name == 'open'
+                      ? TextButton(
+                          key: Key('p6-review-resolve-${note.id}'),
+                          onPressed: () => c.resolveReviewNote(note.id),
+                          child: const Text('解决'),
+                        )
+                      : null,
+                ),
+              if (c.reviewExportPreview != null)
+                Text(
+                  c.reviewExportPreview!,
+                  key: const Key('p6-review-markdown'),
+                ),
+              const Divider(),
+              OutlinedButton(
+                key: const Key('p6-snapshot-save'),
+                onPressed: c.saveProjectSnapshot,
+                child: const Text('保存工程快照'),
+              ),
+              OutlinedButton(
+                key: const Key('p6-snapshot-diff'),
+                onPressed: c.diffCurrentAgainstSnapshot,
+                child: const Text('查看结构化 Diff'),
+              ),
+              OutlinedButton(
+                key: const Key('p6-snapshot-rollback'),
+                onPressed: c.rollbackSnapshot,
+                child: const Text('一键回滚'),
+              ),
+              if (c.snapshotDiffNote != null)
+                Text(
+                  c.snapshotDiffNote!,
+                  key: const Key('p6-snapshot-diff-note'),
+                ),
+              if (c.rollbackNote != null)
+                Text(c.rollbackNote!, key: const Key('p6-rollback-note')),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('关闭'),
+        ),
+      ],
+    ),
+  ),
+);
+
+List<Widget> phase6FiltergraphQueueWidgets(
+  ProfessionalWorkbenchController c,
+) => [
+  const Divider(),
+  const Text('Phase 6 · Filtergraph 覆盖摘要', key: Key('p6-filtergraph-title')),
+  OutlinedButton(
+    key: const Key('p6-filtergraph-compile'),
+    onPressed: c.compileFiltergraphPreview,
+    child: const Text('编译 filter_complex 预览'),
+  ),
+  if (c.filtergraphNote != null)
+    Text(c.filtergraphNote!, key: const Key('p6-filtergraph-note')),
+  if (c.filtergraphPlan != null) ...[
+    Text(
+      '已编译：${c.filtergraphPlan!.coverage.compiledOperators.join(", ")}',
+      key: const Key('p6-filtergraph-compiled'),
+    ),
+    Text(
+      '未支持：${c.filtergraphPlan!.coverage.unsupportedOperators.join(", ")}',
+      key: const Key('p6-filtergraph-unsupported'),
+    ),
+    Text(
+      c.filtergraphPlan!.filterComplex,
+      key: const Key('p6-filtergraph-complex'),
+      maxLines: 4,
+      overflow: TextOverflow.ellipsis,
+    ),
+    Text(
+      c.renderExecutor.supportsLocalEncode
+          ? '桌面端可走 FfmpegRenderExecutor.executePlan 真实出片'
+          : c.renderExecutor.capabilityNote,
+      key: const Key('p6-filtergraph-executor'),
+    ),
+  ],
+];

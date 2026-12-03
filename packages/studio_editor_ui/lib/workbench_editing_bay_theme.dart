@@ -272,6 +272,8 @@ final class EditingBayTokens {
 
     return ThemeData(
       useMaterial3: true,
+      // Avoid Material 3 InkSparkle shader dependency in desktop/web/test envs.
+      splashFactory: NoSplash.splashFactory,
       brightness: Brightness.dark,
       scaffoldBackgroundColor: canvas,
       canvasColor: canvas,

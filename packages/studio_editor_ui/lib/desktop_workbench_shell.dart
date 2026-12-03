@@ -10,6 +10,7 @@ import 'package:studio_media_cache/studio_media_cache.dart';
 
 import 'pro_timeline_editor.dart';
 import 'professional_workbench_panels.dart';
+import 'phase6_workbench_panels.dart';
 import 'default_workbench_live_preview.dart';
 import 'mounted_cast_panel.dart';
 
@@ -199,6 +200,14 @@ class _TopBar extends StatelessWidget {
                 onPressed: () =>
                     showProfessionalQueue(context, session.professional),
               ),
+            if (!compact)
+              IconButton(
+                key: const Key('p6-review-open'),
+                tooltip: '审片与快照',
+                icon: const Icon(Icons.rate_review_outlined),
+                onPressed: () =>
+                    showPhase6ReviewDialog(context, session.professional),
+              ),
             _iconAction(
               key: 'workbench-undo',
               icon: Icons.undo,
@@ -229,6 +238,7 @@ class _TopBar extends StatelessWidget {
                 itemBuilder: (_) => const [
                   PopupMenuItem(value: 'interchange', child: Text('工程互通')),
                   PopupMenuItem(value: 'queue', child: Text('渲染队列')),
+                  PopupMenuItem(value: 'review', child: Text('审片与快照')),
                   PopupMenuItem(value: 'shortcuts', child: Text('快捷键速查')),
                 ],
                 onSelected: (value) {
@@ -240,6 +250,8 @@ class _TopBar extends StatelessWidget {
                       );
                     case 'queue':
                       showProfessionalQueue(context, session.professional);
+                    case 'review':
+                      showPhase6ReviewDialog(context, session.professional);
                     case 'shortcuts':
                       session.handleShortcut(
                         DesktopShortcutId.toggleCheatsheet,
@@ -541,6 +553,9 @@ class _Preview extends StatelessWidget {
                     child: SingleChildScrollView(
                       child: Column(
                         children: [
+                          Phase6MonitorOverlayBar(
+                            controller: session.professional,
+                          ),
                           DefaultWorkbenchLivePreview(session: session),
                           MountedCastPanel(session: session),
                         ],
@@ -642,7 +657,7 @@ class _DrawerPane extends StatelessWidget {
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  for (final tab in ['基础', '动效', '调色', '混音', '动态字幕'])
+                  for (final tab in ['基础', '动效', '调色', '混音', '动态字幕', '品牌'])
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 2),
                       child: ChoiceChip(

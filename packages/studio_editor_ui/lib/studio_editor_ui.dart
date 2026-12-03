@@ -17,6 +17,7 @@ import 'qa_erase_workbench_panel.dart';
 export 'professional_workbench_controller.dart';
 export 'professional_nle_adapter.dart';
 export 'professional_workbench_panels.dart';
+export 'phase6_workbench_panels.dart';
 export 'professional_keymaps.dart';
 export 'bezier_curve_editor_card.dart';
 export 'motion_fx_inspector_panel.dart';

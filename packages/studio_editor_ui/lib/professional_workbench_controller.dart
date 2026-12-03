@@ -13,6 +13,7 @@ import 'package:studio_motion_fx/studio_motion_fx.dart' as motion;
 import 'package:studio_color_hdr/studio_color_hdr.dart' as color;
 import 'package:studio_audio_dsp/studio_audio_dsp.dart' as audio;
 import 'package:studio_media_cache/studio_media_cache.dart';
+import 'package:studio_prefab_assets/studio_prefab_assets.dart' as prefab;
 
 import 'workbench_session.dart';
 
@@ -836,6 +837,405 @@ final class ProfessionalWorkbenchController {
         queue.fail(started.id, '$e');
       } catch (_) {}
       status('渲染失败：$e');
+    }
+  }
+
+  // --- Phase 6 creator-workflow UI state (Web-safe) ---
+  final reviewStore = exchange.ReviewAnnotationStore();
+  final snapshotManager = exchange.ProjectSnapshotManager();
+  audio.SilenceDetectionResult? silenceResult;
+  String? silenceNote;
+  final Set<int> selectedWordIndexes = {};
+  doc.TextBasedEditResult? textEditResult;
+  String? textEditNote;
+  String aspectTargetKey = '9:16';
+  String? safeZoneKey;
+  motion.AutoReframePlan? reframePlan;
+  String? reframeNote;
+  String loudnessPresetId = audio.PlatformLoudnessPreset.youtube.id;
+  audio.PlatformLoudnessPlan? loudnessPlan;
+  String? loudnessNote;
+  String brandKitChoice = 'starter';
+  String brandTemplateId = prefab.BuiltInTitleCardTemplates.centerCard.id;
+  prefab.BrandKitApplyResult? brandApplyResult;
+  String? brandNote;
+  TimelineFiltergraphPlan? filtergraphPlan;
+  String? filtergraphNote;
+  String? lastSnapshotId;
+  String? reviewExportPreview;
+  String? snapshotDiffNote;
+  String? rollbackNote;
+
+  motion.AspectRatio get aspectTarget => switch (aspectTargetKey) {
+    '1:1' => motion.AdmittedAspects.oneByOne,
+    '4:5' => motion.AdmittedAspects.fourByFive,
+    '16:9' => motion.AdmittedAspects.source16x9,
+    _ => motion.AdmittedAspects.nineBySixteen,
+  };
+
+  motion.PlatformSafeZoneSpec? get activeSafeZone {
+    if (safeZoneKey == null) return null;
+    return motion.PlatformSafeZoneSpec.all.firstWhere(
+      (s) => s.id.name == safeZoneKey,
+      orElse: () => motion.PlatformSafeZoneSpec.youtubeShorts,
+    );
+  }
+
+  audio.AudioBuffer _pcmOrFixture({bool withGaps = true}) {
+    final loaded = clip == null ? null : pcm[clipId];
+    if (loaded != null) return loaded;
+    // Deterministic UI fixture when no clip PCM is loaded yet.
+    if (!withGaps) {
+      return audio.GoldenSignals.sine(
+        frequencyHz: 440,
+        peak: 0.2,
+        sampleRate: 48000,
+        seconds: 0.5,
+        channels: 1,
+      );
+    }
+    final a = audio.GoldenSignals.sine(
+      frequencyHz: 440,
+      peak: 0.2,
+      sampleRate: 48000,
+      seconds: 0.2,
+      channels: 1,
+    );
+    final gap = audio.AudioBuffer.silence(
+      sampleRate: 48000,
+      frames: 24000,
+      channels: 1,
+    );
+    final b = audio.GoldenSignals.sine(
+      frequencyHz: 440,
+      peak: 0.2,
+      sampleRate: 48000,
+      seconds: 0.2,
+      channels: 1,
+    );
+    final frames = a.frames + gap.frames + b.frames;
+    final plane = List<double>.filled(frames, 0);
+    plane.setRange(0, a.frames, a.planes.first);
+    plane.setRange(a.frames + gap.frames, frames, b.planes.first);
+    return audio.AudioBuffer(sampleRate: 48000, planes: [plane]);
+  }
+
+  void detectSilenceCandidates() {
+    try {
+      final result = const audio.SilenceCandidateDetector().detect(
+        _pcmOrFixture(),
+      );
+      silenceResult = result;
+      silenceNote =
+          '能量检测（${result.method}）：${result.candidates.length} 个气口/静音候选；'
+          '非 ASR、不做说话人分离。';
+      status(silenceNote!);
+    } catch (e) {
+      silenceNote = '静音检测约束：$e';
+      status(silenceNote!);
+    }
+  }
+
+  void applySilenceRipple() {
+    final plan = silenceResult?.plan;
+    if (plan == null) {
+      silenceNote = '请先检测气口/静音候选';
+      status(silenceNote!);
+      return;
+    }
+    session.commitProfessional({
+      ...data,
+      'silenceRipplePlan': plan.toJson(),
+      'silenceAnalysisMethod': silenceResult!.method,
+    }, message: '已应用气口/静音波纹删除计划（可撤销）');
+    silenceNote =
+        '已写入可撤销波纹计划：${plan.operations.length} 步 · ${silenceResult!.method}';
+  }
+
+  void toggleWordSelection(int index) {
+    if (selectedWordIndexes.contains(index)) {
+      selectedWordIndexes.remove(index);
+    } else {
+      selectedWordIndexes.add(index);
+    }
+    status('已选择 ${selectedWordIndexes.length} 个词块');
+  }
+
+  void applyWordDeletes() {
+    final binding = doc.WordLevelCaptionBinding(captions: [caption()]);
+    final specs = [
+      for (final i in selectedWordIndexes.toList()..sort())
+        doc.WordDeletionSpec.index(captionId: 'caption-primary', wordIndex: i),
+    ];
+    final result = const doc.TextBasedEditEngine().deleteWords(
+      binding: binding,
+      selection: specs,
+    );
+    textEditResult = result;
+    if (result.status == doc.TextBasedEditStatus.degraded) {
+      textEditNote =
+          '字级删字降级：${result.degradeReason.code} — ${result.degradeReason.message}';
+      status(textEditNote!);
+      return;
+    }
+    if (result.status == doc.TextBasedEditStatus.noOp) {
+      textEditNote = '未选择可删词，或删除为空操作';
+      status(textEditNote!);
+      return;
+    }
+    final leftover = result.captions.isEmpty
+        ? ''
+        : result.captions.first.words.map((w) => w.text).join();
+    selectedWordIndexes.clear();
+    session.commitProfessional({
+      ...data,
+      'clips': {
+        ...Map<String, dynamic>.from(data['clips'] as Map? ?? {}),
+        clipId: {
+          ...config,
+          'primaryText': leftover,
+          'textEditHash': result.canonicalHash,
+        },
+      },
+    }, message: '字级删字 ripple 已应用（可撤销）');
+    textEditNote =
+        '已删词并 ripple：${result.intervals.length} 区间 · hash=${result.canonicalHash}';
+    status(textEditNote!);
+  }
+
+  void setAspectTarget(String key) {
+    aspectTargetKey = key;
+    planAutoReframe();
+  }
+
+  void setSafeZone(String? key) {
+    safeZoneKey = key;
+    status(key == null ? '已关闭平台安全区叠层' : '安全区：$key（几何预留，非官方认证）');
+  }
+
+  void planAutoReframe() {
+    try {
+      final plan = const motion.AutoReframePlanner().plan(
+        targetAspect: aspectTarget,
+        times: const [0, 0.5, 1.0],
+      );
+      reframePlan = plan;
+      reframeNote =
+          '重构图 $aspectTargetKey · driver=${plan.metadata.driver.name} · '
+          'honesty=${plan.metadata.honesty} · performsModelInference='
+          '${plan.metadata.performsModelInference}';
+      status(reframeNote!);
+    } catch (e) {
+      reframeNote = '重构图约束：$e';
+      status(reframeNote!);
+    }
+  }
+
+  void setLoudnessPreset(String id) {
+    loudnessPresetId = id;
+    planPlatformLoudness();
+  }
+
+  void planPlatformLoudness() {
+    try {
+      final preset = audio.PlatformLoudnessPreset.byId(loudnessPresetId);
+      final plan = audio.PlatformLoudnessPlanner().plan(
+        _pcmOrFixture(withGaps: false),
+        preset: preset,
+      );
+      loudnessPlan = plan;
+      loudnessNote =
+          '${preset.label} · I=${plan.pass1.integratedLufs?.toStringAsFixed(1) ?? "silence"} '
+          '· reviewClaimed=${plan.platformReviewClaimed}';
+      session.commitProfessional({
+        ...data,
+        'loudnessPresetId': preset.id,
+        'loudnessFingerprint': plan.fingerprint.toJson(),
+        'loudnorm': plan.loudnorm?.toJson(),
+      }, message: '已规划平台响度预设 ${preset.id}（≠平台过审）');
+      status(loudnessNote!);
+    } catch (e) {
+      loudnessNote = '响度规划约束：$e';
+      status(loudnessNote!);
+    }
+  }
+
+  prefab.BrandKit _brandKitByChoice() {
+    if (brandKitChoice == 'incomplete') {
+      return prefab.BrandKit(
+        id: 'brand.incomplete',
+        name: 'Incomplete',
+        palette: prefab.BuiltInBrandKits.starter.palette,
+        watermark: prefab.BuiltInBrandKits.starter.watermark,
+        intro: prefab.BuiltInBrandKits.starter.intro,
+        outro: prefab.BuiltInBrandKits.starter.outro,
+        rights: prefab.BuiltInBrandKits.starter.rights,
+      );
+    }
+    return prefab.BuiltInBrandKits.starter;
+  }
+
+  void selectBrandKit(String choice) {
+    brandKitChoice = choice;
+    status('Brand Kit: $choice');
+  }
+
+  void selectBrandTemplate(String id) {
+    brandTemplateId = id;
+    status('标题卡模板：$id');
+  }
+
+  void applyBrandKit() {
+    try {
+      final kit = _brandKitByChoice();
+      final template = prefab.BuiltInTitleCardTemplates.all.firstWhere(
+        (t) => t.id == brandTemplateId,
+        orElse: () => prefab.BuiltInTitleCardTemplates.centerCard,
+      );
+      final result = const prefab.BrandKitApplier().apply(
+        kit: kit,
+        template: template,
+        project: prefab.BrandProjectSnapshot(
+          projectId: session.boundDraftId ?? 'workbench',
+        ),
+      );
+      brandApplyResult = result;
+      brandNote =
+          '已套用 ${kit.name} + ${template.name} · diff=${result.diff.changes.length} · '
+          'mogrtBinary=${template.adobeMogrtBinaryCompatible}';
+      session.commitProfessional({
+        ...data,
+        'brandKitId': kit.id,
+        'brandApply': result.after.toJson(),
+        'brandDiffCount': result.diff.changes.length,
+      }, message: 'Brand Kit 已套用（可撤销）');
+      status(brandNote!);
+    } catch (e) {
+      brandApplyResult = null;
+      brandNote = 'Brand Kit 拒签：$e';
+      status(brandNote!);
+    }
+  }
+
+  void addReviewNote(String body) {
+    final timeUs = session.playheadUs;
+    final note = reviewStore.add(
+      author: 'editor',
+      body: body,
+      time: exchange.InterchangeTime.rational(timeUs, 1000000),
+    );
+    reviewExportPreview = reviewStore.exportMarkdown();
+    status('已添加审片批注 ${note.id} @ ${note.timecode}');
+  }
+
+  void resolveReviewNote(String id) {
+    reviewStore.resolve(id);
+    reviewExportPreview = reviewStore.exportMarkdown();
+    status('已解决审片批注 $id');
+  }
+
+  void saveProjectSnapshot() {
+    final snap = snapshotManager.create(
+      description: '工作台快照',
+      timeline: interchange,
+      proConfig: Map<String, Object?>.from(data),
+    );
+    lastSnapshotId = snap.id;
+    status('已保存工程快照 ${snap.id}');
+  }
+
+  void diffCurrentAgainstSnapshot() {
+    final id = lastSnapshotId;
+    if (id == null) {
+      snapshotDiffNote = '尚无快照';
+      status(snapshotDiffNote!);
+      return;
+    }
+    final diff = snapshotManager.diffAgainstCurrent(
+      snapshotId: id,
+      currentTimeline: interchange,
+      currentProConfig: Map<String, Object?>.from(data),
+    );
+    final hits = [
+      ...diff.timelineFields,
+      ...diff.tracks,
+      ...diff.clips,
+      ...diff.proConfig,
+    ];
+    snapshotDiffNote = 'Diff 命中 ${hits.length} 项（相对 $id）';
+    status(snapshotDiffNote!);
+  }
+
+  void rollbackSnapshot() {
+    final id = lastSnapshotId;
+    if (id == null) {
+      rollbackNote = '尚无快照可回滚';
+      status(rollbackNote!);
+      return;
+    }
+    final result = snapshotManager.rollbackTo(id);
+    session.commitProfessional(
+      Map<String, dynamic>.from(result.proConfig),
+      message: '已回滚到快照 $id',
+    );
+    rollbackNote = result.requiresMediaRelink
+        ? '已回滚 $id；外部媒体需 Relink（requiresMediaRelink=true）'
+        : '已回滚 $id；无外部媒体 Relink 提示';
+    status(rollbackNote!);
+  }
+
+  void compileFiltergraphPreview() {
+    try {
+      final clips = session.clips.isEmpty
+          ? [
+              const TimelineClipSpec(
+                id: 'empty',
+                path: 'clip:placeholder',
+                durationUs: 1000000,
+              ),
+            ]
+          : [
+              for (final c in session.clips)
+                TimelineClipSpec(
+                  id: c.id,
+                  path: 'clip:${c.id}',
+                  durationUs: c.durationUs <= 0 ? 1000000 : c.durationUs,
+                  sourceInUs: c.sourceInUs,
+                  rate: c.rate,
+                  gainDb: number('gainDb', 0),
+                ),
+            ];
+      final transitions = [
+        for (var i = 0; i + 1 < clips.length; i++)
+          const TimelineTransitionSpec(
+            kind: TimelineTransitionKind.dissolve,
+            durationUs: 200000,
+          ),
+      ];
+      final includeLoudnorm = loudnessPlan?.loudnorm != null;
+      final plan = const TimelineFiltergraphCompiler().compile(
+        TimelineFiltergraphRequest(
+          clips: clips,
+          transitions: transitions,
+          outputPath: 'preview.mp4',
+          includeLoudnorm: includeLoudnorm,
+          loudnormTargetLufs: audio.PlatformLoudnessPreset.byId(
+            loudnessPresetId,
+          ).targetLufs,
+          unsupported: const TimelineUnsupportedRequest(
+            speedCurve: true,
+            aiMask: true,
+          ),
+        ),
+      );
+      filtergraphPlan = plan;
+      filtergraphNote =
+          'compiled=${plan.coverage.compiledOperators.join(",")} · '
+          'unsupported=${plan.coverage.unsupportedOperators.join(",")}';
+      status('Filtergraph 预览已编译');
+    } catch (e) {
+      filtergraphNote = 'Filtergraph 约束：$e';
+      status(filtergraphNote!);
     }
   }
 

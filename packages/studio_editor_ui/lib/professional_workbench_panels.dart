@@ -9,6 +9,7 @@ import 'package:studio_interchange/studio_interchange.dart' as exchange;
 import 'professional_workbench_controller.dart';
 import 'professional_nle_adapter.dart';
 import 'motion_fx_inspector_panel.dart';
+import 'phase6_workbench_panels.dart';
 
 class ProfessionalEditingToolbar extends StatelessWidget {
   const ProfessionalEditingToolbar({super.key, required this.controller});
@@ -101,10 +102,14 @@ class ProfessionalInspector extends StatelessWidget {
             key: const Key('pro-selected-clip'),
           ),
           ...switch (tab) {
-            '动效' => _motion(c),
+            '动效' => [..._motion(c), ...phase6ReframeWidgets(c)],
             '调色' => _color(c),
-            '混音' => _mixer(c),
-            '动态字幕' => _caption(context, c),
+            '混音' => [..._mixer(c), ...phase6LoudnessWidgets(c)],
+            '动态字幕' => [
+              ..._caption(context, c),
+              ...phase6SilenceAndTextWidgets(c),
+            ],
+            '品牌' => phase6BrandWidgets(c),
             _ => const <Widget>[],
           },
         ],
@@ -628,6 +633,7 @@ Future<void> showProfessionalQueue(
                     c.renderExecutor.capabilityNote,
                     key: const Key('pro-queue-capability'),
                   ),
+                  ...phase6FiltergraphQueueWidgets(c),
                   const SizedBox(height: 8),
                   Wrap(
                     children: [
