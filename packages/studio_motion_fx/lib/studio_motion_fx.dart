@@ -17,3 +17,7 @@ export 'src/matting/local_portrait_matter.dart';
 export 'src/delivery/social_delivery_preset.dart';
 export 'src/delivery/batch_delivery_matrix.dart';
 export 'src/delivery/delivery_preflight.dart';
+export 'src/masking/normalized_box.dart';
+export 'src/masking/vector_mask_shape.dart';
+export 'src/masking/vector_mask_stack.dart';
+export 'src/masking/tracked_mask_planner.dart';
