@@ -7,6 +7,7 @@ export 'timeline_prerender.dart';
 export 'timeline_filtergraph.dart';
 export 'local_asr.dart';
 export 'src/scheduler/scheduler.dart';
+export 'src/playback/playback.dart';
 
 import 'dart:convert';
 import 'dart:math' as math;
