@@ -107,6 +107,8 @@ class ProfessionalInspector extends StatelessWidget {
               ...phase6ReframeWidgets(c),
               ...phase8MattingWidgets(c),
               ...phase9SceneCutWidgets(c),
+              ...phase13VectorMaskWidgets(c),
+              ...phase13KeyframeCurveWidgets(c),
             ],
             '调色' => [..._color(c), ...phase11ColorMatchWidgets(c)],
             '混音' => [
@@ -115,6 +117,7 @@ class ProfessionalInspector extends StatelessWidget {
               ...phase8VoiceEnhanceWidgets(c),
               ...phase10BeatSyncWidgets(c),
               ...phase12LoudnessBusWidgets(c),
+              ...phase13AudioFxChainWidgets(c),
             ],
             '动态字幕' => [
               ..._caption(context, c),
@@ -598,6 +601,7 @@ class _InterchangeDialogState extends State<_InterchangeDialog> {
               Text(message, key: const Key('pro-interchange-result')),
               ...phase10ProjectArchiveWidgets(widget.controller),
               ...phase12RoundtripWidgets(widget.controller),
+              ...phase13SnapshotRecoveryWidgets(widget.controller),
               TextButton(
                 key: const Key('pro-interchange-apply'),
                 onPressed: imported == null
@@ -754,6 +758,7 @@ Future<void> showProfessionalQueue(
                   if (resultNote.isNotEmpty)
                     Text(resultNote, key: const Key('pro-queue-results')),
                   ...phase12RoundtripWidgets(c),
+                  ...phase13SnapshotRecoveryWidgets(c),
                 ],
               ),
             ),

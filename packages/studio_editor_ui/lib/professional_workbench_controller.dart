@@ -149,6 +149,35 @@ final class ProfessionalWorkbenchController {
   String? interchangeRoundtripNote;
   exchange.RoundtripAuditReport? interchangeRoundtripReport;
   exchange.InterchangeRoundtripProfile? interchangeRoundtripProfile;
+  // Phase 13 workbench assembly state.
+  String audioFxPresetId = 'podcast-voice';
+  final Map<String, bool> audioFxStageBypass = {
+    'eq': false,
+    'gate': false,
+    'compressor': false,
+    'deesser': false,
+    'limiter': false,
+  };
+  String? audioFxChainNote;
+  audio.CompiledAudioFxChain? audioFxCompiled;
+  String vectorMaskKindId = 'rectangle';
+  String maskBooleanOpId = 'add';
+  bool vectorMaskFeatherEnabled = true;
+  bool vectorMaskInvert = false;
+  String? vectorMaskNote;
+  motion.VectorMaskShape? vectorMaskShape;
+  motion.VectorMaskStack? vectorMaskStack;
+  motion.TrackedMaskPlanner? trackedMaskPlanner;
+  motion.EvaluatedTrackedMask? trackedMaskEvaluation;
+  String keyframeEasingId = 'easeInOut';
+  double keyframeProgress = 0.5;
+  String? keyframeCurveNote;
+  nle.KeyframeCurveTrack? keyframeCurveTrack;
+  double? keyframeEvaluatedValue;
+  double? keyframeEvaluatedSpeed;
+  String? snapshotRecoveryNote;
+  doc.ProjectSnapshotDiff? projectSnapshotDiff;
+  doc.CrashRecoveryPlan? crashRecoveryPlan;
   void clearInputs() {
     pixels.clear();
     pcm.clear();
@@ -2876,4 +2905,414 @@ drm
     session.commitProfessional(d, message: '已运行工程交换 Round-Trip 审计');
     status(interchangeRoundtripNote!);
   }
+
+  static const _audioFxPlanner = audio.AudioFxChainPlanner();
+  static const _keyframeEvaluator = nle.KeyframeCurveEvaluator();
+  static const _snapshotDiffEngine = doc.ProjectSnapshotDiffEngine();
+  static const _crashRecoveryPlanner = doc.CrashRecoveryPlanner();
+
+  void setAudioFxPresetId(String id) {
+    audioFxPresetId = id;
+    compileAudioFxChain();
+  }
+
+  void setAudioFxStageBypass(String kind, bool bypass) {
+    audioFxStageBypass[kind] = bypass;
+    compileAudioFxChain();
+  }
+
+  audio.AudioFxStage _stageWithBypass(audio.AudioFxStage stage) {
+    final bypass = audioFxStageBypass[stage.kind.id] ?? false;
+    return switch (stage) {
+      audio.EqAudioFxStage(:final eq) =>
+        audio.EqAudioFxStage(eq.copyWith(bypass: bypass)),
+      audio.GateAudioFxStage(:final gate) =>
+        audio.GateAudioFxStage(gate.copyWith(bypass: bypass)),
+      audio.CompressorAudioFxStage(:final compressor) =>
+        audio.CompressorAudioFxStage(compressor.copyWith(bypass: bypass)),
+      audio.DeEsserAudioFxStage(:final deesser) =>
+        audio.DeEsserAudioFxStage(deesser.copyWith(bypass: bypass)),
+      audio.LimiterAudioFxStage(:final limiter) =>
+        audio.LimiterAudioFxStage(limiter.copyWith(bypass: bypass)),
+    };
+  }
+
+  void compileAudioFxChain() {
+    final preset = audio.AudioFxPreset.fromId(audioFxPresetId);
+    final base = audio.AudioFxChainSpec.preset(preset);
+    final spec = base.copyWith(
+      stages: [for (final stage in base.stages) _stageWithBypass(stage)],
+    );
+    final compiled = _audioFxPlanner.compile(spec);
+    audioFxCompiled = compiled;
+    audioFxChainNote =
+        '效果链：preset=${preset.id} · name=${preset.nameEn} · '
+        'bypassed=${compiled.bypassed} · stages=${spec.stages.length} · '
+        'active=${compiled.activeFilters.length} · '
+        'graph=${compiled.filterGraph}';
+    final d = Map<String, dynamic>.from(data);
+    d['audioFxChain'] = {
+      'presetId': preset.id,
+      'bypassed': compiled.bypassed,
+      'filterGraph': compiled.filterGraph,
+      'activeFilters': compiled.activeFilters.length,
+    };
+    session.commitProfessional(d, message: '已编译音频动态效果链');
+    status(audioFxChainNote!);
+  }
+
+  void setVectorMaskKind(String id) {
+    vectorMaskKindId = id;
+    previewVectorMask();
+  }
+
+  void setMaskBooleanOp(String id) {
+    maskBooleanOpId = id;
+    previewVectorMask();
+  }
+
+  void setVectorMaskFeatherEnabled(bool enabled) {
+    vectorMaskFeatherEnabled = enabled;
+    previewVectorMask();
+  }
+
+  void setVectorMaskInvert(bool invert) {
+    vectorMaskInvert = invert;
+    previewVectorMask();
+  }
+
+  motion.MaskBooleanOp _maskBooleanOpById(String id) => switch (id) {
+    'subtract' => motion.MaskBooleanOp.subtract,
+    'intersect' => motion.MaskBooleanOp.intersect,
+    _ => motion.MaskBooleanOp.add,
+  };
+
+  motion.VectorMaskShape _demoPrimaryMask() {
+    final feather = vectorMaskFeatherEnabled ? 0.05 : 0.0;
+    final invert = vectorMaskInvert;
+    return switch (vectorMaskKindId) {
+      'ellipse' => motion.VectorMaskShape.ellipse(
+        id: 'mask-ellipse',
+        centerX: 0.4,
+        centerY: 0.5,
+        radiusX: 0.18,
+        radiusY: 0.16,
+        feather: feather,
+        invert: invert,
+      ),
+      'cubicBezierPath' => motion.VectorMaskShape.cubicBezierPath(
+        id: 'mask-bezier',
+        knots: [
+          motion.BezierKnot.corner(0.30, 0.28),
+          motion.BezierKnot.corner(0.58, 0.32),
+          motion.BezierKnot.corner(0.54, 0.62),
+          motion.BezierKnot.corner(0.28, 0.58),
+        ],
+        feather: feather,
+        invert: invert,
+      ),
+      _ => motion.VectorMaskShape.rectangle(
+        id: 'mask-rect',
+        x: 0.25,
+        y: 0.30,
+        width: 0.30,
+        height: 0.28,
+        feather: feather,
+        invert: invert,
+      ),
+    };
+  }
+
+  void previewVectorMask() {
+    final primary = _demoPrimaryMask();
+    final hole = motion.VectorMaskShape.ellipse(
+      id: 'mask-secondary',
+      centerX: 0.42,
+      centerY: 0.48,
+      radiusX: 0.08,
+      radiusY: 0.08,
+      feather: vectorMaskFeatherEnabled ? 0.02 : 0.0,
+    );
+    final op = _maskBooleanOpById(maskBooleanOpId);
+    final stack = motion.VectorMaskStack([
+      motion.VectorMaskLayer(shape: primary),
+      motion.VectorMaskLayer(shape: hole, op: op),
+    ]);
+    final keys = [
+      motion.MaskTrackKeyframe(timeMs: 0, centerX: 0.40, centerY: 0.50),
+      motion.MaskTrackKeyframe(timeMs: 1000, centerX: 0.60, centerY: 0.50),
+    ];
+    final planner = motion.TrackedMaskPlanner.forStack(
+      stack: stack,
+      keyframes: keys,
+      referenceTimeMs: 0,
+    );
+    final evaluated = planner.evaluate(500);
+    vectorMaskShape = primary;
+    vectorMaskStack = stack;
+    trackedMaskPlanner = planner;
+    trackedMaskEvaluation = evaluated;
+    final mid = stack.sampleAlpha(0.42, 0.48);
+    vectorMaskNote =
+        '矢量蒙版：kind=${primary.kind.name} · op=${op.name} · '
+        'feather=$vectorMaskFeatherEnabled · invert=$vectorMaskInvert · '
+        'midAlpha=${mid.toStringAsFixed(3)} · '
+        'followCenter=${evaluated.centerX.toStringAsFixed(3)},'
+        '${evaluated.centerY.toStringAsFixed(3)} · '
+        'clamped=${evaluated.clampedToFrame}';
+    final d = Map<String, dynamic>.from(data);
+    d['vectorMask'] = {
+      'kind': primary.kind.name,
+      'op': op.name,
+      'feather': vectorMaskFeatherEnabled,
+      'invert': vectorMaskInvert,
+      'followCenterX': evaluated.centerX,
+      'followCenterY': evaluated.centerY,
+    };
+    session.commitProfessional(d, message: '已预览矢量蒙版与主体跟随');
+    status(vectorMaskNote!);
+  }
+
+  void setKeyframeEasing(String id) {
+    keyframeEasingId = id;
+    evaluateKeyframeCurve();
+  }
+
+  void setKeyframeProgress(double progress) {
+    keyframeProgress = progress.clamp(0.0, 1.0);
+    evaluateKeyframeCurve();
+  }
+
+  nle.KeyframeEasingPreset _keyframeEasingById(String id) =>
+      nle.KeyframeEasingPreset.values.firstWhere(
+        (value) => value.name == id,
+        orElse: () => nle.KeyframeEasingPreset.linear,
+      );
+
+  void evaluateKeyframeCurve() {
+    final easing = _keyframeEasingById(keyframeEasingId);
+    final track = nle.KeyframeCurveTrack(
+      propertyId: 'transform.opacity',
+      defaultValue: 0,
+      keyframes: [
+        nle.KeyframePoint(
+          id: 'kf-start',
+          timeUs: 0,
+          value: 0,
+          easing: easing,
+        ),
+        nle.KeyframePoint(
+          id: 'kf-end',
+          timeUs: 1000000,
+          value: 1,
+          easing: nle.KeyframeEasingPreset.linear,
+        ),
+      ],
+    );
+    final timeUs = (keyframeProgress * 1000000).round();
+    final value = _keyframeEvaluator.evaluateTrack(track, timeUs);
+    final speedSamples = _keyframeEvaluator.sampleSpeedCurve(
+      track,
+      timeUs,
+      timeUs,
+      1,
+    );
+    keyframeCurveTrack = track;
+    keyframeEvaluatedValue = value;
+    keyframeEvaluatedSpeed = speedSamples.single.speedPerSecond;
+    keyframeCurveNote =
+        '关键帧曲线：easing=${easing.name} · progress=$keyframeProgress · '
+        'timeUs=$timeUs · value=${value.toStringAsFixed(4)} · '
+        'speed=${keyframeEvaluatedSpeed!.toStringAsFixed(4)}/s';
+    final d = Map<String, dynamic>.from(data);
+    d['keyframeCurve'] = {
+      'easing': easing.name,
+      'progress': keyframeProgress,
+      'timeUs': timeUs,
+      'value': value,
+      'speedPerSecond': keyframeEvaluatedSpeed,
+    };
+    session.commitProfessional(d, message: '已求值关键帧贝塞尔曲线');
+    status(keyframeCurveNote!);
+  }
+
+  doc.ProjectSnapshotRecord _recoverySnapshot({
+    required String snapshotId,
+    required int revision,
+    required int createdAtMs,
+    String label = '',
+    List<doc.SnapshotClip>? clips,
+    List<doc.SnapshotCaption>? captions,
+    List<doc.SnapshotMarker>? markers,
+    Map<String, Object?> metadata = const {'title': 'Demo', 'fps': 30},
+  }) {
+    return doc.ProjectSnapshotRecord(
+      snapshotId: snapshotId,
+      projectId: 'proj-demo',
+      revision: revision,
+      createdAtMs: createdAtMs,
+      label: label,
+      clips:
+          clips ??
+          [
+            doc.SnapshotClip(
+              id: 'clip-a',
+              trackId: 'track-v',
+              startMs: 0,
+              durationMs: 2000,
+              name: 'A',
+            ),
+          ],
+      captions:
+          captions ??
+          [
+            doc.SnapshotCaption(
+              id: 'cap-a',
+              startMs: 0,
+              endMs: 800,
+              text: 'Hello',
+              trackId: 'track-c',
+              language: 'en',
+            ),
+          ],
+      markers: markers ??
+          [doc.SnapshotMarker(id: 'mk-a', timeMs: 400, name: 'Beat')],
+      tracks: [
+        doc.SnapshotTrack(id: 'track-v', name: 'Video', type: 'video', index: 0),
+        doc.SnapshotTrack(
+          id: 'track-c',
+          name: 'Captions',
+          type: 'caption',
+          index: 1,
+        ),
+      ],
+      metadata: metadata,
+    );
+  }
+
+  void runProjectSnapshotDiff() {
+    final base = _recoverySnapshot(
+      snapshotId: 'snap-base',
+      revision: 1,
+      createdAtMs: 100,
+    );
+    final target = _recoverySnapshot(
+      snapshotId: 'snap-target',
+      revision: 2,
+      createdAtMs: 200,
+      label: 'dirty',
+      clips: [
+        doc.SnapshotClip(
+          id: 'clip-a',
+          trackId: 'track-v',
+          startMs: 0,
+          durationMs: 2000,
+          name: 'A',
+        ),
+        doc.SnapshotClip(
+          id: 'clip-b',
+          trackId: 'track-v',
+          startMs: 2000,
+          durationMs: 1500,
+          name: 'B',
+        ),
+      ],
+      captions: [
+        doc.SnapshotCaption(
+          id: 'cap-a',
+          startMs: 0,
+          endMs: 800,
+          text: 'Hello world',
+          trackId: 'track-c',
+          language: 'en',
+        ),
+      ],
+      markers: const [],
+      metadata: const {'title': 'Dirty', 'fps': 30},
+    );
+    final diff = _snapshotDiffEngine.diff(base, target);
+    projectSnapshotDiff = diff;
+    snapshotRecoveryNote =
+        '快照对比：added=${diff.stats.added} · removed=${diff.stats.removed} · '
+        'modified=${diff.stats.modified} · total=${diff.stats.totalChanges} · '
+        'hash=${diff.canonicalHash}';
+    final d = Map<String, dynamic>.from(data);
+    d['projectSnapshotDiff'] = {
+      'added': diff.stats.added,
+      'removed': diff.stats.removed,
+      'modified': diff.stats.modified,
+      'canonicalHash': diff.canonicalHash,
+    };
+    session.commitProfessional(d, message: '已对比工程快照');
+    status(snapshotRecoveryNote!);
+  }
+
+  void runCrashRecoveryPlan() {
+    final recovery = _recoverySnapshot(
+      snapshotId: 'snap-ok',
+      revision: 2,
+      createdAtMs: 200,
+    );
+    final older = _recoverySnapshot(
+      snapshotId: 'snap-1',
+      revision: 1,
+      createdAtMs: 100,
+    );
+    final dirty = _recoverySnapshot(
+      snapshotId: 'snap-dirty',
+      revision: 9,
+      createdAtMs: 900,
+      label: 'unsaved',
+      clips: [
+        doc.SnapshotClip(
+          id: 'clip-dirty',
+          trackId: 'track-v',
+          startMs: 0,
+          durationMs: 100,
+          name: 'unsaved',
+        ),
+      ],
+      metadata: const {'title': 'Dirty', 'fps': 24},
+    );
+    final validLatest = doc.encodeAutosaveJournalEntry(
+      entryId: 'e-ok',
+      sequence: 2,
+      savedAtMs: 200,
+      snapshot: recovery,
+    );
+    final validOlder = doc.encodeAutosaveJournalEntry(
+      entryId: 'e-old',
+      sequence: 1,
+      savedAtMs: 100,
+      snapshot: older,
+    );
+    final plan = _crashRecoveryPlanner.plan(
+      journal: [
+        validOlder,
+        '{"entryId":"e-cut","sequence":3,"snapshot":{',
+        validLatest,
+      ],
+      currentDirtyState: dirty,
+    );
+    crashRecoveryPlan = plan;
+    if (projectSnapshotDiff == null) runProjectSnapshotDiff();
+    snapshotRecoveryNote =
+        '崩溃恢复：outcome=${plan.outcome.name} · recoverable=${plan.isRecoverable} · '
+        'valid=${plan.validCount} · truncated=${plan.truncatedCount} · '
+        'corrupted=${plan.corruptedCount} · backup=${plan.backupBranchId} · '
+        'recovery=${plan.recoverySnapshot?.snapshotId} · '
+        '${plan.summaryZh} ${plan.summaryEn}';
+    final d = Map<String, dynamic>.from(data);
+    d['crashRecovery'] = {
+      'outcome': plan.outcome.name,
+      'backupBranchId': plan.backupBranchId,
+      'recoverySnapshotId': plan.recoverySnapshot?.snapshotId,
+      'valid': plan.validCount,
+      'truncated': plan.truncatedCount,
+      'preservesDirtyState': plan.preservesDirtyState,
+    };
+    session.commitProfessional(d, message: '已规划非破坏性崩溃恢复');
+    status(snapshotRecoveryNote!);
+  }
+
 }

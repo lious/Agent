@@ -976,3 +976,228 @@ List<Widget> phase12RoundtripWidgets(ProfessionalWorkbenchController c) => [
   if (c.interchangeRoundtripNote != null)
     Text(c.interchangeRoundtripNote!, key: const Key('p12-roundtrip-note')),
 ];
+
+
+List<Widget> phase13AudioFxChainWidgets(ProfessionalWorkbenchController c) => [
+  const Divider(),
+  const Text('Phase 13 · 音频动态效果链', key: Key('p13-fx-title')),
+  const Text(
+    'AudioFxChainPlanner：Podcast Voice / Cinematic Dialogue / Clean Narration / '
+    'Bright Vocal 预设，EQ / 门限 / 压缩 / De-Esser / 限幅可独立旁通，并实时预览编译后的 FFmpeg 滤镜图。'
+    '演示规划器，不在工作台内启动 FFmpeg。',
+  ),
+  Wrap(
+    spacing: 6,
+    children: [
+      for (final preset in audio.AudioFxPreset.catalog)
+        FilterChip(
+          key: Key('p13-fx-preset-${preset.id}'),
+          label: Text(preset.nameZh),
+          selected: c.audioFxPresetId == preset.id,
+          onSelected: (_) => c.setAudioFxPresetId(preset.id),
+        ),
+    ],
+  ),
+  Wrap(
+    spacing: 6,
+    children: [
+      for (final kind in const ['eq', 'gate', 'compressor', 'deesser', 'limiter'])
+        FilterChip(
+          key: Key('p13-fx-bypass-$kind'),
+          label: Text('$kind 旁通'),
+          selected: c.audioFxStageBypass[kind] ?? false,
+          onSelected: (v) => c.setAudioFxStageBypass(kind, v),
+        ),
+    ],
+  ),
+  OutlinedButton(
+    key: const Key('p13-fx-compile'),
+    onPressed: c.compileAudioFxChain,
+    child: const Text('编译滤镜图'),
+  ),
+  if (c.audioFxCompiled != null)
+    Text(
+      '滤镜图：${c.audioFxCompiled!.filterGraph}',
+      key: const Key('p13-fx-graph'),
+    ),
+  if (c.audioFxChainNote != null)
+    Text(c.audioFxChainNote!, key: const Key('p13-fx-note')),
+];
+
+List<Widget> phase13VectorMaskWidgets(ProfessionalWorkbenchController c) => [
+  const Divider(),
+  const Text('Phase 13 · 矢量蒙版与跟踪遮罩', key: Key('p13-mask-title')),
+  const Text(
+    'VectorMaskShape + VectorMaskStack + TrackedMaskPlanner：矩形 / 椭圆 / 三次贝塞尔路径，'
+    '加 / 减 / 交布尔运算，羽化与反相，以及主体跟随预览。CPU 参考覆盖，非 GPU 栅格后端。',
+  ),
+  Wrap(
+    spacing: 6,
+    children: [
+      for (final id in const ['rectangle', 'ellipse', 'cubicBezierPath'])
+        FilterChip(
+          key: Key('p13-mask-kind-$id'),
+          label: Text(id),
+          selected: c.vectorMaskKindId == id,
+          onSelected: (_) => c.setVectorMaskKind(id),
+        ),
+    ],
+  ),
+  Wrap(
+    spacing: 6,
+    children: [
+      for (final id in const ['add', 'subtract', 'intersect'])
+        FilterChip(
+          key: Key('p13-mask-op-$id'),
+          label: Text(id),
+          selected: c.maskBooleanOpId == id,
+          onSelected: (_) => c.setMaskBooleanOp(id),
+        ),
+    ],
+  ),
+  Wrap(
+    spacing: 6,
+    children: [
+      FilterChip(
+        key: const Key('p13-mask-feather-on'),
+        label: const Text('羽化开'),
+        selected: c.vectorMaskFeatherEnabled,
+        onSelected: (_) => c.setVectorMaskFeatherEnabled(true),
+      ),
+      FilterChip(
+        key: const Key('p13-mask-feather-off'),
+        label: const Text('羽化关'),
+        selected: !c.vectorMaskFeatherEnabled,
+        onSelected: (_) => c.setVectorMaskFeatherEnabled(false),
+      ),
+      FilterChip(
+        key: const Key('p13-mask-invert-on'),
+        label: const Text('反相开'),
+        selected: c.vectorMaskInvert,
+        onSelected: (_) => c.setVectorMaskInvert(true),
+      ),
+      FilterChip(
+        key: const Key('p13-mask-invert-off'),
+        label: const Text('反相关'),
+        selected: !c.vectorMaskInvert,
+        onSelected: (_) => c.setVectorMaskInvert(false),
+      ),
+    ],
+  ),
+  Wrap(
+    spacing: 6,
+    children: [
+      OutlinedButton(
+        key: const Key('p13-mask-preview'),
+        onPressed: c.previewVectorMask,
+        child: const Text('预览蒙版'),
+      ),
+      OutlinedButton(
+        key: const Key('p13-mask-follow'),
+        onPressed: c.previewVectorMask,
+        child: const Text('主体跟随预览'),
+      ),
+    ],
+  ),
+  if (c.vectorMaskNote != null)
+    Text(c.vectorMaskNote!, key: const Key('p13-mask-note')),
+];
+
+List<Widget> phase13KeyframeCurveWidgets(ProfessionalWorkbenchController c) => [
+  const Divider(),
+  const Text('Phase 13 · 关键帧贝塞尔缓动求值', key: Key('p13-kf-title')),
+  const Text(
+    'KeyframeEasingPreset + KeyframeCurveEvaluator：linear / hold / easeIn / easeOut / '
+    'easeInOut / overshoot / customCubicBezier，按播放头进度实时读出值曲线与速度曲线采样。',
+  ),
+  Wrap(
+    spacing: 6,
+    children: [
+      for (final id in const [
+        'linear',
+        'hold',
+        'easeIn',
+        'easeOut',
+        'easeInOut',
+        'overshoot',
+        'customCubicBezier',
+      ])
+        FilterChip(
+          key: Key('p13-kf-easing-$id'),
+          label: Text(id),
+          selected: c.keyframeEasingId == id,
+          onSelected: (_) => c.setKeyframeEasing(id),
+        ),
+    ],
+  ),
+  Wrap(
+    spacing: 6,
+    children: [
+      for (final entry in const [('0', 0.0), ('50', 0.5), ('100', 1.0)])
+        FilterChip(
+          key: Key('p13-kf-progress-${entry.$1}'),
+          label: Text('${entry.$1}%'),
+          selected: c.keyframeProgress == entry.$2,
+          onSelected: (_) => c.setKeyframeProgress(entry.$2),
+        ),
+    ],
+  ),
+  OutlinedButton(
+    key: const Key('p13-kf-evaluate'),
+    onPressed: c.evaluateKeyframeCurve,
+    child: const Text('求值曲线'),
+  ),
+  if (c.keyframeEvaluatedValue != null)
+    Text(
+      '求值：${c.keyframeEvaluatedValue!.toStringAsFixed(4)}',
+      key: const Key('p13-kf-value'),
+    ),
+  if (c.keyframeEvaluatedSpeed != null)
+    Text(
+      '速度：${c.keyframeEvaluatedSpeed!.toStringAsFixed(4)}/s',
+      key: const Key('p13-kf-speed'),
+    ),
+  if (c.keyframeCurveNote != null)
+    Text(c.keyframeCurveNote!, key: const Key('p13-kf-note')),
+];
+
+List<Widget> phase13SnapshotRecoveryWidgets(ProfessionalWorkbenchController c) => [
+  const Divider(),
+  const Text('Phase 13 · 工程快照对比与崩溃自愈', key: Key('p13-recovery-title')),
+  const Text(
+    'ProjectSnapshotDiffEngine + CrashRecoveryPlanner：对比 clips / captions / markers / '
+    'tracks / metadata 的增删改与 canonical hash，审查自动保存健康度，并生成先保留脏状态到独立备份分支的非破坏性恢复计划。',
+  ),
+  Wrap(
+    spacing: 6,
+    children: [
+      OutlinedButton(
+        key: const Key('p13-recovery-diff'),
+        onPressed: c.runProjectSnapshotDiff,
+        child: const Text('对比工程快照'),
+      ),
+      OutlinedButton(
+        key: const Key('p13-recovery-plan'),
+        onPressed: c.runCrashRecoveryPlan,
+        child: const Text('规划崩溃恢复'),
+      ),
+    ],
+  ),
+  if (c.projectSnapshotDiff != null)
+    Text(
+      '快照差异：+${c.projectSnapshotDiff!.stats.added} / '
+      '-${c.projectSnapshotDiff!.stats.removed} / '
+      '~${c.projectSnapshotDiff!.stats.modified} · '
+      'hash=${c.projectSnapshotDiff!.canonicalHash}',
+      key: const Key('p13-recovery-diff-badge'),
+    ),
+  if (c.crashRecoveryPlan != null)
+    Text(
+      '自动保存健康：valid=${c.crashRecoveryPlan!.validCount} '
+      'truncated=${c.crashRecoveryPlan!.truncatedCount} '
+      'corrupted=${c.crashRecoveryPlan!.corruptedCount}',
+      key: const Key('p13-recovery-badge'),
+    ),
+  if (c.snapshotRecoveryNote != null)
+    Text(c.snapshotRecoveryNote!, key: const Key('p13-recovery-note')),
+];
