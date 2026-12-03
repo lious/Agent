@@ -64,6 +64,12 @@
     },
     "studio_motion_fx": {
       "path": "../studio_motion_fx"
+    },
+    "studio_interchange": {
+      "path": "../studio_interchange"
+    },
+    "studio_nle_ops": {
+      "path": "../studio_nle_ops"
     }
   },
   "dev_dependencies": {

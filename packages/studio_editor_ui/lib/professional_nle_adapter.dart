@@ -1,0 +1,374 @@
+import 'package:studio_contracts/studio_contracts.dart';
+import 'package:studio_document/studio_document.dart' as doc;
+import 'package:studio_nle_ops/studio_nle_ops.dart' as nle;
+
+import 'professional_workbench_controller.dart';
+import 'workbench_session.dart';
+
+Map<String, dynamic> _range(int start, int duration) => {
+  'start': doc.Q.of(start, 1000000).toJson(),
+  'duration': doc.Q.of(duration, 1000000).toJson(),
+};
+int _us(Object? q) =>
+    (_double(doc.Q.fromJson(Map<String, dynamic>.from(q as Map))) * 1e6)
+        .round();
+
+extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
+  /// Import a real validated document into the visible working timeline.
+  void bindNleDocument(doc.ProjectDocument document) =>
+      _publish(document, '已载入验证工程元数据');
+  doc.ProjectDocument get nleDocument {
+    final stored = data['nleDocument'];
+    final raw = stored is Map
+        ? Map<String, dynamic>.from(stored)
+        : doc.ProjectDocument.empty(
+            namespace: Namespace('studio', 'local', 'workbench'),
+            projectId: 'professional-workbench',
+            title: 'Workbench',
+          ).toJson();
+    final seq = (raw['sequences'] as List).firstWhere(
+      (s) => s['id'] == raw['rootSequenceId'],
+    ) as Map;
+    final previous = {
+      for (final t in seq['tracks'] as List)
+        for (final item in t['items'] as List) item['id']: item,
+    };
+    final assets = raw['assets'] as List, rights = raw['rightsRecords'] as List;
+    final tracks = <Map<String, dynamic>>[];
+    for (var index = 0; index < session.tracks.length; index++) {
+      final t = session.tracks[index], audio = isAudioTrack(t.id);
+      final items = <Map<String, dynamic>>[];
+      for (final c in session.clips.where((c) => c.trackId == t.id)) {
+        final old = previous[c.id];
+        Map<String, dynamic>? item = old is Map && old['source'] != null
+            ? Map<String, dynamic>.from(old)
+            : null;
+        if (item == null) {
+          final source = sourceFor(c);
+          if (source == null) {
+            items.add({
+              'id': c.id,
+              'trackId': t.id,
+              'timelineRange': _range(c.startUs, c.durationUs),
+            });
+            continue;
+          }
+          final assetId = 'asset-${source.assetId}',
+              streamId = '$assetId-${audio ? "audio" : "video"}',
+              rightId = 'right-${source.assetId}';
+          Map? asset =
+              assets.where((a) => a['id'] == assetId).firstOrNull as Map?;
+          if (asset == null) {
+            asset = {
+              'id': assetId,
+              'version': '1',
+              'name': c.label,
+              'kind': audio ? 'audio' : 'video',
+              'originalBlobHash': null,
+              'externalLocator': null,
+              'contentFingerprint': 'sha256:${source.sourceHash}',
+              'proxyRefs': [],
+              'rightsId': rightId,
+              'status': 'missing',
+              'streams': [],
+            };
+            assets.add(asset);
+            rights.add({
+              'id': rightId,
+              'kind': 'license',
+              'holder': 'unknown',
+              'statement': 'Timeline metadata only; media bytes and commercial rights not admitted by this adapter.',
+              'assetIds': [assetId],
+              'allowedUses': [],
+              'territories': [],
+              'expiresAt': null,
+              'evidenceBlobHash': null,
+              'consentId': null,
+              'providerTermsRef': null,
+              'verified': false,
+            });
+          }
+          final streams = asset['streams'] as List;
+          if (!streams.any((s) => s['id'] == streamId)) {
+            streams.add({
+              'id': streamId,
+              'type': audio ? 'audio' : 'video',
+              'codec': 'unknown',
+              'profile': null,
+              'timeBase': doc.Q
+                  .of(1, audio ? source.sampleRate : 1000000)
+                  .toJson(),
+              'startPTS': '0',
+              'duration': doc.Q.of(source.durationUs, 1000000).toJson(),
+              'variableFrameRate': false,
+              'rotationDeg': 0,
+              'nominalFrameRate': null,
+              'width': null,
+              'height': null,
+              'pixelFormat': null,
+              'color': null,
+              'sampleRate': audio ? source.sampleRate : null,
+              'channels': audio ? source.channels : null,
+              'channelLayout': audio ? 'unknown' : null,
+            });
+          }
+          item = {
+            'id': c.id,
+            'version': '1',
+            'name': c.label,
+            'trackId': t.id,
+            'source': {
+              'kind': 'asset',
+              'id': assetId,
+              'version': '1',
+              'streamId': streamId,
+            },
+            'effectIds': [],
+            'enabled': true,
+            'linkGroupId': null,
+            'selectionGroupId': null,
+            'shotId': null,
+            'candidateId': null,
+            'provenanceId': null,
+            'lockedFields': [],
+          };
+        }
+        item['timelineRange'] = _range(c.startUs, c.durationUs);
+        item['sourceRange'] = _range(
+          c.sourceInUs,
+          (c.durationUs * c.rate).round(),
+        );
+        item['timeMap'] = {
+          'kind': 'linear',
+          'rate': doc.Q.of((c.rate * 1000000).round(), 1000000).toJson(),
+        };
+        items.add(item);
+      }
+      items.sort(
+        (a, b) =>
+            _us(a['timelineRange']['start'])
+                .compareTo(_us(b['timelineRange']['start'])),
+      );
+      final contiguous = <Map<String, dynamic>>[];
+      var cursor = doc.Q.of(0);
+      for (final item in items) {
+        final range = item['timelineRange'] as Map;
+        final start = doc.Q.fromJson(
+          Map<String, dynamic>.from(range['start'] as Map),
+        );
+        final duration = doc.Q.fromJson(
+          Map<String, dynamic>.from(range['duration'] as Map),
+        );
+        if (start > cursor) {
+          contiguous.add({
+            'id': 'pro-gap-${t.id}-${cursor.n}-${cursor.d}',
+            'trackId': t.id,
+            'timelineRange': {
+              'start': cursor.toJson(),
+              'duration': (start - cursor).toJson(),
+            },
+          });
+        }
+        contiguous.add(item);
+        cursor = start + duration;
+      }
+      tracks.add({
+        'id': t.id,
+        'sequenceId': seq['id'],
+        'name': t.id,
+        'kind': audio ? 'audio' : 'video',
+        'order': index,
+        'locked': t.locked,
+        'muted': t.muted,
+        'solo': t.solo,
+        'syncLock': true,
+        'targeted': true,
+        'busId': audio ? 'bus-master' : null,
+        'items': contiguous,
+      });
+    }
+    seq['tracks'] = tracks;
+    seq['frameRate'] = {'n': 30, 'd': 1};
+    seq['duration'] = doc.Q
+        .of(
+          session.clips.fold<int>(0, (end, c) => c.endUs > end ? c.endUs : end),
+          1000000,
+        )
+        .toJson();
+    return doc.ProjectDocument.fromJson(raw);
+  }
+
+  void _publish(
+    doc.ProjectDocument document,
+    String message, {
+    String? operation,
+  }) {
+    final raw = document.toJson(),
+        seq = (raw['sequences'] as List).firstWhere(
+          (s) => s['id'] == raw['rootSequenceId'],
+        ) as Map;
+    final old = {for (final c in session.clips) c.id: c};
+    final clips = <WorkbenchClip>[];
+    for (final t in seq['tracks'] as List) {
+      for (final item in t['items'] as List) {
+        final previous = old[item['id']];
+        if (item['source'] == null && previous == null) continue;
+        clips.add(
+          WorkbenchClip(
+            id: item['id'] as String,
+            trackId: t['id'] as String,
+            label: item['name'] as String? ?? previous?.label ?? '空隙',
+            startUs: _us(item['timelineRange']['start']),
+            durationUs: _us(item['timelineRange']['duration']),
+            sourceInUs: item['sourceRange'] == null
+                ? 0
+                : _us(item['sourceRange']['start']),
+            rate: item['timeMap'] == null
+                ? 1
+                : _double(
+                    doc.Q.fromJson(
+                      Map<String, dynamic>.from(item['timeMap']['rate'] as Map),
+                    ),
+                  ),
+            assetId: previous?.assetId,
+            selected: previous?.selected ?? item['source'] != null,
+          ),
+        );
+      }
+    }
+    session.commitProfessional(
+      {
+        ...data,
+        'nleDocument': raw,
+        'trackKinds': {
+          for (final track in seq['tracks'] as List) track['id']: track['kind'],
+        },
+        'lastNleOp': ?operation,
+      },
+      clips: clips,
+      tracks: [
+        for (final t in seq['tracks'] as List)
+          WorkbenchTrack(
+            id: t['id'] as String,
+            locked: t['locked'] as bool,
+            muted: t['muted'] as bool,
+            solo: t['solo'] as bool,
+          ),
+      ],
+      message: message,
+    );
+  }
+
+  void applyNle(nle.NleOp operation) {
+    try {
+      final before = nleDocument,
+          result = const nle.NleEngine().apply(
+            before,
+            operation,
+            newId: () =>
+                'pro-${DateTime.now().microsecondsSinceEpoch}-${_allocation++}',
+          );
+      // Verify the exact core inverse before publishing a visible edit.
+      final restored = const nle.NleEngine()
+          .apply(result.document, result.inverse)
+          .document;
+      if (restored.canonicalJson != before.canonicalJson) {
+        throw StateError('NLE inverse mismatch');
+      }
+      _publish(
+        result.document,
+        'NLE ${operation.runtimeType} 已执行，可撤销/重做',
+        operation: operation.runtimeType.toString(),
+      );
+    } catch (e) {
+      status('NLE 约束：$e；工程未改动（无素材元数据的参考片段不可编辑）');
+    }
+  }
+
+  void stepProfessional(int direction) {
+    final c = session.selected.firstOrNull;
+    if (c == null) {
+      status('请先选中片段');
+      return;
+    }
+    final row = session.clips.where((v) => v.trackId == c.trackId).toList()
+      ..sort((a, b) => a.startUs.compareTo(b.startUs));
+    final i = row.indexWhere((v) => v.id == c.id),
+        delta = doc.Q.of(direction, 30);
+    switch (mode) {
+      case ProfessionalEditMode.select:
+        status('选择模式：切换到专业修剪模式后再应用一步');
+      case ProfessionalEditMode.ripple:
+        applyNle(nle.RippleTrimOp(clipId: c.id, edge: 'out', delta: delta));
+      case ProfessionalEditMode.slip:
+        applyNle(nle.SlipClipOp(clipId: c.id, sourceDelta: delta));
+      case ProfessionalEditMode.roll:
+        if (i + 1 < row.length) {
+          applyNle(
+            nle.RollEditOp(leftId: c.id, rightId: row[i + 1].id, delta: delta),
+          );
+        } else {
+          status('滚动需要右侧相邻片段');
+        }
+      case ProfessionalEditMode.slide:
+        if (i > 0 && i + 1 < row.length) {
+          applyNle(
+            nle.SlideClipOp(
+              leftId: row[i - 1].id,
+              clipId: c.id,
+              rightId: row[i + 1].id,
+              delta: delta,
+            ),
+          );
+        } else {
+          status('滑动需要左右相邻片段');
+        }
+    }
+  }
+
+  void detach() => clip == null
+      ? status('请先选择片段')
+      : applyNle(nle.DetachAudioOp(clipId: clip!.id));
+  void linkOrCut({bool cut = false, bool out = false}) {
+    final v = session.selected
+            .where((c) => !isAudioTrack(c.trackId))
+            .firstOrNull,
+        a = session.selected.where((c) => isAudioTrack(c.trackId)).firstOrNull;
+    if (v == null || a == null) {
+      status('请同时选择视频与音频片段；J/L-cut 要求已链接的音画');
+      return;
+    }
+    applyNle(
+      cut
+          ? nle.SplitEditJLCutOp(
+              videoClipId: v.id,
+              audioClipId: a.id,
+              edge: out ? 'out' : 'in',
+              delta: doc.Q.of(out ? 1 : -1, 30),
+            )
+          : nle.RelinkAudioOp(
+              videoClipId: v.id,
+              audioClipId: a.id,
+              newGroupId: 'link-${_allocation++}',
+            ),
+    );
+  }
+
+  void compound() {
+    final ids = session.selected.map((c) => c.id).toList();
+    if (ids.isEmpty) {
+      status('请先选择复合片段成员');
+      return;
+    }
+    applyNle(
+      nle.CreateCompoundClipOp(
+        clipIds: ids,
+        newSequenceId: 'compound-${_allocation++}',
+      ),
+    );
+  }
+}
+
+int _allocation = 0;
+
+double _double(doc.Q q) => q.n.toDouble() / q.d.toDouble();

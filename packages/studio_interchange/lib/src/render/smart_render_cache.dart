@@ -3,6 +3,7 @@
 library;
 
 import '../formats/hash.dart';
+import '../formats/canonical_json.dart';
 import '../model/time.dart';
 import '../model/timeline.dart';
 import 'export_preset.dart';
@@ -16,24 +17,16 @@ final class CacheFingerprint {
     ExportPreset? preset,
     Map<String, String> exportConfig = const {},
   }) {
-    final effectPart = [
-      for (final effect in effects) effect.fingerprintSource,
-    ].join('&');
-    final paramKeys = parameters.keys.toList()..sort();
-    final paramPart = [
-      for (final key in paramKeys) '$key=${parameters[key]}',
-    ].join(',');
-    final exportFields = <String, String>{
-      ...?preset?.fingerprintFields,
-      ...exportConfig,
-    };
-    final exportKeys = exportFields.keys.toList()..sort();
-    final exportPart = [
-      for (final key in exportKeys) '$key=${exportFields[key]}',
-    ].join(',');
-    return fnv1a64(
-      'source=$sourceContentHash|effects=$effectPart|params=$paramPart|export=$exportPart',
-    );
+    // v2 deliberately invalidates v1 keys. Encode structure, not delimiters;
+    // effect order is significant, object insertion order is not.
+    return fnv1a64(canonicalJson({
+      'version': 2,
+      'sourceContentHash': sourceContentHash,
+      'effects': [for (final effect in effects) effect.toJson()],
+      'parameters': parameters,
+      'preset': preset?.fingerprintFields,
+      'exportConfig': exportConfig,
+    }));
   }
 }
 

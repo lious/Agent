@@ -6,6 +6,10 @@ library;
 import 'package:studio_media_cache/studio_media_cache.dart';
 
 import 'workbench_motion_language.dart';
+
+import 'dart:convert';
+
+import 'professional_workbench_controller.dart';
 import 'live_preview_math.dart';
 
 import 'package:flutter/foundation.dart';
@@ -160,8 +164,10 @@ final class _Snapshot {
     this.proxyMode = ProxyMode.original,
     this.keyframes = const [],
     this.previewStrength = 1,
+    this.professional = const {},
   });
 
+  final Map<String, dynamic> professional;
   final List<AdmittedKeyframeMark> keyframes;
   final double previewStrength;
   final List<MediaBinEntry> media;
@@ -204,6 +210,32 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       ),
     ];
     _tracks = const [WorkbenchTrack(id: 'V1'), WorkbenchTrack(id: 'A1')];
+  }
+
+  Map<String, dynamic> _professional = {};
+  Map<String, dynamic> get professionalData =>
+      jsonDecode(jsonEncode(_professional)) as Map<String, dynamic>;
+  late final professional = ProfessionalWorkbenchController(this);
+  void commitProfessional(
+    Map<String, dynamic> next, {
+    List<WorkbenchClip>? clips,
+    List<WorkbenchTrack>? tracks,
+    List<int>? markers,
+    String? message,
+  }) {
+    final copy = jsonDecode(jsonEncode(next)) as Map<String, dynamic>;
+    _pushUndo();
+    _professional = copy;
+    if (clips != null) _clips = List.of(clips);
+    if (tracks != null) _tracks = List.of(tracks);
+    if (markers != null) this.markers = List.of(markers);
+    editMessage = message;
+    notifyListeners();
+  }
+
+  void professionalStatus(String message) {
+    editMessage = message;
+    notifyListeners();
   }
 
   final _undo = <_Snapshot>[];
@@ -783,6 +815,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   }
 
   Map<String, dynamic> toProjectJson() => {
+    'professional': professionalData,
     'media': [for (final e in _media) e.toJson()],
     'proxyMode': proxyMode.name,
     'playheadUs': playheadUs,
@@ -950,6 +983,10 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       if (loadedMedia.map((e) => e.id).toSet().length != loadedMedia.length) {
         return false;
       }
+      final loadedProfessional = jsonDecode(
+        jsonEncode(json['professional'] ?? <String, dynamic>{}),
+      ) as Map<String, dynamic>;
+      _professional = loadedProfessional;
       keyframes = loadedKeys;
       previewStrength = loadedStrength;
       _media = loadedMedia;
@@ -1171,6 +1208,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
           proxyMode: last.proxyMode,
           keyframes: last.keyframes,
           previewStrength: last.previewStrength,
+          professional: last.professional,
         ),
       );
     }
@@ -1198,6 +1236,8 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     String? prefabLabel,
   }) {
     if (boundDraftId == draftId) return;
+    _professional = {};
+    professional.clearInputs();
     _media = const [];
     proxyMode = ProxyMode.original;
     markers = [];
@@ -1348,6 +1388,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   }
 
   _Snapshot _snap() => _Snapshot(
+    professional: professionalData,
     clips: [for (final c in _clips) c],
     tracks: [for (final t in _tracks) t],
     playheadUs: playheadUs,
@@ -1364,6 +1405,8 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   );
 
   void _restore(_Snapshot snap) {
+    _professional =
+        jsonDecode(jsonEncode(snap.professional)) as Map<String, dynamic>;
     _media = List.of(snap.media);
     proxyMode = snap.proxyMode;
     keyframes = snap.keyframes;

@@ -3,6 +3,10 @@
 library;
 
 import 'package:material_ui/material_ui.dart';
+
+import 'professional_workbench_controller.dart';
+import 'professional_keymaps.dart';
+
 import 'package:studio_editor_ui/shell_panel_host.dart';
 import 'package:studio_editor_ui/studio_platform_ux.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
@@ -13,10 +17,12 @@ class SettingsCapabilityCenter extends StatelessWidget {
     required this.profile,
     required this.controllers,
     required this.onClose,
+    this.professional,
     this.selected,
     this.onSelect,
   });
 
+  final ProfessionalWorkbenchController? professional;
   final StudioPlatformUxProfile profile;
   final ShellPanelControllers controllers;
   final StudioFeatureEntry? selected;
@@ -48,9 +54,7 @@ class SettingsCapabilityCenter extends StatelessWidget {
                 key: Key('settings-web-boundary'),
                 leading: Icon(Icons.info_outline),
                 title: Text('Web 边界'),
-                subtitle: Text(
-                  '本地模型权重下载与本机硬件直通仅在桌面端可用，已收入本设置中心，不在创作首页展示无效按钮。',
-                ),
+                subtitle: Text('本地模型权重下载与本机硬件直通仅在桌面端可用，已收入本设置中心，不在创作首页展示无效按钮。'),
               ),
             if (profile.showLocalDraftDirectory)
               ListTile(
@@ -73,6 +77,16 @@ class SettingsCapabilityCenter extends StatelessWidget {
                     width: 260,
                     child: ListView(
                       children: [
+                        if (professional != null)
+                          ListTile(
+                            key: const Key('pro-keymap-settings'),
+                            title: const Text('快捷键方案'),
+                            onTap: () => showProfessionalKeymaps(
+                              context,
+                              professional!,
+                              profile.interactionPlatform,
+                            ),
+                          ),
                         for (final entry in settingsCenterEntries)
                           ListTile(
                             key: Key('settings-entry-${entry.name}'),

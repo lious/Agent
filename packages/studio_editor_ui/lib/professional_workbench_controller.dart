@@ -1,0 +1,649 @@
+/// Web-safe adapters for real engine calls and session-atomic history.
+library;
+
+import 'dart:convert';
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:studio_document/studio_document.dart' as doc;
+import 'package:studio_nle_ops/studio_nle_ops.dart' as nle;
+import 'package:studio_interchange/studio_interchange.dart' as exchange;
+import 'package:studio_motion_fx/studio_motion_fx.dart' as motion;
+import 'package:studio_color_hdr/studio_color_hdr.dart' as color;
+import 'package:studio_audio_dsp/studio_audio_dsp.dart' as audio;
+import 'package:studio_media_cache/studio_media_cache.dart';
+
+import 'workbench_session.dart';
+
+typedef ProfessionalPcmLoader = Future<audio.AudioBuffer?> Function(
+  MediaCacheSource source,
+);
+
+enum ProfessionalEditMode { select, ripple, roll, slip, slide }
+
+final class ProfessionalPixels {
+  ProfessionalPixels(this.width, this.height, Uint8List bytes)
+    : rgba = Uint8List.fromList(bytes) {
+    if (width < 1 ||
+        height < 1 ||
+        width * height > 262144 ||
+        rgba.length != width * height * 4) {
+      throw ArgumentError('Invalid decoded frame');
+    }
+  }
+  final int width, height;
+  final Uint8List rgba;
+}
+
+final class ProfessionalWorkbenchController {
+  ProfessionalWorkbenchController(this.session);
+  final DesktopWorkbenchSession session;
+  String inspectorTab = "";
+  void selectInspector(String tab) {
+    inspectorTab = tab;
+    status("检查器：$tab");
+  }
+
+  FilmstripCachePort? filmstripCache;
+  ProfessionalPcmLoader? pcmLoader;
+  final Map<String, ProfessionalPixels> pixels = {};
+  final Map<String, audio.AudioBuffer> pcm = {};
+  final queue = exchange.RenderQueueManager();
+  final cache = exchange.SmartRenderCache();
+  final Map<String, exchange.CacheLookup> jobCache = {};
+  void clearInputs() {
+    pixels.clear();
+    pcm.clear();
+  }
+
+  WorkbenchClip? get clip =>
+      session.selected.firstOrNull ?? session.clips.firstOrNull;
+  String get clipId => clip?.id ?? 'none';
+  Map<String, dynamic> get data => session.professionalData;
+  Map<String, dynamic> get config {
+    final all = data['clips'];
+    final value = all is Map ? all[clipId] : null;
+    return value is Map ? Map<String, dynamic>.from(value) : {};
+  }
+
+  double number(String key, double fallback) {
+    final v = config[key];
+    return v is num && v.isFinite ? v.toDouble() : fallback;
+  }
+
+  bool flag(String key) => config[key] == true;
+  String text(String key, String fallback) =>
+      config[key] is String ? config[key] as String : fallback;
+  void set(String key, Object? value) {
+    final d = data, all = Map<String, dynamic>.from(d['clips'] as Map? ?? {});
+    all[clipId] = {...config, key: value};
+    d['clips'] = all;
+    session.commitProfessional(
+      d,
+      message: '已更新 $key · ${clip?.label ?? "无片段"}',
+    );
+  }
+
+  ProfessionalEditMode get mode => ProfessionalEditMode.values.firstWhere(
+    (v) => v.name == data['editMode'],
+    orElse: () => ProfessionalEditMode.select,
+  );
+  void setMode(ProfessionalEditMode mode) {
+    session.commitProfessional({
+      ...data,
+      'editMode': mode.name,
+    }, message: '专业编辑模式：${mode.name}');
+  }
+
+  void status(String message) => session.professionalStatus(message);
+  motion.KeyframeTrack get motionTrack {
+    try {
+      if (config['curve'] is Map) {
+        return motion.KeyframeTrack.fromJson(
+          Map<String, dynamic>.from(config['curve'] as Map),
+        );
+      }
+    } catch (_) {
+      /* safe legacy/corruption fallback */
+    }
+    return motion.KeyframeTrack(
+      property: 'opacity',
+      keys: [
+        motion.BezierKeyframe(time: 0, value: 1),
+        motion.BezierKeyframe(
+          time: math.max(.001, (clip?.durationUs ?? 1000000) / 1e6),
+          value: 1,
+        ),
+      ],
+    );
+  }
+
+  motion.SpeedRampCurve get ramp {
+    final preset = motion.SpeedRampPreset.values.firstWhere(
+      (p) => p.name == text('ramp', 'montage'),
+      orElse: () => motion.SpeedRampPreset.montage,
+    );
+    final c = motion.SpeedRampCurve.preset(
+      preset,
+      sourceDuration: math.max(.001, (clip?.durationUs ?? 1000000) / 1e6),
+      reverse: flag('reverse'),
+      preservePitch: flag('preservePitch'),
+    );
+    return motion.SpeedRampCurve(
+      points: c.points,
+      reverse: c.reverse,
+      preservePitch: c.preservePitch,
+      freezes: flag('freeze')
+          ? [
+              motion.FreezeFrameSegment(
+                sourceTime: c.sourceDuration / 2,
+                duration: 1,
+              ),
+            ]
+          : [],
+    );
+  }
+
+  motion.MaskStack get masks {
+    final kind = motion.MaskShape.values.firstWhere(
+      (v) => v.name == text('mask', 'rectangle'),
+      orElse: () => motion.MaskShape.rectangle,
+    );
+    return motion.MaskStack([
+      motion.MaskStackEntry(
+        motion.ShapeMask(
+          id: 'mask-$clipId',
+          shape: kind,
+          feather: number('feather', 0),
+          invert: flag('maskInvert'),
+          polygon: [
+            motion.MotionPoint(-.5, -.5),
+            motion.MotionPoint(.5, -.5),
+            motion.MotionPoint(0, .5),
+          ],
+        ),
+      ),
+    ]);
+  }
+
+  List<motion.AdjustmentLayerClip> get adjustments => flag('adjustment')
+      ? [
+          motion.AdjustmentLayerClip(
+            id: 'adjust-$clipId',
+            start: 0,
+            end: math.max(.001, (clip?.durationUs ?? 1000000) / 1e6),
+            trackIndex: 1,
+            effects: [
+              motion.AdjustmentEffect(
+                id: 'color.exposure',
+                parameters: {'stops': number('lift', 0)},
+              ),
+            ],
+            intensityTrack: motionTrack,
+            masks: masks,
+          ),
+        ]
+      : [];
+  bool isAudioTrack(String id) {
+    final kinds = data['trackKinds'];
+    return kinds is Map && kinds.containsKey(id)
+        ? kinds[id] == 'audio'
+        : id.startsWith('A');
+  }
+
+  MediaCacheSource? sourceFor(WorkbenchClip c) =>
+      session.mediaSources[c.assetId ?? c.id];
+  Future<void> readPixels() async {
+    final c = clip, cache = filmstripCache;
+    if (c == null || cache == null || sourceFor(c) == null) {
+      status('无真实帧缓存；不以参考帧伪造像素示波器');
+      return;
+    }
+    final source = sourceFor(c)!, draft = session.boundDraftId;
+    try {
+      final frames = await cache.read(FilmstripRequest(source, frameCount: 1));
+      if (frames == null || frames.isEmpty) {
+        status('未生成真实抽取帧');
+        return;
+      }
+      final codec = await ui.instantiateImageCodec(
+        frames.first,
+        targetWidth: 64,
+      );
+      try {
+        final frame = await codec.getNextFrame();
+        try {
+          final bytes = await frame.image.toByteData(
+            format: ui.ImageByteFormat.rawRgba,
+          );
+          if (bytes != null &&
+              session.boundDraftId == draft &&
+              sourceFor(c)?.sourceHash == source.sourceHash) {
+            pixels[c.id] = ProfessionalPixels(
+              frame.image.width,
+              frame.image.height,
+              bytes.buffer.asUint8List(),
+            );
+            status('已采样真实抽取帧像素（缩略图，非 GPU 实时解码）');
+          }
+        } finally {
+          frame.image.dispose();
+        }
+      } finally {
+        codec.dispose();
+      }
+    } catch (e) {
+      status('真实帧采样失败：$e');
+    }
+  }
+
+  Future<void> readPcm() async {
+    final c = clip, loader = pcmLoader;
+    if (c == null || loader == null || sourceFor(c) == null) {
+      status('无 PCM 解码委托；峰值缓存不能还原真实 PCM');
+      return;
+    }
+    final source = sourceFor(c)!, draft = session.boundDraftId;
+    try {
+      final buffer = await loader(source);
+      if (session.boundDraftId != draft ||
+          sourceFor(c)?.sourceHash != source.sourceHash) {
+        return;
+      }
+      if (buffer == null) {
+        status('未生成 PCM');
+        return;
+      }
+      pcm[c.id] = buffer.copy();
+      status('已读取真实 PCM ${buffer.frames} 帧；未声明设备播放完成');
+    } catch (e) {
+      status('PCM 解码失败：$e');
+    }
+  }
+
+  ProfessionalPixels? get gradedPixels {
+    final input = pixels[clipId];
+    if (input == null) return null;
+    color.ColorLut lut(String name) => name == 'warm'
+        ? color.ColorLut1d.fromMapper(
+            (r, g, b) => color.Rgb(r * 1.08, g, b * .9),
+          )
+        : const color.IdentityLut();
+    final pipeline = color.ThreeStageLutPipeline(
+      inputLut: lut(text('inputLut', 'identity')),
+      creativeLut: lut(text('creativeLut', 'identity')),
+      outputLut: lut(text('outputLut', 'identity')),
+    );
+    final l = number('lift', 0),
+        g = number('gamma', 1),
+        gain = number('gain', 1);
+    final wheels = color.ColorWheelsNode(
+      lift: color.Rgb(l, l, l),
+      gamma: color.Rgb(g, g, g),
+      gain: color.Rgb(gain, gain, gain),
+    );
+    final hsl = color.HslSecondaryQualifier(hueShift: number('hue', 0));
+    final curve = color.MonotoneCubicSpline([
+      const color.CurveControlPoint(0, 0),
+      color.CurveControlPoint(
+        .5,
+        text('rgbCurve', 'linear') == 'contrast' ? .6 : .5,
+      ),
+      const color.CurveControlPoint(1, 1),
+    ]);
+    final curves = color.RgbLumaCurvesNode(luma: curve);
+    final output = Uint8List.fromList(input.rgba);
+    for (var i = 0; i < output.length; i += 4) {
+      final rgb = curves.evaluate(
+        hsl.evaluate(
+          wheels.evaluate(
+            pipeline.evaluate(
+              color.Rgb(
+                output[i] / 255,
+                output[i + 1] / 255,
+                output[i + 2] / 255,
+              ),
+            ),
+          ),
+        ),
+      );
+      output[i] = (rgb.r.clamp(0, 1) * 255).round();
+      output[i + 1] = (rgb.g.clamp(0, 1) * 255).round();
+      output[i + 2] = (rgb.b.clamp(0, 1) * 255).round();
+    }
+    return ProfessionalPixels(input.width, input.height, output);
+  }
+
+  color.VideoScopeSet? get scopes {
+    final p = gradedPixels;
+    return p == null
+        ? null
+        : const color.VideoScopesAnalyzer(
+            lumaBins: 64,
+            vectorscopeSize: 64,
+          ).analyzeRgba8(p.rgba, width: p.width, height: p.height);
+  }
+
+  audio.AudioBuffer? mix() {
+    final buffers = <String, audio.AudioBuffer>{};
+    final strips = <audio.MixerTrack>[];
+    for (final t in session.tracks.where((t) => isAudioTrack(t.id))) {
+      final candidates = session.clips
+          .where((c) => c.trackId == t.id && pcm[c.id] != null)
+          .toList();
+      if (candidates.isEmpty) continue;
+      // Explicit bounded per-strip audition: selected/source PCM, not a timeline render.
+      final c = candidates.first, buffer = pcm[c.id]!;
+      buffers[t.id] = buffer;
+      final stored = data['mixer'] is Map ? (data['mixer'] as Map)[t.id] : null;
+      final m = stored is Map ? stored : const {};
+      strips.add(
+        audio.MixerTrack(
+          id: t.id,
+          faderDb: (m['gain'] as num? ?? t.gainDb).toDouble(),
+          pan: (m['pan'] as num? ?? 0).toDouble(),
+          muted: t.muted,
+          solo: t.solo,
+          eq: m['eq'] == true
+              ? audio.ThreeBandParametricEq(sampleRate: buffer.sampleRate)
+              : null,
+          compressor: m['compressor'] == true
+              ? audio.DynamicsCompressor(sampleRate: buffer.sampleRate)
+              : null,
+          gate: m['gate'] == true
+              ? audio.NoiseGate(sampleRate: buffer.sampleRate)
+              : null,
+        ),
+      );
+    }
+    if (buffers.isEmpty) return null;
+    if (buffers.values.map((b) => b.sampleRate).toSet().length != 1) {
+      throw StateError('PCM 采样率不同，需显式重采样后再混音');
+    }
+    if (data['ducking'] == true) {
+      if (buffers.length < 2) throw StateError('自动闪避需要独立背景与人声 PCM');
+      final keys = buffers.keys.toList(),
+          bed = buffers[keys.first]!,
+          voice = buffers[keys[1]]!;
+      buffers[keys.first] = audio.AutoDuckingProcessor(
+        sampleRate: bed.sampleRate,
+      ).process(program: bed, sidechain: voice).$1;
+    }
+    return audio.AudioMixerGraph(
+      sampleRate: buffers.values.first.sampleRate,
+      tracks: strips,
+    ).mix(buffers).master;
+  }
+
+  void setMixer(String track, String key, Object value) {
+    final d = data,
+        m = Map<String, dynamic>.from(d['mixer'] as Map? ?? {}),
+        t = Map<String, dynamic>.from(m[track] as Map? ?? {});
+    t[key] = value;
+    m[track] = t;
+    d['mixer'] = m;
+    session.commitProfessional(d, message: '已更新混音 $track / $key');
+  }
+
+  void duck(bool enabled) => session.commitProfessional({
+    ...data,
+    'ducking': enabled,
+  }, message: enabled ? '闪避开启：需双路真实 PCM' : '闪避关闭');
+  void detectBeats() {
+    final c = clip, b = pcm[clipId];
+    if (c == null || b == null) {
+      status('未生成 PCM，未创建任何节拍标记');
+      return;
+    }
+    try {
+      final hits = audio.BeatMarkerDetector().detect(b);
+      final detected = hits
+          .map(
+            (h) =>
+                c.startUs +
+                ((h.timeSeconds - c.sourceInUs / 1e6) / c.rate * 1e6).round(),
+          )
+          .where((m) => m >= c.startUs && m <= c.endUs);
+      final markers = {...session.markers, ...detected}.toList()..sort();
+      session.commitProfessional(
+        data,
+        markers: markers,
+        message: '真实 PCM 节拍检测：${hits.length} 个候选标记（非人工节拍真值）',
+      );
+    } catch (e) {
+      status('节拍检测失败：$e');
+    }
+  }
+
+  void syncAudio() {
+    final selected = session.selected.where((c) => pcm[c.id] != null).toList();
+    if (selected.length < 2) {
+      status('多机位对齐需要选中至少两条已有真实 PCM 的片段');
+      return;
+    }
+    try {
+      final ref = pcm[selected.first.id]!,
+          hits = nle.MulticamAudioSync(sampleRate: ref.sampleRate).align(
+            reference: ref.planes.first,
+            tracks: {
+              for (final c in selected.skip(1)) c.id: pcm[c.id]!.planes.first,
+            },
+            maxOffsetSamples: math.min(2048, ref.frames ~/ 2),
+          );
+      if (selected.any((c) => session.isTrackLocked(c.trackId))) {
+        throw StateError('轨道已锁定');
+      }
+      if (hits.any((h) => h.status != nle.MulticamAudioSyncStatus.aligned)) {
+        throw StateError('存在静音/不相关/过短候选，未移动');
+      }
+      final shifts = {
+        for (final h in hits)
+          h.trackId: selected.first.startUs - (h.seconds * 1e6).round(),
+      };
+      if (shifts.values.any((v) => v < 0)) throw StateError('对齐后越过零点，未移动');
+      final clips = [
+        for (final c in session.clips)
+          shifts.containsKey(c.id) ? c.copyWith(startUs: shifts[c.id]) : c,
+      ];
+      for (final c in clips) {
+        if (clips.any(
+          (b) =>
+              c.id != b.id &&
+              c.trackId == b.trackId &&
+              c.startUs < b.endUs &&
+              b.startUs < c.endUs,
+        )) {
+          throw StateError('对齐将发生轨内碰撞');
+        }
+      }
+      session.commitProfessional(
+        data,
+        clips: clips,
+        message: '多机位 PCM 互相关对齐完成（无视频光流/解码推断）',
+      );
+    } catch (e) {
+      status('多机位约束：$e');
+    }
+  }
+
+  doc.WordTimedCaption caption({bool secondary = false}) {
+    final textValue = text(secondary ? 'secondaryText' : 'primaryText', ''),
+        language = text(
+          secondary ? 'secondaryLanguage' : 'primaryLanguage',
+          secondary ? 'en' : 'zh',
+        );
+    final words = textValue.runes.map(String.fromCharCode).toList(),
+        duration = math.max(1, (clip?.durationUs ?? 1000000) ~/ 1000);
+    return doc.WordTimedCaption(
+      id: secondary ? 'caption-secondary' : 'caption-primary',
+      startMs: 0,
+      endMs: duration,
+      language: language,
+      text: textValue,
+      words: [
+        for (var i = 0; i < words.length; i++)
+          doc.TimedWord(
+            text: words[i],
+            startMs: duration * i ~/ words.length,
+            endMs: duration * (i + 1) ~/ words.length,
+          ),
+      ],
+    );
+  }
+
+  doc.BilingualSubtitleTrack get bilingual {
+    final a = caption(), b = caption(secondary: true);
+    return doc.BilingualSubtitleTrack(
+      primaryLanguage: a.language,
+      secondaryLanguage: b.language,
+      cues: [
+        doc.BilingualSubtitleCue(
+          id: 'paired',
+          startMs: 0,
+          endMs: a.endMs,
+          primaryText: a.text,
+          secondaryText: b.text,
+          primaryLanguage: a.language,
+          secondaryLanguage: b.language,
+          primaryWords: a,
+          secondaryWords: b,
+        ),
+      ],
+    );
+  }
+
+  String captionExport(
+    doc.CaptionFormat format, {
+    doc.AssFontLayoutPolicy? fontPolicy,
+  }) => doc.DynamicCaptionFormats.exportBilingual(
+    bilingual,
+    format,
+    karaoke: doc.AssKaraokeMode.kf,
+    fontPolicy: fontPolicy,
+  ).text;
+  exchange.InterchangeTimeline get interchange => exchange.InterchangeTimeline(
+    id: session.boundDraftId ?? 'workbench',
+    name: '当前工作台',
+    frameRate: exchange.FrameRate(numerator: 30, denominator: 1),
+    tracks: [
+      for (final t in session.tracks)
+        exchange.InterchangeTrack(
+          id: t.id,
+          name: t.id,
+          kind: isAudioTrack(t.id)
+              ? exchange.TrackKind.audio
+              : exchange.TrackKind.video,
+          locked: t.locked,
+          items: [
+            for (final c in session.clips.where((c) => c.trackId == t.id))
+              exchange.InterchangeClip(
+                id: c.id,
+                name: c.label,
+                timelineStart: exchange.InterchangeTime.rational(
+                  c.startUs,
+                  1000000,
+                ),
+                duration: exchange.InterchangeTime.rational(
+                  c.durationUs,
+                  1000000,
+                ),
+                sourceIn: exchange.InterchangeTime.rational(
+                  c.sourceInUs,
+                  1000000,
+                ),
+                sourceOut: exchange.InterchangeTime.rational(
+                  c.sourceInUs + (c.durationUs * c.rate).round(),
+                  1000000,
+                ),
+                speed: exchange.InterchangeTime.rational(
+                  (c.rate * 1000).round(),
+                  1000,
+                ),
+              ),
+          ],
+        ),
+    ],
+  );
+  exchange.InterchangeExportResult exportProject(String format) =>
+      switch (format) {
+        'FCPXML' => exchange.FcpxmlCodec().export(interchange),
+        'EDL' => exchange.EdlCodec().export(interchange),
+        _ => exchange.OtioCodec().export(interchange),
+      };
+  exchange.InterchangeImportResult importPreview(String format, String input) =>
+      switch (format) {
+        'FCPXML' => exchange.FcpxmlCodec().import(input),
+        'EDL' => exchange.EdlCodec().import(input),
+        _ => exchange.OtioCodec().import(input),
+      };
+  void importTimeline(exchange.InterchangeTimeline timeline) {
+    if (timeline.tracks.map((t) => t.id).toSet().length !=
+            timeline.tracks.length ||
+        timeline.tracks
+                .expand((t) => t.clips)
+                .map((c) => c.id)
+                .toSet()
+                .length !=
+            timeline.tracks.expand((t) => t.clips).length) {
+      status('工程导入拒绝：重复标识');
+      return;
+    }
+    final clips = [
+      for (final t in timeline.tracks)
+        for (final c in t.clips)
+          WorkbenchClip(
+            id: c.id,
+            trackId: t.id,
+            label: c.name,
+            startUs: (c.timelineStart.seconds * 1e6).round(),
+            durationUs: (c.duration.seconds * 1e6).round(),
+            sourceInUs: (c.sourceIn.seconds * 1e6).round(),
+            rate: c.speed.seconds,
+          ),
+    ];
+    if (clips.any(
+      (c) => c.durationUs <= 0 || c.rate <= 0 || !c.rate.isFinite,
+    )) {
+      status('工程导入拒绝：不支持的变速/时长');
+      return;
+    }
+    session.commitProfessional(
+      {...data}..remove('nleDocument'),
+      clips: clips,
+      tracks: [
+        for (final t in timeline.tracks)
+          WorkbenchTrack(id: t.id, locked: t.locked),
+      ],
+      message: '已导入中立时间线元数据；媒体尚未重连，未声称媒体可播放',
+    );
+  }
+
+  String enqueue(exchange.ExportPreset preset) {
+    final id = queue.enqueue(
+      timelineId: session.boundDraftId ?? 'workbench',
+      outputName: 'export.${preset.container}',
+      preset: preset,
+      revision: jsonEncode(session.toProjectJson()),
+    );
+    jobCache[id] = cache.query(
+      fingerprint: exchange.CacheFingerprint.compute(
+        sourceContentHash: jsonEncode(
+          session.mediaSources.map(
+            (key, value) => MapEntry(key, value.sourceHash),
+          ),
+        ),
+        parameters: {'project': jsonEncode(session.toProjectJson())},
+        preset: preset,
+      ),
+      range: exchange.InterchangeRange(
+        start: exchange.InterchangeTime.zero,
+        end: exchange.InterchangeTime.rational(
+          session.timelineDurationUs,
+          1000000,
+        ),
+      ),
+    );
+    return id;
+  }
+}

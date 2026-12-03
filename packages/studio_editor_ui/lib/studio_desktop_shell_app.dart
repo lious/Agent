@@ -2,6 +2,9 @@
 /// This does not rewrite FoundationApp or WebStudioApp constructors.
 library;
 
+import 'professional_workbench_controller.dart';
+import 'professional_keymaps.dart';
+import 'professional_workbench_panels.dart';
 import 'media_bin_panel.dart';
 
 import 'package:studio_media_cache/studio_media_cache.dart';
@@ -43,6 +46,7 @@ class StudioDesktopShellApp extends StatefulWidget {
     this.storageLabel,
     this.mediaSources = const {},
     this.filmstripCache,
+    this.professionalPcmLoader,
     this.waveformCache,
     this.mediaProbe,
     this.proxyGenerator,
@@ -62,6 +66,7 @@ class StudioDesktopShellApp extends StatefulWidget {
   final String? storageLabel;
   final Map<String, MediaCacheSource> mediaSources;
   final FilmstripCachePort? filmstripCache;
+  final ProfessionalPcmLoader? professionalPcmLoader;
   final WaveformPeakCachePort? waveformCache;
   final MediaProbe? mediaProbe;
   final ProxyGeneratorPort? proxyGenerator;
@@ -239,6 +244,25 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
     final width =
         MediaQuery.maybeOf(context)?.size.width ?? widget.initialWidth ?? 1280;
     final profile = profileFor(width);
+    final action = professionalKeyAction(
+      session.professional,
+      event,
+      profile.interactionPlatform,
+      textFieldFocused: isTextEditingFocus(),
+    );
+    if (action != null) {
+      if (action == 'openRenderQueue') {
+        showProfessionalQueue(context, session.professional);
+        return KeyEventResult.handled;
+      }
+      final shortcut = professionalShortcut(action);
+      if (shortcut != null) {
+        session.handleShortcut(shortcut);
+      } else {
+        session.professionalStatus('快捷键 $action 尚未接入执行器');
+      }
+      return KeyEventResult.handled;
+    }
     final id = _router.resolveKeyEvent(
       event,
       platform: profile.interactionPlatform,
@@ -314,6 +338,7 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
                   mediaBin: bin(),
                   mediaToolbar: toolbar,
                   filmstripCache: widget.filmstripCache,
+                  professionalPcmLoader: widget.professionalPcmLoader,
                   waveformCache: widget.waveformCache,
                   prefabLoader: prefabLoader,
                   prefabRegistry: prefabRegistry,
@@ -343,6 +368,7 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
               if (route == StudioDesktopRoute.hub && session.settingsOpen)
                 Positioned.fill(
                   child: SettingsCapabilityCenter(
+                    professional: session.professional,
                     profile: profile,
                     controllers: controllers,
                     selected: session.settingsEntry,

@@ -1,0 +1,703 @@
+import 'dart:math' as math;
+
+import 'package:material_ui/material_ui.dart';
+import 'package:studio_motion_fx/studio_motion_fx.dart' as motion;
+import 'package:studio_color_hdr/studio_color_hdr.dart' as color;
+import 'package:studio_document/studio_document.dart' as doc;
+import 'package:studio_interchange/studio_interchange.dart' as exchange;
+
+import 'professional_workbench_controller.dart';
+import 'professional_nle_adapter.dart';
+import 'motion_fx_inspector_panel.dart';
+
+class ProfessionalEditingToolbar extends StatelessWidget {
+  const ProfessionalEditingToolbar({super.key, required this.controller});
+  final ProfessionalWorkbenchController controller;
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 40,
+    child: SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (final mode in ProfessionalEditMode.values)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: ChoiceChip(
+                key: Key('pro-mode-${mode.name}'),
+                label: Text(switch (mode) {
+                  ProfessionalEditMode.select => '选择',
+                  ProfessionalEditMode.ripple => '波纹 Ripple',
+                  ProfessionalEditMode.roll => '滚动 Roll',
+                  ProfessionalEditMode.slip => '滑移 Slip',
+                  ProfessionalEditMode.slide => '滑动 Slide',
+                }),
+                selected: controller.mode == mode,
+                onSelected: (_) => controller.setMode(mode),
+              ),
+            ),
+          TextButton(
+            onPressed: () => controller.stepProfessional(-1),
+            child: const Text('−1帧'),
+          ),
+          TextButton(
+            key: const Key('pro-step'),
+            onPressed: () => controller.stepProfessional(1),
+            child: const Text('+1帧'),
+          ),
+          TextButton(
+            key: const Key('pro-detach'),
+            onPressed: controller.detach,
+            child: const Text('音画分离'),
+          ),
+          TextButton(
+            onPressed: () => controller.linkOrCut(),
+            child: const Text('音画重连'),
+          ),
+          TextButton(
+            onPressed: () => controller.linkOrCut(cut: true),
+            child: const Text('J-cut'),
+          ),
+          TextButton(
+            onPressed: () => controller.linkOrCut(cut: true, out: true),
+            child: const Text('L-cut'),
+          ),
+          TextButton(
+            key: const Key('pro-compound'),
+            onPressed: controller.compound,
+            child: const Text('创建复合片段'),
+          ),
+          TextButton(
+            key: const Key('pro-sync'),
+            onPressed: controller.syncAudio,
+            child: const Text('多机位音频对齐'),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Scrollable inspector selected independently of the pre-existing capabilities.
+class ProfessionalInspector extends StatelessWidget {
+  const ProfessionalInspector({
+    super.key,
+    required this.controller,
+    required this.tab,
+  });
+  final ProfessionalWorkbenchController controller;
+  final String tab;
+  @override
+  Widget build(BuildContext context) {
+    final c = controller;
+    return SingleChildScrollView(
+      key: Key('pro-inspector-$tab'),
+      padding: const EdgeInsets.all(8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            '片段：${c.clip?.label ?? "未选择"}',
+            key: const Key('pro-selected-clip'),
+          ),
+          ...switch (tab) {
+            '动效' => _motion(c),
+            '调色' => _color(c),
+            '混音' => _mixer(c),
+            '动态字幕' => _caption(context, c),
+            _ => const <Widget>[],
+          },
+        ],
+      ),
+    );
+  }
+
+  Widget _choice(
+    ProfessionalWorkbenchController c,
+    String key,
+    String label,
+    List<String> values,
+    String fallback,
+  ) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(label),
+      DropdownButton<String>(
+        key: Key('pro-$key'),
+        isExpanded: true,
+        value: values.contains(c.text(key, fallback))
+            ? c.text(key, fallback)
+            : fallback,
+        items: [
+          for (final v in values) DropdownMenuItem(value: v, child: Text(v)),
+        ],
+        onChanged: (v) {
+          if (v != null) c.set(key, v);
+        },
+      ),
+    ],
+  );
+  Widget _slider(
+    ProfessionalWorkbenchController c,
+    String key,
+    String label,
+    double min,
+    double max,
+    double fallback,
+  ) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text('$label ${c.number(key, fallback).toStringAsFixed(2)}'),
+      Slider(
+        key: Key('pro-$key'),
+        min: min,
+        max: max,
+        value: c.number(key, fallback).clamp(min, max),
+        onChanged: (v) => c.set(key, v),
+      ),
+    ],
+  );
+  Widget _toggle(ProfessionalWorkbenchController c, String key, String label) =>
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: Text(label),
+        value: c.flag(key),
+        onChanged: (v) => c.set(key, v),
+      );
+  List<Widget> _motion(ProfessionalWorkbenchController c) => [
+    _choice(
+      c,
+      'ramp',
+      'Speed Ramp',
+      motion.SpeedRampPreset.values.map((v) => v.name).toList(),
+      'montage',
+    ),
+    _toggle(c, 'reverse', '倒放'),
+    _toggle(c, 'freeze', '定格 1 秒'),
+    _toggle(c, 'preservePitch', '保调请求（需 DSP 后端）'),
+    _choice(
+      c,
+      'mask',
+      '形状蒙版',
+      motion.MaskShape.values.map((v) => v.name).toList(),
+      'rectangle',
+    ),
+    _slider(c, 'feather', '羽化', 0, 1, 0),
+    _toggle(c, 'maskInvert', '反转蒙版'),
+    _toggle(c, 'adjustment', '调节图层'),
+    MotionFxInspectorPanel(
+      track: c.motionTrack,
+      onTrackChanged: (v) => c.set('curve', v.toJson()),
+      speedRamp: c.ramp,
+      masks: c.masks,
+      layers: c.adjustments,
+      playhead: math.max(
+        0,
+        (c.session.playheadUs - (c.clip?.startUs ?? 0)) / 1e6,
+      ),
+    ),
+  ];
+  List<Widget> _color(ProfessionalWorkbenchController c) {
+    final scopes = c.scopes, pixels = c.gradedPixels;
+    return [
+      for (final stage in ['inputLut', 'creativeLut', 'outputLut'])
+        _choice(c, stage, '三段 LUT · $stage', ['identity', 'warm'], 'identity'),
+      _slider(c, 'lift', 'Lift', -.2, .2, 0),
+      _slider(c, 'gamma', 'Gamma', .2, 2, 1),
+      _slider(c, 'gain', 'Gain', 0, 2, 1),
+      _slider(c, 'hue', 'HSL 色相偏移', -180, 180, 0),
+      _choice(c, 'rgbCurve', '亮度曲线', ['linear', 'contrast'], 'linear'),
+      OutlinedButton(
+        key: const Key('pro-read-pixels'),
+        onPressed: c.readPixels,
+        child: const Text('采样真实抽取帧'),
+      ),
+      _choice(c, 'scope', '视频示波器', [
+        'Waveform',
+        'Parade',
+        'Vectorscope',
+        'Histogram',
+      ], 'Waveform'),
+      if (scopes == null)
+        const Text('未提供真实解码像素；不以参考帧伪造示波器', key: Key('pro-no-pixels'))
+      else ...[
+        Text('真实像素 ${scopes.pixelCount} · CPU 缩略图采样，非 GPU 帧流'),
+        SizedBox(
+          height: 140,
+          child: CustomPaint(
+            key: const Key('pro-video-scopes'),
+            painter: ProfessionalScopesPainter(
+              scopes,
+              c.text('scope', 'Waveform'),
+            ),
+          ),
+        ),
+        if (pixels != null)
+          SizedBox(
+            height: 100,
+            child: CustomPaint(painter: ProfessionalPixelsPainter(pixels)),
+          ),
+      ],
+    ];
+  }
+
+  List<Widget> _mixer(ProfessionalWorkbenchController c) {
+    final widgets = <Widget>[
+      const Text('源 PCM 通道试听求值（非完整时间线离线混音，尚未连接设备输出）'),
+      OutlinedButton(onPressed: c.readPcm, child: const Text('读取所选片段真实 PCM')),
+    ];
+    for (final track in c.session.tracks.where((t) => c.isAudioTrack(t.id))) {
+      final value = c.data['mixer'] is Map
+              ? (c.data['mixer'] as Map)[track.id]
+              : null,
+          m = value is Map ? value : const {};
+      for (final key in ['gain', 'pan']) {
+        final defaultValue = key == 'gain' ? track.gainDb : 0.0;
+        widgets.add(Text('${track.id} ${key == 'gain' ? '推子 dB' : '声像'}'));
+        widgets.add(
+          Slider(
+            key: Key('pro-mixer-${track.id}-$key'),
+            min: key == 'gain' ? -60 : -1,
+            max: key == 'gain' ? 12 : 1,
+            value: (m[key] as num? ?? defaultValue).toDouble().clamp(
+              key == 'gain' ? -60.0 : -1.0,
+              key == 'gain' ? 12.0 : 1.0,
+            ),
+            onChanged: (v) => c.setMixer(track.id, key, v),
+          ),
+        );
+      }
+      for (final key in ['eq', 'compressor', 'gate']) {
+        widgets.add(
+          SwitchListTile(
+            title: Text('${track.id} $key'),
+            value: m[key] == true,
+            onChanged: (v) => c.setMixer(track.id, key, v),
+          ),
+        );
+      }
+    }
+    widgets.add(
+      SwitchListTile(
+        title: const Text('自动闪避（双路 PCM）'),
+        value: c.data['ducking'] == true,
+        onChanged: c.duck,
+      ),
+    );
+    widgets.add(
+      OutlinedButton(
+        key: const Key('pro-mix-evaluate'),
+        onPressed: () {
+          try {
+            final result = c.mix();
+            c.status(
+              result == null
+                  ? '未生成 PCM，未伪造混音'
+                  : 'DSP 已求值：${result.frames} 帧 ${result.channels} 声道，尚未连接播放设备',
+            );
+          } catch (e) {
+            c.status('混音约束：$e');
+          }
+        },
+        child: const Text('CPU 混音求值'),
+      ),
+    );
+    widgets.add(
+      OutlinedButton(
+        key: const Key('pro-detect-beats'),
+        onPressed: c.detectBeats,
+        child: const Text('节拍踩点检测 → 时间线标记'),
+      ),
+    );
+    return widgets;
+  }
+
+  List<Widget> _caption(
+    BuildContext context,
+    ProfessionalWorkbenchController c,
+  ) {
+    final a = c.caption(), style = c.text('captionStyle', 'karaoke');
+    final state =
+        doc.DynamicCaptionEvaluator(
+          style: doc.CaptionHighlightStyle.karaoke,
+        ).evaluate(
+          a,
+          math.max(0, (c.session.playheadUs - (c.clip?.startUs ?? 0)) ~/ 1000),
+        );
+    return [
+      const Text('手工文字 / 均分字级时间戳；非 ASR、非自动翻译'),
+      for (final key in [
+        'primaryText',
+        'secondaryText',
+        'primaryLanguage',
+        'secondaryLanguage',
+      ])
+        TextFormField(
+          key: ValueKey('${c.clipId}-$key'),
+          initialValue: c.text(
+            key,
+            key.endsWith('Language')
+                ? (key.startsWith('primary') ? 'zh' : 'en')
+                : '',
+          ),
+          decoration: InputDecoration(labelText: key),
+          onChanged: (v) => c.set(key, v),
+        ),
+      _choice(c, 'captionStyle', '动态花字', [
+        'karaoke',
+        'bounce',
+        'typewriter',
+      ], 'karaoke'),
+      Text(
+        '字级状态：${state.activeWordIndex}',
+        key: const Key('pro-caption-state'),
+      ),
+      Wrap(
+        children: [
+          for (var i = 0; i < a.words.length; i++)
+            if (style != 'typewriter' || i <= (state.activeWordIndex ?? -1))
+              Transform.scale(
+                scale: style == 'bounce' && i == state.activeWordIndex
+                    ? 1.2
+                    : 1,
+                child: Text(
+                  a.words[i].text,
+                  style: TextStyle(
+                    color: i == state.activeWordIndex
+                        ? Colors.yellow
+                        : Colors.white,
+                    backgroundColor: Colors.black,
+                  ),
+                ),
+              ),
+        ],
+      ),
+      Text(
+        c.caption(secondary: true).text,
+        key: const Key('pro-caption-secondary'),
+      ),
+      for (final format in doc.CaptionFormat.values)
+        OutlinedButton(
+          key: Key('pro-caption-export-${format.name}'),
+          onPressed: () => showDialog<void>(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: Text('${format.name.toUpperCase()} 导出预览'),
+              content: SizedBox(
+                width: 600,
+                child: SingleChildScrollView(
+                  child: SelectableText(_captionPreview(c, format)),
+                ),
+              ),
+            ),
+          ),
+          child: Text('${format.name.toUpperCase()} 预览'),
+        ),
+    ];
+  }
+}
+
+class ProfessionalScopesPainter extends CustomPainter {
+  ProfessionalScopesPainter(this.scopes, this.kind);
+  final color.VideoScopeSet scopes;
+  final String kind;
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size, Paint()..color = Colors.black);
+    final paint = Paint()..color = Colors.greenAccent;
+    if (kind == 'Histogram') {
+      final values = scopes.histogram.luma,
+          maxValue = math.max(1, scopes.histogram.luma.reduce(math.max));
+      for (var i = 0; i < values.length; i++) {
+        canvas.drawLine(
+          Offset(i / values.length * size.width, size.height),
+          Offset(
+            i / values.length * size.width,
+            size.height * (1 - values[i] / maxValue),
+          ),
+          paint,
+        );
+      }
+    } else if (kind == 'Vectorscope') {
+      final v = scopes.vectorscope;
+      for (var y = 0; y < v.size; y++) {
+        for (var x = 0; x < v.size; x++) {
+          if (v.countAt(x, y) > 0) {
+            canvas.drawCircle(
+              Offset(x / v.size * size.width, (1 - y / v.size) * size.height),
+              1.2,
+              paint,
+            );
+          }
+        }
+      }
+    } else {
+      final w = scopes.waveform;
+      for (var channel = 0; channel < (kind == 'Parade' ? 3 : 1); channel++) {
+        paint.color = kind == 'Parade'
+            ? [Colors.redAccent, Colors.greenAccent, Colors.blueAccent][channel]
+            : Colors.greenAccent;
+        for (var x = 0; x < w.width; x++) {
+          for (var bin = 0; bin < w.binCount; bin++) {
+            final count = kind == 'Parade'
+                ? scopes.parade.countAt(channel, x, bin)
+                : w.countAt(x, bin);
+            if (count > 0) {
+              canvas.drawCircle(
+                Offset(
+                  (x / w.width + channel) /
+                      (kind == 'Parade' ? 3 : 1) *
+                      size.width,
+                  (1 - bin / w.binCount) * size.height,
+                ),
+                1,
+                paint,
+              );
+            }
+          }
+        }
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(ProfessionalScopesPainter old) =>
+      old.scopes != scopes || old.kind != kind;
+}
+
+class ProfessionalPixelsPainter extends CustomPainter {
+  ProfessionalPixelsPainter(this.pixels);
+  final ProfessionalPixels pixels;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint();
+    for (var y = 0; y < pixels.height; y++) {
+      for (var x = 0; x < pixels.width; x++) {
+        final i = (y * pixels.width + x) * 4;
+        p.color = Color.fromARGB(
+          pixels.rgba[i + 3],
+          pixels.rgba[i],
+          pixels.rgba[i + 1],
+          pixels.rgba[i + 2],
+        );
+        canvas.drawRect(
+          Rect.fromLTWH(
+            x / pixels.width * size.width,
+            y / pixels.height * size.height,
+            size.width / pixels.width + 1,
+            size.height / pixels.height + 1,
+          ),
+          p,
+        );
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(ProfessionalPixelsPainter old) => old.pixels != pixels;
+}
+
+Future<void> showProfessionalInterchange(
+  BuildContext context,
+  ProfessionalWorkbenchController c,
+) => showDialog<void>(
+  context: context,
+  builder: (context) => _InterchangeDialog(controller: c),
+);
+
+class _InterchangeDialog extends StatefulWidget {
+  const _InterchangeDialog({required this.controller});
+  final ProfessionalWorkbenchController controller;
+  @override
+  State<_InterchangeDialog> createState() => _InterchangeDialogState();
+}
+
+class _InterchangeDialogState extends State<_InterchangeDialog> {
+  String format = 'OTIO', message = '';
+  final input = TextEditingController();
+  exchange.InterchangeTimeline? imported;
+  @override
+  void dispose() {
+    input.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final result = widget.controller.exportProject(format);
+    return AlertDialog(
+      title: const Text('工程互通 OTIO / FCPXML / EDL'),
+      content: SizedBox(
+        width: 650,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('中立时间线元数据互通；未映射的动效/混音/字幕、离线媒体及特效可能损失，不代表媒体打包。'),
+              DropdownButton<String>(
+                value: format,
+                items: [
+                  for (final v in ['OTIO', 'FCPXML', 'EDL'])
+                    DropdownMenuItem(value: v, child: Text(v)),
+                ],
+                onChanged: (v) => setState(() {
+                  format = v!;
+                  imported = null;
+                }),
+              ),
+              SelectableText(
+                result.document,
+                key: const Key('pro-interchange-export'),
+              ),
+              for (final w in result.warnings) Text('${w.code}: ${w.message}'),
+              TextField(
+                key: const Key('pro-interchange-input'),
+                controller: input,
+                maxLines: 4,
+                decoration: const InputDecoration(labelText: '粘贴工程文本'),
+              ),
+              TextButton(
+                key: const Key('pro-interchange-roundtrip'),
+                onPressed: () => setState(() {
+                  try {
+                    final r = widget.controller.importPreview(
+                      format,
+                      input.text.isEmpty ? result.document : input.text,
+                    );
+                    imported = r.timeline;
+                    message =
+                        '导入预览：${r.timeline?.tracks.length ?? 0} 轨\n${r.warnings.map((w) => '${w.code}: ${w.message}').join('\n')}';
+                  } catch (e) {
+                    imported = null;
+                    message = '解析失败：$e';
+                  }
+                }),
+                child: const Text('往返预览'),
+              ),
+              Text(message, key: const Key('pro-interchange-result')),
+              TextButton(
+                key: const Key('pro-interchange-apply'),
+                onPressed: imported == null
+                    ? null
+                    : () {
+                        widget.controller.importTimeline(imported!);
+                        Navigator.pop(context);
+                      },
+                child: const Text('应用导入（可撤销，媒体需重连）'),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('关闭'),
+        ),
+      ],
+    );
+  }
+}
+
+Future<void> showProfessionalQueue(
+  BuildContext context,
+  ProfessionalWorkbenchController c,
+) => showDialog<void>(
+  context: context,
+  builder: (context) => StatefulBuilder(
+    builder: (context, update) {
+      return AlertDialog(
+        title: const Text('渲染队列'),
+        content: SizedBox(
+          width: 650,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  '本地 FFmpeg / Web 编码执行器尚未注入。队列仅管理真实状态，不伪造编码完成或智能缓存命中。ProRes 等需另核授权/可用性。',
+                ),
+                Wrap(
+                  children: [
+                    for (final preset in [
+                      exchange.ExportPreset.h264,
+                      exchange.ExportPreset.prores,
+                      exchange.ExportPreset.webm,
+                      exchange.ExportPreset.audioOnly,
+                    ])
+                      TextButton(
+                        onPressed: () => update(() {
+                          c.enqueue(preset);
+                        }),
+                        child: Text('入队 ${preset.id}'),
+                      ),
+                  ],
+                ),
+                for (final job in c.queue.jobs)
+                  Card(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '${job.outputName} · ${job.status.name} · ${c.jobCache[job.id]?.isFullHit == true ? '缓存命中' : '缓存未命中（未生成渲染载荷）'}',
+                        ),
+                        Wrap(
+                          children: [
+                            for (final action in ['开始', '暂停', '恢复', '取消', '重试'])
+                              TextButton(
+                                onPressed: () => update(() {
+                                  try {
+                                    switch (action) {
+                                      case '开始':
+                                        final started = c.queue.startNext();
+                                        if (started != null) {
+                                          c.queue.fail(
+                                            started.id,
+                                            '未注入本地 FFmpeg / Web 编码执行器',
+                                          );
+                                        }
+                                      case '暂停':
+                                        c.queue.pause(job.id);
+                                      case '恢复':
+                                        c.queue.resume(job.id);
+                                      case '取消':
+                                        c.queue.cancel(job.id);
+                                      case '重试':
+                                        c.queue.retry(job.id);
+                                    }
+                                  } catch (e) {
+                                    c.status('队列约束：$e');
+                                  }
+                                }),
+                                child: Text(action),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('关闭'),
+          ),
+        ],
+      );
+    },
+  ),
+);
+
+String _captionPreview(
+  ProfessionalWorkbenchController c,
+  doc.CaptionFormat format,
+) {
+  try {
+    return c.captionExport(format);
+  } catch (e) {
+    return '导出约束：$e；ASS 需注入实际字体准入策略，未伪造字体可用性。';
+  }
+}

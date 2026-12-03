@@ -2,9 +2,12 @@
 /// desktop splitters, and a timeline. Web-safe, no dart:io.
 library;
 
+import 'professional_workbench_controller.dart';
+
 import 'package:studio_media_cache/studio_media_cache.dart';
 
 import 'pro_timeline_editor.dart';
+import 'professional_workbench_panels.dart';
 import 'default_workbench_live_preview.dart';
 import 'mounted_cast_panel.dart';
 
@@ -35,6 +38,7 @@ class DesktopWorkbenchShell extends StatelessWidget {
     this.audioPeaks = const {},
     this.mediaSources = const {},
     this.filmstripCache,
+    this.professionalPcmLoader,
     this.waveformCache,
     this.mediaBin,
     this.mediaToolbar,
@@ -52,11 +56,14 @@ class DesktopWorkbenchShell extends StatelessWidget {
   final Map<String, AudioWaveformPeaks> audioPeaks;
   final Map<String, MediaCacheSource> mediaSources;
   final FilmstripCachePort? filmstripCache;
+  final ProfessionalPcmLoader? professionalPcmLoader;
   final WaveformPeakCachePort? waveformCache;
   final Widget? mediaBin, mediaToolbar;
 
   @override
   Widget build(BuildContext context) {
+    session.professional.filmstripCache = filmstripCache;
+    session.professional.pcmLoader = professionalPcmLoader;
     return ListenableBuilder(
       listenable: Listenable.merge([session, drafts]),
       builder: (context, _) {
@@ -112,6 +119,7 @@ class DesktopWorkbenchShell extends StatelessWidget {
                     child: SettingsCapabilityCenter(
                       profile: profile,
                       controllers: controllers,
+                      professional: session.professional,
                       selected: session.settingsEntry,
                       onSelect: session.openSettings,
                       onClose: session.closeSettings,
@@ -143,6 +151,7 @@ class _TopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final compact = MediaQuery.sizeOf(context).width < 600;
     final modifier = profile.primaryModifierLabel;
     final title = drafts.openDraft?.title ?? '未命名工程';
     return Material(
@@ -161,6 +170,22 @@ class _TopBar extends StatelessWidget {
               child: _TitleField(drafts: drafts, title: title),
             ),
 
+            if (!compact)
+              IconButton(
+                key: const Key('pro-interchange'),
+                tooltip: '工程互通',
+                icon: const Icon(Icons.swap_horiz),
+                onPressed: () =>
+                    showProfessionalInterchange(context, session.professional),
+              ),
+            if (!compact)
+              IconButton(
+                key: const Key('pro-render-queue'),
+                tooltip: '渲染队列',
+                icon: const Icon(Icons.queue),
+                onPressed: () =>
+                    showProfessionalQueue(context, session.professional),
+              ),
             _iconAction(
               key: 'workbench-undo',
               icon: Icons.undo,
@@ -184,13 +209,39 @@ class _TopBar extends StatelessWidget {
               label: profile.showShortcutBadges ? '导出 $modifier+E' : '导出',
               onPressed: () => session.handleShortcut(DesktopShortcutId.export),
             ),
-            IconButton(
-              key: const Key('workbench-cheatsheet-toggle'),
-              tooltip: '快捷键速查',
-              onPressed: () =>
-                  session.handleShortcut(DesktopShortcutId.toggleCheatsheet),
-              icon: const Icon(Icons.help_outline),
-            ),
+            if (compact)
+              PopupMenuButton<String>(
+                key: const Key('pro-compact-menu'),
+                tooltip: '更多专业工具',
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'interchange', child: Text('工程互通')),
+                  PopupMenuItem(value: 'queue', child: Text('渲染队列')),
+                  PopupMenuItem(value: 'shortcuts', child: Text('快捷键速查')),
+                ],
+                onSelected: (value) {
+                  switch (value) {
+                    case 'interchange':
+                      showProfessionalInterchange(
+                        context,
+                        session.professional,
+                      );
+                    case 'queue':
+                      showProfessionalQueue(context, session.professional);
+                    case 'shortcuts':
+                      session.handleShortcut(
+                        DesktopShortcutId.toggleCheatsheet,
+                      );
+                  }
+                },
+              )
+            else
+              IconButton(
+                key: const Key('workbench-cheatsheet-toggle'),
+                tooltip: '快捷键速查',
+                onPressed: () =>
+                    session.handleShortcut(DesktopShortcutId.toggleCheatsheet),
+                icon: const Icon(Icons.help_outline),
+              ),
             IconButton(
               key: const Key('workbench-settings'),
               tooltip: '设置与能力',
@@ -572,6 +623,30 @@ class _DrawerPane extends StatelessWidget {
       color: Theme.of(context).colorScheme.surface,
       child: Column(
         children: [
+          SizedBox(
+            height: 40,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final tab in ['基础', '动效', '调色', '混音', '动态字幕'])
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                      child: ChoiceChip(
+                        key: Key('pro-tab-$tab'),
+                        label: Text(tab),
+                        selected:
+                            session.professional.inspectorTab ==
+                            (tab == '基础' ? '' : tab),
+                        onSelected: (_) => session.professional.selectInspector(
+                          tab == '基础' ? '' : tab,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
@@ -583,7 +658,10 @@ class _DrawerPane extends StatelessWidget {
                       key: Key('workbench-drawer-tab-${entry.name}'),
                       label: Text(featureEntryTitle(entry)),
                       selected: session.drawerTool == entry,
-                      onSelected: (_) => session.openDrawer(entry),
+                      onSelected: (_) {
+                        session.professional.selectInspector('');
+                        session.openDrawer(entry);
+                      },
                     ),
                   ),
               ],
@@ -595,7 +673,12 @@ class _DrawerPane extends StatelessWidget {
             onRemove: session.removePrefab,
           ),
           Expanded(
-            child: session.drawerTool == null
+            child: session.professional.inspectorTab.isNotEmpty
+                ? ProfessionalInspector(
+                    controller: session.professional,
+                    tab: session.professional.inspectorTab,
+                  )
+                : session.drawerTool == null
                 ? SingleChildScrollView(
                     child: Column(
                       children: [
@@ -671,8 +754,9 @@ class _TimelineDock extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
             ),
           ),
+        ProfessionalEditingToolbar(controller: session.professional),
         SizedBox(
-          height: height.clamp(120, 480),
+          height: (height - 40).clamp(120, 480),
           child: ProTimelineEditor(
             session: session,
             audioPeaks: audioPeaks,
