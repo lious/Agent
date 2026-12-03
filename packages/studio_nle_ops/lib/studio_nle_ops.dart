@@ -7,3 +7,8 @@ export 'src/codes.dart';
 export 'src/engine.dart';
 export 'src/ops.dart';
 export 'src/multicam_audio_sync.dart';
+export 'src/scene_detect/scene_cut_detect_request.dart';
+export 'src/scene_detect/scene_cut_point.dart';
+export 'src/scene_detect/scene_cut_detect_result.dart';
+export 'src/scene_detect/local_scene_cut_detector.dart';
+export 'src/scene_detect/scene_cut_split_planner.dart';
