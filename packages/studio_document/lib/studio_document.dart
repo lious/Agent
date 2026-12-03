@@ -30,6 +30,7 @@ export 'src/compound_clip.dart';
 export 'src/recovery/recovery.dart';
 export 'src/review/review.dart';
 export 'src/localization/localization.dart';
+export 'src/brand_kit/brand_kit.dart';
 export 'marker.dart';
 export 'marker_sidecar.dart';
 export 'audio_bus.dart';
