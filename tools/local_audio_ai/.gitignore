@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+*.wav
+*.mp3
+*.flac
+*.ogg
+*.m4a
+*.onnx
+*.rnnn
+*.pb
+*.pth
+*.bin
+*.pt
+.cache/

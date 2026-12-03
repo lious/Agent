@@ -1,0 +1,3 @@
+# Measurement and report helpers. FFmpeg + espeak-ng are system packages.
+# RNNoise inference is performed by FFmpeg's arnndn filter, not by Python.
+numpy>=2.0
