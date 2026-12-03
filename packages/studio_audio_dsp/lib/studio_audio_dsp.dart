@@ -39,3 +39,4 @@ export 'src/voice_enhance/voice_enhance.dart';
 export 'src/loudness/loudness.dart';
 export 'src/fx_chain/fx_chain.dart';
 export 'src/ducking/ducking.dart';
+export 'src/beat_markers/beat_markers.dart';
