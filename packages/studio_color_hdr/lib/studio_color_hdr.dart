@@ -32,3 +32,4 @@ export 'src/qualifier/qualifier_codes.dart';
 export 'src/qualifier/hsl_qualifier_spec.dart';
 export 'src/qualifier/power_window_spec.dart';
 export 'src/qualifier/secondary_color_grade_node.dart';
+export 'src/optical/optical.dart';
