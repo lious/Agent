@@ -24,3 +24,8 @@ export 'src/download/download_session.dart';
 export 'src/download/integrity.dart';
 export 'src/download/sha256.dart';
 export 'src/offload/offload_coordinator.dart';
+
+export 'src/handoff/handoff_coordinator.dart';
+export 'src/handoff/handoff_enums.dart';
+export 'src/handoff/job_checkpoint.dart';
+export 'src/handoff/job_journal.dart';
