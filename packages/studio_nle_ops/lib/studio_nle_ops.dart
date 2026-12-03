@@ -17,3 +17,4 @@ export 'src/multicam/timecode.dart';
 export 'src/multicam/multicam_angle_source.dart';
 export 'src/multicam/multicam_sync_planner.dart';
 export 'src/multicam/multicam_angle_switcher.dart';
+export 'src/keyframes/keyframes.dart';
