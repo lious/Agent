@@ -36,6 +36,8 @@ class DesktopWorkbenchShell extends StatelessWidget {
     this.mediaSources = const {},
     this.filmstripCache,
     this.waveformCache,
+    this.mediaBin,
+    this.mediaToolbar,
   });
 
   final DesktopWorkbenchSession session;
@@ -51,6 +53,7 @@ class DesktopWorkbenchShell extends StatelessWidget {
   final Map<String, MediaCacheSource> mediaSources;
   final FilmstripCachePort? filmstripCache;
   final WaveformPeakCachePort? waveformCache;
+  final Widget? mediaBin, mediaToolbar;
 
   @override
   Widget build(BuildContext context) {
@@ -73,6 +76,7 @@ class DesktopWorkbenchShell extends StatelessWidget {
                       onBackToHub: onBackToHub,
                       onOpenSettings: onOpenSettings,
                     ),
+                    ?mediaToolbar,
                     Expanded(
                       child: _UpperStage(
                         session: session,
@@ -82,6 +86,7 @@ class DesktopWorkbenchShell extends StatelessWidget {
                         width: width,
                         prefabLoader: prefabLoader,
                         prefabRegistry: prefabRegistry,
+                        mediaBin: mediaBin,
                       ),
                     ),
                     _TimelineDock(
@@ -287,6 +292,7 @@ class _UpperStage extends StatelessWidget {
     required this.width,
     this.prefabLoader,
     this.prefabRegistry,
+    this.mediaBin,
   });
 
   final DesktopWorkbenchSession session;
@@ -296,6 +302,7 @@ class _UpperStage extends StatelessWidget {
   final double width;
   final PrefabAssetLoader? prefabLoader;
   final PrefabRegistry? prefabRegistry;
+  final Widget? mediaBin;
 
   @override
   Widget build(BuildContext context) {
@@ -322,6 +329,7 @@ class _UpperStage extends StatelessWidget {
                     session: session,
                     loader: prefabLoader,
                     registry: prefabRegistry,
+                    mediaBin: mediaBin,
                   ),
                   _DrawerPane(session: session, controllers: controllers),
                 ],
@@ -341,6 +349,7 @@ class _UpperStage extends StatelessWidget {
             session: session,
             loader: prefabLoader,
             registry: prefabRegistry,
+            mediaBin: mediaBin,
           ),
         ),
         _Splitter(
@@ -368,14 +377,39 @@ class _UpperStage extends StatelessWidget {
 }
 
 class _MediaPane extends StatelessWidget {
-  const _MediaPane({required this.session, this.loader, this.registry});
+  const _MediaPane({
+    required this.session,
+    this.loader,
+    this.registry,
+    this.mediaBin,
+  });
 
   final DesktopWorkbenchSession session;
   final PrefabAssetLoader? loader;
   final PrefabRegistry? registry;
+  final Widget? mediaBin;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => mediaBin == null
+      ? _content(context)
+      : DefaultTabController(
+          length: 2,
+          child: Column(
+            children: [
+              const TabBar(
+                tabs: [
+                  Tab(text: '预制'),
+                  Tab(key: Key('media-bin-tab'), text: '素材箱'),
+                ],
+              ),
+              Expanded(
+                child: TabBarView(children: [_content(context), mediaBin!]),
+              ),
+            ],
+          ),
+        );
+
+  Widget _content(BuildContext context) {
     return Column(
       children: [
         Wrap(

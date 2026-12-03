@@ -2,6 +2,8 @@
 /// This does not rewrite FoundationApp or WebStudioApp constructors.
 library;
 
+import 'media_bin_panel.dart';
+
 import 'package:studio_media_cache/studio_media_cache.dart';
 
 import 'dart:async';
@@ -42,6 +44,9 @@ class StudioDesktopShellApp extends StatefulWidget {
     this.mediaSources = const {},
     this.filmstripCache,
     this.waveformCache,
+    this.mediaProbe,
+    this.proxyGenerator,
+    this.mediaExists,
   });
 
   final StudioPlatformUxKind? kindOverride;
@@ -58,6 +63,9 @@ class StudioDesktopShellApp extends StatefulWidget {
   final Map<String, MediaCacheSource> mediaSources;
   final FilmstripCachePort? filmstripCache;
   final WaveformPeakCachePort? waveformCache;
+  final MediaProbe? mediaProbe;
+  final ProxyGeneratorPort? proxyGenerator;
+  final Future<bool> Function(String)? mediaExists;
 
   @override
   State<StudioDesktopShellApp> createState() => StudioDesktopShellAppState();
@@ -268,6 +276,28 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
         builder: (context, constraints) {
           final width = widget.initialWidth ?? constraints.maxWidth;
           final profile = profileFor(width);
+          Widget bin() => MediaBinPanel(
+            session: session,
+            probe: widget.mediaProbe,
+            generator: widget.proxyGenerator,
+            exists: widget.mediaExists,
+            onInsert: () =>
+                setState(() => route = StudioDesktopRoute.workbench),
+          );
+          final toolbar = MediaProxyToolbar(
+            session: session,
+            onOpen: () {
+              if (drafts.openDraft == null) {
+                handleHubAction(StudioFeatureEntry.newVideoProject);
+              }
+              showDialog<void>(
+                context: context,
+                builder: (context) => Dialog(
+                  child: SizedBox(width: 600, height: 500, child: bin()),
+                ),
+              );
+            },
+          );
           final body = route == StudioDesktopRoute.workbench
               ? DesktopWorkbenchShell(
                   session: session,
@@ -277,13 +307,19 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
                   onBackToHub: openHub,
                   onOpenSettings: openSettings,
                   widthOverride: width,
-                  mediaSources: widget.mediaSources,
+                  mediaSources: {
+                    ...widget.mediaSources,
+                    ...session.mediaSources,
+                  },
+                  mediaBin: bin(),
+                  mediaToolbar: toolbar,
                   filmstripCache: widget.filmstripCache,
                   waveformCache: widget.waveformCache,
                   prefabLoader: prefabLoader,
                   prefabRegistry: prefabRegistry,
                 )
               : CreationHubScreen(
+                  mediaToolbar: toolbar,
                   drafts: drafts,
                   profile: profile,
                   onOpenDraft: openWorkbench,

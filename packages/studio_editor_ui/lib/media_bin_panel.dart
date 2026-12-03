@@ -1,0 +1,371 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:studio_media_cache/studio_media_cache.dart';
+
+import 'workbench_session.dart';
+
+class MediaProxyToolbar extends StatelessWidget {
+  const MediaProxyToolbar({
+    super.key,
+    required this.session,
+    required this.onOpen,
+  });
+  final DesktopWorkbenchSession session;
+  final VoidCallback onOpen;
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    child: Row(
+      children: [
+        TextButton(
+          key: const Key('media-bin-open'),
+          onPressed: onOpen,
+          child: const Text('素材箱'),
+        ),
+        DropdownButton<ProxyMode>(
+          key: const Key('global-proxy-mode'),
+          value: session.proxyMode,
+          items: [
+            for (final mode in ProxyMode.values)
+              DropdownMenuItem(value: mode, child: Text(proxyLabel(mode))),
+          ],
+          onChanged: (mode) {
+            if (mode != null) session.setProxyMode(mode);
+          },
+        ),
+        if (session.proxyMode != ProxyMode.original) const Text('未生成的代理不可用'),
+        if (session.media.any((e) => e.offline))
+          TextButton(
+            key: const Key('offline-media-banner'),
+            onPressed: onOpen,
+            child: Text(
+              '离线媒体 ${session.media.where((e) => e.offline).length} · Relink',
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+String proxyLabel(ProxyMode mode) => switch (mode) {
+  ProxyMode.original => '原片',
+  ProxyMode.half => '1/2 代理',
+  ProxyMode.quarter => '1/4 代理',
+};
+
+class MediaBinPanel extends StatefulWidget {
+  const MediaBinPanel({
+    super.key,
+    required this.session,
+    this.probe,
+    this.generator,
+    this.exists,
+    this.onInsert,
+  });
+  final DesktopWorkbenchSession session;
+  final MediaProbe? probe;
+  final ProxyGeneratorPort? generator;
+  final Future<bool> Function(String)? exists;
+  final VoidCallback? onInsert;
+  @override
+  State<MediaBinPanel> createState() => _MediaBinPanelState();
+}
+
+class _MediaBinPanelState extends State<MediaBinPanel> {
+  final filter = MediaBinController();
+  late final manager = ProxyMediaManager(generator: widget.generator);
+  String? message;
+  bool busy = false;
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(_refresh);
+  }
+
+  Future<void> _refresh() async {
+    if (widget.exists == null) return;
+    await _run(() async {
+      final before = widget.session.media;
+      final result = await const OfflineRelinkService().detect(
+        before,
+        widget.exists!,
+      );
+      if (!mounted ||
+          widget.session.media.map((e) => e.source.uri).join() !=
+              before.map((e) => e.source.uri).join()) {
+        return;
+      }
+      widget.session.refreshMediaStatus(result);
+    });
+  }
+
+  Future<void> _run(Future<void> Function() work) async {
+    if (!mounted || busy) return;
+    setState(() {
+      busy = true;
+      message = null;
+    });
+    try {
+      await work();
+    } catch (e) {
+      if (mounted) setState(() => message = '$e');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<String?> _path(String title) async {
+    final value = await showDialog<String>(
+      context: context,
+      builder: (context) => _MediaPathDialog(title: title),
+    );
+    return value?.trim().isEmpty == true ? null : value;
+  }
+
+  Future<void> _import() async {
+    final path = await _path('导入媒体');
+    if (path == null || widget.probe == null) return;
+    final draft = widget.session.boundDraftId;
+    await _run(() async {
+      final entry = await widget.probe!(path);
+      if (!mounted || widget.session.boundDraftId != draft) return;
+      widget.session.putMedia(entry);
+    });
+  }
+
+  Future<void> _relink(MediaBinEntry old) async {
+    final path = await _path('Relink ${old.name}');
+    if (path == null || widget.probe == null) return;
+    final draft = widget.session.boundDraftId;
+    await _run(() async {
+      final candidate = await widget.probe!(path);
+      if (!mounted || widget.session.boundDraftId != draft) return;
+      widget.session.relinkMedia(old.id, candidate);
+    });
+  }
+
+  Future<void> _proxy(MediaBinEntry entry) async {
+    final draft = widget.session.boundDraftId;
+    await _run(() async {
+      final requested = entry.proxyOverride ?? widget.session.proxyMode;
+      final mode = requested == ProxyMode.original ? ProxyMode.half : requested;
+      final result = await manager.generate(entry, mode);
+      if (!mounted || widget.session.boundDraftId != draft) return;
+      final matches = widget.session.media.where(
+        (e) =>
+            e.id == entry.id && e.source.sourceHash == entry.source.sourceHash,
+      );
+      if (matches.isEmpty) return;
+      final current = matches.first;
+      widget.session.putMedia(
+        current.copyWith(
+          proxies: [...current.proxies.where((p) => p.mode != mode), result],
+        ),
+      );
+    });
+  }
+
+  bool _canInsert(MediaBinEntry entry) {
+    if (!entry.offline) return true;
+    manager.globalMode = widget.session.proxyMode;
+    try {
+      manager.playbackSource(entry);
+      return true;
+    } on MediaCacheException {
+      return false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Material(
+    child: ListenableBuilder(
+      listenable: widget.session,
+      builder: (context, _) => Column(
+        key: const Key('media-bin-panel'),
+        children: [
+          Wrap(
+            spacing: 4,
+            children: [
+              TextButton(
+                key: const Key('media-bin-import'),
+                onPressed: busy || widget.probe == null ? null : _import,
+                child: const Text('导入媒体'),
+              ),
+              TextButton(
+                onPressed: busy || widget.exists == null ? null : _refresh,
+                child: const Text('检测离线'),
+              ),
+              DropdownButton<MediaBinType>(
+                hint: const Text('全部类型'),
+                value: filter.type,
+                items: [
+                  const DropdownMenuItem<MediaBinType>(
+                    value: null,
+                    child: Text('全部类型'),
+                  ),
+                  for (final t in MediaBinType.values)
+                    DropdownMenuItem(value: t, child: Text(t.name)),
+                ],
+                onChanged: (v) => setState(() => filter.type = v),
+              ),
+              DropdownButton<MediaBinStatus>(
+                hint: const Text('全部状态'),
+                value: filter.status,
+                items: [
+                  const DropdownMenuItem<MediaBinStatus>(
+                    value: null,
+                    child: Text('全部状态'),
+                  ),
+                  for (final t in MediaBinStatus.values)
+                    DropdownMenuItem(value: t, child: Text(t.name)),
+                ],
+                onChanged: (v) => setState(() => filter.status = v),
+              ),
+            ],
+          ),
+          if (widget.probe == null) const Text('此平台未配置媒体文件适配器；不伪造导入/重连'),
+          TextField(
+            key: const Key('media-bin-search'),
+            decoration: const InputDecoration(labelText: '搜索素材'),
+            onChanged: (v) => setState(() => filter.query = v),
+          ),
+          TextField(
+            decoration: const InputDecoration(labelText: '标签（逗号分隔）'),
+            onChanged: (v) => setState(
+              () => filter.tags = v
+                  .split(',')
+                  .map((v) => v.trim())
+                  .where((v) => v.isNotEmpty)
+                  .toSet(),
+            ),
+          ),
+          if (message != null)
+            Text(message!, key: const Key('media-bin-message')),
+          if (busy) const Text('处理中 / generating'),
+          Expanded(
+            child: ListView(
+              children: [
+                for (final e in filter.filter(widget.session.media))
+                  Column(
+                    key: Key('media-entry-${e.id}'),
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${e.offline ? '离线 OFFLINE · ' : ''}${e.name} · ${e.type.name}',
+                        style: TextStyle(
+                          color: e.offline
+                              ? Theme.of(context).colorScheme.error
+                              : null,
+                        ),
+                      ),
+                      Text(
+                        'Proxy: ${manager.status(e, widget.session.proxyMode == ProxyMode.original ? ProxyMode.half : widget.session.proxyMode).name}',
+                      ),
+                      Wrap(
+                        children: [
+                          DropdownButton<ProxyMode>(
+                            hint: const Text('跟随全局'),
+                            value: e.proxyOverride,
+                            items: [
+                              const DropdownMenuItem<ProxyMode>(
+                                value: null,
+                                child: Text('跟随全局'),
+                              ),
+                              for (final p in ProxyMode.values)
+                                DropdownMenuItem(
+                                  value: p,
+                                  child: Text(proxyLabel(p)),
+                                ),
+                            ],
+                            onChanged: busy
+                                ? null
+                                : (p) {
+                                    widget.session.putMedia(
+                                      e.copyWith(
+                                        proxyOverride: p,
+                                        clearProxyOverride: p == null,
+                                      ),
+                                    );
+                                  },
+                          ),
+                          TextButton(
+                            onPressed:
+                                busy ||
+                                    widget.generator == null ||
+                                    e.offline ||
+                                    e.type != MediaBinType.video
+                                ? null
+                                : () => _proxy(e),
+                            child: const Text('生成代理'),
+                          ),
+                          TextButton(
+                            onPressed: busy || widget.probe == null
+                                ? null
+                                : () => _relink(e),
+                            child: const Text('Relink'),
+                          ),
+                          TextButton(
+                            onPressed: !_canInsert(e)
+                                ? null
+                                : () {
+                                    widget.session.insertClip(
+                                      assetId: e.id,
+                                      label: e.name,
+                                      durationUs: e.source.durationUs,
+                                      trackId: e.type == MediaBinType.audio
+                                          ? 'A1'
+                                          : 'V1',
+                                    );
+                                    widget.onInsert?.call();
+                                  },
+                            child: const Text('插入时间线'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _MediaPathDialog extends StatefulWidget {
+  const _MediaPathDialog({required this.title});
+  final String title;
+  @override
+  State<_MediaPathDialog> createState() => _MediaPathDialogState();
+}
+
+class _MediaPathDialogState extends State<_MediaPathDialog> {
+  final input = TextEditingController();
+  @override
+  void dispose() {
+    input.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(widget.title),
+    content: TextField(
+      key: const Key('media-path-field'),
+      controller: input,
+      decoration: const InputDecoration(labelText: '本地文件路径 / 适配器 URI'),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('取消'),
+      ),
+      TextButton(
+        key: const Key('media-path-confirm'),
+        onPressed: () => Navigator.pop(context, input.text),
+        child: const Text('确认'),
+      ),
+    ],
+  );
+}

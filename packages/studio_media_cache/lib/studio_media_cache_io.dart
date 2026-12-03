@@ -20,12 +20,39 @@ Future<void> _verify(MediaCacheSource source) async {
 
 Future<ProcessResult> _run(String binary, List<String> args) async {
   try {
-    final result = await Process.run(
-      binary,
-      args,
-      stdoutEncoding: null,
-      stderrEncoding: utf8,
-    ).timeout(const Duration(seconds: 60));
+    final process = await Process.start(binary, args);
+    Future<List<int>> output() async {
+      final bytes = <int>[];
+      await for (final chunk in process.stdout) {
+        if (bytes.length + chunk.length > 64000000) {
+          process.kill(ProcessSignal.sigkill);
+          throw const MediaCacheException('FFMPEG_OUTPUT_LIMIT');
+        }
+        bytes.addAll(chunk);
+      }
+      return bytes;
+    }
+
+    final values =
+        await Future.wait<Object>([
+          output(),
+          process.stderr
+              .transform(const Utf8Decoder(allowMalformed: true))
+              .join(),
+          process.exitCode,
+        ]).timeout(
+          const Duration(seconds: 60),
+          onTimeout: () {
+            process.kill(ProcessSignal.sigkill);
+            throw const MediaCacheException('FFMPEG_TIMEOUT');
+          },
+        );
+    final result = ProcessResult(
+      process.pid,
+      values[2] as int,
+      values[0],
+      values[1],
+    );
     if (result.exitCode != 0) {
       throw const MediaCacheException('FFMPEG_EXTRACTION_FAILED');
     }
@@ -147,5 +174,119 @@ final class FfmpegWaveformPeakExtractor implements WaveformPeakCachePort {
         .writeAsBytes(peaks.encode(), flush: true);
     await temporary.rename(file.path);
     return peaks;
+  }
+}
+
+final class FfmpegMediaProbe {
+  FfmpegMediaProbe({this.ffprobe = 'ffprobe'});
+  final String ffprobe;
+  Future<MediaBinEntry> inspect(String uri) async {
+    final file = File(uri);
+    if (!await file.exists()) throw const MediaCacheException('MEDIA_OFFLINE');
+    final hash = (await sha256.bind(file.openRead()).first).toString();
+    final result = await _run(ffprobe, [
+      '-v',
+      'error',
+      '-show_streams',
+      '-show_format',
+      '-of',
+      'json',
+      uri,
+    ]);
+    final doc = jsonDecode(utf8.decode(result.stdout as List<int>)) as Map;
+    final streams = doc['streams'] as List;
+    final video = streams.where((s) => s['codec_type'] == 'video');
+    final audio = streams.where((s) => s['codec_type'] == 'audio');
+    if (video.isEmpty && audio.isEmpty) {
+      throw const MediaCacheException('MEDIA_TYPE_UNSUPPORTED');
+    }
+    final seconds = double.tryParse('${(doc['format'] as Map)['duration']}');
+    if (seconds == null || !seconds.isFinite || seconds <= 0) {
+      throw const MediaCacheException('MEDIA_DURATION_UNKNOWN');
+    }
+    return MediaBinEntry(
+      source: MediaCacheSource(
+        assetId: hash.substring(0, 24),
+        sourceHash: hash,
+        uri: uri,
+        durationUs: (seconds * 1e6).round(),
+        sampleRate: audio.isEmpty
+            ? 48000
+            : int.parse('${audio.first['sample_rate']}'),
+        channels: audio.isEmpty ? 1 : audio.first['channels'] as int,
+      ),
+      name: file.uri.pathSegments.last,
+      type: video.isNotEmpty ? MediaBinType.video : MediaBinType.audio,
+    );
+  }
+}
+
+final class FfmpegProxyGenerator implements ProxyGeneratorPort {
+  FfmpegProxyGenerator({
+    required this.cacheDirectory,
+    this.ffmpeg = 'ffmpeg',
+    this.ffprobe = 'ffprobe',
+  });
+  final String cacheDirectory, ffmpeg, ffprobe;
+  @override
+  Future<ProxyArtifact> generate(MediaBinEntry entry, ProxyMode mode) async {
+    if (mode == ProxyMode.original || entry.type != MediaBinType.video) {
+      throw const MediaCacheException('PROXY_MODE_INVALID');
+    }
+    await _verify(entry.source);
+    final root = await Directory(cacheDirectory).create(recursive: true);
+    final stage = await root.createTemp('proxy-');
+    final output = '${stage.path}/output.mkv';
+    final divisor = mode == ProxyMode.half ? 2 : 4;
+    try {
+      await _run(ffmpeg, [
+        '-v',
+        'error',
+        '-nostdin',
+        '-i',
+        entry.source.uri,
+        '-map',
+        '0:v:0',
+        '-map',
+        '0:a:0?',
+        '-vf',
+        'scale=trunc(iw/$divisor/2)*2:trunc(ih/$divisor/2)*2',
+        '-c:v',
+        'mpeg4',
+        '-q:v',
+        '3',
+        '-c:a',
+        'pcm_s16le',
+        output,
+      ]);
+      final probe = await _run(ffprobe, [
+        '-v',
+        'error',
+        '-select_streams',
+        'v:0',
+        '-show_entries',
+        'stream=width,height',
+        '-of',
+        'json',
+        output,
+      ]);
+      final data = jsonDecode(utf8.decode(probe.stdout as List<int>)) as Map;
+      final stream = (data['streams'] as List).single as Map;
+      final hash = (await sha256.bind(File(output).openRead()).first)
+          .toString();
+      final destination =
+          '${root.path}/${entry.source.sourceHash}-${mode.name}.mkv';
+      await File(output).rename(destination);
+      return ProxyArtifact(
+        uri: destination,
+        sourceHash: entry.source.sourceHash,
+        hash: hash,
+        mode: mode,
+        width: stream['width'] as int,
+        height: stream['height'] as int,
+      );
+    } finally {
+      await stage.delete(recursive: true);
+    }
   }
 }

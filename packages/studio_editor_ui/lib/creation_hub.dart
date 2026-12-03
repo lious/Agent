@@ -22,6 +22,7 @@ class CreationHubScreen extends StatelessWidget {
     this.onUseTemplate,
     this.prefabLoader,
     this.prefabRegistry,
+    this.mediaToolbar,
   });
 
   final CreationDraftsController drafts;
@@ -33,6 +34,7 @@ class CreationHubScreen extends StatelessWidget {
   final ValueChanged<PrefabAsset>? onUseTemplate;
   final PrefabAssetLoader? prefabLoader;
   final PrefabRegistry? prefabRegistry;
+  final Widget? mediaToolbar;
 
   @override
   Widget build(BuildContext context) {
@@ -46,6 +48,7 @@ class CreationHubScreen extends StatelessWidget {
           child: Column(
             children: [
               if (!compact) _desktopNav(context),
+              ?mediaToolbar,
               Expanded(child: body),
               if (compact) _bottomNav(context),
             ],
@@ -118,10 +121,7 @@ class CreationHubScreen extends StatelessWidget {
         });
       },
       destinations: const [
-        NavigationDestination(
-          icon: Icon(Icons.home_outlined),
-          label: '创作',
-        ),
+        NavigationDestination(icon: Icon(Icons.home_outlined), label: '创作'),
         NavigationDestination(
           icon: Icon(Icons.video_library_outlined),
           label: '草稿',
@@ -130,10 +130,7 @@ class CreationHubScreen extends StatelessWidget {
           icon: Icon(Icons.auto_awesome_motion_outlined),
           label: '模板',
         ),
-        NavigationDestination(
-          icon: Icon(Icons.settings_outlined),
-          label: '设置',
-        ),
+        NavigationDestination(icon: Icon(Icons.settings_outlined), label: '设置'),
       ],
     );
   }
@@ -153,9 +150,7 @@ class CreationHubScreen extends StatelessWidget {
         icon: Icon(icon),
         label: Text(label),
         style: TextButton.styleFrom(
-          foregroundColor: selected
-              ? Color(EditingBayTokens.accent)
-              : null,
+          foregroundColor: selected ? Color(EditingBayTokens.accent) : null,
         ),
       ),
     );
@@ -190,10 +185,7 @@ class CreationHubScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            '创作',
-            style: Theme.of(context).textTheme.headlineSmall,
-          ),
+          Text('创作', style: Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height: 4),
           const Text(
             'code-layer creation hub / desktop shell',
@@ -259,14 +251,12 @@ class CreationHubScreen extends StatelessWidget {
               cta(
                 key: const Key('creation-hub-image-edit'),
                 label: featureEntryTitle(StudioFeatureEntry.imageEditErase),
-                onPressed: () =>
-                    onHubAction(StudioFeatureEntry.imageEditErase),
+                onPressed: () => onHubAction(StudioFeatureEntry.imageEditErase),
               ),
               cta(
                 key: const Key('creation-hub-ai-script'),
                 label: featureEntryTitle(StudioFeatureEntry.aiScriptToFilm),
-                onPressed: () =>
-                    onHubAction(StudioFeatureEntry.aiScriptToFilm),
+                onPressed: () => onHubAction(StudioFeatureEntry.aiScriptToFilm),
               ),
             ],
           ),
@@ -369,10 +359,7 @@ class CreationHubScreen extends StatelessWidget {
           const SizedBox(height: 8),
           TextField(
             key: const Key('creation-hub-search'),
-            decoration: const InputDecoration(
-              hintText: '搜索草稿',
-              isDense: true,
-            ),
+            decoration: const InputDecoration(hintText: '搜索草稿', isDense: true),
             onChanged: drafts.setQuery,
           ),
           const SizedBox(height: 8),
@@ -407,12 +394,8 @@ class CreationHubScreen extends StatelessWidget {
               key: Key('creation-hub-draft-menu-${draft.id}'),
               tooltip: '草稿菜单',
               icon: const Icon(Icons.more_vert),
-              onPressed: () => _showDraftMenu(
-                context,
-                draft,
-                Offset.zero,
-                useCenter: true,
-              ),
+              onPressed: () =>
+                  _showDraftMenu(context, draft, Offset.zero, useCenter: true),
             ),
           ),
         ),
@@ -431,10 +414,26 @@ class CreationHubScreen extends StatelessWidget {
       builder: (context) => SimpleDialog(
         title: const Text('草稿菜单'),
         children: [
-          SimpleDialogOption(key: const Key('draft-menu-open'), onPressed: () => Navigator.pop(context, 'open'), child: const Text('打开')),
-          SimpleDialogOption(key: const Key('draft-menu-rename'), onPressed: () => Navigator.pop(context, 'rename'), child: const Text('重命名')),
-          SimpleDialogOption(key: const Key('draft-menu-duplicate'), onPressed: () => Navigator.pop(context, 'duplicate'), child: const Text('复制')),
-          SimpleDialogOption(key: const Key('draft-menu-delete'), onPressed: () => Navigator.pop(context, 'delete'), child: const Text('删除')),
+          SimpleDialogOption(
+            key: const Key('draft-menu-open'),
+            onPressed: () => Navigator.pop(context, 'open'),
+            child: const Text('打开'),
+          ),
+          SimpleDialogOption(
+            key: const Key('draft-menu-rename'),
+            onPressed: () => Navigator.pop(context, 'rename'),
+            child: const Text('重命名'),
+          ),
+          SimpleDialogOption(
+            key: const Key('draft-menu-duplicate'),
+            onPressed: () => Navigator.pop(context, 'duplicate'),
+            child: const Text('复制'),
+          ),
+          SimpleDialogOption(
+            key: const Key('draft-menu-delete'),
+            onPressed: () => Navigator.pop(context, 'delete'),
+            child: const Text('删除'),
+          ),
         ],
       ),
     );

@@ -3,6 +3,8 @@
 /// This library does not import dart:io and can be used by Linux and Web.
 library;
 
+import 'package:studio_media_cache/studio_media_cache.dart';
+
 import 'workbench_motion_language.dart';
 import 'live_preview_math.dart';
 
@@ -154,12 +156,16 @@ final class _Snapshot {
     this.prefabSeq = 0,
     this.markers = const [],
     this.snapping = true,
+    this.media = const [],
+    this.proxyMode = ProxyMode.original,
     this.keyframes = const [],
     this.previewStrength = 1,
   });
 
   final List<AdmittedKeyframeMark> keyframes;
   final double previewStrength;
+  final List<MediaBinEntry> media;
+  final ProxyMode proxyMode;
   final List<int> markers;
   final bool snapping;
   final List<WorkbenchClip> clips;
@@ -209,6 +215,54 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   String? boundDraftId;
   String? mountedTemplateId;
   String? mountedTemplateLabel;
+
+  List<MediaBinEntry> _media = const [];
+  List<MediaBinEntry> get media => List.unmodifiable(_media);
+  ProxyMode proxyMode = ProxyMode.original;
+  Map<String, MediaCacheSource> get mediaSources {
+    final manager = ProxyMediaManager()..globalMode = proxyMode;
+    final result = <String, MediaCacheSource>{};
+    for (final entry in _media) {
+      try {
+        result[entry.id] = manager.playbackSource(entry);
+      } on MediaCacheException {
+        /* Requested proxy unavailable: no false real frame. */
+      }
+    }
+    return result;
+  }
+
+  void putMedia(MediaBinEntry entry) {
+    _pushUndo();
+    _media = [..._media.where((e) => e.id != entry.id), entry];
+    notifyListeners();
+  }
+
+  void relinkMedia(String id, MediaBinEntry candidate) {
+    final old = _media.where((e) => e.id == id).first;
+    final next = const OfflineRelinkService().relink(old, candidate);
+    putMedia(next);
+  }
+
+  void refreshMediaStatus(List<MediaBinEntry> entries) {
+    if (entries.length != _media.length) return;
+    if (List.generate(
+      entries.length,
+      (i) =>
+          entries[i].id == _media[i].id &&
+          entries[i].offline == _media[i].offline,
+    ).every((v) => v)) {
+      return;
+    }
+    _media = List.of(entries);
+    notifyListeners();
+  }
+
+  void setProxyMode(ProxyMode mode) {
+    _pushUndo();
+    proxyMode = mode;
+    notifyListeners();
+  }
 
   int playheadUs = 0;
   List<int> markers = [];
@@ -729,6 +783,8 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   }
 
   Map<String, dynamic> toProjectJson() => {
+    'media': [for (final e in _media) e.toJson()],
+    'proxyMode': proxyMode.name,
     'playheadUs': playheadUs,
     'previewStrength': previewStrength,
     'keyframes': [
@@ -884,8 +940,20 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
           tracks.any((t) => !t.gainDb.isFinite)) {
         return false;
       }
+      final loadedMedia = [
+        for (final e in json['media'] as List? ?? [])
+          MediaBinEntry.fromJson(Map<String, dynamic>.from(e as Map)),
+      ];
+      final loadedMode = ProxyMode.values.byName(
+        json['proxyMode'] as String? ?? 'original',
+      );
+      if (loadedMedia.map((e) => e.id).toSet().length != loadedMedia.length) {
+        return false;
+      }
       keyframes = loadedKeys;
       previewStrength = loadedStrength;
+      _media = loadedMedia;
+      proxyMode = loadedMode;
       _clips = clips;
       markers = loadedMarkers;
       snapping = loadedSnapping;
@@ -1099,6 +1167,8 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
           prefabSeq: last.prefabSeq,
           markers: last.markers,
           snapping: last.snapping,
+          media: last.media,
+          proxyMode: last.proxyMode,
           keyframes: last.keyframes,
           previewStrength: last.previewStrength,
         ),
@@ -1128,6 +1198,8 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     String? prefabLabel,
   }) {
     if (boundDraftId == draftId) return;
+    _media = const [];
+    proxyMode = ProxyMode.original;
     markers = [];
     snapping = true;
     keyframes = const [];
@@ -1285,11 +1357,15 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     prefabSeq: _prefabSeq,
     markers: List.of(markers),
     snapping: snapping,
+    media: List.of(_media),
+    proxyMode: proxyMode,
     keyframes: keyframes,
     previewStrength: previewStrength,
   );
 
   void _restore(_Snapshot snap) {
+    _media = List.of(snap.media);
+    proxyMode = snap.proxyMode;
     keyframes = snap.keyframes;
     previewStrength = snap.previewStrength;
     _clips = [for (final c in snap.clips) c];

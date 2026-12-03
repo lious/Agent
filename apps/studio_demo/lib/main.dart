@@ -33,6 +33,11 @@ void main(List<String> args) {
     bool.fromEnvironment('STUDIO_SIGNED_IMPORT_PREVIEW')
         ? SkillImportHost(workspace: workspace)
         : StudioDesktopShellApp(
+            mediaProbe: FfmpegMediaProbe().inspect,
+            mediaExists: (uri) => File(uri).exists(),
+            proxyGenerator: FfmpegProxyGenerator(
+              cacheDirectory: '$root/media-cache/proxies',
+            ),
             filmstripCache: FfmpegFilmstripExtractor(
               cacheDirectory: '$root/media-cache/frames',
             ),

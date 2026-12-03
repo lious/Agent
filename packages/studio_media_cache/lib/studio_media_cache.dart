@@ -1,5 +1,7 @@
 library;
 
+export 'proxy_relink.dart';
+
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
