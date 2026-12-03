@@ -6,3 +6,7 @@ const hdrPublishUntested = 'HDR_PUBLISH_UNTESTED';
 const v006GateUnmet = 'V006_GATE_UNMET';
 const hdrAppearanceUnqualified = 'HDR_APPEARANCE_UNQUALIFIED';
 const i059NotQualified = 'I059_NOT_QUALIFIED';
+
+const lutTableInvalid = 'LUT_TABLE_INVALID';
+const colorGradeInvalid = 'COLOR_GRADE_INVALID';
+const videoScopeBufferInvalid = 'VIDEO_SCOPE_BUFFER_INVALID';
