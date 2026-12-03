@@ -28,6 +28,7 @@ export 'hw_codec_diagnostics_panel.dart';
 export 'qa_erase_workbench_panel.dart';
 export 'prefab_asset_library_panel.dart';
 export 'studio_workbench_shell.dart';
+export 'workbench_live_preview.dart';
 
 import 'package:studio_peer_ui/studio_peer_ui.dart';
 

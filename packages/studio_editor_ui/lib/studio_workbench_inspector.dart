@@ -8,6 +8,7 @@ import 'package:studio_editor_ui/studio_workbench_models.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_components.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_editor_ui/workbench_motion_language.dart';
+import 'package:studio_editor_ui/workbench_live_preview.dart';
 import 'package:studio_editor_ui/workbench_visual_language.dart';
 
 class WorkbenchInspector extends StatelessWidget {
@@ -189,6 +190,7 @@ class _ColorTab extends StatelessWidget {
             controller.selectInspectorTab(WorkbenchInspectorTab.color);
           },
         ),
+        LiveFilterPreviewControls(controller: controller),
       ],
     );
   }
@@ -270,6 +272,7 @@ class _CaptionsTab extends StatelessWidget {
             controller.selectRail(WorkbenchRailDestination.captions);
           },
         ),
+        LiveCaptionPreviewControls(controller: controller),
       ],
     );
   }
@@ -321,6 +324,8 @@ class _MotionTab extends StatelessWidget {
             transitions: transitions,
           ),
         ),
+        LiveTransitionPreviewControls(controller: controller),
+        KeyframeCurveInspector(controller: controller),
       ],
     );
   }
@@ -478,7 +483,10 @@ class WorkbenchKeyframeButton extends StatelessWidget {
         minWidth: minTouchLogicalPx,
         minHeight: minTouchLogicalPx,
       ),
-      child: IconButton(
+      child: WorkbenchPulse(
+        serial: selected ? 1 : 0,
+        emphasis: true,
+        child: IconButton(
         key: Key('workbench-keyframe-${channel.id}'),
         isSelected: selected,
         tooltip: tooltip,
@@ -490,6 +498,7 @@ class WorkbenchKeyframeButton extends StatelessWidget {
             color: Color(MotionLanguageLegend.colorForChannel(channel)),
             filled: selected,
           ),
+        ),
         ),
       ),
     );

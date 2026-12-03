@@ -10,7 +10,9 @@ import 'package:studio_editor_ui/l10n/accessibility_actions.dart';
 import 'package:studio_editor_ui/l10n/semantic_tree.dart';
 import 'package:studio_editor_ui/studio_platform_ux.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
+import 'package:studio_editor_ui/live_preview_math.dart';
 import 'package:studio_editor_ui/workbench_motion_language.dart';
+import 'package:studio_prefab_assets/studio_prefab_assets.dart';
 
 export 'package:studio_editor_ui/studio_platform_ux.dart'
     show WorkbenchLayoutWidth, layoutWidthFor, workbenchWideBreakpoint;
@@ -302,6 +304,45 @@ class _Snapshot {
   final bool keyframesExpanded;
 }
 
+
+/// Which program-monitor layer is being inspected. Filter is the
+/// default reference-chart + LUT view. Transition is the admitted
+/// dissolve / incomingLuma process preview. Caption overlays sit on
+/// top of either layer.
+enum WorkbenchLiveMonitorLayer {
+  filter('filter', 'Filter'),
+  transition('transition', 'Transition');
+
+  const WorkbenchLiveMonitorLayer(this.id, this.label);
+  final String id;
+  final String label;
+
+  String get keyName => 'live-monitor-layer-$id';
+}
+
+/// Playhead-evaluated admitted motion used by the program monitor.
+final class LiveEvaluatedFrame {
+  const LiveEvaluatedFrame({
+    required this.opacity,
+    required this.translateX,
+    required this.translateY,
+    required this.scaleX,
+    required this.scaleY,
+    required this.rotationDeg,
+    required this.anchorX,
+    required this.anchorY,
+    required this.gainDb,
+    this.activeTransition,
+    this.autoTransitionProgress,
+  });
+
+  final double opacity;
+  final double translateX, translateY, scaleX, scaleY;
+  final double rotationDeg, anchorX, anchorY, gainDb;
+  final WorkbenchTransitionMark? activeTransition;
+  final double? autoTransitionProgress;
+}
+
 /// Interactive state for [StudioWorkbenchShell].
 final class StudioWorkbenchController extends ChangeNotifier {
   StudioWorkbenchController({
@@ -333,6 +374,10 @@ final class StudioWorkbenchController extends ChangeNotifier {
       'not a real-device, cloud, or GPU qualification / '
       'I-055, I-061 and V-026 remain unclaimed';
 
+  static const livePreviewHonestyCopy =
+      'Local deterministic real-time preview / not a GPU, WebGPU, '
+      'or device-export qualification';
+
   final String projectTitle;
   final String resolution;
   final double frameRate;
@@ -362,6 +407,36 @@ final class StudioWorkbenchController extends ChangeNotifier {
   String? _selectedClipId;
   String? _selectedTrackId;
   WorkbenchShellZone _narrowZone = WorkbenchShellZone.monitor;
+
+  WorkbenchLiveMonitorLayer _monitorLayer = WorkbenchLiveMonitorLayer.filter;
+  CubeLut? _liveLut;
+  String? _liveLutId;
+  String? _liveLutLabel;
+  double _filterStrength = 1;
+  double _splitCompare = 0.5;
+  bool _compareOriginal = false;
+
+  AdmittedTransitionKind _previewTransitionKind =
+      AdmittedTransitionKind.dissolve;
+  String? _liveTransitionId;
+  double _transitionProgress = 0;
+  double _lumaSoftness = 0.1;
+  bool _lumaInvert = false;
+  bool _transitionPreviewPlaying = false;
+  bool _followPlayheadTransition = true;
+
+  CaptionStylePreset? _liveCaptionStyle;
+  String _captionPreviewText = 'Studio Title';
+  bool _captionOverlayVisible = false;
+
+  AdmittedKeyframeChannel _curveChannel = AdmittedKeyframeChannel.opacity;
+  Transform2dParam _curveTransformParam = Transform2dParam.scaleX;
+  AdmittedKeyframeInterpolation _defaultInterpolation =
+      AdmittedKeyframeInterpolation.linear;
+
+  int _playheadStepSerial = 0;
+  int _keyframePulseSerial = 0;
+  int _selectionPulseSerial = 0;
 
   List<WorkbenchTrack> _tracks;
   final List<_Snapshot> _undo = [];
@@ -416,6 +491,81 @@ final class StudioWorkbenchController extends ChangeNotifier {
     final clip = selectedClip;
     if (clip == null) return 'No clip selected · local preview';
     return '${clip.label} · local preview';
+  }
+
+  WorkbenchLiveMonitorLayer get monitorLayer => _monitorLayer;
+  CubeLut? get liveLut => _liveLut;
+  String? get liveLutId => _liveLutId;
+  String? get liveLutLabel => _liveLutLabel;
+  double get filterStrength => _filterStrength;
+  double get splitCompare => _splitCompare;
+  bool get compareOriginal => _compareOriginal;
+  AdmittedTransitionKind get previewTransitionKind => _previewTransitionKind;
+  String? get liveTransitionId => _liveTransitionId;
+  double get transitionProgress => _transitionProgress;
+  double get lumaSoftness => _lumaSoftness;
+  bool get lumaInvert => _lumaInvert;
+  bool get transitionPreviewPlaying => _transitionPreviewPlaying;
+  bool get followPlayheadTransition => _followPlayheadTransition;
+  CaptionStylePreset? get liveCaptionStyle => _liveCaptionStyle;
+  String get captionPreviewText => _captionPreviewText;
+  bool get captionOverlayVisible =>
+      _captionOverlayVisible && _liveCaptionStyle != null;
+  AdmittedKeyframeChannel get curveChannel => _curveChannel;
+  Transform2dParam get curveTransformParam => _curveTransformParam;
+  AdmittedKeyframeInterpolation get defaultInterpolation =>
+      _defaultInterpolation;
+  int get playheadStepSerial => _playheadStepSerial;
+  int get keyframePulseSerial => _keyframePulseSerial;
+  int get selectionPulseSerial => _selectionPulseSerial;
+  CubeLut get effectiveLut => _liveLut ?? identityCubeLut();
+
+  LiveEvaluatedFrame get evaluatedFrame => evaluateLiveFrame(
+    tracks: _tracks,
+    playheadFrame: _playheadFrame,
+    frameRate: frameRate,
+    transform: _transform,
+    selectedClipId: _selectedClipId,
+  );
+
+  WorkbenchTransitionMark? get activeTransitionAtPlayhead {
+    for (final track in _tracks) {
+      for (final tx in track.transitions) {
+        if (_playheadFrame >= tx.startFrame && _playheadFrame < tx.endFrame) {
+          return tx;
+        }
+      }
+    }
+    return null;
+  }
+
+  double? get autoTransitionProgress {
+    final tx = activeTransitionAtPlayhead;
+    if (tx == null) return null;
+    final span = tx.endFrame - tx.startFrame;
+    if (span <= 0) return 0;
+    return ((_playheadFrame - tx.startFrame) / span).clamp(0.0, 1.0).toDouble();
+  }
+
+  bool get showTransitionLayer {
+    if (_monitorLayer == WorkbenchLiveMonitorLayer.transition) return true;
+    return _followPlayheadTransition && activeTransitionAtPlayhead != null;
+  }
+
+  double get effectiveTransitionProgress {
+    if (_monitorLayer == WorkbenchLiveMonitorLayer.transition ||
+        !_followPlayheadTransition) {
+      return _transitionProgress;
+    }
+    return autoTransitionProgress ?? _transitionProgress;
+  }
+
+  AdmittedTransitionKind get effectiveTransitionKind {
+    if (_monitorLayer == WorkbenchLiveMonitorLayer.transition ||
+        !_followPlayheadTransition) {
+      return _previewTransitionKind;
+    }
+    return activeTransitionAtPlayhead?.kind ?? _previewTransitionKind;
   }
 
   bool get i025MarkedComplete => false;
@@ -535,6 +685,7 @@ final class StudioWorkbenchController extends ChangeNotifier {
     final clamped = frame.clamp(0, _durationFrames);
     if (clamped == _playheadFrame) return;
     _playheadFrame = clamped;
+    _playheadStepSerial++;
     notifyListeners();
   }
 
@@ -623,11 +774,14 @@ final class StudioWorkbenchController extends ChangeNotifier {
     _push();
     final time = _playheadFrame / fps;
     final existing = [...clip.keyframes];
-    final index = existing.indexWhere(
-      (m) =>
-          m.channel == channel &&
-          (m.timeSeconds - time).abs() * fps < 0.51,
-    );
+    final index = existing.indexWhere((m) {
+      if (m.channel != channel) return false;
+      if ((m.timeSeconds - time).abs() * fps >= 0.51) return false;
+      if (channel == AdmittedKeyframeChannel.transform2d) {
+        return m.resolvedTransformParam == _curveTransformParam;
+      }
+      return true;
+    });
     if (index >= 0) {
       existing.removeAt(index);
     } else {
@@ -641,11 +795,215 @@ final class StudioWorkbenchController extends ChangeNotifier {
           channel: channel,
           timeSeconds: time,
           value: value,
+          interpolation: _defaultInterpolation,
+          transformParam: channel == AdmittedKeyframeChannel.transform2d
+              ? _curveTransformParam
+              : null,
         ),
       );
     }
     _replaceClip(clip.copyWith(keyframes: existing));
+    _keyframePulseSerial++;
     notifyListeners();
+  }
+
+  void upsertKeyframe({
+    required AdmittedKeyframeChannel channel,
+    required double value,
+    AdmittedKeyframeInterpolation? interpolation,
+    Transform2dParam? transformParam,
+    double? timeSeconds,
+  }) {
+    final clip = selectedClip;
+    if (clip == null) return;
+    _push();
+    final time = timeSeconds ?? (_playheadFrame / fps);
+    final interp = interpolation ?? _defaultInterpolation;
+    final existing = [...clip.keyframes];
+    final index = existing.indexWhere((m) {
+      if (m.channel != channel) return false;
+      if ((m.timeSeconds - time).abs() * fps >= 0.51) return false;
+      if (channel == AdmittedKeyframeChannel.transform2d) {
+        return m.resolvedTransformParam ==
+            (transformParam ?? _curveTransformParam);
+      }
+      return true;
+    });
+    final mark = AdmittedKeyframeMark(
+      channel: channel,
+      timeSeconds: time,
+      value: value,
+      interpolation: interp,
+      transformParam: channel == AdmittedKeyframeChannel.transform2d
+          ? (transformParam ?? _curveTransformParam)
+          : null,
+    );
+    if (index >= 0) {
+      existing[index] = mark;
+    } else {
+      existing.add(mark);
+    }
+    _replaceClip(clip.copyWith(keyframes: existing));
+    _keyframePulseSerial++;
+    notifyListeners();
+  }
+
+
+  void setMonitorLayer(WorkbenchLiveMonitorLayer layer) {
+    _monitorLayer = layer;
+    _selectionPulseSerial++;
+    notifyListeners();
+  }
+
+  void setLiveLut(CubeLut lut, {String? id, String? label}) {
+    _liveLut = lut;
+    _liveLutId = id ?? lut.title;
+    _liveLutLabel = label ?? lut.title;
+    _monitorLayer = WorkbenchLiveMonitorLayer.filter;
+    _selectionPulseSerial++;
+    notifyListeners();
+  }
+
+  void clearLiveLut() {
+    _liveLut = null;
+    _liveLutId = null;
+    _liveLutLabel = null;
+    notifyListeners();
+  }
+
+  void setFilterStrength(double value) {
+    _filterStrength = value.clamp(0.0, 1.0).toDouble();
+    notifyListeners();
+  }
+
+  void setSplitCompare(double value) {
+    _splitCompare = value.clamp(0.0, 1.0).toDouble();
+    notifyListeners();
+  }
+
+  void setCompareOriginal(bool value) {
+    _compareOriginal = value;
+    notifyListeners();
+  }
+
+  void setPreviewTransitionKind(AdmittedTransitionKind kind) {
+    _previewTransitionKind = kind;
+    _monitorLayer = WorkbenchLiveMonitorLayer.transition;
+    _followPlayheadTransition = false;
+    _selectionPulseSerial++;
+    notifyListeners();
+  }
+
+  void setPreviewTransitionTechnique(String technique) {
+    setPreviewTransitionKind(liveTransitionKindOrThrow(technique));
+  }
+
+  void setLiveTransitionPreset(TransitionPreset preset) {
+    setPreviewTransitionTechnique(preset.kind);
+    _liveTransitionId = preset.id;
+    if (preset.softness != null) {
+      _lumaSoftness = preset.softness!.clamp(
+        lumaWipeSoftnessMinPreview,
+        lumaWipeSoftnessMaxPreview,
+      );
+    }
+    if (preset.invert != null) _lumaInvert = preset.invert!;
+    notifyListeners();
+  }
+
+  void setTransitionProgress(double value) {
+    _transitionProgress = value.clamp(0.0, 1.0).toDouble();
+    _followPlayheadTransition = false;
+    notifyListeners();
+  }
+
+  void resetTransitionPreview() {
+    _transitionProgress = 0;
+    _transitionPreviewPlaying = false;
+    _followPlayheadTransition = true;
+    notifyListeners();
+  }
+
+  void setTransitionPreviewPlaying(bool value) {
+    _transitionPreviewPlaying = value;
+    if (value) {
+      _monitorLayer = WorkbenchLiveMonitorLayer.transition;
+      _followPlayheadTransition = false;
+    }
+    notifyListeners();
+  }
+
+  void setLumaSoftness(double value) {
+    _lumaSoftness = value
+        .clamp(lumaWipeSoftnessMinPreview, lumaWipeSoftnessMaxPreview)
+        .toDouble();
+    notifyListeners();
+  }
+
+  void setLumaInvert(bool value) {
+    _lumaInvert = value;
+    notifyListeners();
+  }
+
+  void setFollowPlayheadTransition(bool value) {
+    _followPlayheadTransition = value;
+    notifyListeners();
+  }
+
+  void setLiveCaptionStyle(CaptionStylePreset style) {
+    _liveCaptionStyle = style;
+    _captionOverlayVisible = true;
+    _selectionPulseSerial++;
+    notifyListeners();
+  }
+
+  void setCaptionPreviewText(String value) {
+    _captionPreviewText = value;
+    if (_liveCaptionStyle != null) _captionOverlayVisible = true;
+    notifyListeners();
+  }
+
+  void setCaptionOverlayVisible(bool value) {
+    _captionOverlayVisible = value;
+    notifyListeners();
+  }
+
+  void setCurveChannel(AdmittedKeyframeChannel channel) {
+    _curveChannel = channel;
+    notifyListeners();
+  }
+
+  void setCurveTransformParam(Transform2dParam param) {
+    _curveTransformParam = param;
+    _curveChannel = AdmittedKeyframeChannel.transform2d;
+    notifyListeners();
+  }
+
+  void setDefaultInterpolation(AdmittedKeyframeInterpolation value) {
+    _defaultInterpolation = value;
+    notifyListeners();
+  }
+
+  Future<void> applyPrefabAsset(
+    PrefabAsset asset,
+    PrefabAssetLoader loader,
+  ) async {
+    switch (asset.type) {
+      case 'lutCube':
+        final lut = await loader.loadLut(asset.id);
+        setLiveLut(lut, id: asset.id, label: asset.label);
+      case 'transitionPreset':
+        final pack = await loader.loadTransitions();
+        final preset = pack.presets.firstWhere((item) => item.id == asset.id);
+        setLiveTransitionPreset(preset);
+      case 'captionStyle':
+        final pack = await loader.loadCaptionStyles();
+        final style = pack.styles.firstWhere((item) => item.id == asset.id);
+        setLiveCaptionStyle(style);
+      default:
+        _selectionPulseSerial++;
+        notifyListeners();
+    }
   }
 
   void splitSelected() {
@@ -997,4 +1355,139 @@ List<WorkbenchTrack> officialWorkbenchFixture({double frameRate = 30}) {
       ],
     ),
   ];
+}
+
+
+const lumaWipeSoftnessMinPreview = 0.001;
+const lumaWipeSoftnessMaxPreview = 0.5;
+
+List<AdmittedKeyframeMark> _marksFor({
+  required List<AdmittedKeyframeMark> marks,
+  required AdmittedKeyframeChannel channel,
+  Transform2dParam? param,
+}) {
+  return [
+    for (final mark in marks)
+      if (mark.channel == channel &&
+          (param == null || mark.resolvedTransformParam == param))
+        mark,
+  ];
+}
+
+/// Evaluate admitted opacity, transform2d, and gain at a playhead.
+LiveEvaluatedFrame evaluateLiveFrame({
+  required List<WorkbenchTrack> tracks,
+  required int playheadFrame,
+  required double frameRate,
+  required WorkbenchTransform transform,
+  String? selectedClipId,
+}) {
+  final fps = frameRate.round().clamp(1, 240);
+  final time = playheadFrame / fps;
+  WorkbenchClip? covering({required bool Function(WorkbenchTrack) trackOk}) {
+    WorkbenchClip? selected;
+    WorkbenchClip? first;
+    for (final track in tracks) {
+      if (!trackOk(track)) continue;
+      for (final clip in track.clips) {
+        if (!clip.containsFrame(playheadFrame)) continue;
+        first ??= clip;
+        if (clip.id == selectedClipId) selected = clip;
+      }
+    }
+    return selected ?? first;
+  }
+
+  final video = covering(
+    trackOk: (t) =>
+        t.kind == WorkbenchTrackKind.video ||
+        t.kind == WorkbenchTrackKind.overlay,
+  );
+  final audio = covering(trackOk: (t) => t.kind == WorkbenchTrackKind.audio);
+  final videoMarks = video?.keyframes ?? const <AdmittedKeyframeMark>[];
+  final audioMarks = audio?.keyframes ?? const <AdmittedKeyframeMark>[];
+
+  final opacity = interpolateAdmittedKeyframes(
+    marks: _marksFor(marks: videoMarks, channel: AdmittedKeyframeChannel.opacity),
+    timeSeconds: time,
+    defaultValue: transform.opacity / 100,
+  ).clamp(0.0, 1.0).toDouble();
+
+  List<AdmittedKeyframeMark> xf(Transform2dParam param) => _marksFor(
+    marks: videoMarks,
+    channel: AdmittedKeyframeChannel.transform2d,
+    param: param,
+  );
+
+  final scaleXKeys = xf(Transform2dParam.scaleX);
+  final scaleYKeys = xf(Transform2dParam.scaleY);
+  final uniform = scaleXKeys.isNotEmpty && scaleYKeys.isEmpty;
+  final scaleX = interpolateAdmittedKeyframes(
+    marks: scaleXKeys,
+    timeSeconds: time,
+    defaultValue: transform.scale / 100,
+  );
+  final scaleY = interpolateAdmittedKeyframes(
+    marks: uniform ? scaleXKeys : scaleYKeys,
+    timeSeconds: time,
+    defaultValue: transform.scale / 100,
+  );
+  final translateX = interpolateAdmittedKeyframes(
+    marks: xf(Transform2dParam.translateX),
+    timeSeconds: time,
+    defaultValue: transform.positionX,
+  );
+  final translateY = interpolateAdmittedKeyframes(
+    marks: xf(Transform2dParam.translateY),
+    timeSeconds: time,
+    defaultValue: transform.positionY,
+  );
+  final rotationDeg = interpolateAdmittedKeyframes(
+    marks: xf(Transform2dParam.rotationDeg),
+    timeSeconds: time,
+    defaultValue: transform.rotation,
+  );
+  final anchorX = interpolateAdmittedKeyframes(
+    marks: xf(Transform2dParam.anchorX),
+    timeSeconds: time,
+    defaultValue: 0.5,
+  );
+  final anchorY = interpolateAdmittedKeyframes(
+    marks: xf(Transform2dParam.anchorY),
+    timeSeconds: time,
+    defaultValue: 0.5,
+  );
+  final gainDb = interpolateAdmittedKeyframes(
+    marks: _marksFor(marks: audioMarks, channel: AdmittedKeyframeChannel.gain),
+    timeSeconds: time,
+    defaultValue: transform.gainDb,
+  );
+
+  WorkbenchTransitionMark? active;
+  double? autoP;
+  for (final track in tracks) {
+    for (final tx in track.transitions) {
+      if (playheadFrame >= tx.startFrame && playheadFrame < tx.endFrame) {
+        active = tx;
+        final span = tx.endFrame - tx.startFrame;
+        autoP = span <= 0
+            ? 0.0
+            : ((playheadFrame - tx.startFrame) / span).clamp(0.0, 1.0).toDouble();
+      }
+    }
+  }
+
+  return LiveEvaluatedFrame(
+    opacity: opacity,
+    translateX: translateX,
+    translateY: translateY,
+    scaleX: scaleX,
+    scaleY: scaleY,
+    rotationDeg: rotationDeg,
+    anchorX: anchorX,
+    anchorY: anchorY,
+    gainDb: gainDb,
+    activeTransition: active,
+    autoTransitionProgress: autoP,
+  );
 }

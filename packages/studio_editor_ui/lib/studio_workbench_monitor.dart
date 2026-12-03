@@ -2,9 +2,12 @@
 /// This library does not import dart:io.
 library;
 
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_editor_ui/studio_workbench_models.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
+import 'package:studio_editor_ui/workbench_live_preview.dart';
 import 'package:studio_editor_ui/workbench_visual_language.dart';
 
 class WorkbenchProgramMonitor extends StatelessWidget {
@@ -19,40 +22,44 @@ class WorkbenchProgramMonitor extends StatelessWidget {
     final canvas = highContrast
         ? theme.colorScheme.surface
         : const Color(0xFF07080C);
-    return Material(
-      key: const Key('workbench-program-monitor'),
-      color: canvas,
-      child: Column(
-        children: [
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                return Center(
-                  child: FittedBox(
-                    fit: BoxFit.contain,
-                    child: SizedBox(
-                      width: constraints.maxWidth,
-                      height: constraints.maxHeight,
-                      child: Center(
-                        child: AspectRatio(
-                          aspectRatio: controller.aspect.value,
-                          child: Transform.scale(
-                            scale: controller.monitorZoom,
-                            child: _Frame(
-                              controller: controller,
-                              highContrast: highContrast,
+    return LiveTransitionPreviewTicker(
+      controller: controller,
+      child: Material(
+        key: const Key('workbench-program-monitor'),
+        color: canvas,
+        child: Column(
+          children: [
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  return Center(
+                    child: FittedBox(
+                      fit: BoxFit.contain,
+                      child: SizedBox(
+                        width: constraints.maxWidth,
+                        height: constraints.maxHeight,
+                        child: Center(
+                          child: AspectRatio(
+                            aspectRatio: controller.aspect.value,
+                            child: Transform.scale(
+                              scale: controller.monitorZoom,
+                              child: _Frame(
+                                controller: controller,
+                                highContrast: highContrast,
+                              ),
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                );
-              },
+                  );
+                },
+              ),
             ),
-          ),
-          _MonitorTransport(controller: controller),
-        ],
+            _LiveMonitorStrip(controller: controller),
+            _MonitorTransport(controller: controller),
+          ],
+        ),
       ),
     );
   }
@@ -70,6 +77,28 @@ class _Frame extends StatelessWidget {
     final fill = highContrast
         ? theme.colorScheme.surface
         : const Color(0xFF101218);
+    final frame = controller.evaluatedFrame;
+    final showTransition = controller.showTransitionLayer;
+    final alignment = Alignment(
+      ((frame.anchorX - 0.5) * 2).clamp(-1.0, 1.0),
+      ((frame.anchorY - 0.5) * 2).clamp(-1.0, 1.0),
+    );
+    final program = WorkbenchChromeSwitcher(
+      switchKey: showTransition ? 'transition' : 'filter',
+      child: showTransition
+          ? LiveTransitionPreviewCanvas(
+              technique: controller.effectiveTransitionKind.id,
+              progress: controller.effectiveTransitionProgress,
+              softness: controller.lumaSoftness,
+              invert: controller.lumaInvert,
+            )
+          : LiveFilterPreviewCanvas(
+              lut: controller.effectiveLut,
+              strength: controller.filterStrength,
+              split: controller.splitCompare,
+              compareOriginal: controller.compareOriginal,
+            ),
+    );
     return DecoratedBox(
       decoration: BoxDecoration(
         color: fill,
@@ -78,6 +107,35 @@ class _Frame extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
+          Positioned.fill(
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: Transform.translate(
+                offset: Offset(frame.translateX, frame.translateY),
+                child: Transform.rotate(
+                  angle: frame.rotationDeg * math.pi / 180,
+                  alignment: alignment,
+                  child: Transform.scale(
+                    scaleX: frame.scaleX,
+                    scaleY: frame.scaleY,
+                    alignment: alignment,
+                    child: Opacity(opacity: frame.opacity, child: program),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          if (controller.captionOverlayVisible &&
+              controller.liveCaptionStyle != null)
+            LiveCaptionOverlay(
+              style: controller.liveCaptionStyle!,
+              text: controller.captionPreviewText,
+              audit: auditCaptionStyle(controller.liveCaptionStyle!),
+            ),
+          if (controller.actionSafe)
+            const _SafeGuide(keyName: 'workbench-safe-action-guide', inset: 0.05),
+          if (controller.titleSafe)
+            const _SafeGuide(keyName: 'workbench-safe-title-guide', inset: 0.10),
           Center(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -89,10 +147,12 @@ class _Frame extends StatelessWidget {
               ),
             ),
           ),
-          if (controller.actionSafe)
-            const _SafeGuide(keyName: 'workbench-safe-action-guide', inset: 0.05),
-          if (controller.titleSafe)
-            const _SafeGuide(keyName: 'workbench-safe-title-guide', inset: 0.10),
+          Positioned(
+            left: 8,
+            top: 8,
+            bottom: 32,
+            child: LiveGainMeter(gainDb: frame.gainDb),
+          ),
           Positioned(
             right: 8,
             bottom: 8,
@@ -102,6 +162,46 @@ class _Frame extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _LiveMonitorStrip extends StatelessWidget {
+  const _LiveMonitorStrip({required this.controller});
+
+  final StudioWorkbenchController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Material(
+      color: theme.colorScheme.surface,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (final layer in WorkbenchLiveMonitorLayer.values)
+                Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: ChoiceChip(
+                    key: Key(layer.keyName),
+                    label: Text('Live ${layer.label}'),
+                    selected: controller.monitorLayer == layer,
+                    onSelected: (_) => controller.setMonitorLayer(layer),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ),
+              Text(
+                StudioWorkbenchController.livePreviewHonestyCopy,
+                key: const Key('live-preview-honesty-monitor'),
+                style: theme.textTheme.labelSmall,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -198,14 +298,17 @@ class _MonitorTransport extends StatelessWidget {
                 },
               ),
               const SizedBox(width: 16),
-              Text(
-                controller.timecode,
-                key: const Key('workbench-timecode'),
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  fontFamily: 'monospace',
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                  letterSpacing: 1.2,
-                  fontWeight: FontWeight.w600,
+              WorkbenchPulse(
+                serial: controller.playheadStepSerial,
+                child: Text(
+                  controller.timecode,
+                  key: const Key('workbench-timecode'),
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontFamily: 'monospace',
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    letterSpacing: 1.2,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
               const SizedBox(width: 16),

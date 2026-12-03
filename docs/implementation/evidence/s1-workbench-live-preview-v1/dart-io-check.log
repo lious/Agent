@@ -1,0 +1,21 @@
+NO import of dart:io in Increment 4.98 live-preview libraries or tests.
+
+Checked libraries:
+  packages/studio_editor_ui/lib/workbench_live_preview.dart
+  packages/studio_editor_ui/lib/live_preview_math.dart
+  packages/studio_editor_ui/lib/live_filter_preview.dart
+  packages/studio_editor_ui/lib/live_transition_preview.dart
+  packages/studio_editor_ui/lib/live_caption_overlay.dart
+  packages/studio_editor_ui/lib/keyframe_curve_mini_graph.dart
+  packages/studio_editor_ui/lib/studio_workbench_inspector.dart
+  packages/studio_editor_ui/lib/studio_workbench_models.dart
+  packages/studio_editor_ui/lib/studio_workbench_monitor.dart
+  packages/studio_editor_ui/lib/workbench_editing_bay_theme.dart
+  packages/studio_editor_ui/lib/workbench_motion_language.dart
+  packages/studio_editor_ui/test/workbench/live_preview/live_preview_math_test.dart
+  packages/studio_editor_ui/test/workbench/live_preview/workbench_live_preview_ui_test.dart
+
+The pre-existing FoundationApp barrel packages/studio_editor_ui/lib/studio_editor_ui.dart
+already imported dart:io on baseline 38cd58ae88e66baffba06883d8841514d7058538.
+This increment only added `export 'workbench_live_preview.dart';` to that file
+and did not add a new dart:io import.

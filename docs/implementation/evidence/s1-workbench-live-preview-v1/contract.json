@@ -1,0 +1,29 @@
+{
+  "increment": "4.98",
+  "base": "38cd58ae88e66baffba06883d8841514d7058538",
+  "adr": "0381",
+  "tasks": ["I-025", "I-055", "I-061", "I-008"],
+  "dartIoImportedByNewLibraries": false,
+  "sqliteUserVersion": 9,
+  "i025Claimed": false,
+  "i055Claimed": false,
+  "i061Claimed": false,
+  "v026Claimed": false,
+  "i008Claimed": false,
+  "foundationAppRewritten": false,
+  "countsUnchanged": "0/62/12/13",
+  "xdCountsUnchanged": "0/8/1/1",
+  "frozenVisualLanguageUntouched": true,
+  "frozenI055SuiteUntouched": true,
+  "licenseCoreUntouched": true,
+  "inversePatch": "restoreSnapshot",
+  "transformAnimationNotImplementedUntouched": true,
+  "newOfficialTests": {
+    "document": 0,
+    "sdk": 0,
+    "ui": 32
+  },
+  "targetedRegressionPassed": 156,
+  "targetedTotalWithNew": 188,
+  "renumberNote": "Numbered Increment 4.98 / ADR 0381 because the mainline already occupied Increment 4.97 / ADR 0380. Isolated replay may realign the number if the foundation tip has moved."
+}

@@ -112,6 +112,7 @@ final class EditingBayTokens {
   static const iconSizePanel = 22.0;
   static const minTouch = minTouchLogicalPx;
   static const chromeFeedbackMs = 120;
+  static const chromeEmphasisMs = 180;
   static const cardRadius = 8.0;
 
   static int colorFor(EditingBayStatus status) => switch (status) {

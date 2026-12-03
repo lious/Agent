@@ -14,6 +14,41 @@ import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 
 const motionTechniqueUnsupported = 'MOTION_TECHNIQUE_UNSUPPORTED';
 
+/// Already-admitted interpolation. bezier and other curves are refused.
+enum AdmittedKeyframeInterpolation {
+  hold('hold', 'Hold'),
+  linear('linear', 'Linear');
+
+  const AdmittedKeyframeInterpolation(this.id, this.label);
+  final String id;
+  final String label;
+
+  static AdmittedKeyframeInterpolation parse(String name) {
+    return switch (name) {
+      'hold' => AdmittedKeyframeInterpolation.hold,
+      'linear' => AdmittedKeyframeInterpolation.linear,
+      _ => throw StudioException(motionTechniqueUnsupported, name),
+    };
+  }
+}
+
+/// Already-admitted transform2d components. No other transform channel
+/// is opened here.
+enum Transform2dParam {
+  translateX('translateX', 'Translate X', -200, 200),
+  translateY('translateY', 'Translate Y', -200, 200),
+  scaleX('scaleX', 'Scale X', 0.1, 4),
+  scaleY('scaleY', 'Scale Y', 0.1, 4),
+  rotationDeg('rotationDeg', 'Rotation', -180, 180),
+  anchorX('anchorX', 'Anchor X', 0, 1),
+  anchorY('anchorY', 'Anchor Y', 0, 1);
+
+  const Transform2dParam(this.id, this.label, this.min, this.max);
+  final String id;
+  final String label;
+  final double min, max;
+}
+
 /// Already-admitted keyframe channels. No other channel is opened here.
 enum AdmittedKeyframeChannel {
   opacity('opacity', 'Opacity keyframe'),
@@ -40,11 +75,20 @@ final class AdmittedKeyframeMark {
     required this.channel,
     required this.timeSeconds,
     required this.value,
+    this.interpolation = AdmittedKeyframeInterpolation.linear,
+    this.transformParam,
   });
 
   final AdmittedKeyframeChannel channel;
   final double timeSeconds;
   final double value;
+  final AdmittedKeyframeInterpolation interpolation;
+  final Transform2dParam? transformParam;
+
+  /// Legacy marks that only store a single transform2d value are treated
+  /// as scaleX (and, when no scaleY keys exist, as uniform scale).
+  Transform2dParam get resolvedTransformParam =>
+      transformParam ?? Transform2dParam.scaleX;
 }
 
 final class AdmittedTransitionMark {
@@ -69,6 +113,12 @@ final class MotionLanguagePolicy {
   Duration get chromeFeedbackDuration => reducedMotion
       ? Duration.zero
       : const Duration(milliseconds: EditingBayTokens.chromeFeedbackMs);
+
+  /// Slightly longer emphasis used for selection highlights. Still
+  /// collapses to zero when animations are disabled.
+  Duration get chromeEmphasisDuration => reducedMotion
+      ? Duration.zero
+      : const Duration(milliseconds: EditingBayTokens.chromeEmphasisMs);
 
   bool get retainProgramMotion => true;
 
