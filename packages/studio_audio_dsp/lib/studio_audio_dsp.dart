@@ -37,3 +37,4 @@ export 'src/silence_detect.dart';
 export 'src/true_peak.dart';
 export 'src/voice_enhance/voice_enhance.dart';
 export 'src/loudness/loudness.dart';
+export 'src/fx_chain/fx_chain.dart';
