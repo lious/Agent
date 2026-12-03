@@ -22,6 +22,7 @@ export 'caption.dart';
 export 'dynamic_captions.dart';
 export 'bilingual_subtitles.dart';
 export 'dynamic_caption_formats.dart';
+export 'text_based_edit.dart';
 export 'marker.dart';
 export 'marker_sidecar.dart';
 export 'audio_bus.dart';
