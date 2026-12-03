@@ -1,4 +1,5 @@
-/// Deterministic motion data/evaluation only; no media decoding, GPU or AI.
+/// Deterministic motion data/evaluation only; no media decoding, GPU or in-package AI.
+/// Local vision contracts parse external runner JSON and never import `dart:io`.
 library;
 
 export 'src/keyframes.dart';
@@ -8,3 +9,4 @@ export 'src/tracking.dart';
 export 'src/adjustments.dart';
 export 'src/platform_safe_zone.dart';
 export 'src/auto_reframe.dart';
+export 'src/local_vision_tracker.dart';

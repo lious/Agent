@@ -4,7 +4,7 @@ import 'json_values.dart';
 
 enum MotionTrackKind { point, planar }
 
-enum TrackingProvenance { manual, localPatch }
+enum TrackingProvenance { manual, localPatch, localVision }
 
 enum MotionBindingTarget { mask, sticker, text }
 

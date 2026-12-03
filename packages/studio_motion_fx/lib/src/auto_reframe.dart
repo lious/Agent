@@ -1,5 +1,6 @@
 import 'platform_safe_zone.dart';
 import 'json_values.dart';
+import 'local_vision_tracker.dart';
 import 'tracking.dart';
 
 /// Admitted source / target pixel aspect, expressed as integer width:height.
@@ -126,10 +127,19 @@ final class AutoReframeMetadata {
     required this.honesty,
     required List<String> safeZonePlatforms,
     this.performsModelInference = false,
+    this.runnerId = '',
+    this.modelId = '',
+    this.modelLicense = '',
+    this.backend = '',
+    this.inferenceDeclaration = '',
     this.usableSampleCount = 0,
     this.heldUnusableCount = 0,
   }) : safeZonePlatforms = List.unmodifiable(safeZonePlatforms) {
-    if (performsModelInference) {
+    // Rule-based plans, or any claim without a named local runner/model,
+    // must not set performsModelInference to true. A real VisionTrackResult
+    // from planFromVisionTrack may set it only when runnerId and modelId
+    // are both present.
+    if (performsModelInference && (runnerId.isEmpty || modelId.isEmpty)) {
       throw ArgumentError('AutoReframePlanner must not claim model inference');
     }
   }
@@ -140,6 +150,7 @@ final class AutoReframeMetadata {
   final String honesty;
   final List<String> safeZonePlatforms;
   final bool performsModelInference;
+  final String runnerId, modelId, modelLicense, backend, inferenceDeclaration;
   final int usableSampleCount, heldUnusableCount;
 
   static const defaultHonesty =
@@ -147,6 +158,13 @@ final class AutoReframeMetadata {
       'supplied, otherwise a centered crop. Crop rectangles are deterministically '
       'smoothed and clamped to the source frame. This planner does not perform '
       'general-purpose AI subject detection or model inference.';
+
+  static const localVisionHonesty =
+      'Auto-reframe used a MotionTrackPath converted from a local open-source '
+      'vision runner that executed real model or detector inference. Crop '
+      'rectangles are still deterministically smoothed and clamped by this '
+      'planner. This is not a claim of general-purpose cloud AI or official '
+      'platform subject detection.';
 
   Map<String, dynamic> toJson() => {
     'version': 1,
@@ -160,6 +178,12 @@ final class AutoReframeMetadata {
     'performsModelInference': performsModelInference,
     'usableSampleCount': usableSampleCount,
     'heldUnusableCount': heldUnusableCount,
+    if (runnerId.isNotEmpty) 'runnerId': runnerId,
+    if (modelId.isNotEmpty) 'modelId': modelId,
+    if (modelLicense.isNotEmpty) 'modelLicense': modelLicense,
+    if (backend.isNotEmpty) 'backend': backend,
+    if (inferenceDeclaration.isNotEmpty)
+      'inferenceDeclaration': inferenceDeclaration,
   };
   factory AutoReframeMetadata.fromJson(Map<String, dynamic> j) {
     version(j);
@@ -173,7 +197,12 @@ final class AutoReframeMetadata {
       driver: ReframeDriver.values.byName(j['driver'] as String),
       honesty: j['honesty'] as String,
       safeZonePlatforms: (j['safeZonePlatforms'] as List).cast<String>(),
-      performsModelInference: j['performsModelInference'] as bool,
+      performsModelInference: j['performsModelInference'] as bool? ?? false,
+      runnerId: j['runnerId'] as String? ?? '',
+      modelId: j['modelId'] as String? ?? '',
+      modelLicense: j['modelLicense'] as String? ?? '',
+      backend: j['backend'] as String? ?? '',
+      inferenceDeclaration: j['inferenceDeclaration'] as String? ?? '',
       usableSampleCount: number(j['usableSampleCount']).round(),
       heldUnusableCount: number(j['heldUnusableCount']).round(),
     );
@@ -240,7 +269,11 @@ final class CropWindow {
   }
 }
 
-/// Rule-based, MotionTrackPath-driven auto-reframe. Not AI subject detection.
+/// Rule-based, MotionTrackPath-driven auto-reframe.
+///
+/// The default [plan] path never claims model inference. Use
+/// [planFromVisionTrack] to attach a validated local-vision result; inference
+/// is claimed only when that result itself reports a named runner and model.
 final class AutoReframePlanner {
   const AutoReframePlanner();
 
@@ -310,6 +343,84 @@ final class AutoReframePlanner {
           ),
         ),
     ];
+    return _assemble(
+      keys: keys,
+      source: source,
+      targetAspect: targetAspect,
+      smoothing: smooth,
+      path: path,
+      usable: usable,
+      held: held,
+    );
+  }
+
+  /// Reframe from a local-vision track.
+  ///
+  /// Claims [AutoReframeMetadata.performsModelInference] only when [vision]
+  /// is available, declares inference, names a runner and model, and carries
+  /// at least one usable detection frame. Otherwise the planner falls back
+  /// honestly: a path is still used when boxes exist, but inference is not
+  /// claimed; if no path can be built, the crop is centered.
+  AutoReframePlan planFromVisionTrack({
+    AspectRatio? sourceAspect,
+    required AspectRatio targetAspect,
+    required VisionTrackResult vision,
+    List<double>? times,
+    ReframeSmoothing? smoothing,
+    double minimumConfidence = 0.5,
+  }) {
+    final path = vision.tryToMotionTrackPath();
+    final sampleTimes =
+        times ??
+        [
+          for (final frame in vision.frames)
+            if (frame.box != null) frame.timeSeconds,
+        ];
+    final basePlan = plan(
+      sourceAspect: sourceAspect,
+      targetAspect: targetAspect,
+      path: path,
+      times: sampleTimes.isEmpty ? const [0.0] : sampleTimes,
+      smoothing: smoothing,
+      minimumConfidence: minimumConfidence,
+    );
+    if (!vision.canClaimModelInference) {
+      return basePlan;
+    }
+    final declaration =
+        'Local vision inference by ${vision.runnerId} using ${vision.modelId}'
+        '${vision.backend.isNotEmpty ? ' (${vision.backend})' : ''}.';
+    return AutoReframePlan(
+      keys: basePlan.keys,
+      metadata: AutoReframeMetadata(
+        sourceAspect: basePlan.metadata.sourceAspect,
+        targetAspect: basePlan.metadata.targetAspect,
+        suggestedExportResolution: basePlan.metadata.suggestedExportResolution,
+        smoothing: basePlan.metadata.smoothing,
+        driver: basePlan.metadata.driver,
+        honesty: AutoReframeMetadata.localVisionHonesty,
+        safeZonePlatforms: basePlan.metadata.safeZonePlatforms,
+        performsModelInference: true,
+        runnerId: vision.runnerId,
+        modelId: vision.modelId,
+        modelLicense: vision.modelLicense,
+        backend: vision.backend,
+        inferenceDeclaration: declaration,
+        usableSampleCount: basePlan.metadata.usableSampleCount,
+        heldUnusableCount: basePlan.metadata.heldUnusableCount,
+      ),
+    );
+  }
+
+  AutoReframePlan _assemble({
+    required List<CropKeyframe> keys,
+    required AspectRatio source,
+    required AspectRatio targetAspect,
+    required ReframeSmoothing smoothing,
+    required MotionTrackPath? path,
+    required int usable,
+    required int held,
+  }) {
     return AutoReframePlan(
       keys: keys,
       metadata: AutoReframeMetadata(
@@ -318,7 +429,7 @@ final class AutoReframePlanner {
         suggestedExportResolution: ExportResolutionSuggestion.forAspect(
           targetAspect,
         ),
-        smoothing: smooth,
+        smoothing: smoothing,
         driver: path == null
             ? ReframeDriver.centeredFallback
             : ReframeDriver.motionTrackPath,
