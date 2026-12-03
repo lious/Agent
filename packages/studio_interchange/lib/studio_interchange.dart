@@ -1,9 +1,10 @@
 /// Phase 5F project interchange, batch render queue, smart pre-render
-/// cache, and cross-platform keymap presets.
+/// cache, and cross-platform keymap presets, plus Phase 6.06
+/// frame-accurate review annotations and project snapshot diff / rollback.
 ///
 /// Web-safe: this library does not import the dart IO library. It is a code-layer
-/// package and does not claim P-025, P-026, P-027, P-029, or Increment
-/// 5.11 / 5.12 complete. It does not enable paid cloud rendering.
+/// package and does not claim P-025, P-026, P-027, P-029, Increment
+/// 5.11 / 5.12, or a complete OTIO collaboration / paid cloud review service.
 library;
 
 export 'src/formats/edl_codec.dart';
@@ -17,3 +18,5 @@ export 'src/render/export_preset.dart';
 export 'src/render/render_queue.dart';
 export 'src/render/smart_render_cache.dart';
 export 'src/render/render_executor.dart';
+export 'src/review/project_snapshots.dart';
+export 'src/review/review_annotations.dart';

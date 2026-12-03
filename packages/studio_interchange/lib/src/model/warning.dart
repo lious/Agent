@@ -39,6 +39,14 @@ abstract final class InterchangeWarningCode {
   static const keymapInvalidDocument = 'keymap.invalid.document';
   static const keymapUnknownModifier = 'keymap.unknown.modifier';
   static const keymapConflict = 'keymap.conflict';
+
+  static const reviewInvalidDocument = 'review.invalid.document';
+  static const reviewInvalidAttachmentHash = 'review.invalid.attachment_hash';
+  static const reviewInvalidTimecode = 'review.invalid.timecode';
+
+  static const snapshotInvalidDocument = 'snapshot.invalid.document';
+  static const snapshotChecksumMismatch = 'snapshot.checksum.mismatch';
+  static const snapshotUnknownId = 'snapshot.unknown.id';
 }
 
 /// One honest, structured interchange warning.
