@@ -4,6 +4,7 @@ import 'package:studio_media_cache/studio_media_cache_io.dart';
 
 import 'skill_import_host.dart';
 import 'creation_drafts_file_storage.dart';
+import 'linux_hw_codec_probe_delegate.dart';
 
 import 'package:flutter/widgets.dart';
 import 'package:studio_sdk/studio_sdk.dart';
@@ -11,6 +12,11 @@ import 'package:studio_editor_ui/studio_desktop_shell_app.dart';
 
 void main(List<String> args) {
   WidgetsFlutterBinding.ensureInitialized();
+  // ADR 0370 guardrail: retain Linux desktop HW codec probe surface.
+  assert(() {
+    const LinuxHwCodecProbeDelegate();
+    return true;
+  }());
   final root =
       Platform.environment['STUDIO_DEMO_DATA_DIR'] ??
       '${Directory.systemTemp.path}/studio-foundation-demo';
@@ -59,6 +65,8 @@ void main(List<String> args) {
             voiceEnhancer: LocalProcessVoiceEnhancer(
               defaultModelDir: '/workspace/models/audio',
             ),
+            proxyTranscoder: FfmpegProxyTranscoder(),
+            preRenderExecutor: FfmpegPreRenderExecutor(),
             renderOutputDirectory: '$root/media-cache/renders',
             renderPayloadExists: (path) async {
               final file = File(path);

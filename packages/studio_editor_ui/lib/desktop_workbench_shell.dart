@@ -26,6 +26,7 @@ import 'package:studio_editor_ui/workbench_editing_bay_components.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_editor_ui/prefab_shell_wiring.dart';
 import 'package:studio_editor_ui/workbench_session.dart';
+import 'package:studio_editor_ui/proxy_prerender_workbench_bar.dart';
 import 'package:studio_prefab_assets/studio_prefab_assets.dart';
 
 class DesktopWorkbenchShell extends StatelessWidget {
@@ -289,6 +290,8 @@ class _TopBar extends StatelessWidget {
                     session.handleShortcut(DesktopShortcutId.toggleCheatsheet),
                 icon: const Icon(Icons.help_outline),
               ),
+            PreferProxyPreviewSwitch(session: session),
+            const SizedBox(width: 8),
             IconButton(
               key: const Key('workbench-settings'),
               tooltip: '设置与能力',
@@ -804,6 +807,7 @@ class _TimelineDock extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
             ),
           ),
+        SmartPreRenderStatusBar(session: session),
         ProfessionalEditingToolbar(controller: session.professional),
         SizedBox(
           height: (height - 40).clamp(120, 480),

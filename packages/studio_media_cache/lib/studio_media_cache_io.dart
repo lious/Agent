@@ -5,6 +5,8 @@ export 'src/io/local_whisper_asr_transcriber.dart';
 export 'src/io/local_process_vision_tracker.dart';
 export 'src/io/local_process_voice_enhancer.dart';
 export 'src/io/local_process_portrait_matter.dart';
+export 'src/io/ffmpeg_proxy_transcoder.dart';
+export 'src/io/ffmpeg_prerender_executor.dart';
 
 import 'dart:convert';
 import 'dart:io';
@@ -783,3 +785,4 @@ final class _EncoderChoice {
   final String audio;
   final String note;
 }
+

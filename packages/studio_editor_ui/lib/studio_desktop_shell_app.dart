@@ -62,6 +62,8 @@ class StudioDesktopShellApp extends StatefulWidget {
     this.mediaProbe,
     this.proxyGenerator,
     this.mediaExists,
+    this.proxyTranscoder,
+    this.preRenderExecutor,
   });
 
   final StudioPlatformUxKind? kindOverride;
@@ -89,6 +91,8 @@ class StudioDesktopShellApp extends StatefulWidget {
   final MediaProbe? mediaProbe;
   final ProxyGeneratorPort? proxyGenerator;
   final Future<bool> Function(String)? mediaExists;
+  final ProxyTranscoderPort? proxyTranscoder;
+  final PreRenderExecutorPort? preRenderExecutor;
 
   @override
   State<StudioDesktopShellApp> createState() => StudioDesktopShellAppState();
@@ -157,6 +161,12 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
     _ownedSession = widget.session == null;
     drafts = widget.drafts ?? CreationDraftsController();
     session = widget.session ?? DesktopWorkbenchSession();
+    if (widget.proxyTranscoder != null) {
+      session.proxyTranscoder = widget.proxyTranscoder!;
+    }
+    if (widget.preRenderExecutor != null) {
+      session.preRenderExecutor = widget.preRenderExecutor!;
+    }
     controllers = ShellPanelControllers();
     prefabLoader = widget.prefabLoader ?? PrefabAssetLoader();
     prefabRegistry = widget.prefabRegistry;

@@ -52,6 +52,8 @@ void main() => runApp(
     visionTracker: const UnavailableLocalVisionTracker(),
     portraitMatter: const UnavailableLocalPortraitMatter(),
     voiceEnhancer: const UnavailableLocalVoiceEnhancer(),
+    proxyTranscoder: const UnavailableProxyTranscoder(),
+    preRenderExecutor: const UnavailablePreRenderExecutor(),
   ),
 );
 

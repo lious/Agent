@@ -1,6 +1,9 @@
 library;
 
 export 'proxy_relink.dart';
+
+export 'high_res_proxy.dart';
+export 'timeline_prerender.dart';
 export 'timeline_filtergraph.dart';
 export 'local_asr.dart';
 

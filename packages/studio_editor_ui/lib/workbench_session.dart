@@ -251,6 +251,24 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   List<MediaBinEntry> _media = const [];
   List<MediaBinEntry> get media => List.unmodifiable(_media);
   ProxyMode proxyMode = ProxyMode.original;
+  bool preferProxyForEdit = true;
+  final ProxyPlaybackSwitchController proxyPlaybackSwitch =
+      ProxyPlaybackSwitchController(preferProxyForEdit: true);
+  ProxyTranscoderPort proxyTranscoder = const UnavailableProxyTranscoder();
+  PreRenderExecutorPort preRenderExecutor = const UnavailablePreRenderExecutor();
+  HighResProxyPlan? lastHighResProxyPlan;
+  String? highResProxyPath;
+  bool highResProxyReady = false;
+  bool proxyBusy = false;
+  bool prerenderBusy = false;
+  String? proxyPrerenderNote;
+  List<TimelinePreRenderSegment> preRenderSegments = const [];
+  int preRenderValidCount = 0;
+  int preRenderStaleCount = 0;
+  String? demoProxySourcePath;
+  String? demoPreRenderSourcePath;
+  String demoProxyOutputDir = '';
+  String demoPreRenderOutputDir = '';
   Map<String, MediaCacheSource> get mediaSources {
     final manager = ProxyMediaManager()..globalMode = proxyMode;
     final result = <String, MediaCacheSource>{};
@@ -295,6 +313,220 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     proxyMode = mode;
     notifyListeners();
   }
+
+  void setPreferProxyForEdit(bool value) {
+    preferProxyForEdit = value;
+    proxyPlaybackSwitch.preferProxyForEdit = value;
+    notifyListeners();
+  }
+
+  ProxyPlaybackDecision currentPlaybackDecision({
+    String masterUri = 'master://demo-4k',
+  }) {
+    return proxyPlaybackSwitch.resolvePathForPlayback(
+      masterUri: masterUri,
+      proxyUri: highResProxyPath,
+      proxyReady: highResProxyReady,
+    );
+  }
+
+  String exportMasterPath({String masterUri = 'master://demo-4k'}) =>
+      proxyPlaybackSwitch.resolvePathForExport(
+        masterUri: masterUri,
+        proxyUri: highResProxyPath,
+      );
+
+  void seedDemoPreRenderSegments() {
+    const planner = TimelinePreRenderPlanner();
+    final s1 = planner.buildSegment(
+      id: 'demo-seg-1',
+      startMs: 0,
+      endMs: 1000,
+      content: {'clip': 'A', 'filter': 'none'},
+    );
+    final s2 = planner.buildSegment(
+      id: 'demo-seg-2',
+      startMs: 1000,
+      endMs: 2000,
+      content: {'clip': 'B', 'filter': 'none'},
+    );
+    // Mark first valid, second stale to demo green/red counts.
+    preRenderSegments = [
+      s1.copyWith(
+        status: TimelinePreRenderStatus.valid,
+        cacheUri: 'mem://demo-seg-1',
+        sizeBytes: 1024,
+        lastRenderedAt: DateTime.now().toUtc(),
+      ),
+      s2,
+    ];
+    preRenderValidCount = 1;
+    preRenderStaleCount = 1;
+    proxyPrerenderNote = '智能预渲染：绿 1 已缓存 · 红 1 脏区（示例）';
+    notifyListeners();
+  }
+
+  Future<void> generateDemoHighResProxy() async {
+    final policy = const HighResProxyPolicy();
+    final plan = policy.plan(
+      sourceHash:
+          '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+      width: 3840,
+      height: 2160,
+    );
+    lastHighResProxyPlan = plan;
+    final source = demoProxySourcePath;
+    if (source == null || source.isEmpty || demoProxyOutputDir.isEmpty) {
+      // UI-only path: mark plan ready without IO when no desktop source wired.
+      if (proxyTranscoder is UnavailableProxyTranscoder) {
+        highResProxyReady = false;
+        highResProxyPath = null;
+        proxyPrerenderNote =
+            '高分代理计划 ${plan.tier.name} ${plan.outputWidth}x${plan.outputHeight}；'
+            '${proxyTranscoder is UnavailableProxyTranscoder ? "当前平台不可用真实转码" : "未配置源片"}';
+        notifyListeners();
+        return;
+      }
+      proxyPrerenderNote = '未配置高分代理源片路径';
+      notifyListeners();
+      return;
+    }
+    proxyBusy = true;
+    proxyPrerenderNote = '正在生成高分代理 ${plan.outputWidth}x${plan.outputHeight}…';
+    notifyListeners();
+    try {
+      final out = '$demoProxyOutputDir/proxy_${plan.cacheKey}.mp4';
+      final result = await proxyTranscoder.transcode(
+        sourcePath: source,
+        outputPath: out,
+        plan: plan,
+      );
+      if (result.cancelled) {
+        highResProxyReady = false;
+        proxyPrerenderNote = '高分代理已取消';
+      } else {
+        highResProxyReady = true;
+        highResProxyPath = result.outputPath;
+        proxyPrerenderNote =
+            '高分代理就绪 ${result.outputWidth}x${result.outputHeight}'
+            '${result.cacheHit ? "（缓存命中）" : ""} · 导出仍用母版';
+      }
+    } catch (e) {
+      highResProxyReady = false;
+      proxyPrerenderNote = '高分代理失败：$e';
+    } finally {
+      proxyBusy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> runDirtyPreRenders() async {
+    if (preRenderSegments.isEmpty) {
+      seedDemoPreRenderSegments();
+    }
+    const planner = TimelinePreRenderPlanner();
+    final plan = planner.plan(
+      desired: preRenderSegments,
+      existing: preRenderSegments,
+      playheadMs: playheadUs ~/ 1000,
+    );
+    preRenderValidCount = plan.validCount;
+    preRenderStaleCount = plan.staleCount;
+    if (plan.renderOrderIds.isEmpty) {
+      proxyPrerenderNote = '智能预渲染：无脏区，全部可复用';
+      notifyListeners();
+      return;
+    }
+    if (preRenderExecutor is UnavailablePreRenderExecutor ||
+        demoPreRenderSourcePath == null ||
+        demoPreRenderSourcePath!.isEmpty ||
+        demoPreRenderOutputDir.isEmpty) {
+      // Honest degrade / UI demo: flip stale → valid without IO when unavailable.
+      final next = <TimelinePreRenderSegment>[];
+      for (final s in plan.segments) {
+        if (plan.renderOrderIds.contains(s.id)) {
+          next.add(
+            s.copyWith(
+              status: TimelinePreRenderStatus.valid,
+              cacheUri: s.cacheUri.isEmpty ? 'mem://${s.id}' : s.cacheUri,
+              sizeBytes: s.sizeBytes == 0 ? 2048 : s.sizeBytes,
+              lastRenderedAt: DateTime.now().toUtc(),
+              errorMessage: preRenderExecutor is UnavailablePreRenderExecutor
+                  ? '当前平台不可用真实 FFmpeg 预渲染（已本地标记示例缓存）'
+                  : '',
+            ),
+          );
+        } else {
+          next.add(s);
+        }
+      }
+      preRenderSegments = next;
+      preRenderValidCount = next
+          .where((s) => s.status == TimelinePreRenderStatus.valid)
+          .length;
+      preRenderStaleCount = next
+          .where((s) => s.status == TimelinePreRenderStatus.stale)
+          .length;
+      proxyPrerenderNote = preRenderExecutor is UnavailablePreRenderExecutor
+          ? 'Web/不可用端：诚实跳过真实预渲染，示例脏区已本地标记'
+          : '未配置预渲染源片；示例脏区已本地标记';
+      notifyListeners();
+      return;
+    }
+    prerenderBusy = true;
+    proxyPrerenderNote = '预渲染脏区 ${plan.renderOrderIds.length} 段…';
+    notifyListeners();
+    try {
+      final next = <TimelinePreRenderSegment>[];
+      for (final s in plan.segments) {
+        if (!plan.renderOrderIds.contains(s.id)) {
+          next.add(s);
+          continue;
+        }
+        final out = '$demoPreRenderOutputDir/prerender_${s.id}.mp4';
+        final result = await preRenderExecutor.renderSegment(
+          sourcePath: demoPreRenderSourcePath!,
+          segment: s,
+          outputPath: out,
+        );
+        if (result.cancelled) {
+          next.add(
+            s.copyWith(
+              status: TimelinePreRenderStatus.stale,
+              errorMessage: 'cancelled',
+            ),
+          );
+        } else {
+          next.add(
+            s.copyWith(
+              status: TimelinePreRenderStatus.valid,
+              cacheUri: result.outputPath,
+              sizeBytes: result.sizeBytes,
+              lastRenderedAt: DateTime.now().toUtc(),
+              errorMessage: '',
+            ),
+          );
+        }
+      }
+      preRenderSegments = next;
+      preRenderValidCount = next
+          .where((s) => s.status == TimelinePreRenderStatus.valid)
+          .length;
+      preRenderStaleCount = next
+          .where((s) =>
+              s.status == TimelinePreRenderStatus.stale ||
+              s.status == TimelinePreRenderStatus.failed)
+          .length;
+      proxyPrerenderNote =
+          '智能预渲染完成：绿 $preRenderValidCount · 红 $preRenderStaleCount';
+    } catch (e) {
+      proxyPrerenderNote = '预渲染失败：$e';
+    } finally {
+      prerenderBusy = false;
+      notifyListeners();
+    }
+  }
+
 
   int playheadUs = 0;
   List<int> markers = [];
