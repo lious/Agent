@@ -29,6 +29,9 @@ final class WorkbenchClip {
     required this.durationUs,
     this.muted = false,
     this.selected = false,
+    this.rate = 1,
+    this.sourceInUs = 0,
+    this.assetId,
   });
 
   final String id;
@@ -38,6 +41,9 @@ final class WorkbenchClip {
   final int durationUs;
   final bool muted;
   final bool selected;
+  final double rate;
+  final int sourceInUs;
+  final String? assetId;
 
   int get endUs => startUs + durationUs;
 
@@ -47,6 +53,8 @@ final class WorkbenchClip {
     bool? muted,
     bool? selected,
     String? label,
+    double? rate,
+    int? sourceInUs,
   }) => WorkbenchClip(
     id: id,
     trackId: trackId,
@@ -55,6 +63,9 @@ final class WorkbenchClip {
     durationUs: durationUs ?? this.durationUs,
     muted: muted ?? this.muted,
     selected: selected ?? this.selected,
+    rate: rate ?? this.rate,
+    sourceInUs: sourceInUs ?? this.sourceInUs,
+    assetId: assetId,
   );
 }
 
@@ -95,6 +106,8 @@ final class AppliedPrefab {
     required this.label,
     required this.type,
     this.clipId,
+    this.view = 'front',
+    this.expression = 'neutral',
   });
 
   final String id;
@@ -102,6 +115,8 @@ final class AppliedPrefab {
   final String label;
   final String type;
   final String? clipId;
+  final String view;
+  final String expression;
 
   AppliedPrefabKind get kind => appliedPrefabKindFor(type);
 }
@@ -152,10 +167,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
         durationUs: 8000000,
       ),
     ];
-    _tracks = const [
-      WorkbenchTrack(id: 'V1'),
-      WorkbenchTrack(id: 'A1'),
-    ];
+    _tracks = const [WorkbenchTrack(id: 'V1'), WorkbenchTrack(id: 'A1')];
   }
 
   final _undo = <_Snapshot>[];
@@ -202,8 +214,10 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     return maxEnd;
   }
 
-  WorkbenchTrack trackById(String id) =>
-      _tracks.firstWhere((t) => t.id == id, orElse: () => WorkbenchTrack(id: id));
+  WorkbenchTrack trackById(String id) => _tracks.firstWhere(
+    (t) => t.id == id,
+    orElse: () => WorkbenchTrack(id: id),
+  );
 
   bool isTrackLocked(String trackId) => trackById(trackId).locked;
 
@@ -251,6 +265,12 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
         return;
       case DesktopShortcutId.split:
         splitAtPlayhead();
+        return;
+      case DesktopShortcutId.extractSelection:
+        extractSelected();
+        return;
+      case DesktopShortcutId.duplicateSelection:
+        duplicateSelected();
         return;
       case DesktopShortcutId.deleteSelection:
         deleteSelected();
@@ -322,9 +342,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     _clips = [
       for (final clip in _clips)
         clip.copyWith(
-          selected: clip.id == id
-              ? true
-              : (additive ? clip.selected : false),
+          selected: clip.id == id ? true : (additive ? clip.selected : false),
         ),
     ];
     notifyListeners();
@@ -363,14 +381,16 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
         continue;
       }
       keep.add(
-        clip.copyWith(
-          durationUs: playheadUs - clip.startUs,
-          selected: false,
-        ),
+        clip.copyWith(durationUs: playheadUs - clip.startUs, selected: false),
       );
       keep.add(
         WorkbenchClip(
-          id: '${clip.id}-r',
+          id: _uniqueClipId('${clip.id}-r'),
+          assetId: clip.assetId,
+          rate: clip.rate,
+          sourceInUs:
+              clip.sourceInUs +
+              ((playheadUs - clip.startUs) * clip.rate).round(),
           trackId: clip.trackId,
           label: clip.label,
           startUs: playheadUs,
@@ -390,7 +410,10 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
         .toSet();
     if (ids.isEmpty) return;
     _pushUndo();
-    _clips = [for (final clip in _clips) if (!ids.contains(clip.id)) clip];
+    _clips = [
+      for (final clip in _clips)
+        if (!ids.contains(clip.id)) clip,
+    ];
     notifyListeners();
   }
 
@@ -406,23 +429,317 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   }
 
   void duplicateSelected() {
-    final copies = selected
-        .where((c) => !isTrackLocked(c.trackId))
-        .map(
-          (c) => WorkbenchClip(
-            id: '${c.id}-copy',
-            trackId: c.trackId,
-            label: '${c.label} 副本',
-            startUs: c.endUs,
-            durationUs: c.durationUs,
-            muted: c.muted,
-          ),
-        )
-        .toList();
-    if (copies.isEmpty) return;
+    final targets = selected.where((c) => !isTrackLocked(c.trackId)).toList()
+      ..sort((a, b) => b.startUs.compareTo(a.startUs));
+    if (targets.isEmpty) return;
     _pushUndo();
-    _clips = [..._clips, ...copies];
+    for (final c in targets) {
+      _clips = [
+        for (final other in _clips)
+          other.trackId == c.trackId && other.startUs >= c.endUs
+              ? other.copyWith(startUs: other.startUs + c.durationUs)
+              : other,
+        WorkbenchClip(
+          id: _uniqueClipId('${c.id}-copy'),
+          trackId: c.trackId,
+          label: '${c.label} 副本',
+          assetId: c.assetId,
+          startUs: c.endUs,
+          durationUs: c.durationUs,
+          rate: c.rate,
+          sourceInUs: c.sourceInUs,
+          muted: c.muted,
+        ),
+      ];
+    }
     notifyListeners();
+  }
+
+  String _uniqueClipId(String base) {
+    var id = base;
+    var n = 1;
+    while (_clips.any((c) => c.id == id)) {
+      id = '$base-${n++}';
+    }
+    return id;
+  }
+
+  /// Extract removes each selected interval and ripples only its unlocked track.
+  void extractSelected() {
+    final targets = selected.where((c) => !isTrackLocked(c.trackId)).toList()
+      ..sort((a, b) => b.startUs.compareTo(a.startUs));
+    if (targets.isEmpty) return;
+    _pushUndo();
+    for (final target in targets) {
+      _clips = [
+        for (final c in _clips)
+          if (c.id != target.id)
+            c.trackId == target.trackId && c.startUs >= target.endUs
+                ? c.copyWith(startUs: c.startUs - target.durationUs)
+                : c,
+      ];
+    }
+    notifyListeners();
+  }
+
+  void rateStretchSelected(double rate) {
+    if (![0.5, 1.0, 1.5, 2.0].contains(rate)) return;
+    final targets = selected.where((c) => !isTrackLocked(c.trackId)).toList()
+      ..sort((a, b) => b.startUs.compareTo(a.startUs));
+    if (targets.isEmpty) return;
+    _pushUndo();
+    for (final target in targets) {
+      final duration = (target.durationUs * target.rate / rate).round().clamp(
+        1,
+        1 << 53,
+      );
+      final delta = duration - target.durationUs;
+      _clips = [
+        for (final c in _clips)
+          c.id == target.id
+              ? c.copyWith(rate: rate, durationUs: duration)
+              : c.trackId == target.trackId && c.startUs >= target.endUs
+              ? c.copyWith(startUs: c.startUs + delta)
+              : c,
+      ];
+    }
+    notifyListeners();
+  }
+
+  /// Positive left delta advances source in; positive right delta extends out.
+  void trimSelected({int leftDeltaUs = 0, int rightDeltaUs = 0}) {
+    final targets = selected
+        .where(
+          (c) =>
+              !isTrackLocked(c.trackId) &&
+              c.durationUs - leftDeltaUs + rightDeltaUs > 0 &&
+              c.startUs + leftDeltaUs >= 0 &&
+              c.sourceInUs + (leftDeltaUs * c.rate).round() >= 0,
+        )
+        .map((c) => c.id)
+        .toSet();
+    if (targets.isEmpty) return;
+    _pushUndo();
+    _clips = [
+      for (final c in _clips)
+        targets.contains(c.id)
+            ? c.copyWith(
+                startUs: c.startUs + leftDeltaUs,
+                sourceInUs: c.sourceInUs + (leftDeltaUs * c.rate).round(),
+                durationUs: c.durationUs - leftDeltaUs + rightDeltaUs,
+              )
+            : c,
+    ];
+    notifyListeners();
+  }
+
+  void insertClip({
+    String label = '新素材',
+    String? assetId,
+    String trackId = 'V1',
+    int durationUs = 2000000,
+    bool overwrite = false,
+  }) {
+    if (durationUs <= 0 || isTrackLocked(trackId)) return;
+    _pushUndo();
+    final at = playheadUs;
+    final end = at + durationUs;
+    final next = <WorkbenchClip>[];
+    for (final c in _clips) {
+      if (c.trackId != trackId || c.endUs <= at) {
+        next.add(c);
+        continue;
+      }
+      if (c.startUs < at) {
+        next.add(c.copyWith(durationUs: at - c.startUs));
+        if (!overwrite || c.endUs > end) {
+          final sourceAt = overwrite ? end : at;
+          next.add(
+            WorkbenchClip(
+              id: _uniqueClipId('${c.id}-insert-tail'),
+              trackId: c.trackId,
+              label: c.label,
+              assetId: c.assetId,
+              startUs: end,
+              durationUs: c.endUs - sourceAt,
+              rate: c.rate,
+              muted: c.muted,
+              sourceInUs:
+                  c.sourceInUs + ((sourceAt - c.startUs) * c.rate).round(),
+            ),
+          );
+        }
+      } else if (!overwrite) {
+        next.add(c.copyWith(startUs: c.startUs + durationUs));
+      } else if (c.startUs >= end) {
+        next.add(c);
+      } else if (c.endUs > end) {
+        next.add(
+          c.copyWith(
+            startUs: end,
+            durationUs: c.endUs - end,
+            sourceInUs: c.sourceInUs + ((end - c.startUs) * c.rate).round(),
+          ),
+        );
+      }
+    }
+    next.add(
+      WorkbenchClip(
+        id: _uniqueClipId('insert'),
+        assetId: assetId,
+        trackId: trackId,
+        label: label,
+        startUs: at,
+        durationUs: durationUs,
+      ),
+    );
+    _clips = next;
+    notifyListeners();
+  }
+
+  void setCharacterPose(String appliedId, {String? view, String? expression}) {
+    if (view != null && !['front', 'back', 'left', 'right'].contains(view)) {
+      return;
+    }
+    if (expression != null &&
+        !['neutral', 'smile', 'surprised', 'focused'].contains(expression)) {
+      return;
+    }
+    if (!_appliedPrefabs.any((a) => a.id == appliedId)) return;
+    _pushUndo();
+    _appliedPrefabs = [
+      for (final a in _appliedPrefabs)
+        a.id != appliedId
+            ? a
+            : AppliedPrefab(
+                id: a.id,
+                assetId: a.assetId,
+                label: a.label,
+                type: a.type,
+                clipId: a.clipId,
+                view: view ?? a.view,
+                expression: expression ?? a.expression,
+              ),
+    ];
+    notifyListeners();
+  }
+
+  Map<String, dynamic> toProjectJson() => {
+    'playheadUs': playheadUs,
+    'prefabSeq': _prefabSeq,
+    'mountedTemplateId': mountedTemplateId,
+    'mountedTemplateLabel': mountedTemplateLabel,
+    'clips': [
+      for (final c in _clips)
+        {
+          'id': c.id,
+          'trackId': c.trackId,
+          'label': c.label,
+          'startUs': c.startUs,
+          'durationUs': c.durationUs,
+          'sourceInUs': c.sourceInUs,
+          'assetId': c.assetId,
+          'rate': c.rate,
+          'muted': c.muted,
+          'selected': c.selected,
+        },
+    ],
+    'tracks': [
+      for (final t in _tracks)
+        {'id': t.id, 'locked': t.locked, 'muted': t.muted},
+    ],
+    'prefabs': [
+      for (final a in _appliedPrefabs)
+        {
+          'id': a.id,
+          'assetId': a.assetId,
+          'label': a.label,
+          'type': a.type,
+          'clipId': a.clipId,
+          'view': a.view,
+          'expression': a.expression,
+        },
+    ],
+  };
+
+  bool restoreProjectJson(Map<String, dynamic> json) {
+    try {
+      final clips = [
+        for (final c in json['clips'] as List)
+          WorkbenchClip(
+            id: c['id'] as String,
+            assetId: c['assetId'] as String?,
+            trackId: c['trackId'] as String,
+            label: c['label'] as String,
+            startUs: c['startUs'] as int,
+            durationUs: c['durationUs'] as int,
+            sourceInUs: c['sourceInUs'] as int? ?? 0,
+            rate: (c['rate'] as num? ?? 1).toDouble(),
+            muted: c['muted'] as bool? ?? false,
+            selected: c['selected'] as bool? ?? false,
+          ),
+      ];
+      if (clips.any(
+            (c) =>
+                c.startUs < 0 ||
+                c.durationUs <= 0 ||
+                c.sourceInUs < 0 ||
+                !c.rate.isFinite ||
+                c.rate <= 0,
+          ) ||
+          clips.map((c) => c.id).toSet().length != clips.length) {
+        return false;
+      }
+      final tracks = [
+        for (final t in json['tracks'] as List)
+          WorkbenchTrack(
+            id: t['id'] as String,
+            locked: t['locked'] as bool,
+            muted: t['muted'] as bool,
+          ),
+      ];
+      final prefabs = [
+        for (final a in json['prefabs'] as List)
+          AppliedPrefab(
+            id: a['id'] as String,
+            assetId: a['assetId'] as String,
+            label: a['label'] as String,
+            type: a['type'] as String,
+            clipId: a['clipId'] as String?,
+            view: a['view'] as String? ?? 'front',
+            expression: a['expression'] as String? ?? 'neutral',
+          ),
+      ];
+      if (prefabs.any(
+        (a) =>
+            !['front', 'back', 'left', 'right'].contains(a.view) ||
+            ![
+              'neutral',
+              'smile',
+              'surprised',
+              'focused',
+            ].contains(a.expression),
+      )) {
+        return false;
+      }
+      final playhead = json['playheadUs'] as int;
+      final seq = json['prefabSeq'] as int;
+      final template = json['mountedTemplateId'] as String?;
+      final templateLabel = json['mountedTemplateLabel'] as String?;
+      _clips = clips;
+      _tracks = tracks;
+      _appliedPrefabs = prefabs;
+      playheadUs = playhead;
+      _prefabSeq = seq;
+      mountedTemplateId = template;
+      mountedTemplateLabel = templateLabel;
+      _undo.clear();
+      _redo.clear();
+      notifyListeners();
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   void undo() {
@@ -447,6 +764,14 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     String? prefabLabel,
   }) {
     if (boundDraftId == draftId) return;
+    final fresh = DesktopWorkbenchSession();
+    _clips = List.of(fresh._clips);
+    _tracks = List.of(fresh._tracks);
+    fresh.dispose();
+    playheadUs = 0;
+    isPlaying = false;
+    inPointUs = null;
+    outPointUs = null;
     boundDraftId = draftId;
     _appliedPrefabs = const [];
     _undo.clear();
@@ -490,6 +815,19 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
         label: label,
         type: type,
         clipId: target,
+        view:
+            assetId.startsWith('look.') &&
+                [
+                  'front',
+                  'back',
+                  'left',
+                  'right',
+                ].contains(assetId.split('.').last)
+            ? assetId.split('.').last
+            : 'front',
+        expression: type == 'lookExpression'
+            ? assetId.split('.').last
+            : 'neutral',
       ),
     ];
     if (type == 'playCover') {

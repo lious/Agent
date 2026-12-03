@@ -1,3 +1,5 @@
+import 'creation_drafts_web_storage.dart';
+
 import 'package:studio_editor_ui/project_inspector.dart';
 import 'package:studio_editor_ui/model_pack_manager.dart';
 import 'package:studio_editor_ui/ai_workbench_actions.dart';
@@ -34,7 +36,15 @@ import 'skill_source_web.dart';
 import 'peer_panel.dart';
 import 'import_fixture_composition.dart';
 
-void main() => runApp(const StudioDesktopShellApp());
+void main() => runApp(
+  StudioDesktopShellApp(
+    storageLabel: '自动保存：浏览器 localStorage（非云同步）',
+    storage: WebCreationDraftsStorage(
+      getItem: (key) => web.window.localStorage.getItem(key),
+      setItem: (key, value) => web.window.localStorage.setItem(key, value),
+    ),
+  ),
+);
 
 class WebStudioApp extends StatefulWidget {
   const WebStudioApp({super.key}) : importFixture = null;

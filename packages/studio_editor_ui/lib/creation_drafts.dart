@@ -48,6 +48,7 @@ final class CreationDraft {
     required this.updatedAt,
     this.prefabId,
     this.prefabLabel,
+    this.project = const {},
   });
 
   final String id;
@@ -56,6 +57,7 @@ final class CreationDraft {
   final DateTime updatedAt;
   final String? prefabId;
   final String? prefabLabel;
+  final Map<String, dynamic> project;
 
   CreationDraft copyWith({
     String? title,
@@ -63,6 +65,7 @@ final class CreationDraft {
     DateTime? updatedAt,
     String? prefabId,
     String? prefabLabel,
+    Map<String, dynamic>? project,
   }) => CreationDraft(
     id: id,
     title: title ?? this.title,
@@ -70,6 +73,7 @@ final class CreationDraft {
     updatedAt: updatedAt ?? this.updatedAt,
     prefabId: prefabId ?? this.prefabId,
     prefabLabel: prefabLabel ?? this.prefabLabel,
+    project: project ?? this.project,
   );
 }
 
@@ -131,6 +135,21 @@ final class CreationDraftsController extends ChangeNotifier {
       if (draft.id == id) return draft;
     }
     return null;
+  }
+
+  void restore(List<CreationDraft> values) {
+    _drafts = List.of(values);
+    _seq = 100;
+    for (final d in values) {
+      final n = int.tryParse(d.id.replaceFirst('draft-', '')) ?? 0;
+      if (n > _seq) _seq = n;
+    }
+    openDraftId = null;
+    notifyListeners();
+  }
+
+  void saveProject(String id, Map<String, dynamic> project) {
+    _replace(id, (d) => d.copyWith(project: project, updatedAt: _clock()));
   }
 
   void setSection(CreationHubSection value) {
@@ -208,6 +227,7 @@ final class CreationDraftsController extends ChangeNotifier {
       updatedAt: _clock(),
       prefabId: source.prefabId,
       prefabLabel: source.prefabLabel,
+      project: source.project,
     );
     _drafts.add(copy);
     notifyListeners();

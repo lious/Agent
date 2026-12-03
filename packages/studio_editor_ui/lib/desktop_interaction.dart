@@ -37,6 +37,8 @@ enum DesktopShortcutId {
   redo,
   split,
   deleteSelection,
+  extractSelection,
+  duplicateSelection,
   selectAll,
   escape,
   save,
@@ -68,15 +70,18 @@ DesktopInteractionPlatform detectDesktopInteractionPlatform({
   final web = isWeb ?? kIsWeb;
   final target = targetPlatform ?? defaultTargetPlatform;
   return switch (target) {
-    TargetPlatform.macOS || TargetPlatform.iOS => web
-        ? DesktopInteractionPlatform.webMacOS
-        : DesktopInteractionPlatform.macOS,
-    TargetPlatform.windows => web
-        ? DesktopInteractionPlatform.webWindows
-        : DesktopInteractionPlatform.windows,
-    _ => web
-        ? DesktopInteractionPlatform.webLinux
-        : DesktopInteractionPlatform.linux,
+    TargetPlatform.macOS || TargetPlatform.iOS =>
+      web
+          ? DesktopInteractionPlatform.webMacOS
+          : DesktopInteractionPlatform.macOS,
+    TargetPlatform.windows =>
+      web
+          ? DesktopInteractionPlatform.webWindows
+          : DesktopInteractionPlatform.windows,
+    _ =>
+      web
+          ? DesktopInteractionPlatform.webLinux
+          : DesktopInteractionPlatform.linux,
   };
 }
 
@@ -303,6 +308,8 @@ final class DesktopKeyRouter {
     DesktopShortcutId.markIn,
     DesktopShortcutId.markOut,
     DesktopShortcutId.deleteSelection,
+    DesktopShortcutId.extractSelection,
+    DesktopShortcutId.duplicateSelection,
     DesktopShortcutId.toggleCheatsheet, // bare ?
   };
 
@@ -312,6 +319,8 @@ final class DesktopKeyRouter {
     DesktopShortcutId.redo,
     DesktopShortcutId.selectAll,
     DesktopShortcutId.deleteSelection,
+    DesktopShortcutId.extractSelection,
+    DesktopShortcutId.duplicateSelection,
   };
 
   DesktopShortcutId? resolve({
@@ -400,6 +409,9 @@ final class DesktopKeyRouter {
       if (key == LogicalKeyboardKey.keyY && control) {
         return DesktopShortcutId.redo;
       }
+      if (key == LogicalKeyboardKey.keyD) {
+        return DesktopShortcutId.duplicateSelection;
+      }
       if (key == LogicalKeyboardKey.keyB) return DesktopShortcutId.split;
       if (key == LogicalKeyboardKey.keyA) return DesktopShortcutId.selectAll;
       if (key == LogicalKeyboardKey.keyS) return DesktopShortcutId.save;
@@ -440,9 +452,7 @@ final class DesktopKeyRouter {
       return DesktopShortcutId.shuttleForward;
     }
     if (key == LogicalKeyboardKey.arrowLeft) {
-      return shift
-          ? DesktopShortcutId.skipBack1s
-          : DesktopShortcutId.frameBack;
+      return shift ? DesktopShortcutId.skipBack1s : DesktopShortcutId.frameBack;
     }
     if (key == LogicalKeyboardKey.arrowRight) {
       return shift
@@ -456,7 +466,9 @@ final class DesktopKeyRouter {
     if (key == LogicalKeyboardKey.keyS) return DesktopShortcutId.split;
     if (key == LogicalKeyboardKey.delete ||
         key == LogicalKeyboardKey.backspace) {
-      return DesktopShortcutId.deleteSelection;
+      return shift
+          ? DesktopShortcutId.extractSelection
+          : DesktopShortcutId.deleteSelection;
     }
     if (key == LogicalKeyboardKey.slash && shift ||
         key == LogicalKeyboardKey.question) {

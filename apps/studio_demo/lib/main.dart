@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'skill_import_host.dart';
+import 'creation_drafts_file_storage.dart';
 
 import 'package:flutter/widgets.dart';
 import 'package:studio_sdk/studio_sdk.dart';
@@ -29,7 +30,11 @@ void main(List<String> args) {
   runApp(
     bool.fromEnvironment('STUDIO_SIGNED_IMPORT_PREVIEW')
         ? SkillImportHost(workspace: workspace)
-        : const StudioDesktopShellApp(),
+        : StudioDesktopShellApp(
+            storage: FileCreationDraftsStorage(
+              '${Platform.environment['STUDIO_DRAFTS_DIR'] ?? Platform.environment['XDG_DATA_HOME'] ?? '${Platform.environment['HOME'] ?? root}/.local/share'}/studio/drafts.json',
+            ),
+          ),
   );
   if (args.contains('--smoke-test')) {
     WidgetsBinding.instance.addPostFrameCallback((_) {

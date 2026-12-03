@@ -1,0 +1,127 @@
+00:00 +0: loading /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/creation_hub/creation_hub_and_workbench_test.dart
+00:00 +0: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/creation_hub/creation_hub_and_workbench_test.dart: hub renders the three creation layers and not settings panels
+00:00 +1: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/creation_hub/creation_hub_and_workbench_test.dart: hub renders the three creation layers and not settings panels
+00:00 +2: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/creation_hub/creation_hub_and_workbench_test.dart: hub renders the three creation layers and not settings panels
+00:00 +3: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/creation_hub/creation_hub_and_workbench_test.dart: hub renders the three creation layers and not settings panels
+00:00 +4: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/creation_hub/creation_hub_and_workbench_test.dart: hub renders the three creation layers and not settings panels
+00:00 +5: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/creation_hub/creation_hub_and_workbench_test.dart: hub renders the three creation layers and not settings panels
+00:00 +6: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/creation_hub/creation_hub_and_workbench_test.dart: hub renders the three creation layers and not settings panels
+00:00 +7: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/creation_hub/creation_hub_and_workbench_test.dart: hub renders the three creation layers and not settings panels
+00:00 +8: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/creation_hub/creation_hub_and_workbench_test.dart: hub renders the three creation layers and not settings panels
+00:00 +9: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/creation_hub/creation_hub_and_workbench_test.dart: hub renders the three creation layers and not settings panels
+00:00 +10: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/creation_hub/creation_hub_and_workbench_test.dart: hub renders the three creation layers and not settings panels
+00:00 +11: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/creation_hub/creation_hub_and_workbench_test.dart: hub renders the three creation layers and not settings panels
+00:00 +12: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/creation_hub/prefab_library_shell_wiring_test.dart: hub template playground shows play covers and creates a draft
+00:00 +13: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/creation_hub/prefab_library_shell_wiring_test.dart: hub template playground shows play covers and creates a draft
+00:00 +14: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/creation_hub/prefab_library_shell_wiring_test.dart: hub template playground shows play covers and creates a draft
+00:00 +15: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/creation_hub/prefab_library_shell_wiring_test.dart: hub template playground shows play covers and creates a draft
+00:00 +16: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/creation_hub/prefab_library_shell_wiring_test.dart: hub template playground shows play covers and creates a draft
+00:00 +17: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/creation_hub/prefab_library_shell_wiring_test.dart: hub template playground shows play covers and creates a draft
+00:01 +18: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/creation_hub/prefab_library_shell_wiring_test.dart: hub template playground shows play covers and creates a draft
+00:01 +19: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/creation_hub/prefab_library_shell_wiring_test.dart: hub template playground shows play covers and creates a draft
+00:02 +20: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/creation_hub/prefab_library_shell_wiring_test.dart: hub template playground shows play covers and creates a draft
+00:02 +21: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/editing_bay/editing_bay_components_test.dart: all twelve official panels keep their keys, titles, and honesty copy
+00:02 +22: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/creation_hub/creation_hub_and_workbench_test.dart: starting creation and a mid-layer tool open the workbench drawer
+00:02 +23: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/editing_bay/studio_workbench_shell_test.dart: medium and narrow layouts fold side panes without overflow
+00:02 +24: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/editing_bay/studio_workbench_shell_test.dart: medium and narrow layouts fold side panes without overflow
+00:02 +25: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/creation_hub/prefab_library_shell_wiring_test.dart: workbench media drawer applies a prefab and undo redo restores it
+00:03 +26: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/creation_hub/prefab_library_shell_wiring_test.dart: workbench media drawer applies a prefab and undo redo restores it
+00:03 +27: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/creation_hub/prefab_library_shell_wiring_test.dart: workbench media drawer applies a prefab and undo redo restores it
+00:03 +28: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/creation_hub/prefab_library_shell_wiring_test.dart: workbench media drawer applies a prefab and undo redo restores it
+00:03 +29: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/creation_hub/prefab_library_shell_wiring_test.dart: workbench media drawer applies a prefab and undo redo restores it
+00:03 +30: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/creation_hub/prefab_library_shell_wiring_test.dart: workbench media drawer applies a prefab and undo redo restores it
+00:03 +31: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/creation_hub/prefab_library_shell_wiring_test.dart: workbench media drawer applies a prefab and undo redo restores it
+00:03 +32: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/creation_hub/prefab_library_shell_wiring_test.dart: workbench media drawer applies a prefab and undo redo restores it
+00:03 +33: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/creation_hub/prefab_library_shell_wiring_test.dart: workbench media drawer applies a prefab and undo redo restores it
+00:03 +34: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/creation_hub/prefab_library_shell_wiring_test.dart: workbench media drawer applies a prefab and undo redo restores it
+00:04 +35: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/creation_hub/creation_hub_and_workbench_test.dart: draft search, context menu rename/duplicate/delete, and double-tap
+00:04 +36: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/creation_hub/creation_hub_and_workbench_test.dart: draft search, context menu rename/duplicate/delete, and double-tap
+00:04 +37: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/creation_hub/creation_hub_and_workbench_test.dart: draft search, context menu rename/duplicate/delete, and double-tap
+00:04 +38: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/editing_bay/studio_workbench_shell_test.dart: left rail switches media, prefab catalog, and twelve tool panels
+00:04 +39: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/editing_bay/studio_workbench_shell_test.dart: left rail switches media, prefab catalog, and twelve tool panels
+00:04 +40: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/editing_bay/studio_workbench_shell_test.dart: left rail switches media, prefab catalog, and twelve tool panels
+00:04 +41: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/editing_bay/studio_workbench_shell_test.dart: left rail switches media, prefab catalog, and twelve tool panels
+00:04 +42: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/editing_bay/studio_workbench_shell_test.dart: left rail switches media, prefab catalog, and twelve tool panels
+00:04 +43: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/editing_bay/studio_workbench_shell_test.dart: left rail switches media, prefab catalog, and twelve tool panels
+00:04 +44: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/editing_bay/studio_workbench_shell_test.dart: left rail switches media, prefab catalog, and twelve tool panels
+00:04 +45: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/editing_bay/studio_workbench_shell_test.dart: left rail switches media, prefab catalog, and twelve tool panels
+00:04 +46: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/editing_bay/studio_workbench_shell_test.dart: left rail switches media, prefab catalog, and twelve tool panels
+00:04 +47: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/editing_bay/studio_workbench_shell_test.dart: left rail switches media, prefab catalog, and twelve tool panels
+00:04 +48: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/editing_bay/studio_workbench_shell_test.dart: left rail switches media, prefab catalog, and twelve tool panels
+00:04 +49: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/editing_bay/studio_workbench_shell_test.dart: left rail switches media, prefab catalog, and twelve tool panels
+00:04 +50: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/editing_bay/studio_workbench_shell_test.dart: left rail switches media, prefab catalog, and twelve tool panels
+00:04 +51: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/editing_bay/studio_workbench_shell_test.dart: left rail switches media, prefab catalog, and twelve tool panels
+00:04 +52: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/editing_bay/studio_workbench_shell_test.dart: left rail switches media, prefab catalog, and twelve tool panels
+00:04 +53: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/editing_bay/studio_workbench_shell_test.dart: left rail switches media, prefab catalog, and twelve tool panels
+00:04 +54: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/editing_bay/studio_workbench_shell_test.dart: left rail switches media, prefab catalog, and twelve tool panels
+00:04 +55: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/editing_bay/studio_workbench_shell_test.dart: left rail switches media, prefab catalog, and twelve tool panels
+00:05 +56: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/editing_bay/studio_workbench_shell_test.dart: left rail switches media, prefab catalog, and twelve tool panels
+00:05 +57: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/editing_bay/studio_workbench_shell_test.dart: left rail switches media, prefab catalog, and twelve tool panels
+00:05 +58: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/editing_bay/studio_workbench_shell_test.dart: left rail switches media, prefab catalog, and twelve tool panels
+00:05 +59: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/editing_bay/studio_workbench_shell_test.dart: left rail switches media, prefab catalog, and twelve tool panels
+00:05 +60: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/cast_persistence/cast_scenes_nle_persistence_test.dart: shell restart restores saved project without cross-draft leakage
+00:06 +61: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/cast_persistence/cast_scenes_nle_persistence_test.dart: shell restart restores saved project without cross-draft leakage
+00:06 +62: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/prefab/prefab_asset_library_panel_test.dart: workbench panel expands to the prefab browser and honesty badge
+00:06 +63: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/prefab/prefab_asset_library_panel_test.dart: workbench panel expands to the prefab browser and honesty badge
+00:07 +64: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/creation_hub/creation_hub_and_workbench_test.dart: shortcuts play, undo, and are blocked inside a TextField
+00:07 +65: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/editing_bay/studio_workbench_shell_test.dart: inspector tabs drive parameters, keyframes, and motion marks
+00:07 +66: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/editing_bay/studio_workbench_shell_test.dart: inspector tabs drive parameters, keyframes, and motion marks
+00:07 +67: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/editing_bay/studio_workbench_shell_test.dart: inspector tabs drive parameters, keyframes, and motion marks
+00:07 +68: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/editing_bay/studio_workbench_shell_test.dart: inspector tabs drive parameters, keyframes, and motion marks
+00:07 +69: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/editing_bay/studio_workbench_shell_test.dart: inspector tabs drive parameters, keyframes, and motion marks
+00:07 +70: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/editing_bay/studio_workbench_shell_test.dart: inspector tabs drive parameters, keyframes, and motion marks
+00:07 +71: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/editing_bay/studio_workbench_shell_test.dart: inspector tabs drive parameters, keyframes, and motion marks
+00:07 +72: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/editing_bay/studio_workbench_shell_test.dart: inspector tabs drive parameters, keyframes, and motion marks
+00:07 +73: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/prefab/prefab_asset_library_panel_test.dart: panel can preview a packed sticker thumbnail from AssetBundle
+00:08 +74: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/prefab/prefab_asset_library_panel_test.dart: panel can preview a packed sticker thumbnail from AssetBundle
+00:08 +75: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/prefab/prefab_asset_library_panel_test.dart: panel can preview a packed sticker thumbnail from AssetBundle
+00:08 +76: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/prefab/prefab_asset_library_panel_test.dart: panel can preview a packed sticker thumbnail from AssetBundle
+00:08 +77: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/prefab/prefab_asset_library_panel_test.dart: panel can preview a packed sticker thumbnail from AssetBundle
+00:08 +78: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/prefab/prefab_asset_library_panel_test.dart: panel can preview a packed sticker thumbnail from AssetBundle
+00:08 +79: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/prefab/prefab_asset_library_panel_test.dart: panel can preview a packed sticker thumbnail from AssetBundle
+00:08 +80: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/prefab/prefab_asset_library_panel_test.dart: panel can preview a packed sticker thumbnail from AssetBundle
+00:08 +81: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/prefab/prefab_asset_library_panel_test.dart: panel can preview a packed sticker thumbnail from AssetBundle
+00:08 +82: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/prefab/prefab_asset_library_panel_test.dart: panel can preview a packed sticker thumbnail from AssetBundle
+00:08 +83: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/editing_bay/studio_workbench_shell_test.dart: timeline selects clips, splits, marks transitions, and uses list alternatives
+00:08 +84: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/creation_hub/creation_hub_and_workbench_test.dart: clip context menu can mute a selected clip
+00:09 +85: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/workbench/creation_hub/creation_hub_and_workbench_test.dart: clip context menu can mute a selected clip
+00:09 +86: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/audio_loudness_limiter_panel_test.dart: panel shows the planned DSP honesty badge
+00:09 +87: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/audio_loudness_limiter_panel_test.dart: panel shows the planned DSP honesty badge
+00:09 +88: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/audio_loudness_limiter_panel_test.dart: panel shows the planned DSP honesty badge
+00:09 +89: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/cloud_jobs_quota_panel_test.dart: panel shows simulated badge and closed circuit breaker
+00:09 +90: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/audio_loudness_limiter_panel_test.dart: preset selector and undo update the target
+00:09 +91: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/cloud_jobs_quota_panel_test.dart: submit without confirmation refuses silent local-pack promotion
+00:09 +92: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/audio_loudness_limiter_panel_test.dart: measure and two-pass normalize show LUFS and true-peak
+00:10 +93: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/audio_loudness_limiter_panel_test.dart: measure and two-pass normalize show LUFS and true-peak
+00:10 +94: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/collab_edit_panel_test.dart: panel shows lease, auto-merge, conflict, and accept-local
+00:10 +95: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/hdr_color_capability_panel_test.dart: panel shows the planned numerical HDR honesty badge
+00:10 +96: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/collab_edit_panel_test.dart: accept remote and undo stay on the official command stack
+00:10 +97: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/hw_codec_diagnostics_panel_test.dart: panel shows the planned hardware codec honesty badge
+00:10 +98: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/hw_codec_diagnostics_panel_test.dart: panel shows the planned hardware codec honesty badge
+00:10 +99: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/hw_codec_diagnostics_panel_test.dart: panel shows the planned hardware codec honesty badge
+00:11 +100: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/hw_codec_diagnostics_panel_test.dart: panel shows the planned hardware codec honesty badge
+00:11 +101: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/locale_accessibility_panel_test.dart: panel shows the planned i18n/a11y honesty badge
+00:11 +102: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/locale_accessibility_panel_test.dart: panel shows the planned i18n/a11y honesty badge
+00:11 +103: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/locale_accessibility_panel_test.dart: panel shows the planned i18n/a11y honesty badge
+00:11 +104: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/preview_3d_panel_test.dart: panel shows the planned 3D preview honesty badge
+00:11 +105: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/preview_3d_panel_test.dart: panel shows the planned 3D preview honesty badge
+00:11 +106: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/preview_3d_panel_test.dart: panel shows the planned 3D preview honesty badge
+00:12 +107: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/qa_erase_workbench_panel_test.dart: panel shows the planned/partial honesty badge
+00:12 +108: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/qa_erase_workbench_panel_test.dart: panel shows the planned/partial honesty badge
+00:12 +109: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/qa_erase_workbench_panel_test.dart: panel shows the planned/partial honesty badge
+00:12 +110: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/qa_erase_workbench_panel_test.dart: panel shows the planned/partial honesty badge
+00:12 +111: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/qa_erase_workbench_panel_test.dart: panel shows the planned/partial honesty badge
+00:12 +112: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/qa_erase_workbench_panel_test.dart: panel shows the planned/partial honesty badge
+00:12 +113: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/qa_erase_workbench_panel_test.dart: panel shows the planned/partial honesty badge
+00:12 +114: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/locale_accessibility_panel_test.dart: 1.5x and 2.0x text scale do not overflow the panel
+00:12 +115: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/locale_accessibility_panel_test.dart: 1.5x and 2.0x text scale do not overflow the panel
+00:12 +116: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/qa_erase_workbench_panel_test.dart: QA evaluate lists proposals and accept is undoable
+00:12 +117: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/release_compliance_panel_test.dart: panel shows the code-layer preflight badge
+00:13 +118: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/release_compliance_panel_test.dart: panel shows the code-layer preflight badge
+00:13 +119: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/release_compliance_panel_test.dart: panel shows the code-layer preflight badge
+00:13 +120: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/subscription_paywall_panel_test.dart: paywall shows simulated badge, free plan, and local editing
+00:13 +121: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/subscription_paywall_panel_test.dart: paywall shows simulated badge, free plan, and local editing
+00:13 +122: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/release_compliance_panel_test.dart: preflight, redaction preview, and store-pass refusal
+00:13 +123: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/subscription_paywall_panel_test.dart: purchase, quota, restore, and cancel renewal are inspectable
+00:14 +124: /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/subscription_paywall_panel_test.dart: revocation display keeps local features available
+00:14 +125: All tests passed!

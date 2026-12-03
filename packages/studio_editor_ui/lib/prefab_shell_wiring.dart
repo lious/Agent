@@ -14,7 +14,9 @@ const shellPrefabLaneLabels = <String, String>{
   'captionStyle': '花字',
   'transitionPreset': '转场',
   'playCover': '模板',
-  'lookView': '示例角色',
+  'lookView': '角色外观',
+  'playScene': '场景背景',
+  'playProp': '道具贴片',
   'appVisual': '应用视觉',
 };
 
@@ -24,6 +26,9 @@ const workbenchPrefabLanes = <PrefabCatalogLane>[
   PrefabCatalogLane.captions,
   PrefabCatalogLane.transitions,
   PrefabCatalogLane.covers,
+  PrefabCatalogLane.looks,
+  PrefabCatalogLane.scenes,
+  PrefabCatalogLane.props,
 ];
 
 const hubPrefabLanes = <PrefabCatalogLane>[
@@ -33,6 +38,8 @@ const hubPrefabLanes = <PrefabCatalogLane>[
   PrefabCatalogLane.captions,
   PrefabCatalogLane.transitions,
   PrefabCatalogLane.looks,
+  PrefabCatalogLane.scenes,
+  PrefabCatalogLane.props,
   PrefabCatalogLane.app,
 ];
 
@@ -78,9 +85,7 @@ class CreationHubTemplateGallery extends StatelessWidget {
               searchHint: '搜索玩法模板、标签或分类',
               applyLabel: '使用模板创作',
               onApply: (asset) {
-                if (asset.type == 'playCover') {
-                  onUseTemplate(asset);
-                }
+                onUseTemplate(asset);
               },
             ),
           ),
@@ -119,6 +124,9 @@ class _WorkbenchPrefabMediaPaneState extends State<WorkbenchPrefabMediaPane> {
       ('captionStyle', '花字', 'workbench-prefab-lane-captionStyle'),
       ('transitionPreset', '转场', 'workbench-prefab-lane-transitionPreset'),
       ('playCover', '模板', 'workbench-prefab-lane-playCover'),
+      ('lookView', '角色', 'workbench-prefab-lane-looks'),
+      ('playScene', '场景', 'workbench-prefab-lane-scenes'),
+      ('playProp', '道具', 'workbench-prefab-lane-props'),
       (null, '全部', 'workbench-prefab-lane-all'),
     ];
     return Material(

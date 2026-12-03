@@ -2,6 +2,10 @@
 /// This does not rewrite FoundationApp or WebStudioApp constructors.
 library;
 
+import 'dart:async';
+
+import 'creation_drafts_storage.dart';
+
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_editor_ui/creation_drafts.dart';
@@ -31,6 +35,8 @@ class StudioDesktopShellApp extends StatefulWidget {
     this.initialWidth,
     this.prefabLoader,
     this.prefabRegistry,
+    this.storage,
+    this.storageLabel,
   });
 
   final StudioPlatformUxKind? kindOverride;
@@ -42,6 +48,8 @@ class StudioDesktopShellApp extends StatefulWidget {
   final double? initialWidth;
   final PrefabAssetLoader? prefabLoader;
   final PrefabRegistry? prefabRegistry;
+  final CreationDraftsStorage? storage;
+  final String? storageLabel;
 
   @override
   State<StudioDesktopShellApp> createState() => StudioDesktopShellAppState();
@@ -59,6 +67,49 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
   final _router = const DesktopKeyRouter();
   final _pointer = const DesktopPointerRouter();
   final _focus = FocusNode();
+  bool _syncing = false;
+  bool _loading = false;
+  bool _storageBlocked = false;
+  String saveStatus = '尚未保存';
+  Future<void> _writes = Future.value();
+
+  Future<void> _load() async {
+    try {
+      final raw = await widget.storage!.read();
+      if (!mounted) return;
+      final result = CreationDraftsCodec.decode(raw);
+      _syncing = true;
+      if (raw != null && result.warning == null) drafts.restore(result.drafts);
+      _storageBlocked = result.warning != null;
+      saveStatus = result.warning ?? '草稿已恢复';
+    } catch (_) {
+      _storageBlocked = true;
+      saveStatus = '存储不可用；当前仅保存在内存';
+    } finally {
+      _syncing = false;
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  void _save() {
+    if (_syncing || _loading) return;
+    _syncing = true;
+    final id = session.boundDraftId;
+    if (id != null && route == StudioDesktopRoute.workbench) {
+      drafts.saveProject(id, session.toProjectJson());
+    }
+    _syncing = false;
+    if (widget.storage == null || _storageBlocked) return;
+    final json = CreationDraftsCodec.encode(drafts.drafts);
+    _writes = _writes.then((_) async {
+      try {
+        await widget.storage!.write(json);
+        if (mounted) setState(() => saveStatus = '草稿已保存');
+      } catch (_) {
+        if (mounted) setState(() => saveStatus = '保存失败；编辑仍在内存');
+      }
+    });
+  }
 
   @override
   void initState() {
@@ -73,9 +124,15 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
     route = widget.initialRoute;
     drafts.addListener(_onChange);
     session.addListener(_onChange);
+    if (widget.storage != null) {
+      _loading = true;
+      unawaited(_load());
+    }
   }
 
   void _onChange() {
+    if (_syncing) return;
+    _save();
     if (mounted) setState(() {});
   }
 
@@ -100,6 +157,7 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
   }
 
   void openHub() {
+    _save();
     drafts.close();
     session.closeSettings();
     session.cheatsheetOpen = false;
@@ -107,12 +165,19 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
   }
 
   void openWorkbench(CreationDraft draft) {
+    _save();
+    _syncing = true;
     drafts.open(draft.id);
     session.bindDraft(
       draftId: draft.id,
       prefabId: draft.prefabId,
       prefabLabel: draft.prefabLabel,
     );
+    if (draft.project.isNotEmpty &&
+        !session.restoreProjectJson(draft.project)) {
+      saveStatus = '工程快照损坏；已回退内存工程';
+    }
+    _syncing = false;
     setState(() => route = StudioDesktopRoute.workbench);
   }
 
@@ -120,10 +185,17 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
     final draft = drafts.create(
       kind: CreationDraftKind.template,
       title: asset.label,
-      prefabId: asset.id,
+      prefabId: asset.type == 'playCover' ? asset.id : null,
       prefabLabel: asset.label,
     );
     openWorkbench(draft);
+    if (asset.type != 'playCover') {
+      session.applyPrefab(
+        assetId: asset.id,
+        label: asset.label,
+        type: asset.type,
+      );
+    }
   }
 
   void handleHubAction(StudioFeatureEntry entry) {
@@ -167,7 +239,10 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
 
   KeyEventResult dispatchKeyForTest(KeyEvent event) => onKey(_focus, event);
 
-  void onPointerSignal(PointerSignalEvent event, StudioPlatformUxProfile profile) {
+  void onPointerSignal(
+    PointerSignalEvent event,
+    StudioPlatformUxProfile profile,
+  ) {
     if (event is! PointerScrollEvent) return;
     final intent = _pointer.resolvePointerScroll(
       event,
@@ -239,7 +314,17 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
                 onKeyEvent: onKey,
                 child: Listener(
                   onPointerSignal: (event) => onPointerSignal(event, profile),
-                  child: stack,
+                  child: _loading
+                      ? const Center(child: CircularProgressIndicator())
+                      : Column(
+                          children: [
+                            Text(
+                              saveStatus,
+                              key: const Key('draft-save-status'),
+                            ),
+                            Expanded(child: stack),
+                          ],
+                        ),
                 ),
               ),
             ),
@@ -249,4 +334,3 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
     );
   }
 }
-
