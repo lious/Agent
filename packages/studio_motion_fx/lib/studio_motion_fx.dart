@@ -14,3 +14,6 @@ export 'src/matting/background_replacement.dart';
 export 'src/matting/portrait_matte_request.dart';
 export 'src/matting/portrait_matte_result.dart';
 export 'src/matting/local_portrait_matter.dart';
+export 'src/delivery/social_delivery_preset.dart';
+export 'src/delivery/batch_delivery_matrix.dart';
+export 'src/delivery/delivery_preflight.dart';
