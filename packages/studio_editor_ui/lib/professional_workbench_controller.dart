@@ -227,6 +227,27 @@ final class ProfessionalWorkbenchController {
   doc.LocaleComplianceReport? subtitleAudit;
   doc.MultilingualSubtitleExport? subtitleExport;
   List<doc.SubtitleLocaleTrack>? subtitleTracks;
+  // Phase 16 workbench assembly state.
+  String beatMeterId = '4/4';
+  String? beatNote;
+  audio.BeatMarkerTrack? beatTrack;
+  audio.BeatMarkerItem? beatSnapHit;
+  bool? beatSnapMissed;
+  String lutPresetId = 'teal_orange_cinematic';
+  String? lutNote;
+  color.CubeLut3D? lut;
+  color.LutRgbSample? lutSample;
+  String? lutCubePreview;
+  String scopeFixtureId = 'legal';
+  color.VideoScopeReport? scopeReport;
+  String thumbPresetId = 'youtube_16x9';
+  String? thumbNote;
+  motion.ThumbnailCompositionPlan? thumbPlan;
+  String brandKitId = 'creator_clean_dark';
+  String brandUsageKind = 'compliant';
+  String? brandKitNote;
+  doc.BrandKitProfile? brandProfile;
+  doc.BrandComplianceReport? brandReport;
   void clearInputs() {
     pixels.clear();
     pcm.clear();
@@ -4155,5 +4176,307 @@ drm
     };
     session.commitProfessional(d, message: '已更新多语言字幕本地化');
     status(subtitleNote!);
+  }
+
+  void setBeatMeter(String id) {
+    beatMeterId = audio.BeatTimeSignature.fromId(id).id;
+    if (beatTrack != null) {
+      detectBeatEnergyMarkers();
+    } else {
+      status('已选择拍号 $beatMeterId');
+    }
+  }
+
+  List<double> _phase16KickTrain({
+    required int sampleRateHz,
+    required double durationSec,
+    required double bpm,
+  }) {
+    final frames = (sampleRateHz * durationSec).round();
+    final mono = List<double>.filled(frames, 0.0);
+    final interval = 60.0 / bpm;
+    var beat = 0;
+    var t = 0.0;
+    while (t + 0.001 < durationSec) {
+      final amp = beat % 4 == 0 ? 0.95 : 0.65;
+      final start = (t * sampleRateHz).round();
+      final n = (0.045 * sampleRateHz).round();
+      for (var i = 0; i < n && start + i < frames; i++) {
+        final localT = i / sampleRateHz;
+        final env = math.exp(-localT / 0.010);
+        mono[start + i] =
+            amp * env * math.sin(2 * math.pi * 80.0 * localT);
+      }
+      beat++;
+      t += interval;
+    }
+    return mono;
+  }
+
+  void detectBeatEnergyMarkers() {
+    final meter = audio.BeatTimeSignature.fromId(beatMeterId);
+    final samples = _phase16KickTrain(
+      sampleRateHz: 48000,
+      durationSec: 6.0,
+      bpm: 120.0,
+    );
+    final detector = audio.AudioBeatEnergyDetector(
+      config: audio.AudioBeatEnergyConfig(timeSignature: meter),
+    );
+    beatTrack = detector.detect(
+      samples: samples,
+      sampleRateHz: 48000,
+    );
+    beatSnapHit = null;
+    beatSnapMissed = null;
+    _publishBeatNote('detect');
+  }
+
+  void snapBeats() {
+    final track = beatTrack;
+    if (track == null) {
+      detectBeatEnergyMarkers();
+    }
+    final live = beatTrack!;
+    beatSnapHit = live.snapToNearestBeat(2010, 25);
+    beatSnapMissed = live.snapToNearestBeat(250, 20) == null;
+    _publishBeatNote('snap');
+  }
+
+  void _publishBeatNote(String action) {
+    final track = beatTrack;
+    final downbeats = [
+      for (final marker in track?.markers ?? const <audio.BeatMarkerItem>[])
+        if (marker.isDownbeat) marker.timeMs,
+    ];
+    beatNote =
+        '节拍能量：action=$action · meter=$beatMeterId · '
+        'bpm=${track?.estimatedBpm.toStringAsFixed(2) ?? "pending"} · '
+        'beats=${track?.markers.length ?? 0} · '
+        'downbeats=${downbeats.map((t) => t.toStringAsFixed(0)).join("/")} · '
+        'snap=${beatSnapHit == null ? "pending" : beatSnapHit!.timeMs.toStringAsFixed(1)} · '
+        'miss=${beatSnapMissed ?? false}';
+    final d = Map<String, dynamic>.from(data);
+    d['beatMarkers'] = {
+      'action': action,
+      'meter': beatMeterId,
+      'bpm': track?.estimatedBpm,
+      'beats': track?.markers.length ?? 0,
+    };
+    session.commitProfessional(d, message: '已检测音频节拍能量标点');
+    status(beatNote!);
+  }
+
+  void setLutPreset(String id) {
+    lutPresetId = id;
+    previewLutAndScopes();
+  }
+
+  void setScopeFixture(String id) {
+    scopeFixtureId = id;
+    previewLutAndScopes();
+  }
+
+  color.CubeLut3D _phase16Lut() {
+    return switch (lutPresetId) {
+      'identity' => color.CubeLut3D.identity(),
+      'warm_vintage_fade' => color.CubeLut3D.warmVintageFade(),
+      _ => color.CubeLut3D.tealOrangeCinematic(),
+    };
+  }
+
+  color.ScopeRgbBuffer _phase16ScopeBuffer() {
+    if (scopeFixtureId == 'illegal') {
+      const width = 16;
+      const height = 8;
+      final rgb = List<double>.filled(width * height * 3, 0.0);
+      for (var y = 0; y < height; y++) {
+        for (var x = 0; x < width; x++) {
+          final v = x >= width / 2 ? 1.0 : 0.0;
+          final o = (y * width + x) * 3;
+          rgb[o] = v;
+          rgb[o + 1] = v;
+          rgb[o + 2] = v;
+        }
+      }
+      return color.ScopeRgbBuffer.fromNormalizedRgb(width, height, rgb);
+    }
+    return color.ScopeRgbBuffer.solid(width: 16, height: 8, r: 0.5, g: 0.5, b: 0.5);
+  }
+
+  void previewLutAndScopes() {
+    final compiled = _phase16Lut();
+    lutPresetId = compiled.id;
+    lut = compiled;
+    lutSample = compiled.sample(0.10, 0.10, 0.10);
+    final cube = compiled.toCubeString();
+    lutCubePreview = cube.length <= 280 ? cube : '${cube.substring(0, 280)}…';
+    scopeReport = color.VideoScopeAnalyzer().analyze(_phase16ScopeBuffer());
+    lutNote =
+        'LUT 与示波器：lut=${compiled.id} · title=${compiled.title} · '
+        'size=${compiled.size} · '
+        'sample=${lutSample!.r.toStringAsFixed(3)},'
+        '${lutSample!.g.toStringAsFixed(3)},'
+        '${lutSample!.b.toStringAsFixed(3)} · '
+        'scope=$scopeFixtureId · '
+        'legal=${scopeReport!.gamutAudit.isBroadcastLegal} · '
+        'superBlack=${scopeReport!.gamutAudit.superBlackRatio.toStringAsFixed(2)} · '
+        'superWhite=${scopeReport!.gamutAudit.superWhiteRatio.toStringAsFixed(2)}';
+    final d = Map<String, dynamic>.from(data);
+    d['lutScopes'] = {
+      'lut': lutPresetId,
+      'scope': scopeFixtureId,
+      'legal': scopeReport!.gamutAudit.isBroadcastLegal,
+    };
+    session.commitProfessional(d, message: '已预览 3D LUT 与专业示波器');
+    status(lutNote!);
+  }
+
+  void setThumbPreset(String id) {
+    thumbPresetId = id;
+    composeThumbnail();
+  }
+
+  motion.ThumbnailNormRect _phase16ThumbSubject(String presetId) {
+    return switch (presetId) {
+      'shorts_tiktok_9x16' => motion.ThumbnailNormRect(
+        left: 0.20,
+        top: 0.40,
+        width: 0.48,
+        height: 0.32,
+      ),
+      'instagram_feed_4x5' || 'x_card_16x9' => motion.ThumbnailNormRect(
+        left: 0.30,
+        top: 0.28,
+        width: 0.40,
+        height: 0.44,
+      ),
+      _ => motion.ThumbnailNormRect(
+        left: 0.58,
+        top: 0.16,
+        width: 0.37,
+        height: 0.68,
+      ),
+    };
+  }
+
+  void composeThumbnail() {
+    final preset = motion.PlatformThumbnailPreset.byId(thumbPresetId);
+    thumbPresetId = preset.id;
+    final subject = _phase16ThumbSubject(preset.id);
+    thumbPlan = const motion.ThumbnailLayoutEngine().compose(
+      motion.ThumbnailLayoutRequest(
+        preset: preset,
+        subject: motion.ThumbnailFocalSubject(bounds: subject, label: 'hero'),
+        headline: 'Studio 封面 Title',
+        subtitle: 'Phase 16',
+        badgeText: 'NEW',
+        foregroundColor: motion.ThumbnailRgbColor.white,
+        backgroundColor: motion.ThumbnailRgbColor.black,
+      ),
+    );
+    final plan = thumbPlan!;
+    thumbNote =
+        '跨平台封面：preset=${plan.presetId} · ${preset.nameZh} · '
+        'slot=${plan.headline.ruleOfThirdsSlot} · '
+        'collision=${plan.collision.isCollisionFree ? "free" : "hit"} · '
+        'wcag=${plan.readability.wcagLevel.name} · '
+        'contrast=${plan.readability.contrastRatio.toStringAsFixed(1)}';
+    final d = Map<String, dynamic>.from(data);
+    d['thumbnailLayout'] = {
+      'preset': thumbPresetId,
+      'slot': plan.headline.ruleOfThirdsSlot,
+      'collisionFree': plan.collision.isCollisionFree,
+      'wcag': plan.readability.wcagLevel.name,
+    };
+    session.commitProfessional(d, message: '已规划跨平台封面构图');
+    status(thumbNote!);
+  }
+
+  void setBrandKit(String id) {
+    brandKitId = id;
+    auditBrandKit(deviant: brandUsageKind == 'deviant');
+  }
+
+  doc.BrandUsageSnapshot _phase16BrandUsage(doc.BrandKitProfile profile, {required bool deviant}) {
+    if (deviant) {
+      return doc.BrandUsageSnapshot(
+        usedColors: ['#FF1000', profile.palette.primary],
+        usedFonts: const ['Comic Sans MS', 'Inter'],
+        contrastPairs: [
+          doc.BrandContrastPair(
+            foreground: '#CCCCCC',
+            background: '#FFFFFF',
+            id: 'caption',
+          ),
+        ],
+        introDurationMs: profile.bumper.maxIntroDurationMs + 1000,
+      );
+    }
+    final width = profile.watermark.recommendedWidthFraction;
+    return doc.BrandUsageSnapshot(
+      usedColors: [
+        profile.palette.primary,
+        profile.palette.text,
+        profile.palette.background,
+      ],
+      contrastPairs: [
+        doc.BrandContrastPair(
+          foreground: profile.palette.text,
+          background: profile.palette.background,
+          id: 'title',
+        ),
+      ],
+      usedFonts: [
+        profile.typography.primaryFontFamily,
+        if (profile.typography.fallbackFontFamilies.isNotEmpty)
+          profile.typography.fallbackFontFamilies.first,
+      ],
+      watermark: doc.BrandWatermarkUsage(
+        anchor: profile.watermark.defaultAnchor,
+        opacity: profile.watermark.defaultOpacity,
+        widthFraction: width,
+        heightFraction: width,
+        rect: doc.placeWatermarkRect(
+          anchor: profile.watermark.defaultAnchor,
+          width: width,
+          height: width,
+          insets: profile.watermark.safeInsets,
+        ),
+      ),
+      introDurationMs: profile.bumper.recommendedIntroDurationMs ?? 2000,
+      outroDurationMs: profile.bumper.recommendedOutroDurationMs ?? 2000,
+    );
+  }
+
+  void auditBrandKit({bool deviant = false}) {
+    final profile =
+        doc.BrandKitProfile.builtInById(brandKitId) ??
+        doc.BrandKitProfile.creatorCleanDark;
+    brandKitId = profile.id;
+    brandProfile = profile;
+    brandUsageKind = deviant ? 'deviant' : 'compliant';
+    brandReport = const doc.BrandComplianceAuditor().audit(
+      profile: profile,
+      usage: _phase16BrandUsage(profile, deviant: deviant),
+    );
+    final fixes = [
+      for (final finding in brandReport!.findings)
+        if (finding.suggestion != null) finding.suggestion!,
+    ];
+    brandKitNote =
+        '品牌套件：profile=${profile.id} · ${profile.displayName} · '
+        'usage=$brandUsageKind · verdict=${brandReport!.verdict.name} · '
+        'fails=${brandReport!.stats.failCount} · '
+        'warns=${brandReport!.stats.warnCount} · fixes=${fixes.length}';
+    final d = Map<String, dynamic>.from(data);
+    d['brandKit'] = {
+      'profile': brandKitId,
+      'usage': brandUsageKind,
+      'verdict': brandReport!.verdict.name,
+      'fixes': fixes.length,
+    };
+    session.commitProfessional(d, message: '已运行品牌套件合规审计');
+    status(brandKitNote!);
   }
 }

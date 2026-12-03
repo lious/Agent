@@ -1694,3 +1694,218 @@ List<Widget> phase15MultilocaleSubtitleWidgets(
   if (c.subtitleNote != null)
     Text(c.subtitleNote!, key: const Key('p15-sub-note')),
 ];
+
+List<Widget> phase16BeatMarkerWidgets(ProfessionalWorkbenchController c) => [
+  const Divider(),
+  const Text('Phase 16 · 音频节拍能量标点', key: Key('p16-beat-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p16-beat-meter-4-4'),
+        label: '4/4 拍号',
+        selected: c.beatMeterId == '4/4',
+        onTap: () => c.setBeatMeter('4/4'),
+      ),
+      _p6SelectChip(
+        key: const Key('p16-beat-meter-3-4'),
+        label: '3/4 拍号',
+        selected: c.beatMeterId == '3/4',
+        onTap: () => c.setBeatMeter('3/4'),
+      ),
+    ],
+  ),
+  Wrap(
+    children: [
+      OutlinedButton(
+        key: const Key('p16-beat-detect'),
+        onPressed: c.detectBeatEnergyMarkers,
+        child: const Text('检测节拍'),
+      ),
+      const SizedBox(width: 8),
+      OutlinedButton(
+        key: const Key('p16-beat-snap'),
+        onPressed: c.snapBeats,
+        child: const Text('时间吸附'),
+      ),
+    ],
+  ),
+  if (c.beatTrack != null)
+    Text(
+      'bpm=${c.beatTrack!.estimatedBpm.toStringAsFixed(2)} · '
+      'beats=${c.beatTrack!.markers.length} · meter=${c.beatMeterId}',
+      key: const Key('p16-beat-summary'),
+    ),
+  if (c.beatTrack != null)
+    Text(
+      'downbeats=${[
+        for (final marker in c.beatTrack!.markers)
+          if (marker.isDownbeat) marker.timeMs.toStringAsFixed(0),
+      ].join("/")}',
+      key: const Key('p16-beat-downbeats'),
+    ),
+  if (c.beatSnapHit != null || c.beatSnapMissed != null)
+    Text(
+      'snap=${c.beatSnapHit?.timeMs.toStringAsFixed(1) ?? "none"} · '
+      'miss=${c.beatSnapMissed ?? false}',
+      key: const Key('p16-beat-snap-result'),
+    ),
+  if (c.beatNote != null) Text(c.beatNote!, key: const Key('p16-beat-note')),
+];
+
+List<Widget> phase16LutScopeWidgets(ProfessionalWorkbenchController c) => [
+  const Divider(),
+  const Text('Phase 16 · 3D LUT 与示波器', key: Key('p16-lut-title')),
+  Wrap(
+    children: [
+      for (final entry in const [
+        ('identity', '恒等 LUT'),
+        ('teal_orange_cinematic', '青橙电影'),
+        ('warm_vintage_fade', '暖色复古淡出'),
+      ])
+        _p6SelectChip(
+          key: Key('p16-lut-preset-${entry.$1}'),
+          label: entry.$2,
+          selected: c.lutPresetId == entry.$1,
+          onTap: () => c.setLutPreset(entry.$1),
+        ),
+    ],
+  ),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p16-scope-legal'),
+        label: '合法灰场',
+        selected: c.scopeFixtureId == 'legal',
+        onTap: () => c.setScopeFixture('legal'),
+      ),
+      _p6SelectChip(
+        key: const Key('p16-scope-illegal'),
+        label: '超标黑白',
+        selected: c.scopeFixtureId == 'illegal',
+        onTap: () => c.setScopeFixture('illegal'),
+      ),
+    ],
+  ),
+  OutlinedButton(
+    key: const Key('p16-lut-preview'),
+    onPressed: c.previewLutAndScopes,
+    child: const Text('预览 LUT 与示波器'),
+  ),
+  if (c.lutCubePreview != null)
+    Text(c.lutCubePreview!, key: const Key('p16-lut-cube')),
+  if (c.lutSample != null)
+    Text(
+      'sample=${c.lutSample!.r.toStringAsFixed(3)},'
+      '${c.lutSample!.g.toStringAsFixed(3)},'
+      '${c.lutSample!.b.toStringAsFixed(3)}',
+      key: const Key('p16-lut-sample'),
+    ),
+  if (c.scopeReport != null)
+    Text(
+      'luma=${c.scopeReport!.lumaWaveform.avgLuma.first.toStringAsFixed(3)} · '
+      'paradeR=${c.scopeReport!.rgbParade.red.mean.toStringAsFixed(3)} · '
+      'chroma=${c.scopeReport!.vectorscope.maxChromaRadius.toStringAsFixed(3)} · '
+      'legal=${c.scopeReport!.gamutAudit.isBroadcastLegal} · '
+      'superBlack=${c.scopeReport!.gamutAudit.superBlackRatio.toStringAsFixed(2)} · '
+      'superWhite=${c.scopeReport!.gamutAudit.superWhiteRatio.toStringAsFixed(2)}',
+      key: const Key('p16-scope-summary'),
+    ),
+  if (c.lutNote != null) Text(c.lutNote!, key: const Key('p16-lut-note')),
+];
+
+List<Widget> phase16ThumbnailWidgets(ProfessionalWorkbenchController c) => [
+  const Divider(),
+  const Text('Phase 16 · 跨平台封面自动构图', key: Key('p16-thumb-title')),
+  Wrap(
+    children: [
+      for (final preset in motion.PlatformThumbnailPreset.builtInPresets)
+        _p6SelectChip(
+          key: Key('p16-thumb-preset-${preset.id}'),
+          label: preset.nameZh,
+          selected: c.thumbPresetId == preset.id,
+          onTap: () => c.setThumbPreset(preset.id),
+        ),
+    ],
+  ),
+  OutlinedButton(
+    key: const Key('p16-thumb-compose'),
+    onPressed: c.composeThumbnail,
+    child: const Text('生成封面构图'),
+  ),
+  if (c.thumbPlan != null)
+    Text(
+      'preset=${c.thumbPlan!.presetId} · slot=${c.thumbPlan!.headline.ruleOfThirdsSlot} · '
+      'collision=${c.thumbPlan!.collision.isCollisionFree ? "free" : "hit"} · '
+      'subject=${c.thumbPlan!.collision.hasSubjectCollision} · '
+      'exclusion=${c.thumbPlan!.collision.hasExclusionZoneCollision}',
+      key: const Key('p16-thumb-collision'),
+    ),
+  if (c.thumbPlan != null)
+    Text(
+      'wcag=${c.thumbPlan!.readability.wcagLevel.name} · '
+      'contrast=${c.thumbPlan!.readability.contrastRatio.toStringAsFixed(1)} · '
+      '${c.thumbPlan!.readability.diagnosisZh}',
+      key: const Key('p16-thumb-readability'),
+    ),
+  if (c.thumbNote != null) Text(c.thumbNote!, key: const Key('p16-thumb-note')),
+];
+
+List<Widget> phase16BrandKitWidgets(ProfessionalWorkbenchController c) => [
+  const Divider(),
+  const Text('Phase 16 · 品牌套件与合规审计', key: Key('p16-brand-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p16-brand-preset-creator_clean_dark'),
+        label: '创作者冷静暗调',
+        selected: c.brandKitId == 'creator_clean_dark',
+        onTap: () => c.setBrandKit('creator_clean_dark'),
+      ),
+      _p6SelectChip(
+        key: const Key('p16-brand-preset-editorial_warm_light'),
+        label: '编辑暖调浅底',
+        selected: c.brandKitId == 'editorial_warm_light',
+        onTap: () => c.setBrandKit('editorial_warm_light'),
+      ),
+    ],
+  ),
+  Wrap(
+    children: [
+      OutlinedButton(
+        key: const Key('p16-brand-audit'),
+        onPressed: () => c.auditBrandKit(),
+        child: const Text('合规自检'),
+      ),
+      const SizedBox(width: 8),
+      OutlinedButton(
+        key: const Key('p16-brand-audit-fail'),
+        onPressed: () => c.auditBrandKit(deviant: true),
+        child: const Text('违规演示'),
+      ),
+    ],
+  ),
+  if (c.brandProfile != null)
+    Text(
+      'palette=${c.brandProfile!.palette.primary}/'
+      '${c.brandProfile!.palette.background} · '
+      'font=${c.brandProfile!.typography.primaryFontFamily} · '
+      '${c.brandProfile!.displayName}',
+      key: const Key('p16-brand-palette'),
+    ),
+  if (c.brandReport != null)
+    Text(
+      'verdict=${c.brandReport!.verdict.name} · '
+      'fails=${c.brandReport!.stats.failCount} · '
+      'warns=${c.brandReport!.stats.warnCount}',
+      key: const Key('p16-brand-verdict'),
+    ),
+  if (c.brandReport != null)
+    Text(
+      'fixes=${[
+        for (final finding in c.brandReport!.findings)
+          if (finding.suggestion != null) finding,
+      ].length}',
+      key: const Key('p16-brand-fixes'),
+    ),
+  if (c.brandKitNote != null) Text(c.brandKitNote!, key: const Key('p16-brand-note')),
+];
