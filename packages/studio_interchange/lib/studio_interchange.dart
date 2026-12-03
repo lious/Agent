@@ -28,3 +28,5 @@ export 'src/archive/project_archive_manifest.dart';
 export 'src/archive/project_archive_planner.dart';
 export 'src/archive/project_archive_verifier.dart';
 export 'src/archive/sha256.dart';
+
+export 'src/roundtrip/roundtrip.dart';
