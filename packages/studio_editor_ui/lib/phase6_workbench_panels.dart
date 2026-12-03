@@ -2,6 +2,7 @@
 library;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_audio_dsp/studio_audio_dsp.dart' as audio;
 import 'package:studio_motion_fx/studio_motion_fx.dart' as motion;
 import 'package:studio_prefab_assets/studio_prefab_assets.dart' as prefab;
 
@@ -767,4 +768,211 @@ List<Widget> phase11CaptionQaWidgets(ProfessionalWorkbenchController c) => [
   ),
   if (c.captionQaNote != null)
     Text(c.captionQaNote!, key: const Key('p11-caption-qa-note')),
+];
+
+List<Widget> phase12LoudnessBusWidgets(ProfessionalWorkbenchController c) => [
+  const Divider(),
+  const Text('Phase 12 · 多声道母线混音与行业响度合规', key: Key('p12-loudness-title')),
+  const Text(
+    'LoudnessStandardPreset + MultiChannelBusMixer + LoudnessComplianceAuditor：'
+    'EBU R128 / ATSC A/85 / YouTube / Apple 播客 / 短视频竖屏；对白 / 音乐 / 音效 / 主输出独奏静音与对白侧链闪避。演示测量值，非平台审核声明。',
+  ),
+  Wrap(
+    spacing: 6,
+    children: [
+      for (final preset in audio.LoudnessStandardPreset.catalog)
+        FilterChip(
+          key: Key('p12-loudness-preset-${preset.id}'),
+          label: Text(preset.nameZh),
+          selected: c.loudnessStandardId == preset.id,
+          onSelected: (_) => c.setLoudnessStandardId(preset.id),
+        ),
+    ],
+  ),
+  Wrap(
+    spacing: 6,
+    children: [
+      for (final id in audio.MixBusId.all) ...[
+        FilterChip(
+          key: Key('p12-bus-mute-${id.id}'),
+          label: Text('${id.id} 静音'),
+          selected: c.busMuted[id] ?? false,
+          onSelected: (v) => c.setBusMuted(id, v),
+        ),
+        FilterChip(
+          key: Key('p12-bus-solo-${id.id}'),
+          label: Text('${id.id} 独奏'),
+          selected: c.busSolo[id] ?? false,
+          onSelected: (v) => c.setBusSolo(id, v),
+        ),
+      ],
+    ],
+  ),
+  Wrap(
+    spacing: 6,
+    children: [
+      FilterChip(
+        key: const Key('p12-bus-duck-on'),
+        label: const Text('侧链闪避开'),
+        selected: c.busDuckingEnabled,
+        onSelected: (_) => c.setBusDuckingEnabled(true),
+      ),
+      FilterChip(
+        key: const Key('p12-bus-duck-off'),
+        label: const Text('侧链闪避关'),
+        selected: !c.busDuckingEnabled,
+        onSelected: (_) => c.setBusDuckingEnabled(false),
+      ),
+    ],
+  ),
+  Wrap(
+    spacing: 6,
+    children: [
+      OutlinedButton(
+        key: const Key('p12-bus-mix-run'),
+        onPressed: c.runBusMixPreview,
+        child: const Text('运行母线混音'),
+      ),
+      OutlinedButton(
+        key: const Key('p12-loudness-audit'),
+        onPressed: c.runLoudnessComplianceAudit,
+        child: const Text('运行响度合规质检'),
+      ),
+    ],
+  ),
+  if (c.loudnessComplianceReport != null)
+    Text(
+      '合规标识：${c.loudnessComplianceReport!.status}',
+      key: const Key('p12-loudness-badge'),
+    ),
+  if (c.busMixNote != null) Text(c.busMixNote!, key: const Key('p12-bus-note')),
+  if (c.loudnessComplianceNote != null)
+    Text(c.loudnessComplianceNote!, key: const Key('p12-loudness-note')),
+];
+
+List<Widget> phase12MulticamWidgets(ProfessionalWorkbenchController c) => [
+  const Divider(),
+  const Text('Phase 12 · 多机位同步与实时切换', key: Key('p12-multicam-title')),
+  const Text(
+    'MulticamSyncPlanner + MulticamAngleSwitcher：时间码 / 音频峰值 / 打板对齐，音跟随画或锁定主音频，一键展平为时间线预览。',
+  ),
+  Wrap(
+    spacing: 6,
+    children: [
+      for (final id in const ['timecode', 'audioPeakOffset', 'clapMarker'])
+        FilterChip(
+          key: Key('p12-multicam-mode-$id'),
+          label: Text(id),
+          selected: c.multicamSyncModeId == id,
+          onSelected: (_) => c.setMulticamSyncMode(id),
+        ),
+    ],
+  ),
+  Wrap(
+    spacing: 6,
+    children: [
+      OutlinedButton(
+        key: const Key('p12-multicam-sync'),
+        onPressed: c.runMulticamSync,
+        child: const Text('规划多机位同步'),
+      ),
+      FilterChip(
+        key: const Key('p12-multicam-audio-follow'),
+        label: const Text('音跟随画'),
+        selected: c.multicamAudioFollowVideo,
+        onSelected: (_) => c.setMulticamAudioFollowVideo(true),
+      ),
+      FilterChip(
+        key: const Key('p12-multicam-audio-locked'),
+        label: const Text('锁定主音频'),
+        selected: !c.multicamAudioFollowVideo,
+        onSelected: (_) => c.setMulticamAudioFollowVideo(false),
+      ),
+    ],
+  ),
+  Wrap(
+    spacing: 6,
+    children: [
+      for (final id in const ['A', 'B', 'C'])
+        FilterChip(
+          key: Key('p12-multicam-angle-$id'),
+          label: Text('机位 $id'),
+          selected: c.multicamActiveAngleId == id,
+          onSelected: (_) => c.setMulticamActiveAngle(id),
+        ),
+      OutlinedButton(
+        key: const Key('p12-multicam-flatten'),
+        onPressed: c.flattenMulticamToTimeline,
+        child: const Text('一键展平预览'),
+      ),
+    ],
+  ),
+  if (c.multicamSyncPlan != null)
+    Text(
+      '同步质量：${c.multicamSyncPlan!.quality.grade.name}',
+      key: const Key('p12-multicam-quality'),
+    ),
+  if (c.multicamNote != null)
+    Text(c.multicamNote!, key: const Key('p12-multicam-note')),
+];
+
+List<Widget> phase12CompoundClipWidgets(ProfessionalWorkbenchController c) => [
+  const Divider(),
+  const Text('Phase 12 · 复合片段与嵌套时间线', key: Key('p12-compound-title')),
+  const Text('CompoundClipManager：选区打包为可复用复合片段、步入编辑传播、就地分解，以及循环嵌套防护。'),
+  Wrap(
+    spacing: 6,
+    children: [
+      OutlinedButton(
+        key: const Key('p12-compound-pack'),
+        onPressed: c.packCompoundClipPreview,
+        child: const Text('打包复合片段'),
+      ),
+      OutlinedButton(
+        key: const Key('p12-compound-stepin'),
+        onPressed: c.stepInCompoundClipPreview,
+        child: const Text('步入编辑传播'),
+      ),
+      OutlinedButton(
+        key: const Key('p12-compound-decompose'),
+        onPressed: c.decomposeCompoundClipPreview,
+        child: const Text('就地分解'),
+      ),
+      OutlinedButton(
+        key: const Key('p12-compound-cycle'),
+        onPressed: c.probeCompoundClipCycle,
+        child: const Text('循环嵌套检测'),
+      ),
+    ],
+  ),
+  if (c.compoundClipNote != null)
+    Text(c.compoundClipNote!, key: const Key('p12-compound-note')),
+];
+
+List<Widget> phase12RoundtripWidgets(ProfessionalWorkbenchController c) => [
+  const Divider(),
+  const Text('Phase 12 · 工程交换 Round-Trip 审计', key: Key('p12-roundtrip-title')),
+  const Text(
+    'InterchangeRoundtripProfile + RoundtripDiffAuditor / RoundtripStressRunner：'
+    'FCPXML / OTIO / EDL 一键审计帧漂移预算、降级与不支持特性的中英双语告警。',
+  ),
+  Wrap(
+    spacing: 6,
+    children: [
+      for (final id in const ['fcpxml', 'otio', 'edl'])
+        FilterChip(
+          key: Key('p12-roundtrip-format-$id'),
+          label: Text(id.toUpperCase()),
+          selected: c.interchangeRoundtripFormatId == id,
+          onSelected: (_) => c.setInterchangeRoundtripFormat(id),
+        ),
+    ],
+  ),
+  OutlinedButton(
+    key: const Key('p12-roundtrip-audit'),
+    onPressed: c.runInterchangeRoundtripAudit,
+    child: const Text('一键 Round-Trip 审计'),
+  ),
+  if (c.interchangeRoundtripNote != null)
+    Text(c.interchangeRoundtripNote!, key: const Key('p12-roundtrip-note')),
 ];

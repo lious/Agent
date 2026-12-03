@@ -118,6 +118,37 @@ final class ProfessionalWorkbenchController {
   String? captionQaNote;
   doc.CaptionQaReport? captionQaReport;
   doc.CaptionAutoFixResult? captionAutoFixResult;
+  // Phase 12 workbench assembly state.
+  String loudnessStandardId = 'ebu-r128';
+  final Map<audio.MixBusId, bool> busMuted = {
+    for (final id in audio.MixBusId.all) id: false,
+  };
+  final Map<audio.MixBusId, bool> busSolo = {
+    for (final id in audio.MixBusId.all) id: false,
+  };
+  bool busDuckingEnabled = true;
+  String? busMixNote;
+  audio.BusMixPlan? busMixPlan;
+  String? loudnessComplianceNote;
+  audio.LoudnessComplianceReport? loudnessComplianceReport;
+  String multicamSyncModeId = 'timecode';
+  String multicamActiveAngleId = 'A';
+  bool multicamAudioFollowVideo = true;
+  String? multicamNote;
+  nle.MulticamSyncPlan? multicamSyncPlan;
+  nle.MulticamSwitchSession? multicamSwitchSession;
+  nle.MulticamFlattenedEditPlan? multicamFlattenedPlan;
+  String? compoundClipNote;
+  bool compoundCycleDetected = false;
+  List<String> compoundCyclePath = const [];
+  doc.CompoundClipManager? compoundClipManager;
+  doc.CompoundClipPackResult? compoundPackResult;
+  doc.CompoundClipPropagateResult? compoundPropagateResult;
+  doc.CompoundClipDecomposeResult? compoundDecomposeResult;
+  String interchangeRoundtripFormatId = 'fcpxml';
+  String? interchangeRoundtripNote;
+  exchange.RoundtripAuditReport? interchangeRoundtripReport;
+  exchange.InterchangeRoundtripProfile? interchangeRoundtripProfile;
   void clearInputs() {
     pixels.clear();
     pcm.clear();
@@ -2355,5 +2386,494 @@ drm
       } catch (_) {}
     }
     status('已请求取消 $id');
+  }
+
+  audio.LoudnessStandardPreset _loudnessStandardById(String id) =>
+      audio.LoudnessStandardPreset.byId(id);
+
+  void setLoudnessStandardId(String id) {
+    loudnessStandardId = id;
+    runLoudnessComplianceAudit();
+  }
+
+  void setBusMuted(audio.MixBusId id, bool muted) {
+    busMuted[id] = muted;
+    if (muted) busSolo[id] = false;
+    status('母线 ${id.id}：${muted ? "静音" : "取消静音"}');
+  }
+
+  void setBusSolo(audio.MixBusId id, bool solo) {
+    busSolo[id] = solo;
+    if (solo) busMuted[id] = false;
+    status('母线 ${id.id}：${solo ? "独奏" : "取消独奏"}');
+  }
+
+  void setBusDuckingEnabled(bool enabled) {
+    busDuckingEnabled = enabled;
+    status(enabled ? '已启用对白侧链闪避' : '已关闭对白侧链闪避');
+  }
+
+  audio.AudioBuffer _demoBusTone({
+    required int frames,
+    required int sampleRate,
+    required double amplitude,
+    required double hz,
+  }) {
+    final plane = List<double>.generate(
+      frames,
+      (i) => amplitude * math.sin(2 * math.pi * hz * i / sampleRate),
+    );
+    return audio.AudioBuffer.stereo(plane, plane, sampleRate: sampleRate);
+  }
+
+  void runBusMixPreview() {
+    const sampleRate = 48000;
+    const frames = 2048;
+    final preset = _loudnessStandardById(loudnessStandardId);
+    final buses = [
+      for (final id in audio.MixBusId.all)
+        audio.BusChannelSpec(
+          id: id,
+          muted: busMuted[id] ?? false,
+          solo: busSolo[id] ?? false,
+        ),
+    ];
+    final config = audio.MultiChannelBusMixerConfig(
+      sampleRate: sampleRate,
+      outputChannels: 2,
+      ducking: audio.SidechainDuckSpec(enabled: busDuckingEnabled),
+      tracks: const [
+        audio.BusTrackSpec(id: 'vo', bus: audio.MixBusId.dialog),
+        audio.BusTrackSpec(id: 'bed', bus: audio.MixBusId.music, faderDb: -6),
+        audio.BusTrackSpec(id: 'hit', bus: audio.MixBusId.sfx, faderDb: -3),
+      ],
+      buses: buses,
+    );
+    final mixer = audio.MultiChannelBusMixer(config: config);
+    final result = mixer.mix({
+      'vo': _demoBusTone(
+        frames: frames,
+        sampleRate: sampleRate,
+        amplitude: 0.55,
+        hz: 440,
+      ),
+      'bed': _demoBusTone(
+        frames: frames,
+        sampleRate: sampleRate,
+        amplitude: 0.28,
+        hz: 220,
+      ),
+      'hit': _demoBusTone(
+        frames: frames,
+        sampleRate: sampleRate,
+        amplitude: 0.22,
+        hz: 880,
+      ),
+    }, preset: preset);
+    busMixPlan = result.plan;
+    final audibleBuses = result.plan.audibleBusIds.join(',');
+    final audibleTracks = result.plan.audibleTrackIds.join(',');
+    busMixNote =
+        '母线混音：preset=${preset.id} · ducking=${result.plan.ducking.enabled} · '
+        'maxReduction=${result.plan.ducking.maxReductionDb.toStringAsFixed(2)}dB · '
+        'limiterRequired=${result.plan.limiterPlan.limiterRequired} · '
+        'truePeak=${result.plan.limiterPlan.masterTruePeakDbtp.toStringAsFixed(2)}dBTP · '
+        'audibleBuses=$audibleBuses · audibleTracks=$audibleTracks';
+    final d = Map<String, dynamic>.from(data);
+    d['busMix'] = {
+      'preset': preset.id,
+      'ducking': result.plan.ducking.enabled,
+      'limiterRequired': result.plan.limiterPlan.limiterRequired,
+    };
+    session.commitProfessional(d, message: '已预览多声道母线混音');
+    status(busMixNote!);
+  }
+
+  void runLoudnessComplianceAudit() {
+    final preset = _loudnessStandardById(loudnessStandardId);
+    // Deterministic demo programme measurements (same order of magnitude as
+    // the 12.01 FFmpeg E2E input). Not a platform-review claim.
+    const integrated = -8.65;
+    const lra = 5.0;
+    const truePeak = -4.41;
+    final report = const audio.LoudnessComplianceAuditor().audit(
+      integratedLufs: integrated,
+      loudnessRangeLu: lra,
+      truePeakDbtp: truePeak,
+      preset: preset,
+    );
+    loudnessComplianceReport = report;
+    final codes = report.violations.map((v) => v.code).join(',');
+    loudnessComplianceNote =
+        '响度合规：preset=${preset.id} · status=${report.status} · '
+        'compliant=${report.compliant} · violations=${report.violations.length}'
+        '${codes.isEmpty ? '' : '($codes)'} · '
+        'I=${integrated.toStringAsFixed(2)}LUFS · TP=${truePeak.toStringAsFixed(2)}dBTP · '
+        'gainAdjustmentDb=${report.correction.gainAdjustmentDb.toStringAsFixed(2)} · '
+        'loudnormI=${report.correction.loudnorm.fields['I']} · '
+        '${report.remediationZh} / ${report.remediationEn}';
+    final d = Map<String, dynamic>.from(data);
+    d['loudnessCompliance'] = {
+      'preset': preset.id,
+      'status': report.status,
+      'compliant': report.compliant,
+      'violations': report.violations.length,
+      'gainAdjustmentDb': report.correction.gainAdjustmentDb,
+    };
+    session.commitProfessional(d, message: '已运行响度合规质检（演示测量值）');
+    status(loudnessComplianceNote!);
+  }
+
+  nle.MulticamSyncMode _multicamSyncModeById(String id) => switch (id) {
+    'audioPeakOffset' => nle.MulticamSyncMode.audioPeakOffset,
+    'clapMarker' => nle.MulticamSyncMode.clapMarker,
+    _ => nle.MulticamSyncMode.timecode,
+  };
+
+  List<nle.MulticamAngleSource> _demoMulticamAngles() => [
+    nle.MulticamAngleSource(
+      angleId: 'A',
+      label: 'A',
+      mediaRef: 'cam-a',
+      durationMs: 10000,
+      fps: 30,
+      startTimecode: '01:00:00:00',
+      audioPeakOffsetMs: 0,
+      clapMarkerMs: 1000,
+    ),
+    nle.MulticamAngleSource(
+      angleId: 'B',
+      label: 'B',
+      mediaRef: 'cam-b',
+      durationMs: 10000,
+      fps: 30,
+      startTimecode: '01:00:00:10',
+      audioPeakOffsetMs: 80,
+      clapMarkerMs: 1080,
+    ),
+    nle.MulticamAngleSource(
+      angleId: 'C',
+      label: 'C',
+      mediaRef: 'cam-c',
+      durationMs: 10000,
+      fps: 30,
+      startTimecode: '01:00:00:05',
+      audioPeakOffsetMs: 40,
+      clapMarkerMs: 1040,
+    ),
+  ];
+
+  void setMulticamSyncMode(String id) {
+    multicamSyncModeId = id;
+    runMulticamSync();
+  }
+
+  void setMulticamActiveAngle(String angleId) {
+    multicamActiveAngleId = angleId;
+    if (multicamSyncPlan == null) runMulticamSync();
+    _rebuildMulticamSession();
+  }
+
+  void setMulticamAudioFollowVideo(bool follow) {
+    multicamAudioFollowVideo = follow;
+    if (multicamSyncPlan == null) runMulticamSync();
+    _rebuildMulticamSession();
+  }
+
+  void runMulticamSync() {
+    final mode = _multicamSyncModeById(multicamSyncModeId);
+    final plan = const nle.MulticamSyncPlanner().plan(
+      angles: _demoMulticamAngles(),
+      config: nle.MulticamSyncConfig(mode: mode, referenceAngleId: 'A'),
+    );
+    multicamSyncPlan = plan;
+    _rebuildMulticamSession(commit: false);
+    multicamNote =
+        '多机位同步：mode=${mode.name} · grade=${plan.quality.grade.name} · '
+        'maxDrift=${plan.quality.maxObservedDriftMs}ms · '
+        'allowed=${plan.quality.maxAllowedDriftMs}ms · '
+        'within=${plan.quality.driftWithinTolerance} · '
+        'overlap=${plan.quality.commonOverlapDurationMs}ms';
+    final d = Map<String, dynamic>.from(data);
+    d['multicamSync'] = {
+      'mode': mode.name,
+      'grade': plan.quality.grade.name,
+      'maxDriftMs': plan.quality.maxObservedDriftMs,
+    };
+    session.commitProfessional(d, message: '已规划多机位同步');
+    status(multicamNote!);
+  }
+
+  void _rebuildMulticamSession({bool commit = true}) {
+    final plan = multicamSyncPlan;
+    if (plan == null) return;
+    final follow = multicamAudioFollowVideo;
+    var sessionSwitch = const nle.MulticamAngleSwitcher().create(
+      syncPlan: plan,
+      initialAngleId: 'A',
+      audioMode: follow
+          ? nle.MulticamAudioMode.audioFollowVideo
+          : nle.MulticamAudioMode.lockedMasterAudio,
+      masterAudioAngleId: 'A',
+      editStartMs: plan.quality.commonOverlapStartMs,
+      editEndMs: plan.quality.commonOverlapEndMs,
+    );
+    if (multicamActiveAngleId != 'A') {
+      final mid =
+          (plan.quality.commonOverlapStartMs +
+              plan.quality.commonOverlapEndMs) ~/
+          2;
+      sessionSwitch = sessionSwitch.addSwitch(
+        nle.MulticamSwitchPoint(atMs: mid, angleId: multicamActiveAngleId),
+      );
+    }
+    multicamSwitchSession = sessionSwitch;
+    if (!commit) return;
+    final mode = follow ? 'audioFollowVideo' : 'lockedMasterAudio';
+    multicamNote =
+        '多机位切换：mode=$mode · active=$multicamActiveAngleId · '
+        'switches=${sessionSwitch.switchPoints.length} · '
+        'grade=${plan.quality.grade.name}';
+    final d = Map<String, dynamic>.from(data);
+    d['multicamSwitch'] = {
+      'audioMode': mode,
+      'active': multicamActiveAngleId,
+      'switches': sessionSwitch.switchPoints.length,
+    };
+    session.commitProfessional(d, message: '已更新多机位切换会话');
+    status(multicamNote!);
+  }
+
+  void flattenMulticamToTimeline() {
+    if (multicamSwitchSession == null) runMulticamSync();
+    final flat = multicamSwitchSession!.flattenToTimeline();
+    multicamFlattenedPlan = flat;
+    multicamNote =
+        '一键展平预览：audioMode=${flat.audioMode.name} · '
+        'video=${flat.videoSegments.length} · audio=${flat.audioSegments.length} · '
+        'switches=${flat.switchPoints.length} · duration=${flat.durationMs}ms'
+        '${flat.masterAudioAngleId == null ? '' : ' · masterAudio=${flat.masterAudioAngleId}'}';
+    final d = Map<String, dynamic>.from(data);
+    d['multicamFlatten'] = {
+      'audioMode': flat.audioMode.name,
+      'video': flat.videoSegments.length,
+      'audio': flat.audioSegments.length,
+    };
+    session.commitProfessional(d, message: '已预览多机位展平（不改写时间线）');
+    status(multicamNote!);
+  }
+
+  doc.CompoundClipManager _demoCompoundBase() => doc.CompoundClipManager(
+    timeline: [
+      doc.TimelineClip(
+        id: 'c1',
+        trackId: 'V1',
+        startMs: 0,
+        durationMs: 3000,
+        name: 'A',
+      ),
+      doc.TimelineClip(
+        id: 'c2',
+        trackId: 'V1',
+        startMs: 2000,
+        durationMs: 3000,
+        name: 'B',
+      ),
+      doc.TimelineClip(
+        id: 'c3',
+        trackId: 'V2',
+        startMs: 500,
+        durationMs: 2000,
+        name: 'C',
+      ),
+    ],
+  );
+
+  void packCompoundClipPreview() {
+    final packed = _demoCompoundBase().pack(
+      itemIds: const ['c1', 'c2'],
+      definitionId: 'cmp-demo',
+      name: '访谈A',
+      instanceId: 'inst-demo',
+    );
+    compoundClipManager = packed.manager;
+    compoundPackResult = packed;
+    compoundPropagateResult = null;
+    compoundDecomposeResult = null;
+    compoundCycleDetected = false;
+    compoundCyclePath = const [];
+    compoundClipNote =
+        '复合片段打包：definition=${packed.definition.id} · '
+        'instance=${packed.instance.instanceId} · '
+        'members=${packed.definition.members.length} · '
+        'envelope=${packed.definition.envelopeDurationMs}ms · '
+        'timeline=${packed.manager.timeline.length}';
+    final d = Map<String, dynamic>.from(data);
+    d['compoundClip'] = {
+      'action': 'pack',
+      'definition': packed.definition.id,
+      'envelope': packed.definition.envelopeDurationMs,
+    };
+    session.commitProfessional(d, message: '已打包演示复合片段');
+    status(compoundClipNote!);
+  }
+
+  void stepInCompoundClipPreview() {
+    if (compoundClipManager == null ||
+        !compoundClipManager!.definitions.containsKey('cmp-demo')) {
+      packCompoundClipPreview();
+    }
+    final result = compoundClipManager!.stepInEdit(
+      compoundClipId: 'cmp-demo',
+      members: [
+        doc.TimelineClip(
+          id: 'c1',
+          trackId: 'V1',
+          startMs: 0,
+          durationMs: 1200,
+          name: 'A',
+        ),
+      ],
+    );
+    compoundClipManager = result.manager;
+    compoundPropagateResult = result;
+    compoundClipNote =
+        '步入编辑传播：revision=${result.definition.revision} · '
+        'affected=${result.affectedInstances.length} · '
+        'warnings=${result.warnings.length} · '
+        'envelope=${result.definition.envelopeDurationMs}ms';
+    final d = Map<String, dynamic>.from(data);
+    d['compoundClip'] = {
+      'action': 'stepIn',
+      'revision': result.definition.revision,
+      'warnings': result.warnings.length,
+    };
+    session.commitProfessional(d, message: '已预览步入编辑传播');
+    status(compoundClipNote!);
+  }
+
+  void decomposeCompoundClipPreview() {
+    if (compoundClipManager == null ||
+        compoundClipManager!.instanceById('inst-demo') == null) {
+      packCompoundClipPreview();
+    }
+    final result = compoundClipManager!.decomposeInPlace(
+      instanceId: 'inst-demo',
+    );
+    compoundClipManager = result.manager;
+    compoundDecomposeResult = result;
+    compoundClipNote =
+        '就地分解：instance=${result.instanceId} · '
+        'expanded=${result.expandedItems.length} · '
+        'timeline=${result.manager.timeline.length} · '
+        'recursive=${result.recursive}';
+    final d = Map<String, dynamic>.from(data);
+    d['compoundClip'] = {
+      'action': 'decompose',
+      'expanded': result.expandedItems.length,
+      'timeline': result.manager.timeline.length,
+    };
+    session.commitProfessional(d, message: '已预览就地分解复合片段');
+    status(compoundClipNote!);
+  }
+
+  void probeCompoundClipCycle() {
+    try {
+      final packed = _demoCompoundBase().pack(
+        itemIds: const ['c1', 'c2'],
+        definitionId: 'cmp-demo',
+        name: '访谈A',
+        instanceId: 'inst-demo',
+      );
+      packed.manager.addMember(
+        compoundClipId: 'cmp-demo',
+        member: doc.NestedTimelineRef(
+          instanceId: 'self-ref',
+          compoundClipId: 'cmp-demo',
+          timelineStartMs: packed.definition.envelopeDurationMs,
+          trackId: 'V1',
+          sourceInMs: 0,
+          sourceOutMs: packed.definition.envelopeDurationMs,
+          syncedRevision: packed.definition.revision,
+        ),
+      );
+      compoundCycleDetected = false;
+      compoundCyclePath = const [];
+      compoundClipNote = '循环嵌套检测：未发现循环';
+    } on doc.CompoundClipException catch (e) {
+      compoundCycleDetected = e.code == doc.CompoundClipCodes.cycleDetected;
+      compoundCyclePath = List<String>.from(e.cyclePath);
+      compoundClipNote =
+          '循环嵌套检测：code=${e.code} · path=${e.cyclePath.join(' -> ')}';
+    }
+    final d = Map<String, dynamic>.from(data);
+    d['compoundClip'] = {
+      'action': 'cycle',
+      'detected': compoundCycleDetected,
+      'path': compoundCyclePath,
+    };
+    session.commitProfessional(d, message: '已运行复合片段循环嵌套检测');
+    status(compoundClipNote!);
+  }
+
+  exchange.InterchangeRoundtripFormat _roundtripFormatById(String id) =>
+      switch (id) {
+        'otio' => exchange.InterchangeRoundtripFormat.otio,
+        'edl' => exchange.InterchangeRoundtripFormat.edl,
+        _ => exchange.InterchangeRoundtripFormat.fcpxml,
+      };
+
+  void setInterchangeRoundtripFormat(String id) {
+    interchangeRoundtripFormatId = id;
+    interchangeRoundtripProfile = exchange
+        .InterchangeRoundtripProfile.forFormat(_roundtripFormatById(id));
+    status('工程交换格式：$id');
+  }
+
+  void runInterchangeRoundtripAudit() {
+    final format = _roundtripFormatById(interchangeRoundtripFormatId);
+    final profile = exchange.InterchangeRoundtripProfile.forFormat(format);
+    interchangeRoundtripProfile = profile;
+    // Modest deterministic stress size keeps the workbench interactive
+    // while still exercising real codec round-trips and EDL limitations.
+    final report = const exchange.RoundtripStressRunner().run(
+      exchange.RoundtripStressConfig(
+        formats: [format],
+        clipCount: 24,
+        videoTrackCount: 2,
+        audioTrackCount: 1,
+        captionTrackCount: 1,
+        markerCount: 8,
+        subtitleCount: 10,
+        speedRampCount: 2,
+        nestedReferenceCount: 2,
+        seed: 12,
+      ),
+    );
+    interchangeRoundtripReport = report;
+    final warningPreview = report.warnings
+        .take(2)
+        .map((w) => '${w.messageZh} / ${w.messageEn}')
+        .join(' · ');
+    interchangeRoundtripNote =
+        'Round-Trip 审计：format=${format.name} · '
+        'passed=${report.passed} · '
+        'driftBudget=${report.frameDrift.maxFrameDriftFrames} · '
+        'maxDrift=${report.frameDrift.maxDriftFrames} · '
+        'withinBudget=${report.frameDrift.withinDriftBudget} · '
+        'degraded=${report.degradedItems.length} · '
+        'missing=${report.missingItems.length} · '
+        'warnings=${report.warnings.length}'
+        '${warningPreview.isEmpty ? '' : ' · $warningPreview'}';
+    final d = Map<String, dynamic>.from(data);
+    d['interchangeRoundtrip'] = {
+      'format': format.name,
+      'passed': report.passed,
+      'maxDrift': report.frameDrift.maxDriftFrames,
+      'degraded': report.degradedItems.length,
+      'warnings': report.warnings.length,
+    };
+    session.commitProfessional(d, message: '已运行工程交换 Round-Trip 审计');
+    status(interchangeRoundtripNote!);
   }
 }
