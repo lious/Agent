@@ -138,6 +138,7 @@ void main() {
       );
     await tester.pumpWidget(
       MaterialApp(
+        theme: ThemeData(splashFactory: NoSplash.splashFactory),
         home: ListenableBuilder(
           listenable: s,
           builder: (_, _) =>

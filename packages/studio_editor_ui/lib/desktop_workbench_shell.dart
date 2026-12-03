@@ -121,6 +121,29 @@ class DesktopWorkbenchShell extends StatelessWidget {
           builder: (context, constraints) {
             final width = widthOverride ?? constraints.maxWidth;
             final layout = layoutWidthFor(width);
+            final compactLayout =
+                layout == WorkbenchLayoutWidth.compact ||
+                !profile.showDesktopPointerSplitters;
+            final requestedDockHeight =
+                constraints.maxHeight *
+                (compactLayout ? 0.28 : session.timelineFraction);
+            // Keep a usable preview stage: the dock used to size only its
+            // editor and then grow by HUD / proxy / scheduler chrome, which
+            // could crush _Preview to ~68px and overflow by one chip row.
+            final reservedTop = 56.0 + (mediaToolbar != null ? 48.0 : 0.0);
+            final reservedUpper = (constraints.maxHeight * 0.28).clamp(
+              120.0,
+              280.0,
+            );
+            final dockMax =
+                (constraints.maxHeight - reservedTop - reservedUpper).clamp(
+                  constraints.maxHeight * minTimelineFraction,
+                  constraints.maxHeight * maxTimelineFraction,
+                );
+            final dockHeight = requestedDockHeight.clamp(
+              constraints.maxHeight * minTimelineFraction,
+              dockMax,
+            );
             return Stack(
               key: const Key('desktop-workbench-shell'),
               children: [
@@ -146,19 +169,18 @@ class DesktopWorkbenchShell extends StatelessWidget {
                         mediaBin: mediaBin,
                       ),
                     ),
-                    _TimelineDock(
-                      session: session,
-                      audioPeaks: audioPeaks,
-                      mediaSources: mediaSources,
-                      filmstripCache: filmstripCache,
-                      waveformCache: waveformCache,
-                      profile: profile,
-                      layout: layout,
-                      height:
-                          constraints.maxHeight *
-                          (layout == WorkbenchLayoutWidth.compact
-                              ? 0.28
-                              : session.timelineFraction),
+                    SizedBox(
+                      height: dockHeight,
+                      child: _TimelineDock(
+                        session: session,
+                        audioPeaks: audioPeaks,
+                        mediaSources: mediaSources,
+                        filmstripCache: filmstripCache,
+                        waveformCache: waveformCache,
+                        profile: profile,
+                        layout: layout,
+                        height: requestedDockHeight,
+                      ),
                     ),
                   ],
                 ),
@@ -623,101 +645,122 @@ class _Preview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Expanded(
-          child: ColoredBox(
-            color: const Color(EditingBayTokens.canvas),
-            child: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    child: SingleChildScrollView(
-                      child: Column(
-                        children: [
-                          Phase6MonitorOverlayBar(
-                            controller: session.professional,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return Column(
+          children: [
+            Expanded(
+              child: ColoredBox(
+                color: const Color(EditingBayTokens.canvas),
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: SingleChildScrollView(
+                          child: Column(
+                            children: [
+                              Phase6MonitorOverlayBar(
+                                controller: session.professional,
+                              ),
+                              DefaultWorkbenchLivePreview(session: session),
+                              MountedCastPanel(session: session),
+                            ],
                           ),
-                          DefaultWorkbenchLivePreview(session: session),
-                          MountedCastPanel(session: session),
-                        ],
+                        ),
                       ),
-                    ),
+                      Text(
+                        _timecode(session.playheadUs),
+                        key: const Key('workbench-preview'),
+                        style: Theme.of(context).textTheme.headlineMedium,
+                      ),
+                    ],
                   ),
-                  Text(
-                    _timecode(session.playheadUs),
-                    key: const Key('workbench-preview'),
-                    style: Theme.of(context).textTheme.headlineMedium,
-                  ),
-                ],
+                ),
               ),
             ),
-          ),
-        ),
-        AppliedPrefabStatusBar(
-          items: session.appliedPrefabs,
-          onRemove: session.removePrefab,
-        ),
-        if (session.mountedTemplateLabel != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 4),
-            child: Text(
-              '已挂载模板：${session.mountedTemplateLabel}',
-              key: const Key('workbench-mounted-template'),
-              style: Theme.of(context).textTheme.bodySmall,
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: constraints.maxHeight),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AppliedPrefabStatusBar(
+                      items: session.appliedPrefabs,
+                      onRemove: session.removePrefab,
+                    ),
+                    if (session.mountedTemplateLabel != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Text(
+                          '已挂载模板：${session.mountedTemplateLabel}',
+                          key: const Key('workbench-mounted-template'),
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ),
+                    Material(
+                      color: Theme.of(context).colorScheme.surface,
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            IconButton(
+                              key: const Key('workbench-frame-back'),
+                              tooltip: '上一帧',
+                              onPressed: () => session.handleShortcut(
+                                DesktopShortcutId.frameBack,
+                              ),
+                              icon: const Icon(Icons.skip_previous),
+                            ),
+                            IconButton(
+                              key: const Key('workbench-play'),
+                              tooltip: session.isPlaying ? '暂停' : '播放',
+                              onPressed: () => session.handleShortcut(
+                                DesktopShortcutId.playPause,
+                              ),
+                              icon: Icon(
+                                session.isPlaying
+                                    ? Icons.pause
+                                    : Icons.play_arrow,
+                              ),
+                            ),
+                            IconButton(
+                              key: const Key('workbench-frame-forward'),
+                              tooltip: '下一帧',
+                              onPressed: () => session.handleShortcut(
+                                DesktopShortcutId.frameForward,
+                              ),
+                              icon: const Icon(Icons.skip_next),
+                            ),
+                            Text(
+                              _timecode(session.playheadUs),
+                              key: const Key('workbench-timecode'),
+                            ),
+                            TextButton(
+                              key: const Key('workbench-mark-in'),
+                              onPressed: () => session.handleShortcut(
+                                DesktopShortcutId.markIn,
+                              ),
+                              child: Text('入点 ${session.inPointUs ?? '—'}'),
+                            ),
+                            TextButton(
+                              key: const Key('workbench-mark-out'),
+                              onPressed: () => session.handleShortcut(
+                                DesktopShortcutId.markOut,
+                              ),
+                              child: Text('出点 ${session.outPointUs ?? '—'}'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ),
-        Material(
-          color: Theme.of(context).colorScheme.surface,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                IconButton(
-                  key: const Key('workbench-frame-back'),
-                  tooltip: '上一帧',
-                  onPressed: () =>
-                      session.handleShortcut(DesktopShortcutId.frameBack),
-                  icon: const Icon(Icons.skip_previous),
-                ),
-                IconButton(
-                  key: const Key('workbench-play'),
-                  tooltip: session.isPlaying ? '暂停' : '播放',
-                  onPressed: () =>
-                      session.handleShortcut(DesktopShortcutId.playPause),
-                  icon: Icon(
-                    session.isPlaying ? Icons.pause : Icons.play_arrow,
-                  ),
-                ),
-                IconButton(
-                  key: const Key('workbench-frame-forward'),
-                  tooltip: '下一帧',
-                  onPressed: () =>
-                      session.handleShortcut(DesktopShortcutId.frameForward),
-                  icon: const Icon(Icons.skip_next),
-                ),
-                Text(
-                  _timecode(session.playheadUs),
-                  key: const Key('workbench-timecode'),
-                ),
-                TextButton(
-                  key: const Key('workbench-mark-in'),
-                  onPressed: () =>
-                      session.handleShortcut(DesktopShortcutId.markIn),
-                  child: Text('入点 ${session.inPointUs ?? '—'}'),
-                ),
-                TextButton(
-                  key: const Key('workbench-mark-out'),
-                  onPressed: () =>
-                      session.handleShortcut(DesktopShortcutId.markOut),
-                  child: Text('出点 ${session.outPointUs ?? '—'}'),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
+          ],
+        );
+      },
     );
   }
 }
@@ -838,48 +881,67 @@ class _TimelineDock extends StatelessWidget {
     final showSplitter =
         profile.showDesktopPointerSplitters &&
         layout != WorkbenchLayoutWidth.compact;
-    return Column(
-      children: [
-        if (showSplitter)
-          _Splitter(
-            keyName: 'workbench-splitter-timeline',
-            cursor: SystemMouseCursors.resizeRow,
-            vertical: true,
-            onDrag: (dy) {
-              final total =
-                  (context.findRenderObject() as RenderBox?)?.size.height;
-              // dy is movement of the splitter; shrink/grow the dock.
-              session.setTimelineFraction(
-                session.timelineFraction - dy / (total ?? 600),
-              );
-            },
-            onReset: session.resetLayout,
-          ),
-        if (session.appliedPrefabs.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Text(
-              '时间线预制：${session.appliedPrefabs.map((item) => item.label).join(' · ')}',
-              key: const Key('workbench-timeline-applied'),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final chromeMax = (constraints.maxHeight * 0.5).clamp(
+          40.0,
+          constraints.maxHeight,
+        );
+        return Column(
+          children: [
+            if (showSplitter)
+              _Splitter(
+                keyName: 'workbench-splitter-timeline',
+                cursor: SystemMouseCursors.resizeRow,
+                vertical: true,
+                onDrag: (dy) {
+                  final total =
+                      (context.findRenderObject() as RenderBox?)?.size.height;
+                  // dy is movement of the splitter; shrink/grow the dock.
+                  session.setTimelineFraction(
+                    session.timelineFraction - dy / (total ?? 600),
+                  );
+                },
+                onReset: session.resetLayout,
+              ),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: chromeMax),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (session.appliedPrefabs.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: Text(
+                          '时间线预制：${session.appliedPrefabs.map((item) => item.label).join(' · ')}',
+                          key: const Key('workbench-timeline-applied'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    PlaybackPerfHudStrip(session: session),
+                    SmartPreRenderStatusBar(session: session),
+                    BackgroundIdleSchedulerStatusBar(session: session),
+                    ProfessionalEditingToolbar(
+                      controller: session.professional,
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ),
-        PlaybackPerfHudStrip(session: session),
-        SmartPreRenderStatusBar(session: session),
-        BackgroundIdleSchedulerStatusBar(session: session),
-        ProfessionalEditingToolbar(controller: session.professional),
-        SizedBox(
-          height: (height - 40).clamp(120, 480),
-          child: ProTimelineEditor(
-            session: session,
-            audioPeaks: audioPeaks,
-            mediaSources: mediaSources,
-            filmstripCache: filmstripCache,
-            waveformCache: waveformCache,
-          ),
-        ),
-      ],
+            Expanded(
+              child: ProTimelineEditor(
+                session: session,
+                audioPeaks: audioPeaks,
+                mediaSources: mediaSources,
+                filmstripCache: filmstripCache,
+                waveformCache: waveformCache,
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }
