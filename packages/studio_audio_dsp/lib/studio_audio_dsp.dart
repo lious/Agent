@@ -1,11 +1,13 @@
 /// Increment 4.83 ITU-R BS.1770-4 loudness meter, true-peak
 /// lookahead limiter, and loudness normalizer, plus the Phase 5E
 /// web-safe mixer / EQ / compressor / noise gate / automation /
-/// ducking / beat-marker DSP.
+/// ducking / beat-marker DSP, and Phase 6 energy-based silence /
+/// breath cut candidates plus platform LUFS / true-peak planning.
 /// Web-safe: this library does not import dart:io. It does not claim
 /// V-024 or I-060, and it does not enable the limiter on the default
 /// export path. Official ASR (`requestCloudAsr`) and I-009 / I-023
-/// sources are not rewritten here.
+/// sources are not rewritten here. Platform loudness figures are not
+/// a claim of YouTube / Podcasts / EBU review acceptance.
 library;
 
 export 'src/automation.dart';
@@ -24,6 +26,8 @@ export 'src/loudness_meter.dart';
 export 'src/mixer.dart';
 export 'src/noise_gate.dart';
 export 'src/normalizer.dart';
+export 'src/platform_loudness.dart';
 export 'src/presets.dart';
 export 'src/reading.dart';
+export 'src/silence_detect.dart';
 export 'src/true_peak.dart';
