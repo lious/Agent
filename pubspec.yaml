@@ -157,7 +157,8 @@
     "packages/studio_color_effects",
     "packages/studio_media_cache",
     "packages/studio_motion_fx",
-    "packages/studio_interchange"
+    "packages/studio_interchange",
+    "packages/studio_model_runtime"
   ],
   "dev_dependencies": {
     "lints": "^6.0.0",
