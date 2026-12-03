@@ -30,3 +30,5 @@ export 'src/archive/project_archive_verifier.dart';
 export 'src/archive/sha256.dart';
 
 export 'src/roundtrip/roundtrip.dart';
+
+export 'src/master_qc/master_qc.dart';
