@@ -3,7 +3,8 @@
 /// web-safe mixer / EQ / compressor / noise gate / automation /
 /// ducking / beat-marker DSP, Phase 6 energy-based silence /
 /// breath cut candidates plus platform LUFS / true-peak planning,
-/// and Increment 8.02 web-safe local voice-enhance contracts.
+/// Increment 8.02 web-safe local voice-enhance contracts, and
+/// Increment 10.02 beat-sync cut planning.
 /// Web-safe: this library does not import dart:io. It does not claim
 /// V-024 or I-060, and it does not enable the limiter on the default
 /// export path. Official ASR (`requestCloudAsr`) and I-009 / I-023
@@ -14,6 +15,7 @@ library;
 
 export 'src/automation.dart';
 export 'src/beat_detector.dart';
+export 'src/beat_sync/beat_sync.dart';
 export 'src/biquad.dart';
 export 'src/buffer.dart';
 export 'src/codes.dart';
