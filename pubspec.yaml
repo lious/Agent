@@ -154,7 +154,8 @@
     "packages/studio_policy_migration_fill_probe",
     "packages/studio_legacy_context_adapter_probe",
     "packages/studio_graphics_3d",
-    "packages/studio_color_effects"
+    "packages/studio_color_effects",
+    "packages/studio_media_cache"
   ],
   "dev_dependencies": {
     "lints": "^6.0.0",

@@ -1,6 +1,10 @@
 /// Web-safe timeline. PCM peaks are measured, not invented from clip names.
 library;
 
+import 'dart:typed_data';
+
+import 'package:studio_media_cache/studio_media_cache.dart';
+
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -118,11 +122,17 @@ class ProTimelineEditor extends StatefulWidget {
     super.key,
     required this.session,
     this.audioPeaks = const {},
+    this.mediaSources = const {},
+    this.filmstripCache,
+    this.waveformCache,
   });
   final DesktopWorkbenchSession session;
 
   /// Inject PCM-derived peaks by source asset/clip id. No fake media decoding.
   final Map<String, AudioWaveformPeaks> audioPeaks;
+  final Map<String, MediaCacheSource> mediaSources;
+  final FilmstripCachePort? filmstripCache;
+  final WaveformPeakCachePort? waveformCache;
   @override
   State<ProTimelineEditor> createState() => _ProTimelineEditorState();
 }
@@ -134,6 +144,16 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
   int? dragTarget;
   double delta = 0;
   String? active;
+  final _loads = <String, Future<(List<Uint8List>?, WaveformPeaks?)>>{};
+  @override
+  void didUpdateWidget(covariant ProTimelineEditor oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.filmstripCache != widget.filmstripCache ||
+        oldWidget.waveformCache != widget.waveformCache) {
+      _loads.clear();
+    }
+  }
+
   static const headerWidth = 170.0;
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -374,8 +394,60 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
     WorkbenchTrack track,
     double pps,
   ) {
+    final source = widget.mediaSources[c.assetId ?? c.id];
     final audio = c.trackId.startsWith('A');
-    final peaks = widget.audioPeaks[c.assetId ?? c.id];
+    if (source == null ||
+        (audio
+            ? widget.waveformCache == null
+            : widget.filmstripCache == null)) {
+      return _clipContent(context, c, track, pps);
+    }
+    final request = FilmstripRequest(
+      source,
+      frameCount: (c.durationUs / 1e6 * pps / 64).ceil().clamp(1, 64),
+    );
+    final key = '${audio ? waveformKey(source) : request.key}:${source.uri}';
+    if (_loads.length > 128) _loads.clear();
+    final future = _loads.putIfAbsent(
+      key,
+      () async => audio
+          ? (null, await widget.waveformCache!.read(source))
+          : (await widget.filmstripCache!.read(request), null),
+    );
+    return FutureBuilder<(List<Uint8List>?, WaveformPeaks?)>(
+      key: ValueKey(key),
+      future: future,
+      builder: (context, snap) => _clipContent(
+        context,
+        c,
+        track,
+        pps,
+        frames: snap.data?.$1,
+        cachedPeaks: snap.data?.$2,
+        cacheError: snap.hasError ? '${snap.error}' : null,
+      ),
+    );
+  }
+
+  Widget _clipContent(
+    BuildContext context,
+    WorkbenchClip c,
+    WorkbenchTrack track,
+    double pps, {
+    List<Uint8List>? frames,
+    WaveformPeaks? cachedPeaks,
+    String? cacheError,
+  }) {
+    final audio = c.trackId.startsWith('A');
+    final peaks = cachedPeaks == null
+        ? widget.audioPeaks[c.assetId ?? c.id]
+        : AudioWaveformPeaks([
+            for (var i = 0; i < cachedPeaks.minimum.length; i++)
+              math.max(
+                cachedPeaks.minimum[i].abs(),
+                cachedPeaks.maximum[i].abs(),
+              ),
+          ]);
     return GestureDetector(
       onTap: () => s.selectClip(c.id),
       onSecondaryTapDown: (d) => _menu(context, c, d.globalPosition),
@@ -408,6 +480,20 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
                                     ),
                               ),
                             )
+                    : frames != null && frames.isNotEmpty
+                    ? Row(
+                        key: Key('real-filmstrip-${c.id}'),
+                        children: [
+                          for (final frame in frames)
+                            Expanded(
+                              child: Image.memory(
+                                frame,
+                                fit: BoxFit.cover,
+                                gaplessPlayback: true,
+                              ),
+                            ),
+                        ],
+                      )
                     : CustomPaint(
                         key: Key('filmstrip-${c.id}'),
                         painter: FilmstripPainter(
@@ -436,7 +522,9 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
                         ? "Δ ${(delta / pps).toStringAsFixed(3)}s"
                         : audio
                         ? ""
-                        : "参考帧瓦片（非解码帧）"}',
+                        : frames != null && frames.isNotEmpty
+                        ? "真实抽取帧"
+                        : "参考帧瓦片（非解码帧）"}${cacheError == null ? '' : ' $cacheError'}',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),

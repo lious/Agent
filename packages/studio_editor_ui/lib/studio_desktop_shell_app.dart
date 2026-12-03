@@ -2,6 +2,8 @@
 /// This does not rewrite FoundationApp or WebStudioApp constructors.
 library;
 
+import 'package:studio_media_cache/studio_media_cache.dart';
+
 import 'dart:async';
 
 import 'creation_drafts_storage.dart';
@@ -37,6 +39,9 @@ class StudioDesktopShellApp extends StatefulWidget {
     this.prefabRegistry,
     this.storage,
     this.storageLabel,
+    this.mediaSources = const {},
+    this.filmstripCache,
+    this.waveformCache,
   });
 
   final StudioPlatformUxKind? kindOverride;
@@ -50,6 +55,9 @@ class StudioDesktopShellApp extends StatefulWidget {
   final PrefabRegistry? prefabRegistry;
   final CreationDraftsStorage? storage;
   final String? storageLabel;
+  final Map<String, MediaCacheSource> mediaSources;
+  final FilmstripCachePort? filmstripCache;
+  final WaveformPeakCachePort? waveformCache;
 
   @override
   State<StudioDesktopShellApp> createState() => StudioDesktopShellAppState();
@@ -269,6 +277,9 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
                   onBackToHub: openHub,
                   onOpenSettings: openSettings,
                   widthOverride: width,
+                  mediaSources: widget.mediaSources,
+                  filmstripCache: widget.filmstripCache,
+                  waveformCache: widget.waveformCache,
                   prefabLoader: prefabLoader,
                   prefabRegistry: prefabRegistry,
                 )

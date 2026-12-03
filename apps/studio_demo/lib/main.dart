@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:studio_media_cache/studio_media_cache_io.dart';
+
 import 'skill_import_host.dart';
 import 'creation_drafts_file_storage.dart';
 
@@ -31,6 +33,12 @@ void main(List<String> args) {
     bool.fromEnvironment('STUDIO_SIGNED_IMPORT_PREVIEW')
         ? SkillImportHost(workspace: workspace)
         : StudioDesktopShellApp(
+            filmstripCache: FfmpegFilmstripExtractor(
+              cacheDirectory: '$root/media-cache/frames',
+            ),
+            waveformCache: FfmpegWaveformPeakExtractor(
+              cacheDirectory: '$root/media-cache/peaks',
+            ),
             storage: FileCreationDraftsStorage(
               '${Platform.environment['STUDIO_DRAFTS_DIR'] ?? Platform.environment['XDG_DATA_HOME'] ?? '${Platform.environment['HOME'] ?? root}/.local/share'}/studio/drafts.json',
             ),

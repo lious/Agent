@@ -58,6 +58,9 @@
     },
     "studio_prefab_assets": {
       "path": "../studio_prefab_assets"
+    },
+    "studio_media_cache": {
+      "path": "../studio_media_cache"
     }
   },
   "dev_dependencies": {

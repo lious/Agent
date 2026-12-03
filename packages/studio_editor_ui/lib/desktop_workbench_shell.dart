@@ -2,6 +2,8 @@
 /// desktop splitters, and a timeline. Web-safe, no dart:io.
 library;
 
+import 'package:studio_media_cache/studio_media_cache.dart';
+
 import 'pro_timeline_editor.dart';
 import 'default_workbench_live_preview.dart';
 import 'mounted_cast_panel.dart';
@@ -31,6 +33,9 @@ class DesktopWorkbenchShell extends StatelessWidget {
     this.prefabLoader,
     this.prefabRegistry,
     this.audioPeaks = const {},
+    this.mediaSources = const {},
+    this.filmstripCache,
+    this.waveformCache,
   });
 
   final DesktopWorkbenchSession session;
@@ -43,6 +48,9 @@ class DesktopWorkbenchShell extends StatelessWidget {
   final PrefabAssetLoader? prefabLoader;
   final PrefabRegistry? prefabRegistry;
   final Map<String, AudioWaveformPeaks> audioPeaks;
+  final Map<String, MediaCacheSource> mediaSources;
+  final FilmstripCachePort? filmstripCache;
+  final WaveformPeakCachePort? waveformCache;
 
   @override
   Widget build(BuildContext context) {
@@ -79,6 +87,9 @@ class DesktopWorkbenchShell extends StatelessWidget {
                     _TimelineDock(
                       session: session,
                       audioPeaks: audioPeaks,
+                      mediaSources: mediaSources,
+                      filmstripCache: filmstripCache,
+                      waveformCache: waveformCache,
                       profile: profile,
                       layout: layout,
                       height:
@@ -577,6 +588,9 @@ class _TimelineDock extends StatelessWidget {
   const _TimelineDock({
     required this.session,
     this.audioPeaks = const {},
+    this.mediaSources = const {},
+    this.filmstripCache,
+    this.waveformCache,
     required this.profile,
     required this.layout,
     required this.height,
@@ -584,6 +598,9 @@ class _TimelineDock extends StatelessWidget {
 
   final DesktopWorkbenchSession session;
   final Map<String, AudioWaveformPeaks> audioPeaks;
+  final Map<String, MediaCacheSource> mediaSources;
+  final FilmstripCachePort? filmstripCache;
+  final WaveformPeakCachePort? waveformCache;
   final StudioPlatformUxProfile profile;
   final WorkbenchLayoutWidth layout;
   final double height;
@@ -622,7 +639,13 @@ class _TimelineDock extends StatelessWidget {
           ),
         SizedBox(
           height: height.clamp(120, 480),
-          child: ProTimelineEditor(session: session, audioPeaks: audioPeaks),
+          child: ProTimelineEditor(
+            session: session,
+            audioPeaks: audioPeaks,
+            mediaSources: mediaSources,
+            filmstripCache: filmstripCache,
+            waveformCache: waveformCache,
+          ),
         ),
       ],
     );

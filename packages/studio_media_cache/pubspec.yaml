@@ -1,0 +1,10 @@
+name: studio_media_cache
+publish_to: none
+version: 0.1.0
+environment:
+  sdk: ^3.14.0
+resolution: workspace
+dependencies:
+  crypto: ^3.0.6
+dev_dependencies:
+  test: ^1.25.0

@@ -56,7 +56,10 @@
     "file_selector_platform_interface": "2.7.0",
     "cross_file": "0.3.5+5",
     "http": "1.6.0",
-    "material_ui": "1.11.1"
+    "material_ui": "1.11.1",
+    "studio_media_cache": {
+      "path": "../../packages/studio_media_cache"
+    }
   },
   "dev_dependencies": {
     "flutter_test": {
