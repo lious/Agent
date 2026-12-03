@@ -1,0 +1,18 @@
+/// Phase 5F project interchange, batch render queue, smart pre-render
+/// cache, and cross-platform keymap presets.
+///
+/// Web-safe: this library does not import the dart IO library. It is a code-layer
+/// package and does not claim P-025, P-026, P-027, P-029, or Increment
+/// 5.11 / 5.12 complete. It does not enable paid cloud rendering.
+library;
+
+export 'src/formats/edl_codec.dart';
+export 'src/formats/fcpxml_codec.dart';
+export 'src/formats/otio_codec.dart';
+export 'src/keymap/keymap.dart';
+export 'src/model/time.dart';
+export 'src/model/timeline.dart';
+export 'src/model/warning.dart';
+export 'src/render/export_preset.dart';
+export 'src/render/render_queue.dart';
+export 'src/render/smart_render_cache.dart';

@@ -1,0 +1,15 @@
+{
+  "name": "studio_interchange",
+  "version": "0.1.0",
+  "publish_to": "none",
+  "description": "Phase 5F project interchange (OTIO / FCPXML 1.11 / CMX3600 EDL), render queue, smart pre-render cache, and keymap presets. This is a code-layer package, not a P-025 / P-026 / P-027 / P-029 or Increment 5.11 / 5.12 qualification.",
+  "environment": {
+    "sdk": "^3.14.0"
+  },
+  "resolution": "workspace",
+  "dependencies": {},
+  "dev_dependencies": {
+    "test": "^1.26.3",
+    "lints": "^6.0.0"
+  }
+}
