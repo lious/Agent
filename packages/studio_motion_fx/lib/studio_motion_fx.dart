@@ -10,3 +10,7 @@ export 'src/adjustments.dart';
 export 'src/platform_safe_zone.dart';
 export 'src/auto_reframe.dart';
 export 'src/local_vision_tracker.dart';
+export 'src/matting/background_replacement.dart';
+export 'src/matting/portrait_matte_request.dart';
+export 'src/matting/portrait_matte_result.dart';
+export 'src/matting/local_portrait_matter.dart';
