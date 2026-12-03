@@ -604,90 +604,140 @@ Future<void> showProfessionalQueue(
   ProfessionalWorkbenchController c,
 ) => showDialog<void>(
   context: context,
-  builder: (context) => StatefulBuilder(
-    builder: (context, update) {
-      return AlertDialog(
-        title: const Text('渲染队列'),
-        content: SizedBox(
-          width: 650,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  '本地 FFmpeg / Web 编码执行器尚未注入。队列仅管理真实状态，不伪造编码完成或智能缓存命中。ProRes 等需另核授权/可用性。',
-                ),
-                Wrap(
-                  children: [
-                    for (final preset in [
-                      exchange.ExportPreset.h264,
-                      exchange.ExportPreset.prores,
-                      exchange.ExportPreset.webm,
-                      exchange.ExportPreset.audioOnly,
-                    ])
-                      TextButton(
-                        onPressed: () => update(() {
-                          c.enqueue(preset);
-                        }),
-                        child: Text('入队 ${preset.id}'),
-                      ),
-                  ],
-                ),
-                for (final job in c.queue.jobs)
-                  Card(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          '${job.outputName} · ${job.status.name} · ${c.jobCache[job.id]?.isFullHit == true ? '缓存命中' : '缓存未命中（未生成渲染载荷）'}',
+  builder: (context) => AnimatedBuilder(
+    animation: c.session,
+    builder: (context, _) => StatefulBuilder(
+      builder: (context, update) {
+        final resultNote = c.jobResults.values.isEmpty
+            ? ''
+            : c.jobResults.entries
+                  .map(
+                    (e) =>
+                        '${e.key}: ${e.value.cacheHit ? "缓存命中" : "新编码"} → ${e.value.outputPath}',
+                  )
+                  .join('\n');
+        return AlertDialog(
+          title: const Text('渲染队列'),
+          content: SizedBox(
+            width: 650,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    c.renderExecutor.capabilityNote,
+                    key: const Key('pro-queue-capability'),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    children: [
+                      for (final preset in [
+                        exchange.ExportPreset.h264,
+                        exchange.ExportPreset.prores,
+                        exchange.ExportPreset.webm,
+                        exchange.ExportPreset.audioOnly,
+                      ])
+                        TextButton(
+                          key: Key('pro-queue-enqueue-${preset.id.name}'),
+                          onPressed: () => update(() {
+                            c.enqueue(preset);
+                          }),
+                          child: Text('入队 ${preset.id.name}'),
                         ),
-                        Wrap(
-                          children: [
-                            for (final action in ['开始', '暂停', '恢复', '取消', '重试'])
+                      TextButton(
+                        key: const Key('pro-queue-run'),
+                        onPressed: () async {
+                          await c.runQueuedJob(null);
+                          update(() {});
+                        },
+                        child: const Text('执行队列'),
+                      ),
+                    ],
+                  ),
+                  for (final job in c.queue.jobs)
+                    Card(
+                      key: Key('pro-queue-job-${job.id}'),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            '${job.outputName} · ${job.status.name} · 进度 ${(job.progress * 100).round()}%'
+                            ' · ${c.jobResults[job.id]?.cacheHit == true || c.jobCache[job.id]?.isFullHit == true ? '缓存命中' : '需真实编码'}',
+                          ),
+                          if (c.jobResults[job.id] != null)
+                            Text(
+                              '输出：${c.jobResults[job.id]!.outputPath}',
+                              key: Key('pro-queue-output-${job.id}'),
+                            ),
+                          if (job.errorMessage != null)
+                            Text('错误：${job.errorMessage}'),
+                          Wrap(
+                            children: [
+                              TextButton(
+                                onPressed: () async {
+                                  await c.runQueuedJob(job.id);
+                                  update(() {});
+                                },
+                                child: const Text('开始'),
+                              ),
                               TextButton(
                                 onPressed: () => update(() {
                                   try {
-                                    switch (action) {
-                                      case '开始':
-                                        final started = c.queue.startNext();
-                                        if (started != null) {
-                                          c.queue.fail(
-                                            started.id,
-                                            '未注入本地 FFmpeg / Web 编码执行器',
-                                          );
-                                        }
-                                      case '暂停':
-                                        c.queue.pause(job.id);
-                                      case '恢复':
-                                        c.queue.resume(job.id);
-                                      case '取消':
-                                        c.queue.cancel(job.id);
-                                      case '重试':
-                                        c.queue.retry(job.id);
-                                    }
+                                    c.queue.pause(job.id);
                                   } catch (e) {
                                     c.status('队列约束：$e');
                                   }
                                 }),
-                                child: Text(action),
+                                child: const Text('暂停'),
                               ),
-                          ],
-                        ),
-                      ],
+                              TextButton(
+                                onPressed: () => update(() {
+                                  try {
+                                    c.queue.resume(job.id);
+                                  } catch (e) {
+                                    c.status('队列约束：$e');
+                                  }
+                                }),
+                                child: const Text('恢复'),
+                              ),
+                              TextButton(
+                                onPressed: () async {
+                                  await c.cancelRender(job.id);
+                                  update(() {});
+                                },
+                                child: const Text('取消'),
+                              ),
+                              TextButton(
+                                onPressed: () => update(() {
+                                  try {
+                                    c.queue.retry(job.id);
+                                  } catch (e) {
+                                    c.status('队列约束：$e');
+                                  }
+                                }),
+                                child: const Text('重试'),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-              ],
+                  if (resultNote.isNotEmpty)
+                    Text(resultNote, key: const Key('pro-queue-results')),
+                ],
+              ),
             ),
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('关闭'),
-          ),
-        ],
-      );
-    },
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('关闭'),
+            ),
+          ],
+        );
+      },
+    ),
   ),
 );
 

@@ -16,6 +16,7 @@ import 'package:studio_editor_ui/preview_3d_panel.dart';
 import 'package:studio_editor_ui/hw_codec_diagnostics_panel.dart';
 import 'package:studio_editor_ui/qa_erase_workbench_panel.dart';
 import 'package:studio_editor_ui/studio_desktop_shell_app.dart';
+import 'package:studio_interchange/studio_interchange.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -43,6 +44,7 @@ void main() => runApp(
       getItem: (key) => web.window.localStorage.getItem(key),
       setItem: (key, value) => web.window.localStorage.setItem(key, value),
     ),
+    renderExecutor: const UnavailableRenderExecutor(),
   ),
 );
 
@@ -238,7 +240,11 @@ class _WebStudioState extends State<WebStudioApp> {
         store.close();
         return;
       }
-      final commands = BrowserProjectCommandPort(store, project.projectId, project);
+      final commands = BrowserProjectCommandPort(
+        store,
+        project.projectId,
+        project,
+      );
       final writeback = EditorAiWritebackController(port: commands);
       if (!mounted) {
         writeback.dispose();
@@ -268,7 +274,9 @@ class _WebStudioState extends State<WebStudioApp> {
         _subscription = subscription;
         _cloud?.removeListener(_onCloud);
         _cloud?.dispose();
-        final cloud = EditorCloudGatewayController(billing: subscription.service);
+        final cloud = EditorCloudGatewayController(
+          billing: subscription.service,
+        );
         cloud.addListener(_onCloud);
         _cloud = cloud;
         _compliance?.removeListener(_onCompliance);
@@ -509,8 +517,7 @@ class _WebStudioState extends State<WebStudioApp> {
               LocaleAccessibilityPanel(controller: _localeA11y!),
             if (_hdrColor != null)
               HdrColorCapabilityPanel(controller: _hdrColor!),
-            if (_preview3d != null)
-              Preview3DPanel(controller: _preview3d!),
+            if (_preview3d != null) Preview3DPanel(controller: _preview3d!),
             if (_hwCodec != null)
               HwCodecDiagnosticsPanel(controller: _hwCodec!),
             if (_qaLoop != null && _eraseSession != null)

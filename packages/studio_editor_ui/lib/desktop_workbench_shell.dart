@@ -2,6 +2,8 @@
 /// desktop splitters, and a timeline. Web-safe, no dart:io.
 library;
 
+import 'package:studio_interchange/studio_interchange.dart' as exchange;
+
 import 'professional_workbench_controller.dart';
 
 import 'package:studio_media_cache/studio_media_cache.dart';
@@ -39,6 +41,9 @@ class DesktopWorkbenchShell extends StatelessWidget {
     this.mediaSources = const {},
     this.filmstripCache,
     this.professionalPcmLoader,
+    this.renderExecutor,
+    this.renderOutputDirectory,
+    this.renderPayloadExists,
     this.waveformCache,
     this.mediaBin,
     this.mediaToolbar,
@@ -57,6 +62,9 @@ class DesktopWorkbenchShell extends StatelessWidget {
   final Map<String, MediaCacheSource> mediaSources;
   final FilmstripCachePort? filmstripCache;
   final ProfessionalPcmLoader? professionalPcmLoader;
+  final exchange.RenderJobExecutor? renderExecutor;
+  final String? renderOutputDirectory;
+  final exchange.RenderPayloadExists? renderPayloadExists;
   final WaveformPeakCachePort? waveformCache;
   final Widget? mediaBin, mediaToolbar;
 
@@ -64,6 +72,11 @@ class DesktopWorkbenchShell extends StatelessWidget {
   Widget build(BuildContext context) {
     session.professional.filmstripCache = filmstripCache;
     session.professional.pcmLoader = professionalPcmLoader;
+    if (renderExecutor != null) {
+      session.professional.renderExecutor = renderExecutor!;
+    }
+    session.professional.renderOutputDirectory = renderOutputDirectory;
+    session.professional.renderPayloadExists = renderPayloadExists;
     return ListenableBuilder(
       listenable: Listenable.merge([session, drafts]),
       builder: (context, _) {

@@ -2,6 +2,8 @@
 /// This does not rewrite FoundationApp or WebStudioApp constructors.
 library;
 
+import 'package:studio_interchange/studio_interchange.dart' as exchange;
+
 import 'professional_workbench_controller.dart';
 import 'professional_keymaps.dart';
 import 'professional_workbench_panels.dart';
@@ -47,6 +49,9 @@ class StudioDesktopShellApp extends StatefulWidget {
     this.mediaSources = const {},
     this.filmstripCache,
     this.professionalPcmLoader,
+    this.renderExecutor,
+    this.renderOutputDirectory,
+    this.renderPayloadExists,
     this.waveformCache,
     this.mediaProbe,
     this.proxyGenerator,
@@ -67,6 +72,9 @@ class StudioDesktopShellApp extends StatefulWidget {
   final Map<String, MediaCacheSource> mediaSources;
   final FilmstripCachePort? filmstripCache;
   final ProfessionalPcmLoader? professionalPcmLoader;
+  final exchange.RenderJobExecutor? renderExecutor;
+  final String? renderOutputDirectory;
+  final exchange.RenderPayloadExists? renderPayloadExists;
   final WaveformPeakCachePort? waveformCache;
   final MediaProbe? mediaProbe;
   final ProxyGeneratorPort? proxyGenerator;
@@ -339,6 +347,9 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
                   mediaToolbar: toolbar,
                   filmstripCache: widget.filmstripCache,
                   professionalPcmLoader: widget.professionalPcmLoader,
+                  renderExecutor: widget.renderExecutor,
+                  renderOutputDirectory: widget.renderOutputDirectory,
+                  renderPayloadExists: widget.renderPayloadExists,
                   waveformCache: widget.waveformCache,
                   prefabLoader: prefabLoader,
                   prefabRegistry: prefabRegistry,

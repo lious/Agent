@@ -26,6 +26,9 @@
     },
     "studio_assets": {
       "path": "../../packages/studio_assets"
+    },
+    "studio_interchange": {
+      "path": "../../packages/studio_interchange"
     }
   },
   "dev_dependencies": {

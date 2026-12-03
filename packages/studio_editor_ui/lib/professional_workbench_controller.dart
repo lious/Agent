@@ -52,6 +52,12 @@ final class ProfessionalWorkbenchController {
   final queue = exchange.RenderQueueManager();
   final cache = exchange.SmartRenderCache();
   final Map<String, exchange.CacheLookup> jobCache = {};
+  final Map<String, exchange.RenderExecutionResult> jobResults = {};
+  final Set<String> _cancelRequested = {};
+  exchange.RenderJobExecutor renderExecutor =
+      const exchange.UnavailableRenderExecutor();
+  exchange.RenderPayloadExists? renderPayloadExists;
+  String? renderOutputDirectory;
   void clearInputs() {
     pixels.clear();
     pcm.clear();
@@ -619,31 +625,231 @@ final class ProfessionalWorkbenchController {
     );
   }
 
+  String fingerprintFor(exchange.ExportPreset preset) {
+    final sources = <String, String>{
+      for (final entry in session.mediaSources.entries)
+        entry.key: entry.value.sourceHash,
+    };
+    return exchange.CacheFingerprint.compute(
+      sourceContentHash: jsonEncode(sources),
+      parameters: {
+        'project': jsonEncode(session.toProjectJson()),
+        'clips': jsonEncode([
+          for (final c in session.clips)
+            {
+              'id': c.id,
+              'trackId': c.trackId,
+              'startUs': c.startUs,
+              'durationUs': c.durationUs,
+              'sourceInUs': c.sourceInUs,
+              'rate': c.rate,
+              'assetId': c.assetId,
+            },
+        ]),
+      },
+      preset: preset,
+    );
+  }
+
+  exchange.InterchangeRange get renderRange => exchange.InterchangeRange(
+    start: exchange.InterchangeTime.zero,
+    end: exchange.InterchangeTime.rational(
+      math.max(1, session.timelineDurationUs),
+      1000000,
+    ),
+  );
+
+  List<exchange.RenderInputClip> resolveRenderInputs({
+    required bool audioOnly,
+  }) {
+    final clips = session.clips.toList()
+      ..sort((a, b) => a.startUs.compareTo(b.startUs));
+    final inputs = <exchange.RenderInputClip>[];
+    for (final clip in clips) {
+      if (clip.rate != 1) {
+        continue; // Phase 6 filtergraph; skip dishonest stretch.
+      }
+      final source = sourceFor(clip);
+      if (source == null) {
+        continue;
+      }
+      final isAudio = isAudioTrack(clip.trackId);
+      if (audioOnly && !isAudio) {
+        continue;
+      }
+      if (!audioOnly && isAudio) {
+        continue;
+      }
+      inputs.add(
+        exchange.RenderInputClip(
+          path: source.uri,
+          timelineStartUs: clip.startUs,
+          durationUs: clip.durationUs,
+          sourceInUs: clip.sourceInUs,
+          rate: clip.rate,
+          hasVideo: !isAudio,
+          hasAudio: true,
+        ),
+      );
+    }
+    if (inputs.isEmpty) {
+      // Fall back to any bound media source so a single imported clip still exports.
+      for (final source in session.mediaSources.values) {
+        inputs.add(
+          exchange.RenderInputClip(
+            path: source.uri,
+            timelineStartUs: 0,
+            durationUs: source.durationUs,
+            hasVideo: !audioOnly,
+            hasAudio: true,
+          ),
+        );
+        break;
+      }
+    }
+    return inputs;
+  }
+
   String enqueue(exchange.ExportPreset preset) {
     final id = queue.enqueue(
       timelineId: session.boundDraftId ?? 'workbench',
-      outputName: 'export.${preset.container}',
+      outputName: 'export-${preset.id.name}.${preset.container}',
       preset: preset,
       revision: jsonEncode(session.toProjectJson()),
+      pinnedParameters: {'fingerprint': fingerprintFor(preset)},
     );
     jobCache[id] = cache.query(
-      fingerprint: exchange.CacheFingerprint.compute(
-        sourceContentHash: jsonEncode(
-          session.mediaSources.map(
-            (key, value) => MapEntry(key, value.sourceHash),
-          ),
-        ),
-        parameters: {'project': jsonEncode(session.toProjectJson())},
-        preset: preset,
-      ),
-      range: exchange.InterchangeRange(
-        start: exchange.InterchangeTime.zero,
-        end: exchange.InterchangeTime.rational(
-          session.timelineDurationUs,
-          1000000,
-        ),
-      ),
+      fingerprint: fingerprintFor(preset),
+      range: renderRange,
     );
     return id;
+  }
+
+  Future<void> runQueuedJob(String? preferredId) async {
+    final started = preferredId == null
+        ? queue.startNext()
+        : () {
+            final current = queue.job(preferredId);
+            if (current == null) return null;
+            if (current.status == exchange.RenderJobStatus.queued) {
+              return queue.startNext();
+            }
+            return null;
+          }();
+    if (started == null) {
+      status('没有可执行的排队任务，或已有任务在运行');
+      return;
+    }
+    await _executeStarted(started);
+  }
+
+  Future<void> _executeStarted(exchange.RenderJob started) async {
+    _cancelRequested.remove(started.id);
+    final fingerprint =
+        started.pinnedParameters['fingerprint'] ??
+        fingerprintFor(started.preset);
+    final lookup = cache.query(fingerprint: fingerprint, range: renderRange);
+    jobCache[started.id] = lookup;
+    if (lookup.isFullHit && lookup.hits.isNotEmpty) {
+      final ref = lookup.hits.first.payloadRef;
+      if (ref != null) {
+        final exists = renderPayloadExists == null
+            ? false
+            : await renderPayloadExists!(ref);
+        if (exists) {
+          queue.updateProgress(started.id, 1);
+          queue.complete(started.id);
+          jobResults[started.id] = exchange.RenderExecutionResult(
+            outputPath: ref,
+            cacheHit: true,
+            durationUs: session.timelineDurationUs,
+            encoderNote: 'SmartRenderCache hit',
+          );
+          status('缓存命中，跳过重编码：$ref');
+          return;
+        }
+      }
+    }
+    if (!renderExecutor.supportsLocalEncode) {
+      queue.fail(started.id, renderExecutor.capabilityNote);
+      status(renderExecutor.capabilityNote);
+      return;
+    }
+    final root = renderOutputDirectory;
+    if (root == null || root.isEmpty) {
+      queue.fail(started.id, '未配置本地渲染输出目录');
+      status('未配置本地渲染输出目录');
+      return;
+    }
+    final inputs = resolveRenderInputs(audioOnly: started.preset.isAudioOnly);
+    if (inputs.isEmpty) {
+      queue.fail(started.id, '没有可导出的真实媒体输入；请先导入并绑定素材，未伪造空白片');
+      status('没有可导出的真实媒体输入');
+      return;
+    }
+    final outputPath = '$root/${started.id}-${started.outputName}';
+    try {
+      final result = await renderExecutor.execute(
+        exchange.RenderExecutionRequest(
+          jobId: started.id,
+          preset: started.preset,
+          outputPath: outputPath,
+          inputs: inputs,
+          fingerprint: fingerprint,
+          range: renderRange,
+          onProgress: (value) {
+            try {
+              queue.updateProgress(started.id, value);
+            } catch (_) {}
+          },
+          isCancelled: () =>
+              _cancelRequested.contains(started.id) ||
+              queue.job(started.id)?.status ==
+                  exchange.RenderJobStatus.cancelled,
+        ),
+      );
+      if (_cancelRequested.contains(started.id) ||
+          queue.job(started.id)?.status == exchange.RenderJobStatus.cancelled) {
+        return;
+      }
+      cache.put(
+        fingerprint: fingerprint,
+        range: renderRange,
+        payloadRef: result.outputPath,
+      );
+      jobCache[started.id] = cache.query(
+        fingerprint: fingerprint,
+        range: renderRange,
+      );
+      jobResults[started.id] = result;
+      queue.complete(started.id);
+      status(
+        '真实编码完成：${result.outputPath}（${result.bytes} bytes，${result.encoderNote ?? ""}）',
+      );
+    } catch (e) {
+      if (e.toString().contains('RENDER_CANCELLED') ||
+          queue.job(started.id)?.status == exchange.RenderJobStatus.cancelled) {
+        status('已取消渲染 ${started.id}');
+        return;
+      }
+      try {
+        queue.fail(started.id, '$e');
+      } catch (_) {}
+      status('渲染失败：$e');
+    }
+  }
+
+  Future<void> cancelRender(String id) async {
+    _cancelRequested.add(id);
+    await renderExecutor.cancel(id);
+    final job = queue.job(id);
+    if (job != null &&
+        job.status != exchange.RenderJobStatus.completed &&
+        job.status != exchange.RenderJobStatus.cancelled) {
+      try {
+        queue.cancel(id);
+      } catch (_) {}
+    }
+    status('已请求取消 $id');
   }
 }

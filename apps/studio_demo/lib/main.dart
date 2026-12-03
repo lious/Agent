@@ -44,6 +44,14 @@ void main(List<String> args) {
             waveformCache: FfmpegWaveformPeakExtractor(
               cacheDirectory: '$root/media-cache/peaks',
             ),
+            renderExecutor: FfmpegRenderExecutor(
+              outputDirectory: '$root/media-cache/renders',
+            ),
+            renderOutputDirectory: '$root/media-cache/renders',
+            renderPayloadExists: (path) async {
+              final file = File(path);
+              return await file.exists() && await file.length() > 0;
+            },
             storage: FileCreationDraftsStorage(
               '${Platform.environment['STUDIO_DRAFTS_DIR'] ?? Platform.environment['XDG_DATA_HOME'] ?? '${Platform.environment['HOME'] ?? root}/.local/share'}/studio/drafts.json',
             ),

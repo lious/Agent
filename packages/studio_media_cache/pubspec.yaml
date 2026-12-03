@@ -6,5 +6,7 @@ environment:
 resolution: workspace
 dependencies:
   crypto: ^3.0.6
+  studio_interchange:
+    path: ../studio_interchange
 dev_dependencies:
   test: ^1.25.0

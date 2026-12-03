@@ -7,6 +7,8 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 
+import 'package:studio_interchange/studio_interchange.dart';
+
 import 'studio_media_cache.dart';
 
 Future<void> _verify(MediaCacheSource source) async {
@@ -289,4 +291,287 @@ final class FfmpegProxyGenerator implements ProxyGeneratorPort {
       await stage.delete(recursive: true);
     }
   }
+}
+
+/// Real local FFmpeg encoder for [RenderQueueManager] jobs.
+/// Desktop-only. Never import this library from Web.
+final class FfmpegRenderExecutor implements RenderJobExecutor {
+  FfmpegRenderExecutor({
+    required this.outputDirectory,
+    this.ffmpeg = 'ffmpeg',
+    this.ffprobe = 'ffprobe',
+    this.payloadExists,
+  });
+
+  final String outputDirectory;
+  final String ffmpeg;
+  final String ffprobe;
+  final RenderPayloadExists? payloadExists;
+  final Map<String, Process> _running = {};
+
+  @override
+  String get capabilityNote =>
+      '桌面本地 FFmpeg 真实编码（H.264/ProRes/WebM/纯音频）；取消会 kill 进程；缓存命中需输出文件真实存在且非空。';
+
+  @override
+  bool get supportsLocalEncode => true;
+
+  Future<bool> _existsNonEmpty(String path) async {
+    if (payloadExists != null) return payloadExists!(path);
+    final file = File(path);
+    return await file.exists() && await file.length() > 0;
+  }
+
+  Future<_EncoderChoice> _chooseWebm() async {
+    try {
+      final result = await Process.run(ffmpeg, ['-hide_banner', '-encoders']);
+      final text = '${result.stdout}\n${result.stderr}';
+      final video = text.contains('libvpx-vp9')
+          ? 'libvpx-vp9'
+          : (text.contains('libvpx') ? 'libvpx' : null);
+      final audio = text.contains('libopus') ? 'libopus' : 'opus';
+      if (video == null) {
+        throw const RenderExecutionException(
+          'WEBM_ENCODER_UNAVAILABLE',
+          '本机 FFmpeg 缺少 libvpx / libvpx-vp9',
+        );
+      }
+      return _EncoderChoice(
+        video: video,
+        audio: audio,
+        note: 'webm via $video + $audio',
+      );
+    } on ProcessException {
+      throw const RenderExecutionException('FFMPEG_UNAVAILABLE');
+    }
+  }
+
+  List<String> _codecArgs(ExportPreset preset, _EncoderChoice? webm) {
+    switch (preset.id) {
+      case ExportPresetId.h264:
+        return [
+          '-c:v',
+          'libx264',
+          '-pix_fmt',
+          'yuv420p',
+          '-b:v',
+          '${preset.videoBitrateKbps ?? 12000}k',
+          '-c:a',
+          'aac',
+          '-b:a',
+          '${preset.audioBitrateKbps ?? 320}k',
+          '-movflags',
+          '+faststart',
+        ];
+      case ExportPresetId.prores:
+        return ['-c:v', 'prores_ks', '-profile:v', '3', '-c:a', 'pcm_s24le'];
+      case ExportPresetId.webm:
+        final choice = webm!;
+        return [
+          '-c:v',
+          choice.video,
+          '-b:v',
+          '${preset.videoBitrateKbps ?? 8000}k',
+          '-c:a',
+          choice.audio,
+          '-b:a',
+          '${preset.audioBitrateKbps ?? 160}k',
+        ];
+      case ExportPresetId.audioOnly:
+        return [
+          '-vn',
+          '-c:a',
+          'aac',
+          '-b:a',
+          '${preset.audioBitrateKbps ?? 256}k',
+        ];
+    }
+  }
+
+  Future<void> _validateInputs(List<RenderInputClip> inputs) async {
+    if (inputs.isEmpty) {
+      throw const RenderExecutionException(
+        'RENDER_INPUT_EMPTY',
+        '没有可导出的真实媒体输入；未伪造空白片',
+      );
+    }
+    for (final clip in inputs) {
+      if (clip.durationUs <= 0 || !clip.rate.isFinite || clip.rate <= 0) {
+        throw const RenderExecutionException('RENDER_INPUT_INVALID');
+      }
+      final file = File(clip.path);
+      if (!await file.exists() || await file.length() == 0) {
+        throw RenderExecutionException('RENDER_INPUT_MISSING', clip.path);
+      }
+    }
+  }
+
+  @override
+  Future<RenderExecutionResult> execute(RenderExecutionRequest request) async {
+    await Directory(outputDirectory).create(recursive: true);
+    await _validateInputs(request.inputs);
+    if (await _existsNonEmpty(request.outputPath)) {
+      // Caller may already have decided cache hit; still validate non-empty.
+    }
+    final webm = request.preset.id == ExportPresetId.webm
+        ? await _chooseWebm()
+        : null;
+    final output = File(request.outputPath);
+    await output.parent.create(recursive: true);
+    final stage = File(
+      '${output.parent.path}/${request.jobId}.stage.${request.preset.container}',
+    );
+    if (await stage.exists()) {
+      await stage.delete();
+    }
+
+    for (final clip in request.inputs) {
+      if (clip.rate != 1) {
+        throw const RenderExecutionException(
+          'RENDER_RATE_UNSUPPORTED',
+          '非 1.0 变速导出需完整 filtergraph 编译器（Phase 6）；本增量仅支持 rate=1 真实裁剪拼接',
+        );
+      }
+    }
+    final args = <String>['-y', '-nostdin', '-hide_banner'];
+    File? listFile;
+    if (request.inputs.length == 1) {
+      final clip = request.inputs.single;
+      args.addAll([
+        '-ss',
+        (clip.sourceInUs / 1e6).toStringAsFixed(6),
+        '-t',
+        (clip.durationUs / 1e6).toStringAsFixed(6),
+        '-i',
+        clip.path,
+      ]);
+    } else {
+      // Concat demuxer for ordered clips (deterministic; not a full filtergraph compiler).
+      listFile = File('$outputDirectory/concat-${request.jobId}.txt');
+      final buffer = StringBuffer();
+      for (final clip in request.inputs) {
+        final startSec = (clip.sourceInUs / 1e6).toStringAsFixed(6);
+        final outSec =
+            (clip.sourceInUs / 1e6 + clip.durationUs / 1e6).toStringAsFixed(6);
+        buffer.writeln("file '${clip.path.replaceAll("'", r"'\''")}'");
+        buffer.writeln('inpoint $startSec');
+        buffer.writeln('outpoint $outSec');
+      }
+      await listFile.writeAsString(buffer.toString());
+      args.addAll(['-f', 'concat', '-safe', '0', '-i', listFile.path]);
+    }
+    args.addAll([
+      ..._codecArgs(request.preset, webm),
+      '-progress',
+      'pipe:1',
+      stage.path,
+    ]);
+
+    Process process;
+    try {
+      process = await Process.start(ffmpeg, args);
+    } on ProcessException {
+      throw const RenderExecutionException('FFMPEG_UNAVAILABLE');
+    }
+    _running[request.jobId] = process;
+
+    final stderrBuf = StringBuffer();
+    process.stderr
+        .transform(const Utf8Decoder(allowMalformed: true))
+        .listen(stderrBuf.write);
+
+    final totalUs = request.inputs.fold<int>(0, (sum, c) => sum + c.durationUs);
+    final progressLines = <String>[];
+    try {
+      await for (final line
+          in process.stdout
+              .transform(const Utf8Decoder(allowMalformed: true))
+              .transform(const LineSplitter())) {
+        progressLines.add(line);
+        if (request.isCancelled?.call() == true) {
+          process.kill(ProcessSignal.sigkill);
+          throw const RenderExecutionException('RENDER_CANCELLED');
+        }
+        if (line.startsWith('out_time_us=')) {
+          final us = int.tryParse(line.substring('out_time_us='.length)) ?? 0;
+          if (totalUs > 0) {
+            request.onProgress?.call((us / totalUs).clamp(0.0, 0.99));
+          }
+        } else if (line == 'progress=end') {
+          request.onProgress?.call(1);
+        }
+      }
+      final code = await process.exitCode;
+      if (request.isCancelled?.call() == true) {
+        throw const RenderExecutionException('RENDER_CANCELLED');
+      }
+      if (code != 0) {
+        throw RenderExecutionException(
+          'FFMPEG_ENCODE_FAILED',
+          'exit=$code ${stderrBuf.toString().trim()}',
+        );
+      }
+      if (!await stage.exists() || await stage.length() == 0) {
+        throw const RenderExecutionException(
+          'FFMPEG_OUTPUT_EMPTY',
+          '编码器未写出非空文件',
+        );
+      }
+      if (await output.exists()) await output.delete();
+      await stage.rename(output.path);
+      final probe = await _probeDurationUs(output.path);
+      request.onProgress?.call(1);
+      return RenderExecutionResult(
+        outputPath: output.path,
+        cacheHit: false,
+        durationUs: probe,
+        encoderNote: webm?.note ?? 'ffmpeg ${request.preset.id.name}',
+        bytes: await output.length(),
+      );
+    } finally {
+      _running.remove(request.jobId);
+      final pending = listFile;
+      if (pending != null && await pending.exists()) {
+        try {
+          await pending.delete();
+        } catch (_) {}
+      }
+    }
+  }
+
+  Future<int> _probeDurationUs(String path) async {
+    try {
+      final result = await Process.run(ffprobe, [
+        '-v',
+        'error',
+        '-show_entries',
+        'format=duration',
+        '-of',
+        'default=noprint_wrappers=1:nokey=1',
+        path,
+      ]);
+      if (result.exitCode != 0) return 0;
+      final seconds = double.tryParse('${result.stdout}'.trim()) ?? 0;
+      return (seconds * 1e6).round();
+    } on ProcessException {
+      return 0;
+    }
+  }
+
+  @override
+  Future<void> cancel(String jobId) async {
+    final process = _running.remove(jobId);
+    process?.kill(ProcessSignal.sigkill);
+  }
+}
+
+final class _EncoderChoice {
+  const _EncoderChoice({
+    required this.video,
+    required this.audio,
+    required this.note,
+  });
+  final String video;
+  final String audio;
+  final String note;
 }
