@@ -19,3 +19,4 @@ export 'src/multicam/multicam_sync_planner.dart';
 export 'src/multicam/multicam_angle_switcher.dart';
 export 'src/keyframes/keyframes.dart';
 export 'src/retime/retime.dart';
+export 'src/silence_jump_cut/silence_jump_cut.dart';
