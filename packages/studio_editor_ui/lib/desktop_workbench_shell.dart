@@ -622,6 +622,7 @@ class _MediaPane extends StatelessWidget {
             ),
           ],
         ),
+        ...phase17RelinkWidgets(session.professional),
         Expanded(
           child: WorkbenchPrefabMediaPane(
             loader: loader,

@@ -248,6 +248,26 @@ final class ProfessionalWorkbenchController {
   String? brandKitNote;
   doc.BrandKitProfile? brandProfile;
   doc.BrandComplianceReport? brandReport;
+  // Phase 17 workbench assembly state.
+  String stemTemplateId = 'youtube_creator_mix';
+  bool stemDialogueMuted = false;
+  double stemDialogueGainDb = 0.0;
+  audio.StemMasteringPlan? stemPlan;
+  String? stemNote;
+  String batchHeroId = 'hero_neutral';
+  color.BatchColorSyncReport? batchReport;
+  bool batchApplied = false;
+  String? batchNote;
+  String graphicPresetId = 'chapter_progress_bar';
+  String graphicAspectId = '16:9';
+  int graphicTimeMs = 8000;
+  motion.DataGraphicFrameState? graphicFrame;
+  String? graphicNote;
+  String relinkFilter = 'all';
+  doc.RelinkPlan? relinkPlan;
+  List<doc.AssetTagEntry> relinkHits = const [];
+  doc.AssetBundleManifest? relinkManifest;
+  String? relinkNote;
   void clearInputs() {
     pixels.clear();
     pcm.clear();
@@ -4478,5 +4498,344 @@ drm
     };
     session.commitProfessional(d, message: '已运行品牌套件合规审计');
     status(brandKitNote!);
+  }
+
+
+  void setStemTemplate(String id) {
+    stemTemplateId = audio.StemMixTemplate.fromId(id).id;
+    planStemMastering();
+  }
+
+  void setStemDialogueMuted(bool muted) {
+    stemDialogueMuted = muted;
+    if (stemPlan != null) {
+      planStemMastering();
+    } else {
+      status(muted ? '已静音对白分轨' : '已恢复对白分轨');
+    }
+  }
+
+  void setStemDialogueGain(double gainDb) {
+    stemDialogueGainDb = gainDb;
+    if (stemPlan != null) {
+      planStemMastering();
+    } else {
+      status('已设置对白增益 ${gainDb.toStringAsFixed(1)} dB');
+    }
+  }
+
+  List<audio.StemTrackInput> _phase17StemTracks() => [
+    audio.StemTrackInput(
+      id: 'dialogue',
+      inputIndex: 0,
+      role: audio.AudioStemRole.dialogue,
+      gainOffsetDb: stemDialogueGainDb,
+      muted: stemDialogueMuted,
+      nominalPeakDb: -2.0,
+    ),
+    audio.StemTrackInput(
+      id: 'music',
+      inputIndex: 1,
+      role: audio.AudioStemRole.music,
+      nominalPeakDb: -10.0,
+    ),
+    audio.StemTrackInput(
+      id: 'sfx',
+      inputIndex: 2,
+      role: audio.AudioStemRole.sfx,
+      nominalPeakDb: -8.0,
+    ),
+  ];
+
+  void planStemMastering() {
+    final template = audio.StemMixTemplate.fromId(stemTemplateId);
+    stemTemplateId = template.id;
+    stemPlan = const audio.StemMasteringPlanner().plan(
+      template: template,
+      tracks: _phase17StemTracks(),
+    );
+    final plan = stemPlan!;
+    stemNote =
+        '分轨母带：template=${plan.template.id} · ${plan.template.nameZh} · '
+        'mutedDialogue=$stemDialogueMuted · gain=${stemDialogueGainDb.toStringAsFixed(1)} · '
+        'audit=${plan.audit.status.id} · risk=${plan.audit.clippingRisk.id} · '
+        'ceiling=${plan.audit.masterTruePeakCeilingDbTp.toStringAsFixed(1)} · '
+        'meEmpty=${plan.musicAndEffects.isEmpty}';
+    final d = Map<String, dynamic>.from(data);
+    d['stemMastering'] = {
+      'template': stemTemplateId,
+      'mutedDialogue': stemDialogueMuted,
+      'gain': stemDialogueGainDb,
+      'audit': plan.audit.status.id,
+    };
+    session.commitProfessional(d, message: '已规划多轨分轨母带与 M&E 总线');
+    status(stemNote!);
+  }
+
+  void setBatchHero(String id) {
+    batchHeroId = id;
+    batchApplied = false;
+    planBatchColorSync();
+  }
+
+  color.ShotExposureWhiteBalanceStats _phase17Shot(String id) {
+    final buffer = switch (id) {
+      'hero_warm' || 'shot_warm' => color.ScopeRgbBuffer.solid(
+        width: 6,
+        height: 4,
+        r: 0.62,
+        g: 0.42,
+        b: 0.22,
+      ),
+      'shot_plus1ev' => color.ScopeRgbBuffer.solid(
+        width: 4,
+        height: 4,
+        r: 0.36,
+        g: 0.36,
+        b: 0.36,
+      ),
+      _ => color.ScopeRgbBuffer.solid(
+        width: 8,
+        height: 4,
+        r: 0.18,
+        g: 0.18,
+        b: 0.18,
+      ),
+    };
+    return color.ShotExposureWhiteBalanceStats.fromRgbBuffer(id, buffer);
+  }
+
+  void planBatchColorSync() {
+    const heroChoices = {'hero_neutral', 'hero_warm'};
+    if (!heroChoices.contains(batchHeroId)) {
+      batchHeroId = 'hero_neutral';
+    }
+    final hero = _phase17Shot(batchHeroId);
+    final targets = [
+      for (final id in ['hero_neutral', 'shot_warm', 'shot_plus1ev'])
+        if (id != batchHeroId) _phase17Shot(id),
+    ];
+    batchReport = color.BatchColorSyncPlanner().plan(
+      heroShot: hero,
+      targetShots: targets,
+    );
+    batchApplied = false;
+    final report = batchReport!;
+    batchNote =
+        '批量调色同步：hero=${report.heroShotId} · shots=${report.totalShots} · '
+        'confidence=${report.averageConfidence.toStringAsFixed(2)} · '
+        'deltaBefore=${report.meanColorDeltaBefore.toStringAsFixed(3)} · '
+        'deltaAfter=${report.meanColorDeltaAfter.toStringAsFixed(3)} · '
+        'convergence=${report.convergenceRatio.toStringAsFixed(3)}';
+    final d = Map<String, dynamic>.from(data);
+    d['batchColorSync'] = {
+      'hero': batchHeroId,
+      'shots': report.totalShots,
+      'convergence': report.convergenceRatio,
+    };
+    session.commitProfessional(d, message: '已规划跨镜头曝光与白平衡同步');
+    status(batchNote!);
+  }
+
+  void applyBatchColorPreview() {
+    if (batchReport == null) {
+      planBatchColorSync();
+    }
+    batchApplied = true;
+    final report = batchReport!;
+    batchNote =
+        '已预览套用批量校正：hero=${report.heroShotId} · applied=${report.totalShots} · '
+        'meanEV=${[
+          if (report.corrections.isEmpty)
+            0.0
+          else
+            report.corrections
+                    .map((item) => item.exposureDeltaEv)
+                    .reduce((a, b) => a + b) /
+                report.corrections.length,
+        ].first.toStringAsFixed(2)} · '
+        'convergence=${report.convergenceRatio.toStringAsFixed(3)}';
+    final d = Map<String, dynamic>.from(data);
+    d['batchColorSync'] = {
+      'hero': batchHeroId,
+      'applied': true,
+      'shots': report.totalShots,
+    };
+    session.commitProfessional(d, message: '已生成批量调色套用预览（未烘焙像素）');
+    status(batchNote!);
+  }
+
+  void setGraphicPreset(String id) {
+    graphicPresetId = motion.DataGraphicWidgetSpec.byId(id).id;
+    evaluateDataGraphic();
+  }
+
+  void setGraphicAspect(String id) {
+    graphicAspectId = motion.DataGraphicAspectRatio.parse(id).id;
+    if (graphicFrame != null) {
+      evaluateDataGraphic();
+    } else {
+      status('已选择画幅 $graphicAspectId');
+    }
+  }
+
+  void setGraphicTime(int timeMs) {
+    graphicTimeMs = timeMs;
+    if (graphicFrame != null) {
+      evaluateDataGraphic();
+    } else {
+      status('已选择时间 $graphicTimeMs ms');
+    }
+  }
+
+  void evaluateDataGraphic() {
+    final spec = motion.DataGraphicWidgetSpec.byId(graphicPresetId);
+    graphicPresetId = spec.id;
+    final aspect = motion.DataGraphicAspectRatio.parse(graphicAspectId);
+    graphicAspectId = aspect.id;
+    graphicFrame = const motion.DataGraphicEvaluator().evaluate(
+      spec: spec,
+      timeMs: graphicTimeMs,
+      aspectRatio: aspect,
+    );
+    final frame = graphicFrame!;
+    graphicNote =
+        '数据图形：preset=${spec.id} · ${spec.nameZh} · t=${frame.timeMs} · '
+        'aspect=${frame.aspectRatio.id} · active=${frame.isActive} · '
+        'progress=${frame.normalizedProgress.toStringAsFixed(3)} · '
+        'opacity=${frame.opacity.toStringAsFixed(2)} · '
+        'canvas=${frame.canvasWidthPx}x${frame.canvasHeightPx}';
+    final d = Map<String, dynamic>.from(data);
+    d['dataGraphics'] = {
+      'preset': graphicPresetId,
+      'aspect': graphicAspectId,
+      'timeMs': graphicTimeMs,
+      'active': frame.isActive,
+    };
+    session.commitProfessional(d, message: '已求值数据驱动动态图形');
+    status(graphicNote!);
+  }
+
+  static const _phase17HashA =
+      'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+  static const _phase17HashC =
+      'sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc';
+
+  List<doc.ProjectMediaDependency> _phase17Dependencies() => [
+    doc.ProjectMediaDependency(
+      assetId: 'clip-a',
+      logicalPath: '/proj/clip-a.mov',
+      contentHash: _phase17HashA,
+      mediaType: doc.MediaType.video,
+      durationMs: 10000,
+    ),
+    doc.ProjectMediaDependency(
+      assetId: 'clip-b',
+      logicalPath: '/proj/interview.mov',
+      mediaType: doc.MediaType.video,
+      durationMs: 10000,
+      onlineState: doc.MediaOnlineState.offline,
+    ),
+    doc.ProjectMediaDependency(
+      assetId: 'clip-c',
+      logicalPath: '/proj/missing.mov',
+      contentHash: _phase17HashC,
+      mediaType: doc.MediaType.video,
+      durationMs: 8000,
+      onlineState: doc.MediaOnlineState.missing,
+    ),
+  ];
+
+  List<doc.MediaRelinkCandidate> _phase17Candidates() => [
+    doc.MediaRelinkCandidate(
+      uri: '/disk/clip-a.mov',
+      contentHash: _phase17HashA,
+      mediaType: doc.MediaType.video,
+      durationMs: 10000,
+    ),
+    doc.MediaRelinkCandidate(
+      uri: '/disk/interview.mov',
+      mediaType: doc.MediaType.video,
+      durationMs: 10000,
+    ),
+    doc.MediaRelinkCandidate(
+      uri: '/other/interview.mov',
+      mediaType: doc.MediaType.video,
+      durationMs: 10000,
+    ),
+  ];
+
+  doc.AssetTagCatalog _phase17Catalog() => doc.AssetTagCatalog(
+    id: 'workbench',
+    entries: [
+      doc.AssetTagEntry(
+        assetId: 'clip-a',
+        tags: const ['interview'],
+        rating: 5,
+        colorLabel: doc.AssetColorLabel.blue,
+        collections: const ['a-roll'],
+      ),
+      doc.AssetTagEntry(
+        assetId: 'clip-b',
+        tags: const ['broll'],
+        rating: 3,
+        collections: const ['b-roll'],
+      ),
+      doc.AssetTagEntry(assetId: 'clip-c'),
+    ],
+  );
+
+  void setRelinkFilter(String id) {
+    relinkFilter = id;
+    if (relinkPlan != null) {
+      _publishRelinkQuery();
+    } else {
+      status(id == 'interview' ? '已筛选 interview 标签' : '已显示全部素材标签');
+    }
+  }
+
+  void planMediaRelink() {
+    final dependencies = _phase17Dependencies();
+    relinkPlan = doc.MediaRelinkPlanner().plan(
+      dependencies: dependencies,
+      candidates: _phase17Candidates(),
+    );
+    _publishRelinkQuery();
+  }
+
+  void _publishRelinkQuery() {
+    final dependencies = _phase17Dependencies();
+    final catalog = _phase17Catalog();
+    final query = relinkFilter == 'interview'
+        ? doc.AssetCatalogQuery(requiredTags: const ['interview'])
+        : doc.AssetCatalogQuery();
+    relinkHits = catalog.query(query, dependencies: dependencies);
+    relinkManifest = catalog.exportBundleManifest(
+      id: 'workbench-bundle',
+      dependencies: dependencies,
+      relinkPlan: relinkPlan,
+    );
+    final plan = relinkPlan!;
+    final manifest = relinkManifest!;
+    relinkNote =
+        '缺媒重连：matched=${plan.summary.matchedCount} · '
+        'ambiguous=${plan.summary.ambiguousCount} · '
+        'missing=${plan.summary.missingCount} · '
+        'filter=$relinkFilter · hits=${relinkHits.length} · '
+        'bundle=${manifest.summary.totalCount}/'
+        '${manifest.summary.resolvedCount}/'
+        '${manifest.summary.ambiguousCount}/'
+        '${manifest.summary.missingCount}/'
+        '${manifest.summary.taggedCount}';
+    final d = Map<String, dynamic>.from(data);
+    d['mediaRelink'] = {
+      'matched': plan.summary.matchedCount,
+      'ambiguous': plan.summary.ambiguousCount,
+      'missing': plan.summary.missingCount,
+      'filter': relinkFilter,
+      'hits': relinkHits.length,
+    };
+    session.commitProfessional(d, message: '已规划素材重连与标签目录');
+    status(relinkNote!);
   }
 }

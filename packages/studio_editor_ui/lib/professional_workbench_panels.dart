@@ -111,6 +111,7 @@ class ProfessionalInspector extends StatelessWidget {
               ...phase13KeyframeCurveWidgets(c),
               ...phase15CameraTransitionWidgets(c),
               ...phase16ThumbnailWidgets(c),
+              ...phase17DataGraphicWidgets(c),
             ],
             '调色' => [
               ..._color(c),
@@ -118,6 +119,7 @@ class ProfessionalInspector extends StatelessWidget {
               ...phase14SecondaryGradeWidgets(c),
               ...phase15FilmOpticalWidgets(c),
               ...phase16LutScopeWidgets(c),
+              ...phase17BatchColorWidgets(c),
             ],
             '混音' => [
               ..._mixer(c),
@@ -128,6 +130,7 @@ class ProfessionalInspector extends StatelessWidget {
               ...phase13AudioFxChainWidgets(c),
               ...phase15AutoDuckingWidgets(c),
               ...phase16BeatMarkerWidgets(c),
+              ...phase17StemMasteringWidgets(c),
             ],
             '动态字幕' => [
               ..._caption(context, c),

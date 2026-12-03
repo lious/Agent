@@ -1909,3 +1909,251 @@ List<Widget> phase16BrandKitWidgets(ProfessionalWorkbenchController c) => [
     ),
   if (c.brandKitNote != null) Text(c.brandKitNote!, key: const Key('p16-brand-note')),
 ];
+
+
+List<Widget> phase17StemMasteringWidgets(ProfessionalWorkbenchController c) => [
+  const Divider(),
+  const Text('Phase 17 · 多轨分轨母带与 M&E 导出', key: Key('p17-stem-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p17-stem-template-youtube_creator_mix'),
+        label: 'YouTube 混音',
+        selected: c.stemTemplateId == 'youtube_creator_mix',
+        onTap: () => c.setStemTemplate('youtube_creator_mix'),
+      ),
+      _p6SelectChip(
+        key: const Key('p17-stem-template-podcast_dialogue_first'),
+        label: 'Podcast 人声',
+        selected: c.stemTemplateId == 'podcast_dialogue_first',
+        onTap: () => c.setStemTemplate('podcast_dialogue_first'),
+      ),
+      _p6SelectChip(
+        key: const Key('p17-stem-template-cinematic_trailer_wide'),
+        label: '广播 M&E',
+        selected: c.stemTemplateId == 'cinematic_trailer_wide',
+        onTap: () => c.setStemTemplate('cinematic_trailer_wide'),
+      ),
+    ],
+  ),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p17-stem-mute-on'),
+        label: '静音对白',
+        selected: c.stemDialogueMuted,
+        onTap: () => c.setStemDialogueMuted(true),
+      ),
+      _p6SelectChip(
+        key: const Key('p17-stem-mute-off'),
+        label: '对白开启',
+        selected: !c.stemDialogueMuted,
+        onTap: () => c.setStemDialogueMuted(false),
+      ),
+      _p6SelectChip(
+        key: const Key('p17-stem-gain-0'),
+        label: '对白 0 dB',
+        selected: c.stemDialogueGainDb == 0.0,
+        onTap: () => c.setStemDialogueGain(0.0),
+      ),
+      _p6SelectChip(
+        key: const Key('p17-stem-gain-plus'),
+        label: '对白 +1.5 dB',
+        selected: c.stemDialogueGainDb == 1.5,
+        onTap: () => c.setStemDialogueGain(1.5),
+      ),
+    ],
+  ),
+  OutlinedButton(
+    key: const Key('p17-stem-plan'),
+    onPressed: c.planStemMastering,
+    child: const Text('规划母带与 M&E'),
+  ),
+  if (c.stemPlan != null)
+    Text(
+      'audit=${c.stemPlan!.audit.status.id} · '
+      'risk=${c.stemPlan!.audit.clippingRisk.id} · '
+      'ceiling=${c.stemPlan!.audit.masterTruePeakCeilingDbTp.toStringAsFixed(1)} · '
+      'muted=${c.stemDialogueMuted} · gain=${c.stemDialogueGainDb.toStringAsFixed(1)}',
+      key: const Key('p17-stem-audit'),
+    ),
+  if (c.stemPlan != null)
+    Text(
+      'full=${c.stemPlan!.fullMaster.filterGraph}',
+      key: const Key('p17-stem-full'),
+    ),
+  if (c.stemPlan != null)
+    Text(
+      'me=${c.stemPlan!.musicAndEffects.filterGraph}',
+      key: const Key('p17-stem-me'),
+    ),
+  if (c.stemNote != null) Text(c.stemNote!, key: const Key('p17-stem-note')),
+];
+
+List<Widget> phase17BatchColorWidgets(ProfessionalWorkbenchController c) => [
+  const Divider(),
+  const Text('Phase 17 · 跨镜头曝光与白平衡同步', key: Key('p17-batch-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p17-batch-hero-hero_neutral'),
+        label: '参考中性灰',
+        selected: c.batchHeroId == 'hero_neutral',
+        onTap: () => c.setBatchHero('hero_neutral'),
+      ),
+      _p6SelectChip(
+        key: const Key('p17-batch-hero-hero_warm'),
+        label: '参考暖调',
+        selected: c.batchHeroId == 'hero_warm',
+        onTap: () => c.setBatchHero('hero_warm'),
+      ),
+    ],
+  ),
+  Wrap(
+    children: [
+      OutlinedButton(
+        key: const Key('p17-batch-plan'),
+        onPressed: c.planBatchColorSync,
+        child: const Text('规划批量同步'),
+      ),
+      const SizedBox(width: 8),
+      OutlinedButton(
+        key: const Key('p17-batch-apply'),
+        onPressed: c.applyBatchColorPreview,
+        child: const Text('预览套用'),
+      ),
+    ],
+  ),
+  if (c.batchReport != null)
+    Text(
+      'hero=${c.batchReport!.heroShotId} · shots=${c.batchReport!.totalShots} · '
+      'confidence=${c.batchReport!.averageConfidence.toStringAsFixed(2)} · '
+      'before=${c.batchReport!.meanColorDeltaBefore.toStringAsFixed(3)} · '
+      'after=${c.batchReport!.meanColorDeltaAfter.toStringAsFixed(3)} · '
+      'convergence=${c.batchReport!.convergenceRatio.toStringAsFixed(3)} · '
+      'applied=${c.batchApplied}',
+      key: const Key('p17-batch-summary'),
+    ),
+  if (c.batchReport != null)
+    Text(
+      'corrections=${[
+        for (final item in c.batchReport!.corrections)
+          '${item.shotId}:EV=${item.exposureDeltaEv.toStringAsFixed(2)}/CCT=${item.temperatureDeltaKelvin.toStringAsFixed(0)}',
+      ].join(' · ')}',
+      key: const Key('p17-batch-corrections'),
+    ),
+  if (c.batchNote != null) Text(c.batchNote!, key: const Key('p17-batch-note')),
+];
+
+List<Widget> phase17DataGraphicWidgets(ProfessionalWorkbenchController c) => [
+  const Divider(),
+  const Text('Phase 17 · 数据驱动动态图形', key: Key('p17-graphic-title')),
+  Wrap(
+    children: [
+      for (final preset in motion.DataGraphicWidgetSpec.builtInPresets)
+        _p6SelectChip(
+          key: Key('p17-graphic-preset-${preset.id}'),
+          label: preset.nameZh,
+          selected: c.graphicPresetId == preset.id,
+          onTap: () => c.setGraphicPreset(preset.id),
+        ),
+    ],
+  ),
+  Wrap(
+    children: [
+      for (final aspect in const ['16:9', '9:16', '1:1'])
+        _p6SelectChip(
+          key: Key('p17-graphic-aspect-${aspect.replaceAll(':', '-')}'),
+          label: aspect,
+          selected: c.graphicAspectId == aspect,
+          onTap: () => c.setGraphicAspect(aspect),
+        ),
+    ],
+  ),
+  Wrap(
+    children: [
+      for (final timeMs in const [0, 8000, 14000])
+        _p6SelectChip(
+          key: Key('p17-graphic-time-$timeMs'),
+          label: '${timeMs ~/ 1000}s',
+          selected: c.graphicTimeMs == timeMs,
+          onTap: () => c.setGraphicTime(timeMs),
+        ),
+    ],
+  ),
+  OutlinedButton(
+    key: const Key('p17-graphic-eval'),
+    onPressed: c.evaluateDataGraphic,
+    child: const Text('求值动态图形'),
+  ),
+  if (c.graphicFrame != null)
+    Text(
+      'preset=${c.graphicFrame!.specId} · aspect=${c.graphicFrame!.aspectRatio.id} · '
+      't=${c.graphicFrame!.timeMs} · active=${c.graphicFrame!.isActive} · '
+      'progress=${c.graphicFrame!.normalizedProgress.toStringAsFixed(3)} · '
+      'opacity=${c.graphicFrame!.opacity.toStringAsFixed(2)} · '
+      'canvas=${c.graphicFrame!.canvasWidthPx}x${c.graphicFrame!.canvasHeightPx}',
+      key: const Key('p17-graphic-summary'),
+    ),
+  if (c.graphicFrame != null)
+    Text(
+      'chapter=${c.graphicFrame!.activeChapterTitle ?? "-"} · '
+      'countdown=${c.graphicFrame!.formattedCountdown ?? "-"} · '
+      'metric=${c.graphicFrame!.formattedMetric ?? "-"}',
+      key: const Key('p17-graphic-text'),
+    ),
+  if (c.graphicNote != null)
+    Text(c.graphicNote!, key: const Key('p17-graphic-note')),
+];
+
+List<Widget> phase17RelinkWidgets(ProfessionalWorkbenchController c) => [
+  const Divider(),
+  const Text('Phase 17 · 缺媒重连与素材标签目录', key: Key('p17-relink-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p17-relink-filter-all'),
+        label: '全部标签',
+        selected: c.relinkFilter == 'all',
+        onTap: () => c.setRelinkFilter('all'),
+      ),
+      _p6SelectChip(
+        key: const Key('p17-relink-filter-interview'),
+        label: 'interview',
+        selected: c.relinkFilter == 'interview',
+        onTap: () => c.setRelinkFilter('interview'),
+      ),
+    ],
+  ),
+  OutlinedButton(
+    key: const Key('p17-relink-plan'),
+    onPressed: c.planMediaRelink,
+    child: const Text('规划重连与清单'),
+  ),
+  if (c.relinkPlan != null)
+    Text(
+      'matched=${c.relinkPlan!.summary.matchedCount} · '
+      'ambiguous=${c.relinkPlan!.summary.ambiguousCount} · '
+      'missing=${c.relinkPlan!.summary.missingCount} · '
+      'conflicts=${c.relinkPlan!.summary.conflictCount}',
+      key: const Key('p17-relink-summary'),
+    ),
+  if (c.relinkPlan != null)
+    Text(
+      'hits=${c.relinkHits.length} · filter=${c.relinkFilter} · '
+      'ids=${[
+        for (final entry in c.relinkHits) entry.assetId,
+      ].join(",")}',
+      key: const Key('p17-relink-hits'),
+    ),
+  if (c.relinkManifest != null)
+    Text(
+      'bundle=${c.relinkManifest!.summary.totalCount} · '
+      'resolved=${c.relinkManifest!.summary.resolvedCount} · '
+      'ambiguous=${c.relinkManifest!.summary.ambiguousCount} · '
+      'missing=${c.relinkManifest!.summary.missingCount} · '
+      'tagged=${c.relinkManifest!.summary.taggedCount}',
+      key: const Key('p17-relink-bundle'),
+    ),
+  if (c.relinkNote != null) Text(c.relinkNote!, key: const Key('p17-relink-note')),
+];
