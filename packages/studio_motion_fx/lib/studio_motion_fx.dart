@@ -22,3 +22,4 @@ export 'src/masking/vector_mask_shape.dart';
 export 'src/masking/vector_mask_stack.dart';
 export 'src/masking/tracked_mask_planner.dart';
 export 'src/titles/titles.dart';
+export 'src/camera/camera.dart';
