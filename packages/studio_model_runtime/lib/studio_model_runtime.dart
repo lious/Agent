@@ -17,3 +17,10 @@ export 'src/official_catalog.dart';
 export 'src/platform_router.dart';
 export 'src/route_decision.dart';
 export 'src/validation.dart';
+
+export 'src/download/download_chunk.dart';
+export 'src/download/download_planner.dart';
+export 'src/download/download_session.dart';
+export 'src/download/integrity.dart';
+export 'src/download/sha256.dart';
+export 'src/offload/offload_coordinator.dart';
