@@ -24,3 +24,7 @@ export 'src/pq.dart';
 export 'src/three_stage_lut.dart';
 export 'src/tonemap.dart';
 export 'src/video_scopes.dart';
+export 'src/color_match/color_match_codes.dart';
+export 'src/color_match/color_space_transform_spec.dart';
+export 'src/color_match/shot_color_stats.dart';
+export 'src/color_match/shot_color_matcher.dart';
