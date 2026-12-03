@@ -15,6 +15,12 @@ Future<void> inspectTap(WidgetTester tester, String key) async {
 }
 
 Widget inspectorHost({Future<List<int>> Function()? load}) => MaterialApp(
+  // Match EditingBayTokens.themeData(): avoid Material 3 InkSparkle shader
+  // (ink_sparkle.frag) which is flaky under flutter_test asset loading.
+  theme: ThemeData(
+    useMaterial3: true,
+    splashFactory: NoSplash.splashFactory,
+  ),
   home: Scaffold(
     body: SingleChildScrollView(
       child: ProjectInspectorPanel(loadSelectedBytes: load),

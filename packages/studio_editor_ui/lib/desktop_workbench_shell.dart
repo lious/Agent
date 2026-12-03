@@ -29,6 +29,7 @@ import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_editor_ui/prefab_shell_wiring.dart';
 import 'package:studio_editor_ui/workbench_session.dart';
 import 'package:studio_editor_ui/proxy_prerender_workbench_bar.dart';
+import 'package:studio_editor_ui/playback_perf_hud_strip.dart';
 import 'package:studio_prefab_assets/studio_prefab_assets.dart';
 
 class DesktopWorkbenchShell extends StatelessWidget {
@@ -819,6 +820,7 @@ class _TimelineDock extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
             ),
           ),
+        PlaybackPerfHudStrip(session: session),
         SmartPreRenderStatusBar(session: session),
         BackgroundIdleSchedulerStatusBar(session: session),
         ProfessionalEditingToolbar(controller: session.professional),

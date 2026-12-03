@@ -652,6 +652,36 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   int? outPointUs;
   bool isPlaying = false;
   int shuttleRate = 0;
+
+  /// Discrete J-K-L HUD rates: -2, -1, 0, 1, 2 (does not climb to ±8).
+  static const List<int> kShuttleHudRates = [-2, -1, 0, 1, 2];
+
+  /// Target preview FPS for the playback performance HUD (≈ frameDurationUs).
+  int previewTargetFps = 30;
+
+  void setShuttleRateHud(int rate) {
+    var next = rate;
+    if (!kShuttleHudRates.contains(next)) {
+      next = kShuttleHudRates.reduce(
+        (a, b) => (a - rate).abs() <= (b - rate).abs() ? a : b,
+      );
+    }
+    shuttleRate = next;
+    isPlaying = next != 0;
+    notifyListeners();
+  }
+
+  String get shuttleRateHudLabel {
+    if (shuttleRate == 0) return '暂停';
+    final sign = shuttleRate < 0 ? '-' : '';
+    return '$sign${shuttleRate.abs()}x';
+  }
+
+  double get preRenderHitRate {
+    final total = preRenderValidCount + preRenderStaleCount;
+    if (total <= 0) return 0;
+    return preRenderValidCount / total;
+  }
   double zoom = 1;
   double scrollOffset = 0;
   double leftFraction = defaultLeftFraction;
