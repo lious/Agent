@@ -152,7 +152,10 @@ void main() {
       (mp4Probe['streams'] as List).any((s) => s['codec_type'] == 'audio'),
       isTrue,
     );
-    expect(double.parse(mp4Probe['format']['duration'] as String), closeTo(1.0, 0.25));
+    expect(
+      double.parse(mp4Probe['format']['duration'] as String),
+      closeTo(1.0, 0.25),
+    );
 
     final webm = await runPreset(ExportPreset.webm);
     final webmProbe = await _probe(webm.outputPath);

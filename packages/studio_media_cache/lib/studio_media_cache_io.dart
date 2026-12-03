@@ -311,7 +311,7 @@ final class FfmpegRenderExecutor implements RenderJobExecutor {
 
   @override
   String get capabilityNote =>
-      '桌面本地 FFmpeg 真实编码（H.264/ProRes/WebM/纯音频）；取消会 kill 进程；缓存命中需输出文件真实存在且非空。';
+      '桌面本地 FFmpeg 真实编码（H.264/ProRes/WebM/纯音频）+ TimelineFiltergraphPlan（xfade/变速/LUT/增益淡化）；取消 kill 进程；失败清理半成品并保留 stderr；缓存命中需输出文件真实存在且非空。';
 
   @override
   bool get supportsLocalEncode => true;
@@ -429,7 +429,7 @@ final class FfmpegRenderExecutor implements RenderJobExecutor {
       if (clip.rate != 1) {
         throw const RenderExecutionException(
           'RENDER_RATE_UNSUPPORTED',
-          '非 1.0 变速导出需完整 filtergraph 编译器（Phase 6）；本增量仅支持 rate=1 真实裁剪拼接',
+          '非 1.0 变速请改用 executePlan(TimelineFiltergraphPlan)；本路径仅支持 rate=1 裁剪拼接',
         );
       }
     }
@@ -451,8 +451,8 @@ final class FfmpegRenderExecutor implements RenderJobExecutor {
       final buffer = StringBuffer();
       for (final clip in request.inputs) {
         final startSec = (clip.sourceInUs / 1e6).toStringAsFixed(6);
-        final outSec =
-            (clip.sourceInUs / 1e6 + clip.durationUs / 1e6).toStringAsFixed(6);
+        final outSec = (clip.sourceInUs / 1e6 + clip.durationUs / 1e6)
+            .toStringAsFixed(6);
         buffer.writeln("file '${clip.path.replaceAll("'", r"'\''")}'");
         buffer.writeln('inpoint $startSec');
         buffer.writeln('outpoint $outSec');
@@ -558,11 +558,214 @@ final class FfmpegRenderExecutor implements RenderJobExecutor {
     }
   }
 
+  /// Execute a compiled [TimelineFiltergraphPlan] with optional [SmartRenderCache].
+  /// On failure/cancel: capture stderr excerpt and delete unfinished stage output.
+  Future<FiltergraphExecutionResult> executePlan({
+    required String jobId,
+    required TimelineFiltergraphPlan plan,
+    SmartRenderCache? cache,
+    InterchangeRange? range,
+    void Function(double progress)? onProgress,
+    bool Function()? isCancelled,
+  }) async {
+    await Directory(outputDirectory).create(recursive: true);
+    final fingerprint = CacheFingerprint.compute(
+      sourceContentHash: plan.fingerprintCanonicalJson,
+      parameters: {
+        'kind': 'timeline-filtergraph-v1',
+        'output': plan.outputPath,
+      },
+    );
+    final estimated = plan.estimatedDurationUs <= 0
+        ? 1
+        : plan.estimatedDurationUs;
+    final span =
+        range ??
+        InterchangeRange(
+          start: InterchangeTime.zero,
+          end: InterchangeTime.rational(estimated, 1000000),
+        );
+    if (cache != null) {
+      final lookup = cache.query(fingerprint: fingerprint, range: span);
+      if (lookup.isFullHit &&
+          lookup.hits.isNotEmpty &&
+          lookup.hits.first.payloadRef != null) {
+        final ref = lookup.hits.first.payloadRef!;
+        if (await _existsNonEmpty(ref)) {
+          onProgress?.call(1);
+          return FiltergraphExecutionResult(
+            result: RenderExecutionResult(
+              outputPath: ref,
+              cacheHit: true,
+              durationUs: plan.estimatedDurationUs,
+              encoderNote: 'SmartRenderCache hit for filtergraph',
+              bytes: await File(ref).length(),
+            ),
+            coverage: plan.coverage,
+          );
+        }
+      }
+    }
+
+    final inputPaths = <String>[];
+    for (var i = 0; i < plan.argv.length; i++) {
+      if (plan.argv[i] == '-i' && i + 1 < plan.argv.length) {
+        inputPaths.add(plan.argv[i + 1]);
+      }
+    }
+    for (final clip in inputPaths) {
+      final file = File(clip);
+      if (!await file.exists() || await file.length() == 0) {
+        throw RenderExecutionException('RENDER_INPUT_MISSING', clip);
+      }
+    }
+
+    final output = File(plan.outputPath);
+    await output.parent.create(recursive: true);
+    final container = plan.outputPath.contains('.')
+        ? plan.outputPath.split('.').last
+        : 'mp4';
+    final stage = File(
+      '${output.parent.path}/$jobId.filtergraph.stage.$container',
+    );
+    if (await stage.exists()) {
+      await stage.delete();
+    }
+
+    final args = <String>[
+      for (final arg in plan.argv)
+        if (arg == plan.outputPath) stage.path else arg,
+    ];
+    if (!args.contains('-progress')) {
+      final outIndex = args.indexOf(stage.path);
+      args.insertAll(outIndex < 0 ? args.length : outIndex, [
+        '-progress',
+        'pipe:1',
+      ]);
+    }
+
+    late Process process;
+    try {
+      process = await Process.start(ffmpeg, args);
+    } on ProcessException {
+      throw const RenderExecutionException('FFMPEG_UNAVAILABLE');
+    }
+    _running[jobId] = process;
+    final stderrBuf = StringBuffer();
+    process.stderr
+        .transform(const Utf8Decoder(allowMalformed: true))
+        .listen(stderrBuf.write);
+
+    String? cleaned;
+    try {
+      await for (final line
+          in process.stdout
+              .transform(const Utf8Decoder(allowMalformed: true))
+              .transform(const LineSplitter())) {
+        if (isCancelled?.call() == true) {
+          process.kill(ProcessSignal.sigkill);
+          throw const RenderExecutionException('RENDER_CANCELLED');
+        }
+        if (line.startsWith('out_time_us=')) {
+          final us = int.tryParse(line.substring('out_time_us='.length)) ?? 0;
+          if (plan.estimatedDurationUs > 0) {
+            onProgress?.call((us / plan.estimatedDurationUs).clamp(0.0, 0.99));
+          }
+        } else if (line == 'progress=end') {
+          onProgress?.call(1);
+        }
+      }
+      final code = await process.exitCode;
+      final excerpt = _stderrExcerpt(stderrBuf.toString());
+      if (isCancelled?.call() == true) {
+        cleaned = await _cleanupStage(stage);
+        throw RenderExecutionException('RENDER_CANCELLED', excerpt);
+      }
+      if (code != 0) {
+        cleaned = await _cleanupStage(stage);
+        throw RenderExecutionException(
+          'FFMPEG_ENCODE_FAILED',
+          'exit=$code $excerpt',
+        );
+      }
+      if (!await stage.exists() || await stage.length() == 0) {
+        cleaned = await _cleanupStage(stage);
+        throw RenderExecutionException('FFMPEG_OUTPUT_EMPTY', excerpt);
+      }
+      if (await output.exists()) {
+        await output.delete();
+      }
+      await stage.rename(output.path);
+      final probe = await _probeDurationUs(output.path);
+      onProgress?.call(1);
+      final result = RenderExecutionResult(
+        outputPath: output.path,
+        cacheHit: false,
+        durationUs: probe,
+        encoderNote: 'filtergraph ${plan.coverage.compiledOperators.join(",")}',
+        bytes: await output.length(),
+      );
+      cache?.put(
+        fingerprint: fingerprint,
+        range: span,
+        payloadRef: result.outputPath,
+      );
+      return FiltergraphExecutionResult(
+        result: result,
+        coverage: plan.coverage,
+      );
+    } on RenderExecutionException catch (e) {
+      cleaned ??= await _cleanupStage(stage);
+      final parts = <String>[
+        if (e.detail != null && e.detail!.isNotEmpty) e.detail!,
+        'cleaned=${cleaned ?? "none"}',
+      ];
+      throw RenderExecutionException(e.code, parts.join(' | '));
+    } finally {
+      _running.remove(jobId);
+      // Belt-and-suspenders: never leave unfinished stage files behind.
+      await _cleanupStage(stage);
+    }
+  }
+
+  String _stderrExcerpt(String raw, {int maxChars = 4000}) {
+    final trimmed = raw.trim();
+    if (trimmed.length <= maxChars) {
+      return trimmed;
+    }
+    return trimmed.substring(trimmed.length - maxChars);
+  }
+
+  Future<String?> _cleanupStage(File stage) async {
+    try {
+      if (await stage.exists()) {
+        await stage.delete();
+        return stage.path;
+      }
+    } catch (_) {}
+    return null;
+  }
+
   @override
   Future<void> cancel(String jobId) async {
     final process = _running.remove(jobId);
     process?.kill(ProcessSignal.sigkill);
   }
+}
+
+/// Local encode result for compiled filtergraphs (keeps interchange result intact).
+final class FiltergraphExecutionResult {
+  const FiltergraphExecutionResult({
+    required this.result,
+    required this.coverage,
+    this.stderrExcerpt,
+    this.cleanedStagePath,
+  });
+
+  final RenderExecutionResult result;
+  final FiltergraphCoverageReport coverage;
+  final String? stderrExcerpt;
+  final String? cleanedStagePath;
 }
 
 final class _EncoderChoice {
