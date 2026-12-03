@@ -1,6 +1,7 @@
 /// Phase 5F project interchange, batch render queue, smart pre-render
 /// cache, and cross-platform keymap presets, plus Phase 6.06
-/// frame-accurate review annotations and project snapshot diff / rollback.
+/// frame-accurate review annotations and project snapshot diff / rollback,
+/// and Phase 10.03 project archive packing with lossless relink planning.
 ///
 /// Web-safe: this library does not import the dart IO library. It is a code-layer
 /// package and does not claim P-025, P-026, P-027, P-029, Increment
@@ -21,3 +22,8 @@ export 'src/render/render_executor.dart';
 export 'src/render/ai_pipeline_render_compiler.dart';
 export 'src/review/project_snapshots.dart';
 export 'src/review/review_annotations.dart';
+
+export 'src/archive/project_archive_manifest.dart';
+export 'src/archive/project_archive_planner.dart';
+export 'src/archive/project_archive_verifier.dart';
+export 'src/archive/sha256.dart';
