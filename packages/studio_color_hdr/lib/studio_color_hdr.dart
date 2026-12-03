@@ -28,3 +28,7 @@ export 'src/color_match/color_match_codes.dart';
 export 'src/color_match/color_space_transform_spec.dart';
 export 'src/color_match/shot_color_stats.dart';
 export 'src/color_match/shot_color_matcher.dart';
+export 'src/qualifier/qualifier_codes.dart';
+export 'src/qualifier/hsl_qualifier_spec.dart';
+export 'src/qualifier/power_window_spec.dart';
+export 'src/qualifier/secondary_color_grade_node.dart';
