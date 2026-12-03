@@ -2157,3 +2157,215 @@ List<Widget> phase17RelinkWidgets(ProfessionalWorkbenchController c) => [
     ),
   if (c.relinkNote != null) Text(c.relinkNote!, key: const Key('p17-relink-note')),
 ];
+
+List<Widget> phase18JumpCutWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 18 · 智能静音与气口跳切', key: Key('p18-jump-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p18-jump-preset-podcast_tight'),
+        label: '播客紧凑',
+        selected: c.jumpCutPresetId == 'podcast_tight',
+        onTap: () => c.setJumpCutPreset('podcast_tight'),
+      ),
+      _p6SelectChip(
+        key: const Key('p18-jump-preset-youtube_talking_head'),
+        label: 'YouTube 口播',
+        selected: c.jumpCutPresetId == 'youtube_talking_head',
+        onTap: () => c.setJumpCutPreset('youtube_talking_head'),
+      ),
+      _p6SelectChip(
+        key: const Key('p18-jump-preset-interview_natural'),
+        label: '访谈自然呼吸',
+        selected: c.jumpCutPresetId == 'interview_natural',
+        onTap: () => c.setJumpCutPreset('interview_natural'),
+      ),
+    ],
+  ),
+  TextButton(
+    key: const Key('p18-jump-plan'),
+    onPressed: c.planSilenceJumpCut,
+    child: const Text('规划跳切'),
+  ),
+  if (c.jumpCutPlan != null)
+    Text(
+      '保留 ${c.jumpCutPlan!.retainedSegments.length} 段 · '
+      '输出 ${c.jumpCutPlan!.outputDurationMs.toStringAsFixed(3)} ms · '
+      '节省 ${c.jumpCutPlan!.savedDurationMs.toStringAsFixed(3)} ms · '
+      '压缩比 ${c.jumpCutPlan!.compressionRatio.toStringAsFixed(3)}',
+      key: const Key('p18-jump-summary'),
+    ),
+  if (c.jumpCutPlan != null)
+    Text(
+      c.jumpCutPlan!.filterGraph,
+      key: const Key('p18-jump-graph'),
+    ),
+  if (c.jumpCutNote != null) Text(c.jumpCutNote!, key: const Key('p18-jump-note')),
+];
+
+List<Widget> phase18MasterQcWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 18 · 播出与平台成片质检', key: Key('p18-qc-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p18-qc-profile-youtube_4k_web'),
+        label: 'YouTube 4K',
+        selected: c.qcProfileId == 'youtube_4k_web',
+        onTap: () => c.setQcProfile('youtube_4k_web'),
+      ),
+      _p6SelectChip(
+        key: const Key('p18-qc-profile-short_vertical_social'),
+        label: '竖屏短视频',
+        selected: c.qcProfileId == 'short_vertical_social',
+        onTap: () => c.setQcProfile('short_vertical_social'),
+      ),
+      _p6SelectChip(
+        key: const Key('p18-qc-profile-broadcast_ebu_r128'),
+        label: '广播 EBU R128',
+        selected: c.qcProfileId == 'broadcast_ebu_r128',
+        onTap: () => c.setQcProfile('broadcast_ebu_r128'),
+      ),
+    ],
+  ),
+  TextButton(
+    key: const Key('p18-qc-analyze'),
+    onPressed: c.analyzeMasterQc,
+    child: const Text('运行质检'),
+  ),
+  if (c.qcReport != null)
+    Text(
+      '判定：${c.qcReport!.verdict.name.toUpperCase()}',
+      key: const Key('p18-qc-verdict'),
+    ),
+  if (c.qcReport != null)
+    Text(
+      [
+        for (final summary in c.qcReport!.categorySummaries)
+          '${summary.category.name}:${summary.totalCount}'
+          '(B${summary.blockerCount}/W${summary.warningCount}/I${summary.infoCount})',
+      ].join(' · '),
+      key: const Key('p18-qc-summary'),
+    ),
+  if (c.qcMarkdown != null)
+    Text(c.qcMarkdown!, key: const Key('p18-qc-markdown')),
+  if (c.qcNote != null) Text(c.qcNote!, key: const Key('p18-qc-note')),
+];
+
+List<Widget> phase18StabilizationWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 18 · 视频防抖与裁切预算', key: Key('p18-stab-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p18-stab-profile-handheld_natural'),
+        label: '手持自然',
+        selected: c.stabProfileId == 'handheld_natural',
+        onTap: () => c.setStabProfile('handheld_natural'),
+      ),
+      _p6SelectChip(
+        key: const Key('p18-stab-profile-gimbal_smooth'),
+        label: '云台顺滑',
+        selected: c.stabProfileId == 'gimbal_smooth',
+        onTap: () => c.setStabProfile('gimbal_smooth'),
+      ),
+      _p6SelectChip(
+        key: const Key('p18-stab-profile-locked_tripod'),
+        label: '三脚架锁定',
+        selected: c.stabProfileId == 'locked_tripod',
+        onTap: () => c.setStabProfile('locked_tripod'),
+      ),
+      _p6SelectChip(
+        key: const Key('p18-stab-profile-action_fast'),
+        label: '运动快切',
+        selected: c.stabProfileId == 'action_fast',
+        onTap: () => c.setStabProfile('action_fast'),
+      ),
+    ],
+  ),
+  TextButton(
+    key: const Key('p18-stab-plan'),
+    onPressed: c.planStabilization,
+    child: const Text('规划防抖'),
+  ),
+  if (c.stabPlan != null)
+    Text(
+      '抖动降低 ${c.stabPlan!.jitterRmsReductionPercent.toStringAsFixed(1)}% · '
+      '最小缩放 ${c.stabPlan!.requiredMinZoom.toStringAsFixed(3)}x · '
+      '已用缩放 ${c.stabPlan!.appliedGlobalZoom.toStringAsFixed(3)}x · '
+      '超预算 ${c.stabPlan!.budgetAlertFrames.length} 帧',
+      key: const Key('p18-stab-summary'),
+    ),
+  if (c.stabPlan != null)
+    Text(
+      [
+        for (final point in c.stabPlan!.tradeoffCurve)
+          '${point.maxCropScale.toStringAsFixed(2)}x:'
+          '${point.jitterRmsReductionPercent.toStringAsFixed(1)}%',
+      ].join(' · '),
+      key: const Key('p18-stab-tradeoff'),
+    ),
+  if (c.stabNote != null) Text(c.stabNote!, key: const Key('p18-stab-note')),
+];
+
+List<Widget> phase18PublishMetaWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 18 · 创作者发布元数据', key: Key('p18-publish-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p18-publish-platform-youtube_long'),
+        label: 'YouTube 长视频',
+        selected: c.publishPlatformId == 'youtube_long',
+        onTap: () => c.setPublishPlatform('youtube_long'),
+      ),
+      _p6SelectChip(
+        key: const Key('p18-publish-platform-tiktok_short'),
+        label: 'TikTok',
+        selected: c.publishPlatformId == 'tiktok_short',
+        onTap: () => c.setPublishPlatform('tiktok_short'),
+      ),
+      _p6SelectChip(
+        key: const Key('p18-publish-platform-instagram_reels'),
+        label: 'Instagram Reels',
+        selected: c.publishPlatformId == 'instagram_reels',
+        onTap: () => c.setPublishPlatform('instagram_reels'),
+      ),
+      _p6SelectChip(
+        key: const Key('p18-publish-platform-bilibili_video'),
+        label: '哔哩哔哩',
+        selected: c.publishPlatformId == 'bilibili_video',
+        onTap: () => c.setPublishPlatform('bilibili_video'),
+      ),
+    ],
+  ),
+  TextButton(
+    key: const Key('p18-publish-build'),
+    onPressed: c.buildPublishMetadata,
+    child: const Text('生成发布套件'),
+  ),
+  if (c.publishChapters != null)
+    Text(
+      '章节：${c.publishChapters!.isValid ? "通过" : "失败"} · '
+      '${c.publishChapters!.timestampFormat.pattern}\n'
+      '${c.publishChapters!.chapterBlock}',
+      key: const Key('p18-publish-chapters'),
+    ),
+  if (c.publishPlatform != null)
+    Text(
+      '平台：${c.publishPlatform!.spec.displayName} · '
+      '${c.publishPlatform!.isValid ? "通过" : "失败"} · '
+      '标题 ${c.publishPlatform!.title.length}/${c.publishPlatform!.spec.maxTitleChars} · '
+      '简介 ${c.publishPlatform!.description.length}/${c.publishPlatform!.spec.maxDescriptionChars} · '
+      '标签 ${c.publishPlatform!.tags.length}/${c.publishPlatform!.spec.maxTagCount}',
+      key: const Key('p18-publish-platform'),
+    ),
+  if (c.publishMusic != null)
+    Text(
+      c.publishMusic!.creditBlock,
+      key: const Key('p18-publish-credits'),
+    ),
+  if (c.publishNote != null)
+    Text(c.publishNote!, key: const Key('p18-publish-note')),
+];

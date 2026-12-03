@@ -268,6 +268,23 @@ final class ProfessionalWorkbenchController {
   List<doc.AssetTagEntry> relinkHits = const [];
   doc.AssetBundleManifest? relinkManifest;
   String? relinkNote;
+  // Phase 18 workbench assembly state.
+  String jumpCutPresetId = 'podcast_tight';
+  nle.SilenceJumpCutPlan? jumpCutPlan;
+  String? jumpCutNote;
+  String qcProfileId = 'youtube_4k_web';
+  exchange.MasterQcReport? qcReport;
+  String? qcMarkdown;
+  String? qcNote;
+  String stabProfileId = 'handheld_natural';
+  motion.StabilizationPlanReport? stabPlan;
+  String? stabNote;
+  String publishPlatformId = 'youtube_long';
+  doc.ChapterTimestampBuildResult? publishChapters;
+  doc.PlatformMetadataValidationResult? publishPlatform;
+  doc.MusicAttributionManifest? publishMusic;
+  doc.CreatorPublishBundle? publishBundle;
+  String? publishNote;
   void clearInputs() {
     pixels.clear();
     pcm.clear();
@@ -4837,5 +4854,251 @@ drm
     };
     session.commitProfessional(d, message: '已规划素材重连与标签目录');
     status(relinkNote!);
+  }
+  void setJumpCutPreset(String id) {
+    jumpCutPresetId = nle.SilenceJumpCutPreset.fromId(id).id;
+    planSilenceJumpCut();
+  }
+
+  List<nle.TimeRangeMs> _phase18JumpCutSilences() => [
+    nle.TimeRangeMs.seconds(startSec: 0.0, endSec: 0.5),
+    nle.TimeRangeMs.seconds(startSec: 2.0, endSec: 4.0),
+    nle.TimeRangeMs.seconds(startSec: 5.2, endSec: 6.8),
+    nle.TimeRangeMs.seconds(startSec: 7.8, endSec: 8.0),
+  ];
+
+  void planSilenceJumpCut() {
+    final preset = nle.SilenceJumpCutPreset.fromId(jumpCutPresetId);
+    jumpCutPresetId = preset.id;
+    final config = nle.SilenceJumpCutConfig.preset(preset);
+    jumpCutPlan = const nle.SilenceJumpCutPlanner().planFromSilenceRanges(
+      sourceDurationMs: 8000,
+      silenceRanges: _phase18JumpCutSilences(),
+      config: config,
+    );
+    final plan = jumpCutPlan!;
+    jumpCutNote =
+        '静音跳切：preset=${preset.id} · ${preset.nameZh} · '
+        'source=${plan.sourceDurationMs.toStringAsFixed(0)} · '
+        'output=${plan.outputDurationMs.toStringAsFixed(3)} · '
+        'saved=${plan.savedDurationMs.toStringAsFixed(3)} · '
+        'ratio=${plan.compressionRatio.toStringAsFixed(3)} · '
+        'kept=${plan.retainedSegments.length}';
+    final d = Map<String, dynamic>.from(data);
+    d['silenceJumpCut'] = {
+      'preset': jumpCutPresetId,
+      'output': plan.outputDurationMs,
+      'saved': plan.savedDurationMs,
+      'kept': plan.retainedSegments.length,
+    };
+    session.commitProfessional(d, message: '已规划智能静音跳切（未执行 FFmpeg）');
+    status(jumpCutNote!);
+  }
+
+  void setQcProfile(String id) {
+    qcProfileId = exchange.MasterQcProfile.byId(id).profileId;
+    if (qcReport != null) {
+      analyzeMasterQc();
+    } else {
+      status('已选择成片质检档位 $qcProfileId');
+    }
+  }
+
+  exchange.MasterQcProbeInput _phase18QcProbe() => exchange.MasterQcProbeInput(
+    masterId: 'review_master',
+    title: 'Phase 18 成片质检演示',
+    durationMs: 10000,
+    fps: 25,
+    width: 1920,
+    height: 1080,
+    blackSegments: [
+      exchange.VideoSegmentProbe(startMs: 0, endMs: 200),
+      exchange.VideoSegmentProbe(startMs: 3000, endMs: 4500),
+    ],
+    freezeSegments: [
+      exchange.VideoSegmentProbe(startMs: 6000, endMs: 7800),
+    ],
+    avSyncSamples: [
+      exchange.AvSyncDriftSample(timestampMs: 2000, offsetMs: 30),
+    ],
+    integratedLoudnessLufs: -14.0,
+    audioSegments: [
+      exchange.AudioLoudnessSegment(
+        startMs: 0,
+        endMs: 10000,
+        truePeakDbtp: 0.2,
+        clippedSampleCount: 12,
+      ),
+    ],
+    subtitleCues: [
+      exchange.SubtitleCueBounds(
+        cueId: 'cue-overflow',
+        startMs: 1000,
+        endMs: 4000,
+        left: 0.04,
+        top: 0.88,
+        right: 0.98,
+        bottom: 1.02,
+      ),
+    ],
+  );
+
+  void analyzeMasterQc() {
+    final profile = exchange.MasterQcProfile.byId(qcProfileId);
+    qcProfileId = profile.profileId;
+    qcReport = const exchange.MasterQcAnalyzer().analyze(
+      profile: profile,
+      input: _phase18QcProbe(),
+    );
+    final report = qcReport!;
+    qcMarkdown = report.toMarkdown();
+    qcNote =
+        '成片质检：profile=${profile.profileId} · ${profile.displayName} · '
+        'verdict=${report.verdict.name} · '
+        'blocker=${report.blockerCount} · warning=${report.warningCount} · '
+        'info=${report.infoCount}';
+    final d = Map<String, dynamic>.from(data);
+    d['masterQc'] = {
+      'profile': qcProfileId,
+      'verdict': report.verdict.name,
+      'blockers': report.blockerCount,
+      'warnings': report.warningCount,
+    };
+    session.commitProfessional(d, message: '已运行播出与平台成片质检（探针演示，未解码媒体）');
+    status(qcNote!);
+  }
+
+  void setStabProfile(String id) {
+    stabProfileId = motion.StabilizationPresetKind.parse(id).wireKey;
+    planStabilization();
+  }
+
+  List<motion.CameraMotionFrameSample> _phase18StabSamples() => [
+    for (var i = 0; i < 60; i++)
+      motion.CameraMotionFrameSample(
+        frameIndex: i,
+        dx:
+            0.003 +
+            0.012 * math.sin(2 * math.pi * i / 5.0) +
+            (i == 24 ? 0.18 : 0.0),
+        dy: 0.012 * 0.55 * math.sin(2 * math.pi * i / 5.0 + 1.2),
+        rotationDeg:
+            0.45 * math.sin(2 * math.pi * i / 5.0 + 0.4) +
+            (i == 24 ? 6.0 : 0.0),
+      ),
+  ];
+
+  void planStabilization() {
+    final kind = motion.StabilizationPresetKind.parse(stabProfileId);
+    final profile = motion.StabilizationProfile.forKind(kind);
+    stabProfileId = profile.id;
+    stabPlan = const motion.StabilizationTrajectoryPlanner().plan(
+      samples: _phase18StabSamples(),
+      profile: profile,
+    );
+    final plan = stabPlan!;
+    stabNote =
+        '视频防抖：preset=${profile.id} · ${profile.nameZh} · '
+        'budget=${profile.maxCropScale.toStringAsFixed(2)}x · '
+        'reduction=${plan.jitterRmsReductionPercent.toStringAsFixed(1)}% · '
+        'minZoom=${plan.requiredMinZoom.toStringAsFixed(3)} · '
+        'applied=${plan.appliedGlobalZoom.toStringAsFixed(3)} · '
+        'alerts=${plan.budgetAlertFrames.length}';
+    final d = Map<String, dynamic>.from(data);
+    d['stabilization'] = {
+      'preset': stabProfileId,
+      'reduction': plan.jitterRmsReductionPercent,
+      'minZoom': plan.requiredMinZoom,
+      'alerts': plan.budgetAlertFrames.length,
+    };
+    session.commitProfessional(d, message: '已规划视频防抖平滑轨迹与裁切预算（未扭曲像素）');
+    status(stabNote!);
+  }
+
+  void setPublishPlatform(String id) {
+    publishPlatformId = doc.PlatformMetadataSpec.builtInById(id)?.platformId ??
+        publishPlatformId;
+    if (publishPlatform != null || publishBundle != null) {
+      buildPublishMetadata();
+    } else {
+      status('已选择发布平台 $publishPlatformId');
+    }
+  }
+
+  void buildPublishMetadata() {
+    const totalDurationMs = 120000;
+    final spec =
+        doc.PlatformMetadataSpec.builtInById(publishPlatformId) ??
+        doc.PlatformMetadataSpec.youtubeLong;
+    publishPlatformId = spec.platformId;
+    publishChapters = const doc.ChapterTimestampBuilder().build(
+      markers: [
+        doc.TimelineChapterMarker(startMs: 0, title: '开场'),
+        doc.TimelineChapterMarker(startMs: 20000, title: '讲解'),
+        doc.TimelineChapterMarker(startMs: 45000, title: '演示'),
+        doc.TimelineChapterMarker(startMs: 80000, title: '结尾'),
+      ],
+      totalDurationMs: totalDurationMs,
+    );
+    publishPlatform = const doc.PlatformMetadataTemplate().validate(
+      doc.PlatformMetadataDraft(
+        platformId: spec.platformId,
+        title: 'Studio Phase 18 发布演示',
+        description: '章节时间戳、多平台文案模板与音乐版权致谢。',
+        tags: const ['studio', 'nle', 'demo'],
+      ),
+      spec: spec,
+    );
+    publishMusic = doc.MusicAttributionManifest(
+      id: 'workbench-credits',
+      totalDurationMs: totalDurationMs,
+      tracks: [
+        doc.MusicTrackAttribution(
+          trackId: 'bgm-1',
+          title: 'Morning Desk',
+          artist: 'River Keys',
+          licenseType: doc.MusicLicenseType.ccBy,
+          licenseId: 'CC-BY-4.0',
+          startMs: 0,
+          endMs: 40000,
+          sourceUrl: 'https://example.com/morning-desk',
+        ),
+        doc.MusicTrackAttribution(
+          trackId: 'bgm-2',
+          title: 'Close Out',
+          artist: 'North Room',
+          licenseType: doc.MusicLicenseType.royaltyFree,
+          licenseId: 'RF-8821',
+          startMs: 50000,
+          endMs: 90000,
+        ),
+      ],
+    );
+    publishBundle = doc.CreatorPublishBundle(
+      id: 'workbench-bundle',
+      title: 'Studio Phase 18 发布演示',
+      author: 'Grok Bot',
+      chapters: publishChapters,
+      platformMetadata: publishPlatform,
+      music: publishMusic!,
+    );
+    final chapters = publishChapters!;
+    final platform = publishPlatform!;
+    final music = publishMusic!;
+    final bundle = publishBundle!;
+    publishNote =
+        '发布元数据：chapters=${chapters.isValid} · '
+        'platform=${platform.platformId} valid=${platform.isValid} · '
+        'title=${platform.title.length}/${platform.spec.maxTitleChars} · '
+        'tracks=${music.tracks.length} · hash=${bundle.canonicalHash}';
+    final d = Map<String, dynamic>.from(data);
+    d['publishMetadata'] = {
+      'platform': publishPlatformId,
+      'chaptersValid': chapters.isValid,
+      'platformValid': platform.isValid,
+      'tracks': music.tracks.length,
+    };
+    session.commitProfessional(d, message: '已生成创作者发布元数据套件预览');
+    status(publishNote!);
   }
 }

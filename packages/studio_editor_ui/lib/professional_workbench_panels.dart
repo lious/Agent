@@ -112,6 +112,7 @@ class ProfessionalInspector extends StatelessWidget {
               ...phase15CameraTransitionWidgets(c),
               ...phase16ThumbnailWidgets(c),
               ...phase17DataGraphicWidgets(c),
+              ...phase18StabilizationWidgets(c),
             ],
             '调色' => [
               ..._color(c),
@@ -131,6 +132,7 @@ class ProfessionalInspector extends StatelessWidget {
               ...phase15AutoDuckingWidgets(c),
               ...phase16BeatMarkerWidgets(c),
               ...phase17StemMasteringWidgets(c),
+              ...phase18JumpCutWidgets(c),
             ],
             '动态字幕' => [
               ..._caption(context, c),
@@ -777,6 +779,8 @@ Future<void> showProfessionalQueue(
                     Text(resultNote, key: const Key('pro-queue-results')),
                   ...phase12RoundtripWidgets(c),
                   ...phase13SnapshotRecoveryWidgets(c),
+                  ...phase18MasterQcWidgets(c),
+                  ...phase18PublishMetaWidgets(c),
                 ],
               ),
             ),
