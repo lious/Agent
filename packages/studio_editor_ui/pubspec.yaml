@@ -61,6 +61,9 @@
     },
     "studio_media_cache": {
       "path": "../studio_media_cache"
+    },
+    "studio_motion_fx": {
+      "path": "../studio_motion_fx"
     }
   },
   "dev_dependencies": {

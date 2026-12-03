@@ -155,7 +155,8 @@
     "packages/studio_legacy_context_adapter_probe",
     "packages/studio_graphics_3d",
     "packages/studio_color_effects",
-    "packages/studio_media_cache"
+    "packages/studio_media_cache",
+    "packages/studio_motion_fx"
   ],
   "dev_dependencies": {
     "lints": "^6.0.0",
