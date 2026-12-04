@@ -2633,3 +2633,193 @@ List<Widget> phase19ExportBudgetWidgets(ProfessionalWorkbenchController c) => [
     ),
   if (c.exportNote != null) Text(c.exportNote!, key: const Key('p19-budget-note')),
 ];
+
+
+List<Widget> phase20DialogueCleanupWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 20 · 人声清音与修复链', key: Key('p20-cleanup-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p20-cleanup-preset-podcast_close_mic'),
+        label: '播客近讲麦',
+        selected: c.cleanupPresetId == 'podcast_close_mic',
+        onTap: () => c.setCleanupPreset('podcast_close_mic'),
+      ),
+      _p6SelectChip(
+        key: const Key('p20-cleanup-preset-interview_room_reverb'),
+        label: '访谈室内混响',
+        selected: c.cleanupPresetId == 'interview_room_reverb',
+        onTap: () => c.setCleanupPreset('interview_room_reverb'),
+      ),
+      _p6SelectChip(
+        key: const Key('p20-cleanup-preset-outdoor_wind_rumble'),
+        label: '户外风噪隆隆',
+        selected: c.cleanupPresetId == 'outdoor_wind_rumble',
+        onTap: () => c.setCleanupPreset('outdoor_wind_rumble'),
+      ),
+      _p6SelectChip(
+        key: const Key('p20-cleanup-preset-broadcast_voiceover'),
+        label: '播出旁白',
+        selected: c.cleanupPresetId == 'broadcast_voiceover',
+        onTap: () => c.setCleanupPreset('broadcast_voiceover'),
+      ),
+    ],
+  ),
+  TextButton(
+    key: const Key('p20-cleanup-plan'),
+    onPressed: c.planDialogueCleanup,
+    child: const Text('规划清音链'),
+  ),
+  if (c.cleanupPlan != null)
+    Text(
+      'SNR ${c.cleanupPlan!.estimate.estimatedSnrImprovementDb.toStringAsFixed(3)} dB · '
+      '隆隆声 ${c.cleanupPlan!.estimate.estimatedRumbleReductionDb.toStringAsFixed(3)} dB · '
+      '齿音 ${c.cleanupPlan!.estimate.estimatedSibilanceReductionDb.toStringAsFixed(3)} dB',
+      key: const Key('p20-cleanup-estimate'),
+    ),
+  if (c.cleanupPlan != null)
+    Text(
+      '-af ${c.cleanupPlan!.filterGraph}',
+      key: const Key('p20-cleanup-graph'),
+    ),
+  if (c.cleanupNote != null)
+    Text(c.cleanupNote!, key: const Key('p20-cleanup-note')),
+];
+
+List<Widget> phase20SceneCutWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 20 · 镜头切点检测与分镜拆分', key: Key('p20-cut-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p20-cut-preset-fast_cut_music_video'),
+        label: '快切 MV',
+        selected: c.detectorPresetId == 'fast_cut_music_video',
+        onTap: () => c.setDetectorPreset('fast_cut_music_video'),
+      ),
+      _p6SelectChip(
+        key: const Key('p20-cut-preset-standard_editorial'),
+        label: '标准剪辑',
+        selected: c.detectorPresetId == 'standard_editorial',
+        onTap: () => c.setDetectorPreset('standard_editorial'),
+      ),
+      _p6SelectChip(
+        key: const Key('p20-cut-preset-conservative_long_take'),
+        label: '保守长镜头',
+        selected: c.detectorPresetId == 'conservative_long_take',
+        onTap: () => c.setDetectorPreset('conservative_long_take'),
+      ),
+    ],
+  ),
+  TextButton(
+    key: const Key('p20-cut-plan'),
+    onPressed: c.planSceneCutDetector,
+    child: const Text('规划切点'),
+  ),
+  if (c.detectorPlan != null)
+    Text(
+      [
+        for (final cut in c.detectorPlan!.cuts)
+          '${cut.kind.id}@${cut.timestampMs}ms',
+      ].join(' · '),
+      key: const Key('p20-cut-cuts'),
+    ),
+  if (c.detectorPlan != null)
+    Text(
+      [
+        for (final shot in c.detectorPlan!.shots)
+          '${shot.shotId} ${shot.durationMs}ms',
+      ].join(' · '),
+      key: const Key('p20-cut-shots'),
+    ),
+  if (c.detectorPlan != null)
+    Text(
+      [
+        for (final slice in c.detectorPlan!.ffmpegSliceCommands)
+          '${slice.outputFilename} ${slice.startSec}+${slice.durationSec}s',
+      ].join(' · '),
+      key: const Key('p20-cut-slices'),
+    ),
+  if (c.detectorNote != null)
+    Text(c.detectorNote!, key: const Key('p20-cut-note')),
+];
+
+List<Widget> phase20TimelineHealthWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 20 · 时间线健康体检', key: Key('p20-health-title')),
+  TextButton(
+    key: const Key('p20-health-plan'),
+    onPressed: c.planTimelineHealth,
+    child: const Text('体检并预览修复'),
+  ),
+  if (c.healthReport != null)
+    Text(
+      '健康分 ${c.healthReport!.healthScore} · ${c.healthReport!.grade.name}',
+      key: const Key('p20-health-score'),
+    ),
+  if (c.healthReport != null)
+    Text(
+      '问题 ${c.healthReport!.stats.issueCount} · '
+      'error ${c.healthReport!.stats.errorCount} · '
+      'warning ${c.healthReport!.stats.warningCount} · '
+      'info ${c.healthReport!.stats.infoCount}',
+      key: const Key('p20-health-issues'),
+    ),
+  if (c.healthReport != null)
+    Text(
+      [
+        for (final action in c.healthReport!.fixActions)
+          '${action.kind.name}: ${action.previewDescription}',
+      ].join('\n'),
+      key: const Key('p20-health-fixes'),
+    ),
+  if (c.healthNote != null)
+    Text(c.healthNote!, key: const Key('p20-health-note')),
+];
+
+List<Widget> phase20DeliverableMatrixWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 20 · 多版本批量交付矩阵', key: Key('p20-matrix-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p20-matrix-preset-global_social_pack'),
+        label: '全球社媒包',
+        selected: c.matrixPresetId == 'global_social_pack',
+        onTap: () => c.setMatrixPreset('global_social_pack'),
+      ),
+      _p6SelectChip(
+        key: const Key('p20-matrix-preset-client_review_plus_clean'),
+        label: '审片+洁版',
+        selected: c.matrixPresetId == 'client_review_plus_clean',
+        onTap: () => c.setMatrixPreset('client_review_plus_clean'),
+      ),
+      _p6SelectChip(
+        key: const Key('p20-matrix-preset-broadcast_multilang_pack'),
+        label: '广电多语言包',
+        selected: c.matrixPresetId == 'broadcast_multilang_pack',
+        onTap: () => c.setMatrixPreset('broadcast_multilang_pack'),
+      ),
+    ],
+  ),
+  TextButton(
+    key: const Key('p20-matrix-plan'),
+    onPressed: c.planDeliverableMatrix,
+    child: const Text('规划交付矩阵'),
+  ),
+  if (c.matrixPlan != null)
+    Text(
+      '交付件 ${c.matrixPlan!.totalVariants} · '
+      '体积 ${c.matrixPlan!.totalEstimatedSizeMb.toStringAsFixed(2)} MB · '
+      '渲染 ${c.matrixPlan!.totalEstimatedRenderSeconds.toStringAsFixed(2)} s',
+      key: const Key('p20-matrix-summary'),
+    ),
+  if (c.matrixPlan != null)
+    Text(
+      c.matrixPlan!.toMarkdown(),
+      key: const Key('p20-matrix-markdown'),
+    ),
+  if (c.matrixNote != null)
+    Text(c.matrixNote!, key: const Key('p20-matrix-note')),
+];

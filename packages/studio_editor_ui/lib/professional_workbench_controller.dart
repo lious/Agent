@@ -301,6 +301,19 @@ final class ProfessionalWorkbenchController {
   String exportSceneId = 'high_motion_gaming';
   exchange.ExportQualityComparisonReport? exportReport;
   String? exportNote;
+  // Phase 20 workbench assembly state.
+  String cleanupPresetId = 'podcast_close_mic';
+  audio.DialogueCleanupPlan? cleanupPlan;
+  String? cleanupNote;
+  String detectorPresetId = 'standard_editorial';
+  nle.SceneCutDetectorPlan? detectorPlan;
+  String? detectorNote;
+  doc.TimelineHealthReport? healthReport;
+  doc.TimelineFixPreview? healthPreview;
+  String? healthNote;
+  String matrixPresetId = 'global_social_pack';
+  exchange.DeliverableMatrixPlan? matrixPlan;
+  String? matrixNote;
   void clearInputs() {
     pixels.clear();
     pcm.clear();
@@ -5533,5 +5546,286 @@ drm
     };
     session.commitProfessional(d, message: '已规划导出体积预算与画质对比（未编码）');
     status(exportNote!);
+  }
+
+  void setCleanupPreset(String id) {
+    cleanupPresetId = audio.DialogueCleanupPresetId.fromId(id).id;
+    planDialogueCleanup();
+  }
+
+  audio.DialogueDiagnosticProfile _phase20CleanupProfile() =>
+      audio.DialogueDiagnosticProfile(
+        integratedLufs: -12,
+        truePeakDbTp: -0.5,
+        noiseFloorDb: -40,
+        lowFreqRumbleDb: -4,
+        sibilanceExcessDb: 6,
+        reverbRt60Sec: 0.35,
+      );
+
+  void planDialogueCleanup() {
+    final presetId = audio.DialogueCleanupPresetId.fromId(cleanupPresetId);
+    cleanupPresetId = presetId.id;
+    cleanupPlan = const audio.DialogueCleanupPlanner().plan(
+      profile: _phase20CleanupProfile(),
+      presetId: presetId,
+    );
+    final plan = cleanupPlan!;
+    final estimate = plan.estimate;
+    cleanupNote =
+        '人声清音：preset=${plan.presetId.id} · '
+        'snr=${estimate.estimatedSnrImprovementDb.toStringAsFixed(3)} dB · '
+        'rumble=${estimate.estimatedRumbleReductionDb.toStringAsFixed(3)} dB · '
+        'sibilance=${estimate.estimatedSibilanceReductionDb.toStringAsFixed(3)} dB · '
+        'lufs=${estimate.estimatedOutputLufs.toStringAsFixed(3)} · '
+        'peak=${estimate.estimatedOutputTruePeakDbTp.toStringAsFixed(3)} dBTP';
+    final d = Map<String, dynamic>.from(data);
+    d['dialogueCleanup'] = {
+      'preset': cleanupPresetId,
+      'snr': estimate.estimatedSnrImprovementDb,
+      'rumble': estimate.estimatedRumbleReductionDb,
+      'sibilance': estimate.estimatedSibilanceReductionDb,
+    };
+    session.commitProfessional(d, message: '已规划人声清音与修复链（未运行 FFmpeg）');
+    status(cleanupNote!);
+  }
+
+  void setDetectorPreset(String id) {
+    detectorPresetId = nle.SceneCutConfig.byId(id).id;
+    planSceneCutDetector();
+  }
+
+  List<nle.FrameChangeSample> _phase20SceneCutSamples({
+    int durationMs = 9000,
+    double fps = 30,
+    List<int> cutTimestampsMs = const [2000, 4500, 7000],
+  }) {
+    final frameCount = (durationMs / 1000.0 * fps).round();
+    final cutFrames = {
+      for (final stamp in cutTimestampsMs) (stamp / 1000.0 * fps).round(),
+    };
+    return [
+      for (var i = 0; i < frameCount; i++)
+        nle.FrameChangeSample(
+          frameIndex: i,
+          timestampMs: (i / fps * 1000.0).round(),
+          sceneScore: cutFrames.contains(i) ? 0.85 : 0.02,
+          lumaMean: 0.45,
+          histogramDiff: cutFrames.contains(i) ? 0.85 : 0.02,
+        ),
+    ];
+  }
+
+  void planSceneCutDetector() {
+    final config = nle.SceneCutConfig.byId(detectorPresetId);
+    detectorPresetId = config.id;
+    detectorPlan = const nle.SceneCutDetectorPlanner().plan(
+      config: config,
+      sourceDurationMs: 9000,
+      samples: _phase20SceneCutSamples(),
+    );
+    final plan = detectorPlan!;
+    final cuts = [
+      for (final cut in plan.cuts) '${cut.kind.id}@${cut.timestampMs}ms',
+    ].join(',');
+    final shots = [
+      for (final shot in plan.shots) '${shot.shotId}:${shot.durationMs}',
+    ].join(',');
+    detectorNote =
+        '镜头切点：preset=${config.id} · cuts=${plan.cuts.length} $cuts · '
+        'shots=${plan.shots.length} $shots · '
+        'slices=${plan.ffmpegSliceCommands.length}';
+    final d = Map<String, dynamic>.from(data);
+    d['sceneCutDetector'] = {
+      'preset': detectorPresetId,
+      'cutCount': plan.cuts.length,
+      'shotCount': plan.shots.length,
+    };
+    session.commitProfessional(d, message: '已规划镜头切点检测与分镜切片（未运行 FFmpeg）');
+    status(detectorNote!);
+  }
+
+  doc.TimelineHealthSnapshot _phase20HealthSnapshot() => doc.TimelineHealthSnapshot(
+    projectId: 'p20-health',
+    timelineId: 'timeline-health',
+    programDurationMs: 2000,
+    tracks: [
+      doc.TimelineHealthTrack(
+        trackId: 'v1',
+        kind: doc.TimelineHealthTrackKind.video,
+        clips: [
+          doc.TimelineHealthClip(
+            clipId: 'c1',
+            trackId: 'v1',
+            assetId: 'asset-a',
+            startMs: 0,
+            endMs: 1000,
+            sourceInMs: 0,
+            sourceOutMs: 1000,
+          ),
+          doc.TimelineHealthClip(
+            clipId: 'c2',
+            trackId: 'v1',
+            assetId: 'asset-a',
+            startMs: 1040,
+            endMs: 2000,
+            sourceInMs: 0,
+            sourceOutMs: 960,
+          ),
+        ],
+      ),
+      doc.TimelineHealthTrack(
+        trackId: 'a1',
+        kind: doc.TimelineHealthTrackKind.audio,
+        clips: [
+          doc.TimelineHealthClip(
+            clipId: 'c-audio',
+            trackId: 'a1',
+            assetId: 'asset-b',
+            startMs: 0,
+            endMs: 2000,
+            sourceInMs: 0,
+            sourceOutMs: 2000,
+          ),
+        ],
+      ),
+      doc.TimelineHealthTrack(
+        trackId: 'empty-v',
+        kind: doc.TimelineHealthTrackKind.video,
+      ),
+      doc.TimelineHealthTrack(
+        trackId: 's1',
+        kind: doc.TimelineHealthTrackKind.subtitle,
+      ),
+    ],
+    captions: [
+      doc.TimelineHealthCaption(
+        captionId: 'cap-ok',
+        trackId: 's1',
+        startMs: 0,
+        endMs: 800,
+        text: 'Intro',
+      ),
+      doc.TimelineHealthCaption(
+        captionId: 'cap-empty',
+        trackId: 's1',
+        startMs: 900,
+        endMs: 1100,
+        text: '   ',
+      ),
+      doc.TimelineHealthCaption(
+        captionId: 'cap-overrun',
+        trackId: 's1',
+        startMs: 1600,
+        endMs: 2400,
+        text: 'Outro overflow',
+      ),
+    ],
+    keyframes: [
+      doc.TimelineHealthKeyframe(
+        keyframeId: 'kf-ok',
+        clipId: 'c1',
+        property: 'opacity',
+        timeMs: 500,
+        value: 0.5,
+      ),
+      doc.TimelineHealthKeyframe(
+        keyframeId: 'kf-clamp',
+        clipId: 'c1',
+        property: 'opacity',
+        timeMs: 1500,
+        value: 0.2,
+      ),
+      doc.TimelineHealthKeyframe(
+        keyframeId: 'kf-orphan',
+        clipId: 'missing-clip',
+        property: 'opacity',
+        timeMs: 200,
+        value: 1,
+      ),
+    ],
+    assets: [
+      doc.TimelineHealthAsset(
+        assetId: 'asset-a',
+        isOnline: true,
+        durationMs: 10000,
+      ),
+      doc.TimelineHealthAsset(
+        assetId: 'asset-b',
+        isOnline: true,
+        durationMs: 10000,
+      ),
+      doc.TimelineHealthAsset(
+        assetId: 'orphan-asset',
+        isOnline: true,
+        durationMs: 4000,
+      ),
+    ],
+  );
+
+  void planTimelineHealth() {
+    final snapshot = _phase20HealthSnapshot();
+    healthReport = const doc.TimelineAutoFixPlanner().plan(snapshot);
+    final report = healthReport!;
+    healthPreview = const doc.TimelineAutoFixPlanner().applySafeFixes(
+      snapshot,
+      report,
+    );
+    final preview = healthPreview!;
+    final kinds = [
+      for (final action in report.fixActions) action.kind.name,
+    ].join(',');
+    healthNote =
+        '时间线体检：score=${report.healthScore} · grade=${report.grade.name} · '
+        'issues=${report.stats.issueCount} '
+        'e${report.stats.errorCount}/w${report.stats.warningCount}/'
+        'i${report.stats.infoCount} · fixes=${report.fixActions.length} '
+        '$kinds · manual=${report.manualReviewIssueIds.length} · '
+        'preview=${preview.appliedActions.length}';
+    final d = Map<String, dynamic>.from(data);
+    d['timelineHealth'] = {
+      'score': report.healthScore,
+      'grade': report.grade.name,
+      'issues': report.stats.issueCount,
+      'fixes': report.fixActions.length,
+    };
+    session.commitProfessional(d, message: '已规划时间线健康体检与无损修复预览');
+    status(healthNote!);
+  }
+
+  void setMatrixPreset(String id) {
+    matrixPresetId = exchange.DeliverableMatrixSpec.byId(id).presetId ?? id;
+    planDeliverableMatrix();
+  }
+
+  void planDeliverableMatrix() {
+    final spec = exchange.DeliverableMatrixSpec.byId(
+      matrixPresetId,
+      projectName: 'Studio Phase20',
+      deliveryDate: '2026-12-04',
+      durationSeconds: 60,
+      sourceWidth: 1920,
+      sourceHeight: 1080,
+      sourceFps: 30,
+      versionTag: 'v20',
+      hasSafeZoneVerified: true,
+    );
+    matrixPresetId = spec.presetId ?? matrixPresetId;
+    matrixPlan = const exchange.DeliverableMatrixPlanner().plan(spec);
+    final plan = matrixPlan!;
+    matrixNote =
+        '交付矩阵：preset=${spec.presetId} · variants=${plan.totalVariants} '
+        'ready=${plan.readyVariants} blocked=${plan.blockedVariants} · '
+        'size=${plan.totalEstimatedSizeMb.toStringAsFixed(2)} MB · '
+        'render=${plan.totalEstimatedRenderSeconds.toStringAsFixed(2)} s';
+    final d = Map<String, dynamic>.from(data);
+    d['deliverableMatrix'] = {
+      'preset': matrixPresetId,
+      'variants': plan.totalVariants,
+      'sizeMb': plan.totalEstimatedSizeMb,
+      'renderSeconds': plan.totalEstimatedRenderSeconds,
+    };
+    session.commitProfessional(d, message: '已规划多版本批量交付矩阵（未编码）');
+    status(matrixNote!);
   }
 }

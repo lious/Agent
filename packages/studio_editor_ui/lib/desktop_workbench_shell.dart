@@ -629,6 +629,7 @@ class _MediaPane extends StatelessWidget {
                 ),
                 ...phase17RelinkWidgets(session.professional),
                 ...phase19ProxyCacheWidgets(session.professional),
+                ...phase20TimelineHealthWidgets(session.professional),
               ],
             ),
           ),
