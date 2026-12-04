@@ -3941,3 +3941,236 @@ List<Widget> phase25DeclickWidgets(ProfessionalWorkbenchController c) => [
   if (c.declickNote != null)
     Text(c.declickNote!, key: const Key('p25-declick-note')),
 ];
+
+List<Widget> phase26DeinterlaceWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 26 · 解交织', key: Key('p26-deint-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p26-deint-preset-broadcast_tff'),
+        label: '广播 TFF',
+        selected: c.deinterlacePresetId == 'broadcast_tff',
+        onTap: () => c.setDeinterlacePreset('broadcast_tff'),
+      ),
+      _p6SelectChip(
+        key: const Key('p26-deint-preset-broadcast_bff'),
+        label: '广播 BFF',
+        selected: c.deinterlacePresetId == 'broadcast_bff',
+        onTap: () => c.setDeinterlacePreset('broadcast_bff'),
+      ),
+      _p6SelectChip(
+        key: const Key('p26-deint-preset-archival_yadif'),
+        label: '档案 Yadif',
+        selected: c.deinterlacePresetId == 'archival_yadif',
+        onTap: () => c.setDeinterlacePreset('archival_yadif'),
+      ),
+      _p6SelectChip(
+        key: const Key('p26-deint-preset-report_only'),
+        label: '仅报告',
+        selected: c.deinterlacePresetId == 'report_only',
+        onTap: () => c.setDeinterlacePreset('report_only'),
+      ),
+    ],
+  ),
+  TextButton(
+    key: const Key('p26-deint-plan'),
+    onPressed: c.planDeinterlace,
+    child: const Text('规划解交织'),
+  ),
+  if (c.deinterlacePlan != null)
+    Text(
+      'engine ${c.deinterlacePlan!.engine.id} · mode ${c.deinterlacePlan!.mode.id} · '
+      'applied ${c.deinterlacePlan!.appliedFilter} · '
+      'report ${c.deinterlacePlan!.reportOnly} · '
+      'unchanged ${c.deinterlacePlan!.pixelsUnchanged}',
+      key: const Key('p26-deint-metrics'),
+    ),
+  if (c.deinterlacePlan != null)
+    Text(
+      c.deinterlacePlan!.coreFilter,
+      key: const Key('p26-deint-core'),
+    ),
+  if (c.deinterlaceNote != null)
+    Text(c.deinterlaceNote!, key: const Key('p26-deint-note')),
+];
+
+List<Widget> phase26LetterboxCropWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 26 · 已知黑边裁切', key: Key('p26-crop-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p26-crop-preset-cinema_letterbox_unwrap'),
+        label: '影院宽画幅',
+        selected: c.letterboxCropPresetId == 'cinema_letterbox_unwrap',
+        onTap: () => c.setLetterboxCropPreset('cinema_letterbox_unwrap'),
+      ),
+      _p6SelectChip(
+        key: const Key('p26-crop-preset-pillarbox_unwrap'),
+        label: '左右柱箱',
+        selected: c.letterboxCropPresetId == 'pillarbox_unwrap',
+        onTap: () => c.setLetterboxCropPreset('pillarbox_unwrap'),
+      ),
+      _p6SelectChip(
+        key: const Key('p26-crop-preset-square_matte_unwrap'),
+        label: '方形遮幅',
+        selected: c.letterboxCropPresetId == 'square_matte_unwrap',
+        onTap: () => c.setLetterboxCropPreset('square_matte_unwrap'),
+      ),
+      _p6SelectChip(
+        key: const Key('p26-crop-preset-report_only'),
+        label: '仅报告',
+        selected: c.letterboxCropPresetId == 'report_only',
+        onTap: () => c.setLetterboxCropPreset('report_only'),
+      ),
+    ],
+  ),
+  Wrap(
+    children: [
+      TextButton(
+        key: const Key('p26-crop-plan'),
+        onPressed: () => c.planLetterboxCrop(),
+        child: const Text('规划黑边裁切'),
+      ),
+      TextButton(
+        key: const Key('p26-crop-plan-empty'),
+        onPressed: c.planLetterboxCropEmpty,
+        child: const Text('规划（空几何）'),
+      ),
+    ],
+  ),
+  if (c.letterboxCropMissingCode != null)
+    Text(
+      c.letterboxCropMissingCode!,
+      key: const Key('p26-crop-missing'),
+    ),
+  if (c.letterboxCropPlan?.appliedCrop != null)
+    Text(
+      'out ${c.letterboxCropPlan!.appliedCrop!.width}x'
+      '${c.letterboxCropPlan!.appliedCrop!.height}',
+      key: const Key('p26-crop-size'),
+    ),
+  if (c.letterboxCropPlan != null)
+    Text(
+      c.letterboxCropPlan!.filterGraph,
+      key: const Key('p26-crop-filter'),
+    ),
+  if (c.letterboxCropNote != null)
+    Text(c.letterboxCropNote!, key: const Key('p26-crop-note')),
+];
+
+List<Widget> phase26DenoiseWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 26 · 视频降噪', key: Key('p26-denoise-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p26-denoise-preset-interview_light'),
+        label: '访谈轻降噪',
+        selected: c.denoisePresetId == 'interview_light',
+        onTap: () => c.setDenoisePreset('interview_light'),
+      ),
+      _p6SelectChip(
+        key: const Key('p26-denoise-preset-run_and_gun'),
+        label: '跑动加强',
+        selected: c.denoisePresetId == 'run_and_gun',
+        onTap: () => c.setDenoisePreset('run_and_gun'),
+      ),
+      _p6SelectChip(
+        key: const Key('p26-denoise-preset-archival_nlmeans'),
+        label: '档案 nlmeans',
+        selected: c.denoisePresetId == 'archival_nlmeans',
+        onTap: () => c.setDenoisePreset('archival_nlmeans'),
+      ),
+      _p6SelectChip(
+        key: const Key('p26-denoise-preset-report_only'),
+        label: '仅报告',
+        selected: c.denoisePresetId == 'report_only',
+        onTap: () => c.setDenoisePreset('report_only'),
+      ),
+    ],
+  ),
+  TextButton(
+    key: const Key('p26-denoise-plan'),
+    onPressed: c.planDenoise,
+    child: const Text('规划降噪'),
+  ),
+  if (c.denoisePlan != null)
+    Text(
+      'kind ${c.denoisePlan!.filterKind.id} · '
+      'applied ${c.denoisePlan!.appliedFilter} · '
+      'report ${c.denoisePlan!.reportOnly} · '
+      'unchanged ${c.denoisePlan!.pixelsUnchanged}',
+      key: const Key('p26-denoise-metrics'),
+    ),
+  if (c.denoisePlan != null)
+    Text(
+      c.denoisePlan!.filterGraph,
+      key: const Key('p26-denoise-filter'),
+    ),
+  if (c.denoisePlan != null)
+    Text(
+      c.denoisePlan!.canonicalHash,
+      key: const Key('p26-denoise-hash'),
+    ),
+  if (c.denoiseNote != null)
+    Text(c.denoiseNote!, key: const Key('p26-denoise-note')),
+];
+
+List<Widget> phase26AdeclipWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 26 · 限幅修复', key: Key('p26-adeclip-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p26-adeclip-preset-dialogue_soft'),
+        label: '对白轻修',
+        selected: c.adeclipPresetId == 'dialogue_soft',
+        onTap: () => c.setAdeclipPreset('dialogue_soft'),
+      ),
+      _p6SelectChip(
+        key: const Key('p26-adeclip-preset-live_peak'),
+        label: '现场峰值',
+        selected: c.adeclipPresetId == 'live_peak',
+        onTap: () => c.setAdeclipPreset('live_peak'),
+      ),
+      _p6SelectChip(
+        key: const Key('p26-adeclip-preset-music_transient_safe'),
+        label: '音乐瞬态保守',
+        selected: c.adeclipPresetId == 'music_transient_safe',
+        onTap: () => c.setAdeclipPreset('music_transient_safe'),
+      ),
+      _p6SelectChip(
+        key: const Key('p26-adeclip-preset-report_only'),
+        label: '仅报告',
+        selected: c.adeclipPresetId == 'report_only',
+        onTap: () => c.setAdeclipPreset('report_only'),
+      ),
+    ],
+  ),
+  TextButton(
+    key: const Key('p26-adeclip-plan'),
+    onPressed: c.planAdeclip,
+    child: const Text('规划限幅修复'),
+  ),
+  if (c.adeclipPlan != null)
+    Text(
+      'repair ${c.adeclipPlan!.appliesRepair} · '
+      'report ${c.adeclipPlan!.isReportOnly} · '
+      'out ${c.adeclipPlan!.expectedOutputDurationSec}s',
+      key: const Key('p26-adeclip-timing'),
+    ),
+  if (c.adeclipPlan != null)
+    Text(
+      c.adeclipPlan!.filterGraph,
+      key: const Key('p26-adeclip-filter'),
+    ),
+  if (c.adeclipPlan != null)
+    Text(
+      [for (final w in c.adeclipPlan!.warnings) w.code].join(','),
+      key: const Key('p26-adeclip-warnings'),
+    ),
+  if (c.adeclipNote != null)
+    Text(c.adeclipNote!, key: const Key('p26-adeclip-note')),
+];

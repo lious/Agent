@@ -385,6 +385,19 @@ final class ProfessionalWorkbenchController {
   String declickPresetId = 'dialogue_pops';
   audio.DeclickPlan? declickPlan;
   String? declickNote;
+  String deinterlacePresetId = 'broadcast_tff';
+  motion.DeinterlacePlan? deinterlacePlan;
+  String? deinterlaceNote;
+  String letterboxCropPresetId = 'cinema_letterbox_unwrap';
+  exchange.LetterboxCropPlan? letterboxCropPlan;
+  String? letterboxCropMissingCode;
+  String? letterboxCropNote;
+  String denoisePresetId = 'interview_light';
+  color.DenoisePlan? denoisePlan;
+  String? denoiseNote;
+  String adeclipPresetId = 'dialogue_soft';
+  audio.AdeclipPlan? adeclipPlan;
+  String? adeclipNote;
   void clearInputs() {
     pixels.clear();
     pcm.clear();
@@ -6999,5 +7012,160 @@ drm
     };
     session.commitProfessional(d, message: '已规划脉冲去咔嗒（未运行 FFmpeg）');
     status(declickNote!);
+  }
+
+  void setDeinterlacePreset(String id) {
+    deinterlacePresetId = motion.DeinterlacePreset.byId(id).id;
+    planDeinterlace();
+  }
+
+  void planDeinterlace() {
+    final preset = motion.DeinterlacePreset.byId(deinterlacePresetId);
+    deinterlacePresetId = preset.id;
+    deinterlacePlan = const motion.DeinterlacePlanner().plan(
+      motion.DeinterlaceRequest(
+        preset: preset,
+        width: 320,
+        height: 240,
+        durationSeconds: 2.0,
+        frameRate: 30,
+        interlacedDeclared: preset.id != 'report_only',
+      ),
+    );
+    final plan = deinterlacePlan!;
+    final warningCodes = [for (final w in plan.warnings) w.code.id];
+    deinterlaceNote =
+        '解交织：preset=${plan.request.preset.id} · '
+        'engine=${plan.engine.id} · mode=${plan.mode.id} · '
+        'applied=${plan.appliedFilter} · reportOnly=${plan.reportOnly} · '
+        'unchanged=${plan.pixelsUnchanged} · '
+        'warnings=${warningCodes.isEmpty ? "none" : warningCodes.join(",")}';
+    final d = Map<String, dynamic>.from(data);
+    d['deinterlace'] = {
+      'preset': deinterlacePresetId,
+      'coreFilter': plan.coreFilter,
+      'filterGraph': plan.filterGraph,
+      'appliedFilter': plan.appliedFilter,
+      'reportOnly': plan.reportOnly,
+    };
+    session.commitProfessional(d, message: '已规划解交织（未运行 FFmpeg）');
+    status(deinterlaceNote!);
+  }
+
+  void setLetterboxCropPreset(String id) {
+    letterboxCropPresetId = exchange.LetterboxCropPreset.fromId(id).id;
+    planLetterboxCrop();
+  }
+
+  void planLetterboxCrop({bool emptyGeometry = false}) {
+    letterboxCropPresetId = exchange.LetterboxCropPreset.fromId(
+      letterboxCropPresetId,
+    ).id;
+    letterboxCropPlan = const exchange.LetterboxCropPlanner().plan(
+      exchange.LetterboxCropRequest(
+        width: 640,
+        height: 360,
+        fps: 30,
+        durationMs: 8000,
+        presetId: letterboxCropPresetId,
+        insets: emptyGeometry
+            ? exchange.LetterboxCropInsets(
+                top: 0,
+                bottom: 0,
+                left: 0,
+                right: 0,
+              )
+            : null,
+      ),
+    );
+    final plan = letterboxCropPlan!;
+    letterboxCropMissingCode = plan.ok
+        ? null
+        : plan.insufficientGeometryIssue?.code.id;
+    if (plan.ok) {
+      final crop = plan.appliedCrop;
+      letterboxCropNote =
+          '已知黑边裁切：preset=${plan.request.presetId} · '
+          'out=${crop?.width}x${crop?.height} · '
+          'graph=${plan.filterGraph.length}';
+    } else {
+      letterboxCropNote =
+          '已知黑边裁切：preset=$letterboxCropPresetId · '
+          'missing=${letterboxCropMissingCode ?? "none"}';
+    }
+    final d = Map<String, dynamic>.from(data);
+    d['letterboxCrop'] = {
+      'preset': letterboxCropPresetId,
+      'ok': plan.ok,
+      'missing': letterboxCropMissingCode,
+      'filterGraph': plan.filterGraph,
+    };
+    session.commitProfessional(d, message: '已规划已知黑边交付裁切（未运行 FFmpeg）');
+    status(letterboxCropNote!);
+  }
+
+  void planLetterboxCropEmpty() => planLetterboxCrop(emptyGeometry: true);
+
+  void setDenoisePreset(String id) {
+    denoisePresetId = color.DenoisePresetId.fromId(id).id;
+    planDenoise();
+  }
+
+  void planDenoise() {
+    final presetId = color.DenoisePresetId.fromId(denoisePresetId);
+    denoisePresetId = presetId.id;
+    denoisePlan = const color.DenoisePlanner().planPreset(
+      presetId,
+      width: 160,
+      height: 90,
+      frameRate: 24,
+      durationSeconds: 2.0,
+      noiseIntensity: 0.35,
+    );
+    final plan = denoisePlan!;
+    denoiseNote =
+        '视频降噪：preset=${plan.request.presetId} · '
+        'kind=${plan.filterKind.id} · applied=${plan.appliedFilter} · '
+        'reportOnly=${plan.reportOnly} · unchanged=${plan.pixelsUnchanged}';
+    final d = Map<String, dynamic>.from(data);
+    d['denoise'] = {
+      'preset': denoisePresetId,
+      'filterKind': plan.filterKind.id,
+      'appliedFilter': plan.appliedFilter,
+      'filterGraph': plan.filterGraph,
+      'canonicalHash': plan.canonicalHash,
+    };
+    session.commitProfessional(d, message: '已规划视频降噪（未运行 FFmpeg）');
+    status(denoiseNote!);
+  }
+
+  void setAdeclipPreset(String id) {
+    adeclipPresetId = audio.AdeclipPresetId.fromId(id).id;
+    planAdeclip();
+  }
+
+  void planAdeclip() {
+    final presetId = audio.AdeclipPresetId.fromId(adeclipPresetId);
+    adeclipPresetId = presetId.id;
+    adeclipPlan = const audio.AdeclipPlanner().plan(
+      input: audio.AdeclipInput(durationSec: 1.0, sampleRateHz: 48000),
+      presetId: presetId,
+    );
+    final plan = adeclipPlan!;
+    final warningCodes = [for (final w in plan.warnings) w.code];
+    adeclipNote =
+        '限幅修复：preset=${plan.preset.id.id} · '
+        'repair=${plan.appliesRepair} · reportOnly=${plan.isReportOnly} · '
+        'out=${plan.expectedOutputDurationSec}s · '
+        'warnings=${warningCodes.isEmpty ? "none" : warningCodes.join(",")}';
+    final d = Map<String, dynamic>.from(data);
+    d['adeclip'] = {
+      'preset': adeclipPresetId,
+      'appliesRepair': plan.appliesRepair,
+      'isReportOnly': plan.isReportOnly,
+      'filterGraph': plan.filterGraph,
+    };
+    session.commitProfessional(d, message: '已规划限幅修复 adeclip（未运行 FFmpeg）');
+    status(adeclipNote!);
   }
 }
