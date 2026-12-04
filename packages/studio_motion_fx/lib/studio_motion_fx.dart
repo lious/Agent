@@ -27,3 +27,4 @@ export 'src/thumbnail/thumbnail.dart';
 export 'src/data_graphics/data_graphics.dart';
 export 'src/stabilization/stabilization.dart';
 export 'src/chroma_key/chroma_key.dart';
+export 'src/caption_burnin/caption_burnin.dart';
