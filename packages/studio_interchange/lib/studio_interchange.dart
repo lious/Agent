@@ -34,3 +34,5 @@ export 'src/roundtrip/roundtrip.dart';
 export 'src/master_qc/master_qc.dart';
 
 export 'src/export_budget/export_budget.dart';
+
+export 'src/deliverable_matrix/deliverable_matrix.dart';
