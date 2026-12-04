@@ -44,3 +44,4 @@ export 'src/delivery_flip/delivery_flip.dart';
 export 'src/delivery_photosensitivity/delivery_photosensitivity.dart';
 export 'src/delivery_delogo/delivery_delogo.dart';
 export 'src/delivery_fillborders/delivery_fillborders.dart';
+export 'src/delivery_scale/delivery_scale.dart';
