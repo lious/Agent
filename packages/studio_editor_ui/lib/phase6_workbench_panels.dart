@@ -4990,3 +4990,277 @@ List<Widget> phase30HissLowpassWidgets(ProfessionalWorkbenchController c) => [
   if (c.hissLowpassNote != null)
     Text(c.hissLowpassNote!, key: const Key('p30-hiss-note')),
 ];
+
+List<Widget> phase31KeystonePerspectiveWidgets(
+  ProfessionalWorkbenchController c,
+) => [
+  const SizedBox(height: 8),
+  const Text('Phase 31 · 梯形校正', key: Key('p31-keystone-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p31-keystone-preset-keystone_mild'),
+        label: '轻度',
+        selected: c.keystonePerspectivePresetId == 'keystone_mild',
+        onTap: () => c.setKeystonePerspectivePreset('keystone_mild'),
+      ),
+      _p6SelectChip(
+        key: const Key('p31-keystone-preset-keystone_medium'),
+        label: '中度',
+        selected: c.keystonePerspectivePresetId == 'keystone_medium',
+        onTap: () => c.setKeystonePerspectivePreset('keystone_medium'),
+      ),
+      _p6SelectChip(
+        key: const Key('p31-keystone-preset-keystone_strong'),
+        label: '强度',
+        selected: c.keystonePerspectivePresetId == 'keystone_strong',
+        onTap: () => c.setKeystonePerspectivePreset('keystone_strong'),
+      ),
+      _p6SelectChip(
+        key: const Key('p31-keystone-preset-report_only'),
+        label: '仅报告',
+        selected:
+            c.keystonePerspectivePresetId ==
+            motion.keystonePerspectiveReportOnlyId,
+        onTap: () => c.setKeystonePerspectivePreset(
+          motion.keystonePerspectiveReportOnlyId,
+        ),
+      ),
+    ],
+  ),
+  Wrap(
+    children: [
+      TextButton(
+        key: const Key('p31-keystone-plan'),
+        onPressed: c.planKeystonePerspective,
+        child: const Text('规划梯形校正'),
+      ),
+      TextButton(
+        key: const Key('p31-keystone-plan-empty'),
+        onPressed: c.planKeystonePerspectiveEmpty,
+        child: const Text('规划空规格'),
+      ),
+      TextButton(
+        key: const Key('p31-keystone-plan-invalid'),
+        onPressed: c.planKeystonePerspectiveInvalid,
+        child: const Text('规划交叉四角'),
+      ),
+    ],
+  ),
+  if (c.keystonePerspectivePlan != null)
+    Text(
+      'applied ${c.keystonePerspectivePlan!.appliedFilter} · '
+      'report ${c.keystonePerspectivePlan!.reportOnly} · '
+      'unchanged ${c.keystonePerspectivePlan!.pixelsUnchanged} · '
+      'ok ${c.keystonePerspectivePlan!.ok} · '
+      'out ${c.keystonePerspectivePlan!.outputWidth}x${c.keystonePerspectivePlan!.outputHeight}',
+      key: const Key('p31-keystone-metrics'),
+    ),
+  if (c.keystonePerspectivePlan != null)
+    Text(
+      c.keystonePerspectivePlan!.coreFilter,
+      key: const Key('p31-keystone-core'),
+    ),
+  if (c.keystonePerspectivePlan?.errorCode != null)
+    Text(
+      c.keystonePerspectivePlan!.errorCode!.name,
+      key: const Key('p31-keystone-error'),
+    ),
+  if (c.keystonePerspectiveNote != null)
+    Text(c.keystonePerspectiveNote!, key: const Key('p31-keystone-note')),
+];
+
+List<Widget> phase31DeliveryDelogoWidgets(
+  ProfessionalWorkbenchController c,
+) => [
+  const SizedBox(height: 8),
+  const Text('Phase 31 · 交付去标', key: Key('p31-delogo-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p31-delogo-preset-delogo_exact'),
+        label: '原样矩形',
+        selected: c.deliveryDelogoPresetId == 'delogo_exact',
+        onTap: () => c.setDeliveryDelogoPreset('delogo_exact'),
+      ),
+      _p6SelectChip(
+        key: const Key('p31-delogo-preset-delogo_padded_2'),
+        label: '扩展 2 px',
+        selected: c.deliveryDelogoPresetId == 'delogo_padded_2',
+        onTap: () => c.setDeliveryDelogoPreset('delogo_padded_2'),
+      ),
+      _p6SelectChip(
+        key: const Key('p31-delogo-preset-delogo_padded_4'),
+        label: '扩展 4 px',
+        selected: c.deliveryDelogoPresetId == 'delogo_padded_4',
+        onTap: () => c.setDeliveryDelogoPreset('delogo_padded_4'),
+      ),
+      _p6SelectChip(
+        key: const Key('p31-delogo-preset-report_only'),
+        label: '仅报告',
+        selected: c.deliveryDelogoPresetId == 'report_only',
+        onTap: () => c.setDeliveryDelogoPreset('report_only'),
+      ),
+    ],
+  ),
+  Wrap(
+    children: [
+      TextButton(
+        key: const Key('p31-delogo-plan'),
+        onPressed: c.planDeliveryDelogo,
+        child: const Text('规划去标'),
+      ),
+      TextButton(
+        key: const Key('p31-delogo-plan-empty'),
+        onPressed: c.planDeliveryDelogoEmpty,
+        child: const Text('规划空规格'),
+      ),
+      TextButton(
+        key: const Key('p31-delogo-plan-invalid'),
+        onPressed: c.planDeliveryDelogoInvalid,
+        child: const Text('规划非法矩形'),
+      ),
+    ],
+  ),
+  if (c.deliveryDelogoPlan != null)
+    Text(
+      c.deliveryDelogoPlan!.filterGraph,
+      key: const Key('p31-delogo-filter'),
+    ),
+  if (c.deliveryDelogoMissingCode != null)
+    Text(c.deliveryDelogoMissingCode!, key: const Key('p31-delogo-missing')),
+  if (c.deliveryDelogoNote != null)
+    Text(c.deliveryDelogoNote!, key: const Key('p31-delogo-note')),
+];
+
+List<Widget> phase31ColorspaceMatrixWidgets(
+  ProfessionalWorkbenchController c,
+) => [
+  const SizedBox(height: 8),
+  const Text('Phase 31 · 色域矩阵', key: Key('p31-colorspace-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p31-colorspace-preset-matrix_601_525_to_709'),
+        label: '601-525→709',
+        selected: c.colorspaceMatrixPresetId == 'matrix_601_525_to_709',
+        onTap: () => c.setColorspaceMatrixPreset('matrix_601_525_to_709'),
+      ),
+      _p6SelectChip(
+        key: const Key('p31-colorspace-preset-matrix_601_625_to_709'),
+        label: '601-625→709',
+        selected: c.colorspaceMatrixPresetId == 'matrix_601_625_to_709',
+        onTap: () => c.setColorspaceMatrixPreset('matrix_601_625_to_709'),
+      ),
+      _p6SelectChip(
+        key: const Key('p31-colorspace-preset-matrix_709_to_601_525'),
+        label: '709→601-525',
+        selected: c.colorspaceMatrixPresetId == 'matrix_709_to_601_525',
+        onTap: () => c.setColorspaceMatrixPreset('matrix_709_to_601_525'),
+      ),
+      _p6SelectChip(
+        key: const Key('p31-colorspace-preset-report_only'),
+        label: '仅报告',
+        selected: c.colorspaceMatrixPresetId == 'report_only',
+        onTap: () => c.setColorspaceMatrixPreset('report_only'),
+      ),
+    ],
+  ),
+  Wrap(
+    children: [
+      TextButton(
+        key: const Key('p31-colorspace-plan'),
+        onPressed: c.planColorspaceMatrix,
+        child: const Text('规划色域矩阵'),
+      ),
+      TextButton(
+        key: const Key('p31-colorspace-plan-empty'),
+        onPressed: c.planColorspaceMatrixEmpty,
+        child: const Text('规划空规格'),
+      ),
+    ],
+  ),
+  if (c.colorspaceMatrixPlan != null)
+    Text(
+      c.colorspaceMatrixPlan!.filterGraph,
+      key: const Key('p31-colorspace-filter'),
+    ),
+  if (c.colorspaceMatrixMissingCode != null)
+    Text(
+      c.colorspaceMatrixMissingCode!,
+      key: const Key('p31-colorspace-missing'),
+    ),
+  if (c.colorspaceMatrixNote != null)
+    Text(c.colorspaceMatrixNote!, key: const Key('p31-colorspace-note')),
+];
+
+List<Widget> phase31MainsHumNotchWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 31 · 市电哼声陷波', key: Key('p31-hum-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p31-hum-preset-hum_notch_50'),
+        label: '50 Hz',
+        selected: c.mainsHumNotchPresetId == 'hum_notch_50',
+        onTap: () => c.setMainsHumNotchPreset('hum_notch_50'),
+      ),
+      _p6SelectChip(
+        key: const Key('p31-hum-preset-hum_notch_60'),
+        label: '60 Hz',
+        selected: c.mainsHumNotchPresetId == 'hum_notch_60',
+        onTap: () => c.setMainsHumNotchPreset('hum_notch_60'),
+      ),
+      _p6SelectChip(
+        key: const Key('p31-hum-preset-hum_notch_50_harmonics'),
+        label: '50 Hz 谐波',
+        selected: c.mainsHumNotchPresetId == 'hum_notch_50_harmonics',
+        onTap: () => c.setMainsHumNotchPreset('hum_notch_50_harmonics'),
+      ),
+      _p6SelectChip(
+        key: const Key('p31-hum-preset-hum_notch_60_harmonics'),
+        label: '60 Hz 谐波',
+        selected: c.mainsHumNotchPresetId == 'hum_notch_60_harmonics',
+        onTap: () => c.setMainsHumNotchPreset('hum_notch_60_harmonics'),
+      ),
+      _p6SelectChip(
+        key: const Key('p31-hum-preset-report_only'),
+        label: '仅报告',
+        selected: c.mainsHumNotchPresetId == 'report_only',
+        onTap: () => c.setMainsHumNotchPreset('report_only'),
+      ),
+    ],
+  ),
+  Wrap(
+    children: [
+      TextButton(
+        key: const Key('p31-hum-plan'),
+        onPressed: c.planMainsHumNotch,
+        child: const Text('规划哼声陷波'),
+      ),
+      TextButton(
+        key: const Key('p31-hum-plan-invalid'),
+        onPressed: c.planMainsHumNotchInvalid,
+        child: const Text('规划非法频率'),
+      ),
+    ],
+  ),
+  if (c.mainsHumNotchPlan != null)
+    Text(
+      'bandreject ${c.mainsHumNotchPlan!.appliesBandreject} · '
+      'report ${c.mainsHumNotchPlan!.isReportOnly} · '
+      'out ${c.mainsHumNotchPlan!.expectedOutputDurationSec}s',
+      key: const Key('p31-hum-timing'),
+    ),
+  if (c.mainsHumNotchPlan != null)
+    Text(c.mainsHumNotchPlan!.filterGraph, key: const Key('p31-hum-filter')),
+  if (c.mainsHumNotchPlan != null)
+    Text(
+      [for (final w in c.mainsHumNotchPlan!.warnings) w.code].join(','),
+      key: const Key('p31-hum-warnings'),
+    ),
+  if (c.mainsHumNotchPlan?.errorCode != null)
+    Text(c.mainsHumNotchPlan!.errorCode!, key: const Key('p31-hum-error')),
+  if (c.mainsHumNotchNote != null)
+    Text(c.mainsHumNotchNote!, key: const Key('p31-hum-note')),
+];

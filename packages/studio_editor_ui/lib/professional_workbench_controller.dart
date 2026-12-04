@@ -450,6 +450,20 @@ final class ProfessionalWorkbenchController {
   String hissLowpassPresetId = 'hiss_cut_8k';
   audio.HissLowpassPlan? hissLowpassPlan;
   String? hissLowpassNote;
+  String keystonePerspectivePresetId = 'keystone_mild';
+  motion.KeystonePerspectivePlan? keystonePerspectivePlan;
+  String? keystonePerspectiveNote;
+  String deliveryDelogoPresetId = 'delogo_exact';
+  exchange.DeliveryDelogoPlan? deliveryDelogoPlan;
+  String? deliveryDelogoMissingCode;
+  String? deliveryDelogoNote;
+  String colorspaceMatrixPresetId = 'matrix_601_525_to_709';
+  color.ColorspaceMatrixPlan? colorspaceMatrixPlan;
+  String? colorspaceMatrixMissingCode;
+  String? colorspaceMatrixNote;
+  String mainsHumNotchPresetId = 'hum_notch_50';
+  audio.MainsHumNotchPlan? mainsHumNotchPlan;
+  String? mainsHumNotchNote;
   void clearInputs() {
     pixels.clear();
     pcm.clear();
@@ -7935,4 +7949,268 @@ drm
     session.commitProfessional(d, message: '已规划单独嘶声低通（未运行 FFmpeg）');
     status(hissLowpassNote!);
   }
+
+  void setKeystonePerspectivePreset(String id) {
+    keystonePerspectivePresetId = motion.KeystonePerspectivePreset.byId(id).id;
+    planKeystonePerspective();
+  }
+
+  void planKeystonePerspective({
+    bool emptySpec = false,
+    bool invalidQuad = false,
+  }) {
+    keystonePerspectivePresetId = motion.KeystonePerspectivePreset.byId(
+      keystonePerspectivePresetId,
+    ).id;
+    const planner = motion.KeystonePerspectivePlanner();
+    if (emptySpec) {
+      keystonePerspectivePlan = planner.plan(
+        motion.KeystonePerspectiveRequest(
+          preset: motion.KeystonePerspectivePreset(
+            id: 'custom_caller_corners',
+            nameEn: 'Custom Caller Corners',
+            nameZh: '调用方角点',
+            requireCallerCorners: true,
+          ),
+          width: 640,
+          height: 360,
+          durationSeconds: 2.0,
+          frameRate: 30,
+        ),
+      );
+    } else if (invalidQuad) {
+      keystonePerspectivePlan = planner.planPreset(
+        keystonePerspectivePresetId,
+        width: 640,
+        height: 360,
+        durationSeconds: 2.0,
+        frameRate: 30,
+        corners: motion.KeystoneQuad(
+          x0: 0,
+          y0: 0,
+          x1: 640,
+          y1: 0,
+          x2: 624,
+          y2: 360,
+          x3: 16,
+          y3: 360,
+        ),
+      );
+    } else {
+      keystonePerspectivePlan = planner.planPreset(
+        keystonePerspectivePresetId,
+        width: 640,
+        height: 360,
+        durationSeconds: 2.0,
+        frameRate: 30,
+      );
+    }
+    final plan = keystonePerspectivePlan!;
+    final warningCodes = [for (final w in plan.warnings) w.code.id];
+    keystonePerspectiveNote =
+        '梯形校正：preset=${plan.presetId} · '
+        'applied=${plan.appliedFilter} · reportOnly=${plan.reportOnly} · '
+        'unchanged=${plan.pixelsUnchanged} · ok=${plan.ok} · '
+        'out=${plan.outputWidth}x${plan.outputHeight} · '
+        'error=${plan.errorCode?.name ?? "none"} · '
+        'warnings=${warningCodes.isEmpty ? "none" : warningCodes.join(",")}';
+    final d = Map<String, dynamic>.from(data);
+    d['keystonePerspective'] = {
+      'preset': keystonePerspectivePresetId,
+      'coreFilter': plan.coreFilter,
+      'filterGraph': plan.filterGraph,
+      'appliedFilter': plan.appliedFilter,
+      'reportOnly': plan.reportOnly,
+      'ok': plan.ok,
+      'outputWidth': plan.outputWidth,
+      'outputHeight': plan.outputHeight,
+      'errorCode': plan.errorCode?.name,
+    };
+    session.commitProfessional(d, message: '已规划梯形透视校正（未运行 FFmpeg）');
+    status(keystonePerspectiveNote!);
+  }
+
+  void planKeystonePerspectiveEmpty() =>
+      planKeystonePerspective(emptySpec: true);
+
+  void planKeystonePerspectiveInvalid() =>
+      planKeystonePerspective(invalidQuad: true);
+
+  void setDeliveryDelogoPreset(String id) {
+    deliveryDelogoPresetId = exchange.DeliveryDelogoPreset.fromId(id).id;
+    planDeliveryDelogo();
+  }
+
+  void planDeliveryDelogo({bool emptySpec = false, bool invalidSpec = false}) {
+    deliveryDelogoPresetId = exchange.DeliveryDelogoPreset.fromId(
+      deliveryDelogoPresetId,
+    ).id;
+    const planner = exchange.DeliveryDelogoPlanner();
+    if (emptySpec) {
+      deliveryDelogoPlan = planner.planPreset(
+        exchange.DeliveryDelogoPreset.reportOnly,
+        width: 320,
+        height: 180,
+        fps: 24,
+        durationMs: 2000,
+      );
+    } else if (invalidSpec) {
+      deliveryDelogoPlan = planner.planPreset(
+        exchange.DeliveryDelogoPreset.delogoExact,
+        width: 320,
+        height: 180,
+        fps: 24,
+        durationMs: 2000,
+        x: -1,
+        y: 20,
+        w: 40,
+        h: 24,
+      );
+    } else {
+      final preset = exchange.DeliveryDelogoPreset.fromId(
+        deliveryDelogoPresetId,
+      );
+      deliveryDelogoPlan = planner.planPreset(
+        preset,
+        width: 320,
+        height: 180,
+        fps: 24,
+        durationMs: 2000,
+        x: preset == exchange.DeliveryDelogoPreset.reportOnly ? 20 : null,
+        y: preset == exchange.DeliveryDelogoPreset.reportOnly ? 20 : null,
+        w: preset == exchange.DeliveryDelogoPreset.reportOnly ? 40 : null,
+        h: preset == exchange.DeliveryDelogoPreset.reportOnly ? 24 : null,
+      );
+    }
+    final plan = deliveryDelogoPlan!;
+    deliveryDelogoMissingCode = plan.ok
+        ? null
+        : plan.insufficientDelogoIssue?.code.id;
+    if (plan.ok) {
+      deliveryDelogoNote =
+          '交付去标：preset=${plan.request.presetId} · '
+          'ok=${plan.ok} · graph=${plan.filterGraph.length}';
+    } else {
+      deliveryDelogoNote =
+          '交付去标：preset=$deliveryDelogoPresetId · '
+          'missing=${deliveryDelogoMissingCode ?? "none"}';
+    }
+    final d = Map<String, dynamic>.from(data);
+    d['deliveryDelogo'] = {
+      'preset': deliveryDelogoPresetId,
+      'ok': plan.ok,
+      'missing': deliveryDelogoMissingCode,
+      'filterGraph': plan.filterGraph,
+    };
+    session.commitProfessional(d, message: '已规划交付去标（未运行 FFmpeg）');
+    status(deliveryDelogoNote!);
+  }
+
+  void planDeliveryDelogoEmpty() => planDeliveryDelogo(emptySpec: true);
+
+  void planDeliveryDelogoInvalid() => planDeliveryDelogo(invalidSpec: true);
+
+  void setColorspaceMatrixPreset(String id) {
+    colorspaceMatrixPresetId = color.ColorspaceMatrixPresetId.fromId(id).id;
+    planColorspaceMatrix();
+  }
+
+  void planColorspaceMatrix({bool emptySpec = false}) {
+    final presetId = color.ColorspaceMatrixPresetId.fromId(
+      colorspaceMatrixPresetId,
+    );
+    colorspaceMatrixPresetId = presetId.id;
+    const planner = color.ColorspaceMatrixPlanner();
+    if (emptySpec) {
+      colorspaceMatrixPlan = planner.planPreset(
+        color.ColorspaceMatrixPresetId.reportOnly,
+        width: 320,
+        height: 180,
+        frameRate: 24,
+        durationSeconds: 2,
+      );
+    } else if (presetId == color.ColorspaceMatrixPresetId.reportOnly) {
+      colorspaceMatrixPlan = planner.planPreset(
+        presetId,
+        width: 320,
+        height: 180,
+        frameRate: 24,
+        durationSeconds: 2,
+        inputMatrix: 'smpte170m',
+        outputMatrix: 'bt709',
+        inputRange: 'tv',
+        outputRange: 'tv',
+      );
+    } else {
+      colorspaceMatrixPlan = planner.planPreset(
+        presetId,
+        width: 320,
+        height: 180,
+        frameRate: 24,
+        durationSeconds: 2,
+      );
+    }
+    final plan = colorspaceMatrixPlan!;
+    colorspaceMatrixMissingCode = plan.ok ? null : plan.errorCode;
+    if (plan.ok) {
+      colorspaceMatrixNote =
+          '色域矩阵：preset=${plan.request.presetId ?? colorspaceMatrixPresetId} · '
+          'ok=${plan.ok} · graph=${plan.filterGraph.length}';
+    } else {
+      colorspaceMatrixNote =
+          '色域矩阵：preset=$colorspaceMatrixPresetId · '
+          'missing=${colorspaceMatrixMissingCode ?? "none"}';
+    }
+    final d = Map<String, dynamic>.from(data);
+    d['colorspaceMatrix'] = {
+      'preset': colorspaceMatrixPresetId,
+      'ok': plan.ok,
+      'missing': colorspaceMatrixMissingCode,
+      'filterGraph': plan.filterGraph,
+      'errorCode': plan.errorCode,
+    };
+    session.commitProfessional(d, message: '已规划 SDR 色域矩阵转换（未运行 FFmpeg）');
+    status(colorspaceMatrixNote!);
+  }
+
+  void planColorspaceMatrixEmpty() => planColorspaceMatrix(emptySpec: true);
+
+  void setMainsHumNotchPreset(String id) {
+    mainsHumNotchPresetId = audio.MainsHumNotchPresetId.fromId(id).id;
+    planMainsHumNotch();
+  }
+
+  void planMainsHumNotch({bool invalidFrequency = false}) {
+    final presetId = audio.MainsHumNotchPresetId.fromId(mainsHumNotchPresetId);
+    mainsHumNotchPresetId = presetId.id;
+    mainsHumNotchPlan = const audio.MainsHumNotchPlanner().plan(
+      input: audio.MainsHumNotchInput(
+        durationSec: 3.0,
+        sampleRateHz: 48000,
+        channelCount: 2,
+        fundamentalHz: invalidFrequency ? 3000 : null,
+      ),
+      presetId: presetId,
+    );
+    final plan = mainsHumNotchPlan!;
+    final warningCodes = [for (final w in plan.warnings) w.code];
+    mainsHumNotchNote =
+        '市电哼声：preset=${plan.preset.id.id} · '
+        'bandreject=${plan.appliesBandreject} · reportOnly=${plan.isReportOnly} · '
+        'out=${plan.expectedOutputDurationSec}s · '
+        'error=${plan.errorCode ?? "none"} · '
+        'warnings=${warningCodes.isEmpty ? "none" : warningCodes.join(",")}';
+    final d = Map<String, dynamic>.from(data);
+    d['mainsHumNotch'] = {
+      'preset': mainsHumNotchPresetId,
+      'appliesBandreject': plan.appliesBandreject,
+      'isReportOnly': plan.isReportOnly,
+      'filterGraph': plan.filterGraph,
+      'errorCode': plan.errorCode,
+    };
+    session.commitProfessional(d, message: '已规划单独市电哼声陷波（未运行 FFmpeg）');
+    status(mainsHumNotchNote!);
+  }
+
+  void planMainsHumNotchInvalid() => planMainsHumNotch(invalidFrequency: true);
 }
