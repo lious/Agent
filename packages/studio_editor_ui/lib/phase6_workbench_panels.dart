@@ -2369,3 +2369,267 @@ List<Widget> phase18PublishMetaWidgets(ProfessionalWorkbenchController c) => [
   if (c.publishNote != null)
     Text(c.publishNote!, key: const Key('p18-publish-note')),
 ];
+
+List<Widget> phase19MulticamSyncWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 19 · 多机位时间码与音频对齐', key: Key('p19-sync-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p19-sync-strategy-timecode_first'),
+        label: '时间码优先',
+        selected: c.syncStrategyId == 'timecode_first',
+        onTap: () => c.setMulticamStrategy('timecode_first'),
+      ),
+      _p6SelectChip(
+        key: const Key('p19-sync-strategy-audio_waveform_xcorr'),
+        label: '音频互相关',
+        selected: c.syncStrategyId == 'audio_waveform_xcorr',
+        onTap: () => c.setMulticamStrategy('audio_waveform_xcorr'),
+      ),
+      _p6SelectChip(
+        key: const Key('p19-sync-strategy-hybrid_verify'),
+        label: '混合校验',
+        selected: c.syncStrategyId == 'hybrid_verify',
+        onTap: () => c.setMulticamStrategy('hybrid_verify'),
+      ),
+    ],
+  ),
+  TextButton(
+    key: const Key('p19-sync-plan'),
+    onPressed: c.planMulticamSync,
+    child: const Text('规划对齐'),
+  ),
+  if (c.syncPlan != null)
+    Text(
+      [
+        for (final alignment in c.syncPlan!.alignments)
+          '${alignment.cameraId}: '
+          '${alignment.relativeOffsetMs.toStringAsFixed(3)} ms / '
+          '${alignment.offsetFrames.toStringAsFixed(3)} f / '
+          '置信度 ${alignment.confidence.toStringAsFixed(4)}'
+          '${alignment.isReference ? " (参考)" : ""}',
+      ].join('\n'),
+      key: const Key('p19-sync-offsets'),
+    ),
+  if (c.syncPlan != null)
+    Text(
+      c.syncPlan!.commonOverlap.hasCommonOverlap
+          ? '公共重叠 ${c.syncPlan!.commonOverlap.commonOverlapStartMs.toStringAsFixed(3)}-'
+            '${c.syncPlan!.commonOverlap.commonOverlapEndMs.toStringAsFixed(3)} ms · '
+            '时长 ${c.syncPlan!.commonOverlap.commonOverlapDurationMs.toStringAsFixed(3)} ms'
+          : '无公共重叠窗口',
+      key: const Key('p19-sync-overlap'),
+    ),
+  if (c.syncNote != null) Text(c.syncNote!, key: const Key('p19-sync-note')),
+];
+
+List<Widget> phase19HighlightReelWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 19 · 高光钩子剪辑规划', key: Key('p19-hl-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p19-hl-preset-tiktok_30s_hook'),
+        label: '抖音 30 秒',
+        selected: c.highlightPresetId == 'tiktok_30s_hook',
+        onTap: () => c.setHighlightPreset('tiktok_30s_hook'),
+      ),
+      _p6SelectChip(
+        key: const Key('p19-hl-preset-youtube_shorts_60s'),
+        label: 'Shorts 60 秒',
+        selected: c.highlightPresetId == 'youtube_shorts_60s',
+        onTap: () => c.setHighlightPreset('youtube_shorts_60s'),
+      ),
+      _p6SelectChip(
+        key: const Key('p19-hl-preset-trailer_90s_arc'),
+        label: '预告片 90 秒',
+        selected: c.highlightPresetId == 'trailer_90s_arc',
+        onTap: () => c.setHighlightPreset('trailer_90s_arc'),
+      ),
+      _p6SelectChip(
+        key: const Key('p19-hl-pin'),
+        label: '钩子置顶',
+        selected: c.highlightPinHook,
+        onTap: () => c.setHighlightPinHook(!c.highlightPinHook),
+      ),
+    ],
+  ),
+  TextButton(
+    key: const Key('p19-hl-plan'),
+    onPressed: c.planHighlightReel,
+    child: const Text('规划高光'),
+  ),
+  if (c.highlightPlan != null)
+    Text(
+      [
+        for (final segment in c.highlightPlan!.segments)
+          '${segment.role.id}:${segment.segmentId}',
+      ].join(' · '),
+      key: const Key('p19-hl-segments'),
+    ),
+  if (c.highlightPlan != null)
+    Text(
+      '时长 ${c.highlightPlan!.totalReelDurationMs} ms · '
+      '覆盖率 ${c.highlightPlan!.sourceCoverageRatio.toStringAsFixed(3)} · '
+      '预算 ${c.highlightPlan!.budgetUtilizationRatio.toStringAsFixed(3)} · '
+      '钩子置顶 ${c.highlightPlan!.hasPinnedHook}',
+      key: const Key('p19-hl-summary'),
+    ),
+  if (c.highlightPlan != null)
+    Text(
+      c.highlightPlan!.ffmpegFilterGraph,
+      key: const Key('p19-hl-graph'),
+    ),
+  if (c.highlightNote != null) Text(c.highlightNote!, key: const Key('p19-hl-note')),
+];
+
+List<Widget> phase19ProxyCacheWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 19 · 代理转码与缓存生命周期', key: Key('p19-proxy-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p19-proxy-policy-half_res_h264_fast'),
+        label: '半分辨率 H.264',
+        selected: c.proxyPolicyId == 'half_res_h264_fast',
+        onTap: () => c.setProxyPolicy('half_res_h264_fast'),
+      ),
+      _p6SelectChip(
+        key: const Key('p19-proxy-policy-quarter_res_mobile_edit'),
+        label: '四分之一移动剪辑',
+        selected: c.proxyPolicyId == 'quarter_res_mobile_edit',
+        onTap: () => c.setProxyPolicy('quarter_res_mobile_edit'),
+      ),
+      _p6SelectChip(
+        key: const Key('p19-proxy-policy-prores_proxy_1080p'),
+        label: 'ProRes 1080p',
+        selected: c.proxyPolicyId == 'prores_proxy_1080p',
+        onTap: () => c.setProxyPolicy('prores_proxy_1080p'),
+      ),
+    ],
+  ),
+  TextButton(
+    key: const Key('p19-proxy-plan'),
+    onPressed: c.planProxyCache,
+    child: const Text('规划代理与缓存'),
+  ),
+  if (c.proxyPlan != null)
+    Text(
+      '跳过 ${c.proxyPlan!.summary.skipNotNeededCount} · '
+      '复用 ${c.proxyPlan!.summary.reuseValidCount} · '
+      '新建 ${c.proxyPlan!.summary.generateNewCount} · '
+      '重建 ${c.proxyPlan!.summary.rebuildStaleCount} · '
+      '净增量 ${c.proxyPlan!.summary.estimatedNetDeltaBytes} 字节 · '
+      '队列 ${[
+        for (final job in c.proxyPlan!.jobs) '${job.assetId}:${job.action.name}',
+      ].join(",")}',
+      key: const Key('p19-proxy-queue'),
+    ),
+  if (c.cachePlan != null)
+    Text(
+      '配额 ${c.cachePlan!.quotaSatisfied ? "满足" : "仍超限"} · '
+      '扫描 ${c.cachePlan!.scannedBytes} · '
+      '回收 ${c.cachePlan!.reclaimedBytes} · '
+      '保留 ${c.cachePlan!.retainedBytes} · '
+      '驱逐 ${[
+        for (final decision in c.cachePlan!.decisions)
+          if (decision.evicted) '${decision.entry.entryId}:${decision.reason!.name}',
+      ].join(",")}',
+      key: const Key('p19-proxy-eviction'),
+    ),
+  if (c.proxyNote != null) Text(c.proxyNote!, key: const Key('p19-proxy-note')),
+];
+
+List<Widget> phase19ExportBudgetWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 19 · 导出体积预算与画质对比', key: Key('p19-budget-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p19-budget-preset-discord_25mb'),
+        label: 'Discord 25MB',
+        selected: c.exportPresetId == 'discord_25mb',
+        onTap: () => c.setExportPreset('discord_25mb'),
+      ),
+      _p6SelectChip(
+        key: const Key('p19-budget-preset-email_50mb'),
+        label: '邮件 50MB',
+        selected: c.exportPresetId == 'email_50mb',
+        onTap: () => c.setExportPreset('email_50mb'),
+      ),
+      _p6SelectChip(
+        key: const Key('p19-budget-preset-tiktok_vertical_1080p'),
+        label: 'TikTok 竖屏',
+        selected: c.exportPresetId == 'tiktok_vertical_1080p',
+        onTap: () => c.setExportPreset('tiktok_vertical_1080p'),
+      ),
+      _p6SelectChip(
+        key: const Key('p19-budget-preset-youtube_4k_hdr'),
+        label: 'YouTube 4K HDR',
+        selected: c.exportPresetId == 'youtube_4k_hdr',
+        onTap: () => c.setExportPreset('youtube_4k_hdr'),
+      ),
+      _p6SelectChip(
+        key: const Key('p19-budget-preset-archive_master_prores'),
+        label: 'ProRes 归档',
+        selected: c.exportPresetId == 'archive_master_prores',
+        onTap: () => c.setExportPreset('archive_master_prores'),
+      ),
+    ],
+  ),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p19-budget-scene-static_talking_head'),
+        label: '口播静态',
+        selected: c.exportSceneId == 'static_talking_head',
+        onTap: () => c.setExportScene('static_talking_head'),
+      ),
+      _p6SelectChip(
+        key: const Key('p19-budget-scene-standard_vlog'),
+        label: '常规 vlog',
+        selected: c.exportSceneId == 'standard_vlog',
+        onTap: () => c.setExportScene('standard_vlog'),
+      ),
+      _p6SelectChip(
+        key: const Key('p19-budget-scene-high_motion_gaming'),
+        label: '高运动游戏',
+        selected: c.exportSceneId == 'high_motion_gaming',
+        onTap: () => c.setExportScene('high_motion_gaming'),
+      ),
+    ],
+  ),
+  TextButton(
+    key: const Key('p19-budget-plan'),
+    onPressed: c.planExportBudget,
+    child: const Text('规划导出预算'),
+  ),
+  if (c.exportReport != null)
+    Text(
+      '推荐 ${c.exportReport!.recommendedPlan.codec.displayName} · '
+      '${c.exportReport!.recommendedPlan.outputWidth}x'
+      '${c.exportReport!.recommendedPlan.outputHeight} @ '
+      '${c.exportReport!.recommendedPlan.outputFps.toStringAsFixed(3)} fps · '
+      '${c.exportReport!.recommendedPlan.videoBitrateKbps} kbps · '
+      '画质 ${c.exportReport!.recommendedPlan.qualityScore.toStringAsFixed(1)} · '
+      'VMAF ${c.exportReport!.recommendedPlan.estimatedVmafLow.toStringAsFixed(1)}-'
+      '${c.exportReport!.recommendedPlan.estimatedVmafHigh.toStringAsFixed(1)} · '
+      '体积 ${c.exportReport!.recommendedPlan.estimatedTotalSizeMb.toStringAsFixed(2)} MB · '
+      '2-pass ${c.exportReport!.recommendedPlan.recommendTwoPass ? "建议" : "不必"}',
+      key: const Key('p19-budget-summary'),
+    ),
+  if (c.exportReport != null)
+    Text(
+      [
+        for (final plan in c.exportReport!.plans)
+          '${plan.codec.id}:'
+          '${plan.outputWidth}x${plan.outputHeight}@'
+          '${plan.outputFps.toStringAsFixed(3)}/'
+          'q${plan.qualityScore.toStringAsFixed(1)}'
+          '${identical(plan, c.exportReport!.recommendedPlan) || plan == c.exportReport!.recommendedPlan ? "*" : ""}',
+      ].join(' · '),
+      key: const Key('p19-budget-compare'),
+    ),
+  if (c.exportNote != null) Text(c.exportNote!, key: const Key('p19-budget-note')),
+];

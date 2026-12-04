@@ -285,6 +285,22 @@ final class ProfessionalWorkbenchController {
   doc.MusicAttributionManifest? publishMusic;
   doc.CreatorPublishBundle? publishBundle;
   String? publishNote;
+  // Phase 19 workbench assembly state.
+  String syncStrategyId = 'timecode_first';
+  audio.MulticamSyncPlan? syncPlan;
+  String? syncNote;
+  String highlightPresetId = 'tiktok_30s_hook';
+  bool highlightPinHook = true;
+  nle.HighlightReelPlan? highlightPlan;
+  String? highlightNote;
+  String proxyPolicyId = 'half_res_h264_fast';
+  doc.ProxyTranscodePlan? proxyPlan;
+  doc.CacheEvictionPlan? cachePlan;
+  String? proxyNote;
+  String exportPresetId = 'discord_25mb';
+  String exportSceneId = 'high_motion_gaming';
+  exchange.ExportQualityComparisonReport? exportReport;
+  String? exportNote;
   void clearInputs() {
     pixels.clear();
     pcm.clear();
@@ -5100,5 +5116,422 @@ drm
     };
     session.commitProfessional(d, message: '已生成创作者发布元数据套件预览');
     status(publishNote!);
+  }
+
+  void setMulticamStrategy(String id) {
+    syncStrategyId = audio.MulticamSyncStrategy.fromId(id).id;
+    planMulticamSync();
+  }
+
+  List<double> _phase19SyncEnvelope({required int pulseAtHop}) {
+    const hops = 600;
+    return [
+      for (var i = 0; i < hops; i++)
+        (i >= pulseAtHop && i < pulseAtHop + 40) ? 1.0 : 0.02,
+    ];
+  }
+
+  List<audio.MulticamCameraTrack> _phase19SyncCameras() => [
+    audio.MulticamCameraTrack(
+      cameraId: 'cam_a',
+      durationMs: 6000,
+      rmsEnvelope: _phase19SyncEnvelope(pulseAtHop: 200),
+      envelopeHopMs: 10,
+      startTimecode: audio.SmpteTimecode.parse(
+        '01:00:00:00',
+        frameRate: 30,
+      ),
+    ),
+    audio.MulticamCameraTrack(
+      cameraId: 'cam_b',
+      durationMs: 6000,
+      rmsEnvelope: _phase19SyncEnvelope(pulseAtHop: 140),
+      envelopeHopMs: 10,
+      startTimecode: audio.SmpteTimecode.parse(
+        '01:00:00:18',
+        frameRate: 30,
+      ),
+    ),
+    audio.MulticamCameraTrack(
+      cameraId: 'cam_c',
+      durationMs: 6000,
+      rmsEnvelope: _phase19SyncEnvelope(pulseAtHop: 230),
+      envelopeHopMs: 10,
+      startTimecode: audio.SmpteTimecode.parse(
+        '00:59:59:21',
+        frameRate: 30,
+      ),
+    ),
+  ];
+
+  void planMulticamSync() {
+    final strategy = audio.MulticamSyncStrategy.fromId(syncStrategyId);
+    syncStrategyId = strategy.id;
+    syncPlan = const audio.MulticamSyncEngine().sync(
+      config: audio.MulticamSyncConfig(
+        strategy: strategy,
+        frameRate: 30,
+        referenceCameraId: 'cam_a',
+        envelopeHopMs: 10,
+      ),
+      cameras: _phase19SyncCameras(),
+    );
+    final plan = syncPlan!;
+    final offsets = [
+      for (final alignment in plan.alignments)
+        '${alignment.cameraId}:'
+        '${alignment.relativeOffsetMs.toStringAsFixed(3)}ms/'
+        '${alignment.offsetFrames.toStringAsFixed(3)}f/'
+        'c${alignment.confidence.toStringAsFixed(4)}',
+    ].join(' · ');
+    final overlap = plan.commonOverlap;
+    syncNote =
+        '多机位对齐：strategy=${strategy.id} · ref=${plan.referenceCameraId} · '
+        '$offsets · overlap=${overlap.hasCommonOverlap ? "yes" : "no"} '
+        '${overlap.commonOverlapStartMs.toStringAsFixed(3)}-'
+        '${overlap.commonOverlapEndMs.toStringAsFixed(3)} '
+        '(${overlap.commonOverlapDurationMs.toStringAsFixed(3)} ms)';
+    final d = Map<String, dynamic>.from(data);
+    d['multicamSync'] = {
+      'strategy': syncStrategyId,
+      'reference': plan.referenceCameraId,
+      'overlapMs': overlap.commonOverlapDurationMs,
+    };
+    session.commitProfessional(d, message: '已规划多机位时间码与音频对齐（未执行 FFmpeg）');
+    status(syncNote!);
+  }
+
+  void setHighlightPreset(String id) {
+    highlightPresetId = nle.HighlightReelConfig.byId(id).id;
+    planHighlightReel();
+  }
+
+  void setHighlightPinHook(bool value) {
+    highlightPinHook = value;
+    if (highlightPlan != null) {
+      planHighlightReel();
+    } else {
+      status(highlightPinHook ? '已开启黄金钩子置顶' : '已关闭黄金钩子置顶');
+    }
+  }
+
+  nle.HighlightReelConfig _phase19HighlightConfig() {
+    final base = nle.HighlightReelConfig.byId(highlightPresetId);
+    highlightPresetId = base.id;
+    if (highlightPinHook == base.pinGoldenHookFirst) {
+      return base;
+    }
+    return nle.HighlightReelConfig(
+      id: base.id,
+      kind: base.kind,
+      nameEn: base.nameEn,
+      nameZh: base.nameZh,
+      targetDurationMs: base.targetDurationMs,
+      pinGoldenHookFirst: highlightPinHook,
+      goldenHookMaxDurationMs: base.goldenHookMaxDurationMs,
+      minSegmentDurationMs: base.minSegmentDurationMs,
+      maxSegmentDurationMs: base.maxSegmentDurationMs,
+      weights: base.weights,
+      transitionOverlapMs: base.transitionOverlapMs,
+      mergeGapMs: base.mergeGapMs,
+    );
+  }
+
+  List<nle.HighlightCandidateSegment> _phase19HighlightCandidates() => [
+    nle.HighlightCandidateSegment(
+      id: 'hook',
+      sourceStartMs: 1000,
+      sourceEndMs: 5000,
+      audioEnergy: 0.82,
+      visualMotion: 0.74,
+      subtitleKeywordScore: 0.55,
+      preferredRole: nle.HighlightNarrativeRole.hook,
+    ),
+    nle.HighlightCandidateSegment(
+      id: 'build',
+      sourceStartMs: 12000,
+      sourceEndMs: 16000,
+      audioEnergy: 0.56,
+      visualMotion: 0.52,
+      subtitleKeywordScore: 0.40,
+    ),
+    nle.HighlightCandidateSegment(
+      id: 'climax',
+      sourceStartMs: 28000,
+      sourceEndMs: 33000,
+      audioEnergy: 0.98,
+      visualMotion: 0.96,
+      subtitleKeywordScore: 0.70,
+    ),
+    nle.HighlightCandidateSegment(
+      id: 'cta',
+      sourceStartMs: 50000,
+      sourceEndMs: 54000,
+      audioEnergy: 0.72,
+      visualMotion: 0.60,
+      subtitleKeywordScore: 0.80,
+      preferredRole: nle.HighlightNarrativeRole.cta,
+    ),
+  ];
+
+  void planHighlightReel() {
+    final config = _phase19HighlightConfig();
+    highlightPlan = const nle.HighlightReelPlanner().plan(
+      candidates: _phase19HighlightCandidates(),
+      config: config,
+      sourceTotalDurationMs: 60000,
+    );
+    final plan = highlightPlan!;
+    final roles = [
+      for (final segment in plan.segments) segment.role.id,
+    ].join(',');
+    highlightNote =
+        '高光剪辑：preset=${config.id} · ${config.nameZh} · '
+        'pin=${config.pinGoldenHookFirst} · '
+        'duration=${plan.totalReelDurationMs} · '
+        'coverage=${plan.sourceCoverageRatio.toStringAsFixed(3)} · '
+        'roles=$roles';
+    final d = Map<String, dynamic>.from(data);
+    d['highlightReel'] = {
+      'preset': highlightPresetId,
+      'pinHook': highlightPinHook,
+      'duration': plan.totalReelDurationMs,
+      'coverage': plan.sourceCoverageRatio,
+      'segments': plan.segments.length,
+    };
+    session.commitProfessional(d, message: '已规划高光钩子剪辑（未执行 FFmpeg）');
+    status(highlightNote!);
+  }
+
+  void setProxyPolicy(String id) {
+    final policy = doc.ProxyTranscodePolicy.builtInById(id);
+    if (policy == null) {
+      throw ArgumentError.value(id, 'id', 'unknown built-in proxy policy');
+    }
+    proxyPolicyId = policy.id;
+    planProxyCache();
+  }
+
+  static const _phase19HashA =
+      'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+  static const _phase19HashB =
+      'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+  static const _phase19HashC =
+      'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc';
+  static const _phase19HashD =
+      'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd';
+  static const _phase19HashStale =
+      'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
+
+  List<doc.ProxySourceAsset> _phase19ProxyAssets() => [
+    doc.ProxySourceAsset(
+      assetId: 'clip_4k_hevc',
+      width: 3840,
+      height: 2160,
+      codec: 'hevc',
+      durationMs: 60000,
+      sourceContentHash: _phase19HashA,
+      frameRate: 30,
+      bitrateKbps: 50000,
+      bitDepth: 10,
+    ),
+    doc.ProxySourceAsset(
+      assetId: 'clip_1080_h264',
+      width: 1920,
+      height: 1080,
+      codec: 'h264',
+      durationMs: 30000,
+      sourceContentHash: _phase19HashB,
+      frameRate: 30,
+      bitrateKbps: 8000,
+      bitDepth: 8,
+    ),
+    doc.ProxySourceAsset(
+      assetId: 'clip_reuse_ok',
+      width: 3840,
+      height: 2160,
+      codec: 'hevc',
+      durationMs: 45000,
+      sourceContentHash: _phase19HashC,
+      frameRate: 24,
+      bitrateKbps: 60000,
+      bitDepth: 10,
+    ),
+    doc.ProxySourceAsset(
+      assetId: 'clip_stale_4k',
+      width: 3840,
+      height: 2160,
+      codec: 'av1',
+      durationMs: 40000,
+      sourceContentHash: _phase19HashD,
+      frameRate: 30,
+      bitrateKbps: 45000,
+      bitDepth: 10,
+    ),
+  ];
+
+  List<doc.ExistingProxyArtifact> _phase19ExistingProxies(String policyId) => [
+    doc.ExistingProxyArtifact(
+      assetId: 'clip_reuse_ok',
+      policyId: policyId,
+      sourceContentHash: _phase19HashC,
+      path: 'cache/proxy/clip_reuse_ok.mov',
+      sizeBytes: 12 * 1000 * 1000,
+      isValid: true,
+    ),
+    doc.ExistingProxyArtifact(
+      assetId: 'clip_stale_4k',
+      policyId: policyId,
+      sourceContentHash: _phase19HashStale,
+      path: 'cache/proxy/clip_stale_4k.mov',
+      sizeBytes: 8 * 1000 * 1000,
+      isValid: true,
+    ),
+  ];
+
+  List<doc.CacheEntry> _phase19CacheEntries() => [
+    doc.CacheEntry(
+      entryId: 'pinned_proxy',
+      category: doc.CacheCategory.proxy,
+      sizeBytes: 8 * 1000 * 1000,
+      lastAccessedEpochMs: 19 * 24 * 60 * 60 * 1000,
+      projectId: 'proj_open',
+      assetId: 'hero_clip',
+      pinned: true,
+    ),
+    doc.CacheEntry(
+      entryId: 'active_preview',
+      category: doc.CacheCategory.renderPreview,
+      sizeBytes: 3 * 1000 * 1000,
+      lastAccessedEpochMs: 19 * 24 * 60 * 60 * 1000,
+      projectId: 'proj_open',
+    ),
+    doc.CacheEntry(
+      entryId: 'locked_wave',
+      category: doc.CacheCategory.waveformThumbnail,
+      sizeBytes: 2 * 1000 * 1000,
+      lastAccessedEpochMs: 18 * 24 * 60 * 60 * 1000,
+      assetId: 'locked_clip',
+    ),
+    doc.CacheEntry(
+      entryId: 'orphan_old',
+      category: doc.CacheCategory.orphan,
+      sizeBytes: 4 * 1000 * 1000,
+      lastAccessedEpochMs: 2 * 24 * 60 * 60 * 1000,
+    ),
+    doc.CacheEntry(
+      entryId: 'expired_proxy',
+      category: doc.CacheCategory.proxy,
+      sizeBytes: 5 * 1000 * 1000,
+      lastAccessedEpochMs: 1 * 24 * 60 * 60 * 1000,
+    ),
+    doc.CacheEntry(
+      entryId: 'lru_preview',
+      category: doc.CacheCategory.renderPreview,
+      sizeBytes: 6 * 1000 * 1000,
+      lastAccessedEpochMs: 18 * 24 * 60 * 60 * 1000,
+    ),
+  ];
+
+  void planProxyCache() {
+    final policy = doc.ProxyTranscodePolicy.builtInById(proxyPolicyId) ??
+        doc.ProxyTranscodePolicy.halfResH264Fast;
+    proxyPolicyId = policy.id;
+    proxyPlan = const doc.ProxyTranscodePlanner().plan(
+      policy: policy,
+      assets: _phase19ProxyAssets(),
+      existingProxies: _phase19ExistingProxies(policy.id),
+    );
+    const nowEpochMs = 20 * 24 * 60 * 60 * 1000;
+    cachePlan = const doc.CacheLifecycleManager().plan(
+      policy: doc.CachePolicy.megabytes(
+        maxQuotaMegabytes: 15,
+        maxRetentionDays: 7,
+      ),
+      entries: _phase19CacheEntries(),
+      nowEpochMs: nowEpochMs,
+      activeProjectIds: const ['proj_open'],
+      lockedAssetIds: const ['locked_clip'],
+    );
+    final transcode = proxyPlan!;
+    final eviction = cachePlan!;
+    final queue = [
+      for (final job in transcode.jobs) '${job.assetId}:${job.action.name}',
+    ].join(',');
+    proxyNote =
+        '代理缓存：policy=${policy.id} · '
+        'skip=${transcode.summary.skipNotNeededCount} · '
+        'reuse=${transcode.summary.reuseValidCount} · '
+        'generate=${transcode.summary.generateNewCount} · '
+        'rebuild=${transcode.summary.rebuildStaleCount} · '
+        'net=${transcode.summary.estimatedNetDeltaBytes} · '
+        'evicted=${eviction.decisions.where((item) => item.evicted).length} · '
+        'reclaimed=${eviction.reclaimedBytes} · '
+        'retained=${eviction.retainedBytes} · '
+        'quota=${eviction.quotaSatisfied}';
+    final d = Map<String, dynamic>.from(data);
+    d['proxyCache'] = {
+      'policy': proxyPolicyId,
+      'generate': transcode.summary.generateNewCount,
+      'rebuild': transcode.summary.rebuildStaleCount,
+      'reuse': transcode.summary.reuseValidCount,
+      'skip': transcode.summary.skipNotNeededCount,
+      'evicted': eviction.decisions.where((item) => item.evicted).length,
+      'queue': queue,
+    };
+    session.commitProfessional(d, message: '已规划代理转码与缓存生命周期（干跑，未写盘）');
+    status(proxyNote!);
+  }
+
+  void setExportPreset(String id) {
+    exportPresetId = exchange.ExportBudgetPreset.byId(id).presetId;
+    planExportBudget();
+  }
+
+  void setExportScene(String id) {
+    exportSceneId = exchange.ExportSceneComplexity.fromId(id).id;
+    planExportBudget();
+  }
+
+  void planExportBudget() {
+    final preset = exchange.ExportBudgetPreset.byId(exportPresetId);
+    final scene = exchange.ExportSceneComplexity.fromId(exportSceneId);
+    exportPresetId = preset.presetId;
+    exportSceneId = scene.id;
+    exportReport = const exchange.ExportBudgetPlanner().compare(
+      exchange.ExportBudgetRequest(
+        durationSeconds: 180,
+        sourceWidth: 3840,
+        sourceHeight: 2160,
+        sourceFps: 60,
+        sceneComplexity: scene,
+        preset: preset,
+      ),
+    );
+    final report = exportReport!;
+    final recommended = report.recommendedPlan;
+    exportNote =
+        '导出预算：preset=${preset.presetId} · scene=${scene.id} · '
+        'rec=${recommended.codec.id} · '
+        '${recommended.outputWidth}x${recommended.outputHeight} @ '
+        '${recommended.outputFps.toStringAsFixed(3)} · '
+        '${recommended.videoBitrateKbps} kbps · '
+        'q=${recommended.qualityScore.toStringAsFixed(1)} · '
+        'vmaf=${recommended.estimatedVmafLow.toStringAsFixed(1)}-'
+        '${recommended.estimatedVmafHigh.toStringAsFixed(1)} · '
+        'size=${recommended.estimatedTotalSizeMb.toStringAsFixed(2)} MB · '
+        '2pass=${recommended.recommendTwoPass}';
+    final d = Map<String, dynamic>.from(data);
+    d['exportBudget'] = {
+      'preset': exportPresetId,
+      'scene': exportSceneId,
+      'codec': recommended.codec.id,
+      'width': recommended.outputWidth,
+      'height': recommended.outputHeight,
+      'fps': recommended.outputFps,
+      'quality': recommended.qualityScore,
+    };
+    session.commitProfessional(d, message: '已规划导出体积预算与画质对比（未编码）');
+    status(exportNote!);
   }
 }

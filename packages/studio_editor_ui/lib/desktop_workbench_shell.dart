@@ -593,36 +593,46 @@ class _MediaPane extends StatelessWidget {
   Widget _content(BuildContext context) {
     return Column(
       children: [
-        Wrap(
-          children: [
-            TextButton(
-              key: const Key('media-insert'),
-              onPressed: () => session.insertClip(
-                assetId: session.appliedPrefabs.isEmpty
-                    ? null
-                    : session.appliedPrefabs.last.assetId,
-                label: session.appliedPrefabs.isEmpty
-                    ? '新素材'
-                    : session.appliedPrefabs.last.label,
-              ),
-              child: const Text('插入素材片段'),
+        Flexible(
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Wrap(
+                  children: [
+                    TextButton(
+                      key: const Key('media-insert'),
+                      onPressed: () => session.insertClip(
+                        assetId: session.appliedPrefabs.isEmpty
+                            ? null
+                            : session.appliedPrefabs.last.assetId,
+                        label: session.appliedPrefabs.isEmpty
+                            ? '新素材'
+                            : session.appliedPrefabs.last.label,
+                      ),
+                      child: const Text('插入素材片段'),
+                    ),
+                    TextButton(
+                      key: const Key('media-overwrite'),
+                      onPressed: () => session.insertClip(
+                        assetId: session.appliedPrefabs.isEmpty
+                            ? null
+                            : session.appliedPrefabs.last.assetId,
+                        label: session.appliedPrefabs.isEmpty
+                            ? '新素材'
+                            : session.appliedPrefabs.last.label,
+                        overwrite: true,
+                      ),
+                      child: const Text('覆盖素材片段'),
+                    ),
+                  ],
+                ),
+                ...phase17RelinkWidgets(session.professional),
+                ...phase19ProxyCacheWidgets(session.professional),
+              ],
             ),
-            TextButton(
-              key: const Key('media-overwrite'),
-              onPressed: () => session.insertClip(
-                assetId: session.appliedPrefabs.isEmpty
-                    ? null
-                    : session.appliedPrefabs.last.assetId,
-                label: session.appliedPrefabs.isEmpty
-                    ? '新素材'
-                    : session.appliedPrefabs.last.label,
-                overwrite: true,
-              ),
-              child: const Text('覆盖素材片段'),
-            ),
-          ],
+          ),
         ),
-        ...phase17RelinkWidgets(session.professional),
         Expanded(
           child: WorkbenchPrefabMediaPane(
             loader: loader,
