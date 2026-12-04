@@ -5528,3 +5528,241 @@ List<Widget> phase32AemphasisWidgets(ProfessionalWorkbenchController c) => [
   if (c.aemphasisNote != null)
     Text(c.aemphasisNote!, key: const Key('p32-emphasis-note')),
 ];
+
+List<Widget> phase33FrameShearWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 33 · 保尺寸错切', key: Key('p33-shear-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p33-shear-preset-shear_horizontal'),
+        label: '水平错切',
+        selected: c.frameShearPresetId == motion.shearHorizontalId,
+        onTap: () => c.setFrameShearPreset(motion.shearHorizontalId),
+      ),
+      _p6SelectChip(
+        key: const Key('p33-shear-preset-shear_vertical'),
+        label: '垂直错切',
+        selected: c.frameShearPresetId == motion.shearVerticalId,
+        onTap: () => c.setFrameShearPreset(motion.shearVerticalId),
+      ),
+      _p6SelectChip(
+        key: const Key('p33-shear-preset-report_only'),
+        label: '仅报告',
+        selected: c.frameShearPresetId == motion.shearReportOnlyId,
+        onTap: () => c.setFrameShearPreset(motion.shearReportOnlyId),
+      ),
+    ],
+  ),
+  Wrap(
+    children: [
+      TextButton(
+        key: const Key('p33-shear-plan'),
+        onPressed: c.planFrameShear,
+        child: const Text('规划错切'),
+      ),
+      TextButton(
+        key: const Key('p33-shear-plan-empty'),
+        onPressed: c.planFrameShearEmpty,
+        child: const Text('规划空规格'),
+      ),
+      TextButton(
+        key: const Key('p33-shear-plan-invalid'),
+        onPressed: c.planFrameShearInvalid,
+        child: const Text('规划非法规格'),
+      ),
+    ],
+  ),
+  if (c.frameShearPlan != null)
+    Text(
+      'applied ${c.frameShearPlan!.appliedFilter} · '
+      'report ${c.frameShearPlan!.reportOnly} · '
+      'unchanged ${c.frameShearPlan!.pixelsUnchanged} · '
+      'ok ${c.frameShearPlan!.ok} · '
+      'out ${c.frameShearPlan!.outputWidth}x${c.frameShearPlan!.outputHeight}',
+      key: const Key('p33-shear-metrics'),
+    ),
+  if (c.frameShearPlan != null)
+    Text(c.frameShearPlan!.coreFilter, key: const Key('p33-shear-core')),
+  if (c.frameShearPlan?.errorCode != null)
+    Text(c.frameShearPlan!.errorCode!.name, key: const Key('p33-shear-error')),
+  if (c.frameShearNote != null)
+    Text(c.frameShearNote!, key: const Key('p33-shear-note')),
+];
+
+List<Widget> phase33DeliveryScaleWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 33 · 交付缩放', key: Key('p33-scale-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p33-scale-preset-scale_640x360'),
+        label: '640×360',
+        selected: c.deliveryScalePresetId == 'scale_640x360',
+        onTap: () => c.setDeliveryScalePreset('scale_640x360'),
+      ),
+      _p6SelectChip(
+        key: const Key('p33-scale-preset-scale_1920x1080'),
+        label: '1920×1080',
+        selected: c.deliveryScalePresetId == 'scale_1920x1080',
+        onTap: () => c.setDeliveryScalePreset('scale_1920x1080'),
+      ),
+      _p6SelectChip(
+        key: const Key('p33-scale-preset-report_only'),
+        label: '仅报告',
+        selected: c.deliveryScalePresetId == 'report_only',
+        onTap: () => c.setDeliveryScalePreset('report_only'),
+      ),
+    ],
+  ),
+  Wrap(
+    children: [
+      TextButton(
+        key: const Key('p33-scale-plan'),
+        onPressed: c.planDeliveryScale,
+        child: const Text('规划交付缩放'),
+      ),
+      TextButton(
+        key: const Key('p33-scale-plan-empty'),
+        onPressed: c.planDeliveryScaleEmpty,
+        child: const Text('规划空规格'),
+      ),
+      TextButton(
+        key: const Key('p33-scale-plan-invalid'),
+        onPressed: c.planDeliveryScaleInvalid,
+        child: const Text('规划非法规格'),
+      ),
+    ],
+  ),
+  if (c.deliveryScalePlan != null)
+    Text(c.deliveryScalePlan!.filterGraph, key: const Key('p33-scale-filter')),
+  if (c.deliveryScaleMissingCode != null)
+    Text(c.deliveryScaleMissingCode!, key: const Key('p33-scale-missing')),
+  if (c.deliveryScaleNote != null)
+    Text(c.deliveryScaleNote!, key: const Key('p33-scale-note')),
+];
+
+List<Widget> phase33ChromashiftWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 33 · 色度位移', key: Key('p33-chromashift-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p33-chromashift-preset-chroma_shift_mild'),
+        label: '轻度位移',
+        selected: c.chromaShiftPresetId == 'chroma_shift_mild',
+        onTap: () => c.setChromaShiftPreset('chroma_shift_mild'),
+      ),
+      _p6SelectChip(
+        key: const Key('p33-chromashift-preset-chroma_shift_strong'),
+        label: '强度位移',
+        selected: c.chromaShiftPresetId == 'chroma_shift_strong',
+        onTap: () => c.setChromaShiftPreset('chroma_shift_strong'),
+      ),
+      _p6SelectChip(
+        key: const Key('p33-chromashift-preset-report_only'),
+        label: '仅报告',
+        selected: c.chromaShiftPresetId == 'report_only',
+        onTap: () => c.setChromaShiftPreset('report_only'),
+      ),
+    ],
+  ),
+  Wrap(
+    children: [
+      TextButton(
+        key: const Key('p33-chromashift-plan'),
+        onPressed: c.planChromaShift,
+        child: const Text('规划色度位移'),
+      ),
+      TextButton(
+        key: const Key('p33-chromashift-plan-empty'),
+        onPressed: c.planChromaShiftEmpty,
+        child: const Text('规划空规格'),
+      ),
+      TextButton(
+        key: const Key('p33-chromashift-plan-invalid'),
+        onPressed: c.planChromaShiftInvalid,
+        child: const Text('规划非法规格'),
+      ),
+    ],
+  ),
+  if (c.chromaShiftPlan != null)
+    Text(
+      c.chromaShiftPlan!.filterGraph,
+      key: const Key('p33-chromashift-filter'),
+    ),
+  if (c.chromaShiftMissingCode != null)
+    Text(c.chromaShiftMissingCode!, key: const Key('p33-chromashift-missing')),
+  if (c.chromaShiftNote != null)
+    Text(c.chromaShiftNote!, key: const Key('p33-chromashift-note')),
+];
+
+List<Widget> phase33ExtrastereoWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 33 · 立体声加宽', key: Key('p33-extrastereo-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p33-extrastereo-preset-stereo_widen_mild'),
+        label: '轻度加宽',
+        selected: c.extraStereoPresetId == 'stereo_widen_mild',
+        onTap: () => c.setExtraStereoPreset('stereo_widen_mild'),
+      ),
+      _p6SelectChip(
+        key: const Key('p33-extrastereo-preset-stereo_widen_strong'),
+        label: '强烈加宽',
+        selected: c.extraStereoPresetId == 'stereo_widen_strong',
+        onTap: () => c.setExtraStereoPreset('stereo_widen_strong'),
+      ),
+      _p6SelectChip(
+        key: const Key('p33-extrastereo-preset-report_only'),
+        label: '仅报告',
+        selected: c.extraStereoPresetId == 'report_only',
+        onTap: () => c.setExtraStereoPreset('report_only'),
+      ),
+    ],
+  ),
+  Wrap(
+    children: [
+      TextButton(
+        key: const Key('p33-extrastereo-plan'),
+        onPressed: c.planExtraStereo,
+        child: const Text('规划立体声加宽'),
+      ),
+      TextButton(
+        key: const Key('p33-extrastereo-plan-empty'),
+        onPressed: c.planExtraStereoEmpty,
+        child: const Text('规划空规格'),
+      ),
+      TextButton(
+        key: const Key('p33-extrastereo-plan-invalid'),
+        onPressed: c.planExtraStereoInvalid,
+        child: const Text('规划单声道'),
+      ),
+    ],
+  ),
+  if (c.extraStereoPlan != null)
+    Text(
+      'extrastereo ${c.extraStereoPlan!.appliesExtrastereo} · '
+      'report ${c.extraStereoPlan!.isReportOnly} · '
+      'out ${c.extraStereoPlan!.expectedOutputDurationSec}s',
+      key: const Key('p33-extrastereo-timing'),
+    ),
+  if (c.extraStereoPlan != null)
+    Text(
+      c.extraStereoPlan!.filterGraph,
+      key: const Key('p33-extrastereo-filter'),
+    ),
+  if (c.extraStereoPlan != null)
+    Text(
+      [for (final w in c.extraStereoPlan!.warnings) w.code].join(','),
+      key: const Key('p33-extrastereo-warnings'),
+    ),
+  if (c.extraStereoPlan?.errorCode != null)
+    Text(
+      c.extraStereoPlan!.errorCode!,
+      key: const Key('p33-extrastereo-error'),
+    ),
+  if (c.extraStereoNote != null)
+    Text(c.extraStereoNote!, key: const Key('p33-extrastereo-note')),
+];

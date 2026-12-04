@@ -478,6 +478,20 @@ final class ProfessionalWorkbenchController {
   String aemphasisPresetId = 'deemph_cd';
   audio.AemphasisPlan? aemphasisPlan;
   String? aemphasisNote;
+  String frameShearPresetId = 'shear_horizontal';
+  motion.ShearPlan? frameShearPlan;
+  String? frameShearNote;
+  String deliveryScalePresetId = 'scale_1920x1080';
+  exchange.DeliveryScalePlan? deliveryScalePlan;
+  String? deliveryScaleMissingCode;
+  String? deliveryScaleNote;
+  String chromaShiftPresetId = 'chroma_shift_mild';
+  color.ChromashiftPlan? chromaShiftPlan;
+  String? chromaShiftMissingCode;
+  String? chromaShiftNote;
+  String extraStereoPresetId = 'stereo_widen_mild';
+  audio.ExtrastereoPlan? extraStereoPlan;
+  String? extraStereoNote;
   void clearInputs() {
     pixels.clear();
     pcm.clear();
@@ -8489,4 +8503,247 @@ drm
   }
 
   void planAemphasisInvalid() => planAemphasis(invalidSpec: true);
+
+  void setFrameShearPreset(String id) {
+    frameShearPresetId = motion.ShearPreset.byId(id).id;
+    planFrameShear();
+  }
+
+  void planFrameShear({bool emptySpec = false, bool invalidSpec = false}) {
+    frameShearPresetId = motion.ShearPreset.byId(frameShearPresetId).id;
+    const planner = motion.ShearPlanner();
+    if (emptySpec) {
+      frameShearPlan = planner.planPreset(
+        frameShearPresetId,
+        width: 320,
+        height: 180,
+        durationSeconds: 2.0,
+        frameRate: 24,
+        shx: 0,
+        shy: 0,
+      );
+    } else if (invalidSpec) {
+      frameShearPlan = planner.planPreset(
+        frameShearPresetId,
+        width: 320,
+        height: 180,
+        durationSeconds: 2.0,
+        frameRate: 24,
+        shx: 3,
+        shy: 0,
+      );
+    } else {
+      frameShearPlan = planner.planPreset(
+        frameShearPresetId,
+        width: 320,
+        height: 180,
+        durationSeconds: 2.0,
+        frameRate: 24,
+      );
+    }
+    final plan = frameShearPlan!;
+    final warningCodes = [for (final w in plan.warnings) w.code.name];
+    frameShearNote =
+        '保尺寸错切：preset=${plan.request.preset.id} · '
+        'applied=${plan.appliedFilter} · reportOnly=${plan.reportOnly} · '
+        'unchanged=${plan.pixelsUnchanged} · ok=${plan.ok} · '
+        'out=${plan.outputWidth}x${plan.outputHeight} · '
+        'error=${plan.errorCode?.name ?? "none"} · '
+        'warnings=${warningCodes.isEmpty ? "none" : warningCodes.join(",")}';
+    final d = Map<String, dynamic>.from(data);
+    d['frameShear'] = {
+      'preset': frameShearPresetId,
+      'coreFilter': plan.coreFilter,
+      'filterGraph': plan.filterGraph,
+      'appliedFilter': plan.appliedFilter,
+      'reportOnly': plan.reportOnly,
+      'ok': plan.ok,
+      'outputWidth': plan.outputWidth,
+      'outputHeight': plan.outputHeight,
+      'errorCode': plan.errorCode?.name,
+    };
+    session.commitProfessional(d, message: '已规划保尺寸错切（未运行 FFmpeg）');
+    status(frameShearNote!);
+  }
+
+  void planFrameShearEmpty() => planFrameShear(emptySpec: true);
+
+  void planFrameShearInvalid() => planFrameShear(invalidSpec: true);
+
+  void setDeliveryScalePreset(String id) {
+    deliveryScalePresetId = exchange.DeliveryScalePreset.fromId(id).id;
+    planDeliveryScale();
+  }
+
+  void planDeliveryScale({bool emptySpec = false, bool invalidSpec = false}) {
+    deliveryScalePresetId = exchange.DeliveryScalePreset.fromId(
+      deliveryScalePresetId,
+    ).id;
+    const planner = exchange.DeliveryScalePlanner();
+    if (emptySpec) {
+      deliveryScalePlan = planner.planPreset(
+        exchange.DeliveryScalePreset.reportOnly,
+        width: 320,
+        height: 180,
+        fps: 24,
+        durationMs: 2000,
+      );
+    } else if (invalidSpec) {
+      deliveryScalePlan = planner.planPreset(
+        exchange.DeliveryScalePreset.scale1920x1080,
+        width: 320,
+        height: 180,
+        fps: 24,
+        durationMs: 2000,
+        targetWidth: 641,
+        targetHeight: 360,
+      );
+    } else {
+      final preset = exchange.DeliveryScalePreset.fromId(deliveryScalePresetId);
+      final reportOnly = preset == exchange.DeliveryScalePreset.reportOnly;
+      deliveryScalePlan = planner.planPreset(
+        preset,
+        width: 320,
+        height: 180,
+        fps: 24,
+        durationMs: 2000,
+        targetWidth: reportOnly ? 640 : null,
+        targetHeight: reportOnly ? 360 : null,
+      );
+    }
+    final plan = deliveryScalePlan!;
+    deliveryScaleMissingCode = plan.ok
+        ? null
+        : (plan.insufficientScaleIssue?.code.id ??
+              plan.invalidScaleIssue?.code.id);
+    if (plan.ok) {
+      deliveryScaleNote =
+          '交付缩放：preset=${plan.request.presetId} · '
+          'ok=${plan.ok} · graph=${plan.filterGraph.length}';
+    } else {
+      deliveryScaleNote =
+          '交付缩放：preset=$deliveryScalePresetId · '
+          'missing=${deliveryScaleMissingCode ?? "none"}';
+    }
+    final d = Map<String, dynamic>.from(data);
+    d['deliveryScale'] = {
+      'preset': deliveryScalePresetId,
+      'ok': plan.ok,
+      'missing': deliveryScaleMissingCode,
+      'filterGraph': plan.filterGraph,
+    };
+    session.commitProfessional(d, message: '已规划交付缩放（未运行 FFmpeg）');
+    status(deliveryScaleNote!);
+  }
+
+  void planDeliveryScaleEmpty() => planDeliveryScale(emptySpec: true);
+
+  void planDeliveryScaleInvalid() => planDeliveryScale(invalidSpec: true);
+
+  void setChromaShiftPreset(String id) {
+    chromaShiftPresetId = color.ChromashiftPresetId.fromId(id).id;
+    planChromaShift();
+  }
+
+  void planChromaShift({bool emptySpec = false, bool invalidSpec = false}) {
+    const planner = color.ChromashiftPlanner();
+    if (emptySpec) {
+      chromaShiftPlan = planner.plan(
+        color.ChromashiftRequest(
+          width: 320,
+          height: 180,
+          frameRate: 24,
+          durationSeconds: 2,
+        ),
+      );
+    } else if (invalidSpec) {
+      chromaShiftPlan = planner.plan(
+        color.ChromashiftRequest(
+          width: 320,
+          height: 180,
+          frameRate: 24,
+          durationSeconds: 2,
+          presetId: chromaShiftPresetId,
+          cbh: 256,
+        ),
+      );
+    } else {
+      final presetId = color.ChromashiftPresetId.fromId(chromaShiftPresetId);
+      chromaShiftPresetId = presetId.id;
+      chromaShiftPlan = planner.planPreset(
+        presetId,
+        width: 320,
+        height: 180,
+        frameRate: 24,
+        durationSeconds: 2,
+      );
+    }
+    final plan = chromaShiftPlan!;
+    chromaShiftMissingCode = plan.ok ? null : plan.errorCode;
+    if (plan.ok) {
+      chromaShiftNote =
+          '色度位移：preset=${plan.request.presetId ?? chromaShiftPresetId} · '
+          'ok=${plan.ok} · applied=${plan.appliedFilter} · '
+          'reportOnly=${plan.reportOnly} · graph=${plan.filterGraph.length}';
+    } else {
+      chromaShiftNote =
+          '色度位移：preset=$chromaShiftPresetId · '
+          'missing=${chromaShiftMissingCode ?? "none"}';
+    }
+    final d = Map<String, dynamic>.from(data);
+    d['chromaShift'] = {
+      'preset': chromaShiftPresetId,
+      'ok': plan.ok,
+      'missing': chromaShiftMissingCode,
+      'filterGraph': plan.filterGraph,
+      'errorCode': plan.errorCode,
+    };
+    session.commitProfessional(d, message: '已规划色度位移（未运行 FFmpeg）');
+    status(chromaShiftNote!);
+  }
+
+  void planChromaShiftEmpty() => planChromaShift(emptySpec: true);
+
+  void planChromaShiftInvalid() => planChromaShift(invalidSpec: true);
+
+  void setExtraStereoPreset(String id) {
+    extraStereoPresetId = audio.ExtrastereoPresetId.fromId(id).id;
+    planExtraStereo();
+  }
+
+  void planExtraStereo({bool emptySpec = false, bool invalidSpec = false}) {
+    final presetId = audio.ExtrastereoPresetId.fromId(extraStereoPresetId);
+    extraStereoPresetId = presetId.id;
+    extraStereoPlan = const audio.ExtrastereoPlanner().plan(
+      input: audio.ExtrastereoInput(
+        durationSec: 3.0,
+        sampleRateHz: 48000,
+        channelCount: invalidSpec ? 1 : 2,
+        m: emptySpec ? 1 : null,
+      ),
+      presetId: presetId,
+    );
+    final plan = extraStereoPlan!;
+    final warningCodes = [for (final w in plan.warnings) w.code];
+    extraStereoNote =
+        '立体声加宽：preset=${plan.preset.id.id} · '
+        'extrastereo=${plan.appliesExtrastereo} · reportOnly=${plan.isReportOnly} · '
+        'out=${plan.expectedOutputDurationSec}s · '
+        'error=${plan.errorCode ?? "none"} · '
+        'warnings=${warningCodes.isEmpty ? "none" : warningCodes.join(",")}';
+    final d = Map<String, dynamic>.from(data);
+    d['extraStereo'] = {
+      'preset': extraStereoPresetId,
+      'appliesExtrastereo': plan.appliesExtrastereo,
+      'isReportOnly': plan.isReportOnly,
+      'filterGraph': plan.filterGraph,
+      'errorCode': plan.errorCode,
+    };
+    session.commitProfessional(d, message: '已规划立体声加宽（未运行 FFmpeg）');
+    status(extraStereoNote!);
+  }
+
+  void planExtraStereoEmpty() => planExtraStereo(emptySpec: true);
+
+  void planExtraStereoInvalid() => planExtraStereo(invalidSpec: true);
 }
