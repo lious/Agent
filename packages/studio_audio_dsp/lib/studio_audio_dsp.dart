@@ -44,3 +44,4 @@ export 'src/stems/stems.dart';
 export 'src/multicam_sync/multicam_sync.dart';
 export 'src/dialogue_cleanup/dialogue_cleanup.dart';
 export 'src/loudness_conform/loudness_conform.dart';
+export 'src/room_tone/room_tone.dart';
