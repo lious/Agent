@@ -4174,3 +4174,231 @@ List<Widget> phase26AdeclipWidgets(ProfessionalWorkbenchController c) => [
   if (c.adeclipNote != null)
     Text(c.adeclipNote!, key: const Key('p26-adeclip-note')),
 ];
+
+
+List<Widget> phase27BookendFadeWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 27 · 视频书签淡化', key: Key('p27-fade-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p27-fade-preset-soft_black_inout'),
+        label: '柔和黑入出',
+        selected: c.bookendFadePresetId == 'soft_black_inout',
+        onTap: () => c.setBookendFadePreset('soft_black_inout'),
+      ),
+      _p6SelectChip(
+        key: const Key('p27-fade-preset-open_from_black'),
+        label: '黑场开场',
+        selected: c.bookendFadePresetId == 'open_from_black',
+        onTap: () => c.setBookendFadePreset('open_from_black'),
+      ),
+      _p6SelectChip(
+        key: const Key('p27-fade-preset-close_to_black'),
+        label: '黑场收尾',
+        selected: c.bookendFadePresetId == 'close_to_black',
+        onTap: () => c.setBookendFadePreset('close_to_black'),
+      ),
+      _p6SelectChip(
+        key: const Key('p27-fade-preset-report_only'),
+        label: '仅报告',
+        selected: c.bookendFadePresetId == 'report_only',
+        onTap: () => c.setBookendFadePreset('report_only'),
+      ),
+    ],
+  ),
+  TextButton(
+    key: const Key('p27-fade-plan'),
+    onPressed: c.planBookendFade,
+    child: const Text('规划书签淡化'),
+  ),
+  if (c.bookendFadePlan != null)
+    Text(
+      'applied ${c.bookendFadePlan!.appliedFilter} · '
+      'report ${c.bookendFadePlan!.reportOnly} · '
+      'unchanged ${c.bookendFadePlan!.pixelsUnchanged} · '
+      'ok ${c.bookendFadePlan!.ok}',
+      key: const Key('p27-fade-metrics'),
+    ),
+  if (c.bookendFadePlan != null)
+    Text(
+      c.bookendFadePlan!.coreFilter,
+      key: const Key('p27-fade-core'),
+    ),
+  if (c.bookendFadeNote != null)
+    Text(c.bookendFadeNote!, key: const Key('p27-fade-note')),
+];
+
+List<Widget> phase27DeliveryWatermarkWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 27 · 持久水印', key: Key('p27-wm-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p27-wm-preset-corner_bug_text'),
+        label: '右下角版权字',
+        selected: c.deliveryWatermarkPresetId == 'corner_bug_text',
+        onTap: () => c.setDeliveryWatermarkPreset('corner_bug_text'),
+      ),
+      _p6SelectChip(
+        key: const Key('p27-wm-preset-center_watermark'),
+        label: '居中水印',
+        selected: c.deliveryWatermarkPresetId == 'center_watermark',
+        onTap: () => c.setDeliveryWatermarkPreset('center_watermark'),
+      ),
+      _p6SelectChip(
+        key: const Key('p27-wm-preset-lower_right_logo'),
+        label: '右下角 Logo',
+        selected: c.deliveryWatermarkPresetId == 'lower_right_logo',
+        onTap: () => c.setDeliveryWatermarkPreset('lower_right_logo'),
+      ),
+      _p6SelectChip(
+        key: const Key('p27-wm-preset-report_only'),
+        label: '仅报告',
+        selected: c.deliveryWatermarkPresetId == 'report_only',
+        onTap: () => c.setDeliveryWatermarkPreset('report_only'),
+      ),
+    ],
+  ),
+  Wrap(
+    children: [
+      TextButton(
+        key: const Key('p27-wm-plan'),
+        onPressed: () => c.planDeliveryWatermark(),
+        child: const Text('规划持久水印'),
+      ),
+      TextButton(
+        key: const Key('p27-wm-plan-empty'),
+        onPressed: c.planDeliveryWatermarkEmpty,
+        child: const Text('规划（空载荷）'),
+      ),
+    ],
+  ),
+  if (c.deliveryWatermarkMissingCode != null)
+    Text(
+      c.deliveryWatermarkMissingCode!,
+      key: const Key('p27-wm-missing'),
+    ),
+  if (c.deliveryWatermarkPlan != null)
+    Text(
+      c.deliveryWatermarkPlan!.filterGraph,
+      key: const Key('p27-wm-filter'),
+    ),
+  if (c.deliveryWatermarkNote != null)
+    Text(c.deliveryWatermarkNote!, key: const Key('p27-wm-note')),
+];
+
+List<Widget> phase27WhiteBalanceWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 27 · 开尔文白平衡', key: Key('p27-wb-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p27-wb-preset-daylight_5600'),
+        label: '日光 5600K',
+        selected: c.whiteBalancePresetId == 'daylight_5600',
+        onTap: () => c.setWhiteBalancePreset('daylight_5600'),
+      ),
+      _p6SelectChip(
+        key: const Key('p27-wb-preset-tungsten_3200'),
+        label: '钨丝 3200K',
+        selected: c.whiteBalancePresetId == 'tungsten_3200',
+        onTap: () => c.setWhiteBalancePreset('tungsten_3200'),
+      ),
+      _p6SelectChip(
+        key: const Key('p27-wb-preset-cloudy_6500'),
+        label: '阴天 6500K',
+        selected: c.whiteBalancePresetId == 'cloudy_6500',
+        onTap: () => c.setWhiteBalancePreset('cloudy_6500'),
+      ),
+      _p6SelectChip(
+        key: const Key('p27-wb-preset-report_only'),
+        label: '仅报告',
+        selected: c.whiteBalancePresetId == 'report_only',
+        onTap: () => c.setWhiteBalancePreset('report_only'),
+      ),
+    ],
+  ),
+  TextButton(
+    key: const Key('p27-wb-plan'),
+    onPressed: c.planWhiteBalance,
+    child: const Text('规划白平衡'),
+  ),
+  if (c.whiteBalancePlan != null)
+    Text(
+      'K ${c.whiteBalancePlan!.temperatureKelvin} · '
+      'applied ${c.whiteBalancePlan!.appliedFilter} · '
+      'report ${c.whiteBalancePlan!.reportOnly} · '
+      'unchanged ${c.whiteBalancePlan!.pixelsUnchanged}',
+      key: const Key('p27-wb-metrics'),
+    ),
+  if (c.whiteBalancePlan != null)
+    Text(
+      c.whiteBalancePlan!.filterGraph,
+      key: const Key('p27-wb-filter'),
+    ),
+  if (c.whiteBalancePlan != null)
+    Text(
+      c.whiteBalancePlan!.canonicalHash,
+      key: const Key('p27-wb-hash'),
+    ),
+  if (c.whiteBalanceNote != null)
+    Text(c.whiteBalanceNote!, key: const Key('p27-wb-note')),
+];
+
+List<Widget> phase27BookendAfadeWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 27 · 音频书签淡化', key: Key('p27-afade-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p27-afade-preset-soft_hsin_inout'),
+        label: '柔和半正弦',
+        selected: c.bookendAfadePresetId == 'soft_hsin_inout',
+        onTap: () => c.setBookendAfadePreset('soft_hsin_inout'),
+      ),
+      _p6SelectChip(
+        key: const Key('p27-afade-preset-linear_tri_inout'),
+        label: '线性三角',
+        selected: c.bookendAfadePresetId == 'linear_tri_inout',
+        onTap: () => c.setBookendAfadePreset('linear_tri_inout'),
+      ),
+      _p6SelectChip(
+        key: const Key('p27-afade-preset-music_exp_out'),
+        label: '音乐指数淡出',
+        selected: c.bookendAfadePresetId == 'music_exp_out',
+        onTap: () => c.setBookendAfadePreset('music_exp_out'),
+      ),
+      _p6SelectChip(
+        key: const Key('p27-afade-preset-report_only'),
+        label: '仅报告',
+        selected: c.bookendAfadePresetId == 'report_only',
+        onTap: () => c.setBookendAfadePreset('report_only'),
+      ),
+    ],
+  ),
+  TextButton(
+    key: const Key('p27-afade-plan'),
+    onPressed: c.planBookendAfade,
+    child: const Text('规划音频书签'),
+  ),
+  if (c.bookendAfadePlan != null)
+    Text(
+      'fade ${c.bookendAfadePlan!.appliesFade} · '
+      'report ${c.bookendAfadePlan!.isReportOnly} · '
+      'out ${c.bookendAfadePlan!.expectedOutputDurationSec}s',
+      key: const Key('p27-afade-timing'),
+    ),
+  if (c.bookendAfadePlan != null)
+    Text(
+      c.bookendAfadePlan!.filterGraph,
+      key: const Key('p27-afade-filter'),
+    ),
+  if (c.bookendAfadePlan != null)
+    Text(
+      [for (final w in c.bookendAfadePlan!.warnings) w.code].join(','),
+      key: const Key('p27-afade-warnings'),
+    ),
+  if (c.bookendAfadeNote != null)
+    Text(c.bookendAfadeNote!, key: const Key('p27-afade-note')),
+];

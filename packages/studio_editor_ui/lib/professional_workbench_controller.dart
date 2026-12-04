@@ -398,6 +398,19 @@ final class ProfessionalWorkbenchController {
   String adeclipPresetId = 'dialogue_soft';
   audio.AdeclipPlan? adeclipPlan;
   String? adeclipNote;
+  String bookendFadePresetId = 'soft_black_inout';
+  motion.BookendFadePlan? bookendFadePlan;
+  String? bookendFadeNote;
+  String deliveryWatermarkPresetId = 'corner_bug_text';
+  exchange.DeliveryWatermarkPlan? deliveryWatermarkPlan;
+  String? deliveryWatermarkMissingCode;
+  String? deliveryWatermarkNote;
+  String whiteBalancePresetId = 'daylight_5600';
+  color.WhiteBalancePlan? whiteBalancePlan;
+  String? whiteBalanceNote;
+  String bookendAfadePresetId = 'soft_hsin_inout';
+  audio.BookendAfadePlan? bookendAfadePlan;
+  String? bookendAfadeNote;
   void clearInputs() {
     pixels.clear();
     pcm.clear();
@@ -7167,5 +7180,158 @@ drm
     };
     session.commitProfessional(d, message: '已规划限幅修复 adeclip（未运行 FFmpeg）');
     status(adeclipNote!);
+  }
+
+  void setBookendFadePreset(String id) {
+    bookendFadePresetId = motion.BookendFadePreset.byId(id).id;
+    planBookendFade();
+  }
+
+  void planBookendFade() {
+    final preset = motion.BookendFadePreset.byId(bookendFadePresetId);
+    bookendFadePresetId = preset.id;
+    bookendFadePlan = const motion.BookendFadePlanner().plan(
+      motion.BookendFadeRequest(
+        preset: preset,
+        width: 320,
+        height: 240,
+        durationSeconds: 2.0,
+        frameRate: 30,
+      ),
+    );
+    final plan = bookendFadePlan!;
+    final warningCodes = [for (final w in plan.warnings) w.code.id];
+    bookendFadeNote =
+        '视频书签淡化：preset=${plan.request.preset.id} · '
+        'applied=${plan.appliedFilter} · reportOnly=${plan.reportOnly} · '
+        'unchanged=${plan.pixelsUnchanged} · ok=${plan.ok} · '
+        'warnings=${warningCodes.isEmpty ? "none" : warningCodes.join(",")}';
+    final d = Map<String, dynamic>.from(data);
+    d['bookendFade'] = {
+      'preset': bookendFadePresetId,
+      'coreFilter': plan.coreFilter,
+      'filterGraph': plan.filterGraph,
+      'appliedFilter': plan.appliedFilter,
+      'reportOnly': plan.reportOnly,
+      'ok': plan.ok,
+    };
+    session.commitProfessional(d, message: '已规划视频书签淡化（未运行 FFmpeg）');
+    status(bookendFadeNote!);
+  }
+
+  void setDeliveryWatermarkPreset(String id) {
+    deliveryWatermarkPresetId = exchange.DeliveryWatermarkPreset.fromId(id).id;
+    planDeliveryWatermark();
+  }
+
+  void planDeliveryWatermark({bool emptyPayload = false}) {
+    deliveryWatermarkPresetId = exchange.DeliveryWatermarkPreset.fromId(
+      deliveryWatermarkPresetId,
+    ).id;
+    deliveryWatermarkPlan = const exchange.DeliveryWatermarkPlanner().plan(
+      exchange.DeliveryWatermarkRequest(
+        width: 640,
+        height: 360,
+        fps: 30,
+        durationMs: 8000,
+        presetId: deliveryWatermarkPresetId,
+        text: emptyPayload
+            ? exchange.DeliveryWatermarkTextPayload(text: '')
+            : null,
+        logo: null,
+      ),
+    );
+    final plan = deliveryWatermarkPlan!;
+    deliveryWatermarkMissingCode = plan.ok
+        ? null
+        : plan.insufficientPayloadIssue?.code.id;
+    if (plan.ok) {
+      deliveryWatermarkNote =
+          '持久水印：preset=${plan.request.presetId} · '
+          'text=${plan.appliedText?.text ?? "none"} · '
+          'logo=${plan.appliedLogo?.padName ?? "none"} · '
+          'graph=${plan.filterGraph.length}';
+    } else {
+      deliveryWatermarkNote =
+          '持久水印：preset=$deliveryWatermarkPresetId · '
+          'missing=${deliveryWatermarkMissingCode ?? "none"}';
+    }
+    final d = Map<String, dynamic>.from(data);
+    d['deliveryWatermark'] = {
+      'preset': deliveryWatermarkPresetId,
+      'ok': plan.ok,
+      'missing': deliveryWatermarkMissingCode,
+      'filterGraph': plan.filterGraph,
+    };
+    session.commitProfessional(d, message: '已规划持久交付水印（未运行 FFmpeg）');
+    status(deliveryWatermarkNote!);
+  }
+
+  void planDeliveryWatermarkEmpty() =>
+      planDeliveryWatermark(emptyPayload: true);
+
+  void setWhiteBalancePreset(String id) {
+    whiteBalancePresetId = color.WhiteBalancePresetId.fromId(id).id;
+    planWhiteBalance();
+  }
+
+  void planWhiteBalance() {
+    final presetId = color.WhiteBalancePresetId.fromId(whiteBalancePresetId);
+    whiteBalancePresetId = presetId.id;
+    whiteBalancePlan = const color.WhiteBalancePlanner().planPreset(
+      presetId,
+      width: 160,
+      height: 90,
+      frameRate: 24,
+      durationSeconds: 2.0,
+    );
+    final plan = whiteBalancePlan!;
+    whiteBalanceNote =
+        '白平衡：preset=${plan.request.presetId} · '
+        'K=${plan.temperatureKelvin} · mix=${plan.mix} · pl=${plan.pl} · '
+        'applied=${plan.appliedFilter} · reportOnly=${plan.reportOnly} · '
+        'unchanged=${plan.pixelsUnchanged}';
+    final d = Map<String, dynamic>.from(data);
+    d['whiteBalance'] = {
+      'preset': whiteBalancePresetId,
+      'temperatureKelvin': plan.temperatureKelvin,
+      'appliedFilter': plan.appliedFilter,
+      'filterGraph': plan.filterGraph,
+      'canonicalHash': plan.canonicalHash,
+    };
+    session.commitProfessional(d, message: '已规划开尔文白平衡（未运行 FFmpeg）');
+    status(whiteBalanceNote!);
+  }
+
+  void setBookendAfadePreset(String id) {
+    bookendAfadePresetId = audio.BookendAfadePresetId.fromId(id).id;
+    planBookendAfade();
+  }
+
+  void planBookendAfade() {
+    final presetId = audio.BookendAfadePresetId.fromId(bookendAfadePresetId);
+    bookendAfadePresetId = presetId.id;
+    bookendAfadePlan = const audio.BookendAfadePlanner().plan(
+      input: audio.BookendAfadeInput(durationSec: 3.0, sampleRateHz: 48000),
+      presetId: presetId,
+    );
+    final plan = bookendAfadePlan!;
+    final warningCodes = [for (final w in plan.warnings) w.code];
+    bookendAfadeNote =
+        '音频书签淡化：preset=${plan.preset.id.id} · '
+        'fade=${plan.appliesFade} · reportOnly=${plan.isReportOnly} · '
+        'out=${plan.expectedOutputDurationSec}s · '
+        'error=${plan.errorCode ?? "none"} · '
+        'warnings=${warningCodes.isEmpty ? "none" : warningCodes.join(",")}';
+    final d = Map<String, dynamic>.from(data);
+    d['bookendAfade'] = {
+      'preset': bookendAfadePresetId,
+      'appliesFade': plan.appliesFade,
+      'isReportOnly': plan.isReportOnly,
+      'filterGraph': plan.filterGraph,
+      'errorCode': plan.errorCode,
+    };
+    session.commitProfessional(d, message: '已规划节目级音频书签淡化（未运行 FFmpeg）');
+    status(bookendAfadeNote!);
   }
 }
