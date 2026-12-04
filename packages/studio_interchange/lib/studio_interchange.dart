@@ -40,3 +40,4 @@ export 'src/privacy_blur/privacy_blur.dart';
 export 'src/letterbox_crop/letterbox_crop.dart';
 export 'src/delivery_watermark/delivery_watermark.dart';
 export 'src/delivery_orientation/delivery_orientation.dart';
+export 'src/delivery_flip/delivery_flip.dart';
