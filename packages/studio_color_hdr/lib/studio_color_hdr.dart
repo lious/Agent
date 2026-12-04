@@ -38,3 +38,4 @@ export 'src/batch_match/batch_match.dart';
 export 'src/look_match/look_match.dart';
 export 'src/broadcast_legalize/broadcast_legalize.dart';
 export 'src/deflicker/deflicker.dart';
+export 'src/denoise/denoise.dart';
