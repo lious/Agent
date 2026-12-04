@@ -34,6 +34,7 @@ export 'src/brand_kit/brand_kit.dart';
 export 'src/asset_catalog/asset_catalog.dart';
 export 'src/publish_metadata/publish_metadata.dart';
 export 'src/proxy_cache/proxy_cache.dart';
+export 'src/timeline_health/timeline_health.dart';
 export 'marker.dart';
 export 'marker_sidecar.dart';
 export 'audio_bus.dart';
