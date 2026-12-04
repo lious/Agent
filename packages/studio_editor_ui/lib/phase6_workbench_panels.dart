@@ -5766,3 +5766,244 @@ List<Widget> phase33ExtrastereoWidgets(ProfessionalWorkbenchController c) => [
   if (c.extraStereoNote != null)
     Text(c.extraStereoNote!, key: const Key('p33-extrastereo-note')),
 ];
+
+List<Widget> phase34DirectionalBlurWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 34 · 方向模糊', key: Key('p34-dblur-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p34-dblur-preset-dblur_horizontal'),
+        label: '水平模糊',
+        selected: c.directionalBlurPresetId == motion.dblurHorizontalId,
+        onTap: () => c.setDirectionalBlurPreset(motion.dblurHorizontalId),
+      ),
+      _p6SelectChip(
+        key: const Key('p34-dblur-preset-dblur_vertical'),
+        label: '垂直模糊',
+        selected: c.directionalBlurPresetId == motion.dblurVerticalId,
+        onTap: () => c.setDirectionalBlurPreset(motion.dblurVerticalId),
+      ),
+      _p6SelectChip(
+        key: const Key('p34-dblur-preset-report_only'),
+        label: '仅报告',
+        selected: c.directionalBlurPresetId == motion.dblurReportOnlyId,
+        onTap: () => c.setDirectionalBlurPreset(motion.dblurReportOnlyId),
+      ),
+    ],
+  ),
+  Wrap(
+    children: [
+      TextButton(
+        key: const Key('p34-dblur-plan'),
+        onPressed: c.planDirectionalBlur,
+        child: const Text('规划方向模糊'),
+      ),
+      TextButton(
+        key: const Key('p34-dblur-plan-empty'),
+        onPressed: c.planDirectionalBlurEmpty,
+        child: const Text('规划空规格'),
+      ),
+      TextButton(
+        key: const Key('p34-dblur-plan-invalid'),
+        onPressed: c.planDirectionalBlurInvalid,
+        child: const Text('规划非法规格'),
+      ),
+    ],
+  ),
+  if (c.directionalBlurPlan != null)
+    Text(
+      'applied ${c.directionalBlurPlan!.appliedFilter} · '
+      'report ${c.directionalBlurPlan!.reportOnly} · '
+      'unchanged ${c.directionalBlurPlan!.pixelsUnchanged} · '
+      'ok ${c.directionalBlurPlan!.ok} · '
+      'out ${c.directionalBlurPlan!.outputWidth}x${c.directionalBlurPlan!.outputHeight}',
+      key: const Key('p34-dblur-metrics'),
+    ),
+  if (c.directionalBlurPlan != null)
+    Text(c.directionalBlurPlan!.coreFilter, key: const Key('p34-dblur-core')),
+  if (c.directionalBlurPlan?.errorCode != null)
+    Text(
+      c.directionalBlurPlan!.errorCode!.name,
+      key: const Key('p34-dblur-error'),
+    ),
+  if (c.directionalBlurNote != null)
+    Text(c.directionalBlurNote!, key: const Key('p34-dblur-note')),
+];
+
+List<Widget> phase34DeliveryCropWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 34 · 交付裁切', key: Key('p34-crop-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p34-crop-preset-crop_160x90'),
+        label: '160×90',
+        selected: c.deliveryCropPresetId == 'crop_160x90',
+        onTap: () => c.setDeliveryCropPreset('crop_160x90'),
+      ),
+      _p6SelectChip(
+        key: const Key('p34-crop-preset-crop_160x90_topleft'),
+        label: '160×90 左上',
+        selected: c.deliveryCropPresetId == 'crop_160x90_topleft',
+        onTap: () => c.setDeliveryCropPreset('crop_160x90_topleft'),
+      ),
+      _p6SelectChip(
+        key: const Key('p34-crop-preset-report_only'),
+        label: '仅报告',
+        selected: c.deliveryCropPresetId == 'report_only',
+        onTap: () => c.setDeliveryCropPreset('report_only'),
+      ),
+    ],
+  ),
+  Wrap(
+    children: [
+      TextButton(
+        key: const Key('p34-crop-plan'),
+        onPressed: c.planDeliveryCrop,
+        child: const Text('规划交付裁切'),
+      ),
+      TextButton(
+        key: const Key('p34-crop-plan-empty'),
+        onPressed: c.planDeliveryCropEmpty,
+        child: const Text('规划空规格'),
+      ),
+      TextButton(
+        key: const Key('p34-crop-plan-invalid'),
+        onPressed: c.planDeliveryCropInvalid,
+        child: const Text('规划非法规格'),
+      ),
+    ],
+  ),
+  if (c.deliveryCropPlan != null)
+    Text(c.deliveryCropPlan!.filterGraph, key: const Key('p34-crop-filter')),
+  if (c.deliveryCropMissingCode != null)
+    Text(c.deliveryCropMissingCode!, key: const Key('p34-crop-missing')),
+  if (c.deliveryCropNote != null)
+    Text(c.deliveryCropNote!, key: const Key('p34-crop-note')),
+];
+
+List<Widget> phase34ExposureCompWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 34 · 曝光补偿', key: Key('p34-exposure-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p34-exposure-preset-exposure_plus_half'),
+        label: '半挡过曝',
+        selected: c.exposureCompPresetId == 'exposure_plus_half',
+        onTap: () => c.setExposureCompPreset('exposure_plus_half'),
+      ),
+      _p6SelectChip(
+        key: const Key('p34-exposure-preset-exposure_plus_1'),
+        label: '一挡过曝',
+        selected: c.exposureCompPresetId == 'exposure_plus_1',
+        onTap: () => c.setExposureCompPreset('exposure_plus_1'),
+      ),
+      _p6SelectChip(
+        key: const Key('p34-exposure-preset-report_only'),
+        label: '仅报告',
+        selected: c.exposureCompPresetId == 'report_only',
+        onTap: () => c.setExposureCompPreset('report_only'),
+      ),
+    ],
+  ),
+  Wrap(
+    children: [
+      TextButton(
+        key: const Key('p34-exposure-plan'),
+        onPressed: c.planExposureComp,
+        child: const Text('规划曝光补偿'),
+      ),
+      TextButton(
+        key: const Key('p34-exposure-plan-empty'),
+        onPressed: c.planExposureCompEmpty,
+        child: const Text('规划空规格'),
+      ),
+      TextButton(
+        key: const Key('p34-exposure-plan-invalid'),
+        onPressed: c.planExposureCompInvalid,
+        child: const Text('规划非法规格'),
+      ),
+    ],
+  ),
+  if (c.exposureCompPlan != null)
+    Text(
+      c.exposureCompPlan!.filterGraph,
+      key: const Key('p34-exposure-filter'),
+    ),
+  if (c.exposureCompMissingCode != null)
+    Text(c.exposureCompMissingCode!, key: const Key('p34-exposure-missing')),
+  if (c.exposureCompNote != null)
+    Text(c.exposureCompNote!, key: const Key('p34-exposure-note')),
+];
+
+List<Widget> phase34DynaudNormWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 34 · 动态响度归一', key: Key('p34-dynaudnorm-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p34-dynaudnorm-preset-dynaudnorm_mild'),
+        label: '轻度归一',
+        selected: c.dynaudNormPresetId == 'dynaudnorm_mild',
+        onTap: () => c.setDynaudNormPreset('dynaudnorm_mild'),
+      ),
+      _p6SelectChip(
+        key: const Key('p34-dynaudnorm-preset-dynaudnorm_strong'),
+        label: '强烈归一',
+        selected: c.dynaudNormPresetId == 'dynaudnorm_strong',
+        onTap: () => c.setDynaudNormPreset('dynaudnorm_strong'),
+      ),
+      _p6SelectChip(
+        key: const Key('p34-dynaudnorm-preset-report_only'),
+        label: '仅报告',
+        selected: c.dynaudNormPresetId == 'report_only',
+        onTap: () => c.setDynaudNormPreset('report_only'),
+      ),
+    ],
+  ),
+  Wrap(
+    children: [
+      TextButton(
+        key: const Key('p34-dynaudnorm-plan'),
+        onPressed: c.planDynaudNorm,
+        child: const Text('规划动态响度归一'),
+      ),
+      TextButton(
+        key: const Key('p34-dynaudnorm-plan-empty'),
+        onPressed: c.planDynaudNormEmpty,
+        child: const Text('规划空规格'),
+      ),
+      TextButton(
+        key: const Key('p34-dynaudnorm-plan-invalid'),
+        onPressed: c.planDynaudNormInvalid,
+        child: const Text('规划非法规格'),
+      ),
+    ],
+  ),
+  if (c.dynaudNormPlan != null)
+    Text(
+      'dynaudnorm ${c.dynaudNormPlan!.appliesDynaudnorm} · '
+      'report ${c.dynaudNormPlan!.isReportOnly} · '
+      'out ${c.dynaudNormPlan!.expectedOutputDurationSec}s',
+      key: const Key('p34-dynaudnorm-timing'),
+    ),
+  if (c.dynaudNormPlan != null)
+    Text(
+      c.dynaudNormPlan!.filterGraph,
+      key: const Key('p34-dynaudnorm-filter'),
+    ),
+  if (c.dynaudNormPlan != null)
+    Text(
+      [for (final w in c.dynaudNormPlan!.warnings) w.code].join(','),
+      key: const Key('p34-dynaudnorm-warnings'),
+    ),
+  if (c.dynaudNormPlan?.errorCode != null)
+    Text(
+      c.dynaudNormPlan!.errorCode!,
+      key: const Key('p34-dynaudnorm-error'),
+    ),
+  if (c.dynaudNormNote != null)
+    Text(c.dynaudNormNote!, key: const Key('p34-dynaudnorm-note')),
+];

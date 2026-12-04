@@ -492,6 +492,20 @@ final class ProfessionalWorkbenchController {
   String extraStereoPresetId = 'stereo_widen_mild';
   audio.ExtrastereoPlan? extraStereoPlan;
   String? extraStereoNote;
+  String directionalBlurPresetId = 'dblur_horizontal';
+  motion.DblurPlan? directionalBlurPlan;
+  String? directionalBlurNote;
+  String deliveryCropPresetId = 'crop_160x90';
+  exchange.DeliveryCropPlan? deliveryCropPlan;
+  String? deliveryCropMissingCode;
+  String? deliveryCropNote;
+  String exposureCompPresetId = 'exposure_plus_half';
+  color.ExposurePlan? exposureCompPlan;
+  String? exposureCompMissingCode;
+  String? exposureCompNote;
+  String dynaudNormPresetId = 'dynaudnorm_mild';
+  audio.DynaudnormPlan? dynaudNormPlan;
+  String? dynaudNormNote;
   void clearInputs() {
     pixels.clear();
     pcm.clear();
@@ -8746,4 +8760,268 @@ drm
   void planExtraStereoEmpty() => planExtraStereo(emptySpec: true);
 
   void planExtraStereoInvalid() => planExtraStereo(invalidSpec: true);
+
+  void setDirectionalBlurPreset(String id) {
+    directionalBlurPresetId = motion.DblurPreset.byId(id).id;
+    planDirectionalBlur();
+  }
+
+  void planDirectionalBlur({bool emptySpec = false, bool invalidSpec = false}) {
+    directionalBlurPresetId = motion.DblurPreset.byId(
+      directionalBlurPresetId,
+    ).id;
+    const planner = motion.DblurPlanner();
+    if (emptySpec) {
+      directionalBlurPlan = planner.planPreset(
+        directionalBlurPresetId,
+        width: 320,
+        height: 180,
+        durationSeconds: 2.0,
+        frameRate: 24,
+        radius: 0,
+      );
+    } else if (invalidSpec) {
+      directionalBlurPlan = planner.planPreset(
+        directionalBlurPresetId,
+        width: 320,
+        height: 180,
+        durationSeconds: 2.0,
+        frameRate: 24,
+        angle: 361,
+      );
+    } else {
+      directionalBlurPlan = planner.planPreset(
+        directionalBlurPresetId,
+        width: 320,
+        height: 180,
+        durationSeconds: 2.0,
+        frameRate: 24,
+      );
+    }
+    final plan = directionalBlurPlan!;
+    final warningCodes = [for (final w in plan.warnings) w.code.name];
+    directionalBlurNote =
+        '方向模糊：preset=${plan.request.preset.id} · '
+        'applied=${plan.appliedFilter} · reportOnly=${plan.reportOnly} · '
+        'unchanged=${plan.pixelsUnchanged} · ok=${plan.ok} · '
+        'out=${plan.outputWidth}x${plan.outputHeight} · '
+        'error=${plan.errorCode?.name ?? "none"} · '
+        'warnings=${warningCodes.isEmpty ? "none" : warningCodes.join(",")}';
+    final d = Map<String, dynamic>.from(data);
+    d['directionalBlur'] = {
+      'preset': directionalBlurPresetId,
+      'coreFilter': plan.coreFilter,
+      'filterGraph': plan.filterGraph,
+      'appliedFilter': plan.appliedFilter,
+      'reportOnly': plan.reportOnly,
+      'ok': plan.ok,
+      'outputWidth': plan.outputWidth,
+      'outputHeight': plan.outputHeight,
+      'errorCode': plan.errorCode?.name,
+    };
+    session.commitProfessional(d, message: '已规划方向模糊（未运行 FFmpeg）');
+    status(directionalBlurNote!);
+  }
+
+  void planDirectionalBlurEmpty() => planDirectionalBlur(emptySpec: true);
+
+  void planDirectionalBlurInvalid() => planDirectionalBlur(invalidSpec: true);
+
+  void setDeliveryCropPreset(String id) {
+    deliveryCropPresetId = exchange.DeliveryCropPreset.fromId(id).id;
+    planDeliveryCrop();
+  }
+
+  void planDeliveryCrop({bool emptySpec = false, bool invalidSpec = false}) {
+    deliveryCropPresetId = exchange.DeliveryCropPreset.fromId(
+      deliveryCropPresetId,
+    ).id;
+    const planner = exchange.DeliveryCropPlanner();
+    if (emptySpec) {
+      deliveryCropPlan = planner.planPreset(
+        exchange.DeliveryCropPreset.reportOnly,
+        width: 320,
+        height: 180,
+        fps: 24,
+        durationMs: 2000,
+      );
+    } else if (invalidSpec) {
+      deliveryCropPlan = planner.planPreset(
+        exchange.DeliveryCropPreset.crop160x90,
+        width: 320,
+        height: 180,
+        fps: 24,
+        durationMs: 2000,
+        targetWidth: 161,
+        targetHeight: 90,
+      );
+    } else {
+      final preset = exchange.DeliveryCropPreset.fromId(deliveryCropPresetId);
+      final reportOnly = preset == exchange.DeliveryCropPreset.reportOnly;
+      deliveryCropPlan = planner.planPreset(
+        preset,
+        width: 320,
+        height: 180,
+        fps: 24,
+        durationMs: 2000,
+        targetWidth: reportOnly ? 160 : null,
+        targetHeight: reportOnly ? 90 : null,
+        x: reportOnly ? 80 : null,
+        y: reportOnly ? 45 : null,
+      );
+    }
+    final plan = deliveryCropPlan!;
+    deliveryCropMissingCode = plan.ok
+        ? null
+        : (plan.insufficientCropIssue?.code.id ??
+              plan.invalidCropIssue?.code.id);
+    if (plan.ok) {
+      deliveryCropNote =
+          '交付裁切：preset=${plan.request.presetId} · '
+          'ok=${plan.ok} · graph=${plan.filterGraph.length}';
+    } else {
+      deliveryCropNote =
+          '交付裁切：preset=$deliveryCropPresetId · '
+          'missing=${deliveryCropMissingCode ?? "none"}';
+    }
+    final d = Map<String, dynamic>.from(data);
+    d['deliveryCrop'] = {
+      'preset': deliveryCropPresetId,
+      'ok': plan.ok,
+      'missing': deliveryCropMissingCode,
+      'filterGraph': plan.filterGraph,
+    };
+    session.commitProfessional(d, message: '已规划交付裁切（未运行 FFmpeg）');
+    status(deliveryCropNote!);
+  }
+
+  void planDeliveryCropEmpty() => planDeliveryCrop(emptySpec: true);
+
+  void planDeliveryCropInvalid() => planDeliveryCrop(invalidSpec: true);
+
+  void setExposureCompPreset(String id) {
+    exposureCompPresetId = color.ExposurePresetId.fromId(id).id;
+    planExposureComp();
+  }
+
+  void planExposureComp({bool emptySpec = false, bool invalidSpec = false}) {
+    const planner = color.ExposurePlanner();
+    if (emptySpec) {
+      exposureCompPlan = planner.plan(
+        color.ExposureRequest(
+          width: 320,
+          height: 180,
+          frameRate: 24,
+          durationSeconds: 2,
+        ),
+      );
+    } else if (invalidSpec) {
+      exposureCompPlan = planner.plan(
+        color.ExposureRequest(
+          width: 320,
+          height: 180,
+          frameRate: 24,
+          durationSeconds: 2,
+          presetId: exposureCompPresetId,
+          exposure: 4,
+        ),
+      );
+    } else {
+      final presetId = color.ExposurePresetId.fromId(exposureCompPresetId);
+      exposureCompPresetId = presetId.id;
+      exposureCompPlan = planner.planPreset(
+        presetId,
+        width: 320,
+        height: 180,
+        frameRate: 24,
+        durationSeconds: 2,
+      );
+    }
+    final plan = exposureCompPlan!;
+    exposureCompMissingCode = plan.ok ? null : plan.errorCode;
+    if (plan.ok) {
+      exposureCompNote =
+          '曝光补偿：preset=${plan.request.presetId ?? exposureCompPresetId} · '
+          'ok=${plan.ok} · applied=${plan.appliedFilter} · '
+          'reportOnly=${plan.reportOnly} · graph=${plan.filterGraph.length}';
+    } else {
+      exposureCompNote =
+          '曝光补偿：preset=$exposureCompPresetId · '
+          'missing=${exposureCompMissingCode ?? "none"}';
+    }
+    final d = Map<String, dynamic>.from(data);
+    d['exposureComp'] = {
+      'preset': exposureCompPresetId,
+      'ok': plan.ok,
+      'missing': exposureCompMissingCode,
+      'filterGraph': plan.filterGraph,
+      'errorCode': plan.errorCode,
+    };
+    session.commitProfessional(d, message: '已规划曝光补偿（未运行 FFmpeg）');
+    status(exposureCompNote!);
+  }
+
+  void planExposureCompEmpty() => planExposureComp(emptySpec: true);
+
+  void planExposureCompInvalid() => planExposureComp(invalidSpec: true);
+
+  void setDynaudNormPreset(String id) {
+    dynaudNormPresetId = audio.DynaudnormPresetId.fromId(id).id;
+    planDynaudNorm();
+  }
+
+  void planDynaudNorm({bool emptySpec = false, bool invalidSpec = false}) {
+    final presetId = audio.DynaudnormPresetId.fromId(dynaudNormPresetId);
+    dynaudNormPresetId = presetId.id;
+    if (emptySpec) {
+      dynaudNormPlan = const audio.DynaudnormPlanner().plan(
+        input: audio.DynaudnormInput(
+          durationSec: 3.0,
+          sampleRateHz: 48000,
+          channelCount: 2,
+        ),
+      );
+    } else if (invalidSpec) {
+      dynaudNormPlan = const audio.DynaudnormPlanner().plan(
+        input: audio.DynaudnormInput(
+          durationSec: 3.0,
+          sampleRateHz: 48000,
+          channelCount: 2,
+          gausssize: 4,
+        ),
+        presetId: presetId,
+      );
+    } else {
+      dynaudNormPlan = const audio.DynaudnormPlanner().plan(
+        input: audio.DynaudnormInput(
+          durationSec: 3.0,
+          sampleRateHz: 48000,
+          channelCount: 2,
+        ),
+        presetId: presetId,
+      );
+    }
+    final plan = dynaudNormPlan!;
+    final warningCodes = [for (final w in plan.warnings) w.code];
+    dynaudNormNote =
+        '动态响度归一：preset=${plan.preset.id.id} · '
+        'dynaudnorm=${plan.appliesDynaudnorm} · reportOnly=${plan.isReportOnly} · '
+        'out=${plan.expectedOutputDurationSec}s · '
+        'error=${plan.errorCode ?? "none"} · '
+        'warnings=${warningCodes.isEmpty ? "none" : warningCodes.join(",")}';
+    final d = Map<String, dynamic>.from(data);
+    d['dynaudNorm'] = {
+      'preset': dynaudNormPresetId,
+      'appliesDynaudnorm': plan.appliesDynaudnorm,
+      'isReportOnly': plan.isReportOnly,
+      'filterGraph': plan.filterGraph,
+      'errorCode': plan.errorCode,
+    };
+    session.commitProfessional(d, message: '已规划动态响度归一（未运行 FFmpeg）');
+    status(dynaudNormNote!);
+  }
+
+  void planDynaudNormEmpty() => planDynaudNorm(emptySpec: true);
+
+  void planDynaudNormInvalid() => planDynaudNorm(invalidSpec: true);
 }
