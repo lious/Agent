@@ -31,3 +31,4 @@ export 'src/caption_burnin/caption_burnin.dart';
 export 'src/delivery_bumpers/delivery_bumpers.dart';
 export 'src/edit_transitions/edit_transitions.dart';
 export 'src/social_fit/social_fit.dart';
+export 'src/deinterlace/deinterlace.dart';
