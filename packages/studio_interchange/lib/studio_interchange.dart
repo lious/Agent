@@ -41,3 +41,4 @@ export 'src/letterbox_crop/letterbox_crop.dart';
 export 'src/delivery_watermark/delivery_watermark.dart';
 export 'src/delivery_orientation/delivery_orientation.dart';
 export 'src/delivery_flip/delivery_flip.dart';
+export 'src/delivery_photosensitivity/delivery_photosensitivity.dart';
