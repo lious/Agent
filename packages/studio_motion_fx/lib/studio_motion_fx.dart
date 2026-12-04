@@ -29,3 +29,4 @@ export 'src/stabilization/stabilization.dart';
 export 'src/chroma_key/chroma_key.dart';
 export 'src/caption_burnin/caption_burnin.dart';
 export 'src/delivery_bumpers/delivery_bumpers.dart';
+export 'src/edit_transitions/edit_transitions.dart';
