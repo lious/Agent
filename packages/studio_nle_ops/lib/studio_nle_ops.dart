@@ -23,3 +23,4 @@ export 'src/silence_jump_cut/silence_jump_cut.dart';
 export 'src/highlight_reel/highlight_reel.dart';
 export 'src/scene_cut_split/scene_cut_split.dart';
 export 'src/broll_insert/broll_insert.dart';
+export 'src/filler_cut/filler_cut.dart';
