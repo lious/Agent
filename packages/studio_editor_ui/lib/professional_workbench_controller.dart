@@ -342,6 +342,22 @@ final class ProfessionalWorkbenchController {
   String chromaKeyPresetId = 'studio_green';
   motion.ChromaKeyPlan? chromaKeyPlan;
   String? chromaKeyNote;
+  // Phase 23 workbench assembly state.
+  String dubConformPresetId = 'interview_vo';
+  audio.DubConformPlan? dubConformPlan;
+  String? dubConformMissingCode;
+  String? dubConformNote;
+  String speakerEnergyPresetId = 'talk_show';
+  nle.SpeakerEnergyAutoSwitchOutcome? speakerEnergyOutcome;
+  nle.SpeakerEnergyAutoSwitchPlan? speakerEnergyPlan;
+  String? speakerEnergyNote;
+  String chapterSuggestPresetId = 'youtube_generic';
+  doc.ChapterSuggestPlan? chapterSuggestPlan;
+  String? chapterSuggestMissingCode;
+  String? chapterSuggestNote;
+  String deliveryBumperPresetId = 'youtube_standard';
+  motion.DeliveryBumperPlan? deliveryBumperPlan;
+  String? deliveryBumperNote;
   void clearInputs() {
     pixels.clear();
     pcm.clear();
@@ -6346,5 +6362,251 @@ drm
     };
     session.commitProfessional(d, message: '已规划色键抠像与溢色抑制（未运行 FFmpeg）');
     status(chromaKeyNote!);
+  }
+
+  void setDubConformPreset(String id) {
+    dubConformPresetId = audio.DubConformPreset.fromId(id).id.id;
+    planDubConform();
+  }
+
+  void planDubConform() {
+    final preset = audio.DubConformPreset.fromId(dubConformPresetId);
+    dubConformPresetId = preset.id.id;
+    const planner = audio.DubConformPlanner();
+    final missing = planner.plan(input: audio.DubConformInput(), preset: preset);
+    dubConformMissingCode = [
+      for (final warning in missing.warnings) warning.code,
+    ].join(',');
+    dubConformPlan = planner.plan(
+      input: audio.DubConformInput(
+        measuredDurationSec: 5.0,
+        targetDurationSec: 4.0,
+      ),
+      preset: preset,
+    );
+    final plan = dubConformPlan!;
+    dubConformNote =
+        '配音时值对齐：preset=${plan.preset.id.id} · '
+        'canConform=${plan.canConform} · '
+        'required=${plan.requiredRate} · '
+        'applied=${plan.appliedRate} · '
+        'clamped=${plan.rateClamped} · '
+        'expected=${plan.expectedOutputDurationSec}s · '
+        'remainder=${plan.remainderSec}s · '
+        'missing=${dubConformMissingCode ?? "none"} · '
+        'warnings=${[for (final warning in plan.warnings) warning.code].join(",")}'
+        ' · filter=${plan.filterGraph}';
+    final d = Map<String, dynamic>.from(data);
+    d['dubConform'] = {
+      'preset': dubConformPresetId,
+      'appliedRate': plan.appliedRate,
+      'rateClamped': plan.rateClamped,
+      'remainderSec': plan.remainderSec,
+      'missing': dubConformMissingCode,
+    };
+    session.commitProfessional(d, message: '已规划配音/旁白时值对齐（未运行 FFmpeg）');
+    status(dubConformNote!);
+  }
+
+  void setSpeakerEnergyPreset(String id) {
+    speakerEnergyPresetId = nle.SpeakerEnergyAutoSwitchConfig.byId(id).id;
+    planSpeakerEnergy();
+  }
+
+  List<nle.SpeakerEnergyAngleInput> _phase23SpeakerEnergyAngles() {
+    nle.EnergyEnvelopeSample sample(int timestampMs, double energy) =>
+        nle.EnergyEnvelopeSample(timestampMs: timestampMs, energy: energy);
+    nle.SpeakerEnergyAngleInput angle(
+      String id,
+      List<nle.EnergyEnvelopeSample> samples, {
+      bool isMaster = false,
+    }) => nle.SpeakerEnergyAngleInput(
+      angleId: id,
+      energySamples: samples,
+      isMaster: isMaster,
+    );
+    return [
+      angle('cam_a', [sample(0, 0.85), sample(3000, 0.08)], isMaster: true),
+      angle('cam_b', [sample(0, 0.08), sample(3000, 0.90), sample(6000, 0.08)]),
+      angle('cam_c', [sample(0, 0.08), sample(6000, 0.88)]),
+    ];
+  }
+
+  void planSpeakerEnergy() {
+    final config = nle.SpeakerEnergyAutoSwitchConfig.byId(speakerEnergyPresetId);
+    speakerEnergyPresetId = config.id;
+    speakerEnergyOutcome = const nle.SpeakerEnergyAutoSwitchPlanner().plan(
+      config: config,
+      sourceDurationMs: 8000,
+      angles: _phase23SpeakerEnergyAngles(),
+    );
+    final outcome = speakerEnergyOutcome!;
+    speakerEnergyPlan = outcome.plan;
+    final plan = speakerEnergyPlan;
+    final cuts = plan == null
+        ? ''
+        : [
+            for (final cut in plan.cuts) '${cut.atMs}:${cut.toAngleId}',
+          ].join(',');
+    final shots = plan == null
+        ? ''
+        : [
+            for (final shot in plan.shots)
+              '${shot.startMs}-${shot.endMs}:${shot.angleId}',
+          ].join(',');
+    speakerEnergyNote =
+        '讲者能量自动切换：preset=${config.id} · '
+        'ok=${outcome.isOk} · cuts=$cuts · shots=$shots · '
+        'audioLocked=${plan?.audioTrack.lockedMaster ?? false} · '
+        'audioAngle=${plan?.audioTrack.masterAngleId ?? "none"}';
+    final d = Map<String, dynamic>.from(data);
+    d['speakerEnergy'] = {
+      'preset': speakerEnergyPresetId,
+      'ok': outcome.isOk,
+      'cutCount': plan?.cuts.length ?? 0,
+      'audioLocked': plan?.audioTrack.lockedMaster,
+    };
+    session.commitProfessional(d, message: '已规划讲者能量多机位自动切换（未运行 FFmpeg）');
+    status(speakerEnergyNote!);
+  }
+
+  void setChapterSuggestPreset(String id) {
+    final preset = doc.ChapterSuggestPreset.tryById(id);
+    if (preset == null) {
+      throw ArgumentError.value(id, 'id', 'unknown chapter-suggest preset');
+    }
+    chapterSuggestPresetId = preset.id;
+    planChapterSuggest();
+  }
+
+  doc.ChapterSuggestRequest _phase23ChapterSuggestRequest(String presetId) =>
+      doc.ChapterSuggestRequest(
+        programDurationMs: 60000,
+        presetId: presetId,
+        captions: [
+          doc.ChapterSuggestCue(text: 'Cold Open', startMs: 0, endMs: 8000),
+          doc.ChapterSuggestCue(
+            text: 'Studio Interview',
+            startMs: 20000,
+            endMs: 32000,
+          ),
+          doc.ChapterSuggestCue(
+            text: 'Q&A Highlights',
+            startMs: 40000,
+            endMs: 52000,
+          ),
+        ],
+        pauses: [
+          doc.ChapterSuggestPause(startMs: 18000, endMs: 20000),
+          doc.ChapterSuggestPause(atMs: 38000, durationMs: 2000),
+        ],
+        highlights: [
+          doc.ChapterSuggestHighlight(
+            startMs: 20000,
+            endMs: 32000,
+            title: 'Studio Interview',
+          ),
+          doc.ChapterSuggestHighlight(
+            startMs: 40000,
+            endMs: 52000,
+            title: 'Q&A Highlights',
+          ),
+        ],
+      );
+
+  void planChapterSuggest() {
+    final preset = doc.ChapterSuggestPreset.tryById(chapterSuggestPresetId);
+    if (preset == null) {
+      throw ArgumentError.value(
+        chapterSuggestPresetId,
+        'chapterSuggestPresetId',
+        'unknown chapter-suggest preset',
+      );
+    }
+    chapterSuggestPresetId = preset.id;
+    const planner = doc.ChapterSuggestPlanner();
+    final missing = planner.plan(
+      doc.ChapterSuggestRequest(
+        programDurationMs: 60000,
+        presetId: chapterSuggestPresetId,
+      ),
+    );
+    chapterSuggestMissingCode = missing.errorCode;
+    chapterSuggestPlan = planner.plan(
+      _phase23ChapterSuggestRequest(chapterSuggestPresetId),
+    );
+    final plan = chapterSuggestPlan!;
+    final markers = [
+      for (final marker in plan.markers)
+        '${marker.startMs} ${marker.title}',
+    ].join(' · ');
+    chapterSuggestNote =
+        '自动章节建议：preset=${plan.presetId} · '
+        'ok=${plan.ok} · missing=${chapterSuggestMissingCode ?? "none"} · '
+        'chapters=${plan.markers.length} · $markers · '
+        'hash=${plan.canonicalHash}';
+    final d = Map<String, dynamic>.from(data);
+    d['chapterSuggest'] = {
+      'preset': chapterSuggestPresetId,
+      'ok': plan.ok,
+      'missing': chapterSuggestMissingCode,
+      'chapterCount': plan.markers.length,
+      'hash': plan.canonicalHash,
+    };
+    session.commitProfessional(d, message: '已规划自动章节建议（未运行 FFmpeg）');
+    status(chapterSuggestNote!);
+  }
+
+  void setDeliveryBumperPreset(String id) {
+    deliveryBumperPresetId = motion.DeliveryBumperPreset.byId(id).id;
+    planDeliveryBumper();
+  }
+
+  void planDeliveryBumper() {
+    final preset = motion.DeliveryBumperPreset.byId(deliveryBumperPresetId);
+    deliveryBumperPresetId = preset.id;
+    deliveryBumperPlan = const motion.DeliveryBumperPlanner().plan(
+      motion.DeliveryBumperRequest(
+        preset: preset,
+        title: 'Studio Daily',
+        version: 'v1.2',
+        date: '2026-12-04',
+        speakers: [
+          motion.DeliveryBumperSpeaker(
+            speakerId: 'ada',
+            speakerName: 'Ada Lovelace',
+            speakerTitle: 'Mathematician',
+            appearanceStartMs: 4000,
+            appearanceEndMs: 8000,
+          ),
+        ],
+        brandKit: motion.DeliveryBumperBrandKit.defaults,
+        width: 320,
+        height: 240,
+        programDurationMs: 12000,
+        safeInsets: motion.DeliveryBumperSafeInsets.even10,
+        frameRate: 30,
+        intent: motion.DeliveryBumperOutputIntent.export,
+      ),
+    );
+    final plan = deliveryBumperPlan!;
+    final lower = plan.lowerThirds.isEmpty ? null : plan.lowerThirds.single;
+    deliveryBumperNote =
+        '交付包装：preset=${plan.request.preset.id} · '
+        'open=${plan.openBumper.startMs}-${plan.openBumper.endMs} · '
+        'lower=${lower == null ? "none" : "${lower.visibleStartMs}-${lower.visibleEndMs}"} · '
+        'end=${plan.endCard.startMs}-${plan.endCard.endMs} · '
+        'safe=${plan.safeZone.x},${plan.safeZone.y} '
+        '${plan.safeZone.width}x${plan.safeZone.height} · '
+        'export=${plan.exportPixelFormat}';
+    final d = Map<String, dynamic>.from(data);
+    d['deliveryBumper'] = {
+      'preset': deliveryBumperPresetId,
+      'openEndMs': plan.openBumper.endMs,
+      'endStartMs': plan.endCard.startMs,
+      'exportFormat': plan.exportPixelFormat,
+    };
+    session.commitProfessional(d, message: '已规划片头板/姓名条/片尾卡交付包装（未运行 FFmpeg）');
+    status(deliveryBumperNote!);
   }
 }

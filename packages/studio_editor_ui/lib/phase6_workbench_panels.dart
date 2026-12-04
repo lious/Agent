@@ -3222,3 +3222,250 @@ List<Widget> phase22ChromaKeyWidgets(ProfessionalWorkbenchController c) => [
   if (c.chromaKeyNote != null)
     Text(c.chromaKeyNote!, key: const Key('p22-chroma-note')),
 ];
+
+List<Widget> phase23DubConformWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 23 · 配音/旁白时值对齐', key: Key('p23-dub-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p23-dub-preset-interview_vo'),
+        label: '访谈配音',
+        selected: c.dubConformPresetId == 'interview_vo',
+        onTap: () => c.setDubConformPreset('interview_vo'),
+      ),
+      _p6SelectChip(
+        key: const Key('p23-dub-preset-documentary_narration'),
+        label: '纪录片旁白',
+        selected: c.dubConformPresetId == 'documentary_narration',
+        onTap: () => c.setDubConformPreset('documentary_narration'),
+      ),
+      _p6SelectChip(
+        key: const Key('p23-dub-preset-drama_lip_sync_safe'),
+        label: '剧情对口型',
+        selected: c.dubConformPresetId == 'drama_lip_sync_safe',
+        onTap: () => c.setDubConformPreset('drama_lip_sync_safe'),
+      ),
+      _p6SelectChip(
+        key: const Key('p23-dub-preset-podcast_insert'),
+        label: '播客插入',
+        selected: c.dubConformPresetId == 'podcast_insert',
+        onTap: () => c.setDubConformPreset('podcast_insert'),
+      ),
+    ],
+  ),
+  TextButton(
+    key: const Key('p23-dub-plan'),
+    onPressed: c.planDubConform,
+    child: const Text('规划配音时值对齐'),
+  ),
+  if (c.dubConformMissingCode != null)
+    Text(
+      c.dubConformMissingCode!,
+      key: const Key('p23-dub-missing'),
+    ),
+  if (c.dubConformPlan != null)
+    Text(
+      '速率 ${c.dubConformPlan!.requiredRate}→${c.dubConformPlan!.appliedRate} · '
+      '夹断 ${c.dubConformPlan!.rateClamped} · '
+      '预期 ${c.dubConformPlan!.expectedOutputDurationSec}s · '
+      '余量 ${c.dubConformPlan!.remainderSec}s',
+      key: const Key('p23-dub-rate'),
+    ),
+  if (c.dubConformPlan != null)
+    Text(
+      c.dubConformPlan!.filterGraph,
+      key: const Key('p23-dub-filter'),
+    ),
+  if (c.dubConformPlan != null)
+    Text(
+      [
+        for (final warning in c.dubConformPlan!.warnings) warning.code,
+      ].join(','),
+      key: const Key('p23-dub-warnings'),
+    ),
+  if (c.dubConformNote != null)
+    Text(c.dubConformNote!, key: const Key('p23-dub-note')),
+];
+
+List<Widget> phase23SpeakerEnergyWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 23 · 讲者能量多机位自动切换', key: Key('p23-switch-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p23-switch-preset-talk_show'),
+        label: '脱口秀',
+        selected: c.speakerEnergyPresetId == 'talk_show',
+        onTap: () => c.setSpeakerEnergyPreset('talk_show'),
+      ),
+      _p6SelectChip(
+        key: const Key('p23-switch-preset-podcast_two_shot'),
+        label: '播客双机',
+        selected: c.speakerEnergyPresetId == 'podcast_two_shot',
+        onTap: () => c.setSpeakerEnergyPreset('podcast_two_shot'),
+      ),
+      _p6SelectChip(
+        key: const Key('p23-switch-preset-panel_fast'),
+        label: '快速圆桌',
+        selected: c.speakerEnergyPresetId == 'panel_fast',
+        onTap: () => c.setSpeakerEnergyPreset('panel_fast'),
+      ),
+      _p6SelectChip(
+        key: const Key('p23-switch-preset-interview_locked_master'),
+        label: '访谈锁主机',
+        selected: c.speakerEnergyPresetId == 'interview_locked_master',
+        onTap: () => c.setSpeakerEnergyPreset('interview_locked_master'),
+      ),
+    ],
+  ),
+  TextButton(
+    key: const Key('p23-switch-plan'),
+    onPressed: c.planSpeakerEnergy,
+    child: const Text('规划自动切换'),
+  ),
+  if (c.speakerEnergyPlan != null)
+    Text(
+      [
+        for (final cut in c.speakerEnergyPlan!.cuts)
+          '${cut.atMs}:${cut.toAngleId}',
+      ].join(','),
+      key: const Key('p23-switch-cuts'),
+    ),
+  if (c.speakerEnergyPlan != null)
+    Text(
+      [
+        for (final shot in c.speakerEnergyPlan!.shots)
+          '${shot.startMs}-${shot.endMs}:${shot.angleId}',
+      ].join(','),
+      key: const Key('p23-switch-shots'),
+    ),
+  if (c.speakerEnergyPlan != null)
+    Text(
+      'locked=${c.speakerEnergyPlan!.audioTrack.lockedMaster} · '
+      'angle=${c.speakerEnergyPlan!.audioTrack.masterAngleId ?? "follow"}',
+      key: const Key('p23-switch-audio'),
+    ),
+  if (c.speakerEnergyNote != null)
+    Text(c.speakerEnergyNote!, key: const Key('p23-switch-note')),
+];
+
+List<Widget> phase23ChapterSuggestWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 23 · 自动章节建议', key: Key('p23-chapter-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p23-chapter-preset-youtube_generic'),
+        label: 'YouTube 通例',
+        selected: c.chapterSuggestPresetId == 'youtube_generic',
+        onTap: () => c.setChapterSuggestPreset('youtube_generic'),
+      ),
+      _p6SelectChip(
+        key: const Key('p23-chapter-preset-podcast_episode'),
+        label: '播客节目',
+        selected: c.chapterSuggestPresetId == 'podcast_episode',
+        onTap: () => c.setChapterSuggestPreset('podcast_episode'),
+      ),
+      _p6SelectChip(
+        key: const Key('p23-chapter-preset-tutorial_sections'),
+        label: '教程分节',
+        selected: c.chapterSuggestPresetId == 'tutorial_sections',
+        onTap: () => c.setChapterSuggestPreset('tutorial_sections'),
+      ),
+      _p6SelectChip(
+        key: const Key('p23-chapter-preset-highlight_derived'),
+        label: '高光衍生',
+        selected: c.chapterSuggestPresetId == 'highlight_derived',
+        onTap: () => c.setChapterSuggestPreset('highlight_derived'),
+      ),
+    ],
+  ),
+  TextButton(
+    key: const Key('p23-chapter-plan'),
+    onPressed: c.planChapterSuggest,
+    child: const Text('规划章节建议'),
+  ),
+  if (c.chapterSuggestMissingCode != null)
+    Text(
+      c.chapterSuggestMissingCode!,
+      key: const Key('p23-chapter-missing'),
+    ),
+  if (c.chapterSuggestPlan != null)
+    Text(
+      [
+        for (final marker in c.chapterSuggestPlan!.markers)
+          '${marker.startMs} ${marker.title}',
+      ].join(' · '),
+      key: const Key('p23-chapter-markers'),
+    ),
+  if (c.chapterSuggestPlan != null)
+    Text(
+      c.chapterSuggestPlan!.canonicalHash,
+      key: const Key('p23-chapter-hash'),
+    ),
+  if (c.chapterSuggestNote != null)
+    Text(c.chapterSuggestNote!, key: const Key('p23-chapter-note')),
+];
+
+List<Widget> phase23DeliveryBumperWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 23 · 片头板/姓名条/片尾卡', key: Key('p23-bumper-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p23-bumper-preset-youtube_standard'),
+        label: 'YouTube 标准',
+        selected: c.deliveryBumperPresetId == 'youtube_standard',
+        onTap: () => c.setDeliveryBumperPreset('youtube_standard'),
+      ),
+      _p6SelectChip(
+        key: const Key('p23-bumper-preset-tiktok_short'),
+        label: 'TikTok 短片',
+        selected: c.deliveryBumperPresetId == 'tiktok_short',
+        onTap: () => c.setDeliveryBumperPreset('tiktok_short'),
+      ),
+      _p6SelectChip(
+        key: const Key('p23-bumper-preset-podcast_video'),
+        label: '播客画面',
+        selected: c.deliveryBumperPresetId == 'podcast_video',
+        onTap: () => c.setDeliveryBumperPreset('podcast_video'),
+      ),
+      _p6SelectChip(
+        key: const Key('p23-bumper-preset-broadcast_slate'),
+        label: '正式场记板',
+        selected: c.deliveryBumperPresetId == 'broadcast_slate',
+        onTap: () => c.setDeliveryBumperPreset('broadcast_slate'),
+      ),
+    ],
+  ),
+  TextButton(
+    key: const Key('p23-bumper-plan'),
+    onPressed: c.planDeliveryBumper,
+    child: const Text('规划交付包装'),
+  ),
+  if (c.deliveryBumperPlan != null)
+    Text(
+      'open ${c.deliveryBumperPlan!.openBumper.startMs}-'
+      '${c.deliveryBumperPlan!.openBumper.endMs} · '
+      'end ${c.deliveryBumperPlan!.endCard.startMs}-'
+      '${c.deliveryBumperPlan!.endCard.endMs} · '
+      'safe ${c.deliveryBumperPlan!.safeZone.x},'
+      '${c.deliveryBumperPlan!.safeZone.y} '
+      '${c.deliveryBumperPlan!.safeZone.width}x'
+      '${c.deliveryBumperPlan!.safeZone.height}',
+      key: const Key('p23-bumper-timing'),
+    ),
+  if (c.deliveryBumperPlan != null)
+    Text(
+      c.deliveryBumperPlan!.exportFilterGraph,
+      key: const Key('p23-bumper-export'),
+    ),
+  if (c.deliveryBumperPlan != null)
+    Text(
+      c.deliveryBumperPlan!.assDocument,
+      key: const Key('p23-bumper-ass'),
+    ),
+  if (c.deliveryBumperNote != null)
+    Text(c.deliveryBumperNote!, key: const Key('p23-bumper-note')),
+];
