@@ -43,3 +43,4 @@ export 'src/beat_markers/beat_markers.dart';
 export 'src/stems/stems.dart';
 export 'src/multicam_sync/multicam_sync.dart';
 export 'src/dialogue_cleanup/dialogue_cleanup.dart';
+export 'src/loudness_conform/loudness_conform.dart';
