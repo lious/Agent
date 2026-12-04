@@ -37,3 +37,4 @@ export 'src/export_budget/export_budget.dart';
 
 export 'src/deliverable_matrix/deliverable_matrix.dart';
 export 'src/privacy_blur/privacy_blur.dart';
+export 'src/letterbox_crop/letterbox_crop.dart';
