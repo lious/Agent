@@ -45,3 +45,4 @@ export 'src/delivery_photosensitivity/delivery_photosensitivity.dart';
 export 'src/delivery_delogo/delivery_delogo.dart';
 export 'src/delivery_fillborders/delivery_fillborders.dart';
 export 'src/delivery_scale/delivery_scale.dart';
+export 'src/delivery_crop/delivery_crop.dart';
