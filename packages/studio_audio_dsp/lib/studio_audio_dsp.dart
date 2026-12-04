@@ -55,3 +55,4 @@ export 'src/rumble_highpass/rumble_highpass.dart';
 export 'src/hiss_lowpass/hiss_lowpass.dart';
 export 'src/mains_hum_notch/mains_hum_notch.dart';
 export 'src/aemphasis/aemphasis.dart';
+export 'src/extrastereo/extrastereo.dart';
