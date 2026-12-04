@@ -437,6 +437,19 @@ final class ProfessionalWorkbenchController {
   String rumbleHighpassPresetId = 'rumble_cut_40';
   audio.RumbleHighpassPlan? rumbleHighpassPlan;
   String? rumbleHighpassNote;
+  String expandRotatePresetId = 'expand_ccw_30deg';
+  motion.ExpandRotatePlan? expandRotatePlan;
+  String? expandRotateNote;
+  String deliveryPhotosensitivityPresetId = 'photosens_standard';
+  exchange.DeliveryPhotosensitivityPlan? deliveryPhotosensitivityPlan;
+  String? deliveryPhotosensitivityMissingCode;
+  String? deliveryPhotosensitivityNote;
+  String deblockPresetId = 'subtle_deblock';
+  color.DeblockPlan? deblockPlan;
+  String? deblockNote;
+  String hissLowpassPresetId = 'hiss_cut_8k';
+  audio.HissLowpassPlan? hissLowpassPlan;
+  String? hissLowpassNote;
   void clearInputs() {
     pixels.clear();
     pcm.clear();
@@ -7749,5 +7762,177 @@ drm
     };
     session.commitProfessional(d, message: '已规划单独隆隆高通（未运行 FFmpeg）');
     status(rumbleHighpassNote!);
+  }
+
+  void setExpandRotatePreset(String id) {
+    expandRotatePresetId = motion.ExpandRotatePreset.byId(id).id;
+    planExpandRotate();
+  }
+
+  void planExpandRotate({double? angleDegrees}) {
+    final preset = motion.ExpandRotatePreset.byId(expandRotatePresetId);
+    expandRotatePresetId = preset.id;
+    expandRotatePlan = const motion.ExpandRotatePlanner().planPreset(
+      expandRotatePresetId,
+      width: 640,
+      height: 360,
+      durationSeconds: 2.0,
+      frameRate: 30,
+      angleDegrees: angleDegrees,
+    );
+    final plan = expandRotatePlan!;
+    final warningCodes = [for (final w in plan.warnings) w.code.id];
+    expandRotateNote =
+        '包围盒旋转：preset=${plan.request.preset.id} · '
+        'applied=${plan.appliedFilter} · reportOnly=${plan.reportOnly} · '
+        'unchanged=${plan.pixelsUnchanged} · ok=${plan.ok} · '
+        'angle=${plan.appliedAngleDegrees}deg · '
+        'out=${plan.outputWidth}x${plan.outputHeight} · '
+        'error=${plan.errorCode?.name ?? "none"} · '
+        'warnings=${warningCodes.isEmpty ? "none" : warningCodes.join(",")}';
+    final d = Map<String, dynamic>.from(data);
+    d['expandRotate'] = {
+      'preset': expandRotatePresetId,
+      'coreFilter': plan.coreFilter,
+      'filterGraph': plan.filterGraph,
+      'appliedFilter': plan.appliedFilter,
+      'reportOnly': plan.reportOnly,
+      'ok': plan.ok,
+      'appliedAngleDegrees': plan.appliedAngleDegrees,
+      'outputWidth': plan.outputWidth,
+      'outputHeight': plan.outputHeight,
+      'errorCode': plan.errorCode?.name,
+    };
+    session.commitProfessional(d, message: '已规划包围盒扩张旋转（未运行 FFmpeg）');
+    status(expandRotateNote!);
+  }
+
+  void planExpandRotateZero() => planExpandRotate(angleDegrees: 0);
+
+  void planExpandRotateRightAngle() => planExpandRotate(angleDegrees: 90);
+
+  void setDeliveryPhotosensitivityPreset(String id) {
+    deliveryPhotosensitivityPresetId =
+        exchange.DeliveryPhotosensitivityPreset.fromId(id).id;
+    planDeliveryPhotosensitivity();
+  }
+
+  void planDeliveryPhotosensitivity({bool emptySpec = false}) {
+    deliveryPhotosensitivityPresetId =
+        exchange.DeliveryPhotosensitivityPreset.fromId(
+          deliveryPhotosensitivityPresetId,
+        ).id;
+    final presetId = emptySpec
+        ? exchange.DeliveryPhotosensitivityPreset.reportOnly.id
+        : deliveryPhotosensitivityPresetId;
+    final preset = exchange.DeliveryPhotosensitivityPreset.fromId(presetId);
+    final echoReportOnly =
+        !emptySpec &&
+        preset == exchange.DeliveryPhotosensitivityPreset.reportOnly;
+    deliveryPhotosensitivityPlan =
+        const exchange.DeliveryPhotosensitivityPlanner().planPreset(
+          preset,
+          width: 640,
+          height: 360,
+          fps: 30,
+          durationMs: 8000,
+          frames: echoReportOnly ? 30 : null,
+          threshold: echoReportOnly ? 1.0 : null,
+          skip: echoReportOnly ? 1 : null,
+        );
+    final plan = deliveryPhotosensitivityPlan!;
+    deliveryPhotosensitivityMissingCode = plan.ok
+        ? null
+        : plan.insufficientPhotosensitivityIssue?.code.id;
+    if (plan.ok) {
+      deliveryPhotosensitivityNote =
+          '交付观感：preset=${plan.request.presetId} · '
+          'ok=${plan.ok} · graph=${plan.filterGraph.length}';
+    } else {
+      deliveryPhotosensitivityNote =
+          '交付观感：preset=$presetId · '
+          'missing=${deliveryPhotosensitivityMissingCode ?? "none"}';
+    }
+    final d = Map<String, dynamic>.from(data);
+    d['deliveryPhotosensitivity'] = {
+      'preset': deliveryPhotosensitivityPresetId,
+      'ok': plan.ok,
+      'missing': deliveryPhotosensitivityMissingCode,
+      'filterGraph': plan.filterGraph,
+    };
+    session.commitProfessional(d, message: '已规划交付观感安全（未运行 FFmpeg）');
+    status(deliveryPhotosensitivityNote!);
+  }
+
+  void planDeliveryPhotosensitivityEmpty() =>
+      planDeliveryPhotosensitivity(emptySpec: true);
+
+  void setDeblockPreset(String id) {
+    deblockPresetId = color.DeblockPresetId.fromId(id).id;
+    planDeblock();
+  }
+
+  void planDeblock() {
+    final presetId = color.DeblockPresetId.fromId(deblockPresetId);
+    deblockPresetId = presetId.id;
+    deblockPlan = const color.DeblockPlanner().planPreset(
+      presetId,
+      width: 320,
+      height: 180,
+      frameRate: 24,
+      durationSeconds: 2.0,
+    );
+    final plan = deblockPlan!;
+    deblockNote =
+        '画面去块：preset=${plan.presetId} · '
+        'filter=${plan.filter.id} · block=${plan.block} · '
+        'applied=${plan.appliedFilter} · reportOnly=${plan.reportOnly} · '
+        'unchanged=${plan.pixelsUnchanged}';
+    final d = Map<String, dynamic>.from(data);
+    d['deblock'] = {
+      'preset': deblockPresetId,
+      'appliedFilter': plan.appliedFilter,
+      'reportOnly': plan.reportOnly,
+      'filterGraph': plan.filterGraph,
+      'canonicalHash': plan.canonicalHash,
+    };
+    session.commitProfessional(d, message: '已规划画面去块 deblock（未运行 FFmpeg）');
+    status(deblockNote!);
+  }
+
+  void setHissLowpassPreset(String id) {
+    hissLowpassPresetId = audio.HissLowpassPresetId.fromId(id).id;
+    planHissLowpass();
+  }
+
+  void planHissLowpass() {
+    final presetId = audio.HissLowpassPresetId.fromId(hissLowpassPresetId);
+    hissLowpassPresetId = presetId.id;
+    hissLowpassPlan = const audio.HissLowpassPlanner().plan(
+      input: audio.HissLowpassInput(
+        durationSec: 3.0,
+        sampleRateHz: 48000,
+        channelCount: 2,
+      ),
+      presetId: presetId,
+    );
+    final plan = hissLowpassPlan!;
+    final warningCodes = [for (final w in plan.warnings) w.code];
+    hissLowpassNote =
+        '嘶声低通：preset=${plan.preset.id.id} · '
+        'lowpass=${plan.appliesLowpass} · reportOnly=${plan.isReportOnly} · '
+        'out=${plan.expectedOutputDurationSec}s · '
+        'error=${plan.errorCode ?? "none"} · '
+        'warnings=${warningCodes.isEmpty ? "none" : warningCodes.join(",")}';
+    final d = Map<String, dynamic>.from(data);
+    d['hissLowpass'] = {
+      'preset': hissLowpassPresetId,
+      'appliesLowpass': plan.appliesLowpass,
+      'isReportOnly': plan.isReportOnly,
+      'filterGraph': plan.filterGraph,
+      'errorCode': plan.errorCode,
+    };
+    session.commitProfessional(d, message: '已规划单独嘶声低通（未运行 FFmpeg）');
+    status(hissLowpassNote!);
   }
 }

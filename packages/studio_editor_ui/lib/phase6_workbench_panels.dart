@@ -4747,3 +4747,246 @@ List<Widget> phase29RumbleHighpassWidgets(ProfessionalWorkbenchController c) =>
       if (c.rumbleHighpassNote != null)
         Text(c.rumbleHighpassNote!, key: const Key('p29-rumble-note')),
     ];
+
+List<Widget> phase30ExpandRotateWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 30 · 包围盒扩张旋转', key: Key('p30-expand-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p30-expand-preset-expand_ccw_30deg'),
+        label: '逆时针 30°',
+        selected: c.expandRotatePresetId == 'expand_ccw_30deg',
+        onTap: () => c.setExpandRotatePreset('expand_ccw_30deg'),
+      ),
+      _p6SelectChip(
+        key: const Key('p30-expand-preset-expand_cw_30deg'),
+        label: '顺时针 30°',
+        selected: c.expandRotatePresetId == 'expand_cw_30deg',
+        onTap: () => c.setExpandRotatePreset('expand_cw_30deg'),
+      ),
+      _p6SelectChip(
+        key: const Key('p30-expand-preset-expand_ccw_45deg'),
+        label: '逆时针 45°',
+        selected: c.expandRotatePresetId == 'expand_ccw_45deg',
+        onTap: () => c.setExpandRotatePreset('expand_ccw_45deg'),
+      ),
+      _p6SelectChip(
+        key: const Key('p30-expand-preset-report_only'),
+        label: '仅报告',
+        selected: c.expandRotatePresetId == motion.expandRotateReportOnlyId,
+        onTap: () => c.setExpandRotatePreset(motion.expandRotateReportOnlyId),
+      ),
+    ],
+  ),
+  Wrap(
+    children: [
+      TextButton(
+        key: const Key('p30-expand-plan'),
+        onPressed: c.planExpandRotate,
+        child: const Text('规划扩张旋转'),
+      ),
+      TextButton(
+        key: const Key('p30-expand-plan-zero'),
+        onPressed: c.planExpandRotateZero,
+        child: const Text('规划 0°'),
+      ),
+      TextButton(
+        key: const Key('p30-expand-plan-90'),
+        onPressed: c.planExpandRotateRightAngle,
+        child: const Text('规划 90°'),
+      ),
+    ],
+  ),
+  if (c.expandRotatePlan != null)
+    Text(
+      'applied ${c.expandRotatePlan!.appliedFilter} · '
+      'report ${c.expandRotatePlan!.reportOnly} · '
+      'unchanged ${c.expandRotatePlan!.pixelsUnchanged} · '
+      'ok ${c.expandRotatePlan!.ok} · '
+      'angle ${c.expandRotatePlan!.appliedAngleDegrees}deg · '
+      'out ${c.expandRotatePlan!.outputWidth}x${c.expandRotatePlan!.outputHeight}',
+      key: const Key('p30-expand-metrics'),
+    ),
+  if (c.expandRotatePlan != null)
+    Text(c.expandRotatePlan!.coreFilter, key: const Key('p30-expand-core')),
+  if (c.expandRotatePlan?.errorCode != null)
+    Text(
+      c.expandRotatePlan!.errorCode!.name,
+      key: const Key('p30-expand-error'),
+    ),
+  if (c.expandRotatePlan != null)
+    Text(
+      [for (final w in c.expandRotatePlan!.warnings) w.code.id].join(','),
+      key: const Key('p30-expand-warnings'),
+    ),
+  if (c.expandRotateNote != null)
+    Text(c.expandRotateNote!, key: const Key('p30-expand-note')),
+];
+
+List<Widget> phase30DeliveryPhotosensitivityWidgets(
+  ProfessionalWorkbenchController c,
+) => [
+  const SizedBox(height: 8),
+  const Text('Phase 30 · 交付观感安全', key: Key('p30-photosens-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p30-photosens-preset-photosens_standard'),
+        label: '标准',
+        selected: c.deliveryPhotosensitivityPresetId == 'photosens_standard',
+        onTap: () => c.setDeliveryPhotosensitivityPreset('photosens_standard'),
+      ),
+      _p6SelectChip(
+        key: const Key('p30-photosens-preset-photosens_strict'),
+        label: '严格',
+        selected: c.deliveryPhotosensitivityPresetId == 'photosens_strict',
+        onTap: () => c.setDeliveryPhotosensitivityPreset('photosens_strict'),
+      ),
+      _p6SelectChip(
+        key: const Key('p30-photosens-preset-photosens_mild'),
+        label: '轻微',
+        selected: c.deliveryPhotosensitivityPresetId == 'photosens_mild',
+        onTap: () => c.setDeliveryPhotosensitivityPreset('photosens_mild'),
+      ),
+      _p6SelectChip(
+        key: const Key('p30-photosens-preset-report_only'),
+        label: '仅报告',
+        selected: c.deliveryPhotosensitivityPresetId == 'report_only',
+        onTap: () => c.setDeliveryPhotosensitivityPreset('report_only'),
+      ),
+    ],
+  ),
+  Wrap(
+    children: [
+      TextButton(
+        key: const Key('p30-photosens-plan'),
+        onPressed: c.planDeliveryPhotosensitivity,
+        child: const Text('规划观感安全'),
+      ),
+      TextButton(
+        key: const Key('p30-photosens-plan-empty'),
+        onPressed: c.planDeliveryPhotosensitivityEmpty,
+        child: const Text('规划空规格'),
+      ),
+    ],
+  ),
+  if (c.deliveryPhotosensitivityPlan != null)
+    Text(
+      c.deliveryPhotosensitivityPlan!.filterGraph,
+      key: const Key('p30-photosens-filter'),
+    ),
+  if (c.deliveryPhotosensitivityMissingCode != null)
+    Text(
+      c.deliveryPhotosensitivityMissingCode!,
+      key: const Key('p30-photosens-missing'),
+    ),
+  if (c.deliveryPhotosensitivityNote != null)
+    Text(c.deliveryPhotosensitivityNote!, key: const Key('p30-photosens-note')),
+];
+
+List<Widget> phase30DeblockWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 30 · 画面去块', key: Key('p30-deblock-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p30-deblock-preset-subtle_deblock'),
+        label: '轻度',
+        selected: c.deblockPresetId == 'subtle_deblock',
+        onTap: () => c.setDeblockPreset('subtle_deblock'),
+      ),
+      _p6SelectChip(
+        key: const Key('p30-deblock-preset-medium_deblock'),
+        label: '中度',
+        selected: c.deblockPresetId == 'medium_deblock',
+        onTap: () => c.setDeblockPreset('medium_deblock'),
+      ),
+      _p6SelectChip(
+        key: const Key('p30-deblock-preset-strong_deblock'),
+        label: '强度',
+        selected: c.deblockPresetId == 'strong_deblock',
+        onTap: () => c.setDeblockPreset('strong_deblock'),
+      ),
+      _p6SelectChip(
+        key: const Key('p30-deblock-preset-report_only'),
+        label: '仅报告',
+        selected: c.deblockPresetId == 'report_only',
+        onTap: () => c.setDeblockPreset('report_only'),
+      ),
+    ],
+  ),
+  TextButton(
+    key: const Key('p30-deblock-plan'),
+    onPressed: c.planDeblock,
+    child: const Text('规划去块'),
+  ),
+  if (c.deblockPlan != null)
+    Text(
+      'applied ${c.deblockPlan!.appliedFilter} · '
+      'report ${c.deblockPlan!.reportOnly} · '
+      'unchanged ${c.deblockPlan!.pixelsUnchanged} · '
+      'ok ${c.deblockPlan!.ok}',
+      key: const Key('p30-deblock-metrics'),
+    ),
+  if (c.deblockPlan != null)
+    Text(c.deblockPlan!.filterGraph, key: const Key('p30-deblock-filter')),
+  if (c.deblockPlan != null)
+    Text(c.deblockPlan!.canonicalHash, key: const Key('p30-deblock-hash')),
+  if (c.deblockNote != null)
+    Text(c.deblockNote!, key: const Key('p30-deblock-note')),
+];
+
+List<Widget> phase30HissLowpassWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 30 · 嘶声低通', key: Key('p30-hiss-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p30-hiss-preset-hiss_cut_8k'),
+        label: '8 kHz',
+        selected: c.hissLowpassPresetId == 'hiss_cut_8k',
+        onTap: () => c.setHissLowpassPreset('hiss_cut_8k'),
+      ),
+      _p6SelectChip(
+        key: const Key('p30-hiss-preset-hiss_cut_10k'),
+        label: '10 kHz',
+        selected: c.hissLowpassPresetId == 'hiss_cut_10k',
+        onTap: () => c.setHissLowpassPreset('hiss_cut_10k'),
+      ),
+      _p6SelectChip(
+        key: const Key('p30-hiss-preset-hiss_cut_12k'),
+        label: '12 kHz',
+        selected: c.hissLowpassPresetId == 'hiss_cut_12k',
+        onTap: () => c.setHissLowpassPreset('hiss_cut_12k'),
+      ),
+      _p6SelectChip(
+        key: const Key('p30-hiss-preset-report_only'),
+        label: '仅报告',
+        selected: c.hissLowpassPresetId == 'report_only',
+        onTap: () => c.setHissLowpassPreset('report_only'),
+      ),
+    ],
+  ),
+  TextButton(
+    key: const Key('p30-hiss-plan'),
+    onPressed: c.planHissLowpass,
+    child: const Text('规划嘶声低通'),
+  ),
+  if (c.hissLowpassPlan != null)
+    Text(
+      'lowpass ${c.hissLowpassPlan!.appliesLowpass} · '
+      'report ${c.hissLowpassPlan!.isReportOnly} · '
+      'out ${c.hissLowpassPlan!.expectedOutputDurationSec}s',
+      key: const Key('p30-hiss-timing'),
+    ),
+  if (c.hissLowpassPlan != null)
+    Text(c.hissLowpassPlan!.filterGraph, key: const Key('p30-hiss-filter')),
+  if (c.hissLowpassPlan != null)
+    Text(
+      [for (final w in c.hissLowpassPlan!.warnings) w.code].join(','),
+      key: const Key('p30-hiss-warnings'),
+    ),
+  if (c.hissLowpassNote != null)
+    Text(c.hissLowpassNote!, key: const Key('p30-hiss-note')),
+];
