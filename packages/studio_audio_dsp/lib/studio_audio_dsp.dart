@@ -53,3 +53,4 @@ export 'src/bookend_afade/bookend_afade.dart';
 export 'src/av_delay/av_delay.dart';
 export 'src/rumble_highpass/rumble_highpass.dart';
 export 'src/hiss_lowpass/hiss_lowpass.dart';
+export 'src/mains_hum_notch/mains_hum_notch.dart';
