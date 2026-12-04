@@ -328,6 +328,20 @@ final class ProfessionalWorkbenchController {
   double lookMatchStrength = 1.0;
   color.LookMatchPlan? lookMatchPlan;
   String? lookMatchNote;
+  String roomTonePresetId = 'dialogue_edit';
+  audio.RoomTonePlan? roomTonePlan;
+  String? roomToneNote;
+  String fillerCutPresetId = 'interview_safe';
+  nle.FillerCutOutcome? fillerCutOutcome;
+  nle.FillerCutPlan? fillerCutPlan;
+  String? fillerCutMissingCode;
+  String? fillerCutNote;
+  String captionBurninPresetId = 'tiktok_center';
+  motion.CaptionBurninPlan? captionBurninPlan;
+  String? captionBurninNote;
+  String chromaKeyPresetId = 'studio_green';
+  motion.ChromaKeyPlan? chromaKeyPlan;
+  String? chromaKeyNote;
   void clearInputs() {
     pixels.clear();
     pcm.clear();
@@ -6099,5 +6113,238 @@ drm
     };
     session.commitProfessional(d, message: '已规划镜头级调色配方迁移（未渲染）');
     status(lookMatchNote!);
+  }
+
+  void setRoomTonePreset(String id) {
+    roomTonePresetId = audio.RoomTonePresetId.fromId(id).id;
+    planRoomTone();
+  }
+
+  audio.RoomToneInput _phase22RoomToneInput() => audio.RoomToneInput(
+    sampleRateHz: 48000,
+    programDurationSec: 6.0,
+    gaps: [audio.RoomToneGap(id: 'jump_cut', startSec: 2.0, endSec: 2.8)],
+    windows: [
+      audio.RoomToneSampleWindow(
+        id: 'speech',
+        startSec: 0.0,
+        endSec: 1.5,
+        rmsDb: -14.009738,
+        speechLikelihood: 0.95,
+        musicLikelihood: 0.0,
+        windRumbleDb: -34.009738,
+      ),
+      audio.RoomToneSampleWindow(
+        id: 'bed',
+        startSec: 1.5,
+        endSec: 2.0,
+        rmsDb: -43.198232,
+        speechLikelihood: 0.0,
+        musicLikelihood: 0.0,
+        windRumbleDb: -55.0,
+      ),
+      audio.RoomToneSampleWindow(
+        id: 'wind',
+        startSec: 4.5,
+        endSec: 5.5,
+        rmsDb: -23.135547,
+        speechLikelihood: 0.0,
+        musicLikelihood: 0.0,
+        windRumbleDb: -23.242740,
+      ),
+    ],
+  );
+
+  void planRoomTone() {
+    final preset = audio.RoomTonePreset.fromId(roomTonePresetId);
+    roomTonePresetId = preset.id.id;
+    roomTonePlan = const audio.RoomTonePlanner().plan(
+      input: _phase22RoomToneInput(),
+      preset: preset,
+    );
+    final plan = roomTonePlan!;
+    final fill = plan.fills.isEmpty ? null : plan.fills.first;
+    roomToneNote =
+        '房间声填补：preset=${plan.preset.id.id} · '
+        'canFill=${plan.canFill} · '
+        'selected=${fill?.sample?.id ?? "none"} · '
+        'looped=${fill?.looped ?? false} · '
+        'loop=${fill?.loopCount ?? 0} · '
+        'size=${fill?.cycleSamples ?? 0} · '
+        'xfade=${(fill?.edgeCrossfadeSec ?? 0).toStringAsFixed(3)}/'
+        '${(fill?.loopCrossfadeSec ?? 0).toStringAsFixed(3)}s';
+    final d = Map<String, dynamic>.from(data);
+    d['roomTone'] = {
+      'preset': roomTonePresetId,
+      'canFill': plan.canFill,
+      'selected': fill?.sample?.id,
+      'looped': fill?.looped,
+      'loopCount': fill?.loopCount,
+    };
+    session.commitProfessional(d, message: '已规划房间声填补（未运行 FFmpeg）');
+    status(roomToneNote!);
+  }
+
+  void setFillerCutPreset(String id) {
+    fillerCutPresetId = nle.FillerCutConfig.byId(id).id;
+    planFillerCut();
+  }
+
+  List<nle.FillerCutWordTimestamp> _phase22FillerWords() => [
+    nle.FillerCutWordTimestamp(wordIndex: 0, text: 'Um', startMs: 0, endMs: 400),
+    nle.FillerCutWordTimestamp(wordIndex: 1, text: 'today', startMs: 400, endMs: 1000),
+    nle.FillerCutWordTimestamp(wordIndex: 2, text: 'we', startMs: 1000, endMs: 1600),
+    nle.FillerCutWordTimestamp(wordIndex: 3, text: 'talk', startMs: 1600, endMs: 2000),
+    nle.FillerCutWordTimestamp(wordIndex: 4, text: 'um', startMs: 2000, endMs: 2400),
+    nle.FillerCutWordTimestamp(wordIndex: 5, text: 'about', startMs: 2400, endMs: 3200),
+    nle.FillerCutWordTimestamp(wordIndex: 6, text: 'you', startMs: 3200, endMs: 3500),
+    nle.FillerCutWordTimestamp(wordIndex: 7, text: 'know', startMs: 3500, endMs: 3800),
+    nle.FillerCutWordTimestamp(wordIndex: 8, text: 'like', startMs: 3800, endMs: 4100),
+    nle.FillerCutWordTimestamp(wordIndex: 9, text: 'a', startMs: 4100, endMs: 4300),
+    nle.FillerCutWordTimestamp(wordIndex: 10, text: 'plan', startMs: 4300, endMs: 4800),
+    nle.FillerCutWordTimestamp(wordIndex: 11, text: 'and', startMs: 4800, endMs: 5200),
+    nle.FillerCutWordTimestamp(wordIndex: 12, text: '嗯', startMs: 5200, endMs: 5600),
+    nle.FillerCutWordTimestamp(wordIndex: 13, text: 'ideas', startMs: 5600, endMs: 6400),
+    nle.FillerCutWordTimestamp(
+      wordIndex: 14,
+      text: 'uh',
+      startMs: 6400,
+      endMs: 6800,
+      locked: true,
+    ),
+    nle.FillerCutWordTimestamp(wordIndex: 15, text: 'thanks', startMs: 6800, endMs: 8000),
+  ];
+
+  void planFillerCut() {
+    final config = nle.FillerCutConfig.byId(fillerCutPresetId);
+    fillerCutPresetId = config.id;
+    const planner = nle.FillerCutPlanner();
+    final missing = planner.plan(config: config, sourceDurationMs: 8000);
+    fillerCutMissingCode = missing.errorCode;
+    fillerCutOutcome = planner.plan(
+      config: config,
+      sourceDurationMs: 8000,
+      words: _phase22FillerWords(),
+    );
+    final outcome = fillerCutOutcome!;
+    fillerCutPlan = outcome.plan;
+    final plan = fillerCutPlan;
+    final cuts = plan == null
+        ? ''
+        : [
+            for (final cut in plan.cuts)
+              '${cut.startMs}-${cut.endMs} ${cut.matchedLexeme}',
+          ].join(',');
+    final suppressed = plan == null
+        ? ''
+        : [
+            for (final hit in plan.suppressed)
+              '${hit.matchedLexeme}:${hit.reason}',
+          ].join(',');
+    fillerCutNote =
+        '填充词切除：preset=${config.id} · '
+        'missing=${fillerCutMissingCode ?? "none"} · '
+        'ok=${outcome.isOk} · cuts=${plan?.cuts.length ?? 0} $cuts · '
+        'suppressed=$suppressed · remaining=${plan?.remainingDurationMs ?? 0}';
+    final d = Map<String, dynamic>.from(data);
+    d['fillerCut'] = {
+      'preset': fillerCutPresetId,
+      'missing': fillerCutMissingCode,
+      'cutCount': plan?.cuts.length ?? 0,
+      'remainingMs': plan?.remainingDurationMs,
+    };
+    session.commitProfessional(d, message: '已规划口头禅/填充词切除（未运行 FFmpeg）');
+    status(fillerCutNote!);
+  }
+
+  void setCaptionBurninPreset(String id) {
+    captionBurninPresetId = motion.CaptionStylePreset.byId(id).id;
+    planCaptionBurnin();
+  }
+
+  void planCaptionBurnin() {
+    final preset = motion.CaptionStylePreset.byId(captionBurninPresetId);
+    captionBurninPresetId = preset.id;
+    captionBurninPlan = const motion.CaptionBurninPlanner().plan(
+      motion.CaptionBurninRequest(
+        frame: motion.CaptionFrameSize(width: 360, height: 640),
+        presetId: captionBurninPresetId,
+        words: [
+          motion.CaptionWordCue(
+            text: 'HELLO',
+            startMs: 0,
+            endMs: 800,
+            lineId: 'hook',
+          ),
+          motion.CaptionWordCue(
+            text: 'WORLD',
+            startMs: 800,
+            endMs: 1600,
+            lineId: 'hook',
+          ),
+          motion.CaptionWordCue(
+            text: 'CREW',
+            startMs: 1600,
+            endMs: 2400,
+            lineId: 'hook',
+          ),
+        ],
+      ),
+    );
+    final plan = captionBurninPlan!;
+    final box = plan.safeRectPx;
+    captionBurninNote =
+        '花字烧录：preset=${plan.presetId} · '
+        'frame=${plan.frame.width}x${plan.frame.height} · '
+        'safe=${box.x},${box.y},${box.width},${box.height} · '
+        'highlight=${plan.typography.highlightColor.toHex()} · '
+        'words=${plan.words.length} · hash=${plan.canonicalHash}';
+    final d = Map<String, dynamic>.from(data);
+    d['captionBurnin'] = {
+      'preset': captionBurninPresetId,
+      'hash': plan.canonicalHash,
+      'safe': '${box.x},${box.y},${box.width},${box.height}',
+    };
+    session.commitProfessional(d, message: '已规划字级高亮社交花字烧录（未运行 FFmpeg）');
+    status(captionBurninNote!);
+  }
+
+  void setChromaKeyPreset(String id) {
+    chromaKeyPresetId = motion.ChromaKeyPreset.byId(id).id;
+    planChromaKey();
+  }
+
+  void planChromaKey() {
+    final preset = motion.ChromaKeyPreset.byId(chromaKeyPresetId);
+    chromaKeyPresetId = preset.id;
+    chromaKeyPlan = const motion.ChromaKeyPlanner().plan(
+      motion.ChromaKeyRequest(
+        preset: preset,
+        background: motion.ChromaKeyBackground.solid(
+          motion.ChromaKeyRgb.defaultReplacement,
+        ),
+        width: 320,
+        height: 240,
+        frameRate: 30,
+        intent: motion.ChromaKeyOutputIntent.export,
+        generatePreviewFrame: true,
+        previewFrameIndex: 0,
+      ),
+    );
+    final plan = chromaKeyPlan!;
+    chromaKeyNote =
+        '色键抠像：preset=${plan.request.preset.id} · '
+        'similarity=${plan.request.preset.similarity.toStringAsFixed(2)} · '
+        'shrinkPx=${plan.edgeShrinkPixels} · '
+        'export=${plan.exportPixelFormat} · '
+        'preview=${plan.previewPixelFormat}';
+    final d = Map<String, dynamic>.from(data);
+    d['chromaKey'] = {
+      'preset': chromaKeyPresetId,
+      'edgeShrinkPixels': plan.edgeShrinkPixels,
+      'exportFormat': plan.exportPixelFormat,
+    };
+    session.commitProfessional(d, message: '已规划色键抠像与溢色抑制（未运行 FFmpeg）');
+    status(chromaKeyNote!);
   }
 }

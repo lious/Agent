@@ -116,6 +116,7 @@ class ProfessionalInspector extends StatelessWidget {
               ...phase19HighlightReelWidgets(c),
               ...phase20SceneCutWidgets(c),
               ...phase21BrollInsertWidgets(c),
+              ...phase22FillerCutWidgets(c),
             ],
             '调色' => [
               ..._color(c),
@@ -139,6 +140,7 @@ class ProfessionalInspector extends StatelessWidget {
               ...phase19MulticamSyncWidgets(c),
               ...phase20DialogueCleanupWidgets(c),
               ...phase21LoudnessConformWidgets(c),
+              ...phase22RoomToneWidgets(c),
             ],
             '动态字幕' => [
               ..._caption(context, c),
@@ -149,6 +151,7 @@ class ProfessionalInspector extends StatelessWidget {
               ...phase14KineticTitleWidgets(c),
               ...phase15MultilocaleSubtitleWidgets(c),
               ...phase16BrandKitWidgets(c),
+              ...phase22CaptionBurninWidgets(c),
             ],
             '品牌' => phase6BrandWidgets(c),
             _ => const <Widget>[],
@@ -790,6 +793,7 @@ Future<void> showProfessionalQueue(
                   ...phase19ExportBudgetWidgets(c),
                   ...phase20DeliverableMatrixWidgets(c),
                   ...phase21LookMatchWidgets(c),
+                  ...phase22ChromaKeyWidgets(c),
                 ],
               ),
             ),

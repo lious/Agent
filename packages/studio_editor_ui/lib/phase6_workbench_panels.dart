@@ -3001,3 +3001,224 @@ List<Widget> phase21LookMatchWidgets(ProfessionalWorkbenchController c) => [
   if (c.lookMatchNote != null)
     Text(c.lookMatchNote!, key: const Key('p21-look-note')),
 ];
+
+List<Widget> phase22RoomToneWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 22 · 房间声填补', key: Key('p22-room-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p22-room-preset-dialogue_edit'),
+        label: '对白剪辑',
+        selected: c.roomTonePresetId == 'dialogue_edit',
+        onTap: () => c.setRoomTonePreset('dialogue_edit'),
+      ),
+      _p6SelectChip(
+        key: const Key('p22-room-preset-interview_room'),
+        label: '访谈房间',
+        selected: c.roomTonePresetId == 'interview_room',
+        onTap: () => c.setRoomTonePreset('interview_room'),
+      ),
+      _p6SelectChip(
+        key: const Key('p22-room-preset-podcast_booth'),
+        label: '播客隔间',
+        selected: c.roomTonePresetId == 'podcast_booth',
+        onTap: () => c.setRoomTonePreset('podcast_booth'),
+      ),
+      _p6SelectChip(
+        key: const Key('p22-room-preset-outdoor_ambience'),
+        label: '户外环境',
+        selected: c.roomTonePresetId == 'outdoor_ambience',
+        onTap: () => c.setRoomTonePreset('outdoor_ambience'),
+      ),
+    ],
+  ),
+  TextButton(
+    key: const Key('p22-room-plan'),
+    onPressed: c.planRoomTone,
+    child: const Text('规划房间声填补'),
+  ),
+  if (c.roomTonePlan != null)
+    Text(
+      '填补 ${c.roomTonePlan!.canFill} · '
+      '选窗 ${c.roomTonePlan!.fills.first.sample?.id ?? "none"} · '
+      '循环 ${c.roomTonePlan!.fills.first.looped} · '
+      'loop=${c.roomTonePlan!.fills.first.loopCount} · '
+      'size=${c.roomTonePlan!.fills.first.cycleSamples} · '
+      'xfade ${c.roomTonePlan!.fills.first.edgeCrossfadeSec.toStringAsFixed(3)}/'
+      '${c.roomTonePlan!.fills.first.loopCrossfadeSec.toStringAsFixed(3)}s',
+      key: const Key('p22-room-fill'),
+    ),
+  if (c.roomTonePlan != null)
+    Text(
+      c.roomTonePlan!.filterGraph,
+      key: const Key('p22-room-graph'),
+    ),
+  if (c.roomToneNote != null)
+    Text(c.roomToneNote!, key: const Key('p22-room-note')),
+];
+
+List<Widget> phase22FillerCutWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 22 · 口头禅/填充词切除', key: Key('p22-filler-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p22-filler-preset-podcast_tight'),
+        label: '播客紧凑',
+        selected: c.fillerCutPresetId == 'podcast_tight',
+        onTap: () => c.setFillerCutPreset('podcast_tight'),
+      ),
+      _p6SelectChip(
+        key: const Key('p22-filler-preset-interview_safe'),
+        label: '访谈稳妥',
+        selected: c.fillerCutPresetId == 'interview_safe',
+        onTap: () => c.setFillerCutPreset('interview_safe'),
+      ),
+      _p6SelectChip(
+        key: const Key('p22-filler-preset-presentation_clear'),
+        label: '演讲清晰',
+        selected: c.fillerCutPresetId == 'presentation_clear',
+        onTap: () => c.setFillerCutPreset('presentation_clear'),
+      ),
+    ],
+  ),
+  TextButton(
+    key: const Key('p22-filler-plan'),
+    onPressed: c.planFillerCut,
+    child: const Text('规划填充词切除'),
+  ),
+  if (c.fillerCutMissingCode != null)
+    Text(
+      c.fillerCutMissingCode!,
+      key: const Key('p22-filler-missing'),
+    ),
+  if (c.fillerCutPlan != null)
+    Text(
+      [
+        for (final cut in c.fillerCutPlan!.cuts)
+          '${cut.startMs}-${cut.endMs} ${cut.matchedLexeme}',
+      ].join(' · '),
+      key: const Key('p22-filler-cuts'),
+    ),
+  if (c.fillerCutPlan != null)
+    Text(
+      [
+        for (final hit in c.fillerCutPlan!.suppressed)
+          '${hit.matchedLexeme}:${hit.reason}',
+      ].join(' · '),
+      key: const Key('p22-filler-suppressed'),
+    ),
+  if (c.fillerCutNote != null)
+    Text(c.fillerCutNote!, key: const Key('p22-filler-note')),
+];
+
+List<Widget> phase22CaptionBurninWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 22 · 字级高亮花字烧录', key: Key('p22-caption-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p22-caption-preset-tiktok_center'),
+        label: 'TikTok 居中',
+        selected: c.captionBurninPresetId == 'tiktok_center',
+        onTap: () => c.setCaptionBurninPreset('tiktok_center'),
+      ),
+      _p6SelectChip(
+        key: const Key('p22-caption-preset-reels_bottom'),
+        label: 'Reels 底部',
+        selected: c.captionBurninPresetId == 'reels_bottom',
+        onTap: () => c.setCaptionBurninPreset('reels_bottom'),
+      ),
+      _p6SelectChip(
+        key: const Key('p22-caption-preset-youtube_open_caption'),
+        label: 'YouTube 开放字幕',
+        selected: c.captionBurninPresetId == 'youtube_open_caption',
+        onTap: () => c.setCaptionBurninPreset('youtube_open_caption'),
+      ),
+      _p6SelectChip(
+        key: const Key('p22-caption-preset-podcast_audiogram_lower'),
+        label: '播客波形下方',
+        selected: c.captionBurninPresetId == 'podcast_audiogram_lower',
+        onTap: () => c.setCaptionBurninPreset('podcast_audiogram_lower'),
+      ),
+    ],
+  ),
+  TextButton(
+    key: const Key('p22-caption-plan'),
+    onPressed: c.planCaptionBurnin,
+    child: const Text('规划花字烧录'),
+  ),
+  if (c.captionBurninPlan != null)
+    Text(
+      '安全区 ${c.captionBurninPlan!.safeRectPx.x},'
+      '${c.captionBurninPlan!.safeRectPx.y},'
+      '${c.captionBurninPlan!.safeRectPx.width},'
+      '${c.captionBurninPlan!.safeRectPx.height} · '
+      '高亮 ${c.captionBurninPlan!.typography.highlightColor.toHex()} · '
+      '词 ${c.captionBurninPlan!.words.length}',
+      key: const Key('p22-caption-layout'),
+    ),
+  if (c.captionBurninPlan != null)
+    Text(
+      c.captionBurninPlan!.canonicalHash,
+      key: const Key('p22-caption-hash'),
+    ),
+  if (c.captionBurninPlan != null)
+    Text(
+      c.captionBurninPlan!.ass,
+      key: const Key('p22-caption-ass'),
+    ),
+  if (c.captionBurninNote != null)
+    Text(c.captionBurninNote!, key: const Key('p22-caption-note')),
+];
+
+List<Widget> phase22ChromaKeyWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 22 · 色键抠像与溢色抑制', key: Key('p22-chroma-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p22-chroma-preset-studio_green'),
+        label: '标准绿幕',
+        selected: c.chromaKeyPresetId == 'studio_green',
+        onTap: () => c.setChromaKeyPreset('studio_green'),
+      ),
+      _p6SelectChip(
+        key: const Key('p22-chroma-preset-studio_blue'),
+        label: '标准蓝幕',
+        selected: c.chromaKeyPresetId == 'studio_blue',
+        onTap: () => c.setChromaKeyPreset('studio_blue'),
+      ),
+      _p6SelectChip(
+        key: const Key('p22-chroma-preset-uneven_green'),
+        label: '不均匀绿幕',
+        selected: c.chromaKeyPresetId == 'uneven_green',
+        onTap: () => c.setChromaKeyPreset('uneven_green'),
+      ),
+      _p6SelectChip(
+        key: const Key('p22-chroma-preset-hair_edge_safe'),
+        label: '发丝安全',
+        selected: c.chromaKeyPresetId == 'hair_edge_safe',
+        onTap: () => c.setChromaKeyPreset('hair_edge_safe'),
+      ),
+    ],
+  ),
+  TextButton(
+    key: const Key('p22-chroma-plan'),
+    onPressed: c.planChromaKey,
+    child: const Text('规划色键抠像'),
+  ),
+  if (c.chromaKeyPlan != null)
+    Text(
+      c.chromaKeyPlan!.exportFilterGraph,
+      key: const Key('p22-chroma-export'),
+    ),
+  if (c.chromaKeyPlan != null)
+    Text(
+      c.chromaKeyPlan!.previewFilterGraph,
+      key: const Key('p22-chroma-preview'),
+    ),
+  if (c.chromaKeyNote != null)
+    Text(c.chromaKeyNote!, key: const Key('p22-chroma-note')),
+];
