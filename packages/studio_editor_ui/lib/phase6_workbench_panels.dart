@@ -3469,3 +3469,250 @@ List<Widget> phase23DeliveryBumperWidgets(ProfessionalWorkbenchController c) => 
   if (c.deliveryBumperNote != null)
     Text(c.deliveryBumperNote!, key: const Key('p23-bumper-note')),
 ];
+
+List<Widget> phase24EditJoinSmoothWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 24 · 编辑切点音频交叉淡化', key: Key('p24-join-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p24-join-preset-jump_cut_soft'),
+        label: '软跳切',
+        selected: c.editJoinSmoothPresetId == 'jump_cut_soft',
+        onTap: () => c.setEditJoinSmoothPreset('jump_cut_soft'),
+      ),
+      _p6SelectChip(
+        key: const Key('p24-join-preset-interview_gap'),
+        label: '访谈间隙',
+        selected: c.editJoinSmoothPresetId == 'interview_gap',
+        onTap: () => c.setEditJoinSmoothPreset('interview_gap'),
+      ),
+      _p6SelectChip(
+        key: const Key('p24-join-preset-music_edit'),
+        label: '音乐剪辑',
+        selected: c.editJoinSmoothPresetId == 'music_edit',
+        onTap: () => c.setEditJoinSmoothPreset('music_edit'),
+      ),
+      _p6SelectChip(
+        key: const Key('p24-join-preset-hard_cut_report'),
+        label: '硬切报告',
+        selected: c.editJoinSmoothPresetId == 'hard_cut_report',
+        onTap: () => c.setEditJoinSmoothPreset('hard_cut_report'),
+      ),
+    ],
+  ),
+  TextButton(
+    key: const Key('p24-join-plan'),
+    onPressed: c.planEditJoinSmooth,
+    child: const Text('规划切点交叉淡化'),
+  ),
+  if (c.editJoinSmoothPlan != null)
+    Text(
+      'fade ${c.editJoinSmoothPlan!.totalAppliedCrossfadeSec}s · '
+      'out ${c.editJoinSmoothPlan!.expectedOutputDurationSec}s · '
+      'smooth ${c.editJoinSmoothPlan!.canSmooth} · '
+      'hard ${c.editJoinSmoothPlan!.isHardCutReport}',
+      key: const Key('p24-join-timing'),
+    ),
+  if (c.editJoinSmoothPlan != null)
+    Text(
+      c.editJoinSmoothPlan!.filter.filterGraph,
+      key: const Key('p24-join-filter'),
+    ),
+  if (c.editJoinSmoothPlan != null)
+    Text(
+      [
+        for (final warning in c.editJoinSmoothPlan!.warnings) warning.code,
+      ].join(','),
+      key: const Key('p24-join-warnings'),
+    ),
+  if (c.editJoinSmoothNote != null)
+    Text(c.editJoinSmoothNote!, key: const Key('p24-join-note')),
+];
+
+List<Widget> phase24EditTransitionWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 24 · 编辑向转场包', key: Key('p24-xfade-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p24-xfade-preset-youtube_dissolve'),
+        label: 'YouTube 叠化',
+        selected: c.editTransitionPresetId == 'youtube_dissolve',
+        onTap: () => c.setEditTransitionPreset('youtube_dissolve'),
+      ),
+      _p6SelectChip(
+        key: const Key('p24-xfade-preset-film_dip_black'),
+        label: '黑场淡入淡出',
+        selected: c.editTransitionPresetId == 'film_dip_black',
+        onTap: () => c.setEditTransitionPreset('film_dip_black'),
+      ),
+      _p6SelectChip(
+        key: const Key('p24-xfade-preset-social_whip_cut'),
+        label: '社交极短滑动',
+        selected: c.editTransitionPresetId == 'social_whip_cut',
+        onTap: () => c.setEditTransitionPreset('social_whip_cut'),
+      ),
+      _p6SelectChip(
+        key: const Key('p24-xfade-preset-podcast_soft_fade'),
+        label: '播客柔和淡化',
+        selected: c.editTransitionPresetId == 'podcast_soft_fade',
+        onTap: () => c.setEditTransitionPreset('podcast_soft_fade'),
+      ),
+    ],
+  ),
+  TextButton(
+    key: const Key('p24-xfade-plan'),
+    onPressed: c.planEditTransition,
+    child: const Text('规划编辑转场'),
+  ),
+  if (c.editTransitionPlan != null)
+    Text(
+      'xfade ${c.editTransitionPlan!.request.preset.transition.id} · '
+      'applied ${c.editTransitionPlan!.appliedDurationSeconds}s · '
+      'out ${c.editTransitionPlan!.outputDurationSeconds}s · '
+      'export ${c.editTransitionPlan!.exportPixelFormat}',
+      key: const Key('p24-xfade-timing'),
+    ),
+  if (c.editTransitionPlan != null)
+    Text(
+      c.editTransitionPlan!.exportFilterGraph,
+      key: const Key('p24-xfade-export'),
+    ),
+  if (c.editTransitionNote != null)
+    Text(c.editTransitionNote!, key: const Key('p24-xfade-note')),
+];
+
+List<Widget> phase24SplitEditHandleWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 24 · 对白驱动 J/L 切句柄', key: Key('p24-handle-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p24-handle-preset-interview_natural'),
+        label: '访谈自然句柄',
+        selected: c.splitEditHandlePresetId == 'interview_natural',
+        onTap: () => c.setSplitEditHandlePreset('interview_natural'),
+      ),
+      _p6SelectChip(
+        key: const Key('p24-handle-preset-documentary_overlap'),
+        label: '纪录重叠',
+        selected: c.splitEditHandlePresetId == 'documentary_overlap',
+        onTap: () => c.setSplitEditHandlePreset('documentary_overlap'),
+      ),
+      _p6SelectChip(
+        key: const Key('p24-handle-preset-podcast_tight_handles'),
+        label: '播客紧句柄',
+        selected: c.splitEditHandlePresetId == 'podcast_tight_handles',
+        onTap: () => c.setSplitEditHandlePreset('podcast_tight_handles'),
+      ),
+      _p6SelectChip(
+        key: const Key('p24-handle-preset-trailer_punch'),
+        label: '预告冲击句柄',
+        selected: c.splitEditHandlePresetId == 'trailer_punch',
+        onTap: () => c.setSplitEditHandlePreset('trailer_punch'),
+      ),
+    ],
+  ),
+  Wrap(
+    children: [
+      TextButton(
+        key: const Key('p24-handle-plan'),
+        onPressed: () => c.planSplitEditHandle(),
+        child: const Text('规划 J/L 切句柄'),
+      ),
+      TextButton(
+        key: const Key('p24-handle-plan-require-words'),
+        onPressed: c.planSplitEditHandleRequireWords,
+        child: const Text('规划（需词级时间戳）'),
+      ),
+    ],
+  ),
+  if (c.splitEditHandleMissingCode != null)
+    Text(
+      c.splitEditHandleMissingCode!,
+      key: const Key('p24-handle-missing'),
+    ),
+  if (c.splitEditHandlePlan != null)
+    Text(
+      [
+        for (final h in c.splitEditHandlePlan!.handles)
+          '${h.atMs}:${h.kind.id}:j${h.audioLeadMs}:l${h.audioLagMs}',
+      ].join(','),
+      key: const Key('p24-handle-cuts'),
+    ),
+  if (c.splitEditHandlePlan != null)
+    Text(
+      c.splitEditHandlePlan!.ffmpegCompose.filterComplex,
+      key: const Key('p24-handle-filter'),
+    ),
+  if (c.splitEditHandleNote != null)
+    Text(c.splitEditHandleNote!, key: const Key('p24-handle-note')),
+];
+
+List<Widget> phase24BroadcastLegalizeWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 24 · 播出合法范围合法化', key: Key('p24-legalize-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p24-legalize-preset-broadcast_legal'),
+        label: '合法广播',
+        selected: c.broadcastLegalizePresetId == 'broadcast_legal',
+        onTap: () => c.setBroadcastLegalizePreset('broadcast_legal'),
+      ),
+      _p6SelectChip(
+        key: const Key('p24-legalize-preset-rec709_safe'),
+        label: 'Rec.709 安全封顶',
+        selected: c.broadcastLegalizePresetId == 'rec709_safe',
+        onTap: () => c.setBroadcastLegalizePreset('rec709_safe'),
+      ),
+      _p6SelectChip(
+        key: const Key('p24-legalize-preset-youtube_limited'),
+        label: 'YouTube Limited',
+        selected: c.broadcastLegalizePresetId == 'youtube_limited',
+        onTap: () => c.setBroadcastLegalizePreset('youtube_limited'),
+      ),
+      _p6SelectChip(
+        key: const Key('p24-legalize-preset-web_full_range_audit'),
+        label: '网页全范围审核',
+        selected: c.broadcastLegalizePresetId == 'web_full_range_audit',
+        onTap: () => c.setBroadcastLegalizePreset('web_full_range_audit'),
+      ),
+    ],
+  ),
+  TextButton(
+    key: const Key('p24-legalize-plan'),
+    onPressed: c.planBroadcastLegalize,
+    child: const Text('规划播出合法化'),
+  ),
+  if (c.broadcastLegalizePlan != null)
+    Text(
+      'legal ${c.broadcastLegalizePlan!.legalMinCode}-'
+      '${c.broadcastLegalizePlan!.legalMaxCode} · '
+      'gray ${c.broadcastLegalizePlan!.midGrayCode} · '
+      'preserved ${c.broadcastLegalizePlan!.midGrayPreserved} · '
+      'hard ${c.broadcastLegalizePlan!.appliedHardLimit} · '
+      'soft ${c.broadcastLegalizePlan!.appliedSoftShoulder}',
+      key: const Key('p24-legalize-range'),
+    ),
+  if (c.broadcastLegalizePlan != null)
+    Text(
+      c.broadcastLegalizePlan!.filterGraph,
+      key: const Key('p24-legalize-filter'),
+    ),
+  if (c.broadcastLegalizePlan != null)
+    Text(
+      c.broadcastLegalizePlan!.canonicalHash,
+      key: const Key('p24-legalize-hash'),
+    ),
+  if (c.broadcastLegalizePlan != null)
+    Text(
+      [
+        for (final d in c.broadcastLegalizePlan!.diagnostics) d.code,
+      ].join(','),
+      key: const Key('p24-legalize-diagnostics'),
+    ),
+  if (c.broadcastLegalizeNote != null)
+    Text(c.broadcastLegalizeNote!, key: const Key('p24-legalize-note')),
+];

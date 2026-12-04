@@ -358,6 +358,20 @@ final class ProfessionalWorkbenchController {
   String deliveryBumperPresetId = 'youtube_standard';
   motion.DeliveryBumperPlan? deliveryBumperPlan;
   String? deliveryBumperNote;
+  String editJoinSmoothPresetId = 'jump_cut_soft';
+  audio.EditJoinSmoothPlan? editJoinSmoothPlan;
+  String? editJoinSmoothNote;
+  String editTransitionPresetId = 'youtube_dissolve';
+  motion.EditTransitionPlan? editTransitionPlan;
+  String? editTransitionNote;
+  String splitEditHandlePresetId = 'interview_natural';
+  nle.SplitEditHandleOutcome? splitEditHandleOutcome;
+  nle.SplitEditHandlePlan? splitEditHandlePlan;
+  String? splitEditHandleMissingCode;
+  String? splitEditHandleNote;
+  String broadcastLegalizePresetId = 'broadcast_legal';
+  color.BroadcastLegalizePlan? broadcastLegalizePlan;
+  String? broadcastLegalizeNote;
   void clearInputs() {
     pixels.clear();
     pcm.clear();
@@ -6608,5 +6622,206 @@ drm
     };
     session.commitProfessional(d, message: '已规划片头板/姓名条/片尾卡交付包装（未运行 FFmpeg）');
     status(deliveryBumperNote!);
+  }
+
+  void setEditJoinSmoothPreset(String id) {
+    editJoinSmoothPresetId = audio.EditJoinSmoothPresetId.fromId(id).id;
+    planEditJoinSmooth();
+  }
+
+  audio.EditJoinSmoothInput _phase24EditJoinSmoothInput() =>
+      audio.EditJoinSmoothInput.twoWindows(
+        incomingDurationSec: 1.0,
+        outgoingDurationSec: 1.0,
+        sampleRateHz: 48000,
+      );
+
+  void planEditJoinSmooth() {
+    final presetId = audio.EditJoinSmoothPresetId.fromId(editJoinSmoothPresetId);
+    editJoinSmoothPresetId = presetId.id;
+    editJoinSmoothPlan = const audio.EditJoinSmoothPlanner().plan(
+      input: _phase24EditJoinSmoothInput(),
+      presetId: presetId,
+    );
+    final plan = editJoinSmoothPlan!;
+    final warningCodes = [for (final w in plan.warnings) w.code];
+    editJoinSmoothNote =
+        '编辑切点交叉淡化：preset=${plan.presetId.id} · '
+        'canSmooth=${plan.canSmooth} · hard=${plan.isHardCutReport} · '
+        'fade=${plan.totalAppliedCrossfadeSec}s · '
+        'out=${plan.expectedOutputDurationSec}s · '
+        'warnings=${warningCodes.isEmpty ? "none" : warningCodes.join(",")}';
+    final d = Map<String, dynamic>.from(data);
+    d['editJoinSmooth'] = {
+      'preset': editJoinSmoothPresetId,
+      'canSmooth': plan.canSmooth,
+      'expectedOutputDurationSec': plan.expectedOutputDurationSec,
+      'filterGraph': plan.filter.filterGraph,
+    };
+    session.commitProfessional(d, message: '已规划编辑切点音频交叉淡化（未运行 FFmpeg）');
+    status(editJoinSmoothNote!);
+  }
+
+  void setEditTransitionPreset(String id) {
+    editTransitionPresetId = motion.EditTransitionPreset.byId(id).id;
+    planEditTransition();
+  }
+
+  List<motion.EditTransitionClip> _phase24EditTransitionClips() => [
+    motion.EditTransitionClip(id: 'clip_a', inPoint: 0, outPoint: 2.0),
+    motion.EditTransitionClip(id: 'clip_b', inPoint: 0, outPoint: 2.0),
+  ];
+
+  void planEditTransition() {
+    final preset = motion.EditTransitionPreset.byId(editTransitionPresetId);
+    editTransitionPresetId = preset.id;
+    editTransitionPlan = const motion.EditTransitionPlanner().plan(
+      motion.EditTransitionRequest(
+        preset: preset,
+        clips: _phase24EditTransitionClips(),
+        width: 320,
+        height: 240,
+        frameRate: 30,
+      ),
+    );
+    final plan = editTransitionPlan!;
+    editTransitionNote =
+        '编辑向转场：preset=${plan.request.preset.id} · '
+        'xfade=${plan.request.preset.transition.id} · '
+        'requested=${plan.requestedDurationSeconds}s · '
+        'applied=${plan.appliedDurationSeconds}s · '
+        'out=${plan.outputDurationSeconds}s · '
+        'export=${plan.exportPixelFormat}';
+    final d = Map<String, dynamic>.from(data);
+    d['editTransition'] = {
+      'preset': editTransitionPresetId,
+      'appliedDurationSeconds': plan.appliedDurationSeconds,
+      'outputDurationSeconds': plan.outputDurationSeconds,
+      'exportFilterGraph': plan.exportFilterGraph,
+    };
+    session.commitProfessional(d, message: '已规划编辑向 xfade 转场包（未运行 FFmpeg）');
+    status(editTransitionNote!);
+  }
+
+  void setSplitEditHandlePreset(String id) {
+    splitEditHandlePresetId = nle.SplitEditHandleConfig.byId(id).id;
+    planSplitEditHandle();
+  }
+
+  List<nle.SplitEditShotSpan> _phase24SplitEditHandleShots() => [
+    nle.SplitEditShotSpan(
+      shotId: 'shot_a',
+      videoClipId: 'v_a',
+      audioClipId: 'a_a',
+      startMs: 0,
+      endMs: 3000,
+      sourceInMs: 0,
+      sourceOutMs: 3000,
+      mediaDurationMs: 8000,
+    ),
+    nle.SplitEditShotSpan(
+      shotId: 'shot_b',
+      videoClipId: 'v_b',
+      audioClipId: 'a_b',
+      startMs: 3000,
+      endMs: 6000,
+      sourceInMs: 3000,
+      sourceOutMs: 6000,
+      mediaDurationMs: 8000,
+    ),
+    nle.SplitEditShotSpan(
+      shotId: 'shot_c',
+      videoClipId: 'v_c',
+      audioClipId: 'a_c',
+      startMs: 6000,
+      endMs: 8000,
+      sourceInMs: 6000,
+      sourceOutMs: 8000,
+      mediaDurationMs: 8000,
+    ),
+  ];
+
+  void planSplitEditHandle({bool requireWordTimestamps = false}) {
+    final config = nle.SplitEditHandleConfig.byId(splitEditHandlePresetId);
+    splitEditHandlePresetId = config.id;
+    splitEditHandleOutcome = const nle.SplitEditHandlePlanner().plan(
+      config: config,
+      sourceDurationMs: 8000,
+      shots: _phase24SplitEditHandleShots(),
+      requireWordTimestamps: requireWordTimestamps,
+    );
+    final outcome = splitEditHandleOutcome!;
+    splitEditHandlePlan = outcome.plan;
+    splitEditHandleMissingCode = outcome.isOk ? null : outcome.errorCode;
+    if (outcome.isOk) {
+      final plan = outcome.plan!;
+      splitEditHandleNote =
+          'J/L 切句柄：preset=${plan.config.id} · '
+          'handles=${[
+            for (final h in plan.handles)
+              '${h.atMs}:${h.kind.id}:j${h.audioLeadMs}:l${h.audioLagMs}',
+          ].join(",")} · '
+          'suppressed=${plan.suppressedHandles.length}';
+    } else {
+      splitEditHandleNote =
+          'J/L 切句柄：preset=$splitEditHandlePresetId · '
+          'missing=${outcome.errorCode}';
+    }
+    final d = Map<String, dynamic>.from(data);
+    d['splitEditHandle'] = {
+      'preset': splitEditHandlePresetId,
+      'ok': outcome.isOk,
+      'missing': splitEditHandleMissingCode,
+      'handles': splitEditHandlePlan == null
+          ? const <String>[]
+          : [
+              for (final h in splitEditHandlePlan!.handles)
+                '${h.atMs}:${h.kind.id}:j${h.audioLeadMs}:l${h.audioLagMs}',
+            ],
+    };
+    session.commitProfessional(d, message: '已规划对白驱动 J/L 切句柄（未运行 FFmpeg）');
+    status(splitEditHandleNote!);
+  }
+
+  void planSplitEditHandleRequireWords() =>
+      planSplitEditHandle(requireWordTimestamps: true);
+
+  void setBroadcastLegalizePreset(String id) {
+    broadcastLegalizePresetId = color.BroadcastLegalizePresetId.fromId(id).id;
+    planBroadcastLegalize();
+  }
+
+  void planBroadcastLegalize() {
+    final presetId = color.BroadcastLegalizePresetId.fromId(
+      broadcastLegalizePresetId,
+    );
+    broadcastLegalizePresetId = presetId.id;
+    broadcastLegalizePlan = const color.BroadcastLegalizePlanner().planPreset(
+      presetId,
+      width: 320,
+      height: 160,
+      sourceRange: color.SampleRangeKind.full,
+      colorSpace: color.ColorSpaceKind.rec709Srgb,
+      bitDepth: color.BitDepth.bit8,
+    );
+    final plan = broadcastLegalizePlan!;
+    broadcastLegalizeNote =
+        '播出合法化：preset=${plan.request.presetId} · '
+        'range=${plan.targetRange.name} · '
+        'legal=${plan.legalMinCode}-${plan.legalMaxCode} · '
+        'gray=${plan.midGrayCode} preserved=${plan.midGrayPreserved} · '
+        'hard=${plan.appliedHardLimit} · soft=${plan.appliedSoftShoulder} · '
+        'diag=${[for (final d in plan.diagnostics) d.code].join(",")}';
+    final d = Map<String, dynamic>.from(data);
+    d['broadcastLegalize'] = {
+      'preset': broadcastLegalizePresetId,
+      'legalMinCode': plan.legalMinCode,
+      'legalMaxCode': plan.legalMaxCode,
+      'midGrayPreserved': plan.midGrayPreserved,
+      'canonicalHash': plan.canonicalHash,
+      'filterGraph': plan.filterGraph,
+    };
+    session.commitProfessional(d, message: '已规划播出合法范围合法化（未运行 FFmpeg）');
+    status(broadcastLegalizeNote!);
   }
 }
