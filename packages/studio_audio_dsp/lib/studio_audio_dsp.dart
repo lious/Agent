@@ -56,3 +56,4 @@ export 'src/hiss_lowpass/hiss_lowpass.dart';
 export 'src/mains_hum_notch/mains_hum_notch.dart';
 export 'src/aemphasis/aemphasis.dart';
 export 'src/extrastereo/extrastereo.dart';
+export 'src/dynaudnorm/dynaudnorm.dart';
