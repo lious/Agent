@@ -48,3 +48,4 @@ export 'src/room_tone/room_tone.dart';
 export 'src/dub_conform/dub_conform.dart';
 export 'src/edit_join_smooth/edit_join_smooth.dart';
 export 'src/declick/declick.dart';
+export 'src/adeclip/adeclip.dart';
