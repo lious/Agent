@@ -5264,3 +5264,267 @@ List<Widget> phase31MainsHumNotchWidgets(ProfessionalWorkbenchController c) => [
   if (c.mainsHumNotchNote != null)
     Text(c.mainsHumNotchNote!, key: const Key('p31-hum-note')),
 ];
+
+List<Widget> phase32InverseTelecineWidgets(
+  ProfessionalWorkbenchController c,
+) => [
+  const SizedBox(height: 8),
+  const Text('Phase 32 · 逆电编', key: Key('p32-ivtc-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p32-ivtc-preset-ivtc_23_tff'),
+        label: '2:3 TFF',
+        selected: c.inverseTelecinePresetId == motion.ivtc23TffId,
+        onTap: () => c.setInverseTelecinePreset(motion.ivtc23TffId),
+      ),
+      _p6SelectChip(
+        key: const Key('p32-ivtc-preset-ivtc_23_bff'),
+        label: '2:3 BFF',
+        selected: c.inverseTelecinePresetId == motion.ivtc23BffId,
+        onTap: () => c.setInverseTelecinePreset(motion.ivtc23BffId),
+      ),
+      _p6SelectChip(
+        key: const Key('p32-ivtc-preset-report_only'),
+        label: '仅报告',
+        selected:
+            c.inverseTelecinePresetId == motion.inverseTelecineReportOnlyId,
+        onTap: () =>
+            c.setInverseTelecinePreset(motion.inverseTelecineReportOnlyId),
+      ),
+    ],
+  ),
+  Wrap(
+    children: [
+      TextButton(
+        key: const Key('p32-ivtc-plan'),
+        onPressed: c.planInverseTelecine,
+        child: const Text('规划逆电编'),
+      ),
+      TextButton(
+        key: const Key('p32-ivtc-plan-empty'),
+        onPressed: c.planInverseTelecineEmpty,
+        child: const Text('规划空规格'),
+      ),
+      TextButton(
+        key: const Key('p32-ivtc-plan-invalid'),
+        onPressed: c.planInverseTelecineInvalid,
+        child: const Text('规划非法场序'),
+      ),
+    ],
+  ),
+  if (c.inverseTelecinePlan != null)
+    Text(
+      'applied ${c.inverseTelecinePlan!.appliedFilter} · '
+      'report ${c.inverseTelecinePlan!.reportOnly} · '
+      'unchanged ${c.inverseTelecinePlan!.pixelsUnchanged} · '
+      'ok ${c.inverseTelecinePlan!.ok} · '
+      'out ${c.inverseTelecinePlan!.outputWidth}x${c.inverseTelecinePlan!.outputHeight} · '
+      'fps ${c.inverseTelecinePlan!.outputFrameRate}',
+      key: const Key('p32-ivtc-metrics'),
+    ),
+  if (c.inverseTelecinePlan != null)
+    Text(c.inverseTelecinePlan!.coreFilter, key: const Key('p32-ivtc-core')),
+  if (c.inverseTelecinePlan?.errorCode != null)
+    Text(
+      c.inverseTelecinePlan!.errorCode!.name,
+      key: const Key('p32-ivtc-error'),
+    ),
+  if (c.inverseTelecineNote != null)
+    Text(c.inverseTelecineNote!, key: const Key('p32-ivtc-note')),
+];
+
+List<Widget> phase32DeliveryFillbordersWidgets(
+  ProfessionalWorkbenchController c,
+) => [
+  const SizedBox(height: 8),
+  const Text('Phase 32 · 交付边缘填补', key: Key('p32-fillborders-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p32-fillborders-preset-fill_smear'),
+        label: '涂抹',
+        selected: c.deliveryFillbordersPresetId == 'fill_smear',
+        onTap: () => c.setDeliveryFillbordersPreset('fill_smear'),
+      ),
+      _p6SelectChip(
+        key: const Key('p32-fillborders-preset-fill_mirror'),
+        label: '镜像',
+        selected: c.deliveryFillbordersPresetId == 'fill_mirror',
+        onTap: () => c.setDeliveryFillbordersPreset('fill_mirror'),
+      ),
+      _p6SelectChip(
+        key: const Key('p32-fillborders-preset-fill_fixed_black'),
+        label: '固定黑边',
+        selected: c.deliveryFillbordersPresetId == 'fill_fixed_black',
+        onTap: () => c.setDeliveryFillbordersPreset('fill_fixed_black'),
+      ),
+      _p6SelectChip(
+        key: const Key('p32-fillborders-preset-report_only'),
+        label: '仅报告',
+        selected: c.deliveryFillbordersPresetId == 'report_only',
+        onTap: () => c.setDeliveryFillbordersPreset('report_only'),
+      ),
+    ],
+  ),
+  Wrap(
+    children: [
+      TextButton(
+        key: const Key('p32-fillborders-plan'),
+        onPressed: c.planDeliveryFillborders,
+        child: const Text('规划边缘填补'),
+      ),
+      TextButton(
+        key: const Key('p32-fillborders-plan-empty'),
+        onPressed: c.planDeliveryFillbordersEmpty,
+        child: const Text('规划空规格'),
+      ),
+      TextButton(
+        key: const Key('p32-fillborders-plan-invalid'),
+        onPressed: c.planDeliveryFillbordersInvalid,
+        child: const Text('规划越界边宽'),
+      ),
+    ],
+  ),
+  if (c.deliveryFillbordersPlan != null)
+    Text(
+      c.deliveryFillbordersPlan!.filterGraph,
+      key: const Key('p32-fillborders-filter'),
+    ),
+  if (c.deliveryFillbordersMissingCode != null)
+    Text(
+      c.deliveryFillbordersMissingCode!,
+      key: const Key('p32-fillborders-missing'),
+    ),
+  if (c.deliveryFillbordersNote != null)
+    Text(c.deliveryFillbordersNote!, key: const Key('p32-fillborders-note')),
+];
+
+List<Widget> phase32ChromanrWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 32 · 色度降噪', key: Key('p32-chromanr-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p32-chromanr-preset-chromanr_mild'),
+        label: '轻度',
+        selected: c.chromaNrPresetId == 'chromanr_mild',
+        onTap: () => c.setChromaNrPreset('chromanr_mild'),
+      ),
+      _p6SelectChip(
+        key: const Key('p32-chromanr-preset-chromanr_medium'),
+        label: '中度',
+        selected: c.chromaNrPresetId == 'chromanr_medium',
+        onTap: () => c.setChromaNrPreset('chromanr_medium'),
+      ),
+      _p6SelectChip(
+        key: const Key('p32-chromanr-preset-chromanr_strong'),
+        label: '强度',
+        selected: c.chromaNrPresetId == 'chromanr_strong',
+        onTap: () => c.setChromaNrPreset('chromanr_strong'),
+      ),
+      _p6SelectChip(
+        key: const Key('p32-chromanr-preset-report_only'),
+        label: '仅报告',
+        selected: c.chromaNrPresetId == 'report_only',
+        onTap: () => c.setChromaNrPreset('report_only'),
+      ),
+    ],
+  ),
+  Wrap(
+    children: [
+      TextButton(
+        key: const Key('p32-chromanr-plan'),
+        onPressed: c.planChromaNr,
+        child: const Text('规划色度降噪'),
+      ),
+      TextButton(
+        key: const Key('p32-chromanr-plan-empty'),
+        onPressed: c.planChromaNrEmpty,
+        child: const Text('规划空规格'),
+      ),
+      TextButton(
+        key: const Key('p32-chromanr-plan-invalid'),
+        onPressed: c.planChromaNrInvalid,
+        child: const Text('规划非法阈值'),
+      ),
+    ],
+  ),
+  if (c.chromaNrPlan != null)
+    Text(c.chromaNrPlan!.filterGraph, key: const Key('p32-chromanr-filter')),
+  if (c.chromaNrMissingCode != null)
+    Text(c.chromaNrMissingCode!, key: const Key('p32-chromanr-missing')),
+  if (c.chromaNrNote != null)
+    Text(c.chromaNrNote!, key: const Key('p32-chromanr-note')),
+];
+
+List<Widget> phase32AemphasisWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 32 · 去加重', key: Key('p32-emphasis-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p32-emphasis-preset-deemph_cd'),
+        label: 'CD',
+        selected: c.aemphasisPresetId == 'deemph_cd',
+        onTap: () => c.setAemphasisPreset('deemph_cd'),
+      ),
+      _p6SelectChip(
+        key: const Key('p32-emphasis-preset-deemph_riaa'),
+        label: 'RIAA',
+        selected: c.aemphasisPresetId == 'deemph_riaa',
+        onTap: () => c.setAemphasisPreset('deemph_riaa'),
+      ),
+      _p6SelectChip(
+        key: const Key('p32-emphasis-preset-deemph_75fm'),
+        label: '75 µs FM',
+        selected: c.aemphasisPresetId == 'deemph_75fm',
+        onTap: () => c.setAemphasisPreset('deemph_75fm'),
+      ),
+      _p6SelectChip(
+        key: const Key('p32-emphasis-preset-deemph_50fm'),
+        label: '50 µs FM',
+        selected: c.aemphasisPresetId == 'deemph_50fm',
+        onTap: () => c.setAemphasisPreset('deemph_50fm'),
+      ),
+      _p6SelectChip(
+        key: const Key('p32-emphasis-preset-report_only'),
+        label: '仅报告',
+        selected: c.aemphasisPresetId == 'report_only',
+        onTap: () => c.setAemphasisPreset('report_only'),
+      ),
+    ],
+  ),
+  Wrap(
+    children: [
+      TextButton(
+        key: const Key('p32-emphasis-plan'),
+        onPressed: c.planAemphasis,
+        child: const Text('规划去加重'),
+      ),
+      TextButton(
+        key: const Key('p32-emphasis-plan-invalid'),
+        onPressed: c.planAemphasisInvalid,
+        child: const Text('规划生产模式'),
+      ),
+    ],
+  ),
+  if (c.aemphasisPlan != null)
+    Text(
+      'aemphasis ${c.aemphasisPlan!.appliesAemphasis} · '
+      'report ${c.aemphasisPlan!.isReportOnly} · '
+      'out ${c.aemphasisPlan!.expectedOutputDurationSec}s',
+      key: const Key('p32-emphasis-timing'),
+    ),
+  if (c.aemphasisPlan != null)
+    Text(c.aemphasisPlan!.filterGraph, key: const Key('p32-emphasis-filter')),
+  if (c.aemphasisPlan != null)
+    Text(
+      [for (final w in c.aemphasisPlan!.warnings) w.code].join(','),
+      key: const Key('p32-emphasis-warnings'),
+    ),
+  if (c.aemphasisPlan?.errorCode != null)
+    Text(c.aemphasisPlan!.errorCode!, key: const Key('p32-emphasis-error')),
+  if (c.aemphasisNote != null)
+    Text(c.aemphasisNote!, key: const Key('p32-emphasis-note')),
+];

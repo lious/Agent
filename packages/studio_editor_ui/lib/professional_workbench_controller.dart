@@ -464,6 +464,20 @@ final class ProfessionalWorkbenchController {
   String mainsHumNotchPresetId = 'hum_notch_50';
   audio.MainsHumNotchPlan? mainsHumNotchPlan;
   String? mainsHumNotchNote;
+  String inverseTelecinePresetId = 'ivtc_23_tff';
+  motion.InverseTelecinePlan? inverseTelecinePlan;
+  String? inverseTelecineNote;
+  String deliveryFillbordersPresetId = 'fill_smear';
+  exchange.DeliveryFillbordersPlan? deliveryFillbordersPlan;
+  String? deliveryFillbordersMissingCode;
+  String? deliveryFillbordersNote;
+  String chromaNrPresetId = 'chromanr_medium';
+  color.ChromanrPlan? chromaNrPlan;
+  String? chromaNrMissingCode;
+  String? chromaNrNote;
+  String aemphasisPresetId = 'deemph_cd';
+  audio.AemphasisPlan? aemphasisPlan;
+  String? aemphasisNote;
   void clearInputs() {
     pixels.clear();
     pcm.clear();
@@ -8213,4 +8227,266 @@ drm
   }
 
   void planMainsHumNotchInvalid() => planMainsHumNotch(invalidFrequency: true);
+
+  void setInverseTelecinePreset(String id) {
+    inverseTelecinePresetId = motion.InverseTelecinePreset.byId(id).id;
+    planInverseTelecine();
+  }
+
+  void planInverseTelecine({bool emptySpec = false, bool invalidSpec = false}) {
+    inverseTelecinePresetId = motion.InverseTelecinePreset.byId(
+      inverseTelecinePresetId,
+    ).id;
+    const planner = motion.InverseTelecinePlanner();
+    if (emptySpec) {
+      inverseTelecinePlan = planner.plan(
+        motion.InverseTelecineRequest(
+          preset: motion.InverseTelecinePreset(
+            id: 'custom_undeclared',
+            nameEn: 'Custom Undeclared',
+            nameZh: '未声明场序',
+          ),
+          width: 320,
+          height: 180,
+          durationSeconds: 2.0,
+          frameRate: 30,
+        ),
+      );
+    } else if (invalidSpec) {
+      inverseTelecinePlan = planner.planPreset(
+        inverseTelecinePresetId,
+        width: 320,
+        height: 180,
+        durationSeconds: 2.0,
+        frameRate: 30,
+        declaredFieldOrder: 'auto',
+      );
+    } else {
+      inverseTelecinePlan = planner.planPreset(
+        inverseTelecinePresetId,
+        width: 320,
+        height: 180,
+        durationSeconds: 2.0,
+        frameRate: 30,
+      );
+    }
+    final plan = inverseTelecinePlan!;
+    final warningCodes = [for (final w in plan.warnings) w.code.id];
+    inverseTelecineNote =
+        '逆电编：preset=${plan.request.preset.id} · '
+        'applied=${plan.appliedFilter} · reportOnly=${plan.reportOnly} · '
+        'unchanged=${plan.pixelsUnchanged} · ok=${plan.ok} · '
+        'out=${plan.outputWidth}x${plan.outputHeight} · '
+        'fps=${plan.outputFrameRate} · '
+        'error=${plan.errorCode?.name ?? "none"} · '
+        'warnings=${warningCodes.isEmpty ? "none" : warningCodes.join(",")}';
+    final d = Map<String, dynamic>.from(data);
+    d['inverseTelecine'] = {
+      'preset': inverseTelecinePresetId,
+      'coreFilter': plan.coreFilter,
+      'filterGraph': plan.filterGraph,
+      'appliedFilter': plan.appliedFilter,
+      'reportOnly': plan.reportOnly,
+      'ok': plan.ok,
+      'outputWidth': plan.outputWidth,
+      'outputHeight': plan.outputHeight,
+      'outputFrameRate': plan.outputFrameRate,
+      'errorCode': plan.errorCode?.name,
+    };
+    session.commitProfessional(d, message: '已规划 2:3 逆电编（未运行 FFmpeg）');
+    status(inverseTelecineNote!);
+  }
+
+  void planInverseTelecineEmpty() => planInverseTelecine(emptySpec: true);
+
+  void planInverseTelecineInvalid() => planInverseTelecine(invalidSpec: true);
+
+  void setDeliveryFillbordersPreset(String id) {
+    deliveryFillbordersPresetId = exchange.DeliveryFillbordersPreset.fromId(id)
+        .id;
+    planDeliveryFillborders();
+  }
+
+  void planDeliveryFillborders({
+    bool emptySpec = false,
+    bool invalidSpec = false,
+  }) {
+    deliveryFillbordersPresetId = exchange.DeliveryFillbordersPreset.fromId(
+      deliveryFillbordersPresetId,
+    ).id;
+    const planner = exchange.DeliveryFillbordersPlanner();
+    if (emptySpec) {
+      deliveryFillbordersPlan = planner.planPreset(
+        exchange.DeliveryFillbordersPreset.reportOnly,
+        width: 320,
+        height: 180,
+        fps: 24,
+        durationMs: 2000,
+      );
+    } else if (invalidSpec) {
+      deliveryFillbordersPlan = planner.planPreset(
+        exchange.DeliveryFillbordersPreset.fillSmear,
+        width: 320,
+        height: 180,
+        fps: 24,
+        durationMs: 2000,
+        left: 160,
+        right: 160,
+        top: 8,
+        bottom: 8,
+      );
+    } else {
+      final preset = exchange.DeliveryFillbordersPreset.fromId(
+        deliveryFillbordersPresetId,
+      );
+      final reportOnly =
+          preset == exchange.DeliveryFillbordersPreset.reportOnly;
+      deliveryFillbordersPlan = planner.planPreset(
+        preset,
+        width: 320,
+        height: 180,
+        fps: 24,
+        durationMs: 2000,
+        left: reportOnly ? 8 : null,
+        right: reportOnly ? 8 : null,
+        top: reportOnly ? 8 : null,
+        bottom: reportOnly ? 8 : null,
+      );
+    }
+    final plan = deliveryFillbordersPlan!;
+    deliveryFillbordersMissingCode = plan.ok
+        ? null
+        : (plan.insufficientFillbordersIssue?.code.id ??
+              plan.invalidFillbordersIssue?.code.id);
+    if (plan.ok) {
+      deliveryFillbordersNote =
+          '交付边缘填补：preset=${plan.request.presetId} · '
+          'ok=${plan.ok} · graph=${plan.filterGraph.length}';
+    } else {
+      deliveryFillbordersNote =
+          '交付边缘填补：preset=$deliveryFillbordersPresetId · '
+          'missing=${deliveryFillbordersMissingCode ?? "none"}';
+    }
+    final d = Map<String, dynamic>.from(data);
+    d['deliveryFillborders'] = {
+      'preset': deliveryFillbordersPresetId,
+      'ok': plan.ok,
+      'missing': deliveryFillbordersMissingCode,
+      'filterGraph': plan.filterGraph,
+    };
+    session.commitProfessional(d, message: '已规划交付边缘填补（未运行 FFmpeg）');
+    status(deliveryFillbordersNote!);
+  }
+
+  void planDeliveryFillbordersEmpty() =>
+      planDeliveryFillborders(emptySpec: true);
+
+  void planDeliveryFillbordersInvalid() =>
+      planDeliveryFillborders(invalidSpec: true);
+
+  void setChromaNrPreset(String id) {
+    chromaNrPresetId = color.ChromanrPresetId.fromId(id).id;
+    planChromaNr();
+  }
+
+  void planChromaNr({bool emptySpec = false, bool invalidSpec = false}) {
+    const planner = color.ChromanrPlanner();
+    if (emptySpec) {
+      chromaNrPlan = planner.plan(
+        color.ChromanrRequest(
+          width: 320,
+          height: 180,
+          frameRate: 24,
+          durationSeconds: 2,
+        ),
+      );
+    } else if (invalidSpec) {
+      chromaNrPlan = planner.plan(
+        color.ChromanrRequest(
+          width: 320,
+          height: 180,
+          frameRate: 24,
+          durationSeconds: 2,
+          presetId: chromaNrPresetId,
+          thres: 0,
+        ),
+      );
+    } else {
+      final presetId = color.ChromanrPresetId.fromId(chromaNrPresetId);
+      chromaNrPresetId = presetId.id;
+      chromaNrPlan = planner.planPreset(
+        presetId,
+        width: 320,
+        height: 180,
+        frameRate: 24,
+        durationSeconds: 2,
+      );
+    }
+    final plan = chromaNrPlan!;
+    chromaNrMissingCode = plan.ok ? null : plan.errorCode;
+    if (plan.ok) {
+      chromaNrNote =
+          '色度降噪：preset=${plan.request.presetId ?? chromaNrPresetId} · '
+          'ok=${plan.ok} · applied=${plan.appliedFilter} · '
+          'reportOnly=${plan.reportOnly} · graph=${plan.filterGraph.length}';
+    } else {
+      chromaNrNote =
+          '色度降噪：preset=$chromaNrPresetId · '
+          'missing=${chromaNrMissingCode ?? "none"}';
+    }
+    final d = Map<String, dynamic>.from(data);
+    d['chromaNr'] = {
+      'preset': chromaNrPresetId,
+      'ok': plan.ok,
+      'missing': chromaNrMissingCode,
+      'filterGraph': plan.filterGraph,
+      'errorCode': plan.errorCode,
+    };
+    session.commitProfessional(d, message: '已规划色度降噪（未运行 FFmpeg）');
+    status(chromaNrNote!);
+  }
+
+  void planChromaNrEmpty() => planChromaNr(emptySpec: true);
+
+  void planChromaNrInvalid() => planChromaNr(invalidSpec: true);
+
+  void setAemphasisPreset(String id) {
+    aemphasisPresetId = audio.AemphasisPresetId.fromId(id).id;
+    planAemphasis();
+  }
+
+  void planAemphasis({bool invalidSpec = false}) {
+    final presetId = audio.AemphasisPresetId.fromId(aemphasisPresetId);
+    aemphasisPresetId = presetId.id;
+    aemphasisPlan = const audio.AemphasisPlanner().plan(
+      input: audio.AemphasisInput(
+        durationSec: 3.0,
+        sampleRateHz: 48000,
+        channelCount: 2,
+        type: invalidSpec ? 'cd' : null,
+        mode: invalidSpec ? 'production' : null,
+      ),
+      presetId: presetId,
+    );
+    final plan = aemphasisPlan!;
+    final warningCodes = [for (final w in plan.warnings) w.code];
+    aemphasisNote =
+        '去加重：preset=${plan.preset.id.id} · '
+        'aemphasis=${plan.appliesAemphasis} · reportOnly=${plan.isReportOnly} · '
+        'out=${plan.expectedOutputDurationSec}s · '
+        'error=${plan.errorCode ?? "none"} · '
+        'warnings=${warningCodes.isEmpty ? "none" : warningCodes.join(",")}';
+    final d = Map<String, dynamic>.from(data);
+    d['aemphasis'] = {
+      'preset': aemphasisPresetId,
+      'appliesAemphasis': plan.appliesAemphasis,
+      'isReportOnly': plan.isReportOnly,
+      'filterGraph': plan.filterGraph,
+      'errorCode': plan.errorCode,
+    };
+    session.commitProfessional(d, message: '已规划去加重（未运行 FFmpeg）');
+    status(aemphasisNote!);
+  }
+
+  void planAemphasisInvalid() => planAemphasis(invalidSpec: true);
 }
