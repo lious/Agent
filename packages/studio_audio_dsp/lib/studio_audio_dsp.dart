@@ -41,3 +41,4 @@ export 'src/fx_chain/fx_chain.dart';
 export 'src/ducking/ducking.dart';
 export 'src/beat_markers/beat_markers.dart';
 export 'src/stems/stems.dart';
+export 'src/multicam_sync/multicam_sync.dart';
