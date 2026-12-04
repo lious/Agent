@@ -43,3 +43,4 @@ export 'src/white_balance/white_balance.dart';
 export 'src/sharpen/sharpen.dart';
 export 'src/deband/deband.dart';
 export 'src/deblock/deblock.dart';
+export 'src/colorspace_matrix/colorspace_matrix.dart';
