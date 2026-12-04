@@ -42,3 +42,4 @@ export 'src/denoise/denoise.dart';
 export 'src/white_balance/white_balance.dart';
 export 'src/sharpen/sharpen.dart';
 export 'src/deband/deband.dart';
+export 'src/deblock/deblock.dart';
