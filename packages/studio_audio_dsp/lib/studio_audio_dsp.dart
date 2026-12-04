@@ -42,3 +42,4 @@ export 'src/ducking/ducking.dart';
 export 'src/beat_markers/beat_markers.dart';
 export 'src/stems/stems.dart';
 export 'src/multicam_sync/multicam_sync.dart';
+export 'src/dialogue_cleanup/dialogue_cleanup.dart';
