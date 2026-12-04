@@ -36,6 +36,7 @@ export 'src/publish_metadata/publish_metadata.dart';
 export 'src/proxy_cache/proxy_cache.dart';
 export 'src/timeline_health/timeline_health.dart';
 export 'src/review_comments/review_comments.dart';
+export 'src/chapter_suggest/chapter_suggest.dart';
 export 'marker.dart';
 export 'marker_sidecar.dart';
 export 'audio_bus.dart';
