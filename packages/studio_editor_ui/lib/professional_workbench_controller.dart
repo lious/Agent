@@ -411,6 +411,19 @@ final class ProfessionalWorkbenchController {
   String bookendAfadePresetId = 'soft_hsin_inout';
   audio.BookendAfadePlan? bookendAfadePlan;
   String? bookendAfadeNote;
+  String freezeHoldPresetId = 'tail_hold_1s';
+  motion.FreezeHoldPlan? freezeHoldPlan;
+  String? freezeHoldNote;
+  String deliveryOrientationPresetId = 'rotate_clock_90';
+  exchange.DeliveryOrientationPlan? deliveryOrientationPlan;
+  String? deliveryOrientationMissingCode;
+  String? deliveryOrientationNote;
+  String sharpenPresetId = 'subtle_luma';
+  color.SharpenPlan? sharpenPlan;
+  String? sharpenNote;
+  String avDelayPresetId = 'audio_lag_40ms';
+  audio.AvDelayPlan? avDelayPlan;
+  String? avDelayNote;
   void clearInputs() {
     pixels.clear();
     pcm.clear();
@@ -7333,5 +7346,173 @@ drm
     };
     session.commitProfessional(d, message: '已规划节目级音频书签淡化（未运行 FFmpeg）');
     status(bookendAfadeNote!);
+  }
+
+  void setFreezeHoldPreset(String id) {
+    freezeHoldPresetId = motion.FreezeHoldPreset.byId(id).id;
+    planFreezeHold();
+  }
+
+  void planFreezeHold() {
+    final preset = motion.FreezeHoldPreset.byId(freezeHoldPresetId);
+    freezeHoldPresetId = preset.id;
+    freezeHoldPlan = const motion.FreezeHoldPlanner().plan(
+      motion.FreezeHoldRequest(
+        preset: preset,
+        width: 320,
+        height: 240,
+        durationSeconds: 2.0,
+        frameRate: 30,
+      ),
+    );
+    final plan = freezeHoldPlan!;
+    final warningCodes = [for (final w in plan.warnings) w.code.id];
+    freezeHoldNote =
+        '冻结帧 hold：preset=${plan.request.preset.id} · '
+        'applied=${plan.appliedFilter} · reportOnly=${plan.reportOnly} · '
+        'unchanged=${plan.pixelsUnchanged} · ok=${plan.ok} · '
+        'out=${plan.outputDurationSeconds}s · '
+        'error=${plan.errorCode?.name ?? "none"} · '
+        'warnings=${warningCodes.isEmpty ? "none" : warningCodes.join(",")}';
+    final d = Map<String, dynamic>.from(data);
+    d['freezeHold'] = {
+      'preset': freezeHoldPresetId,
+      'coreFilter': plan.coreFilter,
+      'filterGraph': plan.filterGraph,
+      'appliedFilter': plan.appliedFilter,
+      'reportOnly': plan.reportOnly,
+      'ok': plan.ok,
+      'errorCode': plan.errorCode?.name,
+    };
+    session.commitProfessional(d, message: '已规划冻结帧 hold（未运行 FFmpeg）');
+    status(freezeHoldNote!);
+  }
+
+  void setDeliveryOrientationPreset(String id) {
+    deliveryOrientationPresetId =
+        exchange.DeliveryOrientationPreset.fromId(id).id;
+    planDeliveryOrientation();
+  }
+
+  void planDeliveryOrientation({bool emptySpec = false}) {
+    deliveryOrientationPresetId = exchange.DeliveryOrientationPreset.fromId(
+      deliveryOrientationPresetId,
+    ).id;
+    final presetId = emptySpec
+        ? exchange.DeliveryOrientationPreset.reportOnly.id
+        : deliveryOrientationPresetId;
+    deliveryOrientationPlan = const exchange.DeliveryOrientationPlanner()
+        .plan(
+          exchange.DeliveryOrientationRequest(
+            width: 640,
+            height: 360,
+            fps: 30,
+            durationMs: 8000,
+            presetId: presetId,
+            orientationId: emptySpec
+                ? null
+                : (presetId ==
+                          exchange.DeliveryOrientationPreset.reportOnly.id
+                      ? 'clock'
+                      : null),
+          ),
+        );
+    final plan = deliveryOrientationPlan!;
+    deliveryOrientationMissingCode = plan.ok
+        ? null
+        : plan.insufficientOrientationIssue?.code.id;
+    if (plan.ok) {
+      final applied = plan.appliedOrientation!;
+      deliveryOrientationNote =
+          '交付取向：preset=${plan.request.presetId} · '
+          'kind=${applied.kind.id} · '
+          'out=${applied.outputWidth}x${applied.outputHeight} · '
+          'graph=${plan.filterGraph.length}';
+    } else {
+      deliveryOrientationNote =
+          '交付取向：preset=$presetId · '
+          'missing=${deliveryOrientationMissingCode ?? "none"}';
+    }
+    final d = Map<String, dynamic>.from(data);
+    d['deliveryOrientation'] = {
+      'preset': deliveryOrientationPresetId,
+      'ok': plan.ok,
+      'missing': deliveryOrientationMissingCode,
+      'filterGraph': plan.filterGraph,
+    };
+    session.commitProfessional(d, message: '已规划交付取向校正（未运行 FFmpeg）');
+    status(deliveryOrientationNote!);
+  }
+
+  void planDeliveryOrientationEmpty() =>
+      planDeliveryOrientation(emptySpec: true);
+
+  void setSharpenPreset(String id) {
+    sharpenPresetId = color.SharpenPresetId.fromId(id).id;
+    planSharpen();
+  }
+
+  void planSharpen() {
+    final presetId = color.SharpenPresetId.fromId(sharpenPresetId);
+    sharpenPresetId = presetId.id;
+    sharpenPlan = const color.SharpenPlanner().planPreset(
+      presetId,
+      width: 160,
+      height: 90,
+      frameRate: 24,
+      durationSeconds: 2.0,
+    );
+    final plan = sharpenPlan!;
+    sharpenNote =
+        '画面锐化：preset=${plan.request.presetId} · '
+        'la=${plan.lumaAmount} · applied=${plan.appliedFilter} · '
+        'reportOnly=${plan.reportOnly} · '
+        'unchanged=${plan.pixelsUnchanged}';
+    final d = Map<String, dynamic>.from(data);
+    d['sharpen'] = {
+      'preset': sharpenPresetId,
+      'appliedFilter': plan.appliedFilter,
+      'reportOnly': plan.reportOnly,
+      'filterGraph': plan.filterGraph,
+      'canonicalHash': plan.canonicalHash,
+    };
+    session.commitProfessional(d, message: '已规划画面锐化 unsharp（未运行 FFmpeg）');
+    status(sharpenNote!);
+  }
+
+  void setAvDelayPreset(String id) {
+    avDelayPresetId = audio.AvDelayPresetId.fromId(id).id;
+    planAvDelay();
+  }
+
+  void planAvDelay() {
+    final presetId = audio.AvDelayPresetId.fromId(avDelayPresetId);
+    avDelayPresetId = presetId.id;
+    avDelayPlan = const audio.AvDelayPlanner().plan(
+      input: audio.AvDelayInput(
+        durationSec: 1.0,
+        sampleRateHz: 48000,
+        channelCount: 2,
+      ),
+      presetId: presetId,
+    );
+    final plan = avDelayPlan!;
+    final warningCodes = [for (final w in plan.warnings) w.code];
+    avDelayNote =
+        '音画延迟：preset=${plan.preset.id.id} · '
+        'delay=${plan.appliesDelay} · reportOnly=${plan.isReportOnly} · '
+        'out=${plan.expectedOutputDurationSec}s · '
+        'error=${plan.errorCode ?? "none"} · '
+        'warnings=${warningCodes.isEmpty ? "none" : warningCodes.join(",")}';
+    final d = Map<String, dynamic>.from(data);
+    d['avDelay'] = {
+      'preset': avDelayPresetId,
+      'appliesDelay': plan.appliesDelay,
+      'isReportOnly': plan.isReportOnly,
+      'filterGraph': plan.filterGraph,
+      'errorCode': plan.errorCode,
+    };
+    session.commitProfessional(d, message: '已规划通用音画延迟（未运行 FFmpeg）');
+    status(avDelayNote!);
   }
 }

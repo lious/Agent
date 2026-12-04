@@ -4402,3 +4402,234 @@ List<Widget> phase27BookendAfadeWidgets(ProfessionalWorkbenchController c) => [
   if (c.bookendAfadeNote != null)
     Text(c.bookendAfadeNote!, key: const Key('p27-afade-note')),
 ];
+
+List<Widget> phase28FreezeHoldWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 28 · 冻结帧 hold', key: Key('p28-hold-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p28-hold-preset-tail_hold_1s'),
+        label: '片尾 1 秒',
+        selected: c.freezeHoldPresetId == 'tail_hold_1s',
+        onTap: () => c.setFreezeHoldPreset('tail_hold_1s'),
+      ),
+      _p6SelectChip(
+        key: const Key('p28-hold-preset-head_hold_0_5s'),
+        label: '片首 0.5 秒',
+        selected: c.freezeHoldPresetId == 'head_hold_0_5s',
+        onTap: () => c.setFreezeHoldPreset('head_hold_0_5s'),
+      ),
+      _p6SelectChip(
+        key: const Key('p28-hold-preset-tail_hold_2s'),
+        label: '片尾 2 秒',
+        selected: c.freezeHoldPresetId == 'tail_hold_2s',
+        onTap: () => c.setFreezeHoldPreset('tail_hold_2s'),
+      ),
+      _p6SelectChip(
+        key: const Key('p28-hold-preset-report_only'),
+        label: '仅报告',
+        selected: c.freezeHoldPresetId == 'report_only',
+        onTap: () => c.setFreezeHoldPreset('report_only'),
+      ),
+    ],
+  ),
+  TextButton(
+    key: const Key('p28-hold-plan'),
+    onPressed: c.planFreezeHold,
+    child: const Text('规划冻结帧'),
+  ),
+  if (c.freezeHoldPlan != null)
+    Text(
+      'applied ${c.freezeHoldPlan!.appliedFilter} · '
+      'report ${c.freezeHoldPlan!.reportOnly} · '
+      'unchanged ${c.freezeHoldPlan!.pixelsUnchanged} · '
+      'ok ${c.freezeHoldPlan!.ok} · '
+      'out ${c.freezeHoldPlan!.outputDurationSeconds}s',
+      key: const Key('p28-hold-metrics'),
+    ),
+  if (c.freezeHoldPlan != null)
+    Text(
+      c.freezeHoldPlan!.coreFilter,
+      key: const Key('p28-hold-core'),
+    ),
+  if (c.freezeHoldNote != null)
+    Text(c.freezeHoldNote!, key: const Key('p28-hold-note')),
+];
+
+List<Widget> phase28DeliveryOrientationWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 28 · 交付取向校正', key: Key('p28-orient-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p28-orient-preset-rotate_clock_90'),
+        label: '顺时针 90°',
+        selected: c.deliveryOrientationPresetId == 'rotate_clock_90',
+        onTap: () => c.setDeliveryOrientationPreset('rotate_clock_90'),
+      ),
+      _p6SelectChip(
+        key: const Key('p28-orient-preset-rotate_cclock_90'),
+        label: '逆时针 90°',
+        selected: c.deliveryOrientationPresetId == 'rotate_cclock_90',
+        onTap: () => c.setDeliveryOrientationPreset('rotate_cclock_90'),
+      ),
+      _p6SelectChip(
+        key: const Key('p28-orient-preset-rotate_180_via_clock_flip_pair'),
+        label: '180° 链式',
+        selected: c.deliveryOrientationPresetId ==
+            'rotate_180_via_clock_flip_pair',
+        onTap: () => c.setDeliveryOrientationPreset(
+          'rotate_180_via_clock_flip_pair',
+        ),
+      ),
+      _p6SelectChip(
+        key: const Key('p28-orient-preset-report_only'),
+        label: '仅报告',
+        selected: c.deliveryOrientationPresetId == 'report_only',
+        onTap: () => c.setDeliveryOrientationPreset('report_only'),
+      ),
+    ],
+  ),
+  Wrap(
+    children: [
+      TextButton(
+        key: const Key('p28-orient-plan'),
+        onPressed: () => c.planDeliveryOrientation(),
+        child: const Text('规划取向校正'),
+      ),
+      TextButton(
+        key: const Key('p28-orient-plan-empty'),
+        onPressed: c.planDeliveryOrientationEmpty,
+        child: const Text('规划（空规格）'),
+      ),
+    ],
+  ),
+  if (c.deliveryOrientationMissingCode != null)
+    Text(
+      c.deliveryOrientationMissingCode!,
+      key: const Key('p28-orient-missing'),
+    ),
+  if (c.deliveryOrientationPlan != null)
+    Text(
+      c.deliveryOrientationPlan!.filterGraph,
+      key: const Key('p28-orient-filter'),
+    ),
+  if (c.deliveryOrientationNote != null)
+    Text(c.deliveryOrientationNote!, key: const Key('p28-orient-note')),
+];
+
+List<Widget> phase28SharpenWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 28 · 画面锐化', key: Key('p28-sharpen-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p28-sharpen-preset-subtle_luma'),
+        label: '轻度亮度',
+        selected: c.sharpenPresetId == 'subtle_luma',
+        onTap: () => c.setSharpenPreset('subtle_luma'),
+      ),
+      _p6SelectChip(
+        key: const Key('p28-sharpen-preset-standard_luma'),
+        label: '标准亮度',
+        selected: c.sharpenPresetId == 'standard_luma',
+        onTap: () => c.setSharpenPreset('standard_luma'),
+      ),
+      _p6SelectChip(
+        key: const Key('p28-sharpen-preset-strong_luma'),
+        label: '较强亮度',
+        selected: c.sharpenPresetId == 'strong_luma',
+        onTap: () => c.setSharpenPreset('strong_luma'),
+      ),
+      _p6SelectChip(
+        key: const Key('p28-sharpen-preset-report_only'),
+        label: '仅报告',
+        selected: c.sharpenPresetId == 'report_only',
+        onTap: () => c.setSharpenPreset('report_only'),
+      ),
+    ],
+  ),
+  TextButton(
+    key: const Key('p28-sharpen-plan'),
+    onPressed: c.planSharpen,
+    child: const Text('规划锐化'),
+  ),
+  if (c.sharpenPlan != null)
+    Text(
+      'la ${c.sharpenPlan!.lumaAmount} · '
+      'applied ${c.sharpenPlan!.appliedFilter} · '
+      'report ${c.sharpenPlan!.reportOnly} · '
+      'unchanged ${c.sharpenPlan!.pixelsUnchanged}',
+      key: const Key('p28-sharpen-metrics'),
+    ),
+  if (c.sharpenPlan != null)
+    Text(
+      c.sharpenPlan!.filterGraph,
+      key: const Key('p28-sharpen-filter'),
+    ),
+  if (c.sharpenPlan != null)
+    Text(
+      c.sharpenPlan!.canonicalHash,
+      key: const Key('p28-sharpen-hash'),
+    ),
+  if (c.sharpenNote != null)
+    Text(c.sharpenNote!, key: const Key('p28-sharpen-note')),
+];
+
+List<Widget> phase28AvDelayWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 28 · 音画延迟', key: Key('p28-avd-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p28-avd-preset-audio_lag_40ms'),
+        label: '口播 40 ms',
+        selected: c.avDelayPresetId == 'audio_lag_40ms',
+        onTap: () => c.setAvDelayPreset('audio_lag_40ms'),
+      ),
+      _p6SelectChip(
+        key: const Key('p28-avd-preset-audio_lag_80ms'),
+        label: '口播 80 ms',
+        selected: c.avDelayPresetId == 'audio_lag_80ms',
+        onTap: () => c.setAvDelayPreset('audio_lag_80ms'),
+      ),
+      _p6SelectChip(
+        key: const Key('p28-avd-preset-stereo_uniform_20ms'),
+        label: '立体声 20 ms',
+        selected: c.avDelayPresetId == 'stereo_uniform_20ms',
+        onTap: () => c.setAvDelayPreset('stereo_uniform_20ms'),
+      ),
+      _p6SelectChip(
+        key: const Key('p28-avd-preset-report_only'),
+        label: '仅报告',
+        selected: c.avDelayPresetId == 'report_only',
+        onTap: () => c.setAvDelayPreset('report_only'),
+      ),
+    ],
+  ),
+  TextButton(
+    key: const Key('p28-avd-plan'),
+    onPressed: c.planAvDelay,
+    child: const Text('规划音画延迟'),
+  ),
+  if (c.avDelayPlan != null)
+    Text(
+      'delay ${c.avDelayPlan!.appliesDelay} · '
+      'report ${c.avDelayPlan!.isReportOnly} · '
+      'out ${c.avDelayPlan!.expectedOutputDurationSec}s',
+      key: const Key('p28-avd-timing'),
+    ),
+  if (c.avDelayPlan != null)
+    Text(
+      c.avDelayPlan!.filterGraph,
+      key: const Key('p28-avd-filter'),
+    ),
+  if (c.avDelayPlan != null)
+    Text(
+      [for (final w in c.avDelayPlan!.warnings) w.code].join(','),
+      key: const Key('p28-avd-warnings'),
+    ),
+  if (c.avDelayNote != null)
+    Text(c.avDelayNote!, key: const Key('p28-avd-note')),
+];
