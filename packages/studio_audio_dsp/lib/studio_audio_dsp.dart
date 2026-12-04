@@ -50,3 +50,4 @@ export 'src/edit_join_smooth/edit_join_smooth.dart';
 export 'src/declick/declick.dart';
 export 'src/adeclip/adeclip.dart';
 export 'src/bookend_afade/bookend_afade.dart';
+export 'src/av_delay/av_delay.dart';
