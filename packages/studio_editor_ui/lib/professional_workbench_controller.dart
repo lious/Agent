@@ -314,6 +314,20 @@ final class ProfessionalWorkbenchController {
   String matrixPresetId = 'global_social_pack';
   exchange.DeliverableMatrixPlan? matrixPlan;
   String? matrixNote;
+  // Phase 21 workbench assembly state.
+  String conformPresetId = 'ebu_r128_broadcast';
+  audio.LoudnessConformPlan? conformPlan;
+  String? conformNote;
+  String brollPresetId = 'explainer_dense';
+  nle.BrollInsertPlan? brollPlan;
+  String? brollNote;
+  doc.ReviewCommentStore? clientReviewStore;
+  doc.ReviewPacket? clientReviewPacket;
+  String? clientReviewMarkdown;
+  String? clientReviewNote;
+  double lookMatchStrength = 1.0;
+  color.LookMatchPlan? lookMatchPlan;
+  String? lookMatchNote;
   void clearInputs() {
     pixels.clear();
     pcm.clear();
@@ -5827,5 +5841,263 @@ drm
     };
     session.commitProfessional(d, message: '已规划多版本批量交付矩阵（未编码）');
     status(matrixNote!);
+  }
+
+  void setConformPreset(String id) {
+    conformPresetId = audio.LoudnessConformPreset.fromId(id).id.id;
+    planLoudnessConform();
+  }
+
+  audio.LoudnessConformInput _phase21ConformInput() => audio.LoudnessConformInput(
+    integratedLufs: -9.5,
+    shortTermLufs: -9.4,
+    loudnessRangeLu: 0.0,
+    truePeakDbTp: -0.2,
+  );
+
+  void planLoudnessConform() {
+    final preset = audio.LoudnessConformPreset.fromId(conformPresetId);
+    conformPresetId = preset.id.id;
+    conformPlan = const audio.LoudnessConformPlanner().plan(
+      input: _phase21ConformInput(),
+      preset: preset,
+    );
+    final plan = conformPlan!;
+    conformNote =
+        '响度合规：preset=${plan.preset.id.id} · '
+        'gain=${plan.requiredGainDb.toStringAsFixed(3)} dB · '
+        'I=${plan.estimate.estimatedIntegratedLufs.toStringAsFixed(3)} LUFS · '
+        'TP=${plan.estimate.estimatedTruePeakDbTp.toStringAsFixed(3)} dBTP · '
+        'twoPass=${plan.recommendTwoPass} · limiter=${plan.limiterRequired}';
+    final d = Map<String, dynamic>.from(data);
+    d['loudnessConform'] = {
+      'preset': conformPresetId,
+      'gain': plan.requiredGainDb,
+      'estimatedI': plan.estimate.estimatedIntegratedLufs,
+      'estimatedTp': plan.estimate.estimatedTruePeakDbTp,
+    };
+    session.commitProfessional(d, message: '已规划节目响度合规（未运行 FFmpeg）');
+    status(conformNote!);
+  }
+
+  void setBrollPreset(String id) {
+    brollPresetId = nle.BrollInsertConfig.byId(id).id;
+    planBrollInsert();
+  }
+
+  List<nle.DialogueCue> _phase21BrollCues() => [
+    nle.DialogueCue(
+      cueId: 'cue_intro',
+      startMs: 200,
+      endMs: 1400,
+      keywords: const ['forest'],
+      topicTags: const ['nature'],
+    ),
+    nle.DialogueCue(
+      cueId: 'cue_city',
+      startMs: 3000,
+      endMs: 5000,
+      keywords: const ['city', 'skyline'],
+      topicTags: const ['urban'],
+    ),
+    nle.DialogueCue(
+      cueId: 'cue_ocean',
+      startMs: 5600,
+      endMs: 7500,
+      keywords: const ['ocean'],
+      topicTags: const ['water'],
+    ),
+  ];
+
+  List<nle.BrollCandidate> _phase21BrollCandidates() => [
+    nle.BrollCandidate(
+      clipId: 'broll_red',
+      durationMs: 4000,
+      tags: const ['city', 'skyline'],
+      priority: 8,
+      sourceLabel: 'red plate',
+    ),
+    nle.BrollCandidate(
+      clipId: 'broll_blue',
+      durationMs: 4000,
+      tags: const ['ocean', 'water'],
+      priority: 7,
+      sourceLabel: 'blue plate',
+    ),
+    nle.BrollCandidate(
+      clipId: 'broll_yellow',
+      durationMs: 3000,
+      tags: const ['forest', 'nature'],
+      priority: 3,
+      sourceLabel: 'yellow plate',
+    ),
+  ];
+
+  void planBrollInsert() {
+    final config = nle.BrollInsertConfig.byId(brollPresetId);
+    brollPresetId = config.id;
+    brollPlan = const nle.BrollInsertPlanner().plan(
+      config: config,
+      sourceDurationMs: 8000,
+      cues: _phase21BrollCues(),
+      candidates: _phase21BrollCandidates(),
+    );
+    final plan = brollPlan!;
+    final windows = [
+      for (final insert in plan.inserts)
+        '${insert.insertId} ${insert.clipId} '
+        '${insert.videoStartMs}-${insert.videoEndMs}',
+    ].join(',');
+    brollNote =
+        'B 卷插镜：preset=${config.id} · inserts=${plan.inserts.length} '
+        '$windows · coverage=${plan.coverage.coverageRatio.toStringAsFixed(4)} · '
+        'suppressed=${plan.suppressed.length}';
+    final d = Map<String, dynamic>.from(data);
+    d['brollInsert'] = {
+      'preset': brollPresetId,
+      'insertCount': plan.inserts.length,
+      'coverage': plan.coverage.coverageRatio,
+    };
+    session.commitProfessional(d, message: '已规划对白驱动 B 卷插镜（未运行 FFmpeg）');
+    status(brollNote!);
+  }
+
+  doc.ReviewCommentStore _phase21ClientReviewStore() {
+    const sessionId = 'session-p21';
+    const createdAt = 1700000000000;
+    final session = doc.ReviewSession(
+      sessionId: sessionId,
+      round: 1,
+      projectId: 'project-p21',
+      timelineId: 'timeline-p21',
+      title: 'Phase 21 Client Review',
+      createdAtEpochMs: createdAt,
+      createdBy: 'client-ada',
+      programDurationMs: 8000,
+    );
+    final comments = [
+      doc.ReviewComment(
+        commentId: 'c-blocker',
+        sessionId: sessionId,
+        startMs: 800,
+        severity: doc.ReviewSeverity.blocker,
+        status: doc.ReviewStatus.open,
+        authorId: 'client-ada',
+        body: 'Hook typography is unreadable.',
+        createdAtEpochMs: createdAt,
+        updatedAtEpochMs: createdAt,
+      ),
+      doc.ReviewComment(
+        commentId: 'c-fix-a',
+        sessionId: sessionId,
+        startMs: 3000,
+        endMs: 4500,
+        severity: doc.ReviewSeverity.shouldFix,
+        status: doc.ReviewStatus.open,
+        authorId: 'client-ada',
+        assigneeId: 'editor-li',
+        body: 'B-roll does not match the city mention.',
+        createdAtEpochMs: createdAt,
+        updatedAtEpochMs: createdAt,
+      ),
+      doc.ReviewComment(
+        commentId: 'c-fix-b',
+        sessionId: sessionId,
+        startMs: 4000,
+        endMs: 5200,
+        severity: doc.ReviewSeverity.nit,
+        status: doc.ReviewStatus.open,
+        authorId: 'client-ben',
+        body: 'Lower-third overlaps the skyline.',
+        createdAtEpochMs: createdAt,
+        updatedAtEpochMs: createdAt,
+      ),
+      doc.ReviewComment(
+        commentId: 'c-praise',
+        sessionId: sessionId,
+        startMs: 7000,
+        endMs: 7800,
+        severity: doc.ReviewSeverity.praise,
+        status: doc.ReviewStatus.open,
+        authorId: 'client-ada',
+        body: 'Nice ending sting.',
+        createdAtEpochMs: createdAt,
+        updatedAtEpochMs: createdAt,
+      ),
+    ];
+    return doc.ReviewCommentStore(session: session, comments: comments).resolve(
+      commentId: 'c-praise',
+      actorId: 'editor-li',
+      actedAtEpochMs: createdAt + 60000,
+      reason: 'Noted, no picture change.',
+      eventId: 'evt-resolve-praise',
+    );
+  }
+
+  void planClientReview() {
+    final store = _phase21ClientReviewStore();
+    const exporter = doc.ReviewPacketExporter();
+    clientReviewStore = store;
+    clientReviewPacket = exporter.exportPacket(store);
+    clientReviewMarkdown = exporter.exportMarkdown(store);
+    final packet = clientReviewPacket!;
+    final conflicts = packet.conflicts.length;
+    clientReviewNote =
+        '客户审片：comments=${packet.comments.length} · '
+        'open=${packet.stats.openCount} · blockers=${packet.stats.blockerOpenCount} · '
+        'resolved=${packet.stats.resolvedCount} · '
+        'unresolved=${packet.stats.unresolvedCount} · conflicts=$conflicts';
+    final d = Map<String, dynamic>.from(data);
+    d['clientReview'] = {
+      'comments': packet.comments.length,
+      'open': packet.stats.openCount,
+      'resolved': packet.stats.resolvedCount,
+      'conflicts': conflicts,
+    };
+    session.commitProfessional(d, message: '已规划客户审片批注、决议与审片包导出');
+    status(clientReviewNote!);
+  }
+
+  void setLookMatchStrength(double strength) {
+    lookMatchStrength = strength;
+    planLookMatch();
+  }
+
+  void planLookMatch() {
+    final reference = color.GradeRecipe(
+      shotId: 'hero',
+      recipeId: 'hero-look',
+      exposureEv: 0.8,
+      temperatureKelvin: 5600,
+      tint: 4,
+      contrast: 1.15,
+      saturation: 1.2,
+    );
+    lookMatchPlan = color.LookMatchPlanner().plan(
+      referenceRecipe: reference,
+      targets: [
+        color.LookMatchTargetShot(shotId: 'shot_a'),
+        color.LookMatchTargetShot(shotId: 'shot_b'),
+      ],
+      transferStrength: lookMatchStrength,
+    );
+    final plan = lookMatchPlan!;
+    final ev = [
+      for (final item in plan.transfers)
+        '${item.shotId}:${item.transferredRecipe.exposureEv.toStringAsFixed(3)}',
+    ].join(',');
+    lookMatchNote =
+        '调色迁移：strength=${plan.transferStrength.toStringAsFixed(2)} · '
+        'shots=${plan.totalShots} · ev=$ev · '
+        'meanEv=${plan.meanAbsExposureDelta.toStringAsFixed(3)} · '
+        'clamped=${plan.clampedShotCount}';
+    final d = Map<String, dynamic>.from(data);
+    d['lookMatch'] = {
+      'strength': plan.transferStrength,
+      'shots': plan.totalShots,
+      'meanEv': plan.meanAbsExposureDelta,
+    };
+    session.commitProfessional(d, message: '已规划镜头级调色配方迁移（未渲染）');
+    status(lookMatchNote!);
   }
 }

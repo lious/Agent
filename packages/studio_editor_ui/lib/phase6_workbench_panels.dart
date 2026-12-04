@@ -2823,3 +2823,181 @@ List<Widget> phase20DeliverableMatrixWidgets(ProfessionalWorkbenchController c) 
   if (c.matrixNote != null)
     Text(c.matrixNote!, key: const Key('p20-matrix-note')),
 ];
+
+
+List<Widget> phase21LoudnessConformWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 21 · 节目响度合规', key: Key('p21-conform-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p21-conform-preset-ebu_r128_broadcast'),
+        label: 'EBU R128',
+        selected: c.conformPresetId == 'ebu_r128_broadcast',
+        onTap: () => c.setConformPreset('ebu_r128_broadcast'),
+      ),
+      _p6SelectChip(
+        key: const Key('p21-conform-preset-youtube_streaming'),
+        label: 'YouTube',
+        selected: c.conformPresetId == 'youtube_streaming',
+        onTap: () => c.setConformPreset('youtube_streaming'),
+      ),
+      _p6SelectChip(
+        key: const Key('p21-conform-preset-podcast_spotify'),
+        label: 'Podcast',
+        selected: c.conformPresetId == 'podcast_spotify',
+        onTap: () => c.setConformPreset('podcast_spotify'),
+      ),
+      _p6SelectChip(
+        key: const Key('p21-conform-preset-netflix_delivery'),
+        label: 'Netflix',
+        selected: c.conformPresetId == 'netflix_delivery',
+        onTap: () => c.setConformPreset('netflix_delivery'),
+      ),
+    ],
+  ),
+  TextButton(
+    key: const Key('p21-conform-plan'),
+    onPressed: c.planLoudnessConform,
+    child: const Text('规划响度合规'),
+  ),
+  if (c.conformPlan != null)
+    Text(
+      '增益 ${c.conformPlan!.requiredGainDb.toStringAsFixed(3)} dB · '
+      'I ${c.conformPlan!.estimate.estimatedIntegratedLufs.toStringAsFixed(3)} LUFS · '
+      'TP ${c.conformPlan!.estimate.estimatedTruePeakDbTp.toStringAsFixed(3)} dBTP · '
+      '两遍 ${c.conformPlan!.recommendTwoPass}',
+      key: const Key('p21-conform-estimate'),
+    ),
+  if (c.conformPlan != null)
+    Text(
+      '-af ${c.conformPlan!.secondPassFilter}',
+      key: const Key('p21-conform-filter'),
+    ),
+  if (c.conformNote != null)
+    Text(c.conformNote!, key: const Key('p21-conform-note')),
+];
+
+List<Widget> phase21BrollInsertWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 21 · 对白驱动 B 卷插镜', key: Key('p21-broll-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p21-broll-preset-explainer_dense'),
+        label: '解说密集',
+        selected: c.brollPresetId == 'explainer_dense',
+        onTap: () => c.setBrollPreset('explainer_dense'),
+      ),
+      _p6SelectChip(
+        key: const Key('p21-broll-preset-talking_head_sparse'),
+        label: '讲头稀疏',
+        selected: c.brollPresetId == 'talking_head_sparse',
+        onTap: () => c.setBrollPreset('talking_head_sparse'),
+      ),
+      _p6SelectChip(
+        key: const Key('p21-broll-preset-documentary_natural'),
+        label: '纪录自然',
+        selected: c.brollPresetId == 'documentary_natural',
+        onTap: () => c.setBrollPreset('documentary_natural'),
+      ),
+    ],
+  ),
+  TextButton(
+    key: const Key('p21-broll-plan'),
+    onPressed: c.planBrollInsert,
+    child: const Text('规划插镜'),
+  ),
+  if (c.brollPlan != null)
+    Text(
+      [
+        for (final insert in c.brollPlan!.inserts)
+          '${insert.insertId} ${insert.clipId} '
+          '${insert.videoStartMs}-${insert.videoEndMs}',
+      ].join(' · '),
+      key: const Key('p21-broll-inserts'),
+    ),
+  if (c.brollPlan != null)
+    Text(
+      '覆盖 ${c.brollPlan!.coverage.coverageRatio.toStringAsFixed(4)} · '
+      '时长 ${c.brollPlan!.coverage.insertedDurationMs} ms · '
+      '抑制 ${c.brollPlan!.suppressed.length}',
+      key: const Key('p21-broll-coverage'),
+    ),
+  if (c.brollPlan != null)
+    Text(
+      c.brollPlan!.ffmpegOverlay.filterComplex,
+      key: const Key('p21-broll-graph'),
+    ),
+  if (c.brollNote != null)
+    Text(c.brollNote!, key: const Key('p21-broll-note')),
+];
+
+List<Widget> phase21ClientReviewWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 21 · 客户审片批注与决议', key: Key('p21-review-title')),
+  TextButton(
+    key: const Key('p21-review-plan'),
+    onPressed: c.planClientReview,
+    child: const Text('规划审片包'),
+  ),
+  if (c.clientReviewPacket != null)
+    Text(
+      '批注 ${c.clientReviewPacket!.comments.length} · '
+      'open ${c.clientReviewPacket!.stats.openCount} · '
+      'blocker ${c.clientReviewPacket!.stats.blockerOpenCount} · '
+      'resolved ${c.clientReviewPacket!.stats.resolvedCount} · '
+      'unresolved ${c.clientReviewPacket!.stats.unresolvedCount}',
+      key: const Key('p21-review-stats'),
+    ),
+  if (c.clientReviewPacket != null)
+    Text(
+      '冲突 ${c.clientReviewPacket!.conflicts.length}',
+      key: const Key('p21-review-conflicts'),
+    ),
+  if (c.clientReviewMarkdown != null)
+    Text(c.clientReviewMarkdown!, key: const Key('p21-review-markdown')),
+  if (c.clientReviewNote != null)
+    Text(c.clientReviewNote!, key: const Key('p21-review-note')),
+];
+
+List<Widget> phase21LookMatchWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 21 · 镜头调色配方迁移', key: Key('p21-look-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p21-look-strength-100'),
+        label: '强度 100%',
+        selected: c.lookMatchStrength == 1.0,
+        onTap: () => c.setLookMatchStrength(1.0),
+      ),
+      _p6SelectChip(
+        key: const Key('p21-look-strength-50'),
+        label: '强度 50%',
+        selected: c.lookMatchStrength == 0.5,
+        onTap: () => c.setLookMatchStrength(0.5),
+      ),
+    ],
+  ),
+  TextButton(
+    key: const Key('p21-look-plan'),
+    onPressed: c.planLookMatch,
+    child: const Text('规划配方迁移'),
+  ),
+  if (c.lookMatchPlan != null)
+    Text(
+      '镜头 ${c.lookMatchPlan!.totalShots} · '
+      'strength ${c.lookMatchPlan!.transferStrength.toStringAsFixed(2)} · '
+      'meanEv ${c.lookMatchPlan!.meanAbsExposureDelta.toStringAsFixed(3)} · '
+      'clamped ${c.lookMatchPlan!.clampedShotCount}',
+      key: const Key('p21-look-summary'),
+    ),
+  if (c.lookMatchPlan != null)
+    Text(
+      c.lookMatchPlan!.toMarkdown(),
+      key: const Key('p21-look-markdown'),
+    ),
+  if (c.lookMatchNote != null)
+    Text(c.lookMatchNote!, key: const Key('p21-look-note')),
+];
