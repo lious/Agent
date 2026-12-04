@@ -1405,79 +1405,80 @@ List<Widget> phase14KineticTitleWidgets(ProfessionalWorkbenchController c) => [
     Text(c.kineticTitleNote!, key: const Key('p14-title-note')),
 ];
 
-List<Widget> phase14ReviewCommentsWidgets(ProfessionalWorkbenchController c) =>
-    [
-      const Divider(),
-      const Text('Phase 14 · 时间码评审批注', key: Key('p14-review-title')),
-      const Text(
-        'ReviewCommentItem + ReviewChecklistManager：离线评审批注线程，'
-        '按状态筛选，一键解决，并确定性导出 Markdown / CSV / CMX 3600 EDL 预览。'
-        '文档层清单，非云端协同审片服务。',
-      ),
-      Wrap(
-        spacing: 6,
-        children: [
-          for (final entry in const [
-            ('all', '全部'),
-            ('unresolved', '未解决'),
-            ('open', '待处理'),
-            ('resolved', '已解决'),
-          ])
-            FilterChip(
-              key: Key('p14-review-filter-${entry.$1}'),
-              label: Text(entry.$2),
-              selected: c.reviewFilterStatusId == entry.$1,
-              onSelected: (_) => c.setReviewFilter(entry.$1),
-            ),
-        ],
-      ),
-      Wrap(
-        spacing: 6,
-        children: [
-          OutlinedButton(
-            key: const Key('p14-review-seed'),
-            onPressed: c.seedReviewChecklist,
-            child: const Text('载入审片清单'),
-          ),
-          OutlinedButton(
-            key: const Key('p14-review-add'),
-            onPressed: c.addReviewComment,
-            child: const Text('添加批注'),
-          ),
-          OutlinedButton(
-            key: const Key('p14-review-resolve'),
-            onPressed: c.resolveReviewComment,
-            child: const Text('标记已解决'),
-          ),
-          OutlinedButton(
-            key: const Key('p14-review-export-markdown'),
-            onPressed: () => c.exportReviewChecklist('markdown'),
-            child: const Text('导出 Markdown'),
-          ),
-          OutlinedButton(
-            key: const Key('p14-review-export-csv'),
-            onPressed: () => c.exportReviewChecklist('csv'),
-            child: const Text('导出 CSV'),
-          ),
-          OutlinedButton(
-            key: const Key('p14-review-export-edl'),
-            onPressed: () => c.exportReviewChecklist('edl'),
-            child: const Text('导出 EDL'),
-          ),
-        ],
-      ),
-      if (c.reviewChecklist != null)
-        Text(
-          '清单：total=${c.reviewFilteredThreads.length} · '
-          'unresolved=${c.reviewChecklist!.stats().unresolvedCount} · '
-          'hash=${c.reviewChecklist!.canonicalHash}',
-          key: const Key('p14-review-badge'),
+List<Widget> phase14ReviewCommentsWidgets(
+  ProfessionalWorkbenchController c,
+) => [
+  const Divider(),
+  const Text('Phase 14 · 时间码评审批注', key: Key('p14-review-title')),
+  const Text(
+    'ReviewCommentItem + ReviewChecklistManager：离线评审批注线程，'
+    '按状态筛选，一键解决，并确定性导出 Markdown / CSV / CMX 3600 EDL 预览。'
+    '文档层清单，非云端协同审片服务。',
+  ),
+  Wrap(
+    spacing: 6,
+    children: [
+      for (final entry in const [
+        ('all', '全部'),
+        ('unresolved', '未解决'),
+        ('open', '待处理'),
+        ('resolved', '已解决'),
+      ])
+        FilterChip(
+          key: Key('p14-review-filter-${entry.$1}'),
+          label: Text(entry.$2),
+          selected: c.reviewFilterStatusId == entry.$1,
+          onSelected: (_) => c.setReviewFilter(entry.$1),
         ),
-      if (c.reviewChecklistExportPreview != null)
-        Text(c.reviewChecklistExportPreview!, key: const Key('p14-review-export')),
-      if (c.reviewNote != null)
-        Text(c.reviewNote!, key: const Key('p14-review-note')),
-    ];
+    ],
+  ),
+  Wrap(
+    spacing: 6,
+    children: [
+      OutlinedButton(
+        key: const Key('p14-review-seed'),
+        onPressed: c.seedReviewChecklist,
+        child: const Text('载入审片清单'),
+      ),
+      OutlinedButton(
+        key: const Key('p14-review-add'),
+        onPressed: c.addReviewComment,
+        child: const Text('添加批注'),
+      ),
+      OutlinedButton(
+        key: const Key('p14-review-resolve'),
+        onPressed: c.resolveReviewComment,
+        child: const Text('标记已解决'),
+      ),
+      OutlinedButton(
+        key: const Key('p14-review-export-markdown'),
+        onPressed: () => c.exportReviewChecklist('markdown'),
+        child: const Text('导出 Markdown'),
+      ),
+      OutlinedButton(
+        key: const Key('p14-review-export-csv'),
+        onPressed: () => c.exportReviewChecklist('csv'),
+        child: const Text('导出 CSV'),
+      ),
+      OutlinedButton(
+        key: const Key('p14-review-export-edl'),
+        onPressed: () => c.exportReviewChecklist('edl'),
+        child: const Text('导出 EDL'),
+      ),
+    ],
+  ),
+  if (c.reviewChecklist != null)
+    Text(
+      '清单：total=${c.reviewFilteredThreads.length} · '
+      'unresolved=${c.reviewChecklist!.stats().unresolvedCount} · '
+      'hash=${c.reviewChecklist!.canonicalHash}',
+      key: const Key('p14-review-badge'),
+    ),
+  if (c.reviewChecklistExportPreview != null)
+    Text(c.reviewChecklistExportPreview!, key: const Key('p14-review-export')),
+  if (c.reviewNote != null)
+    Text(c.reviewNote!, key: const Key('p14-review-note')),
+];
 
 List<Widget> phase15AutoDuckingWidgets(ProfessionalWorkbenchController c) => [
   const Divider(),
@@ -1550,69 +1551,69 @@ List<Widget> phase15FilmOpticalWidgets(ProfessionalWorkbenchController c) => [
     Text(c.filmLookNote!, key: const Key('p15-look-note')),
 ];
 
-List<Widget> phase15CameraTransitionWidgets(ProfessionalWorkbenchController c) =>
-    [
-      const Divider(),
-      const Text('Phase 15 · 3D 摄像机与转场', key: Key('p15-cam-title')),
-      Wrap(
-        children: [
-          for (final entry in const [('0', 0.0), ('50', 0.5), ('100', 1.0)])
-            _p6SelectChip(
-              key: Key('p15-cam-progress-${entry.$1}'),
-              label: '路径 ${entry.$1}%',
-              selected: c.cameraProgress == entry.$2,
-              onTap: () => c.setCameraProgress(entry.$2),
-            ),
-        ],
-      ),
-      Wrap(
-        children: [
-          for (final preset in motion.TransitionShaderSpec.builtInPresets)
-            _p6SelectChip(
-              key: Key('p15-cam-transition-${preset.id}'),
-              label: preset.nameZh,
-              selected: c.transitionPresetId == preset.id,
-              onTap: () => c.setTransitionPreset(preset.id),
-            ),
-        ],
-      ),
-      Wrap(
-        children: [
-          for (final entry in const [('0', 0.0), ('50', 0.5), ('100', 1.0)])
-            _p6SelectChip(
-              key: Key('p15-cam-tprogress-${entry.$1}'),
-              label: '转场 ${entry.$1}%',
-              selected: c.transitionProgress == entry.$2,
-              onTap: () => c.setTransitionProgress(entry.$2),
-            ),
-        ],
-      ),
-      OutlinedButton(
-        key: const Key('p15-cam-evaluate'),
-        onPressed: c.evaluateCameraPath,
-        child: const Text('求值摄像机与转场'),
-      ),
-      if (c.cameraEvaluation != null)
-        Text(
-          'pose=('
-          '${c.cameraEvaluation!.x.toStringAsFixed(3)},'
-          '${c.cameraEvaluation!.y.toStringAsFixed(3)},'
-          '${c.cameraEvaluation!.z.toStringAsFixed(3)}) · '
-          'yaw=${c.cameraEvaluation!.yawDeg.toStringAsFixed(2)} · '
-          'blur=${c.cameraEvaluation!.motionBlurIntensity.toStringAsFixed(3)}',
-          key: const Key('p15-cam-pose'),
+List<Widget> phase15CameraTransitionWidgets(
+  ProfessionalWorkbenchController c,
+) => [
+  const Divider(),
+  const Text('Phase 15 · 3D 摄像机与转场', key: Key('p15-cam-title')),
+  Wrap(
+    children: [
+      for (final entry in const [('0', 0.0), ('50', 0.5), ('100', 1.0)])
+        _p6SelectChip(
+          key: Key('p15-cam-progress-${entry.$1}'),
+          label: '路径 ${entry.$1}%',
+          selected: c.cameraProgress == entry.$2,
+          onTap: () => c.setCameraProgress(entry.$2),
         ),
-      if (c.transitionUniforms != null)
-        Text(
-          'transition=${c.transitionUniforms!.presetId} · '
-          'uniforms=${c.transitionUniforms!.uniforms.length} · '
-          'mix=${c.transitionUniforms!.uniforms['u_mix']!.toStringAsFixed(3)} · '
-          'weight=${c.transitionUniforms!.motionBlurWeight.toStringAsFixed(3)}',
-          key: const Key('p15-cam-uniforms'),
+    ],
+  ),
+  Wrap(
+    children: [
+      for (final preset in motion.TransitionShaderSpec.builtInPresets)
+        _p6SelectChip(
+          key: Key('p15-cam-transition-${preset.id}'),
+          label: preset.nameZh,
+          selected: c.transitionPresetId == preset.id,
+          onTap: () => c.setTransitionPreset(preset.id),
         ),
-      if (c.cameraNote != null)
-        Text(c.cameraNote!, key: const Key('p15-cam-note')),
-    ];
+    ],
+  ),
+  Wrap(
+    children: [
+      for (final entry in const [('0', 0.0), ('50', 0.5), ('100', 1.0)])
+        _p6SelectChip(
+          key: Key('p15-cam-tprogress-${entry.$1}'),
+          label: '转场 ${entry.$1}%',
+          selected: c.transitionProgress == entry.$2,
+          onTap: () => c.setTransitionProgress(entry.$2),
+        ),
+    ],
+  ),
+  OutlinedButton(
+    key: const Key('p15-cam-evaluate'),
+    onPressed: c.evaluateCameraPath,
+    child: const Text('求值摄像机与转场'),
+  ),
+  if (c.cameraEvaluation != null)
+    Text(
+      'pose=('
+      '${c.cameraEvaluation!.x.toStringAsFixed(3)},'
+      '${c.cameraEvaluation!.y.toStringAsFixed(3)},'
+      '${c.cameraEvaluation!.z.toStringAsFixed(3)}) · '
+      'yaw=${c.cameraEvaluation!.yawDeg.toStringAsFixed(2)} · '
+      'blur=${c.cameraEvaluation!.motionBlurIntensity.toStringAsFixed(3)}',
+      key: const Key('p15-cam-pose'),
+    ),
+  if (c.transitionUniforms != null)
+    Text(
+      'transition=${c.transitionUniforms!.presetId} · '
+      'uniforms=${c.transitionUniforms!.uniforms.length} · '
+      'mix=${c.transitionUniforms!.uniforms['u_mix']!.toStringAsFixed(3)} · '
+      'weight=${c.transitionUniforms!.motionBlurWeight.toStringAsFixed(3)}',
+      key: const Key('p15-cam-uniforms'),
+    ),
+  if (c.cameraNote != null) Text(c.cameraNote!, key: const Key('p15-cam-note')),
+];
 
 List<Widget> phase15MultilocaleSubtitleWidgets(
   ProfessionalWorkbenchController c,
@@ -1737,10 +1738,8 @@ List<Widget> phase16BeatMarkerWidgets(ProfessionalWorkbenchController c) => [
     ),
   if (c.beatTrack != null)
     Text(
-      'downbeats=${[
-        for (final marker in c.beatTrack!.markers)
-          if (marker.isDownbeat) marker.timeMs.toStringAsFixed(0),
-      ].join("/")}',
+      'downbeats=${[for (final marker in c.beatTrack!.markers)
+        if (marker.isDownbeat) marker.timeMs.toStringAsFixed(0)].join("/")}',
       key: const Key('p16-beat-downbeats'),
     ),
   if (c.beatSnapHit != null || c.beatSnapMissed != null)
@@ -1901,15 +1900,13 @@ List<Widget> phase16BrandKitWidgets(ProfessionalWorkbenchController c) => [
     ),
   if (c.brandReport != null)
     Text(
-      'fixes=${[
-        for (final finding in c.brandReport!.findings)
-          if (finding.suggestion != null) finding,
-      ].length}',
+      'fixes=${[for (final finding in c.brandReport!.findings)
+        if (finding.suggestion != null) finding].length}',
       key: const Key('p16-brand-fixes'),
     ),
-  if (c.brandKitNote != null) Text(c.brandKitNote!, key: const Key('p16-brand-note')),
+  if (c.brandKitNote != null)
+    Text(c.brandKitNote!, key: const Key('p16-brand-note')),
 ];
-
 
 List<Widget> phase17StemMasteringWidgets(ProfessionalWorkbenchController c) => [
   const Divider(),
@@ -2036,10 +2033,7 @@ List<Widget> phase17BatchColorWidgets(ProfessionalWorkbenchController c) => [
     ),
   if (c.batchReport != null)
     Text(
-      'corrections=${[
-        for (final item in c.batchReport!.corrections)
-          '${item.shotId}:EV=${item.exposureDeltaEv.toStringAsFixed(2)}/CCT=${item.temperatureDeltaKelvin.toStringAsFixed(0)}',
-      ].join(' · ')}',
+      'corrections=${[for (final item in c.batchReport!.corrections) '${item.shotId}:EV=${item.exposureDeltaEv.toStringAsFixed(2)}/CCT=${item.temperatureDeltaKelvin.toStringAsFixed(0)}'].join(' · ')}',
       key: const Key('p17-batch-corrections'),
     ),
   if (c.batchNote != null) Text(c.batchNote!, key: const Key('p17-batch-note')),
@@ -2141,9 +2135,7 @@ List<Widget> phase17RelinkWidgets(ProfessionalWorkbenchController c) => [
   if (c.relinkPlan != null)
     Text(
       'hits=${c.relinkHits.length} · filter=${c.relinkFilter} · '
-      'ids=${[
-        for (final entry in c.relinkHits) entry.assetId,
-      ].join(",")}',
+      'ids=${[for (final entry in c.relinkHits) entry.assetId].join(",")}',
       key: const Key('p17-relink-hits'),
     ),
   if (c.relinkManifest != null)
@@ -2155,7 +2147,8 @@ List<Widget> phase17RelinkWidgets(ProfessionalWorkbenchController c) => [
       'tagged=${c.relinkManifest!.summary.taggedCount}',
       key: const Key('p17-relink-bundle'),
     ),
-  if (c.relinkNote != null) Text(c.relinkNote!, key: const Key('p17-relink-note')),
+  if (c.relinkNote != null)
+    Text(c.relinkNote!, key: const Key('p17-relink-note')),
 ];
 
 List<Widget> phase18JumpCutWidgets(ProfessionalWorkbenchController c) => [
@@ -2197,11 +2190,9 @@ List<Widget> phase18JumpCutWidgets(ProfessionalWorkbenchController c) => [
       key: const Key('p18-jump-summary'),
     ),
   if (c.jumpCutPlan != null)
-    Text(
-      c.jumpCutPlan!.filterGraph,
-      key: const Key('p18-jump-graph'),
-    ),
-  if (c.jumpCutNote != null) Text(c.jumpCutNote!, key: const Key('p18-jump-note')),
+    Text(c.jumpCutPlan!.filterGraph, key: const Key('p18-jump-graph')),
+  if (c.jumpCutNote != null)
+    Text(c.jumpCutNote!, key: const Key('p18-jump-note')),
 ];
 
 List<Widget> phase18MasterQcWidgets(ProfessionalWorkbenchController c) => [
@@ -2244,7 +2235,7 @@ List<Widget> phase18MasterQcWidgets(ProfessionalWorkbenchController c) => [
       [
         for (final summary in c.qcReport!.categorySummaries)
           '${summary.category.name}:${summary.totalCount}'
-          '(B${summary.blockerCount}/W${summary.warningCount}/I${summary.infoCount})',
+              '(B${summary.blockerCount}/W${summary.warningCount}/I${summary.infoCount})',
       ].join(' · '),
       key: const Key('p18-qc-summary'),
     ),
@@ -2302,7 +2293,7 @@ List<Widget> phase18StabilizationWidgets(ProfessionalWorkbenchController c) => [
       [
         for (final point in c.stabPlan!.tradeoffCurve)
           '${point.maxCropScale.toStringAsFixed(2)}x:'
-          '${point.jitterRmsReductionPercent.toStringAsFixed(1)}%',
+              '${point.jitterRmsReductionPercent.toStringAsFixed(1)}%',
       ].join(' · '),
       key: const Key('p18-stab-tradeoff'),
     ),
@@ -2362,10 +2353,7 @@ List<Widget> phase18PublishMetaWidgets(ProfessionalWorkbenchController c) => [
       key: const Key('p18-publish-platform'),
     ),
   if (c.publishMusic != null)
-    Text(
-      c.publishMusic!.creditBlock,
-      key: const Key('p18-publish-credits'),
-    ),
+    Text(c.publishMusic!.creditBlock, key: const Key('p18-publish-credits')),
   if (c.publishNote != null)
     Text(c.publishNote!, key: const Key('p18-publish-note')),
 ];
@@ -2405,10 +2393,10 @@ List<Widget> phase19MulticamSyncWidgets(ProfessionalWorkbenchController c) => [
       [
         for (final alignment in c.syncPlan!.alignments)
           '${alignment.cameraId}: '
-          '${alignment.relativeOffsetMs.toStringAsFixed(3)} ms / '
-          '${alignment.offsetFrames.toStringAsFixed(3)} f / '
-          '置信度 ${alignment.confidence.toStringAsFixed(4)}'
-          '${alignment.isReference ? " (参考)" : ""}',
+              '${alignment.relativeOffsetMs.toStringAsFixed(3)} ms / '
+              '${alignment.offsetFrames.toStringAsFixed(3)} f / '
+              '置信度 ${alignment.confidence.toStringAsFixed(4)}'
+              '${alignment.isReference ? " (参考)" : ""}',
       ].join('\n'),
       key: const Key('p19-sync-offsets'),
     ),
@@ -2416,8 +2404,8 @@ List<Widget> phase19MulticamSyncWidgets(ProfessionalWorkbenchController c) => [
     Text(
       c.syncPlan!.commonOverlap.hasCommonOverlap
           ? '公共重叠 ${c.syncPlan!.commonOverlap.commonOverlapStartMs.toStringAsFixed(3)}-'
-            '${c.syncPlan!.commonOverlap.commonOverlapEndMs.toStringAsFixed(3)} ms · '
-            '时长 ${c.syncPlan!.commonOverlap.commonOverlapDurationMs.toStringAsFixed(3)} ms'
+                '${c.syncPlan!.commonOverlap.commonOverlapEndMs.toStringAsFixed(3)} ms · '
+                '时长 ${c.syncPlan!.commonOverlap.commonOverlapDurationMs.toStringAsFixed(3)} ms'
           : '无公共重叠窗口',
       key: const Key('p19-sync-overlap'),
     ),
@@ -2477,11 +2465,9 @@ List<Widget> phase19HighlightReelWidgets(ProfessionalWorkbenchController c) => [
       key: const Key('p19-hl-summary'),
     ),
   if (c.highlightPlan != null)
-    Text(
-      c.highlightPlan!.ffmpegFilterGraph,
-      key: const Key('p19-hl-graph'),
-    ),
-  if (c.highlightNote != null) Text(c.highlightNote!, key: const Key('p19-hl-note')),
+    Text(c.highlightPlan!.ffmpegFilterGraph, key: const Key('p19-hl-graph')),
+  if (c.highlightNote != null)
+    Text(c.highlightNote!, key: const Key('p19-hl-note')),
 ];
 
 List<Widget> phase19ProxyCacheWidgets(ProfessionalWorkbenchController c) => [
@@ -2521,9 +2507,7 @@ List<Widget> phase19ProxyCacheWidgets(ProfessionalWorkbenchController c) => [
       '新建 ${c.proxyPlan!.summary.generateNewCount} · '
       '重建 ${c.proxyPlan!.summary.rebuildStaleCount} · '
       '净增量 ${c.proxyPlan!.summary.estimatedNetDeltaBytes} 字节 · '
-      '队列 ${[
-        for (final job in c.proxyPlan!.jobs) '${job.assetId}:${job.action.name}',
-      ].join(",")}',
+      '队列 ${[for (final job in c.proxyPlan!.jobs) '${job.assetId}:${job.action.name}'].join(",")}',
       key: const Key('p19-proxy-queue'),
     ),
   if (c.cachePlan != null)
@@ -2532,10 +2516,8 @@ List<Widget> phase19ProxyCacheWidgets(ProfessionalWorkbenchController c) => [
       '扫描 ${c.cachePlan!.scannedBytes} · '
       '回收 ${c.cachePlan!.reclaimedBytes} · '
       '保留 ${c.cachePlan!.retainedBytes} · '
-      '驱逐 ${[
-        for (final decision in c.cachePlan!.decisions)
-          if (decision.evicted) '${decision.entry.entryId}:${decision.reason!.name}',
-      ].join(",")}',
+      '驱逐 ${[for (final decision in c.cachePlan!.decisions)
+        if (decision.evicted) '${decision.entry.entryId}:${decision.reason!.name}'].join(",")}',
       key: const Key('p19-proxy-eviction'),
     ),
   if (c.proxyNote != null) Text(c.proxyNote!, key: const Key('p19-proxy-note')),
@@ -2624,18 +2606,20 @@ List<Widget> phase19ExportBudgetWidgets(ProfessionalWorkbenchController c) => [
       [
         for (final plan in c.exportReport!.plans)
           '${plan.codec.id}:'
-          '${plan.outputWidth}x${plan.outputHeight}@'
-          '${plan.outputFps.toStringAsFixed(3)}/'
-          'q${plan.qualityScore.toStringAsFixed(1)}'
-          '${identical(plan, c.exportReport!.recommendedPlan) || plan == c.exportReport!.recommendedPlan ? "*" : ""}',
+              '${plan.outputWidth}x${plan.outputHeight}@'
+              '${plan.outputFps.toStringAsFixed(3)}/'
+              'q${plan.qualityScore.toStringAsFixed(1)}'
+              '${identical(plan, c.exportReport!.recommendedPlan) || plan == c.exportReport!.recommendedPlan ? "*" : ""}',
       ].join(' · '),
       key: const Key('p19-budget-compare'),
     ),
-  if (c.exportNote != null) Text(c.exportNote!, key: const Key('p19-budget-note')),
+  if (c.exportNote != null)
+    Text(c.exportNote!, key: const Key('p19-budget-note')),
 ];
 
-
-List<Widget> phase20DialogueCleanupWidgets(ProfessionalWorkbenchController c) => [
+List<Widget> phase20DialogueCleanupWidgets(
+  ProfessionalWorkbenchController c,
+) => [
   const SizedBox(height: 8),
   const Text('Phase 20 · 人声清音与修复链', key: Key('p20-cleanup-title')),
   Wrap(
@@ -2745,40 +2729,43 @@ List<Widget> phase20SceneCutWidgets(ProfessionalWorkbenchController c) => [
     Text(c.detectorNote!, key: const Key('p20-cut-note')),
 ];
 
-List<Widget> phase20TimelineHealthWidgets(ProfessionalWorkbenchController c) => [
-  const SizedBox(height: 8),
-  const Text('Phase 20 · 时间线健康体检', key: Key('p20-health-title')),
-  TextButton(
-    key: const Key('p20-health-plan'),
-    onPressed: c.planTimelineHealth,
-    child: const Text('体检并预览修复'),
-  ),
-  if (c.healthReport != null)
-    Text(
-      '健康分 ${c.healthReport!.healthScore} · ${c.healthReport!.grade.name}',
-      key: const Key('p20-health-score'),
-    ),
-  if (c.healthReport != null)
-    Text(
-      '问题 ${c.healthReport!.stats.issueCount} · '
-      'error ${c.healthReport!.stats.errorCount} · '
-      'warning ${c.healthReport!.stats.warningCount} · '
-      'info ${c.healthReport!.stats.infoCount}',
-      key: const Key('p20-health-issues'),
-    ),
-  if (c.healthReport != null)
-    Text(
-      [
-        for (final action in c.healthReport!.fixActions)
-          '${action.kind.name}: ${action.previewDescription}',
-      ].join('\n'),
-      key: const Key('p20-health-fixes'),
-    ),
-  if (c.healthNote != null)
-    Text(c.healthNote!, key: const Key('p20-health-note')),
-];
+List<Widget> phase20TimelineHealthWidgets(ProfessionalWorkbenchController c) =>
+    [
+      const SizedBox(height: 8),
+      const Text('Phase 20 · 时间线健康体检', key: Key('p20-health-title')),
+      TextButton(
+        key: const Key('p20-health-plan'),
+        onPressed: c.planTimelineHealth,
+        child: const Text('体检并预览修复'),
+      ),
+      if (c.healthReport != null)
+        Text(
+          '健康分 ${c.healthReport!.healthScore} · ${c.healthReport!.grade.name}',
+          key: const Key('p20-health-score'),
+        ),
+      if (c.healthReport != null)
+        Text(
+          '问题 ${c.healthReport!.stats.issueCount} · '
+          'error ${c.healthReport!.stats.errorCount} · '
+          'warning ${c.healthReport!.stats.warningCount} · '
+          'info ${c.healthReport!.stats.infoCount}',
+          key: const Key('p20-health-issues'),
+        ),
+      if (c.healthReport != null)
+        Text(
+          [
+            for (final action in c.healthReport!.fixActions)
+              '${action.kind.name}: ${action.previewDescription}',
+          ].join('\n'),
+          key: const Key('p20-health-fixes'),
+        ),
+      if (c.healthNote != null)
+        Text(c.healthNote!, key: const Key('p20-health-note')),
+    ];
 
-List<Widget> phase20DeliverableMatrixWidgets(ProfessionalWorkbenchController c) => [
+List<Widget> phase20DeliverableMatrixWidgets(
+  ProfessionalWorkbenchController c,
+) => [
   const SizedBox(height: 8),
   const Text('Phase 20 · 多版本批量交付矩阵', key: Key('p20-matrix-title')),
   Wrap(
@@ -2816,16 +2803,14 @@ List<Widget> phase20DeliverableMatrixWidgets(ProfessionalWorkbenchController c) 
       key: const Key('p20-matrix-summary'),
     ),
   if (c.matrixPlan != null)
-    Text(
-      c.matrixPlan!.toMarkdown(),
-      key: const Key('p20-matrix-markdown'),
-    ),
+    Text(c.matrixPlan!.toMarkdown(), key: const Key('p20-matrix-markdown')),
   if (c.matrixNote != null)
     Text(c.matrixNote!, key: const Key('p20-matrix-note')),
 ];
 
-
-List<Widget> phase21LoudnessConformWidgets(ProfessionalWorkbenchController c) => [
+List<Widget> phase21LoudnessConformWidgets(
+  ProfessionalWorkbenchController c,
+) => [
   const SizedBox(height: 8),
   const Text('Phase 21 · 节目响度合规', key: Key('p21-conform-title')),
   Wrap(
@@ -2913,7 +2898,7 @@ List<Widget> phase21BrollInsertWidgets(ProfessionalWorkbenchController c) => [
       [
         for (final insert in c.brollPlan!.inserts)
           '${insert.insertId} ${insert.clipId} '
-          '${insert.videoStartMs}-${insert.videoEndMs}',
+              '${insert.videoStartMs}-${insert.videoEndMs}',
       ].join(' · '),
       key: const Key('p21-broll-inserts'),
     ),
@@ -2929,8 +2914,7 @@ List<Widget> phase21BrollInsertWidgets(ProfessionalWorkbenchController c) => [
       c.brollPlan!.ffmpegOverlay.filterComplex,
       key: const Key('p21-broll-graph'),
     ),
-  if (c.brollNote != null)
-    Text(c.brollNote!, key: const Key('p21-broll-note')),
+  if (c.brollNote != null) Text(c.brollNote!, key: const Key('p21-broll-note')),
 ];
 
 List<Widget> phase21ClientReviewWidgets(ProfessionalWorkbenchController c) => [
@@ -2994,10 +2978,7 @@ List<Widget> phase21LookMatchWidgets(ProfessionalWorkbenchController c) => [
       key: const Key('p21-look-summary'),
     ),
   if (c.lookMatchPlan != null)
-    Text(
-      c.lookMatchPlan!.toMarkdown(),
-      key: const Key('p21-look-markdown'),
-    ),
+    Text(c.lookMatchPlan!.toMarkdown(), key: const Key('p21-look-markdown')),
   if (c.lookMatchNote != null)
     Text(c.lookMatchNote!, key: const Key('p21-look-note')),
 ];
@@ -3050,10 +3031,7 @@ List<Widget> phase22RoomToneWidgets(ProfessionalWorkbenchController c) => [
       key: const Key('p22-room-fill'),
     ),
   if (c.roomTonePlan != null)
-    Text(
-      c.roomTonePlan!.filterGraph,
-      key: const Key('p22-room-graph'),
-    ),
+    Text(c.roomTonePlan!.filterGraph, key: const Key('p22-room-graph')),
   if (c.roomToneNote != null)
     Text(c.roomToneNote!, key: const Key('p22-room-note')),
 ];
@@ -3089,10 +3067,7 @@ List<Widget> phase22FillerCutWidgets(ProfessionalWorkbenchController c) => [
     child: const Text('规划填充词切除'),
   ),
   if (c.fillerCutMissingCode != null)
-    Text(
-      c.fillerCutMissingCode!,
-      key: const Key('p22-filler-missing'),
-    ),
+    Text(c.fillerCutMissingCode!, key: const Key('p22-filler-missing')),
   if (c.fillerCutPlan != null)
     Text(
       [
@@ -3165,10 +3140,7 @@ List<Widget> phase22CaptionBurninWidgets(ProfessionalWorkbenchController c) => [
       key: const Key('p22-caption-hash'),
     ),
   if (c.captionBurninPlan != null)
-    Text(
-      c.captionBurninPlan!.ass,
-      key: const Key('p22-caption-ass'),
-    ),
+    Text(c.captionBurninPlan!.ass, key: const Key('p22-caption-ass')),
   if (c.captionBurninNote != null)
     Text(c.captionBurninNote!, key: const Key('p22-caption-note')),
 ];
@@ -3260,10 +3232,7 @@ List<Widget> phase23DubConformWidgets(ProfessionalWorkbenchController c) => [
     child: const Text('规划配音时值对齐'),
   ),
   if (c.dubConformMissingCode != null)
-    Text(
-      c.dubConformMissingCode!,
-      key: const Key('p23-dub-missing'),
-    ),
+    Text(c.dubConformMissingCode!, key: const Key('p23-dub-missing')),
   if (c.dubConformPlan != null)
     Text(
       '速率 ${c.dubConformPlan!.requiredRate}→${c.dubConformPlan!.appliedRate} · '
@@ -3273,15 +3242,11 @@ List<Widget> phase23DubConformWidgets(ProfessionalWorkbenchController c) => [
       key: const Key('p23-dub-rate'),
     ),
   if (c.dubConformPlan != null)
-    Text(
-      c.dubConformPlan!.filterGraph,
-      key: const Key('p23-dub-filter'),
-    ),
+    Text(c.dubConformPlan!.filterGraph, key: const Key('p23-dub-filter')),
   if (c.dubConformPlan != null)
     Text(
-      [
-        for (final warning in c.dubConformPlan!.warnings) warning.code,
-      ].join(','),
+      [for (final warning in c.dubConformPlan!.warnings) warning.code]
+          .join(','),
       key: const Key('p23-dub-warnings'),
     ),
   if (c.dubConformNote != null)
@@ -3350,7 +3315,9 @@ List<Widget> phase23SpeakerEnergyWidgets(ProfessionalWorkbenchController c) => [
     Text(c.speakerEnergyNote!, key: const Key('p23-switch-note')),
 ];
 
-List<Widget> phase23ChapterSuggestWidgets(ProfessionalWorkbenchController c) => [
+List<Widget> phase23ChapterSuggestWidgets(
+  ProfessionalWorkbenchController c,
+) => [
   const SizedBox(height: 8),
   const Text('Phase 23 · 自动章节建议', key: Key('p23-chapter-title')),
   Wrap(
@@ -3387,10 +3354,7 @@ List<Widget> phase23ChapterSuggestWidgets(ProfessionalWorkbenchController c) => 
     child: const Text('规划章节建议'),
   ),
   if (c.chapterSuggestMissingCode != null)
-    Text(
-      c.chapterSuggestMissingCode!,
-      key: const Key('p23-chapter-missing'),
-    ),
+    Text(c.chapterSuggestMissingCode!, key: const Key('p23-chapter-missing')),
   if (c.chapterSuggestPlan != null)
     Text(
       [
@@ -3408,7 +3372,9 @@ List<Widget> phase23ChapterSuggestWidgets(ProfessionalWorkbenchController c) => 
     Text(c.chapterSuggestNote!, key: const Key('p23-chapter-note')),
 ];
 
-List<Widget> phase23DeliveryBumperWidgets(ProfessionalWorkbenchController c) => [
+List<Widget> phase23DeliveryBumperWidgets(
+  ProfessionalWorkbenchController c,
+) => [
   const SizedBox(height: 8),
   const Text('Phase 23 · 片头板/姓名条/片尾卡', key: Key('p23-bumper-title')),
   Wrap(
@@ -3462,128 +3428,128 @@ List<Widget> phase23DeliveryBumperWidgets(ProfessionalWorkbenchController c) => 
       key: const Key('p23-bumper-export'),
     ),
   if (c.deliveryBumperPlan != null)
-    Text(
-      c.deliveryBumperPlan!.assDocument,
-      key: const Key('p23-bumper-ass'),
-    ),
+    Text(c.deliveryBumperPlan!.assDocument, key: const Key('p23-bumper-ass')),
   if (c.deliveryBumperNote != null)
     Text(c.deliveryBumperNote!, key: const Key('p23-bumper-note')),
 ];
 
-List<Widget> phase24EditJoinSmoothWidgets(ProfessionalWorkbenchController c) => [
-  const SizedBox(height: 8),
-  const Text('Phase 24 · 编辑切点音频交叉淡化', key: Key('p24-join-title')),
-  Wrap(
-    children: [
-      _p6SelectChip(
-        key: const Key('p24-join-preset-jump_cut_soft'),
-        label: '软跳切',
-        selected: c.editJoinSmoothPresetId == 'jump_cut_soft',
-        onTap: () => c.setEditJoinSmoothPreset('jump_cut_soft'),
+List<Widget> phase24EditJoinSmoothWidgets(ProfessionalWorkbenchController c) =>
+    [
+      const SizedBox(height: 8),
+      const Text('Phase 24 · 编辑切点音频交叉淡化', key: Key('p24-join-title')),
+      Wrap(
+        children: [
+          _p6SelectChip(
+            key: const Key('p24-join-preset-jump_cut_soft'),
+            label: '软跳切',
+            selected: c.editJoinSmoothPresetId == 'jump_cut_soft',
+            onTap: () => c.setEditJoinSmoothPreset('jump_cut_soft'),
+          ),
+          _p6SelectChip(
+            key: const Key('p24-join-preset-interview_gap'),
+            label: '访谈间隙',
+            selected: c.editJoinSmoothPresetId == 'interview_gap',
+            onTap: () => c.setEditJoinSmoothPreset('interview_gap'),
+          ),
+          _p6SelectChip(
+            key: const Key('p24-join-preset-music_edit'),
+            label: '音乐剪辑',
+            selected: c.editJoinSmoothPresetId == 'music_edit',
+            onTap: () => c.setEditJoinSmoothPreset('music_edit'),
+          ),
+          _p6SelectChip(
+            key: const Key('p24-join-preset-hard_cut_report'),
+            label: '硬切报告',
+            selected: c.editJoinSmoothPresetId == 'hard_cut_report',
+            onTap: () => c.setEditJoinSmoothPreset('hard_cut_report'),
+          ),
+        ],
       ),
-      _p6SelectChip(
-        key: const Key('p24-join-preset-interview_gap'),
-        label: '访谈间隙',
-        selected: c.editJoinSmoothPresetId == 'interview_gap',
-        onTap: () => c.setEditJoinSmoothPreset('interview_gap'),
+      TextButton(
+        key: const Key('p24-join-plan'),
+        onPressed: c.planEditJoinSmooth,
+        child: const Text('规划切点交叉淡化'),
       ),
-      _p6SelectChip(
-        key: const Key('p24-join-preset-music_edit'),
-        label: '音乐剪辑',
-        selected: c.editJoinSmoothPresetId == 'music_edit',
-        onTap: () => c.setEditJoinSmoothPreset('music_edit'),
-      ),
-      _p6SelectChip(
-        key: const Key('p24-join-preset-hard_cut_report'),
-        label: '硬切报告',
-        selected: c.editJoinSmoothPresetId == 'hard_cut_report',
-        onTap: () => c.setEditJoinSmoothPreset('hard_cut_report'),
-      ),
-    ],
-  ),
-  TextButton(
-    key: const Key('p24-join-plan'),
-    onPressed: c.planEditJoinSmooth,
-    child: const Text('规划切点交叉淡化'),
-  ),
-  if (c.editJoinSmoothPlan != null)
-    Text(
-      'fade ${c.editJoinSmoothPlan!.totalAppliedCrossfadeSec}s · '
-      'out ${c.editJoinSmoothPlan!.expectedOutputDurationSec}s · '
-      'smooth ${c.editJoinSmoothPlan!.canSmooth} · '
-      'hard ${c.editJoinSmoothPlan!.isHardCutReport}',
-      key: const Key('p24-join-timing'),
-    ),
-  if (c.editJoinSmoothPlan != null)
-    Text(
-      c.editJoinSmoothPlan!.filter.filterGraph,
-      key: const Key('p24-join-filter'),
-    ),
-  if (c.editJoinSmoothPlan != null)
-    Text(
-      [
-        for (final warning in c.editJoinSmoothPlan!.warnings) warning.code,
-      ].join(','),
-      key: const Key('p24-join-warnings'),
-    ),
-  if (c.editJoinSmoothNote != null)
-    Text(c.editJoinSmoothNote!, key: const Key('p24-join-note')),
-];
+      if (c.editJoinSmoothPlan != null)
+        Text(
+          'fade ${c.editJoinSmoothPlan!.totalAppliedCrossfadeSec}s · '
+          'out ${c.editJoinSmoothPlan!.expectedOutputDurationSec}s · '
+          'smooth ${c.editJoinSmoothPlan!.canSmooth} · '
+          'hard ${c.editJoinSmoothPlan!.isHardCutReport}',
+          key: const Key('p24-join-timing'),
+        ),
+      if (c.editJoinSmoothPlan != null)
+        Text(
+          c.editJoinSmoothPlan!.filter.filterGraph,
+          key: const Key('p24-join-filter'),
+        ),
+      if (c.editJoinSmoothPlan != null)
+        Text(
+          [for (final warning in c.editJoinSmoothPlan!.warnings) warning.code]
+              .join(','),
+          key: const Key('p24-join-warnings'),
+        ),
+      if (c.editJoinSmoothNote != null)
+        Text(c.editJoinSmoothNote!, key: const Key('p24-join-note')),
+    ];
 
-List<Widget> phase24EditTransitionWidgets(ProfessionalWorkbenchController c) => [
-  const SizedBox(height: 8),
-  const Text('Phase 24 · 编辑向转场包', key: Key('p24-xfade-title')),
-  Wrap(
-    children: [
-      _p6SelectChip(
-        key: const Key('p24-xfade-preset-youtube_dissolve'),
-        label: 'YouTube 叠化',
-        selected: c.editTransitionPresetId == 'youtube_dissolve',
-        onTap: () => c.setEditTransitionPreset('youtube_dissolve'),
+List<Widget> phase24EditTransitionWidgets(ProfessionalWorkbenchController c) =>
+    [
+      const SizedBox(height: 8),
+      const Text('Phase 24 · 编辑向转场包', key: Key('p24-xfade-title')),
+      Wrap(
+        children: [
+          _p6SelectChip(
+            key: const Key('p24-xfade-preset-youtube_dissolve'),
+            label: 'YouTube 叠化',
+            selected: c.editTransitionPresetId == 'youtube_dissolve',
+            onTap: () => c.setEditTransitionPreset('youtube_dissolve'),
+          ),
+          _p6SelectChip(
+            key: const Key('p24-xfade-preset-film_dip_black'),
+            label: '黑场淡入淡出',
+            selected: c.editTransitionPresetId == 'film_dip_black',
+            onTap: () => c.setEditTransitionPreset('film_dip_black'),
+          ),
+          _p6SelectChip(
+            key: const Key('p24-xfade-preset-social_whip_cut'),
+            label: '社交极短滑动',
+            selected: c.editTransitionPresetId == 'social_whip_cut',
+            onTap: () => c.setEditTransitionPreset('social_whip_cut'),
+          ),
+          _p6SelectChip(
+            key: const Key('p24-xfade-preset-podcast_soft_fade'),
+            label: '播客柔和淡化',
+            selected: c.editTransitionPresetId == 'podcast_soft_fade',
+            onTap: () => c.setEditTransitionPreset('podcast_soft_fade'),
+          ),
+        ],
       ),
-      _p6SelectChip(
-        key: const Key('p24-xfade-preset-film_dip_black'),
-        label: '黑场淡入淡出',
-        selected: c.editTransitionPresetId == 'film_dip_black',
-        onTap: () => c.setEditTransitionPreset('film_dip_black'),
+      TextButton(
+        key: const Key('p24-xfade-plan'),
+        onPressed: c.planEditTransition,
+        child: const Text('规划编辑转场'),
       ),
-      _p6SelectChip(
-        key: const Key('p24-xfade-preset-social_whip_cut'),
-        label: '社交极短滑动',
-        selected: c.editTransitionPresetId == 'social_whip_cut',
-        onTap: () => c.setEditTransitionPreset('social_whip_cut'),
-      ),
-      _p6SelectChip(
-        key: const Key('p24-xfade-preset-podcast_soft_fade'),
-        label: '播客柔和淡化',
-        selected: c.editTransitionPresetId == 'podcast_soft_fade',
-        onTap: () => c.setEditTransitionPreset('podcast_soft_fade'),
-      ),
-    ],
-  ),
-  TextButton(
-    key: const Key('p24-xfade-plan'),
-    onPressed: c.planEditTransition,
-    child: const Text('规划编辑转场'),
-  ),
-  if (c.editTransitionPlan != null)
-    Text(
-      'xfade ${c.editTransitionPlan!.request.preset.transition.id} · '
-      'applied ${c.editTransitionPlan!.appliedDurationSeconds}s · '
-      'out ${c.editTransitionPlan!.outputDurationSeconds}s · '
-      'export ${c.editTransitionPlan!.exportPixelFormat}',
-      key: const Key('p24-xfade-timing'),
-    ),
-  if (c.editTransitionPlan != null)
-    Text(
-      c.editTransitionPlan!.exportFilterGraph,
-      key: const Key('p24-xfade-export'),
-    ),
-  if (c.editTransitionNote != null)
-    Text(c.editTransitionNote!, key: const Key('p24-xfade-note')),
-];
+      if (c.editTransitionPlan != null)
+        Text(
+          'xfade ${c.editTransitionPlan!.request.preset.transition.id} · '
+          'applied ${c.editTransitionPlan!.appliedDurationSeconds}s · '
+          'out ${c.editTransitionPlan!.outputDurationSeconds}s · '
+          'export ${c.editTransitionPlan!.exportPixelFormat}',
+          key: const Key('p24-xfade-timing'),
+        ),
+      if (c.editTransitionPlan != null)
+        Text(
+          c.editTransitionPlan!.exportFilterGraph,
+          key: const Key('p24-xfade-export'),
+        ),
+      if (c.editTransitionNote != null)
+        Text(c.editTransitionNote!, key: const Key('p24-xfade-note')),
+    ];
 
-List<Widget> phase24SplitEditHandleWidgets(ProfessionalWorkbenchController c) => [
+List<Widget> phase24SplitEditHandleWidgets(
+  ProfessionalWorkbenchController c,
+) => [
   const SizedBox(height: 8),
   const Text('Phase 24 · 对白驱动 J/L 切句柄', key: Key('p24-handle-title')),
   Wrap(
@@ -3629,10 +3595,7 @@ List<Widget> phase24SplitEditHandleWidgets(ProfessionalWorkbenchController c) =>
     ],
   ),
   if (c.splitEditHandleMissingCode != null)
-    Text(
-      c.splitEditHandleMissingCode!,
-      key: const Key('p24-handle-missing'),
-    ),
+    Text(c.splitEditHandleMissingCode!, key: const Key('p24-handle-missing')),
   if (c.splitEditHandlePlan != null)
     Text(
       [
@@ -3650,7 +3613,9 @@ List<Widget> phase24SplitEditHandleWidgets(ProfessionalWorkbenchController c) =>
     Text(c.splitEditHandleNote!, key: const Key('p24-handle-note')),
 ];
 
-List<Widget> phase24BroadcastLegalizeWidgets(ProfessionalWorkbenchController c) => [
+List<Widget> phase24BroadcastLegalizeWidgets(
+  ProfessionalWorkbenchController c,
+) => [
   const SizedBox(height: 8),
   const Text('Phase 24 · 播出合法范围合法化', key: Key('p24-legalize-title')),
   Wrap(
@@ -3708,9 +3673,7 @@ List<Widget> phase24BroadcastLegalizeWidgets(ProfessionalWorkbenchController c) 
     ),
   if (c.broadcastLegalizePlan != null)
     Text(
-      [
-        for (final d in c.broadcastLegalizePlan!.diagnostics) d.code,
-      ].join(','),
+      [for (final d in c.broadcastLegalizePlan!.diagnostics) d.code].join(','),
       key: const Key('p24-legalize-diagnostics'),
     ),
   if (c.broadcastLegalizeNote != null)
@@ -3760,10 +3723,7 @@ List<Widget> phase25SocialFitWidgets(ProfessionalWorkbenchController c) => [
       key: const Key('p25-fit-size'),
     ),
   if (c.socialFitPlan != null)
-    Text(
-      c.socialFitPlan!.exportFilterGraph,
-      key: const Key('p25-fit-export'),
-    ),
+    Text(c.socialFitPlan!.exportFilterGraph, key: const Key('p25-fit-export')),
   if (c.socialFitNote != null)
     Text(c.socialFitNote!, key: const Key('p25-fit-note')),
 ];
@@ -3814,15 +3774,9 @@ List<Widget> phase25PrivacyBlurWidgets(ProfessionalWorkbenchController c) => [
     ],
   ),
   if (c.privacyBlurMissingCode != null)
-    Text(
-      c.privacyBlurMissingCode!,
-      key: const Key('p25-privacy-missing'),
-    ),
+    Text(c.privacyBlurMissingCode!, key: const Key('p25-privacy-missing')),
   if (c.privacyBlurPlan != null)
-    Text(
-      c.privacyBlurPlan!.filterGraph,
-      key: const Key('p25-privacy-filter'),
-    ),
+    Text(c.privacyBlurPlan!.filterGraph, key: const Key('p25-privacy-filter')),
   if (c.privacyBlurNote != null)
     Text(c.privacyBlurNote!, key: const Key('p25-privacy-note')),
 ];
@@ -3872,15 +3826,9 @@ List<Widget> phase25DeflickerWidgets(ProfessionalWorkbenchController c) => [
       key: const Key('p25-deflicker-metrics'),
     ),
   if (c.deflickerPlan != null)
-    Text(
-      c.deflickerPlan!.filterGraph,
-      key: const Key('p25-deflicker-filter'),
-    ),
+    Text(c.deflickerPlan!.filterGraph, key: const Key('p25-deflicker-filter')),
   if (c.deflickerPlan != null)
-    Text(
-      c.deflickerPlan!.canonicalHash,
-      key: const Key('p25-deflicker-hash'),
-    ),
+    Text(c.deflickerPlan!.canonicalHash, key: const Key('p25-deflicker-hash')),
   if (c.deflickerNote != null)
     Text(c.deflickerNote!, key: const Key('p25-deflicker-note')),
 ];
@@ -3929,10 +3877,7 @@ List<Widget> phase25DeclickWidgets(ProfessionalWorkbenchController c) => [
       key: const Key('p25-declick-timing'),
     ),
   if (c.declickPlan != null)
-    Text(
-      c.declickPlan!.filterGraph,
-      key: const Key('p25-declick-filter'),
-    ),
+    Text(c.declickPlan!.filterGraph, key: const Key('p25-declick-filter')),
   if (c.declickPlan != null)
     Text(
       [for (final w in c.declickPlan!.warnings) w.code].join(','),
@@ -3987,10 +3932,7 @@ List<Widget> phase26DeinterlaceWidgets(ProfessionalWorkbenchController c) => [
       key: const Key('p26-deint-metrics'),
     ),
   if (c.deinterlacePlan != null)
-    Text(
-      c.deinterlacePlan!.coreFilter,
-      key: const Key('p26-deint-core'),
-    ),
+    Text(c.deinterlacePlan!.coreFilter, key: const Key('p26-deint-core')),
   if (c.deinterlaceNote != null)
     Text(c.deinterlaceNote!, key: const Key('p26-deint-note')),
 ];
@@ -4041,10 +3983,7 @@ List<Widget> phase26LetterboxCropWidgets(ProfessionalWorkbenchController c) => [
     ],
   ),
   if (c.letterboxCropMissingCode != null)
-    Text(
-      c.letterboxCropMissingCode!,
-      key: const Key('p26-crop-missing'),
-    ),
+    Text(c.letterboxCropMissingCode!, key: const Key('p26-crop-missing')),
   if (c.letterboxCropPlan?.appliedCrop != null)
     Text(
       'out ${c.letterboxCropPlan!.appliedCrop!.width}x'
@@ -4052,10 +3991,7 @@ List<Widget> phase26LetterboxCropWidgets(ProfessionalWorkbenchController c) => [
       key: const Key('p26-crop-size'),
     ),
   if (c.letterboxCropPlan != null)
-    Text(
-      c.letterboxCropPlan!.filterGraph,
-      key: const Key('p26-crop-filter'),
-    ),
+    Text(c.letterboxCropPlan!.filterGraph, key: const Key('p26-crop-filter')),
   if (c.letterboxCropNote != null)
     Text(c.letterboxCropNote!, key: const Key('p26-crop-note')),
 ];
@@ -4105,15 +4041,9 @@ List<Widget> phase26DenoiseWidgets(ProfessionalWorkbenchController c) => [
       key: const Key('p26-denoise-metrics'),
     ),
   if (c.denoisePlan != null)
-    Text(
-      c.denoisePlan!.filterGraph,
-      key: const Key('p26-denoise-filter'),
-    ),
+    Text(c.denoisePlan!.filterGraph, key: const Key('p26-denoise-filter')),
   if (c.denoisePlan != null)
-    Text(
-      c.denoisePlan!.canonicalHash,
-      key: const Key('p26-denoise-hash'),
-    ),
+    Text(c.denoisePlan!.canonicalHash, key: const Key('p26-denoise-hash')),
   if (c.denoiseNote != null)
     Text(c.denoiseNote!, key: const Key('p26-denoise-note')),
 ];
@@ -4162,10 +4092,7 @@ List<Widget> phase26AdeclipWidgets(ProfessionalWorkbenchController c) => [
       key: const Key('p26-adeclip-timing'),
     ),
   if (c.adeclipPlan != null)
-    Text(
-      c.adeclipPlan!.filterGraph,
-      key: const Key('p26-adeclip-filter'),
-    ),
+    Text(c.adeclipPlan!.filterGraph, key: const Key('p26-adeclip-filter')),
   if (c.adeclipPlan != null)
     Text(
       [for (final w in c.adeclipPlan!.warnings) w.code].join(','),
@@ -4174,7 +4101,6 @@ List<Widget> phase26AdeclipWidgets(ProfessionalWorkbenchController c) => [
   if (c.adeclipNote != null)
     Text(c.adeclipNote!, key: const Key('p26-adeclip-note')),
 ];
-
 
 List<Widget> phase27BookendFadeWidgets(ProfessionalWorkbenchController c) => [
   const SizedBox(height: 8),
@@ -4221,15 +4147,14 @@ List<Widget> phase27BookendFadeWidgets(ProfessionalWorkbenchController c) => [
       key: const Key('p27-fade-metrics'),
     ),
   if (c.bookendFadePlan != null)
-    Text(
-      c.bookendFadePlan!.coreFilter,
-      key: const Key('p27-fade-core'),
-    ),
+    Text(c.bookendFadePlan!.coreFilter, key: const Key('p27-fade-core')),
   if (c.bookendFadeNote != null)
     Text(c.bookendFadeNote!, key: const Key('p27-fade-note')),
 ];
 
-List<Widget> phase27DeliveryWatermarkWidgets(ProfessionalWorkbenchController c) => [
+List<Widget> phase27DeliveryWatermarkWidgets(
+  ProfessionalWorkbenchController c,
+) => [
   const SizedBox(height: 8),
   const Text('Phase 27 · 持久水印', key: Key('p27-wm-title')),
   Wrap(
@@ -4275,15 +4200,9 @@ List<Widget> phase27DeliveryWatermarkWidgets(ProfessionalWorkbenchController c) 
     ],
   ),
   if (c.deliveryWatermarkMissingCode != null)
-    Text(
-      c.deliveryWatermarkMissingCode!,
-      key: const Key('p27-wm-missing'),
-    ),
+    Text(c.deliveryWatermarkMissingCode!, key: const Key('p27-wm-missing')),
   if (c.deliveryWatermarkPlan != null)
-    Text(
-      c.deliveryWatermarkPlan!.filterGraph,
-      key: const Key('p27-wm-filter'),
-    ),
+    Text(c.deliveryWatermarkPlan!.filterGraph, key: const Key('p27-wm-filter')),
   if (c.deliveryWatermarkNote != null)
     Text(c.deliveryWatermarkNote!, key: const Key('p27-wm-note')),
 ];
@@ -4333,15 +4252,9 @@ List<Widget> phase27WhiteBalanceWidgets(ProfessionalWorkbenchController c) => [
       key: const Key('p27-wb-metrics'),
     ),
   if (c.whiteBalancePlan != null)
-    Text(
-      c.whiteBalancePlan!.filterGraph,
-      key: const Key('p27-wb-filter'),
-    ),
+    Text(c.whiteBalancePlan!.filterGraph, key: const Key('p27-wb-filter')),
   if (c.whiteBalancePlan != null)
-    Text(
-      c.whiteBalancePlan!.canonicalHash,
-      key: const Key('p27-wb-hash'),
-    ),
+    Text(c.whiteBalancePlan!.canonicalHash, key: const Key('p27-wb-hash')),
   if (c.whiteBalanceNote != null)
     Text(c.whiteBalanceNote!, key: const Key('p27-wb-note')),
 ];
@@ -4390,10 +4303,7 @@ List<Widget> phase27BookendAfadeWidgets(ProfessionalWorkbenchController c) => [
       key: const Key('p27-afade-timing'),
     ),
   if (c.bookendAfadePlan != null)
-    Text(
-      c.bookendAfadePlan!.filterGraph,
-      key: const Key('p27-afade-filter'),
-    ),
+    Text(c.bookendAfadePlan!.filterGraph, key: const Key('p27-afade-filter')),
   if (c.bookendAfadePlan != null)
     Text(
       [for (final w in c.bookendAfadePlan!.warnings) w.code].join(','),
@@ -4449,15 +4359,14 @@ List<Widget> phase28FreezeHoldWidgets(ProfessionalWorkbenchController c) => [
       key: const Key('p28-hold-metrics'),
     ),
   if (c.freezeHoldPlan != null)
-    Text(
-      c.freezeHoldPlan!.coreFilter,
-      key: const Key('p28-hold-core'),
-    ),
+    Text(c.freezeHoldPlan!.coreFilter, key: const Key('p28-hold-core')),
   if (c.freezeHoldNote != null)
     Text(c.freezeHoldNote!, key: const Key('p28-hold-note')),
 ];
 
-List<Widget> phase28DeliveryOrientationWidgets(ProfessionalWorkbenchController c) => [
+List<Widget> phase28DeliveryOrientationWidgets(
+  ProfessionalWorkbenchController c,
+) => [
   const SizedBox(height: 8),
   const Text('Phase 28 · 交付取向校正', key: Key('p28-orient-title')),
   Wrap(
@@ -4477,11 +4386,10 @@ List<Widget> phase28DeliveryOrientationWidgets(ProfessionalWorkbenchController c
       _p6SelectChip(
         key: const Key('p28-orient-preset-rotate_180_via_clock_flip_pair'),
         label: '180° 链式',
-        selected: c.deliveryOrientationPresetId ==
-            'rotate_180_via_clock_flip_pair',
-        onTap: () => c.setDeliveryOrientationPreset(
-          'rotate_180_via_clock_flip_pair',
-        ),
+        selected:
+            c.deliveryOrientationPresetId == 'rotate_180_via_clock_flip_pair',
+        onTap: () =>
+            c.setDeliveryOrientationPreset('rotate_180_via_clock_flip_pair'),
       ),
       _p6SelectChip(
         key: const Key('p28-orient-preset-report_only'),
@@ -4564,15 +4472,9 @@ List<Widget> phase28SharpenWidgets(ProfessionalWorkbenchController c) => [
       key: const Key('p28-sharpen-metrics'),
     ),
   if (c.sharpenPlan != null)
-    Text(
-      c.sharpenPlan!.filterGraph,
-      key: const Key('p28-sharpen-filter'),
-    ),
+    Text(c.sharpenPlan!.filterGraph, key: const Key('p28-sharpen-filter')),
   if (c.sharpenPlan != null)
-    Text(
-      c.sharpenPlan!.canonicalHash,
-      key: const Key('p28-sharpen-hash'),
-    ),
+    Text(c.sharpenPlan!.canonicalHash, key: const Key('p28-sharpen-hash')),
   if (c.sharpenNote != null)
     Text(c.sharpenNote!, key: const Key('p28-sharpen-note')),
 ];
@@ -4621,10 +4523,7 @@ List<Widget> phase28AvDelayWidgets(ProfessionalWorkbenchController c) => [
       key: const Key('p28-avd-timing'),
     ),
   if (c.avDelayPlan != null)
-    Text(
-      c.avDelayPlan!.filterGraph,
-      key: const Key('p28-avd-filter'),
-    ),
+    Text(c.avDelayPlan!.filterGraph, key: const Key('p28-avd-filter')),
   if (c.avDelayPlan != null)
     Text(
       [for (final w in c.avDelayPlan!.warnings) w.code].join(','),
@@ -4633,3 +4532,218 @@ List<Widget> phase28AvDelayWidgets(ProfessionalWorkbenchController c) => [
   if (c.avDelayNote != null)
     Text(c.avDelayNote!, key: const Key('p28-avd-note')),
 ];
+
+List<Widget> phase29DeskewRotateWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 29 · 水平微调', key: Key('p29-deskew-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p29-deskew-preset-deskew_ccw_1deg'),
+        label: '逆时针 1°',
+        selected: c.deskewRotatePresetId == 'deskew_ccw_1deg',
+        onTap: () => c.setDeskewRotatePreset('deskew_ccw_1deg'),
+      ),
+      _p6SelectChip(
+        key: const Key('p29-deskew-preset-deskew_cw_1deg'),
+        label: '顺时针 1°',
+        selected: c.deskewRotatePresetId == 'deskew_cw_1deg',
+        onTap: () => c.setDeskewRotatePreset('deskew_cw_1deg'),
+      ),
+      _p6SelectChip(
+        key: const Key('p29-deskew-preset-deskew_ccw_2deg'),
+        label: '逆时针 2°',
+        selected: c.deskewRotatePresetId == 'deskew_ccw_2deg',
+        onTap: () => c.setDeskewRotatePreset('deskew_ccw_2deg'),
+      ),
+      _p6SelectChip(
+        key: const Key('p29-deskew-preset-report_only'),
+        label: '仅报告',
+        selected: c.deskewRotatePresetId == 'report_only',
+        onTap: () => c.setDeskewRotatePreset('report_only'),
+      ),
+    ],
+  ),
+  TextButton(
+    key: const Key('p29-deskew-plan'),
+    onPressed: c.planDeskewRotate,
+    child: const Text('规划水平微调'),
+  ),
+  if (c.deskewRotatePlan != null)
+    Text(
+      'applied ${c.deskewRotatePlan!.appliedFilter} · '
+      'report ${c.deskewRotatePlan!.reportOnly} · '
+      'unchanged ${c.deskewRotatePlan!.pixelsUnchanged} · '
+      'ok ${c.deskewRotatePlan!.ok} · '
+      'angle ${c.deskewRotatePlan!.appliedAngleDegrees}deg',
+      key: const Key('p29-deskew-metrics'),
+    ),
+  if (c.deskewRotatePlan != null)
+    Text(c.deskewRotatePlan!.coreFilter, key: const Key('p29-deskew-core')),
+  if (c.deskewRotateNote != null)
+    Text(c.deskewRotateNote!, key: const Key('p29-deskew-note')),
+];
+
+List<Widget> phase29DeliveryFlipWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 29 · 交付镜像翻转', key: Key('p29-flip-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p29-flip-preset-mirror_horizontal'),
+        label: '水平镜像',
+        selected: c.deliveryFlipPresetId == 'mirror_horizontal',
+        onTap: () => c.setDeliveryFlipPreset('mirror_horizontal'),
+      ),
+      _p6SelectChip(
+        key: const Key('p29-flip-preset-mirror_vertical'),
+        label: '垂直镜像',
+        selected: c.deliveryFlipPresetId == 'mirror_vertical',
+        onTap: () => c.setDeliveryFlipPreset('mirror_vertical'),
+      ),
+      _p6SelectChip(
+        key: const Key('p29-flip-preset-mirror_both'),
+        label: '水平+垂直',
+        selected: c.deliveryFlipPresetId == 'mirror_both',
+        onTap: () => c.setDeliveryFlipPreset('mirror_both'),
+      ),
+      _p6SelectChip(
+        key: const Key('p29-flip-preset-report_only'),
+        label: '仅报告',
+        selected: c.deliveryFlipPresetId == 'report_only',
+        onTap: () => c.setDeliveryFlipPreset('report_only'),
+      ),
+    ],
+  ),
+  Wrap(
+    children: [
+      TextButton(
+        key: const Key('p29-flip-plan'),
+        onPressed: () => c.planDeliveryFlip(),
+        child: const Text('规划镜像翻转'),
+      ),
+      TextButton(
+        key: const Key('p29-flip-plan-empty'),
+        onPressed: c.planDeliveryFlipEmpty,
+        child: const Text('规划（空规格）'),
+      ),
+    ],
+  ),
+  if (c.deliveryFlipMissingCode != null)
+    Text(c.deliveryFlipMissingCode!, key: const Key('p29-flip-missing')),
+  if (c.deliveryFlipPlan != null)
+    Text(c.deliveryFlipPlan!.filterGraph, key: const Key('p29-flip-filter')),
+  if (c.deliveryFlipNote != null)
+    Text(c.deliveryFlipNote!, key: const Key('p29-flip-note')),
+];
+
+List<Widget> phase29DebandWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 29 · 画面去带', key: Key('p29-deband-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p29-deband-preset-subtle_deband'),
+        label: '轻度去带',
+        selected: c.debandPresetId == 'subtle_deband',
+        onTap: () => c.setDebandPreset('subtle_deband'),
+      ),
+      _p6SelectChip(
+        key: const Key('p29-deband-preset-medium_deband'),
+        label: '中度去带',
+        selected: c.debandPresetId == 'medium_deband',
+        onTap: () => c.setDebandPreset('medium_deband'),
+      ),
+      _p6SelectChip(
+        key: const Key('p29-deband-preset-strong_deband'),
+        label: '较强去带',
+        selected: c.debandPresetId == 'strong_deband',
+        onTap: () => c.setDebandPreset('strong_deband'),
+      ),
+      _p6SelectChip(
+        key: const Key('p29-deband-preset-report_only'),
+        label: '仅报告',
+        selected: c.debandPresetId == 'report_only',
+        onTap: () => c.setDebandPreset('report_only'),
+      ),
+    ],
+  ),
+  TextButton(
+    key: const Key('p29-deband-plan'),
+    onPressed: c.planDeband,
+    child: const Text('规划去带'),
+  ),
+  if (c.debandPlan != null)
+    Text(
+      '1thr ${c.debandPlan!.planeThr1} · '
+      'range ${c.debandPlan!.range} · '
+      'applied ${c.debandPlan!.appliedFilter} · '
+      'report ${c.debandPlan!.reportOnly} · '
+      'unchanged ${c.debandPlan!.pixelsUnchanged}',
+      key: const Key('p29-deband-metrics'),
+    ),
+  if (c.debandPlan != null)
+    Text(c.debandPlan!.filterGraph, key: const Key('p29-deband-filter')),
+  if (c.debandPlan != null)
+    Text(c.debandPlan!.canonicalHash, key: const Key('p29-deband-hash')),
+  if (c.debandNote != null)
+    Text(c.debandNote!, key: const Key('p29-deband-note')),
+];
+
+List<Widget> phase29RumbleHighpassWidgets(ProfessionalWorkbenchController c) =>
+    [
+      const SizedBox(height: 8),
+      const Text('Phase 29 · 隆隆高通', key: Key('p29-rumble-title')),
+      Wrap(
+        children: [
+          _p6SelectChip(
+            key: const Key('p29-rumble-preset-rumble_cut_40'),
+            label: '40 Hz',
+            selected: c.rumbleHighpassPresetId == 'rumble_cut_40',
+            onTap: () => c.setRumbleHighpassPreset('rumble_cut_40'),
+          ),
+          _p6SelectChip(
+            key: const Key('p29-rumble-preset-rumble_cut_80'),
+            label: '80 Hz',
+            selected: c.rumbleHighpassPresetId == 'rumble_cut_80',
+            onTap: () => c.setRumbleHighpassPreset('rumble_cut_80'),
+          ),
+          _p6SelectChip(
+            key: const Key('p29-rumble-preset-rumble_cut_120'),
+            label: '120 Hz',
+            selected: c.rumbleHighpassPresetId == 'rumble_cut_120',
+            onTap: () => c.setRumbleHighpassPreset('rumble_cut_120'),
+          ),
+          _p6SelectChip(
+            key: const Key('p29-rumble-preset-report_only'),
+            label: '仅报告',
+            selected: c.rumbleHighpassPresetId == 'report_only',
+            onTap: () => c.setRumbleHighpassPreset('report_only'),
+          ),
+        ],
+      ),
+      TextButton(
+        key: const Key('p29-rumble-plan'),
+        onPressed: c.planRumbleHighpass,
+        child: const Text('规划隆隆高通'),
+      ),
+      if (c.rumbleHighpassPlan != null)
+        Text(
+          'highpass ${c.rumbleHighpassPlan!.appliesHighpass} · '
+          'report ${c.rumbleHighpassPlan!.isReportOnly} · '
+          'out ${c.rumbleHighpassPlan!.expectedOutputDurationSec}s',
+          key: const Key('p29-rumble-timing'),
+        ),
+      if (c.rumbleHighpassPlan != null)
+        Text(
+          c.rumbleHighpassPlan!.filterGraph,
+          key: const Key('p29-rumble-filter'),
+        ),
+      if (c.rumbleHighpassPlan != null)
+        Text(
+          [for (final w in c.rumbleHighpassPlan!.warnings) w.code].join(','),
+          key: const Key('p29-rumble-warnings'),
+        ),
+      if (c.rumbleHighpassNote != null)
+        Text(c.rumbleHighpassNote!, key: const Key('p29-rumble-note')),
+    ];

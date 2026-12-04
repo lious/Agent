@@ -424,6 +424,19 @@ final class ProfessionalWorkbenchController {
   String avDelayPresetId = 'audio_lag_40ms';
   audio.AvDelayPlan? avDelayPlan;
   String? avDelayNote;
+  String deskewRotatePresetId = 'deskew_ccw_1deg';
+  motion.DeskewRotatePlan? deskewRotatePlan;
+  String? deskewRotateNote;
+  String deliveryFlipPresetId = 'mirror_horizontal';
+  exchange.DeliveryFlipPlan? deliveryFlipPlan;
+  String? deliveryFlipMissingCode;
+  String? deliveryFlipNote;
+  String debandPresetId = 'subtle_deband';
+  color.DebandPlan? debandPlan;
+  String? debandNote;
+  String rumbleHighpassPresetId = 'rumble_cut_40';
+  audio.RumbleHighpassPlan? rumbleHighpassPlan;
+  String? rumbleHighpassNote;
   void clearInputs() {
     pixels.clear();
     pcm.clear();
@@ -4380,8 +4393,7 @@ drm
       for (var i = 0; i < n && start + i < frames; i++) {
         final localT = i / sampleRateHz;
         final env = math.exp(-localT / 0.010);
-        mono[start + i] =
-            amp * env * math.sin(2 * math.pi * 80.0 * localT);
+        mono[start + i] = amp * env * math.sin(2 * math.pi * 80.0 * localT);
       }
       beat++;
       t += interval;
@@ -4399,10 +4411,7 @@ drm
     final detector = audio.AudioBeatEnergyDetector(
       config: audio.AudioBeatEnergyConfig(timeSignature: meter),
     );
-    beatTrack = detector.detect(
-      samples: samples,
-      sampleRateHz: 48000,
-    );
+    beatTrack = detector.detect(samples: samples, sampleRateHz: 48000);
     beatSnapHit = null;
     beatSnapMissed = null;
     _publishBeatNote('detect');
@@ -4477,7 +4486,13 @@ drm
       }
       return color.ScopeRgbBuffer.fromNormalizedRgb(width, height, rgb);
     }
-    return color.ScopeRgbBuffer.solid(width: 16, height: 8, r: 0.5, g: 0.5, b: 0.5);
+    return color.ScopeRgbBuffer.solid(
+      width: 16,
+      height: 8,
+      r: 0.5,
+      g: 0.5,
+      b: 0.5,
+    );
   }
 
   void previewLutAndScopes() {
@@ -4574,7 +4589,10 @@ drm
     auditBrandKit(deviant: brandUsageKind == 'deviant');
   }
 
-  doc.BrandUsageSnapshot _phase16BrandUsage(doc.BrandKitProfile profile, {required bool deviant}) {
+  doc.BrandUsageSnapshot _phase16BrandUsage(
+    doc.BrandKitProfile profile, {
+    required bool deviant,
+  }) {
     if (deviant) {
       return doc.BrandUsageSnapshot(
         usedColors: ['#FF1000', profile.palette.primary],
@@ -4655,7 +4673,6 @@ drm
     session.commitProfessional(d, message: '已运行品牌套件合规审计');
     status(brandKitNote!);
   }
-
 
   void setStemTemplate(String id) {
     stemTemplateId = audio.StemMixTemplate.fromId(id).id;
@@ -4801,15 +4818,7 @@ drm
     final report = batchReport!;
     batchNote =
         '已预览套用批量校正：hero=${report.heroShotId} · applied=${report.totalShots} · '
-        'meanEV=${[
-          if (report.corrections.isEmpty)
-            0.0
-          else
-            report.corrections
-                    .map((item) => item.exposureDeltaEv)
-                    .reduce((a, b) => a + b) /
-                report.corrections.length,
-        ].first.toStringAsFixed(2)} · '
+        'meanEV=${[if (report.corrections.isEmpty) 0.0 else report.corrections.map((item) => item.exposureDeltaEv).reduce((a, b) => a + b) / report.corrections.length].first.toStringAsFixed(2)} · '
         'convergence=${report.convergenceRatio.toStringAsFixed(3)}';
     final d = Map<String, dynamic>.from(data);
     d['batchColorSync'] = {
@@ -4994,6 +5003,7 @@ drm
     session.commitProfessional(d, message: '已规划素材重连与标签目录');
     status(relinkNote!);
   }
+
   void setJumpCutPreset(String id) {
     jumpCutPresetId = nle.SilenceJumpCutPreset.fromId(id).id;
     planSilenceJumpCut();
@@ -5054,9 +5064,7 @@ drm
       exchange.VideoSegmentProbe(startMs: 0, endMs: 200),
       exchange.VideoSegmentProbe(startMs: 3000, endMs: 4500),
     ],
-    freezeSegments: [
-      exchange.VideoSegmentProbe(startMs: 6000, endMs: 7800),
-    ],
+    freezeSegments: [exchange.VideoSegmentProbe(startMs: 6000, endMs: 7800)],
     avSyncSamples: [
       exchange.AvSyncDriftSample(timestampMs: 2000, offsetMs: 30),
     ],
@@ -5155,7 +5163,8 @@ drm
   }
 
   void setPublishPlatform(String id) {
-    publishPlatformId = doc.PlatformMetadataSpec.builtInById(id)?.platformId ??
+    publishPlatformId =
+        doc.PlatformMetadataSpec.builtInById(id)?.platformId ??
         publishPlatformId;
     if (publishPlatform != null || publishBundle != null) {
       buildPublishMetadata();
@@ -5260,30 +5269,21 @@ drm
       durationMs: 6000,
       rmsEnvelope: _phase19SyncEnvelope(pulseAtHop: 200),
       envelopeHopMs: 10,
-      startTimecode: audio.SmpteTimecode.parse(
-        '01:00:00:00',
-        frameRate: 30,
-      ),
+      startTimecode: audio.SmpteTimecode.parse('01:00:00:00', frameRate: 30),
     ),
     audio.MulticamCameraTrack(
       cameraId: 'cam_b',
       durationMs: 6000,
       rmsEnvelope: _phase19SyncEnvelope(pulseAtHop: 140),
       envelopeHopMs: 10,
-      startTimecode: audio.SmpteTimecode.parse(
-        '01:00:00:18',
-        frameRate: 30,
-      ),
+      startTimecode: audio.SmpteTimecode.parse('01:00:00:18', frameRate: 30),
     ),
     audio.MulticamCameraTrack(
       cameraId: 'cam_c',
       durationMs: 6000,
       rmsEnvelope: _phase19SyncEnvelope(pulseAtHop: 230),
       envelopeHopMs: 10,
-      startTimecode: audio.SmpteTimecode.parse(
-        '00:59:59:21',
-        frameRate: 30,
-      ),
+      startTimecode: audio.SmpteTimecode.parse('00:59:59:21', frameRate: 30),
     ),
   ];
 
@@ -5303,9 +5303,9 @@ drm
     final offsets = [
       for (final alignment in plan.alignments)
         '${alignment.cameraId}:'
-        '${alignment.relativeOffsetMs.toStringAsFixed(3)}ms/'
-        '${alignment.offsetFrames.toStringAsFixed(3)}f/'
-        'c${alignment.confidence.toStringAsFixed(4)}',
+            '${alignment.relativeOffsetMs.toStringAsFixed(3)}ms/'
+            '${alignment.offsetFrames.toStringAsFixed(3)}f/'
+            'c${alignment.confidence.toStringAsFixed(4)}',
     ].join(' · ');
     final overlap = plan.commonOverlap;
     syncNote =
@@ -5405,9 +5405,8 @@ drm
       sourceTotalDurationMs: 60000,
     );
     final plan = highlightPlan!;
-    final roles = [
-      for (final segment in plan.segments) segment.role.id,
-    ].join(',');
+    final roles = [for (final segment in plan.segments) segment.role.id]
+        .join(',');
     highlightNote =
         '高光剪辑：preset=${config.id} · ${config.nameZh} · '
         'pin=${config.pinGoldenHookFirst} · '
@@ -5557,7 +5556,8 @@ drm
   ];
 
   void planProxyCache() {
-    final policy = doc.ProxyTranscodePolicy.builtInById(proxyPolicyId) ??
+    final policy =
+        doc.ProxyTranscodePolicy.builtInById(proxyPolicyId) ??
         doc.ProxyTranscodePolicy.halfResH264Fast;
     proxyPolicyId = policy.id;
     proxyPlan = const doc.ProxyTranscodePlanner().plan(
@@ -5755,123 +5755,124 @@ drm
     status(detectorNote!);
   }
 
-  doc.TimelineHealthSnapshot _phase20HealthSnapshot() => doc.TimelineHealthSnapshot(
-    projectId: 'p20-health',
-    timelineId: 'timeline-health',
-    programDurationMs: 2000,
-    tracks: [
-      doc.TimelineHealthTrack(
-        trackId: 'v1',
-        kind: doc.TimelineHealthTrackKind.video,
-        clips: [
-          doc.TimelineHealthClip(
-            clipId: 'c1',
+  doc.TimelineHealthSnapshot _phase20HealthSnapshot() =>
+      doc.TimelineHealthSnapshot(
+        projectId: 'p20-health',
+        timelineId: 'timeline-health',
+        programDurationMs: 2000,
+        tracks: [
+          doc.TimelineHealthTrack(
             trackId: 'v1',
-            assetId: 'asset-a',
-            startMs: 0,
-            endMs: 1000,
-            sourceInMs: 0,
-            sourceOutMs: 1000,
+            kind: doc.TimelineHealthTrackKind.video,
+            clips: [
+              doc.TimelineHealthClip(
+                clipId: 'c1',
+                trackId: 'v1',
+                assetId: 'asset-a',
+                startMs: 0,
+                endMs: 1000,
+                sourceInMs: 0,
+                sourceOutMs: 1000,
+              ),
+              doc.TimelineHealthClip(
+                clipId: 'c2',
+                trackId: 'v1',
+                assetId: 'asset-a',
+                startMs: 1040,
+                endMs: 2000,
+                sourceInMs: 0,
+                sourceOutMs: 960,
+              ),
+            ],
           ),
-          doc.TimelineHealthClip(
-            clipId: 'c2',
-            trackId: 'v1',
-            assetId: 'asset-a',
-            startMs: 1040,
-            endMs: 2000,
-            sourceInMs: 0,
-            sourceOutMs: 960,
-          ),
-        ],
-      ),
-      doc.TimelineHealthTrack(
-        trackId: 'a1',
-        kind: doc.TimelineHealthTrackKind.audio,
-        clips: [
-          doc.TimelineHealthClip(
-            clipId: 'c-audio',
+          doc.TimelineHealthTrack(
             trackId: 'a1',
-            assetId: 'asset-b',
-            startMs: 0,
-            endMs: 2000,
-            sourceInMs: 0,
-            sourceOutMs: 2000,
+            kind: doc.TimelineHealthTrackKind.audio,
+            clips: [
+              doc.TimelineHealthClip(
+                clipId: 'c-audio',
+                trackId: 'a1',
+                assetId: 'asset-b',
+                startMs: 0,
+                endMs: 2000,
+                sourceInMs: 0,
+                sourceOutMs: 2000,
+              ),
+            ],
+          ),
+          doc.TimelineHealthTrack(
+            trackId: 'empty-v',
+            kind: doc.TimelineHealthTrackKind.video,
+          ),
+          doc.TimelineHealthTrack(
+            trackId: 's1',
+            kind: doc.TimelineHealthTrackKind.subtitle,
           ),
         ],
-      ),
-      doc.TimelineHealthTrack(
-        trackId: 'empty-v',
-        kind: doc.TimelineHealthTrackKind.video,
-      ),
-      doc.TimelineHealthTrack(
-        trackId: 's1',
-        kind: doc.TimelineHealthTrackKind.subtitle,
-      ),
-    ],
-    captions: [
-      doc.TimelineHealthCaption(
-        captionId: 'cap-ok',
-        trackId: 's1',
-        startMs: 0,
-        endMs: 800,
-        text: 'Intro',
-      ),
-      doc.TimelineHealthCaption(
-        captionId: 'cap-empty',
-        trackId: 's1',
-        startMs: 900,
-        endMs: 1100,
-        text: '   ',
-      ),
-      doc.TimelineHealthCaption(
-        captionId: 'cap-overrun',
-        trackId: 's1',
-        startMs: 1600,
-        endMs: 2400,
-        text: 'Outro overflow',
-      ),
-    ],
-    keyframes: [
-      doc.TimelineHealthKeyframe(
-        keyframeId: 'kf-ok',
-        clipId: 'c1',
-        property: 'opacity',
-        timeMs: 500,
-        value: 0.5,
-      ),
-      doc.TimelineHealthKeyframe(
-        keyframeId: 'kf-clamp',
-        clipId: 'c1',
-        property: 'opacity',
-        timeMs: 1500,
-        value: 0.2,
-      ),
-      doc.TimelineHealthKeyframe(
-        keyframeId: 'kf-orphan',
-        clipId: 'missing-clip',
-        property: 'opacity',
-        timeMs: 200,
-        value: 1,
-      ),
-    ],
-    assets: [
-      doc.TimelineHealthAsset(
-        assetId: 'asset-a',
-        isOnline: true,
-        durationMs: 10000,
-      ),
-      doc.TimelineHealthAsset(
-        assetId: 'asset-b',
-        isOnline: true,
-        durationMs: 10000,
-      ),
-      doc.TimelineHealthAsset(
-        assetId: 'orphan-asset',
-        isOnline: true,
-        durationMs: 4000,
-      ),
-    ],
-  );
+        captions: [
+          doc.TimelineHealthCaption(
+            captionId: 'cap-ok',
+            trackId: 's1',
+            startMs: 0,
+            endMs: 800,
+            text: 'Intro',
+          ),
+          doc.TimelineHealthCaption(
+            captionId: 'cap-empty',
+            trackId: 's1',
+            startMs: 900,
+            endMs: 1100,
+            text: '   ',
+          ),
+          doc.TimelineHealthCaption(
+            captionId: 'cap-overrun',
+            trackId: 's1',
+            startMs: 1600,
+            endMs: 2400,
+            text: 'Outro overflow',
+          ),
+        ],
+        keyframes: [
+          doc.TimelineHealthKeyframe(
+            keyframeId: 'kf-ok',
+            clipId: 'c1',
+            property: 'opacity',
+            timeMs: 500,
+            value: 0.5,
+          ),
+          doc.TimelineHealthKeyframe(
+            keyframeId: 'kf-clamp',
+            clipId: 'c1',
+            property: 'opacity',
+            timeMs: 1500,
+            value: 0.2,
+          ),
+          doc.TimelineHealthKeyframe(
+            keyframeId: 'kf-orphan',
+            clipId: 'missing-clip',
+            property: 'opacity',
+            timeMs: 200,
+            value: 1,
+          ),
+        ],
+        assets: [
+          doc.TimelineHealthAsset(
+            assetId: 'asset-a',
+            isOnline: true,
+            durationMs: 10000,
+          ),
+          doc.TimelineHealthAsset(
+            assetId: 'asset-b',
+            isOnline: true,
+            durationMs: 10000,
+          ),
+          doc.TimelineHealthAsset(
+            assetId: 'orphan-asset',
+            isOnline: true,
+            durationMs: 4000,
+          ),
+        ],
+      );
 
   void planTimelineHealth() {
     final snapshot = _phase20HealthSnapshot();
@@ -5882,9 +5883,8 @@ drm
       report,
     );
     final preview = healthPreview!;
-    final kinds = [
-      for (final action in report.fixActions) action.kind.name,
-    ].join(',');
+    final kinds = [for (final action in report.fixActions) action.kind.name]
+        .join(',');
     healthNote =
         '时间线体检：score=${report.healthScore} · grade=${report.grade.name} · '
         'issues=${report.stats.issueCount} '
@@ -5944,12 +5944,13 @@ drm
     planLoudnessConform();
   }
 
-  audio.LoudnessConformInput _phase21ConformInput() => audio.LoudnessConformInput(
-    integratedLufs: -9.5,
-    shortTermLufs: -9.4,
-    loudnessRangeLu: 0.0,
-    truePeakDbTp: -0.2,
-  );
+  audio.LoudnessConformInput _phase21ConformInput() =>
+      audio.LoudnessConformInput(
+        integratedLufs: -9.5,
+        shortTermLufs: -9.4,
+        loudnessRangeLu: 0.0,
+        truePeakDbTp: -0.2,
+      );
 
   void planLoudnessConform() {
     final preset = audio.LoudnessConformPreset.fromId(conformPresetId);
@@ -6042,7 +6043,7 @@ drm
     final windows = [
       for (final insert in plan.inserts)
         '${insert.insertId} ${insert.clipId} '
-        '${insert.videoStartMs}-${insert.videoEndMs}',
+            '${insert.videoStartMs}-${insert.videoEndMs}',
     ].join(',');
     brollNote =
         'B 卷插镜：preset=${config.id} · inserts=${plan.inserts.length} '
@@ -6273,20 +6274,90 @@ drm
   }
 
   List<nle.FillerCutWordTimestamp> _phase22FillerWords() => [
-    nle.FillerCutWordTimestamp(wordIndex: 0, text: 'Um', startMs: 0, endMs: 400),
-    nle.FillerCutWordTimestamp(wordIndex: 1, text: 'today', startMs: 400, endMs: 1000),
-    nle.FillerCutWordTimestamp(wordIndex: 2, text: 'we', startMs: 1000, endMs: 1600),
-    nle.FillerCutWordTimestamp(wordIndex: 3, text: 'talk', startMs: 1600, endMs: 2000),
-    nle.FillerCutWordTimestamp(wordIndex: 4, text: 'um', startMs: 2000, endMs: 2400),
-    nle.FillerCutWordTimestamp(wordIndex: 5, text: 'about', startMs: 2400, endMs: 3200),
-    nle.FillerCutWordTimestamp(wordIndex: 6, text: 'you', startMs: 3200, endMs: 3500),
-    nle.FillerCutWordTimestamp(wordIndex: 7, text: 'know', startMs: 3500, endMs: 3800),
-    nle.FillerCutWordTimestamp(wordIndex: 8, text: 'like', startMs: 3800, endMs: 4100),
-    nle.FillerCutWordTimestamp(wordIndex: 9, text: 'a', startMs: 4100, endMs: 4300),
-    nle.FillerCutWordTimestamp(wordIndex: 10, text: 'plan', startMs: 4300, endMs: 4800),
-    nle.FillerCutWordTimestamp(wordIndex: 11, text: 'and', startMs: 4800, endMs: 5200),
-    nle.FillerCutWordTimestamp(wordIndex: 12, text: '嗯', startMs: 5200, endMs: 5600),
-    nle.FillerCutWordTimestamp(wordIndex: 13, text: 'ideas', startMs: 5600, endMs: 6400),
+    nle.FillerCutWordTimestamp(
+      wordIndex: 0,
+      text: 'Um',
+      startMs: 0,
+      endMs: 400,
+    ),
+    nle.FillerCutWordTimestamp(
+      wordIndex: 1,
+      text: 'today',
+      startMs: 400,
+      endMs: 1000,
+    ),
+    nle.FillerCutWordTimestamp(
+      wordIndex: 2,
+      text: 'we',
+      startMs: 1000,
+      endMs: 1600,
+    ),
+    nle.FillerCutWordTimestamp(
+      wordIndex: 3,
+      text: 'talk',
+      startMs: 1600,
+      endMs: 2000,
+    ),
+    nle.FillerCutWordTimestamp(
+      wordIndex: 4,
+      text: 'um',
+      startMs: 2000,
+      endMs: 2400,
+    ),
+    nle.FillerCutWordTimestamp(
+      wordIndex: 5,
+      text: 'about',
+      startMs: 2400,
+      endMs: 3200,
+    ),
+    nle.FillerCutWordTimestamp(
+      wordIndex: 6,
+      text: 'you',
+      startMs: 3200,
+      endMs: 3500,
+    ),
+    nle.FillerCutWordTimestamp(
+      wordIndex: 7,
+      text: 'know',
+      startMs: 3500,
+      endMs: 3800,
+    ),
+    nle.FillerCutWordTimestamp(
+      wordIndex: 8,
+      text: 'like',
+      startMs: 3800,
+      endMs: 4100,
+    ),
+    nle.FillerCutWordTimestamp(
+      wordIndex: 9,
+      text: 'a',
+      startMs: 4100,
+      endMs: 4300,
+    ),
+    nle.FillerCutWordTimestamp(
+      wordIndex: 10,
+      text: 'plan',
+      startMs: 4300,
+      endMs: 4800,
+    ),
+    nle.FillerCutWordTimestamp(
+      wordIndex: 11,
+      text: 'and',
+      startMs: 4800,
+      endMs: 5200,
+    ),
+    nle.FillerCutWordTimestamp(
+      wordIndex: 12,
+      text: '嗯',
+      startMs: 5200,
+      endMs: 5600,
+    ),
+    nle.FillerCutWordTimestamp(
+      wordIndex: 13,
+      text: 'ideas',
+      startMs: 5600,
+      endMs: 6400,
+    ),
     nle.FillerCutWordTimestamp(
       wordIndex: 14,
       text: 'uh',
@@ -6294,7 +6365,12 @@ drm
       endMs: 6800,
       locked: true,
     ),
-    nle.FillerCutWordTimestamp(wordIndex: 15, text: 'thanks', startMs: 6800, endMs: 8000),
+    nle.FillerCutWordTimestamp(
+      wordIndex: 15,
+      text: 'thanks',
+      startMs: 6800,
+      endMs: 8000,
+    ),
   ];
 
   void planFillerCut() {
@@ -6439,7 +6515,10 @@ drm
     final preset = audio.DubConformPreset.fromId(dubConformPresetId);
     dubConformPresetId = preset.id.id;
     const planner = audio.DubConformPlanner();
-    final missing = planner.plan(input: audio.DubConformInput(), preset: preset);
+    final missing = planner.plan(
+      input: audio.DubConformInput(),
+      preset: preset,
+    );
     dubConformMissingCode = [
       for (final warning in missing.warnings) warning.code,
     ].join(',');
@@ -6499,7 +6578,9 @@ drm
   }
 
   void planSpeakerEnergy() {
-    final config = nle.SpeakerEnergyAutoSwitchConfig.byId(speakerEnergyPresetId);
+    final config = nle.SpeakerEnergyAutoSwitchConfig.byId(
+      speakerEnergyPresetId,
+    );
     speakerEnergyPresetId = config.id;
     speakerEnergyOutcome = const nle.SpeakerEnergyAutoSwitchPlanner().plan(
       config: config,
@@ -6511,9 +6592,8 @@ drm
     final plan = speakerEnergyPlan;
     final cuts = plan == null
         ? ''
-        : [
-            for (final cut in plan.cuts) '${cut.atMs}:${cut.toAngleId}',
-          ].join(',');
+        : [for (final cut in plan.cuts) '${cut.atMs}:${cut.toAngleId}']
+              .join(',');
     final shots = plan == null
         ? ''
         : [
@@ -6603,8 +6683,7 @@ drm
     );
     final plan = chapterSuggestPlan!;
     final markers = [
-      for (final marker in plan.markers)
-        '${marker.startMs} ${marker.title}',
+      for (final marker in plan.markers) '${marker.startMs} ${marker.title}',
     ].join(' · ');
     chapterSuggestNote =
         '自动章节建议：preset=${plan.presetId} · '
@@ -6689,7 +6768,9 @@ drm
       );
 
   void planEditJoinSmooth() {
-    final presetId = audio.EditJoinSmoothPresetId.fromId(editJoinSmoothPresetId);
+    final presetId = audio.EditJoinSmoothPresetId.fromId(
+      editJoinSmoothPresetId,
+    );
     editJoinSmoothPresetId = presetId.id;
     editJoinSmoothPlan = const audio.EditJoinSmoothPlanner().plan(
       input: _phase24EditJoinSmoothInput(),
@@ -6809,10 +6890,7 @@ drm
       final plan = outcome.plan!;
       splitEditHandleNote =
           'J/L 切句柄：preset=${plan.config.id} · '
-          'handles=${[
-            for (final h in plan.handles)
-              '${h.atMs}:${h.kind.id}:j${h.audioLeadMs}:l${h.audioLagMs}',
-          ].join(",")} · '
+          'handles=${[for (final h in plan.handles) '${h.atMs}:${h.kind.id}:j${h.audioLeadMs}:l${h.audioLagMs}'].join(",")} · '
           'suppressed=${plan.suppressedHandles.length}';
     } else {
       splitEditHandleNote =
@@ -6927,9 +7005,8 @@ drm
   ];
 
   void planPrivacyBlur({bool emptyRegions = false}) {
-    privacyBlurPresetId = exchange.PrivacyBlurPreset.fromId(
-      privacyBlurPresetId,
-    ).id;
+    privacyBlurPresetId = exchange.PrivacyBlurPreset.fromId(privacyBlurPresetId)
+        .id;
     privacyBlurPlan = const exchange.PrivacyBlurPlanner().plan(
       exchange.PrivacyBlurRequest(
         width: 640,
@@ -6946,13 +7023,13 @@ drm
     privacyBlurMissingCode = plan.ok
         ? null
         : plan.issues
-            .where(
-              (issue) =>
-                  issue.code ==
-                  exchange.PrivacyBlurIssueCode.insufficientPrivacyRegions,
-            )
-            .map((issue) => issue.code.id)
-            .firstOrNull;
+              .where(
+                (issue) =>
+                    issue.code ==
+                    exchange.PrivacyBlurIssueCode.insufficientPrivacyRegions,
+              )
+              .map((issue) => issue.code.id)
+              .firstOrNull;
     if (plan.ok) {
       privacyBlurNote =
           '隐私遮盖：preset=${plan.request.presetId} · '
@@ -7095,12 +7172,7 @@ drm
         durationMs: 8000,
         presetId: letterboxCropPresetId,
         insets: emptyGeometry
-            ? exchange.LetterboxCropInsets(
-                top: 0,
-                bottom: 0,
-                left: 0,
-                right: 0,
-              )
+            ? exchange.LetterboxCropInsets(top: 0, bottom: 0, left: 0, right: 0)
             : null,
       ),
     );
@@ -7389,8 +7461,8 @@ drm
   }
 
   void setDeliveryOrientationPreset(String id) {
-    deliveryOrientationPresetId =
-        exchange.DeliveryOrientationPreset.fromId(id).id;
+    deliveryOrientationPresetId = exchange.DeliveryOrientationPreset.fromId(id)
+        .id;
     planDeliveryOrientation();
   }
 
@@ -7401,22 +7473,20 @@ drm
     final presetId = emptySpec
         ? exchange.DeliveryOrientationPreset.reportOnly.id
         : deliveryOrientationPresetId;
-    deliveryOrientationPlan = const exchange.DeliveryOrientationPlanner()
-        .plan(
-          exchange.DeliveryOrientationRequest(
-            width: 640,
-            height: 360,
-            fps: 30,
-            durationMs: 8000,
-            presetId: presetId,
-            orientationId: emptySpec
-                ? null
-                : (presetId ==
-                          exchange.DeliveryOrientationPreset.reportOnly.id
-                      ? 'clock'
-                      : null),
-          ),
-        );
+    deliveryOrientationPlan = const exchange.DeliveryOrientationPlanner().plan(
+      exchange.DeliveryOrientationRequest(
+        width: 640,
+        height: 360,
+        fps: 30,
+        durationMs: 8000,
+        presetId: presetId,
+        orientationId: emptySpec
+            ? null
+            : (presetId == exchange.DeliveryOrientationPreset.reportOnly.id
+                  ? 'clock'
+                  : null),
+      ),
+    );
     final plan = deliveryOrientationPlan!;
     deliveryOrientationMissingCode = plan.ok
         ? null
@@ -7514,5 +7584,170 @@ drm
     };
     session.commitProfessional(d, message: '已规划通用音画延迟（未运行 FFmpeg）');
     status(avDelayNote!);
+  }
+
+  void setDeskewRotatePreset(String id) {
+    deskewRotatePresetId = motion.DeskewRotatePreset.byId(id).id;
+    planDeskewRotate();
+  }
+
+  void planDeskewRotate() {
+    final preset = motion.DeskewRotatePreset.byId(deskewRotatePresetId);
+    deskewRotatePresetId = preset.id;
+    deskewRotatePlan = const motion.DeskewRotatePlanner().planPreset(
+      deskewRotatePresetId,
+      width: 640,
+      height: 360,
+      durationSeconds: 2.0,
+      frameRate: 30,
+    );
+    final plan = deskewRotatePlan!;
+    final warningCodes = [for (final w in plan.warnings) w.code.id];
+    deskewRotateNote =
+        '水平微调：preset=${plan.request.preset.id} · '
+        'applied=${plan.appliedFilter} · reportOnly=${plan.reportOnly} · '
+        'unchanged=${plan.pixelsUnchanged} · ok=${plan.ok} · '
+        'angle=${plan.appliedAngleDegrees}deg · '
+        'expr=${plan.angleExpression.isEmpty ? "empty" : plan.angleExpression} · '
+        'warnings=${warningCodes.isEmpty ? "none" : warningCodes.join(",")}';
+    final d = Map<String, dynamic>.from(data);
+    d['deskewRotate'] = {
+      'preset': deskewRotatePresetId,
+      'coreFilter': plan.coreFilter,
+      'filterGraph': plan.filterGraph,
+      'appliedFilter': plan.appliedFilter,
+      'reportOnly': plan.reportOnly,
+      'ok': plan.ok,
+      'appliedAngleDegrees': plan.appliedAngleDegrees,
+      'angleExpression': plan.angleExpression,
+    };
+    session.commitProfessional(d, message: '已规划小角度水平微调（未运行 FFmpeg）');
+    status(deskewRotateNote!);
+  }
+
+  void setDeliveryFlipPreset(String id) {
+    deliveryFlipPresetId = exchange.DeliveryFlipPreset.fromId(id).id;
+    planDeliveryFlip();
+  }
+
+  void planDeliveryFlip({bool emptySpec = false}) {
+    deliveryFlipPresetId = exchange.DeliveryFlipPreset.fromId(
+      deliveryFlipPresetId,
+    ).id;
+    final presetId = emptySpec
+        ? exchange.DeliveryFlipPreset.reportOnly.id
+        : deliveryFlipPresetId;
+    deliveryFlipPlan = const exchange.DeliveryFlipPlanner().plan(
+      exchange.DeliveryFlipRequest(
+        width: 640,
+        height: 360,
+        fps: 30,
+        durationMs: 8000,
+        presetId: presetId,
+        flipId: emptySpec
+            ? null
+            : (presetId == exchange.DeliveryFlipPreset.reportOnly.id
+                  ? 'horizontal'
+                  : null),
+      ),
+    );
+    final plan = deliveryFlipPlan!;
+    deliveryFlipMissingCode = plan.ok
+        ? null
+        : plan.insufficientFlipIssue?.code.id;
+    if (plan.ok) {
+      final applied = plan.appliedFlip!;
+      deliveryFlipNote =
+          '交付镜像：preset=${plan.request.presetId} · '
+          'kind=${applied.kind.id} · '
+          'out=${applied.outputWidth}x${applied.outputHeight} · '
+          'graph=${plan.filterGraph.length}';
+    } else {
+      deliveryFlipNote =
+          '交付镜像：preset=$presetId · '
+          'missing=${deliveryFlipMissingCode ?? "none"}';
+    }
+    final d = Map<String, dynamic>.from(data);
+    d['deliveryFlip'] = {
+      'preset': deliveryFlipPresetId,
+      'ok': plan.ok,
+      'missing': deliveryFlipMissingCode,
+      'filterGraph': plan.filterGraph,
+    };
+    session.commitProfessional(d, message: '已规划交付镜像翻转（未运行 FFmpeg）');
+    status(deliveryFlipNote!);
+  }
+
+  void planDeliveryFlipEmpty() => planDeliveryFlip(emptySpec: true);
+
+  void setDebandPreset(String id) {
+    debandPresetId = color.DebandPresetId.fromId(id).id;
+    planDeband();
+  }
+
+  void planDeband() {
+    final presetId = color.DebandPresetId.fromId(debandPresetId);
+    debandPresetId = presetId.id;
+    debandPlan = const color.DebandPlanner().planPreset(
+      presetId,
+      width: 320,
+      height: 180,
+      frameRate: 24,
+      durationSeconds: 2.0,
+    );
+    final plan = debandPlan!;
+    debandNote =
+        '画面去带：preset=${plan.request.presetId} · '
+        '1thr=${plan.planeThr1} · range=${plan.range} · '
+        'applied=${plan.appliedFilter} · reportOnly=${plan.reportOnly} · '
+        'unchanged=${plan.pixelsUnchanged}';
+    final d = Map<String, dynamic>.from(data);
+    d['deband'] = {
+      'preset': debandPresetId,
+      'appliedFilter': plan.appliedFilter,
+      'reportOnly': plan.reportOnly,
+      'filterGraph': plan.filterGraph,
+      'canonicalHash': plan.canonicalHash,
+    };
+    session.commitProfessional(d, message: '已规划画面去带 deband（未运行 FFmpeg）');
+    status(debandNote!);
+  }
+
+  void setRumbleHighpassPreset(String id) {
+    rumbleHighpassPresetId = audio.RumbleHighpassPresetId.fromId(id).id;
+    planRumbleHighpass();
+  }
+
+  void planRumbleHighpass() {
+    final presetId = audio.RumbleHighpassPresetId.fromId(
+      rumbleHighpassPresetId,
+    );
+    rumbleHighpassPresetId = presetId.id;
+    rumbleHighpassPlan = const audio.RumbleHighpassPlanner().plan(
+      input: audio.RumbleHighpassInput(
+        durationSec: 3.0,
+        sampleRateHz: 48000,
+        channelCount: 2,
+      ),
+      presetId: presetId,
+    );
+    final plan = rumbleHighpassPlan!;
+    final warningCodes = [for (final w in plan.warnings) w.code];
+    rumbleHighpassNote =
+        '隆隆高通：preset=${plan.preset.id.id} · '
+        'highpass=${plan.appliesHighpass} · reportOnly=${plan.isReportOnly} · '
+        'out=${plan.expectedOutputDurationSec}s · '
+        'error=${plan.errorCode ?? "none"} · '
+        'warnings=${warningCodes.isEmpty ? "none" : warningCodes.join(",")}';
+    final d = Map<String, dynamic>.from(data);
+    d['rumbleHighpass'] = {
+      'preset': rumbleHighpassPresetId,
+      'appliesHighpass': plan.appliesHighpass,
+      'isReportOnly': plan.isReportOnly,
+      'filterGraph': plan.filterGraph,
+      'errorCode': plan.errorCode,
+    };
+    session.commitProfessional(d, message: '已规划单独隆隆高通（未运行 FFmpeg）');
+    status(rumbleHighpassNote!);
   }
 }
