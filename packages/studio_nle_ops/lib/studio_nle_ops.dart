@@ -25,3 +25,4 @@ export 'src/scene_cut_split/scene_cut_split.dart';
 export 'src/broll_insert/broll_insert.dart';
 export 'src/filler_cut/filler_cut.dart';
 export 'src/multicam_auto_switch/multicam_auto_switch.dart';
+export 'src/split_edit_handles/split_edit_handles.dart';
