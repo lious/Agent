@@ -372,6 +372,19 @@ final class ProfessionalWorkbenchController {
   String broadcastLegalizePresetId = 'broadcast_legal';
   color.BroadcastLegalizePlan? broadcastLegalizePlan;
   String? broadcastLegalizeNote;
+  String socialFitPresetId = 'youtube_letterbox';
+  motion.SocialFitPlan? socialFitPlan;
+  String? socialFitNote;
+  String privacyBlurPresetId = 'boxblur_soft';
+  exchange.PrivacyBlurPlan? privacyBlurPlan;
+  String? privacyBlurMissingCode;
+  String? privacyBlurNote;
+  String deflickerPresetId = 'interview_lights';
+  color.DeflickerPlan? deflickerPlan;
+  String? deflickerNote;
+  String declickPresetId = 'dialogue_pops';
+  audio.DeclickPlan? declickPlan;
+  String? declickNote;
   void clearInputs() {
     pixels.clear();
     pcm.clear();
@@ -6823,5 +6836,168 @@ drm
     };
     session.commitProfessional(d, message: '已规划播出合法范围合法化（未运行 FFmpeg）');
     status(broadcastLegalizeNote!);
+  }
+
+  void setSocialFitPreset(String id) {
+    socialFitPresetId = motion.SocialFitPreset.byId(id).id;
+    planSocialFit();
+  }
+
+  void planSocialFit() {
+    final preset = motion.SocialFitPreset.byId(socialFitPresetId);
+    socialFitPresetId = preset.id;
+    socialFitPlan = const motion.SocialFitPlanner().plan(
+      motion.SocialFitRequest(
+        preset: preset,
+        sourceWidth: 320,
+        sourceHeight: 180,
+        durationSeconds: 2.0,
+        frameRate: 30,
+      ),
+    );
+    final plan = socialFitPlan!;
+    socialFitNote =
+        '社媒画幅适配：preset=${plan.request.preset.id} · '
+        'out=${plan.width}x${plan.height} · '
+        'duration=${plan.outputDurationSeconds}s · '
+        'blur=${plan.appliedBlurLumaRadius}/${plan.appliedBlurLumaPower}';
+    final d = Map<String, dynamic>.from(data);
+    d['socialFit'] = {
+      'preset': socialFitPresetId,
+      'width': plan.width,
+      'height': plan.height,
+      'outputDurationSeconds': plan.outputDurationSeconds,
+      'exportFilterGraph': plan.exportFilterGraph,
+    };
+    session.commitProfessional(d, message: '已规划社媒画幅适配渲染（未运行 FFmpeg）');
+    status(socialFitNote!);
+  }
+
+  void setPrivacyBlurPreset(String id) {
+    privacyBlurPresetId = exchange.PrivacyBlurPreset.fromId(id).id;
+    planPrivacyBlur();
+  }
+
+  List<exchange.PrivacyBlurRegion> _phase25PrivacyBlurRegions() => [
+    exchange.PrivacyBlurRegion(
+      id: 'box',
+      rect: exchange.PrivacyBlurRect(x: 80, y: 60, width: 192, height: 128),
+      startMs: 2000,
+      endMs: 6000,
+    ),
+  ];
+
+  void planPrivacyBlur({bool emptyRegions = false}) {
+    privacyBlurPresetId = exchange.PrivacyBlurPreset.fromId(
+      privacyBlurPresetId,
+    ).id;
+    privacyBlurPlan = const exchange.PrivacyBlurPlanner().plan(
+      exchange.PrivacyBlurRequest(
+        width: 640,
+        height: 360,
+        fps: 30,
+        durationMs: 8000,
+        presetId: privacyBlurPresetId,
+        regions: emptyRegions
+            ? const <exchange.PrivacyBlurRegion>[]
+            : _phase25PrivacyBlurRegions(),
+      ),
+    );
+    final plan = privacyBlurPlan!;
+    privacyBlurMissingCode = plan.ok
+        ? null
+        : plan.issues
+            .where(
+              (issue) =>
+                  issue.code ==
+                  exchange.PrivacyBlurIssueCode.insufficientPrivacyRegions,
+            )
+            .map((issue) => issue.code.id)
+            .firstOrNull;
+    if (plan.ok) {
+      privacyBlurNote =
+          '隐私遮盖：preset=${plan.request.presetId} · '
+          'regions=${plan.appliedRegions.length} · '
+          'graph=${plan.filterGraph.length}';
+    } else {
+      privacyBlurNote =
+          '隐私遮盖：preset=$privacyBlurPresetId · '
+          'missing=${privacyBlurMissingCode ?? "none"}';
+    }
+    final d = Map<String, dynamic>.from(data);
+    d['privacyBlur'] = {
+      'preset': privacyBlurPresetId,
+      'ok': plan.ok,
+      'missing': privacyBlurMissingCode,
+      'filterGraph': plan.filterGraph,
+    };
+    session.commitProfessional(d, message: '已规划隐私模糊/马赛克（未运行 FFmpeg）');
+    status(privacyBlurNote!);
+  }
+
+  void planPrivacyBlurEmpty() => planPrivacyBlur(emptyRegions: true);
+
+  void setDeflickerPreset(String id) {
+    deflickerPresetId = color.DeflickerPresetId.fromId(id).id;
+    planDeflicker();
+  }
+
+  void planDeflicker() {
+    final presetId = color.DeflickerPresetId.fromId(deflickerPresetId);
+    deflickerPresetId = presetId.id;
+    deflickerPlan = const color.DeflickerPlanner().planPreset(
+      presetId,
+      width: 160,
+      height: 90,
+      frameRate: 24,
+      durationSeconds: 2.0,
+    );
+    final plan = deflickerPlan!;
+    deflickerNote =
+        '帧间去闪烁：preset=${plan.request.presetId} · '
+        'size=${plan.size} · mode=${plan.mode.id} · '
+        'applied=${plan.appliedFilter} · reportOnly=${plan.reportOnly} · '
+        'unchanged=${plan.pixelsUnchanged}';
+    final d = Map<String, dynamic>.from(data);
+    d['deflicker'] = {
+      'preset': deflickerPresetId,
+      'size': plan.size,
+      'mode': plan.mode.id,
+      'appliedFilter': plan.appliedFilter,
+      'filterGraph': plan.filterGraph,
+      'canonicalHash': plan.canonicalHash,
+    };
+    session.commitProfessional(d, message: '已规划帧间闪烁修复（未运行 FFmpeg）');
+    status(deflickerNote!);
+  }
+
+  void setDeclickPreset(String id) {
+    declickPresetId = audio.DeclickPresetId.fromId(id).id;
+    planDeclick();
+  }
+
+  void planDeclick() {
+    final presetId = audio.DeclickPresetId.fromId(declickPresetId);
+    declickPresetId = presetId.id;
+    declickPlan = const audio.DeclickPlanner().plan(
+      input: audio.DeclickInput(durationSec: 1.0, sampleRateHz: 48000),
+      presetId: presetId,
+    );
+    final plan = declickPlan!;
+    final warningCodes = [for (final w in plan.warnings) w.code];
+    declickNote =
+        '脉冲去咔嗒：preset=${plan.preset.id.id} · '
+        'repair=${plan.appliesRepair} · reportOnly=${plan.isReportOnly} · '
+        'out=${plan.expectedOutputDurationSec}s · '
+        'warnings=${warningCodes.isEmpty ? "none" : warningCodes.join(",")}';
+    final d = Map<String, dynamic>.from(data);
+    d['declick'] = {
+      'preset': declickPresetId,
+      'appliesRepair': plan.appliesRepair,
+      'isReportOnly': plan.isReportOnly,
+      'filterGraph': plan.filterGraph,
+    };
+    session.commitProfessional(d, message: '已规划脉冲去咔嗒（未运行 FFmpeg）');
+    status(declickNote!);
   }
 }

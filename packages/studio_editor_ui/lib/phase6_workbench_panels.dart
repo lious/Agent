@@ -3716,3 +3716,228 @@ List<Widget> phase24BroadcastLegalizeWidgets(ProfessionalWorkbenchController c) 
   if (c.broadcastLegalizeNote != null)
     Text(c.broadcastLegalizeNote!, key: const Key('p24-legalize-note')),
 ];
+
+List<Widget> phase25SocialFitWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 25 · 社媒画幅适配', key: Key('p25-fit-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p25-fit-preset-youtube_letterbox'),
+        label: 'YouTube 衬边',
+        selected: c.socialFitPresetId == 'youtube_letterbox',
+        onTap: () => c.setSocialFitPreset('youtube_letterbox'),
+      ),
+      _p6SelectChip(
+        key: const Key('p25-fit-preset-shorts_blur_fill'),
+        label: 'Shorts 模糊铺底',
+        selected: c.socialFitPresetId == 'shorts_blur_fill',
+        onTap: () => c.setSocialFitPreset('shorts_blur_fill'),
+      ),
+      _p6SelectChip(
+        key: const Key('p25-fit-preset-feed_center_crop'),
+        label: '信息流居中裁切',
+        selected: c.socialFitPresetId == 'feed_center_crop',
+        onTap: () => c.setSocialFitPreset('feed_center_crop'),
+      ),
+      _p6SelectChip(
+        key: const Key('p25-fit-preset-square_pad'),
+        label: '方形衬边',
+        selected: c.socialFitPresetId == 'square_pad',
+        onTap: () => c.setSocialFitPreset('square_pad'),
+      ),
+    ],
+  ),
+  TextButton(
+    key: const Key('p25-fit-plan'),
+    onPressed: c.planSocialFit,
+    child: const Text('规划社媒画幅适配'),
+  ),
+  if (c.socialFitPlan != null)
+    Text(
+      'out ${c.socialFitPlan!.width}x${c.socialFitPlan!.height} · '
+      'duration ${c.socialFitPlan!.outputDurationSeconds}s',
+      key: const Key('p25-fit-size'),
+    ),
+  if (c.socialFitPlan != null)
+    Text(
+      c.socialFitPlan!.exportFilterGraph,
+      key: const Key('p25-fit-export'),
+    ),
+  if (c.socialFitNote != null)
+    Text(c.socialFitNote!, key: const Key('p25-fit-note')),
+];
+
+List<Widget> phase25PrivacyBlurWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 25 · 隐私模糊/马赛克', key: Key('p25-privacy-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p25-privacy-preset-boxblur_soft'),
+        label: '轻度方框模糊',
+        selected: c.privacyBlurPresetId == 'boxblur_soft',
+        onTap: () => c.setPrivacyBlurPreset('boxblur_soft'),
+      ),
+      _p6SelectChip(
+        key: const Key('p25-privacy-preset-boxblur_heavy'),
+        label: '强度方框模糊',
+        selected: c.privacyBlurPresetId == 'boxblur_heavy',
+        onTap: () => c.setPrivacyBlurPreset('boxblur_heavy'),
+      ),
+      _p6SelectChip(
+        key: const Key('p25-privacy-preset-pixel_mosaic'),
+        label: '像素马赛克',
+        selected: c.privacyBlurPresetId == 'pixel_mosaic',
+        onTap: () => c.setPrivacyBlurPreset('pixel_mosaic'),
+      ),
+      _p6SelectChip(
+        key: const Key('p25-privacy-preset-solid_bar'),
+        label: '实心遮挡条',
+        selected: c.privacyBlurPresetId == 'solid_bar',
+        onTap: () => c.setPrivacyBlurPreset('solid_bar'),
+      ),
+    ],
+  ),
+  Wrap(
+    children: [
+      TextButton(
+        key: const Key('p25-privacy-plan'),
+        onPressed: () => c.planPrivacyBlur(),
+        child: const Text('规划隐私遮盖'),
+      ),
+      TextButton(
+        key: const Key('p25-privacy-plan-empty'),
+        onPressed: c.planPrivacyBlurEmpty,
+        child: const Text('规划（无区域）'),
+      ),
+    ],
+  ),
+  if (c.privacyBlurMissingCode != null)
+    Text(
+      c.privacyBlurMissingCode!,
+      key: const Key('p25-privacy-missing'),
+    ),
+  if (c.privacyBlurPlan != null)
+    Text(
+      c.privacyBlurPlan!.filterGraph,
+      key: const Key('p25-privacy-filter'),
+    ),
+  if (c.privacyBlurNote != null)
+    Text(c.privacyBlurNote!, key: const Key('p25-privacy-note')),
+];
+
+List<Widget> phase25DeflickerWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 25 · 帧间闪烁修复', key: Key('p25-deflicker-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p25-deflicker-preset-interview_lights'),
+        label: '访谈灯光',
+        selected: c.deflickerPresetId == 'interview_lights',
+        onTap: () => c.setDeflickerPreset('interview_lights'),
+      ),
+      _p6SelectChip(
+        key: const Key('p25-deflicker-preset-timelapse_smooth'),
+        label: '延时平滑',
+        selected: c.deflickerPresetId == 'timelapse_smooth',
+        onTap: () => c.setDeflickerPreset('timelapse_smooth'),
+      ),
+      _p6SelectChip(
+        key: const Key('p25-deflicker-preset-archival_gentle'),
+        label: '档案保守',
+        selected: c.deflickerPresetId == 'archival_gentle',
+        onTap: () => c.setDeflickerPreset('archival_gentle'),
+      ),
+      _p6SelectChip(
+        key: const Key('p25-deflicker-preset-report_only'),
+        label: '仅报告',
+        selected: c.deflickerPresetId == 'report_only',
+        onTap: () => c.setDeflickerPreset('report_only'),
+      ),
+    ],
+  ),
+  TextButton(
+    key: const Key('p25-deflicker-plan'),
+    onPressed: c.planDeflicker,
+    child: const Text('规划去闪烁'),
+  ),
+  if (c.deflickerPlan != null)
+    Text(
+      'size ${c.deflickerPlan!.size} · mode ${c.deflickerPlan!.mode.id} · '
+      'applied ${c.deflickerPlan!.appliedFilter} · '
+      'report ${c.deflickerPlan!.reportOnly} · '
+      'unchanged ${c.deflickerPlan!.pixelsUnchanged}',
+      key: const Key('p25-deflicker-metrics'),
+    ),
+  if (c.deflickerPlan != null)
+    Text(
+      c.deflickerPlan!.filterGraph,
+      key: const Key('p25-deflicker-filter'),
+    ),
+  if (c.deflickerPlan != null)
+    Text(
+      c.deflickerPlan!.canonicalHash,
+      key: const Key('p25-deflicker-hash'),
+    ),
+  if (c.deflickerNote != null)
+    Text(c.deflickerNote!, key: const Key('p25-deflicker-note')),
+];
+
+List<Widget> phase25DeclickWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 25 · 脉冲去咔嗒', key: Key('p25-declick-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p25-declick-preset-dialogue_pops'),
+        label: '对白口声脉冲',
+        selected: c.declickPresetId == 'dialogue_pops',
+        onTap: () => c.setDeclickPreset('dialogue_pops'),
+      ),
+      _p6SelectChip(
+        key: const Key('p25-declick-preset-jump_edit_ticks'),
+        label: '镜头内部嘀声',
+        selected: c.declickPresetId == 'jump_edit_ticks',
+        onTap: () => c.setDeclickPreset('jump_edit_ticks'),
+      ),
+      _p6SelectChip(
+        key: const Key('p25-declick-preset-vinyl_crackle'),
+        label: '黑胶爆音',
+        selected: c.declickPresetId == 'vinyl_crackle',
+        onTap: () => c.setDeclickPreset('vinyl_crackle'),
+      ),
+      _p6SelectChip(
+        key: const Key('p25-declick-preset-report_only'),
+        label: '仅报告',
+        selected: c.declickPresetId == 'report_only',
+        onTap: () => c.setDeclickPreset('report_only'),
+      ),
+    ],
+  ),
+  TextButton(
+    key: const Key('p25-declick-plan'),
+    onPressed: c.planDeclick,
+    child: const Text('规划去咔嗒'),
+  ),
+  if (c.declickPlan != null)
+    Text(
+      'repair ${c.declickPlan!.appliesRepair} · '
+      'report ${c.declickPlan!.isReportOnly} · '
+      'out ${c.declickPlan!.expectedOutputDurationSec}s',
+      key: const Key('p25-declick-timing'),
+    ),
+  if (c.declickPlan != null)
+    Text(
+      c.declickPlan!.filterGraph,
+      key: const Key('p25-declick-filter'),
+    ),
+  if (c.declickPlan != null)
+    Text(
+      [for (final w in c.declickPlan!.warnings) w.code].join(','),
+      key: const Key('p25-declick-warnings'),
+    ),
+  if (c.declickNote != null)
+    Text(c.declickNote!, key: const Key('p25-declick-note')),
+];
