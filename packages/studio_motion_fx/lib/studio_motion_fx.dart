@@ -33,3 +33,4 @@ export 'src/edit_transitions/edit_transitions.dart';
 export 'src/social_fit/social_fit.dart';
 export 'src/deinterlace/deinterlace.dart';
 export 'src/bookend_fade/bookend_fade.dart';
+export 'src/freeze_hold/freeze_hold.dart';
