@@ -4,10 +4,22 @@
   "recordedAt": "2026-12-07 20:54:27 CST",
   "priorTip": "1903ffa1285011456635de0a9a06fa864f46de98",
   "matrix": "tools/3platform/phase40-commercial-coverage-matrix.json",
-  "adrs": ["0562", "0563", "0564", "0565", "0566", "0567", "0568", "0569", "0570"],
+  "adrs": [
+    "0562",
+    "0563",
+    "0564",
+    "0565",
+    "0566",
+    "0567",
+    "0568",
+    "0569",
+    "0570"
+  ],
   "linuxE2E": {
     "newTestsFile": "packages/studio_editor_ui/test/commercial/commercial_e2e_more_chains_linux_test.dart",
-    "addedThisPass": ["CHAIN-primary-tab-plans"],
+    "addedThisPass": [
+      "CHAIN-primary-tab-plans"
+    ],
     "priorAdded": [
       "CHAIN-proxy-qa-prefab",
       "CHAIN-ai-writeback UI",
@@ -45,5 +57,6 @@
     "commercialOnly": "12/12",
     "studioWebFull": "22/22"
   },
-  "note": "ADR 0570: Linux primary-tab plans E2E; Android emu cwd; CI sqlite escape for caption. Not commercial-launch complete."
+  "note": "ADR 0570: Linux primary-tab plans E2E; Android emu cwd; CI sqlite escape for caption. Not commercial-launch complete.",
+  "tip": "1c503c2a64f9e09756a0eed28db13f834a5521a4"
 }
