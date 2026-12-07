@@ -1,9 +1,26 @@
-# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.7
+# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.8
 
 日期：2026-12-07（Asia/Shanghai）  
 基线 tip（第一轮报告）：`a7e5e476596e622176bb9bccedc6750db2838ce4`（ADR 0564）  
 计划原文：`7e058a8c`（ADR 0562）；CST-W1：`724b66cf`（ADR 0563）  
 English theme: *Full commercial-launch coverage — every feature & operation chain on Linux/Web/Android; no sampling theater*
+
+## 0e. v1.8 修订（ADR 0574 / t415u · 最严厉上线门禁）
+
+- 业主 t415u：继续测到整包可上线；**最严厉**标准；云端/模拟器/Actions **不得**把真机、商店、付费、I-010、I-023标成通过。
+- 在 ADR 0573 CI 全部 success 后，新增 `commercial_ui_strict_batch_linux_test.dart`：对其余库存功能做真实点击 plan/run + 可见结果断言；114 项 Linux 均升为 `covered_commercial_e2e_ui_interaction`（**计划级 UI**，非上线验收深度）。
+- 独立 OS 进程重开探针：`flutter test` harness via `Process.run`（**≠** 冷启动桌面进程 / 真机）。
+- **上线就绪清单（仍全部未满足）**：
+  1. I-010 真机字体/版式正式验收  
+  2. I-023 Pulse 欠载 / 60s A-V ≤20ms 正式验收  
+  3. 真机（各目标 OS）系统验收  
+  4. 商店上架材料与审核通过  
+  5. 付费 / 正式 API 验收  
+  6. Web 本地编码执行器（`UnavailableRenderExecutor` 仍在）  
+  7. 本机 Android AVD（box `KVM_HOST_BUG`）；Actions 模拟器 ≠ 真机  
+  8. 多数功能仍缺「导入→精修→导出→冷启动重开」深度链路；计划级 UI ≠ 上线  
+  9. `workbench-rail-search`（EditingBay）本壳未挂载  
+  10. 重开探针 ≠ 冷 OS/应用重启  
 
 ## 0d. v1.7 修订（ADR 0573 / t413u）
 

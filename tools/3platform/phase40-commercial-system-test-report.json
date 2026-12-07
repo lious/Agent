@@ -1,27 +1,45 @@
 {
   "schema": "studio.phase40.commercialSystemTest.v2",
   "timezone": "Asia/Shanghai",
-  "recordedAt": "2026-12-07 21:52:39 CST",
-  "priorTip": "35b4ff483d7c121c6f7ce75a5a14014c6c452317",
+  "recordedAt": "2026-12-07 22:18:15 Asia/Shanghai",
+  "priorTip": "1bcd6558f6ca5fae4b31e9ae07337e5aa578b11c",
   "matrix": "tools/3platform/phase40-commercial-coverage-matrix.json",
-  "adrs": ["0562","0563","0564","0565","0566","0567","0568","0569","0570","0571","0572","0573"],
+  "adrs": [
+    "0562",
+    "0563",
+    "0564",
+    "0565",
+    "0566",
+    "0567",
+    "0568",
+    "0569",
+    "0570",
+    "0571",
+    "0572",
+    "0573",
+    "0574"
+  ],
   "uiInteraction": {
-    "file": "packages/studio_editor_ui/test/commercial/commercial_ui_interaction_linux_test.dart",
-    "upgraded": ["CHAIN-import-edit-export-reopen", "L2 bake enqueue/run", "CHAIN-proxy-qa-prefab prefab cards"],
-    "clickedTypedSwitched": [
-      "workbench-clip select",
-      "workbench-ruler tap scrub",
-      "分割",
-      "pro-tab-*",
-      "media-bin-tab + media-bin-search enterText",
-      "p6-silence / p14-title / p13-recovery",
-      "media-insert",
-      "prefab lane/card",
-      "stab/deskew/grade/lut/duck/LUFS",
-      "pro-queue-enqueue-h264 + pro-queue-run"
+    "file": "packages/studio_editor_ui/test/commercial/commercial_ui_strict_batch_linux_test.dart",
+    "priorFile": "packages/studio_editor_ui/test/commercial/commercial_ui_interaction_linux_test.dart",
+    "upgradedFeatureTitles": 103,
+    "linuxUiInteractionCount": 114,
+    "linuxAssemblyRemaining": 0,
+    "linuxPartialRemaining": 0,
+    "separateProcessReopen": "flutter_test_subprocess_harness; NOT cold OS app relaunch",
+    "noTesterDrag": true,
+    "stillNotLaunchAcceptance": [
+      "I-010",
+      "I-023",
+      "真机",
+      "store",
+      "paid",
+      "Web local encode",
+      "box AVD KVM_HOST_BUG",
+      "Actions/simulator ≠ device",
+      "reopen probe ≠ cold process/app relaunch"
     ],
-    "stillInventoryOrSession": "most of 114 L0; closer-to-cold non-widget; workbench-rail-search EditingBay-only",
-    "noTesterDrag": true
+    "depthNote": "plan/run tap + visible result only; NOT full per-feature commercial depth / NOT launch"
   },
   "officialAcceptanceMarkedComplete": {
     "I-010": false,
@@ -32,9 +50,10 @@
   },
   "gates": {
     "analyzeEditorUi": "0 issues",
-    "commercialOnly": "20/20",
-    "directedPlusCommercial": "331/331 (311 + commercial 20)"
+    "commercialOnly": "29/29 (+1 skipped harness when env unset)",
+    "directedPlusCommercial": "340/340 (311 directed + commercial 29; +1 skipped harness)",
+    "strictUiBatch": "9/9 in commercial_ui_strict_batch_linux_test.dart"
   },
-  "ciNote": "0572 android 47831117078 success before push; desktop 47831116815 success; ios 47831116829 failure (prior run). No new android dispatch.",
-  "note": "ADR 0573 UI interaction batch (t413u). Not commercial-launch complete."
+  "ciNote": "ADR 0573 runs 47835377779/77846/77954 all success before 0574 push; android cancel-in-progress respected",
+  "note": "ADR 0574 strict UI batch under t415u; launch checklist remains unmet"
 }

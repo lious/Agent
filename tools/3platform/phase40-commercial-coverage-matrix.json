@@ -123,11 +123,11 @@
       "id": "p6-reframe-title",
       "name": "Phase 6 · 多平台重构图",
       "tab": "动效",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p6-loudness-title",
@@ -143,211 +143,211 @@
       "id": "p6-brand-title",
       "name": "Phase 6 · Brand Kit / 参数化标题卡",
       "tab": "品牌",
-      "linux": "covered_commercial_e2e_partial",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "CHAIN-delivery-prep + prior assembly; not full per-feature E2E"
+      "evidenceHint": "ADR 0574 residual UI taps; not 真机"
     },
     {
       "id": "p6-filtergraph-title",
       "name": "Phase 6 · Filtergraph 覆盖摘要",
       "tab": "全局旁路(各 tab 外)",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p8-matting-title",
       "name": "Phase 8 · 本地人像抠像与背景替换",
       "tab": "动效",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p8-voice-title",
       "name": "Phase 8 · 本地语音降噪与人声增强",
       "tab": "混音",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p8-caption-ai-title",
       "name": "Phase 8 · AI 智能断句与双语对齐",
       "tab": "动态字幕",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p9-scene-cut-title",
       "name": "Phase 9 · 镜头切点自动切分",
       "tab": "动效",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p9-caption-translate-title",
       "name": "Phase 9 · 本地离线字幕翻译（en→zh）",
       "tab": "动态字幕",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p9-ai-pipeline-title",
       "name": "Phase 9 · AI 全链路导出编译预览",
       "tab": "全局旁路(各 tab 外)",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p10-beat-sync-title",
       "name": "Phase 10 · 音乐节拍自动卡点",
       "tab": "混音",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p10-delivery-matrix-title",
       "name": "Phase 10 · 多平台批量分发矩阵与导出前质检",
       "tab": "全局旁路(各 tab 外)",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p10-project-archive-title",
       "name": "Phase 10 · 一键归档打包与跨机迁移校验",
       "tab": "全局旁路(各 tab 外)",
-      "linux": "covered_commercial_e2e_partial",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "CHAIN-delivery-prep + prior assembly; not full per-feature E2E"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p11-hw-codec-title",
       "name": "Phase 11 · 硬件编解码探测与自适应编码器",
       "tab": "全局旁路(各 tab 外)",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p11-color-cst-title",
       "name": "Phase 11 · 色彩空间映射与参考镜头配色",
       "tab": "调色",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p11-caption-qa-title",
       "name": "Phase 11 · 字幕行业合规质检与非破坏性自动修复",
       "tab": "动态字幕",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p12-loudness-title",
       "name": "Phase 12 · 多声道母线混音与行业响度合规",
       "tab": "混音",
-      "linux": "covered_commercial_e2e_partial",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0572 commercial E2E chain; not full per-feature E2E"
+      "evidenceHint": "ADR 0574 residual UI taps; not 真机"
     },
     {
       "id": "p12-multicam-title",
       "name": "Phase 12 · 多机位同步与实时切换",
       "tab": "全局旁路(各 tab 外)",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p12-compound-title",
       "name": "Phase 12 · 复合片段与嵌套时间线",
       "tab": "全局旁路(各 tab 外)",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p12-roundtrip-title",
       "name": "Phase 12 · 工程交换 Round-Trip 审计",
       "tab": "渲染队列对话框",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p13-fx-title",
       "name": "Phase 13 · 音频动态效果链",
       "tab": "混音",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p13-mask-title",
       "name": "Phase 13 · 矢量蒙版与跟踪遮罩",
       "tab": "动效",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p13-kf-title",
       "name": "Phase 13 · 关键帧贝塞尔缓动求值",
       "tab": "动效",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p13-recovery-title",
@@ -363,11 +363,11 @@
       "id": "p14-retime-title",
       "name": "Phase 14 · 变速与光流补帧",
       "tab": "全局旁路(各 tab 外)",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p14-grade-title",
@@ -393,11 +393,11 @@
       "id": "p14-review-title",
       "name": "Phase 14 · 时间码评审批注",
       "tab": "全局旁路(各 tab 外)",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p15-duck-title",
@@ -413,41 +413,41 @@
       "id": "p15-look-title",
       "name": "Phase 15 · 胶片与光学模拟",
       "tab": "调色",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p15-cam-title",
       "name": "Phase 15 · 3D 摄像机与转场",
       "tab": "动效",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p15-sub-title",
       "name": "Phase 15 · 多语言字幕本地化",
       "tab": "动态字幕",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p16-beat-title",
       "name": "Phase 16 · 音频节拍能量标点",
       "tab": "混音",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p16-lut-title",
@@ -463,81 +463,81 @@
       "id": "p16-thumb-title",
       "name": "Phase 16 · 跨平台封面自动构图",
       "tab": "动效",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p16-brand-title",
       "name": "Phase 16 · 品牌套件与合规审计",
       "tab": "动态字幕",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p17-stem-title",
       "name": "Phase 17 · 多轨分轨母带与 M&E 导出",
       "tab": "混音",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p17-batch-title",
       "name": "Phase 17 · 跨镜头曝光与白平衡同步",
       "tab": "调色",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p17-graphic-title",
       "name": "Phase 17 · 数据驱动动态图形",
       "tab": "动效",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p17-relink-title",
       "name": "Phase 17 · 缺媒重连与素材标签目录",
       "tab": "未归类/需核",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p18-jump-title",
       "name": "Phase 18 · 智能静音与气口跳切",
       "tab": "混音",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p18-qc-title",
       "name": "Phase 18 · 播出与平台成片质检",
       "tab": "渲染队列对话框",
-      "linux": "covered_commercial_e2e_partial",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "CHAIN-delivery-prep + prior assembly; not full per-feature E2E"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p18-stab-title",
@@ -553,31 +553,31 @@
       "id": "p18-publish-title",
       "name": "Phase 18 · 创作者发布元数据",
       "tab": "渲染队列对话框",
-      "linux": "covered_commercial_e2e_partial",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "CHAIN-delivery-prep + prior assembly; not full per-feature E2E"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p19-sync-title",
       "name": "Phase 19 · 多机位时间码与音频对齐",
       "tab": "混音",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p19-hl-title",
       "name": "Phase 19 · 高光钩子剪辑规划",
       "tab": "动效",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p19-proxy-title",
@@ -593,371 +593,371 @@
       "id": "p19-budget-title",
       "name": "Phase 19 · 导出体积预算与画质对比",
       "tab": "渲染队列对话框",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p20-cleanup-title",
       "name": "Phase 20 · 人声清音与修复链",
       "tab": "混音",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p20-cut-title",
       "name": "Phase 20 · 镜头切点检测与分镜拆分",
       "tab": "动效",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p20-health-title",
       "name": "Phase 20 · 时间线健康体检",
       "tab": "未归类/需核",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p20-matrix-title",
       "name": "Phase 20 · 多版本批量交付矩阵",
       "tab": "渲染队列对话框",
-      "linux": "covered_commercial_e2e_partial",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "CHAIN-delivery-prep + prior assembly; not full per-feature E2E"
+      "evidenceHint": "ADR 0574 residual UI taps; not 真机"
     },
     {
       "id": "p21-conform-title",
       "name": "Phase 21 · 节目响度合规",
       "tab": "混音",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p21-broll-title",
       "name": "Phase 21 · 对白驱动 B 卷插镜",
       "tab": "动效",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p21-review-title",
       "name": "Phase 21 · 客户审片批注与决议",
       "tab": "未归类/需核",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p21-look-title",
       "name": "Phase 21 · 镜头调色配方迁移",
       "tab": "渲染队列对话框",
-      "linux": "covered_commercial_e2e_partial",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "CHAIN-delivery-prep + prior assembly; not full per-feature E2E"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p22-room-title",
       "name": "Phase 22 · 房间声填补",
       "tab": "混音",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p22-filler-title",
       "name": "Phase 22 · 口头禅/填充词切除",
       "tab": "动效",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p22-caption-title",
       "name": "Phase 22 · 字级高亮花字烧录",
       "tab": "动态字幕",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p22-chroma-title",
       "name": "Phase 22 · 色键抠像与溢色抑制",
       "tab": "渲染队列对话框",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p23-dub-title",
       "name": "Phase 23 · 配音/旁白时值对齐",
       "tab": "混音",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p23-switch-title",
       "name": "Phase 23 · 讲者能量多机位自动切换",
       "tab": "动效",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p23-chapter-title",
       "name": "Phase 23 · 自动章节建议",
       "tab": "渲染队列对话框",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p23-bumper-title",
       "name": "Phase 23 · 片头板/姓名条/片尾卡",
       "tab": "动态字幕",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p24-join-title",
       "name": "Phase 24 · 编辑切点音频交叉淡化",
       "tab": "混音",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p24-xfade-title",
       "name": "Phase 24 · 编辑向转场包",
       "tab": "动效",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p24-handle-title",
       "name": "Phase 24 · 对白驱动 J/L 切句柄",
       "tab": "动效",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p24-legalize-title",
       "name": "Phase 24 · 播出合法范围合法化",
       "tab": "渲染队列对话框",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p25-fit-title",
       "name": "Phase 25 · 社媒画幅适配",
       "tab": "动效",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p25-privacy-title",
       "name": "Phase 25 · 隐私模糊/马赛克",
       "tab": "渲染队列对话框",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p25-deflicker-title",
       "name": "Phase 25 · 帧间闪烁修复",
       "tab": "调色",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p25-declick-title",
       "name": "Phase 25 · 脉冲去咔嗒",
       "tab": "混音",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p26-deint-title",
       "name": "Phase 26 · 解交织",
       "tab": "动效",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p26-crop-title",
       "name": "Phase 26 · 已知黑边裁切",
       "tab": "渲染队列对话框",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p26-denoise-title",
       "name": "Phase 26 · 视频降噪",
       "tab": "调色",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p26-adeclip-title",
       "name": "Phase 26 · 限幅修复",
       "tab": "混音",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p27-fade-title",
       "name": "Phase 27 · 视频书签淡化",
       "tab": "动效",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p27-wm-title",
       "name": "Phase 27 · 持久水印",
       "tab": "渲染队列对话框",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p27-wb-title",
       "name": "Phase 27 · 开尔文白平衡",
       "tab": "调色",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p27-afade-title",
       "name": "Phase 27 · 音频书签淡化",
       "tab": "混音",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p28-hold-title",
       "name": "Phase 28 · 冻结帧 hold",
       "tab": "动效",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p28-orient-title",
       "name": "Phase 28 · 交付取向校正",
       "tab": "渲染队列对话框",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p28-sharpen-title",
       "name": "Phase 28 · 画面锐化",
       "tab": "调色",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p28-avd-title",
       "name": "Phase 28 · 音画延迟",
       "tab": "混音",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p29-deskew-title",
@@ -973,271 +973,271 @@
       "id": "p29-flip-title",
       "name": "Phase 29 · 交付镜像翻转",
       "tab": "渲染队列对话框",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p29-deband-title",
       "name": "Phase 29 · 画面去带",
       "tab": "调色",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p29-rumble-title",
       "name": "Phase 29 · 隆隆高通",
       "tab": "混音",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p30-expand-title",
       "name": "Phase 30 · 包围盒扩张旋转",
       "tab": "动效",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p30-photosens-title",
       "name": "Phase 30 · 交付观感安全",
       "tab": "渲染队列对话框",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p30-deblock-title",
       "name": "Phase 30 · 画面去块",
       "tab": "调色",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p30-hiss-title",
       "name": "Phase 30 · 嘶声低通",
       "tab": "混音",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p31-keystone-title",
       "name": "Phase 31 · 梯形校正",
       "tab": "动效",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p31-delogo-title",
       "name": "Phase 31 · 交付去标",
       "tab": "渲染队列对话框",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p31-colorspace-title",
       "name": "Phase 31 · 色域矩阵",
       "tab": "调色",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p31-hum-title",
       "name": "Phase 31 · 市电哼声陷波",
       "tab": "混音",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p32-ivtc-title",
       "name": "Phase 32 · 逆电编",
       "tab": "动效",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p32-fillborders-title",
       "name": "Phase 32 · 交付边缘填补",
       "tab": "渲染队列对话框",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p32-chromanr-title",
       "name": "Phase 32 · 色度降噪",
       "tab": "调色",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p32-emphasis-title",
       "name": "Phase 32 · 去加重",
       "tab": "混音",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p33-shear-title",
       "name": "Phase 33 · 保尺寸错切",
       "tab": "动效",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p33-scale-title",
       "name": "Phase 33 · 交付缩放",
       "tab": "渲染队列对话框",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p33-chromashift-title",
       "name": "Phase 33 · 色度位移",
       "tab": "调色",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p33-extrastereo-title",
       "name": "Phase 33 · 立体声加宽",
       "tab": "混音",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p34-dblur-title",
       "name": "Phase 34 · 方向模糊",
       "tab": "动效",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p34-crop-title",
       "name": "Phase 34 · 交付裁切",
       "tab": "渲染队列对话框",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p34-exposure-title",
       "name": "Phase 34 · 曝光补偿",
       "tab": "调色",
-      "linux": "covered_commercial_e2e_partial",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0572 commercial E2E chain; not full per-feature E2E"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p34-dynaudnorm-title",
       "name": "Phase 34 · 动态响度归一",
       "tab": "混音",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p35-smartblur-title",
       "name": "Phase 35 · 保边柔化",
       "tab": "动效",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p35-tpad-title",
       "name": "Phase 35 · 交付黑帧垫长",
       "tab": "渲染队列对话框",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p35-colorhold-title",
       "name": "Phase 35 · 选色保留",
       "tab": "调色",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p35-apad-title",
       "name": "Phase 35 · 节目静音垫长",
       "tab": "混音",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0574 UI plan/run tap + visible result; not 真机/I-010/I-023"
     },
     {
       "id": "p36-bake-title",
@@ -1321,6 +1321,12 @@
       "name": "商店/支付/真机 V-*",
       "severity": "out_of_scope_cloud",
       "evidence": "V-022等 unvalidated"
+    },
+    {
+      "id": "GAP-launch-checklist-strict",
+      "name": "上线门禁仍未满足（最严厉）",
+      "severity": "launch_blocker",
+      "evidence": "ADR 0574 plan v1.8 checklist: I-010/I-023/真机/商店/付费/Web encode/box AVD KVM/reopen≠cold OS still unmet"
     }
   ],
   "operationChains": [
@@ -1502,6 +1508,30 @@
       "web": "not_ported",
       "android": "not_full_workbench_ui",
       "evidence": "commercial_ui_interaction_linux_test.dart + upgraded reopen/L2/proxy-qa"
+    },
+    {
+      "id": "CHAIN-ui-strict-batch-100",
+      "steps": [
+        "navigate tab or render-queue or inspector",
+        "tap plan/run/compile/detect",
+        "assert visible note/filter/summary/missing"
+      ],
+      "linux": "covered_commercial_e2e_ui_interaction",
+      "web": "ui_shared_partial_no_encode",
+      "android": "gap",
+      "evidence": "commercial_ui_strict_batch_linux_test.dart ADR 0574"
+    },
+    {
+      "id": "CHAIN-separate-process-reopen-probe",
+      "steps": [
+        "edit timeline in-process",
+        "write project JSON",
+        "flutter test harness in new OS process restores"
+      ],
+      "linux": "covered_commercial_e2e_separate_process_reopen_not_cold_os",
+      "web": "gap",
+      "android": "gap",
+      "evidence": "project_reopen_probe_harness_test via Process.run; NOT cold app relaunch / 真机"
     }
   ],
   "acceptancePolicy": {
@@ -1514,9 +1544,11 @@
   },
   "uiInteractionPolicy": {
     "statusCovered": "covered_commercial_e2e_ui_interaction",
-    "stillInventory": "covered_assembly / L0",
+    "stillInventory": "none_on_linux_titles_after_0574_batch; residual gaps are result-depth/paid/device",
     "sessionPartialOk": true,
     "noFakeDrag": true,
-    "editingBayRailSearchOnDesktopShell": false
+    "editingBayRailSearchOnDesktopShell": false,
+    "separateProcessReopen": "flutter_test_subprocess_not_cold_os_relaunch",
+    "strictBarNote": "inventory/session-seeded/in-process restore/simulator/Actions emu ≠ launch acceptance"
   }
 }
