@@ -1,9 +1,16 @@
-# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.12
+# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.13
 
 日期：2026-12-07（Asia/Shanghai）  
 基线 tip（第一轮报告）：`a7e5e476596e622176bb9bccedc6750db2838ce4`（ADR 0564）  
 计划原文：`7e058a8c`（ADR 0562）；CST-W1：`724b66cf`（ADR 0563）  
 English theme: *Full commercial-launch coverage — every feature & operation chain on Linux/Web/Android; no sampling theater*
+
+## 0j. v1.13 修订（ADR 0579 / t415u · Web 深度 + 缺口断言）
+
+- **不提升**剩余 8 项 plan-tap（仍无次级控件）；`ui_interaction` **106** / `plan_tap` **8**。
+- 加深 Web 工作台：`commercial_workbench_ui_web_depth_test.dart`（silence→cleanup preset→color→bake refuse；brand/search/undo；marks restore 缺口）；扩展 `commercial_operation_paths_web_test.dart`（bake 图不解锁编码、多片段草稿仍 Unavailable）。
+- Linux：`commercial_ui_gap_asserts_linux_test.dart` 诚实断言 marks 不进 `restoreProjectJson`、独立进程重开 Linux-only ≠ 冷启动、矩阵 acceptancePolicy 全 false。
+- **上线门禁清单仍全部未满足**。
 
 ## 0i. v1.12 修订（ADR 0578 / t415u · Web 工作台深度 + 不灌水）
 

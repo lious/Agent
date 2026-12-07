@@ -1345,6 +1345,18 @@
       "name": "各目标 OS 真机系统验收",
       "severity": "official_open",
       "evidence": "ADR 0578 launch checklist"
+    },
+    {
+      "id": "GAP-marks-restore",
+      "name": "in/out marks not restored by restoreProjectJson",
+      "severity": "documented_gap",
+      "evidence": "ADR 0579 commercial_ui_gap_asserts_linux_test"
+    },
+    {
+      "id": "GAP-reopen-not-cold",
+      "name": "separate-process flutter reopen ≠ cold OS/app relaunch",
+      "severity": "documented_gap",
+      "evidence": "ADR 0575/0579 Linux-only harness"
     }
   ],
   "operationChains": [
@@ -1647,10 +1659,14 @@
       "p21-review-title"
     ],
     "planTapOnlyWhenSingleButton": true,
-    "lastAuditAdr": "0578",
+    "lastAuditAdr": "0579",
     "linuxUiInteraction": 106,
     "linuxPlanTapRemaining": 8,
     "webWorkbenchWidgetTests": "apps/studio_web/test/commercial_workbench_ui_web_test.dart",
-    "depth4File": "packages/studio_editor_ui/test/commercial/commercial_ui_depth4_linux_test.dart"
+    "depth4File": "packages/studio_editor_ui/test/commercial/commercial_ui_depth4_linux_test.dart",
+    "webWorkbenchDepthFile": "apps/studio_web/test/commercial_workbench_ui_web_depth_test.dart",
+    "gapAssertsFile": "packages/studio_editor_ui/test/commercial/commercial_ui_gap_asserts_linux_test.dart",
+    "marksNotInProjectJsonRestore": true,
+    "reopenNotColdOs": true
   }
 }

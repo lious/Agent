@@ -1,8 +1,8 @@
 {
   "schema": "studio.phase40.commercialSystemTest.v2",
   "timezone": "Asia/Shanghai",
-  "recordedAt": "2026-12-08 00:10:27 Asia/Shanghai",
-  "priorTip": "7d6fee88d97c913caeb3bae7c8f66b0ceb21ba00",
+  "recordedAt": "2026-12-08 00:34:13 Asia/Shanghai",
+  "priorTip": "6f89a6c5831914d2bfd326ee44addd7d0b9b985e",
   "matrix": "tools/3platform/phase40-commercial-coverage-matrix.json",
   "adrs": [
     "0562",
@@ -21,11 +21,12 @@
     "0575",
     "0576",
     "0577",
-    "0578"
+    "0578",
+    "0579"
   ],
   "uiInteraction": {
-    "depth4File": "packages/studio_editor_ui/test/commercial/commercial_ui_depth4_linux_test.dart",
-    "webWorkbenchUiFile": "apps/studio_web/test/commercial_workbench_ui_web_test.dart",
+    "webDepthFile": "apps/studio_web/test/commercial_workbench_ui_web_depth_test.dart",
+    "gapAssertsFile": "packages/studio_editor_ui/test/commercial/commercial_ui_gap_asserts_linux_test.dart",
     "promotedFromPlanTap": 0,
     "linuxUiInteraction": 106,
     "linuxPlanTapRemaining": 8,
@@ -40,7 +41,6 @@
       "p20-health-title",
       "p21-review-title"
     ],
-    "leftoverReason": "single plan/run/compile (+ Text results only); no secondary control/enterText/panel switch",
     "stillNotLaunchAcceptance": [
       "I-010",
       "I-023",
@@ -53,7 +53,7 @@
       "plan-tap remaining 8",
       "reopen ≠ cold process",
       "workbench-rail-search EditingBay-only",
-      "marks not restored by restoreProjectJson"
+      "marks not in project JSON restore"
     ]
   },
   "officialAcceptanceMarkedComplete": {
@@ -64,12 +64,11 @@
     "storeRelease": false
   },
   "gates": {
-    "commercialOnly": "51/51 (+1 skipped harness when env unset)",
-    "directedAssemblyPlusCommercial": "158/158 (directed assembly + commercial 51; +1 skipped)",
-    "depth4Suite": "4/4 commercial_ui_depth4_linux_test",
-    "webCommercialUi": "3/3 commercial_workbench_ui_web_test (+ existing web commercial paths/blocker green)",
-    "note": "Full-package flutter test without matching prior media fixture recipe is out of scope this ADR; CI runs test/commercial + studio_web."
+    "commercialOnly": "54/54 (+1 skipped harness when env unset)",
+    "directedAssemblyPlusCommercial": "161/161 (matrix directedAssemblyEvidence + commercial; +1 skipped) — narrower than historical full directed+commercial 358+1; not claiming 358 this run",
+    "webCommercialCombined": "14/14 (workbench UI + depth + operation paths + blocker)",
+    "gapAsserts": "3/3 commercial_ui_gap_asserts_linux_test"
   },
-  "ciNote": "ADR 0577: desktop 47857917228 success (Win/mac/Linux); android 47857917412 success; ios 47857917139 failure/cancelled (job cancelled, never product-green — runner starvation / concurrency cancel ≠ product test failure). Linux-only reopen skip kept.",
-  "note": "ADR 0578 Web workbench UI depth + no plan-tap inflate; launch checklist unmet"
+  "ciNote": "ADR 0578: desktop 47863198552 success (Win/mac/Linux); android 47863198124 success; ios 47863198210 failure/cancelled (0 steps — runner starve/cancel ≠ product test failure). Linux-only reopen skip kept.",
+  "note": "ADR 0579 Web depth + gap asserts; launch checklist unmet; no plan-tap inflate"
 }
