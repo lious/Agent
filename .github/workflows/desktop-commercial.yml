@@ -38,7 +38,11 @@ jobs:
       - name: Install linux build deps
         run: |
           sudo apt-get update -y
-          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev
+          # libsecret-1-dev required by flutter_secure_storage_linux
+          # (pkg_check_modules libsecret-1>=0.18.4); missing → CMake "Unable to generate build files"
+          sudo apt-get install -y \
+            clang cmake ninja-build pkg-config \
+            libgtk-3-dev liblzma-dev libsecret-1-dev
       - run: flutter pub get
       - name: Commercial E2E + L0/L2 (editor_ui)
         working-directory: packages/studio_editor_ui

@@ -1,9 +1,15 @@
-# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.4
+# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.5
 
 日期：2026-12-07（Asia/Shanghai）  
 基线 tip（第一轮报告）：`a7e5e476596e622176bb9bccedc6750db2838ce4`（ADR 0564）  
 计划原文：`7e058a8c`（ADR 0562）；CST-W1：`724b66cf`（ADR 0563）  
 English theme: *Full commercial-launch coverage — every feature & operation chain on Linux/Web/Android; no sampling theater*
+
+## 0b. v1.5 修订（ADR 0571）
+
+- Desktop Linux CI：`libsecret-1-dev`（`flutter_secure_storage_linux` CMake 依赖）；修 47824920101 的 “Unable to generate build files”。
+- Linux E2E：新增 `CHAIN-delivery-prep`（品牌→调色配方→QC→发布元数据→归档→矩阵→精修 bake 计划）。
+- 114 项多数仍为入口核对；不宣称 I-010 / I-023 / 真机 / 商店 / 付费。
 
 ## 0a. v1.4 修订（ADR 0570）
 

@@ -1,48 +1,19 @@
 {
   "schema": "studio.phase40.commercialSystemTest.v2",
   "timezone": "Asia/Shanghai",
-  "recordedAt": "2026-12-07 20:54:27 CST",
-  "priorTip": "1903ffa1285011456635de0a9a06fa864f46de98",
+  "recordedAt": "2026-12-07 21:12:00 CST",
+  "priorTip": "0b07d4a760127138a0b2c13bb0819489217f787b",
   "matrix": "tools/3platform/phase40-commercial-coverage-matrix.json",
-  "adrs": [
-    "0562",
-    "0563",
-    "0564",
-    "0565",
-    "0566",
-    "0567",
-    "0568",
-    "0569",
-    "0570"
-  ],
+  "adrs": ["0562", "0563", "0564", "0565", "0566", "0567", "0568", "0569", "0570", "0571"],
   "linuxE2E": {
-    "newTestsFile": "packages/studio_editor_ui/test/commercial/commercial_e2e_more_chains_linux_test.dart",
-    "addedThisPass": [
-      "CHAIN-primary-tab-plans"
-    ],
-    "priorAdded": [
-      "CHAIN-proxy-qa-prefab",
-      "CHAIN-ai-writeback UI",
-      "closer-to-cold drafts reopen",
-      "mixer→bake",
-      "CHAIN-import-edit-export-reopen",
-      "CHAIN-caption-full"
-    ],
-    "stillInventoryOnly": "most of 114 phase titles beyond L0 visibility + selected primary plans",
+    "addedThisPass": ["CHAIN-delivery-prep"],
+    "stillInventoryOnly": "most of 114 phase titles beyond L0 + selected chain partials",
     "notColdOsRestart": true
   },
-  "androidCi": {
-    "unitApkRun": "https://github.com/lious/Agent/actions/runs/47822084292 job unit+APK success",
-    "emuPriorFail": "cd lost across emulator-runner script lines; looking for repo-root integration_test",
-    "fix": "working-directory apps/studio_android_harness + platform-tools packages",
-    "workflow": ".github/workflows/android-commercial.yml"
-  },
-  "multiplatformCi": {
-    "desktop": ".github/workflows/desktop-commercial.yml",
-    "iosSimulator": ".github/workflows/ios-simulator-commercial.yml",
-    "priorFail": "SQLITE_RUNTIME_NOT_APPROVED on caption FoundationApp",
-    "fix": "allowUnqualifiedSqliteForDevelopment when CI=true only",
-    "runners": "ubuntu-latest / windows-latest / macos-latest only"
+  "desktopCi": {
+    "priorFailRun": "https://github.com/lious/Agent/actions/runs/47824920101",
+    "rootCause": "CMake pkg_check_modules libsecret-1>=0.18.4 (flutter_secure_storage_linux)",
+    "fix": "apt install libsecret-1-dev in desktop-commercial.yml linux job"
   },
   "officialAcceptanceMarkedComplete": {
     "I-010": false,
@@ -52,11 +23,9 @@
     "storeRelease": false
   },
   "gates": {
-    "analyzeEditorSdkWeb": "0 issues",
-    "directedPlusCommercial": "323/323 (311 + commercial 12)",
-    "commercialOnly": "12/12",
+    "commercialOnly": "13/13",
+    "directedPlusCommercial": "324/324 (311 + commercial 13)",
     "studioWebFull": "22/22"
   },
-  "note": "ADR 0570: Linux primary-tab plans E2E; Android emu cwd; CI sqlite escape for caption. Not commercial-launch complete.",
-  "tip": "1c503c2a64f9e09756a0eed28db13f834a5521a4"
+  "note": "ADR 0571: libsecret for Linux demo build; CHAIN-delivery-prep. Not commercial-launch complete."
 }

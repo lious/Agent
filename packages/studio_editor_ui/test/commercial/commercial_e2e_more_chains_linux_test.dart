@@ -322,4 +322,61 @@ void main() {
       await t.pumpAndSettle();
     },
   );
+
+  testWidgets(
+    'commercial E2E CHAIN-delivery-prep: brand→look→QC→publish→archive→matrix→bake',
+    (t) async {
+      // Coherent pre-delivery path. Not I-010/I-023/真机; bake uses plan only
+      // (Capturing path covered elsewhere). Brand/look/QC/publish/archive are
+      // existing product panels, not invented features.
+      final s = DesktopWorkbenchSession();
+      addTearDown(s.dispose);
+      s.putMedia(
+        MediaBinEntry(
+          source: MediaCacheSource(
+            assetId: 'p40-delivery',
+            sourceHash: 'a' * 64,
+            uri: 'fixture-delivery.mp4',
+            durationUs: 2000000,
+          ),
+          name: 'fixture-delivery.mp4',
+          type: MediaBinType.video,
+        ),
+      );
+      await pumpShell(t, s);
+
+      await click(t, 'pro-tab-品牌');
+      await click(t, 'p6-brand-starter');
+      await click(t, 'p6-brand-apply');
+      expect(find.byKey(const Key('p6-brand-diff')), findsOneWidget);
+
+      await click(t, 'pro-render-queue');
+      await click(t, 'p21-look-plan');
+      expect(s.professional.lookMatchPlan, isNotNull);
+      expect(find.byKey(const Key('p21-look-summary')), findsOneWidget);
+
+      await click(t, 'p18-qc-analyze');
+      expect(s.professional.qcReport, isNotNull);
+      expect(find.byKey(const Key('p18-qc-verdict')), findsOneWidget);
+
+      await click(t, 'p18-publish-build');
+      expect(s.professional.publishNote, isNotNull);
+      expect(find.byKey(const Key('p18-publish-note')), findsOneWidget);
+
+      await click(t, 'p10-archive-mode-trimmedWithHandles');
+      await click(t, 'p10-project-archive-run');
+      expect(s.professional.archiveManifest, isNotNull);
+      expect(s.professional.archiveNote, contains('sha256Ok=true'));
+
+      await click(t, 'p20-matrix-plan');
+      expect(s.professional.matrixPlan, isNotNull);
+
+      await click(t, 'p36-bake-plan');
+      expect(s.professional.finisherBakeVideoFilterGraph, isNotEmpty);
+      expect(s.professional.finisherBakeAudioFilterGraph, isNotEmpty);
+
+      await t.tap(find.text('关闭'));
+      await t.pumpAndSettle();
+    },
+  );
 }

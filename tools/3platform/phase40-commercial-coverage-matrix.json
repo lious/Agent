@@ -143,11 +143,11 @@
       "id": "p6-brand-title",
       "name": "Phase 6 · Brand Kit / 参数化标题卡",
       "tab": "品牌",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_partial",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "CHAIN-delivery-prep + prior assembly; not full per-feature E2E"
     },
     {
       "id": "p6-filtergraph-title",
@@ -243,11 +243,11 @@
       "id": "p10-project-archive-title",
       "name": "Phase 10 · 一键归档打包与跨机迁移校验",
       "tab": "全局旁路(各 tab 外)",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_partial",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "CHAIN-delivery-prep + prior assembly; not full per-feature E2E"
     },
     {
       "id": "p11-hw-codec-title",
@@ -533,11 +533,11 @@
       "id": "p18-qc-title",
       "name": "Phase 18 · 播出与平台成片质检",
       "tab": "渲染队列对话框",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_partial",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "CHAIN-delivery-prep + prior assembly; not full per-feature E2E"
     },
     {
       "id": "p18-stab-title",
@@ -553,11 +553,11 @@
       "id": "p18-publish-title",
       "name": "Phase 18 · 创作者发布元数据",
       "tab": "渲染队列对话框",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_partial",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "CHAIN-delivery-prep + prior assembly; not full per-feature E2E"
     },
     {
       "id": "p19-sync-title",
@@ -633,11 +633,11 @@
       "id": "p20-matrix-title",
       "name": "Phase 20 · 多版本批量交付矩阵",
       "tab": "渲染队列对话框",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_partial",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "CHAIN-delivery-prep + prior assembly; not full per-feature E2E"
     },
     {
       "id": "p21-conform-title",
@@ -673,11 +673,11 @@
       "id": "p21-look-title",
       "name": "Phase 21 · 镜头调色配方迁移",
       "tab": "渲染队列对话框",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_partial",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "CHAIN-delivery-prep + prior assembly; not full per-feature E2E"
     },
     {
       "id": "p22-room-title",
@@ -1243,11 +1243,11 @@
       "id": "p36-bake-title",
       "name": "Phase 36 · 成片精修烘焙",
       "tab": "渲染队列对话框",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_partial",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "CHAIN-delivery-prep + prior assembly; not full per-feature E2E"
     }
   ],
   "phaseFeatureCount": 114,
@@ -1313,7 +1313,8 @@
       "id": "GAP-ios-win-mac",
       "name": "iOS/Windows/macOS 系统测",
       "severity": "actions_workflows_added; first_runs_failed_sqlite_ci_fixed_pending_verify",
-      "evidence": "desktop-commercial.yml + ios-simulator-commercial.yml (ADR 0569/0570); Simulator/desktop CI ≠ 真机; CI sqlite unqualified for caption FoundationApp only"
+      "evidence": "desktop-commercial.yml + ios-simulator-commercial.yml (ADR 0569/0570); Simulator/desktop CI ≠ 真机; CI sqlite unqualified for caption FoundationApp only",
+      "desktopLinuxBuildNote": "47824920101 failed missing libsecret-1-dev; ADR 0571 adds apt package"
     },
     {
       "id": "GAP-V-store-pay",
@@ -1428,6 +1429,22 @@
       "web": "partial_ui_shared",
       "android": "gap",
       "evidence": "commercial_e2e_more_chains_linux_test CHAIN-primary-tab-plans; still not 114×full E2E"
+    },
+    {
+      "id": "CHAIN-delivery-prep",
+      "steps": [
+        "brand starter/apply",
+        "look match plan",
+        "master QC analyze",
+        "publish metadata build",
+        "project archive trimmedWithHandles",
+        "delivery matrix plan",
+        "finisher bake plan"
+      ],
+      "linux": "covered_commercial_e2e",
+      "web": "partial_ui_shared_no_encode",
+      "android": "gap",
+      "evidence": "commercial_e2e_more_chains_linux_test CHAIN-delivery-prep"
     }
   ],
   "acceptancePolicy": {
