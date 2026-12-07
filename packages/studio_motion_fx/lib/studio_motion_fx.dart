@@ -40,3 +40,4 @@ export 'src/keystone_perspective/keystone_perspective.dart';
 export 'src/inverse_telecine/inverse_telecine.dart';
 export 'src/shear/shear.dart';
 export 'src/dblur/dblur.dart';
+export 'src/smartblur/smartblur.dart';
