@@ -301,8 +301,8 @@ void main() {
     );
   });
 
-  test('multi-input concat with bake fails explicitly', () async {
-    final root = await Directory.systemTemp.createTemp('studio-p37-multi-');
+  test('homogeneous multi-input concat with bake succeeds', () async {
+    final root = await Directory.systemTemp.createTemp('studio-p38-homo-');
     addTearDown(() => root.delete(recursive: true));
     final source = await _makePlate(root, durationSec: 1);
     final executor = FfmpegRenderExecutor(
@@ -311,27 +311,104 @@ void main() {
       ffprobe: '/usr/bin/ffprobe',
     );
 
+    final none = await executor.execute(
+      _request(
+        jobId: 'multi-none',
+        source: source,
+        output: '${root.path}/out/multi-none.mp4',
+        durationUs: 1000000,
+        inputs: [
+          RenderInputClip(
+            path: source,
+            timelineStartUs: 0,
+            durationUs: 500000,
+            hasVideo: true,
+            hasAudio: true,
+          ),
+          RenderInputClip(
+            path: source,
+            timelineStartUs: 500000,
+            sourceInUs: 500000,
+            durationUs: 500000,
+            hasVideo: true,
+            hasAudio: true,
+          ),
+        ],
+      ),
+    );
+    final baked = await executor.execute(
+      _request(
+        jobId: 'multi-bake',
+        source: source,
+        output: '${root.path}/out/multi-bake.mp4',
+        durationUs: 1000000,
+        videoFilterComplex: kMildVideoGraph,
+        inputs: [
+          RenderInputClip(
+            path: source,
+            timelineStartUs: 0,
+            durationUs: 500000,
+            hasVideo: true,
+            hasAudio: true,
+          ),
+          RenderInputClip(
+            path: source,
+            timelineStartUs: 500000,
+            sourceInUs: 500000,
+            durationUs: 500000,
+            hasVideo: true,
+            hasAudio: true,
+          ),
+        ],
+      ),
+    );
+    expect(await _fileSha(none.outputPath), isNot(equals(await _fileSha(baked.outputPath))));
+    final probe = await _probe(baked.outputPath);
+    final video = (probe['streams'] as List)
+        .cast<Map<String, dynamic>>()
+        .firstWhere((s) => s['codec_type'] == 'video');
+    expect(video['width'], 320);
+    expect(video['height'], 180);
+  });
+
+  test('inhomogeneous geometry multi-input + bake fails closed', () async {
+    final root = await Directory.systemTemp.createTemp('studio-p38-mis-');
+    addTearDown(() => root.delete(recursive: true));
+    final small = await _makePlate(root, durationSec: 1);
+    final bigPath = '${root.path}/big.mkv';
+    final bigGen = await Process.run('/usr/bin/ffmpeg', [
+      '-v', 'error', '-nostdin',
+      '-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=24:duration=1,format=yuv420p',
+      '-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=48000:duration=1',
+      '-c:v', 'ffv1', '-c:a', 'pcm_s16le', '-shortest', bigPath,
+    ]);
+    expect(bigGen.exitCode, 0, reason: '${bigGen.stderr}');
+    final executor = FfmpegRenderExecutor(
+      outputDirectory: '${root.path}/out',
+      ffmpeg: '/usr/bin/ffmpeg',
+      ffprobe: '/usr/bin/ffprobe',
+    );
+    final out = '${root.path}/out/mis.mp4';
     await expectLater(
       () => executor.execute(
         _request(
-          jobId: 'multi',
-          source: source,
-          output: '${root.path}/out/multi.mp4',
-          durationUs: 1000000,
+          jobId: 'mis',
+          source: small,
+          output: out,
+          durationUs: 2000000,
           videoFilterComplex: kMildVideoGraph,
           inputs: [
             RenderInputClip(
-              path: source,
+              path: small,
               timelineStartUs: 0,
-              durationUs: 500000,
+              durationUs: 1000000,
               hasVideo: true,
               hasAudio: true,
             ),
             RenderInputClip(
-              path: source,
-              timelineStartUs: 500000,
-              sourceInUs: 500000,
-              durationUs: 500000,
+              path: bigPath,
+              timelineStartUs: 1000000,
+              durationUs: 1000000,
               hasVideo: true,
               hasAudio: true,
             ),
@@ -342,10 +419,11 @@ void main() {
         isA<RenderExecutionException>().having(
           (e) => e.code,
           'code',
-          'EXPORT_BAKE_MULTI_INPUT_UNSUPPORTED',
+          'EXPORT_BAKE_MULTI_INPUT_INHOMOGENEOUS',
         ),
       ),
     );
+    expect(File(out).existsSync(), isFalse);
   });
 
   test('audio bake alone maps [aout] and changes duration with apad', () async {

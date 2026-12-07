@@ -458,16 +458,42 @@ final class FfmpegRenderExecutor implements RenderJobExecutor {
         issue?.message ?? 'export bake apply rejected',
       );
     }
+    // Phase 38.02: multi-input + bake is allowed only when every input
+    // is homogeneous under ExportMultiInputBakePreflight. Never delete
+    // this gate in favor of blind concat (FFmpeg can exit 0 while
+    // stealing the first clip's geometry/sample params).
     if (!bakePlan.isNoOp && request.inputs.length > 1) {
-      // Concat + bake pad/mapping is not honest on this path yet.
-      // Fail explicitly rather than silently drop bake.
-      await _cleanupStage(stage);
-      throw const RenderExecutionException(
-        'EXPORT_BAKE_MULTI_INPUT_UNSUPPORTED',
-        'FfmpegRenderExecutor.execute cannot honestly apply a non-empty '
-        'export bake graph on multi-input concat; use a single input or '
-        'TimelineFiltergraphPlan once bake splice + map honesty land',
+      final requireAudio = bakePlan.appliedAudioFilterComplex.isNotEmpty;
+      final facts = <ExportMultiInputStreamFacts>[];
+      for (final clip in request.inputs) {
+        try {
+          facts.add(
+            await _probeExportMultiInputFacts(
+              clip,
+              requireAudioParams: requireAudio || clip.hasAudio,
+            ),
+          );
+        } on RenderExecutionException {
+          await _cleanupStage(stage);
+          rethrow;
+        }
+      }
+      final preflight = const ExportMultiInputBakePreflight().plan(
+        inputCount: request.inputs.length,
+        bakeIsNoOp: false,
+        facts: facts,
+        requireAudioParams: requireAudio,
       );
+      if (!preflight.ok) {
+        await _cleanupStage(stage);
+        final issue = preflight.issues.isEmpty ? null : preflight.issues.first;
+        throw RenderExecutionException(
+          issue?.code.id ??
+              ExportMultiInputBakeIssueCode.probeFailed.id,
+          issue?.message ??
+              'multi-input finisher-bake preflight rejected',
+        );
+      }
     }
 
     final sourceHasVideo = request.inputs.any((clip) => clip.hasVideo);
@@ -799,6 +825,96 @@ final class FfmpegRenderExecutor implements RenderJobExecutor {
       }
     }
     return false;
+  }
+
+
+  /// Probe one concat input for Phase 38 multi-input bake preflight.
+  Future<ExportMultiInputStreamFacts> _probeExportMultiInputFacts(
+    RenderInputClip clip, {
+    required bool requireAudioParams,
+  }) async {
+    final file = File(clip.path);
+    if (!await file.exists() || await file.length() == 0) {
+      throw RenderExecutionException(
+        ExportMultiInputBakeIssueCode.probeFailed.id,
+        'multi-input bake probe: missing or empty input ${clip.path}',
+      );
+    }
+    late final Map<String, dynamic> doc;
+    try {
+      final result = await Process.run(ffprobe, [
+        '-v',
+        'error',
+        '-show_streams',
+        '-of',
+        'json',
+        clip.path,
+      ]);
+      if (result.exitCode != 0) {
+        throw RenderExecutionException(
+          ExportMultiInputBakeIssueCode.probeFailed.id,
+          'ffprobe failed for ${clip.path}: exit=${result.exitCode}',
+        );
+      }
+      doc = jsonDecode('${result.stdout}') as Map<String, dynamic>;
+    } on ProcessException catch (e) {
+      throw RenderExecutionException(
+        ExportMultiInputBakeIssueCode.probeFailed.id,
+        'ffprobe unavailable for ${clip.path}: $e',
+      );
+    } on FormatException catch (e) {
+      throw RenderExecutionException(
+        ExportMultiInputBakeIssueCode.probeFailed.id,
+        'ffprobe JSON invalid for ${clip.path}: $e',
+      );
+    }
+    final streams = (doc['streams'] as List?) ?? const <dynamic>[];
+    Map<String, dynamic>? video;
+    Map<String, dynamic>? audio;
+    for (final raw in streams) {
+      if (raw is! Map) continue;
+      final s = Map<String, dynamic>.from(raw);
+      final type = '${s['codec_type']}';
+      if (type == 'video' && video == null) video = s;
+      if (type == 'audio' && audio == null) audio = s;
+    }
+    if (clip.hasVideo && video == null) {
+      throw RenderExecutionException(
+        ExportMultiInputBakeIssueCode.probeFailed.id,
+        'declared hasVideo but no video stream in ${clip.path}',
+      );
+    }
+    if ((clip.hasAudio || requireAudioParams) && audio == null) {
+      throw RenderExecutionException(
+        ExportMultiInputBakeIssueCode.probeFailed.id,
+        'audio params required but no audio stream in ${clip.path}',
+      );
+    }
+    int? width;
+    int? height;
+    String? pixFmt;
+    if (video != null) {
+      width = int.tryParse('${video['width']}');
+      height = int.tryParse('${video['height']}');
+      final pf = '${video['pix_fmt']}'.trim();
+      pixFmt = pf.isEmpty ? null : pf;
+    }
+    int? sampleRate;
+    int? channels;
+    if (audio != null) {
+      sampleRate = int.tryParse('${audio['sample_rate']}');
+      channels = int.tryParse('${audio['channels']}');
+    }
+    return ExportMultiInputStreamFacts(
+      hasVideo: clip.hasVideo,
+      hasAudio: clip.hasAudio,
+      width: width,
+      height: height,
+      pixFmt: pixFmt,
+      sampleRate: sampleRate,
+      channels: channels,
+      path: clip.path,
+    );
   }
 
   Future<int> _probeDurationUs(String path) async {
