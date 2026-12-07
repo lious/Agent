@@ -1,8 +1,8 @@
 {
   "schema": "studio.phase40.commercialSystemTest.v2",
   "timezone": "Asia/Shanghai",
-  "recordedAt": "2026-12-08 00:34:13 Asia/Shanghai",
-  "priorTip": "6f89a6c5831914d2bfd326ee44addd7d0b9b985e",
+  "recordedAt": "2026-12-08 01:14:53 Asia/Shanghai",
+  "priorTip": "493fad3692b9337db2c8446915140b5d049d2b11",
   "matrix": "tools/3platform/phase40-commercial-coverage-matrix.json",
   "adrs": [
     "0562",
@@ -22,11 +22,10 @@
     "0576",
     "0577",
     "0578",
-    "0579"
+    "0579",
+    "0580"
   ],
   "uiInteraction": {
-    "webDepthFile": "apps/studio_web/test/commercial_workbench_ui_web_depth_test.dart",
-    "gapAssertsFile": "packages/studio_editor_ui/test/commercial/commercial_ui_gap_asserts_linux_test.dart",
     "promotedFromPlanTap": 0,
     "linuxUiInteraction": 106,
     "linuxPlanTapRemaining": 8,
@@ -54,7 +53,8 @@
       "reopen ≠ cold process",
       "workbench-rail-search EditingBay-only",
       "marks not in project JSON restore"
-    ]
+    ],
+    "cloudAutomatableUiNearCeiling": true
   },
   "officialAcceptanceMarkedComplete": {
     "I-010": false,
@@ -64,11 +64,12 @@
     "storeRelease": false
   },
   "gates": {
-    "commercialOnly": "54/54 (+1 skipped harness when env unset)",
-    "directedAssemblyPlusCommercial": "161/161 (matrix directedAssemblyEvidence + commercial; +1 skipped) — narrower than historical full directed+commercial 358+1; not claiming 358 this run",
-    "webCommercialCombined": "14/14 (workbench UI + depth + operation paths + blocker)",
-    "gapAsserts": "3/3 commercial_ui_gap_asserts_linux_test"
+    "fullDirectedPlusCommercial": "372/372 (+1 skipped) — plan recipe workbench+professional+prefab+phase10–37+proxy_prerender+qa_erase+ai_workbench/writeback + test/commercial; NOT the narrow assembly-only 161",
+    "commercialOnly": "54/54 (+1 skipped) — from ADR 0579 commercial folder",
+    "webCommercialCombined": "14/14",
+    "directedAssemblyPlusCommercialNarrow": "161 — documented only to avoid confusion; not the full-suite number",
+    "historicalDirectedBaseline": "311 (suite declarations now ≈307 on plan paths; measured combined 372 with current commercial)"
   },
-  "ciNote": "ADR 0578: desktop 47863198552 success (Win/mac/Linux); android 47863198124 success; ios 47863198210 failure/cancelled (0 steps — runner starve/cancel ≠ product test failure). Linux-only reopen skip kept.",
-  "note": "ADR 0579 Web depth + gap asserts; launch checklist unmet; no plan-tap inflate"
+  "ciNote": "ADR 0579: android 47868092323 initially Debug APK Maven 429 (unit/commercial harness green); in-place --failed rerun → success (unit+APK+emulator). desktop 47868092442 Linux+Windows success; macOS cancelled twice with empty/queued steps (runner starvation ≠ product test failure; no further unbounded reruns). ios 47868092125 success. Linux-only reopen skip kept.",
+  "note": "ADR 0580 full directed+commercial verified; no plan-tap inflate; launch checklist unmet"
 }

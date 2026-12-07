@@ -1659,7 +1659,7 @@
       "p21-review-title"
     ],
     "planTapOnlyWhenSingleButton": true,
-    "lastAuditAdr": "0579",
+    "lastAuditAdr": "0580",
     "linuxUiInteraction": 106,
     "linuxPlanTapRemaining": 8,
     "webWorkbenchWidgetTests": "apps/studio_web/test/commercial_workbench_ui_web_test.dart",
@@ -1667,6 +1667,8 @@
     "webWorkbenchDepthFile": "apps/studio_web/test/commercial_workbench_ui_web_depth_test.dart",
     "gapAssertsFile": "packages/studio_editor_ui/test/commercial/commercial_ui_gap_asserts_linux_test.dart",
     "marksNotInProjectJsonRestore": true,
-    "reopenNotColdOs": true
+    "reopenNotColdOs": true,
+    "fullDirectedPlusCommercial": "372/372 (+1 skipped)",
+    "cloudAutomatableUiNearCeiling": true
   }
 }

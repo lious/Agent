@@ -1,9 +1,16 @@
-# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.13
+# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.14
 
 日期：2026-12-07（Asia/Shanghai）  
 基线 tip（第一轮报告）：`a7e5e476596e622176bb9bccedc6750db2838ce4`（ADR 0564）  
 计划原文：`7e058a8c`（ADR 0562）；CST-W1：`724b66cf`（ADR 0563）  
 English theme: *Full commercial-launch coverage — every feature & operation chain on Linux/Web/Android; no sampling theater*
+
+## 0k. v1.14 修订（ADR 0580 / t415u · 全量 directed+commercial 核实）
+
+- **不提升**剩余 8 项 plan-tap；不实现 Web encode / marks restore；不新增浅层 leftover 扫测。
+- 按计划口径重跑 **full directed + commercial**（`test/workbench` + `professional` + `prefab` + phase10 workbench + phase11–37 + proxy_prerender + qa_erase + ai_workbench/writeback + `test/commercial`）：**372/372 (+1 skipped)**。相对历史基线 311 directed 的声明数现为计划路径约 307（套件漂移 4）；与 commercial 合计本机实测 372+1skip，**不是** 161 的 assembly 子集。
+- Web commercial combined：**14/14**。
+- 云端可自动化 UI 覆盖接近诚实上限；**上线门禁清单仍全部未满足**。
 
 ## 0j. v1.13 修订（ADR 0579 / t415u · Web 深度 + 缺口断言）
 
