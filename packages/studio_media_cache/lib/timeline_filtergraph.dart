@@ -4,6 +4,15 @@ library;
 
 import 'dart:convert';
 
+import 'package:studio_interchange/studio_interchange.dart'
+    show
+        exportBakeApplyAudioTerminalPad,
+        exportBakeApplyEmitsBareApad,
+        exportBakeApplyEndsAtTerminal,
+        exportBakeApplyHasUnparseablePads,
+        exportBakeApplyNormalizeFilterComplex,
+        exportBakeApplyVideoTerminalPad;
+
 /// One timeline contribution with optional constant-rate retiming and audio gain.
 final class TimelineClipSpec {
   const TimelineClipSpec({
@@ -120,6 +129,8 @@ final class TimelineFiltergraphRequest {
     this.unsupported = const TimelineUnsupportedRequest(),
     this.includeLoudnorm = false,
     this.loudnormTargetLufs = -14,
+    this.videoFilterComplex = '',
+    this.audioFilterComplex = '',
   });
 
   final List<TimelineClipSpec> clips;
@@ -134,6 +145,18 @@ final class TimelineFiltergraphRequest {
   final TimelineUnsupportedRequest unsupported;
   final bool includeLoudnorm;
   final double loudnormTargetLufs;
+
+  /// Optional Phase 36 baked video `filter_complex` to splice after the
+  /// timeline main graph. Empty (default) means no video bake splice.
+  /// Non-empty graphs must already end at `[vout]`; this compiler only
+  /// rewrites pads onto the timeline terminal and never invents a second
+  /// set of exposure / colorhold / tpad semantics.
+  final String videoFilterComplex;
+
+  /// Optional Phase 36 baked audio `filter_complex` to splice after the
+  /// timeline main graph. Empty (default) means no audio bake splice.
+  /// Non-empty graphs must already end at `[aout]`.
+  final String audioFilterComplex;
 }
 
 /// Honest coverage declaration — never implies unsupported ops were burned in.
@@ -214,6 +237,114 @@ List<double> atempoChain(double rate) {
 }
 
 String _sec(int us) => (us / 1e6).toStringAsFixed(6);
+
+/// Validate a Phase 36 baked export graph for timeline splice.
+///
+/// Empty graphs are legal (no-op). Non-empty graphs must parse, must not
+/// contain forbidden export tokens, and must end at [terminalPad]. Does
+/// not clamp, reorder, or invent filter semantics.
+void _validateExportBakeGraph({
+  required String graph,
+  required String stream,
+  required String terminalPad,
+}) {
+  if (graph.isEmpty) {
+    return;
+  }
+  if (exportBakeApplyHasUnparseablePads(graph)) {
+    throw TimelineFiltergraphException(
+      'insufficientExportBakeSpec',
+      'Export bake $stream filter_complex has unparseable pad labels.',
+    );
+  }
+  if (graph.contains('stop_mode=clone')) {
+    throw const TimelineFiltergraphException(
+      'invalidExportBakeSpec',
+      'Export bake filter_complex contains stop_mode=clone.',
+    );
+  }
+  if (graph.contains('loudnorm')) {
+    throw const TimelineFiltergraphException(
+      'invalidExportBakeSpec',
+      'Export bake filter_complex contains loudnorm.',
+    );
+  }
+  if (graph.contains('enable=')) {
+    throw const TimelineFiltergraphException(
+      'invalidExportBakeSpec',
+      'Export bake filter_complex contains enable=.',
+    );
+  }
+  if (exportBakeApplyEmitsBareApad(graph)) {
+    throw const TimelineFiltergraphException(
+      'invalidExportBakeSpec',
+      'Export bake filter_complex contains a bare apad stage.',
+    );
+  }
+  if (!exportBakeApplyEndsAtTerminal(graph, terminalPad)) {
+    throw TimelineFiltergraphException(
+      'insufficientExportBakeSpec',
+      'Export bake $stream filter_complex must end at [$terminalPad].',
+    );
+  }
+}
+
+/// Rewrite a Phase 36 baked graph so its external `[0:v]` / `[0:a]`
+/// entry becomes [sourcePad], every non-terminal intermediate pad is
+/// uniquely renamed under [prefix], and the terminal pad is preserved.
+///
+/// Only bracket pad labels are rewritten. Filter bodies — including
+/// colorhold `format=gbrp,…,format=yuv420p` sandwiches and Phase 36
+/// domain order — stay intact. Never invents filter tokens.
+String _rewriteBakeGraphPads({
+  required String bakeGraph,
+  required String sourcePad,
+  required String terminalPad,
+  required String streamSelector,
+  required String prefix,
+}) {
+  final matches = RegExp(r'\[([^\]]+)\]').allMatches(bakeGraph).toList();
+  if (matches.isEmpty) {
+    throw TimelineFiltergraphException(
+      'insufficientExportBakeSpec',
+      'Export bake graph has no pad labels to splice onto [$sourcePad].',
+    );
+  }
+
+  final rename = <String, String>{};
+  var intermediateIndex = 0;
+  for (final match in matches) {
+    final name = match.group(1)!;
+    if (rename.containsKey(name)) {
+      continue;
+    }
+    if (name == terminalPad) {
+      rename[name] = terminalPad;
+    } else if (name == streamSelector) {
+      rename[name] = sourcePad;
+    } else {
+      rename[name] = '$prefix$intermediateIndex';
+      intermediateIndex += 1;
+    }
+  }
+
+  if (!rename.containsKey(streamSelector)) {
+    throw TimelineFiltergraphException(
+      'insufficientExportBakeSpec',
+      'Export bake graph missing [$streamSelector] entry pad.',
+    );
+  }
+
+  final buffer = StringBuffer();
+  var last = 0;
+  for (final match in matches) {
+    buffer.write(bakeGraph.substring(last, match.start));
+    buffer.write('[${rename[match.group(1)!]}]');
+    last = match.end;
+  }
+  buffer.write(bakeGraph.substring(last));
+  return buffer.toString();
+}
 
 /// Pure Dart compiler. Paths are opaque strings (no filesystem access).
 final class TimelineFiltergraphCompiler {
@@ -414,6 +545,76 @@ final class TimelineFiltergraphCompiler {
       }
     }
 
+    // Phase 37.03: optionally splice already-baked export graphs after
+    // the timeline main graph. Empty bake = no-op (existing goldens /
+    // argv unchanged). Illegal bake fails closed with contract codes.
+    final bakeVideo = exportBakeApplyNormalizeFilterComplex(
+      request.videoFilterComplex,
+    );
+    final bakeAudio = exportBakeApplyNormalizeFilterComplex(
+      request.audioFilterComplex,
+    );
+    _validateExportBakeGraph(
+      graph: bakeVideo,
+      stream: 'video',
+      terminalPad: exportBakeApplyVideoTerminalPad,
+    );
+    _validateExportBakeGraph(
+      graph: bakeAudio,
+      stream: 'audio',
+      terminalPad: exportBakeApplyAudioTerminalPad,
+    );
+
+    if (bakeVideo.isNotEmpty) {
+      if (videoOut == null) {
+        throw const TimelineFiltergraphException(
+          'insufficientExportBakeSpec',
+          'Video bake graph supplied but timeline has no video terminal.',
+        );
+      }
+      final rewritten = _rewriteBakeGraphPads(
+        bakeGraph: bakeVideo,
+        sourcePad: videoOut,
+        terminalPad: exportBakeApplyVideoTerminalPad,
+        streamSelector: '0:v',
+        prefix: 'ebv',
+      );
+      videoFilters.addAll(
+        rewritten.split(';').where((part) => part.isNotEmpty),
+      );
+      videoOut = exportBakeApplyVideoTerminalPad;
+      compiled.add('export_bake_video');
+      notes.add(
+        'Spliced Phase 36 video bake filter_complex onto timeline '
+        'terminal; pads rewritten to a single [vout].',
+      );
+    }
+
+    if (bakeAudio.isNotEmpty) {
+      if (audioOut == null) {
+        throw const TimelineFiltergraphException(
+          'insufficientExportBakeSpec',
+          'Audio bake graph supplied but timeline has no audio terminal.',
+        );
+      }
+      final rewritten = _rewriteBakeGraphPads(
+        bakeGraph: bakeAudio,
+        sourcePad: audioOut,
+        terminalPad: exportBakeApplyAudioTerminalPad,
+        streamSelector: '0:a',
+        prefix: 'eba',
+      );
+      audioFilters.addAll(
+        rewritten.split(';').where((part) => part.isNotEmpty),
+      );
+      audioOut = exportBakeApplyAudioTerminalPad;
+      compiled.add('export_bake_audio');
+      notes.add(
+        'Spliced Phase 36 audio bake filter_complex onto timeline '
+        'terminal; pads rewritten to a single [aout].',
+      );
+    }
+
     final filterComplex = [...videoFilters, ...audioFilters].join(';');
     final maps = <String>[];
     if (videoOut != null) {
@@ -470,6 +671,8 @@ final class TimelineFiltergraphCompiler {
       'audioBitrateKbps': request.audioBitrateKbps,
       'includeLoudnorm': request.includeLoudnorm,
       'loudnormTargetLufs': request.loudnormTargetLufs,
+      'videoFilterComplex': bakeVideo,
+      'audioFilterComplex': bakeAudio,
       'filterComplex': filterComplex,
       'unsupported': request.unsupported.toJson(),
     };
