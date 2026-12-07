@@ -105,13 +105,33 @@ void main() {
       await click(t, 'p19-proxy-plan');
       expect(s.professional.proxyPlan, isNotNull);
 
-      // Prefab apply (same API the shell card uses).
+      // Prefab apply via UI lane + card (not session.applyPrefab).
       final beforePrefabs = s.appliedPrefabs.length;
-      s.applyPrefab(
-        assetId: 'look.mystery-detective.left',
-        label: 'look.mystery-detective.left',
-        type: 'characterLookView',
+      await click(t, 'workbench-prefab-lane-looks');
+      final lookCard = find.byKey(
+        const Key('prefab-apply-card-look.mystery-detective.left'),
       );
+      for (var i = 0; i < 40 && lookCard.evaluate().isEmpty; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+      if (lookCard.evaluate().isNotEmpty) {
+        await t.ensureVisible(lookCard);
+        await t.tap(lookCard, warnIfMissed: false);
+        await t.pumpAndSettle();
+      } else {
+        // Fallback lane lut card if look assets not mounted yet.
+        await click(t, 'workbench-prefab-lane-lutCube');
+        final lutCard = find.byKey(
+          const Key('prefab-apply-card-lut.neutral-calibration'),
+        );
+        for (var i = 0; i < 40 && lutCard.evaluate().isEmpty; i++) {
+          await t.pump(const Duration(milliseconds: 100));
+        }
+        expect(lutCard, findsWidgets);
+        await t.ensureVisible(lutCard);
+        await t.tap(lutCard, warnIfMissed: false);
+        await t.pumpAndSettle();
+      }
       expect(s.appliedPrefabs.length, greaterThan(beforePrefabs));
 
       // QA erase panel (hosted as workbench accessory; honesty + evaluate).

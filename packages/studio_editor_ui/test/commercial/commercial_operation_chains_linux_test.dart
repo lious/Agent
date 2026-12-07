@@ -297,9 +297,8 @@ void main() {
       expect(c.finisherBakeVideoFilterGraph, isNotEmpty);
       expect(c.finisherBakeAudioFilterGraph, isNotEmpty);
 
-      final jobId = c.enqueue(exchange.ExportPreset.h264);
-      await c.runQueuedJob(jobId);
-      await t.pumpAndSettle();
+      await click(t, 'pro-queue-enqueue-h264');
+      await click(t, 'pro-queue-run');
 
       final req = capturing.lastRequest;
       expect(req, isNotNull);

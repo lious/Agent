@@ -126,11 +126,24 @@ void main() {
       addTearDown(s.dispose);
       seedExportMedia(s);
 
-      // Edit: split default clip so reopen must preserve remnant IDs/timings.
+      await pumpShell(
+        t,
+        s,
+        renderExecutor: capturing,
+        renderOutputDirectory: '/tmp/studio-p40-e2e-renders',
+      );
+
+      // Edit via UI: select clip, ruler tap scrub (onTapDown), 分割 button.
       final clipCountBefore = s.clips.length;
-      s.selectClip('clip-v1');
-      s.scrubTo(1000000);
-      s.splitAtPlayhead();
+      await click(t, 'workbench-clip-clip-v1');
+      final ruler = find.byKey(const Key('workbench-ruler'));
+      await t.ensureVisible(ruler);
+      final box = t.getRect(ruler);
+      await t.tapAt(Offset(box.left + box.width * 0.25, box.center.dy));
+      await t.pumpAndSettle();
+      await t.ensureVisible(find.text('分割'));
+      await t.tap(find.text('分割'), warnIfMissed: false);
+      await t.pumpAndSettle();
       expect(s.clips.length, greaterThan(clipCountBefore));
       final editedClipIds = s.clips.map((c) => c.id).toList()..sort();
       final editedSnapshot = jsonEncode([
@@ -143,13 +156,6 @@ void main() {
           },
       ]);
 
-      await pumpShell(
-        t,
-        s,
-        renderExecutor: capturing,
-        renderOutputDirectory: '/tmp/studio-p40-e2e-renders',
-      );
-
       await click(t, 'pro-render-queue');
       await click(t, 'p36-bake-plan');
       final c = s.professional;
@@ -158,9 +164,9 @@ void main() {
       final videoGraph = c.finisherBakeVideoFilterGraph;
       final audioGraph = c.finisherBakeAudioFilterGraph;
 
-      final jobId = c.enqueue(exchange.ExportPreset.h264);
-      await c.runQueuedJob(jobId);
-      await t.pumpAndSettle();
+      // Execute via queue UI buttons (not session.enqueue/runQueuedJob).
+      await click(t, 'pro-queue-enqueue-h264');
+      await click(t, 'pro-queue-run');
       expect(capturing.lastRequest, isNotNull);
       expect(capturing.lastRequest!.videoFilterComplex, videoGraph);
       expect(capturing.lastRequest!.audioFilterComplex, audioGraph);
@@ -209,13 +215,7 @@ void main() {
       // After reopen, controller bake fields are not auto-hydrated from JSON.
       // Re-plan (same op as p36-bake-plan) and execute with an explicit executor.
       final capturing2 = CapturingRenderExecutor();
-      reopened.professional.renderExecutor = capturing2;
-      reopened.professional.renderOutputDirectory =
-          '/tmp/studio-p40-e2e-renders-reopen';
-      reopened.professional.planFinisherBake();
-      expect(reopened.professional.finisherBakeVideoFilterGraph, videoGraph);
-      expect(reopened.professional.finisherBakeAudioFilterGraph, audioGraph);
-      // UI still exposes bake controls after restore+shell mount.
+      // Re-plan via UI after restore (bake fields not auto-hydrated from JSON).
       await pumpShell(
         t,
         reopened,
@@ -224,8 +224,9 @@ void main() {
       );
       await click(t, 'pro-render-queue');
       expect(find.byKey(const Key('p36-bake-plan')), findsOneWidget);
-      final job2 = reopened.professional.enqueue(exchange.ExportPreset.h264);
-      await reopened.professional.runQueuedJob(job2);
+      await click(t, 'p36-bake-plan');
+      await click(t, 'pro-queue-enqueue-h264');
+      await click(t, 'pro-queue-run');
       expect(capturing2.lastRequest, isNotNull);
       expect(capturing2.lastRequest!.videoFilterComplex, videoGraph);
       expect(capturing2.lastRequest!.audioFilterComplex, audioGraph);

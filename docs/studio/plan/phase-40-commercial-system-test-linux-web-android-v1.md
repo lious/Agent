@@ -1,9 +1,16 @@
-# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.6
+# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.7
 
 日期：2026-12-07（Asia/Shanghai）  
 基线 tip（第一轮报告）：`a7e5e476596e622176bb9bccedc6750db2838ce4`（ADR 0564）  
 计划原文：`7e058a8c`（ADR 0562）；CST-W1：`724b66cf`（ADR 0563）  
 English theme: *Full commercial-launch coverage — every feature & operation chain on Linux/Web/Android; no sampling theater*
+
+## 0d. v1.7 修订（ADR 0573 / t413u）
+
+- 新增可视化界面交互测试：真实点击、输入、面板切换（`commercial_ui_interaction_linux_test.dart`）。
+- 升级 import-edit-export-reopen / L2 bake / proxy-qa-prefab 为 UI 驱动编辑与队列执行。
+- 区分 `covered_commercial_e2e_ui_interaction` vs 入口核对 / session-partial。
+- `workbench-rail-search`（EditingBay）本壳未挂载 → 诚实缺口；不宣称 I-010/I-023/真机。
 
 ## 0c. v1.6 修订（ADR 0572）
 

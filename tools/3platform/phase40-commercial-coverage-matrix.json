@@ -113,11 +113,11 @@
       "id": "p6-roughcut-title",
       "name": "Phase 6 · 智能粗剪 / 字级文本剪辑",
       "tab": "动态字幕",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0573 UI taps/enterText; not full 114×UI"
     },
     {
       "id": "p6-reframe-title",
@@ -133,11 +133,11 @@
       "id": "p6-loudness-title",
       "name": "Phase 6 · 平台 LUFS 标准化",
       "tab": "混音",
-      "linux": "covered_commercial_e2e_partial",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0572 commercial E2E chain; not full per-feature E2E"
+      "evidenceHint": "ADR 0573 UI taps/enterText; not full 114×UI"
     },
     {
       "id": "p6-brand-title",
@@ -353,11 +353,11 @@
       "id": "p13-recovery-title",
       "name": "Phase 13 · 工程快照对比与崩溃自愈",
       "tab": "渲染队列对话框",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0573 UI taps/enterText; not full 114×UI"
     },
     {
       "id": "p14-retime-title",
@@ -373,21 +373,21 @@
       "id": "p14-grade-title",
       "name": "Phase 14 · 局部二级调色",
       "tab": "调色",
-      "linux": "covered_commercial_e2e_partial",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0572 commercial E2E chain; not full per-feature E2E"
+      "evidenceHint": "ADR 0573 UI taps/enterText; not full 114×UI"
     },
     {
       "id": "p14-title-title",
       "name": "Phase 14 · 动态标题与 3D 字幕",
       "tab": "动态字幕",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0573 UI taps/enterText; not full 114×UI"
     },
     {
       "id": "p14-review-title",
@@ -403,11 +403,11 @@
       "id": "p15-duck-title",
       "name": "Phase 15 · 音频侧链闪避",
       "tab": "混音",
-      "linux": "covered_commercial_e2e_partial",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0572 commercial E2E chain; not full per-feature E2E"
+      "evidenceHint": "ADR 0573 UI taps/enterText; not full 114×UI"
     },
     {
       "id": "p15-look-title",
@@ -453,11 +453,11 @@
       "id": "p16-lut-title",
       "name": "Phase 16 · 3D LUT 与示波器",
       "tab": "调色",
-      "linux": "covered_commercial_e2e_partial",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0572 commercial E2E chain; not full per-feature E2E"
+      "evidenceHint": "ADR 0573 UI taps/enterText; not full 114×UI"
     },
     {
       "id": "p16-thumb-title",
@@ -543,11 +543,11 @@
       "id": "p18-stab-title",
       "name": "Phase 18 · 视频防抖与裁切预算",
       "tab": "动效",
-      "linux": "covered_commercial_e2e_partial",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0572 commercial E2E chain; not full per-feature E2E"
+      "evidenceHint": "ADR 0573 UI taps/enterText; not full 114×UI"
     },
     {
       "id": "p18-publish-title",
@@ -583,11 +583,11 @@
       "id": "p19-proxy-title",
       "name": "Phase 19 · 代理转码与缓存生命周期",
       "tab": "未归类/需核",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0573 UI taps/enterText; not full 114×UI"
     },
     {
       "id": "p19-budget-title",
@@ -963,11 +963,11 @@
       "id": "p29-deskew-title",
       "name": "Phase 29 · 水平微调",
       "tab": "动效",
-      "linux": "covered_commercial_e2e_partial",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0572 commercial E2E chain; not full per-feature E2E"
+      "evidenceHint": "ADR 0573 UI taps/enterText; not full 114×UI"
     },
     {
       "id": "p29-flip-title",
@@ -1243,11 +1243,11 @@
       "id": "p36-bake-title",
       "name": "Phase 36 · 成片精修烘焙",
       "tab": "渲染队列对话框",
-      "linux": "covered_commercial_e2e_partial",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "CHAIN-delivery-prep + prior assembly; not full per-feature E2E"
+      "evidenceHint": "ADR 0573 UI taps/enterText; not full 114×UI"
     }
   ],
   "phaseFeatureCount": 114,
@@ -1486,6 +1486,22 @@
       "web": "partial_ui_shared",
       "android": "gap",
       "evidence": "commercial_e2e_more_chains_linux_test CHAIN-audio-duck-loudness; reviewClaimed=false; not I-023"
+    },
+    {
+      "id": "CHAIN-ui-interaction-batch",
+      "steps": [
+        "timeline select/scrub-tap/split",
+        "pro-tab switches",
+        "media-bin search enterText",
+        "silence/title/recovery taps",
+        "media-insert",
+        "prefab lane/card apply",
+        "color/motion/duck + queue enqueue/run"
+      ],
+      "linux": "covered_commercial_e2e_ui_interaction",
+      "web": "not_ported",
+      "android": "not_full_workbench_ui",
+      "evidence": "commercial_ui_interaction_linux_test.dart + upgraded reopen/L2/proxy-qa"
     }
   ],
   "acceptancePolicy": {
@@ -1495,5 +1511,12 @@
     "markStorePaidComplete": false,
     "emulatorEqualsRealDevice": false,
     "webUnavailableEncodeIsSuccess": false
+  },
+  "uiInteractionPolicy": {
+    "statusCovered": "covered_commercial_e2e_ui_interaction",
+    "stillInventory": "covered_assembly / L0",
+    "sessionPartialOk": true,
+    "noFakeDrag": true,
+    "editingBayRailSearchOnDesktopShell": false
   }
 }
