@@ -47,3 +47,4 @@ export 'src/colorspace_matrix/colorspace_matrix.dart';
 export 'src/chromanr/chromanr.dart';
 export 'src/chromashift/chromashift.dart';
 export 'src/exposure/exposure.dart';
+export 'src/colorhold/colorhold.dart';
