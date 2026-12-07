@@ -1,0 +1,99 @@
+# Phase 40 desktop commercial CI (t410u / ADR 0569).
+# Standard runners only — never larger runners.
+# Desktop/CI success ≠ official 真机 / store / paid acceptance.
+name: desktop-commercial
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feat/studio-foundation-20261125
+    paths:
+      - "apps/studio_demo/**"
+      - "apps/studio_web/**"
+      - "packages/studio_editor_ui/**"
+      - "packages/studio_harness/**"
+      - ".github/workflows/desktop-commercial.yml"
+      - "docs/studio/plan/phase-40-commercial-system-test-linux-web-android-v1.md"
+
+concurrency:
+  group: desktop-commercial-${{ github.ref }}-${{ github.job }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Linux demo build + commercial editor tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.1"
+          channel: stable
+          cache: true
+      - name: Install linux build deps
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev
+      - run: flutter pub get
+      - name: Commercial E2E + L0/L2 (editor_ui)
+        working-directory: packages/studio_editor_ui
+        run: flutter test test/commercial --reporter=compact
+      - name: Web suite (no encode claim)
+        working-directory: apps/studio_web
+        run: flutter test --reporter=compact
+      - name: Linux debug build studio_demo
+        working-directory: apps/studio_demo
+        run: flutter build linux --debug
+
+  windows:
+    name: Windows commercial tests + demo scaffold build
+    runs-on: windows-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.1"
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Commercial E2E + L0/L2 (editor_ui)
+        working-directory: packages/studio_editor_ui
+        run: flutter test test/commercial --reporter=compact
+      - name: Ensure windows platform scaffolding (CI-only)
+        working-directory: apps/studio_demo
+        run: flutter create --platforms=windows .
+      - name: Windows debug build studio_demo
+        working-directory: apps/studio_demo
+        run: flutter build windows --debug
+      - name: Honest note
+        run: echo "Windows CI build/tests ≠ store/真机 acceptance."
+
+  macos:
+    name: macOS commercial tests + demo scaffold build
+    runs-on: macos-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.1"
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Commercial E2E + L0/L2 (editor_ui)
+        working-directory: packages/studio_editor_ui
+        run: flutter test test/commercial --reporter=compact
+      - name: Ensure macos platform scaffolding (CI-only)
+        working-directory: apps/studio_demo
+        run: flutter create --platforms=macos .
+      - name: macOS debug build studio_demo
+        working-directory: apps/studio_demo
+        run: flutter build macos --debug
+      - name: Honest note
+        run: echo "macOS CI build/tests ≠ store/真机 acceptance."

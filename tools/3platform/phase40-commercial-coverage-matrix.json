@@ -1294,7 +1294,8 @@
       "severity": "box_blocked_kvm_host_bug",
       "evidence": "ADR 0568 KVM_HOST_BUG nested kvm_arch_vcpu_create; Actions ubuntu-latest workflow added",
       "actionsWorkflow": "tools/3platform/github-workflows/android-commercial.yml",
-      "actionsInstallNote": "needs workflow scope to place under .github/workflows"
+      "actionsInstallNote": "needs workflow scope to place under .github/workflows",
+      "actionsFix": "setup-android packages platform-tools (drop obsolete tools)"
     },
     {
       "id": "GAP-I-023",
@@ -1311,8 +1312,8 @@
     {
       "id": "GAP-ios-win-mac",
       "name": "iOS/Windows/macOS 系统测",
-      "severity": "follow_on_actions",
-      "evidence": "t403u; public GH Actions later"
+      "severity": "actions_workflows_added",
+      "evidence": "desktop-commercial.yml + ios-simulator-commercial.yml (ADR 0569); ≠ 真机"
     },
     {
       "id": "GAP-V-store-pay",
@@ -1332,10 +1333,10 @@
         "export queue/bake or honest refuse",
         "reopen/revision"
       ],
-      "linux": "covered_commercial_e2e_reopen",
+      "linux": "covered_commercial_e2e_reopen_plus_closer_cold_storage",
       "web": "drafts_project_reopen_no_encode",
       "android": "harness_smoke_covered",
-      "evidence": "commercial_e2e_chains_linux_test reopen + web drafts project payload"
+      "evidence": "commercial_e2e_chains_linux_test reopen + web drafts project payload; + InMemoryDraftsStorage dispose round-trip"
     },
     {
       "id": "CHAIN-caption-full",
@@ -1360,10 +1361,10 @@
         "enqueue",
         "map filters on execute request"
       ],
-      "linux": "covered_commercial_L2",
+      "linux": "covered_commercial_L2_plus_mixer_bake_e2e",
       "web": "blocker",
       "android": "gap",
-      "evidence": "commercial L2 CapturingRenderExecutor + phase36/37"
+      "evidence": "commercial L2 CapturingRenderExecutor + phase36/37; + mixer→bake E2E"
     },
     {
       "id": "CHAIN-all-surfaces-visible",
@@ -1384,9 +1385,10 @@
         "manual protected",
         "gap append"
       ],
-      "linux": "covered_p39",
+      "linux": "covered_commercial_e2e",
       "web": "partial",
-      "android": "gap"
+      "android": "gap",
+      "evidence": "commercial_e2e_more_chains ASR apply/undo/redo UI"
     },
     {
       "id": "CHAIN-proxy-qa-prefab",
@@ -1395,9 +1397,22 @@
         "qa erase",
         "prefab apply"
       ],
-      "linux": "covered_directed",
+      "linux": "covered_commercial_e2e",
       "web": "partial",
-      "android": "gap"
+      "android": "gap",
+      "evidence": "commercial_e2e_more_chains_linux_test proxy→prerender→QA→prefab"
+    },
+    {
+      "id": "CHAIN-mixer-to-bake",
+      "steps": [
+        "混音 cleanup plan",
+        "finisher bake plan",
+        "fingerprint"
+      ],
+      "linux": "covered_commercial_e2e",
+      "web": "blocker_no_encode",
+      "android": "gap",
+      "evidence": "commercial_e2e_more_chains_linux_test mixer→bake"
     }
   ],
   "acceptancePolicy": {

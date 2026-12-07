@@ -140,4 +140,38 @@ void main() {
       expect(const UnavailableRenderExecutor().supportsLocalEncode, isFalse);
     },
   );
+
+  test('Web commercial: UnavailableRenderExecutor capability note stays fail-closed', () async {
+    const executor = UnavailableRenderExecutor();
+    expect(executor.supportsLocalEncode, isFalse);
+    expect(executor.capabilityNote, contains('FFmpeg'));
+    await expectLater(
+      executor.execute(
+        RenderExecutionRequest(
+          jobId: 'web-note',
+          preset: ExportPreset.h264,
+          outputPath: 'memory://out.mp4',
+          inputs: const [
+            RenderInputClip(
+              path: 'memory://in.mp4',
+              timelineStartUs: 0,
+              durationUs: 1000000,
+            ),
+          ],
+          fingerprint: 'web-note',
+          range: InterchangeRange.fromStartDuration(
+            start: InterchangeTime.zero,
+            duration: InterchangeTime.seconds(1),
+          ),
+        ),
+      ),
+      throwsA(
+        isA<RenderExecutionException>().having(
+          (e) => e.code,
+          'code',
+          'RENDER_EXECUTOR_UNAVAILABLE',
+        ),
+      ),
+    );
+  });
 }

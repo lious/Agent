@@ -1,0 +1,45 @@
+# Phase 40 iOS Simulator commercial CI (t410u / ADR 0569).
+# macos-latest standard runner only. Simulator ≠ 真机 acceptance.
+name: ios-simulator-commercial
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feat/studio-foundation-20261125
+    paths:
+      - "apps/studio_demo/**"
+      - "packages/studio_editor_ui/**"
+      - ".github/workflows/ios-simulator-commercial.yml"
+
+concurrency:
+  group: ios-simulator-commercial-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ios-simulator-build:
+    name: iOS Simulator build (no codesign) + commercial editor tests
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.1"
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Commercial E2E + L0/L2 (editor_ui)
+        working-directory: packages/studio_editor_ui
+        run: flutter test test/commercial --reporter=compact
+      - name: Ensure ios platform scaffolding (CI-only)
+        working-directory: apps/studio_demo
+        run: flutter create --platforms=ios .
+      - name: iOS Simulator debug build (no codesign)
+        working-directory: apps/studio_demo
+        run: flutter build ios --simulator --debug --no-codesign
+      - name: Honest note
+        run: echo "iOS Simulator CI ≠ 真机 / App Store acceptance."

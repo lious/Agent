@@ -1,4 +1,4 @@
-# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.2
+# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.3
 
 日期：2026-12-07（Asia/Shanghai）  
 基线 tip（第一轮报告）：`a7e5e476596e622176bb9bccedc6750db2838ce4`（ADR 0564）  
@@ -9,6 +9,7 @@ English theme: *Full commercial-launch coverage — every feature & operation ch
 
 | 消息 | 要求 |
 | --- | --- |
+| **t410u** / **t411u** | 推进全量测试；Linux 未完成的全链路继续补；加 iOS/Win/mac 标准 Actions |
 | **t406u** | 先解决本机安卓模拟器；解决不了则安卓上公开仓标准 GitHub Actions（≠真机） |
 | **t404u** | 测试必须覆盖**全部功能与全部操作链路**，完全按商业应用上线规格；抽样 / 短 CST 子集 / 仅阶段回归 **不够** |
 | **t403u** | **先**完成 Linux、Web、Android；**之后**再扩展 iOS / Windows / macOS（公开仓标准 GitHub-hosted Actions，不付费大 runner）。**本阶段只在文档预留**，不实现那些 workflow |
@@ -90,7 +91,8 @@ English theme: *Full commercial-launch coverage — every feature & operation ch
 4. I-010 真机字体版式  
 5. 真机 / 商店 / 付费 / V-* unvalidated  
 6. **t406u**：本机 AVD 因 nested KVM `KVM_HOST_BUG`（`kvm_arch_vcpu_create`）无法 boot；已落地 **标准** GitHub-hosted `ubuntu-latest` workflow `tools/3platform/github-workflows/android-commercial.yml（需 `workflow` scope 安装到 `.github/workflows/`）`（unit+APK+API34 emulator integration）。Actions/模拟器成功 **≠** 真机正式验收。  
-7. **Follow-on（仍仅文档）**：iOS / Windows / macOS 标准 Actions 扩展；**本阶段不提交**那些 workflow；iOS 模拟器仍≠真机
+7. **t410u**：已提交 `.github/workflows/desktop-commercial.yml` 与 `ios-simulator-commercial.yml`（标准 runner；模拟器/桌面 CI ≠ 真机/商店）。
+8. **t411u**：Linux 继续补非 L0 的操作链路（proxy/QA/prefab、AI writeback、closer-to-cold reopen、mixer→bake）；114 项 L0 仍只是入口清点。
 
 ## 6. ADR
 
