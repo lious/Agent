@@ -1,9 +1,17 @@
-# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.11
+# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.12
 
 日期：2026-12-07（Asia/Shanghai）  
 基线 tip（第一轮报告）：`a7e5e476596e622176bb9bccedc6750db2838ce4`（ADR 0564）  
 计划原文：`7e058a8c`（ADR 0562）；CST-W1：`724b66cf`（ADR 0563）  
 English theme: *Full commercial-launch coverage — every feature & operation chain on Linux/Web/Android; no sampling theater*
+
+## 0i. v1.12 修订（ADR 0578 / t415u · Web 工作台深度 + 不灌水）
+
+- 审计剩余 8 项 plan-tap：均为单一 plan/run/compile 按钮 + Text 结果（无次级控件/enterText/面板切换可诚实提升）→ **保持 8 plan-tap**，`ui_interaction` 仍为 **106**。
+- 新增 Web 工作台 widget 交互：`apps/studio_web/test/commercial_workbench_ui_web_test.dart`（webDesktop + `UnavailableRenderExecutor`；真实点选/输入/队列；编码仍拒绝）。
+- 新增 `commercial_ui_depth4_linux_test.dart`：更强 dispose→restore→UI 再导出断言、跨 tab 操作链收紧、确认 leftover 无第二交互控件；独立进程重开仍 Linux-only ≠ 冷启动。
+- 收紧 `commercial_operation_chains_linux_test` bake 请求断言（inputs/fingerprint/preset）。
+- **上线门禁清单仍全部未满足**（I-010 / I-023 / 真机 / 商店 / 付费 / Web encode / AVD KVM / Actions≠真机 / plan-tap 8 / reopen≠cold / rail-search）。
 
 ## 0h. v1.11 修订（ADR 0577 / t415u · 剩余 plan-tap 加深）
 

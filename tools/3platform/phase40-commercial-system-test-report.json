@@ -1,8 +1,8 @@
 {
   "schema": "studio.phase40.commercialSystemTest.v2",
   "timezone": "Asia/Shanghai",
-  "recordedAt": "2026-12-07 23:45:02 Asia/Shanghai",
-  "priorTip": "f3556bb105df36a2835a42188b231fe6df95d8fe",
+  "recordedAt": "2026-12-08 00:10:27 Asia/Shanghai",
+  "priorTip": "7d6fee88d97c913caeb3bae7c8f66b0ceb21ba00",
   "matrix": "tools/3platform/phase40-commercial-coverage-matrix.json",
   "adrs": [
     "0562",
@@ -20,55 +20,16 @@
     "0574",
     "0575",
     "0576",
-    "0577"
+    "0577",
+    "0578"
   ],
   "uiInteraction": {
-    "depth3File": "packages/studio_editor_ui/test/commercial/commercial_ui_depth3_linux_test.dart",
-    "promotedFromPlanTap": 40,
+    "depth4File": "packages/studio_editor_ui/test/commercial/commercial_ui_depth4_linux_test.dart",
+    "webWorkbenchUiFile": "apps/studio_web/test/commercial_workbench_ui_web_test.dart",
+    "promotedFromPlanTap": 0,
     "linuxUiInteraction": 106,
     "linuxPlanTapRemaining": 8,
-    "promotedIds": [
-      "p10-beat-sync-title",
-      "p10-project-archive-title",
-      "p11-color-cst-title",
-      "p12-compound-title",
-      "p12-roundtrip-title",
-      "p13-fx-title",
-      "p13-kf-title",
-      "p13-mask-title",
-      "p14-review-title",
-      "p15-cam-title",
-      "p15-look-title",
-      "p16-beat-title",
-      "p16-thumb-title",
-      "p17-batch-title",
-      "p17-graphic-title",
-      "p17-relink-title",
-      "p17-stem-title",
-      "p18-publish-title",
-      "p19-hl-title",
-      "p19-sync-title",
-      "p20-matrix-title",
-      "p21-broll-title",
-      "p21-look-title",
-      "p22-caption-title",
-      "p22-chroma-title",
-      "p23-chapter-title",
-      "p23-dub-title",
-      "p27-afade-title",
-      "p28-avd-title",
-      "p31-delogo-title",
-      "p31-keystone-title",
-      "p32-emphasis-title",
-      "p32-ivtc-title",
-      "p33-extrastereo-title",
-      "p33-shear-title",
-      "p34-dynaudnorm-title",
-      "p35-apad-title",
-      "p8-caption-ai-title",
-      "p8-matting-title",
-      "p8-voice-title"
-    ],
+    "promotedIds": [],
     "remainingPlanTapIds": [
       "p6-reframe-title",
       "p6-filtergraph-title",
@@ -79,6 +40,7 @@
       "p20-health-title",
       "p21-review-title"
     ],
+    "leftoverReason": "single plan/run/compile (+ Text results only); no secondary control/enterText/panel switch",
     "stillNotLaunchAcceptance": [
       "I-010",
       "I-023",
@@ -90,7 +52,8 @@
       "Actions/simulator ≠ device",
       "plan-tap remaining 8",
       "reopen ≠ cold process",
-      "workbench-rail-search EditingBay-only"
+      "workbench-rail-search EditingBay-only",
+      "marks not restored by restoreProjectJson"
     ]
   },
   "officialAcceptanceMarkedComplete": {
@@ -101,11 +64,12 @@
     "storeRelease": false
   },
   "gates": {
-    "analyzeEditorUi": "0 issues",
-    "commercialOnly": "47/47 (+1 skipped harness when env unset)",
-    "directedPlusCommercial": "358/358 (311 directed + commercial 47; +1 skipped)",
-    "depth3Suite": "5/5 commercial_ui_depth3_linux_test"
+    "commercialOnly": "51/51 (+1 skipped harness when env unset)",
+    "directedAssemblyPlusCommercial": "158/158 (directed assembly + commercial 51; +1 skipped)",
+    "depth4Suite": "4/4 commercial_ui_depth4_linux_test",
+    "webCommercialUi": "3/3 commercial_workbench_ui_web_test (+ existing web commercial paths/blocker green)",
+    "note": "Full-package flutter test without matching prior media fixture recipe is out of scope this ADR; CI runs test/commercial + studio_web."
   },
-  "ciNote": "ADR 0576: desktop 47851845436 success (Win/mac/Linux); android 47851845284 success; ios 47851845398 cancelled/failure with empty steps (never acquired runner ~15m); rerun stayed queued on Actions macOS; not a product test failure. Linux-only reopen skip kept.",
-  "note": "ADR 0577 depth3; launch checklist unmet"
+  "ciNote": "ADR 0577: desktop 47857917228 success (Win/mac/Linux); android 47857917412 success; ios 47857917139 failure/cancelled (job cancelled, never product-green — runner starvation / concurrency cancel ≠ product test failure). Linux-only reopen skip kept.",
+  "note": "ADR 0578 Web workbench UI depth + no plan-tap inflate; launch checklist unmet"
 }

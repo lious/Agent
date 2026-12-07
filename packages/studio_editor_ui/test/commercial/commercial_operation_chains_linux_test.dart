@@ -302,7 +302,11 @@ void main() {
 
       final req = capturing.lastRequest;
       expect(req, isNotNull);
-      expect(req!.videoFilterComplex, contains('smartblur='));
+      expect(req!.inputs, isNotEmpty, reason: 'CHAIN bake must bind real inputs');
+      expect(req.fingerprint, isNotEmpty);
+      expect(req.outputPath, isNotEmpty);
+      expect(req.preset, exchange.ExportPreset.h264);
+      expect(req.videoFilterComplex, contains('smartblur='));
       expect(req.videoFilterComplex, endsWith('[vout]'));
       expect(req.audioFilterComplex, contains('dynaudnorm='));
       expect(req.audioFilterComplex, endsWith('[aout]'));

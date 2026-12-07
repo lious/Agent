@@ -1,7 +1,7 @@
 {
   "schema": "studio.phase40.commercialCoverageMatrix.v2",
   "ownerBar": "t404u full feature+operation paths; t403u Linux/Web/Android first; Actions iOS/Win/mac later docs-only",
-  "baselineTip": "a7e5e476596e622176bb9bccedc6750db2838ce4",
+  "baselineTip": "7d6fee88d97c913caeb3bae7c8f66b0ceb21ba00",
   "shellSurfaces": [
     {
       "id": "SHELL-timeline",
@@ -127,7 +127,7 @@
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0574 plan/run tap + visible note only; NOT full UI E2E (ADR 0575 relabel)"
+      "evidenceHint": "ADR 0578 audit: single plan/run/compile (+ Text results only); kept covered_commercial_e2e_ui_plan_tap; not 真机/I-010/I-023"
     },
     {
       "id": "p6-loudness-title",
@@ -157,7 +157,7 @@
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0574 plan/run tap + visible note only; NOT full UI E2E (ADR 0575 relabel)"
+      "evidenceHint": "ADR 0578 audit: single plan/run/compile (+ Text results only); kept covered_commercial_e2e_ui_plan_tap; not 真机/I-010/I-023"
     },
     {
       "id": "p8-matting-title",
@@ -197,7 +197,7 @@
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0574 plan/run tap + visible note only; NOT full UI E2E (ADR 0575 relabel)"
+      "evidenceHint": "ADR 0578 audit: single plan/run/compile (+ Text results only); kept covered_commercial_e2e_ui_plan_tap; not 真机/I-010/I-023"
     },
     {
       "id": "p9-caption-translate-title",
@@ -207,7 +207,7 @@
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0574 plan/run tap + visible note only; NOT full UI E2E (ADR 0575 relabel)"
+      "evidenceHint": "ADR 0578 audit: single plan/run/compile (+ Text results only); kept covered_commercial_e2e_ui_plan_tap; not 真机/I-010/I-023"
     },
     {
       "id": "p9-ai-pipeline-title",
@@ -217,7 +217,7 @@
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0574 plan/run tap + visible note only; NOT full UI E2E (ADR 0575 relabel)"
+      "evidenceHint": "ADR 0578 audit: single plan/run/compile (+ Text results only); kept covered_commercial_e2e_ui_plan_tap; not 真机/I-010/I-023"
     },
     {
       "id": "p10-beat-sync-title",
@@ -237,7 +237,7 @@
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0574 plan/run tap + visible note only; NOT full UI E2E (ADR 0575 relabel)"
+      "evidenceHint": "ADR 0578 audit: single plan/run/compile (+ Text results only); kept covered_commercial_e2e_ui_plan_tap; not 真机/I-010/I-023"
     },
     {
       "id": "p10-project-archive-title",
@@ -627,7 +627,7 @@
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0574 plan/run tap + visible note only; NOT full UI E2E (ADR 0575 relabel)"
+      "evidenceHint": "ADR 0578 audit: single plan/run/compile (+ Text results only); kept covered_commercial_e2e_ui_plan_tap; not 真机/I-010/I-023"
     },
     {
       "id": "p20-matrix-title",
@@ -667,7 +667,7 @@
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0574 plan/run tap + visible note only; NOT full UI E2E (ADR 0575 relabel)"
+      "evidenceHint": "ADR 0578 audit: single plan/run/compile (+ Text results only); kept covered_commercial_e2e_ui_plan_tap; not 真机/I-010/I-023"
     },
     {
       "id": "p21-look-title",
@@ -1327,6 +1327,24 @@
       "name": "上线门禁仍未满足（最严厉）",
       "severity": "launch_blocker",
       "evidence": "ADR 0577 plan v1.11 checklist still unmet"
+    },
+    {
+      "id": "GAP-I-010",
+      "name": "I-010 真机字体/版式正式验收",
+      "severity": "official_open",
+      "evidence": "ADR 0578 launch checklist"
+    },
+    {
+      "id": "GAP-store-paid",
+      "name": "商店上架与付费/正式 API",
+      "severity": "official_open",
+      "evidence": "ADR 0578 launch checklist"
+    },
+    {
+      "id": "GAP-real-device",
+      "name": "各目标 OS 真机系统验收",
+      "severity": "official_open",
+      "evidence": "ADR 0578 launch checklist"
     }
   ],
   "operationChains": [
@@ -1627,6 +1645,12 @@
       "p10-delivery-matrix-title",
       "p20-health-title",
       "p21-review-title"
-    ]
+    ],
+    "planTapOnlyWhenSingleButton": true,
+    "lastAuditAdr": "0578",
+    "linuxUiInteraction": 106,
+    "linuxPlanTapRemaining": 8,
+    "webWorkbenchWidgetTests": "apps/studio_web/test/commercial_workbench_ui_web_test.dart",
+    "depth4File": "packages/studio_editor_ui/test/commercial/commercial_ui_depth4_linux_test.dart"
   }
 }
