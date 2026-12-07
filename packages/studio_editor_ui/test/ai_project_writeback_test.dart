@@ -174,6 +174,41 @@ void main() {
     expect(writeback.manualEditingAvailable, isTrue);
   });
 
+  test('ASR writeback appends into a gap beside a hand-edited cue without rewriting it', () async {
+    final port = MemoryProjectCommandPort(_empty());
+    final writeback = EditorAiWritebackController(port: port);
+    await port.edit(
+      SetCaptions(
+        CaptionStore([
+          CaptionCue(
+            'manual-1',
+            TimeRange(Q.of(0), Q.of(1)),
+            'Hand edited',
+            manualFields: const {'text', 'timing'},
+          ),
+        ]),
+      ),
+      expectedRevision: port.current.revision,
+    );
+    await writeback.applySucceededOutcome(
+      _ok('asrSubtitles'),
+      captions: [
+        CaptionCue('ai-asr-gap', TimeRange(Q.of(1), Q.of(1)), 'ASR gap'),
+      ],
+    );
+    final captions = _captions(writeback.project);
+    expect(captions, hasLength(2));
+    expect(
+      captions.singleWhere((c) => c['id'] == 'manual-1')['text'],
+      'Hand edited',
+    );
+    expect(
+      captions.singleWhere((c) => c['id'] == 'ai-asr-gap')['text'],
+      'ASR gap',
+    );
+    expect(writeback.appliedCount, 1);
+  });
+
   test('non-succeeded outcomes are rejected with 0 project mutations', () async {
     final port = MemoryProjectCommandPort(_empty());
     final writeback = EditorAiWritebackController(port: port);

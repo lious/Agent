@@ -2548,6 +2548,14 @@ class _FoundationAppState extends State<FoundationApp>
   List<CaptionCue> get _cues => (_project.toJson()['captions'] as List)
       .map((c) => CaptionCue.fromProjectJson(c as Map<String, dynamic>))
       .toList();
+  String _captionCueSubtitle(CaptionCue cue) {
+    final base = cue.anchorKind == 'source'
+        ? '${cue.range.start} → ${cue.range.end} · source of ${cue.anchorClipId}'
+        : cue.anchorKind == 'clipLocal'
+        ? '${cue.range.start} → ${cue.range.end} · follows ${cue.anchorClipId}'
+        : '${cue.range.start} → ${cue.range.end} · absolute';
+    return cue.manualFields.isEmpty ? base : '$base · hand-edited';
+  }
   Q _captionMilliseconds(TextEditingController field) {
     final n = int.tryParse(field.text);
     if (n == null || n < 0) {
@@ -2773,11 +2781,7 @@ class _FoundationAppState extends State<FoundationApp>
         selected: cue.id == _captionSelected,
         title: Text(cue.text),
         subtitle: Text(
-          cue.anchorKind == 'source'
-              ? '${cue.range.start} → ${cue.range.end} · source of ${cue.anchorClipId}'
-              : cue.anchorKind == 'clipLocal'
-              ? '${cue.range.start} → ${cue.range.end} · follows ${cue.anchorClipId}'
-              : '${cue.range.start} → ${cue.range.end} · absolute',
+          _captionCueSubtitle(cue),
         ),
         onTap: _busy
             ? null

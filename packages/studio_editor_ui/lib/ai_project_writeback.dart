@@ -303,17 +303,24 @@ final class EditorAiWritebackController extends ChangeNotifier {
     if (incoming.isEmpty) {
       throw const StudioException(aiWritebackInvalid);
     }
-    for (final cue in incoming) {
-      for (final previous in existing) {
-        if (cue.range.overlaps(previous.range) || cue.id == previous.id) {
-          throw const StudioException(aiWritebackManualCaptionProtected);
-        }
-      }
-    }
-    return SetCaptions(
-      CaptionStore([...existing, ...incoming]),
-      automatic: true,
+    // Phase 39.02: append only non-overlapping automatic cues; never rewrite
+    // hand-edited (non-empty manualFields) rows. Pure overlap / id clash with
+    // nothing left to append keeps AI_WRITEBACK_MANUAL_CAPTION_PROTECTED.
+    final plan = CaptionAsrReapplyPlanner.planGraphs(
+      existing: CaptionStore(existing),
+      proposed: incoming,
+      mode: CaptionAsrReapplyMode.appendNonOverlapping,
     );
+    if (!plan.ok) {
+      throw StudioException(
+        aiWritebackInvalid,
+        plan.issues.isEmpty ? 'captionAsrReapply' : plan.issues.join(','),
+      );
+    }
+    if (plan.appendedCueIds.isEmpty) {
+      throw const StudioException(aiWritebackManualCaptionProtected);
+    }
+    return plan.toSetCaptions();
   }
 
   SetMarkers _markersOperation(

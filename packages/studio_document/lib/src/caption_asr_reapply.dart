@@ -135,6 +135,11 @@ final class CaptionAsrReapplyPlanner {
         continue;
       }
       if (mode == CaptionAsrReapplyMode.appendNonOverlapping) {
+        if (existing.cues.any((c) => c.id == cue.id)) {
+          skippedIds.add(cue.id);
+          notes.add('skippedExistingId');
+          continue;
+        }
         if (_overlapsAny(cue.range, existing.cues)) {
           skippedIds.add(cue.id);
           notes.add(

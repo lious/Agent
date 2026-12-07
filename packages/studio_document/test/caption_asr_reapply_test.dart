@@ -173,4 +173,20 @@ void main() {
       'mergedCueIds',
     ]);
   });
+
+  test('appendNonOverlapping skips proposed ids that already exist', () {
+    final existing = CaptionStore([
+      auto('keep', TimeRange(Q.of(0), Q.of(1)), 'auto'),
+    ]);
+    final plan = CaptionAsrReapplyPlanner.planGraphs(
+      existing: existing,
+      proposed: [auto('keep', TimeRange(Q.of(2), Q.of(1)), 'dup id')],
+      mode: CaptionAsrReapplyMode.appendNonOverlapping,
+    );
+    expect(plan.ok, isTrue);
+    expect(plan.appendedCueIds, isEmpty);
+    expect(plan.skippedProposedCueIds, ['keep']);
+    expect(plan.coverageNotes, contains('skippedExistingId'));
+    expect(plan.merged!.cues.single.text, 'auto');
+  });
 }
