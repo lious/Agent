@@ -41,3 +41,4 @@ export 'src/inverse_telecine/inverse_telecine.dart';
 export 'src/shear/shear.dart';
 export 'src/dblur/dblur.dart';
 export 'src/smartblur/smartblur.dart';
+export 'src/finisher_bake/finisher_bake.dart';
