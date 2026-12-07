@@ -1,9 +1,15 @@
-# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.9
+# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.10
 
 日期：2026-12-07（Asia/Shanghai）  
 基线 tip（第一轮报告）：`a7e5e476596e622176bb9bccedc6750db2838ce4`（ADR 0564）  
 计划原文：`7e058a8c`（ADR 0562）；CST-W1：`724b66cf`（ADR 0563）  
 English theme: *Full commercial-launch coverage — every feature & operation chain on Linux/Web/Android; no sampling theater*
+
+## 0g. v1.10 修订（ADR 0576 / t415u · plan-tap 加深）
+
+- 新增 `commercial_ui_depth2_linux_test.dart`：对计划级标题做 **preset/次级控件 → plan/run → 可见结果**（多条链路再 bake 入队执行）。
+- 诚实提升：`covered_commercial_e2e_ui_interaction` **25→66**；`covered_commercial_e2e_ui_plan_tap` **89→48**。不把单按钮计划点击标成完整 UI E2E。
+- 独立进程重开仍仅 Linux；不实现 Web encode；上线门禁清单仍全部未满足。
 
 ## 0f. v1.9 修订（ADR 0575 / t415u · 诚实降级 + 深度 UI）
 
