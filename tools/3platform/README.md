@@ -44,6 +44,10 @@ tools/3platform/stop_emulator.sh
 
 ## 已知盒内限制（KVM）
 
+`/dev/kvm` 的 ACL 组常为 `pulse-access`。即使用户已在该组，**当前 shell 的补充组可能未刷新**，直接 `open(/dev/kvm)` 会 `Permission denied`；`start_emulator.sh` 会在需要时用 `sg pulse-access` 启动。即便 KVM 对进程可用，本云端仍可能触发宿主 **`KVM_HOST_BUG`**（nested `kvm_arch_vcpu_create`），guest 不 boot、`adb` 长期 `offline`——见 ADR 0568。此时改走公开仓标准 GitHub Actions（`ubuntu-latest`），**不等于**真机验收。
+
+## 已知盒内限制（KVM）
+
 本助手云端电脑是 KVM 客户机，`/dev/kvm` 存在且 `emulator -accel-check` 会报 KVM usable。但在实际创建 vCPU 时，宿主内核可能触发：
 
 `kernel BUG at arch/x86/kvm/x86.c:689` / `kvm_spurious_fault` / `kvm_arch_vcpu_create`

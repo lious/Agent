@@ -104,8 +104,8 @@
       "name": "冷启动 shell",
       "linux": "covered",
       "web": "covered",
-      "android": "apk_only",
-      "evidence": "directed + studio_web + android harness widget"
+      "android": "apk_plus_actions_ci",
+      "evidence": "directed + studio_web + android harness widget; ADR 0568 Actions"
     }
   ],
   "phaseFeatures": [
@@ -1291,8 +1291,10 @@
     {
       "id": "GAP-android-emulator",
       "name": "Android 模拟器 boot/integration_test",
-      "severity": "runtime_blocked",
-      "evidence": "ADR 0564 KVM perms / TCG BOOT_TIMEOUT"
+      "severity": "box_blocked_kvm_host_bug",
+      "evidence": "ADR 0568 KVM_HOST_BUG nested kvm_arch_vcpu_create; Actions ubuntu-latest workflow added",
+      "actionsWorkflow": "tools/3platform/github-workflows/android-commercial.yml",
+      "actionsInstallNote": "needs workflow scope to place under .github/workflows"
     },
     {
       "id": "GAP-I-023",

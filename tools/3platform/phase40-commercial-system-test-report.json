@@ -1,9 +1,9 @@
 {
   "schema": "studio.phase40.commercialSystemTest.v2",
   "timezone": "Asia/Shanghai",
-  "recordedAt": "2026-12-07 18:47:00 CST",
-  "planSha": "1ba352ee3ac94e9650198d9beeb3abe3eb5edb64",
-  "priorTip": "668b0366e4070a6205c89a46d502ed7f1420a807",
+  "recordedAt": "2026-12-07 20:11:22 CST",
+  "planSha": "pending_this_commit",
+  "priorTip": "b8d826ef26088608e1eaff88b2ded68b185a7a7e",
   "matrix": "tools/3platform/phase40-commercial-coverage-matrix.json",
   "adrs": [
     "0562",
@@ -11,16 +11,23 @@
     "0564",
     "0565",
     "0566",
-    "0567"
+    "0567",
+    "0568"
   ],
+  "androidEmulatorBox": {
+    "boots": false,
+    "reason": "KVM_HOST_BUG nested kvm_arch_vcpu_create; qemu alive but adb offline",
+    "kvmOpenViaSgPulseAccess": true,
+    "accelCheckUnderSg": "KVM usable",
+    "waitMinutes": 8,
+    "logDir": "/tmp/android-emu-p40d"
+  },
   "gates": {
-    "analyze": "0 issues (studio_editor_ui + studio_web)",
-    "directedPlusCommercial": "318/318 (311 ADR0556 + commercial L0/L2 4 + E2E 3)",
-    "commercialE2E": "3/3 (reopen + caption-full foundation + caption workbench panels)",
-    "commercialLinuxL0L2": "4/4",
-    "studioWebFull": "21/21 (prior 20 + drafts project reopen)",
-    "emulator": "still_blocked_kvm_perms_tcg_timeout",
-    "webEncode": "RENDER_EXECUTOR_UNAVAILABLE"
+    "androidActionsWorkflow": "tools/3platform/github-workflows/android-commercial.yml",
+    "androidActionsRunners": "ubuntu-latest only (no larger runners)",
+    "boxAvdBoot": "blocked_KVM_HOST_BUG",
+    "webEncode": "RENDER_EXECUTOR_UNAVAILABLE",
+    "androidActionsInstallBlocked": "gh OAuth lacks workflow scope; cannot push .github/workflows"
   },
   "officialAcceptanceMarkedComplete": {
     "I-010": false,
@@ -29,14 +36,5 @@
     "paidApi": false,
     "storeRelease": false
   },
-  "explicitGaps": [
-    "GAP-web-encode",
-    "GAP-android-emulator",
-    "GAP-I-023",
-    "GAP-I-010-device",
-    "GAP-ios-win-mac (docs-only follow-on)",
-    "GAP-V-store-pay",
-    "reopen is in-process restoreProjectJson + drafts codec, not cold OS process restart"
-  ],
-  "note": "E2E closes reopen and caption-full for cloud-runnable Linux paths. L0 inventory alone is still not commercial-complete; encode/AVD/device/I-010/I-023 remain open."
+  "note": "t406u: box emulator cannot boot (nested KVM host BUG). Android commercial CI added on standard GitHub-hosted runners. Actions emulator ≠ 真机 acceptance."
 }

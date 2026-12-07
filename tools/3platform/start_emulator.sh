@@ -2,6 +2,7 @@
 # Start the studio_api34 AVD headless. Tries KVM first; optional --accel=off.
 # Nested KVM on this box may hit a host kernel BUG at kvm_arch_vcpu_create.
 # This script fail-closes rather than claiming a running guest.
+# Emulator boot ≠ official 真机 acceptance.
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=env.sh
@@ -21,16 +22,39 @@ while [[ $# -gt 0 ]]; do
 done
 
 mkdir -p "$LOG_DIR"
-if [[ ! -e /dev/kvm ]]; then
-  echo "KVM_MISSING: /dev/kvm does not exist" | tee "$LOG_DIR/status.txt"
-  [[ "$ACCEL" == "on" ]] && exit 2
-fi
-if [[ "$ACCEL" == "on" && ! -r /dev/kvm || "$ACCEL" == "on" && ! -w /dev/kvm ]]; then
-  echo "KVM_PERMISSION: /dev/kvm is not read/write for $(id -un)" | tee "$LOG_DIR/status.txt"
+
+# box is often in group pulse-access (ACL on /dev/kvm) while the login
+# session still lacks that supplementary group. Prefer sg when available.
+EMU_WRAP=()
+if [[ "$ACCEL" == "on" ]]; then
+  if [[ ! -e /dev/kvm ]]; then
+    echo "KVM_MISSING: /dev/kvm does not exist" | tee "$LOG_DIR/status.txt"
+    exit 2
+  fi
+  if ! python3 -c 'import os; os.close(os.open("/dev/kvm", os.O_RDWR))' 2>/dev/null; then
+    if getent group pulse-access | grep -qE "(^|,)$(id -un)(,|$)"; then
+      if command -v sg >/dev/null 2>&1; then
+        echo "KVM_SG_PULSE_ACCESS: elevating effective group via sg pulse-access" | tee "$LOG_DIR/kvm-access.txt"
+        EMU_WRAP=(sg pulse-access -c)
+      else
+        echo "KVM_PERMISSION: /dev/kvm not RW for pid; user in pulse-access but sg missing" | tee "$LOG_DIR/status.txt"
+        exit 2
+      fi
+    else
+      echo "KVM_PERMISSION: /dev/kvm is not read/write for $(id -un)" | tee "$LOG_DIR/status.txt"
+      exit 2
+    fi
+  fi
 fi
 
-# Record accel-check (may say usable even when vCPU create later BUG-faults).
-"$ANDROID_SDK_ROOT/emulator/emulator" -accel-check > "$LOG_DIR/accel-check.txt" 2>&1 || true
+run_emu_check() {
+  if [[ ${#EMU_WRAP[@]} -gt 0 ]]; then
+    sg pulse-access -c "$ANDROID_SDK_ROOT/emulator/emulator -accel-check" > "$LOG_DIR/accel-check.txt" 2>&1 || true
+  else
+    "$ANDROID_SDK_ROOT/emulator/emulator" -accel-check > "$LOG_DIR/accel-check.txt" 2>&1 || true
+  fi
+}
+run_emu_check
 
 EMU_PID_FILE="$LOG_DIR/emulator.pid"
 if [[ "$ACCEL" == "off" ]]; then
@@ -38,16 +62,15 @@ if [[ "$ACCEL" == "off" ]]; then
   export ANDROID_I_WANT_MY_TCG=yes
 fi
 
-if [[ -f "$EMU_PID_FILE" ]] && kill -0 "$(cat "$EMU_PID_FILE")" 2>/dev/null; then
-  echo "already running pid=$(cat "$EMU_PID_FILE")"
-else
-  nohup "$ANDROID_SDK_ROOT/emulator/emulator" \
-    -avd "$STUDIO_AVD_NAME" \
+start_emulator_proc() {
+  local cmd
+  cmd="$ANDROID_SDK_ROOT/emulator/emulator \
+    -avd $STUDIO_AVD_NAME \
     -no-window \
     -no-audio \
     -no-boot-anim \
     -gpu swiftshader_indirect \
-    -accel "$ACCEL" \
+    -accel $ACCEL \
     -no-snapshot-save \
     -no-snapshot-load \
     -camera-back none \
@@ -55,10 +78,23 @@ else
     -netdelay none \
     -netspeed full \
     -no-metrics \
-    -show-kernel \
-    > "$LOG_DIR/emulator.log" 2>&1 &
-  echo $! > "$EMU_PID_FILE"
-  echo "started pid=$(cat "$EMU_PID_FILE") accel=$ACCEL"
+    -show-kernel"
+  if [[ ${#EMU_WRAP[@]} -gt 0 ]]; then
+    # shellcheck disable=SC2086
+    nohup sg pulse-access -c "$cmd > $LOG_DIR/emulator.log 2>&1" &
+    echo $! > "$EMU_PID_FILE"
+  else
+    # shellcheck disable=SC2086
+    nohup $cmd > "$LOG_DIR/emulator.log" 2>&1 &
+    echo $! > "$EMU_PID_FILE"
+  fi
+}
+
+if [[ -f "$EMU_PID_FILE" ]] && kill -0 "$(cat "$EMU_PID_FILE")" 2>/dev/null; then
+  echo "already running pid=$(cat "$EMU_PID_FILE")"
+else
+  start_emulator_proc
+  echo "started pid=$(cat "$EMU_PID_FILE") accel=$ACCEL wrap=${EMU_WRAP[*]:-none}"
 fi
 
 adb start-server >/dev/null
@@ -69,8 +105,8 @@ while (( SECONDS < deadline )); do
     tail -n 40 "$LOG_DIR/emulator.log" || true
     exit 1
   fi
-  # If the host kernel BUG'd on vCPU create, the process can sit idle with no guest.
-  if dmesg -T 2>/dev/null | tail -n 50 | grep -q 'kvm_spurious_fault\|kernel BUG at arch/x86/kvm'; then
+  # Nested KVM host BUG: qemu may sit idle with adb offline forever.
+  if dmesg 2>/dev/null | tail -n 80 | grep -q 'kvm_spurious_fault\|kernel BUG at arch/x86/kvm'; then
     if [[ "$ACCEL" == "on" ]]; then
       echo "KVM_HOST_BUG: host kernel BUG during kvm_arch_vcpu_create (nested KVM); guest vCPU was not created" | tee "$LOG_DIR/status.txt"
       exit 3
