@@ -1291,11 +1291,11 @@
     {
       "id": "GAP-android-emulator",
       "name": "Android 模拟器 boot/integration_test",
-      "severity": "box_blocked_kvm_host_bug",
+      "severity": "box_blocked_kvm_host_bug; actions_unit_apk_green; emu_path_fix_pending_verify",
       "evidence": "ADR 0568 KVM_HOST_BUG nested kvm_arch_vcpu_create; Actions ubuntu-latest workflow added",
       "actionsWorkflow": "tools/3platform/github-workflows/android-commercial.yml",
-      "actionsInstallNote": "needs workflow scope to place under .github/workflows",
-      "actionsFix": "setup-android packages platform-tools (drop obsolete tools)"
+      "actionsInstallNote": "workflow under .github/workflows/android-commercial.yml",
+      "actionsFix": "setup-android packages platform-tools; android-emulator-runner working-directory apps/studio_android_harness (script lines are separate shells)"
     },
     {
       "id": "GAP-I-023",
@@ -1312,8 +1312,8 @@
     {
       "id": "GAP-ios-win-mac",
       "name": "iOS/Windows/macOS 系统测",
-      "severity": "actions_workflows_added",
-      "evidence": "desktop-commercial.yml + ios-simulator-commercial.yml (ADR 0569); ≠ 真机"
+      "severity": "actions_workflows_added; first_runs_failed_sqlite_ci_fixed_pending_verify",
+      "evidence": "desktop-commercial.yml + ios-simulator-commercial.yml (ADR 0569/0570); Simulator/desktop CI ≠ 真机; CI sqlite unqualified for caption FoundationApp only"
     },
     {
       "id": "GAP-V-store-pay",
@@ -1413,6 +1413,21 @@
       "web": "blocker_no_encode",
       "android": "gap",
       "evidence": "commercial_e2e_more_chains_linux_test mixer→bake"
+    },
+    {
+      "id": "CHAIN-primary-tab-plans",
+      "steps": [
+        "动效 reframe plan",
+        "动态字幕 silence detect",
+        "混音 cleanup + dynaudnorm plan",
+        "调色 exposure plan",
+        "品牌 title visible",
+        "render-queue matrix + bake plan"
+      ],
+      "linux": "covered_commercial_e2e",
+      "web": "partial_ui_shared",
+      "android": "gap",
+      "evidence": "commercial_e2e_more_chains_linux_test CHAIN-primary-tab-plans; still not 114×full E2E"
     }
   ],
   "acceptancePolicy": {

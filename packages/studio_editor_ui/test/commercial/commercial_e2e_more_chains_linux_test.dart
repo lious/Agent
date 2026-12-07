@@ -266,4 +266,60 @@ void main() {
       expect(fp, isNotEmpty);
     },
   );
+
+  testWidgets(
+    'commercial E2E CHAIN-primary-tab-plans: reframe/silence/cleanup/matrix/bake across tabs',
+    (t) async {
+      // Beyond L0 title inventory: exercise primary plan/detect actions on each
+      // main workbench surface. Still not per-feature full E2E for all 114.
+      final s = DesktopWorkbenchSession();
+      addTearDown(s.dispose);
+      s.putMedia(
+        MediaBinEntry(
+          source: MediaCacheSource(
+            assetId: 'p40-tabs',
+            sourceHash: 'f' * 64,
+            uri: 'fixture-tabs.mp4',
+            durationUs: 2000000,
+          ),
+          name: 'fixture-tabs.mp4',
+          type: MediaBinType.video,
+        ),
+      );
+      await pumpShell(t, s);
+
+      await click(t, 'pro-tab-动效');
+      await click(t, 'p6-reframe-plan');
+      expect(s.professional.reframeNote, isNotNull);
+
+      await click(t, 'pro-tab-动态字幕');
+      await click(t, 'p6-silence-detect');
+      expect(s.professional.silenceNote, isNotNull);
+
+      await click(t, 'pro-tab-混音');
+      await click(t, 'p20-cleanup-plan');
+      expect(s.professional.cleanupPlan, isNotNull);
+      expect(s.professional.cleanupPlan!.filterGraph, contains('highpass'));
+      await click(t, 'p34-dynaudnorm-plan');
+      expect(s.professional.dynaudNormPlan, isNotNull);
+
+      await click(t, 'pro-tab-调色');
+      expect(find.byKey(const Key('p34-exposure-title')), findsOneWidget);
+      await click(t, 'p34-exposure-plan');
+      expect(s.professional.exposureCompPlan, isNotNull);
+      expect(s.professional.exposureCompPlan!.ok, isTrue);
+
+      await click(t, 'pro-tab-品牌');
+      expect(find.byKey(const Key('p6-brand-title')), findsOneWidget);
+
+      await click(t, 'pro-render-queue');
+      await click(t, 'p20-matrix-plan');
+      expect(s.professional.matrixPlan, isNotNull);
+      await click(t, 'p36-bake-plan');
+      expect(s.professional.finisherBakeVideoFilterGraph, isNotEmpty);
+      expect(s.professional.finisherBakeAudioFilterGraph, isNotEmpty);
+      await t.tap(find.text('关闭'));
+      await t.pumpAndSettle();
+    },
+  );
 }

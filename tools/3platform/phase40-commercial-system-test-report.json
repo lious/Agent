@@ -1,37 +1,35 @@
 {
   "schema": "studio.phase40.commercialSystemTest.v2",
   "timezone": "Asia/Shanghai",
-  "recordedAt": "2026-12-07 20:37:56 CST",
-  "priorTip": "ef81a33541c32a98c09462ed0e9bd499a18a6d11",
+  "recordedAt": "2026-12-07 20:54:27 CST",
+  "priorTip": "1903ffa1285011456635de0a9a06fa864f46de98",
   "matrix": "tools/3platform/phase40-commercial-coverage-matrix.json",
-  "adrs": [
-    "0562",
-    "0563",
-    "0564",
-    "0565",
-    "0566",
-    "0567",
-    "0568",
-    "0569"
-  ],
+  "adrs": ["0562", "0563", "0564", "0565", "0566", "0567", "0568", "0569", "0570"],
   "linuxE2E": {
     "newTestsFile": "packages/studio_editor_ui/test/commercial/commercial_e2e_more_chains_linux_test.dart",
-    "added": [
+    "addedThisPass": ["CHAIN-primary-tab-plans"],
+    "priorAdded": [
       "CHAIN-proxy-qa-prefab",
       "CHAIN-ai-writeback UI",
       "closer-to-cold drafts reopen",
-      "mixer→bake"
+      "mixer→bake",
+      "CHAIN-import-edit-export-reopen",
+      "CHAIN-caption-full"
     ],
-    "stillInventoryOnly": "most of 114 phase titles beyond L0 visibility",
+    "stillInventoryOnly": "most of 114 phase titles beyond L0 visibility + selected primary plans",
     "notColdOsRestart": true
   },
   "androidCi": {
-    "fix": "setup-android packages: platform-tools (obsolete tools removed)",
+    "unitApkRun": "https://github.com/lious/Agent/actions/runs/47822084292 job unit+APK success",
+    "emuPriorFail": "cd lost across emulator-runner script lines; looking for repo-root integration_test",
+    "fix": "working-directory apps/studio_android_harness + platform-tools packages",
     "workflow": ".github/workflows/android-commercial.yml"
   },
   "multiplatformCi": {
     "desktop": ".github/workflows/desktop-commercial.yml",
     "iosSimulator": ".github/workflows/ios-simulator-commercial.yml",
+    "priorFail": "SQLITE_RUNTIME_NOT_APPROVED on caption FoundationApp",
+    "fix": "allowUnqualifiedSqliteForDevelopment when CI=true only",
     "runners": "ubuntu-latest / windows-latest / macos-latest only"
   },
   "officialAcceptanceMarkedComplete": {
@@ -41,14 +39,11 @@
     "paidApi": false,
     "storeRelease": false
   },
-  "note": "t410u/t411u: Linux E2E expanded beyond entry inventory for key chains; Android SDK tools package fixed; desktop+iOS simulator Actions added. Not commercial-launch complete.",
   "gates": {
-    "analyzeCommercial": "0 issues",
-    "directedPlusCommercial": "322/322 (311 + commercial 11)",
-    "commercialOnly": "11/11",
-    "studioWebFull": "22/22",
-    "androidWorkflowFix": "packages platform-tools",
-    "desktopWorkflow": ".github/workflows/desktop-commercial.yml",
-    "iosWorkflow": ".github/workflows/ios-simulator-commercial.yml"
-  }
+    "analyzeEditorSdkWeb": "0 issues",
+    "directedPlusCommercial": "323/323 (311 + commercial 12)",
+    "commercialOnly": "12/12",
+    "studioWebFull": "22/22"
+  },
+  "note": "ADR 0570: Linux primary-tab plans E2E; Android emu cwd; CI sqlite escape for caption. Not commercial-launch complete."
 }

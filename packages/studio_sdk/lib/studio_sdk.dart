@@ -57,12 +57,15 @@ final class StudioWorkspace {
     required String workspaceId,
     String? mediaLibraryPath,
     String? mediaRootPath,
+    bool allowUnqualifiedSqliteForDevelopment = false,
   }) : _databasePath = File(databasePath).absolute.uri
            .normalizePath()
            .toFilePath(),
        _repository = DocumentRepository.open(
          databasePath,
          profile.namespace(tenantId, workspaceId),
+         allowUnqualifiedSqliteForDevelopment:
+             allowUnqualifiedSqliteForDevelopment,
        ) {
     try {
       if ((mediaLibraryPath == null) != (mediaRootPath == null)) {

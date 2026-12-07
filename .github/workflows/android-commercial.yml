@@ -126,11 +126,13 @@ jobs:
           force-avd-creation: true
           emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect
           disable-animations: true
+          # android-emulator-runner runs each script line in a fresh shell;
+          # working-directory keeps flutter under the harness package.
+          working-directory: apps/studio_android_harness
           script: |
             set -euo pipefail
             adb devices -l
             adb reverse tcp:18765 tcp:18765
-            cd apps/studio_android_harness
             flutter test integration_test/loopback_session_test.dart -d emulator-5554 --reporter=compact
             echo "NOTE: Actions emulator success is not official 真机 acceptance."
 

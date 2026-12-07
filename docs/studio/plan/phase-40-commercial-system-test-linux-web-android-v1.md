@@ -1,9 +1,16 @@
-# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.3
+# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.4
 
 日期：2026-12-07（Asia/Shanghai）  
 基线 tip（第一轮报告）：`a7e5e476596e622176bb9bccedc6750db2838ce4`（ADR 0564）  
 计划原文：`7e058a8c`（ADR 0562）；CST-W1：`724b66cf`（ADR 0563）  
 English theme: *Full commercial-launch coverage — every feature & operation chain on Linux/Web/Android; no sampling theater*
+
+## 0a. v1.4 修订（ADR 0570）
+
+- Linux：新增 `CHAIN-primary-tab-plans`（跨 tab 主计划/检测动作）；仍非 114 条逐功能完整 E2E；重开仍非冷启动 OS 进程。
+- Android Actions：unit+APK 已过；emu 脚本改为 `working-directory`（修 line-per-shell `cd` 失效）。
+- Desktop/iOS CI：caption FoundationApp 在 `CI=true` 时允许 unqualified SQLite（Actions 无钉选 provenance）；本地 box 仍严格校验。
+- 仍不宣称 I-010 / I-023 / 真机 / 商店 / 付费完成；不实现 Web encode。
 
 ## 0. 业主加码（必须服从）
 

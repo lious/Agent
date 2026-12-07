@@ -236,6 +236,9 @@ void main() {
     'commercial E2E CHAIN-caption-full: hand-edit→ASR lock→QA overlap/autofix→ASS font warn→list',
     (t) async {
       final dir = Directory.systemTemp.createTempSync('p40-caption-e2e-');
+      // GH Actions Flutter sqlite3 binaries are not the pinned approved
+      // provenance (SQLITE_RUNTIME_NOT_APPROVED). Local box keeps strict check.
+      final ci = Platform.environment['CI'] == 'true';
       final w = StudioWorkspace.open(
         profile: AppProfile(
           appId: 'studio',
@@ -245,6 +248,7 @@ void main() {
         databasePath: '${dir.path}/db',
         tenantId: 'local',
         workspaceId: 'p40-caption-e2e',
+        allowUnqualifiedSqliteForDevelopment: ci,
       );
       addTearDown(() async {
         w.close();
