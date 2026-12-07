@@ -1,0 +1,38 @@
+{
+  "schema": "studio.phase40.commercialSystemTest.v1",
+  "timezone": "Asia/Shanghai",
+  "recordedAt": "2026-12-07 18:13:45 CST",
+  "tipSha": "724b66cfc1321be0b08ccd055f5a4a97db700667",
+  "plan": "docs/studio/plan/phase-40-commercial-system-test-linux-web-android-v1.md",
+  "adrs": ["0562", "0563", "0564"],
+  "adr0561": "reserved_lockedcue_bridge_unused",
+  "gates": {
+    "flutterAnalyze": "0 issues",
+    "directedWorkbench": "311/311",
+    "studioWebTests": "18/18",
+    "studioDocumentTests": "870/870",
+    "pytestS10": "44/44",
+    "webDebugBuild": "exit 0",
+    "linuxDebugBuild": "exit 0",
+    "androidDebugApk": "exit 0",
+    "androidApkSha256": "9edcd9bd83c6df36db4cf95f454357d3aadac96779a0e6d8ef72e197770da47d",
+    "multiInputBakeE2e": "E2E OK EXPORT_BAKE_MULTI_INPUT_INHOMOGENEOUS",
+    "i023Probes": "6/6 underrun_not_claimed",
+    "emulatorKvm": "blocked_kvm_permissions",
+    "emulatorTcg": "blocked_boot_timeout_150s"
+  },
+  "officialAcceptanceMarkedComplete": {
+    "I-010": false,
+    "I-023": false,
+    "realDevice": false,
+    "paidApi": false,
+    "storeRelease": false
+  },
+  "launchBlockers": [
+    "Web UnavailableRenderExecutor",
+    "I-023 underrun/A-V budget unclaimed",
+    "I-010 formal/real-device typography open",
+    "Android emulator integration_test not obtained",
+    "真机/商店/付费 out of scope"
+  ]
+}
