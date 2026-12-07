@@ -61,4 +61,83 @@ void main() {
     expect(loaded.drafts.single.title, 'commercial-web');
     expect(loaded.warning, isNull);
   });
+
+  test(
+    'Web commercial: draft project payload survives browser storage reopen (no encode)',
+    () async {
+      final values = <String, String>{};
+      final storage = WebCreationDraftsStorage(
+        getItem: (k) => values[k],
+        setItem: (k, v) => values[k] = v,
+      );
+      final project = <String, dynamic>{
+        'clips': [
+          {
+            'id': 'clip-v1',
+            'trackId': 'V1',
+            'label': 'A',
+            'startUs': 0,
+            'durationUs': 1000000,
+            'sourceInUs': 0,
+            'assetId': 'web-media',
+            'rate': 1,
+            'gainDb': 0,
+            'muted': false,
+            'selected': false,
+          },
+        ],
+        'professional': {
+          'finisherBake': {
+            'videoFilterGraph': 'smartblur=1[vout]',
+            'audioFilterGraph': 'anull[aout]',
+          },
+        },
+        'media': <dynamic>[],
+        'tracks': [
+          {
+            'id': 'V1',
+            'locked': false,
+            'solo': false,
+            'visible': true,
+            'gainDb': 0,
+            'muted': false,
+          },
+        ],
+        'prefabs': <dynamic>[],
+        'keyframes': <dynamic>[],
+        'markers': <dynamic>[],
+        'snapping': true,
+        'playheadUs': 0,
+        'previewStrength': 1,
+        'proxyMode': 'original',
+        'prefabSeq': 0,
+      };
+      final drafts = [
+        CreationDraft(
+          id: 'd-reopen',
+          title: 'web-reopen',
+          kind: CreationDraftKind.video,
+          updatedAt: DateTime.utc(2026, 12, 7),
+          project: project,
+        ),
+      ];
+      await storage.write(CreationDraftsCodec.encode(drafts));
+      final loaded = CreationDraftsCodec.decode(await storage.read());
+      expect(loaded.warning, isNull);
+      final roundTrip = loaded.drafts.single;
+      expect(roundTrip.id, 'd-reopen');
+      expect(roundTrip.project['clips'], hasLength(1));
+      expect(
+        (roundTrip.project['professional'] as Map)['finisherBake'],
+        isA<Map>(),
+      );
+      expect(
+        ((roundTrip.project['professional'] as Map)['finisherBake']
+            as Map)['videoFilterGraph'],
+        'smartblur=1[vout]',
+      );
+      // Encode remains unavailable on Web — reopen of project JSON is not encode success.
+      expect(const UnavailableRenderExecutor().supportsLocalEncode, isFalse);
+    },
+  );
 }

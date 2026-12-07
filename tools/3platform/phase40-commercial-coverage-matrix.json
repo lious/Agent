@@ -1330,10 +1330,10 @@
         "export queue/bake or honest refuse",
         "reopen/revision"
       ],
-      "linux": "partial_seed_bake_no_full_reopen_chain",
-      "web": "partial_no_encode",
+      "linux": "covered_commercial_e2e_reopen",
+      "web": "drafts_project_reopen_no_encode",
       "android": "harness_smoke_covered",
-      "evidence": "commercial L2 seed+bake; reopen still L1 directed; android harness commercial"
+      "evidence": "commercial_e2e_chains_linux_test reopen + web drafts project payload"
     },
     {
       "id": "CHAIN-caption-full",
@@ -1345,10 +1345,10 @@
         "font substitute",
         "ASR writeback"
       ],
-      "linux": "partial_cross_tab_plan_plus_p39_goldens",
+      "linux": "covered_commercial_e2e_caption_full",
       "web": "logic_only",
       "android": "gap",
-      "evidence": "commercial cross-tab + phase39 goldens; not one single full caption path test"
+      "evidence": "commercial_e2e foundation ASR/QA/ASS + workbench p8/p11/p22"
     },
     {
       "id": "CHAIN-finisher-bake-export",

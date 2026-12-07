@@ -1,29 +1,26 @@
 {
   "schema": "studio.phase40.commercialSystemTest.v2",
   "timezone": "Asia/Shanghai",
-  "recordedAt": "2026-12-07 18:35:54 CST",
+  "recordedAt": "2026-12-07 18:47:00 CST",
   "planSha": "1ba352ee3ac94e9650198d9beeb3abe3eb5edb64",
-  "priorBaselineTip": "a7e5e476596e622176bb9bccedc6750db2838ce4",
+  "priorTip": "668b0366e4070a6205c89a46d502ed7f1420a807",
   "matrix": "tools/3platform/phase40-commercial-coverage-matrix.json",
   "adrs": [
     "0562",
     "0563",
     "0564",
     "0565",
-    "0566"
+    "0566",
+    "0567"
   ],
   "gates": {
-    "analyze": "0 issues (studio_editor_ui + studio_web + studio_android_harness)",
-    "directedWorkbenchBaseline": "311/311 (ADR 0556 set)",
-    "directedPlusCommercial": "315/315 (=311 + commercial 4)",
-    "commercialLinuxL0L2": "4/4 (114 title inventory + bake L2 + cross-tab + matrix JSON)",
-    "studioWebFull": "20/20 (18 prior + commercial 2)",
-    "commercialWeb": "2/2 (+ CST-W1 2/2 already on tip)",
-    "commercialAndroidHarness": "2/2 (+ widget → suite 3/3)",
-    "pytestS10": "44/44",
+    "analyze": "0 issues (studio_editor_ui + studio_web)",
+    "directedPlusCommercial": "318/318 (311 ADR0556 + commercial L0/L2 4 + E2E 3)",
+    "commercialE2E": "3/3 (reopen + caption-full foundation + caption workbench panels)",
+    "commercialLinuxL0L2": "4/4",
+    "studioWebFull": "21/21 (prior 20 + drafts project reopen)",
     "emulator": "still_blocked_kvm_perms_tcg_timeout",
-    "webEncode": "RENDER_EXECUTOR_UNAVAILABLE",
-    "linuxWebApkBuilds": "prior tip a7e5e476 green; not re-burned this increment"
+    "webEncode": "RENDER_EXECUTOR_UNAVAILABLE"
   },
   "officialAcceptanceMarkedComplete": {
     "I-010": false,
@@ -39,8 +36,7 @@
     "GAP-I-010-device",
     "GAP-ios-win-mac (docs-only follow-on)",
     "GAP-V-store-pay",
-    "CHAIN-import-edit-export-reopen full reopen still partial",
-    "CHAIN-caption-full single end-to-end still partial"
+    "reopen is in-process restoreProjectJson + drafts codec, not cold OS process restart"
   ],
-  "note": "First-pass baseline was NOT commercial-complete. This increment raises the plan (ADR 0565) and adds commercial L0/L2 operation-path tests (ADR 0566). Still not commercial-launch complete while encode/AVD/device/I-010/I-023 gaps remain."
+  "note": "E2E closes reopen and caption-full for cloud-runnable Linux paths. L0 inventory alone is still not commercial-complete; encode/AVD/device/I-010/I-023 remain open."
 }
