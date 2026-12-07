@@ -49,3 +49,4 @@ export 'src/delivery_crop/delivery_crop.dart';
 export 'src/delivery_black_pad/delivery_black_pad.dart';
 export 'src/delivery_finisher_bake/delivery_finisher_bake.dart';
 export 'src/render/export_bake_apply/export_bake_apply.dart';
+export 'src/render/export_multi_input_bake/export_multi_input_bake.dart';
