@@ -1,8 +1,8 @@
 {
   "schema": "studio.phase40.commercialSystemTest.v2",
   "timezone": "Asia/Shanghai",
-  "recordedAt": "2026-12-07 20:11:22 CST",
-  "planSha": "pending_this_commit",
+  "recordedAt": "2026-12-07 20:11:32 CST",
+  "planSha": "8708a14f62b94980c0338aee346317f774fb2841",
   "priorTip": "b8d826ef26088608e1eaff88b2ded68b185a7a7e",
   "matrix": "tools/3platform/phase40-commercial-coverage-matrix.json",
   "adrs": [
@@ -36,5 +36,6 @@
     "paidApi": false,
     "storeRelease": false
   },
-  "note": "t406u: box emulator cannot boot (nested KVM host BUG). Android commercial CI added on standard GitHub-hosted runners. Actions emulator ≠ 真机 acceptance."
+  "note": "t406u: box emulator cannot boot (nested KVM host BUG). Android commercial CI added on standard GitHub-hosted runners. Actions emulator ≠ 真机 acceptance.",
+  "destTip": "8708a14f62b94980c0338aee346317f774fb2841"
 }
