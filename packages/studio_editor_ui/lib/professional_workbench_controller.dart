@@ -1322,6 +1322,18 @@ final class ProfessionalWorkbenchController {
       return;
     }
     final outputPath = '$root/${started.id}-${started.outputName}';
+    // Phase 37.05: copy pinned (or live session) Phase 36 bake graphs into
+    // RenderExecutionRequest so FfmpegRenderExecutor can hang -filter_complex.
+    // Prefer pinnedParameters so a queued job keeps the bake it was enqueued
+    // with even if the inspector later changes.
+    final videoFilterComplex =
+        (started.pinnedParameters['finisherBakeVideo'] ??
+                finisherBakeVideoFilterGraph)
+            .toString();
+    final audioFilterComplex =
+        (started.pinnedParameters['finisherBakeAudio'] ??
+                finisherBakeAudioFilterGraph)
+            .toString();
     try {
       final result = await renderExecutor.execute(
         exchange.RenderExecutionRequest(
@@ -1331,6 +1343,8 @@ final class ProfessionalWorkbenchController {
           inputs: inputs,
           fingerprint: fingerprint,
           range: renderRange,
+          videoFilterComplex: videoFilterComplex,
+          audioFilterComplex: audioFilterComplex,
           onProgress: (value) {
             try {
               queue.updateProgress(started.id, value);
