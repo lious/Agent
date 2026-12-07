@@ -58,3 +58,4 @@ export 'src/aemphasis/aemphasis.dart';
 export 'src/extrastereo/extrastereo.dart';
 export 'src/dynaudnorm/dynaudnorm.dart';
 export 'src/apad/apad.dart';
+export 'src/finisher_bake/finisher_bake.dart';
