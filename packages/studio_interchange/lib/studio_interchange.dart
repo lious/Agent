@@ -47,3 +47,4 @@ export 'src/delivery_fillborders/delivery_fillborders.dart';
 export 'src/delivery_scale/delivery_scale.dart';
 export 'src/delivery_crop/delivery_crop.dart';
 export 'src/delivery_black_pad/delivery_black_pad.dart';
+export 'src/delivery_finisher_bake/delivery_finisher_bake.dart';
