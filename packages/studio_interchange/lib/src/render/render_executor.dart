@@ -46,6 +46,8 @@ final class RenderExecutionRequest {
     required this.range,
     this.onProgress,
     this.isCancelled,
+    this.videoFilterComplex = '',
+    this.audioFilterComplex = '',
   });
 
   final String jobId;
@@ -56,6 +58,14 @@ final class RenderExecutionRequest {
   final InterchangeRange range;
   final void Function(double progress)? onProgress;
   final bool Function()? isCancelled;
+
+  /// Optional Phase 36 baked video `filter_complex` for export apply.
+  /// Empty (default) means do not hang `-filter_complex` for video.
+  final String videoFilterComplex;
+
+  /// Optional Phase 36 baked audio `filter_complex` for export apply.
+  /// Empty (default) means do not hang `-filter_complex` for audio.
+  final String audioFilterComplex;
 }
 
 /// Successful local or cache-hit render. Never invent this for Web.
