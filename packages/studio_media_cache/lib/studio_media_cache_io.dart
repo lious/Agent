@@ -442,6 +442,34 @@ final class FfmpegRenderExecutor implements RenderJobExecutor {
         );
       }
     }
+
+    // Phase 37.02: validate/apply Phase 36 bake graphs via the 37.01
+    // contract. Never invent a second filter semantics set here.
+    final bakePlan = const ExportBakeApplyPlanner().planRequest(request);
+    if (!bakePlan.ok) {
+      await _cleanupStage(stage);
+      final issue = bakePlan.invalidExportBakeIssue ??
+          bakePlan.insufficientExportBakeIssue ??
+          (bakePlan.issues.isEmpty ? null : bakePlan.issues.first);
+      final code = issue?.code.id ??
+          ExportBakeApplyIssueCode.invalidExportBakeSpec.id;
+      throw RenderExecutionException(
+        code,
+        issue?.message ?? 'export bake apply rejected',
+      );
+    }
+    if (!bakePlan.isNoOp && request.inputs.length > 1) {
+      // Concat + bake pad/mapping is not honest on this path yet
+      // (37.03/37.04). Fail explicitly rather than silently drop bake.
+      await _cleanupStage(stage);
+      throw const RenderExecutionException(
+        'EXPORT_BAKE_MULTI_INPUT_UNSUPPORTED',
+        'FfmpegRenderExecutor.execute cannot honestly apply a non-empty '
+        'export bake graph on multi-input concat; use a single input or '
+        'TimelineFiltergraphPlan once 37.03 lands',
+      );
+    }
+
     final args = <String>['-y', '-nostdin', '-hide_banner'];
     File? listFile;
     if (request.inputs.length == 1) {
@@ -469,6 +497,13 @@ final class FfmpegRenderExecutor implements RenderJobExecutor {
       await listFile.writeAsString(buffer.toString());
       args.addAll(['-f', 'concat', '-safe', '0', '-i', listFile.path]);
     }
+
+    // Empty bake => no -filter_complex (bit-compatible with pre-37 encode).
+    if (!bakePlan.isNoOp) {
+      args.addAll(bakePlan.filterComplexArgv);
+      args.addAll(_exportBakeMapArgs(bakePlan, request.preset));
+    }
+
     args.addAll([
       ..._codecArgs(request.preset, webm),
       '-progress',
@@ -480,6 +515,7 @@ final class FfmpegRenderExecutor implements RenderJobExecutor {
     try {
       process = await Process.start(ffmpeg, args);
     } on ProcessException {
+      await _cleanupStage(stage);
       throw const RenderExecutionException('FFMPEG_UNAVAILABLE');
     }
     _running[request.jobId] = process;
@@ -512,15 +548,19 @@ final class FfmpegRenderExecutor implements RenderJobExecutor {
       }
       final code = await process.exitCode;
       if (request.isCancelled?.call() == true) {
+        await _cleanupStage(stage);
         throw const RenderExecutionException('RENDER_CANCELLED');
       }
       if (code != 0) {
+        final excerpt = _stderrExcerpt(stderrBuf.toString());
+        await _cleanupStage(stage);
         throw RenderExecutionException(
           'FFMPEG_ENCODE_FAILED',
-          'exit=$code ${stderrBuf.toString().trim()}',
+          'exit=$code $excerpt',
         );
       }
       if (!await stage.exists() || await stage.length() == 0) {
+        await _cleanupStage(stage);
         throw const RenderExecutionException(
           'FFMPEG_OUTPUT_EMPTY',
           '编码器未写出非空文件',
@@ -530,13 +570,18 @@ final class FfmpegRenderExecutor implements RenderJobExecutor {
       await stage.rename(output.path);
       final probe = await _probeDurationUs(output.path);
       request.onProgress?.call(1);
+      final bakeNote = bakePlan.isNoOp ? '' : ' +exportBake';
       return RenderExecutionResult(
         outputPath: output.path,
         cacheHit: false,
         durationUs: probe,
-        encoderNote: webm?.note ?? 'ffmpeg ${request.preset.id.name}',
+        encoderNote:
+            '${webm?.note ?? 'ffmpeg ${request.preset.id.name}'}$bakeNote',
         bytes: await output.length(),
       );
+    } on RenderExecutionException {
+      await _cleanupStage(stage);
+      rethrow;
     } finally {
       _running.remove(request.jobId);
       final pending = listFile;
@@ -546,6 +591,39 @@ final class FfmpegRenderExecutor implements RenderJobExecutor {
         } catch (_) {}
       }
     }
+  }
+
+  /// Build `-map` argv for a validated non-empty export bake plan.
+  /// Single-input only. Never invents pads beyond `[vout]` / `[aout]`.
+  List<String> _exportBakeMapArgs(
+    ExportBakeApplyPlan plan,
+    ExportPreset preset,
+  ) {
+    final hasVideo = plan.appliedVideoFilterComplex.isNotEmpty;
+    final hasAudio = plan.appliedAudioFilterComplex.isNotEmpty;
+    if (!hasVideo && !hasAudio) {
+      return const <String>[];
+    }
+
+    final args = <String>[];
+    if (preset.isAudioOnly) {
+      if (hasAudio) {
+        args.addAll(const <String>['-map', '[aout]']);
+      }
+      return args;
+    }
+
+    if (hasVideo) {
+      args.addAll(const <String>['-map', '[vout]']);
+    } else {
+      args.addAll(const <String>['-map', '0:v:0?']);
+    }
+    if (hasAudio) {
+      args.addAll(const <String>['-map', '[aout]']);
+    } else {
+      args.addAll(const <String>['-map', '0:a:0?']);
+    }
+    return args;
   }
 
   Future<int> _probeDurationUs(String path) async {
