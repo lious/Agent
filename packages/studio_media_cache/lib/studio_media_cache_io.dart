@@ -459,14 +459,26 @@ final class FfmpegRenderExecutor implements RenderJobExecutor {
       );
     }
     if (!bakePlan.isNoOp && request.inputs.length > 1) {
-      // Concat + bake pad/mapping is not honest on this path yet
-      // (37.03/37.04). Fail explicitly rather than silently drop bake.
+      // Concat + bake pad/mapping is not honest on this path yet.
+      // Fail explicitly rather than silently drop bake.
       await _cleanupStage(stage);
       throw const RenderExecutionException(
         'EXPORT_BAKE_MULTI_INPUT_UNSUPPORTED',
         'FfmpegRenderExecutor.execute cannot honestly apply a non-empty '
         'export bake graph on multi-input concat; use a single input or '
-        'TimelineFiltergraphPlan once 37.03 lands',
+        'TimelineFiltergraphPlan once bake splice + map honesty land',
+      );
+    }
+
+    final sourceHasVideo = request.inputs.any((clip) => clip.hasVideo);
+    final sourceHasAudio = request.inputs.any((clip) => clip.hasAudio);
+    // Audio bake requires a real audio track; never pretend [aout] mapped.
+    if (bakePlan.appliedAudioFilterComplex.isNotEmpty && !sourceHasAudio) {
+      await _cleanupStage(stage);
+      throw const RenderExecutionException(
+        'EXPORT_BAKE_AUDIO_TRACK_MISSING',
+        'export bake audio graph requires an audio track on the source; '
+        'refusing to map [aout] without one',
       );
     }
 
@@ -498,10 +510,21 @@ final class FfmpegRenderExecutor implements RenderJobExecutor {
       args.addAll(['-f', 'concat', '-safe', '0', '-i', listFile.path]);
     }
 
+    final mapCoverageNotes = <String>[
+      ...bakePlan.coverageNotes,
+    ];
     // Empty bake => no -filter_complex (bit-compatible with pre-37 encode).
     if (!bakePlan.isNoOp) {
       args.addAll(bakePlan.filterComplexArgv);
-      args.addAll(_exportBakeMapArgs(bakePlan, request.preset));
+      args.addAll(
+        _exportBakeMapArgs(
+          bakePlan,
+          request.preset,
+          sourceHasVideo: sourceHasVideo,
+          sourceHasAudio: sourceHasAudio,
+          coverageNotes: mapCoverageNotes,
+        ),
+      );
     }
 
     args.addAll([
@@ -510,6 +533,19 @@ final class FfmpegRenderExecutor implements RenderJobExecutor {
       'pipe:1',
       stage.path,
     ]);
+
+    // Request carried bake but argv would encode without hanging the
+    // graph / terminal maps ⇒ fail closed (never mark success later).
+    try {
+      _assertExportBakeArgvHonesty(
+        bakePlan: bakePlan,
+        args: args,
+        preset: request.preset,
+      );
+    } on RenderExecutionException {
+      await _cleanupStage(stage);
+      rethrow;
+    }
 
     Process process;
     try {
@@ -570,7 +606,10 @@ final class FfmpegRenderExecutor implements RenderJobExecutor {
       await stage.rename(output.path);
       final probe = await _probeDurationUs(output.path);
       request.onProgress?.call(1);
-      final bakeNote = bakePlan.isNoOp ? '' : ' +exportBake';
+      final bakeNote = _exportBakeEncoderNote(
+        bakePlan: bakePlan,
+        coverageNotes: mapCoverageNotes,
+      );
       return RenderExecutionResult(
         outputPath: output.path,
         cacheHit: false,
@@ -594,11 +633,17 @@ final class FfmpegRenderExecutor implements RenderJobExecutor {
   }
 
   /// Build `-map` argv for a validated non-empty export bake plan.
-  /// Single-input only. Never invents pads beyond `[vout]` / `[aout]`.
+  ///
+  /// Increment 37.04: terminals are only `[vout]` / `[aout]`. Never invent
+  /// maps for intermediate pads such as `ap_out` / `dn_out`. Coverage notes
+  /// are appended for audioOnly ignore, dual/single maps, and missing audio.
   List<String> _exportBakeMapArgs(
     ExportBakeApplyPlan plan,
-    ExportPreset preset,
-  ) {
+    ExportPreset preset, {
+    required bool sourceHasVideo,
+    required bool sourceHasAudio,
+    required List<String> coverageNotes,
+  }) {
     final hasVideo = plan.appliedVideoFilterComplex.isNotEmpty;
     final hasAudio = plan.appliedAudioFilterComplex.isNotEmpty;
     if (!hasVideo && !hasAudio) {
@@ -607,23 +652,153 @@ final class FfmpegRenderExecutor implements RenderJobExecutor {
 
     final args = <String>[];
     if (preset.isAudioOnly) {
+      // Valid video bake was already ignored by ExportBakeApplyPlanner with
+      // audioOnlyIgnoredVideoFilterComplex; illegal video still fails earlier.
       if (hasAudio) {
         args.addAll(const <String>['-map', '[aout]']);
+        coverageNotes.add('mappedAudioTerminalAout');
       }
       return args;
     }
 
     if (hasVideo) {
       args.addAll(const <String>['-map', '[vout]']);
-    } else {
+      coverageNotes.add('mappedVideoTerminalVout');
+    } else if (sourceHasVideo) {
       args.addAll(const <String>['-map', '0:v:0?']);
+      coverageNotes.add('mappedPassthroughVideo');
     }
+
     if (hasAudio) {
       args.addAll(const <String>['-map', '[aout]']);
-    } else {
+      coverageNotes.add('mappedAudioTerminalAout');
+    } else if (sourceHasAudio) {
       args.addAll(const <String>['-map', '0:a:0?']);
+      coverageNotes.add('mappedPassthroughAudio');
+    } else {
+      // Video-only bake on a video-only source: do not pretend audio mapped.
+      coverageNotes.add('sourceMissingAudioTrack');
     }
     return args;
+  }
+
+  /// Observable bake + coverage fragment for [RenderExecutionResult.encoderNote].
+  String _exportBakeEncoderNote({
+    required ExportBakeApplyPlan bakePlan,
+    required List<String> coverageNotes,
+  }) {
+    if (bakePlan.isNoOp) {
+      return '';
+    }
+    if (coverageNotes.isEmpty) {
+      return ' +exportBake';
+    }
+    return ' +exportBake coverage=${coverageNotes.join(',')}';
+  }
+
+  /// Fail closed when a non-no-op bake plan would encode without hanging
+  /// `-filter_complex` and the required terminal `-map` args.
+  void _assertExportBakeArgvHonesty({
+    required ExportBakeApplyPlan bakePlan,
+    required List<String> args,
+    required ExportPreset preset,
+  }) {
+    if (bakePlan.isNoOp) {
+      return;
+    }
+    if (!_argvHasFlag(args, '-filter_complex')) {
+      throw const RenderExecutionException(
+        'EXPORT_BAKE_ARGV_DISHONEST',
+        'non-empty export bake plan must hang -filter_complex before encode',
+      );
+    }
+    final hasVideo = bakePlan.appliedVideoFilterComplex.isNotEmpty;
+    final hasAudio = bakePlan.appliedAudioFilterComplex.isNotEmpty;
+    if (hasVideo && !_argvMapsPad(args, '[vout]')) {
+      throw const RenderExecutionException(
+        'EXPORT_BAKE_ARGV_DISHONEST',
+        'video bake requires -map [vout]; refusing dishonest encode',
+      );
+    }
+    if (hasAudio && !_argvMapsPad(args, '[aout]')) {
+      throw const RenderExecutionException(
+        'EXPORT_BAKE_ARGV_DISHONEST',
+        'audio bake requires -map [aout]; refusing dishonest encode',
+      );
+    }
+    // Never treat intermediate pads as honest terminals.
+    if (_argvMapsPad(args, '[ap_out]') || _argvMapsPad(args, '[dn_out]')) {
+      throw const RenderExecutionException(
+        'insufficientExportBakeSpec',
+        'refusing to map intermediate ap_out/dn_out pads; terminal must be [aout]',
+      );
+    }
+    if (preset.isAudioOnly && _argvMapsPad(args, '[vout]')) {
+      throw const RenderExecutionException(
+        'EXPORT_BAKE_ARGV_DISHONEST',
+        'audioOnly preset must not map [vout] after video ignore',
+      );
+    }
+  }
+
+  /// Honesty check for [executePlan] argv: if a filter_complex defines
+  /// `[vout]` / `[aout]`, the argv must already `-map` them. Do not rewrite
+  /// argv to invent a dishonest map (e.g. ap_out+dn_out as aout).
+  void _assertTimelineArgvMapHonesty(List<String> args) {
+    final filterComplex = _argvFlagValue(args, '-filter_complex');
+    if (filterComplex == null || filterComplex.isEmpty) {
+      return;
+    }
+    final hasVout = filterComplex.contains('[vout]');
+    final hasAout = filterComplex.contains('[aout]');
+    final hasApOut = filterComplex.contains('[ap_out]');
+    final hasDnOut = filterComplex.contains('[dn_out]');
+    if (hasApOut && hasDnOut && !hasAout) {
+      throw const RenderExecutionException(
+        'insufficientExportBakeSpec',
+        'filter_complex leaves ap_out+dn_out without [aout]; '
+        'refusing dishonest map',
+      );
+    }
+    if (hasVout && !_argvMapsPad(args, '[vout]')) {
+      throw const RenderExecutionException(
+        'EXPORT_BAKE_ARGV_DISHONEST',
+        'filter_complex defines [vout] but argv lacks -map [vout]',
+      );
+    }
+    if (hasAout && !_argvMapsPad(args, '[aout]')) {
+      throw const RenderExecutionException(
+        'EXPORT_BAKE_ARGV_DISHONEST',
+        'filter_complex defines [aout] but argv lacks -map [aout]',
+      );
+    }
+  }
+
+  bool _argvHasFlag(List<String> args, String flag) {
+    for (var i = 0; i < args.length; i++) {
+      if (args[i] == flag) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  String? _argvFlagValue(List<String> args, String flag) {
+    for (var i = 0; i < args.length - 1; i++) {
+      if (args[i] == flag) {
+        return args[i + 1];
+      }
+    }
+    return null;
+  }
+
+  bool _argvMapsPad(List<String> args, String pad) {
+    for (var i = 0; i < args.length - 1; i++) {
+      if (args[i] == '-map' && args[i + 1] == pad) {
+        return true;
+      }
+    }
+    return false;
   }
 
   Future<int> _probeDurationUs(String path) async {
@@ -729,6 +904,13 @@ final class FfmpegRenderExecutor implements RenderJobExecutor {
         '-progress',
         'pipe:1',
       ]);
+    }
+
+    try {
+      _assertTimelineArgvMapHonesty(args);
+    } on RenderExecutionException {
+      await _cleanupStage(stage);
+      rethrow;
     }
 
     late Process process;
