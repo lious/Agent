@@ -1,0 +1,1405 @@
+{
+  "schema": "studio.phase40.commercialCoverageMatrix.v2",
+  "ownerBar": "t404u full feature+operation paths; t403u Linux/Web/Android first; Actions iOS/Win/mac later docs-only",
+  "baselineTip": "a7e5e476596e622176bb9bccedc6750db2838ce4",
+  "shellSurfaces": [
+    {
+      "id": "SHELL-timeline",
+      "name": "工作台时间线/吸附/缩放/clip",
+      "linux": "covered",
+      "web": "partial",
+      "android": "gap_no_avd",
+      "evidence": "studio_workbench_timeline + pointer_timeline_ui_test + directed"
+    },
+    {
+      "id": "SHELL-transport",
+      "name": "顶栏播放/工程标题",
+      "linux": "covered",
+      "web": "partial",
+      "android": "gap_no_avd",
+      "evidence": "studio_workbench_transport + directed"
+    },
+    {
+      "id": "SHELL-media-rail",
+      "name": "媒体库/素材轨",
+      "linux": "covered",
+      "web": "partial",
+      "android": "gap_no_avd",
+      "evidence": "media_bin + prefab_shell_wiring + directed"
+    },
+    {
+      "id": "SHELL-prefab",
+      "name": "预制库应用",
+      "linux": "covered",
+      "web": "partial",
+      "android": "gap_no_avd",
+      "evidence": "test/prefab + directed"
+    },
+    {
+      "id": "SHELL-proxy-prerender",
+      "name": "代理转码与预渲染条",
+      "linux": "covered",
+      "web": "partial_unavailable",
+      "android": "gap_no_avd",
+      "evidence": "proxy_prerender_workbench_test"
+    },
+    {
+      "id": "SHELL-qa-erase",
+      "name": "QA 擦除面板",
+      "linux": "covered",
+      "web": "partial",
+      "android": "gap_no_avd",
+      "evidence": "qa_erase_workbench_panel_test"
+    },
+    {
+      "id": "SHELL-ai-actions",
+      "name": "AI 工作台动作/写回",
+      "linux": "covered",
+      "web": "partial",
+      "android": "gap_no_avd",
+      "evidence": "ai_workbench_action_ui_test + ai_project_writeback_test"
+    },
+    {
+      "id": "SHELL-caption-foundation",
+      "name": "Foundation 字幕导入导出/手改/ASS",
+      "linux": "covered",
+      "web": "n/a_desktop_sqlite",
+      "android": "gap_no_avd",
+      "evidence": "caption_*_ui_test + Phase39"
+    },
+    {
+      "id": "SHELL-export-queue",
+      "name": "专业渲染队列+成片烘焙施加",
+      "linux": "covered",
+      "web": "blocker_CST-W1",
+      "android": "gap_no_avd",
+      "evidence": "phase36/37 assembly + CapturingRenderExecutor"
+    },
+    {
+      "id": "SHELL-resource",
+      "name": "资源保全/归档",
+      "linux": "covered",
+      "web": "partial",
+      "android": "gap_no_avd",
+      "evidence": "resource_preservation_ui_test"
+    },
+    {
+      "id": "SHELL-collab",
+      "name": "协作字幕冲突/手改锁",
+      "linux": "covered",
+      "web": "partial",
+      "android": "gap_no_avd",
+      "evidence": "collab_edit_panel_test"
+    },
+    {
+      "id": "SHELL-a11y",
+      "name": "多语言/RTL/无障碍",
+      "linux": "covered",
+      "web": "partial",
+      "android": "gap_no_avd",
+      "evidence": "locale_accessibility_panel"
+    },
+    {
+      "id": "SHELL-startup",
+      "name": "冷启动 shell",
+      "linux": "covered",
+      "web": "covered",
+      "android": "apk_only",
+      "evidence": "directed + studio_web + android harness widget"
+    }
+  ],
+  "phaseFeatures": [
+    {
+      "id": "p6-roughcut-title",
+      "name": "Phase 6 · 智能粗剪 / 字级文本剪辑",
+      "tab": "动态字幕",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p6-reframe-title",
+      "name": "Phase 6 · 多平台重构图",
+      "tab": "动效",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p6-loudness-title",
+      "name": "Phase 6 · 平台 LUFS 标准化",
+      "tab": "混音",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p6-brand-title",
+      "name": "Phase 6 · Brand Kit / 参数化标题卡",
+      "tab": "品牌",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p6-filtergraph-title",
+      "name": "Phase 6 · Filtergraph 覆盖摘要",
+      "tab": "全局旁路(各 tab 外)",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p8-matting-title",
+      "name": "Phase 8 · 本地人像抠像与背景替换",
+      "tab": "动效",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p8-voice-title",
+      "name": "Phase 8 · 本地语音降噪与人声增强",
+      "tab": "混音",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p8-caption-ai-title",
+      "name": "Phase 8 · AI 智能断句与双语对齐",
+      "tab": "动态字幕",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p9-scene-cut-title",
+      "name": "Phase 9 · 镜头切点自动切分",
+      "tab": "动效",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p9-caption-translate-title",
+      "name": "Phase 9 · 本地离线字幕翻译（en→zh）",
+      "tab": "动态字幕",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p9-ai-pipeline-title",
+      "name": "Phase 9 · AI 全链路导出编译预览",
+      "tab": "全局旁路(各 tab 外)",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p10-beat-sync-title",
+      "name": "Phase 10 · 音乐节拍自动卡点",
+      "tab": "混音",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p10-delivery-matrix-title",
+      "name": "Phase 10 · 多平台批量分发矩阵与导出前质检",
+      "tab": "全局旁路(各 tab 外)",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p10-project-archive-title",
+      "name": "Phase 10 · 一键归档打包与跨机迁移校验",
+      "tab": "全局旁路(各 tab 外)",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p11-hw-codec-title",
+      "name": "Phase 11 · 硬件编解码探测与自适应编码器",
+      "tab": "全局旁路(各 tab 外)",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p11-color-cst-title",
+      "name": "Phase 11 · 色彩空间映射与参考镜头配色",
+      "tab": "调色",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p11-caption-qa-title",
+      "name": "Phase 11 · 字幕行业合规质检与非破坏性自动修复",
+      "tab": "动态字幕",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p12-loudness-title",
+      "name": "Phase 12 · 多声道母线混音与行业响度合规",
+      "tab": "混音",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p12-multicam-title",
+      "name": "Phase 12 · 多机位同步与实时切换",
+      "tab": "全局旁路(各 tab 外)",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p12-compound-title",
+      "name": "Phase 12 · 复合片段与嵌套时间线",
+      "tab": "全局旁路(各 tab 外)",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p12-roundtrip-title",
+      "name": "Phase 12 · 工程交换 Round-Trip 审计",
+      "tab": "渲染队列对话框",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p13-fx-title",
+      "name": "Phase 13 · 音频动态效果链",
+      "tab": "混音",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p13-mask-title",
+      "name": "Phase 13 · 矢量蒙版与跟踪遮罩",
+      "tab": "动效",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p13-kf-title",
+      "name": "Phase 13 · 关键帧贝塞尔缓动求值",
+      "tab": "动效",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p13-recovery-title",
+      "name": "Phase 13 · 工程快照对比与崩溃自愈",
+      "tab": "渲染队列对话框",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p14-retime-title",
+      "name": "Phase 14 · 变速与光流补帧",
+      "tab": "全局旁路(各 tab 外)",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p14-grade-title",
+      "name": "Phase 14 · 局部二级调色",
+      "tab": "调色",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p14-title-title",
+      "name": "Phase 14 · 动态标题与 3D 字幕",
+      "tab": "动态字幕",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p14-review-title",
+      "name": "Phase 14 · 时间码评审批注",
+      "tab": "全局旁路(各 tab 外)",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p15-duck-title",
+      "name": "Phase 15 · 音频侧链闪避",
+      "tab": "混音",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p15-look-title",
+      "name": "Phase 15 · 胶片与光学模拟",
+      "tab": "调色",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p15-cam-title",
+      "name": "Phase 15 · 3D 摄像机与转场",
+      "tab": "动效",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p15-sub-title",
+      "name": "Phase 15 · 多语言字幕本地化",
+      "tab": "动态字幕",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p16-beat-title",
+      "name": "Phase 16 · 音频节拍能量标点",
+      "tab": "混音",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p16-lut-title",
+      "name": "Phase 16 · 3D LUT 与示波器",
+      "tab": "调色",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p16-thumb-title",
+      "name": "Phase 16 · 跨平台封面自动构图",
+      "tab": "动效",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p16-brand-title",
+      "name": "Phase 16 · 品牌套件与合规审计",
+      "tab": "动态字幕",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p17-stem-title",
+      "name": "Phase 17 · 多轨分轨母带与 M&E 导出",
+      "tab": "混音",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p17-batch-title",
+      "name": "Phase 17 · 跨镜头曝光与白平衡同步",
+      "tab": "调色",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p17-graphic-title",
+      "name": "Phase 17 · 数据驱动动态图形",
+      "tab": "动效",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p17-relink-title",
+      "name": "Phase 17 · 缺媒重连与素材标签目录",
+      "tab": "未归类/需核",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p18-jump-title",
+      "name": "Phase 18 · 智能静音与气口跳切",
+      "tab": "混音",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p18-qc-title",
+      "name": "Phase 18 · 播出与平台成片质检",
+      "tab": "渲染队列对话框",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p18-stab-title",
+      "name": "Phase 18 · 视频防抖与裁切预算",
+      "tab": "动效",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p18-publish-title",
+      "name": "Phase 18 · 创作者发布元数据",
+      "tab": "渲染队列对话框",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p19-sync-title",
+      "name": "Phase 19 · 多机位时间码与音频对齐",
+      "tab": "混音",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p19-hl-title",
+      "name": "Phase 19 · 高光钩子剪辑规划",
+      "tab": "动效",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p19-proxy-title",
+      "name": "Phase 19 · 代理转码与缓存生命周期",
+      "tab": "未归类/需核",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p19-budget-title",
+      "name": "Phase 19 · 导出体积预算与画质对比",
+      "tab": "渲染队列对话框",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p20-cleanup-title",
+      "name": "Phase 20 · 人声清音与修复链",
+      "tab": "混音",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p20-cut-title",
+      "name": "Phase 20 · 镜头切点检测与分镜拆分",
+      "tab": "动效",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p20-health-title",
+      "name": "Phase 20 · 时间线健康体检",
+      "tab": "未归类/需核",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p20-matrix-title",
+      "name": "Phase 20 · 多版本批量交付矩阵",
+      "tab": "渲染队列对话框",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p21-conform-title",
+      "name": "Phase 21 · 节目响度合规",
+      "tab": "混音",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p21-broll-title",
+      "name": "Phase 21 · 对白驱动 B 卷插镜",
+      "tab": "动效",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p21-review-title",
+      "name": "Phase 21 · 客户审片批注与决议",
+      "tab": "未归类/需核",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p21-look-title",
+      "name": "Phase 21 · 镜头调色配方迁移",
+      "tab": "渲染队列对话框",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p22-room-title",
+      "name": "Phase 22 · 房间声填补",
+      "tab": "混音",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p22-filler-title",
+      "name": "Phase 22 · 口头禅/填充词切除",
+      "tab": "动效",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p22-caption-title",
+      "name": "Phase 22 · 字级高亮花字烧录",
+      "tab": "动态字幕",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p22-chroma-title",
+      "name": "Phase 22 · 色键抠像与溢色抑制",
+      "tab": "渲染队列对话框",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p23-dub-title",
+      "name": "Phase 23 · 配音/旁白时值对齐",
+      "tab": "混音",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p23-switch-title",
+      "name": "Phase 23 · 讲者能量多机位自动切换",
+      "tab": "动效",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p23-chapter-title",
+      "name": "Phase 23 · 自动章节建议",
+      "tab": "渲染队列对话框",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p23-bumper-title",
+      "name": "Phase 23 · 片头板/姓名条/片尾卡",
+      "tab": "动态字幕",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p24-join-title",
+      "name": "Phase 24 · 编辑切点音频交叉淡化",
+      "tab": "混音",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p24-xfade-title",
+      "name": "Phase 24 · 编辑向转场包",
+      "tab": "动效",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p24-handle-title",
+      "name": "Phase 24 · 对白驱动 J/L 切句柄",
+      "tab": "动效",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p24-legalize-title",
+      "name": "Phase 24 · 播出合法范围合法化",
+      "tab": "渲染队列对话框",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p25-fit-title",
+      "name": "Phase 25 · 社媒画幅适配",
+      "tab": "动效",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p25-privacy-title",
+      "name": "Phase 25 · 隐私模糊/马赛克",
+      "tab": "渲染队列对话框",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p25-deflicker-title",
+      "name": "Phase 25 · 帧间闪烁修复",
+      "tab": "调色",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p25-declick-title",
+      "name": "Phase 25 · 脉冲去咔嗒",
+      "tab": "混音",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p26-deint-title",
+      "name": "Phase 26 · 解交织",
+      "tab": "动效",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p26-crop-title",
+      "name": "Phase 26 · 已知黑边裁切",
+      "tab": "渲染队列对话框",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p26-denoise-title",
+      "name": "Phase 26 · 视频降噪",
+      "tab": "调色",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p26-adeclip-title",
+      "name": "Phase 26 · 限幅修复",
+      "tab": "混音",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p27-fade-title",
+      "name": "Phase 27 · 视频书签淡化",
+      "tab": "动效",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p27-wm-title",
+      "name": "Phase 27 · 持久水印",
+      "tab": "渲染队列对话框",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p27-wb-title",
+      "name": "Phase 27 · 开尔文白平衡",
+      "tab": "调色",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p27-afade-title",
+      "name": "Phase 27 · 音频书签淡化",
+      "tab": "混音",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p28-hold-title",
+      "name": "Phase 28 · 冻结帧 hold",
+      "tab": "动效",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p28-orient-title",
+      "name": "Phase 28 · 交付取向校正",
+      "tab": "渲染队列对话框",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p28-sharpen-title",
+      "name": "Phase 28 · 画面锐化",
+      "tab": "调色",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p28-avd-title",
+      "name": "Phase 28 · 音画延迟",
+      "tab": "混音",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p29-deskew-title",
+      "name": "Phase 29 · 水平微调",
+      "tab": "动效",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p29-flip-title",
+      "name": "Phase 29 · 交付镜像翻转",
+      "tab": "渲染队列对话框",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p29-deband-title",
+      "name": "Phase 29 · 画面去带",
+      "tab": "调色",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p29-rumble-title",
+      "name": "Phase 29 · 隆隆高通",
+      "tab": "混音",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p30-expand-title",
+      "name": "Phase 30 · 包围盒扩张旋转",
+      "tab": "动效",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p30-photosens-title",
+      "name": "Phase 30 · 交付观感安全",
+      "tab": "渲染队列对话框",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p30-deblock-title",
+      "name": "Phase 30 · 画面去块",
+      "tab": "调色",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p30-hiss-title",
+      "name": "Phase 30 · 嘶声低通",
+      "tab": "混音",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p31-keystone-title",
+      "name": "Phase 31 · 梯形校正",
+      "tab": "动效",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p31-delogo-title",
+      "name": "Phase 31 · 交付去标",
+      "tab": "渲染队列对话框",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p31-colorspace-title",
+      "name": "Phase 31 · 色域矩阵",
+      "tab": "调色",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p31-hum-title",
+      "name": "Phase 31 · 市电哼声陷波",
+      "tab": "混音",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p32-ivtc-title",
+      "name": "Phase 32 · 逆电编",
+      "tab": "动效",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p32-fillborders-title",
+      "name": "Phase 32 · 交付边缘填补",
+      "tab": "渲染队列对话框",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p32-chromanr-title",
+      "name": "Phase 32 · 色度降噪",
+      "tab": "调色",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p32-emphasis-title",
+      "name": "Phase 32 · 去加重",
+      "tab": "混音",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p33-shear-title",
+      "name": "Phase 33 · 保尺寸错切",
+      "tab": "动效",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p33-scale-title",
+      "name": "Phase 33 · 交付缩放",
+      "tab": "渲染队列对话框",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p33-chromashift-title",
+      "name": "Phase 33 · 色度位移",
+      "tab": "调色",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p33-extrastereo-title",
+      "name": "Phase 33 · 立体声加宽",
+      "tab": "混音",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p34-dblur-title",
+      "name": "Phase 34 · 方向模糊",
+      "tab": "动效",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p34-crop-title",
+      "name": "Phase 34 · 交付裁切",
+      "tab": "渲染队列对话框",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p34-exposure-title",
+      "name": "Phase 34 · 曝光补偿",
+      "tab": "调色",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p34-dynaudnorm-title",
+      "name": "Phase 34 · 动态响度归一",
+      "tab": "混音",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p35-smartblur-title",
+      "name": "Phase 35 · 保边柔化",
+      "tab": "动效",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p35-tpad-title",
+      "name": "Phase 35 · 交付黑帧垫长",
+      "tab": "渲染队列对话框",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p35-colorhold-title",
+      "name": "Phase 35 · 选色保留",
+      "tab": "调色",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p35-apad-title",
+      "name": "Phase 35 · 节目静音垫长",
+      "tab": "混音",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    },
+    {
+      "id": "p36-bake-title",
+      "name": "Phase 36 · 成片精修烘焙",
+      "tab": "渲染队列对话框",
+      "linux": "covered_assembly",
+      "web": "ui_shared_partial_no_encode",
+      "android": "apk_compile_only",
+      "needsCommercialChain": true,
+      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+    }
+  ],
+  "phaseFeatureCount": 114,
+  "directedAssemblyEvidence": [
+    "phase10_workflow_workbench_test.dart",
+    "phase11_workbench_assembly_test.dart",
+    "phase12_workbench_assembly_test.dart",
+    "phase13_workbench_assembly_test.dart",
+    "phase14_workbench_assembly_test.dart",
+    "phase15_workbench_assembly_test.dart",
+    "phase16_workbench_assembly_test.dart",
+    "phase17_workbench_assembly_test.dart",
+    "phase18_workbench_assembly_test.dart",
+    "phase19_workbench_assembly_test.dart",
+    "phase20_workbench_assembly_test.dart",
+    "phase21_workbench_assembly_test.dart",
+    "phase22_workbench_assembly_test.dart",
+    "phase23_workbench_assembly_test.dart",
+    "phase24_workbench_assembly_test.dart",
+    "phase25_workbench_assembly_test.dart",
+    "phase26_workbench_assembly_test.dart",
+    "phase27_workbench_assembly_test.dart",
+    "phase28_workbench_assembly_test.dart",
+    "phase29_workbench_assembly_test.dart",
+    "phase30_workbench_assembly_test.dart",
+    "phase31_workbench_assembly_test.dart",
+    "phase32_workbench_assembly_test.dart",
+    "phase33_workbench_assembly_test.dart",
+    "phase34_workbench_assembly_test.dart",
+    "phase35_workbench_assembly_test.dart",
+    "phase36_workbench_assembly_test.dart",
+    "phase37_workbench_assembly_test.dart"
+  ],
+  "officialGaps": [
+    {
+      "id": "GAP-web-encode",
+      "name": "Web 本地 FFmpeg/编码执行器",
+      "severity": "launch_blocker",
+      "evidence": "ADR 0563 CST-W1"
+    },
+    {
+      "id": "GAP-android-emulator",
+      "name": "Android 模拟器 boot/integration_test",
+      "severity": "runtime_blocked",
+      "evidence": "ADR 0564 KVM perms / TCG BOOT_TIMEOUT"
+    },
+    {
+      "id": "GAP-I-023",
+      "name": "音频混音主时钟/Pulse 欠载正式验收",
+      "severity": "official_open",
+      "evidence": "probes underrun_not_claimed"
+    },
+    {
+      "id": "GAP-I-010-device",
+      "name": "字幕真机字体/版式正式验收",
+      "severity": "official_open",
+      "evidence": "cloud goldens ≠ 真机"
+    },
+    {
+      "id": "GAP-ios-win-mac",
+      "name": "iOS/Windows/macOS 系统测",
+      "severity": "follow_on_actions",
+      "evidence": "t403u; public GH Actions later"
+    },
+    {
+      "id": "GAP-V-store-pay",
+      "name": "商店/支付/真机 V-*",
+      "severity": "out_of_scope_cloud",
+      "evidence": "V-022等 unvalidated"
+    }
+  ],
+  "operationChains": [
+    {
+      "id": "CHAIN-import-edit-export-reopen",
+      "steps": [
+        "open",
+        "import/seed media",
+        "edit timeline",
+        "preview transport",
+        "export queue/bake or honest refuse",
+        "reopen/revision"
+      ],
+      "linux": "needs_new",
+      "web": "partial_no_encode",
+      "android": "needs_harness_smoke"
+    },
+    {
+      "id": "CHAIN-caption-full",
+      "steps": [
+        "add cue",
+        "hand-edit lock",
+        "overlap refuse",
+        "ASS style warnings",
+        "font substitute",
+        "ASR writeback"
+      ],
+      "linux": "mostly_covered_needs_chain",
+      "web": "logic_only",
+      "android": "gap"
+    },
+    {
+      "id": "CHAIN-finisher-bake-export",
+      "steps": [
+        "enable domains",
+        "plan graphs",
+        "enqueue",
+        "map filters on execute request"
+      ],
+      "linux": "covered_p36_p37",
+      "web": "blocker",
+      "android": "gap"
+    },
+    {
+      "id": "CHAIN-all-surfaces-visible",
+      "steps": [
+        "each pro-tab",
+        "each phase title key present",
+        "primary plan/run where exists"
+      ],
+      "linux": "needs_new_inventory_test",
+      "web": "n/a_full",
+      "android": "n/a_full"
+    },
+    {
+      "id": "CHAIN-ai-writeback",
+      "steps": [
+        "asrSubtitles success",
+        "manual protected",
+        "gap append"
+      ],
+      "linux": "covered_p39",
+      "web": "partial",
+      "android": "gap"
+    },
+    {
+      "id": "CHAIN-proxy-qa-prefab",
+      "steps": [
+        "proxy bar",
+        "qa erase",
+        "prefab apply"
+      ],
+      "linux": "covered_directed",
+      "web": "partial",
+      "android": "gap"
+    }
+  ],
+  "acceptancePolicy": {
+    "markI010Complete": false,
+    "markI023Complete": false,
+    "markRealDeviceComplete": false,
+    "markStorePaidComplete": false,
+    "emulatorEqualsRealDevice": false,
+    "webUnavailableEncodeIsSuccess": false
+  }
+}

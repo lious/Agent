@@ -1,114 +1,111 @@
-# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1
+# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.1
 
 日期：2026-12-07（Asia/Shanghai）  
-基线：`feat/studio-foundation-20261125` @ `bbceeb69f37c4dce37f3fb74cfdd3f4a43448644`（Phase 39 / ADR 0560）  
-English theme: *Commercial-launch system test program — shared matrix first, honest platform blockers, no fake acceptance*
+基线 tip（第一轮报告）：`a7e5e476596e622176bb9bccedc6750db2838ce4`（ADR 0564）  
+计划原文：`7e058a8c`（ADR 0562）；CST-W1：`724b66cf`（ADR 0563）  
+English theme: *Full commercial-launch coverage — every feature & operation chain on Linux/Web/Android; no sampling theater*
 
-用户（t400u）：先 Linux、Web、Android；跨平台共性问题必须按商业上线标准全面、系统测试。iOS / 用户 Mac / Windows / macOS 全量系统测不在范围。
+## 0. 业主加码（必须服从）
 
-父助手已说明：真机、商店、付费接口**不会**因云端或模拟器结果标成通过；I-010 / I-023 正式验收保持开放。
+| 消息 | 要求 |
+| --- | --- |
+| **t404u** | 测试必须覆盖**全部功能与全部操作链路**，完全按商业应用上线规格；抽样 / 短 CST 子集 / 仅阶段回归 **不够** |
+| **t403u** | **先**完成 Linux、Web、Android；**之后**再扩展 iOS / Windows / macOS（公开仓标准 GitHub-hosted Actions，不付费大 runner）。**本阶段只在文档预留**，不实现那些 workflow |
+| **t400u** | 跨平台共性问题严格测；真机/商店/付费不因云端或模拟器虚标 |
 
-## 1. 为什么是现在
+父助手已向用户说明：第一轮（回归基线 + 平台探路）**不是**商业完备。本修订把 Phase 40 升为**全量覆盖矩阵 + 操作链路**，不再是 spot-check 程序。
 
-功能增量（导出烘焙、多输入诚实失败、字幕手改锁）已推到 tip，工作台 311 / Web 16 / 调试构建已绿。但这些仍是**阶段契约与组装回归**，不是商业上线口径的**系统测试程序**：
+## 1. 第一轮已交付（可复用证据，禁止灌水重写）
 
-- 缺一条跨端共用的「导入 → 编辑 → 预览 → 导出 → 重开」矩阵
-- Web 仍绑定 `UnavailableRenderExecutor`（已知上线阻塞，本阶段**不**实现完整 Web 编码执行器）
-- Android 有同机 harness + AVD，但未作为商业系统测批次收口
-- I-023 Pulse 欠载、I-010 真机字体版式仍须诚实记录，不得虚标
+| 证据 | 结果 |
+| --- | --- |
+| analyze / directed / document / pytest | 0 / **311** / **870** / **44** |
+| studio_web | **18**（含 CST-W1） |
+| Web / Linux debug build | exit 0 |
+| Android debug APK | exit 0 |
+| CST-08 multi-input bake E2E | OK + `EXPORT_BAKE_MULTI_INPUT_INHOMOGENEOUS` |
+| I-023 probes | 6/6，**underrun 未宣称关闭** |
+| 模拟器 | KVM 无写权限；TCG `BOOT_TIMEOUT` → runtime **blocked** |
 
-## 2. 已有覆盖盘点（回归基线，不灌水）
+机器可读矩阵（v2）：`tools/3platform/phase40-commercial-coverage-matrix.json`  
+（**114** 个 Phase 面板功能面 + **13** 个 shell 面 + 操作链路 + 官方缺口）
 
-| 层 | 现状（Phase 39 tip） | 本阶段用法 |
-| --- | --- | --- |
-| `studio_document` | **870**（含 caption ASR reapply） | 回归基线一次 |
-| Directed workbench（自 `packages/studio_editor_ui`：`test/workbench` / `professional` / `prefab` / `phase10_workflow_workbench_test.dart` / phase11–37 / proxy / qa_erase / ai_workbench） | **311** | 回归基线一次；**禁止**在仓库根跑导致 prefab 资源失败 |
-| `apps/studio_web` | **16** | 回归 + 诚实断言「本地编码不可用」 |
-| `studio_interchange` / `studio_media_cache` | 472 / 96（Phase 38 tip 备忘） | 需要时抽回归；bake E2E 脚本已在 `tools/local_render_ai/` |
-| pytest s10 guardrails | **44** | 每轮硬门槛，不改套件 |
-| Caption goldens / ASS 告警 / 手改锁 | Phase 39 + 既有 formats | 纳入**共享矩阵**断言，不重写 golden |
-| `tools/3platform/` | Linux analyze/test + Web chrome 子集 + Android APK；模拟器可选 | **收编为商业系统测执行入口的一部分**，报告 fail-closed |
-| Linux / Web debug build | exit 0 @ 39.02 | 回归基线 |
+## 2. 全量功能面（Linux 工作台）
 
-**不**为凑数重写已通过的 golden / directed 用例。
+来源：`phase6_workbench_panels.dart` 中全部 `Phase N · …` 标题键（**114**）。  
+归类到专业页签：`动效` / `调色` / `混音` / `动态字幕` / `品牌` / `渲染队列对话框` / 全局旁路。
 
-## 3. 跨平台共享矩阵（用户强调）
+**覆盖定义（商业规格）**
 
-每条标明 **Shared** / Linux-only / Web-only / Android-only。Shared 用例必须在可跑平台用**同一验收语义**（同一错误码 / 同一状态机），不得一端静默吞、一端硬拒。
+| 级别 | 含义 |
+| --- | --- |
+| L0 可见 | 标题键在对应页签/对话框可 `findsOneWidget` |
+| L1 操作 | 主按钮（plan/run/compile/inspect…）可点；得到计划/笔记/诚实失败码（如 `MODEL_NOT_INSTALLED`），**不得**未捕获异常当成功 |
+| L2 链路 | 跨面操作链（见 §3）端到端 |
+| L3 平台 | 同语义在 Web/Android 可跑处复验；不能跑的记 **launch gap** |
 
-| ID | 路径 | Shared? | 最低证据 |
-| --- | --- | --- | --- |
-| CST-01 | 冷启动 → 打开 demo/空项目 → 无崩溃 | Shared | widget / harness smoke；进程 exit 0 |
-| CST-02 | 导入 sidecar 字幕（合法 SRT）→ 列表可见 | Shared* | *Web/Android 以各宿主能力为准；Linux demo / editor_ui |
-| CST-03 | 重叠字幕导入 → `CAPTION_OVERLAP`，不脏写 | Shared | 既有 official sidecar + UI；系统测复跑 |
-| CST-04 | 手改 cue → 自动 ASR 写回不覆盖；纯重叠 → `AI_WRITEBACK_MANUAL_CAPTION_PROTECTED` | Shared（逻辑） | Phase 39 单测 + writeback；系统测引用 |
-| CST-05 | 缝隙可追加 ASR；列表标 `hand-edited` | Shared（逻辑）/ Linux UI | 39.02 |
-| CST-06 | ASS 不支持样式 → 告警列表；缺字体 → 替代 + layout may change，不写回原字体名 | Shared（逻辑） | formats + UI |
-| CST-07 | 导出队列：空 bake 不挂 filter；非法 bake fail-closed | Linux（真 FFmpeg） | media_cache + E2E；Web 见 CST-W1 |
-| CST-08 | 多输入异质 + bake → `EXPORT_BAKE_MULTI_INPUT_INHOMOGENEOUS`，不静默裁第一段 | Linux | Phase 38 |
-| CST-09 | 预览/时间线基础操作不丢文档 CAS | Shared | directed + document |
-| CST-10 | 崩溃/拒识错误码稳定（无「成功」假文件） | Shared | RenderExecutionException / StudioException |
-| CST-11 | 资源边界（字幕文件过大等）拒收 | Shared | sdk import limits |
-| CST-A1 | 音频预览时钟 / underrun | Linux-only 测量 | **记录**；I-023 **不**标 complete |
-| CST-W1 | Web `supportsLocalEncode == false`；`execute` → `RENDER_EXECUTOR_UNAVAILABLE` | Web-only | 证据测试；**上线阻塞** |
-| CST-D1 | Android debug APK 可构建 | Android-only | `flutter build apk --debug` |
-| CST-D2 | 模拟器 boot 后 harness integration（若可） | Android-only | fail-closed 若 KVM nested 崩 |
+第一轮 directed / `phase*_workbench_assembly_test.dart` 已对多数面达到 **L1**。本修订要求：
+
+1. **L0 全量清点测试**（一次性断言 114 标题按页签可达）  
+2. **L2 操作链路测试**（§3，缺则补）  
+3. 矩阵 JSON 中每条标注 linux/web/android 状态；禁止只报「311 绿」代替全量清单
+
+## 3. 必须覆盖的操作链路（t404u）
+
+| ID | 链路 | Linux | Web | Android |
+| --- | --- | --- | --- | --- |
+| CHAIN-import-edit-export-reopen | 启动→素材/工程→时间线编辑→预览控件→导出队列（或诚实拒）→revision/重开 | **必测** | 无编码则测到拒编码+其余 | APK/harness；无 AVD 则 compile+widget |
+| CHAIN-caption-full | 添加 cue→手改锁→重叠拒→ASS 告警→字体替代→ASR 写回 | **必测**（可组合既有 REAL path） | 逻辑/共享包 | gap 明示 |
+| CHAIN-finisher-bake-export | 打开烘焙域→计划图→入队→执行请求带 filter（CapturingExecutor） | **必测**（p36/p37 证据可引用+链式回归） | **CST-W1 blocker** | gap |
+| CHAIN-all-surfaces-visible | 各 pro-tab + 队列对话框内全部标题 L0 | **必测** | N/A 全量 | N/A 全量 |
+| CHAIN-ai-writeback | asr 成功 / 手改保护 / 缝隙追加 | Phase 39 + 链式 | 部分 | gap |
+| CHAIN-proxy-qa-prefab | 代理条 / QA 擦除 / 预制应用 | directed 已有则引用并纳入矩阵 | 部分 | gap |
+| CHAIN-fail-closed | 非法 bake、异质多输入、重叠字幕、过大 sidecar | E2E+UI | 可测子集 | 可测子集 |
 
 ## 4. 平台切片
 
-### 4.1 Linux
-- 宿主：`apps/studio_demo` debug build + directed workbench + bake E2E 抽检（至少：空 bake 位级 / 非法 bake / 异质多输入拒）
-- I-023：跑既有 clock/downmix probe；报告 `underrunResolvedClaimed == false` 等诚实字段；**不**宣称 20ms/60s 真机通过
+### Linux
+- `apps/studio_demo` debug build + directed **311**（FROM `packages/studio_editor_ui`，含 `phase10_workflow_workbench_test.dart`）  
+- 新增/扩展 **commercial operation chain** 测试（本修订后）  
+- bake E2E 抽检保留；可加其它 `tools/local_render_ai/*_e2e.sh` 但不替代 UI 链路  
+- I-023：只诚实记录，不标 complete  
 
-### 4.2 Web
-- `apps/studio_web` 全量 16 + debug build
-- **明确阻塞**：`main.dart` 注入 `UnavailableRenderExecutor`；本阶段**不**实现 Web FFmpeg/WASM 编码执行器
-- 零新增 `dart:io` 于 `apps/studio_web/lib/`
+### Web
+- 全量 `apps/studio_web` 测试（≥18）+ debug build  
+- **不**实现完整 Web `RenderJobExecutor`；CST-W1 保持上线阻塞证据  
+- 补齐无编码前提下仍可跑的操作路径（草稿、导入生命周期、inspector、不可用编码）  
+- `apps/studio_web/lib/` **零新增** `dart:io`  
 
-### 4.3 Android
-- 构建：`apps/studio_android_harness`（及文档所述 APK 路径）
-- 模拟器：`tools/3platform/start_emulator.sh`；盒内已知 nested KVM 可能 `kvm_spurious_fault` → 超时停进程并记 **blocked**，不伪造通过
-- 模拟器 ≠ 真机验收
+### Android
+- `apps/studio_android_harness` debug APK  
+- 模拟器仍可能因 KVM 权限 / TCG 超时 blocked → **不**无限重试；无 AVD 时用 analyze + widget/unit/harness  
+- 模拟器 ≠ 真机验收  
 
-## 5. 明确不做
+## 5. 明确缺口（上线阻塞 / 后续）
 
-| 排除 | 原因 |
+1. Web 本地编码执行器（CST-W1）  
+2. Android 已 boot 的 integration_test（本机 KVM 权限）  
+3. I-023 Pulse 欠载 / 60s A-V 预算  
+4. I-010 真机字体版式  
+5. 真机 / 商店 / 付费 / V-* unvalidated  
+6. **Follow-on（仅文档）**：公开仓标准 Actions 跑 Linux + Windows + macOS + Android 编包；iOS 在 macOS runner 模拟器仍≠真机；**本阶段不提交 workflow 文件**
+
+## 6. ADR
+
+| ADR | 用途 |
 | --- | --- |
-| iOS / 用户 Mac / Windows / macOS 全量系统测 | 用户与红线 |
-| 实现 Web 完整 `RenderJobExecutor` | 范围膨胀；本阶段只举证阻塞 |
-| 虚标 I-010 / I-023 / 真机 / 付费 / 商店 complete | 红线 |
-| 改 frozen remainingAcceptance、公开计数、LICENSE.core、SQLite 9、pytest 套件 | 红线 |
-| 合入 main、force-push、动 p21–p38 克隆、派队友 | 红线 |
-| 占用 ADR **0561** | 仍预留给可选 LockedCue 桥（未建文件）；本阶段从 **0562** 起 |
+| 0561 | **仍预留** LockedCue 桥，不占用 |
+| 0562–0564 | 已推送（程序 / CST-W1 / 第一轮跑数） |
+| **0565** | 本修订：全量矩阵 + 操作链路加码 + v2 JSON |
+| 0566+ | 链路测试落地或缺陷修复时按增量写 |
 
-## 6. 增量结构
+## 7. 增量执行顺序（本续跑）
 
-| Increment | 主题 | 落点 | ADR |
-| --- | --- | --- | --- |
-| **40.01** | 本规划入仓 + 回归基线跑通记录 | `docs/studio/plan/...` + ADR 程序说明 | **0562** |
-| **40.02** | 共享矩阵可自动化部分落地（Web 编码不可用证据测；系统测报告脚手架） | `apps/studio_web/test/…` 与/或 `tools/3platform/` 报告字段；不改产品执行器 | **0563** |
-| **40.03** | Linux 系统抽检（demo build + 选定 bake E2E + I-023 诚实探针结果入库） | 脚本/报告；必要时极小产品修 | **0564**（仅当合同变化才写实现 ADR） |
-| **40.04** | Android APK 构建 + 模拟器尝试（cap 时间） | harness + `tools/3platform` 报告 | 并入 0563/0564 报告或 **0565** |
+1. **先**提交本计划 v1.1 + `phase40-commercial-coverage-matrix.json`  
+2. 落地 L0 全量标题清点 + 关键 L2 链路测试（Linux commercial_*；Web commercial 扩展；Android harness 扩展）  
+3. 复跑 directed / web / analyze / pytest / 构建（触及则跑）  
+4. 更新报告 JSON；有证据的跨端共病可紧修复，禁止弱化测试  
 
-父助手在 dest **自研执行**；不派队友。发现有证据的跨端共病且属本范围，可紧增量修复并推送；禁止弱化测试洗绿。
+## 8. 红线（不变）
 
-## 7. 核验红线
-
-```
-PATH=/workspace/toolchains/flutter/bin:$PATH
-source tools/3platform/env.sh   # 批准 SQLite 3.54.1 LD_LIBRARY_PATH
-flutter analyze <touched> → 0
-directed FROM packages/studio_editor_ui → 报告实际 N（基线 311）
-apps/studio_web test → ≥16 不降
-pytest s10 guardrails → 44/44
-Web/Linux debug build → exit 0（若本轮触及 UI/demo）
-```
-
-提交仅环境变量身份；`git -c credential.helper='!gh auth git-credential' push origin feat/studio-foundation-20261125`。
-
-## 8. 完成定义（本阶段可部分完成）
-
-- 规划已推 origin；共享矩阵与阻塞清单书面化
-- 回归基线实跑数字入库（ADR / 报告）
-- Web 编码不可用有自动化证据；Android 构建结果与模拟器能否 boot 如实记录
-- **不**把 I-010 / I-023 / 真机 / 商店标 complete
+不标 I-010/I-023/真机/付费/商店 complete；不改 frozen remainingAcceptance / 公开计数 / LICENSE.core / SQLite 9；不合入 main；不 force-push；不派队友；不动 p21–p38 克隆；不实现 Web 完整编码执行器；不实现 iOS/Win/mac Actions（本阶段）。
