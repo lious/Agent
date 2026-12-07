@@ -1330,9 +1330,10 @@
         "export queue/bake or honest refuse",
         "reopen/revision"
       ],
-      "linux": "needs_new",
+      "linux": "partial_seed_bake_no_full_reopen_chain",
       "web": "partial_no_encode",
-      "android": "needs_harness_smoke"
+      "android": "harness_smoke_covered",
+      "evidence": "commercial L2 seed+bake; reopen still L1 directed; android harness commercial"
     },
     {
       "id": "CHAIN-caption-full",
@@ -1344,9 +1345,10 @@
         "font substitute",
         "ASR writeback"
       ],
-      "linux": "mostly_covered_needs_chain",
+      "linux": "partial_cross_tab_plan_plus_p39_goldens",
       "web": "logic_only",
-      "android": "gap"
+      "android": "gap",
+      "evidence": "commercial cross-tab + phase39 goldens; not one single full caption path test"
     },
     {
       "id": "CHAIN-finisher-bake-export",
@@ -1356,9 +1358,10 @@
         "enqueue",
         "map filters on execute request"
       ],
-      "linux": "covered_p36_p37",
+      "linux": "covered_commercial_L2",
       "web": "blocker",
-      "android": "gap"
+      "android": "gap",
+      "evidence": "commercial L2 CapturingRenderExecutor + phase36/37"
     },
     {
       "id": "CHAIN-all-surfaces-visible",
@@ -1367,9 +1370,10 @@
         "each phase title key present",
         "primary plan/run where exists"
       ],
-      "linux": "needs_new_inventory_test",
+      "linux": "covered_commercial_L0",
       "web": "n/a_full",
-      "android": "n/a_full"
+      "android": "n/a_full",
+      "evidence": "commercial_operation_chains_linux_test L0 114 titles"
     },
     {
       "id": "CHAIN-ai-writeback",
