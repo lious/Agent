@@ -1,9 +1,14 @@
-# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.5
+# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.6
 
 日期：2026-12-07（Asia/Shanghai）  
 基线 tip（第一轮报告）：`a7e5e476596e622176bb9bccedc6750db2838ce4`（ADR 0564）  
 计划原文：`7e058a8c`（ADR 0562）；CST-W1：`724b66cf`（ADR 0563）  
 English theme: *Full commercial-launch coverage — every feature & operation chain on Linux/Web/Android; no sampling theater*
+
+## 0c. v1.6 修订（ADR 0572）
+
+- Linux E2E：`CHAIN-motion-stabilize`、`CHAIN-color-grade`、`CHAIN-audio-duck-loudness`。
+- 仍非 114×完整 E2E；重开仍非冷启动；不宣称 I-010 / I-023 / 真机 / 商店 / 付费。
 
 ## 0b. v1.5 修订（ADR 0571）
 

@@ -379,4 +379,120 @@ void main() {
       await t.pumpAndSettle();
     },
   );
+
+  testWidgets(
+    'commercial E2E CHAIN-motion-stabilize: stab plan→deskew→bake',
+    (t) async {
+      // Camera/motion fix path on 动效, then finisher bake plan.
+      // Not I-010/I-023/真机. Does not claim Pulse underrun closed.
+      final s = DesktopWorkbenchSession();
+      addTearDown(s.dispose);
+      s.putMedia(
+        MediaBinEntry(
+          source: MediaCacheSource(
+            assetId: 'p40-motion',
+            sourceHash: 'b' * 64,
+            uri: 'fixture-motion.mp4',
+            durationUs: 2000000,
+          ),
+          name: 'fixture-motion.mp4',
+          type: MediaBinType.video,
+        ),
+      );
+      await pumpShell(t, s);
+
+      await click(t, 'pro-tab-动效');
+      await click(t, 'p18-stab-plan');
+      expect(s.professional.stabPlan, isNotNull);
+      expect(find.byKey(const Key('p18-stab-summary')), findsOneWidget);
+      await click(t, 'p18-stab-profile-gimbal_smooth');
+      expect(s.professional.stabPlan!.profile.id, 'gimbal_smooth');
+
+      await click(t, 'p29-deskew-plan');
+      expect(s.professional.deskewRotatePlan, isNotNull);
+      expect(s.professional.deskewRotatePlan!.ok, isTrue);
+      await click(t, 'p29-deskew-preset-deskew_cw_1deg');
+      expect(s.professional.deskewRotatePresetId, 'deskew_cw_1deg');
+
+      await click(t, 'pro-render-queue');
+      await click(t, 'p36-bake-plan');
+      expect(s.professional.finisherBakeVideoFilterGraph, isNotEmpty);
+      await t.tap(find.text('关闭'));
+      await t.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'commercial E2E CHAIN-color-grade: secondary grade→LUT→exposure→bake',
+    (t) async {
+      // Color finishing path on 调色. Look-match lives in delivery-prep;
+      // this covers grade + LUT + exposure that were still inventory-only.
+      final s = DesktopWorkbenchSession();
+      addTearDown(s.dispose);
+      s.putMedia(
+        MediaBinEntry(
+          source: MediaCacheSource(
+            assetId: 'p40-grade',
+            sourceHash: 'c' * 64,
+            uri: 'fixture-grade.mp4',
+            durationUs: 2000000,
+          ),
+          name: 'fixture-grade.mp4',
+          type: MediaBinType.video,
+        ),
+      );
+      await pumpShell(t, s);
+
+      await click(t, 'pro-tab-调色');
+      await click(t, 'p14-grade-preview');
+      expect(s.professional.secondaryGradeNode, isNotNull);
+      expect(find.byKey(const Key('p14-grade-mask')), findsOneWidget);
+      await click(t, 'p14-grade-qualifier-sky');
+      expect(s.professional.secondaryQualifierId, 'sky');
+
+      await click(t, 'p16-lut-preview');
+      expect(s.professional.lut, isNotNull);
+      expect(s.professional.lutCubePreview, contains('LUT_3D_SIZE'));
+      await click(t, 'p16-lut-preset-warm_vintage_fade');
+      expect(s.professional.lutPresetId, 'warm_vintage_fade');
+
+      await click(t, 'p34-exposure-plan');
+      expect(s.professional.exposureCompPlan, isNotNull);
+      expect(s.professional.exposureCompPlan!.ok, isTrue);
+
+      await click(t, 'pro-render-queue');
+      await click(t, 'p36-bake-plan');
+      expect(s.professional.finisherBakeVideoFilterGraph, isNotEmpty);
+      await t.tap(find.text('关闭'));
+      await t.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'commercial E2E CHAIN-audio-duck-loudness: duck→LUFS→compliance audit',
+    (t) async {
+      // Mixer finishing: sidechain duck then platform LUFS + compliance badge.
+      // Honest: reviewClaimed stays false; not I-023 Pulse underrun closeout.
+      final s = DesktopWorkbenchSession();
+      addTearDown(s.dispose);
+      await pumpShell(t, s);
+
+      await click(t, 'pro-tab-混音');
+      await click(t, 'p15-duck-compile');
+      expect(find.byKey(const Key('p15-duck-graph')), findsOneWidget);
+      expect(find.byKey(const Key('p15-duck-audit')), findsOneWidget);
+
+      await click(t, 'p6-lufs-youtube');
+      expect(find.byKey(const Key('p6-loudness-note')), findsOneWidget);
+      expect(s.professional.loudnessNote, contains('reviewClaimed=false'));
+
+      await click(t, 'p12-loudness-preset-youtube');
+      expect(s.professional.loudnessComplianceReport, isNotNull);
+      expect(find.byKey(const Key('p12-loudness-badge')), findsOneWidget);
+      expect(
+        s.professional.loudnessComplianceNote,
+        contains('status=noncompliant'),
+      );
+    },
+  );
 }

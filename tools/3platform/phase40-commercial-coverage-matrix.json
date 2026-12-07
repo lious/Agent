@@ -133,11 +133,11 @@
       "id": "p6-loudness-title",
       "name": "Phase 6 · 平台 LUFS 标准化",
       "tab": "混音",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_partial",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0572 commercial E2E chain; not full per-feature E2E"
     },
     {
       "id": "p6-brand-title",
@@ -283,11 +283,11 @@
       "id": "p12-loudness-title",
       "name": "Phase 12 · 多声道母线混音与行业响度合规",
       "tab": "混音",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_partial",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0572 commercial E2E chain; not full per-feature E2E"
     },
     {
       "id": "p12-multicam-title",
@@ -373,11 +373,11 @@
       "id": "p14-grade-title",
       "name": "Phase 14 · 局部二级调色",
       "tab": "调色",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_partial",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0572 commercial E2E chain; not full per-feature E2E"
     },
     {
       "id": "p14-title-title",
@@ -403,11 +403,11 @@
       "id": "p15-duck-title",
       "name": "Phase 15 · 音频侧链闪避",
       "tab": "混音",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_partial",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0572 commercial E2E chain; not full per-feature E2E"
     },
     {
       "id": "p15-look-title",
@@ -453,11 +453,11 @@
       "id": "p16-lut-title",
       "name": "Phase 16 · 3D LUT 与示波器",
       "tab": "调色",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_partial",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0572 commercial E2E chain; not full per-feature E2E"
     },
     {
       "id": "p16-thumb-title",
@@ -543,11 +543,11 @@
       "id": "p18-stab-title",
       "name": "Phase 18 · 视频防抖与裁切预算",
       "tab": "动效",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_partial",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0572 commercial E2E chain; not full per-feature E2E"
     },
     {
       "id": "p18-publish-title",
@@ -963,11 +963,11 @@
       "id": "p29-deskew-title",
       "name": "Phase 29 · 水平微调",
       "tab": "动效",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_partial",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0572 commercial E2E chain; not full per-feature E2E"
     },
     {
       "id": "p29-flip-title",
@@ -1183,11 +1183,11 @@
       "id": "p34-exposure-title",
       "name": "Phase 34 · 曝光补偿",
       "tab": "调色",
-      "linux": "covered_assembly",
+      "linux": "covered_commercial_e2e_partial",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "phase*_workbench_assembly_test + directed 311"
+      "evidenceHint": "ADR 0572 commercial E2E chain; not full per-feature E2E"
     },
     {
       "id": "p34-dynaudnorm-title",
@@ -1445,6 +1445,47 @@
       "web": "partial_ui_shared_no_encode",
       "android": "gap",
       "evidence": "commercial_e2e_more_chains_linux_test CHAIN-delivery-prep"
+    },
+    {
+      "id": "CHAIN-motion-stabilize",
+      "steps": [
+        "stab plan",
+        "stab profile gimbal",
+        "deskew plan",
+        "deskew cw preset",
+        "bake plan"
+      ],
+      "linux": "covered_commercial_e2e",
+      "web": "partial_ui_shared",
+      "android": "gap",
+      "evidence": "commercial_e2e_more_chains_linux_test CHAIN-motion-stabilize"
+    },
+    {
+      "id": "CHAIN-color-grade",
+      "steps": [
+        "secondary grade preview",
+        "sky qualifier",
+        "LUT preview",
+        "warm vintage",
+        "exposure plan",
+        "bake plan"
+      ],
+      "linux": "covered_commercial_e2e",
+      "web": "partial_ui_shared_no_encode",
+      "android": "gap",
+      "evidence": "commercial_e2e_more_chains_linux_test CHAIN-color-grade"
+    },
+    {
+      "id": "CHAIN-audio-duck-loudness",
+      "steps": [
+        "duck compile",
+        "LUFS youtube",
+        "loudness compliance youtube"
+      ],
+      "linux": "covered_commercial_e2e",
+      "web": "partial_ui_shared",
+      "android": "gap",
+      "evidence": "commercial_e2e_more_chains_linux_test CHAIN-audio-duck-loudness; reviewClaimed=false; not I-023"
     }
   ],
   "acceptancePolicy": {

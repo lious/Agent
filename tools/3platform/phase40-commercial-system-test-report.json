@@ -1,20 +1,22 @@
 {
   "schema": "studio.phase40.commercialSystemTest.v2",
   "timezone": "Asia/Shanghai",
-  "recordedAt": "2026-12-07 21:12:00 CST",
-  "priorTip": "0b07d4a760127138a0b2c13bb0819489217f787b",
+  "recordedAt": "2026-12-07 21:29:25 CST",
+  "priorTip": "e9ee632e8c8d47c614012d087eabd58b805ac902",
   "matrix": "tools/3platform/phase40-commercial-coverage-matrix.json",
-  "adrs": ["0562", "0563", "0564", "0565", "0566", "0567", "0568", "0569", "0570", "0571"],
+  "adrs": ["0562","0563","0564","0565","0566","0567","0568","0569","0570","0571","0572"],
   "linuxE2E": {
-    "addedThisPass": ["CHAIN-delivery-prep"],
-    "stillInventoryOnly": "most of 114 phase titles beyond L0 + selected chain partials",
-    "notColdOsRestart": true
+    "addedThisPass": [
+      "CHAIN-motion-stabilize",
+      "CHAIN-color-grade",
+      "CHAIN-audio-duck-loudness"
+    ],
+    "stillInventoryOnly": "majority of 114 phase titles beyond L0 + selected partials",
+    "notColdOsRestart": true,
+    "notI023": true,
+    "notI010": true
   },
-  "desktopCi": {
-    "priorFailRun": "https://github.com/lious/Agent/actions/runs/47824920101",
-    "rootCause": "CMake pkg_check_modules libsecret-1>=0.18.4 (flutter_secure_storage_linux)",
-    "fix": "apt install libsecret-1-dev in desktop-commercial.yml linux job"
-  },
+  "androidCiNote": "left run 47827962472 to finish (success) before push to avoid cancel-in-progress",
   "officialAcceptanceMarkedComplete": {
     "I-010": false,
     "I-023": false,
@@ -23,9 +25,9 @@
     "storeRelease": false
   },
   "gates": {
-    "commercialOnly": "13/13",
-    "directedPlusCommercial": "324/324 (311 + commercial 13)",
-    "studioWebFull": "22/22"
+    "analyzeEditorUi": "0 issues",
+    "commercialOnly": "16/16",
+    "directedPlusCommercial": "327/327 (311 + commercial 16)"
   },
-  "note": "ADR 0571: libsecret for Linux demo build; CHAIN-delivery-prep. Not commercial-launch complete."
+  "note": "ADR 0572: motion/color/audio E2E chains. Not commercial-launch complete."
 }
