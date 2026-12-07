@@ -520,6 +520,24 @@ final class ProfessionalWorkbenchController {
   String audioPadPresetId = 'apad_1s';
   audio.ApadPlan? audioPadPlan;
   String? audioPadNote;
+  // Phase 36 · 成片精修烘焙（渲染队列；隔离于 p35-* / Phase 9–34 前缀）
+  bool finisherBakeMotionEnabled = true;
+  bool finisherBakeColorEnabled = true;
+  bool finisherBakeDeliveryEnabled = true;
+  bool finisherBakeDeliveryCropEnabled = true;
+  bool finisherBakeAudioEnabled = true;
+  String finisherBakeMotionPresetId = motion.motionBakeSmartblurMildId;
+  String finisherBakeColorPresetId = 'color_bake_colorhold_red';
+  String finisherBakeDeliveryPresetId = 'delivery_bake_crop_then_black_1s';
+  String finisherBakeAudioPresetId =
+      audio.AudioFinisherBakePresetId.audioBakeDynaudnormMildThenApad1s.id;
+  motion.MotionFinisherBakePlan? finisherBakeMotionPlan;
+  color.ColorFinisherBakePlan? finisherBakeColorPlan;
+  exchange.DeliveryFinisherBakePlan? finisherBakeDeliveryPlan;
+  audio.AudioFinisherBakePlan? finisherBakeAudioPlan;
+  String finisherBakeVideoFilterGraph = '';
+  String finisherBakeAudioFilterGraph = '';
+  String? finisherBakeNote;
   void clearInputs() {
     pixels.clear();
     pcm.clear();
@@ -1124,6 +1142,19 @@ final class ProfessionalWorkbenchController {
       for (final entry in session.mediaSources.entries)
         entry.key: entry.value.sourceHash,
     };
+    final bake = data['finisherBake'];
+    final bakePayload = bake is Map
+        ? Map<String, dynamic>.from(bake)
+        : <String, dynamic>{
+            'videoFilterGraph': finisherBakeVideoFilterGraph,
+            'audioFilterGraph': finisherBakeAudioFilterGraph,
+          };
+    final videoGraph =
+        (bakePayload['videoFilterGraph'] ?? finisherBakeVideoFilterGraph)
+            .toString();
+    final audioGraph =
+        (bakePayload['audioFilterGraph'] ?? finisherBakeAudioFilterGraph)
+            .toString();
     return exchange.CacheFingerprint.compute(
       sourceContentHash: jsonEncode(sources),
       parameters: {
@@ -1140,6 +1171,10 @@ final class ProfessionalWorkbenchController {
               'assetId': c.assetId,
             },
         ]),
+        // Phase 36: same codec preset + different bake must not hit old cache.
+        'finisherBake': jsonEncode(bakePayload),
+        'finisherBakeVideo': videoGraph,
+        'finisherBakeAudio': audioGraph,
       },
       preset: preset,
     );
@@ -1205,15 +1240,20 @@ final class ProfessionalWorkbenchController {
   }
 
   String enqueue(exchange.ExportPreset preset) {
+    final fingerprint = fingerprintFor(preset);
     final id = queue.enqueue(
       timelineId: session.boundDraftId ?? 'workbench',
       outputName: 'export-${preset.id.name}.${preset.container}',
       preset: preset,
       revision: jsonEncode(session.toProjectJson()),
-      pinnedParameters: {'fingerprint': fingerprintFor(preset)},
+      pinnedParameters: {
+        'fingerprint': fingerprint,
+        'finisherBakeVideo': finisherBakeVideoFilterGraph,
+        'finisherBakeAudio': finisherBakeAudioFilterGraph,
+      },
     );
     jobCache[id] = cache.query(
-      fingerprint: fingerprintFor(preset),
+      fingerprint: fingerprint,
       range: renderRange,
     );
     return id;
@@ -9304,4 +9344,207 @@ drm
   void planAudioPadEmpty() => planAudioPad(emptySpec: true);
 
   void planAudioPadInvalid() => planAudioPad(invalidSpec: true);
+
+  /// Rewrite domain bake graphs onto a single `[vout]` chain (motion → color → delivery).
+  static String stitchFinisherBakeVideoGraphs(List<String> graphs) {
+    final applied = <String>[
+      for (final raw in graphs)
+        if (raw.trim().isNotEmpty) raw.trim(),
+    ];
+    if (applied.isEmpty) {
+      return '';
+    }
+    if (applied.length == 1) {
+      return applied.single;
+    }
+    final parts = <String>[];
+    for (var i = 0; i < applied.length; i++) {
+      var g = applied[i];
+      final inLabel = i == 0 ? '0:v' : 'fb${i - 1}';
+      final outLabel = i == applied.length - 1 ? 'vout' : 'fb$i';
+      g = g.replaceAllMapped(RegExp(r'\[([^\]]+)\]'), (match) {
+        final pad = match.group(1)!;
+        if (pad == '0:v' || pad == 'vout') {
+          return match.group(0)!;
+        }
+        return '[d${i}_$pad]';
+      });
+      if (!g.startsWith('[0:v]')) {
+        throw StateError('domain bake graph must start with [0:v]: $g');
+      }
+      g = '[$inLabel]${g.substring(5)}';
+      final last = g.lastIndexOf('[vout]');
+      if (last < 0) {
+        throw StateError('domain bake graph must end with [vout]: $g');
+      }
+      g = '${g.substring(0, last)}[$outLabel]${g.substring(last + 6)}';
+      parts.add(g);
+    }
+    return parts.join(';');
+  }
+
+  void setFinisherBakeMotionEnabled(bool enabled) {
+    finisherBakeMotionEnabled = enabled;
+    planFinisherBake();
+  }
+
+  void setFinisherBakeColorEnabled(bool enabled) {
+    finisherBakeColorEnabled = enabled;
+    planFinisherBake();
+  }
+
+  void setFinisherBakeDeliveryEnabled(bool enabled) {
+    finisherBakeDeliveryEnabled = enabled;
+    planFinisherBake();
+  }
+
+  void setFinisherBakeDeliveryCropEnabled(bool enabled) {
+    finisherBakeDeliveryCropEnabled = enabled;
+    planFinisherBake();
+  }
+
+  void setFinisherBakeAudioEnabled(bool enabled) {
+    finisherBakeAudioEnabled = enabled;
+    planFinisherBake();
+  }
+
+  void setFinisherBakeMotionPreset(String id) {
+    finisherBakeMotionPresetId = motion.MotionFinisherBakePreset.byId(id).id;
+    planFinisherBake();
+  }
+
+  void setFinisherBakeColorPreset(String id) {
+    finisherBakeColorPresetId = color.ColorFinisherBakePresetId.fromId(id).id;
+    planFinisherBake();
+  }
+
+  void setFinisherBakeDeliveryPreset(String id) {
+    finisherBakeDeliveryPresetId =
+        exchange.DeliveryFinisherBakePreset.fromId(id).id;
+    planFinisherBake();
+  }
+
+  void setFinisherBakeAudioPreset(String id) {
+    finisherBakeAudioPresetId = audio.AudioFinisherBakePresetId.fromId(id).id;
+    planFinisherBake();
+  }
+
+  void planFinisherBake() {
+    final videoGraphs = <String>[];
+
+    if (finisherBakeMotionEnabled) {
+      finisherBakeMotionPresetId =
+          motion.MotionFinisherBakePreset.byId(finisherBakeMotionPresetId).id;
+      finisherBakeMotionPlan = const motion.MotionFinisherBakePlanner()
+          .planPreset(
+        finisherBakeMotionPresetId,
+        width: 320,
+        height: 180,
+        durationSeconds: 2.0,
+        frameRate: 24,
+      );
+      final mp = finisherBakeMotionPlan!;
+      if (mp.ok && mp.appliedFilter && mp.filterGraph.isNotEmpty) {
+        videoGraphs.add(mp.filterGraph);
+      }
+    } else {
+      finisherBakeMotionPlan = null;
+    }
+
+    if (finisherBakeColorEnabled) {
+      final colorId =
+          color.ColorFinisherBakePresetId.fromId(finisherBakeColorPresetId);
+      finisherBakeColorPresetId = colorId.id;
+      finisherBakeColorPlan = const color.ColorFinisherBakePlanner().planPreset(
+        colorId,
+        width: 320,
+        height: 180,
+        frameRate: 24,
+        durationSeconds: 2,
+      );
+      final cp = finisherBakeColorPlan!;
+      if (cp.ok && cp.appliedFilter && cp.filterGraph.isNotEmpty) {
+        videoGraphs.add(cp.filterGraph);
+      }
+    } else {
+      finisherBakeColorPlan = null;
+    }
+
+    if (finisherBakeDeliveryEnabled) {
+      final deliveryPreset = exchange.DeliveryFinisherBakePreset.fromId(
+        finisherBakeDeliveryPresetId,
+      );
+      finisherBakeDeliveryPresetId = deliveryPreset.id;
+      final segmentIds = deliveryPreset ==
+                  exchange.DeliveryFinisherBakePreset.reportOnly
+              ? null
+              : (finisherBakeDeliveryCropEnabled
+                  ? null
+                  : <String>['pad_black_1s']);
+      finisherBakeDeliveryPlan =
+          const exchange.DeliveryFinisherBakePlanner().planPreset(
+        deliveryPreset,
+        width: 320,
+        height: 180,
+        fps: 24,
+        durationMs: 2000,
+        segmentIds: segmentIds,
+      );
+      final dp = finisherBakeDeliveryPlan!;
+      if (dp.ok && dp.filterGraph.isNotEmpty) {
+        videoGraphs.add(dp.filterGraph);
+      }
+    } else {
+      finisherBakeDeliveryPlan = null;
+    }
+
+    finisherBakeVideoFilterGraph = stitchFinisherBakeVideoGraphs(videoGraphs);
+
+    if (finisherBakeAudioEnabled) {
+      final audioId =
+          audio.AudioFinisherBakePresetId.fromId(finisherBakeAudioPresetId);
+      finisherBakeAudioPresetId = audioId.id;
+      finisherBakeAudioPlan = const audio.AudioFinisherBakePlanner().planPreset(
+        audioId,
+        durationSec: 3.0,
+        sampleRateHz: 48000,
+        channelCount: 2,
+      );
+      final ap = finisherBakeAudioPlan!;
+      finisherBakeAudioFilterGraph =
+          (ap.ok && ap.appliesBake) ? ap.filterGraph : '';
+    } else {
+      finisherBakeAudioPlan = null;
+      finisherBakeAudioFilterGraph = '';
+    }
+
+    finisherBakeNote =
+        '成片精修烘焙：motion=${finisherBakeMotionEnabled ? finisherBakeMotionPresetId : "off"} · '
+        'color=${finisherBakeColorEnabled ? finisherBakeColorPresetId : "off"} · '
+        'delivery=${finisherBakeDeliveryEnabled ? finisherBakeDeliveryPresetId : "off"}'
+        '${finisherBakeDeliveryEnabled && !finisherBakeDeliveryCropEnabled ? "(pad-only)" : ""} · '
+        'audio=${finisherBakeAudioEnabled ? finisherBakeAudioPresetId : "off"} · '
+        'v=${finisherBakeVideoFilterGraph.length} · a=${finisherBakeAudioFilterGraph.length}';
+
+    final d = Map<String, dynamic>.from(data);
+    d['finisherBake'] = {
+      'motionEnabled': finisherBakeMotionEnabled,
+      'colorEnabled': finisherBakeColorEnabled,
+      'deliveryEnabled': finisherBakeDeliveryEnabled,
+      'deliveryCropEnabled': finisherBakeDeliveryCropEnabled,
+      'audioEnabled': finisherBakeAudioEnabled,
+      'motionPreset': finisherBakeMotionPresetId,
+      'colorPreset': finisherBakeColorPresetId,
+      'deliveryPreset': finisherBakeDeliveryPresetId,
+      'audioPreset': finisherBakeAudioPresetId,
+      'videoFilterGraph': finisherBakeVideoFilterGraph,
+      'audioFilterGraph': finisherBakeAudioFilterGraph,
+      'motionGraph': finisherBakeMotionPlan?.filterGraph,
+      'colorGraph': finisherBakeColorPlan?.filterGraph,
+      'deliveryGraph': finisherBakeDeliveryPlan?.filterGraph,
+      'audioGraph': finisherBakeAudioPlan?.filterGraph,
+    };
+    session.commitProfessional(d, message: '已规划成片精修烘焙（未运行 FFmpeg）');
+    status(finisherBakeNote!);
+  }
 }

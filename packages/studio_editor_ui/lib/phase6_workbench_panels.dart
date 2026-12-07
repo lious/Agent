@@ -6254,3 +6254,110 @@ List<Widget> phase35AudioPadWidgets(ProfessionalWorkbenchController c) => [
   if (c.audioPadNote != null)
     Text(c.audioPadNote!, key: const Key('p35-apad-note')),
 ];
+
+List<Widget> phase36FinisherBakeWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 36 · 成片精修烘焙', key: Key('p36-bake-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p36-bake-motion-on'),
+        label: c.finisherBakeMotionEnabled ? '动效 mild · 开' : '动效 mild · 关',
+        selected: c.finisherBakeMotionEnabled,
+        onTap: () =>
+            c.setFinisherBakeMotionEnabled(!c.finisherBakeMotionEnabled),
+      ),
+      _p6SelectChip(
+        key: const Key('p36-bake-color-on'),
+        label: c.finisherBakeColorEnabled
+            ? '调色 colorhold_red · 开'
+            : '调色 colorhold_red · 关',
+        selected: c.finisherBakeColorEnabled,
+        onTap: () =>
+            c.setFinisherBakeColorEnabled(!c.finisherBakeColorEnabled),
+      ),
+      _p6SelectChip(
+        key: const Key('p36-bake-delivery-on'),
+        label: c.finisherBakeDeliveryEnabled ? '交付烘焙 · 开' : '交付烘焙 · 关',
+        selected: c.finisherBakeDeliveryEnabled,
+        onTap: () =>
+            c.setFinisherBakeDeliveryEnabled(!c.finisherBakeDeliveryEnabled),
+      ),
+      _p6SelectChip(
+        key: const Key('p36-bake-delivery-crop-on'),
+        label: c.finisherBakeDeliveryCropEnabled ? '含裁切 · 开' : '含裁切 · 关',
+        selected: c.finisherBakeDeliveryCropEnabled,
+        onTap: () => c.setFinisherBakeDeliveryCropEnabled(
+          !c.finisherBakeDeliveryCropEnabled,
+        ),
+      ),
+      _p6SelectChip(
+        key: const Key('p36-bake-audio-on'),
+        label: c.finisherBakeAudioEnabled ? '混音 mild+apad · 开' : '混音 mild+apad · 关',
+        selected: c.finisherBakeAudioEnabled,
+        onTap: () =>
+            c.setFinisherBakeAudioEnabled(!c.finisherBakeAudioEnabled),
+      ),
+    ],
+  ),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p36-bake-motion-preset-mild'),
+        label: 'motion mild',
+        selected:
+            c.finisherBakeMotionPresetId == motion.motionBakeSmartblurMildId,
+        onTap: () =>
+            c.setFinisherBakeMotionPreset(motion.motionBakeSmartblurMildId),
+      ),
+      _p6SelectChip(
+        key: const Key('p36-bake-color-preset-red'),
+        label: 'colorhold_red',
+        selected: c.finisherBakeColorPresetId == 'color_bake_colorhold_red',
+        onTap: () =>
+            c.setFinisherBakeColorPreset('color_bake_colorhold_red'),
+      ),
+      _p6SelectChip(
+        key: const Key('p36-bake-delivery-preset-crop-black-1s'),
+        label: 'crop→black 1s',
+        selected: c.finisherBakeDeliveryPresetId ==
+            'delivery_bake_crop_then_black_1s',
+        onTap: () => c.setFinisherBakeDeliveryPreset(
+          'delivery_bake_crop_then_black_1s',
+        ),
+      ),
+      _p6SelectChip(
+        key: const Key('p36-bake-audio-preset-mild-apad-1s'),
+        label: 'dynaudnorm→apad 1s',
+        selected: c.finisherBakeAudioPresetId ==
+            audio.AudioFinisherBakePresetId.audioBakeDynaudnormMildThenApad1s
+                .id,
+        onTap: () => c.setFinisherBakeAudioPreset(
+          audio.AudioFinisherBakePresetId.audioBakeDynaudnormMildThenApad1s
+              .id,
+        ),
+      ),
+    ],
+  ),
+  Wrap(
+    children: [
+      TextButton(
+        key: const Key('p36-bake-plan'),
+        onPressed: c.planFinisherBake,
+        child: const Text('规划成片精修烘焙'),
+      ),
+    ],
+  ),
+  if (c.finisherBakeVideoFilterGraph.isNotEmpty)
+    Text(
+      c.finisherBakeVideoFilterGraph,
+      key: const Key('p36-bake-video-filter'),
+    ),
+  if (c.finisherBakeAudioFilterGraph.isNotEmpty)
+    Text(
+      c.finisherBakeAudioFilterGraph,
+      key: const Key('p36-bake-audio-filter'),
+    ),
+  if (c.finisherBakeNote != null)
+    Text(c.finisherBakeNote!, key: const Key('p36-bake-note')),
+];

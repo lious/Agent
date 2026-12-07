@@ -842,6 +842,7 @@ Future<void> showProfessionalQueue(
                   ...phase33DeliveryScaleWidgets(c),
                   ...phase34DeliveryCropWidgets(c),
                   ...phase35DeliveryBlackPadWidgets(c),
+                  ...phase36FinisherBakeWidgets(c),
                   ...phase19ExportBudgetWidgets(c),
                   ...phase20DeliverableMatrixWidgets(c),
                   ...phase21LookMatchWidgets(c),
