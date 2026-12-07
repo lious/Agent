@@ -26,6 +26,7 @@ export 'text_based_edit.dart';
 export 'src/caption_post_processor.dart';
 export 'src/caption_translator.dart';
 export 'src/caption_qa_engine.dart';
+export 'src/caption_asr_reapply.dart';
 export 'src/compound_clip.dart';
 export 'src/recovery/recovery.dart';
 export 'src/review/review.dart';
