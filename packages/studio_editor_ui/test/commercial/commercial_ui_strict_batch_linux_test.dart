@@ -346,5 +346,8 @@ void main() {
         reason: 'stderr=${proc.stderr}\nstdout=${proc.stdout}',
       );
     },
+    skip: !Platform.isLinux
+        ? 'separate-process flutter harness is Linux-only (*_linux_test)'
+        : false,
   );
 }

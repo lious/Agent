@@ -1,8 +1,8 @@
 {
   "schema": "studio.phase40.commercialSystemTest.v2",
   "timezone": "Asia/Shanghai",
-  "recordedAt": "2026-12-07 22:18:15 Asia/Shanghai",
-  "priorTip": "1bcd6558f6ca5fae4b31e9ae07337e5aa578b11c",
+  "recordedAt": "2026-12-07 23:01:26 Asia/Shanghai",
+  "priorTip": "f5076eafc8a9c659ae388e9f84a6f447a9bde3b0",
   "matrix": "tools/3platform/phase40-commercial-coverage-matrix.json",
   "adrs": [
     "0562",
@@ -17,16 +17,26 @@
     "0571",
     "0572",
     "0573",
-    "0574"
+    "0574",
+    "0575"
   ],
   "uiInteraction": {
-    "file": "packages/studio_editor_ui/test/commercial/commercial_ui_strict_batch_linux_test.dart",
-    "priorFile": "packages/studio_editor_ui/test/commercial/commercial_ui_interaction_linux_test.dart",
-    "upgradedFeatureTitles": 103,
-    "linuxUiInteractionCount": 114,
-    "linuxAssemblyRemaining": 0,
-    "linuxPartialRemaining": 0,
-    "separateProcessReopen": "flutter_test_subprocess_harness; NOT cold OS app relaunch",
+    "honestyRelabel": {
+      "from": "covered_commercial_e2e_ui_interaction inflated for plan-tap",
+      "toPlanTap": 89,
+      "keptOrPromotedFullUi": 25
+    },
+    "depthFile": "packages/studio_editor_ui/test/commercial/commercial_ui_depth_linux_test.dart",
+    "depthBeyondPlanTap": [
+      "transport marks/frame + split undo/redo + title enterText + bake enqueue/run + dispose restore re-export",
+      "mixer preset+plan rumble/hiss/conform + bus mute + export",
+      "color preset+plan denoise/wb/sharpen + export",
+      "motion preset+plan cut/filler/xfade + timeline split + export",
+      "delivery legalize/privacy/crop preset+plan + bake enqueue/run",
+      "caption silence apply + title + brand starter/apply + media search",
+      "separate-process reopen Linux-only harness"
+    ],
+    "windowsCiFix": "skip separate-process flutter Process.run on non-Linux",
     "noTesterDrag": true,
     "stillNotLaunchAcceptance": [
       "I-010",
@@ -37,9 +47,10 @@
       "Web local encode",
       "box AVD KVM_HOST_BUG",
       "Actions/simulator ≠ device",
-      "reopen probe ≠ cold process/app relaunch"
-    ],
-    "depthNote": "plan/run tap + visible result only; NOT full per-feature commercial depth / NOT launch"
+      "plan-tap ≠ full depth",
+      "reopen ≠ cold process",
+      "workbench-rail-search EditingBay-only"
+    ]
   },
   "officialAcceptanceMarkedComplete": {
     "I-010": false,
@@ -50,10 +61,10 @@
   },
   "gates": {
     "analyzeEditorUi": "0 issues",
-    "commercialOnly": "29/29 (+1 skipped harness when env unset)",
-    "directedPlusCommercial": "340/340 (311 directed + commercial 29; +1 skipped harness)",
-    "strictUiBatch": "9/9 in commercial_ui_strict_batch_linux_test.dart"
+    "commercialOnly": "36/36 (+1 skipped harness when env unset on folder run; Linux sep-process runs)",
+    "directedPlusCommercial": "347/347 (311 directed + commercial 36; +1 skipped)",
+    "depthSuite": "7/7 commercial_ui_depth_linux_test"
   },
-  "ciNote": "ADR 0573 runs 47835377779/77846/77954 all success before 0574 push; android cancel-in-progress respected",
-  "note": "ADR 0574 strict UI batch under t415u; launch checklist remains unmet"
+  "ciNote": "ADR 0574: android 47840313245 success; desktop Windows failed Process.run(flutter); macOS/iOS cancelled; ADR 0575 skips non-Linux harness",
+  "note": "ADR 0575 honesty relabel + UI depth; launch checklist unmet"
 }

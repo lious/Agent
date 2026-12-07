@@ -1,9 +1,16 @@
-# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.8
+# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.9
 
 日期：2026-12-07（Asia/Shanghai）  
 基线 tip（第一轮报告）：`a7e5e476596e622176bb9bccedc6750db2838ce4`（ADR 0564）  
 计划原文：`7e058a8c`（ADR 0562）；CST-W1：`724b66cf`（ADR 0563）  
 English theme: *Full commercial-launch coverage — every feature & operation chain on Linux/Web/Android; no sampling theater*
+
+## 0f. v1.9 修订（ADR 0575 / t415u · 诚实降级 + 深度 UI）
+
+- **诚实纠正**：ADR 0574 把 114 项都标成 `covered_commercial_e2e_ui_interaction` 属于灌水；计划级点击只能标 `covered_commercial_e2e_ui_plan_tap`（现 **89**）。完整 UI 交互保留/提升为 **25**（0573 多步 + 0575 depth）。
+- 新增 `commercial_ui_depth_linux_test.dart`：transport/分割撤销重做、preset+plan→导出、dispose 后恢复再导出、Linux-only 独立进程重开探针（**≠** 冷启动）。
+- Windows CI：`Process.run(flutter)` 非法 Win32 → 非 Linux 跳过独立进程探针。
+- **上线就绪清单仍全部未满足**（同 v1.8，并明确 plan-tap ≠ 深度 E2E）。
 
 ## 0e. v1.8 修订（ADR 0574 / t415u · 最严厉上线门禁）
 
