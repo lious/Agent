@@ -6007,3 +6007,250 @@ List<Widget> phase34DynaudNormWidgets(ProfessionalWorkbenchController c) => [
   if (c.dynaudNormNote != null)
     Text(c.dynaudNormNote!, key: const Key('p34-dynaudnorm-note')),
 ];
+
+List<Widget> phase35SmartBlurWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 35 · 保边柔化', key: Key('p35-smartblur-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p35-smartblur-preset-smartblur_mild'),
+        label: '轻度柔化',
+        selected: c.smartBlurPresetId == motion.smartblurMildId,
+        onTap: () => c.setSmartBlurPreset(motion.smartblurMildId),
+      ),
+      _p6SelectChip(
+        key: const Key('p35-smartblur-preset-smartblur_strong'),
+        label: '强烈柔化',
+        selected: c.smartBlurPresetId == motion.smartblurStrongId,
+        onTap: () => c.setSmartBlurPreset(motion.smartblurStrongId),
+      ),
+      _p6SelectChip(
+        key: const Key('p35-smartblur-preset-report_only'),
+        label: '仅报告',
+        selected: c.smartBlurPresetId == motion.smartblurReportOnlyId,
+        onTap: () => c.setSmartBlurPreset(motion.smartblurReportOnlyId),
+      ),
+    ],
+  ),
+  Wrap(
+    children: [
+      TextButton(
+        key: const Key('p35-smartblur-plan'),
+        onPressed: c.planSmartBlur,
+        child: const Text('规划保边柔化'),
+      ),
+      TextButton(
+        key: const Key('p35-smartblur-plan-empty'),
+        onPressed: c.planSmartBlurEmpty,
+        child: const Text('规划空规格'),
+      ),
+      TextButton(
+        key: const Key('p35-smartblur-plan-invalid'),
+        onPressed: c.planSmartBlurInvalid,
+        child: const Text('规划非法规格'),
+      ),
+    ],
+  ),
+  if (c.smartBlurPlan != null)
+    Text(
+      'applied ${c.smartBlurPlan!.appliedFilter} · '
+      'report ${c.smartBlurPlan!.reportOnly} · '
+      'unchanged ${c.smartBlurPlan!.pixelsUnchanged} · '
+      'ok ${c.smartBlurPlan!.ok} · '
+      'out ${c.smartBlurPlan!.outputWidth}x${c.smartBlurPlan!.outputHeight}',
+      key: const Key('p35-smartblur-metrics'),
+    ),
+  if (c.smartBlurPlan != null)
+    Text(c.smartBlurPlan!.coreFilter, key: const Key('p35-smartblur-core')),
+  if (c.smartBlurPlan?.errorCode != null)
+    Text(
+      c.smartBlurPlan!.errorCode!.name,
+      key: const Key('p35-smartblur-error'),
+    ),
+  if (c.smartBlurNote != null)
+    Text(c.smartBlurNote!, key: const Key('p35-smartblur-note')),
+];
+
+List<Widget> phase35DeliveryBlackPadWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 35 · 交付黑帧垫长', key: Key('p35-tpad-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p35-tpad-preset-pad_black_1s'),
+        label: '黑帧 1 秒',
+        selected: c.deliveryBlackPadPresetId == 'pad_black_1s',
+        onTap: () => c.setDeliveryBlackPadPreset('pad_black_1s'),
+      ),
+      _p6SelectChip(
+        key: const Key('p35-tpad-preset-pad_black_2s'),
+        label: '黑帧 2 秒',
+        selected: c.deliveryBlackPadPresetId == 'pad_black_2s',
+        onTap: () => c.setDeliveryBlackPadPreset('pad_black_2s'),
+      ),
+      _p6SelectChip(
+        key: const Key('p35-tpad-preset-report_only'),
+        label: '仅报告',
+        selected: c.deliveryBlackPadPresetId == 'report_only',
+        onTap: () => c.setDeliveryBlackPadPreset('report_only'),
+      ),
+    ],
+  ),
+  Wrap(
+    children: [
+      TextButton(
+        key: const Key('p35-tpad-plan'),
+        onPressed: c.planDeliveryBlackPad,
+        child: const Text('规划交付黑帧垫长'),
+      ),
+      TextButton(
+        key: const Key('p35-tpad-plan-empty'),
+        onPressed: c.planDeliveryBlackPadEmpty,
+        child: const Text('规划空规格'),
+      ),
+      TextButton(
+        key: const Key('p35-tpad-plan-invalid'),
+        onPressed: c.planDeliveryBlackPadInvalid,
+        child: const Text('规划非法规格'),
+      ),
+    ],
+  ),
+  if (c.deliveryBlackPadPlan != null)
+    Text(
+      c.deliveryBlackPadPlan!.filterGraph,
+      key: const Key('p35-tpad-filter'),
+    ),
+  if (c.deliveryBlackPadMissingCode != null)
+    Text(
+      c.deliveryBlackPadMissingCode!,
+      key: const Key('p35-tpad-missing'),
+    ),
+  if (c.deliveryBlackPadNote != null)
+    Text(c.deliveryBlackPadNote!, key: const Key('p35-tpad-note')),
+];
+
+List<Widget> phase35ColorHoldWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 35 · 选色保留', key: Key('p35-colorhold-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p35-colorhold-preset-colorhold_red'),
+        label: '红色选色',
+        selected: c.colorHoldPresetId == 'colorhold_red',
+        onTap: () => c.setColorHoldPreset('colorhold_red'),
+      ),
+      _p6SelectChip(
+        key: const Key('p35-colorhold-preset-colorhold_blue'),
+        label: '蓝色选色',
+        selected: c.colorHoldPresetId == 'colorhold_blue',
+        onTap: () => c.setColorHoldPreset('colorhold_blue'),
+      ),
+      _p6SelectChip(
+        key: const Key('p35-colorhold-preset-report_only'),
+        label: '仅报告',
+        selected: c.colorHoldPresetId == 'report_only',
+        onTap: () => c.setColorHoldPreset('report_only'),
+      ),
+    ],
+  ),
+  Wrap(
+    children: [
+      TextButton(
+        key: const Key('p35-colorhold-plan'),
+        onPressed: c.planColorHold,
+        child: const Text('规划选色保留'),
+      ),
+      TextButton(
+        key: const Key('p35-colorhold-plan-empty'),
+        onPressed: c.planColorHoldEmpty,
+        child: const Text('规划空规格'),
+      ),
+      TextButton(
+        key: const Key('p35-colorhold-plan-invalid'),
+        onPressed: c.planColorHoldInvalid,
+        child: const Text('规划非法规格'),
+      ),
+    ],
+  ),
+  if (c.colorHoldPlan != null)
+    Text(
+      c.colorHoldPlan!.filterGraph,
+      key: const Key('p35-colorhold-filter'),
+    ),
+  if (c.colorHoldMissingCode != null)
+    Text(c.colorHoldMissingCode!, key: const Key('p35-colorhold-missing')),
+  if (c.colorHoldNote != null)
+    Text(c.colorHoldNote!, key: const Key('p35-colorhold-note')),
+];
+
+List<Widget> phase35AudioPadWidgets(ProfessionalWorkbenchController c) => [
+  const SizedBox(height: 8),
+  const Text('Phase 35 · 节目静音垫长', key: Key('p35-apad-title')),
+  Wrap(
+    children: [
+      _p6SelectChip(
+        key: const Key('p35-apad-preset-apad_1s'),
+        label: '静音 1 秒',
+        selected: c.audioPadPresetId == 'apad_1s',
+        onTap: () => c.setAudioPadPreset('apad_1s'),
+      ),
+      _p6SelectChip(
+        key: const Key('p35-apad-preset-apad_whole_4s'),
+        label: '垫到 4 秒',
+        selected: c.audioPadPresetId == 'apad_whole_4s',
+        onTap: () => c.setAudioPadPreset('apad_whole_4s'),
+      ),
+      _p6SelectChip(
+        key: const Key('p35-apad-preset-report_only'),
+        label: '仅报告',
+        selected: c.audioPadPresetId == 'report_only',
+        onTap: () => c.setAudioPadPreset('report_only'),
+      ),
+    ],
+  ),
+  Wrap(
+    children: [
+      TextButton(
+        key: const Key('p35-apad-plan'),
+        onPressed: c.planAudioPad,
+        child: const Text('规划节目静音垫长'),
+      ),
+      TextButton(
+        key: const Key('p35-apad-plan-empty'),
+        onPressed: c.planAudioPadEmpty,
+        child: const Text('规划空规格'),
+      ),
+      TextButton(
+        key: const Key('p35-apad-plan-invalid'),
+        onPressed: c.planAudioPadInvalid,
+        child: const Text('规划非法规格'),
+      ),
+    ],
+  ),
+  if (c.audioPadPlan != null)
+    Text(
+      'apad ${c.audioPadPlan!.appliesApad} · '
+      'report ${c.audioPadPlan!.isReportOnly} · '
+      'out ${c.audioPadPlan!.expectedOutputDurationSec}s',
+      key: const Key('p35-apad-timing'),
+    ),
+  if (c.audioPadPlan != null)
+    Text(
+      c.audioPadPlan!.filterGraph,
+      key: const Key('p35-apad-filter'),
+    ),
+  if (c.audioPadPlan != null)
+    Text(
+      [for (final w in c.audioPadPlan!.warnings) w.code].join(','),
+      key: const Key('p35-apad-warnings'),
+    ),
+  if (c.audioPadPlan?.errorCode != null)
+    Text(
+      c.audioPadPlan!.errorCode!,
+      key: const Key('p35-apad-error'),
+    ),
+  if (c.audioPadNote != null)
+    Text(c.audioPadNote!, key: const Key('p35-apad-note')),
+];

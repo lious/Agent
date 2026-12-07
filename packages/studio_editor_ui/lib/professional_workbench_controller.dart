@@ -506,6 +506,20 @@ final class ProfessionalWorkbenchController {
   String dynaudNormPresetId = 'dynaudnorm_mild';
   audio.DynaudnormPlan? dynaudNormPlan;
   String? dynaudNormNote;
+  String smartBlurPresetId = 'smartblur_mild';
+  motion.SmartblurPlan? smartBlurPlan;
+  String? smartBlurNote;
+  String deliveryBlackPadPresetId = 'pad_black_1s';
+  exchange.DeliveryBlackPadPlan? deliveryBlackPadPlan;
+  String? deliveryBlackPadMissingCode;
+  String? deliveryBlackPadNote;
+  String colorHoldPresetId = 'colorhold_red';
+  color.ColorholdPlan? colorHoldPlan;
+  String? colorHoldMissingCode;
+  String? colorHoldNote;
+  String audioPadPresetId = 'apad_1s';
+  audio.ApadPlan? audioPadPlan;
+  String? audioPadNote;
   void clearInputs() {
     pixels.clear();
     pcm.clear();
@@ -9024,4 +9038,270 @@ drm
   void planDynaudNormEmpty() => planDynaudNorm(emptySpec: true);
 
   void planDynaudNormInvalid() => planDynaudNorm(invalidSpec: true);
+
+  void setSmartBlurPreset(String id) {
+    smartBlurPresetId = motion.SmartblurPreset.byId(id).id;
+    planSmartBlur();
+  }
+
+  void planSmartBlur({bool emptySpec = false, bool invalidSpec = false}) {
+    smartBlurPresetId = motion.SmartblurPreset.byId(
+      smartBlurPresetId,
+    ).id;
+    const planner = motion.SmartblurPlanner();
+    if (emptySpec) {
+      smartBlurPlan = planner.planPreset(
+        smartBlurPresetId,
+        width: 320,
+        height: 180,
+        durationSeconds: 2.0,
+        frameRate: 24,
+        lumaStrength: 0,
+      );
+    } else if (invalidSpec) {
+      smartBlurPlan = planner.planPreset(
+        smartBlurPresetId,
+        width: 320,
+        height: 180,
+        durationSeconds: 2.0,
+        frameRate: 24,
+        lumaRadius: 6,
+      );
+    } else {
+      smartBlurPlan = planner.planPreset(
+        smartBlurPresetId,
+        width: 320,
+        height: 180,
+        durationSeconds: 2.0,
+        frameRate: 24,
+      );
+    }
+    final plan = smartBlurPlan!;
+    final warningCodes = [for (final w in plan.warnings) w.code.name];
+    smartBlurNote =
+        '保边柔化：preset=${plan.request.preset.id} · '
+        'applied=${plan.appliedFilter} · reportOnly=${plan.reportOnly} · '
+        'unchanged=${plan.pixelsUnchanged} · ok=${plan.ok} · '
+        'out=${plan.outputWidth}x${plan.outputHeight} · '
+        'error=${plan.errorCode?.name ?? "none"} · '
+        'warnings=${warningCodes.isEmpty ? "none" : warningCodes.join(",")}';
+    final d = Map<String, dynamic>.from(data);
+    d['smartBlur'] = {
+      'preset': smartBlurPresetId,
+      'coreFilter': plan.coreFilter,
+      'filterGraph': plan.filterGraph,
+      'appliedFilter': plan.appliedFilter,
+      'reportOnly': plan.reportOnly,
+      'ok': plan.ok,
+      'outputWidth': plan.outputWidth,
+      'outputHeight': plan.outputHeight,
+      'errorCode': plan.errorCode?.name,
+    };
+    session.commitProfessional(d, message: '已规划保边柔化（未运行 FFmpeg）');
+    status(smartBlurNote!);
+  }
+
+  void planSmartBlurEmpty() => planSmartBlur(emptySpec: true);
+
+  void planSmartBlurInvalid() => planSmartBlur(invalidSpec: true);
+
+  void setDeliveryBlackPadPreset(String id) {
+    deliveryBlackPadPresetId =
+        exchange.DeliveryBlackPadPreset.fromId(id).id;
+    planDeliveryBlackPad();
+  }
+
+  void planDeliveryBlackPad({
+    bool emptySpec = false,
+    bool invalidSpec = false,
+  }) {
+    deliveryBlackPadPresetId =
+        exchange.DeliveryBlackPadPreset.fromId(deliveryBlackPadPresetId).id;
+    const planner = exchange.DeliveryBlackPadPlanner();
+    if (emptySpec) {
+      deliveryBlackPadPlan = planner.planPreset(
+        exchange.DeliveryBlackPadPreset.reportOnly,
+        width: 320,
+        height: 180,
+        fps: 24,
+        durationMs: 2000,
+      );
+    } else if (invalidSpec) {
+      deliveryBlackPadPlan = planner.planPreset(
+        exchange.DeliveryBlackPadPreset.padBlack1s,
+        width: 320,
+        height: 180,
+        fps: 24,
+        durationMs: 2000,
+        stopDuration: -1,
+      );
+    } else {
+      final preset =
+          exchange.DeliveryBlackPadPreset.fromId(deliveryBlackPadPresetId);
+      final reportOnly = preset == exchange.DeliveryBlackPadPreset.reportOnly;
+      deliveryBlackPadPlan = planner.planPreset(
+        preset,
+        width: 320,
+        height: 180,
+        fps: 24,
+        durationMs: 2000,
+        stopDuration: reportOnly ? 1.0 : null,
+        color: reportOnly ? 'black' : null,
+      );
+    }
+    final plan = deliveryBlackPadPlan!;
+    deliveryBlackPadMissingCode = plan.ok
+        ? null
+        : (plan.insufficientBlackPadIssue?.code.id ??
+              plan.invalidBlackPadIssue?.code.id);
+    if (plan.ok) {
+      deliveryBlackPadNote =
+          '交付黑帧垫长：preset=${plan.request.presetId} · '
+          'ok=${plan.ok} · graph=${plan.filterGraph.length}';
+    } else {
+      deliveryBlackPadNote =
+          '交付黑帧垫长：preset=$deliveryBlackPadPresetId · '
+          'missing=${deliveryBlackPadMissingCode ?? "none"}';
+    }
+    final d = Map<String, dynamic>.from(data);
+    d['deliveryBlackPad'] = {
+      'preset': deliveryBlackPadPresetId,
+      'ok': plan.ok,
+      'missing': deliveryBlackPadMissingCode,
+      'filterGraph': plan.filterGraph,
+    };
+    session.commitProfessional(d, message: '已规划交付黑帧垫长（未运行 FFmpeg）');
+    status(deliveryBlackPadNote!);
+  }
+
+  void planDeliveryBlackPadEmpty() => planDeliveryBlackPad(emptySpec: true);
+
+  void planDeliveryBlackPadInvalid() =>
+      planDeliveryBlackPad(invalidSpec: true);
+
+  void setColorHoldPreset(String id) {
+    colorHoldPresetId = color.ColorholdPresetId.fromId(id).id;
+    planColorHold();
+  }
+
+  void planColorHold({bool emptySpec = false, bool invalidSpec = false}) {
+    const planner = color.ColorholdPlanner();
+    if (emptySpec) {
+      colorHoldPlan = planner.plan(
+        color.ColorholdRequest(
+          width: 320,
+          height: 180,
+          frameRate: 24,
+          durationSeconds: 2,
+        ),
+      );
+    } else if (invalidSpec) {
+      colorHoldPlan = planner.plan(
+        color.ColorholdRequest(
+          width: 320,
+          height: 180,
+          frameRate: 24,
+          durationSeconds: 2,
+          presetId: colorHoldPresetId,
+          similarity: 1.5,
+        ),
+      );
+    } else {
+      final presetId = color.ColorholdPresetId.fromId(colorHoldPresetId);
+      colorHoldPresetId = presetId.id;
+      colorHoldPlan = planner.planPreset(
+        presetId,
+        width: 320,
+        height: 180,
+        frameRate: 24,
+        durationSeconds: 2,
+      );
+    }
+    final plan = colorHoldPlan!;
+    colorHoldMissingCode = plan.ok ? null : plan.errorCode;
+    if (plan.ok) {
+      colorHoldNote =
+          '选色保留：preset=${plan.request.presetId ?? colorHoldPresetId} · '
+          'ok=${plan.ok} · applied=${plan.appliedFilter} · '
+          'reportOnly=${plan.reportOnly} · graph=${plan.filterGraph.length}';
+    } else {
+      colorHoldNote =
+          '选色保留：preset=$colorHoldPresetId · '
+          'missing=${colorHoldMissingCode ?? "none"}';
+    }
+    final d = Map<String, dynamic>.from(data);
+    d['colorHold'] = {
+      'preset': colorHoldPresetId,
+      'ok': plan.ok,
+      'missing': colorHoldMissingCode,
+      'filterGraph': plan.filterGraph,
+      'errorCode': plan.errorCode,
+    };
+    session.commitProfessional(d, message: '已规划选色保留（未运行 FFmpeg）');
+    status(colorHoldNote!);
+  }
+
+  void planColorHoldEmpty() => planColorHold(emptySpec: true);
+
+  void planColorHoldInvalid() => planColorHold(invalidSpec: true);
+
+  void setAudioPadPreset(String id) {
+    audioPadPresetId = audio.ApadPresetId.fromId(id).id;
+    planAudioPad();
+  }
+
+  void planAudioPad({bool emptySpec = false, bool invalidSpec = false}) {
+    final presetId = audio.ApadPresetId.fromId(audioPadPresetId);
+    audioPadPresetId = presetId.id;
+    if (emptySpec) {
+      audioPadPlan = const audio.ApadPlanner().plan(
+        input: audio.ApadInput(
+          durationSec: 3.0,
+          sampleRateHz: 48000,
+          channelCount: 2,
+        ),
+      );
+    } else if (invalidSpec) {
+      audioPadPlan = const audio.ApadPlanner().plan(
+        input: audio.ApadInput(
+          durationSec: 3.0,
+          sampleRateHz: 48000,
+          channelCount: 2,
+          padDur: -1,
+        ),
+        presetId: presetId,
+      );
+    } else {
+      audioPadPlan = const audio.ApadPlanner().plan(
+        input: audio.ApadInput(
+          durationSec: 3.0,
+          sampleRateHz: 48000,
+          channelCount: 2,
+        ),
+        presetId: presetId,
+      );
+    }
+    final plan = audioPadPlan!;
+    final warningCodes = [for (final w in plan.warnings) w.code];
+    audioPadNote =
+        '节目静音垫长：preset=${plan.preset.id.id} · '
+        'apad=${plan.appliesApad} · reportOnly=${plan.isReportOnly} · '
+        'out=${plan.expectedOutputDurationSec}s · '
+        'error=${plan.errorCode ?? "none"} · '
+        'warnings=${warningCodes.isEmpty ? "none" : warningCodes.join(",")}';
+    final d = Map<String, dynamic>.from(data);
+    d['audioPad'] = {
+      'preset': audioPadPresetId,
+      'appliesApad': plan.appliesApad,
+      'isReportOnly': plan.isReportOnly,
+      'filterGraph': plan.filterGraph,
+      'errorCode': plan.errorCode,
+    };
+    session.commitProfessional(d, message: '已规划节目静音垫长（未运行 FFmpeg）');
+    status(audioPadNote!);
+  }
+
+  void planAudioPadEmpty() => planAudioPad(emptySpec: true);
+
+  void planAudioPadInvalid() => planAudioPad(invalidSpec: true);
 }
