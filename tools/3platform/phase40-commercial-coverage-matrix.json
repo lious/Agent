@@ -163,31 +163,31 @@
       "id": "p8-matting-title",
       "name": "Phase 8 · 本地人像抠像与背景替换",
       "tab": "动效",
-      "linux": "covered_commercial_e2e_ui_plan_tap",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0574 plan/run tap + visible note only; NOT full UI E2E (ADR 0575 relabel)"
+      "evidenceHint": "ADR 0577 depth3 multi-step UI (≥2 actions); not 真机/I-010/I-023"
     },
     {
       "id": "p8-voice-title",
       "name": "Phase 8 · 本地语音降噪与人声增强",
       "tab": "混音",
-      "linux": "covered_commercial_e2e_ui_plan_tap",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0574 plan/run tap + visible note only; NOT full UI E2E (ADR 0575 relabel)"
+      "evidenceHint": "ADR 0577 depth3 multi-step UI (≥2 actions); not 真机/I-010/I-023"
     },
     {
       "id": "p8-caption-ai-title",
       "name": "Phase 8 · AI 智能断句与双语对齐",
       "tab": "动态字幕",
-      "linux": "covered_commercial_e2e_ui_plan_tap",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0574 plan/run tap + visible note only; NOT full UI E2E (ADR 0575 relabel)"
+      "evidenceHint": "ADR 0577 depth3 multi-step UI (≥2 actions); not 真机/I-010/I-023"
     },
     {
       "id": "p9-scene-cut-title",
@@ -223,11 +223,11 @@
       "id": "p10-beat-sync-title",
       "name": "Phase 10 · 音乐节拍自动卡点",
       "tab": "混音",
-      "linux": "covered_commercial_e2e_ui_plan_tap",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0574 plan/run tap + visible note only; NOT full UI E2E (ADR 0575 relabel)"
+      "evidenceHint": "ADR 0577 depth3 multi-step UI (≥2 actions); not 真机/I-010/I-023"
     },
     {
       "id": "p10-delivery-matrix-title",
@@ -243,11 +243,11 @@
       "id": "p10-project-archive-title",
       "name": "Phase 10 · 一键归档打包与跨机迁移校验",
       "tab": "全局旁路(各 tab 外)",
-      "linux": "covered_commercial_e2e_ui_plan_tap",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0574 plan/run tap + visible note only; NOT full UI E2E (ADR 0575 relabel)"
+      "evidenceHint": "ADR 0577 depth3 multi-step UI (≥2 actions); not 真机/I-010/I-023"
     },
     {
       "id": "p11-hw-codec-title",
@@ -263,11 +263,11 @@
       "id": "p11-color-cst-title",
       "name": "Phase 11 · 色彩空间映射与参考镜头配色",
       "tab": "调色",
-      "linux": "covered_commercial_e2e_ui_plan_tap",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0574 plan/run tap + visible note only; NOT full UI E2E (ADR 0575 relabel)"
+      "evidenceHint": "ADR 0577 depth3 multi-step UI (≥2 actions); not 真机/I-010/I-023"
     },
     {
       "id": "p11-caption-qa-title",
@@ -303,51 +303,51 @@
       "id": "p12-compound-title",
       "name": "Phase 12 · 复合片段与嵌套时间线",
       "tab": "全局旁路(各 tab 外)",
-      "linux": "covered_commercial_e2e_ui_plan_tap",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0574 plan/run tap + visible note only; NOT full UI E2E (ADR 0575 relabel)"
+      "evidenceHint": "ADR 0577 depth3 multi-step UI (≥2 actions); not 真机/I-010/I-023"
     },
     {
       "id": "p12-roundtrip-title",
       "name": "Phase 12 · 工程交换 Round-Trip 审计",
       "tab": "渲染队列对话框",
-      "linux": "covered_commercial_e2e_ui_plan_tap",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0574 plan/run tap + visible note only; NOT full UI E2E (ADR 0575 relabel)"
+      "evidenceHint": "ADR 0577 depth3 multi-step UI (≥2 actions); not 真机/I-010/I-023"
     },
     {
       "id": "p13-fx-title",
       "name": "Phase 13 · 音频动态效果链",
       "tab": "混音",
-      "linux": "covered_commercial_e2e_ui_plan_tap",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0574 plan/run tap + visible note only; NOT full UI E2E (ADR 0575 relabel)"
+      "evidenceHint": "ADR 0577 depth3 multi-step UI (≥2 actions); not 真机/I-010/I-023"
     },
     {
       "id": "p13-mask-title",
       "name": "Phase 13 · 矢量蒙版与跟踪遮罩",
       "tab": "动效",
-      "linux": "covered_commercial_e2e_ui_plan_tap",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0574 plan/run tap + visible note only; NOT full UI E2E (ADR 0575 relabel)"
+      "evidenceHint": "ADR 0577 depth3 multi-step UI (≥2 actions); not 真机/I-010/I-023"
     },
     {
       "id": "p13-kf-title",
       "name": "Phase 13 · 关键帧贝塞尔缓动求值",
       "tab": "动效",
-      "linux": "covered_commercial_e2e_ui_plan_tap",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0574 plan/run tap + visible note only; NOT full UI E2E (ADR 0575 relabel)"
+      "evidenceHint": "ADR 0577 depth3 multi-step UI (≥2 actions); not 真机/I-010/I-023"
     },
     {
       "id": "p13-recovery-title",
@@ -393,11 +393,11 @@
       "id": "p14-review-title",
       "name": "Phase 14 · 时间码评审批注",
       "tab": "全局旁路(各 tab 外)",
-      "linux": "covered_commercial_e2e_ui_plan_tap",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0574 plan/run tap + visible note only; NOT full UI E2E (ADR 0575 relabel)"
+      "evidenceHint": "ADR 0577 depth3 multi-step UI (≥2 actions); not 真机/I-010/I-023"
     },
     {
       "id": "p15-duck-title",
@@ -413,21 +413,21 @@
       "id": "p15-look-title",
       "name": "Phase 15 · 胶片与光学模拟",
       "tab": "调色",
-      "linux": "covered_commercial_e2e_ui_plan_tap",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0574 plan/run tap + visible note only; NOT full UI E2E (ADR 0575 relabel)"
+      "evidenceHint": "ADR 0577 depth3 multi-step UI (≥2 actions); not 真机/I-010/I-023"
     },
     {
       "id": "p15-cam-title",
       "name": "Phase 15 · 3D 摄像机与转场",
       "tab": "动效",
-      "linux": "covered_commercial_e2e_ui_plan_tap",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0574 plan/run tap + visible note only; NOT full UI E2E (ADR 0575 relabel)"
+      "evidenceHint": "ADR 0577 depth3 multi-step UI (≥2 actions); not 真机/I-010/I-023"
     },
     {
       "id": "p15-sub-title",
@@ -443,11 +443,11 @@
       "id": "p16-beat-title",
       "name": "Phase 16 · 音频节拍能量标点",
       "tab": "混音",
-      "linux": "covered_commercial_e2e_ui_plan_tap",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0574 plan/run tap + visible note only; NOT full UI E2E (ADR 0575 relabel)"
+      "evidenceHint": "ADR 0577 depth3 multi-step UI (≥2 actions); not 真机/I-010/I-023"
     },
     {
       "id": "p16-lut-title",
@@ -463,11 +463,11 @@
       "id": "p16-thumb-title",
       "name": "Phase 16 · 跨平台封面自动构图",
       "tab": "动效",
-      "linux": "covered_commercial_e2e_ui_plan_tap",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0574 plan/run tap + visible note only; NOT full UI E2E (ADR 0575 relabel)"
+      "evidenceHint": "ADR 0577 depth3 multi-step UI (≥2 actions); not 真机/I-010/I-023"
     },
     {
       "id": "p16-brand-title",
@@ -483,41 +483,41 @@
       "id": "p17-stem-title",
       "name": "Phase 17 · 多轨分轨母带与 M&E 导出",
       "tab": "混音",
-      "linux": "covered_commercial_e2e_ui_plan_tap",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0574 plan/run tap + visible note only; NOT full UI E2E (ADR 0575 relabel)"
+      "evidenceHint": "ADR 0577 depth3 multi-step UI (≥2 actions); not 真机/I-010/I-023"
     },
     {
       "id": "p17-batch-title",
       "name": "Phase 17 · 跨镜头曝光与白平衡同步",
       "tab": "调色",
-      "linux": "covered_commercial_e2e_ui_plan_tap",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0574 plan/run tap + visible note only; NOT full UI E2E (ADR 0575 relabel)"
+      "evidenceHint": "ADR 0577 depth3 multi-step UI (≥2 actions); not 真机/I-010/I-023"
     },
     {
       "id": "p17-graphic-title",
       "name": "Phase 17 · 数据驱动动态图形",
       "tab": "动效",
-      "linux": "covered_commercial_e2e_ui_plan_tap",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0574 plan/run tap + visible note only; NOT full UI E2E (ADR 0575 relabel)"
+      "evidenceHint": "ADR 0577 depth3 multi-step UI (≥2 actions); not 真机/I-010/I-023"
     },
     {
       "id": "p17-relink-title",
       "name": "Phase 17 · 缺媒重连与素材标签目录",
       "tab": "未归类/需核",
-      "linux": "covered_commercial_e2e_ui_plan_tap",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0574 plan/run tap + visible note only; NOT full UI E2E (ADR 0575 relabel)"
+      "evidenceHint": "ADR 0577 depth3 multi-step UI (≥2 actions); not 真机/I-010/I-023"
     },
     {
       "id": "p18-jump-title",
@@ -553,31 +553,31 @@
       "id": "p18-publish-title",
       "name": "Phase 18 · 创作者发布元数据",
       "tab": "渲染队列对话框",
-      "linux": "covered_commercial_e2e_ui_plan_tap",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0574 plan/run tap + visible note only; NOT full UI E2E (ADR 0575 relabel)"
+      "evidenceHint": "ADR 0577 depth3 multi-step UI (≥2 actions); not 真机/I-010/I-023"
     },
     {
       "id": "p19-sync-title",
       "name": "Phase 19 · 多机位时间码与音频对齐",
       "tab": "混音",
-      "linux": "covered_commercial_e2e_ui_plan_tap",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0574 plan/run tap + visible note only; NOT full UI E2E (ADR 0575 relabel)"
+      "evidenceHint": "ADR 0577 depth3 multi-step UI (≥2 actions); not 真机/I-010/I-023"
     },
     {
       "id": "p19-hl-title",
       "name": "Phase 19 · 高光钩子剪辑规划",
       "tab": "动效",
-      "linux": "covered_commercial_e2e_ui_plan_tap",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0574 plan/run tap + visible note only; NOT full UI E2E (ADR 0575 relabel)"
+      "evidenceHint": "ADR 0577 depth3 multi-step UI (≥2 actions); not 真机/I-010/I-023"
     },
     {
       "id": "p19-proxy-title",
@@ -633,11 +633,11 @@
       "id": "p20-matrix-title",
       "name": "Phase 20 · 多版本批量交付矩阵",
       "tab": "渲染队列对话框",
-      "linux": "covered_commercial_e2e_ui_plan_tap",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0574 plan/run tap + visible note only; NOT full UI E2E (ADR 0575 relabel)"
+      "evidenceHint": "ADR 0577 depth3 multi-step UI (≥2 actions); not 真机/I-010/I-023"
     },
     {
       "id": "p21-conform-title",
@@ -653,11 +653,11 @@
       "id": "p21-broll-title",
       "name": "Phase 21 · 对白驱动 B 卷插镜",
       "tab": "动效",
-      "linux": "covered_commercial_e2e_ui_plan_tap",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0574 plan/run tap + visible note only; NOT full UI E2E (ADR 0575 relabel)"
+      "evidenceHint": "ADR 0577 depth3 multi-step UI (≥2 actions); not 真机/I-010/I-023"
     },
     {
       "id": "p21-review-title",
@@ -673,11 +673,11 @@
       "id": "p21-look-title",
       "name": "Phase 21 · 镜头调色配方迁移",
       "tab": "渲染队列对话框",
-      "linux": "covered_commercial_e2e_ui_plan_tap",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0574 plan/run tap + visible note only; NOT full UI E2E (ADR 0575 relabel)"
+      "evidenceHint": "ADR 0577 depth3 multi-step UI (≥2 actions); not 真机/I-010/I-023"
     },
     {
       "id": "p22-room-title",
@@ -703,31 +703,31 @@
       "id": "p22-caption-title",
       "name": "Phase 22 · 字级高亮花字烧录",
       "tab": "动态字幕",
-      "linux": "covered_commercial_e2e_ui_plan_tap",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0574 plan/run tap + visible note only; NOT full UI E2E (ADR 0575 relabel)"
+      "evidenceHint": "ADR 0577 depth3 multi-step UI (≥2 actions); not 真机/I-010/I-023"
     },
     {
       "id": "p22-chroma-title",
       "name": "Phase 22 · 色键抠像与溢色抑制",
       "tab": "渲染队列对话框",
-      "linux": "covered_commercial_e2e_ui_plan_tap",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0574 plan/run tap + visible note only; NOT full UI E2E (ADR 0575 relabel)"
+      "evidenceHint": "ADR 0577 depth3 multi-step UI (≥2 actions); not 真机/I-010/I-023"
     },
     {
       "id": "p23-dub-title",
       "name": "Phase 23 · 配音/旁白时值对齐",
       "tab": "混音",
-      "linux": "covered_commercial_e2e_ui_plan_tap",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0574 plan/run tap + visible note only; NOT full UI E2E (ADR 0575 relabel)"
+      "evidenceHint": "ADR 0577 depth3 multi-step UI (≥2 actions); not 真机/I-010/I-023"
     },
     {
       "id": "p23-switch-title",
@@ -743,11 +743,11 @@
       "id": "p23-chapter-title",
       "name": "Phase 23 · 自动章节建议",
       "tab": "渲染队列对话框",
-      "linux": "covered_commercial_e2e_ui_plan_tap",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0574 plan/run tap + visible note only; NOT full UI E2E (ADR 0575 relabel)"
+      "evidenceHint": "ADR 0577 depth3 multi-step UI (≥2 actions); not 真机/I-010/I-023"
     },
     {
       "id": "p23-bumper-title",
@@ -913,11 +913,11 @@
       "id": "p27-afade-title",
       "name": "Phase 27 · 音频书签淡化",
       "tab": "混音",
-      "linux": "covered_commercial_e2e_ui_plan_tap",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0574 plan/run tap + visible note only; NOT full UI E2E (ADR 0575 relabel)"
+      "evidenceHint": "ADR 0577 depth3 multi-step UI (≥2 actions); not 真机/I-010/I-023"
     },
     {
       "id": "p28-hold-title",
@@ -953,11 +953,11 @@
       "id": "p28-avd-title",
       "name": "Phase 28 · 音画延迟",
       "tab": "混音",
-      "linux": "covered_commercial_e2e_ui_plan_tap",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0574 plan/run tap + visible note only; NOT full UI E2E (ADR 0575 relabel)"
+      "evidenceHint": "ADR 0577 depth3 multi-step UI (≥2 actions); not 真机/I-010/I-023"
     },
     {
       "id": "p29-deskew-title",
@@ -1043,21 +1043,21 @@
       "id": "p31-keystone-title",
       "name": "Phase 31 · 梯形校正",
       "tab": "动效",
-      "linux": "covered_commercial_e2e_ui_plan_tap",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0574 plan/run tap + visible note only; NOT full UI E2E (ADR 0575 relabel)"
+      "evidenceHint": "ADR 0577 depth3 multi-step UI (≥2 actions); not 真机/I-010/I-023"
     },
     {
       "id": "p31-delogo-title",
       "name": "Phase 31 · 交付去标",
       "tab": "渲染队列对话框",
-      "linux": "covered_commercial_e2e_ui_plan_tap",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0574 plan/run tap + visible note only; NOT full UI E2E (ADR 0575 relabel)"
+      "evidenceHint": "ADR 0577 depth3 multi-step UI (≥2 actions); not 真机/I-010/I-023"
     },
     {
       "id": "p31-colorspace-title",
@@ -1083,11 +1083,11 @@
       "id": "p32-ivtc-title",
       "name": "Phase 32 · 逆电编",
       "tab": "动效",
-      "linux": "covered_commercial_e2e_ui_plan_tap",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0574 plan/run tap + visible note only; NOT full UI E2E (ADR 0575 relabel)"
+      "evidenceHint": "ADR 0577 depth3 multi-step UI (≥2 actions); not 真机/I-010/I-023"
     },
     {
       "id": "p32-fillborders-title",
@@ -1113,21 +1113,21 @@
       "id": "p32-emphasis-title",
       "name": "Phase 32 · 去加重",
       "tab": "混音",
-      "linux": "covered_commercial_e2e_ui_plan_tap",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0574 plan/run tap + visible note only; NOT full UI E2E (ADR 0575 relabel)"
+      "evidenceHint": "ADR 0577 depth3 multi-step UI (≥2 actions); not 真机/I-010/I-023"
     },
     {
       "id": "p33-shear-title",
       "name": "Phase 33 · 保尺寸错切",
       "tab": "动效",
-      "linux": "covered_commercial_e2e_ui_plan_tap",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0574 plan/run tap + visible note only; NOT full UI E2E (ADR 0575 relabel)"
+      "evidenceHint": "ADR 0577 depth3 multi-step UI (≥2 actions); not 真机/I-010/I-023"
     },
     {
       "id": "p33-scale-title",
@@ -1153,11 +1153,11 @@
       "id": "p33-extrastereo-title",
       "name": "Phase 33 · 立体声加宽",
       "tab": "混音",
-      "linux": "covered_commercial_e2e_ui_plan_tap",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0574 plan/run tap + visible note only; NOT full UI E2E (ADR 0575 relabel)"
+      "evidenceHint": "ADR 0577 depth3 multi-step UI (≥2 actions); not 真机/I-010/I-023"
     },
     {
       "id": "p34-dblur-title",
@@ -1193,11 +1193,11 @@
       "id": "p34-dynaudnorm-title",
       "name": "Phase 34 · 动态响度归一",
       "tab": "混音",
-      "linux": "covered_commercial_e2e_ui_plan_tap",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0574 plan/run tap + visible note only; NOT full UI E2E (ADR 0575 relabel)"
+      "evidenceHint": "ADR 0577 depth3 multi-step UI (≥2 actions); not 真机/I-010/I-023"
     },
     {
       "id": "p35-smartblur-title",
@@ -1233,11 +1233,11 @@
       "id": "p35-apad-title",
       "name": "Phase 35 · 节目静音垫长",
       "tab": "混音",
-      "linux": "covered_commercial_e2e_ui_plan_tap",
+      "linux": "covered_commercial_e2e_ui_interaction",
       "web": "ui_shared_partial_no_encode",
       "android": "apk_compile_only",
       "needsCommercialChain": true,
-      "evidenceHint": "ADR 0574 plan/run tap + visible note only; NOT full UI E2E (ADR 0575 relabel)"
+      "evidenceHint": "ADR 0577 depth3 multi-step UI (≥2 actions); not 真机/I-010/I-023"
     },
     {
       "id": "p36-bake-title",
@@ -1326,7 +1326,7 @@
       "id": "GAP-launch-checklist-strict",
       "name": "上线门禁仍未满足（最严厉）",
       "severity": "launch_blocker",
-      "evidence": "ADR 0576 plan v1.10 checklist still unmet"
+      "evidence": "ADR 0577 plan v1.11 checklist still unmet"
     }
   ],
   "operationChains": [
@@ -1573,6 +1573,19 @@
       "web": "ui_shared_partial_no_encode",
       "android": "gap",
       "evidence": "commercial_ui_depth2_linux_test.dart ADR 0576"
+    },
+    {
+      "id": "CHAIN-ui-depth3-remaining-plan-tap",
+      "steps": [
+        "secondary control/preset/mode/enterText",
+        "plan/run/compile/evaluate",
+        "visible result",
+        "often bake"
+      ],
+      "linux": "covered_commercial_e2e_ui_interaction",
+      "web": "ui_shared_partial_no_encode",
+      "android": "gap",
+      "evidence": "commercial_ui_depth3_linux_test.dart ADR 0577"
     }
   ],
   "acceptancePolicy": {
@@ -1590,9 +1603,30 @@
     "sessionPartialOk": true,
     "noFakeDrag": true,
     "editingBayRailSearchOnDesktopShell": false,
-    "separateProcessReopen": "linux_only_flutter_test_harness_not_cold_os; skipped on Windows/macOS CI",
+    "separateProcessReopen": "linux_only_skip_non_linux",
     "strictBarNote": "plan-tap/session/in-process restore/simulator/Actions emu ≠ launch acceptance",
     "windowsFixNote": "ADR 0575 skips Process.run(flutter) reopen on non-Linux (Win32 invalid app)",
-    "depth2Promoted": 41
+    "depth2Promoted": 41,
+    "depth3Promoted": 40,
+    "planTapRemainingHonest": [
+      "p6-reframe-title",
+      "p6-filtergraph-title",
+      "p9-scene-cut-title",
+      "p9-caption-translate-title",
+      "p9-ai-pipeline-title",
+      "p10-delivery-matrix-title",
+      "p20-health-title",
+      "p21-review-title"
+    ],
+    "notPromotedSingleButton": [
+      "p6-reframe-title",
+      "p6-filtergraph-title",
+      "p9-scene-cut-title",
+      "p9-caption-translate-title",
+      "p9-ai-pipeline-title",
+      "p10-delivery-matrix-title",
+      "p20-health-title",
+      "p21-review-title"
+    ]
   }
 }
