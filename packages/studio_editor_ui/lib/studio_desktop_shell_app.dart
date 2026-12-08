@@ -6,7 +6,6 @@ import 'package:studio_interchange/studio_interchange.dart' as exchange;
 
 import 'professional_workbench_controller.dart';
 import 'professional_keymaps.dart';
-import 'professional_workbench_panels.dart';
 import 'media_bin_panel.dart';
 
 import 'package:studio_media_cache/studio_media_cache.dart';
@@ -353,7 +352,8 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
     );
     if (action != null) {
       if (action == 'openRenderQueue') {
-        showProfessionalQueue(context, session.professional);
+        session.openExportRail(includeDeliveryHost: true);
+        setState(() {});
         return KeyEventResult.handled;
       }
       final shortcut = professionalShortcut(action);
@@ -412,15 +412,20 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
           final toolbar = MediaProxyToolbar(
             session: session,
             onOpen: () {
+              // 页内聚焦左栏素材箱；无草稿时先到草稿箱，不静默新建、不开弹窗。
               if (drafts.openDraft == null) {
-                handleHubAction(StudioFeatureEntry.newVideoProject);
+                drafts.setSection(CreationHubSection.drafts);
+                setState(() {
+                  route = StudioDesktopRoute.hub;
+                  hubEntry = StudioFeatureEntry.drafts;
+                });
+                return;
               }
-              showDialog<void>(
-                context: context,
-                builder: (context) => Dialog(
-                  child: SizedBox(width: 600, height: 500, child: bin()),
-                ),
-              );
+              if (route != StudioDesktopRoute.workbench) {
+                openWorkbench(drafts.openDraft!);
+              }
+              session.focusMediaBin();
+              setState(() {});
             },
           );
           final compact = profile.showBottomNavigation;
@@ -436,12 +441,16 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
                 prefabLoader: prefabLoader,
                 prefabRegistry: prefabRegistry,
                 onOpenHandoff: () {
-                  session.openDrawer(StudioFeatureEntry.collabConflict);
                   if (drafts.openDraft == null) {
-                    handleHubAction(StudioFeatureEntry.newVideoProject);
-                  } else {
-                    setState(() => route = StudioDesktopRoute.workbench);
+                    drafts.setSection(CreationHubSection.drafts);
+                    setState(() {
+                      route = StudioDesktopRoute.hub;
+                      hubEntry = StudioFeatureEntry.drafts;
+                    });
+                    return;
                   }
+                  session.openDrawer(StudioFeatureEntry.collabConflict);
+                  setState(() => route = StudioDesktopRoute.workbench);
                 },
               );
           final Widget body;

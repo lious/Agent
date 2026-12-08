@@ -417,9 +417,21 @@ class CreationHubScreen extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           if (visible.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 24),
-              child: Text('没有匹配的草稿'),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 24),
+              child: Column(
+                key: const Key('creation-hub-drafts-empty'),
+                children: [
+                  const Text('草稿箱是空的'),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    key: const Key('creation-hub-empty-new-video'),
+                    onPressed: () =>
+                        onHubAction(StudioFeatureEntry.newVideoProject),
+                    child: const Text('新建视频工程'),
+                  ),
+                ],
+              ),
             )
           else
             for (final draft in visible) _draftCard(context, draft),
