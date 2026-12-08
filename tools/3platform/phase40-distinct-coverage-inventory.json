@@ -1,10 +1,10 @@
 {
   "schema": "studio.phase40.distinctCoverage.v5",
   "timezone": "Asia/Shanghai",
-  "recordedAt": "2026-12-08T15:37:09+08:00",
-  "adr": "0622",
-  "priorAdr": "0621",
-  "baselineTip": "6247b350",
+  "recordedAt": "2026-12-08T15:49:22+08:00",
+  "adr": "0623",
+  "priorAdr": "0622",
+  "baselineTip": "88eaa6f3",
   "ownerBars": [
     "t421u",
     "t422u",
@@ -268,9 +268,9 @@
       "coveredInteractiveUiFullChain": 37,
       "interactiveUiDesignedCatalog": 488,
       "interactiveUiGapToDesign": 9512,
-      "catalogDesignedFullChain": 484,
-      "catalogExecutedFullChain": 61,
-      "catalogGapToDesignFloor": 9516
+      "catalogDesignedFullChain": 363,
+      "catalogExecutedFullChain": 49,
+      "catalogGapToDesignFloor": 9637
     },
     "web": {
       "designedDistinctApprox": 11628,
@@ -283,9 +283,9 @@
       "interactiveUiDesignedCatalog": 231,
       "interactiveUiGapToDesign": 9769,
       "interactiveUiGapToFloor": 9989,
-      "catalogDesignedFullChain": 227,
+      "catalogDesignedFullChain": 216,
       "catalogExecutedFullChain": 0,
-      "catalogGapToDesignFloor": 9773
+      "catalogGapToDesignFloor": 9784
     },
     "android": {
       "designedDistinctApprox": 11628,
@@ -328,9 +328,9 @@
       "interactiveUiDesignedCatalog": 485,
       "interactiveUiGapToDesign": 9515,
       "interactiveUiGapToFloor": 10000,
-      "catalogDesignedFullChain": 481,
+      "catalogDesignedFullChain": 357,
       "catalogExecutedFullChain": 0,
-      "catalogGapToDesignFloor": 9519
+      "catalogGapToDesignFloor": 9643
     },
     "macos": {
       "designedDistinctApprox": 0,
@@ -343,9 +343,9 @@
       "interactiveUiDesignedCatalog": 485,
       "interactiveUiGapToDesign": 9515,
       "interactiveUiGapToFloor": 10000,
-      "catalogDesignedFullChain": 481,
+      "catalogDesignedFullChain": 357,
       "catalogExecutedFullChain": 0,
-      "catalogGapToDesignFloor": 9519
+      "catalogGapToDesignFloor": 9643
     }
   },
   "honestyNotes": [
@@ -176931,5 +176931,91 @@
       "settings.compliance.selectRegion.us"
     ],
     "didNotAddTemplateVolume": true
+  },
+  "slice0623": {
+    "mode": "design_only",
+    "executionResumed": false,
+    "designedUnique": 364,
+    "designedPerPlatform": {
+      "ios": 95,
+      "android": 95,
+      "windows": 357,
+      "linux": 363,
+      "macos": 357,
+      "web": 216
+    },
+    "gapToDesignPerPlatform": {
+      "ios": 9905,
+      "android": 9905,
+      "windows": 9643,
+      "linux": 9637,
+      "macos": 9643,
+      "web": 9784
+    },
+    "executedFullChainPerPlatform": {
+      "ios": 0,
+      "android": 0,
+      "windows": 0,
+      "linux": 49,
+      "macos": 0,
+      "web": 0
+    },
+    "demoteCounts": {
+      "editingBay_drawer_dupe": 6,
+      "editingBay_settings_dupe": 6,
+      "settings_close_param": 5,
+      "drawer_switch_matrix": 24,
+      "model_pack_id": 96,
+      "pro_tab_mismatch": 3,
+      "media_select_entry": 3,
+      "pro_preset_strength": 37
+    },
+    "additionsCount": 60,
+    "densityBarMet": false,
+    "formalGatesMarked": false,
+    "designCompleteForCurrentSurfaces": true,
+    "missingProductSurfaces": [
+      "Per-clip mixer channel strips and keymap rebind UI as stable Keys",
+      "Store/IAP live purchase sheets beyond simulated subscription SKUs",
+      "True device XD-010 multi-device collab ledger flows",
+      "I-010 / I-023 / V-* qualification surfaces claimed as product gates",
+      "Additional official delivery interchange presets beyond current pro-queue",
+      "Native iOS/Android navigation chrome beyond mobileCompact tabs",
+      "Windows/macOS exclusive menu-bar / share-sheet actions not yet Keyed",
+      "Web OPFS/blob encode download matrix beyond current stubs",
+      "Full prefab library per-asset apply flows (339 assets) — intentionally not expanded as param megas",
+      "Per-pack model transfer clones (16 packs) — intentionally collapsed to one representative pack"
+    ],
+    "featureAreaCoverage": {
+      "creation_hub": 21,
+      "timeline_transport": 17,
+      "media_bin": 16,
+      "workbench_drawer": 19,
+      "settings_capability": 42,
+      "collab_edit": 4,
+      "model_packs": 15,
+      "ai_execution": 18,
+      "professional_inspector": 87,
+      "captions": 10,
+      "export_render": 5,
+      "shell_chrome": 59,
+      "audio_loudness": 4,
+      "hdr_color": 3,
+      "preview_3d": 2,
+      "qa_erase": 5,
+      "platform_compact": 6,
+      "p6_tools": 3,
+      "p7_runtime": 1,
+      "p8_ai": 3,
+      "p9_pipeline": 3,
+      "p10_delivery": 4,
+      "p11_qa_color": 3,
+      "p12_audio_comp": 3,
+      "p13_fx_mask": 3,
+      "p14_grade_review": 3,
+      "p15_look_sub": 3,
+      "p16_beat_brand": 2
+    },
+    "didNotRunFlutterTests": true
   }
 }
