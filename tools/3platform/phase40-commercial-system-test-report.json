@@ -105,7 +105,7 @@
     "distinctCoverage0598": "+55 new distinct (41 EXC doc + 8 media_cache + 6 shell keys); EXC covered≈268/540; formal false"
   },
   "ciNote": "CI URLs filled after push",
-  "note": "ADR 0598 fills uncovered EXC/UIKEY paths. Linux≈2772/5000. Bar not met. | ADR 0609: Linux v4 covered≈13753 (+2729 1:1); densityBarMet distinct-floor only; formal gates unmarked. | ADR 0610 v5: revoked 0609; purged 2729 tautologies; covered≈8437; densityBarMet false; formal unmarked. | ADR 0611 t424u interactive UI +50; coveredInteractiveUi≈157; densityBarMet false.",
+  "note": "ADR 0598 fills uncovered EXC/UIKEY paths. Linux≈2772/5000. Bar not met. | ADR 0609: Linux v4 covered≈13753 (+2729 1:1); densityBarMet distinct-floor only; formal gates unmarked. | ADR 0610 v5: revoked 0609; purged 2729 tautologies; covered≈8437; densityBarMet false; formal unmarked. | ADR 0611 t424u interactive UI +50; coveredInteractiveUi≈157; densityBarMet false. | ADR 0613: +473 interactive UI; coveredInteractiveUi≈985; densityBarMet false; formal unmarked.",
   "adr": "0611",
   "distinctCoverageV2": {
     "adr": "0599",
