@@ -75,6 +75,67 @@ Future<void> catalogScrubRuler(WidgetTester t, {double fraction = 0.25}) async {
   await t.pumpAndSettle();
 }
 
+
+
+/// Hub-route pump matching creation_hub_and_workbench_test (no forced unavailable ports).
+Future<void> catalogPumpHub(
+  WidgetTester tester, {
+  required CreationDraftsController drafts,
+  DesktopWorkbenchSession? session,
+  Size size = const Size(1400, 900),
+  StudioPlatformUxKind kind = StudioPlatformUxKind.linuxDesktop,
+  DesktopInteractionPlatform? interaction,
+}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  await tester.binding.setSurfaceSize(size);
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  addTearDown(() => tester.binding.setSurfaceSize(null));
+  final s = session ?? catalogSeedSession();
+  await tester.pumpWidget(
+    StudioDesktopShellApp(
+      kindOverride: kind,
+      interactionOverride: interaction ??
+          (kind == StudioPlatformUxKind.webDesktop
+              ? DesktopInteractionPlatform.webMacOS
+              : DesktopInteractionPlatform.linux),
+      session: s,
+      drafts: drafts,
+      initialWidth: size.width,
+      initialRoute: StudioDesktopRoute.hub,
+    ),
+  );
+  await tester.pump();
+}
+
+Future<void> catalogOpenDraftMenu(WidgetTester t, String draftId) async {
+  // Hub draft cards need a search rebuild before the trailing menu IconButton
+  // reliably receives taps (see creation_hub_and_workbench_test).
+  final search = find.byKey(const Key('creation-hub-search'));
+  if (search.evaluate().isNotEmpty) {
+    await t.enterText(search, '·');
+    await t.pump();
+    await t.enterText(search, '');
+    await t.pump();
+  }
+  final menu = find.byKey(Key('creation-hub-draft-menu-$draftId'));
+  await t.ensureVisible(menu);
+  await t.pump();
+  await t.tap(menu);
+  await t.pumpAndSettle();
+  expect(find.text('打开'), findsOneWidget);
+  expect(find.byKey(const Key('draft-menu-open')), findsOneWidget);
+}
+
+Future<void> catalogPickDraftMenuAction(WidgetTester t, String actionKey) async {
+  final f = find.byKey(Key(actionKey));
+  expect(f, findsOneWidget);
+  await t.ensureVisible(f);
+  await t.tap(f);
+  await t.pumpAndSettle();
+}
+
 DesktopWorkbenchSession catalogSeedSession({
   String assetId = 'p40-catalog-0619',
   int durationUs = 2000000,
@@ -136,3 +197,39 @@ const catalogSettingsPanelKeys = <String, String>{
   'localeA11y': 'locale-accessibility-panel',
   'releaseCompliance': 'release-compliance-panel',
 };
+
+/// ADR 0621 — Web desktop kindOverride pump (same scenarioIds; web chrome asserts).
+/// Runs under default `flutter test` (VM) with StudioPlatformUxKind.webDesktop.
+/// Does not require Chrome; `--platform chrome` is optional when available.
+Future<void> catalogPumpWebWorkbench(
+  WidgetTester tester,
+  DesktopWorkbenchSession s, {
+  Size size = const Size(1600, 1200),
+  CreationDraftsController? drafts,
+  StudioDesktopRoute route = StudioDesktopRoute.workbench,
+}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  await tester.binding.setSurfaceSize(size);
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  addTearDown(() => tester.binding.setSurfaceSize(null));
+  await tester.pumpWidget(
+    StudioDesktopShellApp(
+      kindOverride: StudioPlatformUxKind.webDesktop,
+      session: s,
+      drafts: drafts,
+      initialWidth: size.width,
+      initialRoute: route,
+      interactionOverride: DesktopInteractionPlatform.webMacOS,
+      renderExecutor: const UnavailableRenderExecutor(),
+      asrTranscriber: const UnavailableLocalAsrTranscriber(),
+      visionTracker: const motion.UnavailableLocalVisionTracker(),
+      portraitMatter: const motion.UnavailableLocalPortraitMatter(),
+      voiceEnhancer: const audio.UnavailableLocalVoiceEnhancer(),
+      proxyTranscoder: const UnavailableProxyTranscoder(),
+      preRenderExecutor: const UnavailablePreRenderExecutor(),
+    ),
+  );
+  await tester.pumpAndSettle();
+}

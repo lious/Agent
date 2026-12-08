@@ -1,10 +1,10 @@
 {
   "schema": "studio.phase40.distinctCoverage.v5",
   "timezone": "Asia/Shanghai",
-  "recordedAt": "2026-12-08T15:21:51+08:00",
-  "adr": "0620",
-  "priorAdr": "0617",
-  "baselineTip": "efafc217",
+  "recordedAt": "2026-12-08T15:30:05+08:00",
+  "adr": "0621",
+  "priorAdr": "0620",
+  "baselineTip": "dab962bd",
   "ownerBars": [
     "t421u",
     "t422u",
@@ -253,8 +253,8 @@
       "gapToFloor": 0,
       "densityBarMet": false,
       "densityBarNote": "ADR0620 honesty purge; coveredInteractiveUi=executed full-chain only; designed counts exclude demoted key_scrape/escape/display-only/index clones",
-      "coveredInteractiveUi": 23,
-      "interactiveUiGapToFloor": 9977,
+      "coveredInteractiveUi": 37,
+      "interactiveUiGapToFloor": 9963,
       "coveredClassification": {
         "ui_package_noninteractive_or_mixed": 634,
         "interactive_ui": 0,
@@ -265,21 +265,21 @@
         "interactive_ui_shallow_legacy_demoted": 3125,
         "interactive_ui_full_chain": 0
       },
-      "coveredInteractiveUiFullChain": 23,
-      "interactiveUiDesignedCatalog": 868,
-      "interactiveUiGapToDesign": 9132
+      "coveredInteractiveUiFullChain": 37,
+      "interactiveUiDesignedCatalog": 488,
+      "interactiveUiGapToDesign": 9512
     },
     "web": {
       "designedDistinctApprox": 11628,
       "coveredDistinctApprox": 0,
       "gapToFloor": 10000,
       "densityBarMet": false,
-      "coveredInteractiveUi": 0,
+      "coveredInteractiveUi": 11,
       "densityBarNote": "ADR0620 honesty purge; coveredInteractiveUi=executed full-chain only; designed counts exclude demoted key_scrape/escape/display-only/index clones",
-      "coveredInteractiveUiFullChain": 0,
-      "interactiveUiDesignedCatalog": 607,
-      "interactiveUiGapToDesign": 9393,
-      "interactiveUiGapToFloor": 10000
+      "coveredInteractiveUiFullChain": 11,
+      "interactiveUiDesignedCatalog": 231,
+      "interactiveUiGapToDesign": 9769,
+      "interactiveUiGapToFloor": 9989
     },
     "android": {
       "designedDistinctApprox": 11628,
@@ -289,8 +289,8 @@
       "coveredInteractiveUi": 0,
       "densityBarNote": "ADR0620 honesty purge; coveredInteractiveUi=executed full-chain only; designed counts exclude demoted key_scrape/escape/display-only/index clones",
       "coveredInteractiveUiFullChain": 0,
-      "interactiveUiDesignedCatalog": 130,
-      "interactiveUiGapToDesign": 9870,
+      "interactiveUiDesignedCatalog": 95,
+      "interactiveUiGapToDesign": 9905,
       "interactiveUiGapToFloor": 10000
     },
     "ios": {
@@ -301,8 +301,8 @@
       "densityBarNote": "ADR0620 honesty purge; coveredInteractiveUi=executed full-chain only; designed counts exclude demoted key_scrape/escape/display-only/index clones",
       "coveredInteractiveUi": 0,
       "coveredInteractiveUiFullChain": 0,
-      "interactiveUiDesignedCatalog": 130,
-      "interactiveUiGapToDesign": 9870,
+      "interactiveUiDesignedCatalog": 95,
+      "interactiveUiGapToDesign": 9905,
       "interactiveUiGapToFloor": 10000
     },
     "windows": {
@@ -313,8 +313,8 @@
       "densityBarNote": "ADR0620 honesty purge; coveredInteractiveUi=executed full-chain only; designed counts exclude demoted key_scrape/escape/display-only/index clones",
       "coveredInteractiveUi": 0,
       "coveredInteractiveUiFullChain": 0,
-      "interactiveUiDesignedCatalog": 865,
-      "interactiveUiGapToDesign": 9135,
+      "interactiveUiDesignedCatalog": 485,
+      "interactiveUiGapToDesign": 9515,
       "interactiveUiGapToFloor": 10000
     },
     "macos": {
@@ -325,8 +325,8 @@
       "densityBarNote": "ADR0620 honesty purge; coveredInteractiveUi=executed full-chain only; designed counts exclude demoted key_scrape/escape/display-only/index clones",
       "coveredInteractiveUi": 0,
       "coveredInteractiveUiFullChain": 0,
-      "interactiveUiDesignedCatalog": 865,
-      "interactiveUiGapToDesign": 9135,
+      "interactiveUiDesignedCatalog": 485,
+      "interactiveUiGapToDesign": 9515,
       "interactiveUiGapToFloor": 10000
     }
   },
@@ -347,7 +347,8 @@
     "ADR 0616 t424u+t425u: +553 executed interactive testWidgets (one-file-at-a-time; 553/553 pass); coveredInteractiveUi≈2672 (gap≈7328); catalog covered≈11002; densityBarMet false; formal unmarked.",
     "0617: +560 executed interactive UI; coveredInteractiveUi=3232; densityBarMet=false",
     "ADR 0619 t429u+t430u: catalog v1.1 shared+platforms.*; unique designed=1687; designedPerPlatform={'ios': 179, 'android': 179, 'windows': 1684, 'linux': 1687, 'macos': 1684, 'web': 693}; linux pilot full-chain 23/23; other platforms executed=0; densityBarMet false.",
-    "ADR0620: catalog honesty purge; designed 1687→868 fullChainDesigned; demoted 819"
+    "ADR0620: catalog honesty purge; designed 1687→868 fullChainDesigned; demoted 819",
+    "ADR 0621: distinctness audit designed 868→488 (param_asset_clone 356, vague_assert 24); executed full-chain linux=37 web=11 others=0; densityBarMet=false; no Android emulator reinstall."
   ],
   "behaviors": [
     {
@@ -176809,5 +176810,48 @@
       "web": 0
     },
     "linuxPilotReconfirmed": true
+  },
+  "slice0621": {
+    "counting": "v5+fullChain+t430u+ADR0621distinctness",
+    "ownerSteer": "t421u distinctness audit + t426u full-chain implement modest batch",
+    "densityBarMet": false,
+    "formalGatesMarked": false,
+    "catalogPath": "tools/3platform/phase40-interactive-scenario-catalog.json",
+    "beforeDesignedUnique": 868,
+    "afterDesignedUnique": 488,
+    "demotedThisAdr": 380,
+    "demotedBreakdown": {
+      "param_asset_clone": 356,
+      "vague_assert": 24
+    },
+    "designedPerPlatform": {
+      "ios": 95,
+      "android": 95,
+      "windows": 485,
+      "linux": 488,
+      "macos": 485,
+      "web": 231
+    },
+    "gapToDesignPerPlatform": {
+      "ios": 9905,
+      "android": 9905,
+      "windows": 9515,
+      "linux": 9512,
+      "macos": 9515,
+      "web": 9769
+    },
+    "executedFullChainPerPlatform": {
+      "ios": 0,
+      "android": 0,
+      "windows": 0,
+      "linux": 37,
+      "macos": 0,
+      "web": 11
+    },
+    "linuxNewFullChain": 14,
+    "webNewFullChain": 11,
+    "linuxTotalExecutedFullChain": 37,
+    "webTotalExecutedFullChain": 11,
+    "didNotAddTemplateVolume": true
   }
 }

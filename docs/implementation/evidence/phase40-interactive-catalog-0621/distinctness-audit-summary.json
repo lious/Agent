@@ -1,0 +1,434 @@
+{
+  "adr": "0621",
+  "recordedAt": "2026-12-08T15:30:05+08:00",
+  "beforeDesignedUnique": 868,
+  "afterDesignedUnique": 488,
+  "beforeDesignedPerPlatform": {
+    "ios": 130,
+    "android": 130,
+    "windows": 865,
+    "linux": 868,
+    "macos": 865,
+    "web": 607
+  },
+  "afterDesignedPerPlatform": {
+    "ios": 95,
+    "android": 95,
+    "windows": 485,
+    "linux": 488,
+    "macos": 485,
+    "web": 231
+  },
+  "demotedThisAdr": 380,
+  "demotedBreakdown": {
+    "param_asset_clone": 356,
+    "vague_assert": 24
+  },
+  "rewrittenVagueToConcrete": [
+    "timeline.frameStep.forward",
+    "timeline.frameStep.back",
+    "timeline.play.toggle",
+    "pro.tab.select.字幕",
+    "pro.tab.select.音频",
+    "pro.tab.select.调色",
+    "pro.tab.select.品牌",
+    "pro.tab.select.运动",
+    "caption.export.format.srt",
+    "caption.export.format.vtt",
+    "caption.export.format.ass",
+    "drawer.hdrColor.interact",
+    "drawer.qaErase.interact",
+    "timeline.clipboard.copy",
+    "timeline.clipboard.cut",
+    "timeline.clipboard.group",
+    "timeline.clipboard.paste",
+    "timeline.clipboard.paste-at",
+    "timeline.clipboard.ungroup",
+    "hub.chrome.confirm-delete",
+    "hub.chrome.image-edit",
+    "hub.chrome.rename-confirm",
+    "hub.chrome.scenes-toggle",
+    "timeline.chrome.pause-timeline",
+    "timeline.chrome.play-timeline",
+    "timeline.chrome.stop-timeline",
+    "hub.tool.open.audio",
+    "hub.tool.open.erase",
+    "hub.tool.open.hdr",
+    "hub.tool.open.templates",
+    "hub.chrome.startBlank",
+    "hub.tool.open.captions",
+    "prefab.chrome.categoryAll"
+  ],
+  "vagueDemoted": [
+    "export.queueEnqueue.preview",
+    "settings.compliance.crash-opt-in",
+    "settings.compliance.preflight-result",
+    "settings.compliance.preview-redaction",
+    "settings.compliance.redaction-preview",
+    "settings.compliance.region-policy",
+    "settings.compliance.request-export",
+    "settings.compliance.run-preflight",
+    "timeline.chrome.playback-perf-hud-budget",
+    "timeline.chrome.playback-perf-hud-fps",
+    "timeline.chrome.playback-perf-hud-prefetch",
+    "timeline.chrome.playback-perf-hud-prerender",
+    "timeline.chrome.playback-perf-hud-quality",
+    "timeline.chrome.playback-perf-hud-scheduler",
+    "timeline.chrome.playback-perf-hud-source",
+    "timeline.chrome.playback-perf-hud-strip",
+    "timeline.chrome.workbench-export",
+    "timeline.chrome.workbench-open-captions",
+    "timeline.chrome.workbench-open-filters",
+    "timeline.chrome.workbench-open-loudness",
+    "timeline.chrome.workbench-playhead",
+    "caption.export.proFormat.srt",
+    "caption.export.proFormat.vtt",
+    "caption.export.proFormat.ass"
+  ],
+  "demotedSample": [
+    [
+      "prefab.card.select.lut.warm-cinema",
+      "param_asset_clone"
+    ],
+    [
+      "prefab.card.select.lut.mono-classic",
+      "param_asset_clone"
+    ],
+    [
+      "prefab.card.select.lut.mono-high-key",
+      "param_asset_clone"
+    ],
+    [
+      "prefab.card.select.lut.soft-japanese",
+      "param_asset_clone"
+    ],
+    [
+      "prefab.card.select.lut.portrait-clear",
+      "param_asset_clone"
+    ],
+    [
+      "prefab.card.select.lut.cool-documentary",
+      "param_asset_clone"
+    ],
+    [
+      "prefab.card.select.lut.cyber-night-neon",
+      "param_asset_clone"
+    ],
+    [
+      "prefab.card.select.lut.landscape-verdant",
+      "param_asset_clone"
+    ],
+    [
+      "prefab.card.select.lut.mono-ink-contrast",
+      "param_asset_clone"
+    ],
+    [
+      "prefab.card.select.lut.teal-amber-cinema",
+      "param_asset_clone"
+    ],
+    [
+      "prefab.card.select.lut.cyber-night-sodium",
+      "param_asset_clone"
+    ],
+    [
+      "prefab.card.select.lut.cyber-night-violet",
+      "param_asset_clone"
+    ],
+    [
+      "prefab.card.select.lut.film-high-contrast",
+      "param_asset_clone"
+    ],
+    [
+      "prefab.card.select.lut.portrait-soft-glow",
+      "param_asset_clone"
+    ],
+    [
+      "prefab.card.select.lut.vintage-print-fade",
+      "param_asset_clone"
+    ],
+    [
+      "prefab.card.select.lut.vintage-sepia-tone",
+      "param_asset_clone"
+    ],
+    [
+      "prefab.card.select.lut.portrait-studio-key",
+      "param_asset_clone"
+    ],
+    [
+      "prefab.card.select.lut.soft-pastel-morning",
+      "param_asset_clone"
+    ],
+    [
+      "prefab.card.select.lut.bleach-bypass-cinema",
+      "param_asset_clone"
+    ],
+    [
+      "prefab.card.select.lut.landscape-golden-hour",
+      "param_asset_clone"
+    ],
+    [
+      "prefab.card.select.lut.vintage-cross-process",
+      "param_asset_clone"
+    ],
+    [
+      "prefab.card.select.lut.shadow-lift-calibration",
+      "param_asset_clone"
+    ],
+    [
+      "prefab.card.select.lut.highlight-roll-calibration",
+      "param_asset_clone"
+    ],
+    [
+      "prefab.apply.lut.warm-cinema",
+      "param_asset_clone"
+    ],
+    [
+      "prefab.apply.lut.mono-classic",
+      "param_asset_clone"
+    ],
+    [
+      "prefab.apply.lut.mono-high-key",
+      "param_asset_clone"
+    ],
+    [
+      "prefab.apply.lut.soft-japanese",
+      "param_asset_clone"
+    ],
+    [
+      "prefab.apply.lut.portrait-clear",
+      "param_asset_clone"
+    ],
+    [
+      "prefab.apply.lut.cool-documentary",
+      "param_asset_clone"
+    ],
+    [
+      "prefab.apply.lut.cyber-night-neon",
+      "param_asset_clone"
+    ],
+    [
+      "prefab.apply.lut.landscape-verdant",
+      "param_asset_clone"
+    ],
+    [
+      "prefab.apply.lut.mono-ink-contrast",
+      "param_asset_clone"
+    ],
+    [
+      "prefab.apply.lut.teal-amber-cinema",
+      "param_asset_clone"
+    ],
+    [
+      "prefab.apply.lut.cyber-night-sodium",
+      "param_asset_clone"
+    ],
+    [
+      "prefab.apply.lut.cyber-night-violet",
+      "param_asset_clone"
+    ],
+    [
+      "prefab.apply.lut.film-high-contrast",
+      "param_asset_clone"
+    ],
+    [
+      "prefab.apply.lut.portrait-soft-glow",
+      "param_asset_clone"
+    ],
+    [
+      "prefab.apply.lut.vintage-print-fade",
+      "param_asset_clone"
+    ],
+    [
+      "prefab.apply.lut.vintage-sepia-tone",
+      "param_asset_clone"
+    ],
+    [
+      "prefab.apply.lut.portrait-studio-key",
+      "param_asset_clone"
+    ]
+  ],
+  "keepersSample": [
+    [
+      "prefab.card.select.lut.neutral-calibration",
+      "One scenario per prefab card.select × asset-kind lut (per-asset id is parameter-only; outcome contract identical)."
+    ],
+    [
+      "prefab.apply.lut.neutral-calibration",
+      "One scenario per prefab apply × asset-kind lut (per-asset id is parameter-only; outcome contract identical)."
+    ],
+    [
+      "prefab.card.select.transition.dissolve.beat",
+      "One scenario per prefab card.select × asset-kind transition (per-asset id is parameter-only; outcome contract identical)."
+    ],
+    [
+      "prefab.apply.transition.dissolve.beat",
+      "One scenario per prefab apply × asset-kind transition (per-asset id is parameter-only; outcome contract identical)."
+    ],
+    [
+      "prefab.card.select.sticker.clapboard",
+      "One scenario per prefab card.select × asset-kind sticker (per-asset id is parameter-only; outcome contract identical)."
+    ],
+    [
+      "prefab.apply.sticker.clapboard",
+      "One scenario per prefab apply × asset-kind sticker (per-asset id is parameter-only; outcome contract identical)."
+    ],
+    [
+      "prefab.card.select.caption.style.info-chip",
+      "One scenario per prefab card.select × asset-kind caption.style (per-asset id is parameter-only; outcome contract identical)."
+    ],
+    [
+      "prefab.apply.caption.style.info-chip",
+      "One scenario per prefab apply × asset-kind caption.style (per-asset id is parameter-only; outcome contract identical)."
+    ],
+    [
+      "prefab.card.select.look.example-traveler",
+      "One scenario per prefab card.select × asset-kind look (per-asset id is parameter-only; outcome contract identical)."
+    ],
+    [
+      "prefab.apply.look.example-traveler",
+      "One scenario per prefab apply × asset-kind look (per-asset id is parameter-only; outcome contract identical)."
+    ],
+    [
+      "prefab.card.select.play-scene.sci-fi-lab",
+      "One scenario per prefab card.select × asset-kind play-scene (per-asset id is parameter-only; outcome contract identical)."
+    ],
+    [
+      "prefab.apply.play-scene.sci-fi-lab",
+      "One scenario per prefab apply × asset-kind play-scene (per-asset id is parameter-only; outcome contract identical)."
+    ],
+    [
+      "prefab.card.select.play-prop.map-pin",
+      "One scenario per prefab card.select × asset-kind play-prop (per-asset id is parameter-only; outcome contract identical)."
+    ],
+    [
+      "prefab.apply.play-prop.map-pin",
+      "One scenario per prefab apply × asset-kind play-prop (per-asset id is parameter-only; outcome contract identical)."
+    ],
+    [
+      "prefab.look.selectChip.example-traveler",
+      "One scenario per prefab.look.selectChip action (character/role/expression/outfit id is parameter-only)."
+    ],
+    [
+      "prefab.look.role.example-traveler.left",
+      "One scenario per prefab.look.role action (character/role/expression/outfit id is parameter-only)."
+    ],
+    [
+      "prefab.look.expression.example-traveler.smile",
+      "One scenario per prefab.look.expression action (character/role/expression/outfit id is parameter-only)."
+    ],
+    [
+      "prefab.look.outfit.example-traveler.dusk",
+      "One scenario per prefab.look.outfit action (character/role/expression/outfit id is parameter-only)."
+    ],
+    [
+      "prefab.subcategory.filter.marker",
+      "One scenario for prefab.subcategory.filter toggle (subcategory id is parameter-only)."
+    ],
+    [
+      "hub.openDraft.draft-demo-1",
+      "One scenario per hub.openDraft (draft id draft-demo-1/2/0618-* is parameter-only)."
+    ],
+    [
+      "hub.duplicateDraft.draft-demo-1",
+      "One scenario per hub.duplicateDraft (draft id draft-demo-1/2/0618-* is parameter-only)."
+    ],
+    [
+      "hub.renameDraft.draft-demo-1",
+      "One scenario per hub.renameDraft (draft id draft-demo-1/2/0618-* is parameter-only)."
+    ],
+    [
+      "hub.searchDraft.draft-demo-1",
+      "One scenario per hub.searchDraft (draft id draft-demo-1/2/0618-* is parameter-only)."
+    ],
+    [
+      "hub.deleteDraftConfirm.draft-demo-1",
+      "One scenario per hub.deleteDraftConfirm (draft id draft-demo-1/2/0618-* is parameter-only)."
+    ]
+  ],
+  "executedFullChainPerPlatform": {
+    "ios": 0,
+    "android": 0,
+    "windows": 0,
+    "linux": 37,
+    "macos": 0,
+    "web": 11
+  },
+  "executedLinuxIds": [
+    "drawer.open.aiExecution",
+    "drawer.open.audioLoudness",
+    "drawer.open.collabConflict",
+    "drawer.open.hdrColor",
+    "drawer.open.preview3d",
+    "drawer.open.qaErase",
+    "hub.chrome.scenes-toggle",
+    "hub.chrome.startBlank",
+    "hub.duplicateDraft.draft-demo-1",
+    "hub.openDraft.draft-demo-1",
+    "hub.searchDraft.draft-demo-1",
+    "hub.tool.open.audio",
+    "hub.tool.open.captions",
+    "hub.tool.open.erase",
+    "hub.tool.open.hdr",
+    "hub.tool.open.templates",
+    "media.insert.incrementsClips",
+    "settings.a11y.selectLocale.ar",
+    "settings.a11y.selectLocale.en",
+    "settings.compliance.selectRegion.us",
+    "settings.open.cloudQuota",
+    "settings.open.hwCodec",
+    "settings.open.localeA11y",
+    "settings.open.modelPacks",
+    "settings.open.releaseCompliance",
+    "settings.open.subscription",
+    "shell.editingBay.open.modelPackManager",
+    "timeline.frameStep.back",
+    "timeline.frameStep.forward",
+    "timeline.markIn.atPlayhead",
+    "timeline.markOut.atPlayhead",
+    "timeline.play.toggle",
+    "timeline.scrubRuler.firstQuarter",
+    "timeline.scrubRuler.mid",
+    "timeline.scrubRuler.nearEnd",
+    "timeline.scrubRuler.nearStart",
+    "timeline.scrubRuler.thirdQuarter"
+  ],
+  "executedWebIds": [
+    "hub.chrome.scenes-toggle",
+    "hub.chrome.startBlank",
+    "hub.duplicateDraft.draft-demo-1",
+    "hub.openDraft.draft-demo-1",
+    "hub.searchDraft.draft-demo-1",
+    "hub.tool.open.audio",
+    "timeline.frameStep.back",
+    "timeline.frameStep.forward",
+    "timeline.markIn.atPlayhead",
+    "timeline.markOut.atPlayhead",
+    "timeline.play.toggle"
+  ],
+  "densityBarMet": false,
+  "restoredAfterAudit": [
+    "hub.tool.open.captions",
+    "prefab.chrome.categoryAll"
+  ],
+  "linuxNew0621": [
+    "hub.chrome.scenes-toggle",
+    "hub.chrome.startBlank",
+    "hub.duplicateDraft.draft-demo-1",
+    "hub.openDraft.draft-demo-1",
+    "hub.searchDraft.draft-demo-1",
+    "hub.tool.open.audio",
+    "hub.tool.open.erase",
+    "hub.tool.open.hdr",
+    "hub.tool.open.templates",
+    "timeline.frameStep.back",
+    "timeline.frameStep.forward",
+    "timeline.markIn.atPlayhead",
+    "timeline.markOut.atPlayhead",
+    "timeline.play.toggle"
+  ],
+  "flutter": {
+    "linux0621": "14/14 All tests passed",
+    "web0621": "11/11 All tests passed",
+    "pilot0619": "23/23 All tests passed"
+  }
+}

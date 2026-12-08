@@ -1,0 +1,16 @@
+00:00 +0: loading /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/commercial/catalog_scenario_0621_linux_test.dart
+00:00 +0: catalog:hub.openDraft.draft-demo-1
+00:02 +1: catalog:hub.duplicateDraft.draft-demo-1
+00:02 +2: catalog:hub.searchDraft.draft-demo-1
+00:03 +3: catalog:hub.chrome.scenes-toggle
+00:03 +4: catalog:hub.chrome.startBlank
+00:04 +5: catalog:hub.tool.open.audio
+00:05 +6: catalog:hub.tool.open.erase
+00:06 +7: catalog:hub.tool.open.hdr
+00:06 +8: catalog:hub.tool.open.templates
+00:07 +9: catalog:timeline.play.toggle
+00:08 +10: catalog:timeline.frameStep.forward
+00:09 +11: catalog:timeline.frameStep.back
+00:10 +12: catalog:timeline.markIn.atPlayhead
+00:11 +13: catalog:timeline.markOut.atPlayhead
+00:12 +14: All tests passed!
