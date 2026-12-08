@@ -8,6 +8,7 @@ import 'package:studio_editor_ui/workbench_session.dart';
 import 'catalog_scenario_linux_harness.dart';
 
 /// ADR 0621 — Linux full-chain implementations for kept catalog scenarioIds.
+/// ADR 0622 — hub tool asserts require both drawerTool and panel (no OR).
 /// Each test name embeds `catalog:<scenarioId>`.
 void main() {
   testWidgets('catalog:hub.openDraft.draft-demo-1', (t) async {
@@ -70,11 +71,8 @@ void main() {
     await catalogPumpHub(t, drafts: drafts, session: s);
     await catalogClick(t, 'creation-hub-tool-audio');
     expect(find.byKey(const Key('desktop-workbench-shell')), findsOneWidget);
-    expect(
-      s.drawerTool == StudioFeatureEntry.audioLoudness ||
-          find.byKey(const Key('audio-loudness-limiter-panel')).evaluate().isNotEmpty,
-      isTrue,
-    );
+    expect(s.drawerTool, StudioFeatureEntry.audioLoudness);
+    expect(find.byKey(const Key('audio-loudness-limiter-panel')), findsWidgets);
   });
 
   testWidgets('catalog:hub.tool.open.erase', (t) async {
@@ -83,11 +81,8 @@ void main() {
     await catalogPumpHub(t, drafts: drafts, session: s);
     await catalogClick(t, 'creation-hub-tool-erase');
     expect(find.byKey(const Key('desktop-workbench-shell')), findsOneWidget);
-    expect(
-      s.drawerTool == StudioFeatureEntry.qaErase ||
-          find.byKey(const Key('qa-erase-workbench-panel')).evaluate().isNotEmpty,
-      isTrue,
-    );
+    expect(s.drawerTool, StudioFeatureEntry.qaErase);
+    expect(find.byKey(const Key('qa-erase-workbench-panel')), findsWidgets);
   });
 
   testWidgets('catalog:hub.tool.open.hdr', (t) async {
@@ -96,11 +91,8 @@ void main() {
     await catalogPumpHub(t, drafts: drafts, session: s);
     await catalogClick(t, 'creation-hub-tool-hdr');
     expect(find.byKey(const Key('desktop-workbench-shell')), findsOneWidget);
-    expect(
-      s.drawerTool == StudioFeatureEntry.hdrColor ||
-          find.byKey(const Key('hdr-color-capability-panel')).evaluate().isNotEmpty,
-      isTrue,
-    );
+    expect(s.drawerTool, StudioFeatureEntry.hdrColor);
+    expect(find.byKey(const Key('hdr-color-capability-panel')), findsWidgets);
   });
 
   testWidgets('catalog:hub.tool.open.templates', (t) async {

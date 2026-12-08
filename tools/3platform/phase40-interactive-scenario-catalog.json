@@ -1,8 +1,8 @@
 {
   "schema": "studio.phase40.interactiveScenarioCatalog.v1.1",
-  "adr": "0621",
+  "adr": "0622",
   "timezone": "Asia/Shanghai",
-  "recordedAt": "2026-12-08T15:30:05+08:00",
+  "recordedAt": "2026-12-08T15:37:09+08:00",
   "ownerBars": [
     "t424u",
     "t425u",
@@ -96,15 +96,15 @@
     }
   },
   "honesty": {
-    "designedScenarioCount": 868,
+    "designedScenarioCount": 484,
     "floorPerPlatform": 10000,
     "gapToDesignPerPlatform": {
-      "ios": 9870,
-      "android": 9870,
-      "windows": 9135,
-      "linux": 9132,
-      "macos": 9135,
-      "web": 9393
+      "ios": 9905,
+      "android": 9905,
+      "windows": 9519,
+      "linux": 9516,
+      "macos": 9519,
+      "web": 9773
     },
     "productSurfaceBasis": {
       "staticEditorUiKeysSampled": 1638,
@@ -180,7 +180,7 @@
       "Add mobile/web-only surfaces once adapters expose them",
       "Do not mint scenarioIds that only vary a free integer without distinct product contract"
     ],
-    "executedFullChainCount": 23,
+    "executedFullChainCount": 61,
     "growthThisAdr": {
       "adr": "0619",
       "newScenarios": 701,
@@ -196,7 +196,7 @@
       ],
       "wave2": 24
     },
-    "hardCeilingNote": "After ADR 0620 honesty purge: unique fullChainDesigned=868 (was claimed 1687). Demoted=819. Per-platform designed={'ios': 130, 'android': 130, 'windows': 865, 'linux': 868, 'macos': 865, 'web': 607}. Cannot hit 10000/platform without new product surfaces — do not mint template/escape-hatch rows.",
+    "hardCeilingNote": "After ADR 0622: unique fullChainDesigned=484 (0621 was 488; demoted 4 scrub fraction clones). Executed linux=61; web runtime executed=0 (11 VM webDesktop simulations labeled, not counted). Cannot hit 10000/platform without new product surfaces.",
     "productGapsToDesignMore": [
       "Additional official Phase panel presets beyond current color/audio catalogs",
       "Per-clip / per-track mixer and keymap bindings exposed as stable Keys",
@@ -205,20 +205,20 @@
       "More creation-hub draft templates / scene packs with menu actions",
       "Cloud job type matrix and subscription add-on SKUs when product adds them"
     ],
-    "designedScenarioCountUnique": 868,
+    "designedScenarioCountUnique": 484,
     "designedPerPlatform": {
-      "ios": 130,
-      "android": 130,
-      "windows": 865,
-      "linux": 868,
-      "macos": 865,
-      "web": 607
+      "ios": 95,
+      "android": 95,
+      "windows": 481,
+      "linux": 484,
+      "macos": 481,
+      "web": 227
     },
     "executedFullChainPerPlatform": {
       "ios": 0,
       "android": 0,
       "windows": 0,
-      "linux": 23,
+      "linux": 61,
       "macos": 0,
       "web": 0
     },
@@ -265,7 +265,7 @@
       ],
       "file": "packages/studio_editor_ui/test/commercial/catalog_scenario_pilot_0619_linux_test.dart"
     },
-    "adr": "0620",
+    "adr": "0622",
     "purge": {
       "beforeUniqueClaimed": 1687,
       "beforeDesignedPerPlatform": {
@@ -319,12 +319,12 @@
       "sharedDesktopShell": "sharedDesktopShell: linux/windows/macos all mount desktop-workbench-shell with showDesktopPointerSplitters + showShortcutBadges (StudioPlatformUxKind.linuxDesktop / macOSDesktop; windows resolves to linuxDesktop profile). Identical asserts OK because product shares this shell."
     },
     "designedFullChainPerPlatform": {
-      "ios": 130,
-      "android": 130,
-      "windows": 865,
-      "linux": 868,
-      "macos": 865,
-      "web": 607
+      "ios": 95,
+      "android": 95,
+      "windows": 481,
+      "linux": 484,
+      "macos": 481,
+      "web": 227
     },
     "demotedCount": 819,
     "demotedBreakdown": {
@@ -521,7 +521,147 @@
         "Android emulator removed / KVM broken — android/ios not executed",
         "No Windows/macOS host on box — adapters bound only",
         "chrome --platform chrome not required; used existing webDesktop kindOverride path"
-      ]
+      ],
+      "supersededBy": "0622",
+      "webExecutedClaimRevoked": "11 were VM webDesktop simulation; not Web runtime"
+    },
+    "recordedAt": "2026-12-08T15:37:09+08:00",
+    "adr0622": {
+      "recordedAt": "2026-12-08T15:37:09+08:00",
+      "baselineTip": "6247b350",
+      "demotedScrubFractionClones": [
+        "timeline.scrubRuler.firstQuarter",
+        "timeline.scrubRuler.nearEnd",
+        "timeline.scrubRuler.nearStart",
+        "timeline.scrubRuler.thirdQuarter"
+      ],
+      "keptScrubScenarioId": "timeline.scrubRuler.mid",
+      "rewrittenWeakAsserts": [
+        "hub.tool.open.audio",
+        "hub.tool.open.captions",
+        "hub.tool.open.erase",
+        "hub.tool.open.hdr",
+        "settings.a11y.selectLocale.ar",
+        "settings.a11y.selectLocale.en",
+        "settings.compliance.selectRegion.us"
+      ],
+      "webRuntimeExecuted": 0,
+      "webChromeWidgetSimulationCount": 11,
+      "webChromeWidgetSimulationIds": [
+        "hub.chrome.scenes-toggle",
+        "hub.chrome.startBlank",
+        "hub.duplicateDraft.draft-demo-1",
+        "hub.openDraft.draft-demo-1",
+        "hub.searchDraft.draft-demo-1",
+        "hub.tool.open.audio",
+        "timeline.frameStep.back",
+        "timeline.frameStep.forward",
+        "timeline.markIn.atPlayhead",
+        "timeline.markOut.atPlayhead",
+        "timeline.play.toggle"
+      ],
+      "webCreditPolicy": "VM StudioPlatformUxKind.webDesktop ≠ Web runtime; require flutter test --platform chrome",
+      "hubToolAssertPolicy": "require both session.drawerTool AND panel Key (no OR)",
+      "designedAfter": 484,
+      "designedPerPlatform": {
+        "ios": 95,
+        "android": 95,
+        "windows": 481,
+        "linux": 484,
+        "macos": 481,
+        "web": 227
+      },
+      "gapToDesignPerPlatform": {
+        "ios": 9905,
+        "android": 9905,
+        "windows": 9519,
+        "linux": 9516,
+        "macos": 9519,
+        "web": 9773
+      },
+      "executedFullChainPerPlatform": {
+        "ios": 0,
+        "android": 0,
+        "windows": 0,
+        "linux": 61,
+        "macos": 0,
+        "web": 0
+      },
+      "executedLinuxIds": [
+        "drawer.open.aiExecution",
+        "drawer.open.audioLoudness",
+        "drawer.open.collabConflict",
+        "drawer.open.hdrColor",
+        "drawer.open.preview3d",
+        "drawer.open.qaErase",
+        "drawer.switch.aiExecution_to_audioLoudness",
+        "drawer.switch.audioLoudness_to_hdrColor",
+        "drawer.switch.collabConflict_to_aiExecution",
+        "drawer.switch.hdrColor_to_preview3d",
+        "drawer.switch.preview3d_to_qaErase",
+        "drawer.switch.qaErase_to_collabConflict",
+        "hub.chrome.newDraft",
+        "hub.chrome.scenes-toggle",
+        "hub.chrome.startBlank",
+        "hub.deleteDraftConfirm.draft-demo-1",
+        "hub.duplicateDraft.draft-demo-1",
+        "hub.openDraft.draft-demo-1",
+        "hub.renameDraft.draft-demo-1",
+        "hub.searchDraft.draft-demo-1",
+        "hub.tool.open.audio",
+        "hub.tool.open.captions",
+        "hub.tool.open.erase",
+        "hub.tool.open.hdr",
+        "hub.tool.open.templates",
+        "media.insert.incrementsClips",
+        "settings.a11y.selectLocale.ar",
+        "settings.a11y.selectLocale.en",
+        "settings.a11y.selectLocale.es",
+        "settings.a11y.selectLocale.ja",
+        "settings.a11y.selectLocale.zh-Hans",
+        "settings.close.after.cloudQuota",
+        "settings.close.after.hwCodec",
+        "settings.close.after.localeA11y",
+        "settings.close.after.modelPacks",
+        "settings.close.after.releaseCompliance",
+        "settings.close.after.subscription",
+        "settings.compliance.selectRegion.cn",
+        "settings.compliance.selectRegion.eu",
+        "settings.compliance.selectRegion.jp",
+        "settings.compliance.selectRegion.uk",
+        "settings.compliance.selectRegion.us",
+        "settings.open.cloudQuota",
+        "settings.open.hwCodec",
+        "settings.open.localeA11y",
+        "settings.open.modelPacks",
+        "settings.open.releaseCompliance",
+        "settings.open.subscription",
+        "shell.editingBay.open.aiExecution",
+        "shell.editingBay.open.audioLoudness",
+        "shell.editingBay.open.collabConflict",
+        "shell.editingBay.open.hdrColor",
+        "shell.editingBay.open.modelPackManager",
+        "shell.editingBay.open.preview3d",
+        "shell.editingBay.open.qaErase",
+        "timeline.frameStep.back",
+        "timeline.frameStep.forward",
+        "timeline.markIn.atPlayhead",
+        "timeline.markOut.atPlayhead",
+        "timeline.play.toggle",
+        "timeline.scrubRuler.mid"
+      ],
+      "linuxPilotAfterRework": 19,
+      "linux0621Rerun": 14,
+      "linux0622New": 28,
+      "linuxTotalExecuted": 61,
+      "flutterCommands": {
+        "pilot": "flutter test test/commercial/catalog_scenario_pilot_0619_linux_test.dart → 19/19",
+        "linux0621": "flutter test test/commercial/catalog_scenario_0621_linux_test.dart → 14/14",
+        "linux0622": "flutter test test/commercial/catalog_scenario_0622_linux_test.dart → 28/28"
+      },
+      "densityBarMet": false,
+      "didNotAddTemplateVolume": true,
+      "didNotReinstallAndroidEmulator": true
     }
   },
   "legacyAudit": {
@@ -814,7 +954,9 @@
           "uiDisplay": "creation-hub-screen visible before; desktop-workbench-shell visible after open; web: creation-hub / draft chrome shows web browser draft banner (showWebBrowserDraftBanner) and IndexedDB draft label — not 本地草稿目录",
           "interactionResponse": "openDraft matches id; workbench title/session bound to draft; web: draft persistence path is IndexedDB (draftStorageLabel=浏览器草稿（IndexedDB）); handoff chrome may show",
           "platformization": "webDesktop",
-          "executedFullChain": true
+          "executedFullChain": false,
+          "webChromeWidgetSimulation": true,
+          "executedCreditRevoked": "ADR0622: VM webDesktop kindOverride is widget simulation, not --platform chrome"
         }
       },
       "appliesTo": [
@@ -884,7 +1026,9 @@
           "uiDisplay": "creation-hub-screen remains; new draft card appears; web: creation-hub / draft chrome shows web browser draft banner (showWebBrowserDraftBanner) and IndexedDB draft label — not 本地草稿目录",
           "interactionResponse": "drafts.length = before+1; new draft title derived from source; web: draft persistence path is IndexedDB (draftStorageLabel=浏览器草稿（IndexedDB）); handoff chrome may show",
           "platformization": "webDesktop",
-          "executedFullChain": true
+          "executedFullChain": false,
+          "webChromeWidgetSimulation": true,
+          "executedCreditRevoked": "ADR0622: VM webDesktop kindOverride is widget simulation, not --platform chrome"
         }
       },
       "appliesTo": [
@@ -939,7 +1083,7 @@
           "interactionResponse": "drafts entry title == renamed-draft-demo-1",
           "platformization": "desktopShellShared",
           "sharedDesktopShellNote": "sharedDesktopShell: linux/windows/macos all mount desktop-workbench-shell with showDesktopPointerSplitters + showShortcutBadges (StudioPlatformUxKind.linuxDesktop / macOSDesktop; windows resolves to linuxDesktop profile). Identical asserts OK because product shares this shell.",
-          "executedFullChain": false
+          "executedFullChain": true
         },
         "macos": {
           "applies": true,
@@ -1024,7 +1168,9 @@
           "uiDisplay": "creation-hub-draft-draft-demo-1 remains visible; unrelated drafts filtered when search matches id/title; web: creation-hub / draft chrome shows web browser draft banner (showWebBrowserDraftBanner) and IndexedDB draft label — not 本地草稿目录",
           "interactionResponse": "Search field value equals needle; results reflect filter; web: draft persistence path is IndexedDB (draftStorageLabel=浏览器草稿（IndexedDB）); handoff chrome may show",
           "platformization": "webDesktop",
-          "executedFullChain": true
+          "executedFullChain": false,
+          "webChromeWidgetSimulation": true,
+          "executedCreditRevoked": "ADR0622: VM webDesktop kindOverride is widget simulation, not --platform chrome"
         }
       },
       "appliesTo": [
@@ -1079,7 +1225,7 @@
           "interactionResponse": "drafts no longer contains id; length decreased",
           "platformization": "desktopShellShared",
           "sharedDesktopShellNote": "sharedDesktopShell: linux/windows/macos all mount desktop-workbench-shell with showDesktopPointerSplitters + showShortcutBadges (StudioPlatformUxKind.linuxDesktop / macOSDesktop; windows resolves to linuxDesktop profile). Identical asserts OK because product shares this shell.",
-          "executedFullChain": false
+          "executedFullChain": true
         },
         "macos": {
           "applies": true,
@@ -3665,10 +3811,10 @@
     {
       "scenarioId": "timeline.scrubRuler.nearStart",
       "featureArea": "timeline_transport",
-      "status": "designed",
-      "fullChainRequired": true,
+      "status": "demoted",
+      "fullChainRequired": false,
       "distinctness": "Scrub region nearStart asserts different playhead band",
-      "notes": "",
+      "notes": "ADR0622: scrub fraction variant of timeline.scrubRuler.mid — parameter-only (t421u); demoted from designed+executed",
       "shared": {
         "data": "Seed DesktopWorkbenchSession with duration>0 and playheadUs known",
         "logic": "Pointer-down/move/up on workbench-ruler at scenario fraction; playheadUs changes from before",
@@ -3678,11 +3824,13 @@
       "platforms": {
         "ios": {
           "applies": false,
-          "executedFullChain": false
+          "executedFullChain": false,
+          "executedCreditRevoked": "ADR0622 scrub fraction param clone"
         },
         "android": {
           "applies": false,
-          "executedFullChain": false
+          "executedFullChain": false,
+          "executedCreditRevoked": "ADR0622 scrub fraction param clone"
         },
         "windows": {
           "applies": true,
@@ -3690,7 +3838,8 @@
           "interactionResponse": "session.playheadUs != before and session.playheadUs > 0",
           "platformization": "desktopShellShared",
           "sharedDesktopShellNote": "sharedDesktopShell: linux/windows/macos all mount desktop-workbench-shell with showDesktopPointerSplitters + showShortcutBadges (StudioPlatformUxKind.linuxDesktop / macOSDesktop; windows resolves to linuxDesktop profile). Identical asserts OK because product shares this shell.",
-          "executedFullChain": false
+          "executedFullChain": false,
+          "executedCreditRevoked": "ADR0622 scrub fraction param clone"
         },
         "linux": {
           "applies": true,
@@ -3698,7 +3847,8 @@
           "interactionResponse": "session.playheadUs != before and session.playheadUs > 0",
           "platformization": "desktopShellShared",
           "sharedDesktopShellNote": "sharedDesktopShell: linux/windows/macos all mount desktop-workbench-shell with showDesktopPointerSplitters + showShortcutBadges (StudioPlatformUxKind.linuxDesktop / macOSDesktop; windows resolves to linuxDesktop profile). Identical asserts OK because product shares this shell.",
-          "executedFullChain": true
+          "executedFullChain": false,
+          "executedCreditRevoked": "ADR0622 scrub fraction param clone"
         },
         "macos": {
           "applies": true,
@@ -3706,14 +3856,16 @@
           "interactionResponse": "session.playheadUs != before and session.playheadUs > 0",
           "platformization": "desktopShellShared+metaModifier",
           "sharedDesktopShellNote": "sharedDesktopShell: linux/windows/macos all mount desktop-workbench-shell with showDesktopPointerSplitters + showShortcutBadges (StudioPlatformUxKind.linuxDesktop / macOSDesktop; windows resolves to linuxDesktop profile). Identical asserts OK because product shares this shell.",
-          "executedFullChain": false
+          "executedFullChain": false,
+          "executedCreditRevoked": "ADR0622 scrub fraction param clone"
         },
         "web": {
           "applies": true,
           "uiDisplay": "workbench-ruler + workbench-timecode reflect new playhead; web: webDesktop: showWebBrowserDraftBanner + showCrossDeviceHandoff; draftStorageLabel=浏览器草稿（IndexedDB）; showLocalDraftDirectory=false; stowNativeOnlyCapabilitiesInSettings=true; pointer splitters still shown on wide web.",
           "interactionResponse": "session.playheadUs != before and session.playheadUs > 0; web encode/download paths use browser chrome when export",
           "platformization": "webDesktop",
-          "executedFullChain": false
+          "executedFullChain": false,
+          "executedCreditRevoked": "ADR0622 scrub fraction param clone"
         }
       },
       "appliesTo": [
@@ -3722,15 +3874,15 @@
         "macos",
         "web"
       ],
-      "classification": "fullChainDesigned"
+      "classification": "demoted_param_scrub_fraction"
     },
     {
       "scenarioId": "timeline.scrubRuler.firstQuarter",
       "featureArea": "timeline_transport",
-      "status": "designed",
-      "fullChainRequired": true,
+      "status": "demoted",
+      "fullChainRequired": false,
       "distinctness": "Scrub region firstQuarter asserts different playhead band",
-      "notes": "",
+      "notes": "ADR0622: scrub fraction variant of timeline.scrubRuler.mid — parameter-only (t421u); demoted from designed+executed",
       "shared": {
         "data": "Seed DesktopWorkbenchSession with duration>0 and playheadUs known",
         "logic": "Pointer-down/move/up on workbench-ruler at scenario fraction; playheadUs changes from before",
@@ -3740,11 +3892,13 @@
       "platforms": {
         "ios": {
           "applies": false,
-          "executedFullChain": false
+          "executedFullChain": false,
+          "executedCreditRevoked": "ADR0622 scrub fraction param clone"
         },
         "android": {
           "applies": false,
-          "executedFullChain": false
+          "executedFullChain": false,
+          "executedCreditRevoked": "ADR0622 scrub fraction param clone"
         },
         "windows": {
           "applies": true,
@@ -3752,7 +3906,8 @@
           "interactionResponse": "session.playheadUs != before and session.playheadUs > 0",
           "platformization": "desktopShellShared",
           "sharedDesktopShellNote": "sharedDesktopShell: linux/windows/macos all mount desktop-workbench-shell with showDesktopPointerSplitters + showShortcutBadges (StudioPlatformUxKind.linuxDesktop / macOSDesktop; windows resolves to linuxDesktop profile). Identical asserts OK because product shares this shell.",
-          "executedFullChain": false
+          "executedFullChain": false,
+          "executedCreditRevoked": "ADR0622 scrub fraction param clone"
         },
         "linux": {
           "applies": true,
@@ -3760,7 +3915,8 @@
           "interactionResponse": "session.playheadUs != before and session.playheadUs > 0",
           "platformization": "desktopShellShared",
           "sharedDesktopShellNote": "sharedDesktopShell: linux/windows/macos all mount desktop-workbench-shell with showDesktopPointerSplitters + showShortcutBadges (StudioPlatformUxKind.linuxDesktop / macOSDesktop; windows resolves to linuxDesktop profile). Identical asserts OK because product shares this shell.",
-          "executedFullChain": true
+          "executedFullChain": false,
+          "executedCreditRevoked": "ADR0622 scrub fraction param clone"
         },
         "macos": {
           "applies": true,
@@ -3768,14 +3924,16 @@
           "interactionResponse": "session.playheadUs != before and session.playheadUs > 0",
           "platformization": "desktopShellShared+metaModifier",
           "sharedDesktopShellNote": "sharedDesktopShell: linux/windows/macos all mount desktop-workbench-shell with showDesktopPointerSplitters + showShortcutBadges (StudioPlatformUxKind.linuxDesktop / macOSDesktop; windows resolves to linuxDesktop profile). Identical asserts OK because product shares this shell.",
-          "executedFullChain": false
+          "executedFullChain": false,
+          "executedCreditRevoked": "ADR0622 scrub fraction param clone"
         },
         "web": {
           "applies": true,
           "uiDisplay": "workbench-ruler + workbench-timecode reflect new playhead; web: webDesktop: showWebBrowserDraftBanner + showCrossDeviceHandoff; draftStorageLabel=浏览器草稿（IndexedDB）; showLocalDraftDirectory=false; stowNativeOnlyCapabilitiesInSettings=true; pointer splitters still shown on wide web.",
           "interactionResponse": "session.playheadUs != before and session.playheadUs > 0; web encode/download paths use browser chrome when export",
           "platformization": "webDesktop",
-          "executedFullChain": false
+          "executedFullChain": false,
+          "executedCreditRevoked": "ADR0622 scrub fraction param clone"
         }
       },
       "appliesTo": [
@@ -3784,7 +3942,7 @@
         "macos",
         "web"
       ],
-      "classification": "fullChainDesigned"
+      "classification": "demoted_param_scrub_fraction"
     },
     {
       "scenarioId": "timeline.scrubRuler.mid",
@@ -3851,10 +4009,10 @@
     {
       "scenarioId": "timeline.scrubRuler.thirdQuarter",
       "featureArea": "timeline_transport",
-      "status": "designed",
-      "fullChainRequired": true,
+      "status": "demoted",
+      "fullChainRequired": false,
       "distinctness": "Scrub region thirdQuarter asserts different playhead band",
-      "notes": "",
+      "notes": "ADR0622: scrub fraction variant of timeline.scrubRuler.mid — parameter-only (t421u); demoted from designed+executed",
       "shared": {
         "data": "Seed DesktopWorkbenchSession with duration>0 and playheadUs known",
         "logic": "Pointer-down/move/up on workbench-ruler at scenario fraction; playheadUs changes from before",
@@ -3864,11 +4022,13 @@
       "platforms": {
         "ios": {
           "applies": false,
-          "executedFullChain": false
+          "executedFullChain": false,
+          "executedCreditRevoked": "ADR0622 scrub fraction param clone"
         },
         "android": {
           "applies": false,
-          "executedFullChain": false
+          "executedFullChain": false,
+          "executedCreditRevoked": "ADR0622 scrub fraction param clone"
         },
         "windows": {
           "applies": true,
@@ -3876,7 +4036,8 @@
           "interactionResponse": "session.playheadUs != before and session.playheadUs > 0",
           "platformization": "desktopShellShared",
           "sharedDesktopShellNote": "sharedDesktopShell: linux/windows/macos all mount desktop-workbench-shell with showDesktopPointerSplitters + showShortcutBadges (StudioPlatformUxKind.linuxDesktop / macOSDesktop; windows resolves to linuxDesktop profile). Identical asserts OK because product shares this shell.",
-          "executedFullChain": false
+          "executedFullChain": false,
+          "executedCreditRevoked": "ADR0622 scrub fraction param clone"
         },
         "linux": {
           "applies": true,
@@ -3884,7 +4045,8 @@
           "interactionResponse": "session.playheadUs != before and session.playheadUs > 0",
           "platformization": "desktopShellShared",
           "sharedDesktopShellNote": "sharedDesktopShell: linux/windows/macos all mount desktop-workbench-shell with showDesktopPointerSplitters + showShortcutBadges (StudioPlatformUxKind.linuxDesktop / macOSDesktop; windows resolves to linuxDesktop profile). Identical asserts OK because product shares this shell.",
-          "executedFullChain": true
+          "executedFullChain": false,
+          "executedCreditRevoked": "ADR0622 scrub fraction param clone"
         },
         "macos": {
           "applies": true,
@@ -3892,14 +4054,16 @@
           "interactionResponse": "session.playheadUs != before and session.playheadUs > 0",
           "platformization": "desktopShellShared+metaModifier",
           "sharedDesktopShellNote": "sharedDesktopShell: linux/windows/macos all mount desktop-workbench-shell with showDesktopPointerSplitters + showShortcutBadges (StudioPlatformUxKind.linuxDesktop / macOSDesktop; windows resolves to linuxDesktop profile). Identical asserts OK because product shares this shell.",
-          "executedFullChain": false
+          "executedFullChain": false,
+          "executedCreditRevoked": "ADR0622 scrub fraction param clone"
         },
         "web": {
           "applies": true,
           "uiDisplay": "workbench-ruler + workbench-timecode reflect new playhead; web: webDesktop: showWebBrowserDraftBanner + showCrossDeviceHandoff; draftStorageLabel=浏览器草稿（IndexedDB）; showLocalDraftDirectory=false; stowNativeOnlyCapabilitiesInSettings=true; pointer splitters still shown on wide web.",
           "interactionResponse": "session.playheadUs != before and session.playheadUs > 0; web encode/download paths use browser chrome when export",
           "platformization": "webDesktop",
-          "executedFullChain": false
+          "executedFullChain": false,
+          "executedCreditRevoked": "ADR0622 scrub fraction param clone"
         }
       },
       "appliesTo": [
@@ -3908,15 +4072,15 @@
         "macos",
         "web"
       ],
-      "classification": "fullChainDesigned"
+      "classification": "demoted_param_scrub_fraction"
     },
     {
       "scenarioId": "timeline.scrubRuler.nearEnd",
       "featureArea": "timeline_transport",
-      "status": "designed",
-      "fullChainRequired": true,
+      "status": "demoted",
+      "fullChainRequired": false,
       "distinctness": "Scrub region nearEnd asserts different playhead band",
-      "notes": "",
+      "notes": "ADR0622: scrub fraction variant of timeline.scrubRuler.mid — parameter-only (t421u); demoted from designed+executed",
       "shared": {
         "data": "Seed DesktopWorkbenchSession with duration>0 and playheadUs known",
         "logic": "Pointer-down/move/up on workbench-ruler at scenario fraction; playheadUs changes from before",
@@ -3926,11 +4090,13 @@
       "platforms": {
         "ios": {
           "applies": false,
-          "executedFullChain": false
+          "executedFullChain": false,
+          "executedCreditRevoked": "ADR0622 scrub fraction param clone"
         },
         "android": {
           "applies": false,
-          "executedFullChain": false
+          "executedFullChain": false,
+          "executedCreditRevoked": "ADR0622 scrub fraction param clone"
         },
         "windows": {
           "applies": true,
@@ -3938,7 +4104,8 @@
           "interactionResponse": "session.playheadUs != before and session.playheadUs > 0",
           "platformization": "desktopShellShared",
           "sharedDesktopShellNote": "sharedDesktopShell: linux/windows/macos all mount desktop-workbench-shell with showDesktopPointerSplitters + showShortcutBadges (StudioPlatformUxKind.linuxDesktop / macOSDesktop; windows resolves to linuxDesktop profile). Identical asserts OK because product shares this shell.",
-          "executedFullChain": false
+          "executedFullChain": false,
+          "executedCreditRevoked": "ADR0622 scrub fraction param clone"
         },
         "linux": {
           "applies": true,
@@ -3946,7 +4113,8 @@
           "interactionResponse": "session.playheadUs != before and session.playheadUs > 0",
           "platformization": "desktopShellShared",
           "sharedDesktopShellNote": "sharedDesktopShell: linux/windows/macos all mount desktop-workbench-shell with showDesktopPointerSplitters + showShortcutBadges (StudioPlatformUxKind.linuxDesktop / macOSDesktop; windows resolves to linuxDesktop profile). Identical asserts OK because product shares this shell.",
-          "executedFullChain": true
+          "executedFullChain": false,
+          "executedCreditRevoked": "ADR0622 scrub fraction param clone"
         },
         "macos": {
           "applies": true,
@@ -3954,14 +4122,16 @@
           "interactionResponse": "session.playheadUs != before and session.playheadUs > 0",
           "platformization": "desktopShellShared+metaModifier",
           "sharedDesktopShellNote": "sharedDesktopShell: linux/windows/macos all mount desktop-workbench-shell with showDesktopPointerSplitters + showShortcutBadges (StudioPlatformUxKind.linuxDesktop / macOSDesktop; windows resolves to linuxDesktop profile). Identical asserts OK because product shares this shell.",
-          "executedFullChain": false
+          "executedFullChain": false,
+          "executedCreditRevoked": "ADR0622 scrub fraction param clone"
         },
         "web": {
           "applies": true,
           "uiDisplay": "workbench-ruler + workbench-timecode reflect new playhead; web: webDesktop: showWebBrowserDraftBanner + showCrossDeviceHandoff; draftStorageLabel=浏览器草稿（IndexedDB）; showLocalDraftDirectory=false; stowNativeOnlyCapabilitiesInSettings=true; pointer splitters still shown on wide web.",
           "interactionResponse": "session.playheadUs != before and session.playheadUs > 0; web encode/download paths use browser chrome when export",
           "platformization": "webDesktop",
-          "executedFullChain": false
+          "executedFullChain": false,
+          "executedCreditRevoked": "ADR0622 scrub fraction param clone"
         }
       },
       "appliesTo": [
@@ -3970,7 +4140,7 @@
         "macos",
         "web"
       ],
-      "classification": "fullChainDesigned"
+      "classification": "demoted_param_scrub_fraction"
     },
     {
       "scenarioId": "timeline.markIn.atPlayhead",
@@ -4029,7 +4199,9 @@
           "uiDisplay": "workbench-timecode visible; mark-in control remains; web: webDesktop: showWebBrowserDraftBanner + showCrossDeviceHandoff; draftStorageLabel=浏览器草稿（IndexedDB）; showLocalDraftDirectory=false; stowNativeOnlyCapabilitiesInSettings=true; pointer splitters still shown on wide web.",
           "interactionResponse": "session.inPointUs equals playheadUs at tap; web encode/download paths use browser chrome when export",
           "platformization": "webDesktop",
-          "executedFullChain": true
+          "executedFullChain": false,
+          "webChromeWidgetSimulation": true,
+          "executedCreditRevoked": "ADR0622: VM webDesktop kindOverride is widget simulation, not --platform chrome"
         }
       },
       "appliesTo": [
@@ -4099,7 +4271,9 @@
           "uiDisplay": "workbench-timecode visible; web: webDesktop: showWebBrowserDraftBanner + showCrossDeviceHandoff; draftStorageLabel=浏览器草稿（IndexedDB）; showLocalDraftDirectory=false; stowNativeOnlyCapabilitiesInSettings=true; pointer splitters still shown on wide web.",
           "interactionResponse": "session.outPointUs equals playheadUs at tap; web encode/download paths use browser chrome when export",
           "platformization": "webDesktop",
-          "executedFullChain": true
+          "executedFullChain": false,
+          "webChromeWidgetSimulation": true,
+          "executedCreditRevoked": "ADR0622: VM webDesktop kindOverride is widget simulation, not --platform chrome"
         }
       },
       "appliesTo": [
@@ -4309,7 +4483,9 @@
           "uiDisplay": "workbench-timecode changes; web: webDesktop: showWebBrowserDraftBanner + showCrossDeviceHandoff; draftStorageLabel=浏览器草稿（IndexedDB）; showLocalDraftDirectory=false; stowNativeOnlyCapabilitiesInSettings=true; pointer splitters still shown on wide web.",
           "interactionResponse": "playheadUs increases by one frame duration; web encode/download paths use browser chrome when export",
           "platformization": "webDesktop",
-          "executedFullChain": true
+          "executedFullChain": false,
+          "webChromeWidgetSimulation": true,
+          "executedCreditRevoked": "ADR0622: VM webDesktop kindOverride is widget simulation, not --platform chrome"
         }
       },
       "appliesTo": [
@@ -4379,7 +4555,9 @@
           "uiDisplay": "workbench-timecode changes; web: webDesktop: showWebBrowserDraftBanner + showCrossDeviceHandoff; draftStorageLabel=浏览器草稿（IndexedDB）; showLocalDraftDirectory=false; stowNativeOnlyCapabilitiesInSettings=true; pointer splitters still shown on wide web.",
           "interactionResponse": "playheadUs decreases by one frame duration; web encode/download paths use browser chrome when export",
           "platformization": "webDesktop",
-          "executedFullChain": true
+          "executedFullChain": false,
+          "webChromeWidgetSimulation": true,
+          "executedCreditRevoked": "ADR0622: VM webDesktop kindOverride is widget simulation, not --platform chrome"
         }
       },
       "appliesTo": [
@@ -4449,7 +4627,9 @@
           "uiDisplay": "workbench-preview and workbench-play remain mounted; webDesktop: IndexedDB draft banner chrome when shell shows hub affordances",
           "interactionResponse": "session.isPlaying flips true after tap; shuttleRate becomes 1",
           "platformization": "webDesktop",
-          "executedFullChain": true
+          "executedFullChain": false,
+          "webChromeWidgetSimulation": true,
+          "executedCreditRevoked": "ADR0622: VM webDesktop kindOverride is widget simulation, not --platform chrome"
         }
       },
       "appliesTo": [
@@ -5180,7 +5360,7 @@
           "interactionResponse": "drawerTool == aiExecution",
           "platformization": "desktopShellShared",
           "sharedDesktopShellNote": "sharedDesktopShell: linux/windows/macos all mount desktop-workbench-shell with showDesktopPointerSplitters + showShortcutBadges (StudioPlatformUxKind.linuxDesktop / macOSDesktop; windows resolves to linuxDesktop profile). Identical asserts OK because product shares this shell.",
-          "executedFullChain": false
+          "executedFullChain": true
         },
         "macos": {
           "applies": true,
@@ -5528,7 +5708,7 @@
           "interactionResponse": "drawerTool == audioLoudness",
           "platformization": "desktopShellShared",
           "sharedDesktopShellNote": "sharedDesktopShell: linux/windows/macos all mount desktop-workbench-shell with showDesktopPointerSplitters + showShortcutBadges (StudioPlatformUxKind.linuxDesktop / macOSDesktop; windows resolves to linuxDesktop profile). Identical asserts OK because product shares this shell.",
-          "executedFullChain": false
+          "executedFullChain": true
         },
         "macos": {
           "applies": true,
@@ -5876,7 +6056,7 @@
           "interactionResponse": "drawerTool == hdrColor",
           "platformization": "desktopShellShared",
           "sharedDesktopShellNote": "sharedDesktopShell: linux/windows/macos all mount desktop-workbench-shell with showDesktopPointerSplitters + showShortcutBadges (StudioPlatformUxKind.linuxDesktop / macOSDesktop; windows resolves to linuxDesktop profile). Identical asserts OK because product shares this shell.",
-          "executedFullChain": false
+          "executedFullChain": true
         },
         "macos": {
           "applies": true,
@@ -6224,7 +6404,7 @@
           "interactionResponse": "drawerTool == preview3d",
           "platformization": "desktopShellShared",
           "sharedDesktopShellNote": "sharedDesktopShell: linux/windows/macos all mount desktop-workbench-shell with showDesktopPointerSplitters + showShortcutBadges (StudioPlatformUxKind.linuxDesktop / macOSDesktop; windows resolves to linuxDesktop profile). Identical asserts OK because product shares this shell.",
-          "executedFullChain": false
+          "executedFullChain": true
         },
         "macos": {
           "applies": true,
@@ -6572,7 +6752,7 @@
           "interactionResponse": "drawerTool == qaErase",
           "platformization": "desktopShellShared",
           "sharedDesktopShellNote": "sharedDesktopShell: linux/windows/macos all mount desktop-workbench-shell with showDesktopPointerSplitters + showShortcutBadges (StudioPlatformUxKind.linuxDesktop / macOSDesktop; windows resolves to linuxDesktop profile). Identical asserts OK because product shares this shell.",
-          "executedFullChain": false
+          "executedFullChain": true
         },
         "macos": {
           "applies": true,
@@ -6630,7 +6810,7 @@
           "interactionResponse": "drawerTool == collabConflict",
           "platformization": "desktopShellShared",
           "sharedDesktopShellNote": "sharedDesktopShell: linux/windows/macos all mount desktop-workbench-shell with showDesktopPointerSplitters + showShortcutBadges (StudioPlatformUxKind.linuxDesktop / macOSDesktop; windows resolves to linuxDesktop profile). Identical asserts OK because product shares this shell.",
-          "executedFullChain": false
+          "executedFullChain": true
         },
         "macos": {
           "applies": true,
@@ -6982,7 +7162,7 @@
           "interactionResponse": "Returned to workbench chrome",
           "platformization": "desktopShellShared",
           "sharedDesktopShellNote": "sharedDesktopShell: linux/windows/macos all mount desktop-workbench-shell with showDesktopPointerSplitters + showShortcutBadges (StudioPlatformUxKind.linuxDesktop / macOSDesktop; windows resolves to linuxDesktop profile). Identical asserts OK because product shares this shell.",
-          "executedFullChain": false
+          "executedFullChain": true
         },
         "macos": {
           "applies": true,
@@ -7106,7 +7286,7 @@
           "interactionResponse": "Returned to workbench chrome",
           "platformization": "desktopShellShared",
           "sharedDesktopShellNote": "sharedDesktopShell: linux/windows/macos all mount desktop-workbench-shell with showDesktopPointerSplitters + showShortcutBadges (StudioPlatformUxKind.linuxDesktop / macOSDesktop; windows resolves to linuxDesktop profile). Identical asserts OK because product shares this shell.",
-          "executedFullChain": false
+          "executedFullChain": true
         },
         "macos": {
           "applies": true,
@@ -7230,7 +7410,7 @@
           "interactionResponse": "Returned to workbench chrome",
           "platformization": "desktopShellShared",
           "sharedDesktopShellNote": "sharedDesktopShell: linux/windows/macos all mount desktop-workbench-shell with showDesktopPointerSplitters + showShortcutBadges (StudioPlatformUxKind.linuxDesktop / macOSDesktop; windows resolves to linuxDesktop profile). Identical asserts OK because product shares this shell.",
-          "executedFullChain": false
+          "executedFullChain": true
         },
         "macos": {
           "applies": true,
@@ -7354,7 +7534,7 @@
           "interactionResponse": "Returned to workbench chrome",
           "platformization": "desktopShellShared",
           "sharedDesktopShellNote": "sharedDesktopShell: linux/windows/macos all mount desktop-workbench-shell with showDesktopPointerSplitters + showShortcutBadges (StudioPlatformUxKind.linuxDesktop / macOSDesktop; windows resolves to linuxDesktop profile). Identical asserts OK because product shares this shell.",
-          "executedFullChain": false
+          "executedFullChain": true
         },
         "macos": {
           "applies": true,
@@ -7478,7 +7658,7 @@
           "interactionResponse": "Returned to workbench chrome",
           "platformization": "desktopShellShared",
           "sharedDesktopShellNote": "sharedDesktopShell: linux/windows/macos all mount desktop-workbench-shell with showDesktopPointerSplitters + showShortcutBadges (StudioPlatformUxKind.linuxDesktop / macOSDesktop; windows resolves to linuxDesktop profile). Identical asserts OK because product shares this shell.",
-          "executedFullChain": false
+          "executedFullChain": true
         },
         "macos": {
           "applies": true,
@@ -7602,7 +7782,7 @@
           "interactionResponse": "Returned to workbench chrome",
           "platformization": "desktopShellShared",
           "sharedDesktopShellNote": "sharedDesktopShell: linux/windows/macos all mount desktop-workbench-shell with showDesktopPointerSplitters + showShortcutBadges (StudioPlatformUxKind.linuxDesktop / macOSDesktop; windows resolves to linuxDesktop profile). Identical asserts OK because product shares this shell.",
-          "executedFullChain": false
+          "executedFullChain": true
         },
         "macos": {
           "applies": true,
@@ -18645,7 +18825,9 @@
           "uiDisplay": "After tap, creation-hub-scene-marketing (and sibling scene keys) become visible; web: creation-hub-web-banner / 浏览器草稿（IndexedDB） when on hub",
           "interactionResponse": "Hub scene expander opens; scene keys findWidgets",
           "platformization": "webDesktop",
-          "executedFullChain": true
+          "executedFullChain": false,
+          "webChromeWidgetSimulation": true,
+          "executedCreditRevoked": "ADR0622: VM webDesktop kindOverride is widget simulation, not --platform chrome"
         }
       },
       "appliesTo": [
@@ -28873,8 +29055,8 @@
       "shared": {
         "data": "Open settings localeA11y; LocaleA11yCoordinator mounted",
         "logic": "Tap i055-locale-en",
-        "uiDisplay": "i055-locale-en selected; Directionality reflects locale (ar => RTL)",
-        "interactionResponse": "coordinator.locale == StudioUiLocale.en (bcp47=en)"
+        "uiDisplay": "After tap: i055-rtl-indicator + panel.title strings match selected locale; LocaleAccessibilityPanel Directionality matches RTL/LTR",
+        "interactionResponse": "Visible selected-locale UI strings change; Directionality under LocaleAccessibilityPanel updates"
       },
       "platforms": {
         "ios": {
@@ -28975,7 +29157,7 @@
           "interactionResponse": "coordinator.locale == StudioUiLocale.zhHans (bcp47=zh-Hans)",
           "platformization": "desktopShellShared",
           "sharedDesktopShellNote": "sharedDesktopShell: linux/windows/macos all mount desktop-workbench-shell with showDesktopPointerSplitters + showShortcutBadges (StudioPlatformUxKind.linuxDesktop / macOSDesktop; windows resolves to linuxDesktop profile). Identical asserts OK because product shares this shell.",
-          "executedFullChain": false
+          "executedFullChain": true
         },
         "macos": {
           "applies": true,
@@ -29045,7 +29227,7 @@
           "interactionResponse": "coordinator.locale == StudioUiLocale.ja (bcp47=ja)",
           "platformization": "desktopShellShared",
           "sharedDesktopShellNote": "sharedDesktopShell: linux/windows/macos all mount desktop-workbench-shell with showDesktopPointerSplitters + showShortcutBadges (StudioPlatformUxKind.linuxDesktop / macOSDesktop; windows resolves to linuxDesktop profile). Identical asserts OK because product shares this shell.",
-          "executedFullChain": false
+          "executedFullChain": true
         },
         "macos": {
           "applies": true,
@@ -29115,7 +29297,7 @@
           "interactionResponse": "coordinator.locale == StudioUiLocale.es (bcp47=es)",
           "platformization": "desktopShellShared",
           "sharedDesktopShellNote": "sharedDesktopShell: linux/windows/macos all mount desktop-workbench-shell with showDesktopPointerSplitters + showShortcutBadges (StudioPlatformUxKind.linuxDesktop / macOSDesktop; windows resolves to linuxDesktop profile). Identical asserts OK because product shares this shell.",
-          "executedFullChain": false
+          "executedFullChain": true
         },
         "macos": {
           "applies": true,
@@ -29153,8 +29335,8 @@
       "shared": {
         "data": "Open settings localeA11y; LocaleA11yCoordinator mounted",
         "logic": "Tap i055-locale-ar",
-        "uiDisplay": "i055-locale-ar selected; Directionality reflects locale (ar => RTL)",
-        "interactionResponse": "coordinator.locale == StudioUiLocale.ar (bcp47=ar)"
+        "uiDisplay": "After tap: i055-rtl-indicator + panel.title strings match selected locale; LocaleAccessibilityPanel Directionality matches RTL/LTR",
+        "interactionResponse": "Visible selected-locale UI strings change; Directionality under LocaleAccessibilityPanel updates"
       },
       "platforms": {
         "ios": {
@@ -29223,8 +29405,8 @@
       "shared": {
         "data": "Open settings releaseCompliance panel",
         "logic": "Tap compliance-region-us",
-        "uiDisplay": "compliance-region-us selected; compliance-region-policy text updates",
-        "interactionResponse": "ComplianceRegion coordinator.region == us"
+        "uiDisplay": "compliance-region-policy title Region: <policy.label> updates; storeRestricted/cloudAi flags match RegionPolicyCatalog",
+        "interactionResponse": "Selecting a different region first then target proves policy readout change (not key-still-present)"
       },
       "platforms": {
         "ios": {
@@ -29311,7 +29493,7 @@
           "interactionResponse": "ComplianceRegion coordinator.region == eu",
           "platformization": "desktopShellShared",
           "sharedDesktopShellNote": "sharedDesktopShell: linux/windows/macos all mount desktop-workbench-shell with showDesktopPointerSplitters + showShortcutBadges (StudioPlatformUxKind.linuxDesktop / macOSDesktop; windows resolves to linuxDesktop profile). Identical asserts OK because product shares this shell.",
-          "executedFullChain": false
+          "executedFullChain": true
         },
         "macos": {
           "applies": true,
@@ -29373,7 +29555,7 @@
           "interactionResponse": "ComplianceRegion coordinator.region == uk",
           "platformization": "desktopShellShared",
           "sharedDesktopShellNote": "sharedDesktopShell: linux/windows/macos all mount desktop-workbench-shell with showDesktopPointerSplitters + showShortcutBadges (StudioPlatformUxKind.linuxDesktop / macOSDesktop; windows resolves to linuxDesktop profile). Identical asserts OK because product shares this shell.",
-          "executedFullChain": false
+          "executedFullChain": true
         },
         "macos": {
           "applies": true,
@@ -29435,7 +29617,7 @@
           "interactionResponse": "ComplianceRegion coordinator.region == jp",
           "platformization": "desktopShellShared",
           "sharedDesktopShellNote": "sharedDesktopShell: linux/windows/macos all mount desktop-workbench-shell with showDesktopPointerSplitters + showShortcutBadges (StudioPlatformUxKind.linuxDesktop / macOSDesktop; windows resolves to linuxDesktop profile). Identical asserts OK because product shares this shell.",
-          "executedFullChain": false
+          "executedFullChain": true
         },
         "macos": {
           "applies": true,
@@ -29497,7 +29679,7 @@
           "interactionResponse": "ComplianceRegion coordinator.region == cn",
           "platformization": "desktopShellShared",
           "sharedDesktopShellNote": "sharedDesktopShell: linux/windows/macos all mount desktop-workbench-shell with showDesktopPointerSplitters + showShortcutBadges (StudioPlatformUxKind.linuxDesktop / macOSDesktop; windows resolves to linuxDesktop profile). Identical asserts OK because product shares this shell.",
-          "executedFullChain": false
+          "executedFullChain": true
         },
         "macos": {
           "applies": true,
@@ -30300,7 +30482,7 @@
           "interactionResponse": "session settingsEntry/drawerTool/inspector binds to aiExecution",
           "platformization": "desktopShellShared",
           "sharedDesktopShellNote": "sharedDesktopShell: linux/windows/macos all mount desktop-workbench-shell with showDesktopPointerSplitters + showShortcutBadges (StudioPlatformUxKind.linuxDesktop / macOSDesktop; windows resolves to linuxDesktop profile). Identical asserts OK because product shares this shell.",
-          "executedFullChain": false
+          "executedFullChain": true
         },
         "macos": {
           "applies": true,
@@ -30362,7 +30544,7 @@
           "interactionResponse": "session settingsEntry/drawerTool/inspector binds to collabConflict",
           "platformization": "desktopShellShared",
           "sharedDesktopShellNote": "sharedDesktopShell: linux/windows/macos all mount desktop-workbench-shell with showDesktopPointerSplitters + showShortcutBadges (StudioPlatformUxKind.linuxDesktop / macOSDesktop; windows resolves to linuxDesktop profile). Identical asserts OK because product shares this shell.",
-          "executedFullChain": false
+          "executedFullChain": true
         },
         "macos": {
           "applies": true,
@@ -30610,7 +30792,7 @@
           "interactionResponse": "session settingsEntry/drawerTool/inspector binds to audioLoudness",
           "platformization": "desktopShellShared",
           "sharedDesktopShellNote": "sharedDesktopShell: linux/windows/macos all mount desktop-workbench-shell with showDesktopPointerSplitters + showShortcutBadges (StudioPlatformUxKind.linuxDesktop / macOSDesktop; windows resolves to linuxDesktop profile). Identical asserts OK because product shares this shell.",
-          "executedFullChain": false
+          "executedFullChain": true
         },
         "macos": {
           "applies": true,
@@ -30734,7 +30916,7 @@
           "interactionResponse": "session settingsEntry/drawerTool/inspector binds to hdrColor",
           "platformization": "desktopShellShared",
           "sharedDesktopShellNote": "sharedDesktopShell: linux/windows/macos all mount desktop-workbench-shell with showDesktopPointerSplitters + showShortcutBadges (StudioPlatformUxKind.linuxDesktop / macOSDesktop; windows resolves to linuxDesktop profile). Identical asserts OK because product shares this shell.",
-          "executedFullChain": false
+          "executedFullChain": true
         },
         "macos": {
           "applies": true,
@@ -30796,7 +30978,7 @@
           "interactionResponse": "session settingsEntry/drawerTool/inspector binds to preview3d",
           "platformization": "desktopShellShared",
           "sharedDesktopShellNote": "sharedDesktopShell: linux/windows/macos all mount desktop-workbench-shell with showDesktopPointerSplitters + showShortcutBadges (StudioPlatformUxKind.linuxDesktop / macOSDesktop; windows resolves to linuxDesktop profile). Identical asserts OK because product shares this shell.",
-          "executedFullChain": false
+          "executedFullChain": true
         },
         "macos": {
           "applies": true,
@@ -30920,7 +31102,7 @@
           "interactionResponse": "session settingsEntry/drawerTool/inspector binds to qaErase",
           "platformization": "desktopShellShared",
           "sharedDesktopShellNote": "sharedDesktopShell: linux/windows/macos all mount desktop-workbench-shell with showDesktopPointerSplitters + showShortcutBadges (StudioPlatformUxKind.linuxDesktop / macOSDesktop; windows resolves to linuxDesktop profile). Identical asserts OK because product shares this shell.",
-          "executedFullChain": false
+          "executedFullChain": true
         },
         "macos": {
           "applies": true,
@@ -30956,8 +31138,8 @@
       "shared": {
         "data": "Start at hub route with seeded drafts",
         "logic": "Tap creation-hub-tool-captions",
-        "uiDisplay": "desktop-workbench-shell + qa-erase-workbench-panel or drawer tab qaErase (hub captions shortcut)",
-        "interactionResponse": "session.drawerTool == qaErase or qa-erase panel Key mounted (product routes captions→qaErase)"
+        "uiDisplay": "desktop-workbench-shell + concrete drawer panel Key visible (no OR escape-hatch)",
+        "interactionResponse": "session.drawerTool equals mapped StudioFeatureEntry AND panel Key findsWidgets"
       },
       "platforms": {
         "ios": {
@@ -31027,8 +31209,8 @@
       "shared": {
         "data": "Start at hub route",
         "logic": "Tap creation-hub-tool-audio",
-        "uiDisplay": "desktop-workbench-shell + audio-loudness-limiter-panel (or drawer tab audioLoudness)",
-        "interactionResponse": "session.drawerTool == audioLoudness or audio panel Key mounted"
+        "uiDisplay": "desktop-workbench-shell + concrete drawer panel Key visible (no OR escape-hatch)",
+        "interactionResponse": "session.drawerTool equals mapped StudioFeatureEntry AND panel Key findsWidgets"
       },
       "platforms": {
         "ios": {
@@ -31074,7 +31256,9 @@
           "uiDisplay": "creation-hub-tool-audio activates; hub honesty/web banners remain honest; web: creation-hub / draft chrome shows web browser draft banner (showWebBrowserDraftBanner) and IndexedDB draft label — not 本地草稿目录",
           "interactionResponse": "session.drawerTool == audioLoudness or audio panel Key mounted",
           "platformization": "webDesktop",
-          "executedFullChain": true
+          "executedFullChain": false,
+          "webChromeWidgetSimulation": true,
+          "executedCreditRevoked": "ADR0622: VM webDesktop kindOverride is widget simulation, not --platform chrome"
         }
       },
       "appliesTo": [
@@ -31097,8 +31281,8 @@
       "shared": {
         "data": "Start at hub route",
         "logic": "Tap creation-hub-tool-erase",
-        "uiDisplay": "desktop-workbench-shell + qa-erase-workbench-panel (or drawer tab qaErase)",
-        "interactionResponse": "session.drawerTool == qaErase or erase panel Key mounted"
+        "uiDisplay": "desktop-workbench-shell + concrete drawer panel Key visible (no OR escape-hatch)",
+        "interactionResponse": "session.drawerTool equals mapped StudioFeatureEntry AND panel Key findsWidgets"
       },
       "platforms": {
         "ios": {
@@ -31167,8 +31351,8 @@
       "shared": {
         "data": "Start at hub route",
         "logic": "Tap creation-hub-tool-hdr",
-        "uiDisplay": "desktop-workbench-shell + hdr-color-capability-panel (or drawer tab hdrColor)",
-        "interactionResponse": "session.drawerTool == hdrColor or HDR panel Key mounted"
+        "uiDisplay": "desktop-workbench-shell + concrete drawer panel Key visible (no OR escape-hatch)",
+        "interactionResponse": "session.drawerTool equals mapped StudioFeatureEntry AND panel Key findsWidgets"
       },
       "platforms": {
         "ios": {
@@ -55040,7 +55224,9 @@
           "uiDisplay": "creation-hub-start begins blank/new project path; workbench or draft list updates; web: creation-hub / draft chrome shows web browser draft banner (showWebBrowserDraftBanner) and IndexedDB draft label — not 本地草稿目录",
           "interactionResponse": "Route leaves hub; drafts.openDraft set or blank workbench session active",
           "platformization": "webDesktop",
-          "executedFullChain": true
+          "executedFullChain": false,
+          "webChromeWidgetSimulation": true,
+          "executedCreditRevoked": "ADR0622: VM webDesktop kindOverride is widget simulation, not --platform chrome"
         }
       },
       "appliesTo": [
@@ -55061,10 +55247,10 @@
       "distinctness": "Hub new draft button",
       "notes": "",
       "shared": {
-        "data": "Start at hub route",
-        "logic": "Tap creation-hub-new-draft",
-        "uiDisplay": "Drafts list gains a new draft row",
-        "interactionResponse": "CreationDraftsController adds draft"
+        "data": "Start at hub route with seeded drafts; record length/ids",
+        "logic": "Tap creation-hub-new-draft → handleHubAction(newVideoProject) creates draft and openWorkbench",
+        "uiDisplay": "desktop-workbench-shell + workbench-back-to-hub after create",
+        "interactionResponse": "drafts.length +1; openDraft.id is the new id"
       },
       "platforms": {
         "ios": {
@@ -55095,7 +55281,7 @@
           "interactionResponse": "CreationDraftsController adds draft",
           "platformization": "desktopShellShared",
           "sharedDesktopShellNote": "sharedDesktopShell: linux/windows/macos all mount desktop-workbench-shell with showDesktopPointerSplitters + showShortcutBadges (StudioPlatformUxKind.linuxDesktop / macOSDesktop; windows resolves to linuxDesktop profile). Identical asserts OK because product shares this shell.",
-          "executedFullChain": false
+          "executedFullChain": true
         },
         "macos": {
           "applies": true,

@@ -198,9 +198,10 @@ const catalogSettingsPanelKeys = <String, String>{
   'releaseCompliance': 'release-compliance-panel',
 };
 
-/// ADR 0621 — Web desktop kindOverride pump (same scenarioIds; web chrome asserts).
+/// ADR 0621/0622 — Web desktop kindOverride pump (VM widget simulation).
 /// Runs under default `flutter test` (VM) with StudioPlatformUxKind.webDesktop.
-/// Does not require Chrome; `--platform chrome` is optional when available.
+/// This is NOT browser/Web runtime execution. Do not mark platforms.web.executedFullChain
+/// from these pumps unless `flutter test --platform chrome` (or equivalent) is green.
 Future<void> catalogPumpWebWorkbench(
   WidgetTester tester,
   DesktopWorkbenchSession s, {

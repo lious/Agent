@@ -1,12 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_editor_ui/locale_accessibility_panel.dart';
 import 'package:studio_editor_ui/studio_desktop_shell_app.dart';
 import 'package:studio_editor_ui/studio_platform_ux.dart';
 
 import 'catalog_scenario_linux_harness.dart';
 
 /// ADR 0619 Linux pilot — executed full-chain catalog scenarioIds only.
-/// Each test name embeds the catalog scenarioId for inventory mapping.
+/// ADR 0622: scrub fraction clones demoted; locale/region asserts prove selection;
+/// hub tool asserts require both drawerTool state and panel UI (no OR escape).
 void main() {
   // --- drawer.open.* (6) ---
   for (final entry in catalogDrawerPanelKeys.keys) {
@@ -38,25 +40,17 @@ void main() {
     });
   }
 
-  // --- timeline.scrubRuler.* (5) ---
-  for (final row in <(String, double)>[
-    ('timeline.scrubRuler.nearStart', 0.08),
-    ('timeline.scrubRuler.firstQuarter', 0.25),
-    ('timeline.scrubRuler.mid', 0.50),
-    ('timeline.scrubRuler.thirdQuarter', 0.75),
-    ('timeline.scrubRuler.nearEnd', 0.92),
-  ]) {
-    testWidgets('catalog:${row.$1}', (t) async {
-      final s = catalogSeedSession();
-      await catalogPumpWorkbench(t, s);
-      final before = s.playheadUs;
-      await catalogScrubRuler(t, fraction: row.$2);
-      expect(find.byKey(const Key('workbench-ruler')), findsOneWidget);
-      expect(find.byKey(const Key('workbench-timecode')), findsWidgets);
-      expect(s.playheadUs, isNot(before));
-      expect(s.playheadUs, greaterThan(0));
-    });
-  }
+  // --- timeline.scrubRuler.mid only (ADR 0622: other fractions = param clones) ---
+  testWidgets('catalog:timeline.scrubRuler.mid', (t) async {
+    final s = catalogSeedSession();
+    await catalogPumpWorkbench(t, s);
+    final before = s.playheadUs;
+    await catalogScrubRuler(t, fraction: 0.50);
+    expect(find.byKey(const Key('workbench-ruler')), findsOneWidget);
+    expect(find.byKey(const Key('workbench-timecode')), findsWidgets);
+    expect(s.playheadUs, isNot(before));
+    expect(s.playheadUs, greaterThan(0));
+  });
 
   testWidgets('catalog:media.insert.incrementsClips', (t) async {
     final s = catalogSeedSession();
@@ -81,13 +75,35 @@ void main() {
     await catalogPumpWorkbench(t, s);
     await catalogClick(t, 'workbench-settings');
     await catalogClick(t, 'settings-entry-localeA11y');
-    // ExpansionTile children mount after expand.
     await catalogClick(t, 'locale-accessibility-panel');
-    final locale = find.byKey(const Key('i055-locale-en'));
-    await t.ensureVisible(locale);
-    await t.tap(locale);
+    // Leave default en so selecting en is a real round-trip response.
+    final ar = find.byKey(const Key('i055-locale-ar'));
+    await t.ensureVisible(ar);
+    await t.tap(ar);
     await t.pumpAndSettle();
-    expect(find.byKey(const Key('i055-locale-en')), findsWidgets);
+    expect(find.text('تخطيط من اليمين إلى اليسار مفعّل'), findsOneWidget);
+    final en = find.byKey(const Key('i055-locale-en'));
+    await t.ensureVisible(en);
+    await t.tap(en);
+    await t.pumpAndSettle();
+    expect(find.text('Left-to-right layout is on'), findsOneWidget);
+    expect(find.text('Language and accessibility'), findsWidgets);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('i055-rtl-indicator')),
+        matching: find.text('LTR'),
+      ),
+      findsOneWidget,
+    );
+    final directionality = t.widget<Directionality>(
+      find
+          .descendant(
+            of: find.byType(LocaleAccessibilityPanel),
+            matching: find.byType(Directionality),
+          )
+          .first,
+    );
+    expect(directionality.textDirection, TextDirection.ltr);
   });
 
   testWidgets('catalog:settings.a11y.selectLocale.ar', (t) async {
@@ -96,12 +112,23 @@ void main() {
     await catalogClick(t, 'workbench-settings');
     await catalogClick(t, 'settings-entry-localeA11y');
     await catalogClick(t, 'locale-accessibility-panel');
+    expect(find.text('Left-to-right layout is on'), findsOneWidget);
     final locale = find.byKey(const Key('i055-locale-ar'));
     await t.ensureVisible(locale);
     await t.tap(locale);
     await t.pumpAndSettle();
-    expect(find.byKey(const Key('i055-locale-ar')), findsWidgets);
-    expect(find.byType(Directionality), findsWidgets);
+    expect(find.text('تخطيط من اليمين إلى اليسار مفعّل'), findsOneWidget);
+    expect(find.text('اللغة وإمكانية الوصول'), findsWidgets);
+    expect(find.text('RTL'), findsWidgets);
+    final directionality = t.widget<Directionality>(
+      find
+          .descendant(
+            of: find.byType(LocaleAccessibilityPanel),
+            matching: find.byType(Directionality),
+          )
+          .first,
+    );
+    expect(directionality.textDirection, TextDirection.rtl);
   });
 
   testWidgets('catalog:settings.compliance.selectRegion.us', (t) async {
@@ -110,11 +137,21 @@ void main() {
     await catalogClick(t, 'workbench-settings');
     await catalogClick(t, 'settings-entry-releaseCompliance');
     await catalogClick(t, 'release-compliance-panel');
-    final region = find.byKey(const Key('compliance-region-us'));
-    await t.ensureVisible(region);
-    await t.tap(region);
+    // Default region is US — force a different region first, then select US.
+    final cn = find.byKey(const Key('compliance-region-cn'));
+    await t.ensureVisible(cn);
+    await t.tap(cn);
     await t.pumpAndSettle();
-    expect(find.byKey(const Key('compliance-region-us')), findsWidgets);
+    expect(find.textContaining('Region: China'), findsOneWidget);
+    expect(find.textContaining('storeRestricted=true'), findsOneWidget);
+    expect(find.textContaining('cloudAi=false'), findsOneWidget);
+    final us = find.byKey(const Key('compliance-region-us'));
+    await t.ensureVisible(us);
+    await t.tap(us);
+    await t.pumpAndSettle();
+    expect(find.textContaining('Region: United States'), findsOneWidget);
+    expect(find.textContaining('storeRestricted=false'), findsOneWidget);
+    expect(find.textContaining('cloudAi=true'), findsOneWidget);
     expect(find.byKey(const Key('compliance-region-policy')), findsWidgets);
   });
 
@@ -130,12 +167,8 @@ void main() {
     );
     expect(find.byKey(const Key('creation-hub-tool-captions')), findsOneWidget);
     await catalogClick(t, 'creation-hub-tool-captions');
-    // Hub shortcut routes captions → qaErase drawer capability on workbench.
     expect(find.byKey(const Key('desktop-workbench-shell')), findsOneWidget);
-    expect(
-      s.drawerTool == StudioFeatureEntry.qaErase ||
-          find.byKey(const Key('qa-erase-workbench-panel')).evaluate().isNotEmpty,
-      isTrue,
-    );
+    expect(s.drawerTool, StudioFeatureEntry.qaErase);
+    expect(find.byKey(const Key('qa-erase-workbench-panel')), findsWidgets);
   });
 }

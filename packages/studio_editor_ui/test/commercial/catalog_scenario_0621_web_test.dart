@@ -7,8 +7,13 @@ import 'package:studio_editor_ui/workbench_session.dart';
 
 import 'catalog_scenario_linux_harness.dart';
 
-/// ADR 0621 — Web full-chain catalog scenarioIds (webDesktop chrome).
-/// Asserts creation-hub-web-banner / IndexedDB label on hub scenarios.
+/// ADR 0621 — Web-chrome *widget simulation* (NOT Web runtime execution).
+///
+/// These tests pump `StudioPlatformUxKind.webDesktop` inside the default VM
+/// widget tester. They are useful for asserting web-specific chrome
+/// (`creation-hub-web-banner` / IndexedDB label) but do **not** run on
+/// `--platform chrome` / browser. ADR 0622: do not credit
+/// `platforms.web.executedFullChain` from this file.
 void main() {
   testWidgets('catalog:hub.openDraft.draft-demo-1', (t) async {
     final drafts = catalogSeedDrafts();
@@ -71,11 +76,8 @@ void main() {
     expect(find.byKey(const Key('creation-hub-web-banner')), findsOneWidget);
     await catalogClick(t, 'creation-hub-tool-audio');
     expect(find.byKey(const Key('desktop-workbench-shell')), findsOneWidget);
-    expect(
-      s.drawerTool == StudioFeatureEntry.audioLoudness ||
-          find.byKey(const Key('audio-loudness-limiter-panel')).evaluate().isNotEmpty,
-      isTrue,
-    );
+    expect(s.drawerTool, StudioFeatureEntry.audioLoudness);
+    expect(find.byKey(const Key('audio-loudness-limiter-panel')), findsWidgets);
   });
 
   testWidgets('catalog:timeline.play.toggle', (t) async {

@@ -1,10 +1,10 @@
 {
   "schema": "studio.phase40.distinctCoverage.v5",
   "timezone": "Asia/Shanghai",
-  "recordedAt": "2026-12-08T15:30:05+08:00",
-  "adr": "0621",
-  "priorAdr": "0620",
-  "baselineTip": "dab962bd",
+  "recordedAt": "2026-12-08T15:37:09+08:00",
+  "adr": "0622",
+  "priorAdr": "0621",
+  "baselineTip": "6247b350",
   "ownerBars": [
     "t421u",
     "t422u",
@@ -267,7 +267,10 @@
       },
       "coveredInteractiveUiFullChain": 37,
       "interactiveUiDesignedCatalog": 488,
-      "interactiveUiGapToDesign": 9512
+      "interactiveUiGapToDesign": 9512,
+      "catalogDesignedFullChain": 484,
+      "catalogExecutedFullChain": 61,
+      "catalogGapToDesignFloor": 9516
     },
     "web": {
       "designedDistinctApprox": 11628,
@@ -279,7 +282,10 @@
       "coveredInteractiveUiFullChain": 11,
       "interactiveUiDesignedCatalog": 231,
       "interactiveUiGapToDesign": 9769,
-      "interactiveUiGapToFloor": 9989
+      "interactiveUiGapToFloor": 9989,
+      "catalogDesignedFullChain": 227,
+      "catalogExecutedFullChain": 0,
+      "catalogGapToDesignFloor": 9773
     },
     "android": {
       "designedDistinctApprox": 11628,
@@ -291,7 +297,10 @@
       "coveredInteractiveUiFullChain": 0,
       "interactiveUiDesignedCatalog": 95,
       "interactiveUiGapToDesign": 9905,
-      "interactiveUiGapToFloor": 10000
+      "interactiveUiGapToFloor": 10000,
+      "catalogDesignedFullChain": 95,
+      "catalogExecutedFullChain": 0,
+      "catalogGapToDesignFloor": 9905
     },
     "ios": {
       "designedDistinctApprox": 0,
@@ -303,7 +312,10 @@
       "coveredInteractiveUiFullChain": 0,
       "interactiveUiDesignedCatalog": 95,
       "interactiveUiGapToDesign": 9905,
-      "interactiveUiGapToFloor": 10000
+      "interactiveUiGapToFloor": 10000,
+      "catalogDesignedFullChain": 95,
+      "catalogExecutedFullChain": 0,
+      "catalogGapToDesignFloor": 9905
     },
     "windows": {
       "designedDistinctApprox": 0,
@@ -315,7 +327,10 @@
       "coveredInteractiveUiFullChain": 0,
       "interactiveUiDesignedCatalog": 485,
       "interactiveUiGapToDesign": 9515,
-      "interactiveUiGapToFloor": 10000
+      "interactiveUiGapToFloor": 10000,
+      "catalogDesignedFullChain": 481,
+      "catalogExecutedFullChain": 0,
+      "catalogGapToDesignFloor": 9519
     },
     "macos": {
       "designedDistinctApprox": 0,
@@ -327,7 +342,10 @@
       "coveredInteractiveUiFullChain": 0,
       "interactiveUiDesignedCatalog": 485,
       "interactiveUiGapToDesign": 9515,
-      "interactiveUiGapToFloor": 10000
+      "interactiveUiGapToFloor": 10000,
+      "catalogDesignedFullChain": 481,
+      "catalogExecutedFullChain": 0,
+      "catalogGapToDesignFloor": 9519
     }
   },
   "honestyNotes": [
@@ -176852,6 +176870,66 @@
     "webNewFullChain": 11,
     "linuxTotalExecutedFullChain": 37,
     "webTotalExecutedFullChain": 11,
+    "didNotAddTemplateVolume": true
+  },
+  "slice0622": {
+    "counting": "v5 + full-chain + t430u + ADR0622 honesty rework",
+    "ownerSteer": [
+      "t421u",
+      "t425u",
+      "t426u",
+      "t428u",
+      "t430u"
+    ],
+    "densityBarMet": false,
+    "formalGatesMarked": false,
+    "catalogPath": "tools/3platform/phase40-interactive-scenario-catalog.json",
+    "designedUnique": 484,
+    "designedPerPlatform": {
+      "ios": 95,
+      "android": 95,
+      "windows": 481,
+      "linux": 484,
+      "macos": 481,
+      "web": 227
+    },
+    "gapToDesignPerPlatform": {
+      "ios": 9905,
+      "android": 9905,
+      "windows": 9519,
+      "linux": 9516,
+      "macos": 9519,
+      "web": 9773
+    },
+    "executedFullChainPerPlatform": {
+      "ios": 0,
+      "android": 0,
+      "windows": 0,
+      "linux": 61,
+      "macos": 0,
+      "web": 0
+    },
+    "demotedScrubFractionClones": [
+      "timeline.scrubRuler.firstQuarter",
+      "timeline.scrubRuler.nearEnd",
+      "timeline.scrubRuler.nearStart",
+      "timeline.scrubRuler.thirdQuarter"
+    ],
+    "webRuntimeExecuted": 0,
+    "webChromeWidgetSimulation": 11,
+    "linuxPilotAfterRework": 19,
+    "linux0621Rerun": 14,
+    "linux0622New": 28,
+    "linuxTotalExecutedFullChain": 61,
+    "rewrittenWeakAsserts": [
+      "hub.tool.open.audio",
+      "hub.tool.open.captions",
+      "hub.tool.open.erase",
+      "hub.tool.open.hdr",
+      "settings.a11y.selectLocale.ar",
+      "settings.a11y.selectLocale.en",
+      "settings.compliance.selectRegion.us"
+    ],
     "didNotAddTemplateVolume": true
   }
 }

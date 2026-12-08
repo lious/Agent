@@ -1,14 +1,17 @@
-/// ADR 0621 — Non-executing adapter harness bindings for scenarioIds.
+/// ADR 0621/0622 — Non-executing adapter harness bindings for scenarioIds.
 ///
 /// Android / iOS / Windows / macOS cannot run full-chain on this box
 /// (Android emulator removed / no KVM; no iOS/Windows/macOS hosts here).
 /// These maps bind kept catalog scenarioIds to intended runner entrypoints.
 /// Do **not** mark platforms.executedFullChain until a green run is recorded.
+///
+/// ADR 0622: scrub fraction clones removed from executed set; web VM
+/// kindOverride simulations are listed separately and are NOT Web runtime.
 library;
 
-/// ScenarioIds implemented as full-chain on Linux in ADR 0619 + 0621.
+/// ScenarioIds implemented as full-chain on Linux (0619 rework + 0621 + 0622).
 const catalogExecutedLinuxScenarioIds = <String>{
-  // 0619 pilot
+  // 0619 pilot (after ADR 0622 scrub demote)
   'drawer.open.collabConflict',
   'drawer.open.aiExecution',
   'drawer.open.audioLoudness',
@@ -21,11 +24,7 @@ const catalogExecutedLinuxScenarioIds = <String>{
   'settings.open.cloudQuota',
   'settings.open.localeA11y',
   'settings.open.releaseCompliance',
-  'timeline.scrubRuler.nearStart',
-  'timeline.scrubRuler.firstQuarter',
   'timeline.scrubRuler.mid',
-  'timeline.scrubRuler.thirdQuarter',
-  'timeline.scrubRuler.nearEnd',
   'media.insert.incrementsClips',
   'shell.editingBay.open.modelPackManager',
   'settings.a11y.selectLocale.en',
@@ -47,10 +46,39 @@ const catalogExecutedLinuxScenarioIds = <String>{
   'timeline.frameStep.back',
   'timeline.markIn.atPlayhead',
   'timeline.markOut.atPlayhead',
+  // 0622 batch
+  'settings.close.after.modelPacks',
+  'settings.close.after.hwCodec',
+  'settings.close.after.subscription',
+  'settings.close.after.cloudQuota',
+  'settings.close.after.localeA11y',
+  'settings.close.after.releaseCompliance',
+  'drawer.switch.collabConflict_to_aiExecution',
+  'drawer.switch.aiExecution_to_audioLoudness',
+  'drawer.switch.audioLoudness_to_hdrColor',
+  'drawer.switch.hdrColor_to_preview3d',
+  'drawer.switch.preview3d_to_qaErase',
+  'drawer.switch.qaErase_to_collabConflict',
+  'hub.renameDraft.draft-demo-1',
+  'hub.deleteDraftConfirm.draft-demo-1',
+  'hub.chrome.newDraft',
+  'settings.a11y.selectLocale.zh-Hans',
+  'settings.a11y.selectLocale.ja',
+  'settings.a11y.selectLocale.es',
+  'settings.compliance.selectRegion.cn',
+  'settings.compliance.selectRegion.eu',
+  'settings.compliance.selectRegion.uk',
+  'settings.compliance.selectRegion.jp',
+  'shell.editingBay.open.aiExecution',
+  'shell.editingBay.open.collabConflict',
+  'shell.editingBay.open.audioLoudness',
+  'shell.editingBay.open.hdrColor',
+  'shell.editingBay.open.preview3d',
+  'shell.editingBay.open.qaErase',
 };
 
-/// Same scenarioIds with web-specific asserts (0621 webDesktop pump).
-const catalogExecutedWebScenarioIds = <String>{
+/// ADR 0622 — VM webDesktop *simulation* only (not Web runtime executed).
+const catalogWebChromeWidgetSimulationScenarioIds = <String>{
   'hub.openDraft.draft-demo-1',
   'hub.duplicateDraft.draft-demo-1',
   'hub.searchDraft.draft-demo-1',
@@ -63,6 +91,9 @@ const catalogExecutedWebScenarioIds = <String>{
   'timeline.markIn.atPlayhead',
   'timeline.markOut.atPlayhead',
 };
+
+/// Web runtime executedFullChain — empty until chrome platform run is green.
+const catalogExecutedWebScenarioIds = <String>{};
 
 /// Bound for future Android instrumentation / integration_test — not executed.
 const catalogAndroidBoundScenarioIds = catalogExecutedLinuxScenarioIds;
@@ -85,24 +116,15 @@ enum CatalogAdapterPlatform {
   macos,
 }
 
-/// Returns bound scenarioIds for a platform. [executed] is true only when
-/// green full-chain runs exist for that platform in this ADR slice.
-Set<String> catalogBoundScenarioIds(
-  CatalogAdapterPlatform platform, {
-  bool executedOnly = false,
-}) {
-  switch (platform) {
-    case CatalogAdapterPlatform.linux:
-      return catalogExecutedLinuxScenarioIds;
-    case CatalogAdapterPlatform.web:
-      return catalogExecutedWebScenarioIds;
-    case CatalogAdapterPlatform.android:
-      return executedOnly ? <String>{} : catalogAndroidBoundScenarioIds;
-    case CatalogAdapterPlatform.ios:
-      return executedOnly ? <String>{} : catalogIosBoundScenarioIds;
-    case CatalogAdapterPlatform.windows:
-      return executedOnly ? <String>{} : catalogWindowsBoundScenarioIds;
-    case CatalogAdapterPlatform.macos:
-      return executedOnly ? <String>{} : catalogMacosBoundScenarioIds;
-  }
-}
+Set<String> catalogBoundScenarioIdsFor(CatalogAdapterPlatform platform) =>
+    switch (platform) {
+      CatalogAdapterPlatform.linux => catalogExecutedLinuxScenarioIds,
+      CatalogAdapterPlatform.web => catalogWebChromeWidgetSimulationScenarioIds,
+      CatalogAdapterPlatform.android => catalogAndroidBoundScenarioIds,
+      CatalogAdapterPlatform.ios => catalogIosBoundScenarioIds,
+      CatalogAdapterPlatform.windows => catalogWindowsBoundScenarioIds,
+      CatalogAdapterPlatform.macos => catalogMacosBoundScenarioIds,
+    };
+
+bool catalogPlatformMarksExecuted(CatalogAdapterPlatform platform) =>
+    platform == CatalogAdapterPlatform.linux;

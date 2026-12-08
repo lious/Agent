@@ -1,0 +1,30 @@
+00:00 +0: loading /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/commercial/catalog_scenario_0622_linux_test.dart
+00:00 +0: catalog:settings.close.after.modelPacks
+00:03 +1: catalog:settings.close.after.hwCodec
+00:06 +2: catalog:settings.close.after.subscription
+00:07 +3: catalog:settings.close.after.cloudQuota
+00:09 +4: catalog:settings.close.after.localeA11y
+00:11 +5: catalog:settings.close.after.releaseCompliance
+00:12 +6: catalog:drawer.switch.collabConflict_to_aiExecution
+00:13 +7: catalog:drawer.switch.aiExecution_to_audioLoudness
+00:14 +8: catalog:drawer.switch.audioLoudness_to_hdrColor
+00:15 +9: catalog:drawer.switch.hdrColor_to_preview3d
+00:16 +10: catalog:drawer.switch.preview3d_to_qaErase
+00:17 +11: catalog:drawer.switch.qaErase_to_collabConflict
+00:18 +12: catalog:hub.renameDraft.draft-demo-1
+00:19 +13: catalog:hub.deleteDraftConfirm.draft-demo-1
+00:19 +14: catalog:hub.chrome.newDraft
+00:20 +15: catalog:settings.a11y.selectLocale.zh-Hans
+00:21 +16: catalog:settings.a11y.selectLocale.ja
+00:22 +17: catalog:settings.a11y.selectLocale.es
+00:23 +18: catalog:settings.compliance.selectRegion.cn
+00:24 +19: catalog:settings.compliance.selectRegion.eu
+00:26 +20: catalog:settings.compliance.selectRegion.uk
+00:27 +21: catalog:settings.compliance.selectRegion.jp
+00:28 +22: catalog:shell.editingBay.open.aiExecution
+00:29 +23: catalog:shell.editingBay.open.collabConflict
+00:30 +24: catalog:shell.editingBay.open.audioLoudness
+00:30 +25: catalog:shell.editingBay.open.hdrColor
+00:31 +26: catalog:shell.editingBay.open.preview3d
+00:32 +27: catalog:shell.editingBay.open.qaErase
+00:33 +28: All tests passed!

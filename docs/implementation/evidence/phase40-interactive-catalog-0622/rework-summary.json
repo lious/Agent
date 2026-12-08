@@ -1,0 +1,27 @@
+{
+  "designedUnique": 484,
+  "designedPerPlatform": {
+    "ios": 95,
+    "android": 95,
+    "windows": 481,
+    "linux": 484,
+    "macos": 481,
+    "web": 227
+  },
+  "executedFullChainPerPlatform": {
+    "ios": 0,
+    "android": 0,
+    "windows": 0,
+    "linux": 61,
+    "macos": 0,
+    "web": 0
+  },
+  "demotedScrub": [
+    "timeline.scrubRuler.firstQuarter",
+    "timeline.scrubRuler.nearEnd",
+    "timeline.scrubRuler.nearStart",
+    "timeline.scrubRuler.thirdQuarter"
+  ],
+  "linuxExecutedCount": 61,
+  "webSimulation": 11
+}
