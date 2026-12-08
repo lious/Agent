@@ -10,6 +10,8 @@
 - [既有设计验证边界](tasks/VALIDATION.md)、[原始/兼容回归结果](tasks/regression-raw.json)。既有测试仅为设计合同与合成测试，不是App、模型、真机、性能或上线验证。
 - [结构化完整Page数据](reference/page-data.json)：保全筛选/分页未全部显示的数据、完整任务合同和Schema等全部顶层数据；配合[Page源码备份](reference/page-source.canvas.tsx)可恢复原始呈现和Schema构造。源码备份是规划文档，不是可运行App。
 
+- [开发流程规范：规划设计、审核优化、编码、测试](DEVELOPMENT-PROCESS.md)
+
 ## 最新执行规则（t80u，优先于历史快照）
 
 用户已明确授权本项目后续代码在助手云端开发环境与 GitHub `lious/Agent` 仓库之间处理、提交和推送，无需向当前本地电脑通讯；不得读取、同步或改动用户 Mac 旧工程。本项目旧的 offline-only / 源码不得云端处理表述不再作为当前限制。历史Page快照原文保留，仅用于追溯；发生冲突时以本节最新授权为准。此授权不等于允许启动任意任务、对外发布、购买或访问其他仓库。

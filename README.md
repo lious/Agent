@@ -3,6 +3,7 @@
 自己尝试搭建一个端侧 Agent。
 
 - [工程规格与 87 项原始任务](docs/studio/README.md)
+- [开发流程规范：规划设计、审核优化、编码、测试](docs/studio/DEVELOPMENT-PROCESS.md)
 - [真实本地视频闭环：启动、验收、范围与限制](docs/implementation/README.md)
 - [全部 87 项真实进度（无整任务虚报完成）](docs/implementation/task-status.json)
 
