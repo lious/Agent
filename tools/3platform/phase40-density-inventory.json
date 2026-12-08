@@ -1,18 +1,11 @@
 {
   "schema": "studio.phase40.densityInventory.v1",
   "timezone": "Asia/Shanghai",
-  "recordedAt": "2026-12-08T11:03:30+08:00",
+  "recordedAt": "2026-12-08T11:08:37+08:00",
   "rule": "REVOKED as floor evidence under t421u/t422u (ADR 0595). Parameterized mega/dense cases do NOT count toward ≥5000. Floor is PER-PLATFORM distinct behaviors — see phase40-distinct-coverage-inventory.json v2.",
   "ownerBar": "t421u distinct full-feature + t422u per-platform ≥5000 (ADR 0595); legacy t419u mega count revoked",
-  "baselineTip": "adfeab6fa8bba086dbb87396a062f2c9068505dd",
-  "acceptancePolicy": {
-    "markI010Complete": false,
-    "markI023Complete": false,
-    "markRealDeviceComplete": false,
-    "markStorePaidComplete": false,
-    "markXdFormalComplete": false,
-    "webUnavailableEncodeIsSuccess": false
-  },
+  "baselineTip": "24388b0e",
+  "acceptancePolicy": "Formal acceptances unmarked.",
   "features": [
     {
       "id": "TL-core-edits",
@@ -153,14 +146,11 @@
     "densityBarMet": false
   },
   "honestyNotes": [
-    "Do not mark I-010/I-023/真机/store/paid/Web encode/XD formal complete",
-    "plan-tap×8 remain single-button",
-    "Stress test ops via session APIs when commercial shell lacks buttons — labeled session_surface",
-    "t419u ≥5000 floor supersedes ADR 0585 'bar met / stop density' language",
-    "ADR 0588 closed shell_gap_slip_slide_buttons (DesktopWorkbenchSession + DesktopWorkbenchShell Keys)",
-    "ADR 0595 / t421u: revoke 5697 density bar; parameterized mega does not count",
-    "ADR 0595 / t422u: ≥5000 is per-platform (Linux, Web, Android each), not a cross-platform sum",
-    "See phase40-distinct-coverage-inventory.json for counting rules and gaps"
+    "Counting v3 stands",
+    "0603 +tests≈110; EXC covered 708/1033 (gap 325)",
+    "Covered probe admissions (close/conflict/output/package/gltf/render/release) + nle multicam + doc APIs + session chrome",
+    "designed≈8325 still <10000; honest ceiling for current catalogued surface",
+    "densityBarMet=false; formal acceptances unmarked; no param grids"
   ],
   "slice0582Measured": {
     "commercialFolder": "170/170 (+1 skipped)",
@@ -266,15 +256,21 @@
     "t422u": "per-platform",
     "t423u": "floor 10000"
   },
-  "adr": "0602",
+  "adr": "0603",
   "counting": "v3",
-  "note": "Distinct coverage lives in phase40-distinct-coverage-inventory.json (v3). densityBarMet=false until covered≥10000.",
+  "note": "Distinct coverage in phase40-distinct-coverage-inventory.json (v3). densityBarMet=false until covered≥10000.",
   "pointsTo": "tools/3platform/phase40-distinct-coverage-inventory.json",
   "linux": {
-    "designedDistinctApprox": 8057,
-    "coveredDistinctApprox": 4691,
-    "gapToFloor": 5309,
+    "designedDistinctApprox": 8325,
+    "coveredDistinctApprox": 4994,
+    "gapToFloor": 5006,
     "densityBarMet": false,
     "floor": 10000
+  },
+  "priorAdr": "0602",
+  "floors": {
+    "linux": 10000,
+    "web": 10000,
+    "android": 10000
   }
 }

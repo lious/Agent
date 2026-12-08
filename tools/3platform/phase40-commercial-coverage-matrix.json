@@ -1,7 +1,7 @@
 {
   "schema": "studio.phase40.commercialCoverageMatrix.v2",
   "ownerBar": "t421u distinct full-feature ≥5000; t422u PER-PLATFORM floor (not cross-platform sum); t404u full feature+operation paths; t403u Linux/Web/Android first",
-  "baselineTip": "5d528b63",
+  "baselineTip": "24388b0e",
   "shellSurfaces": [
     {
       "id": "SHELL-timeline",
@@ -2000,10 +2000,10 @@
     }
   },
   "distinctCoverageInventory": "tools/3platform/phase40-distinct-coverage-inventory.json",
-  "recordedAt": "2026-12-08T11:03:30+08:00",
+  "recordedAt": "2026-12-08T11:08:37+08:00",
   "timezone": "Asia/Shanghai",
-  "adr": "0602",
-  "priorAdr": "0601",
+  "adr": "0603",
+  "priorAdr": "0602",
   "counting": "v3",
   "floors": {
     "linux": 10000,
@@ -2011,23 +2011,23 @@
     "android": 10000
   },
   "distinctCoverage": {
-    "designedDistinctApprox": 8057,
-    "linuxCoveredDistinctApprox": 4691,
-    "linuxGapToFloor": 5309,
+    "designedDistinctApprox": 8325,
+    "linuxCoveredDistinctApprox": 4994,
+    "linuxGapToFloor": 5006,
     "webCoveredDistinctApprox": 63,
     "androidCoveredDistinctApprox": 0,
     "densityBarMet": false,
-    "exceptionCodesCoveredLinux": 690,
+    "exceptionCodesCoveredLinux": 708,
     "exceptionCodesDesigned": 1033,
-    "exceptionCodesStillGap": 343,
-    "minedProductBehaviorsDesigned": 1192,
-    "newDistinctTestsApprox": 52
+    "exceptionCodesStillGap": 325,
+    "minedProductBehaviorsDesigned": 1350,
+    "newDistinctTestsApprox": 110
   },
   "honestyNotes": [
     "Counting v3 stands",
-    "0602 +tests≈52; EXC covered 690/1033 (gap 343)",
-    "Grew designed from phase-40 planned packages + workbench panels + session ops + web/hw/model gates",
-    "designed≈8057 still <10000; honest ceiling for current catalogued surface",
+    "0603 +tests≈110; EXC covered 708/1033 (gap 325)",
+    "Covered probe admissions (close/conflict/output/package/gltf/render/release) + nle multicam + doc APIs + session chrome",
+    "designed≈8325 still <10000; honest ceiling for current catalogued surface",
     "densityBarMet=false; formal acceptances unmarked; no param grids"
   ]
 }

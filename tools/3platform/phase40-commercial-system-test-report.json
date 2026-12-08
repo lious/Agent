@@ -1,7 +1,7 @@
 {
   "schema": "studio.phase40.commercialSystemTest.v2",
   "timezone": "Asia/Shanghai",
-  "recordedAt": "2026-12-08T11:03:30+08:00",
+  "recordedAt": "2026-12-08T11:08:37+08:00",
   "priorTip": "b196f70d86c2b59f98d622c1b71666307e02a0ea",
   "matrix": "tools/3platform/phase40-commercial-coverage-matrix.json",
   "adrs": [
@@ -103,7 +103,7 @@
   },
   "ciNote": "CI URLs filled after push",
   "note": "ADR 0598 fills uncovered EXC/UIKEY paths. Linux≈2772/5000. Bar not met.",
-  "adr": "0602",
+  "adr": "0603",
   "distinctCoverageV2": {
     "adr": "0599",
     "ownerBars": {
@@ -241,8 +241,8 @@
     "densityBarMet": false,
     "recordedAt": "2026-12-08T10:58:49+08:00"
   },
-  "priorAdr": "0601",
-  "baselineTip": "5d528b63",
+  "priorAdr": "0602",
+  "baselineTip": "24388b0e",
   "counting": "v3",
   "ownerBars": {
     "t421u": "mutually distinct full-feature; mega param loops do NOT count",
@@ -255,23 +255,17 @@
     "android": 10000
   },
   "linux": {
-    "designedDistinctApprox": 8057,
-    "coveredDistinctApprox": 4691,
-    "gapToFloor": 5309,
+    "designedDistinctApprox": 8325,
+    "coveredDistinctApprox": 4994,
+    "gapToFloor": 5006,
     "densityBarMet": false,
-    "newDistinctTestsApprox": 52,
+    "newDistinctTestsApprox": 110,
     "verifiedSuites": {
-      "media_cache_exc2": "14/14",
-      "doc_batch2": "pass",
-      "billing_exc": "10/10",
-      "collab_exc": "7/7",
-      "archive_exc4": "6/6",
-      "collab_exc2": "5/5",
-      "batch_total": "52/52"
+      "batch": "all new suites pass (probes/nle/doc/session)"
     }
   },
   "web": {
-    "designedDistinctApprox": 8057,
+    "designedDistinctApprox": 8325,
     "coveredDistinctApprox": 63,
     "floor": 10000,
     "gapToFloor": 9937,
@@ -279,7 +273,7 @@
     "realSurfaceCeilingNote": "Web covered not expanded this slice."
   },
   "android": {
-    "designedDistinctApprox": 8057,
+    "designedDistinctApprox": 8325,
     "coveredDistinctApprox": 0,
     "floor": 10000,
     "gapToFloor": 10000,
@@ -289,9 +283,9 @@
   "acceptancePolicy": "Formal acceptances unmarked.",
   "honestyNotes": [
     "Counting v3 stands",
-    "0602 +tests≈52; EXC covered 690/1033 (gap 343)",
-    "Grew designed from phase-40 planned packages + workbench panels + session ops + web/hw/model gates",
-    "designed≈8057 still <10000; honest ceiling for current catalogued surface",
+    "0603 +tests≈110; EXC covered 708/1033 (gap 325)",
+    "Covered probe admissions (close/conflict/output/package/gltf/render/release) + nle multicam + doc APIs + session chrome",
+    "designed≈8325 still <10000; honest ceiling for current catalogued surface",
     "densityBarMet=false; formal acceptances unmarked; no param grids"
   ]
 }
