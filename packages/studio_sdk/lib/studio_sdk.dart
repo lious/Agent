@@ -196,6 +196,43 @@ final class StudioWorkspace {
     return project;
   }
 
+  /// Open or create the SQLite project that corresponds to a creation-hub draft.
+  /// [projectId] is the draft id so collab edits the same project the user opened,
+  /// not a side empty MemoryProjectCommandPort and not an unrelated demo-project.
+  ProjectDocument openOrCreateProject({
+    required String projectId,
+    required String title,
+  }) {
+    _cancelActiveGesture();
+    _clipboard = null;
+    clearPreviewProxies();
+    _requireMetadata();
+    requireId(projectId);
+    var project = _repository.read(projectId);
+    if (project == null) {
+      project = ProjectDocument.empty(
+        namespace: _repository.namespace,
+        projectId: projectId,
+        title: title,
+      );
+      _repository.create(project);
+    }
+    _activeProjectId = project.projectId;
+    _repository.selectProject(project.projectId);
+    _writer = _repository.acquireWriter(
+      project.projectId,
+      _uuid.v7(),
+      expectedEpoch: _repository.writerEpoch(project.projectId),
+    );
+    _autosave?.dispose();
+    _autosave = AutosaveScheduler(
+      checkpoint: _captureCheckpoint,
+      onError: (_) => _notifyPersistence(),
+    );
+    _repository.captureCheckpoint(_writer!);
+    return current;
+  }
+
   ProjectDocument get current => _repository.read(_activeProjectId)!;
   bool get canUndo =>
       _repository.commandHistory(_activeProjectId).undoCommandId != null;

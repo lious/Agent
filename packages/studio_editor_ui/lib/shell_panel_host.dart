@@ -93,12 +93,16 @@ final class ShellPanelControllers {
   late final EditorEraseSessionController eraseSession;
   late final EditorModelPackTransferController packTransfer;
   late bool usesMemoryCollabPort;
-  final bool collabPersisted;
+  bool collabPersisted;
   Widget? nativePeerPanel;
   late bool pairingIsWeb;
 
   /// Rebind collab to the current workspace project port.
-  void rebindCollab(CollabProjectPort port, {String deviceId = 'desktop-shell'}) {
+  void rebindCollab(
+    CollabProjectPort port, {
+    String deviceId = 'desktop-shell',
+    bool persisted = false,
+  }) {
     collab.dispose();
     collab = EditorCollabEditController(
       port: port,
@@ -106,6 +110,7 @@ final class ShellPanelControllers {
       deviceLabel: 'Desktop shell',
     );
     usesMemoryCollabPort = false;
+    collabPersisted = persisted;
   }
 
   Widget buildPanel(StudioFeatureEntry entry) {

@@ -9,6 +9,10 @@ import 'linux_hw_codec_probe_delegate.dart';
 import 'package:flutter/widgets.dart';
 import 'package:studio_sdk/studio_sdk.dart';
 import 'package:studio_editor_ui/studio_desktop_shell_app.dart';
+import 'package:studio_editor_ui/studio_editor_ui.dart';
+import 'package:studio_editor_ui/collab_session_bind.dart';
+import 'package:studio_editor_ui/creation_drafts.dart';
+import 'package:studio_collab_edit/studio_collab_edit.dart';
 import 'package:studio_peer_ui/studio_peer_ui.dart';
 import 'package:studio_peer_io/sidecar_store.dart';
 
@@ -37,6 +41,32 @@ void main(List<String> args) {
     tenantId: 'local',
     workspaceId: 'default',
   );
+  final workspacePort = WorkspaceProjectCommandPort(workspace);
+  final ledgerStore = CollabLedgerFileStore(Directory('$root/collab_sidecars'));
+  final collabNamespace = workspace.peerStorageScope;
+
+  Future<CollabSessionBinding> bindCollabSession(CreationDraft draft) async {
+    // draft.id ↔ SQLite projectId. Opening a draft switches the workspace
+    // active project away from the bootstrap demo-project so collab edits the
+    // same project the user opened — not a side MemoryProjectCommandPort.
+    workspace.openOrCreateProject(projectId: draft.id, title: draft.title);
+    final port = ProjectCommandCollabPort(WorkspaceProjectCommandPort(workspace));
+    final existing = await ledgerStore.read(collabNamespace, draft.id);
+    final ledger = CollabLedger(
+      namespace: collabNamespace,
+      projectId: draft.id,
+      onFlush: (snapshot) => ledgerStore.write(snapshot),
+    );
+    if (existing != null) {
+      ledger.restore(existing);
+    }
+    return CollabSessionBinding(
+      port: port,
+      ledger: ledger,
+      ledgerPersisted: true,
+    );
+  }
+
   runApp(
     bool.fromEnvironment('STUDIO_SIGNED_IMPORT_PREVIEW')
         ? SkillImportHost(workspace: workspace)
@@ -48,6 +78,9 @@ void main(List<String> args) {
               listRecovery: workspace.recoverableMetadataSessions,
               recoverSession: workspace.recoverMetadataSession,
             ),
+            projectPort: workspacePort,
+            bindCollabSession: bindCollabSession,
+            collabPersisted: true,
             loadPlaySession: (sessionId) {
               final store = PlaySessionFileStore(Directory('$root/play_sessions'));
               return store.read(sessionId);

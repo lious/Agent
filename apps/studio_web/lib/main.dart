@@ -40,27 +40,97 @@ import 'package:studio_assets/studio_signed_skill_import_web.dart';
 import 'skill_import_panel.dart';
 import 'skill_source_web.dart';
 import 'peer_panel.dart';
+import 'web_sidecars.dart';
+import 'package:studio_collab_edit/studio_collab_edit.dart';
+import 'package:studio_editor_ui/collab_session_bind.dart';
+import 'package:studio_editor_ui/creation_drafts.dart';
 import 'import_fixture_composition.dart';
 
-void main() => runApp(
-  StudioDesktopShellApp(
-    pairingIsWeb: true,
-    storageLabel: '自动保存：浏览器 localStorage（非云同步）',
-    storage: WebCreationDraftsStorage(
-      getItem: (key) => web.window.localStorage.getItem(key),
-      setItem: (key, value) => web.window.localStorage.setItem(key, value),
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final ns = Namespace('studio', 'local', 'web');
+  BrowserProjectStore? store;
+  try {
+    store = await BrowserProjectStore.open('studio-web-shell-v1', ns);
+    await store.openProject(
+      ProjectDocument.empty(
+        namespace: ns,
+        projectId: 'web-shell-pairing',
+        title: 'Web pairing',
+      ),
+    );
+  } catch (_) {
+    store = null;
+  }
+  final collabSidecar = WebCollabLedgerStore(
+    getItem: (key) => web.window.localStorage.getItem(key),
+    setItem: (key, value) => web.window.localStorage.setItem(key, value),
+  );
+  final playSidecar = WebPlaySessionStore(
+    getItem: (key) => web.window.localStorage.getItem(key),
+    setItem: (key, value) => web.window.localStorage.setItem(key, value),
+  );
+  final collabNs = ns.key;
+
+  Future<CollabSessionBinding> bindFactory(CreationDraft draft) async {
+    final active = store;
+    if (active == null) {
+      throw StateError('BrowserProjectStore unavailable');
+    }
+    final doc = await active.openProject(
+      ProjectDocument.empty(
+        namespace: ns,
+        projectId: draft.id,
+        title: draft.title,
+      ),
+    );
+    final commands = BrowserProjectCommandPort(active, draft.id, doc);
+    final existing = await collabSidecar.read(collabNs, draft.id);
+    final ledger = CollabLedger(
+      namespace: collabNs,
+      projectId: draft.id,
+      onFlush: (snapshot) => collabSidecar.write(snapshot),
+    );
+    if (existing != null) {
+      ledger.restore(existing);
+    }
+    return CollabSessionBinding(
+      port: ProjectCommandCollabPort(commands),
+      ledger: ledger,
+      ledgerPersisted: true,
+    );
+  }
+
+  runApp(
+    StudioDesktopShellApp(
+      pairingIsWeb: true,
+      nativePeerPanel: store == null
+          ? null
+          : WebPeerPanel(
+              store: store,
+              projectId: 'web-shell-pairing',
+            ),
+      bindCollabSession: store == null ? null : bindFactory,
+      collabPersisted: store != null,
+      loadPlaySession: playSidecar.read,
+      savePlaySession: playSidecar.write,
+      storageLabel: '自动保存：浏览器 localStorage（非云同步）',
+      storage: WebCreationDraftsStorage(
+        getItem: (key) => web.window.localStorage.getItem(key),
+        setItem: (key, value) => web.window.localStorage.setItem(key, value),
+      ),
+      renderExecutor: createStudioWebRenderExecutor(),
+      asrTranscriber: const UnavailableLocalAsrTranscriber(),
+      visionTracker: const UnavailableLocalVisionTracker(),
+      portraitMatter: const UnavailableLocalPortraitMatter(),
+      voiceEnhancer: const UnavailableLocalVoiceEnhancer(),
+      proxyTranscoder: const UnavailableProxyTranscoder(),
+      preRenderExecutor: const UnavailablePreRenderExecutor(),
+      sceneCutDetector: const UnavailableLocalSceneCutDetector(),
+      captionTranslator: const UnavailableLocalCaptionTranslator(),
     ),
-    renderExecutor: createStudioWebRenderExecutor(),
-    asrTranscriber: const UnavailableLocalAsrTranscriber(),
-    visionTracker: const UnavailableLocalVisionTracker(),
-    portraitMatter: const UnavailableLocalPortraitMatter(),
-    voiceEnhancer: const UnavailableLocalVoiceEnhancer(),
-    proxyTranscoder: const UnavailableProxyTranscoder(),
-    preRenderExecutor: const UnavailablePreRenderExecutor(),
-    sceneCutDetector: const UnavailableLocalSceneCutDetector(),
-    captionTranslator: const UnavailableLocalCaptionTranslator(),
-  ),
-);
+  );
+}
 
 class WebStudioApp extends StatefulWidget {
   const WebStudioApp({super.key}) : importFixture = null;

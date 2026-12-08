@@ -11,6 +11,7 @@ import 'package:studio_editor_ui/shell_panel_host.dart';
 import 'package:studio_editor_ui/studio_desktop_shell_app.dart';
 import 'package:studio_editor_ui/studio_platform_ux.dart';
 import 'package:studio_editor_ui/collab_edit_panel.dart';
+import 'package:studio_editor_ui/collab_session_bind.dart';
 import 'package:studio_editor_ui/ai_project_writeback.dart';
 
 void main() {
@@ -107,14 +108,39 @@ void main() {
   });
 
   test('web pairing mode shows RTC blocked honesty without native panel', () {
-    final panel = DevicePairingPanel(isWeb: true) as DevicePairingPanel;
+    final panel = DevicePairingPanel(isWeb: true);
     expect(panel.isWeb, isTrue);
     expect(panel.nativePeerPanel, isNull);
-    // Build subtitle the same way as the widget for an honest Web label.
     const label =
         'Web：可展示邀请码与手动地址；直接 RTC 当前不可用，跨设备 Web 参与标为受阻。口令不能单独发起。';
     expect(label.contains('直接 RTC 当前不可用'), isTrue);
     expect(label.contains('跨设备 Web 参与标为受阻'), isTrue);
+  });
+
+  testWidgets('web pairing with injected WebPeerPanel keeps honesty + host',
+      (tester) async {
+    await tester.pumpWidget(
+      StudioDesktopShellApp(
+        kindOverride: StudioPlatformUxKind.webDesktop,
+        drafts: CreationDraftsController(seed: const []),
+        initialWidth: 1280,
+        pairingIsWeb: true,
+        nativePeerPanel: const Text(
+          'WEB_PEER_PANEL_MARKER',
+          key: Key('web-peer-panel'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('creation-hub-handoff')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('settings-entry-devicePairing')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('settings-entry-devicePairing')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('device-pairing-panel')), findsOneWidget);
+    expect(find.textContaining('直接 RTC 当前不可用'), findsWidgets);
+    expect(find.byKey(const Key('device-pairing-native-host')), findsOneWidget);
+    expect(find.byKey(const Key('web-peer-panel')), findsOneWidget);
   });
 
   test('play host without sidecar stays honest; with sidecar can persist',
@@ -208,5 +234,57 @@ void main() {
       controllers.buildPanel(StudioFeatureEntry.devicePairing),
       isA<DevicePairingPanel>(),
     );
+  });
+
+  testWidgets('bindCollabSession wires non-memory port and persisted ledger',
+      (tester) async {
+    final seed = ProjectDocument.empty(
+      namespace: Namespace('studio', 'local', 'bind'),
+      projectId: 'draft-bind-1',
+      title: 'Bound',
+    );
+    final port = MemoryProjectCommandPort(seed);
+    // Production shells inject Workspace/Browser ports; the binder here
+    // proves the shell rebinds away from the hub Memory fixture.
+    var binderCalls = 0;
+    final draft = CreationDraft(
+      id: 'draft-bind-1',
+      title: 'Bound',
+      kind: CreationDraftKind.video,
+      updatedAt: DateTime.utc(2026, 12, 8),
+      project: const {'clips': <dynamic>[], 'tracks': <dynamic>[]},
+    );
+    await tester.pumpWidget(
+      StudioDesktopShellApp(
+        kindOverride: StudioPlatformUxKind.linuxDesktop,
+        drafts: CreationDraftsController(seed: [draft]),
+        initialWidth: 1280,
+        bindCollabSession: (opened) async {
+          binderCalls++;
+          expect(opened.id, 'draft-bind-1');
+          final ledger = CollabLedger(
+            namespace: 'studio.local.bind',
+            projectId: opened.id,
+            onFlush: (_) async {},
+          );
+          return CollabSessionBinding(
+            port: ProjectCommandCollabPort(port),
+            ledger: ledger,
+            ledgerPersisted: true,
+          );
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+    final state = tester.state<StudioDesktopShellAppState>(
+      find.byType(StudioDesktopShellApp),
+    );
+    expect(state.controllers.usesMemoryCollabPort, isTrue);
+    await state.openWorkbench(draft);
+    await tester.pumpAndSettle();
+    expect(binderCalls, 1);
+    expect(state.controllers.usesMemoryCollabPort, isFalse);
+    expect(state.controllers.collabPersisted, isTrue);
+    expect(state.controllers.collab.project.projectId, 'draft-bind-1');
   });
 }

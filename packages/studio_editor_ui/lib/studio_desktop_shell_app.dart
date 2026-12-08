@@ -28,9 +28,8 @@ import 'package:studio_editor_ui/desktop_workbench_shell.dart';
 import 'package:studio_editor_ui/settings_capability_center.dart';
 import 'package:studio_editor_ui/shell_panel_host.dart';
 import 'package:studio_editor_ui/play_presentation_host.dart';
-import 'package:studio_collab_edit/studio_collab_edit.dart';
-import 'package:studio_editor_ui/draft_bound_project_port.dart';
-import 'package:studio_editor_ui/collab_edit_panel.dart';
+import 'package:studio_editor_ui/collab_session_bind.dart';
+import 'package:studio_editor_ui/ai_project_writeback.dart';
 import 'package:studio_editor_ui/model_pack_transfer.dart';
 import 'package:studio_editor_ui/studio_platform_ux.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
@@ -78,6 +77,9 @@ class StudioDesktopShellApp extends StatefulWidget {
     this.pairingIsWeb = false,
     this.loadPlaySession,
     this.savePlaySession,
+    this.projectPort,
+    this.bindCollabSession,
+    this.collabPersisted = false,
   });
 
   final StudioPlatformUxKind? kindOverride;
@@ -115,6 +117,13 @@ class StudioDesktopShellApp extends StatefulWidget {
   final bool pairingIsWeb;
   final PlaySessionLoad? loadPlaySession;
   final PlaySessionSave? savePlaySession;
+  /// Initial workspace/browser project port. When null, hub may use a test
+  /// MemoryProjectCommandPort fixture only until [bindCollabSession] runs.
+  final ProjectCommandPort? projectPort;
+  /// Required for production shells: bind collab to the durable project for
+  /// the open draft (WorkspaceProjectCommandPort / BrowserProjectCommandPort).
+  final CollabSessionBinder? bindCollabSession;
+  final bool collabPersisted;
 
   @override
   State<StudioDesktopShellApp> createState() => StudioDesktopShellAppState();
@@ -194,6 +203,8 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
       packTransferDelegate: widget.packTransferDelegate,
       nativePeerPanel: widget.nativePeerPanel,
       pairingIsWeb: widget.pairingIsWeb,
+      projectPort: widget.projectPort,
+      collabPersisted: widget.collabPersisted,
     );
     prefabLoader = widget.prefabLoader ?? PrefabAssetLoader();
     prefabRegistry = widget.prefabRegistry;
@@ -242,7 +253,7 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
     setState(() => route = StudioDesktopRoute.hub);
   }
 
-  void openWorkbench(CreationDraft draft) {
+  Future<void> openWorkbench(CreationDraft draft) async {
     _save();
     _syncing = true;
     drafts.open(draft.id);
@@ -256,41 +267,29 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
       saveStatus = '工程快照损坏；已回退内存工程';
     }
     _syncing = false;
-    _rebindCollabToOpenDraft(draft);
     setState(() => route = StudioDesktopRoute.workbench);
+    await _rebindCollabToOpenDraft(draft);
+    if (mounted) setState(() {});
   }
 
-  final Map<String, DraftBoundProjectPort> _draftCollabPorts = {};
-
-  void _rebindCollabToOpenDraft(CreationDraft draft) {
-    // Reuse the same port instance for this draft so edits hit one project,
-    // not a freshly minted empty MemoryProjectCommandPort copy.
-    final port = _draftCollabPorts.putIfAbsent(
-      draft.id,
-      () => DraftBoundProjectPort.bind(
-        draft: draft,
-        readProject: () {
-          CreationDraft? current;
-          for (final item in drafts.drafts) {
-            if (item.id == draft.id) {
-              current = item;
-              break;
-            }
-          }
-          return Map<String, dynamic>.from(current?.project ?? draft.project);
-        },
-        writeProject: (project) {
-          drafts.saveProject(draft.id, project);
-        },
-      ),
+  Future<void> _rebindCollabToOpenDraft(CreationDraft draft) async {
+    final bind = widget.bindCollabSession;
+    if (bind == null) {
+      // Honest refusal: do not mint a MemoryProjectCommandPort and call it done.
+      controllers.collab.syncPathLabel =
+          '未注入工作区/浏览器工程端口绑定；协作不能冒充已接到当前工程';
+      controllers.collabPersisted = false;
+      controllers.usesMemoryCollabPort = controllers.usesMemoryCollabPort;
+      return;
+    }
+    final binding = await bind(draft);
+    controllers.rebindCollab(
+      binding.port,
+      persisted: binding.ledgerPersisted,
     );
-    controllers.rebindCollab(ProjectCommandCollabPort(port));
-    final ledger = CollabLedger(
-      namespace: 'studio.local.draft',
-      projectId: draft.id,
-    );
-    controllers.collab.attachLedger(ledger);
-    // Default shell has no live peer client until pairing completes.
+    if (binding.ledger != null) {
+      controllers.collab.attachLedger(binding.ledger!);
+    }
     controllers.collab.attachPeerSync();
   }
 
@@ -301,7 +300,7 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
       prefabId: asset.type == 'playCover' ? asset.id : null,
       prefabLabel: asset.label,
     );
-    openWorkbench(draft);
+    unawaited(openWorkbench(draft));
     if (asset.type != 'playCover') {
       session.applyPrefab(
         assetId: asset.id,
@@ -335,7 +334,7 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
         entry == StudioFeatureEntry.toolErase) {
       session.openDrawer(StudioFeatureEntry.qaErase);
     }
-    openWorkbench(draft);
+    unawaited(openWorkbench(draft));
   }
 
   Future<void> openPlayPresentation(PlayPresentationKind kind) async {

@@ -23,3 +23,16 @@
 2. 默认壳配对：`studio_demo` 注入现有 `PeerPanel`；Web `pairingIsWeb: true` 标明 RTC 不可用与跨设备受阻。
 3. 玩法宿主：`PlayPresentationController` 接到 `PlaySessionLedger`；有 sidecar 读写才标已落盘，否则诚实「尚未持久」。
 4. 提交/接收：接到本机账本；若注入 peer catch-up/fetch 则走补齐路径。面板展示同步路径文案。默认壳未完成配对时仍是「账本 + 本地」，不是假装已接网络。
+
+
+## Follow-up after 7b3fd716 review (2026-12-08 17:06 +0800 Asia/Shanghai)
+
+1. **Project port (design 5.2)** — Default desktop shell (`apps/studio_demo`) injects `WorkspaceProjectCommandPort` + `bindCollabSession` that calls `StudioWorkspace.openOrCreateProject(projectId: draft.id)`. Mapping: `CreationDraft.id` == SQLite `projectId`. Bootstrap `demo-project` remains only until a draft is opened; opening a draft switches the active workspace project. Default Web shell opens `BrowserProjectStore` and binds `BrowserProjectCommandPort` the same way. Shell refuses to mint a memory port when binder is missing (honest label). `DraftBoundProjectPort` kept for tests/legacy only.
+
+2. **Collab ledger sidecar** — Desktop: `CollabLedgerFileStore` under data dir `collab_sidecars/`; restore on reopen; does not bump `studio_store` user_version. Web: `WebCollabLedgerStore` via browser localStorage (injected); panel `persisted` true when binder succeeds.
+
+3. **WebPeerPanel (design 5.1)** — Default Web shell mounts `WebPeerPanel` as `nativePeerPanel` and keeps RTC-blocked honesty copy in `DevicePairingPanel`.
+
+4. **Web play sidecar** — `WebPlaySessionStore` wired to shell `loadPlaySession`/`savePlaySession`. Verified with injectable round-trip test (same adapter contract as localStorage).
+
+Not claimed: physical dual-device, real Bonjour discovery, full-platform RTC, Chrome IndexedDB E2E of shell bootstrap this turn.

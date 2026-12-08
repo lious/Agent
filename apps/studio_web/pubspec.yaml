@@ -44,6 +44,9 @@
     },
     "studio_nle_ops": {
       "path": "../../packages/studio_nle_ops"
+    },
+    "studio_collab_edit": {
+      "path": "../../packages/studio_collab_edit"
     }
   },
   "dev_dependencies": {
