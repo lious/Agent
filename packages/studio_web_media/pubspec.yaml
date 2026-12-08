@@ -9,6 +9,9 @@
   "dependencies": {
     "studio_contracts": {
       "path": "../studio_contracts"
+    },
+    "studio_interchange": {
+      "path": "../studio_interchange"
     }
   },
   "dev_dependencies": {

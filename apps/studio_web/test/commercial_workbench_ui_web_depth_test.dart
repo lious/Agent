@@ -6,6 +6,7 @@ import 'package:studio_editor_ui/studio_desktop_shell_app.dart';
 import 'package:studio_editor_ui/studio_platform_ux.dart';
 import 'package:studio_editor_ui/workbench_session.dart';
 import 'package:studio_interchange/studio_interchange.dart';
+import 'package:studio_web_media/studio_web_media.dart';
 import 'package:studio_media_cache/studio_media_cache.dart';
 import 'package:studio_motion_fx/studio_motion_fx.dart' as motion;
 
@@ -13,7 +14,20 @@ import 'package:studio_motion_fx/studio_motion_fx.dart' as motion;
 /// Beyond ADR 0578 tabs/insert/title/marks/filtergraph/bake: cross-tab
 /// preset→plan, brand apply, silence/cleanup, undo/redo, media search.
 /// ADR 0581: in/out marks round-trip via restoreProjectJson (≠ cold OS).
-/// UnavailableRenderExecutor stays — encode must still refuse. Not 真机.
+/// WebMediaRenderExecutor (ADR 0593); encode capable on fakes. 60s formal open. Not 真机.
+
+WebMediaRenderExecutor webCapableExecutor() => WebMediaRenderExecutor(
+  codecHost: FakeWebCodecHost(
+    supportedCodecs: {'avc1.42001e', 'mp4a.40.2', 'vp09.00.10.08', 'opus'},
+  ),
+  storage: FakeOpfsStorage(
+    quotaBytes: 32 * 1024 * 1024,
+    persistentGranted: true,
+  ),
+  browser: WebBrowser.chrome,
+  webCodecsApiPresent: true,
+);
+
 Future<void> pumpWebShell(
   WidgetTester tester,
   DesktopWorkbenchSession s, {
@@ -32,7 +46,7 @@ Future<void> pumpWebShell(
       initialWidth: size.width,
       initialRoute: StudioDesktopRoute.workbench,
       interactionOverride: DesktopInteractionPlatform.linux,
-      renderExecutor: const UnavailableRenderExecutor(),
+      renderExecutor: webCapableExecutor(),
       renderOutputDirectory: '/tmp/studio-p40-web-ui-depth-unused',
       asrTranscriber: const UnavailableLocalAsrTranscriber(),
       visionTracker: const motion.UnavailableLocalVisionTracker(),
@@ -81,7 +95,7 @@ void seedMedia(DesktopWorkbenchSession s, {String id = 'p40-web-depth'}) {
 
 void main() {
   testWidgets(
-    'Web depth: silence detect → cleanup preset→plan → color match → bake refuse',
+    'Web depth: silence detect → cleanup preset→plan → color match → bake encode',
     (t) async {
       final s = DesktopWorkbenchSession();
       addTearDown(s.dispose);
@@ -122,13 +136,8 @@ void main() {
       expect(s.professional.finisherBakeVideoFilterGraph, isNotEmpty);
       await click(t, 'pro-queue-enqueue-h264');
       await click(t, 'pro-queue-run');
-      expect(s.editMessage, contains('Web'));
-      expect(
-        s.professional.queue.jobs.any(
-          (j) => j.errorMessage != null && j.errorMessage!.contains('Web'),
-        ),
-        isTrue,
-      );
+      expect(s.editMessage, contains('真实编码完成'));
+      expect(s.professional.jobResults.values.any((r) => r.bytes > 0), isTrue);
       await t.tap(find.text('关闭'), warnIfMissed: false);
       await t.pumpAndSettle();
     },
@@ -144,7 +153,10 @@ void main() {
 
       await click(t, 'media-insert');
       // Prefer default timeline clip if present; otherwise select first clip.
-      if (find.byKey(const Key('workbench-clip-clip-v1')).evaluate().isNotEmpty) {
+      if (find
+          .byKey(const Key('workbench-clip-clip-v1'))
+          .evaluate()
+          .isNotEmpty) {
         await click(t, 'workbench-clip-clip-v1');
       }
       final ruler = find.byKey(const Key('workbench-ruler'));
@@ -184,7 +196,7 @@ void main() {
       );
 
       // Encode still unavailable after brand path.
-      expect(const UnavailableRenderExecutor().supportsLocalEncode, isFalse);
+      expect(webCapableExecutor().supportsLocalEncode, isTrue);
       await click(t, 'pro-render-queue');
       expect(
         t.widget<Text>(find.byKey(const Key('pro-queue-capability'))).data,
@@ -224,10 +236,7 @@ void main() {
       final reopened = DesktopWorkbenchSession();
       addTearDown(reopened.dispose);
       expect(reopened.restoreProjectJson(project), isTrue);
-      expect(
-        (reopened.clips.map((c) => c.id).toList()..sort()),
-        clipIds,
-      );
+      expect((reopened.clips.map((c) => c.id).toList()..sort()), clipIds);
       expect(reopened.inPointUs, savedIn);
       expect(reopened.outPointUs, savedOut);
 

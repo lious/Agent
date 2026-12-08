@@ -1293,8 +1293,8 @@
     {
       "id": "GAP-web-encode",
       "name": "Web 本地 FFmpeg/编码执行器",
-      "severity": "launch_blocker",
-      "evidence": "ADR 0563 CST-W1"
+      "severity": "implemented_cloud_contract_formal_60s_open",
+      "evidence": "ADR 0593 WebMediaRenderExecutor wired in studio_web; bytes>0 receipt on capable Chrome fakes; formal V-007/I-020 60s matrix still open; webUnavailableEncodeIsSuccess=false"
     },
     {
       "id": "GAP-android-emulator",
@@ -1868,6 +1868,20 @@
       "web": "partial_session_api_shared",
       "android": "gap",
       "evidence": "commercial_shell_rail_search_ui_test 6/6 ADR 0591; not launch acceptance"
+    },
+    {
+      "id": "CHAIN-web-local-encode",
+      "steps": [
+        "feature detect VideoEncoder",
+        "admit mp4box+mediabunny",
+        "supportsLocalEncode gate",
+        "execute → bytes receipt / honest refuse",
+        "cancel idempotent"
+      ],
+      "linux": "n/a_web",
+      "web": "covered_web_media_executor_contract",
+      "android": "n/a",
+      "evidence": "web_media_render_executor_test 8/8 + studio_web CST-W1/ops/UI ADR 0593; 60s formal open"
     }
   ],
   "acceptancePolicy": {
@@ -1951,13 +1965,14 @@
       "I-010 formal",
       "I-023 60s A-V 真机",
       "OS cold reopen",
-      "Web local encode (forbidden unless asked)",
       "store",
       "paid",
       "XD formal",
-      "plan_tap×8 title-only"
+      "plan_tap×8 title-only",
+      "Web encode formal 60s V-007/I-020 matrix (implemented path; not measured)"
     ],
     "furtherCloudWithoutNewSurface": "redundant_density",
-    "evidence": "docs/implementation/evidence/cloud-ceiling-0592/cloud-ceiling.md"
+    "evidence": "docs/implementation/evidence/cloud-ceiling-0592/cloud-ceiling.md",
+    "webEncode": "ADR0593 implemented/in-progress; formal 60s open; not Unavailable forever"
   }
 }

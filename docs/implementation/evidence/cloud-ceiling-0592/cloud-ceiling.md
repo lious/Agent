@@ -63,3 +63,9 @@ Tip `e5f68dae` (ADR 0589): android/desktop/ios-simulator all **success**, includ
 ## Policy
 
 Further cloud work without a new product surface or user-authorized scope (真机 path, Web encode ask, store) would be redundant density. All `mark*Complete=false`.
+
+
+## Update (ADR 0593)
+
+User authorized Web local encode. `GAP-web-encode` is no longer “forbidden /
+Unavailable forever”: executor implemented and wired; **formal 60s matrix still open**.

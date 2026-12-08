@@ -2,7 +2,9 @@ import 'package:studio_media_cache/studio_media_cache.dart';
 import 'package:studio_motion_fx/studio_motion_fx.dart';
 import 'package:studio_audio_dsp/studio_audio_dsp.dart';
 import 'package:studio_nle_ops/studio_nle_ops.dart';
+
 import 'creation_drafts_web_storage.dart';
+import 'web_render_host.dart';
 
 import 'package:studio_editor_ui/project_inspector.dart';
 import 'package:studio_editor_ui/model_pack_manager.dart';
@@ -20,7 +22,6 @@ import 'package:studio_editor_ui/preview_3d_panel.dart';
 import 'package:studio_editor_ui/hw_codec_diagnostics_panel.dart';
 import 'package:studio_editor_ui/qa_erase_workbench_panel.dart';
 import 'package:studio_editor_ui/studio_desktop_shell_app.dart';
-import 'package:studio_interchange/studio_interchange.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -48,7 +49,7 @@ void main() => runApp(
       getItem: (key) => web.window.localStorage.getItem(key),
       setItem: (key, value) => web.window.localStorage.setItem(key, value),
     ),
-    renderExecutor: const UnavailableRenderExecutor(),
+    renderExecutor: createStudioWebRenderExecutor(),
     asrTranscriber: const UnavailableLocalAsrTranscriber(),
     visionTracker: const UnavailableLocalVisionTracker(),
     portraitMatter: const UnavailableLocalPortraitMatter(),

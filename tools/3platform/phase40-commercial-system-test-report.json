@@ -1,8 +1,8 @@
 {
   "schema": "studio.phase40.commercialSystemTest.v2",
   "timezone": "Asia/Shanghai",
-  "recordedAt": "2026-12-08T10:23:32+08:00",
-  "priorTip": "64c78d08bcd67f13d8d7b4deda0097ae0adcbf9b",
+  "recordedAt": "2026-12-08T10:31:18+08:00",
+  "priorTip": "9453c673c65ea4889e3dc11038337a268f729a1c",
   "matrix": "tools/3platform/phase40-commercial-coverage-matrix.json",
   "adrs": [
     "0562",
@@ -35,7 +35,8 @@
     "0589",
     "0590",
     "0591",
-    "0592"
+    "0592",
+    "0593"
   ],
   "uiInteraction": {
     "promotedFromPlanTap": 0,
@@ -87,8 +88,9 @@
     "shellRailSearch": "CLOSED — Key(workbench-rail-search) on DesktopWorkbenchShell + commercial_shell_rail_search_ui_test 6/6 (ADR 0591)",
     "cloudCeiling0592": "ADR 0592 docs+verification; commercial 3486 passed / 3 skipped; key suites 32 passed; no new unbound shell surface; formal acceptance false",
     "commercialOnlyRerun0592": "3486/3486 (+3 skipped)",
-    "keySuites0592": "rail 6 + slip/slide 6 + cold-reopen 4 + i023 mute/solo 16 = 32 passed"
+    "keySuites0592": "rail 6 + slip/slide 6 + cold-reopen 4 + i023 mute/solo 16 = 32 passed",
+    "webLocalEncode0593": "IMPLEMENTED path — WebMediaRenderExecutor + studio_web wire; studio_web_media 14/14; web CST/ops 9/9; web UI 6/6; 60s formal OPEN; webUnavailableEncodeIsSuccess=false"
   },
   "ciNote": "CI URLs filled after push",
-  "note": "ADR 0592 documents cloud-automatable commercial-launch ceiling. Closed on cloud: density≥5000, slip/slide, I-023 cloud soak, process reopen, rail search. Still open: I-010, I-023 真机 60s A-V, OS cold reopen, Web encode, store, paid, XD formal, plan_tap×8. Further cloud work without new product surface or authorized scope is redundant density."
+  "note": "ADR 0593 lands Web local encode executor (WebCodecs + mp4box/mediabunny admit; not ffmpeg.wasm / not native FFmpeg). CST-W1 Unavailable default retired. Formal 60s V-007/I-020 matrix still open. Other launch blockers unchanged."
 }

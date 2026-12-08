@@ -30,6 +30,9 @@
     "studio_interchange": {
       "path": "../../packages/studio_interchange"
     },
+    "studio_web_media": {
+      "path": "../../packages/studio_web_media"
+    },
     "studio_media_cache": {
       "path": "../../packages/studio_media_cache"
     },

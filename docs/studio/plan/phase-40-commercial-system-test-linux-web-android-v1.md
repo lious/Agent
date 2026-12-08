@@ -1,9 +1,19 @@
-# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.26
+# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.27
 
 日期：2026-12-07（Asia/Shanghai）  
 基线 tip（第一轮报告）：`a7e5e476596e622176bb9bccedc6750db2838ce4`（ADR 0564）  
 计划原文：`7e058a8c`（ADR 0562）；CST-W1：`724b66cf`（ADR 0563）  
 English theme: *Full commercial-launch coverage — every feature & operation chain on Linux/Web/Android; no sampling theater*
+
+## 0x. v1.27 修订（ADR 0593 · Web 本地编码执行器 · 用户授权）
+
+- 用户授权推进 Web 本地编码（非 CloudAgent PR；仍在 `feat/studio-foundation-20261125`）。
+- 新增 `WebMediaRenderExecutor`（`studio_web_media`）：WebCodecs + mp4box/mediabunny 候选承认；**非** ffmpeg.wasm；**非**原生 FFmpeg 冒充。
+- `apps/studio_web/lib/main.dart` 默认接线 `createStudioWebRenderExecutor()`，退役默认 `UnavailableRenderExecutor`。
+- 诚实拒绝：`CODEC_UNSUPPORTED` / `WEB_STORAGE_NOT_DURABLE` / `BROWSER_FEATURE_UNVERIFIED` / `RENDER_CANCELLED` / 空输入；成功路径 **bytes>0**。
+- 测试：`studio_web_media` **14/14**；CST-W1+ops **9/9**；web UI/depth **6/6**。
+- **60s Chrome/Edge 正式验收仍开放**（本回合未测浏览器矩阵）；acceptancePolicy 全 false；不改 frozen remainingAcceptance。
+- 上线门禁其余项（I-010/I-023 真机/商店/付费/XD/OS cold）仍未满足。
 
 ## 0w. v1.26 修订（ADR 0592 · 云端可自动化商业上线天花板 · 诚实）
 
