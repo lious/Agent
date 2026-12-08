@@ -1,8 +1,8 @@
 {
   "schema": "studio.phase40.commercialSystemTest.v2",
   "timezone": "Asia/Shanghai",
-  "recordedAt": "2026-12-08T11:20:38+08:00",
-  "priorTip": "7d155bff",
+  "recordedAt": "2026-12-08T11:27:34+08:00",
+  "priorTip": "ba599b10",
   "matrix": "tools/3platform/phase40-commercial-coverage-matrix.json",
   "adrs": [
     "0562",
@@ -87,7 +87,7 @@
   "gates": {
     "fullDirectedPlusCommercial": "5713/5713 (+1 skipped) — prior 2779 + 2934",
     "commercialOnly": "3454/3454 (+1 skipped) — ADR 0587",
-    "densityBar": "NOT MET — ADR 0606 Linux≈7855/10000 gap≈2145; designed≈10109",
+    "densityBar": "MET (linux distinct floor only) — ADR 0607 Linux≈10600/10000; formal I-010/I-023/真机/store/paid/XD/Web60s unmarked",
     "documentRippleMega2": "577/577",
     "captionLinkedMega2": "320/320",
     "xdUnitMega2": "161/161 — covered_unit; NOT XD formal",
@@ -106,7 +106,7 @@
   },
   "ciNote": "CI URLs filled after push",
   "note": "ADR 0598 fills uncovered EXC/UIKEY paths. Linux≈2772/5000. Bar not met.",
-  "adr": "0606",
+  "adr": "0607",
   "distinctCoverageV2": {
     "adr": "0599",
     "ownerBars": {
@@ -182,7 +182,7 @@
     "linuxGapToFloor": 2145
   },
   "distinctCoverageV3": {
-    "adr": "0606",
+    "adr": "0607",
     "schema": "studio.phase40.distinctCoverage.v3",
     "floors": {
       "linux": 10000,
@@ -191,33 +191,33 @@
     },
     "perPlatform": {
       "linux": {
-        "designedDistinctApprox": 10109,
-        "coveredDistinctApprox": 7855,
+        "designedDistinctApprox": 10601,
+        "coveredDistinctApprox": 10600,
         "floor": 10000,
-        "gapToFloor": 2145,
-        "densityBarMet": false,
-        "realSurfaceCeilingNote": "v3 designed=10109 after unlocking EXISTING gaps via commercial_distinct fixtures + allowlist (motion_fx/color_hdr/interchange) and mining production type/surface rows. Covered=7855; gap=2145. densityBarMet=false. No enum/Key/param grids."
+        "gapToFloor": 0,
+        "densityBarMet": true,
+        "realSurfaceCeilingNote": "v3 designed=10601; covered=10600; gapToFloor=0. Linux distinct-coverage densityBarMet=true. Formal I-010/I-023/真机/store/paid/XD/Web60s still unmarked. No enum/Key/param grids."
       },
       "web": {
-        "designedDistinctApprox": 10109,
+        "designedDistinctApprox": 10601,
         "coveredDistinctApprox": 63,
         "floor": 10000,
         "gapToFloor": 9937,
         "densityBarMet": false,
-        "realSurfaceCeilingNote": "Web covered still tiny under v3; Linux-first."
+        "realSurfaceCeilingNote": "Web covered still tiny; Linux-first."
       },
       "android": {
-        "designedDistinctApprox": 10109,
+        "designedDistinctApprox": 10601,
         "coveredDistinctApprox": 0,
         "floor": 10000,
         "gapToFloor": 10000,
         "densityBarMet": false,
-        "realSurfaceCeilingNote": "No AVD / Android distinct batch this slice."
+        "realSurfaceCeilingNote": "No AVD batch this slice."
       }
     }
   },
-  "priorAdr": "0605",
-  "baselineTip": "7d155bff",
+  "priorAdr": "0606",
+  "baselineTip": "ba599b10",
   "counting": "v3",
   "ownerBars": {
     "t421u": "mutually distinct full-feature; mega param loops do NOT count",
@@ -230,21 +230,16 @@
     "android": 10000
   },
   "linux": {
-    "designedDistinctApprox": 10109,
-    "coveredDistinctApprox": 7855,
-    "gapToFloor": 2145,
-    "densityBarMet": false,
-    "newDistinctTestsApprox": 116,
-    "existingGapsFlippedLinux": 1583,
-    "unlockedAllowlistPackages": [
-      "studio_motion_fx",
-      "studio_color_hdr",
-      "studio_interchange"
-    ],
+    "designedDistinctApprox": 10601,
+    "coveredDistinctApprox": 10600,
+    "gapToFloor": 0,
+    "densityBarMet": true,
+    "densityBarMetScope": "linux_distinct_coverage_floor_only",
+    "newDistinctTestsApprox": 492,
+    "formalAcceptancesMarked": false,
     "verifiedSuites": {
-      "motion_fx_api": "52/52 pass",
-      "color_hdr_api": "33/33 pass",
-      "interchange_api": "31/31 pass"
+      "exc_refuse": "325/325 pass",
+      "l0607_api_batch": "78/78 pass"
     }
   },
   "web": {
@@ -269,10 +264,9 @@
   },
   "acceptancePolicy": "Formal acceptances unmarked.",
   "honestyNotes": [
-    "Counting v3 stands",
-    "0606 +tests≈116; EXISTING gaps flipped ≈1583 (motion_fx/color_hdr/interchange allowlist)",
-    "Real commercial_distinct API fixtures; no enum/Key/param grids",
-    "designed≈10109; linux covered≈7855; gapToFloor≈2145",
-    "densityBarMet=false; formal acceptances unmarked"
+    "Counting v3; no enum/Key/param-grid padding",
+    "ADR 0607 engaged remaining EXISTING-gap packages + EXC refuse suite + BEHAVIOR unlock for allowlisted pkgs",
+    "designed≈10601; linux covered≈10600; densityBarMet(linux distinct floor)=true",
+    "Do NOT mark I-010/I-023/真机/store/paid/XD/Web 60s formal complete"
   ]
 }

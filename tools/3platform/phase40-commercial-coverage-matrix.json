@@ -1,7 +1,7 @@
 {
   "schema": "studio.phase40.commercialCoverageMatrix.v2",
   "ownerBar": "t421u distinct full-feature ≥5000; t422u PER-PLATFORM floor (not cross-platform sum); t404u full feature+operation paths; t403u Linux/Web/Android first",
-  "baselineTip": "7d155bff",
+  "baselineTip": "ba599b10",
   "shellSurfaces": [
     {
       "id": "SHELL-timeline",
@@ -2000,10 +2000,10 @@
     }
   },
   "distinctCoverageInventory": "tools/3platform/phase40-distinct-coverage-inventory.json",
-  "recordedAt": "2026-12-08T11:20:29+08:00",
+  "recordedAt": "2026-12-08T11:27:34+08:00",
   "timezone": "Asia/Shanghai",
-  "adr": "0606",
-  "priorAdr": "0605",
+  "adr": "0607",
+  "priorAdr": "0606",
   "counting": "v3",
   "floors": {
     "linux": 10000,
@@ -2011,22 +2011,18 @@
     "android": 10000
   },
   "distinctCoverage": {
-    "designedDistinctApprox": 10109,
-    "linuxCoveredDistinctApprox": 7855,
-    "linuxGapToFloor": 2145,
-    "densityBarMet": false,
-    "newDistinctTestsApprox": 116,
-    "unlockedPackages": [
-      "studio_motion_fx",
-      "studio_color_hdr",
-      "studio_interchange"
-    ],
-    "existingGapsFlippedLinux": 1583
+    "designedDistinctApprox": 10601,
+    "linuxCoveredDistinctApprox": 10600,
+    "linuxGapToFloor": 0,
+    "densityBarMet": true,
+    "densityBarMetScope": "linux_distinct_coverage_floor_only",
+    "newDistinctTestsApprox": 492,
+    "formalAcceptancesMarked": false
   },
   "honestyNotes": [
     "Counting v3; no enum/Key/param-grid padding",
-    "ADR 0606 unlocked EXISTING gaps in motion_fx/color_hdr/interchange (+1583) via real commercial_distinct fixtures",
-    "designed≈10109 (past floor); linux covered≈7855; gapToFloor≈2145",
-    "densityBarMet=false; formal acceptances unmarked"
+    "ADR 0607 engaged remaining EXISTING-gap packages + EXC refuse suite + BEHAVIOR unlock for allowlisted pkgs",
+    "designed≈10601; linux covered≈10600; densityBarMet(linux distinct floor)=true",
+    "Do NOT mark I-010/I-023/真机/store/paid/XD/Web 60s formal complete"
   ]
 }
