@@ -1,10 +1,10 @@
 {
   "schema": "studio.phase40.distinctCoverage.v5",
   "timezone": "Asia/Shanghai",
-  "recordedAt": "2026-12-08T15:49:22+08:00",
-  "adr": "0623",
-  "priorAdr": "0622",
-  "baselineTip": "88eaa6f3",
+  "recordedAt": "2026-12-08T15:54:33+08:00",
+  "adr": "0624",
+  "priorAdr": "0623",
+  "baselineTip": "6b2eb44e",
   "ownerBars": [
     "t421u",
     "t422u",
@@ -268,9 +268,9 @@
       "coveredInteractiveUiFullChain": 37,
       "interactiveUiDesignedCatalog": 488,
       "interactiveUiGapToDesign": 9512,
-      "catalogDesignedFullChain": 363,
-      "catalogExecutedFullChain": 49,
-      "catalogGapToDesignFloor": 9637
+      "catalogDesignedFullChain": 401,
+      "catalogExecutedFullChain": 43,
+      "catalogGapToDesignFloor": 9599
     },
     "web": {
       "designedDistinctApprox": 11628,
@@ -283,9 +283,9 @@
       "interactiveUiDesignedCatalog": 231,
       "interactiveUiGapToDesign": 9769,
       "interactiveUiGapToFloor": 9989,
-      "catalogDesignedFullChain": 216,
+      "catalogDesignedFullChain": 268,
       "catalogExecutedFullChain": 0,
-      "catalogGapToDesignFloor": 9784
+      "catalogGapToDesignFloor": 9732
     },
     "android": {
       "designedDistinctApprox": 11628,
@@ -298,9 +298,9 @@
       "interactiveUiDesignedCatalog": 95,
       "interactiveUiGapToDesign": 9905,
       "interactiveUiGapToFloor": 10000,
-      "catalogDesignedFullChain": 95,
+      "catalogDesignedFullChain": 64,
       "catalogExecutedFullChain": 0,
-      "catalogGapToDesignFloor": 9905
+      "catalogGapToDesignFloor": 9936
     },
     "ios": {
       "designedDistinctApprox": 0,
@@ -313,9 +313,9 @@
       "interactiveUiDesignedCatalog": 95,
       "interactiveUiGapToDesign": 9905,
       "interactiveUiGapToFloor": 10000,
-      "catalogDesignedFullChain": 95,
+      "catalogDesignedFullChain": 64,
       "catalogExecutedFullChain": 0,
-      "catalogGapToDesignFloor": 9905
+      "catalogGapToDesignFloor": 9936
     },
     "windows": {
       "designedDistinctApprox": 0,
@@ -328,9 +328,9 @@
       "interactiveUiDesignedCatalog": 485,
       "interactiveUiGapToDesign": 9515,
       "interactiveUiGapToFloor": 10000,
-      "catalogDesignedFullChain": 357,
+      "catalogDesignedFullChain": 398,
       "catalogExecutedFullChain": 0,
-      "catalogGapToDesignFloor": 9643
+      "catalogGapToDesignFloor": 9602
     },
     "macos": {
       "designedDistinctApprox": 0,
@@ -343,9 +343,9 @@
       "interactiveUiDesignedCatalog": 485,
       "interactiveUiGapToDesign": 9515,
       "interactiveUiGapToFloor": 10000,
-      "catalogDesignedFullChain": 357,
+      "catalogDesignedFullChain": 398,
       "catalogExecutedFullChain": 0,
-      "catalogGapToDesignFloor": 9643
+      "catalogGapToDesignFloor": 9602
     }
   },
   "honestyNotes": [
@@ -177017,5 +177017,49 @@
       "p16_beat_brand": 2
     },
     "didNotRunFlutterTests": true
+  },
+  "slice0624": {
+    "mode": "design_only",
+    "executionResumed": false,
+    "designCompleteForCurrentSurfaces": false,
+    "designedUnique": 402,
+    "designedPerPlatform": {
+      "ios": 64,
+      "android": 64,
+      "windows": 398,
+      "linux": 401,
+      "macos": 398,
+      "web": 268
+    },
+    "gapToDesignPerPlatform": {
+      "ios": 9936,
+      "android": 9936,
+      "windows": 9602,
+      "linux": 9599,
+      "macos": 9602,
+      "web": 9732
+    },
+    "executedFullChainPerPlatform": {
+      "ios": 0,
+      "android": 0,
+      "windows": 0,
+      "linux": 43,
+      "macos": 0,
+      "web": 0
+    },
+    "demoteCounts": {
+      "locale_ltr_clone": 3,
+      "region_id_clone": 3,
+      "subscription_sku_clone": 2,
+      "pro_preset_select": 52,
+      "compact_tab_dupe": 3,
+      "ai_unavailable_weak": 13,
+      "preflight_view_only": 13,
+      "weak_phase_runner": 31
+    },
+    "additionsCount": 45,
+    "uncoveredInteractiveKeyCount": 110,
+    "didNotRunFlutterTests": true,
+    "pass2Additions": 89
   }
 }

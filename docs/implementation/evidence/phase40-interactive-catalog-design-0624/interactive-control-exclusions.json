@@ -1,0 +1,1846 @@
+{
+  "checkpoint-error": {
+    "reason": "display_or_status_readout"
+  },
+  "clipboard-status": {
+    "reason": "display_or_status_readout"
+  },
+  "cloud-last-error": {
+    "reason": "display_or_status_readout"
+  },
+  "collab-lease-status": {
+    "reason": "display_or_status_readout"
+  },
+  "collision-mode-status": {
+    "reason": "display_or_status_readout"
+  },
+  "compliance-last-error": {
+    "reason": "display_or_status_readout"
+  },
+  "creation-hub-drafts": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "hub.openDraft.draft-demo-1"
+  },
+  "creation-hub-rename-field": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "hub.renameDraft.draft-demo-1"
+  },
+  "default-lut-strength": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "phase.p16.lut.preview"
+  },
+  "desktop-shell-focus": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "chrome.backToHub"
+  },
+  "draft-menu-duplicate": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "hub.duplicateDraft.draft-demo-1"
+  },
+  "draft-menu-rename": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "hub.renameDraft.draft-demo-1"
+  },
+  "gesture-error": {
+    "reason": "display_or_status_readout"
+  },
+  "hdr-target-100": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "drawer.hdrColor.selectTarget203"
+  },
+  "hw-codec-dev-only-banner": {
+    "reason": "display_or_status_readout"
+  },
+  "hw-codec-policy-error": {
+    "reason": "display_or_status_readout"
+  },
+  "i055-export-status": {
+    "reason": "display_or_status_readout"
+  },
+  "inspect-detail": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "inspect.find"
+  },
+  "inspect-error": {
+    "reason": "display_or_status_readout"
+  },
+  "inspect-json": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "inspect.find"
+  },
+  "inspect-path": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "inspect.find"
+  },
+  "inspect-reference": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "inspect.find"
+  },
+  "inspect-section": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "inspect.find"
+  },
+  "live-caption-text": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "caption.edit.add"
+  },
+  "live-filter-lut-label": {
+    "reason": "display_or_status_readout"
+  },
+  "live-preview-honesty-monitor": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "liveFilter.compareOriginal"
+  },
+  "loudness-last-error": {
+    "reason": "display_or_status_readout"
+  },
+  "multi-selection-status": {
+    "reason": "display_or_status_readout"
+  },
+  "offline-media-banner": {
+    "reason": "display_or_status_readout"
+  },
+  "operation-status": {
+    "reason": "display_or_status_readout"
+  },
+  "p10-beat-sync-note": {
+    "reason": "adjacent_readout"
+  },
+  "p10-bg-scheduler-note": {
+    "reason": "adjacent_readout"
+  },
+  "p10-delivery-matrix-note": {
+    "reason": "adjacent_readout"
+  },
+  "p10-project-archive-note": {
+    "reason": "adjacent_readout"
+  },
+  "p11-color-cst-note": {
+    "reason": "adjacent_readout"
+  },
+  "p11-hw-codec-note": {
+    "reason": "adjacent_readout"
+  },
+  "p11-hw-codec-plan": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "phase.p11.hwCodec.preferHw"
+  },
+  "p12-compound-note": {
+    "reason": "adjacent_readout"
+  },
+  "p12-roundtrip-note": {
+    "reason": "adjacent_readout"
+  },
+  "p13-mask-note": {
+    "reason": "adjacent_readout"
+  },
+  "p16-brand-preset-creator_clean_dark": {
+    "reason": "preset_param"
+  },
+  "p16-brand-preset-editorial_warm_light": {
+    "reason": "preset_param"
+  },
+  "p16-brand-title": {
+    "reason": "adjacent_readout"
+  },
+  "p17-batch-hero-hero_neutral": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "phase.p17.batch.apply"
+  },
+  "p17-batch-hero-hero_warm": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "phase.p17.batch.apply"
+  },
+  "p17-batch-title": {
+    "reason": "adjacent_readout"
+  },
+  "p17-relink-title": {
+    "reason": "adjacent_readout"
+  },
+  "p17-stem-title": {
+    "reason": "adjacent_readout"
+  },
+  "p18-jump-preset-interview_natural": {
+    "reason": "preset_param"
+  },
+  "p18-jump-preset-podcast_tight": {
+    "reason": "preset_param"
+  },
+  "p18-jump-preset-youtube_talking_head": {
+    "reason": "preset_param"
+  },
+  "p18-jump-title": {
+    "reason": "adjacent_readout"
+  },
+  "p18-publish-title": {
+    "reason": "adjacent_readout"
+  },
+  "p18-qc-title": {
+    "reason": "adjacent_readout"
+  },
+  "p18-stab-title": {
+    "reason": "adjacent_readout"
+  },
+  "p19-budget-plan": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "phase.p19.proxy.plan"
+  },
+  "p19-budget-preset-archive_master_prores": {
+    "reason": "preset_param"
+  },
+  "p19-budget-preset-discord_25mb": {
+    "reason": "preset_param"
+  },
+  "p19-budget-preset-email_50mb": {
+    "reason": "preset_param"
+  },
+  "p19-budget-preset-tiktok_vertical_1080p": {
+    "reason": "preset_param"
+  },
+  "p19-budget-preset-youtube_4k_hdr": {
+    "reason": "preset_param"
+  },
+  "p19-budget-scene-high_motion_gaming": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "phase.p19.proxy.plan"
+  },
+  "p19-budget-scene-standard_vlog": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "phase.p19.proxy.plan"
+  },
+  "p19-budget-scene-static_talking_head": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "phase.p19.proxy.plan"
+  },
+  "p19-budget-title": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "phase.p19.proxy.plan"
+  },
+  "p19-hl-pin": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "phase.p19.proxy.plan"
+  },
+  "p19-hl-plan": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "phase.p19.proxy.plan"
+  },
+  "p19-hl-preset-tiktok_30s_hook": {
+    "reason": "preset_param"
+  },
+  "p19-hl-preset-trailer_90s_arc": {
+    "reason": "preset_param"
+  },
+  "p19-hl-preset-youtube_shorts_60s": {
+    "reason": "preset_param"
+  },
+  "p19-hl-title": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "phase.p19.proxy.plan"
+  },
+  "p19-proxy-policy-half_res_h264_fast": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "phase.p19.proxy.plan"
+  },
+  "p19-proxy-policy-prores_proxy_1080p": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "phase.p19.proxy.plan"
+  },
+  "p19-proxy-policy-quarter_res_mobile_edit": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "phase.p19.proxy.plan"
+  },
+  "p19-proxy-title": {
+    "reason": "adjacent_readout"
+  },
+  "p19-sync-title": {
+    "reason": "adjacent_readout"
+  },
+  "p20-cleanup-plan": {
+    "reason": "phase_family_deferred"
+  },
+  "p20-cleanup-preset-broadcast_voiceover": {
+    "reason": "preset_param"
+  },
+  "p20-cleanup-preset-interview_room_reverb": {
+    "reason": "preset_param"
+  },
+  "p20-cleanup-preset-outdoor_wind_rumble": {
+    "reason": "preset_param"
+  },
+  "p20-cleanup-preset-podcast_close_mic": {
+    "reason": "preset_param"
+  },
+  "p20-cleanup-title": {
+    "reason": "adjacent_readout"
+  },
+  "p20-cut-note": {
+    "reason": "adjacent_readout"
+  },
+  "p20-cut-plan": {
+    "reason": "phase_family_deferred"
+  },
+  "p20-cut-preset-conservative_long_take": {
+    "reason": "preset_param"
+  },
+  "p20-cut-preset-fast_cut_music_video": {
+    "reason": "preset_param"
+  },
+  "p20-cut-preset-standard_editorial": {
+    "reason": "preset_param"
+  },
+  "p20-cut-title": {
+    "reason": "adjacent_readout"
+  },
+  "p20-health-plan": {
+    "reason": "phase_family_deferred"
+  },
+  "p20-health-score": {
+    "reason": "phase_family_deferred"
+  },
+  "p20-health-title": {
+    "reason": "adjacent_readout"
+  },
+  "p20-matrix-plan": {
+    "reason": "phase_family_deferred"
+  },
+  "p20-matrix-preset-broadcast_multilang_pack": {
+    "reason": "preset_param"
+  },
+  "p20-matrix-preset-client_review_plus_clean": {
+    "reason": "preset_param"
+  },
+  "p20-matrix-preset-global_social_pack": {
+    "reason": "preset_param"
+  },
+  "p20-matrix-title": {
+    "reason": "adjacent_readout"
+  },
+  "p21-broll-note": {
+    "reason": "adjacent_readout"
+  },
+  "p21-broll-plan": {
+    "reason": "phase_family_deferred"
+  },
+  "p21-broll-preset-documentary_natural": {
+    "reason": "preset_param"
+  },
+  "p21-broll-preset-explainer_dense": {
+    "reason": "preset_param"
+  },
+  "p21-broll-preset-talking_head_sparse": {
+    "reason": "preset_param"
+  },
+  "p21-broll-title": {
+    "reason": "adjacent_readout"
+  },
+  "p21-conform-plan": {
+    "reason": "phase_family_deferred"
+  },
+  "p21-conform-preset-ebu_r128_broadcast": {
+    "reason": "preset_param"
+  },
+  "p21-conform-preset-netflix_delivery": {
+    "reason": "preset_param"
+  },
+  "p21-conform-preset-podcast_spotify": {
+    "reason": "preset_param"
+  },
+  "p21-conform-preset-youtube_streaming": {
+    "reason": "preset_param"
+  },
+  "p21-conform-title": {
+    "reason": "adjacent_readout"
+  },
+  "p21-look-plan": {
+    "reason": "phase_family_deferred"
+  },
+  "p21-look-strength-100": {
+    "reason": "phase_family_deferred"
+  },
+  "p21-look-strength-50": {
+    "reason": "phase_family_deferred"
+  },
+  "p21-look-title": {
+    "reason": "adjacent_readout"
+  },
+  "p21-review-plan": {
+    "reason": "phase_family_deferred"
+  },
+  "p21-review-title": {
+    "reason": "adjacent_readout"
+  },
+  "p22-caption-plan": {
+    "reason": "phase_family_deferred"
+  },
+  "p22-caption-preset-podcast_audiogram_lower": {
+    "reason": "preset_param"
+  },
+  "p22-caption-preset-reels_bottom": {
+    "reason": "preset_param"
+  },
+  "p22-caption-preset-tiktok_center": {
+    "reason": "preset_param"
+  },
+  "p22-caption-preset-youtube_open_caption": {
+    "reason": "preset_param"
+  },
+  "p22-caption-title": {
+    "reason": "adjacent_readout"
+  },
+  "p22-chroma-export": {
+    "reason": "phase_family_deferred"
+  },
+  "p22-chroma-plan": {
+    "reason": "phase_family_deferred"
+  },
+  "p22-chroma-preset-hair_edge_safe": {
+    "reason": "preset_param"
+  },
+  "p22-chroma-preset-studio_blue": {
+    "reason": "preset_param"
+  },
+  "p22-chroma-preset-studio_green": {
+    "reason": "preset_param"
+  },
+  "p22-chroma-preset-uneven_green": {
+    "reason": "preset_param"
+  },
+  "p22-chroma-title": {
+    "reason": "adjacent_readout"
+  },
+  "p22-filler-missing": {
+    "reason": "phase_family_deferred"
+  },
+  "p22-filler-plan": {
+    "reason": "phase_family_deferred"
+  },
+  "p22-filler-preset-interview_safe": {
+    "reason": "preset_param"
+  },
+  "p22-filler-preset-podcast_tight": {
+    "reason": "preset_param"
+  },
+  "p22-filler-preset-presentation_clear": {
+    "reason": "preset_param"
+  },
+  "p22-filler-title": {
+    "reason": "adjacent_readout"
+  },
+  "p22-room-plan": {
+    "reason": "phase_family_deferred"
+  },
+  "p22-room-preset-dialogue_edit": {
+    "reason": "preset_param"
+  },
+  "p22-room-preset-interview_room": {
+    "reason": "preset_param"
+  },
+  "p22-room-preset-outdoor_ambience": {
+    "reason": "preset_param"
+  },
+  "p22-room-preset-podcast_booth": {
+    "reason": "preset_param"
+  },
+  "p22-room-title": {
+    "reason": "adjacent_readout"
+  },
+  "p23-bumper-plan": {
+    "reason": "phase_family_deferred"
+  },
+  "p23-bumper-preset-broadcast_slate": {
+    "reason": "preset_param"
+  },
+  "p23-bumper-preset-podcast_video": {
+    "reason": "preset_param"
+  },
+  "p23-bumper-preset-tiktok_short": {
+    "reason": "preset_param"
+  },
+  "p23-bumper-preset-youtube_standard": {
+    "reason": "preset_param"
+  },
+  "p23-bumper-title": {
+    "reason": "adjacent_readout"
+  },
+  "p23-chapter-missing": {
+    "reason": "phase_family_deferred"
+  },
+  "p23-chapter-plan": {
+    "reason": "phase_family_deferred"
+  },
+  "p23-chapter-preset-highlight_derived": {
+    "reason": "preset_param"
+  },
+  "p23-chapter-preset-podcast_episode": {
+    "reason": "preset_param"
+  },
+  "p23-chapter-preset-tutorial_sections": {
+    "reason": "preset_param"
+  },
+  "p23-chapter-preset-youtube_generic": {
+    "reason": "preset_param"
+  },
+  "p23-chapter-title": {
+    "reason": "adjacent_readout"
+  },
+  "p23-dub-missing": {
+    "reason": "phase_family_deferred"
+  },
+  "p23-dub-plan": {
+    "reason": "phase_family_deferred"
+  },
+  "p23-dub-preset-documentary_narration": {
+    "reason": "preset_param"
+  },
+  "p23-dub-preset-drama_lip_sync_safe": {
+    "reason": "preset_param"
+  },
+  "p23-dub-preset-interview_vo": {
+    "reason": "preset_param"
+  },
+  "p23-dub-preset-podcast_insert": {
+    "reason": "preset_param"
+  },
+  "p23-dub-title": {
+    "reason": "adjacent_readout"
+  },
+  "p23-switch-plan": {
+    "reason": "phase_family_deferred"
+  },
+  "p23-switch-preset-interview_locked_master": {
+    "reason": "preset_param"
+  },
+  "p23-switch-preset-panel_fast": {
+    "reason": "preset_param"
+  },
+  "p23-switch-preset-podcast_two_shot": {
+    "reason": "preset_param"
+  },
+  "p23-switch-preset-talk_show": {
+    "reason": "preset_param"
+  },
+  "p23-switch-title": {
+    "reason": "adjacent_readout"
+  },
+  "p24-handle-missing": {
+    "reason": "phase_family_deferred"
+  },
+  "p24-handle-plan": {
+    "reason": "phase_family_deferred"
+  },
+  "p24-handle-plan-require-words": {
+    "reason": "phase_family_deferred"
+  },
+  "p24-handle-preset-documentary_overlap": {
+    "reason": "preset_param"
+  },
+  "p24-handle-preset-interview_natural": {
+    "reason": "preset_param"
+  },
+  "p24-handle-preset-podcast_tight_handles": {
+    "reason": "preset_param"
+  },
+  "p24-handle-preset-trailer_punch": {
+    "reason": "preset_param"
+  },
+  "p24-handle-title": {
+    "reason": "adjacent_readout"
+  },
+  "p24-join-plan": {
+    "reason": "phase_family_deferred"
+  },
+  "p24-join-preset-hard_cut_report": {
+    "reason": "preset_param"
+  },
+  "p24-join-preset-interview_gap": {
+    "reason": "preset_param"
+  },
+  "p24-join-preset-jump_cut_soft": {
+    "reason": "preset_param"
+  },
+  "p24-join-preset-music_edit": {
+    "reason": "preset_param"
+  },
+  "p24-join-title": {
+    "reason": "adjacent_readout"
+  },
+  "p24-legalize-plan": {
+    "reason": "phase_family_deferred"
+  },
+  "p24-legalize-preset-broadcast_legal": {
+    "reason": "preset_param"
+  },
+  "p24-legalize-preset-rec709_safe": {
+    "reason": "preset_param"
+  },
+  "p24-legalize-preset-web_full_range_audit": {
+    "reason": "preset_param"
+  },
+  "p24-legalize-preset-youtube_limited": {
+    "reason": "preset_param"
+  },
+  "p24-legalize-title": {
+    "reason": "adjacent_readout"
+  },
+  "p24-xfade-plan": {
+    "reason": "phase_family_deferred"
+  },
+  "p24-xfade-preset-film_dip_black": {
+    "reason": "preset_param"
+  },
+  "p24-xfade-preset-podcast_soft_fade": {
+    "reason": "preset_param"
+  },
+  "p24-xfade-preset-social_whip_cut": {
+    "reason": "preset_param"
+  },
+  "p24-xfade-preset-youtube_dissolve": {
+    "reason": "preset_param"
+  },
+  "p24-xfade-title": {
+    "reason": "adjacent_readout"
+  },
+  "p25-declick-plan": {
+    "reason": "phase_family_deferred"
+  },
+  "p25-declick-preset-dialogue_pops": {
+    "reason": "preset_param"
+  },
+  "p25-declick-preset-jump_edit_ticks": {
+    "reason": "preset_param"
+  },
+  "p25-declick-preset-report_only": {
+    "reason": "preset_param"
+  },
+  "p25-declick-preset-vinyl_crackle": {
+    "reason": "preset_param"
+  },
+  "p25-declick-title": {
+    "reason": "adjacent_readout"
+  },
+  "p25-deflicker-plan": {
+    "reason": "phase_family_deferred"
+  },
+  "p25-deflicker-preset-archival_gentle": {
+    "reason": "preset_param"
+  },
+  "p25-deflicker-preset-interview_lights": {
+    "reason": "preset_param"
+  },
+  "p25-deflicker-preset-report_only": {
+    "reason": "preset_param"
+  },
+  "p25-deflicker-preset-timelapse_smooth": {
+    "reason": "preset_param"
+  },
+  "p25-deflicker-title": {
+    "reason": "adjacent_readout"
+  },
+  "p25-fit-plan": {
+    "reason": "phase_family_deferred"
+  },
+  "p25-fit-preset-feed_center_crop": {
+    "reason": "preset_param"
+  },
+  "p25-fit-preset-shorts_blur_fill": {
+    "reason": "preset_param"
+  },
+  "p25-fit-preset-square_pad": {
+    "reason": "preset_param"
+  },
+  "p25-fit-preset-youtube_letterbox": {
+    "reason": "preset_param"
+  },
+  "p25-fit-title": {
+    "reason": "adjacent_readout"
+  },
+  "p25-privacy-missing": {
+    "reason": "phase_family_deferred"
+  },
+  "p25-privacy-plan": {
+    "reason": "phase_family_deferred"
+  },
+  "p25-privacy-plan-empty": {
+    "reason": "phase_family_deferred"
+  },
+  "p25-privacy-preset-boxblur_heavy": {
+    "reason": "preset_param"
+  },
+  "p25-privacy-preset-boxblur_soft": {
+    "reason": "preset_param"
+  },
+  "p25-privacy-preset-pixel_mosaic": {
+    "reason": "preset_param"
+  },
+  "p25-privacy-preset-solid_bar": {
+    "reason": "preset_param"
+  },
+  "p25-privacy-title": {
+    "reason": "adjacent_readout"
+  },
+  "p26-adeclip-plan": {
+    "reason": "phase_family_deferred"
+  },
+  "p26-adeclip-preset-dialogue_soft": {
+    "reason": "preset_param"
+  },
+  "p26-adeclip-preset-live_peak": {
+    "reason": "preset_param"
+  },
+  "p26-adeclip-preset-music_transient_safe": {
+    "reason": "preset_param"
+  },
+  "p26-adeclip-preset-report_only": {
+    "reason": "preset_param"
+  },
+  "p26-adeclip-title": {
+    "reason": "adjacent_readout"
+  },
+  "p26-crop-missing": {
+    "reason": "phase_family_deferred"
+  },
+  "p26-crop-plan": {
+    "reason": "phase_family_deferred"
+  },
+  "p26-crop-plan-empty": {
+    "reason": "phase_family_deferred"
+  },
+  "p26-crop-preset-cinema_letterbox_unwrap": {
+    "reason": "preset_param"
+  },
+  "p26-crop-preset-pillarbox_unwrap": {
+    "reason": "preset_param"
+  },
+  "p26-crop-preset-report_only": {
+    "reason": "preset_param"
+  },
+  "p26-crop-preset-square_matte_unwrap": {
+    "reason": "preset_param"
+  },
+  "p26-crop-title": {
+    "reason": "adjacent_readout"
+  },
+  "p26-deint-plan": {
+    "reason": "phase_family_deferred"
+  },
+  "p26-deint-preset-archival_yadif": {
+    "reason": "preset_param"
+  },
+  "p26-deint-preset-broadcast_bff": {
+    "reason": "preset_param"
+  },
+  "p26-deint-preset-broadcast_tff": {
+    "reason": "preset_param"
+  },
+  "p26-deint-preset-report_only": {
+    "reason": "preset_param"
+  },
+  "p26-deint-title": {
+    "reason": "adjacent_readout"
+  },
+  "p26-denoise-plan": {
+    "reason": "phase_family_deferred"
+  },
+  "p26-denoise-preset-archival_nlmeans": {
+    "reason": "preset_param"
+  },
+  "p26-denoise-preset-interview_light": {
+    "reason": "preset_param"
+  },
+  "p26-denoise-preset-report_only": {
+    "reason": "preset_param"
+  },
+  "p26-denoise-preset-run_and_gun": {
+    "reason": "preset_param"
+  },
+  "p26-denoise-title": {
+    "reason": "adjacent_readout"
+  },
+  "p27-afade-plan": {
+    "reason": "phase_family_deferred"
+  },
+  "p27-afade-preset-linear_tri_inout": {
+    "reason": "preset_param"
+  },
+  "p27-afade-preset-music_exp_out": {
+    "reason": "preset_param"
+  },
+  "p27-afade-preset-report_only": {
+    "reason": "preset_param"
+  },
+  "p27-afade-preset-soft_hsin_inout": {
+    "reason": "preset_param"
+  },
+  "p27-afade-title": {
+    "reason": "adjacent_readout"
+  },
+  "p27-fade-plan": {
+    "reason": "phase_family_deferred"
+  },
+  "p27-fade-preset-close_to_black": {
+    "reason": "preset_param"
+  },
+  "p27-fade-preset-open_from_black": {
+    "reason": "preset_param"
+  },
+  "p27-fade-preset-report_only": {
+    "reason": "preset_param"
+  },
+  "p27-fade-preset-soft_black_inout": {
+    "reason": "preset_param"
+  },
+  "p27-fade-title": {
+    "reason": "adjacent_readout"
+  },
+  "p27-wb-plan": {
+    "reason": "phase_family_deferred"
+  },
+  "p27-wb-preset-cloudy_6500": {
+    "reason": "preset_param"
+  },
+  "p27-wb-preset-daylight_5600": {
+    "reason": "preset_param"
+  },
+  "p27-wb-preset-report_only": {
+    "reason": "preset_param"
+  },
+  "p27-wb-preset-tungsten_3200": {
+    "reason": "preset_param"
+  },
+  "p27-wb-title": {
+    "reason": "adjacent_readout"
+  },
+  "p27-wm-missing": {
+    "reason": "phase_family_deferred"
+  },
+  "p27-wm-plan": {
+    "reason": "phase_family_deferred"
+  },
+  "p27-wm-plan-empty": {
+    "reason": "phase_family_deferred"
+  },
+  "p27-wm-preset-center_watermark": {
+    "reason": "preset_param"
+  },
+  "p27-wm-preset-corner_bug_text": {
+    "reason": "preset_param"
+  },
+  "p27-wm-preset-lower_right_logo": {
+    "reason": "preset_param"
+  },
+  "p27-wm-preset-report_only": {
+    "reason": "preset_param"
+  },
+  "p27-wm-title": {
+    "reason": "adjacent_readout"
+  },
+  "p28-avd-plan": {
+    "reason": "phase_family_deferred"
+  },
+  "p28-avd-preset-audio_lag_40ms": {
+    "reason": "preset_param"
+  },
+  "p28-avd-preset-audio_lag_80ms": {
+    "reason": "preset_param"
+  },
+  "p28-avd-preset-report_only": {
+    "reason": "preset_param"
+  },
+  "p28-avd-preset-stereo_uniform_20ms": {
+    "reason": "preset_param"
+  },
+  "p28-avd-title": {
+    "reason": "adjacent_readout"
+  },
+  "p28-hold-plan": {
+    "reason": "phase_family_deferred"
+  },
+  "p28-hold-preset-head_hold_0_5s": {
+    "reason": "preset_param"
+  },
+  "p28-hold-preset-report_only": {
+    "reason": "preset_param"
+  },
+  "p28-hold-preset-tail_hold_1s": {
+    "reason": "preset_param"
+  },
+  "p28-hold-preset-tail_hold_2s": {
+    "reason": "preset_param"
+  },
+  "p28-hold-title": {
+    "reason": "adjacent_readout"
+  },
+  "p28-orient-plan": {
+    "reason": "phase_family_deferred"
+  },
+  "p28-orient-plan-empty": {
+    "reason": "phase_family_deferred"
+  },
+  "p28-orient-preset-report_only": {
+    "reason": "preset_param"
+  },
+  "p28-orient-preset-rotate_180_via_clock_flip_pair": {
+    "reason": "preset_param"
+  },
+  "p28-orient-preset-rotate_cclock_90": {
+    "reason": "preset_param"
+  },
+  "p28-orient-preset-rotate_clock_90": {
+    "reason": "preset_param"
+  },
+  "p28-orient-title": {
+    "reason": "adjacent_readout"
+  },
+  "p28-sharpen-plan": {
+    "reason": "phase_family_deferred"
+  },
+  "p28-sharpen-preset-report_only": {
+    "reason": "preset_param"
+  },
+  "p28-sharpen-preset-standard_luma": {
+    "reason": "preset_param"
+  },
+  "p28-sharpen-preset-strong_luma": {
+    "reason": "preset_param"
+  },
+  "p28-sharpen-preset-subtle_luma": {
+    "reason": "preset_param"
+  },
+  "p28-sharpen-title": {
+    "reason": "adjacent_readout"
+  },
+  "p29-deband-plan": {
+    "reason": "phase_family_deferred"
+  },
+  "p29-deband-preset-medium_deband": {
+    "reason": "preset_param"
+  },
+  "p29-deband-preset-report_only": {
+    "reason": "preset_param"
+  },
+  "p29-deband-preset-strong_deband": {
+    "reason": "preset_param"
+  },
+  "p29-deband-preset-subtle_deband": {
+    "reason": "preset_param"
+  },
+  "p29-deband-title": {
+    "reason": "adjacent_readout"
+  },
+  "p29-deskew-plan": {
+    "reason": "phase_family_deferred"
+  },
+  "p29-deskew-preset-deskew_ccw_1deg": {
+    "reason": "preset_param"
+  },
+  "p29-deskew-preset-deskew_ccw_2deg": {
+    "reason": "preset_param"
+  },
+  "p29-deskew-preset-deskew_cw_1deg": {
+    "reason": "preset_param"
+  },
+  "p29-deskew-preset-report_only": {
+    "reason": "preset_param"
+  },
+  "p29-deskew-title": {
+    "reason": "adjacent_readout"
+  },
+  "p29-flip-missing": {
+    "reason": "phase_family_deferred"
+  },
+  "p29-flip-plan": {
+    "reason": "phase_family_deferred"
+  },
+  "p29-flip-plan-empty": {
+    "reason": "phase_family_deferred"
+  },
+  "p29-flip-preset-mirror_both": {
+    "reason": "preset_param"
+  },
+  "p29-flip-preset-mirror_horizontal": {
+    "reason": "preset_param"
+  },
+  "p29-flip-preset-mirror_vertical": {
+    "reason": "preset_param"
+  },
+  "p29-flip-preset-report_only": {
+    "reason": "preset_param"
+  },
+  "p29-flip-title": {
+    "reason": "adjacent_readout"
+  },
+  "p29-rumble-plan": {
+    "reason": "phase_family_deferred"
+  },
+  "p29-rumble-preset-report_only": {
+    "reason": "preset_param"
+  },
+  "p29-rumble-preset-rumble_cut_120": {
+    "reason": "preset_param"
+  },
+  "p29-rumble-preset-rumble_cut_40": {
+    "reason": "preset_param"
+  },
+  "p29-rumble-preset-rumble_cut_80": {
+    "reason": "preset_param"
+  },
+  "p29-rumble-title": {
+    "reason": "adjacent_readout"
+  },
+  "p30-deblock-preset-medium_deblock": {
+    "reason": "preset_param"
+  },
+  "p30-deblock-preset-report_only": {
+    "reason": "preset_param"
+  },
+  "p30-deblock-preset-strong_deblock": {
+    "reason": "preset_param"
+  },
+  "p30-deblock-preset-subtle_deblock": {
+    "reason": "preset_param"
+  },
+  "p30-deblock-title": {
+    "reason": "adjacent_readout"
+  },
+  "p30-expand-plan-90": {
+    "reason": "phase_family_deferred"
+  },
+  "p30-expand-plan-zero": {
+    "reason": "phase_family_deferred"
+  },
+  "p30-expand-preset-expand_ccw_30deg": {
+    "reason": "preset_param"
+  },
+  "p30-expand-preset-expand_ccw_45deg": {
+    "reason": "preset_param"
+  },
+  "p30-expand-preset-expand_cw_30deg": {
+    "reason": "preset_param"
+  },
+  "p30-expand-preset-report_only": {
+    "reason": "preset_param"
+  },
+  "p30-expand-title": {
+    "reason": "adjacent_readout"
+  },
+  "p30-hiss-preset-hiss_cut_10k": {
+    "reason": "preset_param"
+  },
+  "p30-hiss-preset-hiss_cut_12k": {
+    "reason": "preset_param"
+  },
+  "p30-hiss-preset-hiss_cut_8k": {
+    "reason": "preset_param"
+  },
+  "p30-hiss-preset-report_only": {
+    "reason": "preset_param"
+  },
+  "p30-hiss-title": {
+    "reason": "adjacent_readout"
+  },
+  "p30-photosens-plan-empty": {
+    "reason": "phase_family_deferred"
+  },
+  "p30-photosens-preset-photosens_mild": {
+    "reason": "preset_param"
+  },
+  "p30-photosens-preset-photosens_standard": {
+    "reason": "preset_param"
+  },
+  "p30-photosens-preset-photosens_strict": {
+    "reason": "preset_param"
+  },
+  "p30-photosens-preset-report_only": {
+    "reason": "preset_param"
+  },
+  "p30-photosens-title": {
+    "reason": "adjacent_readout"
+  },
+  "p31-colorspace-plan-empty": {
+    "reason": "phase_family_deferred"
+  },
+  "p31-colorspace-preset-matrix_601_525_to_709": {
+    "reason": "preset_param"
+  },
+  "p31-colorspace-preset-matrix_601_625_to_709": {
+    "reason": "preset_param"
+  },
+  "p31-colorspace-preset-matrix_709_to_601_525": {
+    "reason": "preset_param"
+  },
+  "p31-colorspace-preset-report_only": {
+    "reason": "preset_param"
+  },
+  "p31-colorspace-title": {
+    "reason": "adjacent_readout"
+  },
+  "p31-delogo-plan-empty": {
+    "reason": "phase_family_deferred"
+  },
+  "p31-delogo-plan-invalid": {
+    "reason": "phase_family_deferred"
+  },
+  "p31-delogo-preset-delogo_exact": {
+    "reason": "preset_param"
+  },
+  "p31-delogo-preset-delogo_padded_2": {
+    "reason": "preset_param"
+  },
+  "p31-delogo-preset-delogo_padded_4": {
+    "reason": "preset_param"
+  },
+  "p31-delogo-preset-report_only": {
+    "reason": "preset_param"
+  },
+  "p31-delogo-title": {
+    "reason": "adjacent_readout"
+  },
+  "p31-hum-plan-invalid": {
+    "reason": "phase_family_deferred"
+  },
+  "p31-hum-preset-hum_notch_50": {
+    "reason": "preset_param"
+  },
+  "p31-hum-preset-hum_notch_50_harmonics": {
+    "reason": "preset_param"
+  },
+  "p31-hum-preset-hum_notch_60": {
+    "reason": "preset_param"
+  },
+  "p31-hum-preset-hum_notch_60_harmonics": {
+    "reason": "preset_param"
+  },
+  "p31-hum-preset-report_only": {
+    "reason": "preset_param"
+  },
+  "p31-hum-title": {
+    "reason": "adjacent_readout"
+  },
+  "p31-keystone-plan-empty": {
+    "reason": "phase_family_deferred"
+  },
+  "p31-keystone-plan-invalid": {
+    "reason": "phase_family_deferred"
+  },
+  "p31-keystone-preset-keystone_medium": {
+    "reason": "preset_param"
+  },
+  "p31-keystone-preset-keystone_mild": {
+    "reason": "preset_param"
+  },
+  "p31-keystone-preset-keystone_strong": {
+    "reason": "preset_param"
+  },
+  "p31-keystone-preset-report_only": {
+    "reason": "preset_param"
+  },
+  "p31-keystone-title": {
+    "reason": "adjacent_readout"
+  },
+  "p32-chromanr-filter": {
+    "reason": "phase_family_deferred"
+  },
+  "p32-chromanr-plan-empty": {
+    "reason": "phase_family_deferred"
+  },
+  "p32-chromanr-plan-invalid": {
+    "reason": "phase_family_deferred"
+  },
+  "p32-chromanr-preset-chromanr_medium": {
+    "reason": "preset_param"
+  },
+  "p32-chromanr-preset-chromanr_mild": {
+    "reason": "preset_param"
+  },
+  "p32-chromanr-preset-chromanr_strong": {
+    "reason": "preset_param"
+  },
+  "p32-chromanr-preset-report_only": {
+    "reason": "preset_param"
+  },
+  "p32-chromanr-title": {
+    "reason": "adjacent_readout"
+  },
+  "p32-emphasis-plan-invalid": {
+    "reason": "phase_family_deferred"
+  },
+  "p32-emphasis-preset-deemph_50fm": {
+    "reason": "preset_param"
+  },
+  "p32-emphasis-preset-deemph_75fm": {
+    "reason": "preset_param"
+  },
+  "p32-emphasis-preset-deemph_cd": {
+    "reason": "preset_param"
+  },
+  "p32-emphasis-preset-deemph_riaa": {
+    "reason": "preset_param"
+  },
+  "p32-emphasis-preset-report_only": {
+    "reason": "preset_param"
+  },
+  "p32-emphasis-title": {
+    "reason": "adjacent_readout"
+  },
+  "p32-fillborders-plan-empty": {
+    "reason": "phase_family_deferred"
+  },
+  "p32-fillborders-plan-invalid": {
+    "reason": "phase_family_deferred"
+  },
+  "p32-fillborders-preset-fill_fixed_black": {
+    "reason": "preset_param"
+  },
+  "p32-fillborders-preset-fill_mirror": {
+    "reason": "preset_param"
+  },
+  "p32-fillborders-preset-fill_smear": {
+    "reason": "preset_param"
+  },
+  "p32-fillborders-preset-report_only": {
+    "reason": "preset_param"
+  },
+  "p32-fillborders-title": {
+    "reason": "adjacent_readout"
+  },
+  "p32-ivtc-plan-empty": {
+    "reason": "phase_family_deferred"
+  },
+  "p32-ivtc-plan-invalid": {
+    "reason": "phase_family_deferred"
+  },
+  "p32-ivtc-preset-ivtc_23_bff": {
+    "reason": "preset_param"
+  },
+  "p32-ivtc-preset-ivtc_23_tff": {
+    "reason": "preset_param"
+  },
+  "p32-ivtc-preset-report_only": {
+    "reason": "preset_param"
+  },
+  "p32-ivtc-title": {
+    "reason": "adjacent_readout"
+  },
+  "p33-chromashift-plan-empty": {
+    "reason": "phase_family_deferred"
+  },
+  "p33-chromashift-plan-invalid": {
+    "reason": "phase_family_deferred"
+  },
+  "p33-chromashift-preset-chroma_shift_mild": {
+    "reason": "preset_param"
+  },
+  "p33-chromashift-preset-chroma_shift_strong": {
+    "reason": "preset_param"
+  },
+  "p33-chromashift-preset-report_only": {
+    "reason": "preset_param"
+  },
+  "p33-chromashift-title": {
+    "reason": "adjacent_readout"
+  },
+  "p33-extrastereo-plan-empty": {
+    "reason": "phase_family_deferred"
+  },
+  "p33-extrastereo-plan-invalid": {
+    "reason": "phase_family_deferred"
+  },
+  "p33-extrastereo-preset-report_only": {
+    "reason": "preset_param"
+  },
+  "p33-extrastereo-preset-stereo_widen_mild": {
+    "reason": "preset_param"
+  },
+  "p33-extrastereo-preset-stereo_widen_strong": {
+    "reason": "preset_param"
+  },
+  "p33-extrastereo-title": {
+    "reason": "adjacent_readout"
+  },
+  "p33-scale-filter": {
+    "reason": "phase_family_deferred"
+  },
+  "p33-scale-plan-empty": {
+    "reason": "phase_family_deferred"
+  },
+  "p33-scale-plan-invalid": {
+    "reason": "phase_family_deferred"
+  },
+  "p33-scale-preset-report_only": {
+    "reason": "preset_param"
+  },
+  "p33-scale-preset-scale_1920x1080": {
+    "reason": "preset_param"
+  },
+  "p33-scale-preset-scale_640x360": {
+    "reason": "preset_param"
+  },
+  "p33-scale-title": {
+    "reason": "adjacent_readout"
+  },
+  "p33-shear-plan-empty": {
+    "reason": "phase_family_deferred"
+  },
+  "p33-shear-plan-invalid": {
+    "reason": "phase_family_deferred"
+  },
+  "p33-shear-preset-report_only": {
+    "reason": "preset_param"
+  },
+  "p33-shear-preset-shear_horizontal": {
+    "reason": "preset_param"
+  },
+  "p33-shear-preset-shear_vertical": {
+    "reason": "preset_param"
+  },
+  "p33-shear-title": {
+    "reason": "adjacent_readout"
+  },
+  "p34-crop-filter": {
+    "reason": "phase_family_deferred"
+  },
+  "p34-crop-plan-empty": {
+    "reason": "phase_family_deferred"
+  },
+  "p34-crop-plan-invalid": {
+    "reason": "phase_family_deferred"
+  },
+  "p34-crop-preset-crop_160x90": {
+    "reason": "preset_param"
+  },
+  "p34-crop-preset-crop_160x90_topleft": {
+    "reason": "preset_param"
+  },
+  "p34-crop-preset-report_only": {
+    "reason": "preset_param"
+  },
+  "p34-crop-title": {
+    "reason": "adjacent_readout"
+  },
+  "p34-dblur-plan-empty": {
+    "reason": "phase_family_deferred"
+  },
+  "p34-dblur-plan-invalid": {
+    "reason": "phase_family_deferred"
+  },
+  "p34-dblur-preset-dblur_horizontal": {
+    "reason": "preset_param"
+  },
+  "p34-dblur-preset-dblur_vertical": {
+    "reason": "preset_param"
+  },
+  "p34-dblur-preset-report_only": {
+    "reason": "preset_param"
+  },
+  "p34-dblur-title": {
+    "reason": "adjacent_readout"
+  },
+  "p34-dynaudnorm-plan-empty": {
+    "reason": "phase_family_deferred"
+  },
+  "p34-dynaudnorm-plan-invalid": {
+    "reason": "phase_family_deferred"
+  },
+  "p34-dynaudnorm-preset-dynaudnorm_mild": {
+    "reason": "preset_param"
+  },
+  "p34-dynaudnorm-preset-dynaudnorm_strong": {
+    "reason": "preset_param"
+  },
+  "p34-dynaudnorm-preset-report_only": {
+    "reason": "preset_param"
+  },
+  "p34-dynaudnorm-title": {
+    "reason": "adjacent_readout"
+  },
+  "p34-exposure-plan-empty": {
+    "reason": "phase_family_deferred"
+  },
+  "p34-exposure-plan-invalid": {
+    "reason": "phase_family_deferred"
+  },
+  "p34-exposure-preset-exposure_plus_1": {
+    "reason": "preset_param"
+  },
+  "p34-exposure-preset-exposure_plus_half": {
+    "reason": "preset_param"
+  },
+  "p34-exposure-preset-report_only": {
+    "reason": "preset_param"
+  },
+  "p34-exposure-title": {
+    "reason": "adjacent_readout"
+  },
+  "p35-apad-plan-empty": {
+    "reason": "phase_family_deferred"
+  },
+  "p35-apad-plan-invalid": {
+    "reason": "phase_family_deferred"
+  },
+  "p35-apad-preset-apad_1s": {
+    "reason": "preset_param"
+  },
+  "p35-apad-preset-apad_whole_4s": {
+    "reason": "preset_param"
+  },
+  "p35-apad-preset-report_only": {
+    "reason": "preset_param"
+  },
+  "p35-apad-title": {
+    "reason": "adjacent_readout"
+  },
+  "p35-colorhold-plan-empty": {
+    "reason": "phase_family_deferred"
+  },
+  "p35-colorhold-plan-invalid": {
+    "reason": "phase_family_deferred"
+  },
+  "p35-colorhold-preset-colorhold_blue": {
+    "reason": "preset_param"
+  },
+  "p35-colorhold-preset-colorhold_red": {
+    "reason": "preset_param"
+  },
+  "p35-colorhold-preset-report_only": {
+    "reason": "preset_param"
+  },
+  "p35-colorhold-title": {
+    "reason": "adjacent_readout"
+  },
+  "p35-smartblur-plan-empty": {
+    "reason": "phase_family_deferred"
+  },
+  "p35-smartblur-plan-invalid": {
+    "reason": "phase_family_deferred"
+  },
+  "p35-smartblur-preset-report_only": {
+    "reason": "preset_param"
+  },
+  "p35-smartblur-preset-smartblur_mild": {
+    "reason": "preset_param"
+  },
+  "p35-smartblur-preset-smartblur_strong": {
+    "reason": "preset_param"
+  },
+  "p35-smartblur-title": {
+    "reason": "adjacent_readout"
+  },
+  "p35-tpad-plan-empty": {
+    "reason": "phase_family_deferred"
+  },
+  "p35-tpad-plan-invalid": {
+    "reason": "phase_family_deferred"
+  },
+  "p35-tpad-preset-pad_black_1s": {
+    "reason": "preset_param"
+  },
+  "p35-tpad-preset-pad_black_2s": {
+    "reason": "preset_param"
+  },
+  "p35-tpad-preset-report_only": {
+    "reason": "preset_param"
+  },
+  "p35-tpad-title": {
+    "reason": "adjacent_readout"
+  },
+  "p36-bake-audio-on": {
+    "reason": "phase_family_deferred"
+  },
+  "p36-bake-audio-preset-mild-apad-1s": {
+    "reason": "preset_param"
+  },
+  "p36-bake-color-on": {
+    "reason": "phase_family_deferred"
+  },
+  "p36-bake-color-preset-red": {
+    "reason": "preset_param"
+  },
+  "p36-bake-delivery-crop-on": {
+    "reason": "phase_family_deferred"
+  },
+  "p36-bake-delivery-on": {
+    "reason": "phase_family_deferred"
+  },
+  "p36-bake-delivery-preset-crop-black-1s": {
+    "reason": "preset_param"
+  },
+  "p36-bake-motion-on": {
+    "reason": "phase_family_deferred"
+  },
+  "p36-bake-motion-preset-mild": {
+    "reason": "preset_param"
+  },
+  "p36-bake-title": {
+    "reason": "adjacent_readout"
+  },
+  "p6-brand-note": {
+    "reason": "adjacent_readout"
+  },
+  "p6-brand-title": {
+    "reason": "adjacent_readout"
+  },
+  "p6-filtergraph-note": {
+    "reason": "adjacent_readout"
+  },
+  "p6-filtergraph-title": {
+    "reason": "adjacent_readout"
+  },
+  "p6-loudness-note": {
+    "reason": "adjacent_readout"
+  },
+  "p6-rollback-note": {
+    "reason": "adjacent_readout"
+  },
+  "p6-roughcut-title": {
+    "reason": "adjacent_readout"
+  },
+  "p6-snapshot-diff-note": {
+    "reason": "adjacent_readout"
+  },
+  "p6-text-edit-note": {
+    "reason": "adjacent_readout"
+  },
+  "p7-vision-track-note": {
+    "reason": "adjacent_readout"
+  },
+  "p8-caption-ai-note": {
+    "reason": "adjacent_readout"
+  },
+  "p8-caption-ai-title": {
+    "reason": "adjacent_readout"
+  },
+  "p8-matting-note": {
+    "reason": "adjacent_readout"
+  },
+  "p8-voice-note": {
+    "reason": "adjacent_readout"
+  },
+  "p9-ai-pipeline-note": {
+    "reason": "adjacent_readout"
+  },
+  "p9-ai-pipeline-title": {
+    "reason": "adjacent_readout"
+  },
+  "p9-caption-translate-note": {
+    "reason": "adjacent_readout"
+  },
+  "p9-caption-translate-title": {
+    "reason": "adjacent_readout"
+  },
+  "p9-scene-cut-note": {
+    "reason": "adjacent_readout"
+  },
+  "p9-scene-cut-title": {
+    "reason": "adjacent_readout"
+  },
+  "persistence-status": {
+    "reason": "display_or_status_readout"
+  },
+  "preview-3d-pitch-down": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "drawer.preview3d.yawRight"
+  },
+  "preview-3d-pitch-up": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "drawer.preview3d.yawRight"
+  },
+  "preview-3d-yaw-left": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "drawer.preview3d.yawRight"
+  },
+  "preview-3d-zoom-in": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "drawer.preview3d.yawRight"
+  },
+  "preview-3d-zoom-out": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "drawer.preview3d.yawRight"
+  },
+  "smart-prerender-note": {
+    "reason": "display_or_status_readout"
+  },
+  "workbench-monitor-zoom-label": {
+    "reason": "display_or_status_readout"
+  },
+  "workbench-safe-title": {
+    "reason": "display_or_status_readout"
+  },
+  "workbench-timeline-zoom-label": {
+    "reason": "display_or_status_readout"
+  },
+  "workbench-title": {
+    "reason": "display_or_status_readout"
+  },
+  "workbench-zoom-label": {
+    "reason": "display_or_status_readout"
+  },
+  "p12-roundtrip-audit": {
+    "reason": "phase_family_secondary_control",
+    "representativeScenarioId": "phase.p12.busMix.run.success",
+    "detail": "Secondary/phase-local control; family covered by representative success scenario — expand later with distinct outcome contracts (not param megas)"
+  },
+  "p13-fx-graph": {
+    "reason": "phase_family_secondary_control",
+    "representativeScenarioId": "phase.p13.fx.compile.success",
+    "detail": "Secondary/phase-local control; family covered by representative success scenario — expand later with distinct outcome contracts (not param megas)"
+  },
+  "p13-kf-value": {
+    "reason": "phase_family_secondary_control",
+    "representativeScenarioId": "phase.p13.fx.compile.success",
+    "detail": "Secondary/phase-local control; family covered by representative success scenario — expand later with distinct outcome contracts (not param megas)"
+  },
+  "p14-retime-duration": {
+    "reason": "phase_family_secondary_control",
+    "representativeScenarioId": "phase.p14.grade.preview.success",
+    "detail": "Secondary/phase-local control; family covered by representative success scenario — expand later with distinct outcome contracts (not param megas)"
+  },
+  "p14-review-export-markdown": {
+    "reason": "phase_family_secondary_control",
+    "representativeScenarioId": "phase.p14.grade.preview.success",
+    "detail": "Secondary/phase-local control; family covered by representative success scenario — expand later with distinct outcome contracts (not param megas)"
+  },
+  "p14-review-seed": {
+    "reason": "phase_family_secondary_control",
+    "representativeScenarioId": "phase.p14.grade.preview.success",
+    "detail": "Secondary/phase-local control; family covered by representative success scenario — expand later with distinct outcome contracts (not param megas)"
+  },
+  "p15-duck-graph": {
+    "reason": "phase_family_secondary_control",
+    "representativeScenarioId": "phase.p15.look.preview.success",
+    "detail": "Secondary/phase-local control; family covered by representative success scenario — expand later with distinct outcome contracts (not param megas)"
+  },
+  "p15-look-uniforms": {
+    "reason": "phase_family_secondary_control",
+    "representativeScenarioId": "phase.p15.look.preview.success",
+    "detail": "Secondary/phase-local control; family covered by representative success scenario — expand later with distinct outcome contracts (not param megas)"
+  },
+  "p15-sub-audit": {
+    "reason": "phase_family_secondary_control",
+    "representativeScenarioId": "phase.p15.look.preview.success",
+    "detail": "Secondary/phase-local control; family covered by representative success scenario — expand later with distinct outcome contracts (not param megas)"
+  },
+  "p15-sub-export-srt": {
+    "reason": "phase_family_secondary_control",
+    "representativeScenarioId": "phase.p15.look.preview.success",
+    "detail": "Secondary/phase-local control; family covered by representative success scenario — expand later with distinct outcome contracts (not param megas)"
+  },
+  "p16-brand-audit-fail": {
+    "reason": "phase_family_secondary_control",
+    "representativeScenarioId": "phase.p16.beat.detect.success",
+    "detail": "Secondary/phase-local control; family covered by representative success scenario — expand later with distinct outcome contracts (not param megas)"
+  },
+  "p17-relink-filter-interview": {
+    "reason": "phase_family_secondary_control",
+    "representativeScenarioId": "phase.p17.batch.apply",
+    "detail": "Secondary/phase-local control; family covered by representative success scenario — expand later with distinct outcome contracts (not param megas)"
+  },
+  "p17-relink-plan": {
+    "reason": "phase_family_secondary_control",
+    "representativeScenarioId": "phase.p17.batch.apply",
+    "detail": "Secondary/phase-local control; family covered by representative success scenario — expand later with distinct outcome contracts (not param megas)"
+  },
+  "p17-stem-gain-0": {
+    "reason": "phase_family_secondary_control",
+    "representativeScenarioId": "phase.p17.batch.apply",
+    "detail": "Secondary/phase-local control; family covered by representative success scenario — expand later with distinct outcome contracts (not param megas)"
+  },
+  "p17-stem-gain-plus": {
+    "reason": "phase_family_secondary_control",
+    "representativeScenarioId": "phase.p17.batch.apply",
+    "detail": "Secondary/phase-local control; family covered by representative success scenario — expand later with distinct outcome contracts (not param megas)"
+  },
+  "p17-stem-mute-off": {
+    "reason": "phase_family_secondary_control",
+    "representativeScenarioId": "phase.p17.batch.apply",
+    "detail": "Secondary/phase-local control; family covered by representative success scenario — expand later with distinct outcome contracts (not param megas)"
+  },
+  "p17-stem-mute-on": {
+    "reason": "phase_family_secondary_control",
+    "representativeScenarioId": "phase.p17.batch.apply",
+    "detail": "Secondary/phase-local control; family covered by representative success scenario — expand later with distinct outcome contracts (not param megas)"
+  },
+  "p17-stem-plan": {
+    "reason": "phase_family_secondary_control",
+    "representativeScenarioId": "phase.p17.batch.apply",
+    "detail": "Secondary/phase-local control; family covered by representative success scenario — expand later with distinct outcome contracts (not param megas)"
+  },
+  "p17-stem-template-cinematic_trailer_wide": {
+    "reason": "phase_family_secondary_control",
+    "representativeScenarioId": "phase.p17.batch.apply",
+    "detail": "Secondary/phase-local control; family covered by representative success scenario — expand later with distinct outcome contracts (not param megas)"
+  },
+  "p17-stem-template-podcast_dialogue_first": {
+    "reason": "phase_family_secondary_control",
+    "representativeScenarioId": "phase.p17.batch.apply",
+    "detail": "Secondary/phase-local control; family covered by representative success scenario — expand later with distinct outcome contracts (not param megas)"
+  },
+  "p17-stem-template-youtube_creator_mix": {
+    "reason": "phase_family_secondary_control",
+    "representativeScenarioId": "phase.p17.batch.apply",
+    "detail": "Secondary/phase-local control; family covered by representative success scenario — expand later with distinct outcome contracts (not param megas)"
+  },
+  "p18-jump-plan": {
+    "reason": "phase_family_secondary_control",
+    "representativeScenarioId": "phase.p18.publish.credits",
+    "detail": "Secondary/phase-local control; family covered by representative success scenario — expand later with distinct outcome contracts (not param megas)"
+  },
+  "p18-publish-build": {
+    "reason": "phase_family_secondary_control",
+    "representativeScenarioId": "phase.p18.publish.credits",
+    "detail": "Secondary/phase-local control; family covered by representative success scenario — expand later with distinct outcome contracts (not param megas)"
+  },
+  "p18-publish-platform-bilibili_video": {
+    "reason": "phase_family_secondary_control",
+    "representativeScenarioId": "phase.p18.publish.credits",
+    "detail": "Secondary/phase-local control; family covered by representative success scenario — expand later with distinct outcome contracts (not param megas)"
+  },
+  "p18-publish-platform-instagram_reels": {
+    "reason": "phase_family_secondary_control",
+    "representativeScenarioId": "phase.p18.publish.credits",
+    "detail": "Secondary/phase-local control; family covered by representative success scenario — expand later with distinct outcome contracts (not param megas)"
+  },
+  "p18-publish-platform-tiktok_short": {
+    "reason": "phase_family_secondary_control",
+    "representativeScenarioId": "phase.p18.publish.credits",
+    "detail": "Secondary/phase-local control; family covered by representative success scenario — expand later with distinct outcome contracts (not param megas)"
+  },
+  "p18-publish-platform-youtube_long": {
+    "reason": "phase_family_secondary_control",
+    "representativeScenarioId": "phase.p18.publish.credits",
+    "detail": "Secondary/phase-local control; family covered by representative success scenario — expand later with distinct outcome contracts (not param megas)"
+  },
+  "p18-qc-analyze": {
+    "reason": "phase_family_secondary_control",
+    "representativeScenarioId": "phase.p18.publish.credits",
+    "detail": "Secondary/phase-local control; family covered by representative success scenario — expand later with distinct outcome contracts (not param megas)"
+  },
+  "p18-qc-profile-broadcast_ebu_r128": {
+    "reason": "phase_family_secondary_control",
+    "representativeScenarioId": "phase.p18.publish.credits",
+    "detail": "Secondary/phase-local control; family covered by representative success scenario — expand later with distinct outcome contracts (not param megas)"
+  },
+  "p18-qc-profile-short_vertical_social": {
+    "reason": "phase_family_secondary_control",
+    "representativeScenarioId": "phase.p18.publish.credits",
+    "detail": "Secondary/phase-local control; family covered by representative success scenario — expand later with distinct outcome contracts (not param megas)"
+  },
+  "p18-qc-profile-youtube_4k_web": {
+    "reason": "phase_family_secondary_control",
+    "representativeScenarioId": "phase.p18.publish.credits",
+    "detail": "Secondary/phase-local control; family covered by representative success scenario — expand later with distinct outcome contracts (not param megas)"
+  },
+  "p18-qc-verdict": {
+    "reason": "phase_family_secondary_control",
+    "representativeScenarioId": "phase.p18.publish.credits",
+    "detail": "Secondary/phase-local control; family covered by representative success scenario — expand later with distinct outcome contracts (not param megas)"
+  },
+  "p18-stab-plan": {
+    "reason": "phase_family_secondary_control",
+    "representativeScenarioId": "phase.p18.publish.credits",
+    "detail": "Secondary/phase-local control; family covered by representative success scenario — expand later with distinct outcome contracts (not param megas)"
+  },
+  "p18-stab-profile-action_fast": {
+    "reason": "phase_family_secondary_control",
+    "representativeScenarioId": "phase.p18.publish.credits",
+    "detail": "Secondary/phase-local control; family covered by representative success scenario — expand later with distinct outcome contracts (not param megas)"
+  },
+  "p18-stab-profile-gimbal_smooth": {
+    "reason": "phase_family_secondary_control",
+    "representativeScenarioId": "phase.p18.publish.credits",
+    "detail": "Secondary/phase-local control; family covered by representative success scenario — expand later with distinct outcome contracts (not param megas)"
+  },
+  "p18-stab-profile-handheld_natural": {
+    "reason": "phase_family_secondary_control",
+    "representativeScenarioId": "phase.p18.publish.credits",
+    "detail": "Secondary/phase-local control; family covered by representative success scenario — expand later with distinct outcome contracts (not param megas)"
+  },
+  "p18-stab-profile-locked_tripod": {
+    "reason": "phase_family_secondary_control",
+    "representativeScenarioId": "phase.p18.publish.credits",
+    "detail": "Secondary/phase-local control; family covered by representative success scenario — expand later with distinct outcome contracts (not param megas)"
+  },
+  "p19-sync-plan": {
+    "reason": "phase_family_secondary_control",
+    "representativeScenarioId": "phase.p19.proxy.plan",
+    "detail": "Secondary/phase-local control; family covered by representative success scenario — expand later with distinct outcome contracts (not param megas)"
+  },
+  "p19-sync-strategy-audio_waveform_xcorr": {
+    "reason": "phase_family_secondary_control",
+    "representativeScenarioId": "phase.p19.proxy.plan",
+    "detail": "Secondary/phase-local control; family covered by representative success scenario — expand later with distinct outcome contracts (not param megas)"
+  },
+  "p19-sync-strategy-hybrid_verify": {
+    "reason": "phase_family_secondary_control",
+    "representativeScenarioId": "phase.p19.proxy.plan",
+    "detail": "Secondary/phase-local control; family covered by representative success scenario — expand later with distinct outcome contracts (not param megas)"
+  },
+  "p19-sync-strategy-timecode_first": {
+    "reason": "phase_family_secondary_control",
+    "representativeScenarioId": "phase.p19.proxy.plan",
+    "detail": "Secondary/phase-local control; family covered by representative success scenario — expand later with distinct outcome contracts (not param megas)"
+  },
+  "p7-model-runtime-platform": {
+    "reason": "parameter_variant_within_phase_family",
+    "detail": "Param chip under phase family representative"
+  },
+  "p6-silence-apply": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "phase.p6.silence.detect.success"
+  },
+  "p6-snapshot-diff": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "phase.p6.snapshot.save.success"
+  },
+  "p6-snapshot-rollback": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "phase.p6.snapshot.save.success"
+  },
+  "p6-whisper-asr": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "phase.p6.silence.detect.success"
+  },
+  "prefer-proxy-preview-row": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "proxy.globalMode"
+  },
+  "preview-3d-reset": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "drawer.preview3d.yawRight"
+  },
+  "preview-3d-undo": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "drawer.preview3d.yawRight"
+  },
+  "pro-interchange-apply": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "export.openInterchange"
+  },
+  "pro-interchange-input": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "export.openInterchange"
+  },
+  "pro-interchange-result": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "export.openInterchange"
+  },
+  "pro-interchange-roundtrip": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "export.openInterchange"
+  },
+  "pro-keymap-settings": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "pro.keymap.openPresets"
+  },
+  "repair-selected-proxy": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "proxy.discardSelected"
+  },
+  "review-history-retention": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "history.reviewRetention"
+  },
+  "subscription-start-trial": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "settings.subscription.purchase.sku-pro-monthly"
+  }
+}
