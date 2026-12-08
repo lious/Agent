@@ -98,6 +98,8 @@ void main(List<String> args) {
               onPlaySendCleared: () => peerSyncBridge.setPlaySend(null),
               playDeliverHandler: () => peerSyncBridge.playDeliverHandler,
               onPlayEnvelope: peerSyncBridge.deliverPlayEnvelope,
+              resolvePlayScopes: (fp, deviceId) =>
+                  peerSyncBridge.scopesForPlayDeviceId?.call(deviceId),
             ),
             projectPort: workspacePort,
             bindCollabSession: bindCollabSession,

@@ -40,6 +40,11 @@ final class CollabPeerSyncBridge extends ChangeNotifier {
   /// Web / unpaired honesty override for play presentation.
   String? playDeliveryBlockedReason;
 
+  /// Look up play-session scopes for a peer offer deviceId when that device is
+  /// already registered on the open play session. Null / missing ⇒ unmapped
+  /// (confidential play must not be pushed). Does not invent bindings.
+  Set<String>? Function(String peerDeviceId)? scopesForPlayDeviceId;
+
   void bindLedger(CollabLedger? value) {
     ledger = value;
     notifyListeners();

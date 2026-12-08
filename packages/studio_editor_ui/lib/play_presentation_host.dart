@@ -100,7 +100,8 @@ final class PlayPresentationController extends ChangeNotifier {
 
   void _refreshPeerStatus() {
     if (peerDelivery.canDeliver) {
-      peerStatus = '已接配对后的 peer 递送（play.deliver）；按人物/设备/授权过滤';
+      peerStatus =
+          '已接配对后的 peer 递送（play.deliver）；机密范围仅当配对 deviceId 已登记为玩法设备时推送，否则只推 public';
       _transport = PeerPlayLanTransport(
         local: lan,
         send: peerDelivery.sendPlayDeliver!,

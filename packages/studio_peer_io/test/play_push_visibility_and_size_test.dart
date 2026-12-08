@@ -106,9 +106,10 @@ void main() {
       'kind': 'event',
       'scope': 'public',
       'payload': {'kind': 'host.heartbeat'},
-    });
+    }, playEventId: 'play-1');
     expect(frame['kind'], 'play.envelope');
     expect(frame['envelope'], isA<Map>());
+    expect((frame['refs'] as Map)['playEventId'], 'play-1');
     final encoded = utf8.encode('${jsonEncode(frame)}\n');
     expect(encoded.length, lessThanOrEqualTo(syncFrameMaxBytes));
   });
@@ -121,10 +122,11 @@ void main() {
       'kind': 'event',
       'scope': 'public',
       'payload': {'blob': huge},
-    });
+    }, playEventId: 'play-big');
     expect(frame['kind'], 'play.event');
     expect(frame.containsKey('envelope'), isFalse);
     expect((frame['refs'] as Map)['oversized'], isTrue);
+    expect((frame['refs'] as Map)['playEventId'], 'play-big');
     final encoded = utf8.encode('${jsonEncode(frame)}\n');
     expect(encoded.length, lessThanOrEqualTo(syncFrameMaxBytes));
   });

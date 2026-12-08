@@ -41,6 +41,7 @@ class PeerPanel extends StatefulWidget {
     this.onPlaySendCleared,
     this.playDeliverHandler,
     this.onPlayEnvelope,
+    this.resolvePlayScopes,
   });
   final String storageScope, lockPath;
   final ComputeSessionCoordinator Function(String id) createSession;
@@ -70,6 +71,12 @@ class PeerPanel extends StatefulWidget {
     Map<String, dynamic> body,
   )? Function()? playDeliverHandler;
   final void Function(Map<String, Object?> envelope)? onPlayEnvelope;
+
+  /// Optional: map paired peer (fingerprint, offer deviceId) → play scopes
+  /// when that device is already registered on the open play session.
+  /// Null result means unmapped; confidential play stays unpushed.
+  final Set<String>? Function(String fingerprint, String peerDeviceId)?
+      resolvePlayScopes;
   @override
   State<PeerPanel> createState() => _PeerPanelState();
 }
@@ -101,6 +108,8 @@ class _PeerPanelState extends State<PeerPanel> {
   String? _observedHostCertPem;
   PeerTlsClient? _syncClient;
   CollabPeerSyncOps? _syncOps;
+  String? _hostedPeerDeviceId;
+  String? _hostedPeerFingerprint;
   PeerSyncStreamReader? _subscribeReader;
   bool _pushPumpRunning = false;
   bool _fingerprintConfirmedLocally = false;
@@ -244,6 +253,8 @@ class _PeerPanelState extends State<PeerPanel> {
             : const {},
       );
       final peerFp = fingerprint;
+      _hostedPeerFingerprint = peerFp;
+      _hostedPeerDeviceId = peer['deviceId'] as String;
       final port = await session.listen(
         _identity!.context(
           trustedCertificates: [peer['certificatePem'] as String],
@@ -277,6 +288,7 @@ class _PeerPanelState extends State<PeerPanel> {
           ops.syncHub = session.peerServer?.syncHub;
           ops.passcodes = _passcodeIndex;
           ops.playDeliver = widget.playDeliverHandler?.call();
+          _applyPlayScopes(ops);
           return ops.handle(fp, body);
         },
       );
@@ -328,6 +340,7 @@ class _PeerPanelState extends State<PeerPanel> {
       if (ops != null) {
         ops.syncHub = session.peerServer?.syncHub;
         ops.playDeliver = widget.playDeliverHandler?.call();
+        _applyPlayScopes(ops);
       }
       _wireHostSync(session, ops);
       try {
@@ -349,6 +362,7 @@ class _PeerPanelState extends State<PeerPanel> {
         final fp = _identity!.fingerprint;
         if (ops != null) {
           ops.playDeliver = widget.playDeliverHandler?.call();
+          _applyPlayScopes(ops);
           final result = await ops.handle(fp, Map<String, dynamic>.from(body));
           if (result == null) {
             throw const StudioException('PLAY_DELIVERY_NOT_ATTACHED');
@@ -482,6 +496,19 @@ class _PeerPanelState extends State<PeerPanel> {
     }
   }
 
+
+  void _applyPlayScopes(CollabPeerSyncOps ops) {
+    final fp = _hostedPeerFingerprint;
+    final deviceId = _hostedPeerDeviceId;
+    final resolve = widget.resolvePlayScopes;
+    if (fp == null || deviceId == null || resolve == null) {
+      ops.playScopesByFingerprint = {};
+      return;
+    }
+    final scopes = resolve(fp, deviceId);
+    ops.playScopesByFingerprint =
+        scopes == null ? {} : {fp: scopes};
+  }
 
   String? _peerFingerprintOf(ComputeSessionCoordinator session) =>
       session.peerFingerprint;
@@ -640,6 +667,22 @@ class _PeerPanelState extends State<PeerPanel> {
         }
         final refs = frame['refs'];
         if (refs is! Map) continue;
+        final playEventId = refs['playEventId'];
+        if ((frame['kind'] == 'play.event' ||
+                frame['kind'] == 'play.snapshot.hint' ||
+                frame['kind'] == 'playEvent' ||
+                frame['kind'] == 'playSnapshotHint') &&
+            playEventId is String) {
+          final value = await client.send({
+            'operation': 'play.get',
+            'playEventId': playEventId,
+          });
+          final env = value['envelope'];
+          if (env is Map) {
+            widget.onPlayEnvelope?.call(Map<String, Object?>.from(env));
+          }
+          continue;
+        }
         final id = refs['proposalId'];
         if (id is! String) continue;
         final value = await client.send({

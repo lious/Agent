@@ -254,6 +254,11 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
     if (host == null || bridge == null) return;
     if (route != StudioDesktopRoute.playPresentation) return;
 
+    // Real mapping only: peer offer deviceId must already exist on the play
+    // session. Pairing alone does not invent person/device/grant scopes.
+    bridge.scopesForPlayDeviceId = (deviceId) =>
+        host.session.scopesForRegisteredDevice(deviceId);
+
     String? blocked;
     if (widget.pairingIsWeb) {
       blocked = '网页跨设备 peer 递送受阻；仍是本机会话，不能显示成已跨设备递送';
@@ -325,6 +330,7 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
     playHost = null;
     widget.peerSyncBridge?.setPlayDeliverHandler(null);
     widget.peerSyncBridge?.onPlayEnvelope = null;
+    widget.peerSyncBridge?.scopesForPlayDeviceId = null;
     setState(() => route = StudioDesktopRoute.hub);
   }
 

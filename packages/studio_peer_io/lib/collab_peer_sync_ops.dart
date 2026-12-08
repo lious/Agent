@@ -27,22 +27,36 @@ bool playSubscriberMaySeeScope({
   return mappedScopes.contains(normalized);
 }
 
+/// Stable id for a delivered play envelope (fetch-by-ref / catch-up).
+String playEventIdForEnvelope(Map envelope) {
+  final sessionId = envelope['sessionId'] ?? 'session';
+  final seq = envelope['seq'] ?? 0;
+  final sender = envelope['senderDeviceId'] ?? 'sender';
+  return 'play-$sessionId-$sender-$seq';
+}
+
 /// Build a play push frame that never exceeds [syncFrameMaxBytes].
 ///
-/// Full envelopes go out as `play.envelope`. Oversized bodies become refs-only
-/// `play.event` (or `play.snapshot.hint` for snapshot-shaped refs). There is
-/// still no play fetch-by-ref / sync-log catch-up for these events; the host
-/// simply must not emit an oversized frame.
-Map<String, Object?> buildPlayPushFrame(Map envelope) {
+/// Small envelopes may inline as `play.envelope`. Oversized bodies become
+/// refs-only `play.event` (or `play.snapshot.hint`) carrying [playEventId] so
+/// the subscriber can `play.get` the body after grant/visibility recheck.
+Map<String, Object?> buildPlayPushFrame(
+  Map envelope, {
+  required String playEventId,
+  int? syncSeq,
+}) {
+  final scope = envelope['scope'] as String? ?? 'public';
   final refs = <String, Object?>{
+    'playEventId': playEventId,
     'sessionId': envelope['sessionId'],
     'seq': envelope['seq'],
+    'scope': scope,
     if (envelope['kind'] != null) 'envelopeKind': envelope['kind'],
-    if (envelope['scope'] != null) 'scope': envelope['scope'],
   };
   final full = <String, Object?>{
     'type': 'sync.event',
     'kind': 'play.envelope',
+    if (syncSeq != null) 'seq': syncSeq,
     'refs': refs,
     'envelope': Map<String, Object?>.from(envelope),
   };
@@ -54,6 +68,7 @@ Map<String, Object?> buildPlayPushFrame(Map envelope) {
   return {
     'type': 'sync.event',
     'kind': hintKind,
+    if (syncSeq != null) 'seq': syncSeq,
     'refs': {
       ...refs,
       'oversized': true,
@@ -68,6 +83,11 @@ Map<String, Object?> buildPlayPushFrame(Map envelope) {
 /// presented a client certificate; it cannot verify a human compared fingerprints.
 /// The joining UI must refuse to set those flags (and refuse to send lookup)
 /// until the user has independently confirmed the full fingerprint locally.
+///
+/// Play confidential push requires [playScopesByFingerprint] entries. The app
+/// only fills those when a play-session device already exists for the paired
+/// peer deviceId; it does not invent person/device/grant bindings from pairing
+/// alone. Unmapped subscribers still receive public play events only.
 final class CollabPeerSyncOps {
   CollabPeerSyncOps({
     required this.ledger,
@@ -111,14 +131,35 @@ final class CollabPeerSyncOps {
     return host != null && host == fingerprint;
   }
 
+  Set<String>? _mappedScopes(String fingerprint) {
+    if (!playScopesByFingerprint.containsKey(fingerprint)) return null;
+    return playScopesByFingerprint[fingerprint];
+  }
+
   bool _mayPushPlayTo(String fingerprint, String scope) {
+    if (!authorizedFingerprints.contains(fingerprint) &&
+        fingerprint != localHostFingerprint) {
+      return false;
+    }
+    // Host always sees its own events for local bookkeeping fetches.
+    if (fingerprint == localHostFingerprint) return true;
     if (!authorizedFingerprints.contains(fingerprint)) return false;
     return playSubscriberMaySeeScope(
       scope: scope,
-      mappedScopes: playScopesByFingerprint.containsKey(fingerprint)
-          ? playScopesByFingerprint[fingerprint]
-          : null,
+      mappedScopes: _mappedScopes(fingerprint),
     );
+  }
+
+  bool _eventVisibleTo(String fingerprint, SyncEvent event) {
+    if (event.kind == SyncEventKind.playEvent ||
+        event.kind == SyncEventKind.playSnapshotHint) {
+      final scope = event.visibility['scope'] as String? ??
+          event.refs['scope'] as String? ??
+          'public';
+      return _mayPushPlayTo(fingerprint, scope);
+    }
+    return authorizedFingerprints.contains(fingerprint) ||
+        fingerprint == localHostFingerprint;
   }
 
   Future<Map<String, dynamic>?> handle(
@@ -149,13 +190,14 @@ final class CollabPeerSyncOps {
       final sinceSeq = since is int ? since : int.tryParse('$since') ?? 0;
       final page = ledger.syncLog.catchUp(
         sinceSeq: sinceSeq,
-        visibleToRequester: (_) => true,
+        visibleToRequester: (event) => _eventVisibleTo(fingerprint, event),
       );
       return {
         'type': 'sync.catchUp.page',
         'events': page.events,
         'complete': page.complete,
         if (page.nextSinceSeq != null) 'nextSinceSeq': page.nextSinceSeq,
+        if (page.snapshotRef != null) 'snapshotRef': page.snapshotRef,
       };
     }
     if (op == 'proposal.get') {
@@ -166,6 +208,19 @@ final class CollabPeerSyncOps {
         throw const StudioException('PROPOSAL_NOT_FOUND');
       }
       return {'proposal': proposal};
+    }
+    if (op == 'play.get') {
+      final id = body['playEventId'];
+      if (id is! String) throw const StudioException('PEER_SCHEMA');
+      final envelope = ledger.playEnvelopeById(id);
+      if (envelope == null) {
+        throw const StudioException('PLAY_EVENT_NOT_FOUND');
+      }
+      final scope = envelope['scope'] as String? ?? 'public';
+      if (!_mayPushPlayTo(fingerprint, scope)) {
+        throw const StudioException('PLAY_SCOPE_DENIED');
+      }
+      return {'envelope': envelope};
     }
     if (op == 'proposal.push') {
       final raw = body['proposal'];
@@ -205,21 +260,45 @@ final class CollabPeerSyncOps {
       final result = await deliver(fingerprint, body);
       if (result == null) return null;
       final hub = syncHub;
-      final envelope = result['envelope'] ?? body['envelope'];
-      if (hub != null &&
-          result['accepted'] == true &&
-          envelope is Map &&
-          !playEnvelopeIsSnapshotReply(envelope)) {
-        // Push to other authorized subscribers allowed to see this scope.
-        // Snapshot replies stay on the POST response only.
+      final envelopeRaw = result['envelope'] ?? body['envelope'];
+      if (result['accepted'] == true &&
+          envelopeRaw is Map &&
+          !playEnvelopeIsSnapshotReply(envelopeRaw)) {
+        final envelope = Map<String, Object?>.from(envelopeRaw);
         final scope = envelope['scope'] as String? ?? 'public';
-        final frame = buildPlayPushFrame(Map<String, Object?>.from(envelope));
-        await hub.publish(
-          frame,
-          allow: (sub) =>
-              sub.fingerprint != fingerprint &&
-              _mayPushPlayTo(sub.fingerprint, scope),
+        final playEventId = playEventIdForEnvelope(envelope);
+        ledger.upsertPlayEnvelope(
+          playEventId: playEventId,
+          envelope: envelope,
         );
+        final event = ledger.notePlayEvent(
+          playEventId: playEventId,
+          scope: scope,
+          refs: {
+            'sessionId': envelope['sessionId'],
+            'envelopeSeq': envelope['seq'],
+            if (envelope['kind'] != null) 'envelopeKind': envelope['kind'],
+          },
+        );
+        await ledger.flushIfNeeded(force: true);
+        if (hub != null) {
+          final frame = buildPlayPushFrame(
+            envelope,
+            playEventId: playEventId,
+            syncSeq: event.seq,
+          );
+          await hub.publish(
+            frame,
+            allow: (sub) =>
+                sub.fingerprint != fingerprint &&
+                _mayPushPlayTo(sub.fingerprint, scope),
+          );
+        }
+        return {
+          ...Map<String, dynamic>.from(result),
+          'playEventId': playEventId,
+          'seq': event.seq,
+        };
       }
       return result;
     }

@@ -15,6 +15,7 @@ final class CollabLedgerSnapshot {
     required this.proposals,
     required this.audit,
     required this.syncLog,
+    this.playEnvelopes = const {},
     this.lease,
     this.persisted = false,
   });
@@ -22,6 +23,7 @@ final class CollabLedgerSnapshot {
   final String namespace;
   final String projectId;
   final Map<String, Map<String, Object?>> proposals;
+  final Map<String, Map<String, Object?>> playEnvelopes;
   final List<Map<String, Object?>> audit;
   final SyncEventLog syncLog;
   final WriterLease? lease;
@@ -32,6 +34,7 @@ final class CollabLedgerSnapshot {
         'namespace': namespace,
         'projectId': projectId,
         'proposals': proposals,
+        'playEnvelopes': playEnvelopes,
         'audit': audit,
         'syncLog': syncLog.toJson(),
         if (lease != null)
@@ -56,10 +59,19 @@ final class CollabLedgerSnapshot {
             Map<String, Object?>.from(entry.value as Map);
       }
     }
+    final playEnvelopes = <String, Map<String, Object?>>{};
+    final rawPlay = json['playEnvelopes'];
+    if (rawPlay is Map) {
+      for (final entry in rawPlay.entries) {
+        playEnvelopes[entry.key as String] =
+            Map<String, Object?>.from(entry.value as Map);
+      }
+    }
     return CollabLedgerSnapshot(
       namespace: json['namespace'] as String? ?? '',
       projectId: json['projectId'] as String? ?? '',
       proposals: proposals,
+      playEnvelopes: playEnvelopes,
       audit: [
         for (final item in (json['audit'] as List? ?? const []))
           Map<String, Object?>.from(item as Map),
@@ -88,6 +100,7 @@ final class CollabLedger {
 
   final SyncEventLog syncLog = SyncEventLog();
   final Map<String, Map<String, Object?>> _proposals = {};
+  final Map<String, Map<String, Object?>> _playEnvelopes = {};
   final List<Map<String, Object?>> _audit = [];
   WriterLease? lease;
   DateTime? _lastFlush;
@@ -149,12 +162,58 @@ final class CollabLedger {
     return event;
   }
 
+  /// Persist a play envelope body for later [playEnvelopeById] / catch-up fetch.
+  /// Sidecar only — does not raise studio_store user_version.
+  void upsertPlayEnvelope({
+    required String playEventId,
+    required Map<String, Object?> envelope,
+  }) {
+    final encoded = utf8.encode(jsonEncode(envelope));
+    if (encoded.length > proposalBodyMaxBytes) {
+      throw const StudioException('PLAY_ENVELOPE_TOO_LARGE');
+    }
+    _playEnvelopes[playEventId] = Map<String, Object?>.from(envelope);
+    _dirty = true;
+    _pendingWrites++;
+  }
+
+  Map<String, Object?>? playEnvelopeById(String playEventId) {
+    final row = _playEnvelopes[playEventId];
+    if (row == null) return null;
+    return Map<String, Object?>.from(row);
+  }
+
+  /// Append a refs-only play sync event. Body stays in [_playEnvelopes].
+  SyncEvent notePlayEvent({
+    required String playEventId,
+    required String scope,
+    Map<String, Object?> refs = const {},
+    SyncEventKind kind = SyncEventKind.playEvent,
+  }) {
+    final event = syncLog.append(
+      kind: kind,
+      refs: {
+        'playEventId': playEventId,
+        'scope': scope,
+        ...refs,
+      },
+      visibility: {'scope': scope},
+    );
+    _dirty = true;
+    _pendingWrites++;
+    return event;
+  }
+
   CollabLedgerSnapshot snapshot({bool markPersisted = false}) =>
       CollabLedgerSnapshot(
         namespace: namespace,
         projectId: projectId,
         proposals: {
           for (final e in _proposals.entries)
+            e.key: Map<String, Object?>.from(e.value),
+        },
+        playEnvelopes: {
+          for (final e in _playEnvelopes.entries)
             e.key: Map<String, Object?>.from(e.value),
         },
         audit: [for (final a in _audit) Map<String, Object?>.from(a)],
@@ -182,6 +241,12 @@ final class CollabLedger {
       ..clear()
       ..addAll({
         for (final e in snap.proposals.entries)
+          e.key: Map<String, Object?>.from(e.value),
+      });
+    _playEnvelopes
+      ..clear()
+      ..addAll({
+        for (final e in snap.playEnvelopes.entries)
           e.key: Map<String, Object?>.from(e.value),
       });
     _audit

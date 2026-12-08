@@ -94,3 +94,10 @@ Invite widget tests: run under `packages/studio_peer_ui` (or path to that test f
 4. **Fingerprint confirm** — Joining UI requires known guide/invite fingerprint match; any 64-char string alone is not confirmation; passcode lookup stays gated.
 
 No captions/audio underrun/undo-path edits. No push/merge. No direct RTC retry. Draft clips/tracks vs SQLite ProjectDocument remain dual.
+
+
+## Follow-up play fetch + scope honesty (2026-12-08 Asia/Shanghai)
+
+1. **Scope mapping** — No invented peer→play binding. `scopesForRegisteredDevice` only when play session already has the peer offer deviceId. Otherwise confidential unpushed; UI says so.
+
+2. **Play sync durability** — CollabLedger sidecar stores play envelopes + sync log `playEvent` refs; `play.get` + visibility-filtered catch-up; subscribe pump fetches oversized refs. No studio_store v10.
