@@ -1,0 +1,42 @@
+00:00 +0: loading /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0615_6_linux_test.dart
+00:00 +0: UI0615 chrome: soft interact workbench-applied-prefabs
+00:01 +1: UI0615 chrome: soft interact workbench-media-library-title
+00:02 +2: UI0615 chrome: soft interact workbench-monitor-overlay
+00:03 +3: UI0615 chrome: soft interact workbench-monitor-zoom-label
+00:04 +4: UI0615 chrome: soft interact workbench-playhead
+00:04 +5: UI0615 chrome: soft interact workbench-prefab-honesty
+00:05 +6: UI0615 chrome: soft interact workbench-rail-content
+00:05 +7: UI0615 chrome: soft interact workbench-status-colorspace
+00:06 +8: UI0615 chrome: soft interact workbench-status-framerate
+00:07 +9: UI0615 chrome: soft interact workbench-status-resolution
+00:07 +10: UI0615 chrome: soft interact workbench-timeline-zoom-label
+00:08 +11: UI0615 chrome: soft interact workbench-tool-panel-host
+00:08 +12: UI0615 chrome: soft interact workbench-zoom-label
+00:09 +13: UI0615 chrome: soft interact delete
+00:10 +14: UI0615 chrome: soft interact move
+00:10 +15: UI0615 chrome: soft interact redo
+00:11 +16: UI0615 chrome: soft interact roll
+00:11 +17: UI0615 chrome: soft interact save
+00:12 +18: UI0615 chrome: soft interact split
+00:13 +19: UI0615 chrome: soft interact slip
+00:14 +20: UI0615 chrome: soft interact slide
+00:15 +21: UI0615 ai-gated: open aiExecution interact ai-action-row-asrSubtitles
+00:16 +22: UI0615 ai-gated: open aiExecution interact ai-action-preflight-asrSubtitles
+00:17 +23: UI0615 ai-gated: open aiExecution interact ai-action-run-asrSubtitles
+00:18 +24: UI0615 ai-gated: type prompt then soft run asrSubtitles
+00:19 +25: UI0615 ai-gated: open aiExecution interact ai-action-row-audioStemSplit
+00:20 +26: UI0615 ai-gated: open aiExecution interact ai-action-preflight-audioStemSplit
+00:21 +27: UI0615 ai-gated: open aiExecution interact ai-action-run-audioStemSplit
+00:21 +28: UI0615 ai-gated: type prompt then soft run audioStemSplit
+00:22 +29: UI0615 ai-gated: open aiExecution interact ai-action-row-imageSmartMask
+00:23 +30: UI0615 ai-gated: open aiExecution interact ai-action-preflight-imageSmartMask
+00:24 +31: UI0615 ai-gated: open aiExecution interact ai-action-run-imageSmartMask
+00:25 +32: UI0615 ai-gated: type prompt then soft run imageSmartMask
+00:25 +33: UI0615 ai-gated: open aiExecution interact ai-action-row-imageCutout
+00:26 +34: UI0615 ai-gated: open aiExecution interact ai-action-preflight-imageCutout
+00:27 +35: UI0615 ai-gated: open aiExecution interact ai-action-run-imageCutout
+00:28 +36: UI0615 ai-gated: type prompt then soft run imageCutout
+00:28 +37: UI0615 ai-gated: open aiExecution interact ai-action-row-imageInpaint
+00:29 +38: UI0615 ai-gated: open aiExecution interact ai-action-preflight-imageInpaint
+00:30 +39: UI0615 ai-gated: open aiExecution interact ai-action-run-imageInpaint
+00:31 +40: All tests passed!

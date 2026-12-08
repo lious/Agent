@@ -2,9 +2,9 @@
   "schema": "studio.phase40.distinctCoverage.v5",
   "timezone": "Asia/Shanghai",
   "recordedAt": "2026-12-08T13:34:00+08:00",
-  "adr": "0614",
-  "priorAdr": "0613",
-  "baselineTip": "72f24751",
+  "adr": "0615",
+  "priorAdr": "0614",
+  "baselineTip": "4685ca16",
   "ownerBars": {
     "t421u": "mutually distinct full-feature; mega param loops do NOT count; tautology asserts do NOT count",
     "t422u": "≥N PER-PLATFORM (Linux first); not multi-platform sum",
@@ -245,15 +245,15 @@
   "perPlatform": {
     "linux": {
       "designedDistinctApprox": 12218,
-      "coveredDistinctApprox": 9905,
-      "gapToFloor": 95,
+      "coveredDistinctApprox": 10449,
+      "gapToFloor": 0,
       "densityBarMet": false,
       "densityBarNote": "t424u/t425u: densityBarMet stays false until coveredInteractiveUi meets floor; API-only rows do not satisfy visual bar",
-      "coveredInteractiveUi": 1575,
-      "interactiveUiGapToFloor": 8425,
+      "coveredInteractiveUi": 2119,
+      "interactiveUiGapToFloor": 7881,
       "coveredClassification": {
         "ui_package_noninteractive_or_mixed": 634,
-        "interactive_ui": 1575,
+        "interactive_ui": 2119,
         "api_unit_existing": 5575,
         "session_api_no_widgets": 131,
         "api_exc": 1734,
@@ -168721,6 +168721,82 @@
       "tab_actions_titles": 148,
       "queue_actions_titles": 120,
       "hub_drawer_settings_rail_transport_flows": 74
+    }
+  },
+  "slice0614": {
+    "counting": "v5",
+    "ownerSteer": "t424u visual interactive UI + t425u must execute flutter test before commit",
+    "densityBarMet": false,
+    "formalGatesMarked": false,
+    "newInteractiveUiTestWidgets": 590,
+    "newExistingRows": 590,
+    "linuxCoveredDistinctApprox": 9905,
+    "linuxCoveredInteractiveUi": 1575,
+    "linuxInteractiveUiGapToFloor": 8425,
+    "linuxGapToFloorCatalog": 95,
+    "honesty": {
+      "apiOnlyDoesNotClaimUi": true,
+      "executedFlutterTestBeforeCommit": true,
+      "executionMode": "one-file-at-a-time"
+    },
+    "newTestGlob": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0614*_linux_test.dart"
+  },
+  "slice0615": {
+    "counting": "v5",
+    "ownerSteer": "t424u visual interactive UI + t425u must execute flutter test before commit (one file at a time; OOM-safe)",
+    "densityBarMet": false,
+    "formalGatesMarked": false,
+    "newInteractiveUiTestWidgets": 544,
+    "newExistingRows": 544,
+    "linuxCoveredDistinctApprox": 10449,
+    "linuxCoveredInteractiveUi": 2119,
+    "linuxInteractiveUiGapToFloor": 7881,
+    "linuxGapToFloorCatalog": 0,
+    "honesty": {
+      "apiOnlyDoesNotClaimUi": true,
+      "executedFlutterTestBeforeCommit": true,
+      "executionMode": "one-file-at-a-time",
+      "fullGlobResult": "544/544 All tests passed",
+      "flutterTestCommand": "source tools/3platform/env.sh && cd packages/studio_editor_ui && for i in $(seq 1 14); do flutter test test/commercial/commercial_ui_interactive_0615_${i}_linux_test.dart; done",
+      "assertStyles": [
+        "testWidgets pump StudioDesktopShellApp linuxDesktop",
+        "soft interact uncovered static Keys (marker/resource/history/proxy/playback/pointer/timeline)",
+        "AI capability gated row/preflight/run under Unavailable stubs + typed prompts",
+        "seeded media-entry-p40-ui-0615-* and workbench-clip-* with tab/scrub follow-ups",
+        "caption import/export format matrix (srt/vtt/ass × caption/pro-caption)",
+        "hub route search/nav soft interacts",
+        "drawer panel soft open/switch across EditingBayPanelId",
+        "transport after scrub; typed rail/media/ai/hub fields; ruler fraction matrix"
+      ],
+      "remainingDesignedInteractiveGaps": [
+        "More interpolated Keys needing deeper session seed (mixer track, marker ids, draft menus with real drafts)",
+        "AI action surfaces when real model packs available (still Unavailable stubs)",
+        "Web/Android interactive floors still 0",
+        "Still ~7881 interactive UI gap to Linux floor 10000"
+      ]
+    },
+    "newTestGlob": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0615*_linux_test.dart",
+    "files": [
+      "commercial_ui_interactive_0615_1_linux_test.dart",
+      "commercial_ui_interactive_0615_2_linux_test.dart",
+      "commercial_ui_interactive_0615_3_linux_test.dart",
+      "commercial_ui_interactive_0615_4_linux_test.dart",
+      "commercial_ui_interactive_0615_5_linux_test.dart",
+      "commercial_ui_interactive_0615_6_linux_test.dart",
+      "commercial_ui_interactive_0615_7_linux_test.dart",
+      "commercial_ui_interactive_0615_8_linux_test.dart",
+      "commercial_ui_interactive_0615_9_linux_test.dart",
+      "commercial_ui_interactive_0615_10_linux_test.dart",
+      "commercial_ui_interactive_0615_11_linux_test.dart",
+      "commercial_ui_interactive_0615_12_linux_test.dart",
+      "commercial_ui_interactive_0615_13_linux_test.dart",
+      "commercial_ui_interactive_0615_14_linux_test.dart",
+      "commercial_ui_interactive_0615_helpers.dart"
+    ],
+    "breakdown": {
+      "files_1_to_13": 40,
+      "file_14": 24,
+      "total": 544
     }
   }
 }

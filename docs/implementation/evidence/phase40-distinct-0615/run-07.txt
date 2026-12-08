@@ -1,0 +1,42 @@
+00:00 +0: loading /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0615_7_linux_test.dart
+00:00 +0: UI0615 ai-gated: type prompt then soft run imageInpaint
+00:02 +1: UI0615 ai-gated: open aiExecution interact ai-action-row-superResolution
+00:03 +2: UI0615 ai-gated: open aiExecution interact ai-action-preflight-superResolution
+00:05 +3: UI0615 ai-gated: open aiExecution interact ai-action-run-superResolution
+00:06 +4: UI0615 ai-gated: type prompt then soft run superResolution
+00:07 +5: UI0615 ai-gated: open aiExecution interact ai-action-row-videoMaskTracking
+00:08 +6: UI0615 ai-gated: open aiExecution interact ai-action-preflight-videoMaskTracking
+00:09 +7: UI0615 ai-gated: open aiExecution interact ai-action-run-videoMaskTracking
+00:10 +8: UI0615 ai-gated: type prompt then soft run videoMaskTracking
+00:11 +9: UI0615 ai-gated: open aiExecution interact ai-action-row-tts
+00:12 +10: UI0615 ai-gated: open aiExecution interact ai-action-preflight-tts
+00:13 +11: UI0615 ai-gated: open aiExecution interact ai-action-run-tts
+00:13 +12: UI0615 ai-gated: type prompt then soft run tts
+00:14 +13: UI0615 ai-gated: open aiExecution interact ai-action-row-voiceClone
+00:15 +14: UI0615 ai-gated: open aiExecution interact ai-action-preflight-voiceClone
+00:16 +15: UI0615 ai-gated: open aiExecution interact ai-action-run-voiceClone
+00:17 +16: UI0615 ai-gated: type prompt then soft run voiceClone
+00:18 +17: UI0615 ai-gated: open aiExecution interact ai-action-row-localAgent
+00:19 +18: UI0615 ai-gated: open aiExecution interact ai-action-preflight-localAgent
+00:19 +19: UI0615 ai-gated: open aiExecution interact ai-action-run-localAgent
+00:20 +20: UI0615 ai-gated: type prompt then soft run localAgent
+00:21 +21: UI0615 ai-gated: open aiExecution interact ai-action-row-localMusicGeneration
+00:22 +22: UI0615 ai-gated: open aiExecution interact ai-action-preflight-localMusicGeneration
+00:23 +23: UI0615 ai-gated: open aiExecution interact ai-action-run-localMusicGeneration
+00:24 +24: UI0615 ai-gated: type prompt then soft run localMusicGeneration
+00:24 +25: UI0615 ai-gated: open aiExecution interact ai-action-row-offlineMultimodalIngest
+00:25 +26: UI0615 ai-gated: open aiExecution interact ai-action-preflight-offlineMultimodalIngest
+00:26 +27: UI0615 ai-gated: open aiExecution interact ai-action-run-offlineMultimodalIngest
+00:27 +28: UI0615 ai-gated: type prompt then soft run offlineMultimodalIngest
+00:28 +29: UI0615 ai-gated: open aiExecution interact ai-action-row-localSfxGated
+00:29 +30: UI0615 ai-gated: open aiExecution interact ai-action-preflight-localSfxGated
+00:29 +31: UI0615 ai-gated: open aiExecution interact ai-action-run-localSfxGated
+00:30 +32: UI0615 ai-gated: type prompt then soft run localSfxGated
+00:31 +33: UI0615 media: select seeded media-entry-p40-ui-0615-a
+00:32 +34: UI0615 media: select media-entry-p40-ui-0615-a then open captions drawer
+00:32 +35: UI0615 media: select media-entry-p40-ui-0615-a then type rail search
+00:33 +36: UI0615 media: select seeded media-entry-p40-ui-0615-b
+00:34 +37: UI0615 media: select media-entry-p40-ui-0615-b then open captions drawer
+00:34 +38: UI0615 media: select media-entry-p40-ui-0615-b then type rail search
+00:36 +39: UI0615 media: select seeded media-entry-p40-ui-0615-audio
+00:36 +40: All tests passed!

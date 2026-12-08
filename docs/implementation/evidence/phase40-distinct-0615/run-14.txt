@@ -1,0 +1,26 @@
+00:00 +0: loading /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0615_14_linux_test.dart
+00:00 +0: UI0615 transport: soft resume-timeline after scrub
+00:02 +1: UI0615 transport: soft seek-timeline after scrub
+00:04 +2: UI0615 settings: open settings then soft resource panel
+00:04 +3: UI0615 media: offline seed soft offline-media-banner
+00:06 +4: UI0615 type: workbench-rail-search <- 0615-rail-q1
+00:07 +5: UI0615 type: workbench-rail-search <- 0615-rail-q2
+00:08 +6: UI0615 type: workbench-rail-search <- 0615-extra-v2
+00:10 +7: UI0615 type: workbench-rail-search <- p40-ui-0615-c
+00:11 +8: UI0615 type: media-bin-search <- 0615-bin-q1
+00:11 +9: UI0615 type: media-bin-search <- fixture-ui-0615
+00:12 +10: UI0615 type: ai-action-input <- 0615-prompt-alpha
+00:13 +11: UI0615 type: ai-action-input <- 0615-prompt-bravo
+00:14 +12: UI0615 type: creation-hub-search <- 0615-hub-q9
+00:14 +13: UI0615 type: creation-hub-rename-field <- 0615-rename-x
+00:14 +14: UI0615 ruler: scrub fraction 0.05
+00:15 +15: UI0615 ruler: scrub fraction 0.12
+00:16 +16: UI0615 ruler: scrub fraction 0.18
+00:17 +17: UI0615 ruler: scrub fraction 0.27
+00:18 +18: UI0615 ruler: scrub fraction 0.36
+00:19 +19: UI0615 ruler: scrub fraction 0.48
+00:20 +20: UI0615 ruler: scrub fraction 0.61
+00:21 +21: UI0615 ruler: scrub fraction 0.73
+00:21 +22: UI0615 ruler: scrub fraction 0.84
+00:22 +23: UI0615 ruler: scrub fraction 0.91
+00:23 +24: All tests passed!

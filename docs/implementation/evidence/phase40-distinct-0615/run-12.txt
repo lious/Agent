@@ -1,0 +1,42 @@
+00:00 +0: loading /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0615_12_linux_test.dart
+00:00 +0: UI0615 drawer: switch compliancePreflight to preview3d
+00:02 +1: UI0615 drawer: switch compliancePreflight to hwCodec
+00:03 +2: UI0615 drawer: switch compliancePreflight to qaErase
+00:04 +3: UI0615 drawer: open audioLoudness then soft audio-loudness-limiter-panel
+00:05 +4: UI0615 drawer: switch audioLoudness to modelPackManager
+00:06 +5: UI0615 drawer: switch audioLoudness to aiExecution
+00:08 +6: UI0615 drawer: switch audioLoudness to collabConflict
+00:09 +7: UI0615 drawer: switch audioLoudness to subscriptionPaywall
+00:10 +8: UI0615 drawer: switch audioLoudness to cloudQuota
+00:11 +9: UI0615 drawer: switch audioLoudness to compliancePreflight
+00:12 +10: UI0615 drawer: switch audioLoudness to localeAccessibility
+00:13 +11: UI0615 drawer: switch audioLoudness to hdrColor
+00:14 +12: UI0615 drawer: switch audioLoudness to preview3d
+00:15 +13: UI0615 drawer: switch audioLoudness to hwCodec
+00:16 +14: UI0615 drawer: switch audioLoudness to qaErase
+00:17 +15: UI0615 drawer: open localeAccessibility then soft locale-accessibility-panel
+00:18 +16: UI0615 drawer: switch localeAccessibility to modelPackManager
+00:18 +17: UI0615 drawer: switch localeAccessibility to aiExecution
+00:19 +18: UI0615 drawer: switch localeAccessibility to collabConflict
+00:20 +19: UI0615 drawer: switch localeAccessibility to subscriptionPaywall
+00:20 +20: UI0615 drawer: switch localeAccessibility to cloudQuota
+00:21 +21: UI0615 drawer: switch localeAccessibility to compliancePreflight
+00:21 +22: UI0615 drawer: switch localeAccessibility to audioLoudness
+00:22 +23: UI0615 drawer: switch localeAccessibility to hdrColor
+00:23 +24: UI0615 drawer: switch localeAccessibility to preview3d
+00:24 +25: UI0615 drawer: switch localeAccessibility to hwCodec
+00:24 +26: UI0615 drawer: switch localeAccessibility to qaErase
+00:25 +27: UI0615 drawer: open hdrColor then soft hdr-color-capability-panel
+00:26 +28: UI0615 drawer: switch hdrColor to modelPackManager
+00:28 +29: UI0615 drawer: switch hdrColor to aiExecution
+00:29 +30: UI0615 drawer: switch hdrColor to collabConflict
+00:30 +31: UI0615 drawer: switch hdrColor to subscriptionPaywall
+00:31 +32: UI0615 drawer: switch hdrColor to cloudQuota
+00:31 +33: UI0615 drawer: switch hdrColor to compliancePreflight
+00:32 +34: UI0615 drawer: switch hdrColor to audioLoudness
+00:33 +35: UI0615 drawer: switch hdrColor to localeAccessibility
+00:34 +36: UI0615 drawer: switch hdrColor to preview3d
+00:35 +37: UI0615 drawer: switch hdrColor to hwCodec
+00:36 +38: UI0615 drawer: switch hdrColor to qaErase
+00:37 +39: UI0615 drawer: open preview3d then soft preview-3d-panel
+00:38 +40: All tests passed!

@@ -1,0 +1,42 @@
+00:00 +0: loading /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0615_9_linux_test.dart
+00:00 +0: UI0615 timeline: select seeded workbench-clip-insert-2
+00:02 +1: UI0615 timeline: select workbench-clip-insert-2 then scrub ruler
+00:04 +2: UI0615 timeline: select workbench-clip-insert-2 then open pro-tab-基础
+00:05 +3: UI0615 timeline: select workbench-clip-insert-2 then open pro-tab-动效
+00:07 +4: UI0615 timeline: select workbench-clip-insert-2 then open pro-tab-调色
+00:09 +5: UI0615 timeline: select workbench-clip-insert-2 then open pro-tab-混音
+00:11 +6: UI0615 timeline: select workbench-clip-insert-2 then open pro-tab-动态字幕
+00:12 +7: UI0615 captions: open 动态字幕 interact caption-export-srt
+00:13 +8: UI0615 captions: open 动态字幕 interact pro-caption-export-srt
+00:14 +9: UI0615 captions: open 动态字幕 interact caption-import-srt
+00:16 +10: UI0615 captions: open 动态字幕 interact pro-caption-import-srt
+00:17 +11: UI0615 captions: open 动态字幕 interact caption-export-vtt
+00:18 +12: UI0615 captions: open 动态字幕 interact pro-caption-export-vtt
+00:19 +13: UI0615 captions: open 动态字幕 interact caption-import-vtt
+00:20 +14: UI0615 captions: open 动态字幕 interact pro-caption-import-vtt
+00:22 +15: UI0615 captions: open 动态字幕 interact caption-export-ass
+00:23 +16: UI0615 captions: open 动态字幕 interact pro-caption-export-ass
+00:24 +17: UI0615 captions: open 动态字幕 interact caption-import-ass
+00:25 +18: UI0615 captions: open 动态字幕 interact pro-caption-import-ass
+00:26 +19: UI0615 hub: type search 0615-hub-alpha then soft nav drafts
+00:26 +20: UI0615 hub: type search 0615-hub-bravo then soft nav drafts
+00:26 +21: UI0615 hub: type search 0615-hub-charlie then soft nav drafts
+00:26 +22: UI0615 hub: type search 0615-hub-delta then soft nav drafts
+00:26 +23: UI0615 hub: type search 0615-hub-echo then soft nav drafts
+00:27 +24: UI0615 hub: type search 0615-hub-foxtrot then soft nav drafts
+00:27 +25: UI0615 hub: type search 0615-scene then soft nav drafts
+00:27 +26: UI0615 hub: type search 0615-template then soft nav drafts
+00:27 +27: UI0615 hub: type search 0615-draft then soft nav drafts
+00:27 +28: UI0615 hub: type search 0615-caption-tool then soft nav drafts
+00:27 +29: UI0615 hub: type search 0615-audio-tool then soft nav drafts
+00:28 +30: UI0615 hub: type search 0615-erase-tool then soft nav drafts
+00:28 +31: UI0615 hub: soft interact creation-hub-nav-home via hub route
+00:28 +32: UI0615 hub: soft interact creation-hub-nav-drafts via hub route
+00:28 +33: UI0615 hub: soft interact creation-hub-nav-templates via hub route
+00:28 +34: UI0615 hub: soft interact creation-hub-nav-settings via hub route
+00:28 +35: UI0615 hub: soft interact creation-hub-start via hub route
+00:29 +36: UI0615 hub: soft interact creation-hub-image-edit via hub route
+00:30 +37: UI0615 hub: soft interact creation-hub-ai-script via hub route
+00:31 +38: UI0615 hub: soft interact creation-hub-scenes-toggle via hub route
+00:31 +39: UI0615 hub: soft interact creation-hub-new-draft via hub route
+00:32 +40: All tests passed!

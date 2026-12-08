@@ -1,0 +1,42 @@
+00:00 +0: loading /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0615_8_linux_test.dart
+00:00 +0: UI0615 media: select media-entry-p40-ui-0615-audio then open captions drawer
+00:01 +1: UI0615 media: select media-entry-p40-ui-0615-audio then type rail search
+00:03 +2: UI0615 media: select seeded media-entry-p40-ui-0615-c
+00:04 +3: UI0615 media: select media-entry-p40-ui-0615-c then open captions drawer
+00:04 +4: UI0615 media: select media-entry-p40-ui-0615-c then type rail search
+00:06 +5: UI0615 timeline: select seeded workbench-clip-clip-v1
+00:07 +6: UI0615 timeline: select workbench-clip-clip-v1 then scrub ruler
+00:08 +7: UI0615 timeline: select workbench-clip-clip-v1 then open pro-tab-基础
+00:09 +8: UI0615 timeline: select workbench-clip-clip-v1 then open pro-tab-动效
+00:11 +9: UI0615 timeline: select workbench-clip-clip-v1 then open pro-tab-调色
+00:13 +10: UI0615 timeline: select workbench-clip-clip-v1 then open pro-tab-混音
+00:14 +11: UI0615 timeline: select workbench-clip-clip-v1 then open pro-tab-动态字幕
+00:16 +12: UI0615 timeline: select seeded workbench-clip-clip-v2
+00:17 +13: UI0615 timeline: select workbench-clip-clip-v2 then scrub ruler
+00:17 +14: UI0615 timeline: select workbench-clip-clip-v2 then open pro-tab-基础
+00:18 +15: UI0615 timeline: select workbench-clip-clip-v2 then open pro-tab-动效
+00:20 +16: UI0615 timeline: select workbench-clip-clip-v2 then open pro-tab-调色
+00:21 +17: UI0615 timeline: select workbench-clip-clip-v2 then open pro-tab-混音
+00:22 +18: UI0615 timeline: select workbench-clip-clip-v2 then open pro-tab-动态字幕
+00:24 +19: UI0615 timeline: select seeded workbench-clip-clip-a1
+00:24 +20: UI0615 timeline: select workbench-clip-clip-a1 then scrub ruler
+00:25 +21: UI0615 timeline: select workbench-clip-clip-a1 then open pro-tab-基础
+00:26 +22: UI0615 timeline: select workbench-clip-clip-a1 then open pro-tab-动效
+00:27 +23: UI0615 timeline: select workbench-clip-clip-a1 then open pro-tab-调色
+00:28 +24: UI0615 timeline: select workbench-clip-clip-a1 then open pro-tab-混音
+00:29 +25: UI0615 timeline: select workbench-clip-clip-a1 then open pro-tab-动态字幕
+00:30 +26: UI0615 timeline: select seeded workbench-clip-insert
+00:31 +27: UI0615 timeline: select workbench-clip-insert then scrub ruler
+00:32 +28: UI0615 timeline: select workbench-clip-insert then open pro-tab-基础
+00:33 +29: UI0615 timeline: select workbench-clip-insert then open pro-tab-动效
+00:34 +30: UI0615 timeline: select workbench-clip-insert then open pro-tab-调色
+00:35 +31: UI0615 timeline: select workbench-clip-insert then open pro-tab-混音
+00:37 +32: UI0615 timeline: select workbench-clip-insert then open pro-tab-动态字幕
+00:38 +33: UI0615 timeline: select seeded workbench-clip-insert-1
+00:39 +34: UI0615 timeline: select workbench-clip-insert-1 then scrub ruler
+00:39 +35: UI0615 timeline: select workbench-clip-insert-1 then open pro-tab-基础
+00:40 +36: UI0615 timeline: select workbench-clip-insert-1 then open pro-tab-动效
+00:42 +37: UI0615 timeline: select workbench-clip-insert-1 then open pro-tab-调色
+00:42 +38: UI0615 timeline: select workbench-clip-insert-1 then open pro-tab-混音
+00:43 +39: UI0615 timeline: select workbench-clip-insert-1 then open pro-tab-动态字幕
+00:45 +40: All tests passed!

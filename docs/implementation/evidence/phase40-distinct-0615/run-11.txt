@@ -1,0 +1,42 @@
+00:00 +0: loading /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0615_11_linux_test.dart
+00:00 +0: UI0615 drawer: switch collabConflict to compliancePreflight
+00:02 +1: UI0615 drawer: switch collabConflict to audioLoudness
+00:04 +2: UI0615 drawer: switch collabConflict to localeAccessibility
+00:05 +3: UI0615 drawer: switch collabConflict to hdrColor
+00:07 +4: UI0615 drawer: switch collabConflict to preview3d
+00:08 +5: UI0615 drawer: switch collabConflict to hwCodec
+00:09 +6: UI0615 drawer: switch collabConflict to qaErase
+00:10 +7: UI0615 drawer: open subscriptionPaywall then soft subscription-paywall-panel
+00:11 +8: UI0615 drawer: switch subscriptionPaywall to modelPackManager
+00:11 +9: UI0615 drawer: switch subscriptionPaywall to aiExecution
+00:12 +10: UI0615 drawer: switch subscriptionPaywall to collabConflict
+00:13 +11: UI0615 drawer: switch subscriptionPaywall to cloudQuota
+00:14 +12: UI0615 drawer: switch subscriptionPaywall to compliancePreflight
+00:14 +13: UI0615 drawer: switch subscriptionPaywall to audioLoudness
+00:15 +14: UI0615 drawer: switch subscriptionPaywall to localeAccessibility
+00:16 +15: UI0615 drawer: switch subscriptionPaywall to hdrColor
+00:17 +16: UI0615 drawer: switch subscriptionPaywall to preview3d
+00:18 +17: UI0615 drawer: switch subscriptionPaywall to hwCodec
+00:18 +18: UI0615 drawer: switch subscriptionPaywall to qaErase
+00:19 +19: UI0615 drawer: open cloudQuota then soft cloud-jobs-quota-panel
+00:19 +20: UI0615 drawer: switch cloudQuota to modelPackManager
+00:20 +21: UI0615 drawer: switch cloudQuota to aiExecution
+00:21 +22: UI0615 drawer: switch cloudQuota to collabConflict
+00:22 +23: UI0615 drawer: switch cloudQuota to subscriptionPaywall
+00:22 +24: UI0615 drawer: switch cloudQuota to compliancePreflight
+00:23 +25: UI0615 drawer: switch cloudQuota to audioLoudness
+00:24 +26: UI0615 drawer: switch cloudQuota to localeAccessibility
+00:24 +27: UI0615 drawer: switch cloudQuota to hdrColor
+00:25 +28: UI0615 drawer: switch cloudQuota to preview3d
+00:26 +29: UI0615 drawer: switch cloudQuota to hwCodec
+00:26 +30: UI0615 drawer: switch cloudQuota to qaErase
+00:27 +31: UI0615 drawer: open compliancePreflight then soft release-compliance-panel
+00:28 +32: UI0615 drawer: switch compliancePreflight to modelPackManager
+00:28 +33: UI0615 drawer: switch compliancePreflight to aiExecution
+00:29 +34: UI0615 drawer: switch compliancePreflight to collabConflict
+00:30 +35: UI0615 drawer: switch compliancePreflight to subscriptionPaywall
+00:30 +36: UI0615 drawer: switch compliancePreflight to cloudQuota
+00:31 +37: UI0615 drawer: switch compliancePreflight to audioLoudness
+00:32 +38: UI0615 drawer: switch compliancePreflight to localeAccessibility
+00:32 +39: UI0615 drawer: switch compliancePreflight to hdrColor
+00:33 +40: All tests passed!

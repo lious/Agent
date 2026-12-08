@@ -1,0 +1,42 @@
+00:00 +0: loading /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0615_13_linux_test.dart
+00:00 +0: UI0615 drawer: open preview3d then soft i061-honesty-badge
+00:02 +1: UI0615 drawer: switch preview3d to modelPackManager
+00:04 +2: UI0615 drawer: switch preview3d to aiExecution
+00:05 +3: UI0615 drawer: switch preview3d to collabConflict
+00:07 +4: UI0615 drawer: switch preview3d to subscriptionPaywall
+00:08 +5: UI0615 drawer: switch preview3d to cloudQuota
+00:09 +6: UI0615 drawer: switch preview3d to compliancePreflight
+00:10 +7: UI0615 drawer: switch preview3d to audioLoudness
+00:12 +8: UI0615 drawer: switch preview3d to localeAccessibility
+00:12 +9: UI0615 drawer: switch preview3d to hdrColor
+00:14 +10: UI0615 drawer: switch preview3d to hwCodec
+00:15 +11: UI0615 drawer: switch preview3d to qaErase
+00:16 +12: UI0615 drawer: open hwCodec then soft hw-codec-diagnostics-panel
+00:16 +13: UI0615 drawer: switch hwCodec to modelPackManager
+00:17 +14: UI0615 drawer: switch hwCodec to aiExecution
+00:18 +15: UI0615 drawer: switch hwCodec to collabConflict
+00:19 +16: UI0615 drawer: switch hwCodec to subscriptionPaywall
+00:19 +17: UI0615 drawer: switch hwCodec to cloudQuota
+00:20 +18: UI0615 drawer: switch hwCodec to compliancePreflight
+00:21 +19: UI0615 drawer: switch hwCodec to audioLoudness
+00:22 +20: UI0615 drawer: switch hwCodec to localeAccessibility
+00:22 +21: UI0615 drawer: switch hwCodec to hdrColor
+00:23 +22: UI0615 drawer: switch hwCodec to preview3d
+00:24 +23: UI0615 drawer: switch hwCodec to qaErase
+00:25 +24: UI0615 drawer: open qaErase then soft qa-erase-workbench-panel
+00:26 +25: UI0615 drawer: open qaErase then soft qa-erase-honesty-badge
+00:26 +26: UI0615 drawer: switch qaErase to modelPackManager
+00:27 +27: UI0615 drawer: switch qaErase to aiExecution
+00:28 +28: UI0615 drawer: switch qaErase to collabConflict
+00:30 +29: UI0615 drawer: switch qaErase to subscriptionPaywall
+00:30 +30: UI0615 drawer: switch qaErase to cloudQuota
+00:31 +31: UI0615 drawer: switch qaErase to compliancePreflight
+00:32 +32: UI0615 drawer: switch qaErase to audioLoudness
+00:34 +33: UI0615 drawer: switch qaErase to localeAccessibility
+00:35 +34: UI0615 drawer: switch qaErase to hdrColor
+00:36 +35: UI0615 drawer: switch qaErase to preview3d
+00:37 +36: UI0615 drawer: switch qaErase to hwCodec
+00:38 +37: UI0615 transport: soft play-timeline after scrub
+00:39 +38: UI0615 transport: soft pause-timeline after scrub
+00:40 +39: UI0615 transport: soft stop-timeline after scrub
+00:41 +40: All tests passed!

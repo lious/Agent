@@ -1,0 +1,16 @@
+0615 sequential flutter test (Asia/Shanghai)
+file1: 40/40 All tests passed
+file2: 40/40 All tests passed
+file3: 40/40 All tests passed
+file4: 40/40 All tests passed
+file5: 40/40 All tests passed
+file6: 40/40 All tests passed
+file7: 40/40 All tests passed
+file8: 40/40 All tests passed
+file9: 40/40 All tests passed
+file10: 40/40 All tests passed
+file11: 40/40 All tests passed
+file12: 40/40 All tests passed
+file13: 40/40 All tests passed
+file14: 24/24 All tests passed
+TOTAL: 544/544 All tests passed

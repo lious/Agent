@@ -1,0 +1,42 @@
+00:00 +0: loading /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0615_10_linux_test.dart
+00:00 +0: UI0615 hub: soft interact creation-hub-tool-captions via hub route
+00:02 +1: UI0615 hub: soft interact creation-hub-tool-audio via hub route
+00:03 +2: UI0615 hub: soft interact creation-hub-tool-erase via hub route
+00:04 +3: UI0615 hub: soft interact creation-hub-tool-hdr via hub route
+00:05 +4: UI0615 hub: soft interact creation-hub-tool-templates via hub route
+00:06 +5: UI0615 hub: soft interact creation-hub-templates-gallery via hub route
+00:06 +6: UI0615 hub: soft interact creation-hub-handoff via hub route
+00:06 +7: UI0615 hub: soft interact creation-hub-honesty-badge via hub route
+00:06 +8: UI0615 hub: soft interact creation-hub-bottom-nav via hub route
+00:06 +9: UI0615 drawer: open modelPackManager then soft model-pack-manager-panel
+00:06 +10: UI0615 drawer: switch modelPackManager to aiExecution
+00:08 +11: UI0615 drawer: switch modelPackManager to collabConflict
+00:09 +12: UI0615 drawer: switch modelPackManager to subscriptionPaywall
+00:09 +13: UI0615 drawer: switch modelPackManager to cloudQuota
+00:10 +14: UI0615 drawer: switch modelPackManager to compliancePreflight
+00:10 +15: UI0615 drawer: switch modelPackManager to audioLoudness
+00:11 +16: UI0615 drawer: switch modelPackManager to localeAccessibility
+00:12 +17: UI0615 drawer: switch modelPackManager to hdrColor
+00:13 +18: UI0615 drawer: switch modelPackManager to preview3d
+00:14 +19: UI0615 drawer: switch modelPackManager to hwCodec
+00:14 +20: UI0615 drawer: switch modelPackManager to qaErase
+00:15 +21: UI0615 drawer: open aiExecution then soft ai-workbench-action-panel
+00:16 +22: UI0615 drawer: open aiExecution then soft ai-action-banner
+00:17 +23: UI0615 drawer: open aiExecution then soft ai-action-status
+00:18 +24: UI0615 drawer: switch aiExecution to modelPackManager
+00:19 +25: UI0615 drawer: switch aiExecution to collabConflict
+00:20 +26: UI0615 drawer: switch aiExecution to subscriptionPaywall
+00:21 +27: UI0615 drawer: switch aiExecution to cloudQuota
+00:22 +28: UI0615 drawer: switch aiExecution to compliancePreflight
+00:23 +29: UI0615 drawer: switch aiExecution to audioLoudness
+00:24 +30: UI0615 drawer: switch aiExecution to localeAccessibility
+00:24 +31: UI0615 drawer: switch aiExecution to hdrColor
+00:25 +32: UI0615 drawer: switch aiExecution to preview3d
+00:27 +33: UI0615 drawer: switch aiExecution to hwCodec
+00:27 +34: UI0615 drawer: switch aiExecution to qaErase
+00:28 +35: UI0615 drawer: open collabConflict then soft collab-edit-panel
+00:29 +36: UI0615 drawer: switch collabConflict to modelPackManager
+00:30 +37: UI0615 drawer: switch collabConflict to aiExecution
+00:31 +38: UI0615 drawer: switch collabConflict to subscriptionPaywall
+00:32 +39: UI0615 drawer: switch collabConflict to cloudQuota
+00:33 +40: All tests passed!
