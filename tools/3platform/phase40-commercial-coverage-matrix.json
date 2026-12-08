@@ -1,7 +1,7 @@
 {
   "schema": "studio.phase40.commercialCoverageMatrix.v2",
   "ownerBar": "t421u distinct full-feature ≥5000; t422u PER-PLATFORM floor (not cross-platform sum); t404u full feature+operation paths; t403u Linux/Web/Android first",
-  "baselineTip": "e3ee810c",
+  "baselineTip": "2054307e",
   "shellSurfaces": [
     {
       "id": "SHELL-timeline",
@@ -2000,10 +2000,10 @@
     }
   },
   "distinctCoverageInventory": "tools/3platform/phase40-distinct-coverage-inventory.json",
-  "recordedAt": "2026-12-08T11:48:47+08:00",
+  "recordedAt": "2026-12-08T11:58:32+08:00",
   "timezone": "Asia/Shanghai",
-  "adr": "0610",
-  "priorAdr": "0609",
+  "adr": "0611",
+  "priorAdr": "0610",
   "counting": "v5",
   "floors": {
     "linux": 10000,
@@ -2014,21 +2014,26 @@
     "schema": "studio.phase40.distinctCoverage.v5",
     "inventory": "tools/3platform/phase40-distinct-coverage-inventory.json",
     "linux": {
-      "designedDistinctApprox": 11105,
-      "coveredDistinctApprox": 8437,
-      "gapToFloor": 1563,
-      "densityBarMet": false
+      "designedDistinctApprox": 11155,
+      "coveredDistinctApprox": 8487,
+      "gapToFloor": 1513,
+      "coveredInteractiveUi": 157,
+      "interactiveUiGapToFloor": 9843,
+      "densityBarMet": false,
+      "densityBarNote": "t424u: interactive UI bar unmet; API-only not claimed as UI"
     },
     "web": {
-      "designedDistinctApprox": 11105,
+      "designedDistinctApprox": 11155,
       "coveredDistinctApprox": 0,
       "gapToFloor": 10000,
+      "coveredInteractiveUi": 0,
       "densityBarMet": false
     },
     "android": {
-      "designedDistinctApprox": 11105,
+      "designedDistinctApprox": 11155,
       "coveredDistinctApprox": 0,
       "gapToFloor": 10000,
+      "coveredInteractiveUi": 0,
       "densityBarMet": false
     }
   },
@@ -2039,6 +2044,7 @@
     "Revoked claim was designed≈10601 covered≈10600",
     "No enum/Key/param-grid padding; formal acceptances unmarked",
     "ADR 0609 v4: +2729 1:1 Linux tests; covered≈13753 designed≈13763; densityBarMet linux true for distinct floor only; formal gates unmarked.",
-    "ADR 0610 v5: revoked 0609 bar (covered≈13753); purged 2729 tautologies; +71 real tests; covered≈8437 gap≈1563; densityBarMet false; formal gates unmarked."
+    "ADR 0610 v5: revoked 0609 bar (covered≈13753); purged 2729 tautologies; +71 real tests; covered≈8437 gap≈1563; densityBarMet false; formal gates unmarked.",
+    "ADR 0611 t424u: +50 interactive testWidgets; coveredInteractiveUi≈157; catalog covered≈8487; densityBarMet false."
   ]
 }

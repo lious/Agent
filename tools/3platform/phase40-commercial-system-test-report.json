@@ -1,8 +1,8 @@
 {
   "schema": "studio.phase40.commercialSystemTest.v2",
   "timezone": "Asia/Shanghai",
-  "recordedAt": "2026-12-08T11:48:47+08:00",
-  "priorTip": "e3ee810c",
+  "recordedAt": "2026-12-08T11:58:32+08:00",
+  "priorTip": "2054307e",
   "matrix": "tools/3platform/phase40-commercial-coverage-matrix.json",
   "adrs": [
     "0562",
@@ -105,8 +105,8 @@
     "distinctCoverage0598": "+55 new distinct (41 EXC doc + 8 media_cache + 6 shell keys); EXC covered≈268/540; formal false"
   },
   "ciNote": "CI URLs filled after push",
-  "note": "ADR 0598 fills uncovered EXC/UIKEY paths. Linux≈2772/5000. Bar not met. | ADR 0609: Linux v4 covered≈13753 (+2729 1:1); densityBarMet distinct-floor only; formal gates unmarked. | ADR 0610 v5: revoked 0609; purged 2729 tautologies; covered≈8437; densityBarMet false; formal unmarked.",
-  "adr": "0610",
+  "note": "ADR 0598 fills uncovered EXC/UIKEY paths. Linux≈2772/5000. Bar not met. | ADR 0609: Linux v4 covered≈13753 (+2729 1:1); densityBarMet distinct-floor only; formal gates unmarked. | ADR 0610 v5: revoked 0609; purged 2729 tautologies; covered≈8437; densityBarMet false; formal unmarked. | ADR 0611 t424u interactive UI +50; coveredInteractiveUi≈157; densityBarMet false.",
+  "adr": "0611",
   "distinctCoverageV2": {
     "adr": "0599",
     "ownerBars": {
@@ -217,8 +217,8 @@
     },
     "supersededBy": "v4 / ADR 0608"
   },
-  "priorAdr": "0609",
-  "baselineTip": "e3ee810c",
+  "priorAdr": "0610",
+  "baselineTip": "2054307e",
   "counting": "v5",
   "ownerBars": {
     "t421u": "mutually distinct full-feature; mega param loops do NOT count",
@@ -231,11 +231,13 @@
     "android": 10000
   },
   "linux": {
-    "designedDistinctApprox": 11105,
-    "coveredDistinctApprox": 8437,
-    "gapToFloor": 1563,
+    "designedDistinctApprox": 11155,
+    "coveredDistinctApprox": 8487,
+    "gapToFloor": 1513,
+    "coveredInteractiveUi": 157,
+    "interactiveUiGapToFloor": 9843,
     "densityBarMet": false,
-    "newDistinctTestsApprox": 71
+    "newInteractiveUiTestWidgets": 50
   },
   "web": {
     "designedDistinctApprox": 11105,
@@ -257,7 +259,8 @@
     "Revoked claim was designed≈10601 covered≈10600",
     "No enum/Key/param-grid padding; formal acceptances unmarked",
     "ADR 0609 closed BEHAVIOR gap with 2729 1:1 named Linux tests under counting v4; no allowlist/grids/enum/Key; formal acceptances unmarked.",
-    "ADR 0610 counting v5 purge of 0609 tautologies; +71 real product tests; bar unmet."
+    "ADR 0610 counting v5 purge of 0609 tautologies; +71 real product tests; bar unmet.",
+    "ADR 0611: API-only catalog rows are not UI coverage; densityBarMet false until interactive UI floor."
   ],
   "distinctCoverageV4": {
     "adr": "0609",
@@ -270,13 +273,11 @@
     "revokedBy": "0610"
   },
   "distinctCoverageV5": {
-    "adr": "0610",
-    "linuxCoveredDistinctApprox": 8437,
-    "designedDistinctApprox": 11105,
+    "adr": "0611",
+    "linuxCoveredDistinctApprox": 8487,
+    "linuxCoveredInteractiveUi": 157,
     "densityBarMet": false,
     "formalGatesMarked": false,
-    "newRealProductTestsApprox": 71,
-    "revoked0609Covered": 13753,
-    "purgedWeak0609Tests": 2729
+    "t424u": true
   }
 }

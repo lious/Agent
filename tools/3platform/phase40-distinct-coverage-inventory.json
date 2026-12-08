@@ -1,14 +1,15 @@
 {
   "schema": "studio.phase40.distinctCoverage.v5",
   "timezone": "Asia/Shanghai",
-  "recordedAt": "2026-12-08T11:48:47+08:00",
-  "adr": "0610",
-  "priorAdr": "0609",
-  "baselineTip": "e3ee810c",
+  "recordedAt": "2026-12-08T11:58:32+08:00",
+  "adr": "0611",
+  "priorAdr": "0610",
+  "baselineTip": "2054307e",
   "ownerBars": {
     "t421u": "mutually distinct full-feature; mega param loops do NOT count; tautology asserts do NOT count",
     "t422u": "≥N PER-PLATFORM (Linux first); not multi-platform sum",
-    "t423u": "per-platform floor 10000"
+    "t423u": "per-platform floor 10000",
+    "t424u": "visual interactive UI tests (clicks/typing/panel switches); API-only is secondary evidence not the main bar"
   },
   "revoked": [
     "ADR0582-0587 mega density",
@@ -227,16 +228,13 @@
     "focus": "cover EXC via more DEV-PURE probe admissions; grow designed from Admission/Request/Receipt surfaces"
   },
   "catalogBreakdown": {
-    "existingNamedNonMegaTestsDesigned": 7286,
-    "existingNamedNonMegaTestsCoveredLinux": 7276,
+    "existingNamedNonMegaTestsDesigned": 7336,
+    "existingNamedNonMegaTestsCoveredLinux": 7326,
     "megaExcludedApprox": 110,
     "exceptionCodesDesigned": 1033,
     "exceptionCodesCoveredLinux": 1033,
-    "exceptionCodesStillGap": 0,
     "minedProductBehaviorsDesigned": 2786,
-    "minedProductBehaviorsCoveredLinux": 128,
-    "shellKeysAsCatalogRows": 0,
-    "productEnumsAsCatalogRows": 0
+    "minedProductBehaviorsCoveredLinux": 128
   },
   "candidatesMine": {
     "note": "v3: enums/Keys stay candidates only",
@@ -245,23 +243,35 @@
   },
   "perPlatform": {
     "linux": {
-      "designedDistinctApprox": 11105,
-      "coveredDistinctApprox": 8437,
-      "gapToFloor": 1563,
+      "designedDistinctApprox": 11155,
+      "coveredDistinctApprox": 8487,
+      "gapToFloor": 1513,
       "densityBarMet": false,
-      "densityBarNote": "ADR 0610 counting v5: 0609 bar revoked; distinct floor unmet"
+      "densityBarNote": "t424u: densityBarMet stays false until coveredInteractiveUi meets floor; API-only rows do not satisfy visual bar",
+      "coveredInteractiveUi": 157,
+      "interactiveUiGapToFloor": 9843,
+      "coveredClassification": {
+        "ui_package_noninteractive_or_mixed": 634,
+        "interactive_ui": 157,
+        "api_unit_existing": 5575,
+        "session_api_no_widgets": 131,
+        "api_exc": 1734,
+        "api_behavior": 256
+      }
     },
     "web": {
-      "designedDistinctApprox": 11105,
+      "designedDistinctApprox": 11155,
       "coveredDistinctApprox": 0,
       "gapToFloor": 10000,
-      "densityBarMet": false
+      "densityBarMet": false,
+      "coveredInteractiveUi": 0
     },
     "android": {
-      "designedDistinctApprox": 11105,
+      "designedDistinctApprox": 11155,
       "coveredDistinctApprox": 0,
       "gapToFloor": 10000,
-      "densityBarMet": false
+      "densityBarMet": false,
+      "coveredInteractiveUi": 0
     }
   },
   "honestyNotes": [
@@ -272,7 +282,8 @@
     "coveredAllowlistPackages archived; no longer unlocks coverage",
     "No enum/Key/param-grid padding; formal acceptances unmarked",
     "ADR 0609: closed Linux v4 BEHAVIOR gap with 1:1 named asserts (+2729 tests; flipped 2729 BEHAVIOR; +2729 EXISTING rows). No allowlist/grids/enum/Key. densityBarMet linux reflects distinct floor only; formal gates unmarked.",
-    "ADR 0610 counting v5: revoked 0609 densityBarMet; purged 2729 tautology tests; added 71 real product-contract 1:1 tests; linux covered≈8437 gapToFloor≈1563; bar unmet; formal gates unmarked."
+    "ADR 0610 counting v5: revoked 0609 densityBarMet; purged 2729 tautology tests; added 71 real product-contract 1:1 tests; linux covered≈8437 gapToFloor≈1563; bar unmet; formal gates unmarked.",
+    "ADR 0611 t424u: visual interactive UI slice +50 testWidgets; coveredInteractiveUi≈157 (gap to floor≈9843); catalog covered≈8487 includes API-only — do not claim UI for API rows; densityBarMet false; formal unmarked."
   ],
   "behaviors": [
     {
@@ -152889,6 +152900,706 @@
       },
       "notes": "Non-mega named test | v5/0610: product-contract assert present",
       "source": "packages/studio_interchange/test/commercial_distinct_v5_0610_behavior_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_2_linux_test_ui0611_click_media_bin_search_field_on_drawer_silence_path_types_text",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_2_linux_test.dart: UI0611 click: media-bin search field on drawer silence path types text",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_2_linux_test.dart",
+      "evidenceKind": "interactive_ui"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_2_linux_test_ui0611_click_cycle_pro_tabs_and_assert_final_tab",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_2_linux_test.dart: UI0611 click: cycle pro-tabs 基础→动效→调色 and assert final tab",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_2_linux_test.dart",
+      "evidenceKind": "interactive_ui"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_2_linux_test_ui0611_click_cycle_drawer_tabs_ai_audio_hdr_and_assert_hdr_selected",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_2_linux_test.dart: UI0611 click: cycle drawer tabs ai→audio→hdr and assert hdr selected",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_2_linux_test.dart",
+      "evidenceKind": "interactive_ui"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_2_linux_test_ui0611_click_open_settings_then_modelpacks_then_close",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_2_linux_test.dart: UI0611 click: open settings then modelPacks then close",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_2_linux_test.dart",
+      "evidenceKind": "interactive_ui"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_2_linux_test_ui0611_click_ruler_scrub_at_0_1_then_0_5_moves_playhead_forward",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_2_linux_test.dart: UI0611 click: ruler scrub at 0.1 then 0.5 moves playhead forward",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_2_linux_test.dart",
+      "evidenceKind": "interactive_ui"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_2_linux_test_ui0611_click_clip_select_then_clear_via_second_scrub_keeps_editor_mounted",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_2_linux_test.dart: UI0611 click: clip select then clear via second scrub keeps editor mounted",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_2_linux_test.dart",
+      "evidenceKind": "interactive_ui"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_2_linux_test_ui0611_type_rail_search_star_then_clear_via_empty_string_session_pump",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_2_linux_test.dart: UI0611 type: rail search star then clear via empty string session+pump",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_2_linux_test.dart",
+      "evidenceKind": "interactive_ui"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_2_linux_test_ui0611_click_pro_render_queue_chip_button_is_reachable",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_2_linux_test.dart: UI0611 click: pro-render-queue chip/button is reachable",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_2_linux_test.dart",
+      "evidenceKind": "interactive_ui"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_2_linux_test_ui0611_click_switch_brand_tab_and_back_to",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_2_linux_test.dart: UI0611 click: switch brand tab and back to 基础",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_2_linux_test.dart",
+      "evidenceKind": "interactive_ui"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_2_linux_test_ui0611_click_qaerase_drawer_then_collabconflict_drawer",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_2_linux_test.dart: UI0611 click: qaErase drawer then collabConflict drawer",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_2_linux_test.dart",
+      "evidenceKind": "interactive_ui"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_2_linux_test_ui0611_click_preview3d_drawer_tab_opens_tool",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_2_linux_test.dart: UI0611 click: preview3d drawer tab opens tool",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_2_linux_test.dart",
+      "evidenceKind": "interactive_ui"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_2_linux_test_ui0611_mount_workbench_rail_search_mounted_for_typing",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_2_linux_test.dart: UI0611 mount: workbench-rail-search mounted for typing",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_2_linux_test.dart",
+      "evidenceKind": "interactive_ui"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_linux_test_ui0611_panel_switch_pro_tab_updates_inspectortab_session",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_linux_test.dart: UI0611 panel: switch pro-tab-基础 updates inspectorTab session",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_linux_test.dart",
+      "evidenceKind": "interactive_ui"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_linux_test_ui0611_panel_switch_pro_tab_updates_inspectortab_session_2",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_linux_test.dart: UI0611 panel: switch pro-tab-动效 updates inspectorTab session",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_linux_test.dart",
+      "evidenceKind": "interactive_ui"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_linux_test_ui0611_panel_switch_pro_tab_updates_inspectortab_session_3",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_linux_test.dart: UI0611 panel: switch pro-tab-调色 updates inspectorTab session",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_linux_test.dart",
+      "evidenceKind": "interactive_ui"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_linux_test_ui0611_panel_switch_pro_tab_updates_inspectortab_session_4",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_linux_test.dart: UI0611 panel: switch pro-tab-混音 updates inspectorTab session",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_linux_test.dart",
+      "evidenceKind": "interactive_ui"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_linux_test_ui0611_panel_switch_pro_tab_updates_inspectortab_session_5",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_linux_test.dart: UI0611 panel: switch pro-tab-动态字幕 updates inspectorTab session",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_linux_test.dart",
+      "evidenceKind": "interactive_ui"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_linux_test_ui0611_panel_switch_pro_tab_updates_inspectortab_session_6",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_linux_test.dart: UI0611 panel: switch pro-tab-品牌 updates inspectorTab session",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_linux_test.dart",
+      "evidenceKind": "interactive_ui"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_linux_test_ui0611_panel_open_drawer_tab_aiexecution_via_chip_tap",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_linux_test.dart: UI0611 panel: open drawer tab aiExecution via chip tap",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_linux_test.dart",
+      "evidenceKind": "interactive_ui"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_linux_test_ui0611_panel_open_drawer_tab_audioloudness_via_chip_tap",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_linux_test.dart: UI0611 panel: open drawer tab audioLoudness via chip tap",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_linux_test.dart",
+      "evidenceKind": "interactive_ui"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_linux_test_ui0611_panel_open_drawer_tab_hdrcolor_via_chip_tap",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_linux_test.dart: UI0611 panel: open drawer tab hdrColor via chip tap",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_linux_test.dart",
+      "evidenceKind": "interactive_ui"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_linux_test_ui0611_panel_open_drawer_tab_preview3d_via_chip_tap",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_linux_test.dart: UI0611 panel: open drawer tab preview3d via chip tap",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_linux_test.dart",
+      "evidenceKind": "interactive_ui"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_linux_test_ui0611_panel_open_drawer_tab_qaerase_via_chip_tap",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_linux_test.dart: UI0611 panel: open drawer tab qaErase via chip tap",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_linux_test.dart",
+      "evidenceKind": "interactive_ui"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_linux_test_ui0611_panel_open_drawer_tab_collabconflict_via_chip_tap",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_linux_test.dart: UI0611 panel: open drawer tab collabConflict via chip tap",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_linux_test.dart",
+      "evidenceKind": "interactive_ui"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_linux_test_ui0611_type_rail_search_filters_and_shows_results_strip",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_linux_test.dart: UI0611 type: rail search filters and shows results strip",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_linux_test.dart",
+      "evidenceKind": "interactive_ui"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_linux_test_ui0611_type_rail_search_nonsense_shows_empty_state",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_linux_test.dart: UI0611 type: rail search nonsense shows empty state",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_linux_test.dart",
+      "evidenceKind": "interactive_ui"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_linux_test_ui0611_click_select_clip_v1_marks_selected_on_session",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_linux_test.dart: UI0611 click: select clip-v1 marks selected on session",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_linux_test.dart",
+      "evidenceKind": "interactive_ui"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_linux_test_ui0611_click_ruler_scrub_moves_playhead",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_linux_test.dart: UI0611 click: ruler scrub moves playhead",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_linux_test.dart",
+      "evidenceKind": "interactive_ui"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_linux_test_ui0611_panel_workbench_settings_opens_capability_center",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_linux_test.dart: UI0611 panel: workbench-settings opens capability center",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_linux_test.dart",
+      "evidenceKind": "interactive_ui"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_linux_test_ui0611_panel_settings_close_returns_to_workbench",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_linux_test.dart: UI0611 panel: settings-close returns to workbench",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_linux_test.dart",
+      "evidenceKind": "interactive_ui"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_linux_test_ui0611_panel_settings_entry_modelpacks_opens_panel_body",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_linux_test.dart: UI0611 panel: settings-entry-modelPacks opens panel body",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_linux_test.dart",
+      "evidenceKind": "interactive_ui"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_linux_test_ui0611_panel_settings_entry_hwcodec_opens_panel_body",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_linux_test.dart: UI0611 panel: settings-entry-hwCodec opens panel body",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_linux_test.dart",
+      "evidenceKind": "interactive_ui"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_linux_test_ui0611_panel_settings_entry_subscription_opens_panel_body",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_linux_test.dart: UI0611 panel: settings-entry-subscription opens panel body",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_linux_test.dart",
+      "evidenceKind": "interactive_ui"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_linux_test_ui0611_panel_settings_entry_cloudquota_opens_panel_body",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_linux_test.dart: UI0611 panel: settings-entry-cloudQuota opens panel body",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_linux_test.dart",
+      "evidenceKind": "interactive_ui"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_linux_test_ui0611_panel_settings_entry_localea11y_opens_panel_body",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_linux_test.dart: UI0611 panel: settings-entry-localeA11y opens panel body",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_linux_test.dart",
+      "evidenceKind": "interactive_ui"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_linux_test_ui0611_panel_settings_entry_releasecompliance_opens_panel_body",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_linux_test.dart: UI0611 panel: settings-entry-releaseCompliance opens panel body",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_linux_test.dart",
+      "evidenceKind": "interactive_ui"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_linux_test_ui0611_click_after_select_scrub_grows_clip_count",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_linux_test.dart: UI0611 click: 分割 after select+scrub grows clip count",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_linux_test.dart",
+      "evidenceKind": "interactive_ui"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_linux_test_ui0611_click_media_insert_reveals_prefab_media_pane",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_linux_test.dart: UI0611 click: media-insert reveals prefab media pane",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_linux_test.dart",
+      "evidenceKind": "interactive_ui"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_linux_test_ui0611_click_pro_tab_then_p18_stab_plan_plan_control",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_linux_test.dart: UI0611 click: pro-tab-动效 then p18-stab-plan plan control",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_linux_test.dart",
+      "evidenceKind": "interactive_ui"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_linux_test_ui0611_click_pro_tab_then_p29_deskew_plan_plan_control",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_linux_test.dart: UI0611 click: pro-tab-动效 then p29-deskew-plan plan control",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_linux_test.dart",
+      "evidenceKind": "interactive_ui"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_linux_test_ui0611_click_pro_tab_then_p14_grade_preview_plan_control",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_linux_test.dart: UI0611 click: pro-tab-调色 then p14-grade-preview plan control",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_linux_test.dart",
+      "evidenceKind": "interactive_ui"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_linux_test_ui0611_click_pro_tab_then_p16_lut_preview_plan_control",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_linux_test.dart: UI0611 click: pro-tab-调色 then p16-lut-preview plan control",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_linux_test.dart",
+      "evidenceKind": "interactive_ui"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_linux_test_ui0611_click_pro_tab_then_p15_duck_compile_plan_control",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_linux_test.dart: UI0611 click: pro-tab-混音 then p15-duck-compile plan control",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_linux_test.dart",
+      "evidenceKind": "interactive_ui"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_linux_test_ui0611_click_pro_tab_then_p6_lufs_youtube_plan_control",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_linux_test.dart: UI0611 click: pro-tab-混音 then p6-lufs-youtube plan control",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_linux_test.dart",
+      "evidenceKind": "interactive_ui"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_linux_test_ui0611_click_pro_tab_then_p6_silence_detect_plan_control",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_linux_test.dart: UI0611 click: pro-tab-动态字幕 then p6-silence-detect plan control",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_linux_test.dart",
+      "evidenceKind": "interactive_ui"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_linux_test_ui0611_click_pro_tab_then_p14_title_evaluate_plan_control",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_linux_test.dart: UI0611 click: pro-tab-动态字幕 then p14-title-evaluate plan control",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_linux_test.dart",
+      "evidenceKind": "interactive_ui"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_linux_test_ui0611_click_bake_plan_enqueue_run_via_render_queue_ui",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_linux_test.dart: UI0611 click: bake plan enqueue run via render queue UI",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_linux_test.dart",
+      "evidenceKind": "interactive_ui"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_linux_test_ui0611_mount_default_video_track_row_is_present",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_linux_test.dart: UI0611 mount: default video track row is present",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_linux_test.dart",
+      "evidenceKind": "interactive_ui"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_linux_test_ui0611_click_workbench_export_opens_without_crashing_shell",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_linux_test.dart: UI0611 click: workbench-export opens without crashing shell",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_linux_test.dart",
+      "evidenceKind": "interactive_ui"
+    },
+    {
+      "id": "EXISTING.commercial_ui_interactive_0611_linux_test_ui0611_click_select_clip_then_workbench_split_if_present_grows_keeps_timeline",
+      "domain": "existing_studio_editor_ui",
+      "name": "commercial_ui_interactive_0611_linux_test.dart: UI0611 click: select clip then workbench-split if present grows/keeps timeline",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Visual interactive UI testWidgets | v5/0611 t424u: pump+tap/type/panel + visible state/session",
+      "source": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611_linux_test.dart",
+      "evidenceKind": "interactive_ui"
     }
   ],
   "slice0606": {
@@ -152991,5 +153702,38 @@
       "BEHAVIOR_gap": 2658
     },
     "newTestGlob": "packages/*/test/commercial_distinct_v5_0610_*_linux_test.dart"
+  },
+  "slice0611": {
+    "counting": "v5",
+    "ownerSteer": "t424u visual interactive UI",
+    "densityBarMet": false,
+    "formalGatesMarked": false,
+    "newInteractiveUiTestWidgets": 50,
+    "newExistingRows": 50,
+    "linuxCoveredDistinctApprox": 8487,
+    "linuxCoveredInteractiveUi": 157,
+    "linuxInteractiveUiGapToFloor": 9843,
+    "linuxGapToFloorCatalog": 1513,
+    "honesty": {
+      "apiOnlyDoesNotClaimUi": true,
+      "sessionOpsWithoutPumpWidgetNotInteractiveUi": true,
+      "coveredClassification": {
+        "ui_package_noninteractive_or_mixed": 634,
+        "interactive_ui": 157,
+        "api_unit_existing": 5575,
+        "session_api_no_widgets": 131,
+        "api_exc": 1734,
+        "api_behavior": 256
+      },
+      "assertStyles": [
+        "testWidgets pump StudioDesktopShellApp",
+        "tap Keys (pro-tab-*, workbench-drawer-tab-*, workbench-settings, workbench-clip-*)",
+        "enterText workbench-rail-search",
+        "ruler scrub tapAt",
+        "assert visible find.byKey + session inspectorTab/drawerTool/railQuery/playhead/clips"
+      ]
+    },
+    "newTestGlob": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611*_linux_test.dart",
+    "droppedApiProbeBatch": "commercial_distinct_v5_0611_behavior_* API/probe WIP removed per t424u"
   }
 }
