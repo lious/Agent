@@ -97,6 +97,9 @@ final class CollabPeerSyncBridge extends ChangeNotifier {
   /// applying queued edit proposals.
   Future<void> Function()? requestGapCatchUp;
 
+  /// Live subscribe confirmed a sync-log seq. Shell forwards to collab watermark.
+  void Function(int seq)? onConfirmedSyncSeq;
+
   void setPlaySend(
     Future<Map<String, Object?>> Function(Map<String, Object?> body)? send,
   ) {

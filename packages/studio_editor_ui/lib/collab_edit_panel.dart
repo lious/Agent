@@ -193,8 +193,23 @@ final class EditorCollabEditController extends ChangeNotifier {
   }
 
   void enqueueRemote(EditProposal proposal) {
+    if (remoteInbox.any((p) => p.proposalId == proposal.proposalId)) {
+      return;
+    }
     remoteInbox.add(proposal);
     notifyListeners();
+  }
+
+  /// Record a sync-log sequence confirmed on the live subscribe stream.
+  ///
+  /// Do not jump the watermark across an unseen seq. A visibility skip or a
+  /// missed frame is filled by [pullCatchUpGaps], which can advance past
+  /// filtered events. Advancing here would hide a play body that catch-up
+  /// has not fetched yet.
+  void noteConfirmedSyncSeq(int seq) {
+    if (seq <= lastCatchUpSeq) return;
+    if (seq > lastCatchUpSeq + 1) return;
+    lastCatchUpSeq = seq;
   }
 
   static bool isPlaySyncKind(Object? kind) {
@@ -256,7 +271,10 @@ final class EditorCollabEditController extends ChangeNotifier {
         final fetch = fetchProposalById;
         if (fetch != null) {
           final proposal = await fetch(proposalId);
-          if (proposal != null) remoteInbox.add(proposal);
+          if (proposal != null &&
+              !remoteInbox.any((p) => p.proposalId == proposal.proposalId)) {
+            remoteInbox.add(proposal);
+          }
         }
       }
       if (seq is int && seq > lastCatchUpSeq) lastCatchUpSeq = seq;

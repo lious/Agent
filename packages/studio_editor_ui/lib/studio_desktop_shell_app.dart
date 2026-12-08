@@ -132,7 +132,8 @@ class StudioDesktopShellApp extends StatefulWidget {
   State<StudioDesktopShellApp> createState() => StudioDesktopShellAppState();
 }
 
-class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
+class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
+    with WidgetsBindingObserver {
   late final CreationDraftsController drafts;
   late final DesktopWorkbenchSession session;
   late final ShellPanelControllers controllers;
@@ -214,12 +215,15 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
     route = widget.initialRoute;
     drafts.addListener(_onChange);
     session.addListener(_onChange);
+    WidgetsBinding.instance.addObserver(this);
     final bridge = widget.peerSyncBridge;
     if (bridge != null) {
       bridge.onRemoteProposal = (proposal) {
         controllers.collab.enqueueRemote(proposal);
       };
       bridge.requestGapCatchUp = () => controllers.collab.pullCatchUpGaps();
+      bridge.onConfirmedSyncSeq = (seq) =>
+          controllers.collab.noteConfirmedSyncSeq(seq);
       bridge.addListener(_onPeerSyncBridge);
     }
     if (widget.storage != null) {
@@ -302,7 +306,18 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    // Foreground return: one catch-up, not a polling loop.
+    final catchUp = widget.peerSyncBridge?.requestGapCatchUp;
+    if (catchUp == null) return;
+    if (controllers.collab.catchUpFromPeer == null) return;
+    unawaited(catchUp());
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     drafts.removeListener(_onChange);
     session.removeListener(_onChange);
     if (_ownedDrafts) drafts.dispose();

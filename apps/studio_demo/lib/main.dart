@@ -104,6 +104,9 @@ void main(List<String> args) {
               onCatchUpRequested: () async {
                 await peerSyncBridge.requestGapCatchUp?.call();
               },
+              onConfirmedSyncSeq: (seq) {
+                peerSyncBridge.onConfirmedSyncSeq?.call(seq);
+              },
             ),
             projectPort: workspacePort,
             bindCollabSession: bindCollabSession,

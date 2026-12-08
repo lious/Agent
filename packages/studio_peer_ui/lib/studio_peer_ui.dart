@@ -22,6 +22,17 @@ import 'peer_invite_fields.dart';
 export 'native_identity.dart';
 export 'peer_invite_fields.dart';
 
+
+/// Live subscribe frames carry the sync-log seq at the top level.
+/// A jump of more than one means a sequence gap (or a visibility skip).
+/// Either way the collab catch-up path is safe to run once.
+bool collabLiveSubscribeSequenceGap({
+  required int? lastConfirmedSyncSeq,
+  required int frameSeq,
+}) {
+  return lastConfirmedSyncSeq != null && frameSeq > lastConfirmedSyncSeq + 1;
+}
+
 /// Explicit human pairing UI. No listener, key generation or metadata transfer
 /// occurs on startup. Public offer/invitation never contains private PEM.
 class PeerPanel extends StatefulWidget {
@@ -43,6 +54,7 @@ class PeerPanel extends StatefulWidget {
     this.onPlayEnvelope,
     this.resolvePlayScopes,
     this.onCatchUpRequested,
+    this.onConfirmedSyncSeq,
   });
   final String storageScope, lockPath;
   final ComputeSessionCoordinator Function(String id) createSession;
@@ -81,6 +93,8 @@ class PeerPanel extends StatefulWidget {
   /// Called when the subscribe stream ends so the app can catch up gaps
   /// without treating play events as edit proposals.
   final Future<void> Function()? onCatchUpRequested;
+  /// Top-level sync-log seq on a subscribe frame (not play envelope seq).
+  final void Function(int seq)? onConfirmedSyncSeq;
   @override
   State<PeerPanel> createState() => _PeerPanelState();
 }
@@ -116,6 +130,7 @@ class _PeerPanelState extends State<PeerPanel> {
   String? _hostedPeerFingerprint;
   PeerSyncStreamReader? _subscribeReader;
   bool _pushPumpRunning = false;
+  int? _lastSubscribeSyncSeq;
   bool _fingerprintConfirmedLocally = false;
   late final PeerDiscovery _discovery;
   String _discoveryStatus = '系统发现未探测';
@@ -690,6 +705,16 @@ class _PeerPanelState extends State<PeerPanel> {
     unawaited(_pumpSubscribe(client, reader));
   }
 
+
+  void _noteSubscribeSyncSeq(Object? syncSeq) {
+    if (syncSeq is! int) return;
+    final last = _lastSubscribeSyncSeq;
+    if (last == null || syncSeq > last) {
+      _lastSubscribeSyncSeq = syncSeq;
+    }
+    widget.onConfirmedSyncSeq?.call(syncSeq);
+  }
+
   Future<void> _pumpSubscribe(
     PeerTlsClient client,
     PeerSyncStreamReader reader,
@@ -701,11 +726,25 @@ class _PeerPanelState extends State<PeerPanel> {
         );
         if (frame['type'] == 'sync.keepalive') continue;
         if (frame['type'] != 'sync.event') continue;
+        final syncSeq = frame['seq'];
+        if (syncSeq is int) {
+          final last = _lastSubscribeSyncSeq;
+          if (collabLiveSubscribeSequenceGap(
+            lastConfirmedSyncSeq: last,
+            frameSeq: syncSeq,
+          )) {
+            // Sequence gap on the live stream: fill via catch-up, not proposals.
+            try {
+              await widget.onCatchUpRequested?.call();
+            } catch (_) {}
+          }
+        }
         if (frame['kind'] == 'play.envelope') {
           final env = frame['envelope'];
           if (env is Map) {
             widget.onPlayEnvelope?.call(Map<String, Object?>.from(env));
           }
+          _noteSubscribeSyncSeq(syncSeq);
           continue;
         }
         final refs = frame['refs'];
@@ -728,6 +767,7 @@ class _PeerPanelState extends State<PeerPanel> {
           } on StudioException catch (error) {
             if (error.code != 'PLAY_SCOPE_DENIED') rethrow;
           }
+          _noteSubscribeSyncSeq(syncSeq);
           continue;
         }
         final id = refs['proposalId'];
@@ -742,6 +782,7 @@ class _PeerPanelState extends State<PeerPanel> {
           final proposal =
               EditProposal.fromJson(Map<String, dynamic>.from(raw));
           widget.onCollabPushProposal?.call(proposal);
+          _noteSubscribeSyncSeq(syncSeq);
         } catch (_) {
           // Unsupported intent bodies are skipped; panel only submits renameTitle.
         }
