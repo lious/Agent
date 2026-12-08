@@ -1,8 +1,8 @@
 {
   "schema": "studio.phase40.commercialSystemTest.v2",
   "timezone": "Asia/Shanghai",
-  "recordedAt": "2026-12-08T11:14:36+08:00",
-  "priorTip": "b196f70d86c2b59f98d622c1b71666307e02a0ea",
+  "recordedAt": "2026-12-08T11:20:38+08:00",
+  "priorTip": "7d155bff",
   "matrix": "tools/3platform/phase40-commercial-coverage-matrix.json",
   "adrs": [
     "0562",
@@ -78,13 +78,16 @@
     "densityBarMet": false,
     "distinctCoverageReset0595": true,
     "distinctCoverageExpand0596": true,
-    "distinctCoverageExpand0598": true
+    "distinctCoverageExpand0598": true,
+    "designedDistinctApprox": 10109,
+    "linuxCoveredDistinctApprox": 7855,
+    "linuxGapToFloor": 2145
   },
   "officialAcceptanceMarkedComplete": false,
   "gates": {
     "fullDirectedPlusCommercial": "5713/5713 (+1 skipped) — prior 2779 + 2934",
     "commercialOnly": "3454/3454 (+1 skipped) — ADR 0587",
-    "densityBar": "NOT MET — ADR 0598 Linux≈2772/5000 gap≈2228; designed≈3092",
+    "densityBar": "NOT MET — ADR 0606 Linux≈7855/10000 gap≈2145; designed≈10109",
     "documentRippleMega2": "577/577",
     "captionLinkedMega2": "320/320",
     "xdUnitMega2": "161/161 — covered_unit; NOT XD formal",
@@ -103,7 +106,7 @@
   },
   "ciNote": "CI URLs filled after push",
   "note": "ADR 0598 fills uncovered EXC/UIKEY paths. Linux≈2772/5000. Bar not met.",
-  "adr": "0605",
+  "adr": "0606",
   "distinctCoverageV2": {
     "adr": "0599",
     "ownerBars": {
@@ -173,10 +176,13 @@
       "focus": "harder EXC + session; designed Keys/enums/EXC; floor 10000"
     },
     "densityBarMet": false,
-    "recordedAt": "2026-12-08T10:50:44+08:00"
+    "recordedAt": "2026-12-08T10:50:44+08:00",
+    "designedDistinctApprox": 10109,
+    "linuxCoveredDistinctApprox": 7855,
+    "linuxGapToFloor": 2145
   },
   "distinctCoverageV3": {
-    "adr": "0601",
+    "adr": "0606",
     "schema": "studio.phase40.distinctCoverage.v3",
     "floors": {
       "linux": 10000,
@@ -185,64 +191,33 @@
     },
     "perPlatform": {
       "linux": {
-        "designedDistinctApprox": 7277,
-        "coveredDistinctApprox": 4053,
+        "designedDistinctApprox": 10109,
+        "coveredDistinctApprox": 7855,
         "floor": 10000,
-        "gapToFloor": 5947,
+        "gapToFloor": 2145,
         "densityBarMet": false,
-        "realSurfaceCeilingNote": "v3 designed=7277 after mining EditOps/session/shortcuts/features/planners/APIs with reasons. Covered=4053; gap=5947. densityBarMet=false. Honest designed still << 10000; further growth needs more product-testable surface or covering gap EXC/BEHAVIOR — not enum/Key/param grids."
+        "realSurfaceCeilingNote": "v3 designed=10109 after unlocking EXISTING gaps via commercial_distinct fixtures + allowlist (motion_fx/color_hdr/interchange) and mining production type/surface rows. Covered=7855; gap=2145. densityBarMet=false. No enum/Key/param grids."
       },
       "web": {
-        "designedDistinctApprox": 7277,
+        "designedDistinctApprox": 10109,
         "coveredDistinctApprox": 63,
         "floor": 10000,
         "gapToFloor": 9937,
         "densityBarMet": false,
-        "realSurfaceCeilingNote": "Web covered not expanded this slice."
+        "realSurfaceCeilingNote": "Web covered still tiny under v3; Linux-first."
       },
       "android": {
-        "designedDistinctApprox": 7277,
+        "designedDistinctApprox": 10109,
         "coveredDistinctApprox": 0,
         "floor": 10000,
         "gapToFloor": 10000,
         "densityBarMet": false,
-        "realSurfaceCeilingNote": "Android uncovered this slice."
+        "realSurfaceCeilingNote": "No AVD / Android distinct batch this slice."
       }
-    },
-    "catalogBreakdown": {
-      "existingNamedNonMegaTestsDesigned": 5780,
-      "existingNamedNonMegaTestsCoveredLinux": 2992,
-      "megaExcludedApprox": 110,
-      "exceptionCodesDesigned": 1033,
-      "exceptionCodesCoveredLinux": 681,
-      "exceptionCodesStillGap": 352,
-      "minedProductBehaviorsDesigned": 464,
-      "minedProductBehaviorsCoveredLinux": 380,
-      "shellKeysAsCatalogRows": 0,
-      "productEnumsAsCatalogRows": 0
-    },
-    "slice0601": {
-      "newFiles": [
-        "packages/studio_document/test/commercial_distinct_edit_ops2_linux_test.dart",
-        "packages/studio_document/test/commercial_distinct_nest_caption_store_linux_test.dart",
-        "packages/studio_editor_ui/test/commercial/commercial_distinct_session_ops4_linux_test.dart"
-      ],
-      "newDistinctTestsApprox": 49,
-      "verified": {
-        "edit_ops2": "20/20",
-        "nest_caption_store": "8/8",
-        "session_ops4": "21/21"
-      },
-      "minedBehaviorsAddedApprox": 464,
-      "minedBehaviorsCoveredApprox": 380,
-      "focus": "grow honest designed via EditOp/session/document/API mine + cover with Linux distinct tests",
-      "extraMinePassAdded": 348
-    },
-    "densityBarMet": false,
-    "recordedAt": "2026-12-08T10:58:49+08:00"
+    }
   },
-  "priorAdr": "0604",
-  "baselineTip": "8688d111",
+  "priorAdr": "0605",
+  "baselineTip": "7d155bff",
   "counting": "v3",
   "ownerBars": {
     "t421u": "mutually distinct full-feature; mega param loops do NOT count",
@@ -255,37 +230,49 @@
     "android": 10000
   },
   "linux": {
-    "designedDistinctApprox": 8981,
-    "coveredDistinctApprox": 5645,
-    "gapToFloor": 4355,
+    "designedDistinctApprox": 10109,
+    "coveredDistinctApprox": 7855,
+    "gapToFloor": 2145,
     "densityBarMet": false,
-    "newDistinctTestsApprox": 122,
+    "newDistinctTestsApprox": 116,
+    "existingGapsFlippedLinux": 1583,
+    "unlockedAllowlistPackages": [
+      "studio_motion_fx",
+      "studio_color_hdr",
+      "studio_interchange"
+    ],
     "verifiedSuites": {
-      "probe_batch": "122/122 pass"
+      "motion_fx_api": "52/52 pass",
+      "color_hdr_api": "33/33 pass",
+      "interchange_api": "31/31 pass"
     }
   },
   "web": {
-    "designedDistinctApprox": 8981,
+    "designedDistinctApprox": 10109,
     "coveredDistinctApprox": 63,
     "floor": 10000,
     "gapToFloor": 9937,
     "densityBarMet": false,
-    "realSurfaceCeilingNote": "Web covered not expanded this slice."
+    "realSurfaceCeilingNote": "Web covered not expanded this slice.",
+    "linuxCoveredDistinctApprox": 7855,
+    "linuxGapToFloor": 2145
   },
   "android": {
-    "designedDistinctApprox": 8981,
+    "designedDistinctApprox": 10109,
     "coveredDistinctApprox": 0,
     "floor": 10000,
     "gapToFloor": 10000,
     "densityBarMet": false,
-    "realSurfaceCeilingNote": "Android uncovered this slice."
+    "realSurfaceCeilingNote": "Android uncovered this slice.",
+    "linuxCoveredDistinctApprox": 7855,
+    "linuxGapToFloor": 2145
   },
   "acceptancePolicy": "Formal acceptances unmarked.",
   "honestyNotes": [
     "Counting v3 stands",
-    "0605 +tests≈122; EXC covered 708/1033 (gap 325)",
-    "Continued probe-admission EXC batch + designed growth from Admission/Request/Receipt surfaces",
-    "designed≈8981 still <10000; honest ceiling for current catalogued surface",
-    "densityBarMet=false; formal acceptances unmarked; no param grids"
+    "0606 +tests≈116; EXISTING gaps flipped ≈1583 (motion_fx/color_hdr/interchange allowlist)",
+    "Real commercial_distinct API fixtures; no enum/Key/param grids",
+    "designed≈10109; linux covered≈7855; gapToFloor≈2145",
+    "densityBarMet=false; formal acceptances unmarked"
   ]
 }
