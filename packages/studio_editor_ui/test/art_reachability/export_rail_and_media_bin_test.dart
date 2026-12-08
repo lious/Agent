@@ -189,4 +189,39 @@ void main() {
     expect(find.byKey(const Key('media-bin-panel')), findsOneWidget);
     expect(find.byKey(const Key('media-bin-tab')), findsOneWidget);
   });
+
+  testWidgets('drafts truly empty shows empty CTA', (tester) async {
+    final drafts = CreationDraftsController(seed: const []);
+    addTearDown(drafts.dispose);
+    await _pump(tester, size: const Size(1400, 900), drafts: drafts);
+    await tester.tap(find.byKey(const Key('creation-hub-nav-drafts')));
+    await tester.pump();
+    expect(find.byKey(const Key('creation-hub-drafts-empty')), findsOneWidget);
+    expect(find.byKey(const Key('creation-hub-empty-new-video')), findsOneWidget);
+    expect(find.text('草稿箱是空的'), findsOneWidget);
+    expect(find.byKey(const Key('creation-hub-drafts-search-empty')), findsNothing);
+  });
+
+  testWidgets('drafts search with no match is not empty drafts CTA', (
+    tester,
+  ) async {
+    final drafts = CreationDraftsController();
+    addTearDown(drafts.dispose);
+    await _pump(tester, size: const Size(1400, 900), drafts: drafts);
+    expect(drafts.drafts, isNotEmpty);
+    await tester.tap(find.byKey(const Key('creation-hub-nav-drafts')));
+    await tester.pump();
+    await tester.enterText(
+      find.byKey(const Key('creation-hub-search')),
+      'zzz-no-such-draft',
+    );
+    await tester.pump();
+    expect(drafts.visible, isEmpty);
+    expect(drafts.drafts, isNotEmpty);
+    expect(find.byKey(const Key('creation-hub-drafts-search-empty')), findsOneWidget);
+    expect(find.text('没有匹配的草稿'), findsOneWidget);
+    expect(find.byKey(const Key('creation-hub-drafts-empty')), findsNothing);
+    expect(find.text('草稿箱是空的'), findsNothing);
+    expect(find.byKey(const Key('creation-hub-empty-new-video')), findsNothing);
+  });
 }

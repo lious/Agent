@@ -416,7 +416,7 @@ class CreationHubScreen extends StatelessWidget {
             onChanged: drafts.setQuery,
           ),
           const SizedBox(height: 8),
-          if (visible.isEmpty)
+          if (drafts.drafts.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 24),
               child: Column(
@@ -430,6 +430,16 @@ class CreationHubScreen extends StatelessWidget {
                         onHubAction(StudioFeatureEntry.newVideoProject),
                     child: const Text('新建视频工程'),
                   ),
+                ],
+              ),
+            )
+          else if (visible.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 24),
+              child: Column(
+                key: const Key('creation-hub-drafts-search-empty'),
+                children: const [
+                  Text('没有匹配的草稿'),
                 ],
               ),
             )
