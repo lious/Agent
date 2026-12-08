@@ -9,12 +9,20 @@ import 'package:studio_play/studio_play.dart';
 
 enum PlayPresentationKind { crew, mystery }
 
+typedef PlaySessionLoad = Future<Map<String, Object?>?> Function(String sessionId);
+typedef PlaySessionSave = Future<void> Function(
+  String sessionId,
+  Map<String, Object?> document,
+);
+
 /// Shared session host used by both home independent entries.
 final class PlayPresentationController extends ChangeNotifier {
   PlayPresentationController({
     required this.kind,
     PlaySession? session,
     this.persisted = false,
+    this.loadPersisted,
+    this.savePersisted,
   }) : session = session ??
             (kind == PlayPresentationKind.crew
                 ? PlaySession.crew(
@@ -28,15 +36,77 @@ final class PlayPresentationController extends ChangeNotifier {
                     namespace: Namespace('studio', 'local', 'play-mystery'),
                     hostPersonId: 'host-person',
                     hostDeviceId: 'host-device',
-                  ));
+                  )) {
+    ledger = PlaySessionLedger(
+      sessionId: this.session.id,
+      mode: kind == PlayPresentationKind.crew ? 'crew' : 'mystery',
+      flushEveryEvents: 1,
+      flushInterval: Duration.zero,
+      onFlush: savePersisted == null
+          ? null
+          : (doc) async {
+              await savePersisted!(doc.sessionId, doc.toJson());
+              persisted = true;
+              status = '会话已写入独立 sidecar 账本';
+              notifyListeners();
+            },
+    );
+  }
 
   final PlayPresentationKind kind;
   final PlaySession session;
+  late final PlaySessionLedger ledger;
+  final PlaySessionLoad? loadPersisted;
+  final PlaySessionSave? savePersisted;
   bool persisted;
   String status = '本机会话已挂载；视觉呈现由美术设计页负责';
 
   String get title =>
       kind == PlayPresentationKind.crew ? '剧组呈现页' : '剧本杀呈现页';
+
+  bool get canPersist => savePersisted != null;
+
+  Future<void> restoreOrInitialize() async {
+    final load = loadPersisted;
+    if (load == null) {
+      persisted = false;
+      status = '当前环境未提供玩法 sidecar；尚未持久（内存会话）';
+      notifyListeners();
+      return;
+    }
+    try {
+      final raw = await load(session.id);
+      if (raw == null) {
+        ledger.setSnapshot({
+          'sessionId': session.id,
+          'mode': ledger.mode,
+          'hostPersonId': session.hostPersonId,
+          'hostDeviceId': session.hostDeviceId,
+        });
+        await ledger.flushIfNeeded(force: true);
+        return;
+      }
+      final doc = PlaySessionLedgerDocument.fromJson(raw);
+      ledger.restore(doc);
+      persisted = true;
+      status = '已从 sidecar 恢复玩法会话账本';
+      notifyListeners();
+    } catch (error) {
+      persisted = false;
+      status = '账本恢复失败，回退内存会话：$error';
+      notifyListeners();
+    }
+  }
+
+  Future<void> recordHostHeartbeat() async {
+    ledger.appendEvent({
+      'kind': 'host.heartbeat',
+      'sessionId': session.id,
+      'atMs': DateTime.now().toUtc().millisecondsSinceEpoch,
+    });
+    await ledger.flushIfNeeded(force: true);
+    notifyListeners();
+  }
 
   void markPersisted(bool value) {
     persisted = value;
@@ -86,15 +156,26 @@ class PlayPresentationHostPage extends StatelessWidget {
                 ListTile(
                   key: const Key('play-host-persistence'),
                   title: Text(
-                    controller.persisted ? '会话已落盘（sidecar）' : '尚未持久（内存会话）',
+                    controller.persisted
+                        ? '会话已落盘（sidecar）'
+                        : '尚未持久（内存会话）',
                   ),
-                  subtitle: const Text(
-                    '不抬升工程库 user_version；不另起创作中心入口',
+                  subtitle: Text(
+                    controller.canPersist
+                        ? '不抬升工程库 user_version；账本已接到 PlaySessionLedger'
+                        : '未注入 sidecar 读写；不能显示成已经保存',
                   ),
                 ),
                 ListTile(
                   key: const Key('play-host-session-id'),
                   title: Text('session ${controller.session.id}'),
+                  trailing: OutlinedButton(
+                    key: const Key('play-host-checkpoint'),
+                    onPressed: controller.canPersist
+                        ? () => controller.recordHostHeartbeat()
+                        : null,
+                    child: const Text('写入账本'),
+                  ),
                 ),
                 const Expanded(
                   child: Center(

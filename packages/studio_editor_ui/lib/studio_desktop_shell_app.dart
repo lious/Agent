@@ -28,10 +28,9 @@ import 'package:studio_editor_ui/desktop_workbench_shell.dart';
 import 'package:studio_editor_ui/settings_capability_center.dart';
 import 'package:studio_editor_ui/shell_panel_host.dart';
 import 'package:studio_editor_ui/play_presentation_host.dart';
+import 'package:studio_collab_edit/studio_collab_edit.dart';
+import 'package:studio_editor_ui/draft_bound_project_port.dart';
 import 'package:studio_editor_ui/collab_edit_panel.dart';
-import 'package:studio_editor_ui/ai_project_writeback.dart';
-import 'package:studio_document/studio_document.dart';
-import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_editor_ui/model_pack_transfer.dart';
 import 'package:studio_editor_ui/studio_platform_ux.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
@@ -75,6 +74,10 @@ class StudioDesktopShellApp extends StatefulWidget {
     this.proxyTranscoder,
     this.preRenderExecutor,
     this.packTransferDelegate,
+    this.nativePeerPanel,
+    this.pairingIsWeb = false,
+    this.loadPlaySession,
+    this.savePlaySession,
   });
 
   final StudioPlatformUxKind? kindOverride;
@@ -107,6 +110,11 @@ class StudioDesktopShellApp extends StatefulWidget {
   final ProxyTranscoderPort? proxyTranscoder;
   final PreRenderExecutorPort? preRenderExecutor;
   final ModelPackTransferDelegate? packTransferDelegate;
+  /// Native builds inject existing PeerPanel; Web leaves null and sets pairingIsWeb.
+  final Widget? nativePeerPanel;
+  final bool pairingIsWeb;
+  final PlaySessionLoad? loadPlaySession;
+  final PlaySessionSave? savePlaySession;
 
   @override
   State<StudioDesktopShellApp> createState() => StudioDesktopShellAppState();
@@ -184,6 +192,8 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
     }
     controllers = ShellPanelControllers(
       packTransferDelegate: widget.packTransferDelegate,
+      nativePeerPanel: widget.nativePeerPanel,
+      pairingIsWeb: widget.pairingIsWeb,
     );
     prefabLoader = widget.prefabLoader ?? PrefabAssetLoader();
     prefabRegistry = widget.prefabRegistry;
@@ -250,17 +260,38 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
     setState(() => route = StudioDesktopRoute.workbench);
   }
 
+  final Map<String, DraftBoundProjectPort> _draftCollabPorts = {};
+
   void _rebindCollabToOpenDraft(CreationDraft draft) {
-    final project = ProjectDocument.empty(
-      namespace: Namespace('studio', 'local', 'draft-${draft.id}'),
+    // Reuse the same port instance for this draft so edits hit one project,
+    // not a freshly minted empty MemoryProjectCommandPort copy.
+    final port = _draftCollabPorts.putIfAbsent(
+      draft.id,
+      () => DraftBoundProjectPort.bind(
+        draft: draft,
+        readProject: () {
+          CreationDraft? current;
+          for (final item in drafts.drafts) {
+            if (item.id == draft.id) {
+              current = item;
+              break;
+            }
+          }
+          return Map<String, dynamic>.from(current?.project ?? draft.project);
+        },
+        writeProject: (project) {
+          drafts.saveProject(draft.id, project);
+        },
+      ),
+    );
+    controllers.rebindCollab(ProjectCommandCollabPort(port));
+    final ledger = CollabLedger(
+      namespace: 'studio.local.draft',
       projectId: draft.id,
-      title: draft.title,
     );
-    // Prefer restored snapshot when present; otherwise empty current draft.
-    // Shell collab binds the open draft project, not the empty hub fixture.
-    controllers.rebindCollab(
-      ProjectCommandCollabPort(MemoryProjectCommandPort(project)),
-    );
+    controllers.collab.attachLedger(ledger);
+    // Default shell has no live peer client until pairing completes.
+    controllers.collab.attachPeerSync();
   }
 
   void useTemplate(PrefabAsset asset) {
@@ -287,10 +318,12 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
     }
     if (entry == StudioFeatureEntry.crewPlay ||
         entry == StudioFeatureEntry.mysteryPlay) {
-      openPlayPresentation(
-        entry == StudioFeatureEntry.crewPlay
-            ? PlayPresentationKind.crew
-            : PlayPresentationKind.mystery,
+      unawaited(
+        openPlayPresentation(
+          entry == StudioFeatureEntry.crewPlay
+              ? PlayPresentationKind.crew
+              : PlayPresentationKind.mystery,
+        ),
       );
       return;
     }
@@ -305,12 +338,19 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
     openWorkbench(draft);
   }
 
-  void openPlayPresentation(PlayPresentationKind kind) {
+  Future<void> openPlayPresentation(PlayPresentationKind kind) async {
     _save();
     drafts.close();
     session.closeSettings();
-    playHost = PlayPresentationController(kind: kind);
+    final host = PlayPresentationController(
+      kind: kind,
+      loadPersisted: widget.loadPlaySession,
+      savePersisted: widget.savePlaySession,
+    );
+    playHost = host;
     setState(() => route = StudioDesktopRoute.playPresentation);
+    await host.restoreOrInitialize();
+    if (mounted) setState(() {});
   }
 
   void openSettings([StudioFeatureEntry? entry]) {

@@ -144,6 +144,39 @@ final class EditorCollabEditController extends ChangeNotifier {
   }
 
   final List<EditProposal> remoteInbox = [];
+  CollabLedger? ledger;
+  /// Optional peer submit (POST proposal). Null => local/ledger only.
+  Future<void> Function(EditProposal proposal)? submitToPeer;
+  /// Optional catch-up that returns wire frames with proposalId refs.
+  Future<List<Map<String, Object?>>> Function(int sinceSeq)? catchUpFromPeer;
+  /// Optional fetch of proposal body by id after catch-up ref.
+  Future<EditProposal?> Function(String proposalId)? fetchProposalById;
+  int lastCatchUpSeq = 0;
+  String syncPathLabel = '仅本机列表，未接网络同步';
+
+  void attachLedger(CollabLedger value) {
+    ledger = value;
+    if (submitToPeer == null && catchUpFromPeer == null) {
+      syncPathLabel = '已接本机账本；网络推送/补齐需配对后的 peer 桥';
+    }
+    notifyListeners();
+  }
+
+  void attachPeerSync({
+    Future<void> Function(EditProposal proposal)? submit,
+    Future<List<Map<String, Object?>>> Function(int sinceSeq)? catchUp,
+    Future<EditProposal?> Function(String proposalId)? fetchById,
+  }) {
+    submitToPeer = submit;
+    catchUpFromPeer = catchUp;
+    fetchProposalById = fetchById;
+    syncPathLabel = (submit != null || catchUp != null)
+        ? '已接推送/补齐同步路径'
+        : (ledger != null
+            ? '已接本机账本；网络推送/补齐需配对后的 peer 桥'
+            : '仅本机列表，未接网络同步');
+    notifyListeners();
+  }
 
   void enqueueRemote(EditProposal proposal) {
     remoteInbox.add(proposal);
@@ -151,18 +184,55 @@ final class EditorCollabEditController extends ChangeNotifier {
   }
 
   Future<ApplyOutcome?> receiveNextRemote() async {
-    if (remoteInbox.isEmpty) return null;
+    final catchUp = catchUpFromPeer;
+    if (catchUp != null) {
+      final frames = await catchUp(lastCatchUpSeq);
+      for (final frame in frames) {
+        final seq = frame['seq'];
+        if (seq is int && seq > lastCatchUpSeq) lastCatchUpSeq = seq;
+        final refs = frame['refs'];
+        if (refs is! Map) continue;
+        final id = refs['proposalId'];
+        if (id is! String) continue;
+        final fetch = fetchProposalById;
+        if (fetch != null) {
+          final proposal = await fetch(id);
+          if (proposal != null) remoteInbox.add(proposal);
+        }
+      }
+    }
+    if (remoteInbox.isEmpty) {
+      notifyListeners();
+      return null;
+    }
     final proposal = remoteInbox.removeAt(0);
     return ingestRemote(proposal);
   }
 
-  Future<ApplyOutcome> submitTitleProposal(String title) {
+  Future<ApplyOutcome> submitTitleProposal(String title) async {
     final id = session.nextProposalId();
-    return submitIntent(
-      RenameTitleIntent(title),
+    final proposal = session.proposalFromIntent(
+      intent: RenameTitleIntent(title),
       proposalId: id,
       idempotencyKey: 'idem-$id',
     );
+    final outcome = await session.submitLocal(proposal);
+    final book = ledger;
+    if (book != null) {
+      book.upsertProposal(
+        proposal: proposal,
+        lifecycle: ProposalLifecycle.pending,
+      );
+      book.noteProposalAvailable(proposal.proposalId);
+      await book.flushIfNeeded(force: true);
+    }
+    final peer = submitToPeer;
+    if (peer != null) {
+      await peer(proposal);
+    }
+    lastOutcome = outcome;
+    notifyListeners();
+    return outcome;
   }
 }
 
@@ -205,6 +275,11 @@ class CollabEditPanel extends StatelessWidget {
                       ? '当前绑定空工程夹具；工作区打开后应改绑当前工程'
                       : '已绑定当前工程端口',
                 ),
+              ),
+              ListTile(
+                key: const Key('collab-sync-path'),
+                title: const Text('同步路径'),
+                subtitle: Text(controller.syncPathLabel),
               ),
               ListTile(
                 key: const Key('collab-submit-local'),

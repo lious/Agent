@@ -9,6 +9,8 @@ import 'linux_hw_codec_probe_delegate.dart';
 import 'package:flutter/widgets.dart';
 import 'package:studio_sdk/studio_sdk.dart';
 import 'package:studio_editor_ui/studio_desktop_shell_app.dart';
+import 'package:studio_peer_ui/studio_peer_ui.dart';
+import 'package:studio_peer_io/sidecar_store.dart';
 
 void main(List<String> args) {
   WidgetsFlutterBinding.ensureInitialized();
@@ -39,6 +41,21 @@ void main(List<String> args) {
     bool.fromEnvironment('STUDIO_SIGNED_IMPORT_PREVIEW')
         ? SkillImportHost(workspace: workspace)
         : StudioDesktopShellApp(
+            nativePeerPanel: PeerPanel(
+              storageScope: workspace.peerStorageScope,
+              lockPath: workspace.peerIdentityLockPath,
+              createSession: workspace.createMetadataComputeSession,
+              listRecovery: workspace.recoverableMetadataSessions,
+              recoverSession: workspace.recoverMetadataSession,
+            ),
+            loadPlaySession: (sessionId) {
+              final store = PlaySessionFileStore(Directory('$root/play_sessions'));
+              return store.read(sessionId);
+            },
+            savePlaySession: (sessionId, document) {
+              final store = PlaySessionFileStore(Directory('$root/play_sessions'));
+              return store.write(sessionId, document);
+            },
             mediaProbe: FfmpegMediaProbe().inspect,
             mediaExists: (uri) => File(uri).exists(),
             proxyGenerator: FfmpegProxyGenerator(

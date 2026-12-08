@@ -44,6 +44,7 @@ import 'import_fixture_composition.dart';
 
 void main() => runApp(
   StudioDesktopShellApp(
+    pairingIsWeb: true,
     storageLabel: '自动保存：浏览器 localStorage（非云同步）',
     storage: WebCreationDraftsStorage(
       getItem: (key) => web.window.localStorage.getItem(key),

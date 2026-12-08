@@ -16,3 +16,10 @@
 - Web 跨设备（RTC 直连不可用，无静默 TURN）
 - 美术视觉稿
 - 推送/合并到 main
+
+## 复核修复（f287b1df 之后）
+
+1. 协作绑定：`DraftBoundProjectPort` 复用同一草稿工程文档；优先 `collabDocument` / 裸 ProjectDocument；编辑写回同一草稿。
+2. 默认壳配对：`studio_demo` 注入现有 `PeerPanel`；Web `pairingIsWeb: true` 标明 RTC 不可用与跨设备受阻。
+3. 玩法宿主：`PlayPresentationController` 接到 `PlaySessionLedger`；有 sidecar 读写才标已落盘，否则诚实「尚未持久」。
+4. 提交/接收：接到本机账本；若注入 peer catch-up/fetch 则走补齐路径。面板展示同步路径文案。默认壳未完成配对时仍是「账本 + 本地」，不是假装已接网络。
