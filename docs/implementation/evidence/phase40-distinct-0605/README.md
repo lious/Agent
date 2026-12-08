@@ -1,0 +1,36 @@
+# Evidence · ADR 0605 · continue climb
+
+- recordedAt: 2026-12-08T11:15:08+08:00 (Asia/Shanghai)
+- baselineTip: 8688d111
+- designedDistinctApprox: 8981
+- linuxCoveredDistinctApprox: 5645
+- linuxGapToFloor: 4355
+- newDistinctTestsApprox: 122
+- densityBarMet: false
+- counting: v3
+- verified: 122/122 probe suites pass
+
+Suites (23 files):
+- packages/studio_archive_limit_consent_probe/test/commercial_distinct_archive_limit_consent_exc_linux_test.dart
+- packages/studio_audit_journal_probe/test/commercial_distinct_audit_journal_exc_linux_test.dart
+- packages/studio_checkpoint_identity_probe/test/commercial_distinct_checkpoint_identity_exc_linux_test.dart
+- packages/studio_cross_app_recheck_probe/test/commercial_distinct_cross_app_recheck_exc_linux_test.dart
+- packages/studio_distribution_compatibility_probe/test/commercial_distinct_distribution_compatibility_exc_linux_test.dart
+- packages/studio_fixed_revision_archive_probe/test/commercial_distinct_fixed_revision_archive_exc_linux_test.dart
+- packages/studio_future_major_probe/test/commercial_distinct_future_major_exc_linux_test.dart
+- packages/studio_history_availability_probe/test/commercial_distinct_history_availability_exc_linux_test.dart
+- packages/studio_license_provenance_probe/test/commercial_distinct_license_provenance_exc_linux_test.dart
+- packages/studio_offline_capability_probe/test/commercial_distinct_offline_capability_exc_linux_test.dart
+- packages/studio_operation_implication_probe/test/commercial_distinct_operation_implication_exc_linux_test.dart
+- packages/studio_package_projection_probe/test/commercial_distinct_package_projection_exc_linux_test.dart
+- packages/studio_package_staging_probe/test/commercial_distinct_package_staging_exc_linux_test.dart
+- packages/studio_personal_exception_scope_probe/test/commercial_distinct_personal_exception_scope_exc_linux_test.dart
+- packages/studio_policy_rebase_probe/test/commercial_distinct_policy_rebase_exc_linux_test.dart
+- packages/studio_restriction_disclosure_probe/test/commercial_distinct_restriction_disclosure_exc_linux_test.dart
+- packages/studio_save_as_named_version_probe/test/commercial_distinct_save_as_named_version_exc_linux_test.dart
+- packages/studio_session_export_probe/test/commercial_distinct_session_export_exc_linux_test.dart
+- packages/studio_session_navigation_probe/test/commercial_distinct_session_navigation_exc_linux_test.dart
+- packages/studio_subject_classification_probe/test/commercial_distinct_subject_classification_exc_linux_test.dart
+- packages/studio_unknown_default_probe/test/commercial_distinct_unknown_default_exc_linux_test.dart
+- packages/studio_unknown_failure_probe/test/commercial_distinct_unknown_failure_exc_linux_test.dart
+- packages/studio_user_asset_sharing_probe/test/commercial_distinct_user_asset_sharing_exc_linux_test.dart

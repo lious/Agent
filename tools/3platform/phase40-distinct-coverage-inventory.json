@@ -1,10 +1,10 @@
 {
   "schema": "studio.phase40.distinctCoverage.v3",
   "timezone": "Asia/Shanghai",
-  "recordedAt": "2026-12-08T11:12:20+08:00",
-  "adr": "0604",
-  "priorAdr": "0603",
-  "baselineTip": "290c1df2",
+  "recordedAt": "2026-12-08T11:14:36+08:00",
+  "adr": "0605",
+  "priorAdr": "0604",
+  "baselineTip": "8688d111",
   "ownerBars": {
     "t421u": "mutually distinct full-feature; mega param loops do NOT count",
     "t422u": "≥N PER-PLATFORM (Linux first); not multi-platform sum",
@@ -31,47 +31,70 @@
     ],
     "coveredAllowlistPackages": [
       "studio_archive_countdown_probe",
+      "studio_archive_limit_consent_probe",
       "studio_artifact_kind_probe",
       "studio_assets",
       "studio_audio_dsp",
       "studio_audit_event_separation_probe",
+      "studio_audit_journal_probe",
       "studio_billing",
       "studio_caption_safe_area_probe",
+      "studio_checkpoint_identity_probe",
       "studio_close_checkpoint_probe",
       "studio_collab_edit",
       "studio_command_clamp_probe",
       "studio_conflict_replan_probe",
       "studio_consent_revocation_probe",
+      "studio_cross_app_recheck_probe",
       "studio_delete_kind_probe",
+      "studio_distribution_compatibility_probe",
       "studio_document",
       "studio_drop_frame_probe",
       "studio_editor_ui",
       "studio_end_user_exception_probe",
       "studio_error_class_probe",
       "studio_explicit_save_probe",
+      "studio_fixed_revision_archive_probe",
+      "studio_future_major_probe",
       "studio_gltf_probe",
+      "studio_history_availability_probe",
       "studio_job_cancel_probe",
       "studio_leaderboard_license_probe",
       "studio_legal_self_contained_probe",
       "studio_library_archive_probe",
       "studio_license_execution_probe",
+      "studio_license_provenance_probe",
       "studio_local_noncommercial_probe",
       "studio_media_cache",
       "studio_model_context_probe",
       "studio_nle_ops",
+      "studio_offline_capability_probe",
+      "studio_operation_implication_probe",
       "studio_original_placeholder_probe",
       "studio_output_assurance_probe",
       "studio_package_auto_update_probe",
+      "studio_package_projection_probe",
+      "studio_package_staging_probe",
+      "studio_personal_exception_scope_probe",
       "studio_policy_migration_fill_probe",
+      "studio_policy_rebase_probe",
       "studio_prepared_stage_probe",
       "studio_publisher_responsibility_probe",
       "studio_release_probe",
       "studio_render_node_probe",
+      "studio_restriction_disclosure_probe",
       "studio_rotation_once_probe",
+      "studio_save_as_named_version_probe",
+      "studio_session_export_probe",
+      "studio_session_navigation_probe",
       "studio_shared_obligation_probe",
       "studio_sql_cloud_side_effect_probe",
       "studio_store",
+      "studio_subject_classification_probe",
+      "studio_unknown_default_probe",
       "studio_unknown_extension_probe",
+      "studio_unknown_failure_probe",
+      "studio_user_asset_sharing_probe",
       "studio_vfr_audio_probe",
       "studio_web_media",
       "studio_writer_fence_probe",
@@ -84,47 +107,41 @@
     "android": 10000
   },
   "acceptancePolicy": "Formal acceptances unmarked.",
-  "slice0604": {
+  "slice0605": {
     "newFiles": [
-      "packages/studio_archive_countdown_probe/test/commercial_distinct_archive_countdown_exc_linux_test.dart",
-      "packages/studio_artifact_kind_probe/test/commercial_distinct_artifact_kind_exc_linux_test.dart",
-      "packages/studio_audit_event_separation_probe/test/commercial_distinct_audit_event_separation_exc_linux_test.dart",
-      "packages/studio_caption_safe_area_probe/test/commercial_distinct_caption_safe_area_exc_linux_test.dart",
-      "packages/studio_command_clamp_probe/test/commercial_distinct_command_clamp_exc_linux_test.dart",
-      "packages/studio_consent_revocation_probe/test/commercial_distinct_consent_revocation_exc_linux_test.dart",
-      "packages/studio_delete_kind_probe/test/commercial_distinct_delete_kind_exc_linux_test.dart",
-      "packages/studio_drop_frame_probe/test/commercial_distinct_drop_frame_exc_linux_test.dart",
-      "packages/studio_end_user_exception_probe/test/commercial_distinct_end_user_exception_exc_linux_test.dart",
-      "packages/studio_error_class_probe/test/commercial_distinct_error_class_exc_linux_test.dart",
-      "packages/studio_explicit_save_probe/test/commercial_distinct_explicit_save_exc_linux_test.dart",
-      "packages/studio_job_cancel_probe/test/commercial_distinct_job_cancel_exc_linux_test.dart",
-      "packages/studio_leaderboard_license_probe/test/commercial_distinct_leaderboard_license_exc_linux_test.dart",
-      "packages/studio_legal_self_contained_probe/test/commercial_distinct_legal_self_contained_exc_linux_test.dart",
-      "packages/studio_library_archive_probe/test/commercial_distinct_library_archive_exc_linux_test.dart",
-      "packages/studio_license_execution_probe/test/commercial_distinct_license_execution_exc_linux_test.dart",
-      "packages/studio_local_noncommercial_probe/test/commercial_distinct_local_noncommercial_exc_linux_test.dart",
-      "packages/studio_model_context_probe/test/commercial_distinct_model_context_exc_linux_test.dart",
-      "packages/studio_original_placeholder_probe/test/commercial_distinct_original_placeholder_exc_linux_test.dart",
-      "packages/studio_policy_migration_fill_probe/test/commercial_distinct_policy_migration_fill_exc_linux_test.dart",
-      "packages/studio_prepared_stage_probe/test/commercial_distinct_prepared_stage_exc_linux_test.dart",
-      "packages/studio_publisher_responsibility_probe/test/commercial_distinct_publisher_responsibility_exc_linux_test.dart",
-      "packages/studio_rotation_once_probe/test/commercial_distinct_rotation_once_exc_linux_test.dart",
-      "packages/studio_shared_obligation_probe/test/commercial_distinct_shared_obligation_exc_linux_test.dart",
-      "packages/studio_sql_cloud_side_effect_probe/test/commercial_distinct_sql_cloud_side_effect_exc_linux_test.dart",
-      "packages/studio_unknown_extension_probe/test/commercial_distinct_unknown_extension_exc_linux_test.dart",
-      "packages/studio_vfr_audio_probe/test/commercial_distinct_vfr_audio_exc_linux_test.dart",
-      "packages/studio_writer_fence_probe/test/commercial_distinct_writer_fence_exc_linux_test.dart"
+      "packages/studio_archive_limit_consent_probe/test/commercial_distinct_archive_limit_consent_exc_linux_test.dart",
+      "packages/studio_audit_journal_probe/test/commercial_distinct_audit_journal_exc_linux_test.dart",
+      "packages/studio_checkpoint_identity_probe/test/commercial_distinct_checkpoint_identity_exc_linux_test.dart",
+      "packages/studio_cross_app_recheck_probe/test/commercial_distinct_cross_app_recheck_exc_linux_test.dart",
+      "packages/studio_distribution_compatibility_probe/test/commercial_distinct_distribution_compatibility_exc_linux_test.dart",
+      "packages/studio_fixed_revision_archive_probe/test/commercial_distinct_fixed_revision_archive_exc_linux_test.dart",
+      "packages/studio_future_major_probe/test/commercial_distinct_future_major_exc_linux_test.dart",
+      "packages/studio_history_availability_probe/test/commercial_distinct_history_availability_exc_linux_test.dart",
+      "packages/studio_license_provenance_probe/test/commercial_distinct_license_provenance_exc_linux_test.dart",
+      "packages/studio_offline_capability_probe/test/commercial_distinct_offline_capability_exc_linux_test.dart",
+      "packages/studio_operation_implication_probe/test/commercial_distinct_operation_implication_exc_linux_test.dart",
+      "packages/studio_package_projection_probe/test/commercial_distinct_package_projection_exc_linux_test.dart",
+      "packages/studio_package_staging_probe/test/commercial_distinct_package_staging_exc_linux_test.dart",
+      "packages/studio_personal_exception_scope_probe/test/commercial_distinct_personal_exception_scope_exc_linux_test.dart",
+      "packages/studio_policy_rebase_probe/test/commercial_distinct_policy_rebase_exc_linux_test.dart",
+      "packages/studio_restriction_disclosure_probe/test/commercial_distinct_restriction_disclosure_exc_linux_test.dart",
+      "packages/studio_save_as_named_version_probe/test/commercial_distinct_save_as_named_version_exc_linux_test.dart",
+      "packages/studio_session_export_probe/test/commercial_distinct_session_export_exc_linux_test.dart",
+      "packages/studio_session_navigation_probe/test/commercial_distinct_session_navigation_exc_linux_test.dart",
+      "packages/studio_subject_classification_probe/test/commercial_distinct_subject_classification_exc_linux_test.dart",
+      "packages/studio_unknown_default_probe/test/commercial_distinct_unknown_default_exc_linux_test.dart",
+      "packages/studio_unknown_failure_probe/test/commercial_distinct_unknown_failure_exc_linux_test.dart",
+      "packages/studio_user_asset_sharing_probe/test/commercial_distinct_user_asset_sharing_exc_linux_test.dart"
     ],
-    "newDistinctTestsApprox": 110,
+    "newDistinctTestsApprox": 122,
     "verified": {
-      "probe_batch": "pass",
-      "extra_probes": "pass"
+      "probe_batch": "122/122 pass"
     },
-    "focus": "cover EXC via many DEV-PURE probe admissions; grow designed from admission/request/receipt surfaces"
+    "focus": "cover EXC via more DEV-PURE probe admissions; grow designed from Admission/Request/Receipt surfaces"
   },
   "catalogBreakdown": {
-    "existingNamedNonMegaTestsDesigned": 6052,
-    "existingNamedNonMegaTestsCoveredLinux": 3385,
+    "existingNamedNonMegaTestsDesigned": 6174,
+    "existingNamedNonMegaTestsCoveredLinux": 3554,
     "megaExcludedApprox": 110,
     "exceptionCodesDesigned": 1033,
     "exceptionCodesCoveredLinux": 708,
@@ -141,15 +158,15 @@
   },
   "perPlatform": {
     "linux": {
-      "designedDistinctApprox": 8859,
-      "coveredDistinctApprox": 5476,
+      "designedDistinctApprox": 8981,
+      "coveredDistinctApprox": 5645,
       "floor": 10000,
-      "gapToFloor": 4524,
+      "gapToFloor": 4355,
       "densityBarMet": false,
-      "realSurfaceCeilingNote": "v3 designed=8859; covered=5476; gap=4524. densityBarMet=false. Designed still below 10000 after planned-surface mine; no enum/Key/param padding."
+      "realSurfaceCeilingNote": "v3 designed=8981; covered=5645; gap=4355. densityBarMet=false. Designed still below 10000 after planned-surface mine; no enum/Key/param padding."
     },
     "web": {
-      "designedDistinctApprox": 8859,
+      "designedDistinctApprox": 8981,
       "coveredDistinctApprox": 63,
       "floor": 10000,
       "gapToFloor": 9937,
@@ -157,7 +174,7 @@
       "realSurfaceCeilingNote": "Web covered not expanded this slice."
     },
     "android": {
-      "designedDistinctApprox": 8859,
+      "designedDistinctApprox": 8981,
       "coveredDistinctApprox": 0,
       "floor": 10000,
       "gapToFloor": 10000,
@@ -167,9 +184,9 @@
   },
   "honestyNotes": [
     "Counting v3 stands",
-    "0604 +tests≈110; EXC covered 708/1033 (gap 325)",
-    "Large probe-admission EXC batch + designed growth from Admission/Request/Receipt surfaces",
-    "designed≈8859 still <10000; honest ceiling for current catalogued surface",
+    "0605 +tests≈122; EXC covered 708/1033 (gap 325)",
+    "Continued probe-admission EXC batch + designed growth from Admission/Request/Receipt surfaces",
+    "designed≈8981 still <10000; honest ceiling for current catalogued surface",
     "densityBarMet=false; formal acceptances unmarked; no param grids"
   ],
   "behaviors": [
@@ -1526,12 +1543,90 @@
       "source": "packages/studio_archive_countdown_probe/test/storage/archive/i013_archive_countdown_test.dart"
     },
     {
+      "id": "EXISTING.commercial_distinct_archive_limit_consent_exc_linux_test_l0605_exc_archive_limit_kind_unknown",
+      "domain": "existing_studio_archive_limit_consent_probe",
+      "name": "commercial_distinct_archive_limit_consent_exc_linux_test.dart: L0605 EXC.ARCHIVE_LIMIT_KIND_UNKNOWN",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_archive_limit_consent_probe/test/commercial_distinct_archive_limit_consent_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_archive_limit_consent_exc_linux_test_l0605_exc_archive_limit_consent_required",
+      "domain": "existing_studio_archive_limit_consent_probe",
+      "name": "commercial_distinct_archive_limit_consent_exc_linux_test.dart: L0605 EXC.ARCHIVE_LIMIT_CONSENT_REQUIRED",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_archive_limit_consent_probe/test/commercial_distinct_archive_limit_consent_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_archive_limit_consent_exc_linux_test_l0605_exc_archive_hash_checks_required",
+      "domain": "existing_studio_archive_limit_consent_probe",
+      "name": "commercial_distinct_archive_limit_consent_exc_linux_test.dart: L0605 EXC.ARCHIVE_HASH_CHECKS_REQUIRED",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_archive_limit_consent_probe/test/commercial_distinct_archive_limit_consent_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_archive_limit_consent_exc_linux_test_l0605_exc_archive_path_checks_required",
+      "domain": "existing_studio_archive_limit_consent_probe",
+      "name": "commercial_distinct_archive_limit_consent_exc_linux_test.dart: L0605 EXC.ARCHIVE_PATH_CHECKS_REQUIRED",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_archive_limit_consent_probe/test/commercial_distinct_archive_limit_consent_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_archive_limit_consent_exc_linux_test_l0605_exc_archive_permission_checks_required",
+      "domain": "existing_studio_archive_limit_consent_probe",
+      "name": "commercial_distinct_archive_limit_consent_exc_linux_test.dart: L0605 EXC.ARCHIVE_PERMISSION_CHECKS_REQUIRED",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_archive_limit_consent_probe/test/commercial_distinct_archive_limit_consent_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_archive_limit_consent_exc_linux_test_l0605_archivelimitconsentadmission_happy",
+      "domain": "existing_studio_archive_limit_consent_probe",
+      "name": "commercial_distinct_archive_limit_consent_exc_linux_test.dart: L0605 ArchiveLimitConsentAdmission happy",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_archive_limit_consent_probe/test/commercial_distinct_archive_limit_consent_exc_linux_test.dart"
+    },
+    {
       "id": "EXISTING.i014_archive_limit_consent_test_raising_an_archive_size_limit_requires_one_time_explicit_consent_and_must_not_disable_path_permission_or_hash_checks",
       "domain": "existing_studio_archive_limit_consent_probe",
       "name": "i014_archive_limit_consent_test.dart: raising an archive size limit requires one-time explicit consent and must not disable path, permission, or hash checks",
       "designed": true,
       "platforms": {
-        "linux": "gap",
+        "linux": "covered_distinct",
         "web": "gap",
         "android": "gap"
       },
@@ -1544,7 +1639,7 @@
       "name": "i014_archive_limit_consent_test.dart: files_test zip bomb ARCHIVE_LIMIT, FutureMajorAdmission, and zip slip or symlink refusal stay closed",
       "designed": true,
       "platforms": {
-        "linux": "gap",
+        "linux": "covered_distinct",
         "web": "gap",
         "android": "gap"
       },
@@ -10782,12 +10877,103 @@
       "source": "packages/studio_audit_event_separation_probe/test/license/s1c_audit_event_separation_test.dart"
     },
     {
+      "id": "EXISTING.commercial_distinct_audit_journal_exc_linux_test_l0605_exc_audit_journal_kind_unknown",
+      "domain": "existing_studio_audit_journal_probe",
+      "name": "commercial_distinct_audit_journal_exc_linux_test.dart: L0605 EXC.AUDIT_JOURNAL_KIND_UNKNOWN",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_audit_journal_probe/test/commercial_distinct_audit_journal_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_audit_journal_exc_linux_test_l0605_exc_audit_journal_payload_forbidden",
+      "domain": "existing_studio_audit_journal_probe",
+      "name": "commercial_distinct_audit_journal_exc_linux_test.dart: L0605 EXC.AUDIT_JOURNAL_PAYLOAD_FORBIDDEN",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_audit_journal_probe/test/commercial_distinct_audit_journal_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_audit_journal_exc_linux_test_l0605_exc_audit_journal_executable_forbidden",
+      "domain": "existing_studio_audit_journal_probe",
+      "name": "commercial_distinct_audit_journal_exc_linux_test.dart: L0605 EXC.AUDIT_JOURNAL_EXECUTABLE_FORBIDDEN",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_audit_journal_probe/test/commercial_distinct_audit_journal_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_audit_journal_exc_linux_test_l0605_exc_audit_journal_replay_forbidden",
+      "domain": "existing_studio_audit_journal_probe",
+      "name": "commercial_distinct_audit_journal_exc_linux_test.dart: L0605 EXC.AUDIT_JOURNAL_REPLAY_FORBIDDEN",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_audit_journal_probe/test/commercial_distinct_audit_journal_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_audit_journal_exc_linux_test_l0605_exc_old_undo_not_executable",
+      "domain": "existing_studio_audit_journal_probe",
+      "name": "commercial_distinct_audit_journal_exc_linux_test.dart: L0605 EXC.OLD_UNDO_NOT_EXECUTABLE",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_audit_journal_probe/test/commercial_distinct_audit_journal_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_audit_journal_exc_linux_test_l0605_exc_undo_stack_starts_empty",
+      "domain": "existing_studio_audit_journal_probe",
+      "name": "commercial_distinct_audit_journal_exc_linux_test.dart: L0605 EXC.UNDO_STACK_STARTS_EMPTY",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_audit_journal_probe/test/commercial_distinct_audit_journal_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_audit_journal_exc_linux_test_l0605_auditjournaladmission_happy_export",
+      "domain": "existing_studio_audit_journal_probe",
+      "name": "commercial_distinct_audit_journal_exc_linux_test.dart: L0605 AuditJournalAdmission happy export",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_audit_journal_probe/test/commercial_distinct_audit_journal_exc_linux_test.dart"
+    },
+    {
       "id": "EXISTING.i014_audit_journal_test_an_audit_journal_is_metadata_only_must_not_be_replayed_on_import_and_a_new_undo_stack_starts_empty",
       "domain": "existing_studio_audit_journal_probe",
       "name": "i014_audit_journal_test.dart: an audit journal is metadata only, must not be replayed on import, and a new undo stack starts empty",
       "designed": true,
       "platforms": {
-        "linux": "gap",
+        "linux": "covered_distinct",
         "web": "gap",
         "android": "gap"
       },
@@ -10800,7 +10986,7 @@
       "name": "i014_audit_journal_test.dart: ADR 0099 default journal exclusion, ArchiveLimitConsentAdmission, FutureMajorAdmission, and a RestoreService stay closed",
       "designed": true,
       "platforms": {
-        "linux": "gap",
+        "linux": "covered_distinct",
         "web": "gap",
         "android": "gap"
       },
@@ -11315,12 +11501,64 @@
       "source": "packages/studio_chain_implication_probe/test/license/s1b_chain_implication_test.dart"
     },
     {
+      "id": "EXISTING.commercial_distinct_checkpoint_identity_exc_linux_test_l0605_exc_checkpoint_is_not_wal",
+      "domain": "existing_studio_checkpoint_identity_probe",
+      "name": "commercial_distinct_checkpoint_identity_exc_linux_test.dart: L0605 EXC.CHECKPOINT_IS_NOT_WAL",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_checkpoint_identity_probe/test/commercial_distinct_checkpoint_identity_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_checkpoint_identity_exc_linux_test_l0605_exc_checkpoint_media_recopy_forbidden",
+      "domain": "existing_studio_checkpoint_identity_probe",
+      "name": "commercial_distinct_checkpoint_identity_exc_linux_test.dart: L0605 EXC.CHECKPOINT_MEDIA_RECOPY_FORBIDDEN",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_checkpoint_identity_probe/test/commercial_distinct_checkpoint_identity_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_checkpoint_identity_exc_linux_test_l0605_exc_checkpoint_lag_not_unsaved",
+      "domain": "existing_studio_checkpoint_identity_probe",
+      "name": "commercial_distinct_checkpoint_identity_exc_linux_test.dart: L0605 EXC.CHECKPOINT_LAG_NOT_UNSAVED",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_checkpoint_identity_probe/test/commercial_distinct_checkpoint_identity_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_checkpoint_identity_exc_linux_test_l0605_checkpointidentityadmission_happy",
+      "domain": "existing_studio_checkpoint_identity_probe",
+      "name": "commercial_distinct_checkpoint_identity_exc_linux_test.dart: L0605 CheckpointIdentityAdmission happy",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_checkpoint_identity_probe/test/commercial_distinct_checkpoint_identity_exc_linux_test.dart"
+    },
+    {
       "id": "EXISTING.i012_checkpoint_identity_test_a_product_recovery_checkpoint_is_admitted_is_not_a_sqlite_wal_checkpoint_and_must_not_recopy_media",
       "domain": "existing_studio_checkpoint_identity_probe",
       "name": "i012_checkpoint_identity_test.dart: a product recovery checkpoint is admitted, is not a SQLite WAL checkpoint, and must not recopy media",
       "designed": true,
       "platforms": {
-        "linux": "gap",
+        "linux": "covered_distinct",
         "web": "gap",
         "android": "gap"
       },
@@ -11333,7 +11571,7 @@
       "name": "i012_checkpoint_identity_test.dart: a lagging checkpointRevision does not mean edits are unsaved",
       "designed": true,
       "platforms": {
-        "linux": "gap",
+        "linux": "covered_distinct",
         "web": "gap",
         "android": "gap"
       },
@@ -11346,7 +11584,7 @@
       "name": "i012_checkpoint_identity_test.dart: ADR 0003, Increment 3.07 close-checkpoint, Increment 3.10 explicit-save, ADR 0097, and a WAL-checkpoint runtime stay closed",
       "designed": true,
       "platforms": {
-        "linux": "gap",
+        "linux": "covered_distinct",
         "web": "gap",
         "android": "gap"
       },
@@ -19336,12 +19574,77 @@
       "source": "packages/studio_contracts/test/scope_test.dart"
     },
     {
+      "id": "EXISTING.commercial_distinct_cross_app_recheck_exc_linux_test_l0605_exc_cross_app_recheck_kind_unknown",
+      "domain": "existing_studio_cross_app_recheck_probe",
+      "name": "commercial_distinct_cross_app_recheck_exc_linux_test.dart: L0605 EXC.CROSS_APP_RECHECK_KIND_UNKNOWN",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_cross_app_recheck_probe/test/commercial_distinct_cross_app_recheck_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_cross_app_recheck_exc_linux_test_l0605_exc_cross_app_operation_recheck_required",
+      "domain": "existing_studio_cross_app_recheck_probe",
+      "name": "commercial_distinct_cross_app_recheck_exc_linux_test.dart: L0605 EXC.CROSS_APP_OPERATION_RECHECK_REQUIRED",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_cross_app_recheck_probe/test/commercial_distinct_cross_app_recheck_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_cross_app_recheck_exc_linux_test_l0605_exc_cross_app_region_recheck_required",
+      "domain": "existing_studio_cross_app_recheck_probe",
+      "name": "commercial_distinct_cross_app_recheck_exc_linux_test.dart: L0605 EXC.CROSS_APP_REGION_RECHECK_REQUIRED",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_cross_app_recheck_probe/test/commercial_distinct_cross_app_recheck_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_cross_app_recheck_exc_linux_test_l0605_exc_cross_app_subject_recheck_required",
+      "domain": "existing_studio_cross_app_recheck_probe",
+      "name": "commercial_distinct_cross_app_recheck_exc_linux_test.dart: L0605 EXC.CROSS_APP_SUBJECT_RECHECK_REQUIRED",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_cross_app_recheck_probe/test/commercial_distinct_cross_app_recheck_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_cross_app_recheck_exc_linux_test_l0605_crossapprecheckadmission_happy",
+      "domain": "existing_studio_cross_app_recheck_probe",
+      "name": "commercial_distinct_cross_app_recheck_exc_linux_test.dart: L0605 CrossAppRecheckAdmission happy",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_cross_app_recheck_probe/test/commercial_distinct_cross_app_recheck_exc_linux_test.dart"
+    },
+    {
       "id": "EXISTING.s1a_cross_app_recheck_test_crossing_apps_must_recheck_target_subject_region_and_operation",
       "domain": "existing_studio_cross_app_recheck_probe",
       "name": "s1a_cross_app_recheck_test.dart: crossing apps must recheck target subject, region, and operation",
       "designed": true,
       "platforms": {
-        "linux": "gap",
+        "linux": "covered_distinct",
         "web": "gap",
         "android": "gap"
       },
@@ -19354,7 +19657,7 @@
       "name": "s1a_cross_app_recheck_test.dart: I-001 isolation, SharedLibraryAdmission, LicenseProvenanceAdmission, MODELS_REFERENCED_NOT_DOWNLOADED, and paid APIs stay closed",
       "designed": true,
       "platforms": {
-        "linux": "gap",
+        "linux": "covered_distinct",
         "web": "gap",
         "android": "gap"
       },
@@ -19479,12 +19782,77 @@
       "source": "packages/studio_delivery_fps/test/compatibility/fps/v002_delivery_fps_test.dart"
     },
     {
+      "id": "EXISTING.commercial_distinct_distribution_compatibility_exc_linux_test_l0605_exc_distribution_compatibility_kind_unknown",
+      "domain": "existing_studio_distribution_compatibility_probe",
+      "name": "commercial_distinct_distribution_compatibility_exc_linux_test.dart: L0605 EXC.DISTRIBUTION_COMPATIBILITY_KIND_UNKNOWN",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_distribution_compatibility_probe/test/commercial_distinct_distribution_compatibility_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_distribution_compatibility_exc_linux_test_l0605_exc_store_terms_compatibility_unverified",
+      "domain": "existing_studio_distribution_compatibility_probe",
+      "name": "commercial_distinct_distribution_compatibility_exc_linux_test.dart: L0605 EXC.STORE_TERMS_COMPATIBILITY_UNVERIFIED",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_distribution_compatibility_probe/test/commercial_distinct_distribution_compatibility_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_distribution_compatibility_exc_linux_test_l0605_exc_weight_redistribution_compatibility_unverified",
+      "domain": "existing_studio_distribution_compatibility_probe",
+      "name": "commercial_distinct_distribution_compatibility_exc_linux_test.dart: L0605 EXC.WEIGHT_REDISTRIBUTION_COMPATIBILITY_UNVERIFIED",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_distribution_compatibility_probe/test/commercial_distinct_distribution_compatibility_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_distribution_compatibility_exc_linux_test_l0605_exc_link_source_obligation_unverified",
+      "domain": "existing_studio_distribution_compatibility_probe",
+      "name": "commercial_distinct_distribution_compatibility_exc_linux_test.dart: L0605 EXC.LINK_SOURCE_OBLIGATION_UNVERIFIED",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_distribution_compatibility_probe/test/commercial_distinct_distribution_compatibility_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_distribution_compatibility_exc_linux_test_l0605_distributioncompatibilityadmission_happy",
+      "domain": "existing_studio_distribution_compatibility_probe",
+      "name": "commercial_distinct_distribution_compatibility_exc_linux_test.dart: L0605 DistributionCompatibilityAdmission happy",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_distribution_compatibility_probe/test/commercial_distinct_distribution_compatibility_exc_linux_test.dart"
+    },
+    {
       "id": "EXISTING.s1a_distribution_compatibility_test_d_or_r_is_admitted_only_when_store_terms_link_source_obligations_and_weight_redistribution_were_declared_checked",
       "domain": "existing_studio_distribution_compatibility_probe",
       "name": "s1a_distribution_compatibility_test.dart: D or R is admitted only when store terms, link/source obligations, and weight redistribution were declared checked",
       "designed": true,
       "platforms": {
-        "linux": "gap",
+        "linux": "covered_distinct",
         "web": "gap",
         "android": "gap"
       },
@@ -19497,7 +19865,7 @@
       "name": "s1a_distribution_compatibility_test.dart: A_DOES_NOT_IMPLY_SELF_HOSTING, PublisherResponsibilityAdmission, I-033 grant, store-terms runtime, and paid APIs stay closed",
       "designed": true,
       "platforms": {
-        "linux": "gap",
+        "linux": "covered_distinct",
         "web": "gap",
         "android": "gap"
       },
@@ -43880,12 +44248,103 @@
       "source": "packages/studio_fallback_probe/test/compatibility/fallback/v002_fallback_planner_test.dart"
     },
     {
+      "id": "EXISTING.commercial_distinct_fixed_revision_archive_exc_linux_test_l0605_exc_fixed_revision_archive_kind_unknown",
+      "domain": "existing_studio_fixed_revision_archive_probe",
+      "name": "commercial_distinct_fixed_revision_archive_exc_linux_test.dart: L0605 EXC.FIXED_REVISION_ARCHIVE_KIND_UNKNOWN",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_fixed_revision_archive_probe/test/commercial_distinct_fixed_revision_archive_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_fixed_revision_archive_exc_linux_test_l0605_exc_pending_job_disclosure_required",
+      "domain": "existing_studio_fixed_revision_archive_probe",
+      "name": "commercial_distinct_fixed_revision_archive_exc_linux_test.dart: L0605 EXC.PENDING_JOB_DISCLOSURE_REQUIRED",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_fixed_revision_archive_probe/test/commercial_distinct_fixed_revision_archive_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_fixed_revision_archive_exc_linux_test_l0605_exc_future_output_not_included",
+      "domain": "existing_studio_fixed_revision_archive_probe",
+      "name": "commercial_distinct_fixed_revision_archive_exc_linux_test.dart: L0605 EXC.FUTURE_OUTPUT_NOT_INCLUDED",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_fixed_revision_archive_probe/test/commercial_distinct_fixed_revision_archive_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_fixed_revision_archive_exc_linux_test_l0605_exc_published_package_immutable",
+      "domain": "existing_studio_fixed_revision_archive_probe",
+      "name": "commercial_distinct_fixed_revision_archive_exc_linux_test.dart: L0605 EXC.PUBLISHED_PACKAGE_IMMUTABLE",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_fixed_revision_archive_probe/test/commercial_distinct_fixed_revision_archive_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_fixed_revision_archive_exc_linux_test_l0605_exc_archive_paid_job_cancel_forbidden",
+      "domain": "existing_studio_fixed_revision_archive_probe",
+      "name": "commercial_distinct_fixed_revision_archive_exc_linux_test.dart: L0605 EXC.ARCHIVE_PAID_JOB_CANCEL_FORBIDDEN",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_fixed_revision_archive_probe/test/commercial_distinct_fixed_revision_archive_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_fixed_revision_archive_exc_linux_test_l0605_exc_archive_edit_new_revision_only",
+      "domain": "existing_studio_fixed_revision_archive_probe",
+      "name": "commercial_distinct_fixed_revision_archive_exc_linux_test.dart: L0605 EXC.ARCHIVE_EDIT_NEW_REVISION_ONLY",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_fixed_revision_archive_probe/test/commercial_distinct_fixed_revision_archive_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_fixed_revision_archive_exc_linux_test_l0605_fixedrevisionarchiveadmission_happy",
+      "domain": "existing_studio_fixed_revision_archive_probe",
+      "name": "commercial_distinct_fixed_revision_archive_exc_linux_test.dart: L0605 FixedRevisionArchiveAdmission happy",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_fixed_revision_archive_probe/test/commercial_distinct_fixed_revision_archive_exc_linux_test.dart"
+    },
+    {
       "id": "EXISTING.i013_fixed_revision_archive_test_a_fixed_revision_portable_archive_excludes_future_outputs_stays_immutable_after_publish_must_not_cancel_a_paid_job_and_disclose",
       "domain": "existing_studio_fixed_revision_archive_probe",
       "name": "i013_fixed_revision_archive_test.dart: a fixed-revision portable archive excludes future outputs, stays immutable after publish, must not cancel a paid job, and discloses pending jobs",
       "designed": true,
       "platforms": {
-        "linux": "gap",
+        "linux": "covered_distinct",
         "web": "gap",
         "android": "gap"
       },
@@ -43898,7 +44357,7 @@
       "name": "i013_fixed_revision_archive_test.dart: I-013 job archival, Increment 3.06 ArtifactKindAdmission, Increment 3.04 JobCancelAdmission, and paid APIs stay closed",
       "designed": true,
       "platforms": {
-        "linux": "gap",
+        "linux": "covered_distinct",
         "web": "gap",
         "android": "gap"
       },
@@ -43906,12 +44365,90 @@
       "source": "packages/studio_fixed_revision_archive_probe/test/storage/archive/i013_fixed_revision_archive_test.dart"
     },
     {
+      "id": "EXISTING.commercial_distinct_future_major_exc_linux_test_l0605_exc_future_major_required",
+      "domain": "existing_studio_future_major_probe",
+      "name": "commercial_distinct_future_major_exc_linux_test.dart: L0605 EXC.FUTURE_MAJOR_REQUIRED",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_future_major_probe/test/commercial_distinct_future_major_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_future_major_exc_linux_test_l0605_exc_future_major_read_only",
+      "domain": "existing_studio_future_major_probe",
+      "name": "commercial_distinct_future_major_exc_linux_test.dart: L0605 EXC.FUTURE_MAJOR_READ_ONLY",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_future_major_probe/test/commercial_distinct_future_major_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_future_major_exc_linux_test_l0605_exc_future_major_must_not_execute",
+      "domain": "existing_studio_future_major_probe",
+      "name": "commercial_distinct_future_major_exc_linux_test.dart: L0605 EXC.FUTURE_MAJOR_MUST_NOT_EXECUTE",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_future_major_probe/test/commercial_distinct_future_major_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_future_major_exc_linux_test_l0605_exc_future_major_original_required",
+      "domain": "existing_studio_future_major_probe",
+      "name": "commercial_distinct_future_major_exc_linux_test.dart: L0605 EXC.FUTURE_MAJOR_ORIGINAL_REQUIRED",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_future_major_probe/test/commercial_distinct_future_major_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_future_major_exc_linux_test_l0605_exc_future_major_scan_bounded",
+      "domain": "existing_studio_future_major_probe",
+      "name": "commercial_distinct_future_major_exc_linux_test.dart: L0605 EXC.FUTURE_MAJOR_SCAN_BOUNDED",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_future_major_probe/test/commercial_distinct_future_major_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_future_major_exc_linux_test_l0605_futuremajoradmission_happy",
+      "domain": "existing_studio_future_major_probe",
+      "name": "commercial_distinct_future_major_exc_linux_test.dart: L0605 FutureMajorAdmission happy",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_future_major_probe/test/commercial_distinct_future_major_exc_linux_test.dart"
+    },
+    {
       "id": "EXISTING.i014_future_major_test_a_future_major_schema_is_admitted_as_read_only_outer_metadata_keeps_the_original_package_and_must_not_execute_the_unknown_core",
       "domain": "existing_studio_future_major_probe",
       "name": "i014_future_major_test.dart: a future major schema is admitted as read-only outer metadata, keeps the original package, and must not execute the unknown core",
       "designed": true,
       "platforms": {
-        "linux": "gap",
+        "linux": "covered_distinct",
         "web": "gap",
         "android": "gap"
       },
@@ -43924,7 +44461,7 @@
       "name": "i014_future_major_test.dart: unsupported-feature read-only, Increment 3.15 identity-collision, Increment 2.51, an I-014 RestoreService, and a schema migrator stay closed",
       "designed": true,
       "platforms": {
-        "linux": "gap",
+        "linux": "covered_distinct",
         "web": "gap",
         "android": "gap"
       },
@@ -44829,12 +45366,77 @@
       "source": "packages/studio_harness/test/session/branches/i027_session_sidebar_test.dart"
     },
     {
+      "id": "EXISTING.commercial_distinct_history_availability_exc_linux_test_l0605_exc_history_availability_kind_unknown",
+      "domain": "existing_studio_history_availability_probe",
+      "name": "commercial_distinct_history_availability_exc_linux_test.dart: L0605 EXC.HISTORY_AVAILABILITY_KIND_UNKNOWN",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_history_availability_probe/test/commercial_distinct_history_availability_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_history_availability_exc_linux_test_l0605_exc_old_ref_not_current",
+      "domain": "existing_studio_history_availability_probe",
+      "name": "commercial_distinct_history_availability_exc_linux_test.dart: L0605 EXC.OLD_REF_NOT_CURRENT",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_history_availability_probe/test/commercial_distinct_history_availability_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_history_availability_exc_linux_test_l0605_exc_old_ref_not_unavailable",
+      "domain": "existing_studio_history_availability_probe",
+      "name": "commercial_distinct_history_availability_exc_linux_test.dart: L0605 EXC.OLD_REF_NOT_UNAVAILABLE",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_history_availability_probe/test/commercial_distinct_history_availability_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_history_availability_exc_linux_test_l0605_exc_historical_snapshot_not_included",
+      "domain": "existing_studio_history_availability_probe",
+      "name": "commercial_distinct_history_availability_exc_linux_test.dart: L0605 EXC.HISTORICAL_SNAPSHOT_NOT_INCLUDED",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_history_availability_probe/test/commercial_distinct_history_availability_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_history_availability_exc_linux_test_l0605_historyavailabilityadmission_happy",
+      "domain": "existing_studio_history_availability_probe",
+      "name": "commercial_distinct_history_availability_exc_linux_test.dart: L0605 HistoryAvailabilityAdmission happy",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_history_availability_probe/test/commercial_distinct_history_availability_exc_linux_test.dart"
+    },
+    {
       "id": "EXISTING.i013_history_availability_test_when_history_is_omitted_only_the_current_snapshot_is_kept_and_old_refs_stay_unavailable_not_retargeted_at_current_content",
       "domain": "existing_studio_history_availability_probe",
       "name": "i013_history_availability_test.dart: when history is omitted, only the current snapshot is kept and old refs stay unavailable, not retargeted at current content",
       "designed": true,
       "platforms": {
-        "linux": "gap",
+        "linux": "covered_distinct",
         "web": "gap",
         "android": "gap"
       },
@@ -44847,7 +45449,7 @@
       "name": "i013_history_availability_test.dart: ADR 0018 ImportMap, historical-revision binding, fork-new-projectId, and Increment 3.25 stay closed",
       "designed": true,
       "platforms": {
-        "linux": "gap",
+        "linux": "covered_distinct",
         "web": "gap",
         "android": "gap"
       },
@@ -52733,12 +53335,90 @@
       "source": "packages/studio_license_facts_epoch_probe/test/license/s1c_license_facts_epoch_test.dart"
     },
     {
+      "id": "EXISTING.commercial_distinct_license_provenance_exc_linux_test_l0605_exc_license_provenance_kind_unknown",
+      "domain": "existing_studio_license_provenance_probe",
+      "name": "commercial_distinct_license_provenance_exc_linux_test.dart: L0605 EXC.LICENSE_PROVENANCE_KIND_UNKNOWN",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_license_provenance_probe/test/commercial_distinct_license_provenance_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_license_provenance_exc_linux_test_l0605_exc_upstream_conditions_washed",
+      "domain": "existing_studio_license_provenance_probe",
+      "name": "commercial_distinct_license_provenance_exc_linux_test.dart: L0605 EXC.UPSTREAM_CONDITIONS_WASHED",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_license_provenance_probe/test/commercial_distinct_license_provenance_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_license_provenance_exc_linux_test_l0605_exc_model_name_not_hash",
+      "domain": "existing_studio_license_provenance_probe",
+      "name": "commercial_distinct_license_provenance_exc_linux_test.dart: L0605 EXC.MODEL_NAME_NOT_HASH",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_license_provenance_probe/test/commercial_distinct_license_provenance_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_license_provenance_exc_linux_test_l0605_exc_role_not_trusted_config",
+      "domain": "existing_studio_license_provenance_probe",
+      "name": "commercial_distinct_license_provenance_exc_linux_test.dart: L0605 EXC.ROLE_NOT_TRUSTED_CONFIG",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_license_provenance_probe/test/commercial_distinct_license_provenance_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_license_provenance_exc_linux_test_l0605_exc_personal_exemption_self_selected",
+      "domain": "existing_studio_license_provenance_probe",
+      "name": "commercial_distinct_license_provenance_exc_linux_test.dart: L0605 EXC.PERSONAL_EXEMPTION_SELF_SELECTED",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_license_provenance_probe/test/commercial_distinct_license_provenance_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_license_provenance_exc_linux_test_l0605_licenseprovenanceadmission_happy",
+      "domain": "existing_studio_license_provenance_probe",
+      "name": "commercial_distinct_license_provenance_exc_linux_test.dart: L0605 LicenseProvenanceAdmission happy",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_license_provenance_probe/test/commercial_distinct_license_provenance_exc_linux_test.dart"
+    },
+    {
       "id": "EXISTING.s1a_license_provenance_test_quantize_lora_merge_or_rename_must_not_wash_upstream_conditions_a_model_name_is_not_a_hash_a_request_must_not_self_select_a_personal",
       "domain": "existing_studio_license_provenance_probe",
       "name": "s1a_license_provenance_test.dart: quantize, LoRA, merge, or rename must not wash upstream conditions; a model name is not a hash; a request must not self-select a personal exemption",
       "designed": true,
       "platforms": {
-        "linux": "gap",
+        "linux": "covered_distinct",
         "web": "gap",
         "android": "gap"
       },
@@ -52751,7 +53431,7 @@
       "name": "s1a_license_provenance_test.dart: I-033, I-058, FONT_REDISTRIBUTION_FACT, MODELS_REFERENCED_NOT_DOWNLOADED, and license-execution stay closed",
       "designed": true,
       "platforms": {
-        "linux": "gap",
+        "linux": "covered_distinct",
         "web": "gap",
         "android": "gap"
       },
@@ -67883,7 +68563,7 @@
       "name": "s10_offline_capability_test.dart: a preset script must not be disguised as a real LLM, offline cloud video generation must be disclosed as unsupported, and a text model must not be pretended to generate video",
       "designed": true,
       "platforms": {
-        "linux": "gap",
+        "linux": "covered_distinct",
         "web": "gap",
         "android": "gap"
       },
@@ -67896,12 +68576,90 @@
       "name": "s10_offline_capability_test.dart: a real LLM, video-generation runtime, ModelContextAdmission, StreamAssembler, and GeneratedOutputAdmission stay closed",
       "designed": true,
       "platforms": {
-        "linux": "gap",
+        "linux": "covered_distinct",
         "web": "gap",
         "android": "gap"
       },
       "notes": "Non-mega named test (v3)",
       "source": "packages/studio_offline_capability_probe/test/agent/s10_offline_capability_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_offline_capability_exc_linux_test_l0605_exc_offline_capability_kind_unknown",
+      "domain": "existing_studio_offline_capability_probe",
+      "name": "commercial_distinct_offline_capability_exc_linux_test.dart: L0605 EXC.OFFLINE_CAPABILITY_KIND_UNKNOWN",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_offline_capability_probe/test/commercial_distinct_offline_capability_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_offline_capability_exc_linux_test_l0605_exc_preset_script_not_llm",
+      "domain": "existing_studio_offline_capability_probe",
+      "name": "commercial_distinct_offline_capability_exc_linux_test.dart: L0605 EXC.PRESET_SCRIPT_NOT_LLM",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_offline_capability_probe/test/commercial_distinct_offline_capability_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_offline_capability_exc_linux_test_l0605_exc_model_missing_blocks_manual_edit",
+      "domain": "existing_studio_offline_capability_probe",
+      "name": "commercial_distinct_offline_capability_exc_linux_test.dart: L0605 EXC.MODEL_MISSING_BLOCKS_MANUAL_EDIT",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_offline_capability_probe/test/commercial_distinct_offline_capability_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_offline_capability_exc_linux_test_l0605_exc_offline_cloud_video_undisclosed",
+      "domain": "existing_studio_offline_capability_probe",
+      "name": "commercial_distinct_offline_capability_exc_linux_test.dart: L0605 EXC.OFFLINE_CLOUD_VIDEO_UNDISCLOSED",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_offline_capability_probe/test/commercial_distinct_offline_capability_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_offline_capability_exc_linux_test_l0605_exc_text_model_not_video",
+      "domain": "existing_studio_offline_capability_probe",
+      "name": "commercial_distinct_offline_capability_exc_linux_test.dart: L0605 EXC.TEXT_MODEL_NOT_VIDEO",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_offline_capability_probe/test/commercial_distinct_offline_capability_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_offline_capability_exc_linux_test_l0605_offlinecapabilityadmission_happy",
+      "domain": "existing_studio_offline_capability_probe",
+      "name": "commercial_distinct_offline_capability_exc_linux_test.dart: L0605 OfflineCapabilityAdmission happy",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_offline_capability_probe/test/commercial_distinct_offline_capability_exc_linux_test.dart"
     },
     {
       "id": "EXISTING.s1c_old_app_policy_test_an_old_app_without_the_policy_is_marked_unsupported_and_must_not_be_claimed_as_already_executed_by_the_current_app",
@@ -67956,12 +68714,90 @@
       "source": "packages/studio_operation_fact_decision_probe/test/license/s1a_operation_fact_decision_test.dart"
     },
     {
+      "id": "EXISTING.commercial_distinct_operation_implication_exc_linux_test_l0605_exc_operation_implication_kind_unknown",
+      "domain": "existing_studio_operation_implication_probe",
+      "name": "commercial_distinct_operation_implication_exc_linux_test.dart: L0605 EXC.OPERATION_IMPLICATION_KIND_UNKNOWN",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_operation_implication_probe/test/commercial_distinct_operation_implication_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_operation_implication_exc_linux_test_l0605_exc_c_does_not_imply_h",
+      "domain": "existing_studio_operation_implication_probe",
+      "name": "commercial_distinct_operation_implication_exc_linux_test.dart: L0605 EXC.C_DOES_NOT_IMPLY_H",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_operation_implication_probe/test/commercial_distinct_operation_implication_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_operation_implication_exc_linux_test_l0605_exc_c_does_not_imply_d",
+      "domain": "existing_studio_operation_implication_probe",
+      "name": "commercial_distinct_operation_implication_exc_linux_test.dart: L0605 EXC.C_DOES_NOT_IMPLY_D",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_operation_implication_probe/test/commercial_distinct_operation_implication_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_operation_implication_exc_linux_test_l0605_exc_a_does_not_imply_self_hosting",
+      "domain": "existing_studio_operation_implication_probe",
+      "name": "commercial_distinct_operation_implication_exc_linux_test.dart: L0605 EXC.A_DOES_NOT_IMPLY_SELF_HOSTING",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_operation_implication_probe/test/commercial_distinct_operation_implication_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_operation_implication_exc_linux_test_l0605_exc_o_does_not_reverse_authorize_weight_run",
+      "domain": "existing_studio_operation_implication_probe",
+      "name": "commercial_distinct_operation_implication_exc_linux_test.dart: L0605 EXC.O_DOES_NOT_REVERSE_AUTHORIZE_WEIGHT_RUN",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_operation_implication_probe/test/commercial_distinct_operation_implication_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_operation_implication_exc_linux_test_l0605_operationimplicationadmission_happy",
+      "domain": "existing_studio_operation_implication_probe",
+      "name": "commercial_distinct_operation_implication_exc_linux_test.dart: L0605 OperationImplicationAdmission happy",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_operation_implication_probe/test/commercial_distinct_operation_implication_exc_linux_test.dart"
+    },
+    {
       "id": "EXISTING.s1a_operation_implication_test_admitting_c_a_or_o_does_not_imply_h_d_self_hosting_or_a_reverse_weight_run_grant",
       "domain": "existing_studio_operation_implication_probe",
       "name": "s1a_operation_implication_test.dart: admitting C, A, or O does not imply H, D, self-hosting, or a reverse weight-run grant",
       "designed": true,
       "platforms": {
-        "linux": "gap",
+        "linux": "covered_distinct",
         "web": "gap",
         "android": "gap"
       },
@@ -67974,7 +68810,7 @@
       "name": "s1a_operation_implication_test.dart: FONT_REDISTRIBUTION_FACT, LicenseExecutionAdmission, CrossAppRecheckAdmission, and paid APIs stay closed",
       "designed": true,
       "platforms": {
-        "linux": "gap",
+        "linux": "covered_distinct",
         "web": "gap",
         "android": "gap"
       },
@@ -68294,12 +69130,64 @@
       "source": "packages/studio_package_auto_update_probe/test/storage/save/i012_package_auto_update_test.dart"
     },
     {
+      "id": "EXISTING.commercial_distinct_package_projection_exc_linux_test_l0605_exc_package_projection_kind_unknown",
+      "domain": "existing_studio_package_projection_probe",
+      "name": "commercial_distinct_package_projection_exc_linux_test.dart: L0605 EXC.PACKAGE_PROJECTION_KIND_UNKNOWN",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_package_projection_probe/test/commercial_distinct_package_projection_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_package_projection_exc_linux_test_l0605_exc_package_projection_mismatch",
+      "domain": "existing_studio_package_projection_probe",
+      "name": "commercial_distinct_package_projection_exc_linux_test.dart: L0605 EXC.PACKAGE_PROJECTION_MISMATCH",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_package_projection_probe/test/commercial_distinct_package_projection_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_package_projection_exc_linux_test_l0605_exc_snapshot_body_overwrite_forbidden",
+      "domain": "existing_studio_package_projection_probe",
+      "name": "commercial_distinct_package_projection_exc_linux_test.dart: L0605 EXC.SNAPSHOT_BODY_OVERWRITE_FORBIDDEN",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_package_projection_probe/test/commercial_distinct_package_projection_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_package_projection_exc_linux_test_l0605_packageprojectionadmission_happy",
+      "domain": "existing_studio_package_projection_probe",
+      "name": "commercial_distinct_package_projection_exc_linux_test.dart: L0605 PackageProjectionAdmission happy",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_package_projection_probe/test/commercial_distinct_package_projection_exc_linux_test.dart"
+    },
+    {
       "id": "EXISTING.i013_package_projection_test_a_matching_projection_is_not_a_second_source_of_truth_and_must_not_overwrite_the_snapshot_body",
       "domain": "existing_studio_package_projection_probe",
       "name": "i013_package_projection_test.dart: a matching projection is not a second source of truth and must not overwrite the snapshot body",
       "designed": true,
       "platforms": {
-        "linux": "gap",
+        "linux": "covered_distinct",
         "web": "gap",
         "android": "gap"
       },
@@ -68312,7 +69200,7 @@
       "name": "i013_package_projection_test.dart: Increment 2.50 packMode, ArtifactKindAdmission, MANIFEST_SNAPSHOT_MISMATCH, and job archival stay closed",
       "designed": true,
       "platforms": {
-        "linux": "gap",
+        "linux": "covered_distinct",
         "web": "gap",
         "android": "gap"
       },
@@ -68320,12 +69208,90 @@
       "source": "packages/studio_package_projection_probe/test/storage/archive/i013_package_projection_test.dart"
     },
     {
+      "id": "EXISTING.commercial_distinct_package_staging_exc_linux_test_l0605_exc_package_staging_kind_unknown",
+      "domain": "existing_studio_package_staging_probe",
+      "name": "commercial_distinct_package_staging_exc_linux_test.dart: L0605 EXC.PACKAGE_STAGING_KIND_UNKNOWN",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_package_staging_probe/test/commercial_distinct_package_staging_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_package_staging_exc_linux_test_l0605_exc_clean_staging_required",
+      "domain": "existing_studio_package_staging_probe",
+      "name": "commercial_distinct_package_staging_exc_linux_test.dart: L0605 EXC.CLEAN_STAGING_REQUIRED",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_package_staging_probe/test/commercial_distinct_package_staging_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_package_staging_exc_linux_test_l0605_exc_stale_session_directory_forbidden",
+      "domain": "existing_studio_package_staging_probe",
+      "name": "commercial_distinct_package_staging_exc_linux_test.dart: L0605 EXC.STALE_SESSION_DIRECTORY_FORBIDDEN",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_package_staging_probe/test/commercial_distinct_package_staging_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_package_staging_exc_linux_test_l0605_exc_casual_cache_pack_forbidden",
+      "domain": "existing_studio_package_staging_probe",
+      "name": "commercial_distinct_package_staging_exc_linux_test.dart: L0605 EXC.CASUAL_CACHE_PACK_FORBIDDEN",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_package_staging_probe/test/commercial_distinct_package_staging_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_package_staging_exc_linux_test_l0605_exc_analysis_evidence_consent_required",
+      "domain": "existing_studio_package_staging_probe",
+      "name": "commercial_distinct_package_staging_exc_linux_test.dart: L0605 EXC.ANALYSIS_EVIDENCE_CONSENT_REQUIRED",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_package_staging_probe/test/commercial_distinct_package_staging_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_package_staging_exc_linux_test_l0605_packagestagingadmission_happy",
+      "domain": "existing_studio_package_staging_probe",
+      "name": "commercial_distinct_package_staging_exc_linux_test.dart: L0605 PackageStagingAdmission happy",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_package_staging_probe/test/commercial_distinct_package_staging_exc_linux_test.dart"
+    },
+    {
       "id": "EXISTING.i013_package_staging_test_a_package_must_be_built_from_clean_staging_must_not_reuse_a_session_directory_or_pack_a_generic_cache_and_analysis_evidence_needs_cons",
       "domain": "existing_studio_package_staging_probe",
       "name": "i013_package_staging_test.dart: a package must be built from clean staging, must not reuse a session directory or pack a generic cache, and analysis evidence needs consent",
       "designed": true,
       "platforms": {
-        "linux": "gap",
+        "linux": "covered_distinct",
         "web": "gap",
         "android": "gap"
       },
@@ -68338,7 +69304,7 @@
       "name": "i013_package_staging_test.dart: Increment 3.24 SessionExportAdmission, ADR 0099, AuditJournalAdmission, and job archival stay closed",
       "designed": true,
       "platforms": {
-        "linux": "gap",
+        "linux": "covered_distinct",
         "web": "gap",
         "android": "gap"
       },
@@ -68567,12 +69533,64 @@
       "source": "packages/studio_peer_io/test/tls_session_test.dart"
     },
     {
+      "id": "EXISTING.commercial_distinct_personal_exception_scope_exc_linux_test_l0605_exc_personal_exception_scope_kind_unknown",
+      "domain": "existing_studio_personal_exception_scope_probe",
+      "name": "commercial_distinct_personal_exception_scope_exc_linux_test.dart: L0605 EXC.PERSONAL_EXCEPTION_SCOPE_KIND_UNKNOWN",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_personal_exception_scope_probe/test/commercial_distinct_personal_exception_scope_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_personal_exception_scope_exc_linux_test_l0605_exc_personal_exception_does_not_derive_hosting",
+      "domain": "existing_studio_personal_exception_scope_probe",
+      "name": "commercial_distinct_personal_exception_scope_exc_linux_test.dart: L0605 EXC.PERSONAL_EXCEPTION_DOES_NOT_DERIVE_HOSTING",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_personal_exception_scope_probe/test/commercial_distinct_personal_exception_scope_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_personal_exception_scope_exc_linux_test_l0605_exc_personal_exception_does_not_derive_redistribution",
+      "domain": "existing_studio_personal_exception_scope_probe",
+      "name": "commercial_distinct_personal_exception_scope_exc_linux_test.dart: L0605 EXC.PERSONAL_EXCEPTION_DOES_NOT_DERIVE_REDISTRIBUTION",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_personal_exception_scope_probe/test/commercial_distinct_personal_exception_scope_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_personal_exception_scope_exc_linux_test_l0605_personalexceptionscopeadmission_happy",
+      "domain": "existing_studio_personal_exception_scope_probe",
+      "name": "commercial_distinct_personal_exception_scope_exc_linux_test.dart: L0605 PersonalExceptionScopeAdmission happy",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_personal_exception_scope_probe/test/commercial_distinct_personal_exception_scope_exc_linux_test.dart"
+    },
+    {
       "id": "EXISTING.s1b_personal_exception_scope_test_a_personal_creator_exception_does_not_derive_commercial_hosting_or_weight_redistribution",
       "domain": "existing_studio_personal_exception_scope_probe",
       "name": "s1b_personal_exception_scope_test.dart: a personal-creator exception does not derive commercial hosting or weight redistribution",
       "designed": true,
       "platforms": {
-        "linux": "gap",
+        "linux": "covered_distinct",
         "web": "gap",
         "android": "gap"
       },
@@ -68585,7 +69603,7 @@
       "name": "s1b_personal_exception_scope_test.dart: MODEL_NAME_NOT_HASH, C_DOES_NOT_IMPLY_H, CREATOR_AND_OPERATOR_RIGHTS_MUST_BE_SEPARATE, and paid APIs stay closed",
       "designed": true,
       "platforms": {
-        "linux": "gap",
+        "linux": "covered_distinct",
         "web": "gap",
         "android": "gap"
       },
@@ -69152,12 +70170,77 @@
       "source": "packages/studio_policy_migration_fill_probe/test/license/s1c_policy_migration_fill_test.dart"
     },
     {
+      "id": "EXISTING.commercial_distinct_policy_rebase_exc_linux_test_l0605_exc_policy_rebase_kind_unknown",
+      "domain": "existing_studio_policy_rebase_probe",
+      "name": "commercial_distinct_policy_rebase_exc_linux_test.dart: L0605 EXC.POLICY_REBASE_KIND_UNKNOWN",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_policy_rebase_probe/test/commercial_distinct_policy_rebase_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_policy_rebase_exc_linux_test_l0605_exc_policy_rebase_must_not_alter_original_hash",
+      "domain": "existing_studio_policy_rebase_probe",
+      "name": "commercial_distinct_policy_rebase_exc_linux_test.dart: L0605 EXC.POLICY_REBASE_MUST_NOT_ALTER_ORIGINAL_HASH",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_policy_rebase_probe/test/commercial_distinct_policy_rebase_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_policy_rebase_exc_linux_test_l0605_exc_policy_rebase_not_for_non_license_change",
+      "domain": "existing_studio_policy_rebase_probe",
+      "name": "commercial_distinct_policy_rebase_exc_linux_test.dart: L0605 EXC.POLICY_REBASE_NOT_FOR_NON_LICENSE_CHANGE",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_policy_rebase_probe/test/commercial_distinct_policy_rebase_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_policy_rebase_exc_linux_test_l0605_exc_policy_rebase_scope_changed",
+      "domain": "existing_studio_policy_rebase_probe",
+      "name": "commercial_distinct_policy_rebase_exc_linux_test.dart: L0605 EXC.POLICY_REBASE_SCOPE_CHANGED",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_policy_rebase_probe/test/commercial_distinct_policy_rebase_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_policy_rebase_exc_linux_test_l0605_policyrebaseadmission_happy",
+      "domain": "existing_studio_policy_rebase_probe",
+      "name": "commercial_distinct_policy_rebase_exc_linux_test.dart: L0605 PolicyRebaseAdmission happy",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_policy_rebase_probe/test/commercial_distinct_policy_rebase_exc_linux_test.dart"
+    },
+    {
       "id": "EXISTING.s1c_policy_rebase_test_a_policyrebasereceipt_is_admitted_only_for_a_same_scope_license_fact_or_policy_change_without_altering_the_original_hash",
       "domain": "existing_studio_policy_rebase_probe",
       "name": "s1c_policy_rebase_test.dart: a PolicyRebaseReceipt is admitted only for a same-scope license fact or policy change without altering the original hash",
       "designed": true,
       "platforms": {
-        "linux": "gap",
+        "linux": "covered_distinct",
         "web": "gap",
         "android": "gap"
       },
@@ -69170,7 +70253,7 @@
       "name": "s1c_policy_rebase_test.dart: FIXTURES_UNQUALIFIED, billing, paid APIs, and prior admissions stay closed",
       "designed": true,
       "platforms": {
-        "linux": "gap",
+        "linux": "covered_distinct",
         "web": "gap",
         "android": "gap"
       },
@@ -70985,12 +72068,90 @@
       "source": "packages/studio_resource_admission/test/compatibility/admission/v002_resource_admission_test.dart"
     },
     {
+      "id": "EXISTING.commercial_distinct_restriction_disclosure_exc_linux_test_l0605_exc_known_restriction_disclosure_kind_unknown",
+      "domain": "existing_studio_restriction_disclosure_probe",
+      "name": "commercial_distinct_restriction_disclosure_exc_linux_test.dart: L0605 EXC.KNOWN_RESTRICTION_DISCLOSURE_KIND_UNKNOWN",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_restriction_disclosure_probe/test/commercial_distinct_restriction_disclosure_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_restriction_disclosure_exc_linux_test_l0605_exc_noncommercial_restriction_must_be_disclosed",
+      "domain": "existing_studio_restriction_disclosure_probe",
+      "name": "commercial_distinct_restriction_disclosure_exc_linux_test.dart: L0605 EXC.NONCOMMERCIAL_RESTRICTION_MUST_BE_DISCLOSED",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_restriction_disclosure_probe/test/commercial_distinct_restriction_disclosure_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_restriction_disclosure_exc_linux_test_l0605_exc_territory_restriction_must_be_disclosed",
+      "domain": "existing_studio_restriction_disclosure_probe",
+      "name": "commercial_distinct_restriction_disclosure_exc_linux_test.dart: L0605 EXC.TERRITORY_RESTRICTION_MUST_BE_DISCLOSED",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_restriction_disclosure_probe/test/commercial_distinct_restriction_disclosure_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_restriction_disclosure_exc_linux_test_l0605_exc_revenue_restriction_must_be_disclosed",
+      "domain": "existing_studio_restriction_disclosure_probe",
+      "name": "commercial_distinct_restriction_disclosure_exc_linux_test.dart: L0605 EXC.REVENUE_RESTRICTION_MUST_BE_DISCLOSED",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_restriction_disclosure_probe/test/commercial_distinct_restriction_disclosure_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_restriction_disclosure_exc_linux_test_l0605_exc_competition_restriction_must_be_disclosed",
+      "domain": "existing_studio_restriction_disclosure_probe",
+      "name": "commercial_distinct_restriction_disclosure_exc_linux_test.dart: L0605 EXC.COMPETITION_RESTRICTION_MUST_BE_DISCLOSED",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_restriction_disclosure_probe/test/commercial_distinct_restriction_disclosure_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_restriction_disclosure_exc_linux_test_l0605_restrictiondisclosureadmission_happy",
+      "domain": "existing_studio_restriction_disclosure_probe",
+      "name": "commercial_distinct_restriction_disclosure_exc_linux_test.dart: L0605 RestrictionDisclosureAdmission happy",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_restriction_disclosure_probe/test/commercial_distinct_restriction_disclosure_exc_linux_test.dart"
+    },
+    {
       "id": "EXISTING.s1a_restriction_disclosure_test_known_non_commercial_territory_revenue_and_competition_restrictions_must_be_disclosed_as_is",
       "domain": "existing_studio_restriction_disclosure_probe",
       "name": "s1a_restriction_disclosure_test.dart: known non-commercial, territory, revenue, and competition restrictions must be disclosed as-is",
       "designed": true,
       "platforms": {
-        "linux": "gap",
+        "linux": "covered_distinct",
         "web": "gap",
         "android": "gap"
       },
@@ -71003,7 +72164,7 @@
       "name": "s1a_restriction_disclosure_test.dart: I-033 grant wording, Increment 3.78 assessModelPackLicense, SubjectClassificationAdmission, and paid APIs stay closed",
       "designed": true,
       "platforms": {
-        "linux": "gap",
+        "linux": "covered_distinct",
         "web": "gap",
         "android": "gap"
       },
@@ -71128,12 +72289,77 @@
       "source": "packages/studio_save_as_copy_probe/test/storage/save/i012_save_as_copy_test.dart"
     },
     {
+      "id": "EXISTING.commercial_distinct_save_as_named_version_exc_linux_test_l0605_exc_save_as_kind_unknown",
+      "domain": "existing_studio_save_as_named_version_probe",
+      "name": "commercial_distinct_save_as_named_version_exc_linux_test.dart: L0605 EXC.SAVE_AS_KIND_UNKNOWN",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_save_as_named_version_probe/test/commercial_distinct_save_as_named_version_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_save_as_named_version_exc_linux_test_l0605_exc_named_version_not_fork",
+      "domain": "existing_studio_save_as_named_version_probe",
+      "name": "commercial_distinct_save_as_named_version_exc_linux_test.dart: L0605 EXC.NAMED_VERSION_NOT_FORK",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_save_as_named_version_probe/test/commercial_distinct_save_as_named_version_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_save_as_named_version_exc_linux_test_l0605_exc_named_version_not_rollback",
+      "domain": "existing_studio_save_as_named_version_probe",
+      "name": "commercial_distinct_save_as_named_version_exc_linux_test.dart: L0605 EXC.NAMED_VERSION_NOT_ROLLBACK",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_save_as_named_version_probe/test/commercial_distinct_save_as_named_version_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_save_as_named_version_exc_linux_test_l0605_exc_silent_overwrite_forbidden",
+      "domain": "existing_studio_save_as_named_version_probe",
+      "name": "commercial_distinct_save_as_named_version_exc_linux_test.dart: L0605 EXC.SILENT_OVERWRITE_FORBIDDEN",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_save_as_named_version_probe/test/commercial_distinct_save_as_named_version_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_save_as_named_version_exc_linux_test_l0605_saveasnamedversionadmission_happy",
+      "domain": "existing_studio_save_as_named_version_probe",
+      "name": "commercial_distinct_save_as_named_version_exc_linux_test.dart: L0605 SaveAsNamedVersionAdmission happy",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_save_as_named_version_probe/test/commercial_distinct_save_as_named_version_exc_linux_test.dart"
+    },
+    {
       "id": "EXISTING.i012_save_as_named_version_test_save_as_must_not_silently_overwrite_an_existing_file_and_a_named_version_is_a_label_pin_not_a_fork_or_rollback",
       "domain": "existing_studio_save_as_named_version_probe",
       "name": "i012_save_as_named_version_test.dart: Save As must not silently overwrite an existing file, and a named version is a label pin not a fork or rollback",
       "designed": true,
       "platforms": {
-        "linux": "gap",
+        "linux": "covered_distinct",
         "web": "gap",
         "android": "gap"
       },
@@ -71146,7 +72372,7 @@
       "name": "i012_save_as_named_version_test.dart: CHECKPOINT_NAME_EXISTS, fork-new-projectId, ExplicitSaveAdmission, and CheckpointIdentityAdmission stay closed",
       "designed": true,
       "platforms": {
-        "linux": "gap",
+        "linux": "covered_distinct",
         "web": "gap",
         "android": "gap"
       },
@@ -74378,12 +75604,90 @@
       "source": "packages/studio_sdk/test/workspace_test.dart"
     },
     {
+      "id": "EXISTING.commercial_distinct_session_export_exc_linux_test_l0605_exc_session_export_kind_unknown",
+      "domain": "existing_studio_session_export_probe",
+      "name": "commercial_distinct_session_export_exc_linux_test.dart: L0605 EXC.SESSION_EXPORT_KIND_UNKNOWN",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_session_export_probe/test/commercial_distinct_session_export_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_session_export_exc_linux_test_l0605_exc_session_content_not_redacted",
+      "domain": "existing_studio_session_export_probe",
+      "name": "commercial_distinct_session_export_exc_linux_test.dart: L0605 EXC.SESSION_CONTENT_NOT_REDACTED",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_session_export_probe/test/commercial_distinct_session_export_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_session_export_exc_linux_test_l0605_exc_session_body_blob_forbidden",
+      "domain": "existing_studio_session_export_probe",
+      "name": "commercial_distinct_session_export_exc_linux_test.dart: L0605 EXC.SESSION_BODY_BLOB_FORBIDDEN",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_session_export_probe/test/commercial_distinct_session_export_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_session_export_exc_linux_test_l0605_exc_command_body_not_exported",
+      "domain": "existing_studio_session_export_probe",
+      "name": "commercial_distinct_session_export_exc_linux_test.dart: L0605 EXC.COMMAND_BODY_NOT_EXPORTED",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_session_export_probe/test/commercial_distinct_session_export_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_session_export_exc_linux_test_l0605_exc_run_must_be_historical",
+      "domain": "existing_studio_session_export_probe",
+      "name": "commercial_distinct_session_export_exc_linux_test.dart: L0605 EXC.RUN_MUST_BE_HISTORICAL",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_session_export_probe/test/commercial_distinct_session_export_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_session_export_exc_linux_test_l0605_sessionexportadmission_happy",
+      "domain": "existing_studio_session_export_probe",
+      "name": "commercial_distinct_session_export_exc_linux_test.dart: L0605 SessionExportAdmission happy",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_session_export_probe/test/commercial_distinct_session_export_exc_linux_test.dart"
+    },
+    {
       "id": "EXISTING.i013_session_export_test_when_session_content_is_omitted_refs_stay_redacted_command_bodies_are_omitted_and_runs_are_historical",
       "domain": "existing_studio_session_export_probe",
       "name": "i013_session_export_test.dart: when session content is omitted, refs stay redacted, command bodies are omitted, and runs are historical",
       "designed": true,
       "platforms": {
-        "linux": "gap",
+        "linux": "covered_distinct",
         "web": "gap",
         "android": "gap"
       },
@@ -74396,7 +75700,7 @@
       "name": "i013_session_export_test.dart: ADR 0099 default session exclusion, AuditJournalAdmission, job-resume binding, and job archival stay closed",
       "designed": true,
       "platforms": {
-        "linux": "gap",
+        "linux": "covered_distinct",
         "web": "gap",
         "android": "gap"
       },
@@ -74404,12 +75708,77 @@
       "source": "packages/studio_session_export_probe/test/storage/archive/i013_session_export_test.dart"
     },
     {
+      "id": "EXISTING.commercial_distinct_session_navigation_exc_linux_test_l0605_exc_session_navigation_kind_unknown",
+      "domain": "existing_studio_session_navigation_probe",
+      "name": "commercial_distinct_session_navigation_exc_linux_test.dart: L0605 EXC.SESSION_NAVIGATION_KIND_UNKNOWN",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_session_navigation_probe/test/commercial_distinct_session_navigation_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_session_navigation_exc_linux_test_l0605_exc_leave_screen_not_cancel",
+      "domain": "existing_studio_session_navigation_probe",
+      "name": "commercial_distinct_session_navigation_exc_linux_test.dart: L0605 EXC.LEAVE_SCREEN_NOT_CANCEL",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_session_navigation_probe/test/commercial_distinct_session_navigation_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_session_navigation_exc_linux_test_l0605_exc_switch_session_not_cancel",
+      "domain": "existing_studio_session_navigation_probe",
+      "name": "commercial_distinct_session_navigation_exc_linux_test.dart: L0605 EXC.SWITCH_SESSION_NOT_CANCEL",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_session_navigation_probe/test/commercial_distinct_session_navigation_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_session_navigation_exc_linux_test_l0605_exc_switch_session_not_reset_playhead",
+      "domain": "existing_studio_session_navigation_probe",
+      "name": "commercial_distinct_session_navigation_exc_linux_test.dart: L0605 EXC.SWITCH_SESSION_NOT_RESET_PLAYHEAD",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_session_navigation_probe/test/commercial_distinct_session_navigation_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_session_navigation_exc_linux_test_l0605_sessionnavigationadmission_happy",
+      "domain": "existing_studio_session_navigation_probe",
+      "name": "commercial_distinct_session_navigation_exc_linux_test.dart: L0605 SessionNavigationAdmission happy",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_session_navigation_probe/test/commercial_distinct_session_navigation_exc_linux_test.dart"
+    },
+    {
       "id": "EXISTING.i027_session_navigation_test_leaving_a_screen_or_switching_sessions_must_not_cancel_a_running_job_or_reset_the_playhead",
       "domain": "existing_studio_session_navigation_probe",
       "name": "i027_session_navigation_test.dart: leaving a screen or switching sessions must not cancel a running job or reset the playhead",
       "designed": true,
       "platforms": {
-        "linux": "gap",
+        "linux": "covered_distinct",
         "web": "gap",
         "android": "gap"
       },
@@ -74422,7 +75791,7 @@
       "name": "i027_session_navigation_test.dart: JobCancelAdmission, ADR 0028, license-execution, license-provenance, and deferred runtimes stay closed",
       "designed": true,
       "platforms": {
-        "linux": "gap",
+        "linux": "covered_distinct",
         "web": "gap",
         "android": "gap"
       },
@@ -76484,12 +77853,64 @@
       "source": "packages/studio_store/test/video_transactions_test.dart"
     },
     {
+      "id": "EXISTING.commercial_distinct_subject_classification_exc_linux_test_l0605_exc_subject_classification_kind_unknown",
+      "domain": "existing_studio_subject_classification_probe",
+      "name": "commercial_distinct_subject_classification_exc_linux_test.dart: L0605 EXC.SUBJECT_CLASSIFICATION_KIND_UNKNOWN",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_subject_classification_probe/test/commercial_distinct_subject_classification_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_subject_classification_exc_linux_test_l0605_exc_free_acquisition_not_automatically_noncommercial",
+      "domain": "existing_studio_subject_classification_probe",
+      "name": "commercial_distinct_subject_classification_exc_linux_test.dart: L0605 EXC.FREE_ACQUISITION_NOT_AUTOMATICALLY_NONCOMMERCIAL",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_subject_classification_probe/test/commercial_distinct_subject_classification_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_subject_classification_exc_linux_test_l0605_exc_creator_and_operator_rights_must_be_separate",
+      "domain": "existing_studio_subject_classification_probe",
+      "name": "commercial_distinct_subject_classification_exc_linux_test.dart: L0605 EXC.CREATOR_AND_OPERATOR_RIGHTS_MUST_BE_SEPARATE",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_subject_classification_probe/test/commercial_distinct_subject_classification_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_subject_classification_exc_linux_test_l0605_subjectclassificationadmission_happy",
+      "domain": "existing_studio_subject_classification_probe",
+      "name": "commercial_distinct_subject_classification_exc_linux_test.dart: L0605 SubjectClassificationAdmission happy",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_subject_classification_probe/test/commercial_distinct_subject_classification_exc_linux_test.dart"
+    },
+    {
       "id": "EXISTING.s1a_subject_classification_test_free_acquisition_is_not_automatically_non_commercial_and_creator_and_operator_rights_are_evaluated_separately",
       "domain": "existing_studio_subject_classification_probe",
       "name": "s1a_subject_classification_test.dart: free acquisition is not automatically non-commercial, and creator and operator rights are evaluated separately",
       "designed": true,
       "platforms": {
-        "linux": "gap",
+        "linux": "covered_distinct",
         "web": "gap",
         "android": "gap"
       },
@@ -76502,7 +77923,7 @@
       "name": "s1a_subject_classification_test.dart: LicenseProvenanceAdmission, OperationImplicationAdmission, LegalSelfContainedAdmission, I-033 grant, and paid APIs stay closed",
       "designed": true,
       "platforms": {
-        "linux": "gap",
+        "linux": "covered_distinct",
         "web": "gap",
         "android": "gap"
       },
@@ -77056,12 +78477,77 @@
       "source": "packages/studio_text_shaper/test/text/shaping/i010_web_wasm_shaping_test.dart"
     },
     {
+      "id": "EXISTING.commercial_distinct_unknown_default_exc_linux_test_l0605_exc_unknown_default_kind_unknown",
+      "domain": "existing_studio_unknown_default_probe",
+      "name": "commercial_distinct_unknown_default_exc_linux_test.dart: L0605 EXC.UNKNOWN_DEFAULT_KIND_UNKNOWN",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_unknown_default_probe/test/commercial_distinct_unknown_default_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_unknown_default_exc_linux_test_l0605_exc_territory_must_not_be_empty",
+      "domain": "existing_studio_unknown_default_probe",
+      "name": "commercial_distinct_unknown_default_exc_linux_test.dart: L0605 EXC.TERRITORY_MUST_NOT_BE_EMPTY",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_unknown_default_probe/test/commercial_distinct_unknown_default_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_unknown_default_exc_linux_test_l0605_exc_unknown_revenue_treated_as_zero",
+      "domain": "existing_studio_unknown_default_probe",
+      "name": "commercial_distinct_unknown_default_exc_linux_test.dart: L0605 EXC.UNKNOWN_REVENUE_TREATED_AS_ZERO",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_unknown_default_probe/test/commercial_distinct_unknown_default_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_unknown_default_exc_linux_test_l0605_exc_unknown_competes_treated_as_false",
+      "domain": "existing_studio_unknown_default_probe",
+      "name": "commercial_distinct_unknown_default_exc_linux_test.dart: L0605 EXC.UNKNOWN_COMPETES_TREATED_AS_FALSE",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_unknown_default_probe/test/commercial_distinct_unknown_default_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_unknown_default_exc_linux_test_l0605_unknowndefaultadmission_happy",
+      "domain": "existing_studio_unknown_default_probe",
+      "name": "commercial_distinct_unknown_default_exc_linux_test.dart: L0605 UnknownDefaultAdmission happy",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_unknown_default_probe/test/commercial_distinct_unknown_default_exc_linux_test.dart"
+    },
+    {
       "id": "EXISTING.s1a_unknown_default_test_territory_must_be_present_unknown_revenue_must_not_be_0_and_unknown_competes_must_not_be_false",
       "domain": "existing_studio_unknown_default_probe",
       "name": "s1a_unknown_default_test.dart: territory must be present, unknown revenue must not be 0, and unknown competes must not be false",
       "designed": true,
       "platforms": {
-        "linux": "gap",
+        "linux": "covered_distinct",
         "web": "gap",
         "android": "gap"
       },
@@ -77074,7 +78560,7 @@
       "name": "s1a_unknown_default_test.dart: ROLE_NOT_TRUSTED_CONFIG, RestrictionDisclosureAdmission, CommercialUseContext, and paid APIs stay closed",
       "designed": true,
       "platforms": {
-        "linux": "gap",
+        "linux": "covered_distinct",
         "web": "gap",
         "android": "gap"
       },
@@ -77173,12 +78659,64 @@
       "source": "packages/studio_unknown_extension_probe/test/license/s1a_unknown_extension_test.dart"
     },
     {
+      "id": "EXISTING.commercial_distinct_unknown_failure_exc_linux_test_l0605_exc_unknown_failure_kind_unknown",
+      "domain": "existing_studio_unknown_failure_probe",
+      "name": "commercial_distinct_unknown_failure_exc_linux_test.dart: L0605 EXC.UNKNOWN_FAILURE_KIND_UNKNOWN",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_unknown_failure_probe/test/commercial_distinct_unknown_failure_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_unknown_failure_exc_linux_test_l0605_exc_unknown_non_license_failure_must_not_be_guessed_as_license_gap",
+      "domain": "existing_studio_unknown_failure_probe",
+      "name": "commercial_distinct_unknown_failure_exc_linux_test.dart: L0605 EXC.UNKNOWN_NON_LICENSE_FAILURE_MUST_NOT_BE_GUESSED_AS_LICENSE_GAP",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_unknown_failure_probe/test/commercial_distinct_unknown_failure_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_unknown_failure_exc_linux_test_l0605_exc_unknown_failure_reason_must_be_retained",
+      "domain": "existing_studio_unknown_failure_probe",
+      "name": "commercial_distinct_unknown_failure_exc_linux_test.dart: L0605 EXC.UNKNOWN_FAILURE_REASON_MUST_BE_RETAINED",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_unknown_failure_probe/test/commercial_distinct_unknown_failure_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_unknown_failure_exc_linux_test_l0605_unknownfailureadmission_happy",
+      "domain": "existing_studio_unknown_failure_probe",
+      "name": "commercial_distinct_unknown_failure_exc_linux_test.dart: L0605 UnknownFailureAdmission happy",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_unknown_failure_probe/test/commercial_distinct_unknown_failure_exc_linux_test.dart"
+    },
+    {
       "id": "EXISTING.s1c_unknown_failure_test_an_unknown_non_license_failure_must_not_be_guessed_as_a_licensegap_by_name_and_its_reason_must_be_retained",
       "domain": "existing_studio_unknown_failure_probe",
       "name": "s1c_unknown_failure_test.dart: an unknown non-license failure must not be guessed as a licenseGap by name, and its reason must be retained",
       "designed": true,
       "platforms": {
-        "linux": "gap",
+        "linux": "covered_distinct",
         "web": "gap",
         "android": "gap"
       },
@@ -77191,7 +78729,7 @@
       "name": "s1c_unknown_failure_test.dart: legacy mixed-block independent-gate bound, HTTP_403_NOT_LICENSE_WARNING, typography, and FoundationApp stay closed",
       "designed": true,
       "platforms": {
-        "linux": "gap",
+        "linux": "covered_distinct",
         "web": "gap",
         "android": "gap"
       },
@@ -77225,12 +78763,77 @@
       "source": "packages/studio_unknown_output_ban_probe/test/license/s1b_unknown_output_ban_test.dart"
     },
     {
+      "id": "EXISTING.commercial_distinct_user_asset_sharing_exc_linux_test_l0605_exc_user_asset_sharing_kind_unknown",
+      "domain": "existing_studio_user_asset_sharing_probe",
+      "name": "commercial_distinct_user_asset_sharing_exc_linux_test.dart: L0605 EXC.USER_ASSET_SHARING_KIND_UNKNOWN",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_user_asset_sharing_probe/test/commercial_distinct_user_asset_sharing_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_user_asset_sharing_exc_linux_test_l0605_exc_policy_does_not_grant_portrait_sharing",
+      "domain": "existing_studio_user_asset_sharing_probe",
+      "name": "commercial_distinct_user_asset_sharing_exc_linux_test.dart: L0605 EXC.POLICY_DOES_NOT_GRANT_PORTRAIT_SHARING",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_user_asset_sharing_probe/test/commercial_distinct_user_asset_sharing_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_user_asset_sharing_exc_linux_test_l0605_exc_policy_does_not_grant_voice_sharing",
+      "domain": "existing_studio_user_asset_sharing_probe",
+      "name": "commercial_distinct_user_asset_sharing_exc_linux_test.dart: L0605 EXC.POLICY_DOES_NOT_GRANT_VOICE_SHARING",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_user_asset_sharing_probe/test/commercial_distinct_user_asset_sharing_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_user_asset_sharing_exc_linux_test_l0605_exc_policy_does_not_grant_source_sharing",
+      "domain": "existing_studio_user_asset_sharing_probe",
+      "name": "commercial_distinct_user_asset_sharing_exc_linux_test.dart: L0605 EXC.POLICY_DOES_NOT_GRANT_SOURCE_SHARING",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_user_asset_sharing_probe/test/commercial_distinct_user_asset_sharing_exc_linux_test.dart"
+    },
+    {
+      "id": "EXISTING.commercial_distinct_user_asset_sharing_exc_linux_test_l0605_userassetsharingadmission_happy",
+      "domain": "existing_studio_user_asset_sharing_probe",
+      "name": "commercial_distinct_user_asset_sharing_exc_linux_test.dart: L0605 UserAssetSharingAdmission happy",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Non-mega named test (v3)",
+      "source": "packages/studio_user_asset_sharing_probe/test/commercial_distinct_user_asset_sharing_exc_linux_test.dart"
+    },
+    {
       "id": "EXISTING.s1c_user_asset_sharing_test_the_1c_policy_does_not_grant_sharing_rights_over_user_source_materials_portraits_or_voice",
       "domain": "existing_studio_user_asset_sharing_probe",
       "name": "s1c_user_asset_sharing_test.dart: the 1C policy does not grant sharing rights over user source materials, portraits, or voice",
       "designed": true,
       "platforms": {
-        "linux": "gap",
+        "linux": "covered_distinct",
         "web": "gap",
         "android": "gap"
       },
@@ -77243,7 +78846,7 @@
       "name": "s1c_user_asset_sharing_test.dart: allow_with_warning default, I-033 consent exemption, ADR 0229 packing, and typography stay closed",
       "designed": true,
       "platforms": {
-        "linux": "gap",
+        "linux": "covered_distinct",
         "web": "gap",
         "android": "gap"
       },
