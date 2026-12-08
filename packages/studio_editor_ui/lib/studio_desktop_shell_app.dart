@@ -241,7 +241,52 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
     } else {
       controllers.collab.attachPeerSync();
     }
+    // Play page may have opened before pairing; attach or fall back now.
+    _syncOpenPlayDeliveryFromBridge();
     if (mounted) setState(() {});
+  }
+
+  /// Rebind play peer delivery when pairing becomes live or is cleared while
+  /// the presentation page is already open.
+  void _syncOpenPlayDeliveryFromBridge() {
+    final host = playHost;
+    final bridge = widget.peerSyncBridge;
+    if (host == null || bridge == null) return;
+    if (route != StudioDesktopRoute.playPresentation) return;
+
+    String? blocked;
+    if (widget.pairingIsWeb) {
+      blocked = '网页跨设备 peer 递送受阻；仍是本机会话，不能显示成已跨设备递送';
+    } else if (bridge.playDeliveryBlockedReason != null) {
+      blocked = bridge.playDeliveryBlockedReason;
+    }
+    final send = bridge.playSend;
+    final hooks = PlayPeerDeliveryHooks(
+      sendPlayDeliver: blocked == null ? send : null,
+      blockedReason: blocked ??
+          (send == null
+              ? '未配对；仍是本机会话，不能显示成已跨设备递送'
+              : null),
+    );
+    host.attachPeerDelivery(hooks);
+    if (hooks.canDeliver && host.deliveryHost != null) {
+      bridge.setPlayDeliverHandler((fingerprint, body) async {
+        final delivery = playHost?.deliveryHost;
+        if (delivery == null) return null;
+        return Map<String, dynamic>.from(
+          delivery.handle(Map<String, Object?>.from(body)),
+        );
+      });
+      bridge.onPlayEnvelope = (envelope) {
+        playHost?.ingestPushedEnvelope(envelope);
+      };
+    } else {
+      bridge.setPlayDeliverHandler(null);
+      // Keep onPlayEnvelope only while a host page can ingest; clear when local-only.
+      if (!hooks.canDeliver) {
+        bridge.onPlayEnvelope = null;
+      }
+    }
   }
 
   void _onChange() {
@@ -278,6 +323,8 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
     session.closeSettings();
     session.cheatsheetOpen = false;
     playHost = null;
+    widget.peerSyncBridge?.setPlayDeliverHandler(null);
+    widget.peerSyncBridge?.onPlayEnvelope = null;
     setState(() => route = StudioDesktopRoute.hub);
   }
 
@@ -383,44 +430,19 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
     _save();
     drafts.close();
     session.closeSettings();
-    final bridge = widget.peerSyncBridge;
-    String? blocked;
-    if (widget.pairingIsWeb) {
-      blocked = '网页跨设备 peer 递送受阻；仍是本机会话，不能显示成已跨设备递送';
-    } else if (bridge?.playDeliveryBlockedReason != null) {
-      blocked = bridge!.playDeliveryBlockedReason;
-    }
-    final send = bridge?.playSend;
-    final peerDelivery = PlayPeerDeliveryHooks(
-      sendPlayDeliver: blocked == null ? send : null,
-      blockedReason: blocked ??
-          (send == null
-              ? '未配对；仍是本机会话，不能显示成已跨设备递送'
-              : null),
-    );
     final host = PlayPresentationController(
       kind: kind,
       loadPersisted: widget.loadPlaySession,
       savePersisted: widget.savePlaySession,
-      peerDelivery: peerDelivery,
+      // Start honest local-only; _syncOpenPlayDeliveryFromBridge attaches send
+      // if pairing is already live, and again when pairing changes later.
+      peerDelivery: const PlayPeerDeliveryHooks(
+        blockedReason: '未配对；仍是本机会话，不能显示成已跨设备递送',
+      ),
     );
     playHost = host;
-    // Register host applicator so PeerPanel / CollabPeerSyncOps can accept play.deliver.
-    if (peerDelivery.canDeliver && host.deliveryHost != null) {
-      bridge?.setPlayDeliverHandler((fingerprint, body) async {
-        final delivery = playHost?.deliveryHost;
-        if (delivery == null) return null;
-        return Map<String, dynamic>.from(
-          delivery.handle(Map<String, Object?>.from(body)),
-        );
-      });
-      bridge?.onPlayEnvelope = (envelope) {
-        playHost?.ingestPushedEnvelope(envelope);
-      };
-    } else {
-      bridge?.setPlayDeliverHandler(null);
-    }
     setState(() => route = StudioDesktopRoute.playPresentation);
+    _syncOpenPlayDeliveryFromBridge();
     await host.restoreOrInitialize();
     if (mounted) setState(() {});
   }

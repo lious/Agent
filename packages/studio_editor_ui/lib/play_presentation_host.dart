@@ -99,9 +99,7 @@ final class PlayPresentationController extends ChangeNotifier {
   bool get canPeerDeliver => peerDelivery.canDeliver;
 
   void _refreshPeerStatus() {
-    if (peerDelivery.blockedReason != null) {
-      peerStatus = peerDelivery.blockedReason!;
-    } else if (peerDelivery.sendPlayDeliver != null) {
+    if (peerDelivery.canDeliver) {
       peerStatus = '已接配对后的 peer 递送（play.deliver）；按人物/设备/授权过滤';
       _transport = PeerPlayLanTransport(
         local: lan,
@@ -109,7 +107,7 @@ final class PlayPresentationController extends ChangeNotifier {
       );
       deliveryHost = PeerPlayDeliveryHost(lan);
     } else {
-      peerStatus = '本机会话；未接跨设备 peer 递送';
+      peerStatus = peerDelivery.blockedReason ?? '本机会话；未接跨设备 peer 递送';
       _transport = null;
       deliveryHost = null;
     }

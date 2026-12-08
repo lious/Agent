@@ -348,4 +348,48 @@ void main() {
     expect(host.canPeerDeliver, isFalse);
     expect(host.peerStatus, contains('网页'));
   });
+
+  test('attachPeerDelivery upgrades unpaired play host after later pairing',
+      () async {
+    final host = PlayPresentationController(
+      kind: PlayPresentationKind.crew,
+      peerDelivery: const PlayPeerDeliveryHooks(
+        blockedReason: '未配对；仍是本机会话，不能显示成已跨设备递送',
+      ),
+    );
+    expect(host.canPeerDeliver, isFalse);
+    var sent = false;
+    host.attachPeerDelivery(
+      PlayPeerDeliveryHooks(
+        sendPlayDeliver: (body) async {
+          sent = true;
+          return {'accepted': true};
+        },
+      ),
+    );
+    expect(host.canPeerDeliver, isTrue);
+    expect(host.deliveryHost, isNotNull);
+    await host.deliverPeerEvent();
+    expect(sent, isTrue);
+  });
+
+  test('attachPeerDelivery falls back to honest local-only when pairing cleared',
+      () async {
+    final host = PlayPresentationController(
+      kind: PlayPresentationKind.crew,
+      peerDelivery: PlayPeerDeliveryHooks(
+        sendPlayDeliver: (body) async => {'accepted': true},
+      ),
+    );
+    expect(host.canPeerDeliver, isTrue);
+    host.attachPeerDelivery(
+      const PlayPeerDeliveryHooks(
+        blockedReason: '未配对；仍是本机会话，不能显示成已跨设备递送',
+      ),
+    );
+    expect(host.canPeerDeliver, isFalse);
+    expect(host.deliveryHost, isNull);
+    await host.deliverPeerEvent();
+    expect(host.status, contains('本机会话'));
+  });
 }

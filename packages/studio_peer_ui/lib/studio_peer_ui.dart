@@ -261,16 +261,19 @@ class _PeerPanelState extends State<PeerPanel> {
         handleSyncOperation: (fp, body) async {
           final ledger = widget.collabLedger?.call();
           if (ledger == null) return null;
+          final hostFp = _identity!.fingerprint;
           final ops = _syncOps ??
               CollabPeerSyncOps(
                 ledger: ledger,
                 passcodes: _passcodeIndex,
                 authorizedFingerprints: {peerFp},
+                localHostFingerprint: hostFp,
                 syncHub: session.peerServer?.syncHub,
               );
           _syncOps = ops;
           ops.ledger = ledger;
           ops.authorizedFingerprints = {peerFp};
+          ops.localHostFingerprint = hostFp;
           ops.syncHub = session.peerServer?.syncHub;
           ops.passcodes = _passcodeIndex;
           ops.playDeliver = widget.playDeliverHandler?.call();
@@ -308,11 +311,15 @@ class _PeerPanelState extends State<PeerPanel> {
       );
       final ledger = widget.collabLedger?.call();
       CollabPeerSyncOps? ops;
-      if (ledger != null && _peerFingerprintOf(session) != null) {
+      // peerFp is the invited peer from the public offer (known at host listen).
+      // session.peerFingerprint may still be null until claim; still wire ops so
+      // the host can apply local play.deliver and push to authorized peers.
+      if (ledger != null) {
         ops = CollabPeerSyncOps(
           ledger: ledger,
           passcodes: _passcodeIndex,
-          authorizedFingerprints: {_peerFingerprintOf(session)!},
+          authorizedFingerprints: {peerFp},
+          localHostFingerprint: _identity!.fingerprint,
           syncHub: session.peerServer?.syncHub,
           playDeliver: widget.playDeliverHandler?.call(),
         );
@@ -679,13 +686,16 @@ class _PeerPanelState extends State<PeerPanel> {
     if (!_hostAddressKnown) {
       throw const StudioException('PEER_PASSCODE_NEEDS_ADDRESS');
     }
-    final expected = _guideFingerprint.isNotEmpty
-        ? _guideFingerprint
-        : _confirm.text.trim();
-    if (expected.isEmpty || _confirm.text.trim() != expected) {
+    // Joining UI must not send passcode lookup before local confirmation
+    // against a known guide/invite fingerprint (never "any 64-char string").
+    if (!peerFingerprintConfirmed(
+      typed: _confirm.text,
+      expected: _guideFingerprint,
+    )) {
       throw const StudioException('PEER_PASSCODE_NEEDS_CERT_CONFIRM');
     }
     _fingerprintConfirmedLocally = true;
+    final expected = _guideFingerprint;
     // Resolve host endpoint: prefer pasted invite, else address + guide port.
     late final Uri endpoint;
     late final String serverFp;
@@ -861,12 +871,7 @@ class _PeerPanelState extends State<PeerPanel> {
           hostAddressKnown: _hostAddressKnown,
           qrPayloadPreview: _qrPreview,
           publicInvitePayload: _qrPreview,
-          fingerprintConfirmed: _fingerprintConfirmedLocally ||
-              (_confirm.text.trim().isNotEmpty &&
-                  _confirm.text.trim() ==
-                      (_guideFingerprint.isNotEmpty
-                          ? _guideFingerprint
-                          : _confirm.text.trim())),
+          fingerprintConfirmed: _fingerprintConfirmedLocally,
           onPasscodeChanged: (v) => setState(() => _joinPasscode = v),
           onLookupPasscode: () => unawaited(_run(_lookupPasscode)),
         ),
@@ -945,9 +950,12 @@ class _PeerPanelState extends State<PeerPanel> {
         controller: _confirm,
         onChanged: (v) {
           setState(() {
-            _fingerprintConfirmedLocally = _guideFingerprint.isEmpty
-                ? v.trim().length == 64
-                : v.trim() == _guideFingerprint;
+            // Require an independently known expected fingerprint (guide /
+            // invite). Typing any 64-char string alone is not confirmation.
+            _fingerprintConfirmedLocally = peerFingerprintConfirmed(
+              typed: v,
+              expected: _guideFingerprint,
+            );
           });
         },
         decoration: const InputDecoration(

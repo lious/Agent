@@ -1,8 +1,65 @@
+import 'dart:convert';
+
 import 'package:studio_collab_edit/studio_collab_edit.dart';
 import 'package:studio_contracts/studio_contracts.dart';
 
 import 'peer_invite.dart';
 import 'peer_sync_channel.dart';
+
+/// Whether a play envelope kind is a request-scoped snapshot reply.
+///
+/// Snapshot replies stay on the POST response for the requester. Broadcasting
+/// them would leak a filtered view (or a hint about who asked) to others.
+bool playEnvelopeIsSnapshotReply(Map envelope) {
+  return envelope['kind'] == 'snapshot';
+}
+
+/// Public play scopes may reach authorized subscribers even when the
+/// fingerprint is not mapped to a play person/device. Confidential scopes must
+/// not.
+bool playSubscriberMaySeeScope({
+  required String scope,
+  required Set<String>? mappedScopes,
+}) {
+  final normalized = scope.isEmpty ? 'public' : scope;
+  if (normalized == 'public') return true;
+  if (mappedScopes == null) return false;
+  return mappedScopes.contains(normalized);
+}
+
+/// Build a play push frame that never exceeds [syncFrameMaxBytes].
+///
+/// Full envelopes go out as `play.envelope`. Oversized bodies become refs-only
+/// `play.event` (or `play.snapshot.hint` for snapshot-shaped refs). There is
+/// still no play fetch-by-ref / sync-log catch-up for these events; the host
+/// simply must not emit an oversized frame.
+Map<String, Object?> buildPlayPushFrame(Map envelope) {
+  final refs = <String, Object?>{
+    'sessionId': envelope['sessionId'],
+    'seq': envelope['seq'],
+    if (envelope['kind'] != null) 'envelopeKind': envelope['kind'],
+    if (envelope['scope'] != null) 'scope': envelope['scope'],
+  };
+  final full = <String, Object?>{
+    'type': 'sync.event',
+    'kind': 'play.envelope',
+    'refs': refs,
+    'envelope': Map<String, Object?>.from(envelope),
+  };
+  final encoded = utf8.encode('${jsonEncode(full)}\n');
+  if (encoded.length <= syncFrameMaxBytes) return full;
+  final hintKind = playEnvelopeIsSnapshotReply(envelope)
+      ? 'play.snapshot.hint'
+      : 'play.event';
+  return {
+    'type': 'sync.event',
+    'kind': hintKind,
+    'refs': {
+      ...refs,
+      'oversized': true,
+    },
+  };
+}
 
 /// Host-side sync ops backed by an in-process [CollabLedger] (+ optional passcode).
 ///
@@ -16,13 +73,21 @@ final class CollabPeerSyncOps {
     required this.ledger,
     this.passcodes,
     this.authorizedFingerprints = const {},
+    this.localHostFingerprint,
     this.syncHub,
     this.playDeliver,
+    this.playScopesByFingerprint = const {},
   });
 
   CollabLedger ledger;
   PeerPasscodeIndex? passcodes;
   Set<String> authorizedFingerprints;
+
+  /// In-process host identity. May apply `play.deliver` locally and push to
+  /// subscribers without being a remote mTLS client. Never used for
+  /// [authorizeSubscribe] — a remote peer still needs to be in
+  /// [authorizedFingerprints].
+  String? localHostFingerprint;
   PeerSyncHub? syncHub;
 
   /// Optional `play.deliver` applicator (PlayLan / PeerPlayDeliveryHost).
@@ -32,8 +97,28 @@ final class CollabPeerSyncOps {
     Map<String, dynamic> body,
   )? playDeliver;
 
+  /// Fingerprint → allowed play scopes. Missing entry means unmapped: public
+  /// events may still push; confidential scopes must not.
+  Map<String, Set<String>> playScopesByFingerprint;
+
   bool authorizeSubscribe(String fingerprint, Map<String, dynamic> body) {
     return authorizedFingerprints.contains(fingerprint);
+  }
+
+  bool _mayHandle(String fingerprint) {
+    if (authorizedFingerprints.contains(fingerprint)) return true;
+    final host = localHostFingerprint;
+    return host != null && host == fingerprint;
+  }
+
+  bool _mayPushPlayTo(String fingerprint, String scope) {
+    if (!authorizedFingerprints.contains(fingerprint)) return false;
+    return playSubscriberMaySeeScope(
+      scope: scope,
+      mappedScopes: playScopesByFingerprint.containsKey(fingerprint)
+          ? playScopesByFingerprint[fingerprint]
+          : null,
+    );
   }
 
   Future<Map<String, dynamic>?> handle(
@@ -56,7 +141,7 @@ final class CollabPeerSyncOps {
       return {'invite': invite.toJson()};
     }
 
-    if (!authorizedFingerprints.contains(fingerprint)) {
+    if (!_mayHandle(fingerprint)) {
       throw const StudioException('PEER_NOT_AUTHORIZED');
     }
     if (op == 'sync.catchUp') {
@@ -121,22 +206,19 @@ final class CollabPeerSyncOps {
       if (result == null) return null;
       final hub = syncHub;
       final envelope = result['envelope'] ?? body['envelope'];
-      if (hub != null && result['accepted'] == true && envelope is Map) {
-        // Push envelope to other authorized subscribers; each endpoint
-        // re-checks grant/person/device filters on receive.
+      if (hub != null &&
+          result['accepted'] == true &&
+          envelope is Map &&
+          !playEnvelopeIsSnapshotReply(envelope)) {
+        // Push to other authorized subscribers allowed to see this scope.
+        // Snapshot replies stay on the POST response only.
+        final scope = envelope['scope'] as String? ?? 'public';
+        final frame = buildPlayPushFrame(Map<String, Object?>.from(envelope));
         await hub.publish(
-          {
-            'type': 'sync.event',
-            'kind': 'play.envelope',
-            'refs': {
-              'sessionId': envelope['sessionId'],
-              'seq': envelope['seq'],
-            },
-            'envelope': Map<String, Object?>.from(envelope),
-          },
+          frame,
           allow: (sub) =>
-              authorizedFingerprints.contains(sub.fingerprint) &&
-              sub.fingerprint != fingerprint,
+              sub.fingerprint != fingerprint &&
+              _mayPushPlayTo(sub.fingerprint, scope),
         );
       }
       return result;

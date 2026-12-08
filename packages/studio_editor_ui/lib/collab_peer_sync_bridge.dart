@@ -77,7 +77,8 @@ final class CollabPeerSyncBridge extends ChangeNotifier {
       Map<String, dynamic> body,
     )? handler,
   ) {
+    // Do not notify: shell sets this while reacting to playSend/hooks notifies.
+    // Re-notifying would re-enter _onPeerSyncBridge → attach loop.
     playDeliverHandler = handler;
-    notifyListeners();
   }
 }

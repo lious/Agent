@@ -1,6 +1,19 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// True only when [expected] is a known guide/invite fingerprint and [typed]
+/// matches it exactly. An empty expected value never counts as confirmed —
+/// typing any 64-character string alone is not fingerprint confirmation.
+bool peerFingerprintConfirmed({
+  required String typed,
+  required String expected,
+}) {
+  final want = expected.trim();
+  final got = typed.trim();
+  if (want.isEmpty || got.isEmpty) return false;
+  return got == want;
+}
+
 /// Logic fields for QR / passcode / fingerprint. Visual polish is art's job.
 class PeerInviteLogicFields extends StatelessWidget {
   const PeerInviteLogicFields({

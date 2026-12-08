@@ -81,3 +81,16 @@ Draft clips/tracks vs SQLite ProjectDocument remain dual / not auto-aligned.
 Draft clips/tracks vs SQLite ProjectDocument remain dual. No captions/audio underrun/undo-path edits. No push/merge. No direct RTC retry.
 
 Invite widget tests: run under `packages/studio_peer_ui` (or path to that test file). Running some editor_ui suites that pull `material_ui` shaders from the wrong cwd can fail looking for `packages/material_ui/shaders/ink_sparkle.frag` — that is a test cwd issue, not product logic.
+
+
+## Follow-up after host-play / visibility / fingerprint (2026-12-08 ~17:40 +0800 Asia/Shanghai)
+
+1. **Host local play.deliver** — `CollabPeerSyncOps.localHostFingerprint` lets the hosting coordinator apply its own play event and push to authorized subscribers; subscribe auth remains peer-only (mTLS stranger still PEER_NOT_AUTHORIZED).
+
+2. **Late play attach** — Shell `_syncOpenPlayDeliveryFromBridge` attaches/clears `PlayPresentationController.attachPeerDelivery` when pairing becomes live or is cleared while 剧组/剧本杀 is open.
+
+3. **Play push filter + size** — No snapshot-reply broadcast; confidential scopes need fingerprint→scope mapping; oversized frames become refs-only (no `SYNC_FRAME_TOO_LARGE` from host emit). Play fetch-by-ref / sync-log catch-up for play **still unfinished**.
+
+4. **Fingerprint confirm** — Joining UI requires known guide/invite fingerprint match; any 64-char string alone is not confirmation; passcode lookup stays gated.
+
+No captions/audio underrun/undo-path edits. No push/merge. No direct RTC retry. Draft clips/tracks vs SQLite ProjectDocument remain dual.

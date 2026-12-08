@@ -151,4 +151,160 @@ void main() {
     expect(frame['envelope'], isA<Map>());
     expect((frame['envelope'] as Map)['sessionId'], 'crew-local');
   });
+
+  test('host localHostFingerprint play.deliver pushes to peer subscriber only',
+      () async {
+    final dir = Directory.systemTemp.createTempSync('play-host-deliver-db-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final repo = DocumentRepository.open(
+      '${dir.path}/db',
+      ns,
+      allowUnqualifiedSqliteForDevelopment: true,
+    );
+    repo.create(
+      ProjectDocument.empty(namespace: ns, projectId: 'p', title: 't'),
+    );
+    final ledger = CollabLedger(namespace: 'n', projectId: 'p');
+    final hostFp = fingerprint('server');
+    final ops = CollabPeerSyncOps(
+      ledger: ledger,
+      // Peer only in authorized set; host is localHostFingerprint.
+      authorizedFingerprints: {fingerprint('beta')},
+      localHostFingerprint: hostFp,
+      playDeliver: (fp, body) async {
+        expect(fp, hostFp);
+        final env = Map<String, Object?>.from(body['envelope'] as Map);
+        return {'accepted': true, 'envelope': env};
+      },
+      playScopesByFingerprint: {
+        fingerprint('beta'): {'public'},
+      },
+    );
+    final context = SecurityContext(withTrustedRoots: false)
+      ..useCertificateChain(certPath('server'))
+      ..usePrivateKey('${certificates.path}/server.key')
+      ..setTrustedCertificates(certPath('ca'))
+      ..setClientAuthorities(certPath('ca'));
+    final server = await PeerTlsServer.bind(
+      repository: repo,
+      context: context,
+      coordinatorBoot: 'boot',
+      monotonicMs: () => 0,
+      wallMs: () => DateTime.now().millisecondsSinceEpoch,
+      inputsByHash: const {},
+      authorizeSubscribe: (fp, body) async => ops.authorizeSubscribe(fp, body),
+      handleSyncOperation: ops.handle,
+    );
+    ops.syncHub = server.syncHub;
+    addTearDown(server.close);
+
+    final beta = PeerTlsClient(
+      context: clientContext('beta'),
+      endpoint: Uri.parse('https://127.0.0.1:${server.port}/studio/peer/v1'),
+      serverFingerprint: fingerprint('server'),
+    );
+    addTearDown(beta.close);
+    final reader = await beta.subscribe({
+      'operation': 'subscribe',
+      'grantId': 'g',
+      'permissionEpoch': 1,
+    });
+
+    // In-process host apply (not via TLS client presenting host cert).
+    final response = await ops.handle(hostFp, {
+      'operation': 'play.deliver',
+      'envelope': {
+        'sessionId': 'crew-local',
+        'seq': 9,
+        'kind': 'event',
+        'scope': 'public',
+        'payload': {'kind': 'host.heartbeat'},
+      },
+    });
+    expect(response?['accepted'], isTrue);
+
+    final frame = await reader.readJsonLine(timeout: const Duration(seconds: 5));
+    expect(frame['type'], 'sync.event');
+    expect(frame['kind'], 'play.envelope');
+    expect((frame['envelope'] as Map)['seq'], 9);
+  });
+
+  test('confidential play.envelope is not pushed to unmapped subscriber',
+      () async {
+    final dir = Directory.systemTemp.createTempSync('play-scope-db-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final repo = DocumentRepository.open(
+      '${dir.path}/db',
+      ns,
+      allowUnqualifiedSqliteForDevelopment: true,
+    );
+    repo.create(
+      ProjectDocument.empty(namespace: ns, projectId: 'p', title: 't'),
+    );
+    final ledger = CollabLedger(namespace: 'n', projectId: 'p');
+    final ops = CollabPeerSyncOps(
+      ledger: ledger,
+      authorizedFingerprints: {fingerprint('alpha'), fingerprint('beta')},
+      // beta intentionally unmapped — must not receive confidential.
+      playScopesByFingerprint: {
+        fingerprint('alpha'): {'crew.confidential', 'public'},
+      },
+      playDeliver: (fp, body) async {
+        final env = Map<String, Object?>.from(body['envelope'] as Map);
+        return {'accepted': true, 'envelope': env};
+      },
+    );
+    final context = SecurityContext(withTrustedRoots: false)
+      ..useCertificateChain(certPath('server'))
+      ..usePrivateKey('${certificates.path}/server.key')
+      ..setTrustedCertificates(certPath('ca'))
+      ..setClientAuthorities(certPath('ca'));
+    final server = await PeerTlsServer.bind(
+      repository: repo,
+      context: context,
+      coordinatorBoot: 'boot',
+      monotonicMs: () => 0,
+      wallMs: () => DateTime.now().millisecondsSinceEpoch,
+      inputsByHash: const {},
+      authorizeSubscribe: (fp, body) async => ops.authorizeSubscribe(fp, body),
+      handleSyncOperation: ops.handle,
+    );
+    ops.syncHub = server.syncHub;
+    addTearDown(server.close);
+
+    final beta = PeerTlsClient(
+      context: clientContext('beta'),
+      endpoint: Uri.parse('https://127.0.0.1:${server.port}/studio/peer/v1'),
+      serverFingerprint: fingerprint('server'),
+    );
+    addTearDown(beta.close);
+    final reader = await beta.subscribe({
+      'operation': 'subscribe',
+      'grantId': 'g',
+      'permissionEpoch': 1,
+    });
+
+    final alpha = PeerTlsClient(
+      context: clientContext('alpha'),
+      endpoint: Uri.parse('https://127.0.0.1:${server.port}/studio/peer/v1'),
+      serverFingerprint: fingerprint('server'),
+    );
+    addTearDown(alpha.close);
+
+    await alpha.send({
+      'operation': 'play.deliver',
+      'envelope': {
+        'sessionId': 'crew-local',
+        'seq': 4,
+        'kind': 'event',
+        'scope': 'crew.confidential',
+        'payload': {'secret': 'nope'},
+      },
+    });
+
+    // Beta should only see keepalives, not the confidential envelope.
+    final frame = await reader.readJsonLine(timeout: const Duration(seconds: 4));
+    expect(frame['type'], 'sync.keepalive');
+    expect(frame['kind'], isNot('play.envelope'));
+  });
 }
