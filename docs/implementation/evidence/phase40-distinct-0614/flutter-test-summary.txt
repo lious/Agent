@@ -1,0 +1,259 @@
+ADR 0614 flutter test — one file at a time
+recordedAt=2026-12-08T13:34:00+08:00
+file 1: 40 All tests passed
+00:28 +26: UI0614 settings-body: open hwCodec interact hw-codec-honesty-badge
+00:29 +27: UI0614 settings-body: open hwCodec interact hw-codec-inspect-bridge
+00:30 +28: UI0614 settings-body: open hwCodec interact hw-codec-lgpl-gate
+00:32 +29: UI0614 settings-body: open hwCodec interact hw-codec-policy-error
+00:33 +30: UI0614 settings-body: open hwCodec interact hw-codec-probe-host
+00:34 +31: UI0614 settings-body: open hwCodec interact hw-codec-selection
+00:35 +32: UI0614 settings-body: open subscription interact subscription-last-error
+00:36 +33: UI0614 settings-body: open subscription interact subscription-manage
+00:37 +34: UI0614 settings-body: open subscription interact subscription-paywall-panel
+00:39 +35: UI0614 settings-body: open subscription interact subscription-plan-comparison
+00:40 +36: UI0614 settings-body: open subscription interact subscription-quota
+00:41 +37: UI0614 settings-body: open subscription interact subscription-quota-bar
+00:42 +38: UI0614 settings-body: open subscription interact subscription-restore
+00:43 +39: UI0614 settings-body: open subscription interact subscription-revocation
+00:45 +40: All tests passed!
+---
+file 2: 40 All tests passed
+00:33 +26: UI0614 settings-body: open releaseCompliance interact compliance-crash-opt-in
+00:34 +27: UI0614 settings-body: open releaseCompliance interact compliance-last-error
+00:35 +28: UI0614 settings-body: open releaseCompliance interact compliance-mark-store-pass
+00:36 +29: UI0614 settings-body: open releaseCompliance interact compliance-preflight-badge
+00:37 +30: UI0614 settings-body: open releaseCompliance interact compliance-preflight-result
+00:39 +31: UI0614 settings-body: open releaseCompliance interact compliance-preview-redaction
+00:40 +32: UI0614 settings-body: open releaseCompliance interact compliance-redaction-preview
+00:41 +33: UI0614 settings-body: open releaseCompliance interact compliance-region-policy
+00:42 +34: UI0614 settings-body: open releaseCompliance interact compliance-request-deletion
+00:43 +35: UI0614 settings-body: open releaseCompliance interact compliance-request-export
+00:44 +36: UI0614 settings-body: open releaseCompliance interact compliance-run-preflight
+00:45 +37: UI0614 drawer-body: open audioLoudness interact audio-loudness-limiter-panel
+00:46 +38: UI0614 drawer-body: open audioLoudness interact loudness-dsp-badge
+00:47 +39: UI0614 drawer-body: open audioLoudness interact loudness-last-error
+00:47 +40: All tests passed!
+---
+file 3: 40 All tests passed
+00:24 +26: UI0614 drawer-body: open qaErase interact erase-staged
+00:25 +27: UI0614 caption: format/panel interact workbench-open-captions
+00:25 +28: UI0614 caption: format/panel interact caption-panel
+00:26 +29: UI0614 caption: format/panel interact caption-add
+00:28 +30: UI0614 caption: format/panel interact caption-edit
+00:28 +31: UI0614 caption: format/panel interact caption-delete
+00:30 +32: UI0614 caption: format/panel interact caption-split
+00:30 +33: UI0614 caption: format/panel interact caption-trim
+00:31 +34: UI0614 caption: format/panel interact caption-follow-clip
+00:32 +35: UI0614 caption: format/panel interact caption-follow-source
+00:33 +36: UI0614 caption: format/panel interact caption-make-absolute
+00:34 +37: UI0614 caption: format/panel interact caption-export-ass
+00:35 +38: UI0614 caption: format/panel interact caption-export-status
+00:36 +39: UI0614 caption: format/panel interact pro-caption-secondary
+00:37 +40: All tests passed!
+---
+file 4: 40 All tests passed
+00:33 +26: UI0614 flow: select clip-v2 then open 动效
+00:35 +27: UI0614 flow: select clip-v2 then open 混音
+00:36 +28: UI0614 flow: select clip-v2 then open 基础
+00:37 +29: UI0614 flow: select clip-v2 then open 动态字幕
+00:38 +30: UI0614 flow: select clip-v2 then open 品牌
+00:39 +31: UI0614 timeline: select seeded workbench-clip-clip-a1
+00:40 +32: UI0614 flow: select clip-a1 then open 调色
+00:41 +33: UI0614 flow: select clip-a1 then open 动效
+00:42 +34: UI0614 flow: select clip-a1 then open 混音
+00:44 +35: UI0614 flow: select clip-a1 then open 基础
+00:44 +36: UI0614 flow: select clip-a1 then open 动态字幕
+00:45 +37: UI0614 flow: select clip-a1 then open 品牌
+00:46 +38: UI0614 timeline: select seeded workbench-clip-insert
+00:47 +39: UI0614 flow: select insert then open 调色
+00:48 +40: All tests passed!
+---
+file 5: 40 All tests passed
+00:29 +26: UI0614 chrome: tap workbench-back-to-hub with seeded session
+00:30 +27: UI0614 chrome: tap workbench-cheatsheet with seeded session
+00:30 +28: UI0614 chrome: tap workbench-export with seeded session
+00:31 +29: UI0614 chrome: tap workbench-open-filters with seeded session
+00:31 +30: UI0614 chrome: tap workbench-open-loudness with seeded session
+00:32 +31: UI0614 chrome: tap workbench-keyframes-expand with seeded session
+00:33 +32: UI0614 chrome: tap workbench-timeline-zoom with seeded session
+00:33 +33: UI0614 chrome: tap workbench-monitor-zoom with seeded session
+00:34 +34: UI0614 chrome: tap workbench-zone-switcher with seeded session
+00:34 +35: UI0614 chrome: tap workbench-title with seeded session
+00:35 +36: UI0614 chrome: tap workbench-project-title with seeded session
+00:35 +37: UI0614 chrome: tap workbench-play with seeded session
+00:36 +38: UI0614 chrome: tap workbench-frame-back with seeded session
+00:37 +39: UI0614 chrome: tap workbench-frame-forward with seeded session
+00:38 +40: All tests passed!
+---
+file 6: 40 All tests passed
+00:18 +26: UI0614 hub: tap creation-hub-tool-audio
+00:19 +27: UI0614 hub: tap creation-hub-tool-erase
+00:20 +28: UI0614 hub: tap creation-hub-tool-hdr
+00:20 +29: UI0614 hub: tap creation-hub-tool-templates
+00:21 +30: UI0614 hub: tap creation-hub-rename-field
+00:21 +31: UI0614 hub: tap creation-hub-confirm-delete
+00:21 +32: UI0614 hub: tap creation-hub-rename-confirm
+00:21 +33: UI0614 pro: interact pro-caption-secondary
+00:22 +34: UI0614 pro: interact pro-caption-state
+00:22 +35: UI0614 pro: interact pro-compact-menu
+00:23 +36: UI0614 pro: interact pro-detect-beats
+00:23 +37: UI0614 pro: interact pro-interchange
+00:24 +38: UI0614 pro: interact pro-interchange-apply
+00:25 +39: UI0614 pro: interact pro-interchange-export
+00:25 +40: All tests passed!
+---
+file 7: 40 All tests passed
+00:19 +26: UI0614 surface: interact media-overwrite
+00:20 +27: UI0614 surface: interact media-path-confirm
+00:20 +28: UI0614 surface: interact media-path-field
+00:21 +29: UI0614 surface: interact smart-prerender-note
+00:22 +30: UI0614 surface: interact smart-prerender-run-dirty
+00:23 +31: UI0614 surface: interact smart-prerender-seed-demo
+00:24 +32: UI0614 surface: interact smart-prerender-stale-count
+00:24 +33: UI0614 surface: interact smart-prerender-status-bar
+00:25 +34: UI0614 surface: interact smart-prerender-valid-count
+00:25 +35: UI0614 live: interact live-caption-contrast-status
+00:26 +36: UI0614 live: interact live-caption-overlay
+00:26 +37: UI0614 live: interact live-caption-overlay-audit
+00:27 +38: UI0614 live: interact live-caption-safe-status
+00:28 +39: UI0614 live: interact live-caption-style-label
+00:28 +40: All tests passed!
+---
+file 8: 40 All tests passed
+00:22 +26: UI0614 action: open 混音 interact p12-bus-duck-on
+00:24 +27: UI0614 action: open 混音 interact p12-loudness-badge
+00:25 +28: UI0614 action: open 混音 interact p12-multicam-audio-follow
+00:27 +29: UI0614 action: open 混音 interact p12-multicam-audio-locked
+00:28 +30: UI0614 action: open 动效 interact p12-multicam-quality
+00:29 +31: UI0614 action: open 基础 interact p12-roundtrip-audit
+00:31 +32: UI0614 action: open 动效 interact p13-fx-graph
+00:32 +33: UI0614 action: open 基础 interact p13-kf-speed
+00:33 +34: UI0614 action: open 基础 interact p13-kf-value
+00:33 +35: UI0614 action: open 动效 interact p13-mask-feather-off
+00:35 +36: UI0614 action: open 动效 interact p13-mask-feather-on
+00:37 +37: UI0614 action: open 动效 interact p13-mask-follow
+00:39 +38: UI0614 action: open 动效 interact p13-mask-invert-off
+00:40 +39: UI0614 action: open 动效 interact p13-mask-invert-on
+00:42 +40: All tests passed!
+---
+file 9: 40 All tests passed
+00:30 +26: UI0614 action: open 品牌 interact p16-brand-fixes
+00:31 +27: UI0614 action: open 品牌 interact p16-brand-palette
+00:31 +28: UI0614 action: open 品牌 interact p16-brand-verdict
+00:32 +29: UI0614 action: open 调色 interact p16-lut-cube
+00:33 +30: UI0614 action: open 调色 interact p16-lut-sample
+00:34 +31: UI0614 action: open 调色 interact p16-scope-illegal
+00:36 +32: UI0614 action: open 调色 interact p16-scope-legal
+00:37 +33: UI0614 action: open 调色 interact p16-scope-summary
+00:38 +34: UI0614 action: open 混音 interact p16-thumb-collision
+00:39 +35: UI0614 action: open 混音 interact p16-thumb-readability
+00:40 +36: UI0614 action: open 基础 interact p17-batch-corrections
+00:40 +37: UI0614 action: open 基础 interact p17-batch-hero-hero_neutral
+00:41 +38: UI0614 action: open 基础 interact p17-batch-hero-hero_warm
+00:42 +39: UI0614 action: open 基础 interact p17-batch-summary
+00:43 +40: All tests passed!
+---
+file 10: 40 All tests passed
+00:31 +26: UI0614 queue: open render queue interact p18-publish-platform-bilibili_video
+00:32 +27: UI0614 queue: open render queue interact p18-publish-platform-instagram_reels
+00:33 +28: UI0614 queue: open render queue interact p18-publish-platform-tiktok_short
+00:34 +29: UI0614 queue: open render queue interact p18-publish-platform-youtube_long
+00:36 +30: UI0614 queue: open render queue interact p18-qc-analyze
+00:36 +31: UI0614 queue: open render queue interact p18-qc-markdown
+00:37 +32: UI0614 queue: open render queue interact p18-qc-profile-broadcast_ebu_r128
+00:38 +33: UI0614 queue: open render queue interact p18-qc-profile-short_vertical_social
+00:39 +34: UI0614 queue: open render queue interact p18-qc-profile-youtube_4k_web
+00:40 +35: UI0614 queue: open render queue interact p18-qc-summary
+00:41 +36: UI0614 queue: open render queue interact p18-qc-verdict
+00:41 +37: UI0614 action: open 动效 interact p18-stab-profile-action_fast
+00:43 +38: UI0614 action: open 动效 interact p18-stab-profile-gimbal_smooth
+00:45 +39: UI0614 action: open 动效 interact p18-stab-profile-handheld_natural
+00:47 +40: All tests passed!
+---
+file 11: 40 All tests passed
+00:28 +26: UI0614 action: open 混音 interact p20-cleanup-graph
+00:29 +27: UI0614 action: open 基础 interact p20-cut-cuts
+00:30 +28: UI0614 action: open 基础 interact p20-cut-shots
+00:31 +29: UI0614 action: open 基础 interact p20-cut-slices
+00:31 +30: UI0614 media: interact p20-health-fixes
+00:32 +31: UI0614 media: interact p20-health-issues
+00:32 +32: UI0614 media: interact p20-health-note
+00:33 +33: UI0614 media: interact p20-health-plan
+00:34 +34: UI0614 media: interact p20-health-score
+00:34 +35: UI0614 media: interact p20-health-title
+00:35 +36: UI0614 queue: open render queue interact p20-matrix-markdown
+00:36 +37: UI0614 queue: open render queue interact p20-matrix-summary
+00:36 +38: UI0614 action: open 基础 interact p21-broll-coverage
+00:37 +39: UI0614 action: open 基础 interact p21-broll-graph
+00:38 +40: All tests passed!
+---
+file 12: 40 All tests passed
+00:26 +26: UI0614 action: open 基础 interact p24-join-timing
+00:27 +27: UI0614 action: open 基础 interact p24-join-warnings
+00:28 +28: UI0614 action: open 调色 interact p24-legalize-diagnostics
+00:29 +29: UI0614 action: open 调色 interact p24-legalize-hash
+00:30 +30: UI0614 action: open 调色 interact p24-legalize-range
+00:31 +31: UI0614 action: open 动效 interact p24-xfade-timing
+00:32 +32: UI0614 action: open 混音 interact p25-declick-timing
+00:34 +33: UI0614 action: open 混音 interact p25-declick-warnings
+00:35 +34: UI0614 action: open 基础 interact p25-deflicker-hash
+00:36 +35: UI0614 action: open 基础 interact p25-deflicker-metrics
+00:36 +36: UI0614 action: open 基础 interact p25-fit-size
+00:37 +37: UI0614 action: open 混音 interact p26-adeclip-timing
+00:38 +38: UI0614 action: open 混音 interact p26-adeclip-warnings
+00:39 +39: UI0614 action: open 动效 interact p26-crop-size
+00:41 +40: All tests passed!
+---
+file 13: 40 All tests passed
+00:31 +26: UI0614 action: open 动效 interact p30-expand-metrics
+00:32 +27: UI0614 action: open 动效 interact p30-expand-warnings
+00:33 +28: UI0614 action: open 混音 interact p30-hiss-timing
+00:34 +29: UI0614 action: open 混音 interact p30-hiss-warnings
+00:36 +30: UI0614 action: open 混音 interact p31-hum-error
+00:37 +31: UI0614 action: open 混音 interact p31-hum-timing
+00:38 +32: UI0614 action: open 混音 interact p31-hum-warnings
+00:39 +33: UI0614 action: open 动效 interact p31-keystone-core
+00:40 +34: UI0614 action: open 动效 interact p31-keystone-error
+00:41 +35: UI0614 action: open 动效 interact p31-keystone-metrics
+00:42 +36: UI0614 action: open 混音 interact p32-emphasis-error
+00:43 +37: UI0614 action: open 混音 interact p32-emphasis-timing
+00:44 +38: UI0614 action: open 混音 interact p32-emphasis-warnings
+00:45 +39: UI0614 action: open 动效 interact p32-ivtc-core
+00:47 +40: All tests passed!
+---
+file 14: 40 All tests passed
+00:30 +26: UI0614 queue: open render queue interact p36-bake-motion-on
+00:31 +27: UI0614 action: open 品牌 interact p6-brand-diff
+00:32 +28: UI0614 action: open 品牌 interact p6-brand-incomplete
+00:33 +29: UI0614 action: open 品牌 interact p6-brand-note
+00:34 +30: UI0614 action: open 品牌 interact p6-brand-starter
+00:35 +31: UI0614 queue: open render queue interact p6-filtergraph-complex
+00:36 +32: UI0614 queue: open render queue interact p6-filtergraph-executor
+00:37 +33: UI0614 queue: open render queue interact p6-filtergraph-note
+00:37 +34: UI0614 queue: open render queue interact p6-filtergraph-unsupported
+00:38 +35: UI0614 action: open 基础 interact p6-monitor-overlay-label
+00:39 +36: UI0614 action: open 基础 interact p6-review-add
+00:40 +37: UI0614 action: open 基础 interact p6-review-body
+00:40 +38: UI0614 action: open 基础 interact p6-review-markdown
+00:41 +39: UI0614 action: open 基础 interact p6-review-open
+00:42 +40: All tests passed!
+---
+file 15: 30 All tests passed
+00:16 +16: UI0614 action: open 基础 interact p7-vision-track
+00:17 +17: UI0614 settings-body: open settings interact p8-model-download-plan
+00:18 +18: UI0614 action: open 基础 interact p8-model-offload-lease
+00:19 +19: UI0614 action: open 基础 interact p9-ai-pipeline-note
+00:20 +20: UI0614 settings-body: open settings interact p9-handoff-refresh
+00:20 +21: UI0614 settings-body: open settings interact p9-handoff-simulate-peer
+00:21 +22: UI0614 settings-body: open settings interact p9-handoff-status
+00:22 +23: UI0614 compact: narrow shell tap workbench-compact-preview-tab
+00:22 +24: UI0614 compact: narrow shell tap workbench-compact-media-tab
+00:23 +25: UI0614 compact: narrow shell tap workbench-compact-inspector-tab
+00:23 +26: UI0614 settings-meta: interact settings-close
+00:24 +27: UI0614 settings-meta: interact settings-local-capabilities
+00:25 +28: UI0614 settings-meta: interact settings-local-drafts
+00:26 +29: UI0614 settings-meta: interact settings-web-boundary
+00:27 +30: All tests passed!
+---
+
+TOTAL 590/590 All tests passed
