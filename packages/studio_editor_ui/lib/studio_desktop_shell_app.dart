@@ -21,11 +21,13 @@ import 'creation_drafts_storage.dart';
 
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_editor_ui/art_reachability_surfaces.dart';
 import 'package:studio_editor_ui/creation_drafts.dart';
 import 'package:studio_editor_ui/creation_hub.dart';
 import 'package:studio_editor_ui/desktop_interaction.dart';
 import 'package:studio_editor_ui/desktop_workbench_shell.dart';
 import 'package:studio_editor_ui/settings_capability_center.dart';
+import 'package:studio_editor_ui/shell_destination_wiring.dart';
 import 'package:studio_editor_ui/shell_panel_host.dart';
 import 'package:studio_editor_ui/model_pack_transfer.dart';
 import 'package:studio_editor_ui/studio_platform_ux.dart';
@@ -35,7 +37,16 @@ import 'package:studio_prefab_assets/studio_prefab_assets.dart';
 
 export 'settings_capability_center.dart';
 
-enum StudioDesktopRoute { hub, workbench }
+enum StudioDesktopRoute {
+  hub,
+  workbench,
+  agent,
+  sceneWorkflow,
+  castPlay,
+  murderPlay,
+  characters,
+  preview3dTool,
+}
 
 class StudioDesktopShellApp extends StatefulWidget {
   const StudioDesktopShellApp({
@@ -116,6 +127,7 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
   late final bool _ownedDrafts;
   late final bool _ownedSession;
   late StudioDesktopRoute route;
+  StudioFeatureEntry? hubEntry;
   final _router = const DesktopKeyRouter();
   final _pointer = const DesktopPointerRouter();
   final _focus = FocusNode();
@@ -221,7 +233,10 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
     drafts.close();
     session.closeSettings();
     session.cheatsheetOpen = false;
-    setState(() => route = StudioDesktopRoute.hub);
+    setState(() {
+      route = StudioDesktopRoute.hub;
+      hubEntry = null;
+    });
   }
 
   void openWorkbench(CreationDraft draft) {
@@ -261,17 +276,64 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
   void handleHubAction(StudioFeatureEntry entry) {
     if (entry == StudioFeatureEntry.toolTemplates) {
       drafts.setSection(CreationHubSection.templates);
+      setState(() {
+        route = StudioDesktopRoute.hub;
+        hubEntry = entry;
+      });
       return;
     }
-    final kind = draftKindForScene(entry);
-    final draft = drafts.create(kind: kind);
-    final target = hubShortcutTargets[entry];
-    if (target != null) session.openDrawer(target);
-    if (entry == StudioFeatureEntry.imageEditErase ||
-        entry == StudioFeatureEntry.toolErase) {
-      session.openDrawer(StudioFeatureEntry.qaErase);
+    if (entry == StudioFeatureEntry.drafts) {
+      drafts.setSection(CreationHubSection.drafts);
+      setState(() {
+        route = StudioDesktopRoute.hub;
+        hubEntry = entry;
+      });
+      return;
     }
-    openWorkbench(draft);
+
+    final destination = shellDestinationFor(entry);
+    hubEntry = entry;
+
+    switch (destination) {
+      case StudioShellDestination.hub:
+        setState(() => route = StudioDesktopRoute.hub);
+        return;
+      case StudioShellDestination.agent:
+        setState(() => route = StudioDesktopRoute.agent);
+        return;
+      case StudioShellDestination.castPlay:
+        setState(() => route = StudioDesktopRoute.castPlay);
+        return;
+      case StudioShellDestination.murderPlay:
+        setState(() => route = StudioDesktopRoute.murderPlay);
+        return;
+      case StudioShellDestination.characters:
+        setState(() => route = StudioDesktopRoute.characters);
+        return;
+      case StudioShellDestination.preview3dTool:
+        setState(() => route = StudioDesktopRoute.preview3dTool);
+        return;
+      case StudioShellDestination.sceneWorkflow:
+        {
+          final kind = draftKindForScene(entry);
+          drafts.create(kind: kind);
+          setState(() => route = StudioDesktopRoute.sceneWorkflow);
+          return;
+        }
+      case StudioShellDestination.workbench:
+        {
+          final kind = draftKindForScene(entry);
+          final draft = drafts.create(kind: kind);
+          final target = hubShortcutTargets[entry];
+          if (target != null) session.openDrawer(target);
+          if (entry == StudioFeatureEntry.imageEditErase ||
+              entry == StudioFeatureEntry.toolErase) {
+            session.openDrawer(StudioFeatureEntry.qaErase);
+          }
+          openWorkbench(draft);
+          return;
+        }
+    }
   }
 
   void openSettings([StudioFeatureEntry? entry]) {
@@ -361,55 +423,107 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
               );
             },
           );
-          final body = route == StudioDesktopRoute.workbench
-              ? DesktopWorkbenchShell(
-                  session: session,
-                  drafts: drafts,
-                  profile: profile,
-                  controllers: controllers,
-                  onBackToHub: openHub,
-                  onOpenSettings: openSettings,
-                  widthOverride: width,
-                  mediaSources: {
-                    ...widget.mediaSources,
-                    ...session.mediaSources,
-                  },
-                  mediaBin: bin(),
-                  mediaToolbar: toolbar,
-                  filmstripCache: widget.filmstripCache,
-                  professionalPcmLoader: widget.professionalPcmLoader,
-                  renderExecutor: widget.renderExecutor,
-                  asrTranscriber: widget.asrTranscriber,
-                  visionTracker: widget.visionTracker,
-                  portraitMatter: widget.portraitMatter,
-                  voiceEnhancer: widget.voiceEnhancer,
-                  sceneCutDetector: widget.sceneCutDetector,
-                  captionTranslator: widget.captionTranslator,
-                  renderOutputDirectory: widget.renderOutputDirectory,
-                  renderPayloadExists: widget.renderPayloadExists,
-                  waveformCache: widget.waveformCache,
-                  prefabLoader: prefabLoader,
-                  prefabRegistry: prefabRegistry,
-                )
-              : CreationHubScreen(
-                  mediaToolbar: toolbar,
-                  drafts: drafts,
-                  profile: profile,
-                  onOpenDraft: openWorkbench,
-                  onHubAction: handleHubAction,
-                  onOpenSettings: openSettings,
-                  onUseTemplate: useTemplate,
-                  prefabLoader: prefabLoader,
-                  prefabRegistry: prefabRegistry,
-                  onOpenHandoff: () {
-                    session.openDrawer(StudioFeatureEntry.collabConflict);
-                    if (drafts.openDraft == null) {
-                      handleHubAction(StudioFeatureEntry.newVideoProject);
-                    } else {
-                      setState(() => route = StudioDesktopRoute.workbench);
-                    }
-                  },
-                );
+          final compact = profile.showBottomNavigation;
+          final isWeb = profile.kind == StudioPlatformUxKind.webDesktop;
+          Widget hubScreen() => CreationHubScreen(
+                mediaToolbar: toolbar,
+                drafts: drafts,
+                profile: profile,
+                onOpenDraft: openWorkbench,
+                onHubAction: handleHubAction,
+                onOpenSettings: openSettings,
+                onUseTemplate: useTemplate,
+                prefabLoader: prefabLoader,
+                prefabRegistry: prefabRegistry,
+                onOpenHandoff: () {
+                  session.openDrawer(StudioFeatureEntry.collabConflict);
+                  if (drafts.openDraft == null) {
+                    handleHubAction(StudioFeatureEntry.newVideoProject);
+                  } else {
+                    setState(() => route = StudioDesktopRoute.workbench);
+                  }
+                },
+              );
+          final Widget body;
+          switch (route) {
+            case StudioDesktopRoute.workbench:
+              body = DesktopWorkbenchShell(
+                session: session,
+                drafts: drafts,
+                profile: profile,
+                controllers: controllers,
+                onBackToHub: openHub,
+                onOpenSettings: openSettings,
+                widthOverride: width,
+                mediaSources: {
+                  ...widget.mediaSources,
+                  ...session.mediaSources,
+                },
+                mediaBin: bin(),
+                mediaToolbar: toolbar,
+                filmstripCache: widget.filmstripCache,
+                professionalPcmLoader: widget.professionalPcmLoader,
+                renderExecutor: widget.renderExecutor,
+                asrTranscriber: widget.asrTranscriber,
+                visionTracker: widget.visionTracker,
+                portraitMatter: widget.portraitMatter,
+                voiceEnhancer: widget.voiceEnhancer,
+                sceneCutDetector: widget.sceneCutDetector,
+                captionTranslator: widget.captionTranslator,
+                renderOutputDirectory: widget.renderOutputDirectory,
+                renderPayloadExists: widget.renderPayloadExists,
+                waveformCache: widget.waveformCache,
+                prefabLoader: prefabLoader,
+                prefabRegistry: prefabRegistry,
+              );
+            case StudioDesktopRoute.agent:
+              body = AgentConversationPage(
+                onBack: openHub,
+                compact: compact,
+                onOpenWorkbench: () {
+                  final draft = drafts.openDraft ??
+                      drafts.create(kind: CreationDraftKind.video);
+                  openWorkbench(draft);
+                },
+              );
+            case StudioDesktopRoute.sceneWorkflow:
+              body = SceneWorkflowPage(
+                entry: hubEntry ?? StudioFeatureEntry.sceneMarketing,
+                draft: drafts.openDraft ??
+                    drafts.create(kind: CreationDraftKind.marketing),
+                onBack: openHub,
+                compact: compact,
+                onOpenWorkbench: () {
+                  final draft = drafts.openDraft;
+                  if (draft != null) openWorkbench(draft);
+                },
+              );
+            case StudioDesktopRoute.castPlay:
+              body = PlayPresentationPage(
+                entry: StudioFeatureEntry.castCrew,
+                onBack: openHub,
+                compact: compact,
+              );
+            case StudioDesktopRoute.murderPlay:
+              body = PlayPresentationPage(
+                entry: StudioFeatureEntry.murderMystery,
+                onBack: openHub,
+                compact: compact,
+              );
+            case StudioDesktopRoute.characters:
+              body = CharactersPage(
+                onBack: openHub,
+                compact: compact,
+                voiceRuntimeAvailable: !isWeb && !compact,
+              );
+            case StudioDesktopRoute.preview3dTool:
+              body = Preview3dToolPage(
+                onBack: openHub,
+                compact: compact,
+              );
+            case StudioDesktopRoute.hub:
+              body = hubScreen();
+          }
           final stack = Stack(
             children: [
               body,

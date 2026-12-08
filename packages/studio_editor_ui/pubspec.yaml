@@ -73,6 +73,9 @@
     },
     "studio_model_runtime": {
       "path": "../studio_model_runtime"
+    },
+    "studio_play": {
+      "path": "../studio_play"
     }
   },
   "dev_dependencies": {

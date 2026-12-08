@@ -249,14 +249,30 @@ class CreationHubScreen extends StatelessWidget {
                     onHubAction(StudioFeatureEntry.newVideoProject),
               ),
               cta(
-                key: const Key('creation-hub-image-edit'),
-                label: featureEntryTitle(StudioFeatureEntry.imageEditErase),
-                onPressed: () => onHubAction(StudioFeatureEntry.imageEditErase),
+                key: const Key('creation-hub-agent'),
+                label: featureEntryTitle(StudioFeatureEntry.agentConversation),
+                onPressed: () =>
+                    onHubAction(StudioFeatureEntry.agentConversation),
               ),
               cta(
                 key: const Key('creation-hub-ai-script'),
                 label: featureEntryTitle(StudioFeatureEntry.aiScriptToFilm),
                 onPressed: () => onHubAction(StudioFeatureEntry.aiScriptToFilm),
+              ),
+              cta(
+                key: const Key('creation-hub-image-edit'),
+                label: featureEntryTitle(StudioFeatureEntry.imageEditErase),
+                onPressed: () => onHubAction(StudioFeatureEntry.imageEditErase),
+              ),
+              cta(
+                key: const Key('creation-hub-cast'),
+                label: featureEntryTitle(StudioFeatureEntry.castCrew),
+                onPressed: () => onHubAction(StudioFeatureEntry.castCrew),
+              ),
+              cta(
+                key: const Key('creation-hub-murder'),
+                label: featureEntryTitle(StudioFeatureEntry.murderMystery),
+                onPressed: () => onHubAction(StudioFeatureEntry.murderMystery),
               ),
             ],
           ),
@@ -267,18 +283,45 @@ class CreationHubScreen extends StatelessWidget {
             child: Text(drafts.scenesExpanded ? '收起场景向导' : '展开场景向导'),
           ),
           if (drafts.scenesExpanded)
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final scene in officialSceneEntries)
-                  OutlinedButton(
-                    key: Key('creation-hub-scene-${sceneIdFor(scene)}'),
-                    onPressed: () => onHubAction(scene),
-                    child: Text(featureEntryTitle(scene)),
+            large
+                ? SizedBox(
+                    height: buttonHeight + 16,
+                    child: ListView(
+                      key: const Key('creation-hub-scenes-scroll'),
+                      scrollDirection: Axis.horizontal,
+                      children: [
+                        for (final scene in officialSceneEntries)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                minHeight: buttonHeight,
+                                minWidth: 140,
+                              ),
+                              child: OutlinedButton(
+                                key: Key(
+                                  'creation-hub-scene-${sceneIdFor(scene)}',
+                                ),
+                                onPressed: () => onHubAction(scene),
+                                child: Text(featureEntryTitle(scene)),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  )
+                : Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final scene in officialSceneEntries)
+                        OutlinedButton(
+                          key: Key('creation-hub-scene-${sceneIdFor(scene)}'),
+                          onPressed: () => onHubAction(scene),
+                          child: Text(featureEntryTitle(scene)),
+                        ),
+                    ],
                   ),
-              ],
-            ),
         ],
       ),
     );
@@ -290,6 +333,8 @@ class CreationHubScreen extends StatelessWidget {
       (StudioFeatureEntry.toolAudio, Key('creation-hub-tool-audio')),
       (StudioFeatureEntry.toolErase, Key('creation-hub-tool-erase')),
       (StudioFeatureEntry.toolHdr, Key('creation-hub-tool-hdr')),
+      (StudioFeatureEntry.toolPreview3d, Key('creation-hub-tool-preview3d')),
+      (StudioFeatureEntry.toolCharacters, Key('creation-hub-tool-characters')),
       (StudioFeatureEntry.toolTemplates, Key('creation-hub-tool-templates')),
     ];
     return Padding(
@@ -304,10 +349,18 @@ class CreationHubScreen extends StatelessWidget {
             runSpacing: 8,
             children: [
               for (final item in items)
-                OutlinedButton(
-                  key: item.$2,
-                  onPressed: () => onHubAction(item.$1),
-                  child: Text(featureEntryTitle(item.$1)),
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: profile.useLargeTouchCtas
+                        ? minTouchLogicalPx
+                        : 40,
+                    minWidth: profile.useLargeTouchCtas ? 120 : 88,
+                  ),
+                  child: OutlinedButton(
+                    key: item.$2,
+                    onPressed: () => onHubAction(item.$1),
+                    child: Text(featureEntryTitle(item.$1)),
+                  ),
                 ),
             ],
           ),

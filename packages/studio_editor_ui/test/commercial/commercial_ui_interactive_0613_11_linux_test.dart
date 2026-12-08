@@ -121,7 +121,8 @@ void main() {
         find.byKey(const Key('desktop-workbench-shell')).evaluate().isNotEmpty ||
             find.byKey(const Key('creation-hub-screen')).evaluate().isNotEmpty ||
             find.byKey(const Key('pro-timeline-editor')).evaluate().isNotEmpty ||
-            find.byKey(const Key('creation-hub-ai-script')).evaluate().isNotEmpty,
+            find.byKey(const Key('creation-hub-ai-script')).evaluate().isNotEmpty ||
+            find.byKey(const Key('shell-scene-surface')).evaluate().isNotEmpty,
         isTrue,
       );
     } else {
