@@ -1,9 +1,17 @@
-# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.36
+# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.37
 
 日期：2026-12-07（Asia/Shanghai）  
 基线 tip（第一轮报告）：`a7e5e476596e622176bb9bccedc6750db2838ce4`（ADR 0564）  
 计划原文：`7e058a8c`（ADR 0562）；CST-W1：`724b66cf`（ADR 0563）  
 English theme: *Full commercial-launch coverage — every feature & operation chain on Linux/Web/Android; no sampling theater*
+
+## 0ah. v1.37 修订（ADR 0619 · 交互场景目录增长 + 六端适配骨架 · t429u+t430u）
+
+- 在 tip `68ff8bb9`（0618）之上：目录优先；**coveredInteractiveUi** = 已执行全链路 catalog scenarioId（按平台）。
+- **t430u**：全平台集合固定为 ios / android / windows / linux / macos / web；地板 **每端 ≥10000**（非加总）。Schema v1.1：`shared` + `platforms.<os>.{uiDisplay,interactionResponse,…}`；UI/响应平台差异走覆盖，不 ×6 复制 scenarioId。
+- 目录诚实扩展：**unique designed=1687**（+701）；designed/platform 见 inventory；无法靠凑数到 10000。
+- Linux 参考适配 + pilot：**23/23** `flutter test` 全绿。Web/Android/iOS/Windows/macOS = stub（`tools/3platform/adapters/`）。
+- Inventory：linux `coveredInteractiveUi=23`；其余端 0；**densityBarMet=false**；正式验收未标。
 
 ## 0ag. v1.36 修订（ADR 0617 · Linux 可视化交互 UI · t424u+t425u）
 

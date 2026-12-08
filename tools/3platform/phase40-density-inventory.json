@@ -1,7 +1,7 @@
 {
   "schema": "studio.phase40.densityInventory.v1",
   "timezone": "Asia/Shanghai",
-  "recordedAt": "2026-12-08T11:14:36+08:00",
+  "recordedAt": "2026-12-08T15:18:10+08:00",
   "rule": "REVOKED as floor evidence under t421u/t422u (ADR 0595). Parameterized mega/dense cases do NOT count toward ≥5000. Floor is PER-PLATFORM distinct behaviors — see phase40-distinct-coverage-inventory.json v2.",
   "ownerBar": "t421u distinct full-feature + t422u per-platform ≥5000 (ADR 0595); legacy t419u mega count revoked",
   "baselineTip": "8688d111",
@@ -256,10 +256,10 @@
     "t422u": "per-platform",
     "t423u": "floor 10000"
   },
-  "adr": "0605",
+  "adr": "0619",
   "counting": "v3",
-  "note": "Distinct coverage in phase40-distinct-coverage-inventory.json (v3). densityBarMet=false until covered≥10000.",
-  "pointsTo": "tools/3platform/phase40-distinct-coverage-inventory.json",
+  "note": "t429u/t430u: interactive floor is executed full-chain per platform; densityBarMet false",
+  "pointsTo": "tools/3platform/phase40-interactive-scenario-catalog.json",
   "linux": {
     "designedDistinctApprox": 8981,
     "coveredDistinctApprox": 5645,

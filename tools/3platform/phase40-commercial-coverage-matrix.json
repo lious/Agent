@@ -2048,5 +2048,6 @@
     "ADR 0611 t424u: +50 interactive testWidgets; coveredInteractiveUi≈157; catalog covered≈8487; densityBarMet false.",
     "ADR 0616 t424u: +553 interactive testWidgets; coveredInteractiveUi≈2672; catalog covered≈11002; densityBarMet false."
   ],
-  "adr0618Note": "ADR 0618 t429u catalog-first; coveredInteractiveUi demoted to 0; designedCatalog=986; gapToDesign=9014."
+  "adr0618Note": "ADR 0618 t429u catalog-first; coveredInteractiveUi demoted to 0; designedCatalog=986; gapToDesign=9014.",
+  "adr0619Note": "ADR 0619 t429u+t430u: catalog v1.1; unique designed=1687; six platforms floors; linux pilot 23/23; coveredInteractiveUi linux=23 others 0; densityBarMet false."
 }
