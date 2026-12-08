@@ -1,8 +1,8 @@
 {
   "schema": "studio.phase40.commercialSystemTest.v2",
   "timezone": "Asia/Shanghai",
-  "recordedAt": "2026-12-08T09:35:00+08:00",
-  "priorTip": "d075efa83c8ea8eff72f04fa953f085bdf794895",
+  "recordedAt": "2026-12-08T09:45:00+08:00",
+  "priorTip": "8a14727c504f5ae84b140812ebddaab1cb05029c",
   "matrix": "tools/3platform/phase40-commercial-coverage-matrix.json",
   "adrs": [
     "0562",
@@ -27,7 +27,8 @@
     "0581",
     "0582",
     "0583",
-    "0584"
+    "0584",
+    "0585"
   ],
   "uiInteraction": {
     "promotedFromPlanTap": 0,
@@ -62,17 +63,18 @@
     ],
     "cloudAutomatableUiNearCeiling": true,
     "marksProjectJsonRoundTrip": true,
-    "densityCampaign": true
+    "densityCampaign": true,
+    "densityBarMet": true
   },
   "officialAcceptanceMarkedComplete": false,
   "gates": {
-    "fullDirectedPlusCommercial": "757/757 (+1 skipped) — prior 605 + 152 commercial",
-    "commercialOnly": "439/439 (+1 skipped) — ADR 0584",
-    "documentRippleFamilyDense2": "66/66",
-    "xdUnitDense": "63/63 — covered_unit; NOT XD formal",
-    "densityInventory": "feature-bucket sum ≈706/700; residual small gaps + shell_gap_slip_slide + XD formal",
+    "fullDirectedPlusCommercial": "776/776 (+1 skipped) — prior 757 + 19 commercial",
+    "commercialOnly": "458/458 (+1 skipped) — ADR 0585",
+    "densityBar": "MET — every feature bucket ≥ target (ADR 0585)",
+    "documentRippleResidual": "18/18",
+    "xdUnitResidual": "17/17 — covered_unit; NOT XD formal",
     "webCommercialCombined": "14/14"
   },
-  "ciNote": "CI URLs after 0584 push",
-  "note": "ADR 0584 density remaining gaps; plan-tap 8; acceptance unmet"
+  "ciNote": "CI URLs after 0585 push",
+  "note": "ADR 0585 density residuals closed; stop grab-bags; launch blockers remain"
 }

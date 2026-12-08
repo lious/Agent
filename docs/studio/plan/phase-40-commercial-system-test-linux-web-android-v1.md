@@ -1,9 +1,17 @@
-# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.18
+# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.19
 
 日期：2026-12-07（Asia/Shanghai）  
 基线 tip（第一轮报告）：`a7e5e476596e622176bb9bccedc6750db2838ce4`（ADR 0564）  
 计划原文：`7e058a8c`（ADR 0562）；CST-W1：`724b66cf`（ADR 0563）  
 English theme: *Full commercial-launch coverage — every feature & operation chain on Linux/Web/Android; no sampling theater*
+
+## 0p. v1.19 修订（ADR 0585 / t418u · 密度零头收口 · 停止灌水）
+
+- 补齐各功能桶至 ≥ 目标：core +13、ripple document +18、media +6、XD unit +17。
+- **密度条已满足**；`shell_gap_slip_slide_buttons` 与 XD 正式验收仍诚实开放。
+- Linux commercial：**458/458 (+1 skipped)**；估算 full directed+commercial：**776/776 (+1 skipped)**。
+- 不再继续无目的密度灌水；下一步只处理上线门禁（I-010/I-023/真机/商店/付费/Web encode/冷启动/XD 正式）。
+- `ui_interaction` **106** / `plan_tap` **8**；acceptancePolicy 全 false。
 
 ## 0o. v1.18 修订（ADR 0584 / t418u · 剩余密度缺口收口）
 

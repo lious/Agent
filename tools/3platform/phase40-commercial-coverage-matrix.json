@@ -1,7 +1,7 @@
 {
   "schema": "studio.phase40.commercialCoverageMatrix.v2",
   "ownerBar": "t404u full feature+operation paths; t403u Linux/Web/Android first; Actions iOS/Win/mac later docs-only",
-  "baselineTip": "d075efa83c8ea8eff72f04fa953f085bdf794895",
+  "baselineTip": "8a14727c504f5ae84b140812ebddaab1cb05029c",
   "shellSurfaces": [
     {
       "id": "SHELL-timeline",
@@ -1375,8 +1375,8 @@
     {
       "id": "GAP-density-timeline-agent",
       "name": "时间线/Agent 对话创作用例密度（≥50/人天）",
-      "severity": "campaign_near_met_adr_0584",
-      "evidence": "feature-bucket sum ≈706/700; residual core/ripple/media/XD unit small gaps; shell_gap_slip_slide_buttons; XD formal open"
+      "severity": "met_adr_0585_all_buckets",
+      "evidence": "all feature buckets ≥ target; residual shell_gap_slip_slide_buttons + XD formal remain product launch gaps"
     }
   ],
   "operationChains": [
@@ -1826,6 +1826,19 @@
       "web": "n/a",
       "android": "n/a",
       "evidence": "commercial_cross_device_handoff_dense_test 63; NOT XD formal"
+    },
+    {
+      "id": "CHAIN-density-residual-0585",
+      "steps": [
+        "core residual",
+        "ripple residual applyEdit",
+        "media residual",
+        "xd unit residual"
+      ],
+      "linux": "covered_density_bar_met",
+      "web": "partial",
+      "android": "gap",
+      "evidence": "ADR 0585 residual suites; density bar met"
     }
   ],
   "acceptancePolicy": {

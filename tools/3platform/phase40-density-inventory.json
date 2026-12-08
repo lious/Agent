@@ -1,10 +1,10 @@
 {
   "schema": "studio.phase40.densityInventory.v1",
   "timezone": "Asia/Shanghai",
-  "recordedAt": "2026-12-08T09:35:00+08:00",
+  "recordedAt": "2026-12-08T09:45:00+08:00",
   "rule": "≥50 behavioral test cases per estimated person-day of feature complexity; honesty over inflation; placeholders forbidden",
   "ownerBar": "t417u/t418u density + t416u marks/shortcuts",
-  "baselineTip": "d075efa83c8ea8eff72f04fa953f085bdf794895",
+  "baselineTip": "8a14727c504f5ae84b140812ebddaab1cb05029c",
   "acceptancePolicy": {
     "markI010Complete": false,
     "markI023Complete": false,
@@ -21,20 +21,24 @@
       "targetCases": 150,
       "currentCasesBefore0582": 25,
       "currentCasesNote": "commercial combo + depth* + session UX tests; not 150",
-      "gap": 10,
+      "gap": 0,
       "slice0582Added": "stress 250-op invariant + parameterized core ops matrix",
       "evidencePaths": [
         "packages/studio_editor_ui/test/commercial/commercial_ui_timeline_combo_linux_test.dart",
         "packages/studio_editor_ui/test/commercial/commercial_timeline_stress_linux_test.dart",
         "packages/studio_editor_ui/test/commercial/commercial_timeline_ops_matrix_linux_test.dart",
         "packages/studio_editor_ui/test/commercial/commercial_timeline_lock_extract_dense_test.dart",
-        "packages/studio_editor_ui/test/commercial/commercial_timeline_core_edits_dense_test.dart"
+        "packages/studio_editor_ui/test/commercial/commercial_timeline_core_edits_dense_test.dart",
+        "packages/studio_editor_ui/test/commercial/commercial_timeline_core_edits_residual_test.dart"
       ],
       "currentCasesAfter0582Approx": 64,
       "currentCasesAfter0583Approx": 102,
       "slice0583Added": "; +38 session extract/delete/lock dense",
       "currentCasesAfter0584Approx": 140,
-      "slice0584Added": "+38 session core dense (insert/overwrite/splitAll/trim/duplicate/select/marks)"
+      "slice0584Added": "+38 session core dense (insert/overwrite/splitAll/trim/duplicate/select/marks)",
+      "currentCasesAfter0585Approx": 153,
+      "metTarget": true,
+      "slice0585Added": "+13 residual trim/mute/gain/dup/rate"
     },
     {
       "id": "TL-ripple-roll-slip-slide",
@@ -43,7 +47,7 @@
       "targetCases": 200,
       "currentCasesBefore0582": 16,
       "currentCasesNote": "mostly one UI test file per op family",
-      "gap": 17,
+      "gap": 0,
       "slice0582Added": "inventory only this batch; specialized suites remain source of truth; not duplicated as fake UI",
       "evidencePaths": [
         "packages/studio_editor_ui/test/ripple_*.dart",
@@ -52,7 +56,8 @@
         "packages/studio_editor_ui/test/caption_slip_clip_ui_test.dart",
         "packages/studio_editor_ui/test/caption_slide_clip_ui_test.dart",
         "packages/studio_document/test/commercial_ripple_family_dense_test.dart",
-        "packages/studio_document/test/commercial_ripple_family_dense2_test.dart"
+        "packages/studio_document/test/commercial_ripple_family_dense2_test.dart",
+        "packages/studio_document/test/commercial_ripple_family_residual_test.dart"
       ],
       "currentCasesAfter0582Approx": 16,
       "currentCasesAfter0583Approx": 117,
@@ -68,7 +73,10 @@
         }
       ],
       "currentCasesAfter0584Approx": 183,
-      "slice0584Added": "+66 document_algebra dense2 (range/linked AV/caption); shell_gap_slip_slide_buttons unchanged"
+      "slice0584Added": "+66 document_algebra dense2 (range/linked AV/caption); shell_gap_slip_slide_buttons unchanged",
+      "currentCasesAfter0585Approx": 201,
+      "metTarget": true,
+      "slice0585Added": "+18 residual document_algebra slip/roll/slide/ripple"
     },
     {
       "id": "TL-media-types",
@@ -77,16 +85,20 @@
       "targetCases": 50,
       "currentCasesBefore0582": 5,
       "currentCasesNote": "timeline_audio_ui + sparse commercial seeds",
-      "gap": 5,
+      "gap": 0,
       "slice0582Added": "multi-type insert/overwrite/lock refuse matrix",
       "evidencePaths": [
         "packages/studio_editor_ui/test/commercial/commercial_timeline_multitype_linux_test.dart",
-        "packages/studio_editor_ui/test/commercial/commercial_timeline_multitype_dense2_test.dart"
+        "packages/studio_editor_ui/test/commercial/commercial_timeline_multitype_dense2_test.dart",
+        "packages/studio_editor_ui/test/commercial/commercial_timeline_multitype_residual_test.dart"
       ],
       "currentCasesAfter0582Approx": 18,
       "currentCasesAfter0583Approx": 18,
       "currentCasesAfter0584Approx": 45,
-      "slice0584Added": "+27 multitype dense2 + caption writeback slots"
+      "slice0584Added": "+27 multitype dense2 + caption writeback slots",
+      "currentCasesAfter0585Approx": 51,
+      "metTarget": true,
+      "slice0585Added": "+6 residual split/overwrite JSON"
     },
     {
       "id": "AGENT-writeback-conversation",
@@ -106,7 +118,9 @@
       "currentCasesAfter0582Approx": 73,
       "currentCasesAfter0583Approx": 152,
       "slice0583Added": "+79 create/search/writeback/revise/refuse dense2",
-      "currentCasesAfter0584Approx": 152
+      "currentCasesAfter0584Approx": 152,
+      "currentCasesAfter0585Approx": 152,
+      "metTarget": true
     },
     {
       "id": "SHORTCUTS-platform",
@@ -125,7 +139,9 @@
       "currentCasesAfter0582Approx": 15,
       "currentCasesAfter0583Approx": 15,
       "currentCasesAfter0584Approx": 102,
-      "slice0584Added": "+87 platform override chords/bare/textField negative"
+      "slice0584Added": "+87 platform override chords/bare/textField negative",
+      "currentCasesAfter0585Approx": 102,
+      "metTarget": true
     },
     {
       "id": "XD-cross-device",
@@ -134,16 +150,20 @@
       "targetCases": 100,
       "currentCasesBefore0582": 21,
       "currentCasesNote": "cross_device_handoff_test 21/21 unit only",
-      "gap": 16,
+      "gap": 0,
       "slice0582Added": "counted as covered_unit; no fake UI E2E; XD formal stays open",
       "evidencePaths": [
         "packages/studio_model_runtime/test/cross_device_handoff_test.dart",
-        "packages/studio_model_runtime/test/commercial_cross_device_handoff_dense_test.dart"
+        "packages/studio_model_runtime/test/commercial_cross_device_handoff_dense_test.dart",
+        "packages/studio_model_runtime/test/commercial_cross_device_handoff_residual_test.dart"
       ],
       "currentCasesAfter0582Approx": 21,
       "currentCasesAfter0583Approx": 21,
       "currentCasesAfter0584Approx": 84,
-      "slice0584Added": "+63 unit dense (verify/tamper/offline takeover/cancel/journal/fence); NOT XD formal"
+      "slice0584Added": "+63 unit dense (verify/tamper/offline takeover/cancel/journal/fence); NOT XD formal",
+      "currentCasesAfter0585Approx": 101,
+      "metTarget": true,
+      "slice0585Added": "+17 residual merge/conflict/cancel-terminal; NOT XD formal"
     }
   ],
   "totals": {
@@ -154,8 +174,10 @@
     "slice0582Goal": "inventory + stress + multitype + ≥50 agent dense cases; ripple family deferred honest",
     "currentCasesAfter0582Approx": 207,
     "currentCasesAfter0583Approx": 425,
-    "note": "Feature buckets sum after 0584 ≈706; commercial folder measured 439; target 700",
-    "currentCasesAfter0584Approx": 706
+    "note": "ADR 0585: every feature bucket ≥ target; density bar met; launch blockers remain",
+    "currentCasesAfter0584Approx": 706,
+    "currentCasesAfter0585Approx": 760,
+    "allBucketsMetTarget": true
   },
   "honestyNotes": [
     "Do not mark I-010/I-023/真机/store/paid/Web encode/XD formal complete",
@@ -201,5 +223,14 @@
       "commercial_cross_device_handoff_dense_test": 63
     },
     "estimatedFullDirectedPlusCommercial": "757/757 (+1 skipped) = prior 605 + 152 commercial"
+  },
+  "slice0585Measured": {
+    "commercialFolder": "458/458 (+1 skipped)",
+    "priorCommercial0584": "439/439 (+1 skipped)",
+    "commercialDelta": 19,
+    "documentRippleResidual": 18,
+    "xdUnitResidual": 17,
+    "estimatedFullDirectedPlusCommercial": "776/776 (+1 skipped) = prior 757 + 19 commercial",
+    "densityBar": "each feature bucket ≥ target; aggregate met; stop grab-bags"
   }
 }
