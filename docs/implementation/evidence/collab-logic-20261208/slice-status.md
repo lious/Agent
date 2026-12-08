@@ -4,9 +4,9 @@
 |---|---|---|
 | 1 入口接线 | 完成（逻辑） | Linux/macOS/Web 开启跨端接力；设置「设备配对」；协作提交/接收控件；剧组/剧本杀首页入口进呈现宿主；落盘前标明尚未持久 |
 | 2 独立落盘 | 完成（逻辑） | CollabLedger + SyncEventLog sidecar；PlaySessionLedger；文件 sidecar 在 studio_peer_io；不升 user_version |
-| 3 便捷发起 | 完成（逻辑） | 公开邀请/QR 容量、口令索引（需地址+证书确认）、引导连接策略、Bonjour 接口+loopback/不可用实现；PeerInviteLogicFields |
+| 3 便捷发起 | 完成（逻辑+配对入口） | 公开邀请可复制载荷；发现列表入口（Linux 显示系统发现不可用，不伪装设备）；hostAddressKnown 仅引导/粘贴/发现；口令仍需地址+指纹确认 |
 | 4 前台推送与补齐 | 完成（逻辑） | POST subscribe 流式按行；写出后刷新；跳过立即关闭；保活 3s；补齐分页 ≤64KiB；不内联提案正文；TLS 订阅实测通过 |
-| 5 玩法经 peer 递送 | 完成（同机逻辑） | PeerPlayLanTransport / PeerPlayDeliveryHost 替换 loopback 递送路径；非物理双机 |
+| 5 玩法经 peer 递送 | 完成（同机产品路径接线） | 呈现宿主经配对后的 play.deliver POST；主持方校验后推给授权订阅者；未配对/Web 诚实本机；同机 TLS 测通；非物理双机 |
 | 6 多设备验收包 | 部分 | 证据目录与矩阵已建；物理双机 **未测**；Web 跨设备标 **受阻** |
 
 ## 未做 / 受阻
@@ -66,3 +66,18 @@ Not claimed: physical dual-device, real Bonjour, Web PeerInviteLogicFields on We
 5. **Deserialization** — collab panel only submits `RenameTitleIntent` via `submitTitleProposal`; `fromJson` covering renameTitle matches the panel surface.
 
 Draft clips/tracks vs SQLite ProjectDocument remain dual / not auto-aligned.
+
+
+## Follow-up after ec30b9e9 (2026-12-08 ~17:27 +0800 Asia/Shanghai)
+
+1. **Play peer delivery on presentation host** — `PlayPresentationController` + `PlayPeerDeliveryHooks` wired from shell `openPlayPresentation` via `CollabPeerSyncBridge.playSend`. Host `CollabPeerSyncOps.playDeliver` + `play.envelope` publish to other authorized subscribers. Unpaired / Web show honest local-only copy (never claim cross-device). Same-machine TLS `play.deliver` test passes. Not physical dual-device.
+
+2. **Discovery entry** — Pairing `PeerPanel` shows discovery list; defaults to `UnavailablePeerDiscovery` with explicit「系统发现不可用」and empty list (no fake devices). No public relay. Selecting a record (when a real discovery impl exists) still requires full fingerprint confirm; discovery never carries passcode.
+
+3. **Public invite payload** — `PeerInviteLogicFields` shows selectable/copyable public invite JSON (no private key). Host listen fills `_qrPreview`. Web panel shows invitation JSON when present.
+
+4. **hostAddressKnown** — No longer true from default `127.0.0.1` text field or from host listen alone. Set only by guide-connect, apply-pasted-invite, discovery select, or successful collab subscribe to a remote host.
+
+Draft clips/tracks vs SQLite ProjectDocument remain dual. No captions/audio underrun/undo-path edits. No push/merge. No direct RTC retry.
+
+Invite widget tests: run under `packages/studio_peer_ui` (or path to that test file). Running some editor_ui suites that pull `material_ui` shaders from the wrong cwd can fail looking for `packages/material_ui/shaders/ink_sparkle.frag` — that is a test cwd issue, not product logic.

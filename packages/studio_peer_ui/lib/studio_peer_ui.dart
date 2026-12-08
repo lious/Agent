@@ -10,6 +10,7 @@ import 'package:studio_peer_io/peer_guide_connect.dart';
 import 'package:studio_peer_io/collab_peer_sync_ops.dart';
 import 'package:studio_peer_io/collab_peer_sync_bridge.dart';
 import 'package:studio_peer_io/peer_invite.dart';
+import 'package:studio_peer_io/peer_discovery.dart';
 import 'package:studio_collab_edit/studio_collab_edit.dart';
 import 'package:studio_peer_io/compute_session.dart';
 import 'package:studio_contracts/studio_contracts.dart';
@@ -35,6 +36,11 @@ class PeerPanel extends StatefulWidget {
     this.onCollabSyncReady,
     this.onCollabSyncCleared,
     this.onCollabPushProposal,
+    this.discovery,
+    this.onPlaySendReady,
+    this.onPlaySendCleared,
+    this.playDeliverHandler,
+    this.onPlayEnvelope,
   });
   final String storageScope, lockPath;
   final ComputeSessionCoordinator Function(String id) createSession;
@@ -52,6 +58,18 @@ class PeerPanel extends StatefulWidget {
   final VoidCallback? onCollabSyncCleared;
   /// Foreground subscribe delivers fetched proposals here.
   final void Function(EditProposal proposal)? onCollabPushProposal;
+  /// Defaults to [UnavailablePeerDiscovery] (honest: system mDNS not claimed).
+  final PeerDiscovery? discovery;
+  final void Function(
+    Future<Map<String, Object?>> Function(Map<String, Object?> body) send,
+  )? onPlaySendReady;
+  final VoidCallback? onPlaySendCleared;
+  /// Optional host-side play.deliver applicator from the open play page.
+  final Future<Map<String, dynamic>?> Function(
+    String fingerprint,
+    Map<String, dynamic> body,
+  )? Function()? playDeliverHandler;
+  final void Function(Map<String, Object?> envelope)? onPlayEnvelope;
   @override
   State<PeerPanel> createState() => _PeerPanelState();
 }
@@ -86,6 +104,59 @@ class _PeerPanelState extends State<PeerPanel> {
   PeerSyncStreamReader? _subscribeReader;
   bool _pushPumpRunning = false;
   bool _fingerprintConfirmedLocally = false;
+  late final PeerDiscovery _discovery;
+  String _discoveryStatus = '系统发现未探测';
+  final List<PeerDiscoveryRecord> _discoveryRecords = [];
+  StreamSubscription<PeerDiscoveryRecord>? _discoverySub;
+  @override
+  void initState() {
+    super.initState();
+    _discovery = widget.discovery ?? UnavailablePeerDiscovery();
+    unawaited(_startDiscoveryBrowse());
+  }
+
+  Future<void> _startDiscoveryBrowse() async {
+    try {
+      await _discoverySub?.cancel();
+      _discoveryRecords.clear();
+      _discoverySub = _discovery.browse().listen(
+        (record) {
+          if (!mounted) return;
+          setState(() {
+            _discoveryRecords.removeWhere(
+              (r) => r.serviceName == record.serviceName,
+            );
+            _discoveryRecords.add(record);
+            _discoveryStatus = '发现列表（点选后仍须完整指纹确认；不含口令）';
+          });
+        },
+        onError: (Object e) {
+          if (!mounted) return;
+          setState(() {
+            _discoveryStatus =
+                '系统发现不可用（未接真实 Bonjour/mDNS）；不会假装发现到设备';
+            _discoveryRecords.clear();
+          });
+        },
+      );
+      // Probe once: unavailable stream errors immediately.
+      setState(() {
+        if (_discovery is UnavailablePeerDiscovery) {
+          _discoveryStatus =
+              '系统发现不可用（未接真实 Bonjour/mDNS）；不会假装发现到设备';
+        } else {
+          _discoveryStatus = '正在浏览显式开启监听的协调端…';
+        }
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _discoveryStatus =
+            '系统发现不可用（未接真实 Bonjour/mDNS）；不会假装发现到设备';
+      });
+    }
+  }
+
   Future<void> _run(Future<void> Function() action) async {
     setState(() => _busy = true);
     try {
@@ -202,6 +273,7 @@ class _PeerPanelState extends State<PeerPanel> {
           ops.authorizedFingerprints = {peerFp};
           ops.syncHub = session.peerServer?.syncHub;
           ops.passcodes = _passcodeIndex;
+          ops.playDeliver = widget.playDeliverHandler?.call();
           return ops.handle(fp, body);
         },
       );
@@ -242,19 +314,56 @@ class _PeerPanelState extends State<PeerPanel> {
           passcodes: _passcodeIndex,
           authorizedFingerprints: {_peerFingerprintOf(session)!},
           syncHub: session.peerServer?.syncHub,
+          playDeliver: widget.playDeliverHandler?.call(),
         );
         _syncOps = ops;
       }
       if (ops != null) {
         ops.syncHub = session.peerServer?.syncHub;
+        ops.playDeliver = widget.playDeliverHandler?.call();
       }
       _wireHostSync(session, ops);
+      try {
+        await _discovery.advertise(
+          PeerDiscoveryRecord(
+            serviceName: 'studio-${_identity!.fingerprint.substring(0, 8)}',
+            host: address.address,
+            port: port,
+            fingerprintPrefix: _identity!.fingerprint.substring(0, 12),
+            protocolVersion: '1.0.0',
+          ),
+        );
+      } catch (_) {
+        // Unavailable discovery: keep UI honest; listening still works.
+      }
+
+      widget.onPlaySendReady?.call((body) async {
+        final ops = _syncOps;
+        final fp = _identity!.fingerprint;
+        if (ops != null) {
+          ops.playDeliver = widget.playDeliverHandler?.call();
+          final result = await ops.handle(fp, Map<String, dynamic>.from(body));
+          if (result == null) {
+            throw const StudioException('PLAY_DELIVERY_NOT_ATTACHED');
+          }
+          return Map<String, Object?>.from(result);
+        }
+        final deliver = widget.playDeliverHandler?.call();
+        if (deliver == null) {
+          throw const StudioException('PLAY_DELIVERY_NOT_ATTACHED');
+        }
+        final result = await deliver(fp, Map<String, dynamic>.from(body));
+        if (result == null) {
+          throw const StudioException('PLAY_DELIVERY_NOT_ATTACHED');
+        }
+        return Map<String, Object?>.from(result);
+      });
       setState(() {
         _public.text = jsonEncode(inviteJson);
         _issuedPasscode = passcode;
         _qrPreview = jsonEncode(publicInvite.toJson());
         _qrFits = publicInvite.fitsSingleQr();
-        _hostAddressKnown = true;
+        // Host listening is not "joiner already found a host address".
         _status =
             'Session ${session.id}: encrypted direct listener; grant expires in 10min. ${session.statuses}';
       });
@@ -424,6 +533,7 @@ class _PeerPanelState extends State<PeerPanel> {
 
   void _wireJoinerSync(PeerTlsClient client, {required bool pushSubscribed}) {
     _syncClient = client;
+    widget.onPlaySendReady?.call(client.send);
     final ready = widget.onCollabSyncReady;
     if (ready == null) return;
     ready(
@@ -514,6 +624,13 @@ class _PeerPanelState extends State<PeerPanel> {
         );
         if (frame['type'] == 'sync.keepalive') continue;
         if (frame['type'] != 'sync.event') continue;
+        if (frame['kind'] == 'play.envelope') {
+          final env = frame['envelope'];
+          if (env is Map) {
+            widget.onPlayEnvelope?.call(Map<String, Object?>.from(env));
+          }
+          continue;
+        }
         final refs = frame['refs'];
         if (refs is! Map) continue;
         final id = refs['proposalId'];
@@ -630,6 +747,31 @@ class _PeerPanelState extends State<PeerPanel> {
     }
   }
 
+  void _applyPastedInviteEndpoint() {
+    final pasted = _paste.text.trim();
+    if (!pasted.startsWith('{')) {
+      throw const StudioException('PEER_SCHEMA');
+    }
+    final map = jsonDecode(pasted) as Map<String, dynamic>;
+    final endpoint = map['endpoint'];
+    if (endpoint is! String || endpoint.isEmpty) {
+      throw const StudioException('PEER_ENDPOINT_INVALID');
+    }
+    final uri = Uri.parse(endpoint);
+    setState(() {
+      if (uri.host.isNotEmpty) {
+        _address.text = uri.host;
+      }
+      _hostAddressKnown = true;
+      _fingerprintConfirmedLocally = false;
+      if (map['fingerprint'] is String) {
+        _guideFingerprint = map['fingerprint'] as String;
+      }
+      _status =
+          '已从粘贴公开邀请取得主持方地址；请独立确认完整指纹后再口令/授权（邀请不含私钥）。';
+    });
+  }
+
   Future<void> _guideConnect() async {
     if (_identity == null) {
       throw const StudioException('IDENTITY_REQUIRED');
@@ -665,6 +807,8 @@ class _PeerPanelState extends State<PeerPanel> {
 
   @override
   void dispose() {
+    unawaited(_discoverySub?.cancel() ?? Future<void>.value());
+    unawaited(_discovery.close());
     unawaited(_stopPushPump());
     unawaited(
       _session?.close().catchError((Object _) {}) ?? Future<void>.value(),
@@ -714,8 +858,9 @@ class _PeerPanelState extends State<PeerPanel> {
               : _identity!.fingerprint,
           passcode: _issuedPasscode.isNotEmpty ? _issuedPasscode : _joinPasscode,
           qrFitsSingle: _qrFits,
-          hostAddressKnown: _hostAddressKnown || _address.text.trim().isNotEmpty,
+          hostAddressKnown: _hostAddressKnown,
           qrPayloadPreview: _qrPreview,
+          publicInvitePayload: _qrPreview,
           fingerprintConfirmed: _fingerprintConfirmedLocally ||
               (_confirm.text.trim().isNotEmpty &&
                   _confirm.text.trim() ==
@@ -725,6 +870,46 @@ class _PeerPanelState extends State<PeerPanel> {
           onPasscodeChanged: (v) => setState(() => _joinPasscode = v),
           onLookupPasscode: () => unawaited(_run(_lookupPasscode)),
         ),
+
+      ListTile(
+        key: const Key('peer-discovery-status'),
+        title: const Text('附近协调端发现'),
+        subtitle: Text(_discoveryStatus),
+      ),
+      if (_discoveryRecords.isEmpty)
+        const ListTile(
+          key: Key('peer-discovery-empty'),
+          dense: true,
+          title: Text('发现列表为空（不会伪装设备）'),
+        )
+      else
+        for (final record in _discoveryRecords)
+          ListTile(
+            key: Key('peer-discovery-item-${record.serviceName}'),
+            title: Text(record.serviceName),
+            subtitle: Text(
+              '${record.host}:${record.port} · fp前缀 ${record.fingerprintPrefix} · 点选后仍须完整指纹确认',
+            ),
+            onTap: () {
+              setState(() {
+                _address.text = record.host;
+                _paste.text = '${record.host}:${record.port}';
+                _hostAddressKnown = true;
+                _fingerprintConfirmedLocally = false;
+                _status =
+                    '已从发现列表选中 ${record.serviceName}；口令不在发现记录中。请独立确认完整指纹后再继续。';
+              });
+            },
+          ),
+      OutlinedButton(
+        key: const Key('peer-apply-pasted-invite'),
+        onPressed: _busy
+            ? null
+            : () => _run(() async {
+                  _applyPastedInviteEndpoint();
+                }),
+        child: const Text('应用粘贴的公开邀请（取得主持方地址）'),
+      ),
       OutlinedButton(
         key: const Key('peer-guide-connect'),
         onPressed: _busy ? null : () => unawaited(_run(_guideConnect)),
@@ -948,6 +1133,7 @@ class _PeerPanelState extends State<PeerPanel> {
                   _syncClient?.close();
                   _syncClient = null;
                   widget.onCollabSyncCleared?.call();
+                  widget.onPlaySendCleared?.call();
                   await previous?.close();
                   if (mounted) {
                     setState(

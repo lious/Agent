@@ -383,12 +383,43 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
     _save();
     drafts.close();
     session.closeSettings();
+    final bridge = widget.peerSyncBridge;
+    String? blocked;
+    if (widget.pairingIsWeb) {
+      blocked = '网页跨设备 peer 递送受阻；仍是本机会话，不能显示成已跨设备递送';
+    } else if (bridge?.playDeliveryBlockedReason != null) {
+      blocked = bridge!.playDeliveryBlockedReason;
+    }
+    final send = bridge?.playSend;
+    final peerDelivery = PlayPeerDeliveryHooks(
+      sendPlayDeliver: blocked == null ? send : null,
+      blockedReason: blocked ??
+          (send == null
+              ? '未配对；仍是本机会话，不能显示成已跨设备递送'
+              : null),
+    );
     final host = PlayPresentationController(
       kind: kind,
       loadPersisted: widget.loadPlaySession,
       savePersisted: widget.savePlaySession,
+      peerDelivery: peerDelivery,
     );
     playHost = host;
+    // Register host applicator so PeerPanel / CollabPeerSyncOps can accept play.deliver.
+    if (peerDelivery.canDeliver && host.deliveryHost != null) {
+      bridge?.setPlayDeliverHandler((fingerprint, body) async {
+        final delivery = playHost?.deliveryHost;
+        if (delivery == null) return null;
+        return Map<String, dynamic>.from(
+          delivery.handle(Map<String, Object?>.from(body)),
+        );
+      });
+      bridge?.onPlayEnvelope = (envelope) {
+        playHost?.ingestPushedEnvelope(envelope);
+      };
+    } else {
+      bridge?.setPlayDeliverHandler(null);
+    }
     setState(() => route = StudioDesktopRoute.playPresentation);
     await host.restoreOrInitialize();
     if (mounted) setState(() {});

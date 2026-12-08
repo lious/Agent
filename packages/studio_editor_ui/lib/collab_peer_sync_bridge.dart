@@ -1,4 +1,4 @@
-/// Shared bridge between device pairing and collab edit panel (web-safe).
+/// Shared bridge between device pairing and collab/play panels (web-safe).
 library;
 
 import 'package:material_ui/material_ui.dart';
@@ -15,7 +15,6 @@ final class CollabPeerSyncHooks {
   final Future<void> Function(EditProposal proposal)? submit;
   final Future<List<Map<String, Object?>>> Function(int sinceSeq)? catchUp;
   final Future<EditProposal?> Function(String proposalId)? fetchById;
-  /// True when a foreground subscribe pump is running (push-first path).
   final bool pushSubscribed;
 
   bool get isLive => submit != null || catchUp != null || pushSubscribed;
@@ -25,6 +24,21 @@ final class CollabPeerSyncBridge extends ChangeNotifier {
   CollabLedger? ledger;
   CollabPeerSyncHooks hooks = const CollabPeerSyncHooks();
   void Function(EditProposal proposal)? onRemoteProposal;
+
+  /// Paired `play.deliver` sender (joiner client or host local applicator).
+  Future<Map<String, Object?>> Function(Map<String, Object?> body)? playSend;
+
+  /// Incoming play.envelope from subscribe pump.
+  void Function(Map<String, Object?> envelope)? onPlayEnvelope;
+
+  /// Host-side applicator supplied by the open play presentation page.
+  Future<Map<String, dynamic>?> Function(
+    String fingerprint,
+    Map<String, dynamic> body,
+  )? playDeliverHandler;
+
+  /// Web / unpaired honesty override for play presentation.
+  String? playDeliveryBlockedReason;
 
   void bindLedger(CollabLedger? value) {
     ledger = value;
@@ -38,10 +52,32 @@ final class CollabPeerSyncBridge extends ChangeNotifier {
 
   void clearHooks() {
     hooks = const CollabPeerSyncHooks();
+    playSend = null;
     notifyListeners();
   }
 
   void deliverRemote(EditProposal proposal) {
     onRemoteProposal?.call(proposal);
+  }
+
+  void deliverPlayEnvelope(Map<String, Object?> envelope) {
+    onPlayEnvelope?.call(envelope);
+  }
+
+  void setPlaySend(
+    Future<Map<String, Object?>> Function(Map<String, Object?> body)? send,
+  ) {
+    playSend = send;
+    notifyListeners();
+  }
+
+  void setPlayDeliverHandler(
+    Future<Map<String, dynamic>?> Function(
+      String fingerprint,
+      Map<String, dynamic> body,
+    )? handler,
+  ) {
+    playDeliverHandler = handler;
+    notifyListeners();
   }
 }

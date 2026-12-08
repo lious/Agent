@@ -96,11 +96,12 @@ class _WebPeerPanelState extends State<WebPeerPanel> {
         passcode: _joinPasscode,
         qrFitsSingle: false,
         hostAddressKnown: false,
-        qrPayloadPreview: '',
+        qrPayloadPreview: _invitation == null ? '' : jsonEncode(_invitation),
+        publicInvitePayload: _invitation == null ? '' : jsonEncode(_invitation),
         fingerprintConfirmed: false,
         lookupEnabled: false,
         lookupBlockedReason:
-            'Web：口令取回/跨设备订阅未接通；字段可展示，查询保持禁用。',
+            'Web：口令取回/跨设备订阅未接通；字段可展示，查询保持禁用。主持方地址不会因本机默认值而视为已知。',
         onPasscodeChanged: (v) => setState(() => _joinPasscode = v),
       ),
       _button('rtc-identity', 'Load/create persistent browser DTLS identity', () async {

@@ -17,12 +17,20 @@ final class CollabPeerSyncOps {
     this.passcodes,
     this.authorizedFingerprints = const {},
     this.syncHub,
+    this.playDeliver,
   });
 
   CollabLedger ledger;
   PeerPasscodeIndex? passcodes;
   Set<String> authorizedFingerprints;
   PeerSyncHub? syncHub;
+
+  /// Optional `play.deliver` applicator (PlayLan / PeerPlayDeliveryHost).
+  /// Kept as a callback so peer_io does not depend on studio_play.
+  Future<Map<String, dynamic>?> Function(
+    String fingerprint,
+    Map<String, dynamic> body,
+  )? playDeliver;
 
   bool authorizeSubscribe(String fingerprint, Map<String, dynamic> body) {
     return authorizedFingerprints.contains(fingerprint);
@@ -34,8 +42,6 @@ final class CollabPeerSyncOps {
   ) async {
     final op = body['operation'];
 
-    // Public invite retrieval is grant-agnostic but still requires mTLS client
-    // cert at the HTTP layer. Flags are not server-verified human confirmation.
     if (op == 'passcode.lookup') {
       final index = passcodes;
       if (index == null) throw const StudioException('PEER_PASSCODE_UNKNOWN');
@@ -88,8 +94,6 @@ final class CollabPeerSyncOps {
       await ledger.flushIfNeeded(force: true);
       final hub = syncHub;
       if (hub != null) {
-        // Push refs only to other authorized subscribers — never broadcast to
-        // every socket, and skip the pusher (they already have the body).
         await hub.publish(
           {
             'type': 'sync.event',
@@ -107,6 +111,35 @@ final class CollabPeerSyncOps {
         'proposalId': proposal.proposalId,
         'seq': event.seq,
       };
+    }
+    if (op == 'play.deliver') {
+      final deliver = playDeliver;
+      if (deliver == null) {
+        throw const StudioException('PLAY_DELIVERY_NOT_ATTACHED');
+      }
+      final result = await deliver(fingerprint, body);
+      if (result == null) return null;
+      final hub = syncHub;
+      final envelope = result['envelope'] ?? body['envelope'];
+      if (hub != null && result['accepted'] == true && envelope is Map) {
+        // Push envelope to other authorized subscribers; each endpoint
+        // re-checks grant/person/device filters on receive.
+        await hub.publish(
+          {
+            'type': 'sync.event',
+            'kind': 'play.envelope',
+            'refs': {
+              'sessionId': envelope['sessionId'],
+              'seq': envelope['seq'],
+            },
+            'envelope': Map<String, Object?>.from(envelope),
+          },
+          allow: (sub) =>
+              authorizedFingerprints.contains(sub.fingerprint) &&
+              sub.fingerprint != fingerprint,
+        );
+      }
+      return result;
     }
     return null;
   }

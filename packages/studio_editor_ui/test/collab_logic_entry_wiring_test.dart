@@ -303,4 +303,49 @@ void main() {
     expect(state.controllers.collabPersisted, isTrue);
     expect(state.controllers.collab.project.projectId, 'draft-bind-1');
   });
+
+  test('play host peer delivery stays honest when unpaired', () async {
+    final host = PlayPresentationController(
+      kind: PlayPresentationKind.crew,
+      peerDelivery: const PlayPeerDeliveryHooks(
+        blockedReason: '未配对；仍是本机会话，不能显示成已跨设备递送',
+      ),
+    );
+    expect(host.canPeerDeliver, isFalse);
+    expect(host.peerStatus, contains('本机会话'));
+    await host.deliverPeerEvent();
+    expect(host.status, contains('本机会话'));
+  });
+
+  test('play host peer delivery accepts send hook without claiming dual device',
+      () async {
+    var sent = false;
+    final host = PlayPresentationController(
+      kind: PlayPresentationKind.crew,
+      peerDelivery: PlayPeerDeliveryHooks(
+        sendPlayDeliver: (body) async {
+          sent = true;
+          expect(body['operation'], 'play.deliver');
+          return {'accepted': true};
+        },
+      ),
+    );
+    expect(host.canPeerDeliver, isTrue);
+    expect(host.peerStatus, contains('peer 递送'));
+    expect(host.peerStatus.toLowerCase().contains('物理'), isFalse);
+    await host.deliverPeerEvent();
+    expect(sent, isTrue);
+    expect(host.status, contains('peer POST'));
+  });
+
+  test('web blocked reason keeps play delivery local-only', () {
+    final host = PlayPresentationController(
+      kind: PlayPresentationKind.mystery,
+      peerDelivery: const PlayPeerDeliveryHooks(
+        blockedReason: '网页跨设备 peer 递送受阻；仍是本机会话，不能显示成已跨设备递送',
+      ),
+    );
+    expect(host.canPeerDeliver, isFalse);
+    expect(host.peerStatus, contains('网页'));
+  });
 }

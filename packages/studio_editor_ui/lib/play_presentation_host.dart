@@ -15,6 +15,23 @@ typedef PlaySessionSave = Future<void> Function(
   Map<String, Object?> document,
 );
 
+/// Optional peer delivery hooks. Null / blocked => honest local-only session.
+final class PlayPeerDeliveryHooks {
+  const PlayPeerDeliveryHooks({
+    this.sendPlayDeliver,
+    this.blockedReason,
+  });
+
+  /// POST `play.deliver` through the paired PeerTlsClient (or host loopback).
+  final Future<Map<String, Object?>> Function(Map<String, Object?> body)?
+      sendPlayDeliver;
+
+  /// When non-null, UI must show this instead of claiming cross-device delivery.
+  final String? blockedReason;
+
+  bool get canDeliver => sendPlayDeliver != null && blockedReason == null;
+}
+
 /// Shared session host used by both home independent entries.
 final class PlayPresentationController extends ChangeNotifier {
   PlayPresentationController({
@@ -23,6 +40,7 @@ final class PlayPresentationController extends ChangeNotifier {
     this.persisted = false,
     this.loadPersisted,
     this.savePersisted,
+    PlayPeerDeliveryHooks? peerDelivery,
   }) : session = session ??
             (kind == PlayPresentationKind.crew
                 ? PlaySession.crew(
@@ -30,13 +48,14 @@ final class PlayPresentationController extends ChangeNotifier {
                     namespace: Namespace('studio', 'local', 'play-crew'),
                     hostPersonId: 'host-person',
                     hostDeviceId: 'host-device',
-                  )
+                )
                 : PlaySession.mystery(
                     id: 'mystery-local',
                     namespace: Namespace('studio', 'local', 'play-mystery'),
                     hostPersonId: 'host-person',
                     hostDeviceId: 'host-device',
-                  )) {
+                  )),
+        peerDelivery = peerDelivery ?? const PlayPeerDeliveryHooks() {
     ledger = PlaySessionLedger(
       sessionId: this.session.id,
       mode: kind == PlayPresentationKind.crew ? 'crew' : 'mystery',
@@ -51,20 +70,56 @@ final class PlayPresentationController extends ChangeNotifier {
               notifyListeners();
             },
     );
+    lan = PlayLanEndpoint(
+      session: this.session,
+      deviceId: this.session.hostDeviceId,
+      personId: this.session.hostPersonId,
+      grantId: this.session.hostGrantId,
+    );
+    _refreshPeerStatus();
   }
 
   final PlayPresentationKind kind;
   final PlaySession session;
   late final PlaySessionLedger ledger;
+  late final PlayLanEndpoint lan;
   final PlaySessionLoad? loadPersisted;
   final PlaySessionSave? savePersisted;
+  PlayPeerDeliveryHooks peerDelivery;
+  PeerPlayLanTransport? _transport;
+  PeerPlayDeliveryHost? deliveryHost;
   bool persisted;
   String status = '本机会话已挂载；视觉呈现由美术设计页负责';
+  String peerStatus = '本机会话；未接跨设备 peer 递送';
 
   String get title =>
       kind == PlayPresentationKind.crew ? '剧组呈现页' : '剧本杀呈现页';
 
   bool get canPersist => savePersisted != null;
+  bool get canPeerDeliver => peerDelivery.canDeliver;
+
+  void _refreshPeerStatus() {
+    if (peerDelivery.blockedReason != null) {
+      peerStatus = peerDelivery.blockedReason!;
+    } else if (peerDelivery.sendPlayDeliver != null) {
+      peerStatus = '已接配对后的 peer 递送（play.deliver）；按人物/设备/授权过滤';
+      _transport = PeerPlayLanTransport(
+        local: lan,
+        send: peerDelivery.sendPlayDeliver!,
+      );
+      deliveryHost = PeerPlayDeliveryHost(lan);
+    } else {
+      peerStatus = '本机会话；未接跨设备 peer 递送';
+      _transport = null;
+      deliveryHost = null;
+    }
+  }
+
+  void attachPeerDelivery(PlayPeerDeliveryHooks hooks) {
+    peerDelivery = hooks;
+    _refreshPeerStatus();
+    notifyListeners();
+  }
 
   Future<void> restoreOrInitialize() async {
     final load = loadPersisted;
@@ -106,6 +161,45 @@ final class PlayPresentationController extends ChangeNotifier {
     });
     await ledger.flushIfNeeded(force: true);
     notifyListeners();
+  }
+
+  /// Compose a play event and POST via peer when attached; otherwise refuse
+  /// with an honest local-only status (never claim cross-device delivery).
+  Future<void> deliverPeerEvent() async {
+    final transport = _transport;
+    if (transport == null) {
+      status = peerDelivery.blockedReason ??
+          '未配对或网页跨设备受阻；仍是本机会话，不能显示成已跨设备递送';
+      notifyListeners();
+      return;
+    }
+    final envelope = lan.compose(
+      kind: PlayLanMessageKind.event,
+      payload: {
+        'kind': 'host.heartbeat',
+        'sessionId': session.id,
+        'atMs': DateTime.now().toUtc().millisecondsSinceEpoch,
+      },
+      sentAtMs: DateTime.now().toUtc().millisecondsSinceEpoch,
+    );
+    final accepted = await transport.deliver(envelope);
+    status = accepted
+        ? '玩法事件已经 peer POST 递送并由主持方校验'
+        : 'peer 递送未接受；仍保留本机账本';
+    await recordHostHeartbeat();
+  }
+
+  /// Apply an envelope pushed from subscribe (host already validated).
+  void ingestPushedEnvelope(Map<String, Object?> envelopeJson) {
+    try {
+      final envelope = PlayLanEnvelope.parse(envelopeJson);
+      lan.receive(envelope);
+      status = '已接收 peer 推送的玩法信封 seq=${envelope.seq}';
+      notifyListeners();
+    } catch (error) {
+      status = '玩法推送信封被过滤或拒绝：$error';
+      notifyListeners();
+    }
   }
 
   void markPersisted(bool value) {
@@ -164,6 +258,18 @@ class PlayPresentationHostPage extends StatelessWidget {
                     controller.canPersist
                         ? '不抬升工程库 user_version；账本已接到 PlaySessionLedger'
                         : '未注入 sidecar 读写；不能显示成已经保存',
+                  ),
+                ),
+                ListTile(
+                  key: const Key('play-host-peer-delivery'),
+                  title: const Text('peer 递送'),
+                  subtitle: Text(controller.peerStatus),
+                  trailing: OutlinedButton(
+                    key: const Key('play-host-peer-deliver'),
+                    onPressed: () => controller.deliverPeerEvent(),
+                    child: Text(
+                      controller.canPeerDeliver ? '经 peer 递送事件' : '本机说明',
+                    ),
                   ),
                 ),
                 ListTile(

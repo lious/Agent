@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Logic fields for QR / passcode / fingerprint. Visual polish is art's job.
@@ -10,6 +11,7 @@ class PeerInviteLogicFields extends StatelessWidget {
     required this.onPasscodeChanged,
     required this.hostAddressKnown,
     this.qrPayloadPreview = '',
+    this.publicInvitePayload = '',
     this.fingerprintConfirmed = false,
     this.onLookupPasscode,
     this.lookupEnabled = true,
@@ -21,11 +23,12 @@ class PeerInviteLogicFields extends StatelessWidget {
   final bool qrFitsSingle;
   final bool hostAddressKnown;
   final ValueChanged<String> onPasscodeChanged;
+  /// Short capacity hint (may equal [publicInvitePayload]).
   final String qrPayloadPreview;
-  /// True only after the user independently typed/confirmed the full fingerprint.
+  /// Full public invite JSON for copy/paste/scan. Never contains private keys.
+  final String publicInvitePayload;
   final bool fingerprintConfirmed;
   final VoidCallback? onLookupPasscode;
-  /// Web may keep the button visible but disabled with an honesty reason.
   final bool lookupEnabled;
   final String? lookupBlockedReason;
 
@@ -36,6 +39,9 @@ class PeerInviteLogicFields extends StatelessWidget {
         fingerprintConfirmed &&
         onLookupPasscode != null &&
         passcode.trim().length >= 6;
+    final invite = publicInvitePayload.isNotEmpty
+        ? publicInvitePayload
+        : qrPayloadPreview;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -48,17 +54,40 @@ class PeerInviteLogicFields extends StatelessWidget {
           key: const Key('peer-invite-qr-capacity'),
           title: Text(qrFitsSingle ? '二维码可单张承载公开邀请' : '二维码容量不足：请粘贴或拆分'),
           subtitle: Text(
-            qrPayloadPreview.isEmpty
-                ? '公开邀请不含私钥'
-                : '预览 ${qrPayloadPreview.length} 字符',
+            invite.isEmpty
+                ? '公开邀请不含私钥；主持方生成后可在此复制载荷'
+                : '载荷 ${invite.length} 字符（图像留给美术；此处提供可复制公开邀请）',
           ),
         ),
+        if (invite.isNotEmpty) ...[
+          const ListTile(
+            dense: true,
+            title: Text('公开邀请载荷（可复制/粘贴；不含私钥）'),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: SelectableText(
+              invite,
+              key: const Key('peer-invite-public-payload'),
+            ),
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton(
+              key: const Key('peer-invite-copy-payload'),
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: invite));
+              },
+              child: const Text('复制公开邀请'),
+            ),
+          ),
+        ],
         ListTile(
           key: const Key('peer-invite-passcode'),
           title: const Text('数字口令（仅索引，不能单独发起）'),
           subtitle: Text(
             !hostAddressKnown
-                ? '请先通过二维码、Bonjour或手动地址找到主持方'
+                ? '请先通过二维码、引导连接、发现或粘贴邀请找到主持方'
                 : (!fingerprintConfirmed
                     ? '请先独立确认完整指纹，确认前不会发出口令查询'
                     : '已有主持方地址且指纹已确认，可用口令取回公开邀请'),
