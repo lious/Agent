@@ -1,7 +1,7 @@
 {
   "schema": "studio.phase40.commercialCoverageMatrix.v2",
   "ownerBar": "t404u full feature+operation paths; t403u Linux/Web/Android first; Actions iOS/Win/mac later docs-only",
-  "baselineTip": "1847304699d9ad9d88f0c8bb94bfdc704bc5e451",
+  "baselineTip": "ab8b60872a779792d91c5ea0e699fd7a502ecd87",
   "shellSurfaces": [
     {
       "id": "SHELL-timeline",
@@ -1375,8 +1375,8 @@
     {
       "id": "GAP-density-timeline-agent",
       "name": "时间线/Agent 对话创作用例密度（≥50/人天）",
-      "severity": "campaign_in_progress_adr_0582",
-      "evidence": "phase40-density-inventory.json; first slice +105 commercial cases; large gaps remain"
+      "severity": "campaign_in_progress_adr_0583",
+      "evidence": "0583 +218 density cases (117 commercial + 101 document); AGENT target met; ripple gap remains; shell_gap_slip_slide_buttons"
     }
   ],
   "operationChains": [
@@ -1727,6 +1727,48 @@
       "web": "logic_shared",
       "android": "gap",
       "evidence": "commercial_agent_conversation_dense_test; not V-017/V-025 formal"
+    },
+    {
+      "id": "CHAIN-ripple-family-document-dense",
+      "steps": [
+        "slip",
+        "roll",
+        "slide",
+        "ripple delete",
+        "trim",
+        "field/track lock refuse"
+      ],
+      "linux": "covered_document_algebra_dense",
+      "web": "n/a",
+      "android": "n/a",
+      "evidence": "studio_document/test/commercial_ripple_family_dense_test.dart 101; shell_gap_slip_slide_buttons"
+    },
+    {
+      "id": "CHAIN-agent-conversation-dense2",
+      "steps": [
+        "draft CRUD",
+        "search/filter",
+        "writeback save",
+        "refuse",
+        "ASR revise"
+      ],
+      "linux": "covered_commercial_agent_dense2",
+      "web": "logic_shared",
+      "android": "gap",
+      "evidence": "commercial_agent_conversation_dense2_test"
+    },
+    {
+      "id": "CHAIN-session-lock-extract-dense",
+      "steps": [
+        "extract",
+        "delete",
+        "locked refuse",
+        "undo/redo"
+      ],
+      "linux": "covered_commercial_session_lock_extract",
+      "web": "gap",
+      "android": "gap",
+      "evidence": "commercial_timeline_lock_extract_dense_test"
     }
   ],
   "acceptancePolicy": {

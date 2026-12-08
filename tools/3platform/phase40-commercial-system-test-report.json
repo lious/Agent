@@ -1,8 +1,8 @@
 {
   "schema": "studio.phase40.commercialSystemTest.v2",
   "timezone": "Asia/Shanghai",
-  "recordedAt": "2026-12-08T09:20:00+08:00",
-  "priorTip": "1847304699d9ad9d88f0c8bb94bfdc704bc5e451",
+  "recordedAt": "2026-12-08T09:25:00+08:00",
+  "priorTip": "ab8b60872a779792d91c5ea0e699fd7a502ecd87",
   "matrix": "tools/3platform/phase40-commercial-coverage-matrix.json",
   "adrs": [
     "0562",
@@ -25,7 +25,8 @@
     "0579",
     "0580",
     "0581",
-    "0582"
+    "0582",
+    "0583"
   ],
   "uiInteraction": {
     "promotedFromPlanTap": 0,
@@ -64,13 +65,12 @@
   },
   "officialAcceptanceMarkedComplete": false,
   "gates": {
-    "fullDirectedPlusCommercial": "488/488 (+1 skipped) — estimated prior 383 + 105 density slice; NOT narrow 161",
-    "commercialOnly": "170/170 (+1 skipped) — ADR 0582 commercial folder",
+    "fullDirectedPlusCommercial": "605/605 (+1 skipped) — prior 488 + 117 commercial; document ripple dense 101 counted in density inventory only",
+    "commercialOnly": "287/287 (+1 skipped) — ADR 0583 commercial folder",
+    "documentRippleFamilyDense": "101/101 — commercial-adjacent applyEdit",
     "webCommercialCombined": "14/14",
-    "crossDeviceHandoffUnit": "21/21 — covered_unit; NOT XD formal",
-    "densityInventory": "tools/3platform/phase40-density-inventory.json — target 700 / after≈207 / gap≈493",
-    "directedAssemblyPlusCommercialNarrow": "161 — not the full-suite number"
+    "densityInventory": "tools/3platform/phase40-density-inventory.json — see feature gaps; AGENT met; ripple still short"
   },
-  "ciNote": "CI URLs after 0581/0582 pushes; macOS cancel≠product fail; no unbounded rerun",
-  "note": "ADR 0582 density inventory + timeline stress/multitype/ops matrix + agent dense; plan-tap still 8; launch checklist unmet; large density gaps remain"
+  "ciNote": "CI URLs after 0583 push; macOS cancel≠product fail",
+  "note": "ADR 0583 ripple/agent density; plan-tap 8; acceptance unmet; shell_gap_slip_slide_buttons"
 }

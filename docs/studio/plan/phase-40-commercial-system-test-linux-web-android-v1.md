@@ -1,9 +1,16 @@
-# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.16
+# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.17
 
 日期：2026-12-07（Asia/Shanghai）  
 基线 tip（第一轮报告）：`a7e5e476596e622176bb9bccedc6750db2838ce4`（ADR 0564）  
 计划原文：`7e058a8c`（ADR 0562）；CST-W1：`724b66cf`（ADR 0563）  
 English theme: *Full commercial-launch coverage — every feature & operation chain on Linux/Web/Android; no sampling theater*
+
+## 0n. v1.17 修订（ADR 0583 / t418u · ripple 族密度 + Agent 对话加深）
+
+- 新增 document algebra 密测 `commercial_ripple_family_dense_test.dart`（slip/roll/slide/ripple delete/trim/lock，**101**）；诚实标注 commercial Desktop shell **无** slip/slide 按钮（FoundationApp 有）。
+- 新增 Agent/创作 `commercial_agent_conversation_dense2_test.dart`（draft CRUD/search、写回 round-trip、revise/refuse，**79**）；session `commercial_timeline_lock_extract_dense_test.dart`（**38**）。
+- Linux commercial：**287/287 (+1 skipped)**；估算 full directed+commercial：**605/605 (+1 skipped)**。
+- 密度清单更新；AGENT 桶达目标；ripple 族仍缺口；`ui_interaction` **106** / `plan_tap` **8**；**上线门禁仍全部未满足**。
 
 ## 0m. v1.16 修订（ADR 0582 / t418u · 密度清单 + 时间线压力 / 多类型 / Agent 密测）
 
