@@ -1,7 +1,7 @@
 {
   "schema": "studio.phase40.commercialCoverageMatrix.v2",
   "ownerBar": "t421u distinct full-feature ≥5000; t422u PER-PLATFORM floor (not cross-platform sum); t404u full feature+operation paths; t403u Linux/Web/Android first",
-  "baselineTip": "24388b0e",
+  "baselineTip": "290c1df2",
   "shellSurfaces": [
     {
       "id": "SHELL-timeline",
@@ -2000,10 +2000,10 @@
     }
   },
   "distinctCoverageInventory": "tools/3platform/phase40-distinct-coverage-inventory.json",
-  "recordedAt": "2026-12-08T11:08:37+08:00",
+  "recordedAt": "2026-12-08T11:12:20+08:00",
   "timezone": "Asia/Shanghai",
-  "adr": "0603",
-  "priorAdr": "0602",
+  "adr": "0604",
+  "priorAdr": "0603",
   "counting": "v3",
   "floors": {
     "linux": 10000,
@@ -2011,23 +2011,23 @@
     "android": 10000
   },
   "distinctCoverage": {
-    "designedDistinctApprox": 8325,
-    "linuxCoveredDistinctApprox": 4994,
-    "linuxGapToFloor": 5006,
+    "designedDistinctApprox": 8859,
+    "linuxCoveredDistinctApprox": 5476,
+    "linuxGapToFloor": 4524,
     "webCoveredDistinctApprox": 63,
     "androidCoveredDistinctApprox": 0,
     "densityBarMet": false,
     "exceptionCodesCoveredLinux": 708,
     "exceptionCodesDesigned": 1033,
     "exceptionCodesStillGap": 325,
-    "minedProductBehaviorsDesigned": 1350,
+    "minedProductBehaviorsDesigned": 1774,
     "newDistinctTestsApprox": 110
   },
   "honestyNotes": [
     "Counting v3 stands",
-    "0603 +tests≈110; EXC covered 708/1033 (gap 325)",
-    "Covered probe admissions (close/conflict/output/package/gltf/render/release) + nle multicam + doc APIs + session chrome",
-    "designed≈8325 still <10000; honest ceiling for current catalogued surface",
+    "0604 +tests≈110; EXC covered 708/1033 (gap 325)",
+    "Large probe-admission EXC batch + designed growth from Admission/Request/Receipt surfaces",
+    "designed≈8859 still <10000; honest ceiling for current catalogued surface",
     "densityBarMet=false; formal acceptances unmarked; no param grids"
   ]
 }

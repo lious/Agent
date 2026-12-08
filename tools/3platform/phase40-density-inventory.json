@@ -1,10 +1,10 @@
 {
   "schema": "studio.phase40.densityInventory.v1",
   "timezone": "Asia/Shanghai",
-  "recordedAt": "2026-12-08T11:08:37+08:00",
+  "recordedAt": "2026-12-08T11:12:20+08:00",
   "rule": "REVOKED as floor evidence under t421u/t422u (ADR 0595). Parameterized mega/dense cases do NOT count toward ≥5000. Floor is PER-PLATFORM distinct behaviors — see phase40-distinct-coverage-inventory.json v2.",
   "ownerBar": "t421u distinct full-feature + t422u per-platform ≥5000 (ADR 0595); legacy t419u mega count revoked",
-  "baselineTip": "24388b0e",
+  "baselineTip": "290c1df2",
   "acceptancePolicy": "Formal acceptances unmarked.",
   "features": [
     {
@@ -147,9 +147,9 @@
   },
   "honestyNotes": [
     "Counting v3 stands",
-    "0603 +tests≈110; EXC covered 708/1033 (gap 325)",
-    "Covered probe admissions (close/conflict/output/package/gltf/render/release) + nle multicam + doc APIs + session chrome",
-    "designed≈8325 still <10000; honest ceiling for current catalogued surface",
+    "0604 +tests≈110; EXC covered 708/1033 (gap 325)",
+    "Large probe-admission EXC batch + designed growth from Admission/Request/Receipt surfaces",
+    "designed≈8859 still <10000; honest ceiling for current catalogued surface",
     "densityBarMet=false; formal acceptances unmarked; no param grids"
   ],
   "slice0582Measured": {
@@ -256,18 +256,18 @@
     "t422u": "per-platform",
     "t423u": "floor 10000"
   },
-  "adr": "0603",
+  "adr": "0604",
   "counting": "v3",
   "note": "Distinct coverage in phase40-distinct-coverage-inventory.json (v3). densityBarMet=false until covered≥10000.",
   "pointsTo": "tools/3platform/phase40-distinct-coverage-inventory.json",
   "linux": {
-    "designedDistinctApprox": 8325,
-    "coveredDistinctApprox": 4994,
-    "gapToFloor": 5006,
+    "designedDistinctApprox": 8859,
+    "coveredDistinctApprox": 5476,
+    "gapToFloor": 4524,
     "densityBarMet": false,
     "floor": 10000
   },
-  "priorAdr": "0602",
+  "priorAdr": "0603",
   "floors": {
     "linux": 10000,
     "web": 10000,
