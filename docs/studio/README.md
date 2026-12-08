@@ -11,6 +11,7 @@
 - [结构化完整Page数据](reference/page-data.json)：保全筛选/分页未全部显示的数据、完整任务合同和Schema等全部顶层数据；配合[Page源码备份](reference/page-source.canvas.tsx)可恢复原始呈现和Schema构造。源码备份是规划文档，不是可运行App。
 
 - [开发流程规范：规划设计、审核优化、编码、测试](DEVELOPMENT-PROCESS.md)
+- [当前进度与全貌](CURRENT-PROGRESS.md)
 
 ## 最新执行规则（t80u，优先于历史快照）
 
