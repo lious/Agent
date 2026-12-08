@@ -88,6 +88,7 @@ void main(List<String> args) {
                     submit: hooks.submit,
                     catchUp: hooks.catchUp,
                     fetchById: hooks.fetchById,
+                    fetchPlayById: hooks.fetchPlayById,
                     pushSubscribed: hooks.pushSubscribed,
                   ),
                 );
@@ -100,6 +101,9 @@ void main(List<String> args) {
               onPlayEnvelope: peerSyncBridge.deliverPlayEnvelope,
               resolvePlayScopes: (fp, deviceId) =>
                   peerSyncBridge.scopesForPlayDeviceId?.call(deviceId),
+              onCatchUpRequested: () async {
+                await peerSyncBridge.requestGapCatchUp?.call();
+              },
             ),
             projectPort: workspacePort,
             bindCollabSession: bindCollabSession,

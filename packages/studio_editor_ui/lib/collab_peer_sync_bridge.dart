@@ -9,12 +9,15 @@ final class CollabPeerSyncHooks {
     this.submit,
     this.catchUp,
     this.fetchById,
+    this.fetchPlayById,
     this.pushSubscribed = false,
   });
 
   final Future<void> Function(EditProposal proposal)? submit;
   final Future<List<Map<String, Object?>>> Function(int sinceSeq)? catchUp;
   final Future<EditProposal?> Function(String proposalId)? fetchById;
+  /// Fetch a play envelope body by playEventId (`play.get`).
+  final Future<Map<String, Object?>?> Function(String playEventId)? fetchPlayById;
   final bool pushSubscribed;
 
   bool get isLive => submit != null || catchUp != null || pushSubscribed;
@@ -65,9 +68,34 @@ final class CollabPeerSyncBridge extends ChangeNotifier {
     onRemoteProposal?.call(proposal);
   }
 
+  final List<Map<String, Object?>> _pendingPlayEnvelopes = [];
+
   void deliverPlayEnvelope(Map<String, Object?> envelope) {
-    onPlayEnvelope?.call(envelope);
+    final listener = onPlayEnvelope;
+    if (listener == null) {
+      _pendingPlayEnvelopes.add(Map<String, Object?>.from(envelope));
+      return;
+    }
+    listener(envelope);
   }
+
+  /// Attach the open play presentation listener and drain envelopes that
+  /// arrived while the page was not listening (reconnect catch-up).
+  void setPlayEnvelopeListener(
+    void Function(Map<String, Object?> envelope)? listener,
+  ) {
+    onPlayEnvelope = listener;
+    if (listener == null) return;
+    final pending = List<Map<String, Object?>>.of(_pendingPlayEnvelopes);
+    _pendingPlayEnvelopes.clear();
+    for (final envelope in pending) {
+      listener(envelope);
+    }
+  }
+
+  /// Set by the shell so a dropped subscribe can refill gaps without
+  /// applying queued edit proposals.
+  Future<void> Function()? requestGapCatchUp;
 
   void setPlaySend(
     Future<Map<String, Object?>> Function(Map<String, Object?> body)? send,

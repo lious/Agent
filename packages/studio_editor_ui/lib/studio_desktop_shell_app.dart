@@ -219,6 +219,7 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
       bridge.onRemoteProposal = (proposal) {
         controllers.collab.enqueueRemote(proposal);
       };
+      bridge.requestGapCatchUp = () => controllers.collab.pullCatchUpGaps();
       bridge.addListener(_onPeerSyncBridge);
     }
     if (widget.storage != null) {
@@ -236,6 +237,8 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
         submit: hooks.submit,
         catchUp: hooks.catchUp,
         fetchById: hooks.fetchById,
+        fetchPlayById: hooks.fetchPlayById,
+        onPlayEnvelope: widget.peerSyncBridge?.deliverPlayEnvelope,
         pushSubscribed: hooks.pushSubscribed,
       );
     } else {
@@ -282,16 +285,14 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
           delivery.handle(Map<String, Object?>.from(body)),
         );
       });
-      bridge.onPlayEnvelope = (envelope) {
-        playHost?.ingestPushedEnvelope(envelope);
-      };
     } else {
       bridge.setPlayDeliverHandler(null);
-      // Keep onPlayEnvelope only while a host page can ingest; clear when local-only.
-      if (!hooks.canDeliver) {
-        bridge.onPlayEnvelope = null;
-      }
     }
+    // Open presentation can ingest catch-up play envelopes even when send is
+    // not attached. This does not claim cross-device send.
+    bridge.setPlayEnvelopeListener((envelope) {
+      playHost?.ingestPushedEnvelope(envelope);
+    });
   }
 
   void _onChange() {
@@ -329,7 +330,7 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
     session.cheatsheetOpen = false;
     playHost = null;
     widget.peerSyncBridge?.setPlayDeliverHandler(null);
-    widget.peerSyncBridge?.onPlayEnvelope = null;
+    widget.peerSyncBridge?.setPlayEnvelopeListener(null);
     widget.peerSyncBridge?.scopesForPlayDeviceId = null;
     setState(() => route = StudioDesktopRoute.hub);
   }
@@ -380,6 +381,8 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
         submit: hooks.submit,
         catchUp: hooks.catchUp,
         fetchById: hooks.fetchById,
+        fetchPlayById: hooks.fetchPlayById,
+        onPlayEnvelope: widget.peerSyncBridge?.deliverPlayEnvelope,
         pushSubscribed: hooks.pushSubscribed,
       );
     } else {

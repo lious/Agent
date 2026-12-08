@@ -307,4 +307,59 @@ void main() {
     expect(frame['type'], 'sync.keepalive');
     expect(frame['kind'], isNot('play.envelope'));
   });
+
+  test('TLS play.get returns stored play envelope for authorized joiner', () async {
+    final dir = Directory.systemTemp.createTempSync('play-get-tls-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final repo = DocumentRepository.open(
+      '${dir.path}/db',
+      ns,
+      allowUnqualifiedSqliteForDevelopment: true,
+    );
+    repo.create(
+      ProjectDocument.empty(namespace: ns, projectId: 'p', title: 't'),
+    );
+    final ledger = CollabLedger(namespace: 'n', projectId: 'p');
+    ledger.upsertPlayEnvelope(
+      playEventId: 'play-1',
+      envelope: {
+        'sessionId': 'crew-local',
+        'seq': 1,
+        'scope': 'public',
+        'kind': 'event',
+        'payload': {'missed': true},
+      },
+    );
+    final ops = CollabPeerSyncOps(
+      ledger: ledger,
+      authorizedFingerprints: {fingerprint('alpha')},
+    );
+    final context = SecurityContext(withTrustedRoots: false)
+      ..useCertificateChain(certPath('server'))
+      ..usePrivateKey('${certificates.path}/server.key')
+      ..setTrustedCertificates(certPath('ca'))
+      ..setClientAuthorities(certPath('ca'));
+    final server = await PeerTlsServer.bind(
+      repository: repo,
+      context: context,
+      coordinatorBoot: 'boot',
+      monotonicMs: () => 0,
+      wallMs: () => DateTime.now().millisecondsSinceEpoch,
+      inputsByHash: const {},
+      authorizeSubscribe: (fp, body) async => ops.authorizeSubscribe(fp, body),
+      handleSyncOperation: ops.handle,
+    );
+    addTearDown(server.close);
+    final alpha = PeerTlsClient(
+      context: clientContext('alpha'),
+      endpoint: Uri.parse('https://127.0.0.1:${server.port}/studio/peer/v1'),
+      serverFingerprint: fingerprint('server'),
+    );
+    addTearDown(alpha.close);
+    final got = await alpha.send({
+      'operation': 'play.get',
+      'playEventId': 'play-1',
+    });
+    expect((got['envelope'] as Map)['payload'], {'missed': true});
+  });
 }

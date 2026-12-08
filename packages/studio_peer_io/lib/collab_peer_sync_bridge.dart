@@ -6,12 +6,15 @@ final class CollabPeerSyncHooks {
     this.submit,
     this.catchUp,
     this.fetchById,
+    this.fetchPlayById,
     this.pushSubscribed = false,
   });
 
   final Future<void> Function(EditProposal proposal)? submit;
   final Future<List<Map<String, Object?>>> Function(int sinceSeq)? catchUp;
   final Future<EditProposal?> Function(String proposalId)? fetchById;
+  /// Fetch a play envelope body by playEventId (`play.get`).
+  final Future<Map<String, Object?>?> Function(String playEventId)? fetchPlayById;
   final bool pushSubscribed;
 
   bool get isLive => submit != null || catchUp != null || pushSubscribed;

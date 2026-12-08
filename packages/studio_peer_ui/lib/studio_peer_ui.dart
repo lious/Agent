@@ -42,6 +42,7 @@ class PeerPanel extends StatefulWidget {
     this.playDeliverHandler,
     this.onPlayEnvelope,
     this.resolvePlayScopes,
+    this.onCatchUpRequested,
   });
   final String storageScope, lockPath;
   final ComputeSessionCoordinator Function(String id) createSession;
@@ -77,6 +78,9 @@ class PeerPanel extends StatefulWidget {
   /// Null result means unmapped; confidential play stays unpushed.
   final Set<String>? Function(String fingerprint, String peerDeviceId)?
       resolvePlayScopes;
+  /// Called when the subscribe stream ends so the app can catch up gaps
+  /// without treating play events as edit proposals.
+  final Future<void> Function()? onCatchUpRequested;
   @override
   State<PeerPanel> createState() => _PeerPanelState();
 }
@@ -510,6 +514,29 @@ class _PeerPanelState extends State<PeerPanel> {
         scopes == null ? {} : {fp: scopes};
   }
 
+  Future<List<Map<String, Object?>>> _collectCatchUpPages(
+    int since,
+    Future<Map<String, dynamic>> Function(int cursor) load,
+  ) async {
+    final all = <Map<String, Object?>>[];
+    var cursor = since;
+    for (var i = 0; i < 64; i++) {
+      final page = await load(cursor);
+      final events = page['events'];
+      if (events is List) {
+        for (final e in events) {
+          if (e is Map) all.add(Map<String, Object?>.from(e));
+        }
+      }
+      if (page['complete'] != false) break;
+      final next = page['nextSinceSeq'];
+      final nextSeq = next is int ? next : int.tryParse('$next');
+      if (nextSeq == null || nextSeq <= cursor) break;
+      cursor = nextSeq;
+    }
+    return all;
+  }
+
   String? _peerFingerprintOf(ComputeSessionCoordinator session) =>
       session.peerFingerprint;
 
@@ -545,11 +572,16 @@ class _PeerPanelState extends State<PeerPanel> {
         catchUp: (since) async {
           final book = widget.collabLedger?.call();
           if (book == null) return const <Map<String, Object?>>[];
-          final page = book.syncLog.catchUp(
-            sinceSeq: since,
-            visibleToRequester: (_) => true,
+          return _collectCatchUpPages(
+            since,
+            (cursor) async {
+              final page = book.syncLog.catchUp(
+                sinceSeq: cursor,
+                visibleToRequester: (_) => true,
+              );
+              return page.toJson();
+            },
           );
-          return [for (final e in page.events) Map<String, Object?>.from(e)];
         },
         fetchById: (id) async {
           final book = widget.collabLedger?.call();
@@ -560,6 +592,10 @@ class _PeerPanelState extends State<PeerPanel> {
           } catch (_) {
             return null;
           }
+        },
+        fetchPlayById: (id) async {
+          final book = widget.collabLedger?.call();
+          return book?.playEnvelopeById(id);
         },
       ),
     );
@@ -580,16 +616,14 @@ class _PeerPanelState extends State<PeerPanel> {
           });
         },
         catchUp: (since) async {
-          // Catch-up is for reconnect gap fill; foreground path prefers subscribe.
-          final page = await client.send({
-            'operation': 'sync.catchUp',
-            'sinceSeq': since,
-          });
-          final events = page['events'];
-          if (events is! List) return const <Map<String, Object?>>[];
-          return [
-            for (final e in events) Map<String, Object?>.from(e as Map),
-          ];
+          // Follow every page so a later page is not dropped by a one-shot read.
+          return _collectCatchUpPages(
+            since,
+            (cursor) => client.send({
+              'operation': 'sync.catchUp',
+              'sinceSeq': cursor,
+            }),
+          );
         },
         fetchById: (id) async {
           final value = await client.send({
@@ -603,6 +637,15 @@ class _PeerPanelState extends State<PeerPanel> {
           } catch (_) {
             return null;
           }
+        },
+        fetchPlayById: (id) async {
+          final value = await client.send({
+            'operation': 'play.get',
+            'playEventId': id,
+          });
+          final env = value['envelope'];
+          if (env is! Map) return null;
+          return Map<String, Object?>.from(env);
         },
       ),
     );
@@ -673,13 +716,17 @@ class _PeerPanelState extends State<PeerPanel> {
                 frame['kind'] == 'playEvent' ||
                 frame['kind'] == 'playSnapshotHint') &&
             playEventId is String) {
-          final value = await client.send({
-            'operation': 'play.get',
-            'playEventId': playEventId,
-          });
-          final env = value['envelope'];
-          if (env is Map) {
-            widget.onPlayEnvelope?.call(Map<String, Object?>.from(env));
+          try {
+            final value = await client.send({
+              'operation': 'play.get',
+              'playEventId': playEventId,
+            });
+            final env = value['envelope'];
+            if (env is Map) {
+              widget.onPlayEnvelope?.call(Map<String, Object?>.from(env));
+            }
+          } on StudioException catch (error) {
+            if (error.code != 'PLAY_SCOPE_DENIED') rethrow;
           }
           continue;
         }
@@ -701,11 +748,14 @@ class _PeerPanelState extends State<PeerPanel> {
       }
     } catch (_) {
       if (!_pushPumpRunning) return;
-      // Drop to catch-up path on disconnect; keep hooks for manual receive.
+      // Refill gaps after the subscribe stream ends. Do not apply proposals.
+      try {
+        await widget.onCatchUpRequested?.call();
+      } catch (_) {}
       if (mounted) {
         setState(
           () => _status =
-              'Subscribe ended; use catch-up/receive to fill gaps after reconnect.',
+              'Subscribe ended; catch-up requested to fill gaps (proposals stay pending until 接收).',
         );
       }
     } finally {

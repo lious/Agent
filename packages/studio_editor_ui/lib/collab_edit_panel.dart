@@ -4,6 +4,7 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_collab_edit/studio_collab_edit.dart';
+import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/studio_document.dart';
 
 import 'ai_project_writeback.dart';
@@ -151,6 +152,10 @@ final class EditorCollabEditController extends ChangeNotifier {
   Future<List<Map<String, Object?>>> Function(int sinceSeq)? catchUpFromPeer;
   /// Optional fetch of proposal body by id after catch-up ref.
   Future<EditProposal?> Function(String proposalId)? fetchProposalById;
+  /// Optional `play.get` for catch-up play refs. Never applied as a proposal.
+  Future<Map<String, Object?>?> Function(String playEventId)? fetchPlayEventById;
+  /// Deliver a fetched play envelope to the open play presentation.
+  void Function(Map<String, Object?> envelope)? onPlayEnvelope;
   int lastCatchUpSeq = 0;
   String syncPathLabel = '仅本机列表，未接网络同步';
 
@@ -166,11 +171,15 @@ final class EditorCollabEditController extends ChangeNotifier {
     Future<void> Function(EditProposal proposal)? submit,
     Future<List<Map<String, Object?>>> Function(int sinceSeq)? catchUp,
     Future<EditProposal?> Function(String proposalId)? fetchById,
+    Future<Map<String, Object?>?> Function(String playEventId)? fetchPlayById,
+    void Function(Map<String, Object?> envelope)? onPlayEnvelope,
     bool pushSubscribed = false,
   }) {
     submitToPeer = submit;
     catchUpFromPeer = catchUp;
     fetchProposalById = fetchById;
+    fetchPlayEventById = fetchPlayById;
+    if (onPlayEnvelope != null) this.onPlayEnvelope = onPlayEnvelope;
     if (pushSubscribed) {
       syncPathLabel = '已接订阅推送（优先）；断线后补齐';
     } else if (submit != null || catchUp != null) {
@@ -188,24 +197,75 @@ final class EditorCollabEditController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<ApplyOutcome?> receiveNextRemote() async {
+  static bool isPlaySyncKind(Object? kind) {
+    return kind == 'playEvent' ||
+        kind == 'playSnapshotHint' ||
+        kind == 'play.event' ||
+        kind == 'play.snapshot.hint' ||
+        kind == 'play.envelope';
+  }
+
+  /// Fill catch-up gaps (proposals into inbox, play into presentation).
+  /// Does not apply a proposal to the edit session.
+  Future<void> pullCatchUpGaps() async {
     final catchUp = catchUpFromPeer;
-    if (catchUp != null) {
-      final frames = await catchUp(lastCatchUpSeq);
-      for (final frame in frames) {
-        final seq = frame['seq'];
-        if (seq is int && seq > lastCatchUpSeq) lastCatchUpSeq = seq;
-        final refs = frame['refs'];
-        if (refs is! Map) continue;
-        final id = refs['proposalId'];
-        if (id is! String) continue;
+    if (catchUp == null) return;
+    final frames = await catchUp(lastCatchUpSeq);
+    for (final frame in frames) {
+      final seq = frame['seq'];
+      final kind = frame['kind'];
+      final refs = frame['refs'];
+      final playId = refs is Map ? refs['playEventId'] : null;
+      final proposalId = refs is Map ? refs['proposalId'] : null;
+      final inline = frame['envelope'];
+
+      if (isPlaySyncKind(kind) || (playId is String && proposalId is! String)) {
+        var advance = false;
+        try {
+          Map<String, Object?>? envelope;
+          if (inline is Map) {
+            envelope = Map<String, Object?>.from(inline);
+          } else if (playId is String) {
+            final fetch = fetchPlayEventById;
+            if (fetch == null) {
+              // Cannot retrieve body; do not advance past this frame.
+              break;
+            }
+            envelope = await fetch(playId);
+          } else {
+            // Play kind without a ref or inline body: do not skip later frames
+            // by advancing, and do not pretend it was applied.
+            break;
+          }
+          if (envelope == null) break;
+          onPlayEnvelope?.call(envelope);
+          advance = true;
+        } on StudioException catch (error) {
+          if (error.code != 'PLAY_SCOPE_DENIED') {
+            // Transient / unknown: keep watermark before this frame.
+            break;
+          }
+          // Denied for this requester: skip the event, continue later frames.
+          advance = true;
+        }
+        if (advance && seq is int && seq > lastCatchUpSeq) lastCatchUpSeq = seq;
+        continue;
+      }
+
+      if (proposalId is String) {
         final fetch = fetchProposalById;
         if (fetch != null) {
-          final proposal = await fetch(id);
+          final proposal = await fetch(proposalId);
           if (proposal != null) remoteInbox.add(proposal);
         }
       }
+      if (seq is int && seq > lastCatchUpSeq) lastCatchUpSeq = seq;
     }
+    notifyListeners();
+  }
+
+  Future<ApplyOutcome?> receiveNextRemote() async {
+    await pullCatchUpGaps();
     if (remoteInbox.isEmpty) {
       notifyListeners();
       return null;
@@ -302,7 +362,8 @@ class CollabEditPanel extends StatelessWidget {
                 title: Text('待接收远端提案: ${controller.remoteInbox.length}'),
                 trailing: OutlinedButton(
                   key: const Key('collab-receive-button'),
-                  onPressed: controller.remoteInbox.isEmpty
+                  onPressed: controller.remoteInbox.isEmpty &&
+                          controller.catchUpFromPeer == null
                       ? null
                       : () => controller.receiveNextRemote(),
                   child: const Text('接收'),
