@@ -1,9 +1,18 @@
-# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.37
+# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.38
 
 日期：2026-12-07（Asia/Shanghai）  
 基线 tip（第一轮报告）：`a7e5e476596e622176bb9bccedc6750db2838ce4`（ADR 0564）  
 计划原文：`7e058a8c`（ADR 0562）；CST-W1：`724b66cf`（ADR 0563）  
 English theme: *Full commercial-launch coverage — every feature & operation chain on Linux/Web/Android; no sampling theater*
+
+## 0ai. v1.38 修订（ADR 0620 · 交互场景目录诚实性清理 · t426u+t428u+t429u+t430u）
+
+- 在 tip `efafc217`（0619）之上：**honesty purge** — 声称的 unique designed **1687** 含 Key scrape / escape-hatch / display-only / prop-catalog 序号克隆 / 泛化 `| mobile:` 粘贴，**不算**全链路设计。
+- 重分类：`fullChainDesigned` vs `demoted`；designed 计数剔除 demoted。清理后 **fullChainDesigned unique=868**；demoted=**819**（escape 764 / key_scrape 747 / display_only 189 / index_clone 47；可多重标注）。
+- **t430u**：六端 ios/android/windows/linux/macos/web；桌面共享壳显式注明；移动/Web 覆盖写真实 chrome（`creation-hub-bottom-nav`、IndexedDB banner、Meta vs Ctrl、pointer splitters、large touch CTAs），禁止桌面句+| mobile: 泛化后缀。
+- Collab：每类动作只留 1 条代表（acceptLocal / acceptRemote / rebase）；`prop-catalog-NN` 克隆降级。
+- Executed full-chain：linux **23**（pilot 复跑）；其余端 0。designed/platform ≈ linux 868 / win+mac 865 / web 607 / ios+android 130。**densityBarMet=false**；正式验收未标。
+- 证据：`docs/implementation/evidence/phase40-interactive-catalog-0620/`；脚本 `tools/3platform/purge_interactive_catalog_0620.py`。
 
 ## 0ah. v1.37 修订（ADR 0619 · 交互场景目录增长 + 六端适配骨架 · t429u+t430u）
 

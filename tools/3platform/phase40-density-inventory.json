@@ -1,7 +1,7 @@
 {
   "schema": "studio.phase40.densityInventory.v1",
   "timezone": "Asia/Shanghai",
-  "recordedAt": "2026-12-08T15:18:10+08:00",
+  "recordedAt": "2026-12-08T15:22:45+08:00",
   "rule": "REVOKED as floor evidence under t421u/t422u (ADR 0595). Parameterized mega/dense cases do NOT count toward ≥5000. Floor is PER-PLATFORM distinct behaviors — see phase40-distinct-coverage-inventory.json v2.",
   "ownerBar": "t421u distinct full-feature + t422u per-platform ≥5000 (ADR 0595); legacy t419u mega count revoked",
   "baselineTip": "8688d111",
@@ -150,7 +150,8 @@
     "0605 +tests≈122; EXC covered 708/1033 (gap 325)",
     "Continued probe-admission EXC batch + designed growth from Admission/Request/Receipt surfaces",
     "designed≈8981 still <10000; honest ceiling for current catalogued surface",
-    "densityBarMet=false; formal acceptances unmarked; no param grids"
+    "densityBarMet=false; formal acceptances unmarked; no param grids",
+    "ADR0620 catalog honesty purge: designed 1687→868 fullChainDesigned; demoted 819; linux executed 23"
   ],
   "slice0582Measured": {
     "commercialFolder": "170/170 (+1 skipped)",
@@ -256,7 +257,7 @@
     "t422u": "per-platform",
     "t423u": "floor 10000"
   },
-  "adr": "0619",
+  "adr": "0620",
   "counting": "v3",
   "note": "t429u/t430u: interactive floor is executed full-chain per platform; densityBarMet false",
   "pointsTo": "tools/3platform/phase40-interactive-scenario-catalog.json",
@@ -265,7 +266,8 @@
     "coveredDistinctApprox": 5645,
     "gapToFloor": 4355,
     "densityBarMet": false,
-    "floor": 10000
+    "floor": 10000,
+    "coveredInteractiveUi": 23
   },
   "priorAdr": "0604",
   "floors": {

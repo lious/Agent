@@ -1,10 +1,10 @@
 {
   "schema": "studio.phase40.distinctCoverage.v5",
   "timezone": "Asia/Shanghai",
-  "recordedAt": "2026-12-08T15:17:50+08:00",
-  "adr": "0619",
+  "recordedAt": "2026-12-08T15:21:51+08:00",
+  "adr": "0620",
   "priorAdr": "0617",
-  "baselineTip": "be45ff92",
+  "baselineTip": "efafc217",
   "ownerBars": [
     "t421u",
     "t422u",
@@ -252,7 +252,7 @@
       "coveredDistinctApprox": 11562,
       "gapToFloor": 0,
       "densityBarMet": false,
-      "densityBarNote": "t429u/t430u catalog-first; coveredInteractiveUi=executed full-chain per platform; platform-specific asserts",
+      "densityBarNote": "ADR0620 honesty purge; coveredInteractiveUi=executed full-chain only; designed counts exclude demoted key_scrape/escape/display-only/index clones",
       "coveredInteractiveUi": 23,
       "interactiveUiGapToFloor": 9977,
       "coveredClassification": {
@@ -266,8 +266,8 @@
         "interactive_ui_full_chain": 0
       },
       "coveredInteractiveUiFullChain": 23,
-      "interactiveUiDesignedCatalog": 1687,
-      "interactiveUiGapToDesign": 8313
+      "interactiveUiDesignedCatalog": 868,
+      "interactiveUiGapToDesign": 9132
     },
     "web": {
       "designedDistinctApprox": 11628,
@@ -275,10 +275,10 @@
       "gapToFloor": 10000,
       "densityBarMet": false,
       "coveredInteractiveUi": 0,
-      "densityBarNote": "t429u/t430u catalog-first; coveredInteractiveUi=executed full-chain per platform; platform-specific asserts",
+      "densityBarNote": "ADR0620 honesty purge; coveredInteractiveUi=executed full-chain only; designed counts exclude demoted key_scrape/escape/display-only/index clones",
       "coveredInteractiveUiFullChain": 0,
-      "interactiveUiDesignedCatalog": 693,
-      "interactiveUiGapToDesign": 9307,
+      "interactiveUiDesignedCatalog": 607,
+      "interactiveUiGapToDesign": 9393,
       "interactiveUiGapToFloor": 10000
     },
     "android": {
@@ -287,10 +287,10 @@
       "gapToFloor": 10000,
       "densityBarMet": false,
       "coveredInteractiveUi": 0,
-      "densityBarNote": "t429u/t430u catalog-first; coveredInteractiveUi=executed full-chain per platform; platform-specific asserts",
+      "densityBarNote": "ADR0620 honesty purge; coveredInteractiveUi=executed full-chain only; designed counts exclude demoted key_scrape/escape/display-only/index clones",
       "coveredInteractiveUiFullChain": 0,
-      "interactiveUiDesignedCatalog": 179,
-      "interactiveUiGapToDesign": 9821,
+      "interactiveUiDesignedCatalog": 130,
+      "interactiveUiGapToDesign": 9870,
       "interactiveUiGapToFloor": 10000
     },
     "ios": {
@@ -298,11 +298,11 @@
       "coveredDistinctApprox": 0,
       "gapToFloor": 10000,
       "densityBarMet": false,
-      "densityBarNote": "t429u/t430u catalog-first; coveredInteractiveUi=executed full-chain per platform; platform-specific asserts",
+      "densityBarNote": "ADR0620 honesty purge; coveredInteractiveUi=executed full-chain only; designed counts exclude demoted key_scrape/escape/display-only/index clones",
       "coveredInteractiveUi": 0,
       "coveredInteractiveUiFullChain": 0,
-      "interactiveUiDesignedCatalog": 179,
-      "interactiveUiGapToDesign": 9821,
+      "interactiveUiDesignedCatalog": 130,
+      "interactiveUiGapToDesign": 9870,
       "interactiveUiGapToFloor": 10000
     },
     "windows": {
@@ -310,11 +310,11 @@
       "coveredDistinctApprox": 0,
       "gapToFloor": 10000,
       "densityBarMet": false,
-      "densityBarNote": "t429u/t430u catalog-first; coveredInteractiveUi=executed full-chain per platform; platform-specific asserts",
+      "densityBarNote": "ADR0620 honesty purge; coveredInteractiveUi=executed full-chain only; designed counts exclude demoted key_scrape/escape/display-only/index clones",
       "coveredInteractiveUi": 0,
       "coveredInteractiveUiFullChain": 0,
-      "interactiveUiDesignedCatalog": 1684,
-      "interactiveUiGapToDesign": 8316,
+      "interactiveUiDesignedCatalog": 865,
+      "interactiveUiGapToDesign": 9135,
       "interactiveUiGapToFloor": 10000
     },
     "macos": {
@@ -322,11 +322,11 @@
       "coveredDistinctApprox": 0,
       "gapToFloor": 10000,
       "densityBarMet": false,
-      "densityBarNote": "t429u/t430u catalog-first; coveredInteractiveUi=executed full-chain per platform; platform-specific asserts",
+      "densityBarNote": "ADR0620 honesty purge; coveredInteractiveUi=executed full-chain only; designed counts exclude demoted key_scrape/escape/display-only/index clones",
       "coveredInteractiveUi": 0,
       "coveredInteractiveUiFullChain": 0,
-      "interactiveUiDesignedCatalog": 1684,
-      "interactiveUiGapToDesign": 8316,
+      "interactiveUiDesignedCatalog": 865,
+      "interactiveUiGapToDesign": 9135,
       "interactiveUiGapToFloor": 10000
     }
   },
@@ -346,7 +346,8 @@
     "ADR 0615 t424u+t425u: +544 executed interactive testWidgets (one-file-at-a-time; 544/544 pass); coveredInteractiveUi≈2119 (gap≈7881); catalog covered≈10449; densityBarMet false; formal unmarked.",
     "ADR 0616 t424u+t425u: +553 executed interactive testWidgets (one-file-at-a-time; 553/553 pass); coveredInteractiveUi≈2672 (gap≈7328); catalog covered≈11002; densityBarMet false; formal unmarked.",
     "0617: +560 executed interactive UI; coveredInteractiveUi=3232; densityBarMet=false",
-    "ADR 0619 t429u+t430u: catalog v1.1 shared+platforms.*; unique designed=1687; designedPerPlatform={'ios': 179, 'android': 179, 'windows': 1684, 'linux': 1687, 'macos': 1684, 'web': 693}; linux pilot full-chain 23/23; other platforms executed=0; densityBarMet false."
+    "ADR 0619 t429u+t430u: catalog v1.1 shared+platforms.*; unique designed=1687; designedPerPlatform={'ios': 179, 'android': 179, 'windows': 1684, 'linux': 1687, 'macos': 1684, 'web': 693}; linux pilot full-chain 23/23; other platforms executed=0; densityBarMet false.",
+    "ADR0620: catalog honesty purge; designed 1687→868 fullChainDesigned; demoted 819"
   ],
   "behaviors": [
     {
@@ -176767,5 +176768,46 @@
       "macos",
       "web"
     ]
+  },
+  "slice0620": {
+    "counting": "v5+fullChain+t430u+ADR0620honesty",
+    "ownerSteer": "t426u/t428u/t429u/t430u honesty purge of catalog",
+    "densityBarMet": false,
+    "formalGatesMarked": false,
+    "catalogPath": "tools/3platform/phase40-interactive-scenario-catalog.json",
+    "beforeUniqueClaimed": 1687,
+    "afterFullChainDesignedUnique": 868,
+    "demotedCount": 819,
+    "demotedBreakdown": {
+      "param_index_clone": 47,
+      "display_only_tap": 189,
+      "escape_hatch_assert": 764,
+      "key_scrape": 747
+    },
+    "designedPerPlatform": {
+      "ios": 130,
+      "android": 130,
+      "windows": 865,
+      "linux": 868,
+      "macos": 865,
+      "web": 607
+    },
+    "gapToDesignPerPlatform": {
+      "ios": 9870,
+      "android": 9870,
+      "windows": 9135,
+      "linux": 9132,
+      "macos": 9135,
+      "web": 9393
+    },
+    "executedFullChainPerPlatform": {
+      "ios": 0,
+      "android": 0,
+      "windows": 0,
+      "linux": 23,
+      "macos": 0,
+      "web": 0
+    },
+    "linuxPilotReconfirmed": true
   }
 }

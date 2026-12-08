@@ -1,0 +1,39 @@
+{
+  "beforeUnique": 1687,
+  "beforePerPlatform": {
+    "ios": 179,
+    "android": 179,
+    "windows": 1684,
+    "linux": 1687,
+    "macos": 1684,
+    "web": 693
+  },
+  "afterFullChainDesigned": 868,
+  "afterPerPlatform": {
+    "ios": 130,
+    "android": 130,
+    "windows": 865,
+    "linux": 868,
+    "macos": 865,
+    "web": 607
+  },
+  "demoted": 819,
+  "demotedBreakdown": {
+    "param_index_clone": 47,
+    "display_only_tap": 189,
+    "escape_hatch_assert": 764,
+    "key_scrape": 747
+  },
+  "executed": {
+    "linux": 23
+  },
+  "gapTo10000": {
+    "ios": 9870,
+    "android": 9870,
+    "windows": 9135,
+    "linux": 9132,
+    "macos": 9135,
+    "web": 9393
+  },
+  "missingPilots": []
+}

@@ -1,0 +1,25 @@
+00:00 +0: loading /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/commercial/catalog_scenario_pilot_0619_linux_test.dart
+00:00 +0: catalog:drawer.open.collabConflict
+00:02 +1: catalog:drawer.open.aiExecution
+00:04 +2: catalog:drawer.open.audioLoudness
+00:05 +3: catalog:drawer.open.hdrColor
+00:06 +4: catalog:drawer.open.preview3d
+00:07 +5: catalog:drawer.open.qaErase
+00:08 +6: catalog:settings.open.modelPacks
+00:09 +7: catalog:settings.open.hwCodec
+00:11 +8: catalog:settings.open.subscription
+00:12 +9: catalog:settings.open.cloudQuota
+00:13 +10: catalog:settings.open.localeA11y
+00:15 +11: catalog:settings.open.releaseCompliance
+00:16 +12: catalog:timeline.scrubRuler.nearStart
+00:17 +13: catalog:timeline.scrubRuler.firstQuarter
+00:17 +14: catalog:timeline.scrubRuler.mid
+00:18 +15: catalog:timeline.scrubRuler.thirdQuarter
+00:19 +16: catalog:timeline.scrubRuler.nearEnd
+00:20 +17: catalog:media.insert.incrementsClips
+00:20 +18: catalog:shell.editingBay.open.modelPackManager
+00:21 +19: catalog:settings.a11y.selectLocale.en
+00:23 +20: catalog:settings.a11y.selectLocale.ar
+00:24 +21: catalog:settings.compliance.selectRegion.us
+00:25 +22: catalog:hub.tool.open.captions
+00:26 +23: All tests passed!
