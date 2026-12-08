@@ -1,9 +1,17 @@
-# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.23
+# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.24
 
 日期：2026-12-07（Asia/Shanghai）  
 基线 tip（第一轮报告）：`a7e5e476596e622176bb9bccedc6750db2838ce4`（ADR 0564）  
 计划原文：`7e058a8c`（ADR 0562）；CST-W1：`724b66cf`（ADR 0563）  
 English theme: *Full commercial-launch coverage — every feature & operation chain on Linux/Web/Android; no sampling theater*
+
+## 0u. v1.24 修订（ADR 0590 · 冷重开云端进程边界 harness）
+
+- 盘点既有 reopen/restore：ADR 0581 marks round-trip、ADR 0574/0575/0579 separate-process probe（仅 clip/media ids）、E2E reopen chain、I-025 六片段 reopen。
+- 新增 `commercial_cold_reopen_process_harness_test.dart` + 子进程 `process_reopen_probe_child_test.dart`，标签 **`covered_cloud_process_reopen`**：磁盘 JSON → dispose → 新 OS 进程 fresh session 恢复；断言 clips（slip `sourceInUs`、slide 时间）、selection、轨道 mute、4 类媒体（video/audio/image/prefab）、markers、keyframes、playhead、in/out；14 个损坏变体 + 截断 JSON 拒绝且状态不变。
+- Undo 策略：project JSON 不含历史，`restoreProjectJson` 清空 undo/redo，**设计如此**。
+- **reopen ≠ OS 冷启动 / 应用重启**；`acceptancePolicy.markColdReopenComplete=false`；GAP-reopen-not-cold 仍 open。
+- 上线门禁（I-010/I-023/真机/商店/付费/Web encode/冷启动/XD formal）仍全部未满足。
 
 ## 0t. v1.23 修订（ADR 0589 · I-023 云端官方路径加深）
 

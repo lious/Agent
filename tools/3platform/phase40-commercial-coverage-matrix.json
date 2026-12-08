@@ -1364,7 +1364,7 @@
       "id": "GAP-reopen-not-cold",
       "name": "separate-process flutter reopen ≠ cold OS/app relaunch",
       "severity": "documented_gap",
-      "evidence": "ADR 0575/0579 Linux-only harness"
+      "evidence": "ADR 0575/0579 Linux-only harness; ADR 0590 covered_cloud_process_reopen (full-state + corrupt refusal, separate OS process); still ≠ OS cold start / app relaunch; markColdReopenComplete=false"
     },
     {
       "id": "GAP-xd-formal",
@@ -1839,6 +1839,22 @@
       "web": "partial",
       "android": "gap",
       "evidence": "ADR 0585 residual suites; density bar met"
+    },
+    {
+      "id": "CHAIN-cold-reopen-process-harness",
+      "steps": [
+        "edit: splits + slide + slip",
+        "in/out marks, markers, keyframes",
+        "seed video/audio/image/prefab media",
+        "write project JSON to disk",
+        "dispose session",
+        "new OS process fresh session restores",
+        "corrupt/truncated JSON refused"
+      ],
+      "linux": "covered_cloud_process_reopen",
+      "web": "not_ported",
+      "android": "gap",
+      "evidence": "commercial_cold_reopen_process_harness_test + process_reopen_probe_child_test ADR 0590; reviewClaimed=false; NOT OS cold start"
     }
   ],
   "acceptancePolicy": {
@@ -1847,7 +1863,8 @@
     "markRealDeviceComplete": false,
     "markStorePaidComplete": false,
     "emulatorEqualsRealDevice": false,
-    "webUnavailableEncodeIsSuccess": false
+    "webUnavailableEncodeIsSuccess": false,
+    "markColdReopenComplete": false
   },
   "uiInteractionPolicy": {
     "statusFullUi": "covered_commercial_e2e_ui_interaction",
