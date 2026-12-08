@@ -30,7 +30,10 @@ bool collabLiveSubscribeSequenceGap({
   required int? lastConfirmedSyncSeq,
   required int frameSeq,
 }) {
-  return lastConfirmedSyncSeq != null && frameSeq > lastConfirmedSyncSeq + 1;
+  // No previous live seq means the local watermark is still the start (0).
+  // A first live frame past seq 1 is a gap: earlier logged events were not pushed.
+  final last = lastConfirmedSyncSeq ?? 0;
+  return frameSeq > last + 1;
 }
 
 /// Explicit human pairing UI. No listener, key generation or metadata transfer
@@ -543,6 +546,11 @@ class _PeerPanelState extends State<PeerPanel> {
           if (e is Map) all.add(Map<String, Object?>.from(e));
         }
       }
+      // Oversized truncated history is a page-level snapshotRef, not an event.
+      final snapRef = page['snapshotRef'];
+      if (snapRef is Map) {
+        all.add(Map<String, Object?>.from(snapRef));
+      }
       if (page['complete'] != false) break;
       final next = page['nextSinceSeq'];
       final nextSeq = next is int ? next : int.tryParse('$next');
@@ -700,8 +708,12 @@ class _PeerPanelState extends State<PeerPanel> {
       _hostAddressKnown = true;
       _fingerprintConfirmedLocally = true;
       _status =
-          'Collab subscribe confirmed; waiting for push frames (refs only). Catch-up reserved for reconnect.';
+          'Collab subscribe confirmed; catch-up requested for events logged before this subscription (proposals stay pending until 接收).';
     });
+    // Subscribe confirmation does not replay earlier log entries. One catch-up.
+    try {
+      await widget.onCatchUpRequested?.call();
+    } catch (_) {}
     unawaited(_pumpSubscribe(client, reader));
   }
 

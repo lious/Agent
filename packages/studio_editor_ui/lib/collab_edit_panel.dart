@@ -157,6 +157,11 @@ final class EditorCollabEditController extends ChangeNotifier {
   /// Deliver a fetched play envelope to the open play presentation.
   void Function(Map<String, Object?> envelope)? onPlayEnvelope;
   int lastCatchUpSeq = 0;
+
+  /// Truncated sync history returned a snapshot instead of incremental events.
+  bool catchUpHistoryTruncated = false;
+  Map<String, Object?>? truncatedCatchUpSnapshot;
+  Map<String, Object?>? truncatedCatchUpSnapshotRef;
   String syncPathLabel = '仅本机列表，未接网络同步';
 
   void attachLedger(CollabLedger value) {
@@ -225,8 +230,34 @@ final class EditorCollabEditController extends ChangeNotifier {
   Future<void> pullCatchUpGaps() async {
     final catchUp = catchUpFromPeer;
     if (catchUp == null) return;
-    final frames = await catchUp(lastCatchUpSeq);
-    for (final frame in frames) {
+    var frames = await catchUp(lastCatchUpSeq);
+    var followedSnapshot = false;
+    for (var index = 0; index < frames.length; index++) {
+      final frame = frames[index];
+      final type = frame['type'];
+      if (type == 'sync.snapshot' || type == 'sync.snapshot.ref') {
+        // History before the retained log was replaced by a snapshot.
+        // Keep the payload/ref. Do not treat it as an edit proposal.
+        catchUpHistoryTruncated = true;
+        final snap = frame['snapshot'];
+        if (snap is Map) {
+          truncatedCatchUpSnapshot = Map<String, Object?>.from(snap);
+        }
+        if (type == 'sync.snapshot.ref') {
+          truncatedCatchUpSnapshotRef = Map<String, Object?>.from(frame);
+        }
+        final retained = frame['retainedFromSeq'];
+        if (!followedSnapshot && retained is int && retained > 0) {
+          final resume = retained - 1;
+          if (resume > lastCatchUpSeq) {
+            lastCatchUpSeq = resume;
+            followedSnapshot = true;
+            final tail = await catchUp(lastCatchUpSeq);
+            frames = [...frames, ...tail];
+          }
+        }
+        continue;
+      }
       final seq = frame['seq'];
       final kind = frame['kind'];
       final refs = frame['refs'];
