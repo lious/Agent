@@ -118,15 +118,15 @@
     },
     "perPlatform": {
       "linux": {
-        "designedDistinctApprox": 10870,
-        "coveredDistinctApprox": 4184,
+        "designedDistinctApprox": 6764,
+        "coveredDistinctApprox": 3624,
         "floor": 10000,
-        "gapToFloor": 5816,
+        "gapToFloor": 6376,
         "densityBarMet": false,
         "realSurfaceCeilingNote": "Designed=10870 exceeds floor 10000 via named+EXC+UIKEY+ENUM (production only). Covered=4184 (allowlist+EXC+UIKEY) still below floor. densityBarMet=false. No grids."
       },
       "web": {
-        "designedDistinctApprox": 10870,
+        "designedDistinctApprox": 6764,
         "coveredDistinctApprox": 63,
         "floor": 10000,
         "gapToFloor": 9937,
@@ -134,7 +134,7 @@
         "realSurfaceCeilingNote": "Web covered not expanded this slice."
       },
       "android": {
-        "designedDistinctApprox": 10870,
+        "designedDistinctApprox": 6764,
         "coveredDistinctApprox": 0,
         "floor": 10000,
         "gapToFloor": 10000,
@@ -174,5 +174,77 @@
     },
     "densityBarMet": false,
     "recordedAt": "2026-12-08T10:50:44+08:00"
+  },
+  "distinctCoverageV3": {
+    "adr": "0600",
+    "schema": "studio.phase40.distinctCoverage.v3",
+    "floors": {
+      "linux": 10000,
+      "web": 10000,
+      "android": 10000
+    },
+    "perPlatform": {
+      "linux": {
+        "designedDistinctApprox": 6764,
+        "coveredDistinctApprox": 3624,
+        "floor": 10000,
+        "gapToFloor": 6376,
+        "densityBarMet": false,
+        "realSurfaceCeilingNote": "v3 cleaned designed=6764 (named+EXC only). Demoted ~2477 enum + ~1678 Key scrape rows from 0599. Covered=3624; gap=6376; densityBarMet=false. Do not plan 10000 via one-test-per-enum/Key."
+      },
+      "web": {
+        "designedDistinctApprox": 6764,
+        "coveredDistinctApprox": 63,
+        "floor": 10000,
+        "gapToFloor": 9937,
+        "densityBarMet": false,
+        "realSurfaceCeilingNote": "Web covered not expanded this slice."
+      },
+      "android": {
+        "designedDistinctApprox": 6764,
+        "coveredDistinctApprox": 0,
+        "floor": 10000,
+        "gapToFloor": 10000,
+        "densityBarMet": false,
+        "realSurfaceCeilingNote": "Android uncovered this slice."
+      }
+    },
+    "catalogBreakdown": {
+      "existingNamedNonMegaTestsDesigned": 5731,
+      "existingNamedNonMegaTestsCoveredLinux": 2943,
+      "megaExcludedApprox": 110,
+      "exceptionCodesDesigned": 1033,
+      "exceptionCodesCoveredLinux": 681,
+      "exceptionCodesStillGap": 352,
+      "shellKeysAsCatalogRows": 0,
+      "productEnumsAsCatalogRows": 0
+    },
+    "slice0600": {
+      "newFiles": [
+        "packages/studio_document/test/commercial_distinct_exc_audio_caption2_linux_test.dart",
+        "packages/studio_editor_ui/test/commercial/commercial_distinct_session_ops3_linux_test.dart",
+        "packages/studio_store/test/commercial_distinct_archive_exc3_linux_test.dart"
+      ],
+      "newDistinctTestsApprox": 49,
+      "verified": {
+        "exc_audio_caption2": "20/20",
+        "session_ops3": "20/20",
+        "archive_exc3": "9/9"
+      },
+      "focus": "counting-rule-v3 demotion + real EXC/session/archive distinct Linux batch",
+      "demotedFrom0599": {
+        "product_enum_rows_removed": 2477,
+        "shell_ui_key_rows_removed": 1678,
+        "priorDesignedApprox": 10870,
+        "cleanedDesignedApprox": 6764
+      }
+    },
+    "candidatesMine": {
+      "note": "v3: candidates only — do NOT auto-add as designed/covered rows; mine into real behaviors with dedicated tests",
+      "productEnumValuesApprox": 2477,
+      "literalUiKeyStringsApprox": 1691
+    },
+    "densityBarMet": false,
+    "recordedAt": "2026-12-08T10:52:52+08:00"
   }
 }
