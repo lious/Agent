@@ -184,10 +184,13 @@ void main() {
       final firstFingerprint = req.fingerprint;
       final project = Map<String, dynamic>.from(s.toProjectJson());
       final clipIds = s.clips.map((c) => c.id).toList()..sort();
-      // Marks are session transport state; restoreProjectJson clears them
-      // (honest reopen gap — not cold OS, and not full mark round-trip).
-      expect(s.inPointUs, isNotNull);
-      expect(s.outPointUs, isNotNull);
+      final savedIn = s.inPointUs;
+      final savedOut = s.outPointUs;
+      // ADR 0581: in/out marks round-trip with project JSON (still ≠ cold OS).
+      expect(savedIn, isNotNull);
+      expect(savedOut, isNotNull);
+      expect(project['inPointUs'], savedIn);
+      expect(project['outPointUs'], savedOut);
       s.dispose();
 
       // Same OS process / testWidgets binding restore — not cold OS relaunch.
@@ -198,6 +201,8 @@ void main() {
         (reopened.clips.map((c) => c.id).toList()..sort()),
         clipIds,
       );
+      expect(reopened.inPointUs, savedIn);
+      expect(reopened.outPointUs, savedOut);
 
       final reCap = CapturingRenderExecutor();
       await t.pumpWidget(const SizedBox.shrink());
@@ -209,10 +214,8 @@ void main() {
         renderOutputDirectory: '/tmp/studio-p40-ui-depth4-reexport',
       );
       expect(reopened.clips.length, clipIds.length);
-      // Re-apply marks on restored timeline before re-export (depth, not cold OS).
-      await click(t, 'workbench-frame-forward');
-      await click(t, 'workbench-mark-in');
-      expect(reopened.inPointUs, isNotNull);
+      expect(reopened.inPointUs, savedIn);
+      expect(reopened.outPointUs, savedOut);
       await bakeEnqueueRun(t, reCap);
       expect(reCap.lastRequest, isNotNull);
       expect(reCap.lastRequest!.outputPath, isNot(equals(firstOut)));

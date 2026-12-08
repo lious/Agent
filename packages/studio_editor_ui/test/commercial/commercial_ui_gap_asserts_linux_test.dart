@@ -5,10 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:studio_editor_ui/workbench_session.dart';
 import 'package:studio_media_cache/studio_media_cache.dart';
 
-/// Phase 40 honest launch-gap asserts (ADR 0579 / t415u).
-/// Documents known blockers without product fixes: marks not in
-/// restoreProjectJson; separate-process reopen ≠ cold OS/app relaunch.
-/// Does not mark I-010 / I-023 / 真机 / store / paid / Web encode complete.
+/// Phase 40 gap / contract asserts (ADR 0581 / t416u).
+/// In/out marks now round-trip via toProjectJson/restoreProjectJson.
+/// Separate-process reopen ≠ cold OS/app relaunch; official acceptancePolicy
+/// flags remain false. Does not mark I-010 / I-023 / 真机 / store / paid /
+/// Web encode complete.
 void seedMedia(DesktopWorkbenchSession s) {
   s.putMedia(
     MediaBinEntry(
@@ -25,7 +26,7 @@ void seedMedia(DesktopWorkbenchSession s) {
 }
 
 void main() {
-  test('gap: restoreProjectJson does not round-trip in/out marks (honest)', () {
+  test('marks: restoreProjectJson round-trips in/out (ADR 0581)', () {
     final s = DesktopWorkbenchSession();
     seedMedia(s);
     s.insertClip(assetId: 'p40-gap', label: 'gap');
@@ -36,19 +37,32 @@ void main() {
     expect(s.outPointUs, 500000);
 
     final json = s.toProjectJson();
-    expect(json.containsKey('inPointUs'), isFalse);
-    expect(json.containsKey('outPointUs'), isFalse);
-    // Marks must not hide inside nested maps either for this session surface.
+    expect(json['inPointUs'], 100000);
+    expect(json['outPointUs'], 500000);
     final encoded = jsonEncode(json);
-    expect(encoded.contains('"inPointUs"'), isFalse);
-    expect(encoded.contains('"outPointUs"'), isFalse);
+    expect(encoded.contains('"inPointUs"'), isTrue);
+    expect(encoded.contains('"outPointUs"'), isTrue);
 
     final reopened = DesktopWorkbenchSession();
     addTearDown(reopened.dispose);
     expect(reopened.restoreProjectJson(json), isTrue);
     expect(reopened.clips, isNotEmpty);
-    expect(reopened.inPointUs, isNull);
-    expect(reopened.outPointUs, isNull);
+    expect(reopened.inPointUs, 100000);
+    expect(reopened.outPointUs, 500000);
+    s.dispose();
+  });
+
+  test('marks: restore refuses negative in/out', () {
+    final s = DesktopWorkbenchSession();
+    seedMedia(s);
+    s.insertClip(assetId: 'p40-gap', label: 'gap');
+    final json = Map<String, dynamic>.from(s.toProjectJson());
+    json['inPointUs'] = -1;
+    json['outPointUs'] = 100;
+    expect(s.restoreProjectJson(json), isFalse);
+    json['inPointUs'] = 0;
+    json['outPointUs'] = -5;
+    expect(s.restoreProjectJson(json), isFalse);
     s.dispose();
   });
 

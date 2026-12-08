@@ -1,7 +1,7 @@
 {
   "schema": "studio.phase40.commercialCoverageMatrix.v2",
   "ownerBar": "t404u full feature+operation paths; t403u Linux/Web/Android first; Actions iOS/Win/mac later docs-only",
-  "baselineTip": "7d6fee88d97c913caeb3bae7c8f66b0ceb21ba00",
+  "baselineTip": "bbb7e31c7c9e48cc66cc36163919bf851f0644eb",
   "shellSurfaces": [
     {
       "id": "SHELL-timeline",
@@ -106,6 +106,14 @@
       "web": "covered",
       "android": "apk_plus_actions_ci",
       "evidence": "directed + studio_web + android harness widget; ADR 0568 Actions"
+    },
+    {
+      "id": "SHELL-shortcuts",
+      "name": "桌面快捷键 Cmd/Ctrl 映射",
+      "linux": "covered_override",
+      "web": "partial",
+      "android": "n/a",
+      "evidence": "desktop_interaction + commercial_platform_shortcuts_test"
     }
   ],
   "phaseFeatures": [
@@ -1348,15 +1356,27 @@
     },
     {
       "id": "GAP-marks-restore",
-      "name": "in/out marks not restored by restoreProjectJson",
-      "severity": "documented_gap",
-      "evidence": "ADR 0579 commercial_ui_gap_asserts_linux_test"
+      "name": "in/out marks project JSON round-trip (closed product fix)",
+      "severity": "closed_product_fix_adr_0581",
+      "evidence": "ADR 0581 workbench_session toProjectJson/restoreProjectJson + commercial_ui_gap_asserts_linux_test positive round-trip; reopen≠cold OS still open as GAP-reopen-not-cold"
     },
     {
       "id": "GAP-reopen-not-cold",
       "name": "separate-process flutter reopen ≠ cold OS/app relaunch",
       "severity": "documented_gap",
       "evidence": "ADR 0575/0579 Linux-only harness"
+    },
+    {
+      "id": "GAP-xd-formal",
+      "name": "跨端协作 XD/I-058 正式验收",
+      "severity": "official_open",
+      "evidence": "cross_device_handoff_test covered_unit only; not XD formal acceptance"
+    },
+    {
+      "id": "GAP-density-timeline-agent",
+      "name": "时间线/Agent 对话创作用例密度（≥50/人天）",
+      "severity": "campaign_open_adr_0582",
+      "evidence": "t417u/t418u density bar; inventory in phase40-density-inventory.json"
     }
   ],
   "operationChains": [
@@ -1616,6 +1636,61 @@
       "web": "ui_shared_partial_no_encode",
       "android": "gap",
       "evidence": "commercial_ui_depth3_linux_test.dart ADR 0577"
+    },
+    {
+      "id": "CHAIN-inout-marks-project-json-roundtrip",
+      "steps": [
+        "set in/out",
+        "toProjectJson",
+        "restoreProjectJson",
+        "assert marks+clips"
+      ],
+      "linux": "covered_commercial_e2e_marks_roundtrip",
+      "web": "covered_commercial_web_marks_roundtrip",
+      "android": "gap",
+      "evidence": "ADR 0581 commercial_ui_gap_asserts + depth4 + web depth; ≠ cold OS"
+    },
+    {
+      "id": "CHAIN-timeline-combo-undo-redo-restore",
+      "steps": [
+        "insert",
+        "mark in/out",
+        "split",
+        "undo",
+        "redo",
+        "delete/extract",
+        "restore JSON"
+      ],
+      "linux": "covered_commercial_e2e_ui_interaction",
+      "web": "partial_marks_roundtrip",
+      "android": "gap",
+      "evidence": "commercial_ui_timeline_combo_linux_test; ripple/roll/slip/slide in specialized suites not duplicated"
+    },
+    {
+      "id": "CHAIN-platform-shortcuts-override",
+      "steps": [
+        "force macOS/linux/windows override",
+        "resolve primary chords",
+        "wrong modifier null",
+        "session dispatch"
+      ],
+      "linux": "covered_commercial_platform_shortcuts_override",
+      "web": "logic_shared",
+      "android": "n/a",
+      "evidence": "commercial_platform_shortcuts_test + keymap_catalog_test; macOS runner not required"
+    },
+    {
+      "id": "CHAIN-cross-device-handoff-unit",
+      "steps": [
+        "journal",
+        "lease",
+        "chunk verify",
+        "takeover"
+      ],
+      "linux": "covered_unit_cross_device_handoff",
+      "web": "n/a",
+      "android": "n/a",
+      "evidence": "studio_model_runtime/test/cross_device_handoff_test.dart 21/21; NOT XD/I-058 formal"
     }
   ],
   "acceptancePolicy": {
@@ -1669,6 +1744,9 @@
     "marksNotInProjectJsonRestore": true,
     "reopenNotColdOs": true,
     "fullDirectedPlusCommercial": "372/372 (+1 skipped)",
-    "cloudAutomatableUiNearCeiling": true
+    "cloudAutomatableUiNearCeiling": true,
+    "marksProjectJsonRoundTrip": true,
+    "marksRoundTripNote": "ADR 0581 in/out in toProjectJson/restore; still ≠ cold OS relaunch",
+    "planTapRemaining": 8
   }
 }

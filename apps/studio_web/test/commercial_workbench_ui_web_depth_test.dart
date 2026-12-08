@@ -9,9 +9,10 @@ import 'package:studio_interchange/studio_interchange.dart';
 import 'package:studio_media_cache/studio_media_cache.dart';
 import 'package:studio_motion_fx/studio_motion_fx.dart' as motion;
 
-/// Phase 40 Web workbench **depth** widget paths (ADR 0579 / t415u).
+/// Phase 40 Web workbench **depth** widget paths (ADR 0579 / 0581 / t416u).
 /// Beyond ADR 0578 tabs/insert/title/marks/filtergraph/bake: cross-tab
 /// preset→plan, brand apply, silence/cleanup, undo/redo, media search.
+/// ADR 0581: in/out marks round-trip via restoreProjectJson (≠ cold OS).
 /// UnavailableRenderExecutor stays — encode must still refuse. Not 真机.
 Future<void> pumpWebShell(
   WidgetTester tester,
@@ -195,7 +196,7 @@ void main() {
   );
 
   testWidgets(
-    'Web depth: marks set then restoreProjectJson clears marks (honest gap; not cold OS)',
+    'Web depth: marks set then restoreProjectJson round-trips in/out (ADR 0581; not cold OS)',
     (t) async {
       final s = DesktopWorkbenchSession();
       seedMedia(s);
@@ -213,9 +214,10 @@ void main() {
       expect(s.outPointUs, isNotNull);
 
       final project = Map<String, dynamic>.from(s.toProjectJson());
-      // Honest gap: transport marks are not in project JSON restore surface.
-      expect(project.containsKey('inPointUs'), isFalse);
-      expect(project.containsKey('outPointUs'), isFalse);
+      final savedIn = s.inPointUs;
+      final savedOut = s.outPointUs;
+      expect(project['inPointUs'], savedIn);
+      expect(project['outPointUs'], savedOut);
       final clipIds = s.clips.map((c) => c.id).toList()..sort();
       s.dispose();
 
@@ -226,14 +228,16 @@ void main() {
         (reopened.clips.map((c) => c.id).toList()..sort()),
         clipIds,
       );
-      expect(reopened.inPointUs, isNull, reason: 'marks not restored');
-      expect(reopened.outPointUs, isNull, reason: 'marks not restored');
+      expect(reopened.inPointUs, savedIn);
+      expect(reopened.outPointUs, savedOut);
 
       await t.pumpWidget(const SizedBox.shrink());
       await t.pumpAndSettle();
       await pumpWebShell(t, reopened);
       // Same testWidgets binding reopen — document ≠ cold OS/app relaunch.
       expect(reopened.clips, isNotEmpty);
+      expect(reopened.inPointUs, savedIn);
+      expect(reopened.outPointUs, savedOut);
       await click(t, 'pro-render-queue');
       expect(
         t.widget<Text>(find.byKey(const Key('pro-queue-capability'))).data,

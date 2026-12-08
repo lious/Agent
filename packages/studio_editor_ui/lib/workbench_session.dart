@@ -165,6 +165,8 @@ final class _Snapshot {
     this.keyframes = const [],
     this.previewStrength = 1,
     this.professional = const {},
+    this.inPointUs,
+    this.outPointUs,
   });
 
   final Map<String, dynamic> professional;
@@ -181,6 +183,8 @@ final class _Snapshot {
   final String? mountedTemplateId;
   final String? mountedTemplateLabel;
   final int prefabSeq;
+  final int? inPointUs;
+  final int? outPointUs;
 }
 
 /// Editing-bay workbench state the shell binds shortcuts and pointers to.
@@ -1265,6 +1269,8 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     'media': [for (final e in _media) e.toJson()],
     'proxyMode': proxyMode.name,
     'playheadUs': playheadUs,
+    'inPointUs': inPointUs,
+    'outPointUs': outPointUs,
     'previewStrength': previewStrength,
     'keyframes': [
       for (final m in keyframes)
@@ -1406,6 +1412,12 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
           ),
       ];
       final loadedStrength = (json['previewStrength'] as num? ?? 1).toDouble();
+      final loadedInPoint = json['inPointUs'] as int?;
+      final loadedOutPoint = json['outPointUs'] as int?;
+      if ((loadedInPoint != null && loadedInPoint < 0) ||
+          (loadedOutPoint != null && loadedOutPoint < 0)) {
+        return false;
+      }
       if (!loadedStrength.isFinite ||
           loadedStrength < 0 ||
           loadedStrength > 1 ||
@@ -1443,6 +1455,8 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       _tracks = tracks;
       _appliedPrefabs = prefabs;
       playheadUs = playhead;
+      inPointUs = loadedInPoint;
+      outPointUs = loadedOutPoint;
       _prefabSeq = seq;
       mountedTemplateId = template;
       mountedTemplateLabel = templateLabel;
@@ -1848,6 +1862,8 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     proxyMode: proxyMode,
     keyframes: keyframes,
     previewStrength: previewStrength,
+    inPointUs: inPointUs,
+    outPointUs: outPointUs,
   );
 
   void _restore(_Snapshot snap) {
@@ -1866,6 +1882,8 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     _prefabSeq = snap.prefabSeq;
     markers = List.of(snap.markers);
     snapping = snap.snapping;
+    inPointUs = snap.inPointUs;
+    outPointUs = snap.outPointUs;
   }
 
   double _clampPane(double value, double min, double max) =>

@@ -1,13 +1,23 @@
-# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.14
+# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.15
 
 日期：2026-12-07（Asia/Shanghai）  
 基线 tip（第一轮报告）：`a7e5e476596e622176bb9bccedc6750db2838ce4`（ADR 0564）  
 计划原文：`7e058a8c`（ADR 0562）；CST-W1：`724b66cf`（ADR 0563）  
 English theme: *Full commercial-launch coverage — every feature & operation chain on Linux/Web/Android; no sampling theater*
 
+## 0l. v1.15 修订（ADR 0581 / t416u · in/out 标记恢复 + 时间线组合 / 快捷键）
+
+- **产品修复**：`DesktopWorkbenchSession.inPointUs`/`outPointUs` 进入 `toProjectJson` / `restoreProjectJson`（拒绝负数），并进入 undo `_Snapshot`，避免分割/删除撤销冲掉标记。**仍 ≠ 冷启动 OS 重开**。
+- 缺口断言改为正向 round-trip；depth4 / Web depth 同步改为恢复后断言标记仍在。
+- 新增 `commercial_ui_timeline_combo_linux_test.dart`（insert→marks→split→undo/redo→delete→restore）；`commercial_platform_shortcuts_test.dart`（macOS/Linux/Windows override，错误修饰键不触发）。
+- 跨端：记入既有 `cross_device_handoff_test` 为 `covered_unit_cross_device_handoff`，**不**标 XD/I-058 正式验收。
+- **不提升**剩余 8 项 plan-tap；`ui_interaction` 仍 **106** / `plan_tap` **8**。
+- Linux commercial：**65/65 (+1 skipped)**；Web commercial combined：**14/14**；估算 full directed+commercial：**383/383 (+1 skipped)**。
+- **上线门禁清单仍全部未满足**。
+
 ## 0k. v1.14 修订（ADR 0580 / t415u · 全量 directed+commercial 核实）
 
-- **不提升**剩余 8 项 plan-tap；不实现 Web encode / marks restore；不新增浅层 leftover 扫测。
+- **不提升**剩余 8 项 plan-tap；不实现 Web encode；不新增浅层 leftover 扫测。（marks restore 产品修复见 v1.15 / ADR 0581）
 - 按计划口径重跑 **full directed + commercial**（`test/workbench` + `professional` + `prefab` + phase10 workbench + phase11–37 + proxy_prerender + qa_erase + ai_workbench/writeback + `test/commercial`）：**372/372 (+1 skipped)**。相对历史基线 311 directed 的声明数现为计划路径约 307（套件漂移 4）；与 commercial 合计本机实测 372+1skip，**不是** 161 的 assembly 子集。
 - Web commercial combined：**14/14**。
 - 云端可自动化 UI 覆盖接近诚实上限；**上线门禁清单仍全部未满足**。
