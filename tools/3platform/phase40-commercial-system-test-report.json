@@ -1,8 +1,8 @@
 {
   "schema": "studio.phase40.commercialSystemTest.v2",
   "timezone": "Asia/Shanghai",
-  "recordedAt": "2026-12-08T09:50:00+08:00",
-  "priorTip": "adfeab6fa8bba086dbb87396a062f2c9068505dd",
+  "recordedAt": "2026-12-08T09:54:17+08:00",
+  "priorTip": "fa4f73304d8791f6cf9cc78172985c0159b569ce",
   "matrix": "tools/3platform/phase40-commercial-coverage-matrix.json",
   "adrs": [
     "0562",
@@ -31,7 +31,8 @@
     "0585",
     "0586",
     "0587",
-    "0588"
+    "0588",
+    "0589"
   ],
   "uiInteraction": {
     "promotedFromPlanTap": 0,
@@ -77,8 +78,9 @@
     "captionLinkedMega2": "320/320",
     "xdUnitMega2": "161/161 — covered_unit; NOT XD formal",
     "webCommercialCombined": "14/14",
-    "shellSlipSlide": "CLOSED — Key(slip)/Key(slide) + commercial_shell_slip_slide_ui_test 6/6 (ADR 0588)"
+    "shellSlipSlide": "CLOSED — Key(slip)/Key(slide) + commercial_shell_slip_slide_ui_test 6/6 (ADR 0588)",
+    "i023CloudDeepen": "ADR 0589 covered_cloud_pulse_soak + mute/solo 16/16; official I-023 still open; reviewClaimed=false"
   },
   "ciNote": "CI URLs filled after push",
-  "note": "ADR 0588 closes shell_gap_slip_slide_buttons. Density floor still met. Launch blockers unchanged. plan_tap 106/8; acceptancePolicy false."
+  "note": "ADR 0589 deepens I-023 cloud-only official prepare→poll→dispatch evidence (mute/solo, ring, pause/rebind, ±1 sample, covered_cloud_pulse_soak). I-023/I-010/真机/store/paid/Web encode/XD formal remain unpassed. Density floor still met; no density grab-bags. plan_tap 106/8; acceptancePolicy false."
 }

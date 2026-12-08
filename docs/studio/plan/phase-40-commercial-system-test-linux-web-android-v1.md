@@ -1,9 +1,17 @@
-# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.22
+# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.23
 
 日期：2026-12-07（Asia/Shanghai）  
 基线 tip（第一轮报告）：`a7e5e476596e622176bb9bccedc6750db2838ce4`（ADR 0564）  
 计划原文：`7e058a8c`（ADR 0562）；CST-W1：`724b66cf`（ADR 0563）  
 English theme: *Full commercial-launch coverage — every feature & operation chain on Linux/Web/Android; no sampling theater*
+
+## 0t. v1.23 修订（ADR 0589 · I-023 云端官方路径加深）
+
+- 盘点既有 I-023 / Pulse prepare→poll→dispatch：`pulse_smoke.py`、SDK `timeline_audio_test`、`CHAIN-audio-duck-loudness`（`reviewClaimed=false`，非 I-023）。
+- 新增 `commercial_i023_mute_solo_cloud_test.dart` **16/16**（mute/solo 可听路由 + 诚实断言）。
+- 新增 `tools/acceptance/audio_sink/pulse_cloud_soak.py`，标签 **`covered_cloud_pulse_soak`**：在 `run_private.py` 隔离 null-sink 上验证 ±1 sample 拒绝、8s 播放 soak、ring≤8192、pause 冻结、sink rebind；`reviewClaimed=false` / `officialI023Passed=false` / 非真机。
+- **I-023 仍为 planned/unpassed**；60s A-V ≤20ms 与真机 soak 不得由云端标过。
+- 上线门禁（I-010/I-023/真机/商店/付费/Web encode/冷启动/XD formal）仍全部未满足；acceptancePolicy 全 false；plan_tap **106/8**；密度地板仍 ≥5000（不灌水）。
 
 ## 0s. v1.22 修订（ADR 0588 · 关闭 shell_gap_slip_slide_buttons）
 

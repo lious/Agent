@@ -1309,7 +1309,7 @@
       "id": "GAP-I-023",
       "name": "音频混音主时钟/Pulse 欠载正式验收",
       "severity": "official_open",
-      "evidence": "probes underrun_not_claimed"
+      "evidence": "ADR0589 cloud deepen: mute/solo 16/16 + covered_cloud_pulse_soak (±1sample/ring/pause/rebind/pumpPolicy) reviewClaimed=false; NOT 60s A-V; NOT 真机; underrun_not_claimed_official"
     },
     {
       "id": "GAP-I-010-device",
