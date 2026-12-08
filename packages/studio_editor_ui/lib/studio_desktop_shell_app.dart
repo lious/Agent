@@ -27,6 +27,7 @@ import 'package:studio_editor_ui/desktop_interaction.dart';
 import 'package:studio_editor_ui/desktop_workbench_shell.dart';
 import 'package:studio_editor_ui/settings_capability_center.dart';
 import 'package:studio_editor_ui/shell_panel_host.dart';
+import 'package:studio_editor_ui/model_pack_transfer.dart';
 import 'package:studio_editor_ui/studio_platform_ux.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_editor_ui/workbench_session.dart';
@@ -68,6 +69,7 @@ class StudioDesktopShellApp extends StatefulWidget {
     this.mediaExists,
     this.proxyTranscoder,
     this.preRenderExecutor,
+    this.packTransferDelegate,
   });
 
   final StudioPlatformUxKind? kindOverride;
@@ -99,6 +101,7 @@ class StudioDesktopShellApp extends StatefulWidget {
   final Future<bool> Function(String)? mediaExists;
   final ProxyTranscoderPort? proxyTranscoder;
   final PreRenderExecutorPort? preRenderExecutor;
+  final ModelPackTransferDelegate? packTransferDelegate;
 
   @override
   State<StudioDesktopShellApp> createState() => StudioDesktopShellAppState();
@@ -173,7 +176,9 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
     if (widget.preRenderExecutor != null) {
       session.preRenderExecutor = widget.preRenderExecutor!;
     }
-    controllers = ShellPanelControllers();
+    controllers = ShellPanelControllers(
+      packTransferDelegate: widget.packTransferDelegate,
+    );
     prefabLoader = widget.prefabLoader ?? PrefabAssetLoader();
     prefabRegistry = widget.prefabRegistry;
     route = widget.initialRoute;

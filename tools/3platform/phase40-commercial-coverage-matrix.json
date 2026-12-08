@@ -2047,5 +2047,6 @@
     "ADR 0610 v5: revoked 0609 bar (covered≈13753); purged 2729 tautologies; +71 real tests; covered≈8437 gap≈1563; densityBarMet false; formal gates unmarked.",
     "ADR 0611 t424u: +50 interactive testWidgets; coveredInteractiveUi≈157; catalog covered≈8487; densityBarMet false.",
     "ADR 0616 t424u: +553 interactive testWidgets; coveredInteractiveUi≈2672; catalog covered≈11002; densityBarMet false."
-  ]
+  ],
+  "adr0618Note": "ADR 0618 t429u catalog-first; coveredInteractiveUi demoted to 0; designedCatalog=986; gapToDesign=9014."
 }

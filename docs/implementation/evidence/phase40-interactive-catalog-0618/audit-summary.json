@@ -1,0 +1,69 @@
+{
+  "method": "heuristic: softInteract/Key-tap without session+UI outcome asserts => shallow",
+  "suites": {
+    "ADR0611": {
+      "files": 2,
+      "testWidgets": 50,
+      "full_chain_heuristic": 13,
+      "shallow_heuristic": 37,
+      "floorCredit": "none_pending_rewrite_to_catalog",
+      "action": "demote_from_coveredInteractiveUi; rewrite to catalog scenarioIds"
+    },
+    "ADR0612": {
+      "files": 10,
+      "testWidgets": 355,
+      "full_chain_heuristic": 18,
+      "shallow_heuristic": 337,
+      "floorCredit": "none_pending_rewrite_to_catalog",
+      "action": "demote_from_coveredInteractiveUi; rewrite to catalog scenarioIds"
+    },
+    "ADR0613": {
+      "files": 13,
+      "testWidgets": 473,
+      "full_chain_heuristic": 8,
+      "shallow_heuristic": 465,
+      "floorCredit": "none_pending_rewrite_to_catalog",
+      "action": "demote_from_coveredInteractiveUi; rewrite to catalog scenarioIds"
+    },
+    "ADR0614": {
+      "files": 15,
+      "testWidgets": 590,
+      "full_chain_heuristic": 12,
+      "shallow_heuristic": 578,
+      "floorCredit": "none_pending_rewrite_to_catalog",
+      "action": "demote_from_coveredInteractiveUi; rewrite to catalog scenarioIds"
+    },
+    "ADR0615": {
+      "files": 14,
+      "testWidgets": 544,
+      "full_chain_heuristic": 0,
+      "shallow_heuristic": 544,
+      "floorCredit": "none_pending_rewrite_to_catalog",
+      "action": "demote_from_coveredInteractiveUi; rewrite to catalog scenarioIds"
+    },
+    "ADR0616": {
+      "files": 14,
+      "testWidgets": 553,
+      "full_chain_heuristic": 0,
+      "shallow_heuristic": 553,
+      "floorCredit": "none_pending_rewrite_to_catalog",
+      "action": "demote_from_coveredInteractiveUi; rewrite to catalog scenarioIds"
+    },
+    "ADR0617": {
+      "files": 14,
+      "testWidgets": 560,
+      "full_chain_heuristic": 0,
+      "shallow_heuristic": 560,
+      "floorCredit": "none_pending_rewrite_to_catalog",
+      "action": "demote_from_coveredInteractiveUi; rewrite to catalog scenarioIds"
+    }
+  },
+  "summary": {
+    "legacyInteractiveTestWidgets": 3125,
+    "shallowApprox": 3074,
+    "fullChainApprox": 51,
+    "priorClaimedCoveredInteractiveUi": 3232,
+    "honestCoveredInteractiveUiAfterDemote": 0,
+    "note": "Prior ~3232 interactive claim revoked for floor until catalog scenarios are implemented full-chain and flutter-tested per platform"
+  }
+}

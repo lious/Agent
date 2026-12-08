@@ -1,16 +1,19 @@
 {
   "schema": "studio.phase40.distinctCoverage.v5",
   "timezone": "Asia/Shanghai",
-  "recordedAt": "2026-12-08T14:45:00+08:00",
-  "adr": "0617",
-  "priorAdr": "0616",
-  "baselineTip": "f58c6e04",
+  "recordedAt": "2026-12-08T14:53:51+08:00",
+  "adr": "0618",
+  "priorAdr": "0617",
+  "baselineTip": "be45ff92",
   "ownerBars": [
     "t421u",
     "t422u",
     "t423u",
     "t424u",
-    "t425u"
+    "t425u",
+    "t426u",
+    "t428u",
+    "t429u"
   ],
   "revoked": [
     "ADR0582-0587 mega density",
@@ -248,17 +251,22 @@
       "coveredDistinctApprox": 11562,
       "gapToFloor": 0,
       "densityBarMet": false,
-      "densityBarNote": "t424u/t425u: densityBarMet stays false until coveredInteractiveUi meets floor; API-only rows do not satisfy visual bar",
-      "coveredInteractiveUi": 3232,
-      "interactiveUiGapToFloor": 6768,
+      "densityBarNote": "t429u catalog-first: coveredInteractiveUi is full-chain catalog executions only; 0611-0617 softInteract demoted",
+      "coveredInteractiveUi": 0,
+      "interactiveUiGapToFloor": 10000,
       "coveredClassification": {
         "ui_package_noninteractive_or_mixed": 634,
-        "interactive_ui": 3232,
+        "interactive_ui": 0,
         "api_unit_existing": 5575,
         "session_api_no_widgets": 131,
         "api_exc": 1734,
-        "api_behavior": 256
-      }
+        "api_behavior": 256,
+        "interactive_ui_shallow_legacy_demoted": 3125,
+        "interactive_ui_full_chain": 0
+      },
+      "coveredInteractiveUiFullChain": 0,
+      "interactiveUiDesignedCatalog": 986,
+      "interactiveUiGapToDesign": 9014
     },
     "web": {
       "designedDistinctApprox": 11628,
@@ -176659,5 +176667,21 @@
       "files_1_to_14": 40,
       "total": 560
     }
+  },
+  "slice0618": {
+    "counting": "v5+fullChain",
+    "ownerSteer": "t429u catalog-first + multi-platform adapters; t426u full-chain; t428u demote shallow",
+    "densityBarMet": false,
+    "formalGatesMarked": false,
+    "catalogPath": "tools/3platform/phase40-interactive-scenario-catalog.json",
+    "designedScenarioCount": 986,
+    "gapToDesignPerPlatform": 9014,
+    "linuxCoveredInteractiveUi": 0,
+    "linuxInteractiveUiGapToFloor": 10000,
+    "legacy0611to0617Demoted": true,
+    "legacyShallowApprox": 3074,
+    "legacyTestWidgetsApprox": 3125,
+    "productWiring": "ShellPanelControllers.packTransfer wired for future model-pack catalog scenarios",
+    "pilotLinuxCatalogImplementations": 0
   }
 }

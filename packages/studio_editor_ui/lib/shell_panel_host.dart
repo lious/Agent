@@ -15,6 +15,7 @@ import 'package:studio_editor_ui/hdr_color_capability_panel.dart';
 import 'package:studio_editor_ui/hw_codec_diagnostics_panel.dart';
 import 'package:studio_editor_ui/locale_accessibility_panel.dart';
 import 'package:studio_editor_ui/model_pack_manager.dart';
+import 'package:studio_editor_ui/model_pack_transfer.dart';
 import 'package:studio_editor_ui/preview_3d_panel.dart';
 import 'package:studio_editor_ui/qa_erase_workbench_panel.dart';
 import 'package:studio_editor_ui/release_compliance_panel.dart';
@@ -23,7 +24,9 @@ import 'package:studio_editor_ui/subscription_paywall.dart';
 
 /// Owns default in-memory controllers for the official panels.
 final class ShellPanelControllers {
-  ShellPanelControllers() {
+  ShellPanelControllers({
+    ModelPackTransferDelegate? packTransferDelegate,
+  }) {
     catalog = EditorModelCatalogController();
     aiActions = EditorAiActionController(catalog: catalog);
     final port = MemoryProjectCommandPort(
@@ -48,6 +51,11 @@ final class ShellPanelControllers {
     hwCodec = EditorHwCodecController();
     qaLoop = EditorQaLoopController();
     eraseSession = EditorEraseSessionController();
+    packTransfer = EditorModelPackTransferController(
+      catalog: catalog,
+      delegate: packTransferDelegate ??
+          const WebModelPackTransferUnavailableDelegate(),
+    );
   }
 
   late final EditorModelCatalogController catalog;
@@ -63,6 +71,7 @@ final class ShellPanelControllers {
   late final EditorHwCodecController hwCodec;
   late final EditorQaLoopController qaLoop;
   late final EditorEraseSessionController eraseSession;
+  late final EditorModelPackTransferController packTransfer;
 
   Widget buildPanel(StudioFeatureEntry entry) {
     switch (entry) {
@@ -79,7 +88,10 @@ final class ShellPanelControllers {
       case StudioFeatureEntry.collabConflict:
         return CollabEditPanel(controller: collab);
       case StudioFeatureEntry.modelPacks:
-        return ModelPackManagerPanel(controller: catalog);
+        return ModelPackManagerPanel(
+          controller: catalog,
+          transfer: packTransfer,
+        );
       case StudioFeatureEntry.hwCodec:
         return HwCodecDiagnosticsPanel(controller: hwCodec);
       case StudioFeatureEntry.subscription:
@@ -109,5 +121,6 @@ final class ShellPanelControllers {
     hwCodec.dispose();
     qaLoop.dispose();
     eraseSession.dispose();
+    packTransfer.dispose();
   }
 }

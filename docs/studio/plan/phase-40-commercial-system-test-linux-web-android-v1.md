@@ -385,3 +385,12 @@ English theme: *Full commercial-launch coverage — every feature & operation ch
 - t424u visual interactive UI + t425u require `flutter test` before commit.
 - Linux `coveredInteractiveUi` ≈ **512** (gap ≈ 9488); catalog covered ≈ **8842**; `densityBarMet=false`.
 - +355 executed `commercial_ui_interactive_0612*_linux_test.dart` (355/355 pass).
+
+## ADR 0618 / t429u — Catalog-first interactive scenarios (append)
+
+- Catalog: `tools/3platform/phase40-interactive-scenario-catalog.json` (**986** designed full-chain scenarios).
+- Floor remains **≥10000 per platform**; gap-to-design now **9014** (grow from real surfaces, no fluff).
+- Multi-platform adapters share `scenarioId`; Linux is reference adapter; Web/Android stubs next.
+- Legacy `commercial_ui_interactive_0611–0617` softInteract suites are **demoted** from `coveredInteractiveUi` until rewritten to catalog full-chain and re-executed.
+- densityBarMet stays false; formal gates unmarked.
+
