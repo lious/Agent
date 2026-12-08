@@ -1,7 +1,7 @@
 {
   "schema": "studio.phase40.commercialCoverageMatrix.v2",
   "ownerBar": "t421u distinct full-feature ≥5000; t422u PER-PLATFORM floor (not cross-platform sum); t404u full feature+operation paths; t403u Linux/Web/Android first",
-  "baselineTip": "adfeab6fa8bba086dbb87396a062f2c9068505dd",
+  "baselineTip": "5d528b63",
   "shellSurfaces": [
     {
       "id": "SHELL-timeline",
@@ -1886,15 +1886,7 @@
       "evidence": "web_media_render_executor_test 8/8 + studio_web CST-W1/ops/UI ADR 0593; 60s formal open"
     }
   ],
-  "acceptancePolicy": {
-    "markI010Complete": false,
-    "markI023Complete": false,
-    "markRealDeviceComplete": false,
-    "markStorePaidComplete": false,
-    "emulatorEqualsRealDevice": false,
-    "webUnavailableEncodeIsSuccess": false,
-    "markColdReopenComplete": false
-  },
+  "acceptancePolicy": "Formal acceptances unmarked.",
   "uiInteractionPolicy": {
     "statusFullUi": "covered_commercial_e2e_ui_interaction",
     "statusPlanTapOnly": "covered_commercial_e2e_ui_plan_tap",
@@ -2007,5 +1999,35 @@
       "androidGap": 5000
     }
   },
-  "distinctCoverageInventory": "tools/3platform/phase40-distinct-coverage-inventory.json"
+  "distinctCoverageInventory": "tools/3platform/phase40-distinct-coverage-inventory.json",
+  "recordedAt": "2026-12-08T11:03:30+08:00",
+  "timezone": "Asia/Shanghai",
+  "adr": "0602",
+  "priorAdr": "0601",
+  "counting": "v3",
+  "floors": {
+    "linux": 10000,
+    "web": 10000,
+    "android": 10000
+  },
+  "distinctCoverage": {
+    "designedDistinctApprox": 8057,
+    "linuxCoveredDistinctApprox": 4691,
+    "linuxGapToFloor": 5309,
+    "webCoveredDistinctApprox": 63,
+    "androidCoveredDistinctApprox": 0,
+    "densityBarMet": false,
+    "exceptionCodesCoveredLinux": 690,
+    "exceptionCodesDesigned": 1033,
+    "exceptionCodesStillGap": 343,
+    "minedProductBehaviorsDesigned": 1192,
+    "newDistinctTestsApprox": 52
+  },
+  "honestyNotes": [
+    "Counting v3 stands",
+    "0602 +tests≈52; EXC covered 690/1033 (gap 343)",
+    "Grew designed from phase-40 planned packages + workbench panels + session ops + web/hw/model gates",
+    "designed≈8057 still <10000; honest ceiling for current catalogued surface",
+    "densityBarMet=false; formal acceptances unmarked; no param grids"
+  ]
 }
