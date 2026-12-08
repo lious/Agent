@@ -1,10 +1,10 @@
 {
   "schema": "studio.phase40.distinctCoverage.v5",
   "timezone": "Asia/Shanghai",
-  "recordedAt": "2026-12-08T15:54:33+08:00",
-  "adr": "0624",
-  "priorAdr": "0623",
-  "baselineTip": "6b2eb44e",
+  "recordedAt": "2026-12-08T15:58:11+08:00",
+  "adr": "0625",
+  "priorAdr": "0624",
+  "baselineTip": "933062b5",
   "ownerBars": [
     "t421u",
     "t422u",
@@ -268,9 +268,9 @@
       "coveredInteractiveUiFullChain": 37,
       "interactiveUiDesignedCatalog": 488,
       "interactiveUiGapToDesign": 9512,
-      "catalogDesignedFullChain": 401,
-      "catalogExecutedFullChain": 43,
-      "catalogGapToDesignFloor": 9599
+      "catalogDesignedFullChain": 639,
+      "catalogExecutedFullChain": 0,
+      "catalogGapToDesignFloor": 9361
     },
     "web": {
       "designedDistinctApprox": 11628,
@@ -283,9 +283,9 @@
       "interactiveUiDesignedCatalog": 231,
       "interactiveUiGapToDesign": 9769,
       "interactiveUiGapToFloor": 9989,
-      "catalogDesignedFullChain": 268,
+      "catalogDesignedFullChain": 339,
       "catalogExecutedFullChain": 0,
-      "catalogGapToDesignFloor": 9732
+      "catalogGapToDesignFloor": 9661
     },
     "android": {
       "designedDistinctApprox": 11628,
@@ -298,9 +298,9 @@
       "interactiveUiDesignedCatalog": 95,
       "interactiveUiGapToDesign": 9905,
       "interactiveUiGapToFloor": 10000,
-      "catalogDesignedFullChain": 64,
+      "catalogDesignedFullChain": 73,
       "catalogExecutedFullChain": 0,
-      "catalogGapToDesignFloor": 9936
+      "catalogGapToDesignFloor": 9927
     },
     "ios": {
       "designedDistinctApprox": 0,
@@ -313,9 +313,9 @@
       "interactiveUiDesignedCatalog": 95,
       "interactiveUiGapToDesign": 9905,
       "interactiveUiGapToFloor": 10000,
-      "catalogDesignedFullChain": 64,
+      "catalogDesignedFullChain": 73,
       "catalogExecutedFullChain": 0,
-      "catalogGapToDesignFloor": 9936
+      "catalogGapToDesignFloor": 9927
     },
     "windows": {
       "designedDistinctApprox": 0,
@@ -328,9 +328,9 @@
       "interactiveUiDesignedCatalog": 485,
       "interactiveUiGapToDesign": 9515,
       "interactiveUiGapToFloor": 10000,
-      "catalogDesignedFullChain": 398,
+      "catalogDesignedFullChain": 636,
       "catalogExecutedFullChain": 0,
-      "catalogGapToDesignFloor": 9602
+      "catalogGapToDesignFloor": 9364
     },
     "macos": {
       "designedDistinctApprox": 0,
@@ -343,9 +343,9 @@
       "interactiveUiDesignedCatalog": 485,
       "interactiveUiGapToDesign": 9515,
       "interactiveUiGapToFloor": 10000,
-      "catalogDesignedFullChain": 398,
+      "catalogDesignedFullChain": 636,
       "catalogExecutedFullChain": 0,
-      "catalogGapToDesignFloor": 9602
+      "catalogGapToDesignFloor": 9364
     }
   },
   "honestyNotes": [
@@ -177061,5 +177061,42 @@
     "uncoveredInteractiveKeyCount": 110,
     "didNotRunFlutterTests": true,
     "pass2Additions": 89
+  },
+  "slice0625": {
+    "mode": "design_only",
+    "executionResumed": false,
+    "designCompleteForCurrentSurfaces": true,
+    "designedUnique": 641,
+    "designedPerPlatform": {
+      "ios": 73,
+      "android": 73,
+      "windows": 636,
+      "linux": 639,
+      "macos": 636,
+      "web": 339
+    },
+    "gapToDesignPerPlatform": {
+      "ios": 9927,
+      "android": 9927,
+      "windows": 9364,
+      "linux": 9361,
+      "macos": 9364,
+      "web": 9661
+    },
+    "executedFullChainPerPlatform": {
+      "ios": 0,
+      "android": 0,
+      "windows": 0,
+      "linux": 0,
+      "macos": 0,
+      "web": 0
+    },
+    "uncoveredInteractiveKeyCount": 0,
+    "deferredPhaseFamilyCount": 0,
+    "demoteCounts": {
+      "motion_shell_preview_dupe": 2
+    },
+    "additionsCount": 146,
+    "platformAppliesReasonMissingCount": 0
   }
 }

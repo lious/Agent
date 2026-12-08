@@ -1,0 +1,1466 @@
+{
+  "checkpoint-error": {
+    "reason": "display_or_status_readout"
+  },
+  "clipboard-status": {
+    "reason": "display_or_status_readout"
+  },
+  "cloud-last-error": {
+    "reason": "display_or_status_readout"
+  },
+  "collab-lease-status": {
+    "reason": "display_or_status_readout"
+  },
+  "collision-mode-status": {
+    "reason": "display_or_status_readout"
+  },
+  "compliance-last-error": {
+    "reason": "display_or_status_readout"
+  },
+  "creation-hub-drafts": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "hub.openDraft.draft-demo-1"
+  },
+  "creation-hub-rename-field": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "hub.renameDraft.draft-demo-1"
+  },
+  "default-lut-strength": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "phase.p16.lut.preview"
+  },
+  "desktop-shell-focus": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "chrome.backToHub"
+  },
+  "draft-menu-duplicate": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "hub.duplicateDraft.draft-demo-1"
+  },
+  "draft-menu-rename": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "hub.renameDraft.draft-demo-1"
+  },
+  "gesture-error": {
+    "reason": "display_or_status_readout"
+  },
+  "hdr-target-100": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "drawer.hdrColor.selectTarget203"
+  },
+  "hw-codec-dev-only-banner": {
+    "reason": "display_or_status_readout"
+  },
+  "hw-codec-policy-error": {
+    "reason": "display_or_status_readout"
+  },
+  "i055-export-status": {
+    "reason": "display_or_status_readout"
+  },
+  "inspect-detail": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "inspect.find"
+  },
+  "inspect-error": {
+    "reason": "display_or_status_readout"
+  },
+  "inspect-json": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "inspect.find"
+  },
+  "inspect-path": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "inspect.find"
+  },
+  "inspect-reference": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "inspect.find"
+  },
+  "inspect-section": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "inspect.find"
+  },
+  "live-caption-text": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "caption.edit.add"
+  },
+  "live-filter-lut-label": {
+    "reason": "display_or_status_readout"
+  },
+  "live-preview-honesty-monitor": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "liveFilter.compareOriginal"
+  },
+  "loudness-last-error": {
+    "reason": "display_or_status_readout"
+  },
+  "multi-selection-status": {
+    "reason": "display_or_status_readout"
+  },
+  "offline-media-banner": {
+    "reason": "display_or_status_readout"
+  },
+  "operation-status": {
+    "reason": "display_or_status_readout"
+  },
+  "p10-beat-sync-note": {
+    "reason": "display_or_status_readout"
+  },
+  "p10-bg-scheduler-note": {
+    "reason": "display_or_status_readout"
+  },
+  "p10-delivery-matrix-note": {
+    "reason": "display_or_status_readout"
+  },
+  "p10-project-archive-note": {
+    "reason": "display_or_status_readout"
+  },
+  "p11-color-cst-note": {
+    "reason": "display_or_status_readout"
+  },
+  "p11-hw-codec-note": {
+    "reason": "display_or_status_readout"
+  },
+  "p11-hw-codec-plan": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "phase.p11.hwCodec.preferHw"
+  },
+  "p12-compound-note": {
+    "reason": "display_or_status_readout"
+  },
+  "p12-roundtrip-note": {
+    "reason": "display_or_status_readout"
+  },
+  "p13-mask-note": {
+    "reason": "display_or_status_readout"
+  },
+  "p16-brand-preset-creator_clean_dark": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p16-brand-preset-editorial_warm_light": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p16-brand-title": {
+    "reason": "display_or_status_readout"
+  },
+  "p17-batch-hero-hero_neutral": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "phase.p17.batch.apply"
+  },
+  "p17-batch-hero-hero_warm": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "phase.p17.batch.apply"
+  },
+  "p17-batch-title": {
+    "reason": "display_or_status_readout"
+  },
+  "p17-relink-title": {
+    "reason": "display_or_status_readout"
+  },
+  "p17-stem-template-cinematic_trailer_wide": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "phase.p17.stem.plan"
+  },
+  "p17-stem-template-podcast_dialogue_first": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "phase.p17.stem.plan"
+  },
+  "p17-stem-template-youtube_creator_mix": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "phase.p17.stem.plan"
+  },
+  "p17-stem-title": {
+    "reason": "display_or_status_readout"
+  },
+  "p18-jump-preset-interview_natural": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p18-jump-preset-podcast_tight": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p18-jump-preset-youtube_talking_head": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p18-jump-title": {
+    "reason": "display_or_status_readout"
+  },
+  "p18-publish-platform-bilibili_video": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "phase.p18.publish.build"
+  },
+  "p18-publish-platform-instagram_reels": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "phase.p18.publish.build"
+  },
+  "p18-publish-platform-tiktok_short": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "phase.p18.publish.build"
+  },
+  "p18-publish-platform-youtube_long": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "phase.p18.publish.build"
+  },
+  "p18-publish-title": {
+    "reason": "display_or_status_readout"
+  },
+  "p18-qc-profile-broadcast_ebu_r128": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "phase.p18.qc.analyze"
+  },
+  "p18-qc-profile-short_vertical_social": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "phase.p18.qc.analyze"
+  },
+  "p18-qc-profile-youtube_4k_web": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "phase.p18.qc.analyze"
+  },
+  "p18-qc-title": {
+    "reason": "display_or_status_readout"
+  },
+  "p18-stab-profile-action_fast": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "phase.p18.stab.plan"
+  },
+  "p18-stab-profile-gimbal_smooth": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "phase.p18.stab.plan"
+  },
+  "p18-stab-profile-handheld_natural": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "phase.p18.stab.plan"
+  },
+  "p18-stab-profile-locked_tripod": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "phase.p18.stab.plan"
+  },
+  "p18-stab-title": {
+    "reason": "display_or_status_readout"
+  },
+  "p19-budget-plan": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "phase.p19.proxy.plan"
+  },
+  "p19-budget-preset-archive_master_prores": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p19-budget-preset-discord_25mb": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p19-budget-preset-email_50mb": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p19-budget-preset-tiktok_vertical_1080p": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p19-budget-preset-youtube_4k_hdr": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p19-budget-scene-high_motion_gaming": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "phase.p19.proxy.plan"
+  },
+  "p19-budget-scene-standard_vlog": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "phase.p19.proxy.plan"
+  },
+  "p19-budget-scene-static_talking_head": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "phase.p19.proxy.plan"
+  },
+  "p19-budget-title": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "phase.p19.proxy.plan"
+  },
+  "p19-hl-pin": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "phase.p19.proxy.plan"
+  },
+  "p19-hl-plan": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "phase.p19.proxy.plan"
+  },
+  "p19-hl-preset-tiktok_30s_hook": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p19-hl-preset-trailer_90s_arc": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p19-hl-preset-youtube_shorts_60s": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p19-hl-title": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "phase.p19.proxy.plan"
+  },
+  "p19-proxy-policy-half_res_h264_fast": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "phase.p19.proxy.plan"
+  },
+  "p19-proxy-policy-prores_proxy_1080p": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "phase.p19.proxy.plan"
+  },
+  "p19-proxy-policy-quarter_res_mobile_edit": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "phase.p19.proxy.plan"
+  },
+  "p19-proxy-title": {
+    "reason": "display_or_status_readout"
+  },
+  "p19-sync-strategy-audio_waveform_xcorr": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "phase.p19.sync.plan"
+  },
+  "p19-sync-strategy-hybrid_verify": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "phase.p19.sync.plan"
+  },
+  "p19-sync-strategy-timecode_first": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "phase.p19.sync.plan"
+  },
+  "p19-sync-title": {
+    "reason": "display_or_status_readout"
+  },
+  "p20-cleanup-preset-broadcast_voiceover": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p20-cleanup-preset-interview_room_reverb": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p20-cleanup-preset-outdoor_wind_rumble": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p20-cleanup-preset-podcast_close_mic": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p20-cut-note": {
+    "reason": "display_or_status_readout"
+  },
+  "p20-cut-preset-conservative_long_take": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p20-cut-preset-fast_cut_music_video": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p20-cut-preset-standard_editorial": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p20-matrix-preset-broadcast_multilang_pack": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p20-matrix-preset-client_review_plus_clean": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p20-matrix-preset-global_social_pack": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p21-broll-note": {
+    "reason": "display_or_status_readout"
+  },
+  "p21-broll-preset-documentary_natural": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p21-broll-preset-explainer_dense": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p21-broll-preset-talking_head_sparse": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p21-conform-preset-ebu_r128_broadcast": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p21-conform-preset-netflix_delivery": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p21-conform-preset-podcast_spotify": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p21-conform-preset-youtube_streaming": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p22-caption-preset-podcast_audiogram_lower": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p22-caption-preset-reels_bottom": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p22-caption-preset-tiktok_center": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p22-caption-preset-youtube_open_caption": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p22-chroma-preset-hair_edge_safe": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p22-chroma-preset-studio_blue": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p22-chroma-preset-studio_green": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p22-chroma-preset-uneven_green": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p22-filler-preset-interview_safe": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p22-filler-preset-podcast_tight": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p22-filler-preset-presentation_clear": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p22-room-preset-dialogue_edit": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p22-room-preset-interview_room": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p22-room-preset-outdoor_ambience": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p22-room-preset-podcast_booth": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p23-bumper-preset-broadcast_slate": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p23-bumper-preset-podcast_video": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p23-bumper-preset-tiktok_short": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p23-bumper-preset-youtube_standard": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p23-chapter-preset-highlight_derived": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p23-chapter-preset-podcast_episode": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p23-chapter-preset-tutorial_sections": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p23-chapter-preset-youtube_generic": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p23-dub-preset-documentary_narration": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p23-dub-preset-drama_lip_sync_safe": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p23-dub-preset-interview_vo": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p23-dub-preset-podcast_insert": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p23-switch-preset-interview_locked_master": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p23-switch-preset-panel_fast": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p23-switch-preset-podcast_two_shot": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p23-switch-preset-talk_show": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p24-handle-preset-documentary_overlap": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p24-handle-preset-interview_natural": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p24-handle-preset-podcast_tight_handles": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p24-handle-preset-trailer_punch": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p24-join-preset-hard_cut_report": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p24-join-preset-interview_gap": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p24-join-preset-jump_cut_soft": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p24-join-preset-music_edit": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p24-legalize-preset-broadcast_legal": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p24-legalize-preset-rec709_safe": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p24-legalize-preset-web_full_range_audit": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p24-legalize-preset-youtube_limited": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p24-xfade-preset-film_dip_black": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p24-xfade-preset-podcast_soft_fade": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p24-xfade-preset-social_whip_cut": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p24-xfade-preset-youtube_dissolve": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p25-declick-preset-dialogue_pops": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p25-declick-preset-jump_edit_ticks": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p25-declick-preset-report_only": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p25-declick-preset-vinyl_crackle": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p25-deflicker-preset-archival_gentle": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p25-deflicker-preset-interview_lights": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p25-deflicker-preset-report_only": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p25-deflicker-preset-timelapse_smooth": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p25-fit-preset-feed_center_crop": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p25-fit-preset-shorts_blur_fill": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p25-fit-preset-square_pad": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p25-fit-preset-youtube_letterbox": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p25-privacy-preset-boxblur_heavy": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p25-privacy-preset-boxblur_soft": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p25-privacy-preset-pixel_mosaic": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p25-privacy-preset-solid_bar": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p26-adeclip-preset-dialogue_soft": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p26-adeclip-preset-live_peak": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p26-adeclip-preset-music_transient_safe": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p26-adeclip-preset-report_only": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p26-crop-preset-cinema_letterbox_unwrap": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p26-crop-preset-pillarbox_unwrap": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p26-crop-preset-report_only": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p26-crop-preset-square_matte_unwrap": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p26-deint-preset-archival_yadif": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p26-deint-preset-broadcast_bff": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p26-deint-preset-broadcast_tff": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p26-deint-preset-report_only": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p26-denoise-preset-archival_nlmeans": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p26-denoise-preset-interview_light": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p26-denoise-preset-report_only": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p26-denoise-preset-run_and_gun": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p27-afade-preset-linear_tri_inout": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p27-afade-preset-music_exp_out": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p27-afade-preset-report_only": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p27-afade-preset-soft_hsin_inout": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p27-fade-preset-close_to_black": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p27-fade-preset-open_from_black": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p27-fade-preset-report_only": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p27-fade-preset-soft_black_inout": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p27-wb-preset-cloudy_6500": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p27-wb-preset-daylight_5600": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p27-wb-preset-report_only": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p27-wb-preset-tungsten_3200": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p27-wm-preset-center_watermark": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p27-wm-preset-corner_bug_text": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p27-wm-preset-lower_right_logo": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p27-wm-preset-report_only": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p28-avd-preset-audio_lag_40ms": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p28-avd-preset-audio_lag_80ms": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p28-avd-preset-report_only": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p28-avd-preset-stereo_uniform_20ms": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p28-hold-preset-head_hold_0_5s": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p28-hold-preset-report_only": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p28-hold-preset-tail_hold_1s": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p28-hold-preset-tail_hold_2s": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p28-orient-preset-report_only": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p28-orient-preset-rotate_180_via_clock_flip_pair": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p28-orient-preset-rotate_cclock_90": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p28-orient-preset-rotate_clock_90": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p28-sharpen-preset-report_only": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p28-sharpen-preset-standard_luma": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p28-sharpen-preset-strong_luma": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p28-sharpen-preset-subtle_luma": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p29-deband-preset-medium_deband": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p29-deband-preset-report_only": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p29-deband-preset-strong_deband": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p29-deband-preset-subtle_deband": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p29-deskew-preset-deskew_ccw_1deg": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p29-deskew-preset-deskew_ccw_2deg": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p29-deskew-preset-deskew_cw_1deg": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p29-deskew-preset-report_only": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p29-flip-preset-mirror_both": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p29-flip-preset-mirror_horizontal": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p29-flip-preset-mirror_vertical": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p29-flip-preset-report_only": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p29-rumble-preset-report_only": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p29-rumble-preset-rumble_cut_120": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p29-rumble-preset-rumble_cut_40": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p29-rumble-preset-rumble_cut_80": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p30-deblock-preset-medium_deblock": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p30-deblock-preset-report_only": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p30-deblock-preset-strong_deblock": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p30-deblock-preset-subtle_deblock": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p30-deblock-title": {
+    "reason": "display_or_status_readout"
+  },
+  "p30-expand-preset-expand_ccw_30deg": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p30-expand-preset-expand_ccw_45deg": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p30-expand-preset-expand_cw_30deg": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p30-expand-preset-report_only": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p30-expand-title": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "phase.p30.expand.plan"
+  },
+  "p30-hiss-preset-hiss_cut_10k": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p30-hiss-preset-hiss_cut_12k": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p30-hiss-preset-hiss_cut_8k": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p30-hiss-preset-report_only": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p30-hiss-title": {
+    "reason": "display_or_status_readout"
+  },
+  "p30-photosens-preset-photosens_mild": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p30-photosens-preset-photosens_standard": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p30-photosens-preset-photosens_strict": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p30-photosens-preset-report_only": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p30-photosens-title": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "phase.p30.photosens.plan"
+  },
+  "p31-colorspace-preset-matrix_601_525_to_709": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p31-colorspace-preset-matrix_601_625_to_709": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p31-colorspace-preset-matrix_709_to_601_525": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p31-colorspace-preset-report_only": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p31-colorspace-title": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "phase.p31.colorspace.plan"
+  },
+  "p31-delogo-preset-delogo_exact": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p31-delogo-preset-delogo_padded_2": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p31-delogo-preset-delogo_padded_4": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p31-delogo-preset-report_only": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p31-delogo-title": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "phase.p31.delogo.plan"
+  },
+  "p31-hum-preset-hum_notch_50": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p31-hum-preset-hum_notch_50_harmonics": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p31-hum-preset-hum_notch_60": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p31-hum-preset-hum_notch_60_harmonics": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p31-hum-preset-report_only": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p31-hum-title": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "phase.p31.hum.plan"
+  },
+  "p31-keystone-preset-keystone_medium": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p31-keystone-preset-keystone_mild": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p31-keystone-preset-keystone_strong": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p31-keystone-preset-report_only": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p31-keystone-title": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "phase.p31.keystone.plan"
+  },
+  "p32-chromanr-preset-chromanr_medium": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p32-chromanr-preset-chromanr_mild": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p32-chromanr-preset-chromanr_strong": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p32-chromanr-preset-report_only": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p32-chromanr-title": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "phase.p32.chromanr.plan"
+  },
+  "p32-emphasis-preset-deemph_50fm": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p32-emphasis-preset-deemph_75fm": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p32-emphasis-preset-deemph_cd": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p32-emphasis-preset-deemph_riaa": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p32-emphasis-preset-report_only": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p32-emphasis-title": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "phase.p32.emphasis.plan"
+  },
+  "p32-fillborders-preset-fill_fixed_black": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p32-fillborders-preset-fill_mirror": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p32-fillborders-preset-fill_smear": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p32-fillborders-preset-report_only": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p32-fillborders-title": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "phase.p32.fillborders.plan"
+  },
+  "p32-ivtc-preset-ivtc_23_bff": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p32-ivtc-preset-ivtc_23_tff": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p32-ivtc-preset-report_only": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p32-ivtc-title": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "phase.p32.ivtc.plan"
+  },
+  "p33-chromashift-preset-chroma_shift_mild": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p33-chromashift-preset-chroma_shift_strong": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p33-chromashift-preset-report_only": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p33-chromashift-title": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "phase.p33.chromashift.plan"
+  },
+  "p33-extrastereo-preset-report_only": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p33-extrastereo-preset-stereo_widen_mild": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p33-extrastereo-preset-stereo_widen_strong": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p33-extrastereo-title": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "phase.p33.extrastereo.plan"
+  },
+  "p33-scale-preset-report_only": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p33-scale-preset-scale_1920x1080": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p33-scale-preset-scale_640x360": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p33-scale-title": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "phase.p33.scale.plan"
+  },
+  "p33-shear-preset-report_only": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p33-shear-preset-shear_horizontal": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p33-shear-preset-shear_vertical": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p33-shear-title": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "phase.p33.shear.plan"
+  },
+  "p34-crop-preset-crop_160x90": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p34-crop-preset-crop_160x90_topleft": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p34-crop-preset-report_only": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p34-crop-title": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "phase.p34.crop.plan"
+  },
+  "p34-dblur-preset-dblur_horizontal": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p34-dblur-preset-dblur_vertical": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p34-dblur-preset-report_only": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p34-dblur-title": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "phase.p34.dblur.plan"
+  },
+  "p34-dynaudnorm-preset-dynaudnorm_mild": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p34-dynaudnorm-preset-dynaudnorm_strong": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p34-dynaudnorm-preset-report_only": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p34-dynaudnorm-title": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "phase.p34.dynaudnorm.plan"
+  },
+  "p34-exposure-preset-exposure_plus_1": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p34-exposure-preset-exposure_plus_half": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p34-exposure-preset-report_only": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p34-exposure-title": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "phase.p34.exposure.plan"
+  },
+  "p35-apad-preset-apad_1s": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p35-apad-preset-apad_whole_4s": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p35-apad-preset-report_only": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p35-apad-title": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "phase.p35.apad.plan"
+  },
+  "p35-colorhold-preset-colorhold_blue": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p35-colorhold-preset-colorhold_red": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p35-colorhold-preset-report_only": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p35-colorhold-title": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "phase.p35.colorhold.plan"
+  },
+  "p35-smartblur-preset-report_only": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p35-smartblur-preset-smartblur_mild": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p35-smartblur-preset-smartblur_strong": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p35-smartblur-title": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "phase.p35.smartblur.plan"
+  },
+  "p35-tpad-preset-pad_black_1s": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p35-tpad-preset-pad_black_2s": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p35-tpad-preset-report_only": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p35-tpad-title": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "phase.p35.tpad.plan"
+  },
+  "p36-bake-audio-preset-mild-apad-1s": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p36-bake-color-preset-red": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p36-bake-delivery-preset-crop-black-1s": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p36-bake-motion-preset-mild": {
+    "reason": "parameter_variant_of_scenario",
+    "detail": "Preset-id chip; family covered by .plan scenario"
+  },
+  "p36-bake-title": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "phase.p36.bake.plan"
+  },
+  "p6-brand-note": {
+    "reason": "display_or_status_readout"
+  },
+  "p6-brand-title": {
+    "reason": "display_or_status_readout"
+  },
+  "p6-filtergraph-note": {
+    "reason": "display_or_status_readout"
+  },
+  "p6-filtergraph-title": {
+    "reason": "display_or_status_readout"
+  },
+  "p6-loudness-note": {
+    "reason": "display_or_status_readout"
+  },
+  "p6-rollback-note": {
+    "reason": "display_or_status_readout"
+  },
+  "p6-roughcut-title": {
+    "reason": "display_or_status_readout"
+  },
+  "p6-snapshot-diff-note": {
+    "reason": "display_or_status_readout"
+  },
+  "p6-text-edit-note": {
+    "reason": "display_or_status_readout"
+  },
+  "p8-caption-ai-note": {
+    "reason": "display_or_status_readout"
+  },
+  "p8-matting-note": {
+    "reason": "display_or_status_readout"
+  },
+  "p8-voice-note": {
+    "reason": "display_or_status_readout"
+  },
+  "p9-ai-pipeline-note": {
+    "reason": "display_or_status_readout"
+  },
+  "p9-caption-translate-note": {
+    "reason": "display_or_status_readout"
+  },
+  "p9-scene-cut-note": {
+    "reason": "display_or_status_readout"
+  },
+  "persistence-status": {
+    "reason": "display_or_status_readout"
+  },
+  "preview-3d-pitch-down": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "drawer.preview3d.yawRight"
+  },
+  "preview-3d-pitch-up": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "drawer.preview3d.yawRight"
+  },
+  "preview-3d-yaw-left": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "drawer.preview3d.yawRight"
+  },
+  "preview-3d-zoom-in": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "drawer.preview3d.yawRight"
+  },
+  "preview-3d-zoom-out": {
+    "reason": "parameter_variant_of_scenario",
+    "representativeScenarioId": "drawer.preview3d.yawRight"
+  },
+  "pro-interchange-result": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "pro.interchange.roundtrip"
+  },
+  "pro-timeline-editor": {
+    "reason": "alias_of_designed_scenario",
+    "representativeScenarioId": "timeline.play.toggle"
+  },
+  "smart-prerender-note": {
+    "reason": "display_or_status_readout"
+  },
+  "workbench-monitor-zoom-label": {
+    "reason": "display_or_status_readout"
+  },
+  "workbench-safe-title": {
+    "reason": "display_or_status_readout"
+  },
+  "workbench-timeline-zoom-label": {
+    "reason": "display_or_status_readout"
+  },
+  "workbench-zoom-label": {
+    "reason": "display_or_status_readout"
+  }
+}
