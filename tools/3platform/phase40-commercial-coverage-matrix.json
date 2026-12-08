@@ -1947,24 +1947,33 @@
   "densityInventory": "tools/3platform/phase40-density-inventory.json",
   "densityFloor": {
     "targetCasesPerPlatform": 5000,
-    "counting": "distinct behaviors only (ADR 0595); mega param grids do not count",
+    "counting": "distinct behaviors only (ADR 0595/0596); mega param grids do not count",
     "linux": {
-      "coveredDistinctApprox": 241,
-      "gapToFloor": 4759,
-      "densityBarMet": false
+      "designedDistinctApprox": 3037,
+      "coveredDistinctApprox": 2518,
+      "floor": 5000,
+      "gapToFloor": 2482,
+      "densityBarMet": false,
+      "realSurfaceCeilingNote": "designedDistinctApprox includes existing named tests + exception codes + shell keys; still below 5000 — do not close gap with param grids",
+      "adr": "0596"
     },
     "web": {
-      "coveredDistinctApprox": 6,
-      "gapToFloor": 4994,
-      "densityBarMet": false
+      "designedDistinctApprox": 3037,
+      "coveredDistinctApprox": 63,
+      "floor": 5000,
+      "gapToFloor": 4937,
+      "densityBarMet": false,
+      "realSurfaceCeilingNote": "designedDistinctApprox includes existing named tests + exception codes + shell keys; still below 5000 — do not close gap with param grids"
     },
     "android": {
+      "designedDistinctApprox": 3037,
       "coveredDistinctApprox": 0,
+      "floor": 5000,
       "gapToFloor": 5000,
-      "densityBarMet": false
+      "densityBarMet": false,
+      "realSurfaceCeilingNote": "designedDistinctApprox includes existing named tests + exception codes + shell keys; still below 5000 — do not close gap with param grids"
     },
     "revoked0587Approx": 5697,
-    "adr": "0595",
     "inventory": "tools/3platform/phase40-distinct-coverage-inventory.json"
   },
   "cloudCeiling": {

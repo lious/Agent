@@ -1,9 +1,17 @@
-# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.30
+# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.31
 
 日期：2026-12-07（Asia/Shanghai）  
 基线 tip（第一轮报告）：`a7e5e476596e622176bb9bccedc6750db2838ce4`（ADR 0564）  
 计划原文：`7e058a8c`（ADR 0562）；CST-W1：`724b66cf`（ADR 0563）  
 English theme: *Full commercial-launch coverage — every feature & operation chain on Linux/Web/Android; no sampling theater*
+
+## 0ab. v1.31 修订（ADR 0596 · 扩展 Linux 互异覆盖 · t421u+t422u）
+
+- 在 tip `744d7dd0`（0597）之上合入：扩展 distinct 目录（既有非 mega 具名用例 + 生产异常码 + 壳 Key）；排除 mega/dense/residual 与 `$param` 标题。
+- 新增 Linux 互异批次：shortcuts / session chrome / media roles / edit ops / document EditOperation（无帧循环灌水）。
+- 复验：editor_ui distinct **117/117**；document edit algebra **14/14**。
+- Inventory：Linux coveredDistinct≈**2518** / gap≈**2482**；Web≈63；Android≈0；designed≈3037 仍 <5000。**densityBarMet=false**（各平台）。
+- 不上报正式验收；不以参数网格填缺口。不改动 Web encode 0594/0597 文件。
 
 ## 0aa. v1.30 修订（ADR 0597 · Web H.264+AAC mux + 多输入诚实拒绝）
 

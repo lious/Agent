@@ -1,8 +1,8 @@
 {
   "schema": "studio.phase40.commercialSystemTest.v2",
   "timezone": "Asia/Shanghai",
-  "recordedAt": "2026-12-08T10:34:56+08:00",
-  "priorTip": "17f7616ab75d637c148a664260b58cc362e04586",
+  "recordedAt": "2026-12-08T10:40:22+08:00",
+  "priorTip": "744d7dd0cf9f0fc64d663436f98f3657a076ff98",
   "matrix": "tools/3platform/phase40-commercial-coverage-matrix.json",
   "adrs": [
     "0562",
@@ -37,7 +37,9 @@
     "0591",
     "0592",
     "0593",
-    "0595"
+    "0595",
+    "0596",
+    "0597"
   ],
   "uiInteraction": {
     "promotedFromPlanTap": 0,
@@ -67,19 +69,20 @@
       "reopen ≠ cold process",
       "workbench-rail-search EditingBay-only",
       "XD/I-058 formal (unit handoff only)",
-      "distinct ≥5000 PER PLATFORM (t421u/t422u ADR0595); linux≈241 gap≈4759; mega 5697 REVOKED"
+      "distinct ≥5000 PER PLATFORM; linux≈2518 gap≈2482; bar NOT MET (ADR0596)"
     ],
     "cloudAutomatableUiNearCeiling": true,
     "marksProjectJsonRoundTrip": true,
     "densityCampaign": true,
     "densityBarMet": false,
-    "distinctCoverageReset0595": true
+    "distinctCoverageReset0595": true,
+    "distinctCoverageExpand0596": true
   },
   "officialAcceptanceMarkedComplete": false,
   "gates": {
     "fullDirectedPlusCommercial": "5713/5713 (+1 skipped) — prior 2779 + 2934",
     "commercialOnly": "3454/3454 (+1 skipped) — ADR 0587",
-    "densityBar": "NOT MET — ADR 0595: revoked 5697 mega count (t421u); per-platform distinct floors linux/web/android each ≥5000 (t422u); linux coveredDistinct≈241 gap≈4759; web≈6; android≈0",
+    "densityBar": "NOT MET — ADR 0596 Linux coveredDistinct≈2518 gap≈2482; designed≈3037; mega 5697 revoked",
     "documentRippleMega2": "577/577",
     "captionLinkedMega2": "320/320",
     "xdUnitMega2": "161/161 — covered_unit; NOT XD formal",
@@ -92,8 +95,9 @@
     "commercialOnlyRerun0592": "3486/3486 (+3 skipped)",
     "keySuites0592": "rail 6 + slip/slide 6 + cold-reopen 4 + i023 mute/solo 16 = 32 passed",
     "webLocalEncode0593": "IMPLEMENTED path — WebMediaRenderExecutor + studio_web wire; studio_web_media 14/14; web CST/ops 9/9; web UI 6/6; 60s formal OPEN; webUnavailableEncodeIsSuccess=false",
-    "distinctCoverage0595": "inventory v2 + first distinct refuse/state slice 14/14 Linux; mega files retained regression-only; formal acceptances false"
+    "distinctCoverage0595": "inventory v2 + first distinct refuse/state slice 14/14 Linux; mega files retained regression-only; formal acceptances false",
+    "distinctCoverage0596": "Linux expand: editor distinct 117/117 + document edit ops 14/14; inventory credits non-mega named tests + exception codes + shell keys; formal false"
   },
   "ciNote": "CI URLs filled after push",
-  "note": "ADR 0595 honesty reset: t421u mutually distinct full-feature; t422u per-platform ≥5000. Revoked 0587 5697. First distinct Linux slice 14/14. Do not mark formal launch acceptances. Web encode 0594 orthogonal if landing."
+  "note": "ADR 0596 Linux distinct≈2518/5000 gap≈2482. Bar not met. Formal acceptances unmarked. Tip includes ADR 0597 Web AAC."
 }
