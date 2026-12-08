@@ -1,7 +1,7 @@
 {
   "schema": "studio.phase40.commercialCoverageMatrix.v2",
   "ownerBar": "t404u full feature+operation paths; t403u Linux/Web/Android first; Actions iOS/Win/mac later docs-only",
-  "baselineTip": "ab8b60872a779792d91c5ea0e699fd7a502ecd87",
+  "baselineTip": "d075efa83c8ea8eff72f04fa953f085bdf794895",
   "shellSurfaces": [
     {
       "id": "SHELL-timeline",
@@ -1375,8 +1375,8 @@
     {
       "id": "GAP-density-timeline-agent",
       "name": "时间线/Agent 对话创作用例密度（≥50/人天）",
-      "severity": "campaign_in_progress_adr_0583",
-      "evidence": "0583 +218 density cases (117 commercial + 101 document); AGENT target met; ripple gap remains; shell_gap_slip_slide_buttons"
+      "severity": "campaign_near_met_adr_0584",
+      "evidence": "feature-bucket sum ≈706/700; residual core/ripple/media/XD unit small gaps; shell_gap_slip_slide_buttons; XD formal open"
     }
   ],
   "operationChains": [
@@ -1769,6 +1769,63 @@
       "web": "gap",
       "android": "gap",
       "evidence": "commercial_timeline_lock_extract_dense_test"
+    },
+    {
+      "id": "CHAIN-core-edits-dense",
+      "steps": [
+        "insert/overwrite",
+        "splitAll",
+        "trim-to-head",
+        "duplicate",
+        "select",
+        "marks",
+        "lift/extract"
+      ],
+      "linux": "covered_commercial_core_dense",
+      "web": "partial",
+      "android": "gap",
+      "evidence": "commercial_timeline_core_edits_dense_test"
+    },
+    {
+      "id": "CHAIN-ripple-family-dense2",
+      "steps": [
+        "slip/roll/slide more deltas",
+        "range ripple delete",
+        "linked AV",
+        "caption+ripple"
+      ],
+      "linux": "covered_document_algebra_dense2",
+      "web": "n/a",
+      "android": "n/a",
+      "evidence": "commercial_ripple_family_dense2_test; shell_gap_slip_slide_buttons"
+    },
+    {
+      "id": "CHAIN-shortcuts-dense2",
+      "steps": [
+        "primary chords",
+        "bare keys",
+        "textField negative",
+        "mac/linux/windows override"
+      ],
+      "linux": "covered_commercial_shortcuts_dense2",
+      "web": "logic_shared",
+      "android": "n/a",
+      "evidence": "commercial_platform_shortcuts_dense2_test"
+    },
+    {
+      "id": "CHAIN-xd-handoff-dense-unit",
+      "steps": [
+        "verify",
+        "tamper refuse",
+        "offline takeover",
+        "cancel",
+        "journal idempotent",
+        "fenced late write"
+      ],
+      "linux": "covered_unit_cross_device_handoff_dense",
+      "web": "n/a",
+      "android": "n/a",
+      "evidence": "commercial_cross_device_handoff_dense_test 63; NOT XD formal"
     }
   ],
   "acceptancePolicy": {
