@@ -101,6 +101,95 @@ void main() {
         expect(output.frames, input.frames);
       }
     });
+
+    test('blockFrames decides the block sizes and flush emits the held lookahead', () {
+      final input = GoldenSignals.impulsePulse(); // 24000 frames
+      for (final bf in [1, 7, 100, 256, 1024, 30000]) {
+        final stream = TruePeakLimiterStream(blockFrames: bf);
+        final (_, report) = stream.processWithFlush(input);
+        final expectedBlocks = (input.frames + bf - 1) ~/ bf;
+        expect(report.blockFrames, bf);
+        expect(report.blockCount, expectedBlocks, reason: 'bf=$bf');
+        for (var i = 0; i < report.blockSizes.length - 1; i++) {
+          expect(report.blockSizes[i], bf, reason: 'bf=$bf block $i');
+        }
+        final tail = input.frames - bf * (expectedBlocks - 1);
+        expect(report.blockSizes.last, tail, reason: 'bf=$bf tail');
+        expect(
+          report.blockSizes.fold<int>(0, (a, b) => a + b),
+          input.frames,
+        );
+        // Lookahead 256 is held back and only released by flush.
+        expect(report.emittedOnFlush, stream.lookaheadSamples, reason: 'bf=$bf');
+        expect(
+          report.emittedDuringBlocks,
+          input.frames - stream.lookaheadSamples,
+          reason: 'bf=$bf',
+        );
+        expect(report.lengthErrorSamples, 0);
+        expect(report.phaseErrorSamples, 0);
+        expect(report.bitIdenticalToWholeBuffer, isTrue, reason: report.toJson().toString());
+      }
+      expect(
+        () => TruePeakLimiterStream(blockFrames: 0),
+        throwsArgumentError,
+      );
+    });
+
+    test('manual processBlock calls carry lookahead across block boundaries', () {
+      final input = GoldenSignals.impulsePulse(pulseAt: 1000);
+      final stream = TruePeakLimiterStream(blockFrames: 300);
+      var offset = 0;
+      final emittedPerBlock = <int>[];
+      while (offset < input.frames) {
+        final end = offset + 300 < input.frames ? offset + 300 : input.frames;
+        emittedPerBlock.add(
+          stream.processBlock(
+            AudioBuffer(
+              sampleRate: input.sampleRate,
+              planes: [
+                for (final plane in input.planes) plane.sublist(offset, end),
+              ],
+            ),
+          ),
+        );
+        offset = end;
+      }
+      // Before flush, the last 256 received frames are still held.
+      expect(stream.receivedFrames - stream.emittedFrames, 256);
+      expect(emittedPerBlock.first, 300 - 256);
+      final flushed = stream.flush();
+      expect(flushed, 256);
+      expect(stream.emittedFrames, input.frames);
+      expect(() => stream.processBlock(input), throwsStateError);
+    });
+
+    test('block flush output is measured against the whole-buffer node, including make-down', () {
+      for (final input in [
+        GoldenSignals.clippedStep(),
+        GoldenSignals.interSamplePeak(),
+        GoldenSignals.hotMultiTone(seconds: 1),
+      ]) {
+        for (final bf in [64, 256, 1000]) {
+          final (_, report) =
+              TruePeakLimiterStream(blockFrames: bf).processWithFlush(input);
+          expect(report.meetsV024Length, isTrue);
+          expect(report.meetsV024Ceiling, isTrue, reason: report.toJson().toString());
+          expect(report.meetsV024NaN, isTrue);
+          expect(
+            report.maxAbsDiffVsWholeBuffer,
+            0.0,
+            reason: report.toJson().toString(),
+          );
+        }
+      }
+      final (_, step) =
+          TruePeakLimiterStream(blockFrames: 64).processWithFlush(
+        GoldenSignals.clippedStep(),
+      );
+      // The constant make-down is a post-pass after flush, same as the node.
+      expect(step.streamMakeDownDb, greaterThan(0));
+    });
   });
 
   group('LimiterFallbackProcessor', () {

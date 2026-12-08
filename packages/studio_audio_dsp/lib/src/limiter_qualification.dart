@@ -155,7 +155,7 @@ final class LocalCpuLimiterQualification {
       seconds: 0.5,
     );
     final (_, flushReport) =
-        stream.processWithFlush(underCeiling, ceilingDbTp: ceiling);
+        stream.processWithFlush(underCeiling);
     checks.add(
       QualificationCheck(
         id: 'v024_flush_length_phase',
