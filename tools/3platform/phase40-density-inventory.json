@@ -1,10 +1,10 @@
 {
   "schema": "studio.phase40.densityInventory.v1",
   "timezone": "Asia/Shanghai",
-  "recordedAt": "2026-12-08T09:45:00+08:00",
-  "rule": "≥50 behavioral test cases per estimated person-day of feature complexity; honesty over inflation; placeholders forbidden",
-  "ownerBar": "t417u/t418u density + t416u marks/shortcuts",
-  "baselineTip": "8a14727c504f5ae84b140812ebddaab1cb05029c",
+  "recordedAt": "2026-12-08T10:30:00+08:00",
+  "rule": "t419u floor ≥5000 measured behavioral cases supersedes prior ≥50/person-day≈700 bar; honesty over inflation; placeholders forbidden; no fake shell slip/slide; XD unit ≠ formal",
+  "ownerBar": "t419u ≥5000 behavioral cases (overrides t417u/t418u 700 bar); t416u marks/shortcuts",
+  "baselineTip": "06804bd9e425412ecf85acc16c0f033bbb4c3cc3",
   "acceptancePolicy": {
     "markI010Complete": false,
     "markI023Complete": false,
@@ -16,174 +16,137 @@
   "features": [
     {
       "id": "TL-core-edits",
-      "name": "Timeline core: insert/overwrite/split/trim/delete/extract/duplicate/mute/gain/rate/select/scrub/marks/snap/undo/redo/locks",
-      "estimatedPersonDays": 3.0,
-      "targetCases": 150,
-      "currentCasesBefore0582": 25,
-      "currentCasesNote": "commercial combo + depth* + session UX tests; not 150",
-      "gap": 0,
-      "slice0582Added": "stress 250-op invariant + parameterized core ops matrix",
-      "evidencePaths": [
-        "packages/studio_editor_ui/test/commercial/commercial_ui_timeline_combo_linux_test.dart",
-        "packages/studio_editor_ui/test/commercial/commercial_timeline_stress_linux_test.dart",
-        "packages/studio_editor_ui/test/commercial/commercial_timeline_ops_matrix_linux_test.dart",
-        "packages/studio_editor_ui/test/commercial/commercial_timeline_lock_extract_dense_test.dart",
-        "packages/studio_editor_ui/test/commercial/commercial_timeline_core_edits_dense_test.dart",
-        "packages/studio_editor_ui/test/commercial/commercial_timeline_core_edits_residual_test.dart"
-      ],
-      "currentCasesAfter0582Approx": 64,
-      "currentCasesAfter0583Approx": 102,
-      "slice0583Added": "; +38 session extract/delete/lock dense",
-      "currentCasesAfter0584Approx": 140,
-      "slice0584Added": "+38 session core dense (insert/overwrite/splitAll/trim/duplicate/select/marks)",
+      "name": "Timeline core edits (trim/split/rate/gain/mute/dup/extract)",
+      "estimatedPersonDays": 16.0,
+      "targetCases": 800,
       "currentCasesAfter0585Approx": 153,
-      "metTarget": true,
-      "slice0585Added": "+13 residual trim/mute/gain/dup/rate"
+      "currentCasesAfter0586Approx": 367,
+      "gap": 433,
+      "metTarget": false,
+      "surfaces": [
+        "DesktopWorkbenchSession",
+        "session_surface"
+      ],
+      "notes": "ADR 0586 mega +214 parameterized; still session_surface"
     },
     {
       "id": "TL-ripple-roll-slip-slide",
-      "name": "Ripple/roll/slip/slide + caption-linked + field-invert variants",
-      "estimatedPersonDays": 4.0,
-      "targetCases": 200,
-      "currentCasesBefore0582": 16,
-      "currentCasesNote": "mostly one UI test file per op family",
-      "gap": 0,
-      "slice0582Added": "inventory only this batch; specialized suites remain source of truth; not duplicated as fake UI",
-      "evidencePaths": [
-        "packages/studio_editor_ui/test/ripple_*.dart",
-        "packages/studio_editor_ui/test/caption_*ripple*.dart",
-        "packages/studio_editor_ui/test/caption_roll_cut_ui_test.dart",
-        "packages/studio_editor_ui/test/caption_slip_clip_ui_test.dart",
-        "packages/studio_editor_ui/test/caption_slide_clip_ui_test.dart",
-        "packages/studio_document/test/commercial_ripple_family_dense_test.dart",
-        "packages/studio_document/test/commercial_ripple_family_dense2_test.dart",
-        "packages/studio_document/test/commercial_ripple_family_residual_test.dart"
-      ],
-      "currentCasesAfter0582Approx": 16,
-      "currentCasesAfter0583Approx": 117,
-      "slice0583Added": "+101 document_algebra_surface dense; shell still lacks commercial DesktopWorkbenchSession slip/slide buttons (FoundationApp has Key slip/slide)",
-      "blockedVariants": [
-        {
-          "id": "shell_gap_slip_slide_buttons",
-          "reason": "commercial StudioDesktopShellApp/session has no Key(slip)/Key(slide); ops covered via applyEdit"
-        },
-        {
-          "id": "ffmpeg_foundation_ui_e2e_not_duplicated",
-          "reason": "existing *ripple*_ui_test require ffmpeg/STUDIO_TEST_VIDEO; not re-run as empty commercial taps"
-        }
-      ],
-      "currentCasesAfter0584Approx": 183,
-      "slice0584Added": "+66 document_algebra dense2 (range/linked AV/caption); shell_gap_slip_slide_buttons unchanged",
+      "name": "Ripple/roll/slip/slide family",
+      "estimatedPersonDays": 20.0,
+      "targetCases": 1000,
       "currentCasesAfter0585Approx": 201,
-      "metTarget": true,
-      "slice0585Added": "+18 residual document_algebra slip/roll/slide/ripple"
+      "currentCasesAfter0586Approx": 683,
+      "gap": 317,
+      "metTarget": false,
+      "surfaces": [
+        "document_algebra_surface"
+      ],
+      "honesty": "shell_gap_slip_slide_buttons — no fake commercial shell UI",
+      "notes": "ADR 0586 mega +482 applyEdit; document only"
     },
     {
       "id": "TL-media-types",
-      "name": "All admitted media bin types on timeline (video/audio/image/prefab) + caption/subtitle via writeback",
-      "estimatedPersonDays": 1.0,
-      "targetCases": 50,
-      "currentCasesBefore0582": 5,
-      "currentCasesNote": "timeline_audio_ui + sparse commercial seeds",
-      "gap": 0,
-      "slice0582Added": "multi-type insert/overwrite/lock refuse matrix",
-      "evidencePaths": [
-        "packages/studio_editor_ui/test/commercial/commercial_timeline_multitype_linux_test.dart",
-        "packages/studio_editor_ui/test/commercial/commercial_timeline_multitype_dense2_test.dart",
-        "packages/studio_editor_ui/test/commercial/commercial_timeline_multitype_residual_test.dart"
-      ],
-      "currentCasesAfter0582Approx": 18,
-      "currentCasesAfter0583Approx": 18,
-      "currentCasesAfter0584Approx": 45,
-      "slice0584Added": "+27 multitype dense2 + caption writeback slots",
+      "name": "Video/audio/image/prefab media-type matrix",
+      "estimatedPersonDays": 8.0,
+      "targetCases": 400,
       "currentCasesAfter0585Approx": 51,
-      "metTarget": true,
-      "slice0585Added": "+6 residual split/overwrite JSON"
+      "currentCasesAfter0586Approx": 219,
+      "gap": 181,
+      "metTarget": false,
+      "surfaces": [
+        "DesktopWorkbenchSession"
+      ],
+      "notes": "ADR 0586 mega +168"
     },
     {
       "id": "AGENT-writeback-conversation",
-      "name": "Agent / AI conversation creation: multi-turn apply/reject/undo/redo/failure/writeback",
-      "estimatedPersonDays": 3.0,
-      "targetCases": 150,
-      "currentCasesBefore0582": 20,
-      "currentCasesNote": "ai_project_writeback_test (~7) + ai_workbench_action_ui_test (~13); mostly shallow vs density bar",
-      "gap": 0,
-      "slice0582Added": "dense parameterized multi-turn writeback suite (≥50 new cases)",
-      "evidencePaths": [
-        "packages/studio_editor_ui/test/ai_project_writeback_test.dart",
-        "packages/studio_editor_ui/test/ai_workbench_action_ui_test.dart",
-        "packages/studio_editor_ui/test/commercial/commercial_agent_conversation_dense_test.dart",
-        "packages/studio_editor_ui/test/commercial/commercial_agent_conversation_dense2_test.dart"
-      ],
-      "currentCasesAfter0582Approx": 73,
-      "currentCasesAfter0583Approx": 152,
-      "slice0583Added": "+79 create/search/writeback/revise/refuse dense2",
-      "currentCasesAfter0584Approx": 152,
+      "name": "Agent create/plan/apply/reject/revise/undo",
+      "estimatedPersonDays": 24.0,
+      "targetCases": 1200,
       "currentCasesAfter0585Approx": 152,
-      "metTarget": true
+      "currentCasesAfter0586Approx": 496,
+      "gap": 704,
+      "metTarget": false,
+      "surfaces": [
+        "EditorAiWritebackController",
+        "CreationDraftsController"
+      ],
+      "notes": "ADR 0586 mega +344"
     },
     {
       "id": "SHORTCUTS-platform",
-      "name": "Desktop shortcuts Cmd vs Ctrl + cheatsheet map",
-      "estimatedPersonDays": 1.0,
-      "targetCases": 50,
-      "currentCasesBefore0582": 15,
-      "currentCasesNote": "commercial_platform_shortcuts + studio_platform_ux + keymap_catalog",
-      "gap": 0,
-      "slice0582Added": "ADR 0581 landed override suite; further chords in later batch",
-      "evidencePaths": [
-        "packages/studio_editor_ui/test/commercial/commercial_platform_shortcuts_test.dart",
-        "packages/studio_interchange/test/keymap_catalog_test.dart",
-        "packages/studio_editor_ui/test/commercial/commercial_platform_shortcuts_dense2_test.dart"
-      ],
-      "currentCasesAfter0582Approx": 15,
-      "currentCasesAfter0583Approx": 15,
-      "currentCasesAfter0584Approx": 102,
-      "slice0584Added": "+87 platform override chords/bare/textField negative",
+      "name": "Platform shortcut resolve matrices",
+      "estimatedPersonDays": 8.0,
+      "targetCases": 400,
       "currentCasesAfter0585Approx": 102,
-      "metTarget": true
+      "currentCasesAfter0586Approx": 336,
+      "gap": 64,
+      "metTarget": false,
+      "surfaces": [
+        "DesktopKeyRouter"
+      ],
+      "notes": "ADR 0586 mega +234"
     },
     {
       "id": "XD-cross-device",
-      "name": "Cross-device handoff journal/lease (unit; not XD formal)",
-      "estimatedPersonDays": 2.0,
-      "targetCases": 100,
-      "currentCasesBefore0582": 21,
-      "currentCasesNote": "cross_device_handoff_test 21/21 unit only",
-      "gap": 0,
-      "slice0582Added": "counted as covered_unit; no fake UI E2E; XD formal stays open",
-      "evidencePaths": [
-        "packages/studio_model_runtime/test/cross_device_handoff_test.dart",
-        "packages/studio_model_runtime/test/commercial_cross_device_handoff_dense_test.dart",
-        "packages/studio_model_runtime/test/commercial_cross_device_handoff_residual_test.dart"
-      ],
-      "currentCasesAfter0582Approx": 21,
-      "currentCasesAfter0583Approx": 21,
-      "currentCasesAfter0584Approx": 84,
-      "slice0584Added": "+63 unit dense (verify/tamper/offline takeover/cancel/journal/fence); NOT XD formal",
+      "name": "Cross-device handoff unit (NOT XD formal)",
+      "estimatedPersonDays": 8.0,
+      "targetCases": 400,
       "currentCasesAfter0585Approx": 101,
-      "metTarget": true,
-      "slice0585Added": "+17 residual merge/conflict/cancel-terminal; NOT XD formal"
+      "currentCasesAfter0586Approx": 312,
+      "gap": 88,
+      "metTarget": false,
+      "surfaces": [
+        "covered_unit_cross_device_handoff"
+      ],
+      "honesty": "Never mark I-058/XD formal",
+      "notes": "ADR 0586 mega +211 unit only"
+    },
+    {
+      "id": "TL-combo-stress",
+      "name": "Multi-op timeline combo stress sequences",
+      "estimatedPersonDays": 8.0,
+      "targetCases": 400,
+      "currentCasesAfter0585Approx": 0,
+      "currentCasesAfter0586Approx": 160,
+      "gap": 240,
+      "metTarget": false,
+      "surfaces": [
+        "DesktopWorkbenchSession"
+      ],
+      "notes": "New bucket ADR 0586 +160"
+    },
+    {
+      "id": "CAPTION-linked-edits",
+      "name": "Caption-linked ripple/slip/replace edits",
+      "estimatedPersonDays": 8.0,
+      "targetCases": 400,
+      "currentCasesAfter0585Approx": 0,
+      "currentCasesAfter0586Approx": 190,
+      "gap": 210,
+      "metTarget": false,
+      "surfaces": [
+        "document_algebra_surface"
+      ],
+      "notes": "New bucket ADR 0586 +190"
     }
   ],
   "totals": {
-    "estimatedPersonDays": 14.0,
-    "targetCases": 700,
-    "currentCasesBefore0582Approx": 102,
-    "gapApprox": 0,
-    "slice0582Goal": "inventory + stress + multitype + ≥50 agent dense cases; ripple family deferred honest",
-    "currentCasesAfter0582Approx": 207,
-    "currentCasesAfter0583Approx": 425,
-    "note": "ADR 0585: every feature bucket ≥ target; density bar met; launch blockers remain",
-    "currentCasesAfter0584Approx": 706,
+    "estimatedPersonDays": 100.0,
+    "targetCases": 5000,
     "currentCasesAfter0585Approx": 760,
-    "allBucketsMetTarget": true
+    "currentCasesAfter0586Approx": 2763,
+    "gapApprox": 2237,
+    "allBucketsMetTarget": false,
+    "note": "ADR 0586: t419u raises floor to ≥5000; first mega-slice +2003; 700 bar superseded — NOT done until ≥5000",
+    "slice0586Goal": "inventory→5000 + first mega parameterized slice (~+2000)"
   },
   "honestyNotes": [
     "Do not mark I-010/I-023/真机/store/paid/Web encode/XD formal complete",
     "plan-tap×8 remain single-button",
     "Stress test ops via session APIs when commercial shell lacks buttons — labeled session_surface",
-    "Ripple/roll/slip/slide not inflated without new behavioral cases this slice"
+    "shell_gap_slip_slide_buttons remains; document applyEdit only for slip/slide",
+    "t419u ≥5000 floor supersedes ADR 0585 'bar met / stop density' language"
   ],
   "slice0582Measured": {
     "commercialFolder": "170/170 (+1 skipped)",
@@ -232,5 +195,24 @@
     "xdUnitResidual": 17,
     "estimatedFullDirectedPlusCommercial": "776/776 (+1 skipped) = prior 757 + 19 commercial",
     "densityBar": "each feature bucket ≥ target; aggregate met; stop grab-bags"
+  },
+  "slice0586Measured": {
+    "megaCasesAdded": 2003,
+    "breakdown": {
+      "ripple_mega": 482,
+      "core_mega": 214,
+      "media_mega": 168,
+      "agent_mega": 344,
+      "shortcuts_mega": 234,
+      "xd_mega": 211,
+      "combo_mega": 160,
+      "caption_mega": 190
+    },
+    "estimatedInventoryCurrent": 2763,
+    "gapTo5000": 2237,
+    "commercialFolder": "1578/1578 (+1 skipped)",
+    "priorCommercial0585": "458/458 (+1 skipped)",
+    "deltaCommercial": 1120,
+    "estimatedFullDirectedPlusCommercial": "2779/2779 (+1 skipped) = prior 776 + 2003"
   }
 }

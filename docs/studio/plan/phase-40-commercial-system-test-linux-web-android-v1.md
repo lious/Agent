@@ -1,9 +1,19 @@
-# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.19
+# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.20
 
 日期：2026-12-07（Asia/Shanghai）  
 基线 tip（第一轮报告）：`a7e5e476596e622176bb9bccedc6750db2838ce4`（ADR 0564）  
 计划原文：`7e058a8c`（ADR 0562）；CST-W1：`724b66cf`（ADR 0563）  
 English theme: *Full commercial-launch coverage — every feature & operation chain on Linux/Web/Android; no sampling theater*
+
+## 0q. v1.20 修订（ADR 0586 / t419u · 密度地板 ≥5000 · 首个 mega-slice）
+
+- **t419u 覆盖旧 700 条门槛**：`phase40-density-inventory.json` `targetCases=5000`；功能桶重平衡合计 ≥5000。
+- 撤销 ADR 0585「密度条已满足 / 停止灌水」作为完成态；在实测 inventory ≥5000 之前密度未完成。
+- 首个 mega 参数化切片约 **+2003**（ripple/caption document、core/media/combo session、agent、shortcuts、XD unit）。
+- Linux commercial：**1578/1578 (+1 skipped)**；估算 full directed+commercial：**2779/2779 (+1 skipped)**。
+- inventory current ≈ **2763** / 5000；gap ≈ **2237**。
+- `shell_gap_slip_slide_buttons` 与 XD 正式验收仍诚实开放；acceptancePolicy 全 false；`ui_interaction` **106** / `plan_tap` **8**。
+- 上线门禁（I-010/I-023/真机/商店/付费/Web encode/冷启动等）仍全部未满足。
 
 ## 0p. v1.19 修订（ADR 0585 / t418u · 密度零头收口 · 停止灌水）
 

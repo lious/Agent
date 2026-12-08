@@ -1,7 +1,7 @@
 {
   "schema": "studio.phase40.commercialCoverageMatrix.v2",
-  "ownerBar": "t404u full feature+operation paths; t403u Linux/Web/Android first; Actions iOS/Win/mac later docs-only",
-  "baselineTip": "8a14727c504f5ae84b140812ebddaab1cb05029c",
+  "ownerBar": "t419u ≥5000 behavioral cases; t404u full feature+operation paths; Actions iOS/Win/mac later docs-only",
+  "baselineTip": "06804bd9e425412ecf85acc16c0f033bbb4c3cc3",
   "shellSurfaces": [
     {
       "id": "SHELL-timeline",
@@ -1897,5 +1897,12 @@
     "marksRoundTripNote": "ADR 0581 in/out in toProjectJson/restore; still ≠ cold OS relaunch",
     "planTapRemaining": 8
   },
-  "densityInventory": "tools/3platform/phase40-density-inventory.json"
+  "densityInventory": "tools/3platform/phase40-density-inventory.json",
+  "densityFloor": {
+    "targetCases": 5000,
+    "currentCasesAfter0586Approx": 2763,
+    "gapApprox": 2237,
+    "adr": "0586",
+    "supersedes700Bar": true
+  }
 }
