@@ -1,10 +1,10 @@
 {
   "schema": "studio.phase40.densityInventory.v1",
   "timezone": "Asia/Shanghai",
-  "recordedAt": "2026-12-08T09:45:00+08:00",
+  "recordedAt": "2026-12-08T11:30:00+08:00",
   "rule": "t419u floor ≥5000 measured behavioral cases supersedes prior ≥50/person-day≈700 bar; honesty over inflation; placeholders forbidden; no fake shell slip/slide; XD unit ≠ formal",
   "ownerBar": "t419u ≥5000 behavioral cases (overrides t417u/t418u 700 bar); t416u marks/shortcuts",
-  "baselineTip": "06804bd9e425412ecf85acc16c0f033bbb4c3cc3",
+  "baselineTip": "adfeab6fa8bba086dbb87396a062f2c9068505dd",
   "acceptancePolicy": {
     "markI010Complete": false,
     "markI023Complete": false,
@@ -21,13 +21,14 @@
       "targetCases": 800,
       "currentCasesAfter0585Approx": 153,
       "currentCasesAfter0586Approx": 367,
-      "gap": 433,
-      "metTarget": false,
+      "currentCasesAfter0587Approx": 809,
+      "gap": 0,
+      "metTarget": true,
       "surfaces": [
         "DesktopWorkbenchSession",
         "session_surface"
       ],
-      "notes": "ADR 0586 mega +214 parameterized; still session_surface"
+      "notes": "ADR 0587 mega2+residual →809"
     },
     {
       "id": "TL-ripple-roll-slip-slide",
@@ -36,13 +37,14 @@
       "targetCases": 1000,
       "currentCasesAfter0585Approx": 201,
       "currentCasesAfter0586Approx": 683,
-      "gap": 317,
-      "metTarget": false,
+      "currentCasesAfter0587Approx": 1260,
+      "gap": 0,
+      "metTarget": true,
       "surfaces": [
         "document_algebra_surface"
       ],
-      "honesty": "shell_gap_slip_slide_buttons — no fake commercial shell UI",
-      "notes": "ADR 0586 mega +482 applyEdit; document only"
+      "honesty": "shell_gap_slip_slide_buttons",
+      "notes": "ADR 0587 mega2 +577"
     },
     {
       "id": "TL-media-types",
@@ -51,12 +53,13 @@
       "targetCases": 400,
       "currentCasesAfter0585Approx": 51,
       "currentCasesAfter0586Approx": 219,
-      "gap": 181,
-      "metTarget": false,
+      "currentCasesAfter0587Approx": 439,
+      "gap": 0,
+      "metTarget": true,
       "surfaces": [
         "DesktopWorkbenchSession"
       ],
-      "notes": "ADR 0586 mega +168"
+      "notes": "ADR 0587 mega2 +220"
     },
     {
       "id": "AGENT-writeback-conversation",
@@ -65,13 +68,14 @@
       "targetCases": 1200,
       "currentCasesAfter0585Approx": 152,
       "currentCasesAfter0586Approx": 496,
-      "gap": 704,
-      "metTarget": false,
+      "currentCasesAfter0587Approx": 1208,
+      "gap": 0,
+      "metTarget": true,
       "surfaces": [
         "EditorAiWritebackController",
         "CreationDraftsController"
       ],
-      "notes": "ADR 0586 mega +344"
+      "notes": "ADR 0587 mega2+residual →1208"
     },
     {
       "id": "SHORTCUTS-platform",
@@ -80,12 +84,13 @@
       "targetCases": 400,
       "currentCasesAfter0585Approx": 102,
       "currentCasesAfter0586Approx": 336,
-      "gap": 64,
-      "metTarget": false,
+      "currentCasesAfter0587Approx": 588,
+      "gap": 0,
+      "metTarget": true,
       "surfaces": [
         "DesktopKeyRouter"
       ],
-      "notes": "ADR 0586 mega +234"
+      "notes": "ADR 0587 mega2 +252"
     },
     {
       "id": "XD-cross-device",
@@ -94,13 +99,14 @@
       "targetCases": 400,
       "currentCasesAfter0585Approx": 101,
       "currentCasesAfter0586Approx": 312,
-      "gap": 88,
-      "metTarget": false,
+      "currentCasesAfter0587Approx": 473,
+      "gap": 0,
+      "metTarget": true,
       "surfaces": [
         "covered_unit_cross_device_handoff"
       ],
       "honesty": "Never mark I-058/XD formal",
-      "notes": "ADR 0586 mega +211 unit only"
+      "notes": "ADR 0587 mega2 +161 unit only"
     },
     {
       "id": "TL-combo-stress",
@@ -109,12 +115,13 @@
       "targetCases": 400,
       "currentCasesAfter0585Approx": 0,
       "currentCasesAfter0586Approx": 160,
-      "gap": 240,
-      "metTarget": false,
+      "currentCasesAfter0587Approx": 410,
+      "gap": 0,
+      "metTarget": true,
       "surfaces": [
         "DesktopWorkbenchSession"
       ],
-      "notes": "New bucket ADR 0586 +160"
+      "notes": "ADR 0587 mega2 +250"
     },
     {
       "id": "CAPTION-linked-edits",
@@ -123,12 +130,13 @@
       "targetCases": 400,
       "currentCasesAfter0585Approx": 0,
       "currentCasesAfter0586Approx": 190,
-      "gap": 210,
-      "metTarget": false,
+      "currentCasesAfter0587Approx": 510,
+      "gap": 0,
+      "metTarget": true,
       "surfaces": [
         "document_algebra_surface"
       ],
-      "notes": "New bucket ADR 0586 +190"
+      "notes": "ADR 0587 mega2 +320"
     }
   ],
   "totals": {
@@ -136,10 +144,11 @@
     "targetCases": 5000,
     "currentCasesAfter0585Approx": 760,
     "currentCasesAfter0586Approx": 2763,
-    "gapApprox": 2237,
-    "allBucketsMetTarget": false,
-    "note": "ADR 0586: t419u raises floor to ≥5000; first mega-slice +2003; 700 bar superseded — NOT done until ≥5000",
-    "slice0586Goal": "inventory→5000 + first mega parameterized slice (~+2000)"
+    "gapApprox": 0,
+    "allBucketsMetTarget": true,
+    "note": "ADR 0587: inventory current 5697 ≥ t419u floor 5000; every bucket ≥ target. Launch blockers remain.",
+    "slice0586Goal": "inventory→5000 + first mega parameterized slice (~+2000)",
+    "currentCasesAfter0587Approx": 5697
   },
   "honestyNotes": [
     "Do not mark I-010/I-023/真机/store/paid/Web encode/XD formal complete",
@@ -218,5 +227,25 @@
     "documentMegas": 672,
     "xdUnitMega": 211,
     "commercialFolderPending": "measured"
+  },
+  "slice0587Measured": {
+    "megaCasesAdded": 2934,
+    "breakdown": {
+      "ripple_mega2": 577,
+      "caption_mega2": 320,
+      "core_mega2": 322,
+      "core_residual": 120,
+      "media_mega2": 220,
+      "combo_mega2": 250,
+      "agent_mega2": 688,
+      "agent_residual": 24,
+      "shortcuts_mega2": 252,
+      "xd_mega2": 161
+    },
+    "commercialFolder": "3454/3454 (+1 skipped)",
+    "priorCommercial0586": "1578/1578 (+1 skipped)",
+    "deltaCommercial": 1876,
+    "estimatedFullDirectedPlusCommercial": "5713/5713 (+1 skipped) = prior 2779 + 2934",
+    "gapTo5000": 0
   }
 }

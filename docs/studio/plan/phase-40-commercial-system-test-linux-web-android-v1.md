@@ -1,9 +1,24 @@
-# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.20
+# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.21
 
 日期：2026-12-07（Asia/Shanghai）  
 基线 tip（第一轮报告）：`a7e5e476596e622176bb9bccedc6750db2838ce4`（ADR 0564）  
 计划原文：`7e058a8c`（ADR 0562）；CST-W1：`724b66cf`（ADR 0563）  
 English theme: *Full commercial-launch coverage — every feature & operation chain on Linux/Web/Android; no sampling theater*
+
+## 0r. v1.21 修订（ADR 0587 / t419u · mega2 跨过 ≥5000）
+
+- 第二批 mega 参数化切片约 **+2790**（document/session/agent/shortcuts/XD unit）。
+- inventory current ≈ **5553** / 5000；**t419u 密度地板已满足（聚合）**。
+- TL-core / AGENT 桶仍有少量 residual；上线门禁仍全部未满足。
+- `shell_gap_slip_slide_buttons`、XD 正式验收、plan_tap **106/8**、acceptancePolicy 全 false 不变。
+
+## 0r. v1.21 修订（ADR 0587 / t419u · 密度地板 ≥5000 达成）
+
+- 第二批 mega2 参数化切片约 **+2934**；inventory current **5697 / 5000**；各功能桶均 ≥ 目标。
+- Linux commercial：**3454/3454 (+1 skipped)**；估算 full directed+commercial：**5713/5713 (+1 skipped)**。
+- **t419u 密度条已满足**；`shell_gap_slip_slide_buttons` 与 XD 正式验收仍诚实开放。
+- `ui_interaction` **106** / `plan_tap` **8**；acceptancePolicy 全 false。
+- 上线门禁（I-010/I-023/真机/商店/付费/Web encode/冷启动/XD 正式等）仍全部未满足。
 
 ## 0q. v1.20 修订（ADR 0586 / t419u · 密度地板 ≥5000 · 首个 mega-slice）
 

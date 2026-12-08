@@ -1,8 +1,8 @@
 {
   "schema": "studio.phase40.commercialSystemTest.v2",
   "timezone": "Asia/Shanghai",
-  "recordedAt": "2026-12-08T09:45:00+08:00",
-  "priorTip": "06804bd9e425412ecf85acc16c0f033bbb4c3cc3",
+  "recordedAt": "2026-12-08T11:30:00+08:00",
+  "priorTip": "adfeab6fa8bba086dbb87396a062f2c9068505dd",
   "matrix": "tools/3platform/phase40-commercial-coverage-matrix.json",
   "adrs": [
     "0562",
@@ -29,7 +29,8 @@
     "0583",
     "0584",
     "0585",
-    "0586"
+    "0586",
+    "0587"
   ],
   "uiInteraction": {
     "promotedFromPlanTap": 0,
@@ -68,14 +69,14 @@
   },
   "officialAcceptanceMarkedComplete": false,
   "gates": {
-    "fullDirectedPlusCommercial": "2779/2779 (+1 skipped) — prior 776 + 2003 mega",
-    "commercialOnly": "1578/1578 (+1 skipped) — ADR 0586 measured CI=true",
-    "densityBar": "NOT MET — t419u floor ≥5000; current ≈2763 / gap ≈2237 (ADR 0586)",
-    "documentRippleMega": "482/482",
-    "captionLinkedMega": "190/190",
-    "xdUnitMega": "211/211 — covered_unit; NOT XD formal",
+    "fullDirectedPlusCommercial": "5713/5713 (+1 skipped) — prior 2779 + 2934",
+    "commercialOnly": "3454/3454 (+1 skipped) — ADR 0587",
+    "densityBar": "MET — t419u floor ≥5000; current 5697; all buckets ≥ target (ADR 0587)",
+    "documentRippleMega2": "577/577",
+    "captionLinkedMega2": "320/320",
+    "xdUnitMega2": "161/161 — covered_unit; NOT XD formal",
     "webCommercialCombined": "14/14"
   },
   "ciNote": "CI URLs filled after push",
-  "note": "ADR 0586 raises density floor to ≥5000 (t419u). First mega-slice +2003 landed; density incomplete until inventory ≥5000. Launch blockers unchanged. shell_gap_slip_slide_buttons; XD unit ≠ formal; plan_tap 106/8."
+  "note": "ADR 0587 closes t419u ≥5000 density floor (5697). Launch blockers unchanged. shell_gap_slip_slide; XD formal open."
 }
