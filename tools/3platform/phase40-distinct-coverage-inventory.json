@@ -1,10 +1,10 @@
 {
   "schema": "studio.phase40.distinctCoverage.v5",
   "timezone": "Asia/Shanghai",
-  "recordedAt": "2026-12-08T11:58:32+08:00",
-  "adr": "0611",
-  "priorAdr": "0610",
-  "baselineTip": "2054307e",
+  "recordedAt": "2026-12-08T12:30:00+08:00",
+  "adr": "0612",
+  "priorAdr": "0611",
+  "baselineTip": "36e363d8",
   "ownerBars": {
     "t421u": "mutually distinct full-feature; mega param loops do NOT count; tautology asserts do NOT count",
     "t422u": "≥N PER-PLATFORM (Linux first); not multi-platform sum",
@@ -244,15 +244,15 @@
   "perPlatform": {
     "linux": {
       "designedDistinctApprox": 11155,
-      "coveredDistinctApprox": 8487,
-      "gapToFloor": 1513,
+      "coveredDistinctApprox": 8842,
+      "gapToFloor": 1158,
       "densityBarMet": false,
-      "densityBarNote": "t424u: densityBarMet stays false until coveredInteractiveUi meets floor; API-only rows do not satisfy visual bar",
-      "coveredInteractiveUi": 157,
-      "interactiveUiGapToFloor": 9843,
+      "densityBarNote": "t424u/t425u: densityBarMet stays false until coveredInteractiveUi meets floor; API-only rows do not satisfy visual bar",
+      "coveredInteractiveUi": 512,
+      "interactiveUiGapToFloor": 9488,
       "coveredClassification": {
         "ui_package_noninteractive_or_mixed": 634,
-        "interactive_ui": 157,
+        "interactive_ui": 512,
         "api_unit_existing": 5575,
         "session_api_no_widgets": 131,
         "api_exc": 1734,
@@ -283,7 +283,8 @@
     "No enum/Key/param-grid padding; formal acceptances unmarked",
     "ADR 0609: closed Linux v4 BEHAVIOR gap with 1:1 named asserts (+2729 tests; flipped 2729 BEHAVIOR; +2729 EXISTING rows). No allowlist/grids/enum/Key. densityBarMet linux reflects distinct floor only; formal gates unmarked.",
     "ADR 0610 counting v5: revoked 0609 densityBarMet; purged 2729 tautology tests; added 71 real product-contract 1:1 tests; linux covered≈8437 gapToFloor≈1563; bar unmet; formal gates unmarked.",
-    "ADR 0611 t424u: visual interactive UI slice +50 testWidgets; coveredInteractiveUi≈157 (gap to floor≈9843); catalog covered≈8487 includes API-only — do not claim UI for API rows; densityBarMet false; formal unmarked."
+    "ADR 0611 t424u: visual interactive UI slice +50 testWidgets; coveredInteractiveUi≈157 (gap to floor≈9843); catalog covered≈8487 includes API-only — do not claim UI for API rows; densityBarMet false; formal unmarked.",
+    "ADR 0612 t424u+t425u: +355 executed interactive testWidgets (355/355 pass); coveredInteractiveUi≈512 (gap≈9488); catalog covered≈8842; densityBarMet false; formal unmarked."
   ],
   "behaviors": [
     {
@@ -153735,5 +153736,50 @@
     },
     "newTestGlob": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0611*_linux_test.dart",
     "droppedApiProbeBatch": "commercial_distinct_v5_0611_behavior_* API/probe WIP removed per t424u"
+  },
+  "slice0612": {
+    "counting": "v5",
+    "ownerSteer": "t424u visual interactive UI + t425u must execute flutter test before commit",
+    "densityBarMet": false,
+    "formalGatesMarked": false,
+    "newInteractiveUiTestWidgets": 355,
+    "newExistingRows": 355,
+    "linuxCoveredDistinctApprox": 8842,
+    "linuxCoveredInteractiveUi": 512,
+    "linuxInteractiveUiGapToFloor": 9488,
+    "linuxGapToFloorCatalog": 1158,
+    "honesty": {
+      "apiOnlyDoesNotClaimUi": true,
+      "executedFlutterTestBeforeCommit": true,
+      "fullGlobResult": "355/355 All tests passed",
+      "flutterTestCommand": "source tools/3platform/env.sh && cd packages/studio_editor_ui && flutter test test/commercial/commercial_ui_interactive_0612_{1..10}_linux_test.dart",
+      "assertStyles": [
+        "testWidgets pump StudioDesktopShellApp linuxDesktop",
+        "tap pro-tab-* then plan/run/preview/compile controls",
+        "open tab then ensureVisible panel *-title Keys",
+        "tap concrete *-preset-* chips",
+        "drawer/settings/mode/transport/rail-search/ruler scrub flows",
+        "assert visible Keys + session inspectorTab/drawerTool/railQuery/playhead/mode/settingsOpen"
+      ]
+    },
+    "newTestGlob": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0612*_linux_test.dart",
+    "files": [
+      "commercial_ui_interactive_0612_1_linux_test.dart",
+      "commercial_ui_interactive_0612_2_linux_test.dart",
+      "commercial_ui_interactive_0612_3_linux_test.dart",
+      "commercial_ui_interactive_0612_4_linux_test.dart",
+      "commercial_ui_interactive_0612_5_linux_test.dart",
+      "commercial_ui_interactive_0612_6_linux_test.dart",
+      "commercial_ui_interactive_0612_7_linux_test.dart",
+      "commercial_ui_interactive_0612_8_linux_test.dart",
+      "commercial_ui_interactive_0612_9_linux_test.dart",
+      "commercial_ui_interactive_0612_10_linux_test.dart"
+    ],
+    "breakdown": {
+      "action_plan_controls": 101,
+      "panel_titles_after_tab": 79,
+      "chrome_drawer_settings_mode_transport_search_scrub": 60,
+      "preset_chips": 115
+    }
   }
 }

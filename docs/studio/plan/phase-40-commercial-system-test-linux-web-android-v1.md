@@ -347,3 +347,9 @@ English theme: *Full commercial-launch coverage — every feature & operation ch
 ## 8. 红线（不变）
 
 不标 I-010/I-023/真机/付费/商店 complete；不改 frozen remainingAcceptance / 公开计数 / LICENSE.core / SQLite 9；不合入 main；不 force-push；不派队友；不动 p21–p38 克隆；不实现 Web 完整编码执行器；不实现 iOS/Win/mac Actions（本阶段）。
+
+## Changelog — ADR 0612 (2026-12-08 Asia/Shanghai)
+
+- t424u visual interactive UI + t425u require `flutter test` before commit.
+- Linux `coveredInteractiveUi` ≈ **512** (gap ≈ 9488); catalog covered ≈ **8842**; `densityBarMet=false`.
+- +355 executed `commercial_ui_interactive_0612*_linux_test.dart` (355/355 pass).
