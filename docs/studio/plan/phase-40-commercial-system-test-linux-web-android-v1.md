@@ -1,9 +1,17 @@
-# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.35
+# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.36
 
 日期：2026-12-07（Asia/Shanghai）  
 基线 tip（第一轮报告）：`a7e5e476596e622176bb9bccedc6750db2838ce4`（ADR 0564）  
 计划原文：`7e058a8c`（ADR 0562）；CST-W1：`724b66cf`（ADR 0563）  
 English theme: *Full commercial-launch coverage — every feature & operation chain on Linux/Web/Android; no sampling theater*
+
+## 0ag. v1.36 修订（ADR 0617 · Linux 可视化交互 UI · t424u+t425u）
+
+- 在 tip `f58c6e04`（0616）之上：继续 **coveredInteractiveUi** 主地板；API-only 不计交互。
+- **t425u**：14 个文件 **逐文件** `flutter test`（避免 frontend_server OOM）；全量 **560/560 All tests passed**。
+- 新 glob：`commercial_ui_interactive_0617_{1..14}_linux_test.dart` + helpers（model-pack row/install/capability、collab chrome follows、pack↔collab drawer 矩阵、0617 timeline/hub、settings/export/clipboard/transport、AI stubs）。
+- Inventory：`coveredInteractiveUi≈3232` / interactive gap≈**6768**；catalog covered≈**11562** / catalog gap≈**0**（catalog 非交互地板）。**densityBarMet=false**。
+- 正式验收仍未标；不宣称 I-010/I-023/真机/商店/付费/XD。
 
 ## 0af. v1.35 修订（ADR 0615 · Linux 可视化交互 UI · t424u+t425u）
 

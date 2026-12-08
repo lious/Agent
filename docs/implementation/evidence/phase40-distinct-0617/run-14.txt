@@ -1,0 +1,42 @@
+00:00 +0: loading /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0617_14_linux_test.dart
+00:00 +0: UI0617 untapped: soft a11y-shortcut-scope then scrub
+00:04 +1: UI0617 untapped: soft a11y-shortcut-scope then type-rail
+00:06 +2: UI0617 hub: draft-0617-a draft-menu-open
+00:06 +3: UI0617 hub: draft-0617-a draft-menu-rename
+00:06 +4: UI0617 hub: draft-0617-a draft-menu-duplicate
+00:06 +5: UI0617 hub: draft-0617-a search
+00:06 +6: UI0617 hub: draft-0617-b draft-menu-open
+00:06 +7: UI0617 hub: draft-0617-b draft-menu-rename
+00:06 +8: UI0617 hub: draft-0617-b draft-menu-duplicate
+00:07 +9: UI0617 hub: draft-0617-b search
+00:07 +10: UI0617 hub: draft-0617-c draft-menu-open
+00:07 +11: UI0617 hub: draft-0617-c draft-menu-rename
+00:07 +12: UI0617 hub: draft-0617-c draft-menu-duplicate
+00:07 +13: UI0617 hub: draft-0617-c search
+00:07 +14: UI0617 hub: draft-0617-d draft-menu-open
+00:07 +15: UI0617 hub: draft-0617-d draft-menu-rename
+00:07 +16: UI0617 hub: draft-0617-d draft-menu-duplicate
+00:07 +17: UI0617 hub: draft-0617-d search
+00:07 +18: UI0617 hub: draft-0617-e draft-menu-open
+00:07 +19: UI0617 hub: draft-0617-e draft-menu-rename
+00:07 +20: UI0617 hub: draft-0617-e draft-menu-duplicate
+00:08 +21: UI0617 hub: draft-0617-e search
+00:08 +22: UI0617 hub: draft-0617-f draft-menu-open
+00:08 +23: UI0617 hub: draft-0617-f draft-menu-rename
+00:08 +24: UI0617 hub: draft-0617-f draft-menu-duplicate
+00:08 +25: UI0617 hub: draft-0617-f search
+00:08 +26: UI0617 hub: draft-demo-1 draft-menu-open
+00:08 +27: UI0617 hub: draft-demo-1 draft-menu-rename
+00:08 +28: UI0617 hub: draft-demo-1 draft-menu-duplicate
+00:08 +29: UI0617 hub: draft-demo-1 search
+00:08 +30: UI0617 hub: draft-demo-2 draft-menu-open
+00:08 +31: UI0617 hub: draft-demo-2 draft-menu-rename
+00:08 +32: UI0617 hub: draft-demo-2 draft-menu-duplicate
+00:08 +33: UI0617 hub: draft-demo-2 search
+00:09 +34: UI0617 hub: type 0617-rename-alpha
+00:09 +35: UI0617 hub: type 0617-rename-bravo
+00:09 +36: UI0617 hub: type 0617-hub-q1
+00:09 +37: UI0617 hub: type 0617-hub-q2
+00:09 +38: UI0617 ai: type 0617-prompt-alpha then run asrSubtitles
+00:10 +39: UI0617 ai: type 0617-prompt-bravo then run asrSubtitles
+00:11 +40: All tests passed!

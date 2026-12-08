@@ -1,0 +1,42 @@
+00:00 +0: loading /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0617_6_linux_test.dart
+00:00 +0: UI0617 collab: collab-revision then drawer-ai
+00:03 +1: UI0617 collab: collab-revision then drawer-loudness
+00:04 +2: UI0617 collab: collab-revision then settings
+00:05 +3: UI0617 collab: collab-pending-count then scrub
+00:07 +4: UI0617 collab: collab-pending-count then type-rail
+00:08 +5: UI0617 collab: collab-pending-count then open-media
+00:09 +6: UI0617 collab: collab-pending-count then pro-基础
+00:10 +7: UI0617 collab: collab-pending-count then pro-品牌
+00:12 +8: UI0617 collab: collab-pending-count then drawer-ai
+00:13 +9: UI0617 collab: collab-pending-count then drawer-loudness
+00:14 +10: UI0617 collab: collab-pending-count then settings
+00:15 +11: UI0617 collab: collab-last-error then scrub
+00:16 +12: UI0617 collab: collab-last-error then type-rail
+00:17 +13: UI0617 collab: collab-last-error then open-media
+00:18 +14: UI0617 collab: collab-last-error then pro-基础
+00:19 +15: UI0617 collab: collab-last-error then pro-品牌
+00:20 +16: UI0617 collab: collab-last-error then drawer-ai
+00:21 +17: UI0617 collab: collab-last-error then drawer-loudness
+00:22 +18: UI0617 collab: collab-last-error then settings
+00:23 +19: UI0617 collab: collab-last-outcome then scrub
+00:24 +20: UI0617 collab: collab-last-outcome then type-rail
+00:25 +21: UI0617 collab: collab-last-outcome then open-media
+00:26 +22: UI0617 collab: collab-last-outcome then pro-基础
+00:27 +23: UI0617 collab: collab-last-outcome then pro-品牌
+00:28 +24: UI0617 collab: collab-last-outcome then drawer-ai
+00:30 +25: UI0617 collab: collab-last-outcome then drawer-loudness
+00:31 +26: UI0617 collab: collab-last-outcome then settings
+00:31 +27: UI0617 collab: collab-last-audit then scrub
+00:32 +28: UI0617 collab: collab-last-audit then type-rail
+00:34 +29: UI0617 collab: collab-last-audit then open-media
+00:34 +30: UI0617 collab: collab-last-audit then pro-基础
+00:35 +31: UI0617 collab: collab-last-audit then pro-品牌
+00:36 +32: UI0617 collab: collab-last-audit then drawer-ai
+00:37 +33: UI0617 collab: collab-last-audit then drawer-loudness
+00:38 +34: UI0617 collab: collab-last-audit then settings
+00:39 +35: UI0617 drawer: switch modelPackManager->collabConflict then scrub
+00:40 +36: UI0617 drawer: switch modelPackManager->collabConflict then type-rail
+00:41 +37: UI0617 drawer: switch collabConflict->modelPackManager then scrub
+00:42 +38: UI0617 drawer: switch collabConflict->modelPackManager then type-rail
+00:43 +39: UI0617 drawer: switch modelPackManager->aiExecution then scrub
+00:45 +40: All tests passed!

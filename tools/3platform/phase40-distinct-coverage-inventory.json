@@ -1,17 +1,17 @@
 {
   "schema": "studio.phase40.distinctCoverage.v5",
   "timezone": "Asia/Shanghai",
-  "recordedAt": "2026-12-08T14:12:00+08:00",
-  "adr": "0616",
-  "priorAdr": "0615",
-  "baselineTip": "efc6f094",
-  "ownerBars": {
-    "t421u": "mutually distinct full-feature; mega param loops do NOT count; tautology asserts do NOT count",
-    "t422u": "≥N PER-PLATFORM (Linux first); not multi-platform sum",
-    "t423u": "per-platform floor 10000",
-    "t424u": "visual interactive UI tests (clicks/typing/panel switches); API-only is secondary evidence not the main bar",
-    "t425u": "every new interactive testWidgets file must be flutter-test executed on Linux before commit; unrun tests invalid"
-  },
+  "recordedAt": "2026-12-08T14:45:00+08:00",
+  "adr": "0617",
+  "priorAdr": "0616",
+  "baselineTip": "f58c6e04",
+  "ownerBars": [
+    "t421u",
+    "t422u",
+    "t423u",
+    "t424u",
+    "t425u"
+  ],
   "revoked": [
     "ADR0582-0587 mega density",
     "ADR0599 enum/Key inflation"
@@ -245,15 +245,15 @@
   "perPlatform": {
     "linux": {
       "designedDistinctApprox": 12771,
-      "coveredDistinctApprox": 11002,
+      "coveredDistinctApprox": 11562,
       "gapToFloor": 0,
       "densityBarMet": false,
       "densityBarNote": "t424u/t425u: densityBarMet stays false until coveredInteractiveUi meets floor; API-only rows do not satisfy visual bar",
-      "coveredInteractiveUi": 2672,
-      "interactiveUiGapToFloor": 7328,
+      "coveredInteractiveUi": 3232,
+      "interactiveUiGapToFloor": 6768,
       "coveredClassification": {
         "ui_package_noninteractive_or_mixed": 634,
-        "interactive_ui": 2672,
+        "interactive_ui": 3232,
         "api_unit_existing": 5575,
         "session_api_no_widgets": 131,
         "api_exc": 1734,
@@ -289,7 +289,8 @@
     "ADR 0613 t424u+t425u: +473 executed interactive testWidgets (473/473 pass); coveredInteractiveUi≈985 (gap≈9015); catalog covered≈9315; densityBarMet false; formal unmarked.",
     "ADR 0614 t424u+t425u: +590 executed interactive testWidgets (one-file-at-a-time; 590/590 pass); coveredInteractiveUi≈1575 (gap≈8425); catalog covered≈9905; densityBarMet false; formal unmarked.",
     "ADR 0615 t424u+t425u: +544 executed interactive testWidgets (one-file-at-a-time; 544/544 pass); coveredInteractiveUi≈2119 (gap≈7881); catalog covered≈10449; densityBarMet false; formal unmarked.",
-    "ADR 0616 t424u+t425u: +553 executed interactive testWidgets (one-file-at-a-time; 553/553 pass); coveredInteractiveUi≈2672 (gap≈7328); catalog covered≈11002; densityBarMet false; formal unmarked."
+    "ADR 0616 t424u+t425u: +553 executed interactive testWidgets (one-file-at-a-time; 553/553 pass); coveredInteractiveUi≈2672 (gap≈7328); catalog covered≈11002; densityBarMet false; formal unmarked.",
+    "0617: +560 executed interactive UI; coveredInteractiveUi=3232; densityBarMet=false"
   ],
   "behaviors": [
     {
@@ -176599,6 +176600,64 @@
       "files_1_to_13": 40,
       "file_14": 33,
       "total": 553
+    }
+  },
+  "slice0617": {
+    "counting": "v5",
+    "ownerSteer": "t424u visual interactive UI + t425u must execute flutter test before commit (one file at a time; OOM-safe)",
+    "densityBarMet": false,
+    "formalGatesMarked": false,
+    "newInteractiveUiTestWidgets": 560,
+    "newExistingRows": 560,
+    "linuxCoveredDistinctApprox": 11562,
+    "linuxCoveredInteractiveUi": 3232,
+    "linuxInteractiveUiGapToFloor": 6768,
+    "linuxGapToFloorCatalog": 0,
+    "honesty": {
+      "apiOnlyDoesNotClaimUi": true,
+      "executedFlutterTestBeforeCommit": true,
+      "executionMode": "one-file-at-a-time",
+      "fullGlobResult": "560/560 All tests passed",
+      "flutterTestCommand": "source tools/3platform/env.sh && cd packages/studio_editor_ui && for i in $(seq 1 14); do flutter test test/commercial/commercial_ui_interactive_0617_${i}_linux_test.dart; done",
+      "assertStyles": [
+        "testWidgets pump StudioDesktopShellApp linuxDesktop",
+        "model-pack-row/install/capability + banners under drawer modelPackManager",
+        "collab chrome lease/revision/pending/last-* follows",
+        "drawer pack↔collab/ai matrix with scrub/type",
+        "timeline media/clip/filmstrip p40-ui-0617-*",
+        "settings/export/clipboard/transport/untapped Keys",
+        "hub draft-0617-* + AI typed prompts under Unavailable stubs"
+      ],
+      "remainingDesignedInteractiveGaps": [
+        "Collab conflict-row-$id needs seeded remote proposals",
+        "Model-pack pause/resume/progress when transfer active",
+        "Cue id Keys sparse without session caption cue seed",
+        "AI surfaces when real model packs available (still Unavailable stubs)",
+        "Web/Android interactive floors still 0",
+        "Still ~6768 interactive UI gap to Linux floor 10000"
+      ]
+    },
+    "newTestGlob": "packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0617*_linux_test.dart",
+    "files": [
+      "commercial_ui_interactive_0617_1_linux_test.dart",
+      "commercial_ui_interactive_0617_2_linux_test.dart",
+      "commercial_ui_interactive_0617_3_linux_test.dart",
+      "commercial_ui_interactive_0617_4_linux_test.dart",
+      "commercial_ui_interactive_0617_5_linux_test.dart",
+      "commercial_ui_interactive_0617_6_linux_test.dart",
+      "commercial_ui_interactive_0617_7_linux_test.dart",
+      "commercial_ui_interactive_0617_8_linux_test.dart",
+      "commercial_ui_interactive_0617_9_linux_test.dart",
+      "commercial_ui_interactive_0617_10_linux_test.dart",
+      "commercial_ui_interactive_0617_11_linux_test.dart",
+      "commercial_ui_interactive_0617_12_linux_test.dart",
+      "commercial_ui_interactive_0617_13_linux_test.dart",
+      "commercial_ui_interactive_0617_14_linux_test.dart",
+      "commercial_ui_interactive_0617_helpers.dart"
+    ],
+    "breakdown": {
+      "files_1_to_14": 40,
+      "total": 560
     }
   }
 }
