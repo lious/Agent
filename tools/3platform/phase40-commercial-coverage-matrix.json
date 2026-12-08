@@ -1949,16 +1949,16 @@
     "targetCasesPerPlatform": 5000,
     "counting": "distinct only (0595/0596/0598); mega grids excluded",
     "linux": {
-      "designedDistinctApprox": 6764,
-      "coveredDistinctApprox": 3624,
+      "designedDistinctApprox": 7277,
+      "coveredDistinctApprox": 4053,
       "floor": 10000,
-      "gapToFloor": 6376,
+      "gapToFloor": 5947,
       "densityBarMet": false,
       "realSurfaceCeilingNote": "Catalog = named non-mega tests + exception codes + shell keys from code. Still below 5000; remaining EXC gaps need real trigger paths. No param grids.",
       "adr": "0598"
     },
     "web": {
-      "designedDistinctApprox": 6764,
+      "designedDistinctApprox": 7277,
       "coveredDistinctApprox": 63,
       "floor": 10000,
       "gapToFloor": 9937,
@@ -1966,7 +1966,7 @@
       "realSurfaceCeilingNote": "Catalog = named non-mega tests + exception codes + shell keys from code. Still below 5000; remaining EXC gaps need real trigger paths. No param grids."
     },
     "android": {
-      "designedDistinctApprox": 6764,
+      "designedDistinctApprox": 7277,
       "coveredDistinctApprox": 0,
       "floor": 10000,
       "gapToFloor": 10000,
