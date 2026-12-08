@@ -11,6 +11,8 @@ import 'package:studio_sdk/studio_sdk.dart';
 import 'package:studio_editor_ui/studio_desktop_shell_app.dart';
 import 'package:studio_editor_ui/studio_editor_ui.dart';
 import 'package:studio_editor_ui/collab_session_bind.dart';
+import 'package:studio_editor_ui/collab_peer_sync_bridge.dart';
+import 'package:studio_peer_io/collab_peer_sync_bridge.dart' as peer_sync;
 import 'package:studio_editor_ui/creation_drafts.dart';
 import 'package:studio_collab_edit/studio_collab_edit.dart';
 import 'package:studio_peer_ui/studio_peer_ui.dart';
@@ -44,6 +46,7 @@ void main(List<String> args) {
   final workspacePort = WorkspaceProjectCommandPort(workspace);
   final ledgerStore = CollabLedgerFileStore(Directory('$root/collab_sidecars'));
   final collabNamespace = workspace.peerStorageScope;
+  final peerSyncBridge = CollabPeerSyncBridge();
 
   Future<CollabSessionBinding> bindCollabSession(CreationDraft draft) async {
     // draft.id ↔ SQLite projectId. Opening a draft switches the workspace
@@ -60,6 +63,7 @@ void main(List<String> args) {
     if (existing != null) {
       ledger.restore(existing);
     }
+    peerSyncBridge.bindLedger(ledger);
     return CollabSessionBinding(
       port: port,
       ledger: ledger,
@@ -77,10 +81,21 @@ void main(List<String> args) {
               createSession: workspace.createMetadataComputeSession,
               listRecovery: workspace.recoverableMetadataSessions,
               recoverSession: workspace.recoverMetadataSession,
+              collabLedger: () => peerSyncBridge.ledger,
+              onCollabSyncReady: (peer_sync.CollabPeerSyncHooks hooks) {
+                peerSyncBridge.setHooks(
+                  CollabPeerSyncHooks(
+                    submit: hooks.submit,
+                    catchUp: hooks.catchUp,
+                    fetchById: hooks.fetchById,
+                  ),
+                );
+              },
+              onCollabSyncCleared: peerSyncBridge.clearHooks,
             ),
             projectPort: workspacePort,
             bindCollabSession: bindCollabSession,
-            collabPersisted: true,
+            peerSyncBridge: peerSyncBridge,
             loadPlaySession: (sessionId) {
               final store = PlaySessionFileStore(Directory('$root/play_sessions'));
               return store.read(sessionId);

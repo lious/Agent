@@ -9,6 +9,8 @@ import 'studio_peer_io.dart';
 
 /// One-shot TLS dial that only reads the peer certificate.
 /// Temporary acceptance is not installed into any business client.
+/// May present a client certificate (PeerTlsServer requests one) but must not
+/// send passcode, invite, or task bytes before the user confirms the fingerprint.
 final class PeerGuideConnector {
   /// Connects, reads peer certificate, then disconnects.
   /// No HTTP application data is sent before user confirmation.
@@ -16,15 +18,19 @@ final class PeerGuideConnector {
     required String host,
     required int port,
     Duration timeout = const Duration(seconds: 5),
+    /// Optional client identity. Safe to present during guide TLS; application
+    /// data is still forbidden until [GuideConnectSession.confirmFingerprint].
+    SecurityContext? clientContext,
   }) async {
     final session = GuideConnectSession(hostAddress: host, hostPort: port);
     SecureSocket? socket;
     try {
+      final context = clientContext ?? SecurityContext(withTrustedRoots: false);
       // Intentionally unpinned: temporary accept lives only in [session].
       socket = await SecureSocket.connect(
         host,
         port,
-        context: SecurityContext(withTrustedRoots: false),
+        context: context,
         onBadCertificate: (cert) {
           session.acceptObservedCertificate(
             certificatePem: _pemFromDer(cert.der),
@@ -45,6 +51,7 @@ final class PeerGuideConnector {
         session.discarded = true;
         throw const StudioException('GUIDE_CONNECT_NO_CERT');
       }
+      // Disconnect immediately — never issue HTTP / passcode / invite here.
       return session;
     } on SocketException {
       session.discarded = true;

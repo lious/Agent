@@ -29,6 +29,7 @@ import 'package:studio_editor_ui/settings_capability_center.dart';
 import 'package:studio_editor_ui/shell_panel_host.dart';
 import 'package:studio_editor_ui/play_presentation_host.dart';
 import 'package:studio_editor_ui/collab_session_bind.dart';
+import 'package:studio_editor_ui/collab_peer_sync_bridge.dart';
 import 'package:studio_editor_ui/ai_project_writeback.dart';
 import 'package:studio_editor_ui/model_pack_transfer.dart';
 import 'package:studio_editor_ui/studio_platform_ux.dart';
@@ -80,6 +81,7 @@ class StudioDesktopShellApp extends StatefulWidget {
     this.projectPort,
     this.bindCollabSession,
     this.collabPersisted = false,
+    this.peerSyncBridge,
   });
 
   final StudioPlatformUxKind? kindOverride;
@@ -124,6 +126,7 @@ class StudioDesktopShellApp extends StatefulWidget {
   /// the open draft (WorkspaceProjectCommandPort / BrowserProjectCommandPort).
   final CollabSessionBinder? bindCollabSession;
   final bool collabPersisted;
+  final CollabPeerSyncBridge? peerSyncBridge;
 
   @override
   State<StudioDesktopShellApp> createState() => StudioDesktopShellAppState();
@@ -211,10 +214,27 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
     route = widget.initialRoute;
     drafts.addListener(_onChange);
     session.addListener(_onChange);
+    widget.peerSyncBridge?.addListener(_onPeerSyncBridge);
     if (widget.storage != null) {
       _loading = true;
       unawaited(_load());
     }
+  }
+
+  void _onPeerSyncBridge() {
+    final bridge = widget.peerSyncBridge;
+    if (bridge == null) return;
+    final hooks = bridge.hooks;
+    if (hooks.isLive) {
+      controllers.collab.attachPeerSync(
+        submit: hooks.submit,
+        catchUp: hooks.catchUp,
+        fetchById: hooks.fetchById,
+      );
+    } else {
+      controllers.collab.attachPeerSync();
+    }
+    if (mounted) setState(() {});
   }
 
   void _onChange() {
@@ -230,6 +250,7 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
     if (_ownedDrafts) drafts.dispose();
     if (_ownedSession) session.dispose();
     playHost?.dispose();
+    widget.peerSyncBridge?.removeListener(_onPeerSyncBridge);
     controllers.dispose();
     _focus.dispose();
     super.dispose();
@@ -289,8 +310,21 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
     );
     if (binding.ledger != null) {
       controllers.collab.attachLedger(binding.ledger!);
+      widget.peerSyncBridge?.bindLedger(binding.ledger);
+    } else {
+      widget.peerSyncBridge?.bindLedger(null);
     }
-    controllers.collab.attachPeerSync();
+    final hooks = widget.peerSyncBridge?.hooks;
+    if (hooks != null && hooks.isLive) {
+      controllers.collab.attachPeerSync(
+        submit: hooks.submit,
+        catchUp: hooks.catchUp,
+        fetchById: hooks.fetchById,
+      );
+    } else {
+      // Honest: ledger only until pairing attaches the peer bridge.
+      controllers.collab.attachPeerSync();
+    }
   }
 
   void useTemplate(PrefabAsset asset) {

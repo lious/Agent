@@ -236,6 +236,22 @@ void main() {
     );
   });
 
+  testWidgets('shell starts without claiming collab ledger persisted', (tester) async {
+    await tester.pumpWidget(
+      StudioDesktopShellApp(
+        kindOverride: StudioPlatformUxKind.linuxDesktop,
+        drafts: CreationDraftsController(seed: const []),
+        initialWidth: 1280,
+        collabPersisted: false,
+      ),
+    );
+    await tester.pumpAndSettle();
+    final state = tester.state<StudioDesktopShellAppState>(
+      find.byType(StudioDesktopShellApp),
+    );
+    expect(state.controllers.collabPersisted, isFalse);
+  });
+
   testWidgets('bindCollabSession wires non-memory port and persisted ledger',
       (tester) async {
     final seed = ProjectDocument.empty(

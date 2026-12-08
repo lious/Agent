@@ -233,6 +233,7 @@ final class PeerTlsServer {
       if (syncHandler != null &&
           (op == 'sync.catchUp' ||
               op == 'proposal.get' ||
+              op == 'proposal.push' ||
               op == 'passcode.lookup' ||
               op == 'play.deliver')) {
         final syncValue = await syncHandler(fingerprint, body);

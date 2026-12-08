@@ -5,13 +5,20 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_peer_io/studio_peer_io.dart';
+import 'package:studio_peer_io/peer_guide_connect.dart';
+import 'package:studio_peer_io/collab_peer_sync_ops.dart';
+import 'package:studio_peer_io/collab_peer_sync_bridge.dart';
+import 'package:studio_peer_io/peer_invite.dart';
+import 'package:studio_collab_edit/studio_collab_edit.dart';
 import 'package:studio_peer_io/compute_session.dart';
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/studio_document.dart' show rawBytesHash;
 import 'package:uuid/uuid.dart';
 
 import 'native_identity.dart';
+import 'peer_invite_fields.dart';
 export 'native_identity.dart';
+export 'peer_invite_fields.dart';
 
 /// Explicit human pairing UI. No listener, key generation or metadata transfer
 /// occurs on startup. Public offer/invitation never contains private PEM.
@@ -23,6 +30,9 @@ class PeerPanel extends StatefulWidget {
     required this.createSession,
     required this.listRecovery,
     required this.recoverSession,
+    this.collabLedger,
+    this.onCollabSyncReady,
+    this.onCollabSyncCleared,
   });
   final String storageScope, lockPath;
   final ComputeSessionCoordinator Function(String id) createSession;
@@ -34,6 +44,10 @@ class PeerPanel extends StatefulWidget {
     String ownerFingerprint,
   )
   recoverSession;
+  /// Current open-draft collab ledger (from shell bridge). Null until a draft opens.
+  final CollabLedger? Function()? collabLedger;
+  final void Function(CollabPeerSyncHooks hooks)? onCollabSyncReady;
+  final VoidCallback? onCollabSyncCleared;
   @override
   State<PeerPanel> createState() => _PeerPanelState();
 }
@@ -55,6 +69,15 @@ class _PeerPanelState extends State<PeerPanel> {
   bool _consent = false, _lan = false, _busy = false;
   String _status =
       'No peer endpoint enabled. Linux identity provisioning only; no relay/cloud fallback.';
+  final _passcodeIndex = PeerPasscodeIndex();
+  String _issuedPasscode = '';
+  String _joinPasscode = '';
+  String _qrPreview = '';
+  bool _qrFits = false;
+  bool _hostAddressKnown = false;
+  String _guideFingerprint = '';
+  PeerTlsClient? _syncClient;
+  CollabPeerSyncOps? _syncOps;
   Future<void> _run(Future<void> Function() action) async {
     setState(() => _busy = true);
     try {
@@ -141,12 +164,35 @@ class _PeerPanelState extends State<PeerPanel> {
               }
             : const {},
       );
+      final peerFp = fingerprint;
       final port = await session.listen(
         _identity!.context(
           trustedCertificates: [peer['certificatePem'] as String],
         ),
         address,
         allowLan: _lan,
+        authorizeSubscribe: (fp, body) async {
+          final ops = _syncOps;
+          if (ops == null) {
+            // Ledger may bind later; authorize paired fingerprint only.
+            return fp == peerFp && widget.collabLedger?.call() != null;
+          }
+          return ops.authorizeSubscribe(fp, body);
+        },
+        handleSyncOperation: (fp, body) async {
+          final ledger = widget.collabLedger?.call();
+          if (ledger == null) return null;
+          final ops = _syncOps ??
+              CollabPeerSyncOps(
+                ledger: ledger,
+                passcodes: _passcodeIndex,
+                authorizedFingerprints: {peerFp},
+              );
+          _syncOps = ops;
+          ops.ledger = ledger;
+          ops.authorizedFingerprints = {peerFp};
+          return ops.handle(fp, body);
+        },
       );
       if (!mounted) {
         await session.close();
@@ -158,14 +204,42 @@ class _PeerPanelState extends State<PeerPanel> {
         port: port,
         path: '/studio/peer/v1',
       ).toString();
-      setState(() {
-        _public.text = jsonEncode(
-          session.invitation(
-            endpoint: endpoint,
-            certificatePem: _identity!.certificatePem,
-            nodes: nodes,
-          ),
+      final inviteJson = session.invitation(
+        endpoint: endpoint,
+        certificatePem: _identity!.certificatePem,
+        nodes: nodes,
+      );
+      final publicInvite = PublicPeerInvite(
+        schemaVersion: '1.0.0',
+        certificatePem: _identity!.certificatePem,
+        endpoint: endpoint,
+        fingerprint: _identity!.fingerprint,
+        sessionId: session.id,
+        planHash: inviteJson['planHash'] as String? ?? session.plan.hash,
+        nodeIds: nodes.toList(),
+        expiresAtMs: DateTime.now().millisecondsSinceEpoch + 600000,
+      );
+      final passcode = _passcodeIndex.issue(
+        invite: publicInvite,
+        nowMs: DateTime.now().millisecondsSinceEpoch,
+      );
+      final ledger = widget.collabLedger?.call();
+      CollabPeerSyncOps? ops;
+      if (ledger != null && _peerFingerprintOf(session) != null) {
+        ops = CollabPeerSyncOps(
+          ledger: ledger,
+          passcodes: _passcodeIndex,
+          authorizedFingerprints: {_peerFingerprintOf(session)!},
         );
+        _syncOps = ops;
+      }
+      _wireHostSync(session, ops);
+      setState(() {
+        _public.text = jsonEncode(inviteJson);
+        _issuedPasscode = passcode;
+        _qrPreview = jsonEncode(publicInvite.toJson());
+        _qrFits = publicInvite.fitsSingleQr();
+        _hostAddressKnown = true;
         _status =
             'Session ${session.id}: encrypted direct listener; grant expires in 10min. ${session.statuses}';
       });
@@ -184,6 +258,7 @@ class _PeerPanelState extends State<PeerPanel> {
     if (invite['granteeFingerprint'] != _identity!.fingerprint) {
       throw const StudioException('PEER_NOT_AUTHORIZED');
     }
+    _syncClient?.close();
     final client = PeerTlsClient(
       context: _identity!.context(
         trustedCertificates: [invite['certificatePem'] as String],
@@ -191,22 +266,18 @@ class _PeerPanelState extends State<PeerPanel> {
       endpoint: Uri.parse(invite['endpoint'] as String),
       serverFingerprint: _confirm.text.trim(),
     );
-    try {
-      final receipt = await runPeerDigest(
-        client,
-        invite,
-        _node.text.trim(),
-        operationId: 'ui-${const Uuid().v4()}',
-      );
-      if (mounted) {
-        setState(
-          () => _status =
-              'Candidate persisted: ${receipt['resultHash']}. No project edit or paid operation.',
-        );
-      }
-    } finally {
-      client.close();
-    }
+    final receipt = await runPeerDigest(
+      client,
+      invite,
+      _node.text.trim(),
+      operationId: 'ui-${const Uuid().v4()}',
+    );
+    _wireJoinerSync(client);
+    setState(() {
+      _hostAddressKnown = true;
+      _status =
+          'Candidate persisted: ${receipt['resultHash']}. Collab catch-up/push attached. No project edit or paid operation.';
+    });
   }
 
   Future<void> _prepareBlob() async {
@@ -277,6 +348,132 @@ class _PeerPanelState extends State<PeerPanel> {
     }
   }
 
+
+  String? _peerFingerprintOf(ComputeSessionCoordinator session) =>
+      session.peerFingerprint;
+
+  void _wireHostSync(
+    ComputeSessionCoordinator session,
+    CollabPeerSyncOps? ops,
+  ) {
+    final ready = widget.onCollabSyncReady;
+    if (ready == null) return;
+    ready(
+      CollabPeerSyncHooks(
+        submit: (proposal) async {
+          final book = widget.collabLedger?.call();
+          final server = session.peerServer;
+          if (book == null || server == null) return;
+          book.upsertProposal(
+            proposal: proposal,
+            lifecycle: ProposalLifecycle.pending,
+          );
+          final event = book.noteProposalAvailable(proposal.proposalId);
+          await book.flushIfNeeded(force: true);
+          await server.syncHub.publish(
+            {
+              'type': 'sync.event',
+              'seq': event.seq,
+              'kind': 'proposalAvailable',
+              'refs': {'proposalId': proposal.proposalId},
+            },
+            allow: (sub) => session.peerFingerprint == sub.fingerprint,
+          );
+        },
+        catchUp: (since) async {
+          final book = widget.collabLedger?.call();
+          if (book == null) return const <Map<String, Object?>>[];
+          final page = book.syncLog.catchUp(
+            sinceSeq: since,
+            visibleToRequester: (_) => true,
+          );
+          return [for (final e in page.events) Map<String, Object?>.from(e)];
+        },
+        fetchById: (id) async {
+          final book = widget.collabLedger?.call();
+          final body = book?.proposalBodyById(id);
+          if (body == null) return null;
+          try {
+            return EditProposal.fromJson(Map<String, dynamic>.from(body));
+          } catch (_) {
+            return null;
+          }
+        },
+      ),
+    );
+  }
+
+  void _wireJoinerSync(PeerTlsClient client) {
+    _syncClient = client;
+    final ready = widget.onCollabSyncReady;
+    if (ready == null) return;
+    ready(
+      CollabPeerSyncHooks(
+        submit: (proposal) async {
+          await client.send({
+            'operation': 'proposal.push',
+            'proposal': proposal.toJson(),
+          });
+        },
+        catchUp: (since) async {
+          final page = await client.send({
+            'operation': 'sync.catchUp',
+            'sinceSeq': since,
+          });
+          final events = page['events'];
+          if (events is! List) return const <Map<String, Object?>>[];
+          return [
+            for (final e in events) Map<String, Object?>.from(e as Map),
+          ];
+        },
+        fetchById: (id) async {
+          final value = await client.send({
+            'operation': 'proposal.get',
+            'proposalId': id,
+          });
+          final proposal = value['proposal'];
+          if (proposal is! Map) return null;
+          try {
+            return EditProposal.fromJson(Map<String, dynamic>.from(proposal));
+          } catch (_) {
+            return null;
+          }
+        },
+      ),
+    );
+  }
+
+  Future<void> _guideConnect() async {
+    if (_identity == null) {
+      throw const StudioException('IDENTITY_REQUIRED');
+    }
+    final host = _address.text.trim();
+    // Port may be typed into paste field as "host:port" or use peer-bind + separate.
+    // Prefer address field host and parse port from public invite endpoint if pasted.
+    var port = 0;
+    final endpointRaw = _paste.text.trim();
+    if (endpointRaw.startsWith('{')) {
+      final map = jsonDecode(endpointRaw) as Map<String, dynamic>;
+      final uri = Uri.parse(map['endpoint'] as String);
+      port = uri.port;
+    } else if (endpointRaw.contains(':')) {
+      port = int.parse(endpointRaw.split(':').last);
+    } else {
+      throw const StudioException('PEER_ENDPOINT_INVALID');
+    }
+    final session = await PeerGuideConnector.observe(
+      host: host,
+      port: port,
+      clientContext: _identity!.context(),
+    );
+    setState(() {
+      _guideFingerprint = session.observedFingerprint ?? '';
+      _hostAddressKnown = true;
+      _status =
+          'Guide-connect observed fingerprint $_guideFingerprint. Confirm full SHA256 before any passcode/invite/task.';
+    });
+  }
+
   @override
   void dispose() {
     unawaited(
@@ -318,6 +515,23 @@ class _PeerPanelState extends State<PeerPanel> {
           'Local certificate SHA256: ${_identity!.fingerprint}',
           key: const Key('peer-fingerprint'),
         ),
+      if (_identity != null)
+        PeerInviteLogicFields(
+          key: const Key('peer-invite-logic-fields'),
+          fingerprint: _guideFingerprint.isNotEmpty
+              ? _guideFingerprint
+              : _identity!.fingerprint,
+          passcode: _issuedPasscode.isNotEmpty ? _issuedPasscode : _joinPasscode,
+          qrFitsSingle: _qrFits,
+          hostAddressKnown: _hostAddressKnown || _address.text.trim().isNotEmpty,
+          qrPayloadPreview: _qrPreview,
+          onPasscodeChanged: (v) => setState(() => _joinPasscode = v),
+        ),
+      OutlinedButton(
+        key: const Key('peer-guide-connect'),
+        onPressed: _busy ? null : () => unawaited(_run(_guideConnect)),
+        child: const Text('引导连接（只读证书，确认前不发业务数据）'),
+      ),
       TextField(
         key: const Key('peer-public'),
         controller: _public,
@@ -519,6 +733,10 @@ class _PeerPanelState extends State<PeerPanel> {
                 _run(() async {
                   final previous = _session;
                   _session = null;
+                  _syncOps = null;
+                  _syncClient?.close();
+                  _syncClient = null;
+                  widget.onCollabSyncCleared?.call();
                   await previous?.close();
                   if (mounted) {
                     setState(

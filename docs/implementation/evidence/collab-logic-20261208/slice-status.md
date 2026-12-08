@@ -36,3 +36,18 @@
 4. **Web play sidecar** — `WebPlaySessionStore` wired to shell `loadPlaySession`/`savePlaySession`. Verified with injectable round-trip test (same adapter contract as localStorage).
 
 Not claimed: physical dual-device, real Bonjour discovery, full-platform RTC, Chrome IndexedDB E2E of shell bootstrap this turn.
+
+
+## Follow-up after cd484b54 (2026-12-08 ~17:20 +0800 Asia/Shanghai)
+
+1. **Invite logic fields on PeerPanel** — `PeerInviteLogicFields` mounted in default desktop `PeerPanel` (fingerprint / QR capacity / passcode + guide-connect button). Passcode issued on host listen. Visual polish still art's job.
+
+2. **Subscribe push / catch-up / proposal.get** — `ComputeSessionCoordinator.listen` accepts `authorizeSubscribe` + `handleSyncOperation`. `CollabPeerSyncOps` serves catchUp/get/push/passcode.lookup from ledger. PeerPanel wires host publish + joiner `PeerTlsClient` into `CollabPeerSyncBridge` → shell `attachPeerSync`. Unpaired remains honest「需配对后的 peer 桥」.
+
+3. **Guide-connect vs real PeerTlsServer** — Measured: observe works without client cert on this Dart/OpenSSL stack and reads server fingerprint; also works presenting client cert. No HTTP/app data before confirm. `clientContext` optional param added. Tests: `guide_connect_live_server_test.dart`.
+
+4. **collabPersisted** — demo no longer passes `collabPersisted: true` at startup; only after binder attaches sidecar ledger.
+
+5. **Draft vs SQLite content** — **Not the same document.** Workbench restores `draft.project` clips/tracks snapshot; collab binds SQLite `ProjectDocument` keyed by `draft.id` (title/metadata). Collab edits do not rewrite timeline clips/tracks. Aligning those would touch editor undo/document materialize paths — left dual by design this turn; UI must not claim timeline==collab project.
+
+Not claimed: physical dual-device, real Bonjour, Web PeerInviteLogicFields on WebPeerPanel, full-platform RTC.
