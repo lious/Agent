@@ -1376,7 +1376,7 @@
       "id": "GAP-density-timeline-agent",
       "name": "时间线/Agent 对话创作用例密度（≥50/人天）",
       "severity": "met_adr_0585_all_buckets",
-      "evidence": "all feature buckets ≥ target; residual shell_gap_slip_slide_buttons + XD formal remain product launch gaps"
+      "evidence": "all feature buckets ≥ target; residual shell_slip_slide_closed_ADR0588 + XD formal remain product launch gaps"
     }
   ],
   "operationChains": [
@@ -1741,7 +1741,7 @@
       "linux": "covered_document_algebra_dense",
       "web": "n/a",
       "android": "n/a",
-      "evidence": "studio_document/test/commercial_ripple_family_dense_test.dart 101; shell_gap_slip_slide_buttons"
+      "evidence": "studio_document/test/commercial_ripple_family_dense_test.dart 101; shell_slip_slide_closed_ADR0588"
     },
     {
       "id": "CHAIN-agent-conversation-dense2",
@@ -1797,7 +1797,7 @@
       "linux": "covered_document_algebra_dense2",
       "web": "n/a",
       "android": "n/a",
-      "evidence": "commercial_ripple_family_dense2_test; shell_gap_slip_slide_buttons"
+      "evidence": "commercial_ripple_family_dense2_test; shell_slip_slide_closed_ADR0588"
     },
     {
       "id": "CHAIN-shortcuts-dense2",

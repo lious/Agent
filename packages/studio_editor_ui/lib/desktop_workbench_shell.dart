@@ -763,6 +763,16 @@ class _Preview extends StatelessWidget {
                               ),
                               child: Text('出点 ${session.outPointUs ?? '—'}'),
                             ),
+                            OutlinedButton(
+                              key: const Key('slip'),
+                              onPressed: () => session.slipSelected(),
+                              child: const Text('Slip'),
+                            ),
+                            OutlinedButton(
+                              key: const Key('slide'),
+                              onPressed: () => session.slideSelected(),
+                              child: const Text('Slide'),
+                            ),
                           ],
                         ),
                       ),

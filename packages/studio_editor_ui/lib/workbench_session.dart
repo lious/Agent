@@ -1145,6 +1145,92 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Slip: keep timeline start/duration fixed; shift source window.
+  /// Matches document [SlipClip] / NLE [SlipClipOp] semantics (session µs).
+  void slipSelected({int sourceDeltaUs = 100000}) {
+    if (sourceDeltaUs == 0) return;
+    final targets = selected
+        .where(
+          (c) =>
+              !isTrackLocked(c.trackId) &&
+              c.sourceInUs + sourceDeltaUs >= 0,
+        )
+        .map((c) => c.id)
+        .toSet();
+    if (targets.isEmpty) {
+      editMessage = '滑移拒绝：无可用选中片段或源入点越界';
+      notifyListeners();
+      return;
+    }
+    _pushUndo();
+    _clips = [
+      for (final c in _clips)
+        targets.contains(c.id)
+            ? c.copyWith(sourceInUs: c.sourceInUs + sourceDeltaUs)
+            : c,
+    ];
+    editMessage = '滑移 Slip：源窗口偏移 ${sourceDeltaUs}µs（时间线位置不变）';
+    notifyListeners();
+  }
+
+  /// Slide mid clip between adjacent neighbors on the same track.
+  /// Positive [timelineDeltaUs] moves mid later (extend left out / shorten right in).
+  /// Matches document [SlideClip] / NLE [SlideClipOp] adjacency rules.
+  void slideSelected({int timelineDeltaUs = 100000}) {
+    if (timelineDeltaUs == 0) return;
+    final unlocked = selected.where((c) => !isTrackLocked(c.trackId)).toList();
+    if (unlocked.length != 1) {
+      editMessage = '滑动拒绝：请单选一个未锁定片段';
+      notifyListeners();
+      return;
+    }
+    final mid = unlocked.single;
+    final row = _clips.where((c) => c.trackId == mid.trackId).toList()
+      ..sort((a, b) => a.startUs.compareTo(b.startUs));
+    final i = row.indexWhere((c) => c.id == mid.id);
+    if (i <= 0 || i + 1 >= row.length) {
+      editMessage = '滑动拒绝：需要左右相邻片段';
+      notifyListeners();
+      return;
+    }
+    final left = row[i - 1];
+    final right = row[i + 1];
+    // Require abutment (no gap/overlap) like document SlideClip.
+    if (left.endUs != mid.startUs || mid.endUs != right.startUs) {
+      editMessage = '滑动拒绝：左右片段必须与选中片段紧邻';
+      notifyListeners();
+      return;
+    }
+    if (timelineDeltaUs > 0) {
+      if (right.durationUs <= timelineDeltaUs) {
+        editMessage = '滑动拒绝：右侧片段不足以让出时间';
+        notifyListeners();
+        return;
+      }
+    } else {
+      if (left.durationUs <= -timelineDeltaUs) {
+        editMessage = '滑动拒绝：左侧片段不足以让出时间';
+        notifyListeners();
+        return;
+      }
+    }
+    _pushUndo();
+    final d = timelineDeltaUs;
+    _clips = [
+      for (final c in _clips)
+        if (c.id == left.id)
+          c.copyWith(durationUs: c.durationUs + d)
+        else if (c.id == mid.id)
+          c.copyWith(startUs: c.startUs + d)
+        else if (c.id == right.id)
+          c.copyWith(startUs: c.startUs + d, durationUs: c.durationUs - d)
+        else
+          c,
+    ];
+    editMessage = '滑动 Slide：中段时间线偏移 ${timelineDeltaUs}µs（源窗口不变）';
+    notifyListeners();
+  }
+
   /// Positive left delta advances source in; positive right delta extends out.
   void trimSelected({int leftDeltaUs = 0, int rightDeltaUs = 0}) {
     final targets = selected

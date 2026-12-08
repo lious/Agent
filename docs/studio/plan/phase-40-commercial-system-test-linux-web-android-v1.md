@@ -1,22 +1,28 @@
-# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.21
+# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.22
 
 日期：2026-12-07（Asia/Shanghai）  
 基线 tip（第一轮报告）：`a7e5e476596e622176bb9bccedc6750db2838ce4`（ADR 0564）  
 计划原文：`7e058a8c`（ADR 0562）；CST-W1：`724b66cf`（ADR 0563）  
 English theme: *Full commercial-launch coverage — every feature & operation chain on Linux/Web/Android; no sampling theater*
 
+## 0s. v1.22 修订（ADR 0588 · 关闭 shell_gap_slip_slide_buttons）
+
+- 商业桌面壳已提供 `Key(slip)` / `Key(slide)`，session 实现对齐文档滑移/滑动语义；commercial UI 点击 + undo/redo 已测。
+- **不再保留** `shell_gap_slip_slide_buttons` 诚实缺口。
+- 上线门禁（I-010/I-023/真机/商店/付费/Web encode/冷启动/XD formal）仍全部未满足；acceptancePolicy 全 false；plan_tap **106/8**。
+
 ## 0r. v1.21 修订（ADR 0587 / t419u · mega2 跨过 ≥5000）
 
 - 第二批 mega 参数化切片约 **+2790**（document/session/agent/shortcuts/XD unit）。
 - inventory current ≈ **5553** / 5000；**t419u 密度地板已满足（聚合）**。
 - TL-core / AGENT 桶仍有少量 residual；上线门禁仍全部未满足。
-- `shell_gap_slip_slide_buttons`、XD 正式验收、plan_tap **106/8**、acceptancePolicy 全 false 不变。
+- XD 正式验收、plan_tap **106/8**、acceptancePolicy 全 false 不变（slip/slide 壳缺口见 v1.22）。
 
 ## 0r. v1.21 修订（ADR 0587 / t419u · 密度地板 ≥5000 达成）
 
 - 第二批 mega2 参数化切片约 **+2934**；inventory current **5697 / 5000**；各功能桶均 ≥ 目标。
 - Linux commercial：**3454/3454 (+1 skipped)**；估算 full directed+commercial：**5713/5713 (+1 skipped)**。
-- **t419u 密度条已满足**；`shell_gap_slip_slide_buttons` 与 XD 正式验收仍诚实开放。
+- **t419u 密度条已满足**；`shell_gap_slip_slide_buttons` 已在 ADR 0588 关闭；XD 正式验收仍诚实开放。
 - `ui_interaction` **106** / `plan_tap` **8**；acceptancePolicy 全 false。
 - 上线门禁（I-010/I-023/真机/商店/付费/Web encode/冷启动/XD 正式等）仍全部未满足。
 
