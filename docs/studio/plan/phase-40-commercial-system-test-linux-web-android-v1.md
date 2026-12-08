@@ -1,9 +1,16 @@
-# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.31
+# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.32
 
 日期：2026-12-07（Asia/Shanghai）  
 基线 tip（第一轮报告）：`a7e5e476596e622176bb9bccedc6750db2838ce4`（ADR 0564）  
 计划原文：`7e058a8c`（ADR 0562）；CST-W1：`724b66cf`（ADR 0563）  
 English theme: *Full commercial-launch coverage — every feature & operation chain on Linux/Web/Android; no sampling theater*
+
+## 0ac. v1.32 修订（ADR 0598 · 补真实未覆盖互异路径 · Linux）
+
+- 优先补生产已设计但未覆盖的 EXC 拒绝码与未点过的壳 Key（非再记旧用例）。
+- 新增：document exception **41/41**、media_cache **8/8**、shell keys UI **6/6**（合计 **+55** 互异用例）。
+- Inventory：Linux coveredDistinct≈**2772** / gap≈**2228**；designed≈3092；EXC covered≈268/540（仍约 272 gap）。**densityBarMet=false**。
+- 正式验收仍未标；不以参数网格填缺口；不动 Web encode。
 
 ## 0ab. v1.31 修订（ADR 0596 · 扩展 Linux 互异覆盖 · t421u+t422u）
 

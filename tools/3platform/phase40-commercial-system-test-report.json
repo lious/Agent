@@ -1,8 +1,8 @@
 {
   "schema": "studio.phase40.commercialSystemTest.v2",
   "timezone": "Asia/Shanghai",
-  "recordedAt": "2026-12-08T10:40:22+08:00",
-  "priorTip": "744d7dd0cf9f0fc64d663436f98f3657a076ff98",
+  "recordedAt": "2026-12-08T10:44:27+08:00",
+  "priorTip": "b196f70d86c2b59f98d622c1b71666307e02a0ea",
   "matrix": "tools/3platform/phase40-commercial-coverage-matrix.json",
   "adrs": [
     "0562",
@@ -39,7 +39,8 @@
     "0593",
     "0595",
     "0596",
-    "0597"
+    "0597",
+    "0598"
   ],
   "uiInteraction": {
     "promotedFromPlanTap": 0,
@@ -69,20 +70,21 @@
       "reopen ≠ cold process",
       "workbench-rail-search EditingBay-only",
       "XD/I-058 formal (unit handoff only)",
-      "distinct ≥5000 PER PLATFORM; linux≈2518 gap≈2482; bar NOT MET (ADR0596)"
+      "distinct ≥5000 PER PLATFORM; linux≈2772 gap≈2228; bar NOT MET (ADR0598)"
     ],
     "cloudAutomatableUiNearCeiling": true,
     "marksProjectJsonRoundTrip": true,
     "densityCampaign": true,
     "densityBarMet": false,
     "distinctCoverageReset0595": true,
-    "distinctCoverageExpand0596": true
+    "distinctCoverageExpand0596": true,
+    "distinctCoverageExpand0598": true
   },
   "officialAcceptanceMarkedComplete": false,
   "gates": {
     "fullDirectedPlusCommercial": "5713/5713 (+1 skipped) — prior 2779 + 2934",
     "commercialOnly": "3454/3454 (+1 skipped) — ADR 0587",
-    "densityBar": "NOT MET — ADR 0596 Linux coveredDistinct≈2518 gap≈2482; designed≈3037; mega 5697 revoked",
+    "densityBar": "NOT MET — ADR 0598 Linux≈2772/5000 gap≈2228; designed≈3092",
     "documentRippleMega2": "577/577",
     "captionLinkedMega2": "320/320",
     "xdUnitMega2": "161/161 — covered_unit; NOT XD formal",
@@ -96,8 +98,9 @@
     "keySuites0592": "rail 6 + slip/slide 6 + cold-reopen 4 + i023 mute/solo 16 = 32 passed",
     "webLocalEncode0593": "IMPLEMENTED path — WebMediaRenderExecutor + studio_web wire; studio_web_media 14/14; web CST/ops 9/9; web UI 6/6; 60s formal OPEN; webUnavailableEncodeIsSuccess=false",
     "distinctCoverage0595": "inventory v2 + first distinct refuse/state slice 14/14 Linux; mega files retained regression-only; formal acceptances false",
-    "distinctCoverage0596": "Linux expand: editor distinct 117/117 + document edit ops 14/14; inventory credits non-mega named tests + exception codes + shell keys; formal false"
+    "distinctCoverage0596": "Linux expand: editor distinct 117/117 + document edit ops 14/14; inventory credits non-mega named tests + exception codes + shell keys; formal false",
+    "distinctCoverage0598": "+55 new distinct (41 EXC doc + 8 media_cache + 6 shell keys); EXC covered≈268/540; formal false"
   },
   "ciNote": "CI URLs filled after push",
-  "note": "ADR 0596 Linux distinct≈2518/5000 gap≈2482. Bar not met. Formal acceptances unmarked. Tip includes ADR 0597 Web AAC."
+  "note": "ADR 0598 fills uncovered EXC/UIKEY paths. Linux≈2772/5000. Bar not met."
 }

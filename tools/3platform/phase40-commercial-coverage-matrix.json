@@ -1947,31 +1947,31 @@
   "densityInventory": "tools/3platform/phase40-density-inventory.json",
   "densityFloor": {
     "targetCasesPerPlatform": 5000,
-    "counting": "distinct behaviors only (ADR 0595/0596); mega param grids do not count",
+    "counting": "distinct only (0595/0596/0598); mega grids excluded",
     "linux": {
-      "designedDistinctApprox": 3037,
-      "coveredDistinctApprox": 2518,
+      "designedDistinctApprox": 3092,
+      "coveredDistinctApprox": 2772,
       "floor": 5000,
-      "gapToFloor": 2482,
+      "gapToFloor": 2228,
       "densityBarMet": false,
-      "realSurfaceCeilingNote": "designedDistinctApprox includes existing named tests + exception codes + shell keys; still below 5000 — do not close gap with param grids",
-      "adr": "0596"
+      "realSurfaceCeilingNote": "Catalog = named non-mega tests + exception codes + shell keys from code. Still below 5000; remaining EXC gaps need real trigger paths. No param grids.",
+      "adr": "0598"
     },
     "web": {
-      "designedDistinctApprox": 3037,
+      "designedDistinctApprox": 3092,
       "coveredDistinctApprox": 63,
       "floor": 5000,
       "gapToFloor": 4937,
       "densityBarMet": false,
-      "realSurfaceCeilingNote": "designedDistinctApprox includes existing named tests + exception codes + shell keys; still below 5000 — do not close gap with param grids"
+      "realSurfaceCeilingNote": "Catalog = named non-mega tests + exception codes + shell keys from code. Still below 5000; remaining EXC gaps need real trigger paths. No param grids."
     },
     "android": {
-      "designedDistinctApprox": 3037,
+      "designedDistinctApprox": 3092,
       "coveredDistinctApprox": 0,
       "floor": 5000,
       "gapToFloor": 5000,
       "densityBarMet": false,
-      "realSurfaceCeilingNote": "designedDistinctApprox includes existing named tests + exception codes + shell keys; still below 5000 — do not close gap with param grids"
+      "realSurfaceCeilingNote": "Catalog = named non-mega tests + exception codes + shell keys from code. Still below 5000; remaining EXC gaps need real trigger paths. No param grids."
     },
     "revoked0587Approx": 5697,
     "inventory": "tools/3platform/phase40-distinct-coverage-inventory.json"
