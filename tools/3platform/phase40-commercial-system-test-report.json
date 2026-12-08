@@ -1,8 +1,8 @@
 {
   "schema": "studio.phase40.commercialSystemTest.v2",
   "timezone": "Asia/Shanghai",
-  "recordedAt": "2026-12-08T09:05:00+08:00",
-  "priorTip": "bbb7e31c7c9e48cc66cc36163919bf851f0644eb",
+  "recordedAt": "2026-12-08T09:20:00+08:00",
+  "priorTip": "1847304699d9ad9d88f0c8bb94bfdc704bc5e451",
   "matrix": "tools/3platform/phase40-commercial-coverage-matrix.json",
   "adrs": [
     "0562",
@@ -24,7 +24,8 @@
     "0578",
     "0579",
     "0580",
-    "0581"
+    "0581",
+    "0582"
   ],
   "uiInteraction": {
     "promotedFromPlanTap": 0,
@@ -54,20 +55,22 @@
       "reopen ≠ cold process",
       "workbench-rail-search EditingBay-only",
       "XD/I-058 formal (unit handoff only)",
-      "density bar timeline/agent (≥50 cases/person-day)"
+      "density bar timeline/agent (≥50 cases/person-day)",
+      "density gaps (inventory target 700, after≈207)"
     ],
     "cloudAutomatableUiNearCeiling": true,
-    "marksProjectJsonRoundTrip": true
+    "marksProjectJsonRoundTrip": true,
+    "densityCampaign": true
   },
   "officialAcceptanceMarkedComplete": false,
   "gates": {
-    "fullDirectedPlusCommercial": "383/383 (+1 skipped) — plan recipe workbench+professional+prefab+phase10–37+proxy_prerender+qa_erase+ai_workbench/writeback + test/commercial; NOT the narrow assembly-only 161; estimated as prior 372 + 11 new commercial cases from ADR 0581",
-    "commercialOnly": "65/65 (+1 skipped) — ADR 0581 commercial folder",
+    "fullDirectedPlusCommercial": "488/488 (+1 skipped) — estimated prior 383 + 105 density slice; NOT narrow 161",
+    "commercialOnly": "170/170 (+1 skipped) — ADR 0582 commercial folder",
     "webCommercialCombined": "14/14",
-    "crossDeviceHandoffUnit": "21/21 — covered_unit_cross_device_handoff; NOT XD formal",
-    "directedAssemblyPlusCommercialNarrow": "161 — documented only to avoid confusion; not the full-suite number",
-    "historicalDirectedBaseline": "311 (suite declarations now ≈307 on plan paths; measured combined prior 372; +11 commercial → ≈383)"
+    "crossDeviceHandoffUnit": "21/21 — covered_unit; NOT XD formal",
+    "densityInventory": "tools/3platform/phase40-density-inventory.json — target 700 / after≈207 / gap≈493",
+    "directedAssemblyPlusCommercialNarrow": "161 — not the full-suite number"
   },
-  "ciNote": "CI URLs for this tip filled after push; prior ADR 0580 docs tip triggered desktop/android runs — recheck after 0581 push. macOS cancelled-empty = runner starvation ≠ product fail; no unbounded rerun.",
-  "note": "ADR 0581: in/out marks product restore + timeline combo + platform shortcut overrides; plan-tap still 8; launch checklist unmet; density campaign next"
+  "ciNote": "CI URLs after 0581/0582 pushes; macOS cancel≠product fail; no unbounded rerun",
+  "note": "ADR 0582 density inventory + timeline stress/multitype/ops matrix + agent dense; plan-tap still 8; launch checklist unmet; large density gaps remain"
 }

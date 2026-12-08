@@ -1,7 +1,7 @@
 {
   "schema": "studio.phase40.commercialCoverageMatrix.v2",
   "ownerBar": "t404u full feature+operation paths; t403u Linux/Web/Android first; Actions iOS/Win/mac later docs-only",
-  "baselineTip": "bbb7e31c7c9e48cc66cc36163919bf851f0644eb",
+  "baselineTip": "1847304699d9ad9d88f0c8bb94bfdc704bc5e451",
   "shellSurfaces": [
     {
       "id": "SHELL-timeline",
@@ -1375,8 +1375,8 @@
     {
       "id": "GAP-density-timeline-agent",
       "name": "时间线/Agent 对话创作用例密度（≥50/人天）",
-      "severity": "campaign_open_adr_0582",
-      "evidence": "t417u/t418u density bar; inventory in phase40-density-inventory.json"
+      "severity": "campaign_in_progress_adr_0582",
+      "evidence": "phase40-density-inventory.json; first slice +105 commercial cases; large gaps remain"
     }
   ],
   "operationChains": [
@@ -1691,6 +1691,42 @@
       "web": "n/a",
       "android": "n/a",
       "evidence": "studio_model_runtime/test/cross_device_handoff_test.dart 21/21; NOT XD/I-058 formal"
+    },
+    {
+      "id": "CHAIN-timeline-stress-250",
+      "steps": [
+        "250 insert/split/trim/delete/extract/undo/redo/mark/scrub/snap/mute/rate",
+        "invariants",
+        "JSON round-trip every 25"
+      ],
+      "linux": "covered_commercial_session_stress",
+      "web": "gap",
+      "android": "gap",
+      "evidence": "commercial_timeline_stress_linux_test session_surface"
+    },
+    {
+      "id": "CHAIN-timeline-multitype",
+      "steps": [
+        "video/audio/image/prefab insert/overwrite/lock-refuse"
+      ],
+      "linux": "covered_commercial_multitype",
+      "web": "gap",
+      "android": "gap",
+      "evidence": "commercial_timeline_multitype_linux_test; captions via agent dense"
+    },
+    {
+      "id": "CHAIN-agent-conversation-dense",
+      "steps": [
+        "multi-turn apply",
+        "undo",
+        "redo",
+        "refuse",
+        "manual caption protect"
+      ],
+      "linux": "covered_commercial_agent_dense",
+      "web": "logic_shared",
+      "android": "gap",
+      "evidence": "commercial_agent_conversation_dense_test; not V-017/V-025 formal"
     }
   ],
   "acceptancePolicy": {
@@ -1748,5 +1784,6 @@
     "marksProjectJsonRoundTrip": true,
     "marksRoundTripNote": "ADR 0581 in/out in toProjectJson/restore; still ≠ cold OS relaunch",
     "planTapRemaining": 8
-  }
+  },
+  "densityInventory": "tools/3platform/phase40-density-inventory.json"
 }

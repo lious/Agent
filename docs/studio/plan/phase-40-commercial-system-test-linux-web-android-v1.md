@@ -1,9 +1,17 @@
-# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.15
+# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.16
 
 日期：2026-12-07（Asia/Shanghai）  
 基线 tip（第一轮报告）：`a7e5e476596e622176bb9bccedc6750db2838ce4`（ADR 0564）  
 计划原文：`7e058a8c`（ADR 0562）；CST-W1：`724b66cf`（ADR 0563）  
 English theme: *Full commercial-launch coverage — every feature & operation chain on Linux/Web/Android; no sampling theater*
+
+## 0m. v1.16 修订（ADR 0582 / t418u · 密度清单 + 时间线压力 / 多类型 / Agent 密测）
+
+- 新增 `tools/3platform/phase40-density-inventory.json`：按功能估人天 × ≥50 用例目标、现有数、缺口。
+- 首批落地：250 步时间线压力不变量；video/audio/image/prefab 多类型；核心 ops 参数化矩阵；Agent 写回多轮 apply/undo/redo/refuse（≥50）。
+- Ripple/roll/slip/slide **本批不灌水**，仍以既有专项 UI 套件为源；缺口记入清单。
+- Linux commercial：**170/170 (+1 skipped)**（相对 0581 +105）；估算 full directed+commercial：**488/488 (+1 skipped)**。
+- `ui_interaction` 仍 **106** / `plan_tap` **8**；**上线门禁清单仍全部未满足**。
 
 ## 0l. v1.15 修订（ADR 0581 / t416u · in/out 标记恢复 + 时间线组合 / 快捷键）
 

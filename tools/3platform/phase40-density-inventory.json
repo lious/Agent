@@ -1,0 +1,137 @@
+{
+  "schema": "studio.phase40.densityInventory.v1",
+  "timezone": "Asia/Shanghai",
+  "recordedAt": "2026-12-08T09:10:00+08:00",
+  "rule": "≥50 behavioral test cases per estimated person-day of feature complexity; honesty over inflation; placeholders forbidden",
+  "ownerBar": "t417u/t418u density + t416u marks/shortcuts",
+  "baselineTip": "1847304699d9ad9d88f0c8bb94bfdc704bc5e451",
+  "acceptancePolicy": {
+    "markI010Complete": false,
+    "markI023Complete": false,
+    "markRealDeviceComplete": false,
+    "markStorePaidComplete": false,
+    "markXdFormalComplete": false,
+    "webUnavailableEncodeIsSuccess": false
+  },
+  "features": [
+    {
+      "id": "TL-core-edits",
+      "name": "Timeline core: insert/overwrite/split/trim/delete/extract/duplicate/mute/gain/rate/select/scrub/marks/snap/undo/redo/locks",
+      "estimatedPersonDays": 3.0,
+      "targetCases": 150,
+      "currentCasesBefore0582": 25,
+      "currentCasesNote": "commercial combo + depth* + session UX tests; not 150",
+      "gap": 86,
+      "slice0582Added": "stress 250-op invariant + parameterized core ops matrix",
+      "evidencePaths": [
+        "packages/studio_editor_ui/test/commercial/commercial_ui_timeline_combo_linux_test.dart",
+        "packages/studio_editor_ui/test/commercial/commercial_timeline_stress_linux_test.dart",
+        "packages/studio_editor_ui/test/commercial/commercial_timeline_ops_matrix_linux_test.dart"
+      ],
+      "currentCasesAfter0582Approx": 64
+    },
+    {
+      "id": "TL-ripple-roll-slip-slide",
+      "name": "Ripple/roll/slip/slide + caption-linked + field-invert variants",
+      "estimatedPersonDays": 4.0,
+      "targetCases": 200,
+      "currentCasesBefore0582": 16,
+      "currentCasesNote": "mostly one UI test file per op family",
+      "gap": 184,
+      "slice0582Added": "inventory only this batch; specialized suites remain source of truth; not duplicated as fake UI",
+      "evidencePaths": [
+        "packages/studio_editor_ui/test/ripple_*.dart",
+        "packages/studio_editor_ui/test/caption_*ripple*.dart",
+        "packages/studio_editor_ui/test/caption_roll_cut_ui_test.dart",
+        "packages/studio_editor_ui/test/caption_slip_clip_ui_test.dart",
+        "packages/studio_editor_ui/test/caption_slide_clip_ui_test.dart"
+      ],
+      "currentCasesAfter0582Approx": 16
+    },
+    {
+      "id": "TL-media-types",
+      "name": "All admitted media bin types on timeline (video/audio/image/prefab) + caption/subtitle via writeback",
+      "estimatedPersonDays": 1.0,
+      "targetCases": 50,
+      "currentCasesBefore0582": 5,
+      "currentCasesNote": "timeline_audio_ui + sparse commercial seeds",
+      "gap": 32,
+      "slice0582Added": "multi-type insert/overwrite/lock refuse matrix",
+      "evidencePaths": [
+        "packages/studio_editor_ui/test/commercial/commercial_timeline_multitype_linux_test.dart"
+      ],
+      "currentCasesAfter0582Approx": 18
+    },
+    {
+      "id": "AGENT-writeback-conversation",
+      "name": "Agent / AI conversation creation: multi-turn apply/reject/undo/redo/failure/writeback",
+      "estimatedPersonDays": 3.0,
+      "targetCases": 150,
+      "currentCasesBefore0582": 20,
+      "currentCasesNote": "ai_project_writeback_test (~7) + ai_workbench_action_ui_test (~13); mostly shallow vs density bar",
+      "gap": 77,
+      "slice0582Added": "dense parameterized multi-turn writeback suite (≥50 new cases)",
+      "evidencePaths": [
+        "packages/studio_editor_ui/test/ai_project_writeback_test.dart",
+        "packages/studio_editor_ui/test/ai_workbench_action_ui_test.dart",
+        "packages/studio_editor_ui/test/commercial/commercial_agent_conversation_dense_test.dart"
+      ],
+      "currentCasesAfter0582Approx": 73
+    },
+    {
+      "id": "SHORTCUTS-platform",
+      "name": "Desktop shortcuts Cmd vs Ctrl + cheatsheet map",
+      "estimatedPersonDays": 1.0,
+      "targetCases": 50,
+      "currentCasesBefore0582": 15,
+      "currentCasesNote": "commercial_platform_shortcuts + studio_platform_ux + keymap_catalog",
+      "gap": 35,
+      "slice0582Added": "ADR 0581 landed override suite; further chords in later batch",
+      "evidencePaths": [
+        "packages/studio_editor_ui/test/commercial/commercial_platform_shortcuts_test.dart",
+        "packages/studio_interchange/test/keymap_catalog_test.dart"
+      ],
+      "currentCasesAfter0582Approx": 15
+    },
+    {
+      "id": "XD-cross-device",
+      "name": "Cross-device handoff journal/lease (unit; not XD formal)",
+      "estimatedPersonDays": 2.0,
+      "targetCases": 100,
+      "currentCasesBefore0582": 21,
+      "currentCasesNote": "cross_device_handoff_test 21/21 unit only",
+      "gap": 79,
+      "slice0582Added": "counted as covered_unit; no fake UI E2E; XD formal stays open",
+      "evidencePaths": [
+        "packages/studio_model_runtime/test/cross_device_handoff_test.dart"
+      ],
+      "currentCasesAfter0582Approx": 21
+    }
+  ],
+  "totals": {
+    "estimatedPersonDays": 14.0,
+    "targetCases": 700,
+    "currentCasesBefore0582Approx": 102,
+    "gapApprox": 493,
+    "slice0582Goal": "inventory + stress + multitype + ≥50 agent dense cases; ripple family deferred honest",
+    "currentCasesAfter0582Approx": 207
+  },
+  "honestyNotes": [
+    "Do not mark I-010/I-023/真机/store/paid/Web encode/XD formal complete",
+    "plan-tap×8 remain single-button",
+    "Stress test ops via session APIs when commercial shell lacks buttons — labeled session_surface",
+    "Ripple/roll/slip/slide not inflated without new behavioral cases this slice"
+  ],
+  "slice0582Measured": {
+    "commercialFolder": "170/170 (+1 skipped)",
+    "priorCommercial0581": "65/65 (+1 skipped)",
+    "deltaCases": 105,
+    "breakdown": {
+      "timeline_stress": 1,
+      "timeline_multitype": 13,
+      "timeline_ops_matrix": 38,
+      "agent_dense": 53
+    },
+    "estimatedFullDirectedPlusCommercial": "488/488 (+1 skipped) = prior 383 + 105"
+  }
+}
