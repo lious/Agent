@@ -1,6 +1,6 @@
 {
   "schema": "studio.phase40.commercialCoverageMatrix.v2",
-  "ownerBar": "t419u ≥5000 behavioral cases; t404u full feature+operation paths; Actions iOS/Win/mac later docs-only",
+  "ownerBar": "t419u density ≥5000; t404u full feature+operation paths; t403u Linux/Web/Android first; Actions iOS/Win/mac later docs-only",
   "baselineTip": "06804bd9e425412ecf85acc16c0f033bbb4c3cc3",
   "shellSurfaces": [
     {

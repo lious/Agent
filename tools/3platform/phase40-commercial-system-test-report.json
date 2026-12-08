@@ -1,7 +1,7 @@
 {
   "schema": "studio.phase40.commercialSystemTest.v2",
   "timezone": "Asia/Shanghai",
-  "recordedAt": "2026-12-08T10:45:00+08:00",
+  "recordedAt": "2026-12-08T09:45:00+08:00",
   "priorTip": "06804bd9e425412ecf85acc16c0f033bbb4c3cc3",
   "matrix": "tools/3platform/phase40-commercial-coverage-matrix.json",
   "adrs": [
@@ -59,24 +59,23 @@
       "reopen ≠ cold process",
       "workbench-rail-search EditingBay-only",
       "XD/I-058 formal (unit handoff only)",
-      "density bar timeline/agent (≥50 cases/person-day)",
-      "density gaps (inventory target 700, after≈207)"
+      "density floor ≥5000 (t419u); current≈2763 gap≈2237 — NOT MET"
     ],
     "cloudAutomatableUiNearCeiling": true,
     "marksProjectJsonRoundTrip": true,
     "densityCampaign": true,
-    "densityBarMet": true
+    "densityBarMet": false
   },
   "officialAcceptanceMarkedComplete": false,
   "gates": {
     "fullDirectedPlusCommercial": "2779/2779 (+1 skipped) — prior 776 + 2003 mega",
-    "commercialOnly": "1578/1578 (+1 skipped) — ADR 0586",
+    "commercialOnly": "1578/1578 (+1 skipped) — ADR 0586 measured CI=true",
     "densityBar": "NOT MET — t419u floor ≥5000; current ≈2763 / gap ≈2237 (ADR 0586)",
     "documentRippleMega": "482/482",
     "captionLinkedMega": "190/190",
     "xdUnitMega": "211/211 — covered_unit; NOT XD formal",
     "webCommercialCombined": "14/14"
   },
-  "ciNote": "CI URLs after 0585 push",
-  "note": "ADR 0586 raises density floor to ≥5000 (t419u). First mega-slice landed; density incomplete until ≥5000. Launch blockers unchanged."
+  "ciNote": "CI URLs filled after push",
+  "note": "ADR 0586 raises density floor to ≥5000 (t419u). First mega-slice +2003 landed; density incomplete until inventory ≥5000. Launch blockers unchanged. shell_gap_slip_slide_buttons; XD unit ≠ formal; plan_tap 106/8."
 }

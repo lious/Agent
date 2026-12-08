@@ -46,3 +46,17 @@
 ## Follow-up
 
 Continue mega slices (ADR 0587+) until measured inventory ≥ 5000.
+
+## Verified (measured)
+
+| Suite | Result |
+| --- | --- |
+| commercial folder (CI=true) | **1578/1578 (+1 skipped)** |
+| document ripple+caption mega | **672/672** |
+| XD unit mega | **211/211** (not formal) |
+| mega cases added | **+2003** |
+| inventory | **2763 / 5000** (gap **2237**) |
+| plan_tap | **106 / 8** unchanged |
+| acceptancePolicy | all false |
+
+Density **not done**. Continue ADR 0587+.

@@ -1,7 +1,7 @@
 {
   "schema": "studio.phase40.densityInventory.v1",
   "timezone": "Asia/Shanghai",
-  "recordedAt": "2026-12-08T10:30:00+08:00",
+  "recordedAt": "2026-12-08T09:45:00+08:00",
   "rule": "t419u floor ≥5000 measured behavioral cases supersedes prior ≥50/person-day≈700 bar; honesty over inflation; placeholders forbidden; no fake shell slip/slide; XD unit ≠ formal",
   "ownerBar": "t419u ≥5000 behavioral cases (overrides t417u/t418u 700 bar); t416u marks/shortcuts",
   "baselineTip": "06804bd9e425412ecf85acc16c0f033bbb4c3cc3",
@@ -213,6 +213,10 @@
     "commercialFolder": "1578/1578 (+1 skipped)",
     "priorCommercial0585": "458/458 (+1 skipped)",
     "deltaCommercial": 1120,
-    "estimatedFullDirectedPlusCommercial": "2779/2779 (+1 skipped) = prior 776 + 2003"
+    "estimatedFullDirectedPlusCommercial": "2779/2779 (+1 skipped) = prior 776 + 2003",
+    "commercialDelta": 1120,
+    "documentMegas": 672,
+    "xdUnitMega": 211,
+    "commercialFolderPending": "measured"
   }
 }
