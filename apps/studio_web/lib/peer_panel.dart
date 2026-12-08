@@ -8,6 +8,7 @@ import 'package:studio_document/strict_json.dart';
 import 'browser_store.dart';
 import 'browser_compute.dart';
 import 'rtc_peer.dart';
+import 'package:studio_peer_ui/peer_invite_fields.dart';
 
 class WebPeerPanel extends StatefulWidget {
   const WebPeerPanel({
@@ -32,6 +33,7 @@ class _WebPeerPanelState extends State<WebPeerPanel> {
       _output = TextEditingController(),
       _recovery = TextEditingController();
   bool _consent = false, _recoveryConsent = false, _busy = false;
+  String _joinPasscode = '';
   String _status = 'No identity loaded; no connection or task enabled.';
   Future<void> _run(Future<String> Function() action) async {
     if (_busy) return;
@@ -81,6 +83,25 @@ class _WebPeerPanelState extends State<WebPeerPanel> {
     children: [
       const Text(
         'Browser↔browser only; native bridge not installed. Manual signaling, host-only ICE, NO STUN/TURN/cloud fallback. Share address-bearing SDP only with the independently confirmed device. Foreground metadata-only free CPU tasks; not media/model execution or physical-device qualification.',
+      ),
+      const ListTile(
+        key: Key('web-peer-rtc-blocked'),
+        title: Text('直接 RTC 当前不可用；跨设备 Web 参与标为受阻'),
+        subtitle: Text('下方二维码/口令为逻辑字段展示与输入；不能当作已接通跨设备协作通道。'),
+      ),
+      PeerInviteLogicFields(
+        key: const Key('web-peer-invite-logic-fields'),
+        fingerprint: _identity?.fingerprint ??
+            '加载身份后显示本机指纹；远端完整指纹须人工核对',
+        passcode: _joinPasscode,
+        qrFitsSingle: false,
+        hostAddressKnown: false,
+        qrPayloadPreview: '',
+        fingerprintConfirmed: false,
+        lookupEnabled: false,
+        lookupBlockedReason:
+            'Web：口令取回/跨设备订阅未接通；字段可展示，查询保持禁用。',
+        onPasscodeChanged: (v) => setState(() => _joinPasscode = v),
       ),
       _button('rtc-identity', 'Load/create persistent browser DTLS identity', () async {
         _identity = await RtcIdentity.loadOrCreate(widget.identityDatabase);

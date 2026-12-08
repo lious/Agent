@@ -6,19 +6,22 @@ final class CollabPeerSyncHooks {
     this.submit,
     this.catchUp,
     this.fetchById,
+    this.pushSubscribed = false,
   });
 
   final Future<void> Function(EditProposal proposal)? submit;
   final Future<List<Map<String, Object?>>> Function(int sinceSeq)? catchUp;
   final Future<EditProposal?> Function(String proposalId)? fetchById;
+  final bool pushSubscribed;
 
-  bool get isLive => submit != null || catchUp != null;
+  bool get isLive => submit != null || catchUp != null || pushSubscribed;
 }
 
 /// Shared by desktop shell + PeerPanel. Not a Flutter ChangeNotifier.
 final class CollabPeerSyncBridge {
   CollabLedger? ledger;
   CollabPeerSyncHooks hooks = const CollabPeerSyncHooks();
+  void Function(EditProposal proposal)? onRemoteProposal;
   final List<void Function()> _listeners = [];
 
   void addListener(void Function() listener) => _listeners.add(listener);
@@ -42,5 +45,9 @@ final class CollabPeerSyncBridge {
   void clearHooks() {
     hooks = const CollabPeerSyncHooks();
     _notify();
+  }
+
+  void deliverRemote(EditProposal proposal) {
+    onRemoteProposal?.call(proposal);
   }
 }

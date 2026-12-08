@@ -166,15 +166,20 @@ final class EditorCollabEditController extends ChangeNotifier {
     Future<void> Function(EditProposal proposal)? submit,
     Future<List<Map<String, Object?>>> Function(int sinceSeq)? catchUp,
     Future<EditProposal?> Function(String proposalId)? fetchById,
+    bool pushSubscribed = false,
   }) {
     submitToPeer = submit;
     catchUpFromPeer = catchUp;
     fetchProposalById = fetchById;
-    syncPathLabel = (submit != null || catchUp != null)
-        ? '已接推送/补齐同步路径'
-        : (ledger != null
-            ? '已接本机账本；网络推送/补齐需配对后的 peer 桥'
-            : '仅本机列表，未接网络同步');
+    if (pushSubscribed) {
+      syncPathLabel = '已接订阅推送（优先）；断线后补齐';
+    } else if (submit != null || catchUp != null) {
+      syncPathLabel = '已接推送/补齐同步路径';
+    } else if (ledger != null) {
+      syncPathLabel = '已接本机账本；网络推送/补齐需配对后的 peer 桥';
+    } else {
+      syncPathLabel = '仅本机列表，未接网络同步';
+    }
     notifyListeners();
   }
 

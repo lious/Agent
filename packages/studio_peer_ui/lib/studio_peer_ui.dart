@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_peer_io/studio_peer_io.dart';
+import 'package:studio_peer_io/peer_sync_channel.dart';
 import 'package:studio_peer_io/peer_guide_connect.dart';
 import 'package:studio_peer_io/collab_peer_sync_ops.dart';
 import 'package:studio_peer_io/collab_peer_sync_bridge.dart';
@@ -33,6 +34,7 @@ class PeerPanel extends StatefulWidget {
     this.collabLedger,
     this.onCollabSyncReady,
     this.onCollabSyncCleared,
+    this.onCollabPushProposal,
   });
   final String storageScope, lockPath;
   final ComputeSessionCoordinator Function(String id) createSession;
@@ -48,6 +50,8 @@ class PeerPanel extends StatefulWidget {
   final CollabLedger? Function()? collabLedger;
   final void Function(CollabPeerSyncHooks hooks)? onCollabSyncReady;
   final VoidCallback? onCollabSyncCleared;
+  /// Foreground subscribe delivers fetched proposals here.
+  final void Function(EditProposal proposal)? onCollabPushProposal;
   @override
   State<PeerPanel> createState() => _PeerPanelState();
 }
@@ -76,8 +80,12 @@ class _PeerPanelState extends State<PeerPanel> {
   bool _qrFits = false;
   bool _hostAddressKnown = false;
   String _guideFingerprint = '';
+  String? _observedHostCertPem;
   PeerTlsClient? _syncClient;
   CollabPeerSyncOps? _syncOps;
+  PeerSyncStreamReader? _subscribeReader;
+  bool _pushPumpRunning = false;
+  bool _fingerprintConfirmedLocally = false;
   Future<void> _run(Future<void> Function() action) async {
     setState(() => _busy = true);
     try {
@@ -187,10 +195,13 @@ class _PeerPanelState extends State<PeerPanel> {
                 ledger: ledger,
                 passcodes: _passcodeIndex,
                 authorizedFingerprints: {peerFp},
+                syncHub: session.peerServer?.syncHub,
               );
           _syncOps = ops;
           ops.ledger = ledger;
           ops.authorizedFingerprints = {peerFp};
+          ops.syncHub = session.peerServer?.syncHub;
+          ops.passcodes = _passcodeIndex;
           return ops.handle(fp, body);
         },
       );
@@ -230,8 +241,12 @@ class _PeerPanelState extends State<PeerPanel> {
           ledger: ledger,
           passcodes: _passcodeIndex,
           authorizedFingerprints: {_peerFingerprintOf(session)!},
+          syncHub: session.peerServer?.syncHub,
         );
         _syncOps = ops;
+      }
+      if (ops != null) {
+        ops.syncHub = session.peerServer?.syncHub;
       }
       _wireHostSync(session, ops);
       setState(() {
@@ -258,7 +273,6 @@ class _PeerPanelState extends State<PeerPanel> {
     if (invite['granteeFingerprint'] != _identity!.fingerprint) {
       throw const StudioException('PEER_NOT_AUTHORIZED');
     }
-    _syncClient?.close();
     final client = PeerTlsClient(
       context: _identity!.context(
         trustedCertificates: [invite['certificatePem'] as String],
@@ -266,18 +280,22 @@ class _PeerPanelState extends State<PeerPanel> {
       endpoint: Uri.parse(invite['endpoint'] as String),
       serverFingerprint: _confirm.text.trim(),
     );
-    final receipt = await runPeerDigest(
-      client,
-      invite,
-      _node.text.trim(),
-      operationId: 'ui-${const Uuid().v4()}',
-    );
-    _wireJoinerSync(client);
-    setState(() {
-      _hostAddressKnown = true;
-      _status =
-          'Candidate persisted: ${receipt['resultHash']}. Collab catch-up/push attached. No project edit or paid operation.';
-    });
+    try {
+      final receipt = await runPeerDigest(
+        client,
+        invite,
+        _node.text.trim(),
+        operationId: 'ui-${const Uuid().v4()}',
+      );
+      if (mounted) {
+        setState(
+          () => _status =
+              'Candidate persisted: ${receipt['resultHash']}. No project edit or paid operation. Collab subscribe is a separate action.',
+        );
+      }
+    } finally {
+      client.close();
+    }
   }
 
   Future<void> _prepareBlob() async {
@@ -360,6 +378,7 @@ class _PeerPanelState extends State<PeerPanel> {
     if (ready == null) return;
     ready(
       CollabPeerSyncHooks(
+        pushSubscribed: false,
         submit: (proposal) async {
           final book = widget.collabLedger?.call();
           final server = session.peerServer;
@@ -403,12 +422,13 @@ class _PeerPanelState extends State<PeerPanel> {
     );
   }
 
-  void _wireJoinerSync(PeerTlsClient client) {
+  void _wireJoinerSync(PeerTlsClient client, {required bool pushSubscribed}) {
     _syncClient = client;
     final ready = widget.onCollabSyncReady;
     if (ready == null) return;
     ready(
       CollabPeerSyncHooks(
+        pushSubscribed: pushSubscribed,
         submit: (proposal) async {
           await client.send({
             'operation': 'proposal.push',
@@ -416,6 +436,7 @@ class _PeerPanelState extends State<PeerPanel> {
           });
         },
         catchUp: (since) async {
+          // Catch-up is for reconnect gap fill; foreground path prefers subscribe.
           final page = await client.send({
             'operation': 'sync.catchUp',
             'sinceSeq': since,
@@ -443,6 +464,172 @@ class _PeerPanelState extends State<PeerPanel> {
     );
   }
 
+  /// Pair + subscribe after fingerprint confirm and ledger bind.
+  /// Not tied to running an invited compute task.
+  Future<void> _startCollabSubscribe() async {
+    if (_identity == null) {
+      throw const StudioException('IDENTITY_REQUIRED');
+    }
+    if (widget.collabLedger?.call() == null) {
+      throw const StudioException('COLLAB_LEDGER_REQUIRED');
+    }
+    final invite = _parse();
+    if (invite['granteeFingerprint'] != _identity!.fingerprint) {
+      throw const StudioException('PEER_NOT_AUTHORIZED');
+    }
+    await _stopPushPump();
+    _syncClient?.close();
+    final client = PeerTlsClient(
+      context: _identity!.context(
+        trustedCertificates: [invite['certificatePem'] as String],
+      ),
+      endpoint: Uri.parse(invite['endpoint'] as String),
+      serverFingerprint: _confirm.text.trim(),
+    );
+    _wireJoinerSync(client, pushSubscribed: true);
+    final reader = await client.subscribe({
+      'operation': 'subscribe',
+      'grantId': invite['sessionId'] ?? 'collab',
+      'permissionEpoch': int.tryParse('${invite['epoch'] ?? 1}') ?? 1,
+    });
+    _subscribeReader = reader;
+    _pushPumpRunning = true;
+    setState(() {
+      _hostAddressKnown = true;
+      _fingerprintConfirmedLocally = true;
+      _status =
+          'Collab subscribe confirmed; waiting for push frames (refs only). Catch-up reserved for reconnect.';
+    });
+    unawaited(_pumpSubscribe(client, reader));
+  }
+
+  Future<void> _pumpSubscribe(
+    PeerTlsClient client,
+    PeerSyncStreamReader reader,
+  ) async {
+    try {
+      while (_pushPumpRunning && identical(_subscribeReader, reader)) {
+        final frame = await reader.readJsonLine(
+          timeout: const Duration(seconds: 35),
+        );
+        if (frame['type'] == 'sync.keepalive') continue;
+        if (frame['type'] != 'sync.event') continue;
+        final refs = frame['refs'];
+        if (refs is! Map) continue;
+        final id = refs['proposalId'];
+        if (id is! String) continue;
+        final value = await client.send({
+          'operation': 'proposal.get',
+          'proposalId': id,
+        });
+        final raw = value['proposal'];
+        if (raw is! Map) continue;
+        try {
+          final proposal =
+              EditProposal.fromJson(Map<String, dynamic>.from(raw));
+          widget.onCollabPushProposal?.call(proposal);
+        } catch (_) {
+          // Unsupported intent bodies are skipped; panel only submits renameTitle.
+        }
+      }
+    } catch (_) {
+      if (!_pushPumpRunning) return;
+      // Drop to catch-up path on disconnect; keep hooks for manual receive.
+      if (mounted) {
+        setState(
+          () => _status =
+              'Subscribe ended; use catch-up/receive to fill gaps after reconnect.',
+        );
+      }
+    } finally {
+      _pushPumpRunning = false;
+    }
+  }
+
+  Future<void> _stopPushPump() async {
+    _pushPumpRunning = false;
+    final reader = _subscribeReader;
+    _subscribeReader = null;
+    try {
+      await reader?.cancel();
+    } catch (_) {}
+  }
+
+  Future<void> _lookupPasscode() async {
+    if (_identity == null) {
+      throw const StudioException('IDENTITY_REQUIRED');
+    }
+    if (!_hostAddressKnown) {
+      throw const StudioException('PEER_PASSCODE_NEEDS_ADDRESS');
+    }
+    final expected = _guideFingerprint.isNotEmpty
+        ? _guideFingerprint
+        : _confirm.text.trim();
+    if (expected.isEmpty || _confirm.text.trim() != expected) {
+      throw const StudioException('PEER_PASSCODE_NEEDS_CERT_CONFIRM');
+    }
+    _fingerprintConfirmedLocally = true;
+    // Resolve host endpoint: prefer pasted invite, else address + guide port.
+    late final Uri endpoint;
+    late final String serverFp;
+    final pasted = _paste.text.trim();
+    if (pasted.startsWith('{')) {
+      final map = jsonDecode(pasted) as Map<String, dynamic>;
+      endpoint = Uri.parse(map['endpoint'] as String);
+      serverFp = publicCertificateFingerprint(map['certificatePem'] as String);
+      if (_confirm.text.trim() != serverFp) {
+        throw const StudioException('PAIRING_CONFIRMATION_MISMATCH');
+      }
+    } else {
+      var port = 0;
+      if (pasted.contains(':')) {
+        port = int.parse(pasted.split(':').last);
+      } else {
+        throw const StudioException('PEER_ENDPOINT_INVALID');
+      }
+      endpoint = Uri(
+        scheme: 'https',
+        host: _address.text.trim(),
+        port: port,
+        path: '/studio/peer/v1',
+      );
+      serverFp = expected;
+    }
+    final hostPem = pasted.startsWith('{')
+        ? (jsonDecode(pasted) as Map)['certificatePem'] as String
+        : _observedHostCertPem;
+    if (hostPem == null) {
+      throw const StudioException('GUIDE_CONNECT_NO_CERT');
+    }
+    final client = PeerTlsClient(
+      context: _identity!.context(trustedCertificates: [hostPem]),
+      endpoint: endpoint,
+      serverFingerprint: serverFp,
+    );
+    try {
+      // Flags are set true only after this UI gated confirmation. The server
+      // still cannot independently verify the human check — only mTLS + flags.
+      final value = await client.send({
+        'operation': 'passcode.lookup',
+        'passcode': _joinPasscode.trim(),
+        'hostAddressAlreadyKnown': true,
+        'peerCertificateConfirmed': true,
+      });
+      final invite = value['invite'];
+      if (invite is! Map) {
+        throw const StudioException('PEER_SCHEMA');
+      }
+      setState(() {
+        _paste.text = jsonEncode(invite);
+        _status =
+            'Passcode returned public invite only. Re-confirm full fingerprint before authorizing; no auto-grant.';
+        _consent = false;
+      });
+    } finally {
+      client.close();
+    }
+  }
+
   Future<void> _guideConnect() async {
     if (_identity == null) {
       throw const StudioException('IDENTITY_REQUIRED');
@@ -468,7 +655,9 @@ class _PeerPanelState extends State<PeerPanel> {
     );
     setState(() {
       _guideFingerprint = session.observedFingerprint ?? '';
+      _observedHostCertPem = session.observedCertificatePem;
       _hostAddressKnown = true;
+      _fingerprintConfirmedLocally = false;
       _status =
           'Guide-connect observed fingerprint $_guideFingerprint. Confirm full SHA256 before any passcode/invite/task.';
     });
@@ -476,9 +665,11 @@ class _PeerPanelState extends State<PeerPanel> {
 
   @override
   void dispose() {
+    unawaited(_stopPushPump());
     unawaited(
       _session?.close().catchError((Object _) {}) ?? Future<void>.value(),
     );
+    _syncClient?.close();
     for (final c in [
       _address,
       _paste,
@@ -525,12 +716,24 @@ class _PeerPanelState extends State<PeerPanel> {
           qrFitsSingle: _qrFits,
           hostAddressKnown: _hostAddressKnown || _address.text.trim().isNotEmpty,
           qrPayloadPreview: _qrPreview,
+          fingerprintConfirmed: _fingerprintConfirmedLocally ||
+              (_confirm.text.trim().isNotEmpty &&
+                  _confirm.text.trim() ==
+                      (_guideFingerprint.isNotEmpty
+                          ? _guideFingerprint
+                          : _confirm.text.trim())),
           onPasscodeChanged: (v) => setState(() => _joinPasscode = v),
+          onLookupPasscode: () => unawaited(_run(_lookupPasscode)),
         ),
       OutlinedButton(
         key: const Key('peer-guide-connect'),
         onPressed: _busy ? null : () => unawaited(_run(_guideConnect)),
         child: const Text('引导连接（只读证书，确认前不发业务数据）'),
+      ),
+      OutlinedButton(
+        key: const Key('peer-collab-subscribe'),
+        onPressed: _busy ? null : () => unawaited(_run(_startCollabSubscribe)),
+        child: const Text('配对后订阅协作推送（非受邀计算）'),
       ),
       TextField(
         key: const Key('peer-public'),
@@ -555,6 +758,13 @@ class _PeerPanelState extends State<PeerPanel> {
       TextField(
         key: const Key('peer-confirm'),
         controller: _confirm,
+        onChanged: (v) {
+          setState(() {
+            _fingerprintConfirmedLocally = _guideFingerprint.isEmpty
+                ? v.trim().length == 64
+                : v.trim() == _guideFingerprint;
+          });
+        },
         decoration: const InputDecoration(
           labelText: 'Independently confirmed full remote certificate SHA256 (never autofilled)',
         ),
@@ -734,6 +944,7 @@ class _PeerPanelState extends State<PeerPanel> {
                   final previous = _session;
                   _session = null;
                   _syncOps = null;
+                  await _stopPushPump();
                   _syncClient?.close();
                   _syncClient = null;
                   widget.onCollabSyncCleared?.call();

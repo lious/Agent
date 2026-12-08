@@ -88,10 +88,12 @@ void main(List<String> args) {
                     submit: hooks.submit,
                     catchUp: hooks.catchUp,
                     fetchById: hooks.fetchById,
+                    pushSubscribed: hooks.pushSubscribed,
                   ),
                 );
               },
               onCollabSyncCleared: peerSyncBridge.clearHooks,
+              onCollabPushProposal: peerSyncBridge.deliverRemote,
             ),
             projectPort: workspacePort,
             bindCollabSession: bindCollabSession,

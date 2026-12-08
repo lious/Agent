@@ -214,7 +214,13 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
     route = widget.initialRoute;
     drafts.addListener(_onChange);
     session.addListener(_onChange);
-    widget.peerSyncBridge?.addListener(_onPeerSyncBridge);
+    final bridge = widget.peerSyncBridge;
+    if (bridge != null) {
+      bridge.onRemoteProposal = (proposal) {
+        controllers.collab.enqueueRemote(proposal);
+      };
+      bridge.addListener(_onPeerSyncBridge);
+    }
     if (widget.storage != null) {
       _loading = true;
       unawaited(_load());
@@ -230,6 +236,7 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
         submit: hooks.submit,
         catchUp: hooks.catchUp,
         fetchById: hooks.fetchById,
+        pushSubscribed: hooks.pushSubscribed,
       );
     } else {
       controllers.collab.attachPeerSync();
@@ -320,6 +327,7 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
         submit: hooks.submit,
         catchUp: hooks.catchUp,
         fetchById: hooks.fetchById,
+        pushSubscribed: hooks.pushSubscribed,
       );
     } else {
       // Honest: ledger only until pairing attaches the peer bridge.

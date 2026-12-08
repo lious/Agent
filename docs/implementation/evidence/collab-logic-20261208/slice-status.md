@@ -51,3 +51,18 @@ Not claimed: physical dual-device, real Bonjour discovery, full-platform RTC, Ch
 5. **Draft vs SQLite content** — **Not the same document.** Workbench restores `draft.project` clips/tracks snapshot; collab binds SQLite `ProjectDocument` keyed by `draft.id` (title/metadata). Collab edits do not rewrite timeline clips/tracks. Aligning those would touch editor undo/document materialize paths — left dual by design this turn; UI must not claim timeline==collab project.
 
 Not claimed: physical dual-device, real Bonjour, Web PeerInviteLogicFields on WebPeerPanel, full-platform RTC.
+
+
+## Follow-up after 57f3b075 (subscribe-first + passcode lookup)
+
+1. **Joiner subscribe** — `peer-collab-subscribe` starts `PeerTlsClient.subscribe` after fingerprint confirm + ledger bind; not after compute task. Push refs → `proposal.get` → collab `remoteInbox`. Catch-up kept for reconnect.
+
+2. **proposal.push publish** — host `CollabPeerSyncOps` publishes refs via `syncHub` to authorized subscribers **excluding the pusher**.
+
+3. **Passcode lookup** — UI button gates on address + local fingerprint confirm before send. Server still requires mTLS client cert; `hostAddressAlreadyKnown` / `peerCertificateConfirmed` are **client-asserted** (server does not verify the human check). Returns public invite only; no auto-grant.
+
+4. **WebPeerPanel** — mounts `PeerInviteLogicFields` with RTC/跨设备受阻 honesty; lookup disabled.
+
+5. **Deserialization** — collab panel only submits `RenameTitleIntent` via `submitTitleProposal`; `fromJson` covering renameTitle matches the panel surface.
+
+Draft clips/tracks vs SQLite ProjectDocument remain dual / not auto-aligned.

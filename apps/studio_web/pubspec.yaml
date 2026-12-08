@@ -47,6 +47,9 @@
     },
     "studio_collab_edit": {
       "path": "../../packages/studio_collab_edit"
+    },
+    "studio_peer_ui": {
+      "path": "../../packages/studio_peer_ui"
     }
   },
   "dev_dependencies": {
