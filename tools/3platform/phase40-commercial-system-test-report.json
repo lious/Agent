@@ -102,5 +102,77 @@
     "distinctCoverage0598": "+55 new distinct (41 EXC doc + 8 media_cache + 6 shell keys); EXC covered≈268/540; formal false"
   },
   "ciNote": "CI URLs filled after push",
-  "note": "ADR 0598 fills uncovered EXC/UIKEY paths. Linux≈2772/5000. Bar not met."
+  "note": "ADR 0598 fills uncovered EXC/UIKEY paths. Linux≈2772/5000. Bar not met.",
+  "adr": "0599",
+  "distinctCoverageV2": {
+    "adr": "0599",
+    "ownerBars": {
+      "t421u": "mutually distinct full-feature; mega param loops do NOT count",
+      "t422u": "≥N PER-PLATFORM (Linux first); not multi-platform sum",
+      "t423u": "raise per-platform floor from 5000 to 10000"
+    },
+    "floors": {
+      "linux": 10000,
+      "web": 10000,
+      "android": 10000
+    },
+    "perPlatform": {
+      "linux": {
+        "designedDistinctApprox": 10870,
+        "coveredDistinctApprox": 4184,
+        "floor": 10000,
+        "gapToFloor": 5816,
+        "densityBarMet": false,
+        "realSurfaceCeilingNote": "Designed=10870 exceeds floor 10000 via named+EXC+UIKEY+ENUM (production only). Covered=4184 (allowlist+EXC+UIKEY) still below floor. densityBarMet=false. No grids."
+      },
+      "web": {
+        "designedDistinctApprox": 10870,
+        "coveredDistinctApprox": 63,
+        "floor": 10000,
+        "gapToFloor": 9937,
+        "densityBarMet": false,
+        "realSurfaceCeilingNote": "Web covered not expanded this slice."
+      },
+      "android": {
+        "designedDistinctApprox": 10870,
+        "coveredDistinctApprox": 0,
+        "floor": 10000,
+        "gapToFloor": 10000,
+        "densityBarMet": false,
+        "realSurfaceCeilingNote": "Android uncovered this slice."
+      }
+    },
+    "catalogBreakdown": {
+      "existingNamedNonMegaTestsDesigned": 5682,
+      "existingNamedNonMegaTestsCoveredLinux": 2894,
+      "megaExcludedApprox": 110,
+      "exceptionCodesDesigned": 1033,
+      "exceptionCodesCoveredLinux": 678,
+      "exceptionCodesStillGap": 355,
+      "shellKeysDesigned": 1678,
+      "shellKeysCoveredLinux": 612,
+      "productEnumValuesDesigned": 2477,
+      "productEnumValuesCoveredLinux": 0
+    },
+    "slice0599": {
+      "newFiles": [
+        "packages/studio_store/test/commercial_distinct_archive_atomic_linux_test.dart",
+        "packages/studio_store/test/commercial_distinct_archive_exc2_linux_test.dart",
+        "packages/studio_store/test/commercial_distinct_storage_policy_linux_test.dart",
+        "packages/studio_document/test/commercial_distinct_transform_opacity_linux_test.dart",
+        "packages/studio_document/test/commercial_distinct_gain_caption_linux_test.dart",
+        "packages/studio_document/test/commercial_distinct_marker_snap_linux_test.dart",
+        "packages/studio_assets/test/commercial/commercial_distinct_cas_linux_test.dart",
+        "packages/studio_editor_ui/test/commercial/commercial_distinct_session_ops2_linux_test.dart"
+      ],
+      "newDistinctTestsApprox": 96,
+      "verified": {
+        "0599_batch_non_flutter": "76/76",
+        "session_ops2": "20/20"
+      },
+      "focus": "harder EXC + session; designed Keys/enums/EXC; floor 10000"
+    },
+    "densityBarMet": false,
+    "recordedAt": "2026-12-08T10:50:44+08:00"
+  }
 }

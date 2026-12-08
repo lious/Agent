@@ -142,12 +142,12 @@
   ],
   "totals": {
     "estimatedPersonDays": 100.0,
-    "targetCases": 5000,
+    "targetCases": 10000,
     "currentCasesAfter0585Approx": 760,
     "currentCasesAfter0586Approx": 2763,
     "gapApprox": 0,
     "allBucketsMetTarget": false,
-    "note": "ADR 0595: 5697 REVOKED under t421u. Use distinctCoverage.v2 per-platform floors. Legacy mega files retained for regression only.",
+    "note": "t423u floor 10000; mega density claims revoked (t421u); see distinctCoverage v2 ADR 0599",
     "slice0586Goal": "inventory→5000 + first mega parameterized slice (~+2000)",
     "currentCasesAfter0587Approx": 5697,
     "densityBarMet": false
@@ -259,5 +259,11 @@
     "currentCasesAfter0587Approx": 5697,
     "reason": "parameterized mega loops invalid under t421u; not per-platform under t422u",
     "supersededBy": "tools/3platform/phase40-distinct-coverage-inventory.json"
+  },
+  "adrRef": "0599",
+  "ownerBars": {
+    "t421u": "distinct no megas",
+    "t422u": "per-platform",
+    "t423u": "floor 10000"
   }
 }

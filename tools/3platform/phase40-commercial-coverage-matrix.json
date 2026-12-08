@@ -1949,27 +1949,27 @@
     "targetCasesPerPlatform": 5000,
     "counting": "distinct only (0595/0596/0598); mega grids excluded",
     "linux": {
-      "designedDistinctApprox": 3092,
-      "coveredDistinctApprox": 2772,
-      "floor": 5000,
-      "gapToFloor": 2228,
+      "designedDistinctApprox": 10870,
+      "coveredDistinctApprox": 4184,
+      "floor": 10000,
+      "gapToFloor": 5816,
       "densityBarMet": false,
       "realSurfaceCeilingNote": "Catalog = named non-mega tests + exception codes + shell keys from code. Still below 5000; remaining EXC gaps need real trigger paths. No param grids.",
       "adr": "0598"
     },
     "web": {
-      "designedDistinctApprox": 3092,
+      "designedDistinctApprox": 10870,
       "coveredDistinctApprox": 63,
-      "floor": 5000,
-      "gapToFloor": 4937,
+      "floor": 10000,
+      "gapToFloor": 9937,
       "densityBarMet": false,
       "realSurfaceCeilingNote": "Catalog = named non-mega tests + exception codes + shell keys from code. Still below 5000; remaining EXC gaps need real trigger paths. No param grids."
     },
     "android": {
-      "designedDistinctApprox": 3092,
+      "designedDistinctApprox": 10870,
       "coveredDistinctApprox": 0,
-      "floor": 5000,
-      "gapToFloor": 5000,
+      "floor": 10000,
+      "gapToFloor": 10000,
       "densityBarMet": false,
       "realSurfaceCeilingNote": "Catalog = named non-mega tests + exception codes + shell keys from code. Still below 5000; remaining EXC gaps need real trigger paths. No param grids."
     },
