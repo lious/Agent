@@ -1,6 +1,6 @@
 # Studio 当前进度与全貌
 
-- 记录时间：2026-12-08 17:20（Asia/Shanghai）
+- 记录时间：2026-12-08 17:21（Asia/Shanghai）
 - 共享功能分支：`feat/studio-foundation-20261125`
 - 共享分支当前提交：`53bf47fd`（与 `origin/feat/studio-foundation-20261125` 一致）
 - 用途：以后只看文档，也能知道工程做到哪里、哪些设计已审、哪些代码还在独立工作区、哪些验收不能算通过。
@@ -41,7 +41,7 @@ Studio 是面向创作者的图像、视频和音频编辑工具。产品壳是 
 | --- | --- | --- | --- |
 | 美术设计：首页入口与页面壳 | 可达补全和重启修订已由啾啾同意 | `/workspace/studio-art-reachability-20261208`，分支 `feat/studio-art-reachability-20261208`，提交 `108828f3` | 第一切片已本地提交，未推送，未合入。啾啾复跑 `test/art_reachability/hub_page_shells_test.dart`，6 项通过。字幕快捷 `toolCaptions` 仍指向 `qaErase`。素材箱在没有草稿时仍会新建视频工程并打开对话框。第二切片（导出右侧栏和任务条）对方说已开始，尚未提交核验。 |
 | 啾啾：功能树 7.2 接线 | 对应功能树与链路的路由、导出、任务条、字幕快捷、Agent 写回、场景编译挂载、预制建稿 | `/workspace/studio-jiujiu-wiring`，分支 `jiujiu/wiring-20261208`，提交 `dc589c27` | 本地提交，未推送，未合入。复跑相关测试全部通过。素材箱改为页内左栏；工程互通和审片改为右侧栏；工程改动后已入队导出标为需重新入队。Agent 可输入并生成本地候选，确认后才写回，没有真实对话模型。智能字幕可增改删 `shellCaptions`，但这是产品壳自己的列表，不是正式字幕轨；撤销快照不包含 `shellCaptions`。Whisper 识别写入条目仍未接通。 |
-| 音频：关闭项方案与 limiter | `/workspace/studio-closed-items-commercial-plan/plan.md` 已通过啾啾审核，显式源字幕裁切合同也已通过。该文件文首仍写“待再审”，与审核结论不一致，以后改方案时要改掉这句。 | `/workspace/studio-i060-limiter-20261208`，分支名仍是 `feat/studio-foundation-20261125`，有未提交改动 | 已分配音频做 I-060 / V-024。V-024 通过前 limiter 不进默认导出；通过后仍是可选处理，默认关闭。工作区里已有 limiter 相关未提交文件，尚未交核验。 |
+| 音频：关闭项方案与 limiter | `/workspace/studio-closed-items-commercial-plan/plan.md` 已通过啾啾审核，显式源字幕裁切合同也已通过。该文件文首仍写“待再审”，与审核结论不一致，以后改方案时要改掉这句。 | `/workspace/studio-i060-limiter-20261208`，分支名仍是 `feat/studio-foundation-20261125`，提交 `b1ab8e1e`，基于 `53bf47fd` | 本地提交，未推送，未合入。啾啾复跑 `python3 tools/spikes/limiter/run_probe.py --profile linux-dev --report /tmp/v024-limiter-review.json`，两组测试共 18 项通过。`officialGatePassed=false`，`defaultExportUsesLimiter=false`，`v024Claimed=false`，`i060Claimed=false`。正式导出 `studio_export` 没有引用新的准入。`TruePeakLimiterStream` 注释写按 `blockFrames` 分块，实际是整段处理，`blockFrames` 没有被使用。V-024 和 I-060 仍保持 planned。这一项还不能算做完。 |
 | 字幕动效 | `/workspace/studio-caption-motion-jianying-plan/design.md` 第三轮设计审核通过 | `/workspace/studio-caption-motion-impl`，提交 `bcaefb49`，比共享分支超前 1 个提交 | 已有字幕动效数据层。导出视频里带上动画仍等用户决定。未合入共享功能分支。 |
 | 跨端协作 | `/workspace/studio-collab-logic-plan/design.md` 第五轮设计审核通过 | `/workspace/studio-collab-logic`，分支 `collab/logic-20261208`，提交 `ec30b9e9` | 协作逻辑在独立分支继续。未合入共享功能分支。与接线工作区都改过 `studio_desktop_shell_app.dart`，合并前要核对冲突。 |
 | 全量可视化测试用例 | 目录设计停在 ADR 0625 | 共享分支上的既有目录证据 | 按用户要求暂停，等其他 bot 这些工作全部完成后再继续。 |
