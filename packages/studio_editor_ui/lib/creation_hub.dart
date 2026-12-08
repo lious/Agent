@@ -258,6 +258,16 @@ class CreationHubScreen extends StatelessWidget {
                 label: featureEntryTitle(StudioFeatureEntry.aiScriptToFilm),
                 onPressed: () => onHubAction(StudioFeatureEntry.aiScriptToFilm),
               ),
+              cta(
+                key: const Key('creation-hub-crew-play'),
+                label: featureEntryTitle(StudioFeatureEntry.crewPlay),
+                onPressed: () => onHubAction(StudioFeatureEntry.crewPlay),
+              ),
+              cta(
+                key: const Key('creation-hub-mystery-play'),
+                label: featureEntryTitle(StudioFeatureEntry.mysteryPlay),
+                onPressed: () => onHubAction(StudioFeatureEntry.mysteryPlay),
+              ),
             ],
           ),
           const SizedBox(height: 8),

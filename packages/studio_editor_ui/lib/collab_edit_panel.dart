@@ -142,12 +142,41 @@ final class EditorCollabEditController extends ChangeNotifier {
     await session.redo();
     notifyListeners();
   }
+
+  final List<EditProposal> remoteInbox = [];
+
+  void enqueueRemote(EditProposal proposal) {
+    remoteInbox.add(proposal);
+    notifyListeners();
+  }
+
+  Future<ApplyOutcome?> receiveNextRemote() async {
+    if (remoteInbox.isEmpty) return null;
+    final proposal = remoteInbox.removeAt(0);
+    return ingestRemote(proposal);
+  }
+
+  Future<ApplyOutcome> submitTitleProposal(String title) {
+    final id = session.nextProposalId();
+    return submitIntent(
+      RenameTitleIntent(title),
+      proposalId: id,
+      idempotencyKey: 'idem-$id',
+    );
+  }
 }
 
 class CollabEditPanel extends StatelessWidget {
-  const CollabEditPanel({super.key, required this.controller});
+  const CollabEditPanel({
+    super.key,
+    required this.controller,
+    this.persisted = false,
+    this.usingMemoryPort = false,
+  });
 
   final EditorCollabEditController controller;
+  final bool persisted;
+  final bool usingMemoryPort;
 
   @override
   Widget build(BuildContext context) {
@@ -166,6 +195,39 @@ class CollabEditPanel extends StatelessWidget {
               '${conflicts.length} conflict(s)',
             ),
             children: [
+              ListTile(
+                key: const Key('collab-persistence-status'),
+                title: Text(
+                  persisted ? '协作账本已落盘（sidecar）' : '尚未持久（内存）',
+                ),
+                subtitle: Text(
+                  usingMemoryPort
+                      ? '当前绑定空工程夹具；工作区打开后应改绑当前工程'
+                      : '已绑定当前工程端口',
+                ),
+              ),
+              ListTile(
+                key: const Key('collab-submit-local'),
+                title: const Text('提交本机提案'),
+                trailing: OutlinedButton(
+                  key: const Key('collab-submit-button'),
+                  onPressed: () => controller.submitTitleProposal(
+                    'Collaborative title ${controller.revision}',
+                  ),
+                  child: const Text('提交'),
+                ),
+              ),
+              ListTile(
+                key: const Key('collab-receive-remote'),
+                title: Text('待接收远端提案: ${controller.remoteInbox.length}'),
+                trailing: OutlinedButton(
+                  key: const Key('collab-receive-button'),
+                  onPressed: controller.remoteInbox.isEmpty
+                      ? null
+                      : () => controller.receiveNextRemote(),
+                  child: const Text('接收'),
+                ),
+              ),
               ListTile(
                 key: const Key('collab-lease-status'),
                 title: Text(

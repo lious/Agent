@@ -27,6 +27,11 @@ import 'package:studio_editor_ui/desktop_interaction.dart';
 import 'package:studio_editor_ui/desktop_workbench_shell.dart';
 import 'package:studio_editor_ui/settings_capability_center.dart';
 import 'package:studio_editor_ui/shell_panel_host.dart';
+import 'package:studio_editor_ui/play_presentation_host.dart';
+import 'package:studio_editor_ui/collab_edit_panel.dart';
+import 'package:studio_editor_ui/ai_project_writeback.dart';
+import 'package:studio_document/studio_document.dart';
+import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_editor_ui/model_pack_transfer.dart';
 import 'package:studio_editor_ui/studio_platform_ux.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
@@ -35,7 +40,7 @@ import 'package:studio_prefab_assets/studio_prefab_assets.dart';
 
 export 'settings_capability_center.dart';
 
-enum StudioDesktopRoute { hub, workbench }
+enum StudioDesktopRoute { hub, workbench, playPresentation }
 
 class StudioDesktopShellApp extends StatefulWidget {
   const StudioDesktopShellApp({
@@ -111,6 +116,7 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
   late final CreationDraftsController drafts;
   late final DesktopWorkbenchSession session;
   late final ShellPanelControllers controllers;
+  PlayPresentationController? playHost;
   late final PrefabAssetLoader prefabLoader;
   PrefabRegistry? prefabRegistry;
   late final bool _ownedDrafts;
@@ -202,6 +208,7 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
     session.removeListener(_onChange);
     if (_ownedDrafts) drafts.dispose();
     if (_ownedSession) session.dispose();
+    playHost?.dispose();
     controllers.dispose();
     _focus.dispose();
     super.dispose();
@@ -221,6 +228,7 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
     drafts.close();
     session.closeSettings();
     session.cheatsheetOpen = false;
+    playHost = null;
     setState(() => route = StudioDesktopRoute.hub);
   }
 
@@ -238,7 +246,21 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
       saveStatus = '工程快照损坏；已回退内存工程';
     }
     _syncing = false;
+    _rebindCollabToOpenDraft(draft);
     setState(() => route = StudioDesktopRoute.workbench);
+  }
+
+  void _rebindCollabToOpenDraft(CreationDraft draft) {
+    final project = ProjectDocument.empty(
+      namespace: Namespace('studio', 'local', 'draft-${draft.id}'),
+      projectId: draft.id,
+      title: draft.title,
+    );
+    // Prefer restored snapshot when present; otherwise empty current draft.
+    // Shell collab binds the open draft project, not the empty hub fixture.
+    controllers.rebindCollab(
+      ProjectCommandCollabPort(MemoryProjectCommandPort(project)),
+    );
   }
 
   void useTemplate(PrefabAsset asset) {
@@ -263,6 +285,15 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
       drafts.setSection(CreationHubSection.templates);
       return;
     }
+    if (entry == StudioFeatureEntry.crewPlay ||
+        entry == StudioFeatureEntry.mysteryPlay) {
+      openPlayPresentation(
+        entry == StudioFeatureEntry.crewPlay
+            ? PlayPresentationKind.crew
+            : PlayPresentationKind.mystery,
+      );
+      return;
+    }
     final kind = draftKindForScene(entry);
     final draft = drafts.create(kind: kind);
     final target = hubShortcutTargets[entry];
@@ -272,6 +303,14 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
       session.openDrawer(StudioFeatureEntry.qaErase);
     }
     openWorkbench(draft);
+  }
+
+  void openPlayPresentation(PlayPresentationKind kind) {
+    _save();
+    drafts.close();
+    session.closeSettings();
+    playHost = PlayPresentationController(kind: kind);
+    setState(() => route = StudioDesktopRoute.playPresentation);
   }
 
   void openSettings([StudioFeatureEntry? entry]) {
@@ -361,7 +400,12 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
               );
             },
           );
-          final body = route == StudioDesktopRoute.workbench
+          final body = route == StudioDesktopRoute.playPresentation && playHost != null
+              ? PlayPresentationHostPage(
+                  controller: playHost!,
+                  onBack: openHub,
+                )
+              : route == StudioDesktopRoute.workbench
               ? DesktopWorkbenchShell(
                   session: session,
                   drafts: drafts,
@@ -402,12 +446,8 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
                   prefabLoader: prefabLoader,
                   prefabRegistry: prefabRegistry,
                   onOpenHandoff: () {
-                    session.openDrawer(StudioFeatureEntry.collabConflict);
-                    if (drafts.openDraft == null) {
-                      handleHubAction(StudioFeatureEntry.newVideoProject);
-                    } else {
-                      setState(() => route = StudioDesktopRoute.workbench);
-                    }
+                    // Navigate to pairing / collab entry; do not pretend already paired.
+                    openSettings(StudioFeatureEntry.devicePairing);
                   },
                 );
           final stack = Stack(

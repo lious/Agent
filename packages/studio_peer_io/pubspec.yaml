@@ -21,7 +21,10 @@
       "path": "../studio_document"
     },
     "ffi": "^2.2.0",
-    "uuid": "^4.5.1"
+    "uuid": "^4.5.1",
+    "studio_collab_edit": {
+      "path": "../studio_collab_edit"
+    }
   },
   "dev_dependencies": {
     "test": "^1.26.3",

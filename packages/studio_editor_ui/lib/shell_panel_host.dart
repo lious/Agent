@@ -11,6 +11,7 @@ import 'package:studio_editor_ui/ai_workbench_actions.dart';
 import 'package:studio_editor_ui/audio_loudness_limiter_panel.dart';
 import 'package:studio_editor_ui/cloud_jobs_quota_panel.dart';
 import 'package:studio_editor_ui/collab_edit_panel.dart';
+import 'package:studio_collab_edit/studio_collab_edit.dart';
 import 'package:studio_editor_ui/hdr_color_capability_panel.dart';
 import 'package:studio_editor_ui/hw_codec_diagnostics_panel.dart';
 import 'package:studio_editor_ui/locale_accessibility_panel.dart';
@@ -20,27 +21,46 @@ import 'package:studio_editor_ui/preview_3d_panel.dart';
 import 'package:studio_editor_ui/qa_erase_workbench_panel.dart';
 import 'package:studio_editor_ui/release_compliance_panel.dart';
 import 'package:studio_editor_ui/studio_platform_ux.dart';
+import 'package:studio_editor_ui/device_pairing_panel.dart';
 import 'package:studio_editor_ui/subscription_paywall.dart';
 
 /// Owns default in-memory controllers for the official panels.
 final class ShellPanelControllers {
   ShellPanelControllers({
     ModelPackTransferDelegate? packTransferDelegate,
+    CollabProjectPort? collabPort,
+    ProjectCommandPort? projectPort,
+    Widget? nativePeerPanel,
+    bool pairingIsWeb = false,
+    this.collabPersisted = false,
   }) {
     catalog = EditorModelCatalogController();
     aiActions = EditorAiActionController(catalog: catalog);
-    final port = MemoryProjectCommandPort(
-      ProjectDocument.empty(
-        namespace: Namespace('studio', 'local', 'creation-hub'),
-        projectId: 'creation-hub',
-        title: 'Untitled',
-      ),
-    );
+    final CollabProjectPort resolvedPort;
+    if (collabPort != null) {
+      resolvedPort = collabPort;
+      usesMemoryCollabPort = false;
+    } else if (projectPort != null) {
+      resolvedPort = ProjectCommandCollabPort(projectPort);
+      usesMemoryCollabPort = false;
+    } else {
+      final port = MemoryProjectCommandPort(
+        ProjectDocument.empty(
+          namespace: Namespace('studio', 'local', 'creation-hub'),
+          projectId: 'creation-hub',
+          title: 'Untitled',
+        ),
+      );
+      resolvedPort = ProjectCommandCollabPort(port);
+      usesMemoryCollabPort = true;
+    }
     collab = EditorCollabEditController(
-      port: ProjectCommandCollabPort(port),
+      port: resolvedPort,
       deviceId: 'desktop-shell',
       deviceLabel: 'Desktop shell',
     );
+    this.nativePeerPanel = nativePeerPanel;
+    this.pairingIsWeb = pairingIsWeb;
     subscription = EditorSubscriptionController();
     cloud = EditorCloudGatewayController(billing: subscription.service);
     compliance = EditorComplianceController();
@@ -60,7 +80,7 @@ final class ShellPanelControllers {
 
   late final EditorModelCatalogController catalog;
   late final EditorAiActionController aiActions;
-  late final EditorCollabEditController collab;
+  late EditorCollabEditController collab;
   late final EditorSubscriptionController subscription;
   late final EditorCloudGatewayController cloud;
   late final EditorComplianceController compliance;
@@ -72,6 +92,21 @@ final class ShellPanelControllers {
   late final EditorQaLoopController qaLoop;
   late final EditorEraseSessionController eraseSession;
   late final EditorModelPackTransferController packTransfer;
+  late bool usesMemoryCollabPort;
+  final bool collabPersisted;
+  Widget? nativePeerPanel;
+  late bool pairingIsWeb;
+
+  /// Rebind collab to the current workspace project port.
+  void rebindCollab(CollabProjectPort port, {String deviceId = 'desktop-shell'}) {
+    collab.dispose();
+    collab = EditorCollabEditController(
+      port: port,
+      deviceId: deviceId,
+      deviceLabel: 'Desktop shell',
+    );
+    usesMemoryCollabPort = false;
+  }
 
   Widget buildPanel(StudioFeatureEntry entry) {
     switch (entry) {
@@ -86,7 +121,16 @@ final class ShellPanelControllers {
       case StudioFeatureEntry.qaErase:
         return QaAndEraseWorkbenchPanel(qa: qaLoop, erase: eraseSession);
       case StudioFeatureEntry.collabConflict:
-        return CollabEditPanel(controller: collab);
+        return CollabEditPanel(
+          controller: collab,
+          persisted: collabPersisted,
+          usingMemoryPort: usesMemoryCollabPort,
+        );
+      case StudioFeatureEntry.devicePairing:
+        return DevicePairingPanel(
+          nativePeerPanel: nativePeerPanel,
+          isWeb: pairingIsWeb,
+        );
       case StudioFeatureEntry.modelPacks:
         return ModelPackManagerPanel(
           controller: catalog,

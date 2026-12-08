@@ -17,3 +17,5 @@ export 'src/conflict_resolution.dart';
 export 'src/edit_proposal.dart';
 export 'src/logical_clock.dart';
 export 'src/writer_lease.dart';
+export 'src/collab_ledger.dart';
+export 'src/sync_event_log.dart';

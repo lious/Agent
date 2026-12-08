@@ -15,7 +15,13 @@ enum StudioPlatformUxKind {
 }
 
 /// Surfaces in the official three-way feature placement matrix.
-enum StudioFeatureSurface { creationHub, workbenchDrawer, settingsCenter }
+enum StudioFeatureSurface {
+  creationHub,
+  workbenchDrawer,
+  settingsCenter,
+  /// Home independent play presentation (crew / mystery).
+  playPresentation,
+}
 
 /// Official feature entries. Home only hosts creation-path entries; the
 /// twelve Increment 4.72–4.89 panels are split between the workbench
@@ -46,6 +52,9 @@ enum StudioFeatureEntry {
   cloudQuota,
   localeA11y,
   releaseCompliance,
+  devicePairing,
+  crewPlay,
+  mysteryPlay,
 }
 
 /// Official placement of every feature entry. Shortcuts on the hub may
@@ -77,6 +86,9 @@ const officialFeaturePlacement = <StudioFeatureEntry, StudioFeatureSurface>{
   StudioFeatureEntry.cloudQuota: StudioFeatureSurface.settingsCenter,
   StudioFeatureEntry.localeA11y: StudioFeatureSurface.settingsCenter,
   StudioFeatureEntry.releaseCompliance: StudioFeatureSurface.settingsCenter,
+  StudioFeatureEntry.devicePairing: StudioFeatureSurface.settingsCenter,
+  StudioFeatureEntry.crewPlay: StudioFeatureSurface.playPresentation,
+  StudioFeatureEntry.mysteryPlay: StudioFeatureSurface.playPresentation,
 };
 
 /// High-frequency creation shortcuts on the hub mid-layer, and the
@@ -99,6 +111,7 @@ const workbenchDrawerEntries = <StudioFeatureEntry>[
 ];
 
 const settingsCenterEntries = <StudioFeatureEntry>[
+  StudioFeatureEntry.devicePairing,
   StudioFeatureEntry.modelPacks,
   StudioFeatureEntry.hwCodec,
   StudioFeatureEntry.subscription,
@@ -214,7 +227,7 @@ final class StudioPlatformUxProfile {
           showLocalDraftDirectory: true,
           showLocalModelAndHardwareCapabilities: true,
           showWebBrowserDraftBanner: false,
-          showCrossDeviceHandoff: false,
+          showCrossDeviceHandoff: true,
           stowNativeOnlyCapabilitiesInSettings: false,
           draftStorageLabel: '本地草稿目录',
         );
@@ -231,7 +244,7 @@ final class StudioPlatformUxProfile {
           showLocalDraftDirectory: true,
           showLocalModelAndHardwareCapabilities: true,
           showWebBrowserDraftBanner: false,
-          showCrossDeviceHandoff: false,
+          showCrossDeviceHandoff: true,
           stowNativeOnlyCapabilitiesInSettings: false,
           draftStorageLabel: '本地草稿目录',
         );
@@ -301,6 +314,9 @@ String featureEntryTitle(StudioFeatureEntry entry) => switch (entry) {
   StudioFeatureEntry.cloudQuota => '云端额度与任务队列',
   StudioFeatureEntry.localeA11y => '多语言 / RTL / 无障碍',
   StudioFeatureEntry.releaseCompliance => '发布合规预检',
+  StudioFeatureEntry.devicePairing => '设备配对',
+  StudioFeatureEntry.crewPlay => '剧组',
+  StudioFeatureEntry.mysteryPlay => '剧本杀',
 };
 
 const officialSceneEntries = <StudioFeatureEntry>[

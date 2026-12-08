@@ -8,6 +8,8 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:studio_store/studio_store.dart';
 
+import 'peer_sync_channel.dart';
+
 String certificateFingerprint(X509Certificate certificate) =>
     sha256.convert(certificate.der).toString();
 
@@ -80,8 +82,17 @@ final class PeerTlsServer {
     this.coordinatorBoot,
     this._clock,
     this._wallClock,
-    this._inputs,
-  ) {
+    this._inputs, {
+    PeerSyncHub? syncHub,
+    Future<bool> Function(String fingerprint, Map<String, dynamic> body)?
+        authorizeSubscribe,
+    Future<Map<String, dynamic>?> Function(
+      String fingerprint,
+      Map<String, dynamic> body,
+    )? handleSyncOperation,
+  })  : syncHub = syncHub ?? PeerSyncHub(),
+        _authorizeSubscribe = authorizeSubscribe,
+        _handleSyncOperation = handleSyncOperation {
     _server.listen((request) {
       unawaited(_handle(request));
     }, onError: (Object error) {});
@@ -91,6 +102,13 @@ final class PeerTlsServer {
   final String coordinatorBoot;
   final int Function() _clock, _wallClock;
   final Map<String, Object?> _inputs;
+  final PeerSyncHub syncHub;
+  final Future<bool> Function(String fingerprint, Map<String, dynamic> body)?
+      _authorizeSubscribe;
+  final Future<Map<String, dynamic>?> Function(
+    String fingerprint,
+    Map<String, dynamic> body,
+  )? _handleSyncOperation;
   int _active = 0;
   int get port => _server.port;
   static Future<PeerTlsServer> bind({
@@ -103,6 +121,13 @@ final class PeerTlsServer {
     InternetAddress? address,
     int port = 0,
     bool allowLan = false,
+    PeerSyncHub? syncHub,
+    Future<bool> Function(String fingerprint, Map<String, dynamic> body)?
+        authorizeSubscribe,
+    Future<Map<String, dynamic>?> Function(
+      String fingerprint,
+      Map<String, dynamic> body,
+    )? handleSyncOperation,
   }) async {
     context.minimumTlsProtocolVersion = TlsProtocolVersion.tls1_2;
     final bindAddress = address ?? InternetAddress.loopbackIPv4;
@@ -126,12 +151,19 @@ final class PeerTlsServer {
       monotonicMs,
       wallMs,
       Map.unmodifiable(inputs),
+      syncHub: syncHub,
+      authorizeSubscribe: authorizeSubscribe,
+      handleSyncOperation: handleSyncOperation,
     );
   }
 
-  Future<void> close() => _server.close(force: true);
+  Future<void> close() async {
+    await syncHub.closeAll();
+    await _server.close(force: true);
+  }
   Future<void> _handle(HttpRequest request) async {
     var admitted = false;
+    var keepOpen = false;
     try {
       if (request.certificate == null) {
         throw const StudioException('PEER_CERTIFICATE_REQUIRED');
@@ -144,9 +176,7 @@ final class PeerTlsServer {
       if (request.headers.contentType?.mimeType != 'application/json') {
         throw const StudioException('PEER_CONTENT_TYPE');
       }
-      if (_active >= 4) throw const StudioException('PEER_BUSY');
-      _active++;
-      admitted = true;
+      final fingerprint = certificateFingerprint(request.certificate!);
       final bytes = await _readBounded(
         request,
         1024 * 1024,
@@ -157,8 +187,65 @@ final class PeerTlsServer {
       if (body is! Map<String, dynamic>) {
         throw const StudioException('PEER_SCHEMA');
       }
+      final op = body['operation'];
+      if (op == 'subscribe') {
+        final authorize = _authorizeSubscribe;
+        if (authorize == null || !await authorize(fingerprint, body)) {
+          throw const StudioException('PEER_NOT_AUTHORIZED');
+        }
+        // Subscribe does not consume the short request concurrency budget.
+        request.response.bufferOutput = false;
+        request.response.headers.contentType = ContentType(
+          'application',
+          'json',
+          charset: 'utf-8',
+        );
+        request.response.headers.set(HttpHeaders.cacheControlHeader, 'no-store');
+        request.response.headers.chunkedTransferEncoding = true;
+        // Rely on explicit keepalive frames every 3s from PeerSyncHub.
+        final sub = await syncHub.admit(
+          fingerprint: fingerprint,
+          grantId: body['grantId'] as String? ?? '',
+          permissionEpoch: body['permissionEpoch'] as int? ?? 0,
+          response: request.response,
+        );
+        keepOpen = true;
+        sub.startKeepalive(
+          stillAuthorized: () async {
+            final authorizeAgain = _authorizeSubscribe;
+            if (authorizeAgain == null) return false;
+            return authorizeAgain(fingerprint, body);
+          },
+          keepaliveFrame: () => {
+            'type': 'sync.keepalive',
+            'atMs': _wallClock(),
+          },
+        );
+        return;
+      }
+
+      if (_active >= 4) throw const StudioException('PEER_BUSY');
+      _active++;
+      admitted = true;
+
+      // Optional sync ops (catchUp / proposal.get / passcode.lookup) first.
+      final syncHandler = _handleSyncOperation;
+      if (syncHandler != null &&
+          (op == 'sync.catchUp' ||
+              op == 'proposal.get' ||
+              op == 'passcode.lookup' ||
+              op == 'play.deliver')) {
+        final syncValue = await syncHandler(fingerprint, body);
+        if (syncValue != null) {
+          request.response.headers.contentType = ContentType.json;
+          request.response.headers.set(HttpHeaders.cacheControlHeader, 'no-store');
+          request.response.write(jsonEncode({'ok': true, 'value': syncValue}));
+          return;
+        }
+      }
+
       final response = _repository.executePeerRequest(
-        certificateFingerprint(request.certificate!),
+        fingerprint,
         body,
         coordinatorBoot: coordinatorBoot,
         nowMs: _clock(),
@@ -169,6 +256,7 @@ final class PeerTlsServer {
       request.response.headers.set(HttpHeaders.cacheControlHeader, 'no-store');
       request.response.write(jsonEncode({'ok': true, 'value': response}));
     } catch (error) {
+      if (keepOpen) return;
       request.response.statusCode = error is StudioException ? 403 : 400;
       request.response.headers.contentType = ContentType.json;
       // Never leak database paths, PEM, TLS keys, raw request or internal stack.
@@ -182,10 +270,12 @@ final class PeerTlsServer {
       );
     } finally {
       if (admitted) _active--;
-      try {
-        await request.response.close();
-      } on Exception {
-        /* disconnected peer */
+      if (!keepOpen) {
+        try {
+          await request.response.close();
+        } on Exception {
+          /* disconnected peer */
+        }
       }
     }
   }
@@ -242,6 +332,53 @@ final class PeerTlsClient {
   final Uri endpoint;
   final String serverFingerprint;
   void close() => _client.close(force: true);
+  /// Streaming subscribe. Does not reuse [send]'s read-to-end path.
+  Future<PeerSyncStreamReader> subscribe(Map<String, dynamic> message) async {
+    _boundedJson(message);
+    if (message['operation'] != 'subscribe') {
+      throw const StudioException('PEER_SCHEMA');
+    }
+    final encoded = utf8.encode(jsonEncode(message));
+    if (encoded.length > 1024 * 1024) {
+      throw const StudioException('PEER_INPUT_LIMIT');
+    }
+    try {
+      final request = await _client.postUrl(endpoint);
+      request.followRedirects = false;
+      request.headers.contentType = ContentType.json;
+      request.add(encoded);
+      final response = await request.close().timeout(
+        const Duration(seconds: 10),
+      );
+      if (response.statusCode != 200) {
+        final bytes = await _readBounded(
+          response,
+          64 * 1024,
+          const Duration(seconds: 5),
+        );
+        final value = jsonDecode(utf8.decode(bytes));
+        throw StudioException(
+          value is Map && value['error'] is String
+              ? value['error'] as String
+              : 'PEER_REQUEST_REJECTED',
+        );
+      }
+      final reader = PeerSyncStreamReader(response);
+      final confirm = await reader.readJsonLine();
+      if (confirm['type'] != 'sync.subscribe.ok') {
+        await reader.cancel();
+        throw const StudioException('PEER_SCHEMA');
+      }
+      return reader;
+    } on SocketException {
+      throw const StudioException('DIRECT_UNREACHABLE');
+    } on HandshakeException {
+      throw const StudioException('PEER_TLS_REJECTED');
+    } on TimeoutException {
+      throw const StudioException('DIRECT_UNREACHABLE');
+    }
+  }
+
   Future<Map<String, dynamic>> send(Map<String, dynamic> message) async {
     _boundedJson(message);
     final encoded = utf8.encode(jsonEncode(message));
