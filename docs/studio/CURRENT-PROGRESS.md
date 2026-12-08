@@ -70,6 +70,9 @@ Studio 是面向创作者的图像、视频和音频编辑工具。产品壳是 
 
 ## 时间线预览与导出一致
 
+2026-12-08 18:24 前后，音频不同意 v2 按现状进入编码。架构和 limiter 写法可以同意。声音起点还不能同意：§2.7 把预览播放写成 Pulse 适配器不完整，Foundation 的播放和导出都先调用 `prepareAudioAsync`，用 Dart `AudioBusGraph` / `mix48k` 混音，Pulse 只播放混好的 PCM。音频建议以这条 Dart 混音为节目声音求值起点，并写明它现在还不完整。意见在 `docs/studio/preview-export-consistency/review-audio-v2.md`。字幕导出的 v2 审核尚未记入。编码继续暂停。
+
+
 2026-12-08 18:24 前后，美术设计同意 v2 的设计，并建议写清删除清单在哪里给用户看，以及后台导出期间监视器不能标成这次导出的成片预览。意见在 `docs/studio/preview-export-consistency/review-art-design-v2.md`。跨端同意单一合成器方向，但不同意现在进入编码：导出克隆还要写清媒体版本是否固定、预览与后台导出的执行状态是否隔离、删除付费片段后其余内容的时间位置。意见在 `docs/studio/preview-export-consistency/review-kuaduan-v2-20261208.md`。字幕导出和音频的 v2 审核尚未记入。编码继续暂停。
 
 
