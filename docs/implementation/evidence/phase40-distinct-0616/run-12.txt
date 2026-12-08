@@ -1,0 +1,42 @@
+00:00 +0: loading /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0616_12_linux_test.dart
+00:00 +0: UI0616 export: soft start-export
+00:01 +1: UI0616 export: start-export scrub
+00:03 +2: UI0616 export: start-export then mixer tab
+00:04 +3: UI0616 export: soft export-progress
+00:05 +4: UI0616 export: export-progress scrub
+00:06 +5: UI0616 export: export-progress then mixer tab
+00:07 +6: UI0616 export: soft export-status
+00:08 +7: UI0616 export: export-status scrub
+00:09 +8: UI0616 export: export-status then mixer tab
+00:10 +9: UI0616 export: soft workbench-open-export
+00:11 +10: UI0616 export: workbench-open-export scrub
+00:11 +11: UI0616 export: workbench-open-export then mixer tab
+00:13 +12: UI0616 export: soft run-export
+00:13 +13: UI0616 export: run-export scrub
+00:14 +14: UI0616 export: run-export then mixer tab
+00:15 +15: UI0616 export: soft confirm-export
+00:16 +16: UI0616 export: confirm-export scrub
+00:16 +17: UI0616 export: confirm-export then mixer tab
+00:18 +18: UI0616 hub: soft creation-hub-nav-home
+00:18 +19: UI0616 hub: soft creation-hub-nav-drafts
+00:18 +20: UI0616 hub: soft creation-hub-nav-templates
+00:18 +21: UI0616 hub: soft creation-hub-nav-settings
+00:18 +22: UI0616 hub: soft creation-hub-new-draft
+00:19 +23: UI0616 hub: soft creation-hub-scenes-toggle
+00:19 +24: UI0616 hub: search 0616-hub-mix then drafts
+00:20 +25: UI0616 hub: search 0616-hub-mix then templates
+00:20 +26: UI0616 hub: search 0616-hub-caption then drafts
+00:20 +27: UI0616 hub: search 0616-hub-caption then templates
+00:21 +28: UI0616 hub: search 0616-hub-marker then drafts
+00:21 +29: UI0616 hub: search 0616-hub-marker then templates
+00:22 +30: UI0616 hub: search 0616-hub-export then drafts
+00:22 +31: UI0616 hub: search 0616-hub-export then templates
+00:22 +32: UI0616 hub: search 0616-hub-draft then drafts
+00:22 +33: UI0616 hub: search 0616-hub-draft then templates
+00:23 +34: UI0616 hub: search 0616-hub-ai then drafts
+00:23 +35: UI0616 hub: search 0616-hub-ai then templates
+00:24 +36: UI0616 hub: search 0616-hub-loudness then drafts
+00:24 +37: UI0616 hub: search 0616-hub-loudness then templates
+00:24 +38: UI0616 hub: search 0616-hub-timeline then drafts
+00:24 +39: UI0616 hub: search 0616-hub-timeline then templates
+00:25 +40: All tests passed!

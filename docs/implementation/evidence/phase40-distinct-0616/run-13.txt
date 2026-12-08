@@ -1,0 +1,42 @@
+00:00 +0: loading /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0616_13_linux_test.dart
+00:00 +0: UI0616 transport: scrub-0.15 soft resume-timeline
+00:02 +1: UI0616 transport: scrub-0.35 soft resume-timeline
+00:03 +2: UI0616 transport: scrub-0.55 soft resume-timeline
+00:04 +3: UI0616 transport: scrub-0.75 soft resume-timeline
+00:05 +4: UI0616 transport: scrub-0.15 soft seek-timeline
+00:06 +5: UI0616 transport: scrub-0.35 soft seek-timeline
+00:07 +6: UI0616 transport: scrub-0.55 soft seek-timeline
+00:08 +7: UI0616 transport: scrub-0.75 soft seek-timeline
+00:09 +8: UI0616 transport: scrub-0.15 soft pause-timeline
+00:10 +9: UI0616 transport: scrub-0.35 soft pause-timeline
+00:11 +10: UI0616 transport: scrub-0.55 soft pause-timeline
+00:11 +11: UI0616 transport: scrub-0.75 soft pause-timeline
+00:12 +12: UI0616 transport: scrub-0.15 soft play-timeline
+00:13 +13: UI0616 transport: scrub-0.35 soft play-timeline
+00:14 +14: UI0616 transport: scrub-0.55 soft play-timeline
+00:14 +15: UI0616 transport: scrub-0.75 soft play-timeline
+00:15 +16: UI0616 transport: scrub-0.15 soft stop-timeline
+00:16 +17: UI0616 transport: scrub-0.35 soft stop-timeline
+00:17 +18: UI0616 transport: scrub-0.55 soft stop-timeline
+00:17 +19: UI0616 transport: scrub-0.75 soft stop-timeline
+00:18 +20: UI0616 transport: scrub-0.15 soft toggle-playback
+00:19 +21: UI0616 transport: scrub-0.35 soft toggle-playback
+00:20 +22: UI0616 transport: scrub-0.55 soft toggle-playback
+00:20 +23: UI0616 transport: scrub-0.75 soft toggle-playback
+00:21 +24: UI0616 type: rail <- 0616-rail-mixer
+00:22 +25: UI0616 type: rail 0616-rail-mixer then mixer
+00:24 +26: UI0616 type: rail <- 0616-rail-marker
+00:25 +27: UI0616 type: rail 0616-rail-marker then mixer
+00:26 +28: UI0616 type: rail <- 0616-rail-draft
+00:27 +29: UI0616 type: rail 0616-rail-draft then mixer
+00:28 +30: UI0616 type: rail <- 0616-rail-export
+00:29 +31: UI0616 type: rail 0616-rail-export then mixer
+00:30 +32: UI0616 type: rail <- 0616-rail-caption
+00:31 +33: UI0616 type: rail 0616-rail-caption then mixer
+00:32 +34: UI0616 type: rail <- 0616-rail-ai
+00:33 +35: UI0616 type: rail 0616-rail-ai then mixer
+00:35 +36: UI0616 type: rail <- 0616-rail-loudness
+00:35 +37: UI0616 type: rail 0616-rail-loudness then mixer
+00:37 +38: UI0616 type: rail <- 0616-rail-clip
+00:37 +39: UI0616 type: rail 0616-rail-clip then mixer
+00:39 +40: All tests passed!

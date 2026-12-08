@@ -1,0 +1,42 @@
+00:00 +0: loading /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0616_11_linux_test.dart
+00:00 +0: UI0616 drawer: switch localeAccessibility->hdrColor
+00:02 +1: UI0616 drawer: switch hdrColor->preview3d
+00:04 +2: UI0616 drawer: switch preview3d->cloudQuota
+00:06 +3: UI0616 drawer: switch cloudQuota->compliancePreflight
+00:06 +4: UI0616 drawer: switch compliancePreflight->subscriptionPaywall
+00:07 +5: UI0616 drawer: switch subscriptionPaywall->collabConflict
+00:08 +6: UI0616 drawer: switch collabConflict->aiExecution
+00:09 +7: UI0616 settings: soft apply-history-retention
+00:10 +8: UI0616 settings: apply-history-retention type rail
+00:11 +9: UI0616 settings: soft apply-storage-policy
+00:11 +10: UI0616 settings: apply-storage-policy type rail
+00:12 +11: UI0616 settings: soft configure-history-retention
+00:13 +12: UI0616 settings: configure-history-retention type rail
+00:14 +13: UI0616 settings: soft review-history-retention
+00:14 +14: UI0616 settings: review-history-retention type rail
+00:15 +15: UI0616 settings: soft collect-local-garbage
+00:15 +16: UI0616 settings: collect-local-garbage type rail
+00:16 +17: UI0616 settings: soft resource-preservation-panel
+00:17 +18: UI0616 settings: resource-preservation-panel type rail
+00:17 +19: UI0616 settings: soft resource-save-archive
+00:18 +20: UI0616 settings: resource-save-archive type rail
+00:19 +21: UI0616 settings: soft resource-save-json
+00:19 +22: UI0616 settings: resource-save-json type rail
+00:20 +23: UI0616 settings: soft resource-status
+00:21 +24: UI0616 settings: resource-status type rail
+00:21 +25: UI0616 settings: soft restore-archive
+00:22 +26: UI0616 settings: restore-archive type rail
+00:23 +27: UI0616 settings: soft checkpoint-name
+00:23 +28: UI0616 settings: checkpoint-name type rail
+00:24 +29: UI0616 settings: soft checkpoint-error
+00:25 +30: UI0616 settings: checkpoint-error type rail
+00:25 +31: UI0616 settings: soft settings-local-capabilities
+00:26 +32: UI0616 settings: settings-local-capabilities type rail
+00:27 +33: UI0616 settings: soft settings-local-drafts
+00:27 +34: UI0616 settings: settings-local-drafts type rail
+00:28 +35: UI0616 settings: soft settings-web-boundary
+00:29 +36: UI0616 settings: settings-web-boundary type rail
+00:29 +37: UI0616 export: soft cancel-export
+00:30 +38: UI0616 export: cancel-export scrub
+00:31 +39: UI0616 export: cancel-export then mixer tab
+00:32 +40: All tests passed!

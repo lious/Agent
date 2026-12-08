@@ -1,0 +1,42 @@
+00:00 +0: loading /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0616_10_linux_test.dart
+00:00 +0: UI0616 drawer: open modelPackManager soft panel key
+00:01 +1: UI0616 drawer: open modelPackManager scrub
+00:03 +2: UI0616 drawer: open aiExecution soft body
+00:05 +3: UI0616 drawer: open aiExecution soft panel key
+00:06 +4: UI0616 drawer: open aiExecution scrub
+00:07 +5: UI0616 drawer: open collabConflict soft body
+00:08 +6: UI0616 drawer: open collabConflict soft panel key
+00:09 +7: UI0616 drawer: open collabConflict scrub
+00:10 +8: UI0616 drawer: open subscriptionPaywall soft body
+00:11 +9: UI0616 drawer: open subscriptionPaywall soft panel key
+00:12 +10: UI0616 drawer: open subscriptionPaywall scrub
+00:12 +11: UI0616 drawer: open cloudQuota soft body
+00:13 +12: UI0616 drawer: open cloudQuota soft panel key
+00:13 +13: UI0616 drawer: open cloudQuota scrub
+00:14 +14: UI0616 drawer: open compliancePreflight soft body
+00:15 +15: UI0616 drawer: open compliancePreflight soft panel key
+00:16 +16: UI0616 drawer: open compliancePreflight scrub
+00:16 +17: UI0616 drawer: open audioLoudness soft body
+00:17 +18: UI0616 drawer: open audioLoudness soft panel key
+00:18 +19: UI0616 drawer: open audioLoudness scrub
+00:19 +20: UI0616 drawer: open localeAccessibility soft body
+00:20 +21: UI0616 drawer: open localeAccessibility soft panel key
+00:20 +22: UI0616 drawer: open localeAccessibility scrub
+00:21 +23: UI0616 drawer: open hdrColor soft body
+00:22 +24: UI0616 drawer: open hdrColor soft panel key
+00:23 +25: UI0616 drawer: open hdrColor scrub
+00:24 +26: UI0616 drawer: open preview3d soft body
+00:25 +27: UI0616 drawer: open preview3d soft panel key
+00:25 +28: UI0616 drawer: open preview3d scrub
+00:26 +29: UI0616 drawer: open hwCodec soft body
+00:27 +30: UI0616 drawer: open hwCodec soft panel key
+00:28 +31: UI0616 drawer: open hwCodec scrub
+00:28 +32: UI0616 drawer: open qaErase soft body
+00:29 +33: UI0616 drawer: open qaErase soft panel key
+00:30 +34: UI0616 drawer: open qaErase scrub
+00:31 +35: UI0616 drawer: switch aiExecution->audioLoudness
+00:32 +36: UI0616 drawer: switch audioLoudness->modelPackManager
+00:33 +37: UI0616 drawer: switch modelPackManager->hwCodec
+00:34 +38: UI0616 drawer: switch hwCodec->qaErase
+00:35 +39: UI0616 drawer: switch qaErase->localeAccessibility
+00:35 +40: All tests passed!

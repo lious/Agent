@@ -1,0 +1,42 @@
+00:00 +0: loading /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0616_4_linux_test.dart
+00:00 +0: UI0616 drafts: draft-0616-b soft draft-menu-open
+00:01 +1: UI0616 drafts: draft-0616-b soft draft-menu-rename
+00:01 +2: UI0616 drafts: draft-0616-b soft draft-menu-duplicate
+00:01 +3: UI0616 drafts: hub soft creation-hub-draft-draft-0616-c
+00:01 +4: UI0616 drafts: open menu creation-hub-draft-menu-draft-0616-c
+00:02 +5: UI0616 drafts: draft-0616-c then search
+00:02 +6: UI0616 drafts: draft-0616-c soft draft-menu-open
+00:02 +7: UI0616 drafts: draft-0616-c soft draft-menu-rename
+00:03 +8: UI0616 drafts: draft-0616-c soft draft-menu-duplicate
+00:03 +9: UI0616 drafts: hub soft creation-hub-draft-draft-0616-d
+00:03 +10: UI0616 drafts: open menu creation-hub-draft-menu-draft-0616-d
+00:03 +11: UI0616 drafts: draft-0616-d then search
+00:03 +12: UI0616 drafts: draft-0616-d soft draft-menu-open
+00:03 +13: UI0616 drafts: draft-0616-d soft draft-menu-rename
+00:04 +14: UI0616 drafts: draft-0616-d soft draft-menu-duplicate
+00:04 +15: UI0616 drafts: hub soft creation-hub-draft-draft-0616-e
+00:04 +16: UI0616 drafts: open menu creation-hub-draft-menu-draft-0616-e
+00:04 +17: UI0616 drafts: draft-0616-e then search
+00:04 +18: UI0616 drafts: draft-0616-e soft draft-menu-open
+00:05 +19: UI0616 drafts: draft-0616-e soft draft-menu-rename
+00:05 +20: UI0616 drafts: draft-0616-e soft draft-menu-duplicate
+00:05 +21: UI0616 drafts: type rename 0616-rename-alpha
+00:05 +22: UI0616 drafts: type rename 0616-rename-bravo
+00:05 +23: UI0616 drafts: type rename 0616-rename-charlie
+00:05 +24: UI0616 drafts: type rename 0616-rename-delta
+00:06 +25: UI0616 drafts: type rename 0616-rename-echo
+00:06 +26: UI0616 drafts: type rename 0616-rename-foxtrot
+00:06 +27: UI0616 timeline: soft workbench-clip-clip-v1
+00:07 +28: UI0616 timeline: workbench-clip-clip-v1 soft filmstrip
+00:09 +29: UI0616 timeline: workbench-clip-clip-v1 then pro-tab-基础
+00:10 +30: UI0616 timeline: workbench-clip-clip-v1 then pro-tab-动效
+00:12 +31: UI0616 timeline: workbench-clip-clip-v1 then pro-tab-调色
+00:13 +32: UI0616 timeline: workbench-clip-clip-v1 then pro-tab-混音
+00:15 +33: UI0616 timeline: workbench-clip-clip-v1 then pro-tab-动态字幕
+00:16 +34: UI0616 timeline: workbench-clip-clip-v1 then pro-tab-品牌
+00:17 +35: UI0616 timeline: workbench-clip-clip-v1 scrub-0.62
+00:18 +36: UI0616 timeline: soft workbench-clip-clip-v2
+00:19 +37: UI0616 timeline: workbench-clip-clip-v2 soft filmstrip
+00:20 +38: UI0616 timeline: workbench-clip-clip-v2 then pro-tab-基础
+00:21 +39: UI0616 timeline: workbench-clip-clip-v2 then pro-tab-动效
+00:22 +40: All tests passed!

@@ -1,0 +1,42 @@
+00:00 +0: loading /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0616_6_linux_test.dart
+00:00 +0: UI0616 timeline: workbench-clip-insert-2 scrub-0.62
+00:03 +1: UI0616 marker: seeded scrub soft marker-panel
+00:04 +2: UI0616 marker: settings path soft marker-panel
+00:05 +3: UI0616 marker: seeded scrub soft marker-add
+00:06 +4: UI0616 marker: settings path soft marker-add
+00:06 +5: UI0616 marker: seeded scrub soft marker-add-anchored
+00:07 +6: UI0616 marker: settings path soft marker-add-anchored
+00:08 +7: UI0616 marker: seeded scrub soft marker-edit
+00:09 +8: UI0616 marker: settings path soft marker-edit
+00:09 +9: UI0616 marker: seeded scrub soft marker-delete
+00:10 +10: UI0616 marker: settings path soft marker-delete
+00:11 +11: UI0616 marker: seeded scrub soft marker-follow-clip
+00:12 +12: UI0616 marker: settings path soft marker-follow-clip
+00:12 +13: UI0616 marker: seeded scrub soft marker-make-absolute
+00:13 +14: UI0616 marker: settings path soft marker-make-absolute
+00:14 +15: UI0616 marker: seeded scrub soft marker-ripple
+00:15 +16: UI0616 marker: settings path soft marker-ripple
+00:15 +17: UI0616 marker: seeded scrub soft marker-import-sidecar
+00:16 +18: UI0616 marker: settings path soft marker-import-sidecar
+00:17 +19: UI0616 marker: seeded scrub soft marker-export-sidecar
+00:17 +20: UI0616 marker: settings path soft marker-export-sidecar
+00:18 +21: UI0616 marker: seeded scrub soft marker-label
+00:19 +22: UI0616 marker: settings path soft marker-label
+00:19 +23: UI0616 marker: seeded scrub soft marker-time
+00:20 +24: UI0616 marker: settings path soft marker-time
+00:21 +25: UI0616 marker: seeded scrub soft marker-duration
+00:22 +26: UI0616 marker: settings path soft marker-duration
+00:22 +27: UI0616 marker: seeded scrub soft marker-sidecar-path
+00:23 +28: UI0616 marker: settings path soft marker-sidecar-path
+00:24 +29: UI0616 media: soft media-entry-p40-ui-0616-a
+00:24 +30: UI0616 media: media-entry-p40-ui-0616-a then ai drawer
+00:25 +31: UI0616 media: media-entry-p40-ui-0616-a type search
+00:26 +32: UI0616 media: media-entry-p40-ui-0616-a then captions tab
+00:27 +33: UI0616 media: soft media-entry-p40-ui-0616-b
+00:28 +34: UI0616 media: media-entry-p40-ui-0616-b then ai drawer
+00:29 +35: UI0616 media: media-entry-p40-ui-0616-b type search
+00:29 +36: UI0616 media: media-entry-p40-ui-0616-b then captions tab
+00:30 +37: UI0616 media: soft media-entry-p40-ui-0616-audio
+00:31 +38: UI0616 media: media-entry-p40-ui-0616-audio then ai drawer
+00:32 +39: UI0616 media: media-entry-p40-ui-0616-audio type search
+00:32 +40: All tests passed!

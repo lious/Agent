@@ -1,0 +1,6 @@
+ADR 0616 t424u+t425u Linux visual interactive UI
+Command: one-file-at-a-time flutter test commercial_ui_interactive_0616_{1..14}_linux_test.dart
+Result: 553/553 All tests passed
+Breakdown: files 1-13 = 40 each; file 14 = 33
+Timezone: Asia/Shanghai
+Recorded: 2026-12-08

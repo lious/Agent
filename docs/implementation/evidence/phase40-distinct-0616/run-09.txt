@@ -1,0 +1,42 @@
+00:00 +0: loading /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0616_9_linux_test.dart
+00:00 +0: UI0616 ai: type 0616-prompt-alpha then run videoMaskTracking
+00:02 +1: UI0616 ai: type 0616-prompt-bravo then run videoMaskTracking
+00:04 +2: UI0616 ai: type 0616-prompt-charlie then run videoMaskTracking
+00:05 +3: UI0616 ai: soft ai-action-row-tts
+00:06 +4: UI0616 ai: soft ai-action-preflight-tts
+00:07 +5: UI0616 ai: soft ai-action-run-tts
+00:08 +6: UI0616 ai: type 0616-prompt-alpha then run tts
+00:09 +7: UI0616 ai: type 0616-prompt-bravo then run tts
+00:10 +8: UI0616 ai: type 0616-prompt-charlie then run tts
+00:11 +9: UI0616 ai: soft ai-action-row-voiceClone
+00:12 +10: UI0616 ai: soft ai-action-preflight-voiceClone
+00:13 +11: UI0616 ai: soft ai-action-run-voiceClone
+00:13 +12: UI0616 ai: type 0616-prompt-alpha then run voiceClone
+00:14 +13: UI0616 ai: type 0616-prompt-bravo then run voiceClone
+00:15 +14: UI0616 ai: type 0616-prompt-charlie then run voiceClone
+00:16 +15: UI0616 ai: soft ai-action-row-localAgent
+00:17 +16: UI0616 ai: soft ai-action-preflight-localAgent
+00:18 +17: UI0616 ai: soft ai-action-run-localAgent
+00:19 +18: UI0616 ai: type 0616-prompt-alpha then run localAgent
+00:19 +19: UI0616 ai: type 0616-prompt-bravo then run localAgent
+00:20 +20: UI0616 ai: type 0616-prompt-charlie then run localAgent
+00:21 +21: UI0616 ai: soft ai-action-row-localMusicGeneration
+00:22 +22: UI0616 ai: soft ai-action-preflight-localMusicGeneration
+00:23 +23: UI0616 ai: soft ai-action-run-localMusicGeneration
+00:23 +24: UI0616 ai: type 0616-prompt-alpha then run localMusicGeneration
+00:24 +25: UI0616 ai: type 0616-prompt-bravo then run localMusicGeneration
+00:25 +26: UI0616 ai: type 0616-prompt-charlie then run localMusicGeneration
+00:26 +27: UI0616 ai: soft ai-action-row-offlineMultimodalIngest
+00:26 +28: UI0616 ai: soft ai-action-preflight-offlineMultimodalIngest
+00:27 +29: UI0616 ai: soft ai-action-run-offlineMultimodalIngest
+00:28 +30: UI0616 ai: type 0616-prompt-alpha then run offlineMultimodalIngest
+00:29 +31: UI0616 ai: type 0616-prompt-bravo then run offlineMultimodalIngest
+00:30 +32: UI0616 ai: type 0616-prompt-charlie then run offlineMultimodalIngest
+00:30 +33: UI0616 ai: soft ai-action-row-localSfxGated
+00:31 +34: UI0616 ai: soft ai-action-preflight-localSfxGated
+00:32 +35: UI0616 ai: soft ai-action-run-localSfxGated
+00:33 +36: UI0616 ai: type 0616-prompt-alpha then run localSfxGated
+00:34 +37: UI0616 ai: type 0616-prompt-bravo then run localSfxGated
+00:34 +38: UI0616 ai: type 0616-prompt-charlie then run localSfxGated
+00:35 +39: UI0616 drawer: open modelPackManager soft body
+00:36 +40: All tests passed!

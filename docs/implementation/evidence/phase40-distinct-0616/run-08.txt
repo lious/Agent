@@ -1,0 +1,42 @@
+00:00 +0: loading /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0616_8_linux_test.dart
+00:00 +0: UI0616 caption: caption-export-status type rail
+00:03 +1: UI0616 ai: soft ai-action-row-asrSubtitles
+00:05 +2: UI0616 ai: soft ai-action-preflight-asrSubtitles
+00:06 +3: UI0616 ai: soft ai-action-run-asrSubtitles
+00:07 +4: UI0616 ai: type 0616-prompt-alpha then run asrSubtitles
+00:08 +5: UI0616 ai: type 0616-prompt-bravo then run asrSubtitles
+00:09 +6: UI0616 ai: type 0616-prompt-charlie then run asrSubtitles
+00:09 +7: UI0616 ai: soft ai-action-row-audioStemSplit
+00:10 +8: UI0616 ai: soft ai-action-preflight-audioStemSplit
+00:11 +9: UI0616 ai: soft ai-action-run-audioStemSplit
+00:12 +10: UI0616 ai: type 0616-prompt-alpha then run audioStemSplit
+00:13 +11: UI0616 ai: type 0616-prompt-bravo then run audioStemSplit
+00:14 +12: UI0616 ai: type 0616-prompt-charlie then run audioStemSplit
+00:15 +13: UI0616 ai: soft ai-action-row-imageSmartMask
+00:15 +14: UI0616 ai: soft ai-action-preflight-imageSmartMask
+00:16 +15: UI0616 ai: soft ai-action-run-imageSmartMask
+00:17 +16: UI0616 ai: type 0616-prompt-alpha then run imageSmartMask
+00:18 +17: UI0616 ai: type 0616-prompt-bravo then run imageSmartMask
+00:18 +18: UI0616 ai: type 0616-prompt-charlie then run imageSmartMask
+00:19 +19: UI0616 ai: soft ai-action-row-imageCutout
+00:20 +20: UI0616 ai: soft ai-action-preflight-imageCutout
+00:21 +21: UI0616 ai: soft ai-action-run-imageCutout
+00:22 +22: UI0616 ai: type 0616-prompt-alpha then run imageCutout
+00:23 +23: UI0616 ai: type 0616-prompt-bravo then run imageCutout
+00:23 +24: UI0616 ai: type 0616-prompt-charlie then run imageCutout
+00:24 +25: UI0616 ai: soft ai-action-row-imageInpaint
+00:25 +26: UI0616 ai: soft ai-action-preflight-imageInpaint
+00:26 +27: UI0616 ai: soft ai-action-run-imageInpaint
+00:26 +28: UI0616 ai: type 0616-prompt-alpha then run imageInpaint
+00:27 +29: UI0616 ai: type 0616-prompt-bravo then run imageInpaint
+00:28 +30: UI0616 ai: type 0616-prompt-charlie then run imageInpaint
+00:29 +31: UI0616 ai: soft ai-action-row-superResolution
+00:29 +32: UI0616 ai: soft ai-action-preflight-superResolution
+00:30 +33: UI0616 ai: soft ai-action-run-superResolution
+00:31 +34: UI0616 ai: type 0616-prompt-alpha then run superResolution
+00:32 +35: UI0616 ai: type 0616-prompt-bravo then run superResolution
+00:32 +36: UI0616 ai: type 0616-prompt-charlie then run superResolution
+00:33 +37: UI0616 ai: soft ai-action-row-videoMaskTracking
+00:34 +38: UI0616 ai: soft ai-action-preflight-videoMaskTracking
+00:35 +39: UI0616 ai: soft ai-action-run-videoMaskTracking
+00:36 +40: All tests passed!

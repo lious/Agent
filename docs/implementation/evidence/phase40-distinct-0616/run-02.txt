@@ -1,0 +1,42 @@
+00:00 +0: loading /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0616_2_linux_test.dart
+00:00 +0: UI0616 mixer: p12-bus-mute-master then pro-基础
+00:04 +1: UI0616 mixer: p12-bus-mute-master then drawer-ai
+00:07 +2: UI0616 mixer: open 混音 soft p12-bus-solo-master
+00:08 +3: UI0616 mixer: p12-bus-solo-master then scrub
+00:10 +4: UI0616 mixer: p12-bus-solo-master then type-rail
+00:13 +5: UI0616 mixer: p12-bus-solo-master then open-media
+00:14 +6: UI0616 mixer: p12-bus-solo-master then pro-基础
+00:16 +7: UI0616 mixer: p12-bus-solo-master then drawer-ai
+00:18 +8: UI0616 mixer: p12-bus-duck-on scrub-0.12
+00:20 +9: UI0616 mixer: p12-bus-duck-on scrub-0.44
+00:22 +10: UI0616 mixer: p12-bus-duck-on scrub-0.71
+00:23 +11: UI0616 mixer: p12-bus-duck-off scrub-0.12
+00:25 +12: UI0616 mixer: p12-bus-duck-off scrub-0.44
+00:27 +13: UI0616 mixer: p12-bus-duck-off scrub-0.71
+00:30 +14: UI0616 mixer: p12-bus-mix-run scrub-0.12
+00:32 +15: UI0616 mixer: p12-bus-mix-run scrub-0.44
+00:34 +16: UI0616 mixer: p12-bus-mix-run scrub-0.71
+00:36 +17: UI0616 mixer: p12-loudness-audit scrub-0.12
+00:38 +18: UI0616 mixer: p12-loudness-audit scrub-0.44
+00:40 +19: UI0616 mixer: p12-loudness-audit scrub-0.71
+00:42 +20: UI0616 mixer: p12-loudness-badge scrub-0.12
+00:44 +21: UI0616 mixer: p12-loudness-badge scrub-0.44
+00:45 +22: UI0616 mixer: p12-loudness-badge scrub-0.71
+00:47 +23: UI0616 mixer: soft p12-loudness-preset-ebu-r128
+00:49 +24: UI0616 mixer: p12-loudness-preset-ebu-r128 then mix-run
+00:51 +25: UI0616 mixer: p12-loudness-preset-ebu-r128 then settings
+00:52 +26: UI0616 mixer: soft p12-loudness-preset-atsc-a85
+00:54 +27: UI0616 mixer: p12-loudness-preset-atsc-a85 then mix-run
+00:55 +28: UI0616 mixer: p12-loudness-preset-atsc-a85 then settings
+00:57 +29: UI0616 mixer: soft p12-loudness-preset-youtube
+00:58 +30: UI0616 mixer: p12-loudness-preset-youtube then mix-run
+01:00 +31: UI0616 mixer: p12-loudness-preset-youtube then settings
+01:02 +32: UI0616 mixer: soft p12-loudness-preset-apple-podcasts
+01:03 +33: UI0616 mixer: p12-loudness-preset-apple-podcasts then mix-run
+01:05 +34: UI0616 mixer: p12-loudness-preset-apple-podcasts then settings
+01:07 +35: UI0616 mixer: soft p12-loudness-preset-short-video-vertical
+01:08 +36: UI0616 mixer: p12-loudness-preset-short-video-vertical then mix-run
+01:10 +37: UI0616 mixer: p12-loudness-preset-short-video-vertical then settings
+01:12 +38: UI0616 loudness: drawer soft loudness-preset-youtube-web
+01:12 +39: UI0616 loudness: loudness-preset-youtube-web then measure
+01:13 +40: All tests passed!

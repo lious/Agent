@@ -1,0 +1,42 @@
+00:00 +0: loading /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0616_3_linux_test.dart
+00:00 +0: UI0616 loudness: loudness-preset-youtube-web then normalize
+00:02 +1: UI0616 loudness: loudness-preset-youtube-web then preview
+00:03 +2: UI0616 loudness: drawer soft loudness-preset-podcast-mobile
+00:04 +3: UI0616 loudness: loudness-preset-podcast-mobile then measure
+00:05 +4: UI0616 loudness: loudness-preset-podcast-mobile then normalize
+00:06 +5: UI0616 loudness: loudness-preset-podcast-mobile then preview
+00:07 +6: UI0616 loudness: drawer soft loudness-preset-ebu-r128
+00:08 +7: UI0616 loudness: loudness-preset-ebu-r128 then measure
+00:09 +8: UI0616 loudness: loudness-preset-ebu-r128 then normalize
+00:10 +9: UI0616 loudness: loudness-preset-ebu-r128 then preview
+00:11 +10: UI0616 loudness: soft ceiling -0.5
+00:12 +11: UI0616 loudness: ceiling -0.5 then undo
+00:13 +12: UI0616 loudness: ceiling -0.5 scrub
+00:14 +13: UI0616 loudness: soft ceiling -1.0
+00:15 +14: UI0616 loudness: ceiling -1.0 then undo
+00:15 +15: UI0616 loudness: ceiling -1.0 scrub
+00:16 +16: UI0616 loudness: soft ceiling -2.0
+00:17 +17: UI0616 loudness: ceiling -2.0 then undo
+00:18 +18: UI0616 loudness: ceiling -2.0 scrub
+00:19 +19: UI0616 drafts: hub soft creation-hub-draft-draft-demo-1
+00:19 +20: UI0616 drafts: open menu creation-hub-draft-menu-draft-demo-1
+00:20 +21: UI0616 drafts: draft-demo-1 then search
+00:20 +22: UI0616 drafts: draft-demo-1 soft draft-menu-open
+00:20 +23: UI0616 drafts: draft-demo-1 soft draft-menu-rename
+00:20 +24: UI0616 drafts: draft-demo-1 soft draft-menu-duplicate
+00:20 +25: UI0616 drafts: hub soft creation-hub-draft-draft-demo-2
+00:21 +26: UI0616 drafts: open menu creation-hub-draft-menu-draft-demo-2
+00:21 +27: UI0616 drafts: draft-demo-2 then search
+00:21 +28: UI0616 drafts: draft-demo-2 soft draft-menu-open
+00:21 +29: UI0616 drafts: draft-demo-2 soft draft-menu-rename
+00:21 +30: UI0616 drafts: draft-demo-2 soft draft-menu-duplicate
+00:21 +31: UI0616 drafts: hub soft creation-hub-draft-draft-0616-a
+00:21 +32: UI0616 drafts: open menu creation-hub-draft-menu-draft-0616-a
+00:22 +33: UI0616 drafts: draft-0616-a then search
+00:22 +34: UI0616 drafts: draft-0616-a soft draft-menu-open
+00:22 +35: UI0616 drafts: draft-0616-a soft draft-menu-rename
+00:22 +36: UI0616 drafts: draft-0616-a soft draft-menu-duplicate
+00:22 +37: UI0616 drafts: hub soft creation-hub-draft-draft-0616-b
+00:22 +38: UI0616 drafts: open menu creation-hub-draft-menu-draft-0616-b
+00:22 +39: UI0616 drafts: draft-0616-b then search
+00:23 +40: All tests passed!

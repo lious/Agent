@@ -1,0 +1,35 @@
+00:00 +0: loading /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0616_14_linux_test.dart
+00:00 +0: UI0616 media: offline seed soft offline-media-banner
+00:02 +1: UI0616 type-pad: workbench-rail-search <- 0616-pad-rail-1
+00:03 +2: UI0616 type-pad: workbench-rail-search <- 0616-pad-rail-2
+00:05 +3: UI0616 type-pad: workbench-rail-search <- 0616-pad-rail-3
+00:06 +4: UI0616 type-pad: workbench-rail-search <- 0616-pad-rail-4
+00:07 +5: UI0616 type-pad: media-bin-search <- 0616-pad-bin-1
+00:07 +6: UI0616 type-pad: media-bin-search <- 0616-pad-bin-2
+00:08 +7: UI0616 type-pad: media-bin-search <- 0616-pad-bin-3
+00:09 +8: UI0616 type-pad: ai-action-input <- 0616-pad-ai-1
+00:10 +9: UI0616 type-pad: ai-action-input <- 0616-pad-ai-2
+00:11 +10: UI0616 type-pad: ai-action-input <- 0616-pad-ai-3
+00:12 +11: UI0616 type-pad: creation-hub-search <- 0616-pad-hub-1
+00:12 +12: UI0616 type-pad: creation-hub-search <- 0616-pad-hub-2
+00:12 +13: UI0616 type-pad: creation-hub-search <- 0616-pad-hub-3
+00:12 +14: UI0616 type-pad: creation-hub-search <- 0616-pad-hub-4
+00:12 +15: UI0616 type-pad: creation-hub-search <- 0616-pad-hub-5
+00:12 +16: UI0616 mixer-pad: mute-dialog scrub-0.22
+00:15 +17: UI0616 mixer-pad: mute-dialog scrub-0.66
+00:17 +18: UI0616 mixer-pad: mute-music scrub-0.22
+00:19 +19: UI0616 mixer-pad: mute-music scrub-0.66
+00:21 +20: UI0616 mixer-pad: mute-sfx scrub-0.22
+00:23 +21: UI0616 mixer-pad: mute-sfx scrub-0.66
+00:25 +22: UI0616 mixer-pad: mute-master scrub-0.22
+00:26 +23: UI0616 mixer-pad: mute-master scrub-0.66
+00:28 +24: UI0616 drawer-pad: switch aiExecution->qaErase
+00:30 +25: UI0616 drawer-pad: switch audioLoudness->hdrColor
+00:31 +26: UI0616 drawer-pad: switch hwCodec->cloudQuota
+00:31 +27: UI0616 drawer-pad: switch preview3d->localeAccessibility
+00:32 +28: UI0616 drawer-pad: switch modelPackManager->compliancePreflight
+00:33 +29: UI0616 drawer-pad: switch subscriptionPaywall->aiExecution
+00:34 +30: UI0616 caption-pad: export srt then mixer
+00:35 +31: UI0616 caption-pad: export vtt then mixer
+00:36 +32: UI0616 caption-pad: export ass then mixer
+00:37 +33: All tests passed!

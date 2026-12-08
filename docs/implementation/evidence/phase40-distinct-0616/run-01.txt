@@ -1,0 +1,42 @@
+00:00 +0: loading /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0616_1_linux_test.dart
+00:00 +0: UI0616 mixer: open 混音 soft p12-bus-mute-dialog
+00:04 +1: UI0616 mixer: p12-bus-mute-dialog then scrub
+00:06 +2: UI0616 mixer: p12-bus-mute-dialog then type-rail
+00:09 +3: UI0616 mixer: p12-bus-mute-dialog then open-media
+00:11 +4: UI0616 mixer: p12-bus-mute-dialog then pro-基础
+00:12 +5: UI0616 mixer: p12-bus-mute-dialog then drawer-ai
+00:14 +6: UI0616 mixer: open 混音 soft p12-bus-solo-dialog
+00:16 +7: UI0616 mixer: p12-bus-solo-dialog then scrub
+00:18 +8: UI0616 mixer: p12-bus-solo-dialog then type-rail
+00:20 +9: UI0616 mixer: p12-bus-solo-dialog then open-media
+00:21 +10: UI0616 mixer: p12-bus-solo-dialog then pro-基础
+00:22 +11: UI0616 mixer: p12-bus-solo-dialog then drawer-ai
+00:24 +12: UI0616 mixer: open 混音 soft p12-bus-mute-music
+00:25 +13: UI0616 mixer: p12-bus-mute-music then scrub
+00:27 +14: UI0616 mixer: p12-bus-mute-music then type-rail
+00:29 +15: UI0616 mixer: p12-bus-mute-music then open-media
+00:30 +16: UI0616 mixer: p12-bus-mute-music then pro-基础
+00:32 +17: UI0616 mixer: p12-bus-mute-music then drawer-ai
+00:34 +18: UI0616 mixer: open 混音 soft p12-bus-solo-music
+00:35 +19: UI0616 mixer: p12-bus-solo-music then scrub
+00:37 +20: UI0616 mixer: p12-bus-solo-music then type-rail
+00:39 +21: UI0616 mixer: p12-bus-solo-music then open-media
+00:41 +22: UI0616 mixer: p12-bus-solo-music then pro-基础
+00:43 +23: UI0616 mixer: p12-bus-solo-music then drawer-ai
+00:45 +24: UI0616 mixer: open 混音 soft p12-bus-mute-sfx
+00:46 +25: UI0616 mixer: p12-bus-mute-sfx then scrub
+00:48 +26: UI0616 mixer: p12-bus-mute-sfx then type-rail
+00:50 +27: UI0616 mixer: p12-bus-mute-sfx then open-media
+00:51 +28: UI0616 mixer: p12-bus-mute-sfx then pro-基础
+00:53 +29: UI0616 mixer: p12-bus-mute-sfx then drawer-ai
+00:54 +30: UI0616 mixer: open 混音 soft p12-bus-solo-sfx
+00:56 +31: UI0616 mixer: p12-bus-solo-sfx then scrub
+00:58 +32: UI0616 mixer: p12-bus-solo-sfx then type-rail
+00:59 +33: UI0616 mixer: p12-bus-solo-sfx then open-media
+01:01 +34: UI0616 mixer: p12-bus-solo-sfx then pro-基础
+01:03 +35: UI0616 mixer: p12-bus-solo-sfx then drawer-ai
+01:05 +36: UI0616 mixer: open 混音 soft p12-bus-mute-master
+01:06 +37: UI0616 mixer: p12-bus-mute-master then scrub
+01:08 +38: UI0616 mixer: p12-bus-mute-master then type-rail
+01:10 +39: UI0616 mixer: p12-bus-mute-master then open-media
+01:11 +40: All tests passed!

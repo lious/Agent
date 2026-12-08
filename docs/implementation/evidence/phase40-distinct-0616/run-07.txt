@@ -1,0 +1,42 @@
+00:00 +0: loading /workspace/agent-foundation-20261125/packages/studio_editor_ui/test/commercial/commercial_ui_interactive_0616_7_linux_test.dart
+00:00 +0: UI0616 media: media-entry-p40-ui-0616-audio then captions tab
+00:03 +1: UI0616 media: soft media-entry-p40-ui-0616-c
+00:03 +2: UI0616 media: media-entry-p40-ui-0616-c then ai drawer
+00:05 +3: UI0616 media: media-entry-p40-ui-0616-c type search
+00:05 +4: UI0616 media: media-entry-p40-ui-0616-c then captions tab
+00:07 +5: UI0616 caption: 动态字幕 soft pro-caption-export-srt
+00:08 +6: UI0616 caption: pro-caption-export-srt scrub
+00:10 +7: UI0616 caption: pro-caption-export-srt type rail
+00:12 +8: UI0616 caption: 动态字幕 soft pro-caption-export-vtt
+00:13 +9: UI0616 caption: pro-caption-export-vtt scrub
+00:14 +10: UI0616 caption: pro-caption-export-vtt type rail
+00:16 +11: UI0616 caption: 动态字幕 soft pro-caption-export-ass
+00:17 +12: UI0616 caption: pro-caption-export-ass scrub
+00:18 +13: UI0616 caption: pro-caption-export-ass type rail
+00:19 +14: UI0616 caption: 动态字幕 soft pro-caption-state
+00:20 +15: UI0616 caption: pro-caption-state scrub
+00:21 +16: UI0616 caption: pro-caption-state type rail
+00:23 +17: UI0616 caption: 动态字幕 soft pro-caption-secondary
+00:24 +18: UI0616 caption: pro-caption-secondary scrub
+00:25 +19: UI0616 caption: pro-caption-secondary type rail
+00:27 +20: UI0616 caption: 动态字幕 soft caption-import-srt
+00:28 +21: UI0616 caption: caption-import-srt scrub
+00:29 +22: UI0616 caption: caption-import-srt type rail
+00:31 +23: UI0616 caption: 动态字幕 soft caption-import-vtt
+00:32 +24: UI0616 caption: caption-import-vtt scrub
+00:33 +25: UI0616 caption: caption-import-vtt type rail
+00:35 +26: UI0616 caption: 动态字幕 soft caption-import-ass
+00:36 +27: UI0616 caption: caption-import-ass scrub
+00:37 +28: UI0616 caption: caption-import-ass type rail
+00:38 +29: UI0616 caption: 动态字幕 soft caption-export-srt
+00:39 +30: UI0616 caption: caption-export-srt scrub
+00:41 +31: UI0616 caption: caption-export-srt type rail
+00:42 +32: UI0616 caption: 动态字幕 soft caption-export-vtt
+00:43 +33: UI0616 caption: caption-export-vtt scrub
+00:44 +34: UI0616 caption: caption-export-vtt type rail
+00:46 +35: UI0616 caption: 动态字幕 soft caption-export-ass
+00:47 +36: UI0616 caption: caption-export-ass scrub
+00:48 +37: UI0616 caption: caption-export-ass type rail
+00:50 +38: UI0616 caption: 动态字幕 soft caption-export-status
+00:51 +39: UI0616 caption: caption-export-status scrub
+00:53 +40: All tests passed!
