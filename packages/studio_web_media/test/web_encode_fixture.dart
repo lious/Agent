@@ -3,13 +3,12 @@ import 'dart:typed_data';
 
 import 'package:studio_web_media/studio_web_media.dart';
 
-/// Chrome-spike MP4 (ADR 0594). Real ftyp — not studweb1 padding.
-Uint8List loadWebRealEncodeFixture() {
+Uint8List _loadNamed(String name) {
   final candidates = [
-    'test/fixtures/tiny-avc-webcodecs-mediabunny.mp4',
-    'packages/studio_web_media/test/fixtures/tiny-avc-webcodecs-mediabunny.mp4',
-    '../packages/studio_web_media/test/fixtures/tiny-avc-webcodecs-mediabunny.mp4',
-    '../../packages/studio_web_media/test/fixtures/tiny-avc-webcodecs-mediabunny.mp4',
+    'test/fixtures/$name',
+    'packages/studio_web_media/test/fixtures/$name',
+    '../packages/studio_web_media/test/fixtures/$name',
+    '../../packages/studio_web_media/test/fixtures/$name',
   ];
   for (final path in candidates) {
     final f = File(path);
@@ -24,8 +23,29 @@ Uint8List loadWebRealEncodeFixture() {
       return Uint8List.fromList(bytes);
     }
   }
-  throw StateError('ADR 0594 fixture tiny-avc-webcodecs-mediabunny.mp4 not found');
+  throw StateError('ADR fixture $name not found');
 }
 
-WebEncodePipeline fixtureEncodePipeline() =>
-    FixtureWebEncodePipeline(loadWebRealEncodeFixture());
+/// Prefer H.264+AAC spike fixture; fall back to video-only.
+Uint8List loadWebRealEncodeFixture({bool requireAudio = true}) {
+  try {
+    final av = _loadNamed('tiny-avc-aac-webcodecs-mediabunny.mp4');
+    if (requireAudio && !looksLikeMp4HasAudioTrack(av)) {
+      throw StateError('A/V fixture missing audio track');
+    }
+    return av;
+  } catch (_) {
+    final v = _loadNamed('tiny-avc-webcodecs-mediabunny.mp4');
+    if (requireAudio && !looksLikeMp4HasAudioTrack(v)) {
+      throw StateError('default fixture missing audio; need ADR 0597 A/V fixture');
+    }
+    return v;
+  }
+}
+
+WebEncodePipeline fixtureEncodePipeline({bool requireAudio = true}) =>
+    FixtureWebEncodePipeline(
+      loadWebRealEncodeFixture(requireAudio: requireAudio),
+      requireAudioTrack: requireAudio,
+      pipelineNote: 'webcodecs+mediabunny',
+    );

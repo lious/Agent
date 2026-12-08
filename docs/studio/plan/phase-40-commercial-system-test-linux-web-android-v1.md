@@ -1,9 +1,15 @@
-# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.29
+# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.30
 
 日期：2026-12-07（Asia/Shanghai）  
 基线 tip（第一轮报告）：`a7e5e476596e622176bb9bccedc6750db2838ce4`（ADR 0564）  
 计划原文：`7e058a8c`（ADR 0562）；CST-W1：`724b66cf`（ADR 0563）  
 English theme: *Full commercial-launch coverage — every feature & operation chain on Linux/Web/Android; no sampling theater*
+
+## 0aa. v1.30 修订（ADR 0597 · Web H.264+AAC mux + 多输入诚实拒绝）
+
+- 深化 ADR 0594：H.264 预设 mux AAC（WebCodecs AudioEncoder 优先，否则 prebaked AAC-LC + mediabunny）；多输入无 demux 时 `WEB_ENCODE_MULTI_INPUT_DEMUX_UNSUPPORTED`。
+- 证据：`docs/implementation/evidence/web-real-encode-0597/`（`formal60sClaimed=false`）。
+- 60s 正式矩阵仍开放；acceptancePolicy 全 false；不改 frozen remainingAcceptance；不动 distinct/0596 清单。
 
 ## 0z. v1.29 修订（ADR 0594 · 真实 WebCodecs + mediabunny 编码）
 

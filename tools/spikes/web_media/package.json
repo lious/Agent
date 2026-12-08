@@ -9,5 +9,9 @@
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "type": "commonjs"
+  "type": "commonjs",
+  "dependencies": {
+    "mediabunny": "^1.66.5",
+    "puppeteer-core": "^26.0.0"
+  }
 }

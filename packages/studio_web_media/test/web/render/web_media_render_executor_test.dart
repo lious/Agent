@@ -97,8 +97,11 @@ void main() {
       expect(vault.hasNonEmpty(result.outputPath), isTrue);
       final out = vault.bytesFor(result.outputPath)!;
       expect(out.length, result.bytes);
-      expect(looksLikeMp4Ftyp(out), isTrue, reason: 'ADR 0594 real MP4 ftyp');
+      expect(looksLikeMp4Ftyp(out), isTrue, reason: 'ADR 0594/0597 real MP4 ftyp');
       expect(looksLikeStudwebSynthetic(out), isFalse);
+      expect(looksLikeMp4HasAudioTrack(out), isTrue, reason: 'ADR 0597 AAC mux');
+      expect(result.encoderNote, contains('audio=mp4a.40.2'));
+      expect(result.encoderNote, contains('multiInputDemux=false'));
       expect(progress.first, lessThan(0.2));
       expect(progress.last, 1);
     },
@@ -247,5 +250,40 @@ void main() {
     expect(looksLikeMp4Ftyp(bytes), isTrue);
     expect(looksLikeStudwebSynthetic(bytes), isFalse);
     expect(bytes.length, greaterThan(1000));
+  });
+
+  test('ADR 0597 refuses multi-input without demux (honesty)', () async {
+    final ex = executor();
+    await expectLater(
+      ex.execute(
+        req(
+          inputs: const [
+            RenderInputClip(
+              path: 'opfs://in/a.mp4',
+              timelineStartUs: 0,
+              durationUs: 500000,
+            ),
+            RenderInputClip(
+              path: 'opfs://in/b.mp4',
+              timelineStartUs: 500000,
+              durationUs: 500000,
+            ),
+          ],
+        ),
+      ),
+      throwsA(
+        isA<RenderExecutionException>().having(
+          (e) => e.code,
+          'code',
+          'WEB_ENCODE_MULTI_INPUT_DEMUX_UNSUPPORTED',
+        ),
+      ),
+    );
+  });
+
+  test('ADR 0597 A/V fixture has ftyp + mp4a/soun', () {
+    final bytes = loadWebRealEncodeFixture(requireAudio: true);
+    expect(looksLikeMp4Ftyp(bytes), isTrue);
+    expect(looksLikeMp4HasAudioTrack(bytes), isTrue);
   });
 }

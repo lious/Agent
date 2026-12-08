@@ -32,3 +32,7 @@ Happy-path Web encode receipts are inspectable MP4 containers (ftyp).
 Formal 60s Chrome/Edge matrix and Safari/Firefox qualification remain open.
 Audio-only / WebM VP9 mux paths are not yet implemented in the JS bridge
 (H.264/AVC in MP4 is the first real encode path).
+
+## Follow-up
+
+Deepened by **ADR 0597** (AAC mux + multi-input honesty).

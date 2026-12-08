@@ -60,6 +60,8 @@ void main() {
       final out = executor.vault.bytesFor(result.outputPath)!;
       expect(looksLikeMp4Ftyp(out), isTrue);
       expect(looksLikeStudwebSynthetic(out), isFalse);
+      expect(looksLikeMp4HasAudioTrack(out), isTrue);
+      expect(result.encoderNote, contains('audio=mp4a.40.2'));
       await executor.cancel('cst-w1');
     },
   );

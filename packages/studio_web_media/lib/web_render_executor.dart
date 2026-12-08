@@ -256,6 +256,17 @@ final class WebMediaRenderExecutor implements RenderJobExecutor {
         throw const RenderExecutionException('RENDER_CANCELLED');
       }
 
+      // Multi-input demux/compose not wired — refuse rather than silent drop.
+      if (request.inputs.length > 1) {
+        throw RenderExecutionException(
+          'WEB_ENCODE_MULTI_INPUT_DEMUX_UNSUPPORTED',
+          'inputCount=${request.inputs.length}',
+        );
+      }
+
+      final includeAudio = !request.preset.isAudioOnly &&
+          webAudioCodecId(request.preset) == 'mp4a.40.2' &&
+          (webVideoCodecId(request.preset)?.startsWith('avc1') ?? false);
       final payload = await encodePipeline.encode(
         WebEncodeRequest(
           jobId: request.jobId,
@@ -265,6 +276,9 @@ final class WebMediaRenderExecutor implements RenderJobExecutor {
           height: config.height == 0 ? 240 : config.height,
           durationUs: durationUs,
           frameCount: frameCount,
+          audioCodec: includeAudio ? 'mp4a.40.2' : null,
+          includeAudio: includeAudio,
+          inputCount: request.inputs.length,
           isCancelled: () => _isCancelled(request),
           onProgress: (p) => _progress(request, 0.35 + 0.55 * p),
         ),
@@ -279,6 +293,12 @@ final class WebMediaRenderExecutor implements RenderJobExecutor {
         throw const RenderExecutionException(
           'WEB_ENCODE_NOT_MP4',
           'mux output missing ftyp',
+        );
+      }
+      if (includeAudio && !looksLikeMp4HasAudioTrack(payload)) {
+        throw const RenderExecutionException(
+          'WEB_ENCODE_AUDIO_MISSING',
+          'mux output missing mp4a/soun',
         );
       }
 
@@ -299,7 +319,10 @@ final class WebMediaRenderExecutor implements RenderJobExecutor {
         bytes: payload.length,
         encoderNote:
             '${encodePipeline.pipelineNote}; commit=${commit.id}; '
-            'save=${saved.receiptId}; mux=$muxLibraryId',
+            'save=${saved.receiptId}; mux=$muxLibraryId; '
+            'inputs=${request.inputs.length}; '
+            'audio=${includeAudio ? 'mp4a.40.2' : 'none'}; '
+            'multiInputDemux=false',
       );
     } on StudioException catch (e) {
       throw RenderExecutionException(e.code, e.path);
