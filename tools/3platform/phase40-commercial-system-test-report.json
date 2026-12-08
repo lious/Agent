@@ -1,8 +1,8 @@
 {
   "schema": "studio.phase40.commercialSystemTest.v2",
   "timezone": "Asia/Shanghai",
-  "recordedAt": "2026-12-08T09:54:17+08:00",
-  "priorTip": "e5f68dae1eb04c6d36b6a079e06b45e332d5384c",
+  "recordedAt": "2026-12-08T10:14:14+08:00",
+  "priorTip": "e9ffa237073bde444366786d61100c336f60867f",
   "matrix": "tools/3platform/phase40-commercial-coverage-matrix.json",
   "adrs": [
     "0562",
@@ -33,7 +33,8 @@
     "0587",
     "0588",
     "0589",
-    "0590"
+    "0590",
+    "0591"
   ],
   "uiInteraction": {
     "promotedFromPlanTap": 0,
@@ -81,8 +82,9 @@
     "webCommercialCombined": "14/14",
     "shellSlipSlide": "CLOSED — Key(slip)/Key(slide) + commercial_shell_slip_slide_ui_test 6/6 (ADR 0588)",
     "i023CloudDeepen": "ADR 0589 covered_cloud_pulse_soak + mute/solo 16/16; official I-023 still open; reviewClaimed=false",
-    "coldReopenProcessHarness": "ADR 0590 covered_cloud_process_reopen 4/4 + child 2/2; ≠ OS cold start; markColdReopenComplete=false"
+    "coldReopenProcessHarness": "ADR 0590 covered_cloud_process_reopen 4/4 + child 2/2; ≠ OS cold start; markColdReopenComplete=false",
+    "shellRailSearch": "CLOSED — Key(workbench-rail-search) on DesktopWorkbenchShell + commercial_shell_rail_search_ui_test 6/6 (ADR 0591)"
   },
   "ciNote": "CI URLs filled after push",
-  "note": "ADR 0590 adds covered_cloud_process_reopen process-boundary harness (full project state + corrupt refusal + undo-cleared policy). Cold OS reopen, I-010, I-023, 真机, store, paid, Web encode, XD formal remain unpassed. Density floor still met; no density grab-bags."
+  "note": "ADR 0591 mounts workbench-rail-search on commercial DesktopWorkbenchShell (closes EditingBay-only honesty gap). I-010/I-023/真机/store/paid/Web encode/OS cold reopen/XD formal remain unpassed. Density floor still met; no density grab-bags."
 }

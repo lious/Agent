@@ -571,24 +571,86 @@ class _MediaPane extends StatelessWidget {
   final Widget? mediaBin;
 
   @override
-  Widget build(BuildContext context) => mediaBin == null
-      ? _content(context)
-      : DefaultTabController(
-          length: 2,
-          child: Column(
-            children: [
-              const TabBar(
-                tabs: [
-                  Tab(text: '预制'),
-                  Tab(key: Key('media-bin-tab'), text: '素材箱'),
-                ],
+  Widget build(BuildContext context) {
+    // ADR 0591: mount EditingBay-compatible workbench-rail-search on the
+    // commercial desktop shell (closes honesty gap rail-search-not-on-shell).
+    return ListenableBuilder(
+      listenable: session,
+      builder: (context, _) {
+        final body = mediaBin == null
+            ? _content(context)
+            : DefaultTabController(
+                length: 2,
+                child: Column(
+                  children: [
+                    const TabBar(
+                      tabs: [
+                        Tab(text: '预制'),
+                        Tab(key: Key('media-bin-tab'), text: '素材箱'),
+                      ],
+                    ),
+                    Expanded(
+                      child: TabBarView(
+                        children: [_content(context), mediaBin!],
+                      ),
+                    ),
+                  ],
+                ),
+              );
+        final mediaHits = session.railMatchingMedia.toList();
+        final clipHits = session.railMatchingClips.toList();
+        final searching = session.railQuery.trim().isNotEmpty;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+              child: TextField(
+                key: const Key('workbench-rail-search'),
+                decoration: const InputDecoration(
+                  isDense: true,
+                  hintText: '搜索素材轨 / 时间线片段',
+                  prefixIcon: Icon(Icons.search, size: 20),
+                ),
+                onChanged: session.setRailQuery,
               ),
-              Expanded(
-                child: TabBarView(children: [_content(context), mediaBin!]),
+            ),
+            if (searching)
+              SizedBox(
+                height: 96,
+                child: ListView(
+                  key: const Key('workbench-rail-search-results'),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  children: [
+                    if (mediaHits.isEmpty && clipHits.isEmpty)
+                      const Text(
+                        '无匹配',
+                        key: Key('workbench-rail-search-empty'),
+                      ),
+                    for (final e in mediaHits)
+                      ListTile(
+                        dense: true,
+                        key: Key('workbench-rail-hit-media-${e.id}'),
+                        title: Text(e.name),
+                        subtitle: Text(e.type.name),
+                      ),
+                    for (final c in clipHits)
+                      ListTile(
+                        dense: true,
+                        key: Key('workbench-rail-hit-clip-${c.id}'),
+                        title: Text(c.label),
+                        subtitle: Text(c.trackId),
+                        onTap: () => session.selectClip(c.id),
+                      ),
+                  ],
+                ),
               ),
-            ],
-          ),
+            Expanded(child: body),
+          ],
         );
+      },
+    );
+  }
 
   Widget _content(BuildContext context) {
     return Column(

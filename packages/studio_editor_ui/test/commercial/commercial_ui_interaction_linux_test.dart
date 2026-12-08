@@ -13,7 +13,7 @@ import 'package:studio_motion_fx/studio_motion_fx.dart' as motion;
 /// Phase 40 commercial **UI interaction** suite (ADR 0573 / t413u).
 /// Real taps, text entry, panel switches on StudioDesktopShellApp workbench.
 /// Ruler scrub uses product onTapDown (tapAt) — not tester.drag.
-/// Does not claim I-010 / I-023 / 真机. workbench-rail-search is EditingBay-only
+/// Does not claim I-010 / I-023 / 真机. workbench-rail-search mounted on DesktopWorkbenchShell (ADR 0591); EditingBay also has it
 /// (not mounted here) — left uncovered honestly.
 final class CapturingRenderExecutor implements exchange.RenderJobExecutor {
   exchange.RenderExecutionRequest? lastRequest;

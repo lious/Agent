@@ -255,6 +255,45 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
 
   List<MediaBinEntry> _media = const [];
   List<MediaBinEntry> get media => List.unmodifiable(_media);
+
+  /// EditingBay-compatible left-rail search query (UI chrome; not project JSON).
+  /// Desktop commercial shell mounts [Key('workbench-rail-search')] against this.
+  String railQuery = '';
+  void setRailQuery(String value) {
+    if (railQuery == value) return;
+    railQuery = value;
+    notifyListeners();
+  }
+
+  bool _railMatches(String haystack) {
+    final q = railQuery.trim().toLowerCase();
+    if (q.isEmpty) return true;
+    return haystack.toLowerCase().contains(q);
+  }
+
+  /// Media entries matching [railQuery] (name, assetId, tags).
+  Iterable<MediaBinEntry> get railMatchingMedia {
+    final q = railQuery.trim();
+    if (q.isEmpty) return const Iterable<MediaBinEntry>.empty();
+    return _media.where(
+      (e) =>
+          _railMatches(e.name) ||
+          _railMatches(e.source.assetId) ||
+          e.tags.any(_railMatches),
+    );
+  }
+
+  /// Timeline clips matching [railQuery] (label / assetId) — EditingBay parity.
+  Iterable<WorkbenchClip> get railMatchingClips {
+    final q = railQuery.trim();
+    if (q.isEmpty) return const Iterable<WorkbenchClip>.empty();
+    return _clips.where(
+      (c) =>
+          _railMatches(c.label) ||
+          (c.assetId != null && _railMatches(c.assetId!)),
+    );
+  }
+
   ProxyMode proxyMode = ProxyMode.original;
   bool preferProxyForEdit = true;
   final ProxyPlaybackSwitchController proxyPlaybackSwitch =
@@ -1151,9 +1190,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     if (sourceDeltaUs == 0) return;
     final targets = selected
         .where(
-          (c) =>
-              !isTrackLocked(c.trackId) &&
-              c.sourceInUs + sourceDeltaUs >= 0,
+          (c) => !isTrackLocked(c.trackId) && c.sourceInUs + sourceDeltaUs >= 0,
         )
         .map((c) => c.id)
         .toSet();

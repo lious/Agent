@@ -245,7 +245,13 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
           Expanded(
             child: ListView(
               children: [
-                for (final e in filter.filter(widget.session.media))
+                for (final e in filter.filter(widget.session.media).where((e) {
+                  final q = widget.session.railQuery.trim().toLowerCase();
+                  if (q.isEmpty) return true;
+                  return e.name.toLowerCase().contains(q) ||
+                      e.source.assetId.toLowerCase().contains(q) ||
+                      e.tags.any((tag) => tag.toLowerCase().contains(q));
+                }))
                   Column(
                     key: Key('media-entry-${e.id}'),
                     crossAxisAlignment: CrossAxisAlignment.start,

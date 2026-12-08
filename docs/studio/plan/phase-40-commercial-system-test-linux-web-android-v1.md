@@ -1,9 +1,17 @@
-# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.24
+# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.25
 
 日期：2026-12-07（Asia/Shanghai）  
 基线 tip（第一轮报告）：`a7e5e476596e622176bb9bccedc6750db2838ce4`（ADR 0564）  
 计划原文：`7e058a8c`（ADR 0562）；CST-W1：`724b66cf`（ADR 0563）  
 English theme: *Full commercial-launch coverage — every feature & operation chain on Linux/Web/Android; no sampling theater*
+
+## 0v. v1.25 修订（ADR 0591 · 商业壳挂载 workbench-rail-search）
+
+- 选定缺口：计划/矩阵诚实记载的 **`workbench-rail-search` EditingBay-only / 本壳未挂载**（真实产品表面，非密度灌水；plan_tap 剩余 8 个仍为 title-only 不灌；I-023/冷重开云端天花板已达；LockedCue 无调用方）。
+- `DesktopWorkbenchSession` 增加 `railQuery` / `railMatchingMedia` / `railMatchingClips`（UI chrome，不进 project JSON）。
+- `DesktopWorkbenchShell` `_MediaPane` 挂载 `Key(workbench-rail-search)` + 结果条；`MediaBinPanel` 与 railQuery AND 过滤。
+- commercial UI **6/6**；`editingBayRailSearchOnDesktopShell=true`。
+- 上线门禁（I-010/I-023/真机/商店/付费/Web encode/冷启动 OS/XD formal）仍全部未满足；acceptancePolicy 全 false。
 
 ## 0u. v1.24 修订（ADR 0590 · 冷重开云端进程边界 harness）
 

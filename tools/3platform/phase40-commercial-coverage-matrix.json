@@ -1855,6 +1855,19 @@
       "web": "not_ported",
       "android": "gap",
       "evidence": "commercial_cold_reopen_process_harness_test + process_reopen_probe_child_test ADR 0590; reviewClaimed=false; NOT OS cold start"
+    },
+    {
+      "id": "CHAIN-shell-rail-search",
+      "steps": [
+        "mount Key(workbench-rail-search) on DesktopWorkbenchShell",
+        "enterText query",
+        "assert media/clip hits + empty + select",
+        "MediaBinPanel AND-filter by railQuery"
+      ],
+      "linux": "covered_commercial_shell_rail_search",
+      "web": "partial_session_api_shared",
+      "android": "gap",
+      "evidence": "commercial_shell_rail_search_ui_test 6/6 ADR 0591; not launch acceptance"
     }
   ],
   "acceptancePolicy": {
@@ -1872,7 +1885,7 @@
     "planTapNotFullE2E": true,
     "sessionPartialOk": true,
     "noFakeDrag": true,
-    "editingBayRailSearchOnDesktopShell": false,
+    "editingBayRailSearchOnDesktopShell": true,
     "separateProcessReopen": "linux_only_skip_non_linux",
     "strictBarNote": "plan-tap/session/in-process restore/simulator/Actions emu ≠ launch acceptance",
     "windowsFixNote": "ADR 0575 skips Process.run(flutter) reopen on non-Linux (Win32 invalid app)",
@@ -1912,7 +1925,8 @@
     "cloudAutomatableUiNearCeiling": true,
     "marksProjectJsonRoundTrip": true,
     "marksRoundTripNote": "ADR 0581 in/out in toProjectJson/restore; still ≠ cold OS relaunch",
-    "planTapRemaining": 8
+    "planTapRemaining": 8,
+    "railSearchNote": "ADR 0591 Key(workbench-rail-search) on DesktopWorkbenchShell; EditingBay still has its own; media-bin-search / prefab-search-field remain"
   },
   "densityInventory": "tools/3platform/phase40-density-inventory.json",
   "densityFloor": {
