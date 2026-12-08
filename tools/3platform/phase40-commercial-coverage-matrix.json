@@ -1,7 +1,7 @@
 {
   "schema": "studio.phase40.commercialCoverageMatrix.v2",
   "ownerBar": "t421u distinct full-feature ≥5000; t422u PER-PLATFORM floor (not cross-platform sum); t404u full feature+operation paths; t403u Linux/Web/Android first",
-  "baselineTip": "ba599b10",
+  "baselineTip": "87ab6af2",
   "shellSurfaces": [
     {
       "id": "SHELL-timeline",
@@ -2000,29 +2000,34 @@
     }
   },
   "distinctCoverageInventory": "tools/3platform/phase40-distinct-coverage-inventory.json",
-  "recordedAt": "2026-12-08T11:27:34+08:00",
+  "recordedAt": "2026-12-08T11:31:16+08:00",
   "timezone": "Asia/Shanghai",
-  "adr": "0607",
-  "priorAdr": "0606",
-  "counting": "v3",
+  "adr": "0608",
+  "priorAdr": "0607",
+  "counting": "v4",
   "floors": {
     "linux": 10000,
     "web": 10000,
     "android": 10000
   },
   "distinctCoverage": {
-    "designedDistinctApprox": 10601,
-    "linuxCoveredDistinctApprox": 10600,
-    "linuxGapToFloor": 0,
-    "densityBarMet": true,
-    "densityBarMetScope": "linux_distinct_coverage_floor_only",
-    "newDistinctTestsApprox": 492,
-    "formalAcceptancesMarked": false
+    "designedDistinctApprox": 11034,
+    "linuxCoveredDistinctApprox": 8295,
+    "linuxGapToFloor": 1705,
+    "densityBarMet": false,
+    "revoked0607BarMet": true,
+    "revoked0607Claim": {
+      "designedDistinctApprox": 10601,
+      "linuxCoveredDistinctApprox": 10600,
+      "densityBarMet": true
+    },
+    "newDistinctTestsApprox": 433
   },
   "honestyNotes": [
-    "Counting v3; no enum/Key/param-grid padding",
-    "ADR 0607 engaged remaining EXISTING-gap packages + EXC refuse suite + BEHAVIOR unlock for allowlisted pkgs",
-    "designed≈10601; linux covered≈10600; densityBarMet(linux distinct floor)=true",
-    "Do NOT mark I-010/I-023/真机/store/paid/XD/Web 60s formal complete"
+    "Counting v4: 1:1 named test → catalog row; allowlist unlock REVOKED",
+    "ADR 0607 densityBarMet=true INVALID under t421u — revoked",
+    "v4 linux covered≈8295; gapToFloor≈1705; densityBarMet=false",
+    "Revoked claim was designed≈10601 covered≈10600",
+    "No enum/Key/param-grid padding; formal acceptances unmarked"
   ]
 }
