@@ -1,0 +1,20 @@
+{
+  "increment": "v024-i060-cpu-fixture-qualification-v1",
+  "base": "53bf47fddc9cfc866f75fe90f5bdff74ad31c947",
+  "adrReferenced": "0366",
+  "tasks": ["V-024", "I-060"],
+  "candidate": "dart-TruePeakLimiterNode@studio_audio_dsp/ADR-0366",
+  "dartIoImportedByWebSafeBarrel": false,
+  "sqliteUserVersion": 9,
+  "v024Claimed": false,
+  "i060Claimed": false,
+  "advancedDspQualified": false,
+  "defaultExportUsesLimiter": false,
+  "previewUsesExportAlgorithm": true,
+  "exportOptionAvailableBeforeGate": false,
+  "exportOptionDefaultEnabledAfterGate": false,
+  "nativeAudioDspOpened": false,
+  "taskStatusMutated": false,
+  "remainingAcceptanceMutated": false,
+  "studioEditorUiMutated": false
+}
