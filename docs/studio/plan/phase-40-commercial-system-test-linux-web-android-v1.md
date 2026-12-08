@@ -1,9 +1,25 @@
-# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.27
+# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.28
 
 日期：2026-12-07（Asia/Shanghai）  
 基线 tip（第一轮报告）：`a7e5e476596e622176bb9bccedc6750db2838ce4`（ADR 0564）  
 计划原文：`7e058a8c`（ADR 0562）；CST-W1：`724b66cf`（ADR 0563）  
 English theme: *Full commercial-launch coverage — every feature & operation chain on Linux/Web/Android; no sampling theater*
+
+## 0x. v1.28 修订（ADR 0594 · 真实 WebCodecs + mediabunny 编码）
+
+- **深化 ADR 0593**：退役 `studweb1` 合成回执；浏览器路径走 WebCodecs VideoEncoder + mediabunny@1.66.5 mux；VM 用 Chrome spike 真实 `ftyp` fixture。
+- **证据**：`docs/implementation/evidence/web-real-encode-0594/`（`formal60sClaimed=false`）。
+- **60s Chrome/Edge 正式验收仍开放**；acceptancePolicy 全 false；不改 frozen remainingAcceptance；不宣称 I-010/I-023/真机/商店/付费。
+
+## 0y. v1.28 修订（ADR 0595 · Distinct 全功能覆盖重置 · t421u + t422u）
+
+- **用户纠正 t421u**：≥5000 必须覆盖全量设计功能且彼此互不相同；仅改参数的 mega/dense 循环（ADR 0582–0587 风格）**不算**达标。撤销「密度已达标 / 5697」结论。
+- **用户纠正 t422u**：≥5000 是**单平台**地板，不是 Linux+Web+Android 合计；仅换 host 标签的重复不抬高单平台计数。
+- 新增 `tools/3platform/phase40-distinct-coverage-inventory.json`（schema `studio.phase40.distinctCoverage.v2`）与计数规则；`phase40-density-inventory.json` 标注 **REVOKED** 作为地板证据。
+- 诚实估计：目录内 designed≈277；Linux coveredDistinct≈241 / gap≈4759；Web≈6 / gap≈4994；Android≈0 / gap≈5000。`densityBarMet=false`（各平台）。
+- 第一批互异切片：`commercial_distinct_refuse_state_paths_test.dart` **14/14**（拒绝理由 / chrome 状态机；无 mega）。旧 mega 文件保留作回归，**不计** distinct 地板。
+- 上线门禁（I-010/I-023 真机/商店/付费/XD/OS cold/Web 60s）仍全部未满足；acceptancePolicy 全 false。
+- 不与 ADR 0594 Web 真编码文件抢 tip。
 
 ## 0x. v1.27 修订（ADR 0593 · Web 本地编码执行器 · 用户授权）
 

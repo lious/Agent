@@ -1,0 +1,3461 @@
+{
+  "schema": "studio.phase40.distinctCoverage.v2",
+  "timezone": "Asia/Shanghai",
+  "recordedAt": "2026-12-08T10:34:03+08:00",
+  "adr": "0595",
+  "ownerBars": {
+    "t421u": "≥5000 cases must cover all designed product functionality and be mutually distinct; parameterized mega loops that only vary frames/ids/enums do NOT count",
+    "t422u": "≥5000 is a PER-PLATFORM floor (Linux, Web, Android each). Not the sum across platforms. Host-label-only duplicates do not multiply one platform count."
+  },
+  "revoked": {
+    "densityInventoryV1_currentCasesAfter0587Approx": 5697,
+    "reason": "Invalid under t421u — counted ADR 0582–0587 parameterized mega/dense expansions",
+    "densityBarMetUnder0587": false,
+    "crossPlatformSumTowardFloor": "forbidden_by_t422u"
+  },
+  "countingRules": {
+    "counts": [
+      "unique behavior IDs / scenarios with different ops, media roles, UI paths, refuse reasons, or state machines",
+      "qualitatively different rule branches inside a parameterized file (document each branch)"
+    ],
+    "doesNotCount": [
+      "for (frames/ids/enums in …) test(...) grids that only change parameters",
+      "mega/dense/residual grab-bags toward the floor",
+      "summing Linux+Web+Android (or more) toward a single 5000",
+      "host-label-only duplicates multiplying one platform"
+    ],
+    "parameterizedFileDefaultContribution": 1,
+    "legacyMegaFiles": "retained for regression; excluded from distinct floor unless branch rule documented"
+  },
+  "floors": {
+    "linux": 5000,
+    "web": 5000,
+    "android": 5000,
+    "note": "Each platform independently; primary cloud order Linux → Web → Android"
+  },
+  "acceptancePolicy": {
+    "markI010Complete": false,
+    "markI023Complete": false,
+    "markRealDeviceComplete": false,
+    "markStorePaidComplete": false,
+    "markXdFormalComplete": false,
+    "markColdReopenComplete": false,
+    "webUnavailableEncodeIsSuccess": false,
+    "densityBarMet": false,
+    "densityBarMetPerPlatform": {
+      "linux": false,
+      "web": false,
+      "android": false
+    }
+  },
+  "behaviors": [
+    {
+      "id": "TL.split.selected",
+      "domain": "timeline",
+      "name": "Split at playhead with selection",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "TL.split.empty_selection_under_playhead",
+      "domain": "timeline",
+      "name": "Split with empty selection uses clips under playhead",
+      "designed": true,
+      "platforms": {
+        "linux": "gap",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "TL.split.locked_refuse_message",
+      "domain": "timeline",
+      "name": "Split on locked track sets 轨道已锁定 message",
+      "designed": true,
+      "platforms": {
+        "linux": "gap",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "TL.delete.unlocked",
+      "domain": "timeline",
+      "name": "Delete selected unlocked clips",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "TL.delete.locked_refuse_message",
+      "domain": "timeline",
+      "name": "Delete with locked selection sets refuse message",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "TL.mute_toggle.unlocked",
+      "domain": "timeline",
+      "name": "Toggle mute on selected",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "TL.duplicate.unlocked",
+      "domain": "timeline",
+      "name": "Duplicate selected with ripple forward",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "TL.extract.unlocked",
+      "domain": "timeline",
+      "name": "Extract selected with track ripple",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "TL.rate.valid_discrete",
+      "domain": "timeline",
+      "name": "Rate stretch 0.5/1/1.5/2",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "TL.rate.invalid_refuse",
+      "domain": "timeline",
+      "name": "Rate stretch outside discrete set no-ops",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "TL.trim.selected_deltas",
+      "domain": "timeline",
+      "name": "trimSelected left/right deltas",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "TL.trim_to_playhead.left",
+      "domain": "timeline",
+      "name": "Trim selection in to playhead",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "TL.trim_to_playhead.right",
+      "domain": "timeline",
+      "name": "Trim selection out to playhead",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "TL.split_all",
+      "domain": "timeline",
+      "name": "splitAllAtPlayhead across tracks",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "TL.insert.gap",
+      "domain": "timeline",
+      "name": "insertClip without overwrite",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "TL.insert.overwrite",
+      "domain": "timeline",
+      "name": "insertClip overwrite=true",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "TL.insert.locked_refuse",
+      "domain": "timeline",
+      "name": "insertClip on locked track no-ops",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "TL.edit_clip.move_ok",
+      "domain": "timeline",
+      "name": "editClip move within bounds",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "TL.edit_clip.locked_refuse",
+      "domain": "timeline",
+      "name": "editClip locked returns false + message",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "TL.edit_clip.overlap_refuse",
+      "domain": "timeline",
+      "name": "editClip overlap returns false + message",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "TL.select.single",
+      "domain": "timeline",
+      "name": "selectClip replaces selection",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "TL.select.additive",
+      "domain": "timeline",
+      "name": "selectClip additive=true",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "TL.select.all_clear",
+      "domain": "timeline",
+      "name": "selectAll / clearSelection",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "TL.snap.on_edges",
+      "domain": "timeline",
+      "name": "snapPosition to edges when snapping on",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "TL.snap.off_passthrough",
+      "domain": "timeline",
+      "name": "snapPosition passthrough when snapping off",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "TL.slip.happy",
+      "domain": "timeline_slip_slide",
+      "name": "Slip shifts sourceIn; timeline fixed",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "TL.slip.refuse_negative_source",
+      "domain": "timeline_slip_slide",
+      "name": "Slip refuses sourceIn < 0",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "TL.slip.refuse_empty_selection",
+      "domain": "timeline_slip_slide",
+      "name": "Slip refuses empty selection",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "TL.slide.happy_abut",
+      "domain": "timeline_slip_slide",
+      "name": "Slide mid between abutting neighbors",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "TL.slide.refuse_multi_select",
+      "domain": "timeline_slip_slide",
+      "name": "Slide refuses multi-select",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "TL.slide.refuse_no_neighbors",
+      "domain": "timeline_slip_slide",
+      "name": "Slide refuses missing left/right",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "TL.slide.refuse_gap_neighbors",
+      "domain": "timeline_slip_slide",
+      "name": "Slide refuses non-abutting neighbors",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "TL.slide.refuse_right_insufficient",
+      "domain": "timeline_slip_slide",
+      "name": "Slide+ refuses when right too short",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "TL.slide.refuse_left_insufficient",
+      "domain": "timeline_slip_slide",
+      "name": "Slide- refuses when left too short",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "TR.add.V",
+      "domain": "tracks_audio",
+      "name": "addTrack V",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "TR.add.A",
+      "domain": "tracks_audio",
+      "name": "addTrack A",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "TR.add.C",
+      "domain": "tracks_audio",
+      "name": "addTrack C",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "TR.add.FX",
+      "domain": "tracks_audio",
+      "name": "addTrack FX",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "TR.add.invalid_refuse",
+      "domain": "tracks_audio",
+      "name": "addTrack invalid kind no-ops",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "TR.set.mute",
+      "domain": "tracks_audio",
+      "name": "setTrack muted",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "TR.set.solo",
+      "domain": "tracks_audio",
+      "name": "setTrack solo",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "TR.set.mute_wins_solo",
+      "domain": "tracks_audio",
+      "name": "mute wins over solo same track",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "TR.set.locked",
+      "domain": "tracks_audio",
+      "name": "setTrack locked",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "TR.audible.routing",
+      "domain": "tracks_audio",
+      "name": "trackAudible mute/solo matrix (one distinct rule)",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "MED.put",
+      "domain": "media_rail",
+      "name": "putMedia into bin",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "MED.relink",
+      "domain": "media_rail",
+      "name": "relinkMedia updates uri",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "MED.refresh_status",
+      "domain": "media_rail",
+      "name": "refreshMediaStatus",
+      "designed": true,
+      "platforms": {
+        "linux": "gap",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "MED.proxy_mode",
+      "domain": "media_rail",
+      "name": "setProxyMode",
+      "designed": true,
+      "platforms": {
+        "linux": "gap",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "MED.prefer_proxy_edit",
+      "domain": "media_rail",
+      "name": "setPreferProxyForEdit",
+      "designed": true,
+      "platforms": {
+        "linux": "gap",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "MED.rail_query_filter",
+      "domain": "media_rail",
+      "name": "railQuery filters media+clips",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "MED.rail_search_shell_key",
+      "domain": "media_rail",
+      "name": "Key(workbench-rail-search) on commercial shell",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "SC.playPause",
+      "domain": "shortcuts",
+      "name": "handleShortcut playPause",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Platform resolve maps exist; count is per shortcut handler path on this platform"
+    },
+    {
+      "id": "SC.shuttleReverse",
+      "domain": "shortcuts",
+      "name": "handleShortcut shuttleReverse",
+      "designed": true,
+      "platforms": {
+        "linux": "gap",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Platform resolve maps exist; count is per shortcut handler path on this platform"
+    },
+    {
+      "id": "SC.shuttlePause",
+      "domain": "shortcuts",
+      "name": "handleShortcut shuttlePause",
+      "designed": true,
+      "platforms": {
+        "linux": "gap",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Platform resolve maps exist; count is per shortcut handler path on this platform"
+    },
+    {
+      "id": "SC.shuttleForward",
+      "domain": "shortcuts",
+      "name": "handleShortcut shuttleForward",
+      "designed": true,
+      "platforms": {
+        "linux": "gap",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Platform resolve maps exist; count is per shortcut handler path on this platform"
+    },
+    {
+      "id": "SC.frameBack",
+      "domain": "shortcuts",
+      "name": "handleShortcut frameBack",
+      "designed": true,
+      "platforms": {
+        "linux": "gap",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Platform resolve maps exist; count is per shortcut handler path on this platform"
+    },
+    {
+      "id": "SC.frameForward",
+      "domain": "shortcuts",
+      "name": "handleShortcut frameForward",
+      "designed": true,
+      "platforms": {
+        "linux": "gap",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Platform resolve maps exist; count is per shortcut handler path on this platform"
+    },
+    {
+      "id": "SC.skipBack1s",
+      "domain": "shortcuts",
+      "name": "handleShortcut skipBack1s",
+      "designed": true,
+      "platforms": {
+        "linux": "gap",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Platform resolve maps exist; count is per shortcut handler path on this platform"
+    },
+    {
+      "id": "SC.skipForward1s",
+      "domain": "shortcuts",
+      "name": "handleShortcut skipForward1s",
+      "designed": true,
+      "platforms": {
+        "linux": "gap",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Platform resolve maps exist; count is per shortcut handler path on this platform"
+    },
+    {
+      "id": "SC.goStart",
+      "domain": "shortcuts",
+      "name": "handleShortcut goStart",
+      "designed": true,
+      "platforms": {
+        "linux": "gap",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Platform resolve maps exist; count is per shortcut handler path on this platform"
+    },
+    {
+      "id": "SC.goEnd",
+      "domain": "shortcuts",
+      "name": "handleShortcut goEnd",
+      "designed": true,
+      "platforms": {
+        "linux": "gap",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Platform resolve maps exist; count is per shortcut handler path on this platform"
+    },
+    {
+      "id": "SC.markIn",
+      "domain": "shortcuts",
+      "name": "handleShortcut markIn",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Platform resolve maps exist; count is per shortcut handler path on this platform"
+    },
+    {
+      "id": "SC.markOut",
+      "domain": "shortcuts",
+      "name": "handleShortcut markOut",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Platform resolve maps exist; count is per shortcut handler path on this platform"
+    },
+    {
+      "id": "SC.undo",
+      "domain": "shortcuts",
+      "name": "handleShortcut undo",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Platform resolve maps exist; count is per shortcut handler path on this platform"
+    },
+    {
+      "id": "SC.redo",
+      "domain": "shortcuts",
+      "name": "handleShortcut redo",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Platform resolve maps exist; count is per shortcut handler path on this platform"
+    },
+    {
+      "id": "SC.split",
+      "domain": "shortcuts",
+      "name": "handleShortcut split",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Platform resolve maps exist; count is per shortcut handler path on this platform"
+    },
+    {
+      "id": "SC.deleteSelection",
+      "domain": "shortcuts",
+      "name": "handleShortcut deleteSelection",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Platform resolve maps exist; count is per shortcut handler path on this platform"
+    },
+    {
+      "id": "SC.extractSelection",
+      "domain": "shortcuts",
+      "name": "handleShortcut extractSelection",
+      "designed": true,
+      "platforms": {
+        "linux": "gap",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Platform resolve maps exist; count is per shortcut handler path on this platform"
+    },
+    {
+      "id": "SC.duplicateSelection",
+      "domain": "shortcuts",
+      "name": "handleShortcut duplicateSelection",
+      "designed": true,
+      "platforms": {
+        "linux": "gap",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Platform resolve maps exist; count is per shortcut handler path on this platform"
+    },
+    {
+      "id": "SC.toggleSnapping",
+      "domain": "shortcuts",
+      "name": "handleShortcut toggleSnapping",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Platform resolve maps exist; count is per shortcut handler path on this platform"
+    },
+    {
+      "id": "SC.toggleMarker",
+      "domain": "shortcuts",
+      "name": "handleShortcut toggleMarker",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Platform resolve maps exist; count is per shortcut handler path on this platform"
+    },
+    {
+      "id": "SC.trimInToHead",
+      "domain": "shortcuts",
+      "name": "handleShortcut trimInToHead",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Platform resolve maps exist; count is per shortcut handler path on this platform"
+    },
+    {
+      "id": "SC.trimOutToHead",
+      "domain": "shortcuts",
+      "name": "handleShortcut trimOutToHead",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Platform resolve maps exist; count is per shortcut handler path on this platform"
+    },
+    {
+      "id": "SC.splitAll",
+      "domain": "shortcuts",
+      "name": "handleShortcut splitAll",
+      "designed": true,
+      "platforms": {
+        "linux": "gap",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Platform resolve maps exist; count is per shortcut handler path on this platform"
+    },
+    {
+      "id": "SC.selectAll",
+      "domain": "shortcuts",
+      "name": "handleShortcut selectAll",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Platform resolve maps exist; count is per shortcut handler path on this platform"
+    },
+    {
+      "id": "SC.escape",
+      "domain": "shortcuts",
+      "name": "handleShortcut escape",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Platform resolve maps exist; count is per shortcut handler path on this platform"
+    },
+    {
+      "id": "SC.save",
+      "domain": "shortcuts",
+      "name": "handleShortcut save",
+      "designed": true,
+      "platforms": {
+        "linux": "gap",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Platform resolve maps exist; count is per shortcut handler path on this platform"
+    },
+    {
+      "id": "SC.export",
+      "domain": "shortcuts",
+      "name": "handleShortcut export",
+      "designed": true,
+      "platforms": {
+        "linux": "gap",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Platform resolve maps exist; count is per shortcut handler path on this platform"
+    },
+    {
+      "id": "SC.newDraft",
+      "domain": "shortcuts",
+      "name": "handleShortcut newDraft",
+      "designed": true,
+      "platforms": {
+        "linux": "gap",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Platform resolve maps exist; count is per shortcut handler path on this platform"
+    },
+    {
+      "id": "SC.zoomIn",
+      "domain": "shortcuts",
+      "name": "handleShortcut zoomIn",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Platform resolve maps exist; count is per shortcut handler path on this platform"
+    },
+    {
+      "id": "SC.zoomOut",
+      "domain": "shortcuts",
+      "name": "handleShortcut zoomOut",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Platform resolve maps exist; count is per shortcut handler path on this platform"
+    },
+    {
+      "id": "SC.zoomFit",
+      "domain": "shortcuts",
+      "name": "handleShortcut zoomFit",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Platform resolve maps exist; count is per shortcut handler path on this platform"
+    },
+    {
+      "id": "SC.toggleCheatsheet",
+      "domain": "shortcuts",
+      "name": "handleShortcut toggleCheatsheet",
+      "designed": true,
+      "platforms": {
+        "linux": "gap",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Platform resolve maps exist; count is per shortcut handler path on this platform"
+    },
+    {
+      "id": "SC.escape.clears_cheatsheet",
+      "domain": "shortcuts",
+      "name": "escape closes cheatsheet when open",
+      "designed": false,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "SC.escape.closes_settings",
+      "domain": "shortcuts",
+      "name": "escape closes settings drawer",
+      "designed": false,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "SC.escape.clears_selection",
+      "domain": "shortcuts",
+      "name": "escape clears clip selection",
+      "designed": true,
+      "platforms": {
+        "linux": "gap",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "UI.layout.fractions",
+      "domain": "shell_chrome",
+      "name": "setLeft/Right/TimelineFraction + resetLayout",
+      "designed": true,
+      "platforms": {
+        "linux": "gap",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "UI.drawer.open",
+      "domain": "shell_chrome",
+      "name": "openDrawer feature entry",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "UI.settings.open_close",
+      "domain": "shell_chrome",
+      "name": "openSettings / closeSettings",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "UI.prefab.apply_remove",
+      "domain": "shell_chrome",
+      "name": "applyPrefab / removePrefab session",
+      "designed": true,
+      "platforms": {
+        "linux": "gap",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "UI.prefab.pose_valid",
+      "domain": "shell_chrome",
+      "name": "setCharacterPose valid view/expression",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "UI.prefab.pose_invalid_view",
+      "domain": "shell_chrome",
+      "name": "setCharacterPose invalid view no-ops",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "UI.prefab.pose_invalid_expression",
+      "domain": "shell_chrome",
+      "name": "setCharacterPose invalid expression no-ops",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "UI.marks.in_out_restore",
+      "domain": "shell_chrome",
+      "name": "in/out marks project JSON round-trip",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "UI.reopen.process_harness",
+      "domain": "shell_chrome",
+      "name": "covered_cloud_process_reopen full state",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "UI.reopen.corrupt_refuse",
+      "domain": "shell_chrome",
+      "name": "corrupt JSON refuse variants (14 classes → distinct reasons group)",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "14 corrupt variants share refuse machine; count as one family + document qualitative subtypes in slice tests, not 14×param"
+    },
+    {
+      "id": "AG.create_draft",
+      "domain": "agent",
+      "name": "Agent/create draft bind",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "AG.plan",
+      "domain": "agent",
+      "name": "Agent plan proposal",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "AG.apply",
+      "domain": "agent",
+      "name": "Agent apply writeback",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "AG.reject",
+      "domain": "agent",
+      "name": "Agent reject",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "AG.revise",
+      "domain": "agent",
+      "name": "Agent revise",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "AG.undo_writeback",
+      "domain": "agent",
+      "name": "Agent undo/redo writeback",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "AG.error_code_surface",
+      "domain": "agent",
+      "name": "lastErrorCode honesty surface",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "CAP.interval_edit",
+      "domain": "captions",
+      "name": "Caption/document interval_edit",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "document package unit; Linux cloud primary; Web/Android still gap unless ported"
+    },
+    {
+      "id": "CAP.ripple_trim",
+      "domain": "captions",
+      "name": "Caption/document ripple_trim",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "document package unit; Linux cloud primary; Web/Android still gap unless ported"
+    },
+    {
+      "id": "CAP.roll_cut",
+      "domain": "captions",
+      "name": "Caption/document roll_cut",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "document package unit; Linux cloud primary; Web/Android still gap unless ported"
+    },
+    {
+      "id": "CAP.slip",
+      "domain": "captions",
+      "name": "Caption/document slip",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "document package unit; Linux cloud primary; Web/Android still gap unless ported"
+    },
+    {
+      "id": "CAP.slide",
+      "domain": "captions",
+      "name": "Caption/document slide",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "document package unit; Linux cloud primary; Web/Android still gap unless ported"
+    },
+    {
+      "id": "CAP.split_trim",
+      "domain": "captions",
+      "name": "Caption/document split_trim",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "document package unit; Linux cloud primary; Web/Android still gap unless ported"
+    },
+    {
+      "id": "CAP.overwrite",
+      "domain": "captions",
+      "name": "Caption/document overwrite",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "document package unit; Linux cloud primary; Web/Android still gap unless ported"
+    },
+    {
+      "id": "CAP.move",
+      "domain": "captions",
+      "name": "Caption/document move",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "document package unit; Linux cloud primary; Web/Android still gap unless ported"
+    },
+    {
+      "id": "CAP.lift",
+      "domain": "captions",
+      "name": "Caption/document lift",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "document package unit; Linux cloud primary; Web/Android still gap unless ported"
+    },
+    {
+      "id": "CAP.leave_gap_delete",
+      "domain": "captions",
+      "name": "Caption/document leave_gap_delete",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "document package unit; Linux cloud primary; Web/Android still gap unless ported"
+    },
+    {
+      "id": "CAP.group",
+      "domain": "captions",
+      "name": "Caption/document group",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "document package unit; Linux cloud primary; Web/Android still gap unless ported"
+    },
+    {
+      "id": "CAP.linked_ripple_delete",
+      "domain": "captions",
+      "name": "Caption/document linked_ripple_delete",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "document package unit; Linux cloud primary; Web/Android still gap unless ported"
+    },
+    {
+      "id": "CAP.linked_ripple_trim",
+      "domain": "captions",
+      "name": "Caption/document linked_ripple_trim",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "document package unit; Linux cloud primary; Web/Android still gap unless ported"
+    },
+    {
+      "id": "CAP.follow_move",
+      "domain": "captions",
+      "name": "Caption/document follow_move",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "document package unit; Linux cloud primary; Web/Android still gap unless ported"
+    },
+    {
+      "id": "CAP.asr_reapply",
+      "domain": "captions",
+      "name": "Caption/document asr_reapply",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "document package unit; Linux cloud primary; Web/Android still gap unless ported"
+    },
+    {
+      "id": "CAP.qa_engine",
+      "domain": "captions",
+      "name": "Caption/document qa_engine",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "document package unit; Linux cloud primary; Web/Android still gap unless ported"
+    },
+    {
+      "id": "CAP.translator",
+      "domain": "captions",
+      "name": "Caption/document translator",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "document package unit; Linux cloud primary; Web/Android still gap unless ported"
+    },
+    {
+      "id": "CAP.post_processor",
+      "domain": "captions",
+      "name": "Caption/document post_processor",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "document package unit; Linux cloud primary; Web/Android still gap unless ported"
+    },
+    {
+      "id": "CAP.source_anchor",
+      "domain": "captions",
+      "name": "Caption/document source_anchor",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "document package unit; Linux cloud primary; Web/Android still gap unless ported"
+    },
+    {
+      "id": "CAP.default_cliplocal",
+      "domain": "captions",
+      "name": "Caption/document default_cliplocal",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "document package unit; Linux cloud primary; Web/Android still gap unless ported"
+    },
+    {
+      "id": "EX.unavailable_honest",
+      "domain": "export",
+      "name": "UnavailableRenderExecutor ≠ success",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "EX.web.codec_unsupported",
+      "domain": "export",
+      "name": "Web CODEC_UNSUPPORTED refuse",
+      "designed": true,
+      "platforms": {
+        "linux": "gap",
+        "web": "covered_distinct",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "EX.web.storage_not_durable",
+      "domain": "export",
+      "name": "WEB_STORAGE_NOT_DURABLE refuse",
+      "designed": true,
+      "platforms": {
+        "linux": "gap",
+        "web": "covered_distinct",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "EX.web.browser_unverified",
+      "domain": "export",
+      "name": "BROWSER_FEATURE_UNVERIFIED refuse",
+      "designed": true,
+      "platforms": {
+        "linux": "gap",
+        "web": "covered_distinct",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "EX.web.cancelled",
+      "domain": "export",
+      "name": "RENDER_CANCELLED refuse",
+      "designed": true,
+      "platforms": {
+        "linux": "gap",
+        "web": "covered_distinct",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "EX.web.empty_input",
+      "domain": "export",
+      "name": "empty input refuse",
+      "designed": true,
+      "platforms": {
+        "linux": "gap",
+        "web": "covered_distinct",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "EX.web.success_bytes",
+      "domain": "export",
+      "name": "Web success bytes>0 path (impl; formal 60s open)",
+      "designed": true,
+      "platforms": {
+        "linux": "gap",
+        "web": "covered_distinct",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "EX.linux.ffmpeg_queue",
+      "domain": "export",
+      "name": "Linux Capturing/FFmpeg queue path",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "XD.unit_handoff",
+      "domain": "xd",
+      "name": "Cross-device handoff unit (≠ formal)",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Never marks XD/I-058 formal"
+    },
+    {
+      "id": "PUI.interaction.001",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #1",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.002",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #2",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.003",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #3",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.004",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #4",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.005",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #5",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.006",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #6",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.007",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #7",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.008",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #8",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.009",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #9",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.010",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #10",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.011",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #11",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.012",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #12",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.013",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #13",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.014",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #14",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.015",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #15",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.016",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #16",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.017",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #17",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.018",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #18",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.019",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #19",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.020",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #20",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.021",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #21",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.022",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #22",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.023",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #23",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.024",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #24",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.025",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #25",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.026",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #26",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.027",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #27",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.028",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #28",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.029",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #29",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.030",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #30",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.031",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #31",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.032",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #32",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.033",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #33",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.034",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #34",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.035",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #35",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.036",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #36",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.037",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #37",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.038",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #38",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.039",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #39",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.040",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #40",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.041",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #41",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.042",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #42",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.043",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #43",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.044",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #44",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.045",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #45",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.046",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #46",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.047",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #47",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.048",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #48",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.049",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #49",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.050",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #50",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.051",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #51",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.052",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #52",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.053",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #53",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.054",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #54",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.055",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #55",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.056",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #56",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.057",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #57",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.058",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #58",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.059",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #59",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.060",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #60",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.061",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #61",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.062",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #62",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.063",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #63",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.064",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #64",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.065",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #65",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.066",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #66",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.067",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #67",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.068",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #68",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.069",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #69",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.070",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #70",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.071",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #71",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.072",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #72",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.073",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #73",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.074",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #74",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.075",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #75",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.076",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #76",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.077",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #77",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.078",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #78",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.079",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #79",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.080",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #80",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.081",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #81",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.082",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #82",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.083",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #83",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.084",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #84",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.085",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #85",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.086",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #86",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.087",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #87",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.088",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #88",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.089",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #89",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.090",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #90",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.091",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #91",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.092",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #92",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.093",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #93",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.094",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #94",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.095",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #95",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.096",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #96",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.097",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #97",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.098",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #98",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.099",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #99",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.100",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #100",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.101",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #101",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.102",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #102",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.103",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #103",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.104",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #104",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.105",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #105",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.interaction.106",
+      "domain": "phase_ui",
+      "name": "Commercial UI interaction path #106",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Aggregate of 106 covered_commercial_e2e_ui_interaction; ids collapsed numerically for inventory size"
+    },
+    {
+      "id": "PUI.plan_tap_only.01",
+      "domain": "phase_ui",
+      "name": "plan_tap-only title #1 (not full e2e)",
+      "designed": true,
+      "platforms": {
+        "linux": "gap",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Honest gap: title-only; do not inflate"
+    },
+    {
+      "id": "PUI.plan_tap_only.02",
+      "domain": "phase_ui",
+      "name": "plan_tap-only title #2 (not full e2e)",
+      "designed": true,
+      "platforms": {
+        "linux": "gap",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Honest gap: title-only; do not inflate"
+    },
+    {
+      "id": "PUI.plan_tap_only.03",
+      "domain": "phase_ui",
+      "name": "plan_tap-only title #3 (not full e2e)",
+      "designed": true,
+      "platforms": {
+        "linux": "gap",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Honest gap: title-only; do not inflate"
+    },
+    {
+      "id": "PUI.plan_tap_only.04",
+      "domain": "phase_ui",
+      "name": "plan_tap-only title #4 (not full e2e)",
+      "designed": true,
+      "platforms": {
+        "linux": "gap",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Honest gap: title-only; do not inflate"
+    },
+    {
+      "id": "PUI.plan_tap_only.05",
+      "domain": "phase_ui",
+      "name": "plan_tap-only title #5 (not full e2e)",
+      "designed": true,
+      "platforms": {
+        "linux": "gap",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Honest gap: title-only; do not inflate"
+    },
+    {
+      "id": "PUI.plan_tap_only.06",
+      "domain": "phase_ui",
+      "name": "plan_tap-only title #6 (not full e2e)",
+      "designed": true,
+      "platforms": {
+        "linux": "gap",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Honest gap: title-only; do not inflate"
+    },
+    {
+      "id": "PUI.plan_tap_only.07",
+      "domain": "phase_ui",
+      "name": "plan_tap-only title #7 (not full e2e)",
+      "designed": true,
+      "platforms": {
+        "linux": "gap",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Honest gap: title-only; do not inflate"
+    },
+    {
+      "id": "PUI.plan_tap_only.08",
+      "domain": "phase_ui",
+      "name": "plan_tap-only title #8 (not full e2e)",
+      "designed": true,
+      "platforms": {
+        "linux": "gap",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "Honest gap: title-only; do not inflate"
+    },
+    {
+      "id": "CHAIN.import-edit-export-reopen",
+      "domain": "chains",
+      "name": "Operation chain import-edit-export-reopen",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "CHAIN.caption-full",
+      "domain": "chains",
+      "name": "Operation chain caption-full",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "CHAIN.finisher-bake-export",
+      "domain": "chains",
+      "name": "Operation chain finisher-bake-export",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "CHAIN.all-surfaces-visible",
+      "domain": "chains",
+      "name": "Operation chain all-surfaces-visible",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "CHAIN.ai-writeback",
+      "domain": "chains",
+      "name": "Operation chain ai-writeback",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "CHAIN.proxy-qa-prefab",
+      "domain": "chains",
+      "name": "Operation chain proxy-qa-prefab",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "CHAIN.mixer-to-bake",
+      "domain": "chains",
+      "name": "Operation chain mixer-to-bake",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "CHAIN.primary-tab-plans",
+      "domain": "chains",
+      "name": "Operation chain primary-tab-plans",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "CHAIN.delivery-prep",
+      "domain": "chains",
+      "name": "Operation chain delivery-prep",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "CHAIN.motion-stabilize",
+      "domain": "chains",
+      "name": "Operation chain motion-stabilize",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "CHAIN.color-grade",
+      "domain": "chains",
+      "name": "Operation chain color-grade",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "CHAIN.audio-duck-loudness",
+      "domain": "chains",
+      "name": "Operation chain audio-duck-loudness",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "CHAIN.ui-interaction-batch",
+      "domain": "chains",
+      "name": "Operation chain ui-interaction-batch",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "CHAIN.separate-process-reopen",
+      "domain": "chains",
+      "name": "Operation chain separate-process-reopen",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "CHAIN.marks-restore",
+      "domain": "chains",
+      "name": "Operation chain marks-restore",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "CHAIN.slip-slide-shell",
+      "domain": "chains",
+      "name": "Operation chain slip-slide-shell",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "CHAIN.rail-search-shell",
+      "domain": "chains",
+      "name": "Operation chain rail-search-shell",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "NLE.broll_insert",
+      "domain": "nle_ops",
+      "name": "NLE ops broll_insert",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "studio_nle_ops unit; counts for Linux distinct only if exercised; not mega"
+    },
+    {
+      "id": "NLE.filler_cut",
+      "domain": "nle_ops",
+      "name": "NLE ops filler_cut",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "studio_nle_ops unit; counts for Linux distinct only if exercised; not mega"
+    },
+    {
+      "id": "NLE.highlight_reel",
+      "domain": "nle_ops",
+      "name": "NLE ops highlight_reel",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "studio_nle_ops unit; counts for Linux distinct only if exercised; not mega"
+    },
+    {
+      "id": "NLE.multicam_auto_switch",
+      "domain": "nle_ops",
+      "name": "NLE ops multicam_auto_switch",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "studio_nle_ops unit; counts for Linux distinct only if exercised; not mega"
+    },
+    {
+      "id": "NLE.scene_cut_split",
+      "domain": "nle_ops",
+      "name": "NLE ops scene_cut_split",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "studio_nle_ops unit; counts for Linux distinct only if exercised; not mega"
+    },
+    {
+      "id": "NLE.scene_detect",
+      "domain": "nle_ops",
+      "name": "NLE ops scene_detect",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "studio_nle_ops unit; counts for Linux distinct only if exercised; not mega"
+    },
+    {
+      "id": "NLE.silence_jump_cut",
+      "domain": "nle_ops",
+      "name": "NLE ops silence_jump_cut",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "studio_nle_ops unit; counts for Linux distinct only if exercised; not mega"
+    },
+    {
+      "id": "NLE.speed_ramp_retime",
+      "domain": "nle_ops",
+      "name": "NLE ops speed_ramp_retime",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "studio_nle_ops unit; counts for Linux distinct only if exercised; not mega"
+    },
+    {
+      "id": "NLE.split_edit_handles",
+      "domain": "nle_ops",
+      "name": "NLE ops split_edit_handles",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "studio_nle_ops unit; counts for Linux distinct only if exercised; not mega"
+    },
+    {
+      "id": "NLE.keyframes_bezier",
+      "domain": "nle_ops",
+      "name": "NLE ops keyframes_bezier",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": "studio_nle_ops unit; counts for Linux distinct only if exercised; not mega"
+    },
+    {
+      "id": "AUD.AUDIO_PARAMETER_RANGE",
+      "domain": "audio_bus",
+      "name": "AudioBus refuse/validate AUDIO_PARAMETER_RANGE",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "AUD.DUPLICATE_AUDIO_ROUTE",
+      "domain": "audio_bus",
+      "name": "AudioBus refuse/validate DUPLICATE_AUDIO_ROUTE",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "AUD.AUDIO_EFFECT_NOT_IMPLEMENTED",
+      "domain": "audio_bus",
+      "name": "AudioBus refuse/validate AUDIO_EFFECT_NOT_IMPLEMENTED",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "AUD.AUDIO_GRAPH_RESOURCE_LIMIT",
+      "domain": "audio_bus",
+      "name": "AudioBus refuse/validate AUDIO_GRAPH_RESOURCE_LIMIT",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "AUD.DUPLICATE_ID",
+      "domain": "audio_bus",
+      "name": "AudioBus refuse/validate DUPLICATE_ID",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    },
+    {
+      "id": "AUD.AUDIO_MASTER_INVALID",
+      "domain": "audio_bus",
+      "name": "AudioBus refuse/validate AUDIO_MASTER_INVALID",
+      "designed": true,
+      "platforms": {
+        "linux": "covered_distinct",
+        "web": "gap",
+        "android": "gap"
+      },
+      "notes": ""
+    }
+  ],
+  "perPlatform": {
+    "linux": {
+      "designedDistinctApprox": 277,
+      "coveredDistinctApprox": 241,
+      "floor": 5000,
+      "gapToFloor": 4759,
+      "densityBarMet": false,
+      "note": "designedDistinctApprox is catalog size in this file (not yet 5000 product paths); gap is to per-platform floor"
+    },
+    "web": {
+      "designedDistinctApprox": 277,
+      "coveredDistinctApprox": 6,
+      "floor": 5000,
+      "gapToFloor": 4994,
+      "densityBarMet": false,
+      "note": "designedDistinctApprox is catalog size in this file (not yet 5000 product paths); gap is to per-platform floor"
+    },
+    "android": {
+      "designedDistinctApprox": 277,
+      "coveredDistinctApprox": 0,
+      "floor": 5000,
+      "gapToFloor": 5000,
+      "densityBarMet": false,
+      "note": "designedDistinctApprox is catalog size in this file (not yet 5000 product paths); gap is to per-platform floor"
+    }
+  },
+  "honestyNotes": [
+    "Revoke any claim that 5697 / 5713 / commercial 3454 mega counts met the distinct floor",
+    "Product may not yet expose 5000 mutually distinct behaviors; do not invent parameter grids to close the gap",
+    "First slice adds refuse/state paths on Linux only; Web/Android floors remain fully open",
+    "Formal launch acceptances remain unmarked",
+    "Do not fight ADR 0594 Web real-encode files if they land on tip"
+  ],
+  "firstDistinctSlice0595": {
+    "file": "packages/studio_editor_ui/test/commercial/commercial_distinct_refuse_state_paths_test.dart",
+    "platform": "linux",
+    "behaviorsAdded": [
+      "TL.slip.refuse_empty_selection",
+      "TL.slide.refuse_multi_select",
+      "TL.slide.refuse_right_insufficient",
+      "TL.slide.refuse_left_insufficient",
+      "TL.delete.locked_refuse_message",
+      "TL.rate.invalid_refuse",
+      "TL.select.additive",
+      "TL.edit_clip.locked_refuse",
+      "TL.edit_clip.overlap_refuse",
+      "TR.add.V",
+      "TR.add.A",
+      "TR.add.C",
+      "TR.add.FX",
+      "TR.add.invalid_refuse",
+      "SC.escape.clears_cheatsheet",
+      "SC.escape.closes_settings",
+      "UI.prefab.pose_invalid_view",
+      "UI.prefab.pose_invalid_expression",
+      "MED.relink",
+      "MED.put"
+    ],
+    "megaGrabBag": false
+  }
+}

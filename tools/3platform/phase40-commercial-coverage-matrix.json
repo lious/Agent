@@ -1,6 +1,6 @@
 {
   "schema": "studio.phase40.commercialCoverageMatrix.v2",
-  "ownerBar": "t419u density ≥5000; t404u full feature+operation paths; t403u Linux/Web/Android first; Actions iOS/Win/mac later docs-only",
+  "ownerBar": "t421u distinct full-feature ≥5000; t422u PER-PLATFORM floor (not cross-platform sum); t404u full feature+operation paths; t403u Linux/Web/Android first",
   "baselineTip": "adfeab6fa8bba086dbb87396a062f2c9068505dd",
   "shellSurfaces": [
     {
@@ -1374,9 +1374,11 @@
     },
     {
       "id": "GAP-density-timeline-agent",
-      "name": "时间线/Agent 对话创作用例密度（≥50/人天）",
+      "name": "Distinct full-feature coverage ≥5000 PER PLATFORM (t421u/t422u; mega revoked)",
       "severity": "met_adr_0585_all_buckets",
-      "evidence": "all feature buckets ≥ target; residual shell_slip_slide_closed_ADR0588 + XD formal remain product launch gaps"
+      "evidence": "all feature buckets ≥ target; residual shell_slip_slide_closed_ADR0588 + XD formal remain product launch gaps",
+      "status": "open_distinct_reset_0595",
+      "note": "5697 mega count revoked; linux distinct≈241 gap≈4759"
     }
   ],
   "operationChains": [
@@ -1944,22 +1946,36 @@
   },
   "densityInventory": "tools/3platform/phase40-density-inventory.json",
   "densityFloor": {
-    "targetCases": 5000,
-    "currentCasesAfter0587Approx": 5697,
-    "gapApprox": 0,
-    "allBucketsMetTarget": true,
-    "adr": "0587",
-    "supersedes700Bar": true
+    "targetCasesPerPlatform": 5000,
+    "counting": "distinct behaviors only (ADR 0595); mega param grids do not count",
+    "linux": {
+      "coveredDistinctApprox": 241,
+      "gapToFloor": 4759,
+      "densityBarMet": false
+    },
+    "web": {
+      "coveredDistinctApprox": 6,
+      "gapToFloor": 4994,
+      "densityBarMet": false
+    },
+    "android": {
+      "coveredDistinctApprox": 0,
+      "gapToFloor": 5000,
+      "densityBarMet": false
+    },
+    "revoked0587Approx": 5697,
+    "adr": "0595",
+    "inventory": "tools/3platform/phase40-distinct-coverage-inventory.json"
   },
   "cloudCeiling": {
     "adr": "0592",
     "closedOnCloud": [
-      "density>=5000 ADR0587",
       "shell slip/slide ADR0588",
       "marks restore ADR0581",
       "I-023 cloud pulse soak ADR0589 reviewClaimed=false",
       "process reopen ADR0590 covered_cloud_process_reopen",
-      "rail search ADR0591"
+      "rail search ADR0591",
+      "density mega-count REVOKED ADR0595; distinct per-platform floor open"
     ],
     "stillOpenCloudCannotClose": [
       "I-010 formal",
@@ -1973,6 +1989,14 @@
     ],
     "furtherCloudWithoutNewSurface": "redundant_density",
     "evidence": "docs/implementation/evidence/cloud-ceiling-0592/cloud-ceiling.md",
-    "webEncode": "ADR0593 implemented/in-progress; formal 60s open; not Unavailable forever"
-  }
+    "webEncode": "ADR0593 implemented/in-progress; formal 60s open; not Unavailable forever",
+    "distinctCoverage0595": {
+      "densityBarMet": false,
+      "perPlatformFloor": 5000,
+      "linuxGap": 4759,
+      "webGap": 4994,
+      "androidGap": 5000
+    }
+  },
+  "distinctCoverageInventory": "tools/3platform/phase40-distinct-coverage-inventory.json"
 }
