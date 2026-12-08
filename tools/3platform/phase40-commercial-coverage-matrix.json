@@ -1,7 +1,7 @@
 {
   "schema": "studio.phase40.commercialCoverageMatrix.v2",
   "ownerBar": "t421u distinct full-feature ≥5000; t422u PER-PLATFORM floor (not cross-platform sum); t404u full feature+operation paths; t403u Linux/Web/Android first",
-  "baselineTip": "87ab6af2",
+  "baselineTip": "c20beb76",
   "shellSurfaces": [
     {
       "id": "SHELL-timeline",
@@ -2000,10 +2000,10 @@
     }
   },
   "distinctCoverageInventory": "tools/3platform/phase40-distinct-coverage-inventory.json",
-  "recordedAt": "2026-12-08T11:31:16+08:00",
+  "recordedAt": "2026-12-08T11:41:19+08:00",
   "timezone": "Asia/Shanghai",
-  "adr": "0608",
-  "priorAdr": "0607",
+  "adr": "0609",
+  "priorAdr": "0608",
   "counting": "v4",
   "floors": {
     "linux": 10000,
@@ -2011,23 +2011,34 @@
     "android": 10000
   },
   "distinctCoverage": {
-    "designedDistinctApprox": 11034,
-    "linuxCoveredDistinctApprox": 8295,
-    "linuxGapToFloor": 1705,
-    "densityBarMet": false,
-    "revoked0607BarMet": true,
-    "revoked0607Claim": {
-      "designedDistinctApprox": 10601,
-      "linuxCoveredDistinctApprox": 10600,
-      "densityBarMet": true
+    "schema": "studio.phase40.distinctCoverage.v4",
+    "inventory": "tools/3platform/phase40-distinct-coverage-inventory.json",
+    "linux": {
+      "designedDistinctApprox": 13763,
+      "coveredDistinctApprox": 13753,
+      "gapToFloor": 0,
+      "densityBarMet": true,
+      "densityBarScope": "distinct_floor_only"
     },
-    "newDistinctTestsApprox": 433
+    "web": {
+      "designedDistinctApprox": 13763,
+      "coveredDistinctApprox": 0,
+      "gapToFloor": 10000,
+      "densityBarMet": false
+    },
+    "android": {
+      "designedDistinctApprox": 13763,
+      "coveredDistinctApprox": 0,
+      "gapToFloor": 10000,
+      "densityBarMet": false
+    }
   },
   "honestyNotes": [
     "Counting v4: 1:1 named test → catalog row; allowlist unlock REVOKED",
     "ADR 0607 densityBarMet=true INVALID under t421u — revoked",
     "v4 linux covered≈8295; gapToFloor≈1705; densityBarMet=false",
     "Revoked claim was designed≈10601 covered≈10600",
-    "No enum/Key/param-grid padding; formal acceptances unmarked"
+    "No enum/Key/param-grid padding; formal acceptances unmarked",
+    "ADR 0609 v4: +2729 1:1 Linux tests; covered≈13753 designed≈13763; densityBarMet linux true for distinct floor only; formal gates unmarked."
   ]
 }

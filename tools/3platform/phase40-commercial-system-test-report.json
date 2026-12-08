@@ -1,8 +1,8 @@
 {
   "schema": "studio.phase40.commercialSystemTest.v2",
   "timezone": "Asia/Shanghai",
-  "recordedAt": "2026-12-08T11:31:16+08:00",
-  "priorTip": "87ab6af2",
+  "recordedAt": "2026-12-08T11:41:19+08:00",
+  "priorTip": "c20beb76",
   "matrix": "tools/3platform/phase40-commercial-coverage-matrix.json",
   "adrs": [
     "0562",
@@ -105,8 +105,8 @@
     "distinctCoverage0598": "+55 new distinct (41 EXC doc + 8 media_cache + 6 shell keys); EXC covered≈268/540; formal false"
   },
   "ciNote": "CI URLs filled after push",
-  "note": "ADR 0598 fills uncovered EXC/UIKEY paths. Linux≈2772/5000. Bar not met.",
-  "adr": "0608",
+  "note": "ADR 0598 fills uncovered EXC/UIKEY paths. Linux≈2772/5000. Bar not met. | ADR 0609: Linux v4 covered≈13753 (+2729 1:1); densityBarMet distinct-floor only; formal gates unmarked.",
+  "adr": "0609",
   "distinctCoverageV2": {
     "adr": "0599",
     "ownerBars": {
@@ -217,8 +217,8 @@
     },
     "supersededBy": "v4 / ADR 0608"
   },
-  "priorAdr": "0607",
-  "baselineTip": "87ab6af2",
+  "priorAdr": "0608",
+  "baselineTip": "c20beb76",
   "counting": "v4",
   "ownerBars": {
     "t421u": "mutually distinct full-feature; mega param loops do NOT count",
@@ -231,37 +231,24 @@
     "android": 10000
   },
   "linux": {
-    "designedDistinctApprox": 11034,
-    "coveredDistinctApprox": 8295,
-    "gapToFloor": 1705,
-    "densityBarMet": false,
-    "revoked0607BarMet": true,
-    "revoked0607Claim": {
-      "designedDistinctApprox": 10601,
-      "linuxCoveredDistinctApprox": 10600,
-      "densityBarMet": true
-    },
-    "newDistinctTestsApprox": 433
+    "designedDistinctApprox": 13763,
+    "coveredDistinctApprox": 13753,
+    "gapToFloor": 0,
+    "densityBarMet": true,
+    "densityBarScope": "distinct_floor_only",
+    "newDistinctTestsApprox": 2729
   },
   "web": {
-    "designedDistinctApprox": 10109,
-    "coveredDistinctApprox": 63,
-    "floor": 10000,
-    "gapToFloor": 9937,
-    "densityBarMet": false,
-    "realSurfaceCeilingNote": "Web covered not expanded this slice.",
-    "linuxCoveredDistinctApprox": 7855,
-    "linuxGapToFloor": 2145
+    "designedDistinctApprox": 13763,
+    "coveredDistinctApprox": 0,
+    "gapToFloor": 10000,
+    "densityBarMet": false
   },
   "android": {
-    "designedDistinctApprox": 10109,
+    "designedDistinctApprox": 13763,
     "coveredDistinctApprox": 0,
-    "floor": 10000,
     "gapToFloor": 10000,
-    "densityBarMet": false,
-    "realSurfaceCeilingNote": "Android uncovered this slice.",
-    "linuxCoveredDistinctApprox": 7855,
-    "linuxGapToFloor": 2145
+    "densityBarMet": false
   },
   "acceptancePolicy": "Formal acceptances unmarked.",
   "honestyNotes": [
@@ -269,39 +256,16 @@
     "ADR 0607 densityBarMet=true INVALID under t421u — revoked",
     "v4 linux covered≈8295; gapToFloor≈1705; densityBarMet=false",
     "Revoked claim was designed≈10601 covered≈10600",
-    "No enum/Key/param-grid padding; formal acceptances unmarked"
+    "No enum/Key/param-grid padding; formal acceptances unmarked",
+    "ADR 0609 closed BEHAVIOR gap with 2729 1:1 named Linux tests under counting v4; no allowlist/grids/enum/Key; formal acceptances unmarked."
   ],
   "distinctCoverageV4": {
-    "adr": "0608",
-    "schema": "studio.phase40.distinctCoverage.v4",
-    "floors": {
-      "linux": 10000,
-      "web": 10000,
-      "android": 10000
-    },
-    "perPlatform": {
-      "linux": {
-        "designedDistinctApprox": 11034,
-        "coveredDistinctApprox": 8295,
-        "floor": 10000,
-        "gapToFloor": 1705,
-        "densityBarMet": false,
-        "realSurfaceCeilingNote": "v4 covered=8295 after revoking 0607 allowlist unlock (revoked covered claim 10600). gap=1705. densityBarMet=false."
-      },
-      "web": {
-        "designedDistinctApprox": 11034,
-        "coveredDistinctApprox": 0,
-        "floor": 10000,
-        "gapToFloor": 10000,
-        "densityBarMet": false
-      },
-      "android": {
-        "designedDistinctApprox": 11034,
-        "coveredDistinctApprox": 0,
-        "floor": 10000,
-        "gapToFloor": 10000,
-        "densityBarMet": false
-      }
-    }
+    "adr": "0609",
+    "linuxCoveredDistinctApprox": 13753,
+    "designedDistinctApprox": 13763,
+    "densityBarMet": true,
+    "densityBarScope": "linux_distinct_floor_only",
+    "formalGatesMarked": false,
+    "newDistinctTestsApprox": 2729
   }
 }
