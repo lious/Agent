@@ -1,8 +1,8 @@
 {
   "schema": "studio.phase40.commercialSystemTest.v2",
   "timezone": "Asia/Shanghai",
-  "recordedAt": "2026-12-08T10:14:14+08:00",
-  "priorTip": "e9ffa237073bde444366786d61100c336f60867f",
+  "recordedAt": "2026-12-08T10:23:32+08:00",
+  "priorTip": "64c78d08bcd67f13d8d7b4deda0097ae0adcbf9b",
   "matrix": "tools/3platform/phase40-commercial-coverage-matrix.json",
   "adrs": [
     "0562",
@@ -34,7 +34,8 @@
     "0588",
     "0589",
     "0590",
-    "0591"
+    "0591",
+    "0592"
   ],
   "uiInteraction": {
     "promotedFromPlanTap": 0,
@@ -83,8 +84,11 @@
     "shellSlipSlide": "CLOSED — Key(slip)/Key(slide) + commercial_shell_slip_slide_ui_test 6/6 (ADR 0588)",
     "i023CloudDeepen": "ADR 0589 covered_cloud_pulse_soak + mute/solo 16/16; official I-023 still open; reviewClaimed=false",
     "coldReopenProcessHarness": "ADR 0590 covered_cloud_process_reopen 4/4 + child 2/2; ≠ OS cold start; markColdReopenComplete=false",
-    "shellRailSearch": "CLOSED — Key(workbench-rail-search) on DesktopWorkbenchShell + commercial_shell_rail_search_ui_test 6/6 (ADR 0591)"
+    "shellRailSearch": "CLOSED — Key(workbench-rail-search) on DesktopWorkbenchShell + commercial_shell_rail_search_ui_test 6/6 (ADR 0591)",
+    "cloudCeiling0592": "ADR 0592 docs+verification; commercial 3486 passed / 3 skipped; key suites 32 passed; no new unbound shell surface; formal acceptance false",
+    "commercialOnlyRerun0592": "3486/3486 (+3 skipped)",
+    "keySuites0592": "rail 6 + slip/slide 6 + cold-reopen 4 + i023 mute/solo 16 = 32 passed"
   },
   "ciNote": "CI URLs filled after push",
-  "note": "ADR 0591 mounts workbench-rail-search on commercial DesktopWorkbenchShell (closes EditingBay-only honesty gap). I-010/I-023/真机/store/paid/Web encode/OS cold reopen/XD formal remain unpassed. Density floor still met; no density grab-bags."
+  "note": "ADR 0592 documents cloud-automatable commercial-launch ceiling. Closed on cloud: density≥5000, slip/slide, I-023 cloud soak, process reopen, rail search. Still open: I-010, I-023 真机 60s A-V, OS cold reopen, Web encode, store, paid, XD formal, plan_tap×8. Further cloud work without new product surface or authorized scope is redundant density."
 }

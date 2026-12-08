@@ -1,9 +1,18 @@
-# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.25
+# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.26
 
 日期：2026-12-07（Asia/Shanghai）  
 基线 tip（第一轮报告）：`a7e5e476596e622176bb9bccedc6750db2838ce4`（ADR 0564）  
 计划原文：`7e058a8c`（ADR 0562）；CST-W1：`724b66cf`（ADR 0563）  
 English theme: *Full commercial-launch coverage — every feature & operation chain on Linux/Web/Android; no sampling theater*
+
+## 0w. v1.26 修订（ADR 0592 · 云端可自动化商业上线天花板 · 诚实）
+
+- 盘点剩余 GAP/CHAIN：未发现新的 0588/0591 类「计划有表面、商业壳未绑定」产品洞；本 ADR **仅文档 + 复验**。
+- **云端已关闭（≠正式验收）**：密度≥5000（0587 `f9a8abd3`）、slip/slide（0588 `fa4f7330`）、I-023 mute/solo+pulse soak（0589 `e5f68dae`）、进程边界 reopen（0590 `e9ffa237`）、rail search（0591 `64c78d08`）、marks restore（0581）。
+- **仍开放且云端关不掉**：I-010 formal、I-023 60s A-V 真机、OS cold reopen、Web local encode（未授权不做）、store、paid、XD formal、plan_tap×8（title-only 不灌）。
+- 本地复验：editor_ui commercial **3486 passed / 3 skipped**；关键套件 rail+slip+cold-reopen+i023 mute/solo **32 passed**。
+- Actions（tip `64c78d08`）：desktop Linux/Windows/macOS **success**；android unit/APK success，emulator in_progress；ios-simulator in_progress。0590 被后续 push 取消 ≠ 产品失败。
+- **进一步云端工作若无新商品表面或用户授权范围，即为冗余密度。** acceptancePolicy 全 false。
 
 ## 0v. v1.25 修订（ADR 0591 · 商业壳挂载 workbench-rail-search）
 

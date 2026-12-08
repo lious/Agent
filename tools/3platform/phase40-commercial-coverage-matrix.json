@@ -1936,5 +1936,28 @@
     "allBucketsMetTarget": true,
     "adr": "0587",
     "supersedes700Bar": true
+  },
+  "cloudCeiling": {
+    "adr": "0592",
+    "closedOnCloud": [
+      "density>=5000 ADR0587",
+      "shell slip/slide ADR0588",
+      "marks restore ADR0581",
+      "I-023 cloud pulse soak ADR0589 reviewClaimed=false",
+      "process reopen ADR0590 covered_cloud_process_reopen",
+      "rail search ADR0591"
+    ],
+    "stillOpenCloudCannotClose": [
+      "I-010 formal",
+      "I-023 60s A-V 真机",
+      "OS cold reopen",
+      "Web local encode (forbidden unless asked)",
+      "store",
+      "paid",
+      "XD formal",
+      "plan_tap×8 title-only"
+    ],
+    "furtherCloudWithoutNewSurface": "redundant_density",
+    "evidence": "docs/implementation/evidence/cloud-ceiling-0592/cloud-ceiling.md"
   }
 }
