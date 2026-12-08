@@ -4,6 +4,7 @@ import 'package:studio_editor_ui/creation_drafts_storage.dart';
 import 'package:studio_interchange/studio_interchange.dart';
 import 'package:studio_web_media/studio_web_media.dart';
 import 'package:studio_web/creation_drafts_web_storage.dart';
+import 'web_encode_fixture.dart';
 
 /// Phase 40 Web commercial paths that do not require local encode.
 void main() {
@@ -13,14 +14,15 @@ void main() {
       final executor = WebMediaRenderExecutor(
         codecHost: FakeWebCodecHost(
           supportedCodecs: {'avc1.42001e', 'mp4a.40.2'},
-        ),
-        storage: FakeOpfsStorage(
+  ),
+storage: FakeOpfsStorage(
           quotaBytes: 8 * 1024 * 1024,
           persistentGranted: true,
         ),
         browser: WebBrowser.chrome,
         webCodecsApiPresent: true,
-      );
+  encodePipeline: fixtureEncodePipeline(),
+);
       expect(executor.supportsLocalEncode, isTrue);
       final result = await executor.execute(
         RenderExecutionRequest(
@@ -148,14 +150,15 @@ void main() {
       WebMediaRenderExecutor(
         codecHost: FakeWebCodecHost(
           supportedCodecs: {'avc1.42001e', 'mp4a.40.2'},
-        ),
-        storage: FakeOpfsStorage(
+  ),
+storage: FakeOpfsStorage(
           quotaBytes: 1024 * 1024,
           persistentGranted: true,
         ),
         browser: WebBrowser.chrome,
         webCodecsApiPresent: true,
-      ).supportsLocalEncode,
+  encodePipeline: fixtureEncodePipeline(),
+).supportsLocalEncode,
       isTrue,
     );
   });
@@ -166,14 +169,15 @@ void main() {
       final capable = WebMediaRenderExecutor(
         codecHost: FakeWebCodecHost(
           supportedCodecs: {'avc1.42001e', 'mp4a.40.2'},
-        ),
-        storage: FakeOpfsStorage(
+  ),
+storage: FakeOpfsStorage(
           quotaBytes: 1024 * 1024,
           persistentGranted: true,
         ),
         browser: WebBrowser.chrome,
         webCodecsApiPresent: true,
-      );
+  encodePipeline: fixtureEncodePipeline(),
+);
       expect(capable.supportsLocalEncode, isTrue);
       expect(capable.capabilityNote, contains('WebCodecs'));
       await expectLater(
@@ -213,14 +217,15 @@ void main() {
       final executor = WebMediaRenderExecutor(
         codecHost: FakeWebCodecHost(
           supportedCodecs: {'avc1.42001e', 'mp4a.40.2'},
-        ),
-        storage: FakeOpfsStorage(
+  ),
+storage: FakeOpfsStorage(
           quotaBytes: 8 * 1024 * 1024,
           persistentGranted: true,
         ),
         browser: WebBrowser.chrome,
         webCodecsApiPresent: true,
-      );
+  encodePipeline: fixtureEncodePipeline(),
+);
       expect(executor.supportsLocalEncode, isTrue);
       final values = <String, String>{};
       final storage = WebCreationDraftsStorage(
@@ -314,14 +319,15 @@ void main() {
     final executor = WebMediaRenderExecutor(
       codecHost: FakeWebCodecHost(
         supportedCodecs: {'avc1.42001e', 'mp4a.40.2'},
-      ),
-      storage: FakeOpfsStorage(
+  ),
+storage: FakeOpfsStorage(
         quotaBytes: 1024 * 1024,
         persistentGranted: true,
       ),
       browser: WebBrowser.chrome,
       webCodecsApiPresent: true,
-    );
+  encodePipeline: fixtureEncodePipeline(),
+);
     final values = <String, String>{};
     final storage = WebCreationDraftsStorage(
       getItem: (k) => values[k],

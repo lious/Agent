@@ -1,8 +1,13 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:studio_interchange/studio_interchange.dart';
 import 'package:studio_web_media/studio_web_media.dart';
 import 'package:test/test.dart';
 
-/// ADR 0593 — WebMediaRenderExecutor contract (VM fakes).
+import '../../web_encode_fixture.dart';
+
+/// ADR 0593/0594 — WebMediaRenderExecutor contract (VM fakes + real MP4 fixture).
 /// Does not claim V-007/I-020 60s formal Chrome/Edge acceptance.
 RenderExecutionRequest req({
   ExportPreset preset = ExportPreset.h264,
@@ -39,6 +44,7 @@ WebMediaRenderExecutor executor({
   WebBrowser browser = WebBrowser.chrome,
   bool api = true,
   WebOutputVault? vault,
+  WebEncodePipeline? encodePipeline,
 }) => WebMediaRenderExecutor(
   codecHost: FakeWebCodecHost(
     supportedCodecs:
@@ -50,6 +56,7 @@ WebMediaRenderExecutor executor({
   browser: browser,
   webCodecsApiPresent: api,
   vault: vault ?? WebOutputVault(),
+  encodePipeline: encodePipeline ?? fixtureEncodePipeline(),
 );
 
 void main() {
@@ -78,7 +85,7 @@ void main() {
   );
 
   test(
-    'happy path commits real non-empty bytes receipt (not silent success)',
+    'happy path commits real non-empty ftyp MP4 (not studweb1 synthetic)',
     () async {
       final vault = WebOutputVault();
       final ex = executor(vault: vault);
@@ -88,7 +95,10 @@ void main() {
       expect(result.cacheHit, isFalse);
       expect(result.encoderNote, contains('webcodecs+mediabunny'));
       expect(vault.hasNonEmpty(result.outputPath), isTrue);
-      expect(vault.bytesFor(result.outputPath)!.length, result.bytes);
+      final out = vault.bytesFor(result.outputPath)!;
+      expect(out.length, result.bytes);
+      expect(looksLikeMp4Ftyp(out), isTrue, reason: 'ADR 0594 real MP4 ftyp');
+      expect(looksLikeStudwebSynthetic(out), isFalse);
       expect(progress.first, lessThan(0.2));
       expect(progress.last, 1);
     },
@@ -213,5 +223,29 @@ void main() {
       ),
       isFalse,
     );
+  });
+
+  test('ADR 0594 refuses studweb1 synthetic padding as encode output', () async {
+    final synthetic = Uint8List.fromList(
+      utf8.encode('studweb1|fake') + List.filled(64, 0x5a),
+    );
+    final ex = executor(encodePipeline: FixtureWebEncodePipeline(synthetic));
+    await expectLater(
+      ex.execute(req()),
+      throwsA(
+        isA<RenderExecutionException>().having(
+          (e) => e.code,
+          'code',
+          'WEB_ENCODE_FIXTURE_INVALID',
+        ),
+      ),
+    );
+  });
+
+  test('ADR 0594 Chrome spike fixture is real ftyp MP4 (not padding)', () {
+    final bytes = loadWebRealEncodeFixture();
+    expect(looksLikeMp4Ftyp(bytes), isTrue);
+    expect(looksLikeStudwebSynthetic(bytes), isFalse);
+    expect(bytes.length, greaterThan(1000));
   });
 }

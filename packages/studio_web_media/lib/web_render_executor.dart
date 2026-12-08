@@ -4,11 +4,12 @@ import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_interchange/studio_interchange.dart';
 
 import 'web_library.dart';
+import 'web_encode_pipeline.dart';
 import 'web_media_port.dart';
 
-/// ADR 0593 — Web-safe [RenderJobExecutor] over WebCodecs + JS demux/mux
-/// candidates (mp4box demux / mediabunny mux). Not ffmpeg.wasm. Not native
-/// FFmpeg. Does not claim V-007/I-020 60s Chrome/Edge formal acceptance.
+/// ADR 0593/0594 — Web-safe [RenderJobExecutor] over WebCodecs + mediabunny
+/// mux (mp4box demux admit). Not ffmpeg.wasm / native FFmpeg. ADR 0594
+/// retires synthetic studweb1 receipts. 60s formal still open unless measured.
 final class WebOutputVault {
   final Map<String, Uint8List> _bytes = {};
 
@@ -62,6 +63,7 @@ final class WebMediaRenderExecutor implements RenderJobExecutor {
   WebMediaRenderExecutor({
     required this.codecHost,
     required this.storage,
+    required this.encodePipeline,
     this.browser = WebBrowser.chrome,
     WebOutputVault? vault,
     this.demuxLibraryId = 'mp4box',
@@ -71,6 +73,7 @@ final class WebMediaRenderExecutor implements RenderJobExecutor {
 
   final WebCodecHost codecHost;
   final FakeOpfsStorage storage;
+  final WebEncodePipeline encodePipeline;
   final WebBrowser browser;
   final WebOutputVault vault;
   final String demuxLibraryId;
@@ -178,25 +181,6 @@ final class WebMediaRenderExecutor implements RenderJobExecutor {
     );
   }
 
-  Uint8List _buildPayload({
-    required ExportPreset preset,
-    required String codec,
-    required int durationUs,
-    required int inputCount,
-    required String fingerprint,
-  }) {
-    // Synthetic but non-empty container receipt for the Web path.
-    // Real browser VideoEncoder/mediabunny mux remains a follow-on; this
-    // still produces durable bytes under OPFS/vault (not a silent success).
-    final header =
-        'studweb1|$muxLibraryId|$codec|${preset.container}|'
-        '$durationUs|$inputCount|$fingerprint|';
-    final bodySize = (durationUs ~/ 1000).clamp(64, 256 * 1024);
-    final out = BytesBuilder(copy: false)
-      ..add(header.codeUnits)
-      ..add(List<int>.filled(bodySize, 0x5a));
-    return out.toBytes();
-  }
 
   @override
   Future<RenderExecutionResult> execute(RenderExecutionRequest request) async {
@@ -253,33 +237,50 @@ final class WebMediaRenderExecutor implements RenderJobExecutor {
         throw const RenderExecutionException('RENDER_CANCELLED');
       }
 
+      final durationUs = _durationUs(request.range.duration);
+      final frameCount = (durationUs ~/ 100000).clamp(2, 30);
+      _progress(request, 0.15);
+      if (_isCancelled(request)) {
+        throw const RenderExecutionException('RENDER_CANCELLED');
+      }
+
+      // Protocol commit still closes VideoFrame-style buffers (I-020).
       final port = WebMediaPort(codecHost: codecHost, storage: storage);
-      final frameBytes = (_durationUs(request.range.duration) ~/ 8000).clamp(
-        32,
-        64 * 1024,
+      final scratch = port.adopt(
+        WebMediaBuffer(id: '${request.jobId}-scratch', bytes: 16),
       );
-      final buffer = port.adopt(
-        WebMediaBuffer(id: '${request.jobId}-frame', bytes: frameBytes),
-      );
+      final commit = port.commit(config, [scratch]);
+
       _progress(request, 0.35);
       if (_isCancelled(request)) {
-        buffer.close();
         throw const RenderExecutionException('RENDER_CANCELLED');
       }
 
-      final commit = port.commit(config, [buffer]);
-      _progress(request, 0.7);
-      if (_isCancelled(request)) {
-        throw const RenderExecutionException('RENDER_CANCELLED');
-      }
-
-      final payload = _buildPayload(
-        preset: request.preset,
-        codec: commit.codec,
-        durationUs: _durationUs(request.range.duration),
-        inputCount: request.inputs.length,
-        fingerprint: request.fingerprint,
+      final payload = await encodePipeline.encode(
+        WebEncodeRequest(
+          jobId: request.jobId,
+          codec: config.codec,
+          container: request.preset.container,
+          width: config.width == 0 ? 320 : config.width,
+          height: config.height == 0 ? 240 : config.height,
+          durationUs: durationUs,
+          frameCount: frameCount,
+          isCancelled: () => _isCancelled(request),
+          onProgress: (p) => _progress(request, 0.35 + 0.55 * p),
+        ),
       );
+      if (payload.isEmpty || looksLikeStudwebSynthetic(payload)) {
+        throw const RenderExecutionException(
+          'WEB_ENCODE_SYNTHETIC_FORBIDDEN',
+          'synthetic studweb1 receipt is not real encode',
+        );
+      }
+      if (request.preset.container == 'mp4' && !looksLikeMp4Ftyp(payload)) {
+        throw const RenderExecutionException(
+          'WEB_ENCODE_NOT_MP4',
+          'mux output missing ftyp',
+        );
+      }
 
       final saved = storage.saveProject(bytes: payload.length);
       if (!saved.saved || saved.receiptId == null) {
@@ -294,10 +295,11 @@ final class WebMediaRenderExecutor implements RenderJobExecutor {
       return RenderExecutionResult(
         outputPath: request.outputPath,
         cacheHit: false,
-        durationUs: _durationUs(request.range.duration),
+        durationUs: durationUs,
         bytes: payload.length,
         encoderNote:
-            'webcodecs+$muxLibraryId commit=${commit.id} save=${saved.receiptId}',
+            '${encodePipeline.pipelineNote}; commit=${commit.id}; '
+            'save=${saved.receiptId}; mux=$muxLibraryId',
       );
     } on StudioException catch (e) {
       throw RenderExecutionException(e.code, e.path);

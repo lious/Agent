@@ -1,11 +1,11 @@
-# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.28
+# Phase 40 · 商业上线标准系统测试（Linux / Web / Android）v1.29
 
 日期：2026-12-07（Asia/Shanghai）  
 基线 tip（第一轮报告）：`a7e5e476596e622176bb9bccedc6750db2838ce4`（ADR 0564）  
 计划原文：`7e058a8c`（ADR 0562）；CST-W1：`724b66cf`（ADR 0563）  
 English theme: *Full commercial-launch coverage — every feature & operation chain on Linux/Web/Android; no sampling theater*
 
-## 0x. v1.28 修订（ADR 0594 · 真实 WebCodecs + mediabunny 编码）
+## 0z. v1.29 修订（ADR 0594 · 真实 WebCodecs + mediabunny 编码）
 
 - **深化 ADR 0593**：退役 `studweb1` 合成回执；浏览器路径走 WebCodecs VideoEncoder + mediabunny@1.66.5 mux；VM 用 Chrome spike 真实 `ftyp` fixture。
 - **证据**：`docs/implementation/evidence/web-real-encode-0594/`（`formal60sClaimed=false`）。

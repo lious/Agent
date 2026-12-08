@@ -9,6 +9,7 @@ import 'package:studio_interchange/studio_interchange.dart';
 import 'package:studio_web_media/studio_web_media.dart';
 import 'package:studio_media_cache/studio_media_cache.dart';
 import 'package:studio_motion_fx/studio_motion_fx.dart' as motion;
+import 'web_encode_fixture.dart';
 
 /// Phase 40 Web workbench **depth** widget paths (ADR 0579 / 0581 / t416u).
 /// Beyond ADR 0578 tabs/insert/title/marks/filtergraph/bake: cross-tab
@@ -20,12 +21,13 @@ WebMediaRenderExecutor webCapableExecutor() => WebMediaRenderExecutor(
   codecHost: FakeWebCodecHost(
     supportedCodecs: {'avc1.42001e', 'mp4a.40.2', 'vp09.00.10.08', 'opus'},
   ),
-  storage: FakeOpfsStorage(
+storage: FakeOpfsStorage(
     quotaBytes: 32 * 1024 * 1024,
     persistentGranted: true,
   ),
   browser: WebBrowser.chrome,
   webCodecsApiPresent: true,
+  encodePipeline: fixtureEncodePipeline(),
 );
 
 Future<void> pumpWebShell(

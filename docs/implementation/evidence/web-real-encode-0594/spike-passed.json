@@ -1,0 +1,14 @@
+{
+  "schema": "studio.phase40.webRealEncodeSpike.v1",
+  "timezone": "Asia/Shanghai",
+  "ok": true,
+  "byteLength": 3740,
+  "ftyp": "ftyp",
+  "codec": "avc1.42001e",
+  "muxer": "mediabunny@1.66.5",
+  "encoder": "WebCodecs.VideoEncoder",
+  "frameCount": 6,
+  "formal60sClaimed": false,
+  "reviewClaimed": false,
+  "fixture": "tiny-avc-webcodecs-mediabunny.mp4"
+}

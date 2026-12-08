@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>studio WebCodecs+mediabunny encode harness (ADR 0594)</title>
+</head>
+<body>
+  <pre id="out">running…</pre>
+  <script type="module">
+    import { studioWebEncode } from './studio_web_encode.mjs';
+    window.studioWebEncode = studioWebEncode;
+    const out = document.getElementById('out');
+    try {
+      const result = await studioWebEncode({ frameCount: 6, width: 160, height: 120, fps: 8 });
+      out.textContent = JSON.stringify({
+        ok: result.ok,
+        code: result.code,
+        byteLength: result.byteLength,
+        codec: result.codec,
+        muxer: result.muxer,
+        encoder: result.encoder,
+        hasFtypProbe: result.ok,
+      }, null, 2);
+      window.__ENCODE_RESULT__ = result;
+    } catch (e) {
+      out.textContent = String(e);
+      window.__ENCODE_RESULT__ = { ok: false, code: 'WEB_ENCODE_FAILED', detail: String(e) };
+    }
+  </script>
+</body>
+</html>

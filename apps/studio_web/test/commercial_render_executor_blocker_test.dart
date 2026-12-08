@@ -4,7 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:studio_interchange/studio_interchange.dart';
 import 'package:studio_web_media/studio_web_media.dart';
 
-/// ADR 0593 / Phase 40 CST-W1 update: Web host wires WebMediaRenderExecutor.
+import 'web_encode_fixture.dart';
+
+/// ADR 0593/0594 / Phase 40 CST-W1: Web host wires WebMediaRenderExecutor
+/// with real WebCodecs+mediabunny fixture bytes (not studweb1).
 /// Formal 60s V-007/I-020 acceptance remains open.
 RenderExecutionRequest _req({
   ExportPreset preset = ExportPreset.h264,
@@ -39,11 +42,12 @@ WebMediaRenderExecutor _capable() => WebMediaRenderExecutor(
   ),
   browser: WebBrowser.chrome,
   webCodecsApiPresent: true,
+  encodePipeline: fixtureEncodePipeline(),
 );
 
 void main() {
   test(
-    'WebMediaRenderExecutor supports local encode and emits real bytes',
+    'WebMediaRenderExecutor supports local encode and emits real ftyp MP4',
     () async {
       final executor = _capable();
       expect(executor.supportsLocalEncode, isTrue);
@@ -53,6 +57,9 @@ void main() {
       final result = await executor.execute(_req());
       expect(result.bytes, greaterThan(0));
       expect(result.encoderNote, contains('webcodecs+mediabunny'));
+      final out = executor.vault.bytesFor(result.outputPath)!;
+      expect(looksLikeMp4Ftyp(out), isTrue);
+      expect(looksLikeStudwebSynthetic(out), isFalse);
       await executor.cancel('cst-w1');
     },
   );
@@ -77,6 +84,7 @@ void main() {
         storage: FakeOpfsStorage(quotaBytes: 1024, persistentGranted: false),
         browser: WebBrowser.chrome,
         webCodecsApiPresent: true,
+        encodePipeline: fixtureEncodePipeline(),
       );
       expect(undurable.supportsLocalEncode, isFalse);
       await expectLater(
@@ -99,5 +107,8 @@ void main() {
     expect(text, contains('createStudioWebRenderExecutor()'));
     expect(text, isNot(contains('UnavailableRenderExecutor()')));
     expect(text, isNot(contains('FfmpegRenderExecutor')));
+    final host = File('lib/web_render_host.dart').readAsStringSync();
+    expect(host, contains('BrowserJsWebEncodePipeline'));
+    expect(File('web/studio_web_encode.mjs').existsSync(), isTrue);
   });
 }

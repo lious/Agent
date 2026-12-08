@@ -4,8 +4,11 @@ import 'dart:js_interop_unsafe';
 import 'package:studio_web_media/studio_web_media.dart';
 import 'package:web/web.dart' as web;
 
-/// ADR 0593 — build the default Web [WebMediaRenderExecutor] for studio_web.
+import 'web_encode_bridge.dart';
+
+/// ADR 0593/0594 — build the default Web [WebMediaRenderExecutor] for studio_web.
 /// Detects VideoEncoder presence and Chrome/Edge vs unverified browsers.
+/// ADR 0594 wires [BrowserJsWebEncodePipeline] (real WebCodecs + mediabunny).
 /// Does not vendor ffmpeg.wasm or native FFmpeg. Does not claim 60s formal.
 bool studioWebCodecsApiPresent() {
   try {
@@ -34,6 +37,7 @@ WebMediaRenderExecutor createStudioWebRenderExecutor({
   WebCodecHost? codecHost,
   bool? webCodecsApiPresent,
   WebBrowser? browser,
+  WebEncodePipeline? encodePipeline,
 }) {
   final api = webCodecsApiPresent ?? studioWebCodecsApiPresent();
   final b = browser ?? studioWebDetectBrowser();
@@ -50,5 +54,6 @@ WebMediaRenderExecutor createStudioWebRenderExecutor({
     vault: vault ?? WebOutputVault(),
     demuxLibraryId: mp4boxCandidate.id,
     muxLibraryId: mediabunnyCandidate.id,
+    encodePipeline: encodePipeline ?? const BrowserJsWebEncodePipeline(),
   );
 }

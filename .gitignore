@@ -31,3 +31,6 @@ tests/image/sr_gold/generated/
 
 # Generated V-014 TTS probe audio (manifests stay).
 tests/audio/tts_gold/generated/
+
+# Spike local installs
+tools/spikes/**/node_modules/

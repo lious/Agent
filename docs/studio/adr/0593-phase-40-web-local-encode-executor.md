@@ -1,6 +1,6 @@
 # ADR 0593 — Web local encode executor (WebCodecs + mp4box/mediabunny path)
 
-- **Status**: Accepted (implemented / in progress; 60s formal open)
+- **Status**: Accepted (implemented; deepened by ADR 0594; 60s formal open)
 - **Date**: 2026-12-08 (Asia/Shanghai)
 - **Prior tip**: `9453c673c65ea4889e3dc11038337a268f729a1c` (ADR 0592)
 - **Authorization**: user widget reply — 授权推进 Web 本地编码执行器
@@ -29,3 +29,8 @@
 CST-W1 “encode forever unavailable” is closed as a product wiring gap.
 Formal 60s browser qualification and production JS package pin remain open.
 `acceptancePolicy.webUnavailableEncodeIsSuccess` stays **false**.
+
+
+## Follow-up
+
+Deepened by **ADR 0594** — real WebCodecs + mediabunny mux; synthetic `studweb1` retired.
