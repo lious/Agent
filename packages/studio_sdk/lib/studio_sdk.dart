@@ -2605,11 +2605,10 @@ final class StudioWorkspace {
         .where((t) => t is Map && t['kind'] == 'video')
         .length;
     final multiVideoTracks = videoTrackCount > 1;
-    // Multi-track + non-empty captureFrames without needsRemap still needs the
-    // native single-track remux path — refused below after postCompose. With
-    // needsRemap, encodeS1 can stack tracks and hand capture frames.
-    // Multi-track + empty captureFrames: skip TimelineVideoGraph (single-track
-    // encoder API) and route through encodeS1 + S1NativeCpuFrameSource stack.
+    // Multi-track: skip TimelineVideoGraph (single-track encoder API) and
+    // route through encodeS1 + S1NativeCpuFrameSource stack — including
+    // non-empty captureFrames without needsRemap (encodeS1 hands captures
+    // from uncompressed program frames; native remux cannot stack tracks).
     // Rate≠1 stays refused below / in the frame source (design §4.2).
     final TimelineVideoGraph? videoGraph =
         multiVideoTracks ? null : TimelineVideoGraph(snapshot);
@@ -2864,16 +2863,14 @@ final class StudioWorkspace {
       // cannot hand off a full uncompressed program-frame sequence. Empty
       // captureFrames → encodeS1 (size/fps on uncompressed frames). Non-empty
       // captureFrames + needsRemap → also encodeS1, pulling requested frames
-      // from the uncompressed sequence (no second video encode). Non-empty
-      // captureFrames without remap still uses native renderAsync (existing
-      // preEncoderSamples / YUV-before-encoder tests).
-      if (multiVideoTracks &&
-          captureFrames.isNotEmpty &&
-          !postCompose.needsRemap) {
-        throw const StudioException('S5_MULTI_VIDEO_TRACK_NOT_IMPLEMENTED');
-      }
+      // from the uncompressed sequence (no second video encode). Multi-track
+      // (any captureFrames) → encodeS1 stack; native remux cannot stack tracks.
+      // Single-track non-empty captureFrames without remap still uses native
+      // renderAsync (existing preEncoderSamples / YUV-before-encoder tests).
       final simpleS1UncompressedEncode =
-          captureFrames.isEmpty || postCompose.needsRemap;
+          captureFrames.isEmpty ||
+          postCompose.needsRemap ||
+          multiVideoTracks;
       late final Map<String, dynamic> result;
       var videoReencodedAfterCompose = false;
       var exportFile = stage;

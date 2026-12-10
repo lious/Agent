@@ -77,7 +77,7 @@ void main() {
   final lib = _mediaLibrary();
 
   test(
-    'exportVideo multi-track captureFrames empty uses compositor stack (not TimelineVideoGraph gate)',
+    'exportVideo multi-track captureFrames (empty or non-empty, no remap) uses encodeS1 compositor stack',
     () async {
       if (lib == null) fail('native libstudio_media.so required');
       final root = Directory.systemTemp.createTempSync('s5-export-multi-');
@@ -147,20 +147,30 @@ void main() {
           .toList();
       expect(videoTracks.length, 2, reason: 'need two video tracks in current');
 
-      // captureFrames non-empty must still refuse multi-track (native remux path).
-      await expectLater(
-        w.exportVideo(
-          File('${root.path}/must-refuse.mp4'),
-          captureFrames: const [0],
-        ),
-        throwsA(
-          isA<StudioException>().having(
-            (e) => e.code,
-            'code',
-            'S5_MULTI_VIDEO_TRACK_NOT_IMPLEMENTED',
-          ),
-        ),
+      // Multi-track + non-empty captureFrames + no remap: same encodeS1
+      // compositor hands captures from uncompressed program frames (one encode).
+      final captureOut = File('${root.path}/multi-capture.mp4');
+      final captureReceipt = await w.exportVideo(
+        captureOut,
+        captureFrames: const [0],
       );
+      expect(captureOut.existsSync(), isTrue);
+      expect(
+        captureReceipt['videoReencodedAfterCompose'],
+        isFalse,
+        reason: 'multi-track captureFrames must not second-encode',
+      );
+      expect(captureReceipt['postComposeRemap'], isFalse);
+      final captures = captureReceipt['preEncoderSamples'] as List;
+      expect(captures.length, 1);
+      expect(captures[0]['frame'], 0);
+      expect(captures[0]['width'], 128);
+      expect(captures[0]['height'], 72);
+      expect(
+        captures[0]['stage'],
+        'program-rgba-before-first-encode',
+      );
+      expect((captures[0]['rgba'] as List).length, 128 * 72 * 4);
 
       final out = File('${root.path}/multi-stack.mp4');
       final receipt = await w.exportVideo(out);

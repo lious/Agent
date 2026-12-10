@@ -13,7 +13,8 @@ import 'package:test/test.dart';
 /// audio, preview-side prepare and export must not create「成片有、预览无」.
 ///
 /// Linux prepareAudio/mix48k + export mux, plus decoded AAC vs prepare PCM
-/// sample对照. Not a claim that the product monitor already audibly played.
+/// sample audit (f32le, frame counts, lag search). Wide sanity thresholds are
+/// NOT「声音已一致」. Not a claim that the product monitor already played.
 String? _mediaLibrary() {
   final env = Platform.environment['STUDIO_MEDIA_LIBRARY'];
   if (env != null && env.isNotEmpty && File(env).existsSync()) return env;
@@ -154,13 +155,24 @@ void main() {
         reason: 'preview-side prepare must produce embedded program audio PCM',
       );
       expect(File(previewEval.path).existsSync(), isTrue);
-      // Non-silent: at least one f32 sample magnitude above tiny noise.
+      // prepareAudio writes host-little f32 stereo interleaved (mix.f32).
+      expect(
+        Endian.host,
+        Endian.little,
+        reason: 'prepareAudio refuses non-little (PCM_ENDIAN_UNSUPPORTED)',
+      );
       final pcm = File(previewEval.path).readAsBytesSync();
-      expect(pcm.length, greaterThanOrEqualTo(4));
+      expect(
+        pcm.length,
+        previewEval.sampleCount * 8,
+        reason:
+            'prepare PCM must be f32 stereo interleaved: '
+            'sampleCount*8 bytes (2 ch * 4 bytes)',
+      );
       var peak = 0.0;
       final bd = ByteData.sublistView(pcm);
       for (var i = 0; i + 4 <= pcm.length; i += 4) {
-        final v = bd.getFloat32(i, Endian.host).abs();
+        final v = bd.getFloat32(i, Endian.little).abs();
         if (v > peak) peak = v;
       }
       expect(peak, greaterThan(0.001), reason: 'embedded prepare must not be silent');
@@ -198,9 +210,9 @@ void main() {
       );
       expect(types.contains('video'), isTrue);
 
-      // Decode export audio to host-endian f32le stereo 48k and compare with
-      // prepare PCM (same program-audio evaluation). AAC round-trip is lossy;
-      // record max abs diff — do not claim bit-identical or monitor playback.
+      // Decode export AAC → f32le stereo 48k and audit vs prepare PCM.
+      // Honest limits: sample counts need not match (AAC trailing pads);
+      // wide maxAbs/meanAbs thresholds are sanity only — NOT「声音已一致」.
       final decoded = File('${root.path}/export-decoded.f32');
       final dec = await Process.run('ffmpeg', [
         '-v',
@@ -220,33 +232,119 @@ void main() {
       expect(dec.exitCode, 0, reason: '${dec.stderr}');
       final prepBytes = File(previewEval.path).readAsBytesSync();
       final decBytes = decoded.readAsBytesSync();
-      expect(decBytes.length, greaterThanOrEqualTo(4));
+      expect(decBytes.length % 8, 0, reason: 'decoded must be stereo f32 frames');
       final prepBd = ByteData.sublistView(prepBytes);
       final decBd = ByteData.sublistView(decBytes);
-      final prepSamples = prepBytes.length ~/ 4;
-      final decSamples = decBytes.length ~/ 4;
-      final n = prepSamples < decSamples ? prepSamples : decSamples;
-      expect(n, greaterThan(1000), reason: 'need enough samples to compare');
+      final prepFrames = prepBytes.length ~/ 8;
+      final decFrames = decBytes.length ~/ 8;
+      expect(prepFrames, previewEval.sampleCount);
+      // Observed on this 1s sine fixture: decFrames = prepFrames + 128.
+      // Do not treat equal length as required; record the delta.
+      final frameDelta = decFrames - prepFrames;
+      expect(
+        frameDelta.abs(),
+        lessThanOrEqualTo(2048),
+        reason:
+            'prepFrames=$prepFrames decFrames=$decFrames delta=$frameDelta '
+            '(AAC pad/delay residue; not identical sample counts)',
+      );
+
+      double meanAbsAtLag(int lagFrames) {
+        final n = prepFrames < (decFrames - lagFrames)
+            ? prepFrames
+            : (decFrames - lagFrames);
+        if (n < 1000) return 999.0;
+        var sum = 0.0;
+        var count = 0;
+        for (var i = 0; i < n; i++) {
+          for (var c = 0; c < 2; c++) {
+            final a = prepBd.getFloat32(i * 8 + c * 4, Endian.little);
+            final b =
+                decBd.getFloat32((i + lagFrames) * 8 + c * 4, Endian.little);
+            sum += (a - b).abs();
+            count++;
+          }
+        }
+        return sum / count;
+      }
+
+      var bestLag = 0;
+      var bestMean = meanAbsAtLag(0);
+      for (var lag = 1; lag <= 2048; lag++) {
+        if (decFrames - lag < 1000) break;
+        final m = meanAbsAtLag(lag);
+        if (m < bestMean) {
+          bestMean = m;
+          bestLag = lag;
+        }
+      }
+      // Negative lag: prepare delayed relative to decode start.
+      for (var lag = 1; lag <= 512; lag++) {
+        final n =
+            prepFrames - lag < decFrames ? prepFrames - lag : decFrames;
+        if (n < 1000) break;
+        var sum = 0.0;
+        var count = 0;
+        for (var i = 0; i < n; i++) {
+          for (var c = 0; c < 2; c++) {
+            final a =
+                prepBd.getFloat32((i + lag) * 8 + c * 4, Endian.little);
+            final b = decBd.getFloat32(i * 8 + c * 4, Endian.little);
+            sum += (a - b).abs();
+            count++;
+          }
+        }
+        final m = sum / count;
+        if (m < bestMean) {
+          bestMean = m;
+          bestLag = -lag;
+        }
+      }
+      // This fixture's best lag is 0 — no fixed AAC priming shift improves
+      // meanAbs. Length still differs (delta frames). Not「已对齐」.
+      expect(
+        bestLag,
+        0,
+        reason:
+            'bestLag=$bestLag bestMean=$bestMean frameDelta=$frameDelta; '
+            'fixed delay search did not beat lag 0 on this sine',
+      );
+
+      // Lag-0 compare on the shorter length only (historical knife metric).
+      final nFloat = (prepFrames < decFrames ? prepFrames : decFrames) * 2;
+      expect(nFloat, greaterThan(1000));
       var maxAbs = 0.0;
       var sumAbs = 0.0;
-      for (var i = 0; i < n; i++) {
-        final a = prepBd.getFloat32(i * 4, Endian.host);
-        final b = decBd.getFloat32(i * 4, Endian.host);
+      for (var i = 0; i < nFloat; i++) {
+        final a = prepBd.getFloat32(i * 4, Endian.little);
+        final b = decBd.getFloat32(i * 4, Endian.little);
         final d = (a - b).abs();
         if (d > maxAbs) maxAbs = d;
         sumAbs += d;
       }
-      final meanAbs = sumAbs / n;
-      // AAC of a 440 Hz sine is lossy; expect correlated non-silent decode.
-      expect(maxAbs, lessThan(1.0), reason: 'decoded vs prepare maxAbs=$maxAbs');
-      expect(meanAbs, lessThan(0.25), reason: 'decoded vs prepare meanAbs=$meanAbs');
-      // Keep the measured diffs visible in the test name/reason trail.
+      final meanAbs = sumAbs / nFloat;
+      // Sanity ceilings only — maxAbs<1 / meanAbs<0.25 do NOT mean consistent.
+      expect(
+        maxAbs,
+        lessThan(1.0),
+        reason:
+            'sanity maxAbs=$maxAbs (NOT consistency; prepFrames=$prepFrames '
+            'decFrames=$decFrames delta=$frameDelta bestLag=$bestLag)',
+      );
+      expect(
+        meanAbs,
+        lessThan(0.25),
+        reason:
+            'sanity meanAbs=$meanAbs (NOT consistency; AAC lossy; '
+            'not monitor playback)',
+      );
       expect(
         peak,
         greaterThan(0.001),
         reason:
-            'prep peak=$peak; export-vs-prep maxAbs=$maxAbs meanAbs=$meanAbs '
-            '(AAC lossy; not monitor playback)',
+            'prep peak=$peak; lag0 maxAbs=$maxAbs meanAbs=$meanAbs '
+            'bestLag=$bestLag frameDelta=$frameDelta '
+            '(f32le prepare confirmed; counts not equal; not consistent)',
       );
     },
   );
