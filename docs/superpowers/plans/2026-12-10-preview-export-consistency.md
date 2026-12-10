@@ -210,6 +210,8 @@ Task 7 接口名称（对应设计稿第 4、7 节「合成之后」/ S1；编�
 - [ ] **Step 1:** 监视器显示合成器的节目帧，默认导出编码同一合成器的节目帧序列。**已接线（仍未完成）：** Linux 桌面 `studio_demo` 在能加载 `libstudio_media.so` 时注入 `S1NativeCpuFrameSource`；导出读 `fixedProjectJson` 冻结工程；帧率用 `sequenceFrameRate`；`encodeS1ProgramFrameSequence` 条件导出避开 Web `dart:io`。**进展（t531u）：** 已用 NDK clang++ 在本工作区重建 `native/studio_media/build/libstudio_media.so`，去掉节目帧 128 产品限制（源仍 2048）；Pulse 对齐 8h 顶。**缺口：** 源 FRAME_SIZE_LIMIT 2048；图片片段；S2/S4–S6；`audio_io.inc` 等处 120s 解码帽未改；仍不得宣称产品预览与导出已经一致。
 - [ ] **Step 2:** 预览显示改为合成后的等比缩小。**已接线（条件满足时）：** 注入 `nativeFrameSource` 后监视器用 `scaleProgramFrameProportionally` 显示。无原生源时只显示诚实状态文案。
 
+- [ ] **Step 3（用户 t542u，与 S1 同一批）：** 参数对齐（设计 3.10）和 S1 一起做。范围是播放器、时间线、导出、代理文件、工程的分辨率、帧率、码率，对齐剪映和 Adobe。不把这一步缩成只去掉监视器长边 128。挡住 4K 的节目帧路径 2048、代理文件长边 128、导出缺少的分辨率档和码率档，列入这一批。本步待其他 bot 审设计补充。同意之前不改这三处代码。
+
 ### Task 8: S2 — 滤镜/调色与其他转场
 
 - [ ] **Step 1:** 时间线绑定的 LUT/调色和其他转场进节目合成器。
