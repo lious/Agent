@@ -2,6 +2,8 @@
 /// This library does not import dart:io and can be used by Linux and Web.
 library;
 
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_collab_edit/studio_collab_edit.dart';
 import 'package:studio_contracts/studio_contracts.dart';
@@ -154,6 +156,12 @@ final class EditorCollabEditController extends ChangeNotifier {
   Future<EditProposal?> Function(String proposalId)? fetchProposalById;
   /// Optional `play.get` for catch-up play refs. Never applied as a proposal.
   Future<Map<String, Object?>?> Function(String playEventId)? fetchPlayEventById;
+  /// Optional `snapshot.get` chunk fetch for truncated catch-up refs.
+  Future<Map<String, Object?>?> Function(
+    String snapshotId,
+    int chunkIndex,
+    String? transferId,
+  )? fetchSnapshotById;
   /// Deliver a fetched play envelope to the open play presentation.
   void Function(Map<String, Object?> envelope)? onPlayEnvelope;
   int lastCatchUpSeq = 0;
@@ -223,6 +231,66 @@ final class EditorCollabEditController extends ChangeNotifier {
         kind == 'play.event' ||
         kind == 'play.snapshot.hint' ||
         kind == 'play.envelope';
+  }
+
+
+  /// Assemble truncated snapshot body from `snapshot.get` chunks.
+  ///
+  /// Does not enqueue into [remoteInbox] and does not apply edits.
+  /// Uses the first chunk's [chunkCount]; a later chunk with a different count
+  /// discards everything received so far.
+  Future<void> fetchTruncatedSnapshotRef() async {
+    final ref = truncatedCatchUpSnapshotRef;
+    final fetch = fetchSnapshotById;
+    final snapshotId = ref?['snapshotId'];
+    if (ref == null || fetch == null || snapshotId is! String) return;
+    final parts = <int>[];
+    var index = 0;
+    var count = 1;
+    int? expectedCount;
+    String? transferId;
+    while (index < count) {
+      final Map<String, Object?>? chunk;
+      try {
+        chunk = await fetch(snapshotId, index, transferId);
+      } on StudioException {
+        return;
+      }
+      if (chunk == null) {
+        return;
+      }
+      if (chunk['snapshotId'] != snapshotId || chunk['chunkIndex'] != index) {
+        return;
+      }
+      final responseTransfer = chunk['transferId'];
+      if (responseTransfer is! String || responseTransfer.isEmpty) {
+        return;
+      }
+      if (transferId == null) {
+        transferId = responseTransfer;
+      } else if (responseTransfer != transferId) {
+        return;
+      }
+      final responseCount = chunk['chunkCount'];
+      if (responseCount is! int || responseCount < 1) {
+        return;
+      }
+      if (expectedCount == null) {
+        expectedCount = responseCount;
+        count = responseCount;
+      } else if (responseCount != expectedCount) {
+        return;
+      }
+      final b64 = chunk['base64'];
+      if (b64 is! String) return;
+      parts.addAll(base64.decode(b64));
+      index++;
+    }
+    final decoded = jsonDecode(utf8.decode(parts));
+    if (decoded is Map) {
+      truncatedCatchUpSnapshot = Map<String, Object?>.from(decoded);
+      notifyListeners();
+    }
   }
 
   /// Fill catch-up gaps (proposals into inbox, play into presentation).
@@ -310,6 +378,9 @@ final class EditorCollabEditController extends ChangeNotifier {
       }
       if (seq is int && seq > lastCatchUpSeq) lastCatchUpSeq = seq;
     }
+    if (truncatedCatchUpSnapshotRef != null && truncatedCatchUpSnapshot == null) {
+      await fetchTruncatedSnapshotRef();
+    }
     notifyListeners();
   }
 
@@ -390,6 +461,17 @@ class CollabEditPanel extends StatelessWidget {
                       : '已绑定当前工程端口',
                 ),
               ),
+              if (controller.truncatedCatchUpSnapshot != null ||
+                  controller.truncatedCatchUpSnapshotRef != null)
+                ListTile(
+                  key: const Key('collab-truncated-snapshot-status'),
+                  title: const Text('截断历史的快照'),
+                  subtitle: Text(
+                    controller.truncatedCatchUpSnapshot != null
+                        ? '这是截断前的协作状态，不是已应用的编辑。'
+                        : '正文尚未取回。这不是已应用的编辑。',
+                  ),
+                ),
               ListTile(
                 key: const Key('collab-sync-path'),
                 title: const Text('同步路径'),
