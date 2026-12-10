@@ -39,7 +39,12 @@ final class ProfessionalPixels {
   final Uint8List rgba;
 }
 
-final class ProfessionalWorkbenchController {
+/// Pinned on each product render job: the export-clone timeline fixed when
+/// that job was enqueued. Later enqueue replaces the controller's single
+/// [exportTimelineClone], so execution must read this job's pin.
+const exportCloneTaskFixedTimelinePinKey = 'exportCloneTaskFixedTimeline';
+
+class ProfessionalWorkbenchController {
   ProfessionalWorkbenchController(this.session);
   final DesktopWorkbenchSession session;
   String inspectorTab = "";
@@ -132,8 +137,10 @@ final class ProfessionalWorkbenchController {
       _exportFixedProjectJson;
 
   /// Test/inspection: compositor snapshot used by the S1 export encode path.
-  doc.NormalizedTimelineSnapshot debugExportComposeSnapshot() =>
-      _exportComposeSnapshot();
+  doc.NormalizedTimelineSnapshot debugExportComposeSnapshot([
+    exchange.RenderJob? job,
+  ]) =>
+      _exportComposeSnapshot(job);
 
   void bindExportTimelineClone(doc.ExportTimelineClone? clone) {
     exportTimelineClone = clone;
@@ -172,8 +179,8 @@ final class ProfessionalWorkbenchController {
       'clipGainsByClipId': {
         for (final c in clips) c.id: {'staticDb': c.gainDb},
       },
-      'includeEmbeddedAudioInProgramAudio': false,
-      'limiterChoice': {'enabled': false},
+      'includeEmbeddedAudioInProgramAudio': includeEmbeddedAudioInProgramAudio,
+      'limiterChoice': {'enabled': limiterChoice.enabled},
     };
   }
 
@@ -241,7 +248,58 @@ final class ProfessionalWorkbenchController {
     return Map<String, dynamic>.from(jsonDecode(jsonEncode(embedded)) as Map);
   }
 
-  doc.NormalizedTimelineSnapshot _exportComposeSnapshot() {
+  /// Task-fixed export-clone timeline pinned on [job], if this job recorded one.
+  Map<String, dynamic>? _taskFixedTimelinePinnedOnJob(exchange.RenderJob job) {
+    final raw = job.pinnedParameters[exportCloneTaskFixedTimelinePinKey];
+    if (raw == null || raw.isEmpty) return null;
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map) return null;
+    return Map<String, dynamic>.from(jsonDecode(jsonEncode(decoded)) as Map);
+  }
+
+  Map<String, dynamic>? _projectDocumentFromTimeline(
+    Map<String, dynamic>? timeline,
+  ) {
+    final embedded = timeline == null ? null : timeline['projectDocument'];
+    if (embedded is! Map) return null;
+    return Map<String, dynamic>.from(jsonDecode(jsonEncode(embedded)) as Map);
+  }
+
+  doc.NormalizedTimelineSnapshot _snapshotFromTaskFixedTimeline(
+    Map<String, dynamic> timeline,
+  ) {
+    final clone = doc.createExportTimelineClone(projectTimeline: timeline);
+    doc.fixExportCloneForTask(clone);
+    final base = clone.toNormalizedTimelineSnapshot();
+    return doc.NormalizedTimelineSnapshot(
+      mediaVersionsByClipId: base.mediaVersionsByClipId,
+      captionEntries: base.captionEntries,
+      captionFonts: base.captionFonts,
+      clipGainsByClipId: base.clipGainsByClipId,
+      includeEmbeddedAudioInProgramAudio:
+          base.includeEmbeddedAudioInProgramAudio,
+      fixedProjectJson: _projectDocumentFromTimeline(timeline),
+    );
+  }
+
+  /// Limiter choice stored on a task-fixed export-clone timeline.
+  doc.ProgramLimiterChoice _limiterChoiceFromTimeline(
+    Map<String, dynamic>? timeline,
+  ) {
+    final raw = timeline == null ? null : timeline['limiterChoice'];
+    final enabled = raw is Map && raw['enabled'] == true;
+    return doc.ProgramLimiterChoice(enabled: enabled);
+  }
+
+  doc.NormalizedTimelineSnapshot _exportComposeSnapshot([
+    exchange.RenderJob? job,
+  ]) {
+    if (job != null) {
+      final pinned = _taskFixedTimelinePinnedOnJob(job);
+      if (pinned != null) {
+        return _snapshotFromTaskFixedTimeline(pinned);
+      }
+    }
     final clone = exportTimelineClone;
     final base =
         clone?.toNormalizedTimelineSnapshot() ??
@@ -265,6 +323,16 @@ final class ProfessionalWorkbenchController {
       fixedProjectJson:
           _projectDocumentFromTaskFixedClone() ?? _exportFixedProjectJson,
     );
+  }
+
+  /// Project document for this job's program-audio evaluation.
+  /// Prefer the clone pinned on the job over the controller's latest clone
+  /// and over the live workbench document.
+  Map<String, dynamic>? _exportProjectDocumentForJob(exchange.RenderJob job) {
+    final pinned = _taskFixedTimelinePinnedOnJob(job);
+    final fromPin = _projectDocumentFromTimeline(pinned);
+    if (fromPin != null) return fromPin;
+    return _projectDocumentFromTaskFixedClone() ?? _exportFixedProjectJson;
   }
 
   LocalAsrTranscriber asrTranscriber = const UnavailableLocalAsrTranscriber();
@@ -1454,6 +1522,7 @@ final class ProfessionalWorkbenchController {
     // Product export start: bind export timeline clone for queue marks.
     bindExportCloneForExportStart();
     final fingerprint = fingerprintFor(preset);
+    final pinnedClone = exportTimelineClone?.taskFixedContent?.timeline;
     final id = queue.enqueue(
       timelineId: session.boundDraftId ?? 'workbench',
       outputName: 'export-${preset.id.name}.${preset.container}',
@@ -1463,6 +1532,8 @@ final class ProfessionalWorkbenchController {
         'fingerprint': fingerprint,
         'finisherBakeVideo': finisherBakeVideoFilterGraph,
         'finisherBakeAudio': finisherBakeAudioFilterGraph,
+        if (pinnedClone != null)
+          exportCloneTaskFixedTimelinePinKey: jsonEncode(pinnedClone),
       },
       // Design 3.10: pin selection at enqueue so later dialog edits do not
       // rewrite an already queued job; S1 encode reads started.outputSelection.
@@ -1571,7 +1642,7 @@ final class ProfessionalWorkbenchController {
     if (s1 != null &&
         s1.nativeFrameSource != null &&
         !started.preset.isAudioOnly) {
-      final snapshot = _exportComposeSnapshot();
+      final snapshot = _exportComposeSnapshot(started);
       final durationUs = session.timelineDurationUs;
       final fpsNum = sequenceFrameRate.numerator;
       final fpsDen = sequenceFrameRate.denominator;
@@ -1603,10 +1674,14 @@ final class ProfessionalWorkbenchController {
         queue.updateProgress(started.id, 0.05);
         final evaluator = programAudioEvaluator;
         final canPlay = doc.previewCanPlayProgramAudioFromEvaluator(evaluator);
+        final pinnedTimeline = _taskFixedTimelinePinnedOnJob(started);
         final programAudioPlan = doc.planProductShellProgramAudio(
-          includeEmbeddedAudioInProgramAudio:
-              includeEmbeddedAudioInProgramAudio,
-          limiterChoice: limiterChoice,
+          includeEmbeddedAudioInProgramAudio: pinnedTimeline == null
+              ? includeEmbeddedAudioInProgramAudio
+              : pinnedTimeline['includeEmbeddedAudioInProgramAudio'] == true,
+          limiterChoice: pinnedTimeline == null
+              ? limiterChoice
+              : _limiterChoiceFromTimeline(pinnedTimeline),
           previewCanPlayProgramAudio: canPlay,
         );
         String? programAudioPcmPath;
@@ -1619,7 +1694,7 @@ final class ProfessionalWorkbenchController {
             return;
           }
           final projectRaw =
-              _projectDocumentFromTaskFixedClone() ??
+              _exportProjectDocumentForJob(started) ??
               workbenchProgramDocument?.call().toJson();
           if (projectRaw == null) {
             queue.fail(started.id, '节目声音求值缺少工程文档');
@@ -1716,10 +1791,14 @@ final class ProfessionalWorkbenchController {
           status('纯音频导出需要监视器可播的节目声音');
           return;
         }
+        final pinnedTimeline = _taskFixedTimelinePinnedOnJob(started);
         final programAudioPlan = doc.planProductShellProgramAudio(
-          includeEmbeddedAudioInProgramAudio:
-              includeEmbeddedAudioInProgramAudio,
-          limiterChoice: limiterChoice,
+          includeEmbeddedAudioInProgramAudio: pinnedTimeline == null
+              ? includeEmbeddedAudioInProgramAudio
+              : pinnedTimeline['includeEmbeddedAudioInProgramAudio'] == true,
+          limiterChoice: pinnedTimeline == null
+              ? limiterChoice
+              : _limiterChoiceFromTimeline(pinnedTimeline),
           previewCanPlayProgramAudio: canPlay,
         );
         final dir = programAudioScratchDirectory;
@@ -1729,7 +1808,7 @@ final class ProfessionalWorkbenchController {
           return;
         }
         final projectRaw =
-            _projectDocumentFromTaskFixedClone() ??
+            _exportProjectDocumentForJob(started) ??
             workbenchProgramDocument?.call().toJson();
         if (projectRaw == null) {
           queue.fail(started.id, '节目声音求值缺少工程文档');
