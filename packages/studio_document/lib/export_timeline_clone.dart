@@ -249,7 +249,16 @@ Object? _projectDocumentWithoutItems(Object? project) {
   return copy;
 }
 
-Object? _positionOf(Map? flatClip, Map? projectItem) {
+Object? _positionOf(
+  Map? flatClip,
+  Map? projectItem, {
+  required bool preferProjectDocument,
+}) {
+  if (preferProjectDocument &&
+      projectItem != null &&
+      projectItem.containsKey('timelineRange')) {
+    return projectItem['timelineRange'];
+  }
   if (flatClip != null && flatClip.containsKey('startUs')) {
     return {
       'startUs': flatClip['startUs'],
@@ -283,10 +292,16 @@ List<ExportCloneEditRecord> _diffExportCloneContent(
   final removed = <String>[];
   final changed = <String>[];
   final added = <String>[];
+  final startHasDoc = start['projectDocument'] is Map;
+  final comparedHasDoc = compared['projectDocument'] is Map;
+  final useProjectDocument = startHasDoc || comparedHasDoc;
   for (final id in clipIds) {
-    final inStart = startFlat.containsKey(id) || startDoc.containsKey(id);
-    final inCompared =
-        comparedFlat.containsKey(id) || comparedDoc.containsKey(id);
+    final inStart = useProjectDocument
+        ? startDoc.containsKey(id)
+        : startFlat.containsKey(id);
+    final inCompared = useProjectDocument
+        ? comparedDoc.containsKey(id)
+        : comparedFlat.containsKey(id);
     if (inStart && !inCompared) {
       removed.add(id);
     } else if (!inStart && inCompared) {
@@ -304,8 +319,16 @@ List<ExportCloneEditRecord> _diffExportCloneContent(
           comparedFlat.containsKey(id) || comparedDoc.containsKey(id);
       if (!inStart || !inCompared) return false;
       return !_jsonDeepEquals(
-        _positionOf(startFlat[id], startDoc[id]),
-        _positionOf(comparedFlat[id], comparedDoc[id]),
+        _positionOf(
+          startFlat[id],
+          startDoc[id],
+          preferProjectDocument: useProjectDocument,
+        ),
+        _positionOf(
+          comparedFlat[id],
+          comparedDoc[id],
+          preferProjectDocument: useProjectDocument,
+        ),
       );
     });
     for (final id in removed) {

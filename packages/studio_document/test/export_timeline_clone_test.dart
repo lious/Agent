@@ -535,6 +535,23 @@ void separateEditListTests() {
     },
   );
 
+  test('separate-edit list: clip removed only from embedded projectDocument is listed as deleted', () {
+    final timeline = _timeline()
+      ..['projectDocument'] = _projectDocumentWithClips(['c1', 'c2', 'c3']);
+    final clone = createExportTimelineClone(projectTimeline: timeline);
+    final project = clone.workingTimeline['projectDocument'] as Map;
+    final items = _trackItems(project);
+    items.removeWhere((item) => item['id'] == 'c2');
+    fixExportCloneForTask(clone);
+
+    final summaries = _summaries(clone);
+    expect(
+      summaries.any((s) => s.contains('删除片段 c2')),
+      isTrue,
+      reason: 'export reads embedded projectDocument; one-sided delete must be listed as deleted: $summaries',
+    );
+  });
+
   test('separate-edit list: no task fix yet lists working copy diffs against export start', () {
     final clone = createExportTimelineClone(projectTimeline: _timeline());
     expect(listExportCloneEdits(clone), isEmpty);
