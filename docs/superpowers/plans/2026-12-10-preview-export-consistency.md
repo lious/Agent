@@ -32,7 +32,45 @@
 
 ## 文件结构
 
-设计 v6（沿用 v5）写明不发明接口，导出克隆、节目合成器契约、打开与标明导出克隆的界面的接口名称在实现时确定。因此本计划的编码任务只列出已核对到的现有文件作为起点，新建文件的路径在其他 bot 同意 v6 之后、编码开始前确定，并补进本计划。
+设计 v6（沿用 v5）写明接口名称在实现时确定。下面「新建文件与接口名称」已在四份 v6 审核同意之后、编码开始前补上（2026-12-10）。名称只描述行为，不发明产品界面按钮或控件名。
+
+### 新建文件与接口名称（编码开始前确定）
+
+| 新建路径 | 作用 | 相关任务 |
+| --- | --- | --- |
+| `packages/studio_document/lib/program_compositor_contract.dart` | 节目合成器输入/输出契约与两个出口的只消费约定 | Task 5 |
+| `packages/studio_document/test/program_compositor_contract_test.dart` | 契约与「两出口无自有效果求值」定向测试 | Task 5 |
+| `packages/studio_document/lib/export_timeline_clone.dart` | 导出克隆：独立数据副本、单独编辑、任务内固定、单独编辑清单、付费片段留空删除 | Task 6 |
+| `packages/studio_document/test/export_timeline_clone_test.dart` | 导出克隆独立性与任务内固定定向测试 | Task 6 |
+
+Task 5 接口名称（对应设计稿第 4–5、7 节 / 正文「一份状态、一个合成器、两个出口」）：
+
+| 名称 | 行为含义 | 对应设计 |
+| --- | --- | --- |
+| `NormalizedTimelineSnapshot` | 规范化时间线快照：媒体版本、字幕条目与字体、各片段 `officialClipGain` 静态增益与音量关键帧包络、内嵌声音是否进入节目声音 | 设计稿第 6 节快照内容；Task 5 Step 1 |
+| `ProgramLimiterChoice` | 同一个用户限幅选择（打开或关闭）；不是界面按钮名 | 设计稿第 7 节 limiter；正文 4.8 |
+| `ProgramCompositorInput` | 合成一次的输入：规范化快照 + 交付帧序号 + 同一个用户限幅选择 | 设计稿第 5 节节目合成器 |
+| `ProgramFrame` | 合成器产出的一张节目帧（效果已求值完毕） | 设计稿第 4、7 节「合成之后」 |
+| `ProgramAudio` | 合成器产出的一段节目声音（含是否已纳入内嵌声音的同一求值结果） | 设计稿第 7 节音频；正文 2.10 / 4.8 |
+| `ProgramCompositorOutput` | 一次合成的输出：节目帧 + 节目声音 | Task 5 Step 1 |
+| `ProgramCompositor` | 唯一效果求值入口：`compose(input) → output` | 设计稿第 4 节 |
+| `RealtimePlaybackOutlet` | 实时播放调度：只把合成器输出拿去显示/播放，自己不做效果求值 | 设计稿第 4–5 节「两个出口」 |
+| `OfflineRenderOutlet` | 离线成片调度：只把合成器输出拿去编码，自己不做效果求值 | 设计稿第 4–5 节「两个出口」 |
+
+Task 6 接口名称（对应设计稿第 6 节 / 正文 3.9；不发明界面按钮名）：
+
+| 名称 | 行为含义 | 对应设计 |
+| --- | --- | --- |
+| `ExportTimelineClone` | 从编辑工程复制出来的独立时间线数据副本，可单独编辑 | 设计稿第 6 节第 1–2 条 |
+| `createExportTimelineClone` | 导出开始时深拷贝一份独立时间线数据 | Task 6 Step 1 |
+| `ExportTaskFixedContent` | 一次导出任务开始使用克隆时固定下来的那一版内容 | 设计稿第 6 节第 4 条；正文 3.9 第 6 条 |
+| `fixExportCloneForTask` | 固定这一次任务所用内容；之后再改克隆不改变这一次成片 | Task 6 Step 3 |
+| `applyExportCloneEdit` | 只改克隆、不改编辑工程的单独编辑入口 | Task 6 Step 2 |
+| `ExportCloneEditRecord` / `listExportCloneEdits` | 单独编辑清单：固定版相对导出开始时快照的差异 | Task 6 Step 4 |
+| `removeSpecifiedPaidClipsLeavingGaps` | 删除指定付费片段后留空、不前移；锚定字幕保留删除前克隆上的 `timelineRange` | Task 6 Step 5 |
+| `ExportClonePresentationHints` | 给界面用的标明数据（这是导出克隆；有进行中导出时这一次成片用任务开始固定版）。不是按钮名 | Task 6 Step 6–7 |
+
+### 现有文件（起点）
 
 | 现有文件 | 作用 | 相关阶段 |
 | --- | --- | --- |
@@ -123,15 +161,21 @@
 ### Task 5: 阶段 0 — 节目合成器输出契约
 
 **Files:**
-- 起点：`packages/studio_document/lib/timeline_graph.dart`、`native/studio_media/src/studio_media.cpp`
+- Create: `packages/studio_document/lib/program_compositor_contract.dart`
+- Create: `packages/studio_document/test/program_compositor_contract_test.dart`
+- Modify: `packages/studio_document/lib/studio_document.dart`（export 契约）
+- 起点对照：`packages/studio_document/lib/timeline_graph.dart`、`native/studio_media/src/studio_media.cpp`、`packages/studio_document/lib/clip_gain.dart`
 
-- [ ] **Step 1:** 定义节目合成器的输入（规范化时间线快照 + 交付帧序号 + 同一个用户限幅选择）和输出（节目帧 + 节目声音）。输入快照能带上导出克隆固定的媒体版本、字幕条目与字体、`officialClipGain` 的静态增益与音量关键帧包络；若内嵌声音进入节目声音，须在同一份音频求值里。
-- [ ] **Step 2:** 定向测试证明两个出口没有自己的效果求值。
+- [x] **Step 1:** 定义节目合成器的输入（`ProgramCompositorInput` = `NormalizedTimelineSnapshot` + 交付帧序号 + `ProgramLimiterChoice`）和输出（`ProgramCompositorOutput` = `ProgramFrame` + `ProgramAudio`）。`NormalizedTimelineSnapshot` 能带上导出克隆固定的媒体版本、字幕条目与字体、`officialClipGain` 的静态增益与音量关键帧包络；若内嵌声音进入节目声音，须在同一份音频求值里（快照上的 `includeEmbeddedAudioInProgramAudio` 只声明是否纳入，求值仍只在 `ProgramCompositor.compose`）。
+- [x] **Step 2:** 定向测试证明 `RealtimePlaybackOutlet` 与 `OfflineRenderOutlet` 没有自己的效果求值：二者只转发 `ProgramCompositor.compose` 的输出。
 
 ### Task 6: 导出克隆：独立数据副本、单独编辑与任务内固定
 
 **Files:**
-- 起点：`packages/studio_editor_ui/lib/workbench_session.dart`
+- Create: `packages/studio_document/lib/export_timeline_clone.dart`
+- Create: `packages/studio_document/test/export_timeline_clone_test.dart`
+- Modify: `packages/studio_document/lib/studio_document.dart`（export）
+- 起点对照：`packages/studio_editor_ui/lib/workbench_session.dart`（产品壳会话；本任务先做文档层数据独立性）
 
 - [ ] **Step 1:** 导出开始时复制一份独立的时间线数据，固定设计稿第 6 节列出的快照内容。
 - [ ] **Step 2:** 对导出克隆的编辑只改克隆；克隆生成后对编辑工程的编辑不改克隆。
@@ -194,5 +238,5 @@
 ## 自审（`writing-plans` 的 Self-Review）
 
 1. **设计覆盖：** 设计稿第 4 节架构 → Task 5、7；第 6 节导出克隆与任务内固定 → Task 6、13；第 7 节音频（含内嵌声音）与字幕 → Task 9、10；第 8 节错误处理 → 各编码任务的诚实失败；第 9 节测试 → Task 13。v6 正文 3.9 / 4.8 / 3.5 的点均有对应任务：v6 按四份 v5 审核改掉的旧说法是改字，不新增任务；锚定字幕 `timelineRange` 时间基准对应 Task 6 Step 5；进行中导出任务时的界面提示对应 Task 6 Step 7。
-2. **占位符与代码块：** 编码任务没有附具体代码块。原因：v6 正文（沿用 v5）写明导出克隆、节目合成器契约、打开与标明导出克隆的界面等接口名称在实现时确定，本计划不发明接口，也不编造函数签名。这是有意的，不是遗漏；其他 bot 同意 v6、编码开始前补上真实代码与路径。
-3. **状态一致：** 编码和测试任务都标为暂停；v5 已送审（Task 4 Step 2）；v6 已按用户 t484u 送审（Task 4a Step 6）。
+2. **占位符与代码块：** 编码任务原先没有附具体代码块，因为接口名称要在实现时确定。四份 v6 审核同意后、编码开始前，已在上文「新建文件与接口名称」补上 Task 5 的路径与行为名；Task 6 及以后的新建路径仍按各任务开始前再补。仍不发明产品界面按钮名。
+3. **状态一致：** 四份 v6 审核都同意，按用户 t484u / t485u 进入编码。Task 5 起可编码；测试阶段仍在编码之后。v5 已送审（Task 4 Step 2）；v6 已送审（Task 4a Step 6）。
