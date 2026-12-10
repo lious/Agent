@@ -8,10 +8,17 @@ Skills: using-git-worktrees (linked worktree reused), test-driven-development, e
 - 7.3c a01b3e45 ExportOutputSelection on RenderJob
 - 7.3d post-compose export size/fps into encode + H.264 level
 - 7.3e e294834a frame-accurate remux + exportVideo fps verify
-- 7.3f UI ExportOutputSelection + 44.1 kHz file sample rate (pending commit)
+- 7.3f 42b0dd6a UI ExportOutputSelection + 44.1 kHz file audio rate
+- 7.3g (pending commit) S1 encodeS1 maps size/fps on uncompressed ProgramFramePixels before first encode; controller passes outputSelection
 
 ## Still open
 - Audio bitrate tiers (design: still unaligned; do not invent Mbps/kbps)
-- Pre-first-encode size/fps on uncompressed program frames (native renderAsync still encodes canvas/sequence in one pass; Dart has no full-sequence uncompressed program-frame export path)
+- SDK exportVideo native renderAsync path still encodes canvas/sequence then may remux (different from S1 OfflineRenderOutlet)
+- Task 7 S1 Step 1–3 remaining gaps (image clips; S2/S4–S6; some 120s decode caps)
+- Task 8 S2 filters/color/other transitions
+- Task 9 S3 product-shell program audio outlet gaps
+- Task 10 S4 captions in compositor
+- Task 11 S5 speed + multi-track
+- Task 12 S6 six-endpoint landing
+- Task 13 same delivery-frame compare
 - Preview/export consistency claim forbidden
-- Double video encode remains when size/fps remapped

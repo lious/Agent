@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:studio_contracts/studio_contracts.dart';
+import 'package:studio_interchange/studio_interchange.dart';
 
 import '../product_shell_program_audio.dart';
 import '../program_compositor_contract.dart';
@@ -11,15 +12,27 @@ import '../s1_program_compositor.dart';
 /// OfflineRenderOutlet role: each frame is one [composePixels] evaluation,
 /// then those full buffers are encoded. Effects are not re-evaluated here.
 ///
+/// When [outputSelection] asks for a different size or frame rate than the
+/// composed canvas / sequence rate, mapping happens on the uncompressed
+/// [ProgramFramePixels] **before** the first encode (design 3.10):
+/// proportional fit + opaque black pad; output frame k copies or drops
+/// delivery frame n via [deliveryFrameIndexForOutputFrame]. This path does
+/// not remux an already-encoded MP4 for size/fps.
+///
 /// Program audio: both monitor and this encode must use the same
 /// [ProductShellProgramAudioPlan] / prepareAudio evaluation. Mux
 /// [programAudioPcmPath] only when [plan.previewCanPlayProgramAudio] is true
-/// (monitor can play that same PCM). Otherwise stay `-an`.
+/// (monitor can play that same PCM). Otherwise stay `-an`. File sample rate
+/// 44.1 kHz is a post-compose aresample of the 48 kHz program PCM in the
+/// same encode pass when muxing — not a second program-audio evaluation.
 ///
 /// Honest note: pixel size is whatever the native frame source returns. After
 /// design v6 §6.4 S1, `sm_preview` / program frames keep the composed canvas
-/// size (source limited by native FRAME_SIZE_LIMIT 8192 after t552u). Monitor display
-/// may still proportionally downscale after compose.
+/// size (source limited by native FRAME_SIZE_LIMIT 8192 after t552u). Monitor
+/// display may still proportionally downscale after compose. SDK
+/// [exportVideo] that goes through native renderAsync still encodes canvas /
+/// sequence first and may remux afterward; that is a different path from this
+/// OfflineRenderOutlet sequence.
 Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
   required S1ProgramCompositor compositor,
   required NormalizedTimelineSnapshot snapshot,
@@ -32,6 +45,7 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
   ProductShellProgramAudioPlan? programAudioPlan,
   String? programAudioPcmPath,
   int? programAudioSampleCount,
+  ExportOutputSelection outputSelection = const ExportOutputSelection.raw(),
 }) async {
   if (compositor.nativeFrameSource == null) {
     throw const StudioException('S1_NATIVE_COMPOSE_UNAVAILABLE');
@@ -89,10 +103,58 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
     }
   }
 
+  final sequenceFps = ExportRational(fpsNum, fpsDen);
+  final postCompose = resolveExportPostCompose(
+    canvasWidth: width,
+    canvasHeight: height,
+    sequenceFps: sequenceFps,
+    sequenceFrameCount: frameCount,
+    selection: outputSelection,
+  );
+
+  final encodeWidth = postCompose.outputWidth;
+  final encodeHeight = postCompose.outputHeight;
+  final encodeFps = postCompose.outputFps;
+  final encodeFrames = <ProgramFramePixels>[];
+  if (!postCompose.needsRemap) {
+    encodeFrames.addAll(frames);
+  } else {
+    for (var k = 0; k < postCompose.outputFrameCount; k++) {
+      final n = deliveryFrameIndexForOutputFrame(
+        outputFrame: k,
+        sequenceFps: postCompose.sequenceFps,
+        outputFps: postCompose.outputFps,
+      );
+      if (n < 0 || n >= frames.length) {
+        throw const StudioException('S1_OUTPUT_FRAME_MAP_OUT_OF_RANGE');
+      }
+      final src = frames[n];
+      if (postCompose.needsSizeRemap) {
+        final fitted = fitProgramRgbaIntoOutput(
+          sourceWidth: src.width,
+          sourceHeight: src.height,
+          sourceRgba: src.rgba,
+          outputWidth: encodeWidth,
+          outputHeight: encodeHeight,
+        );
+        encodeFrames.add(
+          ProgramFramePixels(
+            frame: src.frame,
+            width: fitted.width,
+            height: fitted.height,
+            rgba: fitted.rgba,
+          ),
+        );
+      } else {
+        encodeFrames.add(src);
+      }
+    }
+  }
+
   final raw = File('$outputPath.s1rgba');
   final sink = raw.openWrite();
   try {
-    for (final f in frames) {
+    for (final f in encodeFrames) {
       sink.add(f.rgba);
     }
   } finally {
@@ -101,6 +163,7 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
 
   final out = File(outputPath);
   final mux = wantsMux && plan.exportMayIncludeProgramAudio;
+  final outAr = outputSelection.resolveAudioSampleRateHz();
   final args = <String>[
     '-v',
     'error',
@@ -109,9 +172,9 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
     '-pix_fmt',
     'rgba',
     '-s',
-    '${width}x$height',
+    '${encodeWidth}x$encodeHeight',
     '-r',
-    '$fpsNum/$fpsDen',
+    '${encodeFps.n}/${encodeFps.d}',
     '-i',
     raw.path,
   ];
@@ -141,12 +204,31 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
       'bt709',
       '-color_range',
       'tv',
-      '-c:a',
-      'aac',
-      '-shortest',
-      '-y',
-      out.path,
     ]);
+    if (outAr == 48000) {
+      args.addAll(['-c:a', 'aac', '-ar', '48000', '-ac', '2']);
+    } else if (outAr == 44100) {
+      final expected = outputAudioSampleCountKeepingDuration(
+        programSampleCount: samples,
+        fromHz: 48000,
+        toHz: 44100,
+      );
+      args.addAll([
+        '-af',
+        'aresample=44100:async=1,atrim=end_sample=$expected,asetpts=N/SR/TB',
+        '-c:a',
+        'aac',
+        '-ar',
+        '44100',
+        '-ac',
+        '2',
+        '-b:a',
+        '192000',
+      ]);
+    } else {
+      throw const StudioException('S1_UNSUPPORTED_EXPORT_AUDIO_SAMPLE_RATE');
+    }
+    args.addAll(['-shortest', '-y', out.path]);
   } else {
     args.addAll([
       '-c:v',
@@ -173,20 +255,30 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
   if (encoded.exitCode != 0) {
     throw const StudioException('S1_PROGRAM_FRAME_ENCODE_FAILED');
   }
+  final remapped = postCompose.needsRemap;
   return {
     'outputPath': out.path,
-    'width': width,
-    'height': height,
-    'frameCount': frameCount,
-    'fps': {'n': fpsNum, 'd': fpsDen},
+    'width': encodeWidth,
+    'height': encodeHeight,
+    'frameCount': encodeFrames.length,
+    'fps': {'n': encodeFps.n, 'd': encodeFps.d},
     'encoderNote': mux
-        ? 'OfflineRenderOutlet composePixels + shared prepareAudio PCM → ffmpeg'
-        : 'OfflineRenderOutlet composePixels sequence → ffmpeg libx264 (S1)',
+        ? (remapped
+            ? 'OfflineRenderOutlet composePixels + post-compose size/fps on '
+                'uncompressed frames before first encode + shared prepareAudio PCM → ffmpeg'
+            : 'OfflineRenderOutlet composePixels + shared prepareAudio PCM → ffmpeg')
+        : (remapped
+            ? 'OfflineRenderOutlet composePixels + post-compose size/fps on '
+                'uncompressed frames before first encode → ffmpeg libx264 (S1)'
+            : 'OfflineRenderOutlet composePixels sequence → ffmpeg libx264 (S1)'),
     'programAudioMuxed': mux,
     'includeEmbeddedAudioInProgramAudio':
         plan.includeEmbeddedAudioInProgramAudio,
     'limiterChoice': productShellPrepareAudioLimiterChoice(plan.limiterChoice),
     'previewCanPlayProgramAudio': plan.previewCanPlayProgramAudio,
+    'postComposeRemap': remapped,
+    'videoReencodedAfterCompose': false,
+    if (mux) 'exportAudioSampleRateHz': outAr,
     if (!mux)
       'programAudioGap':
           'Product shell monitor has no prepareAudio/mix48k playback sink; '

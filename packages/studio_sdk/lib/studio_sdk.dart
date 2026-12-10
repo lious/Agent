@@ -2812,6 +2812,10 @@ final class StudioWorkspace {
       var exportFile = stage;
       if (postCompose.needsRemap) {
         // Compose stayed at canvas/sequence rate; size/fps choice is after.
+        // Relationship to S1 OfflineRenderOutlet: product-shell
+        // encodeS1ProgramFrameSequence maps uncompressed ProgramFramePixels
+        // before its first encode. This exportVideo path still uses native
+        // renderAsync (already-encoded MP4) then remux — not the same path.
         final remuxed = File('${stage.path}.post.mp4');
         if (await remuxed.exists()) await remuxed.delete();
         await remuxExportPostCompose(

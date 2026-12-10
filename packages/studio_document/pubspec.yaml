@@ -10,6 +10,9 @@
     "studio_contracts": {
       "path": "../studio_contracts"
     },
+    "studio_interchange": {
+      "path": "../studio_interchange"
+    },
     "json_canonicalizer": "1.1.0",
     "crypto": "^3.0.6"
   },
