@@ -331,8 +331,14 @@ void main() {
       if (time >= duration && time - duration <= Q.of(1, 48000)) {
         time = time - Q.of(1, 48000);
       }
-      final deliveryFrameIndex =
+      final frameCount =
+          fps.frameIndex(duration, Rounding.tiesToEven).toInt();
+      var deliveryFrameIndex =
           fps.frameIndex(time, Rounding.tiesToEven).toInt();
+      if (frameCount > 0 && deliveryFrameIndex >= frameCount) {
+        deliveryFrameIndex = frameCount - 1;
+      }
+      if (deliveryFrameIndex < 0) deliveryFrameIndex = 0;
       final source = S1NativeCpuFrameSource(
         liveDocument: () => w.current,
         previewDocumentAt: w.previewTimelineDocumentAt,
