@@ -236,7 +236,8 @@ final class PeerTlsServer {
               op == 'proposal.push' ||
               op == 'passcode.lookup' ||
               op == 'play.deliver' ||
-              op == 'play.get')) {
+              op == 'play.get' ||
+              op == 'snapshot.get')) {
         final syncValue = await syncHandler(fingerprint, body);
         if (syncValue != null) {
           request.response.headers.contentType = ContentType.json;

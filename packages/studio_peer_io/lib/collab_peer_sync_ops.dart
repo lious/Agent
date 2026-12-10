@@ -121,6 +121,9 @@ final class CollabPeerSyncOps {
   /// events may still push; confidential scopes must not.
   Map<String, Set<String>> playScopesByFingerprint;
 
+  final Map<String, _SnapshotTransfer> _snapshotTransfers = {};
+  int _snapshotTransferSeq = 0;
+
   bool authorizeSubscribe(String fingerprint, Map<String, dynamic> body) {
     return authorizedFingerprints.contains(fingerprint);
   }
@@ -183,6 +186,12 @@ final class CollabPeerSyncOps {
     }
 
     if (!_mayHandle(fingerprint)) {
+      final snapId = body['snapshotId'];
+      if (snapId is String && snapId.isNotEmpty) {
+        _dropSnapshotTransfers(fingerprint, snapId);
+      } else {
+        _dropSnapshotTransfers(fingerprint);
+      }
       throw const StudioException('PEER_NOT_AUTHORIZED');
     }
     if (op == 'sync.catchUp') {
@@ -302,6 +311,152 @@ final class CollabPeerSyncOps {
       }
       return result;
     }
+    if (op == 'snapshot.get') {
+      final id = body['snapshotId'];
+      if (id is! String || id.isEmpty) {
+        throw const StudioException('PEER_SCHEMA');
+      }
+      final snap = ledger.syncLog.snapshotById(id);
+      if (snap == null) {
+        _dropSnapshotTransfers(fingerprint, id);
+        throw const StudioException('SYNC_SNAPSHOT_NOT_FOUND');
+      }
+      final gate = snap['visibilityGate'];
+      if (gate is Map) {
+        final visible = _eventVisibleTo(
+          fingerprint,
+          SyncEvent(
+            seq: ledger.syncLog.lowestSeq,
+            kind: SyncEventKind.playSnapshotHint,
+            refs: const {'snapshot': true},
+            visibility: Map<String, Object?>.from(gate),
+          ),
+        );
+        if (!visible) {
+          _dropSnapshotTransfers(fingerprint, id);
+          throw const StudioException('SYNC_NOT_AUTHORIZED');
+        }
+      }
+      final rawIndex = body['chunkIndex'];
+      final chunkIndex =
+          rawIndex is int ? rawIndex : int.tryParse('$rawIndex') ?? 0;
+      final requestedTransfer = body['transferId'];
+      late final String transferId;
+      late final List<int> bytes;
+      if (requestedTransfer == null) {
+        final visibleSnap = filteredTruncatedSnapshot(fingerprint, snap);
+        bytes = utf8.encode(jsonEncode(visibleSnap));
+        _dropSnapshotTransfers(fingerprint, id);
+        transferId = _nextSnapshotTransferId();
+        _snapshotTransfers[transferId] = _SnapshotTransfer(
+          fingerprint: fingerprint,
+          snapshotId: id,
+          bytes: bytes,
+        );
+      } else if (requestedTransfer is String && requestedTransfer.isNotEmpty) {
+        final saved = _snapshotTransfers[requestedTransfer];
+        if (saved == null ||
+            saved.fingerprint != fingerprint ||
+            saved.snapshotId != id) {
+          throw const StudioException('SYNC_SNAPSHOT_TRANSFER_MISMATCH');
+        }
+        final current =
+            utf8.encode(jsonEncode(filteredTruncatedSnapshot(fingerprint, snap)));
+        if (!_sameBytes(current, saved.bytes)) {
+          _snapshotTransfers.remove(requestedTransfer);
+          throw const StudioException('SYNC_SNAPSHOT_CHANGED');
+        }
+        transferId = requestedTransfer;
+        bytes = saved.bytes;
+      } else {
+        throw const StudioException('PEER_SCHEMA');
+      }
+      const rawChunk = 32 * 1024;
+      final chunkCount =
+          bytes.isEmpty ? 1 : (bytes.length + rawChunk - 1) ~/ rawChunk;
+      if (chunkIndex < 0 || chunkIndex >= chunkCount) {
+        throw const StudioException('SYNC_SNAPSHOT_CHUNK_RANGE');
+      }
+      final start = chunkIndex * rawChunk;
+      final end =
+          start + rawChunk < bytes.length ? start + rawChunk : bytes.length;
+      return {
+        'type': 'sync.snapshot.chunk',
+        'snapshotId': id,
+        'chunkIndex': chunkIndex,
+        'chunkCount': chunkCount,
+        'transferId': transferId,
+        'base64': base64.encode(bytes.sublist(start, end)),
+      };
+    }
     return null;
   }
+
+  /// Filter a truncated snapshot for [fingerprint] without mutating storage.
+  Map<String, Object?> filteredTruncatedSnapshot(
+    String fingerprint,
+    Map<String, Object?> snap,
+  ) {
+    final proposals = snap['proposals'];
+    final play = snap['playEnvelopes'];
+    final filteredPlay = <String, Object?>{};
+    if (play is Map) {
+      for (final entry in play.entries) {
+        final envelope = entry.value;
+        if (envelope is! Map) continue;
+        final scope = envelope['scope'] as String? ?? 'public';
+        if (_mayPushPlayTo(fingerprint, scope)) {
+          filteredPlay['${entry.key}'] = Map<String, Object?>.from(envelope);
+        }
+      }
+    }
+    final visibleProposals = <String, Object?>{};
+    if (proposals is Map &&
+        (authorizedFingerprints.contains(fingerprint) ||
+            fingerprint == localHostFingerprint)) {
+      for (final e in proposals.entries) {
+        if (e.value is Map) {
+          visibleProposals['${e.key}'] =
+              Map<String, Object?>.from(e.value as Map);
+        }
+      }
+    }
+    return {
+      'id': snap['id'],
+      'kind': snap['kind'],
+      'proposals': visibleProposals,
+      'playEnvelopes': filteredPlay,
+    };
+  }
+
+  String _nextSnapshotTransferId() => 'xfer-${++_snapshotTransferSeq}';
+
+  void _dropSnapshotTransfers(String fingerprint, [String? snapshotId]) {
+    _snapshotTransfers.removeWhere((_, saved) {
+      if (saved.fingerprint != fingerprint) return false;
+      if (snapshotId == null) return true;
+      return saved.snapshotId == snapshotId;
+    });
+  }
+
+  bool _sameBytes(List<int> a, List<int> b) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+}
+
+final class _SnapshotTransfer {
+  _SnapshotTransfer({
+    required this.fingerprint,
+    required this.snapshotId,
+    required this.bytes,
+  });
+
+  final String fingerprint;
+  final String snapshotId;
+  final List<int> bytes;
 }

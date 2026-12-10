@@ -139,6 +139,15 @@ final class SyncEventLog {
     _lowestSeq = _events.isEmpty ? _nextSeq : _events.first.seq;
   }
 
+  /// Return the currently retained truncated snapshot when [snapshotId] matches.
+  Map<String, Object?>? snapshotById(String snapshotId) {
+    final snap = _snapshot;
+    if (snap == null) return null;
+    final id = '${snap['id'] ?? 'snapshot'}';
+    if (id != snapshotId) return null;
+    return Map<String, Object?>.from(snap);
+  }
+
   CatchUpPage catchUp({
     required int sinceSeq,
     required bool Function(SyncEvent event) visibleToRequester,
