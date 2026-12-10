@@ -127,7 +127,7 @@ final class ProfessionalWorkbenchController {
     bindExportTimelineClone(clone);
     final hasNative = programCompositor?.nativeFrameSource != null;
     programCompositorExportNote = hasNative
-        ? '导出任务已绑定克隆；节目帧仍须走 OfflineRenderOutlet 编码合成器输出'
+        ? '导出任务已绑定克隆；将经 OfflineRenderOutlet 编码合成器节目帧序列'
         : '导出任务已绑定克隆；默认导出仍非合成器节目帧序列（缺 native CPU 合成源）';
     status(programCompositorExportNote!);
   }
@@ -1388,6 +1388,60 @@ final class ProfessionalWorkbenchController {
       status('未配置本地渲染输出目录');
       return;
     }
+    // S1: when a native CPU frame source is bound, encode compositor program
+    // frames via OfflineRenderOutlet (composePixels sequence). Not trim/concat.
+    final s1 = programCompositor;
+    if (s1 != null &&
+        s1.nativeFrameSource != null &&
+        !started.preset.isAudioOnly) {
+      final clone = exportTimelineClone;
+      final snapshot = clone?.toNormalizedTimelineSnapshot() ??
+          doc.NormalizedTimelineSnapshot(
+            mediaVersionsByClipId: {
+              for (final c in session.clips)
+                if (c.assetId != null) c.id: c.assetId!,
+            },
+            captionEntries: const [],
+            captionFonts: const [],
+            clipGainsByClipId: const {},
+            includeEmbeddedAudioInProgramAudio: false,
+          );
+      final durationUs = session.timelineDurationUs;
+      const fpsNum = 30;
+      const fpsDen = 1;
+      final frameUs = 1000000 * fpsDen ~/ fpsNum;
+      final frameCount = durationUs <= 0 ? 1 : (durationUs + frameUs - 1) ~/ frameUs;
+      final outputPath = '$root/${started.id}-${started.outputName}';
+      try {
+        queue.updateProgress(started.id, 0.05);
+        final encoded = await doc.encodeS1ProgramFrameSequence(
+          compositor: s1,
+          snapshot: snapshot,
+          frameCount: frameCount.clamp(1, 120000),
+          outputPath: outputPath,
+          fpsNum: fpsNum,
+          fpsDen: fpsDen,
+        );
+        queue.updateProgress(started.id, 1);
+        queue.complete(started.id);
+        programCompositorExportNote =
+            '已经 OfflineRenderOutlet 编码合成器节目帧序列（${encoded['width']}x${encoded['height']}×${encoded['frameCount']}）';
+        jobResults[started.id] = exchange.RenderExecutionResult(
+          outputPath: outputPath,
+          cacheHit: false,
+          durationUs: session.timelineDurationUs,
+          encoderNote: encoded['encoderNote'] as String? ??
+              'S1 OfflineRenderOutlet program frames',
+        );
+        status(programCompositorExportNote!);
+        return;
+      } catch (e) {
+        queue.fail(started.id, 'S1 合成器节目帧导出失败：$e');
+        status('S1 合成器节目帧导出失败：$e');
+        return;
+      }
+    }
+
     final inputs = resolveRenderInputs(audioOnly: started.preset.isAudioOnly);
     if (inputs.isEmpty) {
       queue.fail(started.id, '没有可导出的真实媒体输入；请先导入并绑定素材，未伪造空白片');

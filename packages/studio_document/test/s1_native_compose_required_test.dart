@@ -18,10 +18,10 @@ NormalizedTimelineSnapshot _s1Snapshot() {
 
 void main() {
   test('S1ProgramCompositor without native frame source refuses solid-color fake',
-      () {
+      () async {
     final c = S1ProgramCompositor(canvasWidth: 8, canvasHeight: 4);
-    expect(
-      () => c.composePixels(
+    await expectLater(
+      c.composePixels(
         ProgramCompositorInput(
           snapshot: _s1Snapshot(),
           deliveryFrameIndex: 0,
@@ -41,7 +41,7 @@ void main() {
     );
   });
 
-  test('S1ProgramCompositor composePixels uses injected native frame source', () {
+  test('S1ProgramCompositor composePixels uses injected native frame source', () async {
     final injected = ProgramFramePixels(
       frame: const ProgramFrame(
         deliveryFrameIndex: 3,
@@ -56,7 +56,7 @@ void main() {
       canvasHeight: 2,
       nativeFrameSource: (_) => injected,
     );
-    final pixels = c.composePixels(
+    final pixels = await c.composePixels(
       ProgramCompositorInput(
         snapshot: _s1Snapshot(),
         deliveryFrameIndex: 3,

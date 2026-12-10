@@ -7,6 +7,7 @@ import 'frame_proxy.dart';
 export 'frame_proxy.dart' show TimelinePreviewFrame;
 import 'preview_cache.dart';
 export 'preview_cache.dart';
+export 's1_native_cpu_frame_source.dart';
 
 import 'package:studio_peer_io/compute_session.dart';
 export 'package:studio_peer_io/compute_session.dart';

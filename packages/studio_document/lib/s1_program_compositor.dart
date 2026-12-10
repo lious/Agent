@@ -1,15 +1,18 @@
+import 'dart:async';
+
 import 'package:studio_contracts/studio_contracts.dart';
 
 import 'program_compositor_contract.dart';
 import 'program_frame_pixels.dart';
 
-/// Sync native-CPU program-frame source for S1.
+/// Native-CPU program-frame source for S1.
 ///
 /// Production wiring must supply pixels from the native CPU compose path
 /// (`native/studio_media` + `TimelineVideoGraph` sampling of real media).
+/// May be sync (test doubles) or async (real NativeMedia / sm_preview).
 /// Test doubles may inject known buffers for outlet/monitor wiring only —
 /// that is not a claim that product preview/export are consistent.
-typedef S1NativeProgramFrameSource = ProgramFramePixels Function(
+typedef S1NativeProgramFrameSource = FutureOr<ProgramFramePixels> Function(
   ProgramCompositorInput input,
 );
 
@@ -32,7 +35,6 @@ final class S1ProgramCompositor implements ProgramCompositor {
   /// Injected native (or test-double) frame source. Null ⇒ honest refuse.
   final S1NativeProgramFrameSource? nativeFrameSource;
 
-
   /// Refuse S1-out-of-scope snapshot shapes before compose.
   void admitS1(NormalizedTimelineSnapshot snapshot) {
     if (snapshot.captionEntries.isNotEmpty) {
@@ -40,17 +42,33 @@ final class S1ProgramCompositor implements ProgramCompositor {
     }
   }
 
-  ProgramFramePixels composePixels(ProgramCompositorInput input) {
+  Future<ProgramFramePixels> composePixels(ProgramCompositorInput input) async {
     admitS1(input.snapshot);
     final source = nativeFrameSource;
     if (source == null) {
       throw const StudioException('S1_NATIVE_COMPOSE_UNAVAILABLE');
     }
-    final pixels = source(input);
+    final pixels = await source(input);
     if (pixels.frame.deliveryFrameIndex != input.deliveryFrameIndex) {
       throw const StudioException('S1_NATIVE_FRAME_INDEX_MISMATCH');
     }
     return pixels;
+  }
+
+  /// Async compose for real native sources (sm_preview / TimelineVideoGraph).
+  Future<ProgramCompositorOutput> composeAsync(
+    ProgramCompositorInput input,
+  ) async {
+    final pixels = await composePixels(input);
+    return ProgramCompositorOutput(
+      frame: pixels.frame,
+      audio: ProgramAudio(
+        effectEvaluationId: pixels.frame.effectEvaluationId,
+        includesEmbeddedAudio:
+            input.snapshot.includeEmbeddedAudioInProgramAudio,
+        appliedLimiter: input.limiterChoice.enabled,
+      ),
+    );
   }
 
   @override
@@ -58,12 +76,16 @@ final class S1ProgramCompositor implements ProgramCompositor {
     admitS1(input.snapshot);
     final source = nativeFrameSource;
     if (source == null) {
-      // Metadata/outlet path still needs an evaluation id without inventing
-      // pixels. Refuse the same way as composePixels so callers cannot treat
-      // a no-source compose as a successful program frame.
       throw const StudioException('S1_NATIVE_COMPOSE_UNAVAILABLE');
     }
-    final pixels = composePixels(input);
+    final result = source(input);
+    if (result is Future<ProgramFramePixels>) {
+      throw const StudioException('S1_USE_COMPOSE_ASYNC');
+    }
+    final pixels = result;
+    if (pixels.frame.deliveryFrameIndex != input.deliveryFrameIndex) {
+      throw const StudioException('S1_NATIVE_FRAME_INDEX_MISMATCH');
+    }
     return ProgramCompositorOutput(
       frame: pixels.frame,
       audio: ProgramAudio(

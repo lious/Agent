@@ -123,7 +123,7 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
       );
       // RealtimePlaybackOutlet role: display compositor program frames only.
       // One composePixels evaluation — do not re-enter native for display.
-      final full = compositor.composePixels(input);
+      final full = await compositor.composePixels(input);
       final scaled = scaleProgramFrameProportionally(
         full,
         maxLongEdge: widget.maxLongEdge,

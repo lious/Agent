@@ -66,7 +66,7 @@ void main() {
   });
 
   test('S1 outlets share one compose evaluation; display scale is post-compose only',
-      () {
+      () async {
     final c = S1ProgramCompositor(
       canvasWidth: 160,
       canvasHeight: 90,
@@ -77,7 +77,7 @@ void main() {
       deliveryFrameIndex: 5,
       limiterChoice: const ProgramLimiterChoice(enabled: false),
     );
-    final pixels = c.composePixels(input);
+    final pixels = await c.composePixels(input);
     final realtime = RealtimePlaybackOutlet(c);
     final offline = OfflineRenderOutlet(c);
     final preview = realtime.present(input);

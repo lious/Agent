@@ -207,7 +207,7 @@ Task 7 接口名称（对应设计稿第 4、7 节「合成之后」/ S1；编�
 - 起点对照：`native/studio_media/src/studio_media.cpp`、`packages/studio_document/lib/timeline_graph.dart`
 - **不做：** 不合入旧阶段 1 `76da0a2e` / 两条消费者各自采样的共享裁切
 
-- [ ] **Step 1:** 监视器显示合成器的节目帧，默认导出编码同一合成器的节目帧序列。**已接线（仍未完成）：** 中心预览已挂 `program-compositor-frame`（`ProgramCompositorMonitor`）；`S1ProgramCompositor` 无 `nativeFrameSource` 时诚实拒绝、不以色块冒充；产品 `enqueue` 会 `createExportTimelineClone` + `fixExportCloneForTask` + `bindExportTimelineClone`。**缺口：** 产品壳仍未注入 native CPU（`studio_media.cpp` + `TimelineVideoGraph`）真实媒体合成源；默认导出仍走 trim/concat，**不是** `OfflineRenderOutlet` 编码合成器节目帧序列。产品预览与导出仍不一致。
+- [ ] **Step 1:** 监视器显示合成器的节目帧，默认导出编码同一合成器的节目帧序列。**已接线（仍未完成）：** `S1NativeCpuFrameSource`（TimelineVideoGraph + sm_preview）；有 `nativeFrameSource` 时导出走 `encodeS1ProgramFrameSequence`（OfflineRenderOutlet/`composePixels`→ffmpeg）。**缺口：** 产品壳默认仍无 ProjectDocument/StudioWorkspace，未注入 native 源；本机无 cmake 不能改 native；RGBA 长边仍封顶 128。产品预览与导出仍不一致。
 - [ ] **Step 2:** 预览显示改为合成后的等比缩小。**已接线（条件满足时）：** 注入 `nativeFrameSource` 后监视器用 `scaleProgramFrameProportionally` 显示。无原生源时只显示诚实状态文案。
 
 ### Task 8: S2 — 滤镜/调色与其他转场
