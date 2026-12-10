@@ -181,6 +181,12 @@ class ProfessionalWorkbenchController {
       },
       'includeEmbeddedAudioInProgramAudio': includeEmbeddedAudioInProgramAudio,
       'limiterChoice': {'enabled': limiterChoice.enabled},
+      // Sequence delivery grid at export start. Execution must not read a
+      // later controller.sequenceFrameRate for this job.
+      'sequenceFrameRate': {
+        'n': sequenceFrameRate.numerator,
+        'd': sequenceFrameRate.denominator,
+      },
     };
   }
 
@@ -280,6 +286,52 @@ class ProfessionalWorkbenchController {
           base.includeEmbeddedAudioInProgramAudio,
       fixedProjectJson: _projectDocumentFromTimeline(timeline),
     );
+  }
+
+  /// Sequence frame rate stored on a task-fixed export-clone timeline.
+  /// Prefer the clone's own pin; else the embedded project sequence; else
+  /// the live controller field.
+  exchange.FrameRate _sequenceFrameRateForExportJob(exchange.RenderJob job) {
+    final pinned = _taskFixedTimelinePinnedOnJob(job);
+    final fromPin = _frameRateFromTimeline(pinned);
+    if (fromPin != null) return fromPin;
+    final latest = exportTimelineClone?.taskFixedContent?.timeline;
+    final fromLatest = _frameRateFromTimeline(
+      latest == null ? null : Map<String, dynamic>.from(latest),
+    );
+    if (fromLatest != null) return fromLatest;
+    return sequenceFrameRate;
+  }
+
+  exchange.FrameRate? _frameRateFromTimeline(Map<String, dynamic>? timeline) {
+    if (timeline == null) return null;
+    final direct = _frameRateFromJson(timeline['sequenceFrameRate']);
+    if (direct != null) return direct;
+    final project = timeline['projectDocument'];
+    if (project is! Map) return null;
+    final sequences = project['sequences'];
+    if (sequences is! List || sequences.isEmpty) return null;
+    final rootId = project['rootSequenceId'];
+    Map? seq;
+    for (final item in sequences) {
+      if (item is Map && (rootId == null || item['id'] == rootId)) {
+        seq = item;
+        break;
+      }
+    }
+    seq ??= sequences.first is Map ? sequences.first as Map : null;
+    if (seq == null) return null;
+    return _frameRateFromJson(seq['frameRate']);
+  }
+
+  exchange.FrameRate? _frameRateFromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final n = raw['n'];
+    final d = raw['d'];
+    final ni = n is int ? n : int.tryParse('$n');
+    final di = d is int ? d : int.tryParse('$d');
+    if (ni == null || di == null || ni < 1 || di < 1) return null;
+    return exchange.FrameRate(numerator: ni, denominator: di);
   }
 
   /// Limiter choice stored on a task-fixed export-clone timeline.
@@ -1644,8 +1696,9 @@ class ProfessionalWorkbenchController {
         !started.preset.isAudioOnly) {
       final snapshot = _exportComposeSnapshot(started);
       final durationUs = session.timelineDurationUs;
-      final fpsNum = sequenceFrameRate.numerator;
-      final fpsDen = sequenceFrameRate.denominator;
+      final exportFps = _sequenceFrameRateForExportJob(started);
+      final fpsNum = exportFps.numerator;
+      final fpsDen = exportFps.denominator;
       final frameUs = 1000000 * fpsDen ~/ fpsNum;
       // Delivery-frame count must match the fixed sequence duration that
       // S1NativeCpuFrameSource admits — not session.timelineDurationUs, which
