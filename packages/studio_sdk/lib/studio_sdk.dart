@@ -2353,6 +2353,10 @@ final class StudioWorkspace {
               Rounding.tiesToEven,
             ).toInt(),
             'busId': track['busId'],
+            ...officialClipGainForAudioSegment(
+              d,
+              Map<String, dynamic>.from(clip as Map),
+            ),
           });
         }
       }
@@ -2612,6 +2616,10 @@ final class StudioWorkspace {
               Rounding.tiesToEven,
             ).toInt(),
             'busId': track['busId'],
+            ...officialClipGainForAudioSegment(
+              d,
+              Map<String, dynamic>.from(clip as Map),
+            ),
           });
           continue;
         }
@@ -2649,6 +2657,12 @@ final class StudioWorkspace {
               Rounding.tiesToEven,
             ).toInt(),
             'busId': (track['busId'] as String?) ?? s['masterBusId'],
+            // Embedded video audio: officialClipGain is usually unity unless
+            // the clip carries a gain effect; still go through the same helper.
+            ...officialClipGainForAudioSegment(
+              d,
+              Map<String, dynamic>.from(clip as Map),
+            ),
           });
         }
         final segment = videoGraph.encoderSegment(

@@ -64,3 +64,15 @@
 - 先失败测试：`task7_center_preview_no_cast_or_safezone_schematic_test.dart`（+2）；改代码前两项都失败，改后通过。同步改 `phase6_workbench_assembly_test.dart` 的 6.03，不再要求 `p6-safezone-painter`。
 - 实跑：`test/preview_export_consistency/` **+13**；`phase6_workbench_assembly_test.dart` **+7**。
 - **仍未一致：** 128 长边封顶；S2–S6；单独编辑导出克隆入口；图片素材进时间线后产品路径仍未按图片/图片文档写入非线编并由合成器画静帧。未推送，未合入 main。**不得宣称产品预览与导出已经一致。**
+
+## Task 9 / S3 Step 1：共用 prepareAudio 施加 officialClipGain（2026-12-10 15:42 之后，Asia/Shanghai）
+
+- 文档：`packages/studio_document/lib/audio_mix_recipe.dart`；节：新增 `officialClipGainForAudioSegment` / `pcmInputFromAudioSegment` / `timelineStartForAudioBlock`。
+- 文档：`packages/studio_media/lib/audio_pipeline.dart`；节：`_prepareAudio` 分块 `mix48k`。改前：`PcmInput` 只传 busId / samples / channels=2，不传增益。改后：经 `pcmInputFromAudioSegment` 读片段上的 `gainDb` 与 hold/linear `automation`，并用 `timelineStartForAudioBlock(segment, at)` 作为分块时间原点，使包络按片段本地时间求值。
+- 文档：`packages/studio_sdk/lib/studio_sdk.dart`；节：`playTimeline` 与 `_exportVideo` 构造 audio/prepareAudio 片段处。改前：片段无增益字段。改后：`...officialClipGainForAudioSegment(d, clip)` 写入同一套字段。播放与导出共用这一条 `prepareAudioAsync`，不另做一套增益。
+- 对应：计划 Task 9 Step 1；用户 t503u 继续。
+- 先失败测试：`packages/studio_document/test/preview_export_consistency/s3_official_clip_gain_prepare_audio_test.dart`（+5），改前因符号不存在失败，改后通过。
+- **S3 仍未完成：** Step 2 重叠混叠 / 120 秒 / 128 上限；Step 3 内嵌声音同一求值；Step 4 limiter。拒绝不算完成。
+- **图片素材缺口（只记文档，不编码、不发明参数名、不送审）：** 用户 t506u / t508u 要求加到时间线上的图片素材也基于非线编并由同一个节目合成器画。工程模型里片段来源可以是图片类素材或 `imageDocuments` 引用，轨道种类仍是 video/audio/caption。现状：产品工作台把非音频片段写入非线编时一律按视频流记，没有把图片写成图片素材或图片文档来源；节目合成器也还不会画静帧图片。设计尚未写清产品路径应选哪一种已有字段写法，本步不编码、不自选参数名或控件名。
+- **仍未一致：** 128 画面长边封顶；S2；S3 其余步骤；S4–S6。未推送，未合入 main。**不得宣称产品预览与导出已经一致。**
+

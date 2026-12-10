@@ -66,3 +66,93 @@ List<PcmInput> compileOfficialMixInputs({
   }
   return List<PcmInput>.unmodifiable(inputs);
 }
+
+
+/// JSON fields for a prepareAudio segment so play and export share the same
+/// [officialClipGain] staticDb / hold|linear envelope through mix48k.
+Map<String, dynamic> officialClipGainForAudioSegment(
+  Map<String, dynamic> project,
+  Map clip,
+) {
+  final official = officialClipGain(project, clip);
+  final timeMap = clip['timeMap'] as Map? ?? const {'kind': 'linear', 'rate': {'n': '1', 'd': 1}};
+  final rate = timeMap['rate'] is Map
+      ? Q.fromJson(Map<String, dynamic>.from(timeMap['rate'] as Map))
+      : Q.of(1);
+  return {
+    'gainDb': official.staticDb,
+    if (official.automation != null)
+      'automation': {
+        'points': [
+          for (final point in official.automation!.points)
+            {
+              'time': point.time.toJson(),
+              'db': point.db,
+              'interpolation': point.interpolation == GainInterpolation.hold
+                  ? 'hold'
+                  : 'linear',
+            },
+        ],
+      },
+    'clipStart': Q.fromJson(
+      Map<String, dynamic>.from(clip['timelineRange']['start'] as Map),
+    ).toJson(),
+    'sourceStart': Q.fromJson(
+      Map<String, dynamic>.from(clip['sourceRange']['start'] as Map),
+    ).toJson(),
+    'rate': rate.toJson(),
+    // Official gain keyframes are clip-local, not source-anchored.
+    'sourceAnchored': false,
+  };
+}
+
+GainEnvelope? gainEnvelopeFromAudioSegmentJson(Object? raw) {
+  if (raw is! Map) return null;
+  final pointsRaw = raw['points'];
+  if (pointsRaw is! List || pointsRaw.isEmpty) return null;
+  return GainEnvelope([
+    for (final point in pointsRaw)
+      GainPoint(
+        Q.fromJson(Map<String, dynamic>.from((point as Map)['time'] as Map)),
+        (point['db'] as num).toDouble(),
+        interpolation: point['interpolation'] == 'hold'
+            ? GainInterpolation.hold
+            : GainInterpolation.linear,
+      ),
+  ]);
+}
+
+/// Reconstruct mix48k [PcmInput] gain fields from a prepareAudio segment map.
+PcmInput pcmInputFromAudioSegment({
+  required Map segment,
+  required Float32List samples,
+  required String defaultBusId,
+}) {
+  final clipStartRaw = segment['clipStart'];
+  final sourceStartRaw = segment['sourceStart'];
+  final rateRaw = segment['rate'];
+  return PcmInput(
+    busId: (segment['busId'] as String?) ?? defaultBusId,
+    samples: samples,
+    channels: 2,
+    gainDb: (segment['gainDb'] as num?)?.toDouble() ?? 0,
+    automation: gainEnvelopeFromAudioSegmentJson(segment['automation']),
+    clipStart: clipStartRaw is Map
+        ? Q.fromJson(Map<String, dynamic>.from(clipStartRaw))
+        : Q.of(0),
+    sourceStart: sourceStartRaw is Map
+        ? Q.fromJson(Map<String, dynamic>.from(sourceStartRaw))
+        : Q.of(0),
+    rate: rateRaw is Map
+        ? Q.fromJson(Map<String, dynamic>.from(rateRaw))
+        : Q.of(1),
+    sourceAnchored: segment['sourceAnchored'] == true,
+  );
+}
+
+/// Absolute timeline time of the first sample in a prepareAudio DSP block.
+Q timelineStartForAudioBlock(Map segment, int atSampleInSegment) {
+  final destStart = segment['destStart'] as int? ?? 0;
+  return Q.of(destStart + atSampleInSegment, 48000);
+}
+
