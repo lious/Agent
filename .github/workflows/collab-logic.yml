@@ -1,0 +1,263 @@
+# Collab logic multi-platform host / simulator coverage.
+# Same-host two logical peers, host VM, or simulator only —
+# never physical dual-device, store, or paid acceptance.
+name: collab-logic
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - collab/logic-20261208
+    paths:
+      - "packages/studio_peer_io/**"
+      - "packages/studio_collab_edit/**"
+      - "packages/studio_peer_ui/**"
+      - "packages/studio_editor_ui/**"
+      - "packages/studio_play/**"
+      - "apps/studio_demo/**"
+      - "tools/collab_logic_host_tests.sh"
+      - ".github/workflows/collab-logic.yml"
+
+concurrency:
+  group: collab-logic-${{ github.ref }}-${{ github.job }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  linux-host:
+    name: Linux host VM collab logic
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.1"
+          channel: stable
+          cache: true
+      - name: Install linux build deps
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y \
+            clang cmake ninja-build pkg-config \
+            libgtk-3-dev liblzma-dev libsecret-1-dev
+      - run: flutter pub get
+      - name: Host collab logic suites
+        env:
+          COLLAB_LOGIC_REPORT_DIR: ${{ runner.temp }}/collab-logic-linux
+        run: bash tools/collab_logic_host_tests.sh
+      - name: Upload host logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: collab-logic-linux-host-logs
+          path: ${{ runner.temp }}/collab-logic-linux
+          if-no-files-found: warn
+      - name: Honest note
+        run: echo "Linux host VM / same-host peers ≠ physical dual-device acceptance."
+
+  macos-host:
+    name: macOS host VM collab logic
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.1"
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Host collab logic suites
+        env:
+          COLLAB_LOGIC_REPORT_DIR: ${{ runner.temp }}/collab-logic-macos
+        run: bash tools/collab_logic_host_tests.sh
+      - name: Upload host logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: collab-logic-macos-host-logs
+          path: ${{ runner.temp }}/collab-logic-macos
+          if-no-files-found: warn
+      - name: Honest note
+        run: echo "macOS host Dart VM ≠ iOS Simulator ≠ 真机 acceptance."
+
+  windows-host:
+    name: Windows host VM collab logic
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      # Avoid subosito/flutter-action setup.sh (needs unzip; failed with exit 127).
+      - name: Install Flutter 3.50.1 via Expand-Archive
+        shell: pwsh
+        run: |
+          $ver = "3.50.1"
+          $zip = Join-Path $env:RUNNER_TEMP "flutter_windows_$ver-stable.zip"
+          $url = "https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_$ver-stable.zip"
+          Write-Host "Downloading $url"
+          Invoke-WebRequest -Uri $url -OutFile $zip
+          $dest = "C:\flutter-sdk"
+          if (Test-Path $dest) { Remove-Item -Recurse -Force $dest }
+          New-Item -ItemType Directory -Path $dest | Out-Null
+          Write-Host "Expand-Archive to $dest (no unzip.exe)"
+          Expand-Archive -Path $zip -DestinationPath $dest -Force
+          $flutterRoot = Join-Path $dest "flutter"
+          if (-not (Test-Path (Join-Path $flutterRoot "bin\flutter.bat"))) {
+            throw "Flutter bin missing after Expand-Archive"
+          }
+          Add-Content -Path $env:GITHUB_PATH -Value (Join-Path $flutterRoot "bin")
+          Write-Host "Flutter path added: $(Join-Path $flutterRoot 'bin')"
+      - name: Flutter version
+        shell: pwsh
+        run: |
+          flutter --version
+          flutter config --no-analytics
+      - name: Pub get
+        shell: bash
+        run: flutter pub get
+      - name: Host collab logic suites
+        shell: bash
+        env:
+          COLLAB_LOGIC_REPORT_DIR: ${{ runner.temp }}/collab-logic-windows
+        run: bash tools/collab_logic_host_tests.sh
+      - name: Upload host logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: collab-logic-windows-host-logs
+          path: ${{ runner.temp }}/collab-logic-windows
+          if-no-files-found: warn
+      - name: Honest note
+        shell: bash
+        run: echo "Windows host VM ≠ store/真机 acceptance. Flutter installed via Expand-Archive (no unzip)."
+
+  ios-simulator:
+    name: iOS Simulator collab scenarios
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.1"
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Ensure ios platform scaffolding (CI-only, not committed)
+        working-directory: apps/studio_demo
+        run: flutter create --platforms=ios .
+      - name: Boot iOS Simulator
+        run: |
+          set -euo pipefail
+          # Prefer a common phone; fall back to first available iPhone runtime.
+          DEVICE_ID="$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ && /Booted/{print $2; exit}')"
+          if [[ -z "${DEVICE_ID}" ]]; then
+            DEVICE_ID="$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ && /Shutdown/{print $2; exit}')"
+            if [[ -z "${DEVICE_ID}" ]]; then
+              echo "No available iPhone simulator"
+              xcrun simctl list devices available
+              exit 1
+            fi
+            xcrun simctl boot "$DEVICE_ID"
+          fi
+          echo "DEVICE_ID=$DEVICE_ID" >> "$GITHUB_ENV"
+          echo "Using simulator $DEVICE_ID"
+          open -a Simulator || true
+          # Wait until booted
+          for i in $(seq 1 60); do
+            state="$(xcrun simctl list devices | grep "$DEVICE_ID" | head -1 || true)"
+            echo "$state"
+            if echo "$state" | grep -q Booted; then
+              break
+            fi
+            sleep 2
+          done
+      - name: Run collab scenario integration_test on iOS Simulator
+        working-directory: apps/studio_demo
+        run: |
+          set -euo pipefail
+          flutter devices
+          set -o pipefail
+          flutter test integration_test/collab_logic_scenarios_test.dart \
+            -d "$DEVICE_ID" \
+            --reporter=compact \
+            | tee "${{ runner.temp }}/ios-simulator-collab.log"
+          code=${PIPESTATUS[0]}
+          echo "EXIT=$code" | tee -a "${{ runner.temp }}/ios-simulator-collab.log"
+          exit "$code"
+      - name: Upload iOS simulator log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: collab-logic-ios-simulator-logs
+          path: ${{ runner.temp }}/ios-simulator-collab.log
+          if-no-files-found: warn
+      - name: Honest note
+        run: echo "iOS Simulator same-host scenarios ≠ 真机 / App Store acceptance. Real Bonjour LAN and physical dual-device remain untested."
+
+  android-emulator:
+    name: Android emulator collab scenarios
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.1"
+          channel: stable
+          cache: true
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Accept Android licenses
+        run: yes | sdkmanager --licenses >/tmp/sdk-licenses.txt || true
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+      - run: flutter pub get
+      - name: Ensure android platform scaffolding (CI-only, not committed)
+        working-directory: apps/studio_demo
+        run: flutter create --platforms=android .
+      - name: Run collab scenario integration_test on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          force-avd-creation: true
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect
+          disable-animations: true
+          working-directory: apps/studio_demo
+          script: |
+            set -euo pipefail
+            adb devices -l
+            set -o pipefail
+            flutter test integration_test/collab_logic_scenarios_test.dart \
+              -d emulator-5554 \
+              --reporter=compact \
+              | tee /tmp/android-emulator-collab.log
+            code=${PIPESTATUS[0]}
+            echo "EXIT=$code" | tee -a /tmp/android-emulator-collab.log
+            echo "NOTE: Actions emulator success is not official 真机 acceptance."
+            exit "$code"
+      - name: Upload Android emulator log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: collab-logic-android-emulator-logs
+          path: /tmp/android-emulator-collab.log
+          if-no-files-found: warn
+      - name: Honest note
+        run: echo "Android emulator same-host scenarios ≠ 真机 acceptance. Real Bonjour LAN and physical dual-device remain untested."

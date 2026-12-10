@@ -68,6 +68,9 @@
     },
     "studio_collab_edit": {
       "path": "../../packages/studio_collab_edit"
+    },
+    "studio_play": {
+      "path": "../../packages/studio_play"
     }
   },
   "dev_dependencies": {
