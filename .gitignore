@@ -34,3 +34,6 @@ tests/audio/tts_gold/generated/
 
 # Spike local installs
 tools/spikes/**/node_modules/
+
+# Local FFmpeg/Pulse header trees for NDK host rebuild (this worktree)
+native/studio_media/third_party/

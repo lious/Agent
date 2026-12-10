@@ -16,9 +16,10 @@ import '../s1_program_compositor.dart';
 /// [programAudioPcmPath] only when [plan.previewCanPlayProgramAudio] is true
 /// (monitor can play that same PCM). Otherwise stay `-an`.
 ///
-/// Honest note: pixel size is whatever the native frame source returns. With
-/// current `sm_preview`, RGBA long edge is capped at 128 unless the canvas is
-/// already ≤128.
+/// Honest note: pixel size is whatever the native frame source returns. After
+/// design v6 §6.4 S1, `sm_preview` / program frames keep the composed canvas
+/// size (source still limited by native FRAME_SIZE_LIMIT 2048). Monitor display
+/// may still proportionally downscale after compose.
 Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
   required S1ProgramCompositor compositor,
   required NormalizedTimelineSnapshot snapshot,

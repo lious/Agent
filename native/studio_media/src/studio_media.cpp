@@ -834,7 +834,9 @@ struct RgbaPreview {
   int width, height;
   std::vector<uint8_t> pixels;
 };
-RgbaPreview preview_pixels(AVFrame *frame) {
+// Program/source preview returns the composed frame's own size (up to
+// FRAME_SIZE_LIMIT 2048). Optional max_long_edge keeps rgba128-pts-v1 proxy.
+RgbaPreview preview_pixels(AVFrame *frame, int max_long_edge = 0) {
   if (frame->width < 1 || frame->height < 1 || frame->width > 2048 ||
       frame->height > 2048)
     throw Error("FRAME_SIZE_LIMIT");
@@ -846,11 +848,14 @@ RgbaPreview preview_pixels(AVFrame *frame) {
       frame->color_range != AVCOL_RANGE_MPEG)
     throw Error("COLOR_POLICY_REQUIRED");
   const int longest = std::max(frame->width, frame->height);
-  const int width = longest <= 128 ? frame->width
-                                   : std::max(1, frame->width * 128 / longest),
-            height = longest <= 128
-                         ? frame->height
-                         : std::max(1, frame->height * 128 / longest);
+  const int width =
+      (max_long_edge > 0 && longest > max_long_edge)
+          ? std::max(1, frame->width * max_long_edge / longest)
+          : frame->width;
+  const int height =
+      (max_long_edge > 0 && longest > max_long_edge)
+          ? std::max(1, frame->height * max_long_edge / longest)
+          : frame->height;
   std::unique_ptr<SwsContext, decltype(&sws_freeContext)> sws(
       sws_getContext(frame->width, frame->height,
                      static_cast<AVPixelFormat>(frame->format), width, height,
@@ -1020,7 +1025,7 @@ J build_proxy(Engine &engine, const J &recipe) {
       throw Error("NON_MONOTONIC_PTS");
     if (frames.size() >= 2048)
       throw Error("PROXY_FRAME_LIMIT");
-    auto converted = preview_pixels(raw);
+    auto converted = preview_pixels(raw, 128);
     if (!width) {
       width = converted.width;
       height = converted.height;

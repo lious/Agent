@@ -67,7 +67,7 @@ void main() {
     d['assets'][0]['streams'][0]['width'] = 180;
     d['assets'][0]['streams'][0]['height'] = 320;
     final portrait = TimelineVideoGraph(ProjectDocument.fromJson(d));
-    expect([portrait.previewWidth, portrait.previewHeight], [72, 128]);
+    expect([portrait.previewWidth, portrait.previewHeight], [180, 320]);
     expect(portrait.sample(Q.of(1)).isGap, isTrue);
     final captioned = applyEdit(
       fixture(),

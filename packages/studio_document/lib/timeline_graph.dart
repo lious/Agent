@@ -51,13 +51,16 @@ final class TimelineVideoGraph {
       throw const StudioException('TIMELINE_PIXEL_ASPECT_UNSUPPORTED');
     }
     final width = canvas['width'] as int, height = canvas['height'] as int;
-    final longest = width > height ? width : height;
-    previewWidth = longest <= 128
-        ? width
-        : (width * 128 ~/ longest).clamp(1, 128);
-    previewHeight = longest <= 128
-        ? height
-        : (height * 128 ~/ longest).clamp(1, 128);
+    // Design v6 §6.4 S1: program/gap frames use composed canvas size.
+    // Monitor display may still proportionally downscale after compose.
+    if (width < 1 ||
+        height < 1 ||
+        width > 2048 ||
+        height > 2048) {
+      throw const StudioException('FRAME_SIZE_LIMIT');
+    }
+    previewWidth = width;
+    previewHeight = height;
     _document = d;
     _frameRate = FrameRate(s['frameRate']['n'], s['frameRate']['d']);
     final assets = {for (final a in d['assets']) a['id']: a};

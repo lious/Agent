@@ -174,3 +174,13 @@
 - 暂停用 native `pause`（保持打开、`paused=true`），不用 `stop`。随后 native `seek` 沿用 `paused`，因此这次定位不出声。画面仍按新播放头交付帧重合成。
 - 之后用户再点播放：监视器在该暂停保持结束后重新 `open` + 播放头 `startSample` 起播。
 - 未推送。不合入 `feat/studio-foundation-20261125`。不得宣称预览与导出已经一致。
+
+## 去掉节目帧 128 产品限制 + Pulse 对齐 prepareAudio 顶（2026-12-10，Asia/Shanghai，用户 t531u）
+
+- 用户 t531u：「继续」。设计 v6 §6.4 S1：「预览显示改为合成后的等比缩小，去掉 128 的产品限制」；S3 Pulse 出口。
+- **native `preview_pixels`：** 去掉长边 128 等比缩小；返回合成帧自身宽高（仍受 `FRAME_SIZE_LIMIT` 2048）。`sm_build_proxy` 仍传 `max_long_edge=128`，`rgba128-pts-v1` 不变。
+- **Pulse：** `pulse_playback.inc` 的 `total > 120 * 48000` 改为 `total > 8LL * 3600 * 48000`（对齐 Dart `prepareAudioMaxSampleCount`）；不去掉资源顶。
+- **Dart：** `SourcePreviewFrame` 与 `TimelineVideoGraph.previewWidth/Height` 按画布/2048 准入；监视器仍可用 `scaleProgramFrameProportionally(maxLongEdge: 128)`。
+- **重建：** 本机用 NDK clang++ 写出 `native/studio_media/build/libstudio_media.so`（脚本 `native/studio_media/tool/rebuild_host_linux_ndk.sh`）。**未**覆盖 `/workspace/agent-media-native-peer/libstudio_media.so`。一致性验证设 `STUDIO_MEDIA_LIBRARY` 指向本工作区 build。
+- **实跑：** 320×180 `sm_preview` 与 S1 encode 返回 320×180；Pulse 打开 121s PCM（`PULSE_OPEN_OK_121S`）；仍拒绝超过 8h 的 sampleCount。
+- **仍未宣称一致：** 源 2048 限制仍在；图片片段仍只记文档；S2/S4–S6 未做；`audio_io.inc` 解码/导出 120s 帽未在本步改。未推送；不合入 `feat/studio-foundation-20261125`；不合 main。**不得宣称产品预览与导出已经一致。**
