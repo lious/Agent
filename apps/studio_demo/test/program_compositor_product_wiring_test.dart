@@ -15,6 +15,16 @@ void main() {
       src.contains('libstudio_media') || src.contains('STUDIO_MEDIA_LIBRARY'),
       isTrue,
     );
+    expect(
+      src.contains('onComposeLiveDocumentBound'),
+      isTrue,
+      reason: 'Product must rebind native liveDocument to workbench nleDocument',
+    );
+    expect(
+      src.contains('liveDocument: () => workspace.current'),
+      isFalse,
+      reason: 'Must not hard-wire StudioWorkspace.current as monitor compose doc',
+    );
   });
 
   test('studio_web main does not invent solid-color program frames', () {

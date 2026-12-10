@@ -78,9 +78,8 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
   void _onSession() => _refresh();
 
   int _deliveryFrameIndex() {
-    // Product shell uses ~30fps ticks; S1 delivery grid until ProjectDocument
-    // frameRate is bridged.
-    const frameUs = 33333;
+    final fps = widget.session.professional.sequenceFrameRate;
+    final frameUs = (1000000 * fps.denominator) ~/ fps.numerator;
     final us = widget.session.playheadUs;
     if (us <= 0) return 0;
     return us ~/ frameUs;

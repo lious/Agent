@@ -20,8 +20,8 @@ import 'preview_cache.dart';
 /// - Requires a [ProjectDocument] admitted by [TimelineVideoGraph] (single
 ///   video track, rate=1, no captions, black background, etc.).
 ///
-/// Bind with:
-/// `S1NativeCpuFrameSource(liveDocument: () => workspace.current,
+/// Bind with workbench timeline (not StudioWorkspace.current):
+/// `S1NativeCpuFrameSource(liveDocument: () => session.nleDocument,
 ///   previewDocumentAt: workspace.previewTimelineDocumentAt)`.
 final class S1NativeCpuFrameSource {
   S1NativeCpuFrameSource({
@@ -29,7 +29,8 @@ final class S1NativeCpuFrameSource {
     required this.previewDocumentAt,
   });
 
-  /// Live editing project (monitor / RealtimePlaybackOutlet).
+  /// Live workbench ProjectDocument (monitor / RealtimePlaybackOutlet).
+  /// Product binds the session nleDocument, not StudioWorkspace.current.
   final ProjectDocument Function() liveDocument;
 
   /// Preview a specific document at time. Export must pass the frozen document

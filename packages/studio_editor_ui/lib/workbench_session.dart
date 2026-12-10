@@ -10,6 +10,7 @@ import 'workbench_motion_language.dart';
 import 'dart:convert';
 
 import 'professional_workbench_controller.dart';
+import 'professional_nle_adapter.dart';
 import 'live_preview_math.dart';
 
 import 'package:flutter/foundation.dart';
@@ -215,6 +216,10 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     ];
     _tracks = const [WorkbenchTrack(id: 'V1'), WorkbenchTrack(id: 'A1')];
     refreshPlaybackBudget(notify: false);
+    // S1 compose / export freeze sample the workbench timeline (nleDocument),
+    // not a separate StudioWorkspace.current / openDemo project.
+    professional.workbenchProgramDocument = () => professional.nleDocument;
+    professional.liveProgramDocument = () => professional.nleDocument;
   }
 
   Map<String, dynamic> _professional = {};

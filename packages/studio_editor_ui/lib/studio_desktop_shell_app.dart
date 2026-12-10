@@ -5,6 +5,7 @@ library;
 import 'package:studio_interchange/studio_interchange.dart' as exchange;
 
 import 'professional_workbench_controller.dart';
+import 'professional_nle_adapter.dart';
 import 'professional_keymaps.dart';
 import 'professional_workbench_panels.dart';
 import 'media_bin_panel.dart';
@@ -72,6 +73,7 @@ class StudioDesktopShellApp extends StatefulWidget {
     this.packTransferDelegate,
     this.programCompositor,
     this.liveProgramDocument,
+    this.onComposeLiveDocumentBound,
   });
 
   final StudioPlatformUxKind? kindOverride;
@@ -108,8 +110,14 @@ class StudioDesktopShellApp extends StatefulWidget {
   /// Optional S1 program compositor (native frame source required for pixels).
   final doc.S1ProgramCompositor? programCompositor;
 
-  /// Optional live ProjectDocument for export-task freeze (desktop + native).
+  /// Optional live ProjectDocument. Ignored for S1 compose sampling — the shell
+  /// always binds the workbench session timeline (nleDocument). Kept for API
+  /// compatibility with older call sites that passed StudioWorkspace.current.
   final doc.ProjectDocument Function()? liveProgramDocument;
+
+  /// Product native frame source rebind: shell installs workbench nleDocument.
+  final void Function(doc.ProjectDocument Function() getter)?
+      onComposeLiveDocumentBound;
 
   @override
   State<StudioDesktopShellApp> createState() => StudioDesktopShellAppState();
@@ -181,9 +189,12 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
     if (widget.programCompositor != null) {
       session.professional.programCompositor = widget.programCompositor;
     }
-    if (widget.liveProgramDocument != null) {
-      session.professional.liveProgramDocument = widget.liveProgramDocument;
-    }
+    // Always sample the workbench timeline for monitor/export freeze — never
+    // keep a separate StudioWorkspace.current / openDemo as the compose doc.
+    doc.ProjectDocument workbenchDoc() => session.professional.nleDocument;
+    session.professional.workbenchProgramDocument = workbenchDoc;
+    session.professional.liveProgramDocument = workbenchDoc;
+    widget.onComposeLiveDocumentBound?.call(workbenchDoc);
     if (widget.proxyTranscoder != null) {
       session.proxyTranscoder = widget.proxyTranscoder!;
     }

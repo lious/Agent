@@ -80,11 +80,24 @@ final class ProfessionalWorkbenchController {
   exchange.FrameRate sequenceFrameRate = exchange.FrameRate.fps30;
 
   /// Optional live ProjectDocument for S1 native compose (monitor).
-  /// Product desktop binds this to StudioWorkspace.current when media loads.
+  /// Product shell binds this to the workbench session timeline (nleDocument),
+  /// not a separate StudioWorkspace.current / openDemo project.
   doc.ProjectDocument Function()? liveProgramDocument;
+
+  /// Workbench timeline as ProjectDocument (export-task freeze source).
+  /// Product session binds this to nleDocument. Export must freeze this — not
+  /// a separate workspace project via [liveProgramDocument].
+  doc.ProjectDocument Function()? workbenchProgramDocument;
 
   /// Frozen ProjectDocument JSON fixed at export-task start.
   Map<String, dynamic>? _exportFixedProjectJson;
+
+  /// Test/inspection: ProjectDocument JSON frozen for the in-progress export.
+  Map<String, dynamic>? get debugExportFixedProjectJson => _exportFixedProjectJson;
+
+  /// Test/inspection: compositor snapshot used by the S1 export encode path.
+  doc.NormalizedTimelineSnapshot debugExportComposeSnapshot() =>
+      _exportComposeSnapshot();
 
   void bindExportTimelineClone(doc.ExportTimelineClone? clone) {
     exportTimelineClone = clone;
@@ -135,10 +148,13 @@ final class ProfessionalWorkbenchController {
     );
     doc.fixExportCloneForTask(clone);
     bindExportTimelineClone(clone);
-    final live = liveProgramDocument?.call();
-    if (live != null) {
+    // Freeze the workbench/export-clone timeline at task start. Do not sample
+    // a separate StudioWorkspace project (liveProgramDocument may still be
+    // mis-pointed at openDemo during migration).
+    final bench = workbenchProgramDocument?.call();
+    if (bench != null) {
       _exportFixedProjectJson = Map<String, dynamic>.from(
-        jsonDecode(jsonEncode(live.toJson())) as Map,
+        jsonDecode(jsonEncode(bench.toJson())) as Map,
       );
     } else {
       _exportFixedProjectJson = null;
