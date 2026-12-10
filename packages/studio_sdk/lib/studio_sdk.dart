@@ -1140,16 +1140,57 @@ final class StudioWorkspace {
     // Foundation audio-clock picture is user-visible timeline playback.
     // Allow source≠canvas here (same as previewTimelineAt / S1 compositor);
     // adoptPreservedResources keeps the default refusal.
-    final graph = _playbackGraph ??= TimelineVideoGraph(
-          _playbackSnapshot!,
-          allowSourceCanvasMismatch: true,
-        ),
-        sample = clock['presentedSample'] as int,
+    final sample = clock['presentedSample'] as int,
         epoch = clock['epoch'] as int;
+    final snap = _playbackSnapshot!;
+    final seq = snap.toJson()['sequences'][0] as Map;
+    final fps = FrameRate(seq['frameRate']['n'], seq['frameRate']['d']);
+    final duration = Q.fromJson(
+      Map<String, dynamic>.from(seq['duration'] as Map),
+    );
     var time = Q.of(sample, 48000);
-    if (time >= graph.duration && time - graph.duration <= Q.of(1, 48000)) {
+    if (time >= duration && time - duration <= Q.of(1, 48000)) {
       time = time - Q.of(1, 48000);
     }
+    // Multi-video-track: stack via S1 on the same delivery grid as the
+    // compositor (frameIndex from presentedSample/48000). Do not invent a
+    // second clock. Single-track keeps TimelineVideoGraph below.
+    final videoTracks = videoTracksSortedByOrder(
+      Map<String, dynamic>.from(snap.toJson()),
+    );
+    if (videoTracks.length > 1) {
+      final frameCount =
+          fps.frameIndex(duration, Rounding.tiesToEven).toInt();
+      var deliveryFrameIndex =
+          fps.frameIndex(time, Rounding.tiesToEven).toInt();
+      if (frameCount > 0 && deliveryFrameIndex >= frameCount) {
+        deliveryFrameIndex = frameCount - 1;
+      }
+      if (deliveryFrameIndex < 0) deliveryFrameIndex = 0;
+      final pixels = await _composeS1StackedProgramFrame(
+        snap,
+        deliveryFrameIndex,
+      );
+      final stacked = TimelinePreviewFrame(
+        pixels: pixels,
+        snapshotHash: hash!,
+        playbackGeneration: generation,
+        clockEpoch: epoch,
+        clockSample: sample,
+        clipId: '',
+        assetId: null,
+        proxyIndex: -1,
+        gap: false,
+      );
+      if (!isTimelineFrameCurrent(stacked)) {
+        throw const StudioException('TIMELINE_FRAME_STALE');
+      }
+      return stacked;
+    }
+    final graph = _playbackGraph ??= TimelineVideoGraph(
+          snap,
+          allowSourceCanvasMismatch: true,
+        );
     final point = graph.sampleFrame(time);
     SourcePreviewFrame pixels;
     var index = -1;
@@ -1424,6 +1465,61 @@ final class StudioWorkspace {
     return _fitPreviewFrameToSequenceCanvas(frame, sampled);
   }
 
+
+  /// Multi-video-track Foundation picture: same S1 stack as product monitor /
+  /// encodeS1 (source-over, transparent pad). Delivery frame uses the sequence
+  /// frame grid — callers pass [deliveryFrameIndex] from fps.frameIndex(time).
+  /// Does not loosen TimelineVideoGraph / adoptPreservedResources multi-track
+  /// refusal; those keep admitS5ProgramScope.
+  Future<SourcePreviewFrame> _composeS1StackedProgramFrame(
+    ProjectDocument document,
+    int deliveryFrameIndex,
+  ) async {
+    final seq = document.toJson()['sequences'][0] as Map;
+    final canvas = seq['canvas'] as Map;
+    final width = canvas['width'] as int;
+    final height = canvas['height'] as int;
+    final source = S1NativeCpuFrameSource(
+      liveDocument: () => document,
+      previewDocumentAt: (doc, time) => _previewTimelineDocument(
+        doc,
+        time,
+        trackLiveProject: false,
+        assetDocument: doc,
+        allowSourceCanvasMismatch: true,
+      ),
+      admitPictureSamplingDocument: admitWorkbenchMediaForPictureSampling,
+    );
+    final compositor = S1ProgramCompositor(
+      canvasWidth: width,
+      canvasHeight: height,
+      nativeFrameSource: source,
+    );
+    final pixels = await compositor.composePixels(
+      ProgramCompositorInput(
+        snapshot: NormalizedTimelineSnapshot(
+          mediaVersionsByClipId: const {},
+          captionEntries: const [],
+          captionFonts: const [],
+          clipGainsByClipId: const {},
+          includeEmbeddedAudioInProgramAudio: false,
+          fixedProjectJson: Map<String, dynamic>.from(document.toJson()),
+        ),
+        deliveryFrameIndex: deliveryFrameIndex,
+        limiterChoice: const ProgramLimiterChoice(enabled: false),
+      ),
+    );
+    return SourcePreviewFrame({
+      'width': pixels.width,
+      'height': pixels.height,
+      'rgba': pixels.rgba,
+      'pts': '0',
+      'startPts': '0',
+      'timeBase': Q.of(1).toJson(),
+      'packetsRead': 0,
+    });
+  }
+
   SourcePreviewFrame _fitPreviewFrameToSequenceCanvas(
     SourcePreviewFrame frame,
     ProjectDocument document,
@@ -1595,6 +1691,37 @@ final class StudioWorkspace {
     _requireMedia();
     _requireTransformAdapter(document);
     final liveAtStart = current;
+    // Multi-video-track: Foundation still / document preview uses the same S1
+    // stack as ProgramCompositorMonitor / encodeS1. TimelineVideoGraph keeps
+    // its single-track admitS5ProgramScope refusal for adoption and other
+    // callers. Single-track docs (including S1 stack's per-track copies) keep
+    // the TimelineVideoGraph path below.
+    final videoTracks = videoTracksSortedByOrder(
+      Map<String, dynamic>.from(document.toJson()),
+    );
+    if (videoTracks.length > 1) {
+      final seq = document.toJson()['sequences'][0] as Map;
+      final fps = FrameRate(seq['frameRate']['n'], seq['frameRate']['d']);
+      final duration = Q.fromJson(
+        Map<String, dynamic>.from(seq['duration'] as Map),
+      );
+      final frameCount =
+          fps.frameIndex(duration, Rounding.tiesToEven).toInt();
+      var deliveryFrameIndex =
+          fps.frameIndex(time, Rounding.tiesToEven).toInt();
+      if (frameCount > 0 && deliveryFrameIndex >= frameCount) {
+        deliveryFrameIndex = frameCount - 1;
+      }
+      if (deliveryFrameIndex < 0) deliveryFrameIndex = 0;
+      final stacked = await _composeS1StackedProgramFrame(
+        document,
+        deliveryFrameIndex,
+      );
+      if (trackLiveProject && current.hash != liveAtStart.hash) {
+        throw const StudioException('PREVIEW_PROJECT_CHANGED');
+      }
+      return stacked;
+    }
     final graph = TimelineVideoGraph(
       document,
       allowSourceCanvasMismatch: allowSourceCanvasMismatch,

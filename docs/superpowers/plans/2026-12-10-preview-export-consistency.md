@@ -319,3 +319,4 @@ Task 7 接口名称（对应设计稿第 4、7 节「合成之后」/ S1；编�
 | 2026-12-10 | `studio_sdk.dart` `_renderTimelineFromAudioClock`；音频时钟原片/画布专测；设计 §8 行 222 | Foundation 播放画面读 rgba128 代理 | 简单分支强制存储代理；源≠画布拒绝 | 原片采样+适配画布；有代理才算 proxyIndex。专测先红后绿。未推送；不得宣称一致 | 用户 t558u |
 | 2026-12-10 | `playTimeline` 持久音频流匹配；占位流 id 专测；设计 §8 行 223 | 工作台 `$assetId-audio` 对不上探测流 | singleWhere Bad state | `_probedStreamFor` + 去 id 比较。专测先红后绿。未推送；不得宣称一致 | 用户 t558u |
 | 2026-12-10 | 视频源/画布专测补大于画布用例；设计 §8 行 224 | 缺 1920×1080→720×1280 专测 | 仅有小于画布用例 | 补 S1 专测，生产未改。未推送；不得宣称一致 | 用户 t558u |
+| 2026-12-10 | `studio_sdk.dart` Foundation 多视频轨 S1 叠轨；专测；设计 §8 行 225 | 静止预览与音频时钟多轨拒绝 | `S5_MULTI_VIDEO_TRACK_NOT_IMPLEMENTED` | 多轨走 S1 叠轨与交付网格；单轨与 graph 拒绝不变。专测先红后绿。未推送；不得宣称一致 | 用户 t558u |
