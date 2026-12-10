@@ -229,9 +229,15 @@ void main() {
     expect(s.canGrantConsent, isTrue);
     expect(s.canRevokeConsent, isTrue);
     // Runtime unavailable while consented: capture/upload stays undecided.
+    // Recording a submitted sample does not change that status.
     expect(s.sampleAvailability, VoiceCloneSampleAvailability.undecided);
     s.recordSample(const [4, 5, 6]);
-    expect(s.view.hasSample, isFalse);
+    expect(s.view.hasSample, isTrue);
+    expect(s.sampleAvailability, VoiceCloneSampleAvailability.undecided);
+    final outcome = s.generate(jobId: 'job-consent-runtime', traceId: 'trace-consent-runtime');
+    expect(outcome.ok, isFalse);
+    expect(outcome.refusalCodes, contains(localRuntimeUnavailableCode));
+    expect(ledger.executionCount(profileId), 0);
   });
 
   test('no ledger row: revoke is not available', () {

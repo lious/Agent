@@ -189,14 +189,14 @@ final class VoiceCloneSurface {
     }
   }
 
-  /// Records that a sample exists only when [sampleAvailability] is available.
-  /// Requires consent and not revoked.
-  /// When consented but the local runtime is unavailable, availability is
-  /// undecided: this call does not record a sample, and does not mark capture
-  /// as available or unavailable.
+  /// Records that a sample exists when consent is granted and not revoked.
+  /// Does not look at local runtime availability.
+  /// Consented and runtime unavailable: a non-empty sample is recorded, and
+  /// [sampleAvailability] stays undecided. Recording the sample does not mark
+  /// capture or upload as available or unavailable.
   /// Does not download models or upload to a paid service.
   void recordSample(List<int> pcm) {
-    if (sampleAvailability != VoiceCloneSampleAvailability.available) {
+    if (!_consentAllowsClone) {
       return;
     }
     if (pcm.isEmpty) {
