@@ -427,7 +427,23 @@ void _diffIdentifiedList(
       add('$noun $id 内容变化');
     }
   }
-  // Entries without ids, or order-only differences.
+  final startIdOrder = _orderedIds(startList);
+  final comparedIdOrder = _orderedIds(comparedList);
+  final shared = startIdOrder.toSet().intersection(comparedIdOrder.toSet());
+  final startSharedOrder = [
+    for (final id in startIdOrder)
+      if (shared.contains(id)) id,
+  ];
+  final comparedSharedOrder = [
+    for (final id in comparedIdOrder)
+      if (shared.contains(id)) id,
+  ];
+  if (startSharedOrder.join('\u0000') != comparedSharedOrder.join('\u0000')) {
+    add(
+      '$noun顺序变化：${startSharedOrder.join('、')} → ${comparedSharedOrder.join('、')}',
+    );
+  }
+  // Entries without ids.
   final startNoId = startList is List
       ? startList.where((e) => !(e is Map && e['id'] is String)).toList()
       : startList;

@@ -552,6 +552,27 @@ void separateEditListTests() {
     );
   });
 
+  test('separate-edit list: identified captions that only change order are listed', () {
+    final timeline = _timeline(
+      captions: [
+        {'id': 'cap-a', 'text': 'A'},
+        {'id': 'cap-b', 'text': 'B'},
+      ],
+    );
+    final clone = createExportTimelineClone(projectTimeline: timeline);
+    final captions = clone.workingTimeline['captions'] as List;
+    final first = captions.removeAt(0);
+    captions.add(first);
+    fixExportCloneForTask(clone);
+
+    final summaries = _summaries(clone);
+    expect(
+      summaries.any((s) => s.contains('字幕') && s.contains('顺序')),
+      isTrue,
+      reason: 'order-only caption change must be listed: $summaries',
+    );
+  });
+
   test('separate-edit list: no task fix yet lists working copy diffs against export start', () {
     final clone = createExportTimelineClone(projectTimeline: _timeline());
     expect(listExportCloneEdits(clone), isEmpty);
