@@ -77,6 +77,7 @@ class StudioDesktopShellApp extends StatefulWidget {
     this.liveProgramDocument,
     this.onComposeLiveDocumentBound,
     this.onPreviewAssetUriResolverBound,
+    this.onWorkbenchSessionBound,
   });
 
   final StudioPlatformUxKind? kindOverride;
@@ -132,6 +133,9 @@ class StudioDesktopShellApp extends StatefulWidget {
   /// Picture sampling uses it; it is not persisted as externalLocator.
   final void Function(String? Function(String assetId) resolver)?
       onPreviewAssetUriResolverBound;
+
+  /// Host can attach a dart:io dimension probe to the workbench session.
+  final void Function(DesktopWorkbenchSession session)? onWorkbenchSessionBound;
 
   @override
   State<StudioDesktopShellApp> createState() => StudioDesktopShellAppState();
@@ -231,6 +235,13 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
     });
     if (widget.proxyTranscoder != null) {
       session.proxyTranscoder = widget.proxyTranscoder!;
+    }
+    widget.onWorkbenchSessionBound?.call(session);
+    final proxyOut = widget.renderOutputDirectory;
+    if (proxyOut != null &&
+        proxyOut.isNotEmpty &&
+        session.demoProxyOutputDir.isEmpty) {
+      session.demoProxyOutputDir = proxyOut;
     }
     if (widget.preRenderExecutor != null) {
       session.preRenderExecutor = widget.preRenderExecutor!;

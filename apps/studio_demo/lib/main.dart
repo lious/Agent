@@ -145,6 +145,31 @@ Future<void> main(List<String> args) async {
             onPreviewAssetUriResolverBound: (resolver) {
               workspace.previewAssetUriResolver = resolver;
             },
+            onWorkbenchSessionBound: (session) {
+              session.demoProxyDimensionProbe = (path) async {
+                final filePath = path.startsWith('file://')
+                    ? Uri.parse(path).toFilePath()
+                    : path;
+                final result = await Process.run('ffprobe', [
+                  '-v',
+                  'error',
+                  '-select_streams',
+                  'v:0',
+                  '-show_entries',
+                  'stream=width,height',
+                  '-of',
+                  'csv=p=0',
+                  filePath,
+                ]);
+                if (result.exitCode != 0) return null;
+                final parts = '${result.stdout}'.trim().split(',');
+                if (parts.length < 2) return null;
+                final width = int.tryParse(parts[0].trim());
+                final height = int.tryParse(parts[1].trim());
+                if (width == null || height == null) return null;
+                return (width: width, height: height);
+              };
+            },
             onComposeLiveDocumentBound: (getter) {
               composeLiveDocument = getter;
               // Rebind caption coverage from workbench project fontRefs.

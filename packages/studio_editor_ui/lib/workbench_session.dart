@@ -324,6 +324,11 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   /// size when known; this library stays free of dart:io probing.
   int demoProxySourceWidth = 3840;
   int demoProxySourceHeight = 2160;
+
+  /// Optional host probe for the real source size. This library stays free of
+  /// dart:io. When null, the placeholder 3840×2160 remains.
+  Future<({int width, int height})?> Function(String path)?
+  demoProxyDimensionProbe;
   // Phase 10.01 — background idle scheduler demo state (Web-safe).
   final BackgroundMediaJobScheduler backgroundScheduler =
       BackgroundMediaJobScheduler();
@@ -514,6 +519,23 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   }
 
   Future<void> generateDemoHighResProxy() async {
+    var sourceForProbe = demoProxySourcePath;
+    if (sourceForProbe == null || sourceForProbe.isEmpty) {
+      for (final entry in _media) {
+        if (entry.type == MediaBinType.video && entry.source.uri.isNotEmpty) {
+          sourceForProbe = entry.source.uri;
+          break;
+        }
+      }
+    }
+    final probe = demoProxyDimensionProbe;
+    if (probe != null && sourceForProbe != null && sourceForProbe.isNotEmpty) {
+      final size = await probe(sourceForProbe);
+      if (size != null && size.width >= 2 && size.height >= 2) {
+        demoProxySourceWidth = size.width;
+        demoProxySourceHeight = size.height;
+      }
+    }
     final policy = const HighResProxyPolicy();
     // Design 3.10: product demo generates the proxy720p tier (not quarter for
     // hardcoded 4K). Short side <= 720 returns null and skips.
@@ -533,7 +555,15 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    final source = demoProxySourcePath;
+    var source = demoProxySourcePath;
+    if (source == null || source.isEmpty) {
+      for (final entry in _media) {
+        if (entry.type == MediaBinType.video && entry.source.uri.isNotEmpty) {
+          source = entry.source.uri;
+          break;
+        }
+      }
+    }
     if (source == null || source.isEmpty || demoProxyOutputDir.isEmpty) {
       // UI-only path: mark plan ready without IO when no desktop source wired.
       if (proxyTranscoder is UnavailableProxyTranscoder) {

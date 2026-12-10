@@ -71,6 +71,30 @@ void main() {
     expect(s.exportMasterPath(), 'master://demo-4k');
   });
 
+  test('generateDemoHighResProxy uses probed media-bin size and skips short side <= 720', () async {
+    final s = DesktopWorkbenchSession();
+    addTearDown(s.dispose);
+    s.putMedia(
+      MediaBinEntry(
+        source: MediaCacheSource(
+          assetId: 'clip-small',
+          sourceHash: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+          uri: '/tmp/small-480.mp4',
+          durationUs: 1000000,
+        ),
+        name: 'small',
+        type: MediaBinType.video,
+      ),
+    );
+    s.demoProxyDimensionProbe = (path) async {
+      expect(path, '/tmp/small-480.mp4');
+      return (width: 854, height: 480);
+    };
+    await s.generateDemoHighResProxy();
+    expect(s.lastHighResProxyPlan, isNull);
+    expect(s.proxyPrerenderNote, contains('源短边不大于 720'));
+  });
+
   test('generateDemoHighResProxy skips proxy720p when source short side <= 720', () async {
     final s = DesktopWorkbenchSession();
     addTearDown(s.dispose);
