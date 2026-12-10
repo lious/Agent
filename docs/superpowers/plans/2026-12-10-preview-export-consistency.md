@@ -324,3 +324,4 @@ Task 7 接口名称（对应设计稿第 4、7 节「合成之后」/ S1；编�
 | 2026-12-10 | 多轨不同尺寸视频专测；设计 §8 行 227 | 缺两视频轨不同源尺寸且都≠画布叠轨专测 | 仅有上层图片 letterbox | 补 S1 专测（480×360 画布，下 320×180 / 上 80×80），生产未改。未推送；不得宣称一致 | 用户 t558u |
 | 2026-12-10 | `studio_sdk.dart` 多轨交付帧 floor；专测；设计 §8 行 228 | playhead→delivery 用 tiesToEven | 帧区间后半跳下一帧 | 改为 Rounding.floor（设计 3.5）；duration frameCount 仍 tiesToEven。专测先红后绿。未推送；不得宣称一致 | 用户 t558u |
 | 2026-12-10 | 监视器交付帧有理数 floor；专测；设计 §8 行 229 | us~/frameUs 截断 | 帧尾提前进下一帧 | playheadUs→Q→floor；记录导出 10s 下限与整数 ceil frameCount，未改。专测先红后绿。未推送；不得宣称一致 | 用户 t558u |
+| 2026-12-10 | S1 导出 frameCount 跟序列时长；专测；设计 §8 行 230 | 10s 会话垫导致交付帧越界 | `S1_DELIVERY_FRAME_OUT_OF_RANGE` | fixedProjectJson duration→tiesToEven frameCount；尺垫保留。专测先红后绿。未推送；不得宣称一致 | 用户 t558u |

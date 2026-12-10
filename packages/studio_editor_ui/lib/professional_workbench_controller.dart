@@ -1539,7 +1539,27 @@ final class ProfessionalWorkbenchController {
       final fpsNum = sequenceFrameRate.numerator;
       final fpsDen = sequenceFrameRate.denominator;
       final frameUs = 1000000 * fpsDen ~/ fpsNum;
-      final frameCount = durationUs <= 0 ? 1 : (durationUs + frameUs - 1) ~/ frameUs;
+      // Delivery-frame count must match the fixed sequence duration that
+      // S1NativeCpuFrameSource admits — not session.timelineDurationUs, which
+      // pads to ≥10s for the UI ruler. Padding would request out-of-range
+      // delivery indices (S1_DELIVERY_FRAME_OUT_OF_RANGE) after content ends.
+      // Prefer rational tiesToEven of fixedProjectJson sequence duration
+      // (same grid as TimelineVideoGraph / encodeS1). Fall back to integer
+      // ceil of session duration only when no fixed project is bound.
+      final int frameCount;
+      final fixed = snapshot.fixedProjectJson;
+      if (fixed != null) {
+        final seq = (fixed['sequences'] as List).first as Map;
+        final dur = doc.Q.fromJson(
+          Map<String, dynamic>.from(seq['duration'] as Map),
+        );
+        final fpsDoc = doc.FrameRate(fpsNum, fpsDen);
+        final n = fpsDoc.frameIndex(dur, doc.Rounding.tiesToEven).toInt();
+        frameCount = n < 1 ? 1 : n;
+      } else {
+        frameCount =
+            durationUs <= 0 ? 1 : (durationUs + frameUs - 1) ~/ frameUs;
+      }
       final outputPath = '$root/${started.id}-${started.outputName}';
       try {
         queue.updateProgress(started.id, 0.05);
