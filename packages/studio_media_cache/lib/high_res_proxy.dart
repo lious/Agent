@@ -213,7 +213,10 @@ final class HighResProxyPolicy {
     return sha256.convert(utf8.encode(payload)).toString();
   }
 
-  HighResProxyPlan plan({
+  /// Returns null when [preferredTier] is proxy720p and the source short side
+  /// is <= 720: the caller skips explicitly and no proxy file is generated
+  /// (no same-size copy, no upscale). Other tiers always return a plan.
+  HighResProxyPlan? plan({
     required String sourceHash,
     required int width,
     required int height,
@@ -228,6 +231,10 @@ final class HighResProxyPolicy {
       bitrateBps: bitrateBps,
     );
     final tier = preferredTier ?? recommendTier(mediaClass);
+    if (tier == HighResProxyTier.proxy720p &&
+        !shouldGenerateProxy720p(sourceWidth: width, sourceHeight: height)) {
+      return null;
+    }
     final size = outputSize(
       sourceWidth: width,
       sourceHeight: height,
@@ -380,4 +387,22 @@ final class UnavailableProxyTranscoder implements ProxyTranscoderPort {
   }) async {
     throw UnsupportedError('$reasonZh / $reasonEn');
   }
+}
+
+/// FFmpeg `-vf` chain for one proxy grade.
+///
+/// proxy720p (design 3.10): scale once proportionally so the whole picture
+/// fits inside the output (short side 720), then pad the <2 px left on the
+/// long edge with opaque black. Not `scale=outW:outH`, which would stretch.
+/// `setsar=1` keeps square pixels so the pad does not change display aspect.
+/// half, quarter, lightweight540p keep the existing scale filter unchanged.
+String proxyVideoFilter(HighResProxyPlan plan) {
+  final w = plan.outputWidth, h = plan.outputHeight;
+  if (plan.tier == HighResProxyTier.proxy720p) {
+    // Scale in 4:4:4 so an odd scaled long edge (e.g. 1279) is not rounded by
+    // 4:2:0 chroma; the encoder converts the padded even output afterwards.
+    return 'format=yuv444p,scale=$w:$h:force_original_aspect_ratio=decrease,'
+        'pad=$w:$h:(ow-iw)/2:(oh-ih)/2:black,setsar=1';
+  }
+  return 'scale=$w:$h:flags=fast_bilinear';
 }

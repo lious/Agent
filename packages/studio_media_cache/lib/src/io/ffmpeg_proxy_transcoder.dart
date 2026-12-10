@@ -21,6 +21,17 @@ final class FfmpegProxyTranscoder implements ProxyTranscoderPort {
     void Function(double progress)? onProgress,
     FutureOr<bool> Function()? shouldCancel,
   }) async {
+    if (plan.tier == HighResProxyTier.proxy720p &&
+        !HighResProxyPolicy.shouldGenerateProxy720p(
+          sourceWidth: plan.sourceWidth,
+          sourceHeight: plan.sourceHeight,
+        )) {
+      // Design 3.10: no proxy 720P when source short side <= 720. Refuse even
+      // if a caller hand-built a plan; never write a same-size or upscaled file.
+      throw StateError(
+        'proxy720p is not generated when source short side is <= 720',
+      );
+    }
     final source = File(sourcePath);
     if (!await source.exists()) {
       throw StateError('proxy source missing: $sourcePath');
@@ -46,8 +57,7 @@ final class FfmpegProxyTranscoder implements ProxyTranscoderPort {
     final stagePath =
         '${out.parent.path}/.stage.$base.${DateTime.now().microsecondsSinceEpoch}.mp4';
     final stage = File(stagePath);
-    final filter =
-        'scale=${plan.outputWidth}:${plan.outputHeight}:flags=fast_bilinear';
+    final filter = proxyVideoFilter(plan);
     final args = <String>[
       '-y',
       '-hide_banner',

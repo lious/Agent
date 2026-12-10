@@ -24,7 +24,7 @@ void main() {
         height: 2160,
         bitrateBps: 80000000,
         frameRate: 30,
-      );
+      )!;
       expect(plan.mediaClass, HighResMediaClass.uhd4k);
       expect(plan.tier, HighResProxyTier.quarter);
       expect(plan.outputWidth, 960);
@@ -38,7 +38,7 @@ void main() {
         height: 2160,
         bitrateBps: 80000000,
         frameRate: 30,
-      );
+      )!;
       expect(again.cacheKey, plan.cacheKey);
     });
 
@@ -47,7 +47,7 @@ void main() {
         sourceHash: _hash('8k'),
         width: 7680,
         height: 4320,
-      );
+      )!;
       expect(plan.mediaClass, HighResMediaClass.uhd8k);
       expect(plan.tier, HighResProxyTier.lightweight540p);
       expect(plan.outputHeight, 540);
@@ -311,7 +311,7 @@ void main() {
             sourceHash: _hash('x'),
             width: 3840,
             height: 2160,
-          ),
+          )!,
         ),
         throwsA(isA<UnsupportedError>()),
       );
@@ -362,7 +362,7 @@ void main() {
         sourceHash: _hash('real-4k'),
         width: 3840,
         height: 2160,
-      );
+      )!;
       expect(plan.outputWidth, 960);
       expect(plan.outputHeight, 540);
 

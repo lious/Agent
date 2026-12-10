@@ -517,6 +517,14 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       height: 2160,
     );
     lastHighResProxyPlan = plan;
+    if (plan == null) {
+      // Design 3.10: proxy720p is not generated when source short side <= 720.
+      highResProxyReady = false;
+      highResProxyPath = null;
+      proxyPrerenderNote = '源短边不大于 720，不生成代理 720P';
+      notifyListeners();
+      return;
+    }
     final source = demoProxySourcePath;
     if (source == null || source.isEmpty || demoProxyOutputDir.isEmpty) {
       // UI-only path: mark plan ready without IO when no desktop source wired.
