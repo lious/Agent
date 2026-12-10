@@ -13,6 +13,7 @@ import 'package:studio_document/program_frame_pixels.dart';
 import 'package:studio_document/product_shell_program_audio.dart';
 import 'package:studio_document/caption_s1_compose.dart';
 import 'package:studio_document/s1_program_compositor.dart';
+import 'package:studio_document/time.dart';
 
 import 'professional_nle_adapter.dart';
 import 'workbench_session.dart';
@@ -31,6 +32,27 @@ import 'workbench_session.dart';
 /// [DesktopWorkbenchSession.isPlaying] and uses `open` + `startSample`.
 /// Explicit pause (`isPlaying` false) stops, unless the pause came from a
 /// playhead drag that was playing: then native pause, then seek.
+
+/// Design 3.5: convert product-shell playhead microseconds to a delivery frame
+/// index with rational [Rounding.floor] — same rule as
+/// [TimelineVideoGraph.sampleFrame] / Foundation multi-track preview.
+///
+/// Playhead is stored as integer microseconds; convert to rational seconds
+/// `playheadUs / 1_000_000` and take `frameIndex(..., Rounding.floor)`.
+/// Do not use truncated `us ~/ frameUs`, which advances early near the end of
+/// a frame interval (e.g. fps 30, us=66666 → 2 instead of 1).
+int deliveryFrameIndexFromPlayheadUs({
+  required int playheadUs,
+  required int fpsNumerator,
+  required int fpsDenominator,
+}) {
+  if (playheadUs <= 0) return 0;
+  final fps = FrameRate(fpsNumerator, fpsDenominator);
+  final time = Q(BigInt.from(playheadUs), BigInt.from(1000000));
+  final idx = fps.frameIndex(time, Rounding.floor).toInt();
+  return idx < 0 ? 0 : idx;
+}
+
 class ProgramCompositorMonitor extends StatefulWidget {
   const ProgramCompositorMonitor({
     super.key,
@@ -189,10 +211,11 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
 
   int _deliveryFrameIndex() {
     final fps = widget.session.professional.sequenceFrameRate;
-    final frameUs = (1000000 * fps.denominator) ~/ fps.numerator;
-    final us = widget.session.playheadUs;
-    if (us <= 0) return 0;
-    return us ~/ frameUs;
+    return deliveryFrameIndexFromPlayheadUs(
+      playheadUs: widget.session.playheadUs,
+      fpsNumerator: fps.numerator,
+      fpsDenominator: fps.denominator,
+    );
   }
 
   ProductShellProgramAudioPlan _planForSession() {
