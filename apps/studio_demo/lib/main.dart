@@ -96,7 +96,9 @@ void main(List<String> args) {
               onCollabSyncCleared: peerSyncBridge.clearHooks,
               onCollabPushProposal: peerSyncBridge.deliverRemote,
               onPlaySendReady: peerSyncBridge.setPlaySend,
-              onPlaySendCleared: () => peerSyncBridge.setPlaySend(null),
+              onPlaySendCleared: () =>
+                  peerSyncBridge.setPlaySend(null, clearPairedDevice: true),
+              onPairedPeerDeviceId: peerSyncBridge.setPairedPeerDeviceId,
               playDeliverHandler: () => peerSyncBridge.playDeliverHandler,
               onPlayEnvelope: peerSyncBridge.deliverPlayEnvelope,
               resolvePlayScopes: (fp, deviceId) =>

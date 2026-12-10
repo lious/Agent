@@ -201,6 +201,22 @@ final class PlayPresentationController extends ChangeNotifier {
     }
   }
 
+  /// Explicitly map an already-paired peer offer deviceId onto this play
+  /// session. Pairing alone must never call this.
+  void registerPairedPeerAsPlayDevice({
+    required String deviceId,
+    required String personId,
+  }) {
+    if (session.devices.containsKey(deviceId)) return;
+    session.addDevice(
+      id: deviceId,
+      personId: personId,
+      kind: DeviceKind.privateClient,
+    );
+    status = '已将配对设备 $deviceId 登记为玩法设备';
+    notifyListeners();
+  }
+
   void markPersisted(bool value) {
     persisted = value;
     notifyListeners();
@@ -217,10 +233,16 @@ class PlayPresentationHostPage extends StatelessWidget {
     super.key,
     required this.controller,
     required this.onBack,
+    this.pairedPeerDeviceId,
+    this.onPairedPeerRegistered,
   });
 
   final PlayPresentationController controller;
   final VoidCallback onBack;
+  /// Offer deviceId from an already-paired peer. Null ⇒ register disabled.
+  final String? pairedPeerDeviceId;
+  /// Called after an explicit register so the shell can refresh scope maps.
+  final VoidCallback? onPairedPeerRegistered;
 
   @override
   Widget build(BuildContext context) {
@@ -281,6 +303,42 @@ class PlayPresentationHostPage extends StatelessWidget {
                         : null,
                     child: const Text('写入账本'),
                   ),
+                ),
+                Builder(
+                  builder: (context) {
+                    final deviceId = pairedPeerDeviceId;
+                    final persons = controller.session.persons;
+                    final canRegister = deviceId != null &&
+                        deviceId.isNotEmpty &&
+                        persons.isNotEmpty &&
+                        !controller.session.devices.containsKey(deviceId);
+                    final personId = persons.containsKey(
+                            controller.session.hostPersonId)
+                        ? controller.session.hostPersonId
+                        : (persons.isEmpty ? null : persons.keys.first);
+                    return ListTile(
+                      key: const Key('play-host-register-paired-device'),
+                      title: const Text('将已配对设备登记为玩法设备'),
+                      subtitle: Text(
+                        canRegister
+                            ? '登记后才按玩法设备推送机密范围；配对本身不会自动登记'
+                            : '未登记时机密玩法不推送；需要已配对 deviceId 与可选人物',
+                      ),
+                      trailing: OutlinedButton(
+                        key: const Key('play-host-register-paired-device-button'),
+                        onPressed: !canRegister || personId == null
+                            ? null
+                            : () {
+                                controller.registerPairedPeerAsPlayDevice(
+                                  deviceId: deviceId!,
+                                  personId: personId,
+                                );
+                                onPairedPeerRegistered?.call();
+                              },
+                        child: const Text('登记'),
+                      ),
+                    );
+                  },
                 ),
                 const Expanded(
                   child: Center(

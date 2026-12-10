@@ -31,6 +31,9 @@ final class CollabPeerSyncBridge extends ChangeNotifier {
   /// Paired `play.deliver` sender (joiner client or host local applicator).
   Future<Map<String, Object?>> Function(Map<String, Object?> body)? playSend;
 
+  /// Offer deviceId of the currently paired peer. Null when unpaired.
+  String? pairedPeerDeviceId;
+
   /// Incoming play.envelope from subscribe pump.
   void Function(Map<String, Object?> envelope)? onPlayEnvelope;
 
@@ -61,6 +64,7 @@ final class CollabPeerSyncBridge extends ChangeNotifier {
   void clearHooks() {
     hooks = const CollabPeerSyncHooks();
     playSend = null;
+    pairedPeerDeviceId = null;
     notifyListeners();
   }
 
@@ -101,9 +105,21 @@ final class CollabPeerSyncBridge extends ChangeNotifier {
   void Function(int seq)? onConfirmedSyncSeq;
 
   void setPlaySend(
-    Future<Map<String, Object?>> Function(Map<String, Object?> body)? send,
-  ) {
+    Future<Map<String, Object?>> Function(Map<String, Object?> body)? send, {
+    String? pairedPeerDeviceId,
+    bool clearPairedDevice = false,
+  }) {
     playSend = send;
+    if (clearPairedDevice || send == null) {
+      this.pairedPeerDeviceId = null;
+    } else if (pairedPeerDeviceId != null) {
+      this.pairedPeerDeviceId = pairedPeerDeviceId;
+    }
+    notifyListeners();
+  }
+
+  void setPairedPeerDeviceId(String? deviceId) {
+    pairedPeerDeviceId = deviceId;
     notifyListeners();
   }
 

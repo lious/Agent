@@ -562,6 +562,12 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
               ? PlayPresentationHostPage(
                   controller: playHost!,
                   onBack: openHub,
+                  pairedPeerDeviceId:
+                      widget.peerSyncBridge?.pairedPeerDeviceId,
+                  onPairedPeerRegistered: () {
+                    _syncOpenPlayDeliveryFromBridge();
+                    if (mounted) setState(() {});
+                  },
                 )
               : route == StudioDesktopRoute.workbench
               ? DesktopWorkbenchShell(

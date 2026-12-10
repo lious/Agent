@@ -53,6 +53,7 @@ class PeerPanel extends StatefulWidget {
     this.discovery,
     this.onPlaySendReady,
     this.onPlaySendCleared,
+    this.onPairedPeerDeviceId,
     this.playDeliverHandler,
     this.onPlayEnvelope,
     this.resolvePlayScopes,
@@ -81,6 +82,8 @@ class PeerPanel extends StatefulWidget {
     Future<Map<String, Object?>> Function(Map<String, Object?> body) send,
   )? onPlaySendReady;
   final VoidCallback? onPlaySendCleared;
+  /// Offer deviceId of the hosted/joined peer when pairing is live.
+  final void Function(String? deviceId)? onPairedPeerDeviceId;
   /// Optional host-side play.deliver applicator from the open play page.
   final Future<Map<String, dynamic>?> Function(
     String fingerprint,
@@ -277,6 +280,7 @@ class _PeerPanelState extends State<PeerPanel> {
       final peerFp = fingerprint;
       _hostedPeerFingerprint = peerFp;
       _hostedPeerDeviceId = peer['deviceId'] as String;
+      widget.onPairedPeerDeviceId?.call(_hostedPeerDeviceId);
       final port = await session.listen(
         _identity!.context(
           trustedCertificates: [peer['certificatePem'] as String],
@@ -1288,6 +1292,7 @@ class _PeerPanelState extends State<PeerPanel> {
                   _syncClient = null;
                   widget.onCollabSyncCleared?.call();
                   widget.onPlaySendCleared?.call();
+      widget.onPairedPeerDeviceId?.call(null);
                   await previous?.close();
                   if (mounted) {
                     setState(
