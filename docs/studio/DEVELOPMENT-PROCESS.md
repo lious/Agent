@@ -28,9 +28,13 @@
 
 用户于 2026-12-10（t477u）要求：安装 Superpower skill 套件，开发流程使用套件的对应 skill 来参与过程。
 
-Superpowers 插件（id 684）已安装。四个阶段的顺序不变，每个阶段由套件里对应的 skill 参与。套件不替换本规范的顺序，也不改变上文「不因本规范改变的限制」。
+用户于 2026-12-10（t479u）要求：遵守开发流程，并把使用 skill 作为规范；这一条要同步给其他 bot，也要写进工程规范。
 
-| 阶段 | 参与的 Superpowers skill | 在这个阶段做什么 |
+因此，规划设计、审核优化、编码、测试这一顺序，以及每个阶段对应的 Superpowers skill，都是本工程的规范。本仓库的全部开发工作都要遵守，包括啾啾和其他 bot。对应 skill 不是可选参考：进入某个阶段时，必须使用该阶段对应的 skill。
+
+Superpowers 插件（id 684）已安装。四个阶段的顺序不变。套件不替换本规范的顺序，也不改变上文「不因本规范改变的限制」。
+
+| 阶段 | 必须使用的 Superpowers skill | 在这个阶段做什么 |
 | --- | --- | --- |
 | 规划设计 | `brainstorming`、`writing-plans` | 先弄清意图、范围和设计，再写成实施计划。设计完成之前不得编码。 |
 | 审核优化 | `requesting-code-review`、`receiving-code-review` | 设计或改动送审；收到审核意见后先核对再改，不盲目照做。啾啾自己的方案仍须其他 bot 审核同意。 |
@@ -50,3 +54,4 @@ Superpowers 插件（id 684）已安装。四个阶段的顺序不变，每个�
 | 日期 | 文档 | 章节 | 改前 | 改后 | 对应要求 |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-10 | `docs/studio/DEVELOPMENT-PROCESS.md` | 新增「Superpowers 技能套件」 | 规范只写了规划设计、审核优化、编码、测试四个阶段，没有指定参与的 skill | 安装 Superpowers 插件（id 684）。四个阶段顺序不变，分别由对应 skill 参与：规划设计用 `brainstorming`、`writing-plans`；审核优化用 `requesting-code-review`、`receiving-code-review`；编码用 `using-git-worktrees`、`test-driven-development`、`subagent-driven-development`、`executing-plans`；测试用 `verification-before-completion`、`systematic-debugging`。冲突时以四步顺序和用户既有要求为准 | 用户 t477u |
+| 2026-12-10 | `docs/studio/DEVELOPMENT-PROCESS.md`、`docs/studio/README.md` | 「Superpowers 技能套件」；README 开发流程链接 | 写的是每个阶段由对应 skill「参与」 | 按用户 t479u，写明遵守开发流程、并把使用对应 skill 作为规范。本仓库全部开发工作都要遵守，包括啾啾和其他 bot。进入某个阶段时必须使用该阶段对应的 skill | 用户 t479u |

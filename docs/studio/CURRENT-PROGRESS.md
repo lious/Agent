@@ -9,6 +9,9 @@
 
 ## 现在停在哪里
 
+2026-12-10，用户 t479u 要求：遵守开发流程和使用 skill 作为规范，需要同步给其他 bot，也需要写进工程规范。已写入 `docs/studio/DEVELOPMENT-PROCESS.md`：四步顺序和每个阶段对应的 Superpowers skill 都是工程规范，本仓库全部开发工作都要遵守，包括啾啾和其他 bot。`docs/studio/README.md` 的开发流程链接也补了这句。
+
+
 
 2026-12-10，用户 t477u 要求安装 Superpower skill 套件，并让开发流程使用套件的对应 skill 参与过程。Superpowers 插件（id 684）已安装。对应关系写在 `docs/studio/DEVELOPMENT-PROCESS.md` 的「Superpowers 技能套件」：规划设计用 `brainstorming` 和 `writing-plans`，审核优化用 `requesting-code-review` 和 `receiving-code-review`，编码用 `using-git-worktrees`、`test-driven-development`、`subagent-driven-development` 和 `executing-plans`，测试用 `verification-before-completion` 和 `systematic-debugging`。四步顺序不变。这次只改规范文档，没有开始编码。
 
