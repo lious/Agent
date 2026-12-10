@@ -173,7 +173,6 @@ final class NativeProductShellProgramAudioEvaluator
           'streamIndex': raw['index'],
           'destStart': start,
           'sampleCount': end - start,
-        'decodeSampleCount': decodeCount,
           'decodeSampleCount': decodeCount,
           'startSample': sampleIndex(
             origin +
@@ -215,6 +214,7 @@ final class NativeProductShellProgramAudioEvaluator
         'streamIndex': raw['index'],
         'destStart': start,
         'sampleCount': end - start,
+        'decodeSampleCount': decodeCount,
         'startSample': sampleIndex(
           origin +
               Q.fromJson(

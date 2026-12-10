@@ -232,13 +232,117 @@ void main() {
       expect(eval.sampleCount, greaterThan(1000));
       final bytes = File(eval.path).readAsBytesSync();
       expect(bytes.length, eval.sampleCount * 8);
+      final prep = Float32List(eval.sampleCount * 2);
       final bd = ByteData.sublistView(bytes);
       var peak = 0.0;
-      for (var i = 0; i < bytes.length; i += 4) {
-        final v = bd.getFloat32(i, Endian.little).abs();
-        if (v > peak) peak = v;
+      for (var i = 0; i < eval.sampleCount * 2; i++) {
+        final v = bd.getFloat32(i * 4, Endian.little);
+        prep[i] = v;
+        if (v.abs() > peak) peak = v.abs();
       }
       expect(peak, greaterThan(0.001), reason: 'rate=2 prepare must not be silence');
+
+      // Independent check: decode source PCM via same prepareAudio/sm_decode
+      // path (rate=1 identity), then mapConstantRateStereoPcm(rate=2).
+      final video = (json['sequences'][0]['tracks'] as List)
+          .cast<Map>()
+          .firstWhere((t) => t['kind'] == 'video');
+      final item = Map<String, dynamic>.from(
+        (video['items'] as List).cast<Map>().first,
+      );
+      final assetId = item['source']['id'] as String;
+      final asset = (json['assets'] as List)
+          .cast<Map>()
+          .firstWhere((a) => a['id'] == assetId);
+      final srcFile = await w.resolveBlob(asset['originalBlobHash'] as String);
+      final fact = await media.probeAsync(srcFile);
+      final audios = (fact['streams'] as List)
+          .where((st) => st['type'] == 'audio')
+          .toList();
+      expect(audios, isNotEmpty);
+      final raw = audios.single as Map;
+      final origin =
+          Q(BigInt.parse(raw['startPTS'] as String), BigInt.one) *
+          Q.of(raw['timeBase']['n'] as int, raw['timeBase']['d'] as int);
+      final decodeCount = sampleIndex(
+        Q.fromJson(
+          Map<String, dynamic>.from(item['sourceRange']['duration'] as Map),
+        ),
+        48000,
+        Rounding.tiesToEven,
+      ).toInt();
+      final destCount = sampleIndex(
+        Q.fromJson(
+          Map<String, dynamic>.from(item['timelineRange']['duration'] as Map),
+        ),
+        48000,
+        Rounding.tiesToEven,
+      ).toInt();
+      final srcPrepDir = Directory('${root.path}/src-prep')..createSync();
+      final srcEval = await media.prepareAudioAsync({
+        'directory': srcPrepDir.path,
+        'sampleCount': decodeCount,
+        'segments': [
+          {
+            'path': srcFile.absolute.path,
+            'streamIndex': raw['index'],
+            'destStart': 0,
+            'sampleCount': decodeCount,
+            'startSample': sampleIndex(
+              origin +
+                  Q.fromJson(
+                    Map<String, dynamic>.from(
+                      item['sourceRange']['start'] as Map,
+                    ),
+                  ),
+              48000,
+              Rounding.tiesToEven,
+            ).toInt(),
+            'busId': (json['sequences'][0] as Map)['masterBusId'],
+            'rate': Q.of(1).toJson(),
+          },
+        ],
+        'buses': json['audioBuses'],
+        'masterId': (json['sequences'][0] as Map)['masterBusId'],
+        'limiterChoice': {'enabled': false},
+      });
+      final srcBytes = File(srcEval['path'] as String).readAsBytesSync();
+      expect(srcBytes.length, decodeCount * 8);
+      final srcPcm = Float32List(decodeCount * 2);
+      final srcBd = ByteData.sublistView(srcBytes);
+      for (var i = 0; i < srcPcm.length; i++) {
+        srcPcm[i] = srcBd.getFloat32(i * 4, Endian.little);
+      }
+      final mapped = mapConstantRateStereoPcm(
+        source: srcPcm,
+        destFrames: destCount,
+        rate: Q.of(2),
+      );
+      final compareN =
+          destCount < eval.sampleCount ? destCount : eval.sampleCount;
+      var maxAbs = 0.0;
+      var sumAbs = 0.0;
+      var mappedPeak = 0.0;
+      for (var i = 0; i < compareN * 2; i++) {
+        final d = (prep[i] - mapped[i]).abs();
+        if (d > maxAbs) maxAbs = d;
+        sumAbs += d;
+        if (mapped[i].abs() > mappedPeak) mappedPeak = mapped[i].abs();
+      }
+      final meanAbs = sumAbs / (compareN * 2);
+      // ignore: avoid_print
+      print(
+        'AUDIO_RATE2_FORMULA compareN=$compareN maxAbs=$maxAbs meanAbs=$meanAbs '
+        'prepPeak=$peak mappedPeak=$mappedPeak',
+      );
+      expect(mappedPeak, greaterThan(0.001));
+      // Same decoder + same formula: expect near-exact (bus/gain unity).
+      expect(
+        meanAbs,
+        lessThan(1e-5),
+        reason: 'prepare must equal mapConstantRateStereoPcm on same source PCM',
+      );
+      expect(maxAbs, lessThan(1e-4));
     },
   );
 

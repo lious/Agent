@@ -2623,7 +2623,10 @@ final class StudioWorkspace {
     // route through encodeS1 + S1NativeCpuFrameSource stack — including
     // non-empty captureFrames without needsRemap (encodeS1 hands captures
     // from uncompressed program frames; native remux cannot stack tracks).
-    // Rate≠1 stays refused below / in the frame source (design §4.2).
+    // Constant linear rate≠1: native renderAsync target_ticks ignores clip
+    // rate, so non-empty captureFrames without remap also take encodeS1
+    // (rate=1 keeps native actual-yuv420-before-encoder path).
+    var hasConstantLinearNonUnitRate = false;
     final TimelineVideoGraph? videoGraph =
         multiVideoTracks ? null : TimelineVideoGraph(snapshot);
     if (((d['effects'] as List).isNotEmpty || captureFrames.isNotEmpty) &&
@@ -2683,8 +2686,12 @@ final class StudioWorkspace {
         if (timeMap['kind'] != 'linear') {
           throw const StudioException('RETIME_RENDER_NOT_IMPLEMENTED');
         }
-        if (Q.fromJson(timeMap['rate']) <= Q.of(0)) {
+        final clipRate = Q.fromJson(timeMap['rate']);
+        if (clipRate <= Q.of(0)) {
           throw const StudioException('TIME_MAP_MISMATCH');
+        }
+        if (clipRate != Q.of(1)) {
+          hasConstantLinearNonUnitRate = true;
         }
         final a = assets[clip['source']['id']];
         // Image Asset clips: streamId=null, empty streams. Do not singleWhere
@@ -2893,12 +2900,15 @@ final class StudioWorkspace {
       // captureFrames + needsRemap → also encodeS1, pulling requested frames
       // from the uncompressed sequence (no second video encode). Multi-track
       // (any captureFrames) → encodeS1 stack; native remux cannot stack tracks.
-      // Single-track non-empty captureFrames without remap still uses native
-      // renderAsync (existing preEncoderSamples / YUV-before-encoder tests).
+      // Constant linear rate≠1 + non-empty captureFrames (no remap) → encodeS1
+      // because native target_ticks does not multiply clip rate. rate=1
+      // single-track non-empty capture without remap keeps native
+      // actual-yuv420-before-encoder (existing opacity tests).
       final simpleS1UncompressedEncode =
           captureFrames.isEmpty ||
           postCompose.needsRemap ||
-          multiVideoTracks;
+          multiVideoTracks ||
+          hasConstantLinearNonUnitRate;
       late final Map<String, dynamic> result;
       var videoReencodedAfterCompose = false;
       var exportFile = stage;
