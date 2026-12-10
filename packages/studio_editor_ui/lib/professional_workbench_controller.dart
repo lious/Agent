@@ -68,6 +68,14 @@ final class ProfessionalWorkbenchController {
   doc.ExportClonePresentationHints? get exportClonePresentationHints =>
       exportTimelineClone?.presentationHints;
 
+  /// Optional S1 program compositor for monitor/export outlets.
+  /// Product preview/export remain inconsistent until a native frame source
+  /// (studio_media CPU compose + TimelineVideoGraph) is injected here.
+  doc.S1ProgramCompositor? programCompositor;
+
+  /// Honest note: default FFmpeg trim/concat path is not compositor frames.
+  String? programCompositorExportNote;
+
   void bindExportTimelineClone(doc.ExportTimelineClone? clone) {
     exportTimelineClone = clone;
     if (clone == null) {
@@ -77,6 +85,51 @@ final class ProfessionalWorkbenchController {
     } else {
       status('导出克隆：已挂到渲染队列标明');
     }
+  }
+
+  /// Build export-clone timeline payload from the product session.
+  Map<String, dynamic> exportCloneTimelineFromSession() {
+    final clips = session.clips;
+    return {
+      'clips': [
+        for (final c in clips)
+          {
+            'id': c.id,
+            'startUs': c.startUs,
+            'durationUs': c.durationUs,
+            'paid': false,
+            'assetId': c.assetId,
+            'trackId': c.trackId,
+            'rate': c.rate,
+            'sourceInUs': c.sourceInUs,
+          },
+      ],
+      'captions': <Map<String, dynamic>>[],
+      'mediaVersionsByClipId': {
+        for (final c in clips)
+          if (c.assetId != null) c.id: c.assetId!,
+      },
+      'captionFonts': <String>[],
+      'clipGainsByClipId': {
+        for (final c in clips) c.id: {'staticDb': c.gainDb},
+      },
+      'includeEmbeddedAudioInProgramAudio': false,
+      'limiterChoice': {'enabled': false},
+    };
+  }
+
+  /// Create, task-fix, and bind the export clone for this export start.
+  void bindExportCloneForExportStart() {
+    final clone = doc.createExportTimelineClone(
+      projectTimeline: exportCloneTimelineFromSession(),
+    );
+    doc.fixExportCloneForTask(clone);
+    bindExportTimelineClone(clone);
+    final hasNative = programCompositor?.nativeFrameSource != null;
+    programCompositorExportNote = hasNative
+        ? '导出任务已绑定克隆；节目帧仍须走 OfflineRenderOutlet 编码合成器输出'
+        : '导出任务已绑定克隆；默认导出仍非合成器节目帧序列（缺 native CPU 合成源）';
+    status(programCompositorExportNote!);
   }
   LocalAsrTranscriber asrTranscriber = const UnavailableLocalAsrTranscriber();
   String? asrNote;
@@ -1258,6 +1311,8 @@ final class ProfessionalWorkbenchController {
   }
 
   String enqueue(exchange.ExportPreset preset) {
+    // Product export start: bind export timeline clone for queue marks.
+    bindExportCloneForExportStart();
     final fingerprint = fingerprintFor(preset);
     final id = queue.enqueue(
       timelineId: session.boundDraftId ?? 'workbench',

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/program_compositor_contract.dart';
 import 'package:studio_document/program_frame_pixels.dart';
@@ -24,9 +26,27 @@ NormalizedTimelineSnapshot _s1Snapshot({bool withCaption = false}) {
   );
 }
 
+ProgramFramePixels _nativeStub(ProgramCompositorInput input) {
+  final w = 160;
+  final h = 90;
+  return ProgramFramePixels(
+    frame: ProgramFrame(
+      deliveryFrameIndex: input.deliveryFrameIndex,
+      effectEvaluationId: 'stub-native-${input.deliveryFrameIndex}',
+    ),
+    width: w,
+    height: h,
+    rgba: Uint8List(w * h * 4),
+  );
+}
+
 void main() {
   test('S1ProgramCompositor refuses captions in S1', () {
-    final c = S1ProgramCompositor(canvasWidth: 8, canvasHeight: 4);
+    final c = S1ProgramCompositor(
+      canvasWidth: 8,
+      canvasHeight: 4,
+      nativeFrameSource: _nativeStub,
+    );
     expect(
       () => c.compose(
         ProgramCompositorInput(
@@ -47,7 +67,11 @@ void main() {
 
   test('S1 outlets share one compose evaluation; display scale is post-compose only',
       () {
-    final c = S1ProgramCompositor(canvasWidth: 160, canvasHeight: 90);
+    final c = S1ProgramCompositor(
+      canvasWidth: 160,
+      canvasHeight: 90,
+      nativeFrameSource: _nativeStub,
+    );
     final input = ProgramCompositorInput(
       snapshot: _s1Snapshot(),
       deliveryFrameIndex: 5,
@@ -56,8 +80,6 @@ void main() {
     final pixels = c.composePixels(input);
     final realtime = RealtimePlaybackOutlet(c);
     final offline = OfflineRenderOutlet(c);
-    // Fresh composes each call — same serial path identity is per-call.
-    // Contract: each outlet only forwards compose; display scale keeps id.
     final preview = realtime.present(input);
     final render = offline.encode(
       ProgramCompositorInput(

@@ -207,8 +207,8 @@ Task 7 接口名称（对应设计稿第 4、7 节「合成之后」/ S1；编�
 - 起点对照：`native/studio_media/src/studio_media.cpp`、`packages/studio_document/lib/timeline_graph.dart`
 - **不做：** 不合入旧阶段 1 `76da0a2e` / 两条消费者各自采样的共享裁切
 
-- [ ] **Step 1:** 监视器显示合成器的节目帧，默认导出编码同一合成器的节目帧序列。**文档层契约已有：** `ProgramFramePixels`、`S1ProgramCompositor`、两出口只转发 compose；产品壳中心预览仍未挂 `program-compositor-frame`（定向失败测试 `task7_monitor_uses_compositor_test.dart` 为红）。默认导出仍未编码合成器节目帧序列。
-- [ ] **Step 2:** 预览显示改为合成后的等比缩小。**文档层已有** `scaleProgramFrameProportionally`（合成后、不改 `effectEvaluationId`）；产品壳尚未用它显示。
+- [ ] **Step 1:** 监视器显示合成器的节目帧，默认导出编码同一合成器的节目帧序列。**已接线（仍未完成）：** 中心预览已挂 `program-compositor-frame`（`ProgramCompositorMonitor`）；`S1ProgramCompositor` 无 `nativeFrameSource` 时诚实拒绝、不以色块冒充；产品 `enqueue` 会 `createExportTimelineClone` + `fixExportCloneForTask` + `bindExportTimelineClone`。**缺口：** 产品壳仍未注入 native CPU（`studio_media.cpp` + `TimelineVideoGraph`）真实媒体合成源；默认导出仍走 trim/concat，**不是** `OfflineRenderOutlet` 编码合成器节目帧序列。产品预览与导出仍不一致。
+- [ ] **Step 2:** 预览显示改为合成后的等比缩小。**已接线（条件满足时）：** 注入 `nativeFrameSource` 后监视器用 `scaleProgramFrameProportionally` 显示。无原生源时只显示诚实状态文案。
 
 ### Task 8: S2 — 滤镜/调色与其他转场
 
@@ -266,3 +266,4 @@ Task 7 接口名称（对应设计稿第 4、7 节「合成之后」/ S1；编�
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-10 | `docs/superpowers/plans/2026-12-10-preview-export-consistency.md` | Task 6 Step 6–7；Files | Step 6–7 只写「产品壳界面接线仍待做」，未写接到哪一个已有界面 | 写明接到已有「渲染队列」对话框 `showProfessionalQueue`（`professional_workbench_panels.dart`）；产品壳尚无独立单独编辑导出克隆界面；不新造控件名；Files 补 controller / panels | 用户 t485u 缺口 3；设计稿第 6 节第 10 条 |
 | 2026-12-10 | `docs/superpowers/plans/2026-12-10-preview-export-consistency.md` | Task 7 Files；新建文件与接口名称 | Task 7 未写新建路径与接口名 | 补 `ProgramFramePixels` / `scaleProgramFrameProportionally` / `S1ProgramCompositor`；明确不合入旧阶段 1 两条消费者 | 用户 t485u Task 7；设计稿第 7 节 |
+| 2026-12-10 | 同计划 Task 7 Step 1–2；产品壳接线 | Step 1–2 未接线 | 挂 `program-compositor-frame`；enqueue 绑定导出克隆；S1 拒色块；仍缺 native 源与导出编码合成器帧 | 用户 t485u 继续编码；设计 6.4 |

@@ -70,6 +70,7 @@ class StudioDesktopShellApp extends StatefulWidget {
     this.proxyTranscoder,
     this.preRenderExecutor,
     this.packTransferDelegate,
+    this.programCompositor,
   });
 
   final StudioPlatformUxKind? kindOverride;
@@ -102,6 +103,9 @@ class StudioDesktopShellApp extends StatefulWidget {
   final ProxyTranscoderPort? proxyTranscoder;
   final PreRenderExecutorPort? preRenderExecutor;
   final ModelPackTransferDelegate? packTransferDelegate;
+
+  /// Optional S1 program compositor (native frame source required for pixels).
+  final doc.S1ProgramCompositor? programCompositor;
 
   @override
   State<StudioDesktopShellApp> createState() => StudioDesktopShellAppState();
@@ -170,6 +174,9 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
     _ownedSession = widget.session == null;
     drafts = widget.drafts ?? CreationDraftsController();
     session = widget.session ?? DesktopWorkbenchSession();
+    if (widget.programCompositor != null) {
+      session.professional.programCompositor = widget.programCompositor;
+    }
     if (widget.proxyTranscoder != null) {
       session.proxyTranscoder = widget.proxyTranscoder!;
     }
@@ -390,6 +397,7 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
                   waveformCache: widget.waveformCache,
                   prefabLoader: prefabLoader,
                   prefabRegistry: prefabRegistry,
+                  programCompositor: widget.programCompositor,
                 )
               : CreationHubScreen(
                   mediaToolbar: toolbar,
