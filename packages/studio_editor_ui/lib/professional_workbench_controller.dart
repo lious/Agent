@@ -217,7 +217,8 @@ final class ProfessionalWorkbenchController {
     final hasNative = programCompositor?.nativeFrameSource != null;
     programCompositorExportNote = hasNative
         ? '导出任务已绑定克隆；将经 OfflineRenderOutlet 编码合成器节目帧序列'
-        : '导出任务已绑定克隆；默认导出仍非合成器节目帧序列（缺 native CPU 合成源）';
+        : '导出任务已绑定克隆；缺 native CPU 合成源。非纯音频导出执行时诚实失败：'
+              '节目合成器未接 native CPU 合成（真实媒体）。不以 trim/concat 或缓存冒充节目帧。';
     status(programCompositorExportNote!);
   }
 
@@ -1775,76 +1776,14 @@ final class ProfessionalWorkbenchController {
       }
     }
 
-    final inputs = resolveRenderInputs(audioOnly: started.preset.isAudioOnly);
-    if (inputs.isEmpty) {
-      queue.fail(started.id, '没有可导出的真实媒体输入；请先导入并绑定素材，未伪造空白片');
-      status('没有可导出的真实媒体输入');
-      return;
-    }
-    final outputPath = '$root/${started.id}-${started.outputName}';
-    // Phase 37.05: copy pinned (or live session) Phase 36 bake graphs into
-    // RenderExecutionRequest so FfmpegRenderExecutor can hang -filter_complex.
-    // Prefer pinnedParameters so a queued job keeps the bake it was enqueued
-    // with even if the inspector later changes.
-    final videoFilterComplex =
-        (started.pinnedParameters['finisherBakeVideo'] ??
-                finisherBakeVideoFilterGraph)
-            .toString();
-    final audioFilterComplex =
-        (started.pinnedParameters['finisherBakeAudio'] ??
-                finisherBakeAudioFilterGraph)
-            .toString();
-    try {
-      final result = await renderExecutor.execute(
-        exchange.RenderExecutionRequest(
-          jobId: started.id,
-          preset: started.preset,
-          outputPath: outputPath,
-          inputs: inputs,
-          fingerprint: fingerprint,
-          range: renderRange,
-          videoFilterComplex: videoFilterComplex,
-          audioFilterComplex: audioFilterComplex,
-          onProgress: (value) {
-            try {
-              queue.updateProgress(started.id, value);
-            } catch (_) {}
-          },
-          isCancelled: () =>
-              _cancelRequested.contains(started.id) ||
-              queue.job(started.id)?.status ==
-                  exchange.RenderJobStatus.cancelled,
-        ),
-      );
-      if (_cancelRequested.contains(started.id) ||
-          queue.job(started.id)?.status == exchange.RenderJobStatus.cancelled) {
-        return;
-      }
-      cache.put(
-        fingerprint: fingerprint,
-        range: renderRange,
-        payloadRef: result.outputPath,
-      );
-      jobCache[started.id] = cache.query(
-        fingerprint: fingerprint,
-        range: renderRange,
-      );
-      jobResults[started.id] = result;
-      queue.complete(started.id);
-      status(
-        '真实编码完成：${result.outputPath}（${result.bytes} bytes，${result.encoderNote ?? ""}）',
-      );
-    } catch (e) {
-      if (e.toString().contains('RENDER_CANCELLED') ||
-          queue.job(started.id)?.status == exchange.RenderJobStatus.cancelled) {
-        status('已取消渲染 ${started.id}');
-        return;
-      }
-      try {
-        queue.fail(started.id, '$e');
-      } catch (_) {}
-      status('渲染失败：$e');
-    }
+    // No trim/concat tail: every product job returns earlier.
+    // - non-audio-only + unbound (compositor null or nativeFrameSource null):
+    //   honest refusal at the top of _executeStarted;
+    // - non-audio-only + bound: S1 OfflineRenderOutlet branch (returns);
+    // - audio-only: program-PCM branch (returns).
+    // SmartRenderCache.query is synchronous with no callbacks and the stale
+    // cache-hit block is skipped for every job that passes the top guard, so
+    // nothing can await and rebind the compositor between the guard and S1.
   }
 
   // --- Phase 6 creator-workflow UI state (Web-safe) ---

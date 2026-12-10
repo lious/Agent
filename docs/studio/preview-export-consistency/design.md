@@ -1091,6 +1091,8 @@ v2 之后的下一步改为下面的「后续阶段 S1」，不再沿用两条�
 
 | 234 | `professional_workbench_controller.dart`；`unbound_compositor_h264_fails_honestly_test.dart` | 非纯音频未绑合成器仍走 trim/concat 或 SmartRenderCache | `_executeStarted` 仅在 compositor+native 绑定时进 S1；未绑定且非 audioOnly 时先可能命中 ffmpeg 回退写入的 SmartRenderCache，否则 `resolveRenderInputs` + `FfmpegRenderExecutor` trim/concat，监视器已拒绝色块节目帧却可出成片 | **修改前**：未接 native CPU 合成的非纯音频任务可缓存命中或 trim/concat 出片，与监视器诚实状态不一致。**修改后**：非纯音频且 `programCompositor==null` 或 `nativeFrameSource==null` 时在缓存/回退之前诚实失败（文案对齐监视器：未接 native CPU 合成，不以 trim/concat 或缓存冒充节目帧）；不调用 fallback executor；不复用 SmartRenderCache。已绑定合成器仍走 S1；纯音频节目 PCM 路径（行 233）不动。不改 UI 10s 尺垫、不发明片尾播放头画面、不放宽字幕/fontRefs、不映射码率档 kbps。专测：未绑定/native=null 的 h264 失败且 executeCount=0；绑定仍 OfflineRenderOutlet；复跑 audio_only 专测。先红后绿。未推送；不得宣称一致 | 用户 t558u |
 
+| 235 | `professional_workbench_controller.dart`；`task7_export_compositor_gap_test.dart` | 入队说明仍写默认导出非合成器；trim/concat 尾段已不可达 | `bindExportCloneForExportStart` 在缺 native 时写「默认导出仍非合成器节目帧序列」；行 234 之后 `_executeStarted` 末尾的 `resolveRenderInputs` + `renderExecutor.execute` 没有任何任务能到达：非纯音频未绑定在顶部诚实失败，已绑定非纯音频从 S1 返回，纯音频从节目 PCM 返回 | **修改前**：入队说明暗示缺 native 时仍有一条非合成器默认导出；死代码 trim/concat 尾段仍在。**修改后**：缺 native 的入队说明改为与执行时诚实失败一致：「导出任务已绑定克隆；缺 native CPU 合成源。非纯音频导出执行时诚实失败：节目合成器未接 native CPU 合成（真实媒体）。不以 trim/concat 或缓存冒充节目帧。」保留「非纯音频」，因为纯音频未接合成器仍走节目 PCM。删除不可达 trim/concat 尾段。`resolveRenderInputs` 已无调用方，未删。更宽的一组失败（队列入队按钮在 1100 高测试面外、监视器交付帧测试用整数微秒截断落在帧 1 之前、Phase 37.05 仍期望已删除的 fallback `renderExecutor.execute` 收到 finisher bake）在已提交 `4b9f1475` 同样失败，不是本切片引入。finisher bake 仍在入队钉住，S1 与纯音频节目 PCM 都不读取。不改 UI 10s 尺垫、不发明片尾播放头画面、不放宽字幕/fontRefs。专测：入队说明精确匹配新句，且不含「仍非合成器节目帧序列」「默认导出」。未推送；不得宣称一致 | 用户 t558u |
+
 ## 9. 自审与送审状态
 
 ### 9.1 是否把设计写成产品已经一致？
