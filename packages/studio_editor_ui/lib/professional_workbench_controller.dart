@@ -1491,6 +1491,19 @@ final class ProfessionalWorkbenchController {
 
   Future<void> _executeStarted(exchange.RenderJob started) async {
     _cancelRequested.remove(started.id);
+    // Non-audio-only product export requires the same S1 compositor + native
+    // CPU source the monitor uses. Without it, fail honestly: do not reuse a
+    // SmartRenderCache hit filled by the ffmpeg fallback, and do not fall
+    // through to trim/concat. Audio-only keeps the program-PCM path below.
+    final s1Bound = programCompositor != null &&
+        programCompositor!.nativeFrameSource != null;
+    if (!started.preset.isAudioOnly && !s1Bound) {
+      const note =
+          '节目合成器未接 native CPU 合成（真实媒体）。不以 trim/concat 或缓存冒充节目帧。';
+      queue.fail(started.id, note);
+      status(note);
+      return;
+    }
     final fingerprint =
         started.pinnedParameters['fingerprint'] ??
         fingerprintFor(started.preset);

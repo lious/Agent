@@ -1089,6 +1089,8 @@ v2 之后的下一步改为下面的「后续阶段 S1」，不再沿用两条�
 
 ---
 
+| 234 | `professional_workbench_controller.dart`；`unbound_compositor_h264_fails_honestly_test.dart` | 非纯音频未绑合成器仍走 trim/concat 或 SmartRenderCache | `_executeStarted` 仅在 compositor+native 绑定时进 S1；未绑定且非 audioOnly 时先可能命中 ffmpeg 回退写入的 SmartRenderCache，否则 `resolveRenderInputs` + `FfmpegRenderExecutor` trim/concat，监视器已拒绝色块节目帧却可出成片 | **修改前**：未接 native CPU 合成的非纯音频任务可缓存命中或 trim/concat 出片，与监视器诚实状态不一致。**修改后**：非纯音频且 `programCompositor==null` 或 `nativeFrameSource==null` 时在缓存/回退之前诚实失败（文案对齐监视器：未接 native CPU 合成，不以 trim/concat 或缓存冒充节目帧）；不调用 fallback executor；不复用 SmartRenderCache。已绑定合成器仍走 S1；纯音频节目 PCM 路径（行 233）不动。不改 UI 10s 尺垫、不发明片尾播放头画面、不放宽字幕/fontRefs、不映射码率档 kbps。专测：未绑定/native=null 的 h264 失败且 executeCount=0；绑定仍 OfflineRenderOutlet；复跑 audio_only 专测。先红后绿。未推送；不得宣称一致 | 用户 t558u |
+
 ## 9. 自审与送审状态
 
 ### 9.1 是否把设计写成产品已经一致？
