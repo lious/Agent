@@ -44,6 +44,8 @@ export 'audio_bus.dart';
 export 'audio_mix_recipe.dart';
 export 'clip_gain.dart';
 export 'program_compositor_contract.dart';
+export 'program_frame_pixels.dart';
+export 's1_program_compositor.dart';
 export 'export_timeline_clone.dart';
 export 'validator.dart';
 export 'strict_json.dart';

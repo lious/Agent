@@ -70,6 +70,14 @@ Task 6 接口名称（对应设计稿第 6 节 / 正文 3.9；不发明界面按
 | `removeSpecifiedPaidClipsLeavingGaps` | 删除指定付费片段后留空、不前移；锚定字幕保留删除前克隆上的 `timelineRange` | Task 6 Step 5 |
 | `ExportClonePresentationHints` | 给界面用的标明数据（这是导出克隆；有进行中导出时这一次成片用任务开始固定版）。不是按钮名 | Task 6 Step 6–7 |
 
+Task 7 接口名称（对应设计稿第 4、7 节「合成之后」/ S1；编码开始前确定）：
+
+| 名称 | 行为含义 | 对应设计 |
+| --- | --- | --- |
+| `ProgramFramePixels` | 合成器已求值完毕的全画布节目帧像素（RGBA）+ 同一 `effectEvaluationId` | 设计稿第 7 节「合成之后」；监视器显示 / 导出编码同一批节目帧 |
+| `scaleProgramFrameProportionally` | 仅对**已合成**的节目帧做等比缩小，供监视器显示；不重新求值效果 | 设计稿第 7 节「监视器只能显示节目帧或它的等比缩小」；Task 7 Step 2 |
+| `S1ProgramCompositor` | S1 范围（单视频轨、rate=1、无字幕）的节目合成器实现入口；未支持组合诚实拒绝 | Task 7 Step 1；失败不算完成 |
+
 ### 现有文件（起点）
 
 | 现有文件 | 作用 | 相关阶段 |
@@ -190,10 +198,17 @@ Task 6 接口名称（对应设计稿第 6 节 / 正文 3.9；不发明界面按
 ### Task 7: S1 — 节目合成器接到两个出口（单视频轨、rate=1、无字幕）
 
 **Files:**
-- 起点：`native/studio_media/src/studio_media.cpp`、`packages/studio_editor_ui/lib/studio_workbench_monitor.dart`、`packages/studio_editor_ui/lib/professional_workbench_controller.dart`
+- Create: `packages/studio_document/lib/program_frame_pixels.dart`（`ProgramFramePixels`、`scaleProgramFrameProportionally`）
+- Create: `packages/studio_document/test/program_frame_pixels_test.dart`
+- Create: `packages/studio_document/lib/s1_program_compositor.dart`（S1 合成器入口；未支持诚实拒绝）
+- Create: `packages/studio_document/test/s1_program_compositor_test.dart`
+- Modify: `packages/studio_document/lib/studio_document.dart`（export）
+- Modify（接线）: `packages/studio_editor_ui/lib/studio_workbench_monitor.dart`、`packages/studio_editor_ui/lib/professional_workbench_controller.dart`
+- 起点对照：`native/studio_media/src/studio_media.cpp`、`packages/studio_document/lib/timeline_graph.dart`
+- **不做：** 不合入旧阶段 1 `76da0a2e` / 两条消费者各自采样的共享裁切
 
-- [ ] **Step 1:** 监视器显示合成器的节目帧，默认导出编码同一合成器的节目帧序列。
-- [ ] **Step 2:** 预览显示改为合成后的等比缩小。
+- [ ] **Step 1:** 监视器显示合成器的节目帧，默认导出编码同一合成器的节目帧序列。**文档层契约已有：** `ProgramFramePixels`、`S1ProgramCompositor`、两出口只转发 compose；产品壳中心预览仍未挂 `program-compositor-frame`（定向失败测试 `task7_monitor_uses_compositor_test.dart` 为红）。默认导出仍未编码合成器节目帧序列。
+- [ ] **Step 2:** 预览显示改为合成后的等比缩小。**文档层已有** `scaleProgramFrameProportionally`（合成后、不改 `effectEvaluationId`）；产品壳尚未用它显示。
 
 ### Task 8: S2 — 滤镜/调色与其他转场
 
@@ -250,3 +265,4 @@ Task 6 接口名称（对应设计稿第 6 节 / 正文 3.9；不发明界面按
 | 日期 | 文档 | 节 | 改前 | 改后 | 对应要求 |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-10 | `docs/superpowers/plans/2026-12-10-preview-export-consistency.md` | Task 6 Step 6–7；Files | Step 6–7 只写「产品壳界面接线仍待做」，未写接到哪一个已有界面 | 写明接到已有「渲染队列」对话框 `showProfessionalQueue`（`professional_workbench_panels.dart`）；产品壳尚无独立单独编辑导出克隆界面；不新造控件名；Files 补 controller / panels | 用户 t485u 缺口 3；设计稿第 6 节第 10 条 |
+| 2026-12-10 | `docs/superpowers/plans/2026-12-10-preview-export-consistency.md` | Task 7 Files；新建文件与接口名称 | Task 7 未写新建路径与接口名 | 补 `ProgramFramePixels` / `scaleProgramFrameProportionally` / `S1ProgramCompositor`；明确不合入旧阶段 1 两条消费者 | 用户 t485u Task 7；设计稿第 7 节 |
