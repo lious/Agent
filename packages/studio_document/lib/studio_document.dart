@@ -55,6 +55,7 @@ export 'program_frame_pixels.dart';
 export 's1_program_compositor.dart';
 export 's2_program_effects.dart';
 export 's5_program_scope.dart';
+export 's5_video_track_stack.dart';
 export 'delivery_frame_compare.dart';
 export 's1_offline_program_frame_export.dart';
 export 'export_timeline_clone.dart';

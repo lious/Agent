@@ -66,7 +66,32 @@ final class S1NativeCpuFrameSource {
       // silently lose cues. Refuse rather than drop.
       throw const StudioException('S4_CAPTION_SNAPSHOT_MISMATCH');
     }
-    // Admit the same S1 graph constraints the encoder uses.
+
+    final docJson = Map<String, dynamic>.from(doc.toJson());
+    final videoTracks = videoTracksSortedByOrder(docJson);
+    // Design §4.2: refuse rate≠1 until video+audio share the same mapping.
+    for (final track in videoTracks) {
+      for (final item in (track['items'] as List? ?? const [])) {
+        if (item is! Map) continue;
+        final timeMap = item['timeMap'];
+        if (timeMap is Map &&
+            Q.fromJson(Map<String, dynamic>.from(timeMap['rate'] as Map)) !=
+                Q.of(1)) {
+          throw const StudioException('RETIME_RENDER_NOT_IMPLEMENTED');
+        }
+      }
+    }
+
+    if (videoTracks.length > 1) {
+      return _composeStackedVideoTracks(
+        doc: doc,
+        docJson: docJson,
+        videoTracks: videoTracks,
+        input: input,
+      );
+    }
+
+    // Single-track (or empty): TimelineVideoGraph admit path.
     final graph = TimelineVideoGraph(doc);
     final seq = doc.toJson()['sequences'][0] as Map;
     final fps = FrameRate(seq['frameRate']['n'], seq['frameRate']['d']);
@@ -111,6 +136,83 @@ final class S1NativeCpuFrameSource {
       width: width,
       height: height,
       rgba: rgba,
+    );
+  }
+
+  /// Design §4.7 multi-video-track: order ascending, source-over + clip opacity.
+  /// Each track is sampled via a single-track TimelineVideoGraph (gaps skipped
+  /// so upper-track black gaps do not erase lower tracks).
+  Future<ProgramFramePixels> _composeStackedVideoTracks({
+    required ProjectDocument doc,
+    required Map<String, dynamic> docJson,
+    required List<Map<String, dynamic>> videoTracks,
+    required ProgramCompositorInput input,
+  }) async {
+    final seq = docJson['sequences'][0] as Map;
+    final canvas = seq['canvas'] as Map;
+    final width = canvas['width'] as int;
+    final height = canvas['height'] as int;
+    final fps = FrameRate(seq['frameRate']['n'], seq['frameRate']['d']);
+    final duration = Q.fromJson(Map<String, dynamic>.from(seq['duration'] as Map));
+    final frameCount = fps.frameIndex(duration, Rounding.tiesToEven);
+    if (input.deliveryFrameIndex < 0 ||
+        BigInt.from(input.deliveryFrameIndex) >= frameCount) {
+      throw const StudioException('S1_DELIVERY_FRAME_OUT_OF_RANGE');
+    }
+    final time = fps.frameTime(BigInt.from(input.deliveryFrameIndex));
+    final acc = opaqueBlackProgramRgba(width, height);
+
+    for (final track in videoTracks) {
+      final singleJson = projectJsonWithSingleVideoTrack(
+        projectJson: docJson,
+        videoTrack: track,
+      );
+      final singleDoc = ProjectDocument.fromJson(singleJson);
+      final graph = TimelineVideoGraph(singleDoc);
+      final point = graph.sampleFrame(time);
+      if (point.isGap) continue;
+      final preview = await previewDocumentAt(singleDoc, time);
+      var tw = preview.width;
+      var th = preview.height;
+      var rgba = Uint8List.fromList(preview.rgba);
+      if (point.assetId != null) {
+        final assets = singleDoc.toJson()['assets'] as List;
+        final asset =
+            assets.cast<Map>().where((a) => a['id'] == point.assetId);
+        if (asset.isNotEmpty && asset.first['kind'] == 'image') {
+          if (tw != width || th != height) {
+            final fitted = fitProgramRgbaIntoOutput(
+              sourceWidth: tw,
+              sourceHeight: th,
+              sourceRgba: rgba,
+              outputWidth: width,
+              outputHeight: height,
+            );
+            tw = fitted.width;
+            th = fitted.height;
+            rgba = fitted.rgba;
+          }
+        }
+      }
+      if (tw != width || th != height || rgba.length != acc.length) {
+        throw const StudioException('S5_TRACK_STACK_SIZE_MISMATCH');
+      }
+      sourceOverVideoTrackRgba(
+        destination: acc,
+        source: rgba,
+        opacityQ16: point.opacityQ16,
+      );
+    }
+
+    return ProgramFramePixels(
+      frame: ProgramFrame(
+        deliveryFrameIndex: input.deliveryFrameIndex,
+        effectEvaluationId:
+            's1-native-cpu-stack-${doc.hash}-f${input.deliveryFrameIndex}',
+      ),
+      width: width,
+      height: height,
+      rgba: acc,
     );
   }
 }

@@ -3,7 +3,8 @@ import 'package:studio_contracts/studio_contracts.dart';
 import 'studio_document.dart';
 
 /// Admitted single-video-track graph with scalar/keyframed opacity over black.
-/// Not the complete multi-track/all-parameters/GPU RenderGraph.
+/// Multi-video-track stacking for the program compositor lives in
+/// [S1NativeCpuFrameSource] (design §4.7); this graph API stays single-track.
 /// Selection and source mapping use exact project rationals and half-open ranges.
 final class TimelineVideoPoint {
   const TimelineVideoPoint(
