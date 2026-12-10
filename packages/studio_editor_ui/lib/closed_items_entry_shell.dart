@@ -1,0 +1,546 @@
+/// Honest entry shell for closed items (slice A).
+/// Wires agreed arrival paths with unavailable reasons. Does not implement
+/// nested writeback, P2 curves, keyframe field rows, retime/transition
+/// conflict handling, or auto-close algebra.
+/// Web-safe: no dart:io.
+library;
+
+import 'package:material_ui/material_ui.dart';
+import 'package:studio_document/studio_document.dart' as doc;
+import 'package:studio_editor_ui/studio_platform_ux.dart';
+import 'package:studio_editor_ui/workbench_visual_language.dart';
+
+/// Six platforms listed separately per design.md §3.
+enum ClosedItemsPlatform {
+  macOS,
+  windows,
+  linux,
+  web,
+  iOS,
+  android,
+}
+
+extension ClosedItemsPlatformX on ClosedItemsPlatform {
+  bool get usesHover =>
+      this == ClosedItemsPlatform.macOS ||
+      this == ClosedItemsPlatform.windows ||
+      this == ClosedItemsPlatform.linux ||
+      this == ClosedItemsPlatform.web;
+
+  bool get isTouchCompact =>
+      this == ClosedItemsPlatform.iOS || this == ClosedItemsPlatform.android;
+
+  double get minTouchTarget =>
+      isTouchCompact ? minTouchLogicalPx : 40;
+
+  /// Map from existing shell UX kinds. Windows shares desktop chrome with
+  /// Linux in the current shell; iOS/Android share mobileCompact.
+  static ClosedItemsPlatform fromUx(StudioPlatformUxKind kind) {
+    return switch (kind) {
+      StudioPlatformUxKind.macOSDesktop => ClosedItemsPlatform.macOS,
+      StudioPlatformUxKind.linuxDesktop => ClosedItemsPlatform.linux,
+      StudioPlatformUxKind.webDesktop => ClosedItemsPlatform.web,
+      StudioPlatformUxKind.mobileCompact => ClosedItemsPlatform.iOS,
+    };
+  }
+}
+
+/// In-page nested timeline surface opened via openNested. Read-only.
+final class NestedTimelineViewState {
+  const NestedTimelineViewState({
+    required this.clipId,
+    required this.sequenceId,
+    required this.version,
+    required this.parentLabel,
+    required this.childLabel,
+    required this.fromRetainedSource,
+  });
+
+  final String clipId;
+  final String sequenceId;
+  final String version;
+  final String parentLabel;
+  final String childLabel;
+  final bool fromRetainedSource;
+
+  bool get marksPersistableEdit => false;
+}
+
+/// Controller for honest entry shell presentation only.
+final class ClosedItemsEntryController extends ChangeNotifier {
+  NestedTimelineViewState? _nested;
+  bool _speedCurveExpanded = false;
+  bool _cutTransitionOpen = false;
+  String? _selectedCutId;
+
+  NestedTimelineViewState? get nested => _nested;
+  bool get speedCurveExpanded => _speedCurveExpanded;
+  bool get cutTransitionOpen => _cutTransitionOpen;
+  String? get selectedCutId => _selectedCutId;
+  bool get nestedMarksPersistableEdit => false;
+
+  /// Open pinned version via existing openNested. Does not claim persistable edit.
+  void enterNestedReadonly({
+    required doc.ProjectDocument project,
+    required String nestClipId,
+    Map<String, List<int>> snapshotBytes = const {},
+    String parentLabel = '父时间线',
+    String childLabel = '子时间线',
+  }) {
+    final opened = doc.openNested(
+      project,
+      nestClipId,
+      snapshotBytes: snapshotBytes,
+    );
+    _nested = NestedTimelineViewState(
+      clipId: opened.clipId,
+      sequenceId: opened.sequenceId,
+      version: opened.version,
+      parentLabel: parentLabel,
+      childLabel: childLabel,
+      fromRetainedSource: opened.fromRetainedSource,
+    );
+    notifyListeners();
+  }
+
+  void returnToParent() {
+    _nested = null;
+    notifyListeners();
+  }
+
+  void setSpeedCurveExpanded(bool value) {
+    _speedCurveExpanded = value;
+    notifyListeners();
+  }
+
+  void openCutTransition(String cutId) {
+    _selectedCutId = cutId;
+    _cutTransitionOpen = true;
+    notifyListeners();
+  }
+
+  void closeCutTransition() {
+    _cutTransitionOpen = false;
+    _selectedCutId = null;
+    notifyListeners();
+  }
+}
+
+class _HonestyLine extends StatelessWidget {
+  const _HonestyLine({required this.code, required this.label, this.keyName});
+
+  final String code;
+  final String label;
+  final String? keyName;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      key: keyName == null ? null : Key(keyName!),
+      dense: true,
+      leading: const Icon(Icons.block, size: 18),
+      title: Text(label),
+      subtitle: Text(code, key: keyName == null ? null : Key('$keyName-code')),
+      enabled: false,
+    );
+  }
+}
+
+/// Inspector block: 复合片段 → 进入子时间线.
+class CompoundClipEntryPanel extends StatelessWidget {
+  const CompoundClipEntryPanel({
+    super.key,
+    required this.platform,
+    required this.onEnterNested,
+    this.enabled = true,
+  });
+
+  final ClosedItemsPlatform platform;
+  final VoidCallback onEnterNested;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final min = platform.minTouchTarget;
+    return Card(
+      key: const Key('closed-compound-entry'),
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text('复合片段', key: Key('closed-compound-title')),
+            const SizedBox(height: 8),
+            ConstrainedBox(
+              constraints: BoxConstraints(minHeight: min, minWidth: min),
+              child: FilledButton.tonal(
+                key: const Key('closed-enter-nested'),
+                onPressed: enabled ? onEnterNested : null,
+                child: const Text('进入子时间线'),
+              ),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              '只读打开钉住版本，不是可持久化编辑面',
+              key: Key('closed-nested-readonly-note'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// In-timeline breadcrumb surface for a read-only nested open.
+class NestedTimelineBreadcrumbSurface extends StatelessWidget {
+  const NestedTimelineBreadcrumbSurface({
+    super.key,
+    required this.state,
+    required this.platform,
+    required this.onReturn,
+    this.child,
+  });
+
+  final NestedTimelineViewState state;
+  final ClosedItemsPlatform platform;
+  final VoidCallback onReturn;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) {
+    final min = platform.minTouchTarget;
+    return Material(
+      key: const Key('closed-nested-surface'),
+      color: Theme.of(context).colorScheme.surface,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+              child: Row(
+                children: [
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minWidth: min,
+                      minHeight: min,
+                    ),
+                    child: TextButton(
+                      key: const Key('closed-nested-breadcrumb-parent'),
+                      onPressed: onReturn,
+                      child: Text(state.parentLabel),
+                    ),
+                  ),
+                  const Text(' › '),
+                  Text(
+                    state.childLabel,
+                    key: const Key('closed-nested-breadcrumb-child'),
+                  ),
+                  const Spacer(),
+                  Chip(
+                    key: const Key('closed-nested-readonly-chip'),
+                    label: const Text('只读 · 不可持久化编辑'),
+                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Text(
+              'openNested ${state.sequenceId}@${state.version}'
+              '${state.fromRetainedSource ? ' · retained' : ''}',
+              key: const Key('closed-nested-pin-label'),
+            ),
+          ),
+          const Divider(height: 1),
+          Expanded(
+            child: child ??
+                const Center(
+                  child: Text(
+                    '子时间线只读内容',
+                    key: Key('closed-nested-readonly-body'),
+                  ),
+                ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 变速曲线 in 动效: honest unavailable for reverse / freeze / smooth.
+class SpeedCurveHonestyPanel extends StatelessWidget {
+  const SpeedCurveHonestyPanel({
+    super.key,
+    required this.platform,
+    required this.expanded,
+    required this.onExpandedChanged,
+  });
+
+  final ClosedItemsPlatform platform;
+  final bool expanded;
+  final ValueChanged<bool> onExpandedChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final speed = const doc.SpeedMappingDisplay().present();
+    final min = platform.minTouchTarget;
+    return Card(
+      key: const Key('closed-speed-curve-entry'),
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                const Expanded(child: Text('变速控件')),
+                ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: min, minWidth: min),
+                  child: TextButton(
+                    key: const Key('closed-speed-curve-expand'),
+                    onPressed: () => onExpandedChanged(!expanded),
+                    child: Text(expanded ? '收起变速曲线' : '变速曲线'),
+                  ),
+                ),
+              ],
+            ),
+            if (expanded) ...[
+              const SizedBox(height: 8),
+              Text(
+                '常速窗口 ${speed.uiRateMin} .. ${speed.uiRateMax}',
+                key: const Key('closed-speed-rate-window'),
+              ),
+              _HonestyLine(
+                keyName: 'closed-speed-reverse',
+                label: '反向',
+                code: doc.retimeDirectionUnsupported,
+              ),
+              _HonestyLine(
+                keyName: 'closed-speed-freeze',
+                label: '冻结',
+                code: doc.speedP2NotPositiveRate,
+              ),
+              _HonestyLine(
+                keyName: 'closed-speed-smooth',
+                label: '平滑',
+                code: doc.speedP2NotPositiveRate,
+              ),
+              const Text(
+                '不实现曲线；不把反向/冻结/平滑显示成普通正速',
+                key: Key('closed-speed-no-curve-note'),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Cut point → in-page transition area. No conflict handling, no preselect.
+class CutPointTransitionPanel extends StatelessWidget {
+  const CutPointTransitionPanel({
+    super.key,
+    required this.platform,
+    required this.cutId,
+    required this.onClose,
+  });
+
+  final ClosedItemsPlatform platform;
+  final String cutId;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final min = platform.minTouchTarget;
+    return Card(
+      key: const Key('closed-cut-transition-panel'),
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '页内转场区 · 切点 $cutId',
+                    key: const Key('closed-cut-transition-title'),
+                  ),
+                ),
+                ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: min, minWidth: min),
+                  child: IconButton(
+                    key: const Key('closed-cut-transition-close'),
+                    onPressed: onClose,
+                    icon: const Icon(Icons.close),
+                  ),
+                ),
+              ],
+            ),
+            const Text(
+              '本切片不增加冲突处理，不预选「移除该转场」或「边界冻结」',
+              key: Key('closed-cut-no-conflict-note'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Move mode selection with auto-close shown as unavailable.
+class MoveModeHonestyPanel extends StatelessWidget {
+  const MoveModeHonestyPanel({
+    super.key,
+    required this.platform,
+    required this.selectedMode,
+    required this.onModeSelected,
+  });
+
+  final ClosedItemsPlatform platform;
+  final String selectedMode;
+  final ValueChanged<String> onModeSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final min = platform.minTouchTarget;
+    final drag = const doc.SelectionDragDisplay().present();
+    final auto = drag.technique('autoClose');
+    return Card(
+      key: const Key('closed-move-mode-entry'),
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text('时间线移动模式', key: Key('closed-move-mode-title')),
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final mode in const ['reject', 'overwrite', 'insert'])
+                  ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: min),
+                    child: TextButton(
+                      key: Key('closed-move-mode-$mode'),
+                      onPressed: () => onModeSelected(mode),
+                      child: Text(
+                        selectedMode == mode ? '[$mode]' : mode,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            ListTile(
+              key: const Key('closed-move-mode-auto-close'),
+              dense: true,
+              enabled: false,
+              leading: const Icon(Icons.block, size: 18),
+              title: const Text('auto-close'),
+              subtitle: Text(
+                auto.reasonCode ?? doc.autoCloseNotInvented,
+                key: const Key('closed-move-mode-auto-close-code'),
+              ),
+            ),
+            const Text(
+              '普通移动仍是 reject / overwrite / insert；不把 auto-close 塞进普通移动',
+              key: Key('closed-move-mode-note'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Keyframes honesty: keep channel-colored points; do not invent field rows.
+class KeyframesHonestyNote extends StatelessWidget {
+  const KeyframesHonestyNote({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const ListTile(
+      key: Key('closed-keyframes-honesty'),
+      dense: true,
+      title: Text('关键帧'),
+      subtitle: Text(
+        '保留 workbench-keyframes-expand；按 opacity / transform2d / gain 上色。'
+        '不按已登记字段分行，不定空行',
+      ),
+    );
+  }
+}
+
+/// Assembled honest entry shell for tests and inspector embedding.
+class ClosedItemsEntryShell extends StatelessWidget {
+  const ClosedItemsEntryShell({
+    super.key,
+    required this.controller,
+    required this.platform,
+    this.moveMode = 'reject',
+    this.onMoveModeSelected,
+    this.onEnterNested,
+  });
+
+  final ClosedItemsEntryController controller;
+  final ClosedItemsPlatform platform;
+  final String moveMode;
+  final ValueChanged<String>? onMoveModeSelected;
+  final VoidCallback? onEnterNested;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (context, _) {
+        final nested = controller.nested;
+        if (nested != null) {
+          return NestedTimelineBreadcrumbSurface(
+            state: nested,
+            platform: platform,
+            onReturn: controller.returnToParent,
+          );
+        }
+        return ListView(
+          key: const Key('closed-items-entry-shell'),
+          padding: const EdgeInsets.all(8),
+          children: [
+            CompoundClipEntryPanel(
+              platform: platform,
+              onEnterNested: onEnterNested ?? () {},
+            ),
+            const SizedBox(height: 8),
+            SpeedCurveHonestyPanel(
+              platform: platform,
+              expanded: controller.speedCurveExpanded,
+              onExpandedChanged: controller.setSpeedCurveExpanded,
+            ),
+            const SizedBox(height: 8),
+            const KeyframesHonestyNote(),
+            const SizedBox(height: 8),
+            MoveModeHonestyPanel(
+              platform: platform,
+              selectedMode: moveMode,
+              onModeSelected: onMoveModeSelected ?? (_) {},
+            ),
+            if (controller.cutTransitionOpen &&
+                controller.selectedCutId != null) ...[
+              const SizedBox(height: 8),
+              CutPointTransitionPanel(
+                platform: platform,
+                cutId: controller.selectedCutId!,
+                onClose: controller.closeCutTransition,
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}

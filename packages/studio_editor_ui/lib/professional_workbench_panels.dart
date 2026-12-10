@@ -10,6 +10,8 @@ import 'professional_workbench_controller.dart';
 import 'professional_nle_adapter.dart';
 import 'motion_fx_inspector_panel.dart';
 import 'phase6_workbench_panels.dart';
+import 'closed_items_entry_shell.dart';
+import 'studio_platform_ux.dart';
 
 class ProfessionalEditingToolbar extends StatelessWidget {
   const ProfessionalEditingToolbar({super.key, required this.controller});
@@ -257,6 +259,21 @@ class ProfessionalInspector extends StatelessWidget {
         onChanged: (v) => c.set(key, v),
       );
   List<Widget> _motion(ProfessionalWorkbenchController c) => [
+    CompoundClipEntryPanel(
+      platform: ClosedItemsPlatformX.fromUx(StudioPlatformUxKind.linuxDesktop),
+      onEnterNested: () => c.set('closedEnterNested', true),
+    ),
+    SpeedCurveHonestyPanel(
+      platform: ClosedItemsPlatformX.fromUx(StudioPlatformUxKind.linuxDesktop),
+      expanded: c.flag('closedSpeedCurve'),
+      onExpandedChanged: (v) => c.set('closedSpeedCurve', v),
+    ),
+    const KeyframesHonestyNote(),
+    MoveModeHonestyPanel(
+      platform: ClosedItemsPlatformX.fromUx(StudioPlatformUxKind.linuxDesktop),
+      selectedMode: c.text('closedMoveMode', 'reject'),
+      onModeSelected: (m) => c.set('closedMoveMode', m),
+    ),
     _choice(
       c,
       'ramp',

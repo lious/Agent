@@ -608,3 +608,492 @@ ProjectDocument _upgradeNest(
   requireLocalEditingWritable(after);
   return after;
 }
+
+/// One compound clip on the entry path from the root toward the edited child.
+/// [pinnedVersion] is the source version recorded when the user entered.
+final class NestPathStep {
+  const NestPathStep({required this.nestClipId, required this.pinnedVersion});
+
+  final String nestClipId;
+  final String pinnedVersion;
+
+  Map<String, Object?> toJson() => {
+    'nestClipId': nestClipId,
+    'pinnedVersion': pinnedVersion,
+  };
+}
+
+/// Per-layer length policy for a nest clip on the entry path.
+/// When the pointed-to sequence duration did not change, [lengthPolicy] is
+/// null and that layer must not rewrite timeline length.
+final class NestLayerPolicy {
+  const NestLayerPolicy({required this.nestClipId, this.lengthPolicy});
+
+  final String nestClipId;
+  final String? lengthPolicy;
+
+  Map<String, Object?> toJson() => {
+    'nestClipId': nestClipId,
+    'lengthPolicy': lengthPolicy,
+  };
+}
+
+/// Persist an in-child edit into the project along the entry path (contract
+/// §9). This is one command. It does not convert [openNested] into an edit
+/// surface. Existing [UpgradeNest] still refuses a non-root host.
+final class CommitNestedWriteback extends EditOperation {
+  CommitNestedWriteback({
+    required List<NestPathStep> entryPath,
+    required Map<String, dynamic> editedChildSequence,
+    required List<NestLayerPolicy> layerPolicies,
+    Iterable<String> rippleTrackIds = const [],
+  }) : entryPath = List.unmodifiable(entryPath),
+       editedChildSequence = Map<String, dynamic>.unmodifiable(
+         jsonDecode(jsonEncode(editedChildSequence)) as Map<String, dynamic>,
+       ),
+       layerPolicies = List.unmodifiable(layerPolicies),
+       rippleTrackIds = _optionalRippleTrackList(rippleTrackIds) ?? const [] {
+    if (this.entryPath.isEmpty) {
+      throw const StudioException('EMPTY_SELECTION', 'entryPath');
+    }
+    if (this.entryPath.length > NestResolver.maxDepth) {
+      throw const StudioException(nestDepth, 'entryPath');
+    }
+    final seen = <String>{};
+    for (final step in this.entryPath) {
+      requireId(step.nestClipId);
+      if (!_u64.hasMatch(step.pinnedVersion)) {
+        throw const StudioException('TIME_ENCODING', 'pinnedVersion');
+      }
+      if (!seen.add(step.nestClipId)) {
+        throw const StudioException('DUPLICATE_SELECTION', 'entryPath');
+      }
+    }
+    final policyIds = <String>{};
+    for (final layer in this.layerPolicies) {
+      requireId(layer.nestClipId);
+      if (!policyIds.add(layer.nestClipId)) {
+        throw const StudioException('DUPLICATE_SELECTION', 'layerPolicies');
+      }
+      if (layer.lengthPolicy != null &&
+          layer.lengthPolicy != 'fit' &&
+          layer.lengthPolicy != 'trim' &&
+          layer.lengthPolicy != 'ripple') {
+        throw const StudioException(upgradePolicyUnsupported);
+      }
+    }
+    for (final layer in this.layerPolicies) {
+      if (!seen.contains(layer.nestClipId)) {
+        throw StudioException('CLIP_NOT_FOUND', layer.nestClipId);
+      }
+    }
+    if (this.rippleTrackIds.isNotEmpty) {
+      final anyRipple = this.layerPolicies.any((l) => l.lengthPolicy == 'ripple');
+      if (!anyRipple) {
+        throw const StudioException(upgradeRippleTracks);
+      }
+    }
+    final childId = this.editedChildSequence['id'];
+    if (childId is! String) {
+      throw const StudioException('REF_NOT_FOUND', 'editedChildSequence.id');
+    }
+    requireId(childId);
+  }
+
+  final List<NestPathStep> entryPath;
+  final Map<String, dynamic> editedChildSequence;
+  final List<NestLayerPolicy> layerPolicies;
+  final List<String> rippleTrackIds;
+
+  @override
+  Map<String, Object?> toJson() => {
+    'kind': 'commitNestedWriteback',
+    'entryPath': [for (final s in entryPath) s.toJson()],
+    'editedChildSequence': editedChildSequence,
+    'layerPolicies': [for (final l in layerPolicies) l.toJson()],
+    'rippleTrackIds': rippleTrackIds,
+  };
+}
+
+String? _policyFor(CommitNestedWriteback op, String nestClipId) {
+  for (final layer in op.layerPolicies) {
+    if (layer.nestClipId == nestClipId) return layer.lengthPolicy;
+  }
+  return null;
+}
+
+({Map sequence, Map track, Map clip}) _locateNestClip(
+  Map<String, dynamic> d,
+  String clipId,
+) {
+  for (final sequence in d['sequences'] as List) {
+    for (final track in sequence['tracks'] as List) {
+      for (final item in track['items'] as List) {
+        if (item['id'] != clipId) continue;
+        if (item['source'] == null || item['source']['kind'] != 'sequence') {
+          throw StudioException('CLIP_NOT_FOUND', clipId);
+        }
+        if (track['locked'] == true) {
+          throw const StudioException('FIELD_LOCKED');
+        }
+        return (
+          sequence: sequence as Map,
+          track: track as Map,
+          clip: item as Map,
+        );
+      }
+    }
+  }
+  throw StudioException('CLIP_NOT_FOUND', clipId);
+}
+
+Map _sequenceOf(Map<String, dynamic> d, String id) {
+  final found = [
+    for (final s in d['sequences'] as List)
+      if (s['id'] == id) s as Map,
+  ];
+  if (found.length != 1) throw StudioException('REF_NOT_FOUND', id);
+  return found.single;
+}
+
+void _retainSequenceDefinition({
+  required Map<String, dynamic> d,
+  required Map sequence,
+  required List<int> snapshotBytes,
+  required String snapshotHash,
+}) {
+  final id = sequence['id'] as String;
+  final version = sequence['version'] as String;
+  final already = (d['retainedSources'] as List).any(
+    (r) =>
+        r['kind'] == 'sequence' && r['id'] == id && r['version'] == version,
+  );
+  if (already) return;
+
+  final blobs = d['blobs'] as List;
+  if (!blobs.any((b) => b['hash'] == snapshotHash)) {
+    blobs.add({
+      'hash': snapshotHash,
+      'bytes': snapshotBytes.length.toString(),
+      'mime': 'application/json',
+      'role': 'snapshot',
+      'packagePath': 'snapshots/${snapshotHash.substring(7)}',
+    });
+  }
+  (d['retainedSources'] as List).add({
+    'kind': 'sequence',
+    'id': id,
+    'version': version,
+    'definitionBlobHash': snapshotHash,
+    'dependencyBlobHashes': [
+      for (final b in blobs)
+        if (b['role'] == 'original') b['hash'] as String,
+    ],
+  });
+}
+
+void _applyNestLengthPolicy({
+  required Map nest,
+  required Q childDuration,
+  required Q oldTimeline,
+  required String? policy,
+  required VersionAllocator version,
+}) {
+  final durationChanged = childDuration != oldTimeline;
+  if (!durationChanged) {
+    if (policy != null) {
+      throw const StudioException(upgradePolicyUnsupported, 'unchanged');
+    }
+    return;
+  }
+  if (policy == null ||
+      (policy != 'fit' && policy != 'trim' && policy != 'ripple')) {
+    throw const StudioException(upgradePolicyUnsupported);
+  }
+  if (policy == 'fit') {
+    if (oldTimeline <= Q.of(0)) {
+      throw const StudioException('INVALID_RANGE');
+    }
+    nest['sourceRange'] = {
+      'start': Q.of(0).toJson(),
+      'duration': childDuration.toJson(),
+    };
+    nest['timeMap'] = {
+      'kind': 'linear',
+      'rate': (childDuration / oldTimeline).toJson(),
+    };
+  } else if (policy == 'trim') {
+    final used = childDuration < oldTimeline ? childDuration : oldTimeline;
+    nest['sourceRange'] = {
+      'start': Q.of(0).toJson(),
+      'duration': used.toJson(),
+    };
+    nest['timeMap'] = {'kind': 'linear', 'rate': Q.of(1).toJson()};
+    nest['timelineRange']['duration'] = used.toJson();
+  } else {
+    nest['sourceRange'] = {
+      'start': Q.of(0).toJson(),
+      'duration': childDuration.toJson(),
+    };
+    nest['timeMap'] = {'kind': 'linear', 'rate': Q.of(1).toJson()};
+    nest['timelineRange']['duration'] = childDuration.toJson();
+  }
+}
+
+void _rebuildTrackGaps(
+  Map host,
+  Map track,
+  IdAllocator newId,
+) {
+  Q startOf(Map c) => Q.fromJson(c['timelineRange']['start']);
+  Q durationOf(Map c) => Q.fromJson(c['timelineRange']['duration']);
+  Q endOf(Map c) => startOf(c) + durationOf(c);
+  final items = [for (final item in track['items'] as List) item as Map]
+    ..sort((a, b) => startOf(a).compareTo(startOf(b)));
+  final media = [
+    for (final item in items)
+      if (item['source'] != null) item,
+  ];
+  final normalized = <Map<String, dynamic>>[];
+  var cursor = Q.of(0);
+  void addGap(Q until) {
+    if (until <= cursor) return;
+    normalized.add({
+      'id': newId(),
+      'trackId': track['id'],
+      'timelineRange': {
+        'start': cursor.toJson(),
+        'duration': (until - cursor).toJson(),
+      },
+    });
+    cursor = until;
+  }
+
+  for (final item in media) {
+    addGap(startOf(item));
+    normalized.add(Map<String, dynamic>.from(item));
+    cursor = endOf(item);
+  }
+  final hostEnd = Q.fromJson(host['duration']);
+  if (cursor < hostEnd) addGap(hostEnd);
+  track['items'] = normalized;
+}
+
+void _recomputeHostDuration(Map host) {
+  Q endOf(Map c) =>
+      Q.fromJson(c['timelineRange']['start']) +
+      Q.fromJson(c['timelineRange']['duration']);
+  var covered = Q.of(0);
+  for (final track in host['tracks'] as List) {
+    for (final item in track['items'] as List) {
+      final e = endOf(item as Map);
+      if (e > covered) covered = e;
+    }
+  }
+  host['duration'] = covered.toJson();
+}
+
+ProjectDocument _commitNestedWriteback(
+  ProjectDocument before,
+  CommitNestedWriteback operation,
+  VersionAllocator version,
+  IdAllocator newId,
+) {
+  final d = before.toJson();
+  final rootId = d['rootSequenceId'] as String;
+
+  // 1. Resolve the full entry path and verify pins.
+  final located = <String, ({Map sequence, Map track, Map clip})>{};
+  for (final step in operation.entryPath) {
+    located[step.nestClipId] = _locateNestClip(d, step.nestClipId);
+    final pin = located[step.nestClipId]!.clip['source'];
+    if (pin['version'] != step.pinnedVersion) {
+      throw StudioException('SOURCE_VERSION_MISSING', step.pinnedVersion);
+    }
+  }
+
+  // Path must be contiguous: each nest (except the outermost) lives inside
+  // the sequence pinned by the previous nest.
+  for (var i = 0; i < operation.entryPath.length - 1; i++) {
+    final outer = located[operation.entryPath[i].nestClipId]!;
+    final inner = located[operation.entryPath[i + 1].nestClipId]!;
+    final outerChildId = outer.clip['source']['id'] as String;
+    if (inner.sequence['id'] != outerChildId) {
+      throw const StudioException('COMPOUND_CROSS_SEQUENCE', 'entryPath');
+    }
+  }
+
+  final leafStep = operation.entryPath.last;
+  final leaf = located[leafStep.nestClipId]!;
+  final childId = leaf.clip['source']['id'] as String;
+  if (operation.editedChildSequence['id'] != childId) {
+    throw StudioException('REF_NOT_FOUND', childId);
+  }
+
+  final liveChild = _sequenceOf(d, childId);
+  final liveChildVersion = liveChild['version'] as String;
+
+  // Sequences that will be rewritten: child + every host on the path.
+  final rewriteIds = <String>{childId};
+  for (final step in operation.entryPath) {
+    rewriteIds.add(located[step.nestClipId]!.sequence['id'] as String);
+  }
+
+  // 2. Retain every layer's current definition BEFORE rewriting sequences.
+  final preBytes = utf8.encode(before.canonicalJson);
+  final preHash = rawBytesHash(preBytes);
+  for (final id in rewriteIds) {
+    _retainSequenceDefinition(
+      d: d,
+      sequence: _sequenceOf(d, id),
+      snapshotBytes: preBytes,
+      snapshotHash: preHash,
+    );
+  }
+
+  // If live child is not the entry pin, the pin must already be retained so
+  // the edit draft remains recoverable; the live version was just retained.
+  if (liveChildVersion != leafStep.pinnedVersion) {
+    final pinRetained = (d['retainedSources'] as List).any(
+      (r) =>
+          r['kind'] == 'sequence' &&
+          r['id'] == childId &&
+          r['version'] == leafStep.pinnedVersion,
+    );
+    if (!pinRetained) {
+      throw StudioException('SOURCE_VERSION_MISSING', leafStep.pinnedVersion);
+    }
+  }
+
+  Q startOf(Map c) => Q.fromJson(c['timelineRange']['start']);
+  Q durationOf(Map c) => Q.fromJson(c['timelineRange']['duration']);
+  Q endOf(Map c) => startOf(c) + durationOf(c);
+
+  // 3. New child version = history max(version)+1 via allocator.
+  final newChildVersion = version(childId);
+  final newChild = jsonDecode(jsonEncode(operation.editedChildSequence))
+      as Map<String, dynamic>;
+  newChild['id'] = childId;
+  newChild['version'] = newChildVersion;
+  final newChildDuration = Q.fromJson(newChild['duration']);
+  if (newChildDuration <= Q.of(0)) {
+    throw const StudioException('INVALID_RANGE', 'child');
+  }
+
+  // Replace live child in sequences.
+  final sequences = d['sequences'] as List;
+  for (var i = 0; i < sequences.length; i++) {
+    if (sequences[i]['id'] == childId) {
+      sequences[i] = newChild;
+      break;
+    }
+  }
+
+  // Walk leaf → root: retarget path nest, bump host version.
+  // entryPath is rootward → leaf, so iterate reversed.
+  var pointedDuration = newChildDuration;
+  var pointedVersion = newChildVersion;
+  var pointedSequenceId = childId;
+
+  for (var i = operation.entryPath.length - 1; i >= 0; i--) {
+    final step = operation.entryPath[i];
+    // Re-locate after prior mutations (host maps stay live in `d`).
+    final loc = _locateNestClip(d, step.nestClipId);
+    final nest = loc.clip;
+    final host = loc.sequence;
+    final track = loc.track;
+
+    if (nest['source']['id'] != pointedSequenceId) {
+      throw const StudioException('COMPOUND_CROSS_SEQUENCE', 'retarget');
+    }
+    if (nest['source']['version'] != step.pinnedVersion &&
+        i == operation.entryPath.length - 1) {
+      // Leaf must still pin the recorded entry version before retarget.
+      throw StudioException('SOURCE_VERSION_MISSING', step.pinnedVersion);
+    }
+
+    final oldTimeline = durationOf(nest);
+    final oldEnd = endOf(nest);
+    final policy = _policyFor(operation, step.nestClipId);
+
+    if ((d['transitions'] as List).isNotEmpty || hasLumaWipeEffects(d)) {
+      throw const StudioException('TRANSITION_RANGE_EDIT_REQUIRES_REMOVAL');
+    }
+
+    _applyNestLengthPolicy(
+      nest: nest,
+      childDuration: pointedDuration,
+      oldTimeline: oldTimeline,
+      policy: policy,
+      version: version,
+    );
+    nest['source']['version'] = pointedVersion;
+    nest['version'] = version(nest['id'] as String);
+
+    if (policy == 'ripple' && pointedDuration != oldTimeline) {
+      final delta = durationOf(nest) - oldTimeline;
+      if (delta != Q.of(0)) {
+        final targets = {track['id'] as String};
+        final ripple = _resolveRippleTrackIds(
+          tracks: host['tracks'] as List,
+          targets: targets,
+          explicit: operation.rippleTrackIds,
+        );
+        _requireRippleWritable(
+          d: d,
+          ripple: ripple,
+          targets: targets,
+          at: oldEnd,
+          protected: {step.nestClipId},
+        );
+        _shiftRippleFrom(d, ripple, oldEnd, delta, {step.nestClipId}, version);
+        for (final t in host['tracks'] as List) {
+          if (ripple.contains(t['id']) || targets.contains(t['id'])) {
+            _rebuildTrackGaps(host, t as Map, newId);
+          }
+        }
+      }
+    } else if (policy == 'trim' && pointedDuration != oldTimeline) {
+      _rebuildTrackGaps(host, track, newId);
+    }
+
+    _recomputeHostDuration(host);
+
+    // 5–6. Host gets a new version. Outer path nest (if any) will retarget.
+    final newHostVersion = version(host['id'] as String);
+    host['version'] = newHostVersion;
+
+    pointedDuration = Q.fromJson(host['duration']);
+    pointedVersion = newHostVersion;
+    pointedSequenceId = host['id'] as String;
+
+    if (host['id'] == rootId) {
+      // Root has no outer nest to retarget.
+      if (i != 0) {
+        throw const StudioException('COMPOUND_CROSS_SEQUENCE', 'rootEarly');
+      }
+      break;
+    }
+  }
+
+  // Validate nest DAG.
+  final edges = <String, List<NestEdge>>{};
+  for (final sequence in d['sequences'] as List) {
+    final id = sequence['id'] as String;
+    edges[id] = [
+      for (final track in sequence['tracks'] as List)
+        for (final item in track['items'] as List)
+          if (item['source'] != null && item['source']['kind'] == 'sequence')
+            NestEdge(
+              clipId: item['id'] as String,
+              childSequenceId: item['source']['id'] as String,
+              version: item['source']['version'] as String,
+            ),
+    ];
+  }
+  NestResolver(edges).validate(root: rootId);
+
+  final after = ProjectDocument.fromJson(d);
+  requireLocalEditingWritable(after);
+  return after;
+}
