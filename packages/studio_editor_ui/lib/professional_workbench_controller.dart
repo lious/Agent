@@ -1572,7 +1572,7 @@ final class ProfessionalWorkbenchController {
           doc.patchProductShellAssetExternalLocators(
             project,
             uriByAssetId: {
-              for (final e in session.mediaSources.entries) e.key: e.value.uri,
+              ...session.originalMediaBinUriByAssetId,
             },
           );
           try {

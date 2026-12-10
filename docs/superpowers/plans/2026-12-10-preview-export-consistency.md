@@ -311,3 +311,4 @@ Task 7 接口名称（对应设计稿第 4、7 节「合成之后」/ S1；编�
 | 2026-12-10 | `studio_sdk.dart`；`s1_native_cpu_frame_source.dart`；产品壳；设计 §8 行 214 | 工作台无 blob 素材的画面采样 | 画面在 TimelineVideoGraph 可写准入失败，声音可打开外部文件 | 采样副本导入本地文件为 original blob 并标 ready；不持久化、不写 externalLocator。预览与 S1 专测通过。未推送；不得宣称一致 | 用户 t556u |
 | 2026-12-10 | `professional_workbench_controller.dart`；stale cache 专测；设计 §8 行 215 | 智能渲染缓存跳过合成器 | 缓存命中在合成器分支前直接完成 | 合成器已绑定且非纯音频时不采用非合成器缓存命中。专测先红后绿。未推送；不得宣称一致 | 用户 t556u |
 | 2026-12-10 | proxy demo 接线；设计 §8 行 216 | 演示 proxy720p 源片与尺寸 | 路径和输出目录未接，尺寸默认 4K | 媒体库视频原文件 + 渲染输出目录；宿主探测宽高。专测探测 854×480 跳过。未推送；不得宣称一致 | 用户 t556u |
+| 2026-12-10 | `workbench_session.dart`；节目声音两处 locator Map；节目声音原文件专测；设计 §8 行 217 | 节目声音 locator 跟随代理 | 监视器与 S1 导出节目声音用 `session.mediaSources` 补 locator，代理模式下是代理文件 | 新增 `originalMediaBinUriByAssetId`，两处改用媒体库原文件 URI。专测先红后绿（监视器、S1 导出）。未推送；不得宣称一致 | 用户 t556u / t557u / t558u |

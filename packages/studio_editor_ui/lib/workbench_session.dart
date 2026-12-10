@@ -350,6 +350,13 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     return result;
   }
 
+  /// Media-bin original file URIs keyed by media-bin id. Unlike
+  /// [mediaSources] this ignores proxyMode / proxyOverride, so program audio
+  /// reads the same original file that product picture sampling uses.
+  Map<String, String> get originalMediaBinUriByAssetId => {
+    for (final entry in _media) entry.id: entry.source.uri,
+  };
+
   void putMedia(MediaBinEntry entry) {
     _pushUndo();
     _media = [..._media.where((e) => e.id != entry.id), entry];

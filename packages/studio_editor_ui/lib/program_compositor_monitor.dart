@@ -280,7 +280,7 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
     patchProductShellAssetExternalLocators(
       project,
       uriByAssetId: {
-        for (final e in widget.session.mediaSources.entries) e.key: e.value.uri,
+        ...widget.session.originalMediaBinUriByAssetId,
       },
     );
     final evaluation = await evaluator.prepareProgramAudio(
