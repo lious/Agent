@@ -5,8 +5,10 @@
 /// Web-safe: no dart:io.
 library;
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_document/studio_document.dart' as doc;
+import 'package:studio_editor_ui/desktop_interaction.dart' as ix;
 import 'package:studio_editor_ui/studio_platform_ux.dart';
 import 'package:studio_editor_ui/workbench_visual_language.dart';
 
@@ -33,28 +35,77 @@ extension ClosedItemsPlatformX on ClosedItemsPlatform {
   double get minTouchTarget =>
       isTouchCompact ? minTouchLogicalPx : 40;
 
-  /// Map from existing shell UX kinds. Windows shares desktop chrome with
-  /// Linux in the current shell; iOS/Android share mobileCompact.
-  static ClosedItemsPlatform fromUx(StudioPlatformUxKind kind) {
-    return switch (kind) {
-      StudioPlatformUxKind.macOSDesktop => ClosedItemsPlatform.macOS,
-      StudioPlatformUxKind.linuxDesktop => ClosedItemsPlatform.linux,
-      StudioPlatformUxKind.webDesktop => ClosedItemsPlatform.web,
-      StudioPlatformUxKind.mobileCompact => ClosedItemsPlatform.iOS,
-    };
+  /// Resolve one of the six platforms. [StudioPlatformUxKind] collapses
+  /// Windows into [StudioPlatformUxKind.linuxDesktop] and iOS/Android into
+  /// [StudioPlatformUxKind.mobileCompact]; pass [targetPlatform] /
+  /// [interaction] so those ends stay listed separately. One end is never
+  /// reported as six-platform pass.
+  static ClosedItemsPlatform resolve({
+    required StudioPlatformUxKind kind,
+    TargetPlatform? targetPlatform,
+    ix.DesktopInteractionPlatform? interaction,
+    bool? isWeb,
+  }) {
+    final target = targetPlatform ?? defaultTargetPlatform;
+    final web = isWeb ?? kIsWeb;
+    switch (kind) {
+      case StudioPlatformUxKind.macOSDesktop:
+        return ClosedItemsPlatform.macOS;
+      case StudioPlatformUxKind.webDesktop:
+        return ClosedItemsPlatform.web;
+      case StudioPlatformUxKind.linuxDesktop:
+        if (interaction == ix.DesktopInteractionPlatform.windows ||
+            interaction == ix.DesktopInteractionPlatform.webWindows ||
+            target == TargetPlatform.windows) {
+          return ClosedItemsPlatform.windows;
+        }
+        return ClosedItemsPlatform.linux;
+      case StudioPlatformUxKind.mobileCompact:
+        if (target == TargetPlatform.android) {
+          return ClosedItemsPlatform.android;
+        }
+        if (target == TargetPlatform.iOS) {
+          return ClosedItemsPlatform.iOS;
+        }
+        // Width-compact on a desktop/web host keeps that host's platform.
+        if (web) return ClosedItemsPlatform.web;
+        if (target == TargetPlatform.windows) {
+          return ClosedItemsPlatform.windows;
+        }
+        if (target == TargetPlatform.macOS) {
+          return ClosedItemsPlatform.macOS;
+        }
+        return ClosedItemsPlatform.linux;
+    }
   }
+
+  /// Convenience over [resolve] using [defaultTargetPlatform].
+  /// Does not invent a Windows UX kind; Windows is distinguished via
+  /// [TargetPlatform.windows] / interaction when kind is linuxDesktop.
+  static ClosedItemsPlatform fromUx(StudioPlatformUxKind kind) =>
+      resolve(kind: kind);
+
+  static ClosedItemsPlatform fromProfile(StudioPlatformUxProfile profile) =>
+      resolve(
+        kind: profile.kind,
+        interaction: profile.interactionPlatform,
+      );
 }
 
 /// In-page nested timeline surface opened via openNested. Read-only.
 final class NestedTimelineViewState {
-  const NestedTimelineViewState({
+  NestedTimelineViewState({
     required this.clipId,
     required this.sequenceId,
     required this.version,
     required this.parentLabel,
     required this.childLabel,
     required this.fromRetainedSource,
-  });
+    required Map<String, dynamic> sequence,
+  }) : sequence = Map<String, dynamic>.unmodifiable(
+         // Detached copy from openNested; never treated as writable.
+         Map<String, dynamic>.from(sequence),
+       );
 
   final String clipId;
   final String sequenceId;
@@ -63,7 +114,30 @@ final class NestedTimelineViewState {
   final String childLabel;
   final bool fromRetainedSource;
 
+  /// Pinned sequence map returned by [doc.openNested].
+  final Map<String, dynamic> sequence;
+
   bool get marksPersistableEdit => false;
+}
+
+/// First nest clip id in [project], preferring [preferClipId] when it is a nest.
+String? firstNestClipId(
+  doc.ProjectDocument project, {
+  String? preferClipId,
+}) {
+  String? fallback;
+  for (final sequence in project.toJson()['sequences'] as List) {
+    for (final track in sequence['tracks'] as List) {
+      for (final item in track['items'] as List) {
+        final source = item['source'];
+        if (source is! Map || source['kind'] != 'sequence') continue;
+        final id = item['id'] as String;
+        if (preferClipId != null && id == preferClipId) return id;
+        fallback ??= id;
+      }
+    }
+  }
+  return fallback;
 }
 
 /// Controller for honest entry shell presentation only.
@@ -99,6 +173,7 @@ final class ClosedItemsEntryController extends ChangeNotifier {
       parentLabel: parentLabel,
       childLabel: childLabel,
       fromRetainedSource: opened.fromRetainedSource,
+      sequence: opened.sequence,
     );
     notifyListeners();
   }
@@ -259,15 +334,61 @@ class NestedTimelineBreadcrumbSurface extends StatelessWidget {
           const Divider(height: 1),
           Expanded(
             child: child ??
-                const Center(
-                  child: Text(
-                    '子时间线只读内容',
-                    key: Key('closed-nested-readonly-body'),
-                  ),
-                ),
+                NestedReadonlySequenceSummary(sequence: state.sequence),
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Read-only summary of the sequence map returned by openNested.
+class NestedReadonlySequenceSummary extends StatelessWidget {
+  const NestedReadonlySequenceSummary({super.key, required this.sequence});
+
+  final Map<String, dynamic> sequence;
+
+  @override
+  Widget build(BuildContext context) {
+    final tracks = (sequence['tracks'] as List?) ?? const [];
+    final name = sequence['name'] as String? ?? sequence['id'] as String? ?? '';
+    final duration = sequence['duration'];
+    final durationLabel = duration is Map
+        ? '${duration['n']}/${duration['d']}'
+        : '$duration';
+    return ListView(
+      key: const Key('closed-nested-readonly-body'),
+      padding: const EdgeInsets.all(8),
+      children: [
+        Text(
+          '只读摘要 · $name · duration $durationLabel',
+          key: const Key('closed-nested-summary-head'),
+        ),
+        const SizedBox(height: 8),
+        for (final track in tracks)
+          if (track is Map) ...[
+            Text(
+              '轨 ${track['name'] ?? track['id']} · ${track['kind']}',
+              key: Key('closed-nested-track-${track['id']}'),
+            ),
+            for (final item in (track['items'] as List?) ?? const [])
+              if (item is Map && item['source'] != null)
+                Padding(
+                  padding: const EdgeInsets.only(left: 12, top: 2),
+                  child: Text(
+                    '${item['name'] ?? item['id']}'
+                    ' · ${item['source']['kind']}'
+                    ' ${item['source']['id']}@${item['source']['version']}',
+                    key: Key('closed-nested-item-${item['id']}'),
+                  ),
+                ),
+            const SizedBox(height: 6),
+          ],
+        const Text(
+          '不是可持久化编辑面；写回不在本切片',
+          key: Key('closed-nested-summary-note'),
+        ),
+      ],
     );
   }
 }
@@ -394,7 +515,31 @@ class CutPointTransitionPanel extends StatelessWidget {
   }
 }
 
+/// Auto-close honesty line for existing move/collision mode selectors.
+/// Does not invent a second move-mode control or change reject/overwrite/insert.
+class AutoCloseHonestyTile extends StatelessWidget {
+  const AutoCloseHonestyTile({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final auto = const doc.SelectionDragDisplay().present().technique('autoClose');
+    return ListTile(
+      key: const Key('closed-move-mode-auto-close'),
+      dense: true,
+      enabled: false,
+      leading: const Icon(Icons.block, size: 18),
+      title: const Text('auto-close'),
+      subtitle: Text(
+        auto.reasonCode ?? doc.autoCloseNotInvented,
+        key: const Key('closed-move-mode-auto-close-code'),
+      ),
+    );
+  }
+}
+
 /// Move mode selection with auto-close shown as unavailable.
+/// Prefer embedding [AutoCloseHonestyTile] beside an existing collision-mode
+/// control instead of mounting this panel in the inspector.
 class MoveModeHonestyPanel extends StatelessWidget {
   const MoveModeHonestyPanel({
     super.key,

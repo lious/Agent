@@ -10,6 +10,7 @@ import 'workbench_motion_language.dart';
 import 'dart:convert';
 
 import 'professional_workbench_controller.dart';
+import 'closed_items_entry_shell.dart';
 import 'live_preview_math.dart';
 
 import 'package:flutter/foundation.dart';
@@ -231,6 +232,8 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   Map<String, dynamic> get professionalData =>
       jsonDecode(jsonEncode(_professional)) as Map<String, dynamic>;
   late final professional = ProfessionalWorkbenchController(this);
+  /// Slice A honest entry / read-only nested surface (not persistable edit).
+  final closedItems = ClosedItemsEntryController();
   void commitProfessional(
     Map<String, dynamic> next, {
     List<WorkbenchClip>? clips,
@@ -252,6 +255,9 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     editMessage = message;
     notifyListeners();
   }
+
+  /// Notify listeners after closed-items UI state changes.
+  void bumpClosedItems() => notifyListeners();
 
   final _undo = <_Snapshot>[];
   final _redo = <_Snapshot>[];

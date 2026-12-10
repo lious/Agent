@@ -87,9 +87,14 @@ class ProfessionalInspector extends StatelessWidget {
     super.key,
     required this.controller,
     required this.tab,
+    this.closedItemsPlatform,
   });
   final ProfessionalWorkbenchController controller;
   final String tab;
+
+  /// Six platforms stay listed separately. Caller should pass the resolved
+  /// host platform; Linux wiring alone is not a six-end pass.
+  final ClosedItemsPlatform? closedItemsPlatform;
   @override
   Widget build(BuildContext context) {
     final c = controller;
@@ -258,22 +263,25 @@ class ProfessionalInspector extends StatelessWidget {
         value: c.flag(key),
         onChanged: (v) => c.set(key, v),
       );
-  List<Widget> _motion(ProfessionalWorkbenchController c) => [
+  List<Widget> _motion(ProfessionalWorkbenchController c) {
+    final platform =
+        closedItemsPlatform ?? ClosedItemsPlatformX.fromUx(StudioPlatformUxKind.linuxDesktop);
+    return [
     CompoundClipEntryPanel(
-      platform: ClosedItemsPlatformX.fromUx(StudioPlatformUxKind.linuxDesktop),
-      onEnterNested: () => c.set('closedEnterNested', true),
+      platform: platform,
+      onEnterNested: c.enterClosedNestedReadonly,
     ),
     SpeedCurveHonestyPanel(
-      platform: ClosedItemsPlatformX.fromUx(StudioPlatformUxKind.linuxDesktop),
-      expanded: c.flag('closedSpeedCurve'),
-      onExpandedChanged: (v) => c.set('closedSpeedCurve', v),
+      platform: platform,
+      expanded: c.session.closedItems.speedCurveExpanded,
+      onExpandedChanged: (v) {
+        c.session.closedItems.setSpeedCurveExpanded(v);
+        c.session.bumpClosedItems();
+      },
     ),
-    const KeyframesHonestyNote(),
-    MoveModeHonestyPanel(
-      platform: ClosedItemsPlatformX.fromUx(StudioPlatformUxKind.linuxDesktop),
-      selectedMode: c.text('closedMoveMode', 'reject'),
-      onModeSelected: (m) => c.set('closedMoveMode', m),
-    ),
+    // Existing reverse/freeze toggles stay below. Slice A honesty panel above
+    // reports reverse/freeze/smooth unavailable; do not delete or rewrite the
+    // legacy toggles in this slice.
     _choice(
       c,
       'ramp',
@@ -306,6 +314,7 @@ class ProfessionalInspector extends StatelessWidget {
       ),
     ),
   ];
+  }
   List<Widget> _color(ProfessionalWorkbenchController c) {
     final scopes = c.scopes, pixels = c.gradedPixels;
     return [

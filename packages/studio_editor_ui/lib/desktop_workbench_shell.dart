@@ -14,6 +14,7 @@ import 'package:studio_document/studio_document.dart' as doc;
 
 import 'pro_timeline_editor.dart';
 import 'professional_workbench_panels.dart';
+import 'closed_items_entry_shell.dart';
 import 'phase6_workbench_panels.dart';
 import 'default_workbench_live_preview.dart';
 import 'mounted_cast_panel.dart';
@@ -212,6 +213,7 @@ class DesktopWorkbenchShell extends StatelessWidget {
                         child: _RightRailHost(
                           session: session,
                           controllers: controllers,
+                          profile: profile,
                         ),
                       ),
                     ),
@@ -517,7 +519,7 @@ class _UpperStage extends StatelessWidget {
                     registry: prefabRegistry,
                     mediaBin: mediaBin,
                   ),
-                  _RightRailHost(session: session, controllers: controllers),
+                  _RightRailHost(session: session, controllers: controllers, profile: profile),
                 ],
               ),
             ),
@@ -555,7 +557,7 @@ class _UpperStage extends StatelessWidget {
         ),
         SizedBox(
           width: right.clamp(200, width * 0.45),
-          child: _RightRailHost(session: session, controllers: controllers),
+          child: _RightRailHost(session: session, controllers: controllers, profile: profile),
         ),
       ],
     );
@@ -859,10 +861,15 @@ class _Preview extends StatelessWidget {
 
 
 class _RightRailHost extends StatelessWidget {
-  const _RightRailHost({required this.session, required this.controllers});
+  const _RightRailHost({
+    required this.session,
+    required this.controllers,
+    required this.profile,
+  });
 
   final DesktopWorkbenchSession session;
   final ShellPanelControllers controllers;
+  final StudioPlatformUxProfile profile;
 
   @override
   Widget build(BuildContext context) {
@@ -905,16 +912,21 @@ class _RightRailHost extends StatelessWidget {
           onClose: session.closeRightRail,
         );
       case WorkbenchRightRailKind.tools:
-        return _DrawerPane(session: session, controllers: controllers);
+        return _DrawerPane(session: session, controllers: controllers, profile: profile);
     }
   }
 }
 
 class _DrawerPane extends StatelessWidget {
-  const _DrawerPane({required this.session, required this.controllers});
+  const _DrawerPane({
+    required this.session,
+    required this.controllers,
+    required this.profile,
+  });
 
   final DesktopWorkbenchSession session;
   final ShellPanelControllers controllers;
+  final StudioPlatformUxProfile profile;
 
   @override
   Widget build(BuildContext context) {
@@ -976,6 +988,8 @@ class _DrawerPane extends StatelessWidget {
                 ? ProfessionalInspector(
                     controller: session.professional,
                     tab: session.professional.inspectorTab,
+                    closedItemsPlatform:
+                        ClosedItemsPlatformX.fromProfile(profile),
                   )
                 : session.drawerTool == null
                 ? SingleChildScrollView(
@@ -1076,12 +1090,49 @@ class _TimelineDock extends StatelessWidget {
               ),
             ),
             Expanded(
-              child: ProTimelineEditor(
-                session: session,
-                audioPeaks: audioPeaks,
-                mediaSources: mediaSources,
-                filmstripCache: filmstripCache,
-                waveformCache: waveformCache,
+              child: ListenableBuilder(
+                listenable: Listenable.merge([
+                  session,
+                  session.closedItems,
+                ]),
+                builder: (context, _) {
+                  final platform =
+                      ClosedItemsPlatformX.fromProfile(profile);
+                  final nested = session.closedItems.nested;
+                  if (nested != null) {
+                    return NestedTimelineBreadcrumbSurface(
+                      state: nested,
+                      platform: platform,
+                      onReturn: () {
+                        session.closedItems.returnToParent();
+                        session.bumpClosedItems();
+                      },
+                    );
+                  }
+                  return Column(
+                    children: [
+                      if (session.closedItems.cutTransitionOpen &&
+                          session.closedItems.selectedCutId != null)
+                        CutPointTransitionPanel(
+                          platform: platform,
+                          cutId: session.closedItems.selectedCutId!,
+                          onClose: () {
+                            session.closedItems.closeCutTransition();
+                            session.bumpClosedItems();
+                          },
+                        ),
+                      Expanded(
+                        child: ProTimelineEditor(
+                          session: session,
+                          audioPeaks: audioPeaks,
+                          mediaSources: mediaSources,
+                          filmstripCache: filmstripCache,
+                          waveformCache: waveformCache,
+                        ),
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
           ],

@@ -4,6 +4,7 @@ import 'package:studio_nle_ops/studio_nle_ops.dart' as nle;
 
 import 'professional_workbench_controller.dart';
 import 'workbench_session.dart';
+import 'closed_items_entry_shell.dart';
 
 Map<String, dynamic> _range(int start, int duration) => {
   'start': doc.Q.of(start, 1000000).toJson(),
@@ -14,6 +15,32 @@ int _us(Object? q) =>
         .round();
 
 extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
+  /// Slice A: open pinned nest via openNested into the timeline area.
+  /// Does not mark persistable edit and does not run §9 writeback.
+  void enterClosedNestedReadonly({String? nestClipId}) {
+    final project = nleDocument;
+    final id = firstNestClipId(
+      project,
+      preferClipId: nestClipId ?? clip?.id,
+    );
+    if (id == null) {
+      status('没有复合片段可进入；只读 openNested 需要 source.kind=sequence');
+      return;
+    }
+    try {
+      session.closedItems.enterNestedReadonly(
+        project: project,
+        nestClipId: id,
+        childLabel: clip?.label ?? '子时间线',
+      );
+      session.bumpClosedItems();
+      status('已只读打开子时间线 $id（不可持久化编辑）');
+    } on StudioException catch (e) {
+      status('进入子时间线失败：${e.code}');
+    } catch (e) {
+      status('进入子时间线失败：OPEN_NESTED_FAILED');
+    }
+  }
   /// Import a real validated document into the visible working timeline.
   void bindNleDocument(doc.ProjectDocument document) =>
       _publish(document, '已载入验证工程元数据');

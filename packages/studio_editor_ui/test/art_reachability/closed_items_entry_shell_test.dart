@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_document/studio_document.dart';
 import 'package:studio_editor_ui/closed_items_entry_shell.dart';
+import 'package:studio_editor_ui/studio_platform_ux.dart';
+import 'package:flutter/foundation.dart';
 import 'package:studio_editor_ui/workbench_visual_language.dart';
 
 ProjectDocument _av() {
@@ -40,6 +42,37 @@ void main() {
     expect(ClosedItemsPlatform.iOS.minTouchTarget, minTouchLogicalPx);
     expect(ClosedItemsPlatform.android.minTouchTarget, minTouchLogicalPx);
     expect(minTouchLogicalPx, 48);
+  });
+
+  test('resolve keeps Windows and Android distinct from UX kind collapse', () {
+    expect(
+      ClosedItemsPlatformX.resolve(
+        kind: StudioPlatformUxKind.linuxDesktop,
+        targetPlatform: TargetPlatform.windows,
+      ),
+      ClosedItemsPlatform.windows,
+    );
+    expect(
+      ClosedItemsPlatformX.resolve(
+        kind: StudioPlatformUxKind.linuxDesktop,
+        targetPlatform: TargetPlatform.linux,
+      ),
+      ClosedItemsPlatform.linux,
+    );
+    expect(
+      ClosedItemsPlatformX.resolve(
+        kind: StudioPlatformUxKind.mobileCompact,
+        targetPlatform: TargetPlatform.android,
+      ),
+      ClosedItemsPlatform.android,
+    );
+    expect(
+      ClosedItemsPlatformX.resolve(
+        kind: StudioPlatformUxKind.mobileCompact,
+        targetPlatform: TargetPlatform.iOS,
+      ),
+      ClosedItemsPlatform.iOS,
+    );
   });
 
   testWidgets('speed curve expands in-page with honest reverse/freeze/smooth codes', (
@@ -149,8 +182,12 @@ void main() {
     await tester.pump();
     expect(find.byKey(const Key('closed-nested-surface')), findsOneWidget);
     expect(find.byKey(const Key('closed-nested-readonly-chip')), findsOneWidget);
+    expect(find.byKey(const Key('closed-nested-readonly-body')), findsOneWidget);
+    expect(find.byKey(const Key('closed-nested-summary-head')), findsOneWidget);
+    expect(find.textContaining('子时间线只读内容'), findsNothing);
     expect(find.byType(AlertDialog), findsNothing);
     expect(c.nestedMarksPersistableEdit, isFalse);
+    expect(c.nested?.sequence['id'], isNotNull);
     await tester.tap(find.byKey(const Key('closed-nested-breadcrumb-parent')));
     await tester.pump();
     expect(find.byKey(const Key('closed-items-entry-shell')), findsOneWidget);

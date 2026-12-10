@@ -35,6 +35,7 @@ export 'hdr_color_capability_panel.dart';
 export 'preview_3d_panel.dart';
 export 'hw_codec_diagnostics_panel.dart';
 export 'qa_erase_workbench_panel.dart';
+import 'closed_items_entry_shell.dart';
 export 'closed_items_entry_shell.dart';
 export 'prefab_asset_library_panel.dart';
 export 'studio_workbench_shell.dart';
