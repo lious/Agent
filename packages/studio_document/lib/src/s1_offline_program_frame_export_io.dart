@@ -164,6 +164,39 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
   final out = File(outputPath);
   final mux = wantsMux && plan.exportMayIncludeProgramAudio;
   final outAr = outputSelection.resolveAudioSampleRateHz();
+  final levelIdc = h264LevelIdcForFrameSize(encodeWidth, encodeHeight);
+  if (levelIdc == null) {
+    throw const StudioException('ENCODER_LEVEL_LIMIT');
+  }
+  final levelStr = switch (levelIdc) {
+    40 => '4.0',
+    50 => '5.0',
+    51 => '5.1',
+    62 => '6.2',
+    _ => throw const StudioException('ENCODER_LEVEL_LIMIT'),
+  };
+  final x264Video = <String>[
+    '-c:v',
+    'libx264',
+    '-preset',
+    'veryfast',
+    '-profile:v',
+    'main',
+    '-level',
+    levelStr,
+    '-pix_fmt',
+    'yuv420p',
+    '-color_primaries',
+    'bt709',
+    '-color_trc',
+    'bt709',
+    '-colorspace',
+    'bt709',
+    '-color_range',
+    'tv',
+    '-frames:v',
+    '${encodeFrames.length}',
+  ];
   final args = <String>[
     '-v',
     'error',
@@ -192,18 +225,7 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
       '2',
       '-i',
       programAudioPcmPath!,
-      '-c:v',
-      'libx264',
-      '-pix_fmt',
-      'yuv420p',
-      '-color_primaries',
-      'bt709',
-      '-color_trc',
-      'bt709',
-      '-colorspace',
-      'bt709',
-      '-color_range',
-      'tv',
+      ...x264Video,
     ]);
     if (outAr == 48000) {
       args.addAll(['-c:a', 'aac', '-ar', '48000', '-ac', '2']);
@@ -228,22 +250,13 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
     } else {
       throw const StudioException('S1_UNSUPPORTED_EXPORT_AUDIO_SAMPLE_RATE');
     }
-    args.addAll(['-shortest', '-y', out.path]);
+    args.addAll(['-shortest', '-f', 'mp4', '-y', out.path]);
   } else {
     args.addAll([
-      '-c:v',
-      'libx264',
-      '-pix_fmt',
-      'yuv420p',
-      '-color_primaries',
-      'bt709',
-      '-color_trc',
-      'bt709',
-      '-colorspace',
-      'bt709',
-      '-color_range',
-      'tv',
+      ...x264Video,
       '-an',
+      '-f',
+      'mp4',
       '-y',
       out.path,
     ]);
@@ -253,7 +266,11 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
     raw.deleteSync();
   } catch (_) {}
   if (encoded.exitCode != 0) {
-    throw const StudioException('S1_PROGRAM_FRAME_ENCODE_FAILED');
+    final err = (encoded.stderr ?? '').toString();
+    throw StudioException(
+      'S1_PROGRAM_FRAME_ENCODE_FAILED',
+      err.length > 400 ? err.substring(0, 400) : err,
+    );
   }
   final remapped = postCompose.needsRemap;
   return {

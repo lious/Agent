@@ -8,6 +8,7 @@ export 'frame_proxy.dart' show TimelinePreviewFrame;
 import 'preview_cache.dart';
 export 'preview_cache.dart';
 export 's1_native_cpu_frame_source.dart';
+import 's1_native_cpu_frame_source.dart';
 export 'product_shell_program_audio_evaluator.dart';
 
 import 'package:studio_peer_io/compute_session.dart';
@@ -2790,43 +2791,86 @@ final class StudioWorkspace {
           throw const StudioException('CANCELED');
         }
       }
-      final result = await _media!.renderAsync({
-        'outputPath': stage.absolute.path,
-        if (captureFrames.isNotEmpty) 'captureFrames': captureFrames,
-        'width': s['canvas']['width'],
-        'height': s['canvas']['height'],
-        'fps': s['frameRate'],
-        'frameCount': count,
-        'segments': (d['transitions'] as List).isEmpty && !hasLumaWipeEffects(d)
-            ? segments
-            : videoGraph.compileDissolves(segmentsByClip),
-        if (audioPcm != null)
-          'audio': {
-            'path': audioPcm['path'],
-            'sampleCount': audioPcm['sampleCount'],
-          },
-      });
-      if (epoch != _exportCancelEpoch || _closed) {
-        throw const StudioException('CANCELED');
-      }
+      // Native renderAsync always encodes once to MP4 (captureFrames ≤ 4) and
+      // cannot hand off a full uncompressed program-frame sequence. When
+      // needsRemap on an S1-simple video-only timeline, route through
+      // encodeS1ProgramFrameSequence so size/fps map on uncompressed
+      // ProgramFramePixels before the first encode. Dissolves / luma / effects /
+      // program-audio + remap still remux (second video encode) — documented gap.
+      final simpleS1UncompressedRemap = postCompose.needsRemap &&
+          captureFrames.isEmpty &&
+          !renderAudio &&
+          (d['transitions'] as List).isEmpty &&
+          !hasLumaWipeEffects(d) &&
+          (d['effects'] as List).isEmpty;
+      late final Map<String, dynamic> result;
+      var videoReencodedAfterCompose = false;
       var exportFile = stage;
-      if (postCompose.needsRemap) {
-        // Compose stayed at canvas/sequence rate; size/fps choice is after.
-        // Relationship to S1 OfflineRenderOutlet: product-shell
-        // encodeS1ProgramFrameSequence maps uncompressed ProgramFramePixels
-        // before its first encode. This exportVideo path still uses native
-        // renderAsync (already-encoded MP4) then remux — not the same path.
-        final remuxed = File('${stage.path}.post.mp4');
-        if (await remuxed.exists()) await remuxed.delete();
-        await remuxExportPostCompose(
-          sourcePath: stage.absolute.path,
-          outputPath: remuxed.absolute.path,
-          plan: postCompose,
+      if (simpleS1UncompressedRemap) {
+        final compositor = S1ProgramCompositor(
+          canvasWidth: canvasW,
+          canvasHeight: canvasH,
+          nativeFrameSource: S1NativeCpuFrameSource(
+            liveDocument: () => snapshot,
+            previewDocumentAt: previewTimelineDocumentAt,
+          ).call,
         );
-        checkCanceled();
-        await stage.delete();
-        await remuxed.rename(stage.path);
-        exportFile = stage;
+        result = await encodeS1ProgramFrameSequence(
+          compositor: compositor,
+          snapshot: NormalizedTimelineSnapshot(
+            mediaVersionsByClipId: const {},
+            captionEntries: const [],
+            captionFonts: const [],
+            clipGainsByClipId: const {},
+            includeEmbeddedAudioInProgramAudio: includeEmbeddedAudio,
+            fixedProjectJson: Map<String, dynamic>.from(d),
+          ),
+          frameCount: count,
+          outputPath: stage.absolute.path,
+          fpsNum: fps.n,
+          fpsDen: fps.d,
+          limiterChoice: limiterChoice,
+          outputSelection: outputSelection,
+        );
+        if (epoch != _exportCancelEpoch || _closed) {
+          throw const StudioException('CANCELED');
+        }
+        videoReencodedAfterCompose = false;
+      } else {
+        result = await _media!.renderAsync({
+          'outputPath': stage.absolute.path,
+          if (captureFrames.isNotEmpty) 'captureFrames': captureFrames,
+          'width': s['canvas']['width'],
+          'height': s['canvas']['height'],
+          'fps': s['frameRate'],
+          'frameCount': count,
+          'segments': (d['transitions'] as List).isEmpty && !hasLumaWipeEffects(d)
+              ? segments
+              : videoGraph.compileDissolves(segmentsByClip),
+          if (audioPcm != null)
+            'audio': {
+              'path': audioPcm['path'],
+              'sampleCount': audioPcm['sampleCount'],
+            },
+        });
+        if (epoch != _exportCancelEpoch || _closed) {
+          throw const StudioException('CANCELED');
+        }
+        if (postCompose.needsRemap) {
+          // Still a second video encode: native already wrote canvas/sequence MP4.
+          videoReencodedAfterCompose = true;
+          final remuxed = File('${stage.path}.post.mp4');
+          if (await remuxed.exists()) await remuxed.delete();
+          await remuxExportPostCompose(
+            sourcePath: stage.absolute.path,
+            outputPath: remuxed.absolute.path,
+            plan: postCompose,
+          );
+          checkCanceled();
+          await stage.delete();
+          await remuxed.rename(stage.path);
+          exportFile = stage;
+        }
       }
       final outAudioHz = outputSelection.resolveAudioSampleRateHz();
       var outAudioSamples = audioPcm == null
@@ -2876,7 +2920,14 @@ final class StudioWorkspace {
           video['height'] != postCompose.outputHeight ||
           !fpsMatches ||
           Q.fromJson(sd['duration']) != Q.fromJson(s['duration'])) {
-        throw const StudioException('EXPORT_VERIFICATION_FAILED');
+        throw StudioException(
+          'EXPORT_VERIFICATION_FAILED',
+          'codec=${sd['codec']} profile=${video['profile']} level=${video['level']} '
+          'expectedLevel=$expectedLevel pix=${video['pixelFormat']} '
+          'size=${video['width']}x${video['height']} vs ${postCompose.outputWidth}x${postCompose.outputHeight} '
+          'fpsMatches=$fpsMatches probedFps=$probedFps outFps=${postCompose.outputFps.n}/${postCompose.outputFps.d} '
+          'dur=${sd['duration']} vs ${s['duration']}',
+        );
       }
       if (renderAudio) {
         final audios = (verified['streams'] as List)
@@ -2931,6 +2982,8 @@ final class StudioWorkspace {
         'outputHash': hash,
         'audio': renderAudio ? 'aac' : 'video-only',
         if (audioPcm != null) 'audioSamples': audioPcm['sampleCount'],
+        'postComposeRemap': postCompose.needsRemap,
+        'videoReencodedAfterCompose': videoReencodedAfterCompose,
         'warnings': [
           ...?audioPcm?['warnings'] as List?,
           if (includeEmbeddedAudio)
