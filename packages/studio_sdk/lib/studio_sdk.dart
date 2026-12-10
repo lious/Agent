@@ -315,7 +315,10 @@ final class StudioWorkspace {
     if (_writer == null) throw const StudioException('PROJECT_NOT_OPEN');
     final id = _uuid.v7();
     final before = current;
-    if (operation is CommitNestedWriteback && _blobs != null) {
+    if (operation is CommitNestedWriteback) {
+      if (_blobs == null) {
+        throw const StudioException('RESOURCE_BYTES_MISSING', 'snapshot');
+      }
       final bytes = utf8.encode(before.canonicalJson);
       _blobs!.putVerifiedBytesSync(rawBytesHash(bytes), bytes);
     }
