@@ -293,3 +293,55 @@ void _patchClipStaticGainEffect({
   });
   clip['effectIds'] = [...effectIds, eid];
 }
+
+
+/// Mark product session / pinned clip mutes on a **prepare-only** project copy
+/// so [collectProgramAudioContributions] can skip them.
+///
+/// Sets `muted: true` on matching clip items. Does **not** set `enabled` false
+/// (that would also skip picture). Does not add `muted` to the persisted Clip
+/// schema — callers must not round-trip this copy through
+/// [ProjectDocument.fromJson]. Does not write file paths into `externalLocator`.
+void patchProductShellClipProgramAudioMutes(
+  Map<String, dynamic> projectDocument, {
+  required Set<String> mutedClipIds,
+}) {
+  if (mutedClipIds.isEmpty) return;
+  final sequences = projectDocument['sequences'];
+  if (sequences is! List) return;
+  for (final seq in sequences) {
+    if (seq is! Map) continue;
+    final tracks = seq['tracks'];
+    if (tracks is! List) continue;
+    for (final track in tracks) {
+      if (track is! Map) continue;
+      final items = track['items'];
+      if (items is! List) continue;
+      for (final item in items) {
+        if (item is! Map) continue;
+        final clipId = item['id'];
+        if (clipId is! String) continue;
+        if (!mutedClipIds.contains(clipId)) continue;
+        if (item['source'] == null) continue;
+        item['muted'] = true;
+      }
+    }
+  }
+}
+
+/// Read pinned/export-clone `clips[].muted` ids.
+Set<String> mutedClipIdsFromExportCloneTimeline(
+  Map<String, dynamic>? timeline,
+) {
+  if (timeline == null) return const {};
+  final clips = timeline['clips'];
+  if (clips is! List) return const {};
+  final out = <String>{};
+  for (final raw in clips) {
+    if (raw is! Map) continue;
+    if (raw['muted'] != true) continue;
+    final id = raw['id'];
+    if (id is String && id.isNotEmpty) out.add(id);
+  }
+  return out;
+}

@@ -19,10 +19,15 @@ final class ProgramAudioContribution {
 
 /// Collect clips that enter program audio for both play and export.
 ///
-/// When [includeEmbeddedAudioInProgramAudio] is false, only unmuted audio-track
-/// clips with a source are listed. When true, unmuted video-track clips with a
+/// When [includeEmbeddedAudioInProgramAudio] is false, only audible audio-track
+/// clips with a source are listed. When true, audible video-track clips with a
 /// source are listed as embedded contributions instead — never both modes at
 /// once ([AUDIO_SOURCE_MODE_AMBIGUOUS]).
+///
+/// Track mute skips the whole track. When any track has `solo == true`, only
+/// soloed tracks contribute (muted solo tracks still count as "any solo" but
+/// contribute nothing). Clip `muted == true` on the prepare copy skips that
+/// clip without requiring `enabled == false` (picture stays).
 List<ProgramAudioContribution> collectProgramAudioContributions({
   required Map sequence,
   required bool includeEmbeddedAudioInProgramAudio,
@@ -40,16 +45,22 @@ List<ProgramAudioContribution> collectProgramAudioContributions({
     throw const StudioException('AUDIO_SOURCE_MODE_AMBIGUOUS');
   }
 
+  final anySolo = tracks.any((t) => t is Map && t['solo'] == true);
   final out = <ProgramAudioContribution>[];
   for (final raw in tracks) {
     if (raw is! Map) continue;
     if (raw['muted'] == true) continue;
+    // Match product session trackAudible: when any track is solo, only soloed
+    // tracks contribute. Mute still wins above. Picture composition ignores this.
+    if (anySolo && raw['solo'] != true) continue;
     final kind = raw['kind'];
     final items = (raw['items'] as List?) ?? const [];
     if (kind == 'audio' && !includeEmbeddedAudioInProgramAudio) {
       for (final item in items) {
         if (item is! Map) continue;
         if (item['source'] == null || item['enabled'] == false) continue;
+        // Prepare-copy session/pinned clip mute (not project Clip schema).
+        if (item['muted'] == true) continue;
         out.add(
           ProgramAudioContribution(
             track: raw,
@@ -62,6 +73,7 @@ List<ProgramAudioContribution> collectProgramAudioContributions({
       for (final item in items) {
         if (item is! Map) continue;
         if (item['source'] == null || item['enabled'] == false) continue;
+        if (item['muted'] == true) continue;
         out.add(
           ProgramAudioContribution(
             track: raw,

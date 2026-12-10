@@ -317,6 +317,15 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
         for (final c in widget.session.clips) c.id: c.gainDb,
       },
     );
+    // Live session clip mutes → prepare-copy marker (not enabled=false).
+    // Track mute/solo already come from nleDocument rebuilt from session.
+    patchProductShellClipProgramAudioMutes(
+      project,
+      mutedClipIds: {
+        for (final c in widget.session.clips)
+          if (c.muted) c.id,
+      },
+    );
     final evaluation = await evaluator.prepareProgramAudio(
       projectDocument: project,
       includeEmbeddedAudioInProgramAudio:

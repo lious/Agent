@@ -206,6 +206,7 @@ class ProfessionalWorkbenchController {
             'trackId': c.trackId,
             'rate': c.rate,
             'sourceInUs': c.sourceInUs,
+            'muted': c.muted,
           },
       ],
       'captions': <Map<String, dynamic>>[],
@@ -316,6 +317,20 @@ class ProfessionalWorkbenchController {
   Map<String, String> _mediaBinUrisForExportJob(exchange.RenderJob job) {
     return _mediaBinUrisPinnedOnJob(job) ??
         {...session.originalMediaBinUriByAssetId};
+  }
+
+
+  /// Clip mutes for this job's program-audio prepare copy.
+  /// Prefer the export-clone pin on the job; else live session mutes
+  /// (same fallback shape as clip static gains / media-bin URI pins).
+  Set<String> _clipMutesForExportJob(exchange.RenderJob job) {
+    final pinned = _taskFixedTimelinePinnedOnJob(job);
+    if (pinned != null) {
+      // Job has a pinned clone: use its clips[].muted only.
+      // Do not fall back to a later live session mute for this job.
+      return doc.mutedClipIdsFromExportCloneTimeline(pinned);
+    }
+    return {for (final c in session.clips) if (c.muted) c.id};
   }
 
   /// Clip static gains for this job's program-audio prepare copy.
@@ -1838,6 +1853,10 @@ class ProfessionalWorkbenchController {
             project,
             staticDbByClipId: _clipStaticGainsForExportJob(started),
           );
+          doc.patchProductShellClipProgramAudioMutes(
+            project,
+            mutedClipIds: _clipMutesForExportJob(started),
+          );
           try {
             final evaluation = await evaluator.prepareProgramAudio(
               projectDocument: project,
@@ -1956,6 +1975,10 @@ class ProfessionalWorkbenchController {
         doc.patchProductShellClipStaticGains(
           project,
           staticDbByClipId: _clipStaticGainsForExportJob(started),
+        );
+        doc.patchProductShellClipProgramAudioMutes(
+          project,
+          mutedClipIds: _clipMutesForExportJob(started),
         );
         final doc.ProductShellProgramAudioEvaluation evaluation;
         try {
