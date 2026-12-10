@@ -319,6 +319,11 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   String? demoPreRenderSourcePath;
   String demoProxyOutputDir = '';
   String demoPreRenderOutputDir = '';
+  /// Source geometry for [generateDemoHighResProxy]. Defaults match the
+  /// historical demo-4K placeholder. Callers set these to the real source
+  /// size when known; this library stays free of dart:io probing.
+  int demoProxySourceWidth = 3840;
+  int demoProxySourceHeight = 2160;
   // Phase 10.01 — background idle scheduler demo state (Web-safe).
   final BackgroundMediaJobScheduler backgroundScheduler =
       BackgroundMediaJobScheduler();
@@ -510,11 +515,14 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
 
   Future<void> generateDemoHighResProxy() async {
     final policy = const HighResProxyPolicy();
+    // Design 3.10: product demo generates the proxy720p tier (not quarter for
+    // hardcoded 4K). Short side <= 720 returns null and skips.
     final plan = policy.plan(
       sourceHash:
           '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
-      width: 3840,
-      height: 2160,
+      width: demoProxySourceWidth,
+      height: demoProxySourceHeight,
+      preferredTier: HighResProxyTier.proxy720p,
     );
     lastHighResProxyPlan = plan;
     if (plan == null) {

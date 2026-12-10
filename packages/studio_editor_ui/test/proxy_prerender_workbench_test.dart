@@ -65,8 +65,19 @@ void main() {
 
     await t.tap(find.byKey(const Key('high-res-proxy-generate')));
     await t.pumpAndSettle();
-    expect(s.lastHighResProxyPlan?.outputWidth, 960);
-    expect(s.lastHighResProxyPlan?.outputHeight, 540);
+    expect(s.lastHighResProxyPlan?.tier.name, 'proxy720p');
+    expect(s.lastHighResProxyPlan?.outputWidth, 1280);
+    expect(s.lastHighResProxyPlan?.outputHeight, 720);
     expect(s.exportMasterPath(), 'master://demo-4k');
+  });
+
+  test('generateDemoHighResProxy skips proxy720p when source short side <= 720', () async {
+    final s = DesktopWorkbenchSession();
+    addTearDown(s.dispose);
+    s.demoProxySourceWidth = 1280;
+    s.demoProxySourceHeight = 720;
+    await s.generateDemoHighResProxy();
+    expect(s.lastHighResProxyPlan, isNull);
+    expect(s.proxyPrerenderNote, contains('源短边不大于 720'));
   });
 }

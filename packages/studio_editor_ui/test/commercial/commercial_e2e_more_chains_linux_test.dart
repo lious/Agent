@@ -98,7 +98,7 @@ void main() {
       expect(s.preRenderStaleCount, 0);
       expect(s.proxyPrerenderNote, contains('诚实'));
       await click(t, 'high-res-proxy-generate');
-      expect(s.lastHighResProxyPlan?.outputWidth, 960);
+      expect(s.lastHighResProxyPlan?.outputWidth, 1280);
 
       // Phase 19 proxy plan on media rail title host.
       expect(find.byKey(const Key('p19-proxy-title')), findsOneWidget);
