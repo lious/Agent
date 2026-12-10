@@ -552,6 +552,29 @@ void separateEditListTests() {
     );
   });
 
+  test('separate-edit list: clip removed only from flat clips is not a vague content change', () {
+    final timeline = _timeline()
+      ..['projectDocument'] = _projectDocumentWithClips(['c1', 'c2', 'c3']);
+    final clone = createExportTimelineClone(projectTimeline: timeline);
+    final clips = clone.workingTimeline['clips'] as List;
+    clips.removeWhere((item) => item is Map && item['id'] == 'c2');
+    fixExportCloneForTask(clone);
+
+    final summaries = _summaries(clone);
+    expect(
+      summaries.any((s) => s == '片段 c2 内容变化'),
+      isFalse,
+      reason: 'flat-only delete must not be mislabeled as content change: $summaries',
+    );
+    expect(
+      summaries.any(
+        (s) => s.contains('平面 clips') && s.contains('删除') && s.contains('c2'),
+      ),
+      isTrue,
+      reason: 'flat-only delete must still be listed under planar clips: $summaries',
+    );
+  });
+
   test('separate-edit list: projectDocument caption text change is not a vague remainder', () {
     final timeline = _timeline()
       ..['projectDocument'] = _projectDocumentWithClips(['c1', 'c2', 'c3']);

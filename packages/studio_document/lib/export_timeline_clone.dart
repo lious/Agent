@@ -306,9 +306,13 @@ List<ExportCloneEditRecord> _diffExportCloneContent(
       removed.add(id);
     } else if (!inStart && inCompared) {
       added.add(id);
-    } else if (!_jsonDeepEquals(startFlat[id], comparedFlat[id]) ||
-        !_jsonDeepEquals(startDoc[id], comparedDoc[id])) {
-      changed.add(id);
+    } else if (inStart && inCompared) {
+      final startItem = useProjectDocument ? startDoc[id] : startFlat[id];
+      final comparedItem =
+          useProjectDocument ? comparedDoc[id] : comparedFlat[id];
+      if (!_jsonDeepEquals(startItem, comparedItem)) {
+        changed.add(id);
+      }
     }
   }
   if (removed.isNotEmpty) {
@@ -340,6 +344,34 @@ List<ExportCloneEditRecord> _diffExportCloneContent(
   }
   for (final id in changed) {
     add('片段 $id 内容变化');
+  }
+
+  // When projectDocument is authoritative for export compose, flat `clips`
+  // divergences that do not change the embedded track item must still be
+  // listed — but not as a vague「片段 … 内容变化」.
+  if (useProjectDocument) {
+    final flatIds = <String>{...startFlat.keys, ...comparedFlat.keys};
+    for (final id in flatIds) {
+      final docInStart = startDoc.containsKey(id);
+      final docInCompared = comparedDoc.containsKey(id);
+      if (docInStart != docInCompared) continue;
+      if (docInStart &&
+          docInCompared &&
+          !_jsonDeepEquals(startDoc[id], comparedDoc[id])) {
+        continue;
+      }
+      final flatInStart = startFlat.containsKey(id);
+      final flatInCompared = comparedFlat.containsKey(id);
+      if (flatInStart && !flatInCompared) {
+        add('平面 clips 删除片段 $id');
+      } else if (!flatInStart && flatInCompared) {
+        add('平面 clips 新增片段 $id');
+      } else if (flatInStart &&
+          flatInCompared &&
+          !_jsonDeepEquals(startFlat[id], comparedFlat[id])) {
+        add('平面 clips 片段 $id 内容变化');
+      }
+    }
   }
 
   // Captions: flat `captions`.

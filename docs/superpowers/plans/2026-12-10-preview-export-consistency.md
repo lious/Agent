@@ -305,3 +305,4 @@ Task 7 接口名称（对应设计稿第 4、7 节「合成之后」/ S1；编�
 | 2026-12-10 | `studio_sdk.dart`；`export_video_audio_sample_rate_test.dart`；设计 §8 行 208 | 设计 3.10 44.1 kHz 二次 AAC | encodeS1 已在首次编码前转换；SDK 之后再 remux | encodeS1 已回传相同 `exportAudioSampleRateHz` 时跳过第二次 remux；校验样本数仍按保持时长换算。专测断言 `audioSampleRateAppliedInEncodeS1` 为 true。native 路径不写该字段，仍 remux。未推送；不得宣称一致 |
 | 2026-12-10 | `export_timeline_clone.dart`；`export_timeline_clone_test.dart`；设计 §8 行 209 | Task 13 Step 2 单独编辑清单 | 带 id 字幕只改顺序不列出 | 两边共有的字幕 id 比较先后；顺序不同列出「字幕顺序变化」。专测先红后绿，+20 全过。未推送；不得宣称一致 |
 | 2026-12-10 | `export_timeline_clone.dart`；`export_timeline_clone_test.dart`；设计 §8 行 210 | Task 13 Step 2 单独编辑清单 | projectDocument 轨道片段以外合成一条笼统说明 | 工程文档字幕按 id/顺序单列；其余顶层键按键名列出。专测先红后绿，+21 全过。未推送；不得宣称一致 |
+| 2026-12-10 | `export_timeline_clone.dart`；`export_timeline_clone_test.dart`；设计 §8 行 211 | Task 13 Step 2 单独编辑清单 | 只从平面 clips 删片段写成内容变化 | 有 projectDocument 时内容变化只比工程文档；平面 clips 单独列出删除/新增/内容。专测先红后绿，+22 全过。未推送；不得宣称一致 | 用户 t556u |
