@@ -95,7 +95,10 @@ final class FcpxmlCodec {
     try {
       final root = parseXmlDocument(document);
       final timeline = _FcpxmlReader(root, sink).read();
-      return InterchangeImportResult(timeline: timeline, warnings: sink.warnings);
+      return InterchangeImportResult(
+        timeline: timeline,
+        warnings: sink.warnings,
+      );
     } on FormatException catch (error) {
       sink.add(
         code: InterchangeWarningCode.fcpxmlInvalidDocument,
@@ -117,8 +120,7 @@ final class _FcpxmlWriter {
     sink.add(
       code: InterchangeWarningCode.fcpxmlLayoutLaneSiblings,
       severity: WarningSeverity.info,
-      message:
-          'Multi-track items are exported as connected lane children of a container gap. Native Final Cut may re-connect these clips.',
+      message: 'Multi-track items are exported as connected lane children of a container gap. Native Final Cut may re-connect these clips.',
       feature: 'lane_siblings',
     );
     final width = timeline.width ?? 1920;
@@ -139,8 +141,10 @@ final class _FcpxmlWriter {
         attributes: {
           'id': formatId,
           'name': 'FFVideoFormatStudio',
-          'frameDuration': InterchangeTime.fromFrames(1, timeline.frameRate)
-              .toFcpxml(),
+          'frameDuration': InterchangeTime.fromFrames(
+            1,
+            timeline.frameRate,
+          ).toFcpxml(),
           'width': '$width',
           'height': '$height',
         },
@@ -151,9 +155,7 @@ final class _FcpxmlWriter {
     var assetIndex = 2;
     for (final track in timeline.tracks) {
       for (final clip in track.clips) {
-        final key = clip.media?.mediaId ??
-            clip.media?.targetUrl ??
-            clip.id;
+        final key = clip.media?.mediaId ?? clip.media?.targetUrl ?? clip.id;
         if (assetIds.containsKey(key)) {
           continue;
         }
@@ -164,8 +166,8 @@ final class _FcpxmlWriter {
         final hasAudio = track.kind != TrackKind.video;
         final availableStart =
             clip.media?.availableStart ?? InterchangeTime.zero;
-        final availableDuration = clip.media?.availableDuration ??
-            clip.sourceOut;
+        final availableDuration =
+            clip.media?.availableDuration ?? clip.sourceOut;
         resources.add(
           XmlElement(
             'asset',
@@ -254,22 +256,26 @@ final class _FcpxmlWriter {
                           'com.studio.timelineId': timeline.id,
                           'com.studio.frameRate':
                               '${timeline.frameRate.numerator}/${timeline.frameRate.denominator}',
-                          'com.studio.dropFrame':
-                              timeline.frameRate.dropFrame ? 'true' : 'false',
+                          'com.studio.dropFrame': timeline.frameRate.dropFrame
+                              ? 'true'
+                              : 'false',
                           for (final entry in timeline.metadata.entries)
                             'com.studio.meta.${entry.key}': entry.value,
                           'com.studio.trackOrder': [
                             for (final track in timeline.tracks) track.id,
                           ].join(','),
                           for (final entry in laneOfTrack.entries)
-                            'com.studio.trackLane.${entry.key}': '${entry.value}',
+                            'com.studio.trackLane.${entry.key}':
+                                '${entry.value}',
                           for (final track in timeline.tracks) ...{
                             'com.studio.trackName.${track.id}': track.name,
                             'com.studio.trackKind.${track.id}': track.kind.name,
-                            'com.studio.trackEnabled.${track.id}':
-                                track.enabled ? 'true' : 'false',
-                            'com.studio.trackLocked.${track.id}':
-                                track.locked ? 'true' : 'false',
+                            'com.studio.trackEnabled.${track.id}': track.enabled
+                                ? 'true'
+                                : 'false',
+                            'com.studio.trackLocked.${track.id}': track.locked
+                                ? 'true'
+                                : 'false',
                           },
                         }),
                         XmlElement(
@@ -338,10 +344,11 @@ final class _FcpxmlWriter {
             if (item.media?.targetUrl != null)
               'com.studio.mediaUrl': item.media!.targetUrl!,
             if (item.media?.availableStart != null)
-              'com.studio.availableStart': item.media!.availableStart!.toFcpxml(),
+              'com.studio.availableStart': item.media!.availableStart!
+                  .toFcpxml(),
             if (item.media?.availableDuration != null)
-              'com.studio.availableDuration':
-                  item.media!.availableDuration!.toFcpxml(),
+              'com.studio.availableDuration': item.media!.availableDuration!
+                  .toFcpxml(),
             for (final entry in item.metadata.entries)
               'com.studio.meta.${entry.key}': entry.value,
             for (final effect in item.effects)
@@ -397,8 +404,8 @@ final class _FcpxmlWriter {
   }
 
   XmlElement _writeMarker(InterchangeMarker marker) {
-    final duration = marker.duration ??
-        InterchangeTime.fromFrames(1, timeline.frameRate);
+    final duration =
+        marker.duration ?? InterchangeTime.fromFrames(1, timeline.frameRate);
     return XmlElement(
       'marker',
       attributes: {
@@ -423,10 +430,7 @@ final class _FcpxmlWriter {
       'metadata',
       children: [
         for (final key in keys)
-          XmlElement(
-            'md',
-            attributes: {'key': key, 'value': fields[key]!},
-          ),
+          XmlElement('md', attributes: {'key': key, 'value': fields[key]!}),
       ],
     );
   }
@@ -485,8 +489,8 @@ final class _FcpxmlReader {
         continue;
       }
       final meta = _readMetadata(node);
-      final trackId = meta['com.studio.trackId'] ??
-          'lane-${node['lane'] ?? '0'}';
+      final trackId =
+          meta['com.studio.trackId'] ?? 'lane-${node['lane'] ?? '0'}';
       final acc = tracks.putIfAbsent(trackId, () {
         return _TrackAcc(
           id: trackId,
@@ -510,22 +514,26 @@ final class _FcpxmlReader {
     final storedOrder = seqMeta['com.studio.trackOrder'];
     if (storedOrder != null && storedOrder.isNotEmpty) {
       orderedIds.addAll(
-        storedOrder.split(',').map((id) => id.trim()).where((id) => id.isNotEmpty),
+        storedOrder
+            .split(',')
+            .map((id) => id.trim())
+            .where((id) => id.isNotEmpty),
       );
     } else {
-      final laneKeys = seqMeta.keys
-          .where((key) => key.startsWith('com.studio.trackLane.'))
-          .toList()
-        ..sort((a, b) {
-          final av = int.tryParse(seqMeta[a] ?? '') ?? 0;
-          final bv = int.tryParse(seqMeta[b] ?? '') ?? 0;
-          final aKind = av >= 100 ? 2 : (av < 0 ? 1 : 0);
-          final bKind = bv >= 100 ? 2 : (bv < 0 ? 1 : 0);
-          if (aKind != bKind) {
-            return aKind.compareTo(bKind);
-          }
-          return av.abs().compareTo(bv.abs());
-        });
+      final laneKeys =
+          seqMeta.keys
+              .where((key) => key.startsWith('com.studio.trackLane.'))
+              .toList()
+            ..sort((a, b) {
+              final av = int.tryParse(seqMeta[a] ?? '') ?? 0;
+              final bv = int.tryParse(seqMeta[b] ?? '') ?? 0;
+              final aKind = av >= 100 ? 2 : (av < 0 ? 1 : 0);
+              final bKind = bv >= 100 ? 2 : (bv < 0 ? 1 : 0);
+              if (aKind != bKind) {
+                return aKind.compareTo(bKind);
+              }
+              return av.abs().compareTo(bv.abs());
+            });
       for (final key in laneKeys) {
         orderedIds.add(key.substring('com.studio.trackLane.'.length));
       }
@@ -595,7 +603,8 @@ final class _FcpxmlReader {
     Map<String, String> meta,
     String trackId,
   ) {
-    final id = meta['com.studio.clipId'] ??
+    final id =
+        meta['com.studio.clipId'] ??
         node['name'] ??
         '${node.name}-${node['offset'] ?? '0s'}';
     final start = InterchangeTime.parseFcpxml(node['offset'] ?? '0s');
@@ -662,7 +671,8 @@ final class _FcpxmlReader {
   }
 
   MediaReference? _mediaFrom(XmlElement node, Map<String, String> meta) {
-    final src = node.childrenNamed('media-rep').firstOrNull?['src'] ??
+    final src =
+        node.childrenNamed('media-rep').firstOrNull?['src'] ??
         meta['com.studio.mediaUrl'];
     final mediaId = meta['com.studio.mediaId'];
     final name = meta['com.studio.mediaName'];
@@ -800,7 +810,8 @@ final class _FcpxmlReader {
     if (!_knownElements.contains(node.name)) {
       sink.add(
         code: InterchangeWarningCode.fcpxmlUnknownElement,
-        message: 'Unknown FCPXML element <${node.name}> was skipped or ignored.',
+        message:
+            'Unknown FCPXML element <${node.name}> was skipped or ignored.',
         feature: node.name,
       );
     }

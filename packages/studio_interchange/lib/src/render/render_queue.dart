@@ -182,8 +182,9 @@ final class RenderQueueManager {
     if (next == null) {
       return null;
     }
-    final attemptCount =
-        next.attemptOpen ? next.attemptCount : next.attemptCount + 1;
+    final attemptCount = next.attemptOpen
+        ? next.attemptCount
+        : next.attemptCount + 1;
     final started = next.copyWith(
       status: RenderJobStatus.running,
       attemptCount: attemptCount,

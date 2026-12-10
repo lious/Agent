@@ -55,6 +55,32 @@ int outputFrameCountKeepingDuration({
   return q.toInt();
 }
 
+/// Keep program duration when converting evaluated 48 kHz PCM to another
+/// export-file sample rate: count_out = round(count_in * toHz / fromHz)
+/// with ties-to-even (same rounding as [outputFrameCountKeepingDuration]).
+int outputAudioSampleCountKeepingDuration({
+  required int programSampleCount,
+  required int fromHz,
+  required int toHz,
+}) {
+  if (programSampleCount < 1) {
+    throw ArgumentError('programSampleCount must be >= 1');
+  }
+  if (fromHz < 1 || toHz < 1) {
+    throw ArgumentError('sample rates must be positive');
+  }
+  final num = BigInt.from(programSampleCount) * BigInt.from(toHz);
+  final den = BigInt.from(fromHz);
+  final q = num ~/ den;
+  final rem = num % den;
+  if (rem == BigInt.zero) return q.toInt();
+  final twice = rem * BigInt.two;
+  if (twice > den || (twice == den && q.isOdd)) {
+    return (q + BigInt.one).toInt();
+  }
+  return q.toInt();
+}
+
 final class FittedProgramRgba {
   const FittedProgramRgba({
     required this.width,

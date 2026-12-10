@@ -36,7 +36,7 @@ final class S1NativeCpuFrameSource {
   /// Preview a specific document at time. Export must pass the frozen document
   /// so live edits after export-start do not change that task's frames.
   final Future<SourcePreviewFrame> Function(ProjectDocument document, Q time)
-      previewDocumentAt;
+  previewDocumentAt;
 
   /// Callable as [S1NativeProgramFrameSource].
   Future<ProgramFramePixels> call(ProgramCompositorInput input) async {

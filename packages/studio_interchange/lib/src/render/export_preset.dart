@@ -80,15 +80,15 @@ final class ExportPreset {
   }
 
   Map<String, String> get fingerprintFields => {
-        'id': id.name,
-        'container': container,
-        'videoCodec': ?videoCodec,
-        'audioCodec': audioCodec,
-        'videoBitrateKbps': ?videoBitrateKbps?.toString(),
-        'audioBitrateKbps': ?audioBitrateKbps?.toString(),
-        'quality': ?quality,
-        'audioOnly': '$isAudioOnly',
-      };
+    'id': id.name,
+    'container': container,
+    'videoCodec': ?videoCodec,
+    'audioCodec': audioCodec,
+    'videoBitrateKbps': ?videoBitrateKbps?.toString(),
+    'audioBitrateKbps': ?audioBitrateKbps?.toString(),
+    'quality': ?quality,
+    'audioOnly': '$isAudioOnly',
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -105,14 +105,14 @@ final class ExportPreset {
 
   @override
   int get hashCode => Object.hash(
-        id,
-        name,
-        container,
-        videoCodec,
-        audioCodec,
-        videoBitrateKbps,
-        audioBitrateKbps,
-        quality,
-        isAudioOnly,
-      );
+    id,
+    name,
+    container,
+    videoCodec,
+    audioCodec,
+    videoBitrateKbps,
+    audioBitrateKbps,
+    quality,
+    isAudioOnly,
+  );
 }

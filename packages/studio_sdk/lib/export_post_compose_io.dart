@@ -229,3 +229,55 @@ Future<void> _remuxWithExactFrameMap({
     if (await work.exists()) await work.delete(recursive: true);
   }
 }
+
+/// Convert export-file audio from the evaluated 48 kHz program sound to
+/// [sampleRateHz] without re-evaluating program audio (design 3.10).
+/// Keeps video stream; re-encodes AAC. Uses the existing native AAC bit rate
+/// 192 kbps — does not invent a new product audio-bitrate tier.
+Future<void> remuxExportAudioSampleRate({
+  required String sourcePath,
+  required String outputPath,
+  required int sampleRateHz,
+  required int expectedSampleCount,
+  String ffmpegPath = 'ffmpeg',
+  int audioBitrateBps = 192000,
+}) async {
+  if (sampleRateHz != 44100 && sampleRateHz != 48000) {
+    throw ArgumentError('unsupported export audio sample rate: $sampleRateHz');
+  }
+  if (sampleRateHz == 48000) {
+    throw ArgumentError('remuxExportAudioSampleRate is only for a rate change');
+  }
+  if (expectedSampleCount < 1) {
+    throw ArgumentError('expectedSampleCount must be >= 1');
+  }
+  // aresample then atrim to the duration-keeping sample count (design 3.10).
+  final r = await Process.run(ffmpegPath, [
+    '-y',
+    '-hide_banner',
+    '-i',
+    sourcePath,
+    '-map',
+    '0:v:0?',
+    '-map',
+    '0:a:0',
+    '-c:v',
+    'copy',
+    '-af',
+    'aresample=$sampleRateHz:async=1,atrim=end_sample=$expectedSampleCount,asetpts=N/SR/TB',
+    '-c:a',
+    'aac',
+    '-ar',
+    '$sampleRateHz',
+    '-ac',
+    '2',
+    '-b:a',
+    '$audioBitrateBps',
+    '-movflags',
+    '+faststart',
+    outputPath,
+  ]);
+  if (r.exitCode != 0 || !File(outputPath).existsSync()) {
+    throw StateError('export audio sample-rate remux failed: ${r.stderr}');
+  }
+}

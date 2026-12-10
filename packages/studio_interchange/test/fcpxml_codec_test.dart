@@ -28,32 +28,35 @@ void main() {
     );
   });
 
-  test('round-trip preserves tracks, source ins/outs, effects, and markers', () {
-    final original = richTimeline();
-    final exported = codec.export(original);
-    final imported = codec.import(exported.document);
-    expect(imported.hasErrors, isFalse);
-    final round = imported.timeline!;
-    expect(round.id, original.id);
-    expect(round.frameRate, original.frameRate);
-    expect(round.width, 1920);
-    expect(round.height, 1080);
-    expect(round.tracks.map((track) => '${track.id}:${track.kind.name}'), [
-      'v1:video',
-      'v2:video',
-      'a1:audio',
-      'a2:audio',
-      'cc1:caption',
-    ]);
-    final clip = clipOf(round, 'v1-c1')!;
-    expect(clip.sourceIn, clipOf(original, 'v1-c1')!.sourceIn);
-    expect(clip.sourceOut, clipOf(original, 'v1-c1')!.sourceOut);
-    expect(clip.effects.single.parameters['sigma'], '3.5');
-    expect(clip.metadata['scene'], '1');
-    expect(round.markers.single.comment, 'Downbeat');
-    expect(round.metadata['show'], 'pilot');
-    expect(codec.export(round).document, exported.document);
-  });
+  test(
+    'round-trip preserves tracks, source ins/outs, effects, and markers',
+    () {
+      final original = richTimeline();
+      final exported = codec.export(original);
+      final imported = codec.import(exported.document);
+      expect(imported.hasErrors, isFalse);
+      final round = imported.timeline!;
+      expect(round.id, original.id);
+      expect(round.frameRate, original.frameRate);
+      expect(round.width, 1920);
+      expect(round.height, 1080);
+      expect(round.tracks.map((track) => '${track.id}:${track.kind.name}'), [
+        'v1:video',
+        'v2:video',
+        'a1:audio',
+        'a2:audio',
+        'cc1:caption',
+      ]);
+      final clip = clipOf(round, 'v1-c1')!;
+      expect(clip.sourceIn, clipOf(original, 'v1-c1')!.sourceIn);
+      expect(clip.sourceOut, clipOf(original, 'v1-c1')!.sourceOut);
+      expect(clip.effects.single.parameters['sigma'], '3.5');
+      expect(clip.metadata['scene'], '1');
+      expect(round.markers.single.comment, 'Downbeat');
+      expect(round.metadata['show'], 'pilot');
+      expect(codec.export(round).document, exported.document);
+    },
+  );
 
   test('missing frame size emits a default-format warning', () {
     final timeline = InterchangeTimeline(
@@ -85,8 +88,10 @@ void main() {
     );
   });
 
-  test('unknown elements and attributes are reported, not dropped silently', () {
-    const document = '''
+  test(
+    'unknown elements and attributes are reported, not dropped silently',
+    () {
+      const document = '''
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE fcpxml>
 <fcpxml version="1.11">
@@ -109,16 +114,17 @@ void main() {
   </library>
 </fcpxml>
 ''';
-    final result = codec.import(document);
-    expect(result.timeline, isNotNull);
-    expect(
-      result.warnings.map((w) => w.code),
-      containsAll([
-        InterchangeWarningCode.fcpxmlUnknownAttribute,
-        InterchangeWarningCode.fcpxmlUnknownElement,
-      ]),
-    );
-  });
+      final result = codec.import(document);
+      expect(result.timeline, isNotNull);
+      expect(
+        result.warnings.map((w) => w.code),
+        containsAll([
+          InterchangeWarningCode.fcpxmlUnknownAttribute,
+          InterchangeWarningCode.fcpxmlUnknownElement,
+        ]),
+      );
+    },
+  );
 
   test('invalid XML is a structured error', () {
     final result = codec.import('<not-fcpxml/>');

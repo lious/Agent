@@ -2259,8 +2259,9 @@ final class StudioWorkspace {
   Future<Map<String, dynamic>> playTimeline({
     String? sink,
     bool includeEmbeddedAudioInProgramAudio = false,
-    ProgramLimiterChoice limiterChoice =
-        const ProgramLimiterChoice(enabled: false),
+    ProgramLimiterChoice limiterChoice = const ProgramLimiterChoice(
+      enabled: false,
+    ),
   }) async {
     _requireMedia();
     if (_media!.capabilities['pulseServicePlaybackV1'] != true) {
@@ -2318,9 +2319,7 @@ final class StudioWorkspace {
         final asset = (d['assets'] as List).singleWhere(
           (a) => a['id'] == clip['source']['id'],
         );
-        final file = await _blobs!.resolve(
-          asset['originalBlobHash'] as String,
-        );
+        final file = await _blobs!.resolve(asset['originalBlobHash'] as String);
         check();
         final fact = await media.probeAsync(file);
         check();
@@ -2504,8 +2503,9 @@ final class StudioWorkspace {
     File destination, {
     bool includeEmbeddedAudio = false,
     bool? includeEmbeddedAudioInProgramAudio,
-    ProgramLimiterChoice limiterChoice =
-        const ProgramLimiterChoice(enabled: false),
+    ProgramLimiterChoice limiterChoice = const ProgramLimiterChoice(
+      enabled: false,
+    ),
     List<int> captureFrames = const [],
     ExportOutputSelection outputSelection = const ExportOutputSelection.raw(),
   }) async {
@@ -2824,6 +2824,30 @@ final class StudioWorkspace {
         await remuxed.rename(stage.path);
         exportFile = stage;
       }
+      final outAudioHz = outputSelection.resolveAudioSampleRateHz();
+      var outAudioSamples = audioPcm == null
+          ? 0
+          : audioPcm['sampleCount'] as int;
+      if (renderAudio && outAudioHz != 48000) {
+        // Program sound was evaluated at 48 kHz; file rate is post-compose.
+        outAudioSamples = outputAudioSampleCountKeepingDuration(
+          programSampleCount: audioPcm!['sampleCount'] as int,
+          fromHz: 48000,
+          toHz: outAudioHz,
+        );
+        final resampled = File('${stage.path}.ar.mp4');
+        if (await resampled.exists()) await resampled.delete();
+        await remuxExportAudioSampleRate(
+          sourcePath: stage.absolute.path,
+          outputPath: resampled.absolute.path,
+          sampleRateHz: outAudioHz,
+          expectedSampleCount: outAudioSamples,
+        );
+        checkCanceled();
+        await stage.delete();
+        await resampled.rename(stage.path);
+        exportFile = stage;
+      }
       final verified = await _media!.probeAsync(exportFile);
       checkCanceled();
       final video = (verified['streams'] as List).singleWhere(
@@ -2834,7 +2858,8 @@ final class StudioWorkspace {
         assetId: 'export',
       );
       final probedFps = video['fps'] as Map?;
-      final fpsMatches = probedFps != null &&
+      final fpsMatches =
+          probedFps != null &&
           probedFps['n'] is int &&
           probedFps['d'] is int &&
           (probedFps['n'] as int) * postCompose.outputFps.d ==
@@ -2865,25 +2890,29 @@ final class StudioWorkspace {
               a['durationTimeBase']['d'] as int,
             );
         if (a['codec'] != 'aac' ||
-            a['sampleRate'] != 48000 ||
+            a['sampleRate'] != outAudioHz ||
             a['channels'] != 2 ||
-            BigInt.parse(a['startPTS'] as String) != BigInt.zero ||
-            duration != Q.of(audioPcm!['sampleCount'] as int, 48000)) {
+            BigInt.parse(a['startPTS'] as String) != BigInt.zero) {
+          throw const StudioException('AUDIO_EXPORT_VERIFICATION_FAILED');
+        }
+        if (duration != Q.of(outAudioSamples, outAudioHz)) {
           throw const StudioException('AUDIO_EXPORT_VERIFICATION_FAILED');
         }
         if (tb <= Q.of(0)) {
           throw const StudioException('AUDIO_EXPORT_VERIFICATION_FAILED');
         }
-        final decoded = await _media!.decodeAudioAsync({
-          'path': stage.path,
-          'outputPath': '${audioDirectory!.path}/verified.f32',
-          'streamIndex': a['index'],
-          'startSample': 0,
-          'sampleCount': audioPcm['sampleCount'],
-        });
-        if (decoded['writtenSamples'] != audioPcm['sampleCount'] ||
-            decoded['firstDecodedSample'] != 0) {
-          throw const StudioException('AUDIO_EXPORT_VERIFICATION_FAILED');
+        if (outAudioHz == 48000) {
+          final decoded = await _media!.decodeAudioAsync({
+            'path': stage.path,
+            'outputPath': '${audioDirectory!.path}/verified.f32',
+            'streamIndex': a['index'],
+            'startSample': 0,
+            'sampleCount': audioPcm!['sampleCount'],
+          });
+          if (decoded['writtenSamples'] != audioPcm['sampleCount'] ||
+              decoded['firstDecodedSample'] != 0) {
+            throw const StudioException('AUDIO_EXPORT_VERIFICATION_FAILED');
+          }
         }
       }
       final hash = await hashLocalFile(stage);

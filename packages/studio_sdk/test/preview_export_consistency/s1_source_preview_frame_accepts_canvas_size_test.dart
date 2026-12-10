@@ -5,19 +5,15 @@ import 'package:test/test.dart';
 /// Design v6 §6.4 S1: SourcePreviewFrame on the program-frame path must admit
 /// dimensions up to the native FRAME_SIZE_LIMIT (8192), not product-cap at 128.
 void main() {
-  Map<String, dynamic> frame({
-    required int width,
-    required int height,
-  }) =>
-      {
-        'width': width,
-        'height': height,
-        'rgba': List<int>.filled(width * height * 4, 0),
-        'pts': '0',
-        'startPts': '0',
-        'timeBase': {'n': '1', 'd': 1},
-        'packetsRead': 0,
-      };
+  Map<String, dynamic> frame({required int width, required int height}) => {
+    'width': width,
+    'height': height,
+    'rgba': List<int>.filled(width * height * 4, 0),
+    'pts': '0',
+    'startPts': '0',
+    'timeBase': {'n': '1', 'd': 1},
+    'packetsRead': 0,
+  };
 
   test('SourcePreviewFrame accepts 180x320 program-frame size', () {
     final f = SourcePreviewFrame(frame(width: 180, height: 320));
@@ -32,11 +28,14 @@ void main() {
     expect(f.height, 2160);
   });
 
-  test('SourcePreviewFrame accepts 8192 long edge (schema FRAME_SIZE_LIMIT)', () {
-    final f = SourcePreviewFrame(frame(width: 8192, height: 1152));
-    expect(f.width, 8192);
-    expect(f.height, 1152);
-  });
+  test(
+    'SourcePreviewFrame accepts 8192 long edge (schema FRAME_SIZE_LIMIT)',
+    () {
+      final f = SourcePreviewFrame(frame(width: 8192, height: 1152));
+      expect(f.width, 8192);
+      expect(f.height, 1152);
+    },
+  );
 
   test('SourcePreviewFrame still rejects above FRAME_SIZE_LIMIT', () {
     expect(

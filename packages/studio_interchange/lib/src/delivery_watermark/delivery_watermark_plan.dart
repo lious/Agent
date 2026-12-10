@@ -104,7 +104,10 @@ final class PlannedDeliveryWatermarkText {
       marginY: deliveryWatermarkRequireJsonInt(json, 'marginY'),
       xExpr: deliveryWatermarkRequireJsonString(json, 'xExpr'),
       yExpr: deliveryWatermarkRequireJsonString(json, 'yExpr'),
-      drawtextFilter: deliveryWatermarkRequireJsonString(json, 'drawtextFilter'),
+      drawtextFilter: deliveryWatermarkRequireJsonString(
+        json,
+        'drawtextFilter',
+      ),
       fromPresetDefaults: deliveryWatermarkRequireJsonBool(
         json,
         'fromPresetDefaults',
@@ -132,23 +135,23 @@ final class PlannedDeliveryWatermarkText {
   final bool fromPresetDefaults;
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'alpha': alpha,
-        'anchor': anchor.toJson(),
-        'boxBorderW': boxBorderW,
-        'boxColor': boxColor,
-        'drawBox': drawBox,
-        'drawtextFilter': drawtextFilter,
-        'font': font,
-        'fontColor': fontColor,
-        'fontSize': fontSize,
-        if (fontfile != null) 'fontfile': fontfile,
-        'fromPresetDefaults': fromPresetDefaults,
-        'marginX': marginX,
-        'marginY': marginY,
-        'text': text,
-        'xExpr': xExpr,
-        'yExpr': yExpr,
-      };
+    'alpha': alpha,
+    'anchor': anchor.toJson(),
+    'boxBorderW': boxBorderW,
+    'boxColor': boxColor,
+    'drawBox': drawBox,
+    'drawtextFilter': drawtextFilter,
+    'font': font,
+    'fontColor': fontColor,
+    'fontSize': fontSize,
+    if (fontfile != null) 'fontfile': fontfile,
+    'fromPresetDefaults': fromPresetDefaults,
+    'marginX': marginX,
+    'marginY': marginY,
+    'text': text,
+    'xExpr': xExpr,
+    'yExpr': yExpr,
+  };
 
   String toCanonicalJsonString() =>
       deliveryWatermarkEncodeCanonicalJson(toJson());
@@ -175,23 +178,23 @@ final class PlannedDeliveryWatermarkText {
 
   @override
   int get hashCode => Object.hash(
-        text,
-        anchor,
-        fontSize,
-        fontColor,
-        alpha,
-        font,
-        fontfile,
-        drawBox,
-        boxColor,
-        boxBorderW,
-        marginX,
-        marginY,
-        xExpr,
-        yExpr,
-        drawtextFilter,
-        fromPresetDefaults,
-      );
+    text,
+    anchor,
+    fontSize,
+    fontColor,
+    alpha,
+    font,
+    fontfile,
+    drawBox,
+    boxColor,
+    boxBorderW,
+    marginX,
+    marginY,
+    xExpr,
+    yExpr,
+    drawtextFilter,
+    fromPresetDefaults,
+  );
 }
 
 /// Resolved logo overlay placement that survived clamping.
@@ -323,23 +326,23 @@ final class PlannedDeliveryWatermarkLogo {
   final String overlayFilter;
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'bottomInset': bottomInset,
-        'clampedGeometry': clampedGeometry,
-        'fromPresetDefaults': fromPresetDefaults,
-        if (height != null) 'height': height,
-        'leftInset': leftInset,
-        'overlayFilter': overlayFilter,
-        'padName': padName,
-        'placementKind': placementKind.toJson(),
-        'rightInset': rightInset,
-        'snappedEven': snappedEven,
-        'topInset': topInset,
-        if (width != null) 'width': width,
-        if (x != null) 'x': x,
-        'xExpr': xExpr,
-        if (y != null) 'y': y,
-        'yExpr': yExpr,
-      };
+    'bottomInset': bottomInset,
+    'clampedGeometry': clampedGeometry,
+    'fromPresetDefaults': fromPresetDefaults,
+    if (height != null) 'height': height,
+    'leftInset': leftInset,
+    'overlayFilter': overlayFilter,
+    'padName': padName,
+    'placementKind': placementKind.toJson(),
+    'rightInset': rightInset,
+    'snappedEven': snappedEven,
+    'topInset': topInset,
+    if (width != null) 'width': width,
+    if (x != null) 'x': x,
+    'xExpr': xExpr,
+    if (y != null) 'y': y,
+    'yExpr': yExpr,
+  };
 
   String toCanonicalJsonString() =>
       deliveryWatermarkEncodeCanonicalJson(toJson());
@@ -366,23 +369,23 @@ final class PlannedDeliveryWatermarkLogo {
 
   @override
   int get hashCode => Object.hash(
-        placementKind,
-        padName,
-        xExpr,
-        yExpr,
-        x,
-        y,
-        width,
-        height,
-        leftInset,
-        rightInset,
-        topInset,
-        bottomInset,
-        clampedGeometry,
-        snappedEven,
-        fromPresetDefaults,
-        overlayFilter,
-      );
+    placementKind,
+    padName,
+    xExpr,
+    yExpr,
+    x,
+    y,
+    width,
+    height,
+    leftInset,
+    rightInset,
+    topInset,
+    bottomInset,
+    clampedGeometry,
+    snappedEven,
+    fromPresetDefaults,
+    overlayFilter,
+  );
 }
 
 /// Deterministic persistent delivery-watermark plan.
@@ -478,16 +481,16 @@ final class DeliveryWatermarkPlan {
       ),
       appliedText:
           json.containsKey('appliedText') && json['appliedText'] != null
-              ? PlannedDeliveryWatermarkText.fromJson(
-                  deliveryWatermarkRequireJsonMap(json, 'appliedText'),
-                )
-              : null,
+          ? PlannedDeliveryWatermarkText.fromJson(
+              deliveryWatermarkRequireJsonMap(json, 'appliedText'),
+            )
+          : null,
       appliedLogo:
           json.containsKey('appliedLogo') && json['appliedLogo'] != null
-              ? PlannedDeliveryWatermarkLogo.fromJson(
-                  deliveryWatermarkRequireJsonMap(json, 'appliedLogo'),
-                )
-              : null,
+          ? PlannedDeliveryWatermarkLogo.fromJson(
+              deliveryWatermarkRequireJsonMap(json, 'appliedLogo'),
+            )
+          : null,
       issues: [
         for (final item in deliveryWatermarkRequireJsonList(json, 'issues'))
           DeliveryWatermarkIssue.fromJson(
@@ -495,15 +498,17 @@ final class DeliveryWatermarkPlan {
           ),
       ],
       filterNames: [
-        for (final item
-            in deliveryWatermarkRequireJsonList(json, 'filterNames'))
+        for (final item in deliveryWatermarkRequireJsonList(
+          json,
+          'filterNames',
+        ))
           switch (item) {
             final String value => value,
             _ => throw ArgumentError.value(
-                item,
-                'filterNames[]',
-                'must be a string',
-              ),
+              item,
+              'filterNames[]',
+              'must be a string',
+            ),
           },
       ],
       schemaVersion: deliveryWatermarkRequireJsonString(json, 'schemaVersion'),
@@ -531,8 +536,8 @@ final class DeliveryWatermarkPlan {
   DeliveryWatermarkPreset get preset => config.preset;
 
   bool get hasErrors => issues.any(
-        (issue) => issue.severity == DeliveryWatermarkIssueSeverity.error,
-      );
+    (issue) => issue.severity == DeliveryWatermarkIssueSeverity.error,
+  );
 
   DeliveryWatermarkIssue? get insufficientPayloadIssue {
     for (final issue in issues) {
@@ -545,17 +550,17 @@ final class DeliveryWatermarkPlan {
   }
 
   Map<String, Object?> toJson() => <String, Object?>{
-        if (appliedLogo != null) 'appliedLogo': appliedLogo!.toJson(),
-        if (appliedText != null) 'appliedText': appliedText!.toJson(),
-        'config': config.toJson(),
-        'filterGraph': filterGraph,
-        'filterNames': filterNames,
-        'issues': [for (final issue in issues) issue.toJson()],
-        'ok': ok,
-        'outputPixelFormat': outputPixelFormat,
-        'request': request.toJson(),
-        'schemaVersion': schemaVersion,
-      };
+    if (appliedLogo != null) 'appliedLogo': appliedLogo!.toJson(),
+    if (appliedText != null) 'appliedText': appliedText!.toJson(),
+    'config': config.toJson(),
+    'filterGraph': filterGraph,
+    'filterNames': filterNames,
+    'issues': [for (final issue in issues) issue.toJson()],
+    'ok': ok,
+    'outputPixelFormat': outputPixelFormat,
+    'request': request.toJson(),
+    'schemaVersion': schemaVersion,
+  };
 
   String toCanonicalJsonString() =>
       deliveryWatermarkEncodeCanonicalJson(toJson());
@@ -576,15 +581,15 @@ final class DeliveryWatermarkPlan {
 
   @override
   int get hashCode => Object.hash(
-        ok,
-        request,
-        config,
-        filterGraph,
-        outputPixelFormat,
-        appliedText,
-        appliedLogo,
-        Object.hashAll(issues),
-        Object.hashAll(filterNames),
-        schemaVersion,
-      );
+    ok,
+    request,
+    config,
+    filterGraph,
+    outputPixelFormat,
+    appliedText,
+    appliedLogo,
+    Object.hashAll(issues),
+    Object.hashAll(filterNames),
+    schemaVersion,
+  );
 }

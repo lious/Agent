@@ -37,7 +37,7 @@ void letterboxCropRequireSafeInt(int value, String name) {
       value,
       name,
       'must be in -$letterboxCropMaxSafeInt..$letterboxCropMaxSafeInt '
-          '(2^53 - 1)',
+      '(2^53 - 1)',
     );
   }
 }
@@ -100,10 +100,9 @@ List<T> letterboxCropUnmodifiableList<T>(Iterable<T> source) =>
 
 Map<String, Object?> letterboxCropUnmodifiableMap(
   Map<String, Object?> source,
-) =>
-    Map<String, Object?>.unmodifiable(<String, Object?>{
-      for (final entry in source.entries) entry.key: entry.value,
-    });
+) => Map<String, Object?>.unmodifiable(<String, Object?>{
+  for (final entry in source.entries) entry.key: entry.value,
+});
 
 String letterboxCropRequireJsonString(Map<String, Object?> json, String key) {
   final value = json[key];
@@ -113,10 +112,7 @@ String letterboxCropRequireJsonString(Map<String, Object?> json, String key) {
   return value;
 }
 
-String? letterboxCropOptionalJsonString(
-  Map<String, Object?> json,
-  String key,
-) {
+String? letterboxCropOptionalJsonString(Map<String, Object?> json, String key) {
   if (!json.containsKey(key) || json[key] == null) return null;
   return letterboxCropRequireJsonString(json, key);
 }
@@ -129,10 +125,7 @@ double letterboxCropRequireJsonFinite(Map<String, Object?> json, String key) {
   return letterboxCropCanonicalDouble(value.toDouble(), key);
 }
 
-double? letterboxCropOptionalJsonFinite(
-  Map<String, Object?> json,
-  String key,
-) {
+double? letterboxCropOptionalJsonFinite(Map<String, Object?> json, String key) {
   if (!json.containsKey(key) || json[key] == null) return null;
   return letterboxCropRequireJsonFinite(json, key);
 }
@@ -248,9 +241,7 @@ String letterboxCropEncodeCanonicalValue(Object? value) {
   }
   if (value is String) return letterboxCropEncodeCanonicalString(value);
   if (value is List) {
-    return '[${[
-      for (final item in value) letterboxCropEncodeCanonicalValue(item),
-    ].join(',')}]';
+    return '[${[for (final item in value) letterboxCropEncodeCanonicalValue(item)].join(',')}]';
   }
   if (value is Map) {
     final entries = <String, Object?>{
@@ -264,9 +255,7 @@ String letterboxCropEncodeCanonicalValue(Object? value) {
     ];
     return '{${parts.join(',')}}';
   }
-  throw ArgumentError(
-    'unsupported canonical JSON type: ${value.runtimeType}',
-  );
+  throw ArgumentError('unsupported canonical JSON type: ${value.runtimeType}');
 }
 
 String letterboxCropEncodeCanonicalJson(Map<String, Object?> json) =>

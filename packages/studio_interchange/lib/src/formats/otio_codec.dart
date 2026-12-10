@@ -35,7 +35,10 @@ final class OtioCodec {
         Map<String, Object?>.from(decoded),
         sink,
       ).read();
-      return InterchangeImportResult(timeline: timeline, warnings: sink.warnings);
+      return InterchangeImportResult(
+        timeline: timeline,
+        warnings: sink.warnings,
+      );
     } on FormatException catch (error) {
       sink.add(
         code: InterchangeWarningCode.otioInvalidDocument,
@@ -54,12 +57,7 @@ final class OtioCodec {
   }
 }
 
-const _knownTimelineFields = {
-  'OTIO_SCHEMA',
-  'name',
-  'metadata',
-  'tracks',
-};
+const _knownTimelineFields = {'OTIO_SCHEMA', 'name', 'metadata', 'tracks'};
 const _knownStackFields = {
   'OTIO_SCHEMA',
   'name',
@@ -145,9 +143,7 @@ final class _OtioWriter {
       'tracks': <String, Object?>{
         'OTIO_SCHEMA': 'Stack.1',
         'name': 'tracks',
-        'children': [
-          for (final track in timeline.tracks) _writeTrack(track),
-        ],
+        'children': [for (final track in timeline.tracks) _writeTrack(track)],
         'markers': [
           for (final marker in timeline.markers) _writeMarker(marker),
         ],
@@ -181,7 +177,12 @@ final class _OtioWriter {
         children.add(_writeClip(item));
       } else if (item is InterchangeGap) {
         children.add(
-          _writeGap(id: item.id, start: item.timelineStart, duration: item.duration, name: item.name),
+          _writeGap(
+            id: item.id,
+            start: item.timelineStart,
+            duration: item.duration,
+            name: item.name,
+          ),
         );
       }
       if (item.timelineEnd > cursor) {
@@ -278,7 +279,8 @@ final class _OtioWriter {
           if (transition.incomingClipId != null)
             'incoming_clip_id': transition.incomingClipId,
           if (transition.wipeCode != null) 'wipe_code': transition.wipeCode,
-          if (transition.parameters.isNotEmpty) 'parameters': transition.parameters,
+          if (transition.parameters.isNotEmpty)
+            'parameters': transition.parameters,
         },
       ),
     };
@@ -290,8 +292,10 @@ final class _OtioWriter {
       'name': media.name,
       'target_url': media.targetUrl,
       if (media.availableStart != null && media.availableDuration != null)
-        'available_range':
-            _timeRange(media.availableStart!, media.availableDuration!),
+        'available_range': _timeRange(
+          media.availableStart!,
+          media.availableDuration!,
+        ),
       'metadata': _studioMetadata(id: media.mediaId),
     };
   }
@@ -308,7 +312,10 @@ final class _OtioWriter {
     };
   }
 
-  Map<String, Object?> _timeRange(InterchangeTime start, InterchangeTime duration) {
+  Map<String, Object?> _timeRange(
+    InterchangeTime start,
+    InterchangeTime duration,
+  ) {
     return {
       'OTIO_SCHEMA': 'TimeRange.1',
       'start_time': _rational(start),
@@ -325,12 +332,12 @@ final class _OtioWriter {
     };
   }
 
-  Map<String, Object?> _studioMetadata({String? id, Map<String, Object?>? extra}) {
+  Map<String, Object?> _studioMetadata({
+    String? id,
+    Map<String, Object?>? extra,
+  }) {
     return {
-      'studio': {
-        'id': ?id,
-        ...?extra,
-      },
+      'studio': {'id': ?id, ...?extra},
     };
   }
 
@@ -429,8 +436,8 @@ final class _OtioReader {
       json['kind'] as String?,
       metadata['kind'] as String?,
     );
-    final id = (metadata['id'] as String?) ??
-        (json['name'] as String? ?? 'track');
+    final id =
+        (metadata['id'] as String?) ?? (json['name'] as String? ?? 'track');
     var cursor = InterchangeTime.zero;
     final items = <InterchangeItem>[];
     final children = json['children'] as List<Object?>? ?? const [];
@@ -457,7 +464,10 @@ final class _OtioReader {
     );
   }
 
-  InterchangeItem? _readItem(Map<String, Object?> json, InterchangeTime cursor) {
+  InterchangeItem? _readItem(
+    Map<String, Object?> json,
+    InterchangeTime cursor,
+  ) {
     final schema = json['OTIO_SCHEMA'] as String? ?? '';
     if (schema.startsWith('Clip.')) {
       return _readClip(json, cursor);
@@ -480,14 +490,13 @@ final class _OtioReader {
     _warnUnknown(json, _knownClipFields, schema: json['OTIO_SCHEMA']);
     final metadata = _studio(json['metadata']);
     final sourceRange = _readTimeRange(json['source_range']);
-    final timelineStart =
-        _timeFromStudio(metadata['timeline_start']) ?? cursor;
-    final duration = _timeFromStudio(metadata['duration']) ??
+    final timelineStart = _timeFromStudio(metadata['timeline_start']) ?? cursor;
+    final duration =
+        _timeFromStudio(metadata['duration']) ??
         sourceRange?.duration ??
         InterchangeTime.zero;
     final sourceIn = sourceRange?.start ?? InterchangeTime.zero;
-    final sourceOut = sourceIn +
-        (sourceRange?.duration ?? duration);
+    final sourceOut = sourceIn + (sourceRange?.duration ?? duration);
     final mediaJson = json['media_reference'];
     MediaReference? media;
     if (mediaJson is Map) {
@@ -500,8 +509,8 @@ final class _OtioReader {
         effects.add(_readEffect(Map<String, Object?>.from(effect)));
       }
     }
-    final id = (metadata['id'] as String?) ??
-        (json['name'] as String? ?? 'clip');
+    final id =
+        (metadata['id'] as String?) ?? (json['name'] as String? ?? 'clip');
     _collectMarkers(json, trackId: null, clipId: id);
     return InterchangeClip(
       id: id,
@@ -542,7 +551,8 @@ final class _OtioReader {
     final outOffset = _readRational(json['out_offset']) ?? InterchangeTime.zero;
     final duration =
         _timeFromStudio(metadata['duration']) ?? (inOffset + outOffset);
-    final start = _timeFromStudio(metadata['timeline_start']) ??
+    final start =
+        _timeFromStudio(metadata['timeline_start']) ??
         (cursor - inOffset < InterchangeTime.zero
             ? InterchangeTime.zero
             : cursor - inOffset);
@@ -576,7 +586,8 @@ final class _OtioReader {
     final metadata = _studio(json['metadata']);
     return InterchangeEffect(
       id: (metadata['id'] as String?) ?? (json['name'] as String? ?? 'effect'),
-      effectId: (json['effect_name'] as String?) ??
+      effectId:
+          (json['effect_name'] as String?) ??
           (json['name'] as String? ?? 'effect'),
       name: json['name'] as String? ?? 'effect',
       parameters: _stringMap(metadata['parameters']),
@@ -599,7 +610,8 @@ final class _OtioReader {
       final range = _readTimeRange(map['marked_range']);
       _markers.add(
         InterchangeMarker(
-          id: (metadata['id'] as String?) ??
+          id:
+              (metadata['id'] as String?) ??
               (map['name'] as String? ?? 'marker'),
           time: range?.start ?? InterchangeTime.zero,
           name: map['name'] as String? ?? 'Marker',
@@ -621,7 +633,8 @@ final class _OtioReader {
       if (!known.contains(key)) {
         sink.add(
           code: InterchangeWarningCode.otioUnknownField,
-          message: 'OTIO field "$key" on ${schema ?? 'object'} was preserved only if it mapped to Studio metadata.',
+          message:
+              'OTIO field "$key" on ${schema ?? 'object'} was preserved only if it mapped to Studio metadata.',
           feature: key,
         );
       }
@@ -715,9 +728,7 @@ final class _OtioReader {
     if (raw is! Map) {
       return const {};
     }
-    return {
-      for (final entry in raw.entries) '${entry.key}': '${entry.value}',
-    };
+    return {for (final entry in raw.entries) '${entry.key}': '${entry.value}'};
   }
 
   TrackKind _kindFrom(String? otioKind, String? studioKind) {

@@ -65,17 +65,32 @@ enum ExportFrameRateOption {
   static const List<int> fixedFpsValues = [24, 25, 30, 50, 60];
 
   int? get fps => switch (this) {
-        ExportFrameRateOption.followSequence => null,
-        ExportFrameRateOption.fps24 => 24,
-        ExportFrameRateOption.fps25 => 25,
-        ExportFrameRateOption.fps30 => 30,
-        ExportFrameRateOption.fps50 => 50,
-        ExportFrameRateOption.fps60 => 60,
-      };
+    ExportFrameRateOption.followSequence => null,
+    ExportFrameRateOption.fps24 => 24,
+    ExportFrameRateOption.fps25 => 25,
+    ExportFrameRateOption.fps30 => 30,
+    ExportFrameRateOption.fps50 => 50,
+    ExportFrameRateOption.fps60 => 60,
+  };
 }
 
 /// Video bitrate tier labels aligned with Jianying lower/recommended/higher/custom.
 enum ExportVideoBitrateTier { lower, recommended, higher, custom }
+
+/// Export file audio sample rate (design 3.10 two layers).
+/// Program sound stays evaluated at 48 kHz; 44.1 kHz is a post-compose
+/// conversion of that PCM before/at file encode — not a second evaluation.
+enum ExportAudioSampleRate {
+  hz48000,
+  hz44100;
+
+  static const ExportAudioSampleRate defaultOption = hz48000;
+
+  int get hz => switch (this) {
+    ExportAudioSampleRate.hz48000 => 48000,
+    ExportAudioSampleRate.hz44100 => 44100,
+  };
+}
 
 /// Textbook SDR Mbps figures transcribed second-hand; not product-measured.
 abstract final class ExportVideoBitrateGuide {
@@ -93,9 +108,7 @@ abstract final class ExportVideoBitrateGuide {
 /// Positive rational frame rate for export parameters. Keeps non-integer
 /// sequence rates such as 30000/1001; not restricted to integers.
 final class ExportRational {
-  const ExportRational(this.n, this.d)
-      : assert(n > 0),
-        assert(d > 0);
+  const ExportRational(this.n, this.d) : assert(n > 0), assert(d > 0);
 
   final int n;
   final int d;
@@ -120,6 +133,9 @@ final class ExportRational {
 /// program canvas size. [customWidth]/[customHeight] are only for custom.
 /// [videoBitrateTier] is a label only; it does not change [ExportPreset]
 /// bitrates, and the second-hand 6/16/25 Mbit/s figures are not applied.
+/// [audioSampleRate] is the export file rate after the 48 kHz program sound
+/// is evaluated. [audioBitrateBps] stays null: audio bitrate tiers are not
+/// aligned yet (design 3.10).
 final class ExportOutputSelection {
   factory ExportOutputSelection({
     ExportResolutionOption? resolution,
@@ -128,11 +144,20 @@ final class ExportOutputSelection {
     int? customHeight,
     ExportFrameRateOption frameRate = ExportFrameRateOption.followSequence,
     ExportVideoBitrateTier? videoBitrateTier,
+    ExportAudioSampleRate audioSampleRate = ExportAudioSampleRate.hz48000,
+    int? audioBitrateBps,
   }) {
     if (resolution != null &&
         resolution.id != ExportResolutionPresetId.custom &&
         (customWidth != null || customHeight != null)) {
-      throw ArgumentError('custom size is only for the custom resolution option');
+      throw ArgumentError(
+        'custom size is only for the custom resolution option',
+      );
+    }
+    if (audioBitrateBps != null) {
+      throw ArgumentError(
+        'audio bitrate tiers are not aligned yet; do not set audioBitrateBps',
+      );
     }
     return ExportOutputSelection.raw(
       resolution: resolution,
@@ -141,6 +166,8 @@ final class ExportOutputSelection {
       customHeight: customHeight,
       frameRate: frameRate,
       videoBitrateTier: videoBitrateTier,
+      audioSampleRate: audioSampleRate,
+      audioBitrateBps: audioBitrateBps,
     );
   }
 
@@ -151,6 +178,8 @@ final class ExportOutputSelection {
     this.customHeight,
     this.frameRate = ExportFrameRateOption.followSequence,
     this.videoBitrateTier,
+    this.audioSampleRate = ExportAudioSampleRate.hz48000,
+    this.audioBitrateBps,
   });
 
   final ExportResolutionOption? resolution;
@@ -159,6 +188,10 @@ final class ExportOutputSelection {
   final int? customHeight;
   final ExportFrameRateOption frameRate;
   final ExportVideoBitrateTier? videoBitrateTier;
+  final ExportAudioSampleRate audioSampleRate;
+
+  /// Always null until design aligns audio bitrate tiers; callers must not set.
+  final int? audioBitrateBps;
 
   /// Output width×height, or null when no resolution was chosen.
   (int, int)? resolveOutputSize() {
@@ -172,7 +205,9 @@ final class ExportOutputSelection {
       return (w, h);
     }
     if (customWidth != null || customHeight != null) {
-      throw ArgumentError('custom size is only for the custom resolution option');
+      throw ArgumentError(
+        'custom size is only for the custom resolution option',
+      );
     }
     return portrait ? r.portrait : r.landscape;
   }
@@ -184,6 +219,9 @@ final class ExportOutputSelection {
     return ExportRational(fps, 1);
   }
 
+  /// File audio sample rate in Hz. Program evaluation stays 48 kHz.
+  int resolveAudioSampleRateHz() => audioSampleRate.hz;
+
   @override
   bool operator ==(Object other) =>
       other is ExportOutputSelection &&
@@ -192,15 +230,96 @@ final class ExportOutputSelection {
       other.customWidth == customWidth &&
       other.customHeight == customHeight &&
       other.frameRate == frameRate &&
-      other.videoBitrateTier == videoBitrateTier;
+      other.videoBitrateTier == videoBitrateTier &&
+      other.audioSampleRate == audioSampleRate &&
+      other.audioBitrateBps == audioBitrateBps;
 
   @override
   int get hashCode => Object.hash(
-        resolution?.id,
-        portrait,
-        customWidth,
-        customHeight,
-        frameRate,
-        videoBitrateTier,
-      );
+    resolution?.id,
+    portrait,
+    customWidth,
+    customHeight,
+    frameRate,
+    videoBitrateTier,
+    audioSampleRate,
+    audioBitrateBps,
+  );
+}
+
+/// Map product-shell export control choices to [ExportOutputSelection].
+/// Keys match the studio_editor_ui export dropdown values.
+ExportOutputSelection buildExportOutputSelectionFromUi({
+  required String resolutionKey,
+  bool portrait = false,
+  int? customWidth,
+  int? customHeight,
+  required String frameRateKey,
+  required String audioSampleRateKey,
+  String? videoBitrateTierKey,
+}) {
+  ExportResolutionOption? resolution;
+  int? cw = customWidth;
+  int? ch = customHeight;
+  switch (resolutionKey) {
+    case 'followCanvas':
+      resolution = null;
+      cw = null;
+      ch = null;
+    case '720':
+      resolution = ExportResolutionOption.p720;
+      cw = null;
+      ch = null;
+    case '1080':
+      resolution = ExportResolutionOption.p1080;
+      cw = null;
+      ch = null;
+    case '2k':
+      resolution = ExportResolutionOption.p2k;
+      cw = null;
+      ch = null;
+    case '4k':
+      resolution = ExportResolutionOption.p4k;
+      cw = null;
+      ch = null;
+    case 'custom':
+      resolution = ExportResolutionOption.custom;
+    default:
+      throw ArgumentError('unknown export resolution key: $resolutionKey');
+  }
+  final frameRate = switch (frameRateKey) {
+    'followSequence' => ExportFrameRateOption.followSequence,
+    '24' => ExportFrameRateOption.fps24,
+    '25' => ExportFrameRateOption.fps25,
+    '30' => ExportFrameRateOption.fps30,
+    '50' => ExportFrameRateOption.fps50,
+    '60' => ExportFrameRateOption.fps60,
+    _ => throw ArgumentError('unknown export frame-rate key: $frameRateKey'),
+  };
+  final audioSampleRate = switch (audioSampleRateKey) {
+    '48000' => ExportAudioSampleRate.hz48000,
+    '44100' => ExportAudioSampleRate.hz44100,
+    _ => throw ArgumentError(
+      'unknown export audio sample-rate key: $audioSampleRateKey',
+    ),
+  };
+  final tier = switch (videoBitrateTierKey) {
+    null || '' => null,
+    'lower' => ExportVideoBitrateTier.lower,
+    'recommended' => ExportVideoBitrateTier.recommended,
+    'higher' => ExportVideoBitrateTier.higher,
+    'custom' => ExportVideoBitrateTier.custom,
+    _ => throw ArgumentError(
+      'unknown video bitrate tier key: $videoBitrateTierKey',
+    ),
+  };
+  return ExportOutputSelection(
+    resolution: resolution,
+    portrait: portrait,
+    customWidth: cw,
+    customHeight: ch,
+    frameRate: frameRate,
+    videoBitrateTier: tier,
+    audioSampleRate: audioSampleRate,
+  );
 }

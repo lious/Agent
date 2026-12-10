@@ -61,14 +61,14 @@ void main() {
       expect(DeliveryFinisherBakePreset.cropThenBlack1s.emitsBakeGraph, isTrue);
       expect(DeliveryFinisherBakePreset.cropThenBlack2s.emitsBakeGraph, isTrue);
       expect(DeliveryFinisherBakePreset.reportOnly.emitsBakeGraph, isFalse);
-      expect(
-        DeliveryFinisherBakePreset.cropThenBlack1s.defaultSegmentIds,
-        ['crop_160x90', 'pad_black_1s'],
-      );
-      expect(
-        DeliveryFinisherBakePreset.cropThenBlack2s.defaultSegmentIds,
-        ['crop_160x90', 'pad_black_2s'],
-      );
+      expect(DeliveryFinisherBakePreset.cropThenBlack1s.defaultSegmentIds, [
+        'crop_160x90',
+        'pad_black_1s',
+      ]);
+      expect(DeliveryFinisherBakePreset.cropThenBlack2s.defaultSegmentIds, [
+        'crop_160x90',
+        'pad_black_2s',
+      ]);
       expect(DeliveryFinisherBakePreset.reportOnly.defaultSegmentIds, isEmpty);
       expect(
         DeliveryFinisherBakePreset.workbenchDefault.id,
@@ -131,9 +131,7 @@ void main() {
 
     test('unknown segment id returns invalidBakeSpec', () {
       final plan = planner.plan(
-        baseRequest(
-          segmentIds: const <String>['not_a_real_segment'],
-        ),
+        baseRequest(segmentIds: const <String>['not_a_real_segment']),
       );
       expect(plan.ok, isFalse);
       expect(plan.filterGraph, isEmpty);
@@ -147,9 +145,7 @@ void main() {
 
     test('black pad before crop returns invalidBakeSpec and empty graph', () {
       final plan = planner.plan(
-        baseRequest(
-          segmentIds: const <String>['pad_black_1s', 'crop_160x90'],
-        ),
+        baseRequest(segmentIds: const <String>['pad_black_1s', 'crop_160x90']),
       );
       expect(plan.ok, isFalse);
       expect(plan.filterGraph, isEmpty);
@@ -214,10 +210,7 @@ void main() {
         baseRequest(segmentIds: const <String>['crop_160x90']),
       );
       expect(plan.ok, isTrue);
-      expect(
-        plan.filterGraph,
-        '[0:v]crop=160:90:80:45,format=yuv420p[vout]',
-      );
+      expect(plan.filterGraph, '[0:v]crop=160:90:80:45,format=yuv420p[vout]');
       expect(plan.applied!.outputWidth, 160);
       expect(plan.applied!.outputHeight, 90);
       expect(plan.applied!.outputDurationMs, 2000);
@@ -297,14 +290,8 @@ void main() {
       );
       final bake = planner.plan(baseRequest());
       expect(bake.ok, isTrue);
-      expect(
-        bake.applied!.segments[0].childFilterGraph,
-        cropPlan.filterGraph,
-      );
-      expect(
-        bake.applied!.segments[1].childFilterGraph,
-        padPlan.filterGraph,
-      );
+      expect(bake.applied!.segments[0].childFilterGraph, cropPlan.filterGraph);
+      expect(bake.applied!.segments[1].childFilterGraph, padPlan.filterGraph);
       expect(
         bake.applied!.segments[0].coreFilter,
         deliveryFinisherBakeExtractCoreFilter(cropPlan.filterGraph),
@@ -343,7 +330,10 @@ void main() {
       expect(json['fps'], 24.0);
       final encoded = request.toCanonicalJsonString();
       expect(encoded, contains('"fps":24.0'));
-      expect(encoded.indexOf('"durationMs"'), lessThan(encoded.indexOf('"fps"')));
+      expect(
+        encoded.indexOf('"durationMs"'),
+        lessThan(encoded.indexOf('"fps"')),
+      );
     });
   });
 

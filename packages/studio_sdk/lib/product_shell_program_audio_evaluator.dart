@@ -16,7 +16,6 @@ typedef ProductShellAssetUriResolver = String? Function(String assetId);
 /// Resolves originalBlobHash to a local file (CAS), when the project has blobs.
 typedef ProductShellBlobPathResolver = Future<File> Function(String blobHash);
 
-
 /// `sm_playback` open command — starts audible play from [startSample].
 ///
 /// Scrub/drag uses [productShellProgramAudioSeekCommand], not open.
@@ -43,10 +42,7 @@ Map<String, dynamic> productShellProgramAudioPlaybackCommand({
 Map<String, dynamic> productShellProgramAudioSeekCommand({
   required int sample,
 }) {
-  return {
-    'op': 'seek',
-    'sample': sample,
-  };
+  return {'op': 'seek', 'sample': sample};
 }
 
 /// Product-shell evaluator bound to [NativeMedia.prepareAudioAsync] + playback.
@@ -104,7 +100,10 @@ final class NativeProductShellProgramAudioEvaluator
     for (final contribution in contributions) {
       final track = contribution.track;
       final clip = contribution.clip;
-      if (Q.fromJson(Map<String, dynamic>.from(clip['timeMap']['rate'] as Map)) != Q.of(1)) {
+      if (Q.fromJson(
+            Map<String, dynamic>.from(clip['timeMap']['rate'] as Map),
+          ) !=
+          Q.of(1)) {
         throw const StudioException('RETIME_RENDER_NOT_IMPLEMENTED');
       }
       final source = clip['source'];
@@ -119,13 +118,23 @@ final class NativeProductShellProgramAudioEvaluator
       final file = await _resolveFile(asset);
       final fact = await media.probeAsync(file);
       final start = sampleIndex(
-            Q.fromJson(Map<String, dynamic>.from(clip['timelineRange']['start'] as Map)),
+            Q.fromJson(
+              Map<String, dynamic>.from(clip['timelineRange']['start'] as Map),
+            ),
             48000,
             Rounding.tiesToEven,
           ).toInt(),
           end = sampleIndex(
-            Q.fromJson(Map<String, dynamic>.from(clip['timelineRange']['start'] as Map)) +
-                Q.fromJson(Map<String, dynamic>.from(clip['timelineRange']['duration'] as Map)),
+            Q.fromJson(
+                  Map<String, dynamic>.from(
+                    clip['timelineRange']['start'] as Map,
+                  ),
+                ) +
+                Q.fromJson(
+                  Map<String, dynamic>.from(
+                    clip['timelineRange']['duration'] as Map,
+                  ),
+                ),
             48000,
             Rounding.tiesToEven,
           ).toInt();
@@ -149,12 +158,20 @@ final class NativeProductShellProgramAudioEvaluator
           'destStart': start,
           'sampleCount': end - start,
           'startSample': sampleIndex(
-            origin + Q.fromJson(Map<String, dynamic>.from(clip['sourceRange']['start'] as Map)),
+            origin +
+                Q.fromJson(
+                  Map<String, dynamic>.from(
+                    clip['sourceRange']['start'] as Map,
+                  ),
+                ),
             48000,
             Rounding.tiesToEven,
           ).toInt(),
           'busId': (track['busId'] as String?) ?? sequence['masterBusId'],
-          ...officialClipGainForAudioSegment(d, Map<String, dynamic>.from(clip)),
+          ...officialClipGainForAudioSegment(
+            d,
+            Map<String, dynamic>.from(clip),
+          ),
         });
         continue;
       }
@@ -181,7 +198,10 @@ final class NativeProductShellProgramAudioEvaluator
         'destStart': start,
         'sampleCount': end - start,
         'startSample': sampleIndex(
-          origin + Q.fromJson(Map<String, dynamic>.from(clip['sourceRange']['start'] as Map)),
+          origin +
+              Q.fromJson(
+                Map<String, dynamic>.from(clip['sourceRange']['start'] as Map),
+              ),
           48000,
           Rounding.tiesToEven,
         ).toInt(),
@@ -276,7 +296,9 @@ final class NativeProductShellProgramAudioEvaluator
     final rawId = id.startsWith('asset-') ? id.substring(6) : id;
     final uri = resolveAssetUri?.call(rawId) ?? resolveAssetUri?.call(id);
     if (uri != null && uri.isNotEmpty) {
-      final file = File(uri.startsWith('file://') ? Uri.parse(uri).toFilePath() : uri);
+      final file = File(
+        uri.startsWith('file://') ? Uri.parse(uri).toFilePath() : uri,
+      );
       if (file.existsSync()) return file;
     }
     final locator = asset['externalLocator'];

@@ -286,3 +286,4 @@ Task 7 接口名称（对应设计稿第 4、7 节「合成之后」/ S1；编�
 | 2026-12-10 | `export_parameter_options.dart`；`render_queue.dart`；`export_output_selection_test.dart` | 设计 3.10 导出档接到导出请求 | 导出档表未被导出请求使用 | `ExportOutputSelection` 挂到 `RenderJob`/`enqueue`；默认跟随序列帧率；named 档可竖屏对调；custom 需调用方尺寸；视频码率档只作标签；界面与 SDK 导出未接；未推送 | 用户 t552u |
 | 2026-12-10 | `export_post_compose.dart`；`export_post_compose_io.dart`；`studio_sdk.dart`；`studio_media.cpp`；测试 | 设计 3.10 导出尺寸/帧率进编码 | 选择未进编码；level 4.0 挡 4K | 合成后 remux；level 按宏块选择；校验宽高与 level；未推送；界面未接 | 用户 t552u |
 | 2026-12-10 | `export_post_compose*.dart`；`studio_sdk.dart`；逐帧/exportVideo 测试 | 设计 3.10 帧率公式对拍与校验 | `fps` 滤镜非整数不一致；校验无帧率 | 公式精确 remux；校验 fps；exportVideo 探测宽高帧率时长；未推送；界面/44.1 未做 | 用户 t556u |
+| 2026-12-10 | `export_parameter_options.dart`；`studio_editor_ui.dart`；`export_post_compose_io.dart`；`studio_sdk.dart`；测试 | 设计 3.10 界面 + 44.1 kHz | 界面未接；仅 48 kHz 成片 | 导出控件+44.1 转换；音频码率档仍缺口；未推送 | 用户 t556u |

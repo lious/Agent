@@ -44,7 +44,18 @@ void main() {
       expect(rate.parseTimecode('00:00:59;29'), 1799);
       expect(rate.parseTimecode('00:01:00;02'), 1800);
       expect(rate.parseTimecode('00:10:00;00'), 17982);
-      for (final frame in [0, 1, 29, 30, 1798, 1799, 1800, 3596, 17982, 18000]) {
+      for (final frame in [
+        0,
+        1,
+        29,
+        30,
+        1798,
+        1799,
+        1800,
+        3596,
+        17982,
+        18000,
+      ]) {
         expect(rate.parseTimecode(rate.formatTimecode(frame)), frame);
       }
     });
@@ -83,7 +94,10 @@ void main() {
     test('FCPXML parse/format is canonical and rejects junk', () {
       expect(InterchangeTime.parseFcpxml('0s').toFcpxml(), '0s');
       expect(InterchangeTime.parseFcpxml('5s').toFcpxml(), '5s');
-      expect(InterchangeTime.parseFcpxml('1001/24000s').toFcpxml(), '1001/24000s');
+      expect(
+        InterchangeTime.parseFcpxml('1001/24000s').toFcpxml(),
+        '1001/24000s',
+      );
       expect(InterchangeTime.parseFcpxml('2/4s').toFcpxml(), '1/2s');
       expect(() => InterchangeTime.parseFcpxml('12'), throwsFormatException);
       expect(() => InterchangeTime.rational(1, 0), throwsArgumentError);
@@ -98,10 +112,13 @@ void main() {
         start: InterchangeTime.seconds(7),
         end: InterchangeTime.seconds(15),
       );
-      expect(a.intersection(b), InterchangeRange(
-        start: InterchangeTime.seconds(7),
-        end: InterchangeTime.seconds(10),
-      ));
+      expect(
+        a.intersection(b),
+        InterchangeRange(
+          start: InterchangeTime.seconds(7),
+          end: InterchangeTime.seconds(10),
+        ),
+      );
       expect(a.subtract(b), [
         InterchangeRange(
           start: InterchangeTime.seconds(0),

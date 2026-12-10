@@ -15,8 +15,7 @@ const String reviewAnnotationSchema = 'studio.review_annotations.v1';
 enum ReviewAnnotationStatus { open, resolved }
 
 final _sha256Hex = RegExp(r'^[0-9a-fA-F]{64}$');
-final _frameRatePattern =
-    RegExp(r'^(\d+)\s*/\s*(\d+)(?:\s+(DF|NDF|df|ndf))?$');
+final _frameRatePattern = RegExp(r'^(\d+)\s*/\s*(\d+)(?:\s+(DF|NDF|df|ndf))?$');
 
 /// One timecode-anchored review note.
 final class ReviewAnnotation {
@@ -75,18 +74,18 @@ final class ReviewAnnotation {
   }
 
   Map<String, Object?> toJson() => {
-        'id': id,
-        'time': time.toFcpxml(),
-        'frames': frameNumber,
-        'timecode': timecode,
-        'frameRate': frameRate.toJson(),
-        'author': author,
-        'status': status.name,
-        'body': body,
-        'attachmentHashes': List<String>.from(attachmentHashes),
-        if (createdAt != null) 'createdAt': createdAt,
-        if (updatedAt != null) 'updatedAt': updatedAt,
-      };
+    'id': id,
+    'time': time.toFcpxml(),
+    'frames': frameNumber,
+    'timecode': timecode,
+    'frameRate': frameRate.toJson(),
+    'author': author,
+    'status': status.name,
+    'body': body,
+    'attachmentHashes': List<String>.from(attachmentHashes),
+    if (createdAt != null) 'createdAt': createdAt,
+    if (updatedAt != null) 'updatedAt': updatedAt,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -103,20 +102,19 @@ final class ReviewAnnotation {
 
   @override
   int get hashCode => Object.hash(
-        id,
-        time,
-        frameRate,
-        author,
-        status,
-        body,
-        Object.hashAll(attachmentHashes),
-        createdAt,
-        updatedAt,
-      );
+    id,
+    time,
+    frameRate,
+    author,
+    status,
+    body,
+    Object.hashAll(attachmentHashes),
+    createdAt,
+    updatedAt,
+  );
 
   @override
-  String toString() =>
-      'ReviewAnnotation($id, $timecode, $status, $author)';
+  String toString() => 'ReviewAnnotation($id, $timecode, $status, $author)';
 }
 
 /// Structured import of a review-annotation document.
@@ -138,9 +136,7 @@ final class ReviewAnnotationImportResult {
 
 /// In-memory, immutable-view store of frame-accurate review notes.
 final class ReviewAnnotationStore {
-  ReviewAnnotationStore({
-    this.defaultFrameRate = FrameRate.film24,
-  });
+  ReviewAnnotationStore({this.defaultFrameRate = FrameRate.film24});
 
   final FrameRate defaultFrameRate;
   final Map<String, ReviewAnnotation> _byId = {};
@@ -271,18 +267,20 @@ final class ReviewAnnotationStore {
     final next = existing.copyWith(
       time: resolvedTime,
       frameRate: resolvedRate,
-      author: author == null ? existing.author : requireNonEmpty(author, 'author'),
+      author: author == null
+          ? existing.author
+          : requireNonEmpty(author, 'author'),
       status: status,
       body: body,
       attachmentHashes: List<String>.from(nextHashes),
       createdAt: clearCreatedAt
           ? null
           : canonicalizeTimestamp(createdAt, context: 'createdAt') ??
-              existing.createdAt,
+                existing.createdAt,
       updatedAt: clearUpdatedAt
           ? null
           : canonicalizeTimestamp(updatedAt, context: 'updatedAt') ??
-              existing.updatedAt,
+                existing.updatedAt,
       clearCreatedAt: clearCreatedAt,
       clearUpdatedAt: clearUpdatedAt,
     );
@@ -628,10 +626,10 @@ final class ReviewAnnotationStore {
   }
 
   Map<String, Object?> _documentJson() => {
-        'schema': reviewAnnotationSchema,
-        'defaultFrameRate': defaultFrameRate.toJson(),
-        'annotations': [for (final annotation in list()) annotation.toJson()],
-      };
+    'schema': reviewAnnotationSchema,
+    'defaultFrameRate': defaultFrameRate.toJson(),
+    'annotations': [for (final annotation in list()) annotation.toJson()],
+  };
 
   void _apply(ReviewAnnotationImportResult result, {required bool replace}) {
     if (replace) {

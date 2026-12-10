@@ -145,7 +145,10 @@ void main() {
       expect(out.width, 4);
       expect(out.height, 2);
       // left pad black
-      expect([out.rgba[0], out.rgba[1], out.rgba[2], out.rgba[3]], [0, 0, 0, 255]);
+      expect(
+        [out.rgba[0], out.rgba[1], out.rgba[2], out.rgba[3]],
+        [0, 0, 0, 255],
+      );
       // content column 1 white
       expect(out.rgba[(0 * 4 + 1) * 4], 255);
       // right pad black
@@ -187,35 +190,54 @@ void main() {
       expect(r.outputFrameCount, 90);
     });
 
-    test('portrait 1080p from 16:9 canvas remaps size with different aspect', () {
-      final r = resolveExportPostCompose(
-        canvasWidth: 1920,
-        canvasHeight: 1080,
-        sequenceFps: const ExportRational(25, 1),
-        sequenceFrameCount: 50,
-        selection: ExportOutputSelection(
-          resolution: ExportResolutionOption.p1080,
-          portrait: true,
-          frameRate: ExportFrameRateOption.fps50,
-        ),
-      );
-      expect((r.outputWidth, r.outputHeight), (1080, 1920));
-      expect(r.outputFps, const ExportRational(50, 1));
-      expect(r.needsSizeRemap, isTrue);
-      expect(r.needsFrameRateRemap, isTrue);
-      expect(r.outputFrameCount, 100);
-    });
+    test(
+      'portrait 1080p from 16:9 canvas remaps size with different aspect',
+      () {
+        final r = resolveExportPostCompose(
+          canvasWidth: 1920,
+          canvasHeight: 1080,
+          sequenceFps: const ExportRational(25, 1),
+          sequenceFrameCount: 50,
+          selection: ExportOutputSelection(
+            resolution: ExportResolutionOption.p1080,
+            portrait: true,
+            frameRate: ExportFrameRateOption.fps50,
+          ),
+        );
+        expect((r.outputWidth, r.outputHeight), (1080, 1920));
+        expect(r.outputFps, const ExportRational(50, 1));
+        expect(r.needsSizeRemap, isTrue);
+        expect(r.needsFrameRateRemap, isTrue);
+        expect(r.outputFrameCount, 100);
+      },
+    );
   });
 
   group('h264LevelIdcForFrameSize', () {
-    test('1080p stays level 4.0 (40); 4K needs 5.1 (51); 2K needs 5.0 (50)', () {
-      expect(h264LevelIdcForFrameSize(1920, 1080), 40);
-      expect(h264LevelIdcForFrameSize(2560, 1440), 50);
-      expect(h264LevelIdcForFrameSize(3840, 2160), 51);
-    });
+    test(
+      '1080p stays level 4.0 (40); 4K needs 5.1 (51); 2K needs 5.0 (50)',
+      () {
+        expect(h264LevelIdcForFrameSize(1920, 1080), 40);
+        expect(h264LevelIdcForFrameSize(2560, 1440), 50);
+        expect(h264LevelIdcForFrameSize(3840, 2160), 51);
+      },
+    );
 
     test('schema 8192x8192 is beyond H.264 MaxFS and returns null', () {
       expect(h264LevelIdcForFrameSize(8192, 8192), isNull);
+    });
+  });
+
+  group('outputAudioSampleCountKeepingDuration', () {
+    test('1s at 48 kHz becomes 44100 at 44.1 kHz', () {
+      expect(
+        outputAudioSampleCountKeepingDuration(
+          programSampleCount: 48000,
+          fromHz: 48000,
+          toHz: 44100,
+        ),
+        44100,
+      );
     });
   });
 }

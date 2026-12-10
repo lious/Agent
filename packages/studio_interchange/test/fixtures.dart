@@ -7,7 +7,8 @@ InterchangeTimeline richTimeline({
   bool includeCaption = true,
   bool includeMetadata = true,
 }) {
-  InterchangeTime f(int frames) => InterchangeTime.fromFrames(frames, frameRate);
+  InterchangeTime f(int frames) =>
+      InterchangeTime.fromFrames(frames, frameRate);
   final videoA = InterchangeClip(
     id: 'v1-c1',
     name: 'Interview A',
