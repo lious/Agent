@@ -720,10 +720,30 @@ struct Output {
     encoder->thread_count = 2;
     encoder->gop_size = 30;
     encoder->max_b_frames = 0;
-    // H264 Main Level4 VBV limits: setting only the SPS level label would
-    // permit a complex CRF source to exceed its declared bitrate/CPB envelope.
-    encoder->rc_max_rate = 20000000;
-    encoder->rc_buffer_size = 25000000;
+    // Pick a real H.264 level for this frame size (not a fake SPS label).
+    // Level 4.0 MaxFS=8192 blocks 4K (~32400 MB). 5.1 covers 4K; 6.2 is the
+    // H.264 ceiling (MaxFS 139264). Beyond that we refuse — schema 8192² is
+    // not an H.264 frame size.
+    const int64_t mb = ((w + 15) / 16) * ((h + 15) / 16);
+    const char *level = "4.0";
+    int64_t max_rate = 20000000, buffer = 25000000;
+    if (mb > 139264)
+      throw Error("ENCODER_LEVEL_LIMIT");
+    else if (mb > 36864) {
+      level = "6.2";
+      max_rate = 480000000;
+      buffer = 480000000;
+    } else if (mb > 22080) {
+      level = "5.1";
+      max_rate = 160000000;
+      buffer = 160000000;
+    } else if (mb > 8192) {
+      level = "5.0";
+      max_rate = 135000000;
+      buffer = 135000000;
+    }
+    encoder->rc_max_rate = max_rate;
+    encoder->rc_buffer_size = buffer;
     encoder->color_primaries = AVCOL_PRI_BT709;
     encoder->color_trc = AVCOL_TRC_BT709;
     encoder->colorspace = AVCOL_SPC_BT709;
@@ -733,7 +753,7 @@ struct Output {
     AVDictionary *options = nullptr;
     av_dict_set(&options, "preset", "veryfast", 0);
     av_dict_set(&options, "profile", "main", 0);
-    av_dict_set(&options, "level", "4.0", 0);
+    av_dict_set(&options, "level", level, 0);
     av_dict_set(&options, "crf", "18", 0);
     const int r = avcodec_open2(encoder, codec, &options);
     av_dict_free(&options);

@@ -23,12 +23,15 @@ export 'save_coordinator.dart' show SaveHandle, SaveReceipt;
 
 import 'dart:io';
 
+import 'export_post_compose_io.dart';
+
 import 'package:studio_store/blob_store.dart';
 import 'package:studio_store/atomic_file.dart';
 import 'package:studio_store/project_archive.dart';
 import 'package:studio_media/studio_media.dart';
 import 'package:studio_store/studio_store.dart';
 import 'package:studio_document/studio_document.dart';
+import 'package:studio_interchange/studio_interchange.dart' hide FrameRate;
 import 'package:uuid/uuid.dart';
 export 'package:studio_contracts/studio_contracts.dart';
 export 'package:studio_document/studio_document.dart';
@@ -2504,6 +2507,7 @@ final class StudioWorkspace {
     ProgramLimiterChoice limiterChoice =
         const ProgramLimiterChoice(enabled: false),
     List<int> captureFrames = const [],
+    ExportOutputSelection outputSelection = const ExportOutputSelection.raw(),
   }) async {
     _requireMedia();
     if (captureFrames.length > 4) throw const StudioException('CAPTURE_LIMIT');
@@ -2523,6 +2527,7 @@ final class StudioWorkspace {
         includeEmbeddedAudio: programFlag,
         limiterChoice: fixedLimiterChoice,
         captureFrames: List<int>.of(captureFrames),
+        outputSelection: outputSelection,
       );
     } catch (_) {
       if (_closed || generation != _exportCancelEpoch) {
@@ -2539,6 +2544,7 @@ final class StudioWorkspace {
     required bool includeEmbeddedAudio,
     required ProgramLimiterChoice limiterChoice,
     required List<int> captureFrames,
+    required ExportOutputSelection outputSelection,
   }) async {
     _requireMedia();
     _protectOutput(destination);
@@ -2580,6 +2586,23 @@ final class StudioWorkspace {
         .frameIndex(Q.fromJson(s['duration']), Rounding.tiesToEven)
         .toInt();
     if (count <= 0) throw const StudioException('EMPTY_SEQUENCE');
+    final canvasW = s['canvas']['width'] as int;
+    final canvasH = s['canvas']['height'] as int;
+    final sequenceFps = ExportRational(fps.n, fps.d);
+    final postCompose = resolveExportPostCompose(
+      canvasWidth: canvasW,
+      canvasHeight: canvasH,
+      sequenceFps: sequenceFps,
+      sequenceFrameCount: count,
+      selection: outputSelection,
+    );
+    final expectedLevel = h264LevelIdcForFrameSize(
+      postCompose.outputWidth,
+      postCompose.outputHeight,
+    );
+    if (expectedLevel == null) {
+      throw const StudioException('ENCODER_LEVEL_LIMIT');
+    }
     // Bound the TOTAL before allocating any per-clip keyframe schedules.
     // Native already enforces this same delivery-frame resource limit.
     if (count > 120000) throw const StudioException('RENDER_FRAME_LIMIT');
@@ -2786,7 +2809,22 @@ final class StudioWorkspace {
       if (epoch != _exportCancelEpoch || _closed) {
         throw const StudioException('CANCELED');
       }
-      final verified = await _media!.probeAsync(stage);
+      var exportFile = stage;
+      if (postCompose.needsRemap) {
+        // Compose stayed at canvas/sequence rate; size/fps choice is after.
+        final remuxed = File('${stage.path}.post.mp4');
+        if (await remuxed.exists()) await remuxed.delete();
+        await remuxExportPostCompose(
+          sourcePath: stage.absolute.path,
+          outputPath: remuxed.absolute.path,
+          plan: postCompose,
+        );
+        checkCanceled();
+        await stage.delete();
+        await remuxed.rename(stage.path);
+        exportFile = stage;
+      }
+      final verified = await _media!.probeAsync(exportFile);
       checkCanceled();
       final video = (verified['streams'] as List).singleWhere(
         (v) => v['type'] == 'video',
@@ -2797,8 +2835,10 @@ final class StudioWorkspace {
       );
       if (sd['codec'] != 'h264' ||
           video['profile'] != 'Main' ||
-          video['level'] != 40 ||
+          video['level'] != expectedLevel ||
           video['pixelFormat'] != 'yuv420p' ||
+          video['width'] != postCompose.outputWidth ||
+          video['height'] != postCompose.outputHeight ||
           Q.fromJson(sd['duration']) != Q.fromJson(s['duration'])) {
         throw const StudioException('EXPORT_VERIFICATION_FAILED');
       }
