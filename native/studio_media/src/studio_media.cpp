@@ -28,6 +28,13 @@ extern "C" {
 #include <unistd.h>
 #include <vector>
 #include <utility>
+// Design 3.10 / user t552u: spatial frame edge matches schema canvas max.
+static constexpr int kMaxFrameEdge = 8192;
+static constexpr int64_t kMaxFramePixels = 8192LL * 8192;
+// Our ENCODER_LEVEL_LIMIT gate (not an FFmpeg hard fail): cover kMaxFrameEdge^2.
+static constexpr int64_t kMaxEncoderMacroblocks = (8192 / 16) * (8192 / 16); // 262144
+static constexpr int64_t kMaxEncoderMacroblockRate = kMaxEncoderMacroblocks * 120; // vs FRAME_RATE_LIMIT
+
 using J = nlohmann::json;
 #include <sys/stat.h>
 #ifdef STUDIO_ENABLE_PULSE
@@ -148,7 +155,7 @@ struct Input {
       throw Error("VIDEO_STREAM_REQUIRED");
     auto *st = format->streams[video];
     if (st->codecpar->width < 2 || st->codecpar->height < 2 ||
-        st->codecpar->width > 2048 || st->codecpar->height > 2048)
+        st->codecpar->width > kMaxFrameEdge || st->codecpar->height > kMaxFrameEdge)
       throw Error("FRAME_SIZE_LIMIT");
     const auto *codec = avcodec_find_decoder(st->codecpar->codec_id);
     if (!codec)
@@ -157,7 +164,7 @@ struct Input {
     if (!decoder)
       throw Error("OUT_OF_MEMORY");
     ok(avcodec_parameters_to_context(decoder, st->codecpar));
-    decoder->max_pixels = 2048LL * 2048;
+    decoder->max_pixels = kMaxFramePixels;
     decoder->thread_count = 2;
     ok(avcodec_open2(decoder, codec, nullptr));
     packet = av_packet_alloc();
@@ -457,7 +464,7 @@ void render_opacity_frame(AVFrame *dst, AVFrame *source, int opacity,
       throw Error("SCALING_FAILED");
     return;
   }
-  if (source->format != AV_PIX_FMT_YUV420P || source->width > 2048 || source->height > 2048)
+  if (source->format != AV_PIX_FMT_YUV420P || source->width > kMaxFrameEdge || source->height > kMaxFrameEdge)
     throw Error("OPACITY_FORMAT_UNSUPPORTED");
   std::vector<uint8_t> rgba(static_cast<size_t>(source->width)*source->height*4);
   auto deleter = [](SwsContext *c) { sws_freeContext(c); };
@@ -835,10 +842,10 @@ struct RgbaPreview {
   std::vector<uint8_t> pixels;
 };
 // Program/source preview returns the composed frame's own size (up to
-// FRAME_SIZE_LIMIT 2048). Optional max_long_edge keeps rgba128-pts-v1 proxy.
+// FRAME_SIZE_LIMIT kMaxFrameEdge). Optional max_long_edge keeps rgba128-pts-v1 proxy.
 RgbaPreview preview_pixels(AVFrame *frame, int max_long_edge = 0) {
-  if (frame->width < 1 || frame->height < 1 || frame->width > 2048 ||
-      frame->height > 2048)
+  if (frame->width < 1 || frame->height < 1 || frame->width > kMaxFrameEdge ||
+      frame->height > kMaxFrameEdge)
     throw Error("FRAME_SIZE_LIMIT");
   if (frame->format != AV_PIX_FMT_YUV420P)
     throw Error("PREVIEW_PIXEL_FORMAT_UNSUPPORTED");
@@ -888,7 +895,7 @@ AVFrame *prepare_preview_frame(Input &in,const J &recipe) {
       ++videos;
   if (videos != 1)
     throw Error("MULTI_VIDEO_STREAM_PREVIEW_UNSUPPORTED");
-  if (in.decoder->width > 2048 || in.decoder->height > 2048)
+  if (in.decoder->width > kMaxFrameEdge || in.decoder->height > kMaxFrameEdge)
     throw Error("FRAME_SIZE_LIMIT");
   const auto target = target_ticks(recipe["time"], 0, AVRational{1, 1}, stream);
   if (recipe["indexed"].get<bool>()) {
@@ -999,7 +1006,7 @@ J build_proxy(Engine &engine, const J &recipe) {
   };
   in.open(recipe.at("path").get<std::string>());
   in.prepare();
-  if (in.decoder->width > 2048 || in.decoder->height > 2048)
+  if (in.decoder->width > kMaxFrameEdge || in.decoder->height > kMaxFrameEdge)
     throw Error("FRAME_SIZE_LIMIT");
   int videos = 0;
   for (unsigned i = 0; i < in.format->nb_streams; ++i)
@@ -1084,8 +1091,8 @@ J render(Engine &engine, const J &recipe) {
   else
     keys(contract,
          {"outputPath", "width", "height", "fps", "frameCount", "segments"});
-  const auto w = integer(recipe, "width", 2, 2048),
-             h = integer(recipe, "height", 2, 2048);
+  const auto w = integer(recipe, "width", 2, kMaxFrameEdge),
+             h = integer(recipe, "height", 2, kMaxFrameEdge);
   if (w % 2 || h % 2)
     throw Error("INVALID_CANVAS");
   keys(recipe["fps"], {"n", "d"});
@@ -1093,8 +1100,12 @@ J render(Engine &engine, const J &recipe) {
                        static_cast<int>(integer(recipe["fps"], "d", 1, 10000))};
   if (av_q2d(fps) > 120)
     throw Error("FRAME_RATE_LIMIT");
+  // Our pre-encode gate (was Level~4 MaxFS 8192 / MaxMBPS 245760). Raised so
+  // width and height can each reach schema 8192. Not an FFmpeg/libx264 hard
+  // limit; encoder may still refuse extreme sizes and that remains honest failure.
   const int64_t macroblocks = ((w + 15) / 16) * ((h + 15) / 16);
-  if (macroblocks > 8192 || macroblocks * fps.num > 245760LL * fps.den)
+  if (macroblocks > kMaxEncoderMacroblocks ||
+      macroblocks * fps.num > kMaxEncoderMacroblockRate * fps.den)
     throw Error("ENCODER_LEVEL_LIMIT");
   const auto count = integer(recipe, "frameCount", 1, 120000);
   const auto &segments = recipe["segments"];

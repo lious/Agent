@@ -18,7 +18,7 @@ import '../s1_program_compositor.dart';
 ///
 /// Honest note: pixel size is whatever the native frame source returns. After
 /// design v6 §6.4 S1, `sm_preview` / program frames keep the composed canvas
-/// size (source still limited by native FRAME_SIZE_LIMIT 2048). Monitor display
+/// size (source limited by native FRAME_SIZE_LIMIT 8192 after t552u). Monitor display
 /// may still proportionally downscale after compose.
 Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
   required S1ProgramCompositor compositor,

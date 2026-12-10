@@ -11,7 +11,7 @@ import 'package:crypto/crypto.dart';
 import 'proxy_relink.dart';
 
 /// Proxy quality tiers used for high-res auto grading.
-enum HighResProxyTier { half, quarter, lightweight540p }
+enum HighResProxyTier { half, quarter, lightweight540p, proxy720p }
 
 /// Classification of a source media asset for proxy recommendations.
 enum HighResMediaClass {
@@ -48,11 +48,12 @@ final class HighResProxyPlan {
   final double? frameRate;
   final int? bitrateBps;
 
-  /// Maps half/quarter to the existing [ProxyMode]; 540p stays distinct.
+  /// Maps half/quarter to the existing [ProxyMode]; 540p/720p stay distinct.
   ProxyMode? get legacyProxyMode => switch (tier) {
     HighResProxyTier.half => ProxyMode.half,
     HighResProxyTier.quarter => ProxyMode.quarter,
     HighResProxyTier.lightweight540p => null,
+    HighResProxyTier.proxy720p => null,
   };
 
   Map<String, Object?> toJson() => {
@@ -85,6 +86,26 @@ final class HighResProxyPolicy {
   static int evenAlign(int value) {
     if (value < 2) return 2;
     return value.isEven ? value : value - 1;
+  }
+
+  /// Smallest even integer >= [value] (min 2). Used by proxy720p long edge.
+  /// Unlike [evenAlign], this rounds up so a single proportional scale fits.
+  static int evenAlignUp(int value) {
+    if (value < 2) return 2;
+    return value.isEven ? value : value + 1;
+  }
+
+  /// Design 3.10: generate proxy 720P only when source short side is > 720.
+  static bool shouldGenerateProxy720p({
+    required int sourceWidth,
+    required int sourceHeight,
+  }) {
+    if (sourceWidth < 1 || sourceHeight < 1) {
+      throw ArgumentError('source dimensions must be >= 1');
+    }
+    final shortSide =
+        sourceWidth < sourceHeight ? sourceWidth : sourceHeight;
+    return shortSide > 720;
   }
 
   HighResMediaClass classify({
@@ -137,6 +158,25 @@ final class HighResProxyPolicy {
         const targetH = 540;
         final scaledW = (sourceWidth * targetH / sourceHeight).round();
         return (evenAlign(scaledW), evenAlign(targetH));
+      case HighResProxyTier.proxy720p:
+        if (!shouldGenerateProxy720p(
+          sourceWidth: sourceWidth,
+          sourceHeight: sourceHeight,
+        )) {
+          throw ArgumentError(
+            'proxy720p is not generated when source short side is <= 720',
+          );
+        }
+        const short = 720;
+        // Landscape (width >= height): fix height 720; portrait: fix width 720.
+        if (sourceWidth >= sourceHeight) {
+          final computedCeil =
+              (sourceWidth * short + sourceHeight - 1) ~/ sourceHeight;
+          return (evenAlignUp(computedCeil), short);
+        }
+        final computedCeil =
+            (sourceHeight * short + sourceWidth - 1) ~/ sourceWidth;
+        return (short, evenAlignUp(computedCeil));
     }
   }
 
@@ -148,6 +188,8 @@ final class HighResProxyPolicy {
         HighResProxyTier.half => mediaClass == HighResMediaClass.uhd8k ? 12000 : 8000,
         HighResProxyTier.quarter => 4000,
         HighResProxyTier.lightweight540p => 2500,
+        // Provisional proxy bitrate; design 3.10 did not fix a kbps number.
+        HighResProxyTier.proxy720p => 5000,
       };
 
   String cacheKey({

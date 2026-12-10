@@ -12,8 +12,8 @@ final class SourcePreviewFrame {
         height is! int ||
         width < 1 ||
         height < 1 ||
-        width > 2048 ||
-        height > 2048 ||
+        width > 8192 ||
+        height > 8192 ||
         pixels is! List ||
         pixels.length != width * height * 4 ||
         pixels.any((v) => v is! int || v < 0 || v > 255)) {

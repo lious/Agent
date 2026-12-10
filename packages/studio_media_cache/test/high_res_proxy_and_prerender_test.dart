@@ -63,6 +63,101 @@ void main() {
       expect(size.$1.isEven, isTrue);
       expect(size.$2.isEven, isTrue);
     });
+
+    test('proxy720p landscape 1281x721 -> 1280x720 with long edge rounded up', () {
+      expect(
+        HighResProxyPolicy.shouldGenerateProxy720p(
+          sourceWidth: 1281,
+          sourceHeight: 721,
+        ),
+        isTrue,
+      );
+      final size = policy.outputSize(
+        sourceWidth: 1281,
+        sourceHeight: 721,
+        tier: HighResProxyTier.proxy720p,
+      );
+      expect(size, (1280, 720));
+    });
+
+    test('proxy720p portrait 1080x1920 -> 720x1280', () {
+      expect(
+        HighResProxyPolicy.shouldGenerateProxy720p(
+          sourceWidth: 1080,
+          sourceHeight: 1920,
+        ),
+        isTrue,
+      );
+      final size = policy.outputSize(
+        sourceWidth: 1080,
+        sourceHeight: 1920,
+        tier: HighResProxyTier.proxy720p,
+      );
+      expect(size, (720, 1280));
+    });
+
+    test('proxy720p does not generate when short side < 720', () {
+      expect(
+        HighResProxyPolicy.shouldGenerateProxy720p(
+          sourceWidth: 1280,
+          sourceHeight: 719,
+        ),
+        isFalse,
+      );
+      expect(
+        () => policy.outputSize(
+          sourceWidth: 1280,
+          sourceHeight: 719,
+          tier: HighResProxyTier.proxy720p,
+        ),
+        throwsA(isA<ArgumentError>()),
+      );
+    });
+
+    test('proxy720p does not generate when short side == 720', () {
+      expect(
+        HighResProxyPolicy.shouldGenerateProxy720p(
+          sourceWidth: 1280,
+          sourceHeight: 720,
+        ),
+        isFalse,
+      );
+      expect(
+        () => policy.outputSize(
+          sourceWidth: 1280,
+          sourceHeight: 720,
+          tier: HighResProxyTier.proxy720p,
+        ),
+        throwsA(isA<ArgumentError>()),
+      );
+    });
+
+    test('lightweight540p still even-aligns downward and fixes height 540', () {
+      final landscape = policy.outputSize(
+        sourceWidth: 1920,
+        sourceHeight: 1080,
+        tier: HighResProxyTier.lightweight540p,
+      );
+      expect(landscape.$2, 540);
+      expect(landscape.$1, 960);
+      // Portrait still uses fixed height 540 (not short-side 540).
+      final portrait = policy.outputSize(
+        sourceWidth: 1080,
+        sourceHeight: 1920,
+        tier: HighResProxyTier.lightweight540p,
+      );
+      expect(portrait.$2, 540);
+      expect(portrait.$1, 304); // evenAlign(round(1080*540/1920))=evenAlign(304)
+      // Odd computed width still rounds down via evenAlign, not up.
+      final odd = policy.outputSize(
+        sourceWidth: 1281,
+        sourceHeight: 721,
+        tier: HighResProxyTier.lightweight540p,
+      );
+      expect(odd.$2, 540);
+      expect(odd.$1.isEven, isTrue);
+      expect(odd.$1, lessThanOrEqualTo((1281 * 540 / 721).round()));
+    });
   });
 
   group('ProxyPlaybackSwitchController', () {

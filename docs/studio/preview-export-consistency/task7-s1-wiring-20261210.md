@@ -210,3 +210,11 @@
 - **未改：** 代理路径 `rgba128-pts-v1`（`sm_build_proxy` 仍 `max_long_edge=128`）；导出没有改成 128；`scaleProgramFrameProportionally` 函数本身保留，只是产品监视器不再调用它。
 - **TDD：** 先新增 `packages/studio_editor_ui/test/preview_export_consistency/monitor_display_no_128_bitmap_scale_test.dart`，改前 3 项失败（显示缓冲 640 → 实际 128；没有 `FittedBox`）。改后：640×360 合成帧的显示缓冲仍为 640×360；600×220 面板里画出来的画面约 391×220，240 宽窄面板里约 240×135，都是 16:9、居中、不溢出。旧测试 `task7_monitor_post_compose_scale_test.dart` 原来断言 160×90 → 128×72，改为断言 160×90。
 - **仍未宣称一致：** `audio_io.inc` 音频解码/导出仍封顶 120 秒；图片片段仍只记文档；S2/S4–S6 未做；native 仍有 `FRAME_SIZE_LIMIT` 2048。另外，大节目帧（例如接近 2048）现在整张位图在 Dart 侧解码成 `ui.Image`，性能未测。未推送；不合入 `feat/studio-foundation-20261125`；不合 main。**不得宣称产品预览与导出已经一致。**
+
+## 参数对齐编码切片（用户 t552u，Asia/Shanghai）
+
+- 授权：用户 t552u「看起来可以了，继续开发吧」进入设计 3.10 编码；不是合入 `feat/studio-foundation-20261125` / main；不是其他 bot 已同意 `e25b3436`。
+- 已做：`HighResProxyTier.proxy720p` 尺寸与是否生成；空间 `FRAME_SIZE_LIMIT`/`max_pixels`/render/`TimelineVideoGraph`/`SourcePreviewFrame` → 8192；抬高我们的 `ENCODER_LEVEL_LIMIT` 以覆盖 8192×8192；导出分辨率/帧率/视频码率档数据结构。
+- 未做：720P 代理文件生成接线；导出 44.1 kHz 采样率转换；音频码率档对齐；产品壳导出 UI 接新档。
+- 保留：`rgba128-pts-v1` 长边 128；`PROXY_FRAME_LIMIT` 帧数 2048；schema canvas max 8192；`lightweight540p` 向下取偶。
+- **不得宣称预览与导出已经一致。** 未推送。

@@ -53,10 +53,11 @@ final class TimelineVideoGraph {
     final width = canvas['width'] as int, height = canvas['height'] as int;
     // Design v6 §6.4 S1: program/gap frames use composed canvas size.
     // Monitor display may still proportionally downscale after compose.
+    // Design 3.10 / user t552u: spatial limit matches schema canvas max 8192.
     if (width < 1 ||
         height < 1 ||
-        width > 2048 ||
-        height > 2048) {
+        width > 8192 ||
+        height > 8192) {
       throw const StudioException('FRAME_SIZE_LIMIT');
     }
     previewWidth = width;
