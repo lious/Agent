@@ -2581,21 +2581,24 @@ final class StudioWorkspace {
           });
           continue;
         }
-        final expected = (asset['streams'] as List).singleWhere(
-          (st) => st['id'] == clip['source']['streamId'],
+        final expected = Map<String, dynamic>.from(
+          (asset['streams'] as List).singleWhere(
+            (st) => st['id'] == clip['source']['streamId'],
+          ) as Map,
         );
-        final raw = (fact['streams'] as List).singleWhere(
-          (st) =>
-              '${asset['id']}:stream-${st['index']}' ==
-              clip['source']['streamId'],
+        // SDK streams use `$assetId:stream-N`. Workbench placeholders keep
+        // `$assetId-audio` / `$assetId-video` after sampling refresh.
+        final raw = _probedStreamFor(
+          Map<String, dynamic>.from(asset as Map),
+          expected,
+          fact,
         );
-        if (contentHash(
-              streamDocument(
-                Map<String, dynamic>.from(raw as Map),
-                assetId: asset['id'] as String,
-              ),
-            ) !=
-            contentHash(expected)) {
+        final actual = streamDocument(
+          Map<String, dynamic>.from(raw),
+          assetId: asset['id'] as String,
+        )..remove('id');
+        final expectedFacts = Map<String, dynamic>.from(expected)..remove('id');
+        if (contentHash(actual) != contentHash(expectedFacts)) {
           throw const StudioException('SOURCE_STREAM_CHANGED');
         }
         final origin =

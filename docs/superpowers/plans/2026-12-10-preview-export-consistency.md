@@ -317,3 +317,4 @@ Task 7 接口名称（对应设计稿第 4、7 节「合成之后」/ S1；编�
 | 2026-12-10 | 视频源/画布专测 fixture 路径；设计 §8 行 220 | 专测从仓库根找不到 fixture | 写死 `../../fixtures/...` | 测试内按仓库根、包目录依次查找。两种目录下均通过。未推送；不得宣称一致 | 用户 t558u |
 | 2026-12-10 | `studio_sdk.dart` `previewTimelineAt`；视频源/画布专测；设计 §8 行 221 | Foundation 静止预览拒绝源尺寸≠画布 | `TIMELINE_SCALING_UNSUPPORTED`，帧为源尺寸 | 静止预览允许尺寸不同并适配到序列画布；adoption 保留拒绝。专测先红后绿。未推送；不得宣称一致 | 用户 t558u |
 | 2026-12-10 | `studio_sdk.dart` `_renderTimelineFromAudioClock`；音频时钟原片/画布专测；设计 §8 行 222 | Foundation 播放画面读 rgba128 代理 | 简单分支强制存储代理；源≠画布拒绝 | 原片采样+适配画布；有代理才算 proxyIndex。专测先红后绿。未推送；不得宣称一致 | 用户 t558u |
+| 2026-12-10 | `playTimeline` 持久音频流匹配；占位流 id 专测；设计 §8 行 223 | 工作台 `$assetId-audio` 对不上探测流 | singleWhere Bad state | `_probedStreamFor` + 去 id 比较。专测先红后绿。未推送；不得宣称一致 | 用户 t558u |
