@@ -340,3 +340,5 @@ Task 7 接口名称（对应设计稿第 4、7 节「合成之后」/ S1；编�
 | 2026-12-10 | 产品节目声音施加会话/钉住片段静态增益；专测；设计 §8 行 243 | 产品 NLE 不把 `gainDb` 写入 gain 效果；prepare 忽略 `clipGainsByClipId` | 监视器与导出节目声音都不反映 `setClipGain`；钉住的静态增益未进混音 | `patchProductShellClipStaticGains` 写到求值副本；监视器用 live；导出优先钉住克隆；有音量关键帧包络则不覆盖；专测先红后绿。未推送；不得宣称一致 | 用户 t558u |
 
 | 2026-12-10 | 产品节目声音施加会话片段静音与轨道 solo；专测；设计 §8 行 244 | 片段 muted 与轨 solo 未进 collectProgramAudioContributions；导出克隆不钉 clips[].muted | 监视器/导出节目声音仍可听见静音片段与非 audible 轨 | 贡献收集实现 solo 与求值副本片段 muted；钉住 clips[].muted；监视器 live、导出钉住；不改 enabled/画面。专测先红后绿。未推送；不得宣称一致 | 用户 t558u |
+
+| 2026-12-10 | 专业 NLE 重新发布保留会话片段静音/静态增益与轨道 visible/gainDb；专测；设计 §8 行 245 | `professional_nle_adapter.dart` `_publish` 重建会话片段只保留 `assetId`/`selected`，重建轨道只带 locked/muted/solo | 专业 NLE 编辑（`applyNle`）或 `bindNleDocument` 后，会话片段 `muted`/`gainDb` 与轨道 `visible`/`gainDb` 回到默认，行 243/244 的监视器与导出钉住读不到它们 | 同 id 的 previous 会话片段保留 `muted`/`gainDb`，新 clip id 保持默认、不从分割父片段继承；同 id 的 previous 会话轨道保留 `visible`/`gainDb`；轨道 muted/solo/locked 仍来自 NLE 轨道。不写工程 Clip JSON、不改 `enabled`。专测先红后绿（0/2 → 3/3）。未推送；不得宣称一致 | 用户 t558u |

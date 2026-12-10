@@ -220,6 +220,7 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
       }
     }
     final old = {for (final c in session.clips) c.id: c};
+    final oldTracks = {for (final t in session.tracks) t.id: t};
     final clips = <WorkbenchClip>[];
     for (final t in seq['tracks'] as List) {
       for (final item in t['items'] as List) {
@@ -244,6 +245,12 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
                   ),
             assetId: previous?.assetId,
             selected: previous?.selected ?? item['source'] != null,
+            // Session-only audio state (rows 243/244) is not in project clip
+            // JSON. Keep it for a clip id that already exists in the session;
+            // a new clip id keeps the defaults (no inheritance from a split
+            // parent).
+            muted: previous?.muted ?? false,
+            gainDb: previous?.gainDb ?? 0,
           ),
         );
       }
@@ -262,9 +269,15 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
         for (final t in seq['tracks'] as List)
           WorkbenchTrack(
             id: t['id'] as String,
+            // Track muted/solo/locked come from the NLE track, which
+            // nleDocument builds from the current session track state.
             locked: t['locked'] as bool,
             muted: t['muted'] as bool,
             solo: t['solo'] as bool,
+            // Session-only track visible/gainDb are not stored in the NLE
+            // track; keep them for a track id that still exists.
+            visible: oldTracks[t['id']]?.visible ?? true,
+            gainDb: oldTracks[t['id']]?.gainDb ?? 0,
           ),
       ],
       message: message,
