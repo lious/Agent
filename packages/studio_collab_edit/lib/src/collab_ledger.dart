@@ -83,6 +83,9 @@ final class CollabLedgerSnapshot {
 }
 
 /// In-memory ledger with throttled flush hooks for a sidecar writer.
+/// Soft upper bound for retained sync-log events before snapshot truncation.
+const int syncLogSoftLimitDefault = 10000;
+
 final class CollabLedger {
   CollabLedger({
     required this.namespace,
@@ -90,6 +93,7 @@ final class CollabLedger {
     Future<void> Function(CollabLedgerSnapshot snapshot)? onFlush,
     this.flushInterval = const Duration(milliseconds: 100),
     this.flushBatchSize = 8,
+    this.syncLogSoftLimit = syncLogSoftLimitDefault,
   }) : _onFlush = onFlush;
 
   final String namespace;
@@ -97,6 +101,7 @@ final class CollabLedger {
   final Future<void> Function(CollabLedgerSnapshot snapshot)? _onFlush;
   final Duration flushInterval;
   final int flushBatchSize;
+  final int syncLogSoftLimit;
 
   final SyncEventLog syncLog = SyncEventLog();
   final Map<String, Map<String, Object?>> _proposals = {};
@@ -201,6 +206,22 @@ final class CollabLedger {
     );
     _dirty = true;
     _pendingWrites++;
+    if (syncLog.events.length >= syncLogSoftLimit) {
+      final state = snapshot();
+      syncLog.truncateWithSnapshot({
+        'id': 'snap-${syncLog.events.last.seq}',
+        'kind': 'collab-play-history',
+        'visibilityGate': {'scope': scope},
+        'proposals': {
+          for (final e in state.proposals.entries)
+            e.key: Map<String, Object?>.from(e.value),
+        },
+        'playEnvelopes': {
+          for (final e in state.playEnvelopes.entries)
+            e.key: Map<String, Object?>.from(e.value),
+        },
+      }, keepFromSeq: syncLog.events.last.seq);
+    }
     return event;
   }
 

@@ -201,12 +201,47 @@ final class CollabPeerSyncOps {
         sinceSeq: sinceSeq,
         visibleToRequester: (event) => _eventVisibleTo(fingerprint, event),
       );
+      final events = <Map<String, Object?>>[];
+      Map<String, Object?>? snapshotRef = page.snapshotRef == null
+          ? null
+          : Map<String, Object?>.from(page.snapshotRef!);
+      for (final event in page.events) {
+        if (event['type'] == 'sync.snapshot') {
+          final raw = event['snapshot'];
+          if (raw is! Map) continue;
+          final filtered = filteredTruncatedSnapshot(
+            fingerprint,
+            Map<String, Object?>.from(raw),
+          );
+          final inline = <String, Object?>{
+            'type': 'sync.snapshot',
+            'snapshot': filtered,
+            'retainedFromSeq': event['retainedFromSeq'],
+          };
+          final trial = {
+            'type': 'sync.catchUp.page',
+            'events': [inline],
+            'complete': true,
+          };
+          if (utf8.encode(jsonEncode(trial)).length > syncFrameMaxBytes) {
+            snapshotRef = {
+              'type': 'sync.snapshot.ref',
+              'snapshotId': filtered['id'] ?? 'snapshot',
+              'retainedFromSeq': event['retainedFromSeq'],
+            };
+            continue;
+          }
+          events.add(inline);
+        } else {
+          events.add(Map<String, Object?>.from(event));
+        }
+      }
       return {
         'type': 'sync.catchUp.page',
-        'events': page.events,
+        'events': events,
         'complete': page.complete,
         if (page.nextSinceSeq != null) 'nextSinceSeq': page.nextSinceSeq,
-        if (page.snapshotRef != null) 'snapshotRef': page.snapshotRef,
+        if (snapshotRef != null) 'snapshotRef': snapshotRef,
       };
     }
     if (op == 'proposal.get') {
