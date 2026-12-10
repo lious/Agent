@@ -1,0 +1,88 @@
+import 'package:studio_contracts/studio_contracts.dart';
+
+/// One clip that contributes to the shared prepareAudio / mix48k program-audio
+/// evaluation. [embeddedFromVideo] means the contribution is the video clip's
+/// embedded audio stream, not a dedicated audio-track clip.
+final class ProgramAudioContribution {
+  const ProgramAudioContribution({
+    required this.track,
+    required this.clip,
+    required this.embeddedFromVideo,
+  });
+
+  final Map track;
+  final Map clip;
+  final bool embeddedFromVideo;
+
+  String get clipId => clip['id'] as String;
+}
+
+/// Collect clips that enter program audio for both play and export.
+///
+/// When [includeEmbeddedAudioInProgramAudio] is false, only unmuted audio-track
+/// clips with a source are listed. When true, unmuted video-track clips with a
+/// source are listed as embedded contributions instead — never both modes at
+/// once ([AUDIO_SOURCE_MODE_AMBIGUOUS]).
+List<ProgramAudioContribution> collectProgramAudioContributions({
+  required Map sequence,
+  required bool includeEmbeddedAudioInProgramAudio,
+}) {
+  final tracks = sequence['tracks'] as List? ?? const [];
+  final hasPersistent = tracks.any(
+    (t) =>
+        t is Map &&
+        t['kind'] == 'audio' &&
+        ((t['items'] as List?) ?? const []).any(
+          (c) => c is Map && c['source'] != null,
+        ),
+  );
+  if (hasPersistent && includeEmbeddedAudioInProgramAudio) {
+    throw const StudioException('AUDIO_SOURCE_MODE_AMBIGUOUS');
+  }
+
+  final out = <ProgramAudioContribution>[];
+  for (final raw in tracks) {
+    if (raw is! Map) continue;
+    if (raw['muted'] == true) continue;
+    final kind = raw['kind'];
+    final items = (raw['items'] as List?) ?? const [];
+    if (kind == 'audio' && !includeEmbeddedAudioInProgramAudio) {
+      for (final item in items) {
+        if (item is! Map) continue;
+        if (item['source'] == null || item['enabled'] == false) continue;
+        out.add(
+          ProgramAudioContribution(
+            track: raw,
+            clip: item,
+            embeddedFromVideo: false,
+          ),
+        );
+      }
+    } else if (kind == 'video' && includeEmbeddedAudioInProgramAudio) {
+      for (final item in items) {
+        if (item is! Map) continue;
+        if (item['source'] == null || item['enabled'] == false) continue;
+        out.add(
+          ProgramAudioContribution(
+            track: raw,
+            clip: item,
+            embeddedFromVideo: true,
+          ),
+        );
+      }
+    }
+  }
+  return out;
+}
+
+/// Export must not request embedded video audio unless the same program-audio
+/// flag that play uses is also true. Prevents「成片有、预览无」from the
+/// export-only checkbox.
+void admitExportEmbeddedAudioMatchesProgramAudio({
+  required bool exportIncludeEmbeddedAudio,
+  required bool includeEmbeddedAudioInProgramAudio,
+}) {
+  if (exportIncludeEmbeddedAudio && !includeEmbeddedAudioInProgramAudio) {
+    throw const StudioException('EMBEDDED_AUDIO_EXPORT_PREVIEW_MISMATCH');
+  }
+}

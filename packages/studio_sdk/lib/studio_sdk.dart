@@ -2249,7 +2249,13 @@ final class StudioWorkspace {
   }
 
   /// Bounded pre-rendered audio timeline audition, NOT a video RenderGraph.
-  Future<Map<String, dynamic>> playTimeline({String? sink}) async {
+  ///
+  /// [includeEmbeddedAudioInProgramAudio] must match the flag passed to
+  /// [exportVideo] so embedded video audio cannot appear only on export.
+  Future<Map<String, dynamic>> playTimeline({
+    String? sink,
+    bool includeEmbeddedAudioInProgramAudio = false,
+  }) async {
     _requireMedia();
     if (_media!.capabilities['pulseServicePlaybackV1'] != true) {
       throw const StudioException('AUDIO_SINK_ADAPTER_UNAVAILABLE');
@@ -2260,14 +2266,16 @@ final class StudioWorkspace {
         d = snapshot.toJson(),
         sequence = snapshot.toJson()['sequences'][0];
     requireLocalEditingWritable(snapshot);
-    final tracks = (sequence['tracks'] as List)
-        .where((t) => t['kind'] == 'audio')
-        .toList();
-    if (tracks.isEmpty ||
-        !tracks.any(
-          (t) => (t['items'] as List).any((c) => c['source'] != null),
-        )) {
-      throw const StudioException('PERSISTENT_AUDIO_REQUIRED');
+    final contributions = collectProgramAudioContributions(
+      sequence: Map<String, dynamic>.from(sequence as Map),
+      includeEmbeddedAudioInProgramAudio: includeEmbeddedAudioInProgramAudio,
+    );
+    if (contributions.isEmpty) {
+      throw StudioException(
+        includeEmbeddedAudioInProgramAudio
+            ? 'EMBEDDED_AUDIO_REQUIRED'
+            : 'PERSISTENT_AUDIO_REQUIRED',
+      );
     }
     final media = NativeMedia.open(_media!.libraryPath, snapshot.namespace);
     _playbackMedia = media;
@@ -2295,53 +2303,46 @@ final class StudioWorkspace {
       owned = dir;
       check();
       final segments = <Map<String, dynamic>>[];
-      for (final track in tracks) {
-        if (track['muted'] == true) continue;
-        for (final clip in track['items']) {
-          if (clip['source'] == null || clip['enabled'] == false) continue;
-          if (Q.fromJson(clip['timeMap']['rate']) != Q.of(1)) {
-            throw const StudioException('RETIME_RENDER_NOT_IMPLEMENTED');
+      for (final contribution in contributions) {
+        final track = contribution.track;
+        final clip = contribution.clip;
+        if (Q.fromJson(clip['timeMap']['rate']) != Q.of(1)) {
+          throw const StudioException('RETIME_RENDER_NOT_IMPLEMENTED');
+        }
+        final asset = (d['assets'] as List).singleWhere(
+          (a) => a['id'] == clip['source']['id'],
+        );
+        final file = await _blobs!.resolve(
+          asset['originalBlobHash'] as String,
+        );
+        check();
+        final fact = await media.probeAsync(file);
+        check();
+        final start = sampleIndex(
+              Q.fromJson(clip['timelineRange']['start']),
+              48000,
+              Rounding.tiesToEven,
+            ).toInt(),
+            end = sampleIndex(
+              Q.fromJson(clip['timelineRange']['start']) +
+                  Q.fromJson(clip['timelineRange']['duration']),
+              48000,
+              Rounding.tiesToEven,
+            ).toInt();
+        if (contribution.embeddedFromVideo) {
+          final audios = (fact['streams'] as List)
+              .where((st) => st['type'] == 'audio')
+              .toList();
+          if (audios.length > 1) {
+            throw const StudioException('AUDIO_STREAM_SELECTION_REQUIRED');
           }
-          final asset = (d['assets'] as List).singleWhere(
-            (a) => a['id'] == clip['source']['id'],
-          );
-          final expected = (asset['streams'] as List).singleWhere(
-            (st) => st['id'] == clip['source']['streamId'],
-          );
-          final file = await _blobs!.resolve(
-            asset['originalBlobHash'] as String,
-          );
-          check();
-          final fact = await media.probeAsync(file);
-          check();
-          final raw = (fact['streams'] as List).singleWhere(
-            (st) =>
-                '${asset['id']}:stream-${st['index']}' ==
-                clip['source']['streamId'],
-          );
-          if (contentHash(
-                streamDocument(
-                  Map<String, dynamic>.from(raw as Map),
-                  assetId: asset['id'] as String,
-                ),
-              ) !=
-              contentHash(expected)) {
-            throw const StudioException('SOURCE_STREAM_CHANGED');
+          if (audios.isEmpty) {
+            throw const StudioException('EMBEDDED_AUDIO_REQUIRED');
           }
+          final raw = audios.single as Map;
           final origin =
               Q(BigInt.parse(raw['startPTS'] as String), BigInt.one) *
               Q.of(raw['timeBase']['n'] as int, raw['timeBase']['d'] as int);
-          final start = sampleIndex(
-                Q.fromJson(clip['timelineRange']['start']),
-                48000,
-                Rounding.tiesToEven,
-              ).toInt(),
-              end = sampleIndex(
-                Q.fromJson(clip['timelineRange']['start']) +
-                    Q.fromJson(clip['timelineRange']['duration']),
-                48000,
-                Rounding.tiesToEven,
-              ).toInt();
           segments.add({
             'path': file.absolute.path,
             'streamIndex': raw['index'],
@@ -2352,13 +2353,50 @@ final class StudioWorkspace {
               48000,
               Rounding.tiesToEven,
             ).toInt(),
-            'busId': track['busId'],
+            'busId': (track['busId'] as String?) ?? sequence['masterBusId'],
             ...officialClipGainForAudioSegment(
               d,
-              Map<String, dynamic>.from(clip as Map),
+              Map<String, dynamic>.from(clip),
             ),
           });
+          continue;
         }
+        final expected = (asset['streams'] as List).singleWhere(
+          (st) => st['id'] == clip['source']['streamId'],
+        );
+        final raw = (fact['streams'] as List).singleWhere(
+          (st) =>
+              '${asset['id']}:stream-${st['index']}' ==
+              clip['source']['streamId'],
+        );
+        if (contentHash(
+              streamDocument(
+                Map<String, dynamic>.from(raw as Map),
+                assetId: asset['id'] as String,
+              ),
+            ) !=
+            contentHash(expected)) {
+          throw const StudioException('SOURCE_STREAM_CHANGED');
+        }
+        final origin =
+            Q(BigInt.parse(raw['startPTS'] as String), BigInt.one) *
+            Q.of(raw['timeBase']['n'] as int, raw['timeBase']['d'] as int);
+        segments.add({
+          'path': file.absolute.path,
+          'streamIndex': raw['index'],
+          'destStart': start,
+          'sampleCount': end - start,
+          'startSample': sampleIndex(
+            origin + Q.fromJson(clip['sourceRange']['start']),
+            48000,
+            Rounding.tiesToEven,
+          ).toInt(),
+          'busId': track['busId'],
+          ...officialClipGainForAudioSegment(
+            d,
+            Map<String, dynamic>.from(clip),
+          ),
+        });
       }
       final pcm = await media.prepareAudioAsync({
         'directory': dir.path,
@@ -2457,17 +2495,24 @@ final class StudioWorkspace {
   Future<Map<String, dynamic>> exportVideo(
     File destination, {
     bool includeEmbeddedAudio = false,
+    bool? includeEmbeddedAudioInProgramAudio,
     List<int> captureFrames = const [],
   }) async {
     _requireMedia();
     if (captureFrames.length > 4) throw const StudioException('CAPTURE_LIMIT');
+    final programFlag =
+        includeEmbeddedAudioInProgramAudio ?? includeEmbeddedAudio;
+    admitExportEmbeddedAudioMatchesProgramAudio(
+      exportIncludeEmbeddedAudio: includeEmbeddedAudio,
+      includeEmbeddedAudioInProgramAudio: programFlag,
+    );
     final generation = _exportCancelEpoch;
     if (_exportBusy) throw const StudioException('EXPORT_BUSY');
     _exportBusy = true;
     try {
       return await _exportVideo(
         destination,
-        includeEmbeddedAudio: includeEmbeddedAudio,
+        includeEmbeddedAudio: programFlag,
         captureFrames: List<int>.of(captureFrames),
       );
     } catch (_) {
@@ -2531,15 +2576,19 @@ final class StudioWorkspace {
     if (captureFrames.any((n) => n < 0 || n >= count)) {
       throw const StudioException('CAPTURE_RANGE');
     }
-    final persistentAudio = (s['tracks'] as List).any(
-      (t) =>
-          t['kind'] == 'audio' &&
-          (t['items'] as List).any((c) => c['source'] != null),
+    final programAudioContributions = collectProgramAudioContributions(
+      sequence: Map<String, dynamic>.from(s as Map),
+      includeEmbeddedAudioInProgramAudio: includeEmbeddedAudio,
     );
-    if (persistentAudio && includeEmbeddedAudio) {
-      throw const StudioException('AUDIO_SOURCE_MODE_AMBIGUOUS');
-    }
-    final renderAudio = persistentAudio || includeEmbeddedAudio;
+    final renderAudio = programAudioContributions.isNotEmpty;
+    final embeddedClipIds = {
+      for (final c in programAudioContributions)
+        if (c.embeddedFromVideo) c.clipId,
+    };
+    final persistentAudioClipIds = {
+      for (final c in programAudioContributions)
+        if (!c.embeddedFromVideo) c.clipId,
+    };
     final assets = {for (final a in d['assets'] as List) a['id']: a};
     final segments = <Map<String, dynamic>>[];
     final segmentsByClip = <String, Map<String, dynamic>>{};
@@ -2587,7 +2636,8 @@ final class StudioWorkspace {
           throw const StudioException('SOURCE_STREAM_CHANGED');
         }
         final index = raw['index'] as int;
-        if (track['kind'] == 'audio') {
+        if (track['kind'] == 'audio' &&
+            persistentAudioClipIds.contains(clip['id'])) {
           if (raw['type'] != 'audio') {
             throw const StudioException('AUDIO_STREAM_REQUIRED');
           }
@@ -2623,7 +2673,7 @@ final class StudioWorkspace {
           });
           continue;
         }
-        if (includeEmbeddedAudio) {
+        if (embeddedClipIds.contains(clip['id'])) {
           final audios = (fact['streams'] as List)
               .where((v) => v['type'] == 'audio')
               .toList();
@@ -2682,7 +2732,7 @@ final class StudioWorkspace {
     try {
       checkCanceled();
       if (renderAudio) {
-        if (!persistentAudio &&
+        if (includeEmbeddedAudio &&
             !audioSegments.any((v) => v['streamIndex'] != null)) {
           throw const StudioException('EMBEDDED_AUDIO_REQUIRED');
         }

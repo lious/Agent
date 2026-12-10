@@ -2094,6 +2094,7 @@ class _FoundationAppState extends State<FoundationApp>
                     sink: _playbackSink.text.isEmpty
                         ? null
                         : _playbackSink.text,
+                    includeEmbeddedAudioInProgramAudio: _includeEmbeddedAudio,
                   );
                   _pollPlayback();
                   return 'Audio timeline prepared; waiting for confirmed service clock.';
@@ -2264,7 +2265,7 @@ class _FoundationAppState extends State<FoundationApp>
           ? null
           : (v) => setState(() => _includeEmbeddedAudio = v ?? false),
       title: const Text(
-        'Explicitly include embedded audio of selected video clips in THIS export (not restored automatically)',
+        'Include embedded audio of video clips in program audio for play and this export (same evaluation; not restored automatically)',
       ),
     ),
     _path(
@@ -2283,6 +2284,7 @@ class _FoundationAppState extends State<FoundationApp>
                   final receipt = await widget.workspace.exportVideo(
                     File(_output.text),
                     includeEmbeddedAudio: _includeEmbeddedAudio,
+                    includeEmbeddedAudioInProgramAudio: _includeEmbeddedAudio,
                   );
                   return 'MP4 exported from frozen revision ${receipt['revision']} · ${receipt['frames']} frames · ${receipt['audio']}';
                 }),

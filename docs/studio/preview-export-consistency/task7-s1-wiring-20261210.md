@@ -89,3 +89,14 @@
 - 图片素材缺口仍只在文档，不编码、不发明参数名、不送审。
 - **仍未一致。** 未推送，未合入 main。**不得宣称产品预览与导出已经一致。**
 
+## Task 9 / S3 Step 3：内嵌声音同一求值（2026-12-10 15:48 之后，Asia/Shanghai）
+
+- 文档：`packages/studio_document/lib/program_audio_contributions.dart`（新建）。节：`collectProgramAudioContributions`、`admitExportEmbeddedAudioMatchesProgramAudio`。
+- 文档：`packages/studio_sdk/lib/studio_sdk.dart`；节：`playTimeline`、`exportVideo` / `_exportVideo`。改前：播放只收集 `kind == audio`；导出 `includeEmbeddedAudio` 可单独把视频内嵌声加入 `audioSegments`。改后：两边都按同一 `includeEmbeddedAudioInProgramAudio` 走 `collectProgramAudioContributions`；导出若勾选内嵌却未带上节目声音标志，抛 `EMBEDDED_AUDIO_EXPORT_PREVIEW_MISMATCH`；持久音频与内嵌标志并存仍 `AUDIO_SOURCE_MODE_AMBIGUOUS`。
+- 文档：`packages/studio_editor_ui/lib/studio_editor_ui.dart`；节：`export-embedded-audio` 勾选与 `play-timeline`。改前：勾选只影响导出。改后：同一 `_includeEmbeddedAudio` 传给 `playTimeline` 与 `exportVideo`；文案改为 program audio for play and this export。控件 key 未改。
+- **产品壳缺口（诚实）：** `ProgramCompositorMonitor` 与 `encodeS1ProgramFrameSequence` 仍不播放、不编码节目声音。S1 节目帧导出不要写成已经带上节目声音。本步对齐的是 Foundation `playTimeline` / `exportVideo` 共用求值，不是产品壳监视器已有声音出口。
+- 对应：设计 2.10、4.8 内嵌声音规则；用户 t503u；用户 t513u；群要求合入 feat/studio-foundation 前须他人审查——本步不推送、不合共享分支、不合 main。
+- 先失败测试：`s3_embedded_program_audio_test.dart`（+4）。
+- **Step 3：** 共用收集与标志匹配已做到；产品壳节目声音出口仍缺，不算产品预览/导出声音已一致。
+- 图片素材缺口仍只在文档。S3 Step 4 limiter 未做。**仍未一致。**
+
