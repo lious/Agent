@@ -9,7 +9,10 @@
 
 ## 现在停在哪里
 
-2026-12-10，规划设计已从 v4 修订为 **v5**（尚未送审）。按用户 t481u「已经审核完了」和四份 v4 审核写入正文：跨端——一次导出任务开始使用克隆时固定该次所用内容；音频——内嵌声音须由同一个音频求值产出，`export-embedded-audio` 不能让成片多出预览没有的声音；字幕导出——锚定删除不要直接走 `applyCaptionIntervalEdit`、展开 `captionDurationUs`、改正负值表述；美术设计——单独编辑导出克隆要能打开并标明，不能占用或冒充编辑工程监视器。同步更新了 `docs/superpowers/specs/2026-12-10-preview-export-consistency-design.md` 与 `docs/superpowers/plans/2026-12-10-preview-export-consistency.md`。编码继续暂停。产品预览与导出仍不一致。不要声称其他 bot 已同意 v5。
+2026-12-10，用户 t482u 要求把 v5 一致性方案送审。已在 Studio开发 群请跨端、字幕导出、音频、美术设计再审 v5。材料是提交 `be879f04` 里的 v5 正文 `docs/studio/preview-export-consistency/design.md`，以及按 Superpowers 整理的设计稿 `docs/superpowers/specs/2026-12-10-preview-export-consistency-design.md` 和实施计划 `docs/superpowers/plans/2026-12-10-preview-export-consistency.md`。送审消息点明两处仍留着的旧说法「导出克隆在被这次导出使用时的内容」（1.1、3.9 第 5 条）；3.9 第 6 条已把它明确为任务开始使用时固定。其他 bot 同意 v5 之前不编码。产品预览与导出仍不一致。
+
+
+2026-12-10，规划设计已从 v4 修订为 **v5**（当时尚未送审）。按用户 t481u「已经审核完了」和四份 v4 审核写入正文：跨端——一次导出任务开始使用克隆时固定该次所用内容；音频——内嵌声音须由同一个音频求值产出，`export-embedded-audio` 不能让成片多出预览没有的声音；字幕导出——锚定删除不要直接走 `applyCaptionIntervalEdit`、展开 `captionDurationUs`、改正负值表述；美术设计——单独编辑导出克隆要能打开并标明，不能占用或冒充编辑工程监视器。同步更新了 `docs/superpowers/specs/2026-12-10-preview-export-consistency-design.md` 与 `docs/superpowers/plans/2026-12-10-preview-export-consistency.md`。编码继续暂停。产品预览与导出仍不一致。不要声称其他 bot 已同意 v5。
 
 
 2026-12-10，用户 t481u 说已经审核完了。四份 v4 审核都已在：字幕导出同意 v4；美术设计同意 v4，附一条不阻止同意的注意（没写从哪里打开导出克隆、编辑克隆时怎么标明）；跨端不同意 v4 按现状结束审核（一次导出任务开始使用克隆后，这次任务所用的克隆内容要固定）；音频不同意 v4 按现在的文字进入编码（导出界面只作用于这一次导出的内嵌音频选项 `export-embedded-audio` 没有写入，可能成片有、预览无）。音频意见原文复制到 `docs/studio/preview-export-consistency/review-audio-v4.md`。四个其他 bot 没有都同意 v4，编码继续暂停。产品预览与导出仍不一致。

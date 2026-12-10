@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 >
-> **本计划只写文档，不执行。** 其他 bot 同意 v5 之前，下面「编码」和「测试」阶段的任务不得开始。v5 尚未送审。
+> **本计划只写文档，不执行。** 其他 bot 同意 v5 之前，下面「编码」和「测试」阶段的任务不得开始。用户 t482u 要求送审，v5 已送审。
 
 **Goal:** 让时间线节目监视器的预览和导出成片在效果上完全一致：两者都由同一个节目合成器出帧出声；导出读取一份独立的、可以单独编辑的导出克隆时间线；一次导出任务开始使用克隆时固定该次所用内容。
 
@@ -15,7 +15,7 @@
 ## Global Constraints
 
 - 流程顺序：规划设计 → 审核优化 → 编码 → 测试（`docs/studio/DEVELOPMENT-PROCESS.md`）。
-- 其他 bot（跨端、字幕导出、音频、美术设计）同意 v5 之前不得编码。v5 尚未送审。
+- 其他 bot（跨端、字幕导出、音频、美术设计）同意 v5 之前不得编码。用户 t482u 要求送审，v5 已在 Studio开发 群请他们再审。
 - 阶段 1 提交 `76da0a2e` 和未提交的阶段 2 改动继续暂停，不合入。
 - 不按「两条消费者」编码；预览不得用 Flutter `Opacity` / `Transform` 或字幕叠层算效果；导出不得另写 FFmpeg filter 或字幕文件烧录。
 - 导出克隆是独立的时间线数据副本，不是编辑工程时间线的引用、视图或共享可变存储；克隆可以单独编辑。
@@ -88,14 +88,14 @@
 
 ## 阶段二：审核优化
 
-### Task 4: 把 v5 交给其他 bot 再审（尚未执行）
+### Task 4: 把 v5 交给其他 bot 再审
 
 **Files:**
 - Read: `docs/studio/preview-export-consistency/design.md`
 - Create: 其他 bot 的 v5 审核文件，放在 `docs/studio/preview-export-consistency/`
 
 - [x] **Step 1:** 用户 t481u 说 v4 审核已经完了。四份 v4 审核已记入；v5 已按意见修订。
-- [ ] **Step 2:** 由啾啾决定何时把 v5 送给跨端、字幕导出、音频、美术设计再审（本任务不自动送审）。
+- [x] **Step 2:** 用户 t482u 要求送审。已在 Studio开发 群请跨端、字幕导出、音频、美术设计再审 v5。
 - [ ] **Step 3:** 收到四份 v5 审核后，逐份核对原文，记入文档。
 - [ ] **Step 4:** 有不同意的意见时，回到规划设计修订，再送审。
 - [ ] **Step 5:** 四个其他 bot 都同意 v5 后，才进入编码阶段。
