@@ -85,4 +85,30 @@ void main() {
     expect(diff.differingPixelCount, 0);
     expect(diff.identical, isTrue);
   });
+
+  test('measureDeliveryFramePixelDiff reports per-channel max and differing counts',
+      () {
+    final a = List<int>.filled(16, 0); // 2x2 RGBA
+    final b = List<int>.filled(16, 0);
+    b[0] = 10; // R pixel0
+    b[5] = 3; // G pixel1
+    b[10] = 7; // B pixel2
+    b[15] = 1; // A pixel3
+    final diff = measureDeliveryFramePixelDiff(
+      preview: frame(4, a),
+      exportSample: frame(4, b),
+    );
+    expect(diff.maxChannelDeltaR, 10);
+    expect(diff.maxChannelDeltaG, 3);
+    expect(diff.maxChannelDeltaB, 7);
+    expect(diff.maxChannelDeltaA, 1);
+    expect(diff.differingPixelCountR, 1);
+    expect(diff.differingPixelCountG, 1);
+    expect(diff.differingPixelCountB, 1);
+    expect(diff.differingPixelCountA, 1);
+    expect(diff.maxChannelDelta, 10);
+    expect(diff.differingPixelCount, 4);
+    expect(diff.toJson()['maxChannelDeltaR'], 10);
+    expect(diff.toJson()['differingPixelCountG'], 1);
+  });
 }

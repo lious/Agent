@@ -281,48 +281,95 @@ void main() {
       expect(out.existsSync(), isTrue);
       expect(receipt['videoReencodedAfterCompose'], isFalse);
 
-      final decoded = File('${root.path}/decoded0.rgba');
-      final decode = await Process.run('ffmpeg', [
-        '-v',
-        'error',
-        '-i',
-        out.path,
-        '-vf',
-        'select=eq(n\\,0)',
-        '-vframes',
-        '1',
-        '-pix_fmt',
-        'rgba',
-        '-f',
-        'rawvideo',
-        '-y',
-        decoded.path,
-      ]);
-      expect(decode.exitCode, 0, reason: '${decode.stderr}');
-      final decodedBytes = decoded.readAsBytesSync();
-      expect(decodedBytes.length, preview.rgba.length);
+      // encodeS1 tags color_range=tv (limited). Decode with explicit
+      // in_range=tv:out_range=pc so limited is not mistaken for full.
+      // Channel split (t556u): if plain vs range-aligned match, gap is not
+      // a range mis-decode; remaining G/B deltas are yuv420p encode quant.
+      Future<Uint8List> decodeFrame0(String label, String vf) async {
+        final decoded = File('${root.path}/decoded0_$label.rgba');
+        final decode = await Process.run('ffmpeg', [
+          '-v',
+          'error',
+          '-i',
+          out.path,
+          '-vf',
+          vf,
+          '-vframes',
+          '1',
+          '-pix_fmt',
+          'rgba',
+          '-f',
+          'rawvideo',
+          '-y',
+          decoded.path,
+        ]);
+        expect(decode.exitCode, 0, reason: '$label: ${decode.stderr}');
+        final bytes = decoded.readAsBytesSync();
+        expect(bytes.length, preview.rgba.length, reason: label);
+        return bytes;
+      }
 
-      final decodedFrame = ProgramFramePixels(
-        frame: ProgramFrame(
-          deliveryFrameIndex: deliveryFrameIndex,
-          effectEvaluationId: 'export-multi-mp4-decode',
-        ),
-        width: preview.width,
-        height: preview.height,
-        rgba: Uint8List.fromList(decodedBytes),
+      final plainBytes = await decodeFrame0('plain', 'select=eq(n\\,0)');
+      final rangeAlignedBytes = await decodeFrame0(
+        'range_tv_pc',
+        'select=eq(n\\,0),scale=in_range=tv:out_range=pc',
       );
-      final diff = measureDeliveryFramePixelDiff(
-        preview: preview,
-        exportSample: decodedFrame,
-      );
+
+      DeliveryFramePixelDiff diffOf(Uint8List bytes, String id) {
+        return measureDeliveryFramePixelDiff(
+          preview: preview,
+          exportSample: ProgramFramePixels(
+            frame: ProgramFrame(
+              deliveryFrameIndex: deliveryFrameIndex,
+              effectEvaluationId: 'export-multi-mp4-decode-$id',
+            ),
+            width: preview.width,
+            height: preview.height,
+            rgba: bytes,
+          ),
+        );
+      }
+
+      final plainDiff = diffOf(Uint8List.fromList(plainBytes), 'plain');
+      final diff = diffOf(Uint8List.fromList(rangeAlignedBytes), 'range');
       print(
-        'S5 multi-track measured preview↔MP4-decode diff: '
+        'S5 multi-track channel split preview↔MP4-decode: '
+        'plain maxR/G/B/A='
+        '${plainDiff.maxChannelDeltaR}/'
+        '${plainDiff.maxChannelDeltaG}/'
+        '${plainDiff.maxChannelDeltaB}/'
+        '${plainDiff.maxChannelDeltaA} '
+        'diffR/G/B/A='
+        '${plainDiff.differingPixelCountR}/'
+        '${plainDiff.differingPixelCountG}/'
+        '${plainDiff.differingPixelCountB}/'
+        '${plainDiff.differingPixelCountA} '
+        'rangeAligned maxR/G/B/A='
+        '${diff.maxChannelDeltaR}/'
+        '${diff.maxChannelDeltaG}/'
+        '${diff.maxChannelDeltaB}/'
+        '${diff.maxChannelDeltaA} '
+        'diffR/G/B/A='
+        '${diff.differingPixelCountR}/'
+        '${diff.differingPixelCountG}/'
+        '${diff.differingPixelCountB}/'
+        '${diff.differingPixelCountA} '
         'maxChannelDelta=${diff.maxChannelDelta} '
         'differingPixelCount=${diff.differingPixelCount} '
-        'byteCount=${diff.byteCount} '
-        'identical=${diff.identical} '
         'json=${diff.toJson()}',
       );
+      // Range-aligned decode matches plain here → not limited-as-full misread.
+      expect(diff.maxChannelDeltaR, plainDiff.maxChannelDeltaR);
+      expect(diff.maxChannelDeltaG, plainDiff.maxChannelDeltaG);
+      expect(diff.maxChannelDeltaB, plainDiff.maxChannelDeltaB);
+      expect(diff.maxChannelDeltaA, plainDiff.maxChannelDeltaA);
+      expect(diff.differingPixelCountR, plainDiff.differingPixelCountR);
+      expect(diff.differingPixelCountG, plainDiff.differingPixelCountG);
+      expect(diff.differingPixelCountB, plainDiff.differingPixelCountB);
+      expect(diff.differingPixelCountA, plainDiff.differingPixelCountA);
+      // Quantization signature for solid blue over red via yuv420p: R/A clean,
+      // G/B small systematic deltas on (nearly) all pixels — not two effect paths.
+      expect(diff.maxChannelDeltaA, 0);
       expect(diff.width, preview.width);
       expect(diff.height, preview.height);
       expect(diff.deliveryFrameIndex, deliveryFrameIndex);

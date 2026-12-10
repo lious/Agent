@@ -51,6 +51,14 @@ final class DeliveryFramePixelDiff {
     required this.byteCount,
     required this.maxChannelDelta,
     required this.differingPixelCount,
+    required this.maxChannelDeltaR,
+    required this.maxChannelDeltaG,
+    required this.maxChannelDeltaB,
+    required this.maxChannelDeltaA,
+    required this.differingPixelCountR,
+    required this.differingPixelCountG,
+    required this.differingPixelCountB,
+    required this.differingPixelCountA,
   });
 
   final int deliveryFrameIndex;
@@ -59,6 +67,14 @@ final class DeliveryFramePixelDiff {
   final int byteCount;
   final int maxChannelDelta;
   final int differingPixelCount;
+  final int maxChannelDeltaR;
+  final int maxChannelDeltaG;
+  final int maxChannelDeltaB;
+  final int maxChannelDeltaA;
+  final int differingPixelCountR;
+  final int differingPixelCountG;
+  final int differingPixelCountB;
+  final int differingPixelCountA;
 
   bool get identical => maxChannelDelta == 0 && differingPixelCount == 0;
 
@@ -69,6 +85,14 @@ final class DeliveryFramePixelDiff {
         'byteCount': byteCount,
         'maxChannelDelta': maxChannelDelta,
         'differingPixelCount': differingPixelCount,
+        'maxChannelDeltaR': maxChannelDeltaR,
+        'maxChannelDeltaG': maxChannelDeltaG,
+        'maxChannelDeltaB': maxChannelDeltaB,
+        'maxChannelDeltaA': maxChannelDeltaA,
+        'differingPixelCountR': differingPixelCountR,
+        'differingPixelCountG': differingPixelCountG,
+        'differingPixelCountB': differingPixelCountB,
+        'differingPixelCountA': differingPixelCountA,
         'identical': identical,
       };
 }
@@ -92,14 +116,24 @@ DeliveryFramePixelDiff measureDeliveryFramePixelDiff({
   final b = exportSample.rgba;
   var maxDelta = 0;
   var differingPixels = 0;
+  var maxR = 0, maxG = 0, maxB = 0, maxA = 0;
+  var diffR = 0, diffG = 0, diffB = 0, diffA = 0;
   for (var i = 0; i < a.length; i += 4) {
-    var pixelDiffers = false;
-    for (var c = 0; c < 4; c++) {
-      final d = (a[i + c] - b[i + c]).abs();
-      if (d > maxDelta) maxDelta = d;
-      if (d != 0) pixelDiffers = true;
-    }
-    if (pixelDiffers) differingPixels++;
+    final dr = (a[i] - b[i]).abs();
+    final dg = (a[i + 1] - b[i + 1]).abs();
+    final db = (a[i + 2] - b[i + 2]).abs();
+    final da = (a[i + 3] - b[i + 3]).abs();
+    if (dr > maxR) maxR = dr;
+    if (dg > maxG) maxG = dg;
+    if (db > maxB) maxB = db;
+    if (da > maxA) maxA = da;
+    if (dr != 0) diffR++;
+    if (dg != 0) diffG++;
+    if (db != 0) diffB++;
+    if (da != 0) diffA++;
+    final pixelMax = [dr, dg, db, da].reduce((x, y) => x > y ? x : y);
+    if (pixelMax > maxDelta) maxDelta = pixelMax;
+    if (dr != 0 || dg != 0 || db != 0 || da != 0) differingPixels++;
   }
   return DeliveryFramePixelDiff(
     deliveryFrameIndex: preview.frame.deliveryFrameIndex,
@@ -108,5 +142,13 @@ DeliveryFramePixelDiff measureDeliveryFramePixelDiff({
     byteCount: a.length,
     maxChannelDelta: maxDelta,
     differingPixelCount: differingPixels,
+    maxChannelDeltaR: maxR,
+    maxChannelDeltaG: maxG,
+    maxChannelDeltaB: maxB,
+    maxChannelDeltaA: maxA,
+    differingPixelCountR: diffR,
+    differingPixelCountG: diffG,
+    differingPixelCountB: diffB,
+    differingPixelCountA: diffA,
   );
 }
