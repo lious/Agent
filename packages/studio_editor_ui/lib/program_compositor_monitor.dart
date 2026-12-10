@@ -26,7 +26,8 @@ import 'workbench_session.dart';
 /// the new playhead; if Pulse playback is already open, native `seek` with
 /// `sample`). Seek does not start play. Starting play requires transport
 /// [DesktopWorkbenchSession.isPlaying] and uses `open` + `startSample`.
-/// Explicit pause (`isPlaying` false) stops. Drag does not pause/stop first.
+/// Explicit pause (`isPlaying` false) stops, unless the pause came from a
+/// playhead drag that was playing: then native pause, then seek.
 class ProgramCompositorMonitor extends StatefulWidget {
   const ProgramCompositorMonitor({
     super.key,
@@ -115,13 +116,48 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
     _refresh();
   }
 
+  /// True after a scrub that paused because it started while playing.
+  /// Keeps the native playback open and paused, so a later explicit stop is
+  /// not issued by the `!isPlaying` path, and a later play can reopen.
+  bool _programAudioHeldPausedByScrub = false;
+
   /// Transport edges that must not wait on compose.
   ///
-  /// - `isPlaying` false (explicit pause): stop. Not used for scrub/drag.
-  /// - Already open + playhead moved: seek (`sample`). Not open/stop.
+  /// - Scrub that started while playing: pause, then seek. Do not stop.
+  /// - Later scrub while that pause is held: seek only.
+  /// - Explicit pause (`isPlaying` false, not that scrub): stop.
+  /// - Playing and already open: seek if the playhead moved.
   void _applyProgramAudioTransportEdge() {
     final evaluator = widget.session.professional.programAudioEvaluator;
+    if (widget.session.pauseProgramAudioBeforeSeek) {
+      widget.session.pauseProgramAudioBeforeSeek = false;
+      final sample = _clampedPlayheadSample(
+        sampleCount: _lastAudioEvaluation?.sampleCount,
+      );
+      if (evaluator != null &&
+          (_programAudioTransportActive || _playedProgramAudio)) {
+        // Pause first, then seek. Native seek keeps the paused flag.
+        evaluator.pauseProgramAudio();
+        evaluator.seekProgramAudio(sample: sample);
+        _lastProgramAudioSeekSample = sample;
+      }
+      _programAudioHeldPausedByScrub = true;
+      return;
+    }
     if (!widget.session.isPlaying) {
+      if (_programAudioHeldPausedByScrub) {
+        if (evaluator != null &&
+            (_programAudioTransportActive || _playedProgramAudio)) {
+          final sample = _clampedPlayheadSample(
+            sampleCount: _lastAudioEvaluation?.sampleCount,
+          );
+          if (_lastProgramAudioSeekSample != sample) {
+            evaluator.seekProgramAudio(sample: sample);
+            _lastProgramAudioSeekSample = sample;
+          }
+        }
+        return;
+      }
       if (_programAudioTransportActive || _playedProgramAudio) {
         evaluator?.stopProgramAudio();
       }
@@ -131,12 +167,16 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
       _lastProgramAudioSeekSample = null;
       return;
     }
+    if (_programAudioHeldPausedByScrub) {
+      // User started play again after a scrub pause. Reopen at the playhead.
+      _programAudioHeldPausedByScrub = false;
+      _programAudioTransportActive = false;
+    }
     if (!_programAudioTransportActive || evaluator == null) return;
     final sample = _clampedPlayheadSample(
       sampleCount: _lastAudioEvaluation?.sampleCount,
     );
     if (_lastProgramAudioSeekSample == sample) return;
-    // Drag = seek. Do not stop/pause first. Seek does not start play.
     evaluator.seekProgramAudio(sample: sample);
     _lastProgramAudioSeekSample = sample;
   }
@@ -203,7 +243,11 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
     final dir = widget.session.professional.programAudioScratchDirectory;
 
     if (!widget.session.isPlaying) {
-      // Explicit pause path (scrub does not clear isPlaying).
+      if (_programAudioHeldPausedByScrub ||
+          widget.session.pauseProgramAudioBeforeSeek) {
+        return;
+      }
+      // Explicit pause path.
       if (_programAudioTransportActive || _playedProgramAudio) {
         evaluator?.stopProgramAudio();
       }

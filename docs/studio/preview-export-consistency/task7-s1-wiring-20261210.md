@@ -155,3 +155,22 @@
 - **Native 诚实缺口：** `sm_playback` 的 `seek` 沿用之前的 `paused`。正在播放（未暂停）时拖动会 seek 并可能继续出声。本机无 C++ 编译器（`cc1plus` 缺失），不能改 native 让 seek 强制静音。按用户要求不在 seek 前 pause/stop。未假装拖动后无声。
 - **其它诚实缺口：** Pulse 播放仍封顶 120 秒（`pulse_playback.inc`）；画面 RGBA 长边 128；图片片段仍只记文档；S2/S4–S6 未做。**不得宣称产品预览与导出已经一致。** 未推送；不合入 `feat/studio-foundation-20261125`；不合 main。
 
+
+## 拖动播放头 / seek 的需求对齐：剪映与 Adobe（2026-12-10，Asia/Shanghai，用户 t526u）
+
+- 对齐后的需求（不缩小一致性）：
+  1. 拖动播放头就是 seek，不是先暂停再 seek。
+  2. seek 本身伴随画面变化：节目监视器显示新播放头所在交付帧 `k = frameIndex(p, Rounding.floor)`，由同一节目合成器重合成。
+  3. seek 不播放声音。seek 不启动可听播放。若拖动前正在播放，seek 只把位置挪到新播放头，不把这次定位变成一段可听 scrub。
+- 剪映：时间线上拖动播放头时，预览窗口显示该位置画面。剪映另有预览轴（鼠标在时间线上移动时的黄线），下拉可选「预览画面和声音」或「仅预览画面」。预览轴的出声是可选项，不是拖动播放头这项 seek 的固有行为。公开说明来自二手教程，不把某一项写成剪映官方默认。
+- Adobe Premiere：拖动播放头时节目监视器更新到该位置画面。音频偏好有可选的 “Play audio while scrubbing”，快捷键名 “Toggle Audio During Scrubbing”。拖动时出声是可关可开的选项，不是 seek 必须出声。
+- 与当前未提交实现的差距：`scrubTo` 已只改播放头、不清 `isPlaying`。画面经 `_refresh`→`composePixels` 随播放头更新。若 `isPlaying` 且节目声已打开，拖动会发 native `seek`+`sample`。native `seek` 沿用之前的 `paused`，正在播放时可能继续出声。这与第 3 条未对齐。不在 seek 前 pause/stop。不改 native（本机无 C++ 编译器）。不宣称拖动后无声。
+- 本条是需求记录，不是其他 bot 已审过的设计修订，也不是合入 `feat/studio-foundation-20261125` 的许可。
+
+## seek 前在播放：先暂停，再 seek（2026-12-10，Asia/Shanghai，用户 t527u）
+
+- 用户 t527u：「seek前在播放，那就先暂停，再seek」。
+- 相对 t526u 第 1 条「拖动播放头就是 seek，不是先暂停再 seek」的修订：仅当 seek 之前正在播放时，先暂停，再 seek。seek 之前没在播放时，只 seek，不额外暂停。
+- 暂停用 native `pause`（保持打开、`paused=true`），不用 `stop`。随后 native `seek` 沿用 `paused`，因此这次定位不出声。画面仍按新播放头交付帧重合成。
+- 之后用户再点播放：监视器在该暂停保持结束后重新 `open` + 播放头 `startSample` 起播。
+- 未推送。不合入 `feat/studio-foundation-20261125`。不得宣称预览与导出已经一致。

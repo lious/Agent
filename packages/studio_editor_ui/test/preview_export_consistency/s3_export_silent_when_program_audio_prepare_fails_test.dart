@@ -61,6 +61,9 @@ final class _ThrowingPrepareEvaluator
   void seekProgramAudio({required int sample}) {}
 
   @override
+  void pauseProgramAudio() {}
+
+  @override
   void stopProgramAudio() {}
 }
 

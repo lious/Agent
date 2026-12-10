@@ -38,8 +38,8 @@ Map<String, dynamic> productShellProgramAudioPlaybackCommand({
 
 /// `sm_playback` seek for playhead drag. Existing fields only: `op` + `sample`.
 ///
-/// Does not start play. Native keeps prior `paused` (playing scrub may stay
-/// audible — native gap; do not pause/stop before seek to force silence).
+/// Does not start play. Native keeps prior `paused`. If it was playing,
+/// pause first (native `pause`), then seek, so seek stays silent.
 Map<String, dynamic> productShellProgramAudioSeekCommand({
   required int sample,
 }) {
@@ -245,6 +245,14 @@ final class NativeProductShellProgramAudioEvaluator
   void seekProgramAudio({required int sample}) {
     if (!pulsePlaybackAvailable || !_playbackOpen) return;
     media.playback(productShellProgramAudioSeekCommand(sample: sample));
+  }
+
+  @override
+  void pauseProgramAudio() {
+    if (!pulsePlaybackAvailable || !_playbackOpen) return;
+    try {
+      media.playback({'op': 'pause'});
+    } catch (_) {}
   }
 
   @override

@@ -102,5 +102,8 @@ final class _FakeEvaluator implements ProductShellProgramAudioEvaluator {
   void seekProgramAudio({required int sample}) {}
 
   @override
+  void pauseProgramAudio() {}
+
+  @override
   void stopProgramAudio() {}
 }

@@ -706,6 +706,10 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   bool isPlaying = false;
   int shuttleRate = 0;
 
+  /// Set by [scrubTo] when the playhead drag started while playing.
+  /// The monitor consumes it: native pause, then seek. Not a stop.
+  bool pauseProgramAudioBeforeSeek = false;
+
   /// Discrete J-K-L HUD rates: -2, -1, 0, 1, 2 (does not climb to ±8).
   static const List<int> kShuttleHudRates = [-2, -1, 0, 1, 2];
 
@@ -986,10 +990,16 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     }
   }
 
-  /// Playhead drag: seek semantics (picture + optional audio seek).
+  /// Playhead drag is seek. Picture follows the new playhead.
   ///
-  /// Does not pause/stop transport. Dragging is not "pause then seek".
+  /// If the transport was playing before this seek, pause it first, then seek.
+  /// If it was not playing, seek only. Does not use stop for this drag.
   void scrubTo(int us) {
+    if (isPlaying) {
+      isPlaying = false;
+      shuttleRate = 0;
+      pauseProgramAudioBeforeSeek = true;
+    }
     playheadUs = us.clamp(0, timelineDurationUs);
     notifyListeners();
   }

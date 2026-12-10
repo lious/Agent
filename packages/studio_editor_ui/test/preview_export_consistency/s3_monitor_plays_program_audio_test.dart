@@ -62,11 +62,23 @@ final class _FakePlayEvaluator implements ProductShellProgramAudioEvaluator {
     seekCount++;
     lastSeekSample = sample;
     seekSamples.add(sample);
+    ops.add('seek');
   }
+
+  int pauseCount = 0;
+
+  @override
+  void pauseProgramAudio() {
+    pauseCount++;
+    ops.add('pause');
+  }
+
+  final List<String> ops = <String>[];
 
   @override
   void stopProgramAudio() {
     stopCount++;
+    ops.add('stop');
   }
 }
 
@@ -104,6 +116,9 @@ final class _EmptyContribEvaluator implements ProductShellProgramAudioEvaluator 
   void seekProgramAudio({required int sample}) {
     seekCount++;
   }
+
+  @override
+  void pauseProgramAudio() {}
 
   @override
   void stopProgramAudio() {}
@@ -198,7 +213,7 @@ void main() {
   );
 
   testWidgets(
-    'scrub while playing seeks playhead sample; does not stop or reopen',
+    'scrub while playing pauses first, then seeks; does not stop or reopen',
     (tester) async {
       final fake = _FakePlayEvaluator();
       final session = DesktopWorkbenchSession();
@@ -223,16 +238,21 @@ void main() {
       final preparesAfterPlay = fake.prepareCount;
       final stopsAfterPlay = fake.stopCount;
 
-      session.scrubTo(500000); // 0.5s → 24000 samples; still playing
+      session.scrubTo(500000); // 0.5s → 24000 samples; was playing
       await tester.pumpAndSettle();
       await _waitUntil(tester, () => fake.seekCount >= 1);
 
-      expect(session.isPlaying, isTrue, reason: 'scrub is seek, not pause');
-      expect(fake.stopCount, stopsAfterPlay, reason: 'scrub must not stop');
+      expect(session.isPlaying, isFalse, reason: 'was playing: pause then seek');
+      expect(fake.stopCount, stopsAfterPlay, reason: 'pause is not stop');
+      expect(fake.pauseCount, 1);
       expect(fake.playCount, 1, reason: 'scrub must not reopen');
       expect(fake.prepareCount, preparesAfterPlay);
       expect(fake.seekCount, greaterThan(0));
       expect(fake.lastSeekSample, 24000);
+      final pauseAt = fake.ops.indexOf('pause');
+      final seekAt = fake.ops.indexOf('seek');
+      expect(pauseAt, greaterThanOrEqualTo(0));
+      expect(seekAt, greaterThan(pauseAt), reason: 'pause before seek');
       // Seek accompanies picture: delivery frame recomposed at new playhead.
       expect(state.debugLastDisplayPixels, isNotNull);
     },

@@ -122,10 +122,14 @@ abstract interface class ProductShellProgramAudioEvaluator {
   /// Playhead drag / scrub: native `seek` with existing `sample`.
   ///
   /// Moves the playback position only. Does not start play. Native keeps the
-  /// prior `paused` flag (if it was playing, seek may continue audible audio —
-  /// that is a native gap; do not pause/stop before seek to force silence).
+  /// prior `paused` flag. If playback was playing before this seek, callers
+  /// pause first ([pauseProgramAudio]) and then seek, so the seek stays silent.
   /// No-op when playback is not open.
   void seekProgramAudio({required int sample});
+
+  /// Native `pause`. Keeps playback open and sets `paused`. Not `stop`.
+  /// Used before seek when the transport was playing.
+  void pauseProgramAudio();
 
   void stopProgramAudio();
 }
