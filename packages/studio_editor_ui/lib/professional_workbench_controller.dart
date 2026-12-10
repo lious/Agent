@@ -104,8 +104,9 @@ final class ProfessionalWorkbenchController {
 
   /// Same flags monitor and S1 encode share (defaults match Foundation).
   bool includeEmbeddedAudioInProgramAudio = false;
-  doc.ProgramLimiterChoice limiterChoice =
-      const doc.ProgramLimiterChoice(enabled: false);
+  doc.ProgramLimiterChoice limiterChoice = const doc.ProgramLimiterChoice(
+    enabled: false,
+  );
 
   /// Honest note: default FFmpeg trim/concat path is not compositor frames.
   String? programCompositorExportNote;
@@ -127,7 +128,8 @@ final class ProfessionalWorkbenchController {
   Map<String, dynamic>? _exportFixedProjectJson;
 
   /// Test/inspection: ProjectDocument JSON frozen for the in-progress export.
-  Map<String, dynamic>? get debugExportFixedProjectJson => _exportFixedProjectJson;
+  Map<String, dynamic>? get debugExportFixedProjectJson =>
+      _exportFixedProjectJson;
 
   /// Test/inspection: compositor snapshot used by the S1 export encode path.
   doc.NormalizedTimelineSnapshot debugExportComposeSnapshot() =>
@@ -198,13 +200,13 @@ final class ProfessionalWorkbenchController {
         payload['captionFonts'] = [for (final f in fonts) f.toString()];
       }
     }
-    final clone = doc.createExportTimelineClone(
-      projectTimeline: payload,
-    );
+    final clone = doc.createExportTimelineClone(projectTimeline: payload);
     doc.fixExportCloneForTask(clone);
     bindExportTimelineClone(clone);
     final fixedTimeline = clone.taskFixedContent?.timeline;
-    final embedded = fixedTimeline == null ? null : fixedTimeline['projectDocument'];
+    final embedded = fixedTimeline == null
+        ? null
+        : fixedTimeline['projectDocument'];
     if (embedded is Map) {
       _exportFixedProjectJson = Map<String, dynamic>.from(
         jsonDecode(jsonEncode(embedded)) as Map,
@@ -219,7 +221,6 @@ final class ProfessionalWorkbenchController {
     status(programCompositorExportNote!);
   }
 
-
   /// Stored workbench ProjectDocument when [workbenchProgramDocument] is null.
   doc.ProjectDocument? _nleDocumentIfPresent() {
     final stored = data['nleDocument'];
@@ -232,17 +233,17 @@ final class ProfessionalWorkbenchController {
   /// ProjectDocument JSON stored in the task-fixed export clone, if present.
   Map<String, dynamic>? _projectDocumentFromTaskFixedClone() {
     final fixedTimeline = exportTimelineClone?.taskFixedContent?.timeline;
-    final embedded =
-        fixedTimeline == null ? null : fixedTimeline['projectDocument'];
+    final embedded = fixedTimeline == null
+        ? null
+        : fixedTimeline['projectDocument'];
     if (embedded is! Map) return null;
-    return Map<String, dynamic>.from(
-      jsonDecode(jsonEncode(embedded)) as Map,
-    );
+    return Map<String, dynamic>.from(jsonDecode(jsonEncode(embedded)) as Map);
   }
 
   doc.NormalizedTimelineSnapshot _exportComposeSnapshot() {
     final clone = exportTimelineClone;
-    final base = clone?.toNormalizedTimelineSnapshot() ??
+    final base =
+        clone?.toNormalizedTimelineSnapshot() ??
         doc.NormalizedTimelineSnapshot(
           mediaVersionsByClipId: {
             for (final c in session.clips)
@@ -264,6 +265,7 @@ final class ProfessionalWorkbenchController {
           _projectDocumentFromTaskFixedClone() ?? _exportFixedProjectJson,
     );
   }
+
   LocalAsrTranscriber asrTranscriber = const UnavailableLocalAsrTranscriber();
   String? asrNote;
   AsrTranscriptionResult? asrResult;
@@ -1465,10 +1467,7 @@ final class ProfessionalWorkbenchController {
       // rewrite an already queued job; S1 encode reads started.outputSelection.
       outputSelection: outputSelection,
     );
-    jobCache[id] = cache.query(
-      fingerprint: fingerprint,
-      range: renderRange,
-    );
+    jobCache[id] = cache.query(fingerprint: fingerprint, range: renderRange);
     return id;
   }
 
@@ -1498,13 +1497,14 @@ final class ProfessionalWorkbenchController {
     final lookup = cache.query(fingerprint: fingerprint, range: renderRange);
     jobCache[started.id] = lookup;
     // SmartRenderCache is filled only by the ffmpeg fallback. A hit can be a
-    // non-compositor export. When the S1 native compositor is bound, do not
-    // reuse that payload; encode compositor program frames instead.
-    final compositorBound =
-        programCompositor != null &&
-        programCompositor!.nativeFrameSource != null &&
-        !started.preset.isAudioOnly;
-    if (!compositorBound && lookup.isFullHit && lookup.hits.isNotEmpty) {
+    // non-compositor / non-program-audio export. When the S1 native compositor
+    // is bound, or this job is audio-only (program PCM → m4a), do not reuse
+    // that payload.
+    final skipStaleSmartCache =
+        started.preset.isAudioOnly ||
+        (programCompositor != null &&
+            programCompositor!.nativeFrameSource != null);
+    if (!skipStaleSmartCache && lookup.isFullHit && lookup.hits.isNotEmpty) {
       final ref = lookup.hits.first.payloadRef;
       if (ref != null) {
         final exists = renderPayloadExists == null
@@ -1564,15 +1564,15 @@ final class ProfessionalWorkbenchController {
         final n = fpsDoc.frameIndex(dur, doc.Rounding.tiesToEven).toInt();
         frameCount = n < 1 ? 1 : n;
       } else {
-        frameCount =
-            durationUs <= 0 ? 1 : (durationUs + frameUs - 1) ~/ frameUs;
+        frameCount = durationUs <= 0
+            ? 1
+            : (durationUs + frameUs - 1) ~/ frameUs;
       }
       final outputPath = '$root/${started.id}-${started.outputName}';
       try {
         queue.updateProgress(started.id, 0.05);
         final evaluator = programAudioEvaluator;
-        final canPlay =
-            doc.previewCanPlayProgramAudioFromEvaluator(evaluator);
+        final canPlay = doc.previewCanPlayProgramAudioFromEvaluator(evaluator);
         final programAudioPlan = doc.planProductShellProgramAudio(
           includeEmbeddedAudioInProgramAudio:
               includeEmbeddedAudioInProgramAudio,
@@ -1588,7 +1588,8 @@ final class ProfessionalWorkbenchController {
             status('节目声音求值目录未配置');
             return;
           }
-          final projectRaw = _projectDocumentFromTaskFixedClone() ??
+          final projectRaw =
+              _projectDocumentFromTaskFixedClone() ??
               workbenchProgramDocument?.call().toJson();
           if (projectRaw == null) {
             queue.fail(started.id, '节目声音求值缺少工程文档');
@@ -1598,9 +1599,7 @@ final class ProfessionalWorkbenchController {
           final project = Map<String, dynamic>.from(projectRaw);
           doc.patchProductShellAssetExternalLocators(
             project,
-            uriByAssetId: {
-              ...session.originalMediaBinUriByAssetId,
-            },
+            uriByAssetId: {...session.originalMediaBinUriByAssetId},
           );
           try {
             final evaluation = await evaluator.prepareProgramAudio(
@@ -1650,7 +1649,7 @@ final class ProfessionalWorkbenchController {
           // Design 3.10: size/fps/44.1 map on uncompressed program frames
           // inside encodeS1 before the first encode (not a remux of MP4).
           outputSelection: started.outputSelection,
-          // Queued ExportPreset (h264/prores/webm); audioOnly bypasses S1.
+          // Queued ExportPreset (h264/prores/webm); audioOnly uses program PCM path.
           preset: started.preset,
         );
         queue.updateProgress(started.id, 1);
@@ -1661,7 +1660,8 @@ final class ProfessionalWorkbenchController {
           outputPath: outputPath,
           cacheHit: false,
           durationUs: session.timelineDurationUs,
-          encoderNote: encoded['encoderNote'] as String? ??
+          encoderNote:
+              encoded['encoderNote'] as String? ??
               'S1 OfflineRenderOutlet program frames',
         );
         status(programCompositorExportNote!);
@@ -1669,6 +1669,95 @@ final class ProfessionalWorkbenchController {
       } catch (e) {
         queue.fail(started.id, 'S1 合成器节目帧导出失败：$e');
         status('S1 合成器节目帧导出失败：$e');
+        return;
+      }
+    }
+
+    // Audio-only: encode the same prepared program PCM the product monitor
+    // plays (m4a/AAC). Do not trim/concat an arbitrary bound media file.
+    if (started.preset.isAudioOnly) {
+      final outputPath = '$root/${started.id}-${started.outputName}';
+      try {
+        queue.updateProgress(started.id, 0.05);
+        final evaluator = programAudioEvaluator;
+        final canPlay = doc.previewCanPlayProgramAudioFromEvaluator(evaluator);
+        if (!canPlay || evaluator == null) {
+          queue.fail(started.id, '纯音频导出需要监视器可播的节目声音（prepareAudio/mix48k）');
+          status('纯音频导出需要监视器可播的节目声音');
+          return;
+        }
+        final programAudioPlan = doc.planProductShellProgramAudio(
+          includeEmbeddedAudioInProgramAudio:
+              includeEmbeddedAudioInProgramAudio,
+          limiterChoice: limiterChoice,
+          previewCanPlayProgramAudio: canPlay,
+        );
+        final dir = programAudioScratchDirectory;
+        if (dir == null || dir.isEmpty) {
+          queue.fail(started.id, '节目声音求值目录未配置');
+          status('节目声音求值目录未配置');
+          return;
+        }
+        final projectRaw =
+            _projectDocumentFromTaskFixedClone() ??
+            workbenchProgramDocument?.call().toJson();
+        if (projectRaw == null) {
+          queue.fail(started.id, '节目声音求值缺少工程文档');
+          status('节目声音求值缺少工程文档');
+          return;
+        }
+        final project = Map<String, dynamic>.from(projectRaw);
+        doc.patchProductShellAssetExternalLocators(
+          project,
+          uriByAssetId: {...session.originalMediaBinUriByAssetId},
+        );
+        final doc.ProductShellProgramAudioEvaluation evaluation;
+        try {
+          evaluation = await evaluator.prepareProgramAudio(
+            projectDocument: project,
+            includeEmbeddedAudioInProgramAudio:
+                programAudioPlan.includeEmbeddedAudioInProgramAudio,
+            limiterChoice: programAudioPlan.limiterChoice,
+            directory: dir,
+          );
+        } on StudioException catch (e) {
+          // No contributions / missing media: fail honestly for audio-only.
+          // Do not invent export-only sound; do not fall back to bound media.
+          lastProgramAudioEvaluation = null;
+          queue.fail(started.id, '纯音频导出节目声音准备失败：${e.code}');
+          status('纯音频导出节目声音准备失败：${e.code}');
+          return;
+        }
+        lastProgramAudioEvaluation = evaluation;
+        if (evaluation.path.isEmpty || evaluation.sampleCount < 1) {
+          queue.fail(started.id, '纯音频导出节目声音无有效 PCM');
+          status('纯音频导出节目声音无有效 PCM');
+          return;
+        }
+        final encoded = await doc.encodeProductShellProgramAudioOnly(
+          outputPath: outputPath,
+          programAudioPcmPath: evaluation.path,
+          programAudioSampleCount: evaluation.sampleCount,
+          programAudioPlan: programAudioPlan,
+          outputSelection: started.outputSelection,
+          preset: started.preset,
+        );
+        queue.updateProgress(started.id, 1);
+        queue.complete(started.id);
+        programCompositorExportNote =
+            encoded['encoderNote'] as String? ??
+            'product-shell program PCM → audio-only';
+        jobResults[started.id] = exchange.RenderExecutionResult(
+          outputPath: outputPath,
+          cacheHit: false,
+          durationUs: session.timelineDurationUs,
+          encoderNote: programCompositorExportNote,
+        );
+        status(programCompositorExportNote!);
+        return;
+      } catch (e) {
+        queue.fail(started.id, '纯音频节目声音导出失败：$e');
+        status('纯音频节目声音导出失败：$e');
         return;
       }
     }
@@ -9193,9 +9282,8 @@ drm
   }
 
   void planDirectionalBlur({bool emptySpec = false, bool invalidSpec = false}) {
-    directionalBlurPresetId = motion.DblurPreset.byId(
-      directionalBlurPresetId,
-    ).id;
+    directionalBlurPresetId = motion.DblurPreset.byId(directionalBlurPresetId)
+        .id;
     const planner = motion.DblurPlanner();
     if (emptySpec) {
       directionalBlurPlan = planner.planPreset(
@@ -9457,9 +9545,7 @@ drm
   }
 
   void planSmartBlur({bool emptySpec = false, bool invalidSpec = false}) {
-    smartBlurPresetId = motion.SmartblurPreset.byId(
-      smartBlurPresetId,
-    ).id;
+    smartBlurPresetId = motion.SmartblurPreset.byId(smartBlurPresetId).id;
     const planner = motion.SmartblurPlanner();
     if (emptySpec) {
       smartBlurPlan = planner.planPreset(
@@ -9518,8 +9604,7 @@ drm
   void planSmartBlurInvalid() => planSmartBlur(invalidSpec: true);
 
   void setDeliveryBlackPadPreset(String id) {
-    deliveryBlackPadPresetId =
-        exchange.DeliveryBlackPadPreset.fromId(id).id;
+    deliveryBlackPadPresetId = exchange.DeliveryBlackPadPreset.fromId(id).id;
     planDeliveryBlackPad();
   }
 
@@ -9527,8 +9612,9 @@ drm
     bool emptySpec = false,
     bool invalidSpec = false,
   }) {
-    deliveryBlackPadPresetId =
-        exchange.DeliveryBlackPadPreset.fromId(deliveryBlackPadPresetId).id;
+    deliveryBlackPadPresetId = exchange.DeliveryBlackPadPreset.fromId(
+      deliveryBlackPadPresetId,
+    ).id;
     const planner = exchange.DeliveryBlackPadPlanner();
     if (emptySpec) {
       deliveryBlackPadPlan = planner.planPreset(
@@ -9548,8 +9634,9 @@ drm
         stopDuration: -1,
       );
     } else {
-      final preset =
-          exchange.DeliveryBlackPadPreset.fromId(deliveryBlackPadPresetId);
+      final preset = exchange.DeliveryBlackPadPreset.fromId(
+        deliveryBlackPadPresetId,
+      );
       final reportOnly = preset == exchange.DeliveryBlackPadPreset.reportOnly;
       deliveryBlackPadPlan = planner.planPreset(
         preset,
@@ -9588,8 +9675,7 @@ drm
 
   void planDeliveryBlackPadEmpty() => planDeliveryBlackPad(emptySpec: true);
 
-  void planDeliveryBlackPadInvalid() =>
-      planDeliveryBlackPad(invalidSpec: true);
+  void planDeliveryBlackPadInvalid() => planDeliveryBlackPad(invalidSpec: true);
 
   void setColorHoldPreset(String id) {
     colorHoldPresetId = color.ColorholdPresetId.fromId(id).id;
@@ -9791,8 +9877,9 @@ drm
   }
 
   void setFinisherBakeDeliveryPreset(String id) {
-    finisherBakeDeliveryPresetId =
-        exchange.DeliveryFinisherBakePreset.fromId(id).id;
+    finisherBakeDeliveryPresetId = exchange.DeliveryFinisherBakePreset.fromId(
+      id,
+    ).id;
     planFinisherBake();
   }
 
@@ -9805,16 +9892,17 @@ drm
     final videoGraphs = <String>[];
 
     if (finisherBakeMotionEnabled) {
-      finisherBakeMotionPresetId =
-          motion.MotionFinisherBakePreset.byId(finisherBakeMotionPresetId).id;
+      finisherBakeMotionPresetId = motion.MotionFinisherBakePreset.byId(
+        finisherBakeMotionPresetId,
+      ).id;
       finisherBakeMotionPlan = const motion.MotionFinisherBakePlanner()
           .planPreset(
-        finisherBakeMotionPresetId,
-        width: 320,
-        height: 180,
-        durationSeconds: 2.0,
-        frameRate: 24,
-      );
+            finisherBakeMotionPresetId,
+            width: 320,
+            height: 180,
+            durationSeconds: 2.0,
+            frameRate: 24,
+          );
       final mp = finisherBakeMotionPlan!;
       if (mp.ok && mp.appliedFilter && mp.filterGraph.isNotEmpty) {
         videoGraphs.add(mp.filterGraph);
@@ -9824,8 +9912,9 @@ drm
     }
 
     if (finisherBakeColorEnabled) {
-      final colorId =
-          color.ColorFinisherBakePresetId.fromId(finisherBakeColorPresetId);
+      final colorId = color.ColorFinisherBakePresetId.fromId(
+        finisherBakeColorPresetId,
+      );
       finisherBakeColorPresetId = colorId.id;
       finisherBakeColorPlan = const color.ColorFinisherBakePlanner().planPreset(
         colorId,
@@ -9847,21 +9936,19 @@ drm
         finisherBakeDeliveryPresetId,
       );
       finisherBakeDeliveryPresetId = deliveryPreset.id;
-      final segmentIds = deliveryPreset ==
-                  exchange.DeliveryFinisherBakePreset.reportOnly
-              ? null
-              : (finisherBakeDeliveryCropEnabled
-                  ? null
-                  : <String>['pad_black_1s']);
-      finisherBakeDeliveryPlan =
-          const exchange.DeliveryFinisherBakePlanner().planPreset(
-        deliveryPreset,
-        width: 320,
-        height: 180,
-        fps: 24,
-        durationMs: 2000,
-        segmentIds: segmentIds,
-      );
+      final segmentIds =
+          deliveryPreset == exchange.DeliveryFinisherBakePreset.reportOnly
+          ? null
+          : (finisherBakeDeliveryCropEnabled ? null : <String>['pad_black_1s']);
+      finisherBakeDeliveryPlan = const exchange.DeliveryFinisherBakePlanner()
+          .planPreset(
+            deliveryPreset,
+            width: 320,
+            height: 180,
+            fps: 24,
+            durationMs: 2000,
+            segmentIds: segmentIds,
+          );
       final dp = finisherBakeDeliveryPlan!;
       if (dp.ok && dp.filterGraph.isNotEmpty) {
         videoGraphs.add(dp.filterGraph);
@@ -9873,8 +9960,9 @@ drm
     finisherBakeVideoFilterGraph = stitchFinisherBakeVideoGraphs(videoGraphs);
 
     if (finisherBakeAudioEnabled) {
-      final audioId =
-          audio.AudioFinisherBakePresetId.fromId(finisherBakeAudioPresetId);
+      final audioId = audio.AudioFinisherBakePresetId.fromId(
+        finisherBakeAudioPresetId,
+      );
       finisherBakeAudioPresetId = audioId.id;
       finisherBakeAudioPlan = const audio.AudioFinisherBakePlanner().planPreset(
         audioId,
@@ -9883,8 +9971,9 @@ drm
         channelCount: 2,
       );
       final ap = finisherBakeAudioPlan!;
-      finisherBakeAudioFilterGraph =
-          (ap.ok && ap.appliesBake) ? ap.filterGraph : '';
+      finisherBakeAudioFilterGraph = (ap.ok && ap.appliesBake)
+          ? ap.filterGraph
+          : '';
     } else {
       finisherBakeAudioPlan = null;
       finisherBakeAudioFilterGraph = '';

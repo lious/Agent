@@ -8,7 +8,6 @@ import '../program_compositor_contract.dart';
 import '../program_frame_pixels.dart';
 import '../s1_program_compositor.dart';
 
-
 Future<_S1WebmEncoderChoice> _chooseS1WebmEncoders() async {
   try {
     final result = await Process.run('ffmpeg', ['-hide_banner', '-encoders']);
@@ -67,8 +66,9 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
   required String outputPath,
   required int fpsNum,
   required int fpsDen,
-  ProgramLimiterChoice limiterChoice =
-      const ProgramLimiterChoice(enabled: false),
+  ProgramLimiterChoice limiterChoice = const ProgramLimiterChoice(
+    enabled: false,
+  ),
   ProductShellProgramAudioPlan? programAudioPlan,
   String? programAudioPcmPath,
   int? programAudioSampleCount,
@@ -87,14 +87,16 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
     throw const StudioException('S1_FRAME_RATE_INVALID');
   }
 
-  final plan = programAudioPlan ??
+  final plan =
+      programAudioPlan ??
       planProductShellProgramAudio(
         includeEmbeddedAudioInProgramAudio:
             snapshot.includeEmbeddedAudioInProgramAudio,
         limiterChoice: limiterChoice,
         previewCanPlayProgramAudio: false,
       );
-  final wantsMux = programAudioPcmPath != null && programAudioPcmPath.isNotEmpty;
+  final wantsMux =
+      programAudioPcmPath != null && programAudioPcmPath.isNotEmpty;
   admitProductShellProgramAudioMux(
     plan: plan,
     exportIncludesProgramAudio: wantsMux,
@@ -326,19 +328,14 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
             '192000',
           ];
         } else {
-          throw const StudioException('S1_UNSUPPORTED_EXPORT_AUDIO_SAMPLE_RATE');
+          throw const StudioException(
+            'S1_UNSUPPORTED_EXPORT_AUDIO_SAMPLE_RATE',
+          );
         }
       case ExportPresetId.prores:
         // pcm_s24le can carry 44100; convert honestly rather than claim 48 kHz.
         if (outAr == 48000) {
-          audioCodecArgs = [
-            '-c:a',
-            'pcm_s24le',
-            '-ar',
-            '48000',
-            '-ac',
-            '2',
-          ];
+          audioCodecArgs = ['-c:a', 'pcm_s24le', '-ar', '48000', '-ac', '2'];
         } else if (outAr == 44100) {
           final expected = outputAudioSampleCountKeepingDuration(
             programSampleCount: samples,
@@ -356,7 +353,9 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
             '2',
           ];
         } else {
-          throw const StudioException('S1_UNSUPPORTED_EXPORT_AUDIO_SAMPLE_RATE');
+          throw const StudioException(
+            'S1_UNSUPPORTED_EXPORT_AUDIO_SAMPLE_RATE',
+          );
         }
       case ExportPresetId.webm:
         final audioEnc = webmChoice!.audio;
@@ -390,12 +389,21 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
             '2',
           ];
         } else {
-          throw const StudioException('S1_UNSUPPORTED_EXPORT_AUDIO_SAMPLE_RATE');
+          throw const StudioException(
+            'S1_UNSUPPORTED_EXPORT_AUDIO_SAMPLE_RATE',
+          );
         }
       case ExportPresetId.audioOnly:
         throw const StudioException('S1_AUDIO_ONLY_PRESET_NOT_SUPPORTED');
     }
-    args.addAll([...audioCodecArgs, '-shortest', '-f', containerFormat, '-y', out.path]);
+    args.addAll([
+      ...audioCodecArgs,
+      '-shortest',
+      '-f',
+      containerFormat,
+      '-y',
+      out.path,
+    ]);
   } else {
     args.addAll([
       ...videoCodecArgs,
@@ -451,17 +459,17 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
     'fps': {'n': encodeFps.n, 'd': encodeFps.d},
     'encoderNote': mux
         ? (remapped
-            ? 'OfflineRenderOutlet composePixels + post-compose size/fps on '
-                'uncompressed frames before first encode + shared prepareAudio PCM → ffmpeg '
-                '${preset.id.name}/${preset.container}'
-            : 'OfflineRenderOutlet composePixels + shared prepareAudio PCM → ffmpeg '
-                '${preset.id.name}/${preset.container}')
+              ? 'OfflineRenderOutlet composePixels + post-compose size/fps on '
+                    'uncompressed frames before first encode + shared prepareAudio PCM → ffmpeg '
+                    '${preset.id.name}/${preset.container}'
+              : 'OfflineRenderOutlet composePixels + shared prepareAudio PCM → ffmpeg '
+                    '${preset.id.name}/${preset.container}')
         : (remapped
-            ? 'OfflineRenderOutlet composePixels + post-compose size/fps on '
-                'uncompressed frames before first encode → ffmpeg ${preset.id.name}/'
-                '${preset.container} (S1)'
-            : 'OfflineRenderOutlet composePixels sequence → ffmpeg ${preset.id.name}/'
-                '${preset.container} (S1)'),
+              ? 'OfflineRenderOutlet composePixels + post-compose size/fps on '
+                    'uncompressed frames before first encode → ffmpeg ${preset.id.name}/'
+                    '${preset.container} (S1)'
+              : 'OfflineRenderOutlet composePixels sequence → ffmpeg ${preset.id.name}/'
+                    '${preset.container} (S1)'),
     'programAudioMuxed': mux,
     'includeEmbeddedAudioInProgramAudio':
         plan.includeEmbeddedAudioInProgramAudio,
@@ -473,6 +481,111 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
     if (!mux)
       'programAudioGap':
           'Product shell monitor has no prepareAudio/mix48k playback sink; '
-              'S1 encode stays -an so export does not add sound preview cannot play.',
+          'S1 encode stays -an so export does not add sound preview cannot play.',
+  };
+}
+
+/// Encode prepared program-audio PCM to the audio-only container (m4a / AAC).
+///
+/// Same prepareAudio / mix48k PCM the product monitor plays. Not trim/concat of
+/// an arbitrary bound media file. Program evaluation stays 48 kHz; file sample
+/// rate 44.1 kHz uses the same post-compose aresample + duration-keeping trim
+/// as [encodeS1ProgramFrameSequence].
+Future<Map<String, dynamic>> encodeProductShellProgramAudioOnly({
+  required String outputPath,
+  required String programAudioPcmPath,
+  required int programAudioSampleCount,
+  required ProductShellProgramAudioPlan programAudioPlan,
+  ExportOutputSelection outputSelection = const ExportOutputSelection.raw(),
+  ExportPreset preset = ExportPreset.audioOnly,
+}) async {
+  if (!preset.isAudioOnly) {
+    throw const StudioException('S1_AUDIO_ONLY_PRESET_REQUIRED');
+  }
+  if (programAudioPcmPath.isEmpty) {
+    throw const StudioException('PROGRAM_AUDIO_PCM_REQUIRED');
+  }
+  if (programAudioSampleCount < 1) {
+    throw const StudioException('PROGRAM_AUDIO_SAMPLE_COUNT_REQUIRED');
+  }
+  admitProductShellProgramAudioMux(
+    plan: programAudioPlan,
+    exportIncludesProgramAudio: true,
+  );
+  if (!File(programAudioPcmPath).existsSync()) {
+    throw const StudioException('PROGRAM_AUDIO_PCM_MISSING');
+  }
+
+  final outAr = outputSelection.resolveAudioSampleRateHz();
+  final bitrateKbps = preset.audioBitrateKbps ?? 256;
+  final args = <String>[
+    '-v',
+    'error',
+    '-f',
+    'f32le',
+    '-ar',
+    '48000',
+    '-ac',
+    '2',
+    '-i',
+    programAudioPcmPath,
+  ];
+  if (outAr == 48000) {
+    args.addAll([
+      '-c:a',
+      'aac',
+      '-b:a',
+      '${bitrateKbps}k',
+      '-ar',
+      '48000',
+      '-ac',
+      '2',
+    ]);
+  } else if (outAr == 44100) {
+    final expected = outputAudioSampleCountKeepingDuration(
+      programSampleCount: programAudioSampleCount,
+      fromHz: 48000,
+      toHz: 44100,
+    );
+    args.addAll([
+      '-af',
+      'aresample=44100:async=1,atrim=end_sample=$expected,asetpts=N/SR/TB',
+      '-c:a',
+      'aac',
+      '-b:a',
+      '${bitrateKbps}k',
+      '-ar',
+      '44100',
+      '-ac',
+      '2',
+    ]);
+  } else {
+    throw const StudioException('S1_UNSUPPORTED_EXPORT_AUDIO_SAMPLE_RATE');
+  }
+  args.addAll(['-f', 'ipod', '-y', outputPath]);
+
+  final encoded = await Process.run('ffmpeg', args);
+  if (encoded.exitCode != 0) {
+    final err = (encoded.stderr ?? '').toString();
+    throw StudioException(
+      'PRODUCT_SHELL_PROGRAM_AUDIO_ONLY_ENCODE_FAILED',
+      err.length > 400 ? err.substring(0, 400) : err,
+    );
+  }
+  return {
+    'outputPath': outputPath,
+    'encoderNote':
+        'product-shell program PCM → aac/${preset.container} '
+        '(${bitrateKbps}k, ${outAr} Hz)',
+    'programAudioMuxed': true,
+    'includeEmbeddedAudioInProgramAudio':
+        programAudioPlan.includeEmbeddedAudioInProgramAudio,
+    'limiterChoice': productShellPrepareAudioLimiterChoice(
+      programAudioPlan.limiterChoice,
+    ),
+    'previewCanPlayProgramAudio': programAudioPlan.previewCanPlayProgramAudio,
+    'exportAudioSampleRateHz': outAr,
+    'programAudioSampleCount': programAudioSampleCount,
+    'audioBitrateKbps': bitrateKbps,
   };
 }
