@@ -1650,6 +1650,8 @@ final class ProfessionalWorkbenchController {
           // Design 3.10: size/fps/44.1 map on uncompressed program frames
           // inside encodeS1 before the first encode (not a remux of MP4).
           outputSelection: started.outputSelection,
+          // Queued ExportPreset (h264/prores/webm); audioOnly bypasses S1.
+          preset: started.preset,
         );
         queue.updateProgress(started.id, 1);
         queue.complete(started.id);

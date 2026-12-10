@@ -19,6 +19,7 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
   String? programAudioPcmPath,
   int? programAudioSampleCount,
   ExportOutputSelection outputSelection = const ExportOutputSelection.raw(),
+  ExportPreset preset = ExportPreset.h264,
   bool includeProgramFramesForCompare = false,
   List<int> captureFrames = const [],
 }) async {

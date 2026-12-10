@@ -326,3 +326,4 @@ Task 7 接口名称（对应设计稿第 4、7 节「合成之后」/ S1；编�
 | 2026-12-10 | 监视器交付帧有理数 floor；专测；设计 §8 行 229 | us~/frameUs 截断 | 帧尾提前进下一帧 | playheadUs→Q→floor；记录导出 10s 下限与整数 ceil frameCount，未改。专测先红后绿。未推送；不得宣称一致 | 用户 t558u |
 | 2026-12-10 | S1 导出 frameCount 跟序列时长；专测；设计 §8 行 230 | 10s 会话垫导致交付帧越界 | `S1_DELIVERY_FRAME_OUT_OF_RANGE` | fixedProjectJson duration→tiesToEven frameCount；尺垫保留。专测先红后绿。未推送；不得宣称一致 | 用户 t558u |
 | 2026-12-10 | 产品渲染队列导出档 + enqueue 钉 selection；专测；设计 §8 行 231 | 队列无档控件；enqueue 不传 outputSelection | 任务恒为 raw | 复用 foundation option key/label；入队钉住；S1 收钉住的 selection；码率档仍仅标签。专测先红后绿。未推送；不得宣称一致 | 用户 t558u |
+| 2026-12-10 | S1 encode 遵守入队 ExportPreset codec/container；专测；设计 §8 行 232 | encodeS1 写死 libx264/mp4；controller 不传 preset | ProRes/WebM 名实不符 | 传 `started.preset`；prores/webm 复用既有映射；h264 字节行为不变。专测先红后绿。未推送；不得宣称一致 | 用户 t558u |

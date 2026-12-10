@@ -8,6 +8,33 @@ import '../program_compositor_contract.dart';
 import '../program_frame_pixels.dart';
 import '../s1_program_compositor.dart';
 
+
+Future<_S1WebmEncoderChoice> _chooseS1WebmEncoders() async {
+  try {
+    final result = await Process.run('ffmpeg', ['-hide_banner', '-encoders']);
+    final text = '${result.stdout}\n${result.stderr}';
+    final video = text.contains('libvpx-vp9')
+        ? 'libvpx-vp9'
+        : (text.contains('libvpx') ? 'libvpx' : null);
+    final audio = text.contains('libopus') ? 'libopus' : 'opus';
+    if (video == null) {
+      throw const StudioException(
+        'WEBM_ENCODER_UNAVAILABLE',
+        '本机 FFmpeg 缺少 libvpx / libvpx-vp9',
+      );
+    }
+    return _S1WebmEncoderChoice(video: video, audio: audio);
+  } on ProcessException {
+    throw const StudioException('FFMPEG_UNAVAILABLE');
+  }
+}
+
+final class _S1WebmEncoderChoice {
+  const _S1WebmEncoderChoice({required this.video, required this.audio});
+  final String video;
+  final String audio;
+}
+
 /// Encode a delivery-frame sequence from [S1ProgramCompositor] via the
 /// OfflineRenderOutlet role: each frame is one [composePixels] evaluation,
 /// then those full buffers are encoded. Effects are not re-evaluated here.
@@ -46,6 +73,7 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
   String? programAudioPcmPath,
   int? programAudioSampleCount,
   ExportOutputSelection outputSelection = const ExportOutputSelection.raw(),
+  ExportPreset preset = ExportPreset.h264,
   bool includeProgramFramesForCompare = false,
   List<int> captureFrames = const [],
 }) async {
@@ -173,39 +201,77 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
   final out = File(outputPath);
   final mux = wantsMux && plan.exportMayIncludeProgramAudio;
   final outAr = outputSelection.resolveAudioSampleRateHz();
-  final levelIdc = h264LevelIdcForFrameSize(encodeWidth, encodeHeight);
-  if (levelIdc == null) {
-    throw const StudioException('ENCODER_LEVEL_LIMIT');
+  if (preset.isAudioOnly) {
+    throw const StudioException('S1_AUDIO_ONLY_PRESET_NOT_SUPPORTED');
   }
-  final levelStr = switch (levelIdc) {
-    40 => '4.0',
-    50 => '5.0',
-    51 => '5.1',
-    62 => '6.2',
-    _ => throw const StudioException('ENCODER_LEVEL_LIMIT'),
-  };
-  final x264Video = <String>[
-    '-c:v',
-    'libx264',
-    '-preset',
-    'veryfast',
-    '-profile:v',
-    'main',
-    '-level',
-    levelStr,
-    '-pix_fmt',
-    'yuv420p',
-    '-color_primaries',
-    'bt709',
-    '-color_trc',
-    'bt709',
-    '-colorspace',
-    'bt709',
-    '-color_range',
-    'tv',
-    '-frames:v',
-    '${encodeFrames.length}',
-  ];
+
+  // Reuse FfmpegRenderExecutor._codecArgs mapping for ProRes/WebM.
+  // H.264 keeps the existing S1 libx264 args (level/colors/veryfast) and does
+  // not apply ExportPreset.h264's 12000 kbps -b:v, so byte-behavior stays.
+  late final List<String> videoCodecArgs;
+  late final String containerFormat;
+  _S1WebmEncoderChoice? webmChoice;
+  switch (preset.id) {
+    case ExportPresetId.h264:
+      final levelIdc = h264LevelIdcForFrameSize(encodeWidth, encodeHeight);
+      if (levelIdc == null) {
+        throw const StudioException('ENCODER_LEVEL_LIMIT');
+      }
+      final levelStr = switch (levelIdc) {
+        40 => '4.0',
+        50 => '5.0',
+        51 => '5.1',
+        62 => '6.2',
+        _ => throw const StudioException('ENCODER_LEVEL_LIMIT'),
+      };
+      videoCodecArgs = <String>[
+        '-c:v',
+        'libx264',
+        '-preset',
+        'veryfast',
+        '-profile:v',
+        'main',
+        '-level',
+        levelStr,
+        '-pix_fmt',
+        'yuv420p',
+        '-color_primaries',
+        'bt709',
+        '-color_trc',
+        'bt709',
+        '-colorspace',
+        'bt709',
+        '-color_range',
+        'tv',
+        '-frames:v',
+        '${encodeFrames.length}',
+      ];
+      containerFormat = 'mp4';
+    case ExportPresetId.prores:
+      videoCodecArgs = <String>[
+        '-c:v',
+        'prores_ks',
+        '-profile:v',
+        '3',
+        '-frames:v',
+        '${encodeFrames.length}',
+      ];
+      containerFormat = 'mov';
+    case ExportPresetId.webm:
+      webmChoice = await _chooseS1WebmEncoders();
+      videoCodecArgs = <String>[
+        '-c:v',
+        webmChoice.video,
+        '-b:v',
+        '${preset.videoBitrateKbps ?? 8000}k',
+        '-frames:v',
+        '${encodeFrames.length}',
+      ];
+      containerFormat = 'webm';
+    case ExportPresetId.audioOnly:
+      throw const StudioException('S1_AUDIO_ONLY_PRESET_NOT_SUPPORTED');
+  }
+
   final args = <String>[
     '-v',
     'error',
@@ -234,38 +300,108 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
       '2',
       '-i',
       programAudioPcmPath!,
-      ...x264Video,
+      ...videoCodecArgs,
     ]);
-    if (outAr == 48000) {
-      args.addAll(['-c:a', 'aac', '-ar', '48000', '-ac', '2']);
-    } else if (outAr == 44100) {
-      final expected = outputAudioSampleCountKeepingDuration(
-        programSampleCount: samples,
-        fromHz: 48000,
-        toHz: 44100,
-      );
-      args.addAll([
-        '-af',
-        'aresample=44100:async=1,atrim=end_sample=$expected,asetpts=N/SR/TB',
-        '-c:a',
-        'aac',
-        '-ar',
-        '44100',
-        '-ac',
-        '2',
-        '-b:a',
-        '192000',
-      ]);
-    } else {
-      throw const StudioException('S1_UNSUPPORTED_EXPORT_AUDIO_SAMPLE_RATE');
+    final List<String> audioCodecArgs;
+    switch (preset.id) {
+      case ExportPresetId.h264:
+        if (outAr == 48000) {
+          audioCodecArgs = ['-c:a', 'aac', '-ar', '48000', '-ac', '2'];
+        } else if (outAr == 44100) {
+          final expected = outputAudioSampleCountKeepingDuration(
+            programSampleCount: samples,
+            fromHz: 48000,
+            toHz: 44100,
+          );
+          audioCodecArgs = [
+            '-af',
+            'aresample=44100:async=1,atrim=end_sample=$expected,asetpts=N/SR/TB',
+            '-c:a',
+            'aac',
+            '-ar',
+            '44100',
+            '-ac',
+            '2',
+            '-b:a',
+            '192000',
+          ];
+        } else {
+          throw const StudioException('S1_UNSUPPORTED_EXPORT_AUDIO_SAMPLE_RATE');
+        }
+      case ExportPresetId.prores:
+        // pcm_s24le can carry 44100; convert honestly rather than claim 48 kHz.
+        if (outAr == 48000) {
+          audioCodecArgs = [
+            '-c:a',
+            'pcm_s24le',
+            '-ar',
+            '48000',
+            '-ac',
+            '2',
+          ];
+        } else if (outAr == 44100) {
+          final expected = outputAudioSampleCountKeepingDuration(
+            programSampleCount: samples,
+            fromHz: 48000,
+            toHz: 44100,
+          );
+          audioCodecArgs = [
+            '-af',
+            'aresample=44100:async=1,atrim=end_sample=$expected,asetpts=N/SR/TB',
+            '-c:a',
+            'pcm_s24le',
+            '-ar',
+            '44100',
+            '-ac',
+            '2',
+          ];
+        } else {
+          throw const StudioException('S1_UNSUPPORTED_EXPORT_AUDIO_SAMPLE_RATE');
+        }
+      case ExportPresetId.webm:
+        final audioEnc = webmChoice!.audio;
+        if (outAr == 48000) {
+          audioCodecArgs = [
+            '-c:a',
+            audioEnc,
+            '-b:a',
+            '${preset.audioBitrateKbps ?? 160}k',
+            '-ar',
+            '48000',
+            '-ac',
+            '2',
+          ];
+        } else if (outAr == 44100) {
+          final expected = outputAudioSampleCountKeepingDuration(
+            programSampleCount: samples,
+            fromHz: 48000,
+            toHz: 44100,
+          );
+          audioCodecArgs = [
+            '-af',
+            'aresample=44100:async=1,atrim=end_sample=$expected,asetpts=N/SR/TB',
+            '-c:a',
+            audioEnc,
+            '-b:a',
+            '${preset.audioBitrateKbps ?? 160}k',
+            '-ar',
+            '44100',
+            '-ac',
+            '2',
+          ];
+        } else {
+          throw const StudioException('S1_UNSUPPORTED_EXPORT_AUDIO_SAMPLE_RATE');
+        }
+      case ExportPresetId.audioOnly:
+        throw const StudioException('S1_AUDIO_ONLY_PRESET_NOT_SUPPORTED');
     }
-    args.addAll(['-shortest', '-f', 'mp4', '-y', out.path]);
+    args.addAll([...audioCodecArgs, '-shortest', '-f', containerFormat, '-y', out.path]);
   } else {
     args.addAll([
-      ...x264Video,
+      ...videoCodecArgs,
       '-an',
       '-f',
-      'mp4',
+      containerFormat,
       '-y',
       out.path,
     ]);
@@ -316,12 +452,16 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
     'encoderNote': mux
         ? (remapped
             ? 'OfflineRenderOutlet composePixels + post-compose size/fps on '
-                'uncompressed frames before first encode + shared prepareAudio PCM → ffmpeg'
-            : 'OfflineRenderOutlet composePixels + shared prepareAudio PCM → ffmpeg')
+                'uncompressed frames before first encode + shared prepareAudio PCM → ffmpeg '
+                '${preset.id.name}/${preset.container}'
+            : 'OfflineRenderOutlet composePixels + shared prepareAudio PCM → ffmpeg '
+                '${preset.id.name}/${preset.container}')
         : (remapped
             ? 'OfflineRenderOutlet composePixels + post-compose size/fps on '
-                'uncompressed frames before first encode → ffmpeg libx264 (S1)'
-            : 'OfflineRenderOutlet composePixels sequence → ffmpeg libx264 (S1)'),
+                'uncompressed frames before first encode → ffmpeg ${preset.id.name}/'
+                '${preset.container} (S1)'
+            : 'OfflineRenderOutlet composePixels sequence → ffmpeg ${preset.id.name}/'
+                '${preset.container} (S1)'),
     'programAudioMuxed': mux,
     'includeEmbeddedAudioInProgramAudio':
         plan.includeEmbeddedAudioInProgramAudio,
