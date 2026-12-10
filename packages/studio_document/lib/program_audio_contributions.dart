@@ -86,3 +86,20 @@ void admitExportEmbeddedAudioMatchesProgramAudio({
     throw const StudioException('EMBEDDED_AUDIO_EXPORT_PREVIEW_MISMATCH');
   }
 }
+
+/// Resolve the program-audio embedded flag for [exportVideo].
+///
+/// When [includeEmbeddedAudioInProgramAudio] is omitted, the program flag is
+/// **false** — never backfilled from [exportIncludeEmbeddedAudio]. Export-only
+/// embedded requests are refused with [EMBEDDED_AUDIO_EXPORT_PREVIEW_MISMATCH].
+bool resolveExportProgramEmbeddedAudioFlag({
+  required bool exportIncludeEmbeddedAudio,
+  bool? includeEmbeddedAudioInProgramAudio,
+}) {
+  final programFlag = includeEmbeddedAudioInProgramAudio ?? false;
+  admitExportEmbeddedAudioMatchesProgramAudio(
+    exportIncludeEmbeddedAudio: exportIncludeEmbeddedAudio,
+    includeEmbeddedAudioInProgramAudio: programFlag,
+  );
+  return programFlag;
+}

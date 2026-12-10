@@ -133,4 +133,38 @@ void main() {
       );
     },
   );
+
+  test(
+    'omitted program-audio flag is false; export-only embedded is refused',
+    () {
+      // No backfill from includeEmbeddedAudio onto the program-audio flag.
+      expect(
+        () => resolveExportProgramEmbeddedAudioFlag(
+          exportIncludeEmbeddedAudio: true,
+          includeEmbeddedAudioInProgramAudio: null,
+        ),
+        throwsA(
+          isA<StudioException>().having(
+            (e) => e.code,
+            'code',
+            'EMBEDDED_AUDIO_EXPORT_PREVIEW_MISMATCH',
+          ),
+        ),
+      );
+      expect(
+        resolveExportProgramEmbeddedAudioFlag(
+          exportIncludeEmbeddedAudio: false,
+          includeEmbeddedAudioInProgramAudio: null,
+        ),
+        isFalse,
+      );
+      expect(
+        resolveExportProgramEmbeddedAudioFlag(
+          exportIncludeEmbeddedAudio: true,
+          includeEmbeddedAudioInProgramAudio: true,
+        ),
+        isTrue,
+      );
+    },
+  );
 }

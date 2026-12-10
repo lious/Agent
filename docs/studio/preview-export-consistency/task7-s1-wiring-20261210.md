@@ -100,3 +100,29 @@
 - **Step 3：** 共用收集与标志匹配已做到；产品壳节目声音出口仍缺，不算产品预览/导出声音已一致。
 - 图片素材缺口仍只在文档。S3 Step 4 limiter 未做。**仍未一致。**
 
+## S3 Step 3 回填漏洞 + Step 4 limiter（2026-12-10 约 16:00，Asia/Shanghai）
+
+### 回填漏洞（Step 3 补丁）
+
+- 文档：`packages/studio_document/lib/program_audio_contributions.dart`；节：`resolveExportProgramEmbeddedAudioFlag`。改前：无；`exportVideo` 用 `includeEmbeddedAudioInProgramAudio ?? includeEmbeddedAudio` 回填。改后：省略节目声音标志时按 **false**；此时若 `includeEmbeddedAudio == true`，拒 `EMBEDDED_AUDIO_EXPORT_PREVIEW_MISMATCH`。
+- 文档：`packages/studio_sdk/lib/studio_sdk.dart`；节：`exportVideo`。改前：回填。改后：走 `resolveExportProgramEmbeddedAudioFlag`。
+- 文档：`packages/studio_sdk/tool/audio_qualification.dart`。改前：只传 `includeEmbeddedAudio: true`。改后：同时传 `includeEmbeddedAudioInProgramAudio: true`（该工具刻意要节目声音含内嵌）。
+- Foundation UI 仍把同一 `_includeEmbeddedAudio` 同时传给播放与导出，未改。
+- 产品壳写死的 `includeEmbeddedAudioInProgramAudio: false` 未改成导出单方面有声。
+- **内嵌与音频轨互斥：** 仍 `AUDIO_SOURCE_MODE_AMBIGUOUS`；未擅自改成叠混。现状已记录。
+
+### Step 4 limiter
+
+- 文档：`packages/studio_audio_dsp/lib/src/program_limiter_after_bus_mix.dart`（新建）；节：`applyProgramLimiterAfterBusMix`。改前：无共用混音后限幅入口。改后：对 interleaved 立体声 @48k，在总线混音之后按 `limiterEnabled` 调用本工作区已有 `TruePeakLimiterNode`；默认关；`defaultExportUsesLimiter` / `v024Claimed` / `i060Claimed` 恒 false。
+- 文档：`packages/studio_media/lib/audio_pipeline.dart`；节：`_prepareAudio`。改前：混音写出后只报 `CLIPPING_RISK`。改后：recipe 的 `limiterChoice.enabled == true` 时对同一 `mix.f32` 做混音后限幅；播放与导出共用；不为对齐打开默认。
+- 文档：`packages/studio_sdk/lib/studio_sdk.dart`；节：`playTimeline` / `exportVideo` / `_exportVideo`。改前：prepareAudio recipe 无限幅选择。改后：传入已有 `ProgramLimiterChoice`（默认 `enabled: false`）；导出以调用参数为该次快照。
+- **与 I-060：** 本工作区已有与 I-060 同文的 `TruePeakLimiterNode`（`limiter.dart`）。I-060 工作区另有未合入的 `limiter_stream` / `limiter_export_policy` 等，**不写成共享已有**，本步未拷贝那些模块。
+- **不标** V-024 或 I-060 通过。不为对齐把 limiter 放进默认导出。不改写手调音量。
+
+### 诚实缺口
+
+- 产品壳 `ProgramCompositorMonitor` / `encodeS1ProgramFrameSequence` 仍无节目声音出口。
+- 图片素材进时间线仍只记文档，不编码。
+- **不得宣称产品预览与导出已经一致。**
+- 未推送；未合入 `feat/studio-foundation-20261125`；不合 main。合入前须其他人审查。
+

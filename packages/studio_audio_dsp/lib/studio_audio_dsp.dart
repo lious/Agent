@@ -26,6 +26,7 @@ export 'src/eq.dart';
 export 'src/fixtures.dart';
 export 'src/k_weighting.dart';
 export 'src/limiter.dart';
+export 'src/program_limiter_after_bus_mix.dart';
 export 'src/loudness_meter.dart';
 export 'src/mixer.dart';
 export 'src/noise_gate.dart';

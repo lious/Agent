@@ -8,6 +8,7 @@ import 'dart:math' as math;
 import 'package:ffi/ffi.dart';
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/studio_document.dart';
+import 'package:studio_audio_dsp/studio_audio_dsp.dart';
 
 part 'audio_pipeline.dart';
 

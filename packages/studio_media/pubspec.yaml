@@ -13,7 +13,10 @@
     "studio_document": {
       "path": "../studio_document"
     },
-    "ffi": "^2.2.0"
+    "ffi": "^2.2.0",
+    "studio_audio_dsp": {
+      "path": "../studio_audio_dsp"
+    }
   },
   "dev_dependencies": {
     "test": "^1.32.0",

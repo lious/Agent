@@ -2255,6 +2255,8 @@ final class StudioWorkspace {
   Future<Map<String, dynamic>> playTimeline({
     String? sink,
     bool includeEmbeddedAudioInProgramAudio = false,
+    ProgramLimiterChoice limiterChoice =
+        const ProgramLimiterChoice(enabled: false),
   }) async {
     _requireMedia();
     if (_media!.capabilities['pulseServicePlaybackV1'] != true) {
@@ -2408,6 +2410,8 @@ final class StudioWorkspace {
         'segments': segments,
         'buses': d['audioBuses'],
         'masterId': sequence['masterBusId'],
+        // Same ProgramLimiterChoice as export; default enabled:false.
+        'limiterChoice': {'enabled': limiterChoice.enabled},
       });
       check();
       media.playback({
@@ -2496,23 +2500,27 @@ final class StudioWorkspace {
     File destination, {
     bool includeEmbeddedAudio = false,
     bool? includeEmbeddedAudioInProgramAudio,
+    ProgramLimiterChoice limiterChoice =
+        const ProgramLimiterChoice(enabled: false),
     List<int> captureFrames = const [],
   }) async {
     _requireMedia();
     if (captureFrames.length > 4) throw const StudioException('CAPTURE_LIMIT');
-    final programFlag =
-        includeEmbeddedAudioInProgramAudio ?? includeEmbeddedAudio;
-    admitExportEmbeddedAudioMatchesProgramAudio(
+    // Never backfill the program-audio flag from the export checkbox.
+    final programFlag = resolveExportProgramEmbeddedAudioFlag(
       exportIncludeEmbeddedAudio: includeEmbeddedAudio,
-      includeEmbeddedAudioInProgramAudio: programFlag,
+      includeEmbeddedAudioInProgramAudio: includeEmbeddedAudioInProgramAudio,
     );
     final generation = _exportCancelEpoch;
     if (_exportBusy) throw const StudioException('EXPORT_BUSY');
     _exportBusy = true;
     try {
+      // Snapshot limiter choice at export start for this call.
+      final fixedLimiterChoice = limiterChoice;
       return await _exportVideo(
         destination,
         includeEmbeddedAudio: programFlag,
+        limiterChoice: fixedLimiterChoice,
         captureFrames: List<int>.of(captureFrames),
       );
     } catch (_) {
@@ -2528,6 +2536,7 @@ final class StudioWorkspace {
   Future<Map<String, dynamic>> _exportVideo(
     File destination, {
     required bool includeEmbeddedAudio,
+    required ProgramLimiterChoice limiterChoice,
     required List<int> captureFrames,
   }) async {
     _requireMedia();
@@ -2750,6 +2759,8 @@ final class StudioWorkspace {
           'segments': audioSegments,
           'buses': d['audioBuses'],
           'masterId': s['masterBusId'],
+          // Fixed at export start via exportVideo argument snapshot.
+          'limiterChoice': {'enabled': limiterChoice.enabled},
         });
         if (epoch != _exportCancelEpoch || _closed) {
           throw const StudioException('CANCELED');

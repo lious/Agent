@@ -2,7 +2,9 @@ part of 'studio_media.dart';
 
 /// Offline file execution, not a device AudioSink or presented-sample clock.
 /// Shared play/export path: decode segments, then one overlapping mix48k pass
-/// streamed in blocks. Product 120s / 128-segment caps are removed.
+/// streamed in blocks, then optional program limiter after the bus mix.
+/// Product 120s / 128-segment caps are removed. Limiter default is off;
+/// does not claim V-024 or I-060.
 Map<String, dynamic> _prepareAudio(
   NativeMedia media,
   Map<String, dynamic> recipe,
@@ -44,10 +46,16 @@ Map<String, dynamic> _prepareAudio(
       mixed = File('${dir.path}/mix.f32');
   if (mixed.existsSync()) throw const StudioException('PCM_OUTPUT_MUST_BE_NEW');
 
+  // Existing ProgramLimiterChoice shape on the recipe — default off.
+  final limiterRaw = recipe['limiterChoice'];
+  final limiterEnabled =
+      limiterRaw is Map && limiterRaw['enabled'] == true;
+
   final regions = <Map<String, dynamic>>[];
   final pcmByIndex = <Float32List?>[];
   var committed = false;
-  final file = mixed.openSync(mode: FileMode.write);
+  final opened = mixed.openSync(mode: FileMode.write);
+  RandomAccessFile? file = opened;
   try {
     for (final segment in segments) {
       check();
@@ -96,24 +104,57 @@ Map<String, dynamic> _prepareAudio(
       sampleCount: count,
       onBlock: (block) {
         check();
-        file.writeFromSync(
+        opened.writeFromSync(
           block.buffer.asUint8List(block.offsetInBytes, block.lengthInBytes),
         );
       },
     );
-    file.flushSync();
+    opened.flushSync();
     check();
+
+    var outPeak = peak;
+    var appliedLimiter = false;
+    if (limiterEnabled) {
+      // Post-mix pass on the same prepareAudio file: one TruePeakLimiterNode
+      // for play and export. Not a second export-only limiter path.
+      opened.closeSync();
+      file = null;
+      final bytes = mixed.readAsBytesSync();
+      final expected = count * 8;
+      if (bytes.length != expected) {
+        throw const StudioException('PCM_READ_FAILED');
+      }
+      final interleaved = Float32List.fromList(
+        bytes.buffer.asFloat32List(bytes.offsetInBytes, count * 2),
+      );
+      final limited = applyProgramLimiterAfterBusMix(
+        interleavedStereo: interleaved,
+        limiterEnabled: true,
+      );
+      appliedLimiter = limited.appliedLimiter;
+      outPeak = limited.peak;
+      mixed.writeAsBytesSync(
+        limited.interleavedStereo.buffer.asUint8List(
+          limited.interleavedStereo.offsetInBytes,
+          limited.interleavedStereo.lengthInBytes,
+        ),
+        flush: true,
+      );
+    }
+
     committed = true;
     return {
       'path': mixed.path,
       'sampleCount': count,
-      'peak': peak,
-      'warnings': [if (peak > 1) 'CLIPPING_RISK'],
+      'peak': outPeak,
+      'warnings': [if (outPeak > 1) 'CLIPPING_RISK'],
       'regions': regions,
+      'appliedLimiter': appliedLimiter,
+      'defaultExportUsesLimiter': false,
     };
   } finally {
     try {
-      file.closeSync();
+      file?.closeSync();
     } finally {
       if (!committed && mixed.existsSync()) mixed.deleteSync();
     }
