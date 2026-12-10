@@ -1137,7 +1137,13 @@ final class StudioWorkspace {
       throw const StudioException('PLAYBACK_REVISION_CHANGED');
     }
     _requireTransformAdapter(_playbackSnapshot!);
-    final graph = _playbackGraph ??= TimelineVideoGraph(_playbackSnapshot!),
+    // Foundation audio-clock picture is user-visible timeline playback.
+    // Allow source≠canvas here (same as previewTimelineAt / S1 compositor);
+    // adoptPreservedResources keeps the default refusal.
+    final graph = _playbackGraph ??= TimelineVideoGraph(
+          _playbackSnapshot!,
+          allowSourceCanvasMismatch: true,
+        ),
         sample = clock['presentedSample'] as int,
         epoch = clock['epoch'] as int;
     var time = Q.of(sample, 48000);
@@ -1177,19 +1183,25 @@ final class StudioWorkspace {
         secondary: point.secondary,
         mixQ16: point.mixQ16,
         lumaWipe: point.lumaWipe,
+        // Playback may use a sampling copy in _playbackSnapshot.
+        assetDocument: _playbackSnapshot,
       );
+      pixels = _fitPreviewFrameToSequenceCanvas(pixels, _playbackSnapshot!);
     } else {
       final asset = _playbackAssets[point.assetId]!;
-      final proxy = await _loadStoredProxy(asset, _playbackBlobs);
-      index = proxy.indexAt(point.sourceTime);
-      final key = contentHash({
-        'proxy': proxy.blobHash,
-        'mapping': _proxyKey(asset),
-        'frame': index,
-      });
-      final cached = sourcePreviewCache.get(key);
-      pixels = cached ?? await proxy.read(index);
-      if (cached == null) sourcePreviewCache.put(key, pixels);
+      // Keep proxyIndex when a stored proxy exists (seek/rebind tests).
+      // Missing proxy must not block original-media picture.
+      final refs = asset['proxyRefs'];
+      if (refs is List && refs.length == 1) {
+        final proxy = await _loadStoredProxy(asset, _playbackBlobs);
+        index = proxy.indexAt(point.sourceTime);
+      }
+      pixels = await previewAssetSource(
+        point.assetId!,
+        point.sourceTime,
+        assetDocument: _playbackSnapshot,
+      );
+      pixels = _fitPreviewFrameToSequenceCanvas(pixels, _playbackSnapshot!);
     }
     final result = TimelinePreviewFrame(
       pixels: pixels,
