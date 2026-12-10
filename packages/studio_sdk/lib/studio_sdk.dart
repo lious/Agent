@@ -2848,11 +2848,15 @@ final class StudioWorkspace {
         );
         // Foundation playTimeline and exportVideo share prepareAudio / mix48k.
         // Mux that same PCM when present so remap+audio is not a second video
-        // encode. Product-shell monitor Pulse gating remains Task 9 / controller.
+        // encode. [renderAudio] means contributions exist for that shared
+        // Foundation path — it is NOT "product-shell Pulse monitor already
+        // plays". Product shell must gate with
+        // previewCanPlayProgramAudioFromEvaluator (workbench controller).
+        final foundationPreviewSharesProgramAudio = renderAudio;
         final programAudioPlan = planProductShellProgramAudio(
           includeEmbeddedAudioInProgramAudio: includeEmbeddedAudio,
           limiterChoice: limiterChoice,
-          previewCanPlayProgramAudio: renderAudio,
+          previewCanPlayProgramAudio: foundationPreviewSharesProgramAudio,
         );
         result = await encodeS1ProgramFrameSequence(
           compositor: compositor,
