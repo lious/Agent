@@ -76,6 +76,7 @@ class StudioDesktopShellApp extends StatefulWidget {
     this.programAudioScratchDirectory,
     this.liveProgramDocument,
     this.onComposeLiveDocumentBound,
+    this.onPreviewAssetUriResolverBound,
   });
 
   final StudioPlatformUxKind? kindOverride;
@@ -126,6 +127,11 @@ class StudioDesktopShellApp extends StatefulWidget {
   /// Product native frame source rebind: shell installs workbench nleDocument.
   final void Function(doc.ProjectDocument Function() getter)?
       onComposeLiveDocumentBound;
+
+  /// Bind a side-channel resolver from workbench media-bin original URIs.
+  /// Picture sampling uses it; it is not persisted as externalLocator.
+  final void Function(String? Function(String assetId) resolver)?
+      onPreviewAssetUriResolverBound;
 
   @override
   State<StudioDesktopShellApp> createState() => StudioDesktopShellAppState();
@@ -210,6 +216,19 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
     session.professional.workbenchProgramDocument = workbenchDoc;
     session.professional.liveProgramDocument = workbenchDoc;
     widget.onComposeLiveDocumentBound?.call(workbenchDoc);
+    widget.onPreviewAssetUriResolverBound?.call((assetId) {
+      final rawId =
+          assetId.startsWith('asset-') ? assetId.substring(6) : assetId;
+      for (final entry in session.media) {
+        if (entry.id == assetId ||
+            entry.id == rawId ||
+            entry.source.assetId == assetId ||
+            entry.source.assetId == rawId) {
+          return entry.source.uri;
+        }
+      }
+      return null;
+    });
     if (widget.proxyTranscoder != null) {
       session.proxyTranscoder = widget.proxyTranscoder!;
     }

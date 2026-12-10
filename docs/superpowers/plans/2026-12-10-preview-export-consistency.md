@@ -308,3 +308,4 @@ Task 7 接口名称（对应设计稿第 4、7 节「合成之后」/ S1；编�
 | 2026-12-10 | `export_timeline_clone.dart`；`export_timeline_clone_test.dart`；设计 §8 行 211 | Task 13 Step 2 单独编辑清单 | 只从平面 clips 删片段写成内容变化 | 有 projectDocument 时内容变化只比工程文档；平面 clips 单独列出删除/新增/内容。专测先红后绿，+22 全过。未推送；不得宣称一致 | 用户 t556u |
 | 2026-12-10 | `workbench_session.dart`；proxy 专测；设计 §8 行 212 | 设计 3.10 产品壳演示 proxy720p | 演示硬编码 4K 且走 quarter | preferredTier=proxy720p；可设源尺寸；短边≤720 跳过。未改 128 元数据。未推送；不得宣称一致 | 用户 t556u |
 | 2026-12-10 | `export_timeline_clone.dart`；`export_timeline_clone_test.dart`；设计 §8 行 213 | Task 13 Step 2 单独编辑清单 | 带 id 片段只改顺序不列出 | 平面 clips 与工程文档轨道片段共有 id 比较先后；顺序不同列出「片段顺序变化」。专测先红后绿，+24 全过。未推送；不得宣称一致 | 用户 t556u |
+| 2026-12-10 | `studio_sdk.dart`；`s1_native_cpu_frame_source.dart`；产品壳；设计 §8 行 214 | 工作台无 blob 素材的画面采样 | 画面在 TimelineVideoGraph 可写准入失败，声音可打开外部文件 | 采样副本导入本地文件为 original blob 并标 ready；不持久化、不写 externalLocator。预览与 S1 专测通过。未推送；不得宣称一致 | 用户 t556u |

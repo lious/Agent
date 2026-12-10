@@ -30,6 +30,7 @@ final class S1NativeCpuFrameSource {
   S1NativeCpuFrameSource({
     required this.liveDocument,
     required this.previewDocumentAt,
+    this.admitPictureSamplingDocument,
   });
 
   /// Live workbench ProjectDocument (monitor / RealtimePlaybackOutlet).
@@ -40,6 +41,11 @@ final class S1NativeCpuFrameSource {
   /// so live edits after export-start do not change that task's frames.
   final Future<SourcePreviewFrame> Function(ProjectDocument document, Q time)
   previewDocumentAt;
+
+  /// Sampling-only admission for workbench media that has no CAS blob.
+  /// Applied before [TimelineVideoGraph], which still uses writable admission.
+  final Future<ProjectDocument> Function(ProjectDocument document)?
+  admitPictureSamplingDocument;
 
   /// Callable as [S1NativeProgramFrameSource].
   Future<ProgramFramePixels> call(ProgramCompositorInput input) async {
@@ -56,11 +62,15 @@ final class S1NativeCpuFrameSource {
     // coverageForCaption — not a silent product drop.
     final raw = Map<String, dynamic>.from(liveOrFixed.toJson());
     final hadCaptions = (raw['captions'] as List?)?.isNotEmpty ?? false;
-    final doc = hadCaptions
+    var doc = hadCaptions
         ? ProjectDocument.fromJson(
             projectDocumentJsonWithoutCaptionsForVideoGraph(raw),
           )
         : liveOrFixed;
+    final admit = admitPictureSamplingDocument;
+    if (admit != null) {
+      doc = await admit(doc);
+    }
     if (hadCaptions && input.snapshot.captionEntries.isEmpty) {
       // Snapshot omitted captions while the project still has them — would
       // silently lose cues. Refuse rather than drop.

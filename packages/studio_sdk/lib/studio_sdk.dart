@@ -105,6 +105,12 @@ final class StudioWorkspace {
   NativeMedia? _media;
   AutosaveScheduler? _autosave;
   SaveCoordinator? _saves;
+
+  /// Side-channel local media paths for picture sampling when the sampled
+  /// project asset has no CAS blob (workbench NLE adapter: status missing,
+  /// originalBlobHash null). Not persisted, and never written into
+  /// asset.externalLocator (schema Id cannot hold a filesystem path).
+  String? Function(String assetId)? previewAssetUriResolver;
   String _activeProjectId = 'demo-project';
   int _exportCancelEpoch = 0;
   bool _closed = false;
@@ -1237,6 +1243,7 @@ final class StudioWorkspace {
     TimelineVideoPoint? secondary,
     int mixQ16 = 0,
     LumaWipeSample? lumaWipe,
+    ProjectDocument? assetDocument,
   }) async {
     _requireMedia();
     if (time < Q.of(0)) throw const StudioException('PREVIEW_TIME_INVALID');
@@ -1250,7 +1257,8 @@ final class StudioWorkspace {
     }
     final project = current, epoch = ++_previewEpoch;
     _previewMedia?.cancel();
-    final asset = (project.toJson()['assets'] as List).singleWhere(
+    final assetLookup = assetDocument ?? project;
+    final asset = (assetLookup.toJson()['assets'] as List).singleWhere(
       (a) => a['id'] == assetId,
       orElse: () => throw const StudioException('ASSET_NOT_FOUND'),
     );
@@ -1275,7 +1283,7 @@ final class StudioWorkspace {
         throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
       }
       otherAsset = Map<String, dynamic>.from(
-        (project.toJson()['assets'] as List).singleWhere(
+        (assetLookup.toJson()['assets'] as List).singleWhere(
           (a) => a['id'] == secondary.assetId,
           orElse: () => throw const StudioException('ASSET_NOT_FOUND'),
         ) as Map,
@@ -1388,7 +1396,62 @@ final class StudioWorkspace {
   Future<SourcePreviewFrame> previewTimelineAt(Q time) async {
     // Keep the original public async/capability-first contract even before open.
     _requireMedia();
-    return _previewTimelineDocument(current, time, trackLiveProject: true);
+    final sampled = await admitWorkbenchMediaForPictureSampling(current);
+    return _previewTimelineDocument(
+      sampled,
+      time,
+      trackLiveProject: true,
+      assetDocument: sampled,
+    );
+  }
+
+  /// Sampling-only copy: if a workbench asset is missing its CAS blob and
+  /// [previewAssetUriResolver] can open a local file, import that file into
+  /// BlobStore and mark the copy ready. Does not persist the project, does
+  /// not write externalLocator, and does not relax fontRefs admission.
+  Future<ProjectDocument> admitWorkbenchMediaForPictureSampling(
+    ProjectDocument document,
+  ) async {
+    final resolver = previewAssetUriResolver;
+    if (resolver == null || _blobs == null) return document;
+    final json = document.toJson();
+    final assets = json['assets'];
+    if (assets is! List) return document;
+    final blobs = (json['blobs'] as List?) ?? <dynamic>[];
+    json['blobs'] = blobs;
+    var changed = false;
+    for (final raw in assets) {
+      if (raw is! Map) continue;
+      final asset = raw;
+      final id = asset['id'];
+      if (id is! String) continue;
+      final status = asset['status'];
+      final blobHash = asset['originalBlobHash'];
+      final needsMedia =
+          status != 'ready' || blobHash is! String || blobHash.isEmpty;
+      if (!needsMedia) continue;
+      final located = resolver(id);
+      if (located == null || located.isEmpty) continue;
+      final path = located.startsWith('file://')
+          ? Uri.parse(located).toFilePath()
+          : located;
+      final file = File(path);
+      if (!file.existsSync()) continue;
+      final imported = await _blobs!.importFile(
+        LocalFileGrant.fromUserSelection(file),
+      );
+      final meta = imported.toJson(mime: 'application/octet-stream');
+      final hash = meta['hash'] as String;
+      final already = blobs.any((b) => b is Map && b['hash'] == hash);
+      if (!already) blobs.add(meta);
+      asset['originalBlobHash'] = hash;
+      asset['contentFingerprint'] = hash;
+      asset['status'] = 'ready';
+      asset['externalLocator'] = null;
+      changed = true;
+    }
+    if (!changed) return document;
+    return ProjectDocument.fromJson(json);
   }
 
   /// Preview a specific [ProjectDocument] (live or export-fixed clone content).
@@ -1401,11 +1464,13 @@ final class StudioWorkspace {
     Q time,
   ) async {
     _requireMedia();
+    final sampled = await admitWorkbenchMediaForPictureSampling(document);
     final trackLive = document.hash == current.hash;
     return _previewTimelineDocument(
-      document,
+      sampled,
       time,
       trackLiveProject: trackLive,
+      assetDocument: sampled,
     );
   }
 
@@ -1413,6 +1478,7 @@ final class StudioWorkspace {
     ProjectDocument document,
     Q time, {
     required bool trackLiveProject,
+    ProjectDocument? assetDocument,
   }) async {
     _requireMedia();
     _requireTransformAdapter(document);
@@ -1440,6 +1506,7 @@ final class StudioWorkspace {
     final result = await previewAssetSource(
       point.assetId!,
       point.sourceTime,
+      assetDocument: assetDocument ?? document,
       opacityQ16: point.opacityQ16 == 65536 ? null : point.opacityQ16,
       transform2d: point.transform2d,
       rasterEffects: point.rasterEffects,
@@ -2946,6 +3013,7 @@ final class StudioWorkspace {
           nativeFrameSource: S1NativeCpuFrameSource(
             liveDocument: () => snapshot,
             previewDocumentAt: previewTimelineDocumentAt,
+            admitPictureSamplingDocument: admitWorkbenchMediaForPictureSampling,
           ).call,
         );
         // Foundation playTimeline and exportVideo share prepareAudio / mix48k.

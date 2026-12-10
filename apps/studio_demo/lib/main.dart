@@ -85,6 +85,8 @@ Future<void> main(List<String> args) async {
       nativeFrameSource: S1NativeCpuFrameSource(
         liveDocument: () => composeLiveDocument(),
         previewDocumentAt: workspace.previewTimelineDocumentAt,
+        admitPictureSamplingDocument:
+            workspace.admitWorkbenchMediaForPictureSampling,
       ),
     );
     // Same NativeMedia prepareAudio/mix48k + Pulse path as Foundation.
@@ -140,6 +142,9 @@ Future<void> main(List<String> args) async {
             programAudioEvaluator: programAudioEvaluator,
             programAudioScratchDirectory: '$root/program-audio',
             // Do not pass StudioWorkspace.current — shell binds workbench.
+            onPreviewAssetUriResolverBound: (resolver) {
+              workspace.previewAssetUriResolver = resolver;
+            },
             onComposeLiveDocumentBound: (getter) {
               composeLiveDocument = getter;
               // Rebind caption coverage from workbench project fontRefs.
