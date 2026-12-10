@@ -83,13 +83,25 @@ final class TimelineVideoGraph {
         }
       }
       if (clip['source'] != null) {
-        final source = clip['source'], asset = assets[source['id']];
-        final stream = (asset['streams'] as List).singleWhere(
-          (s) => s['id'] == source['streamId'],
-        );
-        if (stream['width'] != canvas['width'] ||
-            stream['height'] != canvas['height']) {
-          throw const StudioException('TIMELINE_SCALING_UNSUPPORTED');
+        final source = clip['source'];
+        final asset = assets[source['id']];
+        // I-008 / s4: image Asset clips use streamId=null and empty streams.
+        // Do not singleWhere on streams — that threw StateError and blocked S1.
+        if (asset != null && asset['kind'] == 'image') {
+          if (source['streamId'] != null) {
+            throw const StudioException('SOURCE_STREAM_MISMATCH');
+          }
+        } else {
+          if (asset == null) {
+            throw const StudioException('REF_NOT_FOUND');
+          }
+          final stream = (asset['streams'] as List).singleWhere(
+            (s) => s['id'] == source['streamId'],
+          );
+          if (stream['width'] != canvas['width'] ||
+              stream['height'] != canvas['height']) {
+            throw const StudioException('TIMELINE_SCALING_UNSUPPORTED');
+          }
         }
       }
       if (clip['source'] != null &&

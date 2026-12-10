@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/studio_document.dart';
+import 'package:studio_interchange/studio_interchange.dart' show fitProgramRgbaIntoOutput;
 
 import 'preview_cache.dart';
 
@@ -58,17 +59,40 @@ final class S1NativeCpuFrameSource {
     }
     final time = fps.frameTime(BigInt.from(input.deliveryFrameIndex));
     // sampleFrame aligns presentation to the same delivery grid as export.
-    graph.sampleFrame(time);
+    final point = graph.sampleFrame(time);
     final preview = await previewDocumentAt(doc, time);
+    var width = preview.width;
+    var height = preview.height;
+    var rgba = Uint8List.fromList(preview.rgba);
+    // Image Asset clips have no stream size guard. Place the decoded still on
+    // the opaque-black program canvas (design 3.10 proportional fit + pad).
+    if (!point.isGap && point.assetId != null) {
+      final assets = doc.toJson()['assets'] as List;
+      final asset = assets.cast<Map>().where((a) => a['id'] == point.assetId);
+      if (asset.isNotEmpty && asset.first['kind'] == 'image') {
+        if (width != graph.previewWidth || height != graph.previewHeight) {
+          final fitted = fitProgramRgbaIntoOutput(
+            sourceWidth: width,
+            sourceHeight: height,
+            sourceRgba: rgba,
+            outputWidth: graph.previewWidth,
+            outputHeight: graph.previewHeight,
+          );
+          width = fitted.width;
+          height = fitted.height;
+          rgba = fitted.rgba;
+        }
+      }
+    }
     return ProgramFramePixels(
       frame: ProgramFrame(
         deliveryFrameIndex: input.deliveryFrameIndex,
         effectEvaluationId:
             's1-native-cpu-${doc.hash}-f${input.deliveryFrameIndex}',
       ),
-      width: preview.width,
-      height: preview.height,
-      rgba: Uint8List.fromList(preview.rgba),
+      width: width,
+      height: height,
+      rgba: rgba,
     );
   }
 }

@@ -137,8 +137,9 @@ struct Input {
     local_file(path);
     AVDictionary *options = nullptr;
     av_dict_set(&options, "protocol_whitelist", "file", 0);
+    // png_pipe/image2/jpeg_pipe: still image Asset clips (S1). Video containers unchanged.
     av_dict_set(&options, "format_whitelist",
-                "mov,matroska,webm,avi,wav,mp3,flac,ogg", 0);
+                "mov,matroska,webm,avi,wav,mp3,flac,ogg,image2,png_pipe,jpeg_pipe,mjpeg,gif,webp_pipe,apng", 0);
     av_dict_set(&options, "enable_drefs", "0", 0);
     av_dict_set(&options, "use_absolute_path", "0", 0);
     const int ret = avformat_open_input(&format, ("file:" + path).c_str(),
@@ -829,6 +830,63 @@ struct Output {
     ok(avio_closep(&format->pb));
   }
 };
+
+bool still_image_format(const AVFormatContext *format) {
+  if (!format || !format->iformat || !format->iformat->name) return false;
+  const char *name = format->iformat->name;
+  return std::strstr(name, "image2") || std::strstr(name, "png") ||
+         std::strstr(name, "jpeg") || std::strstr(name, "mjpeg") ||
+         std::strstr(name, "gif") || std::strstr(name, "webp") ||
+         std::strstr(name, "apng");
+}
+
+// Still Asset clips and some demuxers decode RGB/RGBA without BT.709 tags.
+// Program preview/export require YUV420P BT.709 limited (same as video path).
+AVFrame *ensure_yuv420p_bt709_limited(
+    AVFrame *src, std::unique_ptr<AVFrame, void (*)(AVFrame *)> &owned,
+    const std::function<void()> &check) {
+  if (src->format == AV_PIX_FMT_YUV420P &&
+      src->color_primaries == AVCOL_PRI_BT709 &&
+      src->color_trc == AVCOL_TRC_BT709 &&
+      src->colorspace == AVCOL_SPC_BT709 &&
+      src->color_range == AVCOL_RANGE_MPEG)
+    return src;
+  const int width = src->width & ~1;
+  const int height = src->height & ~1;
+  if (width < 2 || height < 2 || width > kMaxFrameEdge || height > kMaxFrameEdge)
+    throw Error("FRAME_SIZE_LIMIT");
+  owned.reset(owned_frame_alloc());
+  if (!owned) throw Error("OUT_OF_MEMORY");
+  owned->format = AV_PIX_FMT_YUV420P;
+  owned->width = width;
+  owned->height = height;
+  owned->color_primaries = AVCOL_PRI_BT709;
+  owned->color_trc = AVCOL_TRC_BT709;
+  owned->colorspace = AVCOL_SPC_BT709;
+  owned->color_range = AVCOL_RANGE_MPEG;
+  ok(av_frame_get_buffer(owned.get(), 32));
+  if (check) check();
+  auto deleter = [](SwsContext *c) { sws_freeContext(c); };
+  std::unique_ptr<SwsContext, decltype(deleter)> sws(
+      sws_getContext(src->width, src->height,
+                     static_cast<AVPixelFormat>(src->format), width, height,
+                     AV_PIX_FMT_YUV420P, SWS_BILINEAR, nullptr, nullptr,
+                     nullptr),
+      deleter);
+  if (!sws) throw Error("SCALER_UNAVAILABLE");
+  const int *cs = sws_getCoefficients(SWS_CS_ITU709);
+  // Full-range RGB (typical still) → limited-range YUV BT.709.
+  ok(sws_setColorspaceDetails(sws.get(), cs, 1, cs, 0, 0, 1 << 16, 1 << 16));
+  if (sws_scale(sws.get(), src->data, src->linesize, 0, src->height,
+                owned->data, owned->linesize) != height)
+    throw Error("SCALING_FAILED");
+  if (src->best_effort_timestamp != AV_NOPTS_VALUE)
+    owned->best_effort_timestamp = src->best_effort_timestamp;
+  else
+    owned->best_effort_timestamp = 0;
+  return owned.get();
+}
+
 int64_t target_ticks(const J &source, int64_t frame, AVRational output_tb,
                      AVStream *stream) {
   if (stream->start_time == AV_NOPTS_VALUE)
@@ -917,6 +975,19 @@ AVFrame *prepare_preview_frame(Input &in,const J &recipe) {
     throw Error("MULTI_VIDEO_STREAM_PREVIEW_UNSUPPORTED");
   if (in.decoder->width > kMaxFrameEdge || in.decoder->height > kMaxFrameEdge)
     throw Error("FRAME_SIZE_LIMIT");
+  // Still image Asset: static 1x domain — decode the only frame; no index seek /
+  // start_time metadata required (png_pipe often has AV_NOPTS_VALUE).
+  if (still_image_format(in.format)) {
+    if (stream->start_time == AV_NOPTS_VALUE)
+      stream->start_time = 0;
+    in.current = in.decode();
+    if (!in.current)
+      throw Error("EMPTY_VIDEO");
+    if (in.current->best_effort_timestamp == AV_NOPTS_VALUE)
+      in.current->best_effort_timestamp = 0;
+    in.next = in.decode();
+    return in.current;
+  }
   const auto target = target_ticks(recipe["time"], 0, AVRational{1, 1}, stream);
   if (recipe["indexed"].get<bool>()) {
     const int r = avformat_seek_file(in.format, in.video,
@@ -946,6 +1017,8 @@ J preview(Engine &engine, const J &recipe) {
       throw Error("CANCELED");
   };
   AVFrame *frame=prepare_preview_frame(in,recipe);
+  std::unique_ptr<AVFrame, void(*)(AVFrame*)> normalized(nullptr,[](AVFrame *p){owned_frame_free(&p);});
+  frame = ensure_yuv420p_bt709_limited(frame, normalized, in.check);
   auto *stream=in.format->streams[in.video];
   Input other;other.check=in.check;
   AVFrame *second=nullptr;
@@ -953,6 +1026,7 @@ J preview(Engine &engine, const J &recipe) {
   int second_opacity=65536,mix=0;
   LumaWipe preview_luma;
   bool preview_is_luma=false;
+  std::unique_ptr<AVFrame, void(*)(AVFrame*)> second_normalized(nullptr,[](AVFrame *p){owned_frame_free(&p);});
   if(recipe.contains("secondary")){
     auto base=recipe["secondary"];base.erase("opacityQ16");base.erase("transform2d");base.erase("rasterEffects");keys(base,{"path","time","indexed"});
     second_transform=transform2d(recipe["secondary"]);
@@ -965,6 +1039,7 @@ J preview(Engine &engine, const J &recipe) {
       mix=integer(recipe,"mixQ16",0,65536);
     }
     second=prepare_preview_frame(other,recipe["secondary"]);
+    second = ensure_yuv420p_bt709_limited(second, second_normalized, in.check);
   } else if(recipe.contains("mixQ16")||recipe.contains("lumaWipe"))throw Error("DISSOLVE_RECIPE_FIELDS");
   std::unique_ptr<AVFrame, void(*)(AVFrame*)> effected(nullptr,[](AVFrame *p){owned_frame_free(&p);});
   if(recipe.contains("opacityQ16") || !transform.identity() || second) {
@@ -981,14 +1056,26 @@ J preview(Engine &engine, const J &recipe) {
   }
   auto pixels = preview_pixels(frame);
   in.check();
+  int64_t frame_pts = 0;
+  int64_t start_pts = stream->start_time == AV_NOPTS_VALUE ? 0 : stream->start_time;
+  if (still_image_format(in.format)) {
+    frame_pts = frame->best_effort_timestamp == AV_NOPTS_VALUE
+                    ? 0
+                    : frame->best_effort_timestamp;
+  } else {
+    frame_pts = in.pts(frame);
+  }
+  // image2/png_pipe may leave time_base 0/0; SourcePreviewFrame requires > 0.
+  const int tb_n = stream->time_base.num > 0 ? stream->time_base.num : 1;
+  const int tb_d = stream->time_base.den > 0 ? stream->time_base.den : 1;
   return J{{"width", pixels.width},
            {"height", pixels.height},
            {"rgba", pixels.pixels},
-           {"pts", std::to_string(in.pts(frame))},
-           {"startPts", std::to_string(stream->start_time)},
+           {"pts", std::to_string(frame_pts)},
+           {"startPts", std::to_string(start_pts)},
            {"timeBase",
-            {{"n", std::to_string(stream->time_base.num)},
-             {"d", stream->time_base.den}}},
+            {{"n", std::to_string(tb_n)},
+             {"d", tb_d}}},
            {"packetsRead", in.packets},
            {"indexed", recipe["indexed"]}};
 }
