@@ -15,8 +15,10 @@ const localRuntimeUnavailableHonestRejectText = '本地运行时不可用，已�
 /// Same machine code used by the workbench for a missing local runtime.
 const localRuntimeUnavailableCode = 'LOCAL_RUNTIME_UNAVAILABLE';
 
-/// Generate refused because no capture/upload sample is recorded.
-const sampleRequired = 'SAMPLE_REQUIRED';
+/// Capture/upload availability. [undecided] means the reviewed design does not
+/// say whether capture or upload is available while the local runtime is
+/// unavailable. It is neither available nor unavailable.
+enum VoiceCloneSampleAvailability { available, unavailable, undecided }
 
 /// Read-only view of the voice-clone product surface.
 final class VoiceCloneSurfaceView {
@@ -104,12 +106,26 @@ final class VoiceCloneSurface {
   /// Consent may be recorded even when the local runtime is unavailable.
   bool get canGrantConsent => true;
 
-  /// Revoke stays available regardless of runtime availability.
-  bool get canRevokeConsent => true;
+  /// Revoke is available only when the ledger has a row for this profile.
+  /// No row: revoke throws VOICE_PROFILE_MISSING, so this is false.
+  /// Runtime availability does not disable revoke when a row exists.
+  bool get canRevokeConsent => ledger.hasProfile(voiceProfileId);
 
-  /// Sample recording requires consent and not revoked. Runtime availability
-  /// does not open or close this action (spec leaves that undecided).
-  bool get canRecordSample => _consentAllowsClone;
+  /// Capture/upload availability.
+  ///
+  /// Not consented or revoked: unavailable.
+  /// Consented and runtime available: available.
+  /// Consented and runtime unavailable: undecided. Do not report this as
+  /// available, and do not report it as unavailable.
+  VoiceCloneSampleAvailability get sampleAvailability {
+    if (!_consentAllowsClone) {
+      return VoiceCloneSampleAvailability.unavailable;
+    }
+    if (!runtimeAvailable) {
+      return VoiceCloneSampleAvailability.undecided;
+    }
+    return VoiceCloneSampleAvailability.available;
+  }
 
   bool get _consentAllowsClone {
     try {
@@ -173,11 +189,14 @@ final class VoiceCloneSurface {
     }
   }
 
-  /// Records that a sample exists. Requires consent and not revoked.
+  /// Records that a sample exists only when [sampleAvailability] is available.
+  /// Requires consent and not revoked.
+  /// When consented but the local runtime is unavailable, availability is
+  /// undecided: this call does not record a sample, and does not mark capture
+  /// as available or unavailable.
   /// Does not download models or upload to a paid service.
-  /// Runtime availability does not gate this method.
   void recordSample(List<int> pcm) {
-    if (!canRecordSample) {
+    if (sampleAvailability != VoiceCloneSampleAvailability.available) {
       return;
     }
     if (pcm.isEmpty) {
@@ -211,9 +230,7 @@ final class VoiceCloneSurface {
       statusMessages.add(localRuntimeUnavailableHonestRejectText);
     }
 
-    if (_samplePcm == null || _samplePcm!.isEmpty) {
-      refusalCodes.add(sampleRequired);
-    }
+    final sampleMissing = _samplePcm == null || _samplePcm!.isEmpty;
 
     try {
       requireInstalledPack(modelInstall, packCosyvoice20p5b);
@@ -226,7 +243,7 @@ final class VoiceCloneSurface {
       refusalCodes.add(e.code);
     }
 
-    if (refusalCodes.isNotEmpty) {
+    if (refusalCodes.isNotEmpty || sampleMissing) {
       return VoiceCloneGenerateOutcome(
         ok: false,
         refusalCodes: List.unmodifiable(refusalCodes),

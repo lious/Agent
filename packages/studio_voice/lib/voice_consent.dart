@@ -53,6 +53,12 @@ final class VoiceConsentLedger {
     return row == null || row.revoked;
   }
 
+  /// True when the ledger has a consent row for this profile, including a
+  /// revoked row. Missing row is false. Revoke throws VOICE_PROFILE_MISSING
+  /// only when this is false.
+  bool hasProfile(String voiceProfileId) =>
+      _byProfile.containsKey(voiceProfileId);
+
   VoiceConsent require(String voiceProfileId, String use) {
     final row = _byProfile[voiceProfileId];
     if (row == null) {

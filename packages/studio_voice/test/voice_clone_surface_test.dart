@@ -119,7 +119,7 @@ void main() {
     final ledger = VoiceConsentLedger();
     final s = surface(ledger: ledger);
     expect(s.view.hasSample, isFalse);
-    expect(s.canRecordSample, isFalse);
+    expect(s.sampleAvailability, VoiceCloneSampleAvailability.unavailable);
     s.recordSample(const [9, 9, 9]);
     expect(s.view.hasSample, isFalse);
   });
@@ -175,7 +175,7 @@ void main() {
     final ledger = VoiceConsentLedger();
     grant(ledger);
     final s = surface(ledger: ledger, runtimeAvailable: true);
-    expect(s.canRecordSample, isTrue);
+    expect(s.sampleAvailability, VoiceCloneSampleAvailability.available);
     s.recordSample(const [1, 2, 3]);
     final outcome = s.generate(jobId: 'job-8', traceId: 'trace-8');
     expect(outcome.ok, isFalse);
@@ -228,8 +228,33 @@ void main() {
     expect(s.view.consented, isTrue);
     expect(s.canGrantConsent, isTrue);
     expect(s.canRevokeConsent, isTrue);
-    // Runtime must not open or close sample recording.
-    expect(s.canRecordSample, isTrue);
+    // Runtime unavailable while consented: capture/upload stays undecided.
+    expect(s.sampleAvailability, VoiceCloneSampleAvailability.undecided);
+    s.recordSample(const [4, 5, 6]);
+    expect(s.view.hasSample, isFalse);
+  });
+
+  test('no ledger row: revoke is not available', () {
+    final ledger = VoiceConsentLedger();
+    final s = surface(ledger: ledger);
+    expect(s.canRevokeConsent, isFalse);
+  });
+
+  test('missing sample fails generate without SAMPLE_REQUIRED', () async {
+    final ledger = VoiceConsentLedger();
+    grant(ledger);
+    final packs = await readyPacks();
+    final s = surface(
+      ledger: ledger,
+      runtimeAvailable: true,
+      modelInstall: packs.installer,
+      modelLifecycle: packs.lifecycle,
+    );
+    final outcome = s.generate(jobId: 'job-sample', traceId: 'trace-sample');
+    expect(outcome.ok, isFalse);
+    expect(outcome.refusalCodes, isNot(contains('SAMPLE_REQUIRED')));
+    expect(s.view.hasSample, isFalse);
+    expect(ledger.executionCount(profileId), 0);
   });
 
   test(
