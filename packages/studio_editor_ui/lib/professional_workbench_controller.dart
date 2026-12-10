@@ -1490,7 +1490,14 @@ final class ProfessionalWorkbenchController {
         fingerprintFor(started.preset);
     final lookup = cache.query(fingerprint: fingerprint, range: renderRange);
     jobCache[started.id] = lookup;
-    if (lookup.isFullHit && lookup.hits.isNotEmpty) {
+    // SmartRenderCache is filled only by the ffmpeg fallback. A hit can be a
+    // non-compositor export. When the S1 native compositor is bound, do not
+    // reuse that payload; encode compositor program frames instead.
+    final compositorBound =
+        programCompositor != null &&
+        programCompositor!.nativeFrameSource != null &&
+        !started.preset.isAudioOnly;
+    if (!compositorBound && lookup.isFullHit && lookup.hits.isNotEmpty) {
       final ref = lookup.hits.first.payloadRef;
       if (ref != null) {
         final exists = renderPayloadExists == null
