@@ -85,13 +85,19 @@ Map<String, dynamic> _prepareAudio(
             bytes.offsetInBytes,
             frames * 2,
           );
-          final result = mix48k(graph, [
-            PcmInput(
-              busId: (segment['busId'] as String?) ?? graph.masterId,
-              samples: raw,
-              channels: 2,
-            ),
-          ]);
+          // Shared play/export path: apply officialClipGain staticDb and
+          // hold/linear envelopes carried on the prepareAudio segment.
+          final result = mix48k(
+            graph,
+            [
+              pcmInputFromAudioSegment(
+                segment: segment,
+                samples: raw,
+                defaultBusId: graph.masterId,
+              ),
+            ],
+            timelineStart: timelineStartForAudioBlock(segment, at),
+          );
           peak = math.max(peak, result.peak);
           file.writeFromSync(result.interleavedStereo.buffer.asUint8List());
           cursor += frames;
