@@ -314,6 +314,11 @@ final class StudioWorkspace {
     _requireMetadata();
     if (_writer == null) throw const StudioException('PROJECT_NOT_OPEN');
     final id = _uuid.v7();
+    final before = current;
+    if (operation is CommitNestedWriteback && _blobs != null) {
+      final bytes = utf8.encode(before.canonicalJson);
+      _blobs!.putVerifiedBytesSync(rawBytesHash(bytes), bytes);
+    }
     _repository.edit(
       writer: _writer!,
       commandId: id,

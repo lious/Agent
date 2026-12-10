@@ -129,9 +129,22 @@ void main() {
       expect(find.textContaining('子时间线只读内容'), findsNothing);
       expect(session.closedItems.nestedMarksPersistableEdit, isFalse);
       expect(find.byType(AlertDialog), findsNothing);
-      // Legacy toggles remain; honesty panel also present when expanded.
-      expect(find.text('倒放'), findsOneWidget);
-      expect(find.text('定格 1 秒'), findsOneWidget);
+      // Legacy toggles remain visible but cannot be opened or write the curve.
+      final reverse = tester.widget<SwitchListTile>(
+        find.byKey(const Key('closed-legacy-reverse-disabled')),
+      );
+      final freeze = tester.widget<SwitchListTile>(
+        find.byKey(const Key('closed-legacy-freeze-disabled')),
+      );
+      expect(reverse.onChanged, isNull);
+      expect(freeze.onChanged, isNull);
+      expect(reverse.value, isFalse);
+      expect(freeze.value, isFalse);
+      await tester.tap(find.byKey(const Key('closed-legacy-reverse-disabled')));
+      await tester.tap(find.byKey(const Key('closed-legacy-freeze-disabled')));
+      await tester.pump();
+      expect(session.professional.ramp.reverse, isFalse);
+      expect(session.professional.ramp.freezes, isEmpty);
     },
   );
 

@@ -613,21 +613,15 @@ final class ProfessionalWorkbenchController {
     final c = motion.SpeedRampCurve.preset(
       preset,
       sourceDuration: math.max(.001, (clip?.durationUs ?? 1000000) / 1e6),
-      reverse: flag('reverse'),
+      // Slice A: legacy reverse/freeze flags must not enter the motion curve.
+      reverse: false,
       preservePitch: flag('preservePitch'),
     );
     return motion.SpeedRampCurve(
       points: c.points,
-      reverse: c.reverse,
+      reverse: false,
       preservePitch: c.preservePitch,
-      freezes: flag('freeze')
-          ? [
-              motion.FreezeFrameSegment(
-                sourceTime: c.sourceDuration / 2,
-                duration: 1,
-              ),
-            ]
-          : [],
+      freezes: const [],
     );
   }
 

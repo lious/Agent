@@ -263,6 +263,13 @@ class ProfessionalInspector extends StatelessWidget {
         value: c.flag(key),
         onChanged: (v) => c.set(key, v),
       );
+  Widget _disabledUnavailableToggle(String key, String label) => SwitchListTile(
+        key: Key('closed-legacy-$key-disabled'),
+        contentPadding: EdgeInsets.zero,
+        title: Text(label),
+        value: false,
+        onChanged: null,
+      );
   List<Widget> _motion(ProfessionalWorkbenchController c) {
     final platform =
         closedItemsPlatform ?? ClosedItemsPlatformX.fromUx(StudioPlatformUxKind.linuxDesktop);
@@ -279,9 +286,8 @@ class ProfessionalInspector extends StatelessWidget {
         c.session.bumpClosedItems();
       },
     ),
-    // Existing reverse/freeze toggles stay below. Slice A honesty panel above
-    // reports reverse/freeze/smooth unavailable; do not delete or rewrite the
-    // legacy toggles in this slice.
+    // Legacy reverse/freeze switches stay visible on this page, but they cannot
+    // be turned on and cannot write the motion curve. Do not implement P2.
     _choice(
       c,
       'ramp',
@@ -289,8 +295,8 @@ class ProfessionalInspector extends StatelessWidget {
       motion.SpeedRampPreset.values.map((v) => v.name).toList(),
       'montage',
     ),
-    _toggle(c, 'reverse', '倒放'),
-    _toggle(c, 'freeze', '定格 1 秒'),
+    _disabledUnavailableToggle('reverse', '倒放'),
+    _disabledUnavailableToggle('freeze', '定格 1 秒'),
     _toggle(c, 'preservePitch', '保调请求（需 DSP 后端）'),
     _choice(
       c,

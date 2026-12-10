@@ -64,17 +64,18 @@ void main() {
       await click(t, 'pro-tab-动效');
       expect(find.byType(MotionFxInspectorPanel), findsOneWidget);
       expect(find.byKey(const Key('pro-selected-clip')), findsOneWidget);
-      final reverse = find.widgetWithText(SwitchListTile, '倒放');
+      final reverse = find.byKey(const Key('closed-legacy-reverse-disabled'));
+      final freeze = find.byKey(const Key('closed-legacy-freeze-disabled'));
       await t.ensureVisible(reverse);
+      expect(t.widget<SwitchListTile>(reverse).onChanged, isNull);
+      expect(t.widget<SwitchListTile>(reverse).value, isFalse);
+      expect(t.widget<SwitchListTile>(freeze).onChanged, isNull);
+      expect(t.widget<SwitchListTile>(freeze).value, isFalse);
       await t.tap(reverse);
+      await t.tap(freeze);
       await t.pumpAndSettle();
-      expect(s.professional.ramp.reverse, isTrue);
-      s.undo();
-      await t.pump();
       expect(s.professional.ramp.reverse, isFalse);
-      s.redo();
-      await t.pump();
-      expect(s.professional.ramp.reverse, isTrue);
+      expect(s.professional.ramp.freezes, isEmpty);
       expect(t.takeException(), isNull);
     },
   );
