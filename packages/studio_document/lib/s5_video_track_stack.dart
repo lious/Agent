@@ -2,9 +2,12 @@ import 'dart:typed_data';
 
 import 'package:studio_contracts/studio_contracts.dart';
 
-/// Design §4.7: source-over (straight RGB × opacityQ16 onto opaque program
-/// canvas). Timeline video tracks have no blendMode — do not use image Layer
-/// blendMode. opacityQ16 is 0..65536 (full = 65536).
+/// Design §4.7: source-over onto the program canvas.
+///
+/// Effective coverage is `(sourceAlpha/255) * (opacityQ16/65536)`. Timeline
+/// video tracks have no blendMode — do not use image Layer blendMode.
+/// opacityQ16 is 0..65536 (full = 65536). Destination alpha is forced opaque
+/// (final program canvas stays opaque black underneath).
 void sourceOverVideoTrackRgba({
   required Uint8List destination,
   required Uint8List source,
@@ -14,28 +17,31 @@ void sourceOverVideoTrackRgba({
     throw const StudioException('S5_TRACK_STACK_SIZE_MISMATCH');
   }
   if (opacityQ16 <= 0) return;
-  if (opacityQ16 >= 65536) {
-    destination.setAll(0, source);
-    // Program frames stay opaque.
-    for (var i = 3; i < destination.length; i += 4) {
-      destination[i] = 255;
-    }
-    return;
-  }
   for (var i = 0; i < destination.length; i += 4) {
+    final srcA = source[i + 3];
+    if (srcA == 0) continue;
+    // aQ16 = srcA * opacityQ16 / 255  (0..65536 when both full)
+    final aQ16 = (srcA * opacityQ16) ~/ 255;
+    if (aQ16 <= 0) continue;
+    if (aQ16 >= 65536) {
+      destination[i] = source[i];
+      destination[i + 1] = source[i + 1];
+      destination[i + 2] = source[i + 2];
+      destination[i + 3] = 255;
+      continue;
+    }
     final sr = source[i];
     final sg = source[i + 1];
     final sb = source[i + 2];
     final dr = destination[i];
     final dg = destination[i + 1];
     final db = destination[i + 2];
-    // out = src * a + dst * (1-a); a = opacityQ16/65536
-    destination[i] = ((sr * opacityQ16 + dr * (65536 - opacityQ16)) ~/ 65536)
-        .clamp(0, 255);
+    destination[i] =
+        ((sr * aQ16 + dr * (65536 - aQ16)) ~/ 65536).clamp(0, 255);
     destination[i + 1] =
-        ((sg * opacityQ16 + dg * (65536 - opacityQ16)) ~/ 65536).clamp(0, 255);
+        ((sg * aQ16 + dg * (65536 - aQ16)) ~/ 65536).clamp(0, 255);
     destination[i + 2] =
-        ((sb * opacityQ16 + db * (65536 - opacityQ16)) ~/ 65536).clamp(0, 255);
+        ((sb * aQ16 + db * (65536 - aQ16)) ~/ 65536).clamp(0, 255);
     destination[i + 3] = 255;
   }
 }

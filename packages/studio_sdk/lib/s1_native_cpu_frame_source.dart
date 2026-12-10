@@ -195,12 +195,16 @@ final class S1NativeCpuFrameSource {
             assets.cast<Map>().where((a) => a['id'] == point.assetId);
         if (asset.isNotEmpty && asset.first['kind'] == 'image') {
           if (tw != width || th != height) {
+            // Multi-track stack only: transparent letterbox so pads do not
+            // cover lower tracks (design §4.7). Final program canvas remains
+            // opaque black via the accumulator started as opaqueBlackProgramRgba.
             final fitted = fitProgramRgbaIntoOutput(
               sourceWidth: tw,
               sourceHeight: th,
               sourceRgba: rgba,
               outputWidth: width,
               outputHeight: height,
+              padAlpha: 0,
             );
             tw = fitted.width;
             th = fitted.height;

@@ -93,7 +93,9 @@ final class FittedProgramRgba {
 }
 
 /// Place an already-composed program frame into [outputWidth]×[outputHeight].
-/// Proportional scale so the whole picture fits; center; opaque black pad.
+/// Proportional scale so the whole picture fits; center; black pad.
+/// [padAlpha] defaults to 255 (opaque) for final program/export canvas.
+/// Multi-track stack uses padAlpha 0 so pads do not cover lower tracks.
 /// Does not stretch or crop.
 FittedProgramRgba fitProgramRgbaIntoOutput({
   required int sourceWidth,
@@ -101,6 +103,7 @@ FittedProgramRgba fitProgramRgbaIntoOutput({
   required Uint8List sourceRgba,
   required int outputWidth,
   required int outputHeight,
+  int padAlpha = 255,
 }) {
   if (sourceWidth < 1 ||
       sourceHeight < 1 ||
@@ -129,7 +132,7 @@ FittedProgramRgba fitProgramRgbaIntoOutput({
         out[di] = 0;
         out[di + 1] = 0;
         out[di + 2] = 0;
-        out[di + 3] = 255;
+        out[di + 3] = padAlpha.clamp(0, 255);
         continue;
       }
       final sx = lx * sourceWidth ~/ fittedW;

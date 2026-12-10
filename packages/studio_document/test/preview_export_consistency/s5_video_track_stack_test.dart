@@ -235,4 +235,48 @@ void main() {
     // Original unchanged.
     expect((json['effects'] as List).first['parameters']['value'], 0.5);
   });
+
+  test('sourceOverVideoTrackRgba transparent source pad leaves destination', () {
+    final dst = Uint8List.fromList([200, 0, 0, 255]);
+    final src = Uint8List.fromList([0, 0, 0, 0]); // letterbox pad
+    sourceOverVideoTrackRgba(
+      destination: dst,
+      source: src,
+      opacityQ16: 65536,
+    );
+    expect(dst, equals(Uint8List.fromList([200, 0, 0, 255])));
+  });
+
+  test('sourceOverVideoTrackRgba multiplies source alpha with clip opacity', () {
+    final dst = Uint8List.fromList([200, 0, 0, 255]);
+    final src = Uint8List.fromList([0, 0, 200, 128]); // half-alpha blue
+    sourceOverVideoTrackRgba(
+      destination: dst,
+      source: src,
+      opacityQ16: 65536,
+    );
+    // aQ16 = srcA * opacityQ16 ~/ 255
+    final aQ16 = (128 * 65536) ~/ 255;
+    final expectR = (0 * aQ16 + 200 * (65536 - aQ16)) ~/ 65536;
+    final expectB = (200 * aQ16 + 0 * (65536 - aQ16)) ~/ 65536;
+    expect(dst[0], expectR);
+    expect(dst[2], expectB);
+    expect(dst[3], 255);
+  });
+
+  test('sourceOverVideoTrackRgba half clip opacity with half source alpha compounds once', () {
+    final dst = Uint8List.fromList([200, 0, 0, 255]);
+    final src = Uint8List.fromList([0, 0, 200, 128]);
+    sourceOverVideoTrackRgba(
+      destination: dst,
+      source: src,
+      opacityQ16: 32768, // 50% clip opacity
+    );
+    final aQ16 = (128 * 32768) ~/ 255;
+    final expectR = (0 * aQ16 + 200 * (65536 - aQ16)) ~/ 65536;
+    final expectB = (200 * aQ16 + 0 * (65536 - aQ16)) ~/ 65536;
+    expect(dst[0], expectR);
+    expect(dst[2], expectB);
+    expect(dst[3], 255);
+  });
 }

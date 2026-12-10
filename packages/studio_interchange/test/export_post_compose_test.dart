@@ -155,6 +155,35 @@ void main() {
       expect(out.rgba[(0 * 4 + 3) * 4], 0);
       expect(out.rgba[(0 * 4 + 3) * 4 + 3], 255);
     });
+
+    test('padAlpha 0 yields transparent letterbox pads (multi-track stack)', () {
+      final src = solid(2, 2, 255, 255, 255, 255);
+      final out = fitProgramRgbaIntoOutput(
+        sourceWidth: 2,
+        sourceHeight: 2,
+        sourceRgba: src,
+        outputWidth: 4,
+        outputHeight: 2,
+        padAlpha: 0,
+      );
+      // left pad transparent black
+      expect(
+        [out.rgba[0], out.rgba[1], out.rgba[2], out.rgba[3]],
+        [0, 0, 0, 0],
+      );
+      // content still opaque white
+      expect(out.rgba[(0 * 4 + 1) * 4], 255);
+      expect(out.rgba[(0 * 4 + 1) * 4 + 3], 255);
+      // default pad remains opaque for final canvas callers
+      final opaque = fitProgramRgbaIntoOutput(
+        sourceWidth: 2,
+        sourceHeight: 2,
+        sourceRgba: src,
+        outputWidth: 4,
+        outputHeight: 2,
+      );
+      expect(opaque.rgba[3], 255);
+    });
   });
 
   group('resolveExportPostCompose', () {

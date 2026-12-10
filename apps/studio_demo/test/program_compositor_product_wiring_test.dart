@@ -2,12 +2,39 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 
+/// Resolve product entry sources whether cwd is repo root or apps/studio_demo.
+File _demoMain() {
+  final candidates = [
+    File('apps/studio_demo/lib/main.dart'),
+    File('lib/main.dart'),
+  ];
+  return candidates.firstWhere(
+    (f) => f.existsSync(),
+    orElse: () => File('apps/studio_demo/lib/main.dart'),
+  );
+}
+
+File _webMain() {
+  final candidates = [
+    File('apps/studio_web/lib/main.dart'),
+    File('../studio_web/lib/main.dart'),
+  ];
+  return candidates.firstWhere(
+    (f) => f.existsSync(),
+    orElse: () => File('apps/studio_web/lib/main.dart'),
+  );
+}
+
 /// Product Linux entry must inject S1NativeCpuFrameSource when libstudio_media
 /// can load. Web entry must not invent solid-color program frames.
 void main() {
   test('studio_demo main wires programCompositor with S1NativeCpuFrameSource', () {
-    final mainFile = File('lib/main.dart');
-    expect(mainFile.existsSync(), isTrue);
+    final mainFile = _demoMain();
+    expect(
+      mainFile.existsSync(),
+      isTrue,
+      reason: 'expected apps/studio_demo/lib/main.dart from repo root or apps/studio_demo',
+    );
     final src = mainFile.readAsStringSync();
     expect(src.contains('S1NativeCpuFrameSource'), isTrue);
     expect(src.contains('programCompositor:'), isTrue);
@@ -30,15 +57,19 @@ void main() {
   });
 
   test('studio_web main does not invent solid-color program frames', () {
-    final webMain = File('../studio_web/lib/main.dart');
-    expect(webMain.existsSync(), isTrue);
+    final webMain = _webMain();
+    expect(
+      webMain.existsSync(),
+      isTrue,
+      reason: 'expected apps/studio_web/lib/main.dart from repo root or apps/studio_demo',
+    );
     final src = webMain.readAsStringSync();
     // Web cannot load .so — leave compositor unset / honest unavailable.
     expect(src.contains('S1NativeCpuFrameSource'), isFalse);
   });
 
   test('studio_demo rebinds coverageForCaption from workbench fontRefs on compose bind', () {
-    final mainFile = File('lib/main.dart');
+    final mainFile = _demoMain();
     expect(mainFile.existsSync(), isTrue);
     final body = mainFile.readAsStringSync();
     expect(body.contains('onComposeLiveDocumentBound'), isTrue);
