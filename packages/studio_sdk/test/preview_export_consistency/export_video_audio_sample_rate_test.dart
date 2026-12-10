@@ -86,11 +86,18 @@ void main() {
         );
 
         final out = File('${root.path}/out441.mp4');
-        await w.exportVideo(
+        final receipt = await w.exportVideo(
           out,
           outputSelection: ExportOutputSelection(
             audioSampleRate: ExportAudioSampleRate.hz44100,
           ),
+        );
+        expect(
+          receipt['audioSampleRateAppliedInEncodeS1'],
+          isTrue,
+          reason:
+              'encodeS1 should apply 44.1 kHz before its first AAC encode; '
+              'a later remux would encode AAC twice',
         );
         final probe = await Process.run('ffprobe', [
           '-v',

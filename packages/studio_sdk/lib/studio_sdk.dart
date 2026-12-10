@@ -3029,7 +3029,22 @@ final class StudioWorkspace {
       var outAudioSamples = audioPcm == null
           ? 0
           : audioPcm['sampleCount'] as int;
-      if (renderAudio && outAudioHz != 48000) {
+      // encodeS1 already applies the file sample rate on the uncompressed
+      // program PCM before its first AAC encode (exportAudioSampleRateHz).
+      // Do not aresample + AAC-encode that file again.
+      final alreadyAppliedHz = result['exportAudioSampleRateHz'];
+      final encodeAlreadyAppliedFileRate =
+          alreadyAppliedHz is int && alreadyAppliedHz == outAudioHz;
+      if (renderAudio && outAudioHz != 48000 && encodeAlreadyAppliedFileRate) {
+        // File is already at the requested rate. Verification still compares
+        // stream duration with the duration-keeping output sample count.
+        outAudioSamples = outputAudioSampleCountKeepingDuration(
+          programSampleCount: audioPcm!['sampleCount'] as int,
+          fromHz: 48000,
+          toHz: outAudioHz,
+        );
+      }
+      if (renderAudio && outAudioHz != 48000 && !encodeAlreadyAppliedFileRate) {
         // Program sound was evaluated at 48 kHz; file rate is post-compose.
         outAudioSamples = outputAudioSampleCountKeepingDuration(
           programSampleCount: audioPcm!['sampleCount'] as int,
@@ -3137,6 +3152,7 @@ final class StudioWorkspace {
         if (audioPcm != null) 'audioSamples': audioPcm['sampleCount'],
         'postComposeRemap': postCompose.needsRemap,
         'videoReencodedAfterCompose': videoReencodedAfterCompose,
+        'audioSampleRateAppliedInEncodeS1': encodeAlreadyAppliedFileRate,
         'warnings': [
           ...?audioPcm?['warnings'] as List?,
           if (includeEmbeddedAudio)
