@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:studio_contracts/studio_contracts.dart';
 
+import '../product_shell_program_audio.dart';
 import '../program_compositor_contract.dart';
 import '../program_frame_pixels.dart';
 import '../s1_program_compositor.dart';
@@ -10,10 +11,15 @@ import '../s1_program_compositor.dart';
 /// OfflineRenderOutlet role: each frame is one [composePixels] evaluation,
 /// then those full buffers are encoded. Effects are not re-evaluated here.
 ///
+/// Program audio: both monitor and this encode must use the same
+/// [ProductShellProgramAudioPlan] / prepareAudio evaluation. When the product
+/// monitor cannot play program audio, this path stays silent (`-an`) and must
+/// not accept an export-only PCM mux. Do not claim product preview↔export
+/// consistency from this helper alone.
+///
 /// Honest note: pixel size is whatever the native frame source returns. With
 /// current `sm_preview`, RGBA long edge is capped at 128 unless the canvas is
-/// already ≤128. Do not claim product preview↔export consistency from this
-/// helper alone.
+/// already ≤128.
 Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
   required S1ProgramCompositor compositor,
   required NormalizedTimelineSnapshot snapshot,
@@ -21,7 +27,10 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
   required String outputPath,
   required int fpsNum,
   required int fpsDen,
-  ProgramLimiterChoice limiterChoice = const ProgramLimiterChoice(enabled: false),
+  ProgramLimiterChoice limiterChoice =
+      const ProgramLimiterChoice(enabled: false),
+  ProductShellProgramAudioPlan? programAudioPlan,
+  String? programAudioPcmPath,
 }) async {
   if (compositor.nativeFrameSource == null) {
     throw const StudioException('S1_NATIVE_COMPOSE_UNAVAILABLE');
@@ -33,6 +42,25 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
     throw const StudioException('S1_FRAME_RATE_INVALID');
   }
 
+  final plan = programAudioPlan ??
+      planProductShellProgramAudio(
+        includeEmbeddedAudioInProgramAudio:
+            snapshot.includeEmbeddedAudioInProgramAudio,
+        limiterChoice: limiterChoice,
+        // Product shell default: monitor has no prepareAudio + sink yet.
+        previewCanPlayProgramAudio: false,
+      );
+  final wantsMux = programAudioPcmPath != null && programAudioPcmPath.isNotEmpty;
+  admitProductShellProgramAudioMux(
+    plan: plan,
+    exportIncludesProgramAudio: wantsMux,
+  );
+  if (plan.includeEmbeddedAudioInProgramAudio !=
+          snapshot.includeEmbeddedAudioInProgramAudio ||
+      plan.limiterChoice.enabled != limiterChoice.enabled) {
+    throw const StudioException('PRODUCT_SHELL_PROGRAM_AUDIO_PLAN_MISMATCH');
+  }
+
   // OfflineRenderOutlet role: forward compositor output only.
   final outlet = OfflineRenderOutlet(compositor);
   ProgramFramePixels? first;
@@ -41,11 +69,9 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
     final input = ProgramCompositorInput(
       snapshot: snapshot,
       deliveryFrameIndex: i,
-      limiterChoice: limiterChoice,
+      limiterChoice: plan.limiterChoice,
     );
-    // Prefer composePixels (full buffers). Sync compose is only for doubles.
     final pixels = await compositor.composePixels(input);
-    // Prove outlet path still shares the same compositor instance.
     try {
       outlet.encode(input);
     } on StudioException catch (e) {
@@ -75,6 +101,8 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
   }
 
   final out = File(outputPath);
+  // Preview cannot play program audio on the product shell yet → stay silent.
+  // Never mux export-only PCM here (admission above already refused wantsMux).
   final encoded = await Process.run('ffmpeg', [
     '-v',
     'error',
@@ -118,5 +146,13 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
     'fps': {'n': fpsNum, 'd': fpsDen},
     'encoderNote':
         'OfflineRenderOutlet composePixels sequence → ffmpeg libx264 (S1)',
+    'programAudioMuxed': false,
+    'includeEmbeddedAudioInProgramAudio':
+        plan.includeEmbeddedAudioInProgramAudio,
+    'limiterChoice': productShellPrepareAudioLimiterChoice(plan.limiterChoice),
+    'previewCanPlayProgramAudio': plan.previewCanPlayProgramAudio,
+    'programAudioGap':
+        'Product shell monitor has no prepareAudio/mix48k playback sink; '
+            'S1 encode stays -an so export does not add sound preview cannot play.',
   };
 }

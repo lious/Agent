@@ -1481,6 +1481,15 @@ final class ProfessionalWorkbenchController {
       final outputPath = '$root/${started.id}-${started.outputName}';
       try {
         queue.updateProgress(started.id, 0.05);
+        // Same program-audio plan as ProgramCompositorMonitor. Product shell
+        // still has no prepareAudio + sink on the monitor → preview cannot play
+        // → S1 stays silent (no export-only mux).
+        final programAudioPlan = doc.planProductShellProgramAudio(
+          includeEmbeddedAudioInProgramAudio:
+              snapshot.includeEmbeddedAudioInProgramAudio,
+          limiterChoice: const doc.ProgramLimiterChoice(enabled: false),
+          previewCanPlayProgramAudio: false,
+        );
         final encoded = await doc.encodeS1ProgramFrameSequence(
           compositor: s1,
           snapshot: snapshot,
@@ -1488,6 +1497,8 @@ final class ProfessionalWorkbenchController {
           outputPath: outputPath,
           fpsNum: fpsNum,
           fpsDen: fpsDen,
+          limiterChoice: programAudioPlan.limiterChoice,
+          programAudioPlan: programAudioPlan,
         );
         queue.updateProgress(started.id, 1);
         queue.complete(started.id);

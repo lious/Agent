@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:studio_document/program_compositor_contract.dart';
 import 'package:studio_document/program_frame_pixels.dart';
+import 'package:studio_document/product_shell_program_audio.dart';
 import 'package:studio_document/s1_offline_program_frame_export.dart';
 import 'package:studio_document/s1_program_compositor.dart';
 import 'package:test/test.dart';
@@ -92,4 +93,109 @@ void main() {
       ),
     );
   });
+
+  test('encodeS1ProgramFrameSequence reports silent program audio when preview cannot play',
+      () async {
+    final compositor = S1ProgramCompositor(
+      canvasWidth: 16,
+      canvasHeight: 8,
+      nativeFrameSource: (input) {
+        final rgba = Uint8List(16 * 8 * 4);
+        for (var i = 0; i < 16 * 8; i++) {
+          final o = i * 4;
+          rgba[o] = 10;
+          rgba[o + 1] = 20;
+          rgba[o + 2] = 30;
+          rgba[o + 3] = 255;
+        }
+        return ProgramFramePixels(
+          frame: ProgramFrame(
+            deliveryFrameIndex: input.deliveryFrameIndex,
+            effectEvaluationId: 'stub-${input.deliveryFrameIndex}',
+          ),
+          width: 16,
+          height: 8,
+          rgba: rgba,
+        );
+      },
+    );
+    final root = Directory.systemTemp.createTempSync('s1-offline-silent-');
+    addTearDown(() {
+      try {
+        root.deleteSync(recursive: true);
+      } catch (_) {}
+    });
+    final plan = planProductShellProgramAudio(
+      includeEmbeddedAudioInProgramAudio: false,
+      limiterChoice: const ProgramLimiterChoice(enabled: false),
+      previewCanPlayProgramAudio: false,
+    );
+    final result = await encodeS1ProgramFrameSequence(
+      compositor: compositor,
+      snapshot: NormalizedTimelineSnapshot(
+        mediaVersionsByClipId: const {'c1': 'rev-a'},
+        captionEntries: const [],
+        captionFonts: const [],
+        clipGainsByClipId: const {},
+        includeEmbeddedAudioInProgramAudio: false,
+      ),
+      frameCount: 2,
+      outputPath: '${root.path}/silent.mp4',
+      fpsNum: 30,
+      fpsDen: 1,
+      programAudioPlan: plan,
+    );
+    expect(result['programAudioMuxed'], isFalse);
+    expect(result['previewCanPlayProgramAudio'], isFalse);
+    expect(result['programAudioGap'], contains('prepareAudio'));
+  });
+
+  test('encodeS1ProgramFrameSequence refuses export-only program audio PCM', () async {
+    final compositor = S1ProgramCompositor(
+      canvasWidth: 8,
+      canvasHeight: 4,
+      nativeFrameSource: (input) {
+        return ProgramFramePixels(
+          frame: ProgramFrame(
+            deliveryFrameIndex: input.deliveryFrameIndex,
+            effectEvaluationId: 'x',
+          ),
+          width: 8,
+          height: 4,
+          rgba: Uint8List(8 * 4 * 4),
+        );
+      },
+    );
+    final plan = planProductShellProgramAudio(
+      includeEmbeddedAudioInProgramAudio: false,
+      limiterChoice: const ProgramLimiterChoice(enabled: false),
+      previewCanPlayProgramAudio: false,
+    );
+    await expectLater(
+      encodeS1ProgramFrameSequence(
+        compositor: compositor,
+        snapshot: NormalizedTimelineSnapshot(
+          mediaVersionsByClipId: const {},
+          captionEntries: const [],
+          captionFonts: const [],
+          clipGainsByClipId: const {},
+          includeEmbeddedAudioInProgramAudio: false,
+        ),
+        frameCount: 1,
+        outputPath: '/tmp/unused-s1-mux.mp4',
+        fpsNum: 30,
+        fpsDen: 1,
+        programAudioPlan: plan,
+        programAudioPcmPath: '/tmp/fake-program.f32',
+      ),
+      throwsA(
+        isA<StudioException>().having(
+          (e) => e.code,
+          'code',
+          'PRODUCT_SHELL_PROGRAM_AUDIO_PREVIEW_UNAVAILABLE',
+        ),
+      ),
+    );
+  });
+
 }

@@ -43,6 +43,7 @@ export 'marker_sidecar.dart';
 export 'audio_bus.dart';
 export 'audio_mix_recipe.dart';
 export 'program_audio_contributions.dart';
+export 'product_shell_program_audio.dart';
 export 'clip_gain.dart';
 export 'program_compositor_contract.dart';
 export 'program_frame_pixels.dart';

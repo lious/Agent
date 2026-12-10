@@ -126,3 +126,12 @@
 - **不得宣称产品预览与导出已经一致。**
 - 未推送；未合入 `feat/studio-foundation-20261125`；不合 main。合入前须其他人审查。
 
+## 产品壳节目声音出口（共用计划，仍不能播放）（2026-12-10 约 16:10，Asia/Shanghai）
+
+- 文档：`packages/studio_document/lib/product_shell_program_audio.dart`（新建）；节：`planProductShellProgramAudio`、`admitProductShellProgramAudioMux`、`productShellProgramAudioContributions`、`productShellPrepareAudioLimiterChoice`。改前：产品壳监视器与 S1 导出各自写死、无共用节目声音计划。改后：两边共用同一 `includeEmbeddedAudioInProgramAudio` + `limiterChoice` 计划；导出若要在监视器不能播放时单方面 mux，拒 `PRODUCT_SHELL_PROGRAM_AUDIO_PREVIEW_UNAVAILABLE`。贡献收集仍走已有 `collectProgramAudioContributions`。
+- 文档：`packages/studio_editor_ui/lib/program_compositor_monitor.dart`；节：构造参数与 `_refresh`。改前：`includeEmbeddedAudioInProgramAudio` / `limiterChoice` 写死 false，无限幅/内嵌计划字段。改后：复用同名参数（默认 false）；写入 `debugLastProgramAudioPlan`；`previewCanPlayProgramAudio` 默认 false——监视器仍无 prepareAudio/mix48k 播放出口（诚实缺口）。
+- 文档：`packages/studio_document/lib/src/s1_offline_program_frame_export_io.dart`；节：`encodeS1ProgramFrameSequence`。改前：ffmpeg `-an`，无节目声音计划字段。改后：接受同一 `programAudioPlan`；默认仍 `-an`；返回 `programAudioMuxed: false` 与 `programAudioGap`；传入 `programAudioPcmPath` 而预览不能播放时拒绝。不另做只给导出的声音。
+- 文档：`packages/studio_editor_ui/lib/professional_workbench_controller.dart`；节：S1 导出。改前：只调 encode，不传节目声音计划。改后：构造与监视器相同的 plan（`previewCanPlayProgramAudio: false`）再导出。
+- **诚实：** 产品壳预览仍不能播放节目声音；产品导出仍不带节目声音。两边接到同一计划与同一套标志，但尚未接到可运行的 prepareAudio 播放/编码出口。不得宣称产品预览与导出已经一致。
+- 图片素材仍只记文档。128 长边未去掉。未推送；不合共享功能分支；不合 main。
+

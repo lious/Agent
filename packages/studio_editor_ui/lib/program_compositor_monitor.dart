@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/program_compositor_contract.dart';
 import 'package:studio_document/program_frame_pixels.dart';
+import 'package:studio_document/product_shell_program_audio.dart';
 import 'package:studio_document/s1_program_compositor.dart';
 
 import 'workbench_session.dart';
@@ -26,12 +27,24 @@ class ProgramCompositorMonitor extends StatefulWidget {
     this.compositor,
     this.maxLongEdge = 128,
     this.height = 220,
+    this.includeEmbeddedAudioInProgramAudio = false,
+    this.limiterChoice = const ProgramLimiterChoice(enabled: false),
+    /// Product shell still has no prepareAudio + playback sink on this monitor.
+    /// Keep false until both outlets share a bound evaluation that can play.
+    this.previewCanPlayProgramAudio = false,
   });
 
   final DesktopWorkbenchSession session;
   final S1ProgramCompositor? compositor;
   final int maxLongEdge;
   final double height;
+
+  /// Same flag export uses — not a second product-shell-only path.
+  final bool includeEmbeddedAudioInProgramAudio;
+  final ProgramLimiterChoice limiterChoice;
+
+  /// Honest: false until prepareAudio/mix48k + sink are bound for this monitor.
+  final bool previewCanPlayProgramAudio;
 
   @override
   State<ProgramCompositorMonitor> createState() =>
@@ -43,9 +56,14 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
   String? _status;
   ui.Image? _image;
   int _requestId = 0;
+  ProductShellProgramAudioPlan? _programAudioPlan;
 
   /// Last post-compose display buffer (for wiring tests).
   ProgramFramePixels? get debugLastDisplayPixels => _display;
+
+  /// Shared program-audio plan with S1 encode (for wiring tests).
+  ProductShellProgramAudioPlan? get debugLastProgramAudioPlan =>
+      _programAudioPlan;
 
   @override
   void initState() {
@@ -85,8 +103,17 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
     return us ~/ frameUs;
   }
 
+  ProductShellProgramAudioPlan _programAudioPlanFromWidget() =>
+      planProductShellProgramAudio(
+        includeEmbeddedAudioInProgramAudio:
+            widget.includeEmbeddedAudioInProgramAudio,
+        limiterChoice: widget.limiterChoice,
+        previewCanPlayProgramAudio: widget.previewCanPlayProgramAudio,
+      );
+
   NormalizedTimelineSnapshot _snapshotFromSession() {
     final clips = widget.session.clips;
+    final plan = _programAudioPlanFromWidget();
     return NormalizedTimelineSnapshot(
       mediaVersionsByClipId: {
         for (final c in clips)
@@ -95,7 +122,8 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
       captionEntries: const [],
       captionFonts: const [],
       clipGainsByClipId: const {},
-      includeEmbeddedAudioInProgramAudio: false,
+      includeEmbeddedAudioInProgramAudio:
+          plan.includeEmbeddedAudioInProgramAudio,
     );
   }
 
@@ -108,6 +136,7 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
       setState(() {
         _display = null;
         _image = null;
+        _programAudioPlan = _programAudioPlanFromWidget();
         _status =
             '节目合成器未接 native CPU 合成（真实媒体）。不以色块冒充节目帧。';
       });
@@ -115,13 +144,16 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
     }
 
     try {
+      final plan = _programAudioPlanFromWidget();
       final input = ProgramCompositorInput(
         snapshot: _snapshotFromSession(),
         deliveryFrameIndex: _deliveryFrameIndex(),
-        limiterChoice: const ProgramLimiterChoice(enabled: false),
+        limiterChoice: plan.limiterChoice,
       );
       // RealtimePlaybackOutlet role: display compositor program frames only.
       // One composePixels evaluation — do not re-enter native for display.
+      // Program audio: same plan as S1 encode. When previewCanPlayProgramAudio
+      // is false, this monitor does not play prepareAudio/mix48k yet (honest gap).
       final full = await compositor.composePixels(input);
       final scaled = scaleProgramFrameProportionally(
         full,
@@ -132,6 +164,9 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
       // dart:ui decode settles on a later frame.
       setState(() {
         _display = scaled;
+        _programAudioPlan = plan;
+        // Gap when !plan.previewCanPlayProgramAudio is on the plan itself;
+        // pixels still show — do not pretend program audio is audible here.
         _status = null;
       });
       final decoded = await _decode(scaled);

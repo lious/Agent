@@ -1,5 +1,6 @@
 import 'package:studio_contracts/studio_contracts.dart';
 
+import '../product_shell_program_audio.dart';
 import '../program_compositor_contract.dart';
 import '../s1_program_compositor.dart';
 
@@ -11,7 +12,10 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
   required String outputPath,
   required int fpsNum,
   required int fpsDen,
-  ProgramLimiterChoice limiterChoice = const ProgramLimiterChoice(enabled: false),
+  ProgramLimiterChoice limiterChoice =
+      const ProgramLimiterChoice(enabled: false),
+  ProductShellProgramAudioPlan? programAudioPlan,
+  String? programAudioPcmPath,
 }) async {
   throw const StudioException('S1_OFFLINE_ENCODE_REQUIRES_IO');
 }
