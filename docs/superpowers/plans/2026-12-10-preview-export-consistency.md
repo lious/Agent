@@ -175,15 +175,17 @@ Task 6 接口名称（对应设计稿第 6 节 / 正文 3.9；不发明界面按
 - Create: `packages/studio_document/lib/export_timeline_clone.dart`
 - Create: `packages/studio_document/test/export_timeline_clone_test.dart`
 - Modify: `packages/studio_document/lib/studio_document.dart`（export）
-- 起点对照：`packages/studio_editor_ui/lib/workbench_session.dart`（产品壳会话；本任务先做文档层数据独立性）
+- Modify（Step 6–7）: `packages/studio_editor_ui/lib/professional_workbench_controller.dart`（挂载导出克隆 / 呈现 hints）
+- Modify（Step 6–7）: `packages/studio_editor_ui/lib/professional_workbench_panels.dart`（已有「渲染队列」`showProfessionalQueue` 展示标明；不新造控件名）
+- 起点对照：`packages/studio_editor_ui/lib/workbench_session.dart`（产品壳会话；数据独立性在文档层；Step 6–7 接到已有渲染队列面）
 
 - [x] **Step 1:** 导出开始时复制一份独立的时间线数据，固定设计稿第 6 节列出的快照内容。
 - [x] **Step 2:** 对导出克隆的编辑只改克隆；克隆生成后对编辑工程的编辑不改克隆。
 - [x] **Step 3:** 一次导出任务开始使用克隆时固定该次所用内容；进行中再编辑不改变这一次成片。
 - [x] **Step 4:** 记录单独编辑清单（固定版相对导出开始时快照的差异），在导出结果或任务条上让用户看到。
 - [x] **Step 5:** 删除指定付费片段后留空、不前移；锚定字幕留在原时刻；不要直接走 `applyCaptionIntervalEdit` 一类会拒绝删除的路径。这类字幕保留这次删除之前、导出克隆上这条字幕当时的 `timelineRange`；删除发生在任务开始使用克隆之后时，这一次成片仍用任务开始时固定的那一版。
-- [ ] **Step 6:** 单独编辑导出克隆的界面标明这是导出克隆，不能占用或冒充编辑工程的监视器（不发明控件名；数据层已有 `ExportClonePresentationHints.marksAsExportClone`，产品壳界面接线仍待做）。
-- [ ] **Step 7:** 有进行中的导出任务时，单独编辑导出克隆的界面让用户知道正在进行的这一次成片用的是任务开始时固定的那一版，这次之后的单独编辑留给之后的导出（不发明控件名；数据层已有 `ExportClonePresentationHints.inProgressExportUsesTaskFixedContent`，产品壳界面接线仍待做）。
+- [x] **Step 6:** 单独编辑导出克隆的界面标明这是导出克隆，不能占用或冒充编辑工程的监视器（不发明控件名）。**接线目标（编码中补写）：** 产品壳尚无独立的「单独编辑导出克隆」专用界面；接到已有的「渲染队列」对话框 `showProfessionalQueue`（`packages/studio_editor_ui/lib/professional_workbench_panels.dart`），这是现有导出任务与结果面。标明文案来自 `ExportClonePresentationHints.marksAsExportClone`；不新造按钮或控件名，不挂到编辑工程监视器。
+- [x] **Step 7:** 有进行中的导出任务时，让用户知道正在进行的这一次成片用的是任务开始时固定的那一版，这次之后的单独编辑留给之后的导出（不发明控件名）。**接线目标同上：** 在同一「渲染队列」对话框展示 `ExportClonePresentationHints.inProgressExportUsesTaskFixedContent` 对应的标明；不新造控件名，不占用或冒充编辑工程的监视器。
 
 ### Task 7: S1 — 节目合成器接到两个出口（单视频轨、rate=1、无字幕）
 
@@ -240,3 +242,11 @@ Task 6 接口名称（对应设计稿第 6 节 / 正文 3.9；不发明界面按
 1. **设计覆盖：** 设计稿第 4 节架构 → Task 5、7；第 6 节导出克隆与任务内固定 → Task 6、13；第 7 节音频（含内嵌声音）与字幕 → Task 9、10；第 8 节错误处理 → 各编码任务的诚实失败；第 9 节测试 → Task 13。v6 正文 3.9 / 4.8 / 3.5 的点均有对应任务：v6 按四份 v5 审核改掉的旧说法是改字，不新增任务；锚定字幕 `timelineRange` 时间基准对应 Task 6 Step 5；进行中导出任务时的界面提示对应 Task 6 Step 7。
 2. **占位符与代码块：** 编码任务原先没有附具体代码块，因为接口名称要在实现时确定。四份 v6 审核同意后、编码开始前，已在上文「新建文件与接口名称」补上 Task 5 的路径与行为名；Task 6 及以后的新建路径仍按各任务开始前再补。仍不发明产品界面按钮名。
 3. **状态一致：** 四份 v6 审核都同意，按用户 t484u / t485u 进入编码。Task 5 起可编码；测试阶段仍在编码之后。v5 已送审（Task 4 Step 2）；v6 已送审（Task 4a Step 6）。
+
+---
+
+## 编码期修改记录
+
+| 日期 | 文档 | 节 | 改前 | 改后 | 对应要求 |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-10 | `docs/superpowers/plans/2026-12-10-preview-export-consistency.md` | Task 6 Step 6–7；Files | Step 6–7 只写「产品壳界面接线仍待做」，未写接到哪一个已有界面 | 写明接到已有「渲染队列」对话框 `showProfessionalQueue`（`professional_workbench_panels.dart`）；产品壳尚无独立单独编辑导出克隆界面；不新造控件名；Files 补 controller / panels | 用户 t485u 缺口 3；设计稿第 6 节第 10 条 |

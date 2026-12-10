@@ -1,3 +1,4 @@
+import 'package:studio_document/audio_bus.dart';
 import 'package:studio_document/export_timeline_clone.dart';
 import 'package:studio_document/program_compositor_contract.dart';
 import 'package:test/test.dart';
@@ -190,4 +191,69 @@ void main() {
     );
     expect(limiter.enabled, isTrue);
   });
+
+  test('toNormalizedTimelineSnapshot uses taskFixedContent after task fix, not later working edits',
+      () {
+    final clone = createExportTimelineClone(projectTimeline: _timeline());
+    fixExportCloneForTask(clone);
+
+    applyExportCloneEdit(
+      clone,
+      (timeline) {
+        timeline['mediaVersionsByClipId']['c1'] = 'rev-after-task-start';
+        timeline['clipGainsByClipId'] = {
+          'a1': {'staticDb': -9.0},
+        };
+        timeline['includeEmbeddedAudioInProgramAudio'] = true;
+      },
+      summary: 'edit working clone during in-progress export',
+    );
+
+    final snapshot = clone.toNormalizedTimelineSnapshot();
+    expect(snapshot.mediaVersionsByClipId['c1'], 'rev-a');
+    expect(snapshot.clipGainsByClipId['a1']!.staticDb, -3.0);
+    expect(snapshot.includeEmbeddedAudioInProgramAudio, isFalse);
+    expect(clone.workingTimeline['mediaVersionsByClipId']['c1'], 'rev-after-task-start');
+  });
+
+  test('toNormalizedTimelineSnapshot preserves officialClipGain automation envelope',
+      () {
+    final project = _timeline()
+      ..['clipGainsByClipId'] = {
+        'a1': {
+          'staticDb': 0.0,
+          'automation': {
+            'points': [
+              {
+                'time': {'n': '0', 'd': 1},
+                'db': -3.0,
+                'interpolation': 'hold',
+              },
+              {
+                'time': {'n': '1', 'd': 1},
+                'db': 0.0,
+                'interpolation': 'linear',
+              },
+            ],
+          },
+        },
+      };
+    final clone = createExportTimelineClone(projectTimeline: project);
+    final snapshot = clone.toNormalizedTimelineSnapshot();
+    final gain = snapshot.clipGainsByClipId['a1']!;
+    expect(gain.staticDb, 0.0);
+    expect(gain.automation, isNotNull);
+    expect(gain.automation!.points.length, 2);
+    expect(gain.automation!.points.first.db, -3.0);
+    expect(
+      gain.automation!.points.first.interpolation,
+      GainInterpolation.hold,
+    );
+    expect(gain.automation!.points.last.db, 0.0);
+    expect(
+      gain.automation!.points.last.interpolation,
+      GainInterpolation.linear,
+    );
+  });
+
 }

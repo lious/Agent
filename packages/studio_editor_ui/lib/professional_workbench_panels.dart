@@ -723,6 +723,19 @@ Future<void> showProfessionalQueue(
                     c.renderExecutor.capabilityNote,
                     key: const Key('pro-queue-capability'),
                   ),
+                  if (c.exportClonePresentationHints?.marksAsExportClone ==
+                      true)
+                    const Text(
+                      '当前标明：导出克隆（不是编辑工程的监视器）',
+                      key: Key('pro-queue-export-clone-mark'),
+                    ),
+                  if (c.exportClonePresentationHints
+                          ?.inProgressExportUsesTaskFixedContent ==
+                      true)
+                    const Text(
+                      '进行中的这一次成片用的是任务开始时固定的那一版；之后的单独编辑留给之后的导出',
+                      key: Key('pro-queue-export-task-fixed-mark'),
+                    ),
                   ...phase6FiltergraphQueueWidgets(c),
                   ...phase9AiPipelineCompileWidgets(c),
                   ...phase10DeliveryMatrixWidgets(c),

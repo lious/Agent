@@ -1,10 +1,62 @@
 import 'dart:convert';
 
+import 'audio_bus.dart';
 import 'clip_gain.dart';
 import 'program_compositor_contract.dart';
+import 'time.dart';
 
 Map<String, dynamic> _deepCopyMap(Map<String, dynamic> source) =>
     Map<String, dynamic>.from(jsonDecode(jsonEncode(source)) as Map);
+
+OfficialClipGain _parseOfficialClipGain(Map raw) {
+  final staticDb = (raw['staticDb'] as num?)?.toDouble() ?? 0;
+  final automationRaw = raw['automation'];
+  if (automationRaw is! Map) {
+    return OfficialClipGain(staticDb: staticDb);
+  }
+  final pointsRaw = automationRaw['points'];
+  if (pointsRaw is! List || pointsRaw.isEmpty) {
+    return OfficialClipGain(staticDb: staticDb);
+  }
+  return OfficialClipGain(
+    staticDb: staticDb,
+    automation: GainEnvelope([
+      for (final p in pointsRaw)
+        GainPoint(
+          Q.fromJson(Map<String, dynamic>.from((p as Map)['time'] as Map)),
+          (p['db'] as num).toDouble(),
+          interpolation: p['interpolation'] == 'hold'
+              ? GainInterpolation.hold
+              : GainInterpolation.linear,
+        ),
+    ]),
+  );
+}
+
+NormalizedTimelineSnapshot _snapshotFromTimeline(Map<String, dynamic> timeline) {
+  final gainsRaw = (timeline['clipGainsByClipId'] as Map?) ?? const {};
+  final gains = <String, OfficialClipGain>{
+    for (final e in gainsRaw.entries)
+      e.key as String: _parseOfficialClipGain(e.value as Map),
+  };
+  return NormalizedTimelineSnapshot(
+    mediaVersionsByClipId: Map<String, String>.from(
+      (timeline['mediaVersionsByClipId'] as Map).map(
+        (k, v) => MapEntry(k as String, v as String),
+      ),
+    ),
+    captionEntries: [
+      for (final c in (timeline['captions'] as List))
+        Map<String, dynamic>.from(c as Map),
+    ],
+    captionFonts: [
+      for (final f in (timeline['captionFonts'] as List)) f as String,
+    ],
+    clipGainsByClipId: gains,
+    includeEmbeddedAudioInProgramAudio:
+        timeline['includeEmbeddedAudioInProgramAudio'] == true,
+  );
+}
 
 /// Independent export-clone timeline data. Not a view onto the editing project.
 final class ExportTimelineClone {
@@ -34,32 +86,13 @@ final class ExportTimelineClone {
         inProgressExportUsesTaskFixedContent: _taskFixed != null,
       );
 
+  /// Snapshot for this export's compositor input.
+  ///
+  /// When a task has fixed content, the snapshot comes from [taskFixedContent],
+  /// not from later edits to [workingTimeline].
   NormalizedTimelineSnapshot toNormalizedTimelineSnapshot() {
-    final gainsRaw =
-        (workingTimeline['clipGainsByClipId'] as Map?) ?? const {};
-    final gains = <String, OfficialClipGain>{
-      for (final e in gainsRaw.entries)
-        e.key as String: OfficialClipGain(
-          staticDb: ((e.value as Map)['staticDb'] as num?)?.toDouble() ?? 0,
-        ),
-    };
-    return NormalizedTimelineSnapshot(
-      mediaVersionsByClipId: Map<String, String>.from(
-        (workingTimeline['mediaVersionsByClipId'] as Map).map(
-          (k, v) => MapEntry(k as String, v as String),
-        ),
-      ),
-      captionEntries: [
-        for (final c in (workingTimeline['captions'] as List))
-          Map<String, dynamic>.from(c as Map),
-      ],
-      captionFonts: [
-        for (final f in (workingTimeline['captionFonts'] as List)) f as String,
-      ],
-      clipGainsByClipId: gains,
-      includeEmbeddedAudioInProgramAudio:
-          workingTimeline['includeEmbeddedAudioInProgramAudio'] == true,
-    );
+    final source = _taskFixed?.timeline ?? workingTimeline;
+    return _snapshotFromTimeline(Map<String, dynamic>.from(source));
   }
 }
 

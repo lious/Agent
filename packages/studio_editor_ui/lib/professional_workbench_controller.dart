@@ -60,6 +60,24 @@ final class ProfessionalWorkbenchController {
       const exchange.UnavailableRenderExecutor();
   exchange.RenderPayloadExists? renderPayloadExists;
   String? renderOutputDirectory;
+
+  /// Export-clone data for presentation on the existing render-queue surface.
+  /// Not a new control; marks come from [doc.ExportClonePresentationHints].
+  doc.ExportTimelineClone? exportTimelineClone;
+
+  doc.ExportClonePresentationHints? get exportClonePresentationHints =>
+      exportTimelineClone?.presentationHints;
+
+  void bindExportTimelineClone(doc.ExportTimelineClone? clone) {
+    exportTimelineClone = clone;
+    if (clone == null) {
+      status('已清除导出克隆标明');
+    } else if (clone.presentationHints.inProgressExportUsesTaskFixedContent) {
+      status('导出克隆：进行中的成片用任务开始时固定的那一版');
+    } else {
+      status('导出克隆：已挂到渲染队列标明');
+    }
+  }
   LocalAsrTranscriber asrTranscriber = const UnavailableLocalAsrTranscriber();
   String? asrNote;
   AsrTranscriptionResult? asrResult;
