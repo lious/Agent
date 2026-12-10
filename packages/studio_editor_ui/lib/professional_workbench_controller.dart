@@ -1443,7 +1443,11 @@ final class ProfessionalWorkbenchController {
     return inputs;
   }
 
-  String enqueue(exchange.ExportPreset preset) {
+  String enqueue(
+    exchange.ExportPreset preset, {
+    exchange.ExportOutputSelection outputSelection =
+        const exchange.ExportOutputSelection.raw(),
+  }) {
     // Product export start: bind export timeline clone for queue marks.
     bindExportCloneForExportStart();
     final fingerprint = fingerprintFor(preset);
@@ -1457,6 +1461,9 @@ final class ProfessionalWorkbenchController {
         'finisherBakeVideo': finisherBakeVideoFilterGraph,
         'finisherBakeAudio': finisherBakeAudioFilterGraph,
       },
+      // Design 3.10: pin selection at enqueue so later dialog edits do not
+      // rewrite an already queued job; S1 encode reads started.outputSelection.
+      outputSelection: outputSelection,
     );
     jobCache[id] = cache.query(
       fingerprint: fingerprint,
