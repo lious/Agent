@@ -44,6 +44,10 @@ final class ProfessionalPixels {
 /// [exportTimelineClone], so execution must read this job's pin.
 const exportCloneTaskFixedTimelinePinKey = 'exportCloneTaskFixedTimeline';
 
+/// Pinned on each product render job: media-bin URIs at enqueue.
+/// Later relinks in the live bin must not change this job's program audio.
+const exportMediaBinUriPinKey = 'exportMediaBinUriByAssetId';
+
 class ProfessionalWorkbenchController {
   ProfessionalWorkbenchController(this.session);
   final DesktopWorkbenchSession session;
@@ -261,6 +265,23 @@ class ProfessionalWorkbenchController {
     final decoded = jsonDecode(raw);
     if (decoded is! Map) return null;
     return Map<String, dynamic>.from(jsonDecode(jsonEncode(decoded)) as Map);
+  }
+
+  /// Media-bin URIs pinned on [job] at enqueue, if recorded.
+  Map<String, String>? _mediaBinUrisPinnedOnJob(exchange.RenderJob job) {
+    final raw = job.pinnedParameters[exportMediaBinUriPinKey];
+    if (raw == null || raw.isEmpty) return null;
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map) return null;
+    return {
+      for (final e in decoded.entries)
+        if (e.key is String && e.value is String) e.key as String: e.value as String,
+    };
+  }
+
+  Map<String, String> _mediaBinUrisForExportJob(exchange.RenderJob job) {
+    return _mediaBinUrisPinnedOnJob(job) ??
+        {...session.originalMediaBinUriByAssetId};
   }
 
   Map<String, dynamic>? _projectDocumentFromTimeline(
@@ -1586,6 +1607,9 @@ class ProfessionalWorkbenchController {
         'finisherBakeAudio': finisherBakeAudioFilterGraph,
         if (pinnedClone != null)
           exportCloneTaskFixedTimelinePinKey: jsonEncode(pinnedClone),
+        exportMediaBinUriPinKey: jsonEncode(
+          session.originalMediaBinUriByAssetId,
+        ),
       },
       // Design 3.10: pin selection at enqueue so later dialog edits do not
       // rewrite an already queued job; S1 encode reads started.outputSelection.
@@ -1757,7 +1781,7 @@ class ProfessionalWorkbenchController {
           final project = Map<String, dynamic>.from(projectRaw);
           doc.patchProductShellAssetExternalLocators(
             project,
-            uriByAssetId: {...session.originalMediaBinUriByAssetId},
+            uriByAssetId: _mediaBinUrisForExportJob(started),
           );
           try {
             final evaluation = await evaluator.prepareProgramAudio(
@@ -1871,7 +1895,7 @@ class ProfessionalWorkbenchController {
         final project = Map<String, dynamic>.from(projectRaw);
         doc.patchProductShellAssetExternalLocators(
           project,
-          uriByAssetId: {...session.originalMediaBinUriByAssetId},
+          uriByAssetId: _mediaBinUrisForExportJob(started),
         );
         final doc.ProductShellProgramAudioEvaluation evaluation;
         try {

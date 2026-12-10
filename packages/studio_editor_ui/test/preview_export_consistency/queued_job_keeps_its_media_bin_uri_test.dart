@@ -1,0 +1,148 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:studio_document/program_compositor_contract.dart';
+import 'package:studio_document/program_frame_pixels.dart';
+import 'package:studio_document/product_shell_program_audio.dart';
+import 'package:studio_document/s1_program_compositor.dart';
+import 'package:studio_editor_ui/workbench_session.dart';
+import 'package:studio_interchange/studio_interchange.dart';
+import 'package:studio_media_cache/studio_media_cache.dart';
+
+const _originalUri = 'file:///media/original/clip.mp4';
+const _laterUri = 'file:///media/relinked/clip.mp4';
+const _sourceHash =
+    'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+
+final class _RecordingEvaluator implements ProductShellProgramAudioEvaluator {
+  final List<Map<String, dynamic>> prepared = <Map<String, dynamic>>[];
+
+  @override
+  bool get pulsePlaybackAvailable => true;
+
+  @override
+  Future<ProductShellProgramAudioEvaluation> prepareProgramAudio({
+    required Map<String, dynamic> projectDocument,
+    required bool includeEmbeddedAudioInProgramAudio,
+    required ProgramLimiterChoice limiterChoice,
+    required String directory,
+  }) async {
+    prepared.add(projectDocument);
+    return ProductShellProgramAudioEvaluation(
+      path: '$directory/mix.f32',
+      sampleCount: 48000,
+      appliedLimiter: limiterChoice.enabled,
+      peak: 0.25,
+    );
+  }
+
+  @override
+  void playProgramAudio({
+    required ProductShellProgramAudioEvaluation evaluation,
+    String? sink,
+    int startSample = 0,
+  }) {}
+
+  @override
+  void seekProgramAudio({required int sample}) {}
+
+  @override
+  void pauseProgramAudio() {}
+
+  @override
+  void stopProgramAudio() {}
+}
+
+final class _LocalEncodeOk implements RenderJobExecutor {
+  @override
+  String get capabilityNote => 'test local encode ok';
+
+  @override
+  bool get supportsLocalEncode => true;
+
+  @override
+  Future<RenderExecutionResult> execute(RenderExecutionRequest request) async {
+    throw StateError('S1 path must not fall through to trim/concat executor');
+  }
+
+  @override
+  Future<void> cancel(String jobId) async {}
+}
+
+MediaBinEntry _entry(String uri) => MediaBinEntry(
+  source: MediaCacheSource(
+    assetId: 'clip-1',
+    sourceHash: _sourceHash,
+    uri: uri,
+    durationUs: 1000000,
+  ),
+  name: 'clip',
+  type: MediaBinType.video,
+);
+
+String? _patchedLocator(Map<String, dynamic> project) {
+  final assets = project['assets'] as List;
+  for (final a in assets) {
+    if (a is Map && (a['id'] == 'asset-clip-1' || a['id'] == 'clip-1')) {
+      return a['externalLocator'] as String?;
+    }
+  }
+  return null;
+}
+
+void main() {
+  test(
+    'queued S1 export program audio keeps the media-bin URI fixed at enqueue',
+    () async {
+      final root = Directory.systemTemp.createTempSync('s1-job-media-uri-');
+      addTearDown(() {
+        try {
+          root.deleteSync(recursive: true);
+        } catch (_) {}
+      });
+
+      final session = DesktopWorkbenchSession();
+      addTearDown(session.dispose);
+      session.putMedia(_entry(_originalUri));
+      session.insertClip(
+        label: 'clip',
+        assetId: 'clip-1',
+        trackId: 'V1',
+        durationUs: 1000000,
+      );
+
+      final fake = _RecordingEvaluator();
+      session.professional.renderOutputDirectory = root.path;
+      session.professional.renderExecutor = _LocalEncodeOk();
+      session.professional.programAudioEvaluator = fake;
+      session.professional.programAudioScratchDirectory = root.path;
+      session.professional.programCompositor = S1ProgramCompositor(
+        canvasWidth: 16,
+        canvasHeight: 8,
+        nativeFrameSource: (input) => ProgramFramePixels(
+          frame: ProgramFrame(
+            deliveryFrameIndex: input.deliveryFrameIndex,
+            effectEvaluationId: 'uri-${input.deliveryFrameIndex}',
+          ),
+          width: 16,
+          height: 8,
+          rgba: Uint8List(16 * 8 * 4),
+        ),
+      );
+
+      final id = session.professional.enqueue(ExportPreset.h264);
+      session.putMedia(_entry(_laterUri));
+      expect(session.originalMediaBinUriByAssetId['clip-1'], _laterUri);
+
+      await session.professional.runQueuedJob(id);
+
+      expect(fake.prepared, isNotEmpty);
+      expect(
+        _patchedLocator(fake.prepared.last),
+        '/media/original/clip.mp4',
+        reason: 'later media-bin relink must not change this queued export',
+      );
+    },
+  );
+}

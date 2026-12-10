@@ -1099,6 +1099,8 @@ v2 之后的下一步改为下面的「后续阶段 S1」，不再沿用两条�
 
 | 238 | `professional_workbench_controller.dart`；`queued_job_keeps_its_sequence_frame_rate_test.dart` | S1 导出的序列帧率取执行时控制器 `sequenceFrameRate`，不取该任务入队时固定的导出克隆 | 行 237 把任务固定克隆钉在 `pinnedParameters['exportCloneTaskFixedTimeline']`，但 S1 的 `fpsNum`/`fpsDen` 和用它算的 frameCount 仍读控制器当前 `sequenceFrameRate`。入队之后若改了序列帧率，较早任务会按后来的帧率编码。设计 3.9：一次导出任务开始使用导出克隆时，固定这一次任务所用的克隆内容 | **修改前**：排队任务的序列交付网格可以随后来的控制器帧率改变。**修改后**：克隆载荷在绑定导出克隆时写入当时的 `sequenceFrameRate`（`n`/`d`）。S1 执行优先读该任务钉住的克隆上的序列帧率；没有时再读克隆内工程文档的序列 `frameRate`；都没有才回退控制器当前值。输出档里的导出帧率仍由该任务钉住的 `outputSelection` 决定，不把序列帧率当成输出档。不改代理 128、不发明音频码率 kbps、不改 UI 10s 尺垫。专测：入队时 24fps，执行前改成 30fps，ffprobe `r_frame_rate` 仍为 24。未推送；不得宣称一致 | 用户 t558u |
 
+| 239 | `professional_workbench_controller.dart`；`queued_job_keeps_its_media_bin_uri_test.dart` | 产品 S1 / 纯音频导出在执行时用当时的媒体库原始 URI 覆盖工程 `externalLocator` | 设计 3.9 第 2 条：导出期间替换源文件或素材版本，不得改变这一次导出解出的画面和声音。入队后若媒体库把同一素材换成另一个路径，执行时 `patchProductShellAssetExternalLocators` 仍读 `session.originalMediaBinUriByAssetId` 的当前值 | **修改前**：排队任务的节目声音可以读到入队之后才改的媒体库路径。**修改后**：入队时把当时的媒体库原始 URI 映射写入该任务的 `pinnedParameters['exportMediaBinUriByAssetId']`。S1 节目声音和纯音频节目声音执行时优先用该任务钉住的映射。监视器仍用当前媒体库，不改。若素材已有 `originalBlobHash` 且求值器能解析 blob，求值器先读 blob，这条路径不经过该映射。画面采样的 `admitWorkbenchMediaForPictureSampling` 只在素材未就绪时用当前 resolver，未在本切片改。同一路径上的文件内容被原地替换，钉住路径不能固定字节。不改代理 128、不发明导出克隆按钮名、不放宽字幕/fontRefs。专测：入队时原始 URI，执行前换成另一路径，导出 prepare 收到的 `externalLocator` 仍是入队时的原始文件。未推送；不得宣称一致 | 用户 t558u |
+
 ## 9. 自审与送审状态
 
 ### 9.1 是否把设计写成产品已经一致？
