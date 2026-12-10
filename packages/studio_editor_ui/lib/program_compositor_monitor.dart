@@ -13,6 +13,7 @@ import 'package:studio_document/program_frame_pixels.dart';
 import 'package:studio_document/product_shell_program_audio.dart';
 import 'package:studio_document/s1_program_compositor.dart';
 
+import 'professional_nle_adapter.dart';
 import 'workbench_session.dart';
 
 /// Center host keyed `program-compositor-frame`.
@@ -20,6 +21,10 @@ import 'workbench_session.dart';
 /// Displays post-compose proportionally scaled pixels when [compositor] has a
 /// native frame source. Without one, shows an honest unavailable note — never
 /// a solid-color fake claimed as a program frame.
+///
+/// Program audio: when [DesktopWorkbenchSession.professional] has a
+/// [ProductShellProgramAudioEvaluator] with Pulse available, this monitor runs
+/// the same prepareAudio / mix48k evaluation S1 export muxes, then plays it.
 class ProgramCompositorMonitor extends StatefulWidget {
   const ProgramCompositorMonitor({
     super.key,
@@ -29,9 +34,6 @@ class ProgramCompositorMonitor extends StatefulWidget {
     this.height = 220,
     this.includeEmbeddedAudioInProgramAudio = false,
     this.limiterChoice = const ProgramLimiterChoice(enabled: false),
-    /// Product shell still has no prepareAudio + playback sink on this monitor.
-    /// Keep false until both outlets share a bound evaluation that can play.
-    this.previewCanPlayProgramAudio = false,
   });
 
   final DesktopWorkbenchSession session;
@@ -42,9 +44,6 @@ class ProgramCompositorMonitor extends StatefulWidget {
   /// Same flag export uses — not a second product-shell-only path.
   final bool includeEmbeddedAudioInProgramAudio;
   final ProgramLimiterChoice limiterChoice;
-
-  /// Honest: false until prepareAudio/mix48k + sink are bound for this monitor.
-  final bool previewCanPlayProgramAudio;
 
   @override
   State<ProgramCompositorMonitor> createState() =>
@@ -57,6 +56,8 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
   ui.Image? _image;
   int _requestId = 0;
   ProductShellProgramAudioPlan? _programAudioPlan;
+  ProductShellProgramAudioEvaluation? _lastAudioEvaluation;
+  bool _playedProgramAudio = false;
 
   /// Last post-compose display buffer (for wiring tests).
   ProgramFramePixels? get debugLastDisplayPixels => _display;
@@ -64,6 +65,12 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
   /// Shared program-audio plan with S1 encode (for wiring tests).
   ProductShellProgramAudioPlan? get debugLastProgramAudioPlan =>
       _programAudioPlan;
+
+  /// Last prepareAudio evaluation played (for wiring tests).
+  ProductShellProgramAudioEvaluation? get debugLastProgramAudioEvaluation =>
+      _lastAudioEvaluation;
+
+  bool get debugPlayedProgramAudio => _playedProgramAudio;
 
   @override
   void initState() {
@@ -89,6 +96,7 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
   @override
   void dispose() {
     widget.session.removeListener(_onSession);
+    widget.session.professional.programAudioEvaluator?.stopProgramAudio();
     _image?.dispose();
     super.dispose();
   }
@@ -103,17 +111,26 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
     return us ~/ frameUs;
   }
 
-  ProductShellProgramAudioPlan _programAudioPlanFromWidget() =>
-      planProductShellProgramAudio(
-        includeEmbeddedAudioInProgramAudio:
-            widget.includeEmbeddedAudioInProgramAudio,
-        limiterChoice: widget.limiterChoice,
-        previewCanPlayProgramAudio: widget.previewCanPlayProgramAudio,
-      );
+  ProductShellProgramAudioPlan _planForSession() {
+    final professional = widget.session.professional;
+    final embedded = professional.includeEmbeddedAudioInProgramAudio ||
+        widget.includeEmbeddedAudioInProgramAudio;
+    final limiter = professional.limiterChoice.enabled
+        ? professional.limiterChoice
+        : widget.limiterChoice;
+    return planProductShellProgramAudio(
+      includeEmbeddedAudioInProgramAudio: embedded,
+      limiterChoice: limiter,
+      previewCanPlayProgramAudio: previewCanPlayProgramAudioFromEvaluator(
+        professional.programAudioEvaluator,
+      ),
+    );
+  }
 
-  NormalizedTimelineSnapshot _snapshotFromSession() {
+  NormalizedTimelineSnapshot _snapshotFromSession(
+    ProductShellProgramAudioPlan plan,
+  ) {
     final clips = widget.session.clips;
-    final plan = _programAudioPlanFromWidget();
     return NormalizedTimelineSnapshot(
       mediaVersionsByClipId: {
         for (final c in clips)
@@ -127,6 +144,37 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
     );
   }
 
+  Future<void> _playProgramAudioIfPossible(
+    ProductShellProgramAudioPlan plan,
+  ) async {
+    _playedProgramAudio = false;
+    _lastAudioEvaluation = null;
+    if (!plan.previewCanPlayProgramAudio) return;
+    final evaluator = widget.session.professional.programAudioEvaluator;
+    final dir = widget.session.professional.programAudioScratchDirectory;
+    if (evaluator == null || dir == null || dir.isEmpty) return;
+    final project = Map<String, dynamic>.from(
+      widget.session.professional.nleDocument.toJson(),
+    );
+    patchProductShellAssetExternalLocators(
+      project,
+      uriByAssetId: {
+        for (final e in widget.session.mediaSources.entries) e.key: e.value.uri,
+      },
+    );
+    final evaluation = await evaluator.prepareProgramAudio(
+      projectDocument: project,
+      includeEmbeddedAudioInProgramAudio:
+          plan.includeEmbeddedAudioInProgramAudio,
+      limiterChoice: plan.limiterChoice,
+      directory: dir,
+    );
+    evaluator.playProgramAudio(evaluation: evaluation);
+    _lastAudioEvaluation = evaluation;
+    _playedProgramAudio = true;
+    widget.session.professional.lastProgramAudioEvaluation = evaluation;
+  }
+
   Future<void> _refresh() async {
     final id = ++_requestId;
     final compositor = widget.compositor;
@@ -136,7 +184,9 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
       setState(() {
         _display = null;
         _image = null;
-        _programAudioPlan = _programAudioPlanFromWidget();
+        _programAudioPlan = _planForSession();
+        _playedProgramAudio = false;
+        _lastAudioEvaluation = null;
         _status =
             '节目合成器未接 native CPU 合成（真实媒体）。不以色块冒充节目帧。';
       });
@@ -144,30 +194,34 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
     }
 
     try {
-      final plan = _programAudioPlanFromWidget();
+      final plan = _planForSession();
       final input = ProgramCompositorInput(
-        snapshot: _snapshotFromSession(),
+        snapshot: _snapshotFromSession(plan),
         deliveryFrameIndex: _deliveryFrameIndex(),
         limiterChoice: plan.limiterChoice,
       );
-      // RealtimePlaybackOutlet role: display compositor program frames only.
-      // One composePixels evaluation — do not re-enter native for display.
-      // Program audio: same plan as S1 encode. When previewCanPlayProgramAudio
-      // is false, this monitor does not play prepareAudio/mix48k yet (honest gap).
+      // RealtimePlaybackOutlet: one composePixels for frames; same plan drives
+      // prepareAudio/mix48k play when evaluator + Pulse are bound.
       final full = await compositor.composePixels(input);
       final scaled = scaleProgramFrameProportionally(
         full,
         maxLongEdge: widget.maxLongEdge,
       );
+      Object? audioError;
+      try {
+        await _playProgramAudioIfPossible(plan);
+      } catch (e) {
+        audioError = e;
+        _playedProgramAudio = false;
+        _lastAudioEvaluation = null;
+      }
       if (!mounted || id != _requestId) return;
-      // Publish scaled pixels synchronously so wiring tests see them even if
-      // dart:ui decode settles on a later frame.
       setState(() {
         _display = scaled;
         _programAudioPlan = plan;
-        // Gap when !plan.previewCanPlayProgramAudio is on the plan itself;
-        // pixels still show — do not pretend program audio is audible here.
-        _status = null;
+        _status = audioError == null
+            ? null
+            : '节目帧已合成；节目声音求值失败：$audioError';
       });
       final decoded = await _decode(scaled);
       if (!mounted || id != _requestId) {
@@ -184,6 +238,7 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
       setState(() {
         _display = null;
         _image = null;
+        _programAudioPlan = _planForSession();
         _status = '节目合成拒绝：${e.code}（诚实失败，不是节目帧）';
       });
     } catch (e) {
@@ -192,6 +247,7 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
       setState(() {
         _display = null;
         _image = null;
+        _programAudioPlan = _planForSession();
         _status = '节目合成失败：$e';
       });
     }

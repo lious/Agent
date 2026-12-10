@@ -12,10 +12,9 @@ import '../s1_program_compositor.dart';
 /// then those full buffers are encoded. Effects are not re-evaluated here.
 ///
 /// Program audio: both monitor and this encode must use the same
-/// [ProductShellProgramAudioPlan] / prepareAudio evaluation. When the product
-/// monitor cannot play program audio, this path stays silent (`-an`) and must
-/// not accept an export-only PCM mux. Do not claim product preview↔export
-/// consistency from this helper alone.
+/// [ProductShellProgramAudioPlan] / prepareAudio evaluation. Mux
+/// [programAudioPcmPath] only when [plan.previewCanPlayProgramAudio] is true
+/// (monitor can play that same PCM). Otherwise stay `-an`.
 ///
 /// Honest note: pixel size is whatever the native frame source returns. With
 /// current `sm_preview`, RGBA long edge is capped at 128 unless the canvas is
@@ -31,6 +30,7 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
       const ProgramLimiterChoice(enabled: false),
   ProductShellProgramAudioPlan? programAudioPlan,
   String? programAudioPcmPath,
+  int? programAudioSampleCount,
 }) async {
   if (compositor.nativeFrameSource == null) {
     throw const StudioException('S1_NATIVE_COMPOSE_UNAVAILABLE');
@@ -47,7 +47,6 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
         includeEmbeddedAudioInProgramAudio:
             snapshot.includeEmbeddedAudioInProgramAudio,
         limiterChoice: limiterChoice,
-        // Product shell default: monitor has no prepareAudio + sink yet.
         previewCanPlayProgramAudio: false,
       );
   final wantsMux = programAudioPcmPath != null && programAudioPcmPath.isNotEmpty;
@@ -61,7 +60,6 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
     throw const StudioException('PRODUCT_SHELL_PROGRAM_AUDIO_PLAN_MISMATCH');
   }
 
-  // OfflineRenderOutlet role: forward compositor output only.
   final outlet = OfflineRenderOutlet(compositor);
   ProgramFramePixels? first;
   final frames = <ProgramFramePixels>[];
@@ -101,9 +99,8 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
   }
 
   final out = File(outputPath);
-  // Preview cannot play program audio on the product shell yet → stay silent.
-  // Never mux export-only PCM here (admission above already refused wantsMux).
-  final encoded = await Process.run('ffmpeg', [
+  final mux = wantsMux && plan.exportMayIncludeProgramAudio;
+  final args = <String>[
     '-v',
     'error',
     '-f',
@@ -116,22 +113,59 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
     '$fpsNum/$fpsDen',
     '-i',
     raw.path,
-    '-c:v',
-    'libx264',
-    '-pix_fmt',
-    'yuv420p',
-    '-color_primaries',
-    'bt709',
-    '-color_trc',
-    'bt709',
-    '-colorspace',
-    'bt709',
-    '-color_range',
-    'tv',
-    '-an',
-    '-y',
-    out.path,
-  ]);
+  ];
+  if (mux) {
+    final samples = programAudioSampleCount;
+    if (samples == null || samples < 1) {
+      throw const StudioException('PROGRAM_AUDIO_SAMPLE_COUNT_REQUIRED');
+    }
+    args.addAll([
+      '-f',
+      'f32le',
+      '-ar',
+      '48000',
+      '-ac',
+      '2',
+      '-i',
+      programAudioPcmPath!,
+      '-c:v',
+      'libx264',
+      '-pix_fmt',
+      'yuv420p',
+      '-color_primaries',
+      'bt709',
+      '-color_trc',
+      'bt709',
+      '-colorspace',
+      'bt709',
+      '-color_range',
+      'tv',
+      '-c:a',
+      'aac',
+      '-shortest',
+      '-y',
+      out.path,
+    ]);
+  } else {
+    args.addAll([
+      '-c:v',
+      'libx264',
+      '-pix_fmt',
+      'yuv420p',
+      '-color_primaries',
+      'bt709',
+      '-color_trc',
+      'bt709',
+      '-colorspace',
+      'bt709',
+      '-color_range',
+      'tv',
+      '-an',
+      '-y',
+      out.path,
+    ]);
+  }
+  final encoded = await Process.run('ffmpeg', args);
   try {
     raw.deleteSync();
   } catch (_) {}
@@ -144,15 +178,17 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
     'height': height,
     'frameCount': frameCount,
     'fps': {'n': fpsNum, 'd': fpsDen},
-    'encoderNote':
-        'OfflineRenderOutlet composePixels sequence → ffmpeg libx264 (S1)',
-    'programAudioMuxed': false,
+    'encoderNote': mux
+        ? 'OfflineRenderOutlet composePixels + shared prepareAudio PCM → ffmpeg'
+        : 'OfflineRenderOutlet composePixels sequence → ffmpeg libx264 (S1)',
+    'programAudioMuxed': mux,
     'includeEmbeddedAudioInProgramAudio':
         plan.includeEmbeddedAudioInProgramAudio,
     'limiterChoice': productShellPrepareAudioLimiterChoice(plan.limiterChoice),
     'previewCanPlayProgramAudio': plan.previewCanPlayProgramAudio,
-    'programAudioGap':
-        'Product shell monitor has no prepareAudio/mix48k playback sink; '
-            'S1 encode stays -an so export does not add sound preview cannot play.',
+    if (!mux)
+      'programAudioGap':
+          'Product shell monitor has no prepareAudio/mix48k playback sink; '
+              'S1 encode stays -an so export does not add sound preview cannot play.',
   };
 }

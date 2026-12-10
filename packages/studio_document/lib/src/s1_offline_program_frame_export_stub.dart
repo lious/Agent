@@ -16,6 +16,7 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
       const ProgramLimiterChoice(enabled: false),
   ProductShellProgramAudioPlan? programAudioPlan,
   String? programAudioPcmPath,
+  int? programAudioSampleCount,
 }) async {
   throw const StudioException('S1_OFFLINE_ENCODE_REQUIRES_IO');
 }

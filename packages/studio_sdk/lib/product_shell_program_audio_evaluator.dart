@@ -1,0 +1,225 @@
+/// Native prepareAudio / mix48k + Pulse playback for the product shell.
+///
+/// Same evaluation Foundation playTimeline / exportVideo use. Not an
+/// export-only path. Does not claim product preview↔export already consistent.
+library;
+
+import 'dart:io';
+
+import 'package:studio_contracts/studio_contracts.dart';
+import 'package:studio_document/studio_document.dart';
+import 'package:studio_media/studio_media.dart';
+
+/// Resolves an asset id to a local media file path (MediaCacheSource.uri).
+typedef ProductShellAssetUriResolver = String? Function(String assetId);
+
+/// Resolves originalBlobHash to a local file (CAS), when the project has blobs.
+typedef ProductShellBlobPathResolver = Future<File> Function(String blobHash);
+
+/// Product-shell evaluator bound to [NativeMedia.prepareAudioAsync] + playback.
+final class NativeProductShellProgramAudioEvaluator
+    implements ProductShellProgramAudioEvaluator {
+  NativeProductShellProgramAudioEvaluator({
+    required this.media,
+    this.resolveAssetUri,
+    this.resolveBlobFile,
+  });
+
+  final NativeMedia media;
+  final ProductShellAssetUriResolver? resolveAssetUri;
+  final ProductShellBlobPathResolver? resolveBlobFile;
+
+  @override
+  bool get pulsePlaybackAvailable =>
+      media.capabilities['pulseServicePlaybackV1'] == true;
+
+  @override
+  Future<ProductShellProgramAudioEvaluation> prepareProgramAudio({
+    required Map<String, dynamic> projectDocument,
+    required bool includeEmbeddedAudioInProgramAudio,
+    required ProgramLimiterChoice limiterChoice,
+    required String directory,
+  }) async {
+    if (media.capabilities['pcm48kStereoV1'] != true) {
+      throw const StudioException('AUDIO_ADAPTER_UNAVAILABLE');
+    }
+    final d = projectDocument;
+    final sequences = d['sequences'] as List?;
+    if (sequences == null || sequences.isEmpty) {
+      throw const StudioException('EMPTY_SEQUENCE');
+    }
+    final sequence = Map<String, dynamic>.from(sequences.first as Map);
+    final contributions = collectProgramAudioContributions(
+      sequence: sequence,
+      includeEmbeddedAudioInProgramAudio: includeEmbeddedAudioInProgramAudio,
+    );
+    if (contributions.isEmpty) {
+      throw StudioException(
+        includeEmbeddedAudioInProgramAudio
+            ? 'EMBEDDED_AUDIO_REQUIRED'
+            : 'PERSISTENT_AUDIO_REQUIRED',
+      );
+    }
+
+    final assets = {
+      for (final a in (d['assets'] as List? ?? const []))
+        if (a is Map) a['id'] as String: Map<String, dynamic>.from(a),
+    };
+    final segments = <Map<String, dynamic>>[];
+    for (final contribution in contributions) {
+      final track = contribution.track;
+      final clip = contribution.clip;
+      if (Q.fromJson(Map<String, dynamic>.from(clip['timeMap']['rate'] as Map)) != Q.of(1)) {
+        throw const StudioException('RETIME_RENDER_NOT_IMPLEMENTED');
+      }
+      final source = clip['source'];
+      if (source is! Map) {
+        throw const StudioException('SOURCE_REQUIRED');
+      }
+      final assetId = source['id'] as String;
+      final asset = assets[assetId];
+      if (asset == null) {
+        throw const StudioException('ASSET_MISSING');
+      }
+      final file = await _resolveFile(asset);
+      final fact = await media.probeAsync(file);
+      final start = sampleIndex(
+            Q.fromJson(Map<String, dynamic>.from(clip['timelineRange']['start'] as Map)),
+            48000,
+            Rounding.tiesToEven,
+          ).toInt(),
+          end = sampleIndex(
+            Q.fromJson(Map<String, dynamic>.from(clip['timelineRange']['start'] as Map)) +
+                Q.fromJson(Map<String, dynamic>.from(clip['timelineRange']['duration'] as Map)),
+            48000,
+            Rounding.tiesToEven,
+          ).toInt();
+      if (contribution.embeddedFromVideo) {
+        final audios = (fact['streams'] as List)
+            .where((st) => st['type'] == 'audio')
+            .toList();
+        if (audios.length > 1) {
+          throw const StudioException('AUDIO_STREAM_SELECTION_REQUIRED');
+        }
+        if (audios.isEmpty) {
+          throw const StudioException('EMBEDDED_AUDIO_REQUIRED');
+        }
+        final raw = audios.single as Map;
+        final origin =
+            Q(BigInt.parse(raw['startPTS'] as String), BigInt.one) *
+            Q.of(raw['timeBase']['n'] as int, raw['timeBase']['d'] as int);
+        segments.add({
+          'path': file.absolute.path,
+          'streamIndex': raw['index'],
+          'destStart': start,
+          'sampleCount': end - start,
+          'startSample': sampleIndex(
+            origin + Q.fromJson(Map<String, dynamic>.from(clip['sourceRange']['start'] as Map)),
+            48000,
+            Rounding.tiesToEven,
+          ).toInt(),
+          'busId': (track['busId'] as String?) ?? sequence['masterBusId'],
+          ...officialClipGainForAudioSegment(d, Map<String, dynamic>.from(clip)),
+        });
+        continue;
+      }
+      final rawList = (fact['streams'] as List)
+          .where((st) => st['type'] == 'audio')
+          .toList();
+      if (rawList.isEmpty) {
+        throw const StudioException('PERSISTENT_AUDIO_REQUIRED');
+      }
+      final raw = rawList.length == 1
+          ? rawList.single as Map
+          : rawList.firstWhere(
+              (st) =>
+                  '${assetId}:stream-${st['index']}' == source['streamId'] ||
+                  st['id'] == source['streamId'],
+              orElse: () => rawList.first,
+            ) as Map;
+      final origin =
+          Q(BigInt.parse(raw['startPTS'] as String), BigInt.one) *
+          Q.of(raw['timeBase']['n'] as int, raw['timeBase']['d'] as int);
+      segments.add({
+        'path': file.absolute.path,
+        'streamIndex': raw['index'],
+        'destStart': start,
+        'sampleCount': end - start,
+        'startSample': sampleIndex(
+          origin + Q.fromJson(Map<String, dynamic>.from(clip['sourceRange']['start'] as Map)),
+          48000,
+          Rounding.tiesToEven,
+        ).toInt(),
+        'busId': track['busId'] ?? sequence['masterBusId'],
+        ...officialClipGainForAudioSegment(d, Map<String, dynamic>.from(clip)),
+      });
+    }
+
+    final dir = Directory(directory);
+    if (!dir.existsSync()) {
+      dir.createSync(recursive: true);
+    }
+    final pcm = await media.prepareAudioAsync({
+      'directory': dir.path,
+      'sampleCount': sampleIndex(
+        Q.fromJson(Map<String, dynamic>.from(sequence['duration'] as Map)),
+        48000,
+        Rounding.tiesToEven,
+      ).toInt(),
+      'segments': segments,
+      'buses': d['audioBuses'],
+      'masterId': sequence['masterBusId'],
+      'limiterChoice': productShellPrepareAudioLimiterChoice(limiterChoice),
+    });
+    return ProductShellProgramAudioEvaluation(
+      path: pcm['path'] as String,
+      sampleCount: pcm['sampleCount'] as int,
+      appliedLimiter: pcm['appliedLimiter'] == true,
+      peak: (pcm['peak'] as num?)?.toDouble() ?? 0,
+    );
+  }
+
+  @override
+  void playProgramAudio({
+    required ProductShellProgramAudioEvaluation evaluation,
+    String? sink,
+  }) {
+    if (!pulsePlaybackAvailable) {
+      throw const StudioException('AUDIO_SINK_ADAPTER_UNAVAILABLE');
+    }
+    media.playback({
+      'op': 'open',
+      'path': evaluation.path,
+      'sampleCount': evaluation.sampleCount,
+      if (sink != null) 'sink': sink,
+    });
+  }
+
+  @override
+  void stopProgramAudio() {
+    if (!pulsePlaybackAvailable) return;
+    try {
+      media.playback({'op': 'stop'});
+    } catch (_) {}
+  }
+
+  Future<File> _resolveFile(Map<String, dynamic> asset) async {
+    final hash = asset['originalBlobHash'];
+    if (hash is String && hash.isNotEmpty && resolveBlobFile != null) {
+      return resolveBlobFile!(hash);
+    }
+    final id = asset['id'] as String;
+    final rawId = id.startsWith('asset-') ? id.substring(6) : id;
+    final uri = resolveAssetUri?.call(rawId) ?? resolveAssetUri?.call(id);
+    if (uri != null && uri.isNotEmpty) {
+      final file = File(uri.startsWith('file://') ? Uri.parse(uri).toFilePath() : uri);
+      if (file.existsSync()) return file;
+    }
+    final locator = asset['externalLocator'];
+    if (locator is String && locator.isNotEmpty) {
+      final file = File(locator);
+      if (file.existsSync()) return file;
+    }
+    throw const StudioException('MEDIA_BYTES_UNAVAILABLE');
+  }
+}

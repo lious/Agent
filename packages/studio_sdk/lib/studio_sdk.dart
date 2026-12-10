@@ -8,6 +8,7 @@ export 'frame_proxy.dart' show TimelinePreviewFrame;
 import 'preview_cache.dart';
 export 'preview_cache.dart';
 export 's1_native_cpu_frame_source.dart';
+export 'product_shell_program_audio_evaluator.dart';
 
 import 'package:studio_peer_io/compute_session.dart';
 export 'package:studio_peer_io/compute_session.dart';

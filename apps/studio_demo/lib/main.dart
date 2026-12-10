@@ -53,6 +53,7 @@ void main(List<String> args) {
     throw const StudioException('S1_WORKBENCH_DOCUMENT_UNBOUND');
   };
   S1ProgramCompositor? programCompositor;
+  ProductShellProgramAudioEvaluator? programAudioEvaluator;
   if (workspace.media != null) {
     final seq = workspace.current.toJson()['sequences'][0] as Map;
     final canvas = seq['canvas'] as Map;
@@ -63,6 +64,11 @@ void main(List<String> args) {
         liveDocument: () => composeLiveDocument(),
         previewDocumentAt: workspace.previewTimelineDocumentAt,
       ),
+    );
+    // Same NativeMedia prepareAudio/mix48k + Pulse path as Foundation.
+    // Workbench clips need MediaCacheSource URIs (externalLocator patch).
+    programAudioEvaluator = NativeProductShellProgramAudioEvaluator(
+      media: workspace.media!,
     );
   }
 
@@ -109,6 +115,8 @@ void main(List<String> args) {
               '${Platform.environment['STUDIO_DRAFTS_DIR'] ?? Platform.environment['XDG_DATA_HOME'] ?? '${Platform.environment['HOME'] ?? root}/.local/share'}/studio/drafts.json',
             ),
             programCompositor: programCompositor,
+            programAudioEvaluator: programAudioEvaluator,
+            programAudioScratchDirectory: '$root/program-audio',
             // Do not pass StudioWorkspace.current — shell binds workbench.
             onComposeLiveDocumentBound: (getter) {
               composeLiveDocument = getter;

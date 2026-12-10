@@ -72,6 +72,8 @@ class StudioDesktopShellApp extends StatefulWidget {
     this.preRenderExecutor,
     this.packTransferDelegate,
     this.programCompositor,
+    this.programAudioEvaluator,
+    this.programAudioScratchDirectory,
     this.liveProgramDocument,
     this.onComposeLiveDocumentBound,
   });
@@ -109,6 +111,12 @@ class StudioDesktopShellApp extends StatefulWidget {
 
   /// Optional S1 program compositor (native frame source required for pixels).
   final doc.S1ProgramCompositor? programCompositor;
+
+  /// Shared prepareAudio / Pulse evaluator for monitor + S1 (optional).
+  final doc.ProductShellProgramAudioEvaluator? programAudioEvaluator;
+
+  /// Scratch dir for prepareAudio mix.f32 (host path string; no dart:io here).
+  final String? programAudioScratchDirectory;
 
   /// Optional live ProjectDocument. Ignored for S1 compose sampling — the shell
   /// always binds the workbench session timeline (nleDocument). Kept for API
@@ -188,6 +196,13 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
     session = widget.session ?? DesktopWorkbenchSession();
     if (widget.programCompositor != null) {
       session.professional.programCompositor = widget.programCompositor;
+    }
+    if (widget.programAudioEvaluator != null) {
+      session.professional.programAudioEvaluator = widget.programAudioEvaluator;
+    }
+    if (widget.programAudioScratchDirectory != null) {
+      session.professional.programAudioScratchDirectory =
+          widget.programAudioScratchDirectory;
     }
     // Always sample the workbench timeline for monitor/export freeze — never
     // keep a separate StudioWorkspace.current / openDemo as the compose doc.
@@ -416,6 +431,9 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
                   prefabLoader: prefabLoader,
                   prefabRegistry: prefabRegistry,
                   programCompositor: widget.programCompositor,
+                  programAudioEvaluator: widget.programAudioEvaluator,
+                  programAudioScratchDirectory:
+                      widget.programAudioScratchDirectory,
                 )
               : CreationHubScreen(
                   mediaToolbar: toolbar,

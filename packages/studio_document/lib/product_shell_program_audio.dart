@@ -75,3 +75,76 @@ List<ProgramAudioContribution> productShellProgramAudioContributions({
         snapshot.includeEmbeddedAudioInProgramAudio,
   );
 }
+
+/// One prepareAudio / mix48k result shared by monitor playback and S1 mux.
+final class ProductShellProgramAudioEvaluation {
+  const ProductShellProgramAudioEvaluation({
+    required this.path,
+    required this.sampleCount,
+    required this.appliedLimiter,
+    required this.peak,
+  });
+
+  /// Path to interleaved stereo f32 PCM from prepareAudio (mix.f32).
+  final String path;
+  final int sampleCount;
+  final bool appliedLimiter;
+  final double peak;
+}
+
+/// Bound prepareAudio + Pulse playback for the product shell.
+///
+/// Implementations call the same NativeMedia prepareAudioAsync / playback path
+/// Foundation uses. Web-safe interface: no dart:io here.
+abstract interface class ProductShellProgramAudioEvaluator {
+  /// True when Pulse playback adapter is available (capabilities).
+  bool get pulsePlaybackAvailable;
+
+  /// Run shared prepareAudio / mix48k for [projectDocument] with the same
+  /// [includeEmbeddedAudioInProgramAudio] and [limiterChoice] both outlets use.
+  Future<ProductShellProgramAudioEvaluation> prepareProgramAudio({
+    required Map<String, dynamic> projectDocument,
+    required bool includeEmbeddedAudioInProgramAudio,
+    required ProgramLimiterChoice limiterChoice,
+    required String directory,
+  });
+
+  /// Play [evaluation] through the Pulse sink (same PCM S1 may mux).
+  void playProgramAudio({
+    required ProductShellProgramAudioEvaluation evaluation,
+    String? sink,
+  });
+
+  void stopProgramAudio();
+}
+
+/// [previewCanPlayProgramAudio] is true only when an evaluator is bound and
+/// reports Pulse playback available.
+bool previewCanPlayProgramAudioFromEvaluator(
+  ProductShellProgramAudioEvaluator? evaluator,
+) =>
+    evaluator != null && evaluator.pulsePlaybackAvailable;
+
+/// Copy MediaCacheSource URIs onto matching assets as [externalLocator] so the
+/// shared prepareAudio evaluator can open files without inventing resolver fields.
+/// [uriByAssetId] keys are workbench/media-source asset ids; nle assets use
+/// `asset-<id>` as well as the raw id.
+void patchProductShellAssetExternalLocators(
+  Map<String, dynamic> projectDocument, {
+  required Map<String, String> uriByAssetId,
+}) {
+  if (uriByAssetId.isEmpty) return;
+  final assets = projectDocument['assets'];
+  if (assets is! List) return;
+  for (final raw in assets) {
+    if (raw is! Map) continue;
+    final id = raw['id'];
+    if (id is! String) continue;
+    final rawId = id.startsWith('asset-') ? id.substring(6) : id;
+    final uri = uriByAssetId[rawId] ?? uriByAssetId[id];
+    if (uri == null || uri.isEmpty) continue;
+    raw['externalLocator'] = uri.startsWith('file://')
+        ? Uri.parse(uri).toFilePath()
+        : uri;
+  }
+}

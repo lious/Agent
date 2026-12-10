@@ -11,6 +11,8 @@ void main() {
     final src = mainFile.readAsStringSync();
     expect(src.contains('S1NativeCpuFrameSource'), isTrue);
     expect(src.contains('programCompositor:'), isTrue);
+    expect(src.contains('programAudioEvaluator:'), isTrue);
+    expect(src.contains('NativeProductShellProgramAudioEvaluator'), isTrue);
     expect(
       src.contains('libstudio_media') || src.contains('STUDIO_MEDIA_LIBRARY'),
       isTrue,

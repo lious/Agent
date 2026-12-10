@@ -73,6 +73,20 @@ final class ProfessionalWorkbenchController {
   /// (studio_media CPU compose + TimelineVideoGraph) is injected here.
   doc.S1ProgramCompositor? programCompositor;
 
+  /// Shared prepareAudio / mix48k + Pulse evaluator for monitor and S1 encode.
+  doc.ProductShellProgramAudioEvaluator? programAudioEvaluator;
+
+  /// Scratch directory path for prepareAudio mix.f32 (host sets; no dart:io here).
+  String? programAudioScratchDirectory;
+
+  /// Last successful shared program-audio evaluation (monitor play / export mux).
+  doc.ProductShellProgramAudioEvaluation? lastProgramAudioEvaluation;
+
+  /// Same flags monitor and S1 encode share (defaults match Foundation).
+  bool includeEmbeddedAudioInProgramAudio = false;
+  doc.ProgramLimiterChoice limiterChoice =
+      const doc.ProgramLimiterChoice(enabled: false);
+
   /// Honest note: default FFmpeg trim/concat path is not compositor frames.
   String? programCompositorExportNote;
 
@@ -1481,24 +1495,68 @@ final class ProfessionalWorkbenchController {
       final outputPath = '$root/${started.id}-${started.outputName}';
       try {
         queue.updateProgress(started.id, 0.05);
-        // Same program-audio plan as ProgramCompositorMonitor. Product shell
-        // still has no prepareAudio + sink on the monitor → preview cannot play
-        // → S1 stays silent (no export-only mux).
+        final evaluator = programAudioEvaluator;
+        final canPlay =
+            doc.previewCanPlayProgramAudioFromEvaluator(evaluator);
         final programAudioPlan = doc.planProductShellProgramAudio(
           includeEmbeddedAudioInProgramAudio:
-              snapshot.includeEmbeddedAudioInProgramAudio,
-          limiterChoice: const doc.ProgramLimiterChoice(enabled: false),
-          previewCanPlayProgramAudio: false,
+              includeEmbeddedAudioInProgramAudio,
+          limiterChoice: limiterChoice,
+          previewCanPlayProgramAudio: canPlay,
         );
+        String? programAudioPcmPath;
+        int? programAudioSampleCount;
+        if (canPlay && evaluator != null) {
+          final dir = programAudioScratchDirectory;
+          if (dir == null || dir.isEmpty) {
+            queue.fail(started.id, '节目声音求值目录未配置');
+            status('节目声音求值目录未配置');
+            return;
+          }
+          final projectRaw = _projectDocumentFromTaskFixedClone() ??
+              workbenchProgramDocument?.call().toJson();
+          if (projectRaw == null) {
+            queue.fail(started.id, '节目声音求值缺少工程文档');
+            status('节目声音求值缺少工程文档');
+            return;
+          }
+          final project = Map<String, dynamic>.from(projectRaw);
+          doc.patchProductShellAssetExternalLocators(
+            project,
+            uriByAssetId: {
+              for (final e in session.mediaSources.entries) e.key: e.value.uri,
+            },
+          );
+          final evaluation = await evaluator.prepareProgramAudio(
+            projectDocument: project,
+            includeEmbeddedAudioInProgramAudio:
+                programAudioPlan.includeEmbeddedAudioInProgramAudio,
+            limiterChoice: programAudioPlan.limiterChoice,
+            directory: dir,
+          );
+          lastProgramAudioEvaluation = evaluation;
+          programAudioPcmPath = evaluation.path;
+          programAudioSampleCount = evaluation.sampleCount;
+        }
         final encoded = await doc.encodeS1ProgramFrameSequence(
           compositor: s1,
-          snapshot: snapshot,
+          snapshot: doc.NormalizedTimelineSnapshot(
+            mediaVersionsByClipId: snapshot.mediaVersionsByClipId,
+            captionEntries: snapshot.captionEntries,
+            captionFonts: snapshot.captionFonts,
+            clipGainsByClipId: snapshot.clipGainsByClipId,
+            includeEmbeddedAudioInProgramAudio:
+                programAudioPlan.includeEmbeddedAudioInProgramAudio,
+            fixedProjectJson: snapshot.fixedProjectJson,
+          ),
           frameCount: frameCount.clamp(1, 120000),
           outputPath: outputPath,
           fpsNum: fpsNum,
           fpsDen: fpsDen,
           limiterChoice: programAudioPlan.limiterChoice,
           programAudioPlan: programAudioPlan,
+          programAudioPcmPath: programAudioPcmPath,
+          programAudioSampleCount: programAudioSampleCount,
         );
         queue.updateProgress(started.id, 1);
         queue.complete(started.id);

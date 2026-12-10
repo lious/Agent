@@ -135,3 +135,13 @@
 - **诚实：** 产品壳预览仍不能播放节目声音；产品导出仍不带节目声音。两边接到同一计划与同一套标志，但尚未接到可运行的 prepareAudio 播放/编码出口。不得宣称产品预览与导出已经一致。
 - 图片素材仍只记文档。128 长边未去掉。未推送；不合共享功能分支；不合 main。
 
+## 产品壳监视器播放 + S1 同源 PCM（2026-12-10 约 16:20，Asia/Shanghai）
+
+- 文档：`packages/studio_document/lib/product_shell_program_audio.dart`；节：`ProductShellProgramAudioEvaluation`、`ProductShellProgramAudioEvaluator`、`previewCanPlayProgramAudioFromEvaluator`、`patchProductShellAssetExternalLocators`。改前：只有计划与拒绝 mux。改后：可绑定与 Foundation 相同的 prepareAudio/mix48k 求值与 Pulse 播放；仅当 evaluator 存在且 Pulse 可用时 `previewCanPlayProgramAudio` 为 true。
+- 文档：`packages/studio_sdk/lib/product_shell_program_audio_evaluator.dart`（新建）；节：`NativeProductShellProgramAudioEvaluator`。改前：无。改后：调用 `NativeMedia.prepareAudioAsync` + `playback`；复用 `includeEmbeddedAudioInProgramAudio`、`limiterChoice`；经 `externalLocator` / blob / asset URI 解析媒体。
+- 文档：`packages/studio_editor_ui/lib/program_compositor_monitor.dart`；节：`_playProgramAudioIfPossible`。改前：只出节目帧，计划默认不能播放。改后：evaluator+scratch 目录就绪时 prepare 并 play；失败时节目帧仍显示并诚实报声音错误。
+- 文档：`packages/studio_editor_ui/lib/professional_workbench_controller.dart`；节：S1 导出。改前：plan 写死 `previewCanPlayProgramAudio: false`、`-an`。改后：按 evaluator 决定；能播放则同一 prepareAudio PCM 交给 `encodeS1ProgramFrameSequence` mux。
+- 文档：`packages/studio_document/lib/src/s1_offline_program_frame_export_io.dart`。改前：始终 `-an`。改后：`previewCanPlayProgramAudio` 且提供 PCM 时 ffmpeg 混入 AAC；否则仍 `-an`。
+- 文档：`apps/studio_demo/lib/main.dart`。改前：只注 programCompositor。改后：注入 `NativeProductShellProgramAudioEvaluator` 与 `programAudioScratchDirectory`。
+- **诚实：** 工作台片段须有可解析媒体（MediaCacheSource URI → externalLocator）；否则 prepare 报 `MEDIA_BYTES_UNAVAILABLE`，监视器有帧无声。128 长边未去掉。图片素材仍只记文档。不得宣称产品预览与导出已经一致。未推送；不合共享分支；不合 main。
+

@@ -198,4 +198,66 @@ void main() {
     );
   });
 
+
+  test('encodeS1ProgramFrameSequence muxes shared prepareAudio PCM when preview can play',
+      () async {
+    final compositor = S1ProgramCompositor(
+      canvasWidth: 16,
+      canvasHeight: 8,
+      nativeFrameSource: (input) {
+        final rgba = Uint8List(16 * 8 * 4);
+        for (var i = 0; i < rgba.length; i++) {
+          rgba[i] = 40;
+        }
+        return ProgramFramePixels(
+          frame: ProgramFrame(
+            deliveryFrameIndex: input.deliveryFrameIndex,
+            effectEvaluationId: 'mux-${input.deliveryFrameIndex}',
+          ),
+          width: 16,
+          height: 8,
+          rgba: rgba,
+        );
+      },
+    );
+    final root = Directory.systemTemp.createTempSync('s1-offline-mux-');
+    addTearDown(() {
+      try {
+        root.deleteSync(recursive: true);
+      } catch (_) {}
+    });
+    // 2 frames @ 30fps ≈ 1/15s; provide matching stereo f32 silence.
+    final sampleCount = 48000 ~/ 15;
+    final pcm = Float32List(sampleCount * 2);
+    final pcmFile = File('${root.path}/mix.f32');
+    pcmFile.writeAsBytesSync(
+      pcm.buffer.asUint8List(pcm.offsetInBytes, pcm.lengthInBytes),
+    );
+    final plan = planProductShellProgramAudio(
+      includeEmbeddedAudioInProgramAudio: false,
+      limiterChoice: const ProgramLimiterChoice(enabled: false),
+      previewCanPlayProgramAudio: true,
+    );
+    final result = await encodeS1ProgramFrameSequence(
+      compositor: compositor,
+      snapshot: NormalizedTimelineSnapshot(
+        mediaVersionsByClipId: const {'c1': 'rev-a'},
+        captionEntries: const [],
+        captionFonts: const [],
+        clipGainsByClipId: const {},
+        includeEmbeddedAudioInProgramAudio: false,
+      ),
+      frameCount: 2,
+      outputPath: '${root.path}/with-audio.mp4',
+      fpsNum: 30,
+      fpsDen: 1,
+      programAudioPlan: plan,
+      programAudioPcmPath: pcmFile.path,
+      programAudioSampleCount: sampleCount,
+    );
+    expect(result['programAudioMuxed'], isTrue);
+    expect(File('${root.path}/with-audio.mp4').existsSync(), isTrue);
+    expect(result['encoderNote'], contains('prepareAudio'));
+  });
+
 }
