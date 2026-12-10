@@ -736,6 +736,11 @@ Future<void> showProfessionalQueue(
                       '进行中的这一次成片用的是任务开始时固定的那一版；之后的单独编辑留给之后的导出',
                       key: Key('pro-queue-export-task-fixed-mark'),
                     ),
+                  if (c.exportCloneSeparateEditListText != null)
+                    Text(
+                      c.exportCloneSeparateEditListText!,
+                      key: const Key('pro-queue-export-clone-edit-list'),
+                    ),
                   ...phase6FiltergraphQueueWidgets(c),
                   ...phase9AiPipelineCompileWidgets(c),
                   ...phase10DeliveryMatrixWidgets(c),

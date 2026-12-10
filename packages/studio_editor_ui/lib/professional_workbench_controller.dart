@@ -69,6 +69,25 @@ final class ProfessionalWorkbenchController {
   doc.ExportClonePresentationHints? get exportClonePresentationHints =>
       exportTimelineClone?.presentationHints;
 
+  /// Separate-edit list text for the existing render-queue dialog: this task's
+  /// fixed clone version compared with the export-start snapshot (design 3.9
+  /// item 5). Null when no export clone is bound.
+  String? get exportCloneSeparateEditListText {
+    final clone = exportTimelineClone;
+    if (clone == null) return null;
+    final edits = doc.listExportCloneEdits(clone);
+    final fixed = clone.taskFixedContent != null;
+    if (edits.isEmpty) {
+      return fixed
+          ? '这一次固定版相对导出开始时快照没有单独编辑'
+          : '导出克隆尚未为导出任务固定；当前工作副本相对导出开始时快照没有单独编辑';
+    }
+    final header = fixed
+        ? '这一次单独编辑清单（这一次任务固定版相对导出开始时快照）：'
+        : '导出克隆尚未为导出任务固定；当前工作副本相对导出开始时快照的单独编辑：';
+    return [header, for (final e in edits) '· ${e.summary}'].join('\n');
+  }
+
   /// Optional S1 program compositor for monitor/export outlets.
   /// Product preview/export remain inconsistent until a native frame source
   /// (studio_media CPU compose + TimelineVideoGraph) is injected here.

@@ -102,6 +102,7 @@ List<Map> _trackItems(Map projectDocument) {
 }
 
 void main() {
+  separateEditListTests();
   test('createExportTimelineClone deep-copies so later project edits do not change the clone',
       () {
     final project = _timeline();
@@ -179,7 +180,16 @@ void main() {
 
     final edits = listExportCloneEdits(clone);
     expect(edits, isNotEmpty);
-    expect(edits.any((e) => e.summary == 'add font fallback'), isTrue);
+    // The list is the structural diff between the task-fixed content and the
+    // export-start snapshot, not the caller-provided summary 'add font fallback'
+    // (design 3.9 item 5; see design §8 modification record).
+    expect(
+      edits.any(
+        (e) => e.summary.contains('字幕字体') && e.summary.contains('Fallback'),
+      ),
+      isTrue,
+      reason: '${[for (final e in edits) e.summary]}',
+    );
   });
 
   test('removeSpecifiedPaidClipsLeavingGaps keeps later clips in place and preserves caption timelineRange',
@@ -391,4 +401,144 @@ void main() {
       );
     },
   );
+}
+
+// --- 单独编辑清单：这一次任务固定版相对导出开始时快照的结构差异（design 3.9 第 5 条） ---
+
+List<String> _summaries(ExportTimelineClone clone) => [
+  for (final e in listExportCloneEdits(clone)) e.summary,
+];
+
+void _changeMediaVersion(
+  ExportTimelineClone clone,
+  String clipId,
+  String rev, {
+  String summary = 'change media version',
+}) {
+  applyExportCloneEdit(clone, (timeline) {
+    (timeline['mediaVersionsByClipId'] as Map)[clipId] = rev;
+  }, summary: summary);
+}
+
+void separateEditListTests() {
+  test(
+    'separate-edit list: edits made before the task fix appear in the list',
+    () {
+      final clone = createExportTimelineClone(projectTimeline: _timeline());
+      removeSpecifiedPaidClipsLeavingGaps(clone, paidClipIds: {'c2'});
+      fixExportCloneForTask(clone);
+
+      final summaries = _summaries(clone);
+      expect(summaries, isNotEmpty);
+      expect(
+        summaries.any((s) => s.contains('c2') && s.contains('删除片段')),
+        isTrue,
+        reason: 'paid-clip delete leaving gaps must be listed: $summaries',
+      );
+      expect(summaries.any((s) => s.contains('留空')), isTrue);
+    },
+  );
+
+  test(
+    'separate-edit list: edits after the task fix stay out of this list',
+    () {
+      final clone = createExportTimelineClone(projectTimeline: _timeline());
+      _changeMediaVersion(clone, 'c1', 'rev-before-fix');
+      final fixed = fixExportCloneForTask(clone);
+
+      _changeMediaVersion(clone, 'c3', 'rev-after-fix');
+      removeSpecifiedPaidClipsLeavingGaps(clone, paidClipIds: {'c2'});
+
+      final summaries = _summaries(clone);
+      expect(
+        summaries.any((s) => s.contains('rev-before-fix')),
+        isTrue,
+        reason: '$summaries',
+      );
+      expect(
+        summaries.any((s) => s.contains('rev-after-fix')),
+        isFalse,
+        reason: 'later working edit must not enter this task list: $summaries',
+      );
+      expect(
+        summaries.any((s) => s.contains('删除片段')),
+        isFalse,
+        reason:
+            'later paid-clip delete must not enter this task list: $summaries',
+      );
+      expect((fixed.timeline['mediaVersionsByClipId'] as Map)['c3'], 'rev-a');
+      expect(
+        (fixed.timeline['clips'] as List).any((c) => (c as Map)['id'] == 'c2'),
+        isTrue,
+      );
+    },
+  );
+
+  test('separate-edit list: fixing again lists the new fixed version diffs', () {
+    final clone = createExportTimelineClone(projectTimeline: _timeline());
+    _changeMediaVersion(clone, 'c1', 'rev-before-fix');
+    fixExportCloneForTask(clone);
+    _changeMediaVersion(clone, 'c3', 'rev-after-fix');
+
+    fixExportCloneForTask(clone);
+
+    final summaries = _summaries(clone);
+    expect(
+      summaries.any((s) => s.contains('rev-before-fix')),
+      isTrue,
+      reason: '$summaries',
+    );
+    expect(
+      summaries.any((s) => s.contains('rev-after-fix')),
+      isTrue,
+      reason:
+          'new fixed version includes edits made after the first fix: $summaries',
+    );
+  });
+
+  test('separate-edit list: direct workingTimeline mutation without summary is listed after fix', () {
+    final clone = createExportTimelineClone(projectTimeline: _timeline());
+    (clone.workingTimeline['clipGainsByClipId'] as Map)['a1'] = {
+      'staticDb': -9.0,
+    };
+    (clone.workingTimeline['captions'] as List).add({
+      'id': 'cap-new',
+      'timelineRange': {
+        'start': {'n': 0, 'd': 1},
+        'duration': {'n': 1, 'd': 1},
+      },
+    });
+    fixExportCloneForTask(clone);
+
+    final summaries = _summaries(clone);
+    expect(
+      summaries.any((s) => s.contains('增益') && s.contains('a1')),
+      isTrue,
+      reason: '$summaries',
+    );
+    expect(
+      summaries.any((s) => s.contains('字幕') && s.contains('cap-new')),
+      isTrue,
+      reason: '$summaries',
+    );
+  });
+
+  test(
+    'separate-edit list: an edit reverted back to the snapshot is not listed',
+    () {
+      final clone = createExportTimelineClone(projectTimeline: _timeline());
+      _changeMediaVersion(clone, 'c1', 'rev-temp');
+      _changeMediaVersion(clone, 'c1', 'rev-a');
+      fixExportCloneForTask(clone);
+
+      expect(listExportCloneEdits(clone), isEmpty);
+    },
+  );
+
+  test('separate-edit list: no task fix yet lists working copy diffs against export start', () {
+    final clone = createExportTimelineClone(projectTimeline: _timeline());
+    expect(listExportCloneEdits(clone), isEmpty);
+    _changeMediaVersion(clone, 'c1', 'rev-working');
+    expect(_summaries(clone).any((s) => s.contains('rev-working')), isTrue);
+  });
 }
