@@ -45,7 +45,7 @@ void main() {
   final lib = _mediaLibrary();
 
   test(
-    'Task13: same compositor preview program frame matches encodeS1 program frame at deliveryFrameIndex',
+    'Task13: preview program frame vs encodeS1 MP4 decode — record measured pixel diff',
     () async {
       if (lib == null) {
         fail(
@@ -147,38 +147,30 @@ void main() {
       );
 
       expect(out.existsSync(), isTrue);
-      expect(encoded['includeProgramFramesForCompare'], isTrue);
-      final programFrames = encoded['programFrames'];
-      expect(programFrames, isA<List>());
-      expect((programFrames as List), isNotEmpty);
 
+      // Same-compositor pre-encode check (not Task 13 product proof).
+      final programFrames = encoded['programFrames'] as List;
+      expect(programFrames, isNotEmpty);
       final exportSampleRaw = programFrames[deliveryFrameIndex] as Map;
-      final exportSample = ProgramFramePixels(
+      final preEncode = ProgramFramePixels(
         frame: ProgramFrame(
           deliveryFrameIndex: exportSampleRaw['deliveryFrameIndex'] as int,
           effectEvaluationId: 'encodeS1-program-frame',
         ),
         width: exportSampleRaw['width'] as int,
         height: exportSampleRaw['height'] as int,
-        rgba: Uint8List.fromList(
-          (exportSampleRaw['rgba'] as Uint8List),
-        ),
+        rgba: Uint8List.fromList(exportSampleRaw['rgba'] as Uint8List),
       );
-
       expect(
-        sameDeliveryFramePixels(
-          preview: preview,
-          exportSample: exportSample,
-        ),
+        sameDeliveryFramePixels(preview: preview, exportSample: preEncode),
         isTrue,
         reason:
-            'Preview composePixels and encodeS1 OfflineRenderOutlet program '
-            'frames at the same deliveryFrameIndex must match before encode. '
-            'This is not product preview↔成片 consistency (H.264 quantization '
-            'still differs); do not claim 预览与导出已经一致.',
+            'Same S1ProgramCompositor must produce identical program frames '
+            'for preview and encodeS1 pre-encode collection. This is NOT '
+            'preview↔成片 consistency.',
       );
 
-      // Decode first MP4 frame to document encoder quantization ≠ byte match.
+      // Task 13: decode first MP4 frame and measure vs preview program frame.
       final decoded = File('${root.path}/decoded0.rgba');
       final decode = await Process.run('ffmpeg', [
         '-v',
@@ -199,23 +191,52 @@ void main() {
       expect(decode.exitCode, 0, reason: '${decode.stderr}');
       final decodedBytes = decoded.readAsBytesSync();
       expect(decodedBytes.length, preview.rgba.length);
-      var identicalToPreview = true;
-      for (var i = 0; i < preview.rgba.length; i++) {
-        if (preview.rgba[i] != decodedBytes[i]) {
-          identicalToPreview = false;
-          break;
-        }
-      }
-      // H.264 round-trip is not required to be byte-identical.
-      // Record the observation; never treat decode equality as product pass.
-      expect(
-        identicalToPreview,
-        isFalse,
-        reason:
-            'Decoded MP4 frame matching preview RGBA exactly would be '
-            'surprising under H.264; if this flips, re-check the fixture. '
-            'Either way: do not claim preview/export consistency.',
+
+      final decodedFrame = ProgramFramePixels(
+        frame: ProgramFrame(
+          deliveryFrameIndex: deliveryFrameIndex,
+          effectEvaluationId: 'encodeS1-mp4-decode',
+        ),
+        width: preview.width,
+        height: preview.height,
+        rgba: Uint8List.fromList(decodedBytes),
       );
+
+      final diff = measureDeliveryFramePixelDiff(
+        preview: preview,
+        exportSample: decodedFrame,
+      );
+
+      // Record measured encoder/decode quantization — no invented pass threshold.
+      // Do not assert must-be-unequal; do not claim preview/export consistency.
+      print(
+        'Task13 measured preview↔MP4-decode diff: '
+        'maxChannelDelta=${diff.maxChannelDelta} '
+        'differingPixelCount=${diff.differingPixelCount} '
+        'byteCount=${diff.byteCount} '
+        'identical=${diff.identical} '
+        'json=${diff.toJson()}',
+      );
+
+      // Sanity: sizes matched (measure would have thrown otherwise).
+      expect(diff.width, preview.width);
+      expect(diff.height, preview.height);
+      expect(diff.deliveryFrameIndex, deliveryFrameIndex);
+
+      // If the gap looks like two different effect implementations (near-total
+      // rewrite), fail so the cause is investigated — not papered with tolerance.
+      final totalPixels = preview.width * preview.height;
+      final differingRatio = diff.differingPixelCount / totalPixels;
+      if (differingRatio > 0.95 && diff.maxChannelDelta > 64) {
+        fail(
+          'Task13: preview vs MP4-decode differs on '
+          '${diff.differingPixelCount}/$totalPixels pixels '
+          '(ratio=$differingRatio) with maxChannelDelta=${diff.maxChannelDelta}. '
+          'Gap this large suggests two effect paths, not encoder quantization. '
+          'Investigate; do not invent a tolerance. '
+          'Do not claim preview/export consistency.',
+        );
+      }
     },
   );
 }

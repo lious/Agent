@@ -48,8 +48,17 @@ void main() {
   });
 
   test('studio_demo main calls resolveDemoCaptionFontBytes', () {
-    final mainFile = File('lib/main.dart');
-    expect(mainFile.existsSync(), isTrue);
+    // Resolve from repo root or apps/studio_demo (flutter test cwd varies).
+    final candidates = [
+      File('apps/studio_demo/lib/main.dart'),
+      File('lib/main.dart'),
+    ];
+    final mainFile = candidates.firstWhere(
+      (f) => f.existsSync(),
+      orElse: () => File('apps/studio_demo/lib/main.dart'),
+    );
+    expect(mainFile.existsSync(), isTrue,
+        reason: 'expected apps/studio_demo/lib/main.dart from repo root');
     final src = mainFile.readAsStringSync();
     expect(src.contains('resolveDemoCaptionFontBytes()'), isTrue);
     expect(

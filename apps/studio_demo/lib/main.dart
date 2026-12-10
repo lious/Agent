@@ -21,7 +21,7 @@ String? resolveStudioMediaLibrary() {
   return null;
 }
 
-void main(List<String> args) {
+Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   // ADR 0370 guardrail: retain Linux desktop HW codec probe surface.
   assert(() {
@@ -60,15 +60,24 @@ void main(List<String> args) {
     final seq = workspace.current.toJson()['sequences'][0] as Map;
     final canvas = seq['canvas'] as Map;
     // S4: inject studio_text_shaper coverage so caption-bearing program frames
-    // draw glyphs in-compositor (not Flutter overlay / libass). Demo/dev font
-    // from STUDIO_CAPTION_FONT or the latin fixture — not product font admission.
-    final captionFontBytes = resolveDemoCaptionFontBytes();
-    final coverageForCaption = captionFontBytes == null
-        ? null
-        : coverageForCaptionFromFontBytes(
-            fontBytes: captionFontBytes,
-            fontRef: 'font:demo-latin',
-          );
+    // draw glyphs in-compositor (not Flutter overlay / libass).
+    // Product admission: engineering fontRefs.hash → BlobStore.resolve.
+    // Demo STUDIO_CAPTION_FONT / latin fixture is fallback only — not product
+    // font admission.
+    CaptionCoverageForCaption? coverageForCaption =
+        await coverageForCaptionFromProjectFontRefs(
+          projectJson: workspace.current.toJson(),
+          resolveBlob: workspace.resolveBlob,
+        );
+    if (coverageForCaption == null) {
+      final captionFontBytes = resolveDemoCaptionFontBytes();
+      coverageForCaption = captionFontBytes == null
+          ? null
+          : coverageForCaptionFromFontBytes(
+              fontBytes: captionFontBytes,
+              fontRef: 'font:demo-latin',
+            );
+    }
     programCompositor = S1ProgramCompositor(
       canvasWidth: canvas['width'] as int,
       canvasHeight: canvas['height'] as int,

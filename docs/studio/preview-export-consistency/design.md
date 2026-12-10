@@ -613,8 +613,9 @@ v2、v3 的要求：这些效果都只能由节目合成器算出并画进节目
 | 监视器出口 | 显示合成器按变速映射算出的节目帧。 |
 | 导出出口 | 编码同一节目帧序列；不得再静默 skip rate≠1 clip。 |
 | 一致判定 | 预览中「变快/变慢」的段落在成片同一时间结构出现，同一交付帧画面相同。 |
-| 缺口 | graph 拒 rate≠1；X skip；speed curve 在 unsupported 列表。待实现。未完成前拒绝带变速的「一致」导出；拒绝不是完成。 |
+| 缺口 | graph 源时间公式已乘 `timeMap.rate`，但准入仍拒 rate≠1；节目声音求值（`product_shell_program_audio_evaluator` / prepareAudio）同样拒 rate≠1。speed curve 在 unsupported 列表。**画面和声音必须同一映射**：不得只放开视频 rate 而让声音仍按 rate=1。未完成前拒绝带变速的「一致」导出；拒绝不是完成。 |
 | 负责边界 | 本方案；具体解码/重采样实现可与核心 NLE/SDK 共背。 |
+| 实现前规则（本批补清） | 1. 交付帧→源时间：`sourceTime = timelineOffset * rate`（与 graph 现式一致）。2. 同一 clip 的画面采样与声音采样必须用同一 `rate` 映射到源时间轴。3. 放开准入的前提是：native/CPU 合成路径与节目声音求值**同时**接受并应用该映射；只改一边视为未完成。4. speed curve 仍不在本批范围。 |
 
 ### 4.3 变换
 
@@ -664,12 +665,13 @@ v2、v3 的要求：这些效果都只能由节目合成器算出并画进节目
 
 | 字段 | 内容 |
 | --- | --- |
-| 合成器内求值 | 多视频轨按轨道顺序/混合模式在同一画布上合成。 |
+| 合成器内求值 | 多视频轨按轨道顺序在同一画布上合成；混合公式见下方「实现前规则」。 |
 | 监视器出口 | 显示合成后的节目帧。 |
 | 导出出口 | 编码同一节目帧序列。 |
 | 一致判定 | 同一交付帧叠加结果相同。 |
-| 缺口 | **双方未实现**（graph 单轨）。本方案负责把多轨合成规则写清并在节目合成器里实现，不等待外部规格。未实现前不得标完成。 |
+| 缺口 | **双方未实现**（graph 单轨；`admitS5ProgramScope` 拒 `S5_MULTI_VIDEO_TRACK_NOT_IMPLEMENTED`）。规则已在本批补清，合成器/native 尚未按规则实现。未实现前不得标完成；拒绝不是完成。 |
 | 负责边界 | 本方案；与核心 NLE/SDK 共背。 |
+| 实现前规则（本批补清） | 1. **叠放顺序**：只使用工程 `Track.order`（schema 已有）。对 `kind=="video"` 的轨，按 `order` **升序**画：较小 order 在下（先画），较大 order 在上（后画）。不发明第二套 z-index。2. **混合公式**：时间线视频轨 schema **没有** `blendMode` 字段。图像文档 `Layer.blendMode` **不得**直接当成时间线视频轨规则。在视频轨补上经审核的 blend 字段之前，多轨叠加仅允许 **source-over（预乘 alpha）**：上层 RGBA 按该 clip 在合成器内已求值的 opacity（含 opacity 效果/关键帧）盖到下层已合成结果上；背景仍为合成器不透明黑底。3. 同轨多 clip 时间重叠仍按现有单轨时间线规则；本条只补「多视频轨」竖直叠加。4. 未实现前继续诚实拒绝；不得把拒绝记录写成完成。 |
 
 ### 4.8 音频增益 / 淡入淡出 / 限幅
 
@@ -1022,6 +1024,11 @@ v2 之后的下一步改为下面的「后续阶段 S1」，不再沿用两条�
 | 171 | `apps/studio_demo/lib/demo_caption_font.dart`；`main.dart`；`resolve_demo_caption_font_bytes_test.dart` | S4 demo 字体字节解析未定义 | `e72502cf` 调用 `resolveDemoCaptionFontBytes()` 但全仓库无定义；`dart analyze` 报 `undefined_function`；上一轮只查源码字符串 | 按用户 t556u：新增 `resolveDemoCaptionFontBytes`（优先 `STUDIO_CAPTION_FONT`，否则仓库 `latin_primary.ttf`，都没有则 null）；demo analyze 该错误消失。**不是**工程 `fontRefs` 产品字体准入；未推送；不得宣称一致 | 用户 t556u |
 | 172 | `professional_workbench_controller.dart`；S4 导出克隆字幕回退测试 | 导出克隆 `workbenchProgramDocument` 空时 captions 空 | 监视器用 nleDocument captions；导出克隆在 getter 未绑定时 payload captions 仍空，可能 `S4_CAPTION_SNAPSHOT_MISMATCH` | 按用户 t556u：`bindExportCloneForExportStart` 在 getter 为空时回退读取已存 nleDocument，填入 projectDocument/captions；专测覆盖。产品壳正常路径仍绑同一 nleDocument。**SDK `exportVideo` 仍对非空字幕抛 `CAPTION_RENDER_POLICY_NOT_IMPLEMENTED`（冻结测试未改）**；未推送；不得宣称一致 | 用户 t556u |
 | 173 | `s1_offline_program_frame_export_io.dart`；`task13_preview_vs_encode_s1_delivery_frame_test.dart` | Task 13 仅有内存缓冲助手 | `sameDeliveryFramePixels` 只比两个手写/内存缓冲，无产品合成器预览↔encodeS1 节目帧对照 | 按用户 t556u：Linux 上同一 `S1ProgramCompositor`+native 红场夹具，预览 `composePixels` 与 encodeS1（`includeProgramFramesForCompare`）同一 `deliveryFrameIndex` 未压缩节目帧对照通过；另抽 MP4 帧证明 H.264 量化后**不必**字节相等。**不是**预览与导出已经一致；六端未验证；`fontRefs` 仍无字节路径（schema 仅 hash，demo 空 fontRefs，不发明字体文件）；S5 多轨/变速完整规则未做（本刀不提交只记录拒绝）；音频码率档仍未对齐；未推送 | 用户 t556u |
+
+| 174 | `apps/studio_demo/test/resolve_demo_caption_font_bytes_test.dart` | 从仓库根跑 demo 字体测试失败 | 第 50 行 `File('lib/main.dart')` 在仓库根不存在 | 按用户 t556u：改为先找 `apps/studio_demo/lib/main.dart`，再回退 `lib/main.dart`；仍检查真实调用 `resolveDemoCaptionFontBytes()` 与 import。仓库根复跑 4 条通过。未推送 | 用户 t556u |
+| 175 | `caption_shaper_coverage.dart`；`studio_sdk.dart`；`apps/studio_demo/lib/main.dart`；`s4_font_refs_product_admission_test.dart` | 工程 fontRefs 产品字体准入 | schema Font 有 hash；产品壳只用 demo/`STUDIO_CAPTION_FONT`；未走 BlobStore | 按用户 t556u：新增 `coverageForCaptionFromProjectFontRefs`（按 fontRefs.hash → `resolveBlob` 读字节，注册 FontRegistry；读不到则 null，不发明字体）；`StudioWorkspace.resolveBlob` / `putVerifiedBlob`；产品壳 main **先**试 fontRefs 准入，失败再回退 demo 夹具（夹具仍标明≠产品准入）。demo 工程 fontRefs 为空时仍走回退。未推送；不得宣称一致 | 用户 t556u |
+| 176 | `delivery_frame_compare.dart`；`task13_preview_vs_encode_s1_delivery_frame_test.dart` | Task 13 成片抽帧对照 | 旧测只比 encodeS1 编码前未压缩 `programFrames`，且 `expect(identicalToPreview, isFalse)` 把「解码≠预览」当通过 | 按用户 t556u：新增 `measureDeliveryFramePixelDiff`（maxChannelDelta、differingPixelCount）；Linux 上预览 `composePixels` 与 encodeS1 输出 MP4 抽帧对照并**记录实测**：本夹具 `maxChannelDelta=1`，`differingPixelCount=224`（128×72，byteCount=36864）。去掉「必须不相等」断言；过大差异（疑两套效果）会 fail 促查因，不发明通过容差。同合成器预编码帧仍字节相等作旁证。**不是**预览与导出已经一致；未推送 | 用户 t556u |
+| 177 | `design.md` §4.2 / §4.7 | S5 变速/多轨规则不清 | 4.7 只写「按轨道顺序和混合模式」；未写清谁在上、混合公式；4.2 未写明声画必须同映射才可放开 | **修改前**：4.2 缺口仅「graph 拒 rate≠1」；4.7 合成器内求值为「按轨道顺序/混合模式」，缺口「双方未实现」。**修改后**：4.2 写明 graph 已乘 rate、声音求值同样拒 rate≠1，放开前提是画面与声音同一映射；4.7 写明按 `Track.order` 升序（小在下、大在上）、时间线视频轨无 blendMode、不得套用图像 Layer.blendMode、仅 source-over+clip opacity，未实现前继续拒绝≠完成。本批**不**实现多轨/变速合成（避免只放开视频或发明 blend）。未推送 | 用户 t556u |
 
 ---
 

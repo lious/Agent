@@ -37,3 +37,76 @@ bool rgbaBytesEqual(Uint8List a, Uint8List b) {
   }
   return true;
 }
+
+
+/// Measured RGBA difference at one delivery frame (Task 13).
+///
+/// Records encoder quantization / decode gap. Not a pass/fail product gate —
+/// callers must report the numbers and must not claim preview/export consistency.
+final class DeliveryFramePixelDiff {
+  const DeliveryFramePixelDiff({
+    required this.deliveryFrameIndex,
+    required this.width,
+    required this.height,
+    required this.byteCount,
+    required this.maxChannelDelta,
+    required this.differingPixelCount,
+  });
+
+  final int deliveryFrameIndex;
+  final int width;
+  final int height;
+  final int byteCount;
+  final int maxChannelDelta;
+  final int differingPixelCount;
+
+  bool get identical => maxChannelDelta == 0 && differingPixelCount == 0;
+
+  Map<String, Object?> toJson() => {
+        'deliveryFrameIndex': deliveryFrameIndex,
+        'width': width,
+        'height': height,
+        'byteCount': byteCount,
+        'maxChannelDelta': maxChannelDelta,
+        'differingPixelCount': differingPixelCount,
+        'identical': identical,
+      };
+}
+
+/// Compare preview program-frame RGBA to an export/decode sample and record
+/// measured channel deltas. Size mismatch throws; index mismatch throws.
+DeliveryFramePixelDiff measureDeliveryFramePixelDiff({
+  required ProgramFramePixels preview,
+  required ProgramFramePixels exportSample,
+}) {
+  if (preview.frame.deliveryFrameIndex !=
+      exportSample.frame.deliveryFrameIndex) {
+    throw const StudioException('TASK13_DELIVERY_FRAME_INDEX_MISMATCH');
+  }
+  if (preview.width != exportSample.width ||
+      preview.height != exportSample.height ||
+      preview.rgba.length != exportSample.rgba.length) {
+    throw const StudioException('TASK13_DELIVERY_FRAME_SIZE_MISMATCH');
+  }
+  final a = preview.rgba;
+  final b = exportSample.rgba;
+  var maxDelta = 0;
+  var differingPixels = 0;
+  for (var i = 0; i < a.length; i += 4) {
+    var pixelDiffers = false;
+    for (var c = 0; c < 4; c++) {
+      final d = (a[i + c] - b[i + c]).abs();
+      if (d > maxDelta) maxDelta = d;
+      if (d != 0) pixelDiffers = true;
+    }
+    if (pixelDiffers) differingPixels++;
+  }
+  return DeliveryFramePixelDiff(
+    deliveryFrameIndex: preview.frame.deliveryFrameIndex,
+    width: preview.width,
+    height: preview.height,
+    byteCount: a.length,
+    maxChannelDelta: maxDelta,
+    differingPixelCount: differingPixels,
+  );
+}

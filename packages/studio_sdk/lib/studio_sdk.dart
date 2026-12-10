@@ -126,6 +126,24 @@ final class StudioWorkspace {
   }
 
   NativeMedia? get media => _media;
+
+  /// Resolve a content-addressed blob (e.g. engineering fontRefs.hash) from CAS.
+  /// Throws [StudioException] MISSING_MEDIA / BLOB_HASH_MISMATCH when absent.
+  Future<File> resolveBlob(String hash) async {
+    if (_blobs == null) {
+      throw const StudioException('MEDIA_CONFIGURATION_INCOMPLETE');
+    }
+    return _blobs!.resolve(hash);
+  }
+
+  /// Place verified bytes into the workspace CAS (restore / font admission).
+  Future<void> putVerifiedBlob(String hash, List<int> bytes) async {
+    if (_blobs == null) {
+      throw const StudioException('MEDIA_CONFIGURATION_INCOMPLETE');
+    }
+    await _blobs!.putVerifiedBytes(hash, bytes);
+  }
+
   List<int>? receivedPeerBlob(String hash) {
     _requireMetadata();
     return _repository.receivedPeerBlob(hash);
@@ -2847,15 +2865,24 @@ final class StudioWorkspace {
         // changing frozen expectations; coverage is unused for caption-free
         // encodes. Product-shell OfflineRenderOutlet uses the demo compositor
         // that already injects coverage + captionEntriesFromProjectJson.
-        final exportCaptionFont = Platform.environment['STUDIO_CAPTION_FONT'];
-        CaptionCoverageForCaption? encodeCoverage;
-        if (exportCaptionFont != null &&
-            exportCaptionFont.isNotEmpty &&
-            File(exportCaptionFont).existsSync()) {
-          encodeCoverage = coverageForCaptionFromFontBytes(
-            fontBytes: File(exportCaptionFont).readAsBytesSync(),
-            fontRef: 'font:demo-latin',
-          );
+        // Prefer engineering fontRefs→CAS; STUDIO_CAPTION_FONT is demo-only
+        // fallback (not product font admission). Caption entries stay empty
+        // here while exportVideo still gates non-empty captions.
+        CaptionCoverageForCaption? encodeCoverage =
+            await coverageForCaptionFromProjectFontRefs(
+              projectJson: d,
+              resolveBlob: resolveBlob,
+            );
+        if (encodeCoverage == null) {
+          final exportCaptionFont = Platform.environment['STUDIO_CAPTION_FONT'];
+          if (exportCaptionFont != null &&
+              exportCaptionFont.isNotEmpty &&
+              File(exportCaptionFont).existsSync()) {
+            encodeCoverage = coverageForCaptionFromFontBytes(
+              fontBytes: File(exportCaptionFont).readAsBytesSync(),
+              fontRef: 'font:demo-latin',
+            );
+          }
         }
         final compositor = S1ProgramCompositor(
           canvasWidth: canvasW,

@@ -57,4 +57,32 @@ void main() {
       ),
     );
   });
+
+  test('measureDeliveryFramePixelDiff reports max channel and differing pixels',
+      () {
+    final a = List<int>.filled(16, 0); // 2x2 RGBA
+    final b = List<int>.filled(16, 0);
+    b[0] = 10; // R of pixel 0
+    b[5] = 3; // G of pixel 1
+    final diff = measureDeliveryFramePixelDiff(
+      preview: frame(1, a),
+      exportSample: frame(1, b),
+    );
+    expect(diff.deliveryFrameIndex, 1);
+    expect(diff.maxChannelDelta, 10);
+    expect(diff.differingPixelCount, 2);
+    expect(diff.byteCount, 16);
+    expect(diff.identical, isFalse);
+  });
+
+  test('measureDeliveryFramePixelDiff identical when equal', () {
+    final rgba = List<int>.filled(16, 7);
+    final diff = measureDeliveryFramePixelDiff(
+      preview: frame(2, rgba),
+      exportSample: frame(2, List<int>.from(rgba)),
+    );
+    expect(diff.maxChannelDelta, 0);
+    expect(diff.differingPixelCount, 0);
+    expect(diff.identical, isTrue);
+  });
 }
