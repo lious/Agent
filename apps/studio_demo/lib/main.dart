@@ -142,6 +142,25 @@ Future<void> main(List<String> args) async {
             // Do not pass StudioWorkspace.current — shell binds workbench.
             onComposeLiveDocumentBound: (getter) {
               composeLiveDocument = getter;
+              // Rebind caption coverage from workbench project fontRefs.
+              // Startup resolved workspace.current (demo); that is not the
+              // workbench engineering project the monitor samples.
+              () async {
+                final c = programCompositor;
+                if (c == null) return;
+                try {
+                  final fromRefs = await coverageForCaptionFromProjectFontRefs(
+                    projectJson: getter().toJson(),
+                    resolveBlob: workspace.resolveBlob,
+                  );
+                  if (fromRefs != null) {
+                    c.coverageForCaption = fromRefs;
+                    return;
+                  }
+                } catch (_) {
+                  // Keep prior coverage (demo fallback) rather than clearing.
+                }
+              }();
             },
           ),
   );

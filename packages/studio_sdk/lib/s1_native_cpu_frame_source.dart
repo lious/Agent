@@ -171,7 +171,21 @@ final class S1NativeCpuFrameSource {
       final graph = TimelineVideoGraph(singleDoc);
       final point = graph.sampleFrame(time);
       if (point.isGap) continue;
-      final preview = await previewDocumentAt(singleDoc, time);
+      // Preview at full opacity; apply point.opacityQ16 once in source-over.
+      // Otherwise _previewTimelineDocument composites opacity onto opaque black
+      // and stacking multiplies opacity again (double darken / black covers lower).
+      final ProjectDocument previewDoc;
+      if (point.opacityQ16 == 65536) {
+        previewDoc = singleDoc;
+      } else {
+        previewDoc = ProjectDocument.fromJson(
+          projectJsonWithFullOpacityForTrackStack(
+            singleJson,
+            clipId: point.clipId,
+          ),
+        );
+      }
+      final preview = await previewDocumentAt(previewDoc, time);
       var tw = preview.width;
       var th = preview.height;
       var rgba = Uint8List.fromList(preview.rgba);

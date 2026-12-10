@@ -36,4 +36,17 @@ void main() {
     // Web cannot load .so — leave compositor unset / honest unavailable.
     expect(src.contains('S1NativeCpuFrameSource'), isFalse);
   });
+
+  test('studio_demo rebinds coverageForCaption from workbench fontRefs on compose bind', () {
+    final mainFile = File('lib/main.dart');
+    expect(mainFile.existsSync(), isTrue);
+    final body = mainFile.readAsStringSync();
+    expect(body.contains('onComposeLiveDocumentBound'), isTrue);
+    expect(body.contains('coverageForCaptionFromProjectFontRefs'), isTrue);
+    expect(
+      body.contains('c.coverageForCaption = fromRefs'),
+      isTrue,
+      reason: 'workbench bind must assign coverage from project fontRefs',
+    );
+  });
 }

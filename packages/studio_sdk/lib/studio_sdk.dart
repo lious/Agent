@@ -2601,7 +2601,19 @@ final class StudioWorkspace {
         captureFrames.toSet().length != captureFrames.length) {
       throw const StudioException('CAPTURE_LIMIT');
     }
-    final videoGraph = TimelineVideoGraph(snapshot);
+    final videoTrackCount = (s['tracks'] as List)
+        .where((t) => t is Map && t['kind'] == 'video')
+        .length;
+    final multiVideoTracks = videoTrackCount > 1;
+    // Multi-track + non-empty captureFrames: native remux path still single-track.
+    if (multiVideoTracks && captureFrames.isNotEmpty) {
+      throw const StudioException('S5_MULTI_VIDEO_TRACK_NOT_IMPLEMENTED');
+    }
+    // Multi-track + empty captureFrames: skip TimelineVideoGraph (single-track
+    // encoder API) and route through encodeS1 + S1NativeCpuFrameSource stack.
+    // Rate≠1 stays refused below / in the frame source (design §4.2).
+    final TimelineVideoGraph? videoGraph =
+        multiVideoTracks ? null : TimelineVideoGraph(snapshot);
     if (((d['effects'] as List).isNotEmpty || captureFrames.isNotEmpty) &&
         _media!.capabilities['linearOpacityV1'] != true) {
       throw const StudioException('OPACITY_ADAPTER_UNAVAILABLE');
@@ -2669,6 +2681,10 @@ final class StudioWorkspace {
           if (track['kind'] != 'video') {
             throw const StudioException('IMAGE_VIDEO_TRACK_REQUIRED');
           }
+          if (multiVideoTracks) {
+            // encodeS1 compositor stack samples stills; no encoder segment.
+            continue;
+          }
           final file = await _blobs!.resolve(a['originalBlobHash'] as String);
           checkCanceled();
           final fact = probed[a['originalBlobHash']] ??=
@@ -2678,7 +2694,7 @@ final class StudioWorkspace {
           if (index < 0) {
             throw const StudioException('VIDEO_STREAM_REQUIRED');
           }
-          final segment = videoGraph.encoderSegment(
+          final segment = videoGraph!.encoderSegment(
             clip['id'] as String,
             originalPath: file.absolute.path,
             streamIndex: index,
@@ -2801,14 +2817,16 @@ final class StudioWorkspace {
             ),
           });
         }
-        final segment = videoGraph.encoderSegment(
-          clip['id'] as String,
-          originalPath: file.absolute.path,
-          streamIndex: index,
-          frameRate: fps,
-        );
-        segments.add(segment);
-        segmentsByClip[clip['id'] as String] = segment;
+        if (!multiVideoTracks) {
+          final segment = videoGraph!.encoderSegment(
+            clip['id'] as String,
+            originalPath: file.absolute.path,
+            streamIndex: index,
+            frameRate: fps,
+          );
+          segments.add(segment);
+          segmentsByClip[clip['id'] as String] = segment;
+        }
       }
     }
     final publisher = AtomicFilePublisher(),
@@ -2943,7 +2961,7 @@ final class StudioWorkspace {
           'frameCount': count,
           'segments': (d['transitions'] as List).isEmpty && !hasLumaWipeEffects(d)
               ? segments
-              : videoGraph.compileDissolves(segmentsByClip),
+              : videoGraph!.compileDissolves(segmentsByClip),
           if (audioPcm != null)
             'audio': {
               'path': audioPcm['path'],

@@ -669,7 +669,7 @@ v2、v3 的要求：这些效果都只能由节目合成器算出并画进节目
 | 监视器出口 | 显示合成后的节目帧。 |
 | 导出出口 | 编码同一节目帧序列。 |
 | 一致判定 | 同一交付帧叠加结果相同。 |
-| 缺口 | `TimelineVideoGraph` / `admitS5ProgramScope` 仍拒多轨（单轨 encoder graph API）。**节目合成器路径**（`S1NativeCpuFrameSource`）已按本批规则做多视频轨 source-over 叠放。变速仍拒。未宣称预览与导出已经一致；六端未验证。 |
+| 缺口 | `TimelineVideoGraph` / `admitS5ProgramScope` 仍拒多轨（单轨 encoder graph API）。**节目合成器路径**已 source-over 叠放，且 clip opacity **只施加一次**（预览不再先合成到黑底再乘一次）。SDK `exportVideo` 在 `captureFrames` 为空时走同一 `encodeS1` 叠放；`captureFrames` 非空仍拒 `S5_MULTI_VIDEO_TRACK_NOT_IMPLEMENTED`。产品壳 OfflineRenderOutlet 本就不经 TimelineVideoGraph。变速仍拒（声画须同映射）。letterbox 不透明黑垫仍可能盖住下层（未改 blend）。未宣称预览与导出已经一致；六端未验证。 |
 | 负责边界 | 本方案；与核心 NLE/SDK 共背。 |
 | 实现前规则（本批补清） | 1. **叠放顺序**：只使用工程 `Track.order`（schema 已有）。对 `kind=="video"` 的轨，按 `order` **升序**画：较小 order 在下（先画），较大 order 在上（后画）。不发明第二套 z-index。2. **混合公式**：时间线视频轨 schema **没有** `blendMode` 字段。图像文档 `Layer.blendMode` **不得**直接当成时间线视频轨规则。在视频轨补上经审核的 blend 字段之前，多轨叠加仅允许 **source-over（预乘 alpha）**：上层 RGBA 按该 clip 在合成器内已求值的 opacity（含 opacity 效果/关键帧）盖到下层已合成结果上；背景仍为合成器不透明黑底。3. 同轨多 clip 时间重叠仍按现有单轨时间线规则；本条只补「多视频轨」竖直叠加。4. 未实现前继续诚实拒绝；不得把拒绝记录写成完成。 |
 
@@ -1030,6 +1030,10 @@ v2 之后的下一步改为下面的「后续阶段 S1」，不再沿用两条�
 | 176 | `delivery_frame_compare.dart`；`task13_preview_vs_encode_s1_delivery_frame_test.dart` | Task 13 成片抽帧对照 | 旧测只比 encodeS1 编码前未压缩 `programFrames`，且 `expect(identicalToPreview, isFalse)` 把「解码≠预览」当通过 | 按用户 t556u：新增 `measureDeliveryFramePixelDiff`（maxChannelDelta、differingPixelCount）；Linux 上预览 `composePixels` 与 encodeS1 输出 MP4 抽帧对照并**记录实测**：本夹具 `maxChannelDelta=1`，`differingPixelCount=224`（128×72，byteCount=36864）。去掉「必须不相等」断言；过大差异（疑两套效果）会 fail 促查因，不发明通过容差。同合成器预编码帧仍字节相等作旁证。**不是**预览与导出已经一致；未推送 | 用户 t556u |
 | 177 | `design.md` §4.2 / §4.7 | S5 变速/多轨规则不清 | 4.7 只写「按轨道顺序和混合模式」；未写清谁在上、混合公式；4.2 未写明声画必须同映射才可放开 | **修改前**：4.2 缺口仅「graph 拒 rate≠1」；4.7 合成器内求值为「按轨道顺序/混合模式」，缺口「双方未实现」。**修改后**：4.2 写明 graph 已乘 rate、声音求值同样拒 rate≠1，放开前提是画面与声音同一映射；4.7 写明按 `Track.order` 升序（小在下、大在上）、时间线视频轨无 blendMode、不得套用图像 Layer.blendMode、仅 source-over+clip opacity，未实现前继续拒绝≠完成。本批**不**实现多轨/变速合成（避免只放开视频或发明 blend）。未推送 | 用户 t556u |
 | 178 | `s5_video_track_stack.dart`；`s1_native_cpu_frame_source.dart`；S5 多轨测试 | S5 多轨叠加 | 设计规则已写清；合成器仍拒多轨 | 按用户 t556u / §4.7：`S1NativeCpuFrameSource` 对多视频轨按 `Track.order` 升序拆成单轨 `TimelineVideoGraph` 采样，gap 跳过，source-over+`opacityQ16` 叠到不透明黑底；专测上轨不透明蓝盖住下轨红。`admitS5ProgramScope` / `TimelineVideoGraph` 仍拒多轨（encoder graph）。**变速未放开**（声画须同映射）。未推送；不得宣称一致 | 用户 t556u |
+| 179 | `s5_video_track_stack.dart`；`s1_native_cpu_frame_source.dart`；S5 多轨/透明度专测 | 多轨 opacity 重复施加 | 叠放调用 `previewTimelineDocumentAt`（native 已按 opacity 合成到不透明黑）后又 `sourceOver`×opacityQ16，50% 会重复变暗；单轨拆分还留下他轨 effect 导致 REF_NOT_FOUND | 确认重复后修正：叠放前 `projectJsonWithFullOpacityForTrackStack` 让预览按满不透明采样，source-over **只施加一次** sampled opacityQ16；单轨拆分丢掉他轨 clip 的 effects。专测：数学双倍变暗对照 + 集成 50% 与一次 source-over 对照（Δ≤8）。letterbox 不透明黑垫盖下层仍为缺口。未推送 | 用户 t556u |
+| 180 | `studio_sdk.dart` `_exportVideo`；`s5_export_multi_track_test.dart`；产品壳 OfflineRenderOutlet | 多轨导出入口 | SDK `exportVideo` 在 encodeS1 前 `TimelineVideoGraph(snapshot)` 拒多轨；合成器源已能叠 | `captureFrames` 为空且多视频轨时跳过 TimelineVideoGraph，走同一 `encodeS1`+`S1NativeCpuFrameSource` 叠放；`captureFrames` 非空仍 `S5_MULTI_VIDEO_TRACK_NOT_IMPLEMENTED`。产品壳 OfflineRenderOutlet 本就 encodeS1、不建 TimelineVideoGraph。专测 AddTrack+Paste 多轨导出成片。变速未放开。未推送；不得宣称一致 | 用户 t556u |
+| 181 | `s1_program_compositor.dart`；`apps/studio_demo/lib/main.dart` | 监视器字体绑定 | 启动时用 `workspace.current`（demo）解析 fontRefs；工作台工程 fontRefs 可能进不了合成器 | `coverageForCaption` 改为可变；`onComposeLiveDocumentBound` 时按工作台工程 `coverageForCaptionFromProjectFontRefs` 重绑。空/读不到仍回退 demo latin 夹具（夹具≠产品准入）。SDK `exportVideo` 字幕入口仍拒。未推送 | 用户 t556u |
+| 182 | `export_timeline_clone_test.dart`（已有） | Task 13 导出克隆验证 | 需核对是否已覆盖克隆独立性 | 已有专测覆盖：深拷贝后工程编辑不改克隆、`applyExportCloneEdit` 只改克隆、`fixExportCloneForTask` 固定本次导出、付费片段删除后字幕 timelineRange 保留等。本刀不重复造克隆测试。内嵌声音/六端/文件 LUT/captureFrames 非空二次编码/音频码率仍未完成。未推送 | 用户 t556u |
 
 ---
 

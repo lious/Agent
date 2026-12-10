@@ -48,7 +48,9 @@ final class S1ProgramCompositor implements ProgramCompositor {
 
   /// When non-null, caption entries are drawn after native compose via
   /// [drawCaptionsOntoProgramFrame]. Null + captions ⇒ [S1_CAPTIONS_UNSUPPORTED].
-  final CaptionCoverageForCaption? coverageForCaption;
+  /// Mutable so product shell can rebind when workbench project fontRefs load
+  /// (startup may have bound demo/empty fontRefs only).
+  CaptionCoverageForCaption? coverageForCaption;
 
   /// Sequence fps for caption delivery-frame hit testing. When null, read from
   /// [NormalizedTimelineSnapshot.fixedProjectJson] or refuse.

@@ -189,6 +189,147 @@ void main() {
   );
 
   test(
+    'S5: upper 50% opacity applies once — matches single source-over, not double darken',
+    () async {
+      if (lib == null) {
+        fail('native libstudio_media.so required');
+      }
+      final root = Directory.systemTemp.createTempSync('s5-opacity-once-');
+      addTearDown(() {
+        try {
+          root.deleteSync(recursive: true);
+        } catch (_) {}
+      });
+
+      final red = await _colorClip(root, 'red', 'red');
+      final blue = await _colorClip(root, 'blue', 'blue');
+
+      final w = StudioWorkspace.open(
+        profile: AppProfile(
+          appId: 'studio',
+          region: 'local',
+          features: {'project.metadata', 'media.local'},
+        ),
+        databasePath: '${root.path}/db',
+        tenantId: 'local',
+        workspaceId: 's5-opacity-once',
+        mediaLibraryPath: lib,
+        mediaRootPath: '${root.path}/media',
+      );
+      addTearDown(w.close);
+
+      w.openDemo();
+      await w.importVideo(
+        LocalFileGrant.fromUserSelection(red),
+        expectedRevision: w.current.revision,
+        acknowledgeVideoOnly: true,
+      );
+      await w.importVideo(
+        LocalFileGrant.fromUserSelection(blue),
+        expectedRevision: w.current.revision,
+        acknowledgeVideoOnly: true,
+      );
+
+      final twoTrackJson = _twoVideoTracks(w.current.toJson());
+      // Upper track (order=1) clip gets 50% opacity.
+      final seq = (twoTrackJson['sequences'] as List).first as Map;
+      final tracks = seq['tracks'] as List;
+      final upper = tracks.cast<Map>().singleWhere(
+        (t) => t['kind'] == 'video' && t['order'] == 1,
+      );
+      final upperClip = (upper['items'] as List).first as Map;
+      final upperClipId = upperClip['id'] as String;
+      final eid = const Uuid().v7();
+      final effects = List<dynamic>.from(twoTrackJson['effects'] as List? ?? []);
+      effects.add({
+        'id': eid,
+        'version': '1',
+        'owner': {'kind': 'clip', 'id': upperClipId},
+        'type': 'opacity',
+        'pluginVersion': '1.0.0',
+        'enabled': true,
+        'parameters': {'value': 0.5},
+        'keyframes': <dynamic>[],
+        'extensions': <String, dynamic>{},
+      });
+      twoTrackJson['effects'] = effects;
+      upperClip['effectIds'] = [
+        ...List<dynamic>.from(upperClip['effectIds'] as List? ?? const []),
+        eid,
+      ];
+
+      final twoTrackDoc = ProjectDocument.fromJson(twoTrackJson);
+      final source = S1NativeCpuFrameSource(
+        liveDocument: () => twoTrackDoc,
+        previewDocumentAt: w.previewTimelineDocumentAt,
+      );
+      final compositor = S1ProgramCompositor(
+        canvasWidth: 128,
+        canvasHeight: 72,
+        nativeFrameSource: source,
+      );
+      final snapshot = NormalizedTimelineSnapshot(
+        mediaVersionsByClipId: const {},
+        captionEntries: const [],
+        captionFonts: const [],
+        clipGainsByClipId: const {},
+        includeEmbeddedAudioInProgramAudio: false,
+        fixedProjectJson: Map<String, dynamic>.from(twoTrackDoc.toJson()),
+      );
+
+      final stacked = await compositor.composePixels(
+        ProgramCompositorInput(
+          snapshot: snapshot,
+          deliveryFrameIndex: 0,
+          limiterChoice: const ProgramLimiterChoice(enabled: false),
+        ),
+      );
+
+      // Reference: lower full + upper full, source-over once at 50%.
+      final lowerTrack = tracks.cast<Map>().singleWhere(
+        (t) => t['kind'] == 'video' && t['order'] == 0,
+      );
+      final lowerOnly = ProjectDocument.fromJson(
+        projectJsonWithSingleVideoTrack(
+          projectJson: twoTrackDoc.toJson(),
+          videoTrack: Map<String, dynamic>.from(lowerTrack),
+        ),
+      );
+      final upperFullJson = projectJsonWithFullOpacityForTrackStack(
+        projectJsonWithSingleVideoTrack(
+          projectJson: twoTrackDoc.toJson(),
+          videoTrack: Map<String, dynamic>.from(upper),
+        ),
+        clipId: upperClipId,
+      );
+      final upperOnly = ProjectDocument.fromJson(upperFullJson);
+      final lowerPrev = await w.previewTimelineDocumentAt(lowerOnly, Q.of(0));
+      final upperPrev = await w.previewTimelineDocumentAt(upperOnly, Q.of(0));
+      final ref = Uint8List.fromList(lowerPrev.rgba);
+      sourceOverVideoTrackRgba(
+        destination: ref,
+        source: Uint8List.fromList(upperPrev.rgba),
+        opacityQ16: 32768,
+      );
+
+      // Center pixel: stacked must match once-blend, not double-darken.
+      final mid = (stacked.width ~/ 2) + (stacked.height ~/ 2) * stacked.width;
+      final si = mid * 4;
+      for (var c = 0; c < 3; c++) {
+        expect(
+          (stacked.rgba[si + c] - ref[si + c]).abs(),
+          lessThanOrEqualTo(8),
+          reason:
+              'channel $c stacked=${stacked.rgba[si + c]} ref=${ref[si + c]} '
+              '(double opacity would push blue well below once-blend)',
+        );
+      }
+      // And not nearly black from double darken toward black.
+      expect(stacked.rgba[si] + stacked.rgba[si + 2], greaterThan(80));
+    },
+  );
+
+  test(
     'TimelineVideoGraph still refuses multi-track (encoder graph path)',
     () {
       expect(

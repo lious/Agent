@@ -52,6 +52,36 @@ Uint8List opaqueBlackProgramRgba(int width, int height) {
   return rgba;
 }
 
+
+/// Force [clipId] opacity effect to full (value=1, no keyframes) so native
+/// preview does not composite clip opacity onto opaque black before multi-track
+/// [sourceOverVideoTrackRgba] applies the sampled opacityQ16 once (design §4.7).
+Map<String, dynamic> projectJsonWithFullOpacityForTrackStack(
+  Map<String, dynamic> projectJson, {
+  required String clipId,
+}) {
+  final d = Map<String, dynamic>.from(projectJson);
+  final rawEffects = d['effects'];
+  if (rawEffects is! List) return d;
+  final effects = <Map<String, dynamic>>[];
+  for (final raw in rawEffects) {
+    if (raw is! Map) continue;
+    final e = Map<String, dynamic>.from(raw);
+    final owner = e['owner'];
+    if (e['type'] == 'opacity' && owner is Map && owner['id'] == clipId) {
+      e['parameters'] = {
+        ...Map<String, dynamic>.from((e['parameters'] as Map?) ?? const {}),
+        'value': 1.0,
+      };
+      e['keyframes'] = <dynamic>[];
+      e['enabled'] = true;
+    }
+    effects.add(e);
+  }
+  d['effects'] = effects;
+  return d;
+}
+
 /// Keep non-video tracks; replace video tracks with the single [videoTrack].
 Map<String, dynamic> projectJsonWithSingleVideoTrack({
   required Map<String, dynamic> projectJson,
@@ -73,6 +103,26 @@ Map<String, dynamic> projectJsonWithSingleVideoTrack({
     return seq;
   }).toList();
   d['sequences'] = sequences;
+  // Drop effects whose owner clips were on removed video tracks — otherwise
+  // ProjectDocument.fromJson throws REF_NOT_FOUND at /effects/owner.
+  final keptClipIds = <String>{
+    for (final seq in sequences)
+      for (final t in (seq['tracks'] as List))
+        if (t is Map)
+          for (final item in (t['items'] as List? ?? const []))
+            if (item is Map && item['id'] is String) item['id'] as String,
+  };
+  final rawEffects = d['effects'];
+  if (rawEffects is List) {
+    d['effects'] = [
+      for (final raw in rawEffects)
+        if (raw is Map)
+          if (raw['owner'] is! Map ||
+              raw['owner']['kind'] != 'clip' ||
+              keptClipIds.contains(raw['owner']['id']))
+            Map<String, dynamic>.from(raw),
+    ];
+  }
   return d;
 }
 
