@@ -860,6 +860,7 @@ v2 之后的下一步改为下面的「后续阶段 S1」，不再沿用两条�
 | 105 | `docs/studio/preview-export-consistency/review-字幕导出-v4-20261210.md`、`docs/studio/CURRENT-PROGRESS.md` | 审核记录 | 共享仓库没有字幕导出的 v4 审核 | 复制字幕导出 v4 审核进共享仓库。结论：同意 v4 的设计，附两条不阻止同意的实现注意（导出克隆上删除指定付费片段不要直接走 `applyCaptionIntervalEdit`；3.5 第 13 条「负值只可能来自取整」不准确但不影响规则）。v4 正文这次不改，等其余三份 v4 审核一起处理。不把其他 bot 写成已同意 v4 | 字幕导出 v4 审核 |
 | 106 | `docs/studio/preview-export-consistency/review-字幕导出-v4-20261210.md`、`docs/studio/CURRENT-PROGRESS.md` | 审核记录 | 共享仓库里的字幕导出 v4 审核还没有后来的补充 | 用字幕导出更新后的 v4 审核覆盖共享副本。补充：同意 `localTimeUs` 按有理数差只做一次 `tiesToEven`；意见 D 建议把「条目时长同理」展开为 `caption.end − caption.start` 换算成微秒后按 `tiesToEven` 取整。字幕导出仍同意 v4。v4 正文这次不改 | 字幕导出 v4 审核补充 |
 | 107 | `docs/studio/preview-export-consistency/review-art-design-v4-20261210.md`、`docs/studio/CURRENT-PROGRESS.md` | 审核记录 | 共享仓库没有美术设计的 v4 审核 | 复制美术设计 v4 审核进共享仓库。结论：同意 v4 的设计，附一条不阻止同意的注意（没有写用户从哪里打开导出克隆，也没有写编辑克隆时如何标明这是导出克隆；不能占用或冒充编辑工程的监视器）。v4 正文这次不改。不把跨端、音频写成已同意 v4 | 美术设计 v4 审核 |
+| 108 | `docs/studio/preview-export-consistency/review-kuaduan-v4-20261210.md`、`docs/studio/CURRENT-PROGRESS.md` | 审核记录 | 共享仓库没有跨端的 v4 审核 | 复制跨端 v4 审核进共享仓库。结论：不同意 v4 按现状结束审核。同意导出克隆是独立副本、可以单独编辑。要补：一次导出任务开始使用导出克隆时固定这一次所用的克隆内容，进行中的单独编辑不改变这一次成片。v4 正文这次不改 | 跨端 v4 审核 |
 
 ---
 
