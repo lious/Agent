@@ -2,9 +2,9 @@ import 'package:studio_contracts/studio_contracts.dart';
 
 import 'time.dart';
 
-/// Task 11 S5: speed change and multi-video-track are not in the program
-/// compositor yet. Call before composing / TimelineVideoGraph admit so the
-/// refuse is a StudioException (not a silent drop or StateError).
+/// Task 11 S5: TimelineVideoGraph remains single-video-track (multi-track uses
+/// the encodeS1 stack path). Constant linear rate is admitted here; piecewise /
+/// speed-curve kinds are refused at the clip timeMap.kind checks.
 void admitS5ProgramScope({
   required int videoTrackCount,
   required Iterable<Q> clipRates,
@@ -13,8 +13,8 @@ void admitS5ProgramScope({
     throw const StudioException('S5_MULTI_VIDEO_TRACK_NOT_IMPLEMENTED');
   }
   for (final rate in clipRates) {
-    if (rate != Q.of(1)) {
-      throw const StudioException('RETIME_RENDER_NOT_IMPLEMENTED');
+    if (rate <= Q.of(0)) {
+      throw const StudioException('TIME_MAP_MISMATCH');
     }
   }
 }

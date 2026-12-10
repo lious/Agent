@@ -2,7 +2,8 @@ import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/studio_document.dart';
 import 'package:test/test.dart';
 
-/// Task 11 S5: speed change and multi-track not in program compositor yet.
+/// Task 11 S5: TimelineVideoGraph stays single-track; constant linear rate is
+/// admitted. Multi-track uses encodeS1 stack (not this admit helper).
 void main() {
   test('admitS5ProgramScope refuses multiple video tracks', () {
     expect(
@@ -20,17 +21,34 @@ void main() {
     );
   });
 
-  test('admitS5ProgramScope refuses rate != 1', () {
+  test('admitS5ProgramScope allows constant linear rate≠1', () {
     expect(
       () => admitS5ProgramScope(
         videoTrackCount: 1,
         clipRates: [Q.of(2)],
       ),
+      returnsNormally,
+    );
+    expect(
+      () => admitS5ProgramScope(
+        videoTrackCount: 1,
+        clipRates: [Q.of(1, 2)],
+      ),
+      returnsNormally,
+    );
+  });
+
+  test('admitS5ProgramScope refuses non-positive rate', () {
+    expect(
+      () => admitS5ProgramScope(
+        videoTrackCount: 1,
+        clipRates: [Q.of(0)],
+      ),
       throwsA(
         isA<StudioException>().having(
           (e) => e.code,
           'code',
-          'RETIME_RENDER_NOT_IMPLEMENTED',
+          'TIME_MAP_MISMATCH',
         ),
       ),
     );

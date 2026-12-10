@@ -21,7 +21,8 @@ Map<String, dynamic> _prepareAudio(
   final segments = (recipe['segments'] as List).cast<Map<String, dynamic>>();
   var decodedFrames = 0;
   for (final segment in segments) {
-    final n = segment['sampleCount'] as int? ?? 0;
+    final n = (segment['decodeSampleCount'] as int?) ??
+        (segment['sampleCount'] as int? ?? 0);
     if (segment['streamIndex'] != null && n > 0) decodedFrames += n;
   }
   admitPrepareAudioRecipe(
@@ -59,7 +60,12 @@ Map<String, dynamic> _prepareAudio(
   try {
     for (final segment in segments) {
       check();
-      final n = segment['sampleCount'] as int;
+      final destN = segment['sampleCount'] as int;
+      final decodeN =
+          (segment['decodeSampleCount'] as int?) ?? destN;
+      if (decodeN < 1) {
+        throw const StudioException('AUDIO_SEGMENT_RANGE');
+      }
       if (segment['streamIndex'] == null) {
         pcmByIndex.add(null);
         continue;
@@ -75,21 +81,32 @@ Map<String, dynamic> _prepareAudio(
               'outputPath': decoded.path,
               'streamIndex': segment['streamIndex'],
               'startSample': segment['startSample'],
-              'sampleCount': n,
+              'sampleCount': decodeN,
             }),
           ),
         );
         check();
         source = decoded.openSync();
-        final bytes = source.readSync(n * 8);
-        if (bytes.length != n * 8) {
+        final bytes = source.readSync(decodeN * 8);
+        if (bytes.length != decodeN * 8) {
           throw const StudioException('PCM_READ_FAILED');
         }
-        pcmByIndex.add(
-          Float32List.fromList(
-            bytes.buffer.asFloat32List(bytes.offsetInBytes, n * 2),
-          ),
+        var pcm = Float32List.fromList(
+          bytes.buffer.asFloat32List(bytes.offsetInBytes, decodeN * 2),
         );
+        final rateRaw = segment['rate'];
+        final rate = rateRaw is Map
+            ? Q.fromJson(Map<String, dynamic>.from(rateRaw))
+            : Q.of(1);
+        if (rate != Q.of(1) || decodeN != destN) {
+          // Constant linear rate: same sourceTime=timelineOffset*rate as video.
+          pcm = mapConstantRateStereoPcm(
+            source: pcm,
+            destFrames: destN,
+            rate: rate,
+          );
+        }
+        pcmByIndex.add(pcm);
       } finally {
         source?.closeSync();
         if (decoded.existsSync()) decoded.deleteSync();

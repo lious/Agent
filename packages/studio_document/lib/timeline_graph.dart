@@ -111,9 +111,14 @@ final class TimelineVideoGraph {
           }
         }
       }
-      if (clip['source'] != null &&
-          Q.fromJson(clip['timeMap']['rate']) != Q.of(1)) {
-        throw const StudioException('RETIME_RENDER_NOT_IMPLEMENTED');
+      if (clip['source'] != null) {
+        final tm = clip['timeMap'];
+        if (tm is! Map || tm['kind'] != 'linear') {
+          throw const StudioException('RETIME_RENDER_NOT_IMPLEMENTED');
+        }
+        if (Q.fromJson(tm['rate']) <= Q.of(0)) {
+          throw const StudioException('TIME_MAP_MISMATCH');
+        }
       }
     }
   }

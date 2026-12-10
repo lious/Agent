@@ -69,15 +69,19 @@ final class S1NativeCpuFrameSource {
 
     final docJson = Map<String, dynamic>.from(doc.toJson());
     final videoTracks = videoTracksSortedByOrder(docJson);
-    // Design §4.2: refuse rate≠1 until video+audio share the same mapping.
+    // Design §4.2: constant linear rate shares sourceTime=timelineOffset*rate
+    // with program audio prepare remap. Piecewise / curves still refused.
     for (final track in videoTracks) {
       for (final item in (track['items'] as List? ?? const [])) {
         if (item is! Map) continue;
         final timeMap = item['timeMap'];
-        if (timeMap is Map &&
-            Q.fromJson(Map<String, dynamic>.from(timeMap['rate'] as Map)) !=
-                Q.of(1)) {
+        if (timeMap is! Map) continue;
+        if (timeMap['kind'] != 'linear') {
           throw const StudioException('RETIME_RENDER_NOT_IMPLEMENTED');
+        }
+        if (Q.fromJson(Map<String, dynamic>.from(timeMap['rate'] as Map)) <=
+            Q.of(0)) {
+          throw const StudioException('TIME_MAP_MISMATCH');
         }
       }
     }

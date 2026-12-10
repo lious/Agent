@@ -100,12 +100,14 @@ final class NativeProductShellProgramAudioEvaluator
     for (final contribution in contributions) {
       final track = contribution.track;
       final clip = contribution.clip;
-      if (Q.fromJson(
-            Map<String, dynamic>.from(clip['timeMap']['rate'] as Map),
-          ) !=
-          Q.of(1)) {
+      final timeMap = Map<String, dynamic>.from(clip['timeMap'] as Map);
+      // Design §4.2: constant linear rate only; speed curve / piecewise out of batch.
+      if (timeMap['kind'] != 'linear') {
         throw const StudioException('RETIME_RENDER_NOT_IMPLEMENTED');
       }
+      final rate = Q.fromJson(
+        Map<String, dynamic>.from(timeMap['rate'] as Map),
+      );
       final source = clip['source'];
       if (source is! Map) {
         throw const StudioException('SOURCE_REQUIRED');
@@ -138,6 +140,20 @@ final class NativeProductShellProgramAudioEvaluator
             48000,
             Rounding.tiesToEven,
           ).toInt();
+      final decodeCount = sampleIndex(
+        Q.fromJson(
+          Map<String, dynamic>.from(clip['sourceRange']['duration'] as Map),
+        ),
+        48000,
+        Rounding.tiesToEven,
+      ).toInt();
+      if (decodeCount < 1 || end <= start) {
+        throw const StudioException('AUDIO_SEGMENT_RANGE');
+      }
+      // rate is also embedded by officialClipGainForAudioSegment for mix gain + remap.
+      if (rate <= Q.of(0)) {
+        throw const StudioException('TIME_MAP_MISMATCH');
+      }
       if (contribution.embeddedFromVideo) {
         final audios = (fact['streams'] as List)
             .where((st) => st['type'] == 'audio')
@@ -157,6 +173,8 @@ final class NativeProductShellProgramAudioEvaluator
           'streamIndex': raw['index'],
           'destStart': start,
           'sampleCount': end - start,
+        'decodeSampleCount': decodeCount,
+          'decodeSampleCount': decodeCount,
           'startSample': sampleIndex(
             origin +
                 Q.fromJson(

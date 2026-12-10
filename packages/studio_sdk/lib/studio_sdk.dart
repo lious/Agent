@@ -2334,8 +2334,12 @@ final class StudioWorkspace {
       for (final contribution in contributions) {
         final track = contribution.track;
         final clip = contribution.clip;
-        if (Q.fromJson(clip['timeMap']['rate']) != Q.of(1)) {
+        final timeMap = clip['timeMap'] as Map;
+        if (timeMap['kind'] != 'linear') {
           throw const StudioException('RETIME_RENDER_NOT_IMPLEMENTED');
+        }
+        if (Q.fromJson(timeMap['rate']) <= Q.of(0)) {
+          throw const StudioException('TIME_MAP_MISMATCH');
         }
         final asset = (d['assets'] as List).singleWhere(
           (a) => a['id'] == clip['source']['id'],
@@ -2374,6 +2378,11 @@ final class StudioWorkspace {
             'streamIndex': raw['index'],
             'destStart': start,
             'sampleCount': end - start,
+            'decodeSampleCount': sampleIndex(
+              Q.fromJson(clip['sourceRange']['duration']),
+              48000,
+              Rounding.tiesToEven,
+            ).toInt(),
             'startSample': sampleIndex(
               origin + Q.fromJson(clip['sourceRange']['start']),
               48000,
@@ -2412,6 +2421,11 @@ final class StudioWorkspace {
           'streamIndex': raw['index'],
           'destStart': start,
           'sampleCount': end - start,
+          'decodeSampleCount': sampleIndex(
+            Q.fromJson(clip['sourceRange']['duration']),
+            48000,
+            Rounding.tiesToEven,
+          ).toInt(),
           'startSample': sampleIndex(
             origin + Q.fromJson(clip['sourceRange']['start']),
             48000,
@@ -2665,8 +2679,12 @@ final class StudioWorkspace {
       if (track['muted'] == true) continue;
       for (final clip in track['items']) {
         if (clip['source'] == null || clip['enabled'] == false) continue;
-        if (Q.fromJson(clip['timeMap']['rate']) != Q.of(1)) {
+        final timeMap = clip['timeMap'] as Map;
+        if (timeMap['kind'] != 'linear') {
           throw const StudioException('RETIME_RENDER_NOT_IMPLEMENTED');
+        }
+        if (Q.fromJson(timeMap['rate']) <= Q.of(0)) {
+          throw const StudioException('TIME_MAP_MISMATCH');
         }
         final a = assets[clip['source']['id']];
         // Image Asset clips: streamId=null, empty streams. Do not singleWhere
@@ -2760,6 +2778,11 @@ final class StudioWorkspace {
             'streamIndex': index,
             'destStart': start,
             'sampleCount': end - start,
+            'decodeSampleCount': sampleIndex(
+              Q.fromJson(clip['sourceRange']['duration']),
+              48000,
+              Rounding.tiesToEven,
+            ).toInt(),
             'startSample': sampleIndex(
               origin + Q.fromJson(clip['sourceRange']['start']),
               48000,
@@ -2801,6 +2824,11 @@ final class StudioWorkspace {
             'streamIndex': audios.isEmpty ? null : audios.single['index'],
             'destStart': start,
             'sampleCount': end - start,
+            'decodeSampleCount': sampleIndex(
+              Q.fromJson(clip['sourceRange']['duration']),
+              48000,
+              Rounding.tiesToEven,
+            ).toInt(),
             'startSample': sampleIndex(
               origin + Q.fromJson(clip['sourceRange']['start']),
               48000,

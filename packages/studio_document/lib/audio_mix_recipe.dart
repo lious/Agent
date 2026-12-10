@@ -122,6 +122,50 @@ GainEnvelope? gainEnvelopeFromAudioSegmentJson(Object? raw) {
   ]);
 }
 
+
+/// Map decoded source PCM onto destination timeline frames with constant linear
+/// rate: `sourceSample = sampleIndex(rate * (i/48000), 48000, tiesToEven)`.
+/// Same formula as video `sourceTime = timelineOffset * rate` (design §4.2).
+/// Does not implement speed curves / piecewise TimeMap.
+Float32List mapConstantRateStereoPcm({
+  required Float32List source,
+  required int destFrames,
+  required Q rate,
+}) {
+  if (rate <= Q.of(0)) {
+    throw const StudioException('TIME_MAP_MISMATCH');
+  }
+  if (destFrames < 1 || source.length % 2 != 0) {
+    throw const StudioException('AUDIO_PCM_INVALID');
+  }
+  final srcFrames = source.length ~/ 2;
+  if (rate == Q.of(1)) {
+    if (srcFrames < destFrames) {
+      throw const StudioException('AUDIO_PCM_INVALID');
+    }
+    if (srcFrames == destFrames) return Float32List.fromList(source);
+    return Float32List.fromList(source.sublist(0, destFrames * 2));
+  }
+  final out = Float32List(destFrames * 2);
+  for (var i = 0; i < destFrames; i++) {
+    var srcIndex = sampleIndex(
+      rate * Q.of(i, 48000),
+      48000,
+      Rounding.tiesToEven,
+    ).toInt();
+    // Half-open timeline: last dest frame can ties-round to srcFrames.
+    if (srcIndex == srcFrames && srcFrames > 0) {
+      srcIndex = srcFrames - 1;
+    }
+    if (srcIndex < 0 || srcIndex >= srcFrames) {
+      throw const StudioException('AUDIO_PCM_INVALID');
+    }
+    out[i * 2] = source[srcIndex * 2];
+    out[i * 2 + 1] = source[srcIndex * 2 + 1];
+  }
+  return out;
+}
+
 /// Reconstruct mix48k [PcmInput] gain fields from a prepareAudio segment map.
 PcmInput pcmInputFromAudioSegment({
   required Map segment,

@@ -613,8 +613,8 @@ v2、v3 的要求：这些效果都只能由节目合成器算出并画进节目
 | 监视器出口 | 显示合成器按变速映射算出的节目帧。 |
 | 导出出口 | 编码同一节目帧序列；不得再静默 skip rate≠1 clip。 |
 | 一致判定 | 预览中「变快/变慢」的段落在成片同一时间结构出现，同一交付帧画面相同。 |
-| 缺口 | graph 源时间公式已乘 `timeMap.rate`，但准入仍拒 rate≠1；节目声音求值（`product_shell_program_audio_evaluator` / prepareAudio）同样拒 rate≠1。speed curve 在 unsupported 列表。**画面和声音必须同一映射**：不得只放开视频 rate 而让声音仍按 rate=1。未完成前拒绝带变速的「一致」导出；拒绝不是完成。 |
-| 本刀核查（2026-12-10） | **画面**：`TimelineVideoGraph` 已有 `sourceTime = sourceStart + (time-start)*rate`，一旦准入放开即可按同一公式取源；当前仍拒。**声音**：`sm_decode_audio` 仅支持连续 `{startSample,sampleCount}` 的 1:1 解码，recipe **无 rate**；`audio_pipeline`/`prepareAudio` 把解码 PCM 1:1 写入 dest；求值器在组 segment 前就拒 rate≠1。**卡点**：节目声音求值/prepare 路径没有恒定 rate→源样本映射（也没有按 rate 重采样的一步）。因此本批**不能**只放开视频；两侧继续 `RETIME_RENDER_NOT_IMPLEMENTED`。不发明 speed curve，不改节目时长定义。 |
+| 缺口 | **恒定 linear rate**：画面与节目声音 prepare 已按同一 `sourceTime = timelineOffset * rate` 放开；piecewise / speed curve 仍拒。监视器是否已播放变速、成片像素/样本是否与预览一致，仍未宣称。S2 文件 LUT、非空字幕 SDK 冻结、S6 六端、音频码率档仍未完成。 |
+| 本刀核查与落地（2026-12-10） | **画面**：`TimelineVideoGraph` 用 `sourceTime = sourceStart + (time-start)*rate`；准入已放开**恒定 linear** rate（piecewise/曲线仍拒）。**声音**：segment JSON 上的 `rate` 以前只驱动增益包络；现 `prepareAudio` 按 `sourceRange.duration` 解码后经 `mapConstantRateStereoPcm`（`sourceSample = sampleIndex(rate * i/48000)`）映射到时间线帧，与画面同一公式。`sm_decode_audio` 本身仍是 1:1 连续读。speed curve / piecewise 仍 `RETIME_RENDER_NOT_IMPLEMENTED`。不改节目时长定义。**未宣称**预览与导出已整体一致。 |
 | 负责边界 | 本方案；具体解码/重采样实现可与核心 NLE/SDK 共背。 |
 | 实现前规则（本批补清） | 1. 交付帧→源时间：`sourceTime = timelineOffset * rate`（与 graph 现式一致）。2. 同一 clip 的画面采样与声音采样必须用同一 `rate` 映射到源时间轴。3. 放开准入的前提是：native/CPU 合成路径与节目声音求值**同时**接受并应用该映射；只改一边视为未完成。4. speed curve 仍不在本批范围。 |
 
@@ -1053,6 +1053,8 @@ v2 之后的下一步改为下面的「后续阶段 S1」，不再沿用两条�
 | 198 | `s5_retime_both_sides_refuse_test.dart`；`s5_export_multi_track_test.dart` | 变速双端拒绝 + 多轨 capture+remap | 易误放视频或漏测 remap 抽帧 | **保持** `RETIME_RENDER_NOT_IMPLEMENTED`：S1 帧源与节目声音求值双端专测；声音仍无 rate 映射，不单放视频。另补多轨 + 非空 captureFrames + size remap 行为测（encodeS1 一次编码、画布尺寸抽帧、成片 64×36）。未推送；不得宣称一致 | 用户 t556u |
 | 199 | `task13_embedded_audio_preview_export_linux_test.dart` | 成片解码比 prepare 多 128 立体声帧是什么 | 注释写 prep/dec/delta/bestLag，运行未打印；未定性 128 | **修改前**：只知 decFrames=prepFrames+128、bestLag=0、宽阈值。**修改后**：运行打印 `prepFrames`/`decFrames`/`frameDelta`/`bestLag`；确认 frame=立体声样本对（bytes/8），不是把交错 float 当成帧；本 1s@48k 夹具 `frameDelta=128` = `ceil(48000/1024)*1024-48000`，属 **导出 AAC 1024 帧边界尾部填充**（解码器 Skip Samples/priming 已去掉，lag 搜索仍 bestLag=0）；尾 128 帧相对信号近静音（tailPeak/signalPeak、tailRms/signalRms 均 ≪5%），记录去掉该近静音尾部后的 maxAbs/meanAbs（与按较短长度比相同）。**不裁有内容样本**；宽阈值仍在；**不写成声音已一致**。未推送 | 用户 t556u |
 | 200 | `design.md` §4.2；`s5_retime_both_sides_refuse_test.dart` | 变速两侧能否接同一 `sourceTime=timelineOffset*rate` | 只知双端仍拒，未写清音频卡点 | **修改前**：双端拒绝，未拆能力。**修改后**：核查结论——画面 graph 公式已乘 rate，具备接同一映射的基础但仍准入拒绝；声音 `sm_decode_audio`/`prepareAudio` 仅 1:1、无 rate 字段，卡在节目声音求值组 segment / native 连续解码这一步。**两侧继续拒绝**，不单放视频，不发明 speed curve。S2 文件 LUT、SDK 非空字幕冻结、S6 六端、音频码率：**无真实同一合成器实现，不标完成、不发明 kbps、不改冻结测试**。未宣称一致 | 用户 t556u |
+| 201 | `audio_mix_recipe.dart` `mapConstantRateStereoPcm`；`audio_pipeline.dart`；`product_shell_program_audio_evaluator.dart`；`s1_native_cpu_frame_source.dart`；`timeline_graph.dart`；`s5_program_scope.dart`；`studio_sdk.dart` | 恒定 linear 变速声画同一映射 | 上刀结论声音无 rate 波形映射，两侧拒 | **修改前**：两侧 `RETIME_RENDER_NOT_IMPLEMENTED`；segment.`rate` 仅增益包络。**修改后**：新增 `mapConstantRateStereoPcm`（`sampleIndex(rate*i/48000)`，半开末端钳制）；prepare 按 `decodeSampleCount=sourceRange.duration` 解码再映射到时间线帧；画面准入放开 linear rate；piecewise/曲线仍拒。专测 rate=2 画面 `sourceTime` 与声音非静音 prepare。speed curve 不在本批。未推送；**不得宣称预览导出已一致** | 用户 t556u |
+| 202 | S2 LUT / 字幕冻结 / S6 / 音频码率 | 其余缺口 | 仍缺真实同一合成器实现 | **保持诚实拒绝**：文件 LUT `S2_LUT_FILE_NOT_IMPLEMENTED`；SDK 非空字幕冻结未改；只 Linux 不写六端；音频码率不发明 kbps。未宣称一致 | 用户 t556u |
 
 ---
 
