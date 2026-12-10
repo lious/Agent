@@ -68,6 +68,12 @@ final class TimelineVideoGraph {
     final tracks = (s['tracks'] as List)
         .where((t) => t['kind'] == 'video')
         .toList();
+    // S5: multi-video-track not in program compositor yet — StudioException
+    // before tracks.single StateError.
+    admitS5ProgramScope(
+      videoTrackCount: tracks.length,
+      clipRates: const [],
+    );
     _items = tracks.isEmpty
         ? []
         : List<Map<String, dynamic>>.from(

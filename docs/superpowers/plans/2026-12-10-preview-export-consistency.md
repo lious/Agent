@@ -207,7 +207,7 @@ Task 7 接口名称（对应设计稿第 4、7 节「合成之后」/ S1；编�
 - 起点对照：`native/studio_media/src/studio_media.cpp`、`packages/studio_document/lib/timeline_graph.dart`
 - **不做：** 不合入旧阶段 1 `76da0a2e` / 两条消费者各自采样的共享裁切
 
-- [ ] **Step 1:** 监视器显示合成器的节目帧，默认导出编码同一合成器的节目帧序列。**已接线（仍未完成）：** Linux 桌面 `studio_demo` 在能加载 `libstudio_media.so` 时注入 `S1NativeCpuFrameSource`；导出读 `fixedProjectJson` 冻结工程；帧率用 `sequenceFrameRate`；`encodeS1ProgramFrameSequence` 条件导出避开 Web `dart:io`。**进展（摘要，t556u）：** 空间上限/native sampleCount 顶到 schema 8192 / 8h@48k；S1 未压缩通路接导出尺寸/帧率；`TimelineVideoGraph`+native 静帧预览+S1 铺画布；native `sm_export`/probe 静帧测试通过；`encodeS1` 用预览源导出图片的测试通过；`admitImageAssetExportSource` 段测试只测辅助函数，**没有**走完整 `exportVideo`，不得写成整条 exportVideo 图片路径已被端到端证明。`exportVideo` 在 captureFrames 空时一律走 `encodeS1`（含有声、dissolve、opacity、luma；`videoReencodedAfterCompose=false`）；有声 size/fps remap 专测已证明输出带音频且无二次视频编码；encodeS1 mux 的 `-shortest` 在 1s 夹具上未把节目时长截到序列以下；dissolve/opacity/luma size remap 专测已绿。**仍缺：** `captureFrames` 非空时 needsRemap 仍可能二次编码（native `captureFrames`≤4，交不出整段未压缩序列）；dissolve/opacity/luma 在 captureFrames 空时已走 encodeS1；S2 colorBasic 已进 encodeS1（文件 LUT 仍拒）；S3 产品壳节目声出口（`previewCanPlayProgramAudio=renderAudio` 只表示导出有节目声贡献，**不是**产品壳监视器已能播）；S4 字形已部分接线（shaper→coverage、S1/encodeS1；产品 exportVideo 仍拒）；S5/S6；Task 13。不得宣称预览与导出已经一致。
+- [ ] **Step 1:** 监视器显示合成器的节目帧，默认导出编码同一合成器的节目帧序列。**已接线（仍未完成）：** Linux 桌面 `studio_demo` 在能加载 `libstudio_media.so` 时注入 `S1NativeCpuFrameSource`；导出读 `fixedProjectJson` 冻结工程；帧率用 `sequenceFrameRate`；`encodeS1ProgramFrameSequence` 条件导出避开 Web `dart:io`。**进展（摘要，t556u）：** 空间上限/native sampleCount 顶到 schema 8192 / 8h@48k；S1 未压缩通路接导出尺寸/帧率；`TimelineVideoGraph`+native 静帧预览+S1 铺画布；native `sm_export`/probe 静帧测试通过；`encodeS1` 用预览源导出图片的测试通过；`admitImageAssetExportSource` 段测试只测辅助函数，**没有**走完整 `exportVideo`，不得写成整条 exportVideo 图片路径已被端到端证明。`exportVideo` 在 captureFrames 空时一律走 `encodeS1`（含有声、dissolve、opacity、luma；`videoReencodedAfterCompose=false`）；有声 size/fps remap 专测已证明输出带音频且无二次视频编码；encodeS1 mux 的 `-shortest` 在 1s 夹具上未把节目时长截到序列以下；dissolve/opacity/luma size remap 专测已绿。**仍缺：** `captureFrames` 非空时 needsRemap 仍可能二次编码（native `captureFrames`≤4，交不出整段未压缩序列）；dissolve/opacity/luma 在 captureFrames 空时已走 encodeS1；S2 colorBasic 已进 encodeS1（文件 LUT 仍拒）；S3 产品壳监视器与 OfflineRenderOutlet 已共 `previewCanPlayProgramAudioFromEvaluator`+`prepareProgramAudio`；Foundation `exportVideo` 的 `renderAudio`≠产品壳 Pulse；S4 字形已部分接线（shaper→coverage、S1/encodeS1；产品 exportVideo 仍拒）；S5/S6；Task 13。不得宣称预览与导出已经一致。
 - [ ] **Step 2:** 预览显示改为合成后的等比缩小。**已接线（条件满足时）：** 注入 `nativeFrameSource` 后监视器用 `scaleProgramFrameProportionally` 显示。无原生源时只显示诚实状态文案。
 
 - [ ] **Step 3（用户 t542u，与 S1 同一批；用户 t552u 已授权进入编码切片）：** 参数对齐（设计 3.10）和 S1 一起做。范围是播放器、时间线、导出、代理文件、工程的分辨率、帧率、码率，对齐剪映和 Adobe。不把这一步缩成只去掉监视器长边 128。挡住 4K 的节目帧路径 2048、代理文件长边 128、导出缺少的分辨率档和码率档，列入这一批。本步待其他 bot 审设计补充。字幕导出有条件同意：覆盖 4K 写成宽和高都至少到 3840；帧率不同时每个输出帧只取某一个交付帧已经合成好的节目帧，只复制或丢弃，不混合、不插值；宽高比不同时等比缩放后居中，空出来的地方按合成器背景规则，不裁字幕，不拉伸。这三句已写入设计 3.10。跨端指出代理缺固定尺寸 720P，源解码、`max_pixels` 和 render 也卡在 2048，上限若只到 3840 仍挡 schema 8192；等比放大不在 1.2 第 3 条。音频指出音频码率档和采样率没写，帧率转换不能改节目时长、不能重采样节目声音、不能写成和预览逐交付帧已经一致。这些已补进设计 3.10，仍待再审。跨端再审 `e912b6c2` 时指出：代理 720P 写成固定尺寸 1280×720，源不是 16:9 时没写拉伸还是补边。已改成不拉伸、不在代理文件里补边，输出宽高比与源一致。跨端再指出「算法与 lightweight540p 相同」和竖屏固定宽 720 对不上。已改成 720P 固定短边 720：横屏固定高 720，竖屏固定宽 720。`lightweight540p` 一律固定高，竖屏不同。音频指出 44.1 kHz 转换没写保持节目时长，也没写不在 1.2 第 3 条里。美术设计同意 `892e95c0` 作为规划记录，不是同意进入编码，并指出源的短边已经小于 720 时，短边 720 的公式会把代理放大，文中没写放大还是保持源尺寸。已补：源的短边已经小于或等于 720 时，代理 720P 保持源尺寸，不放大。用户 t550u 指出小于 720 时不应该生成代理。已改成：源的短边小于 720 时不生成代理 720P；等于 720 时同样不生成。已补：转换保持节目时长，不改变音高，不写成 1.2 已经允许的差异。同意之前不改代理 128、2048 和导出预设。
@@ -237,17 +237,17 @@ Task 7 接口名称（对应设计稿第 4、7 节「合成之后」/ S1；编�
 
 ### Task 11: S5 — 变速与多轨叠加
 
-- [ ] **Step 1:** 在节目合成器里补变速映射和多轨合成规则；未完成前诚实拒绝。
+- [ ] **Step 1:** 在节目合成器里补变速映射和多轨合成规则；未完成前诚实拒绝。**进展（t556u）：** `admitS5ProgramScope`；多轨 `S5_MULTI_VIDEO_TRACK_NOT_IMPLEMENTED`（先于 `tracks.single`）；变速仍 `RETIME_RENDER_NOT_IMPLEMENTED`。合成规则未实现，拒绝≠完成；不得宣称一致。
 
 ### Task 12: S6 — 六端落点
 
-- [ ] **Step 1:** 逐端确认能否运行同一个合成器；不能运行的端诚实失败并列入缺口。
+- [ ] **Step 1:** 逐端确认能否运行同一个合成器；不能运行的端诚实失败并列入缺口。**进展（t556u）：** 六端矩阵测试：仅 Linux 本工作区可跑；其余五端 `S6_ENDPOINT_COMPOSITOR_UNAVAILABLE`；不标真机/商店/付费通过；Linux≠六端一致。
 
 ## 阶段四：测试（在编码之后）
 
 ### Task 13: 同一交付帧对照
 
-- [ ] **Step 1:** 比较同一交付帧的预览节目帧（取自合成器输出）与成片抽帧。
+- [ ] **Step 1:** 比较同一交付帧的预览节目帧（取自合成器输出）与成片抽帧。**进展（t556u）：** `sameDeliveryFramePixels` 助手与夹具测试；**不是**产品预览↔成片已对齐。
 - [ ] **Step 2:** 导出克隆验证：克隆生成后编辑编辑工程，克隆不变；编辑克隆，编辑工程不变；任务进行中再编辑不改变这一次成片；单独编辑清单能列出固定版相对快照的差异。
 - [ ] **Step 3:** 内嵌声音验证：在会触发内嵌声音进入节目声音的工程上，预览与成片不得出现「成片有、预览无」。
 - [ ] **Step 4:** 声称完成前，按 `verification-before-completion` 提供刚跑过的验证证据。
