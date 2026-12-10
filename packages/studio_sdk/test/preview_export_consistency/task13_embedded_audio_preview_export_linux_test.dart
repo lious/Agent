@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:io';
 
@@ -13,8 +14,11 @@ import 'package:test/test.dart';
 /// audio, preview-side prepare and export must not create「成片有、预览无」.
 ///
 /// Linux prepareAudio/mix48k + export mux, plus decoded AAC vs prepare PCM
-/// sample audit (f32le, frame counts, lag search). Wide sanity thresholds are
-/// NOT「声音已一致」. Not a claim that the product monitor already played.
+/// sample audit (f32le stereo **frames** = bytes/8, lag search, trailing-pad
+/// characterization). Runtime prints prepFrames/decFrames/frameDelta/bestLag.
+/// +128 on the 1s@48k fixture is AAC 1024-frame trailing pad (near silence),
+/// not priming shift and not a stereo-as-frames counting bug. Wide sanity
+/// thresholds are NOT「声音已一致」. Not monitor playback.
 String? _mediaLibrary() {
   final env = Platform.environment['STUDIO_MEDIA_LIBRARY'];
   if (env != null && env.isNotEmpty && File(env).existsSync()) return env;
@@ -211,8 +215,7 @@ void main() {
       expect(types.contains('video'), isTrue);
 
       // Decode export AAC → f32le stereo 48k and audit vs prepare PCM.
-      // Honest limits: sample counts need not match (AAC trailing pads);
-      // wide maxAbs/meanAbs thresholds are sanity only — NOT「声音已一致」.
+      // Frame = one stereo sample pair (8 bytes). Not「声音已一致」.
       final decoded = File('${root.path}/export-decoded.f32');
       final dec = await Process.run('ffmpeg', [
         '-v',
@@ -232,22 +235,17 @@ void main() {
       expect(dec.exitCode, 0, reason: '${dec.stderr}');
       final prepBytes = File(previewEval.path).readAsBytesSync();
       final decBytes = decoded.readAsBytesSync();
+      expect(prepBytes.length % 8, 0, reason: 'prepare is stereo f32 frames');
       expect(decBytes.length % 8, 0, reason: 'decoded must be stereo f32 frames');
       final prepBd = ByteData.sublistView(prepBytes);
       final decBd = ByteData.sublistView(decBytes);
+      // Stereo frame count — NOT treating interleaved floats as frames.
       final prepFrames = prepBytes.length ~/ 8;
       final decFrames = decBytes.length ~/ 8;
       expect(prepFrames, previewEval.sampleCount);
-      // Observed on this 1s sine fixture: decFrames = prepFrames + 128.
-      // Do not treat equal length as required; record the delta.
+      expect(prepFrames * 2, prepBytes.length ~/ 4,
+          reason: 'prep float count is 2× stereo frames (L/R), not frame count');
       final frameDelta = decFrames - prepFrames;
-      expect(
-        frameDelta.abs(),
-        lessThanOrEqualTo(2048),
-        reason:
-            'prepFrames=$prepFrames decFrames=$decFrames delta=$frameDelta '
-            '(AAC pad/delay residue; not identical sample counts)',
-      );
 
       double meanAbsAtLag(int lagFrames) {
         final n = prepFrames < (decFrames - lagFrames)
@@ -278,7 +276,6 @@ void main() {
           bestLag = lag;
         }
       }
-      // Negative lag: prepare delayed relative to decode start.
       for (var lag = 1; lag <= 512; lag++) {
         final n =
             prepFrames - lag < decFrames ? prepFrames - lag : decFrames;
@@ -300,18 +297,87 @@ void main() {
           bestLag = -lag;
         }
       }
-      // This fixture's best lag is 0 — no fixed AAC priming shift improves
-      // meanAbs. Length still differs (delta frames). Not「已对齐」.
+
+      // Required runtime print — comments alone were not visible in prior runs.
+      // ignore: avoid_print
+      print(
+        'AUDIO_PCM_AUDIT prepFrames=$prepFrames decFrames=$decFrames '
+        'frameDelta=$frameDelta bestLag=$bestLag bestMean=$bestMean',
+      );
+
+      expect(
+        frameDelta.abs(),
+        lessThanOrEqualTo(2048),
+        reason:
+            'prepFrames=$prepFrames decFrames=$decFrames frameDelta=$frameDelta '
+            'bestLag=$bestLag',
+      );
+      // This 1s@48k fixture: export AAC pads to next 1024-sample frame.
+      // ceil(48000/1024)*1024 - 48000 = 128. Not AAC priming (Skip Samples
+      // already removed by decoder) and not a stereo-as-frames counting bug.
+      final aacFramePad = ((prepFrames + 1023) ~/ 1024) * 1024 - prepFrames;
+      expect(
+        frameDelta,
+        aacFramePad,
+        reason:
+            'prepFrames=$prepFrames decFrames=$decFrames frameDelta=$frameDelta '
+            'aacFramePad=$aacFramePad — expect trailing AAC frame pad',
+      );
       expect(
         bestLag,
         0,
         reason:
             'bestLag=$bestLag bestMean=$bestMean frameDelta=$frameDelta; '
-            'fixed delay search did not beat lag 0 on this sine',
+            'not encoder priming shift on this sine',
       );
 
-      // Lag-0 compare on the shorter length only (historical knife metric).
-      final nFloat = (prepFrames < decFrames ? prepFrames : decFrames) * 2;
+      // Characterize the extra dec frames after prepFrames.
+      expect(decFrames, greaterThan(prepFrames));
+      var signalSumSq = 0.0;
+      var tailSumSq = 0.0;
+      var tailPeak = 0.0;
+      var signalPeak = 0.0;
+      for (var i = 0; i < prepFrames; i++) {
+        for (var c = 0; c < 2; c++) {
+          final v = decBd.getFloat32(i * 8 + c * 4, Endian.little).abs();
+          signalSumSq += v * v;
+          if (v > signalPeak) signalPeak = v;
+        }
+      }
+      for (var i = prepFrames; i < decFrames; i++) {
+        for (var c = 0; c < 2; c++) {
+          final v = decBd.getFloat32(i * 8 + c * 4, Endian.little).abs();
+          tailSumSq += v * v;
+          if (v > tailPeak) tailPeak = v;
+        }
+      }
+      final signalRmsVal = math.sqrt(signalSumSq / (prepFrames * 2));
+      final tailRmsVal = math.sqrt(tailSumSq / (frameDelta * 2));
+      // ignore: avoid_print
+      print(
+        'AUDIO_PCM_TAIL signalPeak=$signalPeak signalRms=$signalRmsVal '
+        'tailPeak=$tailPeak tailRms=$tailRmsVal '
+        'tailFrames=$frameDelta (near-silence AAC pad if tail << signal)',
+      );
+      expect(
+        tailPeak,
+        lessThan(signalPeak * 0.05),
+        reason:
+            'trailing $frameDelta frames are near-silence pad, not content; '
+            'tailPeak=$tailPeak signalPeak=$signalPeak',
+      );
+      expect(
+        tailRmsVal,
+        lessThan(signalRmsVal * 0.05),
+        reason:
+            'trailing pad rms << signal; tailRms=$tailRmsVal '
+            'signalRms=$signalRmsVal — do not trim content samples',
+      );
+
+      // Lag-0 compare on prepare length only (= after dropping trailing pad).
+      // Same numeric window as min(prep,dec); recorded explicitly as
+      // afterTrailingPadDrop. Does NOT claim consistency.
+      final nFloat = prepFrames * 2;
       expect(nFloat, greaterThan(1000));
       var maxAbs = 0.0;
       var sumAbs = 0.0;
@@ -323,13 +389,22 @@ void main() {
         sumAbs += d;
       }
       final meanAbs = sumAbs / nFloat;
+      final afterPadDropMaxAbs = maxAbs;
+      final afterPadDropMeanAbs = meanAbs;
+      // ignore: avoid_print
+      print(
+        'AUDIO_PCM_AFTER_TRAILING_PAD_DROP maxAbs=$afterPadDropMaxAbs '
+        'meanAbs=$afterPadDropMeanAbs (NOT consistency; AAC lossy; '
+        'prepFrames=$prepFrames decFrames=$decFrames frameDelta=$frameDelta '
+        'bestLag=$bestLag)',
+      );
       // Sanity ceilings only — maxAbs<1 / meanAbs<0.25 do NOT mean consistent.
       expect(
         maxAbs,
         lessThan(1.0),
         reason:
             'sanity maxAbs=$maxAbs (NOT consistency; prepFrames=$prepFrames '
-            'decFrames=$decFrames delta=$frameDelta bestLag=$bestLag)',
+            'decFrames=$decFrames frameDelta=$frameDelta bestLag=$bestLag)',
       );
       expect(
         meanAbs,
@@ -344,8 +419,9 @@ void main() {
         reason:
             'prep peak=$peak; lag0 maxAbs=$maxAbs meanAbs=$meanAbs '
             'bestLag=$bestLag frameDelta=$frameDelta '
-            '(f32le prepare confirmed; counts not equal; not consistent)',
+            '(f32le prepare confirmed; trailing AAC pad; not consistent)',
       );
     },
   );
 }
+

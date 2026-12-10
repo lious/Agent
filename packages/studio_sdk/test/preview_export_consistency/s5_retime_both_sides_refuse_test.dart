@@ -9,8 +9,15 @@ import 'package:studio_sdk/studio_sdk.dart';
 import 'package:test/test.dart';
 
 /// Design §4.2: open retime only when video and audio share
-/// `sourceTime = timelineOffset * rate`. Audio prepare/segments are still 1:1
-/// (`sm_decode_audio`); do not open video alone. speed curve out of batch.
+/// `sourceTime = timelineOffset * rate`. Investigation (this knife):
+/// - Video: `TimelineVideoGraph._clipPoint` already computes
+///   `sourceStart + (time-start)*rate`; admission/S1 still refuse rate≠1.
+/// - Audio: `sm_decode_audio` recipe is contiguous 1:1
+///   `{startSample,sampleCount}` only — no rate field; `audio_pipeline`
+///   / `prepareAudio` place decoded PCM 1:1; evaluator refuses rate≠1
+///   before building segments. Constant-rate source mapping is therefore
+///   **not** available on the audio side yet.
+/// Keep both sides refusing. Do not open video alone. speed curve out of batch.
 void main() {
   test('admitS5 and TimelineVideoGraph still refuse rate≠1', () {
     expect(
