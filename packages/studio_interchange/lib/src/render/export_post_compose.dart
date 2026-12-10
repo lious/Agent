@@ -20,7 +20,8 @@ int deliveryFrameIndexForOutputFrame({
     throw ArgumentError('outputFrame must be >= 0');
   }
   // n = floor(k * seq.n * out.d / (seq.d * out.n))
-  final num = BigInt.from(outputFrame) *
+  final num =
+      BigInt.from(outputFrame) *
       BigInt.from(sequenceFps.n) *
       BigInt.from(outputFps.d);
   final den = BigInt.from(sequenceFps.d) * BigInt.from(outputFps.n);
@@ -39,7 +40,8 @@ int outputFrameCountKeepingDuration({
   }
   // count_out = seqCount * (out.n/out.d) / (seq.n/seq.d)
   //           = seqCount * out.n * seq.d / (out.d * seq.n)
-  final num = BigInt.from(sequenceFrameCount) *
+  final num =
+      BigInt.from(sequenceFrameCount) *
       BigInt.from(outputFps.n) *
       BigInt.from(sequenceFps.d);
   final den = BigInt.from(outputFps.d) * BigInt.from(sequenceFps.n);
@@ -124,6 +126,7 @@ final class ExportPostComposePlan {
     required this.outputFrameCount,
     required this.needsSizeRemap,
     required this.needsFrameRateRemap,
+    required this.sequenceFps,
   });
 
   final int outputWidth;
@@ -132,6 +135,9 @@ final class ExportPostComposePlan {
   final int outputFrameCount;
   final bool needsSizeRemap;
   final bool needsFrameRateRemap;
+
+  /// Sequence delivery rate for [deliveryFrameIndexForOutputFrame] (design 3.10).
+  final ExportRational sequenceFps;
 
   bool get needsRemap => needsSizeRemap || needsFrameRateRemap;
 }
@@ -163,6 +169,7 @@ ExportPostComposePlan resolveExportPostCompose({
     outputFrameCount: outCount,
     needsSizeRemap: outW != canvasWidth || outH != canvasHeight,
     needsFrameRateRemap: !sameFps,
+    sequenceFps: sequenceFps,
   );
 }
 

@@ -2833,12 +2833,19 @@ final class StudioWorkspace {
         video as Map<String, dynamic>,
         assetId: 'export',
       );
+      final probedFps = video['fps'] as Map?;
+      final fpsMatches = probedFps != null &&
+          probedFps['n'] is int &&
+          probedFps['d'] is int &&
+          (probedFps['n'] as int) * postCompose.outputFps.d ==
+              postCompose.outputFps.n * (probedFps['d'] as int);
       if (sd['codec'] != 'h264' ||
           video['profile'] != 'Main' ||
           video['level'] != expectedLevel ||
           video['pixelFormat'] != 'yuv420p' ||
           video['width'] != postCompose.outputWidth ||
           video['height'] != postCompose.outputHeight ||
+          !fpsMatches ||
           Q.fromJson(sd['duration']) != Q.fromJson(s['duration'])) {
         throw const StudioException('EXPORT_VERIFICATION_FAILED');
       }
