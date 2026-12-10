@@ -97,4 +97,56 @@ void main() {
           'with hard-coded 30 when sequenceFrameRate is 25',
     );
   });
+
+  test(
+    'export compose reads ProjectDocument stored in the task-fixed clone',
+    () {
+      final session = DesktopWorkbenchSession();
+      addTearDown(session.dispose);
+
+      session.professional.bindNleDocument(
+        _docWithId('clone-embedded-A', fpsN: 24),
+      );
+      session.professional.bindExportCloneForExportStart();
+
+      final clone = session.professional.exportTimelineClone;
+      expect(clone, isNotNull);
+      final fixed = clone!.taskFixedContent;
+      expect(fixed, isNotNull);
+      final embedded = fixed!.timeline['projectDocument'];
+      expect(
+        embedded,
+        isA<Map>(),
+        reason: 'Task-fixed export clone must carry the ProjectDocument',
+      );
+      expect((embedded as Map)['projectId'], 'clone-embedded-A');
+
+      // Later edits to the clone working copy must not change this task.
+      doc.applyExportCloneEdit(
+        clone,
+        (timeline) {
+          final project = Map<String, dynamic>.from(
+            timeline['projectDocument'] as Map,
+          );
+          project['projectId'] = 'clone-working-later-D';
+          timeline['projectDocument'] = project;
+        },
+        summary: 'edit working clone project id',
+      );
+
+      session.professional.bindNleDocument(
+        _docWithId('workbench-edited-C', fpsN: 25),
+      );
+
+      expect(
+        session.professional
+            .debugExportComposeSnapshot()
+            .fixedProjectJson!['projectId'],
+        'clone-embedded-A',
+        reason:
+            'Export composition must sample the task-fixed clone project '
+            'document, not later working-clone edits or later live edits.',
+      );
+    },
+  );
 }

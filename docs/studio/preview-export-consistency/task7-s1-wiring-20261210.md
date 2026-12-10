@@ -24,3 +24,12 @@
 ## 测试（实跑）
 
 见本轮提交说明。
+
+## 导出合成改读任务固定的导出克隆（2026-12-10 15:08 之后，Asia/Shanghai）
+
+- `bindExportCloneForExportStart` 在 `fixExportCloneForTask` 之前，把工作台 `nleDocument` 的 JSON 放进导出克隆载荷的 `projectDocument`。
+- 任务固定之后，`_exportFixedProjectJson` 和 `_exportComposeSnapshot` 都从这份克隆的 `taskFixedContent` 读取 `projectDocument`，不再在固定之后另从工作台复制一份并列的工程文档。
+- 新增测试 `export compose reads ProjectDocument stored in the task-fixed clone`：任务固定后改克隆的工作副本、再改工作台，导出合成快照仍是任务固定那一版。
+- 实跑：`packages/studio_editor_ui/test/preview_export_consistency/` 与 `packages/studio_document/test/export_timeline_clone_test.dart` 共 19 项通过。`studio_sdk` 的两个 native 帧来源测试因本机缺少 `libsqlite3.so` 未能加载，不是这次改动的断言失败。
+- 仍未一致：native `preview_pixels` 与 Dart `previewWidth` 长边仍封顶 128，本机没有 C++ 编译器，不能重建 native。克隆工作副本上的片段删除不会同步改写其中的 `projectDocument`；产品里也还没有单独编辑导出克隆的入口。S1 仍不含字幕、节目声音、多轨、变速。
+- **不得宣称产品预览与导出已经一致。** 未推送，未合入 main。

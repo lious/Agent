@@ -143,18 +143,26 @@ final class ProfessionalWorkbenchController {
 
   /// Create, task-fix, and bind the export clone for this export start.
   void bindExportCloneForExportStart() {
+    // Put the workbench ProjectDocument into the clone before the task fix,
+    // so the fixed clone content is what export composition reads.
+    // Do not keep a parallel copy taken from the workbench after the fix.
+    final payload = exportCloneTimelineFromSession();
+    final bench = workbenchProgramDocument?.call();
+    if (bench != null) {
+      payload['projectDocument'] = Map<String, dynamic>.from(
+        jsonDecode(jsonEncode(bench.toJson())) as Map,
+      );
+    }
     final clone = doc.createExportTimelineClone(
-      projectTimeline: exportCloneTimelineFromSession(),
+      projectTimeline: payload,
     );
     doc.fixExportCloneForTask(clone);
     bindExportTimelineClone(clone);
-    // Freeze the workbench/export-clone timeline at task start. Do not sample
-    // a separate StudioWorkspace project (liveProgramDocument may still be
-    // mis-pointed at openDemo during migration).
-    final bench = workbenchProgramDocument?.call();
-    if (bench != null) {
+    final fixedTimeline = clone.taskFixedContent?.timeline;
+    final embedded = fixedTimeline == null ? null : fixedTimeline['projectDocument'];
+    if (embedded is Map) {
       _exportFixedProjectJson = Map<String, dynamic>.from(
-        jsonDecode(jsonEncode(bench.toJson())) as Map,
+        jsonDecode(jsonEncode(embedded)) as Map,
       );
     } else {
       _exportFixedProjectJson = null;
@@ -164,6 +172,17 @@ final class ProfessionalWorkbenchController {
         ? '导出任务已绑定克隆；将经 OfflineRenderOutlet 编码合成器节目帧序列'
         : '导出任务已绑定克隆；默认导出仍非合成器节目帧序列（缺 native CPU 合成源）';
     status(programCompositorExportNote!);
+  }
+
+  /// ProjectDocument JSON stored in the task-fixed export clone, if present.
+  Map<String, dynamic>? _projectDocumentFromTaskFixedClone() {
+    final fixedTimeline = exportTimelineClone?.taskFixedContent?.timeline;
+    final embedded =
+        fixedTimeline == null ? null : fixedTimeline['projectDocument'];
+    if (embedded is! Map) return null;
+    return Map<String, dynamic>.from(
+      jsonDecode(jsonEncode(embedded)) as Map,
+    );
   }
 
   doc.NormalizedTimelineSnapshot _exportComposeSnapshot() {
@@ -186,7 +205,8 @@ final class ProfessionalWorkbenchController {
       clipGainsByClipId: base.clipGainsByClipId,
       includeEmbeddedAudioInProgramAudio:
           base.includeEmbeddedAudioInProgramAudio,
-      fixedProjectJson: _exportFixedProjectJson,
+      fixedProjectJson:
+          _projectDocumentFromTaskFixedClone() ?? _exportFixedProjectJson,
     );
   }
   LocalAsrTranscriber asrTranscriber = const UnavailableLocalAsrTranscriber();
