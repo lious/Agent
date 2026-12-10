@@ -47,6 +47,7 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
   int? programAudioSampleCount,
   ExportOutputSelection outputSelection = const ExportOutputSelection.raw(),
   bool includeProgramFramesForCompare = false,
+  List<int> captureFrames = const [],
 }) async {
   if (compositor.nativeFrameSource == null) {
     throw const StudioException('S1_NATIVE_COMPOSE_UNAVAILABLE');
@@ -102,6 +103,13 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
     if (f.width != width || f.height != height) {
       throw const StudioException('S1_FRAME_SIZE_MISMATCH');
     }
+  }
+  if (captureFrames.length > 4 ||
+      captureFrames.toSet().length != captureFrames.length) {
+    throw const StudioException('CAPTURE_LIMIT');
+  }
+  if (captureFrames.any((n) => n < 0 || n >= frames.length)) {
+    throw const StudioException('CAPTURE_RANGE');
   }
 
   final sequenceFps = ExportRational(fpsNum, fpsDen);
@@ -274,6 +282,19 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
     );
   }
   final remapped = postCompose.needsRemap;
+  // Capture indices are sequence/delivery frames (canvas size), taken from
+  // uncompressed program frames before size/fps remap — same role as native
+  // preEncoderSamples, without a second video encode when needsRemap.
+  final preEncoderSamples = [
+    for (final n in captureFrames)
+      {
+        'frame': n,
+        'width': frames[n].width,
+        'height': frames[n].height,
+        'rgba': frames[n].rgba,
+        'stage': 'program-rgba-before-first-encode',
+      },
+  ];
   return {
     'outputPath': out.path,
     'width': encodeWidth,
@@ -290,6 +311,7 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
             'rgba': f.rgba,
           },
       ],
+    if (preEncoderSamples.isNotEmpty) 'preEncoderSamples': preEncoderSamples,
     'fps': {'n': encodeFps.n, 'd': encodeFps.d},
     'encoderNote': mux
         ? (remapped

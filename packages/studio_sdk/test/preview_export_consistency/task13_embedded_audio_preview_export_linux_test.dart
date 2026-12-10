@@ -12,8 +12,8 @@ import 'package:test/test.dart';
 /// Task 13 Step 3: on a project where embedded video audio enters program
 /// audio, preview-side prepare and export must not create「成片有、预览无」.
 ///
-/// This is a Linux prepareAudio/mix48k + export mux对照 — not a claim that the
-/// product monitor already audibly played the mix.
+/// Linux prepareAudio/mix48k + export mux, plus decoded AAC vs prepare PCM
+/// sample对照. Not a claim that the product monitor already audibly played.
 String? _mediaLibrary() {
   final env = Platform.environment['STUDIO_MEDIA_LIBRARY'];
   if (env != null && env.isNotEmpty && File(env).existsSync()) return env;
@@ -197,6 +197,57 @@ void main() {
         reason: 'export with shared embedded flag must mux audio',
       );
       expect(types.contains('video'), isTrue);
+
+      // Decode export audio to host-endian f32le stereo 48k and compare with
+      // prepare PCM (same program-audio evaluation). AAC round-trip is lossy;
+      // record max abs diff — do not claim bit-identical or monitor playback.
+      final decoded = File('${root.path}/export-decoded.f32');
+      final dec = await Process.run('ffmpeg', [
+        '-v',
+        'error',
+        '-i',
+        out.path,
+        '-vn',
+        '-f',
+        'f32le',
+        '-ac',
+        '2',
+        '-ar',
+        '48000',
+        '-y',
+        decoded.path,
+      ]);
+      expect(dec.exitCode, 0, reason: '${dec.stderr}');
+      final prepBytes = File(previewEval.path).readAsBytesSync();
+      final decBytes = decoded.readAsBytesSync();
+      expect(decBytes.length, greaterThanOrEqualTo(4));
+      final prepBd = ByteData.sublistView(prepBytes);
+      final decBd = ByteData.sublistView(decBytes);
+      final prepSamples = prepBytes.length ~/ 4;
+      final decSamples = decBytes.length ~/ 4;
+      final n = prepSamples < decSamples ? prepSamples : decSamples;
+      expect(n, greaterThan(1000), reason: 'need enough samples to compare');
+      var maxAbs = 0.0;
+      var sumAbs = 0.0;
+      for (var i = 0; i < n; i++) {
+        final a = prepBd.getFloat32(i * 4, Endian.host);
+        final b = decBd.getFloat32(i * 4, Endian.host);
+        final d = (a - b).abs();
+        if (d > maxAbs) maxAbs = d;
+        sumAbs += d;
+      }
+      final meanAbs = sumAbs / n;
+      // AAC of a 440 Hz sine is lossy; expect correlated non-silent decode.
+      expect(maxAbs, lessThan(1.0), reason: 'decoded vs prepare maxAbs=$maxAbs');
+      expect(meanAbs, lessThan(0.25), reason: 'decoded vs prepare meanAbs=$meanAbs');
+      // Keep the measured diffs visible in the test name/reason trail.
+      expect(
+        peak,
+        greaterThan(0.001),
+        reason:
+            'prep peak=$peak; export-vs-prep maxAbs=$maxAbs meanAbs=$meanAbs '
+            '(AAC lossy; not monitor playback)',
+      );
     },
   );
 }

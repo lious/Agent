@@ -2,11 +2,11 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 
-/// Knife 4: captureFrames non-empty + needsRemap still remuxes (second video
-/// encode). Native captureFrames ≤ 4 cannot hand a full uncompressed sequence.
-/// Documented gap — do not invent frames.
+/// Knife 4 follow-up: captureFrames + needsRemap no longer remuxes. encodeS1
+/// hands requested frames from the uncompressed sequence. Without needsRemap,
+/// non-empty captureFrames still uses native renderAsync (≤ 4).
 void main() {
-  test('exportVideo documents captureFrames remux gap in source', () {
+  test('exportVideo routes captureFrames+needsRemap through encodeS1', () {
     File? sdk;
     for (final path in [
       'lib/studio_sdk.dart',
@@ -20,16 +20,21 @@ void main() {
     }
     expect(sdk, isNotNull, reason: 'studio_sdk.dart not found from cwd');
     final src = sdk!.readAsStringSync();
-    expect(src.contains('captureFrames.isEmpty'), isTrue);
     expect(
-      src.contains('second video encode') ||
-          src.contains('videoReencodedAfterCompose = true'),
+      src.contains('captureFrames.isEmpty || postCompose.needsRemap'),
       isTrue,
+      reason: 'needsRemap + captureFrames must prefer encodeS1',
     );
     expect(
-      src.contains('captureFrames ≤ 4') ||
-          src.contains('captureFrames <= 4') ||
-          src.contains('≤ 4'),
+      src.contains('captureFrames: captureFrames'),
+      isTrue,
+      reason: 'encodeS1 must receive captureFrames',
+    );
+    expect(
+      src.contains('program-rgba-before-first-encode') ||
+          File('packages/studio_document/lib/src/s1_offline_program_frame_export_io.dart')
+              .readAsStringSync()
+              .contains('program-rgba-before-first-encode'),
       isTrue,
     );
   });

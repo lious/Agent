@@ -2605,10 +2605,9 @@ final class StudioWorkspace {
         .where((t) => t is Map && t['kind'] == 'video')
         .length;
     final multiVideoTracks = videoTrackCount > 1;
-    // Multi-track + non-empty captureFrames: native remux path still single-track.
-    if (multiVideoTracks && captureFrames.isNotEmpty) {
-      throw const StudioException('S5_MULTI_VIDEO_TRACK_NOT_IMPLEMENTED');
-    }
+    // Multi-track + non-empty captureFrames without needsRemap still needs the
+    // native single-track remux path — refused below after postCompose. With
+    // needsRemap, encodeS1 can stack tracks and hand capture frames.
     // Multi-track + empty captureFrames: skip TimelineVideoGraph (single-track
     // encoder API) and route through encodeS1 + S1NativeCpuFrameSource stack.
     // Rate≠1 stays refused below / in the frame source (design §4.2).
@@ -2862,16 +2861,19 @@ final class StudioWorkspace {
         }
       }
       // Native renderAsync always encodes once to MP4 (captureFrames ≤ 4) and
-      // cannot hand off a full uncompressed program-frame sequence. When
-      // captureFrames is empty, route through encodeS1ProgramFrameSequence so
-      // size/fps map on uncompressed ProgramFramePixels before the first
-      // encode (program audio PCM muxed). Dissolves, luma wipe, and
-      // TimelineVideoGraph-admitted effects (e.g. opacity) are included:
-      // sm_preview already composites them for the monitor. Still remux
-      // (second video encode) when needsRemap and captureFrames is non-empty
-      // — native captureFrames ≤ 4 cannot hand off a full uncompressed
-      // sequence. Documented gap for that case only among S1-admitted graphs.
-      final simpleS1UncompressedEncode = captureFrames.isEmpty;
+      // cannot hand off a full uncompressed program-frame sequence. Empty
+      // captureFrames → encodeS1 (size/fps on uncompressed frames). Non-empty
+      // captureFrames + needsRemap → also encodeS1, pulling requested frames
+      // from the uncompressed sequence (no second video encode). Non-empty
+      // captureFrames without remap still uses native renderAsync (existing
+      // preEncoderSamples / YUV-before-encoder tests).
+      if (multiVideoTracks &&
+          captureFrames.isNotEmpty &&
+          !postCompose.needsRemap) {
+        throw const StudioException('S5_MULTI_VIDEO_TRACK_NOT_IMPLEMENTED');
+      }
+      final simpleS1UncompressedEncode =
+          captureFrames.isEmpty || postCompose.needsRemap;
       late final Map<String, dynamic> result;
       var videoReencodedAfterCompose = false;
       var exportFile = stage;
@@ -2946,6 +2948,7 @@ final class StudioWorkspace {
           programAudioSampleCount: audioPcm == null
               ? null
               : audioPcm['sampleCount'] as int,
+          captureFrames: captureFrames,
         );
         if (epoch != _exportCancelEpoch || _closed) {
           throw const StudioException('CANCELED');

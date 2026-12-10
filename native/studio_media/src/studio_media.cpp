@@ -484,7 +484,11 @@ void render_opacity_frame(AVFrame *dst, AVFrame *source, int opacity,
   }
   if (source->format != AV_PIX_FMT_YUV420P || source->width > kMaxFrameEdge || source->height > kMaxFrameEdge)
     throw Error("OPACITY_FORMAT_UNSUPPORTED");
-  std::vector<uint8_t> rgba(static_cast<size_t>(source->width)*source->height*4);
+  // Pad for swscale SIMD, then pack tightly for transform/opacity index math.
+  const int rgb_pad_stride = FFALIGN(source->width * 4, 32);
+  std::vector<uint8_t> rgba_pad(
+      static_cast<size_t>(rgb_pad_stride) * source->height +
+      AV_INPUT_BUFFER_PADDING_SIZE);
   auto deleter = [](SwsContext *c) { sws_freeContext(c); };
   std::unique_ptr<SwsContext, decltype(deleter)> to_rgb(sws_getContext(
     source->width,source->height,AV_PIX_FMT_YUV420P,source->width,source->height,
@@ -495,10 +499,16 @@ void render_opacity_frame(AVFrame *dst, AVFrame *source, int opacity,
   if(!to_rgb || !to_yuv) throw Error("SCALER_UNAVAILABLE");
   ok(sws_setColorspaceDetails(to_rgb.get(),cs,0,cs,1,0,1<<16,1<<16));
   ok(sws_setColorspaceDetails(to_yuv.get(),cs,1,cs,0,0,1<<16,1<<16));
-  uint8_t *rgb_data[] = {rgba.data(),nullptr,nullptr,nullptr};
-  const int rgb_stride[] = {source->width*4,0,0,0};
-  if(sws_scale(to_rgb.get(),source->data,source->linesize,0,source->height,rgb_data,rgb_stride)!=source->height)
+  uint8_t *rgb_pad_data[] = {rgba_pad.data(),nullptr,nullptr,nullptr};
+  const int rgb_pad_stride_arr[] = {rgb_pad_stride,0,0,0};
+  if(sws_scale(to_rgb.get(),source->data,source->linesize,0,source->height,rgb_pad_data,rgb_pad_stride_arr)!=source->height)
     throw Error("SCALING_FAILED");
+  std::vector<uint8_t> rgba(static_cast<size_t>(source->width)*source->height*4);
+  for(int y=0;y<source->height;++y){
+    std::memcpy(rgba.data()+static_cast<size_t>(y)*source->width*4,
+                rgba_pad.data()+static_cast<size_t>(y)*rgb_pad_stride,
+                static_cast<size_t>(source->width)*4);
+  }
   if(linear_capture)linear_capture->assign(static_cast<size_t>(source->width)*source->height*3,0.f);
   std::array<float,256> linear_lut{};
   std::array<uint8_t,256> lut{};
@@ -588,6 +598,7 @@ void render_opacity_frame(AVFrame *dst, AVFrame *source, int opacity,
   }
   if(linear_capture)return; // keep scene-linear values, NOT intermediate YUV
   const uint8_t *rgb_source[] = {rgba.data(),nullptr,nullptr,nullptr};
+  const int rgb_stride[] = {source->width*4,0,0,0};
   if(sws_scale(to_yuv.get(),rgb_source,rgb_stride,0,source->height,dst->data,dst->linesize)!=dst->height)
     throw Error("SCALING_FAILED");
 }
@@ -1053,12 +1064,24 @@ RgbaPreview preview_pixels(AVFrame *frame, int max_long_edge = 0) {
   const auto *coeff = sws_getCoefficients(SWS_CS_ITU709);
   ok(sws_setColorspaceDetails(sws.get(), coeff, 0, coeff, 1, 0, 1 << 16,
                               1 << 16));
-  std::vector<uint8_t> rgba(static_cast<size_t>(width) * height * 4);
-  uint8_t *dst[] = {rgba.data(), nullptr, nullptr, nullptr};
-  const int stride[] = {width * 4, 0, 0, 0};
+  // swscale SIMD may write past the logical width; tight width*4 buffers
+  // heap-corrupt on some small still sizes (repro: 24/26/28/40/42/44/…).
+  // Use an aligned padded stride, then pack tightly for the Dart ABI.
+  const int dst_stride = FFALIGN(width * 4, 32);
+  std::vector<uint8_t> padded(
+      static_cast<size_t>(dst_stride) * static_cast<size_t>(height) +
+      AV_INPUT_BUFFER_PADDING_SIZE);
+  uint8_t *dst[] = {padded.data(), nullptr, nullptr, nullptr};
+  const int stride[] = {dst_stride, 0, 0, 0};
   if (sws_scale(sws.get(), frame->data, frame->linesize, 0, frame->height, dst,
                 stride) != height)
     throw Error("SCALE_INCOMPLETE");
+  std::vector<uint8_t> rgba(static_cast<size_t>(width) * height * 4);
+  for (int y = 0; y < height; ++y) {
+    std::memcpy(rgba.data() + static_cast<size_t>(y) * width * 4,
+                padded.data() + static_cast<size_t>(y) * dst_stride,
+                static_cast<size_t>(width) * 4);
+  }
   return {width, height, std::move(rgba)};
 }
 // Source thumbnail, optionally consuming the shared static opacity node. Real container

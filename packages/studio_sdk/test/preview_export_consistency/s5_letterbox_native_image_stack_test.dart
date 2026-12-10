@@ -11,8 +11,10 @@ import 'package:test/test.dart';
 /// Task / design §4.7: real native still preview (not a solid stub) under
 /// multi-track stack must leave lower-track red visible in letterbox pads.
 ///
-/// Uses 80×80 (not 40×40): sm_preview currently heap-corrupts on some small
-/// still sizes (e.g. 40×40); 80×80 is a known-good size for this library.
+/// Uses 40×40 still (intrinsic ≠ canvas). Earlier comment claimed sm_preview
+/// heap-corrupts on 40×40; that was reproduced (`corrupted size vs. prev_size`)
+/// and fixed in native preview_pixels (aligned padded sws stride). Kept as a
+/// regression size rather than only 80×80.
 String? _mediaLibrary() {
   final env = Platform.environment['STUDIO_MEDIA_LIBRARY'];
   if (env != null && env.isNotEmpty && File(env).existsSync()) return env;
@@ -108,7 +110,7 @@ void main() {
         } catch (_) {}
       });
 
-      // 80×80 white PNG — intrinsic ≠ fixture canvas (320×180).
+      // 40×40 white PNG — intrinsic ≠ fixture canvas (320×180).
       final png = File('${root.path}/still.png');
       final gen = await Process.run('ffmpeg', [
         '-v',
@@ -116,7 +118,7 @@ void main() {
         '-f',
         'lavfi',
         '-i',
-        'color=c=white:s=80x80:d=1',
+        'color=c=white:s=40x40:d=1',
         '-frames:v',
         '1',
         '-y',
@@ -131,8 +133,8 @@ void main() {
       addTearDown(media.close);
 
       final raw = await media.previewAsync(png, Q.of(0));
-      expect(raw['width'], 80, reason: 'sm_preview must return intrinsic width');
-      expect(raw['height'], 80, reason: 'sm_preview must return intrinsic height');
+      expect(raw['width'], 40, reason: 'sm_preview must return intrinsic width');
+      expect(raw['height'], 40, reason: 'sm_preview must return intrinsic height');
       final rawRgba = (raw['rgba'] as List).cast<int>();
       expect(rawRgba[3], 255, reason: 'still pixels themselves are opaque');
       // Corners of the INTRINSIC still are white, not canvas letterbox black.
@@ -142,8 +144,8 @@ void main() {
       final doc = ProjectDocument.fromJson(json);
       final canvasW = json['sequences'][0]['canvas']['width'] as int;
       final canvasH = json['sequences'][0]['canvas']['height'] as int;
-      expect(canvasW, isNot(80));
-      expect(canvasH, isNot(80));
+      expect(canvasW, isNot(40));
+      expect(canvasH, isNot(40));
 
       var sawNativeImage = false;
       final source = S1NativeCpuFrameSource(
@@ -164,8 +166,8 @@ void main() {
             sawNativeImage = true;
             // If this were already canvas-sized with opaque black pads,
             // Dart padAlpha:0 fit would not run and corners would go black.
-            expect(frame.width, 80);
-            expect(frame.height, 80);
+            expect(frame.width, 40);
+            expect(frame.height, 40);
             expect(frame.rgba[3], 255);
             return frame;
           }
