@@ -858,6 +858,7 @@ v2 之后的下一步改为下面的「后续阶段 S1」，不再沿用两条�
 | 103 | `docs/studio/CURRENT-PROGRESS.md`、`docs/studio/preview-export-consistency/` | 「时间线预览与导出一致」一节、审核文件目录 | 进度文档最新一条记美术设计和跨端同意 v3，字幕导出和音频的 v3 审核尚未记入；共享仓库没有 `review-audio-v3.md`、`review-字幕导出-v3-20261208.md` | 进度文档新增一条：v4 已补完，写明 t476u、音频和字幕导出 v3 意见的落点、留空已确认；复制两份 v3 审核进共享仓库；记录 t478u 用 skill 重写规划及两份新文档路径；v4 尚未送审，编码继续暂停，产品仍不一致 | 用户 t476u、t478u；音频 v3；字幕导出 v3 |
 | 104 | `design.md` 9.6、按 `brainstorming` 整理的设计稿、`docs/studio/CURRENT-PROGRESS.md` | 送审状态 | v4 待其他 bot 再审，尚未送审 | 用户 t480u 要求 v4 一致性方案送审。已在 Studio开发 群请跨端、字幕导出、音频、美术设计再审 v4。其他 bot 同意之前不得编码 | 用户 t480u |
 | 105 | `docs/studio/preview-export-consistency/review-字幕导出-v4-20261210.md`、`docs/studio/CURRENT-PROGRESS.md` | 审核记录 | 共享仓库没有字幕导出的 v4 审核 | 复制字幕导出 v4 审核进共享仓库。结论：同意 v4 的设计，附两条不阻止同意的实现注意（导出克隆上删除指定付费片段不要直接走 `applyCaptionIntervalEdit`；3.5 第 13 条「负值只可能来自取整」不准确但不影响规则）。v4 正文这次不改，等其余三份 v4 审核一起处理。不把其他 bot 写成已同意 v4 | 字幕导出 v4 审核 |
+| 106 | `docs/studio/preview-export-consistency/review-字幕导出-v4-20261210.md`、`docs/studio/CURRENT-PROGRESS.md` | 审核记录 | 共享仓库里的字幕导出 v4 审核还没有后来的补充 | 用字幕导出更新后的 v4 审核覆盖共享副本。补充：同意 `localTimeUs` 按有理数差只做一次 `tiesToEven`；意见 D 建议把「条目时长同理」展开为 `caption.end − caption.start` 换算成微秒后按 `tiesToEven` 取整。字幕导出仍同意 v4。v4 正文这次不改 | 字幕导出 v4 审核补充 |
 
 ---
 
