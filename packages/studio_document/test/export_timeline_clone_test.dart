@@ -596,6 +596,38 @@ void separateEditListTests() {
     );
   });
 
+  test('separate-edit list: identified clips that only change order are listed', () {
+    final clone = createExportTimelineClone(projectTimeline: _timeline());
+    final clips = clone.workingTimeline['clips'] as List;
+    final first = clips.removeAt(0);
+    clips.add(first);
+    fixExportCloneForTask(clone);
+
+    final summaries = _summaries(clone);
+    expect(
+      summaries.any((s) => s.contains('片段') && s.contains('顺序')),
+      isTrue,
+      reason: 'order-only flat clip change must be listed: $summaries',
+    );
+  });
+
+  test('separate-edit list: projectDocument track item order-only change is listed', () {
+    final timeline = _timeline()
+      ..['projectDocument'] = _projectDocumentWithClips(['c1', 'c2', 'c3']);
+    final clone = createExportTimelineClone(projectTimeline: timeline);
+    final items = _trackItems(clone.workingTimeline['projectDocument'] as Map);
+    final first = items.removeAt(0);
+    items.add(first);
+    fixExportCloneForTask(clone);
+
+    final summaries = _summaries(clone);
+    expect(
+      summaries.any((s) => s.contains('片段') && s.contains('顺序')),
+      isTrue,
+      reason: 'order-only projectDocument track items must be listed: $summaries',
+    );
+  });
+
   test('separate-edit list: identified captions that only change order are listed', () {
     final timeline = _timeline(
       captions: [

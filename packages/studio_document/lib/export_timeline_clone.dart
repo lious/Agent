@@ -231,6 +231,52 @@ Map<String, Map> _projectDocumentItems(Object? project) {
   return out;
 }
 
+/// Track-item ids in document traversal order (sequences → tracks → items).
+List<String> _projectDocumentOrderedIds(Object? project) {
+  final out = <String>[];
+  if (project is! Map) return out;
+  final sequences = project['sequences'];
+  if (sequences is! List) return out;
+  for (final seq in sequences) {
+    if (seq is! Map) continue;
+    final tracks = seq['tracks'];
+    if (tracks is! List) continue;
+    for (final track in tracks) {
+      if (track is! Map) continue;
+      final items = track['items'];
+      if (items is! List) continue;
+      for (final item in items) {
+        if (item is Map && item['id'] is String) {
+          out.add(item['id'] as String);
+        }
+      }
+    }
+  }
+  return out;
+}
+
+void _diffSharedIdOrder(
+  List<String> startOrder,
+  List<String> comparedOrder, {
+  required String noun,
+  required void Function(String) add,
+}) {
+  final shared = startOrder.toSet().intersection(comparedOrder.toSet());
+  final startShared = [
+    for (final id in startOrder)
+      if (shared.contains(id)) id,
+  ];
+  final comparedShared = [
+    for (final id in comparedOrder)
+      if (shared.contains(id)) id,
+  ];
+  if (startShared.join('\u0000') != comparedShared.join('\u0000')) {
+    add(
+      '$noun顺序变化：${startShared.join('、')} → ${comparedShared.join('、')}',
+    );
+  }
+}
+
 /// Copy of [project] with every track's items emptied, to compare the rest.
 Object? _projectDocumentWithoutItems(Object? project) {
   if (project is! Map) return project;
@@ -372,6 +418,28 @@ List<ExportCloneEditRecord> _diffExportCloneContent(
         add('平面 clips 片段 $id 内容变化');
       }
     }
+    _diffSharedIdOrder(
+      _orderedIds(start['clips']),
+      _orderedIds(compared['clips']),
+      noun: '平面 clips 片段',
+      add: add,
+    );
+  } else {
+    _diffSharedIdOrder(
+      _orderedIds(start['clips']),
+      _orderedIds(compared['clips']),
+      noun: '片段',
+      add: add,
+    );
+  }
+
+  if (useProjectDocument) {
+    _diffSharedIdOrder(
+      _projectDocumentOrderedIds(start['projectDocument']),
+      _projectDocumentOrderedIds(compared['projectDocument']),
+      noun: '片段',
+      add: add,
+    );
   }
 
   // Captions: flat `captions`.
