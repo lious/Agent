@@ -286,6 +286,7 @@ J parse_recipe(const char *text) {
     return true;
   });
 }
+bool still_image_format(const AVFormatContext *format);
 J probe(Input &in) {
   J streams = J::array();
   for (unsigned i = 0; i < in.format->nb_streams; i++) {
@@ -354,31 +355,47 @@ J probe(Input &in) {
   }
   if (in.video >= 0) {
     in.prepare();
-    int64_t previous = AV_NOPTS_VALUE, delta = 0;
-    bool variable = false;
-    int frames = 0;
-    while (auto *frame = in.decode()) {
-      const auto timestamp = in.pts(frame);
+    // Still image Asset: static 1x domain — one decoded frame, no PTS crawl.
+    if (still_image_format(in.format)) {
+      auto *st = in.format->streams[in.video];
+      if (st->start_time == AV_NOPTS_VALUE)
+        st->start_time = 0;
+      auto *frame = in.decode();
+      if (!frame)
+        throw Error("EMPTY_VIDEO");
       owned_frame_free(&frame);
-      if (frames == 0 && timestamp != in.format->streams[in.video]->start_time)
-        throw Error("START_PTS_POLICY_REQUIRED");
-      if (++frames > 120000)
-        throw Error("PROBE_FRAME_LIMIT");
-      if (previous != AV_NOPTS_VALUE) {
-        const auto interval = timestamp - previous;
-        if (interval <= 0)
-          throw Error("NON_MONOTONIC_PTS");
-        if (delta != 0 && interval != delta)
-          variable = true;
-        delta = interval;
+      for (auto &stream : streams) {
+        if (stream["type"] == "video" &&
+            stream["index"].get<int>() == in.video)
+          stream["variableFrameRate"] = false;
       }
-      previous = timestamp;
-    }
-    for (auto &stream : streams) {
-      stream["variableFrameRate"] =
-          stream["type"] == "video" ? (stream["index"].get<int>() != in.video ||
-                                       variable || frames < 2)
-                                    : false;
+    } else {
+      int64_t previous = AV_NOPTS_VALUE, delta = 0;
+      bool variable = false;
+      int frames = 0;
+      while (auto *frame = in.decode()) {
+        const auto timestamp = in.pts(frame);
+        owned_frame_free(&frame);
+        if (frames == 0 && timestamp != in.format->streams[in.video]->start_time)
+          throw Error("START_PTS_POLICY_REQUIRED");
+        if (++frames > 120000)
+          throw Error("PROBE_FRAME_LIMIT");
+        if (previous != AV_NOPTS_VALUE) {
+          const auto interval = timestamp - previous;
+          if (interval <= 0)
+            throw Error("NON_MONOTONIC_PTS");
+          if (delta != 0 && interval != delta)
+            variable = true;
+          delta = interval;
+        }
+        previous = timestamp;
+      }
+      for (auto &stream : streams) {
+        stream["variableFrameRate"] =
+            stream["type"] == "video" ? (stream["index"].get<int>() != in.video ||
+                                         variable || frames < 2)
+                                      : false;
+      }
     }
   }
   return J{{"streams", streams}, {"videoIndex", in.video}};
@@ -887,6 +904,91 @@ AVFrame *ensure_yuv420p_bt709_limited(
   return owned.get();
 }
 
+// Still Asset clips may not match the program canvas. Place the normalized
+// still onto an opaque-black YUV420P BT.709 limited canvas (proportional fit,
+// centered) so render_opacity_frame sees canvas-sized BT.709 frames.
+AVFrame *fit_yuv420p_into_canvas(
+    AVFrame *src, int canvas_w, int canvas_h,
+    std::unique_ptr<AVFrame, void (*)(AVFrame *)> &owned,
+    const std::function<void()> &check) {
+  if (canvas_w < 2 || canvas_h < 2 || canvas_w > kMaxFrameEdge ||
+      canvas_h > kMaxFrameEdge || (canvas_w & 1) || (canvas_h & 1))
+    throw Error("FRAME_SIZE_LIMIT");
+  if (src->format != AV_PIX_FMT_YUV420P)
+    throw Error("PREVIEW_PIXEL_FORMAT_UNSUPPORTED");
+  if (src->width == canvas_w && src->height == canvas_h &&
+      src->color_primaries == AVCOL_PRI_BT709 &&
+      src->color_trc == AVCOL_TRC_BT709 &&
+      src->colorspace == AVCOL_SPC_BT709 &&
+      src->color_range == AVCOL_RANGE_MPEG)
+    return src;
+  const double sx = static_cast<double>(canvas_w) / src->width;
+  const double sy = static_cast<double>(canvas_h) / src->height;
+  const double scale = sx < sy ? sx : sy;
+  int fit_w = static_cast<int>(src->width * scale) & ~1;
+  int fit_h = static_cast<int>(src->height * scale) & ~1;
+  if (fit_w < 2) fit_w = 2;
+  if (fit_h < 2) fit_h = 2;
+  if (fit_w > canvas_w) fit_w = canvas_w & ~1;
+  if (fit_h > canvas_h) fit_h = canvas_h & ~1;
+  const int off_x = ((canvas_w - fit_w) / 2) & ~1;
+  const int off_y = ((canvas_h - fit_h) / 2) & ~1;
+  owned.reset(owned_frame_alloc());
+  if (!owned) throw Error("OUT_OF_MEMORY");
+  owned->format = AV_PIX_FMT_YUV420P;
+  owned->width = canvas_w;
+  owned->height = canvas_h;
+  owned->color_primaries = AVCOL_PRI_BT709;
+  owned->color_trc = AVCOL_TRC_BT709;
+  owned->colorspace = AVCOL_SPC_BT709;
+  owned->color_range = AVCOL_RANGE_MPEG;
+  ok(av_frame_get_buffer(owned.get(), 32));
+  // Limited-range black.
+  for (int y = 0; y < canvas_h; ++y)
+    std::memset(owned->data[0] + y * owned->linesize[0], 16, canvas_w);
+  for (int y = 0; y < canvas_h / 2; ++y) {
+    std::memset(owned->data[1] + y * owned->linesize[1], 128, canvas_w / 2);
+    std::memset(owned->data[2] + y * owned->linesize[2], 128, canvas_w / 2);
+  }
+  if (check) check();
+  auto deleter = [](SwsContext *c) { sws_freeContext(c); };
+  std::unique_ptr<SwsContext, decltype(deleter)> sws(
+      sws_getContext(src->width, src->height, AV_PIX_FMT_YUV420P, fit_w, fit_h,
+                     AV_PIX_FMT_YUV420P, SWS_BILINEAR, nullptr, nullptr,
+                     nullptr),
+      deleter);
+  if (!sws) throw Error("SCALER_UNAVAILABLE");
+  const int *cs = sws_getCoefficients(SWS_CS_ITU709);
+  ok(sws_setColorspaceDetails(sws.get(), cs, 0, cs, 0, 0, 1 << 16, 1 << 16));
+  // Temporary fitted plane, then copy into canvas at offset.
+  std::unique_ptr<AVFrame, void (*)(AVFrame *)> fitted(owned_frame_alloc(),
+                                                      [](AVFrame *p) {
+                                                        owned_frame_free(&p);
+                                                      });
+  if (!fitted) throw Error("OUT_OF_MEMORY");
+  fitted->format = AV_PIX_FMT_YUV420P;
+  fitted->width = fit_w;
+  fitted->height = fit_h;
+  ok(av_frame_get_buffer(fitted.get(), 32));
+  if (sws_scale(sws.get(), src->data, src->linesize, 0, src->height,
+                fitted->data, fitted->linesize) != fit_h)
+    throw Error("SCALING_FAILED");
+  for (int y = 0; y < fit_h; ++y) {
+    std::memcpy(owned->data[0] + (off_y + y) * owned->linesize[0] + off_x,
+                fitted->data[0] + y * fitted->linesize[0], fit_w);
+  }
+  for (int y = 0; y < fit_h / 2; ++y) {
+    std::memcpy(owned->data[1] + (off_y / 2 + y) * owned->linesize[1] + off_x / 2,
+                fitted->data[1] + y * fitted->linesize[1], fit_w / 2);
+    std::memcpy(owned->data[2] + (off_y / 2 + y) * owned->linesize[2] + off_x / 2,
+                fitted->data[2] + y * fitted->linesize[2], fit_w / 2);
+  }
+  owned->best_effort_timestamp =
+      src->best_effort_timestamp == AV_NOPTS_VALUE ? 0
+                                                   : src->best_effort_timestamp;
+  return owned.get();
+}
+
 int64_t target_ticks(const J &source, int64_t frame, AVRational output_tb,
                      AVStream *stream) {
   if (stream->start_time == AV_NOPTS_VALUE)
@@ -1297,6 +1399,13 @@ J render(Engine &engine, const J &recipe) {
         throw Error("CANCELED");
     };
   std::unique_ptr<Input> input,right_input;
+  std::unique_ptr<AVFrame, void(*)(AVFrame*)> still_normalized(nullptr,[](AVFrame *p){owned_frame_free(&p);});
+  std::unique_ptr<AVFrame, void(*)(AVFrame*)> still_canvas(nullptr,[](AVFrame *p){owned_frame_free(&p);});
+  std::unique_ptr<AVFrame, void(*)(AVFrame*)> still_right_normalized(nullptr,[](AVFrame *p){owned_frame_free(&p);});
+  std::unique_ptr<AVFrame, void(*)(AVFrame*)> still_right_canvas(nullptr,[](AVFrame *p){owned_frame_free(&p);});
+  AVFrame *still_primary = nullptr;
+  AVFrame *still_secondary = nullptr;
+  bool segment_is_still = false;
   size_t si = 0;
   int current_segment = -1;
   for (int64_t frame = 0; frame < count; frame++) {
@@ -1325,18 +1434,66 @@ J render(Engine &engine, const J &recipe) {
           throw Error("VIDEO_STREAM_REQUIRED");
         input->prepare();
         right_input.reset();
+        still_normalized.reset();
+        still_canvas.reset();
+        still_right_normalized.reset();
+        still_right_canvas.reset();
+        still_primary = nullptr;
+        still_secondary = nullptr;
+        segment_is_still = still_image_format(input->format);
+        if (segment_is_still) {
+          auto *st = input->format->streams[input->video];
+          if (st->start_time == AV_NOPTS_VALUE)
+            st->start_time = 0;
+          input->current = input->decode();
+          if (!input->current)
+            throw Error("EMPTY_VIDEO");
+          if (input->current->best_effort_timestamp == AV_NOPTS_VALUE)
+            input->current->best_effort_timestamp = 0;
+          input->next = input->decode();
+          AVFrame *norm = ensure_yuv420p_bt709_limited(
+              input->current, still_normalized, input->check);
+          still_primary =
+              fit_yuv420p_into_canvas(norm, w, h, still_canvas, input->check);
+        }
         if(seg.contains("secondary")) {
           const auto &r=seg["secondary"];right_input=std::make_unique<Input>();right_input->check=input->check;right_input->open(r["path"].get<std::string>());right_input->video=r["streamIndex"].get<int>();
           if(right_input->video<0 || static_cast<unsigned>(right_input->video)>=right_input->format->nb_streams || right_input->format->streams[right_input->video]->codecpar->codec_type!=AVMEDIA_TYPE_VIDEO)throw Error("VIDEO_STREAM_REQUIRED");
           right_input->prepare();
+          if (still_image_format(right_input->format)) {
+            auto *st = right_input->format->streams[right_input->video];
+            if (st->start_time == AV_NOPTS_VALUE)
+              st->start_time = 0;
+            right_input->current = right_input->decode();
+            if (!right_input->current)
+              throw Error("EMPTY_VIDEO");
+            if (right_input->current->best_effort_timestamp == AV_NOPTS_VALUE)
+              right_input->current->best_effort_timestamp = 0;
+            right_input->next = right_input->decode();
+            AVFrame *norm = ensure_yuv420p_bt709_limited(
+                right_input->current, still_right_normalized, input->check);
+            still_secondary = fit_yuv420p_into_canvas(
+                norm, w, h, still_right_canvas, input->check);
+          }
         }
         current_segment = si;
       }
-      const auto target = target_ticks(
-          seg.at("sourceStart"), frame - seg.at("startFrame").get<int64_t>(),
-          av_inv_q(fps), input->format->streams[input->video]);
-      source = input->at(target);
-      if(right_input){const auto &r=seg["secondary"];second=right_input->at(target_ticks(r["sourceStart"],frame-seg["startFrame"].get<int64_t>(),av_inv_q(fps),right_input->format->streams[right_input->video]));}
+      if (segment_is_still) {
+        source = still_primary;
+      } else {
+        const auto target = target_ticks(
+            seg.at("sourceStart"), frame - seg.at("startFrame").get<int64_t>(),
+            av_inv_q(fps), input->format->streams[input->video]);
+        source = input->at(target);
+      }
+      if(right_input){
+        const auto &r=seg["secondary"];
+        if (still_secondary) {
+          second = still_secondary;
+        } else {
+          second=right_input->at(target_ticks(r["sourceStart"],frame-seg["startFrame"].get<int64_t>(),av_inv_q(fps),right_input->format->streams[right_input->video]));
+        }
+      }
     }
     int opacity = source ? segments[si].value("opacityQ16",65536) : 65536;
     if(source && segments[si].contains("opacityFramesQ16"))opacity=segments[si]["opacityFramesQ16"][frame-segments[si]["startFrame"].get<int64_t>()].get<int>();

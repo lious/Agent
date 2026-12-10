@@ -2636,6 +2636,35 @@ final class StudioWorkspace {
           throw const StudioException('RETIME_RENDER_NOT_IMPLEMENTED');
         }
         final a = assets[clip['source']['id']];
+        // Image Asset clips: streamId=null, empty streams. Do not singleWhere
+        // on streams — that threw and blocked S1 still export.
+        if (exportAssetIsStillImage(a as Map)) {
+          admitImageAssetExportSource(
+            Map<String, dynamic>.from(a),
+            Map<String, dynamic>.from(clip['source'] as Map),
+          );
+          if (track['kind'] != 'video') {
+            throw const StudioException('IMAGE_VIDEO_TRACK_REQUIRED');
+          }
+          final file = await _blobs!.resolve(a['originalBlobHash'] as String);
+          checkCanceled();
+          final fact = probed[a['originalBlobHash']] ??=
+              await _media!.probeAsync(file);
+          checkCanceled();
+          final index = fact['videoIndex'] as int? ?? 0;
+          if (index < 0) {
+            throw const StudioException('VIDEO_STREAM_REQUIRED');
+          }
+          final segment = videoGraph.encoderSegment(
+            clip['id'] as String,
+            originalPath: file.absolute.path,
+            streamIndex: index,
+            frameRate: fps,
+          );
+          segments.add(segment);
+          segmentsByClip[clip['id'] as String] = segment;
+          continue;
+        }
         final stream = (a['streams'] as List).singleWhere(
           (v) => v['id'] == clip['source']['streamId'],
         );
@@ -2792,21 +2821,21 @@ final class StudioWorkspace {
         }
       }
       // Native renderAsync always encodes once to MP4 (captureFrames ≤ 4) and
-      // cannot hand off a full uncompressed program-frame sequence. When
-      // needsRemap on an S1-simple video-only timeline, route through
-      // encodeS1ProgramFrameSequence so size/fps map on uncompressed
-      // ProgramFramePixels before the first encode. Dissolves / luma / effects /
-      // program-audio + remap still remux (second video encode) — documented gap.
-      final simpleS1UncompressedRemap = postCompose.needsRemap &&
-          captureFrames.isEmpty &&
-          !renderAudio &&
+      // cannot hand off a full uncompressed program-frame sequence. For
+      // S1-simple timelines (no captureFrames / transitions / luma / effects),
+      // route through encodeS1ProgramFrameSequence so size/fps map on
+      // uncompressed ProgramFramePixels before the first encode — including
+      // when program audio is present (same prepareAudio PCM muxed). Dissolves /
+      // luma / effects / captureFrames still remux when needsRemap (second
+      // video encode) — documented gap.
+      final simpleS1UncompressedEncode = captureFrames.isEmpty &&
           (d['transitions'] as List).isEmpty &&
           !hasLumaWipeEffects(d) &&
           (d['effects'] as List).isEmpty;
       late final Map<String, dynamic> result;
       var videoReencodedAfterCompose = false;
       var exportFile = stage;
-      if (simpleS1UncompressedRemap) {
+      if (simpleS1UncompressedEncode) {
         final compositor = S1ProgramCompositor(
           canvasWidth: canvasW,
           canvasHeight: canvasH,
@@ -2814,6 +2843,14 @@ final class StudioWorkspace {
             liveDocument: () => snapshot,
             previewDocumentAt: previewTimelineDocumentAt,
           ).call,
+        );
+        // Foundation playTimeline and exportVideo share prepareAudio / mix48k.
+        // Mux that same PCM when present so remap+audio is not a second video
+        // encode. Product-shell monitor Pulse gating remains Task 9 / controller.
+        final programAudioPlan = planProductShellProgramAudio(
+          includeEmbeddedAudioInProgramAudio: includeEmbeddedAudio,
+          limiterChoice: limiterChoice,
+          previewCanPlayProgramAudio: renderAudio,
         );
         result = await encodeS1ProgramFrameSequence(
           compositor: compositor,
@@ -2831,6 +2868,13 @@ final class StudioWorkspace {
           fpsDen: fps.d,
           limiterChoice: limiterChoice,
           outputSelection: outputSelection,
+          programAudioPlan: programAudioPlan,
+          programAudioPcmPath: audioPcm == null
+              ? null
+              : audioPcm['path'] as String,
+          programAudioSampleCount: audioPcm == null
+              ? null
+              : audioPcm['sampleCount'] as int,
         );
         if (epoch != _exportCancelEpoch || _closed) {
           throw const StudioException('CANCELED');
