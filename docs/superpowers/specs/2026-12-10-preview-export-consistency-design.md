@@ -122,6 +122,7 @@
 - 尚未支持的组合（变速、多轨、非黑背景、字幕绘制、超过片段数上限 128、单次 120 秒等）必须诚实拒绝导出或拒绝声称一致；诚实失败不是完成。
 - 某端不能运行同一个合成器时诚实失败，不用另一套近似合成冒充一致。
 - 导出克隆上的单独编辑必须列入单独编辑清单；没有列出的差异仍算不一致。
+- **S2 滤镜/转场拒绝点（编码期，用户 t556u）：** 时间线绑定的 `colorBasic`/crop 经同一 native 静态光栅进节目合成与 encodeS1；文件 LUT（`lut`/`lut3d`/…）拒 `S2_LUT_FILE_NOT_IMPLEMENTED`；非 dissolve 转场 kind 拒 `S2_TRANSITION_KIND_UNSUPPORTED`；luma wipe 仍走已有 native 节点。不得宣称预览与导出已经一致。
 - **S4 字幕拒绝点（编码期，用户 t556u）：** `TimelineVideoGraph` 对带字幕的 `ProjectDocument` 仍抛 `CAPTION_RENDER_POLICY_NOT_IMPLEMENTED`（冻结测试保留）。视频采样须用去掉 `captions` 的副本；去掉后必须由合成器经 `coverageForCaption` / `drawCaptionsOntoProgramFrame` 再画回，禁止静默丢掉字幕。`S1ProgramCompositor` 在未注入 `coverageForCaption` 时对字幕快照仍抛 `S1_CAPTIONS_UNSUPPORTED`。产品 `StudioWorkspace.exportVideo` 入口仍抛 `CAPTION_RENDER_POLICY_NOT_IMPLEMENTED`（字体/样式准入与冻结 burn-in 拒绝未放开）；`encodeS1ProgramFrameSequence` / OfflineRenderOutlet 在已注入 coverage 时可对带字幕快照编码节目帧。不得用 Flutter 叠层或 libass 烧录冒充合成器字形。不得宣称预览与导出已经一致。
 
 ## 9. 测试
