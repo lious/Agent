@@ -53,6 +53,7 @@ export 'clip_gain.dart';
 export 'program_compositor_contract.dart';
 export 'program_frame_pixels.dart';
 export 's1_program_compositor.dart';
+export 's2_program_effects.dart';
 export 's1_offline_program_frame_export.dart';
 export 'export_timeline_clone.dart';
 export 'validator.dart';

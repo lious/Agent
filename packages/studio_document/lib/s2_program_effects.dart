@@ -1,0 +1,73 @@
+import 'package:studio_contracts/studio_contracts.dart';
+
+/// S2-admitted effect types that already flow through TimelineVideoGraph →
+/// native/static-raster → S1 encode path (same program compositor).
+const s2AdmittedEffectTypes = {'crop', 'colorBasic', 'opacity', 'transform2d'};
+
+/// S2-admitted transition kinds drawn into program frames (dissolve list +
+/// luma wipe effect). Other kinds refuse honestly.
+const s2AdmittedTransitionKinds = {'dissolve'};
+
+/// Admit S2 program-compositor effect/transition surface.
+///
+/// File LUT cubes / 3D LUT plugins are not implemented — refuse
+/// [S2_LUT_FILE_NOT_IMPLEMENTED]. Transition kinds other than dissolve
+/// (luma wipe is separate via [hasLumaWipe]) refuse
+/// [S2_TRANSITION_KIND_UNSUPPORTED]. Not a claim of preview/export parity.
+void admitS2ProgramEffects({
+  required Iterable<String> effectTypes,
+  required Iterable<String> transitionKinds,
+  required bool hasLumaWipe,
+}) {
+  for (final t in effectTypes) {
+    if (t == 'lut' || t == 'lut3d' || t == 'fileLut' || t.startsWith('lut')) {
+      throw const StudioException('S2_LUT_FILE_NOT_IMPLEMENTED');
+    }
+    if (!s2AdmittedEffectTypes.contains(t)) {
+      // Unknown visual effect on the S2 surface — honest refuse.
+      throw const StudioException('S2_EFFECT_TYPE_UNSUPPORTED');
+    }
+  }
+  for (final k in transitionKinds) {
+    if (!s2AdmittedTransitionKinds.contains(k)) {
+      throw const StudioException('S2_TRANSITION_KIND_UNSUPPORTED');
+    }
+  }
+  // hasLumaWipe is admitted (native luma wipe node); no extra check.
+}
+
+/// Collect effect types / transition kinds from a project JSON for [admitS2ProgramEffects].
+void admitS2ProgramEffectsFromProjectJson(Map<String, dynamic> project) {
+  final types = <String>{
+    for (final e in project['effects'] as List? ?? const [])
+      if (e is Map && e['enabled'] != false && e['type'] is String)
+        e['type'] as String,
+  };
+  // Visual set S2 cares about. Audio gain etc. ignored. Luma wipe plugin id
+  // is tracked separately from the colorBasic/crop admit set.
+  const lumaIds = {'studio.fx/lumaWipe', 'lumaWipe', 'luma_wipe'};
+  final visual = <String>[
+    for (final t in types)
+      if (t == 'crop' ||
+          t == 'colorBasic' ||
+          t == 'opacity' ||
+          t == 'transform2d' ||
+          t == 'lut' ||
+          t == 'lut3d' ||
+          t == 'fileLut' ||
+          t.startsWith('lut') ||
+          lumaIds.contains(t))
+        t,
+  ];
+  final forAdmit = [for (final t in visual) if (!lumaIds.contains(t)) t];
+  final kinds = <String>[
+    for (final t in project['transitions'] as List? ?? const [])
+      if (t is Map && t['kind'] is String) t['kind'] as String,
+  ];
+  final hasLuma = visual.any(lumaIds.contains);
+  admitS2ProgramEffects(
+    effectTypes: forAdmit,
+    transitionKinds: kinds,
+    hasLumaWipe: hasLuma,
+  );
+}

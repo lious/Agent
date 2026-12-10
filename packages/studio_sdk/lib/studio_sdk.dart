@@ -2556,6 +2556,9 @@ final class StudioWorkspace {
     if ((snapshot.toJson()['captions'] as List).isNotEmpty) {
       throw const StudioException('CAPTION_RENDER_POLICY_NOT_IMPLEMENTED');
     }
+    // S2: colorBasic/crop/opacity/dissolve/luma admitted; file LUT and other
+    // transition kinds refuse honestly (not silent drop).
+    admitS2ProgramEffectsFromProjectJson(snapshot.toJson());
     final epoch = _exportCancelEpoch;
     void checkCanceled() {
       if (_closed || epoch != _exportCancelEpoch) {
