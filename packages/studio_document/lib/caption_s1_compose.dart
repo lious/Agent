@@ -74,3 +74,43 @@ FrameRate? sequenceFpsFromSnapshot(NormalizedTimelineSnapshot snapshot) {
   if (n is! int || d is! int || n < 1 || d < 1) return null;
   return FrameRate(n, d);
 }
+
+/// Copy project `captions` into [NormalizedTimelineSnapshot.captionEntries]
+/// maps. Independent deep-ish copies of each cue map (id/text/timelineRange).
+///
+/// Used by product-shell monitor / encodeS1 so caption-bearing projects do not
+/// hit [S4_CAPTION_SNAPSHOT_MISMATCH] (project has captions, snapshot empty).
+/// Not a silent drop: empty input → empty list; callers must still draw via
+/// [coverageForCaption] when non-empty.
+List<Map<String, dynamic>> captionEntriesFromProjectJson(
+  Map<String, dynamic> projectJson,
+) {
+  final raw = projectJson['captions'];
+  if (raw is! List || raw.isEmpty) return const [];
+  final out = <Map<String, dynamic>>[];
+  for (final c in raw) {
+    if (c is! Map) {
+      throw const StudioException('S4_CAPTION_ENTRY_INVALID');
+    }
+    final id = c['id'];
+    final text = c['text'];
+    final range = c['timelineRange'];
+    if (id is! String || id.isEmpty || text is! String || range is! Map) {
+      throw const StudioException('S4_CAPTION_ENTRY_INVALID');
+    }
+    final start = range['start'];
+    final duration = range['duration'];
+    if (start is! Map || duration is! Map) {
+      throw const StudioException('S4_CAPTION_ENTRY_INVALID');
+    }
+    out.add({
+      'id': id,
+      'text': text,
+      'timelineRange': {
+        'start': Map<String, dynamic>.from(start),
+        'duration': Map<String, dynamic>.from(duration),
+      },
+    });
+  }
+  return out;
+}

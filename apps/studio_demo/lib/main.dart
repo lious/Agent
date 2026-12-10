@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:studio_media_cache/studio_media_cache_io.dart';
 
@@ -8,6 +9,7 @@ import 'linux_hw_codec_probe_delegate.dart';
 
 import 'package:flutter/widgets.dart';
 import 'package:studio_sdk/s1_native_cpu_frame_source.dart';
+import 'package:studio_sdk/caption_shaper_coverage.dart';
 import 'package:studio_sdk/studio_sdk.dart';
 import 'package:studio_editor_ui/studio_desktop_shell_app.dart';
 
@@ -57,9 +59,20 @@ void main(List<String> args) {
   if (workspace.media != null) {
     final seq = workspace.current.toJson()['sequences'][0] as Map;
     final canvas = seq['canvas'] as Map;
+    // S4: inject studio_text_shaper coverage so caption-bearing program frames
+    // draw glyphs in-compositor (not Flutter overlay / libass). Demo/dev font
+    // from STUDIO_CAPTION_FONT or the latin fixture — not product font admission.
+    final captionFontBytes = resolveDemoCaptionFontBytes();
+    final coverageForCaption = captionFontBytes == null
+        ? null
+        : coverageForCaptionFromFontBytes(
+            fontBytes: captionFontBytes,
+            fontRef: 'font:demo-latin',
+          );
     programCompositor = S1ProgramCompositor(
       canvasWidth: canvas['width'] as int,
       canvasHeight: canvas['height'] as int,
+      coverageForCaption: coverageForCaption,
       nativeFrameSource: S1NativeCpuFrameSource(
         liveDocument: () => composeLiveDocument(),
         previewDocumentAt: workspace.previewTimelineDocumentAt,

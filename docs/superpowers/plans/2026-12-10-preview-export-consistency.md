@@ -233,7 +233,7 @@ Task 7 接口名称（对应设计稿第 4、7 节「合成之后」/ S1；编�
 
 - [x] **Step 1:** 条目边界按精确有理数比较 `caption.start ≤ frameTime(n) < caption.end`。**已编码：** `captionCoversDeliveryFrame`。
 - [x] **Step 2:** `localTimeUs` / `captionDurationUs` 有理数差一次 `tiesToEven`。**已编码：** `captionLocalTimeUs` / `captionDurationUs`。
-- [ ] **Step 3:** 按工程画布全尺寸排字，在合成器内绘制字形。**进展（t556u）：** 只读拷入同一 `CaptionMotionSampler`；合成器侧 blit/draw；`studio_text_shaper`→`CaptionGlyphCoverage` 桥接（`caption_shaper_coverage.dart`，`GlyphRaster.originX/Y`）；`S1ProgramCompositor.coverageForCaption` 合成后绘制；`encodeS1` 可消费带字幕快照；视频采样用 `projectDocumentJsonWithoutCaptionsForVideoGraph` 再画回。**仍缺：** 产品 `exportVideo` 仍 `CAPTION_RENDER_POLICY_NOT_IMPLEMENTED`（冻结）；产品壳监视器未接 shaper 字体；`TimelineVideoGraph` 仍拒带字幕工程；不得用 Flutter 叠层/libass 冒充；不得宣称一致。
+- [ ] **Step 3:** 按工程画布全尺寸排字，在合成器内绘制字形。**进展（t556u）：** 只读拷入同一 `CaptionMotionSampler`；合成器侧 blit/draw；`studio_text_shaper`→`CaptionGlyphCoverage`；`coverageForCaptionFromFontBytes`；产品壳 `studio_demo` 在有字体时注入 coverage；监视器/导出克隆用 `captionEntriesFromProjectJson`；产品壳 OfflineRenderOutlet 与监视器共用该合成器。**仍缺：** 产品 `StudioWorkspace.exportVideo` 仍 `CAPTION_RENDER_POLICY_NOT_IMPLEMENTED`（冻结，未改冻结测试）；工程 `fontRefs` 产品字体准入未接（现用 `STUDIO_CAPTION_FONT`/latin 夹具）；`TimelineVideoGraph` 仍拒带字幕工程（采样去字幕再画回）；不得用 Flutter 叠层/libass；不得宣称一致。
 
 ### Task 11: S5 — 变速与多轨叠加
 

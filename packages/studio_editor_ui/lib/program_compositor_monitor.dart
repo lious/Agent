@@ -11,6 +11,7 @@ import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/program_compositor_contract.dart';
 import 'package:studio_document/program_frame_pixels.dart';
 import 'package:studio_document/product_shell_program_audio.dart';
+import 'package:studio_document/caption_s1_compose.dart';
 import 'package:studio_document/s1_program_compositor.dart';
 
 import 'professional_nle_adapter.dart';
@@ -214,13 +215,23 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
     ProductShellProgramAudioPlan plan,
   ) {
     final clips = widget.session.clips;
+    // Pull captions from workbench ProjectDocument so coverageForCaption can
+    // draw glyphs. Empty project captions → empty entries (honest).
+    final projectJson = Map<String, dynamic>.from(
+      widget.session.professional.nleDocument.toJson(),
+    );
+    final captionEntries = captionEntriesFromProjectJson(projectJson);
+    final captionFontsRaw = projectJson['captionFonts'];
+    final captionFonts = captionFontsRaw is List
+        ? [for (final f in captionFontsRaw) f.toString()]
+        : const <String>[];
     return NormalizedTimelineSnapshot(
       mediaVersionsByClipId: {
         for (final c in clips)
           if (c.assetId != null) c.id: c.assetId!,
       },
-      captionEntries: const [],
-      captionFonts: const [],
+      captionEntries: captionEntries,
+      captionFonts: captionFonts,
       clipGainsByClipId: const {},
       includeEmbeddedAudioInProgramAudio:
           plan.includeEmbeddedAudioInProgramAudio,

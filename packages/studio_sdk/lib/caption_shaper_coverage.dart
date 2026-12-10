@@ -193,3 +193,29 @@ final class _PlacedCoverage {
   final Uint8List coverage;
   final int width, height, destX, destY;
 }
+
+/// Build [coverageForCaptionFromSharedTextShaper] from raw font bytes.
+/// Product shell / encodeS1 inject this so glyphs come from studio_text_shaper
+/// (not Flutter overlay / libass). Caller supplies licensed font bytes.
+CaptionCoverageForCaption coverageForCaptionFromFontBytes({
+  required List<int> fontBytes,
+  required String fontRef,
+  String? fontHash,
+  bool licensedForFallback = true,
+}) {
+  final fonts = FontRegistry();
+  fonts.register(
+    FontRecord(
+      fontRef: fontRef,
+      bytes: Uint8List.fromList(fontBytes),
+      fontHash: fontHash,
+      licensedForFallback: licensedForFallback,
+    ),
+  );
+  return coverageForCaptionFromSharedTextShaper(
+    shaper: SharedTextShaper(fonts),
+    fontRegistry: fonts,
+    fontRef: fontRef,
+    fontHash: fontHash,
+  );
+}

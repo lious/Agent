@@ -164,9 +164,17 @@ final class ProfessionalWorkbenchController {
     final payload = exportCloneTimelineFromSession();
     final bench = workbenchProgramDocument?.call();
     if (bench != null) {
-      payload['projectDocument'] = Map<String, dynamic>.from(
+      final project = Map<String, dynamic>.from(
         jsonDecode(jsonEncode(bench.toJson())) as Map,
       );
+      payload['projectDocument'] = project;
+      // Carry project captions into clone timeline so encodeS1 snapshot
+      // captionEntries match fixedProjectJson (no S4_CAPTION_SNAPSHOT_MISMATCH).
+      payload['captions'] = doc.captionEntriesFromProjectJson(project);
+      final fonts = project['captionFonts'];
+      if (fonts is List) {
+        payload['captionFonts'] = [for (final f in fonts) f.toString()];
+      }
     }
     final clone = doc.createExportTimelineClone(
       projectTimeline: payload,

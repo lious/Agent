@@ -8,6 +8,8 @@ export 'frame_proxy.dart' show TimelinePreviewFrame;
 import 'preview_cache.dart';
 export 'preview_cache.dart';
 export 's1_native_cpu_frame_source.dart';
+export 'caption_shaper_coverage.dart';
+import 'caption_shaper_coverage.dart';
 import 's1_native_cpu_frame_source.dart';
 export 'product_shell_program_audio_evaluator.dart';
 
@@ -2838,9 +2840,27 @@ final class StudioWorkspace {
       var videoReencodedAfterCompose = false;
       var exportFile = stage;
       if (simpleS1UncompressedEncode) {
+        // S4: wire studio_text_shaper coverage into encodeS1 compositor.
+        // Product exportVideo still refuses non-empty captions at the gate
+        // (CAPTION_RENDER_POLICY_NOT_IMPLEMENTED, frozen UI/SDK tests).
+        // CaptionEntries stay empty here until that gate can open without
+        // changing frozen expectations; coverage is unused for caption-free
+        // encodes. Product-shell OfflineRenderOutlet uses the demo compositor
+        // that already injects coverage + captionEntriesFromProjectJson.
+        final exportCaptionFont = Platform.environment['STUDIO_CAPTION_FONT'];
+        CaptionCoverageForCaption? encodeCoverage;
+        if (exportCaptionFont != null &&
+            exportCaptionFont.isNotEmpty &&
+            File(exportCaptionFont).existsSync()) {
+          encodeCoverage = coverageForCaptionFromFontBytes(
+            fontBytes: File(exportCaptionFont).readAsBytesSync(),
+            fontRef: 'font:demo-latin',
+          );
+        }
         final compositor = S1ProgramCompositor(
           canvasWidth: canvasW,
           canvasHeight: canvasH,
+          coverageForCaption: encodeCoverage,
           nativeFrameSource: S1NativeCpuFrameSource(
             liveDocument: () => snapshot,
             previewDocumentAt: previewTimelineDocumentAt,
