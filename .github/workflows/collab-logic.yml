@@ -242,17 +242,14 @@ jobs:
           disable-animations: true
           working-directory: apps/studio_demo
           script: |
-            set -euo pipefail
+            # reactivecircus/android-emulator-runner runs each line as a separate
+            # `sh -c "<line>"`, so backslash continuations and cross-line shell state
+            # (set -o pipefail, PIPESTATUS) do not work here. A trailing "\" is passed
+            # to flutter test as an extra test path -> mixed integration/unit error.
+            # Keep the flutter test call on one line, same as android-commercial.
             adb devices -l
-            set -o pipefail
-            flutter test integration_test/collab_logic_scenarios_test.dart \
-              -d emulator-5554 \
-              --reporter=compact \
-              | tee /tmp/android-emulator-collab.log
-            code=${PIPESTATUS[0]}
-            echo "EXIT=$code" | tee -a /tmp/android-emulator-collab.log
+            set -o pipefail; flutter test integration_test/collab_logic_scenarios_test.dart -d emulator-5554 --reporter=compact 2>&1 | tee /tmp/android-emulator-collab.log
             echo "NOTE: Actions emulator success is not official 真机 acceptance."
-            exit "$code"
       - name: Upload Android emulator log
         if: always()
         uses: actions/upload-artifact@v4
