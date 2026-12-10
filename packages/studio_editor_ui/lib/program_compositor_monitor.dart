@@ -22,9 +22,11 @@ import 'workbench_session.dart';
 /// native frame source. Without one, shows an honest unavailable note — never
 /// a solid-color fake claimed as a program frame.
 ///
-/// Program audio: when [DesktopWorkbenchSession.professional] has a
-/// [ProductShellProgramAudioEvaluator] with Pulse available, this monitor runs
-/// the same prepareAudio / mix48k evaluation S1 export muxes, then plays it.
+/// Program audio / seek: playhead drag is seek (recompose the delivery frame at
+/// the new playhead; if Pulse playback is already open, native `seek` with
+/// `sample`). Seek does not start play. Starting play requires transport
+/// [DesktopWorkbenchSession.isPlaying] and uses `open` + `startSample`.
+/// Explicit pause (`isPlaying` false) stops. Drag does not pause/stop first.
 class ProgramCompositorMonitor extends StatefulWidget {
   const ProgramCompositorMonitor({
     super.key,
@@ -58,6 +60,9 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
   ProductShellProgramAudioPlan? _programAudioPlan;
   ProductShellProgramAudioEvaluation? _lastAudioEvaluation;
   bool _playedProgramAudio = false;
+  /// True after a successful play open for the current isPlaying session.
+  bool _programAudioTransportActive = false;
+  int? _lastProgramAudioSeekSample;
 
   /// Last post-compose display buffer (for wiring tests).
   ProgramFramePixels? get debugLastDisplayPixels => _display;
@@ -97,11 +102,50 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
   void dispose() {
     widget.session.removeListener(_onSession);
     widget.session.professional.programAudioEvaluator?.stopProgramAudio();
+    _programAudioTransportActive = false;
+    _playedProgramAudio = false;
+    _lastProgramAudioSeekSample = null;
     _image?.dispose();
     super.dispose();
   }
 
-  void _onSession() => _refresh();
+  void _onSession() {
+    _applyProgramAudioTransportEdge();
+    // Seek includes picture: always recompose at the new playhead.
+    _refresh();
+  }
+
+  /// Transport edges that must not wait on compose.
+  ///
+  /// - `isPlaying` false (explicit pause): stop. Not used for scrub/drag.
+  /// - Already open + playhead moved: seek (`sample`). Not open/stop.
+  void _applyProgramAudioTransportEdge() {
+    final evaluator = widget.session.professional.programAudioEvaluator;
+    if (!widget.session.isPlaying) {
+      if (_programAudioTransportActive || _playedProgramAudio) {
+        evaluator?.stopProgramAudio();
+      }
+      _programAudioTransportActive = false;
+      _playedProgramAudio = false;
+      _lastAudioEvaluation = null;
+      _lastProgramAudioSeekSample = null;
+      return;
+    }
+    if (!_programAudioTransportActive || evaluator == null) return;
+    final sample = _clampedPlayheadSample(
+      sampleCount: _lastAudioEvaluation?.sampleCount,
+    );
+    if (_lastProgramAudioSeekSample == sample) return;
+    // Drag = seek. Do not stop/pause first. Seek does not start play.
+    evaluator.seekProgramAudio(sample: sample);
+    _lastProgramAudioSeekSample = sample;
+  }
+
+  int _clampedPlayheadSample({int? sampleCount}) {
+    final raw = _playheadStartSample();
+    if (sampleCount == null || sampleCount <= 0) return raw;
+    return raw.clamp(0, sampleCount - 1);
+  }
 
   int _deliveryFrameIndex() {
     final fps = widget.session.professional.sequenceFrameRate;
@@ -144,15 +188,38 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
     );
   }
 
-  Future<void> _playProgramAudioIfPossible(
-    ProductShellProgramAudioPlan plan,
-  ) async {
-    _playedProgramAudio = false;
-    _lastAudioEvaluation = null;
-    if (!plan.previewCanPlayProgramAudio) return;
+  /// 48 kHz timeline sample index for the current playhead (existing rate).
+  int _playheadStartSample() {
+    final us = widget.session.playheadUs;
+    if (us <= 0) return 0;
+    return (us * 48000) ~/ 1000000;
+  }
+
+  Future<void> _syncProgramAudio(
+    ProductShellProgramAudioPlan plan, {
+    required int requestId,
+  }) async {
     final evaluator = widget.session.professional.programAudioEvaluator;
     final dir = widget.session.professional.programAudioScratchDirectory;
+
+    if (!widget.session.isPlaying) {
+      // Explicit pause path (scrub does not clear isPlaying).
+      if (_programAudioTransportActive || _playedProgramAudio) {
+        evaluator?.stopProgramAudio();
+      }
+      _programAudioTransportActive = false;
+      _playedProgramAudio = false;
+      _lastAudioEvaluation = null;
+      _lastProgramAudioSeekSample = null;
+      return;
+    }
+
+    if (!plan.previewCanPlayProgramAudio) return;
     if (evaluator == null || dir == null || dir.isEmpty) return;
+    // Already open: playhead drag sought in _applyProgramAudioTransportEdge.
+    // Do not reopen on every notify / compose.
+    if (_programAudioTransportActive) return;
+
     final project = Map<String, dynamic>.from(
       widget.session.professional.nleDocument.toJson(),
     );
@@ -169,9 +236,22 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
       limiterChoice: plan.limiterChoice,
       directory: dir,
     );
-    evaluator.playProgramAudio(evaluation: evaluation);
+    if (!mounted || requestId != _requestId || !widget.session.isPlaying) {
+      return;
+    }
+    if (_programAudioTransportActive) return;
+    final startSample = _clampedPlayheadSample(
+      sampleCount: evaluation.sampleCount,
+    );
+    // Start play = open + startSample. Never seek-to-start.
+    evaluator.playProgramAudio(
+      evaluation: evaluation,
+      startSample: startSample,
+    );
     _lastAudioEvaluation = evaluation;
     _playedProgramAudio = true;
+    _programAudioTransportActive = true;
+    _lastProgramAudioSeekSample = startSample;
     widget.session.professional.lastProgramAudioEvaluation = evaluation;
   }
 
@@ -180,6 +260,11 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
     final compositor = widget.compositor;
     if (compositor == null || compositor.nativeFrameSource == null) {
       _image?.dispose();
+      if (_programAudioTransportActive || _playedProgramAudio) {
+        widget.session.professional.programAudioEvaluator?.stopProgramAudio();
+      }
+      _programAudioTransportActive = false;
+      _lastProgramAudioSeekSample = null;
       if (!mounted || id != _requestId) return;
       setState(() {
         _display = null;
@@ -209,10 +294,12 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
       );
       Object? audioError;
       try {
-        await _playProgramAudioIfPossible(plan);
+        await _syncProgramAudio(plan, requestId: id);
       } catch (e) {
         audioError = e;
         _playedProgramAudio = false;
+        _programAudioTransportActive = false;
+        _lastProgramAudioSeekSample = null;
         _lastAudioEvaluation = null;
       }
       if (!mounted || id != _requestId) return;

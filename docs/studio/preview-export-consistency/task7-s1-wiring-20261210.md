@@ -145,3 +145,13 @@
 - 文档：`apps/studio_demo/lib/main.dart`。改前：只注 programCompositor。改后：注入 `NativeProductShellProgramAudioEvaluator` 与 `programAudioScratchDirectory`。
 - **诚实：** 工作台片段须有可解析媒体（MediaCacheSource URI → externalLocator）；否则 prepare 报 `MEDIA_BYTES_UNAVAILABLE`，监视器有帧无声。128 长边未去掉。图片素材仍只记文档。不得宣称产品预览与导出已经一致。未推送；不合共享分支；不合 main。
 
+## 节目声音运输：open 起播 + scrub=seek（画面随播放头）（2026-12-10 约 16:25，Asia/Shanghai）
+
+- 文档：`packages/studio_editor_ui/lib/workbench_session.dart`；节：`scrubTo`。改前：更新播放头并 `isPlaying = false`（拖动＝先暂停）。改后：只更新播放头并 notify；拖动不是暂停，也不先 stop 再定位。
+- 文档：`packages/studio_document/lib/product_shell_program_audio.dart`；节：`ProductShellProgramAudioEvaluator`。改前：只有 `playProgramAudio` / `stopProgramAudio`。改后：增加 `seekProgramAudio({required int sample})`（已有 native `seek`+`sample`）；`playProgramAudio` 的 `startSample` 只用于 `open` 起播。
+- 文档：`packages/studio_sdk/lib/product_shell_program_audio_evaluator.dart`；节：`productShellProgramAudioPlaybackCommand` / `productShellProgramAudioSeekCommand` / `NativeProductShellProgramAudioEvaluator`。改前：每次 play 都 `open`（已打开会 `PLAYBACK_BUSY`）。改后：起播 `open`+`startSample`；已打开时起播先 `stop` 再 `open`；拖动走 `seek`+`sample`，seek 不起播。
+- 文档：`packages/studio_editor_ui/lib/program_compositor_monitor.dart`；节：`_applyProgramAudioTransportEdge` / `_syncProgramAudio` / `_refresh`。改前：`!isPlaying`（含 scrub）就 stop；每次 refresh 可能重新 open。改后：`isPlaying` 才 `open` 起播；已打开时播放头变化发 seek；显式暂停才 stop；scrub 触发 `_refresh`→`composePixels`，画面按新播放头交付帧更新（seek 伴随画面）。
+- 文档：`packages/studio_editor_ui/lib/professional_workbench_controller.dart`；节：S1 导出 prepare。改前：prepare 抛 `PERSISTENT_AUDIO_REQUIRED` / `EMBEDDED_AUDIO_REQUIRED` / `MEDIA_BYTES_UNAVAILABLE` 时整段导出失败。改后：这些码视为无节目声，仍 `-an` 编码节目帧；不加导出专用声。
+- **Native 诚实缺口：** `sm_playback` 的 `seek` 沿用之前的 `paused`。正在播放（未暂停）时拖动会 seek 并可能继续出声。本机无 C++ 编译器（`cc1plus` 缺失），不能改 native 让 seek 强制静音。按用户要求不在 seek 前 pause/stop。未假装拖动后无声。
+- **其它诚实缺口：** Pulse 播放仍封顶 120 秒（`pulse_playback.inc`）；画面 RGBA 长边 128；图片片段仍只记文档；S2/S4–S6 未做。**不得宣称产品预览与导出已经一致。** 未推送；不合入 `feat/studio-foundation-20261125`；不合 main。
+

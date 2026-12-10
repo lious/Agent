@@ -16,6 +16,39 @@ typedef ProductShellAssetUriResolver = String? Function(String assetId);
 /// Resolves originalBlobHash to a local file (CAS), when the project has blobs.
 typedef ProductShellBlobPathResolver = Future<File> Function(String blobHash);
 
+
+/// `sm_playback` open command — starts audible play from [startSample].
+///
+/// Scrub/drag uses [productShellProgramAudioSeekCommand], not open.
+/// Callers must `stop` first if playback is already open (`PLAYBACK_BUSY`).
+Map<String, dynamic> productShellProgramAudioPlaybackCommand({
+  required String path,
+  required int sampleCount,
+  required int startSample,
+  String? sink,
+}) {
+  return {
+    'op': 'open',
+    'path': path,
+    'sampleCount': sampleCount,
+    'startSample': startSample,
+    if (sink != null) 'sink': sink,
+  };
+}
+
+/// `sm_playback` seek for playhead drag. Existing fields only: `op` + `sample`.
+///
+/// Does not start play. Native keeps prior `paused` (playing scrub may stay
+/// audible — native gap; do not pause/stop before seek to force silence).
+Map<String, dynamic> productShellProgramAudioSeekCommand({
+  required int sample,
+}) {
+  return {
+    'op': 'seek',
+    'sample': sample,
+  };
+}
+
 /// Product-shell evaluator bound to [NativeMedia.prepareAudioAsync] + playback.
 final class NativeProductShellProgramAudioEvaluator
     implements ProductShellProgramAudioEvaluator {
@@ -28,6 +61,8 @@ final class NativeProductShellProgramAudioEvaluator
   final NativeMedia media;
   final ProductShellAssetUriResolver? resolveAssetUri;
   final ProductShellBlobPathResolver? resolveBlobFile;
+
+  bool _playbackOpen = false;
 
   @override
   bool get pulsePlaybackAvailable =>
@@ -183,24 +218,45 @@ final class NativeProductShellProgramAudioEvaluator
   void playProgramAudio({
     required ProductShellProgramAudioEvaluation evaluation,
     String? sink,
+    int startSample = 0,
   }) {
     if (!pulsePlaybackAvailable) {
       throw const StudioException('AUDIO_SINK_ADAPTER_UNAVAILABLE');
     }
-    media.playback({
-      'op': 'open',
-      'path': evaluation.path,
-      'sampleCount': evaluation.sampleCount,
-      if (sink != null) 'sink': sink,
-    });
+    final safeStart = evaluation.sampleCount <= 0
+        ? 0
+        : startSample.clamp(0, evaluation.sampleCount - 1);
+    // Start play is open, never seek-to-start. Avoid PLAYBACK_BUSY.
+    if (_playbackOpen) {
+      stopProgramAudio();
+    }
+    media.playback(
+      productShellProgramAudioPlaybackCommand(
+        path: evaluation.path,
+        sampleCount: evaluation.sampleCount,
+        startSample: safeStart,
+        sink: sink,
+      ),
+    );
+    _playbackOpen = true;
+  }
+
+  @override
+  void seekProgramAudio({required int sample}) {
+    if (!pulsePlaybackAvailable || !_playbackOpen) return;
+    media.playback(productShellProgramAudioSeekCommand(sample: sample));
   }
 
   @override
   void stopProgramAudio() {
-    if (!pulsePlaybackAvailable) return;
+    if (!pulsePlaybackAvailable) {
+      _playbackOpen = false;
+      return;
+    }
     try {
       media.playback({'op': 'stop'});
     } catch (_) {}
+    _playbackOpen = false;
   }
 
   Future<File> _resolveFile(Map<String, dynamic> asset) async {

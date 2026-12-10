@@ -109,11 +109,23 @@ abstract interface class ProductShellProgramAudioEvaluator {
     required String directory,
   });
 
-  /// Play [evaluation] through the Pulse sink (same PCM S1 may mux).
+  /// Start audible play of [evaluation] through Pulse (same PCM S1 may mux).
+  ///
+  /// Uses native `open` with [startSample] (48 kHz). This is not scrub/seek.
+  /// Scrub uses [seekProgramAudio]. Do not use seek to start play.
   void playProgramAudio({
     required ProductShellProgramAudioEvaluation evaluation,
     String? sink,
+    int startSample = 0,
   });
+
+  /// Playhead drag / scrub: native `seek` with existing `sample`.
+  ///
+  /// Moves the playback position only. Does not start play. Native keeps the
+  /// prior `paused` flag (if it was playing, seek may continue audible audio —
+  /// that is a native gap; do not pause/stop before seek to force silence).
+  /// No-op when playback is not open.
+  void seekProgramAudio({required int sample});
 
   void stopProgramAudio();
 }

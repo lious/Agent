@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/studio_document.dart' as doc;
 import 'package:studio_nle_ops/studio_nle_ops.dart' as nle;
 import 'package:studio_interchange/studio_interchange.dart' as exchange;
@@ -1527,16 +1528,31 @@ final class ProfessionalWorkbenchController {
               for (final e in session.mediaSources.entries) e.key: e.value.uri,
             },
           );
-          final evaluation = await evaluator.prepareProgramAudio(
-            projectDocument: project,
-            includeEmbeddedAudioInProgramAudio:
-                programAudioPlan.includeEmbeddedAudioInProgramAudio,
-            limiterChoice: programAudioPlan.limiterChoice,
-            directory: dir,
-          );
-          lastProgramAudioEvaluation = evaluation;
-          programAudioPcmPath = evaluation.path;
-          programAudioSampleCount = evaluation.sampleCount;
+          try {
+            final evaluation = await evaluator.prepareProgramAudio(
+              projectDocument: project,
+              includeEmbeddedAudioInProgramAudio:
+                  programAudioPlan.includeEmbeddedAudioInProgramAudio,
+              limiterChoice: programAudioPlan.limiterChoice,
+              directory: dir,
+            );
+            lastProgramAudioEvaluation = evaluation;
+            programAudioPcmPath = evaluation.path;
+            programAudioSampleCount = evaluation.sampleCount;
+          } on StudioException catch (e) {
+            // No contributions / missing media: silent program-frame video
+            // (same as monitor showing a frame without play). Do not fail the
+            // encode; do not invent export-only sound.
+            if (e.code == 'PERSISTENT_AUDIO_REQUIRED' ||
+                e.code == 'EMBEDDED_AUDIO_REQUIRED' ||
+                e.code == 'MEDIA_BYTES_UNAVAILABLE') {
+              lastProgramAudioEvaluation = null;
+              programAudioPcmPath = null;
+              programAudioSampleCount = null;
+            } else {
+              rethrow;
+            }
+          }
         }
         final encoded = await doc.encodeS1ProgramFrameSequence(
           compositor: s1,

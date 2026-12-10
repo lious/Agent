@@ -986,9 +986,11 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     }
   }
 
+  /// Playhead drag: seek semantics (picture + optional audio seek).
+  ///
+  /// Does not pause/stop transport. Dragging is not "pause then seek".
   void scrubTo(int us) {
     playheadUs = us.clamp(0, timelineDurationUs);
-    isPlaying = false;
     notifyListeners();
   }
 
