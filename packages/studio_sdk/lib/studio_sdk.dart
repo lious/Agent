@@ -2821,17 +2821,16 @@ final class StudioWorkspace {
         }
       }
       // Native renderAsync always encodes once to MP4 (captureFrames ≤ 4) and
-      // cannot hand off a full uncompressed program-frame sequence. For
-      // S1-simple timelines (no captureFrames / transitions / luma / effects),
-      // route through encodeS1ProgramFrameSequence so size/fps map on
-      // uncompressed ProgramFramePixels before the first encode — including
-      // when program audio is present (same prepareAudio PCM muxed). Dissolves /
-      // luma / effects / captureFrames still remux when needsRemap (second
-      // video encode) — documented gap.
-      final simpleS1UncompressedEncode = captureFrames.isEmpty &&
-          (d['transitions'] as List).isEmpty &&
-          !hasLumaWipeEffects(d) &&
-          (d['effects'] as List).isEmpty;
+      // cannot hand off a full uncompressed program-frame sequence. When
+      // captureFrames is empty, route through encodeS1ProgramFrameSequence so
+      // size/fps map on uncompressed ProgramFramePixels before the first
+      // encode (program audio PCM muxed). Dissolves, luma wipe, and
+      // TimelineVideoGraph-admitted effects (e.g. opacity) are included:
+      // sm_preview already composites them for the monitor. Still remux
+      // (second video encode) when needsRemap and captureFrames is non-empty
+      // — native captureFrames ≤ 4 cannot hand off a full uncompressed
+      // sequence. Documented gap for that case only among S1-admitted graphs.
+      final simpleS1UncompressedEncode = captureFrames.isEmpty;
       late final Map<String, dynamic> result;
       var videoReencodedAfterCompose = false;
       var exportFile = stage;
