@@ -4,24 +4,21 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
-REPORT_DIR="${COLLAB_LOGIC_REPORT_DIR:-}"
-mkdir -p "${REPORT_DIR:-/tmp/collab-logic-host}"
-OUT_DIR="${REPORT_DIR:-/tmp/collab-logic-host}"
+OUT_DIR="${COLLAB_LOGIC_REPORT_DIR:-/tmp/collab-logic-host}"
+mkdir -p "$OUT_DIR"
 
 run_suite() {
   local name="$1"
   shift
   echo "==> $name: $*"
-  if "$@" 2>&1 | tee "$OUT_DIR/${name}.log"; then
-    echo "EXIT=0" | tee -a "$OUT_DIR/${name}.log"
-  else
-    local code=$?
-    echo "EXIT=$code" | tee -a "$OUT_DIR/${name}.log"
-    return "$code"
-  fi
+  set +e
+  "$@" 2>&1 | tee "$OUT_DIR/${name}.log"
+  local code=${PIPESTATUS[0]}
+  set -e
+  echo "EXIT=$code" | tee -a "$OUT_DIR/${name}.log"
+  return "$code"
 }
 
-# package unit / widget tests (flutter_tester host VM)
 PEER_IO_TESTS=(
   packages/studio_peer_io/test/collab_peer_sync_ops_test.dart
   packages/studio_peer_io/test/joiner_subscribe_push_test.dart
@@ -41,12 +38,6 @@ COLLAB_EDIT_TESTS=(
   packages/studio_collab_edit/test/logical_clock_and_target_test.dart
   packages/studio_collab_edit/test/sync_event_log_and_ledger_test.dart
   packages/studio_collab_edit/test/sync_log_product_truncate_test.dart
-)
-
-PEER_UI_TESTS=(
-  packages/studio_peer_ui/test/peer_fingerprint_confirm_test.dart
-  packages/studio_peer_ui/test/peer_invite_logic_fields_test.dart
-  packages/studio_peer_ui/test/subscribe_sequence_gap_test.dart
 )
 
 EDITOR_UI_TESTS=(
@@ -72,22 +63,40 @@ DEMO_TESTS=(
 status=0
 run_suite peer_io flutter test --reporter=compact "${PEER_IO_TESTS[@]}" || status=1
 run_suite collab_edit flutter test --reporter=compact "${COLLAB_EDIT_TESTS[@]}" || status=1
-run_suite peer_ui flutter test --reporter=compact "${PEER_UI_TESTS[@]}" || status=1
+
+# peer_ui: subscribe_sequence_gap reads File('lib/...') relative to package root.
+# Also helps Material shader asset resolution for widget tests.
+echo "==> peer_ui (cwd=packages/studio_peer_ui)"
+set +e
+(
+  cd packages/studio_peer_ui
+  flutter test --reporter=compact \
+    test/peer_fingerprint_confirm_test.dart \
+    test/peer_invite_logic_fields_test.dart \
+    test/subscribe_sequence_gap_test.dart
+) 2>&1 | tee "$OUT_DIR/peer_ui.log"
+code=${PIPESTATUS[0]}
+set -e
+echo "EXIT=$code" | tee -a "$OUT_DIR/peer_ui.log"
+if [[ "$code" -ne 0 ]]; then status=1; fi
+
 run_suite editor_ui flutter test --reporter=compact "${EDITOR_UI_TESTS[@]}" || status=1
 run_suite play flutter test --reporter=compact "${PLAY_TESTS[@]}" || status=1
 run_suite demo flutter test --reporter=compact "${DEMO_TESTS[@]}" || status=1
 
 # tls_session child-process case: Platform.resolvedExecutable must be dart CLI.
 # flutter test → flutter_tester → 30s hang. Use repo-root dart test instead.
+# On GH Actions, DocumentRepository opens with allowUnqualified when CI=true
+# (sqlite3 binary provenance ≠ pinned approved).
 echo "==> tls_session via: dart test packages/studio_peer_io/test/tls_session_test.dart (cwd=repo root)"
-if dart test --reporter=compact packages/studio_peer_io/test/tls_session_test.dart \
-  2>&1 | tee "$OUT_DIR/tls_session_dart.log"; then
-  echo "EXIT=0" | tee -a "$OUT_DIR/tls_session_dart.log"
-else
-  code=$?
-  echo "EXIT=$code" | tee -a "$OUT_DIR/tls_session_dart.log"
-  status=1
-fi
+set +e
+dart test --reporter=compact packages/studio_peer_io/test/tls_session_test.dart \
+  2>&1 | tee "$OUT_DIR/tls_session_dart.log"
+code=${PIPESTATUS[0]}
+set -e
+echo "EXIT=$code" | tee -a "$OUT_DIR/tls_session_dart.log"
+echo "CMD=dart test packages/studio_peer_io/test/tls_session_test.dart (repo root)" | tee -a "$OUT_DIR/tls_session_dart.log"
+if [[ "$code" -ne 0 ]]; then status=1; fi
 
 echo "HOST_COLLAB_LOGIC_DONE status=$status"
 exit "$status"

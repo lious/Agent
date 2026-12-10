@@ -42,7 +42,8 @@ jobs:
           sudo apt-get update -y
           sudo apt-get install -y \
             clang cmake ninja-build pkg-config \
-            libgtk-3-dev liblzma-dev libsecret-1-dev
+            libgtk-3-dev liblzma-dev libsecret-1-dev \
+            libsqlite3-dev
       - run: flutter pub get
       - name: Host collab logic suites
         env:

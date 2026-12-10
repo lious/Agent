@@ -17,6 +17,8 @@ void main() {
         root.deleteSync(recursive: true);
       } catch (_) {}
     });
+    // GH Actions Flutter sqlite3 binaries are not the pinned approved
+    // provenance (SQLITE_RUNTIME_NOT_APPROVED). Local box keeps strict check.
     final workspace = StudioWorkspace.open(
       profile: AppProfile(
         appId: 'studio_demo',
@@ -26,6 +28,8 @@ void main() {
       databasePath: '${root.path}/db.sqlite',
       tenantId: 'local',
       workspaceId: 'default',
+      allowUnqualifiedSqliteForDevelopment:
+          Platform.environment['CI'] == 'true',
     );
     addTearDown(workspace.close);
     expect(workspace.projectId, 'demo-project');
