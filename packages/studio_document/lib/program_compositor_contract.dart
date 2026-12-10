@@ -13,12 +13,18 @@ final class NormalizedTimelineSnapshot {
     required List<String> captionFonts,
     required Map<String, OfficialClipGain> clipGainsByClipId,
     required this.includeEmbeddedAudioInProgramAudio,
+    Map<String, dynamic>? fixedProjectJson,
   })  : mediaVersionsByClipId = Map.unmodifiable(mediaVersionsByClipId),
         captionEntries = List.unmodifiable(
           captionEntries.map((e) => Map<String, dynamic>.unmodifiable(e)),
         ),
         captionFonts = List.unmodifiable(captionFonts),
-        clipGainsByClipId = Map.unmodifiable(clipGainsByClipId);
+        clipGainsByClipId = Map.unmodifiable(clipGainsByClipId),
+        fixedProjectJson = fixedProjectJson == null
+            ? null
+            : Map<String, dynamic>.unmodifiable(
+                Map<String, dynamic>.from(fixedProjectJson),
+              );
 
   final Map<String, String> mediaVersionsByClipId;
   final List<Map<String, dynamic>> captionEntries;
@@ -28,6 +34,11 @@ final class NormalizedTimelineSnapshot {
   /// When true, embedded video-clip audio enters program audio through the
   /// same audio evaluation as dedicated audio clips — not a second path.
   final bool includeEmbeddedAudioInProgramAudio;
+
+  /// Frozen ProjectDocument JSON for export-task compose. When non-null,
+  /// frame sources must sample this document — not the live editing project.
+  /// Monitor / live playback leaves this null.
+  final Map<String, dynamic>? fixedProjectJson;
 }
 
 /// Same user limiter choice for preview and export. Not a UI control name.

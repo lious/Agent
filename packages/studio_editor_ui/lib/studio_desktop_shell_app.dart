@@ -71,6 +71,7 @@ class StudioDesktopShellApp extends StatefulWidget {
     this.preRenderExecutor,
     this.packTransferDelegate,
     this.programCompositor,
+    this.liveProgramDocument,
   });
 
   final StudioPlatformUxKind? kindOverride;
@@ -106,6 +107,9 @@ class StudioDesktopShellApp extends StatefulWidget {
 
   /// Optional S1 program compositor (native frame source required for pixels).
   final doc.S1ProgramCompositor? programCompositor;
+
+  /// Optional live ProjectDocument for export-task freeze (desktop + native).
+  final doc.ProjectDocument Function()? liveProgramDocument;
 
   @override
   State<StudioDesktopShellApp> createState() => StudioDesktopShellAppState();
@@ -176,6 +180,9 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
     session = widget.session ?? DesktopWorkbenchSession();
     if (widget.programCompositor != null) {
       session.professional.programCompositor = widget.programCompositor;
+    }
+    if (widget.liveProgramDocument != null) {
+      session.professional.liveProgramDocument = widget.liveProgramDocument;
     }
     if (widget.proxyTranscoder != null) {
       session.proxyTranscoder = widget.proxyTranscoder!;

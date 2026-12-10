@@ -10,16 +10,17 @@
 1. `S1ProgramCompositor` 去掉纯色冒充；无 `nativeFrameSource` 抛 `S1_NATIVE_COMPOSE_UNAVAILABLE`。`composePixels` / `composeAsync` 支持异步 native 源。
 2. 产品壳中心挂 `ProgramCompositorMonitor`（key `program-compositor-frame`）；有源时用 `scaleProgramFrameProportionally` 显示。
 3. 产品 `ProfessionalWorkbenchController.enqueue` 调用 `bindExportCloneForExportStart`（create + fix + `bindExportTimelineClone`），渲染队列可显示已有标明。
-4. **`S1NativeCpuFrameSource`**（`packages/studio_sdk/lib/s1_native_cpu_frame_source.dart`）：用 `TimelineVideoGraph.sampleFrame` + `StudioWorkspace.previewTimelineAt`（native `sm_preview` CPU 节点）产出真实媒体节目帧。
-5. **默认导出**：当 `programCompositor.nativeFrameSource != null` 时，走 `encodeS1ProgramFrameSequence`（OfflineRenderOutlet / `composePixels` 序列 → ffmpeg），不再 trim/concat。导出克隆若已 `fixExportCloneForTask`，快照用 `toNormalizedTimelineSnapshot()`。
+4. **`S1NativeCpuFrameSource`**：读 `ProgramCompositorInput.snapshot.fixedProjectJson`；有冻结工程 JSON 时采样该文档，否则采样 live。`previewTimelineDocumentAt` 对非 live 文档不因后续 live 修改抛 `PREVIEW_PROJECT_CHANGED`。
+5. **默认导出**：有 native 源时走 `encodeS1ProgramFrameSequence`；快照带导出开始时冻结的 `fixedProjectJson`；帧率用 `sequenceFrameRate`（序列帧率），不再写死 30。
+6. **产品 Linux 桌面**（`apps/studio_demo`）：能加载 `libstudio_media.so` 时默认注入 `S1NativeCpuFrameSource` + `liveProgramDocument`。Web（`apps/studio_web`）不注入，不以色块冒充。
+7. **`encodeS1ProgramFrameSequence`**：`dart:io` 经条件导出隔离；`studio_document` 公共 barrel 不再直接拉 `dart:io`。
 
 ## 诚实缺口
 
-- **产品壳默认仍没有 ProjectDocument / StudioWorkspace / NativeMedia。** 未注入 `nativeFrameSource` 时监视器仍显示诚实不可用文案，导出仍 trim/concat。
-- **本机无法重建 native**（无 cmake/g++/libav*-dev）。现成 `libstudio_media.so` 的 `preview_pixels` **仍把 RGBA 长边封顶在 128**。画布长边 ≤128 时这就是全尺寸；更大画布时 composePixels 不是工程全尺寸，默认导出编码的也是这份缓冲，不是 sm_export 全尺寸 YUV 路径。
-- 监视器在注入真实 native 源后显示的是该源返回的缓冲再等比缩小；未注入时不是真实 native 节目帧。
-- S1 完成仍不表示字幕或节目声音一致。
+- **本机无法重建 native**（无可用的 gcc/cc1plus）。现成 `libstudio_media.so` 的 `preview_pixels` **仍把 RGBA 长边封顶在 128**。画布长边 >128 时，产品预览与导出仍不能算一致。
+- S1 仍不含字幕、节目声音、多轨、变速。
+- 不要把测试 double 写成产品一致。
 
 ## 测试（实跑）
 
-见提交说明与本轮命令记录。
+见本轮提交说明。

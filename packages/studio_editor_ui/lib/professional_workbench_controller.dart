@@ -76,6 +76,16 @@ final class ProfessionalWorkbenchController {
   /// Honest note: default FFmpeg trim/concat path is not compositor frames.
   String? programCompositorExportNote;
 
+  /// Timeline sequence frame rate used for delivery grid / S1 encode.
+  exchange.FrameRate sequenceFrameRate = exchange.FrameRate.fps30;
+
+  /// Optional live ProjectDocument for S1 native compose (monitor).
+  /// Product desktop binds this to StudioWorkspace.current when media loads.
+  doc.ProjectDocument Function()? liveProgramDocument;
+
+  /// Frozen ProjectDocument JSON fixed at export-task start.
+  Map<String, dynamic>? _exportFixedProjectJson;
+
   void bindExportTimelineClone(doc.ExportTimelineClone? clone) {
     exportTimelineClone = clone;
     if (clone == null) {
@@ -125,11 +135,43 @@ final class ProfessionalWorkbenchController {
     );
     doc.fixExportCloneForTask(clone);
     bindExportTimelineClone(clone);
+    final live = liveProgramDocument?.call();
+    if (live != null) {
+      _exportFixedProjectJson = Map<String, dynamic>.from(
+        jsonDecode(jsonEncode(live.toJson())) as Map,
+      );
+    } else {
+      _exportFixedProjectJson = null;
+    }
     final hasNative = programCompositor?.nativeFrameSource != null;
     programCompositorExportNote = hasNative
         ? '导出任务已绑定克隆；将经 OfflineRenderOutlet 编码合成器节目帧序列'
         : '导出任务已绑定克隆；默认导出仍非合成器节目帧序列（缺 native CPU 合成源）';
     status(programCompositorExportNote!);
+  }
+
+  doc.NormalizedTimelineSnapshot _exportComposeSnapshot() {
+    final clone = exportTimelineClone;
+    final base = clone?.toNormalizedTimelineSnapshot() ??
+        doc.NormalizedTimelineSnapshot(
+          mediaVersionsByClipId: {
+            for (final c in session.clips)
+              if (c.assetId != null) c.id: c.assetId!,
+          },
+          captionEntries: const [],
+          captionFonts: const [],
+          clipGainsByClipId: const {},
+          includeEmbeddedAudioInProgramAudio: false,
+        );
+    return doc.NormalizedTimelineSnapshot(
+      mediaVersionsByClipId: base.mediaVersionsByClipId,
+      captionEntries: base.captionEntries,
+      captionFonts: base.captionFonts,
+      clipGainsByClipId: base.clipGainsByClipId,
+      includeEmbeddedAudioInProgramAudio:
+          base.includeEmbeddedAudioInProgramAudio,
+      fixedProjectJson: _exportFixedProjectJson,
+    );
   }
   LocalAsrTranscriber asrTranscriber = const UnavailableLocalAsrTranscriber();
   String? asrNote;
@@ -1114,7 +1156,7 @@ final class ProfessionalWorkbenchController {
   exchange.InterchangeTimeline get interchange => exchange.InterchangeTimeline(
     id: session.boundDraftId ?? 'workbench',
     name: '当前工作台',
-    frameRate: exchange.FrameRate(numerator: 30, denominator: 1),
+    frameRate: sequenceFrameRate,
     tracks: [
       for (final t in session.tracks)
         exchange.InterchangeTrack(
@@ -1394,21 +1436,10 @@ final class ProfessionalWorkbenchController {
     if (s1 != null &&
         s1.nativeFrameSource != null &&
         !started.preset.isAudioOnly) {
-      final clone = exportTimelineClone;
-      final snapshot = clone?.toNormalizedTimelineSnapshot() ??
-          doc.NormalizedTimelineSnapshot(
-            mediaVersionsByClipId: {
-              for (final c in session.clips)
-                if (c.assetId != null) c.id: c.assetId!,
-            },
-            captionEntries: const [],
-            captionFonts: const [],
-            clipGainsByClipId: const {},
-            includeEmbeddedAudioInProgramAudio: false,
-          );
+      final snapshot = _exportComposeSnapshot();
       final durationUs = session.timelineDurationUs;
-      const fpsNum = 30;
-      const fpsDen = 1;
+      final fpsNum = sequenceFrameRate.numerator;
+      final fpsDen = sequenceFrameRate.denominator;
       final frameUs = 1000000 * fpsDen ~/ fpsNum;
       final frameCount = durationUs <= 0 ? 1 : (durationUs + frameUs - 1) ~/ frameUs;
       final outputPath = '$root/${started.id}-${started.outputName}';

@@ -7,8 +7,17 @@ import 'creation_drafts_file_storage.dart';
 import 'linux_hw_codec_probe_delegate.dart';
 
 import 'package:flutter/widgets.dart';
+import 'package:studio_sdk/s1_native_cpu_frame_source.dart';
 import 'package:studio_sdk/studio_sdk.dart';
 import 'package:studio_editor_ui/studio_desktop_shell_app.dart';
+
+String? resolveStudioMediaLibrary() {
+  final env = Platform.environment['STUDIO_MEDIA_LIBRARY'];
+  if (env != null && env.isNotEmpty && File(env).existsSync()) return env;
+  const fallback = '/workspace/agent-media-native-peer/libstudio_media.so';
+  if (File(fallback).existsSync()) return fallback;
+  return null;
+}
 
 void main(List<String> args) {
   WidgetsFlutterBinding.ensureInitialized();
@@ -21,20 +30,38 @@ void main(List<String> args) {
       Platform.environment['STUDIO_DEMO_DATA_DIR'] ??
       '${Directory.systemTemp.path}/studio-foundation-demo';
   Directory(root).createSync(recursive: true);
+  final mediaLibrary = resolveStudioMediaLibrary();
   final workspace = StudioWorkspace.open(
     profile: AppProfile(
       appId: 'studio_demo',
       region: 'local',
       features: {'project.metadata', 'media.local'},
     ),
-    mediaLibraryPath: Platform.environment['STUDIO_MEDIA_LIBRARY'],
-    mediaRootPath: Platform.environment.containsKey('STUDIO_MEDIA_LIBRARY')
-        ? '$root/media'
-        : null,
+    mediaLibraryPath: mediaLibrary,
+    mediaRootPath: mediaLibrary != null ? '$root/media' : null,
     databasePath: '$root/studio_demo.sqlite',
     tenantId: 'local',
     workspaceId: 'default',
   );
+  workspace.openDemo();
+
+  // Product Linux desktop: inject S1 native CPU frame source when .so loads.
+  // Web cannot load libstudio_media.so — leave compositor null (honest).
+  // Honest gap: native preview_pixels still caps RGBA long edge at 128.
+  S1ProgramCompositor? programCompositor;
+  if (workspace.media != null) {
+    final seq = workspace.current.toJson()['sequences'][0] as Map;
+    final canvas = seq['canvas'] as Map;
+    programCompositor = S1ProgramCompositor(
+      canvasWidth: canvas['width'] as int,
+      canvasHeight: canvas['height'] as int,
+      nativeFrameSource: S1NativeCpuFrameSource(
+        liveDocument: () => workspace.current,
+        previewDocumentAt: workspace.previewTimelineDocumentAt,
+      ),
+    );
+  }
+
   runApp(
     bool.fromEnvironment('STUDIO_SIGNED_IMPORT_PREVIEW')
         ? SkillImportHost(workspace: workspace)
@@ -77,6 +104,9 @@ void main(List<String> args) {
             storage: FileCreationDraftsStorage(
               '${Platform.environment['STUDIO_DRAFTS_DIR'] ?? Platform.environment['XDG_DATA_HOME'] ?? '${Platform.environment['HOME'] ?? root}/.local/share'}/studio/drafts.json',
             ),
+            programCompositor: programCompositor,
+            liveProgramDocument:
+                workspace.media != null ? () => workspace.current : null,
           ),
   );
   if (args.contains('--smoke-test')) {

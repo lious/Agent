@@ -1,0 +1,27 @@
+import 'dart:io';
+
+import 'package:test/test.dart';
+
+/// Product Linux entry must inject S1NativeCpuFrameSource when libstudio_media
+/// can load. Web entry must not invent solid-color program frames.
+void main() {
+  test('studio_demo main wires programCompositor with S1NativeCpuFrameSource', () {
+    final mainFile = File('lib/main.dart');
+    expect(mainFile.existsSync(), isTrue);
+    final src = mainFile.readAsStringSync();
+    expect(src.contains('S1NativeCpuFrameSource'), isTrue);
+    expect(src.contains('programCompositor:'), isTrue);
+    expect(
+      src.contains('libstudio_media') || src.contains('STUDIO_MEDIA_LIBRARY'),
+      isTrue,
+    );
+  });
+
+  test('studio_web main does not invent solid-color program frames', () {
+    final webMain = File('../studio_web/lib/main.dart');
+    expect(webMain.existsSync(), isTrue);
+    final src = webMain.readAsStringSync();
+    // Web cannot load .so — leave compositor unset / honest unavailable.
+    expect(src.contains('S1NativeCpuFrameSource'), isFalse);
+  });
+}

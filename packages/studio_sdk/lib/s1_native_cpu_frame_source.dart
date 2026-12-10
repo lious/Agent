@@ -8,6 +8,11 @@ import 'preview_cache.dart';
 /// Real S1 program-frame source: [TimelineVideoGraph] sampling + native
 /// `sm_preview` CPU compose of timeline media (same node as Foundation export).
 ///
+/// Reads [ProgramCompositorInput.snapshot]:
+/// - When [NormalizedTimelineSnapshot.fixedProjectJson] is set (export task),
+///   samples that frozen ProjectDocument — not later live edits.
+/// - When null (monitor), samples [liveDocument].
+///
 /// Honest limits (do not read a green test as product consistency):
 /// - Native `preview_pixels` still caps RGBA long edge at 128. For canvases
 ///   whose long edge is ≤128 this buffer **is** full canvas size; for larger
@@ -16,23 +21,31 @@ import 'preview_cache.dart';
 ///   video track, rate=1, no captions, black background, etc.).
 ///
 /// Bind with:
-/// `S1NativeCpuFrameSource(document: () => workspace.current,
-///   previewTimelineAt: workspace.previewTimelineAt)`.
+/// `S1NativeCpuFrameSource(liveDocument: () => workspace.current,
+///   previewDocumentAt: workspace.previewTimelineDocumentAt)`.
 final class S1NativeCpuFrameSource {
   S1NativeCpuFrameSource({
-    required this.document,
-    required this.previewTimelineAt,
+    required this.liveDocument,
+    required this.previewDocumentAt,
   });
 
-  /// Current project document (re-read each compose so edits are visible).
-  final ProjectDocument Function() document;
+  /// Live editing project (monitor / RealtimePlaybackOutlet).
+  final ProjectDocument Function() liveDocument;
 
-  /// Foundation still-preview entry: TimelineVideoGraph + NativeMedia.
-  final Future<SourcePreviewFrame> Function(Q time) previewTimelineAt;
+  /// Preview a specific document at time. Export must pass the frozen document
+  /// so live edits after export-start do not change that task's frames.
+  final Future<SourcePreviewFrame> Function(ProjectDocument document, Q time)
+      previewDocumentAt;
 
   /// Callable as [S1NativeProgramFrameSource].
   Future<ProgramFramePixels> call(ProgramCompositorInput input) async {
-    final doc = document();
+    final fixed = input.snapshot.fixedProjectJson;
+    final ProjectDocument doc;
+    if (fixed != null) {
+      doc = ProjectDocument.fromJson(Map<String, dynamic>.from(fixed));
+    } else {
+      doc = liveDocument();
+    }
     // Admit the same S1 graph constraints the encoder uses.
     final graph = TimelineVideoGraph(doc);
     final seq = doc.toJson()['sequences'][0] as Map;
@@ -45,7 +58,7 @@ final class S1NativeCpuFrameSource {
     final time = fps.frameTime(BigInt.from(input.deliveryFrameIndex));
     // sampleFrame aligns presentation to the same delivery grid as export.
     graph.sampleFrame(time);
-    final preview = await previewTimelineAt(time);
+    final preview = await previewDocumentAt(doc, time);
     return ProgramFramePixels(
       frame: ProgramFrame(
         deliveryFrameIndex: input.deliveryFrameIndex,

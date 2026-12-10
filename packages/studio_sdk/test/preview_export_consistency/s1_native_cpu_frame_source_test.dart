@@ -106,8 +106,8 @@ void main() {
       );
 
       final source = S1NativeCpuFrameSource(
-        document: () => w.current,
-        previewTimelineAt: w.previewTimelineAt,
+        liveDocument: () => w.current,
+        previewDocumentAt: w.previewTimelineDocumentAt,
       );
       final compositor = S1ProgramCompositor(
         canvasWidth: 128,
@@ -159,14 +159,14 @@ void main() {
     // Without a workspace document, construction must not invent pixels.
     expect(
       () => S1NativeCpuFrameSource(
-        document: () => throw const StudioException('S1_NATIVE_DOCUMENT_UNAVAILABLE'),
-        previewTimelineAt: (_) async => throw const StudioException('unreachable'),
+        liveDocument: () => throw const StudioException('S1_NATIVE_DOCUMENT_UNAVAILABLE'),
+        previewDocumentAt: (_, __) async => throw const StudioException('unreachable'),
       ),
       returnsNormally,
     );
     final source = S1NativeCpuFrameSource(
-      document: () => throw const StudioException('S1_NATIVE_DOCUMENT_UNAVAILABLE'),
-      previewTimelineAt: (_) async =>
+      liveDocument: () => throw const StudioException('S1_NATIVE_DOCUMENT_UNAVAILABLE'),
+      previewDocumentAt: (_, __) async =>
           throw const StudioException('unreachable'),
     );
     await expectLater(
