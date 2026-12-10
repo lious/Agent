@@ -44,7 +44,10 @@ final class S1NativeCpuFrameSource {
 
   /// Sampling-only admission for workbench media that has no CAS blob.
   /// Applied before [TimelineVideoGraph], which still uses writable admission.
-  final Future<ProjectDocument> Function(ProjectDocument document)?
+  final Future<ProjectDocument> Function(
+    ProjectDocument document, [
+    Map<String, String>? mediaBinUriByAssetId,
+  ])?
   admitPictureSamplingDocument;
 
   /// Callable as [S1NativeProgramFrameSource].
@@ -69,7 +72,7 @@ final class S1NativeCpuFrameSource {
         : liveOrFixed;
     final admit = admitPictureSamplingDocument;
     if (admit != null) {
-      doc = await admit(doc);
+      doc = await admit(doc, input.snapshot.mediaBinUriByAssetId);
     }
     if (hadCaptions && input.snapshot.captionEntries.isEmpty) {
       // Snapshot omitted captions while the project still has them — would

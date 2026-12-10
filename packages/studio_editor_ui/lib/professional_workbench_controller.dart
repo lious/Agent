@@ -293,8 +293,9 @@ class ProfessionalWorkbenchController {
   }
 
   doc.NormalizedTimelineSnapshot _snapshotFromTaskFixedTimeline(
-    Map<String, dynamic> timeline,
-  ) {
+    Map<String, dynamic> timeline, {
+    Map<String, String>? mediaBinUriByAssetId,
+  }) {
     final clone = doc.createExportTimelineClone(projectTimeline: timeline);
     doc.fixExportCloneForTask(clone);
     final base = clone.toNormalizedTimelineSnapshot();
@@ -306,6 +307,7 @@ class ProfessionalWorkbenchController {
       includeEmbeddedAudioInProgramAudio:
           base.includeEmbeddedAudioInProgramAudio,
       fixedProjectJson: _projectDocumentFromTimeline(timeline),
+      mediaBinUriByAssetId: mediaBinUriByAssetId,
     );
   }
 
@@ -370,7 +372,10 @@ class ProfessionalWorkbenchController {
     if (job != null) {
       final pinned = _taskFixedTimelinePinnedOnJob(job);
       if (pinned != null) {
-        return _snapshotFromTaskFixedTimeline(pinned);
+        return _snapshotFromTaskFixedTimeline(
+          pinned,
+          mediaBinUriByAssetId: _mediaBinUrisPinnedOnJob(job),
+        );
       }
     }
     final clone = exportTimelineClone;
@@ -395,6 +400,7 @@ class ProfessionalWorkbenchController {
           base.includeEmbeddedAudioInProgramAudio,
       fixedProjectJson:
           _projectDocumentFromTaskFixedClone() ?? _exportFixedProjectJson,
+      mediaBinUriByAssetId: job == null ? null : _mediaBinUrisPinnedOnJob(job),
     );
   }
 
@@ -1819,6 +1825,7 @@ class ProfessionalWorkbenchController {
             includeEmbeddedAudioInProgramAudio:
                 programAudioPlan.includeEmbeddedAudioInProgramAudio,
             fixedProjectJson: snapshot.fixedProjectJson,
+            mediaBinUriByAssetId: snapshot.mediaBinUriByAssetId,
           ),
           frameCount: frameCount.clamp(1, 120000),
           outputPath: outputPath,

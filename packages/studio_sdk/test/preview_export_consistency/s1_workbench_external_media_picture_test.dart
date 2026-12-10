@@ -118,4 +118,106 @@ void main() {
       expect(pixels.rgba[0], greaterThan(pixels.rgba[2]));
     },
   );
+
+  test(
+    'export picture sampling uses enqueue-time media-bin URI, not a later live resolver',
+    () async {
+      if (lib == null) {
+        fail('STUDIO_MEDIA_LIBRARY missing');
+      }
+      final root = Directory.systemTemp.createTempSync('s1-pinned-picture-uri-');
+      addTearDown(() {
+        try {
+          root.deleteSync(recursive: true);
+        } catch (_) {}
+      });
+
+      Future<void> colorClip(String path, String color) async {
+        final gen = await Process.run('ffmpeg', [
+          '-v',
+          'error',
+          '-f',
+          'lavfi',
+          '-i',
+          'color=c=$color:s=128x72:r=30:d=1',
+          '-vf',
+          'setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=limited',
+          '-c:v',
+          'libx264',
+          '-pix_fmt',
+          'yuv420p',
+          '-color_primaries',
+          'bt709',
+          '-color_trc',
+          'bt709',
+          '-colorspace',
+          'bt709',
+          '-color_range',
+          'tv',
+          '-an',
+          path,
+        ]);
+        expect(gen.exitCode, 0, reason: '${gen.stderr}');
+      }
+
+      final pinned = '${root.path}/red.mp4';
+      final later = '${root.path}/blue.mp4';
+      await colorClip(pinned, 'red');
+      await colorClip(later, 'blue');
+
+      final w = StudioWorkspace.open(
+        profile: AppProfile(
+          appId: 'studio',
+          region: 'local',
+          features: {'project.metadata', 'media.local'},
+        ),
+        databasePath: '${root.path}/db',
+        tenantId: 'local',
+        workspaceId: 's1-pinned-picture-uri',
+        mediaLibraryPath: lib,
+        mediaRootPath: '${root.path}/media',
+      );
+      addTearDown(w.close);
+      w.openDemo();
+
+      final json = jsonDecode(
+        File('fixtures/project/local-video.json').readAsStringSync(),
+      ) as Map<String, dynamic>;
+      final asset = (json['assets'] as List).first as Map<String, dynamic>;
+      final assetId = asset['id'] as String;
+      asset['originalBlobHash'] = null;
+      asset['externalLocator'] = null;
+      asset['status'] = 'missing';
+      final fixed = Map<String, dynamic>.from(
+        jsonDecode(jsonEncode(json)) as Map,
+      );
+      w.previewAssetUriResolver = (id) => id == assetId ? later : null;
+
+      final source = S1NativeCpuFrameSource(
+        liveDocument: () => ProjectDocument.fromJson(json),
+        previewDocumentAt: w.previewTimelineDocumentAt,
+        admitPictureSamplingDocument: w.admitWorkbenchMediaForPictureSampling,
+      );
+      final pixels = await source(
+        ProgramCompositorInput(
+          snapshot: NormalizedTimelineSnapshot(
+            mediaVersionsByClipId: const {},
+            captionEntries: const [],
+            captionFonts: const [],
+            clipGainsByClipId: const {},
+            includeEmbeddedAudioInProgramAudio: false,
+            fixedProjectJson: fixed,
+            mediaBinUriByAssetId: {assetId: pinned},
+          ),
+          deliveryFrameIndex: 0,
+          limiterChoice: const ProgramLimiterChoice(enabled: false),
+        ),
+      );
+      expect(
+        pixels.rgba[0],
+        greaterThan(pixels.rgba[2]),
+        reason: 'pinned export media is red; later live resolver is blue',
+      );
+    },
+  );
 }

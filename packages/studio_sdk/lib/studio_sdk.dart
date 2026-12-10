@@ -1553,10 +1553,12 @@ final class StudioWorkspace {
   /// BlobStore and mark the copy ready. Does not persist the project, does
   /// not write externalLocator, and does not relax fontRefs admission.
   Future<ProjectDocument> admitWorkbenchMediaForPictureSampling(
-    ProjectDocument document,
-  ) async {
+    ProjectDocument document, [
+    Map<String, String>? mediaBinUriByAssetId,
+  ]) async {
     final resolver = previewAssetUriResolver;
-    if (resolver == null || _blobs == null) return document;
+    if (_blobs == null) return document;
+    if (mediaBinUriByAssetId == null && resolver == null) return document;
     final json = document.toJson();
     final assets = json['assets'];
     if (assets is! List) return document;
@@ -1573,7 +1575,15 @@ final class StudioWorkspace {
       final needsMedia =
           status != 'ready' || blobHash is! String || blobHash.isEmpty;
       if (!needsMedia) continue;
-      final located = resolver(id);
+      // Export passes the enqueue-time media-bin URI map. Do not fall back to
+      // the live resolver for that task. Monitor passes null and uses live.
+      final String? located;
+      if (mediaBinUriByAssetId != null) {
+        final rawId = id.startsWith('asset-') ? id.substring(6) : id;
+        located = mediaBinUriByAssetId[id] ?? mediaBinUriByAssetId[rawId];
+      } else {
+        located = resolver?.call(id);
+      }
       if (located == null || located.isEmpty) continue;
       final path = located.startsWith('file://')
           ? Uri.parse(located).toFilePath()
