@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/studio_document.dart';
+import 'package:studio_interchange/studio_interchange.dart';
 import 'package:studio_sdk/s1_native_cpu_frame_source.dart';
 import 'package:studio_sdk/studio_sdk.dart';
 import 'package:test/test.dart';
@@ -396,6 +397,94 @@ void main() {
         );
       }
       expect(redId, isNotEmpty);
+    },
+  );
+
+  test(
+    'exportVideo multi-track captureFrames + size remap via encodeS1 (one encode)',
+    () async {
+      if (lib == null) fail('native libstudio_media.so required');
+      final root = Directory.systemTemp.createTempSync('s5-export-cap-remap-');
+      addTearDown(() {
+        try {
+          root.deleteSync(recursive: true);
+        } catch (_) {}
+      });
+
+      final red = await _colorClip(root, 'red', 'red');
+      final blue = await _colorClip(root, 'blue', 'blue');
+      final w = StudioWorkspace.open(
+        profile: AppProfile(
+          appId: 'studio',
+          region: 'local',
+          features: {'project.metadata', 'media.local'},
+        ),
+        databasePath: '${root.path}/db',
+        tenantId: 'local',
+        workspaceId: 's5-export-cap-remap',
+        mediaLibraryPath: lib,
+        mediaRootPath: '${root.path}/media',
+      );
+      addTearDown(w.close);
+      w.openDemo();
+      await w.importVideo(
+        LocalFileGrant.fromUserSelection(red),
+        expectedRevision: w.current.revision,
+        acknowledgeVideoOnly: true,
+      );
+      await w.importVideo(
+        LocalFileGrant.fromUserSelection(blue),
+        expectedRevision: w.current.revision,
+        acknowledgeVideoOnly: true,
+      );
+
+      final originTrackId =
+          w.current.toJson()['sequences'][0]['tracks']
+                  .cast<Map>()
+                  .firstWhere((t) => t['kind'] == 'video')['id']
+              as String;
+      final items = (w.current.toJson()['sequences'][0]['tracks']
+              .cast<Map>()
+              .firstWhere((t) => t['id'] == originTrackId)['items'] as List)
+          .cast<Map>();
+      final blueId = items[1]['id'] as String;
+      final track2Id = const Uuid().v7();
+      w.edit(
+        AddTrack(_videoTemplate(w.current, id: track2Id, order: _nextOrder(w.current))),
+        expectedRevision: w.current.revision,
+      );
+      w.edit(
+        PasteClips(
+          buildClipboard(w.current, [blueId]),
+          at: Q.of(0),
+          targetTrackMap: {originTrackId: track2Id},
+        ),
+        expectedRevision: w.current.revision,
+      );
+      w.edit(DeleteClip(blueId), expectedRevision: w.current.revision);
+
+      final out = File('${root.path}/multi-cap-remap.mp4');
+      final receipt = await w.exportVideo(
+        out,
+        captureFrames: const [0],
+        outputSelection: ExportOutputSelection(
+          resolution: ExportResolutionOption.custom,
+          customWidth: 64,
+          customHeight: 36,
+        ),
+      );
+      expect(out.existsSync(), isTrue);
+      expect(receipt['videoReencodedAfterCompose'], isFalse);
+      expect(receipt['postComposeRemap'], isTrue);
+      final captures = receipt['preEncoderSamples'] as List;
+      expect(captures.length, 1);
+      expect(captures[0]['width'], 128);
+      expect(captures[0]['height'], 72);
+      expect(captures[0]['stage'], 'program-rgba-before-first-encode');
+      final probe = await w.media!.probeAsync(out);
+      final v = (probe['streams'] as List).singleWhere((s) => s['type'] == 'video');
+      expect(v['width'], 64);
+      expect(v['height'], 36);
     },
   );
 

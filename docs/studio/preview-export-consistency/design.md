@@ -1049,6 +1049,7 @@ v2 之后的下一步改为下面的「后续阶段 S1」，不再沿用两条�
 | 195 | `studio_sdk.dart`；`s5_export_multi_track_test.dart`；`capture_frames_remap_second_encode_gap_test.dart`；`design.md` §4.7 | 多轨 + 非空 captureFrames + 无 remap | 仍抛 `S5_MULTI_VIDEO_TRACK_NOT_IMPLEMENTED` | **修改前**：多轨且 `captureFrames` 非空且无 needsRemap 拒多轨。**修改后**：`simpleS1UncompressedEncode = captureFrames.isEmpty || needsRemap || multiVideoTracks`；多轨（含抽帧）走同一 encodeS1 合成器，从未压缩节目帧交出 `preEncoderSamples`，`videoReencodedAfterCompose=false`。单轨无 remap 非空 capture 仍 native。§4.7 缺口句改准。未推送；不得宣称一致 | 用户 t556u |
 | 196 | `task13_embedded_audio_preview_export_linux_test.dart` | 内嵌声音样本对齐核对 | 宽阈值 + 较短长度比；未核 f32/计数/延迟 | **修改前**：maxAbs<1、meanAbs<0.25，用 min 长度。**修改后**：确认 prepare 为 host-little **f32 立体声交错**（`sampleCount*8` 字节）；本机 prepFrames=48000、decFrames=48128（**delta=+128**，样本数不一致）；±2048 帧 lag 搜索 **bestLag=0**（无固定 priming 移位改善 meanAbs）；lag0 测得 maxAbs≈0.00295、meanAbs≈0.000465。宽阈值仅 sanity，**不写成声音已一致**。未宣称一致 | 用户 t556u |
 | 197 | 变速 / S2 LUT / 字幕 / S6 / 码率 | 其余缺口 | 仍缺 | **保持诚实拒绝**：变速 — graph 有 `sourceTime = timelineOffset * rate`，但 `prepareAudio`/segment **无 rate 映射**（1:1 `sm_decode_audio`），故不放开、不单放视频；文件 LUT 仍 `S2_LUT_FILE_NOT_IMPLEMENTED`（native 无 lut 节点）；非空字幕冻结未改；只 Linux，不写六端；音频码率不发明 kbps。未宣称一致 | 用户 t556u |
+| 198 | `s5_retime_both_sides_refuse_test.dart`；`s5_export_multi_track_test.dart` | 变速双端拒绝 + 多轨 capture+remap | 易误放视频或漏测 remap 抽帧 | **保持** `RETIME_RENDER_NOT_IMPLEMENTED`：S1 帧源与节目声音求值双端专测；声音仍无 rate 映射，不单放视频。另补多轨 + 非空 captureFrames + size remap 行为测（encodeS1 一次编码、画布尺寸抽帧、成片 64×36）。未推送；不得宣称一致 | 用户 t556u |
 
 ---
 
