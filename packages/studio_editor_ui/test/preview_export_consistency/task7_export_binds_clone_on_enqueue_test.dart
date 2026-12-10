@@ -43,7 +43,10 @@ void main() {
 
       await tester.tap(find.byKey(const Key('pro-render-queue')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('pro-queue-enqueue-h264')));
+      final enqueue = find.byKey(const Key('pro-queue-enqueue-h264'));
+      await tester.ensureVisible(enqueue);
+      await tester.pumpAndSettle();
+      await tester.tap(enqueue);
       await tester.pumpAndSettle();
 
       expect(

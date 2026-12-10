@@ -1496,6 +1496,22 @@ final class ProfessionalWorkbenchController {
     // CPU source the monitor uses. Without it, fail honestly: do not reuse a
     // SmartRenderCache hit filled by the ffmpeg fallback, and do not fall
     // through to trim/concat. Audio-only keeps the program-PCM path below.
+    // Design 4.6: a kept finisher bake must be handled by the same compositor
+    // at both the monitor and the export, or shown the same way in the monitor.
+    // S1 and the program-PCM audio-only path do not apply the pinned ffmpeg
+    // bake graphs. Refuse instead of encoding a program frame that drops them.
+    final pinnedBakeVideo =
+        started.pinnedParameters['finisherBakeVideo'] ?? '';
+    final pinnedBakeAudio =
+        started.pinnedParameters['finisherBakeAudio'] ?? '';
+    if (pinnedBakeVideo.isNotEmpty || pinnedBakeAudio.isNotEmpty) {
+      const note =
+          '成片精修烘焙已钉在这次导出任务上，节目合成器的监视器和导出都不施加这套 bake。'
+          '不以导出专用滤镜冒充节目帧。';
+      queue.fail(started.id, note);
+      status(note);
+      return;
+    }
     final s1Bound = programCompositor != null &&
         programCompositor!.nativeFrameSource != null;
     if (!started.preset.isAudioOnly && !s1Bound) {

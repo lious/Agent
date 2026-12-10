@@ -112,7 +112,10 @@ void main() {
       expect(session.professional.sequenceFrameRate.numerator, 24);
       expect(session.professional.sequenceFrameRate.denominator, 1);
 
-      session.scrubTo(1 * 1000000 ~/ 24);
+      // First integer microsecond on or after frameTime(1) = 1/24 s.
+      // 1_000_000 ~/ 24 = 41666 is still inside delivery frame 0 under
+      // rational floor (41666 * 24 / 1_000_000 < 1). 41667 is frame 1.
+      session.scrubTo((1000000 / 24).ceil());
       await tester.pumpAndSettle();
       expect(
         sampledDelivery,
