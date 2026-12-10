@@ -106,7 +106,7 @@ final class S1NativeCpuFrameSource {
     }
 
     // Single-track (or empty): TimelineVideoGraph admit path.
-    final graph = TimelineVideoGraph(doc);
+    final graph = TimelineVideoGraph(doc, allowSourceCanvasMismatch: true);
     final seq = doc.toJson()['sequences'][0] as Map;
     final fps = FrameRate(seq['frameRate']['n'], seq['frameRate']['d']);
     final frameCount = fps.frameIndex(graph.duration, Rounding.tiesToEven);
@@ -126,7 +126,8 @@ final class S1NativeCpuFrameSource {
     if (!point.isGap && point.assetId != null) {
       final assets = doc.toJson()['assets'] as List;
       final asset = assets.cast<Map>().where((a) => a['id'] == point.assetId);
-      if (asset.isNotEmpty && asset.first['kind'] == 'image') {
+      if (asset.isNotEmpty &&
+          (asset.first['kind'] == 'image' || asset.first['kind'] == 'video')) {
         if (width != graph.previewWidth || height != graph.previewHeight) {
           final fitted = fitProgramRgbaIntoOutput(
             sourceWidth: width,
@@ -182,7 +183,7 @@ final class S1NativeCpuFrameSource {
         videoTrack: track,
       );
       final singleDoc = ProjectDocument.fromJson(singleJson);
-      final graph = TimelineVideoGraph(singleDoc);
+      final graph = TimelineVideoGraph(singleDoc, allowSourceCanvasMismatch: true);
       final point = graph.sampleFrame(time);
       if (point.isGap) continue;
       // Preview at full opacity; apply point.opacityQ16 once in source-over.
@@ -207,7 +208,9 @@ final class S1NativeCpuFrameSource {
         final assets = singleDoc.toJson()['assets'] as List;
         final asset =
             assets.cast<Map>().where((a) => a['id'] == point.assetId);
-        if (asset.isNotEmpty && asset.first['kind'] == 'image') {
+        if (asset.isNotEmpty &&
+            (asset.first['kind'] == 'image' ||
+                asset.first['kind'] == 'video')) {
           if (tw != width || th != height) {
             // Multi-track stack only: transparent letterbox so pads do not
             // cover lower tracks (design §4.7). Final program canvas remains

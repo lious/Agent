@@ -1534,6 +1534,10 @@ final class StudioWorkspace {
       time,
       trackLiveProject: trackLive,
       assetDocument: sampled,
+      // Bound as S1NativeCpuFrameSource.previewDocumentAt (program-frame
+      // sampling): video sources of a different size are fitted onto the
+      // program canvas by the compositor after decode.
+      allowSourceCanvasMismatch: true,
     );
   }
 
@@ -1542,11 +1546,15 @@ final class StudioWorkspace {
     Q time, {
     required bool trackLiveProject,
     ProjectDocument? assetDocument,
+    bool allowSourceCanvasMismatch = false,
   }) async {
     _requireMedia();
     _requireTransformAdapter(document);
     final liveAtStart = current;
-    final graph = TimelineVideoGraph(document);
+    final graph = TimelineVideoGraph(
+      document,
+      allowSourceCanvasMismatch: allowSourceCanvasMismatch,
+    );
     final point = graph.sampleFrame(time);
     if (point.isGap) {
       final rgba = List<int>.filled(
@@ -2763,12 +2771,10 @@ final class StudioWorkspace {
     // rate, so non-empty captureFrames without remap also take encodeS1
     // (rate=1 keeps native actual-yuv420-before-encoder path).
     var hasConstantLinearNonUnitRate = false;
-    final TimelineVideoGraph? videoGraph =
-        multiVideoTracks ? null : TimelineVideoGraph(sampled);
-    if (((d['effects'] as List).isNotEmpty || captureFrames.isNotEmpty) &&
-        _media!.capabilities['linearOpacityV1'] != true) {
-      throw const StudioException('OPACITY_ADAPTER_UNAVAILABLE');
-    }
+    // Built after the clip loop: the encoder segments built here feed only
+    // the native renderAsync branch. The S1 compositor branch samples program
+    // frames itself (with allowSourceCanvasMismatch) and fits a differently
+    // sized video source onto the program canvas.
     final count = fps
         .frameIndex(Q.fromJson(s['duration']), Rounding.tiesToEven)
         .toInt();
@@ -2783,6 +2789,37 @@ final class StudioWorkspace {
       sequenceFrameCount: count,
       selection: outputSelection,
     );
+    // Pre-scan constant linear rate≠1 (same rule as the clip loop) so the
+    // graph knows whether the native renderAsync branch can be taken.
+    var prescanNonUnitRate = false;
+    for (final track in s['tracks'] as List) {
+      if (track is! Map || track['muted'] == true) continue;
+      for (final clip in (track['items'] as List? ?? const [])) {
+        if (clip is! Map || clip['source'] == null || clip['enabled'] == false) {
+          continue;
+        }
+        final tm = clip['timeMap'];
+        if (tm is! Map || tm['kind'] != 'linear') continue;
+        if (Q.fromJson(tm['rate']) != Q.of(1)) prescanNonUnitRate = true;
+      }
+    }
+    final exportUsesNativeRender =
+        captureFrames.isNotEmpty &&
+        !multiVideoTracks &&
+        !prescanNonUnitRate &&
+        !postCompose.needsRemap;
+    final TimelineVideoGraph? videoGraph = multiVideoTracks
+        ? null
+        : TimelineVideoGraph(
+            sampled,
+            allowSourceCanvasMismatch: !exportUsesNativeRender,
+          );
+
+
+    if (((d['effects'] as List).isNotEmpty || captureFrames.isNotEmpty) &&
+        _media!.capabilities['linearOpacityV1'] != true) {
+      throw const StudioException('OPACITY_ADAPTER_UNAVAILABLE');
+    }
     final expectedLevel = h264LevelIdcForFrameSize(
       postCompose.outputWidth,
       postCompose.outputHeight,

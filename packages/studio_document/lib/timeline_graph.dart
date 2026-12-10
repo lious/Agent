@@ -32,7 +32,15 @@ final class TimelineVideoPoint {
 }
 
 final class TimelineVideoGraph {
-  TimelineVideoGraph(ProjectDocument project) : snapshotHash = project.hash {
+  /// [allowSourceCanvasMismatch] is for compositor program-frame sampling
+  /// only (S1NativeCpuFrameSource): a video source whose size differs from
+  /// the sequence canvas is placed on the canvas by proportional fit + pad
+  /// after decode, the same way image Asset clips already are. Preserved
+  /// resource adoption and every other caller keep the default refusal.
+  TimelineVideoGraph(
+    ProjectDocument project, {
+    this.allowSourceCanvasMismatch = false,
+  }) : snapshotHash = project.hash {
     requireLocalEditingWritable(project);
     final d = project.toJson(), s = d['sequences'][0];
     if ((d['captions'] as List).isNotEmpty) {
@@ -105,8 +113,9 @@ final class TimelineVideoGraph {
           final stream = (asset['streams'] as List).singleWhere(
             (s) => s['id'] == source['streamId'],
           );
-          if (stream['width'] != canvas['width'] ||
-              stream['height'] != canvas['height']) {
+          if (!allowSourceCanvasMismatch &&
+              (stream['width'] != canvas['width'] ||
+                  stream['height'] != canvas['height'])) {
             throw const StudioException('TIMELINE_SCALING_UNSUPPORTED');
           }
         }
@@ -123,6 +132,7 @@ final class TimelineVideoGraph {
     }
   }
   final String snapshotHash;
+  final bool allowSourceCanvasMismatch;
   late final Q duration;
   late final Map<String, dynamic> _document;
   late final FrameRate _frameRate;
