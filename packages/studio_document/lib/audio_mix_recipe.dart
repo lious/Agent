@@ -156,3 +156,171 @@ Q timelineStartForAudioBlock(Map segment, int atSampleInSegment) {
   return Q.of(destStart + atSampleInSegment, 48000);
 }
 
+
+/// Resource ceilings for the shared prepareAudio path (S3 Step 2).
+///
+/// Product 120s / 128-segment caps are removed. Decode memory and an extreme
+/// segment-count ceiling remain so the shared mix48k path can refuse runaway
+/// recipes honestly. Failure here is still not "S3 complete".
+const int prepareAudioMaxDecodedBytes = 512 * 1024 * 1024; // stereo f32 sum
+const int prepareAudioMaxSegmentCount = 8192;
+/// Extreme wall length (~8h @48k). Output is streamed in blocks, so this is
+/// not an in-memory product duration cap like the old 120s rule.
+const int prepareAudioMaxSampleCount = 8 * 3600 * 48000;
+
+/// Admit a prepareAudio recipe before decode/mix.
+///
+/// Overlapping segments are allowed. The old product caps (120s,
+/// 128 segments) are not applied.
+void admitPrepareAudioRecipe({
+  required int sampleCount,
+  required int segmentCount,
+  int decodedSampleFrames = 0,
+}) {
+  if (sampleCount < 1 || sampleCount > prepareAudioMaxSampleCount) {
+    throw const StudioException('AUDIO_EXPORT_DURATION_LIMIT');
+  }
+  if (segmentCount < 0 || segmentCount > prepareAudioMaxSegmentCount) {
+    throw const StudioException('AUDIO_SEGMENT_LIMIT');
+  }
+  if (decodedSampleFrames > prepareAudioMaxDecodedBytes ~/ 8) {
+    throw const StudioException('AUDIO_SEGMENT_LIMIT');
+  }
+}
+
+Float32List _stereoBlockSilence(int frames) => Float32List(frames * 2);
+
+Float32List _segmentContributionForBlock({
+  required Float32List segmentPcm,
+  required int destStart,
+  required int segmentFrames,
+  required int blockStart,
+  required int blockFrames,
+}) {
+  final out = _stereoBlockSilence(blockFrames);
+  final overlapStart = destStart > blockStart ? destStart : blockStart;
+  final segmentEnd = destStart + segmentFrames;
+  final blockEnd = blockStart + blockFrames;
+  final overlapEnd = segmentEnd < blockEnd ? segmentEnd : blockEnd;
+  if (overlapEnd <= overlapStart) return out;
+  final local = overlapStart - destStart;
+  final dest = overlapStart - blockStart;
+  final copyFrames = overlapEnd - overlapStart;
+  out.setRange(
+    dest * 2,
+    (dest + copyFrames) * 2,
+    segmentPcm,
+    local * 2,
+  );
+  return out;
+}
+
+/// Stream overlapping prepareAudio segments through one [mix48k] call per block.
+///
+/// Play and export both decode into [pcmByIndex] then call this — there is no
+/// second mixer. A null entry means the segment contributes silence and must
+/// not erase other overlapping audio.
+double mixOverlappingAudioSegmentsToSink({
+  required AudioBusGraph graph,
+  required List<Map<String, dynamic>> segments,
+  required List<Float32List?> pcmByIndex,
+  required int sampleCount,
+  required void Function(Float32List interleavedStereo) onBlock,
+  int blockFrames = 1024,
+}) {
+  if (pcmByIndex.length != segments.length) {
+    throw const StudioException('AUDIO_LENGTH_MISMATCH');
+  }
+  admitPrepareAudioRecipe(
+    sampleCount: sampleCount,
+    segmentCount: segments.length,
+  );
+  for (var i = 0; i < segments.length; i++) {
+    final segment = segments[i];
+    final start = segment['destStart'] as int? ?? 0;
+    final n = segment['sampleCount'] as int? ?? 0;
+    if (n < 1 || start < 0 || start + n > sampleCount) {
+      throw const StudioException('AUDIO_SEGMENT_RANGE');
+    }
+    final pcm = pcmByIndex[i];
+    if (pcm != null && pcm.length < n * 2) {
+      throw const StudioException('AUDIO_PCM_INVALID');
+    }
+  }
+
+  var peak = 0.0;
+  for (var blockStart = 0; blockStart < sampleCount; blockStart += blockFrames) {
+    final frames = blockStart + blockFrames <= sampleCount
+        ? blockFrames
+        : sampleCount - blockStart;
+    final inputs = <PcmInput>[];
+    for (var i = 0; i < segments.length; i++) {
+      final pcm = pcmByIndex[i];
+      if (pcm == null) continue;
+      final segment = segments[i];
+      final start = segment['destStart'] as int;
+      final n = segment['sampleCount'] as int;
+      if (start >= blockStart + frames || start + n <= blockStart) continue;
+      final contributed = _segmentContributionForBlock(
+        segmentPcm: pcm,
+        destStart: start,
+        segmentFrames: n,
+        blockStart: blockStart,
+        blockFrames: frames,
+      );
+      var any = false;
+      for (final v in contributed) {
+        if (v != 0) {
+          any = true;
+          break;
+        }
+      }
+      if (!any) continue;
+      inputs.add(
+        pcmInputFromAudioSegment(
+          segment: segment,
+          samples: contributed,
+          defaultBusId: graph.masterId,
+        ),
+      );
+    }
+    final Float32List block;
+    if (inputs.isEmpty) {
+      block = _stereoBlockSilence(frames);
+    } else {
+      final mixed = mix48k(
+        graph,
+        inputs,
+        timelineStart: Q.of(blockStart, 48000),
+      );
+      block = mixed.interleavedStereo;
+      peak = peak > mixed.peak ? peak : mixed.peak;
+    }
+    onBlock(block);
+  }
+  return peak;
+}
+
+/// Test helper: collect [mixOverlappingAudioSegmentsToSink] into one buffer.
+MixedAudio mixOverlappingAudioSegments({
+  required AudioBusGraph graph,
+  required List<Map<String, dynamic>> segments,
+  required List<Float32List?> pcmByIndex,
+  required int sampleCount,
+  int blockFrames = 1024,
+}) {
+  final out = Float32List(sampleCount * 2);
+  var at = 0;
+  final peak = mixOverlappingAudioSegmentsToSink(
+    graph: graph,
+    segments: segments,
+    pcmByIndex: pcmByIndex,
+    sampleCount: sampleCount,
+    blockFrames: blockFrames,
+    onBlock: (block) {
+      out.setRange(at, at + block.length, block);
+      at += block.length;
+    },
+  );
+  return MixedAudio(out, peak);
+}

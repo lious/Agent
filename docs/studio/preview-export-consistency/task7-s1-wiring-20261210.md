@@ -76,3 +76,16 @@
 - **图片素材缺口（只记文档，不编码、不发明参数名、不送审）：** 用户 t506u / t508u 要求加到时间线上的图片素材也基于非线编并由同一个节目合成器画。工程模型里片段来源可以是图片类素材或 `imageDocuments` 引用，轨道种类仍是 video/audio/caption。现状：产品工作台把非音频片段写入非线编时一律按视频流记，没有把图片写成图片素材或图片文档来源；节目合成器也还不会画静帧图片。设计尚未写清产品路径应选哪一种已有字段写法，本步不编码、不自选参数名或控件名。
 - **仍未一致：** 128 画面长边封顶；S2；S3 其余步骤；S4–S6。未推送，未合入 main。**不得宣称产品预览与导出已经一致。**
 
+## Task 9 / S3 Step 2：重叠混音与时长/片段上限（2026-12-10 15:45 之后，Asia/Shanghai）
+
+- 文档：`packages/studio_document/lib/audio_mix_recipe.dart`；节：`admitPrepareAudioRecipe`、`mixOverlappingAudioSegmentsToSink` / `mixOverlappingAudioSegments`。
+- 文档：`packages/studio_media/lib/audio_pipeline.dart`；节：`_prepareAudio`。
+- 改前：按片段顺序写 `mix.f32`，`start < cursor` 抛 `AUDIO_SEGMENT_RANGE`（重叠不能混）；`count > 120 * 48000` 抛 `AUDIO_EXPORT_DURATION_LIMIT`；`segments.length > 128` 抛 `AUDIO_SEGMENT_LIMIT`。
+- 改后：先解码各段 PCM，再经 `mixOverlappingAudioSegmentsToSink` 按 1024 帧块调用**同一条** `mix48k`，重叠在总线上相加后流式写入；播放与导出仍只走 `prepareAudioAsync`。产品 120 秒帽去掉（流式写出；极端约 8 小时 `prepareAudioMaxSampleCount` 仍诚实失败）。产品 128 片段帽放宽到 8192，并保留解码立体声 f32 合计 512MB 顶（超限 `AUDIO_SEGMENT_LIMIT`）。越界 `destStart/sampleCount` 仍 `AUDIO_SEGMENT_RANGE`。
+- 对应：计划 Task 9 Step 2；用户 t503u 继续；用户 t513u 基座对齐剪映/Adobe 且可扩展。
+- 先失败测试：`s3_overlapping_prepare_audio_test.dart`（+10）。
+- **三项结论：** 重叠混音做到；120 秒产品帽去掉（保留 8h 资源顶，失败不算把时长问题写完）；128 帽放宽到 8192 + 解码内存顶（失败不算把片段规模写完）。
+- **S3 仍未完成：** Step 3 内嵌声音；Step 4 limiter。产品壳 S1 节目帧导出仍不带节目声音。
+- 图片素材缺口仍只在文档，不编码、不发明参数名、不送审。
+- **仍未一致。** 未推送，未合入 main。**不得宣称产品预览与导出已经一致。**
+
