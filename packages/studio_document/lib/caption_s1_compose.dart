@@ -61,6 +61,8 @@ List<CaptionProgramDrawEntry> captionProgramDrawEntriesFromSnapshot(
 }
 
 FrameRate? sequenceFpsFromSnapshot(NormalizedTimelineSnapshot snapshot) {
+  final captionFps = snapshot.captionSequenceFps;
+  if (captionFps != null) return captionFps;
   final fixed = snapshot.fixedProjectJson;
   if (fixed == null) return null;
   final sequences = fixed['sequences'];

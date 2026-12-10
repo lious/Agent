@@ -1,4 +1,5 @@
 import 'clip_gain.dart';
+import 'time.dart';
 
 /// Normalized timeline snapshot used as program-compositor input.
 ///
@@ -15,6 +16,7 @@ final class NormalizedTimelineSnapshot {
     required this.includeEmbeddedAudioInProgramAudio,
     Map<String, dynamic>? fixedProjectJson,
     Map<String, String>? mediaBinUriByAssetId,
+    this.captionSequenceFps,
   })  : mediaVersionsByClipId = Map.unmodifiable(mediaVersionsByClipId),
         captionEntries = List.unmodifiable(
           captionEntries.map((e) => Map<String, dynamic>.unmodifiable(e)),
@@ -51,6 +53,12 @@ final class NormalizedTimelineSnapshot {
   /// export picture sampling uses only this map and must not fall back to a
   /// later live media-bin resolver.
   final Map<String, String>? mediaBinUriByAssetId;
+
+  /// Sequence frame rate used only for caption glyph hit testing.
+  /// Monitor may set this from the live workbench sequence without setting
+  /// [fixedProjectJson], which would make picture sampling use a frozen
+  /// export document instead of the live workbench document.
+  final FrameRate? captionSequenceFps;
 }
 
 /// Same user limiter choice for preview and export. Not a UI control name.

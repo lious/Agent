@@ -54,6 +54,29 @@ int deliveryFrameIndexFromPlayheadUs({
   return idx < 0 ? 0 : idx;
 }
 
+
+FrameRate? _sequenceFrameRateFromProjectJson(Map<String, dynamic> projectJson) {
+  final sequences = projectJson['sequences'];
+  if (sequences is! List || sequences.isEmpty) return null;
+  final rootId = projectJson['rootSequenceId'];
+  Map? seq;
+  for (final item in sequences) {
+    if (item is Map && (rootId == null || item['id'] == rootId)) {
+      seq = item;
+      break;
+    }
+  }
+  seq ??= sequences.first is Map ? sequences.first as Map : null;
+  if (seq == null) return null;
+  final fr = seq['frameRate'];
+  if (fr is! Map) return null;
+  final n = fr['n'];
+  final d = fr['d'];
+  if (n is! int || d is! int || n < 1 || d < 1) return null;
+  return FrameRate(n, d);
+}
+
+
 class ProgramCompositorMonitor extends StatefulWidget {
   const ProgramCompositorMonitor({
     super.key,
@@ -262,6 +285,9 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
       },
       includeEmbeddedAudioInProgramAudio:
           plan.includeEmbeddedAudioInProgramAudio,
+      // Caption hit testing only. Do not set fixedProjectJson: native picture
+      // sampling treats a non-null fixed document as the frozen export copy.
+      captionSequenceFps: _sequenceFrameRateFromProjectJson(projectJson),
     );
   }
 

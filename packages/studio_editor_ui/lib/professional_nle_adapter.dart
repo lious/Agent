@@ -35,9 +35,20 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
         for (final item in t['items'] as List) item['id']: item,
     };
     final assets = raw['assets'] as List, rights = raw['rightsRecords'] as List;
+    final storedTrackKinds = {
+      for (final t in seq['tracks'] as List)
+        if (t is Map && t['id'] is String) t['id'] as String: t['kind'],
+    };
     final tracks = <Map<String, dynamic>>[];
     for (var index = 0; index < session.tracks.length; index++) {
       final t = session.tracks[index], audio = isAudioTrack(t.id);
+      // Caption tracks are not audio tracks. Rewriting them to video makes
+      // ProjectDocument.fromJson fail CAPTION_TRACK_MISMATCH, so neither the
+      // monitor nor export can read the project captions.
+      final storedKind = storedTrackKinds[t.id];
+      final kind = storedKind == 'caption'
+          ? 'caption'
+          : (audio ? 'audio' : 'video');
       final items = <Map<String, dynamic>>[];
       for (final c in session.clips.where((c) => c.trackId == t.id)) {
         final old = previous[c.id];
@@ -177,7 +188,7 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
         'id': t.id,
         'sequenceId': seq['id'],
         'name': t.id,
-        'kind': audio ? 'audio' : 'video',
+        'kind': kind,
         'order': index,
         'locked': t.locked,
         'muted': t.muted,
