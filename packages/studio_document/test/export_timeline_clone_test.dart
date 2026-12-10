@@ -552,6 +552,27 @@ void separateEditListTests() {
     );
   });
 
+  test('separate-edit list: projectDocument caption text change is not a vague remainder', () {
+    final timeline = _timeline()
+      ..['projectDocument'] = _projectDocumentWithClips(['c1', 'c2', 'c3']);
+    final clone = createExportTimelineClone(projectTimeline: timeline);
+    final project = clone.workingTimeline['projectDocument'] as Map;
+    final captions = project['captions'] as List;
+    (captions.first as Map)['text'] = 'changed';
+    fixExportCloneForTask(clone);
+    final summaries = _summaries(clone);
+    expect(
+      summaries.any((s) => s.contains('工程文档') && s.contains('字幕')),
+      isTrue,
+      reason: 'projectDocument caption change should be named: $summaries',
+    );
+    expect(
+      summaries.any((s) => s.contains('轨道片段以外的内容变化')),
+      isFalse,
+      reason: 'should not stay a vague remainder: $summaries',
+    );
+  });
+
   test('separate-edit list: identified captions that only change order are listed', () {
     final timeline = _timeline(
       captions: [

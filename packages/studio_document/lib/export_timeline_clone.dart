@@ -378,12 +378,11 @@ List<ExportCloneEditRecord> _diffExportCloneContent(
   // Embedded projectDocument content other than track items.
   if (start.containsKey('projectDocument') ||
       compared.containsKey('projectDocument')) {
-    if (!_jsonDeepEquals(
-      _projectDocumentWithoutItems(start['projectDocument']),
-      _projectDocumentWithoutItems(compared['projectDocument']),
-    )) {
-      add('工程文档（projectDocument）中轨道片段以外的内容变化');
-    }
+    _diffProjectDocumentRemainder(
+      start['projectDocument'],
+      compared['projectDocument'],
+      add: add,
+    );
   }
 
   const handled = {
@@ -405,6 +404,48 @@ List<ExportCloneEditRecord> _diffExportCloneContent(
     }
   }
   return out;
+}
+
+
+void _diffProjectDocumentRemainder(
+  Object? startProject,
+  Object? comparedProject, {
+  required void Function(String) add,
+}) {
+  final startCopy = _projectDocumentWithoutItems(startProject);
+  final comparedCopy = _projectDocumentWithoutItems(comparedProject);
+  if (_jsonDeepEquals(startCopy, comparedCopy)) return;
+  if (startCopy is! Map || comparedCopy is! Map) {
+    add('工程文档（projectDocument）中轨道片段以外的内容变化');
+    return;
+  }
+  final startMap = Map<String, dynamic>.from(startCopy);
+  final comparedMap = Map<String, dynamic>.from(comparedCopy);
+  _diffIdentifiedList(
+    startMap['captions'],
+    comparedMap['captions'],
+    noun: '工程文档字幕',
+    add: add,
+  );
+  final keys = <String>{
+    ...startMap.keys,
+    ...comparedMap.keys,
+  }.where((k) => k != 'captions').toList()..sort();
+  var named = false;
+  // Caption diff may have named the change. Detect by comparing captions only.
+  if (!_jsonDeepEquals(startMap['captions'], comparedMap['captions'])) {
+    named = true;
+  }
+  for (final key in keys) {
+    if (startMap.containsKey(key) != comparedMap.containsKey(key) ||
+        !_jsonDeepEquals(startMap[key], comparedMap[key])) {
+      add('工程文档（projectDocument）中「$key」变化（不含轨道片段）');
+      named = true;
+    }
+  }
+  if (!named) {
+    add('工程文档（projectDocument）中轨道片段以外的内容变化');
+  }
 }
 
 void _diffIdentifiedList(
