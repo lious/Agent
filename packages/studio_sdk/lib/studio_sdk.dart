@@ -1161,8 +1161,11 @@ final class StudioWorkspace {
     if (videoTracks.length > 1) {
       final frameCount =
           fps.frameIndex(duration, Rounding.tiesToEven).toInt();
+      // Design 3.5: playhead p in [frameTime(k), frameTime(k+1)) → delivery k
+      // via frameIndex(p, Rounding.floor). tiesToEven would advance in the
+      // second half of the interval. Frame count of duration stays tiesToEven.
       var deliveryFrameIndex =
-          fps.frameIndex(time, Rounding.tiesToEven).toInt();
+          fps.frameIndex(time, Rounding.floor).toInt();
       if (frameCount > 0 && deliveryFrameIndex >= frameCount) {
         deliveryFrameIndex = frameCount - 1;
       }
@@ -1707,8 +1710,10 @@ final class StudioWorkspace {
       );
       final frameCount =
           fps.frameIndex(duration, Rounding.tiesToEven).toInt();
+      // Design 3.5: playhead → delivery frame uses floor (same as
+      // TimelineVideoGraph.sampleFrame). Duration frameCount stays tiesToEven.
       var deliveryFrameIndex =
-          fps.frameIndex(time, Rounding.tiesToEven).toInt();
+          fps.frameIndex(time, Rounding.floor).toInt();
       if (frameCount > 0 && deliveryFrameIndex >= frameCount) {
         deliveryFrameIndex = frameCount - 1;
       }

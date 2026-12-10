@@ -334,7 +334,7 @@ void main() {
       final frameCount =
           fps.frameIndex(duration, Rounding.tiesToEven).toInt();
       var deliveryFrameIndex =
-          fps.frameIndex(time, Rounding.tiesToEven).toInt();
+          fps.frameIndex(time, Rounding.floor).toInt();
       if (frameCount > 0 && deliveryFrameIndex >= frameCount) {
         deliveryFrameIndex = frameCount - 1;
       }
