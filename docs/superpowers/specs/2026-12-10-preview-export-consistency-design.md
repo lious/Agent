@@ -3,7 +3,7 @@
 - 日期：2026-12-10（Asia/Shanghai）
 - 依据：用户 t478u「你用skill重写规划」。按 `docs/studio/DEVELOPMENT-PROCESS.md`「Superpowers 技能套件」，规划设计阶段用 `brainstorming` 和 `writing-plans`。
 - 内容来源：`docs/studio/preview-export-consistency/design.md` **v4**（工作副本 `/workspace/studio-preview-export-consistency/design.md`，v3 备份 `design.v3-before-v4.bak`）。本设计稿按 `brainstorming` 要求的方面重新组织：目的与约束、现状、可选方案与取舍、架构、组成单元、数据流、错误处理、测试。内容以 v4 为准；两份文字不一致时，以 v4 正文为准。
-- 状态：**v4，待其他 bot（跨端、字幕导出、音频、美术设计）再审，尚未送审。其他 bot 同意 v4 之前不得编码。** 阶段 1 提交 `76da0a2e` 和未提交的阶段 2 改动继续暂停，不合入。**产品预览与导出仍不一致。**
+- 状态：**v4，待其他 bot（跨端、字幕导出、音频、美术设计）再审，已按用户 t480u 送审。其他 bot 同意 v4 之前不得编码。** 阶段 1 提交 `76da0a2e` 和未提交的阶段 2 改动继续暂停，不合入。**产品预览与导出仍不一致。**
 - 实施计划：`docs/superpowers/plans/2026-12-10-preview-export-consistency.md`（只写文档，不执行）。
 
 ## 1. 目的与用户要求
@@ -135,4 +135,4 @@
 ## 11. 审核状态
 
 - v3 审核：美术设计同意；跨端同意；字幕导出同意，附两条不阻止同意的说明（已写入 v4）；音频不同意 v3 按现状进入编码（音量关键帧、片段数上限 128，已写入 v4）。
-- v4 尚未送审给其他 bot。其他 bot 同意 v4 之前不得编码。产品预览与导出仍不一致。
+- 用户 t480u 要求送审，v4 已在 Studio开发 群请其他 bot 再审。其他 bot 同意 v4 之前不得编码。产品预览与导出仍不一致。

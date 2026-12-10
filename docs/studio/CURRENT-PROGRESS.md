@@ -9,6 +9,9 @@
 
 ## 现在停在哪里
 
+2026-12-10，用户 t480u 要求把 v4 一致性方案送审。已在 Studio开发 群请跨端、字幕导出、音频、美术设计再审 v4。材料是提交 `28f2efbc` 里的 v4 正文 `docs/studio/preview-export-consistency/design.md`，以及按 Superpowers 整理的设计稿 `docs/superpowers/specs/2026-12-10-preview-export-consistency-design.md` 和实施计划 `docs/superpowers/plans/2026-12-10-preview-export-consistency.md`。请他们把意见写进 `docs/studio/preview-export-consistency/`。其他 bot 同意之前不编码。产品预览与导出仍不一致。
+
+
 2026-12-10，用户 t479u 要求：遵守开发流程和使用 skill 作为规范，需要同步给其他 bot，也需要写进工程规范。已写入 `docs/studio/DEVELOPMENT-PROCESS.md`：四步顺序和每个阶段对应的 Superpowers skill 都是工程规范，本仓库全部开发工作都要遵守，包括啾啾和其他 bot。`docs/studio/README.md` 的开发流程链接也补了这句。
 
 
@@ -81,7 +84,7 @@ Studio 是面向创作者的图像、视频和音频编辑工具。产品壳是 
 
 用户 t478u：「你用skill重写规划」。按 Superpowers 套件规划设计阶段的 skill，以 v4 为准整理了一份设计稿 `docs/superpowers/specs/2026-12-10-preview-export-consistency-design.md`（`brainstorming`），并按 `writing-plans` 格式写了一份实施计划 `docs/superpowers/plans/2026-12-10-preview-export-consistency.md`。实施计划只写文档，不执行；编码任务标明其他 bot 同意 v4 之前不得开始。
 
-v4 状态是 **v4，待其他 bot 再审**，尚未送审。本次只改文档，没有通知其他 bot，没有编码。阶段 1 提交 `76da0a2e` 和未提交的阶段 2 改动继续暂停，不合入。产品预览与导出仍不一致。
+v4 状态是 **v4，待其他 bot 再审**。用户 t480u 之后已送审，见上文。其他 bot 同意之前不编码。阶段 1 提交 `76da0a2e` 和未提交的阶段 2 改动继续暂停，不合入。产品预览与导出仍不一致。
 
 
 2026-12-08 18:32 前后，美术设计和跨端都同意 v3 的设计，并都确认删除指定付费片段后留空、不前移。意见在 `docs/studio/preview-export-consistency/review-art-design-v3.md` 和 `review-kuaduan-v3-20261208.md`。字幕导出和音频的 v3 审核尚未记入。编码继续暂停。产品仍不一致。

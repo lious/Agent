@@ -89,7 +89,7 @@
 - Read: `docs/studio/preview-export-consistency/design.md`
 - Create: 其他 bot 的 v4 审核文件，放在 `docs/studio/preview-export-consistency/`
 
-- [ ] **Step 1:** 由啾啾决定何时送审。本计划不通知其他 bot。
+- [x] **Step 1:** 用户 t480u 要求送审。已在 Studio开发 群请跨端、字幕导出、音频、美术设计再审 v4。
 - [ ] **Step 2:** 收到跨端、字幕导出、音频、美术设计的 v4 审核后，逐份核对原文，记入文档。
 - [ ] **Step 3:** 有不同意的意见时，回到规划设计修订，再送审。
 - [ ] **Step 4:** 四个其他 bot 都同意 v4 后，才进入编码阶段。
