@@ -89,3 +89,118 @@ abstract final class ExportVideoBitrateGuide {
       'Textbook SDR approx 6 / 16 / 25 Mbit/s is a second-hand transcription, '
       'not a measured menu.';
 }
+
+/// Positive rational frame rate for export parameters. Keeps non-integer
+/// sequence rates such as 30000/1001; not restricted to integers.
+final class ExportRational {
+  const ExportRational(this.n, this.d)
+      : assert(n > 0),
+        assert(d > 0);
+
+  final int n;
+  final int d;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ExportRational && other.n * d == n * other.d;
+
+  @override
+  int get hashCode {
+    final g = n.gcd(d);
+    return Object.hash(n ~/ g, d ~/ g);
+  }
+
+  @override
+  String toString() => '$n/$d';
+}
+
+/// Resolution / frame-rate / video-bitrate choices carried by one export.
+///
+/// [resolution] null means no output-size choice: the export keeps the
+/// program canvas size. [customWidth]/[customHeight] are only for custom.
+/// [videoBitrateTier] is a label only; it does not change [ExportPreset]
+/// bitrates, and the second-hand 6/16/25 Mbit/s figures are not applied.
+final class ExportOutputSelection {
+  factory ExportOutputSelection({
+    ExportResolutionOption? resolution,
+    bool portrait = false,
+    int? customWidth,
+    int? customHeight,
+    ExportFrameRateOption frameRate = ExportFrameRateOption.followSequence,
+    ExportVideoBitrateTier? videoBitrateTier,
+  }) {
+    if (resolution != null &&
+        resolution.id != ExportResolutionPresetId.custom &&
+        (customWidth != null || customHeight != null)) {
+      throw ArgumentError('custom size is only for the custom resolution option');
+    }
+    return ExportOutputSelection.raw(
+      resolution: resolution,
+      portrait: portrait,
+      customWidth: customWidth,
+      customHeight: customHeight,
+      frameRate: frameRate,
+      videoBitrateTier: videoBitrateTier,
+    );
+  }
+
+  const ExportOutputSelection.raw({
+    this.resolution,
+    this.portrait = false,
+    this.customWidth,
+    this.customHeight,
+    this.frameRate = ExportFrameRateOption.followSequence,
+    this.videoBitrateTier,
+  });
+
+  final ExportResolutionOption? resolution;
+  final bool portrait;
+  final int? customWidth;
+  final int? customHeight;
+  final ExportFrameRateOption frameRate;
+  final ExportVideoBitrateTier? videoBitrateTier;
+
+  /// Output width×height, or null when no resolution was chosen.
+  (int, int)? resolveOutputSize() {
+    final r = resolution;
+    if (r == null) return null;
+    if (r.id == ExportResolutionPresetId.custom) {
+      final w = customWidth, h = customHeight;
+      if (w == null || h == null || w < 1 || h < 1) {
+        throw ArgumentError('custom export resolution needs width and height');
+      }
+      return (w, h);
+    }
+    if (customWidth != null || customHeight != null) {
+      throw ArgumentError('custom size is only for the custom resolution option');
+    }
+    return portrait ? r.portrait : r.landscape;
+  }
+
+  /// Output frame rate. followSequence returns [sequenceFrameRate] unchanged.
+  ExportRational resolveFrameRate(ExportRational sequenceFrameRate) {
+    final fps = frameRate.fps;
+    if (fps == null) return sequenceFrameRate;
+    return ExportRational(fps, 1);
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is ExportOutputSelection &&
+      other.resolution?.id == resolution?.id &&
+      other.portrait == portrait &&
+      other.customWidth == customWidth &&
+      other.customHeight == customHeight &&
+      other.frameRate == frameRate &&
+      other.videoBitrateTier == videoBitrateTier;
+
+  @override
+  int get hashCode => Object.hash(
+        resolution?.id,
+        portrait,
+        customWidth,
+        customHeight,
+        frameRate,
+        videoBitrateTier,
+      );
+}

@@ -1,6 +1,7 @@
 /// In-memory batch render queue (no dart IO library, no cloud upload).
 library;
 
+import 'export_parameter_options.dart';
 import 'export_preset.dart';
 
 enum RenderPriority implements Comparable<RenderPriority> {
@@ -32,6 +33,7 @@ final class RenderJob {
     this.revision,
     this.pinnedParameters = const {},
     this.errorMessage,
+    this.outputSelection = const ExportOutputSelection.raw(),
   });
 
   final String id;
@@ -48,6 +50,9 @@ final class RenderJob {
   final String? revision;
   final Map<String, String> pinnedParameters;
   final String? errorMessage;
+
+  /// Design 3.10 export resolution / frame-rate / video-bitrate choices.
+  final ExportOutputSelection outputSelection;
 
   bool get canRetry =>
       status == RenderJobStatus.failed && attemptCount < maxAttempts;
@@ -76,6 +81,7 @@ final class RenderJob {
       revision: revision,
       pinnedParameters: pinnedParameters,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+      outputSelection: outputSelection,
     );
   }
 }
@@ -120,6 +126,7 @@ final class RenderQueueManager {
     int? maxAttempts,
     String? revision,
     Map<String, String> pinnedParameters = const {},
+    ExportOutputSelection outputSelection = const ExportOutputSelection.raw(),
   }) {
     final jobId = id ?? 'rq-${++_id}';
     if (_jobs.containsKey(jobId)) {
@@ -141,6 +148,7 @@ final class RenderQueueManager {
       attemptCount: 0,
       maxAttempts: attempts,
       revision: revision,
+      outputSelection: outputSelection,
       pinnedParameters: Map.unmodifiable(
         Map<String, String>.fromEntries(
           (pinnedParameters.entries.toList()
