@@ -11,6 +11,7 @@ import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/program_compositor_contract.dart';
 import 'package:studio_document/program_frame_pixels.dart';
 import 'package:studio_document/product_shell_program_audio.dart';
+import 'package:studio_document/clip_gain.dart';
 import 'package:studio_document/caption_s1_compose.dart';
 import 'package:studio_document/s1_program_compositor.dart';
 import 'package:studio_document/time.dart';
@@ -255,7 +256,10 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
       },
       captionEntries: captionEntries,
       captionFonts: captionFonts,
-      clipGainsByClipId: const {},
+      clipGainsByClipId: {
+        for (final c in clips)
+          c.id: OfficialClipGain(staticDb: c.gainDb),
+      },
       includeEmbeddedAudioInProgramAudio:
           plan.includeEmbeddedAudioInProgramAudio,
     );
@@ -304,6 +308,13 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
       project,
       uriByAssetId: {
         ...widget.session.originalMediaBinUriByAssetId,
+      },
+    );
+    // Live session clip static gains → officialClipGain on the prepare copy.
+    patchProductShellClipStaticGains(
+      project,
+      staticDbByClipId: {
+        for (final c in widget.session.clips) c.id: c.gainDb,
       },
     );
     final evaluation = await evaluator.prepareProgramAudio(

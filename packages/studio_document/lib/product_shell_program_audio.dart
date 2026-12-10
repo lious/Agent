@@ -164,3 +164,132 @@ void patchProductShellAssetExternalLocators(
         : uri;
   }
 }
+
+/// Read pinned/export-clone `clipGainsByClipId` staticDb map.
+///
+/// Missing or malformed entries are skipped. Only `staticDb` is read — session
+/// keyframe channel `gain` is not mapped into an envelope here.
+Map<String, double> staticDbByClipIdFromExportCloneTimeline(
+  Map<String, dynamic>? timeline,
+) {
+  if (timeline == null) return const {};
+  final raw = timeline['clipGainsByClipId'];
+  if (raw is! Map) return const {};
+  final out = <String, double>{};
+  for (final entry in raw.entries) {
+    final key = entry.key;
+    if (key is! String) continue;
+    final value = entry.value;
+    if (value is! Map) continue;
+    final db = value['staticDb'];
+    if (db is! num || !db.isFinite) continue;
+    out[key] = db.toDouble();
+  }
+  return out;
+}
+
+/// Apply product session / pinned clip static gains onto a **copy** used for
+/// program-audio evaluation so [officialClipGain] / prepareAudio see them.
+///
+/// Does not mutate a stored editing project by itself — callers pass a copy.
+/// Does not write file paths into `externalLocator`.
+///
+/// Rules (design 3.9; no invented merge):
+/// - No gain effect, or gain effect with empty keyframes: write `staticDb`.
+/// - Gain effect with a volume-keyframe envelope: leave that envelope alone;
+///   do not delete it and do not invent a merge with session/pinned staticDb.
+void patchProductShellClipStaticGains(
+  Map<String, dynamic> projectDocument, {
+  required Map<String, double> staticDbByClipId,
+}) {
+  if (staticDbByClipId.isEmpty) return;
+  final sequences = projectDocument['sequences'];
+  if (sequences is! List) return;
+  var effects = projectDocument['effects'];
+  if (effects is! List) {
+    effects = <dynamic>[];
+    projectDocument['effects'] = effects;
+  }
+  for (final seq in sequences) {
+    if (seq is! Map) continue;
+    final tracks = seq['tracks'];
+    if (tracks is! List) continue;
+    for (final track in tracks) {
+      if (track is! Map) continue;
+      final items = track['items'];
+      if (items is! List) continue;
+      for (final item in items) {
+        if (item is! Map) continue;
+        final clipId = item['id'];
+        if (clipId is! String) continue;
+        if (item['source'] == null) continue;
+        final staticDb = staticDbByClipId[clipId];
+        if (staticDb == null || !staticDb.isFinite) continue;
+        if (staticDb < -96 || staticDb > 12) continue;
+        _patchClipStaticGainEffect(
+          projectDocument: projectDocument,
+          effects: effects,
+          clip: item,
+          clipId: clipId,
+          staticDb: staticDb,
+        );
+      }
+    }
+  }
+}
+
+void _patchClipStaticGainEffect({
+  required Map<String, dynamic> projectDocument,
+  required List effects,
+  required Map clip,
+  required String clipId,
+  required double staticDb,
+}) {
+  final effectIds = clip['effectIds'] is List
+      ? List<dynamic>.from(clip['effectIds'] as List)
+      : <dynamic>[];
+  Map? existing;
+  for (final id in effectIds) {
+    for (final raw in effects) {
+      if (raw is! Map) continue;
+      if (raw['id'] != id) continue;
+      if (raw['type'] != 'gain') continue;
+      existing = raw;
+      break;
+    }
+    if (existing != null) break;
+  }
+  if (existing != null) {
+    final keys = existing['keyframes'];
+    if (keys is List && keys.isNotEmpty) {
+      // Envelope present: do not invent a merge with product staticDb.
+      return;
+    }
+    existing['enabled'] = true;
+    existing['pluginVersion'] = existing['pluginVersion'] ?? '1.0.0';
+    existing['owner'] = existing['owner'] ?? {'kind': 'clip', 'id': clipId};
+    existing['extensions'] = existing['extensions'] ?? <String, dynamic>{};
+    final params = existing['parameters'];
+    if (params is Map) {
+      params['gainDb'] = staticDb;
+    } else {
+      existing['parameters'] = {'gainDb': staticDb};
+    }
+    existing['keyframes'] = existing['keyframes'] ?? <dynamic>[];
+    return;
+  }
+  if (staticDb == 0) return;
+  final eid = 'product-shell-gain-$clipId';
+  effects.add({
+    'id': eid,
+    'version': '1',
+    'owner': {'kind': 'clip', 'id': clipId},
+    'type': 'gain',
+    'pluginVersion': '1.0.0',
+    'enabled': true,
+    'parameters': {'gainDb': staticDb},
+    'keyframes': <dynamic>[],
+    'extensions': <String, dynamic>{},
+  });
+  clip['effectIds'] = [...effectIds, eid];
+}

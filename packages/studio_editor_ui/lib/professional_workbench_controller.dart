@@ -318,6 +318,19 @@ class ProfessionalWorkbenchController {
         {...session.originalMediaBinUriByAssetId};
   }
 
+  /// Clip static gains for this job's program-audio prepare copy.
+  /// Prefer the export-clone pin on the job; else live session gains
+  /// (same fallback shape as media-bin URI pins).
+  Map<String, double> _clipStaticGainsForExportJob(exchange.RenderJob job) {
+    final pinned = _taskFixedTimelinePinnedOnJob(job);
+    if (pinned != null) {
+      // Job has a pinned clone: use its clipGainsByClipId only (may be empty).
+      // Do not fall back to a later live session gain for this job.
+      return doc.staticDbByClipIdFromExportCloneTimeline(pinned);
+    }
+    return {for (final c in session.clips) c.id: c.gainDb};
+  }
+
   Map<String, dynamic>? _projectDocumentFromTimeline(
     Map<String, dynamic>? timeline,
   ) {
@@ -1821,6 +1834,10 @@ class ProfessionalWorkbenchController {
             project,
             uriByAssetId: _mediaBinUrisForExportJob(started),
           );
+          doc.patchProductShellClipStaticGains(
+            project,
+            staticDbByClipId: _clipStaticGainsForExportJob(started),
+          );
           try {
             final evaluation = await evaluator.prepareProgramAudio(
               projectDocument: project,
@@ -1935,6 +1952,10 @@ class ProfessionalWorkbenchController {
         doc.patchProductShellAssetExternalLocators(
           project,
           uriByAssetId: _mediaBinUrisForExportJob(started),
+        );
+        doc.patchProductShellClipStaticGains(
+          project,
+          staticDbByClipId: _clipStaticGainsForExportJob(started),
         );
         final doc.ProductShellProgramAudioEvaluation evaluation;
         try {
