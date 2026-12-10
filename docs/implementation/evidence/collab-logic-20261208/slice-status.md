@@ -101,3 +101,58 @@ No captions/audio underrun/undo-path edits. No push/merge. No direct RTC retry. 
 1. **Scope mapping** — No invented peer→play binding. `scopesForRegisteredDevice` only when play session already has the peer offer deviceId. Otherwise confidential unpushed; UI says so.
 
 2. **Play sync durability** — CollabLedger sidecar stores play envelopes + sync log `playEvent` refs; `play.get` + visibility-filtered catch-up; subscribe pump fetches oversized refs. No studio_store v10.
+
+## Remaining-gap encoding (2026-12-10 Asia/Shanghai)
+
+Branch `collab/logic-20261208` in worktree `/workspace/studio-collab-logic`. Local commits only; **not pushed**; **not merged to main**.
+
+### Same-machine logic tests that passed this turn
+
+Commands (Linux box, Flutter/Dart toolchain under `/workspace/toolchains/flutter`):
+
+```bash
+cd packages/studio_peer_io && dart test \
+  test/snapshot_get_test.dart \
+  test/dns_sd_codec_test.dart \
+  test/native_peer_discovery_test.dart
+cd packages/studio_collab_edit && dart test test/sync_log_product_truncate_test.dart
+cd packages/studio_editor_ui && flutter test \
+  test/collab_snapshot_ref_fetch_test.dart \
+  test/play_explicit_device_register_test.dart
+```
+
+Results: all of the above passed (20 tests across those files).
+
+Covered behaviors:
+
+- `snapshot.get` authorized chunk (32 KiB raw / ≤64 KiB encoded response), stranger `PEER_NOT_AUTHORIZED`, `SYNC_SNAPSHOT_CHANGED`, `SYNC_SNAPSHOT_TRANSFER_MISMATCH`
+- Unauthorized mid-transfer drops saved snapshot transfer for that requester fingerprint (啾啾 coding note 1)
+- Receiver fetches truncated snapshot ref body; does **not** put it in `remoteInbox`; panel keys `collab-truncated-snapshot-status`
+- Receiver discards when later `chunkCount` differs from the first chunk (啾啾 coding note 2); also on `snapshotId` / `chunkIndex` / `transferId` mismatch
+- Product path truncates play sync log at soft limit (default 10000; test uses 3) and catch-up returns snapshot/ref
+- Explicit play-device register; pairing alone does not register; register button disabled without paired deviceId
+- DNS-SD codec fixed-byte announce/probe/browse match design 3.4.6; decode rebuilds sample; goodbye TTL 0 yields no records; passcode TXT dropped
+- `NativeMdnsPeerDiscovery` with `multicastAvailable: false` → `PEER_DISCOVERY_UNAVAILABLE` (advertise + browse); browse merge emits once and drops goodbye
+
+Default shell discovery remains `UnavailablePeerDiscovery` (PeerPanel default). Web does not start native Bonjour.
+
+### Not tested / still blocked (do not claim done)
+
+| Area | Status |
+|---|---|
+| Physical dual-device on a real LAN | **未测** |
+| Web cross-device collaboration | **受阻**（无直接 RTC / 无静默 TURN） |
+| Real LAN Bonjour multicast between two machines | **未测**（编解码与 unavailable 路径 ≠ 组播互通） |
+| macOS / Windows / iOS / Android product runs | **未测** |
+| Draft timeline clips vs SQLite ProjectDocument | **仍是两套**，本轮未对齐 |
+
+Codec byte tests prove packet format only. Native discovery class existing does not mean multicast was measured on a LAN.
+
+### Commits this turn (local)
+
+- Task 1 `snapshot.get`
+- Task 2 truncated snapshot fetch + panel label
+- Task 3 product soft-limit truncate
+- Task 4 explicit play device register
+- Task 5 DNS-SD codec + NativeMdnsPeerDiscovery
+- Task 6 this evidence paragraph
