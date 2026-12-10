@@ -1,0 +1,193 @@
+import 'package:studio_document/export_timeline_clone.dart';
+import 'package:studio_document/program_compositor_contract.dart';
+import 'package:test/test.dart';
+
+Map<String, dynamic> _timeline({
+  List<Map<String, dynamic>>? clips,
+  List<Map<String, dynamic>>? captions,
+  String mediaRev = 'rev-a',
+}) {
+  return {
+    'clips': clips ??
+        [
+          {
+            'id': 'c1',
+            'startUs': 0,
+            'durationUs': 1_000_000,
+            'paid': false,
+          },
+          {
+            'id': 'c2',
+            'startUs': 1_000_000,
+            'durationUs': 1_000_000,
+            'paid': true,
+          },
+          {
+            'id': 'c3',
+            'startUs': 2_000_000,
+            'durationUs': 1_000_000,
+            'paid': false,
+          },
+        ],
+    'captions': captions ??
+        [
+          {
+            'id': 'cap-anchor',
+            'anchorClipId': 'c2',
+            'paid': false,
+            'timelineRange': {
+              'start': {'n': 1, 'd': 1},
+              'duration': {'n': 1, 'd': 2},
+            },
+          },
+        ],
+    'mediaVersionsByClipId': {
+      'c1': mediaRev,
+      'c2': mediaRev,
+      'c3': mediaRev,
+    },
+    'captionFonts': ['NotoSans'],
+    'clipGainsByClipId': {
+      'a1': {'staticDb': -3.0},
+    },
+    'includeEmbeddedAudioInProgramAudio': false,
+    'limiterChoice': {'enabled': false},
+  };
+}
+
+void main() {
+  test('createExportTimelineClone deep-copies so later project edits do not change the clone',
+      () {
+    final project = _timeline();
+    final clone = createExportTimelineClone(projectTimeline: project);
+
+    project['mediaVersionsByClipId']['c1'] = 'rev-edited-project';
+    (project['clips'] as List).add({'id': 'c4', 'startUs': 3, 'durationUs': 1});
+
+    expect(clone.workingTimeline['mediaVersionsByClipId']['c1'], 'rev-a');
+    expect((clone.workingTimeline['clips'] as List).length, 3);
+    expect(clone.exportStartSnapshot['mediaVersionsByClipId']['c1'], 'rev-a');
+  });
+
+  test('applyExportCloneEdit changes only the clone, not the editing project', () {
+    final project = _timeline();
+    final clone = createExportTimelineClone(projectTimeline: project);
+
+    applyExportCloneEdit(
+      clone,
+      (timeline) {
+        timeline['mediaVersionsByClipId']['c1'] = 'rev-on-clone';
+      },
+      summary: 'change media version on clone',
+    );
+
+    expect(project['mediaVersionsByClipId']['c1'], 'rev-a');
+    expect(clone.workingTimeline['mediaVersionsByClipId']['c1'], 'rev-on-clone');
+    expect(clone.exportStartSnapshot['mediaVersionsByClipId']['c1'], 'rev-a');
+  });
+
+  test('fixExportCloneForTask freezes this export; later clone edits do not change fixed content',
+      () {
+    final clone = createExportTimelineClone(projectTimeline: _timeline());
+    applyExportCloneEdit(
+      clone,
+      (timeline) {
+        timeline['limiterChoice'] = {'enabled': true};
+      },
+      summary: 'enable limiter on clone before task',
+    );
+
+    final fixed = fixExportCloneForTask(clone);
+    expect(fixed.timeline['limiterChoice']['enabled'], isTrue);
+
+    applyExportCloneEdit(
+      clone,
+      (timeline) {
+        timeline['limiterChoice'] = {'enabled': false};
+        timeline['mediaVersionsByClipId']['c1'] = 'rev-after-task-start';
+      },
+      summary: 'edit during in-progress export',
+    );
+
+    expect(clone.workingTimeline['limiterChoice']['enabled'], isFalse);
+    expect(fixed.timeline['limiterChoice']['enabled'], isTrue);
+    expect(fixed.timeline['mediaVersionsByClipId']['c1'], 'rev-a');
+    expect(
+      clone.presentationHints.inProgressExportUsesTaskFixedContent,
+      isTrue,
+    );
+    expect(clone.presentationHints.marksAsExportClone, isTrue);
+  });
+
+  test('listExportCloneEdits lists fixed-content diffs against export-start snapshot',
+      () {
+    final clone = createExportTimelineClone(projectTimeline: _timeline());
+    applyExportCloneEdit(
+      clone,
+      (timeline) {
+        timeline['captionFonts'] = ['NotoSans', 'Fallback'];
+      },
+      summary: 'add font fallback',
+    );
+    fixExportCloneForTask(clone);
+
+    final edits = listExportCloneEdits(clone);
+    expect(edits, isNotEmpty);
+    expect(edits.any((e) => e.summary == 'add font fallback'), isTrue);
+  });
+
+  test('removeSpecifiedPaidClipsLeavingGaps keeps later clips in place and preserves caption timelineRange',
+      () {
+    final clone = createExportTimelineClone(projectTimeline: _timeline());
+    final captionBefore = Map<String, dynamic>.from(
+      (clone.workingTimeline['captions'] as List).single as Map,
+    );
+    final rangeBefore = Map<String, dynamic>.from(
+      captionBefore['timelineRange'] as Map,
+    );
+
+    removeSpecifiedPaidClipsLeavingGaps(clone, paidClipIds: {'c2'});
+
+    final clips = (clone.workingTimeline['clips'] as List).cast<Map>();
+    expect(clips.any((c) => c['id'] == 'c2'), isFalse);
+    final c3 = clips.singleWhere((c) => c['id'] == 'c3');
+    expect(c3['startUs'], 2_000_000); // not pulled forward
+    final caption = (clone.workingTimeline['captions'] as List).single as Map;
+    expect(caption['id'], 'cap-anchor');
+    expect(caption['timelineRange'], rangeBefore);
+  });
+
+  test('paid-clip delete after task fix does not change this export fixed content',
+      () {
+    final clone = createExportTimelineClone(projectTimeline: _timeline());
+    final fixed = fixExportCloneForTask(clone);
+    removeSpecifiedPaidClipsLeavingGaps(clone, paidClipIds: {'c2'});
+
+    expect(
+      (fixed.timeline['clips'] as List).any((c) => (c as Map)['id'] == 'c2'),
+      isTrue,
+    );
+    expect(
+      (clone.workingTimeline['clips'] as List)
+          .any((c) => (c as Map)['id'] == 'c2'),
+      isFalse,
+    );
+  });
+
+  test('toNormalizedTimelineSnapshot exposes compositor snapshot fields', () {
+    final clone = createExportTimelineClone(
+      projectTimeline: _timeline()
+        ..['includeEmbeddedAudioInProgramAudio'] = true
+        ..['limiterChoice'] = {'enabled': true},
+    );
+    final snapshot = clone.toNormalizedTimelineSnapshot();
+    expect(snapshot.mediaVersionsByClipId['c1'], 'rev-a');
+    expect(snapshot.captionFonts, ['NotoSans']);
+    expect(snapshot.includeEmbeddedAudioInProgramAudio, isTrue);
+    expect(snapshot.captionEntries.single['id'], 'cap-anchor');
+    final limiter = ProgramLimiterChoice(
+      enabled: clone.workingTimeline['limiterChoice']['enabled'] as bool,
+    );
+    expect(limiter.enabled, isTrue);
+  });
+}
