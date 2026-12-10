@@ -233,7 +233,7 @@ Task 7 接口名称（对应设计稿第 4、7 节「合成之后」/ S1；编�
 
 - [x] **Step 1:** 条目边界按精确有理数比较 `caption.start ≤ frameTime(n) < caption.end`。**已编码：** `captionCoversDeliveryFrame`。
 - [x] **Step 2:** `localTimeUs` / `captionDurationUs` 有理数差一次 `tiesToEven`。**已编码：** `captionLocalTimeUs` / `captionDurationUs`。
-- [ ] **Step 3:** 按工程画布全尺寸排字，在合成器内绘制字形。**未做：** `CaptionMotionSampler` 仍在独立克隆（合入策略另审）；本工作区未接入字形绘制。
+- [ ] **Step 3:** 按工程画布全尺寸排字，在合成器内绘制字形。**进展（t556u）：** 只读拷入同一 `CaptionMotionSampler`（`caption_motion.dart`，合入共享 feat 另审）；`blitGlyphCoverageIntoProgramFrame` / `drawCaptionsOntoProgramFrame` 在合成器侧按工程画布全尺寸 `CaptionCanvas` 画 coverage，拒绝监视器缩小画布排字；动效走同一 sampler。**仍缺：** `studio_text_shaper` 真实排字→coverage 接线、S1/导出路径挂上字幕绘制、产品壳监视器；不得用 Flutter 叠层/libass 冒充；不得宣称一致。
 
 ### Task 11: S5 — 变速与多轨叠加
 
@@ -296,3 +296,4 @@ Task 7 接口名称（对应设计稿第 4、7 节「合成之后」/ S1；编�
 | 2026-12-10 | `studio_media.cpp`；`image_asset_export.dart`；`studio_sdk.dart`；静帧/图片导出测试；本计划 Task 7 Step 1 | 图片 native render + S1 简单有声一次编码（`018b4a9e`） | 预览有图、render 无静帧；有声 remap 仍 remux；S1 门仅无声 | native `sm_export`/probe 静帧测试通过；`encodeS1` 预览源导出图片测试通过；`admitImageAssetExportSource` 段测试只测辅助函数、非完整 `exportVideo` e2e；S1 简单（含有声）一律 encodeS1，`videoReencodedAfterCompose=false`；转场/effects/captureFrames remap 仍二次；未推送；不得宣称一致 | 用户 t556u |
 | 2026-12-10 | `export_video_audio_uncompressed_remap_test.dart`；本计划 Task 7 Step 1；`design.md` §8 | 有声 remap 专测与文档矛盾 | 无「有声+尺寸/帧率 remap」专测；Step 1/修改记录互相矛盾；设计 §8 停在 157 | 补 size/fps 有声 remap 专测（带音频、无二次视频编码、时长≈序列）；核对 encodeS1 `-shortest` 在 1s 夹具未截短；改准 Step 1 与修改记录；设计 §8 补 158+；未推送；不得宣称一致 | 用户 t556u |
 | 2026-12-10 | `studio_sdk.dart`；dissolve/opacity/luma uncompressed remap 测试；本计划 Task 7 Step 1 | 转场/effects needsRemap 二次编码 | captureFrames 空仍排除 transitions/luma/effects，needsRemap 走 remux | S1 在 captureFrames 空时一律 encodeS1（dissolve/opacity/luma 走预览同源未压缩帧）；仅 captureFrames 非空仍 remux（≤4 帧交不出整段）；未推送；不得宣称一致 | 用户 t556u |
+| 2026-12-10 | `caption_motion.dart`；`caption_program_frame_draw.dart`；S4 字形测试 | Task 10 S4 Step 3 字形 | 无 sampler、无合成器内绘制 | 拷入 CaptionMotionSampler；合成器侧全画布 blit/draw + 拒绝监视器尺寸排字；text_shaper 接线仍缺；未推送；不得宣称一致 | 用户 t556u |
