@@ -13,7 +13,8 @@ import 'package:studio_editor_ui/workbench_session.dart';
 import 'package:studio_interchange/studio_interchange.dart';
 
 /// Task 7 Step 2: when a native frame source is present, center monitor shows
-/// post-compose proportionally scaled pixels under program-compositor-frame.
+/// the compositor's post-compose program frame under program-compositor-frame.
+/// User t536u: no long-edge-128 bitmap shrink; layout fits it into the panel.
 Future<void> pumpShell(
   WidgetTester tester,
   DesktopWorkbenchSession s, {
@@ -43,7 +44,7 @@ Future<void> pumpShell(
 
 void main() {
   testWidgets(
-    'program-compositor-frame displays post-compose scaled pixels from source',
+    'program-compositor-frame displays the compositor program frame from source',
     (tester) async {
       final full = ProgramFramePixels(
         frame: const ProgramFrame(
@@ -74,9 +75,10 @@ void main() {
       final display = state.debugLastDisplayPixels;
       expect(display, isNotNull);
       expect(display!.frame.effectEvaluationId, 'native-wiring-0');
-      // Post-compose proportional scale (max long edge 128): 160x90 → 128x72.
-      expect(display.width, 128);
-      expect(display.height, 72);
+      // User t536u: product monitor shows the compositor's own program frame
+      // (no long-edge-128 bitmap shrink); layout fits it into the panel.
+      expect(display.width, 160);
+      expect(display.height, 90);
     },
   );
 }

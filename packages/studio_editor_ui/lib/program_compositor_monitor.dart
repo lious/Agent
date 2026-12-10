@@ -18,8 +18,10 @@ import 'workbench_session.dart';
 
 /// Center host keyed `program-compositor-frame`.
 ///
-/// Displays post-compose proportionally scaled pixels when [compositor] has a
-/// native frame source. Without one, shows an honest unavailable note — never
+/// Displays the compositor's own post-compose program frame when [compositor]
+/// has a native frame source. The bitmap is not shrunk to long edge 128; the
+/// widget layout fits it proportionally (contain) into the monitor panel.
+/// Without one, shows an honest unavailable note — never
 /// a solid-color fake claimed as a program frame.
 ///
 /// Program audio / seek: playhead drag is seek (recompose the delivery frame at
@@ -33,7 +35,6 @@ class ProgramCompositorMonitor extends StatefulWidget {
     super.key,
     required this.session,
     this.compositor,
-    this.maxLongEdge = 128,
     this.height = 220,
     this.includeEmbeddedAudioInProgramAudio = false,
     this.limiterChoice = const ProgramLimiterChoice(enabled: false),
@@ -41,7 +42,6 @@ class ProgramCompositorMonitor extends StatefulWidget {
 
   final DesktopWorkbenchSession session;
   final S1ProgramCompositor? compositor;
-  final int maxLongEdge;
   final double height;
 
   /// Same flag export uses — not a second product-shell-only path.
@@ -93,8 +93,7 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
       widget.session.addListener(_onSession);
     }
     if (oldWidget.compositor != widget.compositor ||
-        oldWidget.session != widget.session ||
-        oldWidget.maxLongEdge != widget.maxLongEdge) {
+        oldWidget.session != widget.session) {
       _refresh();
     }
   }
@@ -331,11 +330,9 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
       );
       // RealtimePlaybackOutlet: one composePixels for frames; same plan drives
       // prepareAudio/mix48k play when evaluator + Pulse are bound.
+      // User t536u: no 128 bitmap shrink for the product monitor. Display the
+      // compositor's own program frame; layout fits it into the panel.
       final full = await compositor.composePixels(input);
-      final scaled = scaleProgramFrameProportionally(
-        full,
-        maxLongEdge: widget.maxLongEdge,
-      );
       Object? audioError;
       try {
         await _syncProgramAudio(plan, requestId: id);
@@ -348,13 +345,13 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
       }
       if (!mounted || id != _requestId) return;
       setState(() {
-        _display = scaled;
+        _display = full;
         _programAudioPlan = plan;
         _status = audioError == null
             ? null
             : '节目帧已合成；节目声音求值失败：$audioError';
       });
-      final decoded = await _decode(scaled);
+      final decoded = await _decode(full);
       if (!mounted || id != _requestId) {
         decoded.dispose();
         return;
@@ -405,17 +402,22 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
       width: double.infinity,
       child: ColoredBox(
         color: const Color(0xFF101218),
-        child: Center(
-          child: _display != null
-              ? SizedBox(
-                  key: const Key('program-compositor-scaled'),
+        child: _display != null
+            // Layout fit only: the child keeps the program frame's pixel
+            // aspect; FittedBox scales it to the panel, centered.
+            ? FittedBox(
+                key: const Key('program-compositor-scaled'),
+                fit: BoxFit.contain,
+                child: SizedBox(
                   width: _display!.width.toDouble(),
                   height: _display!.height.toDouble(),
                   child: _image != null
-                      ? RawImage(image: _image, fit: BoxFit.contain)
+                      ? RawImage(image: _image, fit: BoxFit.fill)
                       : const ColoredBox(color: Color(0xFF202228)),
-                )
-              : Padding(
+                ),
+              )
+            : Center(
+                child: Padding(
                   padding: const EdgeInsets.all(12),
                   child: Text(
                     _status ?? '等待节目帧…',
@@ -424,7 +426,7 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
                     style: theme.textTheme.bodySmall,
                   ),
                 ),
-        ),
+              ),
       ),
     );
   }

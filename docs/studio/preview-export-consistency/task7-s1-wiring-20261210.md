@@ -184,3 +184,12 @@
 - **重建：** 本机用 NDK clang++ 写出 `native/studio_media/build/libstudio_media.so`（脚本 `native/studio_media/tool/rebuild_host_linux_ndk.sh`）。**未**覆盖 `/workspace/agent-media-native-peer/libstudio_media.so`。一致性验证设 `STUDIO_MEDIA_LIBRARY` 指向本工作区 build。
 - **实跑：** 320×180 `sm_preview` 与 S1 encode 返回 320×180；Pulse 打开 121s PCM（`PULSE_OPEN_OK_121S`）；仍拒绝超过 8h 的 sampleCount。
 - **仍未宣称一致：** 源 2048 限制仍在；图片片段仍只记文档；S2/S4–S6 未做；`audio_io.inc` 解码/导出 120s 帽未在本步改。未推送；不合入 `feat/studio-foundation-20261125`；不合 main。**不得宣称产品预览与导出已经一致。**
+
+## 产品监视器显示去掉长边 128 位图缩小，布局等比放下（2026-12-10 约 16:50，Asia/Shanghai，用户 t536u）
+
+- **来源：** 用户 t536u：「128太小了吧」。设计 `docs/studio/preview-export-consistency/design.md` §3.4 第 2 条「监视器显示：只能显示节目帧本身，或它的等比缩小……现在的 128 上限……尺寸太小」；§6.4 S1「预览显示改为合成后的等比缩小，去掉 128 的产品限制（实现时确定尺寸策略）」。
+- **改前：** `packages/studio_editor_ui/lib/program_compositor_monitor.dart` 构造参数默认 `maxLongEdge = 128`；`composePixels` 之后调用 `scaleProgramFrameProportionally(full, maxLongEdge: widget.maxLongEdge)`，再解码这张缩小图。`build` 里内层 `SizedBox` 的宽高就是这张缩小图的像素尺寸。合成帧 640×360 时，显示缓冲变成 128×72，画面在高 220 的监视器面板里只有 128 逻辑像素宽。
+- **改后（尺寸策略）：** 产品监视器不再对位图做长边 128 缩小，去掉了 `maxLongEdge` 参数；显示缓冲 `_display` 和解码用的都是合成器输出的节目帧本身。布局上外层监视器面板仍占满可用宽度、高度用现有 `height`（默认 220）；面板内用 `FittedBox(fit: BoxFit.contain)` 包住一个按节目帧像素宽高定宽高比的 `SizedBox`，由布局把节目帧等比放下并居中，不再把位图像素当固定逻辑尺寸。没有节目帧时的诚实提示仍居中。
+- **未改：** 代理路径 `rgba128-pts-v1`（`sm_build_proxy` 仍 `max_long_edge=128`）；导出没有改成 128；`scaleProgramFrameProportionally` 函数本身保留，只是产品监视器不再调用它。
+- **TDD：** 先新增 `packages/studio_editor_ui/test/preview_export_consistency/monitor_display_no_128_bitmap_scale_test.dart`，改前 3 项失败（显示缓冲 640 → 实际 128；没有 `FittedBox`）。改后：640×360 合成帧的显示缓冲仍为 640×360；600×220 面板里画出来的画面约 391×220，240 宽窄面板里约 240×135，都是 16:9、居中、不溢出。旧测试 `task7_monitor_post_compose_scale_test.dart` 原来断言 160×90 → 128×72，改为断言 160×90。
+- **仍未宣称一致：** `audio_io.inc` 音频解码/导出仍封顶 120 秒；图片片段仍只记文档；S2/S4–S6 未做；native 仍有 `FRAME_SIZE_LIMIT` 2048。另外，大节目帧（例如接近 2048）现在整张位图在 Dart 侧解码成 `ui.Image`，性能未测。未推送；不合入 `feat/studio-foundation-20261125`；不合 main。**不得宣称产品预览与导出已经一致。**
