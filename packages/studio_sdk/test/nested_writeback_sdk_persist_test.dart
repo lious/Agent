@@ -109,6 +109,17 @@ void main() {
     expect(loaded[hash], isNotNull, reason: 'SDK commit path must write snapshot blob file');
     expect(utf8.decode(loaded[hash]!), before.canonicalJson);
 
+    final archive = File('${dir.path}/project.zip');
+    await w.saveArchive(archive);
+    final listed = Process.runSync('unzip', ['-Z1', archive.path]);
+    expect(listed.exitCode, 0, reason: listed.stderr.toString());
+    final names = listed.stdout.toString().split('\n');
+    final snapName = 'snapshots/${hash.substring(7)}';
+    expect(names, contains(snapName), reason: 'archive must pack declared snapshot blob at packagePath');
+    final extracted = Process.runSync('unzip', ['-p', archive.path, snapName], stdoutEncoding: null);
+    expect(extracted.exitCode, 0);
+    expect(utf8.decode(extracted.stdout as List<int>), before.canonicalJson);
+
     final undone = w.undo(expectedRevision: after.revision);
     expect(sequenceOf(undone, childId)['name'], isNot('Child edited'));
   });
