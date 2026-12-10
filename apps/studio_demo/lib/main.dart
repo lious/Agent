@@ -143,6 +143,11 @@ Future<void> main(List<String> args) async {
     // Workbench clips need MediaCacheSource URIs (externalLocator patch).
     programAudioEvaluator = NativeProductShellProgramAudioEvaluator(
       media: workspace.media!,
+      // Prefer content-addressed blobs when the fixed project has
+      // originalBlobHash (same preference as picture admit). Without this,
+      // prepare falls through to externalLocator and can diverge from the
+      // blob picture path after an in-place source overwrite.
+      resolveBlobFile: workspace.resolveBlob,
     );
   }
 

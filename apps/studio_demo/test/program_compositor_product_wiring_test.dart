@@ -80,4 +80,32 @@ void main() {
       reason: 'workbench bind must assign coverage from project fontRefs',
     );
   });
+
+  test('studio_demo wires resolveBlobFile so program audio prefers CAS blobs', () {
+    final src = _demoMain().readAsStringSync();
+    expect(src.contains('NativeProductShellProgramAudioEvaluator'), isTrue);
+    expect(
+      src.contains('resolveBlobFile:'),
+      isTrue,
+      reason:
+          'ready assets with originalBlobHash must resolve via CAS; '
+          'without resolveBlobFile the evaluator falls through to externalLocator '
+          'and can diverge from picture admit (which prefers the blob)',
+    );
+    expect(
+      src.contains('resolveBlobFile: workspace.resolveBlob') ||
+          src.contains('resolveBlobFile:workspace.resolveBlob'),
+      isTrue,
+      reason: 'demo must pass workspace.resolveBlob into the evaluator',
+    );
+  });
+
+  test('studio_demo wires exportMediaSnapshotCopier at workbench bind', () {
+    final src = _demoMain().readAsStringSync();
+    expect(src.contains('exportMediaSnapshotCopier'), isTrue);
+    expect(src.contains('snapshotExportMediaFiles'), isTrue);
+    expect(src.contains('export-media-snapshots'), isTrue);
+  });
+
+
 }
