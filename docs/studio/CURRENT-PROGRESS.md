@@ -9,6 +9,9 @@
 
 ## 现在停在哪里
 
+2026-12-10，字幕导出同意 v4 的设计，附两条不阻止同意的实现注意。意见原文在 `docs/studio/preview-export-consistency/review-字幕导出-v4-20261210.md`。第一条：在导出克隆上删除指定付费片段时，不要直接走现有字幕区间编辑路径 `applyCaptionIntervalEdit`。源码里 `source` 锚定字幕在宿主不存在时抛 `REF_NOT_FOUND`，`clipLocal` 字幕在没有可重新绑定的宿主时会拒绝整条命令，这样删除可能失败，而不是让字幕留在原时刻。这类字幕应保留导出开始时的 `timelineRange`。第二条：3.5 第 13 条「负值只可能来自取整」不准确，命中的交付帧上有理数差不为负，`tiesToEven` 对非负值也不会得到负值；不影响规则，暂不改 v4 正文，等其余三份 v4 审核一起处理。跨端、音频、美术设计的 v4 审核尚未收到。编码继续暂停。产品预览与导出仍不一致。
+
+
 2026-12-10，用户 t480u 要求把 v4 一致性方案送审。已在 Studio开发 群请跨端、字幕导出、音频、美术设计再审 v4。材料是提交 `28f2efbc` 里的 v4 正文 `docs/studio/preview-export-consistency/design.md`，以及按 Superpowers 整理的设计稿 `docs/superpowers/specs/2026-12-10-preview-export-consistency-design.md` 和实施计划 `docs/superpowers/plans/2026-12-10-preview-export-consistency.md`。请他们把意见写进 `docs/studio/preview-export-consistency/`。其他 bot 同意之前不编码。产品预览与导出仍不一致。
 
 
