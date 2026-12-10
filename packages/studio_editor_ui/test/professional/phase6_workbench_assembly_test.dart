@@ -76,14 +76,18 @@ void main() {
     t.takeException();
   });
 
-  testWidgets('6.03 reframe + safe zone painter on monitor', (t) async {
+  testWidgets('6.03 reframe + safe zone chips on monitor (no 预览叠层 schematic)', (t) async {
     final s = DesktopWorkbenchSession();
     addTearDown(s.dispose);
     await pumpShell(t, s);
     expect(find.byType(Phase6MonitorOverlayBar), findsOneWidget);
     await click(t, 'p6-monitor-aspect-9:16');
     await click(t, 'p6-safe-youtubeShorts');
-    expect(find.byKey(const Key('p6-safezone-painter')), findsOneWidget);
+    // User t506u: chip controls stay; 180×120 预览叠层 schematic removed.
+    expect(find.byKey(const Key('p6-safezone-painter')), findsNothing);
+    expect(find.byKey(const Key('p6-monitor-overlay-label')), findsNothing);
+    expect(s.professional.aspectTargetKey, '9:16');
+    expect(s.professional.safeZoneKey, 'youtubeShorts');
     await click(t, 'pro-tab-动效');
     await click(t, 'p6-reframe-plan');
     expect(find.byKey(const Key('p6-reframe-note')), findsOneWidget);

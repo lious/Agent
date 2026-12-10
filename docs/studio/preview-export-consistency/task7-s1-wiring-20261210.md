@@ -55,3 +55,12 @@
 - 先失败测试：`packages/studio_editor_ui/test/preview_export_consistency/task7_center_preview_no_prefab_schematic_test.dart`，改代码前失败（中心列里找到 1 个 `controls: false` 的 `DefaultWorkbenchLivePreview`），改后通过。
 - 仍在中心 `_Preview` 里、排在合成器监视器之后的 `MountedCastPanel(session: session)`：有已应用的角色/场景/道具预制时，会画「原创 2D 占位」图片，不是非线编工程经合成器的节目帧。本步只点名 `DefaultWorkbenchLivePreview`，没有删它，列为待确认缺口。
 - **仍未一致：** 128 长边封顶；S2–S6；单独编辑导出克隆入口。未推送，未合入 main。**不得宣称产品预览与导出已经一致。**
+
+## 中心去掉 MountedCastPanel 与「预览叠层」示意图（2026-12-10 15:38 之后，Asia/Shanghai）
+
+- 文档：`packages/studio_editor_ui/lib/desktop_workbench_shell.dart`；节：`_Preview`。改前：`ProgramCompositorMonitor` 下面挂 `MountedCastPanel(session: session)`，应用角色/场景/道具预制时画「原创 2D 占位」图片。改后：中心不再挂该面板。侧栏 `MountedCastPanel(session: session, controls: true)`（姿态/表情控件）保留。
+- 文档：`packages/studio_editor_ui/lib/phase6_workbench_panels.dart`；节：`Phase6MonitorOverlayBar`。改前：上面一行画幅/安全区选择控件，下面另有约 180×120、文字「预览叠层」的 `p6-safezone-painter` 示意图。改后：只保留画幅和安全区选择控件；示意图与 `_SafeZonePainter` 已删。
+- 对应：用户 t506u「理论上时间线上所有参与渲染的，都应该基于非线编吧」。不交回用户确认。
+- 先失败测试：`task7_center_preview_no_cast_or_safezone_schematic_test.dart`（+2）；改代码前两项都失败，改后通过。同步改 `phase6_workbench_assembly_test.dart` 的 6.03，不再要求 `p6-safezone-painter`。
+- 实跑：`test/preview_export_consistency/` **+13**；`phase6_workbench_assembly_test.dart` **+7**。
+- **仍未一致：** 128 长边封顶；S2–S6；单独编辑导出克隆入口；图片素材进时间线后产品路径仍未按图片/图片文档写入非线编并由合成器画静帧。未推送，未合入 main。**不得宣称产品预览与导出已经一致。**

@@ -749,9 +749,10 @@ class _Preview extends StatelessWidget {
                                 compositor:
                                     session.professional.programCompositor,
                               ),
-                              // User t506u: center program preview does not stack
-                              // the appliedPrefabs LUT/transition/caption schematic.
-                              MountedCastPanel(session: session),
+                              // User t506u: center program preview shows only the
+                              // program compositor monitor (NLE via compositor).
+                              // No appliedPrefabs schematic, no MountedCastPanel
+                              // 「原创 2D 占位」. Sidebar controls:true instances stay.
                             ],
                           ),
                         ),
