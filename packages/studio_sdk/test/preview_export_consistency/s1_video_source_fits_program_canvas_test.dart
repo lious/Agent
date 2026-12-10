@@ -18,6 +18,15 @@ String? _mediaLibrary() {
   return null;
 }
 
+/// Repo-root relative fixture; also works when run from packages/studio_sdk.
+String _fixturePath(String relative) {
+  for (final prefix in ['', '../../']) {
+    final f = File('$prefix$relative');
+    if (f.existsSync()) return f.path;
+  }
+  return relative;
+}
+
 void main() {
   final lib = _mediaLibrary();
 
@@ -63,7 +72,7 @@ void main() {
       w.openDemo();
 
       final json = jsonDecode(
-        File('../../fixtures/project/local-video.json').readAsStringSync(),
+        File(_fixturePath('fixtures/project/local-video.json')).readAsStringSync(),
       ) as Map<String, dynamic>;
       final asset = (json['assets'] as List).first as Map<String, dynamic>;
       final assetId = asset['id'] as String;

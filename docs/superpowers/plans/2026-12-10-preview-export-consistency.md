@@ -314,3 +314,4 @@ Task 7 接口名称（对应设计稿第 4、7 节「合成之后」/ S1；编�
 | 2026-12-10 | `workbench_session.dart`；节目声音两处 locator Map；节目声音原文件专测；设计 §8 行 217 | 节目声音 locator 跟随代理 | 监视器与 S1 导出节目声音用 `session.mediaSources` 补 locator，代理模式下是代理文件 | 新增 `originalMediaBinUriByAssetId`，两处改用媒体库原文件 URI。专测先红后绿（监视器、S1 导出）。未推送；不得宣称一致 | 用户 t556u / t557u / t558u |
 | 2026-12-10 | `studio_sdk.dart` `_exportVideo`/`playTimeline`；SDK missing 素材专测；设计 §8 行 218 | SDK 导出/播放在采样准入前可写准入 | 对 `current` 可写准入拒绝 missing 工作台素材；占位流事实触发 `TIMELINE_SCALING_UNSUPPORTED` | 先算采样副本用于准入与媒体解析，身份 `snapshot` 仍为 `current`；采样副本上补占位流事实。专测先红后绿；存储仍 missing。未推送；不得宣称一致 | 用户 t558u |
 | 2026-12-10 | `timeline_graph.dart`；S1 原生帧源；SDK `exportVideo`；视频源/画布专测；设计 §8 行 219 | 视频源尺寸≠序列画布 | 构图前 `TIMELINE_SCALING_UNSUPPORTED` | 合成器采样路径可选允许尺寸不同，解码后等比适配到节目画布；native 导出分支与 preserved adoption 保留拒绝。专测先红后绿。未推送；不得宣称一致 | 用户 t558u |
+| 2026-12-10 | 视频源/画布专测 fixture 路径；设计 §8 行 220 | 专测从仓库根找不到 fixture | 写死 `../../fixtures/...` | 测试内按仓库根、包目录依次查找。两种目录下均通过。未推送；不得宣称一致 | 用户 t558u |
