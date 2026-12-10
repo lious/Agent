@@ -31,5 +31,16 @@
 - 任务固定之后，`_exportFixedProjectJson` 和 `_exportComposeSnapshot` 都从这份克隆的 `taskFixedContent` 读取 `projectDocument`，不再在固定之后另从工作台复制一份并列的工程文档。
 - 新增测试 `export compose reads ProjectDocument stored in the task-fixed clone`：任务固定后改克隆的工作副本、再改工作台，导出合成快照仍是任务固定那一版。
 - 实跑：`packages/studio_editor_ui/test/preview_export_consistency/` 与 `packages/studio_document/test/export_timeline_clone_test.dart` 共 19 项通过。`studio_sdk` 的两个 native 帧来源测试因本机缺少 `libsqlite3.so` 未能加载，不是这次改动的断言失败。
-- 仍未一致：native `preview_pixels` 与 Dart `previewWidth` 长边仍封顶 128，本机没有 C++ 编译器，不能重建 native。克隆工作副本上的片段删除不会同步改写其中的 `projectDocument`；产品里也还没有单独编辑导出克隆的入口。S1 仍不含字幕、节目声音、多轨、变速。
+- 仍未一致：native `preview_pixels` 与 Dart `previewWidth` 长边仍封顶 128，本机没有 C++ 编译器，不能重建 native。克隆工作副本上的片段删除（`removeSpecifiedPaidClipsLeavingGaps`）现已同步改写嵌入的 `projectDocument`；产品里也还没有单独编辑导出克隆的入口。S1 仍不含字幕、节目声音、多轨、变速。
 - **不得宣称产品预览与导出已经一致。** 未推送，未合入 main。
+
+## 克隆工作副本片段删除同步 projectDocument（2026-12-10 15:31 之后，Asia/Shanghai）
+
+- `removeSpecifiedPaidClipsLeavingGaps` 在改工作副本的 `clips` / `mediaVersionsByClipId` / 字幕 `timelineRange` 时，若载荷带有嵌入的 `projectDocument`，一并从各轨 `items` 去掉相同 id，其余片段 `timelineRange` 不前移；`projectDocument` 内字幕保持删除前的内容。
+- 只改工作副本。`fixExportCloneForTask` 之后再删，不改已经固定的那一版（含其中的 `projectDocument`）。
+- 不发明付费判定；`exportCloneTimelineFromSession` 仍把 `paid` 写成 `false`。
+- 产品里仍无单独编辑导出克隆入口；不新造控件名；渲染队列标明不写成已有单独编辑入口。
+- 新增测试 3 项（`export_timeline_clone_test.dart`）：删除同步 projectDocument；删除后再 fix 冻结到已删版；fix 后再删不改固定版。
+- 实跑：`packages/studio_document` 的 `export_timeline_clone_test.dart` **+12**；`packages/studio_editor_ui/test/preview_export_consistency/` **+10**。
+- **仍未一致：** native / Dart 预览 RGBA 长边仍封顶 128（本机无 c++/g++，不能重建 native）；S2–S6 未做；产品预览与导出仍不一致。未推送，未合入 main。
+- **不得宣称产品预览与导出已经一致。**

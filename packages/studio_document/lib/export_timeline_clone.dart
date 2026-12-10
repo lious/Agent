@@ -157,6 +157,41 @@ ExportTaskFixedContent fixExportCloneForTask(ExportTimelineClone clone) {
 List<ExportCloneEditRecord> listExportCloneEdits(ExportTimelineClone clone) =>
     List.unmodifiable(clone._editRecords);
 
+
+/// When the clone timeline embeds a ProjectDocument JSON, remove the same
+/// clip ids from track items and leave gaps (do not shift remaining ranges).
+/// No-op when [timeline] has no projectDocument map.
+void _removeClipIdsFromEmbeddedProjectDocument(
+  Map<String, dynamic> timeline, {
+  required Set<String> clipIds,
+}) {
+  final raw = timeline['projectDocument'];
+  if (raw is! Map) return;
+  final project = _deepCopyMap(Map<String, dynamic>.from(raw));
+  final sequences = project['sequences'];
+  if (sequences is List) {
+    for (final seq in sequences) {
+      if (seq is! Map) continue;
+      final tracks = seq['tracks'];
+      if (tracks is! List) continue;
+      for (final track in tracks) {
+        if (track is! Map) continue;
+        final items = track['items'];
+        if (items is! List) continue;
+        track['items'] = [
+          for (final item in items)
+            if (item is Map && !clipIds.contains(item['id']))
+              Map<String, dynamic>.from(item),
+        ];
+      }
+    }
+  }
+  // Captions stay; callers that need pre-delete timelineRange already copied
+  // the flat timeline captions. Keep projectDocument captions as they were
+  // immediately before this delete (deep copy above preserves them).
+  timeline['projectDocument'] = project;
+}
+
 /// Remove specified paid clips, leave gaps (do not pull later clips forward).
 /// Anchored non-paid captions keep the timelineRange they had on this clone
 /// immediately before the delete.
@@ -187,6 +222,12 @@ void removeSpecifiedPaidClipsLeavingGaps(
         versions.remove(id);
       }
       timeline['mediaVersionsByClipId'] = versions;
+      // Keep embedded ProjectDocument in sync with the working-copy clip list.
+      // Export compose reads projectDocument from the task-fixed clone.
+      _removeClipIdsFromEmbeddedProjectDocument(
+        timeline,
+        clipIds: paidClipIds,
+      );
     },
     summary: 'remove specified paid clips leaving gaps',
   );

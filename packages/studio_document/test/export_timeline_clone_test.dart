@@ -56,6 +56,51 @@ Map<String, dynamic> _timeline({
   };
 }
 
+
+Map<String, dynamic> _projectDocumentWithClips(List<String> clipIds) {
+  return {
+    'projectId': 'clone-project',
+    'sequences': [
+      {
+        'id': 'sequence-main',
+        'tracks': [
+          {
+            'id': 'track-v1',
+            'kind': 'video',
+            'items': [
+              for (var i = 0; i < clipIds.length; i++)
+                {
+                  'id': clipIds[i],
+                  'timelineRange': {
+                    'start': {'n': '$i', 'd': 1},
+                    'duration': {'n': '1', 'd': 1},
+                  },
+                },
+            ],
+          },
+        ],
+      },
+    ],
+    'captions': [
+      {
+        'id': 'cap-anchor',
+        'anchorClipId': 'c2',
+        'timelineRange': {
+          'start': {'n': 1, 'd': 1},
+          'duration': {'n': 1, 'd': 2},
+        },
+      },
+    ],
+  };
+}
+
+
+List<Map> _trackItems(Map projectDocument) {
+  final sequences = projectDocument['sequences'] as List;
+  final tracks = (sequences.first as Map)['tracks'] as List;
+  return ((tracks.first as Map)['items'] as List).cast<Map>();
+}
+
 void main() {
   test('createExportTimelineClone deep-copies so later project edits do not change the clone',
       () {
@@ -256,4 +301,94 @@ void main() {
     );
   });
 
+
+  test(
+    'removeSpecifiedPaidClipsLeavingGaps also removes those clips from embedded projectDocument',
+    () {
+      final project = _timeline()
+        ..['projectDocument'] = _projectDocumentWithClips(['c1', 'c2', 'c3']);
+      final clone = createExportTimelineClone(projectTimeline: project);
+
+      removeSpecifiedPaidClipsLeavingGaps(clone, paidClipIds: {'c2'});
+
+      final clips = (clone.workingTimeline['clips'] as List).cast<Map>();
+      expect(clips.any((c) => c['id'] == 'c2'), isFalse);
+
+      final embedded =
+          Map<String, dynamic>.from(
+            clone.workingTimeline['projectDocument'] as Map,
+          );
+      final trackItems = _trackItems(embedded);
+      expect(trackItems.any((c) => c['id'] == 'c2'), isFalse);
+      expect(trackItems.map((c) => c['id']), ['c1', 'c3']);
+      // Remaining items keep their timelineRange (leave gaps, do not pull forward).
+      final c3 = trackItems.singleWhere((c) => c['id'] == 'c3');
+      expect(c3['timelineRange']['start'], {'n': '2', 'd': 1});
+      // Anchored caption in projectDocument keeps pre-delete timelineRange.
+      final caption = (embedded['captions'] as List).single as Map;
+      expect(caption['timelineRange'], {
+        'start': {'n': 1, 'd': 1},
+        'duration': {'n': 1, 'd': 2},
+      });
+      // Editing project must stay untouched.
+      expect(
+        _trackItems(Map<String, dynamic>.from(project['projectDocument'] as Map))
+            .any((c) => c['id'] == 'c2'),
+        isTrue,
+      );
+    },
+  );
+
+  test(
+    'paid-clip delete before task fix updates projectDocument that fixExportCloneForTask freezes',
+    () {
+      final clone = createExportTimelineClone(
+        projectTimeline: _timeline()
+          ..['projectDocument'] = _projectDocumentWithClips(['c1', 'c2', 'c3']),
+      );
+      removeSpecifiedPaidClipsLeavingGaps(clone, paidClipIds: {'c2'});
+      final fixed = fixExportCloneForTask(clone);
+
+      final embedded =
+          Map<String, dynamic>.from(fixed.timeline['projectDocument'] as Map);
+      final trackItems = _trackItems(embedded);
+      expect(
+        trackItems.any((c) => c['id'] == 'c2'),
+        isFalse,
+        reason:
+            'Task-fixed projectDocument must reflect working-copy clip deletes '
+            'that happened before the fix',
+      );
+      expect(trackItems.map((c) => c['id']), ['c1', 'c3']);
+    },
+  );
+
+  test(
+    'paid-clip delete after task fix does not change fixed projectDocument',
+    () {
+      final clone = createExportTimelineClone(
+        projectTimeline: _timeline()
+          ..['projectDocument'] = _projectDocumentWithClips(['c1', 'c2', 'c3']),
+      );
+      final fixed = fixExportCloneForTask(clone);
+      removeSpecifiedPaidClipsLeavingGaps(clone, paidClipIds: {'c2'});
+
+      expect(
+        _trackItems(
+          Map<String, dynamic>.from(fixed.timeline['projectDocument'] as Map),
+        ).any((c) => c['id'] == 'c2'),
+        isTrue,
+        reason: 'Already task-fixed content must not change after working edits',
+      );
+
+      expect(
+        _trackItems(
+          Map<String, dynamic>.from(
+            clone.workingTimeline['projectDocument'] as Map,
+          ),
+        ).any((c) => c['id'] == 'c2'),
+        isFalse,
+      );
+    },
+  );
 }
