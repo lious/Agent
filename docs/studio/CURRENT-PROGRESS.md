@@ -9,6 +9,10 @@
 
 ## 现在停在哪里
 
+
+2026-12-10，用户 t477u 要求安装 Superpower skill 套件，并让开发流程使用套件的对应 skill 参与过程。Superpowers 插件（id 684）已安装。对应关系写在 `docs/studio/DEVELOPMENT-PROCESS.md` 的「Superpowers 技能套件」：规划设计用 `brainstorming` 和 `writing-plans`，审核优化用 `requesting-code-review` 和 `receiving-code-review`，编码用 `using-git-worktrees`、`test-driven-development`、`subagent-driven-development` 和 `executing-plans`，测试用 `verification-before-completion` 和 `systematic-debugging`。四步顺序不变。这次只改规范文档，没有开始编码。
+
+
 用户在 2026-12-08 要求先停止全量测试用例的编写。同日稍后又要求：这项工作等其他 bot 正在做的工作全部完成之后再继续，避免返工。因此跨平台全量用例目录现在不继续编写，也不执行。
 
 停止前的目录设计记录在 ADR 0625。该记录写明：当前界面的设计清单已收口，但密度门槛未达到（`densityBarMet` 为 false），执行没有恢复。之后若功能入口和界面因正在进行的开发而变化，恢复目录设计时要按变化后的界面重新核对，不能直接沿用停止时的清单。
