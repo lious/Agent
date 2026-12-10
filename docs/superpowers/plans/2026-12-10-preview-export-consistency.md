@@ -32,7 +32,53 @@
 
 ## 文件结构
 
-设计 v6（沿用 v5）写明不发明接口，导出克隆、节目合成器契约、打开与标明导出克隆的界面的接口名称在实现时确定。因此本计划的编码任务只列出已核对到的现有文件作为起点，新建文件的路径在其他 bot 同意 v6 之后、编码开始前确定，并补进本计划。
+设计 v6（沿用 v5）写明接口名称在实现时确定。下面「新建文件与接口名称」已在四份 v6 审核同意之后、编码开始前补上（2026-12-10）。名称只描述行为，不发明产品界面按钮或控件名。
+
+### 新建文件与接口名称（编码开始前确定）
+
+| 新建路径 | 作用 | 相关任务 |
+| --- | --- | --- |
+| `packages/studio_document/lib/program_compositor_contract.dart` | 节目合成器输入/输出契约与两个出口的只消费约定 | Task 5 |
+| `packages/studio_document/test/program_compositor_contract_test.dart` | 契约与「两出口无自有效果求值」定向测试 | Task 5 |
+| `packages/studio_document/lib/export_timeline_clone.dart` | 导出克隆：独立数据副本、单独编辑、任务内固定、单独编辑清单、付费片段留空删除 | Task 6 |
+| `packages/studio_document/test/export_timeline_clone_test.dart` | 导出克隆独立性与任务内固定定向测试 | Task 6 |
+
+Task 5 接口名称（对应设计稿第 4–5、7 节 / 正文「一份状态、一个合成器、两个出口」）：
+
+| 名称 | 行为含义 | 对应设计 |
+| --- | --- | --- |
+| `NormalizedTimelineSnapshot` | 规范化时间线快照：媒体版本、字幕条目与字体、各片段 `officialClipGain` 静态增益与音量关键帧包络、内嵌声音是否进入节目声音 | 设计稿第 6 节快照内容；Task 5 Step 1 |
+| `ProgramLimiterChoice` | 同一个用户限幅选择（打开或关闭）；不是界面按钮名 | 设计稿第 7 节 limiter；正文 4.8 |
+| `ProgramCompositorInput` | 合成一次的输入：规范化快照 + 交付帧序号 + 同一个用户限幅选择 | 设计稿第 5 节节目合成器 |
+| `ProgramFrame` | 合成器产出的一张节目帧（效果已求值完毕） | 设计稿第 4、7 节「合成之后」 |
+| `ProgramAudio` | 合成器产出的一段节目声音（含是否已纳入内嵌声音的同一求值结果） | 设计稿第 7 节音频；正文 2.10 / 4.8 |
+| `ProgramCompositorOutput` | 一次合成的输出：节目帧 + 节目声音 | Task 5 Step 1 |
+| `ProgramCompositor` | 唯一效果求值入口：`compose(input) → output` | 设计稿第 4 节 |
+| `RealtimePlaybackOutlet` | 实时播放调度：只把合成器输出拿去显示/播放，自己不做效果求值 | 设计稿第 4–5 节「两个出口」 |
+| `OfflineRenderOutlet` | 离线成片调度：只把合成器输出拿去编码，自己不做效果求值 | 设计稿第 4–5 节「两个出口」 |
+
+Task 6 接口名称（对应设计稿第 6 节 / 正文 3.9；不发明界面按钮名）：
+
+| 名称 | 行为含义 | 对应设计 |
+| --- | --- | --- |
+| `ExportTimelineClone` | 从编辑工程复制出来的独立时间线数据副本，可单独编辑 | 设计稿第 6 节第 1–2 条 |
+| `createExportTimelineClone` | 导出开始时深拷贝一份独立时间线数据 | Task 6 Step 1 |
+| `ExportTaskFixedContent` | 一次导出任务开始使用克隆时固定下来的那一版内容 | 设计稿第 6 节第 4 条；正文 3.9 第 6 条 |
+| `fixExportCloneForTask` | 固定这一次任务所用内容；之后再改克隆不改变这一次成片 | Task 6 Step 3 |
+| `applyExportCloneEdit` | 只改克隆、不改编辑工程的单独编辑入口 | Task 6 Step 2 |
+| `ExportCloneEditRecord` / `listExportCloneEdits` | 单独编辑清单：固定版相对导出开始时快照的差异 | Task 6 Step 4 |
+| `removeSpecifiedPaidClipsLeavingGaps` | 删除指定付费片段后留空、不前移；锚定字幕保留删除前克隆上的 `timelineRange` | Task 6 Step 5 |
+| `ExportClonePresentationHints` | 给界面用的标明数据（这是导出克隆；有进行中导出时这一次成片用任务开始固定版）。不是按钮名 | Task 6 Step 6–7 |
+
+Task 7 接口名称（对应设计稿第 4、7 节「合成之后」/ S1；编码开始前确定）：
+
+| 名称 | 行为含义 | 对应设计 |
+| --- | --- | --- |
+| `ProgramFramePixels` | 合成器已求值完毕的全画布节目帧像素（RGBA）+ 同一 `effectEvaluationId` | 设计稿第 7 节「合成之后」；监视器显示 / 导出编码同一批节目帧 |
+| `scaleProgramFrameProportionally` | 仅对**已合成**的节目帧做等比缩小，供监视器显示；不重新求值效果 | 设计稿第 7 节「监视器只能显示节目帧或它的等比缩小」；Task 7 Step 2 |
+| `S1ProgramCompositor` | S1 范围（单视频轨、rate=1、无字幕）的节目合成器实现入口；未支持组合诚实拒绝 | Task 7 Step 1；失败不算完成 |
+
+### 现有文件（起点）
 
 | 现有文件 | 作用 | 相关阶段 |
 | --- | --- | --- |
@@ -123,31 +169,46 @@
 ### Task 5: 阶段 0 — 节目合成器输出契约
 
 **Files:**
-- 起点：`packages/studio_document/lib/timeline_graph.dart`、`native/studio_media/src/studio_media.cpp`
+- Create: `packages/studio_document/lib/program_compositor_contract.dart`
+- Create: `packages/studio_document/test/program_compositor_contract_test.dart`
+- Modify: `packages/studio_document/lib/studio_document.dart`（export 契约）
+- 起点对照：`packages/studio_document/lib/timeline_graph.dart`、`native/studio_media/src/studio_media.cpp`、`packages/studio_document/lib/clip_gain.dart`
 
-- [ ] **Step 1:** 定义节目合成器的输入（规范化时间线快照 + 交付帧序号 + 同一个用户限幅选择）和输出（节目帧 + 节目声音）。输入快照能带上导出克隆固定的媒体版本、字幕条目与字体、`officialClipGain` 的静态增益与音量关键帧包络；若内嵌声音进入节目声音，须在同一份音频求值里。
-- [ ] **Step 2:** 定向测试证明两个出口没有自己的效果求值。
+- [x] **Step 1:** 定义节目合成器的输入（`ProgramCompositorInput` = `NormalizedTimelineSnapshot` + 交付帧序号 + `ProgramLimiterChoice`）和输出（`ProgramCompositorOutput` = `ProgramFrame` + `ProgramAudio`）。`NormalizedTimelineSnapshot` 能带上导出克隆固定的媒体版本、字幕条目与字体、`officialClipGain` 的静态增益与音量关键帧包络；若内嵌声音进入节目声音，须在同一份音频求值里（快照上的 `includeEmbeddedAudioInProgramAudio` 只声明是否纳入，求值仍只在 `ProgramCompositor.compose`）。
+- [x] **Step 2:** 定向测试证明 `RealtimePlaybackOutlet` 与 `OfflineRenderOutlet` 没有自己的效果求值：二者只转发 `ProgramCompositor.compose` 的输出。
 
 ### Task 6: 导出克隆：独立数据副本、单独编辑与任务内固定
 
 **Files:**
-- 起点：`packages/studio_editor_ui/lib/workbench_session.dart`
+- Create: `packages/studio_document/lib/export_timeline_clone.dart`
+- Create: `packages/studio_document/test/export_timeline_clone_test.dart`
+- Modify: `packages/studio_document/lib/studio_document.dart`（export）
+- Modify（Step 6–7）: `packages/studio_editor_ui/lib/professional_workbench_controller.dart`（挂载导出克隆 / 呈现 hints）
+- Modify（Step 6–7）: `packages/studio_editor_ui/lib/professional_workbench_panels.dart`（已有「渲染队列」`showProfessionalQueue` 展示标明；不新造控件名）
+- 起点对照：`packages/studio_editor_ui/lib/workbench_session.dart`（产品壳会话；数据独立性在文档层；Step 6–7 接到已有渲染队列面）
 
-- [ ] **Step 1:** 导出开始时复制一份独立的时间线数据，固定设计稿第 6 节列出的快照内容。
-- [ ] **Step 2:** 对导出克隆的编辑只改克隆；克隆生成后对编辑工程的编辑不改克隆。
-- [ ] **Step 3:** 一次导出任务开始使用克隆时固定该次所用内容；进行中再编辑不改变这一次成片。
-- [ ] **Step 4:** 记录单独编辑清单（固定版相对导出开始时快照的差异），在导出结果或任务条上让用户看到。
-- [ ] **Step 5:** 删除指定付费片段后留空、不前移；锚定字幕留在原时刻；不要直接走 `applyCaptionIntervalEdit` 一类会拒绝删除的路径。这类字幕保留这次删除之前、导出克隆上这条字幕当时的 `timelineRange`；删除发生在任务开始使用克隆之后时，这一次成片仍用任务开始时固定的那一版。
-- [ ] **Step 6:** 单独编辑导出克隆的界面标明这是导出克隆，不能占用或冒充编辑工程的监视器（不发明控件名；实现前在计划中补路径）。
-- [ ] **Step 7:** 有进行中的导出任务时，单独编辑导出克隆的界面让用户知道正在进行的这一次成片用的是任务开始时固定的那一版，这次之后的单独编辑留给之后的导出（不发明控件名，不占用或冒充编辑工程的监视器）。
+- [x] **Step 1:** 导出开始时复制一份独立的时间线数据，固定设计稿第 6 节列出的快照内容。
+- [x] **Step 2:** 对导出克隆的编辑只改克隆；克隆生成后对编辑工程的编辑不改克隆。
+- [x] **Step 3:** 一次导出任务开始使用克隆时固定该次所用内容；进行中再编辑不改变这一次成片。
+- [x] **Step 4:** 记录单独编辑清单（固定版相对导出开始时快照的差异），在导出结果或任务条上让用户看到。
+- [x] **Step 5:** 删除指定付费片段后留空、不前移；锚定字幕留在原时刻；不要直接走 `applyCaptionIntervalEdit` 一类会拒绝删除的路径。这类字幕保留这次删除之前、导出克隆上这条字幕当时的 `timelineRange`；删除发生在任务开始使用克隆之后时，这一次成片仍用任务开始时固定的那一版。
+- [x] **Step 6:** 单独编辑导出克隆的界面标明这是导出克隆，不能占用或冒充编辑工程的监视器（不发明控件名）。**接线目标（编码中补写）：** 产品壳尚无独立的「单独编辑导出克隆」专用界面；接到已有的「渲染队列」对话框 `showProfessionalQueue`（`packages/studio_editor_ui/lib/professional_workbench_panels.dart`），这是现有导出任务与结果面。标明文案来自 `ExportClonePresentationHints.marksAsExportClone`；不新造按钮或控件名，不挂到编辑工程监视器。
+- [x] **Step 7:** 有进行中的导出任务时，让用户知道正在进行的这一次成片用的是任务开始时固定的那一版，这次之后的单独编辑留给之后的导出（不发明控件名）。**接线目标同上：** 在同一「渲染队列」对话框展示 `ExportClonePresentationHints.inProgressExportUsesTaskFixedContent` 对应的标明；不新造控件名，不占用或冒充编辑工程的监视器。
 
 ### Task 7: S1 — 节目合成器接到两个出口（单视频轨、rate=1、无字幕）
 
 **Files:**
-- 起点：`native/studio_media/src/studio_media.cpp`、`packages/studio_editor_ui/lib/studio_workbench_monitor.dart`、`packages/studio_editor_ui/lib/professional_workbench_controller.dart`
+- Create: `packages/studio_document/lib/program_frame_pixels.dart`（`ProgramFramePixels`、`scaleProgramFrameProportionally`）
+- Create: `packages/studio_document/test/program_frame_pixels_test.dart`
+- Create: `packages/studio_document/lib/s1_program_compositor.dart`（S1 合成器入口；未支持诚实拒绝）
+- Create: `packages/studio_document/test/s1_program_compositor_test.dart`
+- Modify: `packages/studio_document/lib/studio_document.dart`（export）
+- Modify（接线）: `packages/studio_editor_ui/lib/studio_workbench_monitor.dart`、`packages/studio_editor_ui/lib/professional_workbench_controller.dart`
+- 起点对照：`native/studio_media/src/studio_media.cpp`、`packages/studio_document/lib/timeline_graph.dart`
+- **不做：** 不合入旧阶段 1 `76da0a2e` / 两条消费者各自采样的共享裁切
 
-- [ ] **Step 1:** 监视器显示合成器的节目帧，默认导出编码同一合成器的节目帧序列。
-- [ ] **Step 2:** 预览显示改为合成后的等比缩小。
+- [ ] **Step 1:** 监视器显示合成器的节目帧，默认导出编码同一合成器的节目帧序列。**已接线（仍未完成）：** Linux 桌面 `studio_demo` 在能加载 `libstudio_media.so` 时注入 `S1NativeCpuFrameSource`；导出读 `fixedProjectJson` 冻结工程；帧率用 `sequenceFrameRate`；`encodeS1ProgramFrameSequence` 条件导出避开 Web `dart:io`。**缺口：** 本机无可用 gcc 不能改 native；RGBA 长边仍封顶 128，画布长边 >128 时产品预览与导出仍不能算一致；S1 无字幕/节目声音/多轨/变速。
+- [ ] **Step 2:** 预览显示改为合成后的等比缩小。**已接线（条件满足时）：** 注入 `nativeFrameSource` 后监视器用 `scaleProgramFrameProportionally` 显示。无原生源时只显示诚实状态文案。
 
 ### Task 8: S2 — 滤镜/调色与其他转场
 
@@ -194,5 +255,18 @@
 ## 自审（`writing-plans` 的 Self-Review）
 
 1. **设计覆盖：** 设计稿第 4 节架构 → Task 5、7；第 6 节导出克隆与任务内固定 → Task 6、13；第 7 节音频（含内嵌声音）与字幕 → Task 9、10；第 8 节错误处理 → 各编码任务的诚实失败；第 9 节测试 → Task 13。v6 正文 3.9 / 4.8 / 3.5 的点均有对应任务：v6 按四份 v5 审核改掉的旧说法是改字，不新增任务；锚定字幕 `timelineRange` 时间基准对应 Task 6 Step 5；进行中导出任务时的界面提示对应 Task 6 Step 7。
-2. **占位符与代码块：** 编码任务没有附具体代码块。原因：v6 正文（沿用 v5）写明导出克隆、节目合成器契约、打开与标明导出克隆的界面等接口名称在实现时确定，本计划不发明接口，也不编造函数签名。这是有意的，不是遗漏；其他 bot 同意 v6、编码开始前补上真实代码与路径。
-3. **状态一致：** 编码和测试任务都标为暂停；v5 已送审（Task 4 Step 2）；v6 已按用户 t484u 送审（Task 4a Step 6）。
+2. **占位符与代码块：** 编码任务原先没有附具体代码块，因为接口名称要在实现时确定。四份 v6 审核同意后、编码开始前，已在上文「新建文件与接口名称」补上 Task 5 的路径与行为名；Task 6 及以后的新建路径仍按各任务开始前再补。仍不发明产品界面按钮名。
+3. **状态一致：** 四份 v6 审核都同意，按用户 t484u / t485u 进入编码。Task 5 起可编码；测试阶段仍在编码之后。v5 已送审（Task 4 Step 2）；v6 已送审（Task 4a Step 6）。
+
+---
+
+## 编码期修改记录
+
+| 日期 | 文档 | 节 | 改前 | 改后 | 对应要求 |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-10 | `docs/superpowers/plans/2026-12-10-preview-export-consistency.md` | Task 6 Step 6–7；Files | Step 6–7 只写「产品壳界面接线仍待做」，未写接到哪一个已有界面 | 写明接到已有「渲染队列」对话框 `showProfessionalQueue`（`professional_workbench_panels.dart`）；产品壳尚无独立单独编辑导出克隆界面；不新造控件名；Files 补 controller / panels | 用户 t485u 缺口 3；设计稿第 6 节第 10 条 |
+| 2026-12-10 | `docs/superpowers/plans/2026-12-10-preview-export-consistency.md` | Task 7 Files；新建文件与接口名称 | Task 7 未写新建路径与接口名 | 补 `ProgramFramePixels` / `scaleProgramFrameProportionally` / `S1ProgramCompositor`；明确不合入旧阶段 1 两条消费者 | 用户 t485u Task 7；设计稿第 7 节 |
+| 2026-12-10 | 同计划 Task 7 Step 1–2；产品壳接线 | Step 1–2 未接线 | 挂 `program-compositor-frame`；enqueue 绑定导出克隆；S1 拒色块；仍缺 native 源与导出编码合成器帧 | 用户 t485u 继续编码；设计 6.4 |
+| 2026-12-10 | `packages/studio_document/lib/export_timeline_clone.dart`；`packages/studio_document/test/export_timeline_clone_test.dart`；`docs/studio/preview-export-consistency/task7-s1-wiring-20261210.md` | Task 6 Step 5；task7 接线 | 工作副本 `removeSpecifiedPaidClipsLeavingGaps` 只改 `clips` 等，不改嵌入的 `projectDocument`，之后 `fixExportCloneForTask` 再合成仍读到删除前的工程文档 | 删除时同步从 `projectDocument` 各轨 `items` 去掉相同 id，留空不前移；只改工作副本；已 fix 的任务内容不变；不发明付费规则或单独编辑入口控件名 | 用户 t503u 继续；task7 诚实缺口 |
+| 2026-12-10 | `packages/studio_editor_ui/lib/desktop_workbench_shell.dart`；`packages/studio_editor_ui/test/preview_export_consistency/task7_center_preview_no_prefab_schematic_test.dart`；`docs/studio/preview-export-consistency/task7-s1-wiring-20261210.md` | Task 7 Step 1；`_Preview` 中心预览 | 中心 `ProgramCompositorMonitor` 下面叠 `DefaultWorkbenchLivePreview(session: session)`，按会话 `appliedPrefabs` 画 LUT/转场/字幕样式示意，不是非线编工程经合成器的节目帧 | 中心不再挂这块示意；中心节目画面只剩 `ProgramCompositorMonitor`，无 native 源或合成拒绝时保留现有诚实状态文案；侧栏 `controls: true` 控件保留；中心另一次提交去掉 `MountedCastPanel` 与「预览叠层」示意图 | 用户 t506u |
+| 2026-12-10 | `packages/studio_editor_ui/lib/desktop_workbench_shell.dart`；`packages/studio_editor_ui/lib/phase6_workbench_panels.dart`；`packages/studio_editor_ui/test/preview_export_consistency/task7_center_preview_no_cast_or_safezone_schematic_test.dart`；`docs/studio/preview-export-consistency/task7-s1-wiring-20261210.md` | Task 7 Step 1；`_Preview`；`Phase6MonitorOverlayBar` | 中心 `ProgramCompositorMonitor` 下挂 `MountedCastPanel`「原创 2D 占位」；`Phase6MonitorOverlayBar` 另画 180×120「预览叠层」示意图 | 中心去掉 `MountedCastPanel`；去掉「预览叠层」示意图与 `_SafeZonePainter`；保留画幅/安全区选择与侧栏 `controls: true` 姿态控件 | 用户 t506u |

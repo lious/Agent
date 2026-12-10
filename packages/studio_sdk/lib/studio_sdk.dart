@@ -7,6 +7,7 @@ import 'frame_proxy.dart';
 export 'frame_proxy.dart' show TimelinePreviewFrame;
 import 'preview_cache.dart';
 export 'preview_cache.dart';
+export 's1_native_cpu_frame_source.dart';
 
 import 'package:studio_peer_io/compute_session.dart';
 export 'package:studio_peer_io/compute_session.dart';
@@ -1362,18 +1363,37 @@ final class StudioWorkspace {
   Future<SourcePreviewFrame> previewTimelineAt(Q time) async {
     // Keep the original public async/capability-first contract even before open.
     _requireMedia();
-    return _previewTimelineDocument(current, time);
+    return _previewTimelineDocument(current, time, trackLiveProject: true);
   }
 
-  Future<SourcePreviewFrame> _previewTimelineDocument(
+  /// Preview a specific [ProjectDocument] (live or export-fixed clone content).
+  ///
+  /// When [document] is not the live project, live edits do not abort the
+  /// preview with [PREVIEW_PROJECT_CHANGED] — required for export-task frames
+  /// that must stay fixed after export start.
+  Future<SourcePreviewFrame> previewTimelineDocumentAt(
     ProjectDocument document,
     Q time,
   ) async {
     _requireMedia();
+    final trackLive = document.hash == current.hash;
+    return _previewTimelineDocument(
+      document,
+      time,
+      trackLiveProject: trackLive,
+    );
+  }
+
+  Future<SourcePreviewFrame> _previewTimelineDocument(
+    ProjectDocument document,
+    Q time, {
+    required bool trackLiveProject,
+  }) async {
+    _requireMedia();
     _requireTransformAdapter(document);
-    final snapshot = current,
-        graph = TimelineVideoGraph(document),
-        point = graph.sampleFrame(time);
+    final liveAtStart = current;
+    final graph = TimelineVideoGraph(document);
+    final point = graph.sampleFrame(time);
     if (point.isGap) {
       final rgba = List<int>.filled(
         graph.previewWidth * graph.previewHeight * 4,
@@ -1402,7 +1422,7 @@ final class StudioWorkspace {
       mixQ16: point.mixQ16,
       lumaWipe: point.lumaWipe,
     );
-    if (current.hash != snapshot.hash) {
+    if (trackLiveProject && current.hash != liveAtStart.hash) {
       throw const StudioException('PREVIEW_PROJECT_CHANGED');
     }
     return result;

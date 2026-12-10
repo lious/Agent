@@ -1,0 +1,66 @@
+# Task 7 / S1 接线记录（v6 编码）
+
+- 日期：2026-12-10 Asia/Shanghai
+- 工作区：`/workspace/studio-preview-export-consistency-v6-code`
+- 分支：`jiujiu/preview-export-consistency-v6-code-20261210`
+- **不得宣称产品预览与导出已经一致。**
+
+## 做了什么
+
+1. `S1ProgramCompositor` 去掉纯色冒充；无 `nativeFrameSource` 抛 `S1_NATIVE_COMPOSE_UNAVAILABLE`。`composePixels` / `composeAsync` 支持异步 native 源。
+2. 产品壳中心挂 `ProgramCompositorMonitor`（key `program-compositor-frame`）；有源时用 `scaleProgramFrameProportionally` 显示。
+3. 产品 `ProfessionalWorkbenchController.enqueue` 调用 `bindExportCloneForExportStart`（create + fix + `bindExportTimelineClone`），渲染队列可显示已有标明。
+4. **`S1NativeCpuFrameSource`**：读 `ProgramCompositorInput.snapshot.fixedProjectJson`；有冻结工程 JSON 时采样该文档，否则采样 live。`previewTimelineDocumentAt` 对非 live 文档不因后续 live 修改抛 `PREVIEW_PROJECT_CHANGED`。
+5. **默认导出**：有 native 源时走 `encodeS1ProgramFrameSequence`；快照带导出开始时冻结的 `fixedProjectJson`；帧率用 `sequenceFrameRate`（序列帧率），不再写死 30。
+6. **产品 Linux 桌面**（`apps/studio_demo`）：能加载 `libstudio_media.so` 时默认注入 `S1NativeCpuFrameSource` + `liveProgramDocument`。Web（`apps/studio_web`）不注入，不以色块冒充。
+7. **`encodeS1ProgramFrameSequence`**：`dart:io` 经条件导出隔离；`studio_document` 公共 barrel 不再直接拉 `dart:io`。
+
+## 诚实缺口
+
+- **本机无法重建 native**（无可用的 gcc/cc1plus）。现成 `libstudio_media.so` 的 `preview_pixels` **仍把 RGBA 长边封顶在 128**。画布长边 >128 时，产品预览与导出仍不能算一致。
+- S1 仍不含字幕、节目声音、多轨、变速。
+- 不要把测试 double 写成产品一致。
+
+## 测试（实跑）
+
+见本轮提交说明。
+
+## 导出合成改读任务固定的导出克隆（2026-12-10 15:08 之后，Asia/Shanghai）
+
+- `bindExportCloneForExportStart` 在 `fixExportCloneForTask` 之前，把工作台 `nleDocument` 的 JSON 放进导出克隆载荷的 `projectDocument`。
+- 任务固定之后，`_exportFixedProjectJson` 和 `_exportComposeSnapshot` 都从这份克隆的 `taskFixedContent` 读取 `projectDocument`，不再在固定之后另从工作台复制一份并列的工程文档。
+- 新增测试 `export compose reads ProjectDocument stored in the task-fixed clone`：任务固定后改克隆的工作副本、再改工作台，导出合成快照仍是任务固定那一版。
+- 实跑：`packages/studio_editor_ui/test/preview_export_consistency/` 与 `packages/studio_document/test/export_timeline_clone_test.dart` 共 19 项通过。`studio_sdk` 的两个 native 帧来源测试因本机缺少 `libsqlite3.so` 未能加载，不是这次改动的断言失败。
+- 仍未一致：native `preview_pixels` 与 Dart `previewWidth` 长边仍封顶 128，本机没有 C++ 编译器，不能重建 native。克隆工作副本上的片段删除（`removeSpecifiedPaidClipsLeavingGaps`）现已同步改写嵌入的 `projectDocument`；产品里也还没有单独编辑导出克隆的入口。S1 仍不含字幕、节目声音、多轨、变速。
+- **不得宣称产品预览与导出已经一致。** 未推送，未合入 main。
+
+## 克隆工作副本片段删除同步 projectDocument（2026-12-10 15:31 之后，Asia/Shanghai）
+
+- `removeSpecifiedPaidClipsLeavingGaps` 在改工作副本的 `clips` / `mediaVersionsByClipId` / 字幕 `timelineRange` 时，若载荷带有嵌入的 `projectDocument`，一并从各轨 `items` 去掉相同 id，其余片段 `timelineRange` 不前移；`projectDocument` 内字幕保持删除前的内容。
+- 只改工作副本。`fixExportCloneForTask` 之后再删，不改已经固定的那一版（含其中的 `projectDocument`）。
+- 不发明付费判定；`exportCloneTimelineFromSession` 仍把 `paid` 写成 `false`。
+- 产品里仍无单独编辑导出克隆入口；不新造控件名；渲染队列标明不写成已有单独编辑入口。
+- 新增测试 3 项（`export_timeline_clone_test.dart`）：删除同步 projectDocument；删除后再 fix 冻结到已删版；fix 后再删不改固定版。
+- 实跑：`packages/studio_document` 的 `export_timeline_clone_test.dart` **+12**；`packages/studio_editor_ui/test/preview_export_consistency/` **+10**。
+- **仍未一致：** native / Dart 预览 RGBA 长边仍封顶 128（本机无 c++/g++，不能重建 native）；S2–S6 未做；产品预览与导出仍不一致。未推送，未合入 main。
+- **不得宣称产品预览与导出已经一致。**
+
+## 中心节目预览去掉预制示意（2026-12-10 15:35 之后，Asia/Shanghai）
+
+- 文档：`packages/studio_editor_ui/lib/desktop_workbench_shell.dart`；节：`_Preview`（产品中心预览）。
+- 改前：`ProgramCompositorMonitor` 下面叠着 `DefaultWorkbenchLivePreview(session: session)`。这块示意按 `session.appliedPrefabs` 画 LUT、转场示意和字幕样式标签，不解码时间线真实媒体，也不按播放头切换工程字幕；`applyPrefab` 只写会话 `_appliedPrefabs`，不写非线编工程文档。
+- 改后：中心 `_Preview` 不再挂这块示意。中心节目画面只剩 `ProgramCompositorMonitor`：有 native 源时显示合成器节目帧经合成后的等比缩小；没有 native 源时显示「节目合成器未接 native CPU 合成（真实媒体）。不以色块冒充节目帧。」；合成拒绝时显示「节目合成拒绝：<码>（诚实失败，不是节目帧）」。不用示意画面填上。
+- 侧栏 `DefaultWorkbenchLivePreview(session: session, controls: true)`（关键帧/强度控件）保留。
+- 对应：用户 t506u「理论上时间线上所有参与渲染的，都应该基于非线编吧」。
+- 先失败测试：`packages/studio_editor_ui/test/preview_export_consistency/task7_center_preview_no_prefab_schematic_test.dart`，改代码前失败（中心列里找到 1 个 `controls: false` 的 `DefaultWorkbenchLivePreview`），改后通过。
+- 仍在中心 `_Preview` 里、排在合成器监视器之后的 `MountedCastPanel(session: session)`：有已应用的角色/场景/道具预制时，会画「原创 2D 占位」图片，不是非线编工程经合成器的节目帧。本步只点名 `DefaultWorkbenchLivePreview`，没有删它，列为待确认缺口。
+- **仍未一致：** 128 长边封顶；S2–S6；单独编辑导出克隆入口。未推送，未合入 main。**不得宣称产品预览与导出已经一致。**
+
+## 中心去掉 MountedCastPanel 与「预览叠层」示意图（2026-12-10 15:38 之后，Asia/Shanghai）
+
+- 文档：`packages/studio_editor_ui/lib/desktop_workbench_shell.dart`；节：`_Preview`。改前：`ProgramCompositorMonitor` 下面挂 `MountedCastPanel(session: session)`，应用角色/场景/道具预制时画「原创 2D 占位」图片。改后：中心不再挂该面板。侧栏 `MountedCastPanel(session: session, controls: true)`（姿态/表情控件）保留。
+- 文档：`packages/studio_editor_ui/lib/phase6_workbench_panels.dart`；节：`Phase6MonitorOverlayBar`。改前：上面一行画幅/安全区选择控件，下面另有约 180×120、文字「预览叠层」的 `p6-safezone-painter` 示意图。改后：只保留画幅和安全区选择控件；示意图与 `_SafeZonePainter` 已删。
+- 对应：用户 t506u「理论上时间线上所有参与渲染的，都应该基于非线编吧」。不交回用户确认。
+- 先失败测试：`task7_center_preview_no_cast_or_safezone_schematic_test.dart`（+2）；改代码前两项都失败，改后通过。同步改 `phase6_workbench_assembly_test.dart` 的 6.03，不再要求 `p6-safezone-painter`。
+- 实跑：`test/preview_export_consistency/` **+13**；`phase6_workbench_assembly_test.dart` **+7**。
+- **仍未一致：** 128 长边封顶；S2–S6；单独编辑导出克隆入口；图片素材进时间线后产品路径仍未按图片/图片文档写入非线编并由合成器画静帧。未推送，未合入 main。**不得宣称产品预览与导出已经一致。**

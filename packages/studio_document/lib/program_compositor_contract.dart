@@ -1,0 +1,117 @@
+import 'clip_gain.dart';
+
+/// Normalized timeline snapshot used as program-compositor input.
+///
+/// Carries the fixed content a delivery may need: media versions, caption
+/// entries and fonts, per-clip [OfficialClipGain], and whether embedded clip
+/// audio is included in program audio. Effect evaluation still happens only
+/// inside [ProgramCompositor.compose].
+final class NormalizedTimelineSnapshot {
+  NormalizedTimelineSnapshot({
+    required Map<String, String> mediaVersionsByClipId,
+    required List<Map<String, dynamic>> captionEntries,
+    required List<String> captionFonts,
+    required Map<String, OfficialClipGain> clipGainsByClipId,
+    required this.includeEmbeddedAudioInProgramAudio,
+    Map<String, dynamic>? fixedProjectJson,
+  })  : mediaVersionsByClipId = Map.unmodifiable(mediaVersionsByClipId),
+        captionEntries = List.unmodifiable(
+          captionEntries.map((e) => Map<String, dynamic>.unmodifiable(e)),
+        ),
+        captionFonts = List.unmodifiable(captionFonts),
+        clipGainsByClipId = Map.unmodifiable(clipGainsByClipId),
+        fixedProjectJson = fixedProjectJson == null
+            ? null
+            : Map<String, dynamic>.unmodifiable(
+                Map<String, dynamic>.from(fixedProjectJson),
+              );
+
+  final Map<String, String> mediaVersionsByClipId;
+  final List<Map<String, dynamic>> captionEntries;
+  final List<String> captionFonts;
+  final Map<String, OfficialClipGain> clipGainsByClipId;
+
+  /// When true, embedded video-clip audio enters program audio through the
+  /// same audio evaluation as dedicated audio clips — not a second path.
+  final bool includeEmbeddedAudioInProgramAudio;
+
+  /// Frozen ProjectDocument JSON for export-task compose. When non-null,
+  /// frame sources must sample this document — not the live editing project.
+  /// Monitor / live playback leaves this null.
+  final Map<String, dynamic>? fixedProjectJson;
+}
+
+/// Same user limiter choice for preview and export. Not a UI control name.
+final class ProgramLimiterChoice {
+  const ProgramLimiterChoice({required this.enabled});
+  final bool enabled;
+}
+
+/// One compose request: snapshot + delivery frame index + limiter choice.
+final class ProgramCompositorInput {
+  const ProgramCompositorInput({
+    required this.snapshot,
+    required this.deliveryFrameIndex,
+    required this.limiterChoice,
+  });
+
+  final NormalizedTimelineSnapshot snapshot;
+  final int deliveryFrameIndex;
+  final ProgramLimiterChoice limiterChoice;
+}
+
+/// One program frame after effects have been evaluated once.
+final class ProgramFrame {
+  const ProgramFrame({
+    required this.deliveryFrameIndex,
+    required this.effectEvaluationId,
+  });
+
+  final int deliveryFrameIndex;
+
+  /// Opaque id proving this frame came from a single compositor evaluation.
+  final String effectEvaluationId;
+}
+
+/// One program-audio segment after the same evaluation as the frame.
+final class ProgramAudio {
+  const ProgramAudio({
+    required this.effectEvaluationId,
+    required this.includesEmbeddedAudio,
+    required this.appliedLimiter,
+  });
+
+  final String effectEvaluationId;
+  final bool includesEmbeddedAudio;
+  final bool appliedLimiter;
+}
+
+/// Program compositor output: program frame + program audio.
+final class ProgramCompositorOutput {
+  const ProgramCompositorOutput({required this.frame, required this.audio});
+  final ProgramFrame frame;
+  final ProgramAudio audio;
+}
+
+/// Sole effect-evaluation entry point for both outlets.
+abstract interface class ProgramCompositor {
+  ProgramCompositorOutput compose(ProgramCompositorInput input);
+}
+
+/// Realtime playback outlet: displays/plays compositor output only.
+final class RealtimePlaybackOutlet {
+  const RealtimePlaybackOutlet(this.compositor);
+  final ProgramCompositor compositor;
+
+  ProgramCompositorOutput present(ProgramCompositorInput input) =>
+      compositor.compose(input);
+}
+
+/// Offline render outlet: encodes compositor output only.
+final class OfflineRenderOutlet {
+  const OfflineRenderOutlet(this.compositor);
+  final ProgramCompositor compositor;
+
+  ProgramCompositorOutput encode(ProgramCompositorInput input) =>
+      compositor.compose(input);
+}

@@ -1,6 +1,7 @@
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/studio_document.dart' as doc;
 import 'package:studio_nle_ops/studio_nle_ops.dart' as nle;
+import 'package:studio_interchange/studio_interchange.dart' as exchange;
 
 import 'professional_workbench_controller.dart';
 import 'workbench_session.dart';
@@ -188,7 +189,10 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
       });
     }
     seq['tracks'] = tracks;
-    seq['frameRate'] = {'n': 30, 'd': 1};
+    seq['frameRate'] = {
+      'n': sequenceFrameRate.numerator,
+      'd': sequenceFrameRate.denominator,
+    };
     seq['duration'] = doc.Q
         .of(
           session.clips.fold<int>(0, (end, c) => c.endUs > end ? c.endUs : end),
@@ -207,6 +211,14 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
         seq = (raw['sequences'] as List).firstWhere(
           (s) => s['id'] == raw['rootSequenceId'],
         ) as Map;
+    final fr = seq['frameRate'];
+    if (fr is Map) {
+      final n = fr['n'];
+      final d = fr['d'];
+      if (n is int && d is int && n > 0 && d > 0) {
+        sequenceFrameRate = exchange.FrameRate(numerator: n, denominator: d);
+      }
+    }
     final old = {for (final c in session.clips) c.id: c};
     final clips = <WorkbenchClip>[];
     for (final t in seq['tracks'] as List) {

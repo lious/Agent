@@ -60,6 +60,155 @@ final class ProfessionalWorkbenchController {
       const exchange.UnavailableRenderExecutor();
   exchange.RenderPayloadExists? renderPayloadExists;
   String? renderOutputDirectory;
+
+  /// Export-clone data for presentation on the existing render-queue surface.
+  /// Not a new control; marks come from [doc.ExportClonePresentationHints].
+  doc.ExportTimelineClone? exportTimelineClone;
+
+  doc.ExportClonePresentationHints? get exportClonePresentationHints =>
+      exportTimelineClone?.presentationHints;
+
+  /// Optional S1 program compositor for monitor/export outlets.
+  /// Product preview/export remain inconsistent until a native frame source
+  /// (studio_media CPU compose + TimelineVideoGraph) is injected here.
+  doc.S1ProgramCompositor? programCompositor;
+
+  /// Honest note: default FFmpeg trim/concat path is not compositor frames.
+  String? programCompositorExportNote;
+
+  /// Timeline sequence frame rate used for delivery grid / S1 encode.
+  exchange.FrameRate sequenceFrameRate = exchange.FrameRate.fps30;
+
+  /// Optional live ProjectDocument for S1 native compose (monitor).
+  /// Product shell binds this to the workbench session timeline (nleDocument),
+  /// not a separate StudioWorkspace.current / openDemo project.
+  doc.ProjectDocument Function()? liveProgramDocument;
+
+  /// Workbench timeline as ProjectDocument (export-task freeze source).
+  /// Product session binds this to nleDocument. Export must freeze this — not
+  /// a separate workspace project via [liveProgramDocument].
+  doc.ProjectDocument Function()? workbenchProgramDocument;
+
+  /// Frozen ProjectDocument JSON fixed at export-task start.
+  Map<String, dynamic>? _exportFixedProjectJson;
+
+  /// Test/inspection: ProjectDocument JSON frozen for the in-progress export.
+  Map<String, dynamic>? get debugExportFixedProjectJson => _exportFixedProjectJson;
+
+  /// Test/inspection: compositor snapshot used by the S1 export encode path.
+  doc.NormalizedTimelineSnapshot debugExportComposeSnapshot() =>
+      _exportComposeSnapshot();
+
+  void bindExportTimelineClone(doc.ExportTimelineClone? clone) {
+    exportTimelineClone = clone;
+    if (clone == null) {
+      status('已清除导出克隆标明');
+    } else if (clone.presentationHints.inProgressExportUsesTaskFixedContent) {
+      status('导出克隆：进行中的成片用任务开始时固定的那一版');
+    } else {
+      status('导出克隆：已挂到渲染队列标明');
+    }
+  }
+
+  /// Build export-clone timeline payload from the product session.
+  Map<String, dynamic> exportCloneTimelineFromSession() {
+    final clips = session.clips;
+    return {
+      'clips': [
+        for (final c in clips)
+          {
+            'id': c.id,
+            'startUs': c.startUs,
+            'durationUs': c.durationUs,
+            'paid': false,
+            'assetId': c.assetId,
+            'trackId': c.trackId,
+            'rate': c.rate,
+            'sourceInUs': c.sourceInUs,
+          },
+      ],
+      'captions': <Map<String, dynamic>>[],
+      'mediaVersionsByClipId': {
+        for (final c in clips)
+          if (c.assetId != null) c.id: c.assetId!,
+      },
+      'captionFonts': <String>[],
+      'clipGainsByClipId': {
+        for (final c in clips) c.id: {'staticDb': c.gainDb},
+      },
+      'includeEmbeddedAudioInProgramAudio': false,
+      'limiterChoice': {'enabled': false},
+    };
+  }
+
+  /// Create, task-fix, and bind the export clone for this export start.
+  void bindExportCloneForExportStart() {
+    // Put the workbench ProjectDocument into the clone before the task fix,
+    // so the fixed clone content is what export composition reads.
+    // Do not keep a parallel copy taken from the workbench after the fix.
+    final payload = exportCloneTimelineFromSession();
+    final bench = workbenchProgramDocument?.call();
+    if (bench != null) {
+      payload['projectDocument'] = Map<String, dynamic>.from(
+        jsonDecode(jsonEncode(bench.toJson())) as Map,
+      );
+    }
+    final clone = doc.createExportTimelineClone(
+      projectTimeline: payload,
+    );
+    doc.fixExportCloneForTask(clone);
+    bindExportTimelineClone(clone);
+    final fixedTimeline = clone.taskFixedContent?.timeline;
+    final embedded = fixedTimeline == null ? null : fixedTimeline['projectDocument'];
+    if (embedded is Map) {
+      _exportFixedProjectJson = Map<String, dynamic>.from(
+        jsonDecode(jsonEncode(embedded)) as Map,
+      );
+    } else {
+      _exportFixedProjectJson = null;
+    }
+    final hasNative = programCompositor?.nativeFrameSource != null;
+    programCompositorExportNote = hasNative
+        ? '导出任务已绑定克隆；将经 OfflineRenderOutlet 编码合成器节目帧序列'
+        : '导出任务已绑定克隆；默认导出仍非合成器节目帧序列（缺 native CPU 合成源）';
+    status(programCompositorExportNote!);
+  }
+
+  /// ProjectDocument JSON stored in the task-fixed export clone, if present.
+  Map<String, dynamic>? _projectDocumentFromTaskFixedClone() {
+    final fixedTimeline = exportTimelineClone?.taskFixedContent?.timeline;
+    final embedded =
+        fixedTimeline == null ? null : fixedTimeline['projectDocument'];
+    if (embedded is! Map) return null;
+    return Map<String, dynamic>.from(
+      jsonDecode(jsonEncode(embedded)) as Map,
+    );
+  }
+
+  doc.NormalizedTimelineSnapshot _exportComposeSnapshot() {
+    final clone = exportTimelineClone;
+    final base = clone?.toNormalizedTimelineSnapshot() ??
+        doc.NormalizedTimelineSnapshot(
+          mediaVersionsByClipId: {
+            for (final c in session.clips)
+              if (c.assetId != null) c.id: c.assetId!,
+          },
+          captionEntries: const [],
+          captionFonts: const [],
+          clipGainsByClipId: const {},
+          includeEmbeddedAudioInProgramAudio: false,
+        );
+    return doc.NormalizedTimelineSnapshot(
+      mediaVersionsByClipId: base.mediaVersionsByClipId,
+      captionEntries: base.captionEntries,
+      captionFonts: base.captionFonts,
+      clipGainsByClipId: base.clipGainsByClipId,
+      includeEmbeddedAudioInProgramAudio:
+          base.includeEmbeddedAudioInProgramAudio,
+      fixedProjectJson:
+          _projectDocumentFromTaskFixedClone() ?? _exportFixedProjectJson,
+    );
+  }
   LocalAsrTranscriber asrTranscriber = const UnavailableLocalAsrTranscriber();
   String? asrNote;
   AsrTranscriptionResult? asrResult;
@@ -1043,7 +1192,7 @@ final class ProfessionalWorkbenchController {
   exchange.InterchangeTimeline get interchange => exchange.InterchangeTimeline(
     id: session.boundDraftId ?? 'workbench',
     name: '当前工作台',
-    frameRate: exchange.FrameRate(numerator: 30, denominator: 1),
+    frameRate: sequenceFrameRate,
     tracks: [
       for (final t in session.tracks)
         exchange.InterchangeTrack(
@@ -1240,6 +1389,8 @@ final class ProfessionalWorkbenchController {
   }
 
   String enqueue(exchange.ExportPreset preset) {
+    // Product export start: bind export timeline clone for queue marks.
+    bindExportCloneForExportStart();
     final fingerprint = fingerprintFor(preset);
     final id = queue.enqueue(
       timelineId: session.boundDraftId ?? 'workbench',
@@ -1315,6 +1466,49 @@ final class ProfessionalWorkbenchController {
       status('未配置本地渲染输出目录');
       return;
     }
+    // S1: when a native CPU frame source is bound, encode compositor program
+    // frames via OfflineRenderOutlet (composePixels sequence). Not trim/concat.
+    final s1 = programCompositor;
+    if (s1 != null &&
+        s1.nativeFrameSource != null &&
+        !started.preset.isAudioOnly) {
+      final snapshot = _exportComposeSnapshot();
+      final durationUs = session.timelineDurationUs;
+      final fpsNum = sequenceFrameRate.numerator;
+      final fpsDen = sequenceFrameRate.denominator;
+      final frameUs = 1000000 * fpsDen ~/ fpsNum;
+      final frameCount = durationUs <= 0 ? 1 : (durationUs + frameUs - 1) ~/ frameUs;
+      final outputPath = '$root/${started.id}-${started.outputName}';
+      try {
+        queue.updateProgress(started.id, 0.05);
+        final encoded = await doc.encodeS1ProgramFrameSequence(
+          compositor: s1,
+          snapshot: snapshot,
+          frameCount: frameCount.clamp(1, 120000),
+          outputPath: outputPath,
+          fpsNum: fpsNum,
+          fpsDen: fpsDen,
+        );
+        queue.updateProgress(started.id, 1);
+        queue.complete(started.id);
+        programCompositorExportNote =
+            '已经 OfflineRenderOutlet 编码合成器节目帧序列（${encoded['width']}x${encoded['height']}×${encoded['frameCount']}）';
+        jobResults[started.id] = exchange.RenderExecutionResult(
+          outputPath: outputPath,
+          cacheHit: false,
+          durationUs: session.timelineDurationUs,
+          encoderNote: encoded['encoderNote'] as String? ??
+              'S1 OfflineRenderOutlet program frames',
+        );
+        status(programCompositorExportNote!);
+        return;
+      } catch (e) {
+        queue.fail(started.id, 'S1 合成器节目帧导出失败：$e');
+        status('S1 合成器节目帧导出失败：$e');
+        return;
+      }
+    }
+
     final inputs = resolveRenderInputs(audioOnly: started.preset.isAudioOnly);
     if (inputs.isEmpty) {
       queue.fail(started.id, '没有可导出的真实媒体输入；请先导入并绑定素材，未伪造空白片');

@@ -1,4 +1,7 @@
 /// Center program monitor for the four-zone editing bay.
+/// Product-shell program frames (Task 7 / S1) are hosted by
+/// `program_compositor_monitor.dart` (`program-compositor-frame`), not
+/// this schematic LUT/transition canvas.
 /// This library does not import dart:io.
 library;
 
