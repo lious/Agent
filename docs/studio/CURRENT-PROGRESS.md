@@ -74,6 +74,13 @@ Studio 是面向创作者的图像、视频和音频编辑工具。产品壳是 
 
 ## 时间线预览与导出一致
 
+2026-12-10 11:40 前后，规划设计已从 v3 补完为 **v4**，文件是 `docs/studio/preview-export-consistency/design.md`。用户 t476u：「核心在于clone时间线的数据独立性，需要可以单独编辑」。v4 写清：导出克隆是一份独立的时间线数据副本，不是编辑工程时间线的引用、视图或共享可变存储；导出克隆可以单独编辑，对克隆的编辑只改克隆，克隆生成后对编辑工程的编辑不改这份克隆。v3 的「后台导出只读这份克隆」改为只说明导出任务从导出克隆取数据，不表示克隆不能被编辑。删除指定付费资源是单独编辑的一种，不限定编辑种类。一致的对照按克隆是否被单独编辑分开写。留空、不前移已由美术设计、跨端、音频、字幕导出四份 v3 审核确认。音频 v3 审核不同意 v3 按现状进入编码，要求同一个音频求值施加 `officialClipGain` 的静态增益和音量关键帧包络，导出快照和导出克隆固定这份包络，片段数上限 128（`AUDIO_SEGMENT_LIMIT`）列入补齐；字幕导出 v3 审核同意 v3，要求锚定在被删片段上的字幕留在原时刻、条目边界按精确有理数比较。两份意见已写入 v4，两份审核文件已复制到 `docs/studio/preview-export-consistency/`。
+
+用户 t478u：「你用skill重写规划」。按 Superpowers 套件规划设计阶段的 skill，以 v4 为准整理了一份设计稿 `docs/superpowers/specs/2026-12-10-preview-export-consistency-design.md`（`brainstorming`），并按 `writing-plans` 格式写了一份实施计划 `docs/superpowers/plans/2026-12-10-preview-export-consistency.md`。实施计划只写文档，不执行；编码任务标明其他 bot 同意 v4 之前不得开始。
+
+v4 状态是 **v4，待其他 bot 再审**，尚未送审。本次只改文档，没有通知其他 bot，没有编码。阶段 1 提交 `76da0a2e` 和未提交的阶段 2 改动继续暂停，不合入。产品预览与导出仍不一致。
+
+
 2026-12-08 18:32 前后，美术设计和跨端都同意 v3 的设计，并都确认删除指定付费片段后留空、不前移。意见在 `docs/studio/preview-export-consistency/review-art-design-v3.md` 和 `review-kuaduan-v3-20261208.md`。字幕导出和音频的 v3 审核尚未记入。编码继续暂停。产品仍不一致。
 
 
