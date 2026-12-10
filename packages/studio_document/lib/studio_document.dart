@@ -19,6 +19,7 @@ export 'keyframe_proposal.dart';
 export 'nest.dart';
 export 'open_nested.dart';
 export 'caption.dart';
+export 'explicit_source_caption_crop.dart';
 export 'dynamic_captions.dart';
 export 'bilingual_subtitles.dart';
 export 'dynamic_caption_formats.dart';
