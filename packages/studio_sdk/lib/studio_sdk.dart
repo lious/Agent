@@ -1448,10 +1448,73 @@ final class StudioWorkspace {
       asset['contentFingerprint'] = hash;
       asset['status'] = 'ready';
       asset['externalLocator'] = null;
+      await _refreshWorkbenchPlaceholderStreams(asset, file);
       changed = true;
     }
     if (!changed) return document;
     return ProjectDocument.fromJson(json);
+  }
+
+  /// Workbench NLE adapter placeholder streams (`$assetId-video` /
+  /// `$assetId-audio`, codec unknown, null size/color). On the sampling copy
+  /// only, fill their facts from the probed local file and remember which
+  /// probed stream each placeholder stands for. Stream ids are kept so clip
+  /// `source.streamId` references stay valid. Nothing is persisted.
+  final Map<String, int> _samplingStreamIndexByStreamId = {};
+
+  Future<void> _refreshWorkbenchPlaceholderStreams(
+    Map asset,
+    File file,
+  ) async {
+    final media = _media;
+    final streams = asset['streams'];
+    if (media == null || streams is! List) return;
+    Map<String, dynamic>? fact;
+    for (final raw in streams) {
+      if (raw is! Map) continue;
+      final placeholder =
+          raw['codec'] == 'unknown' ||
+          (raw['type'] == 'video' &&
+              (raw['color'] == null || raw['width'] == null));
+      if (!placeholder) continue;
+      fact ??= await media.probeAsync(file);
+      final probed = (fact['streams'] as List).cast<Map>();
+      final sameType = probed.where((p) => p['type'] == raw['type']).toList();
+      if (sameType.length != 1) continue;
+      final observed = streamDocument(
+        Map<String, dynamic>.from(sameType.single),
+        assetId: asset['id'] as String,
+      );
+      final id = raw['id'];
+      raw
+        ..clear()
+        ..addAll(observed)
+        ..['id'] = id;
+      _samplingStreamIndexByStreamId[id as String] =
+          sameType.single['index'] as int;
+    }
+  }
+
+  /// Probed stream for a document stream. Document streams written by the SDK
+  /// use `$assetId:stream-<index>` ids and keep the positional lookup. Only
+  /// workbench placeholders refreshed on a sampling copy use the recorded
+  /// probed index.
+  Map<String, dynamic> _probedStreamFor(
+    Map asset,
+    Map stream,
+    Map<String, dynamic> fact,
+  ) {
+    final recorded = _samplingStreamIndexByStreamId[stream['id']];
+    final probed = (fact['streams'] as List).cast<Map>();
+    if (recorded != null) {
+      return Map<String, dynamic>.from(
+        probed.singleWhere((p) => p['index'] == recorded),
+      );
+    }
+    final position = (asset['streams'] as List).indexWhere(
+      (v) => v['id'] == stream['id'],
+    );
+    return probed[position] as Map<String, dynamic>;
   }
 
   /// Preview a specific [ProjectDocument] (live or export-fixed clone content).
@@ -2357,10 +2420,13 @@ final class StudioWorkspace {
     }
     stopTimelinePlayback();
     final generation = _playbackGeneration,
-        snapshot = current,
-        d = snapshot.toJson(),
-        sequence = snapshot.toJson()['sequences'][0];
-    requireLocalEditingWritable(snapshot);
+        snapshot = current;
+    // Sampling-only copy for workbench media without a CAS blob. [snapshot]
+    // stays the stored identity: _playbackHash and the revision checks below
+    // compare against it, never against the copy.
+    final sampled = await admitWorkbenchMediaForPictureSampling(snapshot);
+    final d = sampled.toJson(), sequence = sampled.toJson()['sequences'][0];
+    requireLocalEditingWritable(sampled);
     final contributions = collectProgramAudioContributions(
       sequence: Map<String, dynamic>.from(sequence as Map),
       includeEmbeddedAudioInProgramAudio: includeEmbeddedAudioInProgramAudio,
@@ -2375,7 +2441,7 @@ final class StudioWorkspace {
     final media = NativeMedia.open(_media!.libraryPath, snapshot.namespace);
     _playbackMedia = media;
     _playbackHash = snapshot.hash;
-    _playbackSnapshot = snapshot;
+    _playbackSnapshot = sampled;
     _playbackBlobs = {for (final b in d['blobs']) b['hash'] as String: b};
     _playbackAssets = {
       for (final a in d['assets'])
@@ -2653,13 +2719,16 @@ final class StudioWorkspace {
     final snapshot = current;
     _requireTransformAdapter(snapshot);
     _requireKeyframeAdapters(snapshot);
-    requireLocalEditingWritable(snapshot);
-    if ((snapshot.toJson()['captions'] as List).isNotEmpty) {
+    // Sampling-only copy for workbench media without a CAS blob. [snapshot]
+    // stays the stored identity for the returned snapshotHash / revision.
+    final sampled = await admitWorkbenchMediaForPictureSampling(snapshot);
+    requireLocalEditingWritable(sampled);
+    if ((sampled.toJson()['captions'] as List).isNotEmpty) {
       throw const StudioException('CAPTION_RENDER_POLICY_NOT_IMPLEMENTED');
     }
     // S2: colorBasic/crop/opacity/dissolve/luma admitted; file LUT and other
     // transition kinds refuse honestly (not silent drop).
-    admitS2ProgramEffectsFromProjectJson(snapshot.toJson());
+    admitS2ProgramEffectsFromProjectJson(sampled.toJson());
     final epoch = _exportCancelEpoch;
     void checkCanceled() {
       if (_closed || epoch != _exportCancelEpoch) {
@@ -2667,7 +2736,7 @@ final class StudioWorkspace {
       }
     }
 
-    final d = snapshot.toJson(), s = snapshot.toJson()['sequences'][0];
+    final d = sampled.toJson(), s = sampled.toJson()['sequences'][0];
     final fps = FrameRate(
       s['frameRate']['n'] as int,
       s['frameRate']['d'] as int,
@@ -2695,7 +2764,7 @@ final class StudioWorkspace {
     // (rate=1 keeps native actual-yuv420-before-encoder path).
     var hasConstantLinearNonUnitRate = false;
     final TimelineVideoGraph? videoGraph =
-        multiVideoTracks ? null : TimelineVideoGraph(snapshot);
+        multiVideoTracks ? null : TimelineVideoGraph(sampled);
     if (((d['effects'] as List).isNotEmpty || captureFrames.isNotEmpty) &&
         _media!.capabilities['linearOpacityV1'] != true) {
       throw const StudioException('OPACITY_ADAPTER_UNAVAILABLE');
@@ -2817,10 +2886,7 @@ final class StudioWorkspace {
           file,
         );
         checkCanceled();
-        final position = (a['streams'] as List).indexWhere(
-          (v) => v['id'] == stream['id'],
-        );
-        final raw = (fact['streams'] as List)[position] as Map<String, dynamic>;
+        final raw = _probedStreamFor(a, stream, fact);
         final actual = streamDocument(raw, assetId: 'verification')
           ..remove('id');
         final expected = Map<String, dynamic>.from(stream as Map)..remove('id');
@@ -3011,7 +3077,7 @@ final class StudioWorkspace {
           canvasHeight: canvasH,
           coverageForCaption: encodeCoverage,
           nativeFrameSource: S1NativeCpuFrameSource(
-            liveDocument: () => snapshot,
+            liveDocument: () => sampled,
             previewDocumentAt: previewTimelineDocumentAt,
             admitPictureSamplingDocument: admitWorkbenchMediaForPictureSampling,
           ).call,
