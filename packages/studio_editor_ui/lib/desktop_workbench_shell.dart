@@ -749,7 +749,8 @@ class _Preview extends StatelessWidget {
                                 compositor:
                                     session.professional.programCompositor,
                               ),
-                              DefaultWorkbenchLivePreview(session: session),
+                              // User t506u: center program preview does not stack
+                              // the appliedPrefabs LUT/transition/caption schematic.
                               MountedCastPanel(session: session),
                             ],
                           ),

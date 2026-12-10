@@ -44,3 +44,14 @@
 - 实跑：`packages/studio_document` 的 `export_timeline_clone_test.dart` **+12**；`packages/studio_editor_ui/test/preview_export_consistency/` **+10**。
 - **仍未一致：** native / Dart 预览 RGBA 长边仍封顶 128（本机无 c++/g++，不能重建 native）；S2–S6 未做；产品预览与导出仍不一致。未推送，未合入 main。
 - **不得宣称产品预览与导出已经一致。**
+
+## 中心节目预览去掉预制示意（2026-12-10 15:35 之后，Asia/Shanghai）
+
+- 文档：`packages/studio_editor_ui/lib/desktop_workbench_shell.dart`；节：`_Preview`（产品中心预览）。
+- 改前：`ProgramCompositorMonitor` 下面叠着 `DefaultWorkbenchLivePreview(session: session)`。这块示意按 `session.appliedPrefabs` 画 LUT、转场示意和字幕样式标签，不解码时间线真实媒体，也不按播放头切换工程字幕；`applyPrefab` 只写会话 `_appliedPrefabs`，不写非线编工程文档。
+- 改后：中心 `_Preview` 不再挂这块示意。中心节目画面只剩 `ProgramCompositorMonitor`：有 native 源时显示合成器节目帧经合成后的等比缩小；没有 native 源时显示「节目合成器未接 native CPU 合成（真实媒体）。不以色块冒充节目帧。」；合成拒绝时显示「节目合成拒绝：<码>（诚实失败，不是节目帧）」。不用示意画面填上。
+- 侧栏 `DefaultWorkbenchLivePreview(session: session, controls: true)`（关键帧/强度控件）保留。
+- 对应：用户 t506u「理论上时间线上所有参与渲染的，都应该基于非线编吧」。
+- 先失败测试：`packages/studio_editor_ui/test/preview_export_consistency/task7_center_preview_no_prefab_schematic_test.dart`，改代码前失败（中心列里找到 1 个 `controls: false` 的 `DefaultWorkbenchLivePreview`），改后通过。
+- 仍在中心 `_Preview` 里、排在合成器监视器之后的 `MountedCastPanel(session: session)`：有已应用的角色/场景/道具预制时，会画「原创 2D 占位」图片，不是非线编工程经合成器的节目帧。本步只点名 `DefaultWorkbenchLivePreview`，没有删它，列为待确认缺口。
+- **仍未一致：** 128 长边封顶；S2–S6；单独编辑导出克隆入口。未推送，未合入 main。**不得宣称产品预览与导出已经一致。**
