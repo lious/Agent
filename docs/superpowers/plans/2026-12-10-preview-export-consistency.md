@@ -320,3 +320,4 @@ Task 7 接口名称（对应设计稿第 4、7 节「合成之后」/ S1；编�
 | 2026-12-10 | `playTimeline` 持久音频流匹配；占位流 id 专测；设计 §8 行 223 | 工作台 `$assetId-audio` 对不上探测流 | singleWhere Bad state | `_probedStreamFor` + 去 id 比较。专测先红后绿。未推送；不得宣称一致 | 用户 t558u |
 | 2026-12-10 | 视频源/画布专测补大于画布用例；设计 §8 行 224 | 缺 1920×1080→720×1280 专测 | 仅有小于画布用例 | 补 S1 专测，生产未改。未推送；不得宣称一致 | 用户 t558u |
 | 2026-12-10 | `studio_sdk.dart` Foundation 多视频轨 S1 叠轨；专测；设计 §8 行 225 | 静止预览与音频时钟多轨拒绝 | `S5_MULTI_VIDEO_TRACK_NOT_IMPLEMENTED` | 多轨走 S1 叠轨与交付网格；单轨与 graph 拒绝不变。专测先红后绿。未推送；不得宣称一致 | 用户 t558u |
+| 2026-12-10 | `studio_sdk.dart` 源≠画布 captureFrames→encodeS1；专测；设计 §8 行 226 | 非空 captureFrames 源≠画布拒构图 | `TIMELINE_SCALING_UNSUPPORTED` | 预扫描 mismatch 改走 encodeS1 适配画布抽帧；源=画布仍 native。专测先红后绿。未推送；不得宣称一致 | 用户 t558u |

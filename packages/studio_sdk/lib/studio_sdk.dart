@@ -2966,6 +2966,15 @@ final class StudioWorkspace {
     // Pre-scan constant linear rate≠1 (same rule as the clip loop) so the
     // graph knows whether the native renderAsync branch can be taken.
     var prescanNonUnitRate = false;
+    // Pre-scan video source size ≠ sequence canvas: native renderAsync keeps
+    // source pixels; encodeS1 + S1 fit yields the program canvas. Non-empty
+    // captureFrames without remap must take encodeS1 when sizes differ so
+    // captures are fitted program frames (not TIMELINE_SCALING_UNSUPPORTED).
+    var prescanSourceCanvasMismatch = false;
+    final assetsById = {
+      for (final a in d['assets'] as List)
+        if (a is Map) a['id'] as String: a,
+    };
     for (final track in s['tracks'] as List) {
       if (track is! Map || track['muted'] == true) continue;
       for (final clip in (track['items'] as List? ?? const [])) {
@@ -2973,14 +2982,36 @@ final class StudioWorkspace {
           continue;
         }
         final tm = clip['timeMap'];
-        if (tm is! Map || tm['kind'] != 'linear') continue;
-        if (Q.fromJson(tm['rate']) != Q.of(1)) prescanNonUnitRate = true;
+        if (tm is Map && tm['kind'] == 'linear') {
+          if (Q.fromJson(tm['rate']) != Q.of(1)) prescanNonUnitRate = true;
+        }
+        if (track['kind'] != 'video') continue;
+        final source = clip['source'];
+        if (source is! Map) continue;
+        final asset = assetsById[source['id']];
+        if (asset is! Map) continue;
+        if (asset['kind'] == 'image') continue;
+        final streams = asset['streams'];
+        if (streams is! List) continue;
+        final streamId = source['streamId'];
+        Map? stream;
+        for (final raw in streams) {
+          if (raw is Map && raw['id'] == streamId) {
+            stream = raw;
+            break;
+          }
+        }
+        if (stream == null) continue;
+        if (stream['width'] != canvasW || stream['height'] != canvasH) {
+          prescanSourceCanvasMismatch = true;
+        }
       }
     }
     final exportUsesNativeRender =
         captureFrames.isNotEmpty &&
         !multiVideoTracks &&
         !prescanNonUnitRate &&
+        !prescanSourceCanvasMismatch &&
         !postCompose.needsRemap;
     final TimelineVideoGraph? videoGraph = multiVideoTracks
         ? null
@@ -3245,14 +3276,16 @@ final class StudioWorkspace {
       // from the uncompressed sequence (no second video encode). Multi-track
       // (any captureFrames) → encodeS1 stack; native remux cannot stack tracks.
       // Constant linear rate≠1 + non-empty captureFrames (no remap) → encodeS1
-      // because native target_ticks does not multiply clip rate. rate=1
-      // single-track non-empty capture without remap keeps native
-      // actual-yuv420-before-encoder (existing opacity tests).
+      // because native target_ticks does not multiply clip rate. Source size ≠
+      // canvas + non-empty captureFrames (no remap) → encodeS1 so captures are
+      // fitted program-canvas RGBA. rate=1 single-track matching size without
+      // remap keeps native actual-yuv420-before-encoder (existing opacity tests).
       final simpleS1UncompressedEncode =
           captureFrames.isEmpty ||
           postCompose.needsRemap ||
           multiVideoTracks ||
-          hasConstantLinearNonUnitRate;
+          hasConstantLinearNonUnitRate ||
+          prescanSourceCanvasMismatch;
       late final Map<String, dynamic> result;
       var videoReencodedAfterCompose = false;
       var exportFile = stage;
