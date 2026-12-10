@@ -1018,6 +1018,7 @@ v2 之后的下一步改为下面的「后续阶段 S1」，不再沿用两条�
 | 167 | `s5_program_scope.dart`；`timeline_graph.dart`；S5 测试 | Task 11 S5 变速与多轨 | 多轨曾可能 `tracks.single` StateError | 按用户 t556u：新增 `admitS5ProgramScope`；多轨拒 `S5_MULTI_VIDEO_TRACK_NOT_IMPLEMENTED`；变速仍 `RETIME_RENDER_NOT_IMPLEMENTED`；合成规则未实现，拒绝≠完成；未推送；不得宣称一致 | 用户 t556u |
 | 168 | S6 六端矩阵测试 | Task 12 S6 | 六端落点未记录 | 按用户 t556u：矩阵写明仅 Linux 在本工作区可跑 native 合成器；macOS/Windows/iOS/Android/Web 标 `S6_ENDPOINT_COMPOSITOR_UNAVAILABLE`；不标真机/商店/付费/I-010/I-023 通过；Linux≠六端一致；未推送 | 用户 t556u |
 | 169 | `delivery_frame_compare.dart`；Task 13 测试 | Task 13 同一交付帧对照 | 无共用对照助手 | 按用户 t556u：新增 `sameDeliveryFramePixels`（同 deliveryFrameIndex 像素对照）；夹具级测试通过。**不是**产品预览与成片抽帧已对齐的证明；完整产品对照仍缺；音频码率档仍未对齐、不发明 kbps；未推送；不得宣称一致 | 用户 t556u |
+| 170 | 导出档表 / `ExportOutputSelection` | 音频码率档 | 视频码率档有标签；音频仍跟 ExportPreset 旧值 | 按用户 t556u：音频码率档**未对齐**，本批**不发明 kbps**；缺口保留；不得宣称一致 | 用户 t556u |
 
 ---
 
