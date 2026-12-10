@@ -13,6 +13,56 @@ import 'package:studio_sdk/caption_shaper_coverage.dart';
 import 'package:studio_sdk/studio_sdk.dart';
 import 'package:studio_editor_ui/studio_desktop_shell_app.dart';
 
+/// Copies each local (`file://` or absolute path) media-bin file into
+/// `$dataRoot/export-media-snapshots/<unique>/`. Returns asset id → snapshot
+/// `file://` URI. Assets that are not local files, are missing, or fail to
+/// copy are omitted so the controller pins their enqueue-time original URI.
+Map<String, String> snapshotExportMediaFiles({
+  required String dataRoot,
+  required Map<String, String> uriByAssetId,
+}) {
+  final out = <String, String>{};
+  if (uriByAssetId.isEmpty) return out;
+  Directory? dir;
+  var index = 0;
+  for (final entry in uriByAssetId.entries) {
+    final uri = entry.value;
+    if (uri.isEmpty) continue;
+    String path;
+    if (uri.startsWith('file://')) {
+      try {
+        path = Uri.parse(uri).toFilePath();
+      } catch (_) {
+        continue;
+      }
+    } else if (uri.startsWith('/')) {
+      path = uri;
+    } else {
+      // Non-local scheme (http, blob, ...): no local bytes to snapshot.
+      continue;
+    }
+    try {
+      final source = File(path);
+      if (!source.existsSync()) continue;
+      if (dir == null) {
+        final parent = Directory('$dataRoot/export-media-snapshots')
+          ..createSync(recursive: true);
+        // createTempSync gives a unique directory per enqueue call.
+        dir = parent.createTempSync('job-');
+      }
+      final base = source.uri.pathSegments.isEmpty
+          ? 'media'
+          : source.uri.pathSegments.last;
+      final safeAsset = entry.key.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+      final target = source.copySync('${dir.path}/${index++}-$safeAsset-$base');
+      out[entry.key] = target.uri.toString();
+    } catch (_) {
+      // Keep the enqueue-time original URI for this asset.
+    }
+  }
+  return out;
+}
+
 String? resolveStudioMediaLibrary() {
   final env = Platform.environment['STUDIO_MEDIA_LIBRARY'];
   if (env != null && env.isNotEmpty && File(env).existsSync()) return env;
@@ -146,6 +196,14 @@ Future<void> main(List<String> args) async {
               workspace.previewAssetUriResolver = resolver;
             },
             onWorkbenchSessionBound: (session) {
+              // Design 3.9 item 2 (row 241): copy local media-bin files into a
+              // job-owned snapshot directory at enqueue, so an in-place
+              // overwrite of the source file does not change this export.
+              session.professional.exportMediaSnapshotCopier = (uriByAssetId) =>
+                  snapshotExportMediaFiles(
+                    dataRoot: root,
+                    uriByAssetId: uriByAssetId,
+                  );
               session.demoProxyDimensionProbe = (path) async {
                 final filePath = path.startsWith('file://')
                     ? Uri.parse(path).toFilePath()

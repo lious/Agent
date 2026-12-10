@@ -48,9 +48,43 @@ const exportCloneTaskFixedTimelinePinKey = 'exportCloneTaskFixedTimeline';
 /// Later relinks in the live bin must not change this job's program audio.
 const exportMediaBinUriPinKey = 'exportMediaBinUriByAssetId';
 
+/// Copies local media-bin files into job-owned snapshot files at enqueue and
+/// returns asset id → snapshot URI (design 3.9 item 2). Hosts that can touch
+/// the filesystem (demo) inject this; the controller itself stays web-safe.
+typedef ExportMediaSnapshotCopier = Map<String, String> Function(
+  Map<String, String> uriByAssetId,
+);
+
 class ProfessionalWorkbenchController {
   ProfessionalWorkbenchController(this.session);
+
   final DesktopWorkbenchSession session;
+
+  /// Optional enqueue-time snapshot copier. Null: pin the live media-bin URI
+  /// map as before (web and tests without a copier are unchanged).
+  ExportMediaSnapshotCopier? exportMediaSnapshotCopier;
+
+  /// Media-bin URI map pinned on a new export job: snapshot URIs when the
+  /// copier produced them, otherwise the enqueue-time original URI per asset.
+  /// A throwing copier does not fail enqueue.
+  Map<String, String> _mediaBinUrisToPinAtEnqueue() {
+    final live = {...session.originalMediaBinUriByAssetId};
+    final copier = exportMediaSnapshotCopier;
+    if (copier == null) return live;
+    Map<String, String> copied;
+    try {
+      copied = copier(Map<String, String>.unmodifiable(live));
+    } catch (_) {
+      return live;
+    }
+    return {
+      for (final e in live.entries)
+        e.key: (copied[e.key] != null && copied[e.key]!.isNotEmpty)
+            ? copied[e.key]!
+            : e.value,
+    };
+  }
+
   String inspectorTab = "";
   void selectInspector(String tab) {
     inspectorTab = tab;
@@ -1613,9 +1647,7 @@ class ProfessionalWorkbenchController {
         'finisherBakeAudio': finisherBakeAudioFilterGraph,
         if (pinnedClone != null)
           exportCloneTaskFixedTimelinePinKey: jsonEncode(pinnedClone),
-        exportMediaBinUriPinKey: jsonEncode(
-          session.originalMediaBinUriByAssetId,
-        ),
+        exportMediaBinUriPinKey: jsonEncode(_mediaBinUrisToPinAtEnqueue()),
       },
       // Design 3.10: pin selection at enqueue so later dialog edits do not
       // rewrite an already queued job; S1 encode reads started.outputSelection.
