@@ -191,4 +191,66 @@ void main() {
     ]);
     expect('${probe.stdout}'.trim(), '720,1280');
   });
+
+  test('Foundation still preview previewTimelineAt fits a smaller video source onto the canvas',
+      () async {
+    if (lib == null) fail('STUDIO_MEDIA_LIBRARY missing');
+    final root = Directory.systemTemp.createTempSync('foundation-still-fit-');
+    addTearDown(() => root.deleteSync(recursive: true));
+    final clip = File('${root.path}/red.mp4');
+    final gen = await Process.run('ffmpeg', [
+      '-v', 'error',
+      '-f', 'lavfi', '-i', 'color=c=red:s=320x180:r=30:d=1',
+      '-vf',
+      'setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=limited',
+      '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-an', clip.path,
+    ]);
+    expect(gen.exitCode, 0, reason: '${gen.stderr}');
+    StudioWorkspace open() => StudioWorkspace.open(
+          profile: AppProfile(
+            appId: 'studio',
+            region: 'local',
+            features: {'project.metadata', 'media.local'},
+          ),
+          databasePath: '${root.path}/db',
+          tenantId: 'local',
+          workspaceId: 'foundation-still-fit',
+          mediaLibraryPath: lib,
+          mediaRootPath: '${root.path}/media',
+        );
+    var w = open();
+    w.openDemo();
+    await w.importVideo(
+      LocalFileGrant.fromUserSelection(clip),
+      expectedRevision: w.current.revision,
+    );
+    final json = w.current.toJson();
+    final pid = w.current.projectId;
+    (json['sequences'][0]['canvas'] as Map)['width'] = 720;
+    (json['sequences'][0]['canvas'] as Map)['height'] = 1280;
+    w.close();
+    final doc = ProjectDocument.fromJson(json);
+    final db = sqlite3.open('${root.path}/db');
+    db.execute('PRAGMA foreign_keys=OFF');
+    db.execute(
+      'INSERT OR IGNORE INTO snapshots(ns,hash,json) SELECT ns, ?, ? FROM project_heads WHERE project_id=?',
+      [doc.hash, doc.canonicalJson, pid],
+    );
+    db.execute('UPDATE project_heads SET snapshot_hash=? WHERE project_id=?', [doc.hash, pid]);
+    db.dispose();
+    w = open();
+    w.openDemo();
+    final frame = await w.previewTimelineAt(Q.of(0));
+    expect(frame.width, 720);
+    expect(frame.height, 1280);
+    List<int> px(int x, int y) {
+      final o = (y * 720 + x) * 4;
+      return frame.rgba.sublist(o, o + 4);
+    }
+    expect(px(360, 10).sublist(0, 3), [0, 0, 0]);
+    expect(px(360, 10)[3], 255);
+    final centre = px(360, 640);
+    expect(centre[0], greaterThan(centre[1]));
+    expect(centre[0], greaterThan(centre[2]));
+  });
 }

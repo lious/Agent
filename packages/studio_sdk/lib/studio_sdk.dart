@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 export 'resource_preservation.dart';
 import 'resource_preservation.dart';
 
@@ -1397,12 +1398,43 @@ final class StudioWorkspace {
     // Keep the original public async/capability-first contract even before open.
     _requireMedia();
     final sampled = await admitWorkbenchMediaForPictureSampling(current);
-    return _previewTimelineDocument(
+    // Foundation still preview is a user-visible timeline preview. Like the S1
+    // compositor program frame, a video source of a different size is fitted
+    // onto the sequence canvas (proportional fit + opaque-black pad).
+    // adoptPreservedResources keeps its own TimelineVideoGraph refusal.
+    final frame = await _previewTimelineDocument(
       sampled,
       time,
       trackLiveProject: true,
       assetDocument: sampled,
+      allowSourceCanvasMismatch: true,
     );
+    return _fitPreviewFrameToSequenceCanvas(frame, sampled);
+  }
+
+  SourcePreviewFrame _fitPreviewFrameToSequenceCanvas(
+    SourcePreviewFrame frame,
+    ProjectDocument document,
+  ) {
+    final canvas = document.toJson()['sequences'][0]['canvas'] as Map;
+    final canvasW = canvas['width'] as int, canvasH = canvas['height'] as int;
+    if (frame.width == canvasW && frame.height == canvasH) return frame;
+    final fitted = fitProgramRgbaIntoOutput(
+      sourceWidth: frame.width,
+      sourceHeight: frame.height,
+      sourceRgba: Uint8List.fromList(frame.rgba),
+      outputWidth: canvasW,
+      outputHeight: canvasH,
+    );
+    return SourcePreviewFrame({
+      'width': fitted.width,
+      'height': fitted.height,
+      'rgba': fitted.rgba,
+      'pts': frame.pts.toString(),
+      'startPts': frame.startPts.toString(),
+      'timeBase': frame.timeBase.toJson(),
+      'packetsRead': frame.packetsRead,
+    });
   }
 
   /// Sampling-only copy: if a workbench asset is missing its CAS blob and
