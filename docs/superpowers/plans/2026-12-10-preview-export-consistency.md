@@ -231,9 +231,9 @@ Task 7 接口名称（对应设计稿第 4、7 节「合成之后」/ S1；编�
 **Files:**
 - 起点：`packages/studio_document/lib/caption.dart`、`packages/studio_document/lib/time.dart`
 
-- [ ] **Step 1:** 条目边界按精确有理数比较 `caption.start ≤ frameTime(n) < caption.end`。
-- [ ] **Step 2:** `localTimeUs` = 精确有理数 `frameTime(n) − caption.start` 换算微秒后一次 `tiesToEven`；`captionDurationUs` = 精确有理数 `caption.end − caption.start` 换算微秒后一次 `tiesToEven`。
-- [ ] **Step 3:** 按工程画布全尺寸排字，在合成器内绘制字形。
+- [x] **Step 1:** 条目边界按精确有理数比较 `caption.start ≤ frameTime(n) < caption.end`。**已编码：** `captionCoversDeliveryFrame`。
+- [x] **Step 2:** `localTimeUs` / `captionDurationUs` 有理数差一次 `tiesToEven`。**已编码：** `captionLocalTimeUs` / `captionDurationUs`。
+- [ ] **Step 3:** 按工程画布全尺寸排字，在合成器内绘制字形。**未做：** `CaptionMotionSampler` 仍在独立克隆（合入策略另审）；本工作区未接入字形绘制。
 
 ### Task 11: S5 — 变速与多轨叠加
 
@@ -289,3 +289,4 @@ Task 7 接口名称（对应设计稿第 4、7 节「合成之后」/ S1；编�
 | 2026-12-10 | `export_parameter_options.dart`；`studio_editor_ui.dart`；`export_post_compose_io.dart`；`studio_sdk.dart`；测试 | 设计 3.10 界面 + 44.1 kHz | 界面未接；仅 48 kHz 成片 | 导出控件+44.1 转换；音频码率档仍缺口；未推送 | 用户 t556u |
 | 2026-12-10 | `s1_offline_program_frame_export_*.dart`；`professional_workbench_controller.dart`；测试 | 设计 3.10 S1 首次编码前映射 | S1 未接 outputSelection；二次视频编码 | 未压缩帧映射后一次编码；控制器接线；exportVideo 仍 remux；未推送 | 用户 t556u |
 | 2026-12-10 | `audio_io.inc`；`studio_media.cpp`；ceiling 测试；本工作区 .so 重建 | Task 7 S1 native 120s 顶 | sampleCount 120s | 对齐 8h；未推送 | 用户 t556u |
+| 2026-12-10 | `caption_delivery_frame.dart`；S4 测试 | Task 10 S4 Step 1–2 | 无命中/采样微秒共用函数 | 有理数命中 + tiesToEven 微秒；Step 3 挡住；未推送 | 用户 t556u |

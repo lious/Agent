@@ -10,7 +10,8 @@ Skills: using-git-worktrees (linked worktree reused), test-driven-development, e
 - 7.3e e294834a frame-accurate remux + exportVideo fps verify
 - 7.3f 42b0dd6a UI ExportOutputSelection + 44.1 kHz file audio rate
 - 7.3g ea2ae00f S1 encodeS1 maps size/fps on uncompressed ProgramFramePixels before first encode; controller passes outputSelection
-- 7.3h (pending) native audio sampleCount ceiling → 8h; rebuild worktree .so
+- 7.3h 418cfad7 native audio sampleCount ceiling → 8h; rebuild worktree .so
+- 10.1/10.2 (pending commit) S4 caption delivery-frame hit + localTimeUs/durationUs helpers
 
 ## Still open
 - Audio bitrate tiers (design: still unaligned; do not invent Mbps/kbps)
@@ -18,7 +19,7 @@ Skills: using-git-worktrees (linked worktree reused), test-driven-development, e
 - Task 7 S1 Step 1–3 remaining gaps (image clips; S2/S4–S6; some 120s decode caps)
 - Task 8 S2 filters/color/other transitions
 - Task 9 S3 product-shell program audio outlet gaps
-- Task 10 S4 captions in compositor
+- Task 10 S4 Step 3 glyph draw blocked: CaptionMotionSampler still in independent clone (merge policy separate); Steps 1–2 helpers landed
 - Task 11 S5 speed + multi-track
 - Task 12 S6 six-endpoint landing
 - Task 13 same delivery-frame compare
