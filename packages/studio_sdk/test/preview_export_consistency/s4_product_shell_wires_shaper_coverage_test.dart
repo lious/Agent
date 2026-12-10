@@ -98,11 +98,15 @@ void main() {
     'studio_demo main injects coverageForCaptionFromFontBytes / SharedTextShaper',
     () {
       final mainFile = File('apps/studio_demo/lib/main.dart');
+      final helper = File('apps/studio_demo/lib/demo_caption_font.dart');
       if (!mainFile.existsSync()) {
         // Cwd may be package root in some runners.
         final alt = File('lib/main.dart');
+        final altHelper = File('lib/demo_caption_font.dart');
         expect(alt.existsSync(), isTrue);
+        expect(altHelper.existsSync(), isTrue);
         final src = alt.readAsStringSync();
+        expect(src.contains('resolveDemoCaptionFontBytes()'), isTrue);
         expect(
           src.contains('coverageForCaption') ||
               src.contains('coverageForCaptionFromFontBytes'),
@@ -110,7 +114,17 @@ void main() {
         );
         return;
       }
+      expect(
+        helper.existsSync(),
+        isTrue,
+        reason: 'resolveDemoCaptionFontBytes must be defined (not string-only)',
+      );
+      final helperSrc = helper.readAsStringSync();
+      expect(helperSrc.contains('Uint8List? resolveDemoCaptionFontBytes'), isTrue);
+      expect(helperSrc.contains('STUDIO_CAPTION_FONT'), isTrue);
+      expect(helperSrc.contains('latin_primary.ttf'), isTrue);
       final src = mainFile.readAsStringSync();
+      expect(src.contains('resolveDemoCaptionFontBytes()'), isTrue);
       expect(
         src.contains('coverageForCaptionFromFontBytes') ||
             src.contains('coverageForCaptionFromSharedTextShaper'),

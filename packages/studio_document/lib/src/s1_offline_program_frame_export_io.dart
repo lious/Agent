@@ -46,6 +46,7 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
   String? programAudioPcmPath,
   int? programAudioSampleCount,
   ExportOutputSelection outputSelection = const ExportOutputSelection.raw(),
+  bool includeProgramFramesForCompare = false,
 }) async {
   if (compositor.nativeFrameSource == null) {
     throw const StudioException('S1_NATIVE_COMPOSE_UNAVAILABLE');
@@ -278,6 +279,17 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
     'width': encodeWidth,
     'height': encodeHeight,
     'frameCount': encodeFrames.length,
+    'includeProgramFramesForCompare': includeProgramFramesForCompare,
+    if (includeProgramFramesForCompare)
+      'programFrames': [
+        for (final f in frames)
+          {
+            'deliveryFrameIndex': f.frame.deliveryFrameIndex,
+            'width': f.width,
+            'height': f.height,
+            'rgba': f.rgba,
+          },
+      ],
     'fps': {'n': encodeFps.n, 'd': encodeFps.d},
     'encoderNote': mux
         ? (remapped

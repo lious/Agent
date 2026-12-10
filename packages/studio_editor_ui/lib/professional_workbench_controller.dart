@@ -162,7 +162,10 @@ final class ProfessionalWorkbenchController {
     // so the fixed clone content is what export composition reads.
     // Do not keep a parallel copy taken from the workbench after the fix.
     final payload = exportCloneTimelineFromSession();
-    final bench = workbenchProgramDocument?.call();
+    // Prefer explicit workbench getter; if unbound, fall back to stored
+    // nleDocument so captions are not left empty while the project still has
+    // cues (would trip S4_CAPTION_SNAPSHOT_MISMATCH on native sampling).
+    final bench = workbenchProgramDocument?.call() ?? _nleDocumentIfPresent();
     if (bench != null) {
       final project = Map<String, dynamic>.from(
         jsonDecode(jsonEncode(bench.toJson())) as Map,
@@ -195,6 +198,16 @@ final class ProfessionalWorkbenchController {
         ? '导出任务已绑定克隆；将经 OfflineRenderOutlet 编码合成器节目帧序列'
         : '导出任务已绑定克隆；默认导出仍非合成器节目帧序列（缺 native CPU 合成源）';
     status(programCompositorExportNote!);
+  }
+
+
+  /// Stored workbench ProjectDocument when [workbenchProgramDocument] is null.
+  doc.ProjectDocument? _nleDocumentIfPresent() {
+    final stored = data['nleDocument'];
+    if (stored is! Map) return null;
+    return doc.ProjectDocument.fromJson(
+      Map<String, dynamic>.from(jsonDecode(jsonEncode(stored)) as Map),
+    );
   }
 
   /// ProjectDocument JSON stored in the task-fixed export clone, if present.
