@@ -2,8 +2,11 @@ import 'dart:async';
 
 import 'package:studio_contracts/studio_contracts.dart';
 
+import 'caption_program_frame_draw.dart';
+import 'caption_s1_compose.dart';
 import 'program_compositor_contract.dart';
 import 'program_frame_pixels.dart';
+import 'time.dart';
 
 /// Native-CPU program-frame source for S1.
 ///
@@ -16,8 +19,14 @@ typedef S1NativeProgramFrameSource = FutureOr<ProgramFramePixels> Function(
   ProgramCompositorInput input,
 );
 
-/// S1 program compositor: single video track, rate=1, no captions.
+/// S1 program compositor: single video track, rate=1.
 ///
+/// Captions: without [coverageForCaption], caption-bearing snapshots still
+/// refuse with [S1_CAPTIONS_UNSUPPORTED] (honest — not a silent drop). With
+/// [coverageForCaption], native video is composed first, then
+/// [drawCaptionsOntoProgramFrame] draws glyphs at full engineering canvas.
+/// [TimelineVideoGraph] still refuses caption-bearing ProjectDocuments;
+/// video sampling must use [projectDocumentJsonWithoutCaptionsForVideoGraph].
 /// Unsupported combinations refuse with [StudioException]. Program-frame
 /// pixels require [nativeFrameSource] (native CPU compose of real timeline
 /// media). Without it, [composePixels] refuses — it does **not** invent
@@ -27,6 +36,8 @@ final class S1ProgramCompositor implements ProgramCompositor {
     this.canvasWidth = 1920,
     this.canvasHeight = 1080,
     this.nativeFrameSource,
+    this.coverageForCaption,
+    this.sequenceFps,
   });
 
   final int canvasWidth;
@@ -35,11 +46,52 @@ final class S1ProgramCompositor implements ProgramCompositor {
   /// Injected native (or test-double) frame source. Null ⇒ honest refuse.
   final S1NativeProgramFrameSource? nativeFrameSource;
 
+  /// When non-null, caption entries are drawn after native compose via
+  /// [drawCaptionsOntoProgramFrame]. Null + captions ⇒ [S1_CAPTIONS_UNSUPPORTED].
+  final CaptionCoverageForCaption? coverageForCaption;
+
+  /// Sequence fps for caption delivery-frame hit testing. When null, read from
+  /// [NormalizedTimelineSnapshot.fixedProjectJson] or refuse.
+  final FrameRate? sequenceFps;
+
   /// Refuse S1-out-of-scope snapshot shapes before compose.
   void admitS1(NormalizedTimelineSnapshot snapshot) {
-    if (snapshot.captionEntries.isNotEmpty) {
+    if (snapshot.captionEntries.isNotEmpty && coverageForCaption == null) {
       throw const StudioException('S1_CAPTIONS_UNSUPPORTED');
     }
+  }
+
+  FrameRate _fpsFor(NormalizedTimelineSnapshot snapshot) {
+    final explicit = sequenceFps;
+    if (explicit != null) return explicit;
+    final fromSnap = sequenceFpsFromSnapshot(snapshot);
+    if (fromSnap != null) return fromSnap;
+    throw const StudioException('S4_CAPTION_SEQUENCE_FPS_REQUIRED');
+  }
+
+  Future<ProgramFramePixels> _drawCaptionsIfAny(
+    ProgramFramePixels pixels,
+    ProgramCompositorInput input,
+  ) async {
+    if (input.snapshot.captionEntries.isEmpty) return pixels;
+    final coverage = coverageForCaption;
+    if (coverage == null) {
+      throw const StudioException('S1_CAPTIONS_UNSUPPORTED');
+    }
+    if (pixels.width != canvasWidth || pixels.height != canvasHeight) {
+      // Captions layout at engineering canvas; refuse monitor-sized frames.
+      throw const StudioException('S4_CAPTION_LAYOUT_NOT_FULL_CANVAS');
+    }
+    final entries = captionProgramDrawEntriesFromSnapshot(input.snapshot);
+    return drawCaptionsOntoProgramFrame(
+      base: pixels,
+      sequenceFps: _fpsFor(input.snapshot),
+      deliveryFrameIndex: input.deliveryFrameIndex,
+      engineeringCanvasWidth: canvasWidth,
+      engineeringCanvasHeight: canvasHeight,
+      captions: entries,
+      coverageForCaption: coverage,
+    );
   }
 
   Future<ProgramFramePixels> composePixels(ProgramCompositorInput input) async {
@@ -52,7 +104,7 @@ final class S1ProgramCompositor implements ProgramCompositor {
     if (pixels.frame.deliveryFrameIndex != input.deliveryFrameIndex) {
       throw const StudioException('S1_NATIVE_FRAME_INDEX_MISMATCH');
     }
-    return pixels;
+    return _drawCaptionsIfAny(pixels, input);
   }
 
   /// Async compose for real native sources (sm_preview / TimelineVideoGraph).
@@ -82,9 +134,28 @@ final class S1ProgramCompositor implements ProgramCompositor {
     if (result is Future<ProgramFramePixels>) {
       throw const StudioException('S1_USE_COMPOSE_ASYNC');
     }
-    final pixels = result;
+    var pixels = result;
     if (pixels.frame.deliveryFrameIndex != input.deliveryFrameIndex) {
       throw const StudioException('S1_NATIVE_FRAME_INDEX_MISMATCH');
+    }
+    if (input.snapshot.captionEntries.isNotEmpty) {
+      // Sync compose cannot await; caption draw is sync once coverage is sync.
+      final coverage = coverageForCaption;
+      if (coverage == null) {
+        throw const StudioException('S1_CAPTIONS_UNSUPPORTED');
+      }
+      if (pixels.width != canvasWidth || pixels.height != canvasHeight) {
+        throw const StudioException('S4_CAPTION_LAYOUT_NOT_FULL_CANVAS');
+      }
+      pixels = drawCaptionsOntoProgramFrame(
+        base: pixels,
+        sequenceFps: _fpsFor(input.snapshot),
+        deliveryFrameIndex: input.deliveryFrameIndex,
+        engineeringCanvasWidth: canvasWidth,
+        engineeringCanvasHeight: canvasHeight,
+        captions: captionProgramDrawEntriesFromSnapshot(input.snapshot),
+        coverageForCaption: coverage,
+      );
     }
     return ProgramCompositorOutput(
       frame: pixels.frame,

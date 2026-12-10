@@ -29,6 +29,9 @@
     "crypto": "^3.0.8",
     "studio_interchange": {
       "path": "../studio_interchange"
+    },
+    "studio_text_shaper": {
+      "path": "../studio_text_shaper"
     }
   },
   "dev_dependencies": {

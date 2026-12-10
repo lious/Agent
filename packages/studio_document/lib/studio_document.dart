@@ -22,6 +22,7 @@ export 'caption.dart';
 export 'caption_delivery_frame.dart';
 export 'caption_motion.dart';
 export 'caption_program_frame_draw.dart';
+export 'caption_s1_compose.dart';
 export 'dynamic_captions.dart';
 export 'bilingual_subtitles.dart';
 export 'dynamic_caption_formats.dart';

@@ -19,7 +19,9 @@ import 'preview_cache.dart';
 ///   frame size (source limited by FRAME_SIZE_LIMIT 8192 after t552u). Monitor
 ///   display may still proportionally downscale after compose.
 /// - Requires a [ProjectDocument] admitted by [TimelineVideoGraph] (single
-///   video track, rate=1, no captions, black background, etc.).
+///   video track, rate=1, black background, etc.). Caption-bearing projects
+///   are sampled via a caption-stripped copy; captions must be redrawn by
+///   [S1ProgramCompositor.coverageForCaption].
 ///
 /// Bind with workbench timeline (not StudioWorkspace.current):
 /// `S1NativeCpuFrameSource(liveDocument: () => session.nleDocument,
@@ -42,11 +44,27 @@ final class S1NativeCpuFrameSource {
   /// Callable as [S1NativeProgramFrameSource].
   Future<ProgramFramePixels> call(ProgramCompositorInput input) async {
     final fixed = input.snapshot.fixedProjectJson;
-    final ProjectDocument doc;
+    final ProjectDocument liveOrFixed;
     if (fixed != null) {
-      doc = ProjectDocument.fromJson(Map<String, dynamic>.from(fixed));
+      liveOrFixed = ProjectDocument.fromJson(Map<String, dynamic>.from(fixed));
     } else {
-      doc = liveDocument();
+      liveOrFixed = liveDocument();
+    }
+    // TimelineVideoGraph still refuses caption-bearing docs
+    // (CAPTION_RENDER_POLICY_NOT_IMPLEMENTED). Strip captions for video
+    // sampling only; S1ProgramCompositor draws them after via
+    // coverageForCaption — not a silent product drop.
+    final raw = Map<String, dynamic>.from(liveOrFixed.toJson());
+    final hadCaptions = (raw['captions'] as List?)?.isNotEmpty ?? false;
+    final doc = hadCaptions
+        ? ProjectDocument.fromJson(
+            projectDocumentJsonWithoutCaptionsForVideoGraph(raw),
+          )
+        : liveOrFixed;
+    if (hadCaptions && input.snapshot.captionEntries.isEmpty) {
+      // Snapshot omitted captions while the project still has them — would
+      // silently lose cues. Refuse rather than drop.
+      throw const StudioException('S4_CAPTION_SNAPSHOT_MISMATCH');
     }
     // Admit the same S1 graph constraints the encoder uses.
     final graph = TimelineVideoGraph(doc);
