@@ -1185,7 +1185,7 @@ J render(Engine &engine, const J &recipe) {
     int64_t expected = num / den, rem = num % den;
     if (rem * 2 > den || (rem * 2 == den && expected % 2))
       ++expected;
-    if (integer(recipe["audio"], "sampleCount", 1, 48000 * 120) != expected)
+    if (integer(recipe["audio"], "sampleCount", 1, 8LL * 3600 * 48000) != expected)
       throw Error("AUDIO_LENGTH_MISMATCH");
   }
   std::set<int64_t> capture_frames;

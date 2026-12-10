@@ -34,7 +34,7 @@ J decode_audio(Engine &engine, const J &r) {
   keys(r, {"path", "outputPath", "streamIndex", "startSample", "sampleCount"});
   if (!r["path"].is_string() || !r["outputPath"].is_string())
     throw Error("RECIPE_TYPE");
-  const auto count = integer(r, "sampleCount", 1, 48000 * 120);
+  const auto count = integer(r, "sampleCount", 1, 8LL * 3600 * 48000);
   const auto requested =
       integer(r, "startSample", -48000LL * 86400, 48000LL * 86400);
   const auto epoch = engine.epoch.load();
@@ -269,7 +269,7 @@ struct AudioEncoder {
     keys(r, {"path", "sampleCount"});
     if (!r["path"].is_string())
       throw Error("RECIPE_TYPE");
-    samples = integer(r, "sampleCount", 1, 48000 * 120);
+    samples = integer(r, "sampleCount", 1, 8LL * 3600 * 48000);
     format = f;
     const auto path = r["path"].get<std::string>();
     local_file(path);

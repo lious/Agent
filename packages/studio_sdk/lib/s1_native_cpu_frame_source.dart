@@ -15,7 +15,7 @@ import 'preview_cache.dart';
 ///
 /// Honest limits (do not read a green test as product consistency):
 /// - After design v6 §6.4 S1, native `preview_pixels` returns the composed
-///   frame size (source still limited by FRAME_SIZE_LIMIT 2048). Monitor
+///   frame size (source limited by FRAME_SIZE_LIMIT 8192 after t552u). Monitor
 ///   display may still proportionally downscale after compose.
 /// - Requires a [ProjectDocument] admitted by [TimelineVideoGraph] (single
 ///   video track, rate=1, no captions, black background, etc.).

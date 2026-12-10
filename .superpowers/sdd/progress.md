@@ -9,7 +9,8 @@ Skills: using-git-worktrees (linked worktree reused), test-driven-development, e
 - 7.3d post-compose export size/fps into encode + H.264 level
 - 7.3e e294834a frame-accurate remux + exportVideo fps verify
 - 7.3f 42b0dd6a UI ExportOutputSelection + 44.1 kHz file audio rate
-- 7.3g (pending commit) S1 encodeS1 maps size/fps on uncompressed ProgramFramePixels before first encode; controller passes outputSelection
+- 7.3g ea2ae00f S1 encodeS1 maps size/fps on uncompressed ProgramFramePixels before first encode; controller passes outputSelection
+- 7.3h (pending) native audio sampleCount ceiling → 8h; rebuild worktree .so
 
 ## Still open
 - Audio bitrate tiers (design: still unaligned; do not invent Mbps/kbps)
