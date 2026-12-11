@@ -131,7 +131,74 @@ void main() {
   );
 
   test(
-    'encodeS1 size remap from YUV420 refuses when unavailable (revised Q2)',
+    'encodeS1 same-aspect YUV420 shrink via existing swscale/ffmpeg succeeds '
+    '(compare at output size 32x18)',
+    () async {
+      // 64x36 and 32x18 are both even and share 16:9 — true same-aspect shrink.
+      final compositor = S1ProgramCompositor(
+        canvasWidth: 64,
+        canvasHeight: 36,
+        nativeFrameSource: (input) => _solid(
+          index: input.deliveryFrameIndex,
+          width: 64,
+          height: 36,
+          r: 255,
+          g: 255,
+          b: 255,
+        ),
+        rgbaToYuv420: _fakeConvert,
+      );
+      final root = Directory.systemTemp.createTempSync('s1-yuv420-shrink-');
+      addTearDown(() {
+        try {
+          root.deleteSync(recursive: true);
+        } catch (_) {}
+      });
+      final out = '${root.path}/shrink.mp4';
+      final result = await encodeS1ProgramFrameSequence(
+        compositor: compositor,
+        snapshot: NormalizedTimelineSnapshot(
+          mediaVersionsByClipId: const {'c1': 'v1'},
+          captionEntries: const [],
+          captionFonts: const [],
+          clipGainsByClipId: const {},
+          includeEmbeddedAudioInProgramAudio: false,
+        ),
+        frameCount: 1,
+        outputPath: out,
+        fpsNum: 30,
+        fpsDen: 1,
+        outputSelection: ExportOutputSelection(
+          resolution: ExportResolutionOption.custom,
+          customWidth: 32,
+          customHeight: 18,
+        ),
+      );
+      // Comparison size is the remapped output 32x18, not canvas 64x36.
+      expect(result['width'], 32);
+      expect(result['height'], 18);
+      expect(result['postComposeRemap'], isTrue);
+      expect(result['videoReencodedAfterCompose'], isNot(isTrue));
+      expect(result['yuv420SizeRemap'], 'same-aspect-proportional-shrink');
+      final probe = await Process.run('ffprobe', [
+        '-v',
+        'error',
+        '-select_streams',
+        'v:0',
+        '-show_entries',
+        'stream=width,height',
+        '-of',
+        'default=nw=1',
+        out,
+      ]);
+      expect(probe.exitCode, 0, reason: '${probe.stderr}');
+      expect(probe.stdout as String, contains('width=32'));
+      expect(probe.stdout as String, contains('height=18'));
+    },
+  );
+
+  test(
+    'encodeS1 different-aspect YUV420 size remap refuses (letterbox separately booked)',
     () async {
       final compositor = S1ProgramCompositor(
         canvasWidth: 32,
@@ -157,13 +224,60 @@ void main() {
             includeEmbeddedAudioInProgramAudio: false,
           ),
           frameCount: 1,
-          outputPath: '/tmp/unused-yuv420-remap.mp4',
+          outputPath: '/tmp/unused-yuv420-letterbox.mp4',
           fpsNum: 30,
           fpsDen: 1,
           outputSelection: ExportOutputSelection(
             resolution: ExportResolutionOption.custom,
-            customWidth: 16,
-            customHeight: 8,
+            customWidth: 10,
+            customHeight: 18,
+          ),
+        ),
+        throwsA(
+          isA<StudioException>().having(
+            (e) => e.code,
+            'code',
+            'S1_YUV420_SIZE_REMAP_UNAVAILABLE',
+          ),
+        ),
+      );
+    },
+  );
+
+  test(
+    'encodeS1 same-aspect enlarge refuses (等比放大 separately booked)',
+    () async {
+      final compositor = S1ProgramCompositor(
+        canvasWidth: 32,
+        canvasHeight: 18,
+        nativeFrameSource: (input) => _solid(
+          index: input.deliveryFrameIndex,
+          width: 32,
+          height: 18,
+          r: 200,
+          g: 40,
+          b: 40,
+        ),
+        rgbaToYuv420: _fakeConvert,
+      );
+      await expectLater(
+        encodeS1ProgramFrameSequence(
+          compositor: compositor,
+          snapshot: NormalizedTimelineSnapshot(
+            mediaVersionsByClipId: const {'c1': 'v1'},
+            captionEntries: const [],
+            captionFonts: const [],
+            clipGainsByClipId: const {},
+            includeEmbeddedAudioInProgramAudio: false,
+          ),
+          frameCount: 1,
+          outputPath: '/tmp/unused-yuv420-enlarge.mp4',
+          fpsNum: 30,
+          fpsDen: 1,
+          outputSelection: ExportOutputSelection(
+            resolution: ExportResolutionOption.custom,
+            customWidth: 64,
+            customHeight: 36,
           ),
         ),
         throwsA(

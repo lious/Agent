@@ -6,7 +6,11 @@ import 'package:test/test.dart';
 /// used for program frames / encodeS1. Web wasm path is out of scope (low priority).
 void main() {
   test('studio_sdk exportVideo compositor injects rgbaToYuv420 from NativeMedia', () {
-    final src = File('lib/studio_sdk.dart').readAsStringSync();
+    final sdkLib = [
+      File('lib/studio_sdk.dart'),
+      File('packages/studio_sdk/lib/studio_sdk.dart'),
+    ].firstWhere((f) => f.existsSync());
+    final src = sdkLib.readAsStringSync();
     // Both construction sites (~1012 preview sample and ~2843 encodeS1).
     final matches = RegExp(r'S1ProgramCompositor\s*\(').allMatches(src).length;
     expect(matches, greaterThanOrEqualTo(2),
@@ -35,6 +39,7 @@ void main() {
 
   test('wasm_program_compositor does not invent YUV420 convert (Web low priority)', () {
     final candidates = [
+      File('apps/studio_web/lib/wasm_program_compositor.dart'),
       File('../../apps/studio_web/lib/wasm_program_compositor.dart'),
       File('../../../apps/studio_web/lib/wasm_program_compositor.dart'),
     ];

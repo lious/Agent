@@ -72,7 +72,9 @@ final class _S1WebmEncoderChoice {
 /// When [outputSelection] asks for a different frame rate than the sequence
 /// rate, mapping selects delivery frames **before** the first encode.
 /// Size remap must start from the final YUV420 program frame (revised plan
-/// Q2). Until YUV420 size remap exists, [needsSizeRemap] refuses with
+/// Q2). Same-aspect proportional shrink reuses ffmpeg/libswscale bilinear
+/// (same family as native [fit_yuv420p_into_canvas]); output sizes must be
+/// even. 等比放大 and different-aspect letterbox stay
 /// [S1_YUV420_SIZE_REMAP_UNAVAILABLE]. This path does not remux an
 /// already-encoded MP4 for size/fps.
 ///
@@ -185,12 +187,21 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
   final encodeWidth = postCompose.outputWidth;
   final encodeHeight = postCompose.outputHeight;
   final encodeFps = postCompose.outputFps;
+  var yuv420SizeRemapKind = 'none';
   if (postCompose.needsSizeRemap) {
-    // Revised Q2: size change must start from final YUV420. Not implemented yet.
-    throw const StudioException('S1_YUV420_SIZE_REMAP_UNAVAILABLE');
+    final sameAspect = width * encodeHeight == height * encodeWidth;
+    final shrink = encodeWidth <= width &&
+        encodeHeight <= height &&
+        (encodeWidth < width || encodeHeight < height);
+    final even = (encodeWidth & 1) == 0 && (encodeHeight & 1) == 0;
+    // Same-aspect proportional shrink only; enlarge / letterbox separately booked.
+    if (!(sameAspect && shrink && even)) {
+      throw const StudioException('S1_YUV420_SIZE_REMAP_UNAVAILABLE');
+    }
+    yuv420SizeRemapKind = 'same-aspect-proportional-shrink';
   }
   final encodeFrames = <ProgramYuv420Pixels>[];
-  if (!postCompose.needsRemap) {
+  if (!postCompose.needsFrameRateRemap) {
     encodeFrames.addAll(frames);
   } else {
     for (var k = 0; k < postCompose.outputFrameCount; k++) {
@@ -214,6 +225,58 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
     }
   } finally {
     await sink.close();
+  }
+
+  if (postCompose.needsSizeRemap) {
+    // Reuse ffmpeg scale → libswscale bilinear (same family as native
+    // fit_yuv420p_into_canvas YUV420→YUV420). Compare at encodeWidth×encodeHeight.
+    final scaled = File('$outputPath.s1yuv420.scaled');
+    final scale = await Process.run('ffmpeg', [
+      '-v',
+      'error',
+      '-f',
+      'rawvideo',
+      '-pix_fmt',
+      'yuv420p',
+      '-s',
+      '${width}x$height',
+      '-framerate',
+      '${encodeFps.n}/${encodeFps.d}',
+      '-i',
+      raw.path,
+      '-frames:v',
+      '${encodeFrames.length}',
+      '-vf',
+      'scale=$encodeWidth:$encodeHeight:flags=bilinear:'
+          'in_color_matrix=bt709:out_color_matrix=bt709',
+      '-f',
+      'rawvideo',
+      '-pix_fmt',
+      'yuv420p',
+      '-y',
+      scaled.path,
+    ]);
+    try {
+      raw.deleteSync();
+    } catch (_) {}
+    if (scale.exitCode != 0) {
+      try {
+        scaled.deleteSync();
+      } catch (_) {}
+      final err = (scale.stderr ?? '').toString();
+      throw StudioException(
+        'S1_YUV420_SIZE_REMAP_FAILED',
+        err.length > 400 ? err.substring(0, 400) : err,
+      );
+    }
+    try {
+      scaled.renameSync(raw.path);
+    } catch (_) {
+      raw.writeAsBytesSync(scaled.readAsBytesSync());
+      try {
+        scaled.deleteSync();
+      } catch (_) {}
+    }
   }
 
   final out = File(outputPath);
@@ -512,6 +575,7 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
     'limiterChoice': productShellPrepareAudioLimiterChoice(plan.limiterChoice),
     'previewCanPlayProgramAudio': plan.previewCanPlayProgramAudio,
     'postComposeRemap': remapped,
+    'yuv420SizeRemap': yuv420SizeRemapKind,
     'videoReencodedAfterCompose': false,
     if (mux) 'exportAudioSampleRateHz': outAr,
     if (!mux)

@@ -2,8 +2,9 @@
 
 Revised plan Q2: export size change must start from the final YUV420 program frame.
 
-**Current behavior:** `encodeS1ProgramFrameSequence` refuses with `S1_YUV420_SIZE_REMAP_UNAVAILABLE` when `postCompose.needsSizeRemap` is true.
+**Current behavior:**
+- **Same-aspect proportional shrink** (even output width/height): implemented. Scales the final YUV420 program frame with ffmpeg `scale=W:H:flags=bilinear:in_color_matrix=bt709:out_color_matrix=bt709` (libswscale bilinear — same family as native `fit_yuv420p_into_canvas`). Result marker `yuv420SizeRemap=same-aspect-proportional-shrink`. Comparisons against a remapped export must state the **output** size, not the canvas size.
+- **等比放大** (same aspect, larger output): still `S1_YUV420_SIZE_REMAP_UNAVAILABLE` (separately booked).
+- **Different aspect / letterbox**: still `S1_YUV420_SIZE_REMAP_UNAVAILABLE` (separately booked).
 
-**Why not implemented this round:** A correct YUV420 proportional shrink needs a defined scaler (same family as existing libswscale / ffmpeg paths) with even output sizes, documented comparison size, and TDD. No algorithm was invented here. Keep honest failure until that lands and is reviewed.
-
-等比放大 and letterbox for different aspect ratios remain separately booked. Not a consistency claim. Not pushed.
+Not a consistency claim. Not pushed.

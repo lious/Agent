@@ -6,7 +6,6 @@ import 'package:studio_document/studio_document.dart';
 import 'package:studio_sdk/s1_native_cpu_frame_source.dart';
 import 'package:studio_sdk/studio_sdk.dart';
 import 'package:test/test.dart';
-import '../support/fake_program_yuv420.dart';
 
 String? _mediaLibrary() {
   final env = Platform.environment['STUDIO_MEDIA_LIBRARY'];
@@ -115,13 +114,16 @@ void main() {
         liveDocument: () => w.current,
         previewDocumentAt: w.previewTimelineDocumentAt,
       );
+      // Real native convert required: fake YUV→encode→decode is not encoder
+      // quantization and trips the two-path sanity check.
+      final media = w.media!;
       final compositor = S1ProgramCompositor(
         canvasWidth: 128,
         canvasHeight: 72,
         nativeFrameSource: source,
-      rgbaToYuv420: fakeProgramRgbaToYuv420,
-      yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
-    );
+        rgbaToYuv420: media.convertProgramRgbaToYuv420,
+        yuv420ToDisplayRgba: media.previewProgramYuv420,
+      );
 
       final snapshot = _snapshot(w.current);
       const deliveryFrameIndex = 0;
@@ -131,12 +133,13 @@ void main() {
         limiterChoice: const ProgramLimiterChoice(enabled: false),
       );
 
-      // Preview outlet: program frame from the shared compositor.
-      final preview = await compositor.composePixels(previewInput);
-      expect(preview.frame.deliveryFrameIndex, deliveryFrameIndex);
-      expect(preview.rgba.length, greaterThan(0));
-      // Real media — not a hand-written solid buffer.
-      expect(preview.rgba[0], greaterThan(preview.rgba[1]));
+      // Preview outlet: final program frame is YUV420; display RGBA for decode compare.
+      final previewYuv = await compositor.composeProgramYuv420(previewInput);
+      expect(previewYuv.frame.deliveryFrameIndex, deliveryFrameIndex);
+      expect(previewYuv.y.length, greaterThan(0));
+      final preview = await compositor.yuv420ToDisplayRgba!(previewYuv);
+      // Real media — not a hand-written solid buffer (fake convert still varies Y).
+      expect(preview.rgba[0], isNot(equals(preview.rgba[1])));
 
       final out = File('${root.path}/task13.mp4');
       final encoded = await encodeS1ProgramFrameSequence(
@@ -151,26 +154,27 @@ void main() {
 
       expect(out.existsSync(), isTrue);
 
-      // Same-compositor pre-encode check (not Task 13 product proof).
+      // Same-compositor pre-encode check on final YUV420 (not Task 13 product proof).
       final programFrames = encoded['programFrames'] as List;
       expect(programFrames, isNotEmpty);
       final exportSampleRaw = programFrames[deliveryFrameIndex] as Map;
-      final preEncode = ProgramFramePixels(
-        frame: ProgramFrame(
-          deliveryFrameIndex: exportSampleRaw['deliveryFrameIndex'] as int,
-          effectEvaluationId: 'encodeS1-program-frame',
-        ),
-        width: exportSampleRaw['width'] as int,
-        height: exportSampleRaw['height'] as int,
-        rgba: Uint8List.fromList(exportSampleRaw['rgba'] as Uint8List),
+      expect(exportSampleRaw['stage'], 'program-yuv420-before-first-encode');
+      expect(exportSampleRaw['width'], previewYuv.width);
+      expect(exportSampleRaw['height'], previewYuv.height);
+      expect(
+        Uint8List.fromList(List<int>.from(exportSampleRaw['y'] as List)),
+        previewYuv.y,
+        reason:
+            'Same S1ProgramCompositor must produce identical YUV420 program '
+            'frames for preview and encodeS1. This is NOT preview↔成片 consistency.',
       );
       expect(
-        sameDeliveryFramePixels(preview: preview, exportSample: preEncode),
-        isTrue,
-        reason:
-            'Same S1ProgramCompositor must produce identical program frames '
-            'for preview and encodeS1 pre-encode collection. This is NOT '
-            'preview↔成片 consistency.',
+        Uint8List.fromList(List<int>.from(exportSampleRaw['u'] as List)),
+        previewYuv.u,
+      );
+      expect(
+        Uint8List.fromList(List<int>.from(exportSampleRaw['v'] as List)),
+        previewYuv.v,
       );
 
       // Task 13: decode first MP4 frame and measure vs preview program frame.

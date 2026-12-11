@@ -149,57 +149,30 @@ void main() {
   }, skip: skip ? 'STUDIO_MEDIA_LIBRARY missing' : false);
 
   test(
-    'exportVideo different aspect 90x160 centers; fps24 remaps rate',
+    'exportVideo different aspect 90x160 refuses YUV420 letterbox (separately booked)',
     () async {
       final root = Directory.systemTemp.createTempSync('export-sel-24-');
       final w = await openWorkspace(root);
       try {
         final out = File('${root.path}/out24.mp4');
-        await w.exportVideo(
-          out,
-          outputSelection: ExportOutputSelection(
-            resolution: ExportResolutionOption.custom,
-            customWidth: 90,
-            customHeight: 160,
-            frameRate: ExportFrameRateOption.fps24,
+        await expectLater(
+          w.exportVideo(
+            out,
+            outputSelection: ExportOutputSelection(
+              resolution: ExportResolutionOption.custom,
+              customWidth: 90,
+              customHeight: 160,
+              frameRate: ExportFrameRateOption.fps24,
+            ),
+          ),
+          throwsA(
+            predicate(
+              (e) =>
+                  e.toString().contains('S1_YUV420_SIZE_REMAP_UNAVAILABLE'),
+              'S1_YUV420_SIZE_REMAP_UNAVAILABLE',
+            ),
           ),
         );
-        final info = await ffprobeVideo(out.path);
-        final stream = (info['streams'] as List).first as Map<String, dynamic>;
-        expect(stream['width'], 90);
-        expect(stream['height'], 160);
-        final (rn, rd) = parseRate(stream['r_frame_rate'] as String);
-        expect(
-          rn * 1,
-          24 * rd,
-          reason: 'r_frame_rate=${stream['r_frame_rate']}',
-        );
-        final dur = double.parse(info['format']['duration'] as String);
-        expect(dur, closeTo(1.0, 0.25));
-        // Corners black, center bright.
-        final rgb = '${root.path}/f.rgb';
-        final fr = await Process.run('ffmpeg', [
-          '-v',
-          'error',
-          '-y',
-          '-i',
-          out.path,
-          '-vf',
-          r'select=eq(n\,0)',
-          '-frames:v',
-          '1',
-          '-pix_fmt',
-          'rgb24',
-          '-f',
-          'rawvideo',
-          rgb,
-        ]);
-        expect(fr.exitCode, 0, reason: fr.stderr.toString());
-        final bytes = await File(rgb).readAsBytes();
-        expect(bytes.length, 90 * 160 * 3);
-        expect(bytes[0], lessThan(20));
-        final i = (80 * 90 + 45) * 3;
-        expect(bytes[i], greaterThan(200));
       } finally {
         await w.closeAsync();
         root.deleteSync(recursive: true);

@@ -7,7 +7,10 @@ import 'package:flutter_test/flutter_test.dart';
 /// S4_CAPTION_SNAPSHOT_MISMATCH when nleDocument has captions.
 void main() {
   test('program_compositor_monitor uses captionEntriesFromProjectJson', () {
-    final f = File('lib/program_compositor_monitor.dart');
+    final f = [
+      File('lib/program_compositor_monitor.dart'),
+      File('packages/studio_editor_ui/lib/program_compositor_monitor.dart'),
+    ].firstWhere((f) => f.existsSync());
     expect(f.existsSync(), isTrue);
     final src = f.readAsStringSync();
     expect(
@@ -21,7 +24,10 @@ void main() {
   test(
     'exportCloneTimelineFromSession copies captions from projectDocument',
     () {
-      final f = File('lib/professional_workbench_controller.dart');
+      final f = [
+      File('lib/professional_workbench_controller.dart'),
+      File('packages/studio_editor_ui/lib/professional_workbench_controller.dart'),
+    ].firstWhere((f) => f.existsSync());
       expect(f.existsSync(), isTrue);
       final src = f.readAsStringSync();
       // Must not leave export-clone captions permanently empty when the

@@ -129,10 +129,13 @@ void main() {
       expect(cap0['stage'], 'program-yuv420-before-first-encode');
       expect(cap0['width'], 720);
       expect(cap0['height'], 1280);
-      final rgba = cap0['rgba'] as List;
-      final cx = 360 * 4 + 640 * 720 * 4;
-      expect(rgba[cx], greaterThan(200), reason: 'center should be red R');
-      expect(rgba[cx + 2], lessThan(80), reason: 'center should be red not blue');
+      // Final program frame is YUV420; red center → elevated V, moderate Y.
+      final y = List<int>.from(cap0['y'] as List);
+      final v = List<int>.from(cap0['v'] as List);
+      final cxY = 360 + 640 * 720;
+      final cxV = 180 + 320 * 360;
+      expect(y[cxY], greaterThan(40), reason: 'center Y for red should not be black');
+      expect(v[cxV], greaterThan(140), reason: 'center V for red should be high');
     },
   );
 }
