@@ -345,3 +345,61 @@ Set<String> mutedClipIdsFromExportCloneTimeline(
   }
   return out;
 }
+
+
+/// Design 3.11 item 8: read pinned/export-clone `trackGainsByTrackId` staticDb.
+Map<String, double> gainDbByTrackIdFromExportCloneTimeline(
+  Map<String, dynamic>? timeline,
+) {
+  if (timeline == null) return const {};
+  final raw = timeline['trackGainsByTrackId'];
+  if (raw is! Map) return const {};
+  final out = <String, double>{};
+  for (final entry in raw.entries) {
+    final key = entry.key;
+    if (key is! String) continue;
+    final value = entry.value;
+    if (value is! Map) continue;
+    final db = value['staticDb'];
+    if (db is! num || !db.isFinite) continue;
+    out[key] = db.toDouble();
+  }
+  return out;
+}
+
+/// Combine clip staticDb with session/pinned track gainDb (design 3.11 item 8).
+///
+/// Walks [projectDocument] tracks so each clip picks up its track's gainDb.
+/// Mixer / ducking audition values are not inputs here.
+Map<String, double> combinedClipAndTrackStaticDbByClipId({
+  required Map<String, dynamic> projectDocument,
+  required Map<String, double> staticDbByClipId,
+  required Map<String, double> gainDbByTrackId,
+}) {
+  final out = Map<String, double>.from(staticDbByClipId);
+  if (gainDbByTrackId.isEmpty) return out;
+  final sequences = projectDocument['sequences'];
+  if (sequences is! List) return out;
+  for (final seq in sequences) {
+    if (seq is! Map) continue;
+    final tracks = seq['tracks'];
+    if (tracks is! List) continue;
+    for (final track in tracks) {
+      if (track is! Map) continue;
+      final trackId = track['id'];
+      if (trackId is! String) continue;
+      final trackGain = gainDbByTrackId[trackId];
+      if (trackGain == null || !trackGain.isFinite || trackGain == 0) continue;
+      final items = track['items'];
+      if (items is! List) continue;
+      for (final item in items) {
+        if (item is! Map) continue;
+        if (item['source'] == null) continue;
+        final clipId = item['id'];
+        if (clipId is! String) continue;
+        out[clipId] = (out[clipId] ?? 0) + trackGain;
+      }
+    }
+  }
+  return out;
+}

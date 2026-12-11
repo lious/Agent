@@ -246,6 +246,10 @@ class ProfessionalWorkbenchController {
       'clipGainsByClipId': {
         for (final c in clips) c.id: {'staticDb': c.gainDb},
       },
+      // Design 3.11 item 8: session track gainDb pinned with the export clone.
+      'trackGainsByTrackId': {
+        for (final t in session.tracks) t.id: {'staticDb': t.gainDb},
+      },
       'includeEmbeddedAudioInProgramAudio': includeEmbeddedAudioInProgramAudio,
       'limiterChoice': {'enabled': limiterChoice.enabled},
       // Sequence delivery grid at export start. Execution must not read a
@@ -372,6 +376,28 @@ class ProfessionalWorkbenchController {
       return doc.staticDbByClipIdFromExportCloneTimeline(pinned);
     }
     return {for (final c in session.clips) c.id: c.gainDb};
+  }
+
+  /// Track gainDb for this job's program-audio prepare copy (design 3.11 item 8).
+  /// Prefer the export-clone pin; else live session track gains.
+  Map<String, double> _trackGainsForExportJob(exchange.RenderJob job) {
+    final pinned = _taskFixedTimelinePinnedOnJob(job);
+    if (pinned != null) {
+      return doc.gainDbByTrackIdFromExportCloneTimeline(pinned);
+    }
+    return {for (final t in session.tracks) t.id: t.gainDb};
+  }
+
+  /// Clip+track staticDb map for program-audio prepare on [project].
+  Map<String, double> _combinedGainsForExportJob(
+    exchange.RenderJob job,
+    Map<String, dynamic> project,
+  ) {
+    return doc.combinedClipAndTrackStaticDbByClipId(
+      projectDocument: project,
+      staticDbByClipId: _clipStaticGainsForExportJob(job),
+      gainDbByTrackId: _trackGainsForExportJob(job),
+    );
   }
 
   Map<String, dynamic>? _projectDocumentFromTimeline(
@@ -1879,7 +1905,7 @@ class ProfessionalWorkbenchController {
           );
           doc.patchProductShellClipStaticGains(
             project,
-            staticDbByClipId: _clipStaticGainsForExportJob(started),
+            staticDbByClipId: _combinedGainsForExportJob(started, project),
           );
           doc.patchProductShellClipProgramAudioMutes(
             project,
@@ -2002,7 +2028,7 @@ class ProfessionalWorkbenchController {
         );
         doc.patchProductShellClipStaticGains(
           project,
-          staticDbByClipId: _clipStaticGainsForExportJob(started),
+          staticDbByClipId: _combinedGainsForExportJob(started, project),
         );
         doc.patchProductShellClipProgramAudioMutes(
           project,

@@ -145,6 +145,30 @@ Q captionSampleTimeForMonitorDelivery({
 
 
 
+
+/// Design 3.11 item 7: fingerprint of program-audio inputs that require
+/// re-prepare while transport is open. [track.visible] is excluded.
+String programAudioPrepareFingerprint({
+  required Map<String, double> clipGainsByClipId,
+  required Set<String> mutedClipIds,
+  required Map<String, bool> trackMutedById,
+  required Map<String, bool> trackSoloById,
+  required Map<String, double> trackGainsById,
+}) {
+  final clipGainKeys = clipGainsByClipId.keys.toList()..sort();
+  final muted = mutedClipIds.toList()..sort();
+  final trackMuteKeys = trackMutedById.keys.toList()..sort();
+  final trackSoloKeys = trackSoloById.keys.toList()..sort();
+  final trackGainKeys = trackGainsById.keys.toList()..sort();
+  return [
+    for (final k in clipGainKeys) 'cg:$k=${clipGainsByClipId[k]}',
+    for (final k in muted) 'cm:$k',
+    for (final k in trackMuteKeys) 'tm:$k=${trackMutedById[k]}',
+    for (final k in trackSoloKeys) 'ts:$k=${trackSoloById[k]}',
+    for (final k in trackGainKeys) 'tg:$k=${trackGainsById[k]}',
+  ].join('|');
+}
+
 FrameRate? _sequenceFrameRateFromProjectJson(Map<String, dynamic> projectJson) {
   final sequences = projectJson['sequences'];
   if (sequences is! List || sequences.isEmpty) return null;
@@ -200,6 +224,7 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
   bool _playedProgramAudio = false;
   /// True after a successful play open for the current isPlaying session.
   bool _programAudioTransportActive = false;
+  String? _lastProgramAudioPrepareFingerprint;
   int? _lastProgramAudioSeekSample;
 
   /// Last post-compose display buffer (for wiring tests).
@@ -439,14 +464,53 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
       _playedProgramAudio = false;
       _lastAudioEvaluation = null;
       _lastProgramAudioSeekSample = null;
+      _lastProgramAudioPrepareFingerprint = null;
       return;
     }
 
     if (!plan.previewCanPlayProgramAudio) return;
     if (evaluator == null || dir == null || dir.isEmpty) return;
-    // Already open: playhead drag sought in _applyProgramAudioTransportEdge.
-    // Do not reopen on every notify / compose.
-    if (_programAudioTransportActive) return;
+
+    final clipGains = {
+      for (final c in widget.session.clips) c.id: c.gainDb,
+    };
+    final mutedClipIds = {
+      for (final c in widget.session.clips)
+        if (c.muted) c.id,
+    };
+    final trackMuted = {
+      for (final t in widget.session.tracks) t.id: t.muted,
+    };
+    final trackSolo = {
+      for (final t in widget.session.tracks) t.id: t.solo,
+    };
+    final trackGains = {
+      for (final t in widget.session.tracks) t.id: t.gainDb,
+    };
+    final fingerprint = programAudioPrepareFingerprint(
+      clipGainsByClipId: clipGains,
+      mutedClipIds: mutedClipIds,
+      trackMutedById: trackMuted,
+      trackSoloById: trackSolo,
+      trackGainsById: trackGains,
+    );
+
+    // Design 3.11 item 7: while playing, clip gain/mute or track mute/solo/
+    // gainDb changes require re-prepare from the current playhead. Seek rules
+    // stay: playing scrub still pause-then-seek, not stop.
+    final needsReprepare = _programAudioTransportActive &&
+        _lastProgramAudioPrepareFingerprint != null &&
+        _lastProgramAudioPrepareFingerprint != fingerprint;
+    if (_programAudioTransportActive && !needsReprepare) {
+      // Already open with the same program-audio inputs; playhead drag sought
+      // in _applyProgramAudioTransportEdge. Do not reopen on every notify.
+      return;
+    }
+    if (needsReprepare) {
+      evaluator.stopProgramAudio();
+      _programAudioTransportActive = false;
+      _lastProgramAudioSeekSample = null;
+    }
 
     final project = Map<String, dynamic>.from(
       widget.session.professional.nleDocument.toJson(),
@@ -457,21 +521,21 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
         ...widget.session.originalMediaBinUriByAssetId,
       },
     );
-    // Live session clip static gains → officialClipGain on the prepare copy.
+    // Live session clip + track gainDb → officialClipGain on the prepare copy
+    // (design 3.11 item 8). Mixer/ducking audition values are not inputs.
     patchProductShellClipStaticGains(
       project,
-      staticDbByClipId: {
-        for (final c in widget.session.clips) c.id: c.gainDb,
-      },
+      staticDbByClipId: combinedClipAndTrackStaticDbByClipId(
+        projectDocument: project,
+        staticDbByClipId: clipGains,
+        gainDbByTrackId: trackGains,
+      ),
     );
     // Live session clip mutes → prepare-copy marker (not enabled=false).
     // Track mute/solo already come from nleDocument rebuilt from session.
     patchProductShellClipProgramAudioMutes(
       project,
-      mutedClipIds: {
-        for (final c in widget.session.clips)
-          if (c.muted) c.id,
-      },
+      mutedClipIds: mutedClipIds,
     );
     final evaluation = await evaluator.prepareProgramAudio(
       projectDocument: project,
@@ -496,6 +560,7 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
     _playedProgramAudio = true;
     _programAudioTransportActive = true;
     _lastProgramAudioSeekSample = startSample;
+    _lastProgramAudioPrepareFingerprint = fingerprint;
     widget.session.professional.lastProgramAudioEvaluation = evaluation;
   }
 
