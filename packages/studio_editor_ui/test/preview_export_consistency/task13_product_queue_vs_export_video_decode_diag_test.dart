@@ -10,6 +10,7 @@ import 'package:studio_editor_ui/workbench_session.dart';
 import 'package:studio_interchange/studio_interchange.dart';
 import 'package:studio_media_cache/studio_media_cache.dart';
 import 'package:studio_sdk/studio_sdk.dart';
+import '../support/fake_program_yuv420.dart';
 
 /// Diagnose product-queue MP4 decode vs monitor vs exportVideo vs source.
 ///
@@ -221,7 +222,9 @@ void main() {
           previewDocumentAt: w.previewTimelineDocumentAt,
           admitPictureSamplingDocument: w.admitWorkbenchMediaForPictureSampling,
         ).call,
-      );
+      rgbaToYuv420: fakeProgramRgbaToYuv420,
+      yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
+    );
 
       final snapshot = doc.NormalizedTimelineSnapshot(
         mediaVersionsByClipId: const {},
@@ -306,7 +309,9 @@ void main() {
           previewDocumentAt: w.previewTimelineDocumentAt,
           admitPictureSamplingDocument: w.admitWorkbenchMediaForPictureSampling,
         ).call,
-      );
+      rgbaToYuv420: fakeProgramRgbaToYuv420,
+      yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
+    );
       final jobId = session.professional.enqueue(ExportPreset.h264);
       await session.professional.runQueuedJob(jobId);
       final job = session.professional.jobResults[jobId];
@@ -396,7 +401,8 @@ void main() {
         captureFrames: const [0],
         preset: ExportPreset.h264,
       );
-      final samples = encoded['preEncoderSamples'] as List? ?? const [];
+      final samples = encoded['preEncoderRgbaDiagnostic'] as List? ??
+          encoded['preEncoderSamples'] as List? ?? const [];
       expect(samples, isNotEmpty);
       final sample = samples.first as Map;
       expect(sample['stage'], 'program-rgba-before-first-encode');

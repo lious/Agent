@@ -16,6 +16,7 @@ import 'package:studio_editor_ui/studio_platform_ux.dart';
 import 'package:studio_editor_ui/workbench_session.dart';
 import 'package:studio_interchange/studio_interchange.dart';
 import 'package:studio_media_cache/studio_media_cache.dart';
+import '../support/fake_program_yuv420.dart';
 
 /// Product monitor + export prepareProgramAudio must apply session / pinned
 /// clip static gain through officialClipGain (design 3.9).
@@ -137,6 +138,8 @@ S1ProgramCompositor _compositor() => S1ProgramCompositor(
         height: 8,
         rgba: Uint8List(16 * 8 * 4),
       ),
+      rgbaToYuv420: fakeProgramRgbaToYuv420,
+      yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
     );
 
 

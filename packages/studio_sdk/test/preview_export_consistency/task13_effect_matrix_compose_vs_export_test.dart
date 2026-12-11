@@ -11,9 +11,10 @@ import 'package:test/test.dart';
 import 'package:uuid/uuid.dart';
 
 import '../dissolve_fixture.dart';
+import '../support/fake_program_yuv420.dart';
 
 /// Task 13 effect matrix: same delivery frame, composePixels ↔ exportVideo
-/// captureFrames (`program-rgba-before-first-encode`).
+/// captureFrames (`program-yuv420-before-first-encode`).
 /// Does not claim product preview/export consistency.
 /// Captions / Web / schema widen excluded per user.
 
@@ -167,7 +168,9 @@ Future<({
       liveDocument: () => w.current,
       previewDocumentAt: w.previewTimelineDocumentAt,
     ).call,
-  );
+      rgbaToYuv420: fakeProgramRgbaToYuv420,
+      yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
+    );
   final preview = await compositor.composePixels(
     ProgramCompositorInput(
       snapshot: NormalizedTimelineSnapshot(
@@ -193,25 +196,26 @@ Future<({
     includeEmbeddedAudio: includeEmbeddedAudio,
     includeEmbeddedAudioInProgramAudio: includeEmbeddedAudio,
   );
-  final samples = receipt['preEncoderSamples'] as List? ?? const [];
-  if (samples.isEmpty) {
+  final yuvSamples = receipt['preEncoderSamples'] as List? ?? const [];
+  final samples = receipt['preEncoderRgbaDiagnostic'] as List? ?? const [];
+  if (yuvSamples.isEmpty || samples.isEmpty) {
     return (
       equal: false,
-      detail: 'no preEncoderSamples; keys=${receipt.keys.toList()}',
+      detail: 'no preEncoderSamples/diagnostic; keys=${receipt.keys.toList()}',
+      width: cw,
+      height: ch,
+    );
+  }
+  final yuvStage = (yuvSamples.first as Map)['stage'] as String?;
+  if (yuvStage != 'program-yuv420-before-first-encode') {
+    return (
+      equal: false,
+      detail: 'stage=$yuvStage (want program-yuv420-before-first-encode)',
       width: cw,
       height: ch,
     );
   }
   final sample = samples.first as Map;
-  final stage = sample['stage'] as String?;
-  if (stage != 'program-rgba-before-first-encode') {
-    return (
-      equal: false,
-      detail: 'stage=$stage (want program-rgba-before-first-encode)',
-      width: cw,
-      height: ch,
-    );
-  }
   final sw = sample['width'] as int;
   final sh = sample['height'] as int;
   final rgba = Uint8List.fromList((sample['rgba'] as List).cast<int>());

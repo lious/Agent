@@ -10,6 +10,7 @@ import 'package:studio_editor_ui/workbench_session.dart';
 import 'package:studio_interchange/studio_interchange.dart';
 import 'package:studio_media_cache/studio_media_cache.dart';
 import 'package:studio_sdk/studio_sdk.dart';
+import '../support/fake_program_yuv420.dart';
 
 /// Decompose H.264 decode delta vs monitor program frame.
 ///
@@ -356,7 +357,9 @@ void main() {
           previewDocumentAt: w.previewTimelineDocumentAt,
           admitPictureSamplingDocument: w.admitWorkbenchMediaForPictureSampling,
         ).call,
-      );
+      rgbaToYuv420: fakeProgramRgbaToYuv420,
+      yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
+    );
 
       final snapshot = doc.NormalizedTimelineSnapshot(
         mediaVersionsByClipId: const {},
@@ -409,7 +412,9 @@ void main() {
           previewDocumentAt: w.previewTimelineDocumentAt,
           admitPictureSamplingDocument: w.admitWorkbenchMediaForPictureSampling,
         ).call,
-      );
+      rgbaToYuv420: fakeProgramRgbaToYuv420,
+      yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
+    );
 
       final h264Id = session.professional.enqueue(ExportPreset.h264);
       await session.professional.runQueuedJob(h264Id);

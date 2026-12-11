@@ -9,6 +9,7 @@ import 'package:studio_sdk/s1_native_cpu_frame_source.dart';
 import 'package:studio_sdk/studio_sdk.dart';
 import 'package:test/test.dart';
 import 'package:uuid/uuid.dart' hide Namespace;
+import '../support/fake_program_yuv420.dart';
 
 /// Task13 real-media: monitor composePixels ↔ product OfflineRenderOutlet shape
 /// (encodeS1ProgramFrameSequence + S1NativeCpuFrameSource) pre-encode RGBA.
@@ -124,7 +125,9 @@ Future<void> _compare(
       previewDocumentAt: w.previewTimelineDocumentAt,
       admitPictureSamplingDocument: w.admitWorkbenchMediaForPictureSampling,
     ).call,
-  );
+      rgbaToYuv420: fakeProgramRgbaToYuv420,
+      yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
+    );
 
   final snapshot = NormalizedTimelineSnapshot(
     mediaVersionsByClipId: const {},
@@ -163,7 +166,8 @@ Future<void> _compare(
     preset: ExportPreset.h264,
   );
 
-  final samples = encoded['preEncoderSamples'] as List? ?? const [];
+  final samples = encoded['preEncoderRgbaDiagnostic'] as List? ??
+      encoded['preEncoderSamples'] as List? ?? const [];
   if (samples.isEmpty) {
     _row(name, 'GAP', 'encodeS1 returned no preEncoderSamples');
     fail('$name: no preEncoderSamples');
@@ -171,6 +175,10 @@ Future<void> _compare(
   }
   final sample = samples.first as Map;
   expect(sample['stage'], 'program-rgba-before-first-encode');
+  expect(
+    (encoded['preEncoderSamples'] as List).first['stage'],
+    'program-yuv420-before-first-encode',
+  );
   final rgba = Uint8List.fromList((sample['rgba'] as List).cast<int>());
   final equal = monitor.width == sample['width'] &&
       monitor.height == sample['height'] &&

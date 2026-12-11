@@ -120,7 +120,7 @@ void main() {
       if (diag != null) {
         expect(
           (diag as List).first['stage'],
-          'program-rgba-before-first-encode',
+          'program-yuv420-before-first-encode',
         );
         expect(
           (diag.first as Map)['note'],

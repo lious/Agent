@@ -10,6 +10,7 @@ import 'package:studio_editor_ui/workbench_session.dart';
 import 'package:studio_interchange/studio_interchange.dart';
 
 import '../professional/project_fixture.dart';
+import '../support/fake_program_yuv420.dart';
 
 /// Task13 product-path / clone / session notes.
 ///
@@ -94,7 +95,9 @@ void main() {
             rgba: Uint8List.fromList(pattern),
           );
         },
-      );
+      rgbaToYuv420: fakeProgramRgbaToYuv420,
+      yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
+    );
 
       final id = session.professional.enqueue(ExportPreset.h264);
       expect(
@@ -525,7 +528,9 @@ void main() {
           height: 8,
           rgba: Uint8List(16 * 8 * 4),
         ),
-      );
+      rgbaToYuv420: fakeProgramRgbaToYuv420,
+      yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
+    );
       session.professional.workbenchProgramDocument =
           () => session.professional.nleDocument;
 

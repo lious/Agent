@@ -34,7 +34,7 @@ void main() {
       isTrue,
       reason: 'encodeS1 must receive captureFrames',
     );
-    var hasStage = src.contains('program-rgba-before-first-encode');
+    var hasStage = src.contains('program-yuv420-before-first-encode');
     if (!hasStage) {
       for (final path in [
         'packages/studio_document/lib/src/s1_offline_program_frame_export_io.dart',
@@ -42,7 +42,7 @@ void main() {
       ]) {
         final f = File(path);
         if (f.existsSync() &&
-            f.readAsStringSync().contains('program-rgba-before-first-encode')) {
+            f.readAsStringSync().contains('program-yuv420-before-first-encode')) {
           hasStage = true;
           break;
         }

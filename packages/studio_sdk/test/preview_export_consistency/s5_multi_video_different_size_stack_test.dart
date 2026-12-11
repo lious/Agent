@@ -6,6 +6,7 @@ import 'package:studio_sdk/s1_native_cpu_frame_source.dart';
 import 'package:studio_sdk/studio_sdk.dart';
 import 'package:test/test.dart';
 import 'package:uuid/uuid.dart';
+import '../support/fake_program_yuv420.dart';
 
 String? _mediaLibrary() {
   final env = Platform.environment['STUDIO_MEDIA_LIBRARY'];
@@ -152,7 +153,9 @@ void main() {
         canvasWidth: 480,
         canvasHeight: 360,
         nativeFrameSource: source,
-      );
+      rgbaToYuv420: fakeProgramRgbaToYuv420,
+      yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
+    );
       final frame = await compositor.composePixels(
         ProgramCompositorInput(
           snapshot: NormalizedTimelineSnapshot(

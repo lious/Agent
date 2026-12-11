@@ -93,8 +93,9 @@ void main() {
       // Canvas-sized program frames (before size remap), not 160×90.
       expect(captures[0]['width'], 320);
       expect(captures[0]['height'], 180);
-      expect((captures[0]['rgba'] as List).length, 320 * 180 * 4);
-      expect(captures[0]['stage'], 'program-rgba-before-first-encode');
+      final rgbaCaps = result['preEncoderRgbaDiagnostic'] as List? ?? captures;
+      expect((rgbaCaps[0]['rgba'] as List).length, 320 * 180 * 4);
+      expect(captures[0]['stage'], 'program-yuv420-before-first-encode');
 
       final probe = await Process.run('ffprobe', [
         '-v',

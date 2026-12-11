@@ -6,6 +6,7 @@ import 'package:studio_document/studio_document.dart';
 import 'package:studio_sdk/s1_native_cpu_frame_source.dart';
 import 'package:studio_sdk/studio_sdk.dart';
 import 'package:test/test.dart';
+import '../support/fake_program_yuv420.dart';
 
 /// Knife: single-track + non-empty captureFrames + no remap + constant linear
 /// rate≠1 must take encodeS1 (native target_ticks ignores clip rate).
@@ -258,7 +259,9 @@ void main() {
         canvasWidth: cw,
         canvasHeight: ch,
         nativeFrameSource: source.call,
-      );
+      rgbaToYuv420: fakeProgramRgbaToYuv420,
+      yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
+    );
       final snapshot = NormalizedTimelineSnapshot(
         mediaVersionsByClipId: const {},
         captionEntries: const [],
@@ -307,16 +310,17 @@ void main() {
       expect(result['videoReencodedAfterCompose'], isFalse);
       final captures = result['preEncoderSamples'] as List;
       expect(captures.length, 2);
-      expect(captures[0]['stage'], 'program-rgba-before-first-encode');
-      expect(captures[1]['stage'], 'program-rgba-before-first-encode');
+      expect(captures[0]['stage'], 'program-yuv420-before-first-encode');
+      expect(captures[1]['stage'], 'program-yuv420-before-first-encode');
       expect(captures[0]['frame'], startFrame);
       expect(captures[1]['frame'], midFrame);
 
+      final rgbaCaps = result['preEncoderRgbaDiagnostic'] as List;
       final capStart = Uint8List.fromList(
-        (captures[0]['rgba'] as List).cast<int>(),
+        (rgbaCaps[0]['rgba'] as List).cast<int>(),
       );
       final capMid = Uint8List.fromList(
-        (captures[1]['rgba'] as List).cast<int>(),
+        (rgbaCaps[1]['rgba'] as List).cast<int>(),
       );
       expect(_isRedDominant(capStart), isTrue);
       expect(_isBlueDominant(capMid), isTrue);
@@ -399,6 +403,8 @@ void main() {
           liveDocument: () => rated,
           previewDocumentAt: w.previewTimelineDocumentAt,
         ).call,
+        rgbaToYuv420: fakeProgramRgbaToYuv420,
+        yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
       );
       final snapshot = NormalizedTimelineSnapshot(
         mediaVersionsByClipId: const {},
@@ -430,16 +436,17 @@ void main() {
       expect(receipt['postComposeRemap'], isFalse);
       final captures = receipt['preEncoderSamples'] as List;
       expect(captures.length, 2);
-      expect(captures[0]['stage'], 'program-rgba-before-first-encode');
-      expect(captures[1]['stage'], 'program-rgba-before-first-encode');
+      expect(captures[0]['stage'], 'program-yuv420-before-first-encode');
+      expect(captures[1]['stage'], 'program-yuv420-before-first-encode');
       expect(captures[0]['frame'], startFrame);
       expect(captures[1]['frame'], midFrame);
 
+      final rgbaCaps = receipt['preEncoderRgbaDiagnostic'] as List;
       final capStart = Uint8List.fromList(
-        (captures[0]['rgba'] as List).cast<int>(),
+        (rgbaCaps[0]['rgba'] as List).cast<int>(),
       );
       final capMid = Uint8List.fromList(
-        (captures[1]['rgba'] as List).cast<int>(),
+        (rgbaCaps[1]['rgba'] as List).cast<int>(),
       );
       expect(_isRedDominant(capStart), isTrue);
       expect(_isBlueDominant(capMid), isTrue);
@@ -458,7 +465,7 @@ void main() {
 
   test(
     'exportVideo rate=1 single-track captureFrames stays native '
-    'program-rgba-before-first-encode',
+    'program-yuv420-before-first-encode',
     () async {
       final lib = _lib();
       if (lib == null) fail('native libstudio_media.so required');
@@ -509,7 +516,7 @@ void main() {
       expect(captures.length, 1);
       expect(
         captures[0]['stage'],
-        'program-rgba-before-first-encode',
+        'program-yuv420-before-first-encode',
         reason: 'rate=1 single-track non-empty capture without remap stays native',
       );
     },
@@ -581,7 +588,7 @@ void main() {
       expect(receipt['videoReencodedAfterCompose'], isFalse);
       expect(
         (receipt['preEncoderSamples'] as List).single['stage'],
-        'program-rgba-before-first-encode',
+        'program-yuv420-before-first-encode',
       );
       expect(receipt['audio'], 'aac');
       expect(receipt['audioSamples'], previewEval.sampleCount);

@@ -8,6 +8,7 @@ import 'package:studio_document/s1_offline_program_frame_export.dart';
 import 'package:studio_document/s1_program_compositor.dart';
 import 'package:studio_interchange/studio_interchange.dart';
 import 'package:test/test.dart';
+import '../support/fake_program_yuv420.dart';
 
 ProgramFramePixels _frameForIndex({
   required int index,
@@ -55,7 +56,9 @@ void main() {
             b: 200,
           );
         },
-      );
+      rgbaToYuv420: fakeProgramRgbaToYuv420,
+      yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
+    );
       final root = Directory.systemTemp.createTempSync('s1-post-compose-');
       addTearDown(() {
         try {
@@ -131,7 +134,9 @@ void main() {
             b: 255,
           );
         },
-      );
+      rgbaToYuv420: fakeProgramRgbaToYuv420,
+      yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
+    );
       final root = Directory.systemTemp.createTempSync('s1-pad-');
       addTearDown(() {
         try {

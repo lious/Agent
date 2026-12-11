@@ -9,6 +9,7 @@ import 'package:studio_text_shaper/studio_text_shaper.dart';
 import 'package:test/test.dart';
 
 import '../support/expect_export_video_draws_captions.dart';
+import '../support/fake_program_yuv420.dart';
 
 Uint8List _fixture(String name) {
   for (final path in [
@@ -50,7 +51,9 @@ void main() {
             rgba: rgba,
           );
         },
-      );
+      rgbaToYuv420: fakeProgramRgbaToYuv420,
+      yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
+    );
       final pixels = await compositor.composePixels(
         ProgramCompositorInput(
           deliveryFrameIndex: 0,

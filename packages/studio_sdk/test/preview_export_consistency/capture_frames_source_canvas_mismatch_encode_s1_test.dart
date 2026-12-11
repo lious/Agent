@@ -126,7 +126,7 @@ void main() {
       expect(captures, isNotNull);
       expect(captures, isNotEmpty);
       final cap0 = captures!.first as Map;
-      expect(cap0['stage'], 'program-rgba-before-first-encode');
+      expect(cap0['stage'], 'program-yuv420-before-first-encode');
       expect(cap0['width'], 720);
       expect(cap0['height'], 1280);
       final rgba = cap0['rgba'] as List;

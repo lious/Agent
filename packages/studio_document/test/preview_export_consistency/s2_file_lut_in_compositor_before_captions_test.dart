@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/studio_document.dart';
 import 'package:test/test.dart';
+import '../support/fake_program_yuv420.dart';
 
 /// Design 3.11 item 9: timeline file LUT enters the same program compositor
 /// before caption draw. Not ffmpeg lut3d. Not live-filter sidebar preview.
@@ -108,7 +109,9 @@ LUT_3D_SIZE 2
           );
         },
         sequenceFps: FrameRate(30, 1),
-      );
+      rgbaToYuv420: fakeProgramRgbaToYuv420,
+      yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
+    );
 
       final out = await compositor.composePixels(
         ProgramCompositorInput(
@@ -166,7 +169,9 @@ LUT_3D_SIZE 2
           height: 4,
           rgba: rgba,
         ),
-      );
+      rgbaToYuv420: fakeProgramRgbaToYuv420,
+      yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
+    );
       await expectLater(
         compositor.composePixels(
           ProgramCompositorInput(
@@ -222,7 +227,9 @@ LUT_3D_SIZE 2
           height: h,
           rgba: red,
         ),
-      );
+      rgbaToYuv420: fakeProgramRgbaToYuv420,
+      yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
+    );
       final out = await compositor.composePixels(
         ProgramCompositorInput(
           snapshot: snapshot,

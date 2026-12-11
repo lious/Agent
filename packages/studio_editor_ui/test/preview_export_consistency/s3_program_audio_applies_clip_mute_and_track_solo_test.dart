@@ -14,6 +14,7 @@ import 'package:studio_editor_ui/studio_platform_ux.dart';
 import 'package:studio_editor_ui/workbench_session.dart';
 import 'package:studio_interchange/studio_interchange.dart';
 import 'package:studio_media_cache/studio_media_cache.dart';
+import '../support/fake_program_yuv420.dart';
 
 /// Row 244: product monitor + export prepareProgramAudio must honor session /
 /// pinned clip mute and track solo (program audio only).
@@ -126,6 +127,8 @@ S1ProgramCompositor _compositor() => S1ProgramCompositor(
         height: 8,
         rgba: Uint8List(16 * 8 * 4),
       ),
+      rgbaToYuv420: fakeProgramRgbaToYuv420,
+      yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
     );
 
 String _clipIdWithAsset(DesktopWorkbenchSession session, String assetId) =>

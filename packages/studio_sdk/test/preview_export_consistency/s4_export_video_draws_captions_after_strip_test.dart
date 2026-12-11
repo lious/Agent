@@ -6,6 +6,7 @@ import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/studio_document.dart';
 import 'package:studio_sdk/caption_shaper_coverage.dart';
 import 'package:test/test.dart';
+import '../support/fake_program_yuv420.dart';
 
 ProjectDocument _localVideo() => ProjectDocument.fromJson(
       jsonDecode(File('fixtures/project/local-video.json').readAsStringSync())
@@ -88,7 +89,9 @@ void main() {
             rgba: opaqueBlackProgramRgba(64, 36),
           );
         },
-      );
+      rgbaToYuv420: fakeProgramRgbaToYuv420,
+      yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
+    );
       final pixels = await compositor.composePixels(
         ProgramCompositorInput(
           snapshot: NormalizedTimelineSnapshot(

@@ -7,6 +7,7 @@ import 'package:studio_media/studio_media.dart';
 import 'package:studio_sdk/preview_cache.dart';
 import 'package:studio_sdk/s1_native_cpu_frame_source.dart';
 import 'package:test/test.dart';
+import '../support/fake_program_yuv420.dart';
 
 /// Task 7 S1: image Asset clips export through encodeS1 (preview source +
 /// letterbox), not only graph admission. Does not claim product consistency.
@@ -88,7 +89,9 @@ void main() {
         canvasWidth: canvasW,
         canvasHeight: canvasH,
         nativeFrameSource: source.call,
-      );
+      rgbaToYuv420: fakeProgramRgbaToYuv420,
+      yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
+    );
       final result = await encodeS1ProgramFrameSequence(
         compositor: compositor,
         snapshot: NormalizedTimelineSnapshot(

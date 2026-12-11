@@ -194,7 +194,9 @@ void main() {
         File('${root.path}/lut.mp4'),
         captureFrames: [0],
       );
-      final cap = (exported['preEncoderSamples'] as List).single as Map;
+      final yuvCap = (exported['preEncoderSamples'] as List).single as Map;
+      expect(yuvCap['stage'], 'program-yuv420-before-first-encode');
+      final cap = (exported['preEncoderRgbaDiagnostic'] as List).single as Map;
       expect(cap['stage'], 'program-rgba-before-first-encode');
       expect(
         preview.rgba,
@@ -314,7 +316,9 @@ void main() {
         File('${root.path}/mt-lut.mp4'),
         captureFrames: [0],
       );
-      final cap = (exported['preEncoderSamples'] as List).single as Map;
+      final yuvCap = (exported['preEncoderSamples'] as List).single as Map;
+      expect(yuvCap['stage'], 'program-yuv420-before-first-encode');
+      final cap = (exported['preEncoderRgbaDiagnostic'] as List).single as Map;
       expect(cap['stage'], 'program-rgba-before-first-encode');
       expect(
         preview.rgba,

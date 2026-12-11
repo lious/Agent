@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/studio_document.dart';
 import 'package:test/test.dart';
+import '../support/fake_program_yuv420.dart';
 
 /// Task 10 S4 Step 3: wire drawCaptionsOntoProgramFrame into S1 compose.
 /// Refusal points (honest, not silent drop):
@@ -64,7 +65,9 @@ void main() {
         canvasWidth: 64,
         canvasHeight: 36,
         nativeFrameSource: nativeBlack,
-      );
+      rgbaToYuv420: fakeProgramRgbaToYuv420,
+      yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
+    );
       expect(
         () => c.admitS1(snapWithCaption()),
         throwsA(
@@ -105,7 +108,9 @@ void main() {
           );
         },
         sequenceFps: FrameRate(30, 1),
-      );
+      rgbaToYuv420: fakeProgramRgbaToYuv420,
+      yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
+    );
       final pixels = await c.composePixels(
         ProgramCompositorInput(
           snapshot: snapWithCaption(),

@@ -9,6 +9,7 @@ import 'package:studio_document/s1_program_compositor.dart';
 import 'package:studio_editor_ui/workbench_session.dart';
 import 'package:studio_interchange/studio_interchange.dart';
 import 'package:studio_media_cache/studio_media_cache.dart';
+import '../support/fake_program_yuv420.dart';
 
 const _originalUri = 'file:///media/original/clip.mp4';
 const _laterUri = 'file:///media/relinked/clip.mp4';
@@ -129,7 +130,9 @@ void main() {
           height: 8,
           rgba: Uint8List(16 * 8 * 4),
         ),
-      );
+      rgbaToYuv420: fakeProgramRgbaToYuv420,
+      yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
+    );
 
       final id = session.professional.enqueue(ExportPreset.h264);
       session.putMedia(_entry(_laterUri));

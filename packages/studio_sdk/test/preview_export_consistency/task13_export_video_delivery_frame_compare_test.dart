@@ -9,6 +9,7 @@ import 'package:studio_interchange/studio_interchange.dart';
 import 'package:studio_sdk/s1_native_cpu_frame_source.dart';
 import 'package:studio_sdk/studio_sdk.dart';
 import 'package:test/test.dart';
+import '../support/fake_program_yuv420.dart';
 
 /// Task 13 Step 1 via [StudioWorkspace.exportVideo].
 ///
@@ -17,7 +18,7 @@ import 'package:test/test.dart';
 /// B) compositor preview ↔ MP4 decode (measure quant; design allows encoder loss)
 ///
 /// Design §2: one compositor, two outlets — captureFrames must be compositor
-/// program frames (`program-rgba-before-first-encode`), not native yuv.
+/// program frames (`program-yuv420-before-first-encode`); RGBA stage is diagnostic.
 /// Does not claim product preview=export consistency.
 String? _mediaLibrary() {
   final env = Platform.environment['STUDIO_MEDIA_LIBRARY'];
@@ -117,7 +118,9 @@ void main() {
           liveDocument: () => w.current,
           previewDocumentAt: w.previewTimelineDocumentAt,
         ).call,
-      );
+      rgbaToYuv420: fakeProgramRgbaToYuv420,
+      yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
+    );
       const deliveryFrameIndex = 0;
       final preview = await compositor.composePixels(
         ProgramCompositorInput(
@@ -134,7 +137,7 @@ void main() {
         ),
       );
 
-      // needsRemap forces encodeS1 (program-rgba-before-first-encode).
+      // needsRemap forces encodeS1 (program-yuv420-before-first-encode; size remap may refuse).
       final out = File('${root.path}/half.mp4');
       final halfW = cw ~/ 2;
       final halfH = ch ~/ 2;
@@ -149,7 +152,8 @@ void main() {
       );
       expect(receipt['postComposeRemap'], isTrue);
       expect(receipt['videoReencodedAfterCompose'], isFalse);
-      final samples = receipt['preEncoderSamples'] as List;
+      final samples = receipt['preEncoderRgbaDiagnostic'] as List? ??
+          receipt['preEncoderSamples'] as List;
       expect(samples, isNotEmpty);
       final sample = samples.first as Map;
       expect(
@@ -248,7 +252,9 @@ void main() {
           liveDocument: () => w.current,
           previewDocumentAt: w.previewTimelineDocumentAt,
         ).call,
-      );
+      rgbaToYuv420: fakeProgramRgbaToYuv420,
+      yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
+    );
       const deliveryFrameIndex = 0;
       final preview = await compositor.composePixels(
         ProgramCompositorInput(
@@ -415,7 +421,9 @@ void main() {
           liveDocument: () => w.current,
           previewDocumentAt: w.previewTimelineDocumentAt,
         ).call,
-      );
+      rgbaToYuv420: fakeProgramRgbaToYuv420,
+      yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
+    );
       const deliveryFrameIndex = 0;
       final preview = await compositor.composePixels(
         ProgramCompositorInput(
@@ -435,7 +443,8 @@ void main() {
       final out = File('${root.path}/cap.mp4');
       final receipt = await w.exportVideo(out, captureFrames: const [0]);
       expect(receipt['videoReencodedAfterCompose'], isFalse);
-      final samples = receipt['preEncoderSamples'] as List;
+      final samples = receipt['preEncoderRgbaDiagnostic'] as List? ??
+          receipt['preEncoderSamples'] as List;
       expect(samples, isNotEmpty);
       final sample = samples.first as Map;
       expect(

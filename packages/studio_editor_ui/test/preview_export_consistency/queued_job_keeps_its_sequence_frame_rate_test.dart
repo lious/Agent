@@ -9,6 +9,7 @@ import 'package:studio_document/s1_program_compositor.dart';
 import 'package:studio_editor_ui/professional_workbench_controller.dart';
 import 'package:studio_editor_ui/workbench_session.dart';
 import 'package:studio_interchange/studio_interchange.dart';
+import '../support/fake_program_yuv420.dart';
 
 final class _LocalEncodeOk implements RenderJobExecutor {
   @override
@@ -76,7 +77,9 @@ void main() {
             rgba: rgba,
           );
         },
-      );
+      rgbaToYuv420: fakeProgramRgbaToYuv420,
+      yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
+    );
 
       final id = session.professional.enqueue(ExportPreset.h264);
       final job = session.professional.queue.job(id)!;

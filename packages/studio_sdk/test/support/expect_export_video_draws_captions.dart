@@ -32,7 +32,7 @@ Uint8List _programRgba(Map<String, dynamic> result) {
   final cap0 = (samples as List).first as Map;
   expect(
     cap0['stage'],
-    'program-rgba-before-first-encode',
+    'program-yuv420-before-first-encode',
     reason: 'captions are drawn on the uncompressed program frame before encode',
   );
   return Uint8List.fromList(List<int>.from(cap0['rgba'] as List));

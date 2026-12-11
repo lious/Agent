@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/studio_document.dart';
 import 'package:test/test.dart';
+import '../support/fake_program_yuv420.dart';
 
 /// encodeS1 / OfflineRenderOutlet can consume caption-bearing snapshots when
 /// coverageForCaption is wired. Product StudioWorkspace.exportVideo still
@@ -49,7 +50,9 @@ void main() {
             fillB: 0,
           );
         },
-      );
+      rgbaToYuv420: fakeProgramRgbaToYuv420,
+      yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
+    );
       final root = Directory.systemTemp.createTempSync('s4-encode-cap-');
       addTearDown(() {
         try {

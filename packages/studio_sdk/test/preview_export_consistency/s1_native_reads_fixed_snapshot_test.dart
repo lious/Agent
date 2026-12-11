@@ -8,6 +8,7 @@ import 'package:studio_document/studio_document.dart';
 import 'package:studio_sdk/s1_native_cpu_frame_source.dart';
 import 'package:studio_sdk/studio_sdk.dart';
 import 'package:test/test.dart';
+import '../support/fake_program_yuv420.dart';
 
 String? _mediaLibrary() {
   final env = Platform.environment['STUDIO_MEDIA_LIBRARY'];
@@ -129,6 +130,8 @@ void main() {
       canvasWidth: 128,
       canvasHeight: 72,
       nativeFrameSource: source,
+      rgbaToYuv420: fakeProgramRgbaToYuv420,
+      yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
     );
 
     final exportInput = ProgramCompositorInput(

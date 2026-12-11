@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/studio_document.dart';
 import 'package:test/test.dart';
+import '../support/fake_program_yuv420.dart';
 
 void main() {
   test(
@@ -20,7 +21,9 @@ void main() {
             await Future<void>.delayed(Duration.zero);
             throw StateError('orphan-async-body');
           },
-        );
+      rgbaToYuv420: fakeProgramRgbaToYuv420,
+      yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
+    );
         final input = ProgramCompositorInput(
           snapshot: NormalizedTimelineSnapshot(
             mediaVersionsByClipId: const {},

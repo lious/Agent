@@ -58,7 +58,7 @@ void main() {
         final captures = result['preEncoderSamples'] as List;
         expect(captures.length, 2);
         for (var i = 0; i < 2; i++) {
-          expect(captures[i]['stage'], 'program-rgba-before-first-encode');
+          expect(captures[i]['stage'], 'program-yuv420-before-first-encode');
           expect(captures[i]['rgba'], orderedEquals([preview, next][i].rgba));
           expect(captures[i]['width'], preview.width);
           expect(captures[i]['height'], preview.height);

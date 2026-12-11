@@ -11,6 +11,7 @@ import 'package:studio_editor_ui/workbench_session.dart';
 import 'package:studio_interchange/studio_interchange.dart';
 import 'package:studio_media_cache/studio_media_cache.dart';
 import 'package:studio_sdk/studio_sdk.dart';
+import '../support/fake_program_yuv420.dart';
 
 /// Task13: product queue enqueue/runQueuedJob real MP4 ↔ monitor composePixels.
 ///
@@ -238,7 +239,9 @@ Future<({
       previewDocumentAt: w.previewTimelineDocumentAt,
       admitPictureSamplingDocument: w.admitWorkbenchMediaForPictureSampling,
     ).call,
-  );
+      rgbaToYuv420: fakeProgramRgbaToYuv420,
+      yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
+    );
   session.professional.programCompositor = compositor;
   session.professional.includeEmbeddedAudioInProgramAudio =
       includeEmbeddedAudio;

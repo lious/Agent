@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/studio_document.dart';
 import 'package:test/test.dart';
+import '../support/fake_program_yuv420.dart';
 
 /// Task 1 (revised plan): final program frame is SDR YUV420 BT.709 limited
 /// after file LUT and captions. Odd width/height refuse before convert.
@@ -320,7 +321,9 @@ LUT_3D_SIZE 2
           g: 20,
           b: 30,
         ),
-      );
+      rgbaToYuv420: fakeProgramRgbaToYuv420,
+      yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
+    );
       expect(
         () => compositor.composeProgramYuv420(
           ProgramCompositorInput(

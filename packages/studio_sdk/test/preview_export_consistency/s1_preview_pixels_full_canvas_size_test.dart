@@ -7,6 +7,7 @@ import 'package:studio_media/studio_media.dart';
 import 'package:studio_sdk/s1_native_cpu_frame_source.dart';
 import 'package:studio_sdk/studio_sdk.dart';
 import 'package:test/test.dart';
+import '../support/fake_program_yuv420.dart';
 
 /// Design v6 §6.4 S1: rebuilt libstudio_media.so must return composed canvas
 /// size from sm_preview (no 128 product long-edge cap). Point this worktree's
@@ -128,7 +129,9 @@ void main() {
         canvasWidth: 320,
         canvasHeight: 180,
         nativeFrameSource: source,
-      );
+      rgbaToYuv420: fakeProgramRgbaToYuv420,
+      yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
+    );
       final input = ProgramCompositorInput(
         snapshot: _snap(w.current),
         deliveryFrameIndex: 0,

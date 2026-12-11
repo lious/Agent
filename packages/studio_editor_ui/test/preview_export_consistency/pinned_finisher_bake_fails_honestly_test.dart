@@ -7,6 +7,7 @@ import 'package:studio_document/program_frame_pixels.dart';
 import 'package:studio_document/s1_program_compositor.dart';
 import 'package:studio_editor_ui/workbench_session.dart';
 import 'package:studio_interchange/studio_interchange.dart';
+import '../support/fake_program_yuv420.dart';
 
 /// Design 4.6: pinned finisher bake is not applied by S1 or program-PCM.
 /// Export must fail honestly instead of dropping the planned bake.
@@ -44,7 +45,9 @@ S1ProgramCompositor _boundCompositor() {
         rgba: Uint8List(32 * 18 * 4),
       );
     },
-  );
+      rgbaToYuv420: fakeProgramRgbaToYuv420,
+      yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
+    );
 }
 
 void main() {

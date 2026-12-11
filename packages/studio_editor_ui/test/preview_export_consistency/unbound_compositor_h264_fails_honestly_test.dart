@@ -7,6 +7,7 @@ import 'package:studio_document/program_frame_pixels.dart';
 import 'package:studio_document/s1_program_compositor.dart';
 import 'package:studio_editor_ui/workbench_session.dart';
 import 'package:studio_interchange/studio_interchange.dart';
+import '../support/fake_program_yuv420.dart';
 
 final class _CountingTrimConcatExecutor implements RenderJobExecutor {
   int executeCount = 0;
@@ -118,7 +119,9 @@ void main() {
         canvasWidth: 16,
         canvasHeight: 8,
         nativeFrameSource: null,
-      );
+      rgbaToYuv420: fakeProgramRgbaToYuv420,
+      yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
+    );
 
       session.selectAll();
       session.deleteSelected();
@@ -192,6 +195,8 @@ void main() {
           rgba: rgba,
         );
       },
+      rgbaToYuv420: fakeProgramRgbaToYuv420,
+      yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
     );
 
     final id = session.professional.enqueue(ExportPreset.h264);

@@ -9,6 +9,7 @@ import 'package:studio_document/product_shell_program_audio.dart';
 import 'package:studio_document/s1_program_compositor.dart';
 import 'package:studio_editor_ui/workbench_session.dart';
 import 'package:studio_interchange/studio_interchange.dart';
+import '../support/fake_program_yuv420.dart';
 
 final class _LocalEncodeOk implements RenderJobExecutor {
   @override
@@ -104,7 +105,9 @@ Future<String> _runS1Export({
         rgba: rgba,
       );
     },
-  );
+      rgbaToYuv420: fakeProgramRgbaToYuv420,
+      yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
+    );
   final id = session.professional.enqueue(ExportPreset.h264);
   await session.professional.runQueuedJob(id);
   return id;

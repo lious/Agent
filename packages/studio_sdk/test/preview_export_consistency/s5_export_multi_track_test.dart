@@ -8,6 +8,7 @@ import 'package:studio_sdk/s1_native_cpu_frame_source.dart';
 import 'package:studio_sdk/studio_sdk.dart';
 import 'package:test/test.dart';
 import 'package:uuid/uuid.dart';
+import '../support/fake_program_yuv420.dart';
 
 String? _mediaLibrary() {
   final env = Platform.environment['STUDIO_MEDIA_LIBRARY'];
@@ -169,9 +170,10 @@ void main() {
       expect(captures[0]['height'], 72);
       expect(
         captures[0]['stage'],
-        'program-rgba-before-first-encode',
+        'program-yuv420-before-first-encode',
       );
-      expect((captures[0]['rgba'] as List).length, 128 * 72 * 4);
+      final rgbaCaps = captureReceipt['preEncoderRgbaDiagnostic'] as List? ?? captures;
+      expect((rgbaCaps[0]['rgba'] as List).length, 128 * 72 * 4);
 
       final out = File('${root.path}/multi-stack.mp4');
       final receipt = await w.exportVideo(out);
@@ -267,7 +269,9 @@ void main() {
         canvasWidth: cw,
         canvasHeight: ch,
         nativeFrameSource: source,
-      );
+      rgbaToYuv420: fakeProgramRgbaToYuv420,
+      yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
+    );
       final snapshot = NormalizedTimelineSnapshot(
         mediaVersionsByClipId: const {},
         captionEntries: const [],
@@ -480,7 +484,7 @@ void main() {
       expect(captures.length, 1);
       expect(captures[0]['width'], 128);
       expect(captures[0]['height'], 72);
-      expect(captures[0]['stage'], 'program-rgba-before-first-encode');
+      expect(captures[0]['stage'], 'program-yuv420-before-first-encode');
       final probe = await w.media!.probeAsync(out);
       final v = (probe['streams'] as List).singleWhere((s) => s['type'] == 'video');
       expect(v['width'], 64);
