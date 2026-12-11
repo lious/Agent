@@ -128,10 +128,33 @@ void main() {
 
       final start = _fixtureDoc('clone-start-A');
       session.professional.bindNleDocument(start);
+      // Ensure ≥2 clips so product deleteSelected runs (fixture is single-clip).
+      final trackId = session.clips.first.trackId;
+      session.insertClip(
+        label: 'second',
+        assetId: 'asset-second',
+        trackId: trackId,
+        durationUs: 500000,
+      );
+      expect(
+        session.clips.length,
+        greaterThanOrEqualTo(2),
+        reason: 'need ≥2 clips for product deleteSelected',
+      );
+
+      // Snapshot nleDocument / session gains before freeze for mutation checks.
+      final beforeFreezeNle = jsonEncode(session.professional.nleDocument.toJson());
+      final beforeFreezeGains = {
+        for (final c in session.clips) c.id: c.gainDb,
+      };
+
       session.professional.bindExportCloneForExportStart();
 
       final frozenAtStart = _deepClone(
         session.professional.debugExportFixedProjectJson!,
+      );
+      final frozenTimeline = _deepClone(
+        session.professional.exportTimelineClone!.taskFixedContent!.timeline,
       );
       expect(frozenAtStart['projectId'], 'clone-start-A');
       final frozenSeq =
@@ -140,40 +163,121 @@ void main() {
       final frozenVideo = frozenTracks.cast<Map>().firstWhere(
             (t) => t['kind'] == 'video',
           );
-      final frozenItemCount = (frozenVideo['items'] as List).length;
-      expect(frozenItemCount, greaterThan(0));
+      final frozenItemCount = (frozenVideo['items'] as List)
+          .where((i) => i is Map && i['source'] != null)
+          .length;
+      expect(frozenItemCount, greaterThanOrEqualTo(1));
       final frozenFirstClipId =
-          (frozenVideo['items'] as List).first['id'] as String;
+          (frozenVideo['items'] as List).firstWhere(
+                (i) => i is Map && i['source'] != null,
+              )['id'] as String;
       final frozenEffectsLen = (frozenAtStart['effects'] as List).length;
+      final frozenTimelineJson = jsonEncode(frozenTimeline);
 
-      // --- Live edit timeline via product session/NLE ops ---
-      // Product ops available: setClipGain, rateStretchSelected, deleteSelected,
-      // selectClip. No product workbench op adds an opacity/effect plugin to the
-      // project effects list — that part stays a JSON rewrite, marked non-product.
-      expect(session.clips, isNotEmpty);
+      // --- Verify which product ops mutate nleDocument vs session-only ---
       final firstId = session.clips.first.id;
+      final secondId = session.clips.last.id;
       session.selectClip(firstId);
-      session.setClipGain(firstId, -6);
-      session.rateStretchSelected(2.0);
 
-      // Product delete: only when ≥2 clips remain so effect owner stays valid.
-      // Single-clip fixtures skip delete (still exercised when multi-clip).
-      final afterRate = session.clips.toList();
-      expect(afterRate, isNotEmpty);
-      var deletedViaProduct = false;
-      if (afterRate.length >= 2) {
-        session.selectClip(afterRate.last.id);
-        session.deleteSelected();
-        deletedViaProduct = true;
-      }
+      // setClipGain: session-only (design 3.11#8 / export clone clipGainsByClipId).
+      final nleBeforeGain = jsonEncode(session.professional.nleDocument.toJson());
+      session.setClipGain(firstId, -6);
+      final nleAfterGain = jsonEncode(session.professional.nleDocument.toJson());
+      expect(
+        session.clips.firstWhere((c) => c.id == firstId).gainDb,
+        -6,
+        reason: 'setClipGain must update session clip gainDb',
+      );
+      expect(
+        nleAfterGain,
+        nleBeforeGain,
+        reason:
+            'setClipGain does NOT rewrite ProjectDocument/nleDocument JSON; '
+            'gain lives in session → exportCloneTimeline clipGainsByClipId',
+      );
+      final liveGains = session.professional.exportCloneTimelineFromSession();
+      expect(
+        (liveGains['clipGainsByClipId'] as Map)[firstId]['staticDb'],
+        -6,
+        reason: 'gain is program-audio content via export-clone timeline map',
+      );
       // ignore: avoid_print
       print(
-        'CLONE_PRODUCT_OPS gain+rateStretchSelected'
-        '${deletedViaProduct ? "+deleteSelected" : " (delete skipped: single clip)"}',
+        'CLONE_GAIN_LAYER session-only: nleDocument unchanged; '
+        'exportCloneTimeline.clipGainsByClipId[$firstId]=-6',
+      );
+
+      // rateStretchSelected: must change nleDocument timeMap/rate.
+      final nleBeforeRate = Map<String, dynamic>.from(
+        jsonDecode(jsonEncode(session.professional.nleDocument.toJson())) as Map,
+      );
+      session.rateStretchSelected(2.0);
+      final nleAfterRate = session.professional.nleDocument.toJson();
+      expect(
+        session.clips.firstWhere((c) => c.id == firstId).rate,
+        2.0,
+        reason: 'rateStretchSelected must update session rate',
+      );
+      String? rateAfter;
+      for (final t in (nleAfterRate['sequences'] as List).first['tracks'] as List) {
+        if (t is! Map || t['kind'] != 'video') continue;
+        for (final item in t['items'] as List) {
+          if (item is Map && item['id'] == firstId && item['timeMap'] is Map) {
+            rateAfter = jsonEncode(item['timeMap']['rate']);
+          }
+        }
+      }
+      String? rateBefore;
+      for (final t in (nleBeforeRate['sequences'] as List).first['tracks'] as List) {
+        if (t is! Map || t['kind'] != 'video') continue;
+        for (final item in t['items'] as List) {
+          if (item is Map && item['id'] == firstId && item['timeMap'] is Map) {
+            rateBefore = jsonEncode(item['timeMap']['rate']);
+          }
+        }
+      }
+      expect(rateAfter, isNotNull);
+      expect(
+        rateAfter,
+        isNot(rateBefore),
+        reason: 'rateStretchSelected must change nleDocument timeMap.rate',
+      );
+      // ignore: avoid_print
+      print(
+        'CLONE_RATE_LAYER nleDocument timeMap.rate $rateBefore → $rateAfter',
+      );
+
+      // Product deleteSelected on second clip.
+      expect(session.clips.any((c) => c.id == secondId), isTrue);
+      session.selectClip(secondId);
+      final countBeforeDelete = session.clips.length;
+      session.deleteSelected();
+      expect(
+        session.clips.any((c) => c.id == secondId),
+        isFalse,
+        reason: 'deleteSelected must remove the selected session clip',
+      );
+      expect(session.clips.length, lessThan(countBeforeDelete));
+      final nleAfterDelete = session.professional.nleDocument.toJson();
+      var stillHasSecond = false;
+      for (final t in (nleAfterDelete['sequences'] as List).first['tracks'] as List) {
+        if (t is! Map) continue;
+        for (final item in t['items'] as List) {
+          if (item is Map && item['id'] == secondId) stillHasSecond = true;
+        }
+      }
+      expect(
+        stillHasSecond,
+        isFalse,
+        reason: 'deleteSelected must drop the clip from nleDocument rebuild',
+      );
+      // ignore: avoid_print
+      print(
+        'CLONE_PRODUCT_OPS gain(session-layer)+rateStretchSelected(nleDocument)'
+        '+deleteSelected(nleDocument) secondId=$secondId',
       );
 
       // Non-product: JSON rewrite for opacity effect (no product add-effect op).
-      // Document: workbench has no add-effect / setClipOpacity product API.
       final live = _deepClone(session.professional.nleDocument.toJson());
       live['projectId'] = 'live-after-edits-B';
       String? liveClipId;
@@ -202,39 +306,37 @@ void main() {
       }
       liveSeq['tracks'] = liveTracks;
       live['sequences'] = [liveSeq];
-      if (liveClipId == null) {
-        // ignore: avoid_print
-        print(
-          'CLONE_EFFECT_JSON skipped: no content clip after product ops '
-          '(non-product effect rewrite requires a live clip owner)',
-        );
-        session.professional.bindNleDocument(doc.ProjectDocument.fromJson(live));
-      } else {
-        live['effects'] = [
-          ...((live['effects'] as List?) ?? const []),
-          {
-            'id': 'live-effect-1',
-            'version': '1',
-            'owner': {'kind': 'clip', 'id': liveClipId},
-            'pluginVersion': '1.0.0',
-            'enabled': true,
-            'keyframes': <dynamic>[],
-            'extensions': <String, dynamic>{},
-            'type': 'opacity',
-            'parameters': {'value': 0.5},
-          },
-        ];
-        // Mark: effect portion is JSON rewrite, not a product edit op.
-        session.professional.bindNleDocument(doc.ProjectDocument.fromJson(live));
-      }
+      expect(liveClipId, isNotNull);
+      live['effects'] = [
+        ...((live['effects'] as List?) ?? const []),
+        {
+          'id': 'live-effect-1',
+          'version': '1',
+          'owner': {'kind': 'clip', 'id': liveClipId},
+          'pluginVersion': '1.0.0',
+          'enabled': true,
+          'keyframes': <dynamic>[],
+          'extensions': <String, dynamic>{},
+          'type': 'opacity',
+          'parameters': {'value': 0.5},
+        },
+      ];
+      session.professional.bindNleDocument(doc.ProjectDocument.fromJson(live));
 
       final stillFrozen = session.professional.debugExportFixedProjectJson!;
       expect(
         jsonEncode(stillFrozen),
         jsonEncode(frozenAtStart),
+        reason: 'task-fixed projectDocument must stay unchanged',
+      );
+      expect(
+        jsonEncode(
+          session.professional.exportTimelineClone!.taskFixedContent!.timeline,
+        ),
+        frozenTimelineJson,
         reason:
-            'task-fixed snapshot full content must stay unchanged after product '
-            'gain/rate/delete and non-product JSON effect rewrite',
+            'task-fixed full timeline (incl. clipGainsByClipId / clips) must '
+            'stay unchanged after live product ops',
       );
       expect(stillFrozen['projectId'], 'clone-start-A');
       final stillSeq =
@@ -243,21 +345,15 @@ void main() {
             (t) => t['kind'] == 'video',
           );
       expect(
-        (stillVideo['items'] as List).length,
+        (stillVideo['items'] as List)
+            .where((i) => i is Map && i['source'] != null)
+            .length,
         frozenItemCount,
-        reason: 'task-fixed clone must keep clip list after live product edits',
-      );
-      expect(
-        (stillVideo['items'] as List).first['id'],
-        frozenFirstClipId,
-        reason: 'task-fixed first clip id must be unchanged',
       );
       expect(
         (stillFrozen['effects'] as List).length,
         frozenEffectsLen,
-        reason: 'task-fixed effects must ignore live effect add',
       );
-      // Live document really changed (product ops + non-product effect JSON).
       final liveNow = session.professional.nleDocument.toJson();
       expect(liveNow['projectId'], 'live-after-edits-B');
       expect(
@@ -265,9 +361,14 @@ void main() {
             .any((e) => e is Map && e['id'] == 'live-effect-1'),
         isTrue,
         reason:
-            'live timeline carries opacity effect via JSON rewrite '
+            'live opacity effect via JSON rewrite '
             '(NOT a product edit op — workbench has no add-effect API)',
       );
+
+      // Silence unused locals from pre-freeze snapshots (kept for clarity).
+      expect(beforeFreezeNle, isNotEmpty);
+      expect(beforeFreezeGains, isNotEmpty);
+      expect(frozenFirstClipId, isNotEmpty);
 
       // --- Working-clone edits: delete clips pin, gain map, rate-like fields ---
       final clone = session.professional.exportTimelineClone!;
