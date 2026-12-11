@@ -12,6 +12,23 @@ bool isS2FileLutEffectType(String type) =>
     type == 'fileLut' ||
     type.startsWith('lut');
 
+/// Sequence-owned timeline file LUT (design 3.11 item 9). Not a clip
+/// raster node — applied on the program frame after native sample.
+bool isAdmittedSequenceFileLut(Map<String, dynamic> d, Map effect) {
+  if (effect['enabled'] == false) return false;
+  final type = effect['type'];
+  if (type is! String || !isS2FileLutEffectType(type)) return false;
+  if (effect['pluginVersion'] != '1.0.0') return false;
+  final owner = effect['owner'];
+  if (owner is! Map || owner['kind'] != 'sequence') return false;
+  final sequences = d['sequences'] as List? ?? const [];
+  if (sequences.isEmpty) return false;
+  if (owner['id'] != sequences[0]['id']) return false;
+  if ((effect['extensions'] as Map?)?.isNotEmpty ?? false) return false;
+  if ((effect['keyframes'] as List?)?.isNotEmpty ?? false) return false;
+  return true;
+}
+
 /// Minimal IRIDAS `.cube` 3D LUT for program-compositor evaluation
 /// (design 3.11 item 9). Not ffmpeg lut3d.
 final class S2FileLut3d {

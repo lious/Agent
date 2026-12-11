@@ -56,7 +56,9 @@ void requireLocalEditingWritable(ProjectDocument project) {
   };
   if ((d['effects'] as List).any(
     (e) =>
-        !consumed.contains(e['id']) && !isAdmittedSequenceLumaWipe(d, e as Map),
+        !consumed.contains(e['id']) &&
+        !isAdmittedSequenceLumaWipe(d, e as Map) &&
+        !isAdmittedSequenceFileLut(d, e as Map),
   )) {
     throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
   }

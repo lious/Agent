@@ -1177,6 +1177,52 @@ final class StudioWorkspace {
   /// When [document] is not the live project, live edits do not abort the
   /// preview with [PREVIEW_PROJECT_CHANGED] — required for export-task frames
   /// that must stay fixed after export start.
+
+  /// Design 3.11 item 9: same Dart file-LUT evaluation as [S1ProgramCompositor]
+  /// (before captions). Foundation still preview must not skip program LUTs
+  /// that encodeS1 applies via fixedProjectJson / programEffects.
+  SourcePreviewFrame _applyTimelineFileLutsToPreviewFrame(
+    SourcePreviewFrame frame,
+    ProjectDocument document,
+  ) {
+    final applied = applyFileLutsFromProjectJson(
+      ProgramFramePixels(
+        frame: const ProgramFrame(
+          deliveryFrameIndex: 0,
+          effectEvaluationId: 'foundation-still-preview',
+        ),
+        width: frame.width,
+        height: frame.height,
+        rgba: Uint8List.fromList(frame.rgba),
+      ),
+      project: Map<String, dynamic>.from(document.toJson()),
+    );
+    if (identical(applied.rgba, frame.rgba) ||
+        applied.rgba.length != frame.rgba.length) {
+      // No LUT / length guard — rebuild frame map when pixels changed.
+    }
+    final same = applied.rgba.length == frame.rgba.length;
+    var changed = !same;
+    if (same) {
+      for (var i = 0; i < applied.rgba.length; i++) {
+        if (applied.rgba[i] != frame.rgba[i]) {
+          changed = true;
+          break;
+        }
+      }
+    }
+    if (!changed) return frame;
+    return SourcePreviewFrame({
+      'width': applied.width,
+      'height': applied.height,
+      'rgba': applied.rgba,
+      'pts': frame.pts.toString(),
+      'startPts': frame.startPts.toString(),
+      'timeBase': frame.timeBase.toJson(),
+      'packetsRead': frame.packetsRead,
+    });
+  }
+
   Future<SourcePreviewFrame> previewTimelineDocumentAt(
     ProjectDocument document,
     Q time,
@@ -1268,15 +1314,18 @@ final class StudioWorkspace {
       if (trackLiveProject && current.hash != liveAtStart.hash) {
         throw const StudioException('PREVIEW_PROJECT_CHANGED');
       }
-      return SourcePreviewFrame({
-        'width': graph.previewWidth,
-        'height': graph.previewHeight,
-        'rgba': rgba,
-        'pts': '0',
-        'startPts': '0',
-        'timeBase': Q.of(1).toJson(),
-        'packetsRead': 0,
-      });
+      return _applyTimelineFileLutsToPreviewFrame(
+        SourcePreviewFrame({
+          'width': graph.previewWidth,
+          'height': graph.previewHeight,
+          'rgba': rgba,
+          'pts': '0',
+          'startPts': '0',
+          'timeBase': Q.of(1).toJson(),
+          'packetsRead': 0,
+        }),
+        document,
+      );
     }
     final result = await previewAssetSource(
       point.assetId!,
@@ -1292,7 +1341,7 @@ final class StudioWorkspace {
     if (trackLiveProject && current.hash != liveAtStart.hash) {
       throw const StudioException('PREVIEW_PROJECT_CHANGED');
     }
-    return result;
+    return _applyTimelineFileLutsToPreviewFrame(result, document);
   }
 
   ProjectDocument setDissolve(
