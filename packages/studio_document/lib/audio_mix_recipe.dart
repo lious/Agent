@@ -5,6 +5,7 @@ import 'package:studio_contracts/studio_contracts.dart';
 import 'audio_bus.dart';
 import 'clip_gain.dart';
 import 'time.dart';
+import 'retime.dart';
 
 /// Compile official mix sources from a project document and already-decoded
 /// 48k PCM. Muted / silent tracks and disabled clips are omitted, not mixed.
@@ -41,11 +42,8 @@ List<PcmInput> compileOfficialMixInputs({
       if (samples == null) {
         throw const StudioException('AUDIO_PCM_INVALID');
       }
-      final timeMap = clip['timeMap'] as Map;
-      if (timeMap['kind'] != 'linear') {
-        throw const StudioException('FEATURE_NOT_IMPLEMENTED');
-      }
-      final rate = Q.fromJson(timeMap['rate']);
+      final retime = RetimeMap.fromClipTimeMap(Map<String, dynamic>.from(clip as Map));
+      final rate = retime.rate;
       final official = officialClipGain(project, clip as Map);
       inputs.add(
         PcmInput(
@@ -75,12 +73,21 @@ Map<String, dynamic> officialClipGainForAudioSegment(
   Map clip,
 ) {
   final official = officialClipGain(project, clip);
-  final timeMap = clip['timeMap'] as Map? ?? const {'kind': 'linear', 'rate': {'n': '1', 'd': 1}};
-  final rate = timeMap['rate'] is Map
-      ? Q.fromJson(Map<String, dynamic>.from(timeMap['rate'] as Map))
-      : Q.of(1);
+  final timeMap = Map<String, dynamic>.from(
+    clip['timeMap'] as Map? ??
+        const {
+          'kind': 'linear',
+          'rate': {'n': '1', 'd': 1},
+        },
+  );
+  final retime = RetimeMap.fromClipTimeMap({
+    ...clip,
+    'timeMap': timeMap,
+  });
+  final rate = retime.rate;
   return {
     'gainDb': official.staticDb,
+    'timeMap': timeMap,
     if (official.automation != null)
       'automation': {
         'points': [
@@ -154,6 +161,49 @@ Float32List mapConstantRateStereoPcm({
       Rounding.tiesToEven,
     ).toInt();
     // Half-open timeline: last dest frame can ties-round to srcFrames.
+    if (srcIndex == srcFrames && srcFrames > 0) {
+      srcIndex = srcFrames - 1;
+    }
+    if (srcIndex < 0 || srcIndex >= srcFrames) {
+      throw const StudioException('AUDIO_PCM_INVALID');
+    }
+    out[i * 2] = source[srcIndex * 2];
+    out[i * 2 + 1] = source[srcIndex * 2 + 1];
+  }
+  return out;
+}
+
+
+/// Map decoded source PCM onto destination frames with [RetimeMap.sourceAt]
+/// (design 3.11 item 10). Same mapping video uses; linear reduces to
+/// [mapConstantRateStereoPcm].
+Float32List mapRetimeStereoPcm({
+  required Float32List source,
+  required int destFrames,
+  required RetimeMap map,
+}) {
+  if (map.kind == 'linear') {
+    return mapConstantRateStereoPcm(
+      source: source,
+      destFrames: destFrames,
+      rate: map.rate,
+    );
+  }
+  if (destFrames < 1 || source.length % 2 != 0) {
+    throw const StudioException('AUDIO_PCM_INVALID');
+  }
+  final srcFrames = source.length ~/ 2;
+  final out = Float32List(destFrames * 2);
+  for (var i = 0; i < destFrames; i++) {
+    final local = Q.of(i, 48000);
+    // Last dest frame may sit at duration; clamp into sourceAt domain.
+    final u = local > map.duration ? map.duration : local;
+    final sourceOffset = map.sourceAt(u);
+    var srcIndex = sampleIndex(
+      sourceOffset,
+      48000,
+      Rounding.tiesToEven,
+    ).toInt();
     if (srcIndex == srcFrames && srcFrames > 0) {
       srcIndex = srcFrames - 1;
     }

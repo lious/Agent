@@ -1,3 +1,4 @@
+import 'retime.dart';
 import 'package:studio_contracts/studio_contracts.dart';
 
 import 'studio_document.dart';
@@ -124,13 +125,8 @@ final class TimelineVideoGraph {
         }
       }
       if (clip['source'] != null) {
-        final tm = clip['timeMap'];
-        if (tm is! Map || tm['kind'] != 'linear') {
-          throw const StudioException('RETIME_RENDER_NOT_IMPLEMENTED');
-        }
-        if (Q.fromJson(tm['rate']) <= Q.of(0)) {
-          throw const StudioException('TIME_MAP_MISMATCH');
-        }
+        // Design 3.11 item 10: linear + piecewise via RetimeMap; curves refuse.
+        RetimeMap.fromClipTimeMap(clip as Map);
       }
     }
   }
@@ -216,8 +212,10 @@ final class TimelineVideoGraph {
     c['source']['id'] as String,
     c['source']['version'] as String,
     Q.fromJson(c['sourceRange']['start']) +
-        (time - Q.fromJson(c['timelineRange']['start'])) *
-            Q.fromJson(c['timeMap']['rate']),
+        clipSourceOffsetAt(
+          c,
+          time - Q.fromJson(c['timelineRange']['start']),
+        ),
     clipOpacityQ16(
       _document,
       c,
@@ -430,7 +428,7 @@ final class TimelineVideoGraph {
         source['id'] as String,
         source['version'] as String,
         Q.fromJson(c['sourceRange']['start']) +
-            (time - start) * Q.fromJson(c['timeMap']['rate']),
+            clipSourceOffsetAt(c, time - start),
         clipOpacityQ16(_document, c, time - start),
         clipTransform2d(_document, c, time - start),
         null,

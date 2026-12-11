@@ -94,17 +94,37 @@ Map<String, dynamic> _prepareAudio(
         var pcm = Float32List.fromList(
           bytes.buffer.asFloat32List(bytes.offsetInBytes, decodeN * 2),
         );
+        final timeMapRaw = segment['timeMap'];
         final rateRaw = segment['rate'];
-        final rate = rateRaw is Map
-            ? Q.fromJson(Map<String, dynamic>.from(rateRaw))
-            : Q.of(1);
-        if (rate != Q.of(1) || decodeN != destN) {
-          // Constant linear rate: same sourceTime=timelineOffset*rate as video.
-          pcm = mapConstantRateStereoPcm(
-            source: pcm,
-            destFrames: destN,
-            rate: rate,
-          );
+        if (timeMapRaw is Map) {
+          final clipLike = {
+            'timeMap': Map<String, dynamic>.from(timeMapRaw),
+            'timelineRange': {
+              'start': {'n': '0', 'd': 1},
+              'duration': Q.of(destN, 48000).toJson(),
+            },
+          };
+          final retime = RetimeMap.fromClipTimeMap(clipLike);
+          if (retime.kind != 'linear' ||
+              retime.rate != Q.of(1) ||
+              decodeN != destN) {
+            pcm = mapRetimeStereoPcm(
+              source: pcm,
+              destFrames: destN,
+              map: retime,
+            );
+          }
+        } else {
+          final rate = rateRaw is Map
+              ? Q.fromJson(Map<String, dynamic>.from(rateRaw))
+              : Q.of(1);
+          if (rate != Q.of(1) || decodeN != destN) {
+            pcm = mapConstantRateStereoPcm(
+              source: pcm,
+              destFrames: destN,
+              rate: rate,
+            );
+          }
         }
         pcmByIndex.add(pcm);
       } finally {

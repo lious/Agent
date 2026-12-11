@@ -77,20 +77,13 @@ final class S1NativeCpuFrameSource {
 
     final docJson = Map<String, dynamic>.from(doc.toJson());
     final videoTracks = videoTracksSortedByOrder(docJson);
-    // Design §4.2: constant linear rate shares sourceTime=timelineOffset*rate
-    // with program audio prepare remap. Piecewise / curves still refused.
+    // Design 3.11 item 10: linear + piecewise share RetimeMap.sourceAt with
+    // program audio. Curves / missing knots still refuse.
     for (final track in videoTracks) {
       for (final item in (track['items'] as List? ?? const [])) {
         if (item is! Map) continue;
-        final timeMap = item['timeMap'];
-        if (timeMap is! Map) continue;
-        if (timeMap['kind'] != 'linear') {
-          throw const StudioException('RETIME_RENDER_NOT_IMPLEMENTED');
-        }
-        if (Q.fromJson(Map<String, dynamic>.from(timeMap['rate'] as Map)) <=
-            Q.of(0)) {
-          throw const StudioException('TIME_MAP_MISMATCH');
-        }
+        if (item['timeMap'] is! Map) continue;
+        RetimeMap.fromClipTimeMap(Map<String, dynamic>.from(item));
       }
     }
 

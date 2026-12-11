@@ -100,14 +100,11 @@ final class NativeProductShellProgramAudioEvaluator
     for (final contribution in contributions) {
       final track = contribution.track;
       final clip = contribution.clip;
-      final timeMap = Map<String, dynamic>.from(clip['timeMap'] as Map);
-      // Design §4.2: constant linear rate only; speed curve / piecewise out of batch.
-      if (timeMap['kind'] != 'linear') {
-        throw const StudioException('RETIME_RENDER_NOT_IMPLEMENTED');
-      }
-      final rate = Q.fromJson(
-        Map<String, dynamic>.from(timeMap['rate'] as Map),
+      // Design 3.11 item 10: linear + piecewise via RetimeMap.sourceAt.
+      final retime = RetimeMap.fromClipTimeMap(
+        Map<String, dynamic>.from(clip),
       );
+      final rate = retime.rate;
       final source = clip['source'];
       if (source is! Map) {
         throw const StudioException('SOURCE_REQUIRED');

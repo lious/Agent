@@ -2668,11 +2668,10 @@ final class StudioWorkspace {
       for (final contribution in contributions) {
         final track = contribution.track;
         final clip = contribution.clip;
-        final timeMap = clip['timeMap'] as Map;
-        if (timeMap['kind'] != 'linear') {
-          throw const StudioException('RETIME_RENDER_NOT_IMPLEMENTED');
-        }
-        if (Q.fromJson(timeMap['rate']) <= Q.of(0)) {
+        final retime = RetimeMap.fromClipTimeMap(
+          Map<String, dynamic>.from(clip as Map),
+        );
+        if (retime.rate <= Q.of(0)) {
           throw const StudioException('TIME_MAP_MISMATCH');
         }
         final asset = (d['assets'] as List).singleWhere(
@@ -3088,11 +3087,10 @@ final class StudioWorkspace {
       if (track['muted'] == true) continue;
       for (final clip in track['items']) {
         if (clip['source'] == null || clip['enabled'] == false) continue;
-        final timeMap = clip['timeMap'] as Map;
-        if (timeMap['kind'] != 'linear') {
-          throw const StudioException('RETIME_RENDER_NOT_IMPLEMENTED');
-        }
-        final clipRate = Q.fromJson(timeMap['rate']);
+        final retime = RetimeMap.fromClipTimeMap(
+          Map<String, dynamic>.from(clip as Map),
+        );
+        final clipRate = retime.rate;
         if (clipRate <= Q.of(0)) {
           throw const StudioException('TIME_MAP_MISMATCH');
         }

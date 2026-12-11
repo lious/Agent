@@ -346,7 +346,7 @@ void main() {
     },
   );
 
-  test('program audio evaluator refuses non-linear timeMap kind', () async {
+  test('program audio evaluator admits piecewise timeMap via RetimeMap', () async {
     final lib = _lib();
     if (lib == null) fail('native libstudio_media.so required');
     final root = Directory.systemTemp.createTempSync('s5-retime-pw-');
@@ -415,20 +415,13 @@ void main() {
       resolveBlobFile: w.resolveBlob,
     );
     final prepDir = Directory('${root.path}/prep')..createSync();
-    await expectLater(
-      evaluator.prepareProgramAudio(
-        projectDocument: json,
-        includeEmbeddedAudioInProgramAudio: true,
-        limiterChoice: const ProgramLimiterChoice(enabled: false),
-        directory: prepDir.path,
-      ),
-      throwsA(
-        isA<StudioException>().having(
-          (e) => e.code,
-          'code',
-          'RETIME_RENDER_NOT_IMPLEMENTED',
-        ),
-      ),
+    // Design 3.11 item 10: piecewise admitted via RetimeMap.sourceAt.
+    final result = await evaluator.prepareProgramAudio(
+      projectDocument: json,
+      includeEmbeddedAudioInProgramAudio: true,
+      limiterChoice: const ProgramLimiterChoice(enabled: false),
+      directory: prepDir.path,
     );
+    expect(result, isNotNull);
   });
 }
