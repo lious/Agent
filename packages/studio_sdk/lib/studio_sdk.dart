@@ -2920,9 +2920,9 @@ final class StudioWorkspace {
     // stays the stored identity for the returned snapshotHash / revision.
     final sampled = await admitWorkbenchMediaForPictureSampling(snapshot);
     requireLocalEditingWritable(sampled);
-    if ((sampled.toJson()['captions'] as List).isNotEmpty) {
-      throw const StudioException('CAPTION_RENDER_POLICY_NOT_IMPLEMENTED');
-    }
+    // Design 3.11 item 5: non-empty captions are drawn by the same program
+    // compositor (encodeS1 + coverageForCaption). Do not refuse with
+    // CAPTION_RENDER_POLICY_NOT_IMPLEMENTED.
     // S2: colorBasic/crop/opacity/dissolve/luma admitted; file LUT and other
     // transition kinds refuse honestly (not silent drop).
     admitS2ProgramEffectsFromProjectJson(sampled.toJson());
@@ -3305,22 +3305,21 @@ final class StudioWorkspace {
       var videoReencodedAfterCompose = false;
       var exportFile = stage;
       if (simpleS1UncompressedEncode) {
-        // S4: wire studio_text_shaper coverage into encodeS1 compositor.
-        // Product exportVideo still refuses non-empty captions at the gate
-        // (CAPTION_RENDER_POLICY_NOT_IMPLEMENTED, frozen UI/SDK tests).
-        // CaptionEntries stay empty here until that gate can open without
-        // changing frozen expectations; coverage is unused for caption-free
-        // encodes. Product-shell OfflineRenderOutlet uses the demo compositor
-        // that already injects coverage + captionEntriesFromProjectJson.
-        // Prefer engineering fontRefs→CAS; STUDIO_CAPTION_FONT is demo-only
-        // fallback (not product font admission). Caption entries stay empty
-        // here while exportVideo still gates non-empty captions.
+        // Design 3.11 item 5 / S4: same compositor draws project captions.
+        // Prefer engineering fontRefs→CAS by content hash; STUDIO_CAPTION_FONT
+        // is demo-only fallback and must not impersonate project fontRefs.
+        // Missing font → AssFontLayoutPolicy / ASS_LAYOUT_MAY_CHANGE; unresolved
+        // with failed fallback fails honestly.
         CaptionCoverageForCaption? encodeCoverage =
             await coverageForCaptionFromProjectFontRefs(
               projectJson: d,
               resolveBlob: resolveBlob,
             );
-        if (encodeCoverage == null) {
+        final fontRefs = d['fontRefs'];
+        final hasProjectFontRefs = fontRefs is List && fontRefs.isNotEmpty;
+        // Design 3.11 item 5: never let demo font impersonate project fontRefs.
+        // Demo fallback only when the project has no fontRefs at all.
+        if (encodeCoverage == null && !hasProjectFontRefs) {
           final exportCaptionFont = Platform.environment['STUDIO_CAPTION_FONT'];
           if (exportCaptionFont != null &&
               exportCaptionFont.isNotEmpty &&
@@ -3357,8 +3356,11 @@ final class StudioWorkspace {
           compositor: compositor,
           snapshot: NormalizedTimelineSnapshot(
             mediaVersionsByClipId: const {},
-            captionEntries: const [],
-            captionFonts: const [],
+            captionEntries: captionEntriesFromProjectJson(d),
+            captionFonts: [
+              for (final f in (d['captionFonts'] as List? ?? const []))
+                f.toString(),
+            ],
             clipGainsByClipId: const {},
             includeEmbeddedAudioInProgramAudio: includeEmbeddedAudio,
             fixedProjectJson: Map<String, dynamic>.from(d),

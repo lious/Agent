@@ -15,7 +15,7 @@ void requireLocalEditingWritable(ProjectDocument project) {
     'characters',
     'shots',
     'generationRecords',
-    'fontRefs',
+    // Design 3.11 item 5: fontRefs no longer refuse local writable.
     'modelRefs',
   ]) {
     if ((d[table] as List).isNotEmpty) {
@@ -23,7 +23,9 @@ void requireLocalEditingWritable(ProjectDocument project) {
     }
   }
   requireAdmittedRequiredFeatures(d);
-  if ((d['extensions'] as Map).isNotEmpty || d['defaultFontRef'] != null) {
+  // Design 3.11 item 5: defaultFontRef no longer refuses local writable.
+  // Font bytes still resolve by fontRefs content hash; mismatch is not that font.
+  if ((d['extensions'] as Map).isNotEmpty) {
     throw const StudioException('FEATURE_NOT_IMPLEMENTED');
   }
   final sequences = d['sequences'] as List, buses = d['audioBuses'] as List;
