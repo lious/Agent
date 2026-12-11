@@ -74,7 +74,20 @@ void main() {
           required text,
           required canvas,
           required motion,
-        }) => null,
+        }) {
+          // Item 5: null coverage is an honest S4_CAPTION_GLYPH_UNAVAILABLE.
+          // This monitor fps test only needs compose to succeed with captions present.
+          return doc.CaptionGlyphCoverage(
+            coverage: Uint8List.fromList(List.filled(4, 255)),
+            width: 2,
+            height: 2,
+            originX: 2,
+            originY: 2,
+            fillR: 0,
+            fillG: 255,
+            fillB: 0,
+          );
+        },
         nativeFrameSource: (input) {
           seen = input.snapshot;
           return ProgramFramePixels(

@@ -113,11 +113,11 @@ Future<void> expectExportVideoDrawsProjectCaptions(
     reason: 'need a delivery frame covered by project captions',
   );
 
-  final withResult = await w.exportVideo(
+final withResult = await w.exportVideo(
     destination,
     captureFrames: [coveredFrame!],
   );
-  expect(
+expect(
     destination.existsSync(),
     isTrue,
     reason: 'exportVideo must write the output file when captions are drawn',
@@ -176,11 +176,11 @@ Future<void> expectExportVideoDrawsProjectCaptions(
   final withoutFile = File('${destination.path}.no-caption-on-frame.mp4');
   if (withoutFile.existsSync()) withoutFile.deleteSync();
   try {
-    final withoutResult = await w.exportVideo(
+final withoutResult = await w.exportVideo(
       withoutFile,
       captureFrames: [coveredFrame],
     );
-    expect(withoutFile.existsSync(), isTrue);
+expect(withoutFile.existsSync(), isTrue);
     final withoutRgba = _programRgba(withoutResult);
 
     expect(

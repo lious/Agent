@@ -13,6 +13,7 @@ Q durOf(Map c) => Q.fromJson(c['timelineRange']['duration']);
 Q startOf(Map c) => Q.fromJson(c['timelineRange']['start']);
 
 void main() {
+  LiveTestWidgetsFlutterBinding.ensureInitialized();
   testWidgets(
     'REAL path: split keeps a left cue, leave-gap trim leaves an absolute remnant, undo/archive/sidecar, no MP4',
     (tester) async {

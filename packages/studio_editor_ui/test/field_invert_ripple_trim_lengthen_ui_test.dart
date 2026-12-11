@@ -18,6 +18,7 @@ Map videoOf(ProjectDocument p, String id) =>
     moveVideos(p).singleWhere((c) => c['id'] == id);
 
 void main() {
+  LiveTestWidgetsFlutterBinding.ensureInitialized();
   testWidgets(
     'REAL path: invert ripple-trim-lengthen of the left remnant after a later marker edit, undo/archive/sidecar, no MP4',
     (tester) async {

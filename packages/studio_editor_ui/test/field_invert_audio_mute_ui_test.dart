@@ -16,6 +16,7 @@ Map trackOf(ProjectDocument p, String kind) =>
     );
 
 void main() {
+  LiveTestWidgetsFlutterBinding.ensureInitialized();
   testWidgets(
     'REAL path: invert audio mute after a leave-gap move, undo/archive/sidecar, no MP4',
     (tester) async {

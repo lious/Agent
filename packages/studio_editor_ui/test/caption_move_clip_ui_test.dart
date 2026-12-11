@@ -13,6 +13,7 @@ Q durOf(Map c) => Q.fromJson(c['timelineRange']['duration']);
 Q startOf(Map c) => Q.fromJson(c['timelineRange']['start']);
 
 void main() {
+  LiveTestWidgetsFlutterBinding.ensureInitialized();
   testWidgets(
     'REAL path: extract, move a clipLocal cue on linked AV, undo/archive/sidecar, no MP4',
     (tester) async {
@@ -55,7 +56,6 @@ void main() {
       });
       await tester.pumpWidget(FoundationApp(workspace: workspace));
       await tester.pumpAndSettle();
-
       ScrollableState foundationScrollState() {
         final host = tester.element(find.byKey(const Key('foundation-scroll')));
         ScrollableState? found;
@@ -72,114 +72,86 @@ void main() {
         return found!;
       }
 
-      Future<void> ensureCaptionPanelCollapsed() async {
-        if (find.byKey(const Key('caption-path')).evaluate().isEmpty) return;
-        final panel = find.byKey(const Key('caption-panel'));
-        if (panel.hitTestable().evaluate().isEmpty) {
-          foundationScrollState().position.jumpTo(0);
+      Future<void> scrollKeyIntoView(String key, {int maxSteps = 60}) async {
+        final f = find.byKey(Key(key));
+        if (f.hitTestable().evaluate().isNotEmpty) return;
+        final position = foundationScrollState().position;
+        position.jumpTo(0);
+        await tester.pump();
+        var offset = 0.0;
+        for (var step = 0;
+            step < maxSteps && f.hitTestable().evaluate().isEmpty;
+            step++) {
+          final max = foundationScrollState().position.maxScrollExtent;
+          offset += 250;
+          if (offset > max + 1) {
+            foundationScrollState().position.jumpTo(max);
+            await tester.pump();
+            break;
+          }
+          foundationScrollState().position.jumpTo(offset.clamp(0.0, max));
+          await tester.pump();
+        }
+        if (f.evaluate().isNotEmpty && f.hitTestable().evaluate().isEmpty) {
+          await tester.ensureVisible(f.first);
           for (var i = 0; i < 12; i++) {
             await tester.pump(const Duration(milliseconds: 16));
           }
-          // Panel is below media controls; walk down until hit-testable.
-          final position = foundationScrollState().position;
-          var offset = 0.0;
-          while (panel.hitTestable().evaluate().isEmpty &&
-              offset <= position.maxScrollExtent) {
-            offset += 300;
-            position.jumpTo(offset.clamp(0.0, position.maxScrollExtent));
-            await tester.pump();
-          }
-        }
-        if (panel.hitTestable().evaluate().isEmpty) return;
-        await tester.tap(panel.hitTestable().first);
-        for (var i = 0; i < 20; i++) {
-          await tester.pump(const Duration(milliseconds: 16));
         }
       }
 
       Future<void> ensureCaptionPanelExpanded() async {
         final path = find.byKey(const Key('caption-path'));
-        if (path.evaluate().isNotEmpty) return;
+        if (path.hitTestable().evaluate().isNotEmpty) return;
+        await scrollKeyIntoView('caption-panel');
         final panel = find.byKey(const Key('caption-panel'));
-        if (panel.hitTestable().evaluate().isEmpty) {
-          final position = foundationScrollState().position;
-          var offset = 0.0;
-          while (panel.hitTestable().evaluate().isEmpty &&
-              offset <= position.maxScrollExtent) {
-            offset += 300;
-            position.jumpTo(offset.clamp(0.0, position.maxScrollExtent));
-            await tester.pump();
+        expect(
+          panel.hitTestable(),
+          findsOneWidget,
+          reason: 'caption-panel must be hit-testable before expand',
+        );
+        // Collapse/expand: if children exist offstage (maintainState) or are
+        // missing, a single tap toggles. Prefer expand-only when path absent.
+        if (path.evaluate().isEmpty) {
+          await tester.tap(panel.hitTestable().first);
+          for (var i = 0; i < 24; i++) {
+            await tester.pump(const Duration(milliseconds: 16));
+          }
+        } else {
+          // Present but not hit-testable: scroll to it first, then toggle if
+          // still not hittable (collapsed offstage).
+          await scrollKeyIntoView('caption-path');
+          if (path.hitTestable().evaluate().isEmpty) {
+            await tester.tap(panel.hitTestable().first);
+            for (var i = 0; i < 24; i++) {
+              await tester.pump(const Duration(milliseconds: 16));
+            }
+            await scrollKeyIntoView('caption-path');
           }
         }
-        expect(panel.hitTestable(), findsOneWidget);
-        await tester.tap(panel.hitTestable().first);
-        for (var i = 0; i < 20; i++) {
-          await tester.pump(const Duration(milliseconds: 16));
-        }
         expect(
-          find.byKey(const Key('caption-path')),
-          findsWidgets,
-          reason: 'caption-panel tap should reveal caption controls',
+          find.byKey(const Key('caption-path')).hitTestable(),
+          findsOneWidget,
+          reason: 'caption-panel expand should reveal caption-path',
         );
       }
 
       Future<void> locate(String key) async {
-        final needsCaption = key.startsWith('caption-') && key != 'caption-panel';
+        final needsCaption =
+            key.startsWith('caption-') && key != 'caption-panel';
         if (needsCaption) {
           await ensureCaptionPanelExpanded();
         }
+        await scrollKeyIntoView(key);
         final f = find.byKey(Key(key));
-        if (f.evaluate().isEmpty || f.hitTestable().evaluate().isEmpty) {
-          final pos = foundationScrollState().position;
-          pos.jumpTo(0);
-          await tester.pump();
-          expect(
-            foundationScrollState().position.pixels,
-            0,
-            reason: 'foundation jumpTo(0) did not stick',
-          );
-          var offset = 0.0;
-          for (var step = 0;
-              step < 80 &&
-                  (f.evaluate().isEmpty ||
-                      f.hitTestable().evaluate().isEmpty);
-              step++) {
-            final position = foundationScrollState().position;
-            offset += 200;
-            if (offset > position.maxScrollExtent + 1) {
-              position.jumpTo(position.maxScrollExtent);
-              await tester.pump();
-              break;
-            }
-            position.jumpTo(offset.clamp(0.0, position.maxScrollExtent));
-            await tester.pump();
-          }
-        }
-        if (f.evaluate().isNotEmpty && f.hitTestable().evaluate().isEmpty) {
-          await tester.ensureVisible(f.first);
-          for (var i = 0; i < 8; i++) {
-            await tester.pump(const Duration(milliseconds: 16));
-          }
-        }
-        if (needsCaption &&
-            (f.evaluate().isEmpty || f.hitTestable().evaluate().isEmpty)) {
-          await ensureCaptionPanelExpanded();
-          final position = foundationScrollState().position;
-          position.jumpTo(position.maxScrollExtent);
-          await tester.pump();
-          if (f.evaluate().isNotEmpty) {
-            await tester.ensureVisible(f.first);
-            await tester.pump();
-          }
-        }
-        final position = foundationScrollState().position;
         expect(
           f.hitTestable(),
           findsOneWidget,
           reason:
               'key=$key present=${f.evaluate().length} '
               'busy=${find.byKey(const Key('media-busy')).evaluate().isNotEmpty} '
-              'scroll=${position.pixels}/${position.maxScrollExtent}',
+              'scroll=${foundationScrollState().position.pixels}/'
+              '${foundationScrollState().position.maxScrollExtent}',
         );
       }
 
@@ -279,7 +251,6 @@ void main() {
       expect(workspace.current.toJson()['sequences'], moved['sequences']);
 
       final archive = File('${dir.path}/caption-move-clip.studio-project');
-      await ensureCaptionPanelCollapsed();
       await enter('archive-path', archive.path);
       await tap('save-archive');
       await settleIO('media-busy');
@@ -298,13 +269,16 @@ void main() {
       await enter('caption-path', sidecar.path);
       await tap('caption-export-vtt');
       expect(sidecar.existsSync(), isTrue);
+      // Unmount the workbench before encodeS1 so the widget-test binding
+      // does not keep a live preview/compositor pinned on the media peer.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
       await tester.runAsync(() async {
         // Design 3.11 item 5: export must succeed and draw project captions.
-        await expectExportVideoDrawsProjectCaptions(
-          workspace,
-          File('${dir.path}/with-captions.mp4'),
-        );
+        final out = File('${dir.path}/with-captions.mp4');
+        await expectExportVideoDrawsProjectCaptions(workspace, out);
       });
     },
   );
 }
+

@@ -420,8 +420,6 @@ class _FoundationAppState extends State<FoundationApp>
   String _status =
       'All edits commit to local SQLite; archive save is explicit.';
   bool _busy = false, _videoOnly = false;
-  final ExpansionTileController _captionPanelController =
-      ExpansionTileController();
   SaveHandle? _saving;
   StreamSubscription<void>? _persistenceSubscription;
   @override
@@ -790,7 +788,6 @@ class _FoundationAppState extends State<FoundationApp>
 
   @override
   void dispose() {
-    _captionPanelController.dispose();
     _writeback.dispose();
     _aiActions.dispose();
     _collab.removeListener(_onCollab);
@@ -3006,8 +3003,24 @@ class _FoundationAppState extends State<FoundationApp>
           constraints: const BoxConstraints(maxWidth: 800),
           child: Padding(
             padding: const EdgeInsets.all(24),
-            child: Stack(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (_error != null)
+                  Material(
+                    color: const Color(0xFFFFEBEE),
+                    child: Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: Text(
+                        _error!,
+                        key: const Key('error'),
+                        style: const TextStyle(color: Colors.red),
+                      ),
+                    ),
+                  ),
+                Expanded(
+                  child: Stack(
+                    children: [
                 ListView(
                   key: const Key('foundation-scroll'),
                   // Dense foundation controls: keep off-viewport keys mounted so
@@ -3099,12 +3112,6 @@ class _FoundationAppState extends State<FoundationApp>
                             }),
                       child: const Text('Explicit save local checkpoint'),
                     ),
-                    if (_error != null)
-                      Text(
-                        _error!,
-                        key: const Key('error'),
-                        style: const TextStyle(color: Colors.red),
-                      ),
                     if (widget.workspace.media != null)
                       ..._mediaControls()
                     else
@@ -3151,8 +3158,6 @@ class _FoundationAppState extends State<FoundationApp>
                     QaAndEraseWorkbenchPanel(qa: _qaLoop, erase: _eraseSession),
                     ExpansionTile(
                       key: const Key('caption-panel'),
-                      controller: _captionPanelController,
-                      maintainState: true,
                       title: const Text('Caption editor'),
                       children: _captionControls(),
                     ),
@@ -3206,6 +3211,9 @@ class _FoundationAppState extends State<FoundationApp>
                     right: 0,
                     child: LinearProgressIndicator(key: Key('media-busy')),
                   ),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),

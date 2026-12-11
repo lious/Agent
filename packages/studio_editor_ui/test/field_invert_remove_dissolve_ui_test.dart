@@ -16,6 +16,7 @@ Map videoOf(ProjectDocument p, String id) =>
     moveVideos(p).singleWhere((c) => c['id'] == id);
 
 void main() {
+  LiveTestWidgetsFlutterBinding.ensureInitialized();
   testWidgets(
     'REAL path: invert RemoveDissolve of the left-to-right cut after a later marker edit, undo/archive/sidecar, no MP4',
     (tester) async {

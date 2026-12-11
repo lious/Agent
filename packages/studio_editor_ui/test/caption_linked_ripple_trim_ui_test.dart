@@ -13,6 +13,7 @@ Q durOf(Map c) => Q.fromJson(c['timelineRange']['duration']);
 Q startOf(Map c) => Q.fromJson(c['timelineRange']['start']);
 
 void main() {
+  LiveTestWidgetsFlutterBinding.ensureInitialized();
   testWidgets(
     'REAL path: extract, ripple-trim a spanning cue on linked AV, undo/archive/sidecar, no MP4',
     (tester) async {

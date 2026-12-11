@@ -13,6 +13,7 @@ Q startOf(Map c) => Q.fromJson(c['timelineRange']['start']);
 Q durationOf(Map c) => Q.fromJson(c['timelineRange']['duration']);
 
 void main() {
+  LiveTestWidgetsFlutterBinding.ensureInitialized();
   testWidgets(
     'REAL path: invert split after moving an uninvolved remnant, undo/archive/sidecar, no MP4',
     (tester) async {

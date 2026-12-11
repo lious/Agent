@@ -18,6 +18,7 @@ bool hasAudioTrack(ProjectDocument p) =>
     );
 
 void main() {
+  LiveTestWidgetsFlutterBinding.ensureInitialized();
   testWidgets(
     'REAL path: invert extract after moving an uninvolved remnant, undo/archive/sidecar, no MP4',
     (tester) async {

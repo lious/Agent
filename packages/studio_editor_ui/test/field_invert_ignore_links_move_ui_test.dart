@@ -29,6 +29,7 @@ Map clipOf(ProjectDocument p, String id) =>
     [...moveVideos(p), ...audios(p)].singleWhere((c) => c['id'] == id);
 
 void main() {
+  LiveTestWidgetsFlutterBinding.ensureInitialized();
   testWidgets(
     'REAL path: invert includeLinks=false MoveClips of the video host after a later marker edit, undo/archive/sidecar, no MP4',
     (tester) async {

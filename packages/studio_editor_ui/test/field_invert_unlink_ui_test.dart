@@ -20,6 +20,7 @@ List<Map> audios(ProjectDocument p) => [
 int groupCount(ProjectDocument p) => (p.toJson()['linkGroups'] as List).length;
 
 void main() {
+  LiveTestWidgetsFlutterBinding.ensureInitialized();
   testWidgets(
     'REAL path: invert unlink after an aligned leave-gap move, undo/archive/sidecar, no MP4',
     (tester) async {

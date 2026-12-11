@@ -16,6 +16,7 @@ Q seqDur(ProjectDocument p) =>
     Q.fromJson(p.toJson()['sequences'][0]['duration']);
 
 void main() {
+  LiveTestWidgetsFlutterBinding.ensureInitialized();
   testWidgets(
     'REAL s3 path: split packed A/B/C, reject A+6 collision, ripple-trim A, undo, archive/sidecar, no MP4',
     (tester) async {

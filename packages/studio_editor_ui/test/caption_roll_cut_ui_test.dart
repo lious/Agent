@@ -22,6 +22,7 @@ Map cueOf(ProjectDocument p, String text) => (p.toJson()['captions'] as List)
     .singleWhere((c) => c['text'] == text);
 
 void main() {
+  LiveTestWidgetsFlutterBinding.ensureInitialized();
   testWidgets(
     'REAL path: roll a packed 1s cut +15 frames through the Roll button, undo/archive/sidecar, no MP4',
     (tester) async {

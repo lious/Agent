@@ -11,6 +11,7 @@ import '../../studio_sdk/test/support/expect_export_video_draws_captions.dart';
 Q startOf(Map c) => Q.fromJson(c['timelineRange']['start']);
 
 void main() {
+  LiveTestWidgetsFlutterBinding.ensureInitialized();
   testWidgets(
     'REAL path: invert SetMarkers after an unrelated move, undo/archive/sidecar, no MP4',
     (tester) async {
