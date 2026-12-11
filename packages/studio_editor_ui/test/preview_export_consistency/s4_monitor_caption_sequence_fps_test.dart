@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +8,7 @@ import 'package:studio_document/program_compositor_contract.dart';
 import 'package:studio_document/program_frame_pixels.dart';
 import 'package:studio_document/s1_program_compositor.dart';
 import 'package:studio_document/studio_document.dart' as doc;
+import 'package:studio_sdk/caption_shaper_coverage.dart';
 import 'package:studio_editor_ui/professional_nle_adapter.dart';
 import 'package:studio_editor_ui/program_compositor_monitor.dart';
 import 'package:studio_editor_ui/workbench_session.dart';
@@ -69,25 +71,13 @@ void main() {
       final compositor = S1ProgramCompositor(
         canvasWidth: 320,
         canvasHeight: 180,
-        coverageForCaption: ({
-          required captionId,
-          required text,
-          required canvas,
-          required motion,
-        }) {
-          // Item 5: null coverage is an honest S4_CAPTION_GLYPH_UNAVAILABLE.
-          // This monitor fps test only needs compose to succeed with captions present.
-          return doc.CaptionGlyphCoverage(
-            coverage: Uint8List.fromList(List.filled(4, 255)),
-            width: 2,
-            height: 2,
-            originX: 2,
-            originY: 2,
-            fillR: 0,
-            fillG: 255,
-            fillB: 0,
-          );
-        },
+        coverageForCaption: coverageForCaptionFromFontBytes(
+          fontBytes: File(
+            Platform.environment['STUDIO_CAPTION_FONT'] ??
+                '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+          ).readAsBytesSync(),
+          fontRef: 'font:DejaVuSans',
+        ),
         nativeFrameSource: (input) {
           seen = input.snapshot;
           return ProgramFramePixels(
