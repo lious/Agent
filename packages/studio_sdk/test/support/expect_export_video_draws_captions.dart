@@ -22,20 +22,25 @@ FrameRate _sequenceFps(Map<String, dynamic> project) {
 }
 
 Uint8List _programRgba(Map<String, dynamic> result) {
-  final samples = result['preEncoderSamples'];
+  final yuvSamples = result['preEncoderSamples'];
   expect(
-    samples,
+    yuvSamples,
     isA<List>(),
     reason: 'caption export must provide encodeS1 program-frame samples',
   );
-  expect(samples, isNotEmpty);
-  final cap0 = (samples as List).first as Map;
+  expect(yuvSamples, isNotEmpty);
+  final yuv0 = (yuvSamples as List).first as Map;
   expect(
-    cap0['stage'],
+    yuv0['stage'],
     'program-yuv420-before-first-encode',
-    reason: 'captions are drawn on the uncompressed program frame before encode',
+    reason: 'final program frame before encode is YUV420 after captions',
   );
-  return Uint8List.fromList(List<int>.from(cap0['rgba'] as List));
+  final diag = result['preEncoderRgbaDiagnostic'];
+  expect(diag, isA<List>(), reason: 'RGBA diagnostic after LUT/captions required');
+  expect(diag, isNotEmpty);
+  final rgba0 = (diag as List).first as Map;
+  expect(rgba0['stage'], 'program-rgba-before-first-encode');
+  return Uint8List.fromList(List<int>.from(rgba0['rgba'] as List));
 }
 
 int? _deliveryFrameCoveredByCaptions(List captions, FrameRate fps) {
