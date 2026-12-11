@@ -204,6 +204,56 @@ void main() {
       expect(bytes[ci + 3], 255);
     },
   );
+
+  test(
+    'encodeS1 odd output width refuses PROGRAM_FRAME_ODD_DIMENSION (Q3)',
+    () async {
+      final compositor = S1ProgramCompositor(
+        canvasWidth: 32,
+        canvasHeight: 18,
+        nativeFrameSource: (input) {
+          return _frameForIndex(
+            index: input.deliveryFrameIndex,
+            width: 32,
+            height: 18,
+            r: 255,
+            g: 255,
+            b: 255,
+          );
+        },
+        rgbaToYuv420: fakeProgramRgbaToYuv420,
+        yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
+      );
+      await expectLater(
+        encodeS1ProgramFrameSequence(
+          compositor: compositor,
+          snapshot: NormalizedTimelineSnapshot(
+            mediaVersionsByClipId: const {'c1': 'rev-a'},
+            captionEntries: const [],
+            captionFonts: const [],
+            clipGainsByClipId: const {},
+            includeEmbeddedAudioInProgramAudio: false,
+          ),
+          frameCount: 1,
+          outputPath: '/tmp/unused-yuv420-odd-output.mp4',
+          fpsNum: 30,
+          fpsDen: 1,
+          outputSelection: ExportOutputSelection(
+            resolution: ExportResolutionOption.custom,
+            customWidth: 15,
+            customHeight: 18,
+          ),
+        ),
+        throwsA(
+          isA<StudioException>().having(
+            (e) => e.code,
+            'code',
+            'PROGRAM_FRAME_ODD_DIMENSION',
+          ),
+        ),
+      );
+    },
+  );
 }
 
 

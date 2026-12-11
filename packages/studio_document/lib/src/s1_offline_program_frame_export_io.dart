@@ -77,7 +77,7 @@ final class _S1WebmEncoderChoice {
 /// proportional scale so the whole picture fits, center, limited-range black
 /// pad. Covers same-aspect shrink, same-aspect enlarge, and different-aspect
 /// letterbox/pillarbox. Odd output sizes refuse
-/// [S1_YUV420_SIZE_REMAP_UNAVAILABLE]. Letterbox and 等比放大 stay separately
+/// [PROGRAM_FRAME_ODD_DIMENSION] (Q3). Letterbox and 等比放大 stay separately
 /// booked — not claimed consistent. This path does not remux an
 /// already-encoded MP4 for size/fps.
 ///
@@ -195,7 +195,8 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
     final even = (encodeWidth & 1) == 0 && (encodeHeight & 1) == 0;
     // YUV420 fit needs even W/H (native fit_yuv420p_into_canvas same rule).
     if (!even) {
-      throw const StudioException('S1_YUV420_SIZE_REMAP_UNAVAILABLE');
+      // Q3: odd canvas or odd output size refuses PROGRAM_FRAME_ODD_DIMENSION.
+      throw const StudioException('PROGRAM_FRAME_ODD_DIMENSION');
     }
     final sameAspect = width * encodeHeight == height * encodeWidth;
     final shrink = encodeWidth <= width &&

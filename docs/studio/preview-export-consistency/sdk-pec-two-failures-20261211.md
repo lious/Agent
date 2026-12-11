@@ -61,3 +61,15 @@
 | studio_editor_ui | `flutter test packages/studio_editor_ui/test/preview_export_consistency` | **96 通过** |
 
 未推送。合入前须其他 bot 审代码。不宣称预览与导出一致。
+
+## 音频代码审查（2026-12-11，针对 `bb856794` 到 `4683333e`；代码审查，不是合入）
+
+音频同意任务 1 到任务 5、产品接线、色彩标注、改尺寸恢复，以及 `4683333e` 的测试隔离。
+
+不同意一处：奇数输出宽高拒绝码是 `S1_YUV420_SIZE_REMAP_UNAVAILABLE`，不是已审的 `PROGRAM_FRAME_ODD_DIMENSION`。
+
+啾啾判断：采纳。修订稿 Q3 写明工程画布或输出尺寸出现奇数时诚实失败，并给出明确错误码；已审的名字是 `PROGRAM_FRAME_ODD_DIMENSION`。画布奇数已经用这个码，输出奇数应使用同一个码。已改为 `PROGRAM_FRAME_ODD_DIMENSION`，并补了奇数输出宽度的测试。拒绝本身不变，不补边、不裁切。
+
+音频同时写明：剩余差只记录为当前有损编码的剩余差，不记成允许范围内的量化；Web 的 wasm 合成器没有接这两个转换，不能写成六端已验证。这两点与现有记录一致。
+
+预览与导出仍然不一致。
