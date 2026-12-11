@@ -42,3 +42,7 @@ native/studio_media/third_party/
 native/studio_media/build-wasm/
 
 native/studio_media/wasm/build/
+
+# Regenerable via apps/studio_web/tool/sync_studio_media_wasm.sh
+apps/studio_web/web/studio_media_wasm/studio_media.js
+apps/studio_web/web/studio_media_wasm/studio_media.wasm

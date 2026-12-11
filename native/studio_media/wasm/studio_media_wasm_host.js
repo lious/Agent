@@ -169,9 +169,16 @@ function installGlobal(mod) {
 }
 
 async function loadModule() {
-  const jsPath = moduleJsPath();
-  const factory = require(jsPath);
-  return factory();
+  // Browser: script tag sets global StudioMediaModule (EXPORT_NAME).
+  if (typeof globalThis.StudioMediaModule === 'function') {
+    return globalThis.StudioMediaModule();
+  }
+  if (typeof require === 'function') {
+    const jsPath = moduleJsPath();
+    const factory = require(jsPath);
+    return factory();
+  }
+  throw new Error('ENGINE_BACKEND_UNAVAILABLE: StudioMediaModule not loaded');
 }
 
 async function main() {
@@ -293,3 +300,14 @@ if (require.main === module) {
 }
 
 module.exports = { loadModule, installGlobal, moduleJsPath };
+
+
+/** Browser page entry: load already-included StudioMediaModule and install host. */
+async function bootstrapBrowserHost() {
+  const mod = await loadModule();
+  return installGlobal(mod);
+}
+
+if (typeof window !== 'undefined') {
+  globalThis.bootstrapStudioMediaWasmHost = bootstrapBrowserHost;
+}

@@ -23,6 +23,13 @@ final class WebExportByteSnapshotStore {
     return bytes != null && bytes.isNotEmpty;
   }
 
+  /// Bytes previously registered for [uri], or null. Used by wasm MEMFS mount.
+  Uint8List? mediaBytes(String uri) {
+    final bytes = _bytesByUri[uri];
+    if (bytes == null || bytes.isEmpty) return null;
+    return Uint8List.fromList(bytes);
+  }
+
   bool hasFontBytes(String fontRef) {
     final bytes = _bytesByFontRef[fontRef];
     return bytes != null && bytes.isNotEmpty;

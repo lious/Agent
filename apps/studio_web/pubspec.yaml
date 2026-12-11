@@ -18,6 +18,9 @@
     "studio_document": {
       "path": "../../packages/studio_document"
     },
+    "studio_sdk": {
+      "path": "../../packages/studio_sdk"
+    },
     "studio_harness": {
       "path": "../../packages/studio_harness"
     },

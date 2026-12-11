@@ -448,7 +448,7 @@ v2、v3 的要求：这些效果都只能由节目合成器算出并画进节目
 | macOS | 同一 native 合成代码编译为 macOS 库 | 未核对到 macOS 构建；待实现/待验证 | 诚实失败 |
 | Android | 同一 native 合成代码编译为 Android 库 | 未核对到 Android 构建；待实现/待验证 | 诚实失败 |
 | iOS | 同一 native 合成代码编译进 iOS 应用 | 未核对到 iOS 构建；待实现/待验证 | 诚实失败 |
-| Web | 同一 native 合成代码的 wasm 构建 | 2026-12-11（续 2）：emcc 7.0.5；`wasm/build.sh` 编同一份 `studio_media.cpp`（Pulse 关）为 `StudioMediaModule`；`studio_media_wasm_host.js` 用 **MEMFS** `mountBytes`（非 NODERAWFS）。Node 官方测：`sm_preview` 与同版 FFmpeg 7.1.1 像素金值一致；`sm_export` 已链入 **libx264**（GPL，未改 LICENSE.core），`preEncoderSamples[0]` 与同次 MEMFS `sm_preview` **字节一致**，写出可 probe 的 mp4。Dart：`packages/studio_web_media` 的 `WasmStudioMedia`（`dart:js_interop`，lib 无 `dart:io`）。**仍缺：** 真实浏览器页加载/注入未跑（不得写成浏览器已验证）；`apps/studio_web` 尚未注入 `WasmStudioMedia`/`S1NativeCpuFrameSource`；`packages/studio_media` 桌面 FFI 未改；png zlib wrapper 仍未开。不得标 Web 通过或宣称预览与导出一致 | 诚实失败 |
+| Web | 同一 native 合成代码的 wasm 构建 | 2026-12-11（续 3）：`apps/studio_web` 已加载 `studio_media_wasm` 并在 session 绑定 `tryCreateWasmProgramCompositor` + `registerWasmEncodeS1Override`（`sm_export`，非 WebCodecs）。Chrome headless 跑 `browser_harness.html`：preview sha256=`ca0340d1…`（与 Node/Linux 同版 FFmpeg 金值一致），`preEncoderMatchPreview=true`。PNG/zlib 未挡 mp4 产品路径（仍未开）。**仍缺：** 完整 Flutter Web UI 端到端导入→监视器→导出人机路径未跑；多轨/复杂片段 wasm export 仍诚实拒绝。不得标 Web 通过或宣称预览与导出一致 | 诚实失败 |
 
 - 解码和编码可以按端不同（平台解码器、编码器），但它们只能在合成**之前**提供源帧、在合成**之后**编码节目帧，不能参与效果求值。
 - **Linux 上的对照不能写成六端已经一致。** 每一端都要在该端比较同一时刻的节目帧与成片抽帧，才算该端一致。

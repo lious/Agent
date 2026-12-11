@@ -8,6 +8,27 @@ import '../program_compositor_contract.dart';
 import '../program_frame_pixels.dart';
 import '../s1_program_compositor.dart';
 
+
+/// Present for API parity with the Web stub; IO encode ignores this override.
+typedef EncodeS1ProgramFrameSequenceFn = Future<Map<String, dynamic>> Function({
+  required S1ProgramCompositor compositor,
+  required NormalizedTimelineSnapshot snapshot,
+  required int frameCount,
+  required String outputPath,
+  required int fpsNum,
+  required int fpsDen,
+  ProgramLimiterChoice limiterChoice,
+  ProductShellProgramAudioPlan? programAudioPlan,
+  String? programAudioPcmPath,
+  int? programAudioSampleCount,
+  ExportOutputSelection outputSelection,
+  ExportPreset preset,
+  bool includeProgramFramesForCompare,
+  List<int> captureFrames,
+});
+
+EncodeS1ProgramFrameSequenceFn? encodeS1ProgramFrameSequenceOverride;
+
 Future<_S1WebmEncoderChoice> _chooseS1WebmEncoders() async {
   try {
     final result = await Process.run('ffmpeg', ['-hide_banner', '-encoders']);

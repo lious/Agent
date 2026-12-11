@@ -53,3 +53,5 @@ Flutter Web still loads media via `dart:io` `DynamicLibrary` on desktop only; wa
 - `native/studio_media/wasm/studio_media_wasm_host.js` mounts media with `FS.writeFile` (MEMFS), then calls `sm_preview` / `sm_export`.
 - Optional GPL slice: `tool/build_ffmpeg_wasm_x264.sh` + `/workspace/toolchains/x264-wasm` (does **not** change `LICENSE.core`).
 - Dart: `package:studio_web_media/wasm_studio_media.dart` (`WasmStudioMedia`). Official checks: `packages/studio_web_media/test/wasm_studio_media_memfs_node_test.dart` under Node. A real browser page load is still required before claiming browser verification.
+
+PNG still-image decode in the wasm FFmpeg slice is still off (zlib wrapper); MP4/H.264 product path does not require it.
