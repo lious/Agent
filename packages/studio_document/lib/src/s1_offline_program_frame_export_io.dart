@@ -1,7 +1,17 @@
 import 'dart:io';
 
 import 'package:studio_contracts/studio_contracts.dart';
-import 'package:studio_interchange/studio_interchange.dart';
+import 'package:studio_interchange/studio_interchange.dart'
+    show
+        ExportOutputSelection,
+        ExportPreset,
+        ExportPresetId,
+        ExportRational,
+        ExportResolutionOption,
+        deliveryFrameIndexForOutputFrame,
+        h264LevelIdcForFrameSize,
+        outputAudioSampleCountKeepingDuration,
+        resolveExportPostCompose;
 
 import '../product_shell_program_audio.dart';
 import '../program_compositor_contract.dart';
@@ -59,12 +69,12 @@ final class _S1WebmEncoderChoice {
 /// OfflineRenderOutlet role: each frame is one [composePixels] evaluation,
 /// then those full buffers are encoded. Effects are not re-evaluated here.
 ///
-/// When [outputSelection] asks for a different size or frame rate than the
-/// composed canvas / sequence rate, mapping happens on the uncompressed
-/// [ProgramFramePixels] **before** the first encode (design 3.10):
-/// proportional fit + opaque black pad; output frame k copies or drops
-/// delivery frame n via [deliveryFrameIndexForOutputFrame]. This path does
-/// not remux an already-encoded MP4 for size/fps.
+/// When [outputSelection] asks for a different frame rate than the sequence
+/// rate, mapping selects delivery frames **before** the first encode.
+/// Size remap must start from the final YUV420 program frame (revised plan
+/// Q2). Until YUV420 size remap exists, [needsSizeRemap] refuses with
+/// [S1_YUV420_SIZE_REMAP_UNAVAILABLE]. This path does not remux an
+/// already-encoded MP4 for size/fps.
 ///
 /// Program audio: both monitor and this encode must use the same
 /// [ProductShellProgramAudioPlan] / prepareAudio evaluation. Mux
@@ -128,19 +138,22 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
     throw const StudioException('PRODUCT_SHELL_PROGRAM_AUDIO_PLAN_MISMATCH');
   }
 
-  ProgramFramePixels? first;
-  final frames = <ProgramFramePixels>[];
+  if (compositor.rgbaToYuv420 == null) {
+    throw const StudioException('S1_PROGRAM_YUV420_CONVERSION_UNAVAILABLE');
+  }
+  ProgramYuv420Pixels? first;
+  final frames = <ProgramYuv420Pixels>[];
+  final rgbaDiagnostics = <ProgramFramePixels>[];
   for (var i = 0; i < frameCount; i++) {
     final input = ProgramCompositorInput(
       snapshot: snapshot,
       deliveryFrameIndex: i,
       limiterChoice: plan.limiterChoice,
     );
-    final pixels = await compositor.composePixels(input);
-    // Do not call outlet.encode here. It forwards to sync compose, which on a
-    // native async source starts a second render of the same frame only to
-    // refuse with S1_USE_COMPOSE_ASYNC. The frame above already came from this
-    // same compositor instance through composePixels.
+    // RGBA after LUT/captions is a diagnostic intermediate, not the program frame.
+    final rgba = await compositor.composePixels(input);
+    rgbaDiagnostics.add(rgba);
+    final pixels = await compositor.composeProgramYuv420(input);
     frames.add(pixels);
     first ??= pixels;
   }
@@ -172,7 +185,11 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
   final encodeWidth = postCompose.outputWidth;
   final encodeHeight = postCompose.outputHeight;
   final encodeFps = postCompose.outputFps;
-  final encodeFrames = <ProgramFramePixels>[];
+  if (postCompose.needsSizeRemap) {
+    // Revised Q2: size change must start from final YUV420. Not implemented yet.
+    throw const StudioException('S1_YUV420_SIZE_REMAP_UNAVAILABLE');
+  }
+  final encodeFrames = <ProgramYuv420Pixels>[];
   if (!postCompose.needsRemap) {
     encodeFrames.addAll(frames);
   } else {
@@ -185,34 +202,15 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
       if (n < 0 || n >= frames.length) {
         throw const StudioException('S1_OUTPUT_FRAME_MAP_OUT_OF_RANGE');
       }
-      final src = frames[n];
-      if (postCompose.needsSizeRemap) {
-        final fitted = fitProgramRgbaIntoOutput(
-          sourceWidth: src.width,
-          sourceHeight: src.height,
-          sourceRgba: src.rgba,
-          outputWidth: encodeWidth,
-          outputHeight: encodeHeight,
-        );
-        encodeFrames.add(
-          ProgramFramePixels(
-            frame: src.frame,
-            width: fitted.width,
-            height: fitted.height,
-            rgba: fitted.rgba,
-          ),
-        );
-      } else {
-        encodeFrames.add(src);
-      }
+      encodeFrames.add(frames[n]);
     }
   }
 
-  final raw = File('$outputPath.s1rgba');
+  final raw = File('$outputPath.s1yuv420');
   final sink = raw.openWrite();
   try {
     for (final f in encodeFrames) {
-      sink.add(f.rgba);
+      sink.add(f.planarBytes);
     }
   } finally {
     await sink.close();
@@ -298,7 +296,7 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
     '-f',
     'rawvideo',
     '-pix_fmt',
-    'rgba',
+    'yuv420p',
     '-s',
     '${encodeWidth}x$encodeHeight',
     '-r',
@@ -444,17 +442,30 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
     );
   }
   final remapped = postCompose.needsRemap;
-  // Capture indices are sequence/delivery frames (canvas size), taken from
-  // uncompressed program frames before size/fps remap — same role as native
-  // preEncoderSamples, without a second video encode when needsRemap.
+  // Final program frame captures (YUV420). Old RGBA stage kept as diagnostic.
   final preEncoderSamples = [
     for (final n in captureFrames)
       {
         'frame': n,
         'width': frames[n].width,
         'height': frames[n].height,
-        'rgba': frames[n].rgba,
+        'y': frames[n].y,
+        'u': frames[n].u,
+        'v': frames[n].v,
+        'stage': 'program-yuv420-before-first-encode',
+      },
+  ];
+  final preEncoderRgbaDiagnostic = [
+    for (final n in captureFrames)
+      {
+        'frame': n,
+        'width': rgbaDiagnostics[n].width,
+        'height': rgbaDiagnostics[n].height,
+        'rgba': rgbaDiagnostics[n].rgba,
         'stage': 'program-rgba-before-first-encode',
+        'note':
+            'diagnostic intermediate after LUT/captions, before YUV420; '
+            'not the final program frame',
       },
   ];
   return {
@@ -462,6 +473,8 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
     'width': encodeWidth,
     'height': encodeHeight,
     'frameCount': encodeFrames.length,
+    'rawPixFmt': 'yuv420p',
+    'ffmpegInputPixFmt': 'yuv420p',
     'includeProgramFramesForCompare': includeProgramFramesForCompare,
     if (includeProgramFramesForCompare)
       'programFrames': [
@@ -470,10 +483,15 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
             'deliveryFrameIndex': f.frame.deliveryFrameIndex,
             'width': f.width,
             'height': f.height,
-            'rgba': f.rgba,
+            'y': f.y,
+            'u': f.u,
+            'v': f.v,
+            'stage': 'program-yuv420-before-first-encode',
           },
       ],
     if (preEncoderSamples.isNotEmpty) 'preEncoderSamples': preEncoderSamples,
+    if (preEncoderRgbaDiagnostic.isNotEmpty)
+      'preEncoderRgbaDiagnostic': preEncoderRgbaDiagnostic,
     'fps': {'n': encodeFps.n, 'd': encodeFps.d},
     'encoderNote': mux
         ? (remapped
