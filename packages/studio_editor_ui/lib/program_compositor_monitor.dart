@@ -14,6 +14,7 @@ import 'package:studio_document/product_shell_program_audio.dart';
 import 'package:studio_document/clip_gain.dart';
 import 'package:studio_document/caption_s1_compose.dart';
 import 'package:studio_document/s1_program_compositor.dart';
+import 'package:studio_document/s5_video_track_stack.dart';
 import 'package:studio_document/time.dart';
 
 import 'professional_nle_adapter.dart';
@@ -53,6 +54,95 @@ int deliveryFrameIndexFromPlayheadUs({
   final idx = fps.frameIndex(time, Rounding.floor).toInt();
   return idx < 0 ? 0 : idx;
 }
+
+/// Design 3.11 item 1: monitor delivery index after sequence duration.
+///
+/// When [frameCount] is 0, returns null — caller shows an opaque-black program
+/// frame at project canvas size (no delivery index, no caption sample).
+/// When playhead is at or past [sequenceDurationUs] and [frameCount] > 0,
+/// clamps to `frameCount - 1` so the monitor never asks for
+/// `S1_DELIVERY_FRAME_OUT_OF_RANGE` as the after-end picture.
+/// Captions for that clamped frame sample [captionSampleTimeForMonitorDelivery]
+/// at `frameTime(frameCount - 1)`, not the playhead past the sequence.
+int? monitorDeliveryFrameIndex({
+  required int playheadUs,
+  required int fpsNumerator,
+  required int fpsDenominator,
+  required int sequenceDurationUs,
+  required int frameCount,
+}) {
+  if (frameCount <= 0) return null;
+  if (playheadUs >= sequenceDurationUs) return frameCount - 1;
+  final idx = deliveryFrameIndexFromPlayheadUs(
+    playheadUs: playheadUs,
+    fpsNumerator: fpsNumerator,
+    fpsDenominator: fpsDenominator,
+  );
+  if (idx >= frameCount) return frameCount - 1;
+  return idx < 0 ? 0 : idx;
+}
+
+/// Caption sample time for a monitor delivery frame (design 3.11 item 1 / 3.5).
+Q captionSampleTimeForMonitorDelivery({
+  required int deliveryFrameIndex,
+  required int fpsNumerator,
+  required int fpsDenominator,
+}) {
+  final fps = FrameRate(fpsNumerator, fpsDenominator);
+  return fps.frameTime(BigInt.from(deliveryFrameIndex < 0 ? 0 : deliveryFrameIndex));
+}
+
+/// Sequence duration (µs) and delivery frameCount from a project JSON sequence.
+({int durationUs, int frameCount, int canvasWidth, int canvasHeight})
+    sequenceDeliveryBoundsFromProjectJson(
+  Map<String, dynamic> projectJson, {
+  required int fpsNumerator,
+  required int fpsDenominator,
+}) {
+  final sequences = projectJson['sequences'];
+  if (sequences is! List || sequences.isEmpty) {
+    return (durationUs: 0, frameCount: 0, canvasWidth: 16, canvasHeight: 9);
+  }
+  final rootId = projectJson['rootSequenceId'];
+  Map? seq;
+  for (final item in sequences) {
+    if (item is Map && (rootId == null || item['id'] == rootId)) {
+      seq = item;
+      break;
+    }
+  }
+  seq ??= sequences.first is Map ? sequences.first as Map : null;
+  if (seq == null) {
+    return (durationUs: 0, frameCount: 0, canvasWidth: 16, canvasHeight: 9);
+  }
+  final durRaw = seq['duration'];
+  var durationUs = 0;
+  var frameCount = 0;
+  final fps = FrameRate(fpsNumerator, fpsDenominator);
+  if (durRaw is Map) {
+    final dur = Q.fromJson(Map<String, dynamic>.from(durRaw));
+    // tiesToEven µs for job results; frameCount uses same grid as S1 export.
+    durationUs = sampleIndex(dur, 1000000, Rounding.tiesToEven).toInt();
+    final n = fps.frameIndex(dur, Rounding.tiesToEven).toInt();
+    frameCount = n < 0 ? 0 : n;
+  }
+  final canvas = seq['canvas'];
+  var w = 16;
+  var h = 9;
+  if (canvas is Map) {
+    final cw = canvas['width'];
+    final ch = canvas['height'];
+    if (cw is int && cw > 0) w = cw;
+    if (ch is int && ch > 0) h = ch;
+  }
+  return (
+    durationUs: durationUs,
+    frameCount: frameCount,
+    canvasWidth: w,
+    canvasHeight: h,
+  );
+}
+
 
 
 FrameRate? _sequenceFrameRateFromProjectJson(Map<String, dynamic> projectJson) {
@@ -233,12 +323,43 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
     return raw.clamp(0, sampleCount - 1);
   }
 
-  int _deliveryFrameIndex() {
+  ({int durationUs, int frameCount, int canvasWidth, int canvasHeight})
+      _sequenceBounds() {
     final fps = widget.session.professional.sequenceFrameRate;
-    return deliveryFrameIndexFromPlayheadUs(
+    final projectJson = Map<String, dynamic>.from(
+      widget.session.professional.nleDocument.toJson(),
+    );
+    return sequenceDeliveryBoundsFromProjectJson(
+      projectJson,
+      fpsNumerator: fps.numerator,
+      fpsDenominator: fps.denominator,
+    );
+  }
+
+  int? _deliveryFrameIndex() {
+    final fps = widget.session.professional.sequenceFrameRate;
+    final bounds = _sequenceBounds();
+    return monitorDeliveryFrameIndex(
       playheadUs: widget.session.playheadUs,
       fpsNumerator: fps.numerator,
       fpsDenominator: fps.denominator,
+      sequenceDurationUs: bounds.durationUs,
+      frameCount: bounds.frameCount,
+    );
+  }
+
+  ProgramFramePixels _opaqueBlackProgramFrame({
+    required int canvasWidth,
+    required int canvasHeight,
+  }) {
+    return ProgramFramePixels(
+      frame: const ProgramFrame(
+        deliveryFrameIndex: 0,
+        effectEvaluationId: 'monitor-empty-sequence-opaque-black',
+      ),
+      width: canvasWidth,
+      height: canvasHeight,
+      rgba: opaqueBlackProgramRgba(canvasWidth, canvasHeight),
     );
   }
 
@@ -403,16 +524,27 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
 
     try {
       final plan = _planForSession();
-      final input = ProgramCompositorInput(
-        snapshot: _snapshotFromSession(plan),
-        deliveryFrameIndex: _deliveryFrameIndex(),
-        limiterChoice: plan.limiterChoice,
-      );
-      // RealtimePlaybackOutlet: one composePixels for frames; same plan drives
-      // prepareAudio/mix48k play when evaluator + Pulse are bound.
-      // User t536u: no 128 bitmap shrink for the product monitor. Display the
-      // compositor's own program frame; layout fits it into the panel.
-      final full = await compositor.composePixels(input);
+      final bounds = _sequenceBounds();
+      final delivery = _deliveryFrameIndex();
+      final ProgramFramePixels full;
+      if (delivery == null) {
+        // Design 3.11 item 1: frameCount == 0 → opaque black, no captions.
+        full = _opaqueBlackProgramFrame(
+          canvasWidth: bounds.canvasWidth,
+          canvasHeight: bounds.canvasHeight,
+        );
+      } else {
+        final input = ProgramCompositorInput(
+          snapshot: _snapshotFromSession(plan),
+          deliveryFrameIndex: delivery,
+          limiterChoice: plan.limiterChoice,
+        );
+        // RealtimePlaybackOutlet: one composePixels for frames; same plan drives
+        // prepareAudio/mix48k play when evaluator + Pulse are bound.
+        // User t536u: no 128 bitmap shrink for the product monitor. Display the
+        // compositor's own program frame; layout fits it into the panel.
+        full = await compositor.composePixels(input);
+      }
       Object? audioError;
       try {
         await _syncProgramAudio(plan, requestId: id);

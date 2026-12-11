@@ -85,6 +85,34 @@ class ProfessionalWorkbenchController {
     };
   }
 
+
+  /// Design 3.11 item 2: job-result durationUs is the pinned sequence program
+  /// duration, not [session.timelineDurationUs] (which pads the ruler to ≥10s).
+  int _sequenceProgramDurationUsForJob(exchange.RenderJob job) {
+    final fixed = _exportProjectDocumentForJob(job);
+    if (fixed != null) {
+      final sequences = fixed['sequences'];
+      if (sequences is List && sequences.isNotEmpty) {
+        final seq = sequences.first;
+        if (seq is Map) {
+          final durRaw = seq['duration'];
+          if (durRaw is Map) {
+            final dur = doc.Q.fromJson(Map<String, dynamic>.from(durRaw));
+            final us =
+                doc.sampleIndex(dur, 1000000, doc.Rounding.tiesToEven).toInt();
+            if (us >= 0) return us;
+          }
+        }
+      }
+    }
+    // No pinned project: fall back to content end without inventing ruler pad.
+    var maxEnd = 0;
+    for (final clip in session.clips) {
+      if (clip.endUs > maxEnd) maxEnd = clip.endUs;
+    }
+    return maxEnd;
+  }
+
   String inspectorTab = "";
   void selectInspector(String tab) {
     inspectorTab = tab;
@@ -1759,7 +1787,7 @@ class ProfessionalWorkbenchController {
           jobResults[started.id] = exchange.RenderExecutionResult(
             outputPath: ref,
             cacheHit: true,
-            durationUs: session.timelineDurationUs,
+            durationUs: _sequenceProgramDurationUsForJob(started),
             encoderNote: 'SmartRenderCache hit',
           );
           status('缓存命中，跳过重编码：$ref');
@@ -1916,7 +1944,7 @@ class ProfessionalWorkbenchController {
         jobResults[started.id] = exchange.RenderExecutionResult(
           outputPath: outputPath,
           cacheHit: false,
-          durationUs: session.timelineDurationUs,
+          durationUs: _sequenceProgramDurationUsForJob(started),
           encoderNote:
               encoded['encoderNote'] as String? ??
               'S1 OfflineRenderOutlet program frames',
@@ -2019,7 +2047,7 @@ class ProfessionalWorkbenchController {
         jobResults[started.id] = exchange.RenderExecutionResult(
           outputPath: outputPath,
           cacheHit: false,
-          durationUs: session.timelineDurationUs,
+          durationUs: _sequenceProgramDurationUsForJob(started),
           encoderNote: programCompositorExportNote,
         );
         status(programCompositorExportNote!);
