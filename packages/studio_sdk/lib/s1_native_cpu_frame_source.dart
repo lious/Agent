@@ -59,17 +59,12 @@ final class S1NativeCpuFrameSource {
     } else {
       liveOrFixed = liveDocument();
     }
-    // TimelineVideoGraph still refuses caption-bearing docs
-    // (CAPTION_RENDER_POLICY_NOT_IMPLEMENTED). Strip captions for video
-    // sampling only; S1ProgramCompositor draws them after via
-    // coverageForCaption — not a silent product drop.
+    // TimelineVideoGraph still refuses caption-bearing docs by default.
+    // Sampling uses ignoreCaptionsForSampling; S1ProgramCompositor redraws
+    // via coverageForCaption — not a silent product drop.
     final raw = Map<String, dynamic>.from(liveOrFixed.toJson());
     final hadCaptions = (raw['captions'] as List?)?.isNotEmpty ?? false;
-    var doc = hadCaptions
-        ? ProjectDocument.fromJson(
-            projectDocumentJsonWithoutCaptionsForVideoGraph(raw),
-          )
-        : liveOrFixed;
+    var doc = liveOrFixed;
     final admit = admitPictureSamplingDocument;
     if (admit != null) {
       doc = await admit(doc, input.snapshot.mediaBinUriByAssetId);
@@ -109,7 +104,11 @@ final class S1NativeCpuFrameSource {
     }
 
     // Single-track (or empty): TimelineVideoGraph admit path.
-    final graph = TimelineVideoGraph(doc, allowSourceCanvasMismatch: true);
+    final graph = TimelineVideoGraph(
+      doc,
+      allowSourceCanvasMismatch: true,
+      ignoreCaptionsForSampling: hadCaptions,
+    );
     final seq = doc.toJson()['sequences'][0] as Map;
     final fps = FrameRate(seq['frameRate']['n'], seq['frameRate']['d']);
     final frameCount = fps.frameIndex(graph.duration, Rounding.tiesToEven);
@@ -186,7 +185,13 @@ final class S1NativeCpuFrameSource {
         videoTrack: track,
       );
       final singleDoc = ProjectDocument.fromJson(singleJson);
-      final graph = TimelineVideoGraph(singleDoc, allowSourceCanvasMismatch: true);
+      final singleHadCaptions =
+          ((singleDoc.toJson()['captions'] as List?)?.isNotEmpty) ?? false;
+      final graph = TimelineVideoGraph(
+        singleDoc,
+        allowSourceCanvasMismatch: true,
+        ignoreCaptionsForSampling: singleHadCaptions,
+      );
       final point = graph.sampleFrame(time);
       if (point.isGap) continue;
       // Preview at full opacity; apply point.opacityQ16 once in source-over.

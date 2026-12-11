@@ -5,6 +5,7 @@ import 'package:studio_sdk/studio_sdk.dart';
 import 'package:test/test.dart';
 
 import 'multi_move_fixture.dart';
+import 'support/expect_export_video_draws_captions.dart';
 
 Matcher code(String c) =>
     throwsA(isA<StudioException>().having((e) => e.code, 'code', c));
@@ -93,11 +94,11 @@ void main() {
       ).captions.cues.single.range.start,
       Q.of(2),
     );
-    await expectLater(
-      w.exportVideo(File('${root.path}/must-not.mp4')),
-      code('CAPTION_RENDER_POLICY_NOT_IMPLEMENTED'),
+    // Design 3.11 item 5: export must succeed and draw project captions.
+    await expectExportVideoDrawsProjectCaptions(
+      w,
+      File('${root.path}/with-captions.mp4'),
     );
-    expect(File('${root.path}/must-not.mp4').existsSync(), false);
   });
 
   test('default closure, SQL and ripple still refuse wholly; absolute cue does not follow', () async {

@@ -175,7 +175,12 @@ ProgramFramePixels drawCaptionsOntoProgramFrame({
       canvas: canvas,
       motion: motion,
     );
-    if (glyph == null) continue;
+    if (glyph == null) {
+      // Design 3.11 item 5: missing glyphs / failed coverage must not silently
+      // drop a hitting caption. Fallback belongs in coverage admission; once
+      // coverage returns null here, refuse honestly.
+      throw const StudioException('S4_CAPTION_GLYPH_UNAVAILABLE');
+    }
     current = blitGlyphCoverageIntoProgramFrame(
       current,
       coverage: glyph.coverage,

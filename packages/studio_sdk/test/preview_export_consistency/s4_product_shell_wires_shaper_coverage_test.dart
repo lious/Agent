@@ -8,6 +8,8 @@ import 'package:studio_sdk/studio_sdk.dart';
 import 'package:studio_text_shaper/studio_text_shaper.dart';
 import 'package:test/test.dart';
 
+import '../support/expect_export_video_draws_captions.dart';
+
 Uint8List _fixture(String name) {
   for (final path in [
     'packages/studio_text_shaper/test/fixtures/$name',
@@ -136,26 +138,40 @@ void main() {
   );
 
   test(
-    'StudioWorkspace.exportVideo still refuses captions (frozen policy)',
+    'StudioWorkspace.exportVideo draws project captions into program frames',
     () async {
-      final root = Directory.systemTemp.createTempSync('s4-export-refuse-');
+      final root = Directory.systemTemp.createTempSync('s4-export-captions-');
       addTearDown(() {
         try {
           root.deleteSync(recursive: true);
         } catch (_) {}
       });
+      final sdk = File('packages/studio_sdk/lib/studio_sdk.dart');
+      final src = sdk.readAsStringSync();
+      // TimelineVideoGraph still refuses caption-bearing docs for sampling.
+      expect(src.contains("CAPTION_RENDER_POLICY_NOT_IMPLEMENTED"), isTrue);
+      // exportVideo must not keep the old captions refuse gate.
+      expect(
+        src.contains(
+          "if ((snapshot.toJson()['captions'] as List).isNotEmpty)",
+        ),
+        isFalse,
+        reason: 'design 3.11 item 5 removed exportVideo caption refuse gate',
+      );
+      expect(
+        src.contains('hasProjectCaptions'),
+        isTrue,
+        reason: 'exportVideo forces encodeS1 when project captions are present',
+      );
+
       final lib = Platform.environment['STUDIO_MEDIA_LIBRARY'];
-      if (lib == null || lib.isEmpty || !File(lib).existsSync()) {
-        // Still assert source gate remains for frozen policy.
-        final sdk = File('packages/studio_sdk/lib/studio_sdk.dart');
-        final src = sdk.readAsStringSync();
-        expect(src.contains("CAPTION_RENDER_POLICY_NOT_IMPLEMENTED"), isTrue);
-        expect(
-          src.contains(
-            "if ((snapshot.toJson()['captions'] as List).isNotEmpty)",
-          ),
-          isTrue,
-        );
+      final video = Platform.environment['STUDIO_TEST_VIDEO'];
+      if (lib == null ||
+          lib.isEmpty ||
+          !File(lib).existsSync() ||
+          video == null ||
+          video.isEmpty ||
+          !File(video).existsSync()) {
         return;
       }
       final w = StudioWorkspace.open(
@@ -166,7 +182,7 @@ void main() {
         ),
         databasePath: '${root.path}/db',
         tenantId: 'local',
-        workspaceId: 's4-refuse',
+        workspaceId: 's4-draw-captions',
         mediaLibraryPath: lib,
         mediaRootPath: '${root.path}/media',
       );
@@ -174,6 +190,22 @@ void main() {
         await w.closeAsync();
       });
       w.openDemo();
+      final av = File('${root.path}/av.mp4');
+      final made = await Process.run('ffmpeg', [
+        '-v',
+        'error',
+        '-i',
+        video,
+        '-c',
+        'copy',
+        av.path,
+      ]);
+      expect(made.exitCode, 0, reason: '${made.stderr}');
+      await w.importVideo(
+        LocalFileGrant.fromUserSelection(av),
+        expectedRevision: w.current.revision,
+        acknowledgeVideoOnly: true,
+      );
       w.edit(
         SetCaptions(
           CaptionStore([
@@ -186,17 +218,11 @@ void main() {
         ),
         expectedRevision: w.current.revision,
       );
-      await expectLater(
-        w.exportVideo(File('${root.path}/must-not.mp4')),
-        throwsA(
-          isA<StudioException>().having(
-            (e) => e.code,
-            'code',
-            'CAPTION_RENDER_POLICY_NOT_IMPLEMENTED',
-          ),
-        ),
+      await expectExportVideoDrawsProjectCaptions(
+        w,
+        File('${root.path}/with-captions.mp4'),
+        expectedCaptionText: 'Hi',
       );
-      expect(File('${root.path}/must-not.mp4').existsSync(), isFalse);
     },
   );
 }

@@ -420,6 +420,8 @@ class _FoundationAppState extends State<FoundationApp>
   String _status =
       'All edits commit to local SQLite; archive save is explicit.';
   bool _busy = false, _videoOnly = false;
+  final ExpansionTileController _captionPanelController =
+      ExpansionTileController();
   SaveHandle? _saving;
   StreamSubscription<void>? _persistenceSubscription;
   @override
@@ -772,7 +774,10 @@ class _FoundationAppState extends State<FoundationApp>
   }
 
   void _onHwCodec() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() {});
+    });
   }
 
   void _onQaLoop() {
@@ -785,6 +790,7 @@ class _FoundationAppState extends State<FoundationApp>
 
   @override
   void dispose() {
+    _captionPanelController.dispose();
     _writeback.dispose();
     _aiActions.dispose();
     _collab.removeListener(_onCollab);
@@ -3004,7 +3010,9 @@ class _FoundationAppState extends State<FoundationApp>
               children: [
                 ListView(
                   key: const Key('foundation-scroll'),
-                  scrollCacheExtent: const ScrollCacheExtent.pixels(8000),
+                  // Dense foundation controls: keep off-viewport keys mounted so
+                  // archive/caption locate does not race ListView eviction.
+                  scrollCacheExtent: const ScrollCacheExtent.pixels(20000),
                   children: [
                     PeerPanel(
                       storageScope: widget.workspace.peerStorageScope,
@@ -3143,6 +3151,8 @@ class _FoundationAppState extends State<FoundationApp>
                     QaAndEraseWorkbenchPanel(qa: _qaLoop, erase: _eraseSession),
                     ExpansionTile(
                       key: const Key('caption-panel'),
+                      controller: _captionPanelController,
+                      maintainState: true,
                       title: const Text('Caption editor'),
                       children: _captionControls(),
                     ),

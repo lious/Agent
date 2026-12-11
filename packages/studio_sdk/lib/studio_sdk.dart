@@ -1737,9 +1737,16 @@ final class StudioWorkspace {
       }
       return stacked;
     }
+    final previewJson = Map<String, dynamic>.from(document.toJson());
+    final previewHadCaptions =
+        (previewJson['captions'] as List?)?.isNotEmpty ?? false;
+    // Picture sampling only: captions are redrawn by S1ProgramCompositor /
+    // coverageForCaption. Keep TimelineVideoGraph's default refuse for direct
+    // construction and admit; do not refuse program-frame decode here.
     final graph = TimelineVideoGraph(
       document,
       allowSourceCanvasMismatch: allowSourceCanvasMismatch,
+      ignoreCaptionsForSampling: previewHadCaptions,
     );
     final point = graph.sampleFrame(time);
     if (point.isGap) {
@@ -3028,11 +3035,17 @@ final class StudioWorkspace {
         !prescanNonUnitRate &&
         !prescanSourceCanvasMismatch &&
         !postCompose.needsRemap;
+    // Design 3.11 item 5: TimelineVideoGraph still refuses caption-bearing
+    // docs. Strip captions only for this sampling/segment graph; encodeS1
+    // redraws the same project captions via coverageForCaption.
+    final hasProjectCaptions =
+        (d['captions'] as List?)?.isNotEmpty ?? false;
     final TimelineVideoGraph? videoGraph = multiVideoTracks
         ? null
         : TimelineVideoGraph(
             sampled,
             allowSourceCanvasMismatch: !exportUsesNativeRender,
+            ignoreCaptionsForSampling: hasProjectCaptions,
           );
 
 
@@ -3295,12 +3308,15 @@ final class StudioWorkspace {
       // canvas + non-empty captureFrames (no remap) → encodeS1 so captures are
       // fitted program-canvas RGBA. rate=1 single-track matching size without
       // remap keeps native actual-yuv420-before-encoder (existing opacity tests).
+      // Design 3.11 item 5: non-empty captions must take encodeS1 so the same
+      // program compositor draws glyphs; native remux cannot burn captions.
       final simpleS1UncompressedEncode =
           captureFrames.isEmpty ||
           postCompose.needsRemap ||
           multiVideoTracks ||
           hasConstantLinearNonUnitRate ||
-          prescanSourceCanvasMismatch;
+          prescanSourceCanvasMismatch ||
+          hasProjectCaptions;
       late final Map<String, dynamic> result;
       var videoReencodedAfterCompose = false;
       var exportFile = stage;
@@ -3324,9 +3340,33 @@ final class StudioWorkspace {
           if (exportCaptionFont != null &&
               exportCaptionFont.isNotEmpty &&
               File(exportCaptionFont).existsSync()) {
+            // Design 3.5/3.11: missing glyphs use licensed substitute faces
+            // (AssFontLayoutPolicy / ASS_LAYOUT_MAY_CHANGE). Demo path may list
+            // extra faces in STUDIO_CAPTION_FALLBACK_FONTS (path separators :
+            // or ;). Substitute failure still surfaces as honest draw refuse.
+            final fallbackFonts =
+                <({List<int> bytes, String fontRef, String? fontHash})>[];
+            final rawFallbacks =
+                Platform.environment['STUDIO_CAPTION_FALLBACK_FONTS'];
+            if (rawFallbacks != null && rawFallbacks.isNotEmpty) {
+              var i = 0;
+              for (final part in rawFallbacks.split(RegExp(r'[:;]'))) {
+                final path = part.trim();
+                if (path.isEmpty) continue;
+                final file = File(path);
+                if (!file.existsSync()) continue;
+                fallbackFonts.add((
+                  bytes: file.readAsBytesSync(),
+                  fontRef: 'font:demo-fallback-$i',
+                  fontHash: null,
+                ));
+                i += 1;
+              }
+            }
             encodeCoverage = coverageForCaptionFromFontBytes(
               fontBytes: File(exportCaptionFont).readAsBytesSync(),
               fontRef: 'font:demo-latin',
+              fallbackFonts: fallbackFonts,
             );
           }
         }

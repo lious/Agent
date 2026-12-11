@@ -204,6 +204,10 @@ CaptionCoverageForCaption coverageForCaptionFromFontBytes({
   required String fontRef,
   String? fontHash,
   bool licensedForFallback = true,
+  /// Extra licensed faces for missing-glyph substitute (AssFontLayoutPolicy /
+  /// ASS_LAYOUT_MAY_CHANGE path). Primary [fontBytes] stays the style face.
+  List<({List<int> bytes, String fontRef, String? fontHash})> fallbackFonts =
+      const [],
 }) {
   final fonts = FontRegistry();
   fonts.register(
@@ -214,6 +218,16 @@ CaptionCoverageForCaption coverageForCaptionFromFontBytes({
       licensedForFallback: licensedForFallback,
     ),
   );
+  for (final fb in fallbackFonts) {
+    fonts.register(
+      FontRecord(
+        fontRef: fb.fontRef,
+        bytes: Uint8List.fromList(fb.bytes),
+        fontHash: fb.fontHash,
+        licensedForFallback: true,
+      ),
+    );
+  }
   return coverageForCaptionFromSharedTextShaper(
     shaper: SharedTextShaper(fonts),
     fontRegistry: fonts,

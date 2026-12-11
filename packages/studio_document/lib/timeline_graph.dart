@@ -40,10 +40,13 @@ final class TimelineVideoGraph {
   TimelineVideoGraph(
     ProjectDocument project, {
     this.allowSourceCanvasMismatch = false,
+    /// Sampling-only: keep caption-bearing docs without drawing captions here.
+    /// Callers must redraw via the program compositor (design 3.11 item 5).
+    bool ignoreCaptionsForSampling = false,
   }) : snapshotHash = project.hash {
     requireLocalEditingWritable(project);
     final d = project.toJson(), s = d['sequences'][0];
-    if ((d['captions'] as List).isNotEmpty) {
+    if (!ignoreCaptionsForSampling && (d['captions'] as List).isNotEmpty) {
       throw const StudioException('CAPTION_RENDER_POLICY_NOT_IMPLEMENTED');
     }
     duration = Q.fromJson(s['duration']);

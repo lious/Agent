@@ -4,6 +4,7 @@ import 'package:studio_sdk/studio_sdk.dart';
 import 'package:test/test.dart';
 
 import 'multi_move_fixture.dart';
+import 'support/expect_export_video_draws_captions.dart';
 
 Matcher code(String c) =>
     throwsA(isA<StudioException>().having((e) => e.code, 'code', c));
@@ -200,14 +201,10 @@ void main() {
     expect(body, contains('hello'));
     expect(body, contains('carved'));
     expect(body, contains('stay'));
-    await expectLater(
-      w.previewTimelineAt(Q.of(0)),
-      code('CAPTION_RENDER_POLICY_NOT_IMPLEMENTED'),
+    // Design 3.11 item 5: export must succeed and draw project captions.
+    await expectExportVideoDrawsProjectCaptions(
+      w,
+      File('${root.path}/with-captions.mp4'),
     );
-    await expectLater(
-      w.exportVideo(File('${root.path}/must-not.mp4')),
-      code('CAPTION_RENDER_POLICY_NOT_IMPLEMENTED'),
-    );
-    expect(File('${root.path}/must-not.mp4').existsSync(), false);
   });
 }
