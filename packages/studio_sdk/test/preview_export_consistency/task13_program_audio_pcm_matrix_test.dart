@@ -11,6 +11,8 @@ import 'package:studio_sdk/studio_sdk.dart';
 import 'package:test/test.dart';
 import 'package:uuid/uuid.dart' hide Namespace;
 
+import '../support/capture_export_program_pcm.dart';
+
 /// Task 13 program-audio matrix: monitor prepareProgramAudio mix.f32
 /// ↔ exportVideo pre-AAC program PCM (temp studio-offline-audio-*/mix.f32
 /// captured during export; no product side-effect file beside destination).
@@ -58,15 +60,38 @@ Future<File> _avClip(
 }) async {
   final f = File('${root.path}/$name.mp4');
   final r = await Process.run('ffmpeg', [
-    '-v', 'error', '-y',
-    '-f', 'lavfi', '-i', 'color=c=$color:s=$size:r=30:d=$seconds',
-    '-f', 'lavfi', '-i', 'sine=frequency=$freq:sample_rate=48000:duration=$seconds',
+    '-v',
+    'error',
+    '-y',
+    '-f',
+    'lavfi',
+    '-i',
+    'color=c=$color:s=$size:r=30:d=$seconds',
+    '-f',
+    'lavfi',
+    '-i',
+    'sine=frequency=$freq:sample_rate=48000:duration=$seconds',
     '-vf',
     'setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=limited',
-    '-c:v', 'libx264', '-pix_fmt', 'yuv420p',
-    '-color_primaries', 'bt709', '-color_trc', 'bt709',
-    '-colorspace', 'bt709', '-color_range', 'tv',
-    '-c:a', 'aac', '-ar', '48000', '-ac', '2', '-shortest',
+    '-c:v',
+    'libx264',
+    '-pix_fmt',
+    'yuv420p',
+    '-color_primaries',
+    'bt709',
+    '-color_trc',
+    'bt709',
+    '-colorspace',
+    'bt709',
+    '-color_range',
+    'tv',
+    '-c:a',
+    'aac',
+    '-ar',
+    '48000',
+    '-ac',
+    '2',
+    '-shortest',
     f.path,
   ]);
   if (r.exitCode != 0) throw StateError('${r.stderr}');
@@ -119,65 +144,6 @@ bool _bytesEqual(Uint8List a, Uint8List b) {
     if (a[i] != b[i]) return false;
   }
   return true;
-}
-
-
-/// Capture export's pre-AAC 48 kHz mix.f32 from a *new* temp audio dir export
-/// creates (`studio-offline-audio-*/mix.f32`) while [action] runs. Prefer the
-/// read whose byte length matches [expectedSamples]*8 (stereo f32). No product
-/// side-effect.
-Future<Uint8List> _captureExportProgramPcm(
-  Future<void> Function() action, {
-  int? expectedSamples,
-}) async {
-  final before = <String>{};
-  for (final entity in Directory.systemTemp.listSync(followLinks: false)) {
-    if (entity is Directory &&
-        entity.path.split(Platform.pathSeparator).last.startsWith(
-              'studio-offline-audio-',
-            )) {
-      before.add(entity.path);
-    }
-  }
-  Uint8List? captured;
-  Uint8List? sizedMatch;
-  var stop = false;
-  final poller = () async {
-    while (!stop) {
-      try {
-        for (final entity in Directory.systemTemp.listSync(followLinks: false)) {
-          if (entity is! Directory) continue;
-          final base = entity.path.split(Platform.pathSeparator).last;
-          if (!base.startsWith('studio-offline-audio-')) continue;
-          if (before.contains(entity.path)) continue;
-          final mix = File('${entity.path}/mix.f32');
-          if (!mix.existsSync()) continue;
-          final bytes = mix.readAsBytesSync();
-          if (bytes.isEmpty) continue;
-          captured = bytes;
-          if (expectedSamples != null &&
-              bytes.length == expectedSamples * 8) {
-            sizedMatch = bytes;
-          }
-        }
-      } catch (_) {
-        // Dir may vanish between list and read as export finally-deletes.
-      }
-      await Future<void>.delayed(const Duration(milliseconds: 2));
-    }
-  }();
-  try {
-    await action();
-  } finally {
-    await Future<void>.delayed(const Duration(milliseconds: 50));
-    stop = true;
-    await poller;
-  }
-  final out = sizedMatch ?? captured;
-  if (out == null) {
-    throw StateError('export mix.f32 not observed in new studio-offline-audio-*');
-  }
-  return out;
 }
 
 Future<void> _compareAudio(
@@ -249,30 +215,31 @@ Future<void> _compareAudio(
     );
     final exportSamples = receipt['audioSamples'] as int?;
     if (exportSamples == null) {
-      _row(name, 'DIFF', 'export missing audioSamples; audio=${receipt['audio']}');
+      _row(
+        name,
+        'DIFF',
+        'export missing audioSamples; audio=${receipt['audio']}',
+      );
       fail('$name: no audioSamples');
       return;
     }
     final out2 = File('${root.path}/export2.mp4');
-    final exportBytes = await _captureExportProgramPcm(
-      () async {
-        receipt = await w.exportVideo(
-          out2,
-          captureFrames: const [0],
-          includeEmbeddedAudio: includeEmbedded,
-          includeEmbeddedAudioInProgramAudio: includeEmbedded,
-          limiterChoice: limiter,
-          outputSelection: outputSelection,
-        );
-      },
-      expectedSamples: exportSamples,
-    );
+    final exportBytes = await captureExportProgramPcm(() async {
+      receipt = await w.exportVideo(
+        out2,
+        captureFrames: const [0],
+        includeEmbeddedAudio: includeEmbedded,
+        includeEmbeddedAudioInProgramAudio: includeEmbedded,
+        limiterChoice: limiter,
+        outputSelection: outputSelection,
+      );
+    }, expectedSamples: exportSamples);
     if (exportBytes.length != exportSamples * 8) {
       _row(
         name,
         'DIFF',
         'temp mix.f32 size=${exportBytes.length} want=${exportSamples * 8} '
-        '(could not observe export pre-AAC PCM without product side-effect)',
+            '(could not observe export pre-AAC PCM without product side-effect)',
       );
       fail('$name: could not capture export mix.f32 at audioSamples');
       return;
@@ -290,9 +257,9 @@ Future<void> _compareAudio(
         name,
         'EQUAL',
         'samples=${preview.sampleCount} lim=${preview.appliedLimiter} '
-        'exportSamples=${receipt['audioSamples']} '
-        'fileHz=${outputSelection.resolveAudioSampleRateHz()} '
-        'via=temp-mix.f32',
+            'exportSamples=${receipt['audioSamples']} '
+            'fileHz=${outputSelection.resolveAudioSampleRateHz()} '
+            'via=temp-mix.f32',
       );
       expect(receipt['audioSamples'], preview.sampleCount);
     } else {
@@ -301,7 +268,7 @@ Future<void> _compareAudio(
         name,
         'DIFF',
         'previewBytes=${previewBytes.length} exportBytes=${exportBytes.length} '
-        'firstFloat=${d.firstDiff} differing≈${d.differingSamples}',
+            'firstFloat=${d.firstDiff} differing≈${d.differingSamples}',
       );
       expect(equal, isTrue, reason: '$name PCM mismatch');
     }
@@ -313,7 +280,6 @@ Future<void> _compareAudio(
   }
 }
 
-
 /// After video-only import of an A/V asset, add an audio-track clip on the same
 /// asset so [setClipGain] / gain keyframes are writable (audio-track only).
 Future<String> _ensureAudioClip(
@@ -323,7 +289,9 @@ Future<String> _ensureAudioClip(
   List<Map<String, dynamic>>? gainKeyframes,
 }) async {
   final json = Map<String, dynamic>.from(w.current.toJson());
-  final seq = Map<String, dynamic>.from((json['sequences'] as List).first as Map);
+  final seq = Map<String, dynamic>.from(
+    (json['sequences'] as List).first as Map,
+  );
   final tracks = (seq['tracks'] as List)
       .map((t) => Map<String, dynamic>.from(t as Map))
       .toList();
@@ -333,7 +301,9 @@ Future<String> _ensureAudioClip(
     }
   }
   final video = tracks.firstWhere((t) => t['kind'] == 'video');
-  final vItem = Map<String, dynamic>.from((video['items'] as List).first as Map);
+  final vItem = Map<String, dynamic>.from(
+    (video['items'] as List).first as Map,
+  );
   final source = Map<String, dynamic>.from(vItem['source'] as Map);
   final assetId = source['id'] as String;
   final assets = (json['assets'] as List).cast<Map>();
@@ -360,10 +330,7 @@ Future<String> _ensureAudioClip(
         'trackId': audioTrackId,
         'name': 'Audio clip',
         'effectIds': wantGain ? <dynamic>[gainId] : <dynamic>[],
-        'source': {
-          ...source,
-          'streamId': audioStream['id'],
-        },
+        'source': {...source, 'streamId': audioStream['id']},
       },
     ],
   };
@@ -442,10 +409,9 @@ void main() {
       'fade_in_out',
       'CANNOT_CONSTRUCT',
       'bookendAfade is professionalData plan only (not read by prepareProgramAudio/'
-      'exportVideo); no NLE fade fields; gain keyframes are not a fade write path',
+          'exportVideo); no NLE fade fields; gain keyframes are not a fade write path',
     );
   });
-
 
   test('bookend_afade_session_plan_not_program_audio', () {
     // planBookendAfade → professionalData['bookendAfade']; note says 未运行 FFmpeg.
@@ -673,7 +639,10 @@ void main() {
         DeleteClip(clipId, ripple: true),
         expectedRevision: w.current.revision,
       );
-      w.edit(PasteClips(rated, at: Q.of(0)), expectedRevision: w.current.revision);
+      w.edit(
+        PasteClips(rated, at: Q.of(0)),
+        expectedRevision: w.current.revision,
+      );
     });
   });
 
@@ -758,6 +727,7 @@ void main() {
           final streams = (asset['streams'] as List).cast<Map>();
           return streams.firstWhere((s) => s['type'] == 'audio');
         }
+
         final audioTracks = <Map<String, dynamic>>[];
         for (var i = 0; i < 2; i++) {
           final vItem = vItems[i];
@@ -785,10 +755,7 @@ void main() {
                   'start': Q.of(0).toJson(),
                   'duration': Q.of(1).toJson(),
                 },
-                'source': {
-                  ...source,
-                  'streamId': aStream['id'],
-                },
+                'source': {...source, 'streamId': aStream['id']},
               },
             ],
           });
@@ -915,7 +882,8 @@ void main() {
     }
     final pc = previewErr is StudioException ? previewErr.code : '$previewErr';
     final ec = exportErr is StudioException ? exportErr.code : '$exportErr';
-    final same = pc == 'AUDIO_EFFECT_NOT_IMPLEMENTED' &&
+    final same =
+        pc == 'AUDIO_EFFECT_NOT_IMPLEMENTED' &&
         ec == 'AUDIO_EFFECT_NOT_IMPLEMENTED';
     _row(
       'bus_audio_effect',
