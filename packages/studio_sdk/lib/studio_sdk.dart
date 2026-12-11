@@ -2466,6 +2466,10 @@ final class StudioWorkspace {
     // captureFrames without remap must take encodeS1 when sizes differ so
     // captures are fitted program frames (not TIMELINE_SCALING_UNSUPPORTED).
     var prescanSourceCanvasMismatch = false;
+    // Image Asset clips sample via encodeS1/preview (design §4.2 / Task 7).
+    // Native probe rejects stills (no stream duration PTS); never build encoder
+    // segments or take renderAsync for them.
+    var prescanHasStillImage = false;
     final assetsById = {
       for (final a in d['assets'] as List)
         if (a is Map) a['id'] as String: a,
@@ -2485,7 +2489,10 @@ final class StudioWorkspace {
         if (source is! Map) continue;
         final asset = assetsById[source['id']];
         if (asset is! Map) continue;
-        if (asset['kind'] == 'image') continue;
+        if (asset['kind'] == 'image') {
+          prescanHasStillImage = true;
+          continue;
+        }
         final streams = asset['streams'];
         if (streams is! List) continue;
         final streamId = source['streamId'];
@@ -2507,6 +2514,7 @@ final class StudioWorkspace {
         !multiVideoTracks &&
         !prescanNonUnitRate &&
         !prescanSourceCanvasMismatch &&
+        !prescanHasStillImage &&
         !postCompose.needsRemap;
     // Design 3.11 item 5: TimelineVideoGraph still refuses caption-bearing
     // docs. Strip captions only for this sampling/segment graph; encodeS1
@@ -2582,27 +2590,8 @@ final class StudioWorkspace {
           if (track['kind'] != 'video') {
             throw const StudioException('IMAGE_VIDEO_TRACK_REQUIRED');
           }
-          if (multiVideoTracks) {
-            // encodeS1 compositor stack samples stills; no encoder segment.
-            continue;
-          }
-          final file = await _blobs!.resolve(a['originalBlobHash'] as String);
-          checkCanceled();
-          final fact = probed[a['originalBlobHash']] ??=
-              await _media!.probeAsync(file);
-          checkCanceled();
-          final index = fact['videoIndex'] as int? ?? 0;
-          if (index < 0) {
-            throw const StudioException('VIDEO_STREAM_REQUIRED');
-          }
-          final segment = videoGraph!.encoderSegment(
-            clip['id'] as String,
-            originalPath: file.absolute.path,
-            streamIndex: index,
-            frameRate: fps,
-          );
-          segments.add(segment);
-          segmentsByClip[clip['id'] as String] = segment;
+          // encodeS1 compositor samples stills via preview; native probe of
+          // PNG/JPEG fails STREAM_TIMESTAMP_METADATA_UNAVAILABLE. No segment.
           continue;
         }
         final stream = (a['streams'] as List).singleWhere(
@@ -2788,6 +2777,7 @@ final class StudioWorkspace {
           multiVideoTracks ||
           hasConstantLinearNonUnitRate ||
           prescanSourceCanvasMismatch ||
+          prescanHasStillImage ||
           hasProjectCaptions;
       late final Map<String, dynamic> result;
       var videoReencodedAfterCompose = false;
