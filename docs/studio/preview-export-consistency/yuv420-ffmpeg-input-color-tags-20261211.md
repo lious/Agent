@@ -36,4 +36,7 @@ Tag rawvideo **input** as SDR BT.709 limited before `-i` (encode + YUV420 size-r
 - Diagnostic: `yuv420_feed_encode_decode_diag_20261211_test.dart`
 
 ## Not claimed
-Remaining post-fix plane/RGBA deltas are encode quantization (and any decode path leftovers). Letterbox/enlarge still separately booked. Do not mark preview=export consistent.
+Letterbox/enlarge still separately booked. Do not mark preview=export consistent.
+
+## Remaining deltas (corrected)
+Earlier wording here called remaining post-fix plane/RGBA deltas “encode quantization” without qp0 / spatial / decode-convert evidence. That is **withdrawn**. See `yuv420-remaining-diff-source-20261211.md`: lossless/qp0 tagged preserves 0/0/0; product lossy (default CRF 23) yields 26/26/26; display 64 is those plane errors through the agreed BT.709 limited→full convert (ffmpeg decode matrix matches `preview_pixels`). Table row “product-like + tagged in” **42/32/33** was a **1-frame** manual encode (I Avg QP ≈21.13); product retest **26/26/26** is **3-frame** encodeS1 (same arg family, lower I QP). Not claimed consistent.

@@ -37,5 +37,5 @@ Monitor display = `preview_pixels` / `previewProgramYuv420` of that same program
 
 ## Notes
 - Letterbox / enlarge remain separately booked; this retest used raw canvas size (no size remap).
-- Mean plane gaps dropped from ~15 (matrix convert) to ~1 (quantization scale). Remaining gap is recorded only.
+- Mean plane gaps dropped from ~15 (matrix convert) to ~1. Calling that “quantization scale” without controls was premature; see `yuv420-remaining-diff-source-20261211.md` for qp0/FFV1 = 0/0/0, CRF-default product loss, spatial pattern, and RGBA-64 = plane error via agreed display convert (not a decode matrix mismatch). Remaining gap is recorded only.
 - Not a consistency claim. Not pushed.
