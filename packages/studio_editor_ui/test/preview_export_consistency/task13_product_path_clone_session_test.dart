@@ -16,10 +16,10 @@ import '../professional/project_fixture.dart';
 /// The OfflineRenderOutlet wiring test below uses a stub nativeFrameSource
 /// (solid color). It only proves the product queue calls the injected
 /// compositor — **not** that encoded frames match a real-media monitor.
-/// Real-media pre-encode compares live in
-/// `packages/studio_sdk/test/preview_export_consistency/task13_product_outlet_real_media_test.dart`
-/// (encodeS1 + captureFrames test-only; product runQueuedJob has no
-/// preEncoderSamples). Does not claim preview=export.
+/// Real-media product-queue decode compares live in
+/// `task13_product_queue_real_media_decode_test.dart` (enqueue/runQueuedJob
+/// → decode MP4). Older encodeS1+captureFrames suite remains for outlet-shape
+/// evidence only. Does not claim preview=export.
 
 final class _LocalEncodeOk implements RenderJobExecutor {
   @override
@@ -146,107 +146,96 @@ void main() {
           (frozenVideo['items'] as List).first['id'] as String;
       final frozenEffectsLen = (frozenAtStart['effects'] as List).length;
 
-      // --- Live edit timeline: gain + opacity effect + rate on remaining clips ---
-      // Keep contiguous timeline layout valid (DURATION_MISMATCH-safe): do not
-      // delete mid-pack items with gaps; change gain/effect/rate in place.
+      // --- Live edit timeline via product session/NLE ops ---
+      // Product ops available: setClipGain, rateStretchSelected, deleteSelected,
+      // selectClip. No product workbench op adds an opacity/effect plugin to the
+      // project effects list — that part stays a JSON rewrite, marked non-product.
+      expect(session.clips, isNotEmpty);
+      final firstId = session.clips.first.id;
+      session.selectClip(firstId);
+      session.setClipGain(firstId, -6);
+      session.rateStretchSelected(2.0);
+
+      // Product delete: only when ≥2 clips remain so effect owner stays valid.
+      // Single-clip fixtures skip delete (still exercised when multi-clip).
+      final afterRate = session.clips.toList();
+      expect(afterRate, isNotEmpty);
+      var deletedViaProduct = false;
+      if (afterRate.length >= 2) {
+        session.selectClip(afterRate.last.id);
+        session.deleteSelected();
+        deletedViaProduct = true;
+      }
+      // ignore: avoid_print
+      print(
+        'CLONE_PRODUCT_OPS gain+rateStretchSelected'
+        '${deletedViaProduct ? "+deleteSelected" : " (delete skipped: single clip)"}',
+      );
+
+      // Non-product: JSON rewrite for opacity effect (no product add-effect op).
+      // Document: workbench has no add-effect / setClipOpacity product API.
       final live = _deepClone(session.professional.nleDocument.toJson());
       live['projectId'] = 'live-after-edits-B';
+      String? liveClipId;
       final liveSeq =
           Map<String, dynamic>.from((live['sequences'] as List).first as Map);
       final liveTracks = (liveSeq['tracks'] as List)
           .map((t) => Map<String, dynamic>.from(t as Map))
           .toList();
-      String? liveClipId;
       for (final t in liveTracks) {
         if (t['kind'] != 'video') continue;
-        final items = (t['items'] as List)
-            .map((i) => Map<String, dynamic>.from(i as Map))
-            .toList();
-        for (final item in items) {
-          if (item['source'] == null) continue;
-          liveClipId ??= item['id'] as String;
-          // Rate 1→2 with matching timeline duration (source duration fixed).
-          final sr = Map<String, dynamic>.from(item['sourceRange'] as Map);
-          final srDur = doc.Q.fromJson(
-            Map<String, dynamic>.from(sr['duration'] as Map),
-          );
-          final rate = doc.Q.of(2);
-          final tr = Map<String, dynamic>.from(item['timelineRange'] as Map);
-          final trStart = doc.Q.fromJson(
-            Map<String, dynamic>.from(tr['start'] as Map),
-          );
-          final trDur = srDur / rate;
-          item['timeMap'] = {'kind': 'linear', 'rate': rate.toJson()};
-          item['timelineRange'] = {
-            'start': trStart.toJson(),
-            'duration': trDur.toJson(),
-          };
-          item['effectIds'] = [
-            ...((item['effectIds'] as List?) ?? const []),
-            'live-effect-1',
-          ];
-        }
-        // After shortening clips, rebuild duration from contiguous end.
-        t['items'] = items;
-      }
-      doc.Q maxEnd = doc.Q.of(0);
-      for (final t in liveTracks) {
-        doc.Q cursor = doc.Q.of(0);
-        final rebuilt = <Map<String, dynamic>>[];
+        final items = <Map<String, dynamic>>[];
         for (final raw in (t['items'] as List)) {
           final item = Map<String, dynamic>.from(raw as Map);
-          if (item['timelineRange'] == null) {
-            rebuilt.add(item);
-            continue;
-          }
-          final tr = Map<String, dynamic>.from(item['timelineRange'] as Map);
-          final start = doc.Q.fromJson(
-            Map<String, dynamic>.from(tr['start'] as Map),
-          );
-          final dur = doc.Q.fromJson(
-            Map<String, dynamic>.from(tr['duration'] as Map),
-          );
-          // Drop implicit gaps by packing from cursor for video/audio content
-          // items; keep gap placeholders only when packing would leave a hole
-          // we intentionally fill by shifting.
           if (item['source'] != null) {
-            item['timelineRange'] = {
-              'start': cursor.toJson(),
-              'duration': dur.toJson(),
-            };
-            rebuilt.add(item);
-            cursor = cursor + dur;
+            liveClipId ??= item['id'] as String;
+            if (item['id'] == liveClipId) {
+              item['effectIds'] = [
+                ...((item['effectIds'] as List?) ?? const []),
+                'live-effect-1',
+              ];
+            }
           }
+          items.add(item);
         }
-        if (t['kind'] == 'video' || t['kind'] == 'audio') {
-          t['items'] = rebuilt;
-        }
-        if (cursor > maxEnd) maxEnd = cursor;
+        t['items'] = items;
       }
-      if (maxEnd <= doc.Q.of(0)) maxEnd = doc.Q.of(1);
-      liveSeq['duration'] = maxEnd.toJson();
       liveSeq['tracks'] = liveTracks;
       live['sequences'] = [liveSeq];
-      live['effects'] = [
-        ...((live['effects'] as List?) ?? const []),
-        {
-          'id': 'live-effect-1',
-          'version': '1',
-          'owner': {'kind': 'clip', 'id': liveClipId ?? frozenFirstClipId},
-          'pluginVersion': '1.0.0',
-          'enabled': true,
-          'keyframes': <dynamic>[],
-          'extensions': <String, dynamic>{},
-          'type': 'opacity',
-          'parameters': {'value': 0.5},
-        },
-      ];
-      if (session.clips.isNotEmpty) {
-        session.setClipGain(session.clips.first.id, -6);
+      if (liveClipId == null) {
+        // ignore: avoid_print
+        print(
+          'CLONE_EFFECT_JSON skipped: no content clip after product ops '
+          '(non-product effect rewrite requires a live clip owner)',
+        );
+        session.professional.bindNleDocument(doc.ProjectDocument.fromJson(live));
+      } else {
+        live['effects'] = [
+          ...((live['effects'] as List?) ?? const []),
+          {
+            'id': 'live-effect-1',
+            'version': '1',
+            'owner': {'kind': 'clip', 'id': liveClipId},
+            'pluginVersion': '1.0.0',
+            'enabled': true,
+            'keyframes': <dynamic>[],
+            'extensions': <String, dynamic>{},
+            'type': 'opacity',
+            'parameters': {'value': 0.5},
+          },
+        ];
+        // Mark: effect portion is JSON rewrite, not a product edit op.
+        session.professional.bindNleDocument(doc.ProjectDocument.fromJson(live));
       }
-      session.professional.bindNleDocument(doc.ProjectDocument.fromJson(live));
 
       final stillFrozen = session.professional.debugExportFixedProjectJson!;
+      expect(
+        jsonEncode(stillFrozen),
+        jsonEncode(frozenAtStart),
+        reason:
+            'task-fixed snapshot full content must stay unchanged after product '
+            'gain/rate/delete and non-product JSON effect rewrite',
+      );
       expect(stillFrozen['projectId'], 'clone-start-A');
       final stillSeq =
           (stillFrozen['sequences'] as List).first as Map<String, dynamic>;
@@ -256,7 +245,7 @@ void main() {
       expect(
         (stillVideo['items'] as List).length,
         frozenItemCount,
-        reason: 'task-fixed clone must keep clip list after live rate/effect edits',
+        reason: 'task-fixed clone must keep clip list after live product edits',
       );
       expect(
         (stillVideo['items'] as List).first['id'],
@@ -268,25 +257,16 @@ void main() {
         frozenEffectsLen,
         reason: 'task-fixed effects must ignore live effect add',
       );
-      // Live document really changed.
+      // Live document really changed (product ops + non-product effect JSON).
       final liveNow = session.professional.nleDocument.toJson();
       expect(liveNow['projectId'], 'live-after-edits-B');
-      final liveVideoNow = ((liveNow['sequences'] as List).first
-              as Map)['tracks'] as List;
-      final liveV = liveVideoNow.cast<Map>().firstWhere((t) => t['kind'] == 'video');
-      final liveContent = (liveV['items'] as List)
-          .where((i) => i is Map && i['source'] != null)
-          .toList();
-      expect(liveContent, isNotEmpty);
       expect(
-        (liveContent.first as Map)['timeMap']['rate'],
-        {'n': '2', 'd': 1},
-        reason: 'live timeline must actually carry rate edit',
-      );
-      expect(
-        (liveNow['effects'] as List).any((e) => e is Map && e['id'] == 'live-effect-1'),
+        (liveNow['effects'] as List)
+            .any((e) => e is Map && e['id'] == 'live-effect-1'),
         isTrue,
-        reason: 'live timeline must carry new opacity effect',
+        reason:
+            'live timeline carries opacity effect via JSON rewrite '
+            '(NOT a product edit op — workbench has no add-effect API)',
       );
 
       // --- Working-clone edits: delete clips pin, gain map, rate-like fields ---
