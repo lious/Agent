@@ -37,3 +37,6 @@ tools/spikes/**/node_modules/
 
 # Local FFmpeg/Pulse header trees for NDK host rebuild (this worktree)
 native/studio_media/third_party/
+
+# studio_media wasm intermediate (regenerate via tool/build_wasm_preview.sh)
+native/studio_media/build-wasm/

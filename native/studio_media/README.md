@@ -35,3 +35,14 @@ persistent AudioClip/link-group semantics. All original full-task limits remain.
 `python3 tools/acceptance/run_audio_qualification.py --native-library /tmp/studio-media-native/libstudio_media.so --report artifacts/audio.json`
 executes actual60s1080p30 flash/pulse qualification. Tests may invoke FFmpeg CLI for
 synthetic inputs/independent measurements; application execution never shells out.
+
+## Web / wasm preview slice (development)
+
+Same `src/studio_media.cpp` program-compose path (`sm_preview`), not a simplified compositor and not WebCodecs/ffmpeg.wasm.
+
+1. Install emsdk under `/workspace/toolchains/emsdk` (cloud box only).
+2. `native/studio_media/tool/build_ffmpeg_wasm.sh` → `/workspace/toolchains/ffmpeg-wasm-7.1.1` (h264/mp4 decode + swscale; **no libx264**).
+3. `native/studio_media/tool/build_wasm_preview.sh` → `native/studio_media/build-wasm/sm_preview_wasm.{js,wasm}`.
+4. Verify: `node build-wasm/sm_preview_wasm.js /abs/input.mp4 0/1 /tmp/out.rgba` (NODERAWFS).
+
+Flutter Web still loads media via `dart:io` `DynamicLibrary` on desktop only; wasm is not wired into `packages/studio_media` yet. Pulse is compile-time off. Do not mark Web acceptance passed.
