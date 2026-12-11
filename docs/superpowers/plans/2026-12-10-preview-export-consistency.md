@@ -346,3 +346,4 @@ Task 7 接口名称（对应设计稿第 4、7 节「合成之后」/ S1；编�
 | 2026-12-10 | `nleDocument` 保留字幕轨 `kind=caption`；专测；设计 §8 行 246 | getter 重建轨道把非音频轨写成 `video` | 字幕条目要求字幕轨，getter 报 `CAPTION_TRACK_MISMATCH`，监视器与导出都读不到工程字幕 | 已存轨道 kind 为 caption 时保留。不放宽字幕/fontRefs。专测断言绑定后字幕轨仍为 caption。未推送；不得宣称一致 | 用户 t558u |
 
 | 2026-12-10 | 监视器快照用可选 `captionSequenceFps` 提供字幕序列帧率；专测；设计 §8 行 247 | 监视器不设 `fixedProjectJson`，字幕帧率只从该字段读 | 有字幕时监视器抛 `S4_CAPTION_SEQUENCE_FPS_REQUIRED`，导出因钉住 fixed 可以读到帧率 | 快照可选 `captionSequenceFps`；监视器写入 live 根序列帧率；不把 live 工程塞进 `fixedProjectJson`。专测：fixed 为 null、fps 30/1、节目帧显示。未推送；不得宣称一致 | 用户 t558u |
+| 2026-12-11 | 设计 §3.11 剩余缺口规则补充；设计 §8 行 248 | 片尾播放头、作业结果时长、导出克隆单独编辑、代理 128、字幕与 fontRefs、Web 快照、播放中声音、混音、LUT、分段变速、六端、音频码率未写成可审规则，部分被记成冻结 | 用户 t560u：写清审核，没有需要冻结的功能 | 新增 3.11，写成待其他 bot 审的规则。同意前不按本条改产品代码。未推送；不得宣称一致 | 用户 t560u |
