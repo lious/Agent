@@ -46,10 +46,10 @@
 
 ### 导出处 Y — SDK `StudioWorkspace.exportVideo`（Foundation / 测试主路径）
 
-- 入口：`studio_sdk.dart` `_exportVideo` → `_media!.renderAsync` + `TimelineVideoGraph.encoderSegment` / `compileDissolves`
-- 证据：约 2433–2766
-- 写什么：裁切拼接、opacity/transform 日程、dissolve/luma wipe（经 graph）；音频经 `prepareAudioAsync` + bus 图
-- 硬拒绝：captions 非空 → `CAPTION_RENDER_POLICY_NOT_IMPLEMENTED`；`timeMap.rate != 1` → `RETIME_RENDER_NOT_IMPLEMENTED`
+- 入口：`studio_sdk.dart` `_exportVideo` → 多数路径 `encodeS1ProgramFrameSequence`（空 captureFrames、needsRemap、多轨、rate≠1、源≠画布、still、工程字幕门控）；仅 rate=1 单轨尺寸匹配且非空 captureFrames 无 remap 时仍 `_media!.renderAsync` + 单轨 `TimelineVideoGraph.encoderSegment` / `compileDissolves`
+- 证据：约 2433–2920（门控 `simpleS1UncompressedEncode`）；captureFrames+needsRemap 专测 `capture_frames_remap_from_encode_s1_test`
+- 写什么：S1/encodeS1 节目帧序列（多轨 source-over 叠轨）；单轨 native render 路径保留；音频经 `prepareAudioAsync` / 与 encodeS1 同 PCM mux
+- 硬拒绝（冻结/未改断言）：产品字幕 burn 相关仍可能 `CAPTION_RENDER_POLICY_NOT_IMPLEMENTED` / 既有 `S1_CAPTIONS_UNSUPPORTED` 测。**不是** `rate != 1` 一律 `RETIME_RENDER_NOT_IMPLEMENTED`（恒定 linear rate≠1 与 piecewise 已准入；未知 kind / 倒放 / 定格仍拒）。多轨：export/预览叠轨已通；`TimelineVideoGraph`/`admitS5ProgramScope` 仍拒多轨（adopt 等）
 
 ### 侧车字幕导出（非 MP4）
 
