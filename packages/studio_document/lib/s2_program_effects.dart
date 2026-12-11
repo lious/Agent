@@ -2,7 +2,17 @@ import 'package:studio_contracts/studio_contracts.dart';
 
 /// S2-admitted effect types that already flow through TimelineVideoGraph →
 /// native/static-raster → S1 encode path (same program compositor).
-const s2AdmittedEffectTypes = {'crop', 'colorBasic', 'opacity', 'transform2d'};
+const s2AdmittedEffectTypes = {
+  'crop',
+  'colorBasic',
+  'opacity',
+  'transform2d',
+  // Design 3.11 item 9: file LUT enters the same compositor (Dart apply
+  // before captions). Not ffmpeg lut3d.
+  'lut',
+  'lut3d',
+  'fileLut',
+};
 
 /// S2-admitted transition kinds drawn into program frames (dissolve list +
 /// luma wipe effect). Other kinds refuse honestly.
@@ -10,9 +20,10 @@ const s2AdmittedTransitionKinds = {'dissolve'};
 
 /// Admit S2 program-compositor effect/transition surface.
 ///
-/// File LUT cubes / 3D LUT plugins are not implemented — refuse
-/// [S2_LUT_FILE_NOT_IMPLEMENTED]. Transition kinds other than dissolve
-/// (luma wipe is separate via [hasLumaWipe]) refuse
+/// File LUT (`lut` / `lut3d` / `fileLut`) is admitted for the same program
+/// compositor (design 3.11 item 9); missing cube bytes refuse with
+/// [S2_LUT_CUBE_UNAVAILABLE] at compose time. Transition kinds other than
+/// dissolve (luma wipe is separate via [hasLumaWipe]) refuse
 /// [S2_TRANSITION_KIND_UNSUPPORTED]. Not a claim of preview/export parity.
 void admitS2ProgramEffects({
   required Iterable<String> effectTypes,
@@ -20,8 +31,9 @@ void admitS2ProgramEffects({
   required bool hasLumaWipe,
 }) {
   for (final t in effectTypes) {
-    if (t == 'lut' || t == 'lut3d' || t == 'fileLut' || t.startsWith('lut')) {
-      throw const StudioException('S2_LUT_FILE_NOT_IMPLEMENTED');
+    // Types that start with "lut" but are not the admitted names still refuse.
+    if (t.startsWith('lut') && !s2AdmittedEffectTypes.contains(t)) {
+      throw const StudioException('S2_EFFECT_TYPE_UNSUPPORTED');
     }
     if (!s2AdmittedEffectTypes.contains(t)) {
       // Unknown visual effect on the S2 surface — honest refuse.

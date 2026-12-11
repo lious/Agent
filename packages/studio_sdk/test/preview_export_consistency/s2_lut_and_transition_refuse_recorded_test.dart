@@ -2,11 +2,10 @@ import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/studio_document.dart';
 import 'package:test/test.dart';
 
-/// Knife 2: file LUT / non-dissolve transitions cannot enter the same native
-/// program compositor (no lut node; only dissolve + luma wipe). Keep honest
-/// refuse — not a silent drop, not a claim of completion.
+/// Knife 2: file LUT enters the same program compositor (design 3.11 item 9).
+/// Non-dissolve transitions still refuse honestly.
 void main() {
-  test('file LUT stays S2_LUT_FILE_NOT_IMPLEMENTED (cannot wire compositor)', () {
+  test('file LUT is admitted for compositor evaluation (design 3.11 item 9)', () {
     expect(
       () => admitS2ProgramEffectsFromProjectJson({
         'effects': [
@@ -14,13 +13,7 @@ void main() {
         ],
         'transitions': [],
       }),
-      throwsA(
-        isA<StudioException>().having(
-          (e) => e.code,
-          'code',
-          'S2_LUT_FILE_NOT_IMPLEMENTED',
-        ),
-      ),
+      returnsNormally,
     );
   });
 

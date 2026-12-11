@@ -14,20 +14,14 @@ void main() {
     );
   });
 
-  test('admitS2ProgramEffects refuses file LUT as not implemented', () {
+  test('admitS2ProgramEffects admits file LUT into the same compositor set', () {
     expect(
       () => admitS2ProgramEffects(
-        effectTypes: const ['lut3d'],
+        effectTypes: const ['lut3d', 'fileLut'],
         transitionKinds: const [],
         hasLumaWipe: false,
       ),
-      throwsA(
-        isA<StudioException>().having(
-          (e) => e.code,
-          'code',
-          'S2_LUT_FILE_NOT_IMPLEMENTED',
-        ),
-      ),
+      returnsNormally,
     );
   });
 

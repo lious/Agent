@@ -6,6 +6,7 @@ import 'caption_program_frame_draw.dart';
 import 'caption_s1_compose.dart';
 import 'program_compositor_contract.dart';
 import 'program_frame_pixels.dart';
+import 's2_file_lut.dart';
 import 'time.dart';
 
 /// Native-CPU program-frame source for S1.
@@ -38,6 +39,7 @@ final class S1ProgramCompositor implements ProgramCompositor {
     this.nativeFrameSource,
     this.coverageForCaption,
     this.sequenceFps,
+    this.fileLutCubeResolver = defaultS2FileLutCubeResolver,
   });
 
   final int canvasWidth;
@@ -56,6 +58,11 @@ final class S1ProgramCompositor implements ProgramCompositor {
   /// [NormalizedTimelineSnapshot.fixedProjectJson] or refuse.
   final FrameRate? sequenceFps;
 
+  /// Resolves `.cube` text for timeline file-LUT effects (design 3.11 item 9).
+  /// Default reads inline `parameters.cubeText`. Missing cube →
+  /// [S2_LUT_CUBE_UNAVAILABLE].
+  final S2FileLutCubeResolver fileLutCubeResolver;
+
   /// Refuse S1-out-of-scope snapshot shapes before compose.
   void admitS1(NormalizedTimelineSnapshot snapshot) {
     if (snapshot.captionEntries.isNotEmpty && coverageForCaption == null) {
@@ -69,6 +76,23 @@ final class S1ProgramCompositor implements ProgramCompositor {
     final fromSnap = sequenceFpsFromSnapshot(snapshot);
     if (fromSnap != null) return fromSnap;
     throw const StudioException('S4_CAPTION_SEQUENCE_FPS_REQUIRED');
+  }
+
+
+  ProgramFramePixels _applyFileLutsIfAny(
+    ProgramFramePixels pixels,
+    ProgramCompositorInput input,
+  ) {
+    final snap = input.snapshot;
+    final project = snap.fixedProjectJson ??
+        (snap.programEffects == null
+            ? null
+            : <String, dynamic>{'effects': snap.programEffects});
+    return applyFileLutsFromProjectJson(
+      pixels,
+      project: project,
+      cubeResolver: fileLutCubeResolver,
+    );
   }
 
   Future<ProgramFramePixels> _drawCaptionsIfAny(
@@ -102,10 +126,12 @@ final class S1ProgramCompositor implements ProgramCompositor {
     if (source == null) {
       throw const StudioException('S1_NATIVE_COMPOSE_UNAVAILABLE');
     }
-    final pixels = await source(input);
+    var pixels = await source(input);
     if (pixels.frame.deliveryFrameIndex != input.deliveryFrameIndex) {
       throw const StudioException('S1_NATIVE_FRAME_INDEX_MISMATCH');
     }
+    // Design 3.11 item 9 / 3.5 item 4: file LUT before captions.
+    pixels = _applyFileLutsIfAny(pixels, input);
     return _drawCaptionsIfAny(pixels, input);
   }
 
@@ -140,6 +166,7 @@ final class S1ProgramCompositor implements ProgramCompositor {
     if (pixels.frame.deliveryFrameIndex != input.deliveryFrameIndex) {
       throw const StudioException('S1_NATIVE_FRAME_INDEX_MISMATCH');
     }
+    pixels = _applyFileLutsIfAny(pixels, input);
     if (input.snapshot.captionEntries.isNotEmpty) {
       // Sync compose cannot await; caption draw is sync once coverage is sync.
       final coverage = coverageForCaption;

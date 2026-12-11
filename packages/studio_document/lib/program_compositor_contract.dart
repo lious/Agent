@@ -17,6 +17,7 @@ final class NormalizedTimelineSnapshot {
     Map<String, dynamic>? fixedProjectJson,
     Map<String, String>? mediaBinUriByAssetId,
     this.captionSequenceFps,
+    List<Map<String, dynamic>>? programEffects,
   })  : mediaVersionsByClipId = Map.unmodifiable(mediaVersionsByClipId),
         captionEntries = List.unmodifiable(
           captionEntries.map((e) => Map<String, dynamic>.unmodifiable(e)),
@@ -30,7 +31,12 @@ final class NormalizedTimelineSnapshot {
               ),
         mediaBinUriByAssetId = mediaBinUriByAssetId == null
             ? null
-            : Map<String, String>.unmodifiable(mediaBinUriByAssetId);
+            : Map<String, String>.unmodifiable(mediaBinUriByAssetId),
+        programEffects = programEffects == null
+            ? null
+            : List.unmodifiable(
+                programEffects.map((e) => Map<String, dynamic>.unmodifiable(e)),
+              );
 
   final Map<String, String> mediaVersionsByClipId;
   final List<Map<String, dynamic>> captionEntries;
@@ -59,6 +65,10 @@ final class NormalizedTimelineSnapshot {
   /// [fixedProjectJson], which would make picture sampling use a frozen
   /// export document instead of the live workbench document.
   final FrameRate? captionSequenceFps;
+
+  /// Timeline-bound effects for compositor stages (file LUT, …) when
+  /// [fixedProjectJson] is null (monitor). Export uses [fixedProjectJson].
+  final List<Map<String, dynamic>>? programEffects;
 }
 
 /// Same user limiter choice for preview and export. Not a UI control name.

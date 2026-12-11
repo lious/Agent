@@ -418,6 +418,13 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
     final captionFonts = captionFontsRaw is List
         ? [for (final f in captionFontsRaw) f.toString()]
         : const <String>[];
+    final effectsRaw = projectJson['effects'];
+    final programEffects = effectsRaw is List
+        ? [
+            for (final e in effectsRaw)
+              if (e is Map) Map<String, dynamic>.from(e),
+          ]
+        : null;
     return NormalizedTimelineSnapshot(
       mediaVersionsByClipId: {
         for (final c in clips)
@@ -434,6 +441,8 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
       // Caption hit testing only. Do not set fixedProjectJson: native picture
       // sampling treats a non-null fixed document as the frozen export copy.
       captionSequenceFps: _sequenceFrameRateFromProjectJson(projectJson),
+      // Design 3.11 item 9: timeline file LUT on the same compositor (monitor).
+      programEffects: programEffects,
     );
   }
 
