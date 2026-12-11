@@ -40,6 +40,7 @@ final class S1ProgramCompositor implements ProgramCompositor {
     this.coverageForCaption,
     this.sequenceFps,
     this.fileLutCubeResolver = defaultS2FileLutCubeResolver,
+    this.rgbaToYuv420,
   });
 
   final int canvasWidth;
@@ -62,6 +63,10 @@ final class S1ProgramCompositor implements ProgramCompositor {
   /// Default reads inline `parameters.cubeText`. Missing cube →
   /// [S2_LUT_CUBE_UNAVAILABLE].
   final S2FileLutCubeResolver fileLutCubeResolver;
+
+  /// Final program-frame conversion after LUT and captions (revised plan).
+  /// Native `SWS_CS_ITU709` full→limited; null ⇒ honest refuse.
+  final ProgramRgbaToYuv420? rgbaToYuv420;
 
   /// Refuse S1-out-of-scope snapshot shapes before compose.
   void admitS1(NormalizedTimelineSnapshot snapshot) {
@@ -133,6 +138,22 @@ final class S1ProgramCompositor implements ProgramCompositor {
     // Design 3.11 item 9 / 3.5 item 4: file LUT before captions.
     pixels = _applyFileLutsIfAny(pixels, input);
     return _drawCaptionsIfAny(pixels, input);
+  }
+
+  /// Final program frame: LUT and captions, then SDR YUV420 BT.709 limited.
+  /// Odd width/height refuse with [PROGRAM_FRAME_ODD_DIMENSION] (new code).
+  Future<ProgramYuv420Pixels> composeProgramYuv420(
+    ProgramCompositorInput input,
+  ) async {
+    final convert = rgbaToYuv420;
+    if (convert == null) {
+      throw const StudioException('S1_PROGRAM_YUV420_CONVERSION_UNAVAILABLE');
+    }
+    final rgba = await composePixels(input);
+    if ((rgba.width & 1) != 0 || (rgba.height & 1) != 0) {
+      throw const StudioException('PROGRAM_FRAME_ODD_DIMENSION');
+    }
+    return convert(rgba);
   }
 
   /// Async compose for real native sources (sm_preview / TimelineVideoGraph).

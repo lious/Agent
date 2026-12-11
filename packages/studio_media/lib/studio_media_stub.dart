@@ -1,4 +1,5 @@
 import 'package:studio_contracts/studio_contracts.dart';
+import 'package:studio_document/studio_document.dart';
 
 /// Web/non-IO stub: native DynamicLibrary path is unavailable.
 /// Product Web uses wasm host bindings, not this class.
@@ -33,6 +34,29 @@ final class NativeMedia {
   Future<Map<String, dynamic>> prepareAudioAsync(
     Map<String, dynamic> recipe,
   ) async {
+    throw const StudioException('ENGINE_BACKEND_UNAVAILABLE', 'web');
+  }
+
+  Future<Map<String, dynamic>> programRgbaToYuv420Async(
+    Map<String, dynamic> recipe,
+  ) async {
+    throw const StudioException('ENGINE_BACKEND_UNAVAILABLE', 'web');
+  }
+
+  Future<Map<String, dynamic>> programYuv420PreviewPixelsAsync(
+    Map<String, dynamic> recipe,
+  ) async {
+    throw const StudioException('ENGINE_BACKEND_UNAVAILABLE', 'web');
+  }
+
+  ProgramYuv420Pixels convertProgramRgbaToYuv420(ProgramFramePixels rgba) {
+    throw const StudioException('ENGINE_BACKEND_UNAVAILABLE', 'web');
+  }
+
+  ProgramFramePixels previewProgramYuv420(
+    ProgramYuv420Pixels yuv, {
+    int maxLongEdge = 0,
+  }) {
     throw const StudioException('ENGINE_BACKEND_UNAVAILABLE', 'web');
   }
 

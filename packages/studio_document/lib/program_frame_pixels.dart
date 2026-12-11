@@ -70,3 +70,59 @@ ProgramFramePixels scaleProgramFrameProportionally(
     rgba: out,
   );
 }
+
+/// Final program-frame pixels after LUT and captions: SDR YUV420 BT.709 limited.
+///
+/// Plane lengths are `width*height`, `(width/2)*(height/2)`, `(width/2)*(height/2)`.
+/// Width and height must be even; odd sizes refuse with PROGRAM_FRAME_ODD_DIMENSION
+/// before conversion (revised plan 2026-12-11; new code name).
+final class ProgramYuv420Pixels {
+  ProgramYuv420Pixels({
+    required this.frame,
+    required this.width,
+    required this.height,
+    required Uint8List y,
+    required Uint8List u,
+    required Uint8List v,
+  })  : y = Uint8List.fromList(y),
+        u = Uint8List.fromList(u),
+        v = Uint8List.fromList(v) {
+    if (width < 2 || height < 2) {
+      throw ArgumentError('ProgramYuv420Pixels size must be at least 2x2');
+    }
+    if ((width & 1) != 0 || (height & 1) != 0) {
+      throw ArgumentError('ProgramYuv420Pixels width and height must be even');
+    }
+    final chroma = (width ~/ 2) * (height ~/ 2);
+    if (this.y.length != width * height) {
+      throw ArgumentError('ProgramYuv420Pixels y length must be width*height');
+    }
+    if (this.u.length != chroma || this.v.length != chroma) {
+      throw ArgumentError(
+        'ProgramYuv420Pixels u/v length must be (width/2)*(height/2)',
+      );
+    }
+  }
+
+  final ProgramFrame frame;
+  final int width;
+  final int height;
+  final Uint8List y;
+  final Uint8List u;
+  final Uint8List v;
+
+  /// Contiguous YUV420p for ffmpeg rawvideo (`Y` then `U` then `V`).
+  Uint8List get planarBytes {
+    final out = Uint8List(y.length + u.length + v.length);
+    out.setRange(0, y.length, y);
+    out.setRange(y.length, y.length + u.length, u);
+    out.setRange(y.length + u.length, out.length, v);
+    return out;
+  }
+}
+
+/// Converts post-LUT/caption RGBA into the final program-frame YUV420.
+/// Production wires native `SWS_CS_ITU709` full→limited; null ⇒ honest refuse.
+typedef ProgramRgbaToYuv420 = ProgramYuv420Pixels Function(
+  ProgramFramePixels rgba,
+);

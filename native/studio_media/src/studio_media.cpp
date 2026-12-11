@@ -1445,6 +1445,186 @@ J render(Engine &engine, const J &recipe) {
            {"container", "mp4"}};
 }
 } // namespace
+
+// Final program-frame conversion (revised plan 2026-12-11): RGBA full →
+// YUV420 BT.709 limited, no scale. Odd sizes refuse PROGRAM_FRAME_ODD_DIMENSION.
+J program_rgba_to_yuv420(const J &recipe) {
+  if (!recipe.contains("width") || !recipe.contains("height") ||
+      !recipe["width"].is_number_integer() ||
+      !recipe["height"].is_number_integer())
+    throw Error("RECIPE_FIELDS");
+  const int width = recipe["width"].get<int>();
+  const int height = recipe["height"].get<int>();
+  if (width < 2 || height < 2 || width > kMaxFrameEdge || height > kMaxFrameEdge)
+    throw Error("FRAME_SIZE_LIMIT");
+  if ((width & 1) || (height & 1))
+    throw Error("PROGRAM_FRAME_ODD_DIMENSION");
+  if (!recipe.contains("rgbaPath") || !recipe["rgbaPath"].is_string())
+    throw Error("RECIPE_FIELDS");
+  const auto rgba_path = recipe["rgbaPath"].get<std::string>();
+  std::ifstream in(rgba_path, std::ios::binary);
+  if (!in)
+    throw Error("LOCAL_FILE_REQUIRED");
+  const size_t expect = static_cast<size_t>(width) * height * 4;
+  std::vector<uint8_t> rgba(expect);
+  in.read(reinterpret_cast<char *>(rgba.data()),
+          static_cast<std::streamsize>(expect));
+  if (static_cast<size_t>(in.gcount()) != expect)
+    throw Error("RECIPE_TYPE");
+
+  std::unique_ptr<AVFrame, void (*)(AVFrame *)> src(owned_frame_alloc(),
+                                                    [](AVFrame *f) {
+                                                      if (f)
+                                                        owned_frame_free(&f);
+                                                    });
+  if (!src)
+    throw Error("OUT_OF_MEMORY");
+  src->format = AV_PIX_FMT_RGBA;
+  src->width = width;
+  src->height = height;
+  src->color_primaries = AVCOL_PRI_BT709;
+  src->color_trc = AVCOL_TRC_BT709;
+  src->colorspace = AVCOL_SPC_BT709;
+  src->color_range = AVCOL_RANGE_JPEG; // full-range RGBA
+  ok(av_frame_get_buffer(src.get(), 32));
+  for (int y = 0; y < height; ++y) {
+    std::memcpy(src->data[0] + y * src->linesize[0],
+                rgba.data() + static_cast<size_t>(y) * width * 4,
+                static_cast<size_t>(width) * 4);
+  }
+
+  std::unique_ptr<AVFrame, void (*)(AVFrame *)> owned(nullptr, [](AVFrame *f) {
+    if (f)
+      owned_frame_free(&f);
+  });
+  auto *dst = ensure_yuv420p_bt709_limited(src.get(), owned, {});
+  // ensure_yuv420p may even-round; we already refused odds, so sizes match.
+  if (dst->width != width || dst->height != height)
+    throw Error("SCALING_FAILED");
+
+  const size_t y_sz = static_cast<size_t>(width) * height;
+  const size_t c_sz = static_cast<size_t>(width / 2) * (height / 2);
+  std::vector<uint8_t> y_plane(y_sz), u_plane(c_sz), v_plane(c_sz);
+  for (int row = 0; row < height; ++row)
+    std::memcpy(y_plane.data() + static_cast<size_t>(row) * width,
+                dst->data[0] + row * dst->linesize[0], width);
+  for (int row = 0; row < height / 2; ++row) {
+    std::memcpy(u_plane.data() + static_cast<size_t>(row) * (width / 2),
+                dst->data[1] + row * dst->linesize[1], width / 2);
+    std::memcpy(v_plane.data() + static_cast<size_t>(row) * (width / 2),
+                dst->data[2] + row * dst->linesize[2], width / 2);
+  }
+
+  if (recipe.contains("yPath") && recipe["yPath"].is_string()) {
+    auto write_plane = [](const std::string &path,
+                          const std::vector<uint8_t> &bytes) {
+      std::ofstream out(path, std::ios::binary | std::ios::trunc);
+      if (!out)
+        throw Error("LOCAL_FILE_REQUIRED");
+      out.write(reinterpret_cast<const char *>(bytes.data()),
+                static_cast<std::streamsize>(bytes.size()));
+      if (!out)
+        throw Error("LOCAL_FILE_REQUIRED");
+    };
+    if (!recipe.contains("uPath") || !recipe.contains("vPath") ||
+        !recipe["uPath"].is_string() || !recipe["vPath"].is_string())
+      throw Error("RECIPE_FIELDS");
+    write_plane(recipe["yPath"].get<std::string>(), y_plane);
+    write_plane(recipe["uPath"].get<std::string>(), u_plane);
+    write_plane(recipe["vPath"].get<std::string>(), v_plane);
+    return J{{"width", width},
+             {"height", height},
+             {"yPath", recipe["yPath"]},
+             {"uPath", recipe["uPath"]},
+             {"vPath", recipe["vPath"]}};
+  }
+  return J{{"width", width},
+           {"height", height},
+           {"y", y_plane},
+           {"u", u_plane},
+           {"v", v_plane}};
+}
+
+// Display conversion for final program YUV420: same as preview_pixels,
+// max_long_edge defaults to 0 (no 128 shrink).
+J program_yuv420_preview_pixels(const J &recipe) {
+  if (!recipe.contains("width") || !recipe.contains("height") ||
+      !recipe["width"].is_number_integer() ||
+      !recipe["height"].is_number_integer())
+    throw Error("RECIPE_FIELDS");
+  const int width = recipe["width"].get<int>();
+  const int height = recipe["height"].get<int>();
+  if (width < 2 || height < 2 || width > kMaxFrameEdge || height > kMaxFrameEdge)
+    throw Error("FRAME_SIZE_LIMIT");
+  if ((width & 1) || (height & 1))
+    throw Error("PROGRAM_FRAME_ODD_DIMENSION");
+  const int max_long_edge =
+      recipe.contains("maxLongEdge") && recipe["maxLongEdge"].is_number_integer()
+          ? recipe["maxLongEdge"].get<int>()
+          : 0;
+  if (max_long_edge < 0)
+    throw Error("RECIPE_FIELDS");
+
+  auto read_plane = [&](const char *path_key, const char *array_key,
+                        size_t expect) -> std::vector<uint8_t> {
+    if (recipe.contains(path_key) && recipe[path_key].is_string()) {
+      std::ifstream in(recipe[path_key].get<std::string>(), std::ios::binary);
+      if (!in)
+        throw Error("LOCAL_FILE_REQUIRED");
+      std::vector<uint8_t> bytes(expect);
+      in.read(reinterpret_cast<char *>(bytes.data()),
+              static_cast<std::streamsize>(expect));
+      if (static_cast<size_t>(in.gcount()) != expect)
+        throw Error("RECIPE_TYPE");
+      return bytes;
+    }
+    if (recipe.contains(array_key) && recipe[array_key].is_array()) {
+      auto arr = recipe[array_key].get<std::vector<uint8_t>>();
+      if (arr.size() != expect)
+        throw Error("RECIPE_TYPE");
+      return arr;
+    }
+    throw Error("RECIPE_FIELDS");
+  };
+  const size_t y_sz = static_cast<size_t>(width) * height;
+  const size_t c_sz = static_cast<size_t>(width / 2) * (height / 2);
+  auto y_plane = read_plane("yPath", "y", y_sz);
+  auto u_plane = read_plane("uPath", "u", c_sz);
+  auto v_plane = read_plane("vPath", "v", c_sz);
+
+  std::unique_ptr<AVFrame, void (*)(AVFrame *)> frame(owned_frame_alloc(),
+                                                      [](AVFrame *f) {
+                                                        if (f)
+                                                          owned_frame_free(&f);
+                                                      });
+  if (!frame)
+    throw Error("OUT_OF_MEMORY");
+  frame->format = AV_PIX_FMT_YUV420P;
+  frame->width = width;
+  frame->height = height;
+  frame->color_primaries = AVCOL_PRI_BT709;
+  frame->color_trc = AVCOL_TRC_BT709;
+  frame->colorspace = AVCOL_SPC_BT709;
+  frame->color_range = AVCOL_RANGE_MPEG;
+  ok(av_frame_get_buffer(frame.get(), 32));
+  for (int row = 0; row < height; ++row)
+    std::memcpy(frame->data[0] + row * frame->linesize[0],
+                y_plane.data() + static_cast<size_t>(row) * width, width);
+  for (int row = 0; row < height / 2; ++row) {
+    std::memcpy(frame->data[1] + row * frame->linesize[1],
+                u_plane.data() + static_cast<size_t>(row) * (width / 2),
+                width / 2);
+    std::memcpy(frame->data[2] + row * frame->linesize[2],
+                v_plane.data() + static_cast<size_t>(row) * (width / 2),
+                width / 2);
+  }
+  auto pixels = preview_pixels(frame.get(), max_long_edge);
+  return J{{"width", pixels.width},
+           {"height", pixels.height},
+           {"rgba", pixels.pixels}};
+}
+
+
 extern "C" {
 uint64_t sm_live_owned_frames(void){return live_owned_frames.load();}
 uint64_t sm_rendered_video_frames(uint64_t h,const char *ns){try{return engine(h,ns)->rendered_video_frames.load();}catch(...){return 0;}}
@@ -1522,6 +1702,7 @@ char *sm_capabilities(void) {
         {"encoderH264", avcodec_find_encoder_by_name("libx264") != nullptr},
         {"networkAllowed", false},
         {"sourcePreview128", true},
+        {"programYuv420ConvertV1", true},
         {"linearDissolveV1", true},
         {"lumaWipeCpuV1", true},
         {"staticRasterV1", true},
@@ -1674,6 +1855,29 @@ char *sm_export(uint64_t h, const char *ns, const char *recipe) {
     if (!recipe || std::strlen(recipe) > 4 * 1024 * 1024)
       throw Error("RECIPE_LIMIT");
     return render(*e, parse_recipe(recipe));
+  });
+}
+char *sm_program_rgba_to_yuv420(uint64_t h, const char *ns, const char *text) {
+  return boundary([&] {
+    auto e = engine(h, ns);
+    std::unique_lock lock(e->busy, std::try_to_lock);
+    if (!lock.owns_lock())
+      throw Error("RESOURCE_BUSY");
+    if (!text || std::strlen(text) > 4 * 1024 * 1024)
+      throw Error("RECIPE_LIMIT");
+    return program_rgba_to_yuv420(parse_recipe(text));
+  });
+}
+char *sm_program_yuv420_preview_pixels(uint64_t h, const char *ns,
+                                       const char *text) {
+  return boundary([&] {
+    auto e = engine(h, ns);
+    std::unique_lock lock(e->busy, std::try_to_lock);
+    if (!lock.owns_lock())
+      throw Error("RESOURCE_BUSY");
+    if (!text || std::strlen(text) > 4 * 1024 * 1024)
+      throw Error("RECIPE_LIMIT");
+    return program_yuv420_preview_pixels(parse_recipe(text));
   });
 }
 void sm_string_free(char *text) { std::free(text); }

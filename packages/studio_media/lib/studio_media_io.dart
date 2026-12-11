@@ -205,6 +205,121 @@ final class NativeMedia {
     );
   }
 
+  /// RGBA full → YUV420 BT.709 limited (no scale). Odd size → PROGRAM_FRAME_ODD_DIMENSION.
+  Future<Map<String, dynamic>> programRgbaToYuv420Async(
+    Map<String, dynamic> recipe,
+  ) {
+    if (capabilities['programYuv420ConvertV1'] != true) {
+      throw const StudioException('S1_PROGRAM_YUV420_CONVERSION_UNAVAILABLE');
+    }
+    final p = libraryPath,
+        ns = namespace,
+        h = handle,
+        json = jsonEncode(recipe);
+    return Isolate.run(
+      () => NativeMedia._attach(p, ns, h)._call('sm_program_rgba_to_yuv420', json),
+    );
+  }
+
+  /// Final program YUV420 → display RGBA via native preview_pixels.
+  Future<Map<String, dynamic>> programYuv420PreviewPixelsAsync(
+    Map<String, dynamic> recipe,
+  ) {
+    if (capabilities['programYuv420ConvertV1'] != true) {
+      throw const StudioException('S1_PROGRAM_YUV420_CONVERSION_UNAVAILABLE');
+    }
+    final p = libraryPath,
+        ns = namespace,
+        h = handle,
+        json = jsonEncode(recipe);
+    return Isolate.run(
+      () => NativeMedia._attach(
+        p,
+        ns,
+        h,
+      )._call('sm_program_yuv420_preview_pixels', json),
+    );
+  }
+
+  /// Sync convert for compositor injection (writes temp RGBA, reads Y/U/V).
+  ProgramYuv420Pixels convertProgramRgbaToYuv420(ProgramFramePixels rgba) {
+    if (capabilities['programYuv420ConvertV1'] != true) {
+      throw const StudioException('S1_PROGRAM_YUV420_CONVERSION_UNAVAILABLE');
+    }
+    if ((rgba.width & 1) != 0 || (rgba.height & 1) != 0) {
+      throw const StudioException('PROGRAM_FRAME_ODD_DIMENSION');
+    }
+    final dir = Directory.systemTemp.createTempSync('prog-yuv420-');
+    try {
+      final rgbaPath = File('${dir.path}/in.rgba')
+        ..writeAsBytesSync(rgba.rgba, flush: true);
+      final yPath = '${dir.path}/y.bin';
+      final uPath = '${dir.path}/u.bin';
+      final vPath = '${dir.path}/v.bin';
+      final result = _call(
+        'sm_program_rgba_to_yuv420',
+        jsonEncode({
+          'width': rgba.width,
+          'height': rgba.height,
+          'rgbaPath': rgbaPath.path,
+          'yPath': yPath,
+          'uPath': uPath,
+          'vPath': vPath,
+        }),
+      );
+      return ProgramYuv420Pixels(
+        frame: rgba.frame,
+        width: result['width'] as int,
+        height: result['height'] as int,
+        y: File(yPath).readAsBytesSync(),
+        u: File(uPath).readAsBytesSync(),
+        v: File(vPath).readAsBytesSync(),
+      );
+    } finally {
+      try {
+        dir.deleteSync(recursive: true);
+      } catch (_) {}
+    }
+  }
+
+  /// Display convert: native preview_pixels with [maxLongEdge] (0 = no shrink).
+  ProgramFramePixels previewProgramYuv420(
+    ProgramYuv420Pixels yuv, {
+    int maxLongEdge = 0,
+  }) {
+    if (capabilities['programYuv420ConvertV1'] != true) {
+      throw const StudioException('S1_PROGRAM_YUV420_CONVERSION_UNAVAILABLE');
+    }
+    final dir = Directory.systemTemp.createTempSync('prog-yuv420-prev-');
+    try {
+      final yPath = File('${dir.path}/y.bin')..writeAsBytesSync(yuv.y, flush: true);
+      final uPath = File('${dir.path}/u.bin')..writeAsBytesSync(yuv.u, flush: true);
+      final vPath = File('${dir.path}/v.bin')..writeAsBytesSync(yuv.v, flush: true);
+      final result = _call(
+        'sm_program_yuv420_preview_pixels',
+        jsonEncode({
+          'width': yuv.width,
+          'height': yuv.height,
+          'yPath': yPath.path,
+          'uPath': uPath.path,
+          'vPath': vPath.path,
+          'maxLongEdge': maxLongEdge,
+        }),
+      );
+      final rgbaList = result['rgba'] as List;
+      return ProgramFramePixels(
+        frame: yuv.frame,
+        width: result['width'] as int,
+        height: result['height'] as int,
+        rgba: Uint8List.fromList(rgbaList.cast<int>()),
+      );
+    } finally {
+      try {
+        dir.deleteSync(recursive: true);
+      } catch (_) {}
+    }
+  }
+
   /// Actual local PulseAudio service, not a submitted-sample or wall clock.
   Map<String, dynamic> playback(Map<String, dynamic> command) {
     if (capabilities['pulseServicePlaybackV1'] != true) {
