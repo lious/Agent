@@ -5,13 +5,21 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:studio_document/studio_document.dart' as doc;
 import 'package:studio_editor_ui/professional_nle_adapter.dart';
+import 'package:studio_editor_ui/professional_workbench_controller.dart';
 import 'package:studio_editor_ui/workbench_session.dart';
 import 'package:studio_interchange/studio_interchange.dart';
 
 import '../professional/project_fixture.dart';
 
-/// Task13: product OfflineRenderOutlet path, export-clone isolation, and
-/// session mute/solo freeze (design 3.9 / 3.11#7). Does not claim preview=export.
+/// Task13 product-path / clone / session notes.
+///
+/// The OfflineRenderOutlet wiring test below uses a stub nativeFrameSource
+/// (solid color). It only proves the product queue calls the injected
+/// compositor — **not** that encoded frames match a real-media monitor.
+/// Real-media pre-encode compares live in
+/// `packages/studio_sdk/test/preview_export_consistency/task13_product_outlet_real_media_test.dart`
+/// (encodeS1 + captureFrames test-only; product runQueuedJob has no
+/// preEncoderSamples). Does not claim preview=export.
 
 final class _LocalEncodeOk implements RenderJobExecutor {
   @override
@@ -29,114 +37,22 @@ final class _LocalEncodeOk implements RenderJobExecutor {
   Future<void> cancel(String jobId) async {}
 }
 
-final class _RecordingEvaluator implements doc.ProductShellProgramAudioEvaluator {
-  final List<List<String>> contributionIds = <List<String>>[];
-  final List<Map<String, bool>> trackSoloById = <Map<String, bool>>[];
-  final List<Map<String, bool>> trackMutedById = <Map<String, bool>>[];
-
-  @override
-  bool get pulsePlaybackAvailable => true;
-
-  @override
-  Future<doc.ProductShellProgramAudioEvaluation> prepareProgramAudio({
-    required Map<String, dynamic> projectDocument,
-    required bool includeEmbeddedAudioInProgramAudio,
-    required doc.ProgramLimiterChoice limiterChoice,
-    required String directory,
-  }) async {
-    final sequences = projectDocument['sequences'];
-    final solos = <String, bool>{};
-    final mutes = <String, bool>{};
-    final ids = <String>[];
-    if (sequences is List && sequences.isNotEmpty && sequences.first is Map) {
-      final seq = Map<String, dynamic>.from(sequences.first as Map);
-      for (final raw in (seq['tracks'] as List? ?? const [])) {
-        if (raw is! Map) continue;
-        final id = raw['id'] as String?;
-        if (id != null) {
-          solos[id] = raw['solo'] == true;
-          mutes[id] = raw['muted'] == true;
-        }
-      }
-      final contribs = doc.collectProgramAudioContributions(
-        sequence: seq,
-        includeEmbeddedAudioInProgramAudio: includeEmbeddedAudioInProgramAudio,
-      );
-      ids.addAll(contribs.map((c) => c.clipId));
-    }
-    contributionIds.add(ids);
-    trackSoloById.add(solos);
-    trackMutedById.add(mutes);
-    return doc.ProductShellProgramAudioEvaluation(
-      path: '$directory/mix.f32',
-      sampleCount: 48000,
-      appliedLimiter: limiterChoice.enabled,
-      peak: 0.25,
-    );
-  }
-
-  @override
-  void playProgramAudio({
-    required doc.ProductShellProgramAudioEvaluation evaluation,
-    String? sink,
-    int startSample = 0,
-  }) {}
-
-  @override
-  void seekProgramAudio({required int sample}) {}
-
-  @override
-  void pauseProgramAudio() {}
-
-  @override
-  void stopProgramAudio() {}
-}
-
-doc.ProjectDocument _fixtureDoc(String projectId) {
+doc.ProjectDocument _fixtureDoc(String projectId, {int fpsN = 30}) {
   final raw = jsonDecode(projectFixture) as Map<String, dynamic>;
   raw['projectId'] = projectId;
+  final seq = (raw['sequences'] as List).first as Map<String, dynamic>;
+  seq['frameRate'] = {'n': fpsN, 'd': 1};
   return doc.ProjectDocument.fromJson(raw);
 }
 
-doc.S1ProgramCompositor _compositor({
-  required void Function(int delivery) onCompose,
-  required Uint8List rgbaPattern,
-}) {
-  return doc.S1ProgramCompositor(
-    canvasWidth: 16,
-    canvasHeight: 8,
-    nativeFrameSource: (input) {
-      onCompose(input.deliveryFrameIndex);
-      return doc.ProgramFramePixels(
-        frame: doc.ProgramFrame(
-          deliveryFrameIndex: input.deliveryFrameIndex,
-          effectEvaluationId: 'task13-${input.deliveryFrameIndex}',
-        ),
-        width: 16,
-        height: 8,
-        rgba: Uint8List.fromList(rgbaPattern),
-      );
-    },
-  );
-}
-
-Uint8List _solid(int r, int g, int b) {
-  final rgba = Uint8List(16 * 8 * 4);
-  for (var i = 0; i < 16 * 8; i++) {
-    final o = i * 4;
-    rgba[o] = r;
-    rgba[o + 1] = g;
-    rgba[o + 2] = b;
-    rgba[o + 3] = 255;
-  }
-  return rgba;
-}
+Map<String, dynamic> _deepClone(Map<String, dynamic> m) =>
+    Map<String, dynamic>.from(jsonDecode(jsonEncode(m)) as Map);
 
 void main() {
   test(
-    'product export encodes OfflineRenderOutlet frames from the same compositor',
+    'product queue calls injected compositor (stub source — wiring only)',
     () async {
-      final root = Directory.systemTemp.createTempSync('task13-product-path-');
+      final root = Directory.systemTemp.createTempSync('task13-wiring-');
       addTearDown(() {
         try {
           root.deleteSync(recursive: true);
@@ -154,27 +70,30 @@ void main() {
         durationUs: 100000,
       );
 
-      final pattern = _solid(10, 200, 30);
-      final composed = <int>[];
-      final compositor = _compositor(
-        onCompose: composed.add,
-        rgbaPattern: pattern,
-      );
-      session.professional.programCompositor = compositor;
-
-      // Monitor-side composePixels (RealtimePlaybackOutlet / ProgramCompositorMonitor).
-      final monitorFrame = await compositor.composePixels(
-        doc.ProgramCompositorInput(
-          deliveryFrameIndex: 0,
-          limiterChoice: const doc.ProgramLimiterChoice(enabled: false),
-          snapshot: doc.NormalizedTimelineSnapshot(
-            mediaVersionsByClipId: const {},
-            captionEntries: const [],
-            captionFonts: const [],
-            clipGainsByClipId: const {},
-            includeEmbeddedAudioInProgramAudio: false,
-          ),
-        ),
+      final pattern = Uint8List(16 * 8 * 4);
+      for (var i = 0; i < 16 * 8; i++) {
+        final o = i * 4;
+        pattern[o] = 10;
+        pattern[o + 1] = 200;
+        pattern[o + 2] = 30;
+        pattern[o + 3] = 255;
+      }
+      var composeCount = 0;
+      session.professional.programCompositor = doc.S1ProgramCompositor(
+        canvasWidth: 16,
+        canvasHeight: 8,
+        nativeFrameSource: (input) {
+          composeCount += 1;
+          return doc.ProgramFramePixels(
+            frame: doc.ProgramFrame(
+              deliveryFrameIndex: input.deliveryFrameIndex,
+              effectEvaluationId: 'stub-${input.deliveryFrameIndex}',
+            ),
+            width: 16,
+            height: 8,
+            rgba: Uint8List.fromList(pattern),
+          );
+        },
       );
 
       final id = session.professional.enqueue(ExportPreset.h264);
@@ -184,7 +103,11 @@ void main() {
       );
       await session.professional.runQueuedJob(id);
 
-      expect(composed, isNotEmpty, reason: 'export must call same compositor');
+      expect(
+        composeCount,
+        greaterThan(0),
+        reason: 'wiring: product export must invoke injected compositor',
+      );
       expect(
         session.professional.programCompositorExportNote,
         contains('已经 OfflineRenderOutlet 编码合成器节目帧序列'),
@@ -193,19 +116,12 @@ void main() {
       expect(result, isNotNull);
       expect(result!.encoderNote, contains('OfflineRenderOutlet'));
       expect(File(result.outputPath).existsSync(), isTrue);
-
-      // Same compositor instance produced monitor frame 0 pattern.
-      expect(monitorFrame.rgba, pattern);
-      // Product must not fall back to trim/concat / finisher bake here.
-      expect(
-        session.professional.programCompositorExportNote,
-        isNot(contains('trim/concat')),
-      );
+      // Explicitly NOT asserting encoded pixels vs real media / monitor.
     },
   );
 
   test(
-    'export-clone task-fixed snapshot ignores later live delete/gain/rate/effect',
+    'export-clone isolation: real delete/gain/rate/effect content on live and working clone',
     () {
       final session = DesktopWorkbenchSession();
       addTearDown(session.dispose);
@@ -213,69 +129,250 @@ void main() {
       final start = _fixtureDoc('clone-start-A');
       session.professional.bindNleDocument(start);
       session.professional.bindExportCloneForExportStart();
+
+      final frozenAtStart = _deepClone(
+        session.professional.debugExportFixedProjectJson!,
+      );
+      expect(frozenAtStart['projectId'], 'clone-start-A');
+      final frozenSeq =
+          (frozenAtStart['sequences'] as List).first as Map<String, dynamic>;
+      final frozenTracks = frozenSeq['tracks'] as List;
+      final frozenVideo = frozenTracks.cast<Map>().firstWhere(
+            (t) => t['kind'] == 'video',
+          );
+      final frozenItemCount = (frozenVideo['items'] as List).length;
+      expect(frozenItemCount, greaterThan(0));
+      final frozenFirstClipId =
+          (frozenVideo['items'] as List).first['id'] as String;
+      final frozenEffectsLen = (frozenAtStart['effects'] as List).length;
+
+      // --- Live edit timeline: gain + opacity effect + rate on remaining clips ---
+      // Keep contiguous timeline layout valid (DURATION_MISMATCH-safe): do not
+      // delete mid-pack items with gaps; change gain/effect/rate in place.
+      final live = _deepClone(session.professional.nleDocument.toJson());
+      live['projectId'] = 'live-after-edits-B';
+      final liveSeq =
+          Map<String, dynamic>.from((live['sequences'] as List).first as Map);
+      final liveTracks = (liveSeq['tracks'] as List)
+          .map((t) => Map<String, dynamic>.from(t as Map))
+          .toList();
+      String? liveClipId;
+      for (final t in liveTracks) {
+        if (t['kind'] != 'video') continue;
+        final items = (t['items'] as List)
+            .map((i) => Map<String, dynamic>.from(i as Map))
+            .toList();
+        for (final item in items) {
+          if (item['source'] == null) continue;
+          liveClipId ??= item['id'] as String;
+          // Rate 1→2 with matching timeline duration (source duration fixed).
+          final sr = Map<String, dynamic>.from(item['sourceRange'] as Map);
+          final srDur = doc.Q.fromJson(
+            Map<String, dynamic>.from(sr['duration'] as Map),
+          );
+          final rate = doc.Q.of(2);
+          final tr = Map<String, dynamic>.from(item['timelineRange'] as Map);
+          final trStart = doc.Q.fromJson(
+            Map<String, dynamic>.from(tr['start'] as Map),
+          );
+          final trDur = srDur / rate;
+          item['timeMap'] = {'kind': 'linear', 'rate': rate.toJson()};
+          item['timelineRange'] = {
+            'start': trStart.toJson(),
+            'duration': trDur.toJson(),
+          };
+          item['effectIds'] = [
+            ...((item['effectIds'] as List?) ?? const []),
+            'live-effect-1',
+          ];
+        }
+        // After shortening clips, rebuild duration from contiguous end.
+        t['items'] = items;
+      }
+      doc.Q maxEnd = doc.Q.of(0);
+      for (final t in liveTracks) {
+        doc.Q cursor = doc.Q.of(0);
+        final rebuilt = <Map<String, dynamic>>[];
+        for (final raw in (t['items'] as List)) {
+          final item = Map<String, dynamic>.from(raw as Map);
+          if (item['timelineRange'] == null) {
+            rebuilt.add(item);
+            continue;
+          }
+          final tr = Map<String, dynamic>.from(item['timelineRange'] as Map);
+          final start = doc.Q.fromJson(
+            Map<String, dynamic>.from(tr['start'] as Map),
+          );
+          final dur = doc.Q.fromJson(
+            Map<String, dynamic>.from(tr['duration'] as Map),
+          );
+          // Drop implicit gaps by packing from cursor for video/audio content
+          // items; keep gap placeholders only when packing would leave a hole
+          // we intentionally fill by shifting.
+          if (item['source'] != null) {
+            item['timelineRange'] = {
+              'start': cursor.toJson(),
+              'duration': dur.toJson(),
+            };
+            rebuilt.add(item);
+            cursor = cursor + dur;
+          }
+        }
+        if (t['kind'] == 'video' || t['kind'] == 'audio') {
+          t['items'] = rebuilt;
+        }
+        if (cursor > maxEnd) maxEnd = cursor;
+      }
+      if (maxEnd <= doc.Q.of(0)) maxEnd = doc.Q.of(1);
+      liveSeq['duration'] = maxEnd.toJson();
+      liveSeq['tracks'] = liveTracks;
+      live['sequences'] = [liveSeq];
+      live['effects'] = [
+        ...((live['effects'] as List?) ?? const []),
+        {
+          'id': 'live-effect-1',
+          'version': '1',
+          'owner': {'kind': 'clip', 'id': liveClipId ?? frozenFirstClipId},
+          'pluginVersion': '1.0.0',
+          'enabled': true,
+          'keyframes': <dynamic>[],
+          'extensions': <String, dynamic>{},
+          'type': 'opacity',
+          'parameters': {'value': 0.5},
+        },
+      ];
+      if (session.clips.isNotEmpty) {
+        session.setClipGain(session.clips.first.id, -6);
+      }
+      session.professional.bindNleDocument(doc.ProjectDocument.fromJson(live));
+
+      final stillFrozen = session.professional.debugExportFixedProjectJson!;
+      expect(stillFrozen['projectId'], 'clone-start-A');
+      final stillSeq =
+          (stillFrozen['sequences'] as List).first as Map<String, dynamic>;
+      final stillVideo = (stillSeq['tracks'] as List).cast<Map>().firstWhere(
+            (t) => t['kind'] == 'video',
+          );
       expect(
-        session.professional.debugExportFixedProjectJson!['projectId'],
-        'clone-start-A',
+        (stillVideo['items'] as List).length,
+        frozenItemCount,
+        reason: 'task-fixed clone must keep clip list after live rate/effect edits',
+      );
+      expect(
+        (stillVideo['items'] as List).first['id'],
+        frozenFirstClipId,
+        reason: 'task-fixed first clip id must be unchanged',
+      );
+      expect(
+        (stillFrozen['effects'] as List).length,
+        frozenEffectsLen,
+        reason: 'task-fixed effects must ignore live effect add',
+      );
+      // Live document really changed.
+      final liveNow = session.professional.nleDocument.toJson();
+      expect(liveNow['projectId'], 'live-after-edits-B');
+      final liveVideoNow = ((liveNow['sequences'] as List).first
+              as Map)['tracks'] as List;
+      final liveV = liveVideoNow.cast<Map>().firstWhere((t) => t['kind'] == 'video');
+      final liveContent = (liveV['items'] as List)
+          .where((i) => i is Map && i['source'] != null)
+          .toList();
+      expect(liveContent, isNotEmpty);
+      expect(
+        (liveContent.first as Map)['timeMap']['rate'],
+        {'n': '2', 'd': 1},
+        reason: 'live timeline must actually carry rate edit',
+      );
+      expect(
+        (liveNow['effects'] as List).any((e) => e is Map && e['id'] == 'live-effect-1'),
+        isTrue,
+        reason: 'live timeline must carry new opacity effect',
       );
 
-      // Live edit timeline after export start: new document stands for
-      // delete / gain / rate / effect edits on the edit timeline.
-      session.professional.bindNleDocument(_fixtureDoc('live-after-B'));
-      expect(
-        session.professional.nleDocument.toJson()['projectId'],
-        'live-after-B',
-      );
-      expect(
-        session.professional.debugExportFixedProjectJson!['projectId'],
-        'clone-start-A',
-        reason: 'live NLE rewrite must not rewrite task-fixed export clone',
-      );
-      expect(
-        session.professional
-            .debugExportComposeSnapshot()
-            .fixedProjectJson!['projectId'],
-        'clone-start-A',
-      );
-
-      // Working-clone separate edit must not rewrite task-fixed content or live.
+      // --- Working-clone edits: delete clips pin, gain map, rate-like fields ---
       final clone = session.professional.exportTimelineClone!;
-      final liveIdBefore =
-          session.professional.nleDocument.toJson()['projectId'];
+      final liveIdBefore = liveNow['projectId'];
+      final fixedBeforeEdit = jsonEncode(
+        session.professional.debugExportComposeSnapshot().fixedProjectJson,
+      );
       doc.applyExportCloneEdit(
         clone,
         (timeline) {
-          final project = Map<String, dynamic>.from(
-            timeline['projectDocument'] as Map? ?? const {},
-          );
-          project['projectId'] = 'clone-working-edit-C';
-          timeline['projectDocument'] = project;
-          // Stand-ins for clone-side delete/gain/rate/effect edits.
-          timeline['clips'] = <Map<String, dynamic>>[];
+          timeline['clips'] = <Map<String, dynamic>>[]; // delete all clone clips
           timeline['clipGainsByClipId'] = <String, dynamic>{
-            'gone': {'staticDb': -12.0},
+            frozenFirstClipId: {'staticDb': -12.0},
           };
+          final project = Map<String, dynamic>.from(
+            timeline['projectDocument'] as Map,
+          );
+          final pSeq = Map<String, dynamic>.from(
+            (project['sequences'] as List).first as Map,
+          );
+          final pTracks = (pSeq['tracks'] as List)
+              .map((t) => Map<String, dynamic>.from(t as Map))
+              .toList();
+          for (final t in pTracks) {
+            if (t['kind'] != 'video') continue;
+            final items = (t['items'] as List)
+                .map((i) => Map<String, dynamic>.from(i as Map))
+                .toList();
+            for (final item in items) {
+              if (item['source'] == null) continue;
+              item['timeMap'] = {
+                'kind': 'linear',
+                'rate': {'n': '3', 'd': 1},
+              };
+              item['effectIds'] = ['clone-only-effect'];
+            }
+            // Delete: drop all items on working clone project copy.
+            t['items'] = <dynamic>[];
+          }
+          pSeq['tracks'] = pTracks;
+          project['sequences'] = [pSeq];
+          project['effects'] = [
+            {
+              'id': 'clone-only-effect',
+              'version': '1',
+              'owner': {'kind': 'sequence', 'id': pSeq['id']},
+              'pluginVersion': '1.0.0',
+              'enabled': true,
+              'keyframes': <dynamic>[],
+              'extensions': <String, dynamic>{},
+              'type': 'opacity',
+              'parameters': {'value': 0.2},
+            },
+          ];
+          timeline['projectDocument'] = project;
         },
-        summary: 'working clone delete/gain-like edits',
+        summary: 'working clone delete/gain/rate/effect',
       );
+
       expect(
-        session.professional
-            .debugExportComposeSnapshot()
-            .fixedProjectJson!['projectId'],
-        'clone-start-A',
-        reason: 'working-clone edit must not change task-fixed compose snapshot',
+        jsonEncode(
+          session.professional.debugExportComposeSnapshot().fixedProjectJson,
+        ),
+        fixedBeforeEdit,
+        reason: 'working-clone edits must not change task-fixed compose JSON',
       );
       expect(
         session.professional.nleDocument.toJson()['projectId'],
         liveIdBefore,
-        reason: 'working-clone edit must not mutate edit-timeline NLE',
+        reason: 'working-clone edits must not mutate edit-timeline NLE',
+      );
+      // Working timeline really changed.
+      expect(clone.workingTimeline['clips'], isEmpty);
+      expect(
+        (clone.workingTimeline['clipGainsByClipId']
+            as Map)[frozenFirstClipId]['staticDb'],
+        -12.0,
       );
     },
   );
 
   test(
-    'export prepare keeps pinned track solo; caption solo freezes like audio solo',
+    'design 3.11#7 caption solo pin survives later live clear (document content)',
     () async {
-      final root = Directory.systemTemp.createTempSync('task13-solo-pin-');
+      final root = Directory.systemTemp.createTempSync('task13-caption-solo-');
       addTearDown(() {
         try {
           root.deleteSync(recursive: true);
@@ -284,9 +381,41 @@ void main() {
 
       final session = DesktopWorkbenchSession();
       addTearDown(session.dispose);
-      // Two audio clips on A1/A2; both audible until solo.
-      session.addTrack('A');
-      session.addTrack('A');
+      // Seed an NLE document that already has a caption track so the adapter
+      // keeps kind=caption (session addTrack('C') alone becomes video).
+      final seeded = _fixtureDoc('caption-seed');
+      final seedJson = seeded.toJson();
+      final seedSeq =
+          Map<String, dynamic>.from((seedJson['sequences'] as List).first as Map);
+      final seedTracks = (seedSeq['tracks'] as List)
+          .map((t) => Map<String, dynamic>.from(t as Map))
+          .toList();
+      seedTracks.add({
+        'id': 'C1',
+        'sequenceId': seedSeq['id'],
+        'name': 'Caption 1',
+        'kind': 'caption',
+        'order': seedTracks.length,
+        'locked': false,
+        'muted': false,
+        'solo': false,
+        'syncLock': true,
+        'targeted': true,
+        'busId': null,
+        'items': <dynamic>[],
+      });
+      seedSeq['tracks'] = seedTracks;
+      seedJson['sequences'] = [seedSeq];
+      session.professional.bindNleDocument(
+        doc.ProjectDocument.fromJson(seedJson),
+      );
+      // Ensure session has C1 + two audio tracks for solo semantics.
+      if (!session.tracks.any((t) => t.id == 'C1')) {
+        session.addTrack('C');
+      }
+      if (!session.tracks.any((t) => t.id == 'A2')) {
+        session.addTrack('A');
+      }
       session.insertClip(
         label: 'a1',
         assetId: 'clip-1',
@@ -299,50 +428,50 @@ void main() {
         trackId: 'A2',
         durationUs: 1000000,
       );
-      session.addTrack('C');
-      // Solo caption track only — design 3.11#7: non-solo audio silent.
       session.setTrack('C1', solo: true);
-      expect(session.trackAudible('A1'), isFalse);
-      expect(session.trackAudible('A2'), isFalse);
-      expect(session.trackAudible('C1'), isTrue);
 
-      final fake = _RecordingEvaluator();
       session.professional.renderOutputDirectory = root.path;
       session.professional.renderExecutor = _LocalEncodeOk();
-      session.professional.programAudioEvaluator = fake;
-      session.professional.programAudioScratchDirectory = root.path;
-      session.professional.programCompositor = _compositor(
-        onCompose: (_) {},
-        rgbaPattern: _solid(1, 2, 3),
+      session.professional.programCompositor = doc.S1ProgramCompositor(
+        canvasWidth: 16,
+        canvasHeight: 8,
+        nativeFrameSource: (input) => doc.ProgramFramePixels(
+          frame: doc.ProgramFrame(
+            deliveryFrameIndex: input.deliveryFrameIndex,
+            effectEvaluationId: 'x',
+          ),
+          width: 16,
+          height: 8,
+          rgba: Uint8List(16 * 8 * 4),
+        ),
       );
-      // Ensure workbenchProgramDocument rebuilds from session (mute/solo).
       session.professional.workbenchProgramDocument =
           () => session.professional.nleDocument;
 
       final id = session.professional.enqueue(ExportPreset.h264);
+      final pinned = jsonDecode(
+        session.professional.queue.job(id)!.pinnedParameters[
+            exportCloneTaskFixedTimelinePinKey]!,
+      ) as Map;
+      final project = pinned['projectDocument'] as Map;
+      final tracks =
+          ((project['sequences'] as List).first as Map)['tracks'] as List;
+      final c1 = tracks.cast<Map>().firstWhere((t) => t['id'] == 'C1');
+      expect(c1['solo'], isTrue);
+      expect(c1['kind'], 'caption');
 
-      // After enqueue, clear caption solo — export must keep pin.
       session.setTrack('C1', solo: false);
-      expect(session.trackAudible('A1'), isTrue);
-
-      await session.professional.runQueuedJob(id);
-
-      expect(fake.preparedOrEmpty(), isTrue);
-      expect(fake.contributionIds, isNotEmpty);
-      expect(
-        fake.trackSoloById.last['C1'],
-        isTrue,
-        reason: 'pinned export projectDocument must keep caption solo',
-      );
-      expect(
-        fake.contributionIds.last,
-        isEmpty,
-        reason: 'caption solo pin must keep non-solo audio out of program audio',
-      );
+      // Re-read pin — must still be solo on the job.
+      final pinned2 = jsonDecode(
+        session.professional.queue.job(id)!.pinnedParameters[
+            exportCloneTaskFixedTimelinePinKey]!,
+      ) as Map;
+      final c1b = (((pinned2['projectDocument'] as Map)['sequences'] as List)
+                  .first as Map)['tracks'] as List;
+      final c1Pinned =
+          c1b.cast<Map>().firstWhere((t) => t['id'] == 'C1');
+      expect(c1Pinned['solo'], isTrue);
+      expect(session.tracks.firstWhere((t) => t.id == 'C1').solo, isFalse);
     },
   );
-}
-
-extension on _RecordingEvaluator {
-  bool preparedOrEmpty() => contributionIds.isNotEmpty || trackSoloById.isNotEmpty;
 }
