@@ -220,4 +220,64 @@ void main() {
     });
     expect(ids, {'a', 'd'});
   });
+
+  Map<String, dynamic> captionTrack(
+    String id, {
+    bool muted = false,
+    bool solo = false,
+  }) =>
+      {
+        'id': id,
+        'kind': 'caption',
+        'muted': muted,
+        'solo': solo,
+        'busId': null,
+        'items': <Map<String, dynamic>>[],
+      };
+
+  test('design 3.11#7 caption track solo silences non-solo audio tracks', () {
+    // Caption tracks contribute no audio clips, but solo still counts as
+    // "any solo" so non-solo audio tracks are excluded (same as video solo).
+    final seq = sequence(
+      tracks: [
+        audioTrack('A1', items: [clip('a1')]),
+        captionTrack('C1', solo: true),
+      ],
+    );
+    final got = collectProgramAudioContributions(
+      sequence: seq,
+      includeEmbeddedAudioInProgramAudio: false,
+    );
+    expect(got, isEmpty);
+  });
+
+  test('design 3.11#7 caption track mute alone does not silence audio tracks', () {
+    final seq = sequence(
+      tracks: [
+        audioTrack('A1', items: [clip('a1')]),
+        captionTrack('C1', muted: true),
+      ],
+    );
+    final got = collectProgramAudioContributions(
+      sequence: seq,
+      includeEmbeddedAudioInProgramAudio: false,
+    );
+    expect(got.map((c) => c.clipId).toList(), ['a1']);
+  });
+
+  test('design 3.11#7 caption muted+solo still blocks non-solo audio', () {
+    // Muted solo caption contributes nothing, but its solo flag still makes
+    // non-solo audio inaudible (same mute-wins-over-solo shape as audio).
+    final seq = sequence(
+      tracks: [
+        audioTrack('A1', items: [clip('a1')]),
+        captionTrack('C1', muted: true, solo: true),
+      ],
+    );
+    final got = collectProgramAudioContributions(
+      sequence: seq,
+      includeEmbeddedAudioInProgramAudio: false,
+    );
+    expect(got, isEmpty);
+  });
 }
