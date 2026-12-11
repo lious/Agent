@@ -321,9 +321,8 @@ LUT_3D_SIZE 2
           g: 20,
           b: 30,
         ),
-      rgbaToYuv420: fakeProgramRgbaToYuv420,
-      yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
-    );
+        // intentionally no rgbaToYuv420
+      );
       expect(
         () => compositor.composeProgramYuv420(
           ProgramCompositorInput(
