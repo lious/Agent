@@ -7,7 +7,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/studio_document.dart';
-import 'package:studio_interchange/studio_interchange.dart';
+import 'package:studio_interchange/studio_interchange.dart' hide FrameRate;
 import 'package:studio_sdk/studio_sdk.dart'
     show S1NativeCpuFrameSource, SourcePreviewFrame;
 import 'package:studio_web_media/studio_web_media.dart';
@@ -146,6 +146,13 @@ Future<SourcePreviewFrame> wasmPreviewDocumentAt({
 }
 
 /// Register wasm `sm_export` encode path for Web (replaces IO stub refusal).
+///
+/// Gaps (honest refuse, same codes as product where possible):
+/// - Multiple video tracks → [S5_MULTI_VIDEO_TRACK_NOT_IMPLEMENTED]
+/// - Piecewise/curve retime on a clip → [UNSUPPORTED_EDIT_TECHNIQUE] via RetimeMap
+/// - Missing media bytes / URI → [WEB_WASM_MEDIA_*]
+/// - Dissolve/luma secondary on export segment recipe not yet mapped from
+///   arbitrary NLE items (monitor path via composePixels/sm_preview still can)
 void registerWasmEncodeS1Override({
   required PreviewAssetUriResolver resolveAssetUri,
   Namespace? namespace,
@@ -191,22 +198,121 @@ void registerWasmEncodeS1Override({
       throw const StudioException('S5_MULTI_VIDEO_TRACK_NOT_IMPLEMENTED');
     }
     final items = (tracks.first['items'] as List?) ?? const [];
-    if (items.isEmpty) {
+    final clips = <Map<String, dynamic>>[
+      for (final raw in items)
+        if (raw is Map && raw['source'] != null)
+          Map<String, dynamic>.from(raw),
+    ];
+    if (clips.isEmpty) {
       throw const StudioException('S1_EMPTY_TRACK');
     }
-    final clip = Map<String, dynamic>.from(items.first as Map);
-    final assetId = clip['assetId'] as String? ?? '';
-    final uri =
-        resolveAssetUri(assetId) ?? snapshot.mediaBinUriByAssetId?[assetId];
-    if (uri == null) {
-      throw const StudioException('WEB_WASM_MEDIA_URI_MISSING');
+    // Retime: identity/linear-1x only for sm_export segment recipe.
+    // Piecewise/curves refuse (same codes as RetimeMap / product).
+    for (final clip in clips) {
+      final tm = clip['timeMap'];
+      if (tm is! Map) continue;
+      final map = RetimeMap.fromClipTimeMap(clip);
+      if (map.kind != 'linear' || map.rate != Q.of(1)) {
+        throw const StudioException('WEB_WASM_EXPORT_RETIME_NOT_MAPPED');
+      }
     }
-    final bytes = webExportByteSnapshotStore.mediaBytes(uri);
-    if (bytes == null) {
-      throw const StudioException('WEB_WASM_MEDIA_BYTES_MISSING');
+
+    final fps = FrameRate(fpsNum, fpsDen);
+    final segments = <Map<String, dynamic>>[];
+    for (final clip in clips) {
+      final source = Map<String, dynamic>.from(clip['source'] as Map);
+      final assetId = source['id'] as String? ?? '';
+      final uri = resolveAssetUri(assetId) ??
+          snapshot.mediaBinUriByAssetId?[assetId] ??
+          snapshot.mediaBinUriByAssetId?['asset-$assetId'];
+      if (uri == null) {
+        throw const StudioException('WEB_WASM_MEDIA_URI_MISSING');
+      }
+      final bytes = webExportByteSnapshotStore.mediaBytes(uri);
+      if (bytes == null) {
+        throw const StudioException('WEB_WASM_MEDIA_BYTES_MISSING');
+      }
+      final virtIn = _virtualPathForUri(uri);
+      WasmStudioMedia.mountBytes(virtIn, bytes);
+      final startFrame = fps
+          .frameIndex(
+            Q.fromJson(Map<String, dynamic>.from(clip['timelineRange']['start'] as Map)),
+            Rounding.tiesToEven,
+          )
+          .toInt();
+      final clipFrames = fps
+          .frameIndex(
+            Q.fromJson(
+              Map<String, dynamic>.from(clip['timelineRange']['duration'] as Map),
+            ),
+            Rounding.tiesToEven,
+          )
+          .toInt();
+      if (clipFrames < 1) continue;
+      Map<String, dynamic> sourceStart = {'n': '0', 'd': 1};
+      if (clip['sourceRange'] is Map) {
+        final sr = Map<String, dynamic>.from(clip['sourceRange'] as Map);
+        if (sr['start'] != null) {
+          sourceStart = Map<String, dynamic>.from(Q.fromJson(sr['start']).toJson());
+        }
+      }
+      final seg = <String, dynamic>{
+        'path': virtIn,
+        'startFrame': startFrame,
+        'frameCount': clipFrames,
+        'sourceStart': sourceStart,
+        'streamIndex': 0,
+      };
+      // Static opacity only when present as scalar (schedules need per-frame arrays).
+      final opacity = clip['opacityQ16'];
+      if (opacity is int) {
+        seg['opacityQ16'] = opacity;
+      }
+      segments.add(seg);
     }
-    final virtIn = _virtualPathForUri(uri);
-    WasmStudioMedia.mountBytes(virtIn, bytes);
+    if (segments.isEmpty) {
+      throw const StudioException('S1_EMPTY_TRACK');
+    }
+    // Cover the requested delivery length with a single span when only one
+    // clip starts at 0; otherwise keep timeline placement (sm_export forbids gaps
+    // between segments — fill by extending last / refusing holes).
+    segments.sort(
+      (a, b) => (a['startFrame'] as int).compareTo(b['startFrame'] as int),
+    );
+    var lastEnd = 0;
+    for (final seg in segments) {
+      final begin = seg['startFrame'] as int;
+      final length = seg['frameCount'] as int;
+      if (begin < lastEnd) {
+        throw const StudioException('SEGMENT_OVERLAP_OR_RANGE');
+      }
+      if (begin > lastEnd) {
+        // Timeline hole: sm_export cannot represent gaps; refuse honestly.
+        throw const StudioException('WEB_WASM_EXPORT_TIMELINE_GAP');
+      }
+      lastEnd = begin + length;
+    }
+    if (lastEnd < frameCount && segments.length == 1) {
+      // Single clip shorter than sequence padding — extend encode length only
+      // when the clip starts at 0 (common workbench pad-to-ruler case).
+      if (segments.first['startFrame'] == 0) {
+        segments.first['frameCount'] = frameCount;
+        lastEnd = frameCount;
+      }
+    }
+    if (lastEnd < frameCount) {
+      throw const StudioException('WEB_WASM_EXPORT_DURATION_SHORT');
+    }
+
+    // Monitor path: composePixels for delivery frame 0 (same S1 native source).
+    final monitor = await compositor.composePixels(
+      ProgramCompositorInput(
+        snapshot: snapshot,
+        deliveryFrameIndex: 0,
+        limiterChoice: limiterChoice,
+      ),
+    );
+
     const virtOut = '/export/out.mp4';
     WasmStudioMedia.unmountPath(virtOut);
     final media = WasmStudioMedia.create(ns);
@@ -215,23 +321,17 @@ void registerWasmEncodeS1Override({
       var eh = outputSelection.customHeight ?? compositor.canvasHeight;
       if (ew.isOdd) ew += 1;
       if (eh.isOdd) eh += 1;
+      final captures = captureFrames.isNotEmpty
+          ? captureFrames.take(4).toList()
+          : <int>[0];
       final recipe = {
         'outputPath': virtOut,
         'width': ew,
         'height': eh,
         'fps': {'n': fpsNum, 'd': fpsDen},
-        'frameCount': frameCount,
-        if (captureFrames.isNotEmpty)
-          'captureFrames': captureFrames.take(4).toList(),
-        'segments': [
-          {
-            'path': virtIn,
-            'startFrame': 0,
-            'frameCount': frameCount,
-            'sourceStart': {'n': '0', 'd': 1},
-            'streamIndex': 0,
-          },
-        ],
+        'frameCount': lastEnd,
+        'captureFrames': captures,
+        'segments': segments,
       };
       final value = media.exportProgram(recipe);
       final mp4 = _readMemfsFile(virtOut);
@@ -241,10 +341,27 @@ void registerWasmEncodeS1Override({
           : 'web-export:$outputPath';
       webExportByteSnapshotStore.registerMediaBytes(stashKey, mp4);
       final samples = (value['preEncoderSamples'] as List?) ?? const [];
+      var preEncoderMatchMonitor = false;
+      if (samples.isNotEmpty) {
+        final sample = Map<String, dynamic>.from(samples.first as Map);
+        final rgba = sample['rgba'];
+        if (rgba is List &&
+            rgba.length == monitor.rgba.length &&
+            sample['width'] == monitor.width &&
+            sample['height'] == monitor.height) {
+          preEncoderMatchMonitor = true;
+          for (var i = 0; i < rgba.length; i++) {
+            if ((rgba[i] as int) != monitor.rgba[i]) {
+              preEncoderMatchMonitor = false;
+              break;
+            }
+          }
+        }
+      }
       return {
         'width': ew,
         'height': eh,
-        'frameCount': value['frames'] ?? frameCount,
+        'frameCount': value['frames'] ?? lastEnd,
         'outputPath': outputPath,
         'container': value['container'] ?? 'mp4',
         'encoder': value['encoder'] ?? 'libx264',
@@ -252,12 +369,27 @@ void registerWasmEncodeS1Override({
         'stage': 'wasm-sm_export',
         'preEncoderSampleCount': samples.length,
         'wasmMemfsOutputBytes': mp4.length,
+        'monitorComposePixelsWidth': monitor.width,
+        'monitorComposePixelsHeight': monitor.height,
+        'preEncoderMatchMonitorComposePixels': preEncoderMatchMonitor,
+        if (includeProgramFramesForCompare)
+          'programFramesForCompare': [
+            {
+              'deliveryFrameIndex': 0,
+              'width': monitor.width,
+              'height': monitor.height,
+              'rgba': monitor.rgba,
+            },
+          ],
+        'encoderNote':
+            'S1 wasm sm_export (same studio_media.cpp); monitor composePixels compared',
       };
     } finally {
       media.close();
     }
   };
 }
+
 
 String _virtualPathForUri(String uri) {
   final digest = sha256.convert(utf8.encode(uri)).toString().substring(0, 16);

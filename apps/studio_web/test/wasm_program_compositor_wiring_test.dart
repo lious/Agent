@@ -3,17 +3,34 @@ import 'dart:io';
 import 'package:test/test.dart';
 
 /// Product Web entry must inject wasm program compositor when host loads.
-/// Does not claim product preview=export consistency.
+/// Does not claim product preview=export consistency or Web product pass.
 void main() {
   final root = _packageRoot();
 
-  test('studio_web main wires WasmStudioMedia program compositor', () {
+  test('studio_web main wires WasmStudioMedia program compositor + export gates', () {
     final src = File('$root/lib/main.dart').readAsStringSync();
     expect(src.contains('ensureStudioMediaWasmHostReady'), isTrue);
     expect(src.contains('tryCreateWasmProgramCompositor'), isTrue);
     expect(src.contains('registerWasmEncodeS1Override'), isTrue);
     expect(src.contains('WasmStudioMedia'), isTrue);
     expect(src.contains('createStudioWebRenderExecutor'), isTrue);
+    // Product export needs a virtual root before S1 encode (no dart:io paths).
+    expect(src.contains("renderOutputDirectory: 'web-export:/studio-renders'"), isTrue);
+    expect(src.contains('__studioWebWasmCompositorBound'), isTrue);
+  });
+
+  test('wasm encode override compares composePixels to preEncoder; refuses multi-track', () {
+    final src = File('$root/lib/wasm_program_compositor.dart').readAsStringSync();
+    expect(src.contains('preEncoderMatchMonitorComposePixels'), isTrue);
+    expect(src.contains('composePixels'), isTrue);
+    expect(src.contains('S5_MULTI_VIDEO_TRACK_NOT_IMPLEMENTED'), isTrue);
+    expect(src.contains('WEB_WASM_EXPORT_TIMELINE_GAP'), isTrue);
+    expect(src.contains('WEB_WASM_EXPORT_RETIME_NOT_MAPPED'), isTrue);
+    // Must not pull dart:io into web lib.
+    expect(src.contains("import 'dart:io'"), isFalse);
+    // Must not call WebCodecs VideoEncoder for product encode.
+    expect(src.contains('VideoEncoder'), isFalse);
+    expect(src.contains('BrowserJsWebEncodePipeline'), isFalse);
   });
 
   test('web static dir has browser host + harness; wasm module synced', () {

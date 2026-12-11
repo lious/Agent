@@ -31,6 +31,7 @@ import 'package:studio_editor_ui/studio_desktop_shell_app.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 
 import 'package:web/web.dart' as web;
 import 'package:material_ui/material_ui.dart';
@@ -65,6 +66,8 @@ Future<void> main() async {
         setItem: (key, value) => web.window.localStorage.setItem(key, value),
       ),
       renderExecutor: createStudioWebRenderExecutor(),
+      // Virtual root for S1 wasm sm_export stash keys (no dart:io paths).
+      renderOutputDirectory: 'web-export:/studio-renders',
       asrTranscriber: const UnavailableLocalAsrTranscriber(),
       visionTracker: const UnavailableLocalVisionTracker(),
       portraitMatter: const UnavailableLocalPortraitMatter(),
@@ -129,6 +132,10 @@ Future<void> main() async {
           );
           if (created != null) {
             session.professional.programCompositor = created;
+            // Browser/debug hook only — not a product acceptance signal.
+            try {
+              globalContext['__studioWebWasmCompositorBound'] = true.toJS;
+            } catch (_) {}
           }
         }
       },

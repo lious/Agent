@@ -448,7 +448,7 @@ v2、v3 的要求：这些效果都只能由节目合成器算出并画进节目
 | macOS | 同一 native 合成代码编译为 macOS 库 | 未核对到 macOS 构建；待实现/待验证 | 诚实失败 |
 | Android | 同一 native 合成代码编译为 Android 库 | 未核对到 Android 构建；待实现/待验证 | 诚实失败 |
 | iOS | 同一 native 合成代码编译进 iOS 应用 | 未核对到 iOS 构建；待实现/待验证 | 诚实失败 |
-| Web | 同一 native 合成代码的 wasm 构建 | 2026-12-11（续 3）：`apps/studio_web` 已加载 `studio_media_wasm` 并在 session 绑定 `tryCreateWasmProgramCompositor` + `registerWasmEncodeS1Override`（`sm_export`，非 WebCodecs）。Chrome headless 跑 `browser_harness.html`：preview sha256=`ca0340d1…`（与 Node/Linux 同版 FFmpeg 金值一致），`preEncoderMatchPreview=true`。PNG/zlib 未挡 mp4 产品路径（仍未开）。**仍缺：** 完整 Flutter Web UI 端到端导入→监视器→导出人机路径未跑；多轨/复杂片段 wasm export 仍诚实拒绝。不得标 Web 通过或宣称预览与导出一致 | 诚实失败 |
+| Web | 同一 native 合成代码的 wasm 构建 | 2026-12-11（续 4）：产品壳补 `renderOutputDirectory` 虚拟根；encode override 对 delivery0 对照 `composePixels` vs preEncoder（`preEncoderMatchMonitorComposePixels`）；多轨仍 `S5_MULTI_VIDEO_TRACK_NOT_IMPLEMENTED`（sm_export 单活动段，见 `web-wasm-export-gaps-20261211.md`）。Chrome harness 仍 ok（sha256=`ca0340d1…`，preEncoder 匹配）。**仍缺：** `flutter build web` 因 sqlite3/studio_media FFI 经 studio_sdk 进 dart2js 失败（预存），完整 Flutter Web UI 导入→监视器→导出未跑成。不得标 Web 通过或宣称预览与导出一致 | 诚实失败 |
 
 - 解码和编码可以按端不同（平台解码器、编码器），但它们只能在合成**之前**提供源帧、在合成**之后**编码节目帧，不能参与效果求值。
 - **Linux 上的对照不能写成六端已经一致。** 每一端都要在该端比较同一时刻的节目帧与成片抽帧，才算该端一致。
