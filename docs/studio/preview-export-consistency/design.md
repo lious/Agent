@@ -1250,6 +1250,8 @@ v2 之后的下一步改为下面的「后续阶段 S1」，不再沿用两条�
 | 268 | `studio_sdk.dart`；opacity 竞态测；`preview_live_edit_refuses_inflight_test.dart` | 3.4 / 3.6 进行中预览拒绝 | liveAtStart 在 admit 之后捕获；改工程仍返回帧 | **产品缺口：** 首次 await 前捕获 liveAtStart；gap 路径亦检查；确定性专测；恢复 opacity 竞态断言。父提交上原断言同样失败。未推送；不得宣称一致 | 用户 t556u |
 | 269 | `design.md` 3.11 第 4、9 条；计划 Task 7/8 | 过时：rgba128 仍有/不删；文件 LUT 仍拒；未接 720P/44.1 | 代码与测试核实 | 第 4 条改为已删 `rgba128-pts-v1`（t576u/`6bc5e8ee`）；第 9 条改为文件 LUT 已进合成器；计划 Task 8 同步。未推送；不得宣称一致 | 用户 t556u |
 | 270 | schema Effect；`s2_file_lut`；`local_admission`；`studio_sdk` preview LUT；专测 | 3.11 第 9 条 | 单轨 still 预览无 file LUT；schema 无 fileLut | 补 schema 与序列归属准入；preview 与 encodeS1 同 Dart LUT。edit/cache 不改（liveAtStart 已覆盖）。未推送；不得宣称一致 | 用户 t556u |
+| 271 | `studio_sdk.dart`；LUT 专测 | 3.11 第 9 条双次 LUT 回归 | `_previewTimelineDocument` 与 S1 各套一次 | 采样路径去 LUT；静帧出口/S1 只套一次；反相 cube 专测；无产品编辑入口写入 fileLut（改库仅测）。未推送；不得宣称一致 | 用户 t556u |
+
 
 
 

@@ -967,7 +967,21 @@ final class StudioWorkspace {
     if (current.hash != liveAtStart.hash) {
       throw const StudioException('PREVIEW_PROJECT_CHANGED');
     }
-    return _fitPreviewFrameToSequenceCanvas(frame, sampled);
+    // Design 3.11 item 9: LUT once on the program frame.
+    // Multi-track still preview already went through S1ProgramCompositor
+    // (_composeS1StackedProgramFrame → _applyFileLutsIfAny). Single-track
+    // still preview samples via TimelineVideoGraph only — apply LUT here.
+    // Never apply inside _previewTimelineDocument: encodeS1 / monitor bind
+    // that path as S1NativeCpuFrameSource.previewDocumentAt and compose
+    // applies LUT after sampling.
+    // Fit onto the sequence canvas first (same order as S1NativeCpuFrameSource
+    // then S1ProgramCompositor._applyFileLutsIfAny).
+    final fitted = _fitPreviewFrameToSequenceCanvas(frame, sampled);
+    final tracks = videoTracksSortedByOrder(
+      Map<String, dynamic>.from(sampled.toJson()),
+    );
+    if (tracks.length > 1) return fitted;
+    return _applyTimelineFileLutsToPreviewFrame(fitted, sampled);
   }
 
 
@@ -1179,8 +1193,9 @@ final class StudioWorkspace {
   /// that must stay fixed after export start.
 
   /// Design 3.11 item 9: same Dart file-LUT evaluation as [S1ProgramCompositor]
-  /// (before captions). Foundation still preview must not skip program LUTs
-  /// that encodeS1 applies via fixedProjectJson / programEffects.
+  /// (before captions). Used only by [previewTimelineAt] for single-track
+  /// still preview. Must not run inside [_previewTimelineDocument] — that
+  /// path feeds S1NativeCpuFrameSource and would double-apply with compose.
   SourcePreviewFrame _applyTimelineFileLutsToPreviewFrame(
     SourcePreviewFrame frame,
     ProjectDocument document,
@@ -1314,18 +1329,17 @@ final class StudioWorkspace {
       if (trackLiveProject && current.hash != liveAtStart.hash) {
         throw const StudioException('PREVIEW_PROJECT_CHANGED');
       }
-      return _applyTimelineFileLutsToPreviewFrame(
-        SourcePreviewFrame({
-          'width': graph.previewWidth,
-          'height': graph.previewHeight,
-          'rgba': rgba,
-          'pts': '0',
-          'startPts': '0',
-          'timeBase': Q.of(1).toJson(),
-          'packetsRead': 0,
-        }),
-        document,
-      );
+      // Undecorated sample — program LUT belongs to S1ProgramCompositor /
+      // previewTimelineAt outlet, not this shared sampling path.
+      return SourcePreviewFrame({
+        'width': graph.previewWidth,
+        'height': graph.previewHeight,
+        'rgba': rgba,
+        'pts': '0',
+        'startPts': '0',
+        'timeBase': Q.of(1).toJson(),
+        'packetsRead': 0,
+      });
     }
     final result = await previewAssetSource(
       point.assetId!,
@@ -1341,7 +1355,7 @@ final class StudioWorkspace {
     if (trackLiveProject && current.hash != liveAtStart.hash) {
       throw const StudioException('PREVIEW_PROJECT_CHANGED');
     }
-    return _applyTimelineFileLutsToPreviewFrame(result, document);
+    return result;
   }
 
   ProjectDocument setDissolve(
