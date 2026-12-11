@@ -800,7 +800,7 @@ v2、v3 的要求：这些效果都只能由节目合成器算出并画进节目
 | 增益和淡化 | 必须对齐：预览里听得到的片段增益和淡化，成片必须带上。 |
 | 音量关键帧 | 必须对齐（v4，按音频 v3 审核）：预览里听得到的音量关键帧变化，成片必须按同一份 `officialClipGain` 包络带上，两边用同一次音频求值、同一采样位置。导出开始时的快照和导出克隆固定导出开始时的这份包络（3.9 第 2 条）。 |
 | limiter | 见下方 limiter 规则。 |
-| 缺口 | 起点 Dart 混音：片段增益和淡化没有进入混音；`officialClipGain` 的静态增益和音量关键帧包络没有进入混音（`_prepareAudio` 未调用 `compileOfficialMixInputs`）；重叠片段被 `AUDIO_SEGMENT_RANGE` 拒绝；单次上限 120 秒；片段数上限 128（`AUDIO_SEGMENT_LIMIT`），补齐时要去掉或放宽，未做到前诚实失败，失败不算完成；没有 limiter；不在产品壳主路径上（2.7）。limiter 未合入，默认导出未接。另见下方**内嵌声音规则**：产品壳导出有只作用于这一次导出的内嵌音频选项，与 `playTimeline` 只收集音频轨的现状可能造成「成片有、预览无」。补齐之前不能写成完整的共用节目声音。 |
+| 缺口 | **2026-12-11 Task13 节目声音 PCM 矩阵核实（Linux，非 Web）：** 产品壳 `prepareProgramAudio` ↔ `exportVideo` 编码前 `programAudioPcmPath`（48 kHz mix.f32，AAC 损耗不算）对 static gain、gain keyframes、重叠混音、limiter 开/关、内嵌声音、linear/piecewise 变速、多音频轨、导出文件 44.1 kHz（节目声仍 48 kHz）均为字节 EQUAL。总线挂音频效果两边同拒 `AUDIO_EFFECT_NOT_IMPLEMENTED`。**淡入淡出仍缺产品写入路径**：schema / edit_algebra 无 clip fade 字段，`officialClipGain` 只有静态/包络；设计 4.8 要求淡化对齐，但未写清产品如何持久化 fade（不可发明 UI/schema）→ 记 CANNOT_CONSTRUCT，不算通过。非默认 canvas（非方 pixelAspect / 非黑背景 / 非默认色域）导出仍拒 `CANVAS_RENDER_POLICY_NOT_IMPLEMENTED`（与设计 3.3 背景仅不透明黑一致，不发明支持）。单次上限 120 秒、片段数上限 128 仍在；产品壳主监视器 Pulse 出口仍是播放已混好的 PCM。内嵌声音规则见下。不得宣称预览与导出已经一致。 |
 | 负责边界 | 音频求值归入节目合成器由本方案协调；limiter 实现与 I-060 工作区对齐，不把未合入标成共享已有。 |
 
 **内嵌声音规则（v5，按音频 v4 审核；源码见 2.10）：**
@@ -1255,6 +1255,7 @@ v2 之后的下一步改为下面的「后续阶段 S1」，不再沿用两条�
 | 271 | `studio_sdk.dart`；LUT 专测 | 3.11 第 9 条双次 LUT 回归 | `_previewTimelineDocument` 与 S1 各套一次 | 采样路径去 LUT；静帧出口/S1 只套一次；反相 cube 专测；无产品编辑入口写入 fileLut（改库仅测）。未推送；不得宣称一致 | 用户 t556u |
 | 272 | `workbench_session`/`default_workbench_live_preview`/`program_compositor_monitor`/`edit_algebra`；计划 | 文件 LUT 产品写入入口；appliedPrefabs 是否造成预览/导出分叉 | **核实：** `applyPrefab(lutCube)` 与 `setLutPreset` 都不写 NLE `fileLut`；中心监视器与导出只读 `nleDocument.effects`；侧栏示意按 3.11 第 9 条不算节目画面；两边节目帧都不画 appliedPrefabs → 非分叉。无 EditOperation 写 fileLut；专测改 SQLite 不算产品入口；不发明界面。无生产代码改动。未推送；不得宣称一致 | 用户 t556u |
 | 273 | `task13_effect_matrix_compose_vs_export_test`；`local_admission`；计划 | Task13 效果矩阵画面对照 | composePixels↔export captureFrames：17 项构造均可 EQUAL（含 piecewise 修复后）。发现 local_admission 拒 piecewise → 两边同拒；改为准入 piecewise（RetimeMap 校验）。input.mp4 无音轨，节目声项用自造 A/V。未改字幕/Web/schema。未推送；不得宣称一致 | 用户 t556u |
+| 274 | `studio_sdk.dart`（`programAudioPcmPath`）；`task13_program_audio_pcm_matrix_test.dart`；4.8 缺口；计划 | Task13 节目声音 PCM 矩阵 + 非 Web 剩余缺口核对 | 设计 4.8 / 3.10：监视器 prepareProgramAudio ↔ 导出编码前节目 PCM。**修改：** exportVideo 在删临时音频目录前复制 48 kHz mix.f32 到 `${destination}.program48k.f32`，receipt 写 `programAudioPcmPath`（对照用，非宣称一致）。矩阵：static/keyframes/overlap/limiter off·on/embedded/linear·piecewise/multi-audio/44.1 节目声 EQUAL；fade CANNOT_CONSTRUCT（无 schema/edit 字段，需补设计写入规则）；bus effect BOTH_REFUSE `AUDIO_EFFECT_NOT_IMPLEMENTED`；非默认 canvas EXPORT_REFUSES `CANVAS_RENDER_POLICY_NOT_IMPLEMENTED`（按设计不发明支持）。未改字幕断言/Web/schema user_version/公开计数。未推送；不得宣称一致 | 用户 t556u |
 
 
 
