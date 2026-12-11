@@ -250,9 +250,13 @@ Task 7 接口名称（对应设计稿第 4、7 节「合成之后」/ S1；编�
 
 ### Task 13: 同一交付帧对照
 
-- [ ] **Step 1:** 比较同一交付帧的预览节目帧（取自合成器输出）与成片抽帧。**进展（t556u）：** `sameDeliveryFramePixels` 助手与夹具测试；Linux 上同一合成器预览 `composePixels`↔encodeS1 未压缩节目帧（`includeProgramFramesForCompare`）同 deliveryFrameIndex 对照已加；MP4 抽帧因 H.264 量化不必字节相等。**不是**产品预览↔成片已对齐，不得宣称一致。
-- [ ] **Step 2:** 导出克隆验证：克隆生成后编辑编辑工程，克隆不变；编辑克隆，编辑工程不变；任务进行中再编辑不改变这一次成片；单独编辑清单能列出固定版相对快照的差异。
-- [ ] **Step 3:** 内嵌声音验证：在会触发内嵌声音进入节目声音的工程上，预览与成片不得出现「成片有、预览无」。
+- [ ] **Step 1:** 比较同一交付帧的预览节目帧（取自合成器输出）与成片抽帧。**2026-12-11 Linux 刚跑证据（未宣称一致）：**
+  - **A 合成器预览↔导出编码前节目帧：** `composePixels` 与 encodeS1/`exportVideo`（needsRemap 强制 encodeS1）`preEncoderSamples`（`program-rgba-before-first-encode`）字节相等——`task13_preview_vs_encode_s1_delivery_frame_test` + 新 `task13_export_video_delivery_frame_compare_test` A。
+  - **B 成片 MP4 抽帧↔预览：** 测量量化差（例：maxChannelDelta=1，differingPixelCount=224/9216）；设计只允许编码器量化，未发明阈值；近全图重写（ratio>0.95 且 delta>64）会 fail 调查。
+  - **产品预览取合成器：** Linux 桌面中心 `ProgramCompositorMonitor`→`composePixels`（task7 接线测）；不是示意叠层。
+  - **缺口：** rate=1 单轨尺寸匹配时，**仅**非空 `captureFrames` 仍走 native `actual-yuv420-before-encoder`，不是合成器 program-rgba——专测确认；该路径不作 Task13 A 证明。editor_ui Flutter 壳测因本机 material_ui/Flutter SDK 不匹配未能加载（环境，非本逻辑）。不得宣称一致。
+- [x] **Step 2:** 导出克隆验证：克隆生成后编辑编辑工程，克隆不变；编辑克隆，编辑工程不变；任务进行中再编辑不改变这一次成片；单独编辑清单能列出固定版相对快照的差异。**2026-12-11：** `packages/studio_document/test/export_timeline_clone_test.dart` **24 通过**（含 deep-copy、apply 只改克隆、fix 后工作副本再编不影响固定版、`listExportCloneEdits`）。产品壳 enqueue 绑克隆的 widget 测本环境未加载（material_ui exhaustiveness）。未推送；不得宣称一致。
+- [ ] **Step 3:** 内嵌声音验证：在会触发内嵌声音进入节目声音的工程上，预览与成片不得出现「成片有、预览无」。**2026-12-11：** `task13_embedded_audio_preview_export_linux_test` **1 通过**：同 flag 时 preview prepare 有 PCM 且 export 复用；export-only 拒绝。AAC 抽声审计（prepFrames=48000，decFrames=48128，+128 近静音尾垫）**不是**声音字节一致证明，也不是监视器已播。未宣称一致。
 - [ ] **Step 4:** 声称完成前，按 `verification-before-completion` 提供刚跑过的验证证据。
 
 ---
@@ -410,3 +414,4 @@ Task 7 接口名称（对应设计稿第 4、7 节「合成之后」/ S1；编�
 | 2026-12-11 | `studio_media`/`atomic_file` 条件导出；`wasm_program_compositor` 收窄 SDK 导入；design/gaps/计划；wiring | `flutter build web` 因 dart:ffi 失败 | 用户 t556u 继续 | 1) 对照临时 worktree：`4973a2de^`=`f528dfa1` **能** `flutter build web`；失败由 wasm 接线经 `studio_sdk` 桶把 FFI/io 拉进 Web 编译图引入，**不是**更早预存。2) `studio_media.dart`/`atomic_file.dart`：默认 IO，`dart.library.js_interop`→stub（无 ffi/io）；`stream_document` 纯 Dart 抽出；Linux FFI 行为不变。3) compositor 改为直接 import `s1_native_cpu_frame_source`/`preview_cache`，不进 sdk 桶。4) `flutter build web --debug` ✓；Chrome 打开应用：`studioMediaWasmHost`+`__studioWebWasmCompositorBound=true`+`flutter-view`；**未**自动化跑完导入→监视器→导出点击对照（UI 无障碍文本空）。5) Linux：document offline+PEC 120 通过；studio_media 17+wiring 通过；store files_test 9 通过；SDK PEC 1 失败仍为既有 `S1_CAPTIONS_UNSUPPORTED`（未改断言）。未推送；不得标 Web 通过/一致 | 用户 t556u |
 | 2026-12-11 | `studio_sdk.dart`；`s1_export_video_image_asset_e2e_test.dart`；设计 §8 行 264；本计划 Task 7 Step 1 | 完整 `exportVideo` 图片路径未 e2e | 用户 t581u 停 Web；t556u 继续非 Web 一致性；设计已写清 still→encodeS1 | 单轨 image 不再 probe 建 segment（PNG 抛 `STREAM_TIMESTAMP_METADATA_UNAVAILABLE`）；`prescanHasStillImage` 强制 encodeS1；e2e 绿（CAS PNG + kind=image）。未修 native probe 静帧 PTS；未改吞错/字幕断言/rgba128；未推送；不得宣称一致 | 用户 t556u / t581u |
 | 2026-12-11 | 计划 Task 7 Step 1 / Task 11 Step 1；设计 §8 行 265；`inventory.md` 导出处 Y | 过时缺口：captureFrames+needsRemap「仍可能二次编码」；多轨「合成规则未实现」；rate≠1「一律 RETIME」 | 用户 t556u 继续非 Web；用测试核实勿只信注释 | 核实：`capture_frames_remap_from_encode_s1_test`+多轨/变速相关测全绿 → 一次编码已成立；多轨导出/预览叠轨已通，仅 TimelineVideoGraph/adopt 仍拒；piecewise 已解析，曲线/倒放/定格仍拒，schema 未放宽。只改正文与修改记录，无生产代码改动。未推送；不得宣称一致 | 用户 t556u / t581u |
+| 2026-12-11 | Task 13 Step 1–3；`task13_export_video_delivery_frame_compare_test.dart`；设计 §8 行 266 | Task 13 缺 exportVideo 路径交付帧证据与缺口记录 | 用户 t556u 继续非 Web；用测试核实 | A：composePixels↔exportVideo encodeS1 preEncoder 字节等；B：MP4 抽帧量化测量（delta=1）；确认 captureFrames 单独仍 native yuv 缺口；Step2 clone 24 绿；Step3 内嵌音频 1 绿。未改字幕断言/吞错/rgba128。editor_ui 壳测本环境未加载。未推送；不得宣称一致 | 用户 t556u / t581u |
