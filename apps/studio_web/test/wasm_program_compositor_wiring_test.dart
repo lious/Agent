@@ -30,6 +30,9 @@ void main() {
     expect(src.contains("import 'dart:io'"), isFalse);
     // Must not call WebCodecs VideoEncoder for product encode.
     expect(src.contains('VideoEncoder'), isFalse);
+    // Must not import studio_sdk barrel (pulls dart:io / dart:ffi into web).
+    expect(src.contains("package:studio_sdk/studio_sdk.dart"), isFalse);
+    expect(src.contains('s1_native_cpu_frame_source.dart'), isTrue);
     expect(src.contains('BrowserJsWebEncodePipeline'), isFalse);
   });
 

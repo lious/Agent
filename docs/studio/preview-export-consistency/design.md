@@ -448,7 +448,7 @@ v2、v3 的要求：这些效果都只能由节目合成器算出并画进节目
 | macOS | 同一 native 合成代码编译为 macOS 库 | 未核对到 macOS 构建；待实现/待验证 | 诚实失败 |
 | Android | 同一 native 合成代码编译为 Android 库 | 未核对到 Android 构建；待实现/待验证 | 诚实失败 |
 | iOS | 同一 native 合成代码编译进 iOS 应用 | 未核对到 iOS 构建；待实现/待验证 | 诚实失败 |
-| Web | 同一 native 合成代码的 wasm 构建 | 2026-12-11（续 4）：产品壳补 `renderOutputDirectory` 虚拟根；encode override 对 delivery0 对照 `composePixels` vs preEncoder（`preEncoderMatchMonitorComposePixels`）；多轨仍 `S5_MULTI_VIDEO_TRACK_NOT_IMPLEMENTED`（sm_export 单活动段，见 `web-wasm-export-gaps-20261211.md`）。Chrome harness 仍 ok（sha256=`ca0340d1…`，preEncoder 匹配）。**仍缺：** `flutter build web` 因 sqlite3/studio_media FFI 经 studio_sdk 进 dart2js 失败（预存），完整 Flutter Web UI 导入→监视器→导出未跑成。不得标 Web 通过或宣称预览与导出一致 | 诚实失败 |
+| Web | 同一 native 合成代码的 wasm 构建 | 2026-12-11（续 5）：条件导出拆掉 Web 上的 `dart:ffi`（`studio_media`/`atomic_file`；默认 IO，`js_interop`→stub）；compositor 不进 `studio_sdk` 桶。`flutter build web` 已通过；Chrome 加载 Flutter Web 且 wasm compositor bound。**仍缺：** 完整 UI 导入→监视器→导出像素对照未自动化；多轨 wasm 导出仍拒绝。对照基线：`f528dfa1` 能编 Web，失败由 wasm 接线引入。不得标 Web 通过或宣称预览与导出一致 | 诚实失败 |
 
 - 解码和编码可以按端不同（平台解码器、编码器），但它们只能在合成**之前**提供源帧、在合成**之后**编码节目帧，不能参与效果求值。
 - **Linux 上的对照不能写成六端已经一致。** 每一端都要在该端比较同一时刻的节目帧与成片抽帧，才算该端一致。

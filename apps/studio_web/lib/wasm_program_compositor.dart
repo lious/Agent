@@ -8,8 +8,9 @@ import 'package:crypto/crypto.dart';
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/studio_document.dart';
 import 'package:studio_interchange/studio_interchange.dart' hide FrameRate;
-import 'package:studio_sdk/studio_sdk.dart'
-    show S1NativeCpuFrameSource, SourcePreviewFrame;
+import 'package:studio_sdk/preview_cache.dart' show SourcePreviewFrame;
+import 'package:studio_sdk/s1_native_cpu_frame_source.dart'
+    show S1NativeCpuFrameSource;
 import 'package:studio_web_media/studio_web_media.dart';
 
 import 'export_media_snapshot_web.dart';

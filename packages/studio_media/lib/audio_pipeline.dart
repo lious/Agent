@@ -1,4 +1,4 @@
-part of 'studio_media.dart';
+part of 'studio_media_io.dart';
 
 /// Offline file execution, not a device AudioSink or presented-sample clock.
 /// Shared play/export path: decode segments, then one overlapping mix48k pass
