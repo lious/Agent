@@ -27,6 +27,46 @@ final class _LocalEncodeOk implements RenderJobExecutor {
   Future<void> cancel(String jobId) async {}
 }
 
+final class _SilentProgramAudioForDuration
+    implements doc.ProductShellProgramAudioEvaluator {
+  @override
+  bool get pulsePlaybackAvailable => true;
+
+  @override
+  Future<doc.ProductShellProgramAudioEvaluation> prepareProgramAudio({
+    required Map<String, dynamic> projectDocument,
+    required bool includeEmbeddedAudioInProgramAudio,
+    required doc.ProgramLimiterChoice limiterChoice,
+    required String directory,
+  }) async {
+    final samples = 4800;
+    final path = '$directory/mix.f32';
+    File(path).writeAsBytesSync(Uint8List(samples * 8));
+    return doc.ProductShellProgramAudioEvaluation(
+      path: path,
+      sampleCount: samples,
+      appliedLimiter: limiterChoice.enabled,
+      peak: 0,
+    );
+  }
+
+  @override
+  void playProgramAudio({
+    required doc.ProductShellProgramAudioEvaluation evaluation,
+    String? sink,
+    int startSample = 0,
+  }) {}
+
+  @override
+  void seekProgramAudio({required int sample}) {}
+
+  @override
+  void pauseProgramAudio() {}
+
+  @override
+  void stopProgramAudio() {}
+}
+
 void main() {
   test(
     'S1 job result durationUs is pinned sequence duration, not 10s ruler pad',
@@ -93,6 +133,64 @@ void main() {
         sequenceDurationUs,
         reason:
             'job result must record pinned sequence program duration, '
+            'not session.timelineDurationUs ruler pad '
+            '(${session.timelineDurationUs})',
+      );
+    },
+  );
+
+  test(
+    'audio-only job result durationUs is pinned sequence duration, not 10s ruler pad',
+    () async {
+      final root = Directory.systemTemp.createTempSync('job-dur-audio-');
+      addTearDown(() {
+        try {
+          root.deleteSync(recursive: true);
+        } catch (_) {}
+      });
+
+      final session = DesktopWorkbenchSession();
+      addTearDown(session.dispose);
+      session.professional.renderOutputDirectory = root.path;
+      session.professional.programAudioScratchDirectory = '${root.path}/pcm';
+      Directory(session.professional.programAudioScratchDirectory!).createSync();
+      session.professional.renderExecutor = _LocalEncodeOk();
+      session.professional.sequenceFrameRate = FrameRate.fps30;
+
+      session.selectAll();
+      session.deleteSelected();
+      session.insertClip(
+        label: 'short-a',
+        assetId: 'asset-a',
+        trackId: 'A1',
+        durationUs: 200000,
+      );
+      expect(session.timelineDurationUs, greaterThanOrEqualTo(10 * 1000000));
+
+      final nle = session.professional.nleDocument;
+      final seq = nle.toJson()['sequences'][0] as Map;
+      final dur = doc.Q.fromJson(
+        Map<String, dynamic>.from(seq['duration'] as Map),
+      );
+      final sequenceDurationUs =
+          doc.sampleIndex(dur, 1000000, doc.Rounding.tiesToEven).toInt();
+      expect(sequenceDurationUs, 200000);
+      expect(sequenceDurationUs, lessThan(session.timelineDurationUs));
+
+      session.professional.programAudioEvaluator =
+          _SilentProgramAudioForDuration();
+      session.professional.workbenchProgramDocument =
+          () => session.professional.nleDocument;
+
+      final id = session.professional.enqueue(ExportPreset.audioOnly);
+      await session.professional.runQueuedJob(id);
+      final result = session.professional.jobResults[id];
+      expect(result, isNotNull, reason: session.editMessage);
+      expect(
+        result!.durationUs,
+        sequenceDurationUs,
+        reason:
+            'audio-only job result must record pinned sequence program duration, '
             'not session.timelineDurationUs ruler pad '
             '(${session.timelineDurationUs})',
       );
