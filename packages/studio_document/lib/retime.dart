@@ -209,7 +209,20 @@ final class RetimeMap {
 }
 
 
-/// Clip-local timeline offset → source offset via the same [RetimeMap.sourceAt]
+/// Clip-local timeline offset → source offset via the same [RetimeMap]
 /// video and program audio must share (design 3.11 item 10).
-Q clipSourceOffsetAt(Map clip, Q timelineLocal) =>
-    RetimeMap.fromClipTimeMap(clip).sourceAt(timelineLocal);
+///
+/// Linear keeps `rate * timelineLocal` without domain clamping so dissolve /
+/// luma wipe can sample a clip slightly outside its half-open timeline range
+/// (same as pre-piecewise graph math). Piecewise clamps into the knot domain
+/// then uses [RetimeMap.sourceAt].
+Q clipSourceOffsetAt(Map clip, Q timelineLocal) {
+  final map = RetimeMap.fromClipTimeMap(clip);
+  if (map.kind == 'linear') {
+    return map.rate * timelineLocal;
+  }
+  var u = timelineLocal;
+  if (u < Q.of(0)) u = Q.of(0);
+  if (u > map.duration) u = map.duration;
+  return map.sourceAt(u);
+}

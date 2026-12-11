@@ -125,4 +125,17 @@ void main() {
     expect(clipSourceOffsetAt(clip, Q.of(3)), Q.of(3));
     expect(clipSourceOffsetAt(clip, Q.of(2)), Q.of(1));
   });
+
+  test('linear clipSourceOffsetAt allows out-of-range local (dissolve sample)', () {
+    final clip = {
+      'timelineRange': {
+        'start': Q.of(0).toJson(),
+        'duration': Q.of(2).toJson(),
+      },
+      'timeMap': {'kind': 'linear', 'rate': Q.of(1).toJson()},
+    };
+    // Same formula as pre-item-10 graph: rate * local, even if local > duration.
+    expect(clipSourceOffsetAt(clip, Q.of(3)), Q.of(3));
+    expect(clipSourceOffsetAt(clip, Q.of(-1)), Q.of(-1));
+  });
 }
