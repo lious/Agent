@@ -12,7 +12,8 @@ import 'package:test/test.dart';
 import 'package:uuid/uuid.dart' hide Namespace;
 
 /// Task 13 program-audio matrix: monitor prepareProgramAudio mix.f32
-/// ↔ exportVideo pre-AAC program PCM (receipt.programAudioPcmPath).
+/// ↔ exportVideo pre-AAC program PCM (temp studio-offline-audio-*/mix.f32
+/// captured during export; no product side-effect file beside destination).
 /// AAC decode is not consistency evidence. Does not claim preview=export.
 
 String? _lib() {
@@ -120,6 +121,65 @@ bool _bytesEqual(Uint8List a, Uint8List b) {
   return true;
 }
 
+
+/// Capture export's pre-AAC 48 kHz mix.f32 from a *new* temp audio dir export
+/// creates (`studio-offline-audio-*/mix.f32`) while [action] runs. Prefer the
+/// read whose byte length matches [expectedSamples]*8 (stereo f32). No product
+/// side-effect.
+Future<Uint8List> _captureExportProgramPcm(
+  Future<void> Function() action, {
+  int? expectedSamples,
+}) async {
+  final before = <String>{};
+  for (final entity in Directory.systemTemp.listSync(followLinks: false)) {
+    if (entity is Directory &&
+        entity.path.split(Platform.pathSeparator).last.startsWith(
+              'studio-offline-audio-',
+            )) {
+      before.add(entity.path);
+    }
+  }
+  Uint8List? captured;
+  Uint8List? sizedMatch;
+  var stop = false;
+  final poller = () async {
+    while (!stop) {
+      try {
+        for (final entity in Directory.systemTemp.listSync(followLinks: false)) {
+          if (entity is! Directory) continue;
+          final base = entity.path.split(Platform.pathSeparator).last;
+          if (!base.startsWith('studio-offline-audio-')) continue;
+          if (before.contains(entity.path)) continue;
+          final mix = File('${entity.path}/mix.f32');
+          if (!mix.existsSync()) continue;
+          final bytes = mix.readAsBytesSync();
+          if (bytes.isEmpty) continue;
+          captured = bytes;
+          if (expectedSamples != null &&
+              bytes.length == expectedSamples * 8) {
+            sizedMatch = bytes;
+          }
+        }
+      } catch (_) {
+        // Dir may vanish between list and read as export finally-deletes.
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 2));
+    }
+  }();
+  try {
+    await action();
+  } finally {
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    stop = true;
+    await poller;
+  }
+  final out = sizedMatch ?? captured;
+  if (out == null) {
+    throw StateError('export mix.f32 not observed in new studio-offline-audio-*');
+  }
+  return out;
+}
+
 Future<void> _compareAudio(
   String name,
   Future<void> Function(Directory root, StudioWorkspace w) setup, {
@@ -176,7 +236,10 @@ Future<void> _compareAudio(
     final previewBytes = File(preview.path).readAsBytesSync();
 
     final out = File('${root.path}/export.mp4');
-    final receipt = await w.exportVideo(
+    late Map<String, dynamic> receipt;
+    // Two-pass: export once to learn audioSamples, then export again while
+    // capturing only a new temp mix.f32 whose size matches that sample count.
+    receipt = await w.exportVideo(
       out,
       captureFrames: const [0],
       includeEmbeddedAudio: includeEmbedded,
@@ -184,13 +247,43 @@ Future<void> _compareAudio(
       limiterChoice: limiter,
       outputSelection: outputSelection,
     );
-    final exportPath = receipt['programAudioPcmPath'] as String?;
-    if (exportPath == null) {
-      _row(name, 'DIFF', 'export missing programAudioPcmPath; audio=${receipt['audio']}');
-      fail('$name: no programAudioPcmPath');
+    final exportSamples = receipt['audioSamples'] as int?;
+    if (exportSamples == null) {
+      _row(name, 'DIFF', 'export missing audioSamples; audio=${receipt['audio']}');
+      fail('$name: no audioSamples');
       return;
     }
-    final exportBytes = File(exportPath).readAsBytesSync();
+    final out2 = File('${root.path}/export2.mp4');
+    final exportBytes = await _captureExportProgramPcm(
+      () async {
+        receipt = await w.exportVideo(
+          out2,
+          captureFrames: const [0],
+          includeEmbeddedAudio: includeEmbedded,
+          includeEmbeddedAudioInProgramAudio: includeEmbedded,
+          limiterChoice: limiter,
+          outputSelection: outputSelection,
+        );
+      },
+      expectedSamples: exportSamples,
+    );
+    if (exportBytes.length != exportSamples * 8) {
+      _row(
+        name,
+        'DIFF',
+        'temp mix.f32 size=${exportBytes.length} want=${exportSamples * 8} '
+        '(could not observe export pre-AAC PCM without product side-effect)',
+      );
+      fail('$name: could not capture export mix.f32 at audioSamples');
+      return;
+    }
+    // Product must not leave a durable PCM beside the destination.
+    expect(
+      File('${out.path}.program48k.f32').existsSync(),
+      isFalse,
+      reason: '$name: product must not write destination.program48k.f32',
+    );
+    expect(receipt.containsKey('programAudioPcmPath'), isFalse);
     final equal = _bytesEqual(previewBytes, exportBytes);
     if (equal) {
       _row(
@@ -198,7 +291,8 @@ Future<void> _compareAudio(
         'EQUAL',
         'samples=${preview.sampleCount} lim=${preview.appliedLimiter} '
         'exportSamples=${receipt['audioSamples']} '
-        'fileHz=${outputSelection.resolveAudioSampleRateHz()}',
+        'fileHz=${outputSelection.resolveAudioSampleRateHz()} '
+        'via=temp-mix.f32',
       );
       expect(receipt['audioSamples'], preview.sampleCount);
     } else {
@@ -338,13 +432,31 @@ void main() {
   });
 
   test('fade_in_out_constructibility', () {
-    // Schema / edit algebra have no clip fade fields; design 4.8 wants fades
-    // in the shared mix, but there is no product write path / TimeMap-like
-    // field. Record — do not invent UI or schema.
+    // Schema / edit algebra have no clip fade fields. Product
+    // planBookendAfade writes bookendAfade into session professionalData
+    // only ("未运行 FFmpeg"); prepareProgramAudio / exportVideo / NLE do not
+    // read it — same class as file LUT appliedPrefabs (session plan, not
+    // program audio). setClipGain / SetGainKeyframe are gain only, not fade
+    // envelopes. Record — do not invent UI or schema.
     _row(
       'fade_in_out',
       'CANNOT_CONSTRUCT',
-      'no fade fields in schema/edit_algebra; officialClipGain is static/envelope only',
+      'bookendAfade is professionalData plan only (not read by prepareProgramAudio/'
+      'exportVideo); no NLE fade fields; gain keyframes are not a fade write path',
+    );
+  });
+
+
+  test('bookend_afade_session_plan_not_program_audio', () {
+    // planBookendAfade → professionalData['bookendAfade']; note says 未运行 FFmpeg.
+    // SDK/document/media have zero readers of bookendAfade. Neither monitor
+    // prepareProgramAudio nor exportVideo consult professionalData for fades.
+    // Same recording pattern as file LUT appliedPrefabs: session plan, not
+    // program path. Not a preview/export asymmetry.
+    _row(
+      'bookend_afade_session_plan',
+      'SESSION_PLAN_NOT_PROGRAM_AUDIO',
+      'professionalData only; neither prepareProgramAudio nor exportVideo reads it',
     );
   });
 

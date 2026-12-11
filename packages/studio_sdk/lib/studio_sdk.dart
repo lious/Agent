@@ -3047,19 +3047,6 @@ final class StudioWorkspace {
       if (epoch != _exportCancelEpoch || _closed) {
         throw const StudioException('CANCELED');
       }
-      // Durable copy of 48 kHz program PCM (pre-AAC / pre-44.1 remux) so
-      // Task13 can compare monitor prepareProgramAudio to export outlet.
-      // Not a claim of preview/export consistency.
-      String? programAudioPcmCopyPath;
-      if (audioPcm != null) {
-        final srcPath = audioPcm['path'] as String;
-        final src = File(srcPath);
-        if (src.existsSync()) {
-          final copy = File('${destination.path}.program48k.f32');
-          await src.copy(copy.path);
-          programAudioPcmCopyPath = copy.absolute.path;
-        }
-      }
       publisher.publish(stage, destination);
       return {
         ...result,
@@ -3068,8 +3055,6 @@ final class StudioWorkspace {
         'outputHash': hash,
         'audio': renderAudio ? 'aac' : 'video-only',
         if (audioPcm != null) 'audioSamples': audioPcm['sampleCount'],
-        if (programAudioPcmCopyPath != null)
-          'programAudioPcmPath': programAudioPcmCopyPath,
         'postComposeRemap': postCompose.needsRemap,
         'videoReencodedAfterCompose': videoReencodedAfterCompose,
         'audioSampleRateAppliedInEncodeS1': encodeAlreadyAppliedFileRate,
