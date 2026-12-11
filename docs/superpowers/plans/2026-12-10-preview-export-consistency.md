@@ -358,3 +358,7 @@ Task 7 接口名称（对应设计稿第 4、7 节「合成之后」/ S1；编�
 | 2026-12-11 | 设计 §3.11 第 4 条；设计 §8 行 257 | 删除范围没写取消生成和清内存缓存两个按钮 | 采纳美术设计：「Cancel proxy build」随删除去掉。「Clear memory cache only」不整颗删除，因为它还清原始媒体源帧缓存 `sourcePreviewCache`。仍待其他 bot 审。同意前不删代码。不推送，不合入。不得宣称预览与导出已经一致 |
 | 2026-12-11 | 设计 §3.11 第 4 条；设计 §8 行 258 | 删除生成流程后，旧工程的代理重新生成校验和播放加载可能失败 | 采纳跨端、字幕导出：归档恢复和采纳保留资源不再重新生成代理，仍按 `validateProxyResourceBytes` 核对；播放不再读代理 blob。仍待其他 bot 审。同意前不删代码。不推送，不合入。不得宣称预览与导出已经一致 |
 | 2026-12-11 | 设计 §3.11 第 4 条；设计 §8 行 259 | 「这一行随删除去掉」可能读成删掉整个状态行 | 按美术设计：只去掉 `source skipped` 这一段，状态行其余部分保留；产品代理控件保留。仍待其他 bot 审。同意前不删代码。不推送，不合入。不得宣称预览与导出已经一致 |
+
+| 2026-12-11 | `program_compositor_monitor.dart`；`professional_workbench_controller.dart`；专测；本计划编码期修改记录 | 设计 3.11 第 1、2 条 | 播放头越界抛 `S1_DELIVERY_FRAME_OUT_OF_RANGE`；作业 `durationUs` 写尺子垫 | 监视器夹到最后交付帧或画布不透明黑；三处作业结果写钉住序列节目时长。提交 `00256b43`。未推送；不得宣称一致 | 用户 t556u/t570u |
+| 2026-12-11 | `product_shell_program_audio.dart`；`program_compositor_monitor.dart`；`professional_workbench_controller.dart`；专测 | 设计 3.11 第 7、8 条 | 轨道 `gainDb` 不进节目声音；播放中改增益/静音/solo 不重新准备 | 钉住 `trackGainsByTrackId`；监视器/导出施加 clip+track；播放中指纹变化则从播放头 reprepare。提交 `98f4b7d6`。未推送；不得宣称一致 | 用户 t556u/t570u |
+| 2026-12-11 | `local_admission.dart`；`studio_sdk.dart`；`s4_font_refs_local_writable_test.dart` | 设计 3.11 第 5 条（部分） | `exportVideo` 非空字幕拒 `CAPTION_RENDER_POLICY_NOT_IMPLEMENTED`；`fontRefs` 拒可写 | 去掉该闸门；encodeS1 带工程字幕条目；允许 `fontRefs`/`defaultFontRef` 可写；演示字体不冒充 `fontRefs`。断言旧拒绝的 field_invert/UI 测试尚未改。提交见 HEAD。未推送；不得宣称一致 | 用户 t556u/t570u |
