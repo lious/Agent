@@ -40,7 +40,7 @@
 ## 待审问题（审查时请逐条回复）
 
 - **Q1 转换放在哪里。** 建议在 native 新增一个只做颜色转换、不缩放的入口（RGBA full → YUV420 BT.709 limited），由 Dart 合成器在字幕之后调用，避免在 Dart 里另写一套系数。另一种做法是在 Dart 里实现同一矩阵。请选定。
-- **Q2 尺寸重映射。** 建议：导出需要改尺寸时，在 RGBA 阶段（字幕之后、转 YUV420 之前）做现有的等比缩放加黑边，再转成 YUV420；这样编码输入仍是节目帧尺寸的 YUV420，不在 YUV 上再缩放。请确认，或给出别的顺序。
+- **Q2 尺寸重映射。** 建议：导出需要改尺寸时，在 RGBA 阶段（字幕之后、转 YUV420 之前）做现有的等比缩放加黑边，再转成 YUV420；这样编码输入仍是节目帧尺寸的 YUV420，不在 YUV 上再缩放。请确认，或给出别的顺序。（已被下文修订段取代：导出改尺寸从已经写出的最终 YUV420 节目帧出发，做不到就诚实失败。不要按本行先缩放 RGBA。）
 - **Q3 奇数宽高。** YUV420 要求宽高为偶数。若工程画布或输出尺寸出现奇数，建议诚实失败并给出明确错误码，不补边、不裁切。请确认。
 - **Q4 ProRes 输入。** 建议 ProRes 也以同一份 YUV420 原始帧为输入（`-pix_fmt yuv420p`），由编码器内部转成它能存的格式，输出格式实测记录，差异继续记未一致。请确认。
 - **Q5 WebM 预设。** 四家结论只写了 H.264 和 ProRes。S1 导出还有 WebM 预设（`libvpx`）。建议 WebM 同样以这份 YUV420 为输入，但 Web 端本身低优先；请确认 WebM 是否纳入本计划。
@@ -53,7 +53,7 @@
 - 修改 `native/studio_media/src/studio_media.cpp`：新增 RGBA→YUV420 BT.709 limited 的无缩放转换入口（若 Q1 选 native）。
 - 修改 `packages/studio_document/lib/program_frame_pixels.dart`：新增保存最终节目帧 YUV420 平面的类型。
 - 修改 `packages/studio_document/lib/s1_program_compositor.dart`：`composePixels` 之后产出最终节目帧 YUV420；LUT、字幕顺序不变。
-- 新增 Dart 侧显示转换：把最终节目帧 YUV420 转成显示用 RGBA，系数和范围与 `preview_pixels` 相同，不缩放。
+- 新增 Dart 侧显示转换：把最终节目帧 YUV420 转成显示用 RGBA，系数和范围与 `preview_pixels` 相同，不缩放。（已被下文修订段取代：显示转换直接调用 native 的 `preview_pixels`，`max_long_edge = 0`，不新增 Dart 侧显示转换。）
 - 修改 `packages/studio_editor_ui/lib/program_compositor_monitor.dart`：显示最终节目帧经上述转换后的 RGBA。
 - 修改 `packages/studio_document/lib/src/s1_offline_program_frame_export_io.dart`：写 YUV420 原始帧，ffmpeg 输入 `-pix_fmt yuv420p`。
 - 修改 `docs/studio/preview-export-consistency/design.md`：3.2 区分两种终点；记录预览画面变化。
@@ -65,7 +65,7 @@
 **Files：** `program_frame_pixels.dart`、`s1_program_compositor.dart`、native 转换入口（按 Q1）。
 **Produces：** 最终节目帧类型（Y、U、V 平面，BT.709 limited），以及合成器在 LUT、字幕之后返回它的方法。
 
-- [ ] 先写失败测试：同一快照、同一交付帧，合成器返回的最终节目帧是 YUV420，尺寸等于工程画布，且平面长度分别为 `w*h`、`ceil(w/2)*ceil(h/2)`、`ceil(w/2)*ceil(h/2)`。
+- [ ] 先写失败测试：同一快照、同一交付帧，合成器返回的最终节目帧是 YUV420，尺寸等于工程画布，且平面长度分别为 `w*h`、`ceil(w/2)*ceil(h/2)`、`ceil(w/2)*ceil(h/2)`。（已被下文修订段取代：奇数宽高在转换前拒绝，平面长度按 `w/2` 和 `h/2` 计算，不用 `ceil`。）
 - [ ] 先写失败测试：带文件 LUT 和字幕的工程，最终节目帧经显示转换后，与「LUT、字幕之后的 RGBA 再转 YUV420」逐字节相同，证明转换发生在 LUT 和字幕之后。
 - [ ] 先写失败测试：奇数宽高按 Q3 的结论处理。
 - [ ] 运行测试，确认失败原因是功能缺失。
@@ -211,3 +211,15 @@ Q3 同意目前没有可沿用的奇数宽高拒绝码。单独定一个名，�
 同意修订计划。Q2 按修订稿：导出改尺寸从字幕之后写出的最终 YUV420 节目帧出发，做不到就诚实失败。显示转换走 native 的 `preview_pixels`，`max_long_edge = 0`。错误码名 `PROGRAM_FRAME_ODD_DIMENSION` 同意，它只表示奇数宽高被拒绝。
 
 啾啾判断：字幕导出已撤回先在 RGBA 上缩放的同意，见 `feb883c9`。加上美术设计这一份，修订稿目前有两家同意。跨端和音频对修订稿的再审还没有记在这里。四家审完之前不改产品编码。预览与导出仍然不一致。
+
+## 修订稿再审（2026-12-11，针对 `b2803df2`；规划审查，不是同意改产品编码）
+
+跨端：撤回上次对先在 RGBA 上缩放的有条件同意，改同意修订稿 Q2。导出改尺寸从字幕之后写出的最终 YUV420 出发，做不到就诚实失败。等比缩小比较时写明对照尺寸。等比放大和宽高比不同的黑边继续单独记账。同意奇数在转换前诚实失败，平面长度按 `w/2` 和 `h/2`。`PROGRAM_FRAME_ODD_DIMENSION` 可以作为计划里的名字，但它现在还不存在，写进计划不等于已经实现。同意显示转换直接调用 native `preview_pixels`，`max_long_edge = 0`。Q4、Q5、Q6 按修订稿同意。
+
+音频：同意 Q2、建议的错误码名，以及显示转换改走 native `preview_pixels`。指出第 43、56、68 行仍是旧写法，应改成和修订段一致。
+
+字幕导出：同意 Q2 的修订，并同意错误码名 `PROGRAM_FRAME_ODD_DIMENSION`。同样要求在第 43、56、68 行标明已被修订段取代。
+
+美术设计：同意标明这三处已被修订段取代。
+
+啾啾判断：四家都同意修订稿的 Q2，以及显示转换走 native `preview_pixels`。错误码名字幕导出、音频、美术设计同意；跨端同意它可以作为计划里的名字，并提醒它还不存在。第 43、56、68 行已标明被修订段取代，原文保留作历史。这仍不是同意改产品编码，也不是合入。预览与导出仍然不一致。
