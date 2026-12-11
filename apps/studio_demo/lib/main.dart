@@ -149,6 +149,7 @@ Future<void> main(List<String> args) async {
               fontRef: 'font:demo-latin',
             );
     }
+    final media = workspace.media!;
     programCompositor = S1ProgramCompositor(
       canvasWidth: canvas['width'] as int,
       canvasHeight: canvas['height'] as int,
@@ -159,11 +160,14 @@ Future<void> main(List<String> args) async {
         admitPictureSamplingDocument:
             workspace.admitWorkbenchMediaForPictureSampling,
       ),
+      // Final program frame YUV420 + monitor display via native preview_pixels.
+      rgbaToYuv420: media.convertProgramRgbaToYuv420,
+      yuv420ToDisplayRgba: media.previewProgramYuv420,
     );
     // Same NativeMedia prepareAudio/mix48k + Pulse path as Foundation.
     // Workbench clips need MediaCacheSource URIs (externalLocator patch).
     programAudioEvaluator = NativeProductShellProgramAudioEvaluator(
-      media: workspace.media!,
+      media: media,
       // Prefer content-addressed blobs when the fixed project has
       // originalBlobHash (same preference as picture admit). Without this,
       // prepare falls through to externalLocator and can diverge from the

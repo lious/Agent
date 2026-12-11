@@ -41,6 +41,7 @@ final class S1ProgramCompositor implements ProgramCompositor {
     this.sequenceFps,
     this.fileLutCubeResolver = defaultS2FileLutCubeResolver,
     this.rgbaToYuv420,
+    this.yuv420ToDisplayRgba,
   });
 
   final int canvasWidth;
@@ -67,6 +68,10 @@ final class S1ProgramCompositor implements ProgramCompositor {
   /// Final program-frame conversion after LUT and captions (revised plan).
   /// Native `SWS_CS_ITU709` full→limited; null ⇒ honest refuse.
   final ProgramRgbaToYuv420? rgbaToYuv420;
+
+  /// Display convert for the final YUV420 program frame (native preview_pixels,
+  /// max_long_edge=0). Null ⇒ monitor must refuse rather than show pre-YUV RGBA.
+  final ProgramYuv420ToDisplayRgba? yuv420ToDisplayRgba;
 
   /// Refuse S1-out-of-scope snapshot shapes before compose.
   void admitS1(NormalizedTimelineSnapshot snapshot) {

@@ -126,3 +126,11 @@ final class ProgramYuv420Pixels {
 typedef ProgramRgbaToYuv420 = ProgramYuv420Pixels Function(
   ProgramFramePixels rgba,
 );
+
+/// Final program YUV420 → display RGBA via native preview_pixels.
+/// Production wires [NativeMedia.previewProgramYuv420] with maxLongEdge=0.
+typedef ProgramYuv420ToDisplayRgba = ProgramFramePixels Function(
+  ProgramYuv420Pixels yuv, {
+  int maxLongEdge,
+});
+

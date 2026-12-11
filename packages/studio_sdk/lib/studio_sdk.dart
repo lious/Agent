@@ -1013,6 +1013,8 @@ final class StudioWorkspace {
       canvasWidth: width,
       canvasHeight: height,
       nativeFrameSource: source,
+      rgbaToYuv420: _media!.convertProgramRgbaToYuv420,
+      yuv420ToDisplayRgba: _media!.previewProgramYuv420,
     );
     final pixels = await compositor.composePixels(
       ProgramCompositorInput(
@@ -2782,10 +2784,11 @@ final class StudioWorkspace {
         }
       }
       // Design §2 / Task 13: every export encodes the same compositor program
-      // frame sequence (encodeS1). captureFrames pull uncompressed program
-      // frames (program-rgba-before-first-encode) — never native
-      // actual-yuv420-before-encoder. No second video encode for needsRemap
-      // (size/fps applied on uncompressed frames before the first encode).
+      // frame sequence (encodeS1). captureFrames pull final YUV420 program
+      // frames (program-yuv420-before-first-encode); RGBA stage is diagnostic
+      // only. Never native actual-yuv420-before-encoder. Size remap must start
+      // from that YUV420 (or refuse); fps remap selects delivery frames before
+      // the first encode.
       const simpleS1UncompressedEncode = true;
       late final Map<String, dynamic> result;
       var videoReencodedAfterCompose = false;
@@ -2849,6 +2852,8 @@ final class StudioWorkspace {
             previewDocumentAt: previewTimelineDocumentAt,
             admitPictureSamplingDocument: admitWorkbenchMediaForPictureSampling,
           ).call,
+          rgbaToYuv420: _media!.convertProgramRgbaToYuv420,
+          yuv420ToDisplayRgba: _media!.previewProgramYuv420,
         );
         // Foundation playTimeline and exportVideo share prepareAudio / mix48k.
         // Mux that same PCM when present so remap+audio is not a second video

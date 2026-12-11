@@ -108,4 +108,33 @@ void main() {
   });
 
 
+
+  test('studio_demo main injects rgbaToYuv420 and yuv420ToDisplayRgba from NativeMedia', () {
+    final src = _demoMain().readAsStringSync();
+    expect(
+      src.contains('rgbaToYuv420:'),
+      isTrue,
+      reason:
+          'Product export calls composeProgramYuv420; without rgbaToYuv420 '
+          'encode throws S1_PROGRAM_YUV420_CONVERSION_UNAVAILABLE',
+    );
+    expect(
+      src.contains('convertProgramRgbaToYuv420'),
+      isTrue,
+      reason: 'Must wire native convertProgramRgbaToYuv420, not a Dart invent',
+    );
+    expect(
+      src.contains('yuv420ToDisplayRgba:'),
+      isTrue,
+      reason:
+          'Monitor must display final YUV420 via native preview_pixels '
+          '(max_long_edge=0); inject yuv420ToDisplayRgba',
+    );
+    expect(
+      src.contains('previewProgramYuv420'),
+      isTrue,
+      reason: 'Display convert must call native previewProgramYuv420',
+    );
+  });
+
 }

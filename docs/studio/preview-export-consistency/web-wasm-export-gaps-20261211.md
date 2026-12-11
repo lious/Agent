@@ -64,3 +64,7 @@ Chrome `browser_harness.html` 证明同一 wasm 上 preview 与 export preEncode
 
 结果：`flutter build web --debug` 通过；Chrome 打开 build/web 见 `flutter-view`、`studioMediaWasmHost`、`__studioWebWasmCompositorBound=true`。
 完整导入/监视器/导出点击链与编码前样本对照仍未在 Flutter UI 内自动化（卡在无障碍语义/人机路径，非编译）。
+
+## 2026-12-11 Asia/Shanghai — program YUV420 convert not wired on Web
+
+`apps/studio_web/lib/wasm_program_compositor.dart` constructs `S1ProgramCompositor` without `rgbaToYuv420` / `yuv420ToDisplayRgba`. Linux product paths (studio_demo + studio_sdk encodeS1) now inject native converters. Web remains low priority (user t581u): no wasm convert invented. Product Web export that reaches `encodeS1ProgramFrameSequence` will refuse with `S1_PROGRAM_YUV420_CONVERSION_UNAVAILABLE`. Not a consistency claim; not implemented.
