@@ -48,11 +48,22 @@ const exportCloneTaskFixedTimelinePinKey = 'exportCloneTaskFixedTimeline';
 /// Later relinks in the live bin must not change this job's program audio.
 const exportMediaBinUriPinKey = 'exportMediaBinUriByAssetId';
 
+/// Pinned on each product render job: fontRef → snapshot URI for caption fonts
+/// fixed at enqueue (design 3.11 item 6 / 1.2 item 8).
+const exportFontSnapshotUriPinKey = 'exportFontSnapshotUriByFontRef';
+
 /// Copies local media-bin files into job-owned snapshot files at enqueue and
 /// returns asset id → snapshot URI (design 3.9 item 2). Hosts that can touch
 /// the filesystem (demo) inject this; the controller itself stays web-safe.
 typedef ExportMediaSnapshotCopier = Map<String, String> Function(
   Map<String, String> uriByAssetId,
+);
+
+/// Copies caption font bytes into a job-owned store at enqueue and returns
+/// fontRef → snapshot URI. Web hosts inject this without dart:io in this
+/// library (design 3.11 item 6).
+typedef ExportFontSnapshotCopier = Map<String, String> Function(
+  List<String> fontRefs,
 );
 
 class ProfessionalWorkbenchController {
@@ -61,15 +72,50 @@ class ProfessionalWorkbenchController {
   final DesktopWorkbenchSession session;
 
   /// Optional enqueue-time snapshot copier. Null: pin the live media-bin URI
-  /// map as before (web and tests without a copier are unchanged).
+  /// map when [requireExportMediaSnapshot] is false. Web sets the require flag
+  /// and injects a byte-store copier (design 3.11 item 6).
   ExportMediaSnapshotCopier? exportMediaSnapshotCopier;
 
-  /// Media-bin URI map pinned on a new export job: snapshot URIs when the
-  /// copier produced them, otherwise the enqueue-time original URI per asset.
-  /// A throwing copier does not fail enqueue.
+  /// When true, enqueue refuses unless [exportMediaSnapshotCopier] produces a
+  /// non-empty snapshot URI for every live media-bin asset. Copy failure is
+  /// honest — never fall back to a live URI that can be rewritten later.
+  bool requireExportMediaSnapshot = false;
+
+  /// Optional font snapshot copier (fontRef → snapshot URI).
+  ExportFontSnapshotCopier? exportFontSnapshotCopier;
+
+  /// When true, enqueue refuses unless every [exportCaptionFontRefs] entry is
+  /// snapshotted (design 3.11 item 6 / 1.2 item 8).
+  bool requireExportFontSnapshot = false;
+
+  /// Caption fontRefs that must be fixed into the export task when
+  /// [requireExportFontSnapshot] is true.
+  List<String> exportCaptionFontRefs = const [];
+
+  /// Media-bin URI map pinned on a new export job.
   Map<String, String> _mediaBinUrisToPinAtEnqueue() {
     final live = {...session.originalMediaBinUriByAssetId};
     final copier = exportMediaSnapshotCopier;
+    if (requireExportMediaSnapshot) {
+      if (copier == null) {
+        throw const StudioException('EXPORT_MEDIA_SNAPSHOT_REQUIRED');
+      }
+      late final Map<String, String> copied;
+      try {
+        copied = copier(Map<String, String>.unmodifiable(live));
+      } catch (_) {
+        throw const StudioException('EXPORT_MEDIA_SNAPSHOT_FAILED');
+      }
+      final out = <String, String>{};
+      for (final e in live.entries) {
+        final snap = copied[e.key];
+        if (snap == null || snap.isEmpty) {
+          throw const StudioException('EXPORT_MEDIA_SNAPSHOT_FAILED');
+        }
+        out[e.key] = snap;
+      }
+      return out;
+    }
     if (copier == null) return live;
     Map<String, String> copied;
     try {
@@ -83,6 +129,31 @@ class ProfessionalWorkbenchController {
             ? copied[e.key]!
             : e.value,
     };
+  }
+
+  Map<String, String> _fontSnapshotUrisToPinAtEnqueue() {
+    final refs = [...exportCaptionFontRefs];
+    if (!requireExportFontSnapshot) return const {};
+    if (refs.isEmpty) return const {};
+    final copier = exportFontSnapshotCopier;
+    if (copier == null) {
+      throw const StudioException('EXPORT_FONT_SNAPSHOT_FAILED');
+    }
+    late final Map<String, String> copied;
+    try {
+      copied = copier(List<String>.unmodifiable(refs));
+    } catch (_) {
+      throw const StudioException('EXPORT_FONT_SNAPSHOT_FAILED');
+    }
+    final out = <String, String>{};
+    for (final ref in refs) {
+      final snap = copied[ref];
+      if (snap == null || snap.isEmpty) {
+        throw const StudioException('EXPORT_FONT_SNAPSHOT_FAILED');
+      }
+      out[ref] = snap;
+    }
+    return out;
   }
 
 
@@ -1718,6 +1789,8 @@ class ProfessionalWorkbenchController {
     bindExportCloneForExportStart();
     final fingerprint = fingerprintFor(preset);
     final pinnedClone = exportTimelineClone?.taskFixedContent?.timeline;
+    final mediaPins = _mediaBinUrisToPinAtEnqueue();
+    final fontPins = _fontSnapshotUrisToPinAtEnqueue();
     final id = queue.enqueue(
       timelineId: session.boundDraftId ?? 'workbench',
       outputName: 'export-${preset.id.name}.${preset.container}',
@@ -1729,7 +1802,9 @@ class ProfessionalWorkbenchController {
         'finisherBakeAudio': finisherBakeAudioFilterGraph,
         if (pinnedClone != null)
           exportCloneTaskFixedTimelinePinKey: jsonEncode(pinnedClone),
-        exportMediaBinUriPinKey: jsonEncode(_mediaBinUrisToPinAtEnqueue()),
+        exportMediaBinUriPinKey: jsonEncode(mediaPins),
+        if (fontPins.isNotEmpty)
+          exportFontSnapshotUriPinKey: jsonEncode(fontPins),
       },
       // Design 3.10: pin selection at enqueue so later dialog edits do not
       // rewrite an already queued job; S1 encode reads started.outputSelection.
