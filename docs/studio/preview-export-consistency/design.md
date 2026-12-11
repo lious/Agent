@@ -675,6 +675,7 @@ v2、v3 的要求：这些效果都只能由节目合成器算出并画进节目
     - 恒定 linear 已按 `sourceTime = timelineOffset * rate`，画面和声音用同一映射。
     - `piecewise` 时间映射在 schema 和 `RetimeMap.sourceAt` 里已有：结点 `u` 是片段本地时间，`v` 是相对 `sourceRange.start` 的源偏移，段内线性插值，用精确有理数。
     - 画面和声音必须用同一条 `RetimeMap.sourceAt`。不再把 piecewise 留作不能改的拒绝。审核同意后，分段映射进入同一个节目合成器和同一个节目声音求值。只改一边视为未完成。
+   - **本地准入（2026-12-11）：** `requireLocalEditingWritable` 已允许 `timeMap.kind=piecewise`（与 linear 并列），用同一 `RetimeMap.fromClipTimeMap` 校验 knots，并要求 map 时长对应片段时间线/源时长。速度曲线、倒放、定格仍 `FEATURE_NOT_IMPLEMENTED` / `RETIME_*`。dissolve 剖面仍要求参与转场的片段为 linear rate=1。Task13 效果矩阵：piecewise 工程 composePixels 与 exportVideo 编码前节目帧逐字节相等。不得宣称预览与导出已经一致。
     - 速度曲线若工程里没有可渲染的分段数据，保持诚实失败。不发明曲线系数，也不把曲线改写成 linear。反向、冻结仍不在本条里改成正速。
     - 源锚定字幕的时间线投影 `projectSourceCaptionTimeline` 只接受 linear 的 `timeMap`，宿主是 piecewise 时抛 `TIME_MAP_MISMATCH`。宿主是 piecewise 时，不能继续用 linear 的 rate 去投影。这类字幕按同一条 `RetimeMap` 的逆映射落到时间线。这条映射还不能用时，诚实失败，不发明系数。失败不是完成。
    - 实现注意：`RetimeMap.invert` 得到的是片段本地时间。落到时间线还要加上宿主的 `timelineRange.start`。字幕的起点和终点分别逆映射，不能拿一个平均 rate 去除时长。现有投影在源窗口不覆盖字幕时抛 `ANCHOR_OUT_OF_RANGE`；piecewise 也保留这个检查，不改成 `invert` 在范围外抛的 `INVALID_RANGE`。
@@ -1253,6 +1254,7 @@ v2 之后的下一步改为下面的「后续阶段 S1」，不再沿用两条�
 | 270 | schema Effect；`s2_file_lut`；`local_admission`；`studio_sdk` preview LUT；专测 | 3.11 第 9 条 | 单轨 still 预览无 file LUT；schema 无 fileLut | 补 schema 与序列归属准入；preview 与 encodeS1 同 Dart LUT。edit/cache 不改（liveAtStart 已覆盖）。未推送；不得宣称一致 | 用户 t556u |
 | 271 | `studio_sdk.dart`；LUT 专测 | 3.11 第 9 条双次 LUT 回归 | `_previewTimelineDocument` 与 S1 各套一次 | 采样路径去 LUT；静帧出口/S1 只套一次；反相 cube 专测；无产品编辑入口写入 fileLut（改库仅测）。未推送；不得宣称一致 | 用户 t556u |
 | 272 | `workbench_session`/`default_workbench_live_preview`/`program_compositor_monitor`/`edit_algebra`；计划 | 文件 LUT 产品写入入口；appliedPrefabs 是否造成预览/导出分叉 | **核实：** `applyPrefab(lutCube)` 与 `setLutPreset` 都不写 NLE `fileLut`；中心监视器与导出只读 `nleDocument.effects`；侧栏示意按 3.11 第 9 条不算节目画面；两边节目帧都不画 appliedPrefabs → 非分叉。无 EditOperation 写 fileLut；专测改 SQLite 不算产品入口；不发明界面。无生产代码改动。未推送；不得宣称一致 | 用户 t556u |
+| 273 | `task13_effect_matrix_compose_vs_export_test`；`local_admission`；计划 | Task13 效果矩阵画面对照 | composePixels↔export captureFrames：17 项构造均可 EQUAL（含 piecewise 修复后）。发现 local_admission 拒 piecewise → 两边同拒；改为准入 piecewise（RetimeMap 校验）。input.mp4 无音轨，节目声项用自造 A/V。未改字幕/Web/schema。未推送；不得宣称一致 | 用户 t556u |
 
 
 

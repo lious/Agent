@@ -237,8 +237,11 @@ void requireLocalEditingWritable(ProjectDocument project) {
     for (final c in track['items']) {
       if (c['source'] == null) continue;
       final source = c['source'];
+      final timeMapKind = c['timeMap']['kind'];
+      // Design 3.11 item 10: linear + piecewise admitted (RetimeMap.sourceAt).
+      // Speed curves / reverse / freeze stay FEATURE_NOT_IMPLEMENTED.
       if ((source['kind'] != 'asset' && source['kind'] != 'sequence') ||
-          c['timeMap']['kind'] != 'linear' ||
+          (timeMapKind != 'linear' && timeMapKind != 'piecewise') ||
           c['shotId'] != null ||
           c['candidateId'] != null ||
           c['provenanceId'] != null) {
@@ -249,15 +252,25 @@ void requireLocalEditingWritable(ProjectDocument project) {
       } else {
         clipOpacityQ16(d, c as Map);
       }
-      final rate = Q.fromJson(c['timeMap']['rate']);
       final tr = c['timelineRange'], sr = c['sourceRange'];
       final start = Q.fromJson(sr['start']),
           duration = Q.fromJson(sr['duration']);
-      if (rate <= Q.of(0) ||
-          start < Q.of(0) ||
-          duration <= Q.of(0) ||
-          rate * Q.fromJson(tr['duration']) != duration) {
+      if (start < Q.of(0) || duration <= Q.of(0)) {
         throw const StudioException('TIME_MAP_MISMATCH');
+      }
+      if (timeMapKind == 'linear') {
+        final rate = Q.fromJson(c['timeMap']['rate']);
+        if (rate <= Q.of(0) ||
+            rate * Q.fromJson(tr['duration']) != duration) {
+          throw const StudioException('TIME_MAP_MISMATCH');
+        }
+      } else {
+        // piecewise: same RetimeMap parser as compositor / program audio.
+        final map = RetimeMap.fromClipTimeMap(c as Map);
+        final trDur = Q.fromJson(tr['duration']);
+        if (map.duration != trDur || map.sourceDuration != duration) {
+          throw const StudioException('TIME_MAP_MISMATCH');
+        }
       }
       if (source['kind'] == 'sequence') {
         if (source['streamId'] != null) {
