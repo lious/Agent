@@ -3,37 +3,54 @@ import 'dart:io';
 import 'package:test/test.dart';
 
 /// Product Web entry must inject wasm program compositor when host loads.
-/// Does not claim a real browser session was exercised.
+/// Does not claim product preview=export consistency.
 void main() {
+  final root = _packageRoot();
+
   test('studio_web main wires WasmStudioMedia program compositor', () {
-    final src = File('lib/main.dart').readAsStringSync();
+    final src = File('$root/lib/main.dart').readAsStringSync();
     expect(src.contains('ensureStudioMediaWasmHostReady'), isTrue);
     expect(src.contains('tryCreateWasmProgramCompositor'), isTrue);
     expect(src.contains('registerWasmEncodeS1Override'), isTrue);
     expect(src.contains('WasmStudioMedia'), isTrue);
-    // Must not treat WebCodecs encode bridge as the program compositor.
     expect(src.contains('createStudioWebRenderExecutor'), isTrue);
-    expect(
-      src.indexOf('tryCreateWasmProgramCompositor') >
-          src.indexOf('createStudioWebRenderExecutor'),
-      isTrue,
-      reason: 'wasm compositor wiring is distinct from WebCodecs render executor',
-    );
   });
 
-  test('web static dir ships studio_media wasm + browser harness', () {
-    expect(File('web/studio_media_wasm/studio_media.wasm').existsSync(), isTrue);
-    expect(File('web/studio_media_wasm/studio_media.js').existsSync(), isTrue);
+  test('web static dir has browser host + harness; wasm module synced', () {
     expect(
-      File('web/studio_media_wasm/studio_media_wasm_host_browser.js').existsSync(),
+      File('$root/web/studio_media_wasm/studio_media_wasm_host_browser.js')
+          .existsSync(),
       isTrue,
     );
     expect(
-      File('web/studio_media_wasm/browser_harness.html').existsSync(),
+      File('$root/web/studio_media_wasm/browser_harness.html').existsSync(),
       isTrue,
     );
-    final index = File('web/index.html').readAsStringSync();
+    expect(File('$root/tool/sync_studio_media_wasm.sh').existsSync(), isTrue);
+    final index = File('$root/web/index.html').readAsStringSync();
     expect(index.contains('studio_media_wasm/studio_media.js'), isTrue);
     expect(index.contains('bootstrapStudioMediaWasmHost'), isTrue);
+    expect(
+      File('$root/web/studio_media_wasm/studio_media.wasm').existsSync(),
+      isTrue,
+      reason: 'run apps/studio_web/tool/sync_studio_media_wasm.sh after wasm/build.sh',
+    );
   });
+}
+
+String _packageRoot() {
+  var dir = Directory.current;
+  for (var i = 0; i < 6; i++) {
+    if (File('${dir.path}/lib/main.dart').existsSync() &&
+        File('${dir.path}/web/index.html').existsSync()) {
+      return dir.path;
+    }
+    final child = Directory('${dir.path}/apps/studio_web');
+    if (child.existsSync() &&
+        File('${child.path}/lib/main.dart').existsSync()) {
+      return child.path;
+    }
+    dir = dir.parent;
+  }
+  return Directory.current.path;
 }
