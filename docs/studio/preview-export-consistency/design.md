@@ -659,7 +659,7 @@ v2、v3 的要求：这些效果都只能由节目合成器算出并画进节目
 
 8. **混音台、闪避和轨道增益。**
    - 混音台界面写明：「源 PCM 通道试听求值（非完整时间线离线混音，尚未连接设备输出）」。`mix()` 取每条音频轨上的第一个有 PCM 的片段，不是时间线节目混音。闪避开关只进入这条试听求值。
-   - 轨道 `gainDb` 保存在工作台会话的轨道上，不写进 NLE 轨道。时间线波形按轨道 `gainDb` 加片段 `gainDb` 缩放。混音台推子没改时，用轨道 `gainDb` 做默认显示；推子改过之后写入的是 `mixer` 试听值。这两份不是同一个值。适配器不把轨道增益写进节目混音。导出克隆现在钉住片段 `clipGainsByClipId`，没有钉住轨道 `gainDb`。
+   - 轨道 `gainDb` 保存在工作台会话的轨道上，不写进 NLE 轨道。时间线波形按轨道 `gainDb` 加片段 `gainDb` 缩放。混音台推子没改时，用轨道 `gainDb` 做默认显示；推子改过之后写入的是 `mixer` 试听值。这两份不是同一个值。适配器不把轨道增益写进节目混音。导出克隆钉住片段 `clipGainsByClipId`，并钉住会话轨道 `trackGainsByTrackId`（设计 3.11 第 8 条采纳后已接线；导出读钉住克隆，不读入队后改过的会话）。
    - 本条写清：混音台和闪避不是节目监视器的节目声音，不进入节目声音。混音台推子改过的试听值仍不进入节目声音。
    - 美术设计对 `41098bd7` 判断轨道 `gainDb` 属于节目声音。采纳这一点：轨道 `gainDb` 属于节目声音。监视器节目声音施加当前会话的轨道 `gainDb`。导出节目声音施加该任务钉住的导出克隆上的轨道 `gainDb`。两边施加同一份轨道增益规则。为此，轨道 `gainDb` 钉在该任务开始时固定的导出克隆上，和片段 `clipGainsByClipId` 一样随这一次任务固定。导出读这份钉住的会话轨道增益，不读 NLE 轨道，也不读入队之后改过的会话。导出期间后来改编辑工程的轨道增益，不改变这一次导出。跨端和音频对 `41098bd7` 要求写清钉在哪一份快照里，这里写明钉在该任务固定的导出克隆。不把只改波形显示写成节目声音已经带上轨道增益。这一处采纳后仍请其他 bot 再审。
 
@@ -669,6 +669,7 @@ v2、v3 的要求：这些效果都只能由节目合成器算出并画进节目
    - 不再把 `S2_LUT_FILE_NOT_IMPLEMENTED` 当成当前产品行为（该码已从 lib 去掉）。做不到时诚实失败，失败不是完成。
    - 3.5 第 4 条写字幕画在画面、转场、调色之后，所以时间线 LUT 在字幕之前处理。
    - 侧栏滤镜预览若没有写进时间线，不算节目画面。监视器和导出都不把它画进节目帧。
+   - **产品写入入口（2026-12-11 核实）：** `WorkbenchSession.applyPrefab(type: lutCube)` → `AppliedPrefabKind.lut` 只进会话 `appliedPrefabs`；中心节目监视器与导出都不读它。 `ProfessionalWorkbenchController.setLutPreset` / `lutScopes` 同属示波器/会话元数据，不进 `nleDocument.effects`。 工程可经 schema 存序列归属 `fileLut`/`lut3d`/`lut`，并由同一合成器处理，但产品侧没有把 cube 写进该字段的编辑命令（无 `SetFileLut` 等 EditOperation）；一致性专测改 SQLite 快照不算产品入口。不发明编辑界面或命令名。
 
 10. **分段变速。**
     - 恒定 linear 已按 `sourceTime = timelineOffset * rate`，画面和声音用同一映射。
@@ -1251,6 +1252,7 @@ v2 之后的下一步改为下面的「后续阶段 S1」，不再沿用两条�
 | 269 | `design.md` 3.11 第 4、9 条；计划 Task 7/8 | 过时：rgba128 仍有/不删；文件 LUT 仍拒；未接 720P/44.1 | 代码与测试核实 | 第 4 条改为已删 `rgba128-pts-v1`（t576u/`6bc5e8ee`）；第 9 条改为文件 LUT 已进合成器；计划 Task 8 同步。未推送；不得宣称一致 | 用户 t556u |
 | 270 | schema Effect；`s2_file_lut`；`local_admission`；`studio_sdk` preview LUT；专测 | 3.11 第 9 条 | 单轨 still 预览无 file LUT；schema 无 fileLut | 补 schema 与序列归属准入；preview 与 encodeS1 同 Dart LUT。edit/cache 不改（liveAtStart 已覆盖）。未推送；不得宣称一致 | 用户 t556u |
 | 271 | `studio_sdk.dart`；LUT 专测 | 3.11 第 9 条双次 LUT 回归 | `_previewTimelineDocument` 与 S1 各套一次 | 采样路径去 LUT；静帧出口/S1 只套一次；反相 cube 专测；无产品编辑入口写入 fileLut（改库仅测）。未推送；不得宣称一致 | 用户 t556u |
+| 272 | `workbench_session`/`default_workbench_live_preview`/`program_compositor_monitor`/`edit_algebra`；计划 | 文件 LUT 产品写入入口；appliedPrefabs 是否造成预览/导出分叉 | **核实：** `applyPrefab(lutCube)` 与 `setLutPreset` 都不写 NLE `fileLut`；中心监视器与导出只读 `nleDocument.effects`；侧栏示意按 3.11 第 9 条不算节目画面；两边节目帧都不画 appliedPrefabs → 非分叉。无 EditOperation 写 fileLut；专测改 SQLite 不算产品入口；不发明界面。无生产代码改动。未推送；不得宣称一致 | 用户 t556u |
 
 
 
