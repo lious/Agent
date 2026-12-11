@@ -396,4 +396,4 @@ Task 7 接口名称（对应设计稿第 4、7 节「合成之后」/ S1；编�
 **本轮 SDK `packages/studio_sdk/test/preview_export_consistency/`（正确库）：**
 `STUDIO_MEDIA_LIBRARY=$WORKTREE/native/studio_media/build/libstudio_media.so` → **90 PASS / 0 FAIL**（`/tmp/sdk-pec-head/full-after-orphan.log`）。
 误用 `/workspace/agent-media-native-peer/libstudio_media.so` 会出现 128 宽等既有缺口，不是本轮 Dart 回归。
-
+| 2026-12-11 | `apps/studio_demo/lib/main.dart`；`apps/studio_demo/test/resolve_studio_media_library_test.dart`；`packages/studio_sdk/test/dissolve_fixture.dart`；`s1_native_cpu_frame_source_test.dart`；`s1_native_reads_fixed_snapshot_test.dart`；本计划编码期修改记录 | 设计 §3.11 第 4 条运行库选择 | `studio_demo` 在未设 `STUDIO_MEDIA_LIBRARY` 时回退到 12-08 的 `/workspace/agent-media-native-peer/libstudio_media.so`，该库早于 12-10 `65a98b75` 去掉节目帧 128 上限；两个一致性测试和 dissolve 第二个工作区同样依赖旧库或环境变量 | 演示改为从当前目录和可执行文件目录向上找本检出的 `native/studio_media/build/libstudio_media.so`，找不到就返回空，不再回退旧库；测试回退改到本工作区重建库；dissolve 第二工作区用同一回退。核对：重建库与当前 native 源码重编结果逐字节相同；`multi_move_test` 显式用重建库 8/8，通过旧库时 linked4 在像素 137 差 8，未设变量时 dissolve 报 `MEDIA_CONFIGURATION_INCOMPLETE`，改后未设变量 8/8；演示回退专测改前失败、改后通过；SDK 一致性目录在仓库根、显式重建库 90/90。旧库本身和 rgba128 代码未删、未覆盖。未推送；不得宣称一致 | 用户 t556u |

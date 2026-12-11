@@ -12,7 +12,8 @@ import 'package:test/test.dart';
 String? _mediaLibrary() {
   final env = Platform.environment['STUDIO_MEDIA_LIBRARY'];
   if (env != null && env.isNotEmpty && File(env).existsSync()) return env;
-  const fallback = '/workspace/agent-media-native-peer/libstudio_media.so';
+  const fallback =
+      '/workspace/studio-preview-export-consistency-v6-code/native/studio_media/build/libstudio_media.so';
   if (File(fallback).existsSync()) return fallback;
   return null;
 }

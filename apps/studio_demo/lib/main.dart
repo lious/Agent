@@ -66,9 +66,30 @@ Map<String, String> snapshotExportMediaFiles({
 String? resolveStudioMediaLibrary() {
   final env = Platform.environment['STUDIO_MEDIA_LIBRARY'];
   if (env != null && env.isNotEmpty && File(env).existsSync()) return env;
-  const fallback = '/workspace/agent-media-native-peer/libstudio_media.so';
-  if (File(fallback).existsSync()) return fallback;
+  // The Dec 8 peer library predates the program-frame 128-cap removal
+  // (65a98b75), so the demo must not fall back to it. Use this checkout's
+  // rebuilt library; if it is missing, report no library instead.
+  for (final candidate in _worktreeMediaLibraryCandidates()) {
+    if (File(candidate).existsSync()) return candidate;
+  }
   return null;
+}
+
+List<String> _worktreeMediaLibraryCandidates() {
+  final out = <String>[];
+  for (final start in [
+    Directory.current.path,
+    File(Platform.resolvedExecutable).parent.path,
+  ]) {
+    var dir = Directory(start);
+    for (var i = 0; i < 8; i++) {
+      out.add('${dir.path}/native/studio_media/build/libstudio_media.so');
+      final parent = dir.parent;
+      if (parent.path == dir.path) break;
+      dir = parent;
+    }
+  }
+  return out;
 }
 
 Future<void> main(List<String> args) async {
