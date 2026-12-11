@@ -33,25 +33,11 @@ void _rewriteCanvas(String dbPath, String projectId, ProjectDocument doc) {
 
 void main() {
   test(
-    'exportVideo gate: source≠canvas forces encodeS1 with non-empty captureFrames',
+    'exportVideo gate: encodeS1 always on (source≠canvas included)',
     () {
       final src = File('packages/studio_sdk/lib/studio_sdk.dart').readAsStringSync();
-      final gateIdx = src.indexOf('exportUsesNativeRender');
-      expect(gateIdx, greaterThan(0));
-      final gateWindow = src.substring(gateIdx, gateIdx + 450);
-      expect(
-        gateWindow.contains('prescanSourceCanvasMismatch'),
-        isTrue,
-        reason: 'source≠canvas must participate in exportUsesNativeRender gate',
-      );
-      final s1Idx = src.indexOf('simpleS1UncompressedEncode');
-      expect(s1Idx, greaterThan(0));
-      final s1Window = src.substring(s1Idx, s1Idx + 350);
-      expect(
-        s1Window.contains('prescanSourceCanvasMismatch'),
-        isTrue,
-        reason: 'source≠canvas must OR into simpleS1UncompressedEncode',
-      );
+      expect(src.contains('const exportUsesNativeRender = false;'), isTrue);
+      expect(src.contains('const simpleS1UncompressedEncode = true;'), isTrue);
     },
   );
 

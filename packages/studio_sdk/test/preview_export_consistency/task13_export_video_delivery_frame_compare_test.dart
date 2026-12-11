@@ -16,9 +16,8 @@ import 'package:test/test.dart';
 /// A) compositor preview composePixels ↔ encodeS1 preEncoderSamples (byte equal)
 /// B) compositor preview ↔ MP4 decode (measure quant; design allows encoder loss)
 ///
-/// Gap recorded in docs: non-empty captureFrames with no remap / rate=1 / single
-/// track / size match still uses native `actual-yuv420-before-encoder`, which is
-/// NOT compositor program-rgba — that path is not used as Task13 A proof.
+/// Design §2: one compositor, two outlets — captureFrames must be compositor
+/// program frames (`program-rgba-before-first-encode`), not native yuv.
 /// Does not claim product preview=export consistency.
 String? _mediaLibrary() {
   final env = Platform.environment['STUDIO_MEDIA_LIBRARY'];
@@ -326,12 +325,12 @@ void main() {
   );
 
   test(
-    'Task13 gap: captureFrames alone still yields native yuv stage (not compositor rgba)',
+    'Task13: captureFrames alone (rate=1 size-matched) yields compositor program-rgba',
     () async {
       if (lib == null) {
         fail('rebuilt libstudio_media.so not found; set STUDIO_MEDIA_LIBRARY');
       }
-      final root = Directory.systemTemp.createTempSync('task13-ev-gap-');
+      final root = Directory.systemTemp.createTempSync('task13-ev-cap-');
       addTearDown(() {
         try {
           root.deleteSync(recursive: true);
@@ -374,7 +373,7 @@ void main() {
         ),
         databasePath: '${root.path}/db',
         tenantId: 'local',
-        workspaceId: 'task13-ev-gap',
+        workspaceId: 'task13-ev-cap',
         mediaLibraryPath: lib,
         mediaRootPath: '${root.path}/media',
       );
@@ -384,7 +383,7 @@ void main() {
         expectedRevision: w.current.revision,
         acknowledgeVideoOnly: true,
       );
-      // Match canvas to source so size-mismatch gate does not force encodeS1.
+      // Match canvas to source so only captureFrames would have kept native path.
       final raw = w.current.toJson();
       final canvas = (raw['sequences'] as List).first['canvas'] as Map;
       canvas['width'] = 128;
@@ -400,7 +399,7 @@ void main() {
         ),
         databasePath: '${root.path}/db',
         tenantId: 'local',
-        workspaceId: 'task13-ev-gap',
+        workspaceId: 'task13-ev-cap',
         mediaLibraryPath: lib,
         mediaRootPath: '${root.path}/media',
       );
@@ -409,21 +408,55 @@ void main() {
       expect(w.current.toJson()['sequences'][0]['canvas']['width'], 128);
       expect(w.current.toJson()['sequences'][0]['canvas']['height'], 72);
 
-      final out = File('${root.path}/native-cap.mp4');
+      final compositor = S1ProgramCompositor(
+        canvasWidth: 128,
+        canvasHeight: 72,
+        nativeFrameSource: S1NativeCpuFrameSource(
+          liveDocument: () => w.current,
+          previewDocumentAt: w.previewTimelineDocumentAt,
+        ).call,
+      );
+      const deliveryFrameIndex = 0;
+      final preview = await compositor.composePixels(
+        ProgramCompositorInput(
+          snapshot: NormalizedTimelineSnapshot(
+            mediaVersionsByClipId: const {},
+            captionEntries: const [],
+            captionFonts: const [],
+            clipGainsByClipId: const {},
+            includeEmbeddedAudioInProgramAudio: false,
+            fixedProjectJson: Map<String, dynamic>.from(w.current.toJson()),
+          ),
+          deliveryFrameIndex: deliveryFrameIndex,
+          limiterChoice: const ProgramLimiterChoice(enabled: false),
+        ),
+      );
+
+      final out = File('${root.path}/cap.mp4');
       final receipt = await w.exportVideo(out, captureFrames: const [0]);
+      expect(receipt['videoReencodedAfterCompose'], isFalse);
       final samples = receipt['preEncoderSamples'] as List;
       expect(samples, isNotEmpty);
-      final stage = (samples.first as Map)['stage'];
+      final sample = samples.first as Map;
       expect(
-        stage,
-        'actual-yuv420-before-encoder',
+        sample['stage'],
+        'program-rgba-before-first-encode',
         reason:
-            'rate=1 single-track size-matched captureFrames keeps native path; '
-            'this is NOT compositor program-rgba (Task13 A proof uses encodeS1).',
+            'Design: captureFrames must be compositor program frames '
+            '(encodeS1), not native actual-yuv420-before-encoder',
       );
-      print(
-        'Task13 GAP confirmed: captureFrames alone → $stage '
-        '(not compositor program-rgba). Not used as Task13 A proof.',
+      final preEncode = ProgramFramePixels(
+        frame: ProgramFrame(
+          deliveryFrameIndex: deliveryFrameIndex,
+          effectEvaluationId: 'exportVideo-captureFrames',
+        ),
+        width: sample['width'] as int,
+        height: sample['height'] as int,
+        rgba: Uint8List.fromList((sample['rgba'] as List).cast<int>()),
+      );
+      expect(
+        sameDeliveryFramePixels(preview: preview, exportSample: preEncode),
+        isTrue,
       );
     },
   );

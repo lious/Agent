@@ -2,13 +2,10 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 
-/// Knife 4 follow-up: captureFrames + needsRemap no longer remuxes. encodeS1
-/// hands requested frames from the uncompressed sequence. Without needsRemap,
-/// single-track non-empty captureFrames still uses native renderAsync (≤ 4).
-/// Multi-track + non-empty captureFrames (with or without remap) also uses
-/// encodeS1 — native remux cannot stack tracks.
+/// Design §2 / Task 13: every exportVideo path uses encodeS1; captureFrames are
+/// compositor program-rgba (no second video encode for needsRemap).
 void main() {
-  test('exportVideo routes captureFrames+needsRemap through encodeS1', () {
+  test('exportVideo always routes through encodeS1 (incl. captureFrames)', () {
     File? sdk;
     for (final path in [
       'lib/studio_sdk.dart',
@@ -22,32 +19,15 @@ void main() {
     }
     expect(sdk, isNotNull, reason: 'studio_sdk.dart not found from cwd');
     final src = sdk!.readAsStringSync();
-    // Condition may be split across lines; require each clause near the gate.
-    final gateAt = src.indexOf('simpleS1UncompressedEncode');
-    expect(gateAt, greaterThan(0));
-    final gateWindow = src.substring(gateAt, gateAt + 280);
     expect(
-      gateWindow.contains('captureFrames.isEmpty'),
+      src.contains('const simpleS1UncompressedEncode = true;'),
       isTrue,
-      reason: 'empty captureFrames → encodeS1',
+      reason: 'all exports must encodeS1 compositor frames',
     );
     expect(
-      gateWindow.contains('postCompose.needsRemap'),
+      src.contains('const exportUsesNativeRender = false;'),
       isTrue,
-      reason: 'needsRemap → encodeS1',
-    );
-    expect(
-      gateWindow.contains('multiVideoTracks'),
-      isTrue,
-      reason: 'multi-track → encodeS1 (incl. non-empty captureFrames)',
-    );
-    // No longer refuse multi + non-empty captureFrames before encodeS1.
-    expect(
-      src.contains(
-        'multiVideoTracks &&\n          captureFrames.isNotEmpty',
-      ),
-      isFalse,
-      reason: 'multi+captureFrames refuse gate must be gone',
+      reason: 'native capture path must stay off',
     );
     expect(
       src.contains('captureFrames: captureFrames'),

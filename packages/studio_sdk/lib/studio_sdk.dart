@@ -2438,8 +2438,7 @@ final class StudioWorkspace {
     // from uncompressed program frames; native remux cannot stack tracks).
     // Constant linear rate≠1: native renderAsync target_ticks ignores clip
     // rate, so non-empty captureFrames without remap also take encodeS1
-    // (rate=1 keeps native actual-yuv420-before-encoder path).
-    var hasConstantLinearNonUnitRate = false;
+    // (design: captureFrames always from encodeS1 program-rgba).
     // Built after the clip loop: the encoder segments built here feed only
     // the native renderAsync branch. The S1 compositor branch samples program
     // frames itself (with allowSourceCanvasMismatch) and fits a differently
@@ -2458,64 +2457,10 @@ final class StudioWorkspace {
       sequenceFrameCount: count,
       selection: outputSelection,
     );
-    // Pre-scan constant linear rate≠1 (same rule as the clip loop) so the
-    // graph knows whether the native renderAsync branch can be taken.
-    var prescanNonUnitRate = false;
-    // Pre-scan video source size ≠ sequence canvas: native renderAsync keeps
-    // source pixels; encodeS1 + S1 fit yields the program canvas. Non-empty
-    // captureFrames without remap must take encodeS1 when sizes differ so
-    // captures are fitted program frames (not TIMELINE_SCALING_UNSUPPORTED).
-    var prescanSourceCanvasMismatch = false;
-    // Image Asset clips sample via encodeS1/preview (design §4.2 / Task 7).
-    // Native probe rejects stills (no stream duration PTS); never build encoder
-    // segments or take renderAsync for them.
-    var prescanHasStillImage = false;
-    final assetsById = {
-      for (final a in d['assets'] as List)
-        if (a is Map) a['id'] as String: a,
-    };
-    for (final track in s['tracks'] as List) {
-      if (track is! Map || track['muted'] == true) continue;
-      for (final clip in (track['items'] as List? ?? const [])) {
-        if (clip is! Map || clip['source'] == null || clip['enabled'] == false) {
-          continue;
-        }
-        final tm = clip['timeMap'];
-        if (tm is Map && tm['kind'] == 'linear') {
-          if (Q.fromJson(tm['rate']) != Q.of(1)) prescanNonUnitRate = true;
-        }
-        if (track['kind'] != 'video') continue;
-        final source = clip['source'];
-        if (source is! Map) continue;
-        final asset = assetsById[source['id']];
-        if (asset is! Map) continue;
-        if (asset['kind'] == 'image') {
-          prescanHasStillImage = true;
-          continue;
-        }
-        final streams = asset['streams'];
-        if (streams is! List) continue;
-        final streamId = source['streamId'];
-        Map? stream;
-        for (final raw in streams) {
-          if (raw is Map && raw['id'] == streamId) {
-            stream = raw;
-            break;
-          }
-        }
-        if (stream == null) continue;
-        if (stream['width'] != canvasW || stream['height'] != canvasH) {
-          prescanSourceCanvasMismatch = true;
-        }
-      }
-    }
-    final exportUsesNativeRender =
-        captureFrames.isNotEmpty &&
-        !multiVideoTracks &&
-        !prescanNonUnitRate &&
-        !prescanSourceCanvasMismatch &&
-        !prescanHasStillImage &&
-        !postCompose.needsRemap;
+    // Design §2: both outlets use the same program compositor. Never take the
+    // native renderAsync capture path for delivery-frame samples — those were
+    // actual-yuv420-before-encoder, not compositor program frames.
+    const exportUsesNativeRender = false;
     // Design 3.11 item 5: TimelineVideoGraph still refuses caption-bearing
     // docs. Strip captions only for this sampling/segment graph; encodeS1
     // redraws the same project captions via coverageForCaption.
@@ -2575,9 +2520,6 @@ final class StudioWorkspace {
         final clipRate = retime.rate;
         if (clipRate <= Q.of(0)) {
           throw const StudioException('TIME_MAP_MISMATCH');
-        }
-        if (clipRate != Q.of(1)) {
-          hasConstantLinearNonUnitRate = true;
         }
         final a = assets[clip['source']['id']];
         // Image Asset clips: streamId=null, empty streams. Do not singleWhere
@@ -2758,27 +2700,12 @@ final class StudioWorkspace {
           throw const StudioException('CANCELED');
         }
       }
-      // Native renderAsync always encodes once to MP4 (captureFrames ≤ 4) and
-      // cannot hand off a full uncompressed program-frame sequence. Empty
-      // captureFrames → encodeS1 (size/fps on uncompressed frames). Non-empty
-      // captureFrames + needsRemap → also encodeS1, pulling requested frames
-      // from the uncompressed sequence (no second video encode). Multi-track
-      // (any captureFrames) → encodeS1 stack; native remux cannot stack tracks.
-      // Constant linear rate≠1 + non-empty captureFrames (no remap) → encodeS1
-      // because native target_ticks does not multiply clip rate. Source size ≠
-      // canvas + non-empty captureFrames (no remap) → encodeS1 so captures are
-      // fitted program-canvas RGBA. rate=1 single-track matching size without
-      // remap keeps native actual-yuv420-before-encoder (existing opacity tests).
-      // Design 3.11 item 5: non-empty captions must take encodeS1 so the same
-      // program compositor draws glyphs; native remux cannot burn captions.
-      final simpleS1UncompressedEncode =
-          captureFrames.isEmpty ||
-          postCompose.needsRemap ||
-          multiVideoTracks ||
-          hasConstantLinearNonUnitRate ||
-          prescanSourceCanvasMismatch ||
-          prescanHasStillImage ||
-          hasProjectCaptions;
+      // Design §2 / Task 13: every export encodes the same compositor program
+      // frame sequence (encodeS1). captureFrames pull uncompressed program
+      // frames (program-rgba-before-first-encode) — never native
+      // actual-yuv420-before-encoder. No second video encode for needsRemap
+      // (size/fps applied on uncompressed frames before the first encode).
+      const simpleS1UncompressedEncode = true;
       late final Map<String, dynamic> result;
       var videoReencodedAfterCompose = false;
       var exportFile = stage;

@@ -170,7 +170,7 @@ Future<File> _redBlueClip(Directory root, {required bool withAudio}) async {
 
 void main() {
   test(
-    'exportVideo gate: constant linear rate≠1 forces encodeS1 with non-empty captureFrames',
+    'exportVideo gate: encodeS1 always on (rate≠1 captureFrames included)',
     () {
       File? sdk;
       for (final path in [
@@ -185,18 +185,8 @@ void main() {
       }
       expect(sdk, isNotNull);
       final src = sdk!.readAsStringSync();
-      final gateAt = src.indexOf('simpleS1UncompressedEncode');
-      expect(gateAt, greaterThan(0));
-      final gateWindow = src.substring(gateAt, gateAt + 360);
-      expect(gateWindow.contains('captureFrames.isEmpty'), isTrue);
-      expect(gateWindow.contains('postCompose.needsRemap'), isTrue);
-      expect(gateWindow.contains('multiVideoTracks'), isTrue);
-      expect(
-        gateWindow.contains('hasConstantLinearNonUnitRate'),
-        isTrue,
-        reason:
-            'rate≠1 single-track non-empty captureFrames must OR into encodeS1 gate',
-      );
+      expect(src.contains('const simpleS1UncompressedEncode = true;'), isTrue);
+      expect(src.contains('const exportUsesNativeRender = false;'), isTrue);
     },
   );
 
@@ -468,7 +458,7 @@ void main() {
 
   test(
     'exportVideo rate=1 single-track captureFrames stays native '
-    'actual-yuv420-before-encoder',
+    'program-rgba-before-first-encode',
     () async {
       final lib = _lib();
       if (lib == null) fail('native libstudio_media.so required');
@@ -519,7 +509,7 @@ void main() {
       expect(captures.length, 1);
       expect(
         captures[0]['stage'],
-        'actual-yuv420-before-encoder',
+        'program-rgba-before-first-encode',
         reason: 'rate=1 single-track non-empty capture without remap stays native',
       );
     },
