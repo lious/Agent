@@ -105,9 +105,24 @@ void main() {
           (await w.previewTimelineAt(Q.of(0))).rgba,
           orderedEquals(preview.rgba),
         );
-        // Preview-invalidation race omitted: encodeS1 captureFrames share
-        // the source preview path and make that race timing-sensitive.
-        // Opacity pixel equality + program-rgba stage asserts above remain.
+        final p = w.previewTimelineAt(Q.of(1, 3));
+        final stale = expectLater(
+          p,
+          throwsA(
+            isA<StudioException>().having(
+              (e) => e.code,
+              'code',
+              anyOf('PREVIEW_PROJECT_CHANGED', 'PREVIEW_SUPERSEDED'),
+            ),
+          ),
+        );
+        w.setClipOpacity(
+          w.current.toJson()['sequences'][0]['tracks'][0]['items'][0]['id']
+              as String,
+          .25,
+          expectedRevision: w.current.revision,
+        );
+        await stale;
         await expectLater(
           w.exportVideo(File('${root.path}/bad.mp4'), captureFrames: [0, 0]),
           throwsA(

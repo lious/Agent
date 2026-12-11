@@ -621,7 +621,7 @@ v2、v3 的要求：这些效果都只能由节目合成器算出并画进节目
 4. **代理分辨率不再重新送审（用户 t562u）。**
    - 用户 t562u：「产品代理这个前面不是讨论过的吗，分辨率那个」。
    - 产品代理分辨率已经在 3.10 讨论并写清，本条不把它当成还没定的规则再送审。产品代理档是 720P、540P、Half、Quarter。720P 固定短边 720：横屏固定高 720，竖屏固定宽 720，长边向上取偶。源短边小于或等于 720 时不生成 720P。长边 128 不再是代理文件的产品目标。
-   - 产品高分代理已经按 `HighResProxyTier.proxy720p` 做计划。素材库的代理生成仍是 Half、Quarter。native `rgba128-pts-v1` 仍调用 `preview_pixels(raw, 128)`。若这条路径还在生成产品代理，按已经写清的 3.10 改，不再另定一套分辨率。它若只是内部帧缓存，不得作为产品代理分辨率，也不得被节目监视器当成节目帧。字幕仍按工程画布全尺寸排字、换行，不按长边 128 重新排字。
+   - 产品高分代理已经按 `HighResProxyTier.proxy720p` 做计划并接线生成。素材库的代理生成仍是 Half、Quarter。**native `rgba128-pts-v1` 已按用户 t576u 授权删除**（一致性工作树提交 `6bc5e8ee`）：不再调用 `preview_pixels(raw, 128)` 生成该代理；能力标记与 SDK 生成/修复/丢弃路径已去掉；旧工程 `proxyRefs` 仍可读。不得把已删除的路径写成「仍有」或「不删」。字幕仍按工程画布全尺寸排字、换行，不按长边 128 重新排字。
    - **`rgba128-pts-v1` 是否需要（用户 t568u：「评估是否需要，不要就删，要就改成合适的」）。** 评估结论：产品不需要，删除，不改成分辨率更高的代理。
      - 依据：产品工作台的节目监视器只显示节目合成器输出，合成器从原始媒体取画面。时间线片段缩略图由 `FfmpegFilmstripExtractor` 用 ffmpeg 抽帧存成 PNG。Foundation 音频时钟播放在有存储代理时只调用 `indexAt` 算当前是第几帧，像素仍由 `previewAssetSource` 从原始媒体取出。`FrameProxy.read` 在产品代码里没有调用，只有测试调用。导出读原始媒体。产品代理由素材库 `FfmpegProxyGenerator` 的 Half、Quarter，以及高分代理的 720P、540P 负责。
      - 不改成 720P 或其它档：那会多出一套和现有产品代理重复的代理；它存未压缩 RGBA，并有最多 2048 帧、总共 64 MB 的上限。
@@ -665,8 +665,8 @@ v2、v3 的要求：这些效果都只能由节目合成器算出并画进节目
 
 9. **文件 LUT。**
    - 侧栏的 live LUT 画在滤镜预览层，不是节目监视器。
-   - 时间线上参与渲染的 LUT，必须由同一个合成器在监视器和导出里同样处理。现在文件 LUT 抛 `S2_LUT_FILE_NOT_IMPLEMENTED`，因为 native 没有 LUT 节点。不用 ffmpeg `lut3d` 冒充已经由合成器处理。
-   - 不再把这个拒绝当成冻结项。审核同意后，时间线上的 LUT 进入同一个合成器，两个出口都用这一次求值。做不到时诚实失败，失败不是完成。
+   - 时间线上参与渲染的 LUT，必须由同一个合成器在监视器和导出里同样处理。**已接线（2026-12-11 核实）：** `admitS2ProgramEffects` 准入 `lut`/`lut3d`/`fileLut`；`s2_file_lut.dart` 在 S1 合成器内、字幕之前对节目帧做 Dart `.cube` 求值；缺 cube 字节诚实 `S2_LUT_CUBE_UNAVAILABLE`。不用 ffmpeg `lut3d` 冒充。native 仍无 LUT 节点，求值在 Dart 节目帧路径。不得宣称预览与导出已经一致。
+   - 不再把 `S2_LUT_FILE_NOT_IMPLEMENTED` 当成当前产品行为（该码已从 lib 去掉）。做不到时诚实失败，失败不是完成。
    - 3.5 第 4 条写字幕画在画面、转场、调色之后，所以时间线 LUT 在字幕之前处理。
    - 侧栏滤镜预览若没有写进时间线，不算节目画面。监视器和导出都不把它画进节目帧。
 
@@ -1247,6 +1247,9 @@ v2 之后的下一步改为下面的「后续阶段 S1」，不再沿用两条�
 | 265 | 计划 Task 7/11；`inventory.md`；本表 | 缺口记录过时 | 计划仍写 captureFrames+needsRemap「可能二次编码」、多轨「合成规则未实现」、inventory 写 rate≠1→RETIME | **核实（测试，非只信注释）：** `capture_frames_remap_from_encode_s1_test` 绿（size remap+captureFrames，`videoReencodedAfterCompose=false`）；`s5_export_multi_track_test` / stack 测绿（导出+预览叠轨）；`admitS5ProgramScope` 仍拒多轨供 TimelineVideoGraph/adopt；piecewise 解析+sourceAt 已有；未知 kind/倒放/定格仍 `RETIME_RENDER_NOT_IMPLEMENTED`；schema TimeMap 仍仅 linear/piecewise。只更新文档；无生产改动。未推送；不得宣称一致 | 用户 t556u / t581u |
 | 266 | `task13_export_video_delivery_frame_compare_test.dart`；计划 Task 13；本表 | Task 13 缺 exportVideo 交付帧 A/B 与 captureFrames native 缺口记录 | 仅有 encodeS1 助手对照；计划仍写「不是产品预览↔成片」但未写 exportVideo 路径 | **核实：** A composePixels↔exportVideo（needsRemap→encodeS1）preEncoder 字节等；B MP4 抽帧相对预览 maxChannelDelta=1；产品监视器 `ProgramCompositorMonitor`→composePixels；**缺口** captureFrames 单独→`actual-yuv420-before-encoder`。Step2 clone 24 / Step3 内嵌 1 绿。未宣称一致；未推送 | 用户 t556u / t581u |
 | 267 | `studio_sdk.dart`；`task13_export_video_delivery_frame_compare_test.dart`；opacity 测 | captureFrames 单独→actual-yuv420 | 设计 §2：抓帧须同一合成器节目帧 | **修改后**：所有 exportVideo 走 encodeS1；captureFrames=`program-rgba-before-first-encode`；与 composePixels 字节等；无二次编码。opacity 断言改阶段名、保留像素。未改字幕断言。未推送；不得宣称一致 | 用户 t556u |
+| 268 | `studio_sdk.dart`；opacity 竞态测；`preview_live_edit_refuses_inflight_test.dart` | 3.4 / 3.6 进行中预览拒绝 | liveAtStart 在 admit 之后捕获；改工程仍返回帧 | **产品缺口：** 首次 await 前捕获 liveAtStart；gap 路径亦检查；确定性专测；恢复 opacity 竞态断言。父提交上原断言同样失败。未推送；不得宣称一致 | 用户 t556u |
+| 269 | `design.md` 3.11 第 4、9 条；计划 Task 7/8 | 过时：rgba128 仍有/不删；文件 LUT 仍拒；未接 720P/44.1 | 代码与测试核实 | 第 4 条改为已删 `rgba128-pts-v1`（t576u/`6bc5e8ee`）；第 9 条改为文件 LUT 已进合成器；计划 Task 8 同步。未推送；不得宣称一致 | 用户 t556u |
+
 
 ## 9. 自审与送审状态
 

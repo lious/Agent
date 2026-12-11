@@ -946,7 +946,12 @@ final class StudioWorkspace {
   Future<SourcePreviewFrame> previewTimelineAt(Q time) async {
     // Keep the original public async/capability-first contract even before open.
     _requireMedia();
-    final sampled = await admitWorkbenchMediaForPictureSampling(current);
+    // Capture live project BEFORE admit (first await). Capturing inside
+    // _previewTimelineDocument after admit lets an edit during admit make
+    // liveAtStart==current while sampled is still the pre-edit document —
+    // silently returning a frame instead of PREVIEW_PROJECT_CHANGED.
+    final liveAtStart = current;
+    final sampled = await admitWorkbenchMediaForPictureSampling(liveAtStart);
     // Foundation still preview is a user-visible timeline preview. Like the S1
     // compositor program frame, a video source of a different size is fitted
     // onto the sequence canvas (proportional fit + opaque-black pad).
@@ -955,9 +960,13 @@ final class StudioWorkspace {
       sampled,
       time,
       trackLiveProject: true,
+      liveProjectAtStart: liveAtStart,
       assetDocument: sampled,
       allowSourceCanvasMismatch: true,
     );
+    if (current.hash != liveAtStart.hash) {
+      throw const StudioException('PREVIEW_PROJECT_CHANGED');
+    }
     return _fitPreviewFrameToSequenceCanvas(frame, sampled);
   }
 
@@ -1173,12 +1182,15 @@ final class StudioWorkspace {
     Q time,
   ) async {
     _requireMedia();
+    // trackLive / liveAtStart before first await — same race as previewTimelineAt.
+    final liveAtStart = current;
+    final trackLive = document.hash == liveAtStart.hash;
     final sampled = await admitWorkbenchMediaForPictureSampling(document);
-    final trackLive = document.hash == current.hash;
     return _previewTimelineDocument(
       sampled,
       time,
       trackLiveProject: trackLive,
+      liveProjectAtStart: liveAtStart,
       assetDocument: sampled,
       // Bound as S1NativeCpuFrameSource.previewDocumentAt (program-frame
       // sampling): video sources of a different size are fitted onto the
@@ -1191,12 +1203,15 @@ final class StudioWorkspace {
     ProjectDocument document,
     Q time, {
     required bool trackLiveProject,
+    /// Captured by the public entry **before** any await. When null, falls back
+    /// to [current] (only safe for callers that have not awaited yet).
+    ProjectDocument? liveProjectAtStart,
     ProjectDocument? assetDocument,
     bool allowSourceCanvasMismatch = false,
   }) async {
     _requireMedia();
     _requireTransformAdapter(document);
-    final liveAtStart = current;
+    final liveAtStart = liveProjectAtStart ?? current;
     // Multi-video-track: Foundation still / document preview uses the same S1
     // stack as ProgramCompositorMonitor / encodeS1. TimelineVideoGraph keeps
     // its single-track admitS5ProgramScope refusal for adoption and other
@@ -1249,6 +1264,9 @@ final class StudioWorkspace {
       );
       for (var i = 3; i < rgba.length; i += 4) {
         rgba[i] = 255;
+      }
+      if (trackLiveProject && current.hash != liveAtStart.hash) {
+        throw const StudioException('PREVIEW_PROJECT_CHANGED');
       }
       return SourcePreviewFrame({
         'width': graph.previewWidth,
