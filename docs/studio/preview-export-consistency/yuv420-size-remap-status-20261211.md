@@ -3,8 +3,9 @@
 Revised plan Q2: export size change must start from the final YUV420 program frame.
 
 **Current behavior:**
-- **Same-aspect proportional shrink** (even output width/height): implemented. Scales the final YUV420 program frame with ffmpeg `scale=W:H:flags=bilinear:in_color_matrix=bt709:out_color_matrix=bt709` (libswscale bilinear — same family as native `fit_yuv420p_into_canvas`). Result marker `yuv420SizeRemap=same-aspect-proportional-shrink`. Comparisons against a remapped export must state the **output** size, not the canvas size.
-- **等比放大** (same aspect, larger output): still `S1_YUV420_SIZE_REMAP_UNAVAILABLE` (separately booked).
-- **Different aspect / letterbox**: still `S1_YUV420_SIZE_REMAP_UNAVAILABLE` (separately booked).
+- **Same-aspect proportional shrink** (even output width/height): implemented. Fits the final YUV420 program frame with ffmpeg/libswscale bilinear (same family as native `fit_yuv420p_into_canvas`: proportional scale to even dims, center, limited-range black pad — pad is empty when aspects match). Result marker `yuv420SizeRemap=same-aspect-proportional-shrink`. Comparisons against a remapped export must state the **output** size, not the canvas size.
+- **Same-aspect proportional enlarge** (even output): restored via the same fit path. Marker `yuv420SizeRemap=same-aspect-proportional-enlarge`. **Separately booked** — not claimed consistent; 1.2 item 3 still does not list enlarge as allowed.
+- **Different aspect / letterbox-pillarbox** (even output): restored via the same fit path (proportional fit + centered limited black pad). Marker `yuv420SizeRemap=different-aspect-fit-black-pad`. **Separately booked** — not claimed consistent. Restoring success is not a consistency claim; “separately booked” is not refusal.
+- **Odd output width or height:** still `S1_YUV420_SIZE_REMAP_UNAVAILABLE` (YUV420 / native fit require even sizes).
 
-Not a consistency claim. Not pushed.
+Does not scale RGBA then convert to YUV420. Not a consistency claim. Not pushed.

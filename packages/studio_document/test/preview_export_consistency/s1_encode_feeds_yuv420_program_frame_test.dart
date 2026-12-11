@@ -198,7 +198,8 @@ void main() {
   );
 
   test(
-    'encodeS1 different-aspect YUV420 size remap refuses (letterbox separately booked)',
+    'encodeS1 different-aspect YUV420 fit pads black; compare at output 10x18 '
+    '(letterbox separately booked, not claimed consistent)',
     () async {
       final compositor = S1ProgramCompositor(
         canvasWidth: 32,
@@ -213,39 +214,75 @@ void main() {
         ),
         rgbaToYuv420: _fakeConvert,
       );
-      await expectLater(
-        encodeS1ProgramFrameSequence(
-          compositor: compositor,
-          snapshot: NormalizedTimelineSnapshot(
-            mediaVersionsByClipId: const {'c1': 'v1'},
-            captionEntries: const [],
-            captionFonts: const [],
-            clipGainsByClipId: const {},
-            includeEmbeddedAudioInProgramAudio: false,
-          ),
-          frameCount: 1,
-          outputPath: '/tmp/unused-yuv420-letterbox.mp4',
-          fpsNum: 30,
-          fpsDen: 1,
-          outputSelection: ExportOutputSelection(
-            resolution: ExportResolutionOption.custom,
-            customWidth: 10,
-            customHeight: 18,
-          ),
+      final root = Directory.systemTemp.createTempSync('s1-yuv420-letterbox-');
+      addTearDown(() {
+        try {
+          root.deleteSync(recursive: true);
+        } catch (_) {}
+      });
+      final out = '${root.path}/portrait.mp4';
+      final result = await encodeS1ProgramFrameSequence(
+        compositor: compositor,
+        snapshot: NormalizedTimelineSnapshot(
+          mediaVersionsByClipId: const {'c1': 'v1'},
+          captionEntries: const [],
+          captionFonts: const [],
+          clipGainsByClipId: const {},
+          includeEmbeddedAudioInProgramAudio: false,
         ),
-        throwsA(
-          isA<StudioException>().having(
-            (e) => e.code,
-            'code',
-            'S1_YUV420_SIZE_REMAP_UNAVAILABLE',
-          ),
+        frameCount: 1,
+        outputPath: out,
+        fpsNum: 30,
+        fpsDen: 1,
+        outputSelection: ExportOutputSelection(
+          resolution: ExportResolutionOption.custom,
+          customWidth: 10,
+          customHeight: 18,
         ),
       );
+      // Compare at remapped output 10x18, not canvas 32x18.
+      expect(result['width'], 10);
+      expect(result['height'], 18);
+      expect(result['postComposeRemap'], isTrue);
+      expect(result['videoReencodedAfterCompose'], isNot(isTrue));
+      expect(result['yuv420SizeRemap'], 'different-aspect-fit-black-pad');
+
+      final raw = '${root.path}/frame.rgba';
+      final dec = await Process.run('ffmpeg', [
+        '-v',
+        'error',
+        '-i',
+        out,
+        '-frames:v',
+        '1',
+        '-f',
+        'rawvideo',
+        '-pix_fmt',
+        'rgba',
+        '-y',
+        raw,
+      ]);
+      expect(dec.exitCode, 0, reason: '${dec.stderr}');
+      final bytes = File(raw).readAsBytesSync();
+      expect(bytes.length, 10 * 18 * 4);
+      // top-left pad near-black (H.264 may bleed a few codes).
+      expect(bytes[0], lessThan(16));
+      expect(bytes[1], lessThan(16));
+      expect(bytes[2], lessThan(16));
+      expect(bytes[3], 255);
+      // center content near-white after encode roundtrip.
+      final cx = 5, cy = 9;
+      final ci = (cy * 10 + cx) * 4;
+      expect(bytes[ci], greaterThan(200));
+      expect(bytes[ci + 1], greaterThan(200));
+      expect(bytes[ci + 2], greaterThan(200));
+      expect(bytes[ci + 3], 255);
     },
   );
 
   test(
-    'encodeS1 same-aspect enlarge refuses (等比放大 separately booked)',
+    'encodeS1 same-aspect YUV420 enlarge via existing swscale/ffmpeg succeeds '
+    '(compare at output 64x36; 等比放大 separately booked, not claimed consistent)',
     () async {
       final compositor = S1ProgramCompositor(
         canvasWidth: 32,
@@ -260,34 +297,51 @@ void main() {
         ),
         rgbaToYuv420: _fakeConvert,
       );
-      await expectLater(
-        encodeS1ProgramFrameSequence(
-          compositor: compositor,
-          snapshot: NormalizedTimelineSnapshot(
-            mediaVersionsByClipId: const {'c1': 'v1'},
-            captionEntries: const [],
-            captionFonts: const [],
-            clipGainsByClipId: const {},
-            includeEmbeddedAudioInProgramAudio: false,
-          ),
-          frameCount: 1,
-          outputPath: '/tmp/unused-yuv420-enlarge.mp4',
-          fpsNum: 30,
-          fpsDen: 1,
-          outputSelection: ExportOutputSelection(
-            resolution: ExportResolutionOption.custom,
-            customWidth: 64,
-            customHeight: 36,
-          ),
+      final root = Directory.systemTemp.createTempSync('s1-yuv420-enlarge-');
+      addTearDown(() {
+        try {
+          root.deleteSync(recursive: true);
+        } catch (_) {}
+      });
+      final out = '${root.path}/enlarge.mp4';
+      final result = await encodeS1ProgramFrameSequence(
+        compositor: compositor,
+        snapshot: NormalizedTimelineSnapshot(
+          mediaVersionsByClipId: const {'c1': 'v1'},
+          captionEntries: const [],
+          captionFonts: const [],
+          clipGainsByClipId: const {},
+          includeEmbeddedAudioInProgramAudio: false,
         ),
-        throwsA(
-          isA<StudioException>().having(
-            (e) => e.code,
-            'code',
-            'S1_YUV420_SIZE_REMAP_UNAVAILABLE',
-          ),
+        frameCount: 1,
+        outputPath: out,
+        fpsNum: 30,
+        fpsDen: 1,
+        outputSelection: ExportOutputSelection(
+          resolution: ExportResolutionOption.custom,
+          customWidth: 64,
+          customHeight: 36,
         ),
       );
+      expect(result['width'], 64);
+      expect(result['height'], 36);
+      expect(result['postComposeRemap'], isTrue);
+      expect(result['videoReencodedAfterCompose'], isNot(isTrue));
+      expect(result['yuv420SizeRemap'], 'same-aspect-proportional-enlarge');
+      final probe = await Process.run('ffprobe', [
+        '-v',
+        'error',
+        '-select_streams',
+        'v:0',
+        '-show_entries',
+        'stream=width,height',
+        '-of',
+        'default=nw=1',
+        out,
+      ]);
+      expect(probe.exitCode, 0, reason: '${probe.stderr}');
+      expect(probe.stdout as String, contains('width=64'));
+      expect(probe.stdout as String, contains('height=36'));
     },
   );
 

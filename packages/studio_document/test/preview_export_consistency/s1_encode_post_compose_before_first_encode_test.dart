@@ -122,7 +122,8 @@ void main() {
   );
 
   test(
-    'encodeS1 different aspect YUV420 size remap refuses (letterbox separately booked)',
+    'encodeS1 different aspect pads near-black without second video encode '
+    '(compare at output 10x18; letterbox separately booked)',
     () async {
       final compositor = S1ProgramCompositor(
         canvasWidth: 32,
@@ -140,35 +141,69 @@ void main() {
         rgbaToYuv420: fakeProgramRgbaToYuv420,
         yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
       );
-      await expectLater(
-        encodeS1ProgramFrameSequence(
-          compositor: compositor,
-          snapshot: NormalizedTimelineSnapshot(
-            mediaVersionsByClipId: const {'c1': 'rev-a'},
-            captionEntries: const [],
-            captionFonts: const [],
-            clipGainsByClipId: const {},
-            includeEmbeddedAudioInProgramAudio: false,
-          ),
-          frameCount: 1,
-          outputPath: '/tmp/unused-yuv420-pad.mp4',
-          fpsNum: 30,
-          fpsDen: 1,
-          outputSelection: ExportOutputSelection(
-            resolution: ExportResolutionOption.custom,
-            customWidth: 10,
-            customHeight: 18,
-          ),
+      final root = Directory.systemTemp.createTempSync('s1-pad-');
+      addTearDown(() {
+        try {
+          root.deleteSync(recursive: true);
+        } catch (_) {}
+      });
+      final out = '${root.path}/portrait.mp4';
+      final result = await encodeS1ProgramFrameSequence(
+        compositor: compositor,
+        snapshot: NormalizedTimelineSnapshot(
+          mediaVersionsByClipId: const {'c1': 'rev-a'},
+          captionEntries: const [],
+          captionFonts: const [],
+          clipGainsByClipId: const {},
+          includeEmbeddedAudioInProgramAudio: false,
         ),
-        throwsA(
-          isA<StudioException>().having(
-            (e) => e.code,
-            'code',
-            'S1_YUV420_SIZE_REMAP_UNAVAILABLE',
-          ),
+        frameCount: 1,
+        outputPath: out,
+        fpsNum: 30,
+        fpsDen: 1,
+        outputSelection: ExportOutputSelection(
+          resolution: ExportResolutionOption.custom,
+          customWidth: 10,
+          customHeight: 18,
         ),
       );
+      expect(result['width'], 10);
+      expect(result['height'], 18);
+      expect(result['postComposeRemap'], isTrue);
+      expect(result['videoReencodedAfterCompose'], isNot(isTrue));
+      expect(result['yuv420SizeRemap'], 'different-aspect-fit-black-pad');
+
+      final raw = '${root.path}/frame.rgba';
+      final dec = await Process.run('ffmpeg', [
+        '-v',
+        'error',
+        '-i',
+        out,
+        '-frames:v',
+        '1',
+        '-f',
+        'rawvideo',
+        '-pix_fmt',
+        'rgba',
+        '-y',
+        raw,
+      ]);
+      expect(dec.exitCode, 0, reason: '${dec.stderr}');
+      final bytes = File(raw).readAsBytesSync();
+      expect(bytes.length, 10 * 18 * 4);
+      // top-left pad: near-black after YUV420 fit; H.264 may bleed a few codes.
+      expect(bytes[0], lessThan(16));
+      expect(bytes[1], lessThan(16));
+      expect(bytes[2], lessThan(16));
+      expect(bytes[3], 255);
+      final cx = 5, cy = 9;
+      final ci = (cy * 10 + cx) * 4;
+      expect(bytes[ci], greaterThan(200));
+      expect(bytes[ci + 1], greaterThan(200));
+      expect(bytes[ci + 2], greaterThan(200));
+      expect(bytes[ci + 3], 255);
     },
   );
 }
+
 

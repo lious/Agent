@@ -72,10 +72,13 @@ final class _S1WebmEncoderChoice {
 /// When [outputSelection] asks for a different frame rate than the sequence
 /// rate, mapping selects delivery frames **before** the first encode.
 /// Size remap must start from the final YUV420 program frame (revised plan
-/// Q2). Same-aspect proportional shrink reuses ffmpeg/libswscale bilinear
-/// (same family as native [fit_yuv420p_into_canvas]); output sizes must be
-/// even. 等比放大 and different-aspect letterbox stay
-/// [S1_YUV420_SIZE_REMAP_UNAVAILABLE]. This path does not remux an
+/// Q2). Even output sizes reuse ffmpeg/libswscale bilinear fit into the
+/// output canvas (same family as native [fit_yuv420p_into_canvas]):
+/// proportional scale so the whole picture fits, center, limited-range black
+/// pad. Covers same-aspect shrink, same-aspect enlarge, and different-aspect
+/// letterbox/pillarbox. Odd output sizes refuse
+/// [S1_YUV420_SIZE_REMAP_UNAVAILABLE]. Letterbox and 等比放大 stay separately
+/// booked — not claimed consistent. This path does not remux an
 /// already-encoded MP4 for size/fps.
 ///
 /// Program audio: both monitor and this encode must use the same
@@ -189,16 +192,27 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
   final encodeFps = postCompose.outputFps;
   var yuv420SizeRemapKind = 'none';
   if (postCompose.needsSizeRemap) {
+    final even = (encodeWidth & 1) == 0 && (encodeHeight & 1) == 0;
+    // YUV420 fit needs even W/H (native fit_yuv420p_into_canvas same rule).
+    if (!even) {
+      throw const StudioException('S1_YUV420_SIZE_REMAP_UNAVAILABLE');
+    }
     final sameAspect = width * encodeHeight == height * encodeWidth;
     final shrink = encodeWidth <= width &&
         encodeHeight <= height &&
         (encodeWidth < width || encodeHeight < height);
-    final even = (encodeWidth & 1) == 0 && (encodeHeight & 1) == 0;
-    // Same-aspect proportional shrink only; enlarge / letterbox separately booked.
-    if (!(sameAspect && shrink && even)) {
-      throw const StudioException('S1_YUV420_SIZE_REMAP_UNAVAILABLE');
+    final enlarge = encodeWidth >= width &&
+        encodeHeight >= height &&
+        (encodeWidth > width || encodeHeight > height);
+    if (sameAspect && shrink) {
+      yuv420SizeRemapKind = 'same-aspect-proportional-shrink';
+    } else if (sameAspect && enlarge) {
+      yuv420SizeRemapKind = 'same-aspect-proportional-enlarge';
+    } else {
+      // Different aspect: proportional fit + centered limited black pad.
+      // Separately booked — not claimed consistent.
+      yuv420SizeRemapKind = 'different-aspect-fit-black-pad';
     }
-    yuv420SizeRemapKind = 'same-aspect-proportional-shrink';
   }
   final encodeFrames = <ProgramYuv420Pixels>[];
   if (!postCompose.needsFrameRateRemap) {
@@ -228,9 +242,18 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
   }
 
   if (postCompose.needsSizeRemap) {
-    // Reuse ffmpeg scale → libswscale bilinear (same family as native
-    // fit_yuv420p_into_canvas YUV420→YUV420). Compare at encodeWidth×encodeHeight.
+    // Match native fit_yuv420p_into_canvas: proportional scale (even dims),
+    // center, limited-range black pad. libswscale bilinear via ffmpeg.
+    // Compare at encodeWidth×encodeHeight. Do not scale RGBA then convert.
     final scaled = File('$outputPath.s1yuv420.scaled');
+    final ow = encodeWidth;
+    final oh = encodeHeight;
+    final vf =
+        "scale=w='trunc(min($ow/iw\\,$oh/ih)*iw/2)*2':"
+        "h='trunc(min($ow/iw\\,$oh/ih)*ih/2)*2':"
+        'flags=bilinear:in_color_matrix=bt709:out_color_matrix=bt709,'
+        "pad=$ow:$oh:x='trunc((ow-iw)/4)*2':y='trunc((oh-ih)/4)*2':"
+        'color=black';
     final scale = await Process.run('ffmpeg', [
       '-v',
       'error',
@@ -247,8 +270,7 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
       '-frames:v',
       '${encodeFrames.length}',
       '-vf',
-      'scale=$encodeWidth:$encodeHeight:flags=bilinear:'
-          'in_color_matrix=bt709:out_color_matrix=bt709',
+      vf,
       '-f',
       'rawvideo',
       '-pix_fmt',
