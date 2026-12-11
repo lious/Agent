@@ -6,6 +6,7 @@ import 'package:studio_nle_ops/studio_nle_ops.dart';
 import 'creation_drafts_web_storage.dart';
 import 'web_render_host.dart';
 import 'export_media_snapshot_web.dart';
+import 'web_media_probe.dart';
 
 import 'package:studio_editor_ui/project_inspector.dart';
 import 'package:studio_editor_ui/model_pack_manager.dart';
@@ -59,6 +60,7 @@ void main() => runApp(
     preRenderExecutor: const UnavailablePreRenderExecutor(),
     sceneCutDetector: const UnavailableLocalSceneCutDetector(),
     captionTranslator: const UnavailableLocalCaptionTranslator(),
+    mediaProbe: webMediaProbe,
     // Design 3.11 item 6: Web enqueue must snapshot media + font bytes into
     // job-owned blob URLs. Missing bytes honest-fail (no live-URI fallback).
     onWorkbenchSessionBound: (session) {
@@ -68,6 +70,8 @@ void main() => runApp(
           webExportByteSnapshotStore.snapshotMedia;
       session.professional.exportFontSnapshotCopier =
           webExportByteSnapshotStore.snapshotFonts;
+      // Import path: mediaProbe=webMediaProbe registers bytes before putMedia.
+      // Seeded/restored entries without registerMediaBytes honest-fail on enqueue.
     },
   ),
 );

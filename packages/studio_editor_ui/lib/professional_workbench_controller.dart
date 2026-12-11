@@ -131,8 +131,26 @@ class ProfessionalWorkbenchController {
     };
   }
 
+  /// Font refs for this enqueue: explicit list, else project fontRefs/captionFonts.
+  List<String> _captionFontRefsForEnqueue() {
+    if (exportCaptionFontRefs.isNotEmpty) return [...exportCaptionFontRefs];
+    final doc = workbenchProgramDocument?.call() ?? _nleDocumentIfPresent();
+    if (doc == null) return const [];
+    final project = doc.toJson();
+    final out = <String>{};
+    for (final key in const ['fontRefs', 'captionFonts']) {
+      final raw = project[key];
+      if (raw is! List) continue;
+      for (final f in raw) {
+        final s = f.toString();
+        if (s.isNotEmpty) out.add(s);
+      }
+    }
+    return out.toList();
+  }
+
   Map<String, String> _fontSnapshotUrisToPinAtEnqueue() {
-    final refs = [...exportCaptionFontRefs];
+    final refs = _captionFontRefsForEnqueue();
     if (!requireExportFontSnapshot) return const {};
     if (refs.isEmpty) return const {};
     final copier = exportFontSnapshotCopier;

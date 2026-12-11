@@ -14,6 +14,15 @@ void main() {
     expect(src.contains('exportFontSnapshotCopier'), isTrue);
     expect(src.contains('webExportByteSnapshotStore'), isTrue);
     expect(src.contains('export_media_snapshot_web.dart'), isTrue);
+    expect(src.contains('mediaProbe: webMediaProbe'), isTrue);
+    expect(src.contains('web_media_probe.dart'), isTrue);
+  });
+
+  test('web media probe registers fetched bytes before returning MediaBinEntry', () {
+    final probe = File('lib/web_media_probe.dart').readAsStringSync();
+    expect(probe.contains('registerMediaBytes'), isTrue);
+    expect(probe.contains('webExportByteSnapshotStore'), isTrue);
+    expect(probe.contains('fetch'), isTrue);
   });
 
   test('web snapshot store copies registered bytes into new blob handles', () {
