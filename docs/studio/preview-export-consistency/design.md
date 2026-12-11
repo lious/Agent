@@ -821,6 +821,42 @@ v2、v3 的要求：这些效果都只能由节目合成器算出并画进节目
 7. **不改写手调音量。**
 8. 本地夹具通过不能标成 V-024 或 I-060 通过。
 
+
+### 4.8.1 淡化规则草案（2026-12-11；待其他 bot 审）
+
+**状态：草案。** 啾啾自拟，**其他 bot 同意之前不按本条改产品代码。** 不发明新界面，不改 SQLite `user_version=9`，不放宽 schema，不发明码率数值。不得宣称预览与导出已经一致。
+
+#### 核实结论（代码现状，本草案依据）
+
+1. **产品没有「预览能听到」的淡化入口。** Phase 27「音频书签淡化」`ProfessionalWorkbenchController.planBookendAfade`（`professional_workbench_controller.dart`）只调用 `studio_audio_dsp` 的 `BookendAfadePlanner`，把结果写入会话 `professionalData['bookendAfade']`，`commitProfessional` 消息为「已规划节目级音频书签淡化（未运行 FFmpeg）」。规划输入固定 `durationSec: 3.0`，不针对时间线片段。
+2. **`bookendAfade` 不被节目声音求值读取。** `packages/studio_sdk/lib`、`packages/studio_document/lib`、`packages/studio_media/lib` 中无 `bookendAfade` 引用。监视器 `prepareProgramAudio` 与导出 `encodeS1` / `exportVideo` 都不施加该规划。面板展示的 `filterGraph` 字符串不进入编码。
+3. **转场不自动带音频淡化。** `studio_workbench_inspector.dart` 写明：luma wipe / dissolve 存在时「No automatic audio fade is added」。
+4. **`officialClipGain` 已有静态增益与 `GainEnvelope`（hold/linear）**，节目声音矩阵已证明预览↔导出编码前 PCM 对齐；**没有**单独的 clip fade 字段或产品写入淡化关键帧的入口。
+5. **总线 `effectIds`：** NLE 适配器写入空列表；产品控制器无写入 `audioBuses[].effectIds` 的入口。非空时 `audio_bus.dart` / `audio_routes.dart` 两边同拒 `AUDIO_EFFECT_NOT_IMPLEMENTED`。设计未要求实现总线插件效果；本草案不把总线效果当成淡化实现路径。
+
+#### 草案规则（待审）
+
+1. **淡化必须进入同一个节目声音求值。** 预览听得到的淡化，成片必须带上同一份求值结果（允许编码量化，不允许「有/无」差异）。这与 4.8「增益和淡化必须对齐」一致。
+2. **持久化优先复用已有存储，不改 `user_version=9`，不发明新 UI。**
+   - **优先候选：** 把片段淡入/淡出表达为已有 `officialClipGain` 的 `GainEnvelope` 关键帧（`gain` Effect + `hold`/`linear`），由同一个 `prepareAudioAsync` / `mix48k` 路径施加。这样不新增 schema 字段、不改 SQLite 版本。
+   - **不优先：** 继续把 `professionalData.bookendAfade` 当作节目声音来源——它目前只是规划记录，且生成的是 FFmpeg `afade` 滤镜图，与选定的 Dart 混音起点（3.2）不是同一条路径。
+   - **节目级书签淡化**（整段节目头尾）若要进入求值：须在 Dart 混音里施加，或先写成与 `GainEnvelope` 等价的包络再进入 `prepareAudio`；不得只在导出侧跑 `filterGraph`。
+3. **时长与曲线（引用已有预设，不新定数值）。**
+   - `studio_audio_dsp` 已有 `BookendAfadePreset` 目录：`soft_hsin_inout`（0.50s in/out，`hsin`）、`linear_tri_inout`（0.50s，`tri`）、`music_exp_out`（0 in / 1.50s out，`exp`）、`report_only`（仅文档、不施加）。
+   - 若审方同意「片段淡化复用 gain 包络」，曲线在混音里只能是包络已支持的 **hold/linear**；`hsin`/`exp`/`tri` 是否要在 Dart 混音中复刻，或是否只允许 linear 近似，**待审**。
+   - 若审方同意「节目级书签淡化进入求值」，是否沿用上述预设的秒数与曲线，**待审**；`planBookendAfade` 里写死的规划输入 `durationSec: 3.0` 是否与真实序列时长脱钩，**待审**。
+4. **导出克隆与任务固定。** 淡化一旦进入节目声音状态，须按 3.9：导出开始快照固定包络；任务固定后编辑工程或工作克隆的后续改动不改变这一次成片。
+5. **一致判定。** 与 4.8 增益关键帧相同：监视器 `prepareProgramAudio` 的 PCM 与导出编码前节目 PCM 在淡化区间字节级对齐（测试可构造）；AAC 损耗不算效果差异。
+6. **明确不做（本草案范围外）。** 不发明淡化控件名；不把 `bookendAfade.filterGraph` 接进默认导出；不实现总线 `effectIds` 插件；不改 Web；不改字幕。
+
+#### 请其他 bot 审的问题
+
+1. 4.8 的「淡化」是指**片段头尾淡化**、**节目级书签淡化**，还是两者都要？
+2. 是否同意优先用已有 `officialClipGain` / `GainEnvelope` 表达片段淡化，从而不改 schema、不改 `user_version=9`、不发明界面？
+3. 是否同意废弃或降级 `professionalData.bookendAfade` 作为节目声音来源（保留为规划/报告），直到有 Dart 混音实现？
+4. 若保留节目级书签淡化：是否沿用 `BookendAfadePreset` 的秒数与曲线？`hsin`/`exp` 在 Dart 混音中如何对应——只允许 linear，还是要等价曲线？
+5. 产品在没有新 UI 的前提下，淡化是只允许代码逻辑层写入（类似导出克隆单独编辑），还是必须先有用户可操作入口才算「预览听得到」？
+
 ### 4.9 静态字幕（沿用 v6）
 
 | 字段 | 内容 |
@@ -1262,6 +1298,7 @@ v2 之后的下一步改为下面的「后续阶段 S1」，不再沿用两条�
 | 278 | `task13_product_queue_real_media_decode_test`；`task13_product_path_clone_session_test`；计划 | 42768429 encodeS1+captureFrames ≠ 产品队列成片；克隆 live JSON 非产品操作 | 父级复核：须 enqueue/runQueuedJob 解码成片；产品编辑操作或标明 JSON | **产品队列成片（真实素材）：** `enqueue`/`runQueuedJob` 写出 MP4；ffmpeg 解码交付帧 0 与监视器 `composePixels` 同画布 320×180（`ExportOutputSelection.raw`，无尺寸/帧率重映射）逐像素比较。记录 NOT_BYTE_EQUAL：baseline maxChannelDelta=70 differingPixelCount=50351；transform2d Δ=72 / 45700；opacity Δ=63 / 56748；multi-track Δ=70 / 50351。不自定阈值算通过；编码器量化损耗按设计允许记录。**成片声音：** input.mp4 无音轨，测试侧 remux sine；监视器 prepareProgramAudio ↔ 成片 AAC→f32：prepFrames=48000 decFrames=48128 frameDelta=128 bestLag=0 bestMeanAbs≈4.95e-4 maxAbs≈2.81e-3 rms≈7.58e-4；记 AAC 损耗，不写成已证明相等。**克隆隔离：** 产品操作 `setClipGain` + `rateStretchSelected`（单 clip fixture 跳过 `deleteSelected`）；无产品「加 opacity 效果」API → 效果仍 JSON 改写并标明非产品操作；working-clone 仍 `applyExportCloneEdit`；task-fixed 完整 JSON 不变。未改字幕绘制/Web/schema/公开计数。未推送；不得宣称一致 | 用户 t556u |
 | 279 | `task13_product_queue_vs_export_video_decode_diag_test`；`task13_product_path_clone_session_test`；计划 | 0f9e210d 产品队列解码 maxChannelDelta=70；克隆 delete 未跑；gain/rate 是否改 nleDocument 未核 | 父级复核：须分清素材编码 vs 产品路径；须真正 deleteSelected | **差异原因（数据）：** monitor↔source BYTE_EQUAL；monitor↔preEncoder BYTE_EQUAL；exportVideo 解码↔productQueue 解码 BYTE_EQUAL（同 encodeS1）；两者相对 monitor 同为 max=70 diff=50351 meanAbs≈1.63。ffprobe：源 High ~240kbps；成片 Main level4.0 ~221kbps（S1 libx264 veryfast/main，故意不用 ExportPreset 12Mbps）。测试内对照：同 S1 参数重编码 monitor→解码 max=95；crf12/high max=52；qp0/yuv444 max=2 diff=37990（RGBA↔YUV 残差）。**结论：不是产品队列独有路径错误，是共享 encodeS1 成片相对节目帧的编解码差；未改产品编码设置。** **克隆：** insertClip 凑 ≥2 片段后 `deleteSelected` 真正删 nleDocument 片段；`rateStretchSelected` 改 nleDocument timeMap.rate 1→2；`setClipGain` **不**改 nleDocument JSON（会话层 → exportCloneTimeline.clipGainsByClipId）。task-fixed 完整 timeline 不变。未推送；不得宣称一致 | 用户 t556u |
 | 280 | `audit-3-4-20261211.md`；`task13_s1_h264_bitrate_status_test`；`job_result_duration_uses_sequence_not_ruler_test` | 逐条核对 §3/§4/3.9–3.11 | 用户要求列状态并补缺测 | **核对表**见 `docs/studio/preview-export-consistency/audit-3-4-20261211.md`。**补测：** S1 H.264 不加 ExportPreset 12000 kbps `-b:v`；`videoBitrateTier` 标签不影响 preset kbps（不改编码、不发明档位数值）。audio-only `jobResults.durationUs` 用钉住序列时长。淡化仍 RULE_GAP。未推送；不得宣称一致 | 用户 t556u |
+| 281 | `design.md` 4.8.1；`audit-3-4-20261211.md`；`task13_fade_and_bus_effect_status_test` | 淡化 RULE_GAP；核对表 3.9.8 写 UI 未补 | 父级：核实淡化入口；补草案；改正清单 UI | **核实：** `planBookendAfade` 只写 `professionalData.bookendAfade`（未运行 FFmpeg）；sdk/document/media 无读者；inspector 声明 wipe/dissolve 不自动 afade；无片段淡化产品入口。**草案 4.8.1**（待审）：优先复用 `officialClipGain`/`GainEnvelope`；不沿用 professionalData→filterGraph 作节目声；引用 BookendAfadePreset 秒数/曲线为待审问题。**3.9.8 改正**为 IMP+TEST（`pro-queue-export-clone-edit-list`）。总线 effectIds 无写入、非空 BOTH_REFUSE。审前不改产品。未推送；不得宣称一致 | 用户 t556u |
 
 
 
