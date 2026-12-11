@@ -160,6 +160,10 @@ final class S1ProgramCompositor implements ProgramCompositor {
     }
     final result = source(input);
     if (result is Future<ProgramFramePixels>) {
+      // Invoking an async source already scheduled work. Discard it so the
+      // refuse path cannot race a closed workspace (orphan Future after
+      // OfflineRenderOutlet.encode / tearDown). Prefer composeAsync.
+      unawaited(result.then<void>((_) {}, onError: (_, __) {}));
       throw const StudioException('S1_USE_COMPOSE_ASYNC');
     }
     var pixels = result;
