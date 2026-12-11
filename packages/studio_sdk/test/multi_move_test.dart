@@ -97,7 +97,6 @@ void main() {
       ...identityColorBasic,
       'exposureStops': -1,
     }, expectedRevision: w.current.revision);
-    await w.buildTimelinePreviewProxies();
     final base = w.current,
         before = contents(base),
         counts = journal(),
@@ -153,7 +152,7 @@ void main() {
     expect(w.canUndo, false);
     expect(w.canRedo, false);
     expect(w.current.toJson()['linkGroups'].length, 2);
-    expect(w.current.toJson()['assets'][0]['proxyRefs'], isNotEmpty);
+    expect(w.current.toJson()['assets'][0]['proxyRefs'], isEmpty);
     final forkPixels = await w.previewTimelineAt(Q.of(3, 2));
     expect(forkPixels.rgba, pixels.rgba);
   });

@@ -515,182 +515,9 @@ final class StudioWorkspace {
     return current;
   }
 
-  final _frameProxies = <String, FrameProxy>{};
-  NativeMedia? _proxyBuilder;
-  bool _proxyBusy = false;
-  int _proxyEpoch = 0;
-  int get previewProxyBytes =>
-      _frameProxies.values.fold(0, (n, p) => n + p.bytes);
-  int get previewProxyCount => _frameProxies.length;
-  String _proxyKey(Map<String, dynamic> asset) => contentHash({
-    'ns': _repository.namespace.toJson(),
-    'blob': asset['originalBlobHash'],
-    'version': asset['version'],
-    'pipeline': FrameProxy.pipeline,
-    'proxyRefs': asset['proxyRefs'],
-    'streams': asset['streams'],
-  });
-  void cancelPreviewProxyBuild() {
-    _proxyEpoch++;
-    _proxyBuilder?.cancel();
-  }
-
   void clearPreviewProxies() {
     stopTimelinePlayback();
-    cancelPreviewProxyBuild();
-    for (final proxy in _frameProxies.values) {
-      proxy.dispose();
-    }
-    _frameProxies.clear();
     sourcePreviewCache.clear();
-  }
-
-  Map<String, dynamic> _previewProof(Map asset, Map proxy) => {
-    'kind': 'studio-preview-proof',
-    'version': 1,
-    'sourceHash': asset['originalBlobHash'],
-    'rgbaHash': proxy['blobHash'],
-    'mapHash': proxy['ptsMapBlobHash'],
-    'pipelineHash': previewProxyPipelineHash,
-  };
-  Future<void> _qualifyPreview(
-    Map asset,
-    Map proxy,
-    Map facts,
-    File source, {
-    required bool ownsLease,
-  }) async {
-    final record = _previewProof(asset, proxy);
-    if (_blobs!.hasPreviewProof(record)) return;
-    Future<void> qualify() async {
-      if (_blobs!.hasPreviewProof(record)) return;
-      final stage = _blobs!.newProxyStage(),
-          engine = NativeMedia.open(_media!.libraryPath, _repository.namespace);
-      try {
-        final actual = await engine.buildPreviewProxyAsync(source, stage);
-        if (_closed) throw const StudioException('WORKSPACE_CLOSED');
-        if (contentHash(actual) != contentHash(facts) ||
-            await hashLocalFile(stage) != proxy['blobHash']) {
-          throw const StudioException('PROXY_DERIVATION_MISMATCH');
-        }
-        await _blobs!.resolve(asset['originalBlobHash']);
-        _blobs!.markPreviewProof(record);
-      } finally {
-        engine.close();
-        if (stage.existsSync()) stage.deleteSync();
-      }
-    }
-
-    if (ownsLease) {
-      await _blobs!.withNamespaceDiskReservation(
-        64 * 1024 * 1024 + 8192,
-        qualify,
-      );
-    } else {
-      await _blobs!.withMaintenanceLease(
-        () => _blobs!.withNamespaceDiskReservation(
-          64 * 1024 * 1024 + 8192,
-          qualify,
-        ),
-      );
-    }
-  }
-
-  Future<FrameProxy> _loadStoredProxy(
-    Map<String, dynamic> asset,
-    Map blobs, {
-    bool ownsLease = false,
-  }) async {
-    final refs = asset['proxyRefs'] as List;
-    if (refs.length != 1) {
-      throw const StudioException('TIMELINE_PROXY_REQUIRED');
-    }
-    final ref = refs.single;
-    validatePreviewProxyMetadata(asset, ref, blobs);
-    final key = contentHash({
-          'mapping': _proxyKey(asset),
-          'raw': blobs[ref['blobHash']],
-          'map': blobs[ref['ptsMapBlobHash']],
-          'source': blobs[asset['originalBlobHash']],
-        }),
-        cached = _frameProxies[key];
-    if (cached != null) return cached;
-    final original = await _blobs!.resolve(asset['originalBlobHash']);
-    final actual = await _media!.probeAsync(original);
-    final video = (actual['streams'] as List).singleWhere(
-      (v) => v['type'] == 'video',
-    );
-    final expected = Map<String, dynamic>.from(
-      (asset['streams'] as List).singleWhere((v) => v['type'] == 'video'),
-    );
-    final observed = streamDocument(
-      Map<String, dynamic>.from(video),
-      assetId: asset['id'],
-    );
-    expected.remove('id');
-    observed.remove('id');
-    if (contentHash(expected) != contentHash(observed)) {
-      throw const StudioException('PROXY_SOURCE_FACTS_MISMATCH');
-    }
-    final map = await _blobs!.resolve(
-      ref['ptsMapBlobHash'],
-      maxBytes: 1024 * 1024,
-    );
-    if (await map.length() > 1024 * 1024) {
-      throw const StudioException('PROXY_MAP_INVALID');
-    }
-    final file = await _blobs!.resolve(
-      ref['blobHash'],
-      maxBytes: 64 * 1024 * 1024,
-    );
-    if (await map.length() !=
-            int.parse(blobs[ref['ptsMapBlobHash']]['bytes']) ||
-        await file.length() != int.parse(blobs[ref['blobHash']]['bytes']) ||
-        await original.length() !=
-            int.parse(blobs[asset['originalBlobHash']]['bytes'])) {
-      throw const StudioException('BLOB_SIZE_MISMATCH');
-    }
-    final facts = validateProxyResourceBytes(
-      asset,
-      ref,
-      await map.readAsBytes(),
-      await file.readAsBytes(),
-    );
-    await _qualifyPreview(asset, ref, facts, original, ownsLease: ownsLease);
-    final proxy = await FrameProxy.admit(file.parent, facts, dataFile: file);
-    if (proxy.blobHash != ref['blobHash']) {
-      proxy.dispose();
-      throw const StudioException('PROXY_BLOB_HASH_MISMATCH');
-    }
-    if (_closed) {
-      proxy.dispose();
-      throw const StudioException('WORKSPACE_CLOSED');
-    }
-    if (previewProxyBytes + proxy.bytes > 64 * 1024 * 1024) {
-      proxy.dispose();
-      throw const StudioException('PROXY_CACHE_QUOTA');
-    }
-    _frameProxies[key] = proxy;
-    return proxy;
-  }
-
-  /// Explicit logical discard only. Historical pins and every file stay intact.
-  /// Corrupt immutable CAS collisions remain fail-closed on a later rebuild.
-  ProjectDocument discardTimelinePreviewProxies({
-    required String assetId,
-    required BigInt expectedRevision,
-    required bool confirmed,
-  }) {
-    if (!confirmed) {
-      throw const StudioException('PROXY_DISCARD_CONFIRMATION_REQUIRED');
-    }
-    if (_proxyBusy) throw const StudioException('PROXY_BUILD_BUSY');
-    final result = _commitImportedEdit(
-      DiscardPreviewProxies(assetId),
-      expectedRevision: expectedRevision,
-    );
-    clearPreviewProxies();
-    return result;
   }
 
   Map<String, dynamic> namespaceStorageInventory() {
@@ -774,332 +601,6 @@ final class StudioWorkspace {
             _blobs!.requireExclusiveRepairDatabase(_databasePath),
       ),
     );
-  }
-
-  int _previewDiskPeak(ProjectDocument snapshot) =>
-      192 * 1024 * 1024 +
-      (snapshot.toJson()['assets'] as List).length * (1024 * 1024 + 8192);
-
-  /// Regenerate from verified originals, then repair only exact existing hashes.
-  /// No recipe conversion, metadata revision, original write or cross-project heal.
-  Future<Map<String, dynamic>> repairTimelinePreviewProxies({
-    required String assetId,
-    required BigInt expectedRevision,
-    required bool confirmed,
-  }) async {
-    _requireMedia();
-    if (!confirmed) {
-      throw const StudioException('PROXY_REPAIR_CONFIRMATION_REQUIRED');
-    }
-    if (_proxyBusy) throw const StudioException('PROXY_BUILD_BUSY');
-    final snapshot = current, writer = _writer;
-    if (writer == null) throw const StudioException('PROJECT_NOT_OPEN');
-    if (snapshot.revision != expectedRevision) {
-      throw const StudioException('REVISION_CONFLICT');
-    }
-    requireLocalEditingWritable(snapshot);
-    final matches = (snapshot.toJson()['assets'] as List).where(
-      (a) => a['id'] == assetId,
-    );
-    if (matches.length != 1 ||
-        (matches.single['proxyRefs'] as List).length != 1) {
-      throw const StudioException('TIMELINE_PROXY_REQUIRED');
-    }
-    final asset = Map<String, dynamic>.from(matches.single),
-        ref = asset['proxyRefs'][0];
-    final blobs = {for (final b in snapshot.toJson()['blobs']) b['hash']: b};
-    validatePreviewProxyMetadata(asset, ref, blobs);
-    clearPreviewProxies();
-    final epoch = ++_proxyEpoch;
-    final builder = NativeMedia.open(_media!.libraryPath, snapshot.namespace);
-    _proxyBusy = true;
-    _proxyBuilder = builder;
-    void check() {
-      if (_closed ||
-          epoch != _proxyEpoch ||
-          current.hash != snapshot.hash ||
-          !identical(_writer, writer)) {
-        throw const StudioException('CANCELED');
-      }
-    }
-
-    try {
-      return await _blobs!.withMaintenanceLease(
-        () => _blobs!.withNamespaceDiskReservation(
-          _previewDiskPeak(snapshot),
-          () async {
-            check();
-            _blobs!.requireExclusiveRepairDatabase(_databasePath);
-            final source = await _blobs!.resolve(asset['originalBlobHash']);
-            final actual = await _media!.probeAsync(source);
-            final expected = Map<String, dynamic>.from(
-              (asset['streams'] as List).singleWhere(
-                (v) => v['type'] == 'video',
-              ),
-            )..remove('id');
-            final observed = streamDocument(
-              Map<String, dynamic>.from(
-                (actual['streams'] as List).singleWhere(
-                  (v) => v['type'] == 'video',
-                ),
-              ),
-              assetId: assetId,
-            )..remove('id');
-            if (contentHash(expected) != contentHash(observed)) {
-              throw const StudioException('PROXY_SOURCE_FACTS_MISMATCH');
-            }
-            check();
-            final raw = _blobs!.newProxyStage(),
-                map = File('${_blobs!.directory.path}/.restore-${_uuid.v7()}');
-            FrameProxy? proxy;
-            try {
-              final facts = await builder.buildPreviewProxyAsync(source, raw);
-              check();
-              proxy = await FrameProxy.admit(raw.parent, facts, dataFile: raw);
-              final bytes = utf8.encode(
-                jsonEncode({
-                  'protocol': 'studio.preview-pts',
-                  'version': 1,
-                  'sourceHash': asset['originalBlobHash'],
-                  'pipelineHash': previewProxyPipelineHash,
-                  'rgbaHash': proxy.blobHash,
-                  'facts': facts,
-                  'frameHashes': proxy.frameHashes,
-                }),
-              );
-              if (proxy.blobHash != ref['blobHash'] ||
-                  rawBytesHash(bytes) != ref['ptsMapBlobHash']) {
-                throw const StudioException('PROXY_REPAIR_DERIVATION_MISMATCH');
-              }
-              if (raw.lengthSync() !=
-                      int.parse(blobs[ref['blobHash']]['bytes']) ||
-                  bytes.length !=
-                      int.parse(blobs[ref['ptsMapBlobHash']]['bytes'])) {
-                throw const StudioException('BLOB_SIZE_MISMATCH');
-              }
-              validateProxyResourceBytes(
-                asset,
-                ref,
-                bytes,
-                await raw.readAsBytes(),
-              );
-              map.createSync(exclusive: true);
-              map.writeAsBytesSync(bytes, flush: true);
-              await _blobs!.resolve(asset['originalBlobHash']);
-              check();
-              final result = _repository.withExclusivePreviewRepair(
-                writer: writer,
-                expectedRevision: expectedRevision,
-                expectedSnapshot: snapshot.hash,
-                sourceHash: asset['originalBlobHash'],
-                roles: {
-                  ref['blobHash']: 'proxy',
-                  ref['ptsMapBlobHash']: 'ptsMap',
-                },
-                publish: () => _blobs!.repairPreviewStagesSync(
-                  {ref['blobHash']: raw, ref['ptsMapBlobHash']: map},
-                  {
-                    'projectId': snapshot.projectId,
-                    'revision': expectedRevision.toString(),
-                    'snapshotHash': snapshot.hash,
-                    'sourceHash': asset['originalBlobHash'],
-                    'pipelineHash': previewProxyPipelineHash,
-                    'writerFence': writer.epoch,
-                  },
-                  databasePath: _databasePath,
-                ),
-              );
-              _blobs!.markPreviewProof(_previewProof(asset, ref));
-              return result;
-            } finally {
-              proxy?.dispose();
-              if (raw.existsSync()) raw.deleteSync();
-              if (map.existsSync()) map.deleteSync();
-            }
-          },
-        ),
-      );
-    } catch (_) {
-      if (_closed || epoch != _proxyEpoch) {
-        throw const StudioException('CANCELED');
-      }
-      rethrow;
-    } finally {
-      builder.close();
-      if (identical(_proxyBuilder, builder)) _proxyBuilder = null;
-      _proxyBusy = false;
-    }
-  }
-
-  /// Publish immutable CAS bytes under namespace maintenance ownership, then
-  /// atomically attach valid SchemaProxy + map resources with revision/writer CAS.
-  Future<Map<String, dynamic>> buildTimelinePreviewProxies() async {
-    _requireMedia();
-    if (_proxyBusy) throw const StudioException('PROXY_BUILD_BUSY');
-    final snapshot = current;
-    _requireTransformAdapter(snapshot);
-    _requireKeyframeAdapters(snapshot);
-    requireLocalEditingWritable(snapshot);
-    stopTimelinePlayback();
-    for (final reader in _frameProxies.values) {
-      reader.dispose();
-    }
-    _frameProxies.clear();
-    final builder = NativeMedia.open(_media!.libraryPath, snapshot.namespace);
-    _proxyBusy = true;
-    final epoch = ++_proxyEpoch;
-    _proxyBuilder = builder;
-    void check() {
-      if (_closed || epoch != _proxyEpoch || current.hash != snapshot.hash) {
-        throw const StudioException('CANCELED');
-      }
-    }
-
-    try {
-      return await _blobs!.withMaintenanceLease(
-        () => _blobs!.withNamespaceDiskReservation(
-          _previewDiskPeak(snapshot),
-          () async {
-            final orphans = _blobs!.collectProxyOrphans();
-            final resources = <Map<String, dynamic>>[];
-            var pendingBytes = 0;
-            for (final raw in snapshot.toJson()['assets']) {
-              check();
-              final asset = Map<String, dynamic>.from(raw as Map);
-              if ((asset['proxyRefs'] as List).isNotEmpty) {
-                await _loadStoredProxy(asset, {
-                  for (final b in snapshot.toJson()['blobs']) b['hash']: b,
-                }, ownsLease: true);
-                check();
-                continue;
-              }
-              final source = await _blobs!.resolve(asset['originalBlobHash']);
-              check();
-              final stage = _blobs!.newProxyStage();
-              FrameProxy? staged;
-              try {
-                final facts = await builder.buildPreviewProxyAsync(
-                  source,
-                  stage,
-                );
-                check();
-                staged = await FrameProxy.admit(
-                  stage.parent,
-                  facts,
-                  dataFile: stage,
-                );
-                check();
-                pendingBytes += staged.bytes;
-                if (previewProxyBytes + pendingBytes > 64 * 1024 * 1024) {
-                  throw const StudioException('PROXY_CACHE_QUOTA');
-                }
-                final original = await _blobs!.importDerivedStage(
-                  stage,
-                  staged.blobHash,
-                );
-                check();
-                final manifest = {
-                  'protocol': 'studio.preview-pts',
-                  'version': 1,
-                  'sourceHash': asset['originalBlobHash'],
-                  'pipelineHash': previewProxyPipelineHash,
-                  'rgbaHash': original.hash,
-                  'facts': facts,
-                  'frameHashes': staged.frameHashes,
-                };
-                final mapBytes = utf8.encode(jsonEncode(manifest)),
-                    mapHash = rawBytesHash(utf8.encode(jsonEncode(manifest)));
-                await _blobs!.putVerifiedBytes(mapHash, mapBytes);
-                check();
-                final stream = (asset['streams'] as List).singleWhere(
-                  (v) => v['type'] == 'video',
-                );
-                final proxy = {
-                  'blobHash': original.hash,
-                  'pipelineHash': previewProxyPipelineHash,
-                  'sourceVersion': asset['version'],
-                  'ptsMapBlobHash': mapHash,
-                  'width': staged.width,
-                  'height': staged.height,
-                  'frameRate': stream['nominalFrameRate'],
-                  'colorPolicy': previewProxyColorPolicy,
-                };
-                await _blobs!.resolve(asset['originalBlobHash']);
-                check();
-                _blobs!.markPreviewProof(_previewProof(asset, proxy));
-                validateProxyResourceBytes(
-                  asset,
-                  proxy,
-                  mapBytes,
-                  await original.file.readAsBytes(),
-                );
-                check();
-                Map<String, dynamic> record(
-                  String hash,
-                  int bytes,
-                  String role,
-                  String extension,
-                ) => {
-                  'hash': hash,
-                  'bytes': bytes.toString(),
-                  'mime': 'application/octet-stream',
-                  'packagePath': 'proxies/${hash.substring(7)}.$extension',
-                  'role': role,
-                };
-                resources.add({
-                  'assetId': asset['id'],
-                  'sourceHash': asset['originalBlobHash'],
-                  'proxy': proxy,
-                  'blobs': [
-                    record(original.hash, original.bytes, 'proxy', 'rgba'),
-                    record(mapHash, mapBytes.length, 'ptsMap', 'pts.json'),
-                  ],
-                });
-              } finally {
-                staged?.dispose();
-                if (stage.existsSync()) stage.deleteSync();
-              }
-            }
-            check();
-            if (resources.isNotEmpty) {
-              _commitImportedEdit(
-                AttachPreviewProxies(resources),
-                expectedRevision: snapshot.revision,
-              );
-            }
-            for (final reader in _frameProxies.values) {
-              reader.dispose();
-            }
-            _frameProxies.clear();
-            for (final a in current.toJson()['assets']) {
-              await _loadStoredProxy(Map<String, dynamic>.from(a), {
-                for (final b in current.toJson()['blobs']) b['hash']: b,
-              }, ownsLease: true);
-            }
-            return {
-              'pipeline': FrameProxy.pipeline,
-              'proxies': previewProxyCount,
-              'bytes': previewProxyBytes,
-              'persistent': true,
-              'built': resources.length,
-              'reused':
-                  (snapshot.toJson()['assets'] as List).length -
-                  resources.length,
-              'orphanFiles': orphans['files'],
-            };
-          },
-        ),
-      );
-    } catch (_) {
-      if (_closed || epoch != _proxyEpoch) {
-        throw const StudioException('CANCELED');
-      }
-      rethrow;
-    } finally {
-      builder.close();
-      if (identical(_proxyBuilder, builder)) _proxyBuilder = null;
-      _proxyBusy = false;
-    }
   }
 
   /// The sole timeline progress source is the current AudioSink confirmed sample.
@@ -1232,14 +733,6 @@ final class StudioWorkspace {
       );
       pixels = _fitPreviewFrameToSequenceCanvas(pixels, _playbackSnapshot!);
     } else {
-      final asset = _playbackAssets[point.assetId]!;
-      // Keep proxyIndex when a stored proxy exists (seek/rebind tests).
-      // Missing proxy must not block original-media picture.
-      final refs = asset['proxyRefs'];
-      if (refs is List && refs.length == 1) {
-        final proxy = await _loadStoredProxy(asset, _playbackBlobs);
-        index = proxy.indexAt(point.sourceTime);
-      }
       pixels = await previewAssetSource(
         point.assetId!,
         point.sourceTime,
@@ -2295,13 +1788,12 @@ final class StudioWorkspace {
             check();
           }
           for (final proxy in asset['proxyRefs']) {
-            final facts = validateProxyResourceBytes(
+            validateProxyResourceBytes(
               asset,
               proxy,
               resources[proxy['ptsMapBlobHash']]!,
               resources[proxy['blobHash']]!,
             );
-            await _qualifyPreview(asset, proxy, facts, file, ownsLease: true);
             check();
           }
         }
@@ -2502,18 +1994,11 @@ final class StudioWorkspace {
               p['blobHash'],
               maxBytes: 64 * 1024 * 1024,
             );
-        final facts = validateProxyResourceBytes(
+        validateProxyResourceBytes(
           a,
           p,
           await mf.readAsBytes(),
           await rf.readAsBytes(),
-        );
-        await _qualifyPreview(
-          a,
-          p,
-          facts,
-          await _blobs!.resolve(a['originalBlobHash']),
-          ownsLease: true,
         );
       }
     }
@@ -2549,8 +2034,6 @@ final class StudioWorkspace {
   String? _playbackHash;
   ProjectDocument? _playbackSnapshot;
   TimelineVideoGraph? _playbackGraph;
-  Map<String, Map<String, dynamic>> _playbackAssets = const {};
-  Map<String, dynamic> _playbackBlobs = const {};
   Map<String, dynamic> get timelinePlayback {
     final result =
         _playbackMedia?.playback({'op': 'status'}) ?? {'state': 'stopped'};
@@ -2571,8 +2054,6 @@ final class StudioWorkspace {
     _playbackHash = null;
     _playbackSnapshot = null;
     _playbackGraph = null;
-    _playbackAssets = const {};
-    _playbackBlobs = const {};
     if (dir != null && dir.existsSync()) dir.deleteSync(recursive: true);
   }
 
@@ -2643,11 +2124,6 @@ final class StudioWorkspace {
     _playbackMedia = media;
     _playbackHash = snapshot.hash;
     _playbackSnapshot = sampled;
-    _playbackBlobs = {for (final b in d['blobs']) b['hash'] as String: b};
-    _playbackAssets = {
-      for (final a in d['assets'])
-        a['id'] as String: Map<String, dynamic>.from(a as Map),
-    };
     Directory? owned;
     // The preparation owns its directory until all native/isolate calls finish.
     // Stop/close cancels the handle, but must never delete a file under an isolate.
@@ -2813,8 +2289,6 @@ final class StudioWorkspace {
           _playbackHash = null;
           _playbackSnapshot = null;
           _playbackGraph = null;
-          _playbackAssets = const {};
-          _playbackBlobs = const {};
         }
         if (owned != null && owned.existsSync()) {
           owned.deleteSync(recursive: true);
@@ -3623,11 +3097,6 @@ final class StudioWorkspace {
       cancelExport();
       _closed = true;
       unawaited(_persistenceEvents.close());
-      cancelPreviewProxyBuild();
-      for (final proxy in _frameProxies.values) {
-        proxy.dispose();
-      }
-      _frameProxies.clear();
       cancelSourcePreview();
       _previewMedia?.close();
       _previewMedia = null;

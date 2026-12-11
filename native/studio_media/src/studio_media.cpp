@@ -1204,117 +1204,6 @@ J preview(Engine &engine, const J &recipe) {
            {"packetsRead", in.packets},
            {"indexed", recipe["indexed"]}};
 }
-// Derived preview-only image-sequence proxy. Exact original PTS retained;
-// no normalization, interpolation, hidden VFR->CFR conversion or export use.
-J build_proxy(Engine &engine, const J &recipe) {
-  keys(recipe, {"path", "outputPath"});
-  const auto output = recipe.at("outputPath").get<std::string>();
-  if (!std::filesystem::path(output).is_absolute())
-    throw Error("LOCAL_FILE_REQUIRED");
-  struct OwnedOutput {
-    std::string path;
-    int fd;
-    bool committed = false;
-    explicit OwnedOutput(const std::string &p)
-        : path(p),
-          fd(::open(p.c_str(),
-                    O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC,
-                    0600)) {
-      if (fd < 0)
-        throw Error("PROXY_OUTPUT_MUST_BE_NEW");
-    }
-    ~OwnedOutput() {
-      if (fd >= 0)
-        ::close(fd);
-      if (!committed)
-        ::unlink(path.c_str());
-    }
-  } file(output);
-  Input in;
-  const auto epoch = engine.epoch.load();
-  in.check = [&engine, epoch] {
-    if (engine.epoch.load() != epoch)
-      throw Error("CANCELED");
-  };
-  in.open(recipe.at("path").get<std::string>());
-  in.prepare();
-  if (in.decoder->width > kMaxFrameEdge || in.decoder->height > kMaxFrameEdge)
-    throw Error("FRAME_SIZE_LIMIT");
-  int videos = 0;
-  for (unsigned i = 0; i < in.format->nb_streams; ++i)
-    if (in.format->streams[i]->codecpar->codec_type == AVMEDIA_TYPE_VIDEO)
-      ++videos;
-  if (videos != 1)
-    throw Error("MULTI_VIDEO_STREAM_PREVIEW_UNSUPPORTED");
-  auto *stream = in.format->streams[in.video];
-  if (stream->start_time == AV_NOPTS_VALUE || stream->time_base.num <= 0 ||
-      stream->time_base.den <= 0)
-    throw Error("STREAM_TIMESTAMP_METADATA_UNAVAILABLE");
-  J frames = J::array();
-  int64_t previous = AV_NOPTS_VALUE, bytes = 0;
-  int width = 0, height = 0;
-  while (auto *raw = in.decode()) {
-    std::unique_ptr<AVFrame, void (*)(AVFrame *)> frame(
-        raw, [](AVFrame *p) { owned_frame_free(&p); });
-    in.check();
-    const auto pts = in.pts(raw);
-    if (frames.empty() && pts != stream->start_time)
-      throw Error("START_PTS_POLICY_REQUIRED");
-    if (previous != AV_NOPTS_VALUE && pts <= previous)
-      throw Error("NON_MONOTONIC_PTS");
-    if (frames.size() >= 2048)
-      throw Error("PROXY_FRAME_LIMIT");
-    auto converted = preview_pixels(raw, 128);
-    if (!width) {
-      width = converted.width;
-      height = converted.height;
-    }
-    if (width != converted.width || height != converted.height)
-      throw Error("PROXY_FORMAT_CHANGED");
-    bytes += converted.pixels.size();
-    if (bytes > 64 * 1024 * 1024)
-      throw Error("PROXY_BYTE_LIMIT");
-    size_t written = 0;
-    while (written < converted.pixels.size()) {
-      in.check();
-      const auto n = ::write(file.fd, converted.pixels.data() + written,
-                             converted.pixels.size() - written);
-      if (n < 0 && errno == EINTR)
-        continue;
-      if (n <= 0)
-        throw Error("PROXY_WRITE_FAILED");
-      written += n;
-    }
-    int64_t duration = raw->duration;
-    if (duration <= 0) {
-      auto rate = av_guess_frame_rate(in.format, stream, nullptr);
-      if (rate.num > 0 && rate.den > 0)
-        duration = av_rescale_q(1, av_inv_q(rate), stream->time_base);
-    }
-    if (duration <= 0 || pts > std::numeric_limits<int64_t>::max() - duration)
-      throw Error("PROXY_FRAME_DURATION_REQUIRED");
-    frames.push_back(
-        {{"pts", std::to_string(pts)}, {"duration", std::to_string(duration)}});
-    previous = pts;
-  }
-  if (frames.empty())
-    throw Error("EMPTY_VIDEO");
-  in.check();
-  if (::fsync(file.fd) != 0)
-    throw Error("PROXY_FSYNC_FAILED");
-  in.check();
-  file.committed = true;
-  return J{{"schema", 1},
-           {"pipeline", "rgba128-pts-v1"},
-           {"width", width},
-           {"height", height},
-           {"bytes", bytes},
-           {"startPts", std::to_string(stream->start_time)},
-           {"timeBase",
-            {{"n", std::to_string(stream->time_base.num)},
-             {"d", stream->time_base.den}}},
-           {"frames", frames}};
-}
 J render(Engine &engine, const J &recipe) {
   auto contract=recipe;contract.erase("captureFrames");
   if (recipe.contains("audio"))
@@ -1640,7 +1529,6 @@ char *sm_capabilities(void) {
         {"linearTransform2dKeyframesV1", true},
         {"linearOpacityV1", true},
         {"linearOpacityKeyframesV1", true},
-        {"rgba128PtsProxyV1", true},
         {"audioExport", avcodec_find_encoder(AV_CODEC_ID_AAC) != nullptr &&
                             avcodec_find_encoder_by_name("libx264") != nullptr},
         {"avcodecLicense", avcodec_license()},
@@ -1764,17 +1652,6 @@ char *sm_decode_audio(uint64_t h, const char *ns, const char *text) {
     if (!text || std::strlen(text) > 4096)
       throw Error("RECIPE_LIMIT");
     return decode_audio(*e, parse_recipe(text));
-  });
-}
-char *sm_build_proxy(uint64_t h, const char *ns, const char *text) {
-  return boundary([&] {
-    auto e = engine(h, ns);
-    std::unique_lock lock(e->busy, std::try_to_lock);
-    if (!lock.owns_lock())
-      throw Error("ENGINE_BUSY");
-    if (!text || std::strlen(text) > 8192)
-      throw Error("RECIPE_LIMIT");
-    return build_proxy(*e, parse_recipe(text));
   });
 }
 char *sm_preview(uint64_t h, const char *ns, const char *recipe) {

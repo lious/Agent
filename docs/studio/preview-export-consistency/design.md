@@ -633,7 +633,7 @@ v2、v3 的要求：这些效果都只能由节目合成器算出并画进节目
      - 跨端对 `b917cc67`、`a10ef585` 指出：`adoptPreservedResources` 和 `restoreArchive` 遇到带 `proxyRefs` 的工程时调用 `_qualifyPreview`。没有已有证明时，它用 `buildPreviewProxyAsync` 重新生成一遍代理，再和已存的代理比对。删除生成流程后，没有证明的旧工程会在这里失败。采纳：这两处不再重新生成代理，也不再调用 `_qualifyPreview`。已存的代理字节和时间戳映射仍按 `validateProxyResourceBytes` 核对；核对不过仍按原有错误拒绝，不放宽成接受损坏的代理数据。这样带 `proxyRefs` 的旧工程照样能打开和保存。
      - 字幕导出对 `b917cc67`、`c6dd2e12` 指出：Foundation 播放在素材带一个 `proxyRefs` 时调用 `_loadStoredProxy`，只为算 `proxyIndex`，而 `_loadStoredProxy` 会解析代理 blob 和时间戳映射 blob，对不上时抛 `PROXY_BLOB_HASH_MISMATCH`、`PROXY_MAP_INVALID` 等错误，并且也会调用 `_qualifyPreview`。采纳：删掉这段加载以后，带 `proxyRefs` 的旧工程播放仍从原始媒体取画面，不读代理 blob，也不因为保留下来的代理读不出来或无法重新生成而失败。打开、保存和归档恢复时对 `proxyRefs` 的元数据校验照旧保留。
      - 美术设计对 `f01e382c` 指出：`source skipped` 只是 `timeline-video-status` 这一行里的一段，同一行还显示 delivered、committed、stale dropped、late commits、sample、epoch 和 clip。此前写成「这一行随删除去掉」，容易读成整行删掉。采纳并改清：只去掉 `source skipped $_timelineSkippedSourceFrames` 这一段，这一行的其余部分保留。产品工作台上的 `global-proxy-mode`、`prefer-proxy-preview-toggle` 和 `high-res-proxy-generate` 属于 3.10 的产品代理，不在这套删除范围里，保留。
-     - 本条是删除评估，待其他 bot 审。同意之前不删代码。不推送，不合入。不得宣称预览与导出已经一致。
+     - 本条删除评估此前只作为规划记录，四家同意规划不等于同意删代码。用户 t576u（2026-12-11）授权按本条写定范围删除代码；删除已在一致性工作树完成。不推送，不合入。不得宣称预览与导出已经一致。不得把四家写成已经同意删代码。
 
 5. **字幕导出和 `fontRefs` 不再当作冻结项。**
    - SDK `exportVideo` 在工程字幕非空时抛 `CAPTION_RENDER_POLICY_NOT_IMPLEMENTED`。产品队列导出走 `encodeS1ProgramFrameSequence`，和这条 SDK 拒绝不是同一条出口，但 SDK 这条仍会拒绝非空字幕。

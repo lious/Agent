@@ -6,7 +6,7 @@ import 'package:studio_sdk/studio_sdk.dart';
 /// Prefer STUDIO_MEDIA_LIBRARY; else this worktree's rebuilt libstudio_media.so
 /// (design §6.4 / full-canvas). agent-media-native-peer.so still has 128-cap
 /// behavior that makes linked4 pixel asserts fail — do not treat that as a
-/// Dart gesture/compose split. Do not delete rgba128 code without agreement.
+/// Dart gesture/compose split. rgba128-pts-v1 preview proxy generation deleted (t576u / 50769539).
 String? multiMoveMediaLibraryPath() {
   final env = Platform.environment['STUDIO_MEDIA_LIBRARY'];
   if (env != null && env.isNotEmpty && File(env).existsSync()) return env;
