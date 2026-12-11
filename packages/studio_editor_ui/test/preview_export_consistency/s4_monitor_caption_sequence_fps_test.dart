@@ -14,6 +14,7 @@ import 'package:studio_editor_ui/program_compositor_monitor.dart';
 import 'package:studio_editor_ui/workbench_session.dart';
 
 import '../professional/project_fixture.dart';
+import '../support/fake_program_yuv420.dart';
 
 /// Design 4.9: the monitor shows the program frame that already has captions
 /// drawn by the compositor. Caption hit testing needs the sequence frame rate.
@@ -90,7 +91,9 @@ void main() {
             rgba: pixels.rgba,
           );
         },
-      );
+      rgbaToYuv420: fakeProgramRgbaToYuv420,
+      yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
+    );
       final session = DesktopWorkbenchSession();
       addTearDown(session.dispose);
       session.professional.bindNleDocument(_docWithCaptions());

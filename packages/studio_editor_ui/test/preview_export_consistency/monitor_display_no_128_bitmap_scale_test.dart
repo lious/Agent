@@ -7,6 +7,7 @@ import 'package:studio_document/program_frame_pixels.dart';
 import 'package:studio_document/s1_program_compositor.dart';
 import 'package:studio_editor_ui/program_compositor_monitor.dart';
 import 'package:studio_editor_ui/workbench_session.dart';
+import '../support/fake_program_yuv420.dart';
 
 /// User t536u: 「128太小了吧」. Design v6 §3.4 / §6.4 S1: preview display is a
 /// post-compose proportional shrink, dropping the 128 product limit.
@@ -41,7 +42,9 @@ Future<ProgramCompositorMonitorState> _pump(
     canvasWidth: _frameW,
     canvasHeight: _frameH,
     nativeFrameSource: (_) => full,
-  );
+      rgbaToYuv420: fakeProgramRgbaToYuv420,
+      yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
+    );
   final session = DesktopWorkbenchSession();
   addTearDown(session.dispose);
 

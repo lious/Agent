@@ -13,6 +13,7 @@ import 'package:studio_editor_ui/studio_desktop_shell_app.dart';
 import 'package:studio_editor_ui/studio_platform_ux.dart';
 import 'package:studio_editor_ui/workbench_session.dart';
 import 'package:studio_interchange/studio_interchange.dart';
+import '../support/fake_program_yuv420.dart';
 
 final class _FakePlayEvaluator implements ProductShellProgramAudioEvaluator {
   int prepareCount = 0;
@@ -160,7 +161,9 @@ Future<ProgramCompositorMonitorState> _pumpMonitor(
           height: 36,
           rgba: Uint8List(64 * 36 * 4),
         ),
-      );
+      rgbaToYuv420: fakeProgramRgbaToYuv420,
+      yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
+    );
   await tester.pumpWidget(
     StudioDesktopShellApp(
       kindOverride: StudioPlatformUxKind.linuxDesktop,

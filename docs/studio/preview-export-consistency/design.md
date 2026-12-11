@@ -313,6 +313,8 @@
 
 **选定：节目合成器的画面合成以 `native/studio_media` 里的 native CPU 合成节点（`render_opacity_frame` / `render_dissolve_frame` / `render_luma_wipe_frame`）为像素起点；时间线求值（哪一帧取哪个源、opacity、transform、dissolve 进度）沿用 `TimelineVideoGraph` 的采样。字幕、多轨、变速、滤镜、音频都要在这个合成器里补齐（见 3.3）。**
 
+**最终节目帧与监视器显示（2026-12-11 修订计划落地中）：** 文件 LUT 和字幕都画完之后，合成器内写出的 SDR YUV420（BT.709 limited）才是最终节目帧。监视器把这份 YUV420 经 native `preview_pixels`（`max_long_edge = 0`，不带 128 缩小）转成显示用 RGBA。因此监视器看到的是**色度抽样之后**的画面：字幕边缘与改前直接显示 RGBA 中间量时不同。这是为了监视器和导出落在同一份表示上，不是字幕画法变了，也不是预览外观不变。不得把预览与导出写成已经一致。
+
 这是设计选定，不是已有实现。**这个起点现在不是完整管线。**
 
 理由：

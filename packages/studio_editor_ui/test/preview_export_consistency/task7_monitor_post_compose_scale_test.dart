@@ -11,6 +11,7 @@ import 'package:studio_editor_ui/studio_desktop_shell_app.dart';
 import 'package:studio_editor_ui/studio_platform_ux.dart';
 import 'package:studio_editor_ui/workbench_session.dart';
 import 'package:studio_interchange/studio_interchange.dart';
+import '../support/fake_program_yuv420.dart';
 
 /// Task 7 Step 2: when a native frame source is present, center monitor shows
 /// the compositor's post-compose program frame under program-compositor-frame.
@@ -61,7 +62,9 @@ void main() {
         canvasWidth: 160,
         canvasHeight: 90,
         nativeFrameSource: (_) => full,
-      );
+      rgbaToYuv420: fakeProgramRgbaToYuv420,
+      yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
+    );
       final session = DesktopWorkbenchSession();
       addTearDown(session.dispose);
       await pumpShell(tester, session, compositor: compositor);

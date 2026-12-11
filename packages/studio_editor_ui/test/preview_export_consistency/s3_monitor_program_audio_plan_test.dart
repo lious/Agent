@@ -11,6 +11,7 @@ import 'package:studio_editor_ui/studio_desktop_shell_app.dart';
 import 'package:studio_editor_ui/studio_platform_ux.dart';
 import 'package:studio_editor_ui/workbench_session.dart';
 import 'package:studio_interchange/studio_interchange.dart';
+import '../support/fake_program_yuv420.dart';
 
 /// Product-shell monitor shares program-audio plan with S1; cannot play yet.
 void main() {
@@ -37,7 +38,9 @@ void main() {
         canvasWidth: 64,
         canvasHeight: 36,
         nativeFrameSource: (_) => full,
-      );
+      rgbaToYuv420: fakeProgramRgbaToYuv420,
+      yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
+    );
       final session = DesktopWorkbenchSession();
       addTearDown(session.dispose);
       await tester.pumpWidget(

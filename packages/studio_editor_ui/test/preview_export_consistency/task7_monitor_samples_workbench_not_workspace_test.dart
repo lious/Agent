@@ -15,6 +15,7 @@ import 'package:studio_editor_ui/workbench_session.dart';
 import 'package:studio_interchange/studio_interchange.dart';
 
 import '../professional/project_fixture.dart';
+import '../support/fake_program_yuv420.dart';
 
 doc.ProjectDocument _docWithId(String projectId, {int fpsN = 30, int fpsD = 1}) {
   final raw = jsonDecode(projectFixture) as Map<String, dynamic>;
@@ -73,7 +74,9 @@ void main() {
             rgba: Uint8List(32 * 18 * 4),
           );
         },
-      );
+      rgbaToYuv420: fakeProgramRgbaToYuv420,
+      yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
+    );
 
       // Distinct workspace project exists but must not drive the monitor.
       expect(workspaceDoc.toJson()['projectId'], 'workspace-openDemo-B');

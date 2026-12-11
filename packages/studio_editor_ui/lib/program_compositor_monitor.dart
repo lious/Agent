@@ -613,11 +613,16 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
           deliveryFrameIndex: delivery,
           limiterChoice: plan.limiterChoice,
         );
-        // RealtimePlaybackOutlet: one composePixels for frames; same plan drives
-        // prepareAudio/mix48k play when evaluator + Pulse are bound.
-        // User t536u: no 128 bitmap shrink for the product monitor. Display the
-        // compositor's own program frame; layout fits it into the panel.
-        full = await compositor.composePixels(input);
+        // RealtimePlaybackOutlet: final program frame is YUV420 after LUT/captions.
+        // Display via injected native preview_pixels (max_long_edge=0) — no Dart
+        // convert, no 128 shrink. Same plan still drives prepareAudio/mix48k.
+        // Chroma-subsampled edges differ from pre-YUV RGBA; that is intentional.
+        final displayConvert = compositor.yuv420ToDisplayRgba;
+        if (compositor.rgbaToYuv420 == null || displayConvert == null) {
+          throw const StudioException('S1_PROGRAM_YUV420_CONVERSION_UNAVAILABLE');
+        }
+        final yuv = await compositor.composeProgramYuv420(input);
+        full = displayConvert(yuv, maxLongEdge: 0);
       }
       Object? audioError;
       try {
