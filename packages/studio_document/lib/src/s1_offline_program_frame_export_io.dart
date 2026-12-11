@@ -107,7 +107,6 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
     throw const StudioException('PRODUCT_SHELL_PROGRAM_AUDIO_PLAN_MISMATCH');
   }
 
-  final outlet = OfflineRenderOutlet(compositor);
   ProgramFramePixels? first;
   final frames = <ProgramFramePixels>[];
   for (var i = 0; i < frameCount; i++) {
@@ -117,12 +116,10 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
       limiterChoice: plan.limiterChoice,
     );
     final pixels = await compositor.composePixels(input);
-    try {
-      outlet.encode(input);
-    } on StudioException catch (e) {
-      if (e.code != 'S1_USE_COMPOSE_ASYNC') rethrow;
-      await compositor.composeAsync(input);
-    }
+    // Do not call outlet.encode here. It forwards to sync compose, which on a
+    // native async source starts a second render of the same frame only to
+    // refuse with S1_USE_COMPOSE_ASYNC. The frame above already came from this
+    // same compositor instance through composePixels.
     frames.add(pixels);
     first ??= pixels;
   }
