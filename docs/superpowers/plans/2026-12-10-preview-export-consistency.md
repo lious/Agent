@@ -373,6 +373,7 @@ Task 7 接口名称（对应设计稿第 4、7 节「合成之后」/ S1；编�
 | 2026-12-11 | `retime.dart` clipSourceOffsetAt；dissolve/luma 回归；本计划编码期修改记录 | 设计 3.11 第 10 条回归 | linear 也走 sourceAt 域检查，dissolve/luma 片外采样抛 INVALID_RANGE | linear 恢复 rate*local 无夹紧；piecewise 夹紧后 sourceAt。dissolve/luma remap 专测绿。未推送；不得宣称一致 | 用户 |
 | 2026-12-11 | 界面字幕 64 整批 `/tmp/ui-caption-batch4`；12 文件 HEAD 重跑 `/tmp/ui-caption-batch4-rerun`；document/SDK/editor_ui 第 1/2/5/7/8 回归；本计划编码期修改记录 | 整批与回归记录 | 批内曾 52 PASS / 12 FAIL（13:21 编译中间态 nleDocument）；HEAD `afd86dc4` 重跑该 12 文件 **12 PASS / 0 FAIL**；有效 64/64。document pec 114 PASS；SDK key（dissolve/luma/retime/lut/playback）11 PASS；editor_ui 1/2/5/7/8 关键 26 PASS。Web 导入已接线 webMediaProbe→registerMediaBytes；未注册字节入队仍诚实失败。未推送；不得宣称一致 | 用户 |
 | 2026-12-11 | `s1_program_compositor.dart` sync compose discard Future；`s1_sync_compose_refuses_async_source_without_orphan_test.dart`；SDK pec 整跑 `/tmp/sdk-pec-head/full-after-orphan.log`；a5d 对照 `/tmp/sdk-pec-contrast/`；`multi_move` rebuilt vs agent；本计划编码期修改记录与 §3.11 状态 | SDK pec 曾 85/5 或 89/1；旧日志 83/7 多用 agent `libstudio_media.so`；`multi_move` index137 差 8 | 1) agent.so：320→128、Pulse 121s PLAYBACK_RANGE、PNG whitelist FFMPEG、multi_move 像素差——均为既有 native/代理缺口，依赖尚未同意删除的 rgba128 路径，不删代码。2) 干净 a5d 与 HEAD 同败：`s1_native_cpu_frame_source` sync compose 调用异步源后抛 `S1_USE_COMPOSE_ASYNC` 仍留下孤儿 Future，tearDown 关库后报 database closed——本轮修：discard Future。3) rebuilt.so 下 SDK pec **90 PASS / 0 FAIL**；`multi_move` REAL linked4 **PASS**（差异在 preview 采样 native，非合成/编码前捕获的 Dart 分叉）。未推送；不得宣称一致 | 用户 |
+| 2026-12-11 | `export_media_snapshot_web.dart` hasMediaBytes；`registerWebExportMediaUris`；`apps/studio_web/lib/main.dart` session listener；wiring 专测；本计划 | 设计 3.11 第 6 条种子/恢复媒体未 register | 会话 media-bin URI 变更时尝试 fetch+register；仍缺则入队诚实失败。未推送；不得宣称一致 | 用户 |
 
 
 ## §3.11 实现与验证状态（2026-12-11，HEAD 本轮；不得宣称预览与导出已一致）
@@ -384,7 +385,7 @@ Task 7 接口名称（对应设计稿第 4、7 节「合成之后」/ S1；编�
 | 3 | 导出克隆只在代码逻辑层单独编辑 | `applyExportCloneEdit` + 队列标记/清单专测 | document/editor_ui 专测 | 无用户编辑入口（按设计） |
 | 4 | 代理/rgba128 | 设计评估删除；四助手未同意删码 | 仍有 `rgba128-pts-v1` / agent.so 128 行为 | **不删**；产品监视器勿当节目帧；一致性测须用 worktree rebuilt `.so` |
 | 5 | 字幕进同一合成器 / fontRefs 可写 | encodeS1 画字幕；字形缺则诚实失败 | UI 字幕 64/64；SDK 字幕相关 pec | 演示字体不得冒充 fontRefs |
-| 6 | Web 入队媒体+字体字节快照 | require + store + webMediaProbe | editor_ui/web wiring 专测 | **种子/恢复媒体**未 register 时入队诚实失败（仍缺口） |
+| 6 | Web 入队媒体+字体字节快照 | require + store + webMediaProbe + session registerWebExportMediaUris | editor_ui/web wiring 专测 | 不可 fetch 的种子 URI 仍诚实失败；六端未验 |
 | 7 | 播放中改增益/静音/solo 重新准备 | fingerprint + monitor prepare 路径 | fingerprint 专测 | 真机六端未验 |
 | 8 | 轨道 gainDb 属节目声音并钉克隆 | pin `trackGainsByTrackId` + combine | document/editor_ui 专测 | 混音台试听仍非节目声 |
 | 9 | 文件 LUT 进合成器、字幕前 | `s2_file_lut` + compositor | document pec LUT 专测绿 | 缺 cube 诚实失败 |

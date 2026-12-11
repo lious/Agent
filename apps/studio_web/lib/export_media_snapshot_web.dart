@@ -18,7 +18,17 @@ final class WebExportByteSnapshotStore {
   final Map<String, Uint8List> _bytesByFontRef = {};
   int _jobSeq = 0;
 
-  void registerMediaBytes(String uri, Uint8List bytes) {
+  bool hasMediaBytes(String uri) {
+    final bytes = _bytesByUri[uri];
+    return bytes != null && bytes.isNotEmpty;
+  }
+
+  bool hasFontBytes(String fontRef) {
+    final bytes = _bytesByFontRef[fontRef];
+    return bytes != null && bytes.isNotEmpty;
+  }
+
+    void registerMediaBytes(String uri, Uint8List bytes) {
     if (uri.isEmpty || bytes.isEmpty) {
       throw StateError('WEB_EXPORT_SNAPSHOT_EMPTY_MEDIA');
     }

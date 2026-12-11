@@ -59,3 +59,21 @@ void registerWebCaptionFont(String fontRef, Uint8List bytes) {
 
 /// Decode a data: URL or UTF-8 text into bytes for tests / fixtures.
 Uint8List bytesFromUtf8(String text) => Uint8List.fromList(utf8.encode(text));
+
+/// Ensure media-bin URIs that bypass [webMediaProbe] (seeded / restored) still
+/// have bytes in [webExportByteSnapshotStore] before a sync enqueue snapshot.
+/// Fetch failures leave the URI unregistered so enqueue honest-fails.
+Future<void> registerWebExportMediaUris(Iterable<String> uris) async {
+  for (final uri in uris) {
+    if (uri.isEmpty) continue;
+    if (webExportByteSnapshotStore.hasMediaBytes(uri)) continue;
+    try {
+      final bytes = await _fetchBytes(uri);
+      if (bytes.isEmpty) continue;
+      webExportByteSnapshotStore.registerMediaBytes(uri, bytes);
+    } catch (_) {
+      // Leave unregistered; requireExportMediaSnapshot refuses at enqueue.
+    }
+  }
+}
+

@@ -35,4 +35,14 @@ void main() {
     // Must stay web-safe: no dart:io in the snapshot helper.
     expect(storeSrc.contains("import 'dart:io'"), isFalse);
   });
+
+  test('web registers media-bin URIs that bypass mediaProbe (seeded/restored)', () {
+    final mainSrc = _webMain().readAsStringSync();
+    final probe = File('lib/web_media_probe.dart').readAsStringSync();
+    final storeSrc = _webStore().readAsStringSync();
+    expect(storeSrc.contains('hasMediaBytes'), isTrue);
+    expect(probe.contains('registerWebExportMediaUris'), isTrue);
+    expect(mainSrc.contains('registerWebExportMediaUris'), isTrue);
+    expect(mainSrc.contains('originalMediaBinUriByAssetId'), isTrue);
+  });
 }

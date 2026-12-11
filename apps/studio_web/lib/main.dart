@@ -71,7 +71,15 @@ void main() => runApp(
       session.professional.exportFontSnapshotCopier =
           webExportByteSnapshotStore.snapshotFonts;
       // Import path: mediaProbe=webMediaProbe registers bytes before putMedia.
-      // Seeded/restored entries without registerMediaBytes honest-fail on enqueue.
+      // Seeded/restored bins: register any media-bin URI not yet in the store
+      // (fetch when possible). Still-missing bytes honest-fail at enqueue.
+      void ensureSeededMediaRegistered() {
+        final uris = session.originalMediaBinUriByAssetId.values;
+        // ignore: discarded_futures
+        registerWebExportMediaUris(uris);
+      }
+      ensureSeededMediaRegistered();
+      session.addListener(ensureSeededMediaRegistered);
     },
   ),
 );
