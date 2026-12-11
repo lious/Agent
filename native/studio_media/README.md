@@ -46,3 +46,10 @@ Same `src/studio_media.cpp` program-compose path (`sm_preview`), not a simplifie
 4. Verify: `node build-wasm/sm_preview_wasm.js /abs/input.mp4 0/1 /tmp/out.rgba` (NODERAWFS).
 
 Flutter Web still loads media via `dart:io` `DynamicLibrary` on desktop only; wasm is not wired into `packages/studio_media` yet. Pulse is compile-time off. Do not mark Web acceptance passed.
+
+### Modular wasm + MEMFS (browser-shaped FS)
+
+- `native/studio_media/wasm/build.sh` → `wasm/build/studio_media.{js,wasm}` (`MODULARIZE`, `FORCE_FILESYSTEM`).
+- `native/studio_media/wasm/studio_media_wasm_host.js` mounts media with `FS.writeFile` (MEMFS), then calls `sm_preview` / `sm_export`.
+- Optional GPL slice: `tool/build_ffmpeg_wasm_x264.sh` + `/workspace/toolchains/x264-wasm` (does **not** change `LICENSE.core`).
+- Dart: `package:studio_web_media/wasm_studio_media.dart` (`WasmStudioMedia`). Official checks: `packages/studio_web_media/test/wasm_studio_media_memfs_node_test.dart` under Node. A real browser page load is still required before claiming browser verification.

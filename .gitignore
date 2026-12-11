@@ -40,3 +40,5 @@ native/studio_media/third_party/
 
 # studio_media wasm intermediate (regenerate via tool/build_wasm_preview.sh)
 native/studio_media/build-wasm/
+
+native/studio_media/wasm/build/

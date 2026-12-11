@@ -448,7 +448,7 @@ v2、v3 的要求：这些效果都只能由节目合成器算出并画进节目
 | macOS | 同一 native 合成代码编译为 macOS 库 | 未核对到 macOS 构建；待实现/待验证 | 诚实失败 |
 | Android | 同一 native 合成代码编译为 Android 库 | 未核对到 Android 构建；待实现/待验证 | 诚实失败 |
 | iOS | 同一 native 合成代码编译进 iOS 应用 | 未核对到 iOS 构建；待实现/待验证 | 诚实失败 |
-| Web | 同一 native 合成代码的 wasm 构建 | 2026-12-11（续）：`/workspace/toolchains/emsdk` 已装 emcc 7.0.5；`tool/build_ffmpeg_wasm.sh` + `tool/build_wasm_preview.sh` 用同一份 `studio_media.cpp`（Pulse 关闭）编出 `sm_preview` wasm。与同版 FFmpeg 7.1.1 宿主静态链对照，`artifacts/local-video/input.mp4` @0/1 节目帧 RGBA **字节一致**。对照产品 `libstudio_media.so`（系统 FFmpeg 7.1.6 SIMD）有小差分（max|Δ|≤3，非同库）。**仍未接到** Flutter Web：`packages/studio_media` 仍 `dart:io`+`DynamicLibrary`；浏览器 FS/媒体字节挂载未做；`sm_export` 需 libx264（本 wasm FFmpeg 切片未编入）；png 解码因 zlib wrapper 未开。不得用 WebCodecs/ffmpeg.wasm 冒充同一合成器；不得标 Web 通过或宣称预览与导出一致 | 诚实失败 |
+| Web | 同一 native 合成代码的 wasm 构建 | 2026-12-11（续 2）：emcc 7.0.5；`wasm/build.sh` 编同一份 `studio_media.cpp`（Pulse 关）为 `StudioMediaModule`；`studio_media_wasm_host.js` 用 **MEMFS** `mountBytes`（非 NODERAWFS）。Node 官方测：`sm_preview` 与同版 FFmpeg 7.1.1 像素金值一致；`sm_export` 已链入 **libx264**（GPL，未改 LICENSE.core），`preEncoderSamples[0]` 与同次 MEMFS `sm_preview` **字节一致**，写出可 probe 的 mp4。Dart：`packages/studio_web_media` 的 `WasmStudioMedia`（`dart:js_interop`，lib 无 `dart:io`）。**仍缺：** 真实浏览器页加载/注入未跑（不得写成浏览器已验证）；`apps/studio_web` 尚未注入 `WasmStudioMedia`/`S1NativeCpuFrameSource`；`packages/studio_media` 桌面 FFI 未改；png zlib wrapper 仍未开。不得标 Web 通过或宣称预览与导出一致 | 诚实失败 |
 
 - 解码和编码可以按端不同（平台解码器、编码器），但它们只能在合成**之前**提供源帧、在合成**之后**编码节目帧，不能参与效果求值。
 - **Linux 上的对照不能写成六端已经一致。** 每一端都要在该端比较同一时刻的节目帧与成片抽帧，才算该端一致。
