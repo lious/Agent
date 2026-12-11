@@ -1353,6 +1353,7 @@ v2 之后的下一步改为下面的「后续阶段 S1」，不再沿用两条�
 | 280 | `audit-3-4-20261211.md`；`task13_s1_h264_bitrate_status_test`；`job_result_duration_uses_sequence_not_ruler_test` | 逐条核对 §3/§4/3.9–3.11 | 用户要求列状态并补缺测 | **核对表**见 `docs/studio/preview-export-consistency/audit-3-4-20261211.md`。**补测：** S1 H.264 不加 ExportPreset 12000 kbps `-b:v`；`videoBitrateTier` 标签不影响 preset kbps（不改编码、不发明档位数值）。audio-only `jobResults.durationUs` 用钉住序列时长。淡化仍 RULE_GAP。未推送；不得宣称一致 | 用户 t556u |
 | 281 | `design.md` 4.8.1；`audit-3-4-20261211.md`；`task13_fade_and_bus_effect_status_test` | 淡化 RULE_GAP；核对表 3.9.8 写 UI 未补 | 父级：核实淡化入口；补草案；改正清单 UI | **核实：** `planBookendAfade` 只写 `professionalData.bookendAfade`（未运行 FFmpeg）；sdk/document/media 无读者；inspector 声明 wipe/dissolve 不自动 afade；无片段淡化产品入口。**草案 4.8.1**（待审）：优先复用 `officialClipGain`/`GainEnvelope`；不沿用 professionalData→filterGraph 作节目声；引用 BookendAfadePreset 秒数/曲线为待审问题。**3.9.8 改正**为 IMP+TEST（`pro-queue-export-clone-edit-list`）。总线 effectIds 无写入、非空 BOTH_REFUSE。审前不改产品。未推送；不得宣称一致 | 用户 t556u |
 | 282 | `task13_h264_decode_delta_decompose_test`；`audit-3-4-20261211.md`；本表 | 成片相对节目帧 H.264 差 max=70；能否结为允许量化未拆开 | 用户 t582u / 父级：拆开格式转换、压缩、色彩解释；对照 ProRes 与 12000k | **分解（input.mp4 320×180 帧0，不改产品编码）：** 总量 max=70 meanAbs≈1.63；A RGBA→yuv420p→RGBA 无有损 max=39（bt709/tv=42；ffv1=39）；B qp0/yuv420p vs 监视器 max=42，qp0 vs 产品 max=66（与 A 不可加）；C 默认解码=强制 tv（0）；强制 pc max=4；错误 smpte170m 矩阵 max=64（默认不做）；产品 ProRes profile3 pix_fmt=yuv444p10le vs 监视器 max=51 diff=9468 meanAbs≈0.21；测试内 S1+`-b:v 12000k` max=40（≈格式底）。**判断：** 节目帧对照为 RGBA；H.264 `-pix_fmt yuv420p` 是合成后另一次像素格式转换；按 1.2 第 3 条「编码只能沿用、不能另做一次颜色转换」**不能**结为仅允许的编码器量化。3.2 写合成终点 SDR YUV420 与现状 RGBA 再转冲突 → **待其他 bot 审**。不自定通过阈值；未改产品编码；未推送；不得宣称一致 | 用户 t582u |
+| 283 | `program-frame-pixel-format-fix-20261211.md`；本表；`audit-3-4-20261211.md` | 四家同意解码差不能结为允许量化；节目帧缓冲未写清 | 用户 t583u：解决缺口（本轮只做规划） | **只读缓冲链：** native 终点 SDR YUV420（`studio_media.cpp` 451–452）→ `preview_pixels` 转 RGBA（1037–1085 / 1182）→ `S1NativeCpuFrameSource` 返回 RGBA（140–149）→ LUT/字幕在 RGBA（`s1_program_compositor.dart` 133–135；`s2_file_lut.dart` 174–196）→ 监视器显示 RGBA（`program_compositor_monitor.dart` 620、670–676）→ encodeS1 写 raw RGBA 再 `-pix_fmt yuv420p`（`s1_offline_program_frame_export_io.dart` 211–216、298–301、256–257）；ProRes 不设 pix_fmt，成片 `yuv444p10le`。**判断：** 最终节目帧是 LUT/字幕后的 RGBA；native 内部 YUV420 不是最终节目帧。修法草案见新文件；建议选项 A（合成器内定可沿用终点）；待其他 bot 决定终点格式与 ProRes。未改产品编码；未推送；不得宣称一致 | 用户 t583u |
 
 
 
@@ -1434,3 +1435,9 @@ v5 的送审结论（历史）：本稿已由 v4 修订为 **v5**。用户 t481u
 啾啾判断：分贝相加可以作为将来求值时的叠加说明。它不能作为把和写回已存手调关键帧的规则，因为写回会换掉手调点，之后的静态音量修改也会失效，再施加淡化还会重复叠加。片段已有非 0 静态增益或音量关键帧时，诚实失败，不写入，不覆盖手调音量。没有手调音量时是否可以把 dB 直线淡化写成关键帧，仍受「片段淡化时长和曲线目前没有已有依据，等价曲线之前诚实失败」约束，这一轮不定为可写入。
 
 这条结论是草案修订，请其他 bot 再审。同意之前不按 4.8.1 改产品代码。不得宣称预览与导出已经一致。
+
+#### 节目帧像素格式修法草案（2026-12-11，用户 t583u）
+
+四家已同意第一个缺口不能结为允许的编码损失。本轮只做规划：只读查清缓冲链，写出修法草案 `docs/studio/preview-export-consistency/program-frame-pixel-format-fix-20261211.md`（修改记录第 283 行）。
+
+要点：最终节目帧在现状是 LUT/字幕之后的 RGBA；native 的 SDR YUV420 只是节点内部终点。建议选项 A——在合成器内定下编码可沿用的终点，监视器与验证回到同一表示；H.264 不再从 RGBA 另转 `yuv420p`。终点选 YUV420 还是 RGBA、以及 ProRes 是否允许自选格式，待其他 bot 决定。同意之前不改产品编码。不得宣称预览与导出已经一致。
