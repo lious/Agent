@@ -448,7 +448,7 @@ v2、v3 的要求：这些效果都只能由节目合成器算出并画进节目
 | macOS | 同一 native 合成代码编译为 macOS 库 | 未核对到 macOS 构建；待实现/待验证 | 诚实失败 |
 | Android | 同一 native 合成代码编译为 Android 库 | 未核对到 Android 构建；待实现/待验证 | 诚实失败 |
 | iOS | 同一 native 合成代码编译进 iOS 应用 | 未核对到 iOS 构建；待实现/待验证 | 诚实失败 |
-| Web | 同一 native 合成代码的 wasm 构建 | 未核对到 `studio_media` 的 wasm 构建；`studio_web_media` 注明 ffmpeg.wasm 不是默认；`studio_text_shaper` 有 wasm 排字，但 GLES 绘制不在该切片 | 诚实失败 |
+| Web | 同一 native 合成代码的 wasm 构建 | 2026-12-11 已核对：`native/studio_media` 无 wasm/emcc 构建脚本或产物；本机 PATH 与 `/workspace/toolchains` 无 `emcc`/emsdk。`studio_web_media` 仍注明 ffmpeg.wasm 不是默认，走 WebCodecs；`studio_text_shaper` 另有 wasm 排字（`wasm-ot-deps`），不是 `studio_media` 节目合成。Web 端节目合成器未验证，不得标成通过 | 诚实失败 |
 
 - 解码和编码可以按端不同（平台解码器、编码器），但它们只能在合成**之前**提供源帧、在合成**之后**编码节目帧，不能参与效果求值。
 - **Linux 上的对照不能写成六端已经一致。** 每一端都要在该端比较同一时刻的节目帧与成片抽帧，才算该端一致。
