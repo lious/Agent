@@ -265,6 +265,16 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
       '${width}x$height',
       '-framerate',
       '${encodeFps.n}/${encodeFps.d}',
+      // Final program YUV420 is SDR BT.709 limited — tag input so ffmpeg does
+      // not auto-insert YUV→RGB→YUV matrix convert toward output bt709/tv.
+      '-color_primaries',
+      'bt709',
+      '-color_trc',
+      'bt709',
+      '-colorspace',
+      'bt709',
+      '-color_range',
+      'tv',
       '-i',
       raw.path,
       '-frames:v',
@@ -375,6 +385,10 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
       throw const StudioException('S1_AUDIO_ONLY_PRESET_NOT_SUPPORTED');
   }
 
+  // Tag rawvideo as BT.709 limited (final program frame). Untagged input +
+  // output -color_range tv makes ffmpeg auto_scale via intermediate RGB and
+  // destroys already-correct limited YUV420 (design: H.264 feeds this plane
+  // directly).
   final args = <String>[
     '-v',
     'error',
@@ -386,6 +400,14 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
     '${encodeWidth}x$encodeHeight',
     '-r',
     '${encodeFps.n}/${encodeFps.d}',
+    '-color_primaries',
+    'bt709',
+    '-color_trc',
+    'bt709',
+    '-colorspace',
+    'bt709',
+    '-color_range',
+    'tv',
     '-i',
     raw.path,
   ];
