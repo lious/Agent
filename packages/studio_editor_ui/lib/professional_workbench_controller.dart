@@ -367,7 +367,10 @@ class ProfessionalWorkbenchController {
       payload['projectDocument'] = project;
       // Carry project captions into clone timeline so encodeS1 snapshot
       // captionEntries match fixedProjectJson (no S4_CAPTION_SNAPSHOT_MISMATCH).
-      payload['captions'] = doc.captionEntriesFromProjectJson(project);
+      payload['captions'] = doc.captionEntriesFromProjectJson(
+        project,
+        visibleOnly: true,
+      );
       final fonts = project['captionFonts'];
       if (fonts is List) {
         payload['captionFonts'] = [for (final f in fonts) f.toString()];
