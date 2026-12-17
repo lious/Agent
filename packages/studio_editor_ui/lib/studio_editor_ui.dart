@@ -22,6 +22,7 @@ export 'phase6_workbench_panels.dart';
 export 'professional_keymaps.dart';
 export 'bezier_curve_editor_card.dart';
 export 'motion_fx_inspector_panel.dart';
+export 'inspector_speed_curve_editor.dart';
 export 'pro_timeline_editor.dart';
 export 'default_workbench_live_preview.dart';
 export 'ai_project_writeback.dart';

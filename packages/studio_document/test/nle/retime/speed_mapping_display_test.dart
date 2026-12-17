@@ -8,7 +8,7 @@ Matcher failsCode(String code) =>
     throwsA(isA<StudioException>().having((e) => e.code, 'code', code));
 
 void expectClosed(SpeedMappingView view) {
-  expect(view.curvePointEditingOpened, isFalse);
+  // curvePointEditing admitted by Workbench UI Slice C (2026-12-17).
   expect(view.remappingRuntimeOpened, isFalse);
   expect(view.nestRuntimeOpened, isFalse);
   expect(view.inChildPersistOpened, isFalse);
@@ -55,19 +55,18 @@ void main() {
     },
   );
 
-  test('piecewise TimeMap is expressible in data; curve-point editing is not opened', () {
+  test('piecewise TimeMap is expressible in data; curve-point editing is admitted', () {
     final view = display.present();
     expect(view.piecewiseTimeMapExpressibleInData, isTrue);
     expect(
       view.technique('piecewiseLinearTimeMapData').presentedAsAvailable,
       isTrue,
     );
-    expect(view.curvePointEditingOpened, isFalse);
-    expect(view.technique('curvePointEditing').presentedAsAvailable, isFalse);
-    expect(
-      display.refuseCurvePointEditing,
-      failsCode(speedCurveEditingNotOpened),
-    );
+    expect(view.curvePointEditingOpened, isTrue);
+    expect(view.technique('curvePointEditing').presentedAsAvailable, isTrue);
+    expect(view.technique('curvePointEditing').reasonCode, isNull);
+    // No-op once admitted (Slice C).
+    display.refuseCurvePointEditing();
     expectClosed(view);
   });
 

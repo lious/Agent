@@ -46,7 +46,7 @@ final class SpeedMappingView {
   Q get uiRateMin => uiConstantRateMin;
   Q get uiRateMax => uiConstantRateMax;
   bool get piecewiseTimeMapExpressibleInData => true;
-  bool get curvePointEditingOpened => false;
+  bool get curvePointEditingOpened => true;
   bool get remappingRuntimeOpened => false;
   bool get nestRuntimeOpened => false;
   bool get inChildPersistOpened => false;
@@ -86,8 +86,7 @@ final class SpeedMappingDisplay {
         ),
         SpeedTechniqueView(
           id: 'curvePointEditing',
-          availability: SpeedAvailability.refused,
-          reasonCode: speedCurveEditingNotOpened,
+          availability: SpeedAvailability.admitted,
         ),
         SpeedTechniqueView(
           id: 'reverse',
@@ -141,9 +140,9 @@ final class SpeedMappingDisplay {
     throw const StudioException(retimeInterpUnsupported, 'optical-flow');
   }
 
-  Never refuseCurvePointEditing() {
-    throw const StudioException(speedCurveEditingNotOpened);
-  }
+  /// Curve-point editing UI is admitted (Workbench UI Slice C, 2026-12-17).
+  /// Kept as a no-op for call-site stability; no longer refuses.
+  void refuseCurvePointEditing() {}
 
   Never refuseRemappingRuntime() {
     throw const StudioException(speedRemappingRuntimeClosed);
