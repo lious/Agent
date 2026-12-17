@@ -39,7 +39,7 @@
 1. 不同意 `810b6fdc`：字幕断言先确认最终 YUV420 stage，实际比较却读 `preEncoderRgbaDiagnostic`（转 YUV 之前的诊断 RGBA），证明不了字幕留在最终节目帧里。
 2. 导出每帧双次合成：诊断 RGBA 与最终 YUV420 不是同一次 `composePixels` 出来的。
 
-跨端没有复跑测试；这不是合入，也不表示预览与导出已经一致。
+跨端在 `d9519f50` 上从仓库根目录复跑并报告了结果（Linux：`studio_document` 131 通过、`studio_editor_ui` 96 通过、`studio_sdk` 带字体 143 通过、无字体 142 通过 1 失败 `S1_CAPTIONS_UNSUPPORTED`）；这不是合入，也不表示预览与导出已经一致。
 
 ## 2. 没有改变的事
 
