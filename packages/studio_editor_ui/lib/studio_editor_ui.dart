@@ -130,7 +130,17 @@ class _FoundationAppState extends State<FoundationApp>
       _assFallbackFonts = TextEditingController(),
       _assAvailableFonts = TextEditingController(),
       _assPlayRes = TextEditingController(text: '1920x1080'),
-      _assScriptCoverage = TextEditingController();
+      _assScriptCoverage = TextEditingController(),
+      _motionEnterDuration = TextEditingController(text: '300'),
+      _motionExitDuration = TextEditingController(text: '250'),
+      _motionLoopPeriod = TextEditingController(text: '800'),
+      _motionLoopAmplitude = TextEditingController(text: '150');
+  String _motionEnterPreset = 'none';
+  String _motionEnterDirection = 'left';
+  String _motionEnterEasing = 'easeOut';
+  String _motionExitPreset = 'none';
+  String _motionExitDirection = 'right';
+  String _motionLoopPreset = 'none';
   final _markerLabel = TextEditingController(text: 'Marker'),
       _markerTime = TextEditingController(text: '0'),
       _markerDuration = TextEditingController(text: '0'),
@@ -879,6 +889,10 @@ class _FoundationAppState extends State<FoundationApp>
       _assAvailableFonts,
       _assPlayRes,
       _assScriptCoverage,
+      _motionEnterDuration,
+      _motionExitDuration,
+      _motionLoopPeriod,
+      _motionLoopAmplitude,
       _markerLabel,
       _markerTime,
       _markerDuration,
@@ -2612,6 +2626,237 @@ class _FoundationAppState extends State<FoundationApp>
   void _setCues(List<CaptionCue> Function(List<CaptionCue>) change) =>
       _edit(() => SetCaptions(CaptionStore(change(_cues))));
 
+  void _loadCaptionMotionForm(String captionId) {
+    final spec = widget.workspace.captionMotionFor(captionId);
+    if (spec == null) {
+      _motionEnterPreset = 'none';
+      _motionEnterDirection = 'left';
+      _motionEnterEasing = 'easeOut';
+      _motionEnterDuration.text = '300';
+      _motionExitPreset = 'none';
+      _motionExitDirection = 'right';
+      _motionExitDuration.text = '250';
+      _motionLoopPreset = 'none';
+      _motionLoopPeriod.text = '800';
+      _motionLoopAmplitude.text = '150';
+      return;
+    }
+    _motionEnterPreset = spec.enter.preset;
+    _motionEnterDirection = spec.enter.direction ?? 'left';
+    _motionEnterEasing = spec.enter.easing;
+    _motionEnterDuration.text =
+        spec.enter.preset == 'none' ? '300' : '${spec.enter.durationMs}';
+    _motionExitPreset = spec.exit.preset;
+    _motionExitDirection = spec.exit.direction ?? 'right';
+    _motionExitDuration.text =
+        spec.exit.preset == 'none' ? '250' : '${spec.exit.durationMs}';
+    _motionLoopPreset = spec.loop.preset;
+    _motionLoopPeriod.text =
+        spec.loop.preset == 'none' ? '800' : '${spec.loop.cycleMs}';
+    _motionLoopAmplitude.text =
+        spec.loop.preset == 'none' ? '150' : '${spec.loop.amplitudePermille}';
+  }
+
+  CaptionMotionSpec _buildCaptionMotionSpec() {
+    int parseInt(TextEditingController c, String field) {
+      final v = int.tryParse(c.text.trim());
+      if (v == null) throw StudioException(kCaptionMotionInvalid, field);
+      return v;
+    }
+
+    final enter = _motionEnterPreset == 'none'
+        ? CaptionMotionEnter.none()
+        : CaptionMotionEnter(
+            preset: _motionEnterPreset,
+            durationMs: parseInt(_motionEnterDuration, 'enter.durationMs'),
+            direction: _motionEnterPreset == 'slideIn'
+                ? _motionEnterDirection
+                : null,
+            easing: _motionEnterEasing,
+          );
+    final exit = _motionExitPreset == 'none'
+        ? CaptionMotionExit.none()
+        : CaptionMotionExit(
+            preset: _motionExitPreset,
+            durationMs: parseInt(_motionExitDuration, 'exit.durationMs'),
+            direction: _motionExitPreset == 'slideOut'
+                ? _motionExitDirection
+                : null,
+          );
+    final loop = _motionLoopPreset == 'none'
+        ? CaptionMotionLoop.none()
+        : CaptionMotionLoop(
+            preset: _motionLoopPreset,
+            cycleMs: parseInt(_motionLoopPeriod, 'loop.cycleMs'),
+            amplitudePermille: parseInt(
+              _motionLoopAmplitude,
+              'loop.amplitudePermille',
+            ),
+          );
+    return CaptionMotionSpec(enter: enter, exit: exit, loop: loop);
+  }
+
+  List<Widget> _captionMotionControls() {
+    final selectedId = _captionSelected;
+    final activeSpec = selectedId == null
+        ? null
+        : widget.workspace.captionMotionFor(selectedId);
+    final enterItems = kEnterPresets.toList();
+    final exitItems = kExitPresets.toList();
+    final loopItems = kLoopPresets.toList();
+    final dirItems = kDirections.toList();
+    final easingItems = kEasings.toList();
+    return [
+      const Divider(),
+      const Text(
+        '字幕动效（studio.captionMotion.v2 · 仅工程字幕 · 支持撤销/重做）',
+        style: TextStyle(fontSize: 16),
+      ),
+      Text(
+        key: const Key('caption-motion-summary'),
+        selectedId == null
+            ? '请先在上方选择一条工程字幕'
+            : activeSpec == null
+            ? '当前字幕 $selectedId：未配置动效'
+            : '当前字幕 $selectedId：入场=${activeSpec.enter.preset}(${activeSpec.enter.durationMs}ms) · 出场=${activeSpec.exit.preset}(${activeSpec.exit.durationMs}ms) · 循环=${activeSpec.loop.preset}',
+      ),
+      Wrap(
+        spacing: 12,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          DropdownButton<String>(
+            key: const Key('caption-motion-enter-preset'),
+            value: _motionEnterPreset,
+            items: [
+              for (final p in enterItems)
+                DropdownMenuItem(value: p, child: Text('入场: $p')),
+            ],
+            onChanged: _busy
+                ? null
+                : (v) {
+                    if (v != null) setState(() => _motionEnterPreset = v);
+                  },
+          ),
+          if (_motionEnterPreset == 'slideIn')
+            DropdownButton<String>(
+              key: const Key('caption-motion-enter-direction'),
+              value: _motionEnterDirection,
+              items: [
+                for (final d in dirItems)
+                  DropdownMenuItem(value: d, child: Text('方向: $d')),
+              ],
+              onChanged: _busy
+                  ? null
+                  : (v) {
+                      if (v != null) setState(() => _motionEnterDirection = v);
+                    },
+            ),
+          if (_motionEnterPreset != 'none')
+            DropdownButton<String>(
+              key: const Key('caption-motion-enter-easing'),
+              value: _motionEnterEasing,
+              items: [
+                for (final e in easingItems)
+                  DropdownMenuItem(value: e, child: Text('缓动: $e')),
+              ],
+              onChanged: _busy
+                  ? null
+                  : (v) {
+                      if (v != null) setState(() => _motionEnterEasing = v);
+                    },
+            ),
+          DropdownButton<String>(
+            key: const Key('caption-motion-exit-preset'),
+            value: _motionExitPreset,
+            items: [
+              for (final p in exitItems)
+                DropdownMenuItem(value: p, child: Text('出场: $p')),
+            ],
+            onChanged: _busy
+                ? null
+                : (v) {
+                    if (v != null) setState(() => _motionExitPreset = v);
+                  },
+          ),
+          if (_motionExitPreset == 'slideOut')
+            DropdownButton<String>(
+              key: const Key('caption-motion-exit-direction'),
+              value: _motionExitDirection,
+              items: [
+                for (final d in dirItems)
+                  DropdownMenuItem(value: d, child: Text('出场方向: $d')),
+              ],
+              onChanged: _busy
+                  ? null
+                  : (v) {
+                      if (v != null) setState(() => _motionExitDirection = v);
+                    },
+            ),
+          DropdownButton<String>(
+            key: const Key('caption-motion-loop-preset'),
+            value: _motionLoopPreset,
+            items: [
+              for (final p in loopItems)
+                DropdownMenuItem(value: p, child: Text('循环: $p')),
+            ],
+            onChanged: _busy
+                ? null
+                : (v) {
+                    if (v != null) setState(() => _motionLoopPreset = v);
+                  },
+          ),
+        ],
+      ),
+      if (_motionEnterPreset != 'none')
+        _path(
+          'caption-motion-enter-duration',
+          '入场时长（ms）',
+          _motionEnterDuration,
+        ),
+      if (_motionExitPreset != 'none')
+        _path(
+          'caption-motion-exit-duration',
+          '出场时长（ms）',
+          _motionExitDuration,
+        ),
+      if (_motionLoopPreset != 'none') ...[
+        _path('caption-motion-loop-period', '循环周期（ms）', _motionLoopPeriod),
+        _path(
+          'caption-motion-loop-amplitude',
+          '循环幅度（permille）',
+          _motionLoopAmplitude,
+        ),
+      ],
+      Wrap(
+        spacing: 8,
+        children: [
+          OutlinedButton(
+            key: const Key('caption-motion-apply'),
+            onPressed: _busy || selectedId == null
+                ? null
+                : () => _edit(
+                    () => SetCaptionMotion(
+                      captionId: selectedId,
+                      spec: _buildCaptionMotionSpec(),
+                    ),
+                  ),
+            child: const Text('应用动效'),
+          ),
+          OutlinedButton(
+            key: const Key('caption-motion-clear'),
+            onPressed: _busy || selectedId == null
+                ? null
+                : () => _edit(
+                    () => SetCaptionMotion(captionId: selectedId, spec: null),
+                  ),
+            child: const Text('清除动效'),
+          ),
+        ],
+      ),
+    ];
+  }
+
   CaptionCue? get _selectedSourceCaptionCue {
     if (_captionSelected == null) return null;
     for (final cue in _cues) {
@@ -2999,8 +3244,10 @@ class _FoundationAppState extends State<FoundationApp>
             : () => setState(() {
                 _captionSelected = cue.id;
                 _captionText.text = cue.text;
+                _loadCaptionMotionForm(cue.id);
               }),
       ),
+    ..._captionMotionControls(),
     const Text(
       'Deterministic single caption-track overlap rejection. New and imported cues that sit fully on a unique covering clip default to clipLocal and follow that host on MoveClips; cues in a gap or spanning a cut stay absolute. Make selected cue absolute keeps that cue at authored times; Anchor selected cue to covering clip re-attaches an absolute cue as clipLocal. Anchor selected cue to source of covering clip stores a source-window range and reprojects from the host linear time map when that window still covers the cue; an interval that would uncover or crop a source cue refuses the whole command. New cues never default to source. Project styles, words, speakers, and MP4 text burn-in remain refused. ASS sidecar export requires an explicit registered font/layout policy: a missing requested font is listed with its substitute and may change layout, and is never written as the original family. This is a supported static ASS subset, not lossless effect roundtrip or deterministic shaping. Ripple and insert interval crop/split of absolute and clipLocal cues stay as already delivered. No silent text loss.',
     ),

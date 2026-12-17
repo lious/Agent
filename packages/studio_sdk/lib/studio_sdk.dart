@@ -1895,6 +1895,21 @@ final class StudioWorkspace {
   /// Codeless refusals (`notConfirmed`, `notSourceAnchored`,
   /// `noSourceIntersection`) return the unchanged document without inserting a
   /// command into repository history; coded refusals throw [StudioException].
+  /// Read-only lookup of `studio.captionMotion.v2` for [captionId].
+  CaptionMotionSpec? captionMotionFor(String captionId) =>
+      readProjectCaptionMotion(current.toJson()).byCaptionId[captionId];
+
+  /// Sets or clears `studio.captionMotion.v2` for [captionId] in repository
+  /// command history (snapshot undo/redo).
+  ProjectDocument setCaptionMotion({
+    required String captionId,
+    CaptionMotionSpec? spec,
+    required BigInt expectedRevision,
+  }) => edit(
+    SetCaptionMotion(captionId: captionId, spec: spec),
+    expectedRevision: expectedRevision,
+  );
+
   ProjectDocument explicitSourceCaptionCrop({
     required String captionId,
     required Q removeStart,

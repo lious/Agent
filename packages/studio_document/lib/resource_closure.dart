@@ -32,7 +32,7 @@ Map<String, dynamic> projectResourceClosure(ProjectDocument project) {
     }
   }
 
-  if ((d['extensions'] as Map).isNotEmpty) {
+  if (!hasOnlyAdmittedCaptionMotionExtension(d)) {
     issues.add({
       'code': 'UNRESOLVED_EXTENSION_CLOSURE',
       'path': '/extensions',
