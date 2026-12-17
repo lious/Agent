@@ -12,6 +12,7 @@ import 'motion_fx_inspector_panel.dart';
 import 'audio_loudness_limiter_panel.dart';
 import 'phase6_workbench_panels.dart';
 import 'closed_items_entry_shell.dart';
+import 'inspector_file_lut_push_controls.dart';
 import 'studio_platform_ux.dart';
 
 class ProfessionalEditingToolbar extends StatelessWidget {
@@ -90,6 +91,7 @@ class ProfessionalInspector extends StatelessWidget {
     required this.tab,
     this.loudnessController,
     this.closedItemsPlatform,
+    this.fileLutCubeTextPicker,
   });
   final ProfessionalWorkbenchController controller;
   final String tab;
@@ -98,6 +100,9 @@ class ProfessionalInspector extends StatelessWidget {
   /// Six platforms stay listed separately. Caller should pass the resolved
   /// host platform; Linux wiring alone is not a six-end pass.
   final ClosedItemsPlatform? closedItemsPlatform;
+
+  /// Slice B: host-injected .cube text picker (no dart:io in this package).
+  final FileLutCubeTextPicker? fileLutCubeTextPicker;
   @override
   Widget build(BuildContext context) {
     final c = controller;
@@ -141,6 +146,7 @@ class ProfessionalInspector extends StatelessWidget {
               ...phase33FrameShearWidgets(c),
               ...phase34DirectionalBlurWidgets(c),
               ...phase35SmartBlurWidgets(c),
+              InspectorPushTransitionControls(controller: c),
             ],
             '调色' => [
               ..._color(c),
@@ -160,6 +166,10 @@ class ProfessionalInspector extends StatelessWidget {
               ...phase33ChromashiftWidgets(c),
               ...phase34ExposureCompWidgets(c),
               ...phase35ColorHoldWidgets(c),
+              InspectorFileLutControls(
+                controller: c,
+                cubeTextPicker: fileLutCubeTextPicker,
+              ),
             ],
             '混音' => [
               ..._mixer(c),
