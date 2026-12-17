@@ -94,9 +94,22 @@ Map<String, dynamic> _prepareAudio(
         var pcm = Float32List.fromList(
           bytes.buffer.asFloat32List(bytes.offsetInBytes, decodeN * 2),
         );
+        final speedPointsRaw = segment['speedCurvePoints'];
         final timeMapRaw = segment['timeMap'];
         final rateRaw = segment['rate'];
-        if (timeMapRaw is Map) {
+        if (speedPointsRaw is List && speedPointsRaw.isNotEmpty) {
+          // G3: consume embedded speed-curve points via studio_document
+          // SpeedCurveMap — no second curve implementation here.
+          final curve = SpeedCurveMap.fromPoints([
+            for (final p in speedPointsRaw)
+              SpeedCurvePoint.fromJson(Map<String, dynamic>.from(p as Map)),
+          ]);
+          pcm = mapSpeedCurveStereoPcm(
+            source: pcm,
+            destFrames: destN,
+            map: curve,
+          );
+        } else if (timeMapRaw is Map) {
           final clipLike = {
             'timeMap': Map<String, dynamic>.from(timeMapRaw),
             'timelineRange': {

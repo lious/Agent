@@ -2,6 +2,7 @@ import 'package:studio_contracts/studio_contracts.dart';
 
 import 'time.dart';
 import 'retime.dart';
+import 'speed_curve.dart';
 
 /// Plain captions. New cues with a unique covering host default to clipLocal and
 /// follow that host on MoveClips. Existing or explicitly made-absolute cues stay
@@ -301,19 +302,30 @@ bool _sourceWindowCovers(Map clip, TimeRange local) {
   return local.start + local.duration <= srcDur;
 }
 
-TimeRange projectSourceCaptionTimeline(Map clip, TimeRange sourceLocal) {
+TimeRange projectSourceCaptionTimeline(
+  Map clip,
+  TimeRange sourceLocal, {
+  Map<String, dynamic>? project,
+}) {
   if (!_sourceWindowCovers(clip, sourceLocal)) {
     throw const StudioException('ANCHOR_OUT_OF_RANGE');
   }
-  // Design 3.11 item 10: piecewise uses RetimeMap.invert per endpoint;
+  // Design 3.11 item 10 + G3: piecewise / speedCurve use invert per endpoint;
   // still ANCHOR_OUT_OF_RANGE when the source window does not cover (not
   // INVALID_RANGE from invert).
-  final map = RetimeMap.fromClipTimeMap(clip);
   late final Q u0;
   late final Q u1;
   try {
-    u0 = map.invert(sourceLocal.start);
-    u1 = map.invert(sourceLocal.start + sourceLocal.duration);
+    final curve =
+        project == null ? null : speedCurveMapForClip(project, clip);
+    if (curve != null) {
+      u0 = curve.invert(sourceLocal.start);
+      u1 = curve.invert(sourceLocal.start + sourceLocal.duration);
+    } else {
+      final map = RetimeMap.fromClipTimeMap(clip);
+      u0 = map.invert(sourceLocal.start);
+      u1 = map.invert(sourceLocal.start + sourceLocal.duration);
+    }
   } on StudioException catch (e) {
     if (e.code == 'INVALID_RANGE') {
       throw const StudioException('ANCHOR_OUT_OF_RANGE');
@@ -442,7 +454,11 @@ void applySourceCaptionAbsolutes(
     }
     final srcStart = Q.fromJson(clip['sourceRange']['start']);
     final local = TimeRange(snap.absStart - srcStart, snap.duration);
-    final projected = projectSourceCaptionTimeline(clip, local);
+    final projected = projectSourceCaptionTimeline(
+      clip,
+      local,
+      project: Map<String, dynamic>.from(d),
+    );
     final hostId = clip['id'] as String;
     final prevStart = Q.fromJson(cue['timelineRange']['start']);
     final prevDur = Q.fromJson(cue['timelineRange']['duration']);
@@ -495,7 +511,11 @@ void followClipLocalCaptions(Map d, {String Function(String id)? nextVersion}) {
         Q.fromJson(anchor['range']['start']),
         Q.fromJson(anchor['range']['duration']),
       );
-      final next = projectSourceCaptionTimeline(clip, local);
+      final next = projectSourceCaptionTimeline(
+        clip,
+        local,
+        project: Map<String, dynamic>.from(d),
+      );
       final prevStart = Q.fromJson(cue['timelineRange']['start']);
       final prevDur = Q.fromJson(cue['timelineRange']['duration']);
       if (prevStart == next.start && prevDur == next.duration) {
@@ -691,7 +711,11 @@ void applyCaptionIntervalEdit(
         Q.fromJson(cue['anchor']['range']['start']),
         Q.fromJson(cue['anchor']['range']['duration']),
       );
-      final followed = projectSourceCaptionTimeline(host, local);
+      final followed = projectSourceCaptionTimeline(
+        host,
+        local,
+        project: Map<String, dynamic>.from(d),
+      );
       _emitCaptionPieces(
         cue,
         [(start: followed.start, duration: followed.duration)],

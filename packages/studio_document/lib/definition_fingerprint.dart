@@ -54,13 +54,17 @@ final class DefinitionFingerprinter {
     if ((d['transitions'] as List).isNotEmpty) requireDissolveProfile(d);
     if (hasLumaWipeEffects(d)) requireLumaWipeProfile(d);
     if (hasPushTransitionEffects(d)) requirePushTransitionProfile(d);
+    if (hasSpeedCurveEffects(d)) requireSpeedCurveProfile(d);
     if ((d['effects'] as List).any(
       (e) =>
           e['owner']['kind'] == 'track' ||
           (e['owner']['kind'] == 'sequence' &&
               !isAdmittedSequenceLumaWipe(d, e as Map) &&
               !isAdmittedSequencePushTransition(d, e as Map) &&
-              !isAdmittedSequenceFileLut(d, e as Map)),
+              !isAdmittedSequenceFileLut(d, e as Map)) ||
+          (e['owner']['kind'] == 'clip' &&
+              isSpeedCurveEffect(e as Map) &&
+              !isAdmittedClipSpeedCurve(d, e)),
     )) {
       throw const StudioException('DEFINITION_PROFILE_UNQUALIFIED');
     }
@@ -236,6 +240,12 @@ final class DefinitionFingerprinter {
           for (final id in body['effectIds']) {
             effect(id);
           }
+          for (final e in d['effects']) {
+            if (isAdmittedClipSpeedCurve(d, e as Map) &&
+                e['owner']['id'] == body['id']) {
+              child('effect', Map<String, dynamic>.from(e));
+            }
+          }
         case 'effect':
           const known = {
             'transform2d',
@@ -249,6 +259,7 @@ final class DefinitionFingerprinter {
             'textStyle',
             lumaWipeEffectType,
             pushTransitionEffectType,
+            speedCurveEffectType,
           };
           if (!known.contains(body['type']) ||
               (body['extensions'] as Map).isNotEmpty) {

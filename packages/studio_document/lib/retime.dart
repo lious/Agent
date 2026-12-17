@@ -1,5 +1,6 @@
 import 'package:studio_contracts/studio_contracts.dart';
 
+import 'speed_curve.dart';
 import 'time.dart';
 
 const retimeInterpUnsupported = 'RETIME_INTERP_UNSUPPORTED';
@@ -209,14 +210,28 @@ final class RetimeMap {
 }
 
 
-/// Clip-local timeline offset → source offset via the same [RetimeMap]
-/// video and program audio must share (design 3.11 item 10).
+/// Clip-local timeline offset → source offset via the same math surface
+/// video and program audio must share (design 3.11 item 10 + G3 speed curve).
 ///
+/// When [project] is provided and the clip has an admitted speedCurve effect,
+/// uses [SpeedCurveMap.sourceAt] (clamped). Otherwise:
 /// Linear keeps `rate * timelineLocal` without domain clamping so dissolve /
-/// luma wipe can sample a clip slightly outside its half-open timeline range
-/// (same as pre-piecewise graph math). Piecewise clamps into the knot domain
-/// then uses [RetimeMap.sourceAt].
-Q clipSourceOffsetAt(Map clip, Q timelineLocal) {
+/// luma wipe can sample a clip slightly outside its half-open timeline range.
+/// Piecewise clamps into the knot domain then uses [RetimeMap.sourceAt].
+Q clipSourceOffsetAt(
+  Map clip,
+  Q timelineLocal, {
+  Map<String, dynamic>? project,
+}) {
+  if (project != null) {
+    final curve = speedCurveMapForClip(project, clip);
+    if (curve != null) {
+      var u = timelineLocal;
+      if (u < Q.of(0)) u = Q.of(0);
+      if (u > curve.duration) u = curve.duration;
+      return curve.sourceAt(u);
+    }
+  }
   final map = RetimeMap.fromClipTimeMap(clip);
   if (map.kind == 'linear') {
     return map.rate * timelineLocal;

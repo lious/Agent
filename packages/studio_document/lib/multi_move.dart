@@ -249,6 +249,7 @@ ProjectDocument _moveClips(
   followClipLocalCaptions(d, nextVersion: version);
   applyClipLocalMarkerLocals(d, markerLocals);
   _markMovedLinksOutOfSync(d, moved);
+  syncSpeedCurveRequiredFeature(d);
   final result = ProjectDocument.fromJson(
     d,
   ); // handles/adjacency/closure revalidated.

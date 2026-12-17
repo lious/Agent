@@ -6,6 +6,7 @@ import 'audio_bus.dart';
 import 'clip_gain.dart';
 import 'time.dart';
 import 'retime.dart';
+import 'speed_curve.dart';
 
 /// Compile official mix sources from a project document and already-decoded
 /// 48k PCM. Muted / silent tracks and disabled clips are omitted, not mixed.
@@ -68,6 +69,9 @@ List<PcmInput> compileOfficialMixInputs({
 
 /// JSON fields for a prepareAudio segment so play and export share the same
 /// [officialClipGain] staticDb / hold|linear envelope through mix48k.
+/// When the clip has an admitted speedCurve, embeds `speedCurvePoints` so
+/// [studio_media] audio_pipeline can remap via the same [SpeedCurveMap.sourceAt]
+/// (no second curve implementation).
 Map<String, dynamic> officialClipGainForAudioSegment(
   Map<String, dynamic> project,
   Map clip,
@@ -80,14 +84,19 @@ Map<String, dynamic> officialClipGainForAudioSegment(
           'rate': {'n': '1', 'd': 1},
         },
   );
-  final retime = RetimeMap.fromClipTimeMap({
-    ...clip,
-    'timeMap': timeMap,
-  });
-  final rate = retime.rate;
+  final curve = speedCurveMapForClip(project, clip);
+  final rate = curve?.averageRate ??
+      RetimeMap.fromClipTimeMap({
+        ...clip,
+        'timeMap': timeMap,
+      }).rate;
   return {
     'gainDb': official.staticDb,
     'timeMap': timeMap,
+    if (curve != null)
+      'speedCurvePoints': [
+        for (final p in curve.points) p.toJson(),
+      ],
     if (official.automation != null)
       'automation': {
         'points': [
@@ -215,6 +224,51 @@ Float32List mapRetimeStereoPcm({
   }
   return out;
 }
+
+/// Shared sample picker for piecewise / speed-curve (design 3.11 item 10 + G3).
+Float32List mapSourceAtStereoPcm({
+  required Float32List source,
+  required int destFrames,
+  required Q duration,
+  required Q Function(Q u) sourceAt,
+}) {
+  if (destFrames < 1 || source.length % 2 != 0) {
+    throw const StudioException('AUDIO_PCM_INVALID');
+  }
+  final srcFrames = source.length ~/ 2;
+  final out = Float32List(destFrames * 2);
+  for (var i = 0; i < destFrames; i++) {
+    final local = Q.of(i, 48000);
+    final u = local > duration ? duration : local;
+    final sourceOffset = sourceAt(u);
+    var srcIndex = sampleIndex(
+      sourceOffset,
+      48000,
+      Rounding.tiesToEven,
+    ).toInt();
+    if (srcIndex == srcFrames && srcFrames > 0) {
+      srcIndex = srcFrames - 1;
+    }
+    if (srcIndex < 0 || srcIndex >= srcFrames) {
+      throw const StudioException('AUDIO_PCM_INVALID');
+    }
+    out[i * 2] = source[srcIndex * 2];
+    out[i * 2 + 1] = source[srcIndex * 2 + 1];
+  }
+  return out;
+}
+
+Float32List mapSpeedCurveStereoPcm({
+  required Float32List source,
+  required int destFrames,
+  required SpeedCurveMap map,
+}) =>
+    mapSourceAtStereoPcm(
+      source: source,
+      destFrames: destFrames,
+      duration: map.duration,
+      sourceAt: map.sourceAt,
+    );
 
 /// Reconstruct mix48k [PcmInput] gain fields from a prepareAudio segment map.
 PcmInput pcmInputFromAudioSegment({

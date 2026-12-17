@@ -1,6 +1,7 @@
 import 'package:studio_contracts/studio_contracts.dart';
 
 import 'luma_wipe.dart';
+import 'speed_curve.dart';
 import 'time.dart';
 
 /// Registered plugin studio.fx/pushTransition@1.0.0 (plan 2026-12-17 G2).
@@ -173,10 +174,9 @@ void requirePushTransitionProfile(Map<String, dynamic> d) {
         throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
       }
     }
-    if (!lumaHandlesAvailable(left, right, before, after, assets)) {
-      throw const StudioException('HANDLE_UNAVAILABLE');
-    }
-    // Also refuse rate != 1 linear (align luma wipe / dissolve profile).
+    // Refuse rate != 1 / speedCurve before handle checks (align luma wipe),
+    // so curve clips surface UNSUPPORTED_EDIT_TECHNIQUE rather than
+    // HANDLE_UNAVAILABLE from average-rate sourceRange contraction.
     for (final clip in [left, right]) {
       final tm = clip['timeMap'];
       if (tm['kind'] != 'linear') {
@@ -189,6 +189,12 @@ void requirePushTransitionProfile(Map<String, dynamic> d) {
       if (clip['source'] == null || clip['source']['kind'] != 'asset') {
         throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
       }
+      if (clipHasSpeedCurveEffect(d, clip['id'] as String)) {
+        throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+      }
+    }
+    if (!lumaHandlesAvailable(left, right, before, after, assets)) {
+      throw const StudioException('HANDLE_UNAVAILABLE');
     }
     occupy(p['trackId'] as String, lumaWindow(cut, before, after));
   }

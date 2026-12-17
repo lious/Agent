@@ -584,6 +584,7 @@ ProjectDocument _insertMoveClips(
     newId: newId,
   );
   _markMovedLinksOutOfSync(d, moved);
+  syncSpeedCurveRequiredFeature(d);
   final result = ProjectDocument.fromJson(d);
   requireLocalEditingWritable(result);
   return result;
