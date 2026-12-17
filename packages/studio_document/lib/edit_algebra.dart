@@ -962,6 +962,31 @@ final class SetCaptions extends EditOperation {
   };
 }
 
+/// Explicit source-interval crop of one source-anchored caption, recorded as
+/// one repository command. The crop itself is [applyExplicitSourceCaptionCrop];
+/// a refusal without a code returns the unchanged document, so the repository
+/// inserts no command. A refusal with an existing code throws.
+final class ExplicitSourceCaptionCrop extends EditOperation {
+  const ExplicitSourceCaptionCrop({
+    required this.captionId,
+    required this.removeStart,
+    required this.removeDuration,
+    required this.confirmed,
+  });
+  final String captionId;
+  final Q removeStart;
+  final Q removeDuration;
+  final bool confirmed;
+  @override
+  Map<String, Object?> toJson() => {
+    'kind': 'explicitSourceCaptionCrop',
+    'captionId': captionId,
+    'removeStart': removeStart.toJson(),
+    'removeDuration': removeDuration.toJson(),
+    'confirmed': confirmed,
+  };
+}
+
 /// One atomic marker-set command. Labels stay as project metadata and are
 /// never burned into preview or export media.
 final class SetMarkers extends EditOperation {
@@ -1200,6 +1225,38 @@ ProjectDocument applyEdit(
   if (operation is AttachPreviewProxies) {
     return _attachPreviewProxies(before, operation, nextVersion);
   }
+  if (operation is ExplicitSourceCaptionCrop) {
+    final result = applyExplicitSourceCaptionCrop(
+      before,
+      captionId: operation.captionId,
+      removeStart: operation.removeStart,
+      removeDuration: operation.removeDuration,
+      confirmed: operation.confirmed,
+      newId: newId,
+    );
+    if (!result.applied) return before;
+    // The repository requires a changed sequence definition to carry a new
+    // sequence version (IMMUTABLE_VERSION_CONFLICT). Allocate it here so the
+    // passed crop algorithm in explicit_source_caption_crop.dart is untouched.
+    final d = result.document.toJson();
+    final previous = {
+      for (final c in before.toJson()['captions'] as List) c['id']: c,
+    };
+    for (final c in d['captions'] as List) {
+      final prev = previous[c['id']];
+      final left = prev == null
+          ? null
+          : (Map<String, dynamic>.from(prev)..remove('version'));
+      final right = Map<String, dynamic>.from(c)..remove('version');
+      if (left == null || contentHash(left) != contentHash(right)) {
+        c['version'] = nextVersion(c['id'] as String);
+      }
+    }
+    for (final seq in d['sequences'] as List) {
+      seq['version'] = nextVersion(seq['id'] as String);
+    }
+    return ProjectDocument.fromJson(d);
+  }
   if (operation is ExtractAudioClip ||
       operation is LinkAudioVideo ||
       operation is UnlinkAudioVideo ||
@@ -1217,6 +1274,7 @@ ProjectDocument applyEdit(
           operation is! RenameProject &&
           operation is! SetCaptions &&
           operation is! SetMarkers &&
+          operation is! ExplicitSourceCaptionCrop &&
           operation is! AppendVideoAsset &&
           operation is! MakeCompound &&
           operation is! UpgradeNest &&
@@ -1502,6 +1560,8 @@ ProjectDocument applyEdit(
       throw StateError('Handled master audio edit');
     case SetCaptions():
       throw StateError('Handled caption edit');
+    case ExplicitSourceCaptionCrop():
+      throw StateError('Handled explicit source caption crop');
     case SetMarkers():
       throw StateError('Handled marker edit');
     case SetTrackState():
