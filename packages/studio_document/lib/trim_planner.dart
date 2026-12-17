@@ -112,7 +112,7 @@ abstract final class TrimPlanner {
     for (final raw in effects) {
       if (raw is! Map) continue;
       final kind = raw['type'] ?? raw['kind'] ?? raw['definitionId'];
-      if (kind != speedCurveEffectKind) continue;
+      if (kind != speedCurveEffectType && kind != speedCurveEffectKind) continue;
       final id = raw['id'];
       if (id is String) speedCurveEffectIds.add(id);
       final owner = raw['owner'];
