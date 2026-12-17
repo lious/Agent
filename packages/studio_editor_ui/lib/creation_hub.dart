@@ -260,7 +260,7 @@ class CreationHubScreen extends StatelessWidget {
                 onPressed: () => onHubAction(StudioFeatureEntry.aiScriptToFilm),
               ),
               cta(
-                key: const Key('creation-hub-image-edit'),
+key: const Key('creation-hub-image-edit'),
                 label: featureEntryTitle(StudioFeatureEntry.imageEditErase),
                 onPressed: () => onHubAction(StudioFeatureEntry.imageEditErase),
               ),
@@ -273,6 +273,16 @@ class CreationHubScreen extends StatelessWidget {
                 key: const Key('creation-hub-murder'),
                 label: featureEntryTitle(StudioFeatureEntry.murderMystery),
                 onPressed: () => onHubAction(StudioFeatureEntry.murderMystery),
+              ),
+              cta(
+                key: const Key('creation-hub-crew-play'),
+                label: featureEntryTitle(StudioFeatureEntry.crewPlay),
+                onPressed: () => onHubAction(StudioFeatureEntry.crewPlay),
+              ),
+              cta(
+                key: const Key('creation-hub-mystery-play'),
+                label: featureEntryTitle(StudioFeatureEntry.mysteryPlay),
+                onPressed: () => onHubAction(StudioFeatureEntry.mysteryPlay),
               ),
             ],
           ),

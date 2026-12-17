@@ -214,110 +214,41 @@ class Phase6MonitorOverlayBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = controller;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              const Text('画幅'),
-              for (final key in ['16:9', '9:16', '1:1', '4:5'])
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2),
-                  child: _p6SelectChip(
-                    key: Key('p6-monitor-aspect-$key'),
-                    label: key,
-                    selected: c.aspectTargetKey == key,
-                    onTap: () => c.setAspectTarget(key),
-                  ),
-                ),
-              const SizedBox(width: 8),
-              const Text('安全区'),
-              for (final spec in motion.PlatformSafeZoneSpec.all)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2),
-                  child: _p6SelectChip(
-                    key: Key('p6-safe-${spec.id.name}'),
-                    label: spec.displayName,
-                    selected: c.safeZoneKey == spec.id.name,
-                    onTap: () => c.setSafeZone(
-                      c.safeZoneKey == spec.id.name ? null : spec.id.name,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-        SizedBox(
-          height: 120,
-          width: 180,
-          child: CustomPaint(
-            key: const Key('p6-safezone-painter'),
-            painter: _SafeZonePainter(
-              safe: c.activeSafeZone,
-              crop: c.reframePlan?.keys.isNotEmpty == true
-                  ? c.reframePlan!.keys.first.rect
-                  : null,
+    // User t506u: keep aspect / safe-zone selection chips only. Do not draw the
+    // separate 180×120「预览叠层」schematic — it is not a program frame.
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          const Text('画幅'),
+          for (final key in ['16:9', '9:16', '1:1', '4:5'])
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: _p6SelectChip(
+                key: Key('p6-monitor-aspect-$key'),
+                label: key,
+                selected: c.aspectTargetKey == key,
+                onTap: () => c.setAspectTarget(key),
+              ),
             ),
-            child: const Center(
-              child: Text('预览叠层', key: Key('p6-monitor-overlay-label')),
+          const SizedBox(width: 8),
+          const Text('安全区'),
+          for (final spec in motion.PlatformSafeZoneSpec.all)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: _p6SelectChip(
+                key: Key('p6-safe-${spec.id.name}'),
+                label: spec.displayName,
+                selected: c.safeZoneKey == spec.id.name,
+                onTap: () => c.setSafeZone(
+                  c.safeZoneKey == spec.id.name ? null : spec.id.name,
+                ),
+              ),
             ),
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
-}
-
-class _SafeZonePainter extends CustomPainter {
-  _SafeZonePainter({required this.safe, required this.crop});
-  final motion.PlatformSafeZoneSpec? safe;
-  final motion.NormalizedRect? crop;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final frame = Paint()
-      ..style = PaintingStyle.stroke
-      ..color = const Color(0xFF88AACC)
-      ..strokeWidth = 1;
-    canvas.drawRect(Offset.zero & size, frame);
-    if (crop != null) {
-      final r = Rect.fromLTWH(
-        crop!.x * size.width,
-        crop!.y * size.height,
-        crop!.width * size.width,
-        crop!.height * size.height,
-      );
-      canvas.drawRect(
-        r,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..color = const Color(0xFFE8A23A)
-          ..strokeWidth = 2,
-      );
-    }
-    if (safe != null) {
-      final inset = safe!.insets;
-      final r = Rect.fromLTRB(
-        inset.left * size.width,
-        inset.top * size.height,
-        size.width * (1 - inset.right),
-        size.height * (1 - inset.bottom),
-      );
-      canvas.drawRect(
-        r,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..color = const Color(0xFF66CC99)
-          ..strokeWidth = 1.5,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _SafeZonePainter oldDelegate) =>
-      oldDelegate.safe != safe || oldDelegate.crop != crop;
 }
 
 Future<void> showPhase6ReviewDialog(

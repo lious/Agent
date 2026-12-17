@@ -25,7 +25,10 @@
       "path": "../studio_contracts"
     },
     "crypto": "^3.0.8",
-    "uuid": "^4.6.0"
+    "uuid": "^4.6.0",
+    "studio_collab_edit": {
+      "path": "../studio_collab_edit"
+    }
   },
   "dev_dependencies": {
     "flutter_test": {

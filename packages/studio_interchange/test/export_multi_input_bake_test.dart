@@ -9,17 +9,16 @@ ExportMultiInputStreamFacts vid({
   int sr = 48000,
   int ch = 2,
   String path = 'a.mp4',
-}) =>
-    ExportMultiInputStreamFacts(
-      hasVideo: true,
-      hasAudio: audio,
-      width: w,
-      height: h,
-      pixFmt: pix,
-      sampleRate: audio ? sr : null,
-      channels: audio ? ch : null,
-      path: path,
-    );
+}) => ExportMultiInputStreamFacts(
+  hasVideo: true,
+  hasAudio: audio,
+  width: w,
+  height: h,
+  pixFmt: pix,
+  sampleRate: audio ? sr : null,
+  channels: audio ? ch : null,
+  path: path,
+);
 
 void main() {
   const preflight = ExportMultiInputBakePreflight();
@@ -28,16 +27,15 @@ void main() {
     final a = preflight.plan(
       inputCount: 2,
       bakeIsNoOp: true,
-      facts: [vid(), vid(path: 'b.mp4')],
+      facts: [
+        vid(),
+        vid(path: 'b.mp4'),
+      ],
     );
     expect(a.ok, isTrue);
     expect(a.isNoOp, isTrue);
 
-    final b = preflight.plan(
-      inputCount: 1,
-      bakeIsNoOp: false,
-      facts: [vid()],
-    );
+    final b = preflight.plan(inputCount: 1, bakeIsNoOp: false, facts: [vid()]);
     expect(b.ok, isTrue);
     expect(b.isNoOp, isTrue);
   });
@@ -46,7 +44,10 @@ void main() {
     final plan = preflight.plan(
       inputCount: 2,
       bakeIsNoOp: false,
-      facts: [vid(path: 'a.mp4'), vid(path: 'b.mp4')],
+      facts: [
+        vid(path: 'a.mp4'),
+        vid(path: 'b.mp4'),
+      ],
       requireAudioParams: true,
     );
     expect(plan.ok, isTrue);

@@ -591,6 +591,15 @@ final class PlaySession {
     );
   }
 
+  /// Scopes for a device already registered on this session.
+  /// Returns null when [deviceId] is unknown — callers must not invent a
+  /// peer-offer → play-device binding from pairing alone.
+  Set<String>? scopesForRegisteredDevice(String deviceId) {
+    final d = devices[deviceId];
+    if (d == null) return null;
+    return {for (final s in d.scopes) s.id};
+  }
+
   void setOnline(String deviceId, bool online) {
     device(deviceId).online = online;
   }

@@ -295,8 +295,9 @@ _ResolvedGeometry? _resolveGeometry({
     );
     final useInsets = request.insets != null;
     final rawTop = useInsets ? request.insets!.top : ratios.top * frameH;
-    final rawBottom =
-        useInsets ? request.insets!.bottom : ratios.bottom * frameH;
+    final rawBottom = useInsets
+        ? request.insets!.bottom
+        : ratios.bottom * frameH;
     final rawLeft = useInsets ? request.insets!.left : ratios.left * frameW;
     final rawRight = useInsets ? request.insets!.right : ratios.right * frameW;
     var t = rawTop;
@@ -388,7 +389,8 @@ _ResolvedGeometry? _resolveGeometry({
     return null;
   }
 
-  final clamped = left != beforeX ||
+  final clamped =
+      left != beforeX ||
       top != beforeY ||
       width != beforeW ||
       height != beforeH ||
@@ -482,7 +484,8 @@ _InsetRatios _resolveInsetRatios({
   required LetterboxCropConfig config,
   required void Function() fromPresetDefaults,
 }) {
-  final hasRatio = request.topRatio != null ||
+  final hasRatio =
+      request.topRatio != null ||
       request.bottomRatio != null ||
       request.leftRatio != null ||
       request.rightRatio != null;

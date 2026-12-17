@@ -3,9 +3,9 @@ import 'package:test/test.dart';
 
 void main() {
   InterchangeRange range(int start, int end) => InterchangeRange(
-        start: InterchangeTime.seconds(start),
-        end: InterchangeTime.seconds(end),
-      );
+    start: InterchangeTime.seconds(start),
+    end: InterchangeTime.seconds(end),
+  );
 
   test('fingerprints are deterministic and change with effects or presets', () {
     final blur = InterchangeEffect(
@@ -103,7 +103,9 @@ void main() {
     expect(lookup.hits.map((h) => h.id), isNot(contains('b')));
     cache.evictToBudget(1);
     expect(cache.length, 1);
-    cache.evict(cache.query(fingerprint: 'f', range: range(0, 3)).hits.single.id);
+    cache.evict(
+      cache.query(fingerprint: 'f', range: range(0, 3)).hits.single.id,
+    );
     expect(cache.length, 0);
   });
 

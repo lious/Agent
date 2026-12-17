@@ -17,6 +17,7 @@ import 'professional_workbench_panels.dart';
 import 'closed_items_entry_shell.dart';
 import 'phase6_workbench_panels.dart';
 import 'default_workbench_live_preview.dart';
+import 'program_compositor_monitor.dart';
 import 'mounted_cast_panel.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -62,6 +63,9 @@ class DesktopWorkbenchShell extends StatelessWidget {
     this.waveformCache,
     this.mediaBin,
     this.mediaToolbar,
+    this.programCompositor,
+    this.programAudioEvaluator,
+    this.programAudioScratchDirectory,
   });
 
   final DesktopWorkbenchSession session;
@@ -88,6 +92,9 @@ class DesktopWorkbenchShell extends StatelessWidget {
   final exchange.RenderPayloadExists? renderPayloadExists;
   final WaveformPeakCachePort? waveformCache;
   final Widget? mediaBin, mediaToolbar;
+  final doc.S1ProgramCompositor? programCompositor;
+  final doc.ProductShellProgramAudioEvaluator? programAudioEvaluator;
+  final String? programAudioScratchDirectory;
 
   @override
   Widget build(BuildContext context) {
@@ -116,6 +123,16 @@ class DesktopWorkbenchShell extends StatelessWidget {
     }
     session.professional.renderOutputDirectory = renderOutputDirectory;
     session.professional.renderPayloadExists = renderPayloadExists;
+    if (programCompositor != null) {
+      session.professional.programCompositor = programCompositor;
+    }
+    if (programAudioEvaluator != null) {
+      session.professional.programAudioEvaluator = programAudioEvaluator;
+    }
+    if (programAudioScratchDirectory != null) {
+      session.professional.programAudioScratchDirectory =
+          programAudioScratchDirectory;
+    }
     return ListenableBuilder(
       listenable: Listenable.merge([session, drafts]),
       builder: (context, _) {
@@ -747,8 +764,15 @@ class _Preview extends StatelessWidget {
                               Phase6MonitorOverlayBar(
                                 controller: session.professional,
                               ),
-                              DefaultWorkbenchLivePreview(session: session),
-                              MountedCastPanel(session: session),
+                              ProgramCompositorMonitor(
+                                session: session,
+                                compositor:
+                                    session.professional.programCompositor,
+                              ),
+                              // User t506u: center program preview shows only the
+                              // program compositor monitor (NLE via compositor).
+                              // No appliedPrefabs schematic, no MountedCastPanel
+                              // 「原创 2D 占位」. Sidebar controls:true instances stay.
                             ],
                           ),
                         ),

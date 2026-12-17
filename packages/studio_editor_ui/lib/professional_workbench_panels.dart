@@ -728,11 +728,371 @@ class _InterchangeDialogState extends State<_InterchangeDialog> {
 Future<void> showProfessionalQueue(
   BuildContext context,
   ProfessionalWorkbenchController c,
-) async {
-  // Page-internal export rail with delivery host (no centered modal).
-  c.session.openExportRail(includeDeliveryHost: true);
+) {
+  // Design 3.10: reuse foundation export option keys/labels; pin at enqueue.
+  var exportResolutionKey = 'followCanvas';
+  var exportPortrait = false;
+  final exportCustomWidth = TextEditingController();
+  final exportCustomHeight = TextEditingController();
+  var exportFrameRateKey = 'followSequence';
+  var exportAudioSampleRateKey = '48000';
+  var exportVideoBitrateTierKey = '';
+  final exportCustomVideoCrf = TextEditingController();
+  return showDialog<void>(
+  context: context,
+  builder: (context) => AnimatedBuilder(
+    animation: c.session,
+    builder: (context, _) => StatefulBuilder(
+      builder: (context, update) {
+        final resultNote = c.jobResults.values.isEmpty
+            ? ''
+            : c.jobResults.entries
+                  .map(
+                    (e) =>
+                        '${e.key}: ${e.value.cacheHit ? "缓存命中" : "新编码"} → ${e.value.outputPath}',
+                  )
+                  .join('\n');
+        return AlertDialog(
+          title: const Text('渲染队列'),
+          content: SizedBox(
+            width: 650,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    c.renderExecutor.capabilityNote,
+                    key: const Key('pro-queue-capability'),
+                  ),
+                  if (c.exportClonePresentationHints?.marksAsExportClone ==
+                      true)
+                    const Text(
+                      '当前标明：导出克隆（不是编辑工程的监视器）',
+                      key: Key('pro-queue-export-clone-mark'),
+                    ),
+                  if (c.exportClonePresentationHints
+                          ?.inProgressExportUsesTaskFixedContent ==
+                      true)
+                    const Text(
+                      '进行中的这一次成片用的是任务开始时固定的那一版；之后的单独编辑留给之后的导出',
+                      key: Key('pro-queue-export-task-fixed-mark'),
+                    ),
+                  if (c.exportCloneSeparateEditListText != null)
+                    Text(
+                      c.exportCloneSeparateEditListText!,
+                      key: const Key('pro-queue-export-clone-edit-list'),
+                    ),
+                  ...phase6FiltergraphQueueWidgets(c),
+                  ...phase9AiPipelineCompileWidgets(c),
+                  ...phase10DeliveryMatrixWidgets(c),
+                  ...phase10ProjectArchiveWidgets(c),
+                  ...phase11HardwareCodecWidgets(c),
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<String>(
+                    key: const Key('export-resolution'),
+                    value: exportResolutionKey,
+                    decoration: const InputDecoration(
+                      labelText: 'Export resolution (design 3.10)',
+                    ),
+                    items: const [
+                      DropdownMenuItem(
+                        value: 'followCanvas',
+                        child: Text('Follow canvas'),
+                      ),
+                      DropdownMenuItem(value: '720', child: Text('720P')),
+                      DropdownMenuItem(value: '1080', child: Text('1080P')),
+                      DropdownMenuItem(value: '2k', child: Text('2K')),
+                      DropdownMenuItem(value: '4k', child: Text('4K')),
+                      DropdownMenuItem(value: 'custom', child: Text('Custom')),
+                    ],
+                    onChanged: (v) => update(() {
+                      exportResolutionKey = v ?? 'followCanvas';
+                    }),
+                  ),
+                  CheckboxListTile(
+                    key: const Key('export-portrait'),
+                    value: exportPortrait,
+                    onChanged: (v) => update(() {
+                      exportPortrait = v ?? false;
+                    }),
+                    title: const Text('Portrait (swap named width/height)'),
+                    controlAffinity: ListTileControlAffinity.leading,
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                  if (exportResolutionKey == 'custom') ...[
+                    TextField(
+                      key: const Key('export-custom-width'),
+                      controller: exportCustomWidth,
+                      decoration: const InputDecoration(
+                        labelText: 'Custom width',
+                      ),
+                      keyboardType: TextInputType.number,
+                    ),
+                    TextField(
+                      key: const Key('export-custom-height'),
+                      controller: exportCustomHeight,
+                      decoration: const InputDecoration(
+                        labelText: 'Custom height',
+                      ),
+                      keyboardType: TextInputType.number,
+                    ),
+                  ],
+                  DropdownButtonFormField<String>(
+                    key: const Key('export-frame-rate'),
+                    value: exportFrameRateKey,
+                    decoration: const InputDecoration(
+                      labelText: 'Export frame rate',
+                    ),
+                    items: const [
+                      DropdownMenuItem(
+                        value: 'followSequence',
+                        child: Text('Follow sequence'),
+                      ),
+                      DropdownMenuItem(value: '24', child: Text('24')),
+                      DropdownMenuItem(value: '25', child: Text('25')),
+                      DropdownMenuItem(value: '30', child: Text('30')),
+                      DropdownMenuItem(value: '50', child: Text('50')),
+                      DropdownMenuItem(value: '60', child: Text('60')),
+                    ],
+                    onChanged: (v) => update(() {
+                      exportFrameRateKey = v ?? 'followSequence';
+                    }),
+                  ),
+                  DropdownButtonFormField<String>(
+                    key: const Key('export-audio-sample-rate'),
+                    value: exportAudioSampleRateKey,
+                    decoration: const InputDecoration(
+                      labelText:
+                          'Export audio sample rate (file; program stays 48 kHz)',
+                    ),
+                    items: const [
+                      DropdownMenuItem(
+                        value: '48000',
+                        child: Text('48000 Hz'),
+                      ),
+                      DropdownMenuItem(
+                        value: '44100',
+                        child: Text('44100 Hz'),
+                      ),
+                    ],
+                    onChanged: (v) => update(() {
+                      exportAudioSampleRateKey = v ?? '48000';
+                    }),
+                  ),
+                  DropdownButtonFormField<String>(
+                    key: const Key('export-video-bitrate-tier'),
+                    value: exportVideoBitrateTierKey.isEmpty
+                        ? ''
+                        : exportVideoBitrateTierKey,
+                    decoration: const InputDecoration(
+                      labelText:
+                          'Video quality tier (H.264 CRF; Unset=default 23, Lower=28, Recommended=23, Higher=18)',
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: '', child: Text('Unset')),
+                      DropdownMenuItem(
+                        value: 'lower',
+                        child: Text('Lower (CRF 28)'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'recommended',
+                        child: Text('Recommended (CRF 23)'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'higher',
+                        child: Text('Higher (CRF 18)'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'custom',
+                        child: Text('Custom CRF'),
+                      ),
+                    ],
+                    onChanged: (v) => update(() {
+                      exportVideoBitrateTierKey = v ?? '';
+                    }),
+                  ),
+                  if (exportVideoBitrateTierKey == 'custom')
+                    TextField(
+                      key: const Key('export-video-bitrate-custom-crf'),
+                      controller: exportCustomVideoCrf,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText:
+                            'Custom CRF 1–51 (smaller = higher quality / larger file; recommended 23)',
+                      ),
+                    ),
+                  if (exportVideoBitrateTierKey.isNotEmpty)
+                    const Text(
+                      key: Key('export-video-bitrate-tier-preset-hint'),
+                      'H.264 only: ProRes / WebM with a non-Unset tier are refused '
+                      '(S1_VIDEO_BITRATE_TIER_PRESET_UNSUPPORTED).',
+                    ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    children: [
+                      for (final preset in [
+                        exchange.ExportPreset.h264,
+                        exchange.ExportPreset.prores,
+                        exchange.ExportPreset.webm,
+                        exchange.ExportPreset.audioOnly,
+                      ])
+                        TextButton(
+                          key: Key('pro-queue-enqueue-${preset.id.name}'),
+                          onPressed: () => update(() {
+                            final selection =
+                                exchange.buildExportOutputSelectionFromUi(
+                              resolutionKey: exportResolutionKey,
+                              portrait: exportPortrait,
+                              customWidth: exportResolutionKey == 'custom'
+                                  ? int.tryParse(
+                                      exportCustomWidth.text.trim(),
+                                    )
+                                  : null,
+                              customHeight: exportResolutionKey == 'custom'
+                                  ? int.tryParse(
+                                      exportCustomHeight.text.trim(),
+                                    )
+                                  : null,
+                              frameRateKey: exportFrameRateKey,
+                              audioSampleRateKey: exportAudioSampleRateKey,
+                              videoBitrateTierKey:
+                                  exportVideoBitrateTierKey.isEmpty
+                                  ? null
+                                  : exportVideoBitrateTierKey,
+                              customVideoCrf:
+                                  exportVideoBitrateTierKey == 'custom'
+                                  ? int.tryParse(
+                                      exportCustomVideoCrf.text.trim(),
+                                    )
+                                  : null,
+                            );
+                            c.enqueue(preset, outputSelection: selection);
+                          }),
+                          child: Text('入队 ${preset.id.name}'),
+                        ),
+                      TextButton(
+                        key: const Key('pro-queue-run'),
+                        onPressed: () async {
+                          await c.runQueuedJob(null);
+                          update(() {});
+                        },
+                        child: const Text('执行队列'),
+                      ),
+                    ],
+                  ),
+                  for (final job in c.queue.jobs)
+                    Card(
+                      key: Key('pro-queue-job-${job.id}'),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            '${job.outputName} · ${job.status.name} · 进度 ${(job.progress * 100).round()}%'
+                            ' · ${c.jobResults[job.id]?.cacheHit == true || c.jobCache[job.id]?.isFullHit == true ? '缓存命中' : '需真实编码'}',
+                          ),
+                          if (c.jobResults[job.id] != null)
+                            Text(
+                              '输出：${c.jobResults[job.id]!.outputPath}',
+                              key: Key('pro-queue-output-${job.id}'),
+                            ),
+                          if (job.errorMessage != null)
+                            Text('错误：${job.errorMessage}'),
+                          Wrap(
+                            children: [
+                              TextButton(
+                                onPressed: () async {
+                                  await c.runQueuedJob(job.id);
+                                  update(() {});
+                                },
+                                child: const Text('开始'),
+                              ),
+                              TextButton(
+                                onPressed: () => update(() {
+                                  try {
+                                    c.queue.pause(job.id);
+                                  } catch (e) {
+                                    c.status('队列约束：$e');
+                                  }
+                                }),
+                                child: const Text('暂停'),
+                              ),
+                              TextButton(
+                                onPressed: () => update(() {
+                                  try {
+                                    c.queue.resume(job.id);
+                                  } catch (e) {
+                                    c.status('队列约束：$e');
+                                  }
+                                }),
+                                child: const Text('恢复'),
+                              ),
+                              TextButton(
+                                onPressed: () async {
+                                  await c.cancelRender(job.id);
+                                  update(() {});
+                                },
+                                child: const Text('取消'),
+                              ),
+                              TextButton(
+                                onPressed: () => update(() {
+                                  try {
+                                    c.queue.retry(job.id);
+                                  } catch (e) {
+                                    c.status('队列约束：$e');
+                                  }
+                                }),
+                                child: const Text('重试'),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  if (resultNote.isNotEmpty)
+                    Text(resultNote, key: const Key('pro-queue-results')),
+                  ...phase12RoundtripWidgets(c),
+                  ...phase13SnapshotRecoveryWidgets(c),
+                  ...phase18MasterQcWidgets(c),
+                  ...phase18PublishMetaWidgets(c),
+                  ...phase23ChapterSuggestWidgets(c),
+                  ...phase24BroadcastLegalizeWidgets(c),
+                  ...phase25PrivacyBlurWidgets(c),
+                  ...phase26LetterboxCropWidgets(c),
+                  ...phase27DeliveryWatermarkWidgets(c),
+                  ...phase28DeliveryOrientationWidgets(c),
+                  ...phase29DeliveryFlipWidgets(c),
+                  ...phase30DeliveryPhotosensitivityWidgets(c),
+                  ...phase31DeliveryDelogoWidgets(c),
+                  ...phase32DeliveryFillbordersWidgets(c),
+                  ...phase33DeliveryScaleWidgets(c),
+                  ...phase34DeliveryCropWidgets(c),
+                  ...phase35DeliveryBlackPadWidgets(c),
+                  ...phase36FinisherBakeWidgets(c),
+                  ...phase19ExportBudgetWidgets(c),
+                  ...phase20DeliverableMatrixWidgets(c),
+                  ...phase21LookMatchWidgets(c),
+                  ...phase22ChromaKeyWidgets(c),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('关闭'),
+            ),
+          ],
+        );
+      },
+    ),
+  ),
+).whenComplete(() {
+    exportCustomWidth.dispose();
+    exportCustomVideoCrf.dispose();
+    exportCustomHeight.dispose();
+  });
 }
-
 
 String _captionPreview(
   ProfessionalWorkbenchController c,

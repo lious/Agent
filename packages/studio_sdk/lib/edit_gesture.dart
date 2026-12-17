@@ -247,11 +247,17 @@ extension WorkspaceGestures on StudioWorkspace {
     _checkGesture(gesture);
     if (gesture._error != null) throw const StudioException('GESTURE_INVALID');
     final generation = gesture._generation;
-    final frame = await _previewTimelineDocument(gesture.preview, time);
+    final frame = await _previewTimelineDocument(
+      gesture.preview,
+      time,
+      trackLiveProject: true,
+      // Same as previewTimelineAt / S1: source≠canvas fits onto sequence canvas.
+      allowSourceCanvasMismatch: true,
+    );
     _checkGesture(gesture);
     if (generation != gesture._generation) {
       throw const StudioException('PREVIEW_SUPERSEDED');
     }
-    return frame;
+    return _fitPreviewFrameToSequenceCanvas(frame, gesture.preview);
   }
 }

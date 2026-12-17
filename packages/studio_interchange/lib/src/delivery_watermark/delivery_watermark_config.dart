@@ -72,32 +72,16 @@ const int deliveryWatermarkCornerBugBoxBorderW = 4;
 /// 27.02 and the Phase 27 plan.
 enum DeliveryWatermarkPreset {
   /// Lower-right semi-transparent copyright / bug text via `drawtext`.
-  cornerBugText(
-    'corner_bug_text',
-    'Corner Bug Text',
-    '右下角版权字',
-  ),
+  cornerBugText('corner_bug_text', 'Corner Bug Text', '右下角版权字'),
 
   /// Centered semi-transparent watermark text via `drawtext`.
-  centerWatermark(
-    'center_watermark',
-    'Center Watermark',
-    '居中半透明水印',
-  ),
+  centerWatermark('center_watermark', 'Center Watermark', '居中半透明水印'),
 
   /// Lower-right logo overlay using caller geometry or default insets.
-  lowerRightLogo(
-    'lower_right_logo',
-    'Lower Right Logo',
-    '右下角 Logo 叠加',
-  ),
+  lowerRightLogo('lower_right_logo', 'Lower Right Logo', '右下角 Logo 叠加'),
 
   /// Echo clamped geometry / text summary only; empty filter graph.
-  reportOnly(
-    'report_only',
-    'Report Only',
-    '仅回显几何/文案',
-  );
+  reportOnly('report_only', 'Report Only', '仅回显几何/文案');
 
   const DeliveryWatermarkPreset(this.id, this.nameEn, this.nameZh);
 
@@ -113,11 +97,11 @@ enum DeliveryWatermarkPreset {
   /// All four catalogued presets, in declaration order.
   static const List<DeliveryWatermarkPreset> catalog =
       <DeliveryWatermarkPreset>[
-    DeliveryWatermarkPreset.cornerBugText,
-    DeliveryWatermarkPreset.centerWatermark,
-    DeliveryWatermarkPreset.lowerRightLogo,
-    DeliveryWatermarkPreset.reportOnly,
-  ];
+        DeliveryWatermarkPreset.cornerBugText,
+        DeliveryWatermarkPreset.centerWatermark,
+        DeliveryWatermarkPreset.lowerRightLogo,
+        DeliveryWatermarkPreset.reportOnly,
+      ];
 
   /// Look up a catalogued preset by its stable [id].
   static DeliveryWatermarkPreset fromId(String id) {
@@ -431,22 +415,22 @@ final class DeliveryWatermarkConfig {
   final int defaultBoxBorderW;
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'defaultAlpha': defaultAlpha,
-        'defaultAnchor': defaultAnchor.toJson(),
-        'defaultBoxBorderW': defaultBoxBorderW,
-        'defaultBoxColor': defaultBoxColor,
-        'defaultDrawBox': defaultDrawBox,
-        'defaultFont': defaultFont,
-        'defaultFontColor': defaultFontColor,
-        'defaultFontSize': defaultFontSize,
-        'defaultLogoBottomInset': defaultLogoBottomInset,
-        'defaultLogoPadName': defaultLogoPadName,
-        'defaultLogoRightInset': defaultLogoRightInset,
-        'defaultText': defaultText,
-        'marginX': marginX,
-        'marginY': marginY,
-        'preset': preset.toJson(),
-      };
+    'defaultAlpha': defaultAlpha,
+    'defaultAnchor': defaultAnchor.toJson(),
+    'defaultBoxBorderW': defaultBoxBorderW,
+    'defaultBoxColor': defaultBoxColor,
+    'defaultDrawBox': defaultDrawBox,
+    'defaultFont': defaultFont,
+    'defaultFontColor': defaultFontColor,
+    'defaultFontSize': defaultFontSize,
+    'defaultLogoBottomInset': defaultLogoBottomInset,
+    'defaultLogoPadName': defaultLogoPadName,
+    'defaultLogoRightInset': defaultLogoRightInset,
+    'defaultText': defaultText,
+    'marginX': marginX,
+    'marginY': marginY,
+    'preset': preset.toJson(),
+  };
 
   String toCanonicalJsonString() =>
       deliveryWatermarkEncodeCanonicalJson(toJson());
@@ -472,20 +456,20 @@ final class DeliveryWatermarkConfig {
 
   @override
   int get hashCode => Object.hash(
-        preset,
-        defaultText,
-        defaultAnchor,
-        defaultFontSize,
-        defaultFontColor,
-        defaultAlpha,
-        defaultFont,
-        marginX,
-        marginY,
-        defaultLogoRightInset,
-        defaultLogoBottomInset,
-        defaultLogoPadName,
-        defaultDrawBox,
-        defaultBoxColor,
-        defaultBoxBorderW,
-      );
+    preset,
+    defaultText,
+    defaultAnchor,
+    defaultFontSize,
+    defaultFontColor,
+    defaultAlpha,
+    defaultFont,
+    marginX,
+    marginY,
+    defaultLogoRightInset,
+    defaultLogoBottomInset,
+    defaultLogoPadName,
+    defaultDrawBox,
+    defaultBoxColor,
+    defaultBoxBorderW,
+  );
 }

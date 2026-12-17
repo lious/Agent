@@ -91,18 +91,21 @@ void main() {
   });
 
   group('terminal pads and argv assembly', () {
-    test('locked video ends at [vout] and assembles argv without executing', () {
-      final plan = planner.planGraphs(
-        preset: ExportPreset.h264,
-        videoFilterComplex: lockedVideo,
-      );
-      expect(plan.ok, isTrue);
-      expect(plan.appliedVideoFilterComplex, lockedVideo);
-      expect(plan.appliedVideoFilterComplex, endsWith('[vout]'));
-      expect(plan.filterComplexArgv, ['-filter_complex', lockedVideo]);
-      expect(plan.combinedFilterComplex, lockedVideo);
-      expect(plan.filterComplexArgv, isNot(contains(contains('ffmpeg'))));
-    });
+    test(
+      'locked video ends at [vout] and assembles argv without executing',
+      () {
+        final plan = planner.planGraphs(
+          preset: ExportPreset.h264,
+          videoFilterComplex: lockedVideo,
+        );
+        expect(plan.ok, isTrue);
+        expect(plan.appliedVideoFilterComplex, lockedVideo);
+        expect(plan.appliedVideoFilterComplex, endsWith('[vout]'));
+        expect(plan.filterComplexArgv, ['-filter_complex', lockedVideo]);
+        expect(plan.combinedFilterComplex, lockedVideo);
+        expect(plan.filterComplexArgv, isNot(contains(contains('ffmpeg'))));
+      },
+    );
 
     test('locked audio ends at [aout]', () {
       final plan = planner.planGraphs(
@@ -121,10 +124,7 @@ void main() {
         audioFilterComplex: lockedAudio,
       );
       expect(plan.ok, isTrue);
-      expect(
-        plan.combinedFilterComplex,
-        '$mildVideo;$lockedAudio',
-      );
+      expect(plan.combinedFilterComplex, '$mildVideo;$lockedAudio');
       expect(plan.filterComplexArgv, [
         '-filter_complex',
         '$mildVideo;$lockedAudio',
@@ -136,8 +136,7 @@ void main() {
     test('stop_mode=clone is rejected', () {
       final plan = planner.planGraphs(
         preset: ExportPreset.h264,
-        videoFilterComplex:
-            '[0:v]tpad=stop_mode=clone:stop_duration=1[vout]',
+        videoFilterComplex: '[0:v]tpad=stop_mode=clone:stop_duration=1[vout]',
       );
       expect(plan.ok, isFalse);
       expect(plan.filterComplexArgv, isEmpty);
@@ -276,23 +275,24 @@ void main() {
       expect(plan.filterComplexArgv, ['-filter_complex', lockedAudio]);
     });
 
-    test('audioOnly with only video graph becomes a no-op with coverage note',
-        () {
-      final plan = planner.planGraphs(
-        preset: ExportPreset.audioOnly,
-        videoFilterComplex: mildVideo,
-      );
-      expect(plan.ok, isTrue);
-      expect(plan.isNoOp, isTrue);
-      expect(plan.coverageNotes, [exportBakeApplyAudioOnlyIgnoredVideoNote]);
-      expect(plan.filterComplexArgv, isEmpty);
-    });
+    test(
+      'audioOnly with only video graph becomes a no-op with coverage note',
+      () {
+        final plan = planner.planGraphs(
+          preset: ExportPreset.audioOnly,
+          videoFilterComplex: mildVideo,
+        );
+        expect(plan.ok, isTrue);
+        expect(plan.isNoOp, isTrue);
+        expect(plan.coverageNotes, [exportBakeApplyAudioOnlyIgnoredVideoNote]);
+        expect(plan.filterComplexArgv, isEmpty);
+      },
+    );
 
     test('audioOnly still rejects invalid video graphs', () {
       final plan = planner.planGraphs(
         preset: ExportPreset.audioOnly,
-        videoFilterComplex:
-            '[0:v]tpad=stop_mode=clone:stop_duration=1[vout]',
+        videoFilterComplex: '[0:v]tpad=stop_mode=clone:stop_duration=1[vout]',
       );
       expect(plan.ok, isFalse);
       expect(plan.coverageNotes, isEmpty);
@@ -323,9 +323,10 @@ void main() {
         audioFilterComplex: lockedAudio,
       );
       final encoded = plan.toCanonicalJsonString();
-      expect(encoded.indexOf('"appliedAudioFilterComplex"'), lessThan(
-        encoded.indexOf('"appliedVideoFilterComplex"'),
-      ));
+      expect(
+        encoded.indexOf('"appliedAudioFilterComplex"'),
+        lessThan(encoded.indexOf('"appliedVideoFilterComplex"')),
+      );
       final restored = ExportBakeApplyPlan.fromJson(plan.toJson());
       expect(restored.ok, plan.ok);
       expect(restored.combinedFilterComplex, plan.combinedFilterComplex);

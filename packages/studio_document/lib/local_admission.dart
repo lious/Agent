@@ -15,7 +15,7 @@ void requireLocalEditingWritable(ProjectDocument project) {
     'characters',
     'shots',
     'generationRecords',
-    'fontRefs',
+    // Design 3.11 item 5: fontRefs no longer refuse local writable.
     'modelRefs',
   ]) {
     if ((d[table] as List).isNotEmpty) {
@@ -23,7 +23,9 @@ void requireLocalEditingWritable(ProjectDocument project) {
     }
   }
   requireAdmittedRequiredFeatures(d);
-  if ((d['extensions'] as Map).isNotEmpty || d['defaultFontRef'] != null) {
+  // Design 3.11 item 5: defaultFontRef no longer refuses local writable.
+  // Font bytes still resolve by fontRefs content hash; mismatch is not that font.
+  if ((d['extensions'] as Map).isNotEmpty) {
     throw const StudioException('FEATURE_NOT_IMPLEMENTED');
   }
   final sequences = d['sequences'] as List, buses = d['audioBuses'] as List;
@@ -54,11 +56,15 @@ void requireLocalEditingWritable(ProjectDocument project) {
   };
   if ((d['effects'] as List).any(
     (e) =>
-        !consumed.contains(e['id']) && !isAdmittedSequenceLumaWipe(d, e as Map),
+        !consumed.contains(e['id']) &&
+        !isAdmittedSequenceLumaWipe(d, e as Map) &&
+        !isAdmittedSequencePushTransition(d, e as Map) &&
+        !isAdmittedSequenceFileLut(d, e as Map),
   )) {
     throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
   }
   requireLumaWipeProfile(d);
+  requirePushTransitionProfile(d);
   final assets = {for (final a in d['assets'] as List) a['id']: a};
   final blobs = {for (final v in d['blobs'] as List) v['hash']: v};
   if (blobs.length != (d['blobs'] as List).length) {
@@ -233,8 +239,11 @@ void requireLocalEditingWritable(ProjectDocument project) {
     for (final c in track['items']) {
       if (c['source'] == null) continue;
       final source = c['source'];
+      final timeMapKind = c['timeMap']['kind'];
+      // Design 3.11 item 10: linear + piecewise admitted (RetimeMap.sourceAt).
+      // Speed curves / reverse / freeze stay FEATURE_NOT_IMPLEMENTED.
       if ((source['kind'] != 'asset' && source['kind'] != 'sequence') ||
-          c['timeMap']['kind'] != 'linear' ||
+          (timeMapKind != 'linear' && timeMapKind != 'piecewise') ||
           c['shotId'] != null ||
           c['candidateId'] != null ||
           c['provenanceId'] != null) {
@@ -245,15 +254,25 @@ void requireLocalEditingWritable(ProjectDocument project) {
       } else {
         clipOpacityQ16(d, c as Map);
       }
-      final rate = Q.fromJson(c['timeMap']['rate']);
       final tr = c['timelineRange'], sr = c['sourceRange'];
       final start = Q.fromJson(sr['start']),
           duration = Q.fromJson(sr['duration']);
-      if (rate <= Q.of(0) ||
-          start < Q.of(0) ||
-          duration <= Q.of(0) ||
-          rate * Q.fromJson(tr['duration']) != duration) {
+      if (start < Q.of(0) || duration <= Q.of(0)) {
         throw const StudioException('TIME_MAP_MISMATCH');
+      }
+      if (timeMapKind == 'linear') {
+        final rate = Q.fromJson(c['timeMap']['rate']);
+        if (rate <= Q.of(0) ||
+            rate * Q.fromJson(tr['duration']) != duration) {
+          throw const StudioException('TIME_MAP_MISMATCH');
+        }
+      } else {
+        // piecewise: same RetimeMap parser as compositor / program audio.
+        final map = RetimeMap.fromClipTimeMap(c as Map);
+        final trDur = Q.fromJson(tr['duration']);
+        if (map.duration != trDur || map.sourceDuration != duration) {
+          throw const StudioException('TIME_MAP_MISMATCH');
+        }
       }
       if (source['kind'] == 'sequence') {
         if (source['streamId'] != null) {

@@ -6,6 +6,7 @@ import 'package:studio_editor_ui/studio_editor_ui.dart';
 import 'package:studio_sdk/studio_sdk.dart';
 
 import '../../studio_sdk/test/multi_move_fixture.dart';
+import '../../studio_sdk/test/support/expect_export_video_draws_captions.dart';
 
 Q startOf(Map c) => Q.fromJson(c['timelineRange']['start']);
 
@@ -15,6 +16,7 @@ Map videoOf(ProjectDocument p, String id) =>
     moveVideos(p).singleWhere((c) => c['id'] == id);
 
 void main() {
+  LiveTestWidgetsFlutterBinding.ensureInitialized();
   testWidgets(
     'REAL path: invert insert PasteClips of the left remnant after a later marker edit, undo/archive/sidecar, no MP4',
     (tester) async {
@@ -287,28 +289,12 @@ void main() {
       expect(sidecar.readAsStringSync(), contains('hello'));
       expect(sidecar.readAsStringSync(), contains('stay'));
       await tester.runAsync(() async {
-        await expectLater(
-          workspace.previewTimelineAt(Q.of(0)),
-          throwsA(
-            isA<StudioException>().having(
-              (e) => e.code,
-              'code',
-              'CAPTION_RENDER_POLICY_NOT_IMPLEMENTED',
-            ),
-          ),
-        );
-        await expectLater(
-          workspace.exportVideo(File('${dir.path}/must-not.mp4')),
-          throwsA(
-            isA<StudioException>().having(
-              (e) => e.code,
-              'code',
-              'CAPTION_RENDER_POLICY_NOT_IMPLEMENTED',
-            ),
-          ),
+        // Design 3.11 item 5: export must succeed and draw project captions.
+        await expectExportVideoDrawsProjectCaptions(
+          workspace,
+          File('${dir.path}/with-captions.mp4'),
         );
       });
-      expect(File('${dir.path}/must-not.mp4').existsSync(), isFalse);
     },
   );
 }

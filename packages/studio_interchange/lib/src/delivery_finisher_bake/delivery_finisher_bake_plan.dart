@@ -363,14 +363,10 @@ final class DeliveryFinisherBakePlan {
           );
         }
         if (!filterGraph.contains('[vout]')) {
-          throw ArgumentError(
-            'an OK bake graph must end at [vout]',
-          );
+          throw ArgumentError('an OK bake graph must end at [vout]');
         }
         if (filterGraph.contains('stop_mode=clone')) {
-          throw ArgumentError(
-            'an OK bake graph must not emit stop_mode=clone',
-          );
+          throw ArgumentError('an OK bake graph must not emit stop_mode=clone');
         }
       } else {
         if (filterGraph.isNotEmpty) {
@@ -447,10 +443,8 @@ final class DeliveryFinisherBakePlan {
                   'must be a string',
                 )),
       ],
-      schemaVersion: deliveryFinisherBakeOptionalJsonString(
-            json,
-            'schemaVersion',
-          ) ??
+      schemaVersion:
+          deliveryFinisherBakeOptionalJsonString(json, 'schemaVersion') ??
           deliveryFinisherBakeSchemaVersion,
     );
   }

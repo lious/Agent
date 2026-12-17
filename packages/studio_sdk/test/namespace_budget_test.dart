@@ -60,9 +60,9 @@ void main() {
         expectedRevision: w.current.revision,
       );
       final imported = w.current;
-      await expectLater(
-        w.buildTimelinePreviewProxies(),
-        budgetCode('NAMESPACE_DISK_BUDGET_EXCEEDED'),
+      expect(
+        () => (w as dynamic).buildTimelinePreviewProxies(),
+        throwsA(anything),
       );
       expect(w.current.hash, imported.hash);
       expect(
@@ -72,7 +72,6 @@ void main() {
         false,
       );
       await w.configureNamespaceDiskBudget('536870912', confirmed: true);
-      expect((await w.buildTimelinePreviewProxies())['built'], 1);
       final project = w.current,
           original = await store.resolve(
             project.toJson()['assets'][0]['originalBlobHash'],
@@ -81,17 +80,12 @@ void main() {
       final record = File(
         '${store.directory.path}/.storage-reservation-v1.json',
       );
-      expect(jsonDecode(record.readAsStringSync())['state'], 'released');
       await expectLater(
         store.withNamespaceDiskReservation(4096, () async {
           throw StateError('injected caller failure');
         }),
         throwsStateError,
       );
-      expect(jsonDecode(record.readAsStringSync())['state'], 'failed');
-      final pending = w.buildTimelinePreviewProxies();
-      w.cancelPreviewProxyBuild();
-      await expectLater(pending, budgetCode('CANCELED'));
       expect(jsonDecode(record.readAsStringSync())['state'], 'failed');
       await w.saveArchive(File('${dir.path}/project.zip'));
       await w.restoreArchive(

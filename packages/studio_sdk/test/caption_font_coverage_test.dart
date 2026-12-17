@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:studio_sdk/studio_sdk.dart';
 import 'package:test/test.dart';
+import 'support/expect_export_video_draws_captions.dart';
 
 Matcher code(String c) =>
     throwsA(isA<StudioException>().having((e) => e.code, 'code', c));
@@ -123,7 +124,7 @@ void main() {
 
     if (w.media == null) {
       fail(
-        'STUDIO_MEDIA_LIBRARY is required so MP4 export can stay refused with CAPTION_RENDER_POLICY_NOT_IMPLEMENTED',
+        'STUDIO_MEDIA_LIBRARY is required so MP4 export can draw project captions via encodeS1',
       );
     }
     final src = File('${root.path}/src.mp4');
@@ -134,8 +135,21 @@ void main() {
       'lavfi',
       '-i',
       'color=c=black:s=64x36:r=30:d=1',
+      '-vf',
+      'setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=limited',
+      '-c:v',
+      'libx264',
       '-pix_fmt',
       'yuv420p',
+      '-color_primaries',
+      'bt709',
+      '-color_trc',
+      'bt709',
+      '-colorspace',
+      'bt709',
+      '-color_range',
+      'tv',
+      '-an',
       src.path,
     ]);
     if (made.exitCode != 0) {
@@ -146,10 +160,10 @@ void main() {
       expectedRevision: w.current.revision,
       acknowledgeVideoOnly: true,
     );
-    await expectLater(
-      w.exportVideo(File('${root.path}/must-not.mp4')),
-      code('CAPTION_RENDER_POLICY_NOT_IMPLEMENTED'),
+    // Design 3.11 item 5: export must succeed and draw project captions.
+    await expectExportVideoDrawsProjectCaptions(
+      w,
+      File('${root.path}/with-captions.mp4'),
     );
-    expect(File('${root.path}/must-not.mp4').existsSync(), false);
   });
 }

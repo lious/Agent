@@ -249,10 +249,18 @@ final class ComputeSessionCoordinator {
     return _epoch = epoch;
   }
 
+  PeerTlsServer? get peerServer => _server;
+
   Future<int> listen(
     SecurityContext context,
     InternetAddress address, {
     bool allowLan = false,
+    Future<bool> Function(String fingerprint, Map<String, dynamic> body)?
+        authorizeSubscribe,
+    Future<Map<String, dynamic>?> Function(
+      String fingerprint,
+      Map<String, dynamic> body,
+    )? handleSyncOperation,
   }) async {
     if (_closed) throw const StudioException('SESSION_CLOSED');
     _repository.requireHarnessCoordinator(session, plan.hash, _boot);
@@ -268,6 +276,8 @@ final class ComputeSessionCoordinator {
       inputsByHash: _inputs,
       address: address,
       allowLan: allowLan,
+      authorizeSubscribe: authorizeSubscribe,
+      handleSyncOperation: handleSyncOperation,
     );
     try {
       if (_closed) throw const StudioException('SESSION_CLOSED');

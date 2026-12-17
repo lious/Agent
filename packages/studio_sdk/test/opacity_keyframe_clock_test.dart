@@ -73,7 +73,6 @@ void main() {
         expectedRevision: w.current.revision,
       );
 
-      await w.buildTimelinePreviewProxies();
       await w.playTimeline(sink: 'studio_test');
       await until(
         w,

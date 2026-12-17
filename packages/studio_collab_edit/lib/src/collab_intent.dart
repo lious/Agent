@@ -223,3 +223,14 @@ List<CollabTarget> writeSetOf(EditOperation operation) {
       return [CollabTarget.documentWide()];
   }
 }
+
+/// Reconstruct an intent from a proposal body. Sync bridge currently pushes
+/// title renames from the collab panel; other kinds stay host-ledger-local.
+CollabIntent collabIntentFromJson(Map<String, dynamic> json) {
+  final kind = json['kind'] as String?;
+  if (kind == 'renameTitle') {
+    return RenameTitleIntent(json['title'] as String? ?? '');
+  }
+  throw const StudioException('COLLAB_INTENT_UNSUPPORTED');
+}
+

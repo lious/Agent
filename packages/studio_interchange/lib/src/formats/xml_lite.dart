@@ -17,8 +17,8 @@ final class XmlElement extends XmlNode {
     this.name, {
     Map<String, String>? attributes,
     List<XmlNode>? children,
-  })  : attributes = Map.unmodifiable(attributes ?? const {}),
-        children = List.unmodifiable(children ?? const []);
+  }) : attributes = Map.unmodifiable(attributes ?? const {}),
+       children = List.unmodifiable(children ?? const []);
 
   final String name;
   final Map<String, String> attributes;
@@ -26,8 +26,7 @@ final class XmlElement extends XmlNode {
 
   String? operator [](String attribute) => attributes[attribute];
 
-  Iterable<XmlElement> get elements =>
-      children.whereType<XmlElement>();
+  Iterable<XmlElement> get elements => children.whereType<XmlElement>();
 
   XmlElement? childNamed(String childName) {
     for (final child in elements) {
@@ -38,8 +37,10 @@ final class XmlElement extends XmlNode {
     return null;
   }
 
-  List<XmlElement> childrenNamed(String childName) =>
-      [for (final child in elements) if (child.name == childName) child];
+  List<XmlElement> childrenNamed(String childName) => [
+    for (final child in elements)
+      if (child.name == childName) child,
+  ];
 
   List<XmlElement> descendantsNamed(String childName) {
     final found = <XmlElement>[];
@@ -57,12 +58,9 @@ final class XmlElement extends XmlNode {
   }
 
   String get text => [
-        for (final child in children)
-          if (child is XmlText)
-            child.text
-          else if (child is XmlElement)
-            child.text,
-      ].join();
+    for (final child in children)
+      if (child is XmlText) child.text else if (child is XmlElement) child.text,
+  ].join();
 }
 
 /// Encode [root] as a complete XML document with a stable attribute order.
@@ -103,7 +101,8 @@ void _writeElement(
     buffer.write('/>');
     return;
   }
-  final onlyText = element.children.length == 1 && element.children.first is XmlText;
+  final onlyText =
+      element.children.length == 1 && element.children.first is XmlText;
   buffer.write('>');
   if (onlyText) {
     buffer
@@ -136,10 +135,7 @@ void _writeElement(
     ..write('>');
 }
 
-List<String> _attributeOrder(
-  Iterable<String> keys,
-  List<String> preferred,
-) {
+List<String> _attributeOrder(Iterable<String> keys, List<String> preferred) {
   final remaining = keys.toSet();
   final ordered = <String>[];
   for (final key in preferred) {

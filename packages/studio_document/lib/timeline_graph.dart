@@ -1,9 +1,11 @@
+import 'retime.dart';
 import 'package:studio_contracts/studio_contracts.dart';
 
 import 'studio_document.dart';
 
 /// Admitted single-video-track graph with scalar/keyframed opacity over black.
-/// Not the complete multi-track/all-parameters/GPU RenderGraph.
+/// Multi-video-track stacking for the program compositor lives in
+/// [S1NativeCpuFrameSource] (design §4.7); this graph API stays single-track.
 /// Selection and source mapping use exact project rationals and half-open ranges.
 final class TimelineVideoPoint {
   const TimelineVideoPoint(
@@ -17,6 +19,7 @@ final class TimelineVideoPoint {
     this.mixQ16 = 0,
     this.rasterEffects,
     this.lumaWipe,
+    this.push,
   ]);
   final String clipId;
   final String? assetId, sourceVersion;
@@ -27,14 +30,26 @@ final class TimelineVideoPoint {
   final Map<String, double>? transform2d;
   final Map<String, Map<String, double>>? rasterEffects;
   final LumaWipeSample? lumaWipe;
+  final PushTransitionSample? push;
   bool get isGap => assetId == null;
 }
 
 final class TimelineVideoGraph {
-  TimelineVideoGraph(ProjectDocument project) : snapshotHash = project.hash {
+  /// [allowSourceCanvasMismatch] is for compositor program-frame sampling
+  /// only (S1NativeCpuFrameSource): a video source whose size differs from
+  /// the sequence canvas is placed on the canvas by proportional fit + pad
+  /// after decode, the same way image Asset clips already are. Preserved
+  /// resource adoption and every other caller keep the default refusal.
+  TimelineVideoGraph(
+    ProjectDocument project, {
+    this.allowSourceCanvasMismatch = false,
+    /// Sampling-only: keep caption-bearing docs without drawing captions here.
+    /// Callers must redraw via the program compositor (design 3.11 item 5).
+    bool ignoreCaptionsForSampling = false,
+  }) : snapshotHash = project.hash {
     requireLocalEditingWritable(project);
     final d = project.toJson(), s = d['sequences'][0];
-    if ((d['captions'] as List).isNotEmpty) {
+    if (!ignoreCaptionsForSampling && (d['captions'] as List).isNotEmpty) {
       throw const StudioException('CAPTION_RENDER_POLICY_NOT_IMPLEMENTED');
     }
     duration = Q.fromJson(s['duration']);
@@ -51,19 +66,30 @@ final class TimelineVideoGraph {
       throw const StudioException('TIMELINE_PIXEL_ASPECT_UNSUPPORTED');
     }
     final width = canvas['width'] as int, height = canvas['height'] as int;
-    final longest = width > height ? width : height;
-    previewWidth = longest <= 128
-        ? width
-        : (width * 128 ~/ longest).clamp(1, 128);
-    previewHeight = longest <= 128
-        ? height
-        : (height * 128 ~/ longest).clamp(1, 128);
+    // Design v6 §6.4 S1: program/gap frames use composed canvas size.
+    // Monitor display may still proportionally downscale after compose.
+    // Design 3.10 / user t552u: spatial limit matches schema canvas max 8192.
+    if (width < 1 ||
+        height < 1 ||
+        width > 8192 ||
+        height > 8192) {
+      throw const StudioException('FRAME_SIZE_LIMIT');
+    }
+    previewWidth = width;
+    previewHeight = height;
     _document = d;
     _frameRate = FrameRate(s['frameRate']['n'], s['frameRate']['d']);
     final assets = {for (final a in d['assets']) a['id']: a};
     final tracks = (s['tracks'] as List)
         .where((t) => t['kind'] == 'video')
         .toList();
+    // S5: this graph is single-video-track only. Multi-track compose/export
+    // use encodeS1 stack and skip constructing TimelineVideoGraph. Refuse
+    // here before tracks.single StateError.
+    admitS5ProgramScope(
+      videoTrackCount: tracks.length,
+      clipRates: const [],
+    );
     _items = tracks.isEmpty
         ? []
         : List<Map<String, dynamic>>.from(
@@ -79,22 +105,36 @@ final class TimelineVideoGraph {
         }
       }
       if (clip['source'] != null) {
-        final source = clip['source'], asset = assets[source['id']];
-        final stream = (asset['streams'] as List).singleWhere(
-          (s) => s['id'] == source['streamId'],
-        );
-        if (stream['width'] != canvas['width'] ||
-            stream['height'] != canvas['height']) {
-          throw const StudioException('TIMELINE_SCALING_UNSUPPORTED');
+        final source = clip['source'];
+        final asset = assets[source['id']];
+        // I-008 / s4: image Asset clips use streamId=null and empty streams.
+        // Do not singleWhere on streams — that threw StateError and blocked S1.
+        if (asset != null && asset['kind'] == 'image') {
+          if (source['streamId'] != null) {
+            throw const StudioException('SOURCE_STREAM_MISMATCH');
+          }
+        } else {
+          if (asset == null) {
+            throw const StudioException('REF_NOT_FOUND');
+          }
+          final stream = (asset['streams'] as List).singleWhere(
+            (s) => s['id'] == source['streamId'],
+          );
+          if (!allowSourceCanvasMismatch &&
+              (stream['width'] != canvas['width'] ||
+                  stream['height'] != canvas['height'])) {
+            throw const StudioException('TIMELINE_SCALING_UNSUPPORTED');
+          }
         }
       }
-      if (clip['source'] != null &&
-          Q.fromJson(clip['timeMap']['rate']) != Q.of(1)) {
-        throw const StudioException('RETIME_RENDER_NOT_IMPLEMENTED');
+      if (clip['source'] != null) {
+        // Design 3.11 item 10: linear + piecewise via RetimeMap; curves refuse.
+        RetimeMap.fromClipTimeMap(clip as Map);
       }
     }
   }
   final String snapshotHash;
+  final bool allowSourceCanvasMismatch;
   late final Q duration;
   late final Map<String, dynamic> _document;
   late final FrameRate _frameRate;
@@ -175,8 +215,10 @@ final class TimelineVideoGraph {
     c['source']['id'] as String,
     c['source']['version'] as String,
     Q.fromJson(c['sourceRange']['start']) +
-        (time - Q.fromJson(c['timelineRange']['start'])) *
-            Q.fromJson(c['timeMap']['rate']),
+        clipSourceOffsetAt(
+          c,
+          time - Q.fromJson(c['timelineRange']['start']),
+        ),
     clipOpacityQ16(
       _document,
       c,
@@ -219,6 +261,16 @@ final class TimelineVideoGraph {
         final cut = lumaParamTime(p, 'cut'),
             before = lumaParamTime(p, 'before'),
             after = lumaParamTime(p, 'after');
+        boundaries.add(cut - before);
+        boundaries.add(cut + after);
+      }
+    }
+    for (final e in pushTransitionEffects(_document)) {
+      if (e['enabled'] == true) {
+        final p = e['parameters'] as Map;
+        final cut = pushParamTime(p, 'cut'),
+            before = pushParamTime(p, 'before'),
+            after = pushParamTime(p, 'after');
         boundaries.add(cut - before);
         boundaries.add(cut + after);
       }
@@ -272,7 +324,28 @@ final class TimelineVideoGraph {
       };
       if (point.secondary != null) {
         recipe['secondary'] = node(point.secondary!, time, count);
-        if (point.lumaWipe != null) {
+        if (point.push != null) {
+          final effect = pushTransitionEffects(_document).singleWhere(
+            (e) =>
+                e['enabled'] == true &&
+                e['parameters']['leftClipId'] == point.clipId &&
+                e['parameters']['rightClipId'] == point.secondary!.clipId,
+          );
+          final p = effect['parameters'] as Map;
+          // Never emit mixFramesQ16 / lumaWipe with push.
+          recipe['push'] = {
+            'direction': p['direction'] as String,
+            'progress': [
+              for (var f = 0; f < count; f++)
+                pushTransitionProgress(
+                  time + _frameRate.frameTime(BigInt.from(f)),
+                  pushParamTime(p, 'cut'),
+                  pushParamTime(p, 'before'),
+                  pushParamTime(p, 'after'),
+                ).toJson(),
+            ],
+          };
+        } else if (point.lumaWipe != null) {
           final effect = lumaWipeEffects(_document).singleWhere(
             (e) =>
                 e['enabled'] == true &&
@@ -374,6 +447,35 @@ final class TimelineVideoGraph {
         );
       }
     }
+    for (final e in pushTransitionEffects(_document)) {
+      if (e['enabled'] != true) continue;
+      final p = e['parameters'] as Map;
+      final cut = pushParamTime(p, 'cut'),
+          before = pushParamTime(p, 'before'),
+          after = pushParamTime(p, 'after');
+      final begin = cut - before, length = before + after;
+      if (time >= begin && time < begin + length) {
+        final left = _items.singleWhere((c) => c['id'] == p['leftClipId']),
+            right = _items.singleWhere((c) => c['id'] == p['rightClipId']);
+        final a = _clipPoint(left, time), b = _clipPoint(right, time);
+        return TimelineVideoPoint(
+          a.clipId,
+          a.assetId,
+          a.sourceVersion,
+          a.sourceTime,
+          a.opacityQ16,
+          a.transform2d,
+          b,
+          0,
+          a.rasterEffects,
+          null,
+          PushTransitionSample(
+            progress: pushTransitionProgress(time, cut, before, after),
+            direction: p['direction'] as String,
+          ),
+        );
+      }
+    }
     for (final c in _items) {
       final range = c['timelineRange'],
           start = Q.fromJson(range['start']),
@@ -389,7 +491,7 @@ final class TimelineVideoGraph {
         source['id'] as String,
         source['version'] as String,
         Q.fromJson(c['sourceRange']['start']) +
-            (time - start) * Q.fromJson(c['timeMap']['rate']),
+            clipSourceOffsetAt(c, time - start),
         clipOpacityQ16(_document, c, time - start),
         clipTransform2d(_document, c, time - start),
         null,

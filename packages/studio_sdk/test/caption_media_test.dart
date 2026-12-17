@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:studio_sdk/studio_sdk.dart';
 import 'package:test/test.dart';
+import 'support/expect_export_video_draws_captions.dart';
 
 void main() {
   test(
@@ -63,17 +64,11 @@ void main() {
           ).captions.cues.single.range.start,
           Q.of(123, 1000),
         );
-        await expectLater(
-          w.exportVideo(File('${dir.path}/no-silent-loss.mp4')),
-          throwsA(
-            isA<StudioException>().having(
-              (e) => e.code,
-              'code',
-              'CAPTION_RENDER_POLICY_NOT_IMPLEMENTED',
-            ),
-          ),
+        // Design 3.11 item 5: export must succeed and draw project captions.
+        await expectExportVideoDrawsProjectCaptions(
+          w,
+          File('${dir.path}/with-captions.mp4'),
         );
-        expect(File('${dir.path}/no-silent-loss.mp4').existsSync(), false);
       } finally {
         w.close();
         dir.deleteSync(recursive: true);

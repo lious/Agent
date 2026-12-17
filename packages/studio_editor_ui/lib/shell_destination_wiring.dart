@@ -74,7 +74,14 @@ StudioShellDestination shellDestinationFor(StudioFeatureEntry entry) {
     case StudioFeatureEntry.cloudQuota:
     case StudioFeatureEntry.localeA11y:
     case StudioFeatureEntry.releaseCompliance:
+    case StudioFeatureEntry.devicePairing:
       return StudioShellDestination.hub;
+    // crewPlay/mysteryPlay are intercepted in StudioDesktopShellApp.handleHubAction
+    // to open PlayPresentationHostPage; keep exhaustive mapping as cast/murder peers.
+    case StudioFeatureEntry.crewPlay:
+      return StudioShellDestination.castPlay;
+    case StudioFeatureEntry.mysteryPlay:
+      return StudioShellDestination.murderPlay;
   }
 }
 

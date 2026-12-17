@@ -79,21 +79,24 @@ void main() {
     expect(timeline.computedDuration, InterchangeTime.seconds(9));
   });
 
-  test('effect fingerprints are stable regardless of parameter insert order', () {
-    final a = InterchangeEffect(
-      id: 'e',
-      effectId: 'blur',
-      name: 'Blur',
-      parameters: const {'b': '2', 'a': '1'},
-    );
-    final b = InterchangeEffect(
-      id: 'e',
-      effectId: 'blur',
-      name: 'Blur',
-      parameters: const {'a': '1', 'b': '2'},
-    );
-    expect(a, b);
-    expect(a.fingerprintSource, b.fingerprintSource);
-    expect(a.fingerprintSource, 'blur:Blur{a=1,b=2}');
-  });
+  test(
+    'effect fingerprints are stable regardless of parameter insert order',
+    () {
+      final a = InterchangeEffect(
+        id: 'e',
+        effectId: 'blur',
+        name: 'Blur',
+        parameters: const {'b': '2', 'a': '1'},
+      );
+      final b = InterchangeEffect(
+        id: 'e',
+        effectId: 'blur',
+        name: 'Blur',
+        parameters: const {'a': '1', 'b': '2'},
+      );
+      expect(a, b);
+      expect(a.fingerprintSource, b.fingerprintSource);
+      expect(a.fingerprintSource, 'blur:Blur{a=1,b=2}');
+    },
+  );
 }

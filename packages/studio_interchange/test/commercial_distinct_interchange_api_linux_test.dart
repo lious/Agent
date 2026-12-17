@@ -35,7 +35,12 @@ void main() {
         ),
       ],
       markers: [
-        InterchangeMarker(id: 'm1', time: f(frames ~/ 2), name: 'Mid', color: 'RED'),
+        InterchangeMarker(
+          id: 'm1',
+          time: f(frames ~/ 2),
+          name: 'Mid',
+          color: 'RED',
+        ),
       ],
     );
   }
@@ -48,14 +53,14 @@ void main() {
   test('L0606 FrameRate ntsc drop vs non-drop distinct', () {
     expect(FrameRate.ntsc2997Drop.dropFrame, isTrue);
     expect(FrameRate.ntsc2997NonDrop.dropFrame, isFalse);
-    expect(FrameRate.ntsc2997Drop.numerator, FrameRate.ntsc2997NonDrop.numerator);
+    expect(
+      FrameRate.ntsc2997Drop.numerator,
+      FrameRate.ntsc2997NonDrop.numerator,
+    );
   });
 
   test('L0606 FrameRate rejects non-positive', () {
-    expect(
-      () => FrameRate(numerator: 0, denominator: 1),
-      throwsArgumentError,
-    );
+    expect(() => FrameRate(numerator: 0, denominator: 1), throwsArgumentError);
   });
 
   test('L0606 FrameRate known list includes pal and film', () {
@@ -79,10 +84,7 @@ void main() {
   });
 
   test('L0606 InterchangeTime rejects zero denominator', () {
-    expect(
-      () => InterchangeTime.rational(1, 0),
-      throwsArgumentError,
-    );
+    expect(() => InterchangeTime.rational(1, 0), throwsArgumentError);
   });
 
   test('L0606 EdlCodec export deterministic TITLE and FCM', () {
@@ -198,7 +200,10 @@ void main() {
 
   test('L0606 InterchangeTimeline computedDuration', () {
     final t = simpleCut(frames: 60);
-    expect(t.computedDuration, InterchangeTime.fromFrames(60, FrameRate.film24));
+    expect(
+      t.computedDuration,
+      InterchangeTime.fromFrames(60, FrameRate.film24),
+    );
   });
 
   test('L0606 InterchangeTimeline JSON roundtrip id and rate', () {

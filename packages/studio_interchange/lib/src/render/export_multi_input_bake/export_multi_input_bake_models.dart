@@ -49,15 +49,15 @@ final class ExportMultiInputStreamFacts {
   final String path;
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'hasVideo': hasVideo,
-        'hasAudio': hasAudio,
-        if (width != null) 'width': width,
-        if (height != null) 'height': height,
-        if (pixFmt != null) 'pixFmt': pixFmt,
-        if (sampleRate != null) 'sampleRate': sampleRate,
-        if (channels != null) 'channels': channels,
-        if (path.isNotEmpty) 'path': path,
-      };
+    'hasVideo': hasVideo,
+    'hasAudio': hasAudio,
+    if (width != null) 'width': width,
+    if (height != null) 'height': height,
+    if (pixFmt != null) 'pixFmt': pixFmt,
+    if (sampleRate != null) 'sampleRate': sampleRate,
+    if (channels != null) 'channels': channels,
+    if (path.isNotEmpty) 'path': path,
+  };
 }
 
 /// Structured preflight issue.
@@ -73,8 +73,8 @@ final class ExportMultiInputBakeIssue {
   final Map<String, Object?> details;
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'code': code.toJson(),
-        'message': message,
-        'details': details,
-      };
+    'code': code.toJson(),
+    'message': message,
+    'details': details,
+  };
 }

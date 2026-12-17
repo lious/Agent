@@ -6,6 +6,7 @@ import 'package:studio_editor_ui/studio_editor_ui.dart';
 import 'package:studio_sdk/studio_sdk.dart';
 
 import '../../studio_sdk/test/multi_move_fixture.dart';
+import '../../studio_sdk/test/support/expect_export_video_draws_captions.dart';
 
 Q startOf(Map c) => Q.fromJson(c['timelineRange']['start']);
 
@@ -28,6 +29,7 @@ Map clipOf(ProjectDocument p, String id) =>
     [...moveVideos(p), ...audios(p)].singleWhere((c) => c['id'] == id);
 
 void main() {
+  LiveTestWidgetsFlutterBinding.ensureInitialized();
   testWidgets(
     'REAL path: invert includeLinks=false MoveClips of the video host after a later marker edit, undo/archive/sidecar, no MP4',
     (tester) async {
@@ -186,13 +188,11 @@ void main() {
       await tap('preview-multi-right');
       await settleIO('multi-preview-busy');
       expect(find.byKey(const Key('multi-gesture-active')), findsOneWidget);
-      // Native ghost of a caption-bearing timeline still refuses burn-in; the
-      // pending MoveClips gesture itself remains commitable.
-      expect(
-        tester.widget<Text>(find.byKey(const Key('multi-error'))).data,
-        'Multi-move: CAPTION_RENDER_POLICY_NOT_IMPLEMENTED',
-      );
-      expect(find.byKey(const Key('multi-ghost-preview')), findsNothing);
+      // Design 3.11 item 5: picture sampling ignores captions for ghost
+      // preview; compositor redraws them on program frames. Gesture stays
+      // commitable and the ghost should render.
+      expect(find.byKey(const Key('multi-error')), findsNothing);
+      expect(find.byKey(const Key('multi-ghost-preview')), findsOneWidget);
       await tap('commit-multi-move');
       await tester.pumpAndSettle();
       expect(startOf(clipOf(workspace.current, video)), Q.of(1));
@@ -343,28 +343,12 @@ void main() {
       expect(sidecar.readAsStringSync(), contains('hello'));
       expect(sidecar.readAsStringSync(), contains('stay'));
       await tester.runAsync(() async {
-        await expectLater(
-          workspace.previewTimelineAt(Q.of(0)),
-          throwsA(
-            isA<StudioException>().having(
-              (e) => e.code,
-              'code',
-              'CAPTION_RENDER_POLICY_NOT_IMPLEMENTED',
-            ),
-          ),
-        );
-        await expectLater(
-          workspace.exportVideo(File('${dir.path}/must-not.mp4')),
-          throwsA(
-            isA<StudioException>().having(
-              (e) => e.code,
-              'code',
-              'CAPTION_RENDER_POLICY_NOT_IMPLEMENTED',
-            ),
-          ),
+        // Design 3.11 item 5: export must succeed and draw project captions.
+        await expectExportVideoDrawsProjectCaptions(
+          workspace,
+          File('${dir.path}/with-captions.mp4'),
         );
       });
-      expect(File('${dir.path}/must-not.mp4').existsSync(), isFalse);
     },
   );
 }

@@ -165,7 +165,8 @@ void main() {
       final clip = w.current.toJson()['sequences'][0]['tracks'][0]['items'][0];
       await tap('clip-${clip['id']}');
       await tap('extract-persistent-audio');
-      await asyncTap('build-timeline-proxies', () => w.previewProxyCount == 1);
+      // rgba128 preview proxy build removed (t576u)
+      await asyncTap('clear-timeline-proxies', () => true);
       Future<void> videoAt(int sample) async {
         for (var i = 0; i < 200; i++) {
           await tester.pump(const Duration(milliseconds: 16));

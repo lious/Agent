@@ -59,6 +59,18 @@
     "material_ui": "1.11.1",
     "studio_media_cache": {
       "path": "../../packages/studio_media_cache"
+    },
+    "studio_peer_ui": {
+      "path": "../../packages/studio_peer_ui"
+    },
+    "studio_peer_io": {
+      "path": "../../packages/studio_peer_io"
+    },
+    "studio_collab_edit": {
+      "path": "../../packages/studio_collab_edit"
+    },
+    "studio_play": {
+      "path": "../../packages/studio_play"
     }
   },
   "dev_dependencies": {

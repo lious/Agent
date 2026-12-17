@@ -19,14 +19,16 @@ final class CacheFingerprint {
   }) {
     // v2 deliberately invalidates v1 keys. Encode structure, not delimiters;
     // effect order is significant, object insertion order is not.
-    return fnv1a64(canonicalJson({
-      'version': 2,
-      'sourceContentHash': sourceContentHash,
-      'effects': [for (final effect in effects) effect.toJson()],
-      'parameters': parameters,
-      'preset': preset?.fingerprintFields,
-      'exportConfig': exportConfig,
-    }));
+    return fnv1a64(
+      canonicalJson({
+        'version': 2,
+        'sourceContentHash': sourceContentHash,
+        'effects': [for (final effect in effects) effect.toJson()],
+        'parameters': parameters,
+        'preset': preset?.fingerprintFields,
+        'exportConfig': exportConfig,
+      }),
+    );
   }
 }
 
@@ -171,10 +173,7 @@ final class SmartRenderCache {
       if (overlap == null) {
         continue;
       }
-      final touched = segment.copyWith(
-        range: overlap,
-        lastAccess: ++_clock,
-      );
+      final touched = segment.copyWith(range: overlap, lastAccess: ++_clock);
       hits.add(touched);
       _segments[segment.id] = segment.copyWith(lastAccess: touched.lastAccess);
       reused += overlap.duration;
@@ -256,13 +255,13 @@ final class SmartRenderCache {
   }
 
   CacheStats get stats => CacheStats(
-        segmentCount: _segments.length,
-        queryCount: _queryCount,
-        fullHitCount: _fullHitCount,
-        reusedDuration: _reused,
-        queriedDuration: _queried,
-        dirtyRanges: List.unmodifiable(_dirty),
-      );
+    segmentCount: _segments.length,
+    queryCount: _queryCount,
+    fullHitCount: _fullHitCount,
+    reusedDuration: _reused,
+    queriedDuration: _queried,
+    dirtyRanges: List.unmodifiable(_dirty),
+  );
 
   void _evictIfNeeded() {
     final budget = maxSegments;

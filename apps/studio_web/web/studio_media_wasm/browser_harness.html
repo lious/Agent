@@ -1,0 +1,93 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <title>studio_media wasm browser harness</title>
+</head>
+<body>
+  <pre id="out">loading…</pre>
+  <script src="./studio_media.js"></script>
+  <script src="./studio_media_wasm_host_browser.js"></script>
+  <script>
+  (async () => {
+    const out = document.getElementById('out');
+    const report = (obj) => {
+      const text = typeof obj === 'string' ? obj : JSON.stringify(obj, null, 2);
+      out.textContent = text;
+      globalThis.__STUDIO_MEDIA_WASM_HARNESS__ = obj;
+    };
+    try {
+      const host = await globalThis.bootstrapStudioMediaWasmHost();
+      const params = new URLSearchParams(location.search);
+      const mediaUrl = params.get('media') || '/studio_media_wasm/fixtures/input.mp4';
+      const resp = await fetch(mediaUrl);
+      if (!resp.ok) throw new Error('fetch media ' + resp.status);
+      const buf = new Uint8ListCompat(await resp.arrayBuffer());
+      const virt = '/media/input.mp4';
+      host.mountBytes(virt, buf);
+      const ns = 'browser-harness';
+      const handle = host.create(ns);
+      const previewRaw = host.previewSync(handle, ns, {
+        path: virt,
+        time: { n: '0', d: 1 },
+        indexed: true,
+      });
+      const preview = JSON.parse(previewRaw);
+      if (!preview.ok) throw new Error(previewRaw);
+      const exportRaw = host.exportSync(handle, ns, {
+        outputPath: '/media/out.mp4',
+        width: preview.value.width,
+        height: preview.value.height,
+        fps: { n: 30, d: 1 },
+        frameCount: 2,
+        captureFrames: [0],
+        segments: [{
+          path: virt,
+          startFrame: 0,
+          frameCount: 2,
+          sourceStart: { n: '0', d: 1 },
+          streamIndex: 0,
+        }],
+      });
+      const exported = JSON.parse(exportRaw);
+      if (!exported.ok) throw new Error(exportRaw);
+      const sample = (exported.value.preEncoderSamples || [])[0];
+      const previewRgba = preview.value.rgba;
+      const sampleRgba = sample && sample.rgba;
+      let match = false;
+      if (sampleRgba && previewRgba && sampleRgba.length === previewRgba.length) {
+        match = sampleRgba.every((v, i) => v === previewRgba[i]);
+      }
+      const mp4 = host.readBytes('/media/out.mp4');
+      host.close(handle, ns);
+      report({
+        ok: true,
+        environment: 'browser',
+        preview: {
+          width: preview.value.width,
+          height: preview.value.height,
+          bytes: previewRgba.length,
+          sha256: await sha256Hex(previewRgba),
+        },
+        export: {
+          encoder: exported.value.encoder,
+          mp4Bytes: mp4.length,
+          preEncoderMatchPreview: match,
+          captureStage: sample && sample.stage,
+        },
+        note: 'Same studio_media.cpp wasm via MEMFS; not WebCodecs. Not product preview=export claim.',
+      });
+    } catch (e) {
+      report({ ok: false, error: String(e && e.stack || e) });
+    }
+
+    function Uint8ListCompat(ab) { return new Uint8Array(ab); }
+    async function sha256Hex(arr) {
+      const u8 = arr instanceof Uint8Array ? arr : Uint8Array.from(arr);
+      const dig = await crypto.subtle.digest('SHA-256', u8);
+      return [...new Uint8Array(dig)].map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+  })();
+  </script>
+</body>
+</html>

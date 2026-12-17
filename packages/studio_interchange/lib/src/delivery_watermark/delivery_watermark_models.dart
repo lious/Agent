@@ -185,17 +185,17 @@ final class DeliveryWatermarkTextPayload {
   bool get hasUsableText => text.isNotEmpty;
 
   Map<String, Object?> toJson() => <String, Object?>{
-        if (alpha != null) 'alpha': alpha,
-        if (anchor != null) 'anchor': anchor!.toJson(),
-        if (boxBorderW != null) 'boxBorderW': boxBorderW,
-        if (boxColor != null) 'boxColor': boxColor,
-        if (drawBox != null) 'drawBox': drawBox,
-        if (font != null) 'font': font,
-        if (fontColor != null) 'fontColor': fontColor,
-        if (fontSize != null) 'fontSize': fontSize,
-        if (fontfile != null) 'fontfile': fontfile,
-        'text': text,
-      };
+    if (alpha != null) 'alpha': alpha,
+    if (anchor != null) 'anchor': anchor!.toJson(),
+    if (boxBorderW != null) 'boxBorderW': boxBorderW,
+    if (boxColor != null) 'boxColor': boxColor,
+    if (drawBox != null) 'drawBox': drawBox,
+    if (font != null) 'font': font,
+    if (fontColor != null) 'fontColor': fontColor,
+    if (fontSize != null) 'fontSize': fontSize,
+    if (fontfile != null) 'fontfile': fontfile,
+    'text': text,
+  };
 
   String toCanonicalJsonString() =>
       deliveryWatermarkEncodeCanonicalJson(toJson());
@@ -216,17 +216,17 @@ final class DeliveryWatermarkTextPayload {
 
   @override
   int get hashCode => Object.hash(
-        text,
-        anchor,
-        fontSize,
-        fontColor,
-        alpha,
-        font,
-        fontfile,
-        drawBox,
-        boxColor,
-        boxBorderW,
-      );
+    text,
+    anchor,
+    fontSize,
+    fontColor,
+    alpha,
+    font,
+    fontfile,
+    drawBox,
+    boxColor,
+    boxBorderW,
+  );
 }
 
 /// Caller-provided logo placement. Never invents a detection box.
@@ -342,7 +342,8 @@ final class DeliveryWatermarkLogoGeometry {
       topInset: deliveryWatermarkOptionalJsonFinite(json, 'topInset') ?? 0,
       bottomInset:
           deliveryWatermarkOptionalJsonFinite(json, 'bottomInset') ?? 0,
-      padName: deliveryWatermarkOptionalJsonString(json, 'padName') ??
+      padName:
+          deliveryWatermarkOptionalJsonString(json, 'padName') ??
           deliveryWatermarkDefaultLogoPadName,
     );
   }
@@ -359,17 +360,17 @@ final class DeliveryWatermarkLogoGeometry {
   final String padName;
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'bottomInset': bottomInset,
-        'height': height,
-        'leftInset': leftInset,
-        'padName': padName,
-        'placementKind': placementKind.toJson(),
-        'rightInset': rightInset,
-        'topInset': topInset,
-        'width': width,
-        'x': x,
-        'y': y,
-      };
+    'bottomInset': bottomInset,
+    'height': height,
+    'leftInset': leftInset,
+    'padName': padName,
+    'placementKind': placementKind.toJson(),
+    'rightInset': rightInset,
+    'topInset': topInset,
+    'width': width,
+    'x': x,
+    'y': y,
+  };
 
   String toCanonicalJsonString() =>
       deliveryWatermarkEncodeCanonicalJson(toJson());
@@ -390,17 +391,17 @@ final class DeliveryWatermarkLogoGeometry {
 
   @override
   int get hashCode => Object.hash(
-        placementKind,
-        x,
-        y,
-        width,
-        height,
-        leftInset,
-        rightInset,
-        topInset,
-        bottomInset,
-        padName,
-      );
+    placementKind,
+    x,
+    y,
+    width,
+    height,
+    leftInset,
+    rightInset,
+    topInset,
+    bottomInset,
+    padName,
+  );
 }
 
 /// Structured planner issue.
@@ -448,11 +449,11 @@ final class DeliveryWatermarkIssue {
   final Map<String, Object?> details;
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'code': code.toJson(),
-        if (details.isNotEmpty) 'details': details,
-        'message': message,
-        'severity': severity.toJson(),
-      };
+    'code': code.toJson(),
+    if (details.isNotEmpty) 'details': details,
+    'message': message,
+    'severity': severity.toJson(),
+  };
 
   String toCanonicalJsonString() =>
       deliveryWatermarkEncodeCanonicalJson(toJson());
@@ -543,10 +544,8 @@ final class DeliveryWatermarkRequest {
               deliveryWatermarkRequireJsonMap(json, 'logo'),
             )
           : null,
-      outputPixelFormat: deliveryWatermarkOptionalJsonString(
-            json,
-            'outputPixelFormat',
-          ) ??
+      outputPixelFormat:
+          deliveryWatermarkOptionalJsonString(json, 'outputPixelFormat') ??
           deliveryWatermarkDefaultOutputPixelFormat,
     );
   }
@@ -568,15 +567,15 @@ final class DeliveryWatermarkRequest {
   bool get hasExplicitLogo => logo != null;
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'durationMs': durationMs,
-        'fps': fps,
-        'height': height,
-        if (logo != null) 'logo': logo!.toJson(),
-        'outputPixelFormat': outputPixelFormat,
-        'presetId': presetId,
-        if (text != null) 'text': text!.toJson(),
-        'width': width,
-      };
+    'durationMs': durationMs,
+    'fps': fps,
+    'height': height,
+    if (logo != null) 'logo': logo!.toJson(),
+    'outputPixelFormat': outputPixelFormat,
+    'presetId': presetId,
+    if (text != null) 'text': text!.toJson(),
+    'width': width,
+  };
 
   String toCanonicalJsonString() =>
       deliveryWatermarkEncodeCanonicalJson(toJson());
@@ -595,13 +594,13 @@ final class DeliveryWatermarkRequest {
 
   @override
   int get hashCode => Object.hash(
-        width,
-        height,
-        fps,
-        durationMs,
-        presetId,
-        text,
-        logo,
-        outputPixelFormat,
-      );
+    width,
+    height,
+    fps,
+    durationMs,
+    presetId,
+    text,
+    logo,
+    outputPixelFormat,
+  );
 }

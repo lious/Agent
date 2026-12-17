@@ -223,6 +223,59 @@ final class RemoveLumaWipe extends EditOperation {
   };
 }
 
+final class SetPushTransition extends EditOperation {
+  const SetPushTransition(
+    this.leftClipId,
+    this.rightClipId,
+    this.before,
+    this.after, {
+    this.direction = pushTransitionDefaultDirection,
+  });
+  final String leftClipId, rightClipId;
+  final Q before, after;
+  final String direction;
+  @override
+  Map<String, Object?> toJson() => {
+    'kind': 'setPushTransition',
+    'leftClipId': leftClipId,
+    'rightClipId': rightClipId,
+    'before': before.toJson(),
+    'after': after.toJson(),
+    'direction': direction,
+  };
+}
+
+final class RemovePushTransition extends EditOperation {
+  const RemovePushTransition(this.effectId);
+  final String effectId;
+  @override
+  Map<String, Object?> toJson() => {
+    'kind': 'removePushTransition',
+    'effectId': effectId,
+  };
+}
+
+
+final class SetFileLut extends EditOperation {
+  const SetFileLut(this.cubeText);
+  final String cubeText;
+  @override
+  Map<String, Object?> toJson() => {
+    'kind': 'setFileLut',
+    'cubeText': cubeText,
+  };
+}
+
+final class RemoveFileLut extends EditOperation {
+  const RemoveFileLut([this.effectId]);
+  final String? effectId;
+  @override
+  Map<String, Object?> toJson() => {
+    'kind': 'removeFileLut',
+    if (effectId != null) 'effectId': effectId,
+  };
+}
+
 bool _lumaFieldLocked(Map clip) =>
     clip['source'] != null &&
     (clip['lockedFields'] as List).any(
@@ -338,6 +391,178 @@ ProjectDocument _lumaWipeEdit(
     ];
   }
   seq['version'] = version(seq['id']);
+  final result = ProjectDocument.fromJson(d);
+  requireLocalEditingWritable(result);
+  return result;
+}
+
+ProjectDocument _pushTransitionEdit(
+  ProjectDocument before,
+  EditOperation op,
+  VersionAllocator version,
+  IdAllocator id,
+) {
+  final d = before.toJson(), seq = d['sequences'][0];
+  final effects = d['effects'] as List;
+  final tracks = seq['tracks'] as List;
+  if (op is RemovePushTransition) {
+    final found = effects.where((e) => e['id'] == op.effectId).toList();
+    if (found.isEmpty || !isPushTransitionEffect(found.single as Map)) {
+      throw const StudioException('NOT_FOUND');
+    }
+    final p = found.single['parameters'] as Map;
+    final matches = tracks.where((t) => t['id'] == p['trackId']).toList();
+    if (matches.length != 1) throw const StudioException('NOT_FOUND');
+    _requireLumaTargetsUnlocked(matches.single, [
+      p['leftClipId'] as String,
+      p['rightClipId'] as String,
+    ]);
+    effects.removeWhere((e) => e['id'] == op.effectId);
+  } else {
+    final x = op as SetPushTransition;
+    if (!pushTransitionDirections.contains(x.direction)) {
+      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+    }
+    final matches = tracks
+        .where((t) => (t['items'] as List).any((c) => c['id'] == x.leftClipId))
+        .toList();
+    if (matches.length != 1) throw const StudioException('CLIP_NOT_FOUND');
+    final track = matches.single;
+    _requireLumaTargetsUnlocked(track, [x.leftClipId, x.rightClipId]);
+    final items = track['items'] as List;
+    if (!items.any((c) => c['id'] == x.rightClipId)) {
+      throw const StudioException('CLIP_NOT_FOUND');
+    }
+    final left = items.singleWhere((c) => c['id'] == x.leftClipId);
+    final cut =
+        Q.fromJson(left['timelineRange']['start']) +
+        Q.fromJson(left['timelineRange']['duration']);
+    final old = effects
+        .where(
+          (e) =>
+              isPushTransitionEffect(e as Map) &&
+              e['parameters']['leftClipId'] == x.leftClipId &&
+              e['parameters']['rightClipId'] == x.rightClipId,
+        )
+        .toList();
+    if (old.isNotEmpty &&
+        Q.fromJson(old.single['parameters']['before']) == x.before &&
+        Q.fromJson(old.single['parameters']['after']) == x.after &&
+        old.single['parameters']['direction'] == x.direction &&
+        old.single['enabled'] == true) {
+      return before;
+    }
+    final eid = old.isEmpty ? id() : old.single['id'] as String;
+    effects.removeWhere((e) => e['id'] == eid);
+    effects.add({
+      'id': eid,
+      'version': version(eid),
+      'owner': {'kind': 'sequence', 'id': seq['id']},
+      'pluginVersion': pushTransitionPluginVersion,
+      'enabled': true,
+      'keyframes': [],
+      'extensions': <String, dynamic>{},
+      'type': pushTransitionEffectType,
+      'parameters': {
+        'sequenceId': seq['id'],
+        'trackId': track['id'],
+        'leftClipId': x.leftClipId,
+        'rightClipId': x.rightClipId,
+        'cut': cut.toJson(),
+        'before': x.before.toJson(),
+        'after': x.after.toJson(),
+        'direction': x.direction,
+      },
+    });
+  }
+  if (hasPushTransitionEffects(d)) {
+    final features = List<String>.from(d['requiredFeatures'] as List);
+    if (!features.contains(pushTransitionRequiredFeature)) {
+      d['requiredFeatures'] = [...features, pushTransitionRequiredFeature];
+    }
+  } else {
+    d['requiredFeatures'] = [
+      for (final f in d['requiredFeatures'] as List)
+        if (f != pushTransitionRequiredFeature) f,
+    ];
+  }
+  seq['version'] = version(seq['id']);
+  final result = ProjectDocument.fromJson(d);
+  requireLocalEditingWritable(result);
+  return result;
+}
+
+
+void _requireFirstSequenceVideoTracksUnlocked(Map seq) {
+  for (final t in seq['tracks'] as List) {
+    if (t['kind'] == 'video' && t['locked'] == true) {
+      throw const StudioException('FIELD_LOCKED');
+    }
+  }
+}
+
+bool _isSequenceFileLutEffect(Map effect, String sequenceId) {
+  if (effect['enabled'] == false) return false;
+  final type = effect['type'];
+  if (type is! String || !isS2FileLutEffectType(type)) return false;
+  final owner = effect['owner'];
+  if (owner is! Map || owner['kind'] != 'sequence') return false;
+  if (owner['id'] != sequenceId) return false;
+  return true;
+}
+
+ProjectDocument _fileLutEdit(
+  ProjectDocument before,
+  EditOperation op,
+  VersionAllocator version,
+  IdAllocator id,
+) {
+  final d = before.toJson();
+  final seq = d['sequences'][0] as Map;
+  final effects = d['effects'] as List;
+  _requireFirstSequenceVideoTracksUnlocked(seq);
+  final sequenceId = seq['id'] as String;
+
+  if (op is RemoveFileLut) {
+    final existing = [
+      for (final e in effects)
+        if (_isSequenceFileLutEffect(e as Map, sequenceId)) e as Map,
+    ];
+    if (existing.isEmpty) throw const StudioException('NOT_FOUND');
+    if (op.effectId != null) {
+      final match = existing.where((e) => e['id'] == op.effectId).toList();
+      if (match.isEmpty) throw const StudioException('NOT_FOUND');
+      effects.removeWhere((e) => e['id'] == op.effectId);
+    } else {
+      final ids = {for (final e in existing) e['id'] as String};
+      effects.removeWhere((e) => ids.contains((e as Map)['id']));
+    }
+  } else {
+    final x = op as SetFileLut;
+    validateS2FileLutCubeTextForWrite(x.cubeText);
+    final existing = [
+      for (final e in effects)
+        if (_isSequenceFileLutEffect(e as Map, sequenceId)) e as Map,
+    ];
+    final eid = existing.isEmpty ? id() : existing.first['id'] as String;
+    // Replace: remove all sequence file LUTs, then add one.
+    final removeIds = {for (final e in existing) e['id'] as String};
+    effects.removeWhere((e) => removeIds.contains((e as Map)['id']));
+    effects.add({
+      'id': eid,
+      'version': version(eid),
+      'owner': {'kind': 'sequence', 'id': sequenceId},
+      'pluginVersion': '1.0.0',
+      'enabled': true,
+      'keyframes': <dynamic>[],
+      'extensions': <String, dynamic>{},
+      'type': 'fileLut',
+      'parameters': <String, dynamic>{
+        'cubeText': x.cubeText,
+      },
+    });
+  }
+  seq['version'] = version(sequenceId);
   final result = ProjectDocument.fromJson(d);
   requireLocalEditingWritable(result);
   return result;
@@ -962,6 +1187,31 @@ final class SetCaptions extends EditOperation {
   };
 }
 
+/// Explicit source-interval crop of one source-anchored caption, recorded as
+/// one repository command. The crop itself is [applyExplicitSourceCaptionCrop];
+/// a refusal without a code returns the unchanged document, so the repository
+/// inserts no command. A refusal with an existing code throws.
+final class ExplicitSourceCaptionCrop extends EditOperation {
+  const ExplicitSourceCaptionCrop({
+    required this.captionId,
+    required this.removeStart,
+    required this.removeDuration,
+    required this.confirmed,
+  });
+  final String captionId;
+  final Q removeStart;
+  final Q removeDuration;
+  final bool confirmed;
+  @override
+  Map<String, Object?> toJson() => {
+    'kind': 'explicitSourceCaptionCrop',
+    'captionId': captionId,
+    'removeStart': removeStart.toJson(),
+    'removeDuration': removeDuration.toJson(),
+    'confirmed': confirmed,
+  };
+}
+
 /// One atomic marker-set command. Labels stay as project metadata and are
 /// never burned into preview or export media.
 final class SetMarkers extends EditOperation {
@@ -1149,6 +1399,12 @@ ProjectDocument applyEdit(
   if (operation is SetLumaWipe || operation is RemoveLumaWipe) {
     return _lumaWipeEdit(before, operation, nextVersion, newId);
   }
+  if (operation is SetPushTransition || operation is RemovePushTransition) {
+    return _pushTransitionEdit(before, operation, nextVersion, newId);
+  }
+  if (operation is SetFileLut || operation is RemoveFileLut) {
+    return _fileLutEdit(before, operation, nextVersion, newId);
+  }
   // Do not silently move/drop a transition or luma pair operator when editing
   // its topology. Explicit removal is reversible; slip remains allowed if
   // handles revalidate.
@@ -1203,6 +1459,38 @@ ProjectDocument applyEdit(
   if (operation is AttachPreviewProxies) {
     return _attachPreviewProxies(before, operation, nextVersion);
   }
+  if (operation is ExplicitSourceCaptionCrop) {
+    final result = applyExplicitSourceCaptionCrop(
+      before,
+      captionId: operation.captionId,
+      removeStart: operation.removeStart,
+      removeDuration: operation.removeDuration,
+      confirmed: operation.confirmed,
+      newId: newId,
+    );
+    if (!result.applied) return before;
+    // The repository requires a changed sequence definition to carry a new
+    // sequence version (IMMUTABLE_VERSION_CONFLICT). Allocate it here so the
+    // passed crop algorithm in explicit_source_caption_crop.dart is untouched.
+    final d = result.document.toJson();
+    final previous = {
+      for (final c in before.toJson()['captions'] as List) c['id']: c,
+    };
+    for (final c in d['captions'] as List) {
+      final prev = previous[c['id']];
+      final left = prev == null
+          ? null
+          : (Map<String, dynamic>.from(prev)..remove('version'));
+      final right = Map<String, dynamic>.from(c)..remove('version');
+      if (left == null || contentHash(left) != contentHash(right)) {
+        c['version'] = nextVersion(c['id'] as String);
+      }
+    }
+    for (final seq in d['sequences'] as List) {
+      seq['version'] = nextVersion(seq['id'] as String);
+    }
+    return ProjectDocument.fromJson(d);
+  }
   if (operation is ExtractAudioClip ||
       operation is LinkAudioVideo ||
       operation is UnlinkAudioVideo ||
@@ -1220,6 +1508,7 @@ ProjectDocument applyEdit(
           operation is! RenameProject &&
           operation is! SetCaptions &&
           operation is! SetMarkers &&
+          operation is! ExplicitSourceCaptionCrop &&
           operation is! AppendVideoAsset &&
           operation is! MakeCompound &&
           operation is! UpgradeNest &&
@@ -1489,6 +1778,10 @@ ProjectDocument applyEdit(
     case RemoveDissolve():
     case SetLumaWipe():
     case RemoveLumaWipe():
+    case SetPushTransition():
+    case RemovePushTransition():
+    case SetFileLut():
+    case RemoveFileLut():
     case SetClipCrop():
     case SetClipColorBasic():
     case SetClipTransform():
@@ -1505,6 +1798,8 @@ ProjectDocument applyEdit(
       throw StateError('Handled master audio edit');
     case SetCaptions():
       throw StateError('Handled caption edit');
+    case ExplicitSourceCaptionCrop():
+      throw StateError('Handled explicit source caption crop');
     case SetMarkers():
       throw StateError('Handled marker edit');
     case SetTrackState():

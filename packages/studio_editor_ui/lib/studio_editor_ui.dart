@@ -52,6 +52,7 @@ import 'package:flutter/services.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_sdk/studio_sdk.dart';
+import 'package:studio_interchange/studio_interchange.dart' hide FrameRate;
 
 part 'edit_gesture_controls.dart';
 part 'multi_move_controls.dart';
@@ -79,8 +80,7 @@ final class WorkspaceProjectCommandPort implements ProjectCommandPort {
   Future<ProjectDocument> edit(
     EditOperation operation, {
     required BigInt expectedRevision,
-  }) async =>
-      workspace.edit(operation, expectedRevision: expectedRevision);
+  }) async => workspace.edit(operation, expectedRevision: expectedRevision);
 
   @override
   Future<ProjectDocument> undo({required BigInt expectedRevision}) async =>
@@ -238,6 +238,14 @@ class _FoundationAppState extends State<FoundationApp>
         (t) => t['kind'] == 'audio',
       );
   bool _includeEmbeddedAudio = false;
+  String _exportResolutionKey = 'followCanvas';
+  bool _exportPortrait = false;
+  String _exportFrameRateKey = 'followSequence';
+  String _exportAudioSampleRateKey = '48000';
+  String _exportVideoBitrateTierKey = '';
+  final _exportCustomVideoCrf = TextEditingController();
+  final _exportCustomWidth = TextEditingController();
+  final _exportCustomHeight = TextEditingController();
   Timer? _playbackTimer;
   Map<String, dynamic> _playback = {'state': 'stopped'};
   final _videoPulse = ValueNotifier<int>(0);
@@ -246,7 +254,7 @@ class _FoundationAppState extends State<FoundationApp>
   bool _timelineEnabled = false, _timelineRendering = false;
   ui.Image? _timelineImage;
   TimelinePreviewFrame? _timelineFrame;
-  int _timelineSkippedSourceFrames = 0, _timelineLateCommits = 0;
+  int _timelineLateCommits = 0;
   int _timelineGeneration = 0,
       _timelineDelivered = 0,
       _timelineDropped = 0,
@@ -306,15 +314,6 @@ class _FoundationAppState extends State<FoundationApp>
           !widget.workspace.isTimelineFrameCurrent(frame)) {
         _timelineDropped++;
         return;
-      }
-      final previous = _timelineFrame;
-      if (previous != null &&
-          previous.clockEpoch == frame.clockEpoch &&
-          previous.assetId == frame.assetId &&
-          previous.clipId == frame.clipId &&
-          frame.proxyIndex > previous.proxyIndex + 1) {
-        _timelineSkippedSourceFrames +=
-            frame.proxyIndex - previous.proxyIndex - 1;
       }
       final adopted = owned;
       owned = null;
@@ -401,7 +400,6 @@ class _FoundationAppState extends State<FoundationApp>
   String? _peerAdoptionId;
   BigInt? _peerAdoptionRevision;
   bool _gcConfirmed = false;
-  String? _proxyDiscardConsent, _proxyRepairConsent;
   final _historyKeep = TextEditingController();
   final _historyName = TextEditingController();
   Map<String, dynamic>? _historyReview;
@@ -430,7 +428,8 @@ class _FoundationAppState extends State<FoundationApp>
       port: WorkspaceProjectCommandPort(widget.workspace),
     );
     _ownedPackTransfer = widget.packTransfer == null;
-    _packTransfer = widget.packTransfer ??
+    _packTransfer =
+        widget.packTransfer ??
         EditorModelPackTransferController(
           catalog: _modelCatalog,
           delegate: const WebModelPackTransferUnavailableDelegate(),
@@ -766,7 +765,10 @@ class _FoundationAppState extends State<FoundationApp>
   }
 
   void _onHwCodec() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() {});
+    });
   }
 
   void _onQaLoop() {
@@ -858,6 +860,9 @@ class _FoundationAppState extends State<FoundationApp>
       _input,
       _archive,
       _output,
+      _exportCustomWidth,
+      _exportCustomVideoCrf,
+      _exportCustomHeight,
       _frames,
       _captionText,
       _captionStart,
@@ -1940,105 +1945,12 @@ class _FoundationAppState extends State<FoundationApp>
       ],
     ),
     OutlinedButton(
-      key: const Key('build-timeline-proxies'),
-      onPressed: _busy
-          ? null
-          : () => _run(() async {
-              final facts = await widget.workspace
-                  .buildTimelinePreviewProxies();
-              _clearTimelineVideo();
-              _timelineEnabled = true;
-              return 'Preview proxies ${facts['proxies']} (${facts['bytes']} bytes): built ${facts['built']}, reused ${facts['reused']}; persisted in CAS; export uses originals.';
-            }),
-      child: const Text('Build timeline video preview proxies'),
-    ),
-    Wrap(
-      children: [
-        OutlinedButton(
-          key: const Key('cancel-timeline-proxies'),
-          onPressed: widget.workspace.cancelPreviewProxyBuild,
-          child: const Text('Cancel proxy build'),
-        ),
-        OutlinedButton(
-          key: const Key('clear-timeline-proxies'),
-          onPressed: () => setState(() {
-            _clearTimelineVideo();
-            widget.workspace.clearPreviewProxies();
-          }),
-          child: const Text('Clear memory cache only (keep persisted proxies)'),
-        ),
-      ],
-    ),
-    CheckboxListTile(
-      key: const Key('confirm-repair-proxy'),
-      value:
-          _selected != null &&
-          _proxyRepairConsent == '${_project.hash}:$_selected',
-      onChanged: _busy || _selected == null
-          ? null
-          : (v) => setState(
-              () => _proxyRepairConsent = v == true
-                  ? '${_project.hash}:$_selected'
-                  : null,
-            ),
-      title: const Text(
-        'Repair corrupt/missing selected preview CAS from verified originals. Only identical expected hashes and exclusive project ownership; never originals or shared objects. Keep history; durable repair audit remains.',
-      ),
-    ),
-    OutlinedButton(
-      key: const Key('repair-selected-proxy'),
-      onPressed:
-          _busy ||
-              _selected == null ||
-              _proxyRepairConsent != '${_project.hash}:$_selected'
-          ? null
-          : () => _run(() async {
-              final clip = _clips.singleWhere((c) => c['id'] == _selected);
-              final result = await widget.workspace
-                  .repairTimelinePreviewProxies(
-                    assetId: clip['source']['id'] as String,
-                    expectedRevision: _project.revision,
-                    confirmed: true,
-                  );
-              _proxyRepairConsent = null;
-              return 'Verified repair: ${result['replaced']} corrupt/missing objects restored; audit ${result['audit']}. History retained.';
-            }),
-      child: const Text('Repair selected preview CAS (source-qualified)'),
-    ),
-    CheckboxListTile(
-      key: const Key('confirm-discard-proxy'),
-      value:
-          _selected != null &&
-          _proxyDiscardConsent == '${_project.hash}:$_selected',
-      onChanged: _busy || _selected == null
-          ? null
-          : (v) => setState(
-              () => _proxyDiscardConsent = v == true
-                  ? '${_project.hash}:$_selected'
-                  : null,
-            ),
-      title: const Text(
-        'Detach selected asset preview references from current revision only. Keep originals, all CAS bytes and undo/history pins. Missing proxies can be rebuilt; corrupt hash collisions still fail closed.',
-      ),
-    ),
-    OutlinedButton(
-      key: const Key('discard-selected-proxy'),
-      onPressed:
-          _busy ||
-              _selected == null ||
-              _proxyDiscardConsent != '${_project.hash}:$_selected'
-          ? null
-          : () => _act(() {
-              final clip = _clips.singleWhere((c) => c['id'] == _selected);
-              return widget.workspace.discardTimelinePreviewProxies(
-                assetId: clip['source']['id'] as String,
-                expectedRevision: _project.revision,
-                confirmed: true,
-              );
-            }),
-      child: const Text(
-        'Detach selected asset preview references (no file deletion)',
-      ),
+      key: const Key('clear-timeline-proxies'),
+      onPressed: () => setState(() {
+        _clearTimelineVideo();
+        widget.workspace.clearPreviewProxies();
+      }),
+      child: const Text('Clear source preview memory cache'),
     ),
     CheckboxListTile(
       key: const Key('timeline-video-enabled'),
@@ -2075,7 +1987,7 @@ class _FoundationAppState extends State<FoundationApp>
                     ),
             ),
           Text(
-            'Video delivered $_timelineDelivered · committed $_timelineCommitted · stale dropped $_timelineDropped · source skipped $_timelineSkippedSourceFrames · late commits $_timelineLateCommits · sample ${_timelineFrame?.clockSample ?? "none"} · epoch ${_timelineFrame?.clockEpoch ?? "none"} · clip ${_timelineFrame?.clipId ?? "none"}',
+            'Video delivered $_timelineDelivered · committed $_timelineCommitted · stale dropped $_timelineDropped · late commits $_timelineLateCommits · sample ${_timelineFrame?.clockSample ?? "none"} · epoch ${_timelineFrame?.clockEpoch ?? "none"} · clip ${_timelineFrame?.clipId ?? "none"}',
             key: const Key('timeline-video-status'),
           ),
         ],
@@ -2096,6 +2008,7 @@ class _FoundationAppState extends State<FoundationApp>
                     sink: _playbackSink.text.isEmpty
                         ? null
                         : _playbackSink.text,
+                    includeEmbeddedAudioInProgramAudio: _includeEmbeddedAudio,
                   );
                   _pollPlayback();
                   return 'Audio timeline prepared; waiting for confirmed service clock.';
@@ -2266,9 +2179,112 @@ class _FoundationAppState extends State<FoundationApp>
           ? null
           : (v) => setState(() => _includeEmbeddedAudio = v ?? false),
       title: const Text(
-        'Explicitly include embedded audio of selected video clips in THIS export (not restored automatically)',
+        'Include embedded audio of video clips in program audio for play and this export (same evaluation; not restored automatically)',
       ),
     ),
+    DropdownButtonFormField<String>(
+      key: const Key('export-resolution'),
+      value: _exportResolutionKey,
+      decoration: const InputDecoration(
+        labelText: 'Export resolution (design 3.10)',
+      ),
+      items: const [
+        DropdownMenuItem(value: 'followCanvas', child: Text('Follow canvas')),
+        DropdownMenuItem(value: '720', child: Text('720P')),
+        DropdownMenuItem(value: '1080', child: Text('1080P')),
+        DropdownMenuItem(value: '2k', child: Text('2K')),
+        DropdownMenuItem(value: '4k', child: Text('4K')),
+        DropdownMenuItem(value: 'custom', child: Text('Custom')),
+      ],
+      onChanged: _busy
+          ? null
+          : (v) => setState(() => _exportResolutionKey = v ?? 'followCanvas'),
+    ),
+    CheckboxListTile(
+      key: const Key('export-portrait'),
+      value: _exportPortrait,
+      onChanged: _busy
+          ? null
+          : (v) => setState(() => _exportPortrait = v ?? false),
+      title: const Text('Portrait (swap named width/height)'),
+    ),
+    if (_exportResolutionKey == 'custom') ...[
+      _path('export-custom-width', 'Custom width', _exportCustomWidth),
+      _path('export-custom-height', 'Custom height', _exportCustomHeight),
+    ],
+    DropdownButtonFormField<String>(
+      key: const Key('export-frame-rate'),
+      value: _exportFrameRateKey,
+      decoration: const InputDecoration(labelText: 'Export frame rate'),
+      items: const [
+        DropdownMenuItem(
+          value: 'followSequence',
+          child: Text('Follow sequence'),
+        ),
+        DropdownMenuItem(value: '24', child: Text('24')),
+        DropdownMenuItem(value: '25', child: Text('25')),
+        DropdownMenuItem(value: '30', child: Text('30')),
+        DropdownMenuItem(value: '50', child: Text('50')),
+        DropdownMenuItem(value: '60', child: Text('60')),
+      ],
+      onChanged: _busy
+          ? null
+          : (v) => setState(() => _exportFrameRateKey = v ?? 'followSequence'),
+    ),
+    DropdownButtonFormField<String>(
+      key: const Key('export-audio-sample-rate'),
+      value: _exportAudioSampleRateKey,
+      decoration: const InputDecoration(
+        labelText: 'Export audio sample rate (file; program stays 48 kHz)',
+      ),
+      items: const [
+        DropdownMenuItem(value: '48000', child: Text('48000 Hz')),
+        DropdownMenuItem(value: '44100', child: Text('44100 Hz')),
+      ],
+      onChanged: _busy
+          ? null
+          : (v) => setState(() => _exportAudioSampleRateKey = v ?? '48000'),
+    ),
+    DropdownButtonFormField<String>(
+      key: const Key('export-video-bitrate-tier'),
+      value: _exportVideoBitrateTierKey.isEmpty
+          ? ''
+          : _exportVideoBitrateTierKey,
+      decoration: const InputDecoration(
+        labelText:
+            'Video quality tier (H.264 CRF; Unset=default 23, Lower=28, Recommended=23, Higher=18)',
+      ),
+      items: const [
+        DropdownMenuItem(value: '', child: Text('Unset')),
+        DropdownMenuItem(value: 'lower', child: Text('Lower (CRF 28)')),
+        DropdownMenuItem(
+          value: 'recommended',
+          child: Text('Recommended (CRF 23)'),
+        ),
+        DropdownMenuItem(value: 'higher', child: Text('Higher (CRF 18)')),
+        DropdownMenuItem(value: 'custom', child: Text('Custom CRF')),
+      ],
+      onChanged: _busy
+          ? null
+          : (v) => setState(() => _exportVideoBitrateTierKey = v ?? ''),
+    ),
+    if (_exportVideoBitrateTierKey == 'custom')
+      TextField(
+        key: const Key('export-video-bitrate-custom-crf'),
+        controller: _exportCustomVideoCrf,
+        enabled: !_busy,
+        keyboardType: TextInputType.number,
+        decoration: const InputDecoration(
+          labelText:
+              'Custom CRF 1–51 (smaller = higher quality / larger file; recommended 23)',
+        ),
+      ),
+    if (_exportVideoBitrateTierKey.isNotEmpty)
+      const Text(
+        key: Key('export-video-bitrate-tier-preset-hint'),
+        'H.264 only: ProRes / WebM with a non-Unset tier are refused '
+        '(S1_VIDEO_BITRATE_TIER_PRESET_UNSUPPORTED).',
+      ),
     _path(
       'export-path',
       'Local .mp4 destination (overwrites atomically on success)',
@@ -2282,9 +2298,29 @@ class _FoundationAppState extends State<FoundationApp>
           onPressed: _busy
               ? null
               : () => _run(() async {
+                  final selection = buildExportOutputSelectionFromUi(
+                    resolutionKey: _exportResolutionKey,
+                    portrait: _exportPortrait,
+                    customWidth: _exportResolutionKey == 'custom'
+                        ? int.tryParse(_exportCustomWidth.text.trim())
+                        : null,
+                    customHeight: _exportResolutionKey == 'custom'
+                        ? int.tryParse(_exportCustomHeight.text.trim())
+                        : null,
+                    frameRateKey: _exportFrameRateKey,
+                    audioSampleRateKey: _exportAudioSampleRateKey,
+                    videoBitrateTierKey: _exportVideoBitrateTierKey.isEmpty
+                        ? null
+                        : _exportVideoBitrateTierKey,
+                    customVideoCrf: _exportVideoBitrateTierKey == 'custom'
+                        ? int.tryParse(_exportCustomVideoCrf.text.trim())
+                        : null,
+                  );
                   final receipt = await widget.workspace.exportVideo(
                     File(_output.text),
                     includeEmbeddedAudio: _includeEmbeddedAudio,
+                    includeEmbeddedAudioInProgramAudio: _includeEmbeddedAudio,
+                    outputSelection: selection,
                   );
                   return 'MP4 exported from frozen revision ${receipt['revision']} · ${receipt['frames']} frames · ${receipt['audio']}';
                 }),
@@ -2558,6 +2594,7 @@ class _FoundationAppState extends State<FoundationApp>
         : '${cue.range.start} → ${cue.range.end} · absolute';
     return cue.manualFields.isEmpty ? base : '$base · hand-edited';
   }
+
   Q _captionMilliseconds(TextEditingController field) {
     final n = int.tryParse(field.text);
     if (n == null || n < 0) {
@@ -2568,6 +2605,162 @@ class _FoundationAppState extends State<FoundationApp>
 
   void _setCues(List<CaptionCue> Function(List<CaptionCue>) change) =>
       _edit(() => SetCaptions(CaptionStore(change(_cues))));
+
+  CaptionCue? get _selectedSourceCaptionCue {
+    if (_captionSelected == null) return null;
+    for (final cue in _cues) {
+      if (cue.id == _captionSelected && cue.anchorKind == 'source') {
+        return cue;
+      }
+    }
+    return null;
+  }
+
+  String _formatCropRange(TimeRange r) =>
+      '${r.start} → ${r.end} (duration ${r.duration})';
+
+  Future<void> _openExplicitSourceCropDialog(BuildContext dialogHostContext, CaptionCue cue) async {
+    final anchorRange = cue.anchorRange;
+    final defaultStartMs = anchorRange == null
+        ? 0
+        : ((anchorRange.start.n * BigInt.from(1000)) ~/ anchorRange.start.d).toInt();
+    final defaultDurMs = anchorRange == null
+        ? 500
+        : ((anchorRange.duration.n * BigInt.from(1000)) ~/ (anchorRange.duration.d * BigInt.two)).toInt().clamp(1, 1000000000);
+    var startText = '$defaultStartMs';
+    var durText = '$defaultDurMs';
+    {
+      final confirmed = await showDialog<(Q, Q)>(
+        context: dialogHostContext,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (dialogContext, setDialogState) {
+            final startMs = int.tryParse(startText.trim());
+            final durMs = int.tryParse(durText.trim());
+            ExplicitSourceCaptionCropPreview? preview;
+            String? parseError;
+            if (startMs == null || startMs < 0 || durMs == null) {
+              parseError = '请输入合法的非负起始毫秒与时长毫秒。';
+            } else {
+              preview = widget.workspace.previewExplicitSourceCaptionCrop(
+                captionId: cue.id,
+                removeStart: Q.of(startMs, 1000),
+                removeDuration: Q.of(durMs, 1000),
+              );
+            }
+            return AlertDialog(
+              key: const Key('explicit-source-crop-dialog'),
+              title: const Text('源区间裁切确认（Explicit source crop）'),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TextFormField(
+                      key: const Key('caption-crop-remove-start-ms'),
+                      initialValue: startText,
+                      decoration: const InputDecoration(
+                        labelText: '拟去掉源区间起点（相对宿主源起点，ms）',
+                      ),
+                      onChanged: (v) => setDialogState(() => startText = v),
+                    ),
+                    TextFormField(
+                      key: const Key('caption-crop-remove-duration-ms'),
+                      initialValue: durText,
+                      decoration: const InputDecoration(
+                        labelText: '拟去掉源区间时长（ms）',
+                      ),
+                      onChanged: (v) => setDialogState(() => durText = v),
+                    ),
+                    const SizedBox(height: 12),
+                    if (parseError != null)
+                      Text(
+                        parseError,
+                        key: const Key('caption-crop-preview-error'),
+                      ),
+                    if (preview != null) ...[
+                      Text('字幕编号：${preview.captionId}'),
+                      Text('原文：${preview.text}'),
+                      if (preview.beforeSourceRange != null)
+                        Text(
+                          '裁切前源区间：${_formatCropRange(preview.beforeSourceRange!)}',
+                        ),
+                      if (preview.beforeTimelineRange != null)
+                        Text(
+                          '裁切前时间线区间：${_formatCropRange(preview.beforeTimelineRange!)}',
+                        ),
+                      Text(
+                        '拟去掉源区间：${_formatCropRange(preview.removeSourceRange)}',
+                      ),
+                      const SizedBox(height: 8),
+                      if (!preview.canApply)
+                        Text(
+                          preview.refusalMessage ?? '无法执行源区间裁切。',
+                          key: const Key('caption-crop-preview-refusal'),
+                        )
+                      else if (preview.shape ==
+                          ExplicitSourceCaptionCropShape.croppedEmpty)
+                        const Text(
+                          '裁切后：整条字幕裁空删除（撤销可恢复）。',
+                          key: Key('caption-crop-preview-after'),
+                        )
+                      else ...[
+                        if (preview.splitWarning != null)
+                          Text(
+                            preview.splitWarning!,
+                            key: const Key('caption-crop-preview-split-warning'),
+                          ),
+                        Column(
+                          key: const Key('caption-crop-preview-after'),
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            for (final piece in preview.afterPieces)
+                              Text(
+                                '保留段 ${piece.captionId}：源区间 ${_formatCropRange(piece.sourceRange)} · 时间线 ${_formatCropRange(piece.timelineRange)}',
+                              ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  key: const Key('caption-crop-cancel'),
+                  onPressed: () => Navigator.of(dialogContext).pop(),
+                  child: const Text('取消'),
+                ),
+                FilledButton(
+                  key: const Key('caption-crop-confirm'),
+                  onPressed: (preview != null && preview.canApply)
+                      ? () => Navigator.of(dialogContext).pop(
+                          (Q.of(startMs!, 1000), Q.of(durMs!, 1000)),
+                        )
+                      : null,
+                  child: const Text('确认裁切'),
+                ),
+              ],
+            );
+          },
+        ),
+      );
+      if (confirmed == null) return;
+      await _run(() async {
+        final beforeRev = _project.revision;
+        final after = widget.workspace.explicitSourceCaptionCrop(
+          captionId: cue.id,
+          removeStart: confirmed.$1,
+          removeDuration: confirmed.$2,
+          confirmed: true,
+          expectedRevision: beforeRev,
+        );
+        if (after.revision == beforeRev) {
+          return 'Explicit source crop made no change';
+        }
+        return 'Explicit source crop committed at revision ${after.revision}';
+      });
+    }
+  }
   List<Widget> _captionControls() {
     try {
       return _plainCaptionControls();
@@ -2760,6 +2953,18 @@ class _FoundationAppState extends State<FoundationApp>
                 }),
           child: const Text('Anchor selected cue to source of covering clip'),
         ),
+        Builder(
+          builder: (dialogHostContext) => OutlinedButton(
+            key: const Key('caption-explicit-source-crop'),
+            onPressed: _busy || _selectedSourceCaptionCue == null
+                ? null
+                : () => _openExplicitSourceCropDialog(
+                    dialogHostContext,
+                    _selectedSourceCaptionCue!,
+                  ),
+            child: const Text('Explicit source crop'),
+          ),
+        ),
         OutlinedButton(
           key: const Key('caption-make-absolute'),
           onPressed: _busy || _captionSelected == null
@@ -2782,9 +2987,7 @@ class _FoundationAppState extends State<FoundationApp>
         key: Key('cue-${cue.id}'),
         selected: cue.id == _captionSelected,
         title: Text(cue.text),
-        subtitle: Text(
-          _captionCueSubtitle(cue),
-        ),
+        subtitle: Text(_captionCueSubtitle(cue)),
         onTap: _busy
             ? null
             : () => setState(() {
@@ -2882,7 +3085,8 @@ class _FoundationAppState extends State<FoundationApp>
   Widget build(BuildContext context) => MaterialApp(
     title: 'Studio Foundation',
     theme: _localeA11y.themeOr(ThemeData(colorSchemeSeed: Colors.indigo)),
-    builder: (context, child) => _localeA11y.wrap(context, child ?? const SizedBox.shrink()),
+    builder: (context, child) =>
+        _localeA11y.wrap(context, child ?? const SizedBox.shrink()),
     home: Scaffold(
       appBar: AppBar(
         title: Text('${widget.workspace.profile.appId} · Foundation'),
@@ -2892,11 +3096,29 @@ class _FoundationAppState extends State<FoundationApp>
           constraints: const BoxConstraints(maxWidth: 800),
           child: Padding(
             padding: const EdgeInsets.all(24),
-            child: Stack(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (_error != null)
+                  Material(
+                    color: const Color(0xFFFFEBEE),
+                    child: Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: Text(
+                        _error!,
+                        key: const Key('error'),
+                        style: const TextStyle(color: Colors.red),
+                      ),
+                    ),
+                  ),
+                Expanded(
+                  child: Stack(
+                    children: [
                 ListView(
                   key: const Key('foundation-scroll'),
-                  scrollCacheExtent: const ScrollCacheExtent.pixels(8000),
+                  // Dense foundation controls: keep off-viewport keys mounted so
+                  // archive/caption locate does not race ListView eviction.
+                  scrollCacheExtent: const ScrollCacheExtent.pixels(20000),
                   children: [
                     PeerPanel(
                       storageScope: widget.workspace.peerStorageScope,
@@ -2983,12 +3205,6 @@ class _FoundationAppState extends State<FoundationApp>
                             }),
                       child: const Text('Explicit save local checkpoint'),
                     ),
-                    if (_error != null)
-                      Text(
-                        _error!,
-                        key: const Key('error'),
-                        style: const TextStyle(color: Colors.red),
-                      ),
                     if (widget.workspace.media != null)
                       ..._mediaControls()
                     else
@@ -3088,6 +3304,9 @@ class _FoundationAppState extends State<FoundationApp>
                     right: 0,
                     child: LinearProgressIndicator(key: Key('media-busy')),
                   ),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),

@@ -173,10 +173,7 @@ final class FrameRate {
     }
     final fps = displayFps;
     if (dropFrame) {
-      return _nominalToDropFrame(
-        (((hh * 60) + mm) * 60 + ss) * fps + ff,
-        fps,
-      );
+      return _nominalToDropFrame((((hh * 60) + mm) * 60 + ss) * fps + ff, fps);
     }
     return (((hh * 60) + mm) * 60 + ss) * fps + ff;
   }
@@ -215,7 +212,9 @@ final class FrameRate {
     throw ArgumentError('drop-frame is only defined for 29.97 and 59.94 fps');
   }
 
-  static final _timecodeRegExp = RegExp(r'^(\d{2}):(\d{2}):(\d{2})([:;])(\d{2})$');
+  static final _timecodeRegExp = RegExp(
+    r'^(\d{2}):(\d{2}):(\d{2})([:;])(\d{2})$',
+  );
 
   static String _two(int n) => n.toString().padLeft(2, '0');
 
@@ -228,10 +227,10 @@ final class FrameRate {
   }
 
   Map<String, Object> toJson() => {
-        'numerator': numerator,
-        'denominator': denominator,
-        'dropFrame': dropFrame,
-      };
+    'numerator': numerator,
+    'denominator': denominator,
+    'dropFrame': dropFrame,
+  };
 
   factory FrameRate.fromJson(Map<String, Object?> json) {
     return FrameRate(
@@ -282,10 +281,7 @@ final class InterchangeTime implements Comparable<InterchangeTime> {
   }
 
   factory InterchangeTime.fromFrames(int frames, FrameRate rate) {
-    return InterchangeTime.rational(
-      frames * rate.denominator,
-      rate.numerator,
-    );
+    return InterchangeTime.rational(frames * rate.denominator, rate.numerator);
   }
 
   factory InterchangeTime.seconds(int seconds) =>
@@ -329,14 +325,14 @@ final class InterchangeTime implements Comparable<InterchangeTime> {
   bool get isNegative => numerator < 0;
 
   InterchangeTime operator +(InterchangeTime other) => InterchangeTime.rational(
-        numerator * other.denominator + other.numerator * denominator,
-        denominator * other.denominator,
-      );
+    numerator * other.denominator + other.numerator * denominator,
+    denominator * other.denominator,
+  );
 
   InterchangeTime operator -(InterchangeTime other) => InterchangeTime.rational(
-        numerator * other.denominator - other.numerator * denominator,
-        denominator * other.denominator,
-      );
+    numerator * other.denominator - other.numerator * denominator,
+    denominator * other.denominator,
+  );
 
   InterchangeTime operator -() => InterchangeTime._(-numerator, denominator);
 
@@ -362,9 +358,7 @@ final class InterchangeTime implements Comparable<InterchangeTime> {
       return num ~/ den;
     }
     if (!round) {
-      throw StateError(
-        'time $this is not frame-aligned to $rate',
-      );
+      throw StateError('time $this is not frame-aligned to $rate');
     }
     return _divRound(num, den);
   }
@@ -453,7 +447,8 @@ final class InterchangeRange {
 
   bool containsTime(InterchangeTime time) => time >= start && time < end;
 
-  bool overlaps(InterchangeRange other) => start < other.end && other.start < end;
+  bool overlaps(InterchangeRange other) =>
+      start < other.end && other.start < end;
 
   InterchangeRange? intersection(InterchangeRange other) {
     final s = start > other.start ? start : other.start;
@@ -488,7 +483,8 @@ final class InterchangeRange {
   int get hashCode => Object.hash(start, end);
 
   @override
-  String toString() => 'InterchangeRange(${start.toFcpxml()}..${end.toFcpxml()})';
+  String toString() =>
+      'InterchangeRange(${start.toFcpxml()}..${end.toFcpxml()})';
 }
 
 int gcd(int a, int b) {

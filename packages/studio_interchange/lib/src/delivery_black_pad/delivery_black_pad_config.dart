@@ -44,13 +44,7 @@ enum DeliveryBlackPadPreset {
 
   /// Echo the already-declared stop_duration / color and source
   /// duration only; empty filter graph. Does not invent a pad.
-  reportOnly(
-    'report_only',
-    'Report Only',
-    '仅回显交付黑帧垫长摘要',
-    null,
-    null,
-  );
+  reportOnly('report_only', 'Report Only', '仅回显交付黑帧垫长摘要', null, null);
 
   const DeliveryBlackPadPreset(
     this.id,
@@ -77,8 +71,7 @@ enum DeliveryBlackPadPreset {
   final String? defaultColor;
 
   /// All catalogued presets, in declaration order.
-  static const List<DeliveryBlackPadPreset> catalog =
-      <DeliveryBlackPadPreset>[
+  static const List<DeliveryBlackPadPreset> catalog = <DeliveryBlackPadPreset>[
     DeliveryBlackPadPreset.padBlack1s,
     DeliveryBlackPadPreset.padBlack2s,
     DeliveryBlackPadPreset.reportOnly,
@@ -188,8 +181,7 @@ final class DeliveryBlackPadConfig {
 
   Map<String, Object?> toJson() => <String, Object?>{
     if (defaultColor != null) 'defaultColor': defaultColor,
-    if (defaultStopDuration != null)
-      'defaultStopDuration': defaultStopDuration,
+    if (defaultStopDuration != null) 'defaultStopDuration': defaultStopDuration,
     'preset': preset.toJson(),
   };
 
@@ -204,6 +196,5 @@ final class DeliveryBlackPadConfig {
       other.defaultColor == defaultColor;
 
   @override
-  int get hashCode =>
-      Object.hash(preset, defaultStopDuration, defaultColor);
+  int get hashCode => Object.hash(preset, defaultStopDuration, defaultColor);
 }

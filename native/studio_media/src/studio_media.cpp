@@ -28,6 +28,13 @@ extern "C" {
 #include <unistd.h>
 #include <vector>
 #include <utility>
+// Design 3.10 / user t552u: spatial frame edge matches schema canvas max.
+static constexpr int kMaxFrameEdge = 8192;
+static constexpr int64_t kMaxFramePixels = 8192LL * 8192;
+// Our ENCODER_LEVEL_LIMIT gate (not an FFmpeg hard fail): cover kMaxFrameEdge^2.
+static constexpr int64_t kMaxEncoderMacroblocks = (8192 / 16) * (8192 / 16); // 262144
+static constexpr int64_t kMaxEncoderMacroblockRate = kMaxEncoderMacroblocks * 120; // vs FRAME_RATE_LIMIT
+
 using J = nlohmann::json;
 #include <sys/stat.h>
 #ifdef STUDIO_ENABLE_PULSE
@@ -130,8 +137,9 @@ struct Input {
     local_file(path);
     AVDictionary *options = nullptr;
     av_dict_set(&options, "protocol_whitelist", "file", 0);
+    // png_pipe/image2/jpeg_pipe: still image Asset clips (S1). Video containers unchanged.
     av_dict_set(&options, "format_whitelist",
-                "mov,matroska,webm,avi,wav,mp3,flac,ogg", 0);
+                "mov,matroska,webm,avi,wav,mp3,flac,ogg,image2,png_pipe,jpeg_pipe,mjpeg,gif,webp_pipe,apng", 0);
     av_dict_set(&options, "enable_drefs", "0", 0);
     av_dict_set(&options, "use_absolute_path", "0", 0);
     const int ret = avformat_open_input(&format, ("file:" + path).c_str(),
@@ -148,7 +156,7 @@ struct Input {
       throw Error("VIDEO_STREAM_REQUIRED");
     auto *st = format->streams[video];
     if (st->codecpar->width < 2 || st->codecpar->height < 2 ||
-        st->codecpar->width > 2048 || st->codecpar->height > 2048)
+        st->codecpar->width > kMaxFrameEdge || st->codecpar->height > kMaxFrameEdge)
       throw Error("FRAME_SIZE_LIMIT");
     const auto *codec = avcodec_find_decoder(st->codecpar->codec_id);
     if (!codec)
@@ -157,7 +165,7 @@ struct Input {
     if (!decoder)
       throw Error("OUT_OF_MEMORY");
     ok(avcodec_parameters_to_context(decoder, st->codecpar));
-    decoder->max_pixels = 2048LL * 2048;
+    decoder->max_pixels = kMaxFramePixels;
     decoder->thread_count = 2;
     ok(avcodec_open2(decoder, codec, nullptr));
     packet = av_packet_alloc();
@@ -278,6 +286,7 @@ J parse_recipe(const char *text) {
     return true;
   });
 }
+bool still_image_format(const AVFormatContext *format);
 J probe(Input &in) {
   J streams = J::array();
   for (unsigned i = 0; i < in.format->nb_streams; i++) {
@@ -346,31 +355,47 @@ J probe(Input &in) {
   }
   if (in.video >= 0) {
     in.prepare();
-    int64_t previous = AV_NOPTS_VALUE, delta = 0;
-    bool variable = false;
-    int frames = 0;
-    while (auto *frame = in.decode()) {
-      const auto timestamp = in.pts(frame);
+    // Still image Asset: static 1x domain — one decoded frame, no PTS crawl.
+    if (still_image_format(in.format)) {
+      auto *st = in.format->streams[in.video];
+      if (st->start_time == AV_NOPTS_VALUE)
+        st->start_time = 0;
+      auto *frame = in.decode();
+      if (!frame)
+        throw Error("EMPTY_VIDEO");
       owned_frame_free(&frame);
-      if (frames == 0 && timestamp != in.format->streams[in.video]->start_time)
-        throw Error("START_PTS_POLICY_REQUIRED");
-      if (++frames > 120000)
-        throw Error("PROBE_FRAME_LIMIT");
-      if (previous != AV_NOPTS_VALUE) {
-        const auto interval = timestamp - previous;
-        if (interval <= 0)
-          throw Error("NON_MONOTONIC_PTS");
-        if (delta != 0 && interval != delta)
-          variable = true;
-        delta = interval;
+      for (auto &stream : streams) {
+        if (stream["type"] == "video" &&
+            stream["index"].get<int>() == in.video)
+          stream["variableFrameRate"] = false;
       }
-      previous = timestamp;
-    }
-    for (auto &stream : streams) {
-      stream["variableFrameRate"] =
-          stream["type"] == "video" ? (stream["index"].get<int>() != in.video ||
-                                       variable || frames < 2)
-                                    : false;
+    } else {
+      int64_t previous = AV_NOPTS_VALUE, delta = 0;
+      bool variable = false;
+      int frames = 0;
+      while (auto *frame = in.decode()) {
+        const auto timestamp = in.pts(frame);
+        owned_frame_free(&frame);
+        if (frames == 0 && timestamp != in.format->streams[in.video]->start_time)
+          throw Error("START_PTS_POLICY_REQUIRED");
+        if (++frames > 120000)
+          throw Error("PROBE_FRAME_LIMIT");
+        if (previous != AV_NOPTS_VALUE) {
+          const auto interval = timestamp - previous;
+          if (interval <= 0)
+            throw Error("NON_MONOTONIC_PTS");
+          if (delta != 0 && interval != delta)
+            variable = true;
+          delta = interval;
+        }
+        previous = timestamp;
+      }
+      for (auto &stream : streams) {
+        stream["variableFrameRate"] =
+            stream["type"] == "video" ? (stream["index"].get<int>() != in.video ||
+                                         variable || frames < 2)
+                                      : false;
+      }
     }
   }
   return J{{"streams", streams}, {"videoIndex", in.video}};
@@ -457,9 +482,13 @@ void render_opacity_frame(AVFrame *dst, AVFrame *source, int opacity,
       throw Error("SCALING_FAILED");
     return;
   }
-  if (source->format != AV_PIX_FMT_YUV420P || source->width > 2048 || source->height > 2048)
+  if (source->format != AV_PIX_FMT_YUV420P || source->width > kMaxFrameEdge || source->height > kMaxFrameEdge)
     throw Error("OPACITY_FORMAT_UNSUPPORTED");
-  std::vector<uint8_t> rgba(static_cast<size_t>(source->width)*source->height*4);
+  // Pad for swscale SIMD, then pack tightly for transform/opacity index math.
+  const int rgb_pad_stride = FFALIGN(source->width * 4, 32);
+  std::vector<uint8_t> rgba_pad(
+      static_cast<size_t>(rgb_pad_stride) * source->height +
+      AV_INPUT_BUFFER_PADDING_SIZE);
   auto deleter = [](SwsContext *c) { sws_freeContext(c); };
   std::unique_ptr<SwsContext, decltype(deleter)> to_rgb(sws_getContext(
     source->width,source->height,AV_PIX_FMT_YUV420P,source->width,source->height,
@@ -470,10 +499,16 @@ void render_opacity_frame(AVFrame *dst, AVFrame *source, int opacity,
   if(!to_rgb || !to_yuv) throw Error("SCALER_UNAVAILABLE");
   ok(sws_setColorspaceDetails(to_rgb.get(),cs,0,cs,1,0,1<<16,1<<16));
   ok(sws_setColorspaceDetails(to_yuv.get(),cs,1,cs,0,0,1<<16,1<<16));
-  uint8_t *rgb_data[] = {rgba.data(),nullptr,nullptr,nullptr};
-  const int rgb_stride[] = {source->width*4,0,0,0};
-  if(sws_scale(to_rgb.get(),source->data,source->linesize,0,source->height,rgb_data,rgb_stride)!=source->height)
+  uint8_t *rgb_pad_data[] = {rgba_pad.data(),nullptr,nullptr,nullptr};
+  const int rgb_pad_stride_arr[] = {rgb_pad_stride,0,0,0};
+  if(sws_scale(to_rgb.get(),source->data,source->linesize,0,source->height,rgb_pad_data,rgb_pad_stride_arr)!=source->height)
     throw Error("SCALING_FAILED");
+  std::vector<uint8_t> rgba(static_cast<size_t>(source->width)*source->height*4);
+  for(int y=0;y<source->height;++y){
+    std::memcpy(rgba.data()+static_cast<size_t>(y)*source->width*4,
+                rgba_pad.data()+static_cast<size_t>(y)*rgb_pad_stride,
+                static_cast<size_t>(source->width)*4);
+  }
   if(linear_capture)linear_capture->assign(static_cast<size_t>(source->width)*source->height*3,0.f);
   std::array<float,256> linear_lut{};
   std::array<uint8_t,256> lut{};
@@ -563,6 +598,7 @@ void render_opacity_frame(AVFrame *dst, AVFrame *source, int opacity,
   }
   if(linear_capture)return; // keep scene-linear values, NOT intermediate YUV
   const uint8_t *rgb_source[] = {rgba.data(),nullptr,nullptr,nullptr};
+  const int rgb_stride[] = {source->width*4,0,0,0};
   if(sws_scale(to_yuv.get(),rgb_source,rgb_stride,0,source->height,dst->data,dst->linesize)!=dst->height)
     throw Error("SCALING_FAILED");
 }
@@ -672,6 +708,100 @@ void render_luma_wipe_frame(AVFrame *dst,AVFrame *a,AVFrame *b,int opacity_a,int
   const uint8_t *data[]={rgba.data(),nullptr,nullptr,nullptr};const int stride[]={dst->width*4,0,0,0};
   if(sws_scale(output.get(),data,stride,0,dst->height,dst->data,dst->linesize)!=dst->height)throw Error("SCALING_FAILED");
 }
+
+struct PushTransition {
+  double p=0;
+  std::string direction="left";
+};
+static int round_half_even(double x){
+  const double f=std::floor(x);
+  const double frac=x-f;
+  if(frac<0.5)return static_cast<int>(f);
+  if(frac>0.5)return static_cast<int>(f)+1;
+  const int fi=static_cast<int>(f);
+  return (fi%2==0)?fi:fi+1;
+}
+static int push_even_displacement(double p,int extent){
+  if(extent<2||(extent&1)!=0)throw Error("UNSUPPORTED_EDIT_TECHNIQUE");
+  if(p<=0)return 0;
+  if(p>=1)return extent;
+  return 2*round_half_even(p*static_cast<double>(extent)/2.0);
+}
+PushTransition parse_push_transition(const J &v,const J *progress=nullptr){
+  if(!v.is_object()||!v.contains("direction"))throw Error("UNSUPPORTED_EDIT_TECHNIQUE");
+  if(!v["direction"].is_string())throw Error("UNSUPPORTED_EDIT_TECHNIQUE");
+  const auto dir=v["direction"].get<std::string>();
+  if(dir!="left"&&dir!="right"&&dir!="up"&&dir!="down")throw Error("UNSUPPORTED_EDIT_TECHNIQUE");
+  PushTransition t;
+  t.direction=dir;
+  if(progress)t.p=parse_progress(*progress);
+  else if(v.contains("p"))t.p=parse_progress(v["p"]);
+  else throw Error("UNSUPPORTED_EDIT_TECHNIQUE");
+  if(t.p<0||t.p>1)throw Error("UNSUPPORTED_EDIT_TECHNIQUE");
+  return t;
+}
+// Push transition AFTER each leg's transform/opacity. Even-pixel displacement
+// keeps 4:2:0 chroma alignment; no interpolation/mixing between legs.
+void render_push_frame(AVFrame *dst,AVFrame *a,AVFrame *b,int opacity_a,int opacity_b,const Transform2d &ta,const Transform2d &tb,const PushTransition &push,SwsContext *&scaler,const std::function<void()> &check) {
+  if(!a||!b || a->width!=b->width || a->height!=b->height)throw Error("DISSOLVE_SOURCE_MISMATCH");
+  std::vector<float> left,right;
+  render_opacity_frame(dst,a,opacity_a,scaler,check,ta,&left);
+  render_opacity_frame(dst,b,opacity_b,scaler,check,tb,&right);
+  const int W=dst->width,H=dst->height;
+  const bool horizontal=push.direction=="left"||push.direction=="right";
+  const int extent=horizontal?W:H;
+  int s=push_even_displacement(push.p,extent);
+  if(push.direction=="right"||push.direction=="down")s=-s;
+  std::vector<uint8_t> rgba(static_cast<size_t>(W)*H*4);
+  for(int y=0;y<H;y++){
+    if(check && y%32==0)check();
+    for(int x=0;x<W;x++){
+      const size_t at=static_cast<size_t>(y)*W+x;
+      int sx=x,sy=y;
+      int ox=x,oy=y;
+      if(push.direction=="left"){sx=x+s; ox=x+s-W;}
+      else if(push.direction=="right"){sx=x+s; ox=x+s+W;} // s is negative for right
+      else if(push.direction=="up"){sy=y+s; oy=y+s-H;}
+      else {sy=y+s; oy=y+s+H;} // down, s negative
+      float rgb[3]={0,0,0};
+      bool took=false;
+      if(horizontal){
+        if(sx>=0 && sx<W){
+          const size_t src=static_cast<size_t>(y)*W+sx;
+          for(int c=0;c<3;c++)rgb[c]=left[src*3+c];
+          took=true;
+        } else if(ox>=0 && ox<W){
+          const size_t src=static_cast<size_t>(y)*W+ox;
+          for(int c=0;c<3;c++)rgb[c]=right[src*3+c];
+          took=true;
+        }
+      } else {
+        if(sy>=0 && sy<H){
+          const size_t src=static_cast<size_t>(sy)*W+x;
+          for(int c=0;c<3;c++)rgb[c]=left[src*3+c];
+          took=true;
+        } else if(oy>=0 && oy<H){
+          const size_t src=static_cast<size_t>(oy)*W+x;
+          for(int c=0;c<3;c++)rgb[c]=right[src*3+c];
+          took=true;
+        }
+      }
+      (void)took;
+      for(int c=0;c<3;c++){
+        const float encoded=rgb[c]<.018f?rgb[c]*4.5f:1.099f*std::pow(rgb[c],.45f)-.099f;
+        rgba[at*4+c]=static_cast<uint8_t>(std::clamp(std::lround(encoded*255.f),0L,255L));
+      }
+      rgba[at*4+3]=255;
+    }
+  }
+  auto free=[](SwsContext *p){sws_freeContext(p);};
+  std::unique_ptr<SwsContext,decltype(free)> output(sws_getContext(dst->width,dst->height,AV_PIX_FMT_RGBA,dst->width,dst->height,AV_PIX_FMT_YUV420P,SWS_BILINEAR,nullptr,nullptr,nullptr),free);
+  if(!output)throw Error("SCALER_UNAVAILABLE");
+  const int *cs=sws_getCoefficients(SWS_CS_ITU709);ok(sws_setColorspaceDetails(output.get(),cs,1,cs,0,0,1<<16,1<<16));
+  const uint8_t *data[]={rgba.data(),nullptr,nullptr,nullptr};const int stride[]={dst->width*4,0,0,0};
+  if(sws_scale(output.get(),data,stride,0,dst->height,dst->data,dst->linesize)!=dst->height)throw Error("SCALING_FAILED");
+}
+
 struct Output {
   AVFormatContext *format = nullptr;
   AVCodecContext *encoder = nullptr;
@@ -713,10 +843,30 @@ struct Output {
     encoder->thread_count = 2;
     encoder->gop_size = 30;
     encoder->max_b_frames = 0;
-    // H264 Main Level4 VBV limits: setting only the SPS level label would
-    // permit a complex CRF source to exceed its declared bitrate/CPB envelope.
-    encoder->rc_max_rate = 20000000;
-    encoder->rc_buffer_size = 25000000;
+    // Pick a real H.264 level for this frame size (not a fake SPS label).
+    // Level 4.0 MaxFS=8192 blocks 4K (~32400 MB). 5.1 covers 4K; 6.2 is the
+    // H.264 ceiling (MaxFS 139264). Beyond that we refuse — schema 8192² is
+    // not an H.264 frame size.
+    const int64_t mb = ((w + 15) / 16) * ((h + 15) / 16);
+    const char *level = "4.0";
+    int64_t max_rate = 20000000, buffer = 25000000;
+    if (mb > 139264)
+      throw Error("ENCODER_LEVEL_LIMIT");
+    else if (mb > 36864) {
+      level = "6.2";
+      max_rate = 480000000;
+      buffer = 480000000;
+    } else if (mb > 22080) {
+      level = "5.1";
+      max_rate = 160000000;
+      buffer = 160000000;
+    } else if (mb > 8192) {
+      level = "5.0";
+      max_rate = 135000000;
+      buffer = 135000000;
+    }
+    encoder->rc_max_rate = max_rate;
+    encoder->rc_buffer_size = buffer;
     encoder->color_primaries = AVCOL_PRI_BT709;
     encoder->color_trc = AVCOL_TRC_BT709;
     encoder->colorspace = AVCOL_SPC_BT709;
@@ -726,7 +876,7 @@ struct Output {
     AVDictionary *options = nullptr;
     av_dict_set(&options, "preset", "veryfast", 0);
     av_dict_set(&options, "profile", "main", 0);
-    av_dict_set(&options, "level", "4.0", 0);
+    av_dict_set(&options, "level", level, 0);
     av_dict_set(&options, "crf", "18", 0);
     const int r = avcodec_open2(encoder, codec, &options);
     av_dict_free(&options);
@@ -783,8 +933,9 @@ struct Output {
   }
   void render(AVFrame *source, int64_t index, int opacity,
               const std::function<void()> &check,
-              const std::function<void(AVFrame *)> &capture, const Transform2d &transform = {}, AVFrame *secondary=nullptr,int opacity_b=65536,const Transform2d &tb={},int mix=0,const LumaWipe *luma=nullptr) {
-    if(secondary && luma)render_luma_wipe_frame(frame,source,secondary,opacity,opacity_b,transform,tb,*luma,scaler,check);
+              const std::function<void(AVFrame *)> &capture, const Transform2d &transform = {}, AVFrame *secondary=nullptr,int opacity_b=65536,const Transform2d &tb={},int mix=0,const LumaWipe *luma=nullptr,const PushTransition *push=nullptr) {
+    if(secondary && push)render_push_frame(frame,source,secondary,opacity,opacity_b,transform,tb,*push,scaler,check);
+    else if(secondary && luma)render_luma_wipe_frame(frame,source,secondary,opacity,opacity_b,transform,tb,*luma,scaler,check);
     else if(secondary)render_dissolve_frame(frame,source,secondary,opacity,opacity_b,transform,tb,mix,scaler,check);
     else render_opacity_frame(frame, source, opacity, scaler, check, transform);
     if(check) check();
@@ -802,6 +953,148 @@ struct Output {
     ok(avio_closep(&format->pb));
   }
 };
+
+bool still_image_format(const AVFormatContext *format) {
+  if (!format || !format->iformat || !format->iformat->name) return false;
+  const char *name = format->iformat->name;
+  return std::strstr(name, "image2") || std::strstr(name, "png") ||
+         std::strstr(name, "jpeg") || std::strstr(name, "mjpeg") ||
+         std::strstr(name, "gif") || std::strstr(name, "webp") ||
+         std::strstr(name, "apng");
+}
+
+// Still Asset clips and some demuxers decode RGB/RGBA without BT.709 tags.
+// Program preview/export require YUV420P BT.709 limited (same as video path).
+AVFrame *ensure_yuv420p_bt709_limited(
+    AVFrame *src, std::unique_ptr<AVFrame, void (*)(AVFrame *)> &owned,
+    const std::function<void()> &check) {
+  if (src->format == AV_PIX_FMT_YUV420P &&
+      src->color_primaries == AVCOL_PRI_BT709 &&
+      src->color_trc == AVCOL_TRC_BT709 &&
+      src->colorspace == AVCOL_SPC_BT709 &&
+      src->color_range == AVCOL_RANGE_MPEG)
+    return src;
+  const int width = src->width & ~1;
+  const int height = src->height & ~1;
+  if (width < 2 || height < 2 || width > kMaxFrameEdge || height > kMaxFrameEdge)
+    throw Error("FRAME_SIZE_LIMIT");
+  owned.reset(owned_frame_alloc());
+  if (!owned) throw Error("OUT_OF_MEMORY");
+  owned->format = AV_PIX_FMT_YUV420P;
+  owned->width = width;
+  owned->height = height;
+  owned->color_primaries = AVCOL_PRI_BT709;
+  owned->color_trc = AVCOL_TRC_BT709;
+  owned->colorspace = AVCOL_SPC_BT709;
+  owned->color_range = AVCOL_RANGE_MPEG;
+  ok(av_frame_get_buffer(owned.get(), 32));
+  if (check) check();
+  auto deleter = [](SwsContext *c) { sws_freeContext(c); };
+  std::unique_ptr<SwsContext, decltype(deleter)> sws(
+      sws_getContext(src->width, src->height,
+                     static_cast<AVPixelFormat>(src->format), width, height,
+                     AV_PIX_FMT_YUV420P, SWS_BILINEAR, nullptr, nullptr,
+                     nullptr),
+      deleter);
+  if (!sws) throw Error("SCALER_UNAVAILABLE");
+  const int *cs = sws_getCoefficients(SWS_CS_ITU709);
+  // Full-range RGB (typical still) → limited-range YUV BT.709.
+  ok(sws_setColorspaceDetails(sws.get(), cs, 1, cs, 0, 0, 1 << 16, 1 << 16));
+  if (sws_scale(sws.get(), src->data, src->linesize, 0, src->height,
+                owned->data, owned->linesize) != height)
+    throw Error("SCALING_FAILED");
+  if (src->best_effort_timestamp != AV_NOPTS_VALUE)
+    owned->best_effort_timestamp = src->best_effort_timestamp;
+  else
+    owned->best_effort_timestamp = 0;
+  return owned.get();
+}
+
+// Still Asset clips may not match the program canvas. Place the normalized
+// still onto an opaque-black YUV420P BT.709 limited canvas (proportional fit,
+// centered) so render_opacity_frame sees canvas-sized BT.709 frames.
+AVFrame *fit_yuv420p_into_canvas(
+    AVFrame *src, int canvas_w, int canvas_h,
+    std::unique_ptr<AVFrame, void (*)(AVFrame *)> &owned,
+    const std::function<void()> &check) {
+  if (canvas_w < 2 || canvas_h < 2 || canvas_w > kMaxFrameEdge ||
+      canvas_h > kMaxFrameEdge || (canvas_w & 1) || (canvas_h & 1))
+    throw Error("FRAME_SIZE_LIMIT");
+  if (src->format != AV_PIX_FMT_YUV420P)
+    throw Error("PREVIEW_PIXEL_FORMAT_UNSUPPORTED");
+  if (src->width == canvas_w && src->height == canvas_h &&
+      src->color_primaries == AVCOL_PRI_BT709 &&
+      src->color_trc == AVCOL_TRC_BT709 &&
+      src->colorspace == AVCOL_SPC_BT709 &&
+      src->color_range == AVCOL_RANGE_MPEG)
+    return src;
+  const double sx = static_cast<double>(canvas_w) / src->width;
+  const double sy = static_cast<double>(canvas_h) / src->height;
+  const double scale = sx < sy ? sx : sy;
+  int fit_w = static_cast<int>(src->width * scale) & ~1;
+  int fit_h = static_cast<int>(src->height * scale) & ~1;
+  if (fit_w < 2) fit_w = 2;
+  if (fit_h < 2) fit_h = 2;
+  if (fit_w > canvas_w) fit_w = canvas_w & ~1;
+  if (fit_h > canvas_h) fit_h = canvas_h & ~1;
+  const int off_x = ((canvas_w - fit_w) / 2) & ~1;
+  const int off_y = ((canvas_h - fit_h) / 2) & ~1;
+  owned.reset(owned_frame_alloc());
+  if (!owned) throw Error("OUT_OF_MEMORY");
+  owned->format = AV_PIX_FMT_YUV420P;
+  owned->width = canvas_w;
+  owned->height = canvas_h;
+  owned->color_primaries = AVCOL_PRI_BT709;
+  owned->color_trc = AVCOL_TRC_BT709;
+  owned->colorspace = AVCOL_SPC_BT709;
+  owned->color_range = AVCOL_RANGE_MPEG;
+  ok(av_frame_get_buffer(owned.get(), 32));
+  // Limited-range black.
+  for (int y = 0; y < canvas_h; ++y)
+    std::memset(owned->data[0] + y * owned->linesize[0], 16, canvas_w);
+  for (int y = 0; y < canvas_h / 2; ++y) {
+    std::memset(owned->data[1] + y * owned->linesize[1], 128, canvas_w / 2);
+    std::memset(owned->data[2] + y * owned->linesize[2], 128, canvas_w / 2);
+  }
+  if (check) check();
+  auto deleter = [](SwsContext *c) { sws_freeContext(c); };
+  std::unique_ptr<SwsContext, decltype(deleter)> sws(
+      sws_getContext(src->width, src->height, AV_PIX_FMT_YUV420P, fit_w, fit_h,
+                     AV_PIX_FMT_YUV420P, SWS_BILINEAR, nullptr, nullptr,
+                     nullptr),
+      deleter);
+  if (!sws) throw Error("SCALER_UNAVAILABLE");
+  const int *cs = sws_getCoefficients(SWS_CS_ITU709);
+  ok(sws_setColorspaceDetails(sws.get(), cs, 0, cs, 0, 0, 1 << 16, 1 << 16));
+  // Temporary fitted plane, then copy into canvas at offset.
+  std::unique_ptr<AVFrame, void (*)(AVFrame *)> fitted(owned_frame_alloc(),
+                                                      [](AVFrame *p) {
+                                                        owned_frame_free(&p);
+                                                      });
+  if (!fitted) throw Error("OUT_OF_MEMORY");
+  fitted->format = AV_PIX_FMT_YUV420P;
+  fitted->width = fit_w;
+  fitted->height = fit_h;
+  ok(av_frame_get_buffer(fitted.get(), 32));
+  if (sws_scale(sws.get(), src->data, src->linesize, 0, src->height,
+                fitted->data, fitted->linesize) != fit_h)
+    throw Error("SCALING_FAILED");
+  for (int y = 0; y < fit_h; ++y) {
+    std::memcpy(owned->data[0] + (off_y + y) * owned->linesize[0] + off_x,
+                fitted->data[0] + y * fitted->linesize[0], fit_w);
+  }
+  for (int y = 0; y < fit_h / 2; ++y) {
+    std::memcpy(owned->data[1] + (off_y / 2 + y) * owned->linesize[1] + off_x / 2,
+                fitted->data[1] + y * fitted->linesize[1], fit_w / 2);
+    std::memcpy(owned->data[2] + (off_y / 2 + y) * owned->linesize[2] + off_x / 2,
+                fitted->data[2] + y * fitted->linesize[2], fit_w / 2);
+  }
+  owned->best_effort_timestamp =
+      src->best_effort_timestamp == AV_NOPTS_VALUE ? 0
+                                                   : src->best_effort_timestamp;
+  return owned.get();
+}
+
 int64_t target_ticks(const J &source, int64_t frame, AVRational output_tb,
                      AVStream *stream) {
   if (stream->start_time == AV_NOPTS_VALUE)
@@ -834,9 +1127,11 @@ struct RgbaPreview {
   int width, height;
   std::vector<uint8_t> pixels;
 };
-RgbaPreview preview_pixels(AVFrame *frame) {
-  if (frame->width < 1 || frame->height < 1 || frame->width > 2048 ||
-      frame->height > 2048)
+// Program/source preview returns the composed frame's own size (up to
+// FRAME_SIZE_LIMIT kMaxFrameEdge). Optional max_long_edge keeps rgba128-pts-v1 proxy.
+RgbaPreview preview_pixels(AVFrame *frame, int max_long_edge = 0) {
+  if (frame->width < 1 || frame->height < 1 || frame->width > kMaxFrameEdge ||
+      frame->height > kMaxFrameEdge)
     throw Error("FRAME_SIZE_LIMIT");
   if (frame->format != AV_PIX_FMT_YUV420P)
     throw Error("PREVIEW_PIXEL_FORMAT_UNSUPPORTED");
@@ -846,11 +1141,14 @@ RgbaPreview preview_pixels(AVFrame *frame) {
       frame->color_range != AVCOL_RANGE_MPEG)
     throw Error("COLOR_POLICY_REQUIRED");
   const int longest = std::max(frame->width, frame->height);
-  const int width = longest <= 128 ? frame->width
-                                   : std::max(1, frame->width * 128 / longest),
-            height = longest <= 128
-                         ? frame->height
-                         : std::max(1, frame->height * 128 / longest);
+  const int width =
+      (max_long_edge > 0 && longest > max_long_edge)
+          ? std::max(1, frame->width * max_long_edge / longest)
+          : frame->width;
+  const int height =
+      (max_long_edge > 0 && longest > max_long_edge)
+          ? std::max(1, frame->height * max_long_edge / longest)
+          : frame->height;
   std::unique_ptr<SwsContext, decltype(&sws_freeContext)> sws(
       sws_getContext(frame->width, frame->height,
                      static_cast<AVPixelFormat>(frame->format), width, height,
@@ -861,12 +1159,24 @@ RgbaPreview preview_pixels(AVFrame *frame) {
   const auto *coeff = sws_getCoefficients(SWS_CS_ITU709);
   ok(sws_setColorspaceDetails(sws.get(), coeff, 0, coeff, 1, 0, 1 << 16,
                               1 << 16));
-  std::vector<uint8_t> rgba(static_cast<size_t>(width) * height * 4);
-  uint8_t *dst[] = {rgba.data(), nullptr, nullptr, nullptr};
-  const int stride[] = {width * 4, 0, 0, 0};
+  // swscale SIMD may write past the logical width; tight width*4 buffers
+  // heap-corrupt on some small still sizes (repro: 24/26/28/40/42/44/…).
+  // Use an aligned padded stride, then pack tightly for the Dart ABI.
+  const int dst_stride = FFALIGN(width * 4, 32);
+  std::vector<uint8_t> padded(
+      static_cast<size_t>(dst_stride) * static_cast<size_t>(height) +
+      AV_INPUT_BUFFER_PADDING_SIZE);
+  uint8_t *dst[] = {padded.data(), nullptr, nullptr, nullptr};
+  const int stride[] = {dst_stride, 0, 0, 0};
   if (sws_scale(sws.get(), frame->data, frame->linesize, 0, frame->height, dst,
                 stride) != height)
     throw Error("SCALE_INCOMPLETE");
+  std::vector<uint8_t> rgba(static_cast<size_t>(width) * height * 4);
+  for (int y = 0; y < height; ++y) {
+    std::memcpy(rgba.data() + static_cast<size_t>(y) * width * 4,
+                padded.data() + static_cast<size_t>(y) * dst_stride,
+                static_cast<size_t>(width) * 4);
+  }
   return {width, height, std::move(rgba)};
 }
 // Source thumbnail, optionally consuming the shared static opacity node. Real container
@@ -883,8 +1193,21 @@ AVFrame *prepare_preview_frame(Input &in,const J &recipe) {
       ++videos;
   if (videos != 1)
     throw Error("MULTI_VIDEO_STREAM_PREVIEW_UNSUPPORTED");
-  if (in.decoder->width > 2048 || in.decoder->height > 2048)
+  if (in.decoder->width > kMaxFrameEdge || in.decoder->height > kMaxFrameEdge)
     throw Error("FRAME_SIZE_LIMIT");
+  // Still image Asset: static 1x domain — decode the only frame; no index seek /
+  // start_time metadata required (png_pipe often has AV_NOPTS_VALUE).
+  if (still_image_format(in.format)) {
+    if (stream->start_time == AV_NOPTS_VALUE)
+      stream->start_time = 0;
+    in.current = in.decode();
+    if (!in.current)
+      throw Error("EMPTY_VIDEO");
+    if (in.current->best_effort_timestamp == AV_NOPTS_VALUE)
+      in.current->best_effort_timestamp = 0;
+    in.next = in.decode();
+    return in.current;
+  }
   const auto target = target_ticks(recipe["time"], 0, AVRational{1, 1}, stream);
   if (recipe["indexed"].get<bool>()) {
     const int r = avformat_seek_file(in.format, in.video,
@@ -902,7 +1225,7 @@ AVFrame *prepare_preview_frame(Input &in,const J &recipe) {
   return in.at(target);
 }
 J preview(Engine &engine, const J &recipe) {
-  auto previewBase=recipe;previewBase.erase("opacityQ16");previewBase.erase("transform2d");previewBase.erase("rasterEffects");previewBase.erase("secondary");previewBase.erase("mixQ16");previewBase.erase("lumaWipe");
+  auto previewBase=recipe;previewBase.erase("opacityQ16");previewBase.erase("transform2d");previewBase.erase("rasterEffects");previewBase.erase("secondary");previewBase.erase("mixQ16");previewBase.erase("lumaWipe");previewBase.erase("push");
   keys(previewBase,{"path","time","indexed"});
   const auto transform=transform2d(recipe);
   if (!recipe["path"].is_string() || !recipe["indexed"].is_boolean())
@@ -914,6 +1237,8 @@ J preview(Engine &engine, const J &recipe) {
       throw Error("CANCELED");
   };
   AVFrame *frame=prepare_preview_frame(in,recipe);
+  std::unique_ptr<AVFrame, void(*)(AVFrame*)> normalized(nullptr,[](AVFrame *p){owned_frame_free(&p);});
+  frame = ensure_yuv420p_bt709_limited(frame, normalized, in.check);
   auto *stream=in.format->streams[in.video];
   Input other;other.check=in.check;
   AVFrame *second=nullptr;
@@ -921,11 +1246,18 @@ J preview(Engine &engine, const J &recipe) {
   int second_opacity=65536,mix=0;
   LumaWipe preview_luma;
   bool preview_is_luma=false;
+  PushTransition preview_push;
+  bool preview_is_push=false;
+  std::unique_ptr<AVFrame, void(*)(AVFrame*)> second_normalized(nullptr,[](AVFrame *p){owned_frame_free(&p);});
   if(recipe.contains("secondary")){
     auto base=recipe["secondary"];base.erase("opacityQ16");base.erase("transform2d");base.erase("rasterEffects");keys(base,{"path","time","indexed"});
     second_transform=transform2d(recipe["secondary"]);
     second_opacity=recipe["secondary"].contains("opacityQ16")?integer(recipe["secondary"],"opacityQ16",0,65536):65536;
-    if(recipe.contains("lumaWipe")){
+    if(recipe.contains("push")){
+      if(recipe.contains("mixQ16")||recipe.contains("lumaWipe"))throw Error("UNSUPPORTED_EDIT_TECHNIQUE");
+      preview_push=parse_push_transition(recipe["push"]);
+      preview_is_push=true;
+    } else if(recipe.contains("lumaWipe")){
       if(recipe.contains("mixQ16"))throw Error("UNSUPPORTED_EDIT_TECHNIQUE");
       preview_luma=parse_luma_wipe(recipe["lumaWipe"]);
       preview_is_luma=true;
@@ -933,7 +1265,8 @@ J preview(Engine &engine, const J &recipe) {
       mix=integer(recipe,"mixQ16",0,65536);
     }
     second=prepare_preview_frame(other,recipe["secondary"]);
-  } else if(recipe.contains("mixQ16")||recipe.contains("lumaWipe"))throw Error("DISSOLVE_RECIPE_FIELDS");
+    second = ensure_yuv420p_bt709_limited(second, second_normalized, in.check);
+  } else if(recipe.contains("mixQ16")||recipe.contains("lumaWipe")||recipe.contains("push"))throw Error("DISSOLVE_RECIPE_FIELDS");
   std::unique_ptr<AVFrame, void(*)(AVFrame*)> effected(nullptr,[](AVFrame *p){owned_frame_free(&p);});
   if(recipe.contains("opacityQ16") || !transform.identity() || second) {
     const int opacity=recipe.contains("opacityQ16")?integer(recipe,"opacityQ16",0,65536):65536;
@@ -942,134 +1275,35 @@ J preview(Engine &engine, const J &recipe) {
     effected->format=AV_PIX_FMT_YUV420P;effected->width=frame->width;effected->height=frame->height;
     ok(av_frame_copy_props(effected.get(),frame));ok(av_frame_get_buffer(effected.get(),32));
     SwsContext *scaler=nullptr;
-    try {if(second && preview_is_luma)render_luma_wipe_frame(effected.get(),frame,second,opacity,second_opacity,transform,second_transform,preview_luma,scaler,in.check);else if(second)render_dissolve_frame(effected.get(),frame,second,opacity,second_opacity,transform,second_transform,mix,scaler,in.check);else render_opacity_frame(effected.get(),frame,opacity,scaler,in.check,transform);}
+    try {if(second && preview_is_push)render_push_frame(effected.get(),frame,second,opacity,second_opacity,transform,second_transform,preview_push,scaler,in.check);else if(second && preview_is_luma)render_luma_wipe_frame(effected.get(),frame,second,opacity,second_opacity,transform,second_transform,preview_luma,scaler,in.check);else if(second)render_dissolve_frame(effected.get(),frame,second,opacity,second_opacity,transform,second_transform,mix,scaler,in.check);else render_opacity_frame(effected.get(),frame,opacity,scaler,in.check,transform);}
     catch(...) {sws_freeContext(scaler);throw;}
     sws_freeContext(scaler);
     frame=effected.get();
   }
   auto pixels = preview_pixels(frame);
   in.check();
+  int64_t frame_pts = 0;
+  int64_t start_pts = stream->start_time == AV_NOPTS_VALUE ? 0 : stream->start_time;
+  if (still_image_format(in.format)) {
+    frame_pts = frame->best_effort_timestamp == AV_NOPTS_VALUE
+                    ? 0
+                    : frame->best_effort_timestamp;
+  } else {
+    frame_pts = in.pts(frame);
+  }
+  // image2/png_pipe may leave time_base 0/0; SourcePreviewFrame requires > 0.
+  const int tb_n = stream->time_base.num > 0 ? stream->time_base.num : 1;
+  const int tb_d = stream->time_base.den > 0 ? stream->time_base.den : 1;
   return J{{"width", pixels.width},
            {"height", pixels.height},
            {"rgba", pixels.pixels},
-           {"pts", std::to_string(in.pts(frame))},
-           {"startPts", std::to_string(stream->start_time)},
+           {"pts", std::to_string(frame_pts)},
+           {"startPts", std::to_string(start_pts)},
            {"timeBase",
-            {{"n", std::to_string(stream->time_base.num)},
-             {"d", stream->time_base.den}}},
+            {{"n", std::to_string(tb_n)},
+             {"d", tb_d}}},
            {"packetsRead", in.packets},
            {"indexed", recipe["indexed"]}};
-}
-// Derived preview-only image-sequence proxy. Exact original PTS retained;
-// no normalization, interpolation, hidden VFR->CFR conversion or export use.
-J build_proxy(Engine &engine, const J &recipe) {
-  keys(recipe, {"path", "outputPath"});
-  const auto output = recipe.at("outputPath").get<std::string>();
-  if (!std::filesystem::path(output).is_absolute())
-    throw Error("LOCAL_FILE_REQUIRED");
-  struct OwnedOutput {
-    std::string path;
-    int fd;
-    bool committed = false;
-    explicit OwnedOutput(const std::string &p)
-        : path(p),
-          fd(::open(p.c_str(),
-                    O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC,
-                    0600)) {
-      if (fd < 0)
-        throw Error("PROXY_OUTPUT_MUST_BE_NEW");
-    }
-    ~OwnedOutput() {
-      if (fd >= 0)
-        ::close(fd);
-      if (!committed)
-        ::unlink(path.c_str());
-    }
-  } file(output);
-  Input in;
-  const auto epoch = engine.epoch.load();
-  in.check = [&engine, epoch] {
-    if (engine.epoch.load() != epoch)
-      throw Error("CANCELED");
-  };
-  in.open(recipe.at("path").get<std::string>());
-  in.prepare();
-  if (in.decoder->width > 2048 || in.decoder->height > 2048)
-    throw Error("FRAME_SIZE_LIMIT");
-  int videos = 0;
-  for (unsigned i = 0; i < in.format->nb_streams; ++i)
-    if (in.format->streams[i]->codecpar->codec_type == AVMEDIA_TYPE_VIDEO)
-      ++videos;
-  if (videos != 1)
-    throw Error("MULTI_VIDEO_STREAM_PREVIEW_UNSUPPORTED");
-  auto *stream = in.format->streams[in.video];
-  if (stream->start_time == AV_NOPTS_VALUE || stream->time_base.num <= 0 ||
-      stream->time_base.den <= 0)
-    throw Error("STREAM_TIMESTAMP_METADATA_UNAVAILABLE");
-  J frames = J::array();
-  int64_t previous = AV_NOPTS_VALUE, bytes = 0;
-  int width = 0, height = 0;
-  while (auto *raw = in.decode()) {
-    std::unique_ptr<AVFrame, void (*)(AVFrame *)> frame(
-        raw, [](AVFrame *p) { owned_frame_free(&p); });
-    in.check();
-    const auto pts = in.pts(raw);
-    if (frames.empty() && pts != stream->start_time)
-      throw Error("START_PTS_POLICY_REQUIRED");
-    if (previous != AV_NOPTS_VALUE && pts <= previous)
-      throw Error("NON_MONOTONIC_PTS");
-    if (frames.size() >= 2048)
-      throw Error("PROXY_FRAME_LIMIT");
-    auto converted = preview_pixels(raw);
-    if (!width) {
-      width = converted.width;
-      height = converted.height;
-    }
-    if (width != converted.width || height != converted.height)
-      throw Error("PROXY_FORMAT_CHANGED");
-    bytes += converted.pixels.size();
-    if (bytes > 64 * 1024 * 1024)
-      throw Error("PROXY_BYTE_LIMIT");
-    size_t written = 0;
-    while (written < converted.pixels.size()) {
-      in.check();
-      const auto n = ::write(file.fd, converted.pixels.data() + written,
-                             converted.pixels.size() - written);
-      if (n < 0 && errno == EINTR)
-        continue;
-      if (n <= 0)
-        throw Error("PROXY_WRITE_FAILED");
-      written += n;
-    }
-    int64_t duration = raw->duration;
-    if (duration <= 0) {
-      auto rate = av_guess_frame_rate(in.format, stream, nullptr);
-      if (rate.num > 0 && rate.den > 0)
-        duration = av_rescale_q(1, av_inv_q(rate), stream->time_base);
-    }
-    if (duration <= 0 || pts > std::numeric_limits<int64_t>::max() - duration)
-      throw Error("PROXY_FRAME_DURATION_REQUIRED");
-    frames.push_back(
-        {{"pts", std::to_string(pts)}, {"duration", std::to_string(duration)}});
-    previous = pts;
-  }
-  if (frames.empty())
-    throw Error("EMPTY_VIDEO");
-  in.check();
-  if (::fsync(file.fd) != 0)
-    throw Error("PROXY_FSYNC_FAILED");
-  in.check();
-  file.committed = true;
-  return J{{"schema", 1},
-           {"pipeline", "rgba128-pts-v1"},
-           {"width", width},
-           {"height", height},
-           {"bytes", bytes},
-           {"startPts", std::to_string(stream->start_time)},
-           {"timeBase",
-            {{"n", std::to_string(stream->time_base.num)},
-             {"d", stream->time_base.den}}},
-           {"frames", frames}};
 }
 J render(Engine &engine, const J &recipe) {
   auto contract=recipe;contract.erase("captureFrames");
@@ -1079,8 +1313,8 @@ J render(Engine &engine, const J &recipe) {
   else
     keys(contract,
          {"outputPath", "width", "height", "fps", "frameCount", "segments"});
-  const auto w = integer(recipe, "width", 2, 2048),
-             h = integer(recipe, "height", 2, 2048);
+  const auto w = integer(recipe, "width", 2, kMaxFrameEdge),
+             h = integer(recipe, "height", 2, kMaxFrameEdge);
   if (w % 2 || h % 2)
     throw Error("INVALID_CANVAS");
   keys(recipe["fps"], {"n", "d"});
@@ -1088,8 +1322,12 @@ J render(Engine &engine, const J &recipe) {
                        static_cast<int>(integer(recipe["fps"], "d", 1, 10000))};
   if (av_q2d(fps) > 120)
     throw Error("FRAME_RATE_LIMIT");
+  // Our pre-encode gate (was Level~4 MaxFS 8192 / MaxMBPS 245760). Raised so
+  // width and height can each reach schema 8192. Not an FFmpeg/libx264 hard
+  // limit; encoder may still refuse extreme sizes and that remains honest failure.
   const int64_t macroblocks = ((w + 15) / 16) * ((h + 15) / 16);
-  if (macroblocks > 8192 || macroblocks * fps.num > 245760LL * fps.den)
+  if (macroblocks > kMaxEncoderMacroblocks ||
+      macroblocks * fps.num > kMaxEncoderMacroblockRate * fps.den)
     throw Error("ENCODER_LEVEL_LIMIT");
   const auto count = integer(recipe, "frameCount", 1, 120000);
   const auto &segments = recipe["segments"];
@@ -1101,7 +1339,7 @@ J render(Engine &engine, const J &recipe) {
   std::vector<std::vector<Transform2d>> right_transform_schedules;
   int64_t last_end = 0;
   for (const auto &segment : segments) {
-    auto base=segment;base.erase("opacityQ16");base.erase("opacityFramesQ16");base.erase("transform2d");base.erase("transformFrames");base.erase("rasterEffects");base.erase("secondary");base.erase("mixFramesQ16");base.erase("lumaWipe");
+    auto base=segment;base.erase("opacityQ16");base.erase("opacityFramesQ16");base.erase("transform2d");base.erase("transformFrames");base.erase("rasterEffects");base.erase("secondary");base.erase("mixFramesQ16");base.erase("lumaWipe");base.erase("push");
     keys(base,{"path", "startFrame", "frameCount", "sourceStart", "streamIndex"});
     transforms.push_back(transform2d(segment));
     if(segment.contains("opacityQ16")) integer(segment,"opacityQ16",0,65536);
@@ -1121,7 +1359,14 @@ J render(Engine &engine, const J &recipe) {
         const auto &v=right["opacityFramesQ16"];if(right.contains("opacityQ16")||!v.is_array()||v.size()!=static_cast<size_t>(length))throw Error("OPACITY_SCHEDULE_RANGE");
         for(const auto &x:v)if(!x.is_number_integer()||x<0||x>65536)throw Error("OPACITY_RANGE");
       }
-      if(segment.contains("lumaWipe")){
+      if(segment.contains("push")){
+        if(segment.contains("mixFramesQ16")||segment.contains("lumaWipe"))throw Error("UNSUPPORTED_EDIT_TECHNIQUE");
+        const auto &pw=segment["push"];
+        if(!pw.is_object()||!pw.contains("progress"))throw Error("UNSUPPORTED_EDIT_TECHNIQUE");
+        const auto &progress=pw["progress"];
+        if(!progress.is_array()||progress.size()!=static_cast<size_t>(length))throw Error("UNSUPPORTED_EDIT_TECHNIQUE");
+        for(const auto &x:progress)parse_push_transition(pw,&x);
+      } else if(segment.contains("lumaWipe")){
         if(segment.contains("mixFramesQ16"))throw Error("UNSUPPORTED_EDIT_TECHNIQUE");
         const auto &lw=segment["lumaWipe"];
         if(!lw.is_object()||!lw.contains("progress"))throw Error("UNSUPPORTED_EDIT_TECHNIQUE");
@@ -1133,7 +1378,7 @@ J render(Engine &engine, const J &recipe) {
         const auto &v=segment["mixFramesQ16"];if(!v.is_array()||v.size()!=static_cast<size_t>(length))throw Error("DISSOLVE_SCHEDULE_RANGE");
         for(const auto &x:v)if(!x.is_number_integer()||x<0||x>65536)throw Error("DISSOLVE_MIX_RANGE");
       }
-    } else if(segment.contains("mixFramesQ16")||segment.contains("lumaWipe"))throw Error("DISSOLVE_RECIPE_FIELDS");
+    } else if(segment.contains("mixFramesQ16")||segment.contains("lumaWipe")||segment.contains("push"))throw Error("DISSOLVE_RECIPE_FIELDS");
     right_transforms.push_back(rt);
     transform_schedules.push_back(transform_frames(segment, length, transforms.back()));
     right_transform_schedules.push_back(segment.contains("secondary")?transform_frames(segment["secondary"], length, rt):std::vector<Transform2d>{});
@@ -1149,7 +1394,7 @@ J render(Engine &engine, const J &recipe) {
     int64_t expected = num / den, rem = num % den;
     if (rem * 2 > den || (rem * 2 == den && expected % 2))
       ++expected;
-    if (integer(recipe["audio"], "sampleCount", 1, 48000 * 120) != expected)
+    if (integer(recipe["audio"], "sampleCount", 1, 8LL * 3600 * 48000) != expected)
       throw Error("AUDIO_LENGTH_MISMATCH");
   }
   std::set<int64_t> capture_frames;
@@ -1174,6 +1419,13 @@ J render(Engine &engine, const J &recipe) {
         throw Error("CANCELED");
     };
   std::unique_ptr<Input> input,right_input;
+  std::unique_ptr<AVFrame, void(*)(AVFrame*)> still_normalized(nullptr,[](AVFrame *p){owned_frame_free(&p);});
+  std::unique_ptr<AVFrame, void(*)(AVFrame*)> still_canvas(nullptr,[](AVFrame *p){owned_frame_free(&p);});
+  std::unique_ptr<AVFrame, void(*)(AVFrame*)> still_right_normalized(nullptr,[](AVFrame *p){owned_frame_free(&p);});
+  std::unique_ptr<AVFrame, void(*)(AVFrame*)> still_right_canvas(nullptr,[](AVFrame *p){owned_frame_free(&p);});
+  AVFrame *still_primary = nullptr;
+  AVFrame *still_secondary = nullptr;
+  bool segment_is_still = false;
   size_t si = 0;
   int current_segment = -1;
   for (int64_t frame = 0; frame < count; frame++) {
@@ -1202,26 +1454,77 @@ J render(Engine &engine, const J &recipe) {
           throw Error("VIDEO_STREAM_REQUIRED");
         input->prepare();
         right_input.reset();
+        still_normalized.reset();
+        still_canvas.reset();
+        still_right_normalized.reset();
+        still_right_canvas.reset();
+        still_primary = nullptr;
+        still_secondary = nullptr;
+        segment_is_still = still_image_format(input->format);
+        if (segment_is_still) {
+          auto *st = input->format->streams[input->video];
+          if (st->start_time == AV_NOPTS_VALUE)
+            st->start_time = 0;
+          input->current = input->decode();
+          if (!input->current)
+            throw Error("EMPTY_VIDEO");
+          if (input->current->best_effort_timestamp == AV_NOPTS_VALUE)
+            input->current->best_effort_timestamp = 0;
+          input->next = input->decode();
+          AVFrame *norm = ensure_yuv420p_bt709_limited(
+              input->current, still_normalized, input->check);
+          still_primary =
+              fit_yuv420p_into_canvas(norm, w, h, still_canvas, input->check);
+        }
         if(seg.contains("secondary")) {
           const auto &r=seg["secondary"];right_input=std::make_unique<Input>();right_input->check=input->check;right_input->open(r["path"].get<std::string>());right_input->video=r["streamIndex"].get<int>();
           if(right_input->video<0 || static_cast<unsigned>(right_input->video)>=right_input->format->nb_streams || right_input->format->streams[right_input->video]->codecpar->codec_type!=AVMEDIA_TYPE_VIDEO)throw Error("VIDEO_STREAM_REQUIRED");
           right_input->prepare();
+          if (still_image_format(right_input->format)) {
+            auto *st = right_input->format->streams[right_input->video];
+            if (st->start_time == AV_NOPTS_VALUE)
+              st->start_time = 0;
+            right_input->current = right_input->decode();
+            if (!right_input->current)
+              throw Error("EMPTY_VIDEO");
+            if (right_input->current->best_effort_timestamp == AV_NOPTS_VALUE)
+              right_input->current->best_effort_timestamp = 0;
+            right_input->next = right_input->decode();
+            AVFrame *norm = ensure_yuv420p_bt709_limited(
+                right_input->current, still_right_normalized, input->check);
+            still_secondary = fit_yuv420p_into_canvas(
+                norm, w, h, still_right_canvas, input->check);
+          }
         }
         current_segment = si;
       }
-      const auto target = target_ticks(
-          seg.at("sourceStart"), frame - seg.at("startFrame").get<int64_t>(),
-          av_inv_q(fps), input->format->streams[input->video]);
-      source = input->at(target);
-      if(right_input){const auto &r=seg["secondary"];second=right_input->at(target_ticks(r["sourceStart"],frame-seg["startFrame"].get<int64_t>(),av_inv_q(fps),right_input->format->streams[right_input->video]));}
+      if (segment_is_still) {
+        source = still_primary;
+      } else {
+        const auto target = target_ticks(
+            seg.at("sourceStart"), frame - seg.at("startFrame").get<int64_t>(),
+            av_inv_q(fps), input->format->streams[input->video]);
+        source = input->at(target);
+      }
+      if(right_input){
+        const auto &r=seg["secondary"];
+        if (still_secondary) {
+          second = still_secondary;
+        } else {
+          second=right_input->at(target_ticks(r["sourceStart"],frame-seg["startFrame"].get<int64_t>(),av_inv_q(fps),right_input->format->streams[right_input->video]));
+        }
+      }
     }
     int opacity = source ? segments[si].value("opacityQ16",65536) : 65536;
     if(source && segments[si].contains("opacityFramesQ16"))opacity=segments[si]["opacityFramesQ16"][frame-segments[si]["startFrame"].get<int64_t>()].get<int>();
     int opacity_b=65536,mix=0;
     const LumaWipe *luma_ptr=nullptr;
     LumaWipe luma_store;
+    const PushTransition *push_ptr=nullptr;
+    PushTransition push_store;
     if(second){const auto &r=segments[si]["secondary"];const auto at=frame-segments[si]["startFrame"].get<int64_t>();opacity_b=r.contains("opacityFramesQ16")?r["opacityFramesQ16"][at].get<int>():r.value("opacityQ16",65536);
-      if(segments[si].contains("lumaWipe")){luma_store=parse_luma_wipe(segments[si]["lumaWipe"],&segments[si]["lumaWipe"]["progress"][at]);luma_ptr=&luma_store;}
+      if(segments[si].contains("push")){push_store=parse_push_transition(segments[si]["push"],&segments[si]["push"]["progress"][at]);push_ptr=&push_store;}
+      else if(segments[si].contains("lumaWipe")){luma_store=parse_luma_wipe(segments[si]["lumaWipe"],&segments[si]["lumaWipe"]["progress"][at]);luma_ptr=&luma_store;}
       else mix=segments[si]["mixFramesQ16"][at].get<int>();}
     const auto at=source?frame-segments[si]["startFrame"].get<int64_t>():int64_t{0};
     const Transform2d xf=source?(transform_schedules[si].empty()?transforms[si]:transform_schedules[si][static_cast<size_t>(at)]):Transform2d{};
@@ -1232,7 +1535,7 @@ J render(Engine &engine, const J &recipe) {
           const auto px=preview_pixels(actual);
           captures.push_back(J{{"frame",frame},{"width",px.width},{"height",px.height},{"rgba",px.pixels},{"stage","actual-yuv420-before-encoder"}});
         }
-      }, xf,second,opacity_b,rxf,mix,luma_ptr);
+      }, xf,second,opacity_b,rxf,mix,luma_ptr,push_ptr);
     engine.rendered_video_frames=frame+1;
     if (out.audio) {
       const int64_t end = av_rescale_q_rnd(
@@ -1253,6 +1556,186 @@ J render(Engine &engine, const J &recipe) {
            {"container", "mp4"}};
 }
 } // namespace
+
+// Final program-frame conversion (revised plan 2026-12-11): RGBA full →
+// YUV420 BT.709 limited, no scale. Odd sizes refuse PROGRAM_FRAME_ODD_DIMENSION.
+J program_rgba_to_yuv420(const J &recipe) {
+  if (!recipe.contains("width") || !recipe.contains("height") ||
+      !recipe["width"].is_number_integer() ||
+      !recipe["height"].is_number_integer())
+    throw Error("RECIPE_FIELDS");
+  const int width = recipe["width"].get<int>();
+  const int height = recipe["height"].get<int>();
+  if (width < 2 || height < 2 || width > kMaxFrameEdge || height > kMaxFrameEdge)
+    throw Error("FRAME_SIZE_LIMIT");
+  if ((width & 1) || (height & 1))
+    throw Error("PROGRAM_FRAME_ODD_DIMENSION");
+  if (!recipe.contains("rgbaPath") || !recipe["rgbaPath"].is_string())
+    throw Error("RECIPE_FIELDS");
+  const auto rgba_path = recipe["rgbaPath"].get<std::string>();
+  std::ifstream in(rgba_path, std::ios::binary);
+  if (!in)
+    throw Error("LOCAL_FILE_REQUIRED");
+  const size_t expect = static_cast<size_t>(width) * height * 4;
+  std::vector<uint8_t> rgba(expect);
+  in.read(reinterpret_cast<char *>(rgba.data()),
+          static_cast<std::streamsize>(expect));
+  if (static_cast<size_t>(in.gcount()) != expect)
+    throw Error("RECIPE_TYPE");
+
+  std::unique_ptr<AVFrame, void (*)(AVFrame *)> src(owned_frame_alloc(),
+                                                    [](AVFrame *f) {
+                                                      if (f)
+                                                        owned_frame_free(&f);
+                                                    });
+  if (!src)
+    throw Error("OUT_OF_MEMORY");
+  src->format = AV_PIX_FMT_RGBA;
+  src->width = width;
+  src->height = height;
+  src->color_primaries = AVCOL_PRI_BT709;
+  src->color_trc = AVCOL_TRC_BT709;
+  src->colorspace = AVCOL_SPC_BT709;
+  src->color_range = AVCOL_RANGE_JPEG; // full-range RGBA
+  ok(av_frame_get_buffer(src.get(), 32));
+  for (int y = 0; y < height; ++y) {
+    std::memcpy(src->data[0] + y * src->linesize[0],
+                rgba.data() + static_cast<size_t>(y) * width * 4,
+                static_cast<size_t>(width) * 4);
+  }
+
+  std::unique_ptr<AVFrame, void (*)(AVFrame *)> owned(nullptr, [](AVFrame *f) {
+    if (f)
+      owned_frame_free(&f);
+  });
+  auto *dst = ensure_yuv420p_bt709_limited(src.get(), owned, {});
+  // ensure_yuv420p may even-round; we already refused odds, so sizes match.
+  if (dst->width != width || dst->height != height)
+    throw Error("SCALING_FAILED");
+
+  const size_t y_sz = static_cast<size_t>(width) * height;
+  const size_t c_sz = static_cast<size_t>(width / 2) * (height / 2);
+  std::vector<uint8_t> y_plane(y_sz), u_plane(c_sz), v_plane(c_sz);
+  for (int row = 0; row < height; ++row)
+    std::memcpy(y_plane.data() + static_cast<size_t>(row) * width,
+                dst->data[0] + row * dst->linesize[0], width);
+  for (int row = 0; row < height / 2; ++row) {
+    std::memcpy(u_plane.data() + static_cast<size_t>(row) * (width / 2),
+                dst->data[1] + row * dst->linesize[1], width / 2);
+    std::memcpy(v_plane.data() + static_cast<size_t>(row) * (width / 2),
+                dst->data[2] + row * dst->linesize[2], width / 2);
+  }
+
+  if (recipe.contains("yPath") && recipe["yPath"].is_string()) {
+    auto write_plane = [](const std::string &path,
+                          const std::vector<uint8_t> &bytes) {
+      std::ofstream out(path, std::ios::binary | std::ios::trunc);
+      if (!out)
+        throw Error("LOCAL_FILE_REQUIRED");
+      out.write(reinterpret_cast<const char *>(bytes.data()),
+                static_cast<std::streamsize>(bytes.size()));
+      if (!out)
+        throw Error("LOCAL_FILE_REQUIRED");
+    };
+    if (!recipe.contains("uPath") || !recipe.contains("vPath") ||
+        !recipe["uPath"].is_string() || !recipe["vPath"].is_string())
+      throw Error("RECIPE_FIELDS");
+    write_plane(recipe["yPath"].get<std::string>(), y_plane);
+    write_plane(recipe["uPath"].get<std::string>(), u_plane);
+    write_plane(recipe["vPath"].get<std::string>(), v_plane);
+    return J{{"width", width},
+             {"height", height},
+             {"yPath", recipe["yPath"]},
+             {"uPath", recipe["uPath"]},
+             {"vPath", recipe["vPath"]}};
+  }
+  return J{{"width", width},
+           {"height", height},
+           {"y", y_plane},
+           {"u", u_plane},
+           {"v", v_plane}};
+}
+
+// Display conversion for final program YUV420: same as preview_pixels,
+// max_long_edge defaults to 0 (no 128 shrink).
+J program_yuv420_preview_pixels(const J &recipe) {
+  if (!recipe.contains("width") || !recipe.contains("height") ||
+      !recipe["width"].is_number_integer() ||
+      !recipe["height"].is_number_integer())
+    throw Error("RECIPE_FIELDS");
+  const int width = recipe["width"].get<int>();
+  const int height = recipe["height"].get<int>();
+  if (width < 2 || height < 2 || width > kMaxFrameEdge || height > kMaxFrameEdge)
+    throw Error("FRAME_SIZE_LIMIT");
+  if ((width & 1) || (height & 1))
+    throw Error("PROGRAM_FRAME_ODD_DIMENSION");
+  const int max_long_edge =
+      recipe.contains("maxLongEdge") && recipe["maxLongEdge"].is_number_integer()
+          ? recipe["maxLongEdge"].get<int>()
+          : 0;
+  if (max_long_edge < 0)
+    throw Error("RECIPE_FIELDS");
+
+  auto read_plane = [&](const char *path_key, const char *array_key,
+                        size_t expect) -> std::vector<uint8_t> {
+    if (recipe.contains(path_key) && recipe[path_key].is_string()) {
+      std::ifstream in(recipe[path_key].get<std::string>(), std::ios::binary);
+      if (!in)
+        throw Error("LOCAL_FILE_REQUIRED");
+      std::vector<uint8_t> bytes(expect);
+      in.read(reinterpret_cast<char *>(bytes.data()),
+              static_cast<std::streamsize>(expect));
+      if (static_cast<size_t>(in.gcount()) != expect)
+        throw Error("RECIPE_TYPE");
+      return bytes;
+    }
+    if (recipe.contains(array_key) && recipe[array_key].is_array()) {
+      auto arr = recipe[array_key].get<std::vector<uint8_t>>();
+      if (arr.size() != expect)
+        throw Error("RECIPE_TYPE");
+      return arr;
+    }
+    throw Error("RECIPE_FIELDS");
+  };
+  const size_t y_sz = static_cast<size_t>(width) * height;
+  const size_t c_sz = static_cast<size_t>(width / 2) * (height / 2);
+  auto y_plane = read_plane("yPath", "y", y_sz);
+  auto u_plane = read_plane("uPath", "u", c_sz);
+  auto v_plane = read_plane("vPath", "v", c_sz);
+
+  std::unique_ptr<AVFrame, void (*)(AVFrame *)> frame(owned_frame_alloc(),
+                                                      [](AVFrame *f) {
+                                                        if (f)
+                                                          owned_frame_free(&f);
+                                                      });
+  if (!frame)
+    throw Error("OUT_OF_MEMORY");
+  frame->format = AV_PIX_FMT_YUV420P;
+  frame->width = width;
+  frame->height = height;
+  frame->color_primaries = AVCOL_PRI_BT709;
+  frame->color_trc = AVCOL_TRC_BT709;
+  frame->colorspace = AVCOL_SPC_BT709;
+  frame->color_range = AVCOL_RANGE_MPEG;
+  ok(av_frame_get_buffer(frame.get(), 32));
+  for (int row = 0; row < height; ++row)
+    std::memcpy(frame->data[0] + row * frame->linesize[0],
+                y_plane.data() + static_cast<size_t>(row) * width, width);
+  for (int row = 0; row < height / 2; ++row) {
+    std::memcpy(frame->data[1] + row * frame->linesize[1],
+                u_plane.data() + static_cast<size_t>(row) * (width / 2),
+                width / 2);
+    std::memcpy(frame->data[2] + row * frame->linesize[2],
+                v_plane.data() + static_cast<size_t>(row) * (width / 2),
+                width / 2);
+  }
+  auto pixels = preview_pixels(frame.get(), max_long_edge);
+  return J{{"width", pixels.width},
+           {"height", pixels.height},
+           {"rgba", pixels.pixels}};
+}
+
+
 extern "C" {
 uint64_t sm_live_owned_frames(void){return live_owned_frames.load();}
 uint64_t sm_rendered_video_frames(uint64_t h,const char *ns){try{return engine(h,ns)->rendered_video_frames.load();}catch(...){return 0;}}
@@ -1330,14 +1813,15 @@ char *sm_capabilities(void) {
         {"encoderH264", avcodec_find_encoder_by_name("libx264") != nullptr},
         {"networkAllowed", false},
         {"sourcePreview128", true},
+        {"programYuv420ConvertV1", true},
         {"linearDissolveV1", true},
         {"lumaWipeCpuV1", true},
+        {"pushTransitionCpuV1", true},
         {"staticRasterV1", true},
         {"staticTransform2dV1", true},
         {"linearTransform2dKeyframesV1", true},
         {"linearOpacityV1", true},
         {"linearOpacityKeyframesV1", true},
-        {"rgba128PtsProxyV1", true},
         {"audioExport", avcodec_find_encoder(AV_CODEC_ID_AAC) != nullptr &&
                             avcodec_find_encoder_by_name("libx264") != nullptr},
         {"avcodecLicense", avcodec_license()},
@@ -1463,17 +1947,6 @@ char *sm_decode_audio(uint64_t h, const char *ns, const char *text) {
     return decode_audio(*e, parse_recipe(text));
   });
 }
-char *sm_build_proxy(uint64_t h, const char *ns, const char *text) {
-  return boundary([&] {
-    auto e = engine(h, ns);
-    std::unique_lock lock(e->busy, std::try_to_lock);
-    if (!lock.owns_lock())
-      throw Error("ENGINE_BUSY");
-    if (!text || std::strlen(text) > 8192)
-      throw Error("RECIPE_LIMIT");
-    return build_proxy(*e, parse_recipe(text));
-  });
-}
 char *sm_preview(uint64_t h, const char *ns, const char *recipe) {
   return boundary([&] {
     auto e = engine(h, ns);
@@ -1494,6 +1967,29 @@ char *sm_export(uint64_t h, const char *ns, const char *recipe) {
     if (!recipe || std::strlen(recipe) > 4 * 1024 * 1024)
       throw Error("RECIPE_LIMIT");
     return render(*e, parse_recipe(recipe));
+  });
+}
+char *sm_program_rgba_to_yuv420(uint64_t h, const char *ns, const char *text) {
+  return boundary([&] {
+    auto e = engine(h, ns);
+    std::unique_lock lock(e->busy, std::try_to_lock);
+    if (!lock.owns_lock())
+      throw Error("RESOURCE_BUSY");
+    if (!text || std::strlen(text) > 4 * 1024 * 1024)
+      throw Error("RECIPE_LIMIT");
+    return program_rgba_to_yuv420(parse_recipe(text));
+  });
+}
+char *sm_program_yuv420_preview_pixels(uint64_t h, const char *ns,
+                                       const char *text) {
+  return boundary([&] {
+    auto e = engine(h, ns);
+    std::unique_lock lock(e->busy, std::try_to_lock);
+    if (!lock.owns_lock())
+      throw Error("RESOURCE_BUSY");
+    if (!text || std::strlen(text) > 4 * 1024 * 1024)
+      throw Error("RECIPE_LIMIT");
+    return program_yuv420_preview_pixels(parse_recipe(text));
   });
 }
 void sm_string_free(char *text) { std::free(text); }

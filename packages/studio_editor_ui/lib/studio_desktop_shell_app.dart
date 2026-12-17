@@ -5,6 +5,7 @@ library;
 import 'package:studio_interchange/studio_interchange.dart' as exchange;
 
 import 'professional_workbench_controller.dart';
+import 'professional_nle_adapter.dart';
 import 'professional_keymaps.dart';
 import 'media_bin_panel.dart';
 
@@ -13,6 +14,7 @@ import 'package:studio_motion_fx/studio_motion_fx.dart' as motion;
 import 'package:studio_audio_dsp/studio_audio_dsp.dart' as audio;
 import 'package:studio_nle_ops/studio_nle_ops.dart' as nle;
 import 'package:studio_document/studio_document.dart' as doc;
+import 'package:studio_color_hdr/studio_color_hdr.dart' as color;
 
 import 'dart:async';
 
@@ -28,6 +30,10 @@ import 'package:studio_editor_ui/desktop_workbench_shell.dart';
 import 'package:studio_editor_ui/settings_capability_center.dart';
 import 'package:studio_editor_ui/shell_destination_wiring.dart';
 import 'package:studio_editor_ui/shell_panel_host.dart';
+import 'package:studio_editor_ui/play_presentation_host.dart';
+import 'package:studio_editor_ui/collab_session_bind.dart';
+import 'package:studio_editor_ui/collab_peer_sync_bridge.dart';
+import 'package:studio_editor_ui/ai_project_writeback.dart';
 import 'package:studio_editor_ui/model_pack_transfer.dart';
 import 'package:studio_editor_ui/studio_platform_ux.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
@@ -45,6 +51,7 @@ enum StudioDesktopRoute {
   murderPlay,
   characters,
   preview3dTool,
+  playPresentation,
 }
 
 class StudioDesktopShellApp extends StatefulWidget {
@@ -80,6 +87,21 @@ class StudioDesktopShellApp extends StatefulWidget {
     this.proxyTranscoder,
     this.preRenderExecutor,
     this.packTransferDelegate,
+    this.nativePeerPanel,
+    this.pairingIsWeb = false,
+    this.loadPlaySession,
+    this.savePlaySession,
+    this.projectPort,
+    this.bindCollabSession,
+    this.collabPersisted = false,
+    this.peerSyncBridge,
+    this.programCompositor,
+    this.programAudioEvaluator,
+    this.programAudioScratchDirectory,
+    this.liveProgramDocument,
+    this.onComposeLiveDocumentBound,
+    this.onPreviewAssetUriResolverBound,
+    this.onWorkbenchSessionBound,
   });
 
   final StudioPlatformUxKind? kindOverride;
@@ -112,15 +134,56 @@ class StudioDesktopShellApp extends StatefulWidget {
   final ProxyTranscoderPort? proxyTranscoder;
   final PreRenderExecutorPort? preRenderExecutor;
   final ModelPackTransferDelegate? packTransferDelegate;
+  /// Native builds inject existing PeerPanel; Web leaves null and sets pairingIsWeb.
+  final Widget? nativePeerPanel;
+  final bool pairingIsWeb;
+  final PlaySessionLoad? loadPlaySession;
+  final PlaySessionSave? savePlaySession;
+  /// Initial workspace/browser project port. When null, hub may use a test
+  /// MemoryProjectCommandPort fixture only until [bindCollabSession] runs.
+  final ProjectCommandPort? projectPort;
+  /// Required for production shells: bind collab to the durable project for
+  /// the open draft (WorkspaceProjectCommandPort / BrowserProjectCommandPort).
+  final CollabSessionBinder? bindCollabSession;
+  final bool collabPersisted;
+  final CollabPeerSyncBridge? peerSyncBridge;
+
+  /// Optional S1 program compositor (native frame source required for pixels).
+  final doc.S1ProgramCompositor? programCompositor;
+
+  /// Shared prepareAudio / Pulse evaluator for monitor + S1 (optional).
+  final doc.ProductShellProgramAudioEvaluator? programAudioEvaluator;
+
+  /// Scratch dir for prepareAudio mix.f32 (host path string; no dart:io here).
+  final String? programAudioScratchDirectory;
+
+  /// Optional live ProjectDocument. Ignored for S1 compose sampling — the shell
+  /// always binds the workbench session timeline (nleDocument). Kept for API
+  /// compatibility with older call sites that passed StudioWorkspace.current.
+  final doc.ProjectDocument Function()? liveProgramDocument;
+
+  /// Product native frame source rebind: shell installs workbench nleDocument.
+  final void Function(doc.ProjectDocument Function() getter)?
+      onComposeLiveDocumentBound;
+
+  /// Bind a side-channel resolver from workbench media-bin original URIs.
+  /// Picture sampling uses it; it is not persisted as externalLocator.
+  final void Function(String? Function(String assetId) resolver)?
+      onPreviewAssetUriResolverBound;
+
+  /// Host can attach a dart:io dimension probe to the workbench session.
+  final void Function(DesktopWorkbenchSession session)? onWorkbenchSessionBound;
 
   @override
   State<StudioDesktopShellApp> createState() => StudioDesktopShellAppState();
 }
 
-class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
+class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
+    with WidgetsBindingObserver {
   late final CreationDraftsController drafts;
   late final DesktopWorkbenchSession session;
   late final ShellPanelControllers controllers;
+  PlayPresentationController? playHost;
   late final PrefabAssetLoader prefabLoader;
   PrefabRegistry? prefabRegistry;
   late final bool _ownedDrafts;
@@ -174,6 +237,28 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
     });
   }
 
+
+  /// Minimal product write entry: write cubeText into nleDocument.effects.
+  /// Visual controls are left for art-direction review; tests call this API.
+  void applyWorkbenchSequenceFileLut(String cubeText) {
+    session.professional.applySequenceFileLut(cubeText);
+    setState(() {});
+  }
+
+  void applyWorkbenchSequenceFileLutPreset(String presetId) {
+    final lut = switch (presetId) {
+      'identity' => color.CubeLut3D.identity(),
+      'warm_vintage_fade' => color.CubeLut3D.warmVintageFade(),
+      _ => color.CubeLut3D.tealOrangeCinematic(),
+    };
+    applyWorkbenchSequenceFileLut(lut.toCubeString());
+  }
+
+  void removeWorkbenchSequenceFileLut([String? effectId]) {
+    session.professional.removeSequenceFileLut(effectId);
+    setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
@@ -181,24 +266,142 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
     _ownedSession = widget.session == null;
     drafts = widget.drafts ?? CreationDraftsController();
     session = widget.session ?? DesktopWorkbenchSession();
+    if (widget.programCompositor != null) {
+      session.professional.programCompositor = widget.programCompositor;
+    }
+    if (widget.programAudioEvaluator != null) {
+      session.professional.programAudioEvaluator = widget.programAudioEvaluator;
+    }
+    if (widget.programAudioScratchDirectory != null) {
+      session.professional.programAudioScratchDirectory =
+          widget.programAudioScratchDirectory;
+    }
+    // Always sample the workbench timeline for monitor/export freeze — never
+    // keep a separate StudioWorkspace.current / openDemo as the compose doc.
+    doc.ProjectDocument workbenchDoc() => session.professional.nleDocument;
+    session.professional.workbenchProgramDocument = workbenchDoc;
+    session.professional.liveProgramDocument = workbenchDoc;
+    widget.onComposeLiveDocumentBound?.call(workbenchDoc);
+    widget.onPreviewAssetUriResolverBound?.call((assetId) {
+      final rawId =
+          assetId.startsWith('asset-') ? assetId.substring(6) : assetId;
+      for (final entry in session.media) {
+        if (entry.id == assetId ||
+            entry.id == rawId ||
+            entry.source.assetId == assetId ||
+            entry.source.assetId == rawId) {
+          return entry.source.uri;
+        }
+      }
+      return null;
+    });
     if (widget.proxyTranscoder != null) {
       session.proxyTranscoder = widget.proxyTranscoder!;
+    }
+    widget.onWorkbenchSessionBound?.call(session);
+    final proxyOut = widget.renderOutputDirectory;
+    if (proxyOut != null &&
+        proxyOut.isNotEmpty &&
+        session.demoProxyOutputDir.isEmpty) {
+      session.demoProxyOutputDir = proxyOut;
     }
     if (widget.preRenderExecutor != null) {
       session.preRenderExecutor = widget.preRenderExecutor!;
     }
     controllers = ShellPanelControllers(
       packTransferDelegate: widget.packTransferDelegate,
+      nativePeerPanel: widget.nativePeerPanel,
+      pairingIsWeb: widget.pairingIsWeb,
+      projectPort: widget.projectPort,
+      collabPersisted: widget.collabPersisted,
     );
     prefabLoader = widget.prefabLoader ?? PrefabAssetLoader();
     prefabRegistry = widget.prefabRegistry;
     route = widget.initialRoute;
     drafts.addListener(_onChange);
     session.addListener(_onChange);
+    WidgetsBinding.instance.addObserver(this);
+    final bridge = widget.peerSyncBridge;
+    if (bridge != null) {
+      bridge.onRemoteProposal = (proposal) {
+        controllers.collab.enqueueRemote(proposal);
+      };
+      bridge.requestGapCatchUp = () => controllers.collab.pullCatchUpGaps();
+      bridge.onConfirmedSyncSeq = (seq) =>
+          controllers.collab.noteConfirmedSyncSeq(seq);
+      bridge.addListener(_onPeerSyncBridge);
+    }
     if (widget.storage != null) {
       _loading = true;
       unawaited(_load());
     }
+  }
+
+  void _onPeerSyncBridge() {
+    final bridge = widget.peerSyncBridge;
+    if (bridge == null) return;
+    final hooks = bridge.hooks;
+    if (hooks.isLive) {
+      controllers.collab.attachPeerSync(
+        submit: hooks.submit,
+        catchUp: hooks.catchUp,
+        fetchById: hooks.fetchById,
+        fetchPlayById: hooks.fetchPlayById,
+        onPlayEnvelope: widget.peerSyncBridge?.deliverPlayEnvelope,
+        pushSubscribed: hooks.pushSubscribed,
+      );
+    } else {
+      controllers.collab.attachPeerSync();
+    }
+    // Play page may have opened before pairing; attach or fall back now.
+    _syncOpenPlayDeliveryFromBridge();
+    if (mounted) setState(() {});
+  }
+
+  /// Rebind play peer delivery when pairing becomes live or is cleared while
+  /// the presentation page is already open.
+  void _syncOpenPlayDeliveryFromBridge() {
+    final host = playHost;
+    final bridge = widget.peerSyncBridge;
+    if (host == null || bridge == null) return;
+    if (route != StudioDesktopRoute.playPresentation) return;
+
+    // Real mapping only: peer offer deviceId must already exist on the play
+    // session. Pairing alone does not invent person/device/grant scopes.
+    bridge.scopesForPlayDeviceId = (deviceId) =>
+        host.session.scopesForRegisteredDevice(deviceId);
+
+    String? blocked;
+    if (widget.pairingIsWeb) {
+      blocked = '网页跨设备 peer 递送受阻；仍是本机会话，不能显示成已跨设备递送';
+    } else if (bridge.playDeliveryBlockedReason != null) {
+      blocked = bridge.playDeliveryBlockedReason;
+    }
+    final send = bridge.playSend;
+    final hooks = PlayPeerDeliveryHooks(
+      sendPlayDeliver: blocked == null ? send : null,
+      blockedReason: blocked ??
+          (send == null
+              ? '未配对；仍是本机会话，不能显示成已跨设备递送'
+              : null),
+    );
+    host.attachPeerDelivery(hooks);
+    if (hooks.canDeliver && host.deliveryHost != null) {
+      bridge.setPlayDeliverHandler((fingerprint, body) async {
+        final delivery = playHost?.deliveryHost;
+        if (delivery == null) return null;
+        return Map<String, dynamic>.from(
+          delivery.handle(Map<String, Object?>.from(body)),
+        );
+      });
+    } else {
+      bridge.setPlayDeliverHandler(null);
+    }
+    // Open presentation can ingest catch-up play envelopes even when send is
+    // not attached. This does not claim cross-device send.
+    bridge.setPlayEnvelopeListener((envelope) {
+      playHost?.ingestPushedEnvelope(envelope);
+    });
   }
 
   void _onChange() {
@@ -208,11 +411,24 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    // Foreground return: one catch-up, not a polling loop.
+    final catchUp = widget.peerSyncBridge?.requestGapCatchUp;
+    if (catchUp == null) return;
+    if (controllers.collab.catchUpFromPeer == null) return;
+    unawaited(catchUp());
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     drafts.removeListener(_onChange);
     session.removeListener(_onChange);
     if (_ownedDrafts) drafts.dispose();
     if (_ownedSession) session.dispose();
+    playHost?.dispose();
+    widget.peerSyncBridge?.removeListener(_onPeerSyncBridge);
     controllers.dispose();
     _focus.dispose();
     super.dispose();
@@ -232,13 +448,17 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
     drafts.close();
     session.closeSettings();
     session.cheatsheetOpen = false;
+playHost = null;
+    widget.peerSyncBridge?.setPlayDeliverHandler(null);
+    widget.peerSyncBridge?.setPlayEnvelopeListener(null);
+    widget.peerSyncBridge?.scopesForPlayDeviceId = null;
     setState(() {
       route = StudioDesktopRoute.hub;
       hubEntry = null;
     });
   }
 
-  void openWorkbench(CreationDraft draft) {
+  Future<void> openWorkbench(CreationDraft draft) async {
     _save();
     _syncing = true;
     drafts.open(draft.id);
@@ -253,6 +473,45 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
     }
     _syncing = false;
     setState(() => route = StudioDesktopRoute.workbench);
+    await _rebindCollabToOpenDraft(draft);
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _rebindCollabToOpenDraft(CreationDraft draft) async {
+    final bind = widget.bindCollabSession;
+    if (bind == null) {
+      // Honest refusal: do not mint a MemoryProjectCommandPort and call it done.
+      controllers.collab.syncPathLabel =
+          '未注入工作区/浏览器工程端口绑定；协作不能冒充已接到当前工程';
+      controllers.collabPersisted = false;
+      controllers.usesMemoryCollabPort = controllers.usesMemoryCollabPort;
+      return;
+    }
+    final binding = await bind(draft);
+    controllers.rebindCollab(
+      binding.port,
+      persisted: binding.ledgerPersisted,
+    );
+    if (binding.ledger != null) {
+      controllers.collab.attachLedger(binding.ledger!);
+      widget.peerSyncBridge?.bindLedger(binding.ledger);
+    } else {
+      widget.peerSyncBridge?.bindLedger(null);
+    }
+    final hooks = widget.peerSyncBridge?.hooks;
+    if (hooks != null && hooks.isLive) {
+      controllers.collab.attachPeerSync(
+        submit: hooks.submit,
+        catchUp: hooks.catchUp,
+        fetchById: hooks.fetchById,
+        fetchPlayById: hooks.fetchPlayById,
+        onPlayEnvelope: widget.peerSyncBridge?.deliverPlayEnvelope,
+        pushSubscribed: hooks.pushSubscribed,
+      );
+    } else {
+      // Honest: ledger only until pairing attaches the peer bridge.
+      controllers.collab.attachPeerSync();
+    }
   }
 
   void useTemplate(PrefabAsset asset) {
@@ -262,7 +521,7 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
       prefabId: asset.type == 'playCover' ? asset.id : null,
       prefabLabel: asset.label,
     );
-    openWorkbench(draft);
+    unawaited(openWorkbench(draft));
     if (asset.type != 'playCover') {
       session.applyPrefab(
         assetId: asset.id,
@@ -287,6 +546,18 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
         route = StudioDesktopRoute.hub;
         hubEntry = entry;
       });
+      return;
+    }
+
+    if (entry == StudioFeatureEntry.crewPlay ||
+        entry == StudioFeatureEntry.mysteryPlay) {
+      unawaited(
+        openPlayPresentation(
+          entry == StudioFeatureEntry.crewPlay
+              ? PlayPresentationKind.crew
+              : PlayPresentationKind.mystery,
+        ),
+      );
       return;
     }
 
@@ -329,10 +600,31 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
               entry == StudioFeatureEntry.toolErase) {
             session.openDrawer(StudioFeatureEntry.qaErase);
           }
-          openWorkbench(draft);
+          unawaited(openWorkbench(draft));
           return;
         }
     }
+  }
+
+  Future<void> openPlayPresentation(PlayPresentationKind kind) async {
+    _save();
+    drafts.close();
+    session.closeSettings();
+    final host = PlayPresentationController(
+      kind: kind,
+      loadPersisted: widget.loadPlaySession,
+      savePersisted: widget.savePlaySession,
+      // Start honest local-only; _syncOpenPlayDeliveryFromBridge attaches send
+      // if pairing is already live, and again when pairing changes later.
+      peerDelivery: const PlayPeerDeliveryHooks(
+        blockedReason: '未配对；仍是本机会话，不能显示成已跨设备递送',
+      ),
+    );
+    playHost = host;
+    setState(() => route = StudioDesktopRoute.playPresentation);
+    _syncOpenPlayDeliveryFromBridge();
+    await host.restoreOrInitialize();
+    if (mounted) setState(() {});
   }
 
   void openSettings([StudioFeatureEntry? entry]) {
@@ -441,20 +733,25 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
                 prefabLoader: prefabLoader,
                 prefabRegistry: prefabRegistry,
                 onOpenHandoff: () {
-                  if (drafts.openDraft == null) {
-                    drafts.setSection(CreationHubSection.drafts);
-                    setState(() {
-                      route = StudioDesktopRoute.hub;
-                      hubEntry = StudioFeatureEntry.drafts;
-                    });
-                    return;
-                  }
-                  session.openDrawer(StudioFeatureEntry.collabConflict);
-                  setState(() => route = StudioDesktopRoute.workbench);
+                  // Navigate to pairing / collab entry; do not pretend already paired.
+                  openSettings(StudioFeatureEntry.devicePairing);
                 },
               );
           final Widget body;
           switch (route) {
+            case StudioDesktopRoute.playPresentation:
+              body = playHost == null
+                  ? hubScreen()
+                  : PlayPresentationHostPage(
+                      controller: playHost!,
+                      onBack: openHub,
+                      pairedPeerDeviceId:
+                          widget.peerSyncBridge?.pairedPeerDeviceId,
+                      onPairedPeerRegistered: () {
+                        _syncOpenPlayDeliveryFromBridge();
+                        if (mounted) setState(() {});
+                      },
+                    );
             case StudioDesktopRoute.workbench:
               body = DesktopWorkbenchShell(
                 session: session,
@@ -484,6 +781,10 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp> {
                 waveformCache: widget.waveformCache,
                 prefabLoader: prefabLoader,
                 prefabRegistry: prefabRegistry,
+                programCompositor: widget.programCompositor,
+                programAudioEvaluator: widget.programAudioEvaluator,
+                programAudioScratchDirectory:
+                    widget.programAudioScratchDirectory,
               );
             case StudioDesktopRoute.agent:
               body = AgentConversationPage(

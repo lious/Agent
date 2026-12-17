@@ -231,7 +231,7 @@ final class DeliveryFinisherBakeRequest {
       ),
       outputPixelFormat:
           deliveryFinisherBakeOptionalJsonString(json, 'outputPixelFormat') ??
-              deliveryFinisherBakeDefaultOutputPixelFormat,
+          deliveryFinisherBakeDefaultOutputPixelFormat,
     );
   }
 

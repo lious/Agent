@@ -2,8 +2,11 @@
 /// This library does not import dart:io and can be used by Linux and Web.
 library;
 
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_collab_edit/studio_collab_edit.dart';
+import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/studio_document.dart';
 
 import 'ai_project_writeback.dart';
@@ -142,12 +145,293 @@ final class EditorCollabEditController extends ChangeNotifier {
     await session.redo();
     notifyListeners();
   }
+
+  final List<EditProposal> remoteInbox = [];
+  CollabLedger? ledger;
+  /// Optional peer submit (POST proposal). Null => local/ledger only.
+  Future<void> Function(EditProposal proposal)? submitToPeer;
+  /// Optional catch-up that returns wire frames with proposalId refs.
+  Future<List<Map<String, Object?>>> Function(int sinceSeq)? catchUpFromPeer;
+  /// Optional fetch of proposal body by id after catch-up ref.
+  Future<EditProposal?> Function(String proposalId)? fetchProposalById;
+  /// Optional `play.get` for catch-up play refs. Never applied as a proposal.
+  Future<Map<String, Object?>?> Function(String playEventId)? fetchPlayEventById;
+  /// Optional `snapshot.get` chunk fetch for truncated catch-up refs.
+  Future<Map<String, Object?>?> Function(
+    String snapshotId,
+    int chunkIndex,
+    String? transferId,
+  )? fetchSnapshotById;
+  /// Deliver a fetched play envelope to the open play presentation.
+  void Function(Map<String, Object?> envelope)? onPlayEnvelope;
+  int lastCatchUpSeq = 0;
+
+  /// Truncated sync history returned a snapshot instead of incremental events.
+  bool catchUpHistoryTruncated = false;
+  Map<String, Object?>? truncatedCatchUpSnapshot;
+  Map<String, Object?>? truncatedCatchUpSnapshotRef;
+  String syncPathLabel = '仅本机列表，未接网络同步';
+
+  void attachLedger(CollabLedger value) {
+    ledger = value;
+    if (submitToPeer == null && catchUpFromPeer == null) {
+      syncPathLabel = '已接本机账本；网络推送/补齐需配对后的 peer 桥';
+    }
+    notifyListeners();
+  }
+
+  void attachPeerSync({
+    Future<void> Function(EditProposal proposal)? submit,
+    Future<List<Map<String, Object?>>> Function(int sinceSeq)? catchUp,
+    Future<EditProposal?> Function(String proposalId)? fetchById,
+    Future<Map<String, Object?>?> Function(String playEventId)? fetchPlayById,
+    void Function(Map<String, Object?> envelope)? onPlayEnvelope,
+    bool pushSubscribed = false,
+  }) {
+    submitToPeer = submit;
+    catchUpFromPeer = catchUp;
+    fetchProposalById = fetchById;
+    fetchPlayEventById = fetchPlayById;
+    if (onPlayEnvelope != null) this.onPlayEnvelope = onPlayEnvelope;
+    if (pushSubscribed) {
+      syncPathLabel = '已接订阅推送（优先）；断线后补齐';
+    } else if (submit != null || catchUp != null) {
+      syncPathLabel = '已接推送/补齐同步路径';
+    } else if (ledger != null) {
+      syncPathLabel = '已接本机账本；网络推送/补齐需配对后的 peer 桥';
+    } else {
+      syncPathLabel = '仅本机列表，未接网络同步';
+    }
+    notifyListeners();
+  }
+
+  void enqueueRemote(EditProposal proposal) {
+    if (remoteInbox.any((p) => p.proposalId == proposal.proposalId)) {
+      return;
+    }
+    remoteInbox.add(proposal);
+    notifyListeners();
+  }
+
+  /// Record a sync-log sequence confirmed on the live subscribe stream.
+  ///
+  /// Do not jump the watermark across an unseen seq. A visibility skip or a
+  /// missed frame is filled by [pullCatchUpGaps], which can advance past
+  /// filtered events. Advancing here would hide a play body that catch-up
+  /// has not fetched yet.
+  void noteConfirmedSyncSeq(int seq) {
+    if (seq <= lastCatchUpSeq) return;
+    if (seq > lastCatchUpSeq + 1) return;
+    lastCatchUpSeq = seq;
+  }
+
+  static bool isPlaySyncKind(Object? kind) {
+    return kind == 'playEvent' ||
+        kind == 'playSnapshotHint' ||
+        kind == 'play.event' ||
+        kind == 'play.snapshot.hint' ||
+        kind == 'play.envelope';
+  }
+
+
+  /// Assemble truncated snapshot body from `snapshot.get` chunks.
+  ///
+  /// Does not enqueue into [remoteInbox] and does not apply edits.
+  /// Uses the first chunk's [chunkCount]; a later chunk with a different count
+  /// discards everything received so far.
+  Future<void> fetchTruncatedSnapshotRef() async {
+    final ref = truncatedCatchUpSnapshotRef;
+    final fetch = fetchSnapshotById;
+    final snapshotId = ref?['snapshotId'];
+    if (ref == null || fetch == null || snapshotId is! String) return;
+    final parts = <int>[];
+    var index = 0;
+    var count = 1;
+    int? expectedCount;
+    String? transferId;
+    while (index < count) {
+      final Map<String, Object?>? chunk;
+      try {
+        chunk = await fetch(snapshotId, index, transferId);
+      } on StudioException {
+        return;
+      }
+      if (chunk == null) {
+        return;
+      }
+      if (chunk['snapshotId'] != snapshotId || chunk['chunkIndex'] != index) {
+        return;
+      }
+      final responseTransfer = chunk['transferId'];
+      if (responseTransfer is! String || responseTransfer.isEmpty) {
+        return;
+      }
+      if (transferId == null) {
+        transferId = responseTransfer;
+      } else if (responseTransfer != transferId) {
+        return;
+      }
+      final responseCount = chunk['chunkCount'];
+      if (responseCount is! int || responseCount < 1) {
+        return;
+      }
+      if (expectedCount == null) {
+        expectedCount = responseCount;
+        count = responseCount;
+      } else if (responseCount != expectedCount) {
+        return;
+      }
+      final b64 = chunk['base64'];
+      if (b64 is! String) return;
+      parts.addAll(base64.decode(b64));
+      index++;
+    }
+    final decoded = jsonDecode(utf8.decode(parts));
+    if (decoded is Map) {
+      truncatedCatchUpSnapshot = Map<String, Object?>.from(decoded);
+      notifyListeners();
+    }
+  }
+
+  /// Fill catch-up gaps (proposals into inbox, play into presentation).
+  /// Does not apply a proposal to the edit session.
+  Future<void> pullCatchUpGaps() async {
+    final catchUp = catchUpFromPeer;
+    if (catchUp == null) return;
+    var frames = await catchUp(lastCatchUpSeq);
+    var followedSnapshot = false;
+    for (var index = 0; index < frames.length; index++) {
+      final frame = frames[index];
+      final type = frame['type'];
+      if (type == 'sync.snapshot' || type == 'sync.snapshot.ref') {
+        // History before the retained log was replaced by a snapshot.
+        // Keep the payload/ref. Do not treat it as an edit proposal.
+        catchUpHistoryTruncated = true;
+        final snap = frame['snapshot'];
+        if (snap is Map) {
+          truncatedCatchUpSnapshot = Map<String, Object?>.from(snap);
+        }
+        if (type == 'sync.snapshot.ref') {
+          truncatedCatchUpSnapshotRef = Map<String, Object?>.from(frame);
+        }
+        final retained = frame['retainedFromSeq'];
+        if (!followedSnapshot && retained is int && retained > 0) {
+          final resume = retained - 1;
+          if (resume > lastCatchUpSeq) {
+            lastCatchUpSeq = resume;
+            followedSnapshot = true;
+            final tail = await catchUp(lastCatchUpSeq);
+            frames = [...frames, ...tail];
+          }
+        }
+        continue;
+      }
+      final seq = frame['seq'];
+      final kind = frame['kind'];
+      final refs = frame['refs'];
+      final playId = refs is Map ? refs['playEventId'] : null;
+      final proposalId = refs is Map ? refs['proposalId'] : null;
+      final inline = frame['envelope'];
+
+      if (isPlaySyncKind(kind) || (playId is String && proposalId is! String)) {
+        var advance = false;
+        try {
+          Map<String, Object?>? envelope;
+          if (inline is Map) {
+            envelope = Map<String, Object?>.from(inline);
+          } else if (playId is String) {
+            final fetch = fetchPlayEventById;
+            if (fetch == null) {
+              // Cannot retrieve body; do not advance past this frame.
+              break;
+            }
+            envelope = await fetch(playId);
+          } else {
+            // Play kind without a ref or inline body: do not skip later frames
+            // by advancing, and do not pretend it was applied.
+            break;
+          }
+          if (envelope == null) break;
+          onPlayEnvelope?.call(envelope);
+          advance = true;
+        } on StudioException catch (error) {
+          if (error.code != 'PLAY_SCOPE_DENIED') {
+            // Transient / unknown: keep watermark before this frame.
+            break;
+          }
+          // Denied for this requester: skip the event, continue later frames.
+          advance = true;
+        }
+        if (advance && seq is int && seq > lastCatchUpSeq) lastCatchUpSeq = seq;
+        continue;
+      }
+
+      if (proposalId is String) {
+        final fetch = fetchProposalById;
+        if (fetch != null) {
+          final proposal = await fetch(proposalId);
+          if (proposal != null &&
+              !remoteInbox.any((p) => p.proposalId == proposal.proposalId)) {
+            remoteInbox.add(proposal);
+          }
+        }
+      }
+      if (seq is int && seq > lastCatchUpSeq) lastCatchUpSeq = seq;
+    }
+    if (truncatedCatchUpSnapshotRef != null && truncatedCatchUpSnapshot == null) {
+      await fetchTruncatedSnapshotRef();
+    }
+    notifyListeners();
+  }
+
+  Future<ApplyOutcome?> receiveNextRemote() async {
+    await pullCatchUpGaps();
+    if (remoteInbox.isEmpty) {
+      notifyListeners();
+      return null;
+    }
+    final proposal = remoteInbox.removeAt(0);
+    return ingestRemote(proposal);
+  }
+
+  Future<ApplyOutcome> submitTitleProposal(String title) async {
+    final id = session.nextProposalId();
+    final proposal = session.proposalFromIntent(
+      intent: RenameTitleIntent(title),
+      proposalId: id,
+      idempotencyKey: 'idem-$id',
+    );
+    final outcome = await session.submitLocal(proposal);
+    final book = ledger;
+    if (book != null) {
+      book.upsertProposal(
+        proposal: proposal,
+        lifecycle: ProposalLifecycle.pending,
+      );
+      book.noteProposalAvailable(proposal.proposalId);
+      await book.flushIfNeeded(force: true);
+    }
+    final peer = submitToPeer;
+    if (peer != null) {
+      await peer(proposal);
+    }
+    lastOutcome = outcome;
+    notifyListeners();
+    return outcome;
+  }
 }
 
 class CollabEditPanel extends StatelessWidget {
-  const CollabEditPanel({super.key, required this.controller});
+  const CollabEditPanel({
+    super.key,
+    required this.controller,
+    this.persisted = false,
+    this.usingMemoryPort = false,
+  });
 
   final EditorCollabEditController controller;
+  final bool persisted;
+  final bool usingMemoryPort;
 
   @override
   Widget build(BuildContext context) {
@@ -166,6 +450,56 @@ class CollabEditPanel extends StatelessWidget {
               '${conflicts.length} conflict(s)',
             ),
             children: [
+              ListTile(
+                key: const Key('collab-persistence-status'),
+                title: Text(
+                  persisted ? '协作账本已落盘（sidecar）' : '尚未持久（内存）',
+                ),
+                subtitle: Text(
+                  usingMemoryPort
+                      ? '当前绑定空工程夹具；工作区打开后应改绑当前工程'
+                      : '已绑定当前工程端口',
+                ),
+              ),
+              if (controller.truncatedCatchUpSnapshot != null ||
+                  controller.truncatedCatchUpSnapshotRef != null)
+                ListTile(
+                  key: const Key('collab-truncated-snapshot-status'),
+                  title: const Text('截断历史的快照'),
+                  subtitle: Text(
+                    controller.truncatedCatchUpSnapshot != null
+                        ? '这是截断前的协作状态，不是已应用的编辑。'
+                        : '正文尚未取回。这不是已应用的编辑。',
+                  ),
+                ),
+              ListTile(
+                key: const Key('collab-sync-path'),
+                title: const Text('同步路径'),
+                subtitle: Text(controller.syncPathLabel),
+              ),
+              ListTile(
+                key: const Key('collab-submit-local'),
+                title: const Text('提交本机提案'),
+                trailing: OutlinedButton(
+                  key: const Key('collab-submit-button'),
+                  onPressed: () => controller.submitTitleProposal(
+                    'Collaborative title ${controller.revision}',
+                  ),
+                  child: const Text('提交'),
+                ),
+              ),
+              ListTile(
+                key: const Key('collab-receive-remote'),
+                title: Text('待接收远端提案: ${controller.remoteInbox.length}'),
+                trailing: OutlinedButton(
+                  key: const Key('collab-receive-button'),
+                  onPressed: controller.remoteInbox.isEmpty &&
+                          controller.catchUpFromPeer == null
+                      ? null
+                      : () => controller.receiveNextRemote(),
+                  child: const Text('接收'),
+                ),
+              ),
               ListTile(
                 key: const Key('collab-lease-status'),
                 title: Text(

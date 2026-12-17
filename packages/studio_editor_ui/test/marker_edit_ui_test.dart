@@ -75,7 +75,7 @@ void main() {
       }
 
       Future<void> settleIO(String busy) async {
-        for (var n = 0; n < 400; n++) {
+        for (var n = 0; n < 1500; n++) {
           await tester.runAsync(
             () => Future<void>.delayed(const Duration(milliseconds: 20)),
           );

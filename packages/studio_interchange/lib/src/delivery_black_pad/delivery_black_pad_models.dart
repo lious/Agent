@@ -248,11 +248,12 @@ final class DeliveryBlackPadRequest {
         'stopDuration',
       ),
       color: deliveryBlackPadOptionalJsonString(json, 'color'),
-      stopMode: deliveryBlackPadOptionalJsonString(json, 'stopMode') ??
+      stopMode:
+          deliveryBlackPadOptionalJsonString(json, 'stopMode') ??
           deliveryBlackPadStopModeAdd,
       outputPixelFormat:
           deliveryBlackPadOptionalJsonString(json, 'outputPixelFormat') ??
-              deliveryBlackPadDefaultOutputPixelFormat,
+          deliveryBlackPadDefaultOutputPixelFormat,
     );
   }
 
@@ -284,8 +285,7 @@ final class DeliveryBlackPadRequest {
 
   final String outputPixelFormat;
 
-  DeliveryBlackPadPreset get preset =>
-      DeliveryBlackPadPreset.fromId(presetId);
+  DeliveryBlackPadPreset get preset => DeliveryBlackPadPreset.fromId(presetId);
 
   /// True when the caller supplied an explicit stop duration
   /// (including zero / negative / non-finite).

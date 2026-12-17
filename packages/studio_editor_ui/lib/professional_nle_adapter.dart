@@ -1,6 +1,7 @@
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/studio_document.dart' as doc;
 import 'package:studio_nle_ops/studio_nle_ops.dart' as nle;
+import 'package:studio_interchange/studio_interchange.dart' as exchange;
 
 import 'professional_workbench_controller.dart';
 import 'workbench_session.dart';
@@ -61,9 +62,20 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
         for (final item in t['items'] as List) item['id']: item,
     };
     final assets = raw['assets'] as List, rights = raw['rightsRecords'] as List;
+    final storedTrackKinds = {
+      for (final t in seq['tracks'] as List)
+        if (t is Map && t['id'] is String) t['id'] as String: t['kind'],
+    };
     final tracks = <Map<String, dynamic>>[];
     for (var index = 0; index < session.tracks.length; index++) {
       final t = session.tracks[index], audio = isAudioTrack(t.id);
+      // Caption tracks are not audio tracks. Rewriting them to video makes
+      // ProjectDocument.fromJson fail CAPTION_TRACK_MISMATCH, so neither the
+      // monitor nor export can read the project captions.
+      final storedKind = storedTrackKinds[t.id];
+      final kind = storedKind == 'caption'
+          ? 'caption'
+          : (audio ? 'audio' : 'video');
       final items = <Map<String, dynamic>>[];
       for (final c in session.clips.where((c) => c.trackId == t.id)) {
         final old = previous[c.id];
@@ -203,7 +215,7 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
         'id': t.id,
         'sequenceId': seq['id'],
         'name': t.id,
-        'kind': audio ? 'audio' : 'video',
+        'kind': kind,
         'order': index,
         'locked': t.locked,
         'muted': t.muted,
@@ -215,7 +227,10 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
       });
     }
     seq['tracks'] = tracks;
-    seq['frameRate'] = {'n': 30, 'd': 1};
+    seq['frameRate'] = {
+      'n': sequenceFrameRate.numerator,
+      'd': sequenceFrameRate.denominator,
+    };
     seq['duration'] = doc.Q
         .of(
           session.clips.fold<int>(0, (end, c) => c.endUs > end ? c.endUs : end),
@@ -234,7 +249,16 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
         seq = (raw['sequences'] as List).firstWhere(
           (s) => s['id'] == raw['rootSequenceId'],
         ) as Map;
+    final fr = seq['frameRate'];
+    if (fr is Map) {
+      final n = fr['n'];
+      final d = fr['d'];
+      if (n is int && d is int && n > 0 && d > 0) {
+        sequenceFrameRate = exchange.FrameRate(numerator: n, denominator: d);
+      }
+    }
     final old = {for (final c in session.clips) c.id: c};
+    final oldTracks = {for (final t in session.tracks) t.id: t};
     final clips = <WorkbenchClip>[];
     for (final t in seq['tracks'] as List) {
       for (final item in t['items'] as List) {
@@ -259,6 +283,12 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
                   ),
             assetId: previous?.assetId,
             selected: previous?.selected ?? item['source'] != null,
+            // Session-only audio state (rows 243/244) is not in project clip
+            // JSON. Keep it for a clip id that already exists in the session;
+            // a new clip id keeps the defaults (no inheritance from a split
+            // parent).
+            muted: previous?.muted ?? false,
+            gainDb: previous?.gainDb ?? 0,
           ),
         );
       }
@@ -277,15 +307,77 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
         for (final t in seq['tracks'] as List)
           WorkbenchTrack(
             id: t['id'] as String,
+            // Track muted/solo/locked come from the NLE track, which
+            // nleDocument builds from the current session track state.
             locked: t['locked'] as bool,
             muted: t['muted'] as bool,
             solo: t['solo'] as bool,
+            // Session-only track visible/gainDb are not stored in the NLE
+            // track; keep them for a track id that still exists.
+            visible: oldTracks[t['id']]?.visible ?? true,
+            gainDb: oldTracks[t['id']]?.gainDb ?? 0,
           ),
       ],
       message: message,
     );
   }
 
+  /// Product write entry for sequence file LUT (inline cubeText into effects).
+  /// Does not use lutCube prefab / setLutPreset session preview path.
+  void applySequenceFileLut(String cubeText) {
+    try {
+      final before = nleDocument;
+      final allocations = <String, String>{};
+      String nextVersion(String id) => allocations.putIfAbsent(id, () {
+        final effects = before.toJson()['effects'] as List? ?? const [];
+        final seq = (before.toJson()['sequences'] as List).first as Map;
+        if (id == seq['id']) {
+          final cur = int.tryParse('${seq['version']}') ?? 0;
+          return '${cur + 1}';
+        }
+        final match = effects.where((e) => (e as Map)['id'] == id).toList();
+        final cur = match.isEmpty
+            ? 0
+            : (int.tryParse('${match.first['version']}') ?? 0);
+        return '${cur + 1}';
+      });
+      final after = doc.applyEdit(
+        before,
+        doc.SetFileLut(cubeText),
+        nextVersion: nextVersion,
+        newId: () =>
+            'pro-filelut-${DateTime.now().microsecondsSinceEpoch}-${_allocation++}',
+      );
+      _publish(after, '已写入序列文件 LUT（可撤销）', operation: 'SetFileLut');
+    } catch (e) {
+      status('文件 LUT：$e；工程未改动');
+    }
+  }
+
+  void removeSequenceFileLut([String? effectId]) {
+    try {
+      final before = nleDocument;
+      final allocations = <String, String>{};
+      String nextVersion(String id) => allocations.putIfAbsent(id, () {
+        final seq = (before.toJson()['sequences'] as List).first as Map;
+        if (id == seq['id']) {
+          final cur = int.tryParse('${seq['version']}') ?? 0;
+          return '${cur + 1}';
+        }
+        return '1';
+      });
+      final after = doc.applyEdit(
+        before,
+        doc.RemoveFileLut(effectId),
+        nextVersion: nextVersion,
+        newId: () =>
+            'pro-filelut-${DateTime.now().microsecondsSinceEpoch}-${_allocation++}',
+      );
+      _publish(after, '已移除序列文件 LUT（可撤销）', operation: 'RemoveFileLut');
+    } catch (e) {
+      status('文件 LUT：$e；工程未改动');
+    }
+  }
   void applyNle(nle.NleOp operation) {
     try {
       final before = nleDocument,

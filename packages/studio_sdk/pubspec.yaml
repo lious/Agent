@@ -26,7 +26,13 @@
     "studio_peer_io": {
       "path": "../studio_peer_io"
     },
-    "crypto": "^3.0.8"
+    "crypto": "^3.0.8",
+    "studio_interchange": {
+      "path": "../studio_interchange"
+    },
+    "studio_text_shaper": {
+      "path": "../studio_text_shaper"
+    }
   },
   "dev_dependencies": {
     "test": "^1.26.3",

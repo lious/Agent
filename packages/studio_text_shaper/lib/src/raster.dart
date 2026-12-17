@@ -14,10 +14,15 @@ final class GlyphRaster {
     required this.fillRule,
     required this.composite,
     required this.usedFlattenedCurves,
+    this.originX = 0,
+    this.originY = 0,
   });
 
   final Uint8List coverage;
   final int width, height;
+  /// Ink origin in glyph-local y-up space (baseline at 0). Needed to place
+  /// the top-down [coverage] onto a y-down program canvas.
+  final double originX, originY;
   final FillRule fillRule;
   final bool composite, usedFlattenedCurves;
 }
@@ -135,6 +140,8 @@ final class GlyphRasterizer {
       fillRule: fillRule,
       composite: outline.composite,
       usedFlattenedCurves: usedCurves,
+      originX: originX,
+      originY: originY,
     );
   }
 }

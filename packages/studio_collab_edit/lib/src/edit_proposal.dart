@@ -78,4 +78,26 @@ final class EditProposal {
     if (parentProposalId != null) 'parentProposalId': parentProposalId,
     'submittedAt': submittedAt.toIso8601String(),
   };
+
+  static EditProposal fromJson(Map<String, dynamic> json) {
+    return EditProposal(
+      proposalId: json['proposalId'] as String,
+      idempotencyKey: json['idempotencyKey'] as String,
+      actorDeviceId: json['actorDeviceId'] as String,
+      actorKind: CollabActorKind.values.byName(
+        json['actorKind'] as String? ?? 'editor',
+      ),
+      baseRevision: BigInt.parse(json['baseRevision'] as String? ?? '0'),
+      clock: LogicalClock.fromJson(
+        Map<String, dynamic>.from(json['clock'] as Map),
+      ),
+      intent: collabIntentFromJson(
+        Map<String, dynamic>.from(json['intent'] as Map),
+      ),
+      parentProposalId: json['parentProposalId'] as String?,
+      submittedAt: json['submittedAt'] is String
+          ? DateTime.parse(json['submittedAt'] as String)
+          : null,
+    );
+  }
 }

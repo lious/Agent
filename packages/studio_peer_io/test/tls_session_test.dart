@@ -110,7 +110,7 @@ Future<void> makeCertificates() async {
 class Rig {
   Rig() {
     directory = Directory.systemTemp.createTempSync('studio-peer-db-');
-    repository = DocumentRepository.open('${directory.path}/db', ns);
+    repository = DocumentRepository.open('${directory.path}/db', ns, allowUnqualifiedSqliteForDevelopment: Platform.environment['CI'] == 'true');
     repository.create(
       ProjectDocument.empty(namespace: ns, projectId: 'p', title: 'local'),
     );
@@ -291,7 +291,7 @@ void main() {
     beta.close();
     await r.server!.close();
     r.repository.close();
-    r.repository = DocumentRepository.open('${r.directory.path}/db', ns);
+    r.repository = DocumentRepository.open('${r.directory.path}/db', ns, allowUnqualifiedSqliteForDevelopment: Platform.environment['CI'] == 'true');
     await r.start();
     expect(await r.client('alpha').send(finishA), completed[0]);
   });
@@ -659,7 +659,7 @@ void main() {
     );
     await r.server!.close();
     r.repository.close();
-    r.repository = DocumentRepository.open('${r.directory.path}/db', ns);
+    r.repository = DocumentRepository.open('${r.directory.path}/db', ns, allowUnqualifiedSqliteForDevelopment: Platform.environment['CI'] == 'true');
     await r.start();
     final fresh = r.client('alpha'),
         invite = <String, dynamic>{

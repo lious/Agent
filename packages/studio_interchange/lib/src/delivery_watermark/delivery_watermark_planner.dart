@@ -168,8 +168,7 @@ _CompiledGraph _compileGraph({
   }
   if (text != null) {
     names.addAll(['drawtext', 'format']);
-    final graph =
-        '[0:v]${text.drawtextFilter},format=$outputPixelFormat[vout]';
+    final graph = '[0:v]${text.drawtextFilter},format=$outputPixelFormat[vout]';
     return _CompiledGraph(graph: graph, names: names);
   }
   // logo only
@@ -295,30 +294,15 @@ _AnchorExprs _anchorExpressions({
 }) {
   switch (anchor) {
     case DeliveryWatermarkAnchor.lowerRight:
-      return _AnchorExprs(
-        xExpr: 'w-tw-$marginX',
-        yExpr: 'h-th-$marginY',
-      );
+      return _AnchorExprs(xExpr: 'w-tw-$marginX', yExpr: 'h-th-$marginY');
     case DeliveryWatermarkAnchor.center:
-      return const _AnchorExprs(
-        xExpr: '(w-text_w)/2',
-        yExpr: '(h-text_h)/2',
-      );
+      return const _AnchorExprs(xExpr: '(w-text_w)/2', yExpr: '(h-text_h)/2');
     case DeliveryWatermarkAnchor.lowerLeft:
-      return _AnchorExprs(
-        xExpr: '$marginX',
-        yExpr: 'h-th-$marginY',
-      );
+      return _AnchorExprs(xExpr: '$marginX', yExpr: 'h-th-$marginY');
     case DeliveryWatermarkAnchor.upperRight:
-      return _AnchorExprs(
-        xExpr: 'w-tw-$marginX',
-        yExpr: '$marginY',
-      );
+      return _AnchorExprs(xExpr: 'w-tw-$marginX', yExpr: '$marginY');
     case DeliveryWatermarkAnchor.upperLeft:
-      return _AnchorExprs(
-        xExpr: '$marginX',
-        yExpr: '$marginY',
-      );
+      return _AnchorExprs(xExpr: '$marginX', yExpr: '$marginY');
   }
 }
 
@@ -457,12 +441,8 @@ PlannedDeliveryWatermarkLogo? _clampLogoGeometry({
       }
       final useRight = right > 0 || left == 0;
       final useBottom = bottom > 0 || top == 0;
-      final xExpr = useRight
-          ? 'main_w-overlay_w-$right'
-          : '$left';
-      final yExpr = useBottom
-          ? 'main_h-overlay_h-$bottom'
-          : '$top';
+      final xExpr = useRight ? 'main_w-overlay_w-$right' : '$left';
+      final yExpr = useBottom ? 'main_h-overlay_h-$bottom' : '$top';
       if (clamped) {
         issues.add(
           DeliveryWatermarkIssue(
@@ -480,8 +460,7 @@ PlannedDeliveryWatermarkLogo? _clampLogoGeometry({
           ),
         );
       }
-      final overlay =
-          'overlay=x=$xExpr:y=$yExpr:format=yuv420';
+      final overlay = 'overlay=x=$xExpr:y=$yExpr:format=yuv420';
       return PlannedDeliveryWatermarkLogo(
         placementKind: DeliveryWatermarkLogoPlacementKind.inset,
         padName: padName,
@@ -503,19 +482,23 @@ PlannedDeliveryWatermarkLogo? _clampLogoGeometry({
 
     case DeliveryWatermarkLogoPlacementKind.normalized:
     case DeliveryWatermarkLogoPlacementKind.pixel:
-      var rawX = geometry.placementKind ==
+      var rawX =
+          geometry.placementKind ==
               DeliveryWatermarkLogoPlacementKind.normalized
           ? geometry.x * frameW
           : geometry.x;
-      var rawY = geometry.placementKind ==
+      var rawY =
+          geometry.placementKind ==
               DeliveryWatermarkLogoPlacementKind.normalized
           ? geometry.y * frameH
           : geometry.y;
-      var rawW = geometry.placementKind ==
+      var rawW =
+          geometry.placementKind ==
               DeliveryWatermarkLogoPlacementKind.normalized
           ? geometry.width * frameW
           : geometry.width;
-      var rawH = geometry.placementKind ==
+      var rawH =
+          geometry.placementKind ==
               DeliveryWatermarkLogoPlacementKind.normalized
           ? geometry.height * frameH
           : geometry.height;
@@ -625,10 +608,7 @@ PlannedDeliveryWatermarkLogo? _clampLogoGeometry({
             message:
                 'Logo reported width/height were snapped to positive even '
                 'integers (${outW}x$outH).',
-            details: <String, Object?>{
-              'height': outH,
-              'width': outW,
-            },
+            details: <String, Object?>{'height': outH, 'width': outW},
           ),
         );
       }
@@ -639,8 +619,7 @@ PlannedDeliveryWatermarkLogo? _clampLogoGeometry({
       final leftInset = xi;
       final topInset = yi;
       final rightInset = outW == null ? 0 : math.max(0, frameW - (xi + outW));
-      final bottomInset =
-          outH == null ? 0 : math.max(0, frameH - (yi + outH));
+      final bottomInset = outH == null ? 0 : math.max(0, frameH - (yi + outH));
       return PlannedDeliveryWatermarkLogo(
         placementKind: geometry.placementKind,
         padName: padName,

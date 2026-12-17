@@ -32,9 +32,18 @@ void main() {
       ]);
       expect(DeliveryWatermarkPreset.cornerBugText.emitsWatermarkGraph, isTrue);
       expect(DeliveryWatermarkPreset.reportOnly.emitsWatermarkGraph, isFalse);
-      expect(DeliveryWatermarkPreset.cornerBugText.suppliesTextDefaults, isTrue);
-      expect(DeliveryWatermarkPreset.lowerRightLogo.suppliesLogoDefaults, isTrue);
-      expect(DeliveryWatermarkPreset.lowerRightLogo.suppliesTextDefaults, isFalse);
+      expect(
+        DeliveryWatermarkPreset.cornerBugText.suppliesTextDefaults,
+        isTrue,
+      );
+      expect(
+        DeliveryWatermarkPreset.lowerRightLogo.suppliesLogoDefaults,
+        isTrue,
+      );
+      expect(
+        DeliveryWatermarkPreset.lowerRightLogo.suppliesTextDefaults,
+        isFalse,
+      );
 
       final corner = DeliveryWatermarkConfig.fromPreset(
         DeliveryWatermarkPreset.cornerBugText,
@@ -68,9 +77,7 @@ void main() {
       'explicit empty text without logo returns insufficientWatermarkPayload',
       () {
         final plan = planner.plan(
-          baseRequest(
-            text: DeliveryWatermarkTextPayload(text: ''),
-          ),
+          baseRequest(text: DeliveryWatermarkTextPayload(text: '')),
         );
         expect(plan.ok, isFalse);
         expect(plan.filterGraph, isEmpty);
@@ -111,7 +118,12 @@ void main() {
       final plan = planner.plan(
         baseRequest(
           presetId: 'lower_right_logo',
-          logo: DeliveryWatermarkLogoGeometry.pixel(x: 800, y: 0, width: 64, height: 32),
+          logo: DeliveryWatermarkLogoGeometry.pixel(
+            x: 800,
+            y: 0,
+            width: 64,
+            height: 32,
+          ),
         ),
       );
       expect(plan.ok, isFalse);
@@ -216,14 +228,8 @@ void main() {
       expect(logo.rightInset, deliveryWatermarkLogoRightInset);
       expect(logo.bottomInset, deliveryWatermarkLogoBottomInset);
       expect(logo.fromPresetDefaults, isTrue);
-      expect(
-        logo.xExpr,
-        'main_w-overlay_w-$deliveryWatermarkLogoRightInset',
-      );
-      expect(
-        logo.yExpr,
-        'main_h-overlay_h-$deliveryWatermarkLogoBottomInset',
-      );
+      expect(logo.xExpr, 'main_w-overlay_w-$deliveryWatermarkLogoRightInset');
+      expect(logo.yExpr, 'main_h-overlay_h-$deliveryWatermarkLogoBottomInset');
       expect(plan.filterGraph, startsWith('[0:v][wm_logo]overlay='));
       expect(plan.filterGraph, contains('format=yuv420'));
       expect(plan.filterGraph, endsWith('[vout]'));
@@ -368,11 +374,7 @@ void main() {
 
     test('drawtext escaping is applied inside compiled graphs', () {
       final plan = planner.plan(
-        baseRequest(
-          text: DeliveryWatermarkTextPayload(
-            text: r"A:B'C,D",
-          ),
-        ),
+        baseRequest(text: DeliveryWatermarkTextPayload(text: r"A:B'C,D")),
       );
       expect(plan.ok, isTrue);
       expect(plan.filterGraph, contains(r"text='A\:B\'C\,D'"));
