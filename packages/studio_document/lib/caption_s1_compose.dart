@@ -4,6 +4,7 @@ import 'caption_motion.dart';
 import 'caption_program_frame_draw.dart';
 import 'program_compositor_contract.dart';
 import 'time.dart';
+import 'visual_track_visibility.dart';
 
 /// Strip `captions` from a project JSON copy so [TimelineVideoGraph] can sample
 /// video. Callers must still draw captions via [drawCaptionsOntoProgramFrame]
@@ -85,8 +86,12 @@ FrameRate? sequenceFpsFromSnapshot(NormalizedTimelineSnapshot snapshot) {
 /// Not a silent drop: empty input → empty list; callers must still draw via
 /// [coverageForCaption] when non-empty.
 List<Map<String, dynamic>> captionEntriesFromProjectJson(
-  Map<String, dynamic> projectJson,
-) {
+  Map<String, dynamic> projectJson, {
+  bool visibleOnly = false,
+}) {
+  if (visibleOnly && !isCaptionTrackVisibleInProject(projectJson)) {
+    return const [];
+  }
   final raw = projectJson['captions'];
   if (raw is! List || raw.isEmpty) return const [];
   final out = <Map<String, dynamic>>[];

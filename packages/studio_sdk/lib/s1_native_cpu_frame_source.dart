@@ -64,14 +64,17 @@ final class S1NativeCpuFrameSource {
     // via coverageForCaption — not a silent product drop.
     final raw = Map<String, dynamic>.from(liveOrFixed.toJson());
     final hadCaptions = (raw['captions'] as List?)?.isNotEmpty ?? false;
+    final captionsVisible = isCaptionTrackVisibleInProject(raw);
     var doc = liveOrFixed;
     final admit = admitPictureSamplingDocument;
     if (admit != null) {
       doc = await admit(doc, input.snapshot.mediaBinUriByAssetId);
     }
-    if (hadCaptions && input.snapshot.captionEntries.isEmpty) {
-      // Snapshot omitted captions while the project still has them — would
-      // silently lose cues. Refuse rather than drop.
+    if (hadCaptions &&
+        captionsVisible &&
+        input.snapshot.captionEntries.isEmpty) {
+      // Snapshot omitted captions while the project still has visible captions —
+      // would silently lose cues. Refuse rather than drop.
       throw const StudioException('S4_CAPTION_SNAPSHOT_MISMATCH');
     }
 
@@ -87,11 +90,45 @@ final class S1NativeCpuFrameSource {
       }
     }
 
+    final seq0 = Map<String, dynamic>.from(
+      (docJson['sequences'] as List).first as Map,
+    );
+    final visibleIds = visibleVideoTrackIds(seq0);
+    final visibleVideoTracks = [
+      for (final track in videoTracks)
+        if (visibleIds.contains(track['id'])) track,
+    ];
+
+    if (visibleVideoTracks.isEmpty) {
+      final canvas = seq0['canvas'] as Map;
+      final width = canvas['width'] as int;
+      final height = canvas['height'] as int;
+      final fps = FrameRate(seq0['frameRate']['n'], seq0['frameRate']['d']);
+      final duration = Q.fromJson(
+        Map<String, dynamic>.from(seq0['duration'] as Map),
+      );
+      final frameCount = fps.frameIndex(duration, Rounding.tiesToEven);
+      if (input.deliveryFrameIndex < 0 ||
+          BigInt.from(input.deliveryFrameIndex) >= frameCount) {
+        throw const StudioException('S1_DELIVERY_FRAME_OUT_OF_RANGE');
+      }
+      return ProgramFramePixels(
+        frame: ProgramFrame(
+          deliveryFrameIndex: input.deliveryFrameIndex,
+          effectEvaluationId:
+              's1-native-cpu-hidden-${doc.hash}-f${input.deliveryFrameIndex}',
+        ),
+        width: width,
+        height: height,
+        rgba: opaqueBlackProgramRgba(width, height),
+      );
+    }
+
     if (videoTracks.length > 1) {
       return _composeStackedVideoTracks(
         doc: doc,
         docJson: docJson,
-        videoTracks: videoTracks,
+        videoTracks: visibleVideoTracks,
         input: input,
       );
     }
