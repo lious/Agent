@@ -3285,7 +3285,7 @@ class _FoundationAppState extends State<FoundationApp>
                       child: const Text('Invert prior command'),
                     ),
                     for (final t
-                        in _project.toJson()['sequences'][0]['tracks'] as List)
+                        in _project.toJson()['sequences'][0]['tracks'] as List) ...[
                       CheckboxListTile(
                         key: Key('${t['kind']}-track-lock-${t['id']}'),
                         value: t['locked'] as bool,
@@ -3299,6 +3299,20 @@ class _FoundationAppState extends State<FoundationApp>
                               ),
                         title: Text('Lock ${t['kind']} track'),
                       ),
+                      CheckboxListTile(
+                        key: Key('${t['kind']}-track-synclock-${t['id']}'),
+                        value: t['syncLock'] == true,
+                        onChanged: _busy
+                            ? null
+                            : (v) => _edit(
+                                () => SetTrackState(
+                                  t['id'] as String,
+                                  syncLock: v ?? false,
+                                ),
+                              ),
+                        title: Text('Sync-lock ${t['kind']} track'),
+                      ),
+                    ],
                   ],
                 ),
                 if (_busy)
