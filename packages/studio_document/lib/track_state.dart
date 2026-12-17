@@ -55,6 +55,64 @@ ProjectDocument _setTrackState(
   return after;
 }
 
+/// Set `muted` and `solo` on a `video` or `caption` track.
+///
+/// Refuses `audio` tracks (`VISUAL_TRACK_REQUIRED`; audio tracks stay on
+/// `SetAudioTrackState`), refuses locked tracks (`FIELD_LOCKED`), does not
+/// touch `syncLock`, and uses existing field-level undo without adding a new
+/// `InversePatch` kind.
+final class SetVisualTrackMuteSolo extends EditOperation {
+  const SetVisualTrackMuteSolo(
+    this.trackId, {
+    required this.muted,
+    required this.solo,
+  });
+
+  final String trackId;
+  final bool muted;
+  final bool solo;
+
+  @override
+  Map<String, Object?> toJson() => {
+    'kind': 'setVisualTrackMuteSolo',
+    'trackId': trackId,
+    'muted': muted,
+    'solo': solo,
+  };
+}
+
+ProjectDocument _setVisualTrackMuteSolo(
+  ProjectDocument before,
+  SetVisualTrackMuteSolo operation,
+  VersionAllocator version,
+) {
+  final d = before.toJson(), s = d['sequences'][0];
+  final matches = (s['tracks'] as List)
+      .where((t) => t['id'] == operation.trackId)
+      .toList();
+  if (matches.length != 1) {
+    throw const StudioException('TRACK_NOT_FOUND');
+  }
+  final t = matches.single;
+  final kind = t['kind'];
+  if (kind != 'video' && kind != 'caption') {
+    throw const StudioException('VISUAL_TRACK_REQUIRED');
+  }
+  if (t['locked'] == true) {
+    throw const StudioException('FIELD_LOCKED');
+  }
+  if (t['muted'] == operation.muted && t['solo'] == operation.solo) {
+    return before;
+  }
+  t['muted'] = operation.muted;
+  t['solo'] = operation.solo;
+  s['version'] = version(s['id'] as String);
+  final after = ProjectDocument.fromJson(d);
+  requireLocalEditingWritable(after);
+  return after;
+}
+
+
 /// Add an empty video track to the root sequence. Extra audio or caption
 /// tracks, and video muted/solo, stay unopened. [track.items] must be empty.
 final class AddTrack extends EditOperation {

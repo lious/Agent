@@ -3066,7 +3066,10 @@ final class StudioWorkspace {
           compositor: compositor,
           snapshot: NormalizedTimelineSnapshot(
             mediaVersionsByClipId: const {},
-            captionEntries: captionEntriesFromProjectJson(d),
+            captionEntries: captionEntriesFromProjectJson(
+              d,
+              visibleOnly: true,
+            ),
             captionFonts: [
               for (final f in (d['captionFonts'] as List? ?? const []))
                 f.toString(),

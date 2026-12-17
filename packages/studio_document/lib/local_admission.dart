@@ -197,8 +197,9 @@ void requireLocalEditingWritable(ProjectDocument project) {
         throw const StudioException('AUDIO_BUS_UNROUTED');
       }
     } else if (t['busId'] != null ||
-        t['muted'] != false ||
-        t['solo'] != false) {
+        (t['kind'] != 'video' &&
+            t['kind'] != 'caption' &&
+            (t['muted'] != false || t['solo'] != false))) {
       throw const StudioException('FEATURE_NOT_IMPLEMENTED');
     }
   }

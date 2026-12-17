@@ -413,7 +413,10 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
     final projectJson = Map<String, dynamic>.from(
       widget.session.professional.nleDocument.toJson(),
     );
-    final captionEntries = captionEntriesFromProjectJson(projectJson);
+    final captionEntries = captionEntriesFromProjectJson(
+      projectJson,
+      visibleOnly: true,
+    );
     final captionFontsRaw = projectJson['captionFonts'];
     final captionFonts = captionFontsRaw is List
         ? [for (final f in captionFontsRaw) f.toString()]

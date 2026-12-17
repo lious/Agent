@@ -1356,6 +1356,9 @@ ProjectDocument applyEdit(
   if (operation is SetTrackState) {
     return _setTrackState(before, operation, nextVersion);
   }
+  if (operation is SetVisualTrackMuteSolo) {
+    return _setVisualTrackMuteSolo(before, operation, nextVersion);
+  }
   if (operation is AddTrack) {
     return _addTrack(before, operation, nextVersion);
   }
@@ -1512,6 +1515,7 @@ ProjectDocument applyEdit(
           operation is! AddTrack &&
           operation is! RemoveTrack &&
           operation is! SetTrackState &&
+          operation is! SetVisualTrackMuteSolo &&
           operation is! AppendAudioAsset)) {
     return _persistentAudioEdit(before, operation, nextVersion, newId);
   }
@@ -1801,6 +1805,8 @@ ProjectDocument applyEdit(
       throw StateError('Handled marker edit');
     case SetTrackState():
       throw StateError('Handled track state edit');
+    case SetVisualTrackMuteSolo():
+      throw StateError('Handled visual track mute/solo edit');
     case AddTrack():
     case RemoveTrack():
       throw StateError('Handled add/remove track edit');
