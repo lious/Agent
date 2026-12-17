@@ -367,6 +367,35 @@ void main() {
       expect(slide.refusalCode, 'SPEED_CURVE_EDIT_REQUIRES_CONSTANT_RATE');
     });
 
+    test('planSlip/planRoll/planSlide refuse clips with real SetSpeedCurve (studio.fx/speedCurve)', () {
+      final base = _makeThreeClipProject();
+      final withCurve = _apply(
+        base,
+        SetSpeedCurve('clip-b', [
+          SpeedCurvePoint(Q.of(0), Q.of(1)),
+          SpeedCurvePoint(Q.of(3), Q.of(2)),
+        ]),
+      );
+
+      final slip = TrimPlanner.planSlip(withCurve, clipId: 'clip-b', sourceDelta: Q.of(1, 2));
+      expect(slip.isLegal, isFalse);
+      expect(slip.refusalCode, 'SPEED_CURVE_EDIT_REQUIRES_CONSTANT_RATE');
+
+      final roll = TrimPlanner.planRoll(withCurve, leftId: 'clip-b', rightId: 'clip-c', delta: Q.of(1, 3));
+      expect(roll.isLegal, isFalse);
+      expect(roll.refusalCode, 'SPEED_CURVE_EDIT_REQUIRES_CONSTANT_RATE');
+
+      final slide = TrimPlanner.planSlide(
+        withCurve,
+        leftId: 'clip-b',
+        clipId: 'clip-c',
+        rightId: 'clip-d',
+        delta: Q.of(1, 2),
+      );
+      expect(slide.isLegal, isFalse);
+      expect(slide.refusalCode, 'SPEED_CURVE_EDIT_REQUIRES_CONSTANT_RATE');
+    });
+
     test('field-invert conflict evaluation reports clean local invert vs conflict fallback on locked track', () {
       final before = _makeThreeClipProject();
       final op = SlipClip('clip-b', Q.of(1, 2));
