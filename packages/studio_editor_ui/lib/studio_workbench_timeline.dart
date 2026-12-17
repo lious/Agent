@@ -11,9 +11,10 @@ import 'package:studio_editor_ui/workbench_motion_language.dart';
 import 'package:studio_editor_ui/workbench_visual_language.dart';
 import 'package:studio_editor_ui/closed_items_entry_shell.dart';
 import 'package:studio_editor_ui/studio_platform_ux.dart';
+import 'package:studio_editor_ui/timeline_touch_gesture_coordinator.dart';
 
-const _trackHeadWidth = 168.0;
-const _trackHeight = 56.0;
+const _trackHeadWidth = 220.0;
+const _trackHeight = 78.0;
 const _rulerHeight = 32.0;
 
 class WorkbenchTimeline extends StatelessWidget {
@@ -473,30 +474,54 @@ class _TrackHead extends StatelessWidget {
                 style: theme.textTheme.labelMedium,
               ),
             ),
-            Row(
-              children: [
-                _HeadBtn(
-                  keyName: 'workbench-track-mute-${track.id}',
-                  icon: track.muted ? Icons.volume_off : Icons.volume_up,
-                  tooltip: track.muted ? 'Unmute ${track.label}' : 'Mute ${track.label}',
-                  selected: track.muted,
-                  onPressed: () => controller.toggleTrackMute(track.id),
-                ),
-                _HeadBtn(
-                  keyName: 'workbench-track-lock-${track.id}',
-                  icon: track.locked ? Icons.lock : Icons.lock_open,
-                  tooltip: track.locked ? 'Unlock ${track.label}' : 'Lock ${track.label}',
-                  selected: track.locked,
-                  onPressed: () => controller.toggleTrackLock(track.id),
-                ),
-                _HeadBtn(
-                  keyName: 'workbench-track-vis-${track.id}',
-                  icon: track.visible ? Icons.visibility : Icons.visibility_off,
-                  tooltip: track.visible ? 'Hide ${track.label}' : 'Show ${track.label}',
-                  selected: !track.visible,
-                  onPressed: () => controller.toggleTrackVisible(track.id),
-                ),
-              ],
+            SizedBox(
+              height: kStudioMinTouchTargetSize,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: [
+                  _HeadBtn(
+                    keyName: 'workbench-track-mute-${track.id}',
+                    icon: track.kind == WorkbenchTrackKind.audio
+                        ? (track.muted ? Icons.volume_off : Icons.volume_up)
+                        : (track.muted
+                            ? Icons.visibility_off
+                            : Icons.visibility),
+                    tooltip: track.locked
+                        ? 'FIELD_LOCKED'
+                        : (track.muted
+                            ? 'Unmute ${track.label}'
+                            : 'Mute ${track.label}'),
+                    selected: track.muted,
+                    onPressed: () => controller.toggleTrackMute(track.id),
+                  ),
+                  _HeadBtn(
+                    keyName: 'workbench-track-solo-${track.id}',
+                    icon: Icons.hearing,
+                    tooltip: track.locked
+                        ? 'FIELD_LOCKED'
+                        : (track.solo
+                            ? 'Unsolo ${track.label}'
+                            : 'Solo ${track.label}'),
+                    selected: track.solo,
+                    label: 'S',
+                    onPressed: () => controller.toggleTrackSolo(track.id),
+                  ),
+                  _HeadBtn(
+                    keyName: 'workbench-track-lock-${track.id}',
+                    icon: track.locked ? Icons.lock : Icons.lock_open,
+                    tooltip: track.locked ? 'Unlock ${track.label}' : 'Lock ${track.label}',
+                    selected: track.locked,
+                    onPressed: () => controller.toggleTrackLock(track.id),
+                  ),
+                  _HeadBtn(
+                    keyName: 'workbench-track-vis-${track.id}',
+                    icon: track.visible ? Icons.visibility : Icons.visibility_off,
+                    tooltip: track.visible ? 'Hide ${track.label}' : 'Show ${track.label}',
+                    selected: !track.visible,
+                    onPressed: () => controller.toggleTrackVisible(track.id),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -512,6 +537,7 @@ class _HeadBtn extends StatelessWidget {
     required this.tooltip,
     required this.onPressed,
     this.selected = false,
+    this.label,
   });
 
   final String keyName;
@@ -519,11 +545,15 @@ class _HeadBtn extends StatelessWidget {
   final String tooltip;
   final VoidCallback onPressed;
   final bool selected;
+  final String? label;
 
   @override
   Widget build(BuildContext context) {
     return ConstrainedBox(
-      constraints: const BoxConstraints(minWidth: 48, minHeight: 32),
+      constraints: const BoxConstraints(
+        minWidth: kStudioMinTouchTargetSize,
+        minHeight: kStudioMinTouchTargetSize,
+      ),
       child: IconButton(
         key: Key(keyName),
         tooltip: tooltip,
@@ -531,7 +561,15 @@ class _HeadBtn extends StatelessWidget {
         visualDensity: VisualDensity.compact,
         isSelected: selected,
         onPressed: onPressed,
-        icon: Icon(icon),
+        icon: label == null
+            ? Icon(icon)
+            : Text(
+                label!,
+                style: TextStyle(
+                  fontWeight: selected ? FontWeight.bold : FontWeight.w600,
+                  fontSize: 14,
+                ),
+              ),
       ),
     );
   }

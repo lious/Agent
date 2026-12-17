@@ -216,6 +216,7 @@ final class WorkbenchTrack {
     required this.label,
     required this.order,
     this.muted = false,
+    this.solo = false,
     this.locked = false,
     this.visible = true,
     this.clips = const [],
@@ -227,13 +228,17 @@ final class WorkbenchTrack {
   final WorkbenchTrackKind kind;
   final String label;
   final int order;
-  final bool muted, locked, visible;
+  final bool muted, solo, locked, visible;
   final List<WorkbenchClip> clips;
   final List<WorkbenchTransitionMark> transitions;
   final String? layerId;
 
+  bool get isVisualKind =>
+      kind == WorkbenchTrackKind.video || kind == WorkbenchTrackKind.caption;
+
   WorkbenchTrack copyWith({
     bool? muted,
+    bool? solo,
     bool? locked,
     bool? visible,
     List<WorkbenchClip>? clips,
@@ -245,6 +250,7 @@ final class WorkbenchTrack {
       label: label,
       order: order,
       muted: muted ?? this.muted,
+      solo: solo ?? this.solo,
       locked: locked ?? this.locked,
       visible: visible ?? this.visible,
       clips: clips ?? this.clips,
@@ -345,6 +351,12 @@ final class LiveEvaluatedFrame {
 }
 
 /// Interactive state for [StudioWorkbenchShell].
+typedef VisualTrackMuteSoloDispatcher = void Function(
+  String trackId, {
+  required bool muted,
+  required bool solo,
+});
+
 final class StudioWorkbenchController extends ChangeNotifier {
   StudioWorkbenchController({
     this.projectTitle = 'Untitled Sequence',
@@ -387,6 +399,12 @@ final class StudioWorkbenchController extends ChangeNotifier {
 
   /// Slice A cut-point / nested entry controller for the editing bay.
   final closedItems = ClosedItemsEntryController();
+
+  /// Last track-header action status (e.g. FIELD_LOCKED). Cleared on success.
+  String? lastTrackActionStatus;
+
+  /// Optional NLE bridge: when set, video/caption M/S also dispatch SetVisualTrackMuteSolo.
+  VisualTrackMuteSoloDispatcher? visualTrackMuteSoloDispatcher;
 
   WorkbenchWorkspacePreset _preset;
   WorkbenchRailDestination _rail = WorkbenchRailDestination.media;
@@ -1060,14 +1078,45 @@ final class StudioWorkbenchController extends ChangeNotifier {
   void toggleTrackMute(String trackId) {
     final track = _trackById(trackId);
     if (track == null) return;
+    if (track.locked) {
+      lastTrackActionStatus = 'FIELD_LOCKED';
+      notifyListeners();
+      return;
+    }
+    lastTrackActionStatus = null;
     _push();
     _replaceTrack(track.copyWith(muted: !track.muted));
+    final dispatcher = visualTrackMuteSoloDispatcher;
+    if (dispatcher != null && track.isVisualKind) {
+      final next = _trackById(trackId)!;
+      dispatcher(trackId, muted: next.muted, solo: next.solo);
+    }
+    notifyListeners();
+  }
+
+  void toggleTrackSolo(String trackId) {
+    final track = _trackById(trackId);
+    if (track == null) return;
+    if (track.locked) {
+      lastTrackActionStatus = 'FIELD_LOCKED';
+      notifyListeners();
+      return;
+    }
+    lastTrackActionStatus = null;
+    _push();
+    _replaceTrack(track.copyWith(solo: !track.solo));
+    final dispatcher = visualTrackMuteSoloDispatcher;
+    if (dispatcher != null && track.isVisualKind) {
+      final next = _trackById(trackId)!;
+      dispatcher(trackId, muted: next.muted, solo: next.solo);
+    }
     notifyListeners();
   }
 
   void toggleTrackLock(String trackId) {
     final track = _trackById(trackId);
     if (track == null) return;
+    lastTrackActionStatus = null;
     _push();
     _replaceTrack(track.copyWith(locked: !track.locked));
     notifyListeners();
@@ -1076,6 +1125,7 @@ final class StudioWorkbenchController extends ChangeNotifier {
   void toggleTrackVisible(String trackId) {
     final track = _trackById(trackId);
     if (track == null) return;
+    lastTrackActionStatus = null;
     _push();
     _replaceTrack(track.copyWith(visible: !track.visible));
     notifyListeners();

@@ -378,6 +378,100 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
       status('文件 LUT：$e；工程未改动');
     }
   }
+
+  /// Resolve track kind from stored NLE trackKinds, falling back to id prefix.
+  String trackKindFor(String trackId) {
+    final kinds = data['trackKinds'];
+    if (kinds is Map && kinds[trackId] is String) {
+      return kinds[trackId] as String;
+    }
+    if (isAudioTrack(trackId)) return 'audio';
+    if (trackId.startsWith('C')) return 'caption';
+    return 'video';
+  }
+
+  bool isCaptionTrack(String trackId) => trackKindFor(trackId) == 'caption';
+
+  bool isVisualTrack(String trackId) {
+    final kind = trackKindFor(trackId);
+    return kind == 'video' || kind == 'caption';
+  }
+
+  /// Product write for timeline track-header Mute / Solo.
+  ///
+  /// - video / caption → [doc.SetVisualTrackMuteSolo]
+  /// - audio → [doc.SetAudioTrackState]
+  /// Locked tracks surface FIELD_LOCKED without mutating the document.
+  /// Does not touch syncLock.
+  void setTrackMuteSolo(
+    String trackId, {
+    bool? muted,
+    bool? solo,
+  }) {
+    if (muted == null && solo == null) return;
+    final current = session.tracks.where((t) => t.id == trackId).toList();
+    if (current.isEmpty) {
+      status('TRACK_NOT_FOUND');
+      return;
+    }
+    final track = current.single;
+    if (track.locked) {
+      status('FIELD_LOCKED');
+      return;
+    }
+    final nextMuted = muted ?? track.muted;
+    final nextSolo = solo ?? track.solo;
+    if (nextMuted == track.muted && nextSolo == track.solo) return;
+
+    final kind = trackKindFor(trackId);
+    try {
+      final before = nleDocument;
+      final allocations = <String, String>{};
+      String nextVersion(String id) => allocations.putIfAbsent(id, () {
+        final seq = (before.toJson()['sequences'] as List).first as Map;
+        if (id == seq['id']) {
+          final cur = int.tryParse('${seq['version']}') ?? 0;
+          return '${cur + 1}';
+        }
+        return '1';
+      });
+      final doc.EditOperation op;
+      if (kind == 'audio') {
+        op = doc.SetAudioTrackState(
+          trackId,
+          muted: nextMuted,
+          solo: nextSolo,
+        );
+      } else if (kind == 'video' || kind == 'caption') {
+        op = doc.SetVisualTrackMuteSolo(
+          trackId,
+          muted: nextMuted,
+          solo: nextSolo,
+        );
+      } else {
+        status('VISUAL_TRACK_REQUIRED');
+        return;
+      }
+      final after = doc.applyEdit(
+        before,
+        op,
+        nextVersion: nextVersion,
+        newId: () =>
+            'pro-ms-${DateTime.now().microsecondsSinceEpoch}-${_allocation++}',
+      );
+      _publish(
+        after,
+        kind == 'audio'
+            ? '音频轨 Mute/Solo 已写入（可撤销）'
+            : '画面/字幕轨 Mute/Solo 已写入（可撤销）',
+        operation: op.runtimeType.toString(),
+      );
+    } on StudioException catch (e) {
+      status(e.code);
+    } catch (e) {
+      status('Mute/Solo：$e；工程未改动');
+    }
+  }
   void applyNle(nle.NleOp operation) {
     try {
       final before = nleDocument,
