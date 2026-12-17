@@ -153,18 +153,17 @@ void requirePushTransitionProfile(Map<String, dynamic> d) {
     if (leftEnd != cut || rightStart != cut) {
       throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
     }
-    // Mutual exclusion with dissolve / luma wipe on the same clip pair.
+    // Mutual exclusion with dissolve / luma wipe / slide on the same clip pair.
     for (final other in d['effects'] as List) {
       final e = other as Map;
       if (identical(e, effect)) continue;
-      if (!isLumaWipeEffect(e) && e['type'] != 'dissolve') continue;
-      // dissolve transitions live in transitions[], checked separately below.
-      if (isLumaWipeEffect(e)) {
-        final op = e['parameters'] as Map;
-        if (op['leftClipId'] == p['leftClipId'] &&
-            op['rightClipId'] == p['rightClipId']) {
-          throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
-        }
+      final type = e['type'];
+      if (!isLumaWipeEffect(e) && type != 'studio.fx/slideTransition') continue;
+      final op = e['parameters'] as Map?;
+      if (op == null) continue;
+      if (op['leftClipId'] == p['leftClipId'] &&
+          op['rightClipId'] == p['rightClipId']) {
+        throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
       }
     }
     for (final t in d['transitions'] as List? ?? const []) {

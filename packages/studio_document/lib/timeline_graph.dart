@@ -20,6 +20,7 @@ final class TimelineVideoPoint {
     this.rasterEffects,
     this.lumaWipe,
     this.push,
+    this.slide,
   ]);
   final String clipId;
   final String? assetId, sourceVersion;
@@ -31,6 +32,7 @@ final class TimelineVideoPoint {
   final Map<String, Map<String, double>>? rasterEffects;
   final LumaWipeSample? lumaWipe;
   final PushTransitionSample? push;
+  final SlideTransitionSample? slide;
   bool get isGap => assetId == null;
 }
 
@@ -279,6 +281,16 @@ final class TimelineVideoGraph {
         boundaries.add(cut + after);
       }
     }
+    for (final e in slideTransitionEffects(_document)) {
+      if (e['enabled'] == true) {
+        final p = e['parameters'] as Map;
+        final cut = slideParamTime(p, 'cut'),
+            before = slideParamTime(p, 'before'),
+            after = slideParamTime(p, 'after');
+        boundaries.add(cut - before);
+        boundaries.add(cut + after);
+      }
+    }
     final times = boundaries.toList()..sort();
     Map<String, dynamic> node(TimelineVideoPoint p, Q time, int count) {
       final clip = _items.singleWhere((c) => c['id'] == p.clipId),
@@ -328,7 +340,28 @@ final class TimelineVideoGraph {
       };
       if (point.secondary != null) {
         recipe['secondary'] = node(point.secondary!, time, count);
-        if (point.push != null) {
+        if (point.slide != null) {
+          final effect = slideTransitionEffects(_document).singleWhere(
+            (e) =>
+                e['enabled'] == true &&
+                e['parameters']['leftClipId'] == point.clipId &&
+                e['parameters']['rightClipId'] == point.secondary!.clipId,
+          );
+          final p = effect['parameters'] as Map;
+          // Never emit mixFramesQ16 / lumaWipe / push with slide.
+          recipe['slide'] = {
+            'direction': p['direction'] as String,
+            'progress': [
+              for (var f = 0; f < count; f++)
+                slideTransitionProgress(
+                  time + _frameRate.frameTime(BigInt.from(f)),
+                  slideParamTime(p, 'cut'),
+                  slideParamTime(p, 'before'),
+                  slideParamTime(p, 'after'),
+                ).toJson(),
+            ],
+          };
+        } else if (point.push != null) {
           final effect = pushTransitionEffects(_document).singleWhere(
             (e) =>
                 e['enabled'] == true &&
@@ -475,6 +508,36 @@ final class TimelineVideoGraph {
           null,
           PushTransitionSample(
             progress: pushTransitionProgress(time, cut, before, after),
+            direction: p['direction'] as String,
+          ),
+        );
+      }
+    }
+    for (final e in slideTransitionEffects(_document)) {
+      if (e['enabled'] != true) continue;
+      final p = e['parameters'] as Map;
+      final cut = slideParamTime(p, 'cut'),
+          before = slideParamTime(p, 'before'),
+          after = slideParamTime(p, 'after');
+      final begin = cut - before, length = before + after;
+      if (time >= begin && time < begin + length) {
+        final left = _items.singleWhere((c) => c['id'] == p['leftClipId']),
+            right = _items.singleWhere((c) => c['id'] == p['rightClipId']);
+        final a = _clipPoint(left, time), b = _clipPoint(right, time);
+        return TimelineVideoPoint(
+          a.clipId,
+          a.assetId,
+          a.sourceVersion,
+          a.sourceTime,
+          a.opacityQ16,
+          a.transform2d,
+          b,
+          0,
+          a.rasterEffects,
+          null,
+          null,
+          SlideTransitionSample(
+            progress: slideTransitionProgress(time, cut, before, after),
             direction: p['direction'] as String,
           ),
         );

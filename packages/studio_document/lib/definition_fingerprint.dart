@@ -54,6 +54,7 @@ final class DefinitionFingerprinter {
     if ((d['transitions'] as List).isNotEmpty) requireDissolveProfile(d);
     if (hasLumaWipeEffects(d)) requireLumaWipeProfile(d);
     if (hasPushTransitionEffects(d)) requirePushTransitionProfile(d);
+    if (hasSlideTransitionEffects(d)) requireSlideTransitionProfile(d);
     if (hasSpeedCurveEffects(d)) requireSpeedCurveProfile(d);
     if ((d['effects'] as List).any(
       (e) =>
@@ -61,6 +62,7 @@ final class DefinitionFingerprinter {
           (e['owner']['kind'] == 'sequence' &&
               !isAdmittedSequenceLumaWipe(d, e as Map) &&
               !isAdmittedSequencePushTransition(d, e as Map) &&
+              !isAdmittedSequenceSlideTransition(d, e as Map) &&
               !isAdmittedSequenceFileLut(d, e as Map)) ||
           (e['owner']['kind'] == 'clip' &&
               isSpeedCurveEffect(e as Map) &&
@@ -259,6 +261,7 @@ final class DefinitionFingerprinter {
             'textStyle',
             lumaWipeEffectType,
             pushTransitionEffectType,
+            slideTransitionEffectType,
             speedCurveEffectType,
           };
           if (!known.contains(body['type']) ||

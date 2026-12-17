@@ -132,7 +132,7 @@ Map<String, dynamic> projectJsonWithSingleVideoTrack({
             Map<String, dynamic>.from(raw),
     ];
   }
-  // Drop push requiredFeature if no push effects remain on this copy.
+  // Drop push/slide requiredFeature if no matching effects remain on this copy.
   final remainingEffects = d['effects'];
   if (remainingEffects is List) {
     final hasPush = remainingEffects.any(
@@ -142,6 +142,15 @@ Map<String, dynamic> projectJsonWithSingleVideoTrack({
       d['requiredFeatures'] = [
         for (final f in d['requiredFeatures'] as List)
           if (f != 'studio.craft.push-transition.v1') f,
+      ];
+    }
+    final hasSlide = remainingEffects.any(
+      (e) => e is Map && e['type'] == 'studio.fx/slideTransition',
+    );
+    if (!hasSlide && d['requiredFeatures'] is List) {
+      d['requiredFeatures'] = [
+        for (final f in d['requiredFeatures'] as List)
+          if (f != 'studio.craft.slide-transition.v1') f,
       ];
     }
     // G3: same for speed-curve effects owned by clips on removed video tracks.
@@ -171,7 +180,8 @@ bool _keepEffectOnSingleVideoTrackCopy(
   if (owner['kind'] == 'clip') {
     return keptClipIds.contains(owner['id']);
   }
-  if (raw['type'] == 'studio.fx/pushTransition') {
+  if (raw['type'] == 'studio.fx/pushTransition' ||
+      raw['type'] == 'studio.fx/slideTransition') {
     final params = raw['parameters'];
     if (params is Map &&
         keptVideoTrackId != null &&

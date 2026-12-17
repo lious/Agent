@@ -30,6 +30,7 @@ void admitS2ProgramEffects({
   required Iterable<String> transitionKinds,
   required bool hasLumaWipe,
   bool hasPushTransition = false,
+  bool hasSlideTransition = false,
 }) {
   for (final t in effectTypes) {
     // Types that start with "lut" but are not the admitted names still refuse.
@@ -46,7 +47,7 @@ void admitS2ProgramEffects({
       throw const StudioException('S2_TRANSITION_KIND_UNSUPPORTED');
     }
   }
-  // hasLumaWipe / hasPushTransition are admitted (native nodes); no extra check.
+  // hasLumaWipe / hasPushTransition / hasSlideTransition are admitted (native nodes); no extra check.
 }
 
 /// Collect effect types / transition kinds from a project JSON for [admitS2ProgramEffects].
@@ -64,6 +65,11 @@ void admitS2ProgramEffectsFromProjectJson(Map<String, dynamic> project) {
     'pushTransition',
     'push_transition',
   };
+  const slideIds = {
+    'studio.fx/slideTransition',
+    'slideTransition',
+    'slide_transition',
+  };
   final visual = <String>[
     for (final t in types)
       if (t == 'crop' ||
@@ -75,12 +81,14 @@ void admitS2ProgramEffectsFromProjectJson(Map<String, dynamic> project) {
           t == 'fileLut' ||
           t.startsWith('lut') ||
           lumaIds.contains(t) ||
-          pushIds.contains(t))
+          pushIds.contains(t) ||
+          slideIds.contains(t))
         t,
   ];
   final forAdmit = [
     for (final t in visual)
-      if (!lumaIds.contains(t) && !pushIds.contains(t)) t,
+      if (!lumaIds.contains(t) && !pushIds.contains(t) && !slideIds.contains(t))
+        t,
   ];
   final kinds = <String>[
     for (final t in project['transitions'] as List? ?? const [])
@@ -88,10 +96,12 @@ void admitS2ProgramEffectsFromProjectJson(Map<String, dynamic> project) {
   ];
   final hasLuma = visual.any(lumaIds.contains);
   final hasPush = visual.any(pushIds.contains);
+  final hasSlide = visual.any(slideIds.contains);
   admitS2ProgramEffects(
     effectTypes: forAdmit,
     transitionKinds: kinds,
     hasLumaWipe: hasLuma,
     hasPushTransition: hasPush,
+    hasSlideTransition: hasSlide,
   );
 }
