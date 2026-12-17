@@ -73,6 +73,7 @@ export 'effect_availability_display.dart';
 export 'speed_mapping_display.dart';
 export 'track_edit_availability_display.dart';
 export 'selection_drag_display.dart';
+export 'trim_planner.dart';
 
 String contentHash(Object? value) =>
     'sha256:${sha256.convert(canonicalizeUtf8(value))}';
