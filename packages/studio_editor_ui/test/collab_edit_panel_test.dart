@@ -67,7 +67,10 @@ void main() {
     expect(controller.conflicts, hasLength(1));
     expect(find.byKey(const Key('collab-conflict-row-prop-remote')), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('collab-accept-local-prop-remote')));
+    final acceptLocal = find.byKey(const Key('collab-accept-local-prop-remote'));
+    await tester.ensureVisible(acceptLocal);
+    await tester.pumpAndSettle();
+    await tester.tap(acceptLocal);
     await tester.pumpAndSettle();
     expect(controller.conflicts, isEmpty);
     expect(captionsOf(controller.project).single.text, 'Local');
@@ -115,7 +118,10 @@ void main() {
       ),
     );
     await tester.pump();
-    await tester.tap(find.byKey(const Key('collab-accept-remote-prop-remote')));
+    final acceptRemote = find.byKey(const Key('collab-accept-remote-prop-remote'));
+    await tester.ensureVisible(acceptRemote);
+    await tester.pumpAndSettle();
+    await tester.tap(acceptRemote);
     await tester.pumpAndSettle();
     expect(captionsOf(controller.project).single.text, 'Remote');
     await controller.undo();
