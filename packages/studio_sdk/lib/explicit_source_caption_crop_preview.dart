@@ -77,6 +77,8 @@ String _codedRefusalMessage(String code) {
       return '找不到目标字幕或宿主片段（REF_NOT_FOUND）。';
     case 'TIME_MAP_MISMATCH':
       return '宿主片段时间映射不是线性正速率，拒绝源区间裁切（TIME_MAP_MISMATCH）。';
+    case speedCurveEditRequiresConstantRate:
+      return '宿主片段挂有变速曲线（studio.fx/speedCurve），拒绝源区间裁切（SPEED_CURVE_EDIT_REQUIRES_CONSTANT_RATE）。';
     case 'INVALID_TIME_RANGE':
       return '拟去掉的源区间时长必须大于 0（INVALID_TIME_RANGE）。';
     case 'FIELD_LOCKED':

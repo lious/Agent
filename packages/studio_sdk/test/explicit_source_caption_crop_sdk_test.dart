@@ -253,4 +253,52 @@ void main() {
     expect((workspace.current.toJson()['captions'] as List), hasLength(1));
     expect(captionEntriesFromProjectJson(workspace.current.toJson()), hasLength(1));
   });
+
+  test('host with studio.fx/speedCurve refuses preview & explicitSourceCaptionCrop with honest message and no history write', () {
+    final cue = attachSourceCue(
+      'src-cue-curve',
+      TimeRange(Q.of(0), Q.of(1)),
+      'Curve host cue',
+    );
+    final clipId = cue.anchorClipId!;
+    workspace.edit(
+      SetSpeedCurve(clipId, [
+        SpeedCurvePoint(Q.of(0), Q.of(1, 2)),
+        SpeedCurvePoint(Q.of(2), Q.of(1)),
+      ]),
+      expectedRevision: workspace.current.revision,
+    );
+    final revBefore = workspace.current.revision;
+    final srcStart = cue.anchorRange!.start;
+
+    final preview = workspace.previewExplicitSourceCaptionCrop(
+      captionId: cue.id,
+      removeStart: srcStart,
+      removeDuration: Q.of(1, 2),
+    );
+    expect(preview.canApply, isFalse);
+    expect(preview.refusal, isNull);
+    expect(preview.refusalCode, speedCurveEditRequiresConstantRate);
+    expect(preview.refusalMessage, contains('变速曲线'));
+    expect(preview.refusalMessage, contains(speedCurveEditRequiresConstantRate));
+    expect(workspace.current.revision, revBefore);
+
+    expect(
+      () => workspace.explicitSourceCaptionCrop(
+        captionId: cue.id,
+        removeStart: srcStart,
+        removeDuration: Q.of(1, 2),
+        confirmed: true,
+        expectedRevision: workspace.current.revision,
+      ),
+      throwsA(
+        isA<StudioException>().having(
+          (e) => e.code,
+          'code',
+          speedCurveEditRequiresConstantRate,
+        ),
+      ),
+    );
+    expect(workspace.current.revision, revBefore);
+  });
 }
