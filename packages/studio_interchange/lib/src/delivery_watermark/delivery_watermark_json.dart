@@ -45,7 +45,7 @@ void deliveryWatermarkRequireSafeInt(int value, String name) {
       value,
       name,
       'must be in -$deliveryWatermarkMaxSafeInt..$deliveryWatermarkMaxSafeInt '
-          '(2^53 - 1)',
+      '(2^53 - 1)',
     );
   }
 }
@@ -111,10 +111,9 @@ List<T> deliveryWatermarkUnmodifiableList<T>(Iterable<T> source) =>
 
 Map<String, Object?> deliveryWatermarkUnmodifiableMap(
   Map<String, Object?> source,
-) =>
-    Map<String, Object?>.unmodifiable(<String, Object?>{
-      for (final entry in source.entries) entry.key: entry.value,
-    });
+) => Map<String, Object?>.unmodifiable(<String, Object?>{
+  for (final entry in source.entries) entry.key: entry.value,
+});
 
 String deliveryWatermarkRequireJsonString(
   Map<String, Object?> json,
@@ -176,10 +175,7 @@ bool deliveryWatermarkRequireJsonBool(Map<String, Object?> json, String key) {
   return value;
 }
 
-bool? deliveryWatermarkOptionalJsonBool(
-  Map<String, Object?> json,
-  String key,
-) {
+bool? deliveryWatermarkOptionalJsonBool(Map<String, Object?> json, String key) {
   if (!json.containsKey(key) || json[key] == null) return null;
   return deliveryWatermarkRequireJsonBool(json, key);
 }
@@ -273,9 +269,7 @@ String deliveryWatermarkEncodeCanonicalValue(Object? value) {
   }
   if (value is String) return deliveryWatermarkEncodeCanonicalString(value);
   if (value is List) {
-    return '[${[
-      for (final item in value) deliveryWatermarkEncodeCanonicalValue(item),
-    ].join(',')}]';
+    return '[${[for (final item in value) deliveryWatermarkEncodeCanonicalValue(item)].join(',')}]';
   }
   if (value is Map) {
     final entries = <String, Object?>{
@@ -289,9 +283,7 @@ String deliveryWatermarkEncodeCanonicalValue(Object? value) {
     ];
     return '{${parts.join(',')}}';
   }
-  throw ArgumentError(
-    'unsupported canonical JSON type: ${value.runtimeType}',
-  );
+  throw ArgumentError('unsupported canonical JSON type: ${value.runtimeType}');
 }
 
 String deliveryWatermarkEncodeCanonicalJson(Map<String, Object?> json) =>

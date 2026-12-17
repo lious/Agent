@@ -18,11 +18,16 @@ int32_t sm_cancel(uint64_t handle, const char *ns);
 char *sm_capabilities(void);
 char *sm_probe(uint64_t handle, const char *ns, const char *local_path);
 char *sm_decode_audio(uint64_t handle, const char *ns, const char *recipe);
-char *sm_build_proxy(uint64_t handle, const char *ns, const char *recipe);
 char *sm_preview(uint64_t handle, const char *ns,
                  const char *closed_recipe_json);
 char *sm_export(uint64_t handle, const char *ns,
                 const char *closed_recipe_json);
+/* RGBA full → YUV420 BT.709 limited, no scale. Odd size → PROGRAM_FRAME_ODD_DIMENSION. */
+char *sm_program_rgba_to_yuv420(uint64_t handle, const char *ns,
+                                const char *recipe_json);
+/* Final program YUV420 → display RGBA via preview_pixels (maxLongEdge, default 0). */
+char *sm_program_yuv420_preview_pixels(uint64_t handle, const char *ns,
+                                       const char *recipe_json);
 /* Actual local Pulse service playback; no wall-clock interpolation. */
 char *sm_playback(uint64_t handle, const char *ns, const char *recipe);
 void sm_string_free(char *text);

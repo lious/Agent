@@ -10,28 +10,204 @@ import 'package:material_ui/material_ui.dart';
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/program_compositor_contract.dart';
 import 'package:studio_document/program_frame_pixels.dart';
+import 'package:studio_document/product_shell_program_audio.dart';
+import 'package:studio_document/clip_gain.dart';
+import 'package:studio_document/caption_s1_compose.dart';
 import 'package:studio_document/s1_program_compositor.dart';
+import 'package:studio_document/s5_video_track_stack.dart';
+import 'package:studio_document/time.dart';
 
+import 'professional_nle_adapter.dart';
 import 'workbench_session.dart';
 
 /// Center host keyed `program-compositor-frame`.
 ///
-/// Displays post-compose proportionally scaled pixels when [compositor] has a
-/// native frame source. Without one, shows an honest unavailable note — never
+/// Displays the compositor's own post-compose program frame when [compositor]
+/// has a native frame source. The bitmap is not shrunk to long edge 128; the
+/// widget layout fits it proportionally (contain) into the monitor panel.
+/// Without one, shows an honest unavailable note — never
 /// a solid-color fake claimed as a program frame.
+///
+/// Program audio / seek: playhead drag is seek (recompose the delivery frame at
+/// the new playhead; if Pulse playback is already open, native `seek` with
+/// `sample`). Seek does not start play. Starting play requires transport
+/// [DesktopWorkbenchSession.isPlaying] and uses `open` + `startSample`.
+/// Explicit pause (`isPlaying` false) stops, unless the pause came from a
+/// playhead drag that was playing: then native pause, then seek.
+
+/// Design 3.5: convert product-shell playhead microseconds to a delivery frame
+/// index with rational [Rounding.floor] — same rule as
+/// [TimelineVideoGraph.sampleFrame] / Foundation multi-track preview.
+///
+/// Playhead is stored as integer microseconds; convert to rational seconds
+/// `playheadUs / 1_000_000` and take `frameIndex(..., Rounding.floor)`.
+/// Do not use truncated `us ~/ frameUs`, which advances early near the end of
+/// a frame interval (e.g. fps 30, us=66666 → 2 instead of 1).
+int deliveryFrameIndexFromPlayheadUs({
+  required int playheadUs,
+  required int fpsNumerator,
+  required int fpsDenominator,
+}) {
+  if (playheadUs <= 0) return 0;
+  final fps = FrameRate(fpsNumerator, fpsDenominator);
+  final time = Q(BigInt.from(playheadUs), BigInt.from(1000000));
+  final idx = fps.frameIndex(time, Rounding.floor).toInt();
+  return idx < 0 ? 0 : idx;
+}
+
+/// Design 3.11 item 1: monitor delivery index after sequence duration.
+///
+/// When [frameCount] is 0, returns null — caller shows an opaque-black program
+/// frame at project canvas size (no delivery index, no caption sample).
+/// When playhead is at or past [sequenceDurationUs] and [frameCount] > 0,
+/// clamps to `frameCount - 1` so the monitor never asks for
+/// `S1_DELIVERY_FRAME_OUT_OF_RANGE` as the after-end picture.
+/// Captions for that clamped frame sample [captionSampleTimeForMonitorDelivery]
+/// at `frameTime(frameCount - 1)`, not the playhead past the sequence.
+int? monitorDeliveryFrameIndex({
+  required int playheadUs,
+  required int fpsNumerator,
+  required int fpsDenominator,
+  required int sequenceDurationUs,
+  required int frameCount,
+}) {
+  if (frameCount <= 0) return null;
+  if (playheadUs >= sequenceDurationUs) return frameCount - 1;
+  final idx = deliveryFrameIndexFromPlayheadUs(
+    playheadUs: playheadUs,
+    fpsNumerator: fpsNumerator,
+    fpsDenominator: fpsDenominator,
+  );
+  if (idx >= frameCount) return frameCount - 1;
+  return idx < 0 ? 0 : idx;
+}
+
+/// Caption sample time for a monitor delivery frame (design 3.11 item 1 / 3.5).
+Q captionSampleTimeForMonitorDelivery({
+  required int deliveryFrameIndex,
+  required int fpsNumerator,
+  required int fpsDenominator,
+}) {
+  final fps = FrameRate(fpsNumerator, fpsDenominator);
+  return fps.frameTime(BigInt.from(deliveryFrameIndex < 0 ? 0 : deliveryFrameIndex));
+}
+
+/// Sequence duration (µs) and delivery frameCount from a project JSON sequence.
+({int durationUs, int frameCount, int canvasWidth, int canvasHeight})
+    sequenceDeliveryBoundsFromProjectJson(
+  Map<String, dynamic> projectJson, {
+  required int fpsNumerator,
+  required int fpsDenominator,
+}) {
+  final sequences = projectJson['sequences'];
+  if (sequences is! List || sequences.isEmpty) {
+    return (durationUs: 0, frameCount: 0, canvasWidth: 16, canvasHeight: 9);
+  }
+  final rootId = projectJson['rootSequenceId'];
+  Map? seq;
+  for (final item in sequences) {
+    if (item is Map && (rootId == null || item['id'] == rootId)) {
+      seq = item;
+      break;
+    }
+  }
+  seq ??= sequences.first is Map ? sequences.first as Map : null;
+  if (seq == null) {
+    return (durationUs: 0, frameCount: 0, canvasWidth: 16, canvasHeight: 9);
+  }
+  final durRaw = seq['duration'];
+  var durationUs = 0;
+  var frameCount = 0;
+  final fps = FrameRate(fpsNumerator, fpsDenominator);
+  if (durRaw is Map) {
+    final dur = Q.fromJson(Map<String, dynamic>.from(durRaw));
+    // tiesToEven µs for job results; frameCount uses same grid as S1 export.
+    durationUs = sampleIndex(dur, 1000000, Rounding.tiesToEven).toInt();
+    final n = fps.frameIndex(dur, Rounding.tiesToEven).toInt();
+    frameCount = n < 0 ? 0 : n;
+  }
+  final canvas = seq['canvas'];
+  var w = 16;
+  var h = 9;
+  if (canvas is Map) {
+    final cw = canvas['width'];
+    final ch = canvas['height'];
+    if (cw is int && cw > 0) w = cw;
+    if (ch is int && ch > 0) h = ch;
+  }
+  return (
+    durationUs: durationUs,
+    frameCount: frameCount,
+    canvasWidth: w,
+    canvasHeight: h,
+  );
+}
+
+
+
+
+/// Design 3.11 item 7: fingerprint of program-audio inputs that require
+/// re-prepare while transport is open. [track.visible] is excluded.
+String programAudioPrepareFingerprint({
+  required Map<String, double> clipGainsByClipId,
+  required Set<String> mutedClipIds,
+  required Map<String, bool> trackMutedById,
+  required Map<String, bool> trackSoloById,
+  required Map<String, double> trackGainsById,
+}) {
+  final clipGainKeys = clipGainsByClipId.keys.toList()..sort();
+  final muted = mutedClipIds.toList()..sort();
+  final trackMuteKeys = trackMutedById.keys.toList()..sort();
+  final trackSoloKeys = trackSoloById.keys.toList()..sort();
+  final trackGainKeys = trackGainsById.keys.toList()..sort();
+  return [
+    for (final k in clipGainKeys) 'cg:$k=${clipGainsByClipId[k]}',
+    for (final k in muted) 'cm:$k',
+    for (final k in trackMuteKeys) 'tm:$k=${trackMutedById[k]}',
+    for (final k in trackSoloKeys) 'ts:$k=${trackSoloById[k]}',
+    for (final k in trackGainKeys) 'tg:$k=${trackGainsById[k]}',
+  ].join('|');
+}
+
+FrameRate? _sequenceFrameRateFromProjectJson(Map<String, dynamic> projectJson) {
+  final sequences = projectJson['sequences'];
+  if (sequences is! List || sequences.isEmpty) return null;
+  final rootId = projectJson['rootSequenceId'];
+  Map? seq;
+  for (final item in sequences) {
+    if (item is Map && (rootId == null || item['id'] == rootId)) {
+      seq = item;
+      break;
+    }
+  }
+  seq ??= sequences.first is Map ? sequences.first as Map : null;
+  if (seq == null) return null;
+  final fr = seq['frameRate'];
+  if (fr is! Map) return null;
+  final n = fr['n'];
+  final d = fr['d'];
+  if (n is! int || d is! int || n < 1 || d < 1) return null;
+  return FrameRate(n, d);
+}
+
+
 class ProgramCompositorMonitor extends StatefulWidget {
   const ProgramCompositorMonitor({
     super.key,
     required this.session,
     this.compositor,
-    this.maxLongEdge = 128,
     this.height = 220,
+    this.includeEmbeddedAudioInProgramAudio = false,
+    this.limiterChoice = const ProgramLimiterChoice(enabled: false),
   });
 
   final DesktopWorkbenchSession session;
   final S1ProgramCompositor? compositor;
-  final int maxLongEdge;
   final double height;
+
+  /// Same flag export uses — not a second product-shell-only path.
+  final bool includeEmbeddedAudioInProgramAudio;
+  final ProgramLimiterChoice limiterChoice;
 
   @override
   State<ProgramCompositorMonitor> createState() =>
@@ -43,9 +219,26 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
   String? _status;
   ui.Image? _image;
   int _requestId = 0;
+  ProductShellProgramAudioPlan? _programAudioPlan;
+  ProductShellProgramAudioEvaluation? _lastAudioEvaluation;
+  bool _playedProgramAudio = false;
+  /// True after a successful play open for the current isPlaying session.
+  bool _programAudioTransportActive = false;
+  String? _lastProgramAudioPrepareFingerprint;
+  int? _lastProgramAudioSeekSample;
 
   /// Last post-compose display buffer (for wiring tests).
   ProgramFramePixels? get debugLastDisplayPixels => _display;
+
+  /// Shared program-audio plan with S1 encode (for wiring tests).
+  ProductShellProgramAudioPlan? get debugLastProgramAudioPlan =>
+      _programAudioPlan;
+
+  /// Last prepareAudio evaluation played (for wiring tests).
+  ProductShellProgramAudioEvaluation? get debugLastProgramAudioEvaluation =>
+      _lastAudioEvaluation;
+
+  bool get debugPlayedProgramAudio => _playedProgramAudio;
 
   @override
   void initState() {
@@ -62,8 +255,7 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
       widget.session.addListener(_onSession);
     }
     if (oldWidget.compositor != widget.compositor ||
-        oldWidget.session != widget.session ||
-        oldWidget.maxLongEdge != widget.maxLongEdge) {
+        oldWidget.session != widget.session) {
       _refresh();
     }
   }
@@ -71,32 +263,314 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
   @override
   void dispose() {
     widget.session.removeListener(_onSession);
+    widget.session.professional.programAudioEvaluator?.stopProgramAudio();
+    _programAudioTransportActive = false;
+    _playedProgramAudio = false;
+    _lastProgramAudioSeekSample = null;
     _image?.dispose();
     super.dispose();
   }
 
-  void _onSession() => _refresh();
-
-  int _deliveryFrameIndex() {
-    final fps = widget.session.professional.sequenceFrameRate;
-    final frameUs = (1000000 * fps.denominator) ~/ fps.numerator;
-    final us = widget.session.playheadUs;
-    if (us <= 0) return 0;
-    return us ~/ frameUs;
+  void _onSession() {
+    _applyProgramAudioTransportEdge();
+    // Seek includes picture: always recompose at the new playhead.
+    _refresh();
   }
 
-  NormalizedTimelineSnapshot _snapshotFromSession() {
+  /// True after a scrub that paused because it started while playing.
+  /// Keeps the native playback open and paused, so a later explicit stop is
+  /// not issued by the `!isPlaying` path, and a later play can reopen.
+  bool _programAudioHeldPausedByScrub = false;
+
+  /// Transport edges that must not wait on compose.
+  ///
+  /// - Scrub that started while playing: pause, then seek. Do not stop.
+  /// - Later scrub while that pause is held: seek only.
+  /// - Explicit pause (`isPlaying` false, not that scrub): stop.
+  /// - Playing and already open: seek if the playhead moved.
+  void _applyProgramAudioTransportEdge() {
+    final evaluator = widget.session.professional.programAudioEvaluator;
+    if (widget.session.pauseProgramAudioBeforeSeek) {
+      widget.session.pauseProgramAudioBeforeSeek = false;
+      final sample = _clampedPlayheadSample(
+        sampleCount: _lastAudioEvaluation?.sampleCount,
+      );
+      if (evaluator != null &&
+          (_programAudioTransportActive || _playedProgramAudio)) {
+        // Pause first, then seek. Native seek keeps the paused flag.
+        evaluator.pauseProgramAudio();
+        evaluator.seekProgramAudio(sample: sample);
+        _lastProgramAudioSeekSample = sample;
+      }
+      _programAudioHeldPausedByScrub = true;
+      return;
+    }
+    if (!widget.session.isPlaying) {
+      if (_programAudioHeldPausedByScrub) {
+        if (evaluator != null &&
+            (_programAudioTransportActive || _playedProgramAudio)) {
+          final sample = _clampedPlayheadSample(
+            sampleCount: _lastAudioEvaluation?.sampleCount,
+          );
+          if (_lastProgramAudioSeekSample != sample) {
+            evaluator.seekProgramAudio(sample: sample);
+            _lastProgramAudioSeekSample = sample;
+          }
+        }
+        return;
+      }
+      if (_programAudioTransportActive || _playedProgramAudio) {
+        evaluator?.stopProgramAudio();
+      }
+      _programAudioTransportActive = false;
+      _playedProgramAudio = false;
+      _lastAudioEvaluation = null;
+      _lastProgramAudioSeekSample = null;
+      return;
+    }
+    if (_programAudioHeldPausedByScrub) {
+      // User started play again after a scrub pause. Reopen at the playhead.
+      _programAudioHeldPausedByScrub = false;
+      _programAudioTransportActive = false;
+    }
+    if (!_programAudioTransportActive || evaluator == null) return;
+    final sample = _clampedPlayheadSample(
+      sampleCount: _lastAudioEvaluation?.sampleCount,
+    );
+    if (_lastProgramAudioSeekSample == sample) return;
+    evaluator.seekProgramAudio(sample: sample);
+    _lastProgramAudioSeekSample = sample;
+  }
+
+  int _clampedPlayheadSample({int? sampleCount}) {
+    final raw = _playheadStartSample();
+    if (sampleCount == null || sampleCount <= 0) return raw;
+    return raw.clamp(0, sampleCount - 1);
+  }
+
+  ({int durationUs, int frameCount, int canvasWidth, int canvasHeight})
+      _sequenceBounds() {
+    final fps = widget.session.professional.sequenceFrameRate;
+    final projectJson = Map<String, dynamic>.from(
+      widget.session.professional.nleDocument.toJson(),
+    );
+    return sequenceDeliveryBoundsFromProjectJson(
+      projectJson,
+      fpsNumerator: fps.numerator,
+      fpsDenominator: fps.denominator,
+    );
+  }
+
+  int? _deliveryFrameIndex() {
+    final fps = widget.session.professional.sequenceFrameRate;
+    final bounds = _sequenceBounds();
+    return monitorDeliveryFrameIndex(
+      playheadUs: widget.session.playheadUs,
+      fpsNumerator: fps.numerator,
+      fpsDenominator: fps.denominator,
+      sequenceDurationUs: bounds.durationUs,
+      frameCount: bounds.frameCount,
+    );
+  }
+
+  ProgramFramePixels _opaqueBlackProgramFrame({
+    required int canvasWidth,
+    required int canvasHeight,
+  }) {
+    return ProgramFramePixels(
+      frame: const ProgramFrame(
+        deliveryFrameIndex: 0,
+        effectEvaluationId: 'monitor-empty-sequence-opaque-black',
+      ),
+      width: canvasWidth,
+      height: canvasHeight,
+      rgba: opaqueBlackProgramRgba(canvasWidth, canvasHeight),
+    );
+  }
+
+  ProductShellProgramAudioPlan _planForSession() {
+    final professional = widget.session.professional;
+    final embedded = professional.includeEmbeddedAudioInProgramAudio ||
+        widget.includeEmbeddedAudioInProgramAudio;
+    final limiter = professional.limiterChoice.enabled
+        ? professional.limiterChoice
+        : widget.limiterChoice;
+    return planProductShellProgramAudio(
+      includeEmbeddedAudioInProgramAudio: embedded,
+      limiterChoice: limiter,
+      previewCanPlayProgramAudio: previewCanPlayProgramAudioFromEvaluator(
+        professional.programAudioEvaluator,
+      ),
+    );
+  }
+
+  NormalizedTimelineSnapshot _snapshotFromSession(
+    ProductShellProgramAudioPlan plan,
+  ) {
     final clips = widget.session.clips;
+    // Pull captions from workbench ProjectDocument so coverageForCaption can
+    // draw glyphs. Empty project captions → empty entries (honest).
+    final projectJson = Map<String, dynamic>.from(
+      widget.session.professional.nleDocument.toJson(),
+    );
+    final captionEntries = captionEntriesFromProjectJson(projectJson);
+    final captionFontsRaw = projectJson['captionFonts'];
+    final captionFonts = captionFontsRaw is List
+        ? [for (final f in captionFontsRaw) f.toString()]
+        : const <String>[];
+    final effectsRaw = projectJson['effects'];
+    final programEffects = effectsRaw is List
+        ? [
+            for (final e in effectsRaw)
+              if (e is Map) Map<String, dynamic>.from(e),
+          ]
+        : null;
     return NormalizedTimelineSnapshot(
       mediaVersionsByClipId: {
         for (final c in clips)
           if (c.assetId != null) c.id: c.assetId!,
       },
-      captionEntries: const [],
-      captionFonts: const [],
-      clipGainsByClipId: const {},
-      includeEmbeddedAudioInProgramAudio: false,
+      captionEntries: captionEntries,
+      captionFonts: captionFonts,
+      clipGainsByClipId: {
+        for (final c in clips)
+          c.id: OfficialClipGain(staticDb: c.gainDb),
+      },
+      includeEmbeddedAudioInProgramAudio:
+          plan.includeEmbeddedAudioInProgramAudio,
+      // Caption hit testing only. Do not set fixedProjectJson: native picture
+      // sampling treats a non-null fixed document as the frozen export copy.
+      captionSequenceFps: _sequenceFrameRateFromProjectJson(projectJson),
+      // Design 3.11 item 9: timeline file LUT on the same compositor (monitor).
+      programEffects: programEffects,
     );
+  }
+
+  /// 48 kHz timeline sample index for the current playhead (existing rate).
+  int _playheadStartSample() {
+    final us = widget.session.playheadUs;
+    if (us <= 0) return 0;
+    return (us * 48000) ~/ 1000000;
+  }
+
+  Future<void> _syncProgramAudio(
+    ProductShellProgramAudioPlan plan, {
+    required int requestId,
+  }) async {
+    final evaluator = widget.session.professional.programAudioEvaluator;
+    final dir = widget.session.professional.programAudioScratchDirectory;
+
+    if (!widget.session.isPlaying) {
+      if (_programAudioHeldPausedByScrub ||
+          widget.session.pauseProgramAudioBeforeSeek) {
+        return;
+      }
+      // Explicit pause path.
+      if (_programAudioTransportActive || _playedProgramAudio) {
+        evaluator?.stopProgramAudio();
+      }
+      _programAudioTransportActive = false;
+      _playedProgramAudio = false;
+      _lastAudioEvaluation = null;
+      _lastProgramAudioSeekSample = null;
+      _lastProgramAudioPrepareFingerprint = null;
+      return;
+    }
+
+    if (!plan.previewCanPlayProgramAudio) return;
+    if (evaluator == null || dir == null || dir.isEmpty) return;
+
+    final clipGains = {
+      for (final c in widget.session.clips) c.id: c.gainDb,
+    };
+    final mutedClipIds = {
+      for (final c in widget.session.clips)
+        if (c.muted) c.id,
+    };
+    final trackMuted = {
+      for (final t in widget.session.tracks) t.id: t.muted,
+    };
+    final trackSolo = {
+      for (final t in widget.session.tracks) t.id: t.solo,
+    };
+    final trackGains = {
+      for (final t in widget.session.tracks) t.id: t.gainDb,
+    };
+    final fingerprint = programAudioPrepareFingerprint(
+      clipGainsByClipId: clipGains,
+      mutedClipIds: mutedClipIds,
+      trackMutedById: trackMuted,
+      trackSoloById: trackSolo,
+      trackGainsById: trackGains,
+    );
+
+    // Design 3.11 item 7: while playing, clip gain/mute or track mute/solo/
+    // gainDb changes require re-prepare from the current playhead. Seek rules
+    // stay: playing scrub still pause-then-seek, not stop.
+    final needsReprepare = _programAudioTransportActive &&
+        _lastProgramAudioPrepareFingerprint != null &&
+        _lastProgramAudioPrepareFingerprint != fingerprint;
+    if (_programAudioTransportActive && !needsReprepare) {
+      // Already open with the same program-audio inputs; playhead drag sought
+      // in _applyProgramAudioTransportEdge. Do not reopen on every notify.
+      return;
+    }
+    if (needsReprepare) {
+      evaluator.stopProgramAudio();
+      _programAudioTransportActive = false;
+      _lastProgramAudioSeekSample = null;
+    }
+
+    final project = Map<String, dynamic>.from(
+      widget.session.professional.nleDocument.toJson(),
+    );
+    patchProductShellAssetExternalLocators(
+      project,
+      uriByAssetId: {
+        ...widget.session.originalMediaBinUriByAssetId,
+      },
+    );
+    // Live session clip + track gainDb → officialClipGain on the prepare copy
+    // (design 3.11 item 8). Mixer/ducking audition values are not inputs.
+    patchProductShellClipStaticGains(
+      project,
+      staticDbByClipId: combinedClipAndTrackStaticDbByClipId(
+        projectDocument: project,
+        staticDbByClipId: clipGains,
+        gainDbByTrackId: trackGains,
+      ),
+    );
+    // Live session clip mutes → prepare-copy marker (not enabled=false).
+    // Track mute/solo already come from nleDocument rebuilt from session.
+    patchProductShellClipProgramAudioMutes(
+      project,
+      mutedClipIds: mutedClipIds,
+    );
+    final evaluation = await evaluator.prepareProgramAudio(
+      projectDocument: project,
+      includeEmbeddedAudioInProgramAudio:
+          plan.includeEmbeddedAudioInProgramAudio,
+      limiterChoice: plan.limiterChoice,
+      directory: dir,
+    );
+    if (!mounted || requestId != _requestId || !widget.session.isPlaying) {
+      return;
+    }
+    if (_programAudioTransportActive) return;
+    final startSample = _clampedPlayheadSample(
+      sampleCount: evaluation.sampleCount,
+    );
+    // Start play = open + startSample. Never seek-to-start.
+    evaluator.playProgramAudio(
+      evaluation: evaluation,
+      startSample: startSample,
+    );
+    _lastAudioEvaluation = evaluation;
+    _playedProgramAudio = true;
+    _programAudioTransportActive = true;
+    _lastProgramAudioSeekSample = startSample;
+    _lastProgramAudioPrepareFingerprint = fingerprint;
+    widget.session.professional.lastProgramAudioEvaluation = evaluation;
   }
 
   Future<void> _refresh() async {
@@ -104,10 +578,18 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
     final compositor = widget.compositor;
     if (compositor == null || compositor.nativeFrameSource == null) {
       _image?.dispose();
+      if (_programAudioTransportActive || _playedProgramAudio) {
+        widget.session.professional.programAudioEvaluator?.stopProgramAudio();
+      }
+      _programAudioTransportActive = false;
+      _lastProgramAudioSeekSample = null;
       if (!mounted || id != _requestId) return;
       setState(() {
         _display = null;
         _image = null;
+        _programAudioPlan = _planForSession();
+        _playedProgramAudio = false;
+        _lastAudioEvaluation = null;
         _status =
             '节目合成器未接 native CPU 合成（真实媒体）。不以色块冒充节目帧。';
       });
@@ -115,26 +597,52 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
     }
 
     try {
-      final input = ProgramCompositorInput(
-        snapshot: _snapshotFromSession(),
-        deliveryFrameIndex: _deliveryFrameIndex(),
-        limiterChoice: const ProgramLimiterChoice(enabled: false),
-      );
-      // RealtimePlaybackOutlet role: display compositor program frames only.
-      // One composePixels evaluation — do not re-enter native for display.
-      final full = await compositor.composePixels(input);
-      final scaled = scaleProgramFrameProportionally(
-        full,
-        maxLongEdge: widget.maxLongEdge,
-      );
+      final plan = _planForSession();
+      final bounds = _sequenceBounds();
+      final delivery = _deliveryFrameIndex();
+      final ProgramFramePixels full;
+      if (delivery == null) {
+        // Design 3.11 item 1: frameCount == 0 → opaque black, no captions.
+        full = _opaqueBlackProgramFrame(
+          canvasWidth: bounds.canvasWidth,
+          canvasHeight: bounds.canvasHeight,
+        );
+      } else {
+        final input = ProgramCompositorInput(
+          snapshot: _snapshotFromSession(plan),
+          deliveryFrameIndex: delivery,
+          limiterChoice: plan.limiterChoice,
+        );
+        // RealtimePlaybackOutlet: final program frame is YUV420 after LUT/captions.
+        // Display via injected native preview_pixels (max_long_edge=0) — no Dart
+        // convert, no 128 shrink. Same plan still drives prepareAudio/mix48k.
+        // Chroma-subsampled edges differ from pre-YUV RGBA; that is intentional.
+        final displayConvert = compositor.yuv420ToDisplayRgba;
+        if (compositor.rgbaToYuv420 == null || displayConvert == null) {
+          throw const StudioException('S1_PROGRAM_YUV420_CONVERSION_UNAVAILABLE');
+        }
+        final yuv = await compositor.composeProgramYuv420(input);
+        full = displayConvert(yuv, maxLongEdge: 0);
+      }
+      Object? audioError;
+      try {
+        await _syncProgramAudio(plan, requestId: id);
+      } catch (e) {
+        audioError = e;
+        _playedProgramAudio = false;
+        _programAudioTransportActive = false;
+        _lastProgramAudioSeekSample = null;
+        _lastAudioEvaluation = null;
+      }
       if (!mounted || id != _requestId) return;
-      // Publish scaled pixels synchronously so wiring tests see them even if
-      // dart:ui decode settles on a later frame.
       setState(() {
-        _display = scaled;
-        _status = null;
+        _display = full;
+        _programAudioPlan = plan;
+        _status = audioError == null
+            ? null
+            : '节目帧已合成；节目声音求值失败：$audioError';
       });
-      final decoded = await _decode(scaled);
+      final decoded = await _decode(full);
       if (!mounted || id != _requestId) {
         decoded.dispose();
         return;
@@ -149,6 +657,7 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
       setState(() {
         _display = null;
         _image = null;
+        _programAudioPlan = _planForSession();
         _status = '节目合成拒绝：${e.code}（诚实失败，不是节目帧）';
       });
     } catch (e) {
@@ -157,6 +666,7 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
       setState(() {
         _display = null;
         _image = null;
+        _programAudioPlan = _planForSession();
         _status = '节目合成失败：$e';
       });
     }
@@ -183,17 +693,22 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
       width: double.infinity,
       child: ColoredBox(
         color: const Color(0xFF101218),
-        child: Center(
-          child: _display != null
-              ? SizedBox(
-                  key: const Key('program-compositor-scaled'),
+        child: _display != null
+            // Layout fit only: the child keeps the program frame's pixel
+            // aspect; FittedBox scales it to the panel, centered.
+            ? FittedBox(
+                key: const Key('program-compositor-scaled'),
+                fit: BoxFit.contain,
+                child: SizedBox(
                   width: _display!.width.toDouble(),
                   height: _display!.height.toDouble(),
                   child: _image != null
-                      ? RawImage(image: _image, fit: BoxFit.contain)
+                      ? RawImage(image: _image, fit: BoxFit.fill)
                       : const ColoredBox(color: Color(0xFF202228)),
-                )
-              : Padding(
+                ),
+              )
+            : Center(
+                child: Padding(
                   padding: const EdgeInsets.all(12),
                   child: Text(
                     _status ?? '等待节目帧…',
@@ -202,7 +717,7 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
                     style: theme.textTheme.bodySmall,
                   ),
                 ),
-        ),
+              ),
       ),
     );
   }

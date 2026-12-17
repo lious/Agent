@@ -64,26 +64,14 @@ enum LetterboxCropPreset {
 
   /// Remove left/right pillarbox bars using caller insets or the
   /// catalogued 12.5% / 12.5% width ratios.
-  pillarboxUnwrap(
-    'pillarbox_unwrap',
-    'Pillarbox Unwrap',
-    '左右衬边去黑边',
-  ),
+  pillarboxUnwrap('pillarbox_unwrap', 'Pillarbox Unwrap', '左右衬边去黑边'),
 
   /// Four-side (typically left/right on landscape) unwrap toward an
   /// approximate square content window.
-  squareMatteUnwrap(
-    'square_matte_unwrap',
-    'Square Matte Unwrap',
-    '方形内容去衬边',
-  ),
+  squareMatteUnwrap('square_matte_unwrap', 'Square Matte Unwrap', '方形内容去衬边'),
 
   /// Echo clamped geometry and warnings only; empty filter graph.
-  reportOnly(
-    'report_only',
-    'Report Only',
-    '仅回显几何',
-  );
+  reportOnly('report_only', 'Report Only', '仅回显几何');
 
   const LetterboxCropPreset(this.id, this.nameEn, this.nameZh);
 
@@ -145,14 +133,10 @@ final class LetterboxCropConfig {
     letterboxCropRequireNonNegative(defaultLeftRatio, 'defaultLeftRatio');
     letterboxCropRequireNonNegative(defaultRightRatio, 'defaultRightRatio');
     if (defaultTopRatio + defaultBottomRatio >= 1.0) {
-      throw ArgumentError(
-        'defaultTopRatio + defaultBottomRatio must be < 1.0',
-      );
+      throw ArgumentError('defaultTopRatio + defaultBottomRatio must be < 1.0');
     }
     if (defaultLeftRatio + defaultRightRatio >= 1.0) {
-      throw ArgumentError(
-        'defaultLeftRatio + defaultRightRatio must be < 1.0',
-      );
+      throw ArgumentError('defaultLeftRatio + defaultRightRatio must be < 1.0');
     }
     return LetterboxCropConfig._(
       preset: preset,
@@ -267,14 +251,14 @@ final class LetterboxCropConfig {
   final bool appendSetSar;
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'appendSetSar': appendSetSar,
-        'defaultBottomRatio': defaultBottomRatio,
-        'defaultLeftRatio': defaultLeftRatio,
-        'defaultRightRatio': defaultRightRatio,
-        'defaultTopRatio': defaultTopRatio,
-        'ensureEvenEdges': ensureEvenEdges,
-        'preset': preset.toJson(),
-      };
+    'appendSetSar': appendSetSar,
+    'defaultBottomRatio': defaultBottomRatio,
+    'defaultLeftRatio': defaultLeftRatio,
+    'defaultRightRatio': defaultRightRatio,
+    'defaultTopRatio': defaultTopRatio,
+    'ensureEvenEdges': ensureEvenEdges,
+    'preset': preset.toJson(),
+  };
 
   String toCanonicalJsonString() => letterboxCropEncodeCanonicalJson(toJson());
 
@@ -291,12 +275,12 @@ final class LetterboxCropConfig {
 
   @override
   int get hashCode => Object.hash(
-        preset,
-        defaultTopRatio,
-        defaultBottomRatio,
-        defaultLeftRatio,
-        defaultRightRatio,
-        ensureEvenEdges,
-        appendSetSar,
-      );
+    preset,
+    defaultTopRatio,
+    defaultBottomRatio,
+    defaultLeftRatio,
+    defaultRightRatio,
+    ensureEvenEdges,
+    appendSetSar,
+  );
 }

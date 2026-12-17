@@ -370,9 +370,13 @@ class _HwCodecDiagnosticsPanelState extends State<HwCodecDiagnosticsPanel> {
   @override
   void initState() {
     super.initState();
-    if (widget.controller.lastProbe == null && !widget.controller.probing) {
-      unawaited(widget.controller.refreshProbe());
-    }
+    // Defer probe so notifyListeners does not setState during build.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (widget.controller.lastProbe == null && !widget.controller.probing) {
+        unawaited(widget.controller.refreshProbe());
+      }
+    });
   }
 
   @override

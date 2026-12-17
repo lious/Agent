@@ -39,12 +39,12 @@ final class MediaRelinkHint {
   final String? trackId;
 
   Map<String, Object?> toJson() => {
-        if (mediaId != null) 'mediaId': mediaId,
-        if (name != null) 'name': name,
-        if (targetUrl != null) 'targetUrl': targetUrl,
-        if (clipId != null) 'clipId': clipId,
-        if (trackId != null) 'trackId': trackId,
-      };
+    if (mediaId != null) 'mediaId': mediaId,
+    if (name != null) 'name': name,
+    if (targetUrl != null) 'targetUrl': targetUrl,
+    if (clipId != null) 'clipId': clipId,
+    if (trackId != null) 'trackId': trackId,
+  };
 
   factory MediaRelinkHint.fromJson(Map<String, Object?> json) {
     return MediaRelinkHint(
@@ -66,8 +66,7 @@ final class MediaRelinkHint {
       other.trackId == trackId;
 
   @override
-  int get hashCode =>
-      Object.hash(mediaId, name, targetUrl, clipId, trackId);
+  int get hashCode => Object.hash(mediaId, name, targetUrl, clipId, trackId);
 }
 
 /// One added, removed, or changed key path in a map / entity.
@@ -85,11 +84,11 @@ final class SnapshotFieldChange {
   final Object? after;
 
   Map<String, Object?> toJson() => {
-        'path': path,
-        'kind': kind.name,
-        'before': before,
-        'after': after,
-      };
+    'path': path,
+    'kind': kind.name,
+    'before': before,
+    'after': after,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -133,14 +132,14 @@ final class SnapshotEntityChange {
   bool hasField(String fieldPath) => field(fieldPath) != null;
 
   Map<String, Object?> toJson() => {
-        'kind': kind.name,
-        'id': id,
-        'path': path,
-        if (before != null) 'before': before,
-        if (after != null) 'after': after,
-        if (fields.isNotEmpty)
-          'fields': [for (final field in fields) field.toJson()],
-      };
+    'kind': kind.name,
+    'id': id,
+    'path': path,
+    if (before != null) 'before': before,
+    if (after != null) 'after': after,
+    if (fields.isNotEmpty)
+      'fields': [for (final field in fields) field.toJson()],
+  };
 }
 
 /// Aggregate counts for a [ProjectSnapshotDiff].
@@ -203,25 +202,25 @@ final class ProjectSnapshotDiffSummary {
       changedProConfigFields;
 
   Map<String, int> toJson() => {
-        'addedTracks': addedTracks,
-        'removedTracks': removedTracks,
-        'changedTracks': changedTracks,
-        'addedClips': addedClips,
-        'removedClips': removedClips,
-        'changedClips': changedClips,
-        'addedTransitions': addedTransitions,
-        'removedTransitions': removedTransitions,
-        'changedTransitions': changedTransitions,
-        'addedGaps': addedGaps,
-        'removedGaps': removedGaps,
-        'changedGaps': changedGaps,
-        'addedMarkers': addedMarkers,
-        'removedMarkers': removedMarkers,
-        'changedMarkers': changedMarkers,
-        'changedTimelineFields': changedTimelineFields,
-        'changedProConfigFields': changedProConfigFields,
-        'totalChanges': totalChanges,
-      };
+    'addedTracks': addedTracks,
+    'removedTracks': removedTracks,
+    'changedTracks': changedTracks,
+    'addedClips': addedClips,
+    'removedClips': removedClips,
+    'changedClips': changedClips,
+    'addedTransitions': addedTransitions,
+    'removedTransitions': removedTransitions,
+    'changedTransitions': changedTransitions,
+    'addedGaps': addedGaps,
+    'removedGaps': removedGaps,
+    'changedGaps': changedGaps,
+    'addedMarkers': addedMarkers,
+    'removedMarkers': removedMarkers,
+    'changedMarkers': changedMarkers,
+    'changedTimelineFields': changedTimelineFields,
+    'changedProConfigFields': changedProConfigFields,
+    'totalChanges': totalChanges,
+  };
 }
 
 /// Structured difference between two project snapshots (or a live project).
@@ -234,13 +233,13 @@ final class ProjectSnapshotDiff {
     List<SnapshotEntityChange> gaps = const [],
     List<SnapshotEntityChange> markers = const [],
     List<SnapshotFieldChange> proConfig = const [],
-  })  : timelineFields = List.unmodifiable(timelineFields),
-        tracks = List.unmodifiable(tracks),
-        clips = List.unmodifiable(clips),
-        transitions = List.unmodifiable(transitions),
-        gaps = List.unmodifiable(gaps),
-        markers = List.unmodifiable(markers),
-        proConfig = List.unmodifiable(proConfig);
+  }) : timelineFields = List.unmodifiable(timelineFields),
+       tracks = List.unmodifiable(tracks),
+       clips = List.unmodifiable(clips),
+       transitions = List.unmodifiable(transitions),
+       gaps = List.unmodifiable(gaps),
+       markers = List.unmodifiable(markers),
+       proConfig = List.unmodifiable(proConfig);
 
   final List<SnapshotFieldChange> timelineFields;
   final List<SnapshotEntityChange> tracks;
@@ -260,24 +259,24 @@ final class ProjectSnapshotDiff {
       proConfig.isEmpty;
 
   ProjectSnapshotDiffSummary get summary => ProjectSnapshotDiffSummary(
-        addedTracks: _count(tracks, SnapshotChangeKind.added),
-        removedTracks: _count(tracks, SnapshotChangeKind.removed),
-        changedTracks: _count(tracks, SnapshotChangeKind.changed),
-        addedClips: _count(clips, SnapshotChangeKind.added),
-        removedClips: _count(clips, SnapshotChangeKind.removed),
-        changedClips: _count(clips, SnapshotChangeKind.changed),
-        addedTransitions: _count(transitions, SnapshotChangeKind.added),
-        removedTransitions: _count(transitions, SnapshotChangeKind.removed),
-        changedTransitions: _count(transitions, SnapshotChangeKind.changed),
-        addedGaps: _count(gaps, SnapshotChangeKind.added),
-        removedGaps: _count(gaps, SnapshotChangeKind.removed),
-        changedGaps: _count(gaps, SnapshotChangeKind.changed),
-        addedMarkers: _count(markers, SnapshotChangeKind.added),
-        removedMarkers: _count(markers, SnapshotChangeKind.removed),
-        changedMarkers: _count(markers, SnapshotChangeKind.changed),
-        changedTimelineFields: timelineFields.length,
-        changedProConfigFields: proConfig.length,
-      );
+    addedTracks: _count(tracks, SnapshotChangeKind.added),
+    removedTracks: _count(tracks, SnapshotChangeKind.removed),
+    changedTracks: _count(tracks, SnapshotChangeKind.changed),
+    addedClips: _count(clips, SnapshotChangeKind.added),
+    removedClips: _count(clips, SnapshotChangeKind.removed),
+    changedClips: _count(clips, SnapshotChangeKind.changed),
+    addedTransitions: _count(transitions, SnapshotChangeKind.added),
+    removedTransitions: _count(transitions, SnapshotChangeKind.removed),
+    changedTransitions: _count(transitions, SnapshotChangeKind.changed),
+    addedGaps: _count(gaps, SnapshotChangeKind.added),
+    removedGaps: _count(gaps, SnapshotChangeKind.removed),
+    changedGaps: _count(gaps, SnapshotChangeKind.changed),
+    addedMarkers: _count(markers, SnapshotChangeKind.added),
+    removedMarkers: _count(markers, SnapshotChangeKind.removed),
+    changedMarkers: _count(markers, SnapshotChangeKind.changed),
+    changedTimelineFields: timelineFields.length,
+    changedProConfigFields: proConfig.length,
+  );
 
   SnapshotEntityChange? clip(String id) => _entity(clips, id);
 
@@ -297,17 +296,15 @@ final class ProjectSnapshotDiff {
   }
 
   Map<String, Object?> toJson() => {
-        'timelineFields': [
-          for (final field in timelineFields) field.toJson(),
-        ],
-        'tracks': [for (final change in tracks) change.toJson()],
-        'clips': [for (final change in clips) change.toJson()],
-        'transitions': [for (final change in transitions) change.toJson()],
-        'gaps': [for (final change in gaps) change.toJson()],
-        'markers': [for (final change in markers) change.toJson()],
-        'proConfig': [for (final field in proConfig) field.toJson()],
-        'summary': summary.toJson(),
-      };
+    'timelineFields': [for (final field in timelineFields) field.toJson()],
+    'tracks': [for (final change in tracks) change.toJson()],
+    'clips': [for (final change in clips) change.toJson()],
+    'transitions': [for (final change in transitions) change.toJson()],
+    'gaps': [for (final change in gaps) change.toJson()],
+    'markers': [for (final change in markers) change.toJson()],
+    'proConfig': [for (final field in proConfig) field.toJson()],
+    'summary': summary.toJson(),
+  };
 }
 
 /// Immutable lightweight snapshot of a timeline + professional config.
@@ -320,13 +317,13 @@ final class ProjectSnapshot {
     Map<String, Object?> proConfig = const {},
     List<MediaRelinkHint>? mediaReferences,
     String? contentChecksum,
-  })  : timeline = cloneTimeline(timeline),
-        proConfig = freezeMap(proConfig),
-        mediaReferences = List.unmodifiable(
-          mediaReferences ?? extractMediaHints(timeline),
-        ),
-        contentChecksum =
-            contentChecksum ?? checksumFor(timeline, freezeMap(proConfig));
+  }) : timeline = cloneTimeline(timeline),
+       proConfig = freezeMap(proConfig),
+       mediaReferences = List.unmodifiable(
+         mediaReferences ?? extractMediaHints(timeline),
+       ),
+       contentChecksum =
+           contentChecksum ?? checksumFor(timeline, freezeMap(proConfig));
 
   final String id;
   final String timestamp;
@@ -339,16 +336,14 @@ final class ProjectSnapshot {
   bool get hasExternalMedia => mediaReferences.isNotEmpty;
 
   Map<String, Object?> toJson() => {
-        'id': id,
-        'timestamp': timestamp,
-        'description': description,
-        'contentChecksum': contentChecksum,
-        'timeline': timeline.toJson(),
-        'proConfig': proConfig,
-        'mediaReferences': [
-          for (final hint in mediaReferences) hint.toJson(),
-        ],
-      };
+    'id': id,
+    'timestamp': timestamp,
+    'description': description,
+    'contentChecksum': contentChecksum,
+    'timeline': timeline.toJson(),
+    'proConfig': proConfig,
+    'mediaReferences': [for (final hint in mediaReferences) hint.toJson()],
+  };
 
   factory ProjectSnapshot.fromJson(Map<String, Object?> json) {
     final timeline = cloneTimeline(
@@ -369,14 +364,14 @@ final class ProjectSnapshot {
     }
     return ProjectSnapshot(
       id: requireNonEmpty('${json['id'] ?? ''}', 'id'),
-      timestamp: canonicalizeTimestamp(
+      timestamp:
+          canonicalizeTimestamp(
             json['timestamp'] as String?,
             context: 'timestamp',
           ) ??
           (throw const FormatException('snapshot is missing timestamp')),
-      description: json['description'] as String? ??
-          json['note'] as String? ??
-          '',
+      description:
+          json['description'] as String? ?? json['note'] as String? ?? '',
       timeline: timeline,
       proConfig: proConfig,
       mediaReferences: _hintsFromJson(json['mediaReferences']),
@@ -407,9 +402,9 @@ final class ProjectRollbackResult {
     required Map<String, Object?> proConfig,
     required List<MediaRelinkHint> mediaReferences,
     this.boundaryNote = mediaRelinkBoundaryNote,
-  })  : timeline = cloneTimeline(timeline),
-        proConfig = freezeMap(proConfig),
-        mediaReferences = List.unmodifiable(mediaReferences);
+  }) : timeline = cloneTimeline(timeline),
+       proConfig = freezeMap(proConfig),
+       mediaReferences = List.unmodifiable(mediaReferences);
 
   final String snapshotId;
   final InterchangeTimeline timeline;
@@ -422,15 +417,13 @@ final class ProjectRollbackResult {
   bool get requiresMediaRelink => mediaReferences.isNotEmpty;
 
   Map<String, Object?> toJson() => {
-        'snapshotId': snapshotId,
-        'requiresMediaRelink': requiresMediaRelink,
-        'boundaryNote': boundaryNote,
-        'mediaReferences': [
-          for (final hint in mediaReferences) hint.toJson(),
-        ],
-        'timeline': timeline.toJson(),
-        'proConfig': proConfig,
-      };
+    'snapshotId': snapshotId,
+    'requiresMediaRelink': requiresMediaRelink,
+    'boundaryNote': boundaryNote,
+    'mediaReferences': [for (final hint in mediaReferences) hint.toJson()],
+    'timeline': timeline.toJson(),
+    'proConfig': proConfig,
+  };
 }
 
 /// Structured import of a snapshot collection.
@@ -484,10 +477,8 @@ final class ProjectSnapshotManager {
   }) {
     final snapshot = ProjectSnapshot(
       id: id ?? _allocateId(),
-      timestamp: canonicalizeTimestamp(
-            timestamp,
-            context: 'timestamp',
-          ) ??
+      timestamp:
+          canonicalizeTimestamp(timestamp, context: 'timestamp') ??
           DateTime.now().toUtc().toIso8601String(),
       description: description.isNotEmpty ? description : note,
       timeline: timeline,
@@ -716,9 +707,9 @@ final class ProjectSnapshotManager {
   }
 
   Map<String, Object?> _documentJson() => {
-        'schema': projectSnapshotSchema,
-        'snapshots': [for (final snapshot in list()) snapshot.toJson()],
-      };
+    'schema': projectSnapshotSchema,
+    'snapshots': [for (final snapshot in list()) snapshot.toJson()],
+  };
 
   String _allocateId() {
     while (true) {
@@ -748,10 +739,7 @@ String checksumFor(
   Map<String, Object?> proConfig,
 ) {
   return fnv1a64(
-    canonicalJson({
-      'proConfig': proConfig,
-      'timeline': timeline.toJson(),
-    }),
+    canonicalJson({'proConfig': proConfig, 'timeline': timeline.toJson()}),
   );
 }
 
@@ -939,8 +927,9 @@ List<SnapshotEntityChange> _diffEntities(
       );
       continue;
     }
-    final scopedLeft =
-        compareKeys == null ? left : {for (final key in compareKeys) key: left[key]};
+    final scopedLeft = compareKeys == null
+        ? left
+        : {for (final key in compareKeys) key: left[key]};
     final scopedRight = compareKeys == null
         ? right
         : {for (final key in compareKeys) key: right[key]};
@@ -1004,8 +993,7 @@ List<SnapshotFieldChange> _diffMaps(
       final keys = <String>{
         for (final key in left.keys) '$key',
         for (final key in right.keys) '$key',
-      }.toList()
-        ..sort();
+      }.toList()..sort();
       for (final key in keys) {
         final child = path.isEmpty ? key : '$path/$key';
         final hasLeft = left.containsKey(key);
@@ -1037,15 +1025,10 @@ List<SnapshotFieldChange> _diffMaps(
     final kind = left == null
         ? SnapshotChangeKind.added
         : right == null
-            ? SnapshotChangeKind.removed
-            : SnapshotChangeKind.changed;
+        ? SnapshotChangeKind.removed
+        : SnapshotChangeKind.changed;
     changes.add(
-      SnapshotFieldChange(
-        path: path,
-        kind: kind,
-        before: left,
-        after: right,
-      ),
+      SnapshotFieldChange(path: path, kind: kind, before: left, after: right),
     );
   }
 

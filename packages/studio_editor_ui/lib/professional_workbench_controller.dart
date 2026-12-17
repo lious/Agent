@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/studio_document.dart' as doc;
 import 'package:studio_nle_ops/studio_nle_ops.dart' as nle;
 import 'package:studio_interchange/studio_interchange.dart' as exchange;
@@ -38,9 +39,169 @@ final class ProfessionalPixels {
   final Uint8List rgba;
 }
 
-final class ProfessionalWorkbenchController {
+/// Pinned on each product render job: the export-clone timeline fixed when
+/// that job was enqueued. Later enqueue replaces the controller's single
+/// [exportTimelineClone], so execution must read this job's pin.
+const exportCloneTaskFixedTimelinePinKey = 'exportCloneTaskFixedTimeline';
+
+/// Pinned on each product render job: media-bin URIs at enqueue.
+/// Later relinks in the live bin must not change this job's program audio.
+const exportMediaBinUriPinKey = 'exportMediaBinUriByAssetId';
+
+/// Pinned on each product render job: fontRef → snapshot URI for caption fonts
+/// fixed at enqueue (design 3.11 item 6 / 1.2 item 8).
+const exportFontSnapshotUriPinKey = 'exportFontSnapshotUriByFontRef';
+
+/// Copies local media-bin files into job-owned snapshot files at enqueue and
+/// returns asset id → snapshot URI (design 3.9 item 2). Hosts that can touch
+/// the filesystem (demo) inject this; the controller itself stays web-safe.
+typedef ExportMediaSnapshotCopier = Map<String, String> Function(
+  Map<String, String> uriByAssetId,
+);
+
+/// Copies caption font bytes into a job-owned store at enqueue and returns
+/// fontRef → snapshot URI. Web hosts inject this without dart:io in this
+/// library (design 3.11 item 6).
+typedef ExportFontSnapshotCopier = Map<String, String> Function(
+  List<String> fontRefs,
+);
+
+class ProfessionalWorkbenchController {
   ProfessionalWorkbenchController(this.session);
+
   final DesktopWorkbenchSession session;
+
+  /// Optional enqueue-time snapshot copier. Null: pin the live media-bin URI
+  /// map when [requireExportMediaSnapshot] is false. Web sets the require flag
+  /// and injects a byte-store copier (design 3.11 item 6).
+  ExportMediaSnapshotCopier? exportMediaSnapshotCopier;
+
+  /// When true, enqueue refuses unless [exportMediaSnapshotCopier] produces a
+  /// non-empty snapshot URI for every live media-bin asset. Copy failure is
+  /// honest — never fall back to a live URI that can be rewritten later.
+  bool requireExportMediaSnapshot = false;
+
+  /// Optional font snapshot copier (fontRef → snapshot URI).
+  ExportFontSnapshotCopier? exportFontSnapshotCopier;
+
+  /// When true, enqueue refuses unless every [exportCaptionFontRefs] entry is
+  /// snapshotted (design 3.11 item 6 / 1.2 item 8).
+  bool requireExportFontSnapshot = false;
+
+  /// Caption fontRefs that must be fixed into the export task when
+  /// [requireExportFontSnapshot] is true.
+  List<String> exportCaptionFontRefs = const [];
+
+  /// Media-bin URI map pinned on a new export job.
+  Map<String, String> _mediaBinUrisToPinAtEnqueue() {
+    final live = {...session.originalMediaBinUriByAssetId};
+    final copier = exportMediaSnapshotCopier;
+    if (requireExportMediaSnapshot) {
+      if (copier == null) {
+        throw const StudioException('EXPORT_MEDIA_SNAPSHOT_REQUIRED');
+      }
+      late final Map<String, String> copied;
+      try {
+        copied = copier(Map<String, String>.unmodifiable(live));
+      } catch (_) {
+        throw const StudioException('EXPORT_MEDIA_SNAPSHOT_FAILED');
+      }
+      final out = <String, String>{};
+      for (final e in live.entries) {
+        final snap = copied[e.key];
+        if (snap == null || snap.isEmpty) {
+          throw const StudioException('EXPORT_MEDIA_SNAPSHOT_FAILED');
+        }
+        out[e.key] = snap;
+      }
+      return out;
+    }
+    if (copier == null) return live;
+    Map<String, String> copied;
+    try {
+      copied = copier(Map<String, String>.unmodifiable(live));
+    } catch (_) {
+      return live;
+    }
+    return {
+      for (final e in live.entries)
+        e.key: (copied[e.key] != null && copied[e.key]!.isNotEmpty)
+            ? copied[e.key]!
+            : e.value,
+    };
+  }
+
+  /// Font refs for this enqueue: explicit list, else project fontRefs/captionFonts.
+  List<String> _captionFontRefsForEnqueue() {
+    if (exportCaptionFontRefs.isNotEmpty) return [...exportCaptionFontRefs];
+    final doc = workbenchProgramDocument?.call() ?? _nleDocumentIfPresent();
+    if (doc == null) return const [];
+    final project = doc.toJson();
+    final out = <String>{};
+    for (final key in const ['fontRefs', 'captionFonts']) {
+      final raw = project[key];
+      if (raw is! List) continue;
+      for (final f in raw) {
+        final s = f.toString();
+        if (s.isNotEmpty) out.add(s);
+      }
+    }
+    return out.toList();
+  }
+
+  Map<String, String> _fontSnapshotUrisToPinAtEnqueue() {
+    final refs = _captionFontRefsForEnqueue();
+    if (!requireExportFontSnapshot) return const {};
+    if (refs.isEmpty) return const {};
+    final copier = exportFontSnapshotCopier;
+    if (copier == null) {
+      throw const StudioException('EXPORT_FONT_SNAPSHOT_FAILED');
+    }
+    late final Map<String, String> copied;
+    try {
+      copied = copier(List<String>.unmodifiable(refs));
+    } catch (_) {
+      throw const StudioException('EXPORT_FONT_SNAPSHOT_FAILED');
+    }
+    final out = <String, String>{};
+    for (final ref in refs) {
+      final snap = copied[ref];
+      if (snap == null || snap.isEmpty) {
+        throw const StudioException('EXPORT_FONT_SNAPSHOT_FAILED');
+      }
+      out[ref] = snap;
+    }
+    return out;
+  }
+
+
+  /// Design 3.11 item 2: job-result durationUs is the pinned sequence program
+  /// duration, not [session.timelineDurationUs] (which pads the ruler to ≥10s).
+  int _sequenceProgramDurationUsForJob(exchange.RenderJob job) {
+    final fixed = _exportProjectDocumentForJob(job);
+    if (fixed != null) {
+      final sequences = fixed['sequences'];
+      if (sequences is List && sequences.isNotEmpty) {
+        final seq = sequences.first;
+        if (seq is Map) {
+          final durRaw = seq['duration'];
+          if (durRaw is Map) {
+            final dur = doc.Q.fromJson(Map<String, dynamic>.from(durRaw));
+            final us =
+                doc.sampleIndex(dur, 1000000, doc.Rounding.tiesToEven).toInt();
+            if (us >= 0) return us;
+          }
+        }
+      }
+    }
+    // No pinned project: fall back to content end without inventing ruler pad.
+    var maxEnd = 0;
+    for (final clip in session.clips) {
+      if (clip.endUs > maxEnd) maxEnd = clip.endUs;
+    }
+    return maxEnd;
+  }
+
   String inspectorTab = "";
   void selectInspector(String tab) {
     inspectorTab = tab;
@@ -68,10 +229,44 @@ final class ProfessionalWorkbenchController {
   doc.ExportClonePresentationHints? get exportClonePresentationHints =>
       exportTimelineClone?.presentationHints;
 
+  /// Separate-edit list text for the existing render-queue dialog: this task's
+  /// fixed clone version compared with the export-start snapshot (design 3.9
+  /// item 5). Null when no export clone is bound.
+  String? get exportCloneSeparateEditListText {
+    final clone = exportTimelineClone;
+    if (clone == null) return null;
+    final edits = doc.listExportCloneEdits(clone);
+    final fixed = clone.taskFixedContent != null;
+    if (edits.isEmpty) {
+      return fixed
+          ? '这一次固定版相对导出开始时快照没有单独编辑'
+          : '导出克隆尚未为导出任务固定；当前工作副本相对导出开始时快照没有单独编辑';
+    }
+    final header = fixed
+        ? '这一次单独编辑清单（这一次任务固定版相对导出开始时快照）：'
+        : '导出克隆尚未为导出任务固定；当前工作副本相对导出开始时快照的单独编辑：';
+    return [header, for (final e in edits) '· ${e.summary}'].join('\n');
+  }
+
   /// Optional S1 program compositor for monitor/export outlets.
   /// Product preview/export remain inconsistent until a native frame source
   /// (studio_media CPU compose + TimelineVideoGraph) is injected here.
   doc.S1ProgramCompositor? programCompositor;
+
+  /// Shared prepareAudio / mix48k + Pulse evaluator for monitor and S1 encode.
+  doc.ProductShellProgramAudioEvaluator? programAudioEvaluator;
+
+  /// Scratch directory path for prepareAudio mix.f32 (host sets; no dart:io here).
+  String? programAudioScratchDirectory;
+
+  /// Last successful shared program-audio evaluation (monitor play / export mux).
+  doc.ProductShellProgramAudioEvaluation? lastProgramAudioEvaluation;
+
+  /// Same flags monitor and S1 encode share (defaults match Foundation).
+  bool includeEmbeddedAudioInProgramAudio = false;
+  doc.ProgramLimiterChoice limiterChoice = const doc.ProgramLimiterChoice(
+    enabled: false,
+  );
 
   /// Honest note: default FFmpeg trim/concat path is not compositor frames.
   String? programCompositorExportNote;
@@ -93,11 +288,14 @@ final class ProfessionalWorkbenchController {
   Map<String, dynamic>? _exportFixedProjectJson;
 
   /// Test/inspection: ProjectDocument JSON frozen for the in-progress export.
-  Map<String, dynamic>? get debugExportFixedProjectJson => _exportFixedProjectJson;
+  Map<String, dynamic>? get debugExportFixedProjectJson =>
+      _exportFixedProjectJson;
 
   /// Test/inspection: compositor snapshot used by the S1 export encode path.
-  doc.NormalizedTimelineSnapshot debugExportComposeSnapshot() =>
-      _exportComposeSnapshot();
+  doc.NormalizedTimelineSnapshot debugExportComposeSnapshot([
+    exchange.RenderJob? job,
+  ]) =>
+      _exportComposeSnapshot(job);
 
   void bindExportTimelineClone(doc.ExportTimelineClone? clone) {
     exportTimelineClone = clone;
@@ -125,6 +323,7 @@ final class ProfessionalWorkbenchController {
             'trackId': c.trackId,
             'rate': c.rate,
             'sourceInUs': c.sourceInUs,
+            'muted': c.muted,
           },
       ],
       'captions': <Map<String, dynamic>>[],
@@ -136,8 +335,18 @@ final class ProfessionalWorkbenchController {
       'clipGainsByClipId': {
         for (final c in clips) c.id: {'staticDb': c.gainDb},
       },
-      'includeEmbeddedAudioInProgramAudio': false,
-      'limiterChoice': {'enabled': false},
+      // Design 3.11 item 8: session track gainDb pinned with the export clone.
+      'trackGainsByTrackId': {
+        for (final t in session.tracks) t.id: {'staticDb': t.gainDb},
+      },
+      'includeEmbeddedAudioInProgramAudio': includeEmbeddedAudioInProgramAudio,
+      'limiterChoice': {'enabled': limiterChoice.enabled},
+      // Sequence delivery grid at export start. Execution must not read a
+      // later controller.sequenceFrameRate for this job.
+      'sequenceFrameRate': {
+        'n': sequenceFrameRate.numerator,
+        'd': sequenceFrameRate.denominator,
+      },
     };
   }
 
@@ -147,19 +356,30 @@ final class ProfessionalWorkbenchController {
     // so the fixed clone content is what export composition reads.
     // Do not keep a parallel copy taken from the workbench after the fix.
     final payload = exportCloneTimelineFromSession();
-    final bench = workbenchProgramDocument?.call();
+    // Prefer explicit workbench getter; if unbound, fall back to stored
+    // nleDocument so captions are not left empty while the project still has
+    // cues (would trip S4_CAPTION_SNAPSHOT_MISMATCH on native sampling).
+    final bench = workbenchProgramDocument?.call() ?? _nleDocumentIfPresent();
     if (bench != null) {
-      payload['projectDocument'] = Map<String, dynamic>.from(
+      final project = Map<String, dynamic>.from(
         jsonDecode(jsonEncode(bench.toJson())) as Map,
       );
+      payload['projectDocument'] = project;
+      // Carry project captions into clone timeline so encodeS1 snapshot
+      // captionEntries match fixedProjectJson (no S4_CAPTION_SNAPSHOT_MISMATCH).
+      payload['captions'] = doc.captionEntriesFromProjectJson(project);
+      final fonts = project['captionFonts'];
+      if (fonts is List) {
+        payload['captionFonts'] = [for (final f in fonts) f.toString()];
+      }
     }
-    final clone = doc.createExportTimelineClone(
-      projectTimeline: payload,
-    );
+    final clone = doc.createExportTimelineClone(projectTimeline: payload);
     doc.fixExportCloneForTask(clone);
     bindExportTimelineClone(clone);
     final fixedTimeline = clone.taskFixedContent?.timeline;
-    final embedded = fixedTimeline == null ? null : fixedTimeline['projectDocument'];
+    final embedded = fixedTimeline == null
+        ? null
+        : fixedTimeline['projectDocument'];
     if (embedded is Map) {
       _exportFixedProjectJson = Map<String, dynamic>.from(
         jsonDecode(jsonEncode(embedded)) as Map,
@@ -170,24 +390,202 @@ final class ProfessionalWorkbenchController {
     final hasNative = programCompositor?.nativeFrameSource != null;
     programCompositorExportNote = hasNative
         ? '导出任务已绑定克隆；将经 OfflineRenderOutlet 编码合成器节目帧序列'
-        : '导出任务已绑定克隆；默认导出仍非合成器节目帧序列（缺 native CPU 合成源）';
+        : '导出任务已绑定克隆；缺 native CPU 合成源。非纯音频导出执行时诚实失败：'
+              '节目合成器未接 native CPU 合成（真实媒体）。不以 trim/concat 或缓存冒充节目帧。';
     status(programCompositorExportNote!);
+  }
+
+  /// Stored workbench ProjectDocument when [workbenchProgramDocument] is null.
+  doc.ProjectDocument? _nleDocumentIfPresent() {
+    final stored = data['nleDocument'];
+    if (stored is! Map) return null;
+    return doc.ProjectDocument.fromJson(
+      Map<String, dynamic>.from(jsonDecode(jsonEncode(stored)) as Map),
+    );
   }
 
   /// ProjectDocument JSON stored in the task-fixed export clone, if present.
   Map<String, dynamic>? _projectDocumentFromTaskFixedClone() {
     final fixedTimeline = exportTimelineClone?.taskFixedContent?.timeline;
-    final embedded =
-        fixedTimeline == null ? null : fixedTimeline['projectDocument'];
+    final embedded = fixedTimeline == null
+        ? null
+        : fixedTimeline['projectDocument'];
     if (embedded is! Map) return null;
-    return Map<String, dynamic>.from(
-      jsonDecode(jsonEncode(embedded)) as Map,
+    return Map<String, dynamic>.from(jsonDecode(jsonEncode(embedded)) as Map);
+  }
+
+  /// Task-fixed export-clone timeline pinned on [job], if this job recorded one.
+  Map<String, dynamic>? _taskFixedTimelinePinnedOnJob(exchange.RenderJob job) {
+    final raw = job.pinnedParameters[exportCloneTaskFixedTimelinePinKey];
+    if (raw == null || raw.isEmpty) return null;
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map) return null;
+    return Map<String, dynamic>.from(jsonDecode(jsonEncode(decoded)) as Map);
+  }
+
+  /// Media-bin URIs pinned on [job] at enqueue, if recorded.
+  Map<String, String>? _mediaBinUrisPinnedOnJob(exchange.RenderJob job) {
+    final raw = job.pinnedParameters[exportMediaBinUriPinKey];
+    if (raw == null || raw.isEmpty) return null;
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map) return null;
+    return {
+      for (final e in decoded.entries)
+        if (e.key is String && e.value is String) e.key as String: e.value as String,
+    };
+  }
+
+  Map<String, String> _mediaBinUrisForExportJob(exchange.RenderJob job) {
+    return _mediaBinUrisPinnedOnJob(job) ??
+        {...session.originalMediaBinUriByAssetId};
+  }
+
+
+  /// Clip mutes for this job's program-audio prepare copy.
+  /// Prefer the export-clone pin on the job; else live session mutes
+  /// (same fallback shape as clip static gains / media-bin URI pins).
+  Set<String> _clipMutesForExportJob(exchange.RenderJob job) {
+    final pinned = _taskFixedTimelinePinnedOnJob(job);
+    if (pinned != null) {
+      // Job has a pinned clone: use its clips[].muted only.
+      // Do not fall back to a later live session mute for this job.
+      return doc.mutedClipIdsFromExportCloneTimeline(pinned);
+    }
+    return {for (final c in session.clips) if (c.muted) c.id};
+  }
+
+  /// Clip static gains for this job's program-audio prepare copy.
+  /// Prefer the export-clone pin on the job; else live session gains
+  /// (same fallback shape as media-bin URI pins).
+  Map<String, double> _clipStaticGainsForExportJob(exchange.RenderJob job) {
+    final pinned = _taskFixedTimelinePinnedOnJob(job);
+    if (pinned != null) {
+      // Job has a pinned clone: use its clipGainsByClipId only (may be empty).
+      // Do not fall back to a later live session gain for this job.
+      return doc.staticDbByClipIdFromExportCloneTimeline(pinned);
+    }
+    return {for (final c in session.clips) c.id: c.gainDb};
+  }
+
+  /// Track gainDb for this job's program-audio prepare copy (design 3.11 item 8).
+  /// Prefer the export-clone pin; else live session track gains.
+  Map<String, double> _trackGainsForExportJob(exchange.RenderJob job) {
+    final pinned = _taskFixedTimelinePinnedOnJob(job);
+    if (pinned != null) {
+      return doc.gainDbByTrackIdFromExportCloneTimeline(pinned);
+    }
+    return {for (final t in session.tracks) t.id: t.gainDb};
+  }
+
+  /// Clip+track staticDb map for program-audio prepare on [project].
+  Map<String, double> _combinedGainsForExportJob(
+    exchange.RenderJob job,
+    Map<String, dynamic> project,
+  ) {
+    return doc.combinedClipAndTrackStaticDbByClipId(
+      projectDocument: project,
+      staticDbByClipId: _clipStaticGainsForExportJob(job),
+      gainDbByTrackId: _trackGainsForExportJob(job),
     );
   }
 
-  doc.NormalizedTimelineSnapshot _exportComposeSnapshot() {
+  Map<String, dynamic>? _projectDocumentFromTimeline(
+    Map<String, dynamic>? timeline,
+  ) {
+    final embedded = timeline == null ? null : timeline['projectDocument'];
+    if (embedded is! Map) return null;
+    return Map<String, dynamic>.from(jsonDecode(jsonEncode(embedded)) as Map);
+  }
+
+  doc.NormalizedTimelineSnapshot _snapshotFromTaskFixedTimeline(
+    Map<String, dynamic> timeline, {
+    Map<String, String>? mediaBinUriByAssetId,
+  }) {
+    final clone = doc.createExportTimelineClone(projectTimeline: timeline);
+    doc.fixExportCloneForTask(clone);
+    final base = clone.toNormalizedTimelineSnapshot();
+    return doc.NormalizedTimelineSnapshot(
+      mediaVersionsByClipId: base.mediaVersionsByClipId,
+      captionEntries: base.captionEntries,
+      captionFonts: base.captionFonts,
+      clipGainsByClipId: base.clipGainsByClipId,
+      includeEmbeddedAudioInProgramAudio:
+          base.includeEmbeddedAudioInProgramAudio,
+      fixedProjectJson: _projectDocumentFromTimeline(timeline),
+      mediaBinUriByAssetId: mediaBinUriByAssetId,
+    );
+  }
+
+  /// Sequence frame rate stored on a task-fixed export-clone timeline.
+  /// Prefer the clone's own pin; else the embedded project sequence; else
+  /// the live controller field.
+  exchange.FrameRate _sequenceFrameRateForExportJob(exchange.RenderJob job) {
+    final pinned = _taskFixedTimelinePinnedOnJob(job);
+    final fromPin = _frameRateFromTimeline(pinned);
+    if (fromPin != null) return fromPin;
+    final latest = exportTimelineClone?.taskFixedContent?.timeline;
+    final fromLatest = _frameRateFromTimeline(
+      latest == null ? null : Map<String, dynamic>.from(latest),
+    );
+    if (fromLatest != null) return fromLatest;
+    return sequenceFrameRate;
+  }
+
+  exchange.FrameRate? _frameRateFromTimeline(Map<String, dynamic>? timeline) {
+    if (timeline == null) return null;
+    final direct = _frameRateFromJson(timeline['sequenceFrameRate']);
+    if (direct != null) return direct;
+    final project = timeline['projectDocument'];
+    if (project is! Map) return null;
+    final sequences = project['sequences'];
+    if (sequences is! List || sequences.isEmpty) return null;
+    final rootId = project['rootSequenceId'];
+    Map? seq;
+    for (final item in sequences) {
+      if (item is Map && (rootId == null || item['id'] == rootId)) {
+        seq = item;
+        break;
+      }
+    }
+    seq ??= sequences.first is Map ? sequences.first as Map : null;
+    if (seq == null) return null;
+    return _frameRateFromJson(seq['frameRate']);
+  }
+
+  exchange.FrameRate? _frameRateFromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final n = raw['n'];
+    final d = raw['d'];
+    final ni = n is int ? n : int.tryParse('$n');
+    final di = d is int ? d : int.tryParse('$d');
+    if (ni == null || di == null || ni < 1 || di < 1) return null;
+    return exchange.FrameRate(numerator: ni, denominator: di);
+  }
+
+  /// Limiter choice stored on a task-fixed export-clone timeline.
+  doc.ProgramLimiterChoice _limiterChoiceFromTimeline(
+    Map<String, dynamic>? timeline,
+  ) {
+    final raw = timeline == null ? null : timeline['limiterChoice'];
+    final enabled = raw is Map && raw['enabled'] == true;
+    return doc.ProgramLimiterChoice(enabled: enabled);
+  }
+
+  doc.NormalizedTimelineSnapshot _exportComposeSnapshot([
+    exchange.RenderJob? job,
+  ]) {
+    if (job != null) {
+      final pinned = _taskFixedTimelinePinnedOnJob(job);
+      if (pinned != null) {
+        return _snapshotFromTaskFixedTimeline(
+          pinned,
+          mediaBinUriByAssetId: _mediaBinUrisPinnedOnJob(job),
+        );
+      }
+    }
     final clone = exportTimelineClone;
-    final base = clone?.toNormalizedTimelineSnapshot() ??
+    final base =
+        clone?.toNormalizedTimelineSnapshot() ??
         doc.NormalizedTimelineSnapshot(
           mediaVersionsByClipId: {
             for (final c in session.clips)
@@ -207,8 +605,20 @@ final class ProfessionalWorkbenchController {
           base.includeEmbeddedAudioInProgramAudio,
       fixedProjectJson:
           _projectDocumentFromTaskFixedClone() ?? _exportFixedProjectJson,
+      mediaBinUriByAssetId: job == null ? null : _mediaBinUrisPinnedOnJob(job),
     );
   }
+
+  /// Project document for this job's program-audio evaluation.
+  /// Prefer the clone pinned on the job over the controller's latest clone
+  /// and over the live workbench document.
+  Map<String, dynamic>? _exportProjectDocumentForJob(exchange.RenderJob job) {
+    final pinned = _taskFixedTimelinePinnedOnJob(job);
+    final fromPin = _projectDocumentFromTimeline(pinned);
+    if (fromPin != null) return fromPin;
+    return _projectDocumentFromTaskFixedClone() ?? _exportFixedProjectJson;
+  }
+
   LocalAsrTranscriber asrTranscriber = const UnavailableLocalAsrTranscriber();
   String? asrNote;
   AsrTranscriptionResult? asrResult;
@@ -1388,10 +1798,17 @@ final class ProfessionalWorkbenchController {
     return inputs;
   }
 
-  String enqueue(exchange.ExportPreset preset) {
+  String enqueue(
+    exchange.ExportPreset preset, {
+    exchange.ExportOutputSelection outputSelection =
+        const exchange.ExportOutputSelection.raw(),
+  }) {
     // Product export start: bind export timeline clone for queue marks.
     bindExportCloneForExportStart();
     final fingerprint = fingerprintFor(preset);
+    final pinnedClone = exportTimelineClone?.taskFixedContent?.timeline;
+    final mediaPins = _mediaBinUrisToPinAtEnqueue();
+    final fontPins = _fontSnapshotUrisToPinAtEnqueue();
     final id = queue.enqueue(
       timelineId: session.boundDraftId ?? 'workbench',
       outputName: 'export-${preset.id.name}.${preset.container}',
@@ -1401,12 +1818,17 @@ final class ProfessionalWorkbenchController {
         'fingerprint': fingerprint,
         'finisherBakeVideo': finisherBakeVideoFilterGraph,
         'finisherBakeAudio': finisherBakeAudioFilterGraph,
+        if (pinnedClone != null)
+          exportCloneTaskFixedTimelinePinKey: jsonEncode(pinnedClone),
+        exportMediaBinUriPinKey: jsonEncode(mediaPins),
+        if (fontPins.isNotEmpty)
+          exportFontSnapshotUriPinKey: jsonEncode(fontPins),
       },
+      // Design 3.10: pin selection at enqueue so later dialog edits do not
+      // rewrite an already queued job; S1 encode reads started.outputSelection.
+      outputSelection: outputSelection,
     );
-    jobCache[id] = cache.query(
-      fingerprint: fingerprint,
-      range: renderRange,
-    );
+    jobCache[id] = cache.query(fingerprint: fingerprint, range: renderRange);
     return id;
   }
 
@@ -1430,12 +1852,49 @@ final class ProfessionalWorkbenchController {
 
   Future<void> _executeStarted(exchange.RenderJob started) async {
     _cancelRequested.remove(started.id);
+    // Non-audio-only product export requires the same S1 compositor + native
+    // CPU source the monitor uses. Without it, fail honestly: do not reuse a
+    // SmartRenderCache hit filled by the ffmpeg fallback, and do not fall
+    // through to trim/concat. Audio-only keeps the program-PCM path below.
+    // Design 4.6: a kept finisher bake must be handled by the same compositor
+    // at both the monitor and the export, or shown the same way in the monitor.
+    // S1 and the program-PCM audio-only path do not apply the pinned ffmpeg
+    // bake graphs. Refuse instead of encoding a program frame that drops them.
+    final pinnedBakeVideo =
+        started.pinnedParameters['finisherBakeVideo'] ?? '';
+    final pinnedBakeAudio =
+        started.pinnedParameters['finisherBakeAudio'] ?? '';
+    if (pinnedBakeVideo.isNotEmpty || pinnedBakeAudio.isNotEmpty) {
+      const note =
+          '成片精修烘焙已钉在这次导出任务上，节目合成器的监视器和导出都不施加这套 bake。'
+          '不以导出专用滤镜冒充节目帧。';
+      queue.fail(started.id, note);
+      status(note);
+      return;
+    }
+    final s1Bound = programCompositor != null &&
+        programCompositor!.nativeFrameSource != null;
+    if (!started.preset.isAudioOnly && !s1Bound) {
+      const note =
+          '节目合成器未接 native CPU 合成（真实媒体）。不以 trim/concat 或缓存冒充节目帧。';
+      queue.fail(started.id, note);
+      status(note);
+      return;
+    }
     final fingerprint =
         started.pinnedParameters['fingerprint'] ??
         fingerprintFor(started.preset);
     final lookup = cache.query(fingerprint: fingerprint, range: renderRange);
     jobCache[started.id] = lookup;
-    if (lookup.isFullHit && lookup.hits.isNotEmpty) {
+    // SmartRenderCache is filled only by the ffmpeg fallback. A hit can be a
+    // non-compositor / non-program-audio export. When the S1 native compositor
+    // is bound, or this job is audio-only (program PCM → m4a), do not reuse
+    // that payload.
+    final skipStaleSmartCache =
+        started.preset.isAudioOnly ||
+        (programCompositor != null &&
+            programCompositor!.nativeFrameSource != null);
+    if (!skipStaleSmartCache && lookup.isFullHit && lookup.hits.isNotEmpty) {
       final ref = lookup.hits.first.payloadRef;
       if (ref != null) {
         final exists = renderPayloadExists == null
@@ -1447,7 +1906,7 @@ final class ProfessionalWorkbenchController {
           jobResults[started.id] = exchange.RenderExecutionResult(
             outputPath: ref,
             cacheHit: true,
-            durationUs: session.timelineDurationUs,
+            durationUs: _sequenceProgramDurationUsForJob(started),
             encoderNote: 'SmartRenderCache hit',
           );
           status('缓存命中，跳过重编码：$ref');
@@ -1472,22 +1931,130 @@ final class ProfessionalWorkbenchController {
     if (s1 != null &&
         s1.nativeFrameSource != null &&
         !started.preset.isAudioOnly) {
-      final snapshot = _exportComposeSnapshot();
+      final snapshot = _exportComposeSnapshot(started);
       final durationUs = session.timelineDurationUs;
-      final fpsNum = sequenceFrameRate.numerator;
-      final fpsDen = sequenceFrameRate.denominator;
+      final exportFps = _sequenceFrameRateForExportJob(started);
+      final fpsNum = exportFps.numerator;
+      final fpsDen = exportFps.denominator;
       final frameUs = 1000000 * fpsDen ~/ fpsNum;
-      final frameCount = durationUs <= 0 ? 1 : (durationUs + frameUs - 1) ~/ frameUs;
+      // Delivery-frame count must match the fixed sequence duration that
+      // S1NativeCpuFrameSource admits — not session.timelineDurationUs, which
+      // pads to ≥10s for the UI ruler. Padding would request out-of-range
+      // delivery indices (S1_DELIVERY_FRAME_OUT_OF_RANGE) after content ends.
+      // Prefer rational tiesToEven of fixedProjectJson sequence duration
+      // (same grid as TimelineVideoGraph / encodeS1). Fall back to integer
+      // ceil of session duration only when no fixed project is bound.
+      final int frameCount;
+      final fixed = snapshot.fixedProjectJson;
+      if (fixed != null) {
+        final seq = (fixed['sequences'] as List).first as Map;
+        final dur = doc.Q.fromJson(
+          Map<String, dynamic>.from(seq['duration'] as Map),
+        );
+        final fpsDoc = doc.FrameRate(fpsNum, fpsDen);
+        final n = fpsDoc.frameIndex(dur, doc.Rounding.tiesToEven).toInt();
+        frameCount = n < 1 ? 1 : n;
+      } else {
+        frameCount = durationUs <= 0
+            ? 1
+            : (durationUs + frameUs - 1) ~/ frameUs;
+      }
       final outputPath = '$root/${started.id}-${started.outputName}';
       try {
         queue.updateProgress(started.id, 0.05);
+        final evaluator = programAudioEvaluator;
+        final canPlay = doc.previewCanPlayProgramAudioFromEvaluator(evaluator);
+        final pinnedTimeline = _taskFixedTimelinePinnedOnJob(started);
+        final programAudioPlan = doc.planProductShellProgramAudio(
+          includeEmbeddedAudioInProgramAudio: pinnedTimeline == null
+              ? includeEmbeddedAudioInProgramAudio
+              : pinnedTimeline['includeEmbeddedAudioInProgramAudio'] == true,
+          limiterChoice: pinnedTimeline == null
+              ? limiterChoice
+              : _limiterChoiceFromTimeline(pinnedTimeline),
+          previewCanPlayProgramAudio: canPlay,
+        );
+        String? programAudioPcmPath;
+        int? programAudioSampleCount;
+        if (canPlay && evaluator != null) {
+          final dir = programAudioScratchDirectory;
+          if (dir == null || dir.isEmpty) {
+            queue.fail(started.id, '节目声音求值目录未配置');
+            status('节目声音求值目录未配置');
+            return;
+          }
+          final projectRaw =
+              _exportProjectDocumentForJob(started) ??
+              workbenchProgramDocument?.call().toJson();
+          if (projectRaw == null) {
+            queue.fail(started.id, '节目声音求值缺少工程文档');
+            status('节目声音求值缺少工程文档');
+            return;
+          }
+          final project = Map<String, dynamic>.from(projectRaw);
+          doc.patchProductShellAssetExternalLocators(
+            project,
+            uriByAssetId: _mediaBinUrisForExportJob(started),
+          );
+          doc.patchProductShellClipStaticGains(
+            project,
+            staticDbByClipId: _combinedGainsForExportJob(started, project),
+          );
+          doc.patchProductShellClipProgramAudioMutes(
+            project,
+            mutedClipIds: _clipMutesForExportJob(started),
+          );
+          try {
+            final evaluation = await evaluator.prepareProgramAudio(
+              projectDocument: project,
+              includeEmbeddedAudioInProgramAudio:
+                  programAudioPlan.includeEmbeddedAudioInProgramAudio,
+              limiterChoice: programAudioPlan.limiterChoice,
+              directory: dir,
+            );
+            lastProgramAudioEvaluation = evaluation;
+            programAudioPcmPath = evaluation.path;
+            programAudioSampleCount = evaluation.sampleCount;
+          } on StudioException catch (e) {
+            // No contributions / missing media: silent program-frame video
+            // (same as monitor showing a frame without play). Do not fail the
+            // encode; do not invent export-only sound.
+            if (e.code == 'PERSISTENT_AUDIO_REQUIRED' ||
+                e.code == 'EMBEDDED_AUDIO_REQUIRED' ||
+                e.code == 'MEDIA_BYTES_UNAVAILABLE') {
+              lastProgramAudioEvaluation = null;
+              programAudioPcmPath = null;
+              programAudioSampleCount = null;
+            } else {
+              rethrow;
+            }
+          }
+        }
         final encoded = await doc.encodeS1ProgramFrameSequence(
           compositor: s1,
-          snapshot: snapshot,
+          snapshot: doc.NormalizedTimelineSnapshot(
+            mediaVersionsByClipId: snapshot.mediaVersionsByClipId,
+            captionEntries: snapshot.captionEntries,
+            captionFonts: snapshot.captionFonts,
+            clipGainsByClipId: snapshot.clipGainsByClipId,
+            includeEmbeddedAudioInProgramAudio:
+                programAudioPlan.includeEmbeddedAudioInProgramAudio,
+            fixedProjectJson: snapshot.fixedProjectJson,
+            mediaBinUriByAssetId: snapshot.mediaBinUriByAssetId,
+          ),
           frameCount: frameCount.clamp(1, 120000),
           outputPath: outputPath,
           fpsNum: fpsNum,
           fpsDen: fpsDen,
+          limiterChoice: programAudioPlan.limiterChoice,
+          programAudioPlan: programAudioPlan,
+          programAudioPcmPath: programAudioPcmPath,
+          programAudioSampleCount: programAudioSampleCount,
+          // Design 3.10: size/fps/44.1 map on uncompressed program frames
+          // inside encodeS1 before the first encode (not a remux of MP4).
+          outputSelection: started.outputSelection,
+          // Queued ExportPreset (h264/prores/webm); audioOnly uses program PCM path.
+          preset: started.preset,
         );
         queue.updateProgress(started.id, 1);
         queue.complete(started.id);
@@ -1496,8 +2063,9 @@ final class ProfessionalWorkbenchController {
         jobResults[started.id] = exchange.RenderExecutionResult(
           outputPath: outputPath,
           cacheHit: false,
-          durationUs: session.timelineDurationUs,
-          encoderNote: encoded['encoderNote'] as String? ??
+          durationUs: _sequenceProgramDurationUsForJob(started),
+          encoderNote:
+              encoded['encoderNote'] as String? ??
               'S1 OfflineRenderOutlet program frames',
         );
         status(programCompositorExportNote!);
@@ -1509,76 +2077,115 @@ final class ProfessionalWorkbenchController {
       }
     }
 
-    final inputs = resolveRenderInputs(audioOnly: started.preset.isAudioOnly);
-    if (inputs.isEmpty) {
-      queue.fail(started.id, '没有可导出的真实媒体输入；请先导入并绑定素材，未伪造空白片');
-      status('没有可导出的真实媒体输入');
-      return;
-    }
-    final outputPath = '$root/${started.id}-${started.outputName}';
-    // Phase 37.05: copy pinned (or live session) Phase 36 bake graphs into
-    // RenderExecutionRequest so FfmpegRenderExecutor can hang -filter_complex.
-    // Prefer pinnedParameters so a queued job keeps the bake it was enqueued
-    // with even if the inspector later changes.
-    final videoFilterComplex =
-        (started.pinnedParameters['finisherBakeVideo'] ??
-                finisherBakeVideoFilterGraph)
-            .toString();
-    final audioFilterComplex =
-        (started.pinnedParameters['finisherBakeAudio'] ??
-                finisherBakeAudioFilterGraph)
-            .toString();
-    try {
-      final result = await renderExecutor.execute(
-        exchange.RenderExecutionRequest(
-          jobId: started.id,
-          preset: started.preset,
-          outputPath: outputPath,
-          inputs: inputs,
-          fingerprint: fingerprint,
-          range: renderRange,
-          videoFilterComplex: videoFilterComplex,
-          audioFilterComplex: audioFilterComplex,
-          onProgress: (value) {
-            try {
-              queue.updateProgress(started.id, value);
-            } catch (_) {}
-          },
-          isCancelled: () =>
-              _cancelRequested.contains(started.id) ||
-              queue.job(started.id)?.status ==
-                  exchange.RenderJobStatus.cancelled,
-        ),
-      );
-      if (_cancelRequested.contains(started.id) ||
-          queue.job(started.id)?.status == exchange.RenderJobStatus.cancelled) {
-        return;
-      }
-      cache.put(
-        fingerprint: fingerprint,
-        range: renderRange,
-        payloadRef: result.outputPath,
-      );
-      jobCache[started.id] = cache.query(
-        fingerprint: fingerprint,
-        range: renderRange,
-      );
-      jobResults[started.id] = result;
-      queue.complete(started.id);
-      status(
-        '真实编码完成：${result.outputPath}（${result.bytes} bytes，${result.encoderNote ?? ""}）',
-      );
-    } catch (e) {
-      if (e.toString().contains('RENDER_CANCELLED') ||
-          queue.job(started.id)?.status == exchange.RenderJobStatus.cancelled) {
-        status('已取消渲染 ${started.id}');
-        return;
-      }
+    // Audio-only: encode the same prepared program PCM the product monitor
+    // plays (m4a/AAC). Do not trim/concat an arbitrary bound media file.
+    if (started.preset.isAudioOnly) {
+      final outputPath = '$root/${started.id}-${started.outputName}';
       try {
-        queue.fail(started.id, '$e');
-      } catch (_) {}
-      status('渲染失败：$e');
+        queue.updateProgress(started.id, 0.05);
+        final evaluator = programAudioEvaluator;
+        final canPlay = doc.previewCanPlayProgramAudioFromEvaluator(evaluator);
+        if (!canPlay || evaluator == null) {
+          queue.fail(started.id, '纯音频导出需要监视器可播的节目声音（prepareAudio/mix48k）');
+          status('纯音频导出需要监视器可播的节目声音');
+          return;
+        }
+        final pinnedTimeline = _taskFixedTimelinePinnedOnJob(started);
+        final programAudioPlan = doc.planProductShellProgramAudio(
+          includeEmbeddedAudioInProgramAudio: pinnedTimeline == null
+              ? includeEmbeddedAudioInProgramAudio
+              : pinnedTimeline['includeEmbeddedAudioInProgramAudio'] == true,
+          limiterChoice: pinnedTimeline == null
+              ? limiterChoice
+              : _limiterChoiceFromTimeline(pinnedTimeline),
+          previewCanPlayProgramAudio: canPlay,
+        );
+        final dir = programAudioScratchDirectory;
+        if (dir == null || dir.isEmpty) {
+          queue.fail(started.id, '节目声音求值目录未配置');
+          status('节目声音求值目录未配置');
+          return;
+        }
+        final projectRaw =
+            _exportProjectDocumentForJob(started) ??
+            workbenchProgramDocument?.call().toJson();
+        if (projectRaw == null) {
+          queue.fail(started.id, '节目声音求值缺少工程文档');
+          status('节目声音求值缺少工程文档');
+          return;
+        }
+        final project = Map<String, dynamic>.from(projectRaw);
+        doc.patchProductShellAssetExternalLocators(
+          project,
+          uriByAssetId: _mediaBinUrisForExportJob(started),
+        );
+        doc.patchProductShellClipStaticGains(
+          project,
+          staticDbByClipId: _combinedGainsForExportJob(started, project),
+        );
+        doc.patchProductShellClipProgramAudioMutes(
+          project,
+          mutedClipIds: _clipMutesForExportJob(started),
+        );
+        final doc.ProductShellProgramAudioEvaluation evaluation;
+        try {
+          evaluation = await evaluator.prepareProgramAudio(
+            projectDocument: project,
+            includeEmbeddedAudioInProgramAudio:
+                programAudioPlan.includeEmbeddedAudioInProgramAudio,
+            limiterChoice: programAudioPlan.limiterChoice,
+            directory: dir,
+          );
+        } on StudioException catch (e) {
+          // No contributions / missing media: fail honestly for audio-only.
+          // Do not invent export-only sound; do not fall back to bound media.
+          lastProgramAudioEvaluation = null;
+          queue.fail(started.id, '纯音频导出节目声音准备失败：${e.code}');
+          status('纯音频导出节目声音准备失败：${e.code}');
+          return;
+        }
+        lastProgramAudioEvaluation = evaluation;
+        if (evaluation.path.isEmpty || evaluation.sampleCount < 1) {
+          queue.fail(started.id, '纯音频导出节目声音无有效 PCM');
+          status('纯音频导出节目声音无有效 PCM');
+          return;
+        }
+        final encoded = await doc.encodeProductShellProgramAudioOnly(
+          outputPath: outputPath,
+          programAudioPcmPath: evaluation.path,
+          programAudioSampleCount: evaluation.sampleCount,
+          programAudioPlan: programAudioPlan,
+          outputSelection: started.outputSelection,
+          preset: started.preset,
+        );
+        queue.updateProgress(started.id, 1);
+        queue.complete(started.id);
+        programCompositorExportNote =
+            encoded['encoderNote'] as String? ??
+            'product-shell program PCM → audio-only';
+        jobResults[started.id] = exchange.RenderExecutionResult(
+          outputPath: outputPath,
+          cacheHit: false,
+          durationUs: _sequenceProgramDurationUsForJob(started),
+          encoderNote: programCompositorExportNote,
+        );
+        status(programCompositorExportNote!);
+        return;
+      } catch (e) {
+        queue.fail(started.id, '纯音频节目声音导出失败：$e');
+        status('纯音频节目声音导出失败：$e');
+        return;
+      }
     }
+
+    // No trim/concat tail: every product job returns earlier.
+    // - non-audio-only + unbound (compositor null or nativeFrameSource null):
+    //   honest refusal at the top of _executeStarted;
+    // - non-audio-only + bound: S1 OfflineRenderOutlet branch (returns);
+    // - audio-only: program-PCM branch (returns).
+    // SmartRenderCache.query is synchronous with no callbacks and the stale
+    // cache-hit block is skipped for every job that passes the top guard, so
+    // nothing can await and rebind the compositor between the guard and S1.
   }
 
   // --- Phase 6 creator-workflow UI state (Web-safe) ---
@@ -9029,9 +9636,8 @@ drm
   }
 
   void planDirectionalBlur({bool emptySpec = false, bool invalidSpec = false}) {
-    directionalBlurPresetId = motion.DblurPreset.byId(
-      directionalBlurPresetId,
-    ).id;
+    directionalBlurPresetId = motion.DblurPreset.byId(directionalBlurPresetId)
+        .id;
     const planner = motion.DblurPlanner();
     if (emptySpec) {
       directionalBlurPlan = planner.planPreset(
@@ -9293,9 +9899,7 @@ drm
   }
 
   void planSmartBlur({bool emptySpec = false, bool invalidSpec = false}) {
-    smartBlurPresetId = motion.SmartblurPreset.byId(
-      smartBlurPresetId,
-    ).id;
+    smartBlurPresetId = motion.SmartblurPreset.byId(smartBlurPresetId).id;
     const planner = motion.SmartblurPlanner();
     if (emptySpec) {
       smartBlurPlan = planner.planPreset(
@@ -9354,8 +9958,7 @@ drm
   void planSmartBlurInvalid() => planSmartBlur(invalidSpec: true);
 
   void setDeliveryBlackPadPreset(String id) {
-    deliveryBlackPadPresetId =
-        exchange.DeliveryBlackPadPreset.fromId(id).id;
+    deliveryBlackPadPresetId = exchange.DeliveryBlackPadPreset.fromId(id).id;
     planDeliveryBlackPad();
   }
 
@@ -9363,8 +9966,9 @@ drm
     bool emptySpec = false,
     bool invalidSpec = false,
   }) {
-    deliveryBlackPadPresetId =
-        exchange.DeliveryBlackPadPreset.fromId(deliveryBlackPadPresetId).id;
+    deliveryBlackPadPresetId = exchange.DeliveryBlackPadPreset.fromId(
+      deliveryBlackPadPresetId,
+    ).id;
     const planner = exchange.DeliveryBlackPadPlanner();
     if (emptySpec) {
       deliveryBlackPadPlan = planner.planPreset(
@@ -9384,8 +9988,9 @@ drm
         stopDuration: -1,
       );
     } else {
-      final preset =
-          exchange.DeliveryBlackPadPreset.fromId(deliveryBlackPadPresetId);
+      final preset = exchange.DeliveryBlackPadPreset.fromId(
+        deliveryBlackPadPresetId,
+      );
       final reportOnly = preset == exchange.DeliveryBlackPadPreset.reportOnly;
       deliveryBlackPadPlan = planner.planPreset(
         preset,
@@ -9424,8 +10029,7 @@ drm
 
   void planDeliveryBlackPadEmpty() => planDeliveryBlackPad(emptySpec: true);
 
-  void planDeliveryBlackPadInvalid() =>
-      planDeliveryBlackPad(invalidSpec: true);
+  void planDeliveryBlackPadInvalid() => planDeliveryBlackPad(invalidSpec: true);
 
   void setColorHoldPreset(String id) {
     colorHoldPresetId = color.ColorholdPresetId.fromId(id).id;
@@ -9627,8 +10231,9 @@ drm
   }
 
   void setFinisherBakeDeliveryPreset(String id) {
-    finisherBakeDeliveryPresetId =
-        exchange.DeliveryFinisherBakePreset.fromId(id).id;
+    finisherBakeDeliveryPresetId = exchange.DeliveryFinisherBakePreset.fromId(
+      id,
+    ).id;
     planFinisherBake();
   }
 
@@ -9641,16 +10246,17 @@ drm
     final videoGraphs = <String>[];
 
     if (finisherBakeMotionEnabled) {
-      finisherBakeMotionPresetId =
-          motion.MotionFinisherBakePreset.byId(finisherBakeMotionPresetId).id;
+      finisherBakeMotionPresetId = motion.MotionFinisherBakePreset.byId(
+        finisherBakeMotionPresetId,
+      ).id;
       finisherBakeMotionPlan = const motion.MotionFinisherBakePlanner()
           .planPreset(
-        finisherBakeMotionPresetId,
-        width: 320,
-        height: 180,
-        durationSeconds: 2.0,
-        frameRate: 24,
-      );
+            finisherBakeMotionPresetId,
+            width: 320,
+            height: 180,
+            durationSeconds: 2.0,
+            frameRate: 24,
+          );
       final mp = finisherBakeMotionPlan!;
       if (mp.ok && mp.appliedFilter && mp.filterGraph.isNotEmpty) {
         videoGraphs.add(mp.filterGraph);
@@ -9660,8 +10266,9 @@ drm
     }
 
     if (finisherBakeColorEnabled) {
-      final colorId =
-          color.ColorFinisherBakePresetId.fromId(finisherBakeColorPresetId);
+      final colorId = color.ColorFinisherBakePresetId.fromId(
+        finisherBakeColorPresetId,
+      );
       finisherBakeColorPresetId = colorId.id;
       finisherBakeColorPlan = const color.ColorFinisherBakePlanner().planPreset(
         colorId,
@@ -9683,21 +10290,19 @@ drm
         finisherBakeDeliveryPresetId,
       );
       finisherBakeDeliveryPresetId = deliveryPreset.id;
-      final segmentIds = deliveryPreset ==
-                  exchange.DeliveryFinisherBakePreset.reportOnly
-              ? null
-              : (finisherBakeDeliveryCropEnabled
-                  ? null
-                  : <String>['pad_black_1s']);
-      finisherBakeDeliveryPlan =
-          const exchange.DeliveryFinisherBakePlanner().planPreset(
-        deliveryPreset,
-        width: 320,
-        height: 180,
-        fps: 24,
-        durationMs: 2000,
-        segmentIds: segmentIds,
-      );
+      final segmentIds =
+          deliveryPreset == exchange.DeliveryFinisherBakePreset.reportOnly
+          ? null
+          : (finisherBakeDeliveryCropEnabled ? null : <String>['pad_black_1s']);
+      finisherBakeDeliveryPlan = const exchange.DeliveryFinisherBakePlanner()
+          .planPreset(
+            deliveryPreset,
+            width: 320,
+            height: 180,
+            fps: 24,
+            durationMs: 2000,
+            segmentIds: segmentIds,
+          );
       final dp = finisherBakeDeliveryPlan!;
       if (dp.ok && dp.filterGraph.isNotEmpty) {
         videoGraphs.add(dp.filterGraph);
@@ -9709,8 +10314,9 @@ drm
     finisherBakeVideoFilterGraph = stitchFinisherBakeVideoGraphs(videoGraphs);
 
     if (finisherBakeAudioEnabled) {
-      final audioId =
-          audio.AudioFinisherBakePresetId.fromId(finisherBakeAudioPresetId);
+      final audioId = audio.AudioFinisherBakePresetId.fromId(
+        finisherBakeAudioPresetId,
+      );
       finisherBakeAudioPresetId = audioId.id;
       finisherBakeAudioPlan = const audio.AudioFinisherBakePlanner().planPreset(
         audioId,
@@ -9719,8 +10325,9 @@ drm
         channelCount: 2,
       );
       final ap = finisherBakeAudioPlan!;
-      finisherBakeAudioFilterGraph =
-          (ap.ok && ap.appliesBake) ? ap.filterGraph : '';
+      finisherBakeAudioFilterGraph = (ap.ok && ap.appliesBake)
+          ? ap.filterGraph
+          : '';
     } else {
       finisherBakeAudioPlan = null;
       finisherBakeAudioFilterGraph = '';

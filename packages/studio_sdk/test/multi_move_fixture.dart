@@ -3,6 +3,19 @@ import 'dart:io';
 
 import 'package:studio_sdk/studio_sdk.dart';
 
+/// Prefer STUDIO_MEDIA_LIBRARY; else this worktree's rebuilt libstudio_media.so
+/// (design §6.4 / full-canvas). agent-media-native-peer.so still has 128-cap
+/// behavior that makes linked4 pixel asserts fail — do not treat that as a
+/// Dart gesture/compose split. rgba128-pts-v1 preview proxy generation deleted (t576u / 50769539).
+String? multiMoveMediaLibraryPath() {
+  final env = Platform.environment['STUDIO_MEDIA_LIBRARY'];
+  if (env != null && env.isNotEmpty && File(env).existsSync()) return env;
+  const rebuilt =
+      '/workspace/studio-preview-export-consistency-v6-code/native/studio_media/build/libstudio_media.so';
+  if (File(rebuilt).existsSync()) return rebuilt;
+  return null;
+}
+
 StudioWorkspace openMoveWorkspace(Directory dir) => StudioWorkspace.open(
   profile: AppProfile(
     appId: 'studio',
@@ -12,7 +25,7 @@ StudioWorkspace openMoveWorkspace(Directory dir) => StudioWorkspace.open(
   databasePath: '${dir.path}/db',
   tenantId: 'local',
   workspaceId: 'multi-move',
-  mediaLibraryPath: Platform.environment['STUDIO_MEDIA_LIBRARY'],
+  mediaLibraryPath: multiMoveMediaLibraryPath(),
   mediaRootPath: '${dir.path}/media',
 );
 List<Map> moveVideos(ProjectDocument p) =>

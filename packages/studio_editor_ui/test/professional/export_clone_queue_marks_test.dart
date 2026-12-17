@@ -88,4 +88,57 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+  testWidgets(
+    'render queue shows this task fixed-version separate-edit list next to export-clone mark',
+    (tester) async {
+      final session = DesktopWorkbenchSession();
+      addTearDown(session.dispose);
+
+      final clone = doc.createExportTimelineClone(projectTimeline: _timeline());
+      doc.fixExportCloneForTask(clone);
+      session.professional.bindExportTimelineClone(clone);
+
+      await pumpShell(tester, session);
+      await tester.tap(find.byKey(const Key('pro-render-queue')));
+      await tester.pumpAndSettle();
+
+      // No diffs: say so explicitly.
+      expect(
+        find.byKey(const Key('pro-queue-export-clone-edit-list')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('这一次固定版相对导出开始时快照没有单独编辑'), findsOneWidget);
+
+      // Separate edit on the clone before a new task fix, then fix again.
+      doc.applyExportCloneEdit(clone, (timeline) {
+        (timeline['mediaVersionsByClipId'] as Map)['c1'] = 'rev-clone-edit';
+      }, summary: 'change media version on clone');
+      doc.fixExportCloneForTask(clone);
+      await tester.tap(find.text('关闭').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('pro-render-queue')));
+      await tester.pumpAndSettle();
+
+      final list = tester.widget<Text>(
+        find.byKey(const Key('pro-queue-export-clone-edit-list')),
+      );
+      expect(list.data, contains('rev-clone-edit'));
+      expect(list.data, isNot(contains('没有单独编辑')));
+
+      // Edit after the fix: this task's list must not pick it up.
+      doc.applyExportCloneEdit(clone, (timeline) {
+        (timeline['mediaVersionsByClipId'] as Map)['c1'] = 'rev-later-edit';
+      }, summary: 'later edit');
+      await tester.tap(find.text('关闭').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('pro-render-queue')));
+      await tester.pumpAndSettle();
+      final listAfter = tester.widget<Text>(
+        find.byKey(const Key('pro-queue-export-clone-edit-list')),
+      );
+      expect(listAfter.data, contains('rev-clone-edit'));
+      expect(listAfter.data, isNot(contains('rev-later-edit')));
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

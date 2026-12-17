@@ -33,8 +33,7 @@ double exportBakeApplyCanonicalDouble(double value, String name) {
 }
 
 void exportBakeApplyRequireSafeInt(int value, String name) {
-  if (value > exportBakeApplyMaxSafeInt ||
-      value < -exportBakeApplyMaxSafeInt) {
+  if (value > exportBakeApplyMaxSafeInt || value < -exportBakeApplyMaxSafeInt) {
     throw ArgumentError.value(
       value,
       name,
@@ -60,10 +59,7 @@ bool exportBakeApplyListEquals<T>(List<T> a, List<T> b) {
   return true;
 }
 
-bool exportBakeApplyMapEquals(
-  Map<String, Object?> a,
-  Map<String, Object?> b,
-) {
+bool exportBakeApplyMapEquals(Map<String, Object?> a, Map<String, Object?> b) {
   if (identical(a, b)) return true;
   if (a.length != b.length) return false;
   for (final entry in a.entries) {
@@ -79,24 +75,17 @@ List<T> exportBakeApplyUnmodifiableList<T>(Iterable<T> source) =>
 
 Map<String, Object?> exportBakeApplyUnmodifiableMap(
   Map<String, Object?> source,
-) =>
-    Map<String, Object?>.unmodifiable(<String, Object?>{
-      for (final entry in source.entries) entry.key: entry.value,
-    });
+) => Map<String, Object?>.unmodifiable(<String, Object?>{
+  for (final entry in source.entries) entry.key: entry.value,
+});
 
-String exportBakeApplyRequireJsonString(
-  Map<String, Object?> json,
-  String key,
-) {
+String exportBakeApplyRequireJsonString(Map<String, Object?> json, String key) {
   final value = json[key];
   if (value is String) return value;
   throw ArgumentError.value(value, key, 'must be a string');
 }
 
-bool exportBakeApplyRequireJsonBool(
-  Map<String, Object?> json,
-  String key,
-) {
+bool exportBakeApplyRequireJsonBool(Map<String, Object?> json, String key) {
   final value = json[key];
   if (value is bool) return value;
   throw ArgumentError.value(value, key, 'must be a bool');
@@ -188,9 +177,7 @@ String exportBakeApplyEncodeCanonicalValue(Object? value) {
     return exportBakeApplyEncodeCanonicalString(value);
   }
   if (value is List) {
-    return '[${[
-      for (final item in value) exportBakeApplyEncodeCanonicalValue(item),
-    ].join(',')}]';
+    return '[${[for (final item in value) exportBakeApplyEncodeCanonicalValue(item)].join(',')}]';
   }
   if (value is Map) {
     final entries = <String, Object?>{

@@ -25,13 +25,13 @@ final class MediaReference {
   final InterchangeTime? availableDuration;
 
   Map<String, Object?> toJson() => {
-        if (mediaId != null) 'mediaId': mediaId,
-        if (name != null) 'name': name,
-        if (targetUrl != null) 'targetUrl': targetUrl,
-        if (availableStart != null) 'availableStart': availableStart!.toFcpxml(),
-        if (availableDuration != null)
-          'availableDuration': availableDuration!.toFcpxml(),
-      };
+    if (mediaId != null) 'mediaId': mediaId,
+    if (name != null) 'name': name,
+    if (targetUrl != null) 'targetUrl': targetUrl,
+    if (availableStart != null) 'availableStart': availableStart!.toFcpxml(),
+    if (availableDuration != null)
+      'availableDuration': availableDuration!.toFcpxml(),
+  };
 
   factory MediaReference.fromJson(Map<String, Object?> json) {
     return MediaReference(
@@ -53,13 +53,8 @@ final class MediaReference {
       other.availableDuration == availableDuration;
 
   @override
-  int get hashCode => Object.hash(
-        mediaId,
-        name,
-        targetUrl,
-        availableStart,
-        availableDuration,
-      );
+  int get hashCode =>
+      Object.hash(mediaId, name, targetUrl, availableStart, availableDuration);
 }
 
 /// Effect or filter applied to a clip, with deterministic parameters.
@@ -77,11 +72,11 @@ final class InterchangeEffect {
   final Map<String, String> parameters;
 
   Map<String, Object> toJson() => {
-        'id': id,
-        'effectId': effectId,
-        'name': name,
-        'parameters': Map<String, String>.from(parameters),
-      };
+    'id': id,
+    'effectId': effectId,
+    'name': name,
+    'parameters': Map<String, String>.from(parameters),
+  };
 
   factory InterchangeEffect.fromJson(Map<String, Object?> json) {
     final raw = json['parameters'] as Map<String, Object?>? ?? const {};
@@ -137,14 +132,14 @@ final class InterchangeMarker {
   final String? trackId;
 
   Map<String, Object?> toJson() => {
-        'id': id,
-        'time': time.toFcpxml(),
-        'name': name,
-        if (duration != null) 'duration': duration!.toFcpxml(),
-        if (color != null) 'color': color,
-        if (comment != null) 'comment': comment,
-        if (trackId != null) 'trackId': trackId,
-      };
+    'id': id,
+    'time': time.toFcpxml(),
+    'name': name,
+    if (duration != null) 'duration': duration!.toFcpxml(),
+    if (color != null) 'color': color,
+    if (comment != null) 'comment': comment,
+    if (trackId != null) 'trackId': trackId,
+  };
 
   factory InterchangeMarker.fromJson(Map<String, Object?> json) {
     return InterchangeMarker(
@@ -186,9 +181,9 @@ sealed class InterchangeItem {
   InterchangeTime get timelineEnd => timelineStart + duration;
 
   InterchangeRange get range => InterchangeRange.fromStartDuration(
-        start: timelineStart,
-        duration: duration,
-      );
+    start: timelineStart,
+    duration: duration,
+  );
 
   Map<String, Object?> toJson();
 }
@@ -206,11 +201,13 @@ final class InterchangeClip extends InterchangeItem {
     InterchangeTime? speed,
     List<InterchangeEffect> effects = const [],
     Map<String, String> metadata = const {},
-  })  : speed = speed ?? InterchangeTime.rational(1, 1),
-        effects = List.unmodifiable(effects),
-        metadata = _sortedUnmodifiable(metadata) {
+  }) : speed = speed ?? InterchangeTime.rational(1, 1),
+       effects = List.unmodifiable(effects),
+       metadata = _sortedUnmodifiable(metadata) {
     if (duration.isNegative || sourceOut < sourceIn) {
-      throw ArgumentError('clip $id has a negative duration or inverted source');
+      throw ArgumentError(
+        'clip $id has a negative duration or inverted source',
+      );
     }
     if (timelineStart.isNegative) {
       throw ArgumentError('clip $id has a negative timeline start');
@@ -229,6 +226,7 @@ final class InterchangeClip extends InterchangeItem {
   final InterchangeTime sourceOut;
   final MediaReference? media;
   final bool enabled;
+
   /// Speed as a rational multiplier; `1/1` is normal speed.
   final InterchangeTime speed;
   final List<InterchangeEffect> effects;
@@ -238,20 +236,20 @@ final class InterchangeClip extends InterchangeItem {
 
   @override
   Map<String, Object?> toJson() => {
-        'type': 'clip',
-        'id': id,
-        'name': name,
-        'timelineStart': timelineStart.toFcpxml(),
-        'duration': duration.toFcpxml(),
-        'sourceIn': sourceIn.toFcpxml(),
-        'sourceOut': sourceOut.toFcpxml(),
-        if (media != null) 'media': media!.toJson(),
-        'enabled': enabled,
-        'speed': speed.toFcpxml(),
-        if (effects.isNotEmpty)
-          'effects': [for (final effect in effects) effect.toJson()],
-        if (metadata.isNotEmpty) 'metadata': Map<String, String>.from(metadata),
-      };
+    'type': 'clip',
+    'id': id,
+    'name': name,
+    'timelineStart': timelineStart.toFcpxml(),
+    'duration': duration.toFcpxml(),
+    'sourceIn': sourceIn.toFcpxml(),
+    'sourceOut': sourceOut.toFcpxml(),
+    if (media != null) 'media': media!.toJson(),
+    'enabled': enabled,
+    'speed': speed.toFcpxml(),
+    if (effects.isNotEmpty)
+      'effects': [for (final effect in effects) effect.toJson()],
+    if (metadata.isNotEmpty) 'metadata': Map<String, String>.from(metadata),
+  };
 
   factory InterchangeClip.fromJson(Map<String, Object?> json) {
     final rawEffects = json['effects'] as List<Object?>? ?? const [];
@@ -260,7 +258,9 @@ final class InterchangeClip extends InterchangeItem {
     return InterchangeClip(
       id: json['id']! as String,
       name: json['name']! as String,
-      timelineStart: InterchangeTime.parseFcpxml(json['timelineStart']! as String),
+      timelineStart: InterchangeTime.parseFcpxml(
+        json['timelineStart']! as String,
+      ),
       duration: InterchangeTime.parseFcpxml(json['duration']! as String),
       sourceIn: InterchangeTime.parseFcpxml(json['sourceIn']! as String),
       sourceOut: InterchangeTime.parseFcpxml(json['sourceOut']! as String),
@@ -294,18 +294,18 @@ final class InterchangeClip extends InterchangeItem {
 
   @override
   int get hashCode => Object.hash(
-        id,
-        name,
-        timelineStart,
-        duration,
-        sourceIn,
-        sourceOut,
-        media,
-        enabled,
-        speed,
-        Object.hashAll(effects),
-        Object.hashAll(metadata.entries),
-      );
+    id,
+    name,
+    timelineStart,
+    duration,
+    sourceIn,
+    sourceOut,
+    media,
+    enabled,
+    speed,
+    Object.hashAll(effects),
+    Object.hashAll(metadata.entries),
+  );
 }
 
 final class InterchangeGap extends InterchangeItem {
@@ -331,18 +331,20 @@ final class InterchangeGap extends InterchangeItem {
 
   @override
   Map<String, Object?> toJson() => {
-        'type': 'gap',
-        'id': id,
-        'name': name,
-        'timelineStart': timelineStart.toFcpxml(),
-        'duration': duration.toFcpxml(),
-      };
+    'type': 'gap',
+    'id': id,
+    'name': name,
+    'timelineStart': timelineStart.toFcpxml(),
+    'duration': duration.toFcpxml(),
+  };
 
   factory InterchangeGap.fromJson(Map<String, Object?> json) {
     return InterchangeGap(
       id: json['id']! as String,
       name: json['name'] as String? ?? 'Gap',
-      timelineStart: InterchangeTime.parseFcpxml(json['timelineStart']! as String),
+      timelineStart: InterchangeTime.parseFcpxml(
+        json['timelineStart']! as String,
+      ),
       duration: InterchangeTime.parseFcpxml(json['duration']! as String),
     );
   }
@@ -392,18 +394,18 @@ final class InterchangeTransition extends InterchangeItem {
 
   @override
   Map<String, Object?> toJson() => {
-        'type': 'transition',
-        'id': id,
-        'name': name,
-        'transitionType': type.name,
-        'timelineStart': timelineStart.toFcpxml(),
-        'duration': duration.toFcpxml(),
-        if (outgoingClipId != null) 'outgoingClipId': outgoingClipId,
-        if (incomingClipId != null) 'incomingClipId': incomingClipId,
-        if (wipeCode != null) 'wipeCode': wipeCode,
-        if (parameters.isNotEmpty)
-          'parameters': Map<String, String>.from(parameters),
-      };
+    'type': 'transition',
+    'id': id,
+    'name': name,
+    'transitionType': type.name,
+    'timelineStart': timelineStart.toFcpxml(),
+    'duration': duration.toFcpxml(),
+    if (outgoingClipId != null) 'outgoingClipId': outgoingClipId,
+    if (incomingClipId != null) 'incomingClipId': incomingClipId,
+    if (wipeCode != null) 'wipeCode': wipeCode,
+    if (parameters.isNotEmpty)
+      'parameters': Map<String, String>.from(parameters),
+  };
 
   factory InterchangeTransition.fromJson(Map<String, Object?> json) {
     final rawParameters =
@@ -412,7 +414,9 @@ final class InterchangeTransition extends InterchangeItem {
       id: json['id']! as String,
       name: json['name']! as String,
       type: TransitionType.values.byName(json['transitionType']! as String),
-      timelineStart: InterchangeTime.parseFcpxml(json['timelineStart']! as String),
+      timelineStart: InterchangeTime.parseFcpxml(
+        json['timelineStart']! as String,
+      ),
       duration: InterchangeTime.parseFcpxml(json['duration']! as String),
       outgoingClipId: json['outgoingClipId'] as String?,
       incomingClipId: json['incomingClipId'] as String?,
@@ -438,16 +442,16 @@ final class InterchangeTransition extends InterchangeItem {
 
   @override
   int get hashCode => Object.hash(
-        id,
-        name,
-        type,
-        timelineStart,
-        duration,
-        outgoingClipId,
-        incomingClipId,
-        wipeCode,
-        Object.hashAll(parameters.entries),
-      );
+    id,
+    name,
+    type,
+    timelineStart,
+    duration,
+    outgoingClipId,
+    incomingClipId,
+    wipeCode,
+    Object.hashAll(parameters.entries),
+  );
 }
 
 final class InterchangeTrack {
@@ -467,11 +471,15 @@ final class InterchangeTrack {
   final bool enabled;
   final bool locked;
 
-  List<InterchangeClip> get clips =>
-      [for (final item in items) if (item is InterchangeClip) item];
+  List<InterchangeClip> get clips => [
+    for (final item in items)
+      if (item is InterchangeClip) item,
+  ];
 
-  List<InterchangeTransition> get transitions =>
-      [for (final item in items) if (item is InterchangeTransition) item];
+  List<InterchangeTransition> get transitions => [
+    for (final item in items)
+      if (item is InterchangeTransition) item,
+  ];
 
   InterchangeTime get extent {
     var end = InterchangeTime.zero;
@@ -484,13 +492,13 @@ final class InterchangeTrack {
   }
 
   Map<String, Object?> toJson() => {
-        'id': id,
-        'name': name,
-        'kind': kind.name,
-        'enabled': enabled,
-        'locked': locked,
-        'items': [for (final item in items) item.toJson()],
-      };
+    'id': id,
+    'name': name,
+    'kind': kind.name,
+    'enabled': enabled,
+    'locked': locked,
+    'items': [for (final item in items) item.toJson()],
+  };
 
   factory InterchangeTrack.fromJson(Map<String, Object?> json) {
     final rawItems = json['items'] as List<Object?>? ?? const [];
@@ -532,9 +540,9 @@ final class InterchangeTimeline {
     this.duration,
     this.width,
     this.height,
-  })  : tracks = List.unmodifiable(tracks),
-        markers = List.unmodifiable(markers),
-        metadata = _sortedUnmodifiable(metadata);
+  }) : tracks = List.unmodifiable(tracks),
+       markers = List.unmodifiable(markers),
+       metadata = _sortedUnmodifiable(metadata);
 
   final String id;
   final String name;
@@ -567,17 +575,17 @@ final class InterchangeTimeline {
   }
 
   Map<String, Object?> toJson() => {
-        'id': id,
-        'name': name,
-        'frameRate': frameRate.toJson(),
-        'tracks': [for (final track in tracks) track.toJson()],
-        'markers': [for (final marker in markers) marker.toJson()],
-        if (metadata.isNotEmpty) 'metadata': Map<String, String>.from(metadata),
-        if (startTimecode != null) 'startTimecode': startTimecode!.toFcpxml(),
-        if (duration != null) 'duration': duration!.toFcpxml(),
-        if (width != null) 'width': width,
-        if (height != null) 'height': height,
-      };
+    'id': id,
+    'name': name,
+    'frameRate': frameRate.toJson(),
+    'tracks': [for (final track in tracks) track.toJson()],
+    'markers': [for (final marker in markers) marker.toJson()],
+    if (metadata.isNotEmpty) 'metadata': Map<String, String>.from(metadata),
+    if (startTimecode != null) 'startTimecode': startTimecode!.toFcpxml(),
+    if (duration != null) 'duration': duration!.toFcpxml(),
+    if (width != null) 'width': width,
+    if (height != null) 'height': height,
+  };
 
   factory InterchangeTimeline.fromJson(Map<String, Object?> json) {
     final rawTracks = json['tracks'] as List<Object?>? ?? const [];
@@ -623,17 +631,17 @@ final class InterchangeTimeline {
 
   @override
   int get hashCode => Object.hash(
-        id,
-        name,
-        frameRate,
-        startTimecode,
-        duration,
-        width,
-        height,
-        Object.hashAll(tracks),
-        Object.hashAll(markers),
-        Object.hashAll(metadata.entries),
-      );
+    id,
+    name,
+    frameRate,
+    startTimecode,
+    duration,
+    width,
+    height,
+    Object.hashAll(tracks),
+    Object.hashAll(markers),
+    Object.hashAll(metadata.entries),
+  );
 }
 
 InterchangeItem _itemFromJson(Map<dynamic, dynamic> raw) {

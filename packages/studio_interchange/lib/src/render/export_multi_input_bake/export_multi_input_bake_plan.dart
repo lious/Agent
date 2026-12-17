@@ -26,11 +26,9 @@ final class ExportMultiInputBakePlan {
   /// Canonical facts shared by all inputs when [ok] and not [isNoOp].
   final ExportMultiInputStreamFacts? canonical;
 
-  bool get isInhomogeneous => issues.any(
-        (i) => i.code == ExportMultiInputBakeIssueCode.inhomogeneous,
-      );
+  bool get isInhomogeneous =>
+      issues.any((i) => i.code == ExportMultiInputBakeIssueCode.inhomogeneous);
 
-  bool get isProbeFailed => issues.any(
-        (i) => i.code == ExportMultiInputBakeIssueCode.probeFailed,
-      );
+  bool get isProbeFailed =>
+      issues.any((i) => i.code == ExportMultiInputBakeIssueCode.probeFailed);
 }

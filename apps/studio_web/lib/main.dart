@@ -5,6 +5,11 @@ import 'package:studio_nle_ops/studio_nle_ops.dart';
 
 import 'creation_drafts_web_storage.dart';
 import 'web_render_host.dart';
+import 'export_media_snapshot_web.dart';
+import 'wasm_program_compositor.dart';
+import 'package:studio_document/studio_document.dart' as doc;
+import 'web_media_probe.dart';
+import 'package:studio_web_media/studio_web_media.dart';
 
 import 'package:studio_editor_ui/project_inspector.dart';
 import 'package:studio_editor_ui/model_pack_manager.dart';
@@ -26,6 +31,7 @@ import 'package:studio_editor_ui/studio_desktop_shell_app.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 
 import 'package:web/web.dart' as web;
 import 'package:material_ui/material_ui.dart';
@@ -42,24 +48,100 @@ import 'skill_source_web.dart';
 import 'peer_panel.dart';
 import 'import_fixture_composition.dart';
 
-void main() => runApp(
-  StudioDesktopShellApp(
-    storageLabel: '自动保存：浏览器 localStorage（非云同步）',
-    storage: WebCreationDraftsStorage(
-      getItem: (key) => web.window.localStorage.getItem(key),
-      setItem: (key, value) => web.window.localStorage.setItem(key, value),
+Future<void> main() async {
+  // Same native studio_media.cpp wasm host (MEMFS). Honest null if missing.
+  final wasmReady = await ensureStudioMediaWasmHostReady();
+  String? Function(String assetId)? resolveAssetUri;
+  doc.S1ProgramCompositor? programCompositor;
+  if (wasmReady) {
+    registerWasmEncodeS1Override(
+      resolveAssetUri: (assetId) => resolveAssetUri?.call(assetId),
+    );
+  }
+  runApp(
+    StudioDesktopShellApp(
+      storageLabel: '自动保存：浏览器 localStorage（非云同步）',
+      storage: WebCreationDraftsStorage(
+        getItem: (key) => web.window.localStorage.getItem(key),
+        setItem: (key, value) => web.window.localStorage.setItem(key, value),
+      ),
+      renderExecutor: createStudioWebRenderExecutor(),
+      // Virtual root for S1 wasm sm_export stash keys (no dart:io paths).
+      renderOutputDirectory: 'web-export:/studio-renders',
+      asrTranscriber: const UnavailableLocalAsrTranscriber(),
+      visionTracker: const UnavailableLocalVisionTracker(),
+      portraitMatter: const UnavailableLocalPortraitMatter(),
+      voiceEnhancer: const UnavailableLocalVoiceEnhancer(),
+      proxyTranscoder: const UnavailableProxyTranscoder(),
+      preRenderExecutor: const UnavailablePreRenderExecutor(),
+      sceneCutDetector: const UnavailableLocalSceneCutDetector(),
+      captionTranslator: const UnavailableLocalCaptionTranslator(),
+      mediaProbe: webMediaProbe,
+      programCompositor: programCompositor,
+      onPreviewAssetUriResolverBound: (resolver) {
+        resolveAssetUri = resolver;
+      },
+      // Design 3.11 item 6: Web enqueue must snapshot media + font bytes into
+      // job-owned blob URLs. Missing bytes honest-fail (no live-URI fallback).
+      onWorkbenchSessionBound: (session) {
+        session.professional.requireExportMediaSnapshot = true;
+        session.professional.requireExportFontSnapshot = true;
+        session.professional.exportMediaSnapshotCopier =
+            webExportByteSnapshotStore.snapshotMedia;
+        session.professional.exportFontSnapshotCopier =
+            webExportByteSnapshotStore.snapshotFonts;
+        // Import path: mediaProbe=webMediaProbe registers bytes before putMedia.
+        // Seeded/restored bins: register any media-bin URI not yet in the store
+        // (fetch when possible). Still-missing bytes honest-fail at enqueue.
+        void ensureSeededMediaRegistered() {
+          final uris = session.originalMediaBinUriByAssetId.values;
+          // ignore: discarded_futures
+          registerWebExportMediaUris(uris);
+        }
+        ensureSeededMediaRegistered();
+        session.addListener(ensureSeededMediaRegistered);
+
+        // Inject wasm program compositor when host is ready (same C++ compose).
+        if (wasmReady && WasmStudioMedia.isHostInstalled) {
+          final live = session.professional.workbenchProgramDocument ??
+              session.professional.liveProgramDocument;
+          if (live == null) {
+            return;
+          }
+          final seq = live().toJson()['sequences'][0] as Map;
+          final canvas = seq['canvas'] as Map;
+          final created = tryCreateWasmProgramCompositor(
+            canvasWidth: canvas['width'] as int,
+            canvasHeight: canvas['height'] as int,
+            liveDocument: live,
+            resolveAssetUri: (assetId) {
+              final rawId = assetId.startsWith('asset-')
+                  ? assetId.substring(6)
+                  : assetId;
+              for (final entry in session.media) {
+                if (entry.id == assetId ||
+                    entry.id == rawId ||
+                    entry.source.assetId == assetId ||
+                    entry.source.assetId == rawId) {
+                  return entry.source.uri;
+                }
+              }
+              return session.originalMediaBinUriByAssetId[assetId] ??
+                  session.originalMediaBinUriByAssetId[rawId];
+            },
+          );
+          if (created != null) {
+            session.professional.programCompositor = created;
+            // Browser/debug hook only — not a product acceptance signal.
+            try {
+              globalContext['__studioWebWasmCompositorBound'] = true.toJS;
+            } catch (_) {}
+          }
+        }
+      },
     ),
-    renderExecutor: createStudioWebRenderExecutor(),
-    asrTranscriber: const UnavailableLocalAsrTranscriber(),
-    visionTracker: const UnavailableLocalVisionTracker(),
-    portraitMatter: const UnavailableLocalPortraitMatter(),
-    voiceEnhancer: const UnavailableLocalVoiceEnhancer(),
-    proxyTranscoder: const UnavailableProxyTranscoder(),
-    preRenderExecutor: const UnavailablePreRenderExecutor(),
-    sceneCutDetector: const UnavailableLocalSceneCutDetector(),
-    captionTranslator: const UnavailableLocalCaptionTranslator(),
-  ),
-);
+  );
+}
 
 class WebStudioApp extends StatefulWidget {
   const WebStudioApp({super.key}) : importFixture = null;

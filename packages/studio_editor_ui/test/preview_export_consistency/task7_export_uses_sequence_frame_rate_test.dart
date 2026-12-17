@@ -7,6 +7,7 @@ import 'package:studio_document/program_frame_pixels.dart';
 import 'package:studio_document/s1_program_compositor.dart';
 import 'package:studio_editor_ui/workbench_session.dart';
 import 'package:studio_interchange/studio_interchange.dart';
+import '../support/fake_program_yuv420.dart';
 
 final class _LocalEncodeOk implements RenderJobExecutor {
   @override
@@ -69,6 +70,8 @@ void main() {
           rgba: rgba,
         );
       },
+      rgbaToYuv420: fakeProgramRgbaToYuv420,
+      yuv420ToDisplayRgba: fakeProgramYuv420ToDisplay,
     );
 
     // Probe via a thin wrapper expectation: encode result fps field.

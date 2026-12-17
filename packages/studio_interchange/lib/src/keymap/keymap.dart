@@ -52,16 +52,16 @@ final class KeyBinding {
   }
 
   Map<String, Object?> toJson() => {
-        'actionId': actionId,
-        'key': key,
-        'modifiers': [
-          for (final modifier in (modifiers.toList()
-            ..sort((a, b) => a.name.compareTo(b.name))))
-            modifier.name,
-        ],
-        'context': context,
-        'description': description,
-      };
+    'actionId': actionId,
+    'key': key,
+    'modifiers': [
+      for (final modifier
+          in (modifiers.toList()..sort((a, b) => a.name.compareTo(b.name))))
+        modifier.name,
+    ],
+    'context': context,
+    'description': description,
+  };
 
   factory KeyBinding.fromJson(Map<String, Object?> json) {
     final raw = json['modifiers'] as List<Object?>? ?? const [];
@@ -90,27 +90,27 @@ final class KeyBinding {
 
   @override
   int get hashCode => Object.hash(
-        actionId,
-        key,
-        context,
-        description,
-        Object.hashAll(modifiers.map((m) => m.name).toList()..sort()),
-      );
+    actionId,
+    key,
+    context,
+    description,
+    Object.hashAll(modifiers.map((m) => m.name).toList()..sort()),
+  );
 }
 
 final class KeymapOverride {
   const KeymapOverride.set(this.binding)
-      : op = KeyOverrideOp.set,
-        actionId = null,
-        context = null;
+    : op = KeyOverrideOp.set,
+      actionId = null,
+      context = null;
 
   const KeymapOverride.remove({required this.actionId, this.context})
-      : op = KeyOverrideOp.remove,
-        binding = null;
+    : op = KeyOverrideOp.remove,
+      binding = null;
 
   const KeymapOverride.reset({required this.actionId, this.context})
-      : op = KeyOverrideOp.reset,
-        binding = null;
+    : op = KeyOverrideOp.reset,
+      binding = null;
 
   final KeyOverrideOp op;
   final KeyBinding? binding;
@@ -159,13 +159,13 @@ final class KeymapPreset {
   }
 
   Map<String, Object?> toJson() => {
-        'schema': 'studio.keymap.v1',
-        'id': id,
-        'name': name,
-        'platform': platform.name,
-        if (basePreset != null) 'basePreset': basePreset,
-        'bindings': [for (final binding in bindings) binding.toJson()],
-      };
+    'schema': 'studio.keymap.v1',
+    'id': id,
+    'name': name,
+    'platform': platform.name,
+    if (basePreset != null) 'basePreset': basePreset,
+    'bindings': [for (final binding in bindings) binding.toJson()],
+  };
 }
 
 final class KeymapImportResult {
@@ -299,16 +299,17 @@ final class KeymapPresetCatalog {
   List<KeyConflict> detectConflicts(KeymapPreset preset) {
     final groups = <String, List<KeyBinding>>{};
     for (final binding in preset.bindings) {
-      groups.putIfAbsent(binding.chordId(preset.platform), () => []).add(binding);
+      groups
+          .putIfAbsent(binding.chordId(preset.platform), () => [])
+          .add(binding);
     }
     final conflicts = <KeyConflict>[];
     for (final entry in groups.entries) {
       if (entry.value.length < 2) {
         continue;
       }
-      final actions = [
-        for (final binding in entry.value) binding.actionId,
-      ]..sort();
+      final actions = [for (final binding in entry.value) binding.actionId]
+        ..sort();
       conflicts.add(
         KeyConflict(
           chord: entry.key,
@@ -367,8 +368,7 @@ final class KeymapPresetCatalog {
           continue;
         }
         try {
-          final binding =
-              KeyBinding.fromJson(Map<String, Object?>.from(item));
+          final binding = KeyBinding.fromJson(Map<String, Object?>.from(item));
           if (binding.actionId.isEmpty || binding.key.isEmpty) {
             warnings.add(
               const InterchangeWarning(
@@ -500,27 +500,77 @@ final _defaultStudio = [
   _bind('markIn', 'i', description: 'Mark in'),
   _bind('markOut', 'o', description: 'Mark out'),
   _bind('razor', 'c', context: 'timeline', description: 'Razor / blade'),
-  _bind('splitEdit', 'k', modifiers: {KeyModifier.primary}, description: 'Split at playhead'),
-  _bind('rippleDelete', 'Delete', modifiers: {KeyModifier.shift}, description: 'Ripple delete'),
+  _bind(
+    'splitEdit',
+    'k',
+    modifiers: {KeyModifier.primary},
+    description: 'Split at playhead',
+  ),
+  _bind(
+    'rippleDelete',
+    'Delete',
+    modifiers: {KeyModifier.shift},
+    description: 'Ripple delete',
+  ),
   _bind('delete', 'Delete', description: 'Delete / lift'),
   _bind('undo', 'z', modifiers: {KeyModifier.primary}, description: 'Undo'),
-  _bind('redo', 'z', modifiers: {KeyModifier.primary, KeyModifier.shift}, description: 'Redo'),
+  _bind(
+    'redo',
+    'z',
+    modifiers: {KeyModifier.primary, KeyModifier.shift},
+    description: 'Redo',
+  ),
   _bind('zoomIn', '=', description: 'Zoom in'),
   _bind('zoomOut', '-', description: 'Zoom out'),
-  _bind('zoomToFit', 'z', modifiers: {KeyModifier.shift}, description: 'Zoom to fit'),
+  _bind(
+    'zoomToFit',
+    'z',
+    modifiers: {KeyModifier.shift},
+    description: 'Zoom to fit',
+  ),
   _bind('addMarker', 'm', description: 'Add marker'),
-  _bind('gotoPrevMarker', 'm', modifiers: {KeyModifier.alt}, description: 'Previous marker'),
-  _bind('gotoNextMarker', 'm', modifiers: {KeyModifier.shift}, description: 'Next marker'),
-  _bind('exportTimeline', 'e', modifiers: {KeyModifier.primary}, description: 'Export timeline'),
-  _bind('openRenderQueue', 'e', modifiers: {KeyModifier.primary, KeyModifier.shift}, description: 'Open render queue'),
-  _bind('selectAll', 'a', modifiers: {KeyModifier.primary}, description: 'Select all'),
+  _bind(
+    'gotoPrevMarker',
+    'm',
+    modifiers: {KeyModifier.alt},
+    description: 'Previous marker',
+  ),
+  _bind(
+    'gotoNextMarker',
+    'm',
+    modifiers: {KeyModifier.shift},
+    description: 'Next marker',
+  ),
+  _bind(
+    'exportTimeline',
+    'e',
+    modifiers: {KeyModifier.primary},
+    description: 'Export timeline',
+  ),
+  _bind(
+    'openRenderQueue',
+    'e',
+    modifiers: {KeyModifier.primary, KeyModifier.shift},
+    description: 'Open render queue',
+  ),
+  _bind(
+    'selectAll',
+    'a',
+    modifiers: {KeyModifier.primary},
+    description: 'Select all',
+  ),
   _bind('copy', 'c', modifiers: {KeyModifier.primary}, description: 'Copy'),
   _bind('paste', 'v', modifiers: {KeyModifier.primary}, description: 'Paste'),
   _bind('rippleTrimIn', 'q', description: 'Ripple trim in'),
   _bind('rippleTrimOut', 'w', description: 'Ripple trim out'),
   _bind('insertEdit', ',', description: 'Insert edit'),
   _bind('overwriteEdit', '.', description: 'Overwrite edit'),
-  _bind('saveProject', 's', modifiers: {KeyModifier.primary}, description: 'Save project'),
+  _bind(
+    'saveProject',
+    's',
+    modifiers: {KeyModifier.primary},
+    description: 'Save project',
+  ),
 ];
 
 final _jianying = [
@@ -531,27 +581,77 @@ final _jianying = [
   _bind('markIn', 'i', description: 'Mark in'),
   _bind('markOut', 'o', description: 'Mark out'),
   _bind('razor', 's', context: 'timeline', description: 'Split clip'),
-  _bind('splitEdit', 'b', modifiers: {KeyModifier.primary}, description: 'Split at playhead'),
-  _bind('rippleDelete', 'Delete', modifiers: {KeyModifier.shift}, description: 'Ripple delete'),
+  _bind(
+    'splitEdit',
+    'b',
+    modifiers: {KeyModifier.primary},
+    description: 'Split at playhead',
+  ),
+  _bind(
+    'rippleDelete',
+    'Delete',
+    modifiers: {KeyModifier.shift},
+    description: 'Ripple delete',
+  ),
   _bind('delete', 'Delete', description: 'Delete'),
   _bind('undo', 'z', modifiers: {KeyModifier.primary}, description: 'Undo'),
-  _bind('redo', 'z', modifiers: {KeyModifier.primary, KeyModifier.shift}, description: 'Redo'),
+  _bind(
+    'redo',
+    'z',
+    modifiers: {KeyModifier.primary, KeyModifier.shift},
+    description: 'Redo',
+  ),
   _bind('zoomIn', '=', description: 'Zoom in'),
   _bind('zoomOut', '-', description: 'Zoom out'),
-  _bind('zoomToFit', 'f', modifiers: {KeyModifier.shift}, description: 'Zoom to fit'),
+  _bind(
+    'zoomToFit',
+    'f',
+    modifiers: {KeyModifier.shift},
+    description: 'Zoom to fit',
+  ),
   _bind('addMarker', 'm', description: 'Add marker'),
-  _bind('gotoPrevMarker', 'm', modifiers: {KeyModifier.alt}, description: 'Previous marker'),
-  _bind('gotoNextMarker', 'm', modifiers: {KeyModifier.shift}, description: 'Next marker'),
-  _bind('exportTimeline', 'e', modifiers: {KeyModifier.primary}, description: 'Export'),
-  _bind('openRenderQueue', 'r', modifiers: {KeyModifier.primary}, description: 'Render queue'),
-  _bind('selectAll', 'a', modifiers: {KeyModifier.primary}, description: 'Select all'),
+  _bind(
+    'gotoPrevMarker',
+    'm',
+    modifiers: {KeyModifier.alt},
+    description: 'Previous marker',
+  ),
+  _bind(
+    'gotoNextMarker',
+    'm',
+    modifiers: {KeyModifier.shift},
+    description: 'Next marker',
+  ),
+  _bind(
+    'exportTimeline',
+    'e',
+    modifiers: {KeyModifier.primary},
+    description: 'Export',
+  ),
+  _bind(
+    'openRenderQueue',
+    'r',
+    modifiers: {KeyModifier.primary},
+    description: 'Render queue',
+  ),
+  _bind(
+    'selectAll',
+    'a',
+    modifiers: {KeyModifier.primary},
+    description: 'Select all',
+  ),
   _bind('copy', 'c', modifiers: {KeyModifier.primary}, description: 'Copy'),
   _bind('paste', 'v', modifiers: {KeyModifier.primary}, description: 'Paste'),
   _bind('rippleTrimIn', '[', description: 'Trim in'),
   _bind('rippleTrimOut', ']', description: 'Trim out'),
   _bind('insertEdit', 'n', description: 'Insert edit'),
   _bind('overwriteEdit', 'b', description: 'Overwrite edit'),
-  _bind('saveProject', 's', modifiers: {KeyModifier.primary}, description: 'Save project'),
+  _bind(
+    'saveProject',
+    's',
+    modifiers: {KeyModifier.primary},
+    description: 'Save project',
+  ),
 ];
 
 final _premiere = [
@@ -562,27 +662,72 @@ final _premiere = [
   _bind('markIn', 'i', description: 'Mark in'),
   _bind('markOut', 'o', description: 'Mark out'),
   _bind('razor', 'c', context: 'timeline', description: 'Razor tool'),
-  _bind('splitEdit', 'k', modifiers: {KeyModifier.primary}, description: 'Add edit'),
-  _bind('rippleDelete', 'Delete', modifiers: {KeyModifier.shift}, description: 'Ripple delete'),
+  _bind(
+    'splitEdit',
+    'k',
+    modifiers: {KeyModifier.primary},
+    description: 'Add edit',
+  ),
+  _bind(
+    'rippleDelete',
+    'Delete',
+    modifiers: {KeyModifier.shift},
+    description: 'Ripple delete',
+  ),
   _bind('delete', 'Delete', description: 'Lift / delete'),
   _bind('undo', 'z', modifiers: {KeyModifier.primary}, description: 'Undo'),
-  _bind('redo', 'z', modifiers: {KeyModifier.primary, KeyModifier.shift}, description: 'Redo'),
+  _bind(
+    'redo',
+    'z',
+    modifiers: {KeyModifier.primary, KeyModifier.shift},
+    description: 'Redo',
+  ),
   _bind('zoomIn', '=', description: 'Zoom in'),
   _bind('zoomOut', '-', description: 'Zoom out'),
   _bind('zoomToFit', '\\', description: 'Zoom to sequence'),
   _bind('addMarker', 'm', description: 'Add marker'),
-  _bind('gotoPrevMarker', 'm', modifiers: {KeyModifier.shift}, description: 'Previous marker'),
-  _bind('gotoNextMarker', 'm', modifiers: {KeyModifier.primary, KeyModifier.shift}, description: 'Next marker'),
-  _bind('exportTimeline', 'm', modifiers: {KeyModifier.primary}, description: 'Export media'),
-  _bind('openRenderQueue', 'm', modifiers: {KeyModifier.alt}, description: 'Adobe Media Encoder / queue'),
-  _bind('selectAll', 'a', modifiers: {KeyModifier.primary}, description: 'Select all'),
+  _bind(
+    'gotoPrevMarker',
+    'm',
+    modifiers: {KeyModifier.shift},
+    description: 'Previous marker',
+  ),
+  _bind(
+    'gotoNextMarker',
+    'm',
+    modifiers: {KeyModifier.primary, KeyModifier.shift},
+    description: 'Next marker',
+  ),
+  _bind(
+    'exportTimeline',
+    'm',
+    modifiers: {KeyModifier.primary},
+    description: 'Export media',
+  ),
+  _bind(
+    'openRenderQueue',
+    'm',
+    modifiers: {KeyModifier.alt},
+    description: 'Adobe Media Encoder / queue',
+  ),
+  _bind(
+    'selectAll',
+    'a',
+    modifiers: {KeyModifier.primary},
+    description: 'Select all',
+  ),
   _bind('copy', 'c', modifiers: {KeyModifier.primary}, description: 'Copy'),
   _bind('paste', 'v', modifiers: {KeyModifier.primary}, description: 'Paste'),
   _bind('rippleTrimIn', 'q', description: 'Ripple trim incoming'),
   _bind('rippleTrimOut', 'w', description: 'Ripple trim outgoing'),
   _bind('insertEdit', ',', description: 'Insert'),
   _bind('overwriteEdit', '.', description: 'Overwrite'),
-  _bind('saveProject', 's', modifiers: {KeyModifier.primary}, description: 'Save'),
+  _bind(
+    'saveProject',
+    's',
+    modifiers: {KeyModifier.primary},
+    description: 'Save',
+  ),
 ];
 
 final _resolve = [
@@ -593,25 +738,90 @@ final _resolve = [
   _bind('markIn', 'i', description: 'Mark in'),
   _bind('markOut', 'o', description: 'Mark out'),
   _bind('razor', 'b', context: 'timeline', description: 'Blade tool'),
-  _bind('splitEdit', 'b', modifiers: {KeyModifier.primary}, description: 'Split clip'),
+  _bind(
+    'splitEdit',
+    'b',
+    modifiers: {KeyModifier.primary},
+    description: 'Split clip',
+  ),
   _bind('rippleDelete', 'Delete', description: 'Ripple delete'),
   _bind('delete', 'Backspace', description: 'Lift / delete'),
   _bind('undo', 'z', modifiers: {KeyModifier.primary}, description: 'Undo'),
-  _bind('redo', 'z', modifiers: {KeyModifier.primary, KeyModifier.shift}, description: 'Redo'),
-  _bind('zoomIn', '=', modifiers: {KeyModifier.primary}, description: 'Zoom in'),
-  _bind('zoomOut', '-', modifiers: {KeyModifier.primary}, description: 'Zoom out'),
-  _bind('zoomToFit', 'z', modifiers: {KeyModifier.shift}, description: 'Zoom to fit'),
+  _bind(
+    'redo',
+    'z',
+    modifiers: {KeyModifier.primary, KeyModifier.shift},
+    description: 'Redo',
+  ),
+  _bind(
+    'zoomIn',
+    '=',
+    modifiers: {KeyModifier.primary},
+    description: 'Zoom in',
+  ),
+  _bind(
+    'zoomOut',
+    '-',
+    modifiers: {KeyModifier.primary},
+    description: 'Zoom out',
+  ),
+  _bind(
+    'zoomToFit',
+    'z',
+    modifiers: {KeyModifier.shift},
+    description: 'Zoom to fit',
+  ),
   _bind('addMarker', 'm', description: 'Add marker'),
-  _bind('gotoPrevMarker', 'm', modifiers: {KeyModifier.shift}, description: 'Previous marker'),
-  _bind('gotoNextMarker', 'm', modifiers: {KeyModifier.alt}, description: 'Next marker'),
-  _bind('exportTimeline', 'e', modifiers: {KeyModifier.primary}, description: 'Deliver / export'),
-  _bind('openRenderQueue', 'e', modifiers: {KeyModifier.primary, KeyModifier.shift}, description: 'Render queue'),
-  _bind('selectAll', 'a', modifiers: {KeyModifier.primary}, description: 'Select all'),
+  _bind(
+    'gotoPrevMarker',
+    'm',
+    modifiers: {KeyModifier.shift},
+    description: 'Previous marker',
+  ),
+  _bind(
+    'gotoNextMarker',
+    'm',
+    modifiers: {KeyModifier.alt},
+    description: 'Next marker',
+  ),
+  _bind(
+    'exportTimeline',
+    'e',
+    modifiers: {KeyModifier.primary},
+    description: 'Deliver / export',
+  ),
+  _bind(
+    'openRenderQueue',
+    'e',
+    modifiers: {KeyModifier.primary, KeyModifier.shift},
+    description: 'Render queue',
+  ),
+  _bind(
+    'selectAll',
+    'a',
+    modifiers: {KeyModifier.primary},
+    description: 'Select all',
+  ),
   _bind('copy', 'c', modifiers: {KeyModifier.primary}, description: 'Copy'),
   _bind('paste', 'v', modifiers: {KeyModifier.primary}, description: 'Paste'),
-  _bind('rippleTrimIn', 'q', modifiers: {KeyModifier.shift}, description: 'Ripple start'),
-  _bind('rippleTrimOut', 'w', modifiers: {KeyModifier.shift}, description: 'Ripple end'),
+  _bind(
+    'rippleTrimIn',
+    'q',
+    modifiers: {KeyModifier.shift},
+    description: 'Ripple start',
+  ),
+  _bind(
+    'rippleTrimOut',
+    'w',
+    modifiers: {KeyModifier.shift},
+    description: 'Ripple end',
+  ),
   _bind('insertEdit', 'F9', description: 'Insert'),
   _bind('overwriteEdit', 'F10', description: 'Overwrite'),
-  _bind('saveProject', 's', modifiers: {KeyModifier.primary}, description: 'Save'),
+  _bind(
+    'saveProject',
+    's',
+    modifiers: {KeyModifier.primary},
+    description: 'Save',
+  ),
 ];

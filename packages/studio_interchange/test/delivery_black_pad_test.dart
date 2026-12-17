@@ -71,8 +71,14 @@ void main() {
       expect(DeliveryBlackPadPreset.padBlack1s.emitsBlackPadGraph, isTrue);
       expect(DeliveryBlackPadPreset.padBlack2s.emitsBlackPadGraph, isTrue);
       expect(DeliveryBlackPadPreset.reportOnly.emitsBlackPadGraph, isFalse);
-      expect(DeliveryBlackPadPreset.padBlack1s.suppliesBlackPadDefaults, isTrue);
-      expect(DeliveryBlackPadPreset.padBlack2s.suppliesBlackPadDefaults, isTrue);
+      expect(
+        DeliveryBlackPadPreset.padBlack1s.suppliesBlackPadDefaults,
+        isTrue,
+      );
+      expect(
+        DeliveryBlackPadPreset.padBlack2s.suppliesBlackPadDefaults,
+        isTrue,
+      );
       expect(
         DeliveryBlackPadPreset.reportOnly.suppliesBlackPadDefaults,
         isFalse,
@@ -200,12 +206,13 @@ void main() {
       expect(plan.applied!.stopMode, 'add');
       expect(plan.applied!.fromPresetDefaults, isTrue);
       expect(plan.applied!.outputDurationMs, 3000);
-      expect(plan.applied!.tpadFilter,
-          'tpad=stop_mode=add:stop_duration=1:color=black');
+      expect(
+        plan.applied!.tpadFilter,
+        'tpad=stop_mode=add:stop_duration=1:color=black',
+      );
       expect(
         plan.issues.any(
-          (i) =>
-              i.code == DeliveryBlackPadIssueCode.blackPadFromPresetDefaults,
+          (i) => i.code == DeliveryBlackPadIssueCode.blackPadFromPresetDefaults,
         ),
         isTrue,
       );
@@ -239,8 +246,7 @@ void main() {
       expect(plan.applied!.fromPresetDefaults, isFalse);
       expect(
         plan.issues.any(
-          (i) =>
-              i.code == DeliveryBlackPadIssueCode.blackPadFromPresetDefaults,
+          (i) => i.code == DeliveryBlackPadIssueCode.blackPadFromPresetDefaults,
         ),
         isFalse,
       );
@@ -263,11 +269,7 @@ void main() {
   group('DeliveryBlackPadPlanner report_only', () {
     test('report_only with declared pad echoes and keeps empty graph', () {
       final plan = planner.plan(
-        baseRequest(
-          presetId: 'report_only',
-          stopDuration: 1,
-          color: 'black',
-        ),
+        baseRequest(presetId: 'report_only', stopDuration: 1, color: 'black'),
       );
       expect(plan.ok, isTrue);
       expect(plan.filterGraph, isEmpty);
@@ -337,10 +339,7 @@ void main() {
         stopDuration: 1.5,
         color: 'black',
       );
-      expect(
-        token,
-        'tpad=stop_mode=add:stop_duration=1.5:color=black',
-      );
+      expect(token, 'tpad=stop_mode=add:stop_duration=1.5:color=black');
       final modeIdx = token.indexOf('stop_mode=');
       final durIdx = token.indexOf('stop_duration=');
       final colorIdx = token.indexOf('color=');

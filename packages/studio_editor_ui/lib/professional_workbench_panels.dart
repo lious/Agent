@@ -697,7 +697,16 @@ class _InterchangeDialogState extends State<_InterchangeDialog> {
 Future<void> showProfessionalQueue(
   BuildContext context,
   ProfessionalWorkbenchController c,
-) => showDialog<void>(
+) {
+  // Design 3.10: reuse foundation export option keys/labels; pin at enqueue.
+  var exportResolutionKey = 'followCanvas';
+  var exportPortrait = false;
+  final exportCustomWidth = TextEditingController();
+  final exportCustomHeight = TextEditingController();
+  var exportFrameRateKey = 'followSequence';
+  var exportAudioSampleRateKey = '48000';
+  var exportVideoBitrateTierKey = '';
+  return showDialog<void>(
   context: context,
   builder: (context) => AnimatedBuilder(
     animation: c.session,
@@ -736,11 +745,131 @@ Future<void> showProfessionalQueue(
                       '进行中的这一次成片用的是任务开始时固定的那一版；之后的单独编辑留给之后的导出',
                       key: Key('pro-queue-export-task-fixed-mark'),
                     ),
+                  if (c.exportCloneSeparateEditListText != null)
+                    Text(
+                      c.exportCloneSeparateEditListText!,
+                      key: const Key('pro-queue-export-clone-edit-list'),
+                    ),
                   ...phase6FiltergraphQueueWidgets(c),
                   ...phase9AiPipelineCompileWidgets(c),
                   ...phase10DeliveryMatrixWidgets(c),
                   ...phase10ProjectArchiveWidgets(c),
                   ...phase11HardwareCodecWidgets(c),
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<String>(
+                    key: const Key('export-resolution'),
+                    value: exportResolutionKey,
+                    decoration: const InputDecoration(
+                      labelText: 'Export resolution (design 3.10)',
+                    ),
+                    items: const [
+                      DropdownMenuItem(
+                        value: 'followCanvas',
+                        child: Text('Follow canvas'),
+                      ),
+                      DropdownMenuItem(value: '720', child: Text('720P')),
+                      DropdownMenuItem(value: '1080', child: Text('1080P')),
+                      DropdownMenuItem(value: '2k', child: Text('2K')),
+                      DropdownMenuItem(value: '4k', child: Text('4K')),
+                      DropdownMenuItem(value: 'custom', child: Text('Custom')),
+                    ],
+                    onChanged: (v) => update(() {
+                      exportResolutionKey = v ?? 'followCanvas';
+                    }),
+                  ),
+                  CheckboxListTile(
+                    key: const Key('export-portrait'),
+                    value: exportPortrait,
+                    onChanged: (v) => update(() {
+                      exportPortrait = v ?? false;
+                    }),
+                    title: const Text('Portrait (swap named width/height)'),
+                    controlAffinity: ListTileControlAffinity.leading,
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                  if (exportResolutionKey == 'custom') ...[
+                    TextField(
+                      key: const Key('export-custom-width'),
+                      controller: exportCustomWidth,
+                      decoration: const InputDecoration(
+                        labelText: 'Custom width',
+                      ),
+                      keyboardType: TextInputType.number,
+                    ),
+                    TextField(
+                      key: const Key('export-custom-height'),
+                      controller: exportCustomHeight,
+                      decoration: const InputDecoration(
+                        labelText: 'Custom height',
+                      ),
+                      keyboardType: TextInputType.number,
+                    ),
+                  ],
+                  DropdownButtonFormField<String>(
+                    key: const Key('export-frame-rate'),
+                    value: exportFrameRateKey,
+                    decoration: const InputDecoration(
+                      labelText: 'Export frame rate',
+                    ),
+                    items: const [
+                      DropdownMenuItem(
+                        value: 'followSequence',
+                        child: Text('Follow sequence'),
+                      ),
+                      DropdownMenuItem(value: '24', child: Text('24')),
+                      DropdownMenuItem(value: '25', child: Text('25')),
+                      DropdownMenuItem(value: '30', child: Text('30')),
+                      DropdownMenuItem(value: '50', child: Text('50')),
+                      DropdownMenuItem(value: '60', child: Text('60')),
+                    ],
+                    onChanged: (v) => update(() {
+                      exportFrameRateKey = v ?? 'followSequence';
+                    }),
+                  ),
+                  DropdownButtonFormField<String>(
+                    key: const Key('export-audio-sample-rate'),
+                    value: exportAudioSampleRateKey,
+                    decoration: const InputDecoration(
+                      labelText:
+                          'Export audio sample rate (file; program stays 48 kHz)',
+                    ),
+                    items: const [
+                      DropdownMenuItem(
+                        value: '48000',
+                        child: Text('48000 Hz'),
+                      ),
+                      DropdownMenuItem(
+                        value: '44100',
+                        child: Text('44100 Hz'),
+                      ),
+                    ],
+                    onChanged: (v) => update(() {
+                      exportAudioSampleRateKey = v ?? '48000';
+                    }),
+                  ),
+                  DropdownButtonFormField<String>(
+                    key: const Key('export-video-bitrate-tier'),
+                    value: exportVideoBitrateTierKey.isEmpty
+                        ? ''
+                        : exportVideoBitrateTierKey,
+                    decoration: const InputDecoration(
+                      labelText:
+                          'Video bitrate tier (label only; not applied to encode yet)',
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: '', child: Text('Unset')),
+                      DropdownMenuItem(value: 'lower', child: Text('Lower')),
+                      DropdownMenuItem(
+                        value: 'recommended',
+                        child: Text('Recommended'),
+                      ),
+                      DropdownMenuItem(value: 'higher', child: Text('Higher')),
+                      DropdownMenuItem(value: 'custom', child: Text('Custom')),
+                    ],
+                    onChanged: (v) => update(() {
+                      exportVideoBitrateTierKey = v ?? '';
+                    }),
+                  ),
                   const SizedBox(height: 8),
                   Wrap(
                     children: [
@@ -753,7 +882,28 @@ Future<void> showProfessionalQueue(
                         TextButton(
                           key: Key('pro-queue-enqueue-${preset.id.name}'),
                           onPressed: () => update(() {
-                            c.enqueue(preset);
+                            final selection =
+                                exchange.buildExportOutputSelectionFromUi(
+                              resolutionKey: exportResolutionKey,
+                              portrait: exportPortrait,
+                              customWidth: exportResolutionKey == 'custom'
+                                  ? int.tryParse(
+                                      exportCustomWidth.text.trim(),
+                                    )
+                                  : null,
+                              customHeight: exportResolutionKey == 'custom'
+                                  ? int.tryParse(
+                                      exportCustomHeight.text.trim(),
+                                    )
+                                  : null,
+                              frameRateKey: exportFrameRateKey,
+                              audioSampleRateKey: exportAudioSampleRateKey,
+                              videoBitrateTierKey:
+                                  exportVideoBitrateTierKey.isEmpty
+                                  ? null
+                                  : exportVideoBitrateTierKey,
+                            );
+                            c.enqueue(preset, outputSelection: selection);
                           }),
                           child: Text('入队 ${preset.id.name}'),
                         ),
@@ -874,7 +1024,11 @@ Future<void> showProfessionalQueue(
       },
     ),
   ),
-);
+).whenComplete(() {
+    exportCustomWidth.dispose();
+    exportCustomHeight.dispose();
+  });
+}
 
 String _captionPreview(
   ProfessionalWorkbenchController c,

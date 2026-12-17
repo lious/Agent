@@ -4,8 +4,20 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Studio Web development</title>
-  <!-- ADR 0594: real WebCodecs + mediabunny encode bridge -->
+  <!-- ADR 0594: real WebCodecs + mediabunny encode bridge (not program compositor) -->
   <script type="module" src="/studio_web_encode.mjs"></script>
+  <!-- Same native studio_media.cpp wasm compositor (MEMFS). Not WebCodecs substitute. -->
+  <script src="/studio_media_wasm/studio_media.js"></script>
+  <script src="/studio_media_wasm/studio_media_wasm_host_browser.js"></script>
+  <script>
+    // Kick host init early; Flutter WasmStudioMedia waits on studioMediaWasmHost.
+    window.__studioMediaWasmReady = (async function () {
+      if (typeof bootstrapStudioMediaWasmHost === 'function') {
+        await bootstrapStudioMediaWasmHost();
+      }
+      return !!globalThis.studioMediaWasmHost;
+    })();
+  </script>
 </head>
 <body>
   <script src="/flutter_bootstrap.js" async></script>

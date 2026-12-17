@@ -18,6 +18,9 @@
     "studio_document": {
       "path": "../../packages/studio_document"
     },
+    "studio_sdk": {
+      "path": "../../packages/studio_sdk"
+    },
     "studio_harness": {
       "path": "../../packages/studio_harness"
     },
@@ -44,7 +47,8 @@
     },
     "studio_nle_ops": {
       "path": "../../packages/studio_nle_ops"
-    }
+    },
+    "crypto": "^3.0.6"
   },
   "dev_dependencies": {
     "flutter_test": {

@@ -57,18 +57,14 @@ final class ExportBakeApplyPlan {
               appliedVideoFilterComplex,
               exportBakeApplyVideoTerminalPad,
             )) {
-          throw ArgumentError(
-            'an OK video apply graph must end at [vout]',
-          );
+          throw ArgumentError('an OK video apply graph must end at [vout]');
         }
         if (appliedAudioFilterComplex.isNotEmpty &&
             !exportBakeApplyEndsAtTerminal(
               appliedAudioFilterComplex,
               exportBakeApplyAudioTerminalPad,
             )) {
-          throw ArgumentError(
-            'an OK audio apply graph must end at [aout]',
-          );
+          throw ArgumentError('an OK audio apply graph must end at [aout]');
         }
         if (exportBakeApplyContainsForbiddenToken(combined) ||
             exportBakeApplyHasUnparseablePads(combined)) {
@@ -164,15 +160,15 @@ final class ExportBakeApplyPlan {
             item is Map<String, Object?>
                 ? item
                 : (item is Map
-                    ? {
-                        for (final entry in item.entries)
-                          entry.key.toString(): entry.value,
-                      }
-                    : (throw ArgumentError.value(
-                        item,
-                        'issues[]',
-                        'must be an object',
-                      ))),
+                      ? {
+                          for (final entry in item.entries)
+                            entry.key.toString(): entry.value,
+                        }
+                      : (throw ArgumentError.value(
+                          item,
+                          'issues[]',
+                          'must be an object',
+                        ))),
           ),
       ],
       schemaVersion: json.containsKey('schemaVersion')
@@ -213,16 +209,16 @@ final class ExportBakeApplyPlan {
   }
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'appliedAudioFilterComplex': appliedAudioFilterComplex,
-        'appliedVideoFilterComplex': appliedVideoFilterComplex,
-        'combinedFilterComplex': combinedFilterComplex,
-        'coverageNotes': coverageNotes,
-        'filterComplexArgv': filterComplexArgv,
-        'issues': [for (final issue in issues) issue.toJson()],
-        'ok': ok,
-        'request': request.toJson(),
-        'schemaVersion': schemaVersion,
-      };
+    'appliedAudioFilterComplex': appliedAudioFilterComplex,
+    'appliedVideoFilterComplex': appliedVideoFilterComplex,
+    'combinedFilterComplex': combinedFilterComplex,
+    'coverageNotes': coverageNotes,
+    'filterComplexArgv': filterComplexArgv,
+    'issues': [for (final issue in issues) issue.toJson()],
+    'ok': ok,
+    'request': request.toJson(),
+    'schemaVersion': schemaVersion,
+  };
 
   String toCanonicalJsonString() =>
       exportBakeApplyEncodeCanonicalJson(toJson());
@@ -242,14 +238,14 @@ final class ExportBakeApplyPlan {
 
   @override
   int get hashCode => Object.hash(
-        ok,
-        request,
-        appliedVideoFilterComplex,
-        appliedAudioFilterComplex,
-        combinedFilterComplex,
-        filterComplexArgv.length,
-        coverageNotes.length,
-        issues.length,
-        schemaVersion,
-      );
+    ok,
+    request,
+    appliedVideoFilterComplex,
+    appliedAudioFilterComplex,
+    combinedFilterComplex,
+    filterComplexArgv.length,
+    coverageNotes.length,
+    issues.length,
+    schemaVersion,
+  );
 }

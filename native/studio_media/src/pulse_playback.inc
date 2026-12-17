@@ -34,7 +34,8 @@ struct PulsePlayback {
     const auto path = r.at("path").get<std::string>();
     total = r.at("sampleCount").get<int64_t>();
     base = r.value("startSample", int64_t{0});
-    if (total < 1 || total > 120 * 48000 || base < 0 || base >= total)
+    // Align with Dart prepareAudioMaxSampleCount (8h @ 48k); keep resource top.
+    if (total < 1 || total > 8LL * 3600 * 48000 || base < 0 || base >= total)
       throw Error("PLAYBACK_RANGE");
     auto sink = r.value("sink", std::string{});
     if (sink.size() > 128 ||

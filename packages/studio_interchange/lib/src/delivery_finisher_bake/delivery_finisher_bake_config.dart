@@ -51,12 +51,7 @@ enum DeliveryFinisherBakePreset {
 
   /// Echo the declared segment list / source geometry only; empty
   /// filter graph. Does not invent a bake.
-  reportOnly(
-    'report_only',
-    'Report Only',
-    '仅回显交付精修烘焙摘要',
-    <String>[],
-  );
+  reportOnly('report_only', 'Report Only', '仅回显交付精修烘焙摘要', <String>[]);
 
   const DeliveryFinisherBakePreset(
     this.id,
@@ -81,10 +76,10 @@ enum DeliveryFinisherBakePreset {
   /// All catalogued presets, in declaration order.
   static const List<DeliveryFinisherBakePreset> catalog =
       <DeliveryFinisherBakePreset>[
-    DeliveryFinisherBakePreset.cropThenBlack1s,
-    DeliveryFinisherBakePreset.cropThenBlack2s,
-    DeliveryFinisherBakePreset.reportOnly,
-  ];
+        DeliveryFinisherBakePreset.cropThenBlack1s,
+        DeliveryFinisherBakePreset.cropThenBlack2s,
+        DeliveryFinisherBakePreset.reportOnly,
+      ];
 
   /// Workbench default suggestion (Phase 36 plan §36.02).
   static const DeliveryFinisherBakePreset workbenchDefault =

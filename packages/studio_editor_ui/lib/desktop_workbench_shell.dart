@@ -62,6 +62,8 @@ class DesktopWorkbenchShell extends StatelessWidget {
     this.mediaBin,
     this.mediaToolbar,
     this.programCompositor,
+    this.programAudioEvaluator,
+    this.programAudioScratchDirectory,
   });
 
   final DesktopWorkbenchSession session;
@@ -89,6 +91,8 @@ class DesktopWorkbenchShell extends StatelessWidget {
   final WaveformPeakCachePort? waveformCache;
   final Widget? mediaBin, mediaToolbar;
   final doc.S1ProgramCompositor? programCompositor;
+  final doc.ProductShellProgramAudioEvaluator? programAudioEvaluator;
+  final String? programAudioScratchDirectory;
 
   @override
   Widget build(BuildContext context) {
@@ -119,6 +123,13 @@ class DesktopWorkbenchShell extends StatelessWidget {
     session.professional.renderPayloadExists = renderPayloadExists;
     if (programCompositor != null) {
       session.professional.programCompositor = programCompositor;
+    }
+    if (programAudioEvaluator != null) {
+      session.professional.programAudioEvaluator = programAudioEvaluator;
+    }
+    if (programAudioScratchDirectory != null) {
+      session.professional.programAudioScratchDirectory =
+          programAudioScratchDirectory;
     }
     return ListenableBuilder(
       listenable: Listenable.merge([session, drafts]),

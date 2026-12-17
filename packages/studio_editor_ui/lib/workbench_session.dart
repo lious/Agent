@@ -319,6 +319,16 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   String? demoPreRenderSourcePath;
   String demoProxyOutputDir = '';
   String demoPreRenderOutputDir = '';
+  /// Source geometry for [generateDemoHighResProxy]. Defaults match the
+  /// historical demo-4K placeholder. Callers set these to the real source
+  /// size when known; this library stays free of dart:io probing.
+  int demoProxySourceWidth = 3840;
+  int demoProxySourceHeight = 2160;
+
+  /// Optional host probe for the real source size. This library stays free of
+  /// dart:io. When null, the placeholder 3840×2160 remains.
+  Future<({int width, int height})?> Function(String path)?
+  demoProxyDimensionProbe;
   // Phase 10.01 — background idle scheduler demo state (Web-safe).
   final BackgroundMediaJobScheduler backgroundScheduler =
       BackgroundMediaJobScheduler();
@@ -339,6 +349,13 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     }
     return result;
   }
+
+  /// Media-bin original file URIs keyed by media-bin id. Unlike
+  /// [mediaSources] this ignores proxyMode / proxyOverride, so program audio
+  /// reads the same original file that product picture sampling uses.
+  Map<String, String> get originalMediaBinUriByAssetId => {
+    for (final entry in _media) entry.id: entry.source.uri,
+  };
 
   void putMedia(MediaBinEntry entry) {
     _pushUndo();
@@ -509,15 +526,51 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   }
 
   Future<void> generateDemoHighResProxy() async {
+    var sourceForProbe = demoProxySourcePath;
+    if (sourceForProbe == null || sourceForProbe.isEmpty) {
+      for (final entry in _media) {
+        if (entry.type == MediaBinType.video && entry.source.uri.isNotEmpty) {
+          sourceForProbe = entry.source.uri;
+          break;
+        }
+      }
+    }
+    final probe = demoProxyDimensionProbe;
+    if (probe != null && sourceForProbe != null && sourceForProbe.isNotEmpty) {
+      final size = await probe(sourceForProbe);
+      if (size != null && size.width >= 2 && size.height >= 2) {
+        demoProxySourceWidth = size.width;
+        demoProxySourceHeight = size.height;
+      }
+    }
     final policy = const HighResProxyPolicy();
+    // Design 3.10: product demo generates the proxy720p tier (not quarter for
+    // hardcoded 4K). Short side <= 720 returns null and skips.
     final plan = policy.plan(
       sourceHash:
           '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
-      width: 3840,
-      height: 2160,
+      width: demoProxySourceWidth,
+      height: demoProxySourceHeight,
+      preferredTier: HighResProxyTier.proxy720p,
     );
     lastHighResProxyPlan = plan;
-    final source = demoProxySourcePath;
+    if (plan == null) {
+      // Design 3.10: proxy720p is not generated when source short side <= 720.
+      highResProxyReady = false;
+      highResProxyPath = null;
+      proxyPrerenderNote = '源短边不大于 720，不生成代理 720P';
+      notifyListeners();
+      return;
+    }
+    var source = demoProxySourcePath;
+    if (source == null || source.isEmpty) {
+      for (final entry in _media) {
+        if (entry.type == MediaBinType.video && entry.source.uri.isNotEmpty) {
+          source = entry.source.uri;
+          break;
+        }
+      }
+    }
     if (source == null || source.isEmpty || demoProxyOutputDir.isEmpty) {
       // UI-only path: mark plan ready without IO when no desktop source wired.
       if (proxyTranscoder is UnavailableProxyTranscoder) {
@@ -705,6 +758,10 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   int? outPointUs;
   bool isPlaying = false;
   int shuttleRate = 0;
+
+  /// Set by [scrubTo] when the playhead drag started while playing.
+  /// The monitor consumes it: native pause, then seek. Not a stop.
+  bool pauseProgramAudioBeforeSeek = false;
 
   /// Discrete J-K-L HUD rates: -2, -1, 0, 1, 2 (does not climb to ±8).
   static const List<int> kShuttleHudRates = [-2, -1, 0, 1, 2];
@@ -986,9 +1043,17 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     }
   }
 
+  /// Playhead drag is seek. Picture follows the new playhead.
+  ///
+  /// If the transport was playing before this seek, pause it first, then seek.
+  /// If it was not playing, seek only. Does not use stop for this drag.
   void scrubTo(int us) {
+    if (isPlaying) {
+      isPlaying = false;
+      shuttleRate = 0;
+      pauseProgramAudioBeforeSeek = true;
+    }
     playheadUs = us.clamp(0, timelineDurationUs);
-    isPlaying = false;
     notifyListeners();
   }
 

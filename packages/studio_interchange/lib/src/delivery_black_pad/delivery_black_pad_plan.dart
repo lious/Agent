@@ -306,10 +306,8 @@ final class DeliveryBlackPadPlan {
                   'must be a string',
                 )),
       ],
-      schemaVersion: deliveryBlackPadOptionalJsonString(
-            json,
-            'schemaVersion',
-          ) ??
+      schemaVersion:
+          deliveryBlackPadOptionalJsonString(json, 'schemaVersion') ??
           deliveryBlackPadSchemaVersion,
     );
   }

@@ -1775,6 +1775,27 @@ const projectSchemaJson = r'''
         {
           "properties": {
             "type": {
+              "enum": ["fileLut", "lut3d", "lut"]
+            },
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "cubeText": {
+                  "type": "string",
+                  "maxLength": 16777216
+                },
+                "path": {
+                  "type": "string",
+                  "maxLength": 4096
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "type": {
               "type": "string",
               "pattern": "^[a-z][a-z0-9_.-]+/[A-Za-z0-9_.-]+$"
             },

@@ -1,4 +1,5 @@
 import 'clip_gain.dart';
+import 'time.dart';
 
 /// Normalized timeline snapshot used as program-compositor input.
 ///
@@ -14,6 +15,9 @@ final class NormalizedTimelineSnapshot {
     required Map<String, OfficialClipGain> clipGainsByClipId,
     required this.includeEmbeddedAudioInProgramAudio,
     Map<String, dynamic>? fixedProjectJson,
+    Map<String, String>? mediaBinUriByAssetId,
+    this.captionSequenceFps,
+    List<Map<String, dynamic>>? programEffects,
   })  : mediaVersionsByClipId = Map.unmodifiable(mediaVersionsByClipId),
         captionEntries = List.unmodifiable(
           captionEntries.map((e) => Map<String, dynamic>.unmodifiable(e)),
@@ -24,6 +28,14 @@ final class NormalizedTimelineSnapshot {
             ? null
             : Map<String, dynamic>.unmodifiable(
                 Map<String, dynamic>.from(fixedProjectJson),
+              ),
+        mediaBinUriByAssetId = mediaBinUriByAssetId == null
+            ? null
+            : Map<String, String>.unmodifiable(mediaBinUriByAssetId),
+        programEffects = programEffects == null
+            ? null
+            : List.unmodifiable(
+                programEffects.map((e) => Map<String, dynamic>.unmodifiable(e)),
               );
 
   final Map<String, String> mediaVersionsByClipId;
@@ -39,6 +51,24 @@ final class NormalizedTimelineSnapshot {
   /// frame sources must sample this document — not the live editing project.
   /// Monitor / live playback leaves this null.
   final Map<String, dynamic>? fixedProjectJson;
+
+  /// Media-bin original URIs pinned for this export task at enqueue.
+  /// Not stored on ProjectDocument assets: `externalLocator` is a schema Id,
+  /// not a file path. Null means picture sampling uses the live
+  /// [previewAssetUriResolver] (monitor). Non-null, including empty, means
+  /// export picture sampling uses only this map and must not fall back to a
+  /// later live media-bin resolver.
+  final Map<String, String>? mediaBinUriByAssetId;
+
+  /// Sequence frame rate used only for caption glyph hit testing.
+  /// Monitor may set this from the live workbench sequence without setting
+  /// [fixedProjectJson], which would make picture sampling use a frozen
+  /// export document instead of the live workbench document.
+  final FrameRate? captionSequenceFps;
+
+  /// Timeline-bound effects for compositor stages (file LUT, …) when
+  /// [fixedProjectJson] is null (monitor). Export uses [fixedProjectJson].
+  final List<Map<String, dynamic>>? programEffects;
 }
 
 /// Same user limiter choice for preview and export. Not a UI control name.

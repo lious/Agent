@@ -130,10 +130,9 @@ List<T> deliveryBlackPadUnmodifiableList<T>(Iterable<T> source) =>
 
 Map<String, Object?> deliveryBlackPadUnmodifiableMap(
   Map<String, Object?> source,
-) =>
-    Map<String, Object?>.unmodifiable(<String, Object?>{
-      for (final entry in source.entries) entry.key: entry.value,
-    });
+) => Map<String, Object?>.unmodifiable(<String, Object?>{
+  for (final entry in source.entries) entry.key: entry.value,
+});
 
 String deliveryBlackPadRequireJsonString(
   Map<String, Object?> json,
@@ -297,9 +296,7 @@ String deliveryBlackPadEncodeCanonicalValue(Object? value) {
     return deliveryBlackPadEncodeCanonicalString(value);
   }
   if (value is List) {
-    return '[${[
-      for (final item in value) deliveryBlackPadEncodeCanonicalValue(item),
-    ].join(',')}]';
+    return '[${[for (final item in value) deliveryBlackPadEncodeCanonicalValue(item)].join(',')}]';
   }
   if (value is Map) {
     final entries = <String, Object?>{

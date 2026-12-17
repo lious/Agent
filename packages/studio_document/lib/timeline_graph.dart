@@ -1,9 +1,11 @@
+import 'retime.dart';
 import 'package:studio_contracts/studio_contracts.dart';
 
 import 'studio_document.dart';
 
 /// Admitted single-video-track graph with scalar/keyframed opacity over black.
-/// Not the complete multi-track/all-parameters/GPU RenderGraph.
+/// Multi-video-track stacking for the program compositor lives in
+/// [S1NativeCpuFrameSource] (design §4.7); this graph API stays single-track.
 /// Selection and source mapping use exact project rationals and half-open ranges.
 final class TimelineVideoPoint {
   const TimelineVideoPoint(
@@ -31,10 +33,21 @@ final class TimelineVideoPoint {
 }
 
 final class TimelineVideoGraph {
-  TimelineVideoGraph(ProjectDocument project) : snapshotHash = project.hash {
+  /// [allowSourceCanvasMismatch] is for compositor program-frame sampling
+  /// only (S1NativeCpuFrameSource): a video source whose size differs from
+  /// the sequence canvas is placed on the canvas by proportional fit + pad
+  /// after decode, the same way image Asset clips already are. Preserved
+  /// resource adoption and every other caller keep the default refusal.
+  TimelineVideoGraph(
+    ProjectDocument project, {
+    this.allowSourceCanvasMismatch = false,
+    /// Sampling-only: keep caption-bearing docs without drawing captions here.
+    /// Callers must redraw via the program compositor (design 3.11 item 5).
+    bool ignoreCaptionsForSampling = false,
+  }) : snapshotHash = project.hash {
     requireLocalEditingWritable(project);
     final d = project.toJson(), s = d['sequences'][0];
-    if ((d['captions'] as List).isNotEmpty) {
+    if (!ignoreCaptionsForSampling && (d['captions'] as List).isNotEmpty) {
       throw const StudioException('CAPTION_RENDER_POLICY_NOT_IMPLEMENTED');
     }
     duration = Q.fromJson(s['duration']);
@@ -51,19 +64,30 @@ final class TimelineVideoGraph {
       throw const StudioException('TIMELINE_PIXEL_ASPECT_UNSUPPORTED');
     }
     final width = canvas['width'] as int, height = canvas['height'] as int;
-    final longest = width > height ? width : height;
-    previewWidth = longest <= 128
-        ? width
-        : (width * 128 ~/ longest).clamp(1, 128);
-    previewHeight = longest <= 128
-        ? height
-        : (height * 128 ~/ longest).clamp(1, 128);
+    // Design v6 §6.4 S1: program/gap frames use composed canvas size.
+    // Monitor display may still proportionally downscale after compose.
+    // Design 3.10 / user t552u: spatial limit matches schema canvas max 8192.
+    if (width < 1 ||
+        height < 1 ||
+        width > 8192 ||
+        height > 8192) {
+      throw const StudioException('FRAME_SIZE_LIMIT');
+    }
+    previewWidth = width;
+    previewHeight = height;
     _document = d;
     _frameRate = FrameRate(s['frameRate']['n'], s['frameRate']['d']);
     final assets = {for (final a in d['assets']) a['id']: a};
     final tracks = (s['tracks'] as List)
         .where((t) => t['kind'] == 'video')
         .toList();
+    // S5: this graph is single-video-track only. Multi-track compose/export
+    // use encodeS1 stack and skip constructing TimelineVideoGraph. Refuse
+    // here before tracks.single StateError.
+    admitS5ProgramScope(
+      videoTrackCount: tracks.length,
+      clipRates: const [],
+    );
     _items = tracks.isEmpty
         ? []
         : List<Map<String, dynamic>>.from(
@@ -79,22 +103,36 @@ final class TimelineVideoGraph {
         }
       }
       if (clip['source'] != null) {
-        final source = clip['source'], asset = assets[source['id']];
-        final stream = (asset['streams'] as List).singleWhere(
-          (s) => s['id'] == source['streamId'],
-        );
-        if (stream['width'] != canvas['width'] ||
-            stream['height'] != canvas['height']) {
-          throw const StudioException('TIMELINE_SCALING_UNSUPPORTED');
+        final source = clip['source'];
+        final asset = assets[source['id']];
+        // I-008 / s4: image Asset clips use streamId=null and empty streams.
+        // Do not singleWhere on streams — that threw StateError and blocked S1.
+        if (asset != null && asset['kind'] == 'image') {
+          if (source['streamId'] != null) {
+            throw const StudioException('SOURCE_STREAM_MISMATCH');
+          }
+        } else {
+          if (asset == null) {
+            throw const StudioException('REF_NOT_FOUND');
+          }
+          final stream = (asset['streams'] as List).singleWhere(
+            (s) => s['id'] == source['streamId'],
+          );
+          if (!allowSourceCanvasMismatch &&
+              (stream['width'] != canvas['width'] ||
+                  stream['height'] != canvas['height'])) {
+            throw const StudioException('TIMELINE_SCALING_UNSUPPORTED');
+          }
         }
       }
-      if (clip['source'] != null &&
-          Q.fromJson(clip['timeMap']['rate']) != Q.of(1)) {
-        throw const StudioException('RETIME_RENDER_NOT_IMPLEMENTED');
+      if (clip['source'] != null) {
+        // Design 3.11 item 10: linear + piecewise via RetimeMap; curves refuse.
+        RetimeMap.fromClipTimeMap(clip as Map);
       }
     }
   }
   final String snapshotHash;
+  final bool allowSourceCanvasMismatch;
   late final Q duration;
   late final Map<String, dynamic> _document;
   late final FrameRate _frameRate;
@@ -175,8 +213,10 @@ final class TimelineVideoGraph {
     c['source']['id'] as String,
     c['source']['version'] as String,
     Q.fromJson(c['sourceRange']['start']) +
-        (time - Q.fromJson(c['timelineRange']['start'])) *
-            Q.fromJson(c['timeMap']['rate']),
+        clipSourceOffsetAt(
+          c,
+          time - Q.fromJson(c['timelineRange']['start']),
+        ),
     clipOpacityQ16(
       _document,
       c,
@@ -389,7 +429,7 @@ final class TimelineVideoGraph {
         source['id'] as String,
         source['version'] as String,
         Q.fromJson(c['sourceRange']['start']) +
-            (time - start) * Q.fromJson(c['timeMap']['rate']),
+            clipSourceOffsetAt(c, time - start),
         clipOpacityQ16(_document, c, time - start),
         clipTransform2d(_document, c, time - start),
         null,

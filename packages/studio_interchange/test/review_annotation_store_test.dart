@@ -55,38 +55,30 @@ void main() {
 
   test('filters by status, author, time range, keyword, and attachment', () {
     final store = seeded();
-    expect(
-      store.list(status: ReviewAnnotationStatus.open).map((a) => a.id),
-      ['ann-early', 'ann-late'],
-    );
-    expect(
-      store.list(author: 'Alice').map((a) => a.id),
-      ['ann-early', 'ann-mid'],
-    );
-    expect(
-      store.list(from: f(24), to: f(48)).map((a) => a.id),
-      ['ann-mid', 'ann-late'],
-    );
-    expect(
-      store.list(keyword: 'color grade').single.id,
+    expect(store.list(status: ReviewAnnotationStatus.open).map((a) => a.id), [
       'ann-early',
-    );
-    expect(
-      store.list(attachmentHash: 'SHA256:$testSha').single.id,
       'ann-late',
-    );
+    ]);
+    expect(store.list(author: 'Alice').map((a) => a.id), [
+      'ann-early',
+      'ann-mid',
+    ]);
+    expect(store.list(from: f(24), to: f(48)).map((a) => a.id), [
+      'ann-mid',
+      'ann-late',
+    ]);
+    expect(store.list(keyword: 'color grade').single.id, 'ann-early');
+    expect(store.list(attachmentHash: 'SHA256:$testSha').single.id, 'ann-late');
   });
 
   test('add, update, resolve, reopen, and remove maintain store state', () {
     final store = ReviewAnnotationStore(defaultFrameRate: rate);
-    final created = store.add(
-      frames: 10,
-      author: 'Ada',
-      body: 'Check framing',
-    );
+    final created = store.add(frames: 10, author: 'Ada', body: 'Check framing');
     expect(created.id, 'ann-1');
-    expect(store.setStatus(created.id, ReviewAnnotationStatus.resolved).status,
-        ReviewAnnotationStatus.resolved);
+    expect(
+      store.setStatus(created.id, ReviewAnnotationStatus.resolved).status,
+      ReviewAnnotationStatus.resolved,
+    );
     expect(store.reopen(created.id).status, ReviewAnnotationStatus.open);
     final updated = store.update(
       created.id,
@@ -119,18 +111,12 @@ void main() {
     expect(imported.warnings, isEmpty);
     expect(fresh.list(), store.list());
     expect(fresh.exportJson(), first);
-    expect(
-      fresh.get('ann-late')!.createdAt,
-      '2026-12-03T00:00:00.000Z',
-    );
+    expect(fresh.get('ann-late')!.createdAt, '2026-12-03T00:00:00.000Z');
   });
 
   test('Markdown checklist export and import is a lossless round-trip', () {
     final store = seeded();
-    store.update(
-      'ann-early',
-      body: 'Fix the color grade.\nHold on the smile.',
-    );
+    store.update('ann-early', body: 'Fix the color grade.\nHold on the smile.');
     final markdown = store.exportMarkdown();
     expect(markdown.contains('# Studio Review Annotations'), isTrue);
     expect(markdown.contains('## [open] ann-early @ 00:00:00:12'), isTrue);
@@ -184,72 +170,68 @@ void main() {
     expect(badMarkdown.ok, isFalse);
   });
 
-  test('invalid attachment hashes, empty authors, and conflicting anchors fail',
-      () {
-    final store = ReviewAnnotationStore(defaultFrameRate: rate);
-    expect(
-      () => store.add(frames: 1, author: 'Ada', attachmentHash: 'deadbeef'),
-      throwsArgumentError,
-    );
-    expect(() => store.add(frames: 1, author: '  '), throwsArgumentError);
-    expect(
-      () => store.add(
-        time: f(12),
-        frames: 13,
-        author: 'Ada',
-      ),
-      throwsArgumentError,
-    );
-    expect(
-      () => store.add(
-        frames: 12,
-        timecode: '00:00:00:00',
-        author: 'Ada',
-      ),
-      throwsArgumentError,
-    );
-    store.add(id: 'dup', frames: 0, author: 'Ada');
-    expect(
-      () => store.add(id: 'dup', frames: 1, author: 'Ada'),
-      throwsArgumentError,
-    );
-  });
+  test(
+    'invalid attachment hashes, empty authors, and conflicting anchors fail',
+    () {
+      final store = ReviewAnnotationStore(defaultFrameRate: rate);
+      expect(
+        () => store.add(frames: 1, author: 'Ada', attachmentHash: 'deadbeef'),
+        throwsArgumentError,
+      );
+      expect(() => store.add(frames: 1, author: '  '), throwsArgumentError);
+      expect(
+        () => store.add(time: f(12), frames: 13, author: 'Ada'),
+        throwsArgumentError,
+      );
+      expect(
+        () => store.add(frames: 12, timecode: '00:00:00:00', author: 'Ada'),
+        throwsArgumentError,
+      );
+      store.add(id: 'dup', frames: 0, author: 'Ada');
+      expect(
+        () => store.add(id: 'dup', frames: 1, author: 'Ada'),
+        throwsArgumentError,
+      );
+    },
+  );
 
-  test('stored annotations are immutable and ignore later caller mutations', () {
-    final store = ReviewAnnotationStore(defaultFrameRate: rate);
-    final hashes = [emptySha, testSha];
-    final added = store.add(
-      id: 'ann-imm',
-      frames: 5,
-      author: 'Ada',
-      body: 'Hold',
-      attachmentHashes: hashes,
-    );
-    hashes[0] = abcSha;
-    expect(store.get('ann-imm')!.attachmentHashes, [emptySha, testSha]);
-    expect(
-      () => added.attachmentHashes.add(abcSha),
-      throwsUnsupportedError,
-    );
-    expect(
-      () => store.list().add(
-            ReviewAnnotation(
-              id: 'x',
-              time: InterchangeTime.zero,
-              frameRate: rate,
-              author: 'Ada',
-              body: '',
-            ),
+  test(
+    'stored annotations are immutable and ignore later caller mutations',
+    () {
+      final store = ReviewAnnotationStore(defaultFrameRate: rate);
+      final hashes = [emptySha, testSha];
+      final added = store.add(
+        id: 'ann-imm',
+        frames: 5,
+        author: 'Ada',
+        body: 'Hold',
+        attachmentHashes: hashes,
+      );
+      hashes[0] = abcSha;
+      expect(store.get('ann-imm')!.attachmentHashes, [emptySha, testSha]);
+      expect(() => added.attachmentHashes.add(abcSha), throwsUnsupportedError);
+      expect(
+        () => store.list().add(
+          ReviewAnnotation(
+            id: 'x',
+            time: InterchangeTime.zero,
+            frameRate: rate,
+            author: 'Ada',
+            body: '',
           ),
-      throwsUnsupportedError,
-    );
-    store.update('ann-imm', body: 'Hold longer');
-    expect(added.body, 'Hold');
-    expect(store.get('ann-imm')!.body, 'Hold longer');
-  });
+        ),
+        throwsUnsupportedError,
+      );
+      store.update('ann-imm', body: 'Hold longer');
+      expect(added.body, 'Hold');
+      expect(store.get('ann-imm')!.body, 'Hold longer');
+    },
+  );
 
   test('SMPTE drop-frame anchors parse and format consistently', () {
-    final store = ReviewAnnotationStore(defaultFrameRate: FrameRate.ntsc2997Drop);
+    final store = ReviewAnnotationStore(
+      defaultFrameRate: FrameRate.ntsc2997Drop,
+    );
     final annotation = store.add(
       timecode: '00:01:00;02',
       author: 'Carol',

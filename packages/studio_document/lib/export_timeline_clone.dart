@@ -153,10 +153,483 @@ ExportTaskFixedContent fixExportCloneForTask(ExportTimelineClone clone) {
   return fixed;
 }
 
-/// Separate-edit list recorded on the clone (fixed version vs export start).
-List<ExportCloneEditRecord> listExportCloneEdits(ExportTimelineClone clone) =>
-    List.unmodifiable(clone._editRecords);
+/// Separate-edit list for this export: structural diff between the version
+/// fixed for this task ([ExportTimelineClone.taskFixedContent]) and the
+/// export-start snapshot ([ExportTimelineClone.exportStartSnapshot]).
+///
+/// Computed from content, not from caller-provided summaries in
+/// `applyExportCloneEdit`: direct mutations of `workingTimeline` are listed
+/// once fixed, and edits reverted back to the snapshot are not listed.
+/// Working-copy edits made after the task fix are not in this list until
+/// [fixExportCloneForTask] fixes a new version. Before any task fix, the
+/// working copy is compared.
+List<ExportCloneEditRecord> listExportCloneEdits(ExportTimelineClone clone) {
+  final compared = clone._taskFixed?.timeline ?? clone.workingTimeline;
+  return List.unmodifiable(
+    _diffExportCloneContent(clone.exportStartSnapshot, compared),
+  );
+}
 
+bool _jsonDeepEquals(Object? a, Object? b) {
+  if (a is Map && b is Map) {
+    if (a.length != b.length) return false;
+    for (final key in a.keys) {
+      if (!b.containsKey(key) || !_jsonDeepEquals(a[key], b[key])) {
+        return false;
+      }
+    }
+    return true;
+  }
+  if (a is List && b is List) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!_jsonDeepEquals(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  return a == b;
+}
+
+Map<String, Map> _byId(Object? list) {
+  final out = <String, Map>{};
+  if (list is! List) return out;
+  for (final item in list) {
+    if (item is Map && item['id'] is String) {
+      out[item['id'] as String] = item;
+    }
+  }
+  return out;
+}
+
+List<String> _orderedIds(Object? list) => [
+  if (list is List)
+    for (final item in list)
+      if (item is Map && item['id'] is String) item['id'] as String,
+];
+
+/// Track items of an embedded ProjectDocument, keyed by item id.
+Map<String, Map> _projectDocumentItems(Object? project) {
+  final out = <String, Map>{};
+  if (project is! Map) return out;
+  final sequences = project['sequences'];
+  if (sequences is! List) return out;
+  for (final seq in sequences) {
+    if (seq is! Map) continue;
+    final tracks = seq['tracks'];
+    if (tracks is! List) continue;
+    for (final track in tracks) {
+      if (track is! Map) continue;
+      final items = track['items'];
+      if (items is! List) continue;
+      for (final item in items) {
+        if (item is Map && item['id'] is String) {
+          out[item['id'] as String] = item;
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/// Track-item ids in document traversal order (sequences → tracks → items).
+List<String> _projectDocumentOrderedIds(Object? project) {
+  final out = <String>[];
+  if (project is! Map) return out;
+  final sequences = project['sequences'];
+  if (sequences is! List) return out;
+  for (final seq in sequences) {
+    if (seq is! Map) continue;
+    final tracks = seq['tracks'];
+    if (tracks is! List) continue;
+    for (final track in tracks) {
+      if (track is! Map) continue;
+      final items = track['items'];
+      if (items is! List) continue;
+      for (final item in items) {
+        if (item is Map && item['id'] is String) {
+          out.add(item['id'] as String);
+        }
+      }
+    }
+  }
+  return out;
+}
+
+void _diffSharedIdOrder(
+  List<String> startOrder,
+  List<String> comparedOrder, {
+  required String noun,
+  required void Function(String) add,
+}) {
+  final shared = startOrder.toSet().intersection(comparedOrder.toSet());
+  final startShared = [
+    for (final id in startOrder)
+      if (shared.contains(id)) id,
+  ];
+  final comparedShared = [
+    for (final id in comparedOrder)
+      if (shared.contains(id)) id,
+  ];
+  if (startShared.join('\u0000') != comparedShared.join('\u0000')) {
+    add(
+      '$noun顺序变化：${startShared.join('、')} → ${comparedShared.join('、')}',
+    );
+  }
+}
+
+/// Copy of [project] with every track's items emptied, to compare the rest.
+Object? _projectDocumentWithoutItems(Object? project) {
+  if (project is! Map) return project;
+  final copy = _deepCopyMap(Map<String, dynamic>.from(project));
+  final sequences = copy['sequences'];
+  if (sequences is List) {
+    for (final seq in sequences) {
+      if (seq is! Map) continue;
+      final tracks = seq['tracks'];
+      if (tracks is! List) continue;
+      for (final track in tracks) {
+        if (track is Map && track['items'] is List) track['items'] = [];
+      }
+    }
+  }
+  return copy;
+}
+
+Object? _positionOf(
+  Map? flatClip,
+  Map? projectItem, {
+  required bool preferProjectDocument,
+}) {
+  if (preferProjectDocument &&
+      projectItem != null &&
+      projectItem.containsKey('timelineRange')) {
+    return projectItem['timelineRange'];
+  }
+  if (flatClip != null && flatClip.containsKey('startUs')) {
+    return {
+      'startUs': flatClip['startUs'],
+      'durationUs': flatClip['durationUs'],
+    };
+  }
+  if (projectItem != null && projectItem.containsKey('timelineRange')) {
+    return projectItem['timelineRange'];
+  }
+  return null;
+}
+
+List<ExportCloneEditRecord> _diffExportCloneContent(
+  Map<String, dynamic> start,
+  Map<String, dynamic> compared,
+) {
+  final out = <ExportCloneEditRecord>[];
+  void add(String summary) => out.add(ExportCloneEditRecord(summary: summary));
+
+  // Clips: flat `clips` plus embedded projectDocument track items.
+  final startFlat = _byId(start['clips']);
+  final comparedFlat = _byId(compared['clips']);
+  final startDoc = _projectDocumentItems(start['projectDocument']);
+  final comparedDoc = _projectDocumentItems(compared['projectDocument']);
+  final clipIds = <String>{
+    ..._orderedIds(start['clips']),
+    ...startDoc.keys,
+    ..._orderedIds(compared['clips']),
+    ...comparedDoc.keys,
+  };
+  final removed = <String>[];
+  final changed = <String>[];
+  final added = <String>[];
+  final startHasDoc = start['projectDocument'] is Map;
+  final comparedHasDoc = compared['projectDocument'] is Map;
+  final useProjectDocument = startHasDoc || comparedHasDoc;
+  for (final id in clipIds) {
+    final inStart = useProjectDocument
+        ? startDoc.containsKey(id)
+        : startFlat.containsKey(id);
+    final inCompared = useProjectDocument
+        ? comparedDoc.containsKey(id)
+        : comparedFlat.containsKey(id);
+    if (inStart && !inCompared) {
+      removed.add(id);
+    } else if (!inStart && inCompared) {
+      added.add(id);
+    } else if (inStart && inCompared) {
+      final startItem = useProjectDocument ? startDoc[id] : startFlat[id];
+      final comparedItem =
+          useProjectDocument ? comparedDoc[id] : comparedFlat[id];
+      if (!_jsonDeepEquals(startItem, comparedItem)) {
+        changed.add(id);
+      }
+    }
+  }
+  if (removed.isNotEmpty) {
+    final remainingMoved = clipIds.any((id) {
+      if (removed.contains(id)) return false;
+      final inStart = startFlat.containsKey(id) || startDoc.containsKey(id);
+      final inCompared =
+          comparedFlat.containsKey(id) || comparedDoc.containsKey(id);
+      if (!inStart || !inCompared) return false;
+      return !_jsonDeepEquals(
+        _positionOf(
+          startFlat[id],
+          startDoc[id],
+          preferProjectDocument: useProjectDocument,
+        ),
+        _positionOf(
+          comparedFlat[id],
+          comparedDoc[id],
+          preferProjectDocument: useProjectDocument,
+        ),
+      );
+    });
+    for (final id in removed) {
+      add(remainingMoved ? '删除片段 $id；其余片段的时间位置有变化' : '删除片段 $id（留空、不前移）');
+    }
+  }
+  for (final id in added) {
+    add('新增片段 $id');
+  }
+  for (final id in changed) {
+    add('片段 $id 内容变化');
+  }
+
+  // When projectDocument is authoritative for export compose, flat `clips`
+  // divergences that do not change the embedded track item must still be
+  // listed — but not as a vague「片段 … 内容变化」.
+  if (useProjectDocument) {
+    final flatIds = <String>{...startFlat.keys, ...comparedFlat.keys};
+    for (final id in flatIds) {
+      final docInStart = startDoc.containsKey(id);
+      final docInCompared = comparedDoc.containsKey(id);
+      if (docInStart != docInCompared) continue;
+      if (docInStart &&
+          docInCompared &&
+          !_jsonDeepEquals(startDoc[id], comparedDoc[id])) {
+        continue;
+      }
+      final flatInStart = startFlat.containsKey(id);
+      final flatInCompared = comparedFlat.containsKey(id);
+      if (flatInStart && !flatInCompared) {
+        add('平面 clips 删除片段 $id');
+      } else if (!flatInStart && flatInCompared) {
+        add('平面 clips 新增片段 $id');
+      } else if (flatInStart &&
+          flatInCompared &&
+          !_jsonDeepEquals(startFlat[id], comparedFlat[id])) {
+        add('平面 clips 片段 $id 内容变化');
+      }
+    }
+    _diffSharedIdOrder(
+      _orderedIds(start['clips']),
+      _orderedIds(compared['clips']),
+      noun: '平面 clips 片段',
+      add: add,
+    );
+  } else {
+    _diffSharedIdOrder(
+      _orderedIds(start['clips']),
+      _orderedIds(compared['clips']),
+      noun: '片段',
+      add: add,
+    );
+  }
+
+  if (useProjectDocument) {
+    _diffSharedIdOrder(
+      _projectDocumentOrderedIds(start['projectDocument']),
+      _projectDocumentOrderedIds(compared['projectDocument']),
+      noun: '片段',
+      add: add,
+    );
+  }
+
+  // Captions: flat `captions`.
+  _diffIdentifiedList(
+    start['captions'],
+    compared['captions'],
+    noun: '字幕',
+    add: add,
+  );
+
+  // Media versions.
+  _diffKeyedMap(
+    start['mediaVersionsByClipId'],
+    compared['mediaVersionsByClipId'],
+    noun: '媒体版本',
+    add: add,
+    showValues: true,
+  );
+
+  // Gains.
+  _diffKeyedMap(
+    start['clipGainsByClipId'],
+    compared['clipGainsByClipId'],
+    noun: '增益',
+    add: add,
+    showValues: false,
+  );
+
+  if (!_jsonDeepEquals(start['captionFonts'], compared['captionFonts'])) {
+    add(
+      '字幕字体变化：${jsonEncode(start['captionFonts'])} → '
+      '${jsonEncode(compared['captionFonts'])}',
+    );
+  }
+
+  // Embedded projectDocument content other than track items.
+  if (start.containsKey('projectDocument') ||
+      compared.containsKey('projectDocument')) {
+    _diffProjectDocumentRemainder(
+      start['projectDocument'],
+      compared['projectDocument'],
+      add: add,
+    );
+  }
+
+  const handled = {
+    'clips',
+    'captions',
+    'mediaVersionsByClipId',
+    'clipGainsByClipId',
+    'captionFonts',
+    'projectDocument',
+  };
+  final otherKeys = <String>{
+    ...start.keys,
+    ...compared.keys,
+  }.where((k) => !handled.contains(k)).toList()..sort();
+  for (final key in otherKeys) {
+    if (start.containsKey(key) != compared.containsKey(key) ||
+        !_jsonDeepEquals(start[key], compared[key])) {
+      add('顶层内容「$key」变化');
+    }
+  }
+  return out;
+}
+
+
+void _diffProjectDocumentRemainder(
+  Object? startProject,
+  Object? comparedProject, {
+  required void Function(String) add,
+}) {
+  final startCopy = _projectDocumentWithoutItems(startProject);
+  final comparedCopy = _projectDocumentWithoutItems(comparedProject);
+  if (_jsonDeepEquals(startCopy, comparedCopy)) return;
+  if (startCopy is! Map || comparedCopy is! Map) {
+    add('工程文档（projectDocument）中轨道片段以外的内容变化');
+    return;
+  }
+  final startMap = Map<String, dynamic>.from(startCopy);
+  final comparedMap = Map<String, dynamic>.from(comparedCopy);
+  _diffIdentifiedList(
+    startMap['captions'],
+    comparedMap['captions'],
+    noun: '工程文档字幕',
+    add: add,
+  );
+  final keys = <String>{
+    ...startMap.keys,
+    ...comparedMap.keys,
+  }.where((k) => k != 'captions').toList()..sort();
+  var named = false;
+  // Caption diff may have named the change. Detect by comparing captions only.
+  if (!_jsonDeepEquals(startMap['captions'], comparedMap['captions'])) {
+    named = true;
+  }
+  for (final key in keys) {
+    if (startMap.containsKey(key) != comparedMap.containsKey(key) ||
+        !_jsonDeepEquals(startMap[key], comparedMap[key])) {
+      add('工程文档（projectDocument）中「$key」变化（不含轨道片段）');
+      named = true;
+    }
+  }
+  if (!named) {
+    add('工程文档（projectDocument）中轨道片段以外的内容变化');
+  }
+}
+
+void _diffIdentifiedList(
+  Object? startList,
+  Object? comparedList, {
+  required String noun,
+  required void Function(String) add,
+}) {
+  final startById = _byId(startList);
+  final comparedById = _byId(comparedList);
+  final ids = <String>{..._orderedIds(startList), ..._orderedIds(comparedList)};
+  for (final id in ids) {
+    final inStart = startById.containsKey(id);
+    final inCompared = comparedById.containsKey(id);
+    if (inStart && !inCompared) {
+      add('删除$noun $id');
+    } else if (!inStart && inCompared) {
+      add('新增$noun $id');
+    } else if (!_jsonDeepEquals(startById[id], comparedById[id])) {
+      add('$noun $id 内容变化');
+    }
+  }
+  final startIdOrder = _orderedIds(startList);
+  final comparedIdOrder = _orderedIds(comparedList);
+  final shared = startIdOrder.toSet().intersection(comparedIdOrder.toSet());
+  final startSharedOrder = [
+    for (final id in startIdOrder)
+      if (shared.contains(id)) id,
+  ];
+  final comparedSharedOrder = [
+    for (final id in comparedIdOrder)
+      if (shared.contains(id)) id,
+  ];
+  if (startSharedOrder.join('\u0000') != comparedSharedOrder.join('\u0000')) {
+    add(
+      '$noun顺序变化：${startSharedOrder.join('、')} → ${comparedSharedOrder.join('、')}',
+    );
+  }
+  // Entries without ids.
+  final startNoId = startList is List
+      ? startList.where((e) => !(e is Map && e['id'] is String)).toList()
+      : startList;
+  final comparedNoId = comparedList is List
+      ? comparedList.where((e) => !(e is Map && e['id'] is String)).toList()
+      : comparedList;
+  if (!_jsonDeepEquals(startNoId, comparedNoId)) {
+    add('$noun列表变化');
+  }
+}
+
+void _diffKeyedMap(
+  Object? startMap,
+  Object? comparedMap, {
+  required String noun,
+  required void Function(String) add,
+  required bool showValues,
+}) {
+  final a = startMap is Map ? startMap : const {};
+  final b = comparedMap is Map ? comparedMap : const {};
+  final keys = <String>{
+    for (final k in a.keys) k.toString(),
+    for (final k in b.keys) k.toString(),
+  }.toList()..sort();
+  for (final key in keys) {
+    final inA = a.containsKey(key);
+    final inB = b.containsKey(key);
+    if (inA && !inB) {
+      add(
+        '片段 $key 的$noun已移除'
+        '${showValues ? '（导出开始时为 ${jsonEncode(a[key])}）' : ''}',
+      );
+    } else if (!inA && inB) {
+      add(
+        '片段 $key 新增$noun'
+        '${showValues ? '：${jsonEncode(b[key])}' : ''}',
+      );
+    } else if (!_jsonDeepEquals(a[key], b[key])) {
+      add(
+        '片段 $key 的$noun变化'
+        '${showValues ? '：${jsonEncode(a[key])} → ${jsonEncode(b[key])}' : ''}',
+      );
+    }
+  }
+}
 
 /// When the clone timeline embeds a ProjectDocument JSON, remove the same
 /// clip ids from track items and leave gaps (do not shift remaining ranges).

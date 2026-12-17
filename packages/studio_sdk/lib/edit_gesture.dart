@@ -251,11 +251,13 @@ extension WorkspaceGestures on StudioWorkspace {
       gesture.preview,
       time,
       trackLiveProject: true,
+      // Same as previewTimelineAt / S1: source≠canvas fits onto sequence canvas.
+      allowSourceCanvasMismatch: true,
     );
     _checkGesture(gesture);
     if (generation != gesture._generation) {
       throw const StudioException('PREVIEW_SUPERSEDED');
     }
-    return frame;
+    return _fitPreviewFrameToSequenceCanvas(frame, gesture.preview);
   }
 }

@@ -28,6 +28,53 @@ final class RetimeMap {
     required this.interpolation,
   }) : knots = List.unmodifiable(knots);
 
+
+  /// Parse clip `timeMap` (linear or piecewise). Unknown kinds / missing
+  /// renderable knots refuse with [RETIME_RENDER_NOT_IMPLEMENTED] or
+  /// [TIME_MAP_MISMATCH] — never invent curve coefficients.
+  factory RetimeMap.fromClipTimeMap(Map clip) {
+    final tm = clip['timeMap'];
+    if (tm is! Map) {
+      throw const StudioException('TIME_MAP_MISMATCH');
+    }
+    final kind = tm['kind'];
+    final range = clip['timelineRange'];
+    if (range is! Map) {
+      throw const StudioException('TIME_MAP_MISMATCH', 'timelineRange');
+    }
+    final duration = Q.fromJson(range['duration']);
+    if (kind == 'linear') {
+      final rate = Q.fromJson(tm['rate']);
+      if (rate <= Q.of(0)) {
+        throw const StudioException('TIME_MAP_MISMATCH');
+      }
+      return RetimeMap.linear(rate: rate, duration: duration);
+    }
+    if (kind == 'piecewise') {
+      final knotsRaw = tm['knots'];
+      if (knotsRaw is! List || knotsRaw.length < 2) {
+        throw const StudioException('RETIME_RENDER_NOT_IMPLEMENTED', 'knots');
+      }
+      final knots = <RetimeKnot>[
+        for (final k in knotsRaw)
+          if (k is Map)
+            RetimeKnot(Q.fromJson(k['u']), Q.fromJson(k['v'])),
+      ];
+      if (knots.length < 2) {
+        throw const StudioException('RETIME_RENDER_NOT_IMPLEMENTED', 'knots');
+      }
+      final interpolation = tm['interpolation'] is String
+          ? tm['interpolation'] as String
+          : 'linear';
+      return RetimeMap.piecewise(
+        knots: knots,
+        interpolation: interpolation,
+      );
+    }
+    // Speed curves / reverse / freeze stay refused.
+    throw const StudioException('RETIME_RENDER_NOT_IMPLEMENTED');
+  }
+
   factory RetimeMap.linear({required Q rate, required Q duration}) {
     if (rate <= Q.of(0) || duration <= Q.of(0)) {
       throw const StudioException('INVALID_RANGE', 'retime');
@@ -159,4 +206,23 @@ final class RetimeMap {
           'interpolation': interpolation,
           'knots': [for (final k in knots) k.toJson()],
         };
+}
+
+
+/// Clip-local timeline offset → source offset via the same [RetimeMap]
+/// video and program audio must share (design 3.11 item 10).
+///
+/// Linear keeps `rate * timelineLocal` without domain clamping so dissolve /
+/// luma wipe can sample a clip slightly outside its half-open timeline range
+/// (same as pre-piecewise graph math). Piecewise clamps into the knot domain
+/// then uses [RetimeMap.sourceAt].
+Q clipSourceOffsetAt(Map clip, Q timelineLocal) {
+  final map = RetimeMap.fromClipTimeMap(clip);
+  if (map.kind == 'linear') {
+    return map.rate * timelineLocal;
+  }
+  var u = timelineLocal;
+  if (u < Q.of(0)) u = Q.of(0);
+  if (u > map.duration) u = map.duration;
+  return map.sourceAt(u);
 }

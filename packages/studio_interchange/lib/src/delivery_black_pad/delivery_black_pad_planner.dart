@@ -157,9 +157,8 @@ final class DeliveryBlackPadPlanner {
       return _rejected(request, config, issues);
     }
 
-    final resolvedColor = request.color ??
-        target.defaultColor ??
-        deliveryBlackPadDefaultColor;
+    final resolvedColor =
+        request.color ?? target.defaultColor ?? deliveryBlackPadDefaultColor;
     if (resolvedColor.isEmpty) {
       issues.add(
         _invalid(
@@ -235,8 +234,7 @@ final class DeliveryBlackPadPlanner {
       );
     }
 
-    final graph =
-        '[0:v]$token,format=${request.outputPixelFormat}[vout]';
+    final graph = '[0:v]$token,format=${request.outputPixelFormat}[vout]';
     return DeliveryBlackPadPlan(
       ok: true,
       request: request,

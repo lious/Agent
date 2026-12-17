@@ -14,8 +14,7 @@ abstract final class InterchangeWarningCode {
   static const edlUnsupportedEffect = 'edl.unsupported.effect';
   static const edlUnsupportedAudioFilter = 'edl.unsupported.audio_filter';
   static const edlUnsupportedTransition = 'edl.unsupported.transition';
-  static const edlUnsupportedNestedMetadata =
-      'edl.unsupported.nested_metadata';
+  static const edlUnsupportedNestedMetadata = 'edl.unsupported.nested_metadata';
   static const edlUnsupportedCaptionTrack = 'edl.unsupported.caption_track';
   static const edlUnsupportedSpeed = 'edl.unsupported.speed';
   static const edlTruncatedReelName = 'edl.truncated.reel_name';
@@ -68,13 +67,13 @@ final class InterchangeWarning {
   final String? feature;
 
   Map<String, Object?> toJson() => {
-        'code': code,
-        'severity': severity.name,
-        'message': message,
-        if (trackId != null) 'trackId': trackId,
-        if (clipId != null) 'clipId': clipId,
-        if (feature != null) 'feature': feature,
-      };
+    'code': code,
+    'severity': severity.name,
+    'message': message,
+    if (trackId != null) 'trackId': trackId,
+    if (clipId != null) 'clipId': clipId,
+    if (feature != null) 'feature': feature,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -152,12 +151,10 @@ final class WarningSink {
 }
 
 /// Collects export losses that CMX3600 cannot represent.
-void collectEdlLimitations(
-  InterchangeTimeline timeline,
-  WarningSink sink,
-) {
-  final videoTracks =
-      timeline.tracks.where((track) => track.kind == TrackKind.video).toList();
+void collectEdlLimitations(InterchangeTimeline timeline, WarningSink sink) {
+  final videoTracks = timeline.tracks
+      .where((track) => track.kind == TrackKind.video)
+      .toList();
   if (videoTracks.length > 1) {
     for (final extra in videoTracks.skip(1)) {
       sink.add(
@@ -173,8 +170,7 @@ void collectEdlLimitations(
     if (track.kind == TrackKind.caption) {
       sink.add(
         code: InterchangeWarningCode.edlUnsupportedCaptionTrack,
-        message:
-            'CMX3600 EDL cannot represent caption track "${track.name}".',
+        message: 'CMX3600 EDL cannot represent caption track "${track.name}".',
         trackId: track.id,
         feature: 'caption_track',
       );
