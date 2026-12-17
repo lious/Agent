@@ -295,6 +295,62 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
     );
   }
 
+  /// Product write entry for sequence file LUT (inline cubeText into effects).
+  /// Does not use lutCube prefab / setLutPreset session preview path.
+  void applySequenceFileLut(String cubeText) {
+    try {
+      final before = nleDocument;
+      final allocations = <String, String>{};
+      String nextVersion(String id) => allocations.putIfAbsent(id, () {
+        final effects = before.toJson()['effects'] as List? ?? const [];
+        final seq = (before.toJson()['sequences'] as List).first as Map;
+        if (id == seq['id']) {
+          final cur = int.tryParse('${seq['version']}') ?? 0;
+          return '${cur + 1}';
+        }
+        final match = effects.where((e) => (e as Map)['id'] == id).toList();
+        final cur = match.isEmpty
+            ? 0
+            : (int.tryParse('${match.first['version']}') ?? 0);
+        return '${cur + 1}';
+      });
+      final after = doc.applyEdit(
+        before,
+        doc.SetFileLut(cubeText),
+        nextVersion: nextVersion,
+        newId: () =>
+            'pro-filelut-${DateTime.now().microsecondsSinceEpoch}-${_allocation++}',
+      );
+      _publish(after, '已写入序列文件 LUT（可撤销）', operation: 'SetFileLut');
+    } catch (e) {
+      status('文件 LUT：$e；工程未改动');
+    }
+  }
+
+  void removeSequenceFileLut([String? effectId]) {
+    try {
+      final before = nleDocument;
+      final allocations = <String, String>{};
+      String nextVersion(String id) => allocations.putIfAbsent(id, () {
+        final seq = (before.toJson()['sequences'] as List).first as Map;
+        if (id == seq['id']) {
+          final cur = int.tryParse('${seq['version']}') ?? 0;
+          return '${cur + 1}';
+        }
+        return '1';
+      });
+      final after = doc.applyEdit(
+        before,
+        doc.RemoveFileLut(effectId),
+        nextVersion: nextVersion,
+        newId: () =>
+            'pro-filelut-${DateTime.now().microsecondsSinceEpoch}-${_allocation++}',
+      );
+      _publish(after, '已移除序列文件 LUT（可撤销）', operation: 'RemoveFileLut');
+    } catch (e) {
+      status('文件 LUT：$e；工程未改动');
+    }
+  }
   void applyNle(nle.NleOp operation) {
     try {
       final before = nleDocument,

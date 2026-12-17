@@ -1413,6 +1413,18 @@ final class StudioWorkspace {
     required BigInt expectedRevision,
   }) => edit(RemoveLumaWipe(effectId), expectedRevision: expectedRevision);
 
+  ProjectDocument setFileLut(
+    String cubeText, {
+    required BigInt expectedRevision,
+  }) => edit(SetFileLut(cubeText), expectedRevision: expectedRevision);
+
+  ProjectDocument removeFileLut({
+    String? effectId,
+    required BigInt expectedRevision,
+  }) =>
+      edit(RemoveFileLut(effectId), expectedRevision: expectedRevision);
+
+
   ProjectDocument setClipTransform(
     String clipId,
     Map<String, double> parameters, {

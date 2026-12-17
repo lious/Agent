@@ -5,6 +5,9 @@ import 'package:studio_contracts/studio_contracts.dart';
 import 'program_compositor_contract.dart';
 import 'program_frame_pixels.dart';
 
+/// Schema maxLength for effect parameters.cubeText (project_schema.dart).
+const int kS2FileLutCubeTextMaxLength = 16777216;
+
 /// Effect type names that mean a timeline-bound file / 3D LUT cube.
 bool isS2FileLutEffectType(String type) =>
     type == 'lut' ||
@@ -29,50 +32,146 @@ bool isAdmittedSequenceFileLut(Map<String, dynamic> d, Map effect) {
   return true;
 }
 
+/// Validate cube text for product write entry (same rules as [S2FileLut3d.parseCubeText]).
+/// Throws [StudioException] `S2_LUT_CUBE_INVALID` or `S2_LUT_CUBE_UNAVAILABLE`.
+void validateS2FileLutCubeTextForWrite(String? cubeText) {
+  if (cubeText == null || cubeText.isEmpty) {
+    throw const StudioException('S2_LUT_CUBE_UNAVAILABLE');
+  }
+  if (cubeText.length > kS2FileLutCubeTextMaxLength) {
+    throw const StudioException('S2_LUT_CUBE_INVALID', 'cubeText.maxLength');
+  }
+  // Parse enforces CubeLut3D-aligned rules; discard result.
+  S2FileLut3d.parseCubeText(cubeText);
+}
+
+bool _domainIsDefault01(List<double> values) =>
+    values.length == 3 &&
+    values[0] == 0.0 &&
+    values[1] == 0.0 &&
+    values[2] == 0.0;
+
+bool _domainIsDefault11(List<double> values) =>
+    values.length == 3 &&
+    values[0] == 1.0 &&
+    values[1] == 1.0 &&
+    values[2] == 1.0;
+
+List<double> _parseDomainTriplet(List<String> parts, String label) {
+  if (parts.length != 4) {
+    throw StudioException('S2_LUT_CUBE_INVALID', label);
+  }
+  final out = <double>[];
+  for (var i = 1; i < 4; i++) {
+    final v = double.tryParse(parts[i]);
+    if (v == null || !v.isFinite) {
+      throw StudioException('S2_LUT_CUBE_INVALID', label);
+    }
+    out.add(v);
+  }
+  return out;
+}
+
 /// Minimal IRIDAS `.cube` 3D LUT for program-compositor evaluation
 /// (design 3.11 item 9). Not ffmpeg lut3d.
+///
+/// Parse rules aligned with ADR 0448 [CubeLut3D], plus product write
+/// constraints: reject unknown keywords, rows with more than 3 columns,
+/// NaN/Infinity, non-default DOMAIN, LUT_1D_SIZE, size outside 2..65.
 final class S2FileLut3d {
   S2FileLut3d({
     required this.size,
     required Float64List table,
   }) : table = Float64List.fromList(table) {
-    if (size < 2) {
+    if (size < 2 || size > 65) {
       throw const StudioException('S2_LUT_CUBE_INVALID', 'size');
     }
     final expected = size * size * size * 3;
     if (this.table.length != expected) {
       throw StudioException('S2_LUT_CUBE_INVALID', 'table:${this.table.length}');
     }
+    for (final v in this.table) {
+      if (!v.isFinite) {
+        throw const StudioException('S2_LUT_CUBE_INVALID', 'table.nonfinite');
+      }
+    }
   }
 
   factory S2FileLut3d.parseCubeText(String text) {
+    if (text.isEmpty) {
+      throw const StudioException('S2_LUT_CUBE_UNAVAILABLE');
+    }
     var size = 0;
+    var sawSize = false;
+    var sawDomainMin = false;
+    var sawDomainMax = false;
     final values = <double>[];
     for (final raw in text.split('\n')) {
       final line = raw.trim();
       if (line.isEmpty || line.startsWith('#')) continue;
-      final upper = line.toUpperCase();
-      if (upper.startsWith('TITLE') ||
-          upper.startsWith('DOMAIN_') ||
-          upper.startsWith('LUT_1D_SIZE')) {
-        continue;
-      }
-      if (upper.startsWith('LUT_3D_SIZE')) {
-        size = int.tryParse(line.split(RegExp(r'\s+')).last) ?? 0;
-        continue;
-      }
-      if (RegExp(r'^[A-Za-z]').hasMatch(line)) continue;
       final parts = line.split(RegExp(r'\s+'));
-      if (parts.length < 3) {
+      if (parts.isEmpty) continue;
+      final keyword = RegExp(r'^[A-Za-z_]').hasMatch(parts[0])
+          ? parts[0].toUpperCase()
+          : null;
+      if (keyword != null) {
+        switch (keyword) {
+          case 'TITLE':
+            continue;
+          case 'LUT_1D_SIZE':
+            throw const StudioException('S2_LUT_CUBE_INVALID', 'LUT_1D_SIZE');
+          case 'LUT_3D_SIZE':
+            if (sawSize) {
+              throw const StudioException('S2_LUT_CUBE_INVALID', 'LUT_3D_SIZE.duplicate');
+            }
+            if (values.isNotEmpty) {
+              throw const StudioException('S2_LUT_CUBE_INVALID', 'LUT_3D_SIZE');
+            }
+            size = int.tryParse(parts.last) ?? 0;
+            if (size < 2 || size > 65) {
+              throw StudioException('S2_LUT_CUBE_INVALID', 'size:$size');
+            }
+            sawSize = true;
+            continue;
+          case 'DOMAIN_MIN':
+            if (sawDomainMin) {
+              throw const StudioException('S2_LUT_CUBE_INVALID', 'domainMin.duplicate');
+            }
+            final domain = _parseDomainTriplet(parts, 'domainMin');
+            if (!_domainIsDefault01(domain)) {
+              throw const StudioException('S2_LUT_CUBE_INVALID', 'domainMin');
+            }
+            sawDomainMin = true;
+            continue;
+          case 'DOMAIN_MAX':
+            if (sawDomainMax) {
+              throw const StudioException('S2_LUT_CUBE_INVALID', 'domainMax.duplicate');
+            }
+            final domain = _parseDomainTriplet(parts, 'domainMax');
+            if (!_domainIsDefault11(domain)) {
+              throw const StudioException('S2_LUT_CUBE_INVALID', 'domainMax');
+            }
+            sawDomainMax = true;
+            continue;
+          default:
+            throw StudioException('S2_LUT_CUBE_INVALID', 'keyword:$keyword');
+        }
+      }
+      // Data row: exactly 3 finite numbers (reject extra columns).
+      if (parts.length != 3) {
         throw const StudioException('S2_LUT_CUBE_INVALID', 'row');
       }
       final r = double.tryParse(parts[0]);
       final g = double.tryParse(parts[1]);
       final b = double.tryParse(parts[2]);
-      if (r == null || g == null || b == null) {
+      if (r == null || g == null || b == null ||
+          !r.isFinite || !g.isFinite || !b.isFinite) {
         throw const StudioException('S2_LUT_CUBE_INVALID', 'parse');
       }
       values.addAll([r, g, b]);
+    }
+    if (!sawSize) {
+      throw const StudioException('S2_LUT_CUBE_INVALID', 'LUT_3D_SIZE');
     }
     return S2FileLut3d(size: size, table: Float64List.fromList(values));
   }

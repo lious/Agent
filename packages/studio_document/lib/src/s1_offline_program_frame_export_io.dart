@@ -540,6 +540,52 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
       out.path,
     ]);
   }
+  // Read-only post-size-remap / pre-encode capture at output size.
+  // Distinct from canvas-sized preEncoderSamples. Test/diagnostics only.
+  // Must run before encode deletes the remapped raw file.
+  final postRemapPreEncoderSamples = <Map<String, Object?>>[];
+  if (postCompose.needsSizeRemap && captureFrames.isNotEmpty) {
+    final planar = raw.readAsBytesSync();
+    final ySize = encodeWidth * encodeHeight;
+    final cSize = (encodeWidth ~/ 2) * (encodeHeight ~/ 2);
+    final frameBytes = ySize + cSize + cSize;
+    if (planar.length != frameBytes * encodeFrames.length) {
+      throw StudioException(
+        'S1_YUV420_SIZE_REMAP_FAILED',
+        'postRemapCaptureBytes',
+      );
+    }
+    int encodeIndexForDelivery(int delivery) {
+      if (!postCompose.needsFrameRateRemap) return delivery;
+      for (var k = 0; k < postCompose.outputFrameCount; k++) {
+        final n = deliveryFrameIndexForOutputFrame(
+          outputFrame: k,
+          sequenceFps: postCompose.sequenceFps,
+          outputFps: postCompose.outputFps,
+        );
+        if (n == delivery) return k;
+      }
+      throw const StudioException('S1_OUTPUT_FRAME_MAP_OUT_OF_RANGE');
+    }
+    for (final n in captureFrames) {
+      final k = encodeIndexForDelivery(n);
+      final base = k * frameBytes;
+      postRemapPreEncoderSamples.add({
+        'frame': n,
+        'encodeFrame': k,
+        'width': encodeWidth,
+        'height': encodeHeight,
+        'y': planar.sublist(base, base + ySize),
+        'u': planar.sublist(base + ySize, base + ySize + cSize),
+        'v': planar.sublist(
+          base + ySize + cSize,
+          base + ySize + cSize + cSize,
+        ),
+        'stage': 'program-yuv420-post-remap-before-first-encode',
+      });
+    }
+  }
+
   final encoded = await Process.run('ffmpeg', args);
   try {
     raw.deleteSync();
@@ -600,6 +646,8 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
           },
       ],
     if (preEncoderSamples.isNotEmpty) 'preEncoderSamples': preEncoderSamples,
+    if (postRemapPreEncoderSamples.isNotEmpty)
+      'postRemapPreEncoderSamples': postRemapPreEncoderSamples,
     if (preEncoderRgbaDiagnostic.isNotEmpty)
       'preEncoderRgbaDiagnostic': preEncoderRgbaDiagnostic,
     'fps': {'n': encodeFps.n, 'd': encodeFps.d},
