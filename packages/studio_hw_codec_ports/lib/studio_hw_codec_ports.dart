@@ -10,6 +10,7 @@ library;
 export 'src/apple_bridge.dart';
 export 'src/android_bridge.dart';
 export 'src/codes.dart';
+export 'src/diagnostics_report.dart';
 export 'src/ledger.dart';
 export 'src/linux_bridge.dart';
 export 'src/policy.dart';
