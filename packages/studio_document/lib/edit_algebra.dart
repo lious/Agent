@@ -223,6 +223,27 @@ final class RemoveLumaWipe extends EditOperation {
   };
 }
 
+
+final class SetFileLut extends EditOperation {
+  const SetFileLut(this.cubeText);
+  final String cubeText;
+  @override
+  Map<String, Object?> toJson() => {
+    'kind': 'setFileLut',
+    'cubeText': cubeText,
+  };
+}
+
+final class RemoveFileLut extends EditOperation {
+  const RemoveFileLut([this.effectId]);
+  final String? effectId;
+  @override
+  Map<String, Object?> toJson() => {
+    'kind': 'removeFileLut',
+    if (effectId != null) 'effectId': effectId,
+  };
+}
+
 bool _lumaFieldLocked(Map clip) =>
     clip['source'] != null &&
     (clip['lockedFields'] as List).any(
@@ -338,6 +359,82 @@ ProjectDocument _lumaWipeEdit(
     ];
   }
   seq['version'] = version(seq['id']);
+  final result = ProjectDocument.fromJson(d);
+  requireLocalEditingWritable(result);
+  return result;
+}
+
+
+void _requireFirstSequenceVideoTracksUnlocked(Map seq) {
+  for (final t in seq['tracks'] as List) {
+    if (t['kind'] == 'video' && t['locked'] == true) {
+      throw const StudioException('FIELD_LOCKED');
+    }
+  }
+}
+
+bool _isSequenceFileLutEffect(Map effect, String sequenceId) {
+  if (effect['enabled'] == false) return false;
+  final type = effect['type'];
+  if (type is! String || !isS2FileLutEffectType(type)) return false;
+  final owner = effect['owner'];
+  if (owner is! Map || owner['kind'] != 'sequence') return false;
+  if (owner['id'] != sequenceId) return false;
+  return true;
+}
+
+ProjectDocument _fileLutEdit(
+  ProjectDocument before,
+  EditOperation op,
+  VersionAllocator version,
+  IdAllocator id,
+) {
+  final d = before.toJson();
+  final seq = d['sequences'][0] as Map;
+  final effects = d['effects'] as List;
+  _requireFirstSequenceVideoTracksUnlocked(seq);
+  final sequenceId = seq['id'] as String;
+
+  if (op is RemoveFileLut) {
+    final existing = [
+      for (final e in effects)
+        if (_isSequenceFileLutEffect(e as Map, sequenceId)) e as Map,
+    ];
+    if (existing.isEmpty) throw const StudioException('NOT_FOUND');
+    if (op.effectId != null) {
+      final match = existing.where((e) => e['id'] == op.effectId).toList();
+      if (match.isEmpty) throw const StudioException('NOT_FOUND');
+      effects.removeWhere((e) => e['id'] == op.effectId);
+    } else {
+      final ids = {for (final e in existing) e['id'] as String};
+      effects.removeWhere((e) => ids.contains((e as Map)['id']));
+    }
+  } else {
+    final x = op as SetFileLut;
+    validateS2FileLutCubeTextForWrite(x.cubeText);
+    final existing = [
+      for (final e in effects)
+        if (_isSequenceFileLutEffect(e as Map, sequenceId)) e as Map,
+    ];
+    final eid = existing.isEmpty ? id() : existing.first['id'] as String;
+    // Replace: remove all sequence file LUTs, then add one.
+    final removeIds = {for (final e in existing) e['id'] as String};
+    effects.removeWhere((e) => removeIds.contains((e as Map)['id']));
+    effects.add({
+      'id': eid,
+      'version': version(eid),
+      'owner': {'kind': 'sequence', 'id': sequenceId},
+      'pluginVersion': '1.0.0',
+      'enabled': true,
+      'keyframes': <dynamic>[],
+      'extensions': <String, dynamic>{},
+      'type': 'fileLut',
+      'parameters': <String, dynamic>{
+        'cubeText': x.cubeText,
+      },
+    });
+  }
+  seq['version'] = version(sequenceId);
   final result = ProjectDocument.fromJson(d);
   requireLocalEditingWritable(result);
   return result;
@@ -1171,6 +1268,9 @@ ProjectDocument applyEdit(
   if (operation is SetLumaWipe || operation is RemoveLumaWipe) {
     return _lumaWipeEdit(before, operation, nextVersion, newId);
   }
+  if (operation is SetFileLut || operation is RemoveFileLut) {
+    return _fileLutEdit(before, operation, nextVersion, newId);
+  }
   // Do not silently move/drop a transition or luma pair operator when editing
   // its topology. Explicit removal is reversible; slip remains allowed if
   // handles revalidate.
@@ -1544,6 +1644,8 @@ ProjectDocument applyEdit(
     case RemoveDissolve():
     case SetLumaWipe():
     case RemoveLumaWipe():
+    case SetFileLut():
+    case RemoveFileLut():
     case SetClipCrop():
     case SetClipColorBasic():
     case SetClipTransform():

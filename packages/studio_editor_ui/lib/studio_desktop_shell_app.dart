@@ -15,6 +15,7 @@ import 'package:studio_motion_fx/studio_motion_fx.dart' as motion;
 import 'package:studio_audio_dsp/studio_audio_dsp.dart' as audio;
 import 'package:studio_nle_ops/studio_nle_ops.dart' as nle;
 import 'package:studio_document/studio_document.dart' as doc;
+import 'package:studio_color_hdr/studio_color_hdr.dart' as color;
 
 import 'dart:async';
 
@@ -222,6 +223,28 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
         if (mounted) setState(() => saveStatus = '保存失败；编辑仍在内存');
       }
     });
+  }
+
+
+  /// Minimal product write entry: write cubeText into nleDocument.effects.
+  /// Visual controls are left for art-direction review; tests call this API.
+  void applyWorkbenchSequenceFileLut(String cubeText) {
+    session.professional.applySequenceFileLut(cubeText);
+    setState(() {});
+  }
+
+  void applyWorkbenchSequenceFileLutPreset(String presetId) {
+    final lut = switch (presetId) {
+      'identity' => color.CubeLut3D.identity(),
+      'warm_vintage_fade' => color.CubeLut3D.warmVintageFade(),
+      _ => color.CubeLut3D.tealOrangeCinematic(),
+    };
+    applyWorkbenchSequenceFileLut(lut.toCubeString());
+  }
+
+  void removeWorkbenchSequenceFileLut([String? effectId]) {
+    session.professional.removeSequenceFileLut(effectId);
+    setState(() {});
   }
 
   @override
