@@ -158,7 +158,9 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
     // RGBA after LUT/captions is a diagnostic intermediate, not the program frame.
     final rgba = await compositor.composePixels(input);
     rgbaDiagnostics.add(rgba);
-    final pixels = await compositor.composeProgramYuv420(input);
+    // Convert the same composed RGBA: diagnostic and final YUV420 come from
+    // one composition per delivery frame (no second composePixels).
+    final pixels = compositor.programYuv420FromComposedRgba(rgba);
     frames.add(pixels);
     first ??= pixels;
   }

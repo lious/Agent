@@ -150,11 +150,24 @@ final class S1ProgramCompositor implements ProgramCompositor {
   Future<ProgramYuv420Pixels> composeProgramYuv420(
     ProgramCompositorInput input,
   ) async {
+    if (rgbaToYuv420 == null) {
+      throw const StudioException('S1_PROGRAM_YUV420_CONVERSION_UNAVAILABLE');
+    }
+    final rgba = await composePixels(input);
+    return programYuv420FromComposedRgba(rgba);
+  }
+
+  /// Converts an RGBA buffer that [composePixels] already produced (after LUT
+  /// and captions) into the final YUV420 program frame, without composing
+  /// again. Lets export keep its diagnostic RGBA and the final YUV420 from the
+  /// same composition. Same refusals as [composeProgramYuv420]: missing
+  /// conversion → [S1_PROGRAM_YUV420_CONVERSION_UNAVAILABLE]; odd width/height
+  /// → [PROGRAM_FRAME_ODD_DIMENSION] before conversion.
+  ProgramYuv420Pixels programYuv420FromComposedRgba(ProgramFramePixels rgba) {
     final convert = rgbaToYuv420;
     if (convert == null) {
       throw const StudioException('S1_PROGRAM_YUV420_CONVERSION_UNAVAILABLE');
     }
-    final rgba = await composePixels(input);
     if ((rgba.width & 1) != 0 || (rgba.height & 1) != 0) {
       throw const StudioException('PROGRAM_FRAME_ODD_DIMENSION');
     }

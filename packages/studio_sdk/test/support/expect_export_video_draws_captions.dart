@@ -21,7 +21,19 @@ FrameRate _sequenceFps(Map<String, dynamic> project) {
   );
 }
 
-Uint8List _programRgba(Map<String, dynamic> result) {
+Uint8List _bytes(Object? raw, String field) {
+  if (raw is Uint8List) return raw;
+  if (raw is List) return Uint8List.fromList(List<int>.from(raw));
+  throw FormatException('expected byte list for $field, got ${raw.runtimeType}');
+}
+
+/// Final program frame before first encode: `preEncoderSamples` entry with
+/// stage `program-yuv420-before-first-encode` (YUV420 planes y, u, v).
+/// The diagnostic RGBA (`preEncoderRgbaDiagnostic`, stage
+/// `program-rgba-before-first-encode`) is the intermediate before the YUV420
+/// conversion and is deliberately NOT used as the caption comparison basis
+/// (plan Q6: caption comparison uses the YUV420 program frame).
+Uint8List _programYuv420(Map<String, dynamic> result) {
   final yuvSamples = result['preEncoderSamples'];
   expect(
     yuvSamples,
@@ -35,12 +47,20 @@ Uint8List _programRgba(Map<String, dynamic> result) {
     'program-yuv420-before-first-encode',
     reason: 'final program frame before encode is YUV420 after captions',
   );
-  final diag = result['preEncoderRgbaDiagnostic'];
-  expect(diag, isA<List>(), reason: 'RGBA diagnostic after LUT/captions required');
-  expect(diag, isNotEmpty);
-  final rgba0 = (diag as List).first as Map;
-  expect(rgba0['stage'], 'program-rgba-before-first-encode');
-  return Uint8List.fromList(List<int>.from(rgba0['rgba'] as List));
+  final w = _jsonInt(yuv0['width'], 'width');
+  final h = _jsonInt(yuv0['height'], 'height');
+  final y = _bytes(yuv0['y'], 'y');
+  final u = _bytes(yuv0['u'], 'u');
+  final v = _bytes(yuv0['v'], 'v');
+  final chroma = (w ~/ 2) * (h ~/ 2);
+  expect(y.length, w * h, reason: 'Y plane length must be width*height');
+  expect(u.length, chroma, reason: 'U plane length must be (w/2)*(h/2)');
+  expect(v.length, chroma, reason: 'V plane length must be (w/2)*(h/2)');
+  final out = Uint8List(y.length + u.length + v.length)
+    ..setRange(0, y.length, y)
+    ..setRange(y.length, y.length + u.length, u)
+    ..setRange(y.length + u.length, y.length + u.length + v.length, v);
+  return out;
 }
 
 int? _deliveryFrameCoveredByCaptions(List captions, FrameRate fps) {
@@ -89,7 +109,9 @@ Q _minQ(Q a, Q b) => a <= b ? a : b;
 /// Proof: export once with the project captions, then briefly replace them
 /// with a non-empty caption list that does **not** cover the same delivery
 /// frame (still forces encodeS1), export again, and require the two
-/// program-rgba captures differ. The temporary edit is undone so the caller's
+/// final program-frame YUV420 captures (`preEncoderSamples`, stage
+/// `program-yuv420-before-first-encode`; y/u/v planes concatenated) differ.
+/// The diagnostic RGBA intermediate is not used for this comparison. The temporary edit is undone so the caller's
 /// document and undo history are restored.
 Future<void> expectExportVideoDrawsProjectCaptions(
   StudioWorkspace w,
@@ -128,7 +150,7 @@ expect(
     reason: 'exportVideo must write the output file when captions are drawn',
   );
   expect(destination.lengthSync(), greaterThan(0));
-  final withRgba = _programRgba(withResult);
+  final withYuv = _programYuv420(withResult);
 
   final seqDur = Q.fromJson(
     Map<String, dynamic>.from(
@@ -186,18 +208,18 @@ final withoutResult = await w.exportVideo(
       captureFrames: [coveredFrame],
     );
 expect(withoutFile.existsSync(), isTrue);
-    final withoutRgba = _programRgba(withoutResult);
+    final withoutYuv = _programYuv420(withoutResult);
 
     expect(
-      withRgba.length,
-      withoutRgba.length,
+      withYuv.length,
+      withoutYuv.length,
       reason: 'both encodeS1 captures must share the engineering canvas size',
     );
     expect(
-      withRgba,
-      isNot(equals(withoutRgba)),
+      withYuv,
+      isNot(equals(withoutYuv)),
       reason:
-          'program frame with project captions on delivery frame $coveredFrame '
+          'final YUV420 program frame with project captions on delivery frame $coveredFrame '
           'must differ from the same encodeS1 plate when captions do not cover '
           'that frame — otherwise captions were not burned into the program frame',
     );
