@@ -326,4 +326,54 @@ void main() {
     expect(src.cueStart(r.document), Q.of(1, 4));
     expect(src.cueDur(r.document), Q.of(3, 4));
   });
+
+  test('host carrying studio.fx/speedCurve refuses SPEED_CURVE_EDIT_REQUIRES_CONSTANT_RATE without mutating', () {
+    final (p, video) = sourceCue();
+    final hostClip = (p.toJson()['sequences'][0]['tracks'] as List)
+        .expand((t) => t['items'] as List)
+        .singleWhere((c) => c['id'] == video) as Map;
+    final trDur = Q.fromJson(hostClip['timelineRange']['duration']);
+    final withCurve = applyEdit(
+      p,
+      SetSpeedCurve(video, [
+        SpeedCurvePoint(Q.of(0), Q.of(1, 2)),
+        SpeedCurvePoint(trDur, Q.of(1)),
+      ]),
+      nextVersion: (_) => '2',
+      newId: newId,
+    );
+    final beforeJson = jsonEncode(withCurve.toJson());
+    expect(
+      () => crop(withCurve, start: Q.of(0), duration: Q.of(1, 4)),
+      code(speedCurveEditRequiresConstantRate),
+    );
+    expect(
+      () => applyEdit(
+        withCurve,
+        ExplicitSourceCaptionCrop(
+          captionId: 'cue-1',
+          removeStart: Q.of(0),
+          removeDuration: Q.of(1, 4),
+          confirmed: true,
+        ),
+        nextVersion: (_) => '3',
+        newId: newId,
+      ),
+      code(speedCurveEditRequiresConstantRate),
+    );
+    expect(jsonEncode(withCurve.toJson()), beforeJson);
+
+    // Clearing the speed curve restores constant-rate source crop.
+    final curveFxId = ((withCurve.toJson()['effects'] as List).cast<Map>())
+        .singleWhere((e) => e['type'] == speedCurveEffectType)['id'] as String;
+    final cleared = applyEdit(
+      withCurve,
+      RemoveSpeedCurve(curveFxId),
+      nextVersion: (_) => '4',
+      newId: newId,
+    );
+    final res = crop(cleared, start: Q.of(0), duration: Q.of(1, 4));
+    expect(res.applied, isTrue);
+    expect(res.shape, ExplicitSourceCaptionCropShape.trimmedStart);
+  });
 }

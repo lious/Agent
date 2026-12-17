@@ -101,6 +101,11 @@ ExplicitSourceCaptionCropResult applyExplicitSourceCaptionCrop(
   }
   // Throws TIME_MAP_MISMATCH for a non-linear or non-positive host time map.
   _sourceCropLinearRate(host);
+  // G3 speed-curve alignment (same contract as SplitClip/TrimClip/TrimPlanner):
+  // refuse source-caption crop on hosts carrying an active studio.fx/speedCurve.
+  if (speedCurveMapForClip(d, host) != null) {
+    throw const StudioException(speedCurveEditRequiresConstantRate);
+  }
 
   if (removeDuration <= Q.of(0)) {
     throw const StudioException('INVALID_TIME_RANGE');
