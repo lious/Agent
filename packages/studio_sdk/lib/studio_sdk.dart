@@ -11,6 +11,8 @@ export 'preview_cache.dart';
 export 's1_native_cpu_frame_source.dart';
 export 'caption_shaper_coverage.dart';
 import 'caption_shaper_coverage.dart';
+export 'explicit_source_caption_crop_preview.dart';
+import 'explicit_source_caption_crop_preview.dart';
 import 's1_native_cpu_frame_source.dart';
 export 'product_shell_program_audio_evaluator.dart';
 
@@ -1729,6 +1731,43 @@ final class StudioWorkspace {
     AtomicFilePublisher().write(target, utf8.encode(exported.text));
     return CaptionSidecarWrite(snapshot.revision, exported);
   }
+
+  /// Read-only confirmation summary for an explicit source-interval crop of one
+  /// source-anchored caption. Never writes the project document or history.
+  ExplicitSourceCaptionCropPreview previewExplicitSourceCaptionCrop({
+    required String captionId,
+    required Q removeStart,
+    required Q removeDuration,
+  }) {
+    _requireMetadata();
+    return buildExplicitSourceCaptionCropPreview(
+      current,
+      captionId: captionId,
+      removeStart: removeStart,
+      removeDuration: removeDuration,
+    );
+  }
+
+  /// Explicit source-interval crop of one source-anchored caption.
+  ///
+  /// Codeless refusals (`notConfirmed`, `notSourceAnchored`,
+  /// `noSourceIntersection`) return the unchanged document without inserting a
+  /// command into repository history; coded refusals throw [StudioException].
+  ProjectDocument explicitSourceCaptionCrop({
+    required String captionId,
+    required Q removeStart,
+    required Q removeDuration,
+    required bool confirmed,
+    required BigInt expectedRevision,
+  }) => edit(
+    ExplicitSourceCaptionCrop(
+      captionId: captionId,
+      removeStart: removeStart,
+      removeDuration: removeDuration,
+      confirmed: confirmed,
+    ),
+    expectedRevision: expectedRevision,
+  );
 
   /// Official `studio.markers.sidecar` import. Restores every official field
   /// or refuses the whole file; never appends a partial list or rewrites

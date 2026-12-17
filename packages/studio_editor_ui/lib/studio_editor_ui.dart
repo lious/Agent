@@ -2577,6 +2577,162 @@ class _FoundationAppState extends State<FoundationApp>
 
   void _setCues(List<CaptionCue> Function(List<CaptionCue>) change) =>
       _edit(() => SetCaptions(CaptionStore(change(_cues))));
+
+  CaptionCue? get _selectedSourceCaptionCue {
+    if (_captionSelected == null) return null;
+    for (final cue in _cues) {
+      if (cue.id == _captionSelected && cue.anchorKind == 'source') {
+        return cue;
+      }
+    }
+    return null;
+  }
+
+  String _formatCropRange(TimeRange r) =>
+      '${r.start} → ${r.end} (duration ${r.duration})';
+
+  Future<void> _openExplicitSourceCropDialog(BuildContext dialogHostContext, CaptionCue cue) async {
+    final anchorRange = cue.anchorRange;
+    final defaultStartMs = anchorRange == null
+        ? 0
+        : ((anchorRange.start.n * BigInt.from(1000)) ~/ anchorRange.start.d).toInt();
+    final defaultDurMs = anchorRange == null
+        ? 500
+        : ((anchorRange.duration.n * BigInt.from(1000)) ~/ (anchorRange.duration.d * BigInt.two)).toInt().clamp(1, 1000000000);
+    var startText = '$defaultStartMs';
+    var durText = '$defaultDurMs';
+    {
+      final confirmed = await showDialog<(Q, Q)>(
+        context: dialogHostContext,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (dialogContext, setDialogState) {
+            final startMs = int.tryParse(startText.trim());
+            final durMs = int.tryParse(durText.trim());
+            ExplicitSourceCaptionCropPreview? preview;
+            String? parseError;
+            if (startMs == null || startMs < 0 || durMs == null) {
+              parseError = '请输入合法的非负起始毫秒与时长毫秒。';
+            } else {
+              preview = widget.workspace.previewExplicitSourceCaptionCrop(
+                captionId: cue.id,
+                removeStart: Q.of(startMs, 1000),
+                removeDuration: Q.of(durMs, 1000),
+              );
+            }
+            return AlertDialog(
+              key: const Key('explicit-source-crop-dialog'),
+              title: const Text('源区间裁切确认（Explicit source crop）'),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TextFormField(
+                      key: const Key('caption-crop-remove-start-ms'),
+                      initialValue: startText,
+                      decoration: const InputDecoration(
+                        labelText: '拟去掉源区间起点（相对宿主源起点，ms）',
+                      ),
+                      onChanged: (v) => setDialogState(() => startText = v),
+                    ),
+                    TextFormField(
+                      key: const Key('caption-crop-remove-duration-ms'),
+                      initialValue: durText,
+                      decoration: const InputDecoration(
+                        labelText: '拟去掉源区间时长（ms）',
+                      ),
+                      onChanged: (v) => setDialogState(() => durText = v),
+                    ),
+                    const SizedBox(height: 12),
+                    if (parseError != null)
+                      Text(
+                        parseError,
+                        key: const Key('caption-crop-preview-error'),
+                      ),
+                    if (preview != null) ...[
+                      Text('字幕编号：${preview.captionId}'),
+                      Text('原文：${preview.text}'),
+                      if (preview.beforeSourceRange != null)
+                        Text(
+                          '裁切前源区间：${_formatCropRange(preview.beforeSourceRange!)}',
+                        ),
+                      if (preview.beforeTimelineRange != null)
+                        Text(
+                          '裁切前时间线区间：${_formatCropRange(preview.beforeTimelineRange!)}',
+                        ),
+                      Text(
+                        '拟去掉源区间：${_formatCropRange(preview.removeSourceRange)}',
+                      ),
+                      const SizedBox(height: 8),
+                      if (!preview.canApply)
+                        Text(
+                          preview.refusalMessage ?? '无法执行源区间裁切。',
+                          key: const Key('caption-crop-preview-refusal'),
+                        )
+                      else if (preview.shape ==
+                          ExplicitSourceCaptionCropShape.croppedEmpty)
+                        const Text(
+                          '裁切后：整条字幕裁空删除（撤销可恢复）。',
+                          key: Key('caption-crop-preview-after'),
+                        )
+                      else ...[
+                        if (preview.splitWarning != null)
+                          Text(
+                            preview.splitWarning!,
+                            key: const Key('caption-crop-preview-split-warning'),
+                          ),
+                        Column(
+                          key: const Key('caption-crop-preview-after'),
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            for (final piece in preview.afterPieces)
+                              Text(
+                                '保留段 ${piece.captionId}：源区间 ${_formatCropRange(piece.sourceRange)} · 时间线 ${_formatCropRange(piece.timelineRange)}',
+                              ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  key: const Key('caption-crop-cancel'),
+                  onPressed: () => Navigator.of(dialogContext).pop(),
+                  child: const Text('取消'),
+                ),
+                FilledButton(
+                  key: const Key('caption-crop-confirm'),
+                  onPressed: (preview != null && preview.canApply)
+                      ? () => Navigator.of(dialogContext).pop(
+                          (Q.of(startMs!, 1000), Q.of(durMs!, 1000)),
+                        )
+                      : null,
+                  child: const Text('确认裁切'),
+                ),
+              ],
+            );
+          },
+        ),
+      );
+      if (confirmed == null) return;
+      await _run(() async {
+        final beforeRev = _project.revision;
+        final after = widget.workspace.explicitSourceCaptionCrop(
+          captionId: cue.id,
+          removeStart: confirmed.$1,
+          removeDuration: confirmed.$2,
+          confirmed: true,
+          expectedRevision: beforeRev,
+        );
+        if (after.revision == beforeRev) {
+          return 'Explicit source crop made no change';
+        }
+        return 'Explicit source crop committed at revision ${after.revision}';
+      });
+    }
+  }
   List<Widget> _captionControls() {
     try {
       return _plainCaptionControls();
@@ -2768,6 +2924,18 @@ class _FoundationAppState extends State<FoundationApp>
                   ];
                 }),
           child: const Text('Anchor selected cue to source of covering clip'),
+        ),
+        Builder(
+          builder: (dialogHostContext) => OutlinedButton(
+            key: const Key('caption-explicit-source-crop'),
+            onPressed: _busy || _selectedSourceCaptionCue == null
+                ? null
+                : () => _openExplicitSourceCropDialog(
+                    dialogHostContext,
+                    _selectedSourceCaptionCue!,
+                  ),
+            child: const Text('Explicit source crop'),
+          ),
         ),
         OutlinedButton(
           key: const Key('caption-make-absolute'),
