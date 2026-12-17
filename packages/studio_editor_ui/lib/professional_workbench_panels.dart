@@ -11,6 +11,8 @@ import 'professional_nle_adapter.dart';
 import 'motion_fx_inspector_panel.dart';
 import 'audio_loudness_limiter_panel.dart';
 import 'phase6_workbench_panels.dart';
+import 'closed_items_entry_shell.dart';
+import 'studio_platform_ux.dart';
 
 class ProfessionalEditingToolbar extends StatelessWidget {
   const ProfessionalEditingToolbar({super.key, required this.controller});
@@ -87,10 +89,15 @@ class ProfessionalInspector extends StatelessWidget {
     required this.controller,
     required this.tab,
     this.loudnessController,
+    this.closedItemsPlatform,
   });
   final ProfessionalWorkbenchController controller;
   final String tab;
   final EditorLoudnessMeterController? loudnessController;
+
+  /// Six platforms stay listed separately. Caller should pass the resolved
+  /// host platform; Linux wiring alone is not a six-end pass.
+  final ClosedItemsPlatform? closedItemsPlatform;
   @override
   Widget build(BuildContext context) {
     final c = controller;
@@ -261,7 +268,31 @@ class ProfessionalInspector extends StatelessWidget {
         value: c.flag(key),
         onChanged: (v) => c.set(key, v),
       );
-  List<Widget> _motion(ProfessionalWorkbenchController c) => [
+  Widget _disabledUnavailableToggle(String key, String label) => SwitchListTile(
+        key: Key('closed-legacy-$key-disabled'),
+        contentPadding: EdgeInsets.zero,
+        title: Text(label),
+        value: false,
+        onChanged: null,
+      );
+  List<Widget> _motion(ProfessionalWorkbenchController c) {
+    final platform =
+        closedItemsPlatform ?? ClosedItemsPlatformX.fromUx(StudioPlatformUxKind.linuxDesktop);
+    return [
+    CompoundClipEntryPanel(
+      platform: platform,
+      onEnterNested: c.enterClosedNestedReadonly,
+    ),
+    SpeedCurveHonestyPanel(
+      platform: platform,
+      expanded: c.session.closedItems.speedCurveExpanded,
+      onExpandedChanged: (v) {
+        c.session.closedItems.setSpeedCurveExpanded(v);
+        c.session.bumpClosedItems();
+      },
+    ),
+    // Legacy reverse/freeze switches stay visible on this page, but they cannot
+    // be turned on and cannot write the motion curve. Do not implement P2.
     _choice(
       c,
       'ramp',
@@ -269,8 +300,8 @@ class ProfessionalInspector extends StatelessWidget {
       motion.SpeedRampPreset.values.map((v) => v.name).toList(),
       'montage',
     ),
-    _toggle(c, 'reverse', '倒放'),
-    _toggle(c, 'freeze', '定格 1 秒'),
+    _disabledUnavailableToggle('reverse', '倒放'),
+    _disabledUnavailableToggle('freeze', '定格 1 秒'),
     _toggle(c, 'preservePitch', '保调请求（需 DSP 后端）'),
     _choice(
       c,
@@ -294,6 +325,7 @@ class ProfessionalInspector extends StatelessWidget {
       ),
     ),
   ];
+  }
   List<Widget> _color(ProfessionalWorkbenchController c) {
     final scopes = c.scopes, pixels = c.gradedPixels;
     return [
@@ -597,10 +629,9 @@ class ProfessionalPixelsPainter extends CustomPainter {
 Future<void> showProfessionalInterchange(
   BuildContext context,
   ProfessionalWorkbenchController c,
-) => showDialog<void>(
-  context: context,
-  builder: (context) => _InterchangeDialog(controller: c),
-);
+) async {
+  c.session.openInterchangeRail();
+}
 
 class _InterchangeDialog extends StatefulWidget {
   const _InterchangeDialog({required this.controller});

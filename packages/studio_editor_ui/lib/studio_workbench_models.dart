@@ -13,6 +13,7 @@ import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_editor_ui/live_preview_math.dart';
 import 'package:studio_editor_ui/workbench_motion_language.dart';
 import 'package:studio_prefab_assets/studio_prefab_assets.dart';
+import 'package:studio_editor_ui/closed_items_entry_shell.dart';
 
 export 'package:studio_editor_ui/studio_platform_ux.dart'
     show WorkbenchLayoutWidth, layoutWidthFor, workbenchWideBreakpoint;
@@ -383,6 +384,9 @@ final class StudioWorkbenchController extends ChangeNotifier {
   final double frameRate;
   final String colorSpace;
   final AccessibilityActionMap actionMap;
+
+  /// Slice A cut-point / nested entry controller for the editing bay.
+  final closedItems = ClosedItemsEntryController();
 
   WorkbenchWorkspacePreset _preset;
   WorkbenchRailDestination _rail = WorkbenchRailDestination.media;

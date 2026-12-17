@@ -1,0 +1,1115 @@
+/// Store-level page shells for hub reachability (slice 1).
+/// Layout / empty states / honesty chips. Web-safe: no dart:io.
+/// Does not claim store / real-device / paid acceptance.
+library;
+
+import 'package:material_ui/material_ui.dart';
+import 'package:studio_editor_ui/creation_drafts.dart';
+import 'package:studio_editor_ui/preview_3d_panel.dart';
+import 'package:studio_editor_ui/studio_platform_ux.dart';
+import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
+import 'package:studio_editor_ui/workbench_visual_language.dart';
+import 'package:studio_play/studio_play.dart';
+
+class ArtSurfaceScaffold extends StatelessWidget {
+  const ArtSurfaceScaffold({
+    super.key,
+    required this.title,
+    required this.bodyKey,
+    required this.child,
+    required this.onBack,
+    this.honesty,
+    this.compact = false,
+  });
+
+  final String title;
+  final Key bodyKey;
+  final Widget child;
+  final VoidCallback onBack;
+  final String? honesty;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      key: bodyKey,
+      color: scheme.surface,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(compact ? 8 : 12, 8, 12, 8),
+              child: Row(
+                children: [
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: minTouchLogicalPx,
+                      minHeight: minTouchLogicalPx,
+                    ),
+                    child: IconButton(
+                      key: const Key('shell-surface-back'),
+                      tooltip: '返回首页',
+                      icon: const Icon(Icons.arrow_back),
+                      onPressed: onBack,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (honesty != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: _HonestyChip(text: honesty!),
+            ),
+          const Divider(height: 1),
+          Expanded(child: child),
+        ],
+      ),
+    );
+  }
+}
+
+class _HonestyChip extends StatelessWidget {
+  const _HonestyChip({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Chip(
+        key: const Key('art-honesty-chip'),
+        avatar: const Icon(Icons.info_outline, size: 16),
+        label: Text(text),
+        visualDensity: VisualDensity.compact,
+        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+    );
+  }
+}
+
+class _EmptyState extends StatelessWidget {
+  const _EmptyState({
+    required this.icon,
+    required this.title,
+    required this.body,
+  });
+
+  final IconData icon;
+  final String title;
+  final String body;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 48, color: Color(EditingBayTokens.accent)),
+            const SizedBox(height: 12),
+            Text(title, style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 8),
+            Text(
+              body,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// B. Agent conversation — sessions / proposals / confirm·reject shell.
+class AgentConversationPage extends StatefulWidget {
+  const AgentConversationPage({
+    super.key,
+    required this.onBack,
+    required this.onOpenWorkbench,
+    this.compact = false,
+  });
+
+  final VoidCallback onBack;
+  final VoidCallback onOpenWorkbench;
+  final bool compact;
+
+  @override
+  State<AgentConversationPage> createState() => _AgentConversationPageState();
+}
+
+class _AgentConversationPageState extends State<AgentConversationPage> {
+  final _sessions = <String>['默认会话'];
+  int _selected = 0;
+  String? _proposal;
+  bool _confirmed = false;
+  final _input = TextEditingController();
+
+  @override
+  void dispose() {
+    _input.dispose();
+    super.dispose();
+  }
+
+  void _stageProposal() {
+    final text = _input.text.trim();
+    if (text.isEmpty) return;
+    setState(() {
+      _proposal = text;
+      _confirmed = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sessionPane = _sessionList();
+    final dialoguePane = _dialoguePane();
+    final briefPane = _briefPane();
+
+    final body = widget.compact
+        ? Column(
+            children: [
+              Expanded(child: dialoguePane),
+              Material(
+                elevation: 2,
+                child: SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: briefPane,
+                  ),
+                ),
+              ),
+            ],
+          )
+        : Row(
+            children: [
+              SizedBox(width: 220, child: sessionPane),
+              const VerticalDivider(width: 1),
+              Expanded(child: dialoguePane),
+              const VerticalDivider(width: 1),
+              SizedBox(width: 280, child: briefPane),
+            ],
+          );
+
+    return ArtSurfaceScaffold(
+      title: 'Agent 对话',
+      bodyKey: const Key('shell-agent-surface'),
+      onBack: widget.onBack,
+      compact: widget.compact,
+      honesty: '确认前不写时间线 · 禁止自动写回',
+      child: body,
+    );
+  }
+
+  Widget _sessionList() {
+    return ListView(
+      padding: const EdgeInsets.all(8),
+      children: [
+        for (var i = 0; i < _sessions.length; i++)
+          ListTile(
+            key: Key('agent-session-$i'),
+            selected: _selected == i,
+            title: Text(_sessions[i]),
+            onTap: () => setState(() => _selected = i),
+          ),
+        const Divider(),
+        ListTile(
+          key: const Key('agent-session-new'),
+          leading: const Icon(Icons.add),
+          title: const Text('新建会话'),
+          onTap: () => setState(() {
+            _sessions.add('会话 ${_sessions.length + 1}');
+            _selected = _sessions.length - 1;
+            _proposal = null;
+            _confirmed = false;
+          }),
+        ),
+      ],
+    );
+  }
+
+  Widget _dialoguePane() {
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('对话与提案', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 8),
+          Expanded(
+            child: _proposal == null
+                ? const _EmptyState(
+                    icon: Icons.forum_outlined,
+                    title: '还没有提案',
+                    body: '输入意图后点「放入候选」。确认前不会写入时间线。',
+                  )
+                : Card(
+                    key: const Key('agent-proposal-card'),
+                    child: ListTile(
+                      title: const Text('候选提案'),
+                      subtitle: Text(_proposal!),
+                      trailing: Text(_confirmed ? '已确认' : '待确认'),
+                    ),
+                  ),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            key: const Key('agent-input'),
+            controller: _input,
+            decoration: const InputDecoration(
+              hintText: '描述想改的剪辑意图…',
+              border: OutlineInputBorder(),
+              isDense: true,
+            ),
+            minLines: 1,
+            maxLines: 3,
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: minTouchLogicalPx,
+                  minWidth: 120,
+                ),
+                child: OutlinedButton(
+                  key: const Key('shell-agent-stage-demo'),
+                  onPressed: _stageProposal,
+                  child: const Text('放入候选'),
+                ),
+              ),
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: minTouchLogicalPx,
+                  minWidth: 120,
+                ),
+                child: OutlinedButton(
+                  key: const Key('shell-agent-confirm'),
+                  onPressed: _proposal == null || _confirmed
+                      ? null
+                      : () => setState(() => _confirmed = true),
+                  child: const Text('确认'),
+                ),
+              ),
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: minTouchLogicalPx,
+                  minWidth: 120,
+                ),
+                child: OutlinedButton(
+                  key: const Key('shell-agent-reject'),
+                  onPressed: _proposal == null
+                      ? null
+                      : () => setState(() {
+                          _proposal = null;
+                          _confirmed = false;
+                        }),
+                  child: const Text('拒绝'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _briefPane() {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Text('Brief / 候选', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        Text(
+          _proposal == null
+              ? '确认后可带到剪辑台精修。本页不自动应用。'
+              : (_confirmed ? '已确认，可带到剪辑台。' : '请先确认或拒绝提案。'),
+          key: const Key('shell-agent-policy'),
+        ),
+        const SizedBox(height: 16),
+        ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: minTouchLogicalPx,
+            minWidth: 160,
+          ),
+          child: FilledButton(
+            key: const Key('shell-agent-to-workbench'),
+            onPressed: _confirmed ? widget.onOpenWorkbench : null,
+            child: const Text('带到剪辑台'),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// C. Scene / AI-script workflow page shell.
+class SceneWorkflowPage extends StatefulWidget {
+  const SceneWorkflowPage({
+    super.key,
+    required this.entry,
+    required this.draft,
+    required this.onBack,
+    required this.onOpenWorkbench,
+    this.compact = false,
+  });
+
+  final StudioFeatureEntry entry;
+  final CreationDraft draft;
+  final VoidCallback onBack;
+  final VoidCallback onOpenWorkbench;
+  final bool compact;
+
+  @override
+  State<SceneWorkflowPage> createState() => _SceneWorkflowPageState();
+}
+
+class _SceneWorkflowPageState extends State<SceneWorkflowPage> {
+  static const _steps = ['槽位', '预检', '镜头表', '批准', '生成 / QA', '交付'];
+  int _step = 0;
+  bool _shotsConfirmed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final side = _sidePanel();
+    final main = _mainPanel();
+    final body = widget.compact
+        ? ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              _stepper(),
+              const SizedBox(height: 16),
+              main,
+              const SizedBox(height: 16),
+              side,
+            ],
+          )
+        : Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    _stepper(),
+                    const SizedBox(height: 16),
+                    main,
+                  ],
+                ),
+              ),
+              const VerticalDivider(width: 1),
+              SizedBox(
+                width: 280,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: side,
+                ),
+              ),
+            ],
+          );
+
+    return ArtSurfaceScaffold(
+      title: '${featureEntryTitle(widget.entry)} · 场景工作流',
+      bodyKey: const Key('shell-scene-surface'),
+      onBack: widget.onBack,
+      compact: widget.compact,
+      honesty: '未确认镜头不可付费 · 交付在本页完成',
+      child: body,
+    );
+  }
+
+  Widget _stepper() {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (var i = 0; i < _steps.length; i++)
+          ChoiceChip(
+            key: Key('scene-step-$i'),
+            label: Text('${i + 1}. ${_steps[i]}'),
+            selected: _step == i,
+            onSelected: (_) {
+              if (i > _step && i > 0 && !_shotsConfirmed && i >= 3) {
+                return;
+              }
+              setState(() => _step = i);
+            },
+          ),
+      ],
+    );
+  }
+
+  Widget _mainPanel() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '草稿：${widget.draft.title}（${draftKindLabel(widget.draft.kind)}）',
+          key: const Key('shell-scene-draft'),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          '当前步骤：${_steps[_step]}',
+          key: const Key('shell-scene-note'),
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        const SizedBox(height: 12),
+        if (_step == 0)
+          const _EmptyState(
+            icon: Icons.view_agenda_outlined,
+            title: '填写槽位',
+            body: '用途、素材和脚本槽位在本页完成。不会打开空剪辑台。',
+          )
+        else if (_step < 3)
+          Text(_shotsConfirmed ? '镜头表已确认。' : '请确认镜头表后再进入批准与生成。')
+        else if (_step == 5)
+          const Text(
+            '交付区：使用已有导出预设与渲染队列。本页壳不新开导出协议。',
+            key: Key('shell-scene-delivery-zone'),
+          )
+        else
+          Text(_shotsConfirmed ? '可继续生成 / QA。' : '请先确认镜头。'),
+        const SizedBox(height: 16),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: minTouchLogicalPx,
+                minWidth: 120,
+              ),
+              child: OutlinedButton(
+                key: const Key('shell-scene-confirm-shots'),
+                onPressed: () => setState(() {
+                  _shotsConfirmed = true;
+                  if (_step < 3) _step = 3;
+                }),
+                child: const Text('确认全部镜头'),
+              ),
+            ),
+            ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: minTouchLogicalPx,
+                minWidth: 120,
+              ),
+              child: OutlinedButton(
+                key: const Key('shell-scene-next'),
+                onPressed: () {
+                  if (_step >= _steps.length - 1) return;
+                  if (_step >= 2 && !_shotsConfirmed) return;
+                  setState(() => _step += 1);
+                },
+                child: const Text('下一步'),
+              ),
+            ),
+            ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: minTouchLogicalPx,
+                minWidth: 140,
+              ),
+              child: OutlinedButton(
+                key: const Key('shell-scene-to-workbench'),
+                onPressed: widget.onOpenWorkbench,
+                child: const Text('打开剪辑台精修'),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _sidePanel() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('侧栏', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        Text('镜头确认：${_shotsConfirmed ? '是' : '否'}'),
+        const SizedBox(height: 8),
+        const Text('付费 CTA 在未确认前保持禁用（本页壳）。'),
+      ],
+    );
+  }
+}
+
+/// D. Cast / murder presentation using studio_play vocabulary.
+class PlayPresentationPage extends StatefulWidget {
+  const PlayPresentationPage({
+    super.key,
+    required this.entry,
+    required this.onBack,
+    this.compact = false,
+  });
+
+  final StudioFeatureEntry entry;
+  final VoidCallback onBack;
+  final bool compact;
+
+  @override
+  State<PlayPresentationPage> createState() => _PlayPresentationPageState();
+}
+
+class _PlayPresentationPageState extends State<PlayPresentationPage> {
+  int _tab = 0;
+
+  bool get _isCast => widget.entry == StudioFeatureEntry.castCrew;
+
+  @override
+  Widget build(BuildContext context) {
+    final director = PlayPresentationViewer(
+      audience: _isCast
+          ? PlayPresentationAudience.crewDirector
+          : PlayPresentationAudience.mysteryGm,
+    );
+    final performer = PlayPresentationViewer(
+      audience: _isCast
+          ? PlayPresentationAudience.crewPerformer
+          : PlayPresentationAudience.mysteryPlayer,
+      characterId: 'role-a',
+    );
+    final publicScreen = _isCast
+        ? null
+        : PlayPresentationViewer(
+            audience: PlayPresentationAudience.mysteryPublicScreen,
+          );
+
+    final sampleCards = [
+      PlayRoleCard(
+        characterId: 'role-a',
+        name: '角色 A',
+        scriptVersionId: 'script-demo',
+        bibleSlots: const {
+          'motive': '找出真相',
+          'relationship': '与 B 对立',
+          'accent': '标准',
+          'action': '搜查现场',
+          'emotionArc': '冷静 → 动摇',
+        },
+        sides: '仅本牌台词',
+        showsFullScript: director.seesFullScript,
+        showsMysteryTruth: director.seesMysteryTruth,
+      ),
+      PlayRoleCard(
+        characterId: 'role-b',
+        name: '角色 B',
+        scriptVersionId: 'script-demo',
+        bibleSlots: const {
+          'motive': '隐瞒行踪',
+          'relationship': '与 A 对立',
+          'accent': '轻口音',
+          'action': '转移视线',
+          'emotionArc': '防备 → 崩溃',
+        },
+        sides: '仅本牌台词',
+        showsFullScript: false,
+        showsMysteryTruth: false,
+      ),
+    ];
+
+    final markers = [
+      PlaySceneMarker(
+        kind: PlaySceneMarkerKind.scene,
+        id: 'scene-1',
+        title: '开场',
+        isPublic: true,
+        body: '公共通告',
+      ),
+      PlaySceneMarker(
+        kind: PlaySceneMarkerKind.publishedClue,
+        id: 'clue-1',
+        title: '公开线索',
+        isPublic: true,
+        body: '大厅发现的纸条',
+      ),
+    ];
+
+    Widget castBody() {
+      final rolePane = _roleCardsPane(sampleCards, performer);
+      final callPane = _callSheetPane(markers);
+      final scriptPane = _scriptBindingPane(director);
+      if (widget.compact) {
+        return Column(
+          children: [
+            Expanded(child: rolePane),
+          ],
+        );
+      }
+      return Row(
+        children: [
+          Expanded(child: rolePane),
+          const VerticalDivider(width: 1),
+          Expanded(child: callPane),
+          const VerticalDivider(width: 1),
+          SizedBox(width: 260, child: scriptPane),
+        ],
+      );
+    }
+
+    Widget murderBody() {
+      final panes = [
+        _roleCardsPane(
+          [sampleCards.first],
+          performer,
+          title: '玩家本牌',
+        ),
+        _gmPane(director, sampleCards),
+        _publicPane(publicScreen!, markers),
+      ];
+      if (widget.compact) {
+        const labels = ['玩家', '主持', '公开屏'];
+        return Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              child: Wrap(
+                key: const Key('murder-tabs'),
+                spacing: 8,
+                children: [
+                  for (var i = 0; i < labels.length; i++)
+                    ChoiceChip(
+                      key: Key('murder-tab-$i'),
+                      label: Text(labels[i]),
+                      selected: _tab == i,
+                      onSelected: (_) => setState(() => _tab = i),
+                    ),
+                ],
+              ),
+            ),
+            Expanded(child: panes[_tab]),
+          ],
+        );
+      }
+      return Row(
+        children: [
+          Expanded(child: panes[0]),
+          const VerticalDivider(width: 1),
+          Expanded(child: panes[1]),
+          const VerticalDivider(width: 1),
+          Expanded(child: panes[2]),
+        ],
+      );
+    }
+
+    return ArtSurfaceScaffold(
+      title: featureEntryTitle(widget.entry),
+      bodyKey: Key(_isCast ? 'shell-cast-surface' : 'shell-murder-surface'),
+      onBack: widget.onBack,
+      compact: widget.compact,
+      honesty: '页内呈现 · 不改 LAN / 信任域 / schema v10 · 加入角色 ≠ 肖像或声线授权',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: Text(
+              _isCast
+                  ? '剧组：角色牌 / 通告与场景标记 / 脚本版本只读'
+                  : '剧本杀：玩家 / 主持 / 公开屏。不可见内容标为不可见。',
+              key: const Key('shell-play-policy'),
+            ),
+          ),
+          Expanded(child: _isCast ? castBody() : murderBody()),
+        ],
+      ),
+    );
+  }
+
+  Widget _roleCardsPane(
+    List<PlayRoleCard> cards,
+    PlayPresentationViewer viewer, {
+    String title = '角色牌',
+  }) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Text(title, style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        Text(
+          '观众：${viewer.audience.name}',
+          key: const Key('shell-play-performer'),
+        ),
+        const SizedBox(height: 8),
+        for (final card in cards)
+          Card(
+            key: Key('play-role-${card.characterId}'),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(card.name, style: Theme.of(context).textTheme.titleSmall),
+                  const SizedBox(height: 4),
+                  for (final slot in officialRoleCardBibleSlots)
+                    if (card.bibleSlots[slot] != null)
+                      Text('$slot：${card.bibleSlots[slot]}'),
+                  Text('sides：${card.sides}'),
+                  Text(
+                    '肖像授权：${card.portraitReuseConsentGranted ? '已授' : '未授'} · '
+                    '声线授权：${card.voiceReuseConsentGranted ? '已授' : '未授'}',
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _callSheetPane(List<PlaySceneMarker> markers) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Text('通告与场景标记', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        for (final marker in markers)
+          ListTile(
+            key: Key('play-marker-${marker.id}'),
+            title: Text(marker.title),
+            subtitle: Text(marker.body),
+            trailing: Text(marker.isPublic ? '公开' : '不可见'),
+          ),
+      ],
+    );
+  }
+
+  Widget _scriptBindingPane(PlayPresentationViewer director) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Text('脚本版本', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        Text(
+          '导演/GM 可见全本：${director.seesFullScript}',
+          key: const Key('shell-play-director'),
+        ),
+        const SizedBox(height: 8),
+        const Text('绑定：script-demo（只读）'),
+        const Text('不发送剪辑命令。'),
+      ],
+    );
+  }
+
+  Widget _gmPane(PlayPresentationViewer gm, List<PlayRoleCard> cards) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Text('主持人', style: Theme.of(context).textTheme.titleMedium),
+        Text(
+          'GM 可见真相：${gm.seesMysteryTruth}',
+          key: const Key('shell-play-truth'),
+        ),
+        const SizedBox(height: 8),
+        for (final card in cards)
+          ListTile(
+            title: Text(card.name),
+            subtitle: Text(card.showsMysteryTruth ? '含真相注记' : '本牌'),
+          ),
+      ],
+    );
+  }
+
+  Widget _publicPane(
+    PlayPresentationViewer screen,
+    List<PlaySceneMarker> markers,
+  ) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Text('公开屏', style: Theme.of(context).textTheme.titleMedium),
+        Text('公开屏：${screen.isPublicScreen}'),
+        const SizedBox(height: 8),
+        for (final marker in markers.where((m) => m.isPublic))
+          ListTile(title: Text(marker.title), subtitle: Text(marker.body)),
+        const ListTile(
+          key: Key('play-hidden-truth'),
+          title: Text('真相'),
+          subtitle: Text('不可见'),
+        ),
+      ],
+    );
+  }
+}
+
+/// E. Characters page: prefab lane + voice clone shell (no I-036 kernel).
+class CharactersPage extends StatefulWidget {
+  const CharactersPage({
+    super.key,
+    required this.onBack,
+    this.compact = false,
+    this.voiceRuntimeAvailable = true,
+    this.voiceQualityMet = false,
+  });
+
+  final VoidCallback onBack;
+  final bool compact;
+  final bool voiceRuntimeAvailable;
+  final bool voiceQualityMet;
+
+  @override
+  State<CharactersPage> createState() => _CharactersPageState();
+}
+
+class _CharactersPageState extends State<CharactersPage> {
+  bool _showVoice = false;
+  bool _consented = false;
+  bool _hasSample = false;
+  bool _generated = false;
+  String? _status;
+
+  static const _lane = [
+    ('look-anchor', '安可'),
+    ('look-blaze', '布莱兹'),
+    ('look-cove', '寇芙'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    if (_showVoice) return _voiceCloneSurface();
+
+    return ArtSurfaceScaffold(
+      title: '人物',
+      bodyKey: const Key('shell-characters-surface'),
+      onBack: widget.onBack,
+      compact: widget.compact,
+      honesty: '预制角色巷 · 完整人物库由 I-036 工程提供 · 本页不接内核',
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text('预制角色巷', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              for (final item in _lane)
+                SizedBox(
+                  width: widget.compact ? double.infinity : 180,
+                  child: Card(
+                    key: Key('character-lane-${item.$1}'),
+                    child: InkWell(
+                      onTap: () {},
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          children: [
+                            Icon(
+                              Icons.person_outline,
+                              size: 40,
+                              color: Color(EditingBayTokens.accent),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(item.$2),
+                            const Text('占位预制'),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 24),
+          Text('声线', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 8),
+          ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: minTouchLogicalPx,
+              minWidth: 160,
+            ),
+            child: OutlinedButton.icon(
+              key: const Key('characters-open-voice-clone'),
+              onPressed: () => setState(() {
+                _showVoice = true;
+                _status = null;
+              }),
+              icon: const Icon(Icons.record_voice_over_outlined),
+              label: const Text('声线克隆'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _voiceCloneSurface() {
+    final unavailable = !widget.voiceRuntimeAvailable;
+    return ArtSurfaceScaffold(
+      title: '声线克隆',
+      bodyKey: const Key('shell-voice-clone-surface'),
+      onBack: () => setState(() => _showVoice = false),
+      compact: widget.compact,
+      honesty: '不下载模型权重 · 不调用付费 API · 不把 TTS 当唱歌 · 不接 I-036',
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          if (!widget.voiceQualityMet)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 8),
+              child: Chip(
+                key: Key('voice-quality-chip'),
+                avatar: Icon(Icons.warning_amber_outlined, size: 16),
+                label: Text('质量未达标'),
+              ),
+            ),
+          if (unavailable)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 8),
+              child: Chip(
+                key: Key('voice-unavailable-chip'),
+                avatar: Icon(Icons.block, size: 16),
+                label: Text('本地运行时不可用，已诚实拒绝'),
+              ),
+            ),
+          SwitchListTile(
+            key: const Key('voice-consent-switch'),
+            title: const Text('我同意用于本人声线克隆'),
+            subtitle: const Text('未同意时采集与生成不可用；撤销入口常驻'),
+            value: _consented,
+            onChanged: unavailable
+                ? null
+                : (v) => setState(() {
+                    _consented = v;
+                    if (!v) {
+                      _generated = false;
+                      _status = '已撤销同意';
+                    }
+                  }),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: minTouchLogicalPx,
+                  minWidth: 120,
+                ),
+                child: OutlinedButton(
+                  key: const Key('voice-capture'),
+                  onPressed: (!_consented || unavailable)
+                      ? null
+                      : () => setState(() {
+                          _hasSample = true;
+                          _status = '已采集 / 已上传样本（本地占位）';
+                        }),
+                  child: const Text('采集或上传'),
+                ),
+              ),
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: minTouchLogicalPx,
+                  minWidth: 120,
+                ),
+                child: FilledButton(
+                  key: const Key('voice-generate'),
+                  onPressed: (!_consented || !_hasSample || unavailable)
+                      ? null
+                      : () => setState(() {
+                          _generated = true;
+                          _status = '已生成占位结果（无模型权重、无付费 API）';
+                        }),
+                  child: const Text('生成'),
+                ),
+              ),
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: minTouchLogicalPx,
+                  minWidth: 120,
+                ),
+                child: OutlinedButton(
+                  key: const Key('voice-revoke'),
+                  onPressed: unavailable
+                      ? null
+                      : () => setState(() {
+                          _consented = false;
+                          _hasSample = false;
+                          _generated = false;
+                          _status = '已撤销';
+                        }),
+                  child: const Text('撤销'),
+                ),
+              ),
+            ],
+          ),
+          if (_status != null) ...[
+            const SizedBox(height: 12),
+            Text(_status!, key: const Key('voice-status')),
+          ],
+          if (_generated)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text('生成结果仅为本机占位，不是商业声线模型输出。'),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// E. 3D preview tool surface — reuses Preview3DPanel. No NeRF/3DGS.
+class Preview3dToolPage extends StatefulWidget {
+  const Preview3dToolPage({
+    super.key,
+    required this.onBack,
+    this.compact = false,
+  });
+
+  final VoidCallback onBack;
+  final bool compact;
+
+  @override
+  State<Preview3dToolPage> createState() => _Preview3dToolPageState();
+}
+
+class _Preview3dToolPageState extends State<Preview3dToolPage> {
+  late final EditorPreview3DController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = EditorPreview3DController();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ArtSurfaceScaffold(
+      title: '3D 预览',
+      bodyKey: const Key('shell-preview3d-surface'),
+      onBack: widget.onBack,
+      compact: widget.compact,
+      honesty: '受限 glTF / 线框工具面 · NeRF/3DGS 另拆立项 · I-061 仍为 planned',
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Preview3DPanel(controller: _controller),
+        ],
+      ),
+    );
+  }
+}

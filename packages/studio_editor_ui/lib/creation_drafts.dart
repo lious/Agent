@@ -111,7 +111,7 @@ final class CreationDraftsController extends ChangeNotifier {
   String? openDraftId;
   CreationHubSection section = CreationHubSection.home;
   int _seq = 100;
-  bool scenesExpanded = false;
+  bool scenesExpanded = true;
 
   List<CreationDraft> get drafts => List.unmodifiable(_drafts);
 

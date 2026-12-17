@@ -254,85 +254,9 @@ class Phase6MonitorOverlayBar extends StatelessWidget {
 Future<void> showPhase6ReviewDialog(
   BuildContext context,
   ProfessionalWorkbenchController c,
-) => showDialog<void>(
-  context: context,
-  builder: (context) => AnimatedBuilder(
-    animation: c.session,
-    builder: (context, _) => AlertDialog(
-      title: const Text('审片与快照'),
-      content: SizedBox(
-        width: 560,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              TextField(
-                key: const Key('p6-review-body'),
-                decoration: const InputDecoration(labelText: '批注内容'),
-                onSubmitted: (v) {
-                  if (v.trim().isNotEmpty) c.addReviewNote(v.trim());
-                },
-              ),
-              OutlinedButton(
-                key: const Key('p6-review-add'),
-                onPressed: () => c.addReviewNote('playhead note'),
-                child: const Text('在当前时间码添加批注'),
-              ),
-              for (final note in c.reviewStore.list())
-                ListTile(
-                  key: Key('p6-review-item-${note.id}'),
-                  title: Text('${note.timecode} · ${note.body}'),
-                  subtitle: Text(note.status.name),
-                  trailing: note.status.name == 'open'
-                      ? TextButton(
-                          key: Key('p6-review-resolve-${note.id}'),
-                          onPressed: () => c.resolveReviewNote(note.id),
-                          child: const Text('解决'),
-                        )
-                      : null,
-                ),
-              if (c.reviewExportPreview != null)
-                Text(
-                  c.reviewExportPreview!,
-                  key: const Key('p6-review-markdown'),
-                ),
-              const Divider(),
-              OutlinedButton(
-                key: const Key('p6-snapshot-save'),
-                onPressed: c.saveProjectSnapshot,
-                child: const Text('保存工程快照'),
-              ),
-              OutlinedButton(
-                key: const Key('p6-snapshot-diff'),
-                onPressed: c.diffCurrentAgainstSnapshot,
-                child: const Text('查看结构化 Diff'),
-              ),
-              OutlinedButton(
-                key: const Key('p6-snapshot-rollback'),
-                onPressed: c.rollbackSnapshot,
-                child: const Text('一键回滚'),
-              ),
-              if (c.snapshotDiffNote != null)
-                Text(
-                  c.snapshotDiffNote!,
-                  key: const Key('p6-snapshot-diff-note'),
-                ),
-              if (c.rollbackNote != null)
-                Text(c.rollbackNote!, key: const Key('p6-rollback-note')),
-            ],
-          ),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('关闭'),
-        ),
-      ],
-    ),
-  ),
-);
+) async {
+  c.session.openReviewRail();
+}
 
 List<Widget> phase6FiltergraphQueueWidgets(
   ProfessionalWorkbenchController c,

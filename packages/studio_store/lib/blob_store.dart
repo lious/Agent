@@ -404,6 +404,29 @@ final class BlobStore {
     return file;
   }
 
+  /// Sync publish of already-hashed bytes into the content-addressed blob file.
+  /// Same target as [putVerifiedBytes]. Does not take the async disk lease.
+  void putVerifiedBytesSync(String hash, List<int> bytes) {
+    if (bytes.length > maxImportBytes || rawBytesHash(bytes) != hash) {
+      throw const StudioException('BLOB_HASH_MISMATCH');
+    }
+    final target = _path(hash);
+    if (target.existsSync()) {
+      final existing = target.readAsBytesSync();
+      if (rawBytesHash(existing) != hash) {
+        throw const StudioException('BLOB_HASH_MISMATCH');
+      }
+      return;
+    }
+    final stage = File(p.join(directory.path, '.restore-${const Uuid().v7()}'));
+    try {
+      stage.writeAsBytesSync(bytes, flush: true);
+      AtomicFilePublisher().publish(stage, target);
+    } finally {
+      if (stage.existsSync()) stage.deleteSync();
+    }
+  }
+
   Future<void> putVerifiedBytes(String hash, List<int> bytes) =>
       withNamespaceDiskReservation(
         bytes.length,
@@ -521,3 +544,43 @@ final class BlobStore {
 
 Future<String> hashLocalFile(File file) async =>
     'sha256:${await sha256.bind(file.openRead()).first}';
+
+/// Write declared snapshot-role blob bytes into the content-addressed blob file.
+/// The document metadata only records hash, length and packagePath.
+void persistDeclaredSnapshotBlobs(
+  BlobStore blobs,
+  ProjectDocument document,
+  List<int> snapshotBytes,
+) {
+  final hash = rawBytesHash(snapshotBytes);
+  final declared = (document.toJson()['blobs'] as List).any(
+    (b) => b is Map && b['hash'] == hash && b['role'] == 'snapshot',
+  );
+  if (!declared) {
+    throw const StudioException('REF_NOT_FOUND', 'snapshot');
+  }
+  blobs.putVerifiedBytesSync(hash, snapshotBytes);
+}
+
+/// Load snapshot-role blob files for [openNested] snapshotBytes.
+Map<String, List<int>> loadDeclaredSnapshotBytes(
+  BlobStore blobs,
+  ProjectDocument document,
+) {
+  final out = <String, List<int>>{};
+  for (final b in document.toJson()['blobs'] as List) {
+    if (b is! Map || b['role'] != 'snapshot') continue;
+    final hash = b['hash'] as String;
+    final file = blobs._path(hash);
+    if (FileSystemEntity.typeSync(file.path, followLinks: false) !=
+        FileSystemEntityType.file) {
+      continue;
+    }
+    final data = file.readAsBytesSync();
+    if (rawBytesHash(data) != hash) {
+      throw const StudioException('BLOB_HASH_MISMATCH');
+    }
+    out[hash] = data;
+  }
+  return out;
+}

@@ -51,9 +51,9 @@ void main() {
     final drafts = catalogSeedDrafts();
     final s = catalogSeedSession();
     await catalogPumpHub(t, drafts: drafts, session: s);
-    expect(find.byKey(const Key('creation-hub-scene-marketing')), findsNothing);
-    await catalogClick(t, 'creation-hub-scenes-toggle');
     expect(find.byKey(const Key('creation-hub-scene-marketing')), findsOneWidget);
+    await catalogClick(t, 'creation-hub-scenes-toggle');
+    expect(find.byKey(const Key('creation-hub-scene-marketing')), findsNothing);
   });
 
   testWidgets('catalog:hub.chrome.startBlank', (t) async {

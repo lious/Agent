@@ -91,7 +91,7 @@ void main() {
     expect(find.byKey(const Key('creation-hub-web-banner')), findsNothing);
   });
 
-  testWidgets('scene wizards stay compact until expanded, then create a draft', (
+  testWidgets('scene wizards are expanded by default and open scene workflow', (
     tester,
   ) async {
     final drafts = _drafts();
@@ -102,13 +102,16 @@ void main() {
       kind: StudioPlatformUxKind.linuxDesktop,
       drafts: drafts,
     );
+    expect(find.byKey(const Key('creation-hub-scene-marketing')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('creation-hub-scenes-toggle')));
+    await tester.pump();
     expect(find.byKey(const Key('creation-hub-scene-marketing')), findsNothing);
     await tester.tap(find.byKey(const Key('creation-hub-scenes-toggle')));
     await tester.pump();
-    expect(find.byKey(const Key('creation-hub-scene-marketing')), findsOneWidget);
     await tester.tap(find.byKey(const Key('creation-hub-scene-marketing')));
     await tester.pump();
-    expect(find.byKey(const Key('desktop-workbench-shell')), findsOneWidget);
+    expect(find.byKey(const Key('shell-scene-surface')), findsOneWidget);
+    expect(find.byKey(const Key('desktop-workbench-shell')), findsNothing);
     expect(drafts.openDraft?.kind, CreationDraftKind.marketing);
   });
 

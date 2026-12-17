@@ -1353,6 +1353,9 @@ ProjectDocument applyEdit(
   if (operation is UpgradeNest) {
     return _upgradeNest(before, operation, nextVersion, newId);
   }
+  if (operation is CommitNestedWriteback) {
+    return _commitNestedWriteback(before, operation, nextVersion, newId);
+  }
   if (operation is SetTrackState) {
     return _setTrackState(before, operation, nextVersion);
   }
@@ -1818,6 +1821,8 @@ ProjectDocument applyEdit(
       throw StateError('Handled compound edit');
     case UpgradeNest():
       throw StateError('Handled nest upgrade');
+    case CommitNestedWriteback():
+      throw StateError('Handled nested writeback');
     case AppendVideoAsset():
       final p = operation.toJson();
       final a = p['asset'] as Map<String, dynamic>;

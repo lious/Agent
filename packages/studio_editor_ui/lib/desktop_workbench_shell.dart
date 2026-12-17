@@ -14,6 +14,7 @@ import 'package:studio_document/studio_document.dart' as doc;
 
 import 'pro_timeline_editor.dart';
 import 'professional_workbench_panels.dart';
+import 'closed_items_entry_shell.dart';
 import 'phase6_workbench_panels.dart';
 import 'default_workbench_live_preview.dart';
 import 'program_compositor_monitor.dart';
@@ -31,6 +32,7 @@ import 'package:studio_editor_ui/prefab_shell_wiring.dart';
 import 'package:studio_editor_ui/workbench_session.dart';
 import 'package:studio_editor_ui/proxy_prerender_workbench_bar.dart';
 import 'package:studio_editor_ui/playback_perf_hud_strip.dart';
+import 'package:studio_editor_ui/export_rail_taskbar.dart';
 import 'package:studio_prefab_assets/studio_prefab_assets.dart';
 
 class DesktopWorkbenchShell extends StatelessWidget {
@@ -186,6 +188,10 @@ class DesktopWorkbenchShell extends StatelessWidget {
                         mediaBin: mediaBin,
                       ),
                     ),
+                    ProfessionalTaskBar(
+                      controller: session.professional,
+                      onOpenExport: () => session.openExportRail(),
+                    ),
                     SizedBox(
                       height: dockHeight,
                       child: _TimelineDock(
@@ -212,6 +218,21 @@ class DesktopWorkbenchShell extends StatelessWidget {
                       selected: session.settingsEntry,
                       onSelect: session.openSettings,
                       onClose: session.closeSettings,
+                    ),
+                  ),
+                if (profile.showBottomNavigation &&
+                    session.rightRail != WorkbenchRightRailKind.tools)
+                  Positioned.fill(
+                    key: const Key('pro-export-fullwidth-layer'),
+                    child: Material(
+                      color: Theme.of(context).colorScheme.surface,
+                      child: SafeArea(
+                        child: _RightRailHost(
+                          session: session,
+                          controllers: controllers,
+                          profile: profile,
+                        ),
+                      ),
                     ),
                   ),
               ],
@@ -274,19 +295,15 @@ class _TopBar extends StatelessWidget {
                           key: const Key('pro-interchange'),
                           tooltip: '工程互通',
                           icon: const Icon(Icons.swap_horiz),
-                          onPressed: () => showProfessionalInterchange(
-                            context,
-                            session.professional,
-                          ),
+                          onPressed: () => session.openInterchangeRail(),
                         ),
                       if (!compact)
                         IconButton(
                           key: const Key('pro-render-queue'),
                           tooltip: '渲染队列',
                           icon: const Icon(Icons.queue),
-                          onPressed: () => showProfessionalQueue(
-                            context,
-                            session.professional,
+                          onPressed: () => session.openExportRail(
+                            includeDeliveryHost: true,
                           ),
                         ),
                       if (!compact)
@@ -294,10 +311,7 @@ class _TopBar extends StatelessWidget {
                           key: const Key('p6-review-open'),
                           tooltip: '审片与快照',
                           icon: const Icon(Icons.rate_review_outlined),
-                          onPressed: () => showPhase6ReviewDialog(
-                            context,
-                            session.professional,
-                          ),
+                          onPressed: () => session.openReviewRail(),
                         ),
                       _iconAction(
                         key: 'workbench-undo',
@@ -352,20 +366,13 @@ class _TopBar extends StatelessWidget {
                           onSelected: (value) {
                             switch (value) {
                               case 'interchange':
-                                showProfessionalInterchange(
-                                  context,
-                                  session.professional,
-                                );
+                                session.openInterchangeRail();
                               case 'queue':
-                                showProfessionalQueue(
-                                  context,
-                                  session.professional,
+                                session.openExportRail(
+                                  includeDeliveryHost: true,
                                 );
                               case 'review':
-                                showPhase6ReviewDialog(
-                                  context,
-                                  session.professional,
-                                );
+                                session.openReviewRail();
                               case 'shortcuts':
                                 session.handleShortcut(
                                   DesktopShortcutId.toggleCheatsheet,
@@ -529,7 +536,7 @@ class _UpperStage extends StatelessWidget {
                     registry: prefabRegistry,
                     mediaBin: mediaBin,
                   ),
-                  _DrawerPane(session: session, controllers: controllers),
+                  _RightRailHost(session: session, controllers: controllers, profile: profile),
                 ],
               ),
             ),
@@ -567,7 +574,7 @@ class _UpperStage extends StatelessWidget {
         ),
         SizedBox(
           width: right.clamp(200, width * 0.45),
-          child: _DrawerPane(session: session, controllers: controllers),
+          child: _RightRailHost(session: session, controllers: controllers, profile: profile),
         ),
       ],
     );
@@ -597,7 +604,9 @@ class _MediaPane extends StatelessWidget {
         final body = mediaBin == null
             ? _content(context)
             : DefaultTabController(
+                key: ValueKey('left-media-tab-${session.leftMediaTabIndex}'),
                 length: 2,
+                initialIndex: session.leftMediaTabIndex.clamp(0, 1),
                 child: Column(
                   children: [
                     const TabBar(
@@ -874,11 +883,74 @@ class _Preview extends StatelessWidget {
   }
 }
 
-class _DrawerPane extends StatelessWidget {
-  const _DrawerPane({required this.session, required this.controllers});
+
+class _RightRailHost extends StatelessWidget {
+  const _RightRailHost({
+    required this.session,
+    required this.controllers,
+    required this.profile,
+  });
 
   final DesktopWorkbenchSession session;
   final ShellPanelControllers controllers;
+  final StudioPlatformUxProfile profile;
+
+  @override
+  Widget build(BuildContext context) {
+    switch (session.rightRail) {
+      case WorkbenchRightRailKind.export:
+        return ProfessionalExportRail(
+          controller: session.professional,
+          onChanged: session.refreshUi,
+          onClose: session.closeRightRail,
+          onOpenDelivery: session.openDeliveryCheckRail,
+          includeDeliveryHost: session.exportRailShowDeliveryHost,
+        );
+      case WorkbenchRightRailKind.delivery:
+        return ProfessionalDeliveryCheckPanel(
+          controller: session.professional,
+          onClose: session.closeRightRail,
+          onBackToExport: () => session.openExportRail(),
+        );
+      case WorkbenchRightRailKind.smartCaptions:
+        return Material(
+          key: const Key('shell-smart-captions-rail'),
+          child: ListTile(
+            title: const Text('智能字幕'),
+            trailing: IconButton(
+              key: const Key('shell-smart-captions-rail-close'),
+              icon: const Icon(Icons.close),
+              onPressed: session.closeRightRail,
+            ),
+            subtitle: const Text('字幕条目面占位；不映射 qaErase。'),
+          ),
+        );
+      case WorkbenchRightRailKind.interchange:
+        return ProfessionalInterchangeRail(
+          controller: session.professional,
+          onClose: session.closeRightRail,
+        );
+      case WorkbenchRightRailKind.review:
+        return ProfessionalReviewRail(
+          controller: session.professional,
+          onClose: session.closeRightRail,
+        );
+      case WorkbenchRightRailKind.tools:
+        return _DrawerPane(session: session, controllers: controllers, profile: profile);
+    }
+  }
+}
+
+class _DrawerPane extends StatelessWidget {
+  const _DrawerPane({
+    required this.session,
+    required this.controllers,
+    required this.profile,
+  });
+
+  final DesktopWorkbenchSession session;
+  final ShellPanelControllers controllers;
+  final StudioPlatformUxProfile profile;
 
   @override
   Widget build(BuildContext context) {
@@ -941,6 +1013,8 @@ class _DrawerPane extends StatelessWidget {
                     controller: session.professional,
                     tab: session.professional.inspectorTab,
                     loudnessController: controllers.loudness,
+                    closedItemsPlatform:
+                        ClosedItemsPlatformX.fromProfile(profile),
                   )
                 : session.drawerTool == null
                 ? SingleChildScrollView(
@@ -1041,12 +1115,49 @@ class _TimelineDock extends StatelessWidget {
               ),
             ),
             Expanded(
-              child: ProTimelineEditor(
-                session: session,
-                audioPeaks: audioPeaks,
-                mediaSources: mediaSources,
-                filmstripCache: filmstripCache,
-                waveformCache: waveformCache,
+              child: ListenableBuilder(
+                listenable: Listenable.merge([
+                  session,
+                  session.closedItems,
+                ]),
+                builder: (context, _) {
+                  final platform =
+                      ClosedItemsPlatformX.fromProfile(profile);
+                  final nested = session.closedItems.nested;
+                  if (nested != null) {
+                    return NestedTimelineBreadcrumbSurface(
+                      state: nested,
+                      platform: platform,
+                      onReturn: () {
+                        session.closedItems.returnToParent();
+                        session.bumpClosedItems();
+                      },
+                    );
+                  }
+                  return Column(
+                    children: [
+                      if (session.closedItems.cutTransitionOpen &&
+                          session.closedItems.selectedCutId != null)
+                        CutPointTransitionPanel(
+                          platform: platform,
+                          cutId: session.closedItems.selectedCutId!,
+                          onClose: () {
+                            session.closedItems.closeCutTransition();
+                            session.bumpClosedItems();
+                          },
+                        ),
+                      Expanded(
+                        child: ProTimelineEditor(
+                          session: session,
+                          audioPeaks: audioPeaks,
+                          mediaSources: mediaSources,
+                          filmstripCache: filmstripCache,
+                          waveformCache: waveformCache,
+                        ),
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
           ],

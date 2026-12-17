@@ -10,6 +10,7 @@ import 'workbench_motion_language.dart';
 import 'dart:convert';
 
 import 'professional_workbench_controller.dart';
+import 'closed_items_entry_shell.dart';
 import 'professional_nle_adapter.dart';
 import 'live_preview_math.dart';
 
@@ -188,6 +189,16 @@ final class _Snapshot {
   final int? outPointUs;
 }
 
+/// Right-rail modes. Export / delivery / interchange / review replace the inspector.
+enum WorkbenchRightRailKind {
+  tools,
+  export,
+  delivery,
+  smartCaptions,
+  interchange,
+  review,
+}
+
 /// Editing-bay workbench state the shell binds shortcuts and pointers to.
 final class DesktopWorkbenchSession extends ChangeNotifier {
   DesktopWorkbenchSession() {
@@ -226,6 +237,8 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   Map<String, dynamic> get professionalData =>
       jsonDecode(jsonEncode(_professional)) as Map<String, dynamic>;
   late final professional = ProfessionalWorkbenchController(this);
+  /// Slice A honest entry / read-only nested surface (not persistable edit).
+  final closedItems = ClosedItemsEntryController();
   void commitProfessional(
     Map<String, dynamic> next, {
     List<WorkbenchClip>? clips,
@@ -247,6 +260,9 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     editMessage = message;
     notifyListeners();
   }
+
+  /// Notify listeners after closed-items UI state changes.
+  void bumpClosedItems() => notifyListeners();
 
   final _undo = <_Snapshot>[];
   final _redo = <_Snapshot>[];
@@ -893,6 +909,15 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   StudioFeatureEntry? settingsEntry;
   int saveCount = 0;
   int exportCount = 0;
+  WorkbenchRightRailKind rightRail = WorkbenchRightRailKind.tools;
+  bool exportRailShowDeliveryHost = false;
+  int leftMediaTabIndex = 0;
+  final Set<String> staleExportJobIds = {};
+  bool exportRangeWholeSequence = true;
+  bool captionBurnEnabled = false;
+  bool exportCaptionsHaveMotion = false;
+  bool captionBurnExecutionWired = false;
+  bool captionBurnWebLibassMissing = false;
   String? contextMenuForClip;
   String? contextMenuForDraft;
 
@@ -994,6 +1019,10 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
         cheatsheetOpen = false;
         contextMenuForClip = null;
         contextMenuForDraft = null;
+        if (rightRail != WorkbenchRightRailKind.tools) {
+          closeRightRail();
+          return;
+        }
         if (settingsOpen && settingsEntry == null) {
           settingsOpen = false;
         } else if (settingsEntry != null) {
@@ -1003,6 +1032,8 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
         saveCount += 1;
       case DesktopShortcutId.export:
         exportCount += 1;
+        openExportRail();
+        return;
       case DesktopShortcutId.newDraft:
         // Routed by the shell so the drafts controller can create one.
         break;
@@ -2011,7 +2042,58 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  void focusMediaBin() {
+    leftMediaTabIndex = 1;
+    notifyListeners();
+  }
+
+  void openInterchangeRail() {
+    rightRail = WorkbenchRightRailKind.interchange;
+    exportRailShowDeliveryHost = false;
+    drawerTool = null;
+    settingsOpen = false;
+    professional.selectInspector('');
+    notifyListeners();
+  }
+
+  void openReviewRail() {
+    rightRail = WorkbenchRightRailKind.review;
+    exportRailShowDeliveryHost = false;
+    drawerTool = null;
+    settingsOpen = false;
+    professional.selectInspector('');
+    notifyListeners();
+  }
+
+  void openExportRail({bool includeDeliveryHost = false}) {
+    rightRail = WorkbenchRightRailKind.export;
+    exportRailShowDeliveryHost = includeDeliveryHost;
+    drawerTool = null;
+    settingsOpen = false;
+    professional.selectInspector('');
+    notifyListeners();
+  }
+
+  void openDeliveryCheckRail() {
+    rightRail = WorkbenchRightRailKind.delivery;
+    exportRailShowDeliveryHost = false;
+    drawerTool = null;
+    settingsOpen = false;
+    professional.selectInspector('');
+    notifyListeners();
+  }
+
+  void closeRightRail() {
+    rightRail = WorkbenchRightRailKind.tools;
+    exportRailShowDeliveryHost = false;
+    notifyListeners();
+  }
+
+  void refreshUi() => notifyListeners();
+
   void openDrawer(StudioFeatureEntry entry) {
+    rightRail = WorkbenchRightRailKind.tools;
+    exportRailShowDeliveryHost = false;
     if (!workbenchDrawerEntries.contains(entry)) return;
     drawerTool = entry;
     notifyListeners();

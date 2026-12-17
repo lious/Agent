@@ -33,6 +33,9 @@ extension _ClipboardControls on _FoundationAppState {
               ),
           ],
         ),
+        // Slice A: auto-close honesty on the existing move-mode selector.
+        // Does not change reject/overwrite/insert behavior.
+        const AutoCloseHonestyTile(),
       ],
     );
   }

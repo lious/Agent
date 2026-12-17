@@ -9,6 +9,8 @@ import 'package:studio_editor_ui/studio_workbench_models.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_editor_ui/workbench_motion_language.dart';
 import 'package:studio_editor_ui/workbench_visual_language.dart';
+import 'package:studio_editor_ui/closed_items_entry_shell.dart';
+import 'package:studio_editor_ui/studio_platform_ux.dart';
 
 const _trackHeadWidth = 168.0;
 const _trackHeight = 56.0;
@@ -22,16 +24,39 @@ class WorkbenchTimeline extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Material(
-      key: const Key('workbench-timeline'),
-      color: theme.colorScheme.surface,
-      child: Column(
-        children: [
-          WorkbenchTimelineToolbar(controller: controller),
-          Divider(height: 1, color: theme.dividerColor),
-          Expanded(child: _TimelineBody(controller: controller)),
-        ],
-      ),
+    final platform = ClosedItemsPlatformX.fromProfile(
+      StudioPlatformUxProfile.resolve(),
+    );
+    return AnimatedBuilder(
+      animation: Listenable.merge([controller, controller.closedItems]),
+      builder: (context, _) {
+        final nested = controller.closedItems.nested;
+        if (nested != null) {
+          return NestedTimelineBreadcrumbSurface(
+            state: nested,
+            platform: platform,
+            onReturn: controller.closedItems.returnToParent,
+          );
+        }
+        return Material(
+          key: const Key('workbench-timeline'),
+          color: theme.colorScheme.surface,
+          child: Column(
+            children: [
+              WorkbenchTimelineToolbar(controller: controller),
+              Divider(height: 1, color: theme.dividerColor),
+              if (controller.closedItems.cutTransitionOpen &&
+                  controller.closedItems.selectedCutId != null)
+                CutPointTransitionPanel(
+                  platform: platform,
+                  cutId: controller.closedItems.selectedCutId!,
+                  onClose: controller.closedItems.closeCutTransition,
+                ),
+              Expanded(child: _TimelineBody(controller: controller)),
+            ],
+          ),
+        );
+      },
     );
   }
 }
@@ -398,6 +423,7 @@ class _TrackRow extends StatelessWidget {
                         mark: tx,
                         durationFrames: controller.durationFrames,
                         laneWidth: laneWidth,
+                        onTap: () => controller.closedItems.openCutTransition(tx.id),
                       ),
                     _PlayheadHairline(
                       frame: controller.playheadFrame,
@@ -608,11 +634,13 @@ class _TransitionCapsule extends StatelessWidget {
     required this.mark,
     required this.durationFrames,
     required this.laneWidth,
+    required this.onTap,
   });
 
   final WorkbenchTransitionMark mark;
   final int durationFrames;
   final double laneWidth;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -625,23 +653,26 @@ class _TransitionCapsule extends StatelessWidget {
       top: 16,
       child: Tooltip(
         message: mark.kind.label,
-        child: Container(
-          key: Key('workbench-transition-${mark.id}'),
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-          decoration: BoxDecoration(
-            color: Color(
-              MotionLanguageLegend.colorForTransition(mark.kind),
-            ).withValues(alpha: 0.9),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Text(
-            mark.kind == AdmittedTransitionKind.incomingLuma
-                ? 'Luma wipe'
-                : 'Dissolve',
-            style: const TextStyle(
-              color: Color(EditingBayTokens.onAccent),
-              fontSize: 10,
-              fontWeight: FontWeight.w600,
+        child: GestureDetector(
+          onTap: onTap,
+          child: Container(
+            key: Key('workbench-transition-${mark.id}'),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            decoration: BoxDecoration(
+              color: Color(
+                MotionLanguageLegend.colorForTransition(mark.kind),
+              ).withValues(alpha: 0.9),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text(
+              mark.kind == AdmittedTransitionKind.incomingLuma
+                  ? 'Luma wipe'
+                  : 'Dissolve',
+              style: const TextStyle(
+                color: Color(EditingBayTokens.onAccent),
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ),

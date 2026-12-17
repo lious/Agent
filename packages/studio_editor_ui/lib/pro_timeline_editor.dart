@@ -336,6 +336,36 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
                                       bottom: 2,
                                       child: _clip(context, clip, track, pps),
                                     ),
+                                if (track.visible)
+                                  for (final cut in _cutPointsFor(track.id))
+                                    Positioned(
+                                      left: cut.us / 1e6 * pps - s.scrollOffset - 12,
+                                      top: 20,
+                                      child: GestureDetector(
+                                        key: Key('pro-cut-point-${cut.id}'),
+                                        onTap: () {
+                                          s.closedItems.openCutTransition(cut.id);
+                                          s.bumpClosedItems();
+                                        },
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 6,
+                                            vertical: 2,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xcc3d5a80),
+                                            borderRadius: BorderRadius.circular(8),
+                                          ),
+                                          child: const Text(
+                                            '切点',
+                                            style: TextStyle(
+                                              color: Color(0xffffffff),
+                                              fontSize: 10,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
                                 Positioned(
                                   left:
                                       s.playheadUs / 1e6 * pps - s.scrollOffset,
@@ -374,7 +404,23 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
     },
   );
 
-  Widget _flag(String label, bool selected, VoidCallback tap) => SizedBox(
+  List<({String id, int us})> _cutPointsFor(String trackId) {
+    final clips = [
+      for (final c in s.clips)
+        if (c.trackId == trackId) c,
+    ]..sort((a, b) => a.startUs.compareTo(b.startUs));
+    final cuts = <({String id, int us})>[];
+    for (var i = 0; i < clips.length - 1; i++) {
+      final left = clips[i];
+      final right = clips[i + 1];
+      if (right.startUs >= left.endUs - 1) {
+        cuts.add((id: 'cut-${left.id}-${right.id}', us: left.endUs));
+      }
+    }
+    return cuts;
+  }
+
+    Widget _flag(String label, bool selected, VoidCallback tap) => SizedBox(
     width: 38,
     height: 30,
     child: TextButton(

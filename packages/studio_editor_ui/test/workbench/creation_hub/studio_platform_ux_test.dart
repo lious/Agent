@@ -89,7 +89,7 @@ void main() {
         officialFeaturePlacement.values.where(
           (s) => s == StudioFeatureSurface.creationHub,
         ).length,
-        13,
+        18,
       );
       expect(workbenchDrawerEntries, hasLength(6));
       expect(settingsCenterEntries, hasLength(6));
