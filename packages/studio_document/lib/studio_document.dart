@@ -21,6 +21,7 @@ export 'open_nested.dart';
 export 'caption.dart';
 export 'caption_delivery_frame.dart';
 export 'caption_motion.dart';
+export 'caption_motion_ass.dart';
 export 'caption_program_frame_draw.dart';
 export 'caption_s1_compose.dart';
 export 'explicit_source_caption_crop.dart';
