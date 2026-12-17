@@ -281,6 +281,7 @@ ProjectDocument _rippleDeleteClips(
     opening: false,
     newId: newId,
   );
+  syncSpeedCurveRequiredFeature(d);
   final result = ProjectDocument.fromJson(d);
   requireLocalEditingWritable(result);
   return result;

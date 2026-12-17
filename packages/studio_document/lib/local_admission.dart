@@ -65,6 +65,7 @@ void requireLocalEditingWritable(ProjectDocument project) {
   }
   requireLumaWipeProfile(d);
   requirePushTransitionProfile(d);
+  requireSpeedCurveProfile(d);
   final assets = {for (final a in d['assets'] as List) a['id']: a};
   final blobs = {for (final v in d['blobs'] as List) v['hash']: v};
   if (blobs.length != (d['blobs'] as List).length) {
@@ -240,8 +241,9 @@ void requireLocalEditingWritable(ProjectDocument project) {
       if (c['source'] == null) continue;
       final source = c['source'];
       final timeMapKind = c['timeMap']['kind'];
-      // Design 3.11 item 10: linear + piecewise admitted (RetimeMap.sourceAt).
-      // Speed curves / reverse / freeze stay FEATURE_NOT_IMPLEMENTED.
+      // Design 3.11 item 10 + G3: linear + piecewise admitted (RetimeMap.sourceAt).
+      // Speed curves live as studio.fx/speedCurve effects (requireSpeedCurveProfile);
+      // reverse / freeze stay FEATURE_NOT_IMPLEMENTED as timeMap kinds.
       if ((source['kind'] != 'asset' && source['kind'] != 'sequence') ||
           (timeMapKind != 'linear' && timeMapKind != 'piecewise') ||
           c['shotId'] != null ||
@@ -354,7 +356,8 @@ void requireDissolveProfile(Map<String, dynamic> d) {
           c['source']['kind'] != 'asset' ||
           c['enabled'] != true ||
           c['timeMap']['kind'] != 'linear' ||
-          Q.fromJson(c['timeMap']['rate']) != Q.of(1)) {
+          Q.fromJson(c['timeMap']['rate']) != Q.of(1) ||
+          clipHasSpeedCurveEffect(d, c['id'] as String)) {
         throw const StudioException('TRANSITION_PROFILE_UNSUPPORTED');
       }
     }

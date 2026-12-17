@@ -91,6 +91,11 @@ void _bindFragmentEffects(
     final raw = Map<String, dynamic>.from(
       jsonDecode(jsonEncode(originalEffectsById[eid])) as Map,
     );
+    // G3: carving / splitting a curve clip by the average rate would silently
+    // mis-map; refuse honestly (overwrite / insert / ripple trim fragments).
+    if (raw['type'] == speedCurveEffectType) {
+      throw const StudioException(speedCurveEditRequiresConstantRate);
+    }
     final nid = reuseIds ? eid as String : newId();
     raw['id'] = nid;
     raw['version'] = reuseIds ? raw['version'] : '1';
@@ -416,6 +421,7 @@ ProjectDocument _overwriteMoveClips(
   followClipLocalCaptions(d, nextVersion: version);
   applyClipLocalMarkerLocals(d, markerLocals);
   _markMovedLinksOutOfSync(d, moved);
+  syncSpeedCurveRequiredFeature(d);
   final result = ProjectDocument.fromJson(d);
   requireLocalEditingWritable(result);
   return result;

@@ -374,3 +374,38 @@ v(u) = v_i + (u-u_i)\cdot s_i + (u-u_i)^2\cdot\frac{s_{i+1}-s_i}{2(u_{i+1}-u_i)}
 | 日期 | 文档 | 章节 | 改前 | 改后 | 对应要求 |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-17 | `speed-curve-preview-export-consistency-plan-20261217.md` | 全文新增 | 无 | 基于盘点与 `ba977135` 只读核对，起草 G3 变速曲线以 clip 效果插件进入同一 `RetimeMap`/`clipSourceOffsetAt` 数学面的规划（全程 `Q` 二次积分、声画同映射变调、编辑/转场边界、Linux 验收矩阵）；零产品代码、未推送 | 父助手委派：阶段一规划设计（brainstorming + writing-plans）；用户催促进程与规范核对上下文 |
+
+---
+
+## 12. 审核收口与实现修改记录（2026-12-17）
+
+四家互审同意后进入编码；本刀在 `jiujiu/pec-speed-curve-plan-20261217` 落地，**未推送**、未动共享检出与 `main`。验证范围仅限 Linux；预览与导出整体仍不一致。
+
+### 12.1 四家同意的 3 条收口（已实现）
+
+| # | 收口 | 落地 |
+| --- | --- | --- |
+| 1 | 依赖恒定线性 rate 的编辑（Split/Trim/Roll/Slide 等）在曲线 clip 上拒绝，拒绝码 **`SPEED_CURVE_EDIT_REQUIRES_CONSTANT_RATE`** | `edit_algebra.dart` / 准入路径；`speed_curve_admit_edit_20261217_test.dart` 覆盖 |
+| 2 | **`SpeedMappingDisplay.curvePointEditing` 保持 refused**（`SPEED_CURVE_EDITING_NOT_OPENED`）；本刀只开数据面命令+测试，不开曲线点编辑 UI | `speed_mapping_display.dart` 未改 opened；SDK/document 测试均断言 refused |
+| 3 | **`invert(v)` 纯 BigInt**（`bigintIsqrt` / 定点，**禁止 `double.sqrt`**）+ **source-anchored 字幕 cue** 与 `ANCHOR_OUT_OF_RANGE` 用例 | `speed_curve.dart`；`speed_curve_math_20261217_test.dart` + admit 测试中 source-anchored 用例 |
+
+### 12.2 `effectIds` 方案 1 与 `sourceAt` 恒速短路（实现细节）
+
+- **方案 1（clip 拥有效果必须进入 `clip.effectIds`）**：`SetSpeedCurve` 写入 clip-owned `studio.fx/speedCurve@1.0.0` 时同步把 effect id 写入该 clip 的 `effectIds`；`RemoveSpeedCurve` 同步摘除。视觉/音频已准入管线（`admittedClipEffects` / `admittedAudioClipEffects`）**跳过** `speedCurve`，避免被当成可合成滤镜二次应用；时间映射只走 `clipSourceOffsetAt(..., project:)` → `SpeedCurveMap.sourceAt`。
+- **`sourceAt` 恒速短路**：段内 `ds == 0` 时走 `v0 + du * rate`，不构造 `du²`，避免小时间基（如 1/48000）在 Q 分母上限 1e9 上溢出。
+- **非恒速 `sourceAt`**：`du²·ds/(2·seg)` 在 BigInt 上合并后再经 `_qFromExact` 建 Q；若约分后分母仍 >1e9，则定点量化到与 `speedCurveSqrtQ` 相同的 `P=1e6`（仍纯 BigInt，无 double）。音频 `mapSpeedCurveStereoPcm` 与画面共用同一 `sourceAt`。
+- **线性平均速率合同**：挂曲线后 clip `timeMap` 保持 `linear`，`rate` 写成 `averageRate`，`sourceRange.duration` 写成 `sourceDuration`；feature `studio.craft.speed-curve.v1` 同步进 `requiredFeatures`。
+- **转场互斥**：dissolve / luma wipe / push 在曲线 clip 上拒绝（含平均速率为 1 的曲线）。push/dissolve 将曲线检查提前到 handle 检查之前，避免误报 `HANDLE_UNAVAILABLE` / `TRANSITION_HANDLE_MISSING`。
+
+### 12.3 本刀测试与分析（Linux）
+
+- `studio_document` PEC+retime：`199/199` 通过（含 math/admit 新测）；另 `speed_curve_math` 含音频粒度 `sourceAt` 不溢出。
+- `studio_sdk` `speed_curve_compositor_and_audio_pec_20261217_test.dart`：**5/5**（监视器 vs encodeS1 0 差、prepare vs export PCM 逐样本一致、有字体字幕 0 差 / 无字体拒绝、dissolve/luma/push 互斥、curvePointEditing refused）。
+- 回归：`push_transition_compositor` + `caption_side_burnin_contract`（有字体与无字体）通过；`studio_editor_ui` `task13_s1_h264_bitrate_status` + `caption_burnin_planner_contract`：**3/3**。
+- 四包 `dart analyze`：**0 error**（仅既有 warning/info）。
+
+### 12.4 明确未做 / 红线
+
+- 未改 schema / `user_version=9` / `InversePatch` kind / 冻结测试 / `remainingAcceptance` / `LICENSE.core`。
+- 未接 `studio_motion_fx` / nle_ops FFmpeg 曲线路径；未开保调、倒放、定格、光流、曲线编辑 UI。
+- 未推送、未合入 `feat/studio-foundation-20261125` / `main`；预览与导出整体仍不一致；非六端真机验收。

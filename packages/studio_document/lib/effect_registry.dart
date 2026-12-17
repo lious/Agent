@@ -197,6 +197,11 @@ List<Map> admittedClipEffects(Map<String, dynamic> project, Map clip) {
     if (matches.length != 1) throw const StudioException('REF_NOT_FOUND');
     final e = matches.single as Map;
     final type = e['type'];
+    // G3: studio.fx/speedCurve is a clip-owned time-mapping effect, not a
+    // raster node; validated by requireSpeedCurveProfile and consumed by the
+    // time mapping / audio chains. Skip it here without widening the
+    // project_semantics owner invariant.
+    if (type == 'studio.fx/speedCurve') continue;
     if (!visualEffectOrder.contains(type) ||
         !types.add(type as String) ||
         e['pluginVersion'] != '1.0.0' ||

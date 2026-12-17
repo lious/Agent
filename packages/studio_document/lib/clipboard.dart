@@ -601,6 +601,7 @@ ProjectDocument _liftClips(
   for (final hostId in removed) {
     applyCaptionsAfterLeaveGapDelete(d, hostId: hostId, nextVersion: version);
   }
+  syncSpeedCurveRequiredFeature(d);
   final result = ProjectDocument.fromJson(d);
   requireLocalEditingWritable(result);
   return result;
@@ -813,6 +814,7 @@ ProjectDocument _pasteClips(
   if (operation.mode != 'insert') {
     applyClipLocalMarkerLocals(d, markerLocals);
   }
+  syncSpeedCurveRequiredFeature(d);
   final result = ProjectDocument.fromJson(d);
   requireLocalEditingWritable(result);
   return result;

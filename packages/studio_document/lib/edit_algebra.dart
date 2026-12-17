@@ -255,6 +255,28 @@ final class RemovePushTransition extends EditOperation {
   };
 }
 
+final class SetSpeedCurve extends EditOperation {
+  const SetSpeedCurve(this.clipId, this.points);
+  final String clipId;
+  final List<SpeedCurvePoint> points;
+  @override
+  Map<String, Object?> toJson() => {
+    'kind': 'setSpeedCurve',
+    'clipId': clipId,
+    'points': [for (final p in points) p.toJson()],
+  };
+}
+
+final class RemoveSpeedCurve extends EditOperation {
+  const RemoveSpeedCurve(this.effectId);
+  final String effectId;
+  @override
+  Map<String, Object?> toJson() => {
+    'kind': 'removeSpeedCurve',
+    'effectId': effectId,
+  };
+}
+
 
 final class SetFileLut extends EditOperation {
   const SetFileLut(this.cubeText);
@@ -493,6 +515,179 @@ ProjectDocument _pushTransitionEdit(
 }
 
 
+ProjectDocument _speedCurveEdit(
+  ProjectDocument before,
+  EditOperation op,
+  VersionAllocator version,
+  IdAllocator id,
+) {
+  final d = before.toJson(), seq = d['sequences'][0];
+  final effects = d['effects'] as List;
+  final tracks = seq['tracks'] as List;
+  if (op is RemoveSpeedCurve) {
+    final found = effects.where((e) => e['id'] == op.effectId).toList();
+    if (found.isEmpty || !isSpeedCurveEffect(found.single as Map)) {
+      throw const StudioException('NOT_FOUND');
+    }
+    final ownerId = found.single['owner']['id'] as String;
+    for (final t in tracks) {
+      for (final c in t['items'] as List) {
+        if (c['id'] != ownerId) continue;
+        if ((c['lockedFields'] as List).any(
+          (v) =>
+              v == '*' ||
+              v == 'effects' ||
+              v == 'effectIds' ||
+              v == 'timeMap' ||
+              (v as String).startsWith('effects.') ||
+              v.startsWith('effectIds.'),
+        )) {
+          throw const StudioException('FIELD_LOCKED');
+        }
+      }
+    }
+    effects.removeWhere((e) => e['id'] == op.effectId);
+    // project_semantics owner invariant: drop the id from the owning clip.
+    for (final t in tracks) {
+      for (final c in t['items'] as List) {
+        if (c['id'] != ownerId) continue;
+        c['effectIds'] = [
+          for (final i in c['effectIds'] as List)
+            if (i != op.effectId) i,
+        ];
+      }
+    }
+  } else {
+    final x = op as SetSpeedCurve;
+    final map = SpeedCurveMap.fromPoints(x.points);
+    Map? clip;
+    Map? track;
+    for (final t in tracks) {
+      for (final c in t['items'] as List) {
+        if (c['id'] == x.clipId) {
+          clip = c as Map;
+          track = t as Map;
+          break;
+        }
+      }
+      if (clip != null) break;
+    }
+    if (clip == null || track == null) {
+      throw const StudioException('CLIP_NOT_FOUND');
+    }
+    if (track['locked'] == true) {
+      throw const StudioException('FIELD_LOCKED');
+    }
+    if ((clip['lockedFields'] as List).any(
+      (v) =>
+          v == '*' ||
+          v == 'effects' ||
+          v == 'effectIds' ||
+          v == 'timeMap' ||
+          v == 'sourceRange' ||
+          v == 'timelineRange' ||
+          (v as String).startsWith('effects.') ||
+          v.startsWith('effectIds.'),
+    )) {
+      throw const StudioException('FIELD_LOCKED');
+    }
+    final trDur = Q.fromJson(clip['timelineRange']['duration']);
+    if (map.duration != trDur) {
+      throw const StudioException('TIME_MAP_MISMATCH');
+    }
+    if (clip['timeMap']['kind'] != 'linear') {
+      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+    }
+    for (final t in d['transitions'] as List? ?? const []) {
+      final tr = t as Map;
+      if (tr['leftClipId'] == x.clipId || tr['rightClipId'] == x.clipId) {
+        throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+      }
+    }
+    for (final e in effects) {
+      final type = (e as Map)['type'];
+      if (type != lumaWipeEffectType && type != pushTransitionEffectType) {
+        continue;
+      }
+      final p = e['parameters'] as Map?;
+      if (p == null) continue;
+      if (p['leftClipId'] == x.clipId || p['rightClipId'] == x.clipId) {
+        throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+      }
+    }
+    final old = effects
+        .where(
+          (e) =>
+              isSpeedCurveEffect(e as Map) &&
+              e['owner']['kind'] == 'clip' &&
+              e['owner']['id'] == x.clipId,
+        )
+        .toList();
+    if (old.length > 1) {
+      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+    }
+    if (old.isNotEmpty) {
+      final existing = old.single as Map;
+      final existingPoints = [
+        for (final p in existing['parameters']['points'] as List)
+          SpeedCurvePoint.fromJson(Map<String, dynamic>.from(p as Map)),
+      ];
+      final same = existing['enabled'] == true &&
+          existingPoints.length == x.points.length &&
+          List.generate(
+            x.points.length,
+            (i) =>
+                existingPoints[i].u == x.points[i].u &&
+                existingPoints[i].rate == x.points[i].rate,
+          ).every((v) => v);
+      if (same) return before;
+    }
+    final eid = old.isEmpty ? id() : old.single['id'] as String;
+    effects.removeWhere((e) => e['id'] == eid);
+    effects.add({
+      'id': eid,
+      'version': version(eid),
+      'owner': {'kind': 'clip', 'id': x.clipId},
+      'pluginVersion': speedCurvePluginVersion,
+      'enabled': true,
+      'keyframes': [],
+      'extensions': <String, dynamic>{},
+      'type': speedCurveEffectType,
+      'parameters': {
+        'points': [for (final p in x.points) p.toJson()],
+      },
+    });
+    clip['timeMap'] = {
+      'kind': 'linear',
+      'rate': map.averageRate.toJson(),
+    };
+    clip['sourceRange'] = {
+      'start': clip['sourceRange']['start'],
+      'duration': map.sourceDuration.toJson(),
+    };
+    // project_semantics owner invariant: clip-owned effect must be listed.
+    final ids = List<dynamic>.from(clip['effectIds'] as List);
+    if (!ids.contains(eid)) ids.add(eid);
+    clip['effectIds'] = ids;
+    clip['version'] = version(x.clipId);
+  }
+  if (hasSpeedCurveEffects(d)) {
+    final features = List<String>.from(d['requiredFeatures'] as List);
+    if (!features.contains(speedCurveRequiredFeature)) {
+      d['requiredFeatures'] = [...features, speedCurveRequiredFeature];
+    }
+  } else {
+    d['requiredFeatures'] = [
+      for (final f in d['requiredFeatures'] as List)
+        if (f != speedCurveRequiredFeature) f,
+    ];
+  }
+  seq['version'] = version(seq['id']);
+  final result = ProjectDocument.fromJson(d);
+  requireLocalEditingWritable(result);
+  return result;
+}
+
 void _requireFirstSequenceVideoTracksUnlocked(Map seq) {
   for (final t in seq['tracks'] as List) {
     if (t['kind'] == 'video' && t['locked'] == true) {
@@ -619,6 +814,21 @@ ProjectDocument _dissolveEdit(
                 (f as String).startsWith('transitions.'),
           )) {
         throw const StudioException('FIELD_LOCKED');
+      }
+    }
+    // Refuse speedCurve / non-1 linear before fromJson handle checks so the
+    // surface code matches requireDissolveProfile (TRANSITION_PROFILE_UNSUPPORTED)
+    // rather than TRANSITION_HANDLE_MISSING from average-rate contraction.
+    for (final cid in [x.leftClipId, x.rightClipId]) {
+      final c = (track['items'] as List).cast<Map?>().firstWhere(
+            (c) => c?['id'] == cid,
+            orElse: () => null,
+          );
+      if (c == null) throw const StudioException('CLIP_NOT_FOUND');
+      if (c['timeMap']['kind'] != 'linear' ||
+          Q.fromJson(c['timeMap']['rate']) != Q.of(1) ||
+          clipHasSpeedCurveEffect(d, cid)) {
+        throw const StudioException('TRANSITION_PROFILE_UNSUPPORTED');
       }
     }
     final old = list
@@ -1046,6 +1256,7 @@ void _normalizeOpacityOwners(
     }
   }
   d['effects'] = kept.values.toList();
+  syncSpeedCurveRequiredFeature(d);
 }
 
 ProjectDocument _setOpacity(
@@ -1399,8 +1610,35 @@ ProjectDocument applyEdit(
   if (operation is SetPushTransition || operation is RemovePushTransition) {
     return _pushTransitionEdit(before, operation, nextVersion, newId);
   }
+  if (operation is SetSpeedCurve || operation is RemoveSpeedCurve) {
+    return _speedCurveEdit(before, operation, nextVersion, newId);
+  }
   if (operation is SetFileLut || operation is RemoveFileLut) {
     return _fileLutEdit(before, operation, nextVersion, newId);
+  }
+  // G3: Split/Trim/Roll/Slide (and rate-based topology) refuse on speed-curve clips.
+  if (operation is SplitClip ||
+      operation is TrimClip ||
+      operation is RollCut ||
+      operation is SlideClip ||
+      operation is RippleTrimClip) {
+    final d = before.toJson();
+    final ids = <String>[
+      if (operation is SplitClip) operation.clipId,
+      if (operation is TrimClip) operation.clipId,
+      if (operation is RollCut) ...[operation.leftId, operation.rightId],
+      if (operation is SlideClip) ...[
+        operation.leftId,
+        operation.clipId,
+        operation.rightId,
+      ],
+      if (operation is RippleTrimClip) operation.clipId,
+    ];
+    for (final id in ids) {
+      if (clipHasSpeedCurveEffect(d, id)) {
+        throw const StudioException(speedCurveEditRequiresConstantRate);
+      }
+    }
   }
   // Do not silently move/drop a transition or luma pair operator when editing
   // its topology. Explicit removal is reversible; slip remains allowed if
@@ -1777,6 +2015,8 @@ ProjectDocument applyEdit(
     case RemoveLumaWipe():
     case SetPushTransition():
     case RemovePushTransition():
+    case SetSpeedCurve():
+    case RemoveSpeedCurve():
     case SetFileLut():
     case RemoveFileLut():
     case SetClipCrop():

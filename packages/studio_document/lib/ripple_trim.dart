@@ -266,6 +266,7 @@ ProjectDocument _rippleTrimClip(
     opening: durationDelta > Q.of(0),
     newId: newId,
   );
+  syncSpeedCurveRequiredFeature(d);
   final result = ProjectDocument.fromJson(d);
   requireLocalEditingWritable(result);
   return result;

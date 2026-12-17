@@ -128,8 +128,11 @@ final class TimelineVideoGraph {
         }
       }
       if (clip['source'] != null) {
-        // Design 3.11 item 10: linear + piecewise via RetimeMap; curves refuse.
-        RetimeMap.fromClipTimeMap(clip as Map);
+        // Design 3.11 item 10 + G3: linear/piecewise via RetimeMap, or admitted
+        // speedCurve (validated by requireSpeedCurveProfile / clipSourceOffsetAt).
+        if (speedCurveMapForClip(_document, clip as Map) == null) {
+          RetimeMap.fromClipTimeMap(clip as Map);
+        }
       }
     }
   }
@@ -218,6 +221,7 @@ final class TimelineVideoGraph {
         clipSourceOffsetAt(
           c,
           time - Q.fromJson(c['timelineRange']['start']),
+          project: _document,
         ),
     clipOpacityQ16(
       _document,
@@ -491,7 +495,7 @@ final class TimelineVideoGraph {
         source['id'] as String,
         source['version'] as String,
         Q.fromJson(c['sourceRange']['start']) +
-            clipSourceOffsetAt(c, time - start),
+            clipSourceOffsetAt(c, time - start, project: _document),
         clipOpacityQ16(_document, c, time - start),
         clipTransform2d(_document, c, time - start),
         null,

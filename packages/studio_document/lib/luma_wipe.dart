@@ -1,5 +1,6 @@
 import 'package:studio_contracts/studio_contracts.dart';
 
+import 'speed_curve.dart';
 import 'time.dart';
 
 /// Registered plugin studio.fx/lumaWipe@1.0.0. Only maskMode=incomingLuma is
@@ -169,10 +170,12 @@ void requireAdmittedRequiredFeatures(Map<String, dynamic> d) {
     throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
   }
   final unique = features.toSet();
-  // pushTransitionRequiredFeature / studio.fx/pushTransition (avoid circular import)
+  // pushTransition / speedCurve feature ids (avoid circular import on push/speed modules)
   const pushFeature = 'studio.craft.push-transition.v1';
   const pushType = 'studio.fx/pushTransition';
-  final admitted = {lumaWipeRequiredFeature, pushFeature};
+  const speedFeature = 'studio.craft.speed-curve.v1';
+  const speedType = 'studio.fx/speedCurve';
+  final admitted = {lumaWipeRequiredFeature, pushFeature, speedFeature};
   final other = unique.difference(admitted);
   if (other.isNotEmpty) {
     throw StudioException('FEATURE_NOT_IMPLEMENTED', 'requiredFeatures');
@@ -184,6 +187,12 @@ void requireAdmittedRequiredFeatures(Map<String, dynamic> d) {
     (e) => (e as Map)['type'] == pushType,
   );
   if (unique.contains(pushFeature) != hasPush) {
+    throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+  }
+  final hasSpeed = (d['effects'] as List).any(
+    (e) => (e as Map)['type'] == speedType,
+  );
+  if (unique.contains(speedFeature) != hasSpeed) {
     throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
   }
 }
@@ -262,7 +271,8 @@ void requireLumaWipeProfile(Map<String, dynamic> d) {
           c['source']['kind'] != 'asset' ||
           c['enabled'] != true ||
           c['timeMap']['kind'] != 'linear' ||
-          Q.fromJson(c['timeMap']['rate']) != Q.of(1)) {
+          Q.fromJson(c['timeMap']['rate']) != Q.of(1) ||
+          clipHasSpeedCurveEffect(d, c['id'] as String)) {
         throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
       }
     }

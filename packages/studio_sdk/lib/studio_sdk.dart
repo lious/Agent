@@ -1506,6 +1506,21 @@ final class StudioWorkspace {
   }) =>
       edit(RemovePushTransition(effectId), expectedRevision: expectedRevision);
 
+  /// G3: clip-owned speed curve (plan 2026-12-17). Pure Dart — no native
+  /// capability gate. Syncs linear average-rate contract on the clip.
+  ProjectDocument setSpeedCurve(
+    String clipId,
+    List<SpeedCurvePoint> points, {
+    required BigInt expectedRevision,
+  }) =>
+      edit(SetSpeedCurve(clipId, points), expectedRevision: expectedRevision);
+
+  ProjectDocument removeSpeedCurve(
+    String effectId, {
+    required BigInt expectedRevision,
+  }) =>
+      edit(RemoveSpeedCurve(effectId), expectedRevision: expectedRevision);
+
   ProjectDocument setFileLut(
     String cubeText, {
     required BigInt expectedRevision,

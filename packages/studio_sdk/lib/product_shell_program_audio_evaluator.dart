@@ -100,11 +100,12 @@ final class NativeProductShellProgramAudioEvaluator
     for (final contribution in contributions) {
       final track = contribution.track;
       final clip = contribution.clip;
-      // Design 3.11 item 10: linear + piecewise via RetimeMap.sourceAt.
-      final retime = RetimeMap.fromClipTimeMap(
-        Map<String, dynamic>.from(clip),
-      );
-      final rate = retime.rate;
+      // Design 3.11 item 10 + G3: linear/piecewise via RetimeMap, or speedCurve.
+      final curve = speedCurveMapForClip(d, Map<String, dynamic>.from(clip));
+      final retime = curve == null
+          ? RetimeMap.fromClipTimeMap(Map<String, dynamic>.from(clip))
+          : null;
+      final rate = curve?.averageRate ?? retime!.rate;
       final source = clip['source'];
       if (source is! Map) {
         throw const StudioException('SOURCE_REQUIRED');
