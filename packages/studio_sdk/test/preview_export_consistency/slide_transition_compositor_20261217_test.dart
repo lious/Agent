@@ -1,14 +1,19 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/studio_document.dart';
+import 'package:studio_interchange/studio_interchange.dart' hide FrameRate;
 import 'package:studio_sdk/studio_sdk.dart';
 import 'package:test/test.dart';
+import 'package:uuid/uuid.dart';
 
 import '../dissolve_fixture.dart';
+import '../multi_move_fixture.dart';
+import '../support/capture_export_program_pcm.dart';
 
-/// G6 slide transition compositor (plan 2026-12-17). Linux only.
+/// G6 slide transition compositor (plan 2026-12-17 §5). Linux only.
 /// Preview/export remain inconsistent overall.
 
 ProgramYuv420Pixels _yuvFromCapture(Map cap) => ProgramYuv420Pixels(
@@ -79,6 +84,14 @@ int _maxAbs(List<int> a, List<int> b) {
   return m;
 }
 
+bool _bytesEqual(Uint8List a, Uint8List b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
+}
+
 StudioWorkspace _open(Directory root, String lib, String id) =>
     StudioWorkspace.open(
       profile: AppProfile(
@@ -92,6 +105,159 @@ StudioWorkspace _open(Directory root, String lib, String id) =>
       mediaLibraryPath: lib,
       mediaRootPath: '${root.path}/$id-media',
     );
+
+Future<File> _avColorClip(
+  Directory root,
+  String name,
+  String color, {
+  int seconds = 3,
+  int freq = 440,
+}) async {
+  final f = File('${root.path}/$name.mp4');
+  final r = await Process.run('ffmpeg', [
+    '-v', 'error', '-y',
+    '-f', 'lavfi', '-i', 'color=c=$color:s=128x72:r=30:d=$seconds',
+    '-f', 'lavfi',
+    '-i', 'sine=frequency=$freq:sample_rate=48000:duration=$seconds',
+    '-vf',
+    'setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=limited',
+    '-c:v', 'libx264', '-pix_fmt', 'yuv420p',
+    '-color_primaries', 'bt709', '-color_trc', 'bt709',
+    '-colorspace', 'bt709', '-color_range', 'tv',
+    '-c:a', 'aac', '-ar', '48000', '-ac', '2', '-shortest',
+    f.path,
+  ]);
+  expect(r.exitCode, 0, reason: '${r.stderr}');
+  return f;
+}
+
+Future<File> _colorOnly(
+  Directory root,
+  String name,
+  String color, {
+  num seconds = 1,
+}) async {
+  final f = File('${root.path}/$name.mp4');
+  final r = await Process.run('ffmpeg', [
+    '-v', 'error', '-y',
+    '-f', 'lavfi', '-i', 'color=c=$color:s=128x72:r=30:d=$seconds',
+    '-vf',
+    'setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=limited',
+    '-c:v', 'libx264', '-pix_fmt', 'yuv420p',
+    '-color_primaries', 'bt709', '-color_trc', 'bt709',
+    '-colorspace', 'bt709', '-color_range', 'tv',
+    '-an',
+    f.path,
+  ]);
+  expect(r.exitCode, 0, reason: '${r.stderr}');
+  return f;
+}
+
+/// Two adjacent AV clips (cut at t=1s) with embedded stereo — §5 #10.
+Future<void> _installAvSlidePair(StudioWorkspace w, Directory root) async {
+  final white = await _avColorClip(root, 'white-av', 'white', freq: 440);
+  final black = await _avColorClip(root, 'black-av', 'black', freq: 660);
+  w.openDemo();
+  await w.importVideo(
+    LocalFileGrant.fromUserSelection(white),
+    expectedRevision: w.current.revision,
+    acknowledgeVideoOnly: true,
+  );
+  final other = StudioWorkspace.open(
+    profile: AppProfile(
+      appId: 'studio',
+      region: 'local',
+      features: {'project.metadata', 'media.local'},
+    ),
+    databasePath: '${root.path}/other-db',
+    tenantId: 'local',
+    workspaceId: 'other',
+    mediaLibraryPath: multiMoveMediaLibraryPath(),
+    mediaRootPath: '${root.path}/other-media',
+  );
+  late Map<String, dynamic> b;
+  try {
+    other.openDemo();
+    await other.importVideo(
+      LocalFileGrant.fromUserSelection(black),
+      expectedRevision: other.current.revision,
+      acknowledgeVideoOnly: true,
+    );
+    b = other.current.toJson();
+  } finally {
+    other.close();
+  }
+  final d = w.current.toJson();
+  final seq = d['sequences'][0];
+  final track = seq['tracks'][0];
+  final left = track['items'][0];
+  left['timelineRange'] = {
+    'start': Q.of(0).toJson(),
+    'duration': Q.of(1).toJson(),
+  };
+  left['sourceRange'] = {
+    'start': Q.of(1, 2).toJson(),
+    'duration': Q.of(1).toJson(),
+  };
+  final right = b['sequences'][0]['tracks'][0]['items'][0];
+  right['trackId'] = track['id'];
+  right['timelineRange'] = {
+    'start': Q.of(1).toJson(),
+    'duration': Q.of(1).toJson(),
+  };
+  right['sourceRange'] = {
+    'start': Q.of(1).toJson(),
+    'duration': Q.of(1).toJson(),
+  };
+  track['items'] = [left, right];
+  seq['duration'] = Q.of(2).toJson();
+  for (final key in ['assets', 'blobs', 'rightsRecords']) {
+    (d[key] as List).addAll(b[key] as List);
+  }
+  final file = File('${root.path}/av-pair.json')
+    ..writeAsStringSync(jsonEncode(d));
+  final session = await ResourcePreservationSession.openJson(
+    LocalFileGrant.fromUserSelection(file),
+  );
+  await session.attach(LocalFileGrant.fromUserSelection(white));
+  await session.attach(LocalFileGrant.fromUserSelection(black));
+  await w.adoptPreservedResources(
+    session,
+    expectedCollectionReviewHash: session.collectionReviewHash,
+    expectedActiveHash: w.current.hash,
+    confirmed: true,
+  );
+}
+
+Map<String, dynamic> _videoTemplate(
+  ProjectDocument p, {
+  required String id,
+  required int order,
+}) {
+  final root = p.toJson()['sequences'][0] as Map;
+  return {
+    'id': id,
+    'sequenceId': root['id'],
+    'name': 'Video 2',
+    'kind': 'video',
+    'order': order,
+    'locked': false,
+    'muted': false,
+    'solo': false,
+    'syncLock': true,
+    'targeted': false,
+    'busId': null,
+    'items': <dynamic>[],
+  };
+}
+
+int _nextOrder(ProjectDocument p) {
+  final orders = [
+    for (final t in p.toJson()['sequences'][0]['tracks'] as List)
+      t['order'] as int,
+  ];
+  return orders.reduce((a, b) => a > b ? a : b) + 1;
+}
 
 void main() {
   final lib = Platform.environment['STUDIO_MEDIA_LIBRARY'];
@@ -249,10 +415,17 @@ void main() {
       File('${root.path}/push.mp4'),
       captureFrames: const [30],
     );
-    final ys = List<int>.from((es['preEncoderSamples'] as List).single['y'] as List);
-    final yp = List<int>.from((ep['preEncoderSamples'] as List).single['y'] as List);
-    expect(ys, isNot(orderedEquals(yp)),
-        reason: 'slide mid must differ from push mid');
+    final ys = List<int>.from(
+      (es['preEncoderSamples'] as List).single['y'] as List,
+    );
+    final yp = List<int>.from(
+      (ep['preEncoderSamples'] as List).single['y'] as List,
+    );
+    expect(
+      ys,
+      isNot(orderedEquals(yp)),
+      reason: 'slide mid must differ from push mid',
+    );
   });
 
   test('slide + captions: font 0-diff; no font S1_CAPTIONS_UNSUPPORTED',
@@ -419,11 +592,222 @@ LUT_3D_SIZE 2
     expect(encodeDisplay.rgba, orderedEquals(monitorDisplay.rgba));
   });
 
-  test('slide does not alter A/V stream layout vs same project without slide', () async {
+  // §5 #7 — slide + size remap: postRemapPreEncoderSamples + qp0 0-diff.
+  test('slide + size remap: postRemapPreEncoderSamples + qp0 0/0/0', () async {
     if (lib == null || !File(lib).existsSync()) {
       fail('set STUDIO_MEDIA_LIBRARY');
     }
-    final root = Directory.systemTemp.createTempSync('slide-audio-');
+    final root = Directory.systemTemp.createTempSync('slide-remap-');
+    addTearDown(() {
+      try {
+        root.deleteSync(recursive: true);
+      } catch (_) {}
+    });
+    final w = _open(root, lib, 'slide-remap');
+    addTearDown(w.close);
+    await installDissolveFixture(w, root);
+    final clips =
+        w.current.toJson()['sequences'][0]['tracks'][0]['items'] as List;
+    w.setSlideTransition(
+      clips[0]['id'] as String,
+      clips[1]['id'] as String,
+      Q.of(1, 5),
+      Q.of(1, 5),
+      expectedRevision: w.current.revision,
+    );
+
+    // Same-aspect shrink 128x72 → 64x36.
+    final shrink = await w.exportVideo(
+      File('${root.path}/shrink.mp4'),
+      captureFrames: const [30],
+      outputSelection: ExportOutputSelection(
+        resolution: ExportResolutionOption.custom,
+        customWidth: 64,
+        customHeight: 36,
+      ),
+    );
+    expect(shrink['postComposeRemap'], isTrue);
+    expect(shrink['videoReencodedAfterCompose'], isFalse);
+    final post = (shrink['postRemapPreEncoderSamples'] as List).single as Map;
+    expect(post['stage'], 'program-yuv420-post-remap-before-first-encode');
+    expect(post['width'], 64);
+    expect(post['height'], 36);
+    final pre = (shrink['preEncoderSamples'] as List).single as Map;
+    expect(pre['width'], 128);
+    expect(pre['height'], 72);
+
+    final y = List<int>.from(post['y'] as List);
+    final u = List<int>.from(post['u'] as List);
+    final v = List<int>.from(post['v'] as List);
+    final planar = Uint8List(y.length + u.length + v.length)
+      ..setAll(0, y)
+      ..setAll(y.length, u)
+      ..setAll(y.length + u.length, v);
+    final raw = File('${root.path}/post.yuv')..writeAsBytesSync(planar);
+    final qp0 = '${root.path}/post-qp0.mp4';
+    final enc = await Process.run('ffmpeg', [
+      '-v', 'error',
+      '-f', 'rawvideo', '-pix_fmt', 'yuv420p',
+      '-s', '64x36', '-framerate', '30/1',
+      '-i', raw.path,
+      '-frames:v', '1',
+      '-c:v', 'libx264', '-qp', '0', '-pix_fmt', 'yuv420p',
+      '-y', qp0,
+    ]);
+    expect(enc.exitCode, 0, reason: '${enc.stderr}');
+    final dec = File('${root.path}/post-dec.yuv');
+    final dr = await Process.run('ffmpeg', [
+      '-v', 'error',
+      '-i', qp0,
+      '-frames:v', '1',
+      '-f', 'rawvideo', '-pix_fmt', 'yuv420p',
+      '-y', dec.path,
+    ]);
+    expect(dr.exitCode, 0, reason: '${dr.stderr}');
+    final dplanar = dec.readAsBytesSync();
+    expect(_maxAbs(dplanar.sublist(0, 64 * 36), y), 0);
+    expect(
+      _maxAbs(dplanar.sublist(64 * 36, 64 * 36 + 32 * 18), u),
+      0,
+    );
+    expect(
+      _maxAbs(
+        dplanar.sublist(64 * 36 + 32 * 18, 64 * 36 + 2 * 32 * 18),
+        v,
+      ),
+      0,
+    );
+
+    // Different-aspect letterbox 128x72 → 64x48 (pad).
+    final letter = await w.exportVideo(
+      File('${root.path}/letter.mp4'),
+      captureFrames: const [30],
+      outputSelection: ExportOutputSelection(
+        resolution: ExportResolutionOption.custom,
+        customWidth: 64,
+        customHeight: 48,
+      ),
+    );
+    expect(letter['postComposeRemap'], isTrue);
+    final lp = (letter['postRemapPreEncoderSamples'] as List).single as Map;
+    expect(lp['width'], 64);
+    expect(lp['height'], 48);
+    // Top pad row of letterbox is limited-range black Y=16.
+    final ly = List<int>.from(lp['y'] as List);
+    for (var x = 0; x < 64; x++) {
+      expect(ly[x], 16, reason: 'letterbox pad Y top x=$x');
+    }
+  });
+
+  // §5 #8 — multi-track: slide on one track; stack export 0-diff.
+  test('slide on one video track: multi-track stack monitor vs encodeS1 0-diff',
+      () async {
+    if (lib == null || !File(lib).existsSync()) {
+      fail('set STUDIO_MEDIA_LIBRARY');
+    }
+    final root = Directory.systemTemp.createTempSync('slide-multi-');
+    addTearDown(() {
+      try {
+        root.deleteSync(recursive: true);
+      } catch (_) {}
+    });
+    final w = _open(root, lib, 'slide-multi');
+    addTearDown(w.close);
+    await installDissolveFixture(w, root);
+    final originTrackId = w.current.toJson()['sequences'][0]['tracks']
+        .cast<Map>()
+        .firstWhere((t) => t['kind'] == 'video')['id'] as String;
+    final pairIds = (w.current.toJson()['sequences'][0]['tracks']
+            .cast<Map>()
+            .firstWhere((t) => t['id'] == originTrackId)['items'] as List)
+        .cast<Map>()
+        .map((c) => c['id'] as String)
+        .toList();
+
+    // Overlay track first (before slide) so admission stays clean.
+    final blue = await _colorOnly(root, 'blue-overlay', 'blue', seconds: 0.5);
+    await w.importVideo(
+      LocalFileGrant.fromUserSelection(blue),
+      expectedRevision: w.current.revision,
+      acknowledgeVideoOnly: true,
+    );
+    final afterImport = (w.current.toJson()['sequences'][0]['tracks']
+            .cast<Map>()
+            .firstWhere((t) => t['id'] == originTrackId)['items'] as List)
+        .cast<Map>();
+    final blueId = afterImport.last['id'] as String;
+    final track2Id = const Uuid().v7();
+    w.edit(
+      AddTrack(
+        _videoTemplate(
+          w.current,
+          id: track2Id,
+          order: _nextOrder(w.current),
+        ),
+      ),
+      expectedRevision: w.current.revision,
+    );
+    w.edit(
+      PasteClips(
+        buildClipboard(w.current, [blueId]),
+        at: Q.of(0),
+        targetTrackMap: {originTrackId: track2Id},
+      ),
+      expectedRevision: w.current.revision,
+    );
+    w.edit(DeleteClip(blueId), expectedRevision: w.current.revision);
+    // Overlay is 0.5s so it ends before slide window [0.8, 1.2); no TrimClip
+    // (edit algebra clip() only resolves tracks[0]).
+    final overlayItems = (w.current.toJson()['sequences'][0]['tracks']
+            .cast<Map>()
+            .firstWhere((t) => t['id'] == track2Id)['items'] as List)
+        .cast<Map>();
+    expect(overlayItems, isNotEmpty);
+    expect(
+      Q.fromJson(Map<String, dynamic>.from(
+        overlayItems.first['timelineRange']['duration'] as Map,
+      )),
+      Q.of(1, 2),
+    );
+
+    w.setSlideTransition(
+      pairIds[0],
+      pairIds[1],
+      Q.of(1, 5),
+      Q.of(1, 5),
+      expectedRevision: w.current.revision,
+    );
+
+    final videoTracks = (w.current.toJson()['sequences'][0]['tracks'] as List)
+        .where((t) => t['kind'] == 'video')
+        .toList();
+    expect(videoTracks.length, 2);
+    expect(slideTransitionEffects(w.current.toJson()), hasLength(1));
+
+    // Frame 30 = t=1s: overlay gapped, lower track slide mid — stack path.
+    final exported = await w.exportVideo(
+      File('${root.path}/multi.mp4'),
+      captureFrames: const [30],
+    );
+    final pre = (exported['preEncoderSamples'] as List).single as Map;
+    final encodeDisplay = w.media!.previewProgramYuv420(
+      _yuvFromCapture(pre),
+      maxLongEdge: 0,
+    );
+    final monitorDisplay = await _monitorDisplay(
+      w,
+      w.current.toJson(),
+      deliveryFrameIndex: 30,
+    );
+    expect(encodeDisplay.rgba, orderedEquals(monitorDisplay.rgba));
+  });
+
+  // §5 #10 — real program-audio PCM with/without slide must match.
+  test('slide program audio PCM identical with vs without slide', () async {
+    if (lib == null || !File(lib).existsSync()) {
+      fail('set STUDIO_MEDIA_LIBRARY');
+    }
+    final root = Directory.systemTemp.createTempSync('slide-pcm-');
     addTearDown(() {
       try {
         root.deleteSync(recursive: true);
@@ -433,8 +817,8 @@ LUT_3D_SIZE 2
     final wb = _open(Directory('${root.path}/b')..createSync(), lib, 'b');
     addTearDown(wa.close);
     addTearDown(wb.close);
-    await installDissolveFixture(wa, Directory('${root.path}/a'));
-    await installDissolveFixture(wb, Directory('${root.path}/b'));
+    await _installAvSlidePair(wa, Directory('${root.path}/a'));
+    await _installAvSlidePair(wb, Directory('${root.path}/b'));
     final clips =
         wa.current.toJson()['sequences'][0]['tracks'][0]['items'] as List;
     wa.setSlideTransition(
@@ -444,19 +828,31 @@ LUT_3D_SIZE 2
       Q.of(1, 5),
       expectedRevision: wa.current.revision,
     );
-    final outA = File('${root.path}/with.mp4');
-    final outB = File('${root.path}/without.mp4');
-    await wa.exportVideo(outA);
-    await wb.exportVideo(outB);
-    Future<String> probe(String path) async {
-      final r = await Process.run('ffprobe', [
-        '-v', 'error',
-        '-show_entries', 'stream=codec_type',
-        '-of', 'csv=p=0',
-        path,
-      ]);
-      return (r.stdout as String).trim();
-    }
-    expect(await probe(outA.path), await probe(outB.path));
+
+    late Map<String, dynamic> receiptA;
+    final pcmA = await captureExportProgramPcm(() async {
+      receiptA = await wa.exportVideo(
+        File('${root.path}/with.mp4'),
+        captureFrames: const [0],
+        includeEmbeddedAudio: true,
+        includeEmbeddedAudioInProgramAudio: true,
+      );
+    });
+    expect(receiptA['audioSamples'], greaterThan(0));
+    late Map<String, dynamic> receiptB;
+    final pcmB = await captureExportProgramPcm(() async {
+      receiptB = await wb.exportVideo(
+        File('${root.path}/without.mp4'),
+        captureFrames: const [0],
+        includeEmbeddedAudio: true,
+        includeEmbeddedAudioInProgramAudio: true,
+      );
+    }, expectedSamples: receiptA['audioSamples'] as int);
+    expect(receiptB['audioSamples'], receiptA['audioSamples']);
+    expect(
+      _bytesEqual(pcmA, pcmB),
+      isTrue,
+      reason: 'slide must not alter program audio PCM (with vs without)',
+    );
   });
 }
