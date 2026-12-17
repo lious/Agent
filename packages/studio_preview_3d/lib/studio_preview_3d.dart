@@ -14,3 +14,4 @@ export 'src/math3d.dart';
 export 'src/renderer.dart';
 export 'src/scene.dart';
 export 'src/validator.dart';
+export 'src/nerf_3dgs_asset_inspector.dart';

@@ -5,6 +5,7 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_editor_ui/creation_drafts.dart';
+import 'package:studio_editor_ui/nerf_3dgs_l1_inspection_panel.dart';
 import 'package:studio_editor_ui/preview_3d_panel.dart';
 import 'package:studio_editor_ui/studio_platform_ux.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
@@ -1138,10 +1139,15 @@ class Preview3dToolPage extends StatefulWidget {
     super.key,
     required this.onBack,
     this.compact = false,
+    this.nerf3dgsHeaderTextPicker,
   });
 
   final VoidCallback onBack;
   final bool compact;
+
+  /// Optional host picker for the I-061 L1 metadata inspection panel.
+  /// When null, the panel falls back to inline paste (Web-safe).
+  final Nerf3dgsHeaderTextPicker? nerf3dgsHeaderTextPicker;
 
   @override
   State<Preview3dToolPage> createState() => _Preview3dToolPageState();
@@ -1173,7 +1179,17 @@ class _Preview3dToolPageState extends State<Preview3dToolPage> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          const Padding(
+            padding: EdgeInsets.only(bottom: 4),
+            child: Text(
+              'L0 · 3D 线框 / 受限 glTF 预览（不是 NeRF/3DGS）',
+              key: Key('preview3d-l0-layer-label'),
+            ),
+          ),
           Preview3DPanel(controller: _controller),
+          Nerf3dgsL1InspectionPanel(
+            headerTextPicker: widget.nerf3dgsHeaderTextPicker,
+          ),
         ],
       ),
     );
