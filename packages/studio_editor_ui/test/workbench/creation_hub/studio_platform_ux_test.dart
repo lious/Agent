@@ -92,7 +92,7 @@ void main() {
         18,
       );
       expect(workbenchDrawerEntries, hasLength(6));
-      expect(settingsCenterEntries, hasLength(6));
+      expect(settingsCenterEntries, hasLength(7)); // devicePairing at index 0
     });
 
     test('settings and compliance panels are not creation-hub entries', () {

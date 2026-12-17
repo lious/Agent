@@ -11,6 +11,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'workbench_session.dart';
 import 'workbench_motion_language.dart';
+import 'professional_nle_adapter.dart';
+import 'timeline_touch_gesture_coordinator.dart';
 
 final class AudioWaveformPeaks {
   AudioWaveformPeaks(List<double> values) : values = List.unmodifiable(values);
@@ -154,7 +156,7 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
     }
   }
 
-  static const headerWidth = 170.0;
+  static const headerWidth = 220.0;
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: widget.session,
@@ -246,57 +248,79 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
               children: [
                 for (final track in s.tracks)
                   SizedBox(
-                    height: 70,
+                    height: 78,
                     child: Row(
                       children: [
                         SizedBox(
                           width: headerWidth,
                           child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               Text(
-                                '${track.id} ${track.id.startsWith("A")
+                                '${track.id} ${s.professional.trackKindFor(track.id) == 'audio'
                                     ? "Audio"
-                                    : track.id.startsWith("C")
+                                    : s.professional.trackKindFor(track.id) == 'caption'
                                     ? "Caption"
                                     : track.id.startsWith("FX")
                                     ? "Effect"
                                     : "Video"}',
                                 key: Key('workbench-track-${track.id}'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  _flag(
-                                    'M',
-                                    track.muted,
-                                    () => s.setTrack(
-                                      track.id,
-                                      muted: !track.muted,
+                              SizedBox(
+                                height: kStudioMinTouchTargetSize,
+                                child: ListView(
+                                  scrollDirection: Axis.horizontal,
+                                  children: [
+                                    _flag(
+                                      'M',
+                                      track.muted,
+                                      track.locked
+                                          ? () => s.professional.status(
+                                                'FIELD_LOCKED',
+                                              )
+                                          : () => s.professional.setTrackMuteSolo(
+                                                track.id,
+                                                muted: !track.muted,
+                                              ),
+                                      keyName: 'workbench-track-mute-${track.id}',
+                                      enabled: true,
                                     ),
-                                  ),
-                                  _flag(
-                                    'S',
-                                    track.solo,
-                                    () =>
-                                        s.setTrack(track.id, solo: !track.solo),
-                                  ),
-                                  _flag(
-                                    'L',
-                                    track.locked,
-                                    () => s.setTrack(
-                                      track.id,
-                                      locked: !track.locked,
+                                    _flag(
+                                      'S',
+                                      track.solo,
+                                      track.locked
+                                          ? () => s.professional.status(
+                                                'FIELD_LOCKED',
+                                              )
+                                          : () => s.professional.setTrackMuteSolo(
+                                                track.id,
+                                                solo: !track.solo,
+                                              ),
+                                      keyName: 'workbench-track-solo-${track.id}',
+                                      enabled: true,
                                     ),
-                                  ),
-                                  _flag(
-                                    'Eye',
-                                    track.visible,
-                                    () => s.setTrack(
-                                      track.id,
-                                      visible: !track.visible,
+                                    _flag(
+                                      'L',
+                                      track.locked,
+                                      () => s.setTrack(
+                                        track.id,
+                                        locked: !track.locked,
+                                      ),
+                                      keyName: 'workbench-track-lock-${track.id}',
                                     ),
-                                  ),
-                                ],
+                                    _flag(
+                                      'Eye',
+                                      track.visible,
+                                      () => s.setTrack(
+                                        track.id,
+                                        visible: !track.visible,
+                                      ),
+                                      keyName: 'workbench-track-vis-${track.id}',
+                                    ),
+                                  ],
+                                ),
                               ),
                             ],
                           ),
@@ -420,19 +444,29 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
     return cuts;
   }
 
-    Widget _flag(String label, bool selected, VoidCallback tap) => SizedBox(
-    width: 38,
-    height: 30,
-    child: TextButton(
-      onPressed: tap,
-      child: Text(
-        label,
-        style: TextStyle(
-          fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+  Widget _flag(
+    String label,
+    bool selected,
+    VoidCallback tap, {
+    String? keyName,
+    bool enabled = true,
+  }) =>
+      ConstrainedBox(
+        constraints: const BoxConstraints(
+          minWidth: kStudioMinTouchTargetSize,
+          minHeight: kStudioMinTouchTargetSize,
         ),
-      ),
-    ),
-  );
+        child: TextButton(
+          key: keyName == null ? null : Key(keyName),
+          onPressed: enabled ? tap : null,
+          child: Text(
+            label,
+            style: TextStyle(
+              fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+            ),
+          ),
+        ),
+      );
 
   Widget _clip(
     BuildContext context,
