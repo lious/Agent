@@ -940,6 +940,7 @@ class _DrawerPane extends StatelessWidget {
                 ? ProfessionalInspector(
                     controller: session.professional,
                     tab: session.professional.inspectorTab,
+                    loudnessController: controllers.loudness,
                   )
                 : session.drawerTool == null
                 ? SingleChildScrollView(

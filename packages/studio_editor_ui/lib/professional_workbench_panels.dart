@@ -9,6 +9,7 @@ import 'package:studio_interchange/studio_interchange.dart' as exchange;
 import 'professional_workbench_controller.dart';
 import 'professional_nle_adapter.dart';
 import 'motion_fx_inspector_panel.dart';
+import 'audio_loudness_limiter_panel.dart';
 import 'phase6_workbench_panels.dart';
 
 class ProfessionalEditingToolbar extends StatelessWidget {
@@ -85,9 +86,11 @@ class ProfessionalInspector extends StatelessWidget {
     super.key,
     required this.controller,
     required this.tab,
+    this.loudnessController,
   });
   final ProfessionalWorkbenchController controller;
   final String tab;
+  final EditorLoudnessMeterController? loudnessController;
   @override
   Widget build(BuildContext context) {
     final c = controller;
@@ -153,6 +156,8 @@ class ProfessionalInspector extends StatelessWidget {
             ],
             '混音' => [
               ..._mixer(c),
+              if (loudnessController != null)
+                AudioLoudnessLimiterPanel(controller: loudnessController!),
               ...phase6LoudnessWidgets(c),
               ...phase8VoiceEnhanceWidgets(c),
               ...phase10BeatSyncWidgets(c),
