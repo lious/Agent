@@ -49,15 +49,17 @@ final class DefinitionFingerprinter {
     }
     requireAdmittedRequiredFeatures(d);
     // Track/sequence effect ordering has no qualified core consumer here
-    // except the admitted sequence-owned lumaWipe pair operator, which closes
-    // both legs through the sequence like dissolve. Do not invent order.
+    // except admitted sequence-owned lumaWipe / pushTransition pair operators,
+    // which close both legs through the sequence like dissolve. Do not invent order.
     if ((d['transitions'] as List).isNotEmpty) requireDissolveProfile(d);
     if (hasLumaWipeEffects(d)) requireLumaWipeProfile(d);
+    if (hasPushTransitionEffects(d)) requirePushTransitionProfile(d);
     if ((d['effects'] as List).any(
       (e) =>
           e['owner']['kind'] == 'track' ||
           (e['owner']['kind'] == 'sequence' &&
               !isAdmittedSequenceLumaWipe(d, e as Map) &&
+              !isAdmittedSequencePushTransition(d, e as Map) &&
               !isAdmittedSequenceFileLut(d, e as Map)),
     )) {
       throw const StudioException('DEFINITION_PROFILE_UNQUALIFIED');
@@ -246,6 +248,7 @@ final class DefinitionFingerprinter {
             'limiter',
             'textStyle',
             lumaWipeEffectType,
+            pushTransitionEffectType,
           };
           if (!known.contains(body['type']) ||
               (body['extensions'] as Map).isNotEmpty) {

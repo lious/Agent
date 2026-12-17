@@ -169,11 +169,21 @@ void requireAdmittedRequiredFeatures(Map<String, dynamic> d) {
     throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
   }
   final unique = features.toSet();
-  final other = unique.difference({lumaWipeRequiredFeature});
+  // pushTransitionRequiredFeature / studio.fx/pushTransition (avoid circular import)
+  const pushFeature = 'studio.craft.push-transition.v1';
+  const pushType = 'studio.fx/pushTransition';
+  final admitted = {lumaWipeRequiredFeature, pushFeature};
+  final other = unique.difference(admitted);
   if (other.isNotEmpty) {
     throw StudioException('FEATURE_NOT_IMPLEMENTED', 'requiredFeatures');
   }
   if (unique.contains(lumaWipeRequiredFeature) != hasLumaWipeEffects(d)) {
+    throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+  }
+  final hasPush = (d['effects'] as List).any(
+    (e) => (e as Map)['type'] == pushType,
+  );
+  if (unique.contains(pushFeature) != hasPush) {
     throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
   }
 }

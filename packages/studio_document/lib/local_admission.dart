@@ -58,11 +58,13 @@ void requireLocalEditingWritable(ProjectDocument project) {
     (e) =>
         !consumed.contains(e['id']) &&
         !isAdmittedSequenceLumaWipe(d, e as Map) &&
+        !isAdmittedSequencePushTransition(d, e as Map) &&
         !isAdmittedSequenceFileLut(d, e as Map),
   )) {
     throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
   }
   requireLumaWipeProfile(d);
+  requirePushTransitionProfile(d);
   final assets = {for (final a in d['assets'] as List) a['id']: a};
   final blobs = {for (final v in d['blobs'] as List) v['hash']: v};
   if (blobs.length != (d['blobs'] as List).length) {

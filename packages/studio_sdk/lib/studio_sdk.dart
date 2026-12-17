@@ -767,6 +767,7 @@ final class StudioWorkspace {
         secondary: point.secondary,
         mixQ16: point.mixQ16,
         lumaWipe: point.lumaWipe,
+        push: point.push,
         // Playback may use a sampling copy in _playbackSnapshot.
         assetDocument: _playbackSnapshot,
       );
@@ -832,6 +833,7 @@ final class StudioWorkspace {
     TimelineVideoPoint? secondary,
     int mixQ16 = 0,
     LumaWipeSample? lumaWipe,
+    PushTransitionSample? push,
     ProjectDocument? assetDocument,
   }) async {
     _requireMedia();
@@ -861,14 +863,25 @@ final class StudioWorkspace {
       }
       if (secondary.isGap ||
           secondary.sourceTime < Q.of(0) ||
-          (lumaWipe == null && (mixQ16 < 0 || mixQ16 > 65536))) {
+          (lumaWipe == null &&
+              push == null &&
+              (mixQ16 < 0 || mixQ16 > 65536))) {
         throw const StudioException('DISSOLVE_POINT_INVALID');
+      }
+      if (lumaWipe != null && push != null) {
+        throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
       }
       if (lumaWipe != null &&
           (lumaWipe.softness < lumaWipeSoftnessMin ||
               lumaWipe.softness > lumaWipeSoftnessMax ||
               lumaWipe.progress < Q.of(0) ||
               lumaWipe.progress > Q.of(1))) {
+        throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+      }
+      if (push != null &&
+          (!pushTransitionDirections.contains(push.direction) ||
+              push.progress < Q.of(0) ||
+              push.progress > Q.of(1))) {
         throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
       }
       otherAsset = Map<String, dynamic>.from(
@@ -894,7 +907,7 @@ final class StudioWorkspace {
       'opacity-linear709-v1-q16': ?opacityQ16,
       'static-transform2d-linear709-v1': ?transform2d,
       'static-raster-linear709-v1': ?rasterEffects,
-      if (secondary != null && lumaWipe == null)
+      if (secondary != null && lumaWipe == null && push == null)
         'dissolve-v1': {
           'blob': otherAsset!['originalBlobHash'],
           'time': secondary.sourceTime.toJson(),
@@ -911,6 +924,15 @@ final class StudioWorkspace {
           'transform2d': otherTransform,
           'rasterEffects': otherRaster,
           ...lumaWipe.toRecipe(),
+        },
+      if (secondary != null && push != null)
+        'push-transition-cpu-v1': {
+          'blob': otherAsset!['originalBlobHash'],
+          'time': secondary.sourceTime.toJson(),
+          'opacityQ16': secondary.opacityQ16,
+          'transform2d': otherTransform,
+          'rasterEffects': otherRaster,
+          ...push.toRecipe(),
         },
     });
     final cached = sourcePreviewCache.get(key);
@@ -958,8 +980,9 @@ final class StudioWorkspace {
           transform2d: transform2d,
           rasterEffects: rasterEffects,
           secondary: rightRecipe,
-          mixQ16: lumaWipe == null ? mixQ16 : 0,
+          mixQ16: (lumaWipe == null && push == null) ? mixQ16 : 0,
           lumaWipe: lumaWipe?.toRecipe(),
+          push: push?.toRecipe(),
         ),
       );
       if (epoch != _previewEpoch || _closed) {
@@ -1392,6 +1415,7 @@ final class StudioWorkspace {
       secondary: point.secondary,
       mixQ16: point.mixQ16,
       lumaWipe: point.lumaWipe,
+      push: point.push,
     );
     if (trackLiveProject && current.hash != liveAtStart.hash) {
       throw const StudioException('PREVIEW_PROJECT_CHANGED');
@@ -1451,6 +1475,36 @@ final class StudioWorkspace {
     String effectId, {
     required BigInt expectedRevision,
   }) => edit(RemoveLumaWipe(effectId), expectedRevision: expectedRevision);
+
+  ProjectDocument setPushTransition(
+    String leftClipId,
+    String rightClipId,
+    Q before,
+    Q after, {
+    String direction = pushTransitionDefaultDirection,
+    required BigInt expectedRevision,
+  }) {
+    _requireMedia();
+    if (_media!.capabilities['pushTransitionCpuV1'] != true) {
+      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+    }
+    return edit(
+      SetPushTransition(
+        leftClipId,
+        rightClipId,
+        before,
+        after,
+        direction: direction,
+      ),
+      expectedRevision: expectedRevision,
+    );
+  }
+
+  ProjectDocument removePushTransition(
+    String effectId, {
+    required BigInt expectedRevision,
+  }) =>
+      edit(RemovePushTransition(effectId), expectedRevision: expectedRevision);
 
   ProjectDocument setFileLut(
     String cubeText, {
@@ -1573,6 +1627,10 @@ final class StudioWorkspace {
     }
     if (hasLumaWipeEffects(document.toJson()) &&
         _media?.capabilities['lumaWipeCpuV1'] != true) {
+      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+    }
+    if (hasPushTransitionEffects(document.toJson()) &&
+        _media?.capabilities['pushTransitionCpuV1'] != true) {
       throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
     }
 
@@ -2104,6 +2162,55 @@ final class StudioWorkspace {
                 'rasterEffects': right.rasterEffects,
             },
             lumaWipe: point.lumaWipe!.toRecipe(),
+          );
+          check();
+        }
+        for (final e in pushTransitionEffects(definition)) {
+          if (e['enabled'] != true) continue;
+          if (qualifiedNodes.length >= 64) {
+            throw const StudioException('RESOURCE_EFFECT_QUALIFICATION_LIMIT');
+          }
+          if (_media!.capabilities['pushTransitionCpuV1'] != true) {
+            throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+          }
+          qualifiedNodes.add('pushTransition:${e['id']}');
+          final p = e['parameters'] as Map;
+          final midpoint =
+              pushParamTime(p, 'cut') +
+              (pushParamTime(p, 'after') - pushParamTime(p, 'before')) /
+                  Q.of(2);
+          final point = graph.sampleFrame(midpoint), right = point.secondary!;
+          if (point.push == null) {
+            throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+          }
+          final primaryAsset = (definition['assets'] as List).singleWhere(
+                (v) => v['id'] == point.assetId,
+              ),
+              otherAsset = (definition['assets'] as List).singleWhere(
+                (v) => v['id'] == right.assetId,
+              );
+          final primary = await _blobs!.resolve(
+            primaryAsset['originalBlobHash'],
+          );
+          check();
+          final other = await _blobs!.resolve(otherAsset['originalBlobHash']);
+          check();
+          await engine.previewAsync(
+            primary,
+            point.sourceTime,
+            opacityQ16: point.opacityQ16,
+            transform2d: point.transform2d,
+            rasterEffects: point.rasterEffects,
+            secondary: {
+              'path': other.absolute.path,
+              'time': right.sourceTime.toJson(),
+              'indexed': true,
+              'opacityQ16': right.opacityQ16,
+              if (right.transform2d != null) 'transform2d': right.transform2d,
+              if (right.rasterEffects != null)
+                'rasterEffects': right.rasterEffects,
+            },
+            push: point.push!.toRecipe(),
           );
           check();
         }

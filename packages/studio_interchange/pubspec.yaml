@@ -7,7 +7,11 @@
     "sdk": "^3.14.0"
   },
   "resolution": "workspace",
-  "dependencies": {},
+  "dependencies": {
+    "studio_contracts": {
+      "path": "../studio_contracts"
+    }
+  },
   "dev_dependencies": {
     "test": "^1.26.3",
     "lints": "^6.0.0"

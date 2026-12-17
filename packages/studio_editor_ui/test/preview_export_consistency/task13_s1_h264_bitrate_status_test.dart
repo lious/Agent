@@ -3,13 +3,12 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:studio_interchange/studio_interchange.dart';
 
-/// Design 3.10 status (pending other-bot review): do not invent kbps values.
+/// Design 3.10 / plan 2026-12-17 G1: H.264 video bitrate tier → CRF wiring.
 ///
-/// Records current facts only:
-/// - S1 H.264 encode does not apply ExportPreset.h264's 12000 kbps `-b:v`.
-/// - `videoBitrateTier` is a label on ExportOutputSelection and does not change
-///   ExportPreset / S1 encoder args.
-/// Does not claim preview=export. Does not change product encoder settings.
+/// Not a frozen remainingAcceptance test. Updated after four-bot approval of
+/// video-bitrate-tier-and-prores-policy-plan-20261217.md.
+/// Still does not apply ExportPreset.h264's 12000 kbps `-b:v`.
+/// Does not claim preview=export.
 void main() {
   test('S1 H.264 source omits ExportPreset.h264 12000 kbps -b:v', () {
     final src = File(
@@ -28,39 +27,44 @@ void main() {
     expect(
       h264Case.contains("'-b:v'"),
       isFalse,
-      reason: 'S1 H.264 videoCodecArgs must not set -b:v (status quo)',
+      reason: 'S1 H.264 videoCodecArgs must not set -b:v',
     );
     expect(
       h264Case.contains('videoBitrateKbps'),
       isFalse,
       reason: 'S1 H.264 must not read ExportPreset.videoBitrateKbps',
     );
+    expect(
+      h264Case.contains("'-crf'"),
+      isTrue,
+      reason: 'S1 H.264 must wire optional -crf from videoBitrateTier',
+    );
     expect(ExportPreset.h264.videoBitrateKbps, 12000);
   });
 
-  test('videoBitrateTier is label-only on ExportOutputSelection', () {
+  test('videoBitrateTier maps to H.264 CRF (not label-only)', () {
     final src = File(
       'packages/studio_interchange/lib/src/render/export_parameter_options.dart',
     ).readAsStringSync();
     expect(
-      src.contains('videoBitrateTier] is a label only'),
+      src.contains('videoBitrateTier] selects an H.264 CRF'),
       isTrue,
-      reason: 'API docs must state tier is label-only',
+      reason: 'API docs must state tier selects H.264 CRF',
     );
-    final withTier = ExportOutputSelection(
-      resolution: ExportResolutionOption.p1080,
-      frameRate: ExportFrameRateOption.fps30,
-      videoBitrateTier: ExportVideoBitrateTier.recommended,
+    expect(
+      src.contains('label only'),
+      isFalse,
+      reason: 'label-only wording must be retired after CRF wiring',
     );
-    final withoutTier = ExportOutputSelection(
-      resolution: ExportResolutionOption.p1080,
-      frameRate: ExportFrameRateOption.fps30,
+    final nullTier = resolveH264CrfFromVideoBitrateTier(
+      const ExportOutputSelection.raw(),
     );
-    expect(withTier.videoBitrateTier, ExportVideoBitrateTier.recommended);
-    expect(withoutTier.videoBitrateTier, isNull);
-    expect(withTier.resolution, withoutTier.resolution);
-    expect(withTier.frameRate, withoutTier.frameRate);
-    // Selecting a tier must not mutate ExportPreset builtin kbps.
+    expect(nullTier.explicitCrf, isNull);
+    expect(nullTier.h264CrfLabel, 'default-23');
+    final recommended = resolveH264CrfFromVideoBitrateTier(
+      ExportOutputSelection(videoBitrateTier: ExportVideoBitrateTier.recommended),
+    );
+    expect(recommended.explicitCrf, 23);
     expect(ExportPreset.h264.videoBitrateKbps, 12000);
     expect(ExportPreset.webm.videoBitrateKbps, 8000);
   });

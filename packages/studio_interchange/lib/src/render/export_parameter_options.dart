@@ -2,6 +2,10 @@
 /// Web-safe: this library does not import the dart IO library.
 library;
 
+import 'package:studio_contracts/studio_contracts.dart';
+
+import 'export_preset.dart';
+
 /// Named export resolution presets aligned with common Jianying sizes.
 enum ExportResolutionPresetId { p720, p1080, p2k, p4k, custom }
 
@@ -131,8 +135,10 @@ final class ExportRational {
 ///
 /// [resolution] null means no output-size choice: the export keeps the
 /// program canvas size. [customWidth]/[customHeight] are only for custom.
-/// [videoBitrateTier] is a label only; it does not change [ExportPreset]
-/// bitrates, and the second-hand 6/16/25 Mbit/s figures are not applied.
+/// [videoBitrateTier] selects an H.264 CRF quality tier for S1 encode
+/// (plan 2026-12-17): null keeps encoder default (CRF 23, no `-crf` arg);
+/// recommended=23, lower=28, higher=18; custom uses [customVideoCrf] (1–51).
+/// The second-hand 6/16/25 Mbit/s figures are still not applied as `-b:v`.
 /// [audioSampleRate] is the export file rate after the 48 kHz program sound
 /// is evaluated. [audioBitrateBps] stays null: audio bitrate tiers are not
 /// aligned yet (design 3.10).
@@ -144,6 +150,7 @@ final class ExportOutputSelection {
     int? customHeight,
     ExportFrameRateOption frameRate = ExportFrameRateOption.followSequence,
     ExportVideoBitrateTier? videoBitrateTier,
+    int? customVideoCrf,
     ExportAudioSampleRate audioSampleRate = ExportAudioSampleRate.hz48000,
     int? audioBitrateBps,
   }) {
@@ -166,6 +173,7 @@ final class ExportOutputSelection {
       customHeight: customHeight,
       frameRate: frameRate,
       videoBitrateTier: videoBitrateTier,
+      customVideoCrf: customVideoCrf,
       audioSampleRate: audioSampleRate,
       audioBitrateBps: audioBitrateBps,
     );
@@ -178,6 +186,7 @@ final class ExportOutputSelection {
     this.customHeight,
     this.frameRate = ExportFrameRateOption.followSequence,
     this.videoBitrateTier,
+    this.customVideoCrf,
     this.audioSampleRate = ExportAudioSampleRate.hz48000,
     this.audioBitrateBps,
   });
@@ -188,6 +197,11 @@ final class ExportOutputSelection {
   final int? customHeight;
   final ExportFrameRateOption frameRate;
   final ExportVideoBitrateTier? videoBitrateTier;
+
+  /// Integer CRF for [ExportVideoBitrateTier.custom] only (legal range 1–51).
+  /// libx264 `-profile:v main -crf 0` refuses lossless on this Linux host
+  /// ("main profile doesn't support lossless"), so 0 is not admitted.
+  final int? customVideoCrf;
   final ExportAudioSampleRate audioSampleRate;
 
   /// Always null until design aligns audio bitrate tiers; callers must not set.
@@ -231,6 +245,7 @@ final class ExportOutputSelection {
       other.customHeight == customHeight &&
       other.frameRate == frameRate &&
       other.videoBitrateTier == videoBitrateTier &&
+      other.customVideoCrf == customVideoCrf &&
       other.audioSampleRate == audioSampleRate &&
       other.audioBitrateBps == audioBitrateBps;
 
@@ -242,9 +257,92 @@ final class ExportOutputSelection {
     customHeight,
     frameRate,
     videoBitrateTier,
+    customVideoCrf,
     audioSampleRate,
     audioBitrateBps,
   );
+}
+
+/// Result of mapping [ExportOutputSelection.videoBitrateTier] to H.264 CRF.
+final class H264CrfResolution {
+  const H264CrfResolution({
+    required this.explicitCrf,
+    required this.h264CrfLabel,
+    required this.videoBitrateTierApplied,
+  });
+
+  /// CRF to pass as `-crf` when non-null; null means omit `-crf` (libx264 default 23).
+  final int? explicitCrf;
+
+  /// Receipt label: `"default-23"` when no explicit CRF, else the integer string.
+  final String h264CrfLabel;
+
+  /// True when a non-null tier selected an explicit CRF.
+  final bool videoBitrateTierApplied;
+}
+
+/// Legal custom CRF range after Linux measure of libx264 main+crf0 refusal.
+const int kH264CustomCrfMin = 1;
+const int kH264CustomCrfMax = 51;
+
+/// Map video bitrate tier → H.264 CRF. Throws
+/// [S1_VIDEO_BITRATE_CUSTOM_INVALID] for illegal custom values.
+H264CrfResolution resolveH264CrfFromVideoBitrateTier(
+  ExportOutputSelection selection,
+) {
+  final tier = selection.videoBitrateTier;
+  final custom = selection.customVideoCrf;
+  if (tier != ExportVideoBitrateTier.custom && custom != null) {
+    throw const StudioException('S1_VIDEO_BITRATE_CUSTOM_INVALID');
+  }
+  if (tier == null) {
+    return const H264CrfResolution(
+      explicitCrf: null,
+      h264CrfLabel: 'default-23',
+      videoBitrateTierApplied: false,
+    );
+  }
+  switch (tier) {
+    case ExportVideoBitrateTier.recommended:
+      return const H264CrfResolution(
+        explicitCrf: 23,
+        h264CrfLabel: '23',
+        videoBitrateTierApplied: true,
+      );
+    case ExportVideoBitrateTier.lower:
+      return const H264CrfResolution(
+        explicitCrf: 28,
+        h264CrfLabel: '28',
+        videoBitrateTierApplied: true,
+      );
+    case ExportVideoBitrateTier.higher:
+      return const H264CrfResolution(
+        explicitCrf: 18,
+        h264CrfLabel: '18',
+        videoBitrateTierApplied: true,
+      );
+    case ExportVideoBitrateTier.custom:
+      if (custom == null ||
+          custom < kH264CustomCrfMin ||
+          custom > kH264CustomCrfMax) {
+        throw const StudioException('S1_VIDEO_BITRATE_CUSTOM_INVALID');
+      }
+      return H264CrfResolution(
+        explicitCrf: custom,
+        h264CrfLabel: '$custom',
+        videoBitrateTierApplied: true,
+      );
+  }
+}
+
+/// ProRes / WebM refuse any non-null video bitrate tier.
+void requireH264VideoBitrateTierForPreset(
+  ExportPreset preset,
+  ExportOutputSelection selection,
+) {
+  if (selection.videoBitrateTier == null) return;
+  if (preset.id == ExportPresetId.h264) return;
+  throw const StudioException('S1_VIDEO_BITRATE_TIER_PRESET_UNSUPPORTED');
 }
 
 /// Map product-shell export control choices to [ExportOutputSelection].
@@ -257,6 +355,7 @@ ExportOutputSelection buildExportOutputSelectionFromUi({
   required String frameRateKey,
   required String audioSampleRateKey,
   String? videoBitrateTierKey,
+  int? customVideoCrf,
 }) {
   ExportResolutionOption? resolution;
   int? cw = customWidth;
@@ -320,6 +419,7 @@ ExportOutputSelection buildExportOutputSelectionFromUi({
     customHeight: ch,
     frameRate: frameRate,
     videoBitrateTier: tier,
+    customVideoCrf: customVideoCrf,
     audioSampleRate: audioSampleRate,
   );
 }

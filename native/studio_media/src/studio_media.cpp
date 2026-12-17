@@ -708,6 +708,100 @@ void render_luma_wipe_frame(AVFrame *dst,AVFrame *a,AVFrame *b,int opacity_a,int
   const uint8_t *data[]={rgba.data(),nullptr,nullptr,nullptr};const int stride[]={dst->width*4,0,0,0};
   if(sws_scale(output.get(),data,stride,0,dst->height,dst->data,dst->linesize)!=dst->height)throw Error("SCALING_FAILED");
 }
+
+struct PushTransition {
+  double p=0;
+  std::string direction="left";
+};
+static int round_half_even(double x){
+  const double f=std::floor(x);
+  const double frac=x-f;
+  if(frac<0.5)return static_cast<int>(f);
+  if(frac>0.5)return static_cast<int>(f)+1;
+  const int fi=static_cast<int>(f);
+  return (fi%2==0)?fi:fi+1;
+}
+static int push_even_displacement(double p,int extent){
+  if(extent<2||(extent&1)!=0)throw Error("UNSUPPORTED_EDIT_TECHNIQUE");
+  if(p<=0)return 0;
+  if(p>=1)return extent;
+  return 2*round_half_even(p*static_cast<double>(extent)/2.0);
+}
+PushTransition parse_push_transition(const J &v,const J *progress=nullptr){
+  if(!v.is_object()||!v.contains("direction"))throw Error("UNSUPPORTED_EDIT_TECHNIQUE");
+  if(!v["direction"].is_string())throw Error("UNSUPPORTED_EDIT_TECHNIQUE");
+  const auto dir=v["direction"].get<std::string>();
+  if(dir!="left"&&dir!="right"&&dir!="up"&&dir!="down")throw Error("UNSUPPORTED_EDIT_TECHNIQUE");
+  PushTransition t;
+  t.direction=dir;
+  if(progress)t.p=parse_progress(*progress);
+  else if(v.contains("p"))t.p=parse_progress(v["p"]);
+  else throw Error("UNSUPPORTED_EDIT_TECHNIQUE");
+  if(t.p<0||t.p>1)throw Error("UNSUPPORTED_EDIT_TECHNIQUE");
+  return t;
+}
+// Push transition AFTER each leg's transform/opacity. Even-pixel displacement
+// keeps 4:2:0 chroma alignment; no interpolation/mixing between legs.
+void render_push_frame(AVFrame *dst,AVFrame *a,AVFrame *b,int opacity_a,int opacity_b,const Transform2d &ta,const Transform2d &tb,const PushTransition &push,SwsContext *&scaler,const std::function<void()> &check) {
+  if(!a||!b || a->width!=b->width || a->height!=b->height)throw Error("DISSOLVE_SOURCE_MISMATCH");
+  std::vector<float> left,right;
+  render_opacity_frame(dst,a,opacity_a,scaler,check,ta,&left);
+  render_opacity_frame(dst,b,opacity_b,scaler,check,tb,&right);
+  const int W=dst->width,H=dst->height;
+  const bool horizontal=push.direction=="left"||push.direction=="right";
+  const int extent=horizontal?W:H;
+  int s=push_even_displacement(push.p,extent);
+  if(push.direction=="right"||push.direction=="down")s=-s;
+  std::vector<uint8_t> rgba(static_cast<size_t>(W)*H*4);
+  for(int y=0;y<H;y++){
+    if(check && y%32==0)check();
+    for(int x=0;x<W;x++){
+      const size_t at=static_cast<size_t>(y)*W+x;
+      int sx=x,sy=y;
+      int ox=x,oy=y;
+      if(push.direction=="left"){sx=x+s; ox=x+s-W;}
+      else if(push.direction=="right"){sx=x+s; ox=x+s+W;} // s is negative for right
+      else if(push.direction=="up"){sy=y+s; oy=y+s-H;}
+      else {sy=y+s; oy=y+s+H;} // down, s negative
+      float rgb[3]={0,0,0};
+      bool took=false;
+      if(horizontal){
+        if(sx>=0 && sx<W){
+          const size_t src=static_cast<size_t>(y)*W+sx;
+          for(int c=0;c<3;c++)rgb[c]=left[src*3+c];
+          took=true;
+        } else if(ox>=0 && ox<W){
+          const size_t src=static_cast<size_t>(y)*W+ox;
+          for(int c=0;c<3;c++)rgb[c]=right[src*3+c];
+          took=true;
+        }
+      } else {
+        if(sy>=0 && sy<H){
+          const size_t src=static_cast<size_t>(sy)*W+x;
+          for(int c=0;c<3;c++)rgb[c]=left[src*3+c];
+          took=true;
+        } else if(oy>=0 && oy<H){
+          const size_t src=static_cast<size_t>(oy)*W+x;
+          for(int c=0;c<3;c++)rgb[c]=right[src*3+c];
+          took=true;
+        }
+      }
+      (void)took;
+      for(int c=0;c<3;c++){
+        const float encoded=rgb[c]<.018f?rgb[c]*4.5f:1.099f*std::pow(rgb[c],.45f)-.099f;
+        rgba[at*4+c]=static_cast<uint8_t>(std::clamp(std::lround(encoded*255.f),0L,255L));
+      }
+      rgba[at*4+3]=255;
+    }
+  }
+  auto free=[](SwsContext *p){sws_freeContext(p);};
+  std::unique_ptr<SwsContext,decltype(free)> output(sws_getContext(dst->width,dst->height,AV_PIX_FMT_RGBA,dst->width,dst->height,AV_PIX_FMT_YUV420P,SWS_BILINEAR,nullptr,nullptr,nullptr),free);
+  if(!output)throw Error("SCALER_UNAVAILABLE");
+  const int *cs=sws_getCoefficients(SWS_CS_ITU709);ok(sws_setColorspaceDetails(output.get(),cs,1,cs,0,0,1<<16,1<<16));
+  const uint8_t *data[]={rgba.data(),nullptr,nullptr,nullptr};const int stride[]={dst->width*4,0,0,0};
+  if(sws_scale(output.get(),data,stride,0,dst->height,dst->data,dst->linesize)!=dst->height)throw Error("SCALING_FAILED");
+}
+
 struct Output {
   AVFormatContext *format = nullptr;
   AVCodecContext *encoder = nullptr;
@@ -839,8 +933,9 @@ struct Output {
   }
   void render(AVFrame *source, int64_t index, int opacity,
               const std::function<void()> &check,
-              const std::function<void(AVFrame *)> &capture, const Transform2d &transform = {}, AVFrame *secondary=nullptr,int opacity_b=65536,const Transform2d &tb={},int mix=0,const LumaWipe *luma=nullptr) {
-    if(secondary && luma)render_luma_wipe_frame(frame,source,secondary,opacity,opacity_b,transform,tb,*luma,scaler,check);
+              const std::function<void(AVFrame *)> &capture, const Transform2d &transform = {}, AVFrame *secondary=nullptr,int opacity_b=65536,const Transform2d &tb={},int mix=0,const LumaWipe *luma=nullptr,const PushTransition *push=nullptr) {
+    if(secondary && push)render_push_frame(frame,source,secondary,opacity,opacity_b,transform,tb,*push,scaler,check);
+    else if(secondary && luma)render_luma_wipe_frame(frame,source,secondary,opacity,opacity_b,transform,tb,*luma,scaler,check);
     else if(secondary)render_dissolve_frame(frame,source,secondary,opacity,opacity_b,transform,tb,mix,scaler,check);
     else render_opacity_frame(frame, source, opacity, scaler, check, transform);
     if(check) check();
@@ -1130,7 +1225,7 @@ AVFrame *prepare_preview_frame(Input &in,const J &recipe) {
   return in.at(target);
 }
 J preview(Engine &engine, const J &recipe) {
-  auto previewBase=recipe;previewBase.erase("opacityQ16");previewBase.erase("transform2d");previewBase.erase("rasterEffects");previewBase.erase("secondary");previewBase.erase("mixQ16");previewBase.erase("lumaWipe");
+  auto previewBase=recipe;previewBase.erase("opacityQ16");previewBase.erase("transform2d");previewBase.erase("rasterEffects");previewBase.erase("secondary");previewBase.erase("mixQ16");previewBase.erase("lumaWipe");previewBase.erase("push");
   keys(previewBase,{"path","time","indexed"});
   const auto transform=transform2d(recipe);
   if (!recipe["path"].is_string() || !recipe["indexed"].is_boolean())
@@ -1151,12 +1246,18 @@ J preview(Engine &engine, const J &recipe) {
   int second_opacity=65536,mix=0;
   LumaWipe preview_luma;
   bool preview_is_luma=false;
+  PushTransition preview_push;
+  bool preview_is_push=false;
   std::unique_ptr<AVFrame, void(*)(AVFrame*)> second_normalized(nullptr,[](AVFrame *p){owned_frame_free(&p);});
   if(recipe.contains("secondary")){
     auto base=recipe["secondary"];base.erase("opacityQ16");base.erase("transform2d");base.erase("rasterEffects");keys(base,{"path","time","indexed"});
     second_transform=transform2d(recipe["secondary"]);
     second_opacity=recipe["secondary"].contains("opacityQ16")?integer(recipe["secondary"],"opacityQ16",0,65536):65536;
-    if(recipe.contains("lumaWipe")){
+    if(recipe.contains("push")){
+      if(recipe.contains("mixQ16")||recipe.contains("lumaWipe"))throw Error("UNSUPPORTED_EDIT_TECHNIQUE");
+      preview_push=parse_push_transition(recipe["push"]);
+      preview_is_push=true;
+    } else if(recipe.contains("lumaWipe")){
       if(recipe.contains("mixQ16"))throw Error("UNSUPPORTED_EDIT_TECHNIQUE");
       preview_luma=parse_luma_wipe(recipe["lumaWipe"]);
       preview_is_luma=true;
@@ -1165,7 +1266,7 @@ J preview(Engine &engine, const J &recipe) {
     }
     second=prepare_preview_frame(other,recipe["secondary"]);
     second = ensure_yuv420p_bt709_limited(second, second_normalized, in.check);
-  } else if(recipe.contains("mixQ16")||recipe.contains("lumaWipe"))throw Error("DISSOLVE_RECIPE_FIELDS");
+  } else if(recipe.contains("mixQ16")||recipe.contains("lumaWipe")||recipe.contains("push"))throw Error("DISSOLVE_RECIPE_FIELDS");
   std::unique_ptr<AVFrame, void(*)(AVFrame*)> effected(nullptr,[](AVFrame *p){owned_frame_free(&p);});
   if(recipe.contains("opacityQ16") || !transform.identity() || second) {
     const int opacity=recipe.contains("opacityQ16")?integer(recipe,"opacityQ16",0,65536):65536;
@@ -1174,7 +1275,7 @@ J preview(Engine &engine, const J &recipe) {
     effected->format=AV_PIX_FMT_YUV420P;effected->width=frame->width;effected->height=frame->height;
     ok(av_frame_copy_props(effected.get(),frame));ok(av_frame_get_buffer(effected.get(),32));
     SwsContext *scaler=nullptr;
-    try {if(second && preview_is_luma)render_luma_wipe_frame(effected.get(),frame,second,opacity,second_opacity,transform,second_transform,preview_luma,scaler,in.check);else if(second)render_dissolve_frame(effected.get(),frame,second,opacity,second_opacity,transform,second_transform,mix,scaler,in.check);else render_opacity_frame(effected.get(),frame,opacity,scaler,in.check,transform);}
+    try {if(second && preview_is_push)render_push_frame(effected.get(),frame,second,opacity,second_opacity,transform,second_transform,preview_push,scaler,in.check);else if(second && preview_is_luma)render_luma_wipe_frame(effected.get(),frame,second,opacity,second_opacity,transform,second_transform,preview_luma,scaler,in.check);else if(second)render_dissolve_frame(effected.get(),frame,second,opacity,second_opacity,transform,second_transform,mix,scaler,in.check);else render_opacity_frame(effected.get(),frame,opacity,scaler,in.check,transform);}
     catch(...) {sws_freeContext(scaler);throw;}
     sws_freeContext(scaler);
     frame=effected.get();
@@ -1238,7 +1339,7 @@ J render(Engine &engine, const J &recipe) {
   std::vector<std::vector<Transform2d>> right_transform_schedules;
   int64_t last_end = 0;
   for (const auto &segment : segments) {
-    auto base=segment;base.erase("opacityQ16");base.erase("opacityFramesQ16");base.erase("transform2d");base.erase("transformFrames");base.erase("rasterEffects");base.erase("secondary");base.erase("mixFramesQ16");base.erase("lumaWipe");
+    auto base=segment;base.erase("opacityQ16");base.erase("opacityFramesQ16");base.erase("transform2d");base.erase("transformFrames");base.erase("rasterEffects");base.erase("secondary");base.erase("mixFramesQ16");base.erase("lumaWipe");base.erase("push");
     keys(base,{"path", "startFrame", "frameCount", "sourceStart", "streamIndex"});
     transforms.push_back(transform2d(segment));
     if(segment.contains("opacityQ16")) integer(segment,"opacityQ16",0,65536);
@@ -1258,7 +1359,14 @@ J render(Engine &engine, const J &recipe) {
         const auto &v=right["opacityFramesQ16"];if(right.contains("opacityQ16")||!v.is_array()||v.size()!=static_cast<size_t>(length))throw Error("OPACITY_SCHEDULE_RANGE");
         for(const auto &x:v)if(!x.is_number_integer()||x<0||x>65536)throw Error("OPACITY_RANGE");
       }
-      if(segment.contains("lumaWipe")){
+      if(segment.contains("push")){
+        if(segment.contains("mixFramesQ16")||segment.contains("lumaWipe"))throw Error("UNSUPPORTED_EDIT_TECHNIQUE");
+        const auto &pw=segment["push"];
+        if(!pw.is_object()||!pw.contains("progress"))throw Error("UNSUPPORTED_EDIT_TECHNIQUE");
+        const auto &progress=pw["progress"];
+        if(!progress.is_array()||progress.size()!=static_cast<size_t>(length))throw Error("UNSUPPORTED_EDIT_TECHNIQUE");
+        for(const auto &x:progress)parse_push_transition(pw,&x);
+      } else if(segment.contains("lumaWipe")){
         if(segment.contains("mixFramesQ16"))throw Error("UNSUPPORTED_EDIT_TECHNIQUE");
         const auto &lw=segment["lumaWipe"];
         if(!lw.is_object()||!lw.contains("progress"))throw Error("UNSUPPORTED_EDIT_TECHNIQUE");
@@ -1270,7 +1378,7 @@ J render(Engine &engine, const J &recipe) {
         const auto &v=segment["mixFramesQ16"];if(!v.is_array()||v.size()!=static_cast<size_t>(length))throw Error("DISSOLVE_SCHEDULE_RANGE");
         for(const auto &x:v)if(!x.is_number_integer()||x<0||x>65536)throw Error("DISSOLVE_MIX_RANGE");
       }
-    } else if(segment.contains("mixFramesQ16")||segment.contains("lumaWipe"))throw Error("DISSOLVE_RECIPE_FIELDS");
+    } else if(segment.contains("mixFramesQ16")||segment.contains("lumaWipe")||segment.contains("push"))throw Error("DISSOLVE_RECIPE_FIELDS");
     right_transforms.push_back(rt);
     transform_schedules.push_back(transform_frames(segment, length, transforms.back()));
     right_transform_schedules.push_back(segment.contains("secondary")?transform_frames(segment["secondary"], length, rt):std::vector<Transform2d>{});
@@ -1412,8 +1520,11 @@ J render(Engine &engine, const J &recipe) {
     int opacity_b=65536,mix=0;
     const LumaWipe *luma_ptr=nullptr;
     LumaWipe luma_store;
+    const PushTransition *push_ptr=nullptr;
+    PushTransition push_store;
     if(second){const auto &r=segments[si]["secondary"];const auto at=frame-segments[si]["startFrame"].get<int64_t>();opacity_b=r.contains("opacityFramesQ16")?r["opacityFramesQ16"][at].get<int>():r.value("opacityQ16",65536);
-      if(segments[si].contains("lumaWipe")){luma_store=parse_luma_wipe(segments[si]["lumaWipe"],&segments[si]["lumaWipe"]["progress"][at]);luma_ptr=&luma_store;}
+      if(segments[si].contains("push")){push_store=parse_push_transition(segments[si]["push"],&segments[si]["push"]["progress"][at]);push_ptr=&push_store;}
+      else if(segments[si].contains("lumaWipe")){luma_store=parse_luma_wipe(segments[si]["lumaWipe"],&segments[si]["lumaWipe"]["progress"][at]);luma_ptr=&luma_store;}
       else mix=segments[si]["mixFramesQ16"][at].get<int>();}
     const auto at=source?frame-segments[si]["startFrame"].get<int64_t>():int64_t{0};
     const Transform2d xf=source?(transform_schedules[si].empty()?transforms[si]:transform_schedules[si][static_cast<size_t>(at)]):Transform2d{};
@@ -1424,7 +1535,7 @@ J render(Engine &engine, const J &recipe) {
           const auto px=preview_pixels(actual);
           captures.push_back(J{{"frame",frame},{"width",px.width},{"height",px.height},{"rgba",px.pixels},{"stage","actual-yuv420-before-encoder"}});
         }
-      }, xf,second,opacity_b,rxf,mix,luma_ptr);
+      }, xf,second,opacity_b,rxf,mix,luma_ptr,push_ptr);
     engine.rendered_video_frames=frame+1;
     if (out.audio) {
       const int64_t end = av_rescale_q_rnd(
@@ -1705,6 +1816,7 @@ char *sm_capabilities(void) {
         {"programYuv420ConvertV1", true},
         {"linearDissolveV1", true},
         {"lumaWipeCpuV1", true},
+        {"pushTransitionCpuV1", true},
         {"staticRasterV1", true},
         {"staticTransform2dV1", true},
         {"linearTransform2dKeyframesV1", true},

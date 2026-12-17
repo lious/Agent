@@ -7,11 +7,12 @@ import 'package:studio_interchange/studio_interchange.dart'
         ExportPreset,
         ExportPresetId,
         ExportRational,
-        ExportResolutionOption,
         deliveryFrameIndexForOutputFrame,
         h264LevelIdcForFrameSize,
         outputAudioSampleCountKeepingDuration,
-        resolveExportPostCompose;
+        requireH264VideoBitrateTierForPreset,
+        resolveExportPostCompose,
+        resolveH264CrfFromVideoBitrateTier;
 
 import '../product_shell_program_audio.dart';
 import '../program_compositor_contract.dart';
@@ -322,8 +323,13 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
   }
 
   // Reuse FfmpegRenderExecutor._codecArgs mapping for ProRes/WebM.
-  // H.264 keeps the existing S1 libx264 args (level/colors/veryfast) and does
-  // not apply ExportPreset.h264's 12000 kbps -b:v, so byte-behavior stays.
+  // H.264 keeps level/colors/veryfast and still does not apply
+  // ExportPreset.h264's 12000 kbps -b:v. videoBitrateTier maps to CRF
+  // (plan 2026-12-17); null omits -crf so byte-behavior matches 74c9a490.
+  requireH264VideoBitrateTierForPreset(preset, outputSelection);
+  final h264Crf = preset.id == ExportPresetId.h264
+      ? resolveH264CrfFromVideoBitrateTier(outputSelection)
+      : null;
   late final List<String> videoCodecArgs;
   late final String containerFormat;
   _S1WebmEncoderChoice? webmChoice;
@@ -340,6 +346,7 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
         62 => '6.2',
         _ => throw const StudioException('ENCODER_LEVEL_LIMIT'),
       };
+      final crf = h264Crf!;
       videoCodecArgs = <String>[
         '-c:v',
         'libx264',
@@ -349,6 +356,7 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
         'main',
         '-level',
         levelStr,
+        if (crf.explicitCrf != null) ...['-crf', '${crf.explicitCrf}'],
         '-pix_fmt',
         'yuv420p',
         '-color_primaries',
@@ -630,6 +638,9 @@ Future<Map<String, dynamic>> encodeS1ProgramFrameSequence({
     'height': encodeHeight,
     'frameCount': encodeFrames.length,
     'rawPixFmt': 'yuv420p',
+    'videoBitrateTier': outputSelection.videoBitrateTier?.name,
+    'h264Crf': h264Crf?.h264CrfLabel,
+    'videoBitrateTierApplied': h264Crf?.videoBitrateTierApplied ?? false,
     'ffmpegInputPixFmt': 'yuv420p',
     'includeProgramFramesForCompare': includeProgramFramesForCompare,
     if (includeProgramFramesForCompare)
