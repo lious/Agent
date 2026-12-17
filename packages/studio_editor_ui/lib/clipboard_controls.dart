@@ -65,6 +65,78 @@ extension _ClipboardControls on _FoundationAppState {
     }
   }
 
+
+  StudioOsClipboardController get _osClipboard => StudioOsClipboardController(
+    adapter: widget.osClipboardAdapter ?? const FlutterOsClipboardAdapter(),
+  );
+
+  Future<void> _copyToOsClipboard() async {
+    if (_clipboardBlocked) {
+      _gestureSetState(() => _clipboardError = 'GESTURE_IN_PROGRESS');
+      return;
+    }
+    try {
+      final payload = widget.workspace.copySelection(_multiSelection);
+      final result = await _osClipboard.copyClips(
+        projectId: payload.projectId,
+        clipIds: payload.clipIds,
+        payloadHash: payload.hash,
+        gestureActive: _clipboardBlocked,
+      );
+      if (!mounted) return;
+      _gestureSetState(() {
+        _refresh();
+        if (result.isOk) {
+          _clipboardError = null;
+          _osClipboardStatus = result.message;
+        } else {
+          _clipboardError = result.errorCode;
+          _osClipboardStatus = result.message;
+        }
+      });
+    } catch (e) {
+      if (!mounted) return;
+      _gestureSetState(
+        () => _clipboardError = e is StudioException
+            ? e.code
+            : 'LOCAL_COMMIT_FAILED',
+      );
+    }
+  }
+
+  Future<void> _pasteFromOsClipboard() async {
+    if (_clipboardBlocked) {
+      _gestureSetState(() => _clipboardError = 'GESTURE_IN_PROGRESS');
+      return;
+    }
+    final existingIds = {
+      for (final c in _clips)
+        if (c['id'] is String) c['id'] as String,
+    };
+    final result = await _osClipboard.readClipsForPaste(
+      currentProjectId: _project.toJson()['projectId'] as String,
+      existingClipIds: existingIds,
+      expectedPayloadHash: widget.workspace.clipboard?.hash,
+      gestureActive: _clipboardBlocked,
+    );
+    if (!mounted) return;
+    if (!result.isOk) {
+      _gestureSetState(() {
+        _clipboardError = result.errorCode;
+        _osClipboardStatus = result.message;
+      });
+      return;
+    }
+    _clipboardAct(() {
+      widget.workspace.pasteClipboard(
+        at: _pasteTime(),
+        mode: _collisionMode,
+        expectedRevision: _project.revision,
+      );
+      _osClipboardStatus = result.message;
+    });
+  }
+
   Q _pasteTime() {
     final raw = _pasteAt.text.trim();
     if (raw.isEmpty) {
@@ -164,8 +236,23 @@ extension _ClipboardControls on _FoundationAppState {
                     }),
               child: const Text('Ungroup selection'),
             ),
+            TextButton(
+              key: const Key('os-clipboard-copy'),
+              onPressed: _clipboardBlocked ? null : _copyToOsClipboard,
+              child: const Text('Copy to OS clipboard'),
+            ),
+            TextButton(
+              key: const Key('os-clipboard-paste'),
+              onPressed: _clipboardBlocked ? null : _pasteFromOsClipboard,
+              child: const Text('Paste from OS clipboard'),
+            ),
           ],
         ),
+        if (_osClipboardStatus != null)
+          Text(
+            'OS Clipboard: $_osClipboardStatus',
+            key: const Key('os-clipboard-status'),
+          ),
         if (_clipboardError != null)
           Text(
             'Clipboard: $_clipboardError',
