@@ -1402,6 +1402,23 @@ final class SetCaptions extends EditOperation {
 /// one repository command. The crop itself is [applyExplicitSourceCaptionCrop];
 /// a refusal without a code returns the unchanged document, so the repository
 /// inserts no command. A refusal with an existing code throws.
+/// Sets or clears `studio.captionMotion.v2` for a single project caption cue.
+///
+/// Undo/redo uses repository snapshot `before_ref` / `after_ref`; never alters
+/// `field_invert`.
+final class SetCaptionMotion extends EditOperation {
+  const SetCaptionMotion({required this.captionId, required this.spec});
+  final String captionId;
+  final CaptionMotionSpec? spec;
+
+  @override
+  Map<String, Object?> toJson() => {
+    'kind': 'setCaptionMotion',
+    'captionId': captionId,
+    'spec': spec?.toJson(),
+  };
+}
+
 final class ExplicitSourceCaptionCrop extends EditOperation {
   const ExplicitSourceCaptionCrop({
     required this.captionId,
@@ -1700,6 +1717,40 @@ ProjectDocument applyEdit(
   if (operation is AttachPreviewProxies) {
     return _attachPreviewProxies(before, operation, nextVersion);
   }
+  if (operation is SetCaptionMotion) {
+    final d = before.toJson();
+    final captions = (d['captions'] as List).cast<Map>();
+    Map? target;
+    for (final c in captions) {
+      if (c['id'] == operation.captionId) {
+        target = c;
+        break;
+      }
+    }
+    if (target == null) {
+      throw const StudioException('REF_NOT_FOUND', '/captions');
+    }
+    final trackId = target['trackId'] as String?;
+    final locked = (d['sequences'][0]['tracks'] as List).any(
+      (t) =>
+          t['id'] == trackId && t['kind'] == 'caption' && t['locked'] == true,
+    );
+    if (locked) {
+      throw const StudioException('FIELD_LOCKED');
+    }
+    final currentMotion = readProjectCaptionMotion(d);
+    final nextMotion = operation.spec == null
+        ? currentMotion.remove(operation.captionId)
+        : currentMotion.upsert(operation.captionId, operation.spec!);
+    final updated = writeProjectCaptionMotion(d, nextMotion);
+    if (contentHash(updated['extensions']) == contentHash(d['extensions'])) {
+      return before;
+    }
+    for (final seq in updated['sequences'] as List) {
+      seq['version'] = nextVersion(seq['id'] as String);
+    }
+    return ProjectDocument.fromJson(updated);
+  }
   if (operation is ExplicitSourceCaptionCrop) {
     final result = applyExplicitSourceCaptionCrop(
       before,
@@ -1750,6 +1801,7 @@ ProjectDocument applyEdit(
           operation is! SetCaptions &&
           operation is! SetMarkers &&
           operation is! ExplicitSourceCaptionCrop &&
+          operation is! SetCaptionMotion &&
           operation is! AppendVideoAsset &&
           operation is! MakeCompound &&
           operation is! UpgradeNest &&
@@ -2044,6 +2096,8 @@ ProjectDocument applyEdit(
       throw StateError('Handled caption edit');
     case ExplicitSourceCaptionCrop():
       throw StateError('Handled explicit source caption crop');
+    case SetCaptionMotion():
+      throw StateError('Handled caption motion edit');
     case SetMarkers():
       throw StateError('Handled marker edit');
     case SetTrackState():

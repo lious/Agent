@@ -44,7 +44,7 @@ final class DefinitionFingerprinter {
   void _requireProfile(ProjectDocument p) {
     if (_qualifiedContexts.contains(p)) return;
     final d = _document(p);
-    if ((d['extensions'] as Map).isNotEmpty) {
+    if (!hasOnlyAdmittedCaptionMotionExtension(d)) {
       throw const StudioException('UNRESOLVED_EXTENSION_CLOSURE');
     }
     requireAdmittedRequiredFeatures(d);

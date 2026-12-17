@@ -10,6 +10,8 @@ import 'package:studio_contracts/studio_contracts.dart';
 import 'dynamic_captions.dart';
 
 const String kCaptionMotionSchemaV2 = 'studio.captionMotion.v2';
+/// Project-level `extensions` key (lowercase to satisfy `schemas/project.schema.json` `^[a-z][a-z0-9_.-]{1,127}$`).
+const String kCaptionMotionExtensionKey = 'studio.caption_motion.v2';
 const String kCaptionMotionInvalid = 'CAPTION_MOTION_INVALID';
 const String kCaptionMotionDurationScaled = 'captionMotionDurationScaled';
 const String kCaptionMotionOrphanPrefix = 'captionMotionOrphanCaption:';
@@ -449,6 +451,51 @@ Map<String, dynamic> writeCaptionMotion(
 ) {
   final next = Map<String, dynamic>.from(professional);
   next['captionMotion'] = doc.toJson();
+  return next;
+}
+
+/// Returns true when [docJson]['extensions'] is empty or contains only a valid
+/// [kCaptionMotionSchemaV2] document (pure integer parameters, zero external
+/// blob/resource edges). Throws [StudioException] with [kCaptionMotionInvalid]
+/// if the [kCaptionMotionSchemaV2] payload is malformed.
+bool hasOnlyAdmittedCaptionMotionExtension(Map<String, dynamic> docJson) {
+  final ext = docJson['extensions'];
+  if (ext is! Map || ext.isEmpty) return true;
+  if (ext.length != 1 || !ext.containsKey(kCaptionMotionExtensionKey)) {
+    return false;
+  }
+  final raw = ext[kCaptionMotionExtensionKey];
+  if (raw is! Map) _invalid(kCaptionMotionSchemaV2);
+  CaptionMotionDocument.fromJson(Map<String, dynamic>.from(raw));
+  return true;
+}
+
+/// Read `extensions['studio.captionMotion.v2']` from a project document JSON.
+CaptionMotionDocument readProjectCaptionMotion(Map<String, dynamic> docJson) {
+  final ext = docJson['extensions'];
+  if (ext is! Map) return CaptionMotionDocument();
+  final raw = ext[kCaptionMotionExtensionKey];
+  if (raw == null) return CaptionMotionDocument();
+  if (raw is! Map) _invalid(kCaptionMotionSchemaV2);
+  return CaptionMotionDocument.fromJson(Map<String, dynamic>.from(raw));
+}
+
+/// Write [doc] into `extensions['studio.captionMotion.v2']` on a shallow copy
+/// of [docJson]. Removes the key when [doc.byCaptionId] is empty.
+Map<String, dynamic> writeProjectCaptionMotion(
+  Map<String, dynamic> docJson,
+  CaptionMotionDocument doc,
+) {
+  final next = Map<String, dynamic>.from(docJson);
+  final ext = Map<String, dynamic>.from(
+    (docJson['extensions'] as Map?) ?? const {},
+  );
+  if (doc.byCaptionId.isEmpty) {
+    ext.remove(kCaptionMotionExtensionKey);
+  } else {
+    ext[kCaptionMotionExtensionKey] = doc.toJson();
+  }
+  next['extensions'] = ext;
   return next;
 }
 
