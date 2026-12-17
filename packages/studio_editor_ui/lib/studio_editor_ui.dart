@@ -14,6 +14,7 @@ import 'hdr_color_capability_panel.dart';
 import 'preview_3d_panel.dart';
 import 'hw_codec_diagnostics_panel.dart';
 import 'qa_erase_workbench_panel.dart';
+import 'os_clipboard.dart';
 export 'professional_workbench_controller.dart';
 export 'professional_nle_adapter.dart';
 export 'professional_workbench_panels.dart';
@@ -39,6 +40,8 @@ export 'prefab_asset_library_panel.dart';
 export 'studio_workbench_shell.dart';
 export 'workbench_live_preview.dart';
 export 'playback_perf_hud_strip.dart';
+export 'os_clipboard.dart';
+export 'timeline_touch_gesture_coordinator.dart';
 
 import 'package:studio_peer_ui/studio_peer_ui.dart';
 
@@ -97,12 +100,14 @@ class FoundationApp extends StatefulWidget {
     this.aiActionRunner,
     this.packTransfer,
     this.hwCodecProbe,
+    this.osClipboardAdapter,
   });
   final StudioWorkspace workspace;
   final EditorModelCatalogController? modelCatalog;
   final EditorAiActionRunner? aiActionRunner;
   final EditorModelPackTransferController? packTransfer;
   final HwCodecHostProbeDelegate? hwCodecProbe;
+  final StudioOsClipboardAdapter? osClipboardAdapter;
   @override
   State<FoundationApp> createState() => _FoundationAppState();
 }
@@ -218,6 +223,7 @@ class _FoundationAppState extends State<FoundationApp>
   String _collisionMode = 'reject';
   bool _ignoreLinksThisMove = false;
   String? _clipboardError;
+  String? _osClipboardStatus;
   final _multiSelection = <String>{};
   EditGesture? _multiGesture;
   String? _multiError;
