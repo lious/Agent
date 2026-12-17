@@ -16,6 +16,8 @@ export 'src/model/time.dart';
 export 'src/model/timeline.dart';
 export 'src/model/warning.dart';
 export 'src/render/export_preset.dart';
+export 'src/render/export_parameter_options.dart';
+export 'src/render/export_post_compose.dart';
 export 'src/render/render_queue.dart';
 export 'src/render/smart_render_cache.dart';
 export 'src/render/render_executor.dart';

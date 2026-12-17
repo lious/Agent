@@ -29,7 +29,10 @@ final class EdlCodec {
     final sink = WarningSink();
     try {
       final timeline = _EdlReader(document, sink).read();
-      return InterchangeImportResult(timeline: timeline, warnings: sink.warnings);
+      return InterchangeImportResult(
+        timeline: timeline,
+        warnings: sink.warnings,
+      );
     } on FormatException catch (error) {
       sink.add(
         code: InterchangeWarningCode.edlInvalidLine,
@@ -80,8 +83,7 @@ final class _EdlWriter {
           marker.comment,
         'ID=${marker.id}',
         if (marker.trackId != null) 'TRACK=${marker.trackId}',
-        if (marker.duration != null)
-          'DUR=${marker.duration!.toFcpxml()}',
+        if (marker.duration != null) 'DUR=${marker.duration!.toFcpxml()}',
       ].join(' ');
       buffer.writeln('* LOC: $tc $color  ${marker.name}');
       buffer.writeln('* COMMENT: $comment');
@@ -99,15 +101,16 @@ final class _EdlWriter {
     var event = startEvent;
     final clips = track.clips.toList()
       ..sort((a, b) => a.timelineStart.compareTo(b.timelineStart));
-    final transitions = track.transitions
-        .where(
-          (transition) =>
-              transition.type == TransitionType.dissolve ||
-              transition.type == TransitionType.wipe ||
-              transition.type == TransitionType.cut,
-        )
-        .toList()
-      ..sort((a, b) => a.timelineStart.compareTo(b.timelineStart));
+    final transitions =
+        track.transitions
+            .where(
+              (transition) =>
+                  transition.type == TransitionType.dissolve ||
+                  transition.type == TransitionType.wipe ||
+                  transition.type == TransitionType.cut,
+            )
+            .toList()
+          ..sort((a, b) => a.timelineStart.compareTo(b.timelineStart));
 
     for (var i = 0; i < clips.length; i++) {
       if (event > 999) {
@@ -191,9 +194,7 @@ final class _EdlWriter {
   }
 
   String _reelName(InterchangeClip clip, String trackId) {
-    final raw = (clip.media?.name ??
-            clip.media?.mediaId ??
-            clip.name)
+    final raw = (clip.media?.name ?? clip.media?.mediaId ?? clip.name)
         .toUpperCase()
         .replaceAll(RegExp(r'[^A-Z0-9_]'), '');
     final reel = (raw.isEmpty ? 'AX' : raw);
@@ -257,7 +258,8 @@ final class _EdlReader {
         continue;
       }
       if (line.startsWith('FCM:')) {
-        dropFrame = line.toUpperCase().contains('DROP FRAME') &&
+        dropFrame =
+            line.toUpperCase().contains('DROP FRAME') &&
             !line.toUpperCase().contains('NON-DROP');
         continue;
       }
@@ -325,9 +327,8 @@ final class _EdlReader {
     }
     if (body.startsWith('LOC:')) {
       final loc = body.substring(4).trim();
-      final match = RegExp(
-        r'^(\d{2}:\d{2}:\d{2}[:;]\d{2})\s+(\S+)\s+(.*)$',
-      ).firstMatch(loc);
+      final match = RegExp(r'^(\d{2}:\d{2}:\d{2}[:;]\d{2})\s+(\S+)\s+(.*)$')
+          .firstMatch(loc);
       if (match == null) {
         sink.add(
           code: InterchangeWarningCode.edlInvalidLine,
@@ -375,7 +376,9 @@ final class _EdlReader {
             id: id ?? last.id,
             time: last.time,
             name: last.name,
-            duration: dur == null ? last.duration : InterchangeTime.parseFcpxml(dur),
+            duration: dur == null
+                ? last.duration
+                : InterchangeTime.parseFcpxml(dur),
             color: last.color,
             comment: _stripFields(comment),
             trackId: track ?? last.trackId,

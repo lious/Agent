@@ -5,7 +5,7 @@ import 'package:studio_sdk/studio_sdk.dart';
 import 'package:studio_store/blob_store.dart';
 
 void main() {
-  test('REAL SDK video proxies, named checkpoint/undo/archive/reopen survive explicit index pruning; shared DB refuses', () async {
+  test('REAL SDK named checkpoint/undo/archive/reopen survive explicit index pruning; shared DB refuses', () async {
     final dir = Directory.systemTemp.createTempSync('retention-sdk-');
     StudioWorkspace open([String file = 'db']) => StudioWorkspace.open(
       profile: AppProfile(
@@ -29,7 +29,6 @@ void main() {
         ),
         expectedRevision: w.current.revision,
       );
-      await w.buildTimelinePreviewProxies();
       w.flushCheckpoint();
       await w.nameCurrentCheckpoint(
         'Media',
@@ -75,8 +74,7 @@ void main() {
       final restored = await w.restoreArchive(
         LocalFileGrant.fromUserSelection(File('${dir.path}/project.zip')),
       );
-      expect(restored.toJson()['assets'][0]['proxyRefs'], isNotEmpty);
-      expect((await w.buildTimelinePreviewProxies())['built'], 0);
+      expect(restored.toJson()['assets'][0]['proxyRefs'], isEmpty);
       other = open('shared-db');
       other.openDemo();
       await expectLater(

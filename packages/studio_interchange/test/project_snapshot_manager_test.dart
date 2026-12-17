@@ -8,17 +8,14 @@ void main() {
   InterchangeTime f(int frames) => InterchangeTime.fromFrames(frames, rate);
 
   Map<String, Object?> proConfig() => {
-        'color': {
-          'lut': 'rec709',
-          'grade': {'exposure': 0.1, 'contrast': 1.05},
-        },
-        'mix': {
-          'preset': 'dialogue',
-          'lufs': -14,
-        },
-        'exportPreset': 'h264_1080',
-        'keymapPreset': 'defaultStudio',
-      };
+    'color': {
+      'lut': 'rec709',
+      'grade': {'exposure': 0.1, 'contrast': 1.05},
+    },
+    'mix': {'preset': 'dialogue', 'lufs': -14},
+    'exportPreset': 'h264_1080',
+    'keymapPreset': 'defaultStudio',
+  };
 
   InterchangeTimeline rewrite({
     InterchangeTimeline? base,
@@ -137,7 +134,10 @@ void main() {
     final diff = manager.diff('a', 'b');
     expect(diff.isEmpty, isTrue);
     expect(diff.summary.totalChanges, 0);
-    expect(manager.get('a')!.contentChecksum, manager.get('b')!.contentChecksum);
+    expect(
+      manager.get('a')!.contentChecksum,
+      manager.get('b')!.contentChecksum,
+    );
   });
 
   test('clip in/out, name, effect, add, and delete changes are exact', () {
@@ -199,8 +199,14 @@ void main() {
     expect(diff.clip('v1-c1')!.field('sourceIn')!.before, f(24).toFcpxml());
     expect(diff.clip('v1-c1')!.field('sourceIn')!.after, f(30).toFcpxml());
     expect(diff.clip('v1-c1')!.field('sourceOut')!.after, f(78).toFcpxml());
-    expect(diff.clip('v1-c1')!.field('effects/0/parameters/radius')!.before, '12');
-    expect(diff.clip('v1-c1')!.field('effects/0/parameters/radius')!.after, '18');
+    expect(
+      diff.clip('v1-c1')!.field('effects/0/parameters/radius')!.before,
+      '12',
+    );
+    expect(
+      diff.clip('v1-c1')!.field('effects/0/parameters/radius')!.after,
+      '18',
+    );
     expect(diff.clip('v1-c2')!.kind, SnapshotChangeKind.removed);
     expect(diff.clip('v1-c3')!.kind, SnapshotChangeKind.added);
     expect(diff.clip('v1-c3')!.after!['name'], 'Room tone');
@@ -252,11 +258,7 @@ void main() {
           comment: 'Moved',
           trackId: 'v1',
         ),
-        InterchangeMarker(
-          id: 'mk-2',
-          time: f(60),
-          name: 'End card',
-        ),
+        InterchangeMarker(id: 'mk-2', time: f(60), name: 'End card'),
       ],
     );
     final editedTransitions = rewrite(
@@ -294,10 +296,7 @@ void main() {
         'lut': 'alexa',
         'grade': {'exposure': 0.2, 'contrast': 1.05},
       },
-      'mix': {
-        'preset': 'dialogue',
-        'lufs': -16,
-      },
+      'mix': {'preset': 'dialogue', 'lufs': -16},
       'exportPreset': 'prores_422',
       'keymapPreset': 'premiereStyle',
       'watermark': {'enabled': true},
@@ -326,7 +325,10 @@ void main() {
     expect(diff.track('v3')!.kind, SnapshotChangeKind.added);
     expect(diff.clip('v3-c1')!.kind, SnapshotChangeKind.added);
     expect(diff.transition('v1-d1')!.hasField('name'), isTrue);
-    expect(diff.transition('v1-d1')!.field('duration')!.after, f(18).toFcpxml());
+    expect(
+      diff.transition('v1-d1')!.field('duration')!.after,
+      f(18).toFcpxml(),
+    );
     expect(diff.marker('mk-1')!.hasField('time'), isTrue);
     expect(diff.marker('mk-1')!.field('color')!.after, 'BLUE');
     expect(diff.marker('mk-2')!.kind, SnapshotChangeKind.added);
@@ -335,55 +337,58 @@ void main() {
     expect(diff.proConfigField('color/grade/exposure')!.after, 0.2);
     expect(diff.proConfigField('mix/lufs')!.after, -16);
     expect(diff.proConfigField('exportPreset')!.after, 'prores_422');
-    expect(diff.proConfigField('watermark/enabled')!.kind, SnapshotChangeKind.added);
+    expect(
+      diff.proConfigField('watermark/enabled')!.kind,
+      SnapshotChangeKind.added,
+    );
     expect(diff.proConfigField('watermark/enabled')!.after, isTrue);
     expect(diff.isEmpty, isFalse);
   });
 
-  test('rollback restores timeline and proConfig without polluting history', () {
-    final manager = ProjectSnapshotManager();
-    final originalConfig = proConfig();
-    final snapshot = manager.create(
-      id: 'v1',
-      timestamp: '2026-12-03T00:00:00Z',
-      description: 'locked cut',
-      timeline: richTimeline(),
-      proConfig: originalConfig,
-    );
-    final result = manager.rollbackTo('v1');
-    expect(result.timeline, snapshot.timeline);
-    expect(result.proConfig, snapshot.proConfig);
-    expect(result.requiresMediaRelink, isTrue);
-    expect(result.boundaryNote, contains('must be relinked'));
-    expect(
-      result.mediaReferences.map((h) => h.targetUrl),
-      contains('file:///media/int_a.mov'),
-    );
-    expect(result.mediaReferences.any((h) => h.clipId == 'v1-c1'), isTrue);
+  test(
+    'rollback restores timeline and proConfig without polluting history',
+    () {
+      final manager = ProjectSnapshotManager();
+      final originalConfig = proConfig();
+      final snapshot = manager.create(
+        id: 'v1',
+        timestamp: '2026-12-03T00:00:00Z',
+        description: 'locked cut',
+        timeline: richTimeline(),
+        proConfig: originalConfig,
+      );
+      final result = manager.rollbackTo('v1');
+      expect(result.timeline, snapshot.timeline);
+      expect(result.proConfig, snapshot.proConfig);
+      expect(result.requiresMediaRelink, isTrue);
+      expect(result.boundaryNote, contains('must be relinked'));
+      expect(
+        result.mediaReferences.map((h) => h.targetUrl),
+        contains('file:///media/int_a.mov'),
+      );
+      expect(result.mediaReferences.any((h) => h.clipId == 'v1-c1'), isTrue);
 
-    expect(
-      () => result.proConfig['exportPreset'] = 'webm',
-      throwsUnsupportedError,
-    );
-    final color = result.proConfig['color']! as Map;
-    expect(() => color['lut'] = 'mutated', throwsUnsupportedError);
-    originalConfig['exportPreset'] = 'mutated';
-    (originalConfig['color']! as Map)['lut'] = 'mutated';
-    expect(manager.get('v1')!.proConfig['exportPreset'], 'h264_1080');
-    expect(
-      (manager.get('v1')!.proConfig['color']! as Map)['lut'],
-      'rec709',
-    );
+      expect(
+        () => result.proConfig['exportPreset'] = 'webm',
+        throwsUnsupportedError,
+      );
+      final color = result.proConfig['color']! as Map;
+      expect(() => color['lut'] = 'mutated', throwsUnsupportedError);
+      originalConfig['exportPreset'] = 'mutated';
+      (originalConfig['color']! as Map)['lut'] = 'mutated';
+      expect(manager.get('v1')!.proConfig['exportPreset'], 'h264_1080');
+      expect((manager.get('v1')!.proConfig['color']! as Map)['lut'], 'rec709');
 
-    final recovered = result.timeline;
-    final mutated = mapClip(
-      recovered,
-      'v1-c1',
-      (clip) => rebuildClip(clip, name: 'should not leak'),
-    );
-    expect(clipOf(manager.get('v1')!.timeline, 'v1-c1')!.name, 'Interview A');
-    expect(clipOf(mutated, 'v1-c1')!.name, 'should not leak');
-  });
+      final recovered = result.timeline;
+      final mutated = mapClip(
+        recovered,
+        'v1-c1',
+        (clip) => rebuildClip(clip, name: 'should not leak'),
+      );
+      expect(clipOf(manager.get('v1')!.timeline, 'v1-c1')!.name, 'Interview A');
+      expect(clipOf(mutated, 'v1-c1')!.name, 'should not leak');
+    },
+  );
 
   test('rollback of an empty project does not claim media is packaged', () {
     final empty = InterchangeTimeline(
@@ -424,55 +429,58 @@ void main() {
     );
   });
 
-  test('canonical snapshot JSON is deterministic and rejects corrupt input', () {
-    final manager = ProjectSnapshotManager();
-    manager.create(
-      id: 'cut-late',
-      timestamp: '2026-12-03T00:00:00Z',
-      description: 'cut',
-      timeline: richTimeline(),
-      proConfig: proConfig(),
-    );
-    manager.create(
-      id: 'cut-early',
-      timestamp: '2026-12-02T23:00:00Z',
-      description: 'earliest',
-      timeline: richTimeline(includeEffects: false),
-      proConfig: const {'exportPreset': 'webm'},
-    );
-    final first = manager.exportJson();
-    expect(manager.exportJson(), first);
-    expect(first.contains('"schema": "studio.project_snapshots.v1"'), isTrue);
-    expect(
-      first.indexOf('"id": "cut-early"'),
-      lessThan(first.indexOf('"id": "cut-late"')),
-    );
+  test(
+    'canonical snapshot JSON is deterministic and rejects corrupt input',
+    () {
+      final manager = ProjectSnapshotManager();
+      manager.create(
+        id: 'cut-late',
+        timestamp: '2026-12-03T00:00:00Z',
+        description: 'cut',
+        timeline: richTimeline(),
+        proConfig: proConfig(),
+      );
+      manager.create(
+        id: 'cut-early',
+        timestamp: '2026-12-02T23:00:00Z',
+        description: 'earliest',
+        timeline: richTimeline(includeEffects: false),
+        proConfig: const {'exportPreset': 'webm'},
+      );
+      final first = manager.exportJson();
+      expect(manager.exportJson(), first);
+      expect(first.contains('"schema": "studio.project_snapshots.v1"'), isTrue);
+      expect(
+        first.indexOf('"id": "cut-early"'),
+        lessThan(first.indexOf('"id": "cut-late"')),
+      );
 
-    final fresh = ProjectSnapshotManager();
-    final imported = fresh.importJson(first);
-    expect(imported.ok, isTrue, reason: imported.warnings.toString());
-    expect(fresh.list().map((s) => s.id), ['cut-early', 'cut-late']);
-    expect(fresh.exportJson(), first);
-    expect(fresh.diff('cut-early', 'cut-late').isEmpty, isFalse);
+      final fresh = ProjectSnapshotManager();
+      final imported = fresh.importJson(first);
+      expect(imported.ok, isTrue, reason: imported.warnings.toString());
+      expect(fresh.list().map((s) => s.id), ['cut-early', 'cut-late']);
+      expect(fresh.exportJson(), first);
+      expect(fresh.diff('cut-early', 'cut-late').isEmpty, isFalse);
 
-    expect(fresh.importJson('[]').ok, isFalse);
-    expect(fresh.importJson('{not json').ok, isFalse);
-    final missingSchema = fresh.importJson('{"snapshots": []}');
-    expect(missingSchema.ok, isFalse);
+      expect(fresh.importJson('[]').ok, isFalse);
+      expect(fresh.importJson('{not json').ok, isFalse);
+      final missingSchema = fresh.importJson('{"snapshots": []}');
+      expect(missingSchema.ok, isFalse);
 
-    final tampered = first.replaceFirst(
-      '"contentChecksum": "${manager.get('cut-late')!.contentChecksum}"',
-      '"contentChecksum": "deadbeefdeadbeef"',
-    );
-    final bad = ProjectSnapshotManager().importJson(tampered);
-    expect(bad.ok, isFalse);
-    expect(
-      bad.warnings.any(
-        (w) => w.code == InterchangeWarningCode.snapshotChecksumMismatch,
-      ),
-      isTrue,
-    );
-  });
+      final tampered = first.replaceFirst(
+        '"contentChecksum": "${manager.get('cut-late')!.contentChecksum}"',
+        '"contentChecksum": "deadbeefdeadbeef"',
+      );
+      final bad = ProjectSnapshotManager().importJson(tampered);
+      expect(bad.ok, isFalse);
+      expect(
+        bad.warnings.any(
+          (w) => w.code == InterchangeWarningCode.snapshotChecksumMismatch,
+        ),
+        isTrue,
+      );
+    },
+  );
 
   test('stored snapshots stay isolated from later mutations of inputs', () {
     final config = proConfig();
@@ -488,15 +496,10 @@ void main() {
     expect(snapshot.proConfig['exportPreset'], 'h264_1080');
     expect((snapshot.proConfig['mix']! as Map)['lufs'], -14);
     expect(
-      () => snapshot.mediaReferences.add(
-        const MediaRelinkHint(mediaId: 'x'),
-      ),
+      () => snapshot.mediaReferences.add(const MediaRelinkHint(mediaId: 'x')),
       throwsUnsupportedError,
     );
-    expect(
-      () => manager.list().add(snapshot),
-      throwsUnsupportedError,
-    );
+    expect(() => manager.list().add(snapshot), throwsUnsupportedError);
   });
 
   test('diffAgainstCurrent compares a live project with a stored snapshot', () {

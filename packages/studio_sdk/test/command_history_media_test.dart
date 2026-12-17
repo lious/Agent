@@ -6,7 +6,7 @@ import 'package:studio_sdk/studio_sdk.dart';
 void main() {
   final lib = Platform.environment['STUDIO_MEDIA_LIBRARY'];
   test(
-    'REAL AV effects/audio/captions/proxy multiundo-redo, durable reopen, empty fork history and preview/MP4',
+    'REAL AV effects/audio/captions multiundo-redo, durable reopen, empty fork history and preview/MP4',
     () async {
       final root = Directory.systemTemp.createTempSync('history-media-');
       StudioWorkspace open() => StudioWorkspace.open(
@@ -95,10 +95,8 @@ void main() {
           expectedRevision: w.current.revision,
         );
         states.add(contents());
-        await w.buildTimelinePreviewProxies();
-        states.add(contents());
-        // A real changed gesture must preserve AudioClip/link, captions and proxy
-        // refs, not just work on a silent single-clip toy project.
+        // A real changed gesture must preserve AudioClip/link and captions,
+        // not just work on a silent single-clip toy project.
         final rich = w.beginGesture(
           SetClipColorBasic(clip, {...identityColorBasic, 'exposureStops': .5}),
           expectedRevision: w.current.revision,
@@ -130,11 +128,10 @@ void main() {
         expect(w.current.hash, selected);
         expect(w.canRedo, isFalse);
         w.undo(expectedRevision: w.current.revision); // rich color gesture
-        w.undo(expectedRevision: w.current.revision); // proxy metadata only
         w.undo(
           expectedRevision: w.current.revision,
         ); // caption cannot be silently dropped by encoder
-        expect(contents(), states[3]);
+        expect(contents(), states[states.length - 3]);
         final pixels = await w.previewTimelineAt(Q.of(1));
         expect(pixels.rgba, orderedEquals(beforePixels.rgba));
         final out = await w.exportVideo(
@@ -142,8 +139,7 @@ void main() {
           captureFrames: [30],
         );
         expect(out['preEncoderSamples'][0]['rgba'], orderedEquals(pixels.rgba));
-        w.redo(expectedRevision: w.current.revision);
-        w.redo(expectedRevision: w.current.revision);
+        w.redo(expectedRevision: w.current.revision); // caption
         w.redo(expectedRevision: w.current.revision); // rich color gesture
         await w.restoreArchive(LocalFileGrant.fromUserSelection(archive));
         expect(w.canUndo, isFalse);

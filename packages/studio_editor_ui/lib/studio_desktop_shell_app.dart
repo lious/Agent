@@ -5,6 +5,7 @@ library;
 import 'package:studio_interchange/studio_interchange.dart' as exchange;
 
 import 'professional_workbench_controller.dart';
+import 'professional_nle_adapter.dart';
 import 'professional_keymaps.dart';
 import 'professional_workbench_panels.dart';
 import 'media_bin_panel.dart';
@@ -82,6 +83,13 @@ class StudioDesktopShellApp extends StatefulWidget {
     this.bindCollabSession,
     this.collabPersisted = false,
     this.peerSyncBridge,
+    this.programCompositor,
+    this.programAudioEvaluator,
+    this.programAudioScratchDirectory,
+    this.liveProgramDocument,
+    this.onComposeLiveDocumentBound,
+    this.onPreviewAssetUriResolverBound,
+    this.onWorkbenchSessionBound,
   });
 
   final StudioPlatformUxKind? kindOverride;
@@ -127,6 +135,32 @@ class StudioDesktopShellApp extends StatefulWidget {
   final CollabSessionBinder? bindCollabSession;
   final bool collabPersisted;
   final CollabPeerSyncBridge? peerSyncBridge;
+
+  /// Optional S1 program compositor (native frame source required for pixels).
+  final doc.S1ProgramCompositor? programCompositor;
+
+  /// Shared prepareAudio / Pulse evaluator for monitor + S1 (optional).
+  final doc.ProductShellProgramAudioEvaluator? programAudioEvaluator;
+
+  /// Scratch dir for prepareAudio mix.f32 (host path string; no dart:io here).
+  final String? programAudioScratchDirectory;
+
+  /// Optional live ProjectDocument. Ignored for S1 compose sampling — the shell
+  /// always binds the workbench session timeline (nleDocument). Kept for API
+  /// compatibility with older call sites that passed StudioWorkspace.current.
+  final doc.ProjectDocument Function()? liveProgramDocument;
+
+  /// Product native frame source rebind: shell installs workbench nleDocument.
+  final void Function(doc.ProjectDocument Function() getter)?
+      onComposeLiveDocumentBound;
+
+  /// Bind a side-channel resolver from workbench media-bin original URIs.
+  /// Picture sampling uses it; it is not persisted as externalLocator.
+  final void Function(String? Function(String assetId) resolver)?
+      onPreviewAssetUriResolverBound;
+
+  /// Host can attach a dart:io dimension probe to the workbench session.
+  final void Function(DesktopWorkbenchSession session)? onWorkbenchSessionBound;
 
   @override
   State<StudioDesktopShellApp> createState() => StudioDesktopShellAppState();
@@ -197,8 +231,44 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
     _ownedSession = widget.session == null;
     drafts = widget.drafts ?? CreationDraftsController();
     session = widget.session ?? DesktopWorkbenchSession();
+    if (widget.programCompositor != null) {
+      session.professional.programCompositor = widget.programCompositor;
+    }
+    if (widget.programAudioEvaluator != null) {
+      session.professional.programAudioEvaluator = widget.programAudioEvaluator;
+    }
+    if (widget.programAudioScratchDirectory != null) {
+      session.professional.programAudioScratchDirectory =
+          widget.programAudioScratchDirectory;
+    }
+    // Always sample the workbench timeline for monitor/export freeze — never
+    // keep a separate StudioWorkspace.current / openDemo as the compose doc.
+    doc.ProjectDocument workbenchDoc() => session.professional.nleDocument;
+    session.professional.workbenchProgramDocument = workbenchDoc;
+    session.professional.liveProgramDocument = workbenchDoc;
+    widget.onComposeLiveDocumentBound?.call(workbenchDoc);
+    widget.onPreviewAssetUriResolverBound?.call((assetId) {
+      final rawId =
+          assetId.startsWith('asset-') ? assetId.substring(6) : assetId;
+      for (final entry in session.media) {
+        if (entry.id == assetId ||
+            entry.id == rawId ||
+            entry.source.assetId == assetId ||
+            entry.source.assetId == rawId) {
+          return entry.source.uri;
+        }
+      }
+      return null;
+    });
     if (widget.proxyTranscoder != null) {
       session.proxyTranscoder = widget.proxyTranscoder!;
+    }
+    widget.onWorkbenchSessionBound?.call(session);
+    final proxyOut = widget.renderOutputDirectory;
+    if (proxyOut != null &&
+        proxyOut.isNotEmpty &&
+        session.demoProxyOutputDir.isEmpty) {
+      session.demoProxyOutputDir = proxyOut;
     }
     if (widget.preRenderExecutor != null) {
       session.preRenderExecutor = widget.preRenderExecutor!;
@@ -598,6 +668,10 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
                   waveformCache: widget.waveformCache,
                   prefabLoader: prefabLoader,
                   prefabRegistry: prefabRegistry,
+                  programCompositor: widget.programCompositor,
+                  programAudioEvaluator: widget.programAudioEvaluator,
+                  programAudioScratchDirectory:
+                      widget.programAudioScratchDirectory,
                 )
               : CreationHubScreen(
                   mediaToolbar: toolbar,

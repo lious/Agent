@@ -150,12 +150,15 @@ void main() {
       ),
       throwsStateError,
     );
-    expect(() => queue.enqueue(
-      timelineId: 't',
-      outputName: 'z.mp4',
-      preset: ExportPreset.h264,
-      maxAttempts: 0,
-    ), throwsArgumentError);
+    expect(
+      () => queue.enqueue(
+        timelineId: 't',
+        outputName: 'z.mp4',
+        preset: ExportPreset.h264,
+        maxAttempts: 0,
+      ),
+      throwsArgumentError,
+    );
     expect(queue.job('missing'), isNull);
     expect(() => queue.cancel('missing'), throwsStateError);
     queue.startNext();

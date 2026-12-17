@@ -103,7 +103,7 @@ void seedExportMedia(DesktopWorkbenchSession s) {
 
 void main() {
   testWidgets(
-    '37.05 default bake enqueue→execute carries non-empty bake graphs',
+    '37.05 default bake enqueue pins non-empty bake graphs and execution refuses',
     (t) async {
       final capturing = CapturingRenderExecutor();
       final s = DesktopWorkbenchSession();
@@ -123,7 +123,6 @@ void main() {
       final c = s.professional;
       expect(c.finisherBakeVideoFilterGraph, isNotEmpty);
       expect(c.finisherBakeAudioFilterGraph, isNotEmpty);
-      final fpBake = c.fingerprintFor(exchange.ExportPreset.h264);
 
       final jobId = c.enqueue(exchange.ExportPreset.h264);
       expect(
@@ -138,29 +137,17 @@ void main() {
       await c.runQueuedJob(jobId);
       await t.pumpAndSettle();
 
-      final req = capturing.lastRequest;
-      expect(req, isNotNull, reason: 'fake executor must see execute');
-      expect(req!.preset, exchange.ExportPreset.h264);
-      expect(req.videoFilterComplex, isNotEmpty);
-      expect(req.videoFilterComplex, c.finisherBakeVideoFilterGraph);
-      expect(req.videoFilterComplex, contains('smartblur='));
-      expect(req.videoFilterComplex, contains('colorhold=color=red'));
-      expect(req.videoFilterComplex, contains('tpad=stop_mode=add'));
-      expect(req.videoFilterComplex, endsWith('[vout]'));
-      expect(req.audioFilterComplex, isNotEmpty);
-      expect(req.audioFilterComplex, c.finisherBakeAudioFilterGraph);
-      expect(req.audioFilterComplex, contains('dynaudnorm='));
-      expect(req.audioFilterComplex, contains('apad=pad_dur='));
-      expect(req.audioFilterComplex, endsWith('[aout]'));
-      expect(req.fingerprint, fpBake);
-      // Web path remains UnavailableRenderExecutor elsewhere; this fake
-      // only captures — it does not local-encode.
-      expect(capturing.supportsLocalEncode, isTrue);
+      // Design 4.6: pinned finisher bake is not applied by the program
+      // compositor. Do not restore trim/concat just to feed this fake executor.
+      final job = c.queue.job(jobId)!;
+      expect(job.status, exchange.RenderJobStatus.failed);
+      expect(job.errorMessage, contains('成片精修烘焙'));
+      expect(capturing.lastRequest, isNull);
     },
   );
 
   testWidgets(
-    '37.05 bake off → empty request graphs and different fingerprint',
+    '37.05 bake off → empty pinned graphs and different fingerprint',
     (t) async {
       final capturing = CapturingRenderExecutor();
       final s = DesktopWorkbenchSession();
@@ -178,12 +165,16 @@ void main() {
       final c = s.professional;
       final fpOn = c.fingerprintFor(exchange.ExportPreset.h264);
       final jobOn = c.enqueue(exchange.ExportPreset.h264);
+      expect(
+        c.queue.job(jobOn)!.pinnedParameters['finisherBakeVideo'],
+        isNotEmpty,
+      );
       await c.runQueuedJob(jobOn);
       await t.pumpAndSettle();
-      final reqOn = capturing.lastRequest!;
-      expect(reqOn.videoFilterComplex, isNotEmpty);
+      expect(c.queue.job(jobOn)!.status, exchange.RenderJobStatus.failed);
+      expect(c.queue.job(jobOn)!.errorMessage, contains('成片精修烘焙'));
+      expect(capturing.lastRequest, isNull);
 
-      // Turn every bake domain off and re-plan → empty graphs.
       c.setFinisherBakeMotionEnabled(false);
       c.setFinisherBakeColorEnabled(false);
       c.setFinisherBakeDeliveryEnabled(false);
@@ -194,13 +185,21 @@ void main() {
       expect(fpOff, isNot(equals(fpOn)));
 
       final jobOff = c.enqueue(exchange.ExportPreset.h264);
+      expect(
+        c.queue.job(jobOff)!.pinnedParameters['finisherBakeVideo'] ?? '',
+        isEmpty,
+      );
+      expect(
+        c.queue.job(jobOff)!.pinnedParameters['finisherBakeAudio'] ?? '',
+        isEmpty,
+      );
       await c.runQueuedJob(jobOff);
       await t.pumpAndSettle();
-      final reqOff = capturing.lastRequest!;
-      expect(reqOff.videoFilterComplex, isEmpty);
-      expect(reqOff.audioFilterComplex, isEmpty);
-      expect(reqOff.fingerprint, fpOff);
-      expect(reqOff.fingerprint, isNot(equals(reqOn.fingerprint)));
+      expect(
+        c.queue.job(jobOff)!.errorMessage ?? '',
+        isNot(contains('成片精修烘焙')),
+      );
+      expect(capturing.lastRequest, isNull);
     },
   );
 
@@ -225,16 +224,25 @@ void main() {
       final pinnedAudio = c.finisherBakeAudioFilterGraph;
       final jobId = c.enqueue(exchange.ExportPreset.h264);
 
-      // Mutate live session bake after enqueue; pinned must win.
       c.setFinisherBakeMotionEnabled(false);
       c.setFinisherBakeAudioEnabled(false);
       expect(c.finisherBakeVideoFilterGraph, isNot(equals(pinnedVideo)));
 
+      expect(
+        c.queue.job(jobId)!.pinnedParameters['finisherBakeVideo'],
+        pinnedVideo,
+      );
+      expect(
+        c.queue.job(jobId)!.pinnedParameters['finisherBakeAudio'],
+        pinnedAudio,
+      );
+
       await c.runQueuedJob(jobId);
       await t.pumpAndSettle();
-      final req = capturing.lastRequest!;
-      expect(req.videoFilterComplex, pinnedVideo);
-      expect(req.audioFilterComplex, pinnedAudio);
+      final job = c.queue.job(jobId)!;
+      expect(job.status, exchange.RenderJobStatus.failed);
+      expect(job.errorMessage, contains('成片精修烘焙'));
+      expect(capturing.lastRequest, isNull);
     },
   );
 

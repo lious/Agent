@@ -110,10 +110,9 @@ List<T> deliveryFinisherBakeUnmodifiableList<T>(Iterable<T> source) =>
 
 Map<String, Object?> deliveryFinisherBakeUnmodifiableMap(
   Map<String, Object?> source,
-) =>
-    Map<String, Object?>.unmodifiable(<String, Object?>{
-      for (final entry in source.entries) entry.key: entry.value,
-    });
+) => Map<String, Object?>.unmodifiable(<String, Object?>{
+  for (final entry in source.entries) entry.key: entry.value,
+});
 
 String deliveryFinisherBakeRequireJsonString(
   Map<String, Object?> json,
@@ -283,9 +282,7 @@ String deliveryFinisherBakeEncodeCanonicalValue(Object? value) {
     return deliveryFinisherBakeEncodeCanonicalString(value);
   }
   if (value is List) {
-    return '[${[
-      for (final item in value) deliveryFinisherBakeEncodeCanonicalValue(item),
-    ].join(',')}]';
+    return '[${[for (final item in value) deliveryFinisherBakeEncodeCanonicalValue(item)].join(',')}]';
   }
   if (value is Map) {
     final entries = <String, Object?>{
@@ -312,9 +309,8 @@ String deliveryFinisherBakeEncodeCanonicalJson(Map<String, Object?> json) =>
 /// second set of crop/tpad/scale semantics.
 String deliveryFinisherBakeExtractCoreFilter(String filterGraph) {
   deliveryFinisherBakeRequireNonEmptyString(filterGraph, 'filterGraph');
-  final match = RegExp(
-    r'^\[([^\]]+)\](.+)\[([^\]]+)\]$',
-  ).firstMatch(filterGraph);
+  final match = RegExp(r'^\[([^\]]+)\](.+)\[([^\]]+)\]$')
+      .firstMatch(filterGraph);
   if (match == null) {
     throw ArgumentError.value(
       filterGraph,

@@ -5,8 +5,11 @@ import 'package:studio_media_cache/studio_media_cache_io.dart';
 import 'skill_import_host.dart';
 import 'creation_drafts_file_storage.dart';
 import 'linux_hw_codec_probe_delegate.dart';
+import 'demo_caption_font.dart';
 
 import 'package:flutter/widgets.dart';
+import 'package:studio_sdk/s1_native_cpu_frame_source.dart';
+import 'package:studio_sdk/caption_shaper_coverage.dart';
 import 'package:studio_sdk/studio_sdk.dart';
 import 'package:studio_editor_ui/studio_desktop_shell_app.dart';
 import 'package:studio_editor_ui/studio_editor_ui.dart';
@@ -18,7 +21,86 @@ import 'package:studio_collab_edit/studio_collab_edit.dart';
 import 'package:studio_peer_ui/studio_peer_ui.dart';
 import 'package:studio_peer_io/sidecar_store.dart';
 
-void main(List<String> args) {
+/// Copies each local (`file://` or absolute path) media-bin file into
+/// `$dataRoot/export-media-snapshots/<unique>/`. Returns asset id → snapshot
+/// `file://` URI. Assets that are not local files, are missing, or fail to
+/// copy are omitted so the controller pins their enqueue-time original URI.
+Map<String, String> snapshotExportMediaFiles({
+  required String dataRoot,
+  required Map<String, String> uriByAssetId,
+}) {
+  final out = <String, String>{};
+  if (uriByAssetId.isEmpty) return out;
+  Directory? dir;
+  var index = 0;
+  for (final entry in uriByAssetId.entries) {
+    final uri = entry.value;
+    if (uri.isEmpty) continue;
+    String path;
+    if (uri.startsWith('file://')) {
+      try {
+        path = Uri.parse(uri).toFilePath();
+      } catch (_) {
+        continue;
+      }
+    } else if (uri.startsWith('/')) {
+      path = uri;
+    } else {
+      // Non-local scheme (http, blob, ...): no local bytes to snapshot.
+      continue;
+    }
+    try {
+      final source = File(path);
+      if (!source.existsSync()) continue;
+      if (dir == null) {
+        final parent = Directory('$dataRoot/export-media-snapshots')
+          ..createSync(recursive: true);
+        // createTempSync gives a unique directory per enqueue call.
+        dir = parent.createTempSync('job-');
+      }
+      final base = source.uri.pathSegments.isEmpty
+          ? 'media'
+          : source.uri.pathSegments.last;
+      final safeAsset = entry.key.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+      final target = source.copySync('${dir.path}/${index++}-$safeAsset-$base');
+      out[entry.key] = target.uri.toString();
+    } catch (_) {
+      // Keep the enqueue-time original URI for this asset.
+    }
+  }
+  return out;
+}
+
+String? resolveStudioMediaLibrary() {
+  final env = Platform.environment['STUDIO_MEDIA_LIBRARY'];
+  if (env != null && env.isNotEmpty && File(env).existsSync()) return env;
+  // The Dec 8 peer library predates the program-frame 128-cap removal
+  // (65a98b75), so the demo must not fall back to it. Use this checkout's
+  // rebuilt library; if it is missing, report no library instead.
+  for (final candidate in _worktreeMediaLibraryCandidates()) {
+    if (File(candidate).existsSync()) return candidate;
+  }
+  return null;
+}
+
+List<String> _worktreeMediaLibraryCandidates() {
+  final out = <String>[];
+  for (final start in [
+    Directory.current.path,
+    File(Platform.resolvedExecutable).parent.path,
+  ]) {
+    var dir = Directory(start);
+    for (var i = 0; i < 8; i++) {
+      out.add('${dir.path}/native/studio_media/build/libstudio_media.so');
+      final parent = dir.parent;
+      if (parent.path == dir.path) break;
+      dir = parent;
+    }
+  }
+  return out;
+}
+
+Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   // ADR 0370 guardrail: retain Linux desktop HW codec probe surface.
   assert(() {
@@ -29,16 +111,15 @@ void main(List<String> args) {
       Platform.environment['STUDIO_DEMO_DATA_DIR'] ??
       '${Directory.systemTemp.path}/studio-foundation-demo';
   Directory(root).createSync(recursive: true);
+  final mediaLibrary = resolveStudioMediaLibrary();
   final workspace = StudioWorkspace.open(
     profile: AppProfile(
       appId: 'studio_demo',
       region: 'local',
       features: {'project.metadata', 'media.local'},
     ),
-    mediaLibraryPath: Platform.environment['STUDIO_MEDIA_LIBRARY'],
-    mediaRootPath: Platform.environment.containsKey('STUDIO_MEDIA_LIBRARY')
-        ? '$root/media'
-        : null,
+    mediaLibraryPath: mediaLibrary,
+    mediaRootPath: mediaLibrary != null ? '$root/media' : null,
     databasePath: '$root/studio_demo.sqlite',
     tenantId: 'local',
     workspaceId: 'default',
@@ -68,6 +149,66 @@ void main(List<String> args) {
       port: port,
       ledger: ledger,
       ledgerPersisted: true,
+    );
+  }
+
+  workspace.openDemo();
+
+  // Product Linux desktop: inject S1 native CPU frame source when .so loads.
+  // Web cannot load libstudio_media.so — leave compositor null (honest).
+  // Honest gap: native preview_pixels still caps RGBA long edge at 128.
+  // liveDocument starts unbound; shell rebinds to workbench nleDocument.
+  ProjectDocument Function() composeLiveDocument = () {
+    throw const StudioException('S1_WORKBENCH_DOCUMENT_UNBOUND');
+  };
+  S1ProgramCompositor? programCompositor;
+  ProductShellProgramAudioEvaluator? programAudioEvaluator;
+  if (workspace.media != null) {
+    final seq = workspace.current.toJson()['sequences'][0] as Map;
+    final canvas = seq['canvas'] as Map;
+    // S4: inject studio_text_shaper coverage so caption-bearing program frames
+    // draw glyphs in-compositor (not Flutter overlay / libass).
+    // Product admission: engineering fontRefs.hash → BlobStore.resolve.
+    // Demo STUDIO_CAPTION_FONT / latin fixture is fallback only — not product
+    // font admission.
+    CaptionCoverageForCaption? coverageForCaption =
+        await coverageForCaptionFromProjectFontRefs(
+          projectJson: workspace.current.toJson(),
+          resolveBlob: workspace.resolveBlob,
+        );
+    if (coverageForCaption == null) {
+      final captionFontBytes = resolveDemoCaptionFontBytes();
+      coverageForCaption = captionFontBytes == null
+          ? null
+          : coverageForCaptionFromFontBytes(
+              fontBytes: captionFontBytes,
+              fontRef: 'font:demo-latin',
+            );
+    }
+    final media = workspace.media!;
+    programCompositor = S1ProgramCompositor(
+      canvasWidth: canvas['width'] as int,
+      canvasHeight: canvas['height'] as int,
+      coverageForCaption: coverageForCaption,
+      nativeFrameSource: S1NativeCpuFrameSource(
+        liveDocument: () => composeLiveDocument(),
+        previewDocumentAt: workspace.previewTimelineDocumentAt,
+        admitPictureSamplingDocument:
+            workspace.admitWorkbenchMediaForPictureSampling,
+      ),
+      // Final program frame YUV420 + monitor display via native preview_pixels.
+      rgbaToYuv420: media.convertProgramRgbaToYuv420,
+      yuv420ToDisplayRgba: media.previewProgramYuv420,
+    );
+    // Same NativeMedia prepareAudio/mix48k + Pulse path as Foundation.
+    // Workbench clips need MediaCacheSource URIs (externalLocator patch).
+    programAudioEvaluator = NativeProductShellProgramAudioEvaluator(
+      media: media,
+      // Prefer content-addressed blobs when the fixed project has
+      // originalBlobHash (same preference as picture admit). Without this,
+      // prepare falls through to externalLocator and can diverge from the
+      // blob picture path after an in-place source overwrite.
+      resolveBlobFile: workspace.resolveBlob,
     );
   }
 
@@ -159,6 +300,68 @@ void main(List<String> args) {
             storage: FileCreationDraftsStorage(
               '${Platform.environment['STUDIO_DRAFTS_DIR'] ?? Platform.environment['XDG_DATA_HOME'] ?? '${Platform.environment['HOME'] ?? root}/.local/share'}/studio/drafts.json',
             ),
+            programCompositor: programCompositor,
+            programAudioEvaluator: programAudioEvaluator,
+            programAudioScratchDirectory: '$root/program-audio',
+            // Do not pass StudioWorkspace.current — shell binds workbench.
+            onPreviewAssetUriResolverBound: (resolver) {
+              workspace.previewAssetUriResolver = resolver;
+            },
+            onWorkbenchSessionBound: (session) {
+              // Design 3.9 item 2 (row 241): copy local media-bin files into a
+              // job-owned snapshot directory at enqueue, so an in-place
+              // overwrite of the source file does not change this export.
+              session.professional.exportMediaSnapshotCopier = (uriByAssetId) =>
+                  snapshotExportMediaFiles(
+                    dataRoot: root,
+                    uriByAssetId: uriByAssetId,
+                  );
+              session.demoProxyDimensionProbe = (path) async {
+                final filePath = path.startsWith('file://')
+                    ? Uri.parse(path).toFilePath()
+                    : path;
+                final result = await Process.run('ffprobe', [
+                  '-v',
+                  'error',
+                  '-select_streams',
+                  'v:0',
+                  '-show_entries',
+                  'stream=width,height',
+                  '-of',
+                  'csv=p=0',
+                  filePath,
+                ]);
+                if (result.exitCode != 0) return null;
+                final parts = '${result.stdout}'.trim().split(',');
+                if (parts.length < 2) return null;
+                final width = int.tryParse(parts[0].trim());
+                final height = int.tryParse(parts[1].trim());
+                if (width == null || height == null) return null;
+                return (width: width, height: height);
+              };
+            },
+            onComposeLiveDocumentBound: (getter) {
+              composeLiveDocument = getter;
+              // Rebind caption coverage from workbench project fontRefs.
+              // Startup resolved workspace.current (demo); that is not the
+              // workbench engineering project the monitor samples.
+              () async {
+                final c = programCompositor;
+                if (c == null) return;
+                try {
+                  final fromRefs = await coverageForCaptionFromProjectFontRefs(
+                    projectJson: getter().toJson(),
+                    resolveBlob: workspace.resolveBlob,
+                  );
+                  if (fromRefs != null) {
+                    c.coverageForCaption = fromRefs;
+                    return;
+                  }
+                } catch (_) {
+                  // Keep prior coverage (demo fallback) rather than clearing.
+                }
+              }();
+            },
           ),
   );
   if (args.contains('--smoke-test')) {

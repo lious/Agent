@@ -108,11 +108,11 @@ final class ExportBakeApplyIssue {
   final Map<String, Object?> details;
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'code': code.toJson(),
-        if (details.isNotEmpty) 'details': details,
-        'message': message,
-        'severity': severity.toJson(),
-      };
+    'code': code.toJson(),
+    if (details.isNotEmpty) 'details': details,
+    'message': message,
+    'severity': severity.toJson(),
+  };
 
   String toCanonicalJsonString() =>
       exportBakeApplyEncodeCanonicalJson(toJson());
@@ -137,10 +137,12 @@ final class ExportBakeApplySpec {
     String audioFilterComplex = '',
   }) {
     return ExportBakeApplySpec._(
-      videoFilterComplex:
-          exportBakeApplyNormalizeFilterComplex(videoFilterComplex),
-      audioFilterComplex:
-          exportBakeApplyNormalizeFilterComplex(audioFilterComplex),
+      videoFilterComplex: exportBakeApplyNormalizeFilterComplex(
+        videoFilterComplex,
+      ),
+      audioFilterComplex: exportBakeApplyNormalizeFilterComplex(
+        audioFilterComplex,
+      ),
     );
   }
 
@@ -168,13 +170,12 @@ final class ExportBakeApplySpec {
 
   /// True when both graphs are empty (report_only / all-skip /
   /// unplanned).
-  bool get isEmpty =>
-      videoFilterComplex.isEmpty && audioFilterComplex.isEmpty;
+  bool get isEmpty => videoFilterComplex.isEmpty && audioFilterComplex.isEmpty;
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'audioFilterComplex': audioFilterComplex,
-        'videoFilterComplex': videoFilterComplex,
-      };
+    'audioFilterComplex': audioFilterComplex,
+    'videoFilterComplex': videoFilterComplex,
+  };
 
   String toCanonicalJsonString() =>
       exportBakeApplyEncodeCanonicalJson(toJson());
@@ -216,10 +217,7 @@ final class ExportBakeApplyRequest {
     return ExportBakeApplyRequest._(preset: preset, spec: spec);
   }
 
-  const ExportBakeApplyRequest._({
-    required this.preset,
-    required this.spec,
-  });
+  const ExportBakeApplyRequest._({required this.preset, required this.spec});
 
   factory ExportBakeApplyRequest.fromJson(Map<String, Object?> json) {
     final presetRaw = exportBakeApplyRequireJsonString(json, 'presetId');
@@ -254,11 +252,11 @@ final class ExportBakeApplyRequest {
   String get audioFilterComplex => spec.audioFilterComplex;
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'audioFilterComplex': audioFilterComplex,
-        'presetId': preset.id.name,
-        'spec': spec.toJson(),
-        'videoFilterComplex': videoFilterComplex,
-      };
+    'audioFilterComplex': audioFilterComplex,
+    'presetId': preset.id.name,
+    'spec': spec.toJson(),
+    'videoFilterComplex': videoFilterComplex,
+  };
 
   String toCanonicalJsonString() =>
       exportBakeApplyEncodeCanonicalJson(toJson());

@@ -12,17 +12,14 @@ import 'dart:convert';
 /// lexicographically sorted keys so the same structure always yields
 /// identical bytes.
 String canonicalJson(Object? value, {bool sortKeys = true}) {
-  return const JsonEncoder.withIndent('  ').convert(
-    sortKeys ? _normalize(value) : value,
-  );
+  return const JsonEncoder.withIndent('  ')
+      .convert(sortKeys ? _normalize(value) : value);
 }
 
 Object? _normalize(Object? value) {
   if (value is Map) {
     final keys = value.keys.map((key) => '$key').toList()..sort();
-    return {
-      for (final key in keys) key: _normalize(value[key]),
-    };
+    return {for (final key in keys) key: _normalize(value[key])};
   }
   if (value is List) {
     return [for (final item in value) _normalize(item)];

@@ -111,19 +111,19 @@ final class PlannedLetterboxCrop {
   int get bottom => y + height;
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'bottomInset': bottomInset,
-        'clampedGeometry': clampedGeometry,
-        'cropFilter': cropFilter,
-        'fromPresetDefaults': fromPresetDefaults,
-        'height': height,
-        'leftInset': leftInset,
-        'rightInset': rightInset,
-        'snappedEven': snappedEven,
-        'topInset': topInset,
-        'width': width,
-        'x': x,
-        'y': y,
-      };
+    'bottomInset': bottomInset,
+    'clampedGeometry': clampedGeometry,
+    'cropFilter': cropFilter,
+    'fromPresetDefaults': fromPresetDefaults,
+    'height': height,
+    'leftInset': leftInset,
+    'rightInset': rightInset,
+    'snappedEven': snappedEven,
+    'topInset': topInset,
+    'width': width,
+    'x': x,
+    'y': y,
+  };
 
   String toCanonicalJsonString() => letterboxCropEncodeCanonicalJson(toJson());
 
@@ -145,19 +145,19 @@ final class PlannedLetterboxCrop {
 
   @override
   int get hashCode => Object.hash(
-        x,
-        y,
-        width,
-        height,
-        topInset,
-        bottomInset,
-        leftInset,
-        rightInset,
-        clampedGeometry,
-        snappedEven,
-        fromPresetDefaults,
-        cropFilter,
-      );
+    x,
+    y,
+    width,
+    height,
+    topInset,
+    bottomInset,
+    leftInset,
+    rightInset,
+    clampedGeometry,
+    snappedEven,
+    fromPresetDefaults,
+    cropFilter,
+  );
 }
 
 /// Deterministic known-matte delivery-crop plan.
@@ -245,25 +245,23 @@ final class LetterboxCropPlan {
       ),
       appliedCrop:
           json.containsKey('appliedCrop') && json['appliedCrop'] != null
-              ? PlannedLetterboxCrop.fromJson(
-                  letterboxCropRequireJsonMap(json, 'appliedCrop'),
-                )
-              : null,
+          ? PlannedLetterboxCrop.fromJson(
+              letterboxCropRequireJsonMap(json, 'appliedCrop'),
+            )
+          : null,
       issues: [
         for (final item in letterboxCropRequireJsonList(json, 'issues'))
-          LetterboxCropIssue.fromJson(
-            letterboxCropAsJsonMap(item, 'issues[]'),
-          ),
+          LetterboxCropIssue.fromJson(letterboxCropAsJsonMap(item, 'issues[]')),
       ],
       filterNames: [
         for (final item in letterboxCropRequireJsonList(json, 'filterNames'))
           switch (item) {
             final String value => value,
             _ => throw ArgumentError.value(
-                item,
-                'filterNames[]',
-                'must be a string',
-              ),
+              item,
+              'filterNames[]',
+              'must be a string',
+            ),
           },
       ],
       schemaVersion: letterboxCropRequireJsonString(json, 'schemaVersion'),
@@ -289,9 +287,8 @@ final class LetterboxCropPlan {
 
   LetterboxCropPreset get preset => config.preset;
 
-  bool get hasErrors => issues.any(
-        (issue) => issue.severity == LetterboxCropIssueSeverity.error,
-      );
+  bool get hasErrors =>
+      issues.any((issue) => issue.severity == LetterboxCropIssueSeverity.error);
 
   LetterboxCropIssue? get insufficientGeometryIssue {
     for (final issue in issues) {
@@ -303,16 +300,16 @@ final class LetterboxCropPlan {
   }
 
   Map<String, Object?> toJson() => <String, Object?>{
-        if (appliedCrop != null) 'appliedCrop': appliedCrop!.toJson(),
-        'config': config.toJson(),
-        'filterGraph': filterGraph,
-        'filterNames': filterNames,
-        'issues': [for (final issue in issues) issue.toJson()],
-        'ok': ok,
-        'outputPixelFormat': outputPixelFormat,
-        'request': request.toJson(),
-        'schemaVersion': schemaVersion,
-      };
+    if (appliedCrop != null) 'appliedCrop': appliedCrop!.toJson(),
+    'config': config.toJson(),
+    'filterGraph': filterGraph,
+    'filterNames': filterNames,
+    'issues': [for (final issue in issues) issue.toJson()],
+    'ok': ok,
+    'outputPixelFormat': outputPixelFormat,
+    'request': request.toJson(),
+    'schemaVersion': schemaVersion,
+  };
 
   String toCanonicalJsonString() => letterboxCropEncodeCanonicalJson(toJson());
 
@@ -331,14 +328,14 @@ final class LetterboxCropPlan {
 
   @override
   int get hashCode => Object.hash(
-        ok,
-        request,
-        config,
-        filterGraph,
-        outputPixelFormat,
-        appliedCrop,
-        Object.hashAll(issues),
-        Object.hashAll(filterNames),
-        schemaVersion,
-      );
+    ok,
+    request,
+    config,
+    filterGraph,
+    outputPixelFormat,
+    appliedCrop,
+    Object.hashAll(issues),
+    Object.hashAll(filterNames),
+    schemaVersion,
+  );
 }

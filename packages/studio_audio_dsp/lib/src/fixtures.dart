@@ -114,6 +114,25 @@ final class GoldenSignals {
     return AudioBuffer.stereo(plane, List<double>.from(plane), sampleRate: sampleRate);
   }
 
+  /// Unit impulse / short pulse for lookahead and flush checks.
+  static AudioBuffer impulsePulse({
+    int sampleRate = 48000,
+    double seconds = 0.5,
+    double amplitude = 1.5,
+    int pulseAt = 1024,
+  }) {
+    final frames = (sampleRate * seconds).round();
+    final plane = List<double>.filled(frames, 0.0);
+    final index = pulseAt.clamp(0, frames - 1);
+    plane[index] = amplitude;
+    if (index + 1 < frames) plane[index + 1] = amplitude * 0.5;
+    return AudioBuffer.stereo(
+      plane,
+      List<double>.from(plane),
+      sampleRate: sampleRate,
+    );
+  }
+
   /// Periodic speech-like bursts of a mid-band mix with quiet gaps,
   /// used to exercise absolute / relative gating.
   static AudioBuffer speechLikeBurst({

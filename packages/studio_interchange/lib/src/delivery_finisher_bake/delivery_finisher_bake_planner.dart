@@ -51,7 +51,8 @@ final class DeliveryFinisherBakePlanner {
     DeliveryFinisherBakeRequest request, {
     DeliveryFinisherBakePreset? preset,
   }) {
-    final target = preset ?? DeliveryFinisherBakePreset.fromId(request.presetId);
+    final target =
+        preset ?? DeliveryFinisherBakePreset.fromId(request.presetId);
     if (preset != null && preset.id != request.presetId) {
       throw ArgumentError.value(
         request.presetId,
@@ -220,9 +221,7 @@ final class DeliveryFinisherBakePlanner {
       return _rejected(request, config, issues);
     }
 
-    final cores = [
-      for (final segment in appliedSegments) segment.coreFilter,
-    ];
+    final cores = [for (final segment in appliedSegments) segment.coreFilter];
     final graph = deliveryFinisherBakeStitchCores(cores);
     if (graph.contains('stop_mode=clone')) {
       issues.add(
@@ -368,15 +367,11 @@ final class DeliveryFinisherBakePlanner {
       if (plan.invalidCropIssue != null) {
         return _ChildPlanResult.invalid(
           plan.invalidCropIssue!.message,
-          childIssueCodes: [
-            for (final issue in plan.issues) issue.code.id,
-          ],
+          childIssueCodes: [for (final issue in plan.issues) issue.code.id],
         );
       }
       return _ChildPlanResult.skip(
-        childIssueCodes: [
-          for (final issue in plan.issues) issue.code.id,
-        ],
+        childIssueCodes: [for (final issue in plan.issues) issue.code.id],
       );
     }
     final applied = plan.applied!;
@@ -418,15 +413,11 @@ final class DeliveryFinisherBakePlanner {
       if (plan.invalidScaleIssue != null) {
         return _ChildPlanResult.invalid(
           plan.invalidScaleIssue!.message,
-          childIssueCodes: [
-            for (final issue in plan.issues) issue.code.id,
-          ],
+          childIssueCodes: [for (final issue in plan.issues) issue.code.id],
         );
       }
       return _ChildPlanResult.skip(
-        childIssueCodes: [
-          for (final issue in plan.issues) issue.code.id,
-        ],
+        childIssueCodes: [for (final issue in plan.issues) issue.code.id],
       );
     }
     // Preserve ADR 0533: child graph already writes flags= + setsar=1.
@@ -469,15 +460,11 @@ final class DeliveryFinisherBakePlanner {
       if (plan.invalidFillbordersIssue != null) {
         return _ChildPlanResult.invalid(
           plan.invalidFillbordersIssue!.message,
-          childIssueCodes: [
-            for (final issue in plan.issues) issue.code.id,
-          ],
+          childIssueCodes: [for (final issue in plan.issues) issue.code.id],
         );
       }
       return _ChildPlanResult.skip(
-        childIssueCodes: [
-          for (final issue in plan.issues) issue.code.id,
-        ],
+        childIssueCodes: [for (final issue in plan.issues) issue.code.id],
       );
     }
     final applied = plan.applied!;
@@ -519,15 +506,11 @@ final class DeliveryFinisherBakePlanner {
       if (plan.invalidBlackPadIssue != null) {
         return _ChildPlanResult.invalid(
           plan.invalidBlackPadIssue!.message,
-          childIssueCodes: [
-            for (final issue in plan.issues) issue.code.id,
-          ],
+          childIssueCodes: [for (final issue in plan.issues) issue.code.id],
         );
       }
       return _ChildPlanResult.skip(
-        childIssueCodes: [
-          for (final issue in plan.issues) issue.code.id,
-        ],
+        childIssueCodes: [for (final issue in plan.issues) issue.code.id],
       );
     }
     final applied = plan.applied!;
@@ -611,12 +594,11 @@ final class _ChildPlanResult {
   factory _ChildPlanResult.invalid(
     String message, {
     List<String>? childIssueCodes,
-  }) =>
-      _ChildPlanResult._(
-        outcome: _ChildOutcome.invalid,
-        message: message,
-        childIssueCodes: childIssueCodes,
-      );
+  }) => _ChildPlanResult._(
+    outcome: _ChildOutcome.invalid,
+    message: message,
+    childIssueCodes: childIssueCodes,
+  );
 
   final _ChildOutcome outcome;
   final PlannedDeliveryFinisherBakeSegment? segment;

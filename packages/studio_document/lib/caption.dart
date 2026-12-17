@@ -1,6 +1,7 @@
 import 'package:studio_contracts/studio_contracts.dart';
 
 import 'time.dart';
+import 'retime.dart';
 
 /// Plain captions. New cues with a unique covering host default to clipLocal and
 /// follow that host on MoveClips. Existing or explicitly made-absolute cues stay
@@ -304,12 +305,23 @@ TimeRange projectSourceCaptionTimeline(Map clip, TimeRange sourceLocal) {
   if (!_sourceWindowCovers(clip, sourceLocal)) {
     throw const StudioException('ANCHOR_OUT_OF_RANGE');
   }
-  final rate = _linearRate(clip);
+  // Design 3.11 item 10: piecewise uses RetimeMap.invert per endpoint;
+  // still ANCHOR_OUT_OF_RANGE when the source window does not cover (not
+  // INVALID_RANGE from invert).
+  final map = RetimeMap.fromClipTimeMap(clip);
+  late final Q u0;
+  late final Q u1;
+  try {
+    u0 = map.invert(sourceLocal.start);
+    u1 = map.invert(sourceLocal.start + sourceLocal.duration);
+  } on StudioException catch (e) {
+    if (e.code == 'INVALID_RANGE') {
+      throw const StudioException('ANCHOR_OUT_OF_RANGE');
+    }
+    rethrow;
+  }
   final tlStart = Q.fromJson(clip['timelineRange']['start']);
-  return TimeRange(
-    tlStart + sourceLocal.start / rate,
-    sourceLocal.duration / rate,
-  );
+  return TimeRange(tlStart + u0, u1 - u0);
 }
 
 /// Snapshot of a source-anchored cue as absolute media source time

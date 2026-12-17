@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 export 'resource_preservation.dart';
 import 'resource_preservation.dart';
 
@@ -7,6 +8,11 @@ import 'frame_proxy.dart';
 export 'frame_proxy.dart' show TimelinePreviewFrame;
 import 'preview_cache.dart';
 export 'preview_cache.dart';
+export 's1_native_cpu_frame_source.dart';
+export 'caption_shaper_coverage.dart';
+import 'caption_shaper_coverage.dart';
+import 's1_native_cpu_frame_source.dart';
+export 'product_shell_program_audio_evaluator.dart';
 
 import 'package:studio_peer_io/compute_session.dart';
 export 'package:studio_peer_io/compute_session.dart';
@@ -21,12 +27,15 @@ export 'save_coordinator.dart' show SaveHandle, SaveReceipt;
 
 import 'dart:io';
 
+import 'export_post_compose_io.dart';
+
 import 'package:studio_store/blob_store.dart';
 import 'package:studio_store/atomic_file.dart';
 import 'package:studio_store/project_archive.dart';
 import 'package:studio_media/studio_media.dart';
 import 'package:studio_store/studio_store.dart';
 import 'package:studio_document/studio_document.dart';
+import 'package:studio_interchange/studio_interchange.dart' hide FrameRate;
 import 'package:uuid/uuid.dart';
 export 'package:studio_contracts/studio_contracts.dart';
 export 'package:studio_document/studio_document.dart';
@@ -97,6 +106,12 @@ final class StudioWorkspace {
   NativeMedia? _media;
   AutosaveScheduler? _autosave;
   SaveCoordinator? _saves;
+
+  /// Side-channel local media paths for picture sampling when the sampled
+  /// project asset has no CAS blob (workbench NLE adapter: status missing,
+  /// originalBlobHash null). Not persisted, and never written into
+  /// asset.externalLocator (schema Id cannot hold a filesystem path).
+  String? Function(String assetId)? previewAssetUriResolver;
   String _activeProjectId = 'demo-project';
   int _exportCancelEpoch = 0;
   bool _closed = false;
@@ -118,6 +133,24 @@ final class StudioWorkspace {
   }
 
   NativeMedia? get media => _media;
+
+  /// Resolve a content-addressed blob (e.g. engineering fontRefs.hash) from CAS.
+  /// Throws [StudioException] MISSING_MEDIA / BLOB_HASH_MISMATCH when absent.
+  Future<File> resolveBlob(String hash) async {
+    if (_blobs == null) {
+      throw const StudioException('MEDIA_CONFIGURATION_INCOMPLETE');
+    }
+    return _blobs!.resolve(hash);
+  }
+
+  /// Place verified bytes into the workspace CAS (restore / font admission).
+  Future<void> putVerifiedBlob(String hash, List<int> bytes) async {
+    if (_blobs == null) {
+      throw const StudioException('MEDIA_CONFIGURATION_INCOMPLETE');
+    }
+    await _blobs!.putVerifiedBytes(hash, bytes);
+  }
+
   List<int>? receivedPeerBlob(String hash) {
     _requireMetadata();
     return _repository.receivedPeerBlob(hash);
@@ -519,182 +552,9 @@ final class StudioWorkspace {
     return current;
   }
 
-  final _frameProxies = <String, FrameProxy>{};
-  NativeMedia? _proxyBuilder;
-  bool _proxyBusy = false;
-  int _proxyEpoch = 0;
-  int get previewProxyBytes =>
-      _frameProxies.values.fold(0, (n, p) => n + p.bytes);
-  int get previewProxyCount => _frameProxies.length;
-  String _proxyKey(Map<String, dynamic> asset) => contentHash({
-    'ns': _repository.namespace.toJson(),
-    'blob': asset['originalBlobHash'],
-    'version': asset['version'],
-    'pipeline': FrameProxy.pipeline,
-    'proxyRefs': asset['proxyRefs'],
-    'streams': asset['streams'],
-  });
-  void cancelPreviewProxyBuild() {
-    _proxyEpoch++;
-    _proxyBuilder?.cancel();
-  }
-
   void clearPreviewProxies() {
     stopTimelinePlayback();
-    cancelPreviewProxyBuild();
-    for (final proxy in _frameProxies.values) {
-      proxy.dispose();
-    }
-    _frameProxies.clear();
     sourcePreviewCache.clear();
-  }
-
-  Map<String, dynamic> _previewProof(Map asset, Map proxy) => {
-    'kind': 'studio-preview-proof',
-    'version': 1,
-    'sourceHash': asset['originalBlobHash'],
-    'rgbaHash': proxy['blobHash'],
-    'mapHash': proxy['ptsMapBlobHash'],
-    'pipelineHash': previewProxyPipelineHash,
-  };
-  Future<void> _qualifyPreview(
-    Map asset,
-    Map proxy,
-    Map facts,
-    File source, {
-    required bool ownsLease,
-  }) async {
-    final record = _previewProof(asset, proxy);
-    if (_blobs!.hasPreviewProof(record)) return;
-    Future<void> qualify() async {
-      if (_blobs!.hasPreviewProof(record)) return;
-      final stage = _blobs!.newProxyStage(),
-          engine = NativeMedia.open(_media!.libraryPath, _repository.namespace);
-      try {
-        final actual = await engine.buildPreviewProxyAsync(source, stage);
-        if (_closed) throw const StudioException('WORKSPACE_CLOSED');
-        if (contentHash(actual) != contentHash(facts) ||
-            await hashLocalFile(stage) != proxy['blobHash']) {
-          throw const StudioException('PROXY_DERIVATION_MISMATCH');
-        }
-        await _blobs!.resolve(asset['originalBlobHash']);
-        _blobs!.markPreviewProof(record);
-      } finally {
-        engine.close();
-        if (stage.existsSync()) stage.deleteSync();
-      }
-    }
-
-    if (ownsLease) {
-      await _blobs!.withNamespaceDiskReservation(
-        64 * 1024 * 1024 + 8192,
-        qualify,
-      );
-    } else {
-      await _blobs!.withMaintenanceLease(
-        () => _blobs!.withNamespaceDiskReservation(
-          64 * 1024 * 1024 + 8192,
-          qualify,
-        ),
-      );
-    }
-  }
-
-  Future<FrameProxy> _loadStoredProxy(
-    Map<String, dynamic> asset,
-    Map blobs, {
-    bool ownsLease = false,
-  }) async {
-    final refs = asset['proxyRefs'] as List;
-    if (refs.length != 1) {
-      throw const StudioException('TIMELINE_PROXY_REQUIRED');
-    }
-    final ref = refs.single;
-    validatePreviewProxyMetadata(asset, ref, blobs);
-    final key = contentHash({
-          'mapping': _proxyKey(asset),
-          'raw': blobs[ref['blobHash']],
-          'map': blobs[ref['ptsMapBlobHash']],
-          'source': blobs[asset['originalBlobHash']],
-        }),
-        cached = _frameProxies[key];
-    if (cached != null) return cached;
-    final original = await _blobs!.resolve(asset['originalBlobHash']);
-    final actual = await _media!.probeAsync(original);
-    final video = (actual['streams'] as List).singleWhere(
-      (v) => v['type'] == 'video',
-    );
-    final expected = Map<String, dynamic>.from(
-      (asset['streams'] as List).singleWhere((v) => v['type'] == 'video'),
-    );
-    final observed = streamDocument(
-      Map<String, dynamic>.from(video),
-      assetId: asset['id'],
-    );
-    expected.remove('id');
-    observed.remove('id');
-    if (contentHash(expected) != contentHash(observed)) {
-      throw const StudioException('PROXY_SOURCE_FACTS_MISMATCH');
-    }
-    final map = await _blobs!.resolve(
-      ref['ptsMapBlobHash'],
-      maxBytes: 1024 * 1024,
-    );
-    if (await map.length() > 1024 * 1024) {
-      throw const StudioException('PROXY_MAP_INVALID');
-    }
-    final file = await _blobs!.resolve(
-      ref['blobHash'],
-      maxBytes: 64 * 1024 * 1024,
-    );
-    if (await map.length() !=
-            int.parse(blobs[ref['ptsMapBlobHash']]['bytes']) ||
-        await file.length() != int.parse(blobs[ref['blobHash']]['bytes']) ||
-        await original.length() !=
-            int.parse(blobs[asset['originalBlobHash']]['bytes'])) {
-      throw const StudioException('BLOB_SIZE_MISMATCH');
-    }
-    final facts = validateProxyResourceBytes(
-      asset,
-      ref,
-      await map.readAsBytes(),
-      await file.readAsBytes(),
-    );
-    await _qualifyPreview(asset, ref, facts, original, ownsLease: ownsLease);
-    final proxy = await FrameProxy.admit(file.parent, facts, dataFile: file);
-    if (proxy.blobHash != ref['blobHash']) {
-      proxy.dispose();
-      throw const StudioException('PROXY_BLOB_HASH_MISMATCH');
-    }
-    if (_closed) {
-      proxy.dispose();
-      throw const StudioException('WORKSPACE_CLOSED');
-    }
-    if (previewProxyBytes + proxy.bytes > 64 * 1024 * 1024) {
-      proxy.dispose();
-      throw const StudioException('PROXY_CACHE_QUOTA');
-    }
-    _frameProxies[key] = proxy;
-    return proxy;
-  }
-
-  /// Explicit logical discard only. Historical pins and every file stay intact.
-  /// Corrupt immutable CAS collisions remain fail-closed on a later rebuild.
-  ProjectDocument discardTimelinePreviewProxies({
-    required String assetId,
-    required BigInt expectedRevision,
-    required bool confirmed,
-  }) {
-    if (!confirmed) {
-      throw const StudioException('PROXY_DISCARD_CONFIRMATION_REQUIRED');
-    }
-    if (_proxyBusy) throw const StudioException('PROXY_BUILD_BUSY');
-    final result = _commitImportedEdit(
-      DiscardPreviewProxies(assetId),
-      expectedRevision: expectedRevision,
-    );
-    clearPreviewProxies();
-    return result;
   }
 
   Map<String, dynamic> namespaceStorageInventory() {
@@ -780,332 +640,6 @@ final class StudioWorkspace {
     );
   }
 
-  int _previewDiskPeak(ProjectDocument snapshot) =>
-      192 * 1024 * 1024 +
-      (snapshot.toJson()['assets'] as List).length * (1024 * 1024 + 8192);
-
-  /// Regenerate from verified originals, then repair only exact existing hashes.
-  /// No recipe conversion, metadata revision, original write or cross-project heal.
-  Future<Map<String, dynamic>> repairTimelinePreviewProxies({
-    required String assetId,
-    required BigInt expectedRevision,
-    required bool confirmed,
-  }) async {
-    _requireMedia();
-    if (!confirmed) {
-      throw const StudioException('PROXY_REPAIR_CONFIRMATION_REQUIRED');
-    }
-    if (_proxyBusy) throw const StudioException('PROXY_BUILD_BUSY');
-    final snapshot = current, writer = _writer;
-    if (writer == null) throw const StudioException('PROJECT_NOT_OPEN');
-    if (snapshot.revision != expectedRevision) {
-      throw const StudioException('REVISION_CONFLICT');
-    }
-    requireLocalEditingWritable(snapshot);
-    final matches = (snapshot.toJson()['assets'] as List).where(
-      (a) => a['id'] == assetId,
-    );
-    if (matches.length != 1 ||
-        (matches.single['proxyRefs'] as List).length != 1) {
-      throw const StudioException('TIMELINE_PROXY_REQUIRED');
-    }
-    final asset = Map<String, dynamic>.from(matches.single),
-        ref = asset['proxyRefs'][0];
-    final blobs = {for (final b in snapshot.toJson()['blobs']) b['hash']: b};
-    validatePreviewProxyMetadata(asset, ref, blobs);
-    clearPreviewProxies();
-    final epoch = ++_proxyEpoch;
-    final builder = NativeMedia.open(_media!.libraryPath, snapshot.namespace);
-    _proxyBusy = true;
-    _proxyBuilder = builder;
-    void check() {
-      if (_closed ||
-          epoch != _proxyEpoch ||
-          current.hash != snapshot.hash ||
-          !identical(_writer, writer)) {
-        throw const StudioException('CANCELED');
-      }
-    }
-
-    try {
-      return await _blobs!.withMaintenanceLease(
-        () => _blobs!.withNamespaceDiskReservation(
-          _previewDiskPeak(snapshot),
-          () async {
-            check();
-            _blobs!.requireExclusiveRepairDatabase(_databasePath);
-            final source = await _blobs!.resolve(asset['originalBlobHash']);
-            final actual = await _media!.probeAsync(source);
-            final expected = Map<String, dynamic>.from(
-              (asset['streams'] as List).singleWhere(
-                (v) => v['type'] == 'video',
-              ),
-            )..remove('id');
-            final observed = streamDocument(
-              Map<String, dynamic>.from(
-                (actual['streams'] as List).singleWhere(
-                  (v) => v['type'] == 'video',
-                ),
-              ),
-              assetId: assetId,
-            )..remove('id');
-            if (contentHash(expected) != contentHash(observed)) {
-              throw const StudioException('PROXY_SOURCE_FACTS_MISMATCH');
-            }
-            check();
-            final raw = _blobs!.newProxyStage(),
-                map = File('${_blobs!.directory.path}/.restore-${_uuid.v7()}');
-            FrameProxy? proxy;
-            try {
-              final facts = await builder.buildPreviewProxyAsync(source, raw);
-              check();
-              proxy = await FrameProxy.admit(raw.parent, facts, dataFile: raw);
-              final bytes = utf8.encode(
-                jsonEncode({
-                  'protocol': 'studio.preview-pts',
-                  'version': 1,
-                  'sourceHash': asset['originalBlobHash'],
-                  'pipelineHash': previewProxyPipelineHash,
-                  'rgbaHash': proxy.blobHash,
-                  'facts': facts,
-                  'frameHashes': proxy.frameHashes,
-                }),
-              );
-              if (proxy.blobHash != ref['blobHash'] ||
-                  rawBytesHash(bytes) != ref['ptsMapBlobHash']) {
-                throw const StudioException('PROXY_REPAIR_DERIVATION_MISMATCH');
-              }
-              if (raw.lengthSync() !=
-                      int.parse(blobs[ref['blobHash']]['bytes']) ||
-                  bytes.length !=
-                      int.parse(blobs[ref['ptsMapBlobHash']]['bytes'])) {
-                throw const StudioException('BLOB_SIZE_MISMATCH');
-              }
-              validateProxyResourceBytes(
-                asset,
-                ref,
-                bytes,
-                await raw.readAsBytes(),
-              );
-              map.createSync(exclusive: true);
-              map.writeAsBytesSync(bytes, flush: true);
-              await _blobs!.resolve(asset['originalBlobHash']);
-              check();
-              final result = _repository.withExclusivePreviewRepair(
-                writer: writer,
-                expectedRevision: expectedRevision,
-                expectedSnapshot: snapshot.hash,
-                sourceHash: asset['originalBlobHash'],
-                roles: {
-                  ref['blobHash']: 'proxy',
-                  ref['ptsMapBlobHash']: 'ptsMap',
-                },
-                publish: () => _blobs!.repairPreviewStagesSync(
-                  {ref['blobHash']: raw, ref['ptsMapBlobHash']: map},
-                  {
-                    'projectId': snapshot.projectId,
-                    'revision': expectedRevision.toString(),
-                    'snapshotHash': snapshot.hash,
-                    'sourceHash': asset['originalBlobHash'],
-                    'pipelineHash': previewProxyPipelineHash,
-                    'writerFence': writer.epoch,
-                  },
-                  databasePath: _databasePath,
-                ),
-              );
-              _blobs!.markPreviewProof(_previewProof(asset, ref));
-              return result;
-            } finally {
-              proxy?.dispose();
-              if (raw.existsSync()) raw.deleteSync();
-              if (map.existsSync()) map.deleteSync();
-            }
-          },
-        ),
-      );
-    } catch (_) {
-      if (_closed || epoch != _proxyEpoch) {
-        throw const StudioException('CANCELED');
-      }
-      rethrow;
-    } finally {
-      builder.close();
-      if (identical(_proxyBuilder, builder)) _proxyBuilder = null;
-      _proxyBusy = false;
-    }
-  }
-
-  /// Publish immutable CAS bytes under namespace maintenance ownership, then
-  /// atomically attach valid SchemaProxy + map resources with revision/writer CAS.
-  Future<Map<String, dynamic>> buildTimelinePreviewProxies() async {
-    _requireMedia();
-    if (_proxyBusy) throw const StudioException('PROXY_BUILD_BUSY');
-    final snapshot = current;
-    _requireTransformAdapter(snapshot);
-    _requireKeyframeAdapters(snapshot);
-    requireLocalEditingWritable(snapshot);
-    stopTimelinePlayback();
-    for (final reader in _frameProxies.values) {
-      reader.dispose();
-    }
-    _frameProxies.clear();
-    final builder = NativeMedia.open(_media!.libraryPath, snapshot.namespace);
-    _proxyBusy = true;
-    final epoch = ++_proxyEpoch;
-    _proxyBuilder = builder;
-    void check() {
-      if (_closed || epoch != _proxyEpoch || current.hash != snapshot.hash) {
-        throw const StudioException('CANCELED');
-      }
-    }
-
-    try {
-      return await _blobs!.withMaintenanceLease(
-        () => _blobs!.withNamespaceDiskReservation(
-          _previewDiskPeak(snapshot),
-          () async {
-            final orphans = _blobs!.collectProxyOrphans();
-            final resources = <Map<String, dynamic>>[];
-            var pendingBytes = 0;
-            for (final raw in snapshot.toJson()['assets']) {
-              check();
-              final asset = Map<String, dynamic>.from(raw as Map);
-              if ((asset['proxyRefs'] as List).isNotEmpty) {
-                await _loadStoredProxy(asset, {
-                  for (final b in snapshot.toJson()['blobs']) b['hash']: b,
-                }, ownsLease: true);
-                check();
-                continue;
-              }
-              final source = await _blobs!.resolve(asset['originalBlobHash']);
-              check();
-              final stage = _blobs!.newProxyStage();
-              FrameProxy? staged;
-              try {
-                final facts = await builder.buildPreviewProxyAsync(
-                  source,
-                  stage,
-                );
-                check();
-                staged = await FrameProxy.admit(
-                  stage.parent,
-                  facts,
-                  dataFile: stage,
-                );
-                check();
-                pendingBytes += staged.bytes;
-                if (previewProxyBytes + pendingBytes > 64 * 1024 * 1024) {
-                  throw const StudioException('PROXY_CACHE_QUOTA');
-                }
-                final original = await _blobs!.importDerivedStage(
-                  stage,
-                  staged.blobHash,
-                );
-                check();
-                final manifest = {
-                  'protocol': 'studio.preview-pts',
-                  'version': 1,
-                  'sourceHash': asset['originalBlobHash'],
-                  'pipelineHash': previewProxyPipelineHash,
-                  'rgbaHash': original.hash,
-                  'facts': facts,
-                  'frameHashes': staged.frameHashes,
-                };
-                final mapBytes = utf8.encode(jsonEncode(manifest)),
-                    mapHash = rawBytesHash(utf8.encode(jsonEncode(manifest)));
-                await _blobs!.putVerifiedBytes(mapHash, mapBytes);
-                check();
-                final stream = (asset['streams'] as List).singleWhere(
-                  (v) => v['type'] == 'video',
-                );
-                final proxy = {
-                  'blobHash': original.hash,
-                  'pipelineHash': previewProxyPipelineHash,
-                  'sourceVersion': asset['version'],
-                  'ptsMapBlobHash': mapHash,
-                  'width': staged.width,
-                  'height': staged.height,
-                  'frameRate': stream['nominalFrameRate'],
-                  'colorPolicy': previewProxyColorPolicy,
-                };
-                await _blobs!.resolve(asset['originalBlobHash']);
-                check();
-                _blobs!.markPreviewProof(_previewProof(asset, proxy));
-                validateProxyResourceBytes(
-                  asset,
-                  proxy,
-                  mapBytes,
-                  await original.file.readAsBytes(),
-                );
-                check();
-                Map<String, dynamic> record(
-                  String hash,
-                  int bytes,
-                  String role,
-                  String extension,
-                ) => {
-                  'hash': hash,
-                  'bytes': bytes.toString(),
-                  'mime': 'application/octet-stream',
-                  'packagePath': 'proxies/${hash.substring(7)}.$extension',
-                  'role': role,
-                };
-                resources.add({
-                  'assetId': asset['id'],
-                  'sourceHash': asset['originalBlobHash'],
-                  'proxy': proxy,
-                  'blobs': [
-                    record(original.hash, original.bytes, 'proxy', 'rgba'),
-                    record(mapHash, mapBytes.length, 'ptsMap', 'pts.json'),
-                  ],
-                });
-              } finally {
-                staged?.dispose();
-                if (stage.existsSync()) stage.deleteSync();
-              }
-            }
-            check();
-            if (resources.isNotEmpty) {
-              _commitImportedEdit(
-                AttachPreviewProxies(resources),
-                expectedRevision: snapshot.revision,
-              );
-            }
-            for (final reader in _frameProxies.values) {
-              reader.dispose();
-            }
-            _frameProxies.clear();
-            for (final a in current.toJson()['assets']) {
-              await _loadStoredProxy(Map<String, dynamic>.from(a), {
-                for (final b in current.toJson()['blobs']) b['hash']: b,
-              }, ownsLease: true);
-            }
-            return {
-              'pipeline': FrameProxy.pipeline,
-              'proxies': previewProxyCount,
-              'bytes': previewProxyBytes,
-              'persistent': true,
-              'built': resources.length,
-              'reused':
-                  (snapshot.toJson()['assets'] as List).length -
-                  resources.length,
-              'orphanFiles': orphans['files'],
-            };
-          },
-        ),
-      );
-    } catch (_) {
-      if (_closed || epoch != _proxyEpoch) {
-        throw const StudioException('CANCELED');
-      }
-      rethrow;
-    } finally {
-      builder.close();
-      if (identical(_proxyBuilder, builder)) _proxyBuilder = null;
-      _proxyBusy = false;
-    }
-  }
-
   /// The sole timeline progress source is the current AudioSink confirmed sample.
   /// A timer may REQUEST rendering; it never manufactures media time.
   bool _timelineFrameBusy = false;
@@ -1141,13 +675,63 @@ final class StudioWorkspace {
       throw const StudioException('PLAYBACK_REVISION_CHANGED');
     }
     _requireTransformAdapter(_playbackSnapshot!);
-    final graph = _playbackGraph ??= TimelineVideoGraph(_playbackSnapshot!),
-        sample = clock['presentedSample'] as int,
+    // Foundation audio-clock picture is user-visible timeline playback.
+    // Allow source≠canvas here (same as previewTimelineAt / S1 compositor);
+    // adoptPreservedResources keeps the default refusal.
+    final sample = clock['presentedSample'] as int,
         epoch = clock['epoch'] as int;
+    final snap = _playbackSnapshot!;
+    final seq = snap.toJson()['sequences'][0] as Map;
+    final fps = FrameRate(seq['frameRate']['n'], seq['frameRate']['d']);
+    final duration = Q.fromJson(
+      Map<String, dynamic>.from(seq['duration'] as Map),
+    );
     var time = Q.of(sample, 48000);
-    if (time >= graph.duration && time - graph.duration <= Q.of(1, 48000)) {
+    if (time >= duration && time - duration <= Q.of(1, 48000)) {
       time = time - Q.of(1, 48000);
     }
+    // Multi-video-track: stack via S1 on the same delivery grid as the
+    // compositor (frameIndex from presentedSample/48000). Do not invent a
+    // second clock. Single-track keeps TimelineVideoGraph below.
+    final videoTracks = videoTracksSortedByOrder(
+      Map<String, dynamic>.from(snap.toJson()),
+    );
+    if (videoTracks.length > 1) {
+      final frameCount =
+          fps.frameIndex(duration, Rounding.tiesToEven).toInt();
+      // Design 3.5: playhead p in [frameTime(k), frameTime(k+1)) → delivery k
+      // via frameIndex(p, Rounding.floor). tiesToEven would advance in the
+      // second half of the interval. Frame count of duration stays tiesToEven.
+      var deliveryFrameIndex =
+          fps.frameIndex(time, Rounding.floor).toInt();
+      if (frameCount > 0 && deliveryFrameIndex >= frameCount) {
+        deliveryFrameIndex = frameCount - 1;
+      }
+      if (deliveryFrameIndex < 0) deliveryFrameIndex = 0;
+      final pixels = await _composeS1StackedProgramFrame(
+        snap,
+        deliveryFrameIndex,
+      );
+      final stacked = TimelinePreviewFrame(
+        pixels: pixels,
+        snapshotHash: hash!,
+        playbackGeneration: generation,
+        clockEpoch: epoch,
+        clockSample: sample,
+        clipId: '',
+        assetId: null,
+        proxyIndex: -1,
+        gap: false,
+      );
+      if (!isTimelineFrameCurrent(stacked)) {
+        throw const StudioException('TIMELINE_FRAME_STALE');
+      }
+      return stacked;
+    }
+    final graph = _playbackGraph ??= TimelineVideoGraph(
+          snap,
+          allowSourceCanvasMismatch: true,
+        );
     final point = graph.sampleFrame(time);
     SourcePreviewFrame pixels;
     var index = -1;
@@ -1181,19 +765,17 @@ final class StudioWorkspace {
         secondary: point.secondary,
         mixQ16: point.mixQ16,
         lumaWipe: point.lumaWipe,
+        // Playback may use a sampling copy in _playbackSnapshot.
+        assetDocument: _playbackSnapshot,
       );
+      pixels = _fitPreviewFrameToSequenceCanvas(pixels, _playbackSnapshot!);
     } else {
-      final asset = _playbackAssets[point.assetId]!;
-      final proxy = await _loadStoredProxy(asset, _playbackBlobs);
-      index = proxy.indexAt(point.sourceTime);
-      final key = contentHash({
-        'proxy': proxy.blobHash,
-        'mapping': _proxyKey(asset),
-        'frame': index,
-      });
-      final cached = sourcePreviewCache.get(key);
-      pixels = cached ?? await proxy.read(index);
-      if (cached == null) sourcePreviewCache.put(key, pixels);
+      pixels = await previewAssetSource(
+        point.assetId!,
+        point.sourceTime,
+        assetDocument: _playbackSnapshot,
+      );
+      pixels = _fitPreviewFrameToSequenceCanvas(pixels, _playbackSnapshot!);
     }
     final result = TimelinePreviewFrame(
       pixels: pixels,
@@ -1248,6 +830,7 @@ final class StudioWorkspace {
     TimelineVideoPoint? secondary,
     int mixQ16 = 0,
     LumaWipeSample? lumaWipe,
+    ProjectDocument? assetDocument,
   }) async {
     _requireMedia();
     if (time < Q.of(0)) throw const StudioException('PREVIEW_TIME_INVALID');
@@ -1261,7 +844,8 @@ final class StudioWorkspace {
     }
     final project = current, epoch = ++_previewEpoch;
     _previewMedia?.cancel();
-    final asset = (project.toJson()['assets'] as List).singleWhere(
+    final assetLookup = assetDocument ?? project;
+    final asset = (assetLookup.toJson()['assets'] as List).singleWhere(
       (a) => a['id'] == assetId,
       orElse: () => throw const StudioException('ASSET_NOT_FOUND'),
     );
@@ -1286,7 +870,7 @@ final class StudioWorkspace {
         throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
       }
       otherAsset = Map<String, dynamic>.from(
-        (project.toJson()['assets'] as List).singleWhere(
+        (assetLookup.toJson()['assets'] as List).singleWhere(
           (a) => a['id'] == secondary.assetId,
           orElse: () => throw const StudioException('ASSET_NOT_FOUND'),
         ) as Map,
@@ -1399,18 +983,380 @@ final class StudioWorkspace {
   Future<SourcePreviewFrame> previewTimelineAt(Q time) async {
     // Keep the original public async/capability-first contract even before open.
     _requireMedia();
-    return _previewTimelineDocument(current, time);
+    // Capture live project BEFORE admit (first await). Capturing inside
+    // _previewTimelineDocument after admit lets an edit during admit make
+    // liveAtStart==current while sampled is still the pre-edit document —
+    // silently returning a frame instead of PREVIEW_PROJECT_CHANGED.
+    final liveAtStart = current;
+    final sampled = await admitWorkbenchMediaForPictureSampling(liveAtStart);
+    // Foundation still preview is a user-visible timeline preview. Like the S1
+    // compositor program frame, a video source of a different size is fitted
+    // onto the sequence canvas (proportional fit + opaque-black pad).
+    // adoptPreservedResources keeps its own TimelineVideoGraph refusal.
+    final frame = await _previewTimelineDocument(
+      sampled,
+      time,
+      trackLiveProject: true,
+      liveProjectAtStart: liveAtStart,
+      assetDocument: sampled,
+      allowSourceCanvasMismatch: true,
+    );
+    if (current.hash != liveAtStart.hash) {
+      throw const StudioException('PREVIEW_PROJECT_CHANGED');
+    }
+    // Design 3.11 item 9: LUT once on the program frame.
+    // Multi-track still preview already went through S1ProgramCompositor
+    // (_composeS1StackedProgramFrame → _applyFileLutsIfAny). Single-track
+    // still preview samples via TimelineVideoGraph only — apply LUT here.
+    // Never apply inside _previewTimelineDocument: encodeS1 / monitor bind
+    // that path as S1NativeCpuFrameSource.previewDocumentAt and compose
+    // applies LUT after sampling.
+    // Fit onto the sequence canvas first (same order as S1NativeCpuFrameSource
+    // then S1ProgramCompositor._applyFileLutsIfAny).
+    final fitted = _fitPreviewFrameToSequenceCanvas(frame, sampled);
+    final tracks = videoTracksSortedByOrder(
+      Map<String, dynamic>.from(sampled.toJson()),
+    );
+    if (tracks.length > 1) return fitted;
+    return _applyTimelineFileLutsToPreviewFrame(fitted, sampled);
   }
 
-  Future<SourcePreviewFrame> _previewTimelineDocument(
+
+  /// Multi-video-track Foundation picture: same S1 stack as product monitor /
+  /// encodeS1 (source-over, transparent pad). Delivery frame uses the sequence
+  /// frame grid — callers pass [deliveryFrameIndex] from fps.frameIndex(time).
+  /// Does not loosen TimelineVideoGraph / adoptPreservedResources multi-track
+  /// refusal; those keep admitS5ProgramScope.
+  Future<SourcePreviewFrame> _composeS1StackedProgramFrame(
+    ProjectDocument document,
+    int deliveryFrameIndex,
+  ) async {
+    final seq = document.toJson()['sequences'][0] as Map;
+    final canvas = seq['canvas'] as Map;
+    final width = canvas['width'] as int;
+    final height = canvas['height'] as int;
+    final source = S1NativeCpuFrameSource(
+      liveDocument: () => document,
+      previewDocumentAt: (doc, time) => _previewTimelineDocument(
+        doc,
+        time,
+        trackLiveProject: false,
+        assetDocument: doc,
+        allowSourceCanvasMismatch: true,
+      ),
+      admitPictureSamplingDocument: admitWorkbenchMediaForPictureSampling,
+    );
+    final compositor = S1ProgramCompositor(
+      canvasWidth: width,
+      canvasHeight: height,
+      nativeFrameSource: source,
+      rgbaToYuv420: _media!.convertProgramRgbaToYuv420,
+      yuv420ToDisplayRgba: _media!.previewProgramYuv420,
+    );
+    final pixels = await compositor.composePixels(
+      ProgramCompositorInput(
+        snapshot: NormalizedTimelineSnapshot(
+          mediaVersionsByClipId: const {},
+          captionEntries: const [],
+          captionFonts: const [],
+          clipGainsByClipId: const {},
+          includeEmbeddedAudioInProgramAudio: false,
+          fixedProjectJson: Map<String, dynamic>.from(document.toJson()),
+        ),
+        deliveryFrameIndex: deliveryFrameIndex,
+        limiterChoice: const ProgramLimiterChoice(enabled: false),
+      ),
+    );
+    return SourcePreviewFrame({
+      'width': pixels.width,
+      'height': pixels.height,
+      'rgba': pixels.rgba,
+      'pts': '0',
+      'startPts': '0',
+      'timeBase': Q.of(1).toJson(),
+      'packetsRead': 0,
+    });
+  }
+
+  SourcePreviewFrame _fitPreviewFrameToSequenceCanvas(
+    SourcePreviewFrame frame,
+    ProjectDocument document,
+  ) {
+    final canvas = document.toJson()['sequences'][0]['canvas'] as Map;
+    final canvasW = canvas['width'] as int, canvasH = canvas['height'] as int;
+    if (frame.width == canvasW && frame.height == canvasH) return frame;
+    final fitted = fitProgramRgbaIntoOutput(
+      sourceWidth: frame.width,
+      sourceHeight: frame.height,
+      sourceRgba: Uint8List.fromList(frame.rgba),
+      outputWidth: canvasW,
+      outputHeight: canvasH,
+    );
+    return SourcePreviewFrame({
+      'width': fitted.width,
+      'height': fitted.height,
+      'rgba': fitted.rgba,
+      'pts': frame.pts.toString(),
+      'startPts': frame.startPts.toString(),
+      'timeBase': frame.timeBase.toJson(),
+      'packetsRead': frame.packetsRead,
+    });
+  }
+
+  /// Sampling-only copy: if a workbench asset is missing its CAS blob and
+  /// [previewAssetUriResolver] can open a local file, import that file into
+  /// BlobStore and mark the copy ready. Does not persist the project, does
+  /// not write externalLocator, and does not relax fontRefs admission.
+  Future<ProjectDocument> admitWorkbenchMediaForPictureSampling(
+    ProjectDocument document, [
+    Map<String, String>? mediaBinUriByAssetId,
+  ]) async {
+    final resolver = previewAssetUriResolver;
+    if (_blobs == null) return document;
+    if (mediaBinUriByAssetId == null && resolver == null) return document;
+    final json = document.toJson();
+    final assets = json['assets'];
+    if (assets is! List) return document;
+    final blobs = (json['blobs'] as List?) ?? <dynamic>[];
+    json['blobs'] = blobs;
+    var changed = false;
+    for (final raw in assets) {
+      if (raw is! Map) continue;
+      final asset = raw;
+      final id = asset['id'];
+      if (id is! String) continue;
+      final status = asset['status'];
+      final blobHash = asset['originalBlobHash'];
+      final needsMedia =
+          status != 'ready' || blobHash is! String || blobHash.isEmpty;
+      if (!needsMedia) continue;
+      // Export passes the enqueue-time media-bin URI map. Do not fall back to
+      // the live resolver for that task. Monitor passes null and uses live.
+      final String? located;
+      if (mediaBinUriByAssetId != null) {
+        final rawId = id.startsWith('asset-') ? id.substring(6) : id;
+        located = mediaBinUriByAssetId[id] ?? mediaBinUriByAssetId[rawId];
+      } else {
+        located = resolver?.call(id);
+      }
+      if (located == null || located.isEmpty) continue;
+      final path = located.startsWith('file://')
+          ? Uri.parse(located).toFilePath()
+          : located;
+      final file = File(path);
+      if (!file.existsSync()) continue;
+      final imported = await _blobs!.importFile(
+        LocalFileGrant.fromUserSelection(file),
+      );
+      final meta = imported.toJson(mime: 'application/octet-stream');
+      final hash = meta['hash'] as String;
+      final already = blobs.any((b) => b is Map && b['hash'] == hash);
+      if (!already) blobs.add(meta);
+      asset['originalBlobHash'] = hash;
+      asset['contentFingerprint'] = hash;
+      asset['status'] = 'ready';
+      asset['externalLocator'] = null;
+      await _refreshWorkbenchPlaceholderStreams(asset, file);
+      changed = true;
+    }
+    if (!changed) return document;
+    return ProjectDocument.fromJson(json);
+  }
+
+  /// Workbench NLE adapter placeholder streams (`$assetId-video` /
+  /// `$assetId-audio`, codec unknown, null size/color). On the sampling copy
+  /// only, fill their facts from the probed local file and remember which
+  /// probed stream each placeholder stands for. Stream ids are kept so clip
+  /// `source.streamId` references stay valid. Nothing is persisted.
+  final Map<String, int> _samplingStreamIndexByStreamId = {};
+
+  Future<void> _refreshWorkbenchPlaceholderStreams(
+    Map asset,
+    File file,
+  ) async {
+    final media = _media;
+    final streams = asset['streams'];
+    if (media == null || streams is! List) return;
+    Map<String, dynamic>? fact;
+    for (final raw in streams) {
+      if (raw is! Map) continue;
+      final placeholder =
+          raw['codec'] == 'unknown' ||
+          (raw['type'] == 'video' &&
+              (raw['color'] == null || raw['width'] == null));
+      if (!placeholder) continue;
+      fact ??= await media.probeAsync(file);
+      final probed = (fact['streams'] as List).cast<Map>();
+      final sameType = probed.where((p) => p['type'] == raw['type']).toList();
+      if (sameType.length != 1) continue;
+      final observed = streamDocument(
+        Map<String, dynamic>.from(sameType.single),
+        assetId: asset['id'] as String,
+      );
+      final id = raw['id'];
+      raw
+        ..clear()
+        ..addAll(observed)
+        ..['id'] = id;
+      _samplingStreamIndexByStreamId[id as String] =
+          sameType.single['index'] as int;
+    }
+  }
+
+  /// Probed stream for a document stream. Document streams written by the SDK
+  /// use `$assetId:stream-<index>` ids and keep the positional lookup. Only
+  /// workbench placeholders refreshed on a sampling copy use the recorded
+  /// probed index.
+  Map<String, dynamic> _probedStreamFor(
+    Map asset,
+    Map stream,
+    Map<String, dynamic> fact,
+  ) {
+    final recorded = _samplingStreamIndexByStreamId[stream['id']];
+    final probed = (fact['streams'] as List).cast<Map>();
+    if (recorded != null) {
+      return Map<String, dynamic>.from(
+        probed.singleWhere((p) => p['index'] == recorded),
+      );
+    }
+    final position = (asset['streams'] as List).indexWhere(
+      (v) => v['id'] == stream['id'],
+    );
+    return probed[position] as Map<String, dynamic>;
+  }
+
+  /// Preview a specific [ProjectDocument] (live or export-fixed clone content).
+  ///
+  /// When [document] is not the live project, live edits do not abort the
+  /// preview with [PREVIEW_PROJECT_CHANGED] — required for export-task frames
+  /// that must stay fixed after export start.
+
+  /// Design 3.11 item 9: same Dart file-LUT evaluation as [S1ProgramCompositor]
+  /// (before captions). Used only by [previewTimelineAt] for single-track
+  /// still preview. Must not run inside [_previewTimelineDocument] — that
+  /// path feeds S1NativeCpuFrameSource and would double-apply with compose.
+  SourcePreviewFrame _applyTimelineFileLutsToPreviewFrame(
+    SourcePreviewFrame frame,
+    ProjectDocument document,
+  ) {
+    final applied = applyFileLutsFromProjectJson(
+      ProgramFramePixels(
+        frame: const ProgramFrame(
+          deliveryFrameIndex: 0,
+          effectEvaluationId: 'foundation-still-preview',
+        ),
+        width: frame.width,
+        height: frame.height,
+        rgba: Uint8List.fromList(frame.rgba),
+      ),
+      project: Map<String, dynamic>.from(document.toJson()),
+    );
+    if (identical(applied.rgba, frame.rgba) ||
+        applied.rgba.length != frame.rgba.length) {
+      // No LUT / length guard — rebuild frame map when pixels changed.
+    }
+    final same = applied.rgba.length == frame.rgba.length;
+    var changed = !same;
+    if (same) {
+      for (var i = 0; i < applied.rgba.length; i++) {
+        if (applied.rgba[i] != frame.rgba[i]) {
+          changed = true;
+          break;
+        }
+      }
+    }
+    if (!changed) return frame;
+    return SourcePreviewFrame({
+      'width': applied.width,
+      'height': applied.height,
+      'rgba': applied.rgba,
+      'pts': frame.pts.toString(),
+      'startPts': frame.startPts.toString(),
+      'timeBase': frame.timeBase.toJson(),
+      'packetsRead': frame.packetsRead,
+    });
+  }
+
+  Future<SourcePreviewFrame> previewTimelineDocumentAt(
     ProjectDocument document,
     Q time,
   ) async {
     _requireMedia();
+    // trackLive / liveAtStart before first await — same race as previewTimelineAt.
+    final liveAtStart = current;
+    final trackLive = document.hash == liveAtStart.hash;
+    final sampled = await admitWorkbenchMediaForPictureSampling(document);
+    return _previewTimelineDocument(
+      sampled,
+      time,
+      trackLiveProject: trackLive,
+      liveProjectAtStart: liveAtStart,
+      assetDocument: sampled,
+      // Bound as S1NativeCpuFrameSource.previewDocumentAt (program-frame
+      // sampling): video sources of a different size are fitted onto the
+      // program canvas by the compositor after decode.
+      allowSourceCanvasMismatch: true,
+    );
+  }
+
+  Future<SourcePreviewFrame> _previewTimelineDocument(
+    ProjectDocument document,
+    Q time, {
+    required bool trackLiveProject,
+    /// Captured by the public entry **before** any await. When null, falls back
+    /// to [current] (only safe for callers that have not awaited yet).
+    ProjectDocument? liveProjectAtStart,
+    ProjectDocument? assetDocument,
+    bool allowSourceCanvasMismatch = false,
+  }) async {
+    _requireMedia();
     _requireTransformAdapter(document);
-    final snapshot = current,
-        graph = TimelineVideoGraph(document),
-        point = graph.sampleFrame(time);
+    final liveAtStart = liveProjectAtStart ?? current;
+    // Multi-video-track: Foundation still / document preview uses the same S1
+    // stack as ProgramCompositorMonitor / encodeS1. TimelineVideoGraph keeps
+    // its single-track admitS5ProgramScope refusal for adoption and other
+    // callers. Single-track docs (including S1 stack's per-track copies) keep
+    // the TimelineVideoGraph path below.
+    final videoTracks = videoTracksSortedByOrder(
+      Map<String, dynamic>.from(document.toJson()),
+    );
+    if (videoTracks.length > 1) {
+      final seq = document.toJson()['sequences'][0] as Map;
+      final fps = FrameRate(seq['frameRate']['n'], seq['frameRate']['d']);
+      final duration = Q.fromJson(
+        Map<String, dynamic>.from(seq['duration'] as Map),
+      );
+      final frameCount =
+          fps.frameIndex(duration, Rounding.tiesToEven).toInt();
+      // Design 3.5: playhead → delivery frame uses floor (same as
+      // TimelineVideoGraph.sampleFrame). Duration frameCount stays tiesToEven.
+      var deliveryFrameIndex =
+          fps.frameIndex(time, Rounding.floor).toInt();
+      if (frameCount > 0 && deliveryFrameIndex >= frameCount) {
+        deliveryFrameIndex = frameCount - 1;
+      }
+      if (deliveryFrameIndex < 0) deliveryFrameIndex = 0;
+      final stacked = await _composeS1StackedProgramFrame(
+        document,
+        deliveryFrameIndex,
+      );
+      if (trackLiveProject && current.hash != liveAtStart.hash) {
+        throw const StudioException('PREVIEW_PROJECT_CHANGED');
+      }
+      return stacked;
+    }
+    final previewJson = Map<String, dynamic>.from(document.toJson());
+    final previewHadCaptions =
+        (previewJson['captions'] as List?)?.isNotEmpty ?? false;
+    // Picture sampling only: captions are redrawn by S1ProgramCompositor /
+    // coverageForCaption. Keep TimelineVideoGraph's default refuse for direct
+    // construction and admit; do not refuse program-frame decode here.
+    final graph = TimelineVideoGraph(
+      document,
+      allowSourceCanvasMismatch: allowSourceCanvasMismatch,
+      ignoreCaptionsForSampling: previewHadCaptions,
+    );
+    final point = graph.sampleFrame(time);
     if (point.isGap) {
       final rgba = List<int>.filled(
         graph.previewWidth * graph.previewHeight * 4,
@@ -1419,6 +1365,11 @@ final class StudioWorkspace {
       for (var i = 3; i < rgba.length; i += 4) {
         rgba[i] = 255;
       }
+      if (trackLiveProject && current.hash != liveAtStart.hash) {
+        throw const StudioException('PREVIEW_PROJECT_CHANGED');
+      }
+      // Undecorated sample — program LUT belongs to S1ProgramCompositor /
+      // previewTimelineAt outlet, not this shared sampling path.
       return SourcePreviewFrame({
         'width': graph.previewWidth,
         'height': graph.previewHeight,
@@ -1432,6 +1383,7 @@ final class StudioWorkspace {
     final result = await previewAssetSource(
       point.assetId!,
       point.sourceTime,
+      assetDocument: assetDocument ?? document,
       opacityQ16: point.opacityQ16 == 65536 ? null : point.opacityQ16,
       transform2d: point.transform2d,
       rasterEffects: point.rasterEffects,
@@ -1439,7 +1391,7 @@ final class StudioWorkspace {
       mixQ16: point.mixQ16,
       lumaWipe: point.lumaWipe,
     );
-    if (current.hash != snapshot.hash) {
+    if (trackLiveProject && current.hash != liveAtStart.hash) {
       throw const StudioException('PREVIEW_PROJECT_CHANGED');
     }
     return result;
@@ -1956,13 +1908,12 @@ final class StudioWorkspace {
             check();
           }
           for (final proxy in asset['proxyRefs']) {
-            final facts = validateProxyResourceBytes(
+            validateProxyResourceBytes(
               asset,
               proxy,
               resources[proxy['ptsMapBlobHash']]!,
               resources[proxy['blobHash']]!,
             );
-            await _qualifyPreview(asset, proxy, facts, file, ownsLease: true);
             check();
           }
         }
@@ -2163,18 +2114,11 @@ final class StudioWorkspace {
               p['blobHash'],
               maxBytes: 64 * 1024 * 1024,
             );
-        final facts = validateProxyResourceBytes(
+        validateProxyResourceBytes(
           a,
           p,
           await mf.readAsBytes(),
           await rf.readAsBytes(),
-        );
-        await _qualifyPreview(
-          a,
-          p,
-          facts,
-          await _blobs!.resolve(a['originalBlobHash']),
-          ownsLease: true,
         );
       }
     }
@@ -2210,8 +2154,6 @@ final class StudioWorkspace {
   String? _playbackHash;
   ProjectDocument? _playbackSnapshot;
   TimelineVideoGraph? _playbackGraph;
-  Map<String, Map<String, dynamic>> _playbackAssets = const {};
-  Map<String, dynamic> _playbackBlobs = const {};
   Map<String, dynamic> get timelinePlayback {
     final result =
         _playbackMedia?.playback({'op': 'status'}) ?? {'state': 'stopped'};
@@ -2232,8 +2174,6 @@ final class StudioWorkspace {
     _playbackHash = null;
     _playbackSnapshot = null;
     _playbackGraph = null;
-    _playbackAssets = const {};
-    _playbackBlobs = const {};
     if (dir != null && dir.existsSync()) dir.deleteSync(recursive: true);
   }
 
@@ -2266,35 +2206,44 @@ final class StudioWorkspace {
   }
 
   /// Bounded pre-rendered audio timeline audition, NOT a video RenderGraph.
-  Future<Map<String, dynamic>> playTimeline({String? sink}) async {
+  ///
+  /// [includeEmbeddedAudioInProgramAudio] must match the flag passed to
+  /// [exportVideo] so embedded video audio cannot appear only on export.
+  Future<Map<String, dynamic>> playTimeline({
+    String? sink,
+    bool includeEmbeddedAudioInProgramAudio = false,
+    ProgramLimiterChoice limiterChoice = const ProgramLimiterChoice(
+      enabled: false,
+    ),
+  }) async {
     _requireMedia();
     if (_media!.capabilities['pulseServicePlaybackV1'] != true) {
       throw const StudioException('AUDIO_SINK_ADAPTER_UNAVAILABLE');
     }
     stopTimelinePlayback();
     final generation = _playbackGeneration,
-        snapshot = current,
-        d = snapshot.toJson(),
-        sequence = snapshot.toJson()['sequences'][0];
-    requireLocalEditingWritable(snapshot);
-    final tracks = (sequence['tracks'] as List)
-        .where((t) => t['kind'] == 'audio')
-        .toList();
-    if (tracks.isEmpty ||
-        !tracks.any(
-          (t) => (t['items'] as List).any((c) => c['source'] != null),
-        )) {
-      throw const StudioException('PERSISTENT_AUDIO_REQUIRED');
+        snapshot = current;
+    // Sampling-only copy for workbench media without a CAS blob. [snapshot]
+    // stays the stored identity: _playbackHash and the revision checks below
+    // compare against it, never against the copy.
+    final sampled = await admitWorkbenchMediaForPictureSampling(snapshot);
+    final d = sampled.toJson(), sequence = sampled.toJson()['sequences'][0];
+    requireLocalEditingWritable(sampled);
+    final contributions = collectProgramAudioContributions(
+      sequence: Map<String, dynamic>.from(sequence as Map),
+      includeEmbeddedAudioInProgramAudio: includeEmbeddedAudioInProgramAudio,
+    );
+    if (contributions.isEmpty) {
+      throw StudioException(
+        includeEmbeddedAudioInProgramAudio
+            ? 'EMBEDDED_AUDIO_REQUIRED'
+            : 'PERSISTENT_AUDIO_REQUIRED',
+      );
     }
     final media = NativeMedia.open(_media!.libraryPath, snapshot.namespace);
     _playbackMedia = media;
     _playbackHash = snapshot.hash;
-    _playbackSnapshot = snapshot;
-    _playbackBlobs = {for (final b in d['blobs']) b['hash'] as String: b};
-    _playbackAssets = {
-      for (final a in d['assets'])
-        a['id'] as String: Map<String, dynamic>.from(a as Map),
-    };
+    _playbackSnapshot = sampled;
     Directory? owned;
     // The preparation owns its directory until all native/isolate calls finish.
     // Stop/close cancels the handle, but must never delete a file under an isolate.
@@ -2312,66 +2261,114 @@ final class StudioWorkspace {
       owned = dir;
       check();
       final segments = <Map<String, dynamic>>[];
-      for (final track in tracks) {
-        if (track['muted'] == true) continue;
-        for (final clip in track['items']) {
-          if (clip['source'] == null || clip['enabled'] == false) continue;
-          if (Q.fromJson(clip['timeMap']['rate']) != Q.of(1)) {
-            throw const StudioException('RETIME_RENDER_NOT_IMPLEMENTED');
+      for (final contribution in contributions) {
+        final track = contribution.track;
+        final clip = contribution.clip;
+        final retime = RetimeMap.fromClipTimeMap(
+          Map<String, dynamic>.from(clip as Map),
+        );
+        if (retime.rate <= Q.of(0)) {
+          throw const StudioException('TIME_MAP_MISMATCH');
+        }
+        final asset = (d['assets'] as List).singleWhere(
+          (a) => a['id'] == clip['source']['id'],
+        );
+        final file = await _blobs!.resolve(asset['originalBlobHash'] as String);
+        check();
+        final fact = await media.probeAsync(file);
+        check();
+        final start = sampleIndex(
+              Q.fromJson(clip['timelineRange']['start']),
+              48000,
+              Rounding.tiesToEven,
+            ).toInt(),
+            end = sampleIndex(
+              Q.fromJson(clip['timelineRange']['start']) +
+                  Q.fromJson(clip['timelineRange']['duration']),
+              48000,
+              Rounding.tiesToEven,
+            ).toInt();
+        if (contribution.embeddedFromVideo) {
+          final audios = (fact['streams'] as List)
+              .where((st) => st['type'] == 'audio')
+              .toList();
+          if (audios.length > 1) {
+            throw const StudioException('AUDIO_STREAM_SELECTION_REQUIRED');
           }
-          final asset = (d['assets'] as List).singleWhere(
-            (a) => a['id'] == clip['source']['id'],
-          );
-          final expected = (asset['streams'] as List).singleWhere(
-            (st) => st['id'] == clip['source']['streamId'],
-          );
-          final file = await _blobs!.resolve(
-            asset['originalBlobHash'] as String,
-          );
-          check();
-          final fact = await media.probeAsync(file);
-          check();
-          final raw = (fact['streams'] as List).singleWhere(
-            (st) =>
-                '${asset['id']}:stream-${st['index']}' ==
-                clip['source']['streamId'],
-          );
-          if (contentHash(
-                streamDocument(
-                  Map<String, dynamic>.from(raw as Map),
-                  assetId: asset['id'] as String,
-                ),
-              ) !=
-              contentHash(expected)) {
-            throw const StudioException('SOURCE_STREAM_CHANGED');
+          if (audios.isEmpty) {
+            throw const StudioException('EMBEDDED_AUDIO_REQUIRED');
           }
+          final raw = audios.single as Map;
           final origin =
               Q(BigInt.parse(raw['startPTS'] as String), BigInt.one) *
               Q.of(raw['timeBase']['n'] as int, raw['timeBase']['d'] as int);
-          final start = sampleIndex(
-                Q.fromJson(clip['timelineRange']['start']),
-                48000,
-                Rounding.tiesToEven,
-              ).toInt(),
-              end = sampleIndex(
-                Q.fromJson(clip['timelineRange']['start']) +
-                    Q.fromJson(clip['timelineRange']['duration']),
-                48000,
-                Rounding.tiesToEven,
-              ).toInt();
           segments.add({
             'path': file.absolute.path,
             'streamIndex': raw['index'],
             'destStart': start,
             'sampleCount': end - start,
+            'decodeSampleCount': sampleIndex(
+              Q.fromJson(clip['sourceRange']['duration']),
+              48000,
+              Rounding.tiesToEven,
+            ).toInt(),
             'startSample': sampleIndex(
               origin + Q.fromJson(clip['sourceRange']['start']),
               48000,
               Rounding.tiesToEven,
             ).toInt(),
-            'busId': track['busId'],
+            'busId': (track['busId'] as String?) ?? sequence['masterBusId'],
+            ...officialClipGainForAudioSegment(
+              d,
+              Map<String, dynamic>.from(clip),
+            ),
           });
+          continue;
         }
+        final expected = Map<String, dynamic>.from(
+          (asset['streams'] as List).singleWhere(
+            (st) => st['id'] == clip['source']['streamId'],
+          ) as Map,
+        );
+        // SDK streams use `$assetId:stream-N`. Workbench placeholders keep
+        // `$assetId-audio` / `$assetId-video` after sampling refresh.
+        final raw = _probedStreamFor(
+          Map<String, dynamic>.from(asset as Map),
+          expected,
+          fact,
+        );
+        final actual = streamDocument(
+          Map<String, dynamic>.from(raw),
+          assetId: asset['id'] as String,
+        )..remove('id');
+        final expectedFacts = Map<String, dynamic>.from(expected)..remove('id');
+        if (contentHash(actual) != contentHash(expectedFacts)) {
+          throw const StudioException('SOURCE_STREAM_CHANGED');
+        }
+        final origin =
+            Q(BigInt.parse(raw['startPTS'] as String), BigInt.one) *
+            Q.of(raw['timeBase']['n'] as int, raw['timeBase']['d'] as int);
+        segments.add({
+          'path': file.absolute.path,
+          'streamIndex': raw['index'],
+          'destStart': start,
+          'sampleCount': end - start,
+          'decodeSampleCount': sampleIndex(
+            Q.fromJson(clip['sourceRange']['duration']),
+            48000,
+            Rounding.tiesToEven,
+          ).toInt(),
+          'startSample': sampleIndex(
+            origin + Q.fromJson(clip['sourceRange']['start']),
+            48000,
+            Rounding.tiesToEven,
+          ).toInt(),
+          'busId': track['busId'],
+          ...officialClipGainForAudioSegment(
+            d,
+            Map<String, dynamic>.from(clip),
+          ),
+        });
       }
       final pcm = await media.prepareAudioAsync({
         'directory': dir.path,
@@ -2383,6 +2380,8 @@ final class StudioWorkspace {
         'segments': segments,
         'buses': d['audioBuses'],
         'masterId': sequence['masterBusId'],
+        // Same ProgramLimiterChoice as export; default enabled:false.
+        'limiterChoice': {'enabled': limiterChoice.enabled},
       });
       check();
       media.playback({
@@ -2410,8 +2409,6 @@ final class StudioWorkspace {
           _playbackHash = null;
           _playbackSnapshot = null;
           _playbackGraph = null;
-          _playbackAssets = const {};
-          _playbackBlobs = const {};
         }
         if (owned != null && owned.existsSync()) {
           owned.deleteSync(recursive: true);
@@ -2470,18 +2467,32 @@ final class StudioWorkspace {
   Future<Map<String, dynamic>> exportVideo(
     File destination, {
     bool includeEmbeddedAudio = false,
+    bool? includeEmbeddedAudioInProgramAudio,
+    ProgramLimiterChoice limiterChoice = const ProgramLimiterChoice(
+      enabled: false,
+    ),
     List<int> captureFrames = const [],
+    ExportOutputSelection outputSelection = const ExportOutputSelection.raw(),
   }) async {
     _requireMedia();
     if (captureFrames.length > 4) throw const StudioException('CAPTURE_LIMIT');
+    // Never backfill the program-audio flag from the export checkbox.
+    final programFlag = resolveExportProgramEmbeddedAudioFlag(
+      exportIncludeEmbeddedAudio: includeEmbeddedAudio,
+      includeEmbeddedAudioInProgramAudio: includeEmbeddedAudioInProgramAudio,
+    );
     final generation = _exportCancelEpoch;
     if (_exportBusy) throw const StudioException('EXPORT_BUSY');
     _exportBusy = true;
     try {
+      // Snapshot limiter choice at export start for this call.
+      final fixedLimiterChoice = limiterChoice;
       return await _exportVideo(
         destination,
-        includeEmbeddedAudio: includeEmbeddedAudio,
+        includeEmbeddedAudio: programFlag,
+        limiterChoice: fixedLimiterChoice,
         captureFrames: List<int>.of(captureFrames),
+        outputSelection: outputSelection,
       );
     } catch (_) {
       if (_closed || generation != _exportCancelEpoch) {
@@ -2496,17 +2507,25 @@ final class StudioWorkspace {
   Future<Map<String, dynamic>> _exportVideo(
     File destination, {
     required bool includeEmbeddedAudio,
+    required ProgramLimiterChoice limiterChoice,
     required List<int> captureFrames,
+    required ExportOutputSelection outputSelection,
   }) async {
     _requireMedia();
     _protectOutput(destination);
     final snapshot = current;
     _requireTransformAdapter(snapshot);
     _requireKeyframeAdapters(snapshot);
-    requireLocalEditingWritable(snapshot);
-    if ((snapshot.toJson()['captions'] as List).isNotEmpty) {
-      throw const StudioException('CAPTION_RENDER_POLICY_NOT_IMPLEMENTED');
-    }
+    // Sampling-only copy for workbench media without a CAS blob. [snapshot]
+    // stays the stored identity for the returned snapshotHash / revision.
+    final sampled = await admitWorkbenchMediaForPictureSampling(snapshot);
+    requireLocalEditingWritable(sampled);
+    // Design 3.11 item 5: non-empty captions are drawn by the same program
+    // compositor (encodeS1 + coverageForCaption). Do not refuse with
+    // CAPTION_RENDER_POLICY_NOT_IMPLEMENTED.
+    // S2: colorBasic/crop/opacity/dissolve/luma admitted; file LUT and other
+    // transition kinds refuse honestly (not silent drop).
+    admitS2ProgramEffectsFromProjectJson(sampled.toJson());
     final epoch = _exportCancelEpoch;
     void checkCanceled() {
       if (_closed || epoch != _exportCancelEpoch) {
@@ -2514,7 +2533,7 @@ final class StudioWorkspace {
       }
     }
 
-    final d = snapshot.toJson(), s = snapshot.toJson()['sequences'][0];
+    final d = sampled.toJson(), s = sampled.toJson()['sequences'][0];
     final fps = FrameRate(
       s['frameRate']['n'] as int,
       s['frameRate']['d'] as int,
@@ -2529,30 +2548,83 @@ final class StudioWorkspace {
         captureFrames.toSet().length != captureFrames.length) {
       throw const StudioException('CAPTURE_LIMIT');
     }
-    final videoGraph = TimelineVideoGraph(snapshot);
-    if (((d['effects'] as List).isNotEmpty || captureFrames.isNotEmpty) &&
-        _media!.capabilities['linearOpacityV1'] != true) {
-      throw const StudioException('OPACITY_ADAPTER_UNAVAILABLE');
-    }
+    final videoTrackCount = (s['tracks'] as List)
+        .where((t) => t is Map && t['kind'] == 'video')
+        .length;
+    final multiVideoTracks = videoTrackCount > 1;
+    // Multi-track: skip TimelineVideoGraph (single-track encoder API) and
+    // route through encodeS1 + S1NativeCpuFrameSource stack — including
+    // non-empty captureFrames without needsRemap (encodeS1 hands captures
+    // from uncompressed program frames; native remux cannot stack tracks).
+    // Constant linear rate≠1: native renderAsync target_ticks ignores clip
+    // rate, so non-empty captureFrames without remap also take encodeS1
+    // (design: captureFrames always from encodeS1 program-rgba).
+    // Built after the clip loop: the encoder segments built here feed only
+    // the native renderAsync branch. The S1 compositor branch samples program
+    // frames itself (with allowSourceCanvasMismatch) and fits a differently
+    // sized video source onto the program canvas.
     final count = fps
         .frameIndex(Q.fromJson(s['duration']), Rounding.tiesToEven)
         .toInt();
     if (count <= 0) throw const StudioException('EMPTY_SEQUENCE');
+    final canvasW = s['canvas']['width'] as int;
+    final canvasH = s['canvas']['height'] as int;
+    final sequenceFps = ExportRational(fps.n, fps.d);
+    final postCompose = resolveExportPostCompose(
+      canvasWidth: canvasW,
+      canvasHeight: canvasH,
+      sequenceFps: sequenceFps,
+      sequenceFrameCount: count,
+      selection: outputSelection,
+    );
+    // Design §2: both outlets use the same program compositor. Never take the
+    // native renderAsync capture path for delivery-frame samples — those were
+    // actual-yuv420-before-encoder, not compositor program frames.
+    const exportUsesNativeRender = false;
+    // Design 3.11 item 5: TimelineVideoGraph still refuses caption-bearing
+    // docs. Strip captions only for this sampling/segment graph; encodeS1
+    // redraws the same project captions via coverageForCaption.
+    final hasProjectCaptions =
+        (d['captions'] as List?)?.isNotEmpty ?? false;
+    final TimelineVideoGraph? videoGraph = multiVideoTracks
+        ? null
+        : TimelineVideoGraph(
+            sampled,
+            allowSourceCanvasMismatch: !exportUsesNativeRender,
+            ignoreCaptionsForSampling: hasProjectCaptions,
+          );
+
+
+    if (((d['effects'] as List).isNotEmpty || captureFrames.isNotEmpty) &&
+        _media!.capabilities['linearOpacityV1'] != true) {
+      throw const StudioException('OPACITY_ADAPTER_UNAVAILABLE');
+    }
+    final expectedLevel = h264LevelIdcForFrameSize(
+      postCompose.outputWidth,
+      postCompose.outputHeight,
+    );
+    if (expectedLevel == null) {
+      throw const StudioException('ENCODER_LEVEL_LIMIT');
+    }
     // Bound the TOTAL before allocating any per-clip keyframe schedules.
     // Native already enforces this same delivery-frame resource limit.
     if (count > 120000) throw const StudioException('RENDER_FRAME_LIMIT');
     if (captureFrames.any((n) => n < 0 || n >= count)) {
       throw const StudioException('CAPTURE_RANGE');
     }
-    final persistentAudio = (s['tracks'] as List).any(
-      (t) =>
-          t['kind'] == 'audio' &&
-          (t['items'] as List).any((c) => c['source'] != null),
+    final programAudioContributions = collectProgramAudioContributions(
+      sequence: Map<String, dynamic>.from(s as Map),
+      includeEmbeddedAudioInProgramAudio: includeEmbeddedAudio,
     );
-    if (persistentAudio && includeEmbeddedAudio) {
-      throw const StudioException('AUDIO_SOURCE_MODE_AMBIGUOUS');
-    }
-    final renderAudio = persistentAudio || includeEmbeddedAudio;
+    final renderAudio = programAudioContributions.isNotEmpty;
+    final embeddedClipIds = {
+      for (final c in programAudioContributions)
+        if (c.embeddedFromVideo) c.clipId,
+    };
+    final persistentAudioClipIds = {
+      for (final c in programAudioContributions)
+        if (!c.embeddedFromVideo) c.clipId,
+    };
     final assets = {for (final a in d['assets'] as List) a['id']: a};
     final segments = <Map<String, dynamic>>[];
     final segmentsByClip = <String, Map<String, dynamic>>{};
@@ -2562,10 +2634,28 @@ final class StudioWorkspace {
       if (track['muted'] == true) continue;
       for (final clip in track['items']) {
         if (clip['source'] == null || clip['enabled'] == false) continue;
-        if (Q.fromJson(clip['timeMap']['rate']) != Q.of(1)) {
-          throw const StudioException('RETIME_RENDER_NOT_IMPLEMENTED');
+        final retime = RetimeMap.fromClipTimeMap(
+          Map<String, dynamic>.from(clip as Map),
+        );
+        final clipRate = retime.rate;
+        if (clipRate <= Q.of(0)) {
+          throw const StudioException('TIME_MAP_MISMATCH');
         }
         final a = assets[clip['source']['id']];
+        // Image Asset clips: streamId=null, empty streams. Do not singleWhere
+        // on streams — that threw and blocked S1 still export.
+        if (exportAssetIsStillImage(a as Map)) {
+          admitImageAssetExportSource(
+            Map<String, dynamic>.from(a),
+            Map<String, dynamic>.from(clip['source'] as Map),
+          );
+          if (track['kind'] != 'video') {
+            throw const StudioException('IMAGE_VIDEO_TRACK_REQUIRED');
+          }
+          // encodeS1 compositor samples stills via preview; native probe of
+          // PNG/JPEG fails STREAM_TIMESTAMP_METADATA_UNAVAILABLE. No segment.
+          continue;
+        }
         final stream = (a['streams'] as List).singleWhere(
           (v) => v['id'] == clip['source']['streamId'],
         );
@@ -2589,10 +2679,7 @@ final class StudioWorkspace {
           file,
         );
         checkCanceled();
-        final position = (a['streams'] as List).indexWhere(
-          (v) => v['id'] == stream['id'],
-        );
-        final raw = (fact['streams'] as List)[position] as Map<String, dynamic>;
+        final raw = _probedStreamFor(a, stream, fact);
         final actual = streamDocument(raw, assetId: 'verification')
           ..remove('id');
         final expected = Map<String, dynamic>.from(stream as Map)..remove('id');
@@ -2600,7 +2687,8 @@ final class StudioWorkspace {
           throw const StudioException('SOURCE_STREAM_CHANGED');
         }
         final index = raw['index'] as int;
-        if (track['kind'] == 'audio') {
+        if (track['kind'] == 'audio' &&
+            persistentAudioClipIds.contains(clip['id'])) {
           if (raw['type'] != 'audio') {
             throw const StudioException('AUDIO_STREAM_REQUIRED');
           }
@@ -2623,16 +2711,25 @@ final class StudioWorkspace {
             'streamIndex': index,
             'destStart': start,
             'sampleCount': end - start,
+            'decodeSampleCount': sampleIndex(
+              Q.fromJson(clip['sourceRange']['duration']),
+              48000,
+              Rounding.tiesToEven,
+            ).toInt(),
             'startSample': sampleIndex(
               origin + Q.fromJson(clip['sourceRange']['start']),
               48000,
               Rounding.tiesToEven,
             ).toInt(),
             'busId': track['busId'],
+            ...officialClipGainForAudioSegment(
+              d,
+              Map<String, dynamic>.from(clip as Map),
+            ),
           });
           continue;
         }
-        if (includeEmbeddedAudio) {
+        if (embeddedClipIds.contains(clip['id'])) {
           final audios = (fact['streams'] as List)
               .where((v) => v['type'] == 'audio')
               .toList();
@@ -2660,22 +2757,35 @@ final class StudioWorkspace {
             'streamIndex': audios.isEmpty ? null : audios.single['index'],
             'destStart': start,
             'sampleCount': end - start,
+            'decodeSampleCount': sampleIndex(
+              Q.fromJson(clip['sourceRange']['duration']),
+              48000,
+              Rounding.tiesToEven,
+            ).toInt(),
             'startSample': sampleIndex(
               origin + Q.fromJson(clip['sourceRange']['start']),
               48000,
               Rounding.tiesToEven,
             ).toInt(),
             'busId': (track['busId'] as String?) ?? s['masterBusId'],
+            // Embedded video audio: officialClipGain is usually unity unless
+            // the clip carries a gain effect; still go through the same helper.
+            ...officialClipGainForAudioSegment(
+              d,
+              Map<String, dynamic>.from(clip as Map),
+            ),
           });
         }
-        final segment = videoGraph.encoderSegment(
-          clip['id'] as String,
-          originalPath: file.absolute.path,
-          streamIndex: index,
-          frameRate: fps,
-        );
-        segments.add(segment);
-        segmentsByClip[clip['id'] as String] = segment;
+        if (!multiVideoTracks) {
+          final segment = videoGraph!.encoderSegment(
+            clip['id'] as String,
+            originalPath: file.absolute.path,
+            streamIndex: index,
+            frameRate: fps,
+          );
+          segments.add(segment);
+          segmentsByClip[clip['id'] as String] = segment;
+        }
       }
     }
     final publisher = AtomicFilePublisher(),
@@ -2685,7 +2795,7 @@ final class StudioWorkspace {
     try {
       checkCanceled();
       if (renderAudio) {
-        if (!persistentAudio &&
+        if (includeEmbeddedAudio &&
             !audioSegments.any((v) => v['streamIndex'] != null)) {
           throw const StudioException('EMBEDDED_AUDIO_REQUIRED');
         }
@@ -2703,31 +2813,205 @@ final class StudioWorkspace {
           'segments': audioSegments,
           'buses': d['audioBuses'],
           'masterId': s['masterBusId'],
+          // Fixed at export start via exportVideo argument snapshot.
+          'limiterChoice': {'enabled': limiterChoice.enabled},
         });
         if (epoch != _exportCancelEpoch || _closed) {
           throw const StudioException('CANCELED');
         }
       }
-      final result = await _media!.renderAsync({
-        'outputPath': stage.absolute.path,
-        if (captureFrames.isNotEmpty) 'captureFrames': captureFrames,
-        'width': s['canvas']['width'],
-        'height': s['canvas']['height'],
-        'fps': s['frameRate'],
-        'frameCount': count,
-        'segments': (d['transitions'] as List).isEmpty && !hasLumaWipeEffects(d)
-            ? segments
-            : videoGraph.compileDissolves(segmentsByClip),
-        if (audioPcm != null)
-          'audio': {
-            'path': audioPcm['path'],
-            'sampleCount': audioPcm['sampleCount'],
-          },
-      });
-      if (epoch != _exportCancelEpoch || _closed) {
-        throw const StudioException('CANCELED');
+      // Design §2 / Task 13: every export encodes the same compositor program
+      // frame sequence (encodeS1). captureFrames pull final YUV420 program
+      // frames (program-yuv420-before-first-encode); RGBA stage is diagnostic
+      // only. Never native actual-yuv420-before-encoder. Size remap must start
+      // from that YUV420 (or refuse); fps remap selects delivery frames before
+      // the first encode.
+      const simpleS1UncompressedEncode = true;
+      late final Map<String, dynamic> result;
+      var videoReencodedAfterCompose = false;
+      var exportFile = stage;
+      if (simpleS1UncompressedEncode) {
+        // Design 3.11 item 5 / S4: same compositor draws project captions.
+        // Prefer engineering fontRefs→CAS by content hash; STUDIO_CAPTION_FONT
+        // is demo-only fallback and must not impersonate project fontRefs.
+        // Missing font → AssFontLayoutPolicy / ASS_LAYOUT_MAY_CHANGE; unresolved
+        // with failed fallback fails honestly.
+        CaptionCoverageForCaption? encodeCoverage =
+            await coverageForCaptionFromProjectFontRefs(
+              projectJson: d,
+              resolveBlob: resolveBlob,
+            );
+        final fontRefs = d['fontRefs'];
+        final hasProjectFontRefs = fontRefs is List && fontRefs.isNotEmpty;
+        // Design 3.11 item 5: never let demo font impersonate project fontRefs.
+        // Demo fallback only when the project has no fontRefs at all.
+        if (encodeCoverage == null && !hasProjectFontRefs) {
+          final exportCaptionFont = Platform.environment['STUDIO_CAPTION_FONT'];
+          if (exportCaptionFont != null &&
+              exportCaptionFont.isNotEmpty &&
+              File(exportCaptionFont).existsSync()) {
+            // Design 3.5/3.11: missing glyphs use licensed substitute faces
+            // (AssFontLayoutPolicy / ASS_LAYOUT_MAY_CHANGE). Demo path may list
+            // extra faces in STUDIO_CAPTION_FALLBACK_FONTS (path separators :
+            // or ;). Substitute failure still surfaces as honest draw refuse.
+            final fallbackFonts =
+                <({List<int> bytes, String fontRef, String? fontHash})>[];
+            final rawFallbacks =
+                Platform.environment['STUDIO_CAPTION_FALLBACK_FONTS'];
+            if (rawFallbacks != null && rawFallbacks.isNotEmpty) {
+              var i = 0;
+              for (final part in rawFallbacks.split(RegExp(r'[:;]'))) {
+                final path = part.trim();
+                if (path.isEmpty) continue;
+                final file = File(path);
+                if (!file.existsSync()) continue;
+                fallbackFonts.add((
+                  bytes: file.readAsBytesSync(),
+                  fontRef: 'font:demo-fallback-$i',
+                  fontHash: null,
+                ));
+                i += 1;
+              }
+            }
+            encodeCoverage = coverageForCaptionFromFontBytes(
+              fontBytes: File(exportCaptionFont).readAsBytesSync(),
+              fontRef: 'font:demo-latin',
+              fallbackFonts: fallbackFonts,
+            );
+          }
+        }
+        final compositor = S1ProgramCompositor(
+          canvasWidth: canvasW,
+          canvasHeight: canvasH,
+          coverageForCaption: encodeCoverage,
+          nativeFrameSource: S1NativeCpuFrameSource(
+            liveDocument: () => sampled,
+            previewDocumentAt: previewTimelineDocumentAt,
+            admitPictureSamplingDocument: admitWorkbenchMediaForPictureSampling,
+          ).call,
+          rgbaToYuv420: _media!.convertProgramRgbaToYuv420,
+          yuv420ToDisplayRgba: _media!.previewProgramYuv420,
+        );
+        // Foundation playTimeline and exportVideo share prepareAudio / mix48k.
+        // Mux that same PCM when present so remap+audio is not a second video
+        // encode. [renderAudio] means contributions exist for that shared
+        // Foundation path — it is NOT "product-shell Pulse monitor already
+        // plays". Product shell must gate with
+        // previewCanPlayProgramAudioFromEvaluator (workbench controller).
+        final foundationPreviewSharesProgramAudio = renderAudio;
+        final programAudioPlan = planProductShellProgramAudio(
+          includeEmbeddedAudioInProgramAudio: includeEmbeddedAudio,
+          limiterChoice: limiterChoice,
+          previewCanPlayProgramAudio: foundationPreviewSharesProgramAudio,
+        );
+        result = await encodeS1ProgramFrameSequence(
+          compositor: compositor,
+          snapshot: NormalizedTimelineSnapshot(
+            mediaVersionsByClipId: const {},
+            captionEntries: captionEntriesFromProjectJson(d),
+            captionFonts: [
+              for (final f in (d['captionFonts'] as List? ?? const []))
+                f.toString(),
+            ],
+            clipGainsByClipId: const {},
+            includeEmbeddedAudioInProgramAudio: includeEmbeddedAudio,
+            fixedProjectJson: Map<String, dynamic>.from(d),
+          ),
+          frameCount: count,
+          outputPath: stage.absolute.path,
+          fpsNum: fps.n,
+          fpsDen: fps.d,
+          limiterChoice: limiterChoice,
+          outputSelection: outputSelection,
+          programAudioPlan: programAudioPlan,
+          programAudioPcmPath: audioPcm == null
+              ? null
+              : audioPcm['path'] as String,
+          programAudioSampleCount: audioPcm == null
+              ? null
+              : audioPcm['sampleCount'] as int,
+          captureFrames: captureFrames,
+        );
+        if (epoch != _exportCancelEpoch || _closed) {
+          throw const StudioException('CANCELED');
+        }
+        videoReencodedAfterCompose = false;
+      } else {
+        result = await _media!.renderAsync({
+          'outputPath': stage.absolute.path,
+          if (captureFrames.isNotEmpty) 'captureFrames': captureFrames,
+          'width': s['canvas']['width'],
+          'height': s['canvas']['height'],
+          'fps': s['frameRate'],
+          'frameCount': count,
+          'segments': (d['transitions'] as List).isEmpty && !hasLumaWipeEffects(d)
+              ? segments
+              : videoGraph!.compileDissolves(segmentsByClip),
+          if (audioPcm != null)
+            'audio': {
+              'path': audioPcm['path'],
+              'sampleCount': audioPcm['sampleCount'],
+            },
+        });
+        if (epoch != _exportCancelEpoch || _closed) {
+          throw const StudioException('CANCELED');
+        }
+        if (postCompose.needsRemap) {
+          // Still a second video encode: native already wrote canvas/sequence MP4.
+          videoReencodedAfterCompose = true;
+          final remuxed = File('${stage.path}.post.mp4');
+          if (await remuxed.exists()) await remuxed.delete();
+          await remuxExportPostCompose(
+            sourcePath: stage.absolute.path,
+            outputPath: remuxed.absolute.path,
+            plan: postCompose,
+          );
+          checkCanceled();
+          await stage.delete();
+          await remuxed.rename(stage.path);
+          exportFile = stage;
+        }
       }
-      final verified = await _media!.probeAsync(stage);
+      final outAudioHz = outputSelection.resolveAudioSampleRateHz();
+      var outAudioSamples = audioPcm == null
+          ? 0
+          : audioPcm['sampleCount'] as int;
+      // encodeS1 already applies the file sample rate on the uncompressed
+      // program PCM before its first AAC encode (exportAudioSampleRateHz).
+      // Do not aresample + AAC-encode that file again.
+      final alreadyAppliedHz = result['exportAudioSampleRateHz'];
+      final encodeAlreadyAppliedFileRate =
+          alreadyAppliedHz is int && alreadyAppliedHz == outAudioHz;
+      if (renderAudio && outAudioHz != 48000 && encodeAlreadyAppliedFileRate) {
+        // File is already at the requested rate. Verification still compares
+        // stream duration with the duration-keeping output sample count.
+        outAudioSamples = outputAudioSampleCountKeepingDuration(
+          programSampleCount: audioPcm!['sampleCount'] as int,
+          fromHz: 48000,
+          toHz: outAudioHz,
+        );
+      }
+      if (renderAudio && outAudioHz != 48000 && !encodeAlreadyAppliedFileRate) {
+        // Program sound was evaluated at 48 kHz; file rate is post-compose.
+        outAudioSamples = outputAudioSampleCountKeepingDuration(
+          programSampleCount: audioPcm!['sampleCount'] as int,
+          fromHz: 48000,
+          toHz: outAudioHz,
+        );
+        final resampled = File('${stage.path}.ar.mp4');
+        if (await resampled.exists()) await resampled.delete();
+        await remuxExportAudioSampleRate(
+          sourcePath: stage.absolute.path,
+          outputPath: resampled.absolute.path,
+          sampleRateHz: outAudioHz,
+          expectedSampleCount: outAudioSamples,
+        );
+        checkCanceled();
+        await stage.delete();
+        await resampled.rename(stage.path);
+        exportFile = stage;
+      }
+      final verified = await _media!.probeAsync(exportFile);
       checkCanceled();
       final video = (verified['streams'] as List).singleWhere(
         (v) => v['type'] == 'video',
@@ -2736,12 +3020,29 @@ final class StudioWorkspace {
         video as Map<String, dynamic>,
         assetId: 'export',
       );
+      final probedFps = video['fps'] as Map?;
+      final fpsMatches =
+          probedFps != null &&
+          probedFps['n'] is int &&
+          probedFps['d'] is int &&
+          (probedFps['n'] as int) * postCompose.outputFps.d ==
+              postCompose.outputFps.n * (probedFps['d'] as int);
       if (sd['codec'] != 'h264' ||
           video['profile'] != 'Main' ||
-          video['level'] != 40 ||
+          video['level'] != expectedLevel ||
           video['pixelFormat'] != 'yuv420p' ||
+          video['width'] != postCompose.outputWidth ||
+          video['height'] != postCompose.outputHeight ||
+          !fpsMatches ||
           Q.fromJson(sd['duration']) != Q.fromJson(s['duration'])) {
-        throw const StudioException('EXPORT_VERIFICATION_FAILED');
+        throw StudioException(
+          'EXPORT_VERIFICATION_FAILED',
+          'codec=${sd['codec']} profile=${video['profile']} level=${video['level']} '
+          'expectedLevel=$expectedLevel pix=${video['pixelFormat']} '
+          'size=${video['width']}x${video['height']} vs ${postCompose.outputWidth}x${postCompose.outputHeight} '
+          'fpsMatches=$fpsMatches probedFps=$probedFps outFps=${postCompose.outputFps.n}/${postCompose.outputFps.d} '
+          'dur=${sd['duration']} vs ${s['duration']}',
+        );
       }
       if (renderAudio) {
         final audios = (verified['streams'] as List)
@@ -2759,25 +3060,29 @@ final class StudioWorkspace {
               a['durationTimeBase']['d'] as int,
             );
         if (a['codec'] != 'aac' ||
-            a['sampleRate'] != 48000 ||
+            a['sampleRate'] != outAudioHz ||
             a['channels'] != 2 ||
-            BigInt.parse(a['startPTS'] as String) != BigInt.zero ||
-            duration != Q.of(audioPcm!['sampleCount'] as int, 48000)) {
+            BigInt.parse(a['startPTS'] as String) != BigInt.zero) {
+          throw const StudioException('AUDIO_EXPORT_VERIFICATION_FAILED');
+        }
+        if (duration != Q.of(outAudioSamples, outAudioHz)) {
           throw const StudioException('AUDIO_EXPORT_VERIFICATION_FAILED');
         }
         if (tb <= Q.of(0)) {
           throw const StudioException('AUDIO_EXPORT_VERIFICATION_FAILED');
         }
-        final decoded = await _media!.decodeAudioAsync({
-          'path': stage.path,
-          'outputPath': '${audioDirectory!.path}/verified.f32',
-          'streamIndex': a['index'],
-          'startSample': 0,
-          'sampleCount': audioPcm['sampleCount'],
-        });
-        if (decoded['writtenSamples'] != audioPcm['sampleCount'] ||
-            decoded['firstDecodedSample'] != 0) {
-          throw const StudioException('AUDIO_EXPORT_VERIFICATION_FAILED');
+        if (outAudioHz == 48000) {
+          final decoded = await _media!.decodeAudioAsync({
+            'path': stage.path,
+            'outputPath': '${audioDirectory!.path}/verified.f32',
+            'streamIndex': a['index'],
+            'startSample': 0,
+            'sampleCount': audioPcm!['sampleCount'],
+          });
+          if (decoded['writtenSamples'] != audioPcm['sampleCount'] ||
+              decoded['firstDecodedSample'] != 0) {
+            throw const StudioException('AUDIO_EXPORT_VERIFICATION_FAILED');
+          }
         }
       }
       final hash = await hashLocalFile(stage);
@@ -2792,6 +3097,9 @@ final class StudioWorkspace {
         'outputHash': hash,
         'audio': renderAudio ? 'aac' : 'video-only',
         if (audioPcm != null) 'audioSamples': audioPcm['sampleCount'],
+        'postComposeRemap': postCompose.needsRemap,
+        'videoReencodedAfterCompose': videoReencodedAfterCompose,
+        'audioSampleRateAppliedInEncodeS1': encodeAlreadyAppliedFileRate,
         'warnings': [
           ...?audioPcm?['warnings'] as List?,
           if (includeEmbeddedAudio)
@@ -2829,11 +3137,6 @@ final class StudioWorkspace {
       cancelExport();
       _closed = true;
       unawaited(_persistenceEvents.close());
-      cancelPreviewProxyBuild();
-      for (final proxy in _frameProxies.values) {
-        proxy.dispose();
-      }
-      _frameProxies.clear();
       cancelSourcePreview();
       _previewMedia?.close();
       _previewMedia = null;

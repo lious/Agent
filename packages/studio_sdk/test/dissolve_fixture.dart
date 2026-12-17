@@ -1,3 +1,5 @@
+import 'multi_move_fixture.dart';
+
 import 'dart:convert';
 import 'dart:io';
 
@@ -54,7 +56,7 @@ Future<ResourcePreservationSession> installDissolveFixture(
     databasePath: '${root.path}/other-db',
     tenantId: 'local',
     workspaceId: 'other',
-    mediaLibraryPath: Platform.environment['STUDIO_MEDIA_LIBRARY'],
+    mediaLibraryPath: multiMoveMediaLibraryPath(),
     mediaRootPath: '${root.path}/other-media',
   );
   late Map<String, dynamic> b;

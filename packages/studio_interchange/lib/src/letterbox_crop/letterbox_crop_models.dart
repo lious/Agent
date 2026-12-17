@@ -71,11 +71,7 @@ enum LetterboxCropIssueCode {
     for (final value in LetterboxCropIssueCode.values) {
       if (value.id == id) return value;
     }
-    throw ArgumentError.value(
-      id,
-      'code',
-      'unknown letterbox crop issue code',
-    );
+    throw ArgumentError.value(id, 'code', 'unknown letterbox crop issue code');
   }
 
   String toJson() => id;
@@ -121,11 +117,11 @@ final class LetterboxCropInsets {
   final double right;
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'bottom': bottom,
-        'left': left,
-        'right': right,
-        'top': top,
-      };
+    'bottom': bottom,
+    'left': left,
+    'right': right,
+    'top': top,
+  };
 
   String toCanonicalJsonString() => letterboxCropEncodeCanonicalJson(toJson());
 
@@ -186,11 +182,11 @@ final class LetterboxCropRect {
   double get bottom => letterboxCropCanonicalDouble(y + height, 'bottom');
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'height': height,
-        'width': width,
-        'x': x,
-        'y': y,
-      };
+    'height': height,
+    'width': width,
+    'x': x,
+    'y': y,
+  };
 
   String toCanonicalJsonString() => letterboxCropEncodeCanonicalJson(toJson());
 
@@ -251,11 +247,11 @@ final class LetterboxCropIssue {
   final Map<String, Object?> details;
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'code': code.toJson(),
-        if (details.isNotEmpty) 'details': details,
-        'message': message,
-        'severity': severity.toJson(),
-      };
+    'code': code.toJson(),
+    if (details.isNotEmpty) 'details': details,
+    'message': message,
+    'severity': severity.toJson(),
+  };
 
   String toCanonicalJsonString() => letterboxCropEncodeCanonicalJson(toJson());
 
@@ -268,8 +264,7 @@ final class LetterboxCropIssue {
       letterboxCropMapEquals(other.details, details);
 
   @override
-  int get hashCode =>
-      Object.hash(code, severity, message, details.length);
+  int get hashCode => Object.hash(code, severity, message, details.length);
 }
 
 /// Caller request: frame geometry plus optional explicit crop / insets.
@@ -381,10 +376,8 @@ final class LetterboxCropRequest {
       bottomRatio: letterboxCropOptionalJsonFinite(json, 'bottomRatio'),
       leftRatio: letterboxCropOptionalJsonFinite(json, 'leftRatio'),
       rightRatio: letterboxCropOptionalJsonFinite(json, 'rightRatio'),
-      outputPixelFormat: letterboxCropOptionalJsonString(
-            json,
-            'outputPixelFormat',
-          ) ??
+      outputPixelFormat:
+          letterboxCropOptionalJsonString(json, 'outputPixelFormat') ??
           letterboxCropDefaultOutputPixelFormat,
     );
   }
@@ -415,19 +408,19 @@ final class LetterboxCropRequest {
       rightRatio != null;
 
   Map<String, Object?> toJson() => <String, Object?>{
-        if (bottomRatio != null) 'bottomRatio': bottomRatio,
-        if (cropRect != null) 'cropRect': cropRect!.toJson(),
-        'durationMs': durationMs,
-        'fps': fps,
-        'height': height,
-        if (insets != null) 'insets': insets!.toJson(),
-        if (leftRatio != null) 'leftRatio': leftRatio,
-        'outputPixelFormat': outputPixelFormat,
-        'presetId': presetId,
-        if (rightRatio != null) 'rightRatio': rightRatio,
-        if (topRatio != null) 'topRatio': topRatio,
-        'width': width,
-      };
+    if (bottomRatio != null) 'bottomRatio': bottomRatio,
+    if (cropRect != null) 'cropRect': cropRect!.toJson(),
+    'durationMs': durationMs,
+    'fps': fps,
+    'height': height,
+    if (insets != null) 'insets': insets!.toJson(),
+    if (leftRatio != null) 'leftRatio': leftRatio,
+    'outputPixelFormat': outputPixelFormat,
+    'presetId': presetId,
+    if (rightRatio != null) 'rightRatio': rightRatio,
+    if (topRatio != null) 'topRatio': topRatio,
+    'width': width,
+  };
 
   String toCanonicalJsonString() => letterboxCropEncodeCanonicalJson(toJson());
 
@@ -449,17 +442,17 @@ final class LetterboxCropRequest {
 
   @override
   int get hashCode => Object.hash(
-        width,
-        height,
-        fps,
-        durationMs,
-        presetId,
-        cropRect,
-        insets,
-        topRatio,
-        bottomRatio,
-        leftRatio,
-        rightRatio,
-        outputPixelFormat,
-      );
+    width,
+    height,
+    fps,
+    durationMs,
+    presetId,
+    cropRect,
+    insets,
+    topRatio,
+    bottomRatio,
+    leftRatio,
+    rightRatio,
+    outputPixelFormat,
+  );
 }

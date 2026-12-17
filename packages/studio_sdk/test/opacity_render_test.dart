@@ -9,7 +9,7 @@ void main() {
   final lib = Platform.environment['STUDIO_MEDIA_LIBRARY'];
   final input = Platform.environment['STUDIO_TEST_VIDEO'];
   test(
-    'REAL opacity edit/undo -> full-source preview -> actual preencoder pixels -> export/archive/fork/reopen',
+    'REAL opacity edit/undo -> full-source preview -> compositor program-frame captures -> export/archive/fork/reopen',
     () async {
       final root = Directory.systemTemp.createTempSync('opacity-render-');
       StudioWorkspace open() => StudioWorkspace.open(
@@ -48,7 +48,7 @@ void main() {
         final captures = result['preEncoderSamples'] as List;
         expect(captures.length, 2);
         for (var i = 0; i < 2; i++) {
-          expect(captures[i]['stage'], 'actual-yuv420-before-encoder');
+          expect(captures[i]['stage'], 'program-yuv420-before-first-encode');
           expect(captures[i]['rgba'], orderedEquals([preview, next][i].rgba));
           expect(captures[i]['width'], preview.width);
           expect(captures[i]['height'], preview.height);

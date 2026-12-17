@@ -10,6 +10,7 @@ import 'package:test/test.dart';
 
 import 'multi_move_fixture.dart';
 import 'dissolve_fixture.dart';
+import 'support/expect_export_video_draws_captions.dart';
 
 Matcher code(String c) =>
     throwsA(isA<StudioException>().having((e) => e.code, 'code', c));
@@ -96,7 +97,6 @@ void main() {
       ...identityColorBasic,
       'exposureStops': -1,
     }, expectedRevision: w.current.revision);
-    await w.buildTimelinePreviewProxies();
     final base = w.current,
         before = contents(base),
         counts = journal(),
@@ -152,7 +152,7 @@ void main() {
     expect(w.canUndo, false);
     expect(w.canRedo, false);
     expect(w.current.toJson()['linkGroups'].length, 2);
-    expect(w.current.toJson()['assets'][0]['proxyRefs'], isNotEmpty);
+    expect(w.current.toJson()['assets'][0]['proxyRefs'], isEmpty);
     final forkPixels = await w.previewTimelineAt(Q.of(3, 2));
     expect(forkPixels.rgba, pixels.rgba);
   });
@@ -227,15 +227,11 @@ void main() {
       Q.of(1),
     );
     expect(w.current.toJson()['captions'][0]['anchor']['kind'], 'clipLocal');
-    await expectLater(
-      w.previewTimelineAt(Q.of(3, 2)),
-      code('CAPTION_RENDER_POLICY_NOT_IMPLEMENTED'),
+    // Design 3.11 item 5: export must succeed and draw project captions.
+    await expectExportVideoDrawsProjectCaptions(
+      w,
+      File('${root.path}/with-captions.mp4'),
     );
-    await expectLater(
-      w.exportVideo(File('${root.path}/must-not.mp4')),
-      code('CAPTION_RENDER_POLICY_NOT_IMPLEMENTED'),
-    );
-    expect(File('${root.path}/must-not.mp4').existsSync(), false);
     w.undo(expectedRevision: w.current.revision);
     expect(contents(w.current), contents(imported));
     w.edit(

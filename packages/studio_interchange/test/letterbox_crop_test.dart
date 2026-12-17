@@ -71,12 +71,7 @@ void main() {
       () {
         final plan = planner.plan(
           baseRequest(
-            insets: LetterboxCropInsets(
-              top: 0,
-              bottom: 0,
-              left: 0,
-              right: 0,
-            ),
+            insets: LetterboxCropInsets(top: 0, bottom: 0, left: 0, right: 0),
           ),
         );
         expect(plan.ok, isFalse);
@@ -99,12 +94,7 @@ void main() {
     test('collapsed over-large insets are rejected', () {
       final plan = planner.plan(
         baseRequest(
-          insets: LetterboxCropInsets(
-            top: 200,
-            bottom: 200,
-            left: 0,
-            right: 0,
-          ),
+          insets: LetterboxCropInsets(top: 200, bottom: 200, left: 0, right: 0),
         ),
       );
       expect(plan.ok, isFalse);
@@ -189,12 +179,7 @@ void main() {
     test('explicit pixel insets override preset defaults', () {
       final plan = planner.plan(
         baseRequest(
-          insets: LetterboxCropInsets(
-            top: 40,
-            bottom: 40,
-            left: 0,
-            right: 0,
-          ),
+          insets: LetterboxCropInsets(top: 40, bottom: 40, left: 0, right: 0),
         ),
       );
       expect(plan.ok, isTrue);
@@ -376,18 +361,10 @@ void main() {
     test('docs: does not invent cropdetect or pass-through masters', () {
       final plan = planner.plan(
         baseRequest(
-          insets: LetterboxCropInsets(
-            top: 0,
-            bottom: 0,
-            left: 0,
-            right: 0,
-          ),
+          insets: LetterboxCropInsets(top: 0, bottom: 0, left: 0, right: 0),
         ),
       );
-      expect(
-        plan.insufficientGeometryIssue!.message,
-        contains('cropdetect'),
-      );
+      expect(plan.insufficientGeometryIssue!.message, contains('cropdetect'));
       expect(plan.filterGraph, isEmpty);
     });
   });

@@ -27,7 +27,11 @@ Future<void> main(List<String> args) async {
     workspace.saveManaged();
     final revision = workspace.current.revision, hash = workspace.current.hash;
     final out = File('${root.path}/export.mp4');
-    final future = workspace.exportVideo(out, includeEmbeddedAudio: true);
+    final future = workspace.exportVideo(
+      out,
+      includeEmbeddedAudio: true,
+      includeEmbeddedAudioInProgramAudio: true,
+    );
     workspace.rename(
       'edit DURING frozen A/V export',
       expectedRevision: revision,

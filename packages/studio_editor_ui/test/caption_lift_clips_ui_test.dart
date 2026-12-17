@@ -6,12 +6,14 @@ import 'package:studio_editor_ui/studio_editor_ui.dart';
 import 'package:studio_sdk/studio_sdk.dart';
 
 import '../../studio_sdk/test/multi_move_fixture.dart';
+import '../../studio_sdk/test/support/expect_export_video_draws_captions.dart';
 
 Q durOf(Map c) => Q.fromJson(c['timelineRange']['duration']);
 
 Q startOf(Map c) => Q.fromJson(c['timelineRange']['start']);
 
 void main() {
+  LiveTestWidgetsFlutterBinding.ensureInitialized();
   testWidgets(
     'REAL path: extract, split, cut a left cue on linked AV, undo/archive/sidecar, no MP4',
     (tester) async {
@@ -211,28 +213,12 @@ void main() {
       await tap('caption-export-vtt');
       expect(sidecar.existsSync(), isTrue);
       await tester.runAsync(() async {
-        await expectLater(
-          workspace.previewTimelineAt(Q.of(0)),
-          throwsA(
-            isA<StudioException>().having(
-              (e) => e.code,
-              'code',
-              'CAPTION_RENDER_POLICY_NOT_IMPLEMENTED',
-            ),
-          ),
-        );
-        await expectLater(
-          workspace.exportVideo(File('${dir.path}/must-not.mp4')),
-          throwsA(
-            isA<StudioException>().having(
-              (e) => e.code,
-              'code',
-              'CAPTION_RENDER_POLICY_NOT_IMPLEMENTED',
-            ),
-          ),
+        // Design 3.11 item 5: export must succeed and draw project captions.
+        await expectExportVideoDrawsProjectCaptions(
+          workspace,
+          File('${dir.path}/with-captions.mp4'),
         );
       });
-      expect(File('${dir.path}/must-not.mp4').existsSync(), isFalse);
     },
   );
 }

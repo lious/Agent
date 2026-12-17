@@ -57,7 +57,8 @@ final class DefinitionFingerprinter {
       (e) =>
           e['owner']['kind'] == 'track' ||
           (e['owner']['kind'] == 'sequence' &&
-              !isAdmittedSequenceLumaWipe(d, e as Map)),
+              !isAdmittedSequenceLumaWipe(d, e as Map) &&
+              !isAdmittedSequenceFileLut(d, e as Map)),
     )) {
       throw const StudioException('DEFINITION_PROFILE_UNQUALIFIED');
     }

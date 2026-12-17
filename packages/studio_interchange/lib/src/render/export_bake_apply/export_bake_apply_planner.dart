@@ -157,10 +157,7 @@ final class ExportBakeApplyPlanner {
           message:
               'Export bake $stream filter_complex contains loudnorm, '
               'which is rejected for export apply.',
-          details: <String, Object?>{
-            'stream': stream,
-            'token': 'loudnorm',
-          },
+          details: <String, Object?>{'stream': stream, 'token': 'loudnorm'},
         ),
       );
       return;
@@ -174,10 +171,7 @@ final class ExportBakeApplyPlanner {
           message:
               'Export bake $stream filter_complex contains enable=, '
               'which is rejected for export apply.',
-          details: <String, Object?>{
-            'stream': stream,
-            'token': 'enable=',
-          },
+          details: <String, Object?>{'stream': stream, 'token': 'enable='},
         ),
       );
       return;
@@ -191,10 +185,7 @@ final class ExportBakeApplyPlanner {
           message:
               'Export bake $stream filter_complex contains a bare apad '
               'stage, which is rejected for export apply.',
-          details: <String, Object?>{
-            'stream': stream,
-            'token': 'bareApad',
-          },
+          details: <String, Object?>{'stream': stream, 'token': 'bareApad'},
         ),
       );
       return;
