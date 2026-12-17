@@ -39,6 +39,7 @@ import 'package:studio_editor_ui/studio_platform_ux.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_editor_ui/workbench_session.dart';
 import 'package:studio_prefab_assets/studio_prefab_assets.dart';
+import 'package:studio_voice/voice_clone_surface.dart';
 
 export 'settings_capability_center.dart';
 
@@ -102,6 +103,7 @@ class StudioDesktopShellApp extends StatefulWidget {
     this.onComposeLiveDocumentBound,
     this.onPreviewAssetUriResolverBound,
     this.onWorkbenchSessionBound,
+    this.voiceCloneSurface,
   });
 
   final StudioPlatformUxKind? kindOverride;
@@ -173,6 +175,7 @@ class StudioDesktopShellApp extends StatefulWidget {
 
   /// Host can attach a dart:io dimension probe to the workbench session.
   final void Function(DesktopWorkbenchSession session)? onWorkbenchSessionBound;
+  final VoiceCloneSurface? voiceCloneSurface;
 
   @override
   State<StudioDesktopShellApp> createState() => StudioDesktopShellAppState();
@@ -721,7 +724,6 @@ playHost = null;
             },
           );
           final compact = profile.showBottomNavigation;
-          final isWeb = profile.kind == StudioPlatformUxKind.webDesktop;
           Widget hubScreen() => CreationHubScreen(
                 mediaToolbar: toolbar,
                 drafts: drafts,
@@ -824,7 +826,9 @@ playHost = null;
               body = CharactersPage(
                 onBack: openHub,
                 compact: compact,
-                voiceRuntimeAvailable: !isWeb && !compact,
+                voiceRuntimeAvailable: false,
+                voiceQualityMet: false,
+                voiceCloneSurface: widget.voiceCloneSurface,
               );
             case StudioDesktopRoute.preview3dTool:
               body = Preview3dToolPage(

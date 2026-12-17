@@ -10,6 +10,8 @@ import 'package:studio_editor_ui/studio_platform_ux.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_editor_ui/workbench_visual_language.dart';
 import 'package:studio_play/studio_play.dart';
+import 'package:studio_voice/voice_clone_surface.dart';
+import 'package:studio_voice/voice_consent.dart';
 
 class ArtSurfaceScaffold extends StatelessWidget {
   const ArtSurfaceScaffold({
@@ -849,20 +851,24 @@ class _PlayPresentationPageState extends State<PlayPresentationPage> {
   }
 }
 
-/// E. Characters page: prefab lane + voice clone shell (no I-036 kernel).
+/// E. Characters page: prefab lane + VoiceCloneSurface wiring (no I-036 kernel).
 class CharactersPage extends StatefulWidget {
   const CharactersPage({
     super.key,
     required this.onBack,
     this.compact = false,
-    this.voiceRuntimeAvailable = true,
+    this.voiceRuntimeAvailable = false,
     this.voiceQualityMet = false,
+    this.voiceCloneSurface,
+    this.sampleProvider,
   });
 
   final VoidCallback onBack;
   final bool compact;
   final bool voiceRuntimeAvailable;
   final bool voiceQualityMet;
+  final VoiceCloneSurface? voiceCloneSurface;
+  final List<int> Function()? sampleProvider;
 
   @override
   State<CharactersPage> createState() => _CharactersPageState();
@@ -870,16 +876,45 @@ class CharactersPage extends StatefulWidget {
 
 class _CharactersPageState extends State<CharactersPage> {
   bool _showVoice = false;
-  bool _consented = false;
-  bool _hasSample = false;
-  bool _generated = false;
+  bool _lastGenerateOk = false;
+  int _attemptSeq = 0;
   String? _status;
+  late VoiceCloneSurface _voiceSurface;
 
   static const _lane = [
     ('look-anchor', '安可'),
     ('look-blaze', '布莱兹'),
     ('look-cove', '寇芙'),
   ];
+
+  VoiceCloneSurface _createDefaultSurface() => VoiceCloneSurface(
+    ledger: VoiceConsentLedger(),
+    voiceProfileId: 'profile-local-user',
+    subjectPersonId: 'subject-local-user',
+    consentId: 'consent-local-user',
+    runtimeAvailable: widget.voiceRuntimeAvailable,
+    v015Passed: widget.voiceQualityMet,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _voiceSurface = widget.voiceCloneSurface ?? _createDefaultSurface();
+  }
+
+  @override
+  void didUpdateWidget(covariant CharactersPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.voiceCloneSurface != oldWidget.voiceCloneSurface) {
+      _voiceSurface = widget.voiceCloneSurface ?? _createDefaultSurface();
+      _lastGenerateOk = false;
+    } else if (widget.voiceCloneSurface == null &&
+        (widget.voiceRuntimeAvailable != oldWidget.voiceRuntimeAvailable ||
+            widget.voiceQualityMet != oldWidget.voiceQualityMet)) {
+      _voiceSurface = _createDefaultSurface();
+      _lastGenerateOk = false;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -951,7 +986,8 @@ class _CharactersPageState extends State<CharactersPage> {
   }
 
   Widget _voiceCloneSurface() {
-    final unavailable = !widget.voiceRuntimeAvailable;
+    final view = _voiceSurface.view;
+    final sampleAvailability = _voiceSurface.sampleAvailability;
     return ArtSurfaceScaffold(
       title: '声线克隆',
       bodyKey: const Key('shell-voice-clone-surface'),
@@ -961,38 +997,43 @@ class _CharactersPageState extends State<CharactersPage> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          if (!widget.voiceQualityMet)
-            const Padding(
-              padding: EdgeInsets.only(bottom: 8),
+          if (!view.v015Passed)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
               child: Chip(
-                key: Key('voice-quality-chip'),
-                avatar: Icon(Icons.warning_amber_outlined, size: 16),
-                label: Text('质量未达标'),
+                key: const Key('voice-quality-chip'),
+                avatar: const Icon(Icons.warning_amber_outlined, size: 16),
+                label: Text(view.qualityChipText),
               ),
             ),
-          if (unavailable)
-            const Padding(
-              padding: EdgeInsets.only(bottom: 8),
+          if (view.unavailableChipText != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
               child: Chip(
-                key: Key('voice-unavailable-chip'),
-                avatar: Icon(Icons.block, size: 16),
-                label: Text('本地运行时不可用，已诚实拒绝'),
+                key: const Key('voice-unavailable-chip'),
+                avatar: const Icon(Icons.block, size: 16),
+                label: Text(view.unavailableChipText!),
               ),
             ),
           SwitchListTile(
             key: const Key('voice-consent-switch'),
             title: const Text('我同意用于本人声线克隆'),
-            subtitle: const Text('未同意时采集与生成不可用；撤销入口常驻'),
-            value: _consented,
-            onChanged: unavailable
-                ? null
-                : (v) => setState(() {
-                    _consented = v;
+            subtitle: const Text('未同意时采集与生成不可用；同意与撤销不依赖本地运行时'),
+            value: view.consented,
+            onChanged: _voiceSurface.canGrantConsent
+                ? (v) => setState(() {
+                    _voiceSurface.setConsentEnabled(
+                      v,
+                      at: DateTime.now().toUtc(),
+                    );
                     if (!v) {
-                      _generated = false;
+                      _lastGenerateOk = false;
                       _status = '已撤销同意';
+                    } else {
+                      _status = '已记录同意';
                     }
-                  }),
+                  })
+                : null,
           ),
           const SizedBox(height: 8),
           Wrap(
@@ -1006,11 +1047,18 @@ class _CharactersPageState extends State<CharactersPage> {
                 ),
                 child: OutlinedButton(
                   key: const Key('voice-capture'),
-                  onPressed: (!_consented || unavailable)
+                  onPressed:
+                      sampleAvailability ==
+                          VoiceCloneSampleAvailability.unavailable
                       ? null
                       : () => setState(() {
-                          _hasSample = true;
-                          _status = '已采集 / 已上传样本（本地占位）';
+                          final pcm =
+                              widget.sampleProvider?.call() ??
+                              const <int>[1, 2, 3, 4];
+                          _voiceSurface.recordSample(pcm);
+                          _status = _voiceSurface.view.hasSample
+                              ? '已记录样本（不下载权重、不上传付费服务）'
+                              : '样本为空，未记录';
                         }),
                   child: const Text('采集或上传'),
                 ),
@@ -1022,11 +1070,28 @@ class _CharactersPageState extends State<CharactersPage> {
                 ),
                 child: FilledButton(
                   key: const Key('voice-generate'),
-                  onPressed: (!_consented || !_hasSample || unavailable)
+                  onPressed: (!view.consented || !view.hasSample)
                       ? null
                       : () => setState(() {
-                          _generated = true;
-                          _status = '已生成占位结果（无模型权重、无付费 API）';
+                          _attemptSeq += 1;
+                          final outcome = _voiceSurface.generate(
+                            jobId: 'voice-job-$_attemptSeq',
+                            traceId: 'voice-trace-$_attemptSeq',
+                          );
+                          _lastGenerateOk = outcome.ok;
+                          if (outcome.ok) {
+                            _status =
+                                '已执行本地声线克隆（第 ${_voiceSurface.view.executionCount} 次，无结果缓存）';
+                          } else {
+                            final parts = <String>[
+                              if (outcome.refusalCodes.isNotEmpty)
+                                outcome.refusalCodes.join(', '),
+                              ...outcome.statusMessages,
+                            ];
+                            _status = parts.isEmpty
+                                ? '已诚实拒绝'
+                                : parts.join(' · ');
+                          }
                         }),
                   child: const Text('生成'),
                 ),
@@ -1038,14 +1103,15 @@ class _CharactersPageState extends State<CharactersPage> {
                 ),
                 child: OutlinedButton(
                   key: const Key('voice-revoke'),
-                  onPressed: unavailable
-                      ? null
-                      : () => setState(() {
-                          _consented = false;
-                          _hasSample = false;
-                          _generated = false;
-                          _status = '已撤销';
-                        }),
+                  onPressed: _voiceSurface.canRevokeConsent
+                      ? () => setState(() {
+                          _voiceSurface.revokeConsent(
+                            at: DateTime.now().toUtc(),
+                          );
+                          _lastGenerateOk = false;
+                          _status = '已撤销同意';
+                        })
+                      : null,
                   child: const Text('撤销'),
                 ),
               ),
@@ -1055,10 +1121,10 @@ class _CharactersPageState extends State<CharactersPage> {
             const SizedBox(height: 12),
             Text(_status!, key: const Key('voice-status')),
           ],
-          if (_generated)
+          if (_lastGenerateOk && !view.v015Passed)
             const Padding(
               padding: EdgeInsets.only(top: 8),
-              child: Text('生成结果仅为本机占位，不是商业声线模型输出。'),
+              child: Text('V-015 未通过，无结果缓存，非商业声线模型输出。'),
             ),
         ],
       ),

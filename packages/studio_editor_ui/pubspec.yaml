@@ -76,6 +76,9 @@
     },
     "studio_play": {
       "path": "../studio_play"
+    },
+    "studio_voice": {
+      "path": "../studio_voice"
     }
   },
   "dev_dependencies": {
