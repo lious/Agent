@@ -223,6 +223,38 @@ final class RemoveLumaWipe extends EditOperation {
   };
 }
 
+final class SetPushTransition extends EditOperation {
+  const SetPushTransition(
+    this.leftClipId,
+    this.rightClipId,
+    this.before,
+    this.after, {
+    this.direction = pushTransitionDefaultDirection,
+  });
+  final String leftClipId, rightClipId;
+  final Q before, after;
+  final String direction;
+  @override
+  Map<String, Object?> toJson() => {
+    'kind': 'setPushTransition',
+    'leftClipId': leftClipId,
+    'rightClipId': rightClipId,
+    'before': before.toJson(),
+    'after': after.toJson(),
+    'direction': direction,
+  };
+}
+
+final class RemovePushTransition extends EditOperation {
+  const RemovePushTransition(this.effectId);
+  final String effectId;
+  @override
+  Map<String, Object?> toJson() => {
+    'kind': 'removePushTransition',
+    'effectId': effectId,
+  };
+}
+
 
 final class SetFileLut extends EditOperation {
   const SetFileLut(this.cubeText);
@@ -356,6 +388,102 @@ ProjectDocument _lumaWipeEdit(
     d['requiredFeatures'] = [
       for (final f in d['requiredFeatures'] as List)
         if (f != lumaWipeRequiredFeature) f,
+    ];
+  }
+  seq['version'] = version(seq['id']);
+  final result = ProjectDocument.fromJson(d);
+  requireLocalEditingWritable(result);
+  return result;
+}
+
+ProjectDocument _pushTransitionEdit(
+  ProjectDocument before,
+  EditOperation op,
+  VersionAllocator version,
+  IdAllocator id,
+) {
+  final d = before.toJson(), seq = d['sequences'][0];
+  final effects = d['effects'] as List;
+  final tracks = seq['tracks'] as List;
+  if (op is RemovePushTransition) {
+    final found = effects.where((e) => e['id'] == op.effectId).toList();
+    if (found.isEmpty || !isPushTransitionEffect(found.single as Map)) {
+      throw const StudioException('NOT_FOUND');
+    }
+    final p = found.single['parameters'] as Map;
+    final matches = tracks.where((t) => t['id'] == p['trackId']).toList();
+    if (matches.length != 1) throw const StudioException('NOT_FOUND');
+    _requireLumaTargetsUnlocked(matches.single, [
+      p['leftClipId'] as String,
+      p['rightClipId'] as String,
+    ]);
+    effects.removeWhere((e) => e['id'] == op.effectId);
+  } else {
+    final x = op as SetPushTransition;
+    if (!pushTransitionDirections.contains(x.direction)) {
+      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+    }
+    final matches = tracks
+        .where((t) => (t['items'] as List).any((c) => c['id'] == x.leftClipId))
+        .toList();
+    if (matches.length != 1) throw const StudioException('CLIP_NOT_FOUND');
+    final track = matches.single;
+    _requireLumaTargetsUnlocked(track, [x.leftClipId, x.rightClipId]);
+    final items = track['items'] as List;
+    if (!items.any((c) => c['id'] == x.rightClipId)) {
+      throw const StudioException('CLIP_NOT_FOUND');
+    }
+    final left = items.singleWhere((c) => c['id'] == x.leftClipId);
+    final cut =
+        Q.fromJson(left['timelineRange']['start']) +
+        Q.fromJson(left['timelineRange']['duration']);
+    final old = effects
+        .where(
+          (e) =>
+              isPushTransitionEffect(e as Map) &&
+              e['parameters']['leftClipId'] == x.leftClipId &&
+              e['parameters']['rightClipId'] == x.rightClipId,
+        )
+        .toList();
+    if (old.isNotEmpty &&
+        Q.fromJson(old.single['parameters']['before']) == x.before &&
+        Q.fromJson(old.single['parameters']['after']) == x.after &&
+        old.single['parameters']['direction'] == x.direction &&
+        old.single['enabled'] == true) {
+      return before;
+    }
+    final eid = old.isEmpty ? id() : old.single['id'] as String;
+    effects.removeWhere((e) => e['id'] == eid);
+    effects.add({
+      'id': eid,
+      'version': version(eid),
+      'owner': {'kind': 'sequence', 'id': seq['id']},
+      'pluginVersion': pushTransitionPluginVersion,
+      'enabled': true,
+      'keyframes': [],
+      'extensions': <String, dynamic>{},
+      'type': pushTransitionEffectType,
+      'parameters': {
+        'sequenceId': seq['id'],
+        'trackId': track['id'],
+        'leftClipId': x.leftClipId,
+        'rightClipId': x.rightClipId,
+        'cut': cut.toJson(),
+        'before': x.before.toJson(),
+        'after': x.after.toJson(),
+        'direction': x.direction,
+      },
+    });
+  }
+  if (hasPushTransitionEffects(d)) {
+    final features = List<String>.from(d['requiredFeatures'] as List);
+    if (!features.contains(pushTransitionRequiredFeature)) {
+      d['requiredFeatures'] = [...features, pushTransitionRequiredFeature];
+    }
+  } else {
+    d['requiredFeatures'] = [
+      for (final f in d['requiredFeatures'] as List)
+        if (f != pushTransitionRequiredFeature) f,
     ];
   }
   seq['version'] = version(seq['id']);
@@ -1268,6 +1396,9 @@ ProjectDocument applyEdit(
   if (operation is SetLumaWipe || operation is RemoveLumaWipe) {
     return _lumaWipeEdit(before, operation, nextVersion, newId);
   }
+  if (operation is SetPushTransition || operation is RemovePushTransition) {
+    return _pushTransitionEdit(before, operation, nextVersion, newId);
+  }
   if (operation is SetFileLut || operation is RemoveFileLut) {
     return _fileLutEdit(before, operation, nextVersion, newId);
   }
@@ -1644,6 +1775,8 @@ ProjectDocument applyEdit(
     case RemoveDissolve():
     case SetLumaWipe():
     case RemoveLumaWipe():
+    case SetPushTransition():
+    case RemovePushTransition():
     case SetFileLut():
     case RemoveFileLut():
     case SetClipCrop():

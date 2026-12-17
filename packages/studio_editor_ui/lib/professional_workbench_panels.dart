@@ -706,6 +706,7 @@ Future<void> showProfessionalQueue(
   var exportFrameRateKey = 'followSequence';
   var exportAudioSampleRateKey = '48000';
   var exportVideoBitrateTierKey = '';
+  final exportCustomVideoCrf = TextEditingController();
   return showDialog<void>(
   context: context,
   builder: (context) => AnimatedBuilder(
@@ -854,22 +855,47 @@ Future<void> showProfessionalQueue(
                         : exportVideoBitrateTierKey,
                     decoration: const InputDecoration(
                       labelText:
-                          'Video bitrate tier (label only; not applied to encode yet)',
+                          'Video quality tier (H.264 CRF; Unset=default 23, Lower=28, Recommended=23, Higher=18)',
                     ),
                     items: const [
                       DropdownMenuItem(value: '', child: Text('Unset')),
-                      DropdownMenuItem(value: 'lower', child: Text('Lower')),
+                      DropdownMenuItem(
+                        value: 'lower',
+                        child: Text('Lower (CRF 28)'),
+                      ),
                       DropdownMenuItem(
                         value: 'recommended',
-                        child: Text('Recommended'),
+                        child: Text('Recommended (CRF 23)'),
                       ),
-                      DropdownMenuItem(value: 'higher', child: Text('Higher')),
-                      DropdownMenuItem(value: 'custom', child: Text('Custom')),
+                      DropdownMenuItem(
+                        value: 'higher',
+                        child: Text('Higher (CRF 18)'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'custom',
+                        child: Text('Custom CRF'),
+                      ),
                     ],
                     onChanged: (v) => update(() {
                       exportVideoBitrateTierKey = v ?? '';
                     }),
                   ),
+                  if (exportVideoBitrateTierKey == 'custom')
+                    TextField(
+                      key: const Key('export-video-bitrate-custom-crf'),
+                      controller: exportCustomVideoCrf,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText:
+                            'Custom CRF 1–51 (smaller = higher quality / larger file; recommended 23)',
+                      ),
+                    ),
+                  if (exportVideoBitrateTierKey.isNotEmpty)
+                    const Text(
+                      key: Key('export-video-bitrate-tier-preset-hint'),
+                      'H.264 only: ProRes / WebM with a non-Unset tier are refused '
+                      '(S1_VIDEO_BITRATE_TIER_PRESET_UNSUPPORTED).',
+                    ),
                   const SizedBox(height: 8),
                   Wrap(
                     children: [
@@ -902,6 +928,12 @@ Future<void> showProfessionalQueue(
                                   exportVideoBitrateTierKey.isEmpty
                                   ? null
                                   : exportVideoBitrateTierKey,
+                              customVideoCrf:
+                                  exportVideoBitrateTierKey == 'custom'
+                                  ? int.tryParse(
+                                      exportCustomVideoCrf.text.trim(),
+                                    )
+                                  : null,
                             );
                             c.enqueue(preset, outputSelection: selection);
                           }),
@@ -1026,6 +1058,7 @@ Future<void> showProfessionalQueue(
   ),
 ).whenComplete(() {
     exportCustomWidth.dispose();
+    exportCustomVideoCrf.dispose();
     exportCustomHeight.dispose();
   });
 }

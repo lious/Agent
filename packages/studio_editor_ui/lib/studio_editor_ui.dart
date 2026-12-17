@@ -241,6 +241,7 @@ class _FoundationAppState extends State<FoundationApp>
   String _exportFrameRateKey = 'followSequence';
   String _exportAudioSampleRateKey = '48000';
   String _exportVideoBitrateTierKey = '';
+  final _exportCustomVideoCrf = TextEditingController();
   final _exportCustomWidth = TextEditingController();
   final _exportCustomHeight = TextEditingController();
   Timer? _playbackTimer;
@@ -858,6 +859,7 @@ class _FoundationAppState extends State<FoundationApp>
       _archive,
       _output,
       _exportCustomWidth,
+      _exportCustomVideoCrf,
       _exportCustomHeight,
       _frames,
       _captionText,
@@ -2247,19 +2249,40 @@ class _FoundationAppState extends State<FoundationApp>
           ? ''
           : _exportVideoBitrateTierKey,
       decoration: const InputDecoration(
-        labelText: 'Video bitrate tier (label only; not applied to encode yet)',
+        labelText:
+            'Video quality tier (H.264 CRF; Unset=default 23, Lower=28, Recommended=23, Higher=18)',
       ),
       items: const [
         DropdownMenuItem(value: '', child: Text('Unset')),
-        DropdownMenuItem(value: 'lower', child: Text('Lower')),
-        DropdownMenuItem(value: 'recommended', child: Text('Recommended')),
-        DropdownMenuItem(value: 'higher', child: Text('Higher')),
-        DropdownMenuItem(value: 'custom', child: Text('Custom')),
+        DropdownMenuItem(value: 'lower', child: Text('Lower (CRF 28)')),
+        DropdownMenuItem(
+          value: 'recommended',
+          child: Text('Recommended (CRF 23)'),
+        ),
+        DropdownMenuItem(value: 'higher', child: Text('Higher (CRF 18)')),
+        DropdownMenuItem(value: 'custom', child: Text('Custom CRF')),
       ],
       onChanged: _busy
           ? null
           : (v) => setState(() => _exportVideoBitrateTierKey = v ?? ''),
     ),
+    if (_exportVideoBitrateTierKey == 'custom')
+      TextField(
+        key: const Key('export-video-bitrate-custom-crf'),
+        controller: _exportCustomVideoCrf,
+        enabled: !_busy,
+        keyboardType: TextInputType.number,
+        decoration: const InputDecoration(
+          labelText:
+              'Custom CRF 1–51 (smaller = higher quality / larger file; recommended 23)',
+        ),
+      ),
+    if (_exportVideoBitrateTierKey.isNotEmpty)
+      const Text(
+        key: Key('export-video-bitrate-tier-preset-hint'),
+        'H.264 only: ProRes / WebM with a non-Unset tier are refused '
+        '(S1_VIDEO_BITRATE_TIER_PRESET_UNSUPPORTED).',
+      ),
     _path(
       'export-path',
       'Local .mp4 destination (overwrites atomically on success)',
@@ -2287,6 +2310,9 @@ class _FoundationAppState extends State<FoundationApp>
                     videoBitrateTierKey: _exportVideoBitrateTierKey.isEmpty
                         ? null
                         : _exportVideoBitrateTierKey,
+                    customVideoCrf: _exportVideoBitrateTierKey == 'custom'
+                        ? int.tryParse(_exportCustomVideoCrf.text.trim())
+                        : null,
                   );
                   final receipt = await widget.workspace.exportVideo(
                     File(_output.text),

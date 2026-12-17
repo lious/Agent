@@ -42,7 +42,7 @@
 | `recommended` | `-crf 23` | 与现状默认同一 CRF；既有证据显示显式 `-crf 23` 与不写时 1 帧差值相同，编码字节是否相同以实测记录为准 |
 | `lower` | `-crf 28` | 提案值：比默认更低质量、更小文件 |
 | `higher` | `-crf 18` | 提案值：比默认更高质量、更大文件 |
-| `custom` | `-crf <customVideoCrf>` | 见 3.2 |
+| `custom` | `-crf <customVideoCrf>`（1–51） | 见 3.2 |
 
 - 只改 CRF，不改 `-preset veryfast`、`-profile:v main`、`-level`、`-pix_fmt yuv420p`、BT.709/tv 标签与输入标注。
 - 不按分辨率或帧率再缩放 CRF；不使用 `ExportPreset.h264.videoBitrateKbps = 12000`，不加 `-b:v`。
@@ -51,8 +51,8 @@
 ### 3.2 `custom`
 
 - 在 `ExportOutputSelection` 新增可选字段 `customVideoCrf`（`int?`），单位是 CRF，不是 kbps。工厂构造与 `ExportOutputSelection.raw` 都要带上，并纳入 `==` / `hashCode`，保证队列任务固定的选择包含该值。
-- 合法范围：**整数 0–51**（libx264 CRF 取值范围；本机 `libx264` 帮助写 `-crf` 从 -1 起，-1 表示不用 CRF，所以 -1 不作为合法自定义值）。
-- `custom` 且 `customVideoCrf` 缺失、或超出 0–51 → 在合成与编码之前诚实拒绝，新拒绝码提案 `S1_VIDEO_BITRATE_CUSTOM_INVALID`；不回退到默认 CRF 23，不截断到边界值，不产出文件。
+- 合法范围：**整数 1–51**（2026-12-17 编码阶段本机实测：`ffmpeg -c:v libx264 -preset veryfast -profile:v main -crf 0` → `main profile doesn't support lossless`，故不把 0 纳入合法自定义值；不绕过 `-profile:v main`）。
+- `custom` 且 `customVideoCrf` 缺失、或超出 1–51 → 在合成与编码之前诚实拒绝，新拒绝码提案 `S1_VIDEO_BITRATE_CUSTOM_INVALID`；不回退到默认 CRF 23，不截断到边界值，不产出文件。
 - 非 `custom` 档却带了 `customVideoCrf` → 同样拒绝 `S1_VIDEO_BITRATE_CUSTOM_INVALID`，避免「选了 lower 却按自定义值编码」。
 - UI：两处下拉在选中 Custom 时显示一个整数输入框（新 Key 提案 `export-video-bitrate-custom-crf`），经 `buildExportOutputSelectionFromUi` 新增可选参数 `customVideoCrf` 传入；输入非整数时按非法值拒绝，不静默忽略。
 
@@ -71,7 +71,7 @@
 1. **编码参数读回**：libx264 在成片 SEI 中写入 `crf=`。测试用 `ffprobe`/读文件字节取出该字符串，断言 lower → `crf=28.0`、recommended → `crf=23.0`、higher → `crf=18.0`、custom 12 → `crf=12.0`。若本机 SEI 不含该字段，测试失败并记录，不改用「文件大小不同」代替。
 2. **质量单调（辅助）**：同一节目帧序列，解码后与预编码 YUV420 的差值，higher 不大于 recommended，recommended 不大于 lower；只作辅助，不作通过阈值。
 3. **默认兼容**：`null` 档与改动前 `74c9a490` 编出的同一工程 H.264 成片逐字节相同（实现时先在基线保存对照文件或哈希）。
-4. **拒绝**：custom 缺值、custom = -1 / 52、lower 带 customVideoCrf、ProRes/WebM 带档位，均按 3.2 / 3.3 拒绝，且目标路径没有新文件。
+4. **拒绝**：custom 缺值、custom = 0 / -1 / 52、lower 带 customVideoCrf、ProRes/WebM 带档位，均按 3.2 / 3.3 拒绝，且目标路径没有新文件。
 
 ## 4. 与设计 1.2 第 3 条「允许的编码器量化」的关系
 
@@ -118,7 +118,7 @@ P-A 下的记录项（只读）：`ffprobe` 成片 `pix_fmt`；把成片解码�
 前提：`STUDIO_MEDIA_LIBRARY` 指向本工作区重建的 `libstudio_media.so`；涉及字幕的用例另写明 `STUDIO_CAPTION_FONT` 前提。
 
 1. `null` 档：与 `74c9a490` 同工程 H.264 成片逐字节相同。
-2. recommended / lower / higher / custom（0、12、51）：SEI `crf=` 分别为 23 / 28 / 18 / 0、12、51。
+2. recommended / lower / higher / custom（1、12、51）：SEI `crf=` 分别为 23 / 28 / 18 / 1、12、51。
 3. custom 缺值、-1、52、非 `custom` 带 `customVideoCrf`：拒绝 `S1_VIDEO_BITRATE_CUSTOM_INVALID`，无输出文件。
 4. ProRes、WebM 带任一非 null 档位：拒绝 `S1_VIDEO_BITRATE_TIER_PRESET_UNSUPPORTED`；不带档位时与现状相同。
 5. 各档位解码后与预编码 YUV420 的 Y/U/V 差值只读记录表（含 `qp 0` 对照列 0/0/0）。
@@ -139,7 +139,7 @@ P-A 下的记录项（只读）：`ffprobe` 成片 `pix_fmt`；把成片解码�
 
 1. 是否同意方案 B（CRF 质量档），而不是固定 `-b:v`。
 2. 是否同意 `null` 与 `recommended` 都对应 CRF 23，保持默认兼容；lower = 28、higher = 18 这两个提案值是否同意或改为其他值。
-3. 是否同意 `custom` 以整数 CRF 0–51 表示，非法或缺失时拒绝 `S1_VIDEO_BITRATE_CUSTOM_INVALID`，并新增 UI 输入框。
+3. 是否同意 `custom` 以整数 CRF 1–51 表示，非法或缺失时拒绝 `S1_VIDEO_BITRATE_CUSTOM_INVALID`，并新增 UI 输入框。
 4. 是否同意 ProRes / WebM 带非 null 档位时诚实拒绝。
 5. G4 是否同意 P-A。
 
@@ -148,3 +148,4 @@ P-A 下的记录项（只读）：`ffprobe` 成片 `pix_fmt`；把成片解码�
 | 日期 | 文档 | 章节 | 改前 | 改后 | 对应要求 |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-17 | `video-bitrate-tier-and-prores-policy-plan-20261217.md` | 全文新增 | 无 | 基于 `74c9a490` 只读核对，起草 G1 视频码率档 CRF 映射提案与 G4 ProRes 口径 P-A，送四家审核；未编码、未推送 | 父助手委派：起草下一批预览与导出一致性规划 |
+| 2026-12-17 | 同上 | §3.2 custom 合法范围 | 整数 0–51 | **收紧为 1–51**：本机 libx264 实测 `-profile:v main -crf 0` 报 `main profile doesn't support lossless`；按音频审查提醒收紧，不绕过 `-profile:v main` | 四家通过后的编码阶段落实审查提醒 |

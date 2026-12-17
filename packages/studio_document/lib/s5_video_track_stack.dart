@@ -119,17 +119,57 @@ Map<String, dynamic> projectJsonWithSingleVideoTrack({
             if (item is Map && item['id'] is String) item['id'] as String,
   };
   final rawEffects = d['effects'];
+  final keptVideoTrackId = videoTrack['id'] as String?;
   if (rawEffects is List) {
     d['effects'] = [
       for (final raw in rawEffects)
         if (raw is Map)
-          if (raw['owner'] is! Map ||
-              raw['owner']['kind'] != 'clip' ||
-              keptClipIds.contains(raw['owner']['id']))
+          if (_keepEffectOnSingleVideoTrackCopy(
+            raw,
+            keptClipIds: keptClipIds,
+            keptVideoTrackId: keptVideoTrackId,
+          ))
             Map<String, dynamic>.from(raw),
     ];
   }
+  // Drop push requiredFeature if no push effects remain on this copy.
+  final remainingEffects = d['effects'];
+  if (remainingEffects is List) {
+    final hasPush = remainingEffects.any(
+      (e) => e is Map && e['type'] == 'studio.fx/pushTransition',
+    );
+    if (!hasPush && d['requiredFeatures'] is List) {
+      d['requiredFeatures'] = [
+        for (final f in d['requiredFeatures'] as List)
+          if (f != 'studio.craft.push-transition.v1') f,
+      ];
+    }
+  }
   return d;
+}
+
+/// Keep clip-owned effects for surviving clips; keep sequence-owned effects
+/// except push whose [trackId] is not the retained video track (plan G2 §3.5).
+/// Dissolve transitions are not effects — leave their multi-track behavior alone.
+bool _keepEffectOnSingleVideoTrackCopy(
+  Map raw, {
+  required Set<String> keptClipIds,
+  required String? keptVideoTrackId,
+}) {
+  final owner = raw['owner'];
+  if (owner is! Map) return true;
+  if (owner['kind'] == 'clip') {
+    return keptClipIds.contains(owner['id']);
+  }
+  if (raw['type'] == 'studio.fx/pushTransition') {
+    final params = raw['parameters'];
+    if (params is Map &&
+        keptVideoTrackId != null &&
+        params['trackId'] != keptVideoTrackId) {
+      return false;
+    }
+  }
+  return true;
 }
 
 /// Video tracks sorted by ascending [order] (smaller under, larger over).

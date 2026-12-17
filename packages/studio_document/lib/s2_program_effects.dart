@@ -15,7 +15,7 @@ const s2AdmittedEffectTypes = {
 };
 
 /// S2-admitted transition kinds drawn into program frames (dissolve list +
-/// luma wipe effect). Other kinds refuse honestly.
+/// luma wipe / push as separate sequence effects). Other kinds refuse honestly.
 const s2AdmittedTransitionKinds = {'dissolve'};
 
 /// Admit S2 program-compositor effect/transition surface.
@@ -23,12 +23,13 @@ const s2AdmittedTransitionKinds = {'dissolve'};
 /// File LUT (`lut` / `lut3d` / `fileLut`) is admitted for the same program
 /// compositor (design 3.11 item 9); missing cube bytes refuse with
 /// [S2_LUT_CUBE_UNAVAILABLE] at compose time. Transition kinds other than
-/// dissolve (luma wipe is separate via [hasLumaWipe]) refuse
-/// [S2_TRANSITION_KIND_UNSUPPORTED]. Not a claim of preview/export parity.
+/// dissolve (luma wipe / push are separate via [hasLumaWipe]/[hasPushTransition])
+/// refuse [S2_TRANSITION_KIND_UNSUPPORTED]. Not a claim of preview/export parity.
 void admitS2ProgramEffects({
   required Iterable<String> effectTypes,
   required Iterable<String> transitionKinds,
   required bool hasLumaWipe,
+  bool hasPushTransition = false,
 }) {
   for (final t in effectTypes) {
     // Types that start with "lut" but are not the admitted names still refuse.
@@ -45,7 +46,7 @@ void admitS2ProgramEffects({
       throw const StudioException('S2_TRANSITION_KIND_UNSUPPORTED');
     }
   }
-  // hasLumaWipe is admitted (native luma wipe node); no extra check.
+  // hasLumaWipe / hasPushTransition are admitted (native nodes); no extra check.
 }
 
 /// Collect effect types / transition kinds from a project JSON for [admitS2ProgramEffects].
@@ -55,9 +56,14 @@ void admitS2ProgramEffectsFromProjectJson(Map<String, dynamic> project) {
       if (e is Map && e['enabled'] != false && e['type'] is String)
         e['type'] as String,
   };
-  // Visual set S2 cares about. Audio gain etc. ignored. Luma wipe plugin id
-  // is tracked separately from the colorBasic/crop admit set.
+  // Visual set S2 cares about. Audio gain etc. ignored. Luma wipe / push
+  // plugin ids are tracked separately from the colorBasic/crop admit set.
   const lumaIds = {'studio.fx/lumaWipe', 'lumaWipe', 'luma_wipe'};
+  const pushIds = {
+    'studio.fx/pushTransition',
+    'pushTransition',
+    'push_transition',
+  };
   final visual = <String>[
     for (final t in types)
       if (t == 'crop' ||
@@ -68,18 +74,24 @@ void admitS2ProgramEffectsFromProjectJson(Map<String, dynamic> project) {
           t == 'lut3d' ||
           t == 'fileLut' ||
           t.startsWith('lut') ||
-          lumaIds.contains(t))
+          lumaIds.contains(t) ||
+          pushIds.contains(t))
         t,
   ];
-  final forAdmit = [for (final t in visual) if (!lumaIds.contains(t)) t];
+  final forAdmit = [
+    for (final t in visual)
+      if (!lumaIds.contains(t) && !pushIds.contains(t)) t,
+  ];
   final kinds = <String>[
     for (final t in project['transitions'] as List? ?? const [])
       if (t is Map && t['kind'] is String) t['kind'] as String,
   ];
   final hasLuma = visual.any(lumaIds.contains);
+  final hasPush = visual.any(pushIds.contains);
   admitS2ProgramEffects(
     effectTypes: forAdmit,
     transitionKinds: kinds,
     hasLumaWipe: hasLuma,
+    hasPushTransition: hasPush,
   );
 }
