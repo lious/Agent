@@ -12,6 +12,7 @@ import 'motion_fx_inspector_panel.dart';
 import 'audio_loudness_limiter_panel.dart';
 import 'phase6_workbench_panels.dart';
 import 'closed_items_entry_shell.dart';
+import 'inspector_speed_curve_editor.dart';
 import 'studio_platform_ux.dart';
 
 class ProfessionalEditingToolbar extends StatelessWidget {
@@ -291,6 +292,7 @@ class ProfessionalInspector extends StatelessWidget {
         c.session.bumpClosedItems();
       },
     ),
+    InspectorSpeedCurveEditor(controller: c),
     // Legacy reverse/freeze switches stay visible on this page, but they cannot
     // be turned on and cannot write the motion curve. Do not implement P2.
     _choice(

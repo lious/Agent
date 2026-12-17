@@ -488,6 +488,141 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
   }
 }
 
+/// Shared inspector edit outcome (Workbench UI Slice B/C).
+class InspectorEditOutcome {
+  const InspectorEditOutcome.ok(this.message) : code = null, path = '';
+  const InspectorEditOutcome.refused(this.code, this.message, [this.path = '']);
+  final String? code;
+  final String path;
+  final String message;
+  bool get ok => code == null;
+}
+
+String _speedCurveRefusalText(String code) => switch (code) {
+  'FIELD_LOCKED' => '轨道或片段变速字段已锁定',
+  'CLIP_NOT_FOUND' => '找不到所选片段',
+  'NOT_FOUND' => '所选片段上没有变速曲线可移除',
+  'UNSUPPORTED_EDIT_TECHNIQUE' =>
+    '变速曲线点列不合法，或与叠化 / 亮度擦除 / 推镜转场冲突',
+  'SPEED_CURVE_EDIT_REQUIRES_CONSTANT_RATE' =>
+    '该编辑需要恒定速率：请先移除变速曲线',
+  _ => '变速曲线被拒绝',
+};
+
+extension ProfessionalInspectorSliceCAdapter on ProfessionalWorkbenchController {
+  String _speedCurveNextVersion(doc.ProjectDocument before, String id) {
+    final json = before.toJson();
+    final seq = (json['sequences'] as List).first as Map;
+    if (id == seq['id']) {
+      return '${(int.tryParse('${seq['version']}') ?? 0) + 1}';
+    }
+    for (final e in json['effects'] as List? ?? const []) {
+      if ((e as Map)['id'] == id) {
+        return '${(int.tryParse('${e['version']}') ?? 0) + 1}';
+      }
+    }
+    for (final t in seq['tracks'] as List) {
+      for (final c in (t as Map)['items'] as List) {
+        if ((c as Map)['id'] == id) {
+          return '${(int.tryParse('${c['version']}') ?? 0) + 1}';
+        }
+      }
+    }
+    return '1';
+  }
+
+  InspectorEditOutcome _runSpeedCurveEdit(
+    doc.EditOperation op,
+    String okMessage,
+  ) {
+    final before = nleDocument;
+    try {
+      final after = doc.applyEdit(
+        before,
+        op,
+        nextVersion: (id) => _speedCurveNextVersion(before, id),
+        newId: () =>
+            'pro-speedcurve-${DateTime.now().microsecondsSinceEpoch}-${_allocation++}',
+      );
+      if (after.canonicalJson == before.canonicalJson) {
+        status('$okMessage（无变化）');
+        return InspectorEditOutcome.ok('$okMessage（无变化）');
+      }
+      _publish(after, '$okMessage（可撤销）', operation: op.runtimeType.toString());
+      return InspectorEditOutcome.ok('$okMessage（可撤销）');
+    } on StudioException catch (e) {
+      final detail = e.path.isEmpty ? e.code : '${e.code} (${e.path})';
+      final message = '${_speedCurveRefusalText(e.code)}：$detail；工程未改动';
+      status(message);
+      return InspectorEditOutcome.refused(e.code, message, e.path);
+    } catch (e) {
+      final message = '变速曲线编辑失败：$e；工程未改动';
+      status(message);
+      return InspectorEditOutcome.refused('EDIT_FAILED', message);
+    }
+  }
+
+  /// Enabled clip-owned studio.fx/speedCurve@1.0.0 effect for [clipId], if any.
+  Map<String, dynamic>? speedCurveEffectForClip(String clipId) {
+    for (final e in doc.speedCurveEffects(nleDocument.toJson())) {
+      if (e['enabled'] == false) continue;
+      final owner = e['owner'];
+      if (owner is Map && owner['kind'] == 'clip' && owner['id'] == clipId) {
+        return Map<String, dynamic>.from(e);
+      }
+    }
+    return null;
+  }
+
+  /// Timeline duration of [clipId] in the root sequence, or null if missing.
+  doc.Q? clipTimelineDuration(String clipId) {
+    final seq = nleDocument.toJson()['sequences'][0] as Map;
+    for (final t in seq['tracks'] as List) {
+      for (final c in (t as Map)['items'] as List) {
+        if ((c as Map)['id'] != clipId) continue;
+        return doc.Q.fromJson(
+          Map<String, dynamic>.from(c['timelineRange']['duration'] as Map),
+        );
+      }
+    }
+    return null;
+  }
+
+  /// True when the track owning [clipId] is locked (SetSpeedCurve refuses).
+  bool speedCurveTrackLocked(String clipId) {
+    final seq = nleDocument.toJson()['sequences'][0] as Map;
+    for (final t in seq['tracks'] as List) {
+      final track = t as Map;
+      for (final c in track['items'] as List) {
+        if ((c as Map)['id'] == clipId) return track['locked'] == true;
+      }
+    }
+    return false;
+  }
+
+  InspectorEditOutcome applyInspectorSpeedCurve(
+    String clipId,
+    List<doc.SpeedCurvePoint> points,
+  ) =>
+      _runSpeedCurveEdit(
+        doc.SetSpeedCurve(clipId, points),
+        '已写入变速曲线',
+      );
+
+  InspectorEditOutcome removeInspectorSpeedCurve(String clipId) {
+    final existing = speedCurveEffectForClip(clipId);
+    if (existing == null) {
+      final message = "${_speedCurveRefusalText('NOT_FOUND')}：NOT_FOUND；工程未改动";
+      status(message);
+      return InspectorEditOutcome.refused('NOT_FOUND', message);
+    }
+    return _runSpeedCurveEdit(
+      doc.RemoveSpeedCurve(existing['id'] as String),
+      '已移除变速曲线',
+    );
+  }
+}
+
 int _allocation = 0;
 
 double _double(doc.Q q) => q.n.toDouble() / q.d.toDouble();

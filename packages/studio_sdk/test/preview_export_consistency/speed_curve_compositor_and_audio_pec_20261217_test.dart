@@ -485,13 +485,10 @@ void main() {
     },
   );
 
-  test('SpeedMappingDisplay.curvePointEditing stays refused after data open', () {
+  test('SpeedMappingDisplay.curvePointEditing is admitted after Slice C UI', () {
     final view = const SpeedMappingDisplay().present();
-    expect(view.curvePointEditingOpened, isFalse);
-    expect(view.technique('curvePointEditing').presentedAsAvailable, isFalse);
-    expect(
-      view.technique('curvePointEditing').reasonCode,
-      speedCurveEditingNotOpened,
-    );
+    expect(view.curvePointEditingOpened, isTrue);
+    expect(view.technique('curvePointEditing').presentedAsAvailable, isTrue);
+    expect(view.technique('curvePointEditing').reasonCode, isNull);
   });
 }

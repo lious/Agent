@@ -452,7 +452,7 @@ class SpeedCurveHonestyPanel extends StatelessWidget {
                 code: doc.speedP2NotPositiveRate,
               ),
               const Text(
-                '不实现曲线；不把反向/冻结/平滑显示成普通正速',
+                '曲线点编辑见检查器「变速曲线」；不把反向/冻结/平滑显示成普通正速',
                 key: Key('closed-speed-no-curve-note'),
               ),
             ],
