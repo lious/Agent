@@ -585,3 +585,222 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
 int _allocation = 0;
 
 double _double(doc.Q q) => q.n.toDouble() / q.d.toDouble();
+
+// ---------------------------------------------------------------------------
+// Workbench UI Slice B (2026-12-17): inspector File LUT + push transition.
+// Thin UI adapter over the existing SetFileLut / RemoveFileLut and
+// SetPushTransition / RemovePushTransition edit algebra. No new algebra.
+// ---------------------------------------------------------------------------
+
+/// Structured outcome of a Slice B inspector write. [code] is null on success.
+final class InspectorEditOutcome {
+  const InspectorEditOutcome.ok(this.message) : code = null, path = '';
+  const InspectorEditOutcome.refused(this.code, this.message, [this.path = '']);
+  final String? code;
+  final String path;
+  final String message;
+  bool get ok => code == null;
+}
+
+String _lutRefusalText(String code) => switch (code) {
+  'S2_LUT_CUBE_INVALID' => '.cube 文本不合法或超出支持范围',
+  'S2_LUT_CUBE_UNAVAILABLE' => '.cube 内容不可用（为空或无法读取）',
+  'FIELD_LOCKED' => '视频轨已锁定，禁止修改序列文件 LUT',
+  'NOT_FOUND' => '当前序列没有文件 LUT 可清除',
+  _ => '文件 LUT 被拒绝',
+};
+
+String _pushRefusalText(String code) => switch (code) {
+  'FIELD_LOCKED' => '轨道或片段转场字段已锁定',
+  'UNSUPPORTED_EDIT_TECHNIQUE' =>
+    '推镜转场不被支持：与叠化 / 亮度擦除冲突，或片段带变速曲线 / 非 1 倍线性速率',
+  'HANDLE_UNAVAILABLE' => '源素材余量不足，无法覆盖所选转场时长',
+  'TRANSITION_NOT_ADJACENT' => '所选片段之后没有同轨相邻片段',
+  'CLIP_NOT_FOUND' => '找不到所选片段',
+  'NOT_FOUND' => '所选片段上没有推镜转场可移除',
+  'TRANSITION_RANGE' => '转场前后帧数须为非负整数，且不能同时为 0',
+  _ => '推镜转场被拒绝',
+};
+
+extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController {
+  String _nextVersionFor(doc.ProjectDocument before, String id) {
+    final json = before.toJson();
+    final seq = (json['sequences'] as List).first as Map;
+    if (id == seq['id']) {
+      return '${(int.tryParse('${seq['version']}') ?? 0) + 1}';
+    }
+    for (final e in json['effects'] as List? ?? const []) {
+      if ((e as Map)['id'] == id) {
+        return '${(int.tryParse('${e['version']}') ?? 0) + 1}';
+      }
+    }
+    return '1';
+  }
+
+  InspectorEditOutcome _runInspectorEdit(
+    doc.EditOperation op,
+    String okMessage,
+    String Function(String) refusalText,
+    String idPrefix,
+  ) {
+    final before = nleDocument;
+    try {
+      final after = doc.applyEdit(
+        before,
+        op,
+        nextVersion: (id) => _nextVersionFor(before, id),
+        newId: () =>
+            '$idPrefix-${DateTime.now().microsecondsSinceEpoch}-${_allocation++}',
+      );
+      if (after.canonicalJson == before.canonicalJson) {
+        status('$okMessage（无变化）');
+        return InspectorEditOutcome.ok('$okMessage（无变化）');
+      }
+      _publish(after, '$okMessage（可撤销）', operation: op.runtimeType.toString());
+      return InspectorEditOutcome.ok('$okMessage（可撤销）');
+    } on StudioException catch (e) {
+      final detail = e.path.isEmpty ? e.code : '${e.code} (${e.path})';
+      final message = '${refusalText(e.code)}：$detail；工程未改动';
+      status(message);
+      return InspectorEditOutcome.refused(e.code, message, e.path);
+    } catch (e) {
+      final message = '编辑失败：$e；工程未改动';
+      status(message);
+      return InspectorEditOutcome.refused('EDIT_FAILED', message);
+    }
+  }
+
+  /// Sequence file LUT effect currently written in nleDocument, if any.
+  Map<String, dynamic>? get sequenceFileLutEffect {
+    final json = nleDocument.toJson();
+    final seqId = (json['sequences'] as List).first['id'];
+    for (final e in json['effects'] as List? ?? const []) {
+      final m = e as Map;
+      if (m['enabled'] == false) continue;
+      final type = m['type'];
+      if (type is! String || !doc.isS2FileLutEffectType(type)) continue;
+      final owner = m['owner'];
+      if (owner is Map && owner['kind'] == 'sequence' && owner['id'] == seqId) {
+        return Map<String, dynamic>.from(m);
+      }
+    }
+    return null;
+  }
+
+  /// True when any first-sequence video track is locked (SetFileLut refuses).
+  bool get sequenceFileLutLocked {
+    final seq = nleDocument.toJson()['sequences'][0] as Map;
+    return (seq['tracks'] as List).any(
+      (t) => (t as Map)['kind'] == 'video' && t['locked'] == true,
+    );
+  }
+
+  InspectorEditOutcome applyInspectorSequenceFileLut(String cubeText) =>
+      _runInspectorEdit(
+        doc.SetFileLut(cubeText),
+        '已写入序列文件 LUT',
+        _lutRefusalText,
+        'pro-filelut',
+      );
+
+  InspectorEditOutcome removeInspectorSequenceFileLut() => _runInspectorEdit(
+    const doc.RemoveFileLut(),
+    '已移除序列文件 LUT',
+    _lutRefusalText,
+    'pro-filelut',
+  );
+
+  /// Push transition effect on the cut after [leftClipId], if any.
+  Map<String, dynamic>? pushTransitionForLeftClip(String leftClipId) {
+    for (final e in doc.pushTransitionEffects(nleDocument.toJson())) {
+      if ((e['parameters'] as Map)['leftClipId'] == leftClipId) {
+        return Map<String, dynamic>.from(e);
+      }
+    }
+    return null;
+  }
+
+  /// Right neighbour: same track, source clip starting exactly at left end.
+  String? pushRightNeighbourId(String leftClipId) {
+    final json = nleDocument.toJson();
+    final seq = json['sequences'][0] as Map;
+    for (final t in seq['tracks'] as List) {
+      final items = (t as Map)['items'] as List;
+      final left = items.where((c) => (c as Map)['id'] == leftClipId).toList();
+      if (left.isEmpty) continue;
+      final l = left.single as Map;
+      final cut =
+          doc.Q.fromJson(Map<String, dynamic>.from(l['timelineRange']['start'])) +
+          doc.Q.fromJson(
+            Map<String, dynamic>.from(l['timelineRange']['duration']),
+          );
+      final right = items
+          .where(
+            (c) =>
+                (c as Map)['source'] != null &&
+                doc.Q.fromJson(
+                      Map<String, dynamic>.from(c['timelineRange']['start']),
+                    ) ==
+                    cut,
+          )
+          .toList();
+      return right.length == 1 ? (right.single as Map)['id'] as String : null;
+    }
+    return null;
+  }
+
+  doc.FrameRate get sequenceFrameRateQ {
+    final fr = (nleDocument.toJson()['sequences'][0] as Map)['frameRate'];
+    return doc.FrameRate(fr['n'] as int, fr['d'] as int);
+  }
+
+  InspectorEditOutcome applyInspectorPushTransition(
+    String leftClipId, {
+    required String direction,
+    required int beforeFrames,
+    required int afterFrames,
+  }) {
+    if (beforeFrames < 0 ||
+        afterFrames < 0 ||
+        beforeFrames + afterFrames <= 0) {
+      const message = '转场前后帧数须为非负整数，且不能同时为 0：TRANSITION_RANGE；工程未改动';
+      status(message);
+      return const InspectorEditOutcome.refused('TRANSITION_RANGE', message);
+    }
+    final right = pushRightNeighbourId(leftClipId);
+    if (right == null) {
+      final message = '${_pushRefusalText('TRANSITION_NOT_ADJACENT')}：'
+          'TRANSITION_NOT_ADJACENT；工程未改动';
+      status(message);
+      return InspectorEditOutcome.refused('TRANSITION_NOT_ADJACENT', message);
+    }
+    final fps = sequenceFrameRateQ;
+    return _runInspectorEdit(
+      doc.SetPushTransition(
+        leftClipId,
+        right,
+        fps.frameTime(BigInt.from(beforeFrames)),
+        fps.frameTime(BigInt.from(afterFrames)),
+        direction: direction,
+      ),
+      '已写入推镜转场（$direction）',
+      _pushRefusalText,
+      'pro-push',
+    );
+  }
+
+  InspectorEditOutcome removeInspectorPushTransition(String leftClipId) {
+    final existing = pushTransitionForLeftClip(leftClipId);
+    if (existing == null) {
+      final message = '${_pushRefusalText('NOT_FOUND')}：NOT_FOUND；工程未改动';
+      status(message);
+      return InspectorEditOutcome.refused('NOT_FOUND', message);
+    }
+    return _runInspectorEdit(
+      doc.RemovePushTransition(existing['id'] as String),
+      '已移除推镜转场',
+      _pushRefusalText,
+      'pro-push',
+    );
+  }
+}
