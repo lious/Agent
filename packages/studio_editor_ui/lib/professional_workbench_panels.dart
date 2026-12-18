@@ -10,6 +10,9 @@ import 'professional_workbench_controller.dart';
 import 'professional_nle_adapter.dart';
 import 'motion_fx_inspector_panel.dart';
 import 'audio_diagnostics_dock.dart';
+import 'inspector_audio_gain_keyframe_controls.dart';
+import 'inspector_raster_keyframe_controls.dart';
+import 'sequence_background_rgba_strip.dart';
 import 'audio_loudness_limiter_panel.dart';
 import 'caption_delivery_diagnostics_dock.dart';
 import 'phase6_workbench_panels.dart';
@@ -130,6 +133,18 @@ class ProfessionalInspector extends StatelessWidget {
           ...switch (tab) {
             '基础' => [
               InspectorBasicTransformCropOpacityControls(controller: c),
+              SequenceBackgroundRgbaStrip(
+                document: c.nleDocument,
+                onEmitOperation: (op) => c.applyDocumentEditOperation(
+                  op,
+                  okMessage: '已更新序列背景',
+                  idPrefix: 'pro-seq-bg',
+                ),
+              ),
+              InspectorRasterKeyframeControls(
+                controller: c,
+                effectType: 'crop',
+              ),
             ],
             '动效' => [
               ..._motion(c),
@@ -170,6 +185,10 @@ class ProfessionalInspector extends StatelessWidget {
             '调色' => [
               ..._color(c),
               InspectorBasicColorControls(controller: c),
+              InspectorRasterKeyframeControls(
+                controller: c,
+                effectType: 'colorBasic',
+              ),
               ...phase11ColorMatchWidgets(c),
               ...phase14SecondaryGradeWidgets(c),
               ...phase15FilmOpticalWidgets(c),
@@ -196,6 +215,7 @@ class ProfessionalInspector extends StatelessWidget {
               InspectorMasterAudioControls(controller: c),
               if (loudnessController != null)
                 AudioLoudnessLimiterPanel(controller: loudnessController!),
+              InspectorAudioGainKeyframeControls(controller: c),
               AudioDiagnosticsDock(data: audioDiagnostics),
               ...phase6LoudnessWidgets(c),
               ...phase8VoiceEnhanceWidgets(c),
