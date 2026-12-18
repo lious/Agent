@@ -17,6 +17,9 @@ class DevicePairingPanel extends StatelessWidget {
     this.computeSchedule,
     this.computeScheduleListenable,
     this.computeCoordinator,
+    this.computeLiveDiagnosticsListenable,
+    this.onClearComputeLiveError,
+    this.onRefreshComputeSchedule,
   });
 
   /// When non-null, shown as the native / web peer host (PeerPanel or WebPeerPanel).
@@ -28,6 +31,10 @@ class DevicePairingPanel extends StatelessWidget {
   final ComputeSessionScheduleSnapshot? computeSchedule;
   final ValueListenable<ComputeSessionScheduleSnapshot>? computeScheduleListenable;
   final peer_compute.ComputeSessionCoordinator? computeCoordinator;
+  final ValueListenable<ComputeLiveDiagnosticsState>?
+      computeLiveDiagnosticsListenable;
+  final VoidCallback? onClearComputeLiveError;
+  final VoidCallback? onRefreshComputeSchedule;
 
   static ComputeSessionScheduleSnapshot defaultStandaloneSnapshot() =>
       ComputeSessionScheduleSnapshot.fromJobs(
@@ -39,23 +46,40 @@ class DevicePairingPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Widget buildCard(
+      ComputeSessionScheduleSnapshot snapshot,
+      ComputeLiveDiagnosticsState? diagnostics,
+    ) => ComputeScheduleStatusCard(
+      snapshot: snapshot,
+      liveDiagnostics: diagnostics,
+      onClearLiveError: onClearComputeLiveError,
+      onManualRefresh: onRefreshComputeSchedule,
+    );
+
+    Widget wrapWithDiagnostics(ComputeSessionScheduleSnapshot snapshot) {
+      if (computeLiveDiagnosticsListenable == null) {
+        return buildCard(snapshot, null);
+      }
+      return ValueListenableBuilder<ComputeLiveDiagnosticsState>(
+        valueListenable: computeLiveDiagnosticsListenable!,
+        builder: (context, diagnostics, _) => buildCard(snapshot, diagnostics),
+      );
+    }
+
     final Widget scheduleCard;
     if (computeSchedule != null) {
-      scheduleCard = ComputeScheduleStatusCard(snapshot: computeSchedule!);
+      scheduleCard = wrapWithDiagnostics(computeSchedule!);
     } else if (computeScheduleListenable != null) {
       scheduleCard = ValueListenableBuilder<ComputeSessionScheduleSnapshot>(
         valueListenable: computeScheduleListenable!,
-        builder: (context, snapshot, _) =>
-            ComputeScheduleStatusCard(snapshot: snapshot),
+        builder: (context, snapshot, _) => wrapWithDiagnostics(snapshot),
       );
     } else if (computeCoordinator != null) {
-      scheduleCard = ComputeScheduleStatusCard(
-        snapshot: computeCoordinator!.toScheduleSnapshot(),
+      scheduleCard = wrapWithDiagnostics(
+        computeCoordinator!.toScheduleSnapshot(),
       );
     } else {
-      scheduleCard = ComputeScheduleStatusCard(
-        snapshot: defaultStandaloneSnapshot(),
-      );
+      scheduleCard = wrapWithDiagnostics(defaultStandaloneSnapshot());
     }
     final honesty = ListTile(
       key: const Key('device-pairing-panel'),

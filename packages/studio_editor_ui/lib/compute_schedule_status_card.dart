@@ -8,10 +8,35 @@ library;
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_peer_ui/compute_schedule_view_model.dart';
 
+/// Immutable fail-closed live-stream diagnostics summary for
+/// [ComputeScheduleStatusCard].
+final class ComputeLiveDiagnosticsState {
+  const ComputeLiveDiagnosticsState({
+    this.lastErrorCode,
+    this.lastErrorMessage,
+    this.rejectedEventCount = 0,
+  });
+
+  final String? lastErrorCode;
+  final String? lastErrorMessage;
+  final int rejectedEventCount;
+
+  bool get hasActiveAlert => lastErrorCode != null;
+}
+
 class ComputeScheduleStatusCard extends StatelessWidget {
-  const ComputeScheduleStatusCard({super.key, required this.snapshot});
+  const ComputeScheduleStatusCard({
+    super.key,
+    required this.snapshot,
+    this.liveDiagnostics,
+    this.onClearLiveError,
+    this.onManualRefresh,
+  });
 
   final ComputeSessionScheduleSnapshot snapshot;
+  final ComputeLiveDiagnosticsState? liveDiagnostics;
+  final VoidCallback? onClearLiveError;
+  final VoidCallback? onManualRefresh;
 
   String _roleLabel(ComputeSessionRole role) => switch (role) {
     ComputeSessionRole.coordinator => '协调端 (coordinator)',
@@ -131,6 +156,64 @@ class ComputeScheduleStatusCard extends StatelessWidget {
                 child: Text(
                   '回退原因: ${snapshot.fallbackReason!}',
                   style: theme.textTheme.bodySmall,
+                ),
+              ),
+            ],
+            if (liveDiagnostics != null &&
+                (liveDiagnostics!.hasActiveAlert ||
+                    liveDiagnostics!.rejectedEventCount > 0)) ...[
+              const SizedBox(height: 8),
+              Container(
+                key: const Key('compute-live-alert-banner'),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: scheme.errorContainer.withValues(alpha: 0.35),
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(
+                    color: scheme.error.withValues(alpha: 0.5),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      liveDiagnostics!.hasActiveAlert
+                          ? '已隔离非法/越权实时事件（累计拦截 ${liveDiagnostics!.rejectedEventCount} 次，直连 RTC 仍按策略关闭）：'
+                              '${liveDiagnostics!.lastErrorCode}'
+                              '${liveDiagnostics!.lastErrorMessage != null && liveDiagnostics!.lastErrorMessage!.isNotEmpty ? ' · ${liveDiagnostics!.lastErrorMessage}' : ''}'
+                          : '累计已隔离非法/越权实时事件 ${liveDiagnostics!.rejectedEventCount} 次（上次有效调度快照已受保护，直连 RTC 仍按策略关闭）。',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.error,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        if (onClearLiveError != null)
+                          SizedBox(
+                            height: 48,
+                            child: OutlinedButton(
+                              key: const Key('compute-live-clear-error-button'),
+                              onPressed: liveDiagnostics!.hasActiveAlert
+                                  ? onClearLiveError
+                                  : null,
+                              child: const Text('清除提示'),
+                            ),
+                          ),
+                        if (onManualRefresh != null)
+                          SizedBox(
+                            height: 48,
+                            child: OutlinedButton(
+                              key: const Key('compute-live-refresh-button'),
+                              onPressed: onManualRefresh,
+                              child: const Text('手动刷新'),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
             ],
