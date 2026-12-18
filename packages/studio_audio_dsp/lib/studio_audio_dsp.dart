@@ -65,3 +65,4 @@ export 'src/extrastereo/extrastereo.dart';
 export 'src/dynaudnorm/dynaudnorm.dart';
 export 'src/apad/apad.dart';
 export 'src/finisher_bake/finisher_bake.dart';
+export 'src/limiter/v024_limiter_qualification.dart';
