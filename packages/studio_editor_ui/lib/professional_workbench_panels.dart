@@ -14,6 +14,7 @@ import 'phase6_workbench_panels.dart';
 import 'closed_items_entry_shell.dart';
 import 'inspector_file_lut_push_controls.dart';
 import 'inspector_dip_to_color_controls.dart';
+import 'inspector_iris_wipe_controls.dart';
 import 'inspector_speed_curve_editor.dart';
 import 'studio_platform_ux.dart';
 
@@ -152,6 +153,7 @@ class ProfessionalInspector extends StatelessWidget {
               InspectorSlideTransitionControls(controller: c),
               InspectorWipeTransitionControls(controller: c),
               InspectorDipToColorTransitionControls(controller: c),
+              InspectorIrisWipeTransitionControls(controller: c),
             ],
             '调色' => [
               ..._color(c),
