@@ -11,6 +11,7 @@ import 'package:studio_store/studio_store.dart';
 import 'peer_sync_channel.dart';
 
 export 'compute_schedule_bridge.dart';
+export 'compute_live_event_emitter.dart';
 
 
 String certificateFingerprint(X509Certificate certificate) =>
