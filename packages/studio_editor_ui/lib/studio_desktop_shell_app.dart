@@ -41,6 +41,7 @@ import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_editor_ui/workbench_session.dart';
 import 'package:studio_prefab_assets/studio_prefab_assets.dart';
 import 'package:studio_voice/voice_clone_surface.dart';
+import 'package:studio_peer_ui/compute_schedule_view_model.dart';
 import 'package:studio_voice/voice_consent.dart';
 
 export 'settings_capability_center.dart';
@@ -107,6 +108,7 @@ class StudioDesktopShellApp extends StatefulWidget {
     this.onWorkbenchSessionBound,
     this.voiceCloneSurface,
     this.fileLutCubeTextPicker,
+    this.computeSchedule,
   });
 
   final StudioPlatformUxKind? kindOverride;
@@ -180,6 +182,7 @@ class StudioDesktopShellApp extends StatefulWidget {
   final void Function(DesktopWorkbenchSession session)? onWorkbenchSessionBound;
   final VoiceCloneSurface? voiceCloneSurface;
   final FileLutCubeTextPicker? fileLutCubeTextPicker;
+  final ComputeSessionScheduleSnapshot? computeSchedule;
 
   @override
   State<StudioDesktopShellApp> createState() => StudioDesktopShellAppState();
@@ -330,6 +333,7 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
       packTransferDelegate: widget.packTransferDelegate,
       nativePeerPanel: widget.nativePeerPanel,
       pairingIsWeb: widget.pairingIsWeb,
+      computeSchedule: widget.computeSchedule,
       projectPort: widget.projectPort,
       collabPersisted: widget.collabPersisted,
       voiceConsentLedger: voiceCloneSurface.ledger,

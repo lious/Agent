@@ -354,12 +354,41 @@ final class EditorHwCodecController extends ChangeNotifier {
       fallbackReason: 'Host is not this platform; contract diagnostic only, not a real-device probe.',
     );
   }
+
+  /// Builds a read-only 4-platform [HwPortDiagnosticsReport] without mutating
+  /// any bridge session or handle ledger. Never claims real-device verification.
+  HwPortDiagnosticsReport buildPortDiagnosticsReport() {
+    final inventory = lastProbe?.inventory;
+    final policy = FfmpegLgplPolicy(requireLgplOnly: requireLgplOnly);
+    final renderNodePresent = lastProbe?.renderNodePresent ?? false;
+    final bridges = <HwCodecPort>[
+      AppleVideoToolboxBridge(runtime: AppleRuntime.macos),
+      AndroidMediaCodecBridge(),
+      WindowsD3d11MfBridge(),
+      LinuxVaapiPipeWireBridge(
+        renderNodePresent: renderNodePresent,
+        policy: policy,
+        inventory: inventory,
+      ),
+    ];
+    return HwPortDiagnosticsReport.fromBridges(
+      bridges: bridges,
+      inventory: inventory,
+      policy: policy,
+      vaapiRenderNodePresent: renderNodePresent,
+    );
+  }
 }
 
 class HwCodecDiagnosticsPanel extends StatefulWidget {
-  const HwCodecDiagnosticsPanel({super.key, required this.controller});
+  const HwCodecDiagnosticsPanel({
+    super.key,
+    required this.controller,
+    this.portReport,
+  });
 
   final EditorHwCodecController controller;
+  final HwPortDiagnosticsReport? portReport;
 
   @override
   State<HwCodecDiagnosticsPanel> createState() =>
@@ -442,10 +471,14 @@ class _HwCodecDiagnosticsPanelState extends State<HwCodecDiagnosticsPanel> {
                 ),
               Wrap(
                 spacing: 8,
+                runSpacing: 8,
                 children: [
                   for (final platform in HwPortPlatform.values)
                     OutlinedButton(
                       key: Key('hw-codec-platform-${platform.name}'),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                      ),
                       onPressed: () => controller.selectPlatform(platform),
                       child: Text(switch (platform) {
                         HwPortPlatform.apple => 'Apple (I-016)',
@@ -458,21 +491,34 @@ class _HwCodecDiagnosticsPanelState extends State<HwCodecDiagnosticsPanel> {
                       in EditorHwCodecController.officialEncoders)
                     OutlinedButton(
                       key: Key('hw-codec-encoder-$encoder'),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                      ),
                       onPressed: () =>
                           controller.selectRequestedEncoder(encoder),
                       child: Text(encoder),
                     ),
                   OutlinedButton(
                     key: const Key('hw-codec-apply-policy'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
                     onPressed: controller.applyPolicySelection,
                     child: const Text('Apply LGPL policy'),
                   ),
                   OutlinedButton(
                     key: const Key('hw-codec-inspect-bridge'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
                     onPressed: controller.inspectSelectedBridge,
                     child: const Text('Inspect bridge'),
                   ),
                 ],
+              ),
+              _HwPortDiagnosticsReportCard(
+                report:
+                    widget.portReport ?? controller.buildPortDiagnosticsReport(),
               ),
               if (controller.lastSelection != null)
                 ListTile(
@@ -502,6 +548,150 @@ class _HwCodecDiagnosticsPanelState extends State<HwCodecDiagnosticsPanel> {
           ),
         );
       },
+    );
+  }
+}
+
+
+class _HwPortDiagnosticsReportCard extends StatelessWidget {
+  const _HwPortDiagnosticsReportCard({required this.report});
+
+  final HwPortDiagnosticsReport report;
+
+  String _platformTitle(HwPortPlatform platform) => switch (platform) {
+    HwPortPlatform.apple => 'Apple · VideoToolbox (I-016)',
+    HwPortPlatform.android => 'Android · MediaCodec (I-017)',
+    HwPortPlatform.windows => 'Windows · D3D11/MF (I-018)',
+    HwPortPlatform.linux => 'Linux · VAAPI/PipeWire (I-019)',
+  };
+
+  String _maturityLabel(HwPortMaturity maturity) => switch (maturity) {
+    HwPortMaturity.planned => 'planned（仅契约，未实机验证）',
+    HwPortMaturity.contractVerifiedLinuxOnly =>
+      'contractVerifiedLinuxOnly（仅 Linux 契约验证）',
+    // Never claim real-device verification from this UI layer.
+    HwPortMaturity.realDeviceVerified => 'planned（未实机验收）',
+  };
+
+  String _verdictLabel(HwLgplPolicyVerdict verdict) => switch (verdict) {
+    HwLgplPolicyVerdict.lgplHardware => 'lgplHardware',
+    HwLgplPolicyVerdict.lgplCpuFallback => 'lgplCpuFallback',
+    HwLgplPolicyVerdict.gplForbidden => 'gplForbidden',
+    HwLgplPolicyVerdict.codecNotAvailable => 'codecNotAvailable',
+    HwLgplPolicyVerdict.notProbed => 'notProbed',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Card(
+      key: const Key('hw-codec-port-report-card'),
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10),
+        side: BorderSide(color: scheme.outlineVariant),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              '四平台硬件编解码端口只读诊断报告',
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 6),
+            KeyedSubtree(
+              key: const Key('hw-codec-port-report-summary'),
+              child: Text(
+                'hasAnyRealDeviceVerification: false · '
+                'activeHandles: ${report.totalActiveHandles} · '
+                'doubleReleaseAttempts: ${report.totalDoubleReleaseAttempts}',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            for (final status in report.platforms)
+              Container(
+                key: Key('hw-codec-port-row-${status.platform.name}'),
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerHighest.withValues(alpha: 0.45),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: scheme.outlineVariant),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            _platformTitle(status.platform),
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        Container(
+                          key: Key(
+                            'hw-codec-port-verdict-${status.platform.name}',
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: scheme.surfaceContainerLow,
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: scheme.outlineVariant),
+                          ),
+                          child: Text(
+                            _verdictLabel(status.lgplPolicyVerdict),
+                            style: theme.textTheme.labelSmall,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    KeyedSubtree(
+                      key: Key(
+                        'hw-codec-port-maturity-${status.platform.name}',
+                      ),
+                      child: Text(
+                        '成熟度: ${_maturityLabel(status.maturity)}',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      [
+                        if (status.selectedEncoder != null)
+                          'encoder: ${status.selectedEncoder}',
+                        if (status.refusalCode != null)
+                          'refusal: ${status.refusalCode}',
+                        'activeHandles: ${status.activeHandles}',
+                        if (status.doubleReleaseAttempts > 0)
+                          'doubleReleaseAttempts: ${status.doubleReleaseAttempts}',
+                        if (status.fallbackReason != null)
+                          status.fallbackReason!,
+                      ].join(' · '),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }
