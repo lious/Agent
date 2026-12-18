@@ -71,6 +71,7 @@ export 'restore_version.dart';
 export 'luma_wipe.dart';
 export 'push_transition.dart';
 export 'slide_transition.dart';
+export 'wipe_transition.dart';
 export 'speed_curve.dart';
 export 'effect_availability_display.dart';
 export 'speed_mapping_display.dart';

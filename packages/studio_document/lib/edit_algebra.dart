@@ -287,6 +287,38 @@ final class RemoveSlideTransition extends EditOperation {
   };
 }
 
+final class SetWipeTransition extends EditOperation {
+  const SetWipeTransition(
+    this.leftClipId,
+    this.rightClipId,
+    this.before,
+    this.after, {
+    this.direction = wipeTransitionDefaultDirection,
+  });
+  final String leftClipId, rightClipId;
+  final Q before, after;
+  final String direction;
+  @override
+  Map<String, Object?> toJson() => {
+    'kind': 'setWipeTransition',
+    'leftClipId': leftClipId,
+    'rightClipId': rightClipId,
+    'before': before.toJson(),
+    'after': after.toJson(),
+    'direction': direction,
+  };
+}
+
+final class RemoveWipeTransition extends EditOperation {
+  const RemoveWipeTransition(this.effectId);
+  final String effectId;
+  @override
+  Map<String, Object?> toJson() => {
+    'kind': 'removeWipeTransition',
+    'effectId': effectId,
+  };
+}
+
 final class SetSpeedCurve extends EditOperation {
   const SetSpeedCurve(this.clipId, this.points);
   final String clipId;
@@ -642,6 +674,101 @@ ProjectDocument _slideTransitionEdit(
   return result;
 }
 
+ProjectDocument _wipeTransitionEdit(
+  ProjectDocument before,
+  EditOperation op,
+  VersionAllocator version,
+  IdAllocator id,
+) {
+  final d = before.toJson(), seq = d['sequences'][0];
+  final effects = d['effects'] as List;
+  final tracks = seq['tracks'] as List;
+  if (op is RemoveWipeTransition) {
+    final found = effects.where((e) => e['id'] == op.effectId).toList();
+    if (found.isEmpty || !isWipeTransitionEffect(found.single as Map)) {
+      throw const StudioException('NOT_FOUND');
+    }
+    final p = found.single['parameters'] as Map;
+    final matches = tracks.where((t) => t['id'] == p['trackId']).toList();
+    if (matches.length != 1) throw const StudioException('NOT_FOUND');
+    _requireLumaTargetsUnlocked(matches.single, [
+      p['leftClipId'] as String,
+      p['rightClipId'] as String,
+    ]);
+    effects.removeWhere((e) => e['id'] == op.effectId);
+  } else {
+    final x = op as SetWipeTransition;
+    if (!wipeTransitionDirections.contains(x.direction)) {
+      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+    }
+    final matches = tracks
+        .where((t) => (t['items'] as List).any((c) => c['id'] == x.leftClipId))
+        .toList();
+    if (matches.length != 1) throw const StudioException('CLIP_NOT_FOUND');
+    final track = matches.single;
+    _requireLumaTargetsUnlocked(track, [x.leftClipId, x.rightClipId]);
+    final items = track['items'] as List;
+    if (!items.any((c) => c['id'] == x.rightClipId)) {
+      throw const StudioException('CLIP_NOT_FOUND');
+    }
+    final left = items.singleWhere((c) => c['id'] == x.leftClipId);
+    final cut =
+        Q.fromJson(left['timelineRange']['start']) +
+        Q.fromJson(left['timelineRange']['duration']);
+    final old = effects
+        .where(
+          (e) =>
+              isWipeTransitionEffect(e as Map) &&
+              e['parameters']['leftClipId'] == x.leftClipId &&
+              e['parameters']['rightClipId'] == x.rightClipId,
+        )
+        .toList();
+    if (old.isNotEmpty &&
+        Q.fromJson(old.single['parameters']['before']) == x.before &&
+        Q.fromJson(old.single['parameters']['after']) == x.after &&
+        old.single['parameters']['direction'] == x.direction &&
+        old.single['enabled'] == true) {
+      return before;
+    }
+    final eid = old.isEmpty ? id() : old.single['id'] as String;
+    effects.removeWhere((e) => e['id'] == eid);
+    effects.add({
+      'id': eid,
+      'version': version(eid),
+      'owner': {'kind': 'sequence', 'id': seq['id']},
+      'pluginVersion': wipeTransitionPluginVersion,
+      'enabled': true,
+      'keyframes': [],
+      'extensions': <String, dynamic>{},
+      'type': wipeTransitionEffectType,
+      'parameters': {
+        'sequenceId': seq['id'],
+        'trackId': track['id'],
+        'leftClipId': x.leftClipId,
+        'rightClipId': x.rightClipId,
+        'cut': cut.toJson(),
+        'before': x.before.toJson(),
+        'after': x.after.toJson(),
+        'direction': x.direction,
+      },
+    });
+  }
+  if (hasWipeTransitionEffects(d)) {
+    final features = List<String>.from(d['requiredFeatures'] as List);
+    if (!features.contains(wipeTransitionRequiredFeature)) {
+      d['requiredFeatures'] = [...features, wipeTransitionRequiredFeature];
+    }
+  } else {
+    d['requiredFeatures'] = [
+      for (final f in d['requiredFeatures'] as List)
+        if (f != wipeTransitionRequiredFeature) f,
+    ];
+  }
+  seq['version'] = version(seq['id']);
+  final result = ProjectDocument.fromJson(d);
+  requireLocalEditingWritable(result);
+  return result;
+}
 
 ProjectDocument _speedCurveEdit(
   ProjectDocument before,
@@ -736,7 +863,8 @@ ProjectDocument _speedCurveEdit(
       final type = (e as Map)['type'];
       if (type != lumaWipeEffectType &&
           type != pushTransitionEffectType &&
-          type != slideTransitionEffectType) {
+          type != slideTransitionEffectType &&
+          type != wipeTransitionEffectType) {
         continue;
       }
       final p = e['parameters'] as Map?;
@@ -1766,6 +1894,9 @@ ProjectDocument applyEdit(
   if (operation is SetSlideTransition || operation is RemoveSlideTransition) {
     return _slideTransitionEdit(before, operation, nextVersion, newId);
   }
+  if (operation is SetWipeTransition || operation is RemoveWipeTransition) {
+    return _wipeTransitionEdit(before, operation, nextVersion, newId);
+  }
   if (operation is SetSpeedCurve || operation is RemoveSpeedCurve) {
     return _speedCurveEdit(before, operation, nextVersion, newId);
   }
@@ -2209,6 +2340,8 @@ ProjectDocument applyEdit(
     case RemovePushTransition():
     case SetSlideTransition():
     case RemoveSlideTransition():
+    case SetWipeTransition():
+    case RemoveWipeTransition():
     case SetSpeedCurve():
     case RemoveSpeedCurve():
     case SetFileLut():

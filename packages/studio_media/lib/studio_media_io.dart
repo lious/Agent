@@ -111,6 +111,7 @@ final class NativeMedia {
     Map<String, dynamic>? lumaWipe,
     Map<String, dynamic>? push,
     Map<String, dynamic>? slide,
+    Map<String, dynamic>? wipe,
   }) {
     if (capabilities['sourcePreview128'] != true) {
       throw const StudioException('PREVIEW_ADAPTER_UNAVAILABLE');
@@ -119,11 +120,16 @@ final class NativeMedia {
       if (lumaWipe != null) 1,
       if (push != null) 1,
       if (slide != null) 1,
+      if (wipe != null) 1,
     ].length;
     if (transitionCount > 1) {
       throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
     }
-    if (slide != null) {
+    if (wipe != null) {
+      if (secondary == null || capabilities['wipeTransitionCpuV1'] != true) {
+        throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+      }
+    } else if (slide != null) {
       if (secondary == null || capabilities['slideTransitionCpuV1'] != true) {
         throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
       }
@@ -159,11 +165,16 @@ final class NativeMedia {
       'transform2d': ?transform2d,
       'rasterEffects': ?rasterEffects,
       'secondary': ?secondary,
-      if (secondary != null && lumaWipe == null && push == null && slide == null)
+      if (secondary != null &&
+          lumaWipe == null &&
+          push == null &&
+          slide == null &&
+          wipe == null)
         'mixQ16': mixQ16,
       'lumaWipe': ?lumaWipe,
       'push': ?push,
       'slide': ?slide,
+      'wipe': ?wipe,
     });
     return Isolate.run(
       () => NativeMedia._attach(path, ns, h)._call('sm_preview', recipe),

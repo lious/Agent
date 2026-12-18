@@ -170,14 +170,22 @@ void requireAdmittedRequiredFeatures(Map<String, dynamic> d) {
     throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
   }
   final unique = features.toSet();
-  // push/slide/speedCurve feature ids (avoid circular import on those modules)
+  // push/slide/wipe/speedCurve feature ids (avoid circular import on those modules)
   const pushFeature = 'studio.craft.push-transition.v1';
   const pushType = 'studio.fx/pushTransition';
   const slideFeature = 'studio.craft.slide-transition.v1';
   const slideType = 'studio.fx/slideTransition';
+  const wipeFeature = 'studio.craft.wipe-transition.v1';
+  const wipeType = 'studio.fx/wipeTransition';
   const speedFeature = 'studio.craft.speed-curve.v1';
   const speedType = 'studio.fx/speedCurve';
-  final admitted = {lumaWipeRequiredFeature, pushFeature, slideFeature, speedFeature};
+  final admitted = {
+    lumaWipeRequiredFeature,
+    pushFeature,
+    slideFeature,
+    wipeFeature,
+    speedFeature,
+  };
   final other = unique.difference(admitted);
   if (other.isNotEmpty) {
     throw StudioException('FEATURE_NOT_IMPLEMENTED', 'requiredFeatures');
@@ -195,6 +203,12 @@ void requireAdmittedRequiredFeatures(Map<String, dynamic> d) {
     (e) => (e as Map)['type'] == slideType,
   );
   if (unique.contains(slideFeature) != hasSlide) {
+    throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+  }
+  final hasWipe = (d['effects'] as List).any(
+    (e) => (e as Map)['type'] == wipeType,
+  );
+  if (unique.contains(wipeFeature) != hasWipe) {
     throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
   }
   final hasSpeed = (d['effects'] as List).any(

@@ -153,6 +153,15 @@ Map<String, dynamic> projectJsonWithSingleVideoTrack({
           if (f != 'studio.craft.slide-transition.v1') f,
       ];
     }
+    final hasWipe = remainingEffects.any(
+      (e) => e is Map && e['type'] == 'studio.fx/wipeTransition',
+    );
+    if (!hasWipe && d['requiredFeatures'] is List) {
+      d['requiredFeatures'] = [
+        for (final f in d['requiredFeatures'] as List)
+          if (f != 'studio.craft.wipe-transition.v1') f,
+      ];
+    }
     // G3: same for speed-curve effects owned by clips on removed video tracks.
     final hasSpeedCurve = remainingEffects.any(
       (e) => e is Map && e['type'] == 'studio.fx/speedCurve',
@@ -181,7 +190,8 @@ bool _keepEffectOnSingleVideoTrackCopy(
     return keptClipIds.contains(owner['id']);
   }
   if (raw['type'] == 'studio.fx/pushTransition' ||
-      raw['type'] == 'studio.fx/slideTransition') {
+      raw['type'] == 'studio.fx/slideTransition' ||
+      raw['type'] == 'studio.fx/wipeTransition') {
     final params = raw['parameters'];
     if (params is Map &&
         keptVideoTrackId != null &&
