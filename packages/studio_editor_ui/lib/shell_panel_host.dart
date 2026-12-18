@@ -3,6 +3,8 @@
 /// library does not import dart:io.
 library;
 
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_voice/voice_consent.dart';
@@ -24,6 +26,7 @@ import 'package:studio_editor_ui/release_compliance_panel.dart';
 import 'package:studio_editor_ui/studio_platform_ux.dart';
 import 'package:studio_editor_ui/device_pairing_panel.dart';
 import 'package:studio_hw_codec_ports/studio_hw_codec_ports.dart';
+import 'package:studio_peer_ui/compute_live_bridge_adapter.dart';
 import 'package:studio_peer_ui/compute_schedule_view_model.dart';
 import 'package:studio_peer_ui/compute_session_coordinator.dart' as peer_compute;
 import 'package:studio_editor_ui/subscription_paywall.dart';
@@ -38,6 +41,8 @@ final class ShellPanelControllers {
     bool pairingIsWeb = false,
     this.computeSchedule,
     peer_compute.ComputeSessionCoordinator? computeCoordinator,
+    Listenable? computeScheduleTrigger,
+    Stream<Map<String, Object?>>? computeLiveEvents,
     this.hwPortReport,
     this.collabPersisted = false,
     VoiceConsentLedger? voiceConsentLedger,
@@ -97,6 +102,14 @@ final class ShellPanelControllers {
     computeScheduleNotifier = ValueNotifier<ComputeSessionScheduleSnapshot>(
       computeSchedule ?? this.computeCoordinator.toScheduleSnapshot(),
     );
+    _computeScheduleTrigger = computeScheduleTrigger;
+    _computeScheduleTrigger?.addListener(_onComputeScheduleTrigger);
+    if (computeLiveEvents != null) {
+      _computeLiveSubscription = computeLiveEvents.listen(
+        _onComputeLiveEvent,
+        onError: _onComputeLiveStreamError,
+      );
+    }
   }
 
   late final EditorModelCatalogController catalog;
@@ -121,7 +134,46 @@ final class ShellPanelControllers {
   late final peer_compute.ComputeSessionCoordinator computeCoordinator;
   late final ValueNotifier<ComputeSessionScheduleSnapshot> computeScheduleNotifier;
 
+  Listenable? _computeScheduleTrigger;
+  StreamSubscription<Map<String, Object?>>? _computeLiveSubscription;
+  StudioException? _lastComputeLiveError;
+  bool _disposed = false;
+
+  /// Latest fail-closed error rejected from `computeLiveEvents`, or null when
+  /// the most recent event succeeded.
+  StudioException? get lastComputeLiveError => _lastComputeLiveError;
+
+  void _onComputeScheduleTrigger() {
+    if (_disposed) return;
+    refreshComputeSchedule();
+  }
+
+  void _onComputeLiveEvent(Map<String, Object?> liveJson) {
+    if (_disposed) return;
+    try {
+      final parsed = computeScheduleSnapshotFromLiveJson(liveJson);
+      _lastComputeLiveError = null;
+      computeScheduleNotifier.value = parsed;
+    } on StudioException catch (error) {
+      // Fail-closed: preserve last valid snapshot without polluting UI state.
+      _lastComputeLiveError = error;
+    } catch (error) {
+      _lastComputeLiveError = StudioException(
+        'COMPUTE_LIVE_SNAPSHOT_INVALID',
+        error.toString(),
+      );
+    }
+  }
+
+  void _onComputeLiveStreamError(Object error, StackTrace _) {
+    if (_disposed) return;
+    _lastComputeLiveError = error is StudioException
+        ? error
+        : StudioException('COMPUTE_LIVE_STREAM_ERROR', error.toString());
+  }
+
   void refreshComputeSchedule({String? customFallbackReason}) {
+    if (_disposed) return;
     computeScheduleNotifier.value = computeCoordinator.toScheduleSnapshot(
       customFallbackReason: customFallbackReason,
     );
@@ -194,6 +246,14 @@ final class ShellPanelControllers {
   }
 
   void dispose() {
+    _disposed = true;
+    _computeScheduleTrigger?.removeListener(_onComputeScheduleTrigger);
+    _computeScheduleTrigger = null;
+    final sub = _computeLiveSubscription;
+    _computeLiveSubscription = null;
+    if (sub != null) {
+      unawaited(sub.cancel());
+    }
     catalog.dispose();
     aiActions.dispose();
     collab.dispose();

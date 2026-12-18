@@ -115,6 +115,8 @@ class StudioDesktopShellApp extends StatefulWidget {
     this.touchTrimPreviewController,
     this.onCommitTouchTrim,
     this.computeCoordinator,
+    this.computeScheduleTrigger,
+    this.computeLiveEvents,
   });
 
   final StudioPlatformUxKind? kindOverride;
@@ -192,6 +194,8 @@ class StudioDesktopShellApp extends StatefulWidget {
   final TouchTrimPreviewController? touchTrimPreviewController;
   final ValueChanged<doc.EditOperation>? onCommitTouchTrim;
   final peer_compute.ComputeSessionCoordinator? computeCoordinator;
+  final Listenable? computeScheduleTrigger;
+  final Stream<Map<String, Object?>>? computeLiveEvents;
 
   @override
   State<StudioDesktopShellApp> createState() => StudioDesktopShellAppState();
@@ -363,6 +367,8 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
       pairingIsWeb: widget.pairingIsWeb,
       computeSchedule: widget.computeSchedule,
       computeCoordinator: widget.computeCoordinator,
+      computeScheduleTrigger: widget.computeScheduleTrigger,
+      computeLiveEvents: widget.computeLiveEvents,
       projectPort: widget.projectPort,
       collabPersisted: widget.collabPersisted,
       voiceConsentLedger: voiceCloneSurface.ledger,
