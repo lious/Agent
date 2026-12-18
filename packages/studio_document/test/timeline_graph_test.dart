@@ -89,10 +89,25 @@ void main() {
         ),
       ),
     );
+    // PEC G15 (4/4 approved plan d297019d): opaque non-black background is
+    // admitted; transparent background stays fail-closed.
     d['sequences'][0]['backgroundRGBA'] = [1, 0, 0, 1];
+    expect(TimelineVideoGraph(ProjectDocument.fromJson(d)).backgroundRgba8, [
+      255,
+      0,
+      0,
+      255,
+    ]);
+    d['sequences'][0]['backgroundRGBA'] = [1, 0, 0, 0.5];
     expect(
       () => TimelineVideoGraph(ProjectDocument.fromJson(d)),
-      throwsA(isA<StudioException>()),
+      throwsA(
+        isA<StudioException>().having(
+          (e) => e.code,
+          'code',
+          'TIMELINE_BACKGROUND_UNSUPPORTED',
+        ),
+      ),
     );
   });
 }

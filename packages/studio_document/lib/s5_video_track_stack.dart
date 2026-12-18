@@ -47,6 +47,50 @@ void sourceOverVideoTrackRgba({
   }
 }
 
+/// PEC G15: parse sequence `backgroundRGBA` as an opaque canvas background.
+///
+/// Admitted: exactly 4 finite numbers, `0 <= r, g, b <= 1` and `a == 1`
+/// (transparent canvas backgrounds stay unsupported). Returns the 8-bit
+/// BT.709-encoded `[R, G, B, 255]` with `u8(c) = (c * 255).round()`, or null
+/// when the value is not an admitted opaque background (callers refuse with
+/// their own fail-closed code).
+List<int>? parseOpaqueSequenceBackgroundRgba(Object? raw) {
+  if (raw is! List || raw.length != 4) return null;
+  final out = <int>[];
+  for (var i = 0; i < 4; i++) {
+    final v = raw[i];
+    if (v is! num) return null;
+    final d = v.toDouble();
+    if (!d.isFinite || d < 0.0 || d > 1.0) return null;
+    out.add((d * 255.0).round().clamp(0, 255));
+  }
+  if (raw[3] != 1) return null;
+  out[3] = 255;
+  return List<int>.unmodifiable(out);
+}
+
+/// Opaque program canvas filled with [backgroundRgba8] (PEC G15).
+Uint8List opaqueProgramBackgroundRgba(
+  int width,
+  int height,
+  List<int> backgroundRgba8,
+) {
+  if (width < 1 || height < 1) {
+    throw const StudioException('FRAME_SIZE_LIMIT');
+  }
+  if (backgroundRgba8.length != 4) {
+    throw const StudioException('TIMELINE_BACKGROUND_UNSUPPORTED');
+  }
+  final rgba = Uint8List(width * height * 4);
+  for (var i = 0; i < rgba.length; i += 4) {
+    rgba[i] = backgroundRgba8[0];
+    rgba[i + 1] = backgroundRgba8[1];
+    rgba[i + 2] = backgroundRgba8[2];
+    rgba[i + 3] = 255;
+  }
+  return rgba;
+}
+
 /// Opaque black program canvas (design sequence backgroundRGBA [0,0,0,1]).
 Uint8List opaqueBlackProgramRgba(int width, int height) {
   if (width < 1 || height < 1) {
@@ -346,9 +390,16 @@ Uint8List composeVideoTrackStackLinearLightReference({
   required int width,
   required int height,
   required List<LinearTrackStackLayer> layers,
+
+  /// PEC G15: opaque canvas background `[R, G, B, 255]` used as the linear-light
+  /// bottom cloth. Defaults to opaque black (legacy G12 behavior).
+  List<int> backgroundRgba8 = const [0, 0, 0, 255],
 }) {
   if (width < 1 || height < 1) {
     throw const StudioException('FRAME_SIZE_LIMIT');
+  }
+  if (backgroundRgba8.length != 4) {
+    throw const StudioException('TIMELINE_BACKGROUND_UNSUPPORTED');
   }
   final pixelCount = width * height;
   final expectedBytes = pixelCount * 4;
@@ -358,6 +409,18 @@ Uint8List composeVideoTrackStackLinearLightReference({
     }
   }
   final acc = Float32List(pixelCount * 3);
+  if (backgroundRgba8[0] != 0 ||
+      backgroundRgba8[1] != 0 ||
+      backgroundRgba8[2] != 0) {
+    final bgR = decodeBt709(backgroundRgba8[0]);
+    final bgG = decodeBt709(backgroundRgba8[1]);
+    final bgB = decodeBt709(backgroundRgba8[2]);
+    for (var p = 0; p < pixelCount; p++) {
+      acc[p * 3] = bgR;
+      acc[p * 3 + 1] = bgG;
+      acc[p * 3 + 2] = bgB;
+    }
+  }
   for (final layer in layers) {
     if (layer.opacityQ16 <= 0) continue;
     final opacity = (layer.opacityQ16.clamp(0, 65536)) / 65536.0;
