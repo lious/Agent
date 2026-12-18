@@ -46,6 +46,8 @@ export 'workbench_live_preview.dart';
 export 'playback_perf_hud_strip.dart';
 export 'os_clipboard.dart';
 export 'timeline_touch_gesture_coordinator.dart';
+export 'touch_trim_preview_controller.dart';
+export 'touch_trim_preview_overlay.dart';
 
 import 'package:studio_peer_ui/studio_peer_ui.dart';
 

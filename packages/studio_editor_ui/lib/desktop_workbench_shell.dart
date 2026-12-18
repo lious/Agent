@@ -34,6 +34,8 @@ import 'package:studio_editor_ui/workbench_session.dart';
 import 'package:studio_editor_ui/proxy_prerender_workbench_bar.dart';
 import 'package:studio_editor_ui/playback_perf_hud_strip.dart';
 import 'package:studio_editor_ui/export_rail_taskbar.dart';
+import 'package:studio_editor_ui/touch_trim_preview_controller.dart';
+import 'package:studio_editor_ui/touch_trim_preview_overlay.dart';
 import 'package:studio_prefab_assets/studio_prefab_assets.dart';
 
 class DesktopWorkbenchShell extends StatelessWidget {
@@ -68,6 +70,8 @@ class DesktopWorkbenchShell extends StatelessWidget {
     this.programAudioEvaluator,
     this.programAudioScratchDirectory,
     this.fileLutCubeTextPicker,
+    this.touchTrimPreviewController,
+    this.onCommitTouchTrim,
   });
 
   final DesktopWorkbenchSession session;
@@ -98,6 +102,8 @@ class DesktopWorkbenchShell extends StatelessWidget {
   final doc.ProductShellProgramAudioEvaluator? programAudioEvaluator;
   final String? programAudioScratchDirectory;
   final FileLutCubeTextPicker? fileLutCubeTextPicker;
+  final TouchTrimPreviewController? touchTrimPreviewController;
+  final ValueChanged<doc.EditOperation>? onCommitTouchTrim;
 
   @override
   Widget build(BuildContext context) {
@@ -207,6 +213,8 @@ class DesktopWorkbenchShell extends StatelessWidget {
                         profile: profile,
                         layout: layout,
                         height: requestedDockHeight,
+                        touchTrimPreviewController: touchTrimPreviewController,
+                        onCommitTouchTrim: onCommitTouchTrim,
                       ),
                     ),
                   ],
@@ -1076,6 +1084,8 @@ class _TimelineDock extends StatelessWidget {
     required this.profile,
     required this.layout,
     required this.height,
+    this.touchTrimPreviewController,
+    this.onCommitTouchTrim,
   });
 
   final DesktopWorkbenchSession session;
@@ -1086,6 +1096,8 @@ class _TimelineDock extends StatelessWidget {
   final StudioPlatformUxProfile profile;
   final WorkbenchLayoutWidth layout;
   final double height;
+  final TouchTrimPreviewController? touchTrimPreviewController;
+  final ValueChanged<doc.EditOperation>? onCommitTouchTrim;
 
   @override
   Widget build(BuildContext context) {
@@ -1174,12 +1186,28 @@ class _TimelineDock extends StatelessWidget {
                           },
                         ),
                       Expanded(
-                        child: ProTimelineEditor(
-                          session: session,
-                          audioPeaks: audioPeaks,
-                          mediaSources: mediaSources,
-                          filmstripCache: filmstripCache,
-                          waveformCache: waveformCache,
+                        child: Stack(
+                          children: [
+                            Positioned.fill(
+                              child: ProTimelineEditor(
+                                session: session,
+                                audioPeaks: audioPeaks,
+                                mediaSources: mediaSources,
+                                filmstripCache: filmstripCache,
+                                waveformCache: waveformCache,
+                              ),
+                            ),
+                            if (touchTrimPreviewController != null)
+                              Positioned(
+                                top: 6,
+                                left: 8,
+                                right: 8,
+                                child: TouchTrimPreviewOverlay(
+                                  controller: touchTrimPreviewController!,
+                                  onCommitOperation: onCommitTouchTrim,
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                     ],
