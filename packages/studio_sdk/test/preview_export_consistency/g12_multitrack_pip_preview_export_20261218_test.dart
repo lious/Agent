@@ -655,7 +655,7 @@ void main() {
       expect(mutedCenter[2], lessThan(40));
     });
 
-    test('upper-track transition refused with S5_MULTITRACK_UPPER_TRANSITION_UNSUPPORTED; bottom-track dissolve + upper PiP admitted', () async {
+    test('upper-track slide refused with S5_MULTITRACK_UPPER_TRANSITION_UNSUPPORTED; upper-track dissolve and push admitted; bottom-track dissolve + upper PiP admitted', () async {
       if (lib == null) fail('native libstudio_media.so required');
       final root = Directory.systemTemp.createTempSync('g12-upper-trans-');
       addTearDown(() => root.deleteSync(recursive: true));
@@ -735,7 +735,7 @@ void main() {
       final aCenter = _rgbaAt(aMon.rgba, aMon.width, aMon.width ~/ 2, aMon.height ~/ 2);
       expect(aCenter[1] + aCenter[2], greaterThan(140));
 
-      // Non-dissolve upper-track transition (push) STILL fails closed on both preview & export.
+      // PEC G19: upper-track push is admitted; preview and export agree byte for byte.
       final upperPush = Map<String, dynamic>.from(base);
       upperPush['transitions'] = <dynamic>[];
       upperPush['requiredFeatures'] = [
@@ -765,8 +765,47 @@ void main() {
           'extensions': <String, dynamic>{},
         },
       ];
+      final pMon = await _monitorDisplay(w, upperPush, deliveryFrameIndex: 15);
+      final pExp = await _exportPreEncoderDisplay(w, upperPush, deliveryFrameIndex: 15);
+      expect(_bytesEqual(pMon.rgba, pExp.rgba), isTrue);
+      // push left at midpoint: outgoing (blue, items[1]) on the left, incoming (green, items[2]) on the right.
+      final pLeft = _rgbaAt(pMon.rgba, pMon.width, 4, pMon.height ~/ 2);
+      final pRight = _rgbaAt(pMon.rgba, pMon.width, pMon.width - 5, pMon.height ~/ 2);
+      expect(pLeft[2], greaterThan(140), reason: 'outgoing blue left $pLeft');
+      expect(pRight[1], greaterThan(60), reason: 'incoming green right $pRight');
+
+      // Other non-dissolve upper-track transition (slide) STILL fails closed on both preview & export.
+      final upperSlide = Map<String, dynamic>.from(base);
+      upperSlide['transitions'] = <dynamic>[];
+      upperSlide['requiredFeatures'] = [
+        ...List<String>.from(upperSlide['requiredFeatures'] as List? ?? const []),
+        'studio.craft.slide-transition.v1',
+      ];
+      upperSlide['effects'] = [
+        ...List<dynamic>.from(upperSlide['effects'] as List? ?? const []),
+        {
+          'id': const Uuid().v7(),
+          'version': '1',
+          'owner': {'kind': 'sequence', 'id': seq['id']},
+          'type': 'studio.fx/slideTransition',
+          'pluginVersion': '1.0.0',
+          'enabled': true,
+          'parameters': {
+            'sequenceId': seq['id'],
+            'trackId': v1Id,
+            'leftClipId': c1['id'],
+            'rightClipId': c2['id'],
+            'cut': {'n': '1', 'd': 2},
+            'before': {'n': '1', 'd': 6},
+            'after': {'n': '1', 'd': 6},
+            'direction': 'left',
+          },
+          'keyframes': <dynamic>[],
+          'extensions': <String, dynamic>{},
+        },
+      ];
       await expectLater(
-        () => _monitorDisplay(w, upperPush, deliveryFrameIndex: 15),
+        () => _monitorDisplay(w, upperSlide, deliveryFrameIndex: 15),
         throwsA(
           isA<StudioException>().having(
             (e) => e.code,
@@ -776,7 +815,7 @@ void main() {
         ),
       );
       await expectLater(
-        () => _exportPreEncoderDisplay(w, upperPush, deliveryFrameIndex: 15),
+        () => _exportPreEncoderDisplay(w, upperSlide, deliveryFrameIndex: 15),
         throwsA(
           isA<StudioException>().having(
             (e) => e.code,
@@ -785,6 +824,7 @@ void main() {
           ),
         ),
       );
+
 
       // Case B: Bottom track (order=0) has dissolve + upper track (order=1) has opaque PiP -> admitted & 0-diff!
       final bottomTrans = Map<String, dynamic>.from(base);

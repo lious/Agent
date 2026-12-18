@@ -496,7 +496,7 @@ void main() {
       expect(cD[2], greaterThan(80));
     });
 
-    test('S7: upper push / slide / zoom still fail closed on preview & export with S5_MULTITRACK_UPPER_TRANSITION_UNSUPPORTED', () async {
+    test('S7: upper push admitted (PEC G19); upper slide / zoom still fail closed on preview & export with S5_MULTITRACK_UPPER_TRANSITION_UNSUPPORTED', () async {
       if (lib == null) fail('native libstudio_media.so required');
       final m = await media('s7');
       final sixth = Q(BigInt.one, BigInt.from(6));
@@ -510,6 +510,13 @@ void main() {
           _ => SetZoomTransition(built.upperLeftId, built.upperRightId, sixth, sixth, mode: 'zoomIn'),
         };
         w.edit(op, expectedRevision: w.current.revision);
+        if (kind == 'push') {
+          // PEC G19: upper-track push is admitted with preview == export.
+          final pre = await _preview(w, 15);
+          final exp = (await _exportCaptures(w, m.root, 's7-$kind-out', [15]))[15]!;
+          expect(_bytesEqual(pre, exp), isTrue);
+          continue;
+        }
         await expectLater(() => _preview(w, 15), _unsupported);
         await expectLater(() => _exportCaptures(w, m.root, 's7-$kind-out', [15]), _unsupported);
       }
