@@ -21,6 +21,7 @@ import 'package:studio_peer_ui/compute_capability_router.dart';
 import 'package:studio_peer_ui/compute_chunk_retry_orchestrator.dart';
 import 'package:studio_peer_ui/compute_schedule_view_model.dart';
 import 'package:studio_peer_ui/compute_session_audit_bundle_builder.dart';
+import 'package:studio_peer_ui/compute_session_diagnostics_adapter.dart';
 import 'package:studio_peer_ui/compute_session_lease_watchdog.dart';
 import 'package:studio_peer_ui/compute_session_multi_workload_scheduler.dart';
 import 'package:studio_peer_ui/compute_session_peer_quarantine_planner.dart';
@@ -91,6 +92,7 @@ class CrossDeviceDispatchDiagnosticsDock extends StatefulWidget {
     required this.localRole,
     required this.connectedPeerCount,
     this.data,
+    this.diagnosticsSnapshot,
     this.initiallyExpanded = false,
   });
 
@@ -101,6 +103,12 @@ class CrossDeviceDispatchDiagnosticsDock extends StatefulWidget {
   );
   static const Key emptyStateKey = Key(
     'cross-device-dispatch-diagnostics-dock-empty',
+  );
+  static const Key readinessCardKey = Key(
+    'cross-device-diagnostics-readiness-card',
+  );
+  static const Key digestToggleKey = Key(
+    'cross-device-diagnostics-digest-toggle',
   );
 
   static const List<String> honestyLocks = <String>[
@@ -113,6 +121,7 @@ class CrossDeviceDispatchDiagnosticsDock extends StatefulWidget {
   final ComputeSessionRole localRole;
   final int connectedPeerCount;
   final CrossDeviceDiagnosticsData? data;
+  final ComputeSessionDiagnosticsSnapshot? diagnosticsSnapshot;
   final bool initiallyExpanded;
 
   @override
@@ -123,6 +132,136 @@ class CrossDeviceDispatchDiagnosticsDock extends StatefulWidget {
 class _CrossDeviceDispatchDiagnosticsDockState
     extends State<CrossDeviceDispatchDiagnosticsDock> {
   late bool _expanded = widget.initiallyExpanded;
+  bool _digestExpanded = false;
+
+  int _stateColor(ComputeDiagnosticsDataState state) => switch (state) {
+    ComputeDiagnosticsDataState.live => EditingBayTokens.statusOk,
+    ComputeDiagnosticsDataState.emptyNoPeers => EditingBayTokens.statusWarn,
+    ComputeDiagnosticsDataState.emptyNoWorkloads => EditingBayTokens.statusWarn,
+    ComputeDiagnosticsDataState.notCollected => EditingBayTokens.textSecondary,
+  };
+
+  Widget _buildReadinessCard(ComputeSessionDiagnosticsSnapshot snap) {
+    final shortDigest = snap.snapshotDigest.length >= 16
+        ? snap.snapshotDigest.substring(0, 16)
+        : snap.snapshotDigest;
+    return Container(
+      key: CrossDeviceDispatchDiagnosticsDock.readinessCardKey,
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(EditingBayTokens.surface),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: const Color(EditingBayTokens.hairline)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            '执行模式 ${snap.executionMode.name} · 在线节点 ${snap.onlinePeerCount} · 可用远端 ${snap.availableRemoteWorkerCount} · GPL 阻断 ${snap.gplBlockedPeerCount}',
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: Color(EditingBayTokens.textPrimary),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            '作业 排队 ${snap.queuedJobs} / 运行 ${snap.runningJobs} / 完成 ${snap.completedJobs} / 取消 ${snap.cancelledJobs} · 拒绝实时事件 ${snap.rejectedLiveEventCount}${snap.lastLiveErrorCode != null ? ' · 最近错误 ${snap.lastLiveErrorCode}' : ''}',
+            style: const TextStyle(
+              fontSize: 11,
+              color: Color(EditingBayTokens.textSecondary),
+            ),
+          ),
+          if (snap.fallbackReason != null && snap.fallbackReason!.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Text(
+              '回退原因：${snap.fallbackReason}',
+              style: const TextStyle(
+                fontSize: 11,
+                color: Color(EditingBayTokens.statusWarn),
+              ),
+            ),
+          ],
+          const SizedBox(height: 6),
+          for (final entry in snap.domainReadiness)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(EditingBayTokens.canvas),
+                      borderRadius: BorderRadius.circular(4),
+                      border: Border.all(color: Color(_stateColor(entry.state))),
+                    ),
+                    child: Text(
+                      '${entry.state.name} (${entry.itemCount})',
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: Color(_stateColor(entry.state)),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      '${entry.domain.name}：${entry.reason}',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: Color(EditingBayTokens.textSecondary),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 4),
+          InkWell(
+            key: CrossDeviceDispatchDiagnosticsDock.digestToggleKey,
+            onTap: () => setState(() => _digestExpanded = !_digestExpanded),
+            borderRadius: BorderRadius.circular(4),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      _digestExpanded
+                          ? '收起快照摘要 (SHA-256)'
+                          : '快照摘要 $shortDigest…（展开完整 64-hex）',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: Color(EditingBayTokens.textPrimary),
+                      ),
+                    ),
+                    if (_digestExpanded) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        snap.snapshotDigest,
+                        style: const TextStyle(
+                          fontSize: 10,
+                          color: Color(EditingBayTokens.textSecondary),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -223,7 +362,12 @@ class _CrossDeviceDispatchDiagnosticsDockState
           if (_expanded)
             Padding(
               padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-              child: !hasAny
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (widget.diagnosticsSnapshot != null)
+                    _buildReadinessCard(widget.diagnosticsSnapshot!),
+                  !hasAny
                   ? Container(
                       key: CrossDeviceDispatchDiagnosticsDock.emptyStateKey,
                       padding: const EdgeInsets.all(10),
@@ -341,6 +485,8 @@ class _CrossDeviceDispatchDiagnosticsDockState
                           ),
                       ],
                     ),
+                ],
+              ),
             ),
         ],
       ),

@@ -33,6 +33,7 @@ import 'package:studio_hw_codec_ports/studio_hw_codec_ports.dart';
 import 'package:studio_peer_ui/compute_live_bridge_adapter.dart';
 import 'package:studio_peer_ui/compute_schedule_view_model.dart';
 import 'package:studio_peer_ui/compute_session_coordinator.dart' as peer_compute;
+import 'package:studio_peer_ui/compute_session_diagnostics_adapter.dart';
 import 'package:studio_editor_ui/subscription_paywall.dart';
 
 /// Owns default in-memory controllers for the official panels.
@@ -54,6 +55,7 @@ final class ShellPanelControllers {
     this.audioDiagnostics,
     this.captionDeliveryDiagnostics,
     this.crossDeviceDiagnostics,
+    ComputeSessionTelemetryInputs? computeTelemetry,
   }) {
     catalog = EditorModelCatalogController();
     aiActions = EditorAiActionController(
@@ -109,6 +111,15 @@ final class ShellPanelControllers {
     computeScheduleNotifier = ValueNotifier<ComputeSessionScheduleSnapshot>(
       computeSchedule ?? this.computeCoordinator.toScheduleSnapshot(),
     );
+    _computeTelemetry = computeTelemetry;
+    _activeLiveScheduleOverride = computeSchedule;
+    computeDiagnosticsNotifier = ValueNotifier<ComputeSessionDiagnosticsSnapshot>(
+      _projectComputeDiagnosticsOrFallback(
+        fallback: ComputeSessionDiagnosticsAdapter.project(
+          coordinator: this.computeCoordinator,
+        ),
+      ),
+    );
     _computeScheduleTrigger = computeScheduleTrigger;
     _computeScheduleTrigger?.addListener(_onComputeScheduleTrigger);
     if (computeLiveEvents != null) {
@@ -140,6 +151,10 @@ final class ShellPanelControllers {
   ComputeSessionScheduleSnapshot? computeSchedule;
   late final peer_compute.ComputeSessionCoordinator computeCoordinator;
   late final ValueNotifier<ComputeSessionScheduleSnapshot> computeScheduleNotifier;
+  late final ValueNotifier<ComputeSessionDiagnosticsSnapshot>
+      computeDiagnosticsNotifier;
+  ComputeSessionTelemetryInputs? _computeTelemetry;
+  ComputeSessionScheduleSnapshot? _activeLiveScheduleOverride;
 
   Listenable? _computeScheduleTrigger;
   StreamSubscription<Map<String, Object?>>? _computeLiveSubscription;
@@ -159,6 +174,49 @@ final class ShellPanelControllers {
   /// `computeLiveEvents`.
   int get rejectedComputeEventCount => _rejectedComputeEventCount;
 
+  ComputeSessionDiagnosticsSnapshot _projectComputeDiagnosticsOrFallback({
+    required ComputeSessionDiagnosticsSnapshot fallback,
+  }) {
+    try {
+      return ComputeSessionDiagnosticsAdapter.project(
+        coordinator: computeCoordinator,
+        liveScheduleOverride: _activeLiveScheduleOverride,
+        rejectedLiveEventCount: _rejectedComputeEventCount,
+        lastLiveErrorCode: _lastComputeLiveError?.code,
+        telemetry: _computeTelemetry ?? const ComputeSessionTelemetryInputs(),
+      );
+    } on ArgumentError catch (error) {
+      _lastComputeLiveError = StudioException(
+        'COMPUTE_DIAGNOSTICS_PROJECTION_REJECTED',
+        error.toString(),
+      );
+      _rejectedComputeEventCount += 1;
+      _activeLiveScheduleOverride = null;
+      return fallback;
+    }
+  }
+
+  void _recomputeComputeDiagnostics() {
+    if (_disposed) return;
+    final previous = computeDiagnosticsNotifier.value;
+    final previousRejected = _rejectedComputeEventCount;
+    final next = _projectComputeDiagnosticsOrFallback(fallback: previous);
+    computeDiagnosticsNotifier.value = next;
+    if (_rejectedComputeEventCount != previousRejected) {
+      computeLiveDiagnosticsNotifier.value = ComputeLiveDiagnosticsState(
+        lastErrorCode: _lastComputeLiveError?.code,
+        lastErrorMessage: _lastComputeLiveError?.path,
+        rejectedEventCount: _rejectedComputeEventCount,
+      );
+    }
+  }
+
+  void updateComputeTelemetry(ComputeSessionTelemetryInputs? telemetry) {
+    if (_disposed) return;
+    _computeTelemetry = telemetry;
+    _recomputeComputeDiagnostics();
+  }
+
   void _publishComputeLiveDiagnostics() {
     if (_disposed) return;
     computeLiveDiagnosticsNotifier.value = ComputeLiveDiagnosticsState(
@@ -166,6 +224,7 @@ final class ShellPanelControllers {
       lastErrorMessage: _lastComputeLiveError?.path,
       rejectedEventCount: _rejectedComputeEventCount,
     );
+    _recomputeComputeDiagnostics();
   }
 
   /// Clears the visible live-event error message while retaining the
@@ -185,7 +244,14 @@ final class ShellPanelControllers {
     if (_disposed) return;
     try {
       final parsed = computeScheduleSnapshotFromLiveJson(liveJson);
+      if (parsed.sessionId != computeCoordinator.sessionId) {
+        throw StudioException(
+          'COMPUTE_DIAGNOSTICS_PROJECTION_REJECTED',
+          'Live event sessionId ${parsed.sessionId} != ${computeCoordinator.sessionId}',
+        );
+      }
       _lastComputeLiveError = null;
+      _activeLiveScheduleOverride = parsed;
       computeScheduleNotifier.value = parsed;
       _publishComputeLiveDiagnostics();
     } on StudioException catch (error) {
@@ -214,9 +280,11 @@ final class ShellPanelControllers {
 
   void refreshComputeSchedule({String? customFallbackReason}) {
     if (_disposed) return;
+    _activeLiveScheduleOverride = null;
     computeScheduleNotifier.value = computeCoordinator.toScheduleSnapshot(
       customFallbackReason: customFallbackReason,
     );
+    _recomputeComputeDiagnostics();
   }
   HwPortDiagnosticsReport? hwPortReport;
   final AudioDiagnosticsBundleData? audioDiagnostics;
@@ -268,6 +336,7 @@ final class ShellPanelControllers {
           onClearComputeLiveError: clearComputeLiveError,
           onRefreshComputeSchedule: refreshComputeSchedule,
           crossDeviceDiagnostics: crossDeviceDiagnostics,
+          computeDiagnosticsListenable: computeDiagnosticsNotifier,
         );
       case StudioFeatureEntry.modelPacks:
         return ModelPackManagerPanel(
@@ -316,6 +385,7 @@ final class ShellPanelControllers {
     eraseSession.dispose();
     packTransfer.dispose();
     computeScheduleNotifier.dispose();
+    computeDiagnosticsNotifier.dispose();
     computeLiveDiagnosticsNotifier.dispose();
   }
 }

@@ -48,6 +48,7 @@ import 'package:studio_prefab_assets/studio_prefab_assets.dart';
 import 'package:studio_voice/voice_clone_surface.dart';
 import 'package:studio_peer_ui/compute_schedule_view_model.dart';
 import 'package:studio_peer_ui/compute_session_coordinator.dart' as peer_compute;
+import 'package:studio_peer_ui/compute_session_diagnostics_adapter.dart';
 import 'package:studio_voice/voice_consent.dart';
 
 export 'settings_capability_center.dart';
@@ -123,6 +124,7 @@ class StudioDesktopShellApp extends StatefulWidget {
     this.audioDiagnostics,
     this.captionDeliveryDiagnostics,
     this.crossDeviceDiagnostics,
+    this.computeTelemetry,
   });
 
   final StudioPlatformUxKind? kindOverride;
@@ -204,6 +206,7 @@ class StudioDesktopShellApp extends StatefulWidget {
   final AudioDiagnosticsBundleData? audioDiagnostics;
   final CaptionDeliveryDiagnosticsData? captionDeliveryDiagnostics;
   final CrossDeviceDiagnosticsData? crossDeviceDiagnostics;
+  final ComputeSessionTelemetryInputs? computeTelemetry;
   final Stream<Map<String, Object?>>? computeLiveEvents;
 
   @override
@@ -385,6 +388,7 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
       audioDiagnostics: widget.audioDiagnostics,
       captionDeliveryDiagnostics: widget.captionDeliveryDiagnostics,
       crossDeviceDiagnostics: widget.crossDeviceDiagnostics,
+      computeTelemetry: widget.computeTelemetry,
     );
     prefabLoader = widget.prefabLoader ?? PrefabAssetLoader();
     prefabRegistry = widget.prefabRegistry;
