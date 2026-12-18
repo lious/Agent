@@ -728,8 +728,45 @@ void main() {
       seq['tracks'] = tracks;
       base['sequences'] = [seq];
 
+      // PEC G17: upper-track cross-dissolve is admitted with preview == export parity.
+      final aMon = await _monitorDisplay(w, base, deliveryFrameIndex: 15);
+      final aExp = await _exportPreEncoderDisplay(w, base, deliveryFrameIndex: 15);
+      expect(_bytesEqual(aMon.rgba, aExp.rgba), isTrue);
+      final aCenter = _rgbaAt(aMon.rgba, aMon.width, aMon.width ~/ 2, aMon.height ~/ 2);
+      expect(aCenter[1] + aCenter[2], greaterThan(140));
+
+      // Non-dissolve upper-track transition (push) STILL fails closed on both preview & export.
+      final upperPush = Map<String, dynamic>.from(base);
+      upperPush['transitions'] = <dynamic>[];
+      upperPush['requiredFeatures'] = [
+        ...List<String>.from(upperPush['requiredFeatures'] as List? ?? const []),
+        'studio.craft.push-transition.v1',
+      ];
+      upperPush['effects'] = [
+        ...List<dynamic>.from(upperPush['effects'] as List? ?? const []),
+        {
+          'id': const Uuid().v7(),
+          'version': '1',
+          'owner': {'kind': 'sequence', 'id': seq['id']},
+          'type': 'studio.fx/pushTransition',
+          'pluginVersion': '1.0.0',
+          'enabled': true,
+          'parameters': {
+            'sequenceId': seq['id'],
+            'trackId': v1Id,
+            'leftClipId': c1['id'],
+            'rightClipId': c2['id'],
+            'cut': {'n': '1', 'd': 2},
+            'before': {'n': '1', 'd': 6},
+            'after': {'n': '1', 'd': 6},
+            'direction': 'left',
+          },
+          'keyframes': <dynamic>[],
+          'extensions': <String, dynamic>{},
+        },
+      ];
       await expectLater(
-        () => _monitorDisplay(w, base, deliveryFrameIndex: 15),
+        () => _monitorDisplay(w, upperPush, deliveryFrameIndex: 15),
         throwsA(
           isA<StudioException>().having(
             (e) => e.code,
@@ -739,7 +776,7 @@ void main() {
         ),
       );
       await expectLater(
-        () => _exportPreEncoderDisplay(w, base, deliveryFrameIndex: 15),
+        () => _exportPreEncoderDisplay(w, upperPush, deliveryFrameIndex: 15),
         throwsA(
           isA<StudioException>().having(
             (e) => e.code,

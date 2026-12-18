@@ -10,18 +10,35 @@ bool isBottomVisibleVideoTrack({
   return visibleVideoTracks.first['id'] == trackId;
 }
 
-/// PEC G12 §3.6: transitions on non-bottom visible video tracks are refused
-/// identically on preview and export with
-/// `S5_MULTITRACK_UPPER_TRANSITION_UNSUPPORTED`.
+/// PEC G17: Returns true iff [trackId] is a non-bottom visible video track
+/// carrying a cross-dissolve transition (routed through the pure-Dart
+/// coverage-preserving dissolve path).
+bool upperTrackDissolveAdmitted({
+  required List<Map<String, dynamic>> visibleVideoTracks,
+  required String trackId,
+  required bool isCrossDissolve,
+}) =>
+    isCrossDissolve &&
+    !isBottomVisibleVideoTrack(
+      visibleVideoTracks: visibleVideoTracks,
+      trackId: trackId,
+    );
+
+/// PEC G12 §3.6 + G17 §2.1: non-dissolve transitions on non-bottom visible
+/// video tracks are refused identically on preview and export with
+/// S5_MULTITRACK_UPPER_TRANSITION_UNSUPPORTED.
 ///
 /// Bottom visible video track transitions are admitted as an opaque layer
-/// (C = 255). Non-transition layers on upper tracks are admitted.
+/// (C = 255). Upper-track cross-dissolve (isCrossDissolve: true) is admitted
+/// for coverage-preserving pure-Dart dissolve compositing.
 void admitMultiTrackLayerTransition({
   required List<Map<String, dynamic>> visibleVideoTracks,
   required String trackId,
   required bool hasTransition,
+  bool isCrossDissolve = false,
 }) {
   if (!hasTransition) return;
+  if (isCrossDissolve) return;
   if (!isBottomVisibleVideoTrack(
     visibleVideoTracks: visibleVideoTracks,
     trackId: trackId,

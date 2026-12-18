@@ -188,7 +188,7 @@ void main() {
         trackId: 'v1',
         hasTransition: false,
       );
-      // Upper track with transition: refused.
+      // Upper track with non-dissolve transition: refused.
       expect(
         () => admitMultiTrackLayerTransition(
           visibleVideoTracks: visibleAll,
@@ -202,6 +202,37 @@ void main() {
             'S5_MULTITRACK_UPPER_TRANSITION_UNSUPPORTED',
           ),
         ),
+      );
+      // PEC G17: upper track with cross-dissolve is admitted (coverage path).
+      admitMultiTrackLayerTransition(
+        visibleVideoTracks: visibleAll,
+        trackId: 'v1',
+        hasTransition: true,
+        isCrossDissolve: true,
+      );
+      expect(
+        upperTrackDissolveAdmitted(
+          visibleVideoTracks: visibleAll,
+          trackId: 'v1',
+          isCrossDissolve: true,
+        ),
+        isTrue,
+      );
+      expect(
+        upperTrackDissolveAdmitted(
+          visibleVideoTracks: visibleAll,
+          trackId: 'v0',
+          isCrossDissolve: true,
+        ),
+        isFalse,
+      );
+      expect(
+        upperTrackDissolveAdmitted(
+          visibleVideoTracks: visibleAll,
+          trackId: 'v1',
+          isCrossDissolve: false,
+        ),
+        isFalse,
       );
 
       // When v0 is muted (excluded from visibleVideoTracks), v1 becomes bottom visible track.
