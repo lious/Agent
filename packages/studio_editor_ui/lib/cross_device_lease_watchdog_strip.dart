@@ -9,6 +9,7 @@
 library;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_peer_ui/compute_capability_router.dart';
 import 'package:studio_peer_ui/compute_schedule_view_model.dart';
 import 'package:studio_peer_ui/compute_session_lease_watchdog.dart';
@@ -65,15 +66,15 @@ class CrossDeviceLeaseWatchdogStrip extends StatefulWidget {
 
 class _CrossDeviceLeaseWatchdogStripState
     extends State<CrossDeviceLeaseWatchdogStrip> {
-  static const Color _bgSurface = Color(0xFF12151C);
-  static const Color _bgCard = Color(0xFF1B202B);
-  static const Color _border = Color(0xFF2B3344);
-  static const Color _textPrimary = Color(0xFFF3F4F6);
-  static const Color _textSecondary = Color(0xFF9CA3AF);
-  static const Color _green = Color(0xFF22C55E);
-  static const Color _amber = Color(0xFFF59E0B);
-  static const Color _red = Color(0xFFEF4444);
-  static const Color _sky = Color(0xFF38BDF8);
+  static const Color _bgSurface = Color(EditingBayTokens.canvas);
+  static const Color _bgCard = Color(EditingBayTokens.surface);
+  static const Color _border = Color(EditingBayTokens.hairline);
+  static const Color _textPrimary = Color(EditingBayTokens.textPrimary);
+  static const Color _textSecondary = Color(EditingBayTokens.textSecondary);
+  static const Color _green = Color(EditingBayTokens.statusOk);
+  static const Color _amber = Color(EditingBayTokens.statusWarn);
+  static const Color _red = Color(EditingBayTokens.statusError);
+  static const Color _sky = Color(EditingBayTokens.accent);
 
   late ComputeSessionRole _effectiveRole;
   late _ResolvedWatchdogState _resolved;

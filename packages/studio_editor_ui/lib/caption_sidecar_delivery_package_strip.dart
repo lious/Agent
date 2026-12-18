@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_document/caption.dart';
 import 'package:studio_document/caption_sidecar_bundle.dart';
 import 'package:studio_document/caption_sidecar_delivery_manifest.dart';
@@ -42,14 +43,14 @@ class CaptionSidecarDeliveryPackageStrip extends StatefulWidget {
 
 class _CaptionSidecarDeliveryPackageStripState
     extends State<CaptionSidecarDeliveryPackageStrip> {
-  static const Color _surfaceColor = Color(0xFF12151C);
-  static const Color _cardColor = Color(0xFF1B202B);
-  static const Color _borderColor = Color(0xFF2B3344);
-  static const Color _textPrimary = Color(0xFFF3F4F6);
-  static const Color _textSecondary = Color(0xFF9CA3AF);
-  static const Color _accentReady = Color(0xFF22C55E);
-  static const Color _accentWarn = Color(0xFFF59E0B);
-  static const Color _accentBlock = Color(0xFFEF4444);
+  static const Color _surfaceColor = Color(EditingBayTokens.canvas);
+  static const Color _cardColor = Color(EditingBayTokens.surface);
+  static const Color _borderColor = Color(EditingBayTokens.hairline);
+  static const Color _textPrimary = Color(EditingBayTokens.textPrimary);
+  static const Color _textSecondary = Color(EditingBayTokens.textSecondary);
+  static const Color _accentReady = Color(EditingBayTokens.statusOk);
+  static const Color _accentWarn = Color(EditingBayTokens.statusWarn);
+  static const Color _accentBlock = Color(EditingBayTokens.statusError);
 
   _PackageViewFilter _filter = _PackageViewFilter.all;
   final Set<CaptionFormat> _expandedPreviews = <CaptionFormat>{};
@@ -178,10 +179,10 @@ class _CaptionSidecarDeliveryPackageStripState
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: selected ? const Color(0xFF25324A) : _cardColor,
+            color: selected ? const Color(EditingBayTokens.surfaceRaised) : _cardColor,
             borderRadius: BorderRadius.circular(8),
             border: Border.all(
-              color: selected ? const Color(0xFF60A5FA) : _borderColor,
+              color: selected ? const Color(EditingBayTokens.statusInfo) : _borderColor,
             ),
           ),
           child: Text(

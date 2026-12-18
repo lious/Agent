@@ -8,6 +8,7 @@
 library;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_document/studio_document.dart' as doc;
 
 class CaptionSidecarBundleExportStrip extends StatefulWidget {
@@ -37,14 +38,14 @@ class CaptionSidecarBundleExportStrip extends StatefulWidget {
 
 class _CaptionSidecarBundleExportStripState
     extends State<CaptionSidecarBundleExportStrip> {
-  static const Color _bgSurface = Color(0xFF12151C);
-  static const Color _bgCard = Color(0xFF1B202B);
-  static const Color _borderColor = Color(0xFF2B3344);
-  static const Color _accentReady = Color(0xFF25C2A0);
-  static const Color _accentWarn = Color(0xFFF59E0B);
-  static const Color _accentBlocked = Color(0xFFEF4444);
-  static const Color _textPrimary = Color(0xFFF1F5F9);
-  static const Color _textMuted = Color(0xFF94A3B8);
+  static const Color _bgSurface = Color(EditingBayTokens.canvas);
+  static const Color _bgCard = Color(EditingBayTokens.surface);
+  static const Color _borderColor = Color(EditingBayTokens.hairline);
+  static const Color _accentReady = Color(EditingBayTokens.statusOk);
+  static const Color _accentWarn = Color(EditingBayTokens.statusWarn);
+  static const Color _accentBlocked = Color(EditingBayTokens.statusError);
+  static const Color _textPrimary = Color(EditingBayTokens.textPrimary);
+  static const Color _textMuted = Color(EditingBayTokens.textSecondary);
 
   late Set<doc.CaptionFormat> _selectedFormats;
   doc.CaptionSidecarBundleResult? _bundle;
@@ -164,7 +165,7 @@ class _CaptionSidecarBundleExportStripState
                   onPressed: hasFormats ? _recomputeBundle : null,
                   style: ElevatedButton.styleFrom(
                     minimumSize: const Size(128, 48),
-                    backgroundColor: const Color(0xFF2563EB),
+                    backgroundColor: const Color(EditingBayTokens.accent),
                     foregroundColor: _textPrimary,
                   ),
                   child: const Text('生成打包预览'),
@@ -180,7 +181,7 @@ class _CaptionSidecarBundleExportStripState
                   style: ElevatedButton.styleFrom(
                     minimumSize: const Size(128, 48),
                     backgroundColor: _accentReady,
-                    foregroundColor: const Color(0xFF0B1117),
+                    foregroundColor: const Color(EditingBayTokens.onAccent),
                   ),
                   child: const Text('导出就绪边车'),
                 ),
@@ -246,7 +247,7 @@ class _CaptionSidecarBundleExportStripState
         onPressed: () => _toggleFormat(format),
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(84, 48),
-          backgroundColor: selected ? const Color(0xFF1E3A5F) : _bgCard,
+          backgroundColor: selected ? const Color(EditingBayTokens.surfaceRaised) : _bgCard,
           foregroundColor: _textPrimary,
           side: BorderSide(
             color: selected ? _accentReady : _borderColor,
@@ -352,8 +353,8 @@ class _CaptionSidecarBundleExportStripState
               ),
               if (audit.fallbackUsed)
                 _buildTag('已触发回退', _accentWarn),
-              if (audit.hasRtl) _buildTag('RTL', const Color(0xFF38BDF8)),
-              if (audit.hasEmoji) _buildTag('Emoji', const Color(0xFFC084FC)),
+              if (audit.hasRtl) _buildTag('RTL', const Color(EditingBayTokens.accent)),
+              if (audit.hasEmoji) _buildTag('Emoji', const Color(EditingBayTokens.statusInfo)),
             ],
           ),
           const SizedBox(height: 6),

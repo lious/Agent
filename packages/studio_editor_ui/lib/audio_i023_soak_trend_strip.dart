@@ -1,6 +1,7 @@
 // ignore_for_file: implementation_imports
 
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_sdk/src/audio/i023_pulse_multi_run_soak_evaluator.dart';
 import 'package:studio_sdk/src/audio/i023_pulse_soak_trend_comparator.dart';
 import 'package:studio_sdk/src/audio/i023_pulse_underrun_phase_classifier.dart';
@@ -28,15 +29,15 @@ class AudioI023SoakTrendStrip extends StatelessWidget {
   static const Key recheckButtonKey = Key('audio_i023_soak_trend_recheck_button');
   static const Key failClosedBlockKey = Key('audio_i023_soak_trend_fail_closed');
 
-  static const Color _surfaceBg = Color(0xFF12151C);
-  static const Color _cardBg = Color(0xFF1B202B);
-  static const Color _borderColor = Color(0xFF2B3344);
-  static const Color _textPrimary = Color(0xFFF3F6FC);
-  static const Color _textSecondary = Color(0xFFA7B3C8);
-  static const Color _accentAmber = Color(0xFFF5B74C);
-  static const Color _accentGreen = Color(0xFF39D98A);
-  static const Color _accentRed = Color(0xFFFF6B6B);
-  static const Color _accentBlue = Color(0xFF60A5FA);
+  static const Color _surfaceBg = Color(EditingBayTokens.canvas);
+  static const Color _cardBg = Color(EditingBayTokens.surface);
+  static const Color _borderColor = Color(EditingBayTokens.hairline);
+  static const Color _textPrimary = Color(EditingBayTokens.textPrimary);
+  static const Color _textSecondary = Color(EditingBayTokens.textSecondary);
+  static const Color _accentAmber = Color(EditingBayTokens.statusWarn);
+  static const Color _accentGreen = Color(EditingBayTokens.statusOk);
+  static const Color _accentRed = Color(EditingBayTokens.statusError);
+  static const Color _accentBlue = Color(EditingBayTokens.statusInfo);
 
   final I023PulseMultiRunSoakReport baseline;
   final I023PulseMultiRunSoakReport candidate;
@@ -128,7 +129,7 @@ class AudioI023SoakTrendStrip extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: const Color(0xFF241E14),
+        color: const Color(EditingBayTokens.statusWarn).withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: _accentAmber.withValues(alpha: 0.55)),
       ),
@@ -156,7 +157,7 @@ class AudioI023SoakTrendStrip extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFF2A161A),
+        color: const Color(EditingBayTokens.statusError).withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: _accentRed.withValues(alpha: 0.7)),
       ),

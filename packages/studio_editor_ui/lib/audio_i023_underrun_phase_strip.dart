@@ -8,6 +8,7 @@
 library;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 // Intentional direct pure-Dart subpath import to keep Web-safety without pulling native runtime barrels.
 // ignore: implementation_imports
 import 'package:studio_sdk/src/audio/i023_pulse_underrun_phase_classifier.dart';
@@ -29,14 +30,14 @@ class AudioI023UnderrunPhaseStrip extends StatefulWidget {
 
 class _AudioI023UnderrunPhaseStripState
     extends State<AudioI023UnderrunPhaseStrip> {
-  static const Color _bgSurface = Color(0xFF12151C);
-  static const Color _bgCard = Color(0xFF1B202B);
-  static const Color _borderColor = Color(0xFF2B3344);
-  static const Color _accentReady = Color(0xFF25C2A0);
-  static const Color _accentWarn = Color(0xFFF59E0B);
-  static const Color _accentBlocked = Color(0xFFEF4444);
-  static const Color _textPrimary = Color(0xFFF1F5F9);
-  static const Color _textMuted = Color(0xFF94A3B8);
+  static const Color _bgSurface = Color(EditingBayTokens.canvas);
+  static const Color _bgCard = Color(EditingBayTokens.surface);
+  static const Color _borderColor = Color(EditingBayTokens.hairline);
+  static const Color _accentReady = Color(EditingBayTokens.statusOk);
+  static const Color _accentWarn = Color(EditingBayTokens.statusWarn);
+  static const Color _accentBlocked = Color(EditingBayTokens.statusError);
+  static const Color _textPrimary = Color(EditingBayTokens.textPrimary);
+  static const Color _textMuted = Color(EditingBayTokens.textSecondary);
 
   I023PulseUnderrunPhaseReport? _report;
   String? _rejectionMessage;
@@ -164,7 +165,7 @@ class _AudioI023UnderrunPhaseStripState
                   onPressed: _evaluateSamples,
                   style: ElevatedButton.styleFrom(
                     minimumSize: const Size(152, 48),
-                    backgroundColor: const Color(0xFF2563EB),
+                    backgroundColor: const Color(EditingBayTokens.accent),
                     foregroundColor: _textPrimary,
                   ),
                   child: const Text('重新评估分阶段样本'),

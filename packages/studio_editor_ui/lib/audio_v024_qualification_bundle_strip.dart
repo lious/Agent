@@ -8,6 +8,7 @@
 library;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_audio_dsp/studio_audio_dsp.dart';
 
 class AudioV024QualificationBundleStrip extends StatefulWidget {
@@ -29,14 +30,14 @@ class AudioV024QualificationBundleStrip extends StatefulWidget {
 
 class _AudioV024QualificationBundleStripState
     extends State<AudioV024QualificationBundleStrip> {
-  static const Color _bgSurface = Color(0xFF12151C);
-  static const Color _bgCard = Color(0xFF1B202B);
-  static const Color _borderColor = Color(0xFF2B3344);
-  static const Color _accentPass = Color(0xFF25C2A0);
-  static const Color _accentWarn = Color(0xFFF59E0B);
-  static const Color _accentBlocked = Color(0xFFEF4444);
-  static const Color _textPrimary = Color(0xFFF1F5F9);
-  static const Color _textMuted = Color(0xFF94A3B8);
+  static const Color _bgSurface = Color(EditingBayTokens.canvas);
+  static const Color _bgCard = Color(EditingBayTokens.surface);
+  static const Color _borderColor = Color(EditingBayTokens.hairline);
+  static const Color _accentPass = Color(EditingBayTokens.statusOk);
+  static const Color _accentWarn = Color(EditingBayTokens.statusWarn);
+  static const Color _accentBlocked = Color(EditingBayTokens.statusError);
+  static const Color _textPrimary = Color(EditingBayTokens.textPrimary);
+  static const Color _textMuted = Color(EditingBayTokens.textSecondary);
 
   V024QualificationEvidenceBundle? _bundle;
   String? _evaluationError;

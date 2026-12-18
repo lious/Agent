@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_peer_ui/compute_chunk_retry_orchestrator.dart';
 import 'package:studio_peer_ui/compute_workload_chunk_assembler.dart';
 import 'package:studio_peer_ui/compute_workload_execution_finalizer.dart';
@@ -30,14 +31,14 @@ class CrossDeviceExecutionFinalizerStrip extends StatefulWidget {
 
 class _CrossDeviceExecutionFinalizerStripState
     extends State<CrossDeviceExecutionFinalizerStrip> {
-  static const Color _surfaceColor = Color(0xFF12151C);
-  static const Color _cardColor = Color(0xFF1B202B);
-  static const Color _borderColor = Color(0xFF2B3344);
-  static const Color _textPrimary = Color(0xFFF3F4F6);
-  static const Color _textSecondary = Color(0xFF9CA3AF);
-  static const Color _accentReady = Color(0xFF22C55E);
-  static const Color _accentWarn = Color(0xFFF59E0B);
-  static const Color _accentBlock = Color(0xFFEF4444);
+  static const Color _surfaceColor = Color(EditingBayTokens.canvas);
+  static const Color _cardColor = Color(EditingBayTokens.surface);
+  static const Color _borderColor = Color(EditingBayTokens.hairline);
+  static const Color _textPrimary = Color(EditingBayTokens.textPrimary);
+  static const Color _textSecondary = Color(EditingBayTokens.textSecondary);
+  static const Color _accentReady = Color(EditingBayTokens.statusOk);
+  static const Color _accentWarn = Color(EditingBayTokens.statusWarn);
+  static const Color _accentBlock = Color(EditingBayTokens.statusError);
 
   _FinalizerEntryFilter _filter = _FinalizerEntryFilter.all;
 
