@@ -31,6 +31,7 @@ void admitS2ProgramEffects({
   required bool hasLumaWipe,
   bool hasPushTransition = false,
   bool hasSlideTransition = false,
+  bool hasWipeTransition = false,
 }) {
   for (final t in effectTypes) {
     // Types that start with "lut" but are not the admitted names still refuse.
@@ -70,6 +71,11 @@ void admitS2ProgramEffectsFromProjectJson(Map<String, dynamic> project) {
     'slideTransition',
     'slide_transition',
   };
+  const wipeIds = {
+    'studio.fx/wipeTransition',
+    'wipeTransition',
+    'wipe_transition',
+  };
   final visual = <String>[
     for (final t in types)
       if (t == 'crop' ||
@@ -82,12 +88,16 @@ void admitS2ProgramEffectsFromProjectJson(Map<String, dynamic> project) {
           t.startsWith('lut') ||
           lumaIds.contains(t) ||
           pushIds.contains(t) ||
-          slideIds.contains(t))
+          slideIds.contains(t) ||
+          wipeIds.contains(t))
         t,
   ];
   final forAdmit = [
     for (final t in visual)
-      if (!lumaIds.contains(t) && !pushIds.contains(t) && !slideIds.contains(t))
+      if (!lumaIds.contains(t) &&
+          !pushIds.contains(t) &&
+          !slideIds.contains(t) &&
+          !wipeIds.contains(t))
         t,
   ];
   final kinds = <String>[
@@ -97,11 +107,13 @@ void admitS2ProgramEffectsFromProjectJson(Map<String, dynamic> project) {
   final hasLuma = visual.any(lumaIds.contains);
   final hasPush = visual.any(pushIds.contains);
   final hasSlide = visual.any(slideIds.contains);
+  final hasWipe = visual.any(wipeIds.contains);
   admitS2ProgramEffects(
     effectTypes: forAdmit,
     transitionKinds: kinds,
     hasLumaWipe: hasLuma,
     hasPushTransition: hasPush,
     hasSlideTransition: hasSlide,
+    hasWipeTransition: hasWipe,
   );
 }

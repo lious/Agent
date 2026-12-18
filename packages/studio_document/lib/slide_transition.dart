@@ -145,7 +145,8 @@ void requireSlideTransitionProfile(Map<String, dynamic> d) {
       if (identical(e, effect)) continue;
       if (!isLumaWipeEffect(e) &&
           !isPushTransitionEffect(e) &&
-          !isSlideTransitionEffect(e)) {
+          !isSlideTransitionEffect(e) &&
+          e['type'] != 'studio.fx/wipeTransition') {
         continue;
       }
       final op = e['parameters'] as Map?;

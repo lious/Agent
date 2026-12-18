@@ -158,7 +158,11 @@ void requirePushTransitionProfile(Map<String, dynamic> d) {
       final e = other as Map;
       if (identical(e, effect)) continue;
       final type = e['type'];
-      if (!isLumaWipeEffect(e) && type != 'studio.fx/slideTransition') continue;
+      if (!isLumaWipeEffect(e) &&
+          type != 'studio.fx/slideTransition' &&
+          type != 'studio.fx/wipeTransition') {
+        continue;
+      }
       final op = e['parameters'] as Map?;
       if (op == null) continue;
       if (op['leftClipId'] == p['leftClipId'] &&
