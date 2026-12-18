@@ -168,6 +168,74 @@ class _InspectorFileLutControlsState extends State<InspectorFileLutControls> {
   }
 }
 
+/// Reusable 4-direction selector for inline directional transition controls.
+class _FourDirectionSelector extends StatelessWidget {
+  const _FourDirectionSelector({
+    required this.keyPrefix,
+    required this.allowedDirections,
+    required this.selectedDirection,
+    required this.appliedDirection,
+    required this.onSelect,
+  });
+
+  final String keyPrefix;
+  final Set<String> allowedDirections;
+  final String selectedDirection;
+  final Object? appliedDirection;
+  final ValueChanged<String> onSelect;
+
+  static const _labels = {
+    'left': '向左',
+    'right': '向右',
+    'up': '向上',
+    'down': '向下',
+  };
+  static const _icons = {
+    'left': Icons.arrow_back,
+    'right': Icons.arrow_forward,
+    'up': Icons.arrow_upward,
+    'down': Icons.arrow_downward,
+  };
+  static const _order = ['left', 'right', 'up', 'down'];
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Wrap(
+      spacing: 4,
+      runSpacing: 4,
+      children: [
+        for (final dir in _order)
+          if (allowedDirections.contains(dir))
+            Semantics(
+              selected: selectedDirection == dir,
+              button: true,
+              child: OutlinedButton.icon(
+                key: Key('$keyPrefix-$dir'),
+                onPressed: () => onSelect(dir),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: _touch,
+                  backgroundColor: selectedDirection == dir
+                      ? scheme.primaryContainer
+                      : null,
+                  side: BorderSide(
+                    width: selectedDirection == dir ? 2 : 1,
+                    color: selectedDirection == dir
+                        ? scheme.primary
+                        : scheme.outline,
+                  ),
+                ),
+                icon: Icon(_icons[dir]),
+                label: Text(
+                  '${_labels[dir]}${appliedDirection == dir ? ' ●' : ''}',
+                ),
+              ),
+            ),
+      ],
+    );
+  }
+}
+
 /// B2: inline "推镜转场" block for the selected LEFT clip.
 class InspectorPushTransitionControls extends StatefulWidget {
   const InspectorPushTransitionControls({super.key, required this.controller});
@@ -187,22 +255,6 @@ class _InspectorPushTransitionControlsState
   String? _boundLeftId;
   bool _bound = false;
   InspectorEditOutcome? _last;
-
-  static const _labels = {
-    'left': '向左',
-    'right': '向右',
-    'up': '向上',
-    'down': '向下',
-  };
-  static const _icons = {
-    'left': Icons.arrow_back,
-    'right': Icons.arrow_forward,
-    'up': Icons.arrow_upward,
-    'down': Icons.arrow_downward,
-  };
-
-  // Stable display order; filtered by the registered direction set.
-  static const _order = ['left', 'right', 'up', 'down'];
 
   @override
   void dispose() {
@@ -290,7 +342,6 @@ class _InspectorPushTransitionControlsState
         ? null
         : (existing['parameters'] as Map)['direction'];
     final last = _last;
-    final scheme = Theme.of(context).colorScheme;
     return Column(
       key: const Key('inspector-push-section'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -310,37 +361,12 @@ class _InspectorPushTransitionControlsState
           existing == null ? '当前切点：无推镜转场' : '当前切点：推镜 · $currentDir',
           key: const Key('inspector-push-state'),
         ),
-        Wrap(
-          spacing: 4,
-          runSpacing: 4,
-          children: [
-            for (final dir in _order)
-              if (doc.pushTransitionDirections.contains(dir))
-                Semantics(
-                  selected: _direction == dir,
-                  button: true,
-                  child: OutlinedButton.icon(
-                    key: Key('inspector-push-dir-$dir'),
-                    onPressed: () => setState(() => _direction = dir),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: _touch,
-                      backgroundColor: _direction == dir
-                          ? scheme.primaryContainer
-                          : null,
-                      side: BorderSide(
-                        width: _direction == dir ? 2 : 1,
-                        color: _direction == dir
-                            ? scheme.primary
-                            : scheme.outline,
-                      ),
-                    ),
-                    icon: Icon(_icons[dir]),
-                    label: Text(
-                      '${_labels[dir]}${currentDir == dir ? ' ●' : ''}',
-                    ),
-                  ),
-                ),
-          ],
+        _FourDirectionSelector(
+          keyPrefix: 'inspector-push-dir',
+          allowedDirections: doc.pushTransitionDirections,
+          selectedDirection: _direction,
+          appliedDirection: currentDir,
+          onSelect: (dir) => setState(() => _direction = dir),
         ),
         Row(
           children: [
@@ -390,6 +416,195 @@ class _InspectorPushTransitionControlsState
           Text(
             last.message,
             key: Key(last.ok ? 'inspector-push-status' : 'inspector-push-error'),
+          ),
+      ],
+    );
+  }
+}
+
+/// Batch 2 Slice 1: inline "滑入覆盖转场" (G6 slide) block for the selected LEFT clip.
+class InspectorSlideTransitionControls extends StatefulWidget {
+  const InspectorSlideTransitionControls({super.key, required this.controller});
+
+  final ProfessionalWorkbenchController controller;
+
+  @override
+  State<InspectorSlideTransitionControls> createState() =>
+      _InspectorSlideTransitionControlsState();
+}
+
+class _InspectorSlideTransitionControlsState
+    extends State<InspectorSlideTransitionControls> {
+  final _before = TextEditingController(text: '6');
+  final _after = TextEditingController(text: '6');
+  String _direction = doc.slideTransitionDefaultDirection;
+  String? _boundLeftId;
+  bool _bound = false;
+  InspectorEditOutcome? _last;
+
+  @override
+  void dispose() {
+    _before.dispose();
+    _after.dispose();
+    super.dispose();
+  }
+
+  String? get _leftId =>
+      widget.controller.session.selected.firstOrNull?.id;
+
+  void _syncFromDocument(String? leftId) {
+    if (_bound && leftId == _boundLeftId) return;
+    _bound = true;
+    _boundLeftId = leftId;
+    _direction = doc.slideTransitionDefaultDirection;
+    _before.text = '6';
+    _after.text = '6';
+    if (leftId == null) return;
+    final existing = widget.controller.slideTransitionForLeftClip(leftId);
+    if (existing == null) return;
+    final p = existing['parameters'] as Map;
+    final dir = p['direction'];
+    if (dir is String && doc.slideTransitionDirections.contains(dir)) {
+      _direction = dir;
+    }
+    final perFrame = widget.controller.sequenceFrameRateQ.frameTime(BigInt.one);
+    int frames(String key) {
+      final q = doc.Q.fromJson(Map<String, dynamic>.from(p[key] as Map));
+      return ((q.n * perFrame.d) ~/ (q.d * perFrame.n)).toInt();
+    }
+
+    _before.text = '${frames('before')}';
+    _after.text = '${frames('after')}';
+  }
+
+  void _apply() {
+    final leftId = _leftId;
+    if (leftId == null) {
+      setState(() {
+        _last = const InspectorEditOutcome.refused(
+          'CLIP_NOT_FOUND',
+          '请先在时间线选中左侧片段：CLIP_NOT_FOUND；工程未改动',
+        );
+      });
+      return;
+    }
+    final b = int.tryParse(_before.text.trim());
+    final a = int.tryParse(_after.text.trim());
+    if (b == null || a == null) {
+      const message = '转场前后帧数须为非负整数，且不能同时为 0：TRANSITION_RANGE；工程未改动';
+      widget.controller.status(message);
+      setState(() {
+        _last = const InspectorEditOutcome.refused('TRANSITION_RANGE', message);
+      });
+      return;
+    }
+    final outcome = widget.controller.applyInspectorSlideTransition(
+      leftId,
+      direction: _direction,
+      beforeFrames: b,
+      afterFrames: a,
+    );
+    setState(() => _last = outcome);
+  }
+
+  void _remove() {
+    final leftId = _leftId;
+    if (leftId == null) return;
+    final outcome = widget.controller.removeInspectorSlideTransition(leftId);
+    setState(() {
+      _last = outcome;
+      if (outcome.ok) _direction = doc.slideTransitionDefaultDirection;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.controller;
+    final leftId = _leftId;
+    _syncFromDocument(leftId);
+    final existing =
+        leftId == null ? null : c.slideTransitionForLeftClip(leftId);
+    final rightId = leftId == null ? null : c.pushRightNeighbourId(leftId);
+    final currentDir = existing == null
+        ? null
+        : (existing['parameters'] as Map)['direction'];
+    final last = _last;
+    return Column(
+      key: const Key('inspector-slide-section'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Divider(),
+        const Text(
+          '滑入覆盖转场 studio.fx/slideTransition@1.0.0',
+          style: TextStyle(fontWeight: FontWeight.w600),
+        ),
+        Text(
+          leftId == null
+              ? '未选中片段'
+              : '左片段：$leftId → 右片段：${rightId ?? "无相邻片段"}',
+          key: const Key('inspector-slide-pair'),
+        ),
+        Text(
+          existing == null ? '当前切点：无滑入覆盖转场' : '当前切点：滑入覆盖 · $currentDir',
+          key: const Key('inspector-slide-state'),
+        ),
+        _FourDirectionSelector(
+          keyPrefix: 'inspector-slide-dir',
+          allowedDirections: doc.slideTransitionDirections,
+          selectedDirection: _direction,
+          appliedDirection: currentDir,
+          onSelect: (dir) => setState(() => _direction = dir),
+        ),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                key: const Key('inspector-slide-before'),
+                controller: _before,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: '切点前（工程帧）'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: TextField(
+                key: const Key('inspector-slide-after'),
+                controller: _after,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: '切点后（工程帧）'),
+              ),
+            ),
+          ],
+        ),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            FilledButton(
+              key: const Key('inspector-slide-apply'),
+              style: FilledButton.styleFrom(minimumSize: _touch),
+              onPressed: _apply,
+              child: const Text('应用滑入覆盖（Slide）'),
+            ),
+            OutlinedButton(
+              key: const Key('inspector-slide-remove'),
+              style: _touchStyle,
+              onPressed: existing == null ? null : _remove,
+              child: const Text('移除 Slide'),
+            ),
+          ],
+        ),
+        const Text(
+          '选择方向后点「应用」写入；与推镜 / 叠化 / 亮度擦除 / 变速曲线互斥时显示拒绝码。'
+          '不附加转场音频淡化。',
+          style: TextStyle(fontSize: 12),
+        ),
+        if (last != null)
+          Text(
+            last.message,
+            key: Key(
+              last.ok ? 'inspector-slide-status' : 'inspector-slide-error',
+            ),
           ),
       ],
     );

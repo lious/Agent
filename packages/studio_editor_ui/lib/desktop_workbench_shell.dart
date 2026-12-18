@@ -29,6 +29,7 @@ import 'package:studio_editor_ui/studio_platform_ux.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_components.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_editor_ui/prefab_shell_wiring.dart';
+import 'package:studio_editor_ui/inspector_file_lut_push_controls.dart';
 import 'package:studio_editor_ui/workbench_session.dart';
 import 'package:studio_editor_ui/proxy_prerender_workbench_bar.dart';
 import 'package:studio_editor_ui/playback_perf_hud_strip.dart';
@@ -66,6 +67,7 @@ class DesktopWorkbenchShell extends StatelessWidget {
     this.programCompositor,
     this.programAudioEvaluator,
     this.programAudioScratchDirectory,
+    this.fileLutCubeTextPicker,
   });
 
   final DesktopWorkbenchSession session;
@@ -95,6 +97,7 @@ class DesktopWorkbenchShell extends StatelessWidget {
   final doc.S1ProgramCompositor? programCompositor;
   final doc.ProductShellProgramAudioEvaluator? programAudioEvaluator;
   final String? programAudioScratchDirectory;
+  final FileLutCubeTextPicker? fileLutCubeTextPicker;
 
   @override
   Widget build(BuildContext context) {
@@ -186,6 +189,7 @@ class DesktopWorkbenchShell extends StatelessWidget {
                         prefabLoader: prefabLoader,
                         prefabRegistry: prefabRegistry,
                         mediaBin: mediaBin,
+                        fileLutCubeTextPicker: fileLutCubeTextPicker,
                       ),
                     ),
                     ProfessionalTaskBar(
@@ -231,6 +235,7 @@ class DesktopWorkbenchShell extends StatelessWidget {
                           session: session,
                           controllers: controllers,
                           profile: profile,
+                          fileLutCubeTextPicker: fileLutCubeTextPicker,
                         ),
                       ),
                     ),
@@ -498,6 +503,7 @@ class _UpperStage extends StatelessWidget {
     this.prefabLoader,
     this.prefabRegistry,
     this.mediaBin,
+    this.fileLutCubeTextPicker,
   });
 
   final DesktopWorkbenchSession session;
@@ -508,6 +514,7 @@ class _UpperStage extends StatelessWidget {
   final PrefabAssetLoader? prefabLoader;
   final PrefabRegistry? prefabRegistry;
   final Widget? mediaBin;
+  final FileLutCubeTextPicker? fileLutCubeTextPicker;
 
   @override
   Widget build(BuildContext context) {
@@ -536,7 +543,12 @@ class _UpperStage extends StatelessWidget {
                     registry: prefabRegistry,
                     mediaBin: mediaBin,
                   ),
-                  _RightRailHost(session: session, controllers: controllers, profile: profile),
+                  _RightRailHost(
+                    session: session,
+                    controllers: controllers,
+                    profile: profile,
+                    fileLutCubeTextPicker: fileLutCubeTextPicker,
+                  ),
                 ],
               ),
             ),
@@ -574,7 +586,12 @@ class _UpperStage extends StatelessWidget {
         ),
         SizedBox(
           width: right.clamp(200, width * 0.45),
-          child: _RightRailHost(session: session, controllers: controllers, profile: profile),
+          child: _RightRailHost(
+            session: session,
+            controllers: controllers,
+            profile: profile,
+            fileLutCubeTextPicker: fileLutCubeTextPicker,
+          ),
         ),
       ],
     );
@@ -889,11 +906,13 @@ class _RightRailHost extends StatelessWidget {
     required this.session,
     required this.controllers,
     required this.profile,
+    this.fileLutCubeTextPicker,
   });
 
   final DesktopWorkbenchSession session;
   final ShellPanelControllers controllers;
   final StudioPlatformUxProfile profile;
+  final FileLutCubeTextPicker? fileLutCubeTextPicker;
 
   @override
   Widget build(BuildContext context) {
@@ -936,7 +955,12 @@ class _RightRailHost extends StatelessWidget {
           onClose: session.closeRightRail,
         );
       case WorkbenchRightRailKind.tools:
-        return _DrawerPane(session: session, controllers: controllers, profile: profile);
+        return _DrawerPane(
+          session: session,
+          controllers: controllers,
+          profile: profile,
+          fileLutCubeTextPicker: fileLutCubeTextPicker,
+        );
     }
   }
 }
@@ -946,11 +970,13 @@ class _DrawerPane extends StatelessWidget {
     required this.session,
     required this.controllers,
     required this.profile,
+    this.fileLutCubeTextPicker,
   });
 
   final DesktopWorkbenchSession session;
   final ShellPanelControllers controllers;
   final StudioPlatformUxProfile profile;
+  final FileLutCubeTextPicker? fileLutCubeTextPicker;
 
   @override
   Widget build(BuildContext context) {
@@ -1015,6 +1041,7 @@ class _DrawerPane extends StatelessWidget {
                     loudnessController: controllers.loudness,
                     closedItemsPlatform:
                         ClosedItemsPlatformX.fromProfile(profile),
+                    fileLutCubeTextPicker: fileLutCubeTextPicker,
                   )
                 : session.drawerTool == null
                 ? SingleChildScrollView(

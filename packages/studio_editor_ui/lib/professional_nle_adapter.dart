@@ -747,6 +747,18 @@ String _pushRefusalText(String code) => switch (code) {
   _ => '推镜转场被拒绝',
 };
 
+String _slideRefusalText(String code) => switch (code) {
+  'FIELD_LOCKED' || 'TRACK_LOCKED' => '轨道或片段转场字段已锁定',
+  'UNSUPPORTED_EDIT_TECHNIQUE' =>
+    '滑入覆盖转场不被支持：与推镜 / 叠化 / 亮度擦除冲突，或片段带变速曲线 / 非 1 倍线性速率',
+  'HANDLE_UNAVAILABLE' => '源素材余量不足，无法覆盖所选转场时长',
+  'TRANSITION_NOT_ADJACENT' => '所选片段之后没有同轨相邻片段',
+  'CLIP_NOT_FOUND' => '找不到所选片段',
+  'NOT_FOUND' => '所选片段上没有滑入覆盖转场可移除',
+  'TRANSITION_RANGE' => '转场前后帧数须为非负整数，且不能同时为 0',
+  _ => '滑入覆盖转场被拒绝',
+};
+
 extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController {
   String _nextVersionFor(doc.ProjectDocument before, String id) {
     final json = before.toJson();
@@ -926,6 +938,66 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
       '已移除推镜转场',
       _pushRefusalText,
       'pro-push',
+    );
+  }
+
+  /// Slide transition effect on the cut after [leftClipId], if any.
+  Map<String, dynamic>? slideTransitionForLeftClip(String leftClipId) {
+    for (final e in doc.slideTransitionEffects(nleDocument.toJson())) {
+      if ((e['parameters'] as Map)['leftClipId'] == leftClipId) {
+        return Map<String, dynamic>.from(e);
+      }
+    }
+    return null;
+  }
+
+  InspectorEditOutcome applyInspectorSlideTransition(
+    String leftClipId, {
+    String direction = doc.slideTransitionDefaultDirection,
+    required int beforeFrames,
+    required int afterFrames,
+  }) {
+    if (beforeFrames < 0 ||
+        afterFrames < 0 ||
+        beforeFrames + afterFrames <= 0) {
+      const message = '转场前后帧数须为非负整数，且不能同时为 0：TRANSITION_RANGE；工程未改动';
+      status(message);
+      return const InspectorEditOutcome.refused('TRANSITION_RANGE', message);
+    }
+    final right = pushRightNeighbourId(leftClipId);
+    if (right == null) {
+      final message = '${_slideRefusalText('TRANSITION_NOT_ADJACENT')}：'
+          'TRANSITION_NOT_ADJACENT；工程未改动';
+      status(message);
+      return InspectorEditOutcome.refused('TRANSITION_NOT_ADJACENT', message);
+    }
+    final fps = sequenceFrameRateQ;
+    return _runInspectorEdit(
+      doc.SetSlideTransition(
+        leftClipId,
+        right,
+        fps.frameTime(BigInt.from(beforeFrames)),
+        fps.frameTime(BigInt.from(afterFrames)),
+        direction: direction,
+      ),
+      '已写入滑入覆盖转场（$direction）',
+      _slideRefusalText,
+      'pro-slide',
+    );
+  }
+
+  InspectorEditOutcome removeInspectorSlideTransition(String leftClipId) {
+    final existing = slideTransitionForLeftClip(leftClipId);
+    if (existing == null) {
+      final message = '${_slideRefusalText('NOT_FOUND')}：NOT_FOUND；工程未改动';
+      status(message);
+      return InspectorEditOutcome.refused('NOT_FOUND', message);
+    }
+    return _runInspectorEdit(
+      doc.RemoveSlideTransition(existing['id'] as String),
+      '已移除滑入覆盖转场',
+      _slideRefusalText,
+      'pro-slide',
     );
   }
 }
