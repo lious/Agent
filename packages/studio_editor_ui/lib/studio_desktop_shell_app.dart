@@ -44,6 +44,7 @@ import 'package:studio_editor_ui/workbench_session.dart';
 import 'package:studio_prefab_assets/studio_prefab_assets.dart';
 import 'package:studio_voice/voice_clone_surface.dart';
 import 'package:studio_peer_ui/compute_schedule_view_model.dart';
+import 'package:studio_peer_ui/compute_session_coordinator.dart' as peer_compute;
 import 'package:studio_voice/voice_consent.dart';
 
 export 'settings_capability_center.dart';
@@ -113,6 +114,7 @@ class StudioDesktopShellApp extends StatefulWidget {
     this.computeSchedule,
     this.touchTrimPreviewController,
     this.onCommitTouchTrim,
+    this.computeCoordinator,
   });
 
   final StudioPlatformUxKind? kindOverride;
@@ -189,6 +191,7 @@ class StudioDesktopShellApp extends StatefulWidget {
   final ComputeSessionScheduleSnapshot? computeSchedule;
   final TouchTrimPreviewController? touchTrimPreviewController;
   final ValueChanged<doc.EditOperation>? onCommitTouchTrim;
+  final peer_compute.ComputeSessionCoordinator? computeCoordinator;
 
   @override
   State<StudioDesktopShellApp> createState() => StudioDesktopShellAppState();
@@ -200,6 +203,12 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
   late final DesktopWorkbenchSession session;
   late final VoiceCloneSurface voiceCloneSurface;
   late final ShellPanelControllers controllers;
+  peer_compute.ComputeSessionCoordinator get computeCoordinator =>
+      controllers.computeCoordinator;
+  void refreshComputeSchedule({String? customFallbackReason}) =>
+      controllers.refreshComputeSchedule(
+        customFallbackReason: customFallbackReason,
+      );
   PlayPresentationController? playHost;
   late final PrefabAssetLoader prefabLoader;
   PrefabRegistry? prefabRegistry;
@@ -353,6 +362,7 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
       nativePeerPanel: widget.nativePeerPanel,
       pairingIsWeb: widget.pairingIsWeb,
       computeSchedule: widget.computeSchedule,
+      computeCoordinator: widget.computeCoordinator,
       projectPort: widget.projectPort,
       collabPersisted: widget.collabPersisted,
       voiceConsentLedger: voiceCloneSurface.ledger,

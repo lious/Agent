@@ -25,6 +25,7 @@ import 'package:studio_editor_ui/studio_platform_ux.dart';
 import 'package:studio_editor_ui/device_pairing_panel.dart';
 import 'package:studio_hw_codec_ports/studio_hw_codec_ports.dart';
 import 'package:studio_peer_ui/compute_schedule_view_model.dart';
+import 'package:studio_peer_ui/compute_session_coordinator.dart' as peer_compute;
 import 'package:studio_editor_ui/subscription_paywall.dart';
 
 /// Owns default in-memory controllers for the official panels.
@@ -36,6 +37,7 @@ final class ShellPanelControllers {
     Widget? nativePeerPanel,
     bool pairingIsWeb = false,
     this.computeSchedule,
+    peer_compute.ComputeSessionCoordinator? computeCoordinator,
     this.hwPortReport,
     this.collabPersisted = false,
     VoiceConsentLedger? voiceConsentLedger,
@@ -87,6 +89,14 @@ final class ShellPanelControllers {
       delegate: packTransferDelegate ??
           const WebModelPackTransferUnavailableDelegate(),
     );
+    this.computeCoordinator = computeCoordinator ??
+        peer_compute.ComputeSessionCoordinator(
+          sessionId: 'local-standalone',
+          localRole: ComputeSessionRole.standalone,
+        );
+    computeScheduleNotifier = ValueNotifier<ComputeSessionScheduleSnapshot>(
+      computeSchedule ?? this.computeCoordinator.toScheduleSnapshot(),
+    );
   }
 
   late final EditorModelCatalogController catalog;
@@ -108,6 +118,14 @@ final class ShellPanelControllers {
   Widget? nativePeerPanel;
   late bool pairingIsWeb;
   ComputeSessionScheduleSnapshot? computeSchedule;
+  late final peer_compute.ComputeSessionCoordinator computeCoordinator;
+  late final ValueNotifier<ComputeSessionScheduleSnapshot> computeScheduleNotifier;
+
+  void refreshComputeSchedule({String? customFallbackReason}) {
+    computeScheduleNotifier.value = computeCoordinator.toScheduleSnapshot(
+      customFallbackReason: customFallbackReason,
+    );
+  }
   HwPortDiagnosticsReport? hwPortReport;
 
   /// Rebind collab to the current workspace project port.
@@ -149,6 +167,8 @@ final class ShellPanelControllers {
           nativePeerPanel: nativePeerPanel,
           isWeb: pairingIsWeb,
           computeSchedule: computeSchedule,
+          computeScheduleListenable: computeScheduleNotifier,
+          computeCoordinator: computeCoordinator,
         );
       case StudioFeatureEntry.modelPacks:
         return ModelPackManagerPanel(
@@ -188,5 +208,6 @@ final class ShellPanelControllers {
     qaLoop.dispose();
     eraseSession.dispose();
     packTransfer.dispose();
+    computeScheduleNotifier.dispose();
   }
 }

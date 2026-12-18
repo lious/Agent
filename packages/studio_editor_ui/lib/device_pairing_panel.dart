@@ -3,9 +3,11 @@
 /// alongside the read-only XD10 compute scheduling status card.
 library;
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_editor_ui/compute_schedule_status_card.dart';
 import 'package:studio_peer_ui/compute_schedule_view_model.dart';
+import 'package:studio_peer_ui/compute_session_coordinator.dart' as peer_compute;
 
 class DevicePairingPanel extends StatelessWidget {
   const DevicePairingPanel({
@@ -13,6 +15,8 @@ class DevicePairingPanel extends StatelessWidget {
     this.nativePeerPanel,
     this.isWeb = false,
     this.computeSchedule,
+    this.computeScheduleListenable,
+    this.computeCoordinator,
   });
 
   /// When non-null, shown as the native / web peer host (PeerPanel or WebPeerPanel).
@@ -22,6 +26,8 @@ class DevicePairingPanel extends StatelessWidget {
   /// Optional read-only XD10 compute scheduling snapshot. When omitted,
   /// displays an honest standalone local-fallback snapshot.
   final ComputeSessionScheduleSnapshot? computeSchedule;
+  final ValueListenable<ComputeSessionScheduleSnapshot>? computeScheduleListenable;
+  final peer_compute.ComputeSessionCoordinator? computeCoordinator;
 
   static ComputeSessionScheduleSnapshot defaultStandaloneSnapshot() =>
       ComputeSessionScheduleSnapshot.fromJobs(
@@ -33,9 +39,24 @@ class DevicePairingPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheduleCard = ComputeScheduleStatusCard(
-      snapshot: computeSchedule ?? defaultStandaloneSnapshot(),
-    );
+    final Widget scheduleCard;
+    if (computeSchedule != null) {
+      scheduleCard = ComputeScheduleStatusCard(snapshot: computeSchedule!);
+    } else if (computeScheduleListenable != null) {
+      scheduleCard = ValueListenableBuilder<ComputeSessionScheduleSnapshot>(
+        valueListenable: computeScheduleListenable!,
+        builder: (context, snapshot, _) =>
+            ComputeScheduleStatusCard(snapshot: snapshot),
+      );
+    } else if (computeCoordinator != null) {
+      scheduleCard = ComputeScheduleStatusCard(
+        snapshot: computeCoordinator!.toScheduleSnapshot(),
+      );
+    } else {
+      scheduleCard = ComputeScheduleStatusCard(
+        snapshot: defaultStandaloneSnapshot(),
+      );
+    }
     final honesty = ListTile(
       key: const Key('device-pairing-panel'),
       leading: const Icon(Icons.devices_other),
