@@ -9,6 +9,7 @@ import 'package:studio_editor_ui/compute_schedule_status_card.dart';
 import 'package:studio_editor_ui/cross_device_dispatch_diagnostics_dock.dart';
 import 'package:studio_peer_ui/compute_schedule_view_model.dart';
 import 'package:studio_peer_ui/compute_session_coordinator.dart' as peer_compute;
+import 'package:studio_peer_ui/compute_session_diagnostics_adapter.dart';
 
 class DevicePairingPanel extends StatelessWidget {
   const DevicePairingPanel({
@@ -22,6 +23,8 @@ class DevicePairingPanel extends StatelessWidget {
     this.onClearComputeLiveError,
     this.onRefreshComputeSchedule,
     this.crossDeviceDiagnostics,
+    this.computeDiagnosticsSnapshot,
+    this.computeDiagnosticsListenable,
   });
 
   /// When non-null, shown as the native / web peer host (PeerPanel or WebPeerPanel).
@@ -38,6 +41,9 @@ class DevicePairingPanel extends StatelessWidget {
   final VoidCallback? onClearComputeLiveError;
   final VoidCallback? onRefreshComputeSchedule;
   final CrossDeviceDiagnosticsData? crossDeviceDiagnostics;
+  final ComputeSessionDiagnosticsSnapshot? computeDiagnosticsSnapshot;
+  final ValueListenable<ComputeSessionDiagnosticsSnapshot>?
+      computeDiagnosticsListenable;
 
   static ComputeSessionScheduleSnapshot defaultStandaloneSnapshot() =>
       ComputeSessionScheduleSnapshot.fromJobs(
@@ -49,6 +55,17 @@ class DevicePairingPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Widget buildDock(
+      ComputeSessionScheduleSnapshot snapshot,
+      ComputeSessionDiagnosticsSnapshot? diagnosticsSnapshot,
+    ) => CrossDeviceDispatchDiagnosticsDock(
+      sessionId: snapshot.sessionId,
+      localRole: snapshot.localRole,
+      connectedPeerCount: snapshot.connectedPeerCount,
+      data: crossDeviceDiagnostics,
+      diagnosticsSnapshot: diagnosticsSnapshot,
+    );
+
     Widget buildCard(
       ComputeSessionScheduleSnapshot snapshot,
       ComputeLiveDiagnosticsState? diagnostics,
@@ -61,12 +78,16 @@ class DevicePairingPanel extends StatelessWidget {
           onClearLiveError: onClearComputeLiveError,
           onManualRefresh: onRefreshComputeSchedule,
         ),
-        CrossDeviceDispatchDiagnosticsDock(
-          sessionId: snapshot.sessionId,
-          localRole: snapshot.localRole,
-          connectedPeerCount: snapshot.connectedPeerCount,
-          data: crossDeviceDiagnostics,
-        ),
+        if (computeDiagnosticsSnapshot != null)
+          buildDock(snapshot, computeDiagnosticsSnapshot)
+        else if (computeDiagnosticsListenable != null)
+          ValueListenableBuilder<ComputeSessionDiagnosticsSnapshot>(
+            valueListenable: computeDiagnosticsListenable!,
+            builder: (context, diagSnapshot, _) =>
+                buildDock(snapshot, diagSnapshot),
+          )
+        else
+          buildDock(snapshot, null),
       ],
     );
 
