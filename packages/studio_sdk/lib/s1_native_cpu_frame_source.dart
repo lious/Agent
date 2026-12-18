@@ -384,6 +384,7 @@ final class S1NativeCpuFrameSource {
         trackId: trackId,
         hasTransition: point.secondary != null,
         isCrossDissolve: isCrossDissolve,
+        isWipeTransition: isWipeTransitionPoint(point),
       );
       if (upperTrackDissolveAdmitted(
         visibleVideoTracks: videoTracks,
@@ -462,6 +463,92 @@ final class S1NativeCpuFrameSource {
           rightOpacityQ16: rightPoint.opacityQ16,
         );
         layers.add((rgba: dissolved, opacityQ16: point.opacityQ16));
+        continue;
+      }
+      // PEC G18: non-bottom visible track directional wipe. Sample both legs
+      // as isolated single clips with geometric coverage (G17 isolation), then
+      // hard-edge select per pixel with the same even boundary as single-track
+      // wipe, keeping the chosen leg coverage (incoming attenuated by right
+      // clip opacity). Preview and encodeS1 share this frame source.
+      if (upperTrackWipeAdmitted(
+        visibleVideoTracks: videoTracks,
+        trackId: trackId,
+        isWipeTransition: isWipeTransitionPoint(point),
+      )) {
+        final coverageSampler = previewLayerDocumentAt;
+        if (coverageSampler == null) {
+          throw const StudioException('S5_TRACK_STACK_ADAPTER_UNAVAILABLE');
+        }
+        final wipe = point.wipe!;
+        final leftDoc = ProjectDocument.fromJson(
+          projectJsonWithIsolatedTransitionLeg(
+            singleJson,
+            leg: point,
+            time: time,
+          ),
+        );
+        final rightPoint = point.secondary!;
+        final rightDoc = ProjectDocument.fromJson(
+          projectJsonWithIsolatedTransitionLeg(
+            singleJson,
+            leg: rightPoint,
+            time: time,
+          ),
+        );
+        final leftPreview = await coverageSampler(leftDoc, time);
+        final rightPreview = await coverageSampler(rightDoc, time);
+        if (leftPreview.width != rightPreview.width ||
+            leftPreview.height != rightPreview.height) {
+          throw const StudioException('DISSOLVE_SOURCE_MISMATCH');
+        }
+        var lw = leftPreview.width;
+        var lh = leftPreview.height;
+        var lRgba = Uint8List.fromList(leftPreview.rgba);
+        var rw = rightPreview.width;
+        var rh = rightPreview.height;
+        var rRgba = Uint8List.fromList(rightPreview.rgba);
+        if (lw != width || lh != height) {
+          final fittedL = fitProgramRgbaIntoOutput(
+            sourceWidth: lw,
+            sourceHeight: lh,
+            sourceRgba: lRgba,
+            outputWidth: width,
+            outputHeight: height,
+            padAlpha: 0,
+          );
+          lw = fittedL.width;
+          lh = fittedL.height;
+          lRgba = fittedL.rgba;
+          final fittedR = fitProgramRgbaIntoOutput(
+            sourceWidth: rw,
+            sourceHeight: rh,
+            sourceRgba: rRgba,
+            outputWidth: width,
+            outputHeight: height,
+            padAlpha: 0,
+          );
+          rw = fittedR.width;
+          rh = fittedR.height;
+          rRgba = fittedR.rgba;
+        }
+        if (lw != width ||
+            lh != height ||
+            rw != width ||
+            rh != height ||
+            lRgba.length != expectedBytes ||
+            rRgba.length != expectedBytes) {
+          throw const StudioException('S5_TRACK_STACK_SIZE_MISMATCH');
+        }
+        final wiped = composeWipeCoverageLayer(
+          width: width,
+          height: height,
+          left: lRgba,
+          right: rRgba,
+          progress: wipeSampleProgressAsDouble(wipe),
+          direction: wipe.direction,
+          rightOpacityQ16: rightPoint.opacityQ16,
+        );
+        layers.add((rgba: wiped, opacityQ16: point.opacityQ16));
         continue;
       }
       // Sample layer at full opacity; apply point.opacityQ16 once in linear-light

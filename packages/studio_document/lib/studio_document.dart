@@ -70,6 +70,7 @@ export 's5_program_scope.dart';
 export 's5_video_track_stack.dart';
 export 's5_multitrack_admission.dart';
 export 's5_upper_dissolve_layer.dart';
+export 's5_upper_wipe_layer.dart';
 export 'visual_track_visibility.dart';
 export 'delivery_frame_compare.dart';
 export 's1_offline_program_frame_export.dart';
