@@ -1874,6 +1874,24 @@ final class StudioWorkspace {
     return CaptionSidecarWrite(snapshot.revision, exported);
   }
 
+  /// Atomically writes an animated ASS sidecar using `exportAnimatedAss`
+  /// (`studio.caption_motion.v2`). Static [writeCaptionSidecar] stays
+  /// unchanged, and the written sidecar is never wired into MP4/preview burn-in.
+  CaptionSidecarWrite writeAnimatedAssSidecar(
+    File target, {
+    required AssFontLayoutPolicy? fontPolicy,
+  }) {
+    _requireMetadata();
+    _protectOutput(target);
+    final snapshot = current;
+    _requireTransformAdapter(snapshot);
+    _requireKeyframeAdapters(snapshot);
+    requireLocalEditingWritable(snapshot);
+    final exported = exportAnimatedAss(snapshot, fontPolicy: fontPolicy);
+    AtomicFilePublisher().write(target, utf8.encode(exported.text));
+    return CaptionSidecarWrite(snapshot.revision, exported);
+  }
+
   /// Read-only confirmation summary for an explicit source-interval crop of one
   /// source-anchored caption. Never writes the project document or history.
   ExplicitSourceCaptionCropPreview previewExplicitSourceCaptionCrop({

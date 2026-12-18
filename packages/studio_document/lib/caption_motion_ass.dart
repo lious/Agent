@@ -188,3 +188,41 @@ CaptionExport exportAnimatedAss(
 
   return CaptionExport(out.toString(), warnings);
 }
+
+/// Pure-Dart helper that maps animated ASS export warning codes into concise
+/// Chinese descriptions while preserving every original warning code.
+List<String> describeAnimatedAssWarnings(Set<String> warnings) {
+  if (warnings.isEmpty) return const <String>[];
+  final sorted = warnings.toList()..sort();
+  return sorted.map((code) {
+    if (code.startsWith('ASS_FONT_SUBSTITUTED:')) {
+      final body = code.substring('ASS_FONT_SUBSTITUTED:'.length);
+      return '字体回退替换（$body），版式可能变化（$code）';
+    }
+    if (code.startsWith('ASS_FONT_COVERAGE_SUBSTITUTED:')) {
+      final body = code.substring('ASS_FONT_COVERAGE_SUBSTITUTED:'.length);
+      return '字形覆盖不足已替换为回退字体（$body）（$code）';
+    }
+    if (code == 'ASS_LAYOUT_MAY_CHANGE') {
+      return '字体替换可能导致换行与布局变化（$code）';
+    }
+    if (code == 'captionMotionDurationScaled') {
+      return '入场/退场动效总时长超过字幕时长，已按比例缩放（$code）';
+    }
+    if (code.startsWith(kAssMotionDegradedPrefix)) {
+      final rest = code.substring(kAssMotionDegradedPrefix.length);
+      final sep = rest.indexOf(':');
+      if (sep > 0) {
+        final id = rest.substring(0, sep);
+        final preset = rest.substring(sep + 1);
+        return '字幕 $id 的动效 $preset 无法在 ASS 边车无损表达，已降级（$code）';
+      }
+      return '动效无法在 ASS 边车无损表达，已降级（$code）';
+    }
+    if (code.startsWith('captionMotionOrphanCaption:')) {
+      final id = code.substring('captionMotionOrphanCaption:'.length);
+      return '发现未匹配字幕的动效配置：$id（$code）';
+    }
+    return '告警：$code';
+  }).toList(growable: false);
+}

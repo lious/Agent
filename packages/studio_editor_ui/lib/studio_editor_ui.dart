@@ -3330,6 +3330,26 @@ class _FoundationAppState extends State<FoundationApp>
                 }),
           child: const Text('Export ASS'),
         ),
+        OutlinedButton(
+          key: const Key('caption-export-animated-ass'),
+          onPressed: _busy
+              ? null
+              : () => _run(() async {
+                  final written = widget.workspace.writeAnimatedAssSidecar(
+                    File(_captionPath.text),
+                    fontPolicy: _assFontPolicy(),
+                  );
+                  final warnings = written.warnings.isEmpty
+                      ? 'none'
+                      : written.warnings.join(', ');
+                  final summary = describeAnimatedAssWarnings(written.warnings);
+                  final detail = summary.isEmpty
+                      ? ''
+                      : '; summary: ${summary.join('；')}';
+                  return 'Animated ASS sidecar exported from revision ${written.revision}; warnings: $warnings$detail';
+                }),
+          child: const Text('Export Animated ASS'),
+        ),
       ],
     ),
     Text(_status, key: const Key('caption-export-status')),
