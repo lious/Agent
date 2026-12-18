@@ -36,6 +36,7 @@ export 'locale_accessibility_panel.dart';
 export 'hdr_color_capability_panel.dart';
 export 'preview_3d_panel.dart';
 export 'hw_codec_diagnostics_panel.dart';
+export 'compute_schedule_status_card.dart';
 export 'qa_erase_workbench_panel.dart';
 import 'closed_items_entry_shell.dart';
 export 'closed_items_entry_shell.dart';

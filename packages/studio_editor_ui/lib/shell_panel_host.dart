@@ -23,6 +23,8 @@ import 'package:studio_editor_ui/qa_erase_workbench_panel.dart';
 import 'package:studio_editor_ui/release_compliance_panel.dart';
 import 'package:studio_editor_ui/studio_platform_ux.dart';
 import 'package:studio_editor_ui/device_pairing_panel.dart';
+import 'package:studio_hw_codec_ports/studio_hw_codec_ports.dart';
+import 'package:studio_peer_ui/compute_schedule_view_model.dart';
 import 'package:studio_editor_ui/subscription_paywall.dart';
 
 /// Owns default in-memory controllers for the official panels.
@@ -33,6 +35,8 @@ final class ShellPanelControllers {
     ProjectCommandPort? projectPort,
     Widget? nativePeerPanel,
     bool pairingIsWeb = false,
+    this.computeSchedule,
+    this.hwPortReport,
     this.collabPersisted = false,
     VoiceConsentLedger? voiceConsentLedger,
     String voiceProfileId = 'profile-local-user',
@@ -103,6 +107,8 @@ final class ShellPanelControllers {
   bool collabPersisted;
   Widget? nativePeerPanel;
   late bool pairingIsWeb;
+  ComputeSessionScheduleSnapshot? computeSchedule;
+  HwPortDiagnosticsReport? hwPortReport;
 
   /// Rebind collab to the current workspace project port.
   void rebindCollab(
@@ -142,6 +148,7 @@ final class ShellPanelControllers {
         return DevicePairingPanel(
           nativePeerPanel: nativePeerPanel,
           isWeb: pairingIsWeb,
+          computeSchedule: computeSchedule,
         );
       case StudioFeatureEntry.modelPacks:
         return ModelPackManagerPanel(
@@ -149,7 +156,10 @@ final class ShellPanelControllers {
           transfer: packTransfer,
         );
       case StudioFeatureEntry.hwCodec:
-        return HwCodecDiagnosticsPanel(controller: hwCodec);
+        return HwCodecDiagnosticsPanel(
+          controller: hwCodec,
+          portReport: hwPortReport,
+        );
       case StudioFeatureEntry.subscription:
         return SubscriptionPaywallPanel(controller: subscription);
       case StudioFeatureEntry.cloudQuota:

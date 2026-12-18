@@ -1,22 +1,41 @@
 /// Settings-center device pairing entry. Native builds mount PeerPanel;
-/// Web builds mount WebPeerPanel (or equivalent) plus RTC-blocked honesty.
+/// Web builds mount WebPeerPanel (or equivalent) plus RTC-blocked honesty,
+/// alongside the read-only XD10 compute scheduling status card.
 library;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_editor_ui/compute_schedule_status_card.dart';
+import 'package:studio_peer_ui/compute_schedule_view_model.dart';
 
 class DevicePairingPanel extends StatelessWidget {
   const DevicePairingPanel({
     super.key,
     this.nativePeerPanel,
     this.isWeb = false,
+    this.computeSchedule,
   });
 
   /// When non-null, shown as the native / web peer host (PeerPanel or WebPeerPanel).
   final Widget? nativePeerPanel;
   final bool isWeb;
 
+  /// Optional read-only XD10 compute scheduling snapshot. When omitted,
+  /// displays an honest standalone local-fallback snapshot.
+  final ComputeSessionScheduleSnapshot? computeSchedule;
+
+  static ComputeSessionScheduleSnapshot defaultStandaloneSnapshot() =>
+      ComputeSessionScheduleSnapshot.fromJobs(
+        sessionId: 'local-standalone',
+        localRole: ComputeSessionRole.standalone,
+        connectedPeerCount: 0,
+        jobs: const [],
+      );
+
   @override
   Widget build(BuildContext context) {
+    final scheduleCard = ComputeScheduleStatusCard(
+      snapshot: computeSchedule ?? defaultStandaloneSnapshot(),
+    );
     final honesty = ListTile(
       key: const Key('device-pairing-panel'),
       leading: const Icon(Icons.devices_other),
@@ -30,7 +49,10 @@ class DevicePairingPanel extends StatelessWidget {
       ),
     );
     if (nativePeerPanel == null) {
-      return honesty;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [honesty, scheduleCard],
+      );
     }
     // Hosted inside a SingleChildScrollView — do not use Expanded.
     return Column(
@@ -41,6 +63,7 @@ class DevicePairingPanel extends StatelessWidget {
           key: const Key('device-pairing-native-host'),
           child: nativePeerPanel!,
         ),
+        scheduleCard,
       ],
     );
   }
