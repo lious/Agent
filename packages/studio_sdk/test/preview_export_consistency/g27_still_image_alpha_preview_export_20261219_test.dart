@@ -594,12 +594,14 @@ void main() {
         'sha256:b23fd9582e1917d1413bde518659e35281f66baeb125778f46f71c9ff7834a10',
     's6-webp-code':
         'sha256:a9623db99d57e15184483552be49d3d85c20526cf9bb42794187428e10298883',
-    's6-png16':
-        'sha256:315e18e14e696a2c29ea62f019a9d547bc00105a96ae7a6b5446c6cbd36e17e2',
+    // G29: 16-bit RGBA PNG entered the still-alpha subset; kept as history only.
+    // 's6-png16':
+    //     'sha256:315e18e14e696a2c29ea62f019a9d547bc00105a96ae7a6b5446c6cbd36e17e2',
     's6-interlaced':
         'sha256:a0db15f570d04e41cec3f41a27e64adcfca535cb5e718cb87177645dbe67974a',
-    's6-palette':
-        'sha256:71240e4ede79c9322c0f37f134021dd0486345d6e461f9c44b9172363ffb2da6',
+    // G29: palette + tRNS PNG entered the still-alpha subset; kept as history only.
+    // 's6-palette':
+    //     'sha256:71240e4ede79c9322c0f37f134021dd0486345d6e461f9c44b9172363ffb2da6',
     's6-odd': 'sha256:b4e5f4bc22d53c1c78a9803d0a91b54884f6849bc1c281d339540baaafeff35d',
     's6-transform':
         'sha256:b4bd294ee9cf3ecd5d5f80f469053243ff6b8053a4e8a87fcebe7ae11d8c8dc7',
@@ -758,7 +760,7 @@ void main() {
       expectBaseline('s5-opaque-rgba', p2);
     });
 
-    test('S6: out-of-subset stills fall back byte-identical to baseline; in-subset corrupt fails closed both sides', () async {
+    test('S6: out-of-subset stills fall back byte-identical to baseline; 16-bit and palette + tRNS are in the subset since G29 (preview == export, alpha applied); in-subset corrupt fails closed both sides', () async {
       if (lib == null) fail('native libstudio_media.so required');
       final m = await media('s6');
       final webp = await _ffmpegStill(m.root, 'wa', 'color=c=red@0.0:s=128x72:d=1,format=rgba', 'webp');
@@ -791,6 +793,22 @@ void main() {
         // ignore: avoid_print
         print('S6 ' + e.key + ' len=' + pre.length.toString() + ' px=' + _rgbaAt(pre, m.cw, 4, 4).toString());
         expect(_bytesEqual(pre, exp), isTrue, reason: e.key + ' preview != export');
+        if (e.key == 'png16' || e.key == 'palette') {
+          // G29 migration (plan §3.8): these formats now keep their own
+          // alpha. Single track black: transparent left half -> black,
+          // opaque right half -> decoded colour [230, 40, 60].
+          for (var y = 0; y < m.ch; y += 7) {
+            for (var x = 0; x < m.cw ~/ 2; x += 5) {
+              expect(_rgbaAt(pre, m.cw, x, y), [0, 0, 0, 255],
+                  reason: e.key + ' G29 transparent left');
+            }
+            for (var x = m.cw ~/ 2; x < m.cw; x += 5) {
+              expect(_rgbaAt(pre, m.cw, x, y), [230, 40, 60, 255],
+                  reason: e.key + ' G29 opaque right');
+            }
+          }
+          continue;
+        }
         expectBaseline('s6-' + e.key, pre);
       }
       final wt = await still(m.root, 'g27-s6-tf', [m.seed],
