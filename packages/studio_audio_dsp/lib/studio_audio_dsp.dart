@@ -69,3 +69,4 @@ export 'src/limiter/v024_limiter_qualification.dart';
 export 'src/limiter/v024_bus_mix_preview_export_parity.dart';
 
 export 'src/limiter/v024_automation_manual_gain_parity.dart';
+export 'src/limiter/v024_ducking_loudness_parity.dart';
