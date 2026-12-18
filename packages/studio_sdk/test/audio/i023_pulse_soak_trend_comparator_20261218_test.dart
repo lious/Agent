@@ -45,10 +45,10 @@ I023PulseSoakRunInput _runWithPhaseUnderrun(
         underflowCount: underruns,
         presentedFrames: 960,
       ),
-      const I023PulsePhaseSample(
+      I023PulsePhaseSample(
         phase: I023PulseLifecyclePhase.steadyState,
         timestampMs: 40,
-        underflowCount: 0,
+        underflowCount: underruns,
         presentedFrames: 1920,
       ),
     ],
