@@ -34,6 +34,7 @@ void admitS2ProgramEffects({
   bool hasWipeTransition = false,
   bool hasDipToColorTransition = false,
   bool hasIrisWipeTransition = false,
+  bool hasClockWipeTransition = false,
 }) {
   for (final t in effectTypes) {
     // Types that start with "lut" but are not the admitted names still refuse.
@@ -88,6 +89,11 @@ void admitS2ProgramEffectsFromProjectJson(Map<String, dynamic> project) {
     'irisWipeTransition',
     'iris_wipe_transition',
   };
+  const clockWipeIds = {
+    'studio.fx/clockWipeTransition',
+    'clockWipeTransition',
+    'clock_wipe_transition',
+  };
   final visual = <String>[
     for (final t in types)
       if (t == 'crop' ||
@@ -103,7 +109,8 @@ void admitS2ProgramEffectsFromProjectJson(Map<String, dynamic> project) {
           slideIds.contains(t) ||
           wipeIds.contains(t) ||
           dipToColorIds.contains(t) ||
-          irisWipeIds.contains(t))
+          irisWipeIds.contains(t) ||
+          clockWipeIds.contains(t))
         t,
   ];
   final forAdmit = [
@@ -113,7 +120,8 @@ void admitS2ProgramEffectsFromProjectJson(Map<String, dynamic> project) {
           !slideIds.contains(t) &&
           !wipeIds.contains(t) &&
           !dipToColorIds.contains(t) &&
-          !irisWipeIds.contains(t))
+          !irisWipeIds.contains(t) &&
+          !clockWipeIds.contains(t))
         t,
   ];
   final kinds = <String>[
@@ -126,6 +134,7 @@ void admitS2ProgramEffectsFromProjectJson(Map<String, dynamic> project) {
   final hasWipe = visual.any(wipeIds.contains);
   final hasDipToColor = visual.any(dipToColorIds.contains);
   final hasIrisWipe = visual.any(irisWipeIds.contains);
+  final hasClockWipe = visual.any(clockWipeIds.contains);
   admitS2ProgramEffects(
     effectTypes: forAdmit,
     transitionKinds: kinds,
@@ -135,5 +144,6 @@ void admitS2ProgramEffectsFromProjectJson(Map<String, dynamic> project) {
     hasWipeTransition: hasWipe,
     hasDipToColorTransition: hasDipToColor,
     hasIrisWipeTransition: hasIrisWipe,
+    hasClockWipeTransition: hasClockWipe,
   );
 }

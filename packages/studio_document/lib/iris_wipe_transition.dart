@@ -152,7 +152,8 @@ void requireIrisWipeTransitionProfile(Map<String, dynamic> d) {
         !isPushTransitionEffect(e) &&
         !isSlideTransitionEffect(e) &&
         !isWipeTransitionEffect(e) &&
-        !isDipToColorTransitionEffect(e)) {
+        !isDipToColorTransitionEffect(e) &&
+        e['type'] != 'studio.fx/clockWipeTransition') {
       continue;
     }
     final op = e['parameters'] as Map?;
@@ -228,7 +229,8 @@ void requireIrisWipeTransitionProfile(Map<String, dynamic> d) {
           !isSlideTransitionEffect(e) &&
           !isWipeTransitionEffect(e) &&
           !isDipToColorTransitionEffect(e) &&
-          !isIrisWipeTransitionEffect(e)) {
+          !isIrisWipeTransitionEffect(e) &&
+          e['type'] != 'studio.fx/clockWipeTransition') {
         continue;
       }
       final op = e['parameters'] as Map?;

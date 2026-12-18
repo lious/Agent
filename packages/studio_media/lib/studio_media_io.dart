@@ -114,6 +114,7 @@ final class NativeMedia {
     Map<String, dynamic>? wipe,
     Map<String, dynamic>? dipToColor,
     Map<String, dynamic>? irisWipe,
+    Map<String, dynamic>? clockWipe,
   }) {
     if (capabilities['sourcePreview128'] != true) {
       throw const StudioException('PREVIEW_ADAPTER_UNAVAILABLE');
@@ -125,6 +126,7 @@ final class NativeMedia {
       if (wipe != null) 1,
       if (dipToColor != null) 1,
       if (irisWipe != null) 1,
+      if (clockWipe != null) 1,
     ].length;
     if (transitionCount > 1) {
       throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
@@ -132,6 +134,12 @@ final class NativeMedia {
     if (irisWipe != null) {
       if (secondary == null ||
           capabilities['irisWipeTransitionCpuV1'] != true) {
+        throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+      }
+    }
+    if (clockWipe != null) {
+      if (secondary == null ||
+          capabilities['clockWipeTransitionCpuV1'] != true) {
         throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
       }
     } else if (dipToColor != null) {
@@ -185,7 +193,8 @@ final class NativeMedia {
           slide == null &&
           wipe == null &&
           dipToColor == null &&
-          irisWipe == null)
+          irisWipe == null &&
+          clockWipe == null)
         'mixQ16': mixQ16,
       'lumaWipe': ?lumaWipe,
       'push': ?push,
@@ -193,6 +202,7 @@ final class NativeMedia {
       'wipe': ?wipe,
       'dipToColor': ?dipToColor,
       'irisWipe': ?irisWipe,
+      'clockWipe': ?clockWipe,
     });
     return Isolate.run(
       () => NativeMedia._attach(path, ns, h)._call('sm_preview', recipe),
