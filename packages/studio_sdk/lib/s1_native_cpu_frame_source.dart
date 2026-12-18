@@ -30,6 +30,8 @@ final class S1NativeCpuFrameSource {
   S1NativeCpuFrameSource({
     required this.liveDocument,
     required this.previewDocumentAt,
+    this.previewLayerDocumentAt,
+    this.composeVideoTrackStack,
     this.admitPictureSamplingDocument,
   });
 
@@ -41,6 +43,22 @@ final class S1NativeCpuFrameSource {
   /// so live edits after export-start do not change that task's frames.
   final Future<SourcePreviewFrame> Function(ProjectDocument document, Q time)
   previewDocumentAt;
+
+  /// PEC G12: straight BT.709 RGB + geometric coverage alpha C layer sampler.
+  /// When provided (StudioWorkspace monitor / Foundation / encodeS1), multi-track
+  /// stacking samples layers via native sm_preview_layer_coverage.
+  final Future<SourcePreviewFrame> Function(ProjectDocument document, Q time)?
+  previewLayerDocumentAt;
+
+  /// PEC G12: native FP32 linear-light premultiplied source-over stack composer.
+  /// When null (synthetic pure-Dart tests without NativeMedia), falls back to
+  /// [composeVideoTrackStackLinearLightReference] (same linear-light math).
+  final Future<Uint8List> Function({
+    required int width,
+    required int height,
+    required List<({Uint8List rgba, int opacityQ16})> layers,
+  })?
+  composeVideoTrackStack;
 
   /// Sampling-only admission for workbench media that has no CAS blob.
   /// Applied before [TimelineVideoGraph], which still uses writable admission.
@@ -207,13 +225,31 @@ final class S1NativeCpuFrameSource {
       throw const StudioException('S1_DELIVERY_FRAME_OUT_OF_RANGE');
     }
     final time = fps.frameTime(BigInt.from(input.deliveryFrameIndex));
-    final acc = opaqueBlackProgramRgba(width, height);
+    final expectedBytes = width * height * 4;
+    final sampleLayer = previewLayerDocumentAt ?? previewDocumentAt;
+    final layers = <({Uint8List rgba, int opacityQ16})>[];
 
     for (final track in videoTracks) {
+      final trackId = track['id'] as String;
       final singleJson = projectJsonWithSingleVideoTrack(
         projectJson: docJson,
         videoTrack: track,
       );
+      // projectJsonWithSingleVideoTrack appends the kept video track after
+      // non-video tracks (existing contract). Local admission requires the
+      // leading track to be video, so move it to the front of this sampling
+      // copy only (PEC G12: multi-track projects that also carry captions).
+      for (final rawSeq in singleJson['sequences'] as List) {
+        final seqMap = rawSeq as Map;
+        final seqTracks = seqMap['tracks'] as List;
+        final vi = seqTracks.indexWhere(
+          (t) => t is Map && t['kind'] == 'video',
+        );
+        if (vi > 0) {
+          final vt = seqTracks.removeAt(vi);
+          seqTracks.insert(0, vt);
+        }
+      }
       final singleDoc = ProjectDocument.fromJson(singleJson);
       final singleHadCaptions =
           ((singleDoc.toJson()['captions'] as List?)?.isNotEmpty) ?? false;
@@ -224,9 +260,13 @@ final class S1NativeCpuFrameSource {
       );
       final point = graph.sampleFrame(time);
       if (point.isGap) continue;
-      // Preview at full opacity; apply point.opacityQ16 once in source-over.
-      // Otherwise _previewTimelineDocument composites opacity onto opaque black
-      // and stacking multiplies opacity again (double darken / black covers lower).
+      admitMultiTrackLayerTransition(
+        visibleVideoTracks: videoTracks,
+        trackId: trackId,
+        hasTransition: point.secondary != null,
+      );
+      // Sample layer at full opacity; apply point.opacityQ16 once in linear-light
+      // source-over. Otherwise opacity is applied onto black and doubled.
       final ProjectDocument previewDoc;
       if (point.opacityQ16 == 65536) {
         previewDoc = singleDoc;
@@ -238,7 +278,7 @@ final class S1NativeCpuFrameSource {
           ),
         );
       }
-      final preview = await previewDocumentAt(previewDoc, time);
+      final preview = await sampleLayer(previewDoc, time);
       var tw = preview.width;
       var th = preview.height;
       var rgba = Uint8List.fromList(preview.rgba);
@@ -251,8 +291,8 @@ final class S1NativeCpuFrameSource {
                 asset.first['kind'] == 'video')) {
           if (tw != width || th != height) {
             // Multi-track stack only: transparent letterbox so pads do not
-            // cover lower tracks (design §4.7). Final program canvas remains
-            // opaque black via the accumulator started as opaqueBlackProgramRgba.
+            // cover lower tracks (design §4.7). Content pixels retain their
+            // own geometric coverage alpha C.
             final fitted = fitProgramRgbaIntoOutput(
               sourceWidth: tw,
               sourceHeight: th,
@@ -267,13 +307,28 @@ final class S1NativeCpuFrameSource {
           }
         }
       }
-      if (tw != width || th != height || rgba.length != acc.length) {
+      if (tw != width || th != height || rgba.length != expectedBytes) {
         throw const StudioException('S5_TRACK_STACK_SIZE_MISMATCH');
       }
-      sourceOverVideoTrackRgba(
-        destination: acc,
-        source: rgba,
-        opacityQ16: point.opacityQ16,
+      layers.add((rgba: rgba, opacityQ16: point.opacityQ16));
+    }
+
+    final Uint8List acc;
+    final nativeCompose = composeVideoTrackStack;
+    if (nativeCompose != null) {
+      acc = await nativeCompose(
+        width: width,
+        height: height,
+        layers: layers,
+      );
+    } else {
+      acc = composeVideoTrackStackLinearLightReference(
+        width: width,
+        height: height,
+        layers: [
+          for (final l in layers)
+            LinearTrackStackLayer(rgba: l.rgba, opacityQ16: l.opacityQ16),
+        ],
       );
     }
 

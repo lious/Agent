@@ -311,7 +311,7 @@ void main() {
       final lowerPrev = await w.previewTimelineDocumentAt(lowerOnly, Q.of(0));
       final upperPrev = await w.previewTimelineDocumentAt(upperOnly, Q.of(0));
       final ref = Uint8List.fromList(lowerPrev.rgba);
-      sourceOverVideoTrackRgba(
+      sourceOverVideoTrackLinearLightReference(
         destination: ref,
         source: Uint8List.fromList(upperPrev.rgba),
         opacityQ16: 32768,
@@ -519,7 +519,7 @@ void main() {
       );
 
       final ref = Uint8List.fromList(lowerPrev.rgba);
-      sourceOverVideoTrackRgba(
+      sourceOverVideoTrackLinearLightReference(
         destination: ref,
         source: Uint8List.fromList(upperFullPrev.rgba),
         opacityQ16: 32768,

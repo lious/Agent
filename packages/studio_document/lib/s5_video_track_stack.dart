@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:studio_contracts/studio_contracts.dart';
@@ -198,6 +199,29 @@ Map<String, dynamic> projectJsonWithSingleVideoTrack({
           if (f != 'studio.craft.zoom-transition.v1') f,
       ];
     }
+    // Keep only transitions belonging to the retained video track (or non-video).
+    if (d['transitions'] is List && keptVideoTrackId != null) {
+      d['transitions'] = [
+        for (final raw in d['transitions'] as List)
+          if (raw is Map &&
+              (raw['trackId'] == keptVideoTrackId ||
+                  (keptClipIds.contains(raw['leftClipId']) &&
+                      keptClipIds.contains(raw['rightClipId']))))
+            raw,
+      ];
+    }
+    // Drop captions anchored to clips on removed video tracks in this per-track
+    // video sampling copy (S1ProgramCompositor redraws captions once after stack).
+    if (d['captions'] is List) {
+      d['captions'] = [
+        for (final raw in d['captions'] as List)
+          if (raw is Map &&
+              (raw['anchor'] == null ||
+                  (raw['anchor'] is Map &&
+                      keptClipIds.contains((raw['anchor'] as Map)['clipId']))))
+            raw,
+      ];
+    }
     // G3: same for speed-curve effects owned by clips on removed video tracks.
     final hasSpeedCurve = remainingEffects.any(
       (e) => e is Map && e['type'] == 'studio.fx/speedCurve',
@@ -255,4 +279,110 @@ List<Map<String, dynamic>> videoTracksSortedByOrder(
     (a, b) => (a['order'] as int).compareTo(b['order'] as int),
   );
   return tracks;
+}
+
+/// One straight-color + geometric-coverage layer for linear-light stacking.
+final class LinearTrackStackLayer {
+  const LinearTrackStackLayer({required this.rgba, required this.opacityQ16});
+
+  /// Straight BT.709-encoded RGB + 8-bit geometric coverage alpha C (0..255).
+  final Uint8List rgba;
+
+  /// Clip opacity in Q16 fixed point (0..65536).
+  final int opacityQ16;
+}
+
+/// BT.709 EOTF matching native studio_media.cpp:515-518 exactly.
+double decodeBt709(int encoded) {
+  final v = encoded.clamp(0, 255);
+  final e = v / 255.0;
+  return e < 0.081
+      ? e / 4.5
+      : math.pow((e + 0.099) / 1.099, 1.0 / 0.45).toDouble();
+}
+
+/// BT.709 OETF matching native studio_media.cpp:515-518 exactly.
+int encodeBt709(double linear) {
+  final l = linear < 0.0 ? 0.0 : (linear > 1.0 ? 1.0 : linear);
+  final v = l < 0.018 ? 4.5 * l : 1.099 * math.pow(l, 0.45).toDouble() - 0.099;
+  return (v * 255.0).round().clamp(0, 255);
+}
+
+/// Pure-Dart reference for PEC G12 linear-light premultiplied source-over onto
+/// an opaque BT.709-encoded destination buffer.
+///
+/// Effective coverage: a = (C / 255) * (opacityQ16 / 65536).
+/// Linear blend: out_c = D(src_c) * a + D(dst_c) * (1 - a), encoded via E().
+void sourceOverVideoTrackLinearLightReference({
+  required Uint8List destination,
+  required Uint8List source,
+  required int opacityQ16,
+}) {
+  if (destination.length != source.length) {
+    throw const StudioException('S5_TRACK_STACK_SIZE_MISMATCH');
+  }
+  if (opacityQ16 <= 0) return;
+  final opacity = (opacityQ16.clamp(0, 65536)) / 65536.0;
+  for (var i = 0; i < destination.length; i += 4) {
+    final srcA = source[i + 3];
+    if (srcA == 0) continue;
+    final a = (srcA / 255.0) * opacity;
+    if (a <= 0.0) continue;
+    final invA = 1.0 - a;
+    for (var c = 0; c < 3; c++) {
+      final sr = decodeBt709(source[i + c]);
+      final dr = decodeBt709(destination[i + c]);
+      destination[i + c] = encodeBt709(sr * a + dr * invA);
+    }
+    destination[i + 3] = 255;
+  }
+}
+
+/// Pure-Dart reference for PEC G12 multi-layer linear-light stack composition
+/// matching native sm_compose_video_track_stack: accumulates in linear light
+/// starting from opaque black (0, 0, 0) across all layers bottom-to-top, then
+/// encodes to BT.709 once at the end.
+Uint8List composeVideoTrackStackLinearLightReference({
+  required int width,
+  required int height,
+  required List<LinearTrackStackLayer> layers,
+}) {
+  if (width < 1 || height < 1) {
+    throw const StudioException('FRAME_SIZE_LIMIT');
+  }
+  final pixelCount = width * height;
+  final expectedBytes = pixelCount * 4;
+  for (final layer in layers) {
+    if (layer.rgba.length != expectedBytes) {
+      throw const StudioException('S5_TRACK_STACK_SIZE_MISMATCH');
+    }
+  }
+  final acc = Float32List(pixelCount * 3);
+  for (final layer in layers) {
+    if (layer.opacityQ16 <= 0) continue;
+    final opacity = (layer.opacityQ16.clamp(0, 65536)) / 65536.0;
+    final rgba = layer.rgba;
+    for (var p = 0; p < pixelCount; p++) {
+      final bi = p * 4;
+      final srcA = rgba[bi + 3];
+      if (srcA == 0) continue;
+      final a = (srcA / 255.0) * opacity;
+      if (a <= 0.0) continue;
+      final invA = 1.0 - a;
+      final ai = p * 3;
+      acc[ai] = decodeBt709(rgba[bi]) * a + acc[ai] * invA;
+      acc[ai + 1] = decodeBt709(rgba[bi + 1]) * a + acc[ai + 1] * invA;
+      acc[ai + 2] = decodeBt709(rgba[bi + 2]) * a + acc[ai + 2] * invA;
+    }
+  }
+  final out = Uint8List(expectedBytes);
+  for (var p = 0; p < pixelCount; p++) {
+    final bi = p * 4;
+    final ai = p * 3;
+    out[bi] = encodeBt709(acc[ai]);
+    out[bi + 1] = encodeBt709(acc[ai + 1]);
+    out[bi + 2] = encodeBt709(acc[ai + 2]);
+    out[bi + 3] = 255;
+  }
+  return out;
 }

@@ -390,6 +390,182 @@ final class NativeMedia {
     }
   }
 
+  /// PEC G12: Straight BT.709 RGB + 8-bit geometric coverage alpha C for
+  /// multi-video track stacking. Never accepts opacityQ16 (opacity is applied
+  /// once during stack composition).
+  Future<Map<String, dynamic>> previewLayerCoverageAsync(
+    File file,
+    Q time, {
+    bool indexed = true,
+    Map<String, double>? transform2d,
+    Map<String, Map<String, double>>? rasterEffects,
+    Map<String, dynamic>? secondary,
+    int mixQ16 = 0,
+    Map<String, dynamic>? lumaWipe,
+    Map<String, dynamic>? push,
+    Map<String, dynamic>? slide,
+    Map<String, dynamic>? wipe,
+    Map<String, dynamic>? dipToColor,
+    Map<String, dynamic>? irisWipe,
+    Map<String, dynamic>? clockWipe,
+    Map<String, dynamic>? zoom,
+  }) {
+    if (capabilities['videoTrackLayerCoverageV1'] != true) {
+      throw const StudioException('S5_TRACK_STACK_ADAPTER_UNAVAILABLE');
+    }
+    final transitionCount = [
+      if (lumaWipe != null) 1,
+      if (push != null) 1,
+      if (slide != null) 1,
+      if (wipe != null) 1,
+      if (dipToColor != null) 1,
+      if (irisWipe != null) 1,
+      if (clockWipe != null) 1,
+      if (zoom != null) 1,
+    ].length;
+    if (transitionCount > 1) {
+      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+    }
+    if (irisWipe != null &&
+        (secondary == null ||
+            capabilities['irisWipeTransitionCpuV1'] != true)) {
+      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+    }
+    if (zoom != null &&
+        (secondary == null || capabilities['zoomTransitionCpuV1'] != true)) {
+      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+    }
+    if (clockWipe != null &&
+        (secondary == null ||
+            capabilities['clockWipeTransitionCpuV1'] != true)) {
+      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+    } else if (dipToColor != null &&
+        (secondary == null ||
+            capabilities['dipToColorTransitionCpuV1'] != true)) {
+      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+    } else if (wipe != null &&
+        (secondary == null || capabilities['wipeTransitionCpuV1'] != true)) {
+      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+    } else if (slide != null &&
+        (secondary == null || capabilities['slideTransitionCpuV1'] != true)) {
+      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+    } else if (push != null &&
+        (secondary == null || capabilities['pushTransitionCpuV1'] != true)) {
+      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+    } else if (lumaWipe != null &&
+        (secondary == null || capabilities['lumaWipeCpuV1'] != true)) {
+      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+    } else if (secondary != null &&
+        lumaWipe == null &&
+        push == null &&
+        slide == null &&
+        wipe == null &&
+        dipToColor == null &&
+        irisWipe == null &&
+        clockWipe == null &&
+        zoom == null &&
+        capabilities['linearDissolveV1'] != true) {
+      throw const StudioException('DISSOLVE_ADAPTER_UNAVAILABLE');
+    }
+    if (rasterEffects != null && capabilities['staticRasterV1'] != true) {
+      throw const StudioException('RASTER_ADAPTER_UNAVAILABLE');
+    }
+    if (transform2d != null && capabilities['staticTransform2dV1'] != true) {
+      throw const StudioException('TRANSFORM_ADAPTER_UNAVAILABLE');
+    }
+    final path = libraryPath, ns = namespace, h = handle;
+    final recipe = jsonEncode({
+      'path': file.absolute.path,
+      'time': time.toJson(),
+      'indexed': indexed,
+      'transform2d': ?transform2d,
+      'rasterEffects': ?rasterEffects,
+      'secondary': ?secondary,
+      if (secondary != null &&
+          lumaWipe == null &&
+          push == null &&
+          slide == null &&
+          wipe == null &&
+          dipToColor == null &&
+          irisWipe == null &&
+          clockWipe == null &&
+          zoom == null)
+        'mixQ16': mixQ16,
+      'lumaWipe': ?lumaWipe,
+      'push': ?push,
+      'slide': ?slide,
+      'wipe': ?wipe,
+      'dipToColor': ?dipToColor,
+      'irisWipe': ?irisWipe,
+      'clockWipe': ?clockWipe,
+      'zoom': ?zoom,
+    });
+    return Isolate.run(
+      () => NativeMedia._attach(path, ns, h)._call(
+        'sm_preview_layer_coverage',
+        recipe,
+      ),
+    );
+  }
+
+  /// Raw recipe entry for testing native sm_preview_layer_coverage contract
+  /// (e.g. verifying opacityQ16 refusal with RECIPE_TYPE).
+  Future<Map<String, dynamic>> previewLayerCoverageRecipeAsync(
+    Map<String, dynamic> recipe,
+  ) {
+    if (capabilities['videoTrackLayerCoverageV1'] != true) {
+      throw const StudioException('S5_TRACK_STACK_ADAPTER_UNAVAILABLE');
+    }
+    final path = libraryPath, ns = namespace, h = handle;
+    final encoded = jsonEncode(recipe);
+    return Isolate.run(
+      () => NativeMedia._attach(path, ns, h)._call(
+        'sm_preview_layer_coverage',
+        encoded,
+      ),
+    );
+  }
+
+  /// PEC G12: CPU FP32 linear-light premultiplied source-over stack.
+  Future<Uint8List> composeVideoTrackStackAsync({
+    required int width,
+    required int height,
+    required List<({Uint8List rgba, int opacityQ16})> layers,
+  }) async {
+    if (capabilities['videoTrackStackLinearSourceOverV1'] != true) {
+      throw const StudioException('S5_TRACK_STACK_ADAPTER_UNAVAILABLE');
+    }
+    final dir = Directory.systemTemp.createTempSync('track-stack-');
+    try {
+      final layerRecipes = <Map<String, dynamic>>[];
+      for (var i = 0; i < layers.length; i++) {
+        final f = File('${dir.path}/layer_$i.rgba')
+          ..writeAsBytesSync(layers[i].rgba, flush: true);
+        layerRecipes.add({
+          'rgbaPath': f.path,
+          'opacityQ16': layers[i].opacityQ16,
+        });
+      }
+      final path = libraryPath, ns = namespace, h = handle;
+      final recipe = jsonEncode({
+        'width': width,
+        'height': height,
+        'layers': layerRecipes,
+      });
+      final result = await Isolate.run(
+        () => NativeMedia._attach(path, ns, h)._call(
+          'sm_compose_video_track_stack',
+          recipe,
+        ),
+      );
+      return Uint8List.fromList((result['rgba'] as List).cast<int>());
+    } finally {
+      try {
+        dir.deleteSync(recursive: true);
+      } catch (_) {}
+    }
+  }
+
   /// Actual local PulseAudio service, not a submitted-sample or wall clock.
   Map<String, dynamic> playback(Map<String, dynamic> command) {
     if (capabilities['pulseServicePlaybackV1'] != true) {
