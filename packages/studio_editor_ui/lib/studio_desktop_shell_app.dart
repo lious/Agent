@@ -27,6 +27,7 @@ import 'package:studio_editor_ui/creation_drafts.dart';
 import 'package:studio_editor_ui/creation_hub.dart';
 import 'package:studio_editor_ui/desktop_interaction.dart';
 import 'package:studio_editor_ui/desktop_workbench_shell.dart';
+import 'package:studio_editor_ui/inspector_file_lut_push_controls.dart';
 import 'package:studio_editor_ui/settings_capability_center.dart';
 import 'package:studio_editor_ui/shell_destination_wiring.dart';
 import 'package:studio_editor_ui/shell_panel_host.dart';
@@ -105,6 +106,7 @@ class StudioDesktopShellApp extends StatefulWidget {
     this.onPreviewAssetUriResolverBound,
     this.onWorkbenchSessionBound,
     this.voiceCloneSurface,
+    this.fileLutCubeTextPicker,
   });
 
   final StudioPlatformUxKind? kindOverride;
@@ -177,6 +179,7 @@ class StudioDesktopShellApp extends StatefulWidget {
   /// Host can attach a dart:io dimension probe to the workbench session.
   final void Function(DesktopWorkbenchSession session)? onWorkbenchSessionBound;
   final VoiceCloneSurface? voiceCloneSurface;
+  final FileLutCubeTextPicker? fileLutCubeTextPicker;
 
   @override
   State<StudioDesktopShellApp> createState() => StudioDesktopShellAppState();
@@ -801,6 +804,7 @@ playHost = null;
                 programAudioEvaluator: widget.programAudioEvaluator,
                 programAudioScratchDirectory:
                     widget.programAudioScratchDirectory,
+                fileLutCubeTextPicker: widget.fileLutCubeTextPicker,
               );
             case StudioDesktopRoute.agent:
               body = AgentConversationPage(
