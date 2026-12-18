@@ -353,6 +353,34 @@ Map<String, dynamic> projectJsonWithIsolatedTransitionLeg(
     ];
   }
 
+  // PEC G30 §3.5: drop role 'mask' blobs whose mask effects were removed with
+  // the other transition leg; otherwise this sampling copy would refuse them
+  // as PROXY_RESOURCE_UNREFERENCED. Sampling copy only (same logic as
+  // projectJsonWithSingleVideoTrack, s5_video_track_stack.dart).
+  if (d['blobs'] is List) {
+    final keptMaskHashes = <String>{
+      for (final e in nextEffects)
+        if (e['type'] == 'mask' &&
+            (e['parameters'] as Map?)?['blobHash'] is String)
+          (e['parameters'] as Map)['blobHash'] as String,
+    };
+    final removedMaskHashes = <String>{
+      for (final e in rawEffects)
+        if (e['type'] == 'mask' &&
+            (e['parameters'] as Map?)?['blobHash'] is String)
+          (e['parameters'] as Map)['blobHash'] as String,
+    }..removeAll(keptMaskHashes);
+    if (removedMaskHashes.isNotEmpty) {
+      d['blobs'] = [
+        for (final b in d['blobs'] as List)
+          if (!(b is Map &&
+              b['role'] == 'mask' &&
+              removedMaskHashes.contains(b['hash'])))
+            b,
+      ];
+    }
+  }
+
   // Fail-closed schema + semantic validation.
   ProjectDocument.fromJson(d);
   return d;
