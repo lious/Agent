@@ -35,6 +35,7 @@ export 'caption_sidecar_delivery_manifest.dart';
 export 'caption_sidecar_delivery_package.dart';
 export 'caption_sidecar_delivery_envelope.dart';
 export 'caption_sidecar_delivery_diff.dart';
+export 'caption_sidecar_delivery_release_gate.dart';
 export 'caption_asr_field_merge_planner.dart';
 export 'caption_sidecar_roundtrip_audit.dart';
 export 'caption_bilingual_sidecar_audit.dart';
