@@ -149,6 +149,7 @@ class ProfessionalInspector extends StatelessWidget {
               ...phase35SmartBlurWidgets(c),
               InspectorPushTransitionControls(controller: c),
               InspectorSlideTransitionControls(controller: c),
+              InspectorWipeTransitionControls(controller: c),
             ],
             '调色' => [
               ..._color(c),
