@@ -10,6 +10,9 @@ import 'package:studio_store/studio_store.dart';
 
 import 'peer_sync_channel.dart';
 
+export 'compute_schedule_bridge.dart';
+
+
 String certificateFingerprint(X509Certificate certificate) =>
     sha256.convert(certificate.der).toString();
 
