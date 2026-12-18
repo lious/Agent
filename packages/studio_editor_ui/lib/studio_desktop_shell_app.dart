@@ -37,6 +37,8 @@ import 'package:studio_editor_ui/collab_peer_sync_bridge.dart';
 import 'package:studio_editor_ui/ai_project_writeback.dart';
 import 'package:studio_editor_ui/model_pack_transfer.dart';
 import 'package:studio_editor_ui/studio_platform_ux.dart';
+import 'package:studio_editor_ui/timeline_touch_gesture_coordinator.dart';
+import 'package:studio_editor_ui/touch_trim_preview_controller.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_editor_ui/workbench_session.dart';
 import 'package:studio_prefab_assets/studio_prefab_assets.dart';
@@ -109,6 +111,8 @@ class StudioDesktopShellApp extends StatefulWidget {
     this.voiceCloneSurface,
     this.fileLutCubeTextPicker,
     this.computeSchedule,
+    this.touchTrimPreviewController,
+    this.onCommitTouchTrim,
   });
 
   final StudioPlatformUxKind? kindOverride;
@@ -183,6 +187,8 @@ class StudioDesktopShellApp extends StatefulWidget {
   final VoiceCloneSurface? voiceCloneSurface;
   final FileLutCubeTextPicker? fileLutCubeTextPicker;
   final ComputeSessionScheduleSnapshot? computeSchedule;
+  final TouchTrimPreviewController? touchTrimPreviewController;
+  final ValueChanged<doc.EditOperation>? onCommitTouchTrim;
 
   @override
   State<StudioDesktopShellApp> createState() => StudioDesktopShellAppState();
@@ -199,6 +205,9 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
   PrefabRegistry? prefabRegistry;
   late final bool _ownedDrafts;
   late final bool _ownedSession;
+  late final bool _ownedTouchTrimController;
+  TimelineTouchGestureCoordinator? _ownedTouchGestureCoordinator;
+  late final TouchTrimPreviewController touchTrimPreviewController;
   late StudioDesktopRoute route;
   StudioFeatureEntry? hubEntry;
   final _router = const DesktopKeyRouter();
@@ -275,6 +284,16 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
     super.initState();
     _ownedDrafts = widget.drafts == null;
     _ownedSession = widget.session == null;
+    _ownedTouchTrimController = widget.touchTrimPreviewController == null;
+    if (_ownedTouchTrimController) {
+      final gesture = TimelineTouchGestureCoordinator();
+      _ownedTouchGestureCoordinator = gesture;
+      touchTrimPreviewController = TouchTrimPreviewController(
+        gestureCoordinator: gesture,
+      );
+    } else {
+      touchTrimPreviewController = widget.touchTrimPreviewController!;
+    }
     drafts = widget.drafts ?? CreationDraftsController();
     session = widget.session ?? DesktopWorkbenchSession();
     if (widget.programCompositor != null) {
@@ -451,6 +470,10 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
     session.removeListener(_onChange);
     if (_ownedDrafts) drafts.dispose();
     if (_ownedSession) session.dispose();
+    if (_ownedTouchTrimController) {
+      touchTrimPreviewController.dispose();
+      _ownedTouchGestureCoordinator?.dispose();
+    }
     playHost?.dispose();
     widget.peerSyncBridge?.removeListener(_onPeerSyncBridge);
     controllers.dispose();
@@ -472,6 +495,9 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
     drafts.close();
     session.closeSettings();
     session.cheatsheetOpen = false;
+    if (touchTrimPreviewController.snapshot.isPreviewing) {
+      touchTrimPreviewController.cancelTrimPreview();
+    }
 playHost = null;
     widget.peerSyncBridge?.setPlayDeliverHandler(null);
     widget.peerSyncBridge?.setPlayEnvelopeListener(null);
@@ -708,6 +734,16 @@ playHost = null;
     session.handlePointerScroll(intent: intent, delta: event.scrollDelta.dy);
   }
 
+  void _handleCommitTouchTrim(doc.EditOperation op) {
+    final custom = widget.onCommitTouchTrim;
+    if (custom != null) {
+      custom(op);
+    } else {
+      session.professional.applyTouchTrimOperation(op);
+    }
+    if (mounted) setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
@@ -809,6 +845,8 @@ playHost = null;
                 programAudioScratchDirectory:
                     widget.programAudioScratchDirectory,
                 fileLutCubeTextPicker: widget.fileLutCubeTextPicker,
+                touchTrimPreviewController: touchTrimPreviewController,
+                onCommitTouchTrim: _handleCommitTouchTrim,
               );
             case StudioDesktopRoute.agent:
               body = AgentConversationPage(
