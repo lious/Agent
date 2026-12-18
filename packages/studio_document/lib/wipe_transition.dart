@@ -150,7 +150,8 @@ void requireWipeTransitionProfile(Map<String, dynamic> d) {
       if (!isLumaWipeEffect(e) &&
           !isPushTransitionEffect(e) &&
           !isSlideTransitionEffect(e) &&
-          !isWipeTransitionEffect(e)) {
+          !isWipeTransitionEffect(e) &&
+          e['type'] != 'studio.fx/dipToColorTransition') {
         continue;
       }
       final op = e['parameters'] as Map?;

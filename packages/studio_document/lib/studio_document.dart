@@ -73,6 +73,7 @@ export 'luma_wipe.dart';
 export 'push_transition.dart';
 export 'slide_transition.dart';
 export 'wipe_transition.dart';
+export 'dip_to_color_transition.dart';
 export 'speed_curve.dart';
 export 'effect_availability_display.dart';
 export 'speed_mapping_display.dart';

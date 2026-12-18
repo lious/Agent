@@ -22,6 +22,7 @@ final class TimelineVideoPoint {
     this.push,
     this.slide,
     this.wipe,
+    this.dipToColor,
   ]);
   final String clipId;
   final String? assetId, sourceVersion;
@@ -35,6 +36,7 @@ final class TimelineVideoPoint {
   final PushTransitionSample? push;
   final SlideTransitionSample? slide;
   final WipeTransitionSample? wipe;
+  final DipToColorTransitionSample? dipToColor;
   bool get isGap => assetId == null;
 }
 
@@ -303,6 +305,16 @@ final class TimelineVideoGraph {
         boundaries.add(cut + after);
       }
     }
+    for (final e in dipToColorTransitionEffects(_document)) {
+      if (e['enabled'] == true) {
+        final p = e['parameters'] as Map;
+        final cut = dipToColorParamTime(p, 'cut'),
+            before = dipToColorParamTime(p, 'before'),
+            after = dipToColorParamTime(p, 'after');
+        boundaries.add(cut - before);
+        boundaries.add(cut + after);
+      }
+    }
     final times = boundaries.toList()..sort();
     Map<String, dynamic> node(TimelineVideoPoint p, Q time, int count) {
       final clip = _items.singleWhere((c) => c['id'] == p.clipId),
@@ -352,7 +364,28 @@ final class TimelineVideoGraph {
       };
       if (point.secondary != null) {
         recipe['secondary'] = node(point.secondary!, time, count);
-        if (point.wipe != null) {
+        if (point.dipToColor != null) {
+          final effect = dipToColorTransitionEffects(_document).singleWhere(
+            (e) =>
+                e['enabled'] == true &&
+                e['parameters']['leftClipId'] == point.clipId &&
+                e['parameters']['rightClipId'] == point.secondary!.clipId,
+          );
+          final p = effect['parameters'] as Map;
+          // Never emit mixFramesQ16 / lumaWipe / push / slide / wipe with dipToColor.
+          recipe['dipToColor'] = {
+            'colorRgb': requireValidDipToColorRgb(p['colorRgb']),
+            'progress': [
+              for (var f = 0; f < count; f++)
+                dipToColorTransitionProgress(
+                  time + _frameRate.frameTime(BigInt.from(f)),
+                  dipToColorParamTime(p, 'cut'),
+                  dipToColorParamTime(p, 'before'),
+                  dipToColorParamTime(p, 'after'),
+                ).toJson(),
+            ],
+          };
+        } else if (point.wipe != null) {
           final effect = wipeTransitionEffects(_document).singleWhere(
             (e) =>
                 e['enabled'] == true &&
@@ -603,6 +636,38 @@ final class TimelineVideoGraph {
           WipeTransitionSample(
             progress: wipeTransitionProgress(time, cut, before, after),
             direction: p['direction'] as String,
+          ),
+        );
+      }
+    }
+    for (final e in dipToColorTransitionEffects(_document)) {
+      if (e['enabled'] != true) continue;
+      final p = e['parameters'] as Map;
+      final cut = dipToColorParamTime(p, 'cut'),
+          before = dipToColorParamTime(p, 'before'),
+          after = dipToColorParamTime(p, 'after');
+      final begin = cut - before, length = before + after;
+      if (time >= begin && time < begin + length) {
+        final left = _items.singleWhere((c) => c['id'] == p['leftClipId']),
+            right = _items.singleWhere((c) => c['id'] == p['rightClipId']);
+        final a = _clipPoint(left, time), b = _clipPoint(right, time);
+        return TimelineVideoPoint(
+          a.clipId,
+          a.assetId,
+          a.sourceVersion,
+          a.sourceTime,
+          a.opacityQ16,
+          a.transform2d,
+          b,
+          0,
+          a.rasterEffects,
+          null,
+          null,
+          null,
+          null,
+          DipToColorTransitionSample(
+            progress: dipToColorTransitionProgress(time, cut, before, after),
+            colorRgb: requireValidDipToColorRgb(p['colorRgb']),
           ),
         );
       }

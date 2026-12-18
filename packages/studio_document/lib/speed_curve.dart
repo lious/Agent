@@ -382,7 +382,8 @@ void requireSpeedCurveProfile(Map<String, dynamic> d) {
       if (type != 'studio.fx/lumaWipe' &&
           type != 'studio.fx/pushTransition' &&
           type != 'studio.fx/slideTransition' &&
-          type != 'studio.fx/wipeTransition') {
+          type != 'studio.fx/wipeTransition' &&
+          type != 'studio.fx/dipToColorTransition') {
         continue;
       }
       final op = e['parameters'] as Map?;

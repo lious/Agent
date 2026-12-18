@@ -319,6 +319,38 @@ final class RemoveWipeTransition extends EditOperation {
   };
 }
 
+final class SetDipToColorTransition extends EditOperation {
+  const SetDipToColorTransition(
+    this.leftClipId,
+    this.rightClipId,
+    this.before,
+    this.after, {
+    this.colorRgb = dipToColorDefaultRgb,
+  });
+  final String leftClipId, rightClipId;
+  final Q before, after;
+  final List<int> colorRgb;
+  @override
+  Map<String, Object?> toJson() => {
+    'kind': 'setDipToColorTransition',
+    'leftClipId': leftClipId,
+    'rightClipId': rightClipId,
+    'before': before.toJson(),
+    'after': after.toJson(),
+    'colorRgb': colorRgb,
+  };
+}
+
+final class RemoveDipToColorTransition extends EditOperation {
+  const RemoveDipToColorTransition(this.effectId);
+  final String effectId;
+  @override
+  Map<String, Object?> toJson() => {
+    'kind': 'removeDipToColorTransition',
+    'effectId': effectId,
+  };
+}
+
 final class SetSpeedCurve extends EditOperation {
   const SetSpeedCurve(this.clipId, this.points);
   final String clipId;
@@ -770,6 +802,100 @@ ProjectDocument _wipeTransitionEdit(
   return result;
 }
 
+ProjectDocument _dipToColorTransitionEdit(
+  ProjectDocument before,
+  EditOperation op,
+  VersionAllocator version,
+  IdAllocator id,
+) {
+  final d = before.toJson(), seq = d['sequences'][0];
+  final effects = d['effects'] as List;
+  final tracks = seq['tracks'] as List;
+  if (op is RemoveDipToColorTransition) {
+    final found = effects.where((e) => e['id'] == op.effectId).toList();
+    if (found.isEmpty || !isDipToColorTransitionEffect(found.single as Map)) {
+      throw const StudioException('NOT_FOUND');
+    }
+    final p = found.single['parameters'] as Map;
+    final matches = tracks.where((t) => t['id'] == p['trackId']).toList();
+    if (matches.length != 1) throw const StudioException('NOT_FOUND');
+    _requireLumaTargetsUnlocked(matches.single, [
+      p['leftClipId'] as String,
+      p['rightClipId'] as String,
+    ]);
+    effects.removeWhere((e) => e['id'] == op.effectId);
+  } else {
+    final x = op as SetDipToColorTransition;
+    final rgb = requireValidDipToColorRgb(x.colorRgb);
+    final matches = tracks
+        .where((t) => (t['items'] as List).any((c) => c['id'] == x.leftClipId))
+        .toList();
+    if (matches.length != 1) throw const StudioException('CLIP_NOT_FOUND');
+    final track = matches.single;
+    _requireLumaTargetsUnlocked(track, [x.leftClipId, x.rightClipId]);
+    final items = track['items'] as List;
+    if (!items.any((c) => c['id'] == x.rightClipId)) {
+      throw const StudioException('CLIP_NOT_FOUND');
+    }
+    final left = items.singleWhere((c) => c['id'] == x.leftClipId);
+    final cut =
+        Q.fromJson(left['timelineRange']['start']) +
+        Q.fromJson(left['timelineRange']['duration']);
+    final old = effects
+        .where(
+          (e) =>
+              isDipToColorTransitionEffect(e as Map) &&
+              e['parameters']['leftClipId'] == x.leftClipId &&
+              e['parameters']['rightClipId'] == x.rightClipId,
+        )
+        .toList();
+    if (old.isNotEmpty &&
+        Q.fromJson(old.single['parameters']['before']) == x.before &&
+        Q.fromJson(old.single['parameters']['after']) == x.after &&
+        dipToColorRgbEquals(old.single['parameters']['colorRgb'], rgb) &&
+        old.single['enabled'] == true) {
+      return before;
+    }
+    final eid = old.isEmpty ? id() : old.single['id'] as String;
+    effects.removeWhere((e) => e['id'] == eid);
+    effects.add({
+      'id': eid,
+      'version': version(eid),
+      'owner': {'kind': 'sequence', 'id': seq['id']},
+      'pluginVersion': dipToColorTransitionPluginVersion,
+      'enabled': true,
+      'keyframes': [],
+      'extensions': <String, dynamic>{},
+      'type': dipToColorTransitionEffectType,
+      'parameters': {
+        'sequenceId': seq['id'],
+        'trackId': track['id'],
+        'leftClipId': x.leftClipId,
+        'rightClipId': x.rightClipId,
+        'cut': cut.toJson(),
+        'before': x.before.toJson(),
+        'after': x.after.toJson(),
+        'colorRgb': rgb,
+      },
+    });
+  }
+  if (hasDipToColorTransitionEffects(d)) {
+    final features = List<String>.from(d['requiredFeatures'] as List);
+    if (!features.contains(dipToColorTransitionRequiredFeature)) {
+      d['requiredFeatures'] = [...features, dipToColorTransitionRequiredFeature];
+    }
+  } else {
+    d['requiredFeatures'] = [
+      for (final f in d['requiredFeatures'] as List)
+        if (f != dipToColorTransitionRequiredFeature) f,
+    ];
+  }
+  seq['version'] = version(seq['id']);
+  final result = ProjectDocument.fromJson(d);
+  requireLocalEditingWritable(result);
+  return result;
+}
+
 ProjectDocument _speedCurveEdit(
   ProjectDocument before,
   EditOperation op,
@@ -864,7 +990,8 @@ ProjectDocument _speedCurveEdit(
       if (type != lumaWipeEffectType &&
           type != pushTransitionEffectType &&
           type != slideTransitionEffectType &&
-          type != wipeTransitionEffectType) {
+          type != wipeTransitionEffectType &&
+          type != dipToColorTransitionEffectType) {
         continue;
       }
       final p = e['parameters'] as Map?;
@@ -1897,6 +2024,10 @@ ProjectDocument applyEdit(
   if (operation is SetWipeTransition || operation is RemoveWipeTransition) {
     return _wipeTransitionEdit(before, operation, nextVersion, newId);
   }
+  if (operation is SetDipToColorTransition ||
+      operation is RemoveDipToColorTransition) {
+    return _dipToColorTransitionEdit(before, operation, nextVersion, newId);
+  }
   if (operation is SetSpeedCurve || operation is RemoveSpeedCurve) {
     return _speedCurveEdit(before, operation, nextVersion, newId);
   }
@@ -2342,6 +2473,8 @@ ProjectDocument applyEdit(
     case RemoveSlideTransition():
     case SetWipeTransition():
     case RemoveWipeTransition():
+    case SetDipToColorTransition():
+    case RemoveDipToColorTransition():
     case SetSpeedCurve():
     case RemoveSpeedCurve():
     case SetFileLut():

@@ -61,6 +61,7 @@ void requireLocalEditingWritable(ProjectDocument project) {
         !isAdmittedSequencePushTransition(d, e as Map) &&
         !isAdmittedSequenceSlideTransition(d, e as Map) &&
         !isAdmittedSequenceWipeTransition(d, e) &&
+        !isAdmittedSequenceDipToColorTransition(d, e) &&
         !isAdmittedSequenceFileLut(d, e as Map),
   )) {
     throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
@@ -69,6 +70,7 @@ void requireLocalEditingWritable(ProjectDocument project) {
   requirePushTransitionProfile(d);
   requireSlideTransitionProfile(d);
   requireWipeTransitionProfile(d);
+  requireDipToColorTransitionProfile(d);
   requireSpeedCurveProfile(d);
   final assets = {for (final a in d['assets'] as List) a['id']: a};
   final blobs = {for (final v in d['blobs'] as List) v['hash']: v};
