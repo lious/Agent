@@ -106,6 +106,7 @@ export 'clock_wipe_transition.dart';
 export 'zoom_transition.dart';
 export 'speed_curve.dart';
 export 's5_clip_mask.dart';
+export 's5_still_image_alpha.dart';
 export 'effect_availability_display.dart';
 export 'speed_mapping_display.dart';
 export 'track_edit_availability_display.dart';
