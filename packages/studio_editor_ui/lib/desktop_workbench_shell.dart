@@ -28,6 +28,7 @@ import 'package:studio_editor_ui/shell_panel_host.dart';
 import 'package:studio_editor_ui/studio_platform_ux.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_components.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
+import 'package:studio_editor_ui/prefab_asset_library_panel.dart';
 import 'package:studio_editor_ui/prefab_shell_wiring.dart';
 import 'package:studio_editor_ui/inspector_file_lut_push_controls.dart';
 import 'package:studio_editor_ui/workbench_session.dart';
@@ -744,6 +745,7 @@ class _MediaPane extends StatelessWidget {
                 ...phase19ProxyCacheWidgets(session.professional),
                 ...phase20TimelineHealthWidgets(session.professional),
                 ...phase21ClientReviewWidgets(session.professional),
+                PrefabAssetLibraryPanel(loader: loader, registry: registry),
               ],
             ),
           ),
