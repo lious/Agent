@@ -147,7 +147,8 @@ void requireSlideTransitionProfile(Map<String, dynamic> d) {
           !isPushTransitionEffect(e) &&
           !isSlideTransitionEffect(e) &&
           e['type'] != 'studio.fx/wipeTransition' &&
-          e['type'] != 'studio.fx/dipToColorTransition') {
+          e['type'] != 'studio.fx/dipToColorTransition' &&
+          e['type'] != 'studio.fx/irisWipeTransition') {
         continue;
       }
       final op = e['parameters'] as Map?;
