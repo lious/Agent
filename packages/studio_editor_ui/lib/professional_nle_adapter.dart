@@ -1233,6 +1233,264 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
     );
   }
 
+  /// Dissolve transition on the cut after [leftClipId], if any.
+  Map<String, dynamic>? dissolveForLeftClip(String leftClipId) {
+    final list = nleDocument.toJson()['transitions'] as List? ?? const [];
+    for (final raw in list) {
+      final t = raw as Map;
+      if (t['leftClipId'] == leftClipId) {
+        return Map<String, dynamic>.from(t);
+      }
+    }
+    return null;
+  }
+
+  InspectorEditOutcome applyInspectorDissolve(
+    String leftClipId, {
+    required int beforeFrames,
+    required int afterFrames,
+  }) {
+    if (beforeFrames < 0 ||
+        afterFrames < 0 ||
+        beforeFrames + afterFrames <= 0) {
+      const message = '转场前后帧数须为非负整数，且不能同时为 0：TRANSITION_RANGE；工程未改动';
+      status(message);
+      return const InspectorEditOutcome.refused('TRANSITION_RANGE', message);
+    }
+    final right = pushRightNeighbourId(leftClipId);
+    if (right == null) {
+      final message =
+          '${_irisWipeRefusalText('TRANSITION_NOT_ADJACENT')}：TRANSITION_NOT_ADJACENT；工程未改动';
+      status(message);
+      return InspectorEditOutcome.refused('TRANSITION_NOT_ADJACENT', message);
+    }
+    final fps = sequenceFrameRateQ;
+    return _runInspectorEdit(
+      doc.SetDissolve(
+        leftClipId,
+        right,
+        fps.frameTime(BigInt.from(beforeFrames)),
+        fps.frameTime(BigInt.from(afterFrames)),
+      ),
+      '已写入交叉叠化转场',
+      _irisWipeRefusalText,
+      'pro-dissolve',
+    );
+  }
+
+  InspectorEditOutcome removeInspectorDissolve(String leftClipId) {
+    final existing = dissolveForLeftClip(leftClipId);
+    if (existing == null) {
+      final message = '${_irisWipeRefusalText('NOT_FOUND')}：NOT_FOUND；工程未改动';
+      status(message);
+      return InspectorEditOutcome.refused('NOT_FOUND', message);
+    }
+    return _runInspectorEdit(
+      doc.RemoveDissolve(existing['id'] as String),
+      '已移除交叉叠化转场',
+      _irisWipeRefusalText,
+      'pro-dissolve',
+    );
+  }
+
+  /// Luma wipe effect on the cut after [leftClipId], if any.
+  Map<String, dynamic>? lumaWipeForLeftClip(String leftClipId) {
+    for (final e in doc.lumaWipeEffects(nleDocument.toJson())) {
+      if ((e['parameters'] as Map)['leftClipId'] == leftClipId) {
+        return Map<String, dynamic>.from(e);
+      }
+    }
+    return null;
+  }
+
+  InspectorEditOutcome applyInspectorLumaWipe(
+    String leftClipId, {
+    required int beforeFrames,
+    required int afterFrames,
+    double softness = 0.25,
+    bool invert = false,
+  }) {
+    if (beforeFrames < 0 ||
+        afterFrames < 0 ||
+        beforeFrames + afterFrames <= 0) {
+      const message = '转场前后帧数须为非负整数，且不能同时为 0：TRANSITION_RANGE；工程未改动';
+      status(message);
+      return const InspectorEditOutcome.refused('TRANSITION_RANGE', message);
+    }
+    final right = pushRightNeighbourId(leftClipId);
+    if (right == null) {
+      final message =
+          '${_irisWipeRefusalText('TRANSITION_NOT_ADJACENT')}：TRANSITION_NOT_ADJACENT；工程未改动';
+      status(message);
+      return InspectorEditOutcome.refused('TRANSITION_NOT_ADJACENT', message);
+    }
+    final fps = sequenceFrameRateQ;
+    return _runInspectorEdit(
+      doc.SetLumaWipe(
+        leftClipId,
+        right,
+        fps.frameTime(BigInt.from(beforeFrames)),
+        fps.frameTime(BigInt.from(afterFrames)),
+        softness: softness,
+        invert: invert,
+      ),
+      '已写入亮度划像转场',
+      _irisWipeRefusalText,
+      'pro-luma',
+    );
+  }
+
+  InspectorEditOutcome removeInspectorLumaWipe(String leftClipId) {
+    final existing = lumaWipeForLeftClip(leftClipId);
+    if (existing == null) {
+      final message = '${_irisWipeRefusalText('NOT_FOUND')}：NOT_FOUND；工程未改动';
+      status(message);
+      return InspectorEditOutcome.refused('NOT_FOUND', message);
+    }
+    return _runInspectorEdit(
+      doc.RemoveLumaWipe(existing['id'] as String),
+      '已移除亮度划像转场',
+      _irisWipeRefusalText,
+      'pro-luma',
+    );
+  }
+
+  /// Clock wipe transition effect on the cut after [leftClipId], if any.
+  Map<String, dynamic>? clockWipeTransitionForLeftClip(String leftClipId) {
+    for (final e in doc.clockWipeTransitionEffects(nleDocument.toJson())) {
+      if ((e['parameters'] as Map)['leftClipId'] == leftClipId) {
+        return Map<String, dynamic>.from(e);
+      }
+    }
+    return null;
+  }
+
+  InspectorEditOutcome applyInspectorClockWipeTransition(
+    String leftClipId, {
+    String direction = doc.clockWipeTransitionDefaultDirection,
+    required int beforeFrames,
+    required int afterFrames,
+  }) {
+    if (beforeFrames < 0 ||
+        afterFrames < 0 ||
+        beforeFrames + afterFrames <= 0) {
+      const message = '转场前后帧数须为非负整数，且不能同时为 0：TRANSITION_RANGE；工程未改动';
+      status(message);
+      return const InspectorEditOutcome.refused('TRANSITION_RANGE', message);
+    }
+    final String validatedDirection;
+    try {
+      validatedDirection = doc.requireValidClockWipeDirection(direction);
+    } on StudioException catch (e) {
+      final message = '${_irisWipeRefusalText(e.code)}：${e.code}；工程未改动';
+      status(message);
+      return InspectorEditOutcome.refused(e.code, message);
+    }
+    final right = pushRightNeighbourId(leftClipId);
+    if (right == null) {
+      final message =
+          '${_irisWipeRefusalText('TRANSITION_NOT_ADJACENT')}：TRANSITION_NOT_ADJACENT；工程未改动';
+      status(message);
+      return InspectorEditOutcome.refused('TRANSITION_NOT_ADJACENT', message);
+    }
+    final fps = sequenceFrameRateQ;
+    return _runInspectorEdit(
+      doc.SetClockWipeTransition(
+        leftClipId,
+        right,
+        fps.frameTime(BigInt.from(beforeFrames)),
+        fps.frameTime(BigInt.from(afterFrames)),
+        direction: validatedDirection,
+      ),
+      '已写入时钟划像转场（$validatedDirection）',
+      _irisWipeRefusalText,
+      'pro-clock',
+    );
+  }
+
+  InspectorEditOutcome removeInspectorClockWipeTransition(String leftClipId) {
+    final existing = clockWipeTransitionForLeftClip(leftClipId);
+    if (existing == null) {
+      final message = '${_irisWipeRefusalText('NOT_FOUND')}：NOT_FOUND；工程未改动';
+      status(message);
+      return InspectorEditOutcome.refused('NOT_FOUND', message);
+    }
+    return _runInspectorEdit(
+      doc.RemoveClockWipeTransition(existing['id'] as String),
+      '已移除时钟划像转场',
+      _irisWipeRefusalText,
+      'pro-clock',
+    );
+  }
+
+  /// Zoom transition effect on the cut after [leftClipId], if any.
+  Map<String, dynamic>? zoomTransitionForLeftClip(String leftClipId) {
+    for (final e in doc.zoomTransitionEffects(nleDocument.toJson())) {
+      if ((e['parameters'] as Map)['leftClipId'] == leftClipId) {
+        return Map<String, dynamic>.from(e);
+      }
+    }
+    return null;
+  }
+
+  InspectorEditOutcome applyInspectorZoomTransition(
+    String leftClipId, {
+    String mode = doc.zoomTransitionDefaultMode,
+    required int beforeFrames,
+    required int afterFrames,
+  }) {
+    if (beforeFrames < 0 ||
+        afterFrames < 0 ||
+        beforeFrames + afterFrames <= 0) {
+      const message = '转场前后帧数须为非负整数，且不能同时为 0：TRANSITION_RANGE；工程未改动';
+      status(message);
+      return const InspectorEditOutcome.refused('TRANSITION_RANGE', message);
+    }
+    final String validatedMode;
+    try {
+      validatedMode = doc.requireValidZoomMode(mode);
+    } on StudioException catch (e) {
+      final message = '${_irisWipeRefusalText(e.code)}：${e.code}；工程未改动';
+      status(message);
+      return InspectorEditOutcome.refused(e.code, message);
+    }
+    final right = pushRightNeighbourId(leftClipId);
+    if (right == null) {
+      final message =
+          '${_irisWipeRefusalText('TRANSITION_NOT_ADJACENT')}：TRANSITION_NOT_ADJACENT；工程未改动';
+      status(message);
+      return InspectorEditOutcome.refused('TRANSITION_NOT_ADJACENT', message);
+    }
+    final fps = sequenceFrameRateQ;
+    return _runInspectorEdit(
+      doc.SetZoomTransition(
+        leftClipId,
+        right,
+        fps.frameTime(BigInt.from(beforeFrames)),
+        fps.frameTime(BigInt.from(afterFrames)),
+        mode: validatedMode,
+      ),
+      '已写入缩放转场（$validatedMode）',
+      _irisWipeRefusalText,
+      'pro-zoom',
+    );
+  }
+
+  InspectorEditOutcome removeInspectorZoomTransition(String leftClipId) {
+    final existing = zoomTransitionForLeftClip(leftClipId);
+    if (existing == null) {
+      final message = '${_irisWipeRefusalText('NOT_FOUND')}：NOT_FOUND；工程未改动';
+      status(message);
+      return InspectorEditOutcome.refused('NOT_FOUND', message);
+    }
+    return _runInspectorEdit(
+      doc.RemoveZoomTransition(existing['id'] as String),
+      '已移除缩放转场',
+      _irisWipeRefusalText,
+      'pro-zoom',
+    );
+  }
+
   String _touchTrimRefusalText(String code) => switch (code) {
     'SPEED_CURVE_EDIT_REQUIRES_CONSTANT_RATE' => '变速曲线片段需恒定速率方可修剪',
     'TRACK_LOCKED' => '目标轨道已锁定，无法修剪',
