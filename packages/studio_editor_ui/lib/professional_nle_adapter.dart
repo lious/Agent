@@ -1232,4 +1232,29 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
       'pro-iris',
     );
   }
+
+  String _touchTrimRefusalText(String code) => switch (code) {
+    'SPEED_CURVE_EDIT_REQUIRES_CONSTANT_RATE' => '变速曲线片段需恒定速率方可修剪',
+    'TRACK_LOCKED' => '目标轨道已锁定，无法修剪',
+    'FIELD_LOCKED' => '目标字段已锁定，无法修剪',
+    'NOT_ADJACENT' => '相邻片段未紧邻，无法执行该修剪',
+    _ => '触控修剪被拒绝',
+  };
+
+  /// Commit a single validated touch-trim [EditOperation] (SlipClip / RollCut /
+  /// SlideClip) into nleDocument with undo support and honest refusal codes.
+  InspectorEditOutcome applyTouchTrimOperation(doc.EditOperation op) {
+    final label = switch (op) {
+      doc.SlipClip() => '已应用 Slip 滑移修剪',
+      doc.RollCut() => '已应用 Roll 滚动修剪',
+      doc.SlideClip() => '已应用 Slide 滑动修剪',
+      _ => '已应用触控修剪',
+    };
+    return _runInspectorEdit(
+      op,
+      label,
+      _touchTrimRefusalText,
+      'pro-trim',
+    );
+  }
 }
