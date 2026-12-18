@@ -28,6 +28,7 @@ export 'caption_sidecar_import_diagnostics.dart';
 export 'caption_sidecar_import_merge.dart';
 export 'caption_sidecar_bundle.dart';
 export 'caption_overlap_conflict_audit.dart';
+export 'caption_style_subset_audit.dart';
 export 'caption_sidecar_roundtrip_audit.dart';
 export 'caption_bilingual_sidecar_audit.dart';
 export 'caption_program_frame_draw.dart';
