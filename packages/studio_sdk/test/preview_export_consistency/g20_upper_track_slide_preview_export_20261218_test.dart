@@ -641,22 +641,17 @@ void main() {
       }
     });
 
-    test('S7: upper zoom (and dipToColor) still fail closed on preview & export with S5_MULTITRACK_UPPER_TRANSITION_UNSUPPORTED', () async {
+    test('S7: upper zoom still fails closed on preview & export with S5_MULTITRACK_UPPER_TRANSITION_UNSUPPORTED (upper dipToColor is admitted since PEC G21)', () async {
       if (lib == null) fail('native libstudio_media.so required');
       final m = await media('s7');
       final sixth = Q(BigInt.one, BigInt.from(6));
-      for (final kind in ['zoom', 'dipToColor']) {
-        final w = await _imported(m.root, lib, 'g20-s7-$kind', [m.red, m.blue, m.green]);
-        addTearDown(w.close);
-        final built = _setupTwoTrackUpperSlide(w);
-        final EditOperation op = switch (kind) {
-          'zoom' => SetZoomTransition(built.upperLeftId, built.upperRightId, sixth, sixth, mode: 'zoomIn'),
-          _ => SetDipToColorTransition(built.upperLeftId, built.upperRightId, sixth, sixth, colorRgb: const [0, 0, 0]),
-        };
-        w.edit(op, expectedRevision: w.current.revision);
-        await expectLater(() => _preview(w, 15), _unsupported);
-        await expectLater(() => _exportCaptures(w, m.root, 's7-$kind-out', [15]), _unsupported);
-      }
+      final w = await _imported(m.root, lib, 'g20-s7-zoom', [m.red, m.blue, m.green]);
+      addTearDown(w.close);
+      final built = _setupTwoTrackUpperSlide(w);
+      w.edit(SetZoomTransition(built.upperLeftId, built.upperRightId, sixth, sixth, mode: 'zoomIn'),
+          expectedRevision: w.current.revision);
+      await expectLater(() => _preview(w, 15), _unsupported);
+      await expectLater(() => _exportCaptures(w, m.root, 's7-zoom-out', [15]), _unsupported);
     });
 
     test('S8: bottom-track slide + upper PiP zero regression; program audio PCM unchanged with upper-track slide', () async {
