@@ -213,5 +213,9 @@ String _describeSingleWarning(String code) {
     final fmt = code.substring(kCaptionStyleFontDroppedForFormatPrefix.length);
     return '格式 $fmt 不支持 ASS 字体与样式策略，已降级省略（$code）';
   }
+  if (code.startsWith(kBilingualStyleFlattenedPrefix)) {
+    final fmt = code.substring(kBilingualStyleFlattenedPrefix.length);
+    return '格式 $fmt 不支持独立双语分栏样式，已扁平化为边车换行文本（$code）';
+  }
   return describeAnimatedAssWarnings({code}).first;
 }
