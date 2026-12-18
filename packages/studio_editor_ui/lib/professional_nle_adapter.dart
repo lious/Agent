@@ -1515,4 +1515,72 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
       'pro-trim',
     );
   }
+
+  String _projectLifecycleRefusalText(String code) => switch (code) {
+    'FIELD_LOCKED' => '目标字段已锁定，无法修改',
+    'REF_NOT_FOUND' => '目标素材不存在，无法执行代理操作',
+    'PROXY_ADOPTION_CONFLICT' => '预览代理冲突或该素材已挂接代理',
+    'SCHEMA_INVALID' => '素材或代理元数据校验未通过',
+    _ => '工程或素材操作被拒绝',
+  };
+
+  /// Commit `RenameProject` into `nleDocument` with undo/redo support.
+  InspectorEditOutcome renameProject(String title) {
+    final normalized = title.trim();
+    if (normalized.isEmpty) {
+      const message = '工程标题不能为空；工程未改动';
+      status(message);
+      return const InspectorEditOutcome.refused('INVALID_TITLE', message);
+    }
+    return _runInspectorEdit(
+      doc.RenameProject(normalized),
+      '已重命名工程为「$normalized」',
+      _projectLifecycleRefusalText,
+      'pro-rename',
+    );
+  }
+
+  /// Commit `AppendVideoAsset` into `nleDocument` with undo/redo support.
+  InspectorEditOutcome appendVideoAsset({
+    required Map<String, dynamic> asset,
+    required Map<String, dynamic> blob,
+    required Map<String, dynamic> rights,
+    required String clipId,
+    bool matchEmptySequence = false,
+  }) {
+    return _runInspectorEdit(
+      doc.AppendVideoAsset(
+        asset: asset,
+        blob: blob,
+        rights: rights,
+        clipId: clipId,
+        matchEmptySequence: matchEmptySequence,
+      ),
+      '已登记视频素材并追加至时间线',
+      _projectLifecycleRefusalText,
+      'pro-asset',
+    );
+  }
+
+  /// Commit `AttachPreviewProxies` into `nleDocument` with undo/redo support.
+  InspectorEditOutcome attachPreviewProxies(
+    List<Map<String, dynamic>> resources,
+  ) {
+    return _runInspectorEdit(
+      doc.AttachPreviewProxies(resources),
+      '已挂接预览代理索引',
+      _projectLifecycleRefusalText,
+      'pro-proxy-attach',
+    );
+  }
+
+  /// Commit `DiscardPreviewProxies` into `nleDocument` with undo/redo support.
+  InspectorEditOutcome discardPreviewProxies(String assetId) {
+    return _runInspectorEdit(
+      doc.DiscardPreviewProxies(assetId),
+      '已解绑当前预览代理引用',
+      _projectLifecycleRefusalText,
+      'pro-proxy-discard',
+    );
+  }
 }

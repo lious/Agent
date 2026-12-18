@@ -4,6 +4,7 @@ library;
 
 import 'package:studio_interchange/studio_interchange.dart' as exchange;
 
+import 'professional_nle_adapter.dart';
 import 'professional_workbench_controller.dart';
 
 import 'package:studio_media_cache/studio_media_cache.dart';
@@ -293,7 +294,13 @@ class _TopBar extends StatelessWidget {
               icon: const Icon(Icons.arrow_back),
             ),
             Expanded(
-              child: _TitleField(drafts: drafts, title: title),
+              child: _TitleField(
+                drafts: drafts,
+                title: title,
+                onCommitProjectTitle: (value) {
+                  session.professional.renameProject(value);
+                },
+              ),
             ),
             Flexible(
               child: Align(
@@ -438,10 +445,15 @@ class _TopBar extends StatelessWidget {
 }
 
 class _TitleField extends StatefulWidget {
-  const _TitleField({required this.drafts, required this.title});
+  const _TitleField({
+    required this.drafts,
+    required this.title,
+    this.onCommitProjectTitle,
+  });
 
   final CreationDraftsController drafts;
   final String title;
+  final ValueChanged<String>? onCommitProjectTitle;
 
   @override
   State<_TitleField> createState() => _TitleFieldState();
@@ -463,6 +475,16 @@ class _TitleFieldState extends State<_TitleField> {
     if (old.title != widget.title && _controller.text != widget.title) {
       _controller.text = widget.title;
     }
+  }
+
+  void _commitTitle(String value) {
+    final trimmed = value.trim();
+    if (trimmed.isNotEmpty) {
+      final id = widget.drafts.openDraftId;
+      if (id != null) widget.drafts.rename(id, trimmed);
+      widget.onCommitProjectTitle?.call(trimmed);
+    }
+    if (mounted) setState(() => _editing = false);
   }
 
   @override
@@ -493,11 +515,8 @@ class _TitleFieldState extends State<_TitleField> {
         border: InputBorder.none,
         hintText: '工程标题',
       ),
-      onSubmitted: (value) {
-        final id = widget.drafts.openDraftId;
-        if (id != null) widget.drafts.rename(id, value);
-        setState(() => _editing = false);
-      },
+      onSubmitted: _commitTitle,
+      onTapOutside: (_) => _commitTitle(_controller.text),
     );
   }
 }
