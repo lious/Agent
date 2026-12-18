@@ -309,10 +309,6 @@ bool _isYellow(List<int> p) => p[0] > 180 && p[1] > 180 && p[2] < 60;
   return (maxDelta: maxD, meanDelta: count == 0 ? 0.0 : sum / count);
 }
 
-final _unsupported = throwsA(
-  isA<StudioException>().having((e) => e.code, 'code', 'S5_MULTITRACK_UPPER_TRANSITION_UNSUPPORTED'),
-);
-
 final _sixth = Q(BigInt.one, BigInt.from(6));
 
 void main() {
@@ -512,7 +508,7 @@ void main() {
       expect(_rgbaAt(pre, 128, 120, 36)[0], greaterThan(150), reason: 'bottom bright incoming on right side');
     });
 
-    test('S7: three-track stacking order preserved; G17-G23 upper transitions zero regression; upper zoom still refused', () async {
+    test('S7: three-track stacking order preserved; G17-G23 & G25 upper zoom zero regression', () async {
       if (lib == null) fail('native libstudio_media.so required');
       final m = await media('s7');
       final yellow = await _colorClip(m.root, 'yellow', 'yellow');
@@ -549,8 +545,10 @@ void main() {
       final bz = _setupTwoTrackUpper(wz);
       wz.edit(SetZoomTransition(bz.upperLeftId, bz.upperRightId, _sixth, _sixth, mode: 'zoomIn'),
           expectedRevision: wz.current.revision);
-      await expectLater(() => _preview(wz, 15), _unsupported);
-      await expectLater(() => _exportCaptures(wz, m.root, 's7-zoom-out', [15]), _unsupported);
+      // PEC G25: upper-track zoom is admitted with preview == export.
+      final pz = await _preview(wz, 15);
+      final ez = (await _exportCaptures(wz, m.root, 's7-zoom-out', [15]))[15]!;
+      expect(_bytesEqual(pz, ez), isTrue, reason: 'G25 upper zoom preview == export');
 
       final wc = await _imported(m.root, lib, 'g24-s7-clock', [m.red, m.blue, m.grad]);
       addTearDown(wc.close);

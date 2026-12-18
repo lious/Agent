@@ -506,7 +506,7 @@ void main() {
       expect(corner[2], lessThan(40));
     });
 
-    test('S6: upper-track push admitted (PEC G19); upper-track zoom STILL fail closed on preview & export with S5_MULTITRACK_UPPER_TRANSITION_UNSUPPORTED', () async {
+    test('S6: upper-track push (PEC G19) and zoom (PEC G25) admitted with preview == export', () async {
       if (lib == null) fail('native libstudio_media.so required');
       final root = Directory.systemTemp.createTempSync('g17-s6-');
       addTearDown(() => root.deleteSync(recursive: true));
@@ -552,25 +552,10 @@ void main() {
           );
         }
 
-        if (kind == 'push') {
-          // PEC G19: upper-track push is admitted with preview == export.
-          final pre = await _preview(w, 15);
-          final exp = (await _exportCaptures(w, root, 's6-$kind-out', [15]))[15]!;
-          expect(_bytesEqual(pre, exp), isTrue);
-          continue;
-        }
-        await expectLater(
-          () => _preview(w, 15),
-          throwsA(
-            isA<StudioException>().having((e) => e.code, 'code', 'S5_MULTITRACK_UPPER_TRANSITION_UNSUPPORTED'),
-          ),
-        );
-        await expectLater(
-          () => _exportCaptures(w, root, 's6-$kind-out', [15]),
-          throwsA(
-            isA<StudioException>().having((e) => e.code, 'code', 'S5_MULTITRACK_UPPER_TRANSITION_UNSUPPORTED'),
-          ),
-        );
+        // PEC G19 (push) & PEC G25 (zoom): both admitted with preview == export.
+        final pre = await _preview(w, 15);
+        final exp = (await _exportCaptures(w, root, 's6-$kind-out', [15]))[15]!;
+        expect(_bytesEqual(pre, exp), isTrue);
       }
     });
 

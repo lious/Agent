@@ -122,6 +122,20 @@ bool upperTrackLumaWipeAdmitted({
       trackId: trackId,
     );
 
+/// PEC G25: Returns true iff [trackId] is a non-bottom visible video track
+/// carrying a zoom transition (routed through the pure-Dart coverage-preserving
+/// premultiplied bilinear zoom path).
+bool upperTrackZoomAdmitted({
+  required List<Map<String, dynamic>> visibleVideoTracks,
+  required String trackId,
+  required bool isZoomTransition,
+}) =>
+    isZoomTransition &&
+    !isBottomVisibleVideoTrack(
+      visibleVideoTracks: visibleVideoTracks,
+      trackId: trackId,
+    );
+
 /// PEC G12 §3.6 + G17 §2.1: non-dissolve transitions on non-bottom visible
 /// video tracks are refused identically on preview and export with
 /// S5_MULTITRACK_UPPER_TRANSITION_UNSUPPORTED.
@@ -141,6 +155,7 @@ void admitMultiTrackLayerTransition({
   bool isIrisWipeTransition = false,
   bool isClockWipeTransition = false,
   bool isLumaWipeTransition = false,
+  bool isZoomTransition = false,
 }) {
   if (!hasTransition) return;
   if (isCrossDissolve) return;
@@ -151,6 +166,7 @@ void admitMultiTrackLayerTransition({
   if (isIrisWipeTransition) return;
   if (isClockWipeTransition) return;
   if (isLumaWipeTransition) return;
+  if (isZoomTransition) return;
   if (!isBottomVisibleVideoTrack(
     visibleVideoTracks: visibleVideoTracks,
     trackId: trackId,

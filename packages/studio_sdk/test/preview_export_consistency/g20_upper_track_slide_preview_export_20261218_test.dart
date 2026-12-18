@@ -260,10 +260,6 @@ String _leg(List<int> p) {
   return 'other:$p';
 }
 
-final _unsupported = throwsA(
-  isA<StudioException>().having((e) => e.code, 'code', 'S5_MULTITRACK_UPPER_TRANSITION_UNSUPPORTED'),
-);
-
 /// Patterned clip reused from G19 S2b: vertical bands at x in [16,32) and
 /// [80,96), horizontal bands at y in [8,16) and [52,60).
 Future<File> _patternClip(Directory root, String name, String base, String bandA, String bandB) async {
@@ -641,7 +637,7 @@ void main() {
       }
     });
 
-    test('S7: upper zoom still fails closed on preview & export with S5_MULTITRACK_UPPER_TRANSITION_UNSUPPORTED (upper dipToColor is admitted since PEC G21)', () async {
+    test('S7: upper zoom admitted with preview == export (PEC G25; upper dipToColor admitted since PEC G21)', () async {
       if (lib == null) fail('native libstudio_media.so required');
       final m = await media('s7');
       final sixth = Q(BigInt.one, BigInt.from(6));
@@ -650,8 +646,10 @@ void main() {
       final built = _setupTwoTrackUpperSlide(w);
       w.edit(SetZoomTransition(built.upperLeftId, built.upperRightId, sixth, sixth, mode: 'zoomIn'),
           expectedRevision: w.current.revision);
-      await expectLater(() => _preview(w, 15), _unsupported);
-      await expectLater(() => _exportCaptures(w, m.root, 's7-zoom-out', [15]), _unsupported);
+      // PEC G25: upper-track zoom is admitted with preview == export.
+      final pz = await _preview(w, 15);
+      final ez = (await _exportCaptures(w, m.root, 's7-zoom-out', [15]))[15]!;
+      expect(_bytesEqual(pz, ez), isTrue, reason: 'G25 upper zoom preview == export');
     });
 
     test('S8: bottom-track slide + upper PiP zero regression; program audio PCM unchanged with upper-track slide', () async {

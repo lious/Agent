@@ -279,10 +279,6 @@ String _leg(List<int> p) {
   return 'other:$p';
 }
 
-final _unsupported = throwsA(
-  isA<StudioException>().having((e) => e.code, 'code', 'S5_MULTITRACK_UPPER_TRANSITION_UNSUPPORTED'),
-);
-
 void main() {
   final lib = _mediaLibrary();
 
@@ -496,7 +492,7 @@ void main() {
       expect(cD[2], greaterThan(80));
     });
 
-    test('S7: upper push (PEC G19) and slide (PEC G20) admitted; upper zoom still fails closed on preview & export with S5_MULTITRACK_UPPER_TRANSITION_UNSUPPORTED', () async {
+    test('S7: upper push (PEC G19), slide (PEC G20), and zoom (PEC G25) admitted with preview == export', () async {
       if (lib == null) fail('native libstudio_media.so required');
       final m = await media('s7');
       final sixth = Q(BigInt.one, BigInt.from(6));
@@ -510,15 +506,10 @@ void main() {
           _ => SetZoomTransition(built.upperLeftId, built.upperRightId, sixth, sixth, mode: 'zoomIn'),
         };
         w.edit(op, expectedRevision: w.current.revision);
-        if (kind == 'push' || kind == 'slide') {
-          // PEC G19/G20: upper-track push and slide are admitted with preview == export.
-          final pre = await _preview(w, 15);
-          final exp = (await _exportCaptures(w, m.root, 's7-$kind-out', [15]))[15]!;
-          expect(_bytesEqual(pre, exp), isTrue);
-          continue;
-        }
-        await expectLater(() => _preview(w, 15), _unsupported);
-        await expectLater(() => _exportCaptures(w, m.root, 's7-$kind-out', [15]), _unsupported);
+        // PEC G19/G20/G25: upper-track push, slide, and zoom are admitted with preview == export.
+        final pre = await _preview(w, 15);
+        final exp = (await _exportCaptures(w, m.root, 's7-$kind-out', [15]))[15]!;
+        expect(_bytesEqual(pre, exp), isTrue);
       }
     });
 
