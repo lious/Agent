@@ -6,6 +6,7 @@ library;
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_editor_ui/compute_schedule_status_card.dart';
+import 'package:studio_editor_ui/cross_device_dispatch_diagnostics_dock.dart';
 import 'package:studio_peer_ui/compute_schedule_view_model.dart';
 import 'package:studio_peer_ui/compute_session_coordinator.dart' as peer_compute;
 
@@ -20,6 +21,7 @@ class DevicePairingPanel extends StatelessWidget {
     this.computeLiveDiagnosticsListenable,
     this.onClearComputeLiveError,
     this.onRefreshComputeSchedule,
+    this.crossDeviceDiagnostics,
   });
 
   /// When non-null, shown as the native / web peer host (PeerPanel or WebPeerPanel).
@@ -35,6 +37,7 @@ class DevicePairingPanel extends StatelessWidget {
       computeLiveDiagnosticsListenable;
   final VoidCallback? onClearComputeLiveError;
   final VoidCallback? onRefreshComputeSchedule;
+  final CrossDeviceDiagnosticsData? crossDeviceDiagnostics;
 
   static ComputeSessionScheduleSnapshot defaultStandaloneSnapshot() =>
       ComputeSessionScheduleSnapshot.fromJobs(
@@ -49,11 +52,22 @@ class DevicePairingPanel extends StatelessWidget {
     Widget buildCard(
       ComputeSessionScheduleSnapshot snapshot,
       ComputeLiveDiagnosticsState? diagnostics,
-    ) => ComputeScheduleStatusCard(
-      snapshot: snapshot,
-      liveDiagnostics: diagnostics,
-      onClearLiveError: onClearComputeLiveError,
-      onManualRefresh: onRefreshComputeSchedule,
+    ) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ComputeScheduleStatusCard(
+          snapshot: snapshot,
+          liveDiagnostics: diagnostics,
+          onClearLiveError: onClearComputeLiveError,
+          onManualRefresh: onRefreshComputeSchedule,
+        ),
+        CrossDeviceDispatchDiagnosticsDock(
+          sessionId: snapshot.sessionId,
+          localRole: snapshot.localRole,
+          connectedPeerCount: snapshot.connectedPeerCount,
+          data: crossDeviceDiagnostics,
+        ),
+      ],
     );
 
     Widget wrapWithDiagnostics(ComputeSessionScheduleSnapshot snapshot) {

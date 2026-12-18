@@ -1071,6 +1071,9 @@ class _DrawerPane extends StatelessWidget {
                     closedItemsPlatform:
                         ClosedItemsPlatformX.fromProfile(profile),
                     fileLutCubeTextPicker: fileLutCubeTextPicker,
+                    audioDiagnostics: controllers.audioDiagnostics,
+                    captionDeliveryDiagnostics:
+                        controllers.captionDeliveryDiagnostics,
                   )
                 : session.drawerTool == null
                 ? SingleChildScrollView(

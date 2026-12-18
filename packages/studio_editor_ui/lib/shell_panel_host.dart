@@ -12,7 +12,10 @@ import 'package:studio_voice/voice_consent.dart';
 import 'package:studio_document/studio_document.dart';
 import 'package:studio_editor_ui/ai_project_writeback.dart';
 import 'package:studio_editor_ui/ai_workbench_actions.dart';
+import 'package:studio_editor_ui/audio_diagnostics_dock.dart';
 import 'package:studio_editor_ui/audio_loudness_limiter_panel.dart';
+import 'package:studio_editor_ui/caption_delivery_diagnostics_dock.dart';
+import 'package:studio_editor_ui/cross_device_dispatch_diagnostics_dock.dart';
 import 'package:studio_editor_ui/cloud_jobs_quota_panel.dart';
 import 'package:studio_editor_ui/collab_edit_panel.dart';
 import 'package:studio_collab_edit/studio_collab_edit.dart';
@@ -48,6 +51,9 @@ final class ShellPanelControllers {
     this.collabPersisted = false,
     VoiceConsentLedger? voiceConsentLedger,
     String voiceProfileId = 'profile-local-user',
+    this.audioDiagnostics,
+    this.captionDeliveryDiagnostics,
+    this.crossDeviceDiagnostics,
   }) {
     catalog = EditorModelCatalogController();
     aiActions = EditorAiActionController(
@@ -213,6 +219,9 @@ final class ShellPanelControllers {
     );
   }
   HwPortDiagnosticsReport? hwPortReport;
+  final AudioDiagnosticsBundleData? audioDiagnostics;
+  final CaptionDeliveryDiagnosticsData? captionDeliveryDiagnostics;
+  final CrossDeviceDiagnosticsData? crossDeviceDiagnostics;
 
   /// Rebind collab to the current workspace project port.
   void rebindCollab(
@@ -258,6 +267,7 @@ final class ShellPanelControllers {
           computeLiveDiagnosticsListenable: computeLiveDiagnosticsNotifier,
           onClearComputeLiveError: clearComputeLiveError,
           onRefreshComputeSchedule: refreshComputeSchedule,
+          crossDeviceDiagnostics: crossDeviceDiagnostics,
         );
       case StudioFeatureEntry.modelPacks:
         return ModelPackManagerPanel(
