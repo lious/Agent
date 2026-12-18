@@ -1,0 +1,568 @@
+/// P0 UI Batch 24: XD10 same-session compute peer quarantine backoff &
+/// probation readmission inline workbench strip.
+///
+/// Pure Flutter/Dart UI shell wired directly to
+/// `packages/studio_peer_ui/lib/compute_session_peer_quarantine_planner.dart`.
+/// Strictly Web-safe, inline-only (zero popups), fail-closed on invalid inputs,
+/// with all interactive targets >= 48x48dp and 3 non-dismissible honesty lock
+/// badges.
+library;
+
+import 'package:material_ui/material_ui.dart';
+import 'package:studio_peer_ui/compute_capability_router.dart';
+import 'package:studio_peer_ui/compute_session_lease_watchdog.dart';
+import 'package:studio_peer_ui/compute_session_peer_quarantine_planner.dart';
+
+enum _QuarantineFilter { all, eligible, probation, quarantined, manualHold }
+
+final class _ResolvedQuarantineState {
+  const _ResolvedQuarantineState.ok(this.report) : errorMessage = null;
+  const _ResolvedQuarantineState.error(this.errorMessage) : report = null;
+
+  final ComputeSessionPeerQuarantineReport? report;
+  final String? errorMessage;
+
+  bool get hasError => errorMessage != null;
+}
+
+/// Inline dark-workbench strip rendering deterministic XD10 peer quarantine
+/// backoff, probation concurrency capping, and manual-hold admission decisions.
+class CrossDevicePeerQuarantineStrip extends StatefulWidget {
+  const CrossDevicePeerQuarantineStrip({
+    super.key,
+    required this.watchdogReport,
+    required this.peers,
+    this.priorHistories = const <ComputePeerQuarantineHistory>[],
+    required this.policy,
+    this.onReportReady,
+    this.onSelectPeer,
+  });
+
+  final ComputeSessionLeaseWatchdogReport watchdogReport;
+  final List<ComputePeerCapabilityProfile> peers;
+  final List<ComputePeerQuarantineHistory> priorHistories;
+  final ComputePeerQuarantinePolicy policy;
+
+  final ValueChanged<ComputeSessionPeerQuarantineReport>? onReportReady;
+  final ValueChanged<String>? onSelectPeer;
+
+  @override
+  State<CrossDevicePeerQuarantineStrip> createState() =>
+      _CrossDevicePeerQuarantineStripState();
+}
+
+class _CrossDevicePeerQuarantineStripState
+    extends State<CrossDevicePeerQuarantineStrip> {
+  static const Color _bgSurface = Color(0xFF12151C);
+  static const Color _bgCard = Color(0xFF1B202B);
+  static const Color _border = Color(0xFF2B3344);
+  static const Color _textPrimary = Color(0xFFF3F4F6);
+  static const Color _textSecondary = Color(0xFF9CA3AF);
+  static const Color _green = Color(0xFF22C55E);
+  static const Color _amber = Color(0xFFF59E0B);
+  static const Color _red = Color(0xFFEF4444);
+  static const Color _sky = Color(0xFF38BDF8);
+
+  late _ResolvedQuarantineState _resolved;
+  _QuarantineFilter _filter = _QuarantineFilter.all;
+  bool _showDigests = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _evaluateAndNotify();
+  }
+
+  @override
+  void didUpdateWidget(covariant CrossDevicePeerQuarantineStrip oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.watchdogReport != widget.watchdogReport ||
+        oldWidget.peers != widget.peers ||
+        oldWidget.priorHistories != widget.priorHistories ||
+        oldWidget.policy != widget.policy) {
+      _evaluateAndNotify();
+    }
+  }
+
+  void _evaluateAndNotify() {
+    _resolved = _evaluate();
+    final report = _resolved.report;
+    if (report != null && widget.onReportReady != null) {
+      widget.onReportReady!(report);
+    }
+  }
+
+  _ResolvedQuarantineState _evaluate() {
+    try {
+      final report = ComputeSessionPeerQuarantinePlanner.evaluate(
+        watchdogReport: widget.watchdogReport,
+        peers: widget.peers,
+        priorHistories: widget.priorHistories,
+        policy: widget.policy,
+      );
+      return _ResolvedQuarantineState.ok(report);
+    } on ArgumentError catch (e) {
+      return _ResolvedQuarantineState.error(
+        '节点隔离退避策略或输入校验失败：${e.message ?? e}',
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_resolved.hasError) {
+      return _buildErrorCard(_resolved.errorMessage!);
+    }
+    final report = _resolved.report!;
+    final filteredDecisions = _applyFilter(report.decisions);
+
+    return Container(
+      key: const Key('xd10_peer_quarantine_strip'),
+      decoration: BoxDecoration(
+        color: _bgSurface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: _border),
+      ),
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          _buildHeader(report),
+          const SizedBox(height: 12),
+          _buildKpiRow(report),
+          const SizedBox(height: 12),
+          _buildDigestSection(report),
+          const SizedBox(height: 12),
+          _buildFilterRow(report),
+          const SizedBox(height: 10),
+          if (filteredDecisions.isEmpty)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+              decoration: BoxDecoration(
+                color: _bgCard,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: _border),
+              ),
+              child: const Text(
+                '当前准入筛选下暂无节点记录。',
+                style: TextStyle(color: _textSecondary, fontSize: 13),
+              ),
+            )
+          else
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                for (var i = 0; i < filteredDecisions.length; i++) ...<Widget>[
+                  if (i > 0) const SizedBox(height: 8),
+                  _buildDecisionCard(filteredDecisions[i]),
+                ],
+              ],
+            ),
+          const SizedBox(height: 12),
+          _buildHonestyFooter(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildErrorCard(String message) {
+    return Container(
+      key: const Key('xd10_peer_quarantine_error_card'),
+      decoration: BoxDecoration(
+        color: _bgSurface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: _red.withValues(alpha: 0.7)),
+      ),
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: <Widget>[
+              _buildPill('节点隔离准入校验阻断', _red),
+              const Text(
+                'Fail-Closed 保护已触发',
+                style: TextStyle(
+                  color: _textPrimary,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: _bgCard,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: _border),
+            ),
+            child: Text(
+              message,
+              style: const TextStyle(color: _textPrimary, fontSize: 13),
+            ),
+          ),
+          const SizedBox(height: 12),
+          _buildHonestyFooter(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHeader(ComputeSessionPeerQuarantineReport r) {
+    final p = r.policy;
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: <Widget>[
+        const Text(
+          '同会话节点隔离与准入',
+          style: TextStyle(
+            color: _textPrimary,
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        _buildPill('会话 ${r.sessionId}', _sky),
+        _buildPill('负载 ${r.workloadId}', _textSecondary),
+        _buildPill('时钟 ${r.nowMs}ms', _textSecondary),
+        _buildPill(
+          '退避 ${p.baseCooldownMs}–${p.maxCooldownMs}ms · 观察并发≤${p.probationMaxConcurrentJobs} · 冻结阈值 ${p.maxEvacuationsBeforeManualHold}',
+          _amber,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildKpiRow(ComputeSessionPeerQuarantineReport r) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: <Widget>[
+        _buildKpiTile(
+          '可调度（含观察期）',
+          '${r.schedulablePeers.length}（正常 ${r.eligiblePeerIds.length}）',
+          _green,
+        ),
+        _buildKpiTile('观察期', '${r.probationPeerIds.length}', _sky),
+        _buildKpiTile(
+          '隔离退避中',
+          '${r.quarantinedPeerIds.length}',
+          r.quarantinedPeerIds.isEmpty ? _green : _amber,
+        ),
+        _buildKpiTile(
+          '人工冻结',
+          '${r.manualHoldPeerIds.length}',
+          r.manualHoldPeerIds.isEmpty ? _green : _red,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildKpiTile(String label, String value, Color accent) {
+    return Container(
+      constraints: const BoxConstraints(minWidth: 118),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: _bgCard,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: _border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Text(
+            label,
+            style: const TextStyle(color: _textSecondary, fontSize: 11),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            value,
+            style: TextStyle(
+              color: accent,
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDigestSection(ComputeSessionPeerQuarantineReport r) {
+    final shortQ = r.quarantineSha256.length >= 12
+        ? r.quarantineSha256.substring(0, 12)
+        : r.quarantineSha256;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        InkWell(
+          key: const Key('xd10_peer_quarantine_hash_toggle'),
+          borderRadius: BorderRadius.circular(8),
+          onTap: () => setState(() => _showDigests = !_showDigests),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: _bgCard,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: _border),
+              ),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: <Widget>[
+                  Text(
+                    _showDigests
+                        ? '收起隔离准入与看门狗 SHA-256'
+                        : '展开隔离准入与看门狗 SHA-256',
+                    style: const TextStyle(
+                      color: _textPrimary,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    'Q $shortQ…',
+                    style: const TextStyle(color: _textSecondary, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (_showDigests) ...<Widget>[
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: _bgCard,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: _border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                _buildHashLine('隔离报告 quarantineSha256', r.quarantineSha256),
+                _buildHashLine(
+                  '源看门狗 sourceWatchdogSha256',
+                  r.sourceWatchdogSha256,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildHashLine(String label, String digest) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            label,
+            style: const TextStyle(color: _textSecondary, fontSize: 11),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            digest,
+            style: const TextStyle(
+              color: _textPrimary,
+              fontSize: 12,
+              fontFamily: 'monospace',
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFilterRow(ComputeSessionPeerQuarantineReport r) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: <Widget>[
+        _buildFilterChip(
+          key: const Key('xd10_peer_quarantine_filter_all'),
+          label: '全部 (${r.decisions.length})',
+          target: _QuarantineFilter.all,
+        ),
+        _buildFilterChip(
+          key: const Key('xd10_peer_quarantine_filter_eligible'),
+          label: '可调度 (${r.eligiblePeerIds.length})',
+          target: _QuarantineFilter.eligible,
+        ),
+        _buildFilterChip(
+          key: const Key('xd10_peer_quarantine_filter_probation'),
+          label: '观察期 (${r.probationPeerIds.length})',
+          target: _QuarantineFilter.probation,
+        ),
+        _buildFilterChip(
+          key: const Key('xd10_peer_quarantine_filter_quarantined'),
+          label: '隔离中 (${r.quarantinedPeerIds.length})',
+          target: _QuarantineFilter.quarantined,
+        ),
+        _buildFilterChip(
+          key: const Key('xd10_peer_quarantine_filter_manual_hold'),
+          label: '人工冻结 (${r.manualHoldPeerIds.length})',
+          target: _QuarantineFilter.manualHold,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFilterChip({
+    required Key key,
+    required String label,
+    required _QuarantineFilter target,
+  }) {
+    final selected = _filter == target;
+    return InkWell(
+      key: key,
+      borderRadius: BorderRadius.circular(8),
+      onTap: () => setState(() => _filter = target),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected ? _sky.withValues(alpha: 0.18) : _bgCard,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: selected ? _sky : _border),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: selected ? _sky : _textPrimary,
+              fontSize: 13,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<ComputePeerAdmissionDecision> _applyFilter(
+    List<ComputePeerAdmissionDecision> decisions,
+  ) {
+    return switch (_filter) {
+      _QuarantineFilter.all => decisions,
+      _QuarantineFilter.eligible =>
+        decisions
+            .where((d) => d.state == ComputePeerAdmissionState.eligible)
+            .toList(growable: false),
+      _QuarantineFilter.probation =>
+        decisions
+            .where((d) => d.state == ComputePeerAdmissionState.probation)
+            .toList(growable: false),
+      _QuarantineFilter.quarantined =>
+        decisions
+            .where((d) => d.state == ComputePeerAdmissionState.quarantined)
+            .toList(growable: false),
+      _QuarantineFilter.manualHold =>
+        decisions
+            .where((d) => d.state == ComputePeerAdmissionState.manualHold)
+            .toList(growable: false),
+    };
+  }
+
+  Widget _buildDecisionCard(ComputePeerAdmissionDecision d) {
+    final (stateLabel, stateColor) = switch (d.state) {
+      ComputePeerAdmissionState.eligible => ('可调度', _green),
+      ComputePeerAdmissionState.probation => ('观察期', _sky),
+      ComputePeerAdmissionState.quarantined => ('隔离退避中', _amber),
+      ComputePeerAdmissionState.manualHold => ('人工冻结', _red),
+    };
+    final untilLabel = d.quarantinedUntilMs == null
+        ? '冷却截止：无冷却截止'
+        : '冷却截止：${d.quarantinedUntilMs}ms（剩余 ${d.remainingCooldownMs}ms）';
+
+    return InkWell(
+      key: Key('xd10_peer_quarantine_peer_${d.peerId}'),
+      borderRadius: BorderRadius.circular(8),
+      onTap: () => widget.onSelectPeer?.call(d.peerId),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: _bgCard,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: _border),
+          ),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: <Widget>[
+              Text(
+                d.peerId,
+                style: const TextStyle(
+                  color: _textPrimary,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              _buildPill(stateLabel, stateColor),
+              _buildPill('有效并发上限 ${d.effectiveMaxConcurrentJobs}', _sky),
+              Text(
+                '连续撤离 ${d.consecutiveEvacuations} · 连续健康 ${d.consecutiveHealthyHeartbeats}',
+                style: const TextStyle(color: _textSecondary, fontSize: 12),
+              ),
+              Text(
+                untilLabel,
+                style: const TextStyle(color: _textSecondary, fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHonestyFooter() {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 6,
+      children: <Widget>[
+        _buildPill('直接 RTC 不可用（托管网络策略）', _amber),
+        _buildPill('仅限云端 Linux 本机验证', _textSecondary),
+        _buildPill('未完成六端真机验收', _textSecondary),
+      ],
+    );
+  }
+
+  Widget _buildPill(String text, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: color.withValues(alpha: 0.5)),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          color: color,
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+}
