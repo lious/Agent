@@ -386,6 +386,7 @@ final class S1NativeCpuFrameSource {
         isCrossDissolve: isCrossDissolve,
         isWipeTransition: isWipeTransitionPoint(point),
         isPushTransition: isPushTransitionPoint(point),
+        isSlideTransition: isSlideTransitionPoint(point),
       );
       if (upperTrackDissolveAdmitted(
         visibleVideoTracks: videoTracks,
@@ -637,6 +638,92 @@ final class S1NativeCpuFrameSource {
           rightOpacityQ16: rightPoint.opacityQ16,
         );
         layers.add((rgba: pushed, opacityQ16: point.opacityQ16));
+        continue;
+      }
+      // PEC G20: non-bottom visible track directional slide. Sample both legs
+      // as isolated single clips with geometric coverage (G17 isolation), then
+      // keep outgoing stationary and composite the shifted incoming leg over it
+      // in linear light using geometric coverage (incoming attenuated by
+      // incoming clip opacity). Preview and encodeS1 share this frame source.
+      if (upperTrackSlideAdmitted(
+        visibleVideoTracks: videoTracks,
+        trackId: trackId,
+        isSlideTransition: isSlideTransitionPoint(point),
+      )) {
+        final coverageSampler = previewLayerDocumentAt;
+        if (coverageSampler == null) {
+          throw const StudioException('S5_TRACK_STACK_ADAPTER_UNAVAILABLE');
+        }
+        final slide = point.slide!;
+        final leftDoc = ProjectDocument.fromJson(
+          projectJsonWithIsolatedTransitionLeg(
+            singleJson,
+            leg: point,
+            time: time,
+          ),
+        );
+        final rightPoint = point.secondary!;
+        final rightDoc = ProjectDocument.fromJson(
+          projectJsonWithIsolatedTransitionLeg(
+            singleJson,
+            leg: rightPoint,
+            time: time,
+          ),
+        );
+        final leftPreview = await coverageSampler(leftDoc, time);
+        final rightPreview = await coverageSampler(rightDoc, time);
+        if (leftPreview.width != rightPreview.width ||
+            leftPreview.height != rightPreview.height) {
+          throw const StudioException('DISSOLVE_SOURCE_MISMATCH');
+        }
+        var lw = leftPreview.width;
+        var lh = leftPreview.height;
+        var lRgba = Uint8List.fromList(leftPreview.rgba);
+        var rw = rightPreview.width;
+        var rh = rightPreview.height;
+        var rRgba = Uint8List.fromList(rightPreview.rgba);
+        if (lw != width || lh != height) {
+          final fittedL = fitProgramRgbaIntoOutput(
+            sourceWidth: lw,
+            sourceHeight: lh,
+            sourceRgba: lRgba,
+            outputWidth: width,
+            outputHeight: height,
+            padAlpha: 0,
+          );
+          lw = fittedL.width;
+          lh = fittedL.height;
+          lRgba = fittedL.rgba;
+          final fittedR = fitProgramRgbaIntoOutput(
+            sourceWidth: rw,
+            sourceHeight: rh,
+            sourceRgba: rRgba,
+            outputWidth: width,
+            outputHeight: height,
+            padAlpha: 0,
+          );
+          rw = fittedR.width;
+          rh = fittedR.height;
+          rRgba = fittedR.rgba;
+        }
+        if (lw != width ||
+            lh != height ||
+            rw != width ||
+            rh != height ||
+            lRgba.length != expectedBytes ||
+            rRgba.length != expectedBytes) {
+          throw const StudioException('S5_TRACK_STACK_SIZE_MISMATCH');
+        }
+        final slid = composeSlideCoverageLayer(
+          width: width,
+          height: height,
+          outgoing: lRgba,
+          incoming: rRgba,
+          progress: slideSampleProgressAsDouble(slide),
+          direction: slide.direction,
+          incomingOpacityQ16: rightPoint.opacityQ16,
+        );
+        layers.add((rgba: slid, opacityQ16: point.opacityQ16));
         continue;
       }
       // Sample layer at full opacity; apply point.opacityQ16 once in linear-light
