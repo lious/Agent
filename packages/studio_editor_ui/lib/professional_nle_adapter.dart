@@ -771,6 +771,18 @@ String _wipeRefusalText(String code) => switch (code) {
   _ => '硬边擦除转场被拒绝',
 };
 
+String _dipToColorRefusalText(String code) => switch (code) {
+  'FIELD_LOCKED' || 'TRACK_LOCKED' => '轨道或片段转场字段已锁定',
+  'UNSUPPORTED_EDIT_TECHNIQUE' =>
+    '纯色过渡转场不被支持：RGB 须为 0..255 整数，或与推镜 / 滑入覆盖 / 硬边擦除 / 虹膜擦除 / 叠化 / 亮度擦除 / 变速曲线冲突',
+  'HANDLE_UNAVAILABLE' => '源素材余量不足，无法覆盖所选转场时长',
+  'TRANSITION_NOT_ADJACENT' => '所选片段之后没有同轨相邻片段',
+  'CLIP_NOT_FOUND' => '找不到所选片段',
+  'NOT_FOUND' => '所选片段上没有纯色过渡转场可移除',
+  'TRANSITION_RANGE' => '转场前后帧数须为非负整数，且不能同时为 0',
+  _ => '纯色过渡转场被拒绝',
+};
+
 extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController {
   String _nextVersionFor(doc.ProjectDocument before, String id) {
     final json = before.toJson();
@@ -1070,6 +1082,74 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
       '已移除硬边擦除转场',
       _wipeRefusalText,
       'pro-wipe',
+    );
+  }
+
+  /// Dip-to-color transition effect on the cut after [leftClipId], if any.
+  Map<String, dynamic>? dipToColorTransitionForLeftClip(String leftClipId) {
+    for (final e in doc.dipToColorTransitionEffects(nleDocument.toJson())) {
+      if ((e['parameters'] as Map)['leftClipId'] == leftClipId) {
+        return Map<String, dynamic>.from(e);
+      }
+    }
+    return null;
+  }
+
+  InspectorEditOutcome applyInspectorDipToColorTransition(
+    String leftClipId, {
+    List<int> colorRgb = doc.dipToColorDefaultRgb,
+    required int beforeFrames,
+    required int afterFrames,
+  }) {
+    if (beforeFrames < 0 ||
+        afterFrames < 0 ||
+        beforeFrames + afterFrames <= 0) {
+      const message = '转场前后帧数须为非负整数，且不能同时为 0：TRANSITION_RANGE；工程未改动';
+      status(message);
+      return const InspectorEditOutcome.refused('TRANSITION_RANGE', message);
+    }
+    final List<int> validatedRgb;
+    try {
+      validatedRgb = doc.requireValidDipToColorRgb(colorRgb);
+    } on StudioException catch (e) {
+      final message = '${_dipToColorRefusalText(e.code)}：${e.code}；工程未改动';
+      status(message);
+      return InspectorEditOutcome.refused(e.code, message);
+    }
+    final right = pushRightNeighbourId(leftClipId);
+    if (right == null) {
+      final message = '${_dipToColorRefusalText('TRANSITION_NOT_ADJACENT')}：'
+          'TRANSITION_NOT_ADJACENT；工程未改动';
+      status(message);
+      return InspectorEditOutcome.refused('TRANSITION_NOT_ADJACENT', message);
+    }
+    final fps = sequenceFrameRateQ;
+    return _runInspectorEdit(
+      doc.SetDipToColorTransition(
+        leftClipId,
+        right,
+        fps.frameTime(BigInt.from(beforeFrames)),
+        fps.frameTime(BigInt.from(afterFrames)),
+        colorRgb: validatedRgb,
+      ),
+      '已写入纯色过渡转场（RGB ${validatedRgb.join(', ')}）',
+      _dipToColorRefusalText,
+      'pro-dip',
+    );
+  }
+
+  InspectorEditOutcome removeInspectorDipToColorTransition(String leftClipId) {
+    final existing = dipToColorTransitionForLeftClip(leftClipId);
+    if (existing == null) {
+      final message = '${_dipToColorRefusalText('NOT_FOUND')}：NOT_FOUND；工程未改动';
+      status(message);
+      return InspectorEditOutcome.refused('NOT_FOUND', message);
+    }
+    return _runInspectorEdit(
+      doc.RemoveDipToColorTransition(existing['id'] as String),
+      '已移除纯色过渡转场',
+      _dipToColorRefusalText,
+      'pro-dip',
     );
   }
 }
