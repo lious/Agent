@@ -32,6 +32,7 @@ export 'caption_style_subset_audit.dart';
 export 'caption_fps_quantization_audit.dart';
 export 'caption_export_readiness_gate.dart';
 export 'caption_sidecar_delivery_manifest.dart';
+export 'caption_sidecar_delivery_package.dart';
 export 'caption_asr_field_merge_planner.dart';
 export 'caption_sidecar_roundtrip_audit.dart';
 export 'caption_bilingual_sidecar_audit.dart';
