@@ -16,6 +16,7 @@ import 'inspector_file_lut_push_controls.dart';
 import 'inspector_dip_to_color_controls.dart';
 import 'inspector_iris_wipe_controls.dart';
 import 'inspector_speed_curve_editor.dart';
+import 'inspector_basic_color_mix_controls.dart';
 import 'studio_platform_ux.dart';
 
 class ProfessionalEditingToolbar extends StatelessWidget {
@@ -120,6 +121,9 @@ class ProfessionalInspector extends StatelessWidget {
             key: const Key('pro-selected-clip'),
           ),
           ...switch (tab) {
+            '基础' => [
+              InspectorBasicTransformCropOpacityControls(controller: c),
+            ],
             '动效' => [
               ..._motion(c),
               ...phase6ReframeWidgets(c),
@@ -157,6 +161,7 @@ class ProfessionalInspector extends StatelessWidget {
             ],
             '调色' => [
               ..._color(c),
+              InspectorBasicColorControls(controller: c),
               ...phase11ColorMatchWidgets(c),
               ...phase14SecondaryGradeWidgets(c),
               ...phase15FilmOpticalWidgets(c),
@@ -180,6 +185,7 @@ class ProfessionalInspector extends StatelessWidget {
             ],
             '混音' => [
               ..._mixer(c),
+              InspectorMasterAudioControls(controller: c),
               if (loudnessController != null)
                 AudioLoudnessLimiterPanel(controller: loudnessController!),
               ...phase6LoudnessWidgets(c),

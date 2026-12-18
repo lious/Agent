@@ -1257,4 +1257,151 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
       'pro-trim',
     );
   }
+
+  String _basicColorMixRefusalText(String code) => switch (code) {
+    'FIELD_LOCKED' => '目标轨道或字段已锁定，无法写入',
+    'CLIP_NOT_FOUND' => '未找到目标片段',
+    'CROP_RANGE' => '裁剪边界不合法（须满足 0 <= left < right <= 1 且 0 <= top < bottom <= 1）',
+    'COLOR_BASIC_RANGE' => '基础调色参数超出允许范围',
+    'TRANSFORM_SCALE_RANGE' || 'TRANSFORM_ANCHOR_RANGE' || 'TRANSFORM_CPU_PROFILE_RANGE' =>
+      '画面变换参数超出允许范围',
+    'KEYFRAME_NOT_FOUND' => '当前时间点不存在可移除的不透明度关键帧',
+    'KEYFRAME_NOT_ON_FRAME' => '关键帧时间未对齐序列帧率',
+    _ => '当前编辑被工程规则拒绝',
+  };
+
+  InspectorEditOutcome applyInspectorClipTransform(
+    String clipId, {
+    required double translateX,
+    required double translateY,
+    required double scaleX,
+    required double scaleY,
+    required double rotationDeg,
+  }) {
+    try {
+      final op = doc.SetClipTransform(clipId, {
+        'translateX': translateX,
+        'translateY': translateY,
+        'scaleX': scaleX,
+        'scaleY': scaleY,
+        'rotationDeg': rotationDeg,
+        'anchorX': 0.5,
+        'anchorY': 0.5,
+      });
+      return _runInspectorEdit(
+        op,
+        '已更新画面变换（Transform2D）',
+        _basicColorMixRefusalText,
+        'pro-tf',
+      );
+    } on StudioException catch (e) {
+      final msg = '${_basicColorMixRefusalText(e.code)}：${e.code}；工程未改动';
+      status(msg);
+      return InspectorEditOutcome.refused(e.code, msg);
+    }
+  }
+
+  /// Picture crop only (SetClipCrop); never exposes closed ExplicitSourceCaptionCrop.
+  InspectorEditOutcome applyInspectorClipCrop(
+    String clipId, {
+    required double left,
+    required double top,
+    required double right,
+    required double bottom,
+  }) {
+    try {
+      final op = doc.SetClipCrop(clipId, {
+        'left': left,
+        'top': top,
+        'right': right,
+        'bottom': bottom,
+      });
+      return _runInspectorEdit(
+        op,
+        '已更新画面裁剪（Crop）',
+        _basicColorMixRefusalText,
+        'pro-crop',
+      );
+    } on StudioException catch (e) {
+      final msg = '${_basicColorMixRefusalText(e.code)}：${e.code}；工程未改动';
+      status(msg);
+      return InspectorEditOutcome.refused(e.code, msg);
+    }
+  }
+
+  InspectorEditOutcome applyInspectorOpacityKeyframe(
+    String clipId, {
+    required int frameIndex,
+    required double opacity,
+  }) {
+    final fps = sequenceFrameRateQ;
+    return _runInspectorEdit(
+      doc.SetOpacityKeyframe(
+        clipId,
+        fps.frameTime(BigInt.from(frameIndex)),
+        opacity,
+      ),
+      '已写入不透明度关键帧（@${frameIndex}f）',
+      _basicColorMixRefusalText,
+      'pro-opkf',
+    );
+  }
+
+  InspectorEditOutcome removeInspectorOpacityKeyframe(
+    String clipId, {
+    required int frameIndex,
+  }) {
+    final fps = sequenceFrameRateQ;
+    return _runInspectorEdit(
+      doc.RemoveOpacityKeyframe(
+        clipId,
+        fps.frameTime(BigInt.from(frameIndex)),
+      ),
+      '已移除不透明度关键帧（@${frameIndex}f）',
+      _basicColorMixRefusalText,
+      'pro-opkf',
+    );
+  }
+
+  InspectorEditOutcome applyInspectorClipColorBasic(
+    String clipId, {
+    required double exposureStops,
+    required double contrast,
+    required double saturation,
+  }) {
+    try {
+      final op = doc.SetClipColorBasic(clipId, {
+        'exposureStops': exposureStops,
+        'contrast': contrast,
+        'saturation': saturation,
+      });
+      return _runInspectorEdit(
+        op,
+        '已更新基础调色（ColorBasic）',
+        _basicColorMixRefusalText,
+        'pro-color',
+      );
+    } on StudioException catch (e) {
+      final msg = '${_basicColorMixRefusalText(e.code)}：${e.code}；工程未改动';
+      status(msg);
+      return InspectorEditOutcome.refused(e.code, msg);
+    }
+  }
+
+  InspectorEditOutcome applyInspectorMasterAudio({
+    required double gainDb,
+    double pan = 0.0,
+    required bool muted,
+    bool solo = false,
+  }) => _runInspectorEdit(
+    doc.SetMasterAudio(
+      gainDb: gainDb,
+      pan: pan,
+      muted: muted,
+      solo: solo,
+    ),
+    '已更新主总线音频（Master Audio）',
+    _basicColorMixRefusalText,
+    'pro-master',
+  );
 }
