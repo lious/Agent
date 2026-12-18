@@ -9,7 +9,9 @@ import 'package:studio_interchange/studio_interchange.dart' as exchange;
 import 'professional_workbench_controller.dart';
 import 'professional_nle_adapter.dart';
 import 'motion_fx_inspector_panel.dart';
+import 'audio_diagnostics_dock.dart';
 import 'audio_loudness_limiter_panel.dart';
+import 'caption_delivery_diagnostics_dock.dart';
 import 'phase6_workbench_panels.dart';
 import 'closed_items_entry_shell.dart';
 import 'inspector_file_lut_push_controls.dart';
@@ -97,6 +99,8 @@ class ProfessionalInspector extends StatelessWidget {
     this.loudnessController,
     this.closedItemsPlatform,
     this.fileLutCubeTextPicker,
+    this.audioDiagnostics,
+    this.captionDeliveryDiagnostics,
   });
   final ProfessionalWorkbenchController controller;
   final String tab;
@@ -108,6 +112,8 @@ class ProfessionalInspector extends StatelessWidget {
 
   /// Slice B: host-injected .cube text picker (no dart:io in this package).
   final FileLutCubeTextPicker? fileLutCubeTextPicker;
+  final AudioDiagnosticsBundleData? audioDiagnostics;
+  final CaptionDeliveryDiagnosticsData? captionDeliveryDiagnostics;
   @override
   Widget build(BuildContext context) {
     final c = controller;
@@ -190,6 +196,7 @@ class ProfessionalInspector extends StatelessWidget {
               InspectorMasterAudioControls(controller: c),
               if (loudnessController != null)
                 AudioLoudnessLimiterPanel(controller: loudnessController!),
+              AudioDiagnosticsDock(data: audioDiagnostics),
               ...phase6LoudnessWidgets(c),
               ...phase8VoiceEnhanceWidgets(c),
               ...phase10BeatSyncWidgets(c),
@@ -219,6 +226,9 @@ class ProfessionalInspector extends StatelessWidget {
             ],
             '动态字幕' => [
               ..._caption(context, c),
+              CaptionDeliveryDiagnosticsDock(
+                data: captionDeliveryDiagnostics,
+              ),
               ...phase6SilenceAndTextWidgets(c),
               ...phase8CaptionAiWidgets(c),
               ...phase9CaptionTranslateWidgets(c),

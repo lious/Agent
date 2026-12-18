@@ -23,6 +23,9 @@ import 'creation_drafts_storage.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_editor_ui/art_reachability_surfaces.dart';
+import 'package:studio_editor_ui/audio_diagnostics_dock.dart';
+import 'package:studio_editor_ui/caption_delivery_diagnostics_dock.dart';
+import 'package:studio_editor_ui/cross_device_dispatch_diagnostics_dock.dart';
 import 'package:studio_editor_ui/creation_drafts.dart';
 import 'package:studio_editor_ui/creation_hub.dart';
 import 'package:studio_editor_ui/desktop_interaction.dart';
@@ -117,6 +120,9 @@ class StudioDesktopShellApp extends StatefulWidget {
     this.computeCoordinator,
     this.computeScheduleTrigger,
     this.computeLiveEvents,
+    this.audioDiagnostics,
+    this.captionDeliveryDiagnostics,
+    this.crossDeviceDiagnostics,
   });
 
   final StudioPlatformUxKind? kindOverride;
@@ -195,6 +201,9 @@ class StudioDesktopShellApp extends StatefulWidget {
   final ValueChanged<doc.EditOperation>? onCommitTouchTrim;
   final peer_compute.ComputeSessionCoordinator? computeCoordinator;
   final Listenable? computeScheduleTrigger;
+  final AudioDiagnosticsBundleData? audioDiagnostics;
+  final CaptionDeliveryDiagnosticsData? captionDeliveryDiagnostics;
+  final CrossDeviceDiagnosticsData? crossDeviceDiagnostics;
   final Stream<Map<String, Object?>>? computeLiveEvents;
 
   @override
@@ -373,6 +382,9 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
       collabPersisted: widget.collabPersisted,
       voiceConsentLedger: voiceCloneSurface.ledger,
       voiceProfileId: voiceCloneSurface.voiceProfileId,
+      audioDiagnostics: widget.audioDiagnostics,
+      captionDeliveryDiagnostics: widget.captionDeliveryDiagnostics,
+      crossDeviceDiagnostics: widget.crossDeviceDiagnostics,
     );
     prefabLoader = widget.prefabLoader ?? PrefabAssetLoader();
     prefabRegistry = widget.prefabRegistry;
