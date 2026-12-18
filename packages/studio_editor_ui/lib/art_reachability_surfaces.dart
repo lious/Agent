@@ -11,6 +11,7 @@ import 'package:studio_editor_ui/studio_platform_ux.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_editor_ui/workbench_visual_language.dart';
 import 'package:studio_play/studio_play.dart';
+import 'package:studio_prefab_assets/studio_prefab_assets.dart';
 import 'package:studio_voice/voice_clone_surface.dart';
 import 'package:studio_voice/voice_consent.dart';
 
@@ -862,6 +863,8 @@ class CharactersPage extends StatefulWidget {
     this.voiceQualityMet = false,
     this.voiceCloneSurface,
     this.sampleProvider,
+    this.prefabLoader,
+    this.lookCatalog,
   });
 
   final VoidCallback onBack;
@@ -870,6 +873,8 @@ class CharactersPage extends StatefulWidget {
   final bool voiceQualityMet;
   final VoiceCloneSurface? voiceCloneSurface;
   final List<int> Function()? sampleProvider;
+  final PrefabAssetLoader? prefabLoader;
+  final LookCatalog? lookCatalog;
 
   @override
   State<CharactersPage> createState() => _CharactersPageState();
@@ -883,10 +888,12 @@ class _CharactersPageState extends State<CharactersPage> {
   late VoiceCloneSurface _voiceSurface;
 
   static const _lane = [
-    ('look-anchor', '安可'),
-    ('look-blaze', '布莱兹'),
-    ('look-cove', '寇芙'),
+    ('look-anchor', '安可', 'look_example_traveler'),
+    ('look-blaze', '布莱兹', 'look_mystery_detective'),
+    ('look-cove', '寇芙', 'look_urban_director'),
   ];
+
+  String _selectedLookId = _lane.first.$3;
 
   VoiceCloneSurface _createDefaultSurface() => VoiceCloneSurface(
     ledger: VoiceConsentLedger(),
@@ -927,9 +934,11 @@ class _CharactersPageState extends State<CharactersPage> {
       onBack: widget.onBack,
       compact: widget.compact,
       honesty: '预制角色巷 · 完整人物库由 I-036 工程提供 · 本页不接内核',
-      child: ListView(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
-        children: [
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
           Text('预制角色巷', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
           Wrap(
@@ -939,23 +948,65 @@ class _CharactersPageState extends State<CharactersPage> {
               for (final item in _lane)
                 SizedBox(
                   width: widget.compact ? double.infinity : 180,
-                  child: Card(
-                    key: Key('character-lane-${item.$1}'),
-                    child: InkWell(
-                      onTap: () {},
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          children: [
-                            Icon(
-                              Icons.person_outline,
-                              size: 40,
-                              color: Color(EditingBayTokens.accent),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(item.$2),
-                            const Text('占位预制'),
-                          ],
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: minTouchLogicalPx,
+                      minHeight: minTouchLogicalPx,
+                    ),
+                    child: Card(
+                      key: Key('character-lane-${item.$1}'),
+                      color: Color(
+                        _selectedLookId == item.$3
+                            ? EditingBayTokens.surfaceRaised
+                            : EditingBayTokens.surface,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        side: BorderSide(
+                          color: Color(
+                            _selectedLookId == item.$3
+                                ? EditingBayTokens.accent
+                                : EditingBayTokens.hairline,
+                          ),
+                          width: _selectedLookId == item.$3 ? 1.5 : 1,
+                        ),
+                      ),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: () => setState(() => _selectedLookId = item.$3),
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            children: [
+                              Icon(
+                                Icons.person_outline,
+                                size: 40,
+                                color: Color(EditingBayTokens.accent),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                item.$2,
+                                style: const TextStyle(
+                                  color: Color(EditingBayTokens.textPrimary),
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                _selectedLookId == item.$3
+                                    ? '当前预览'
+                                    : '点击预览三视图',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Color(
+                                    _selectedLookId == item.$3
+                                        ? EditingBayTokens.accent
+                                        : EditingBayTokens.textSecondary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -966,22 +1017,36 @@ class _CharactersPageState extends State<CharactersPage> {
           const SizedBox(height: 24),
           Text('声线', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
-          ConstrainedBox(
-            constraints: const BoxConstraints(
-              minHeight: minTouchLogicalPx,
-              minWidth: 160,
-            ),
-            child: OutlinedButton.icon(
-              key: const Key('characters-open-voice-clone'),
-              onPressed: () => setState(() {
-                _showVoice = true;
-                _status = null;
-              }),
-              icon: const Icon(Icons.record_voice_over_outlined),
-              label: const Text('声线克隆'),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: minTouchLogicalPx,
+                minWidth: 160,
+              ),
+              child: OutlinedButton.icon(
+                key: const Key('characters-open-voice-clone'),
+                onPressed: () => setState(() {
+                  _showVoice = true;
+                  _status = null;
+                }),
+                icon: const Icon(Icons.record_voice_over_outlined),
+                label: const Text('声线克隆'),
+              ),
             ),
           ),
+          const SizedBox(height: 24),
+          Text('三视图与表情预览', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 8),
+          CharacterLookPreview(
+            loader: widget.prefabLoader,
+            catalog: widget.lookCatalog,
+            selectedLookId: _selectedLookId,
+            onLookSelected: (lookId) =>
+                setState(() => _selectedLookId = lookId),
+          ),
         ],
+        ),
       ),
     );
   }

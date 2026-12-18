@@ -11,10 +11,18 @@ import 'prefab_theme.dart';
 /// This is a starter placeholder browser, not a glTF runtime, not a
 /// captured likeness, and not a claim that I-061 or V-026 is complete.
 class CharacterLookPreview extends StatefulWidget {
-  const CharacterLookPreview({super.key, this.loader, this.catalog});
+  const CharacterLookPreview({
+    super.key,
+    this.loader,
+    this.catalog,
+    this.selectedLookId,
+    this.onLookSelected,
+  });
 
   final PrefabAssetLoader? loader;
   final LookCatalog? catalog;
+  final String? selectedLookId;
+  final ValueChanged<String>? onLookSelected;
 
   static const panelKey = Key('prefab-character-look-preview');
   static const honestyKey = Key('prefab-look-honesty-badge');
@@ -34,16 +42,40 @@ class CharacterLookPreviewState extends State<CharacterLookPreview> {
   String _expression = 'neutral';
   final _images = <String, Uint8List>{};
 
+  String _resolveLookId(LookCatalog catalog, String? preferred) {
+    if (preferred != null &&
+        catalog.looks.any((item) => item.lookId == preferred)) {
+      return preferred;
+    }
+    return catalog.looks.first.lookId;
+  }
+
   @override
   void initState() {
     super.initState();
     _loader = widget.loader ?? PrefabAssetLoader();
     _catalog = widget.catalog;
     if (_catalog != null) {
-      _lookId = _catalog!.looks.first.lookId;
+      _lookId = _resolveLookId(_catalog!, widget.selectedLookId);
       _hydrate(_catalog!);
     } else {
       _load();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant CharacterLookPreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final catalog = _catalog;
+    final nextId = widget.selectedLookId;
+    if (catalog != null &&
+        nextId != null &&
+        nextId != oldWidget.selectedLookId &&
+        nextId != _lookId &&
+        catalog.looks.any((item) => item.lookId == nextId)) {
+      _lookId = nextId;
+      _role = 'front';
+      _expression = 'neutral';
     }
   }
 
@@ -53,7 +85,7 @@ class CharacterLookPreviewState extends State<CharacterLookPreview> {
       if (!mounted) return;
       setState(() {
         _catalog = catalog;
-        _lookId = catalog.looks.first.lookId;
+        _lookId = _resolveLookId(catalog, widget.selectedLookId);
       });
       await _hydrate(catalog);
     } catch (error) {
@@ -145,11 +177,14 @@ class CharacterLookPreviewState extends State<CharacterLookPreview> {
                   _chip(
                     item.label.split(' (').first,
                     selected: item.lookId == _lookId,
-                    onTap: () => setState(() {
-                      _lookId = item.lookId;
-                      _role = 'front';
-                      _expression = 'neutral';
-                    }),
+                    onTap: () {
+                      setState(() {
+                        _lookId = item.lookId;
+                        _role = 'front';
+                        _expression = 'neutral';
+                      });
+                      widget.onLookSelected?.call(item.lookId);
+                    },
                     ink: ink,
                     surface: raised,
                     key: Key('prefab-character-chip-${item.slug}'),
