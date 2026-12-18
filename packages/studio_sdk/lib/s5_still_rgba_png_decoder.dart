@@ -7,6 +7,13 @@ import 'package:studio_contracts/studio_contracts.dart';
 /// grayscale+alpha (colour type 4) still-image PNGs with even dimensions.
 /// Uses dart:io [ZLibCodec]; zero new third-party dependencies.
 ///
+/// PEC G29 extends the subset with:
+/// - indexed-colour PNGs (colour type 3, bit depth 1 / 2 / 4 / 8, PLTE with
+///   optional tRNS; indices not covered by tRNS are opaque);
+/// - 16-bit RGBA (colour type 6) and grayscale+alpha (colour type 4) PNGs,
+///   each sample reduced by min(255, (v16 + 128) >> 8).
+/// Both are returned as the same 8-bit straight RGBA [StillRgbaImage].
+///
 /// Classification:
 /// - not a PNG, or header outside the subset (other colour type / bit depth,
 ///   interlaced, odd size, out-of-range size, APNG `acTL`) -> `null`
@@ -83,7 +90,13 @@ bool isStillAlphaPngSubsetHeader(List<int> bytes) {
     return false;
   }
   if (width.isOdd || height.isOdd) return false;
-  if (bitDepth != 8 || (colorType != 6 && colorType != 4)) return false;
+  final g27 = bitDepth == 8 && (colorType == 6 || colorType == 4);
+  // G29: indexed colour (1/2/4/8-bit) and 16-bit RGBA / gray+alpha.
+  final g29Palette =
+      colorType == 3 &&
+      (bitDepth == 1 || bitDepth == 2 || bitDepth == 4 || bitDepth == 8);
+  final g29Sixteen = bitDepth == 16 && (colorType == 6 || colorType == 4);
+  if (!g27 && !g29Palette && !g29Sixteen) return false;
   if (compression != 0 || filter != 0 || interlace != 0) return false;
   return true;
 }
@@ -96,7 +109,10 @@ StillRgbaImage? decodeStillAlphaPng(List<int> bytes) {
   final b = bytes is Uint8List ? bytes : Uint8List.fromList(bytes);
   var o = 8;
   var seenIhdr = false, seenIdat = false, idatClosed = false, seenIend = false;
-  var width = 0, height = 0, colorType = 6;
+  var width = 0, height = 0, colorType = 6, bitDepth = 8;
+  Uint8List? plte;
+  Uint8List? trns;
+  var seenPlte = false, seenTrns = false;
   final idat = BytesBuilder(copy: false);
   while (o < b.length) {
     if (o + 12 > b.length) _corrupt();
@@ -121,6 +137,7 @@ StillRgbaImage? decodeStillAlphaPng(List<int> bytes) {
         width = _be32(b, dataStart);
         height = _be32(b, dataStart + 4);
         colorType = b[dataStart + 9];
+        bitDepth = b[dataStart + 8];
       case 'IDAT':
         if (idatClosed) _corrupt();
         seenIdat = true;
@@ -134,10 +151,22 @@ StillRgbaImage? decodeStillAlphaPng(List<int> bytes) {
         // Animated PNG is outside the G27 still subset: keep native frame.
         return null;
       case 'tRNS':
-        // tRNS is not permitted for colour types 4 / 6.
-        _corrupt();
+        if (colorType == 3) {
+          // G29: palette tRNS must follow PLTE, precede IDAT, be unique.
+          if (!seenPlte || seenTrns || seenIdat) _corrupt();
+          seenTrns = true;
+          trns = Uint8List.sublistView(b, dataStart, dataEnd);
+        } else {
+          // tRNS is not permitted for colour types 4 / 6.
+          _corrupt();
+        }
       case 'PLTE':
         if (seenIdat) _corrupt();
+        if (colorType == 3) {
+          if (seenPlte) _corrupt();
+          seenPlte = true;
+          plte = Uint8List.sublistView(b, dataStart, dataEnd);
+        }
       default:
         if (b[typeStart] >= 0x41 && b[typeStart] <= 0x5a) _corrupt();
     }
@@ -147,8 +176,30 @@ StillRgbaImage? decodeStillAlphaPng(List<int> bytes) {
   }
   if (!seenIend || o != b.length) _corrupt();
 
-  final channels = colorType == 6 ? 4 : 2;
-  final rowBytes = width * channels;
+  final palette = colorType == 3;
+  final sixteen = bitDepth == 16;
+  var paletteCount = 0;
+  if (palette) {
+    if (!seenPlte || plte == null) _corrupt();
+    if (plte.length % 3 != 0) _corrupt();
+    paletteCount = plte.length ~/ 3;
+    if (paletteCount < 1 || paletteCount > 256) _corrupt();
+    if (paletteCount > (1 << bitDepth)) _corrupt();
+    if (trns != null && trns.length > paletteCount) _corrupt();
+  }
+  final channels = colorType == 6 ? 4 : (colorType == 4 ? 2 : 1);
+  final int rowBytes;
+  final int bpp;
+  if (palette) {
+    rowBytes = (width * bitDepth + 7) ~/ 8;
+    bpp = 1;
+  } else if (sixteen) {
+    bpp = channels * 2;
+    rowBytes = width * bpp;
+  } else {
+    bpp = channels;
+    rowBytes = width * channels;
+  }
   final stride = rowBytes + 1;
   final expected = stride * height;
   final Uint8List raw;
@@ -160,7 +211,6 @@ StillRgbaImage? decodeStillAlphaPng(List<int> bytes) {
   if (raw.length != expected) _corrupt();
 
   final samples = Uint8List(rowBytes * height);
-  final bpp = channels;
   for (var y = 0; y < height; y++) {
     final f = raw[y * stride];
     if (f > 4) _corrupt();
@@ -186,7 +236,57 @@ StillRgbaImage? decodeStillAlphaPng(List<int> bytes) {
   final n = width * height;
   final rgba = Uint8List(n * 4);
   var transparent = false;
-  if (channels == 4) {
+  if (palette) {
+    final pal = plte!;
+    final alpha = trns;
+    final mask = (1 << bitDepth) - 1;
+    final perByte = 8 ~/ bitDepth;
+    for (var y = 0; y < height; y++) {
+      final row = y * rowBytes;
+      for (var x = 0; x < width; x++) {
+        final byte = samples[row + x ~/ perByte];
+        final shift = 8 - bitDepth * ((x % perByte) + 1);
+        final index = (byte >> shift) & mask;
+        if (index >= paletteCount) _corrupt();
+        final o = (y * width + x) * 4;
+        rgba[o] = pal[index * 3];
+        rgba[o + 1] = pal[index * 3 + 1];
+        rgba[o + 2] = pal[index * 3 + 2];
+        final al = (alpha != null && index < alpha.length) ? alpha[index] : 255;
+        rgba[o + 3] = al;
+        if (al != 255) transparent = true;
+      }
+    }
+  } else if (sixteen) {
+    int d(int o) {
+      final v16 = (samples[o] << 8) | samples[o + 1];
+      final v = (v16 + 128) >> 8;
+      return v > 255 ? 255 : v;
+    }
+
+    if (channels == 4) {
+      for (var i = 0; i < n; i++) {
+        final s = i * 8;
+        rgba[i * 4] = d(s);
+        rgba[i * 4 + 1] = d(s + 2);
+        rgba[i * 4 + 2] = d(s + 4);
+        final al = d(s + 6);
+        rgba[i * 4 + 3] = al;
+        if (al != 255) transparent = true;
+      }
+    } else {
+      for (var i = 0; i < n; i++) {
+        final s = i * 4;
+        final g = d(s);
+        final al = d(s + 2);
+        rgba[i * 4] = g;
+        rgba[i * 4 + 1] = g;
+        rgba[i * 4 + 2] = g;
+        rgba[i * 4 + 3] = al;
+        if (al != 255) transparent = true;
+      }
+    }
+  } else if (channels == 4) {
     rgba.setAll(0, samples);
     for (var i = 0; i < n; i++) {
       if (samples[i * 4 + 3] != 255) {

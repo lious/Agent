@@ -640,10 +640,12 @@ void main() {
     's5-g25': 'sha256:aa1a2d30f948b7638fa58aeacfdae3915dfcdeb5daac5dd50cb6639e4fcc0d22',
     's6-webp-code':
         'sha256:a9623db99d57e15184483552be49d3d85c20526cf9bb42794187428e10298883',
-    's6-png16':
-        'sha256:03f68f21b738be3dcbd640f265a8ad83585a95a7f7e4dcd1102d241297c3db07',
-    's6-palette':
-        'sha256:569e6ac7cb4496de5f66d58715c8522345ed657b1467e236ae00e3b04088f6cb',
+    // G29: 16-bit RGBA PNG entered the still-alpha subset; kept as history only.
+    // 's6-png16':
+    //     'sha256:03f68f21b738be3dcbd640f265a8ad83585a95a7f7e4dcd1102d241297c3db07',
+    // G29: palette + tRNS PNG entered the still-alpha subset; kept as history only.
+    // 's6-palette':
+    //     'sha256:569e6ac7cb4496de5f66d58715c8522345ed657b1467e236ae00e3b04088f6cb',
     's6-odd-code':
         'sha256:490d50c94b7f329bf240db634b8455b878a69aadf1f381b6d229e44c1195098f',
   };
@@ -833,7 +835,7 @@ void main() {
       await sameOutcome(w3, m.root, 's5-g25', m.cw);
     });
 
-    test('S6: out-of-subset stills + mask byte-identical to baseline; masked non-identity crop refused both sides; corrupt in-subset + mask same code', () async {
+    test('S6: out-of-subset stills + mask byte-identical to baseline; 16-bit and palette + tRNS + mask are in the subset since G29 (preview == export, still-transparent and mask-0 areas black); masked non-identity crop refused both sides; corrupt in-subset + mask same code', () async {
       if (lib == null) fail('native libstudio_media.so required');
       final m = await media('s6');
       final webp = await _ffmpegStill(m.root, 'wa', 'color=c=red@0.0:s=128x72:d=1,format=rgba', 'webp');
@@ -854,6 +856,30 @@ void main() {
         final w = await maskedStill(m.root, 'g28-s6-' + (i++).toString(), [m.seed],
             {0: e.value}, topMask(),
             maskPng: odd ? encodePng(65, 37, topMask(65, 37)) : null);
+        if (e.key == 'png16' || e.key == 'palette') {
+          // G29 migration (plan §3.8): coverage = still alpha x top mask.
+          final pre = await _preview(w, 1);
+          final exp = (await _exportCaptures(w, m.root, 's6-' + e.key, [1]))[1]!;
+          // ignore: avoid_print
+          print('s6-' + e.key + ' G29 TL=' + _rgbaAt(pre, m.cw, m.cw ~/ 4, m.ch ~/ 4).toString() + ' TR=' + _rgbaAt(pre, m.cw, 3 * m.cw ~/ 4, m.ch ~/ 4).toString() + ' BR=' + _rgbaAt(pre, m.cw, 3 * m.cw ~/ 4, 3 * m.ch ~/ 4).toString());
+          expect(_bytesEqual(pre, exp), isTrue, reason: e.key + ' preview != export');
+          for (var y = 0; y < m.ch; y += 3) {
+            for (var x = 0; x < m.cw ~/ 2; x += 5) {
+              expect(_rgbaAt(pre, m.cw, x, y), [0, 0, 0, 255],
+                  reason: e.key + ' G29 transparent left');
+            }
+            for (var x = m.cw ~/ 2; x < m.cw; x += 5) {
+              if (y < m.ch ~/ 2) {
+                expect(_rgbaAt(pre, m.cw, x, y), [0, 0, 0, 255],
+                    reason: e.key + ' G29 mask 0 top-right');
+              } else {
+                expect(_rgbaAt(pre, m.cw, x, y), [230, 40, 60, 255],
+                    reason: e.key + ' G29 opaque bottom-right');
+              }
+            }
+          }
+          continue;
+        }
         await sameOutcome(w, m.root, 's6-' + e.key, m.cw);
       }
       final wc = await maskedStill(m.root, 'g28-s6-crop', [m.seed],
