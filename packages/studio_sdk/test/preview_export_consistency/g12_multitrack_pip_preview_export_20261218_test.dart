@@ -655,7 +655,7 @@ void main() {
       expect(mutedCenter[2], lessThan(40));
     });
 
-    test('upper-track slide refused with S5_MULTITRACK_UPPER_TRANSITION_UNSUPPORTED; upper-track dissolve and push admitted; bottom-track dissolve + upper PiP admitted', () async {
+    test('upper-track zoom refused with S5_MULTITRACK_UPPER_TRANSITION_UNSUPPORTED; upper-track dissolve, push, and slide admitted; bottom-track dissolve + upper PiP admitted', () async {
       if (lib == null) fail('native libstudio_media.so required');
       final root = Directory.systemTemp.createTempSync('g12-upper-trans-');
       addTearDown(() => root.deleteSync(recursive: true));
@@ -774,7 +774,7 @@ void main() {
       expect(pLeft[2], greaterThan(140), reason: 'outgoing blue left $pLeft');
       expect(pRight[1], greaterThan(60), reason: 'incoming green right $pRight');
 
-      // Other non-dissolve upper-track transition (slide) STILL fails closed on both preview & export.
+      // PEC G20: upper-track slide is admitted; preview and export agree byte for byte.
       final upperSlide = Map<String, dynamic>.from(base);
       upperSlide['transitions'] = <dynamic>[];
       upperSlide['requiredFeatures'] = [
@@ -804,8 +804,47 @@ void main() {
           'extensions': <String, dynamic>{},
         },
       ];
+      final sMon = await _monitorDisplay(w, upperSlide, deliveryFrameIndex: 15);
+      final sExp = await _exportPreEncoderDisplay(w, upperSlide, deliveryFrameIndex: 15);
+      expect(_bytesEqual(sMon.rgba, sExp.rgba), isTrue);
+      // slide left at midpoint: incoming (green, items[2]) slides in on the left, stationary outgoing (blue, items[1]) on the right.
+      final sLeft = _rgbaAt(sMon.rgba, sMon.width, 4, sMon.height ~/ 2);
+      final sRight = _rgbaAt(sMon.rgba, sMon.width, sMon.width - 5, sMon.height ~/ 2);
+      expect(sLeft[1], greaterThan(60), reason: 'incoming green left $sLeft');
+      expect(sRight[2], greaterThan(140), reason: 'stationary outgoing blue right $sRight');
+
+      // Other unsupported upper-track transition (zoom) STILL fails closed on both preview & export.
+      final upperZoom = Map<String, dynamic>.from(base);
+      upperZoom['transitions'] = <dynamic>[];
+      upperZoom['requiredFeatures'] = [
+        ...List<String>.from(upperZoom['requiredFeatures'] as List? ?? const []),
+        'studio.craft.zoom-transition.v1',
+      ];
+      upperZoom['effects'] = [
+        ...List<dynamic>.from(upperZoom['effects'] as List? ?? const []),
+        {
+          'id': const Uuid().v7(),
+          'version': '1',
+          'owner': {'kind': 'sequence', 'id': seq['id']},
+          'type': 'studio.fx/zoomTransition',
+          'pluginVersion': '1.0.0',
+          'enabled': true,
+          'parameters': {
+            'sequenceId': seq['id'],
+            'trackId': v1Id,
+            'leftClipId': c1['id'],
+            'rightClipId': c2['id'],
+            'cut': {'n': '1', 'd': 2},
+            'before': {'n': '1', 'd': 6},
+            'after': {'n': '1', 'd': 6},
+            'mode': 'zoomIn',
+          },
+          'keyframes': <dynamic>[],
+          'extensions': <String, dynamic>{},
+        },
+      ];
       await expectLater(
-        () => _monitorDisplay(w, upperSlide, deliveryFrameIndex: 15),
+        () => _monitorDisplay(w, upperZoom, deliveryFrameIndex: 15),
         throwsA(
           isA<StudioException>().having(
             (e) => e.code,
@@ -815,7 +854,7 @@ void main() {
         ),
       );
       await expectLater(
-        () => _exportPreEncoderDisplay(w, upperSlide, deliveryFrameIndex: 15),
+        () => _exportPreEncoderDisplay(w, upperZoom, deliveryFrameIndex: 15),
         throwsA(
           isA<StudioException>().having(
             (e) => e.code,

@@ -74,6 +74,7 @@ export 's5_multitrack_admission.dart';
 export 's5_upper_dissolve_layer.dart';
 export 's5_upper_wipe_layer.dart';
 export 's5_upper_push_layer.dart';
+export 's5_upper_slide_layer.dart';
 export 'visual_track_visibility.dart';
 export 'delivery_frame_compare.dart';
 export 's1_offline_program_frame_export.dart';
