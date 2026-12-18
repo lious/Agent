@@ -26,6 +26,9 @@ struct PulsePlayback {
   int64_t writable_at_underflow = -1;
   int64_t uncork_target_frames = 0;
   int64_t submitted_at_uncork = -1;
+  std::chrono::steady_clock::time_point stream_ready_at{};
+  bool has_stream_ready_at = false;
+  int64_t uncork_prefill_elapsed_usec = -1;
   bool initial_uncork_requested = false;
   uint64_t event_sources_dispatched = 0;
   uint64_t write_callbacks_dispatched = 0;
@@ -95,6 +98,7 @@ struct PulsePlayback {
            {"writeCallbacksDispatched", write_callbacks_dispatched},
            {"uncorkPrebufferTargetFrames", uncork_target_frames},
            {"submittedAtUncorkFrames", submitted_at_uncork},
+           {"uncorkPrefillElapsedUsec", uncork_prefill_elapsed_usec},
            {"timingUpdates", updates},
            {"lastServiceLatencyUsec", latency_usec},
            {"serviceLatencyValid", latency_valid},
@@ -309,6 +313,10 @@ struct PulsePlayback {
             throw Error("AUDIO_SINK_UNAVAILABLE");
         }
         if (stream && pa_stream_get_state(stream) == PA_STREAM_READY) {
+          if (!has_stream_ready_at) {
+            stream_ready_at = std::chrono::steady_clock::now();
+            has_stream_ready_at = true;
+          }
           const auto *attr = pa_stream_get_buffer_attr(stream);
           if (!attr || attr->maxlength > 4096 * 8)
             throw Error("AUDIO_QUEUE_LIMIT");
@@ -347,6 +355,12 @@ struct PulsePlayback {
             if (!want_paused && !initial_uncork_requested) {
               initial_uncork_requested = true;
               submitted_at_uncork = submitted;
+              if (has_stream_ready_at) {
+                uncork_prefill_elapsed_usec = std::max<int64_t>(
+                    0, std::chrono::duration_cast<std::chrono::microseconds>(
+                           std::chrono::steady_clock::now() - stream_ready_at)
+                           .count());
+              }
             }
             cork_pending = true;
             cork_started = std::chrono::steady_clock::now();
