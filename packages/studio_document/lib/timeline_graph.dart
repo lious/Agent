@@ -1,4 +1,5 @@
 import 'retime.dart';
+
 import 'package:studio_contracts/studio_contracts.dart';
 
 import 'studio_document.dart';
@@ -55,6 +56,7 @@ final class TimelineVideoGraph {
   TimelineVideoGraph(
     ProjectDocument project, {
     this.allowSourceCanvasMismatch = false,
+
     /// Sampling-only: keep caption-bearing docs without drawing captions here.
     /// Callers must redraw via the program compositor (design 3.11 item 5).
     bool ignoreCaptionsForSampling = false,
@@ -81,10 +83,7 @@ final class TimelineVideoGraph {
     // Design v6 §6.4 S1: program/gap frames use composed canvas size.
     // Monitor display may still proportionally downscale after compose.
     // Design 3.10 / user t552u: spatial limit matches schema canvas max 8192.
-    if (width < 1 ||
-        height < 1 ||
-        width > 8192 ||
-        height > 8192) {
+    if (width < 1 || height < 1 || width > 8192 || height > 8192) {
       throw const StudioException('FRAME_SIZE_LIMIT');
     }
     previewWidth = width;
@@ -98,10 +97,7 @@ final class TimelineVideoGraph {
     // S5: this graph is single-video-track only. Multi-track compose/export
     // use encodeS1 stack and skip constructing TimelineVideoGraph. Refuse
     // here before tracks.single StateError.
-    admitS5ProgramScope(
-      videoTrackCount: tracks.length,
-      clipRates: const [],
-    );
+    admitS5ProgramScope(videoTrackCount: tracks.length, clipRates: const []);
     _items = tracks.isEmpty
         ? []
         : List<Map<String, dynamic>>.from(
@@ -156,6 +152,15 @@ final class TimelineVideoGraph {
   late final int previewWidth, previewHeight;
   late final List<Map<String, dynamic>> _items;
 
+  /// G13: the whole-segment encoder writes one static rasterEffects per clip,
+  /// which would freeze animated crop / colorBasic. Refuse instead.
+  Map<String, Map<String, double>>? _segmentRasterEffects(Map clip) {
+    if (clipHasAnimatedRaster(_document, clip)) {
+      throw const StudioException('RASTER_ANIMATION_NOT_IMPLEMENTED');
+    }
+    return clipRasterEffects(_document, clip);
+  }
+
   /// Same admitted source/range nodes as preview, compiled for the original-file
   /// native encoder. Never encodes the reduced proxy/Flutter framebuffer.
   Map<String, dynamic> encoderSegment(
@@ -197,7 +202,7 @@ final class TimelineVideoGraph {
               .toInt(),
         ),
       ),
-      'rasterEffects': ?clipRasterEffects(_document, clip),
+      'rasterEffects': ?_segmentRasterEffects(clip),
       'streamIndex': streamIndex,
       if ((clip['effectIds'] as List).isNotEmpty &&
           (_document['effects'] as List).any(
@@ -247,7 +252,11 @@ final class TimelineVideoGraph {
     ),
     null,
     0,
-    clipRasterEffects(_document, c),
+    clipRasterEffects(
+      _document,
+      c,
+      time - Q.fromJson(c['timelineRange']['start']),
+    ),
   );
 
   /// Split only at delivery-grid boundaries; composite intervals have at most2
@@ -893,7 +902,7 @@ final class TimelineVideoGraph {
         clipTransform2d(_document, c, time - start),
         null,
         0,
-        clipRasterEffects(_document, c),
+        clipRasterEffects(_document, c, time - start),
       );
     }
     return TimelineVideoPoint('gap', null, null, Q.of(0));

@@ -3697,7 +3697,17 @@ final class StudioWorkspace {
             ),
           });
         }
-        if (!multiVideoTracks) {
+        // G13: segments is only consumed by the disabled native render
+        // branch (simpleS1UncompressedEncode is always true; product export
+        // encodes per delivery frame through encodeS1). Skip building the
+        // whole-segment recipe for clips with animated crop / colorBasic so
+        // encoderSegment's RASTER_ANIMATION_NOT_IMPLEMENTED refusal does not
+        // block the frame-by-frame encodeS1 export.
+        if (!multiVideoTracks &&
+            !clipHasAnimatedRaster(
+              d,
+              clip,
+            )) {
           final segment = videoGraph!.encoderSegment(
             clip['id'] as String,
             originalPath: file.absolute.path,
