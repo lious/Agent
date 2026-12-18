@@ -64,6 +64,66 @@ final class HwPortPlatformStatus {
     'refusalCode': refusalCode,
     'fallbackReason': fallbackReason,
   };
+
+  /// Strictly deserializes a platform status snapshot from JSON.
+  ///
+  /// When [allowRealDeviceClaim] is `false` (default in cloud/contract mode),
+  /// any claim of [HwPortMaturity.realDeviceVerified] is rejected with
+  /// `FormatException('REAL_DEVICE_VERIFICATION_UNSUBSTANTIATED')`.
+  factory HwPortPlatformStatus.fromJson(
+    Map<String, Object?> json, {
+    bool allowRealDeviceClaim = false,
+  }) {
+    final platform = _parseEnum(
+      json['platform'],
+      HwPortPlatform.values,
+      'platform',
+    );
+    final maturity = _parseEnum(
+      json['maturity'],
+      HwPortMaturity.values,
+      'maturity',
+    );
+    if (!allowRealDeviceClaim &&
+        maturity == HwPortMaturity.realDeviceVerified) {
+      throw const FormatException('REAL_DEVICE_VERIFICATION_UNSUBSTANTIATED');
+    }
+    final verdict = _parseEnum(
+      json['lgplPolicyVerdict'],
+      HwLgplPolicyVerdict.values,
+      'lgplPolicyVerdict',
+    );
+    final activeHandles = _parseNonNegativeInt(
+      json['activeHandles'],
+      'activeHandles',
+    );
+    final doubleReleaseAttempts = _parseNonNegativeInt(
+      json['doubleReleaseAttempts'],
+      'doubleReleaseAttempts',
+    );
+    final selectedEncoder = _parseNullableString(
+      json['selectedEncoder'],
+      'selectedEncoder',
+    );
+    final refusalCode = _parseNullableString(
+      json['refusalCode'],
+      'refusalCode',
+    );
+    final fallbackReason = _parseNullableString(
+      json['fallbackReason'],
+      'fallbackReason',
+    );
+    return HwPortPlatformStatus(
+      platform: platform,
+      maturity: maturity,
+      lgplPolicyVerdict: verdict,
+      activeHandles: activeHandles,
+      doubleReleaseAttempts: doubleReleaseAttempts,
+      selectedEncoder: selectedEncoder,
+      refusalCode: refusalCode,
+      fallbackReason: fallbackReason,
+    );
+  }
 }
 
 /// Read-only diagnostics snapshot aggregating platform bridges and
@@ -96,6 +156,98 @@ final class HwPortDiagnosticsReport {
     'totalDoubleReleaseAttempts': totalDoubleReleaseAttempts,
     'platforms': [for (final item in platforms) item.toJson()],
   };
+
+  /// Strictly deserializes a diagnostics report and verifies that all top-level
+  /// aggregate fields match the deserialized [platforms] list.
+  ///
+  /// Rejects tampered totals, forged `hasAnyRealDeviceVerification`, invalid
+  /// enums, negative handle counts, and (by default) unsubstantiated
+  /// [HwPortMaturity.realDeviceVerified] claims.
+  factory HwPortDiagnosticsReport.fromJson(
+    Map<String, Object?> json, {
+    bool allowRealDeviceClaim = false,
+  }) {
+    final rawPlatforms = json['platforms'];
+    if (rawPlatforms is! List) {
+      throw const FormatException('platforms must be a JSON list');
+    }
+    final parsedPlatforms = <HwPortPlatformStatus>[];
+    for (final entry in rawPlatforms) {
+      if (entry is! Map) {
+        throw const FormatException('each platform entry must be a JSON map');
+      }
+      final map = <String, Object?>{};
+      for (final kv in entry.entries) {
+        final key = kv.key;
+        if (key is! String) {
+          throw const FormatException('platform entry keys must be strings');
+        }
+        map[key] = kv.value;
+      }
+      parsedPlatforms.add(
+        HwPortPlatformStatus.fromJson(
+          map,
+          allowRealDeviceClaim: allowRealDeviceClaim,
+        ),
+      );
+    }
+
+    final report = HwPortDiagnosticsReport(platforms: parsedPlatforms);
+
+    final rawHasReal = json['hasAnyRealDeviceVerification'];
+    if (rawHasReal is! bool ||
+        rawHasReal != report.hasAnyRealDeviceVerification) {
+      throw const FormatException(
+        'hasAnyRealDeviceVerification does not match platform statuses',
+      );
+    }
+    final rawTotalActive = json['totalActiveHandles'];
+    if (rawTotalActive is! int || rawTotalActive != report.totalActiveHandles) {
+      throw const FormatException(
+        'totalActiveHandles does not match platform statuses',
+      );
+    }
+    final rawTotalDouble = json['totalDoubleReleaseAttempts'];
+    if (rawTotalDouble is! int ||
+        rawTotalDouble != report.totalDoubleReleaseAttempts) {
+      throw const FormatException(
+        'totalDoubleReleaseAttempts does not match platform statuses',
+      );
+    }
+    return report;
+  }
+
+  /// Projects a pure-Dart read-only XD10 capability advertisement summary.
+  ///
+  /// Keeps `directRtcAvailable == false` as an invariant and preserves honest
+  /// `hasAnyRealDeviceVerification` without mutating any bridge state.
+  Map<String, Object?> toPeerCapabilityAdvertisement({
+    required String deviceId,
+  }) {
+    if (deviceId.trim().isEmpty) {
+      throw ArgumentError.value(
+        deviceId,
+        'deviceId',
+        'deviceId must not be empty',
+      );
+    }
+    return <String, Object?>{
+      'schema': 'studio.hwCodecCapability.v1',
+      'deviceId': deviceId,
+      'hasAnyRealDeviceVerification': hasAnyRealDeviceVerification,
+      'directRtcAvailable': false,
+      'platforms': [
+        for (final item in platforms)
+          <String, Object?>{
+            'platform': item.platform.name,
+            'maturity': item.maturity.name,
+            'lgplPolicyVerdict': item.lgplPolicyVerdict.name,
+            'selectedEncoder': item.selectedEncoder,
+            'refusalCode': item.refusalCode,
+          },
+      ],
+    };
+  }
 
   /// Aggregates [bridges] without mutating any bridge session or handle ledger.
   ///
@@ -202,4 +354,29 @@ final class HwPortDiagnosticsReport {
     }
     return 'No FFmpeg build inventory probed; contract remains planned.';
   }
+}
+
+T _parseEnum<T extends Enum>(Object? raw, List<T> values, String fieldName) {
+  if (raw is! String) {
+    throw FormatException('$fieldName must be a string');
+  }
+  for (final value in values) {
+    if (value.name == raw) return value;
+  }
+  throw FormatException('Unknown $fieldName value: $raw');
+}
+
+int _parseNonNegativeInt(Object? raw, String fieldName) {
+  if (raw is! int || raw < 0) {
+    throw FormatException('$fieldName must be a non-negative integer');
+  }
+  return raw;
+}
+
+String? _parseNullableString(Object? raw, String fieldName) {
+  if (raw == null) return null;
+  if (raw is! String) {
+    throw FormatException('$fieldName must be a string or null');
+  }
+  return raw;
 }
