@@ -383,6 +383,38 @@ final class RemoveIrisWipeTransition extends EditOperation {
   };
 }
 
+final class SetClockWipeTransition extends EditOperation {
+  const SetClockWipeTransition(
+    this.leftClipId,
+    this.rightClipId,
+    this.before,
+    this.after, {
+    this.direction = clockWipeTransitionDefaultDirection,
+  });
+  final String leftClipId, rightClipId;
+  final Q before, after;
+  final String direction;
+  @override
+  Map<String, Object?> toJson() => {
+    'kind': 'setClockWipeTransition',
+    'leftClipId': leftClipId,
+    'rightClipId': rightClipId,
+    'before': before.toJson(),
+    'after': after.toJson(),
+    'direction': direction,
+  };
+}
+
+final class RemoveClockWipeTransition extends EditOperation {
+  const RemoveClockWipeTransition(this.effectId);
+  final String effectId;
+  @override
+  Map<String, Object?> toJson() => {
+    'kind': 'removeClockWipeTransition',
+    'effectId': effectId,
+  };
+}
+
 final class SetSpeedCurve extends EditOperation {
   const SetSpeedCurve(this.clipId, this.points);
   final String clipId;
@@ -1022,6 +1054,103 @@ ProjectDocument _irisWipeTransitionEdit(
   return result;
 }
 
+ProjectDocument _clockWipeTransitionEdit(
+  ProjectDocument before,
+  EditOperation op,
+  VersionAllocator version,
+  IdAllocator id,
+) {
+  final d = before.toJson(), seq = d['sequences'][0];
+  final effects = d['effects'] as List;
+  final tracks = seq['tracks'] as List;
+  if (op is RemoveClockWipeTransition) {
+    final found = effects.where((e) => e['id'] == op.effectId).toList();
+    if (found.isEmpty || !isClockWipeTransitionEffect(found.single as Map)) {
+      throw const StudioException('NOT_FOUND');
+    }
+    final p = found.single['parameters'] as Map;
+    final matches = tracks.where((t) => t['id'] == p['trackId']).toList();
+    if (matches.length != 1) throw const StudioException('NOT_FOUND');
+    _requireLumaTargetsUnlocked(matches.single, [
+      p['leftClipId'] as String,
+      p['rightClipId'] as String,
+    ]);
+    effects.removeWhere((e) => e['id'] == op.effectId);
+  } else {
+    final x = op as SetClockWipeTransition;
+    final direction = requireValidClockWipeDirection(x.direction);
+    final matches = tracks
+        .where((t) => (t['items'] as List).any((c) => c['id'] == x.leftClipId))
+        .toList();
+    if (matches.length != 1) throw const StudioException('CLIP_NOT_FOUND');
+    final track = matches.single;
+    _requireLumaTargetsUnlocked(track, [x.leftClipId, x.rightClipId]);
+    final items = track['items'] as List;
+    if (!items.any((c) => c['id'] == x.rightClipId)) {
+      throw const StudioException('CLIP_NOT_FOUND');
+    }
+    final left = items.singleWhere((c) => c['id'] == x.leftClipId);
+    final cut =
+        Q.fromJson(left['timelineRange']['start']) +
+        Q.fromJson(left['timelineRange']['duration']);
+    final old = effects
+        .where(
+          (e) =>
+              isClockWipeTransitionEffect(e as Map) &&
+              e['parameters']['leftClipId'] == x.leftClipId &&
+              e['parameters']['rightClipId'] == x.rightClipId,
+        )
+        .toList();
+    if (old.isNotEmpty &&
+        Q.fromJson(old.single['parameters']['before']) == x.before &&
+        Q.fromJson(old.single['parameters']['after']) == x.after &&
+        old.single['parameters']['direction'] == direction &&
+        old.single['enabled'] == true) {
+      return before;
+    }
+    final eid = old.isEmpty ? id() : old.single['id'] as String;
+    effects.removeWhere((e) => e['id'] == eid);
+    effects.add({
+      'id': eid,
+      'version': version(eid),
+      'owner': {'kind': 'sequence', 'id': seq['id']},
+      'pluginVersion': clockWipeTransitionPluginVersion,
+      'enabled': true,
+      'keyframes': [],
+      'extensions': <String, dynamic>{},
+      'type': clockWipeTransitionEffectType,
+      'parameters': {
+        'sequenceId': seq['id'],
+        'trackId': track['id'],
+        'leftClipId': x.leftClipId,
+        'rightClipId': x.rightClipId,
+        'cut': cut.toJson(),
+        'before': x.before.toJson(),
+        'after': x.after.toJson(),
+        'direction': direction,
+      },
+    });
+  }
+  if (hasClockWipeTransitionEffects(d)) {
+    final features = List<String>.from(d['requiredFeatures'] as List);
+    if (!features.contains(clockWipeTransitionRequiredFeature)) {
+      d['requiredFeatures'] = [
+        ...features,
+        clockWipeTransitionRequiredFeature,
+      ];
+    }
+  } else {
+    d['requiredFeatures'] = [
+      for (final f in d['requiredFeatures'] as List)
+        if (f != clockWipeTransitionRequiredFeature) f,
+    ];
+  }
+  seq['version'] = version(seq['id']);
+  final result = ProjectDocument.fromJson(d);
+  requireLocalEditingWritable(result);
+  return result;
+}
+
 ProjectDocument _speedCurveEdit(
   ProjectDocument before,
   EditOperation op,
@@ -1118,7 +1247,8 @@ ProjectDocument _speedCurveEdit(
           type != slideTransitionEffectType &&
           type != wipeTransitionEffectType &&
           type != dipToColorTransitionEffectType &&
-          type != irisWipeTransitionEffectType) {
+          type != irisWipeTransitionEffectType &&
+          type != clockWipeTransitionEffectType) {
         continue;
       }
       final p = e['parameters'] as Map?;
@@ -2159,6 +2289,10 @@ ProjectDocument applyEdit(
       operation is RemoveIrisWipeTransition) {
     return _irisWipeTransitionEdit(before, operation, nextVersion, newId);
   }
+  if (operation is SetClockWipeTransition ||
+      operation is RemoveClockWipeTransition) {
+    return _clockWipeTransitionEdit(before, operation, nextVersion, newId);
+  }
   if (operation is SetSpeedCurve || operation is RemoveSpeedCurve) {
     return _speedCurveEdit(before, operation, nextVersion, newId);
   }
@@ -2608,6 +2742,8 @@ ProjectDocument applyEdit(
     case RemoveDipToColorTransition():
     case SetIrisWipeTransition():
     case RemoveIrisWipeTransition():
+    case SetClockWipeTransition():
+    case RemoveClockWipeTransition():
     case SetSpeedCurve():
     case RemoveSpeedCurve():
     case SetFileLut():
