@@ -108,6 +108,20 @@ bool upperTrackClockWipeAdmitted({
       trackId: trackId,
     );
 
+/// PEC G24: Returns true iff [trackId] is a non-bottom visible video track
+/// carrying a lumaWipe transition (routed through the pure-Dart
+/// coverage-preserving linear-light lumaWipe path).
+bool upperTrackLumaWipeAdmitted({
+  required List<Map<String, dynamic>> visibleVideoTracks,
+  required String trackId,
+  required bool isLumaWipeTransition,
+}) =>
+    isLumaWipeTransition &&
+    !isBottomVisibleVideoTrack(
+      visibleVideoTracks: visibleVideoTracks,
+      trackId: trackId,
+    );
+
 /// PEC G12 §3.6 + G17 §2.1: non-dissolve transitions on non-bottom visible
 /// video tracks are refused identically on preview and export with
 /// S5_MULTITRACK_UPPER_TRANSITION_UNSUPPORTED.
@@ -126,6 +140,7 @@ void admitMultiTrackLayerTransition({
   bool isDipToColorTransition = false,
   bool isIrisWipeTransition = false,
   bool isClockWipeTransition = false,
+  bool isLumaWipeTransition = false,
 }) {
   if (!hasTransition) return;
   if (isCrossDissolve) return;
@@ -135,6 +150,7 @@ void admitMultiTrackLayerTransition({
   if (isDipToColorTransition) return;
   if (isIrisWipeTransition) return;
   if (isClockWipeTransition) return;
+  if (isLumaWipeTransition) return;
   if (!isBottomVisibleVideoTrack(
     visibleVideoTracks: visibleVideoTracks,
     trackId: trackId,

@@ -243,6 +243,15 @@ Map<String, dynamic> projectJsonWithSingleVideoTrack({
           if (f != 'studio.craft.zoom-transition.v1') f,
       ];
     }
+    final hasLumaWipe = remainingEffects.any(
+      (e) => e is Map && e['type'] == 'studio.fx/lumaWipe',
+    );
+    if (!hasLumaWipe && d['requiredFeatures'] is List) {
+      d['requiredFeatures'] = [
+        for (final f in d['requiredFeatures'] as List)
+          if (f != 'studio.craft.luma-wipe.v1') f,
+      ];
+    }
     // Keep only transitions belonging to the retained video track (or non-video).
     if (d['transitions'] is List && keptVideoTrackId != null) {
       d['transitions'] = [
@@ -293,7 +302,8 @@ bool _keepEffectOnSingleVideoTrackCopy(
   if (owner['kind'] == 'clip') {
     return keptClipIds.contains(owner['id']);
   }
-  if (raw['type'] == 'studio.fx/pushTransition' ||
+  if (raw['type'] == 'studio.fx/lumaWipe' ||
+      raw['type'] == 'studio.fx/pushTransition' ||
       raw['type'] == 'studio.fx/slideTransition' ||
       raw['type'] == 'studio.fx/wipeTransition' ||
       raw['type'] == 'studio.fx/dipToColorTransition' ||

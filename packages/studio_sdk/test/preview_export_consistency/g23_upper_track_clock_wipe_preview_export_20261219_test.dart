@@ -599,27 +599,15 @@ void main() {
       await expectLater(() => _preview(w, 15), _unsupported);
       await expectLater(() => _exportCaptures(w, m.root, 's7-zoom-out', [15]), _unsupported);
 
-      // Upper lumaWipe: probe and record the exact observed refusal code honestly.
+      // PEC G24 admitted upper-track lumaWipe; verify preview == export.
       final wl = await _imported(m.root, lib, 'g23-s7-luma', [m.red, m.blue, m.green]);
       addTearDown(wl.close);
       final bl = _setupTwoTrackUpper(wl);
-      try {
-        wl.edit(SetLumaWipe(bl.upperLeftId, bl.upperRightId, _sixth, _sixth, softness: 0.1),
-            expectedRevision: wl.current.revision);
-        for (final probe in <Future<void> Function()>[
-          () async { await _preview(wl, 15); },
-          () async { await _exportCaptures(wl, m.root, 's7-luma-out', [15]); },
-        ]) {
-          try {
-            await probe();
-            fail('upper lumaWipe must not render');
-          } on StudioException catch (e) {
-            print('G23 S7 upper lumaWipe refused with code ${e.code} path=${e.path}');
-          }
-        }
-      } on StudioException catch (e) {
-        print('G23 S7 upper lumaWipe not constructible via SetLumaWipe: ${e.code} path=${e.path}');
-      }
+      wl.edit(SetLumaWipe(bl.upperLeftId, bl.upperRightId, _sixth, _sixth, softness: 0.1),
+          expectedRevision: wl.current.revision);
+      final pl = await _preview(wl, 15);
+      final el = (await _exportCaptures(wl, m.root, 's7-luma-out', [15]))[15]!;
+      expect(_bytesEqual(pl, el), isTrue, reason: 'G24 upper lumaWipe preview == export');
 
       for (final dir in ['clockwise', 'counterClockwise']) {
         final wc = await _imported(m.root, lib, 'g23-s7-clock-$dir', [m.red, m.blue, m.green]);
