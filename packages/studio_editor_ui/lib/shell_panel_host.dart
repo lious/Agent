@@ -3,6 +3,7 @@
 /// library does not import dart:io.
 library;
 
+import 'compute_schedule_status_card.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -137,11 +138,37 @@ final class ShellPanelControllers {
   Listenable? _computeScheduleTrigger;
   StreamSubscription<Map<String, Object?>>? _computeLiveSubscription;
   StudioException? _lastComputeLiveError;
+  int _rejectedComputeEventCount = 0;
+  final ValueNotifier<ComputeLiveDiagnosticsState>
+      computeLiveDiagnosticsNotifier = ValueNotifier(
+    const ComputeLiveDiagnosticsState(),
+  );
   bool _disposed = false;
 
   /// Latest fail-closed error rejected from `computeLiveEvents`, or null when
-  /// the most recent event succeeded.
+  /// the most recent event succeeded or was cleared.
   StudioException? get lastComputeLiveError => _lastComputeLiveError;
+
+  /// Cumulative count of malformed or policy-violating events isolated from
+  /// `computeLiveEvents`.
+  int get rejectedComputeEventCount => _rejectedComputeEventCount;
+
+  void _publishComputeLiveDiagnostics() {
+    if (_disposed) return;
+    computeLiveDiagnosticsNotifier.value = ComputeLiveDiagnosticsState(
+      lastErrorCode: _lastComputeLiveError?.code,
+      lastErrorMessage: _lastComputeLiveError?.path,
+      rejectedEventCount: _rejectedComputeEventCount,
+    );
+  }
+
+  /// Clears the visible live-event error message while retaining the
+  /// cumulative [rejectedComputeEventCount].
+  void clearComputeLiveError() {
+    if (_disposed) return;
+    _lastComputeLiveError = null;
+    _publishComputeLiveDiagnostics();
+  }
 
   void _onComputeScheduleTrigger() {
     if (_disposed) return;
@@ -154,14 +181,19 @@ final class ShellPanelControllers {
       final parsed = computeScheduleSnapshotFromLiveJson(liveJson);
       _lastComputeLiveError = null;
       computeScheduleNotifier.value = parsed;
+      _publishComputeLiveDiagnostics();
     } on StudioException catch (error) {
       // Fail-closed: preserve last valid snapshot without polluting UI state.
       _lastComputeLiveError = error;
+      _rejectedComputeEventCount += 1;
+      _publishComputeLiveDiagnostics();
     } catch (error) {
       _lastComputeLiveError = StudioException(
         'COMPUTE_LIVE_SNAPSHOT_INVALID',
         error.toString(),
       );
+      _rejectedComputeEventCount += 1;
+      _publishComputeLiveDiagnostics();
     }
   }
 
@@ -170,6 +202,8 @@ final class ShellPanelControllers {
     _lastComputeLiveError = error is StudioException
         ? error
         : StudioException('COMPUTE_LIVE_STREAM_ERROR', error.toString());
+    _rejectedComputeEventCount += 1;
+    _publishComputeLiveDiagnostics();
   }
 
   void refreshComputeSchedule({String? customFallbackReason}) {
@@ -221,6 +255,9 @@ final class ShellPanelControllers {
           computeSchedule: computeSchedule,
           computeScheduleListenable: computeScheduleNotifier,
           computeCoordinator: computeCoordinator,
+          computeLiveDiagnosticsListenable: computeLiveDiagnosticsNotifier,
+          onClearComputeLiveError: clearComputeLiveError,
+          onRefreshComputeSchedule: refreshComputeSchedule,
         );
       case StudioFeatureEntry.modelPacks:
         return ModelPackManagerPanel(
@@ -269,5 +306,6 @@ final class ShellPanelControllers {
     eraseSession.dispose();
     packTransfer.dispose();
     computeScheduleNotifier.dispose();
+    computeLiveDiagnosticsNotifier.dispose();
   }
 }
