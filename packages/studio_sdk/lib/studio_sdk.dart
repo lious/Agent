@@ -1553,6 +1553,9 @@ final class StudioWorkspace {
     TimelineVideoPoint point,
     SourcePreviewFrame frame, {
     required bool layerCoverage,
+    Q? time,
+    ProjectDocument? assetDocument,
+    bool allowSourceCanvasMismatch = false,
   }) async {
     final handled = _g28HandledFrame;
     if (handled != null && identical(handled, frame)) {
@@ -1560,13 +1563,28 @@ final class StudioWorkspace {
       return frame;
     }
     final json = document.toJson();
+    // PEC G30 §3.2: inside a transition window check BOTH legs' masks.
+    if (point.secondary != null) {
+      final leftSpec = clipMaskSpec(json, point.clipId);
+      final rightSpec = clipMaskSpec(json, point.secondary!.clipId);
+      if (leftSpec == null && rightSpec == null) return frame;
+      if (!isCrossDissolvePoint(point) || time == null) {
+        // Non-dissolve transitions with a mask on either leg fail closed
+        // identically on preview and export (incl. right-leg-only masks).
+        throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+      }
+      return _composeMaskedDissolveLegs(
+        document,
+        point,
+        frame,
+        time: time,
+        assetDocument: assetDocument ?? document,
+        allowSourceCanvasMismatch: allowSourceCanvasMismatch,
+        layerCoverage: layerCoverage,
+      );
+    }
     final spec = clipMaskSpec(json, point.clipId);
     if (spec == null) return frame;
-    // Transition windows (either leg) need per-leg masking before blending;
-    // outside this slice.
-    if (point.secondary != null) {
-      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
-    }
     var mask = _clipMaskCache[spec.blobHash];
     if (mask == null) {
       final file = await resolveBlob(spec.blobHash);
@@ -1595,6 +1613,86 @@ final class StudioWorkspace {
     return SourcePreviewFrame({
       'width': frame.width,
       'height': frame.height,
+      'rgba': rgba,
+      'pts': frame.pts.toString(),
+      'startPts': frame.startPts.toString(),
+      'timeBase': frame.timeBase.toJson(),
+      'packetsRead': frame.packetsRead,
+    });
+  }
+
+  /// PEC G30 §3.3: dissolve window with an admitted G26 mask on either leg.
+  /// Samples each leg in isolation (single clip, no transition, so G26 mask
+  /// and still alpha are applied once per leg by the shared path), then blends
+  /// in scene-linear BT.709: black-composite via
+  /// [composeClipMaskDissolveBlackComposite], coverage via
+  /// [composeDissolveCoverageLayer]. Preview and export share this path.
+  Future<SourcePreviewFrame> _composeMaskedDissolveLegs(
+    ProjectDocument document,
+    TimelineVideoPoint point,
+    SourcePreviewFrame frame, {
+    required Q time,
+    required ProjectDocument assetDocument,
+    required bool allowSourceCanvasMismatch,
+    required bool layerCoverage,
+  }) async {
+    final json = document.toJson();
+    final rightPoint = point.secondary!;
+    Future<SourcePreviewFrame> sampleLeg(TimelineVideoPoint leg) {
+      final legDoc = ProjectDocument.fromJson(
+        projectJsonWithIsolatedTransitionLeg(json, leg: leg, time: time),
+      );
+      return _previewTimelineDocument(
+        legDoc,
+        time,
+        trackLiveProject: false,
+        assetDocument: assetDocument,
+        allowSourceCanvasMismatch: allowSourceCanvasMismatch,
+        layerCoverage: layerCoverage,
+      );
+    }
+
+    final left = await sampleLeg(point);
+    final right = await sampleLeg(rightPoint);
+    if (left.width != right.width || left.height != right.height) {
+      throw const StudioException('DISSOLVE_SOURCE_MISMATCH');
+    }
+    final Uint8List rgba;
+    if (layerCoverage) {
+      rgba = composeDissolveCoverageLayer(
+        width: left.width,
+        height: left.height,
+        left: left.rgba,
+        right: right.rgba,
+        mixQ16: point.mixQ16,
+        rightOpacityQ16: rightPoint.opacityQ16,
+      );
+    } else {
+      // Native render_dissolve_frame applies the right leg opacity in linear
+      // light before blending and fixes the left leg opacity at 65536
+      // (studio_media.cpp:1964). Isolated legs are rendered at opacity 1.0.
+      var rightRgba = right.rgba;
+      final oR = rightPoint.opacityQ16;
+      if (oR != 65536) {
+        final o = oR.clamp(0, 65536) / 65536.0;
+        rightRgba = Uint8List.fromList(rightRgba);
+        for (var i = 0; i < rightRgba.length; i += 4) {
+          for (var ch = 0; ch < 3; ch++) {
+            rightRgba[i + ch] = encodeBt709(decodeBt709(rightRgba[i + ch]) * o);
+          }
+        }
+      }
+      rgba = composeClipMaskDissolveBlackComposite(
+        width: left.width,
+        height: left.height,
+        left: left.rgba,
+        right: rightRgba,
+        mixQ16: point.mixQ16,
+      );
+    }
+    return SourcePreviewFrame({
+      'width': left.width,
+      'height': left.height,
       'rgba': rgba,
       'pts': frame.pts.toString(),
       'startPts': frame.startPts.toString(),
@@ -1866,6 +1964,9 @@ final class StudioWorkspace {
       point,
       stillAlpha,
       layerCoverage: layerCoverage,
+      time: time,
+      assetDocument: assetDocument ?? document,
+      allowSourceCanvasMismatch: allowSourceCanvasMismatch,
     );
     if (trackLiveProject && current.hash != liveAtStart.hash) {
       throw const StudioException('PREVIEW_PROJECT_CHANGED');

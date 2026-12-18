@@ -655,6 +655,8 @@ void main() {
       }, 'RESOURCE_ROLE_MISMATCH');
 
       // Transition window: two sequential clips with a dissolve, left clip masked.
+      // PEC G30 (§3.8 migration): from G30 the left-leg mask inside a dissolve
+      // window takes effect; preview and export must succeed and be byte-exact.
       var wt = await _imported(m.root, lib, 'g26-s6-trans', [m.red, m.green]);
       final tids0 = _trackClipIds(_videoTracks(wt).first);
       // Create source handles like G17 so the dissolve is admissible.
@@ -672,11 +674,53 @@ void main() {
       final pt = await _codeOf(() => _preview(wt, 15));
       final et = await _codeOf(() => _exportCaptures(wt, m.root, 's6-trans-out', [15]));
       print('G26 S6 transition preview=$pt export=$et');
-      expect(pt, 'UNSUPPORTED_EDIT_TECHNIQUE');
-      expect(et, 'UNSUPPORTED_EDIT_TECHNIQUE');
-      // Outside the transition window the masked clip still renders.
+      expect(pt, 'NO_ERROR');
+      expect(et, 'NO_ERROR');
+      // PEC G30 §3.8: frame 15 preview == export byte-exact; left half (left-leg
+      // mask 0) clearly darker than the unmasked dissolve, right half equal.
+      final tp = await _preview(wt, 15);
+      final te = (await _exportCaptures(wt, m.root, 's6-trans-out2', [15]))[15]!;
+      expect(_bytesEqual(tp, te), isTrue, reason: 'dissolve+mask frame 15 preview != export');
+      final tref = await _imported(m.root, lib, 'g26-s6-trans-ref', [m.red, m.green]);
+      final rids0 = _trackClipIds(_videoTracks(tref).first);
+      tref.edit(TrimClip(rids0[0], 'out', Q(BigInt.from(-1), BigInt.two)), expectedRevision: tref.current.revision);
+      tref.edit(TrimClip(rids0[1], 'in', Q(BigInt.from(3), BigInt.from(10))), expectedRevision: tref.current.revision);
+      tref.edit(TrimClip(rids0[1], 'out', Q(BigInt.from(-1), BigInt.from(5))), expectedRevision: tref.current.revision);
+      final rRight = buildClipboard(tref.current, [rids0[1]]);
+      tref.edit(DeleteClip(rids0[1], ripple: false), expectedRevision: tref.current.revision);
+      tref.edit(PasteClips(rRight, at: Q(BigInt.one, BigInt.two)), expectedRevision: tref.current.revision);
+      final rids = _trackClipIds(_videoTracks(tref).first);
+      tref.edit(SetDissolve(rids[0], rids[1], Q(BigInt.one, BigInt.from(6)), Q(BigInt.one, BigInt.from(6))),
+          expectedRevision: tref.current.revision);
+      addTearDown(tref.close);
+      final tr = await _preview(tref, 15);
+      final lumL = _rgbaAt(tp, _w, 8, 30);
+      final lumR = _rgbaAt(tr, _w, 8, 30);
+      print('G26 S6 migrated dissolve+mask f15 left=$lumL unmasked left=$lumR right=${_rgbaAt(tp, _w, 120, 30)}');
+      expect(lumL[0] + lumL[1] + lumL[2], lessThan(lumR[0] + lumR[1] + lumR[2]),
+          reason: 'left half must be darker than unmasked dissolve');
+      // Right half equals the unmasked dissolve within 8-bit round-trip
+      // tolerance (isolated legs are re-encoded to 8-bit before blending).
+      var dRight = 0;
+      for (var x = _w ~/ 2; x < _w; x++) {
+        final a = _rgbaAt(tp, _w, x, 30);
+        final b = _rgbaAt(tr, _w, x, 30);
+        for (var ch = 0; ch < 4; ch++) {
+          final dd = (a[ch] - b[ch]).abs();
+          if (dd > dRight) dRight = dd;
+        }
+      }
+      print('G26 S6 migrated right half maxDelta vs unmasked dissolve = $dRight');
+      expect(dRight, lessThanOrEqualTo(2), reason: 'right half == unmasked dissolve');
+      // Outside the transition window the masked clip renders on both sides
+      // (PEC G30 §3.8: preview and export both succeed and are byte-exact).
       final outside = await _preview(wt, 2);
       expect(outside.length, _w * _h * 4);
+      final outsideCode = await _codeOf(() => _exportCaptures(wt, m.root, 's6-trans-out3', [2]));
+      print('G26 S6 migrated outside f2 export=$outsideCode');
+      expect(outsideCode, 'NO_ERROR');
+      final outsideExp = (await _exportCaptures(wt, m.root, 's6-trans-out4', [2]))[2]!;
+      expect(_bytesEqual(outside, outsideExp), isTrue, reason: 'outside frame 2 preview != export');
     });
 
     test('S7: no-mask projects unchanged (single track, G15 background, multi-track PiP)', () async {

@@ -251,3 +251,38 @@ Uint8List applyClipMaskToBlackComposite({
   }
   return out;
 }
+
+/// PEC G30: scene-linear BT.709 cross dissolve of two black-composited,
+/// opaque legs, matching native render_dissolve_frame
+/// (studio_media.cpp:644-670): x = mixQ16 / 65536,
+/// out = encodeBt709((1 - x) * decodeBt709(L) + x * decodeBt709(R)), alpha 255.
+Uint8List composeClipMaskDissolveBlackComposite({
+  required int width,
+  required int height,
+  required Uint8List left,
+  required Uint8List right,
+  required int mixQ16,
+}) {
+  if (width < 1 || height < 1) {
+    throw const StudioException('FRAME_SIZE_LIMIT');
+  }
+  final expectedBytes = width * height * 4;
+  if (left.length != expectedBytes || right.length != expectedBytes) {
+    throw const StudioException('S5_TRACK_STACK_SIZE_MISMATCH');
+  }
+  if (mixQ16 < 0 || mixQ16 > 65536) {
+    throw const StudioException('DISSOLVE_POINT_INVALID');
+  }
+  final x = mixQ16 / 65536.0;
+  final invX = 1.0 - x;
+  final out = Uint8List(expectedBytes);
+  for (var i = 0; i < expectedBytes; i += 4) {
+    for (var ch = 0; ch < 3; ch++) {
+      out[i + ch] = encodeBt709(
+        invX * decodeBt709(left[i + ch]) + x * decodeBt709(right[i + ch]),
+      );
+    }
+    out[i + 3] = 255;
+  }
+  return out;
+}
