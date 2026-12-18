@@ -15,6 +15,7 @@ part 'track_state.dart';
 part 'audio_routes.dart';
 part 'clip_gain_edit.dart';
 part 'transform_edit.dart';
+part 'raster_keyframe_edit.dart';
 part 'nest_edit.dart';
 
 typedef VersionAllocator = String Function(String entityId);
@@ -2396,6 +2397,10 @@ ProjectDocument applyEdit(
       operation is RemoveTransformKeyframe) {
     return _transformKeyframeEdit(before, operation, nextVersion, newId);
   }
+  if (operation is SetRasterEffectKeyframe ||
+      operation is RemoveRasterEffectKeyframe) {
+    return _rasterKeyframeEdit(before, operation, nextVersion, newId);
+  }
   if (operation is SetDissolve || operation is RemoveDissolve) {
     return _dissolveEdit(before, operation, nextVersion, newId);
   }
@@ -2591,6 +2596,8 @@ ProjectDocument applyEdit(
           operation is! RemoveGainKeyframe &&
           operation is! SetTransformKeyframe &&
           operation is! RemoveTransformKeyframe &&
+          operation is! SetRasterEffectKeyframe &&
+          operation is! RemoveRasterEffectKeyframe &&
           operation is! RenameProject &&
           operation is! SetCaptions &&
           operation is! SetMarkers &&
@@ -2895,6 +2902,8 @@ ProjectDocument applyEdit(
     case RemoveGainKeyframe():
     case SetTransformKeyframe():
     case RemoveTransformKeyframe():
+    case SetRasterEffectKeyframe():
+    case RemoveRasterEffectKeyframe():
     case SetMasterAudio():
     case SetAudioBusRoutes():
       throw StateError('Handled master audio edit');
