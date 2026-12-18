@@ -15,6 +15,7 @@ export 'explicit_source_caption_crop_preview.dart';
 import 'explicit_source_caption_crop_preview.dart';
 import 's1_native_cpu_frame_source.dart';
 import 's5_mask_png_decoder.dart';
+import 's5_still_rgba_png_decoder.dart';
 export 'product_shell_program_audio_evaluator.dart';
 export 'src/audio/i023_pulse_underrun_phase_classifier.dart';
 export 'src/audio/i023_pulse_multi_run_soak_evaluator.dart';
@@ -1378,6 +1379,78 @@ final class StudioWorkspace {
   /// PEC G26: decoded clip mask PNGs by blob content hash.
   final Map<String, MaskGrayImage> _clipMaskCache = {};
 
+  /// PEC G27: decoded subset still PNGs by blob content hash. A null value
+  /// means the blob is outside the G27 subset (keep the native frame).
+  final Map<String, StillRgbaImage?> _stillAlphaCache = {};
+
+  /// PEC G27: replace the native frame of an admitted still image (8-bit
+  /// non-interlaced RGBA / gray+alpha PNG, even size, some alpha < 255, no
+  /// transform2d / crop / colorBasic / transition / G26 mask) with the Dart
+  /// decoded straight RGBA so the still's own alpha survives. Out-of-subset
+  /// stills keep the native frame unchanged; corrupt in-subset PNGs fail
+  /// closed with UNSUPPORTED_EDIT_TECHNIQUE.
+  Future<SourcePreviewFrame> _applyStillAlphaIfAny(
+    ProjectDocument document,
+    ProjectDocument assetDocument,
+    TimelineVideoPoint point,
+    SourcePreviewFrame frame, {
+    required bool layerCoverage,
+  }) async {
+    final assetId = point.assetId;
+    if (assetId == null) return frame;
+    final json = document.toJson();
+    if (!stillImageAlphaEligible(
+      project: json,
+      clipId: point.clipId,
+      assetId: assetId,
+      transform2d: point.transform2d,
+      rasterEffects: point.rasterEffects,
+      inTransitionWindow: point.secondary != null,
+    )) {
+      return frame;
+    }
+    Map? asset;
+    for (final a in assetDocument.toJson()['assets'] as List) {
+      if (a is Map && a['id'] == assetId) {
+        asset = a;
+        break;
+      }
+    }
+    final hash = asset?['originalBlobHash'];
+    if (hash is! String) return frame;
+    StillRgbaImage? img;
+    if (_stillAlphaCache.containsKey(hash)) {
+      img = _stillAlphaCache[hash];
+    } else {
+      final file = await resolveBlob(hash);
+      img = decodeStillAlphaPng(await file.readAsBytes());
+      _stillAlphaCache[hash] = img;
+    }
+    if (img == null || !img.hasTransparency) return frame;
+    if (img.width != frame.width || img.height != frame.height) return frame;
+    final rgba = layerCoverage
+        ? composeStillAlphaCoverageLayer(
+            rgba: img.rgba,
+            width: img.width,
+            height: img.height,
+          )
+        : composeStillAlphaBlackComposite(
+            rgba: img.rgba,
+            width: img.width,
+            height: img.height,
+            opacityQ16: point.opacityQ16,
+          );
+    return SourcePreviewFrame({
+      'width': frame.width,
+      'height': frame.height,
+      'rgba': rgba,
+      'pts': frame.pts.toString(),
+      'startPts': frame.startPts.toString(),
+      'timeBase': frame.timeBase.toJson(),
+      'packetsRead': frame.packetsRead,
+    });
+  }
+
   /// PEC G26: apply the sampled clip's admitted mask (if any) to a frame
   /// produced by the shared preview/export sampling path.
   Future<SourcePreviewFrame> _applyClipMaskIfAny(
@@ -1681,10 +1754,17 @@ final class StudioWorkspace {
       zoom: point.zoom,
       layerCoverage: layerCoverage,
     );
+    final stillAlpha = await _applyStillAlphaIfAny(
+      document,
+      assetDocument ?? document,
+      point,
+      result,
+      layerCoverage: layerCoverage,
+    );
     final masked = await _applyClipMaskIfAny(
       document,
       point,
-      result,
+      stillAlpha,
       layerCoverage: layerCoverage,
     );
     if (trackLiveProject && current.hash != liveAtStart.hash) {
