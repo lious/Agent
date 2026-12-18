@@ -183,6 +183,8 @@ void requireAdmittedRequiredFeatures(Map<String, dynamic> d) {
   const irisWipeType = 'studio.fx/irisWipeTransition';
   const clockWipeFeature = 'studio.craft.clock-wipe-transition.v1';
   const clockWipeType = 'studio.fx/clockWipeTransition';
+  const zoomFeature = 'studio.craft.zoom-transition.v1';
+  const zoomType = 'studio.fx/zoomTransition';
   const speedFeature = 'studio.craft.speed-curve.v1';
   const speedType = 'studio.fx/speedCurve';
   final admitted = {
@@ -193,6 +195,7 @@ void requireAdmittedRequiredFeatures(Map<String, dynamic> d) {
     dipToColorFeature,
     irisWipeFeature,
     clockWipeFeature,
+    zoomFeature,
     speedFeature,
   };
   final other = unique.difference(admitted);
@@ -236,6 +239,12 @@ void requireAdmittedRequiredFeatures(Map<String, dynamic> d) {
     (e) => (e as Map)['type'] == clockWipeType,
   );
   if (unique.contains(clockWipeFeature) != hasClockWipe) {
+    throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+  }
+  final hasZoom = (d['effects'] as List).any(
+    (e) => (e as Map)['type'] == zoomType,
+  );
+  if (unique.contains(zoomFeature) != hasZoom) {
     throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
   }
   final hasSpeed = (d['effects'] as List).any(

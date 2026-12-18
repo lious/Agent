@@ -76,6 +76,7 @@ export 'wipe_transition.dart';
 export 'dip_to_color_transition.dart';
 export 'iris_wipe_transition.dart';
 export 'clock_wipe_transition.dart';
+export 'zoom_transition.dart';
 export 'speed_curve.dart';
 export 'effect_availability_display.dart';
 export 'speed_mapping_display.dart';
