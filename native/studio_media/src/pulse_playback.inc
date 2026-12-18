@@ -24,7 +24,11 @@ struct PulsePlayback {
        drained = false;
   int64_t underflow_index = -1;
   int64_t writable_at_underflow = -1;
+  int64_t uncork_target_frames = 0;
+  int64_t submitted_at_uncork = -1;
+  bool initial_uncork_requested = false;
   uint64_t event_sources_dispatched = 0;
+  uint64_t write_callbacks_dispatched = 0;
   std::string fault, actual_sink;
   explicit PulsePlayback(const J &r, uint64_t gen, int64_t discarded_tail = -1)
       : recipe(r), resume_discarded_tail(discarded_tail), epoch(gen) {
@@ -88,6 +92,9 @@ struct PulsePlayback {
            {"clockSource", "pulse-service-noninterpolated"},
            {"pumpPolicy", "pulse-event-poll-max2000us"},
            {"eventSourcesDispatched", event_sources_dispatched},
+           {"writeCallbacksDispatched", write_callbacks_dispatched},
+           {"uncorkPrebufferTargetFrames", uncork_target_frames},
+           {"submittedAtUncorkFrames", submitted_at_uncork},
            {"timingUpdates", updates},
            {"lastServiceLatencyUsec", latency_usec},
            {"serviceLatencyValid", latency_valid},
@@ -175,6 +182,65 @@ struct PulsePlayback {
   static void moved(pa_stream *, void *p) {
     static_cast<PulsePlayback *>(p)->fault = "device-moved";
   }
+  bool fill_ring() noexcept {
+    while (size < ring_frames && base + read_frames < total) {
+      const size_t tail = (head + size) % ring_frames,
+                   n = std::min(
+                       {size_t(1024), ring_frames - size, ring_frames - tail,
+                        static_cast<size_t>(total - base - read_frames)});
+      const auto got =
+          pread(fd, ring.data() + tail * 2, n * 8, (base + read_frames) * 8);
+      if (got != static_cast<ssize_t>(n * 8)) {
+        fault = "PLAYBACK_PCM_READ";
+        return false;
+      }
+      for (size_t i = 0; i < n * 2; ++i) {
+        if (!std::isfinite(ring[tail * 2 + i])) {
+          fault = "NONFINITE_PCM";
+          return false;
+        }
+      }
+      read_frames += n;
+      size += n;
+      high = std::max(high, size);
+    }
+    return true;
+  }
+  bool pump_writable(size_t max_batches) noexcept {
+    for (size_t batch = 0; batch < max_batches && size; ++batch) {
+      const auto avail = pa_stream_writable_size(stream);
+      if (avail == static_cast<size_t>(-1)) {
+        fault = "AUDIO_WRITE_SIZE";
+        return false;
+      }
+      const size_t n =
+          std::min({size_t(1024), size, ring_frames - head, avail / 8});
+      if (!n)
+        break;
+      if (pa_stream_write(stream, ring.data() + head * 2, n * 8, nullptr, 0,
+                          PA_SEEK_RELATIVE) < 0) {
+        fault = "AUDIO_WRITE";
+        return false;
+      }
+      head = (head + n) % ring_frames;
+      size -= n;
+      submitted += n;
+    }
+    return true;
+  }
+  static void write_ready(pa_stream *s_stream, size_t nbytes,
+                          void *p) noexcept {
+    auto &self = *static_cast<PulsePlayback *>(p);
+    ++self.write_callbacks_dispatched;
+    if (self.stopping.load() || !self.fault.empty() || nbytes == 0 ||
+        !self.stream || pa_stream_get_state(s_stream) != PA_STREAM_READY)
+      return;
+    if (!self.fill_ring())
+      return;
+    const size_t batches = std::max<size_t>(
+        1, std::min<size_t>(8, (nbytes + 1024 * 8 - 1) / (1024 * 8)));
+    self.pump_writable(batches);
+  }
   void run() noexcept {
     try {
       const char *configured = std::getenv("PULSE_SERVER"),
@@ -227,6 +293,7 @@ struct PulsePlayback {
           stream = pa_stream_new(context, "Timeline PCM", &spec, nullptr);
           if (!stream)
             throw Error("AUDIO_STREAM_CREATE");
+          pa_stream_set_write_callback(stream, write_ready, this);
           pa_stream_set_underflow_callback(stream, underflow, this);
           pa_stream_set_suspended_callback(stream, suspended, this);
           pa_stream_set_moved_callback(stream, moved, this);
@@ -264,44 +331,27 @@ struct PulsePlayback {
             publish("finished");
             break;
           }
-          while (size < ring_frames && base + read_frames < total) {
-            const size_t tail = (head + size) % ring_frames,
-                         n = std::min(
-                             {size_t(1024), ring_frames - size,
-                              ring_frames - tail,
-                              static_cast<size_t>(total - base - read_frames)});
-            const auto got = pread(fd, ring.data() + tail * 2, n * 8,
-                                   (base + read_frames) * 8);
-            if (got != static_cast<ssize_t>(n * 8))
-              throw Error("PLAYBACK_PCM_READ");
-            for (size_t i = 0; i < n * 2; ++i)
-              if (!std::isfinite(ring[tail * 2 + i]))
-                throw Error("NONFINITE_PCM");
-            read_frames += n;
-            size += n;
-            high = std::max(high, size);
-          }
-          for (int batch = 0; batch < 4 && size; batch++) {
-            const auto avail = pa_stream_writable_size(stream);
-            if (avail == static_cast<size_t>(-1))
-              throw Error("AUDIO_WRITE_SIZE");
-            const size_t n =
-                std::min({size_t(1024), size, ring_frames - head, avail / 8});
-            if (!n)
-              break;
-            if (pa_stream_write(stream, ring.data() + head * 2, n * 8, nullptr,
-                                0, PA_SEEK_RELATIVE) < 0)
-              throw Error("AUDIO_WRITE");
-            head = (head + n) % ring_frames;
-            size -= n;
-            submitted += n;
-          }
-          if (!cork_pending &&
-              (pa_stream_is_corked(stream) > 0) != paused.load()) {
+          if (!fill_ring() || !pump_writable(4))
+            throw Error(fault);
+          const int64_t remaining_total = total - base;
+          const int64_t target_cap =
+              std::min<int64_t>(attr->tlength / 8, attr->maxlength / 8);
+          uncork_target_frames =
+              std::max<int64_t>(1, std::min<int64_t>(target_cap, remaining_total));
+          const bool want_paused = paused.load();
+          const bool is_corked = pa_stream_is_corked(stream) > 0;
+          const bool prefill_ready =
+              submitted >= uncork_target_frames || base + submitted == total;
+          if (!cork_pending && is_corked != want_paused &&
+              (want_paused || initial_uncork_requested || prefill_ready)) {
+            if (!want_paused && !initial_uncork_requested) {
+              initial_uncork_requested = true;
+              submitted_at_uncork = submitted;
+            }
             cork_pending = true;
             cork_started = std::chrono::steady_clock::now();
             auto *op =
-                pa_stream_cork(stream, paused.load() ? 1 : 0, corked, this);
+                pa_stream_cork(stream, want_paused ? 1 : 0, corked, this);
             if (!op)
               throw Error("AUDIO_CORK");
             pa_operation_unref(op);
