@@ -33,6 +33,7 @@ void admitS2ProgramEffects({
   bool hasSlideTransition = false,
   bool hasWipeTransition = false,
   bool hasDipToColorTransition = false,
+  bool hasIrisWipeTransition = false,
 }) {
   for (final t in effectTypes) {
     // Types that start with "lut" but are not the admitted names still refuse.
@@ -82,6 +83,11 @@ void admitS2ProgramEffectsFromProjectJson(Map<String, dynamic> project) {
     'dipToColorTransition',
     'dip_to_color_transition',
   };
+  const irisWipeIds = {
+    'studio.fx/irisWipeTransition',
+    'irisWipeTransition',
+    'iris_wipe_transition',
+  };
   final visual = <String>[
     for (final t in types)
       if (t == 'crop' ||
@@ -96,7 +102,8 @@ void admitS2ProgramEffectsFromProjectJson(Map<String, dynamic> project) {
           pushIds.contains(t) ||
           slideIds.contains(t) ||
           wipeIds.contains(t) ||
-          dipToColorIds.contains(t))
+          dipToColorIds.contains(t) ||
+          irisWipeIds.contains(t))
         t,
   ];
   final forAdmit = [
@@ -105,7 +112,8 @@ void admitS2ProgramEffectsFromProjectJson(Map<String, dynamic> project) {
           !pushIds.contains(t) &&
           !slideIds.contains(t) &&
           !wipeIds.contains(t) &&
-          !dipToColorIds.contains(t))
+          !dipToColorIds.contains(t) &&
+          !irisWipeIds.contains(t))
         t,
   ];
   final kinds = <String>[
@@ -117,6 +125,7 @@ void admitS2ProgramEffectsFromProjectJson(Map<String, dynamic> project) {
   final hasSlide = visual.any(slideIds.contains);
   final hasWipe = visual.any(wipeIds.contains);
   final hasDipToColor = visual.any(dipToColorIds.contains);
+  final hasIrisWipe = visual.any(irisWipeIds.contains);
   admitS2ProgramEffects(
     effectTypes: forAdmit,
     transitionKinds: kinds,
@@ -125,5 +134,6 @@ void admitS2ProgramEffectsFromProjectJson(Map<String, dynamic> project) {
     hasSlideTransition: hasSlide,
     hasWipeTransition: hasWipe,
     hasDipToColorTransition: hasDipToColor,
+    hasIrisWipeTransition: hasIrisWipe,
   );
 }

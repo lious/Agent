@@ -351,6 +351,38 @@ final class RemoveDipToColorTransition extends EditOperation {
   };
 }
 
+final class SetIrisWipeTransition extends EditOperation {
+  const SetIrisWipeTransition(
+    this.leftClipId,
+    this.rightClipId,
+    this.before,
+    this.after, {
+    this.mode = irisWipeTransitionDefaultMode,
+  });
+  final String leftClipId, rightClipId;
+  final Q before, after;
+  final String mode;
+  @override
+  Map<String, Object?> toJson() => {
+    'kind': 'setIrisWipeTransition',
+    'leftClipId': leftClipId,
+    'rightClipId': rightClipId,
+    'before': before.toJson(),
+    'after': after.toJson(),
+    'mode': mode,
+  };
+}
+
+final class RemoveIrisWipeTransition extends EditOperation {
+  const RemoveIrisWipeTransition(this.effectId);
+  final String effectId;
+  @override
+  Map<String, Object?> toJson() => {
+    'kind': 'removeIrisWipeTransition',
+    'effectId': effectId,
+  };
+}
+
 final class SetSpeedCurve extends EditOperation {
   const SetSpeedCurve(this.clipId, this.points);
   final String clipId;
@@ -896,6 +928,100 @@ ProjectDocument _dipToColorTransitionEdit(
   return result;
 }
 
+ProjectDocument _irisWipeTransitionEdit(
+  ProjectDocument before,
+  EditOperation op,
+  VersionAllocator version,
+  IdAllocator id,
+) {
+  final d = before.toJson(), seq = d['sequences'][0];
+  final effects = d['effects'] as List;
+  final tracks = seq['tracks'] as List;
+  if (op is RemoveIrisWipeTransition) {
+    final found = effects.where((e) => e['id'] == op.effectId).toList();
+    if (found.isEmpty || !isIrisWipeTransitionEffect(found.single as Map)) {
+      throw const StudioException('NOT_FOUND');
+    }
+    final p = found.single['parameters'] as Map;
+    final matches = tracks.where((t) => t['id'] == p['trackId']).toList();
+    if (matches.length != 1) throw const StudioException('NOT_FOUND');
+    _requireLumaTargetsUnlocked(matches.single, [
+      p['leftClipId'] as String,
+      p['rightClipId'] as String,
+    ]);
+    effects.removeWhere((e) => e['id'] == op.effectId);
+  } else {
+    final x = op as SetIrisWipeTransition;
+    final mode = requireValidIrisWipeMode(x.mode);
+    final matches = tracks
+        .where((t) => (t['items'] as List).any((c) => c['id'] == x.leftClipId))
+        .toList();
+    if (matches.length != 1) throw const StudioException('CLIP_NOT_FOUND');
+    final track = matches.single;
+    _requireLumaTargetsUnlocked(track, [x.leftClipId, x.rightClipId]);
+    final items = track['items'] as List;
+    if (!items.any((c) => c['id'] == x.rightClipId)) {
+      throw const StudioException('CLIP_NOT_FOUND');
+    }
+    final left = items.singleWhere((c) => c['id'] == x.leftClipId);
+    final cut =
+        Q.fromJson(left['timelineRange']['start']) +
+        Q.fromJson(left['timelineRange']['duration']);
+    final old = effects
+        .where(
+          (e) =>
+              isIrisWipeTransitionEffect(e as Map) &&
+              e['parameters']['leftClipId'] == x.leftClipId &&
+              e['parameters']['rightClipId'] == x.rightClipId,
+        )
+        .toList();
+    if (old.isNotEmpty &&
+        Q.fromJson(old.single['parameters']['before']) == x.before &&
+        Q.fromJson(old.single['parameters']['after']) == x.after &&
+        old.single['parameters']['mode'] == mode &&
+        old.single['enabled'] == true) {
+      return before;
+    }
+    final eid = old.isEmpty ? id() : old.single['id'] as String;
+    effects.removeWhere((e) => e['id'] == eid);
+    effects.add({
+      'id': eid,
+      'version': version(eid),
+      'owner': {'kind': 'sequence', 'id': seq['id']},
+      'pluginVersion': irisWipeTransitionPluginVersion,
+      'enabled': true,
+      'keyframes': [],
+      'extensions': <String, dynamic>{},
+      'type': irisWipeTransitionEffectType,
+      'parameters': {
+        'sequenceId': seq['id'],
+        'trackId': track['id'],
+        'leftClipId': x.leftClipId,
+        'rightClipId': x.rightClipId,
+        'cut': cut.toJson(),
+        'before': x.before.toJson(),
+        'after': x.after.toJson(),
+        'mode': mode,
+      },
+    });
+  }
+  if (hasIrisWipeTransitionEffects(d)) {
+    final features = List<String>.from(d['requiredFeatures'] as List);
+    if (!features.contains(irisWipeTransitionRequiredFeature)) {
+      d['requiredFeatures'] = [...features, irisWipeTransitionRequiredFeature];
+    }
+  } else {
+    d['requiredFeatures'] = [
+      for (final f in d['requiredFeatures'] as List)
+        if (f != irisWipeTransitionRequiredFeature) f,
+    ];
+  }
+  seq['version'] = version(seq['id']);
+  final result = ProjectDocument.fromJson(d);
+  requireLocalEditingWritable(result);
+  return result;
+}
+
 ProjectDocument _speedCurveEdit(
   ProjectDocument before,
   EditOperation op,
@@ -991,7 +1117,8 @@ ProjectDocument _speedCurveEdit(
           type != pushTransitionEffectType &&
           type != slideTransitionEffectType &&
           type != wipeTransitionEffectType &&
-          type != dipToColorTransitionEffectType) {
+          type != dipToColorTransitionEffectType &&
+          type != irisWipeTransitionEffectType) {
         continue;
       }
       final p = e['parameters'] as Map?;
@@ -2028,6 +2155,10 @@ ProjectDocument applyEdit(
       operation is RemoveDipToColorTransition) {
     return _dipToColorTransitionEdit(before, operation, nextVersion, newId);
   }
+  if (operation is SetIrisWipeTransition ||
+      operation is RemoveIrisWipeTransition) {
+    return _irisWipeTransitionEdit(before, operation, nextVersion, newId);
+  }
   if (operation is SetSpeedCurve || operation is RemoveSpeedCurve) {
     return _speedCurveEdit(before, operation, nextVersion, newId);
   }
@@ -2475,6 +2606,8 @@ ProjectDocument applyEdit(
     case RemoveWipeTransition():
     case SetDipToColorTransition():
     case RemoveDipToColorTransition():
+    case SetIrisWipeTransition():
+    case RemoveIrisWipeTransition():
     case SetSpeedCurve():
     case RemoveSpeedCurve():
     case SetFileLut():
