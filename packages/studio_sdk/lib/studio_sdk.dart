@@ -16,6 +16,7 @@ import 'explicit_source_caption_crop_preview.dart';
 import 's1_native_cpu_frame_source.dart';
 export 'product_shell_program_audio_evaluator.dart';
 export 'src/audio/i023_pulse_underrun_phase_classifier.dart';
+export 'src/audio/i023_pulse_multi_run_soak_evaluator.dart';
 
 import 'package:studio_peer_io/compute_session.dart';
 export 'package:studio_peer_io/compute_session.dart';
