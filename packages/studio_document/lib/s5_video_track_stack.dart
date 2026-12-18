@@ -162,6 +162,15 @@ Map<String, dynamic> projectJsonWithSingleVideoTrack({
           if (f != 'studio.craft.wipe-transition.v1') f,
       ];
     }
+    final hasDipToColor = remainingEffects.any(
+      (e) => e is Map && e['type'] == 'studio.fx/dipToColorTransition',
+    );
+    if (!hasDipToColor && d['requiredFeatures'] is List) {
+      d['requiredFeatures'] = [
+        for (final f in d['requiredFeatures'] as List)
+          if (f != 'studio.craft.dip-to-color-transition.v1') f,
+      ];
+    }
     // G3: same for speed-curve effects owned by clips on removed video tracks.
     final hasSpeedCurve = remainingEffects.any(
       (e) => e is Map && e['type'] == 'studio.fx/speedCurve',
@@ -191,7 +200,8 @@ bool _keepEffectOnSingleVideoTrackCopy(
   }
   if (raw['type'] == 'studio.fx/pushTransition' ||
       raw['type'] == 'studio.fx/slideTransition' ||
-      raw['type'] == 'studio.fx/wipeTransition') {
+      raw['type'] == 'studio.fx/wipeTransition' ||
+      raw['type'] == 'studio.fx/dipToColorTransition') {
     final params = raw['parameters'];
     if (params is Map &&
         keptVideoTrackId != null &&

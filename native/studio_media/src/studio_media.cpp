@@ -929,6 +929,91 @@ void render_wipe_frame(AVFrame *dst,AVFrame *a,AVFrame *b,int opacity_a,int opac
   if(sws_scale(output.get(),data,stride,0,dst->height,dst->data,dst->linesize)!=dst->height)throw Error("SCALING_FAILED");
 }
 
+struct DipToColorTransition {
+  double p=0;
+  uint8_t color_rgb[3]={0,0,0};
+};
+DipToColorTransition parse_dip_to_color_transition(const J &v,const J *progress=nullptr){
+  if(!v.is_object()||!v.contains("colorRgb"))throw Error("UNSUPPORTED_EDIT_TECHNIQUE");
+  const auto &rgb=v["colorRgb"];
+  if(!rgb.is_array()||rgb.size()!=3)throw Error("UNSUPPORTED_EDIT_TECHNIQUE");
+  DipToColorTransition t;
+  for(int c=0;c<3;c++){
+    const auto &item=rgb[c];
+    if(!item.is_number_integer()||item.is_boolean())throw Error("UNSUPPORTED_EDIT_TECHNIQUE");
+    const auto val=item.get<int64_t>();
+    if(val<0||val>255)throw Error("UNSUPPORTED_EDIT_TECHNIQUE");
+    t.color_rgb[c]=static_cast<uint8_t>(val);
+  }
+  if(progress)t.p=parse_progress(*progress);
+  else if(v.contains("p"))t.p=parse_progress(v["p"]);
+  else throw Error("UNSUPPORTED_EDIT_TECHNIQUE");
+  if(t.p<0||t.p>1)throw Error("UNSUPPORTED_EDIT_TECHNIQUE");
+  return t;
+}
+void render_dip_to_color_frame(AVFrame *dst,AVFrame *a,AVFrame *b,int opacity_a,int opacity_b,const Transform2d &ta,const Transform2d &tb,const DipToColorTransition &dip,SwsContext *&scaler,const std::function<void()> &check) {
+  if(!a||!b || a->width!=b->width || a->height!=b->height)throw Error("DISSOLVE_SOURCE_MISMATCH");
+  if(dip.p<=0.0){render_opacity_frame(dst,a,opacity_a,scaler,check,ta);return;}
+  if(dip.p>=1.0){render_opacity_frame(dst,b,opacity_b,scaler,check,tb);return;}
+  const int W=dst->width,H=dst->height;
+  float dip_linear[3];
+  for(int c=0;c<3;c++){
+    const float enc=dip.color_rgb[c]/255.0f;
+    dip_linear[c]=(enc<0.081f)?(enc/4.5f):std::pow((enc+0.099f)/1.099f,1.0f/0.45f);
+  }
+  std::vector<uint8_t> rgba(static_cast<size_t>(W)*H*4);
+  if(dip.p==0.5){
+    for(int y=0;y<H;y++){
+      if(check && y%32==0)check();
+      for(int x=0;x<W;x++){
+        const size_t at=static_cast<size_t>(y)*W+x;
+        rgba[at*4+0]=dip.color_rgb[0];
+        rgba[at*4+1]=dip.color_rgb[1];
+        rgba[at*4+2]=dip.color_rgb[2];
+        rgba[at*4+3]=255;
+      }
+    }
+  } else if(dip.p<0.5){
+    std::vector<float> left;
+    render_opacity_frame(dst,a,opacity_a,scaler,check,ta,&left);
+    const float w=static_cast<float>(dip.p*2.0);
+    for(int y=0;y<H;y++){
+      if(check && y%32==0)check();
+      for(int x=0;x<W;x++){
+        const size_t at=static_cast<size_t>(y)*W+x;
+        for(int c=0;c<3;c++){
+          const float linear=(1.0f-w)*left[at*3+c]+w*dip_linear[c];
+          const float encoded=linear<0.018f?linear*4.5f:1.099f*std::pow(linear,0.45f)-0.099f;
+          rgba[at*4+c]=static_cast<uint8_t>(std::clamp(std::lround(encoded*255.f),0L,255L));
+        }
+        rgba[at*4+3]=255;
+      }
+    }
+  } else {
+    std::vector<float> right;
+    render_opacity_frame(dst,b,opacity_b,scaler,check,tb,&right);
+    const float w=static_cast<float>((dip.p-0.5)*2.0);
+    for(int y=0;y<H;y++){
+      if(check && y%32==0)check();
+      for(int x=0;x<W;x++){
+        const size_t at=static_cast<size_t>(y)*W+x;
+        for(int c=0;c<3;c++){
+          const float linear=(1.0f-w)*dip_linear[c]+w*right[at*3+c];
+          const float encoded=linear<0.018f?linear*4.5f:1.099f*std::pow(linear,0.45f)-0.099f;
+          rgba[at*4+c]=static_cast<uint8_t>(std::clamp(std::lround(encoded*255.f),0L,255L));
+        }
+        rgba[at*4+3]=255;
+      }
+    }
+  }
+  auto free=[](SwsContext *p){sws_freeContext(p);};
+  std::unique_ptr<SwsContext,decltype(free)> output(sws_getContext(dst->width,dst->height,AV_PIX_FMT_RGBA,dst->width,dst->height,AV_PIX_FMT_YUV420P,SWS_BILINEAR,nullptr,nullptr,nullptr),free);
+  if(!output)throw Error("SCALER_UNAVAILABLE");
+  const int *cs=sws_getCoefficients(SWS_CS_ITU709);ok(sws_setColorspaceDetails(output.get(),cs,1,cs,0,0,1<<16,1<<16));
+  const uint8_t *data[]={rgba.data(),nullptr,nullptr,nullptr};const int stride[]={dst->width*4,0,0,0};
+  if(sws_scale(output.get(),data,stride,0,dst->height,dst->data,dst->linesize)!=dst->height)throw Error("SCALING_FAILED");
+}
+
 struct Output {
   AVFormatContext *format = nullptr;
   AVCodecContext *encoder = nullptr;
@@ -1060,8 +1145,9 @@ struct Output {
   }
   void render(AVFrame *source, int64_t index, int opacity,
               const std::function<void()> &check,
-              const std::function<void(AVFrame *)> &capture, const Transform2d &transform = {}, AVFrame *secondary=nullptr,int opacity_b=65536,const Transform2d &tb={},int mix=0,const LumaWipe *luma=nullptr,const PushTransition *push=nullptr,const SlideTransition *slide=nullptr,const WipeTransition *wipe=nullptr) {
-    if(secondary && wipe)render_wipe_frame(frame,source,secondary,opacity,opacity_b,transform,tb,*wipe,scaler,check);
+              const std::function<void(AVFrame *)> &capture, const Transform2d &transform = {}, AVFrame *secondary=nullptr,int opacity_b=65536,const Transform2d &tb={},int mix=0,const LumaWipe *luma=nullptr,const PushTransition *push=nullptr,const SlideTransition *slide=nullptr,const WipeTransition *wipe=nullptr,const DipToColorTransition *dip=nullptr) {
+    if(secondary && dip)render_dip_to_color_frame(frame,source,secondary,opacity,opacity_b,transform,tb,*dip,scaler,check);
+    else if(secondary && wipe)render_wipe_frame(frame,source,secondary,opacity,opacity_b,transform,tb,*wipe,scaler,check);
     else if(secondary && slide)render_slide_frame(frame,source,secondary,opacity,opacity_b,transform,tb,*slide,scaler,check);
     else if(secondary && push)render_push_frame(frame,source,secondary,opacity,opacity_b,transform,tb,*push,scaler,check);
     else if(secondary && luma)render_luma_wipe_frame(frame,source,secondary,opacity,opacity_b,transform,tb,*luma,scaler,check);
@@ -1354,7 +1440,7 @@ AVFrame *prepare_preview_frame(Input &in,const J &recipe) {
   return in.at(target);
 }
 J preview(Engine &engine, const J &recipe) {
-  auto previewBase=recipe;previewBase.erase("opacityQ16");previewBase.erase("transform2d");previewBase.erase("rasterEffects");previewBase.erase("secondary");previewBase.erase("mixQ16");previewBase.erase("lumaWipe");previewBase.erase("push");previewBase.erase("slide");previewBase.erase("wipe");
+  auto previewBase=recipe;previewBase.erase("opacityQ16");previewBase.erase("transform2d");previewBase.erase("rasterEffects");previewBase.erase("secondary");previewBase.erase("mixQ16");previewBase.erase("lumaWipe");previewBase.erase("push");previewBase.erase("slide");previewBase.erase("wipe");previewBase.erase("dipToColor");
   keys(previewBase,{"path","time","indexed"});
   const auto transform=transform2d(recipe);
   if (!recipe["path"].is_string() || !recipe["indexed"].is_boolean())
@@ -1381,12 +1467,18 @@ J preview(Engine &engine, const J &recipe) {
   bool preview_is_slide=false;
   WipeTransition preview_wipe;
   bool preview_is_wipe=false;
+  DipToColorTransition preview_dip;
+  bool preview_is_dip=false;
   std::unique_ptr<AVFrame, void(*)(AVFrame*)> second_normalized(nullptr,[](AVFrame *p){owned_frame_free(&p);});
   if(recipe.contains("secondary")){
     auto base=recipe["secondary"];base.erase("opacityQ16");base.erase("transform2d");base.erase("rasterEffects");keys(base,{"path","time","indexed"});
     second_transform=transform2d(recipe["secondary"]);
     second_opacity=recipe["secondary"].contains("opacityQ16")?integer(recipe["secondary"],"opacityQ16",0,65536):65536;
-    if(recipe.contains("wipe")){
+    if(recipe.contains("dipToColor")){
+      if(recipe.contains("mixQ16")||recipe.contains("lumaWipe")||recipe.contains("push")||recipe.contains("slide")||recipe.contains("wipe"))throw Error("UNSUPPORTED_EDIT_TECHNIQUE");
+      preview_dip=parse_dip_to_color_transition(recipe["dipToColor"]);
+      preview_is_dip=true;
+    } else if(recipe.contains("wipe")){
       if(recipe.contains("mixQ16")||recipe.contains("lumaWipe")||recipe.contains("push")||recipe.contains("slide"))throw Error("UNSUPPORTED_EDIT_TECHNIQUE");
       preview_wipe=parse_wipe_transition(recipe["wipe"]);
       preview_is_wipe=true;
@@ -1407,7 +1499,7 @@ J preview(Engine &engine, const J &recipe) {
     }
     second=prepare_preview_frame(other,recipe["secondary"]);
     second = ensure_yuv420p_bt709_limited(second, second_normalized, in.check);
-  } else if(recipe.contains("mixQ16")||recipe.contains("lumaWipe")||recipe.contains("push")||recipe.contains("slide")||recipe.contains("wipe"))throw Error("DISSOLVE_RECIPE_FIELDS");
+  } else if(recipe.contains("mixQ16")||recipe.contains("lumaWipe")||recipe.contains("push")||recipe.contains("slide")||recipe.contains("wipe")||recipe.contains("dipToColor"))throw Error("DISSOLVE_RECIPE_FIELDS");
   std::unique_ptr<AVFrame, void(*)(AVFrame*)> effected(nullptr,[](AVFrame *p){owned_frame_free(&p);});
   if(recipe.contains("opacityQ16") || !transform.identity() || second) {
     const int opacity=recipe.contains("opacityQ16")?integer(recipe,"opacityQ16",0,65536):65536;
@@ -1416,7 +1508,7 @@ J preview(Engine &engine, const J &recipe) {
     effected->format=AV_PIX_FMT_YUV420P;effected->width=frame->width;effected->height=frame->height;
     ok(av_frame_copy_props(effected.get(),frame));ok(av_frame_get_buffer(effected.get(),32));
     SwsContext *scaler=nullptr;
-    try {if(second && preview_is_wipe)render_wipe_frame(effected.get(),frame,second,opacity,second_opacity,transform,second_transform,preview_wipe,scaler,in.check);else if(second && preview_is_slide)render_slide_frame(effected.get(),frame,second,opacity,second_opacity,transform,second_transform,preview_slide,scaler,in.check);else if(second && preview_is_push)render_push_frame(effected.get(),frame,second,opacity,second_opacity,transform,second_transform,preview_push,scaler,in.check);else if(second && preview_is_luma)render_luma_wipe_frame(effected.get(),frame,second,opacity,second_opacity,transform,second_transform,preview_luma,scaler,in.check);else if(second)render_dissolve_frame(effected.get(),frame,second,opacity,second_opacity,transform,second_transform,mix,scaler,in.check);else render_opacity_frame(effected.get(),frame,opacity,scaler,in.check,transform);}
+    try {if(second && preview_is_dip)render_dip_to_color_frame(effected.get(),frame,second,opacity,second_opacity,transform,second_transform,preview_dip,scaler,in.check);else if(second && preview_is_wipe)render_wipe_frame(effected.get(),frame,second,opacity,second_opacity,transform,second_transform,preview_wipe,scaler,in.check);else if(second && preview_is_slide)render_slide_frame(effected.get(),frame,second,opacity,second_opacity,transform,second_transform,preview_slide,scaler,in.check);else if(second && preview_is_push)render_push_frame(effected.get(),frame,second,opacity,second_opacity,transform,second_transform,preview_push,scaler,in.check);else if(second && preview_is_luma)render_luma_wipe_frame(effected.get(),frame,second,opacity,second_opacity,transform,second_transform,preview_luma,scaler,in.check);else if(second)render_dissolve_frame(effected.get(),frame,second,opacity,second_opacity,transform,second_transform,mix,scaler,in.check);else render_opacity_frame(effected.get(),frame,opacity,scaler,in.check,transform);}
     catch(...) {sws_freeContext(scaler);throw;}
     sws_freeContext(scaler);
     frame=effected.get();
@@ -1480,7 +1572,7 @@ J render(Engine &engine, const J &recipe) {
   std::vector<std::vector<Transform2d>> right_transform_schedules;
   int64_t last_end = 0;
   for (const auto &segment : segments) {
-    auto base=segment;base.erase("opacityQ16");base.erase("opacityFramesQ16");base.erase("transform2d");base.erase("transformFrames");base.erase("rasterEffects");base.erase("secondary");base.erase("mixFramesQ16");base.erase("lumaWipe");base.erase("push");base.erase("slide");base.erase("wipe");
+    auto base=segment;base.erase("opacityQ16");base.erase("opacityFramesQ16");base.erase("transform2d");base.erase("transformFrames");base.erase("rasterEffects");base.erase("secondary");base.erase("mixFramesQ16");base.erase("lumaWipe");base.erase("push");base.erase("slide");base.erase("wipe");base.erase("dipToColor");
     keys(base,{"path", "startFrame", "frameCount", "sourceStart", "streamIndex"});
     transforms.push_back(transform2d(segment));
     if(segment.contains("opacityQ16")) integer(segment,"opacityQ16",0,65536);
@@ -1500,7 +1592,14 @@ J render(Engine &engine, const J &recipe) {
         const auto &v=right["opacityFramesQ16"];if(right.contains("opacityQ16")||!v.is_array()||v.size()!=static_cast<size_t>(length))throw Error("OPACITY_SCHEDULE_RANGE");
         for(const auto &x:v)if(!x.is_number_integer()||x<0||x>65536)throw Error("OPACITY_RANGE");
       }
-      if(segment.contains("wipe")){
+      if(segment.contains("dipToColor")){
+        if(segment.contains("mixFramesQ16")||segment.contains("lumaWipe")||segment.contains("push")||segment.contains("slide")||segment.contains("wipe"))throw Error("UNSUPPORTED_EDIT_TECHNIQUE");
+        const auto &dw=segment["dipToColor"];
+        if(!dw.is_object()||!dw.contains("progress"))throw Error("UNSUPPORTED_EDIT_TECHNIQUE");
+        const auto &progress=dw["progress"];
+        if(!progress.is_array()||progress.size()!=static_cast<size_t>(length))throw Error("UNSUPPORTED_EDIT_TECHNIQUE");
+        for(const auto &x:progress)parse_dip_to_color_transition(dw,&x);
+      } else if(segment.contains("wipe")){
         if(segment.contains("mixFramesQ16")||segment.contains("lumaWipe")||segment.contains("push")||segment.contains("slide"))throw Error("UNSUPPORTED_EDIT_TECHNIQUE");
         const auto &ww=segment["wipe"];
         if(!ww.is_object()||!ww.contains("progress"))throw Error("UNSUPPORTED_EDIT_TECHNIQUE");
@@ -1533,7 +1632,7 @@ J render(Engine &engine, const J &recipe) {
         const auto &v=segment["mixFramesQ16"];if(!v.is_array()||v.size()!=static_cast<size_t>(length))throw Error("DISSOLVE_SCHEDULE_RANGE");
         for(const auto &x:v)if(!x.is_number_integer()||x<0||x>65536)throw Error("DISSOLVE_MIX_RANGE");
       }
-    } else if(segment.contains("mixFramesQ16")||segment.contains("lumaWipe")||segment.contains("push")||segment.contains("slide"))throw Error("DISSOLVE_RECIPE_FIELDS");
+    } else if(segment.contains("mixFramesQ16")||segment.contains("lumaWipe")||segment.contains("push")||segment.contains("slide")||segment.contains("wipe")||segment.contains("dipToColor"))throw Error("DISSOLVE_RECIPE_FIELDS");
     right_transforms.push_back(rt);
     transform_schedules.push_back(transform_frames(segment, length, transforms.back()));
     right_transform_schedules.push_back(segment.contains("secondary")?transform_frames(segment["secondary"], length, rt):std::vector<Transform2d>{});
@@ -1681,8 +1780,11 @@ J render(Engine &engine, const J &recipe) {
     SlideTransition slide_store;
     const WipeTransition *wipe_ptr=nullptr;
     WipeTransition wipe_store;
+    const DipToColorTransition *dip_ptr=nullptr;
+    DipToColorTransition dip_store;
     if(second){const auto &r=segments[si]["secondary"];const auto at=frame-segments[si]["startFrame"].get<int64_t>();opacity_b=r.contains("opacityFramesQ16")?r["opacityFramesQ16"][at].get<int>():r.value("opacityQ16",65536);
-      if(segments[si].contains("wipe")){wipe_store=parse_wipe_transition(segments[si]["wipe"],&segments[si]["wipe"]["progress"][at]);wipe_ptr=&wipe_store;}
+      if(segments[si].contains("dipToColor")){dip_store=parse_dip_to_color_transition(segments[si]["dipToColor"],&segments[si]["dipToColor"]["progress"][at]);dip_ptr=&dip_store;}
+      else if(segments[si].contains("wipe")){wipe_store=parse_wipe_transition(segments[si]["wipe"],&segments[si]["wipe"]["progress"][at]);wipe_ptr=&wipe_store;}
       else if(segments[si].contains("slide")){slide_store=parse_slide_transition(segments[si]["slide"],&segments[si]["slide"]["progress"][at]);slide_ptr=&slide_store;}
       else if(segments[si].contains("push")){push_store=parse_push_transition(segments[si]["push"],&segments[si]["push"]["progress"][at]);push_ptr=&push_store;}
       else if(segments[si].contains("lumaWipe")){luma_store=parse_luma_wipe(segments[si]["lumaWipe"],&segments[si]["lumaWipe"]["progress"][at]);luma_ptr=&luma_store;}
@@ -1696,7 +1798,7 @@ J render(Engine &engine, const J &recipe) {
           const auto px=preview_pixels(actual);
           captures.push_back(J{{"frame",frame},{"width",px.width},{"height",px.height},{"rgba",px.pixels},{"stage","actual-yuv420-before-encoder"}});
         }
-      }, xf,second,opacity_b,rxf,mix,luma_ptr,push_ptr,slide_ptr,wipe_ptr);
+      }, xf,second,opacity_b,rxf,mix,luma_ptr,push_ptr,slide_ptr,wipe_ptr,dip_ptr);
     engine.rendered_video_frames=frame+1;
     if (out.audio) {
       const int64_t end = av_rescale_q_rnd(
@@ -1980,6 +2082,7 @@ char *sm_capabilities(void) {
         {"pushTransitionCpuV1", true},
         {"slideTransitionCpuV1", true},
         {"wipeTransitionCpuV1", true},
+        {"dipToColorTransitionCpuV1", true},
         {"staticRasterV1", true},
         {"staticTransform2dV1", true},
         {"linearTransform2dKeyframesV1", true},

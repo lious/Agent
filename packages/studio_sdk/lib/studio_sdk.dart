@@ -778,6 +778,7 @@ final class StudioWorkspace {
         push: point.push,
         slide: point.slide,
         wipe: point.wipe,
+        dipToColor: point.dipToColor,
         // Playback may use a sampling copy in _playbackSnapshot.
         assetDocument: _playbackSnapshot,
       );
@@ -846,6 +847,7 @@ final class StudioWorkspace {
     PushTransitionSample? push,
     SlideTransitionSample? slide,
     WipeTransitionSample? wipe,
+    DipToColorTransitionSample? dipToColor,
     ProjectDocument? assetDocument,
   }) async {
     _requireMedia();
@@ -879,6 +881,7 @@ final class StudioWorkspace {
               push == null &&
               slide == null &&
               wipe == null &&
+              dipToColor == null &&
               (mixQ16 < 0 || mixQ16 > 65536))) {
         throw const StudioException('DISSOLVE_POINT_INVALID');
       }
@@ -887,6 +890,7 @@ final class StudioWorkspace {
         if (push != null) 1,
         if (slide != null) 1,
         if (wipe != null) 1,
+        if (dipToColor != null) 1,
       ].length;
       if (transitionCount > 1) {
         throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
@@ -916,6 +920,12 @@ final class StudioWorkspace {
               wipe.progress > Q.of(1))) {
         throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
       }
+      if (dipToColor != null) {
+        requireValidDipToColorRgb(dipToColor.colorRgb);
+        if (dipToColor.progress < Q.of(0) || dipToColor.progress > Q.of(1)) {
+          throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+        }
+      }
       otherAsset = Map<String, dynamic>.from(
         (assetLookup.toJson()['assets'] as List).singleWhere(
           (a) => a['id'] == secondary.assetId,
@@ -943,7 +953,8 @@ final class StudioWorkspace {
           lumaWipe == null &&
           push == null &&
           slide == null &&
-          wipe == null)
+          wipe == null &&
+          dipToColor == null)
         'dissolve-v1': {
           'blob': otherAsset!['originalBlobHash'],
           'time': secondary.sourceTime.toJson(),
@@ -987,6 +998,15 @@ final class StudioWorkspace {
           'transform2d': otherTransform,
           'rasterEffects': otherRaster,
           ...wipe.toRecipe(),
+        },
+      if (secondary != null && dipToColor != null)
+        'dip-to-color-transition-cpu-v1': {
+          'blob': otherAsset!['originalBlobHash'],
+          'time': secondary.sourceTime.toJson(),
+          'opacityQ16': secondary.opacityQ16,
+          'transform2d': otherTransform,
+          'rasterEffects': otherRaster,
+          ...dipToColor.toRecipe(),
         },
     });
     final cached = sourcePreviewCache.get(key);
@@ -1037,13 +1057,15 @@ final class StudioWorkspace {
           mixQ16: (lumaWipe == null &&
                   push == null &&
                   slide == null &&
-                  wipe == null)
+                  wipe == null &&
+                  dipToColor == null)
               ? mixQ16
               : 0,
           lumaWipe: lumaWipe?.toRecipe(),
           push: push?.toRecipe(),
           slide: slide?.toRecipe(),
           wipe: wipe?.toRecipe(),
+          dipToColor: dipToColor?.toRecipe(),
         ),
       );
       if (epoch != _previewEpoch || _closed) {
@@ -1479,6 +1501,7 @@ final class StudioWorkspace {
       push: point.push,
       slide: point.slide,
       wipe: point.wipe,
+      dipToColor: point.dipToColor,
     );
     if (trackLiveProject && current.hash != liveAtStart.hash) {
       throw const StudioException('PREVIEW_PROJECT_CHANGED');
@@ -1629,6 +1652,38 @@ final class StudioWorkspace {
   }) =>
       edit(RemoveWipeTransition(effectId), expectedRevision: expectedRevision);
 
+  ProjectDocument setDipToColorTransition(
+    String leftClipId,
+    String rightClipId,
+    Q before,
+    Q after, {
+    List<int> colorRgb = dipToColorDefaultRgb,
+    required BigInt expectedRevision,
+  }) {
+    _requireMedia();
+    if (_media!.capabilities['dipToColorTransitionCpuV1'] != true) {
+      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+    }
+    return edit(
+      SetDipToColorTransition(
+        leftClipId,
+        rightClipId,
+        before,
+        after,
+        colorRgb: colorRgb,
+      ),
+      expectedRevision: expectedRevision,
+    );
+  }
+
+  ProjectDocument removeDipToColorTransition(
+    String effectId, {
+    required BigInt expectedRevision,
+  }) => edit(
+    RemoveDipToColorTransition(effectId),
+    expectedRevision: expectedRevision,
+  );
+
   /// G3: clip-owned speed curve (plan 2026-12-17). Pure Dart — no native
   /// capability gate. Syncs linear average-rate contract on the clip.
   ProjectDocument setSpeedCurve(
@@ -1777,6 +1832,10 @@ final class StudioWorkspace {
     }
     if (hasWipeTransitionEffects(document.toJson()) &&
         _media?.capabilities['wipeTransitionCpuV1'] != true) {
+      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+    }
+    if (hasDipToColorTransitionEffects(document.toJson()) &&
+        _media?.capabilities['dipToColorTransitionCpuV1'] != true) {
       throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
     }
 
@@ -2488,6 +2547,56 @@ final class StudioWorkspace {
                 'rasterEffects': right.rasterEffects,
             },
             wipe: point.wipe!.toRecipe(),
+          );
+          check();
+        }
+        for (final e in dipToColorTransitionEffects(definition)) {
+          if (e['enabled'] != true) continue;
+          if (qualifiedNodes.length >= 64) {
+            throw const StudioException('RESOURCE_EFFECT_QUALIFICATION_LIMIT');
+          }
+          if (_media!.capabilities['dipToColorTransitionCpuV1'] != true) {
+            throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+          }
+          qualifiedNodes.add('dipToColorTransition:${e['id']}');
+          final p = e['parameters'] as Map;
+          final midpoint =
+              dipToColorParamTime(p, 'cut') +
+              (dipToColorParamTime(p, 'after') -
+                      dipToColorParamTime(p, 'before')) /
+                  Q.of(2);
+          final point = graph.sampleFrame(midpoint), right = point.secondary!;
+          if (point.dipToColor == null) {
+            throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+          }
+          final primaryAsset = (definition['assets'] as List).singleWhere(
+                (v) => v['id'] == point.assetId,
+              ),
+              otherAsset = (definition['assets'] as List).singleWhere(
+                (v) => v['id'] == right.assetId,
+              );
+          final primary = await _blobs!.resolve(
+            primaryAsset['originalBlobHash'],
+          );
+          check();
+          final other = await _blobs!.resolve(otherAsset['originalBlobHash']);
+          check();
+          await engine.previewAsync(
+            primary,
+            point.sourceTime,
+            opacityQ16: point.opacityQ16,
+            transform2d: point.transform2d,
+            rasterEffects: point.rasterEffects,
+            secondary: {
+              'path': other.absolute.path,
+              'time': right.sourceTime.toJson(),
+              'indexed': true,
+              'opacityQ16': right.opacityQ16,
+              if (right.transform2d != null) 'transform2d': right.transform2d,
+              if (right.rasterEffects != null)
+                'rasterEffects': right.rasterEffects,
+            },
+            dipToColor: point.dipToColor!.toRecipe(),
           );
           check();
         }

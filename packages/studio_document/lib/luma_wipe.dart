@@ -177,6 +177,8 @@ void requireAdmittedRequiredFeatures(Map<String, dynamic> d) {
   const slideType = 'studio.fx/slideTransition';
   const wipeFeature = 'studio.craft.wipe-transition.v1';
   const wipeType = 'studio.fx/wipeTransition';
+  const dipToColorFeature = 'studio.craft.dip-to-color-transition.v1';
+  const dipToColorType = 'studio.fx/dipToColorTransition';
   const speedFeature = 'studio.craft.speed-curve.v1';
   const speedType = 'studio.fx/speedCurve';
   final admitted = {
@@ -184,6 +186,7 @@ void requireAdmittedRequiredFeatures(Map<String, dynamic> d) {
     pushFeature,
     slideFeature,
     wipeFeature,
+    dipToColorFeature,
     speedFeature,
   };
   final other = unique.difference(admitted);
@@ -209,6 +212,12 @@ void requireAdmittedRequiredFeatures(Map<String, dynamic> d) {
     (e) => (e as Map)['type'] == wipeType,
   );
   if (unique.contains(wipeFeature) != hasWipe) {
+    throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+  }
+  final hasDipToColor = (d['effects'] as List).any(
+    (e) => (e as Map)['type'] == dipToColorType,
+  );
+  if (unique.contains(dipToColorFeature) != hasDipToColor) {
     throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
   }
   final hasSpeed = (d['effects'] as List).any(
