@@ -11,16 +11,26 @@ import 'package:studio_editor_ui/workbench_motion_language.dart';
 import 'package:studio_editor_ui/workbench_visual_language.dart';
 import 'package:studio_editor_ui/closed_items_entry_shell.dart';
 import 'package:studio_editor_ui/studio_platform_ux.dart';
+import 'package:studio_document/studio_document.dart' as doc;
 import 'package:studio_editor_ui/timeline_touch_gesture_coordinator.dart';
+import 'package:studio_editor_ui/touch_trim_preview_controller.dart';
+import 'package:studio_editor_ui/touch_trim_preview_overlay.dart';
 
 const _trackHeadWidth = 220.0;
 const _trackHeight = 78.0;
 const _rulerHeight = 32.0;
 
 class WorkbenchTimeline extends StatelessWidget {
-  const WorkbenchTimeline({super.key, required this.controller});
+  const WorkbenchTimeline({
+    super.key,
+    required this.controller,
+    this.touchTrimPreviewController,
+    this.onCommitTouchTrim,
+  });
 
   final StudioWorkbenchController controller;
+  final TouchTrimPreviewController? touchTrimPreviewController;
+  final ValueChanged<doc.EditOperation>? onCommitTouchTrim;
 
   @override
   Widget build(BuildContext context) {
@@ -53,7 +63,23 @@ class WorkbenchTimeline extends StatelessWidget {
                   cutId: controller.closedItems.selectedCutId!,
                   onClose: controller.closedItems.closeCutTransition,
                 ),
-              Expanded(child: _TimelineBody(controller: controller)),
+              Expanded(
+                child: Stack(
+                  children: [
+                    Positioned.fill(child: _TimelineBody(controller: controller)),
+                    if (touchTrimPreviewController != null)
+                      Positioned(
+                        top: 6,
+                        left: 8,
+                        right: 8,
+                        child: TouchTrimPreviewOverlay(
+                          controller: touchTrimPreviewController!,
+                          onCommitOperation: onCommitTouchTrim,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ],
           ),
         );
