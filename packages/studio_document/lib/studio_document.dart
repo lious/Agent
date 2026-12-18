@@ -84,6 +84,7 @@ export 's5_upper_dip_to_color_layer.dart';
 export 's5_upper_iris_wipe_layer.dart';
 export 's5_upper_clock_wipe_layer.dart';
 export 's5_upper_luma_wipe_layer.dart';
+export 's5_upper_zoom_layer.dart';
 export 'visual_track_visibility.dart';
 export 'delivery_frame_compare.dart';
 export 's1_offline_program_frame_export.dart';

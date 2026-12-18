@@ -279,10 +279,6 @@ String _leg(List<int> p) {
   return 'other:$p';
 }
 
-final _unsupported = throwsA(
-  isA<StudioException>().having((e) => e.code, 'code', 'S5_MULTITRACK_UPPER_TRANSITION_UNSUPPORTED'),
-);
-
 /// Patterned clip: base colour with a white/magenta vertical band at x in
 /// [16,32) and a black/yellow vertical band at x in [80,96), plus a horizontal
 /// band pair, so the source coordinate moved by push is observable.
@@ -633,7 +629,7 @@ void main() {
       expect(cD[2], greaterThan(80));
     });
 
-    test('S7: upper push (G19) and slide (G20) are admitted with preview == export; upper zoom still fails closed on preview & export with S5_MULTITRACK_UPPER_TRANSITION_UNSUPPORTED', () async {
+    test('S7: upper push (G19), slide (G20), and zoom (G25) are admitted with preview == export', () async {
       if (lib == null) fail('native libstudio_media.so required');
       final m = await media('s7');
       final sixth = Q(BigInt.one, BigInt.from(6));
@@ -667,8 +663,10 @@ void main() {
           expect(_isBlue(_rgbaAt(pre, 128, 124, 36)), isTrue, reason: 'stationary outgoing blue right');
           continue;
         }
-        await expectLater(() => _preview(w, 15), _unsupported);
-        await expectLater(() => _exportCaptures(w, m.root, 's7-$kind-out', [15]), _unsupported);
+        // PEC G25: upper-track zoom is admitted with preview == export.
+        final pre = await _preview(w, 15);
+        final exp = (await _exportCaptures(w, m.root, 's7-$kind-out', [15]))[15]!;
+        expect(_bytesEqual(pre, exp), isTrue);
       }
     });
 

@@ -301,10 +301,6 @@ int _maxDelta(Uint8List a, Uint8List b) {
   return m;
 }
 
-final _unsupported = throwsA(
-  isA<StudioException>().having((e) => e.code, 'code', 'S5_MULTITRACK_UPPER_TRANSITION_UNSUPPORTED'),
-);
-
 final _sixth = Q(BigInt.one, BigInt.from(6));
 
 void main() {
@@ -588,7 +584,7 @@ void main() {
       }
     });
 
-    test('S7: upper zoom still fails closed; upper lumaWipe refusal recorded honestly; upper clockWipe admitted with preview == export', () async {
+    test('S7: upper zoom (G25), lumaWipe (G24), and clockWipe admitted with preview == export', () async {
       if (lib == null) fail('native libstudio_media.so required');
       final m = await media('s7');
       final w = await _imported(m.root, lib, 'g23-s7-zoom', [m.red, m.blue, m.green]);
@@ -596,8 +592,10 @@ void main() {
       final built = _setupTwoTrackUpper(w);
       w.edit(SetZoomTransition(built.upperLeftId, built.upperRightId, _sixth, _sixth, mode: 'zoomIn'),
           expectedRevision: w.current.revision);
-      await expectLater(() => _preview(w, 15), _unsupported);
-      await expectLater(() => _exportCaptures(w, m.root, 's7-zoom-out', [15]), _unsupported);
+      // PEC G25: upper-track zoom is admitted with preview == export.
+      final pz = await _preview(w, 15);
+      final ez = (await _exportCaptures(w, m.root, 's7-zoom-out', [15]))[15]!;
+      expect(_bytesEqual(pz, ez), isTrue, reason: 'G25 upper zoom preview == export');
 
       // PEC G24 admitted upper-track lumaWipe; verify preview == export.
       final wl = await _imported(m.root, lib, 'g23-s7-luma', [m.red, m.blue, m.green]);

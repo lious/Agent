@@ -655,7 +655,7 @@ void main() {
       expect(mutedCenter[2], lessThan(40));
     });
 
-    test('upper-track zoom refused with S5_MULTITRACK_UPPER_TRANSITION_UNSUPPORTED; upper-track dissolve, push, and slide admitted; bottom-track dissolve + upper PiP admitted', () async {
+    test('upper-track zoom (PEC G25), dissolve, push, and slide admitted with preview == export; bottom-track dissolve + upper PiP admitted', () async {
       if (lib == null) fail('native libstudio_media.so required');
       final root = Directory.systemTemp.createTempSync('g12-upper-trans-');
       addTearDown(() => root.deleteSync(recursive: true));
@@ -843,26 +843,10 @@ void main() {
           'extensions': <String, dynamic>{},
         },
       ];
-      await expectLater(
-        () => _monitorDisplay(w, upperZoom, deliveryFrameIndex: 15),
-        throwsA(
-          isA<StudioException>().having(
-            (e) => e.code,
-            'code',
-            'S5_MULTITRACK_UPPER_TRANSITION_UNSUPPORTED',
-          ),
-        ),
-      );
-      await expectLater(
-        () => _exportPreEncoderDisplay(w, upperZoom, deliveryFrameIndex: 15),
-        throwsA(
-          isA<StudioException>().having(
-            (e) => e.code,
-            'code',
-            'S5_MULTITRACK_UPPER_TRANSITION_UNSUPPORTED',
-          ),
-        ),
-      );
+      // PEC G25: upper-track zoom is admitted with preview == export.
+      final zoomPreview = await _monitorDisplay(w, upperZoom, deliveryFrameIndex: 15);
+      final zoomExport = await _exportPreEncoderDisplay(w, upperZoom, deliveryFrameIndex: 15);
+      expect(_bytesEqual(zoomPreview.rgba, zoomExport.rgba), isTrue, reason: 'G25 upper-track zoom preview == export');
 
 
       // Case B: Bottom track (order=0) has dissolve + upper track (order=1) has opaque PiP -> admitted & 0-diff!
