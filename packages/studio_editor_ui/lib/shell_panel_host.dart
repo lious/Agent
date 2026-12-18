@@ -5,6 +5,7 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_contracts/studio_contracts.dart';
+import 'package:studio_voice/voice_consent.dart';
 import 'package:studio_document/studio_document.dart';
 import 'package:studio_editor_ui/ai_project_writeback.dart';
 import 'package:studio_editor_ui/ai_workbench_actions.dart';
@@ -33,9 +34,15 @@ final class ShellPanelControllers {
     Widget? nativePeerPanel,
     bool pairingIsWeb = false,
     this.collabPersisted = false,
+    VoiceConsentLedger? voiceConsentLedger,
+    String voiceProfileId = 'profile-local-user',
   }) {
     catalog = EditorModelCatalogController();
-    aiActions = EditorAiActionController(catalog: catalog);
+    aiActions = EditorAiActionController(
+      catalog: catalog,
+      voiceConsentLedger: voiceConsentLedger,
+      voiceProfileId: voiceProfileId,
+    );
     final CollabProjectPort resolvedPort;
     if (collabPort != null) {
       resolvedPort = collabPort;

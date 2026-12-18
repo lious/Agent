@@ -40,6 +40,7 @@ import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_editor_ui/workbench_session.dart';
 import 'package:studio_prefab_assets/studio_prefab_assets.dart';
 import 'package:studio_voice/voice_clone_surface.dart';
+import 'package:studio_voice/voice_consent.dart';
 
 export 'settings_capability_center.dart';
 
@@ -185,6 +186,7 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
     with WidgetsBindingObserver {
   late final CreationDraftsController drafts;
   late final DesktopWorkbenchSession session;
+  late final VoiceCloneSurface voiceCloneSurface;
   late final ShellPanelControllers controllers;
   PlayPresentationController? playHost;
   late final PrefabAssetLoader prefabLoader;
@@ -311,12 +313,24 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
     if (widget.preRenderExecutor != null) {
       session.preRenderExecutor = widget.preRenderExecutor!;
     }
+    voiceCloneSurface =
+        widget.voiceCloneSurface ??
+        VoiceCloneSurface(
+          ledger: VoiceConsentLedger(),
+          voiceProfileId: 'profile-local-user',
+          subjectPersonId: 'subject-local-user',
+          consentId: 'consent-local-user',
+          runtimeAvailable: false,
+          v015Passed: false,
+        );
     controllers = ShellPanelControllers(
       packTransferDelegate: widget.packTransferDelegate,
       nativePeerPanel: widget.nativePeerPanel,
       pairingIsWeb: widget.pairingIsWeb,
       projectPort: widget.projectPort,
       collabPersisted: widget.collabPersisted,
+      voiceConsentLedger: voiceCloneSurface.ledger,
+      voiceProfileId: voiceCloneSurface.voiceProfileId,
     );
     prefabLoader = widget.prefabLoader ?? PrefabAssetLoader();
     prefabRegistry = widget.prefabRegistry;
@@ -828,7 +842,7 @@ playHost = null;
                 compact: compact,
                 voiceRuntimeAvailable: false,
                 voiceQualityMet: false,
-                voiceCloneSurface: widget.voiceCloneSurface,
+                voiceCloneSurface: voiceCloneSurface,
               );
             case StudioDesktopRoute.preview3dTool:
               body = Preview3dToolPage(

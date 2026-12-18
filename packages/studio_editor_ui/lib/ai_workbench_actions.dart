@@ -9,6 +9,8 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_contracts/studio_contracts.dart';
+import 'package:studio_voice/voice_codes.dart';
+import 'package:studio_voice/voice_consent.dart';
 
 import 'model_pack_manager.dart';
 import 'ai_project_writeback.dart';
@@ -115,10 +117,25 @@ final class EditorAiActionController extends ChangeNotifier {
   EditorAiActionController({
     required this.catalog,
     EditorAiActionRunner? runner,
+    this.voiceConsentLedger,
+    this.voiceProfileId = 'profile-local-user',
   }) : runner = runner ?? const LocalRuntimeUnavailableRunner();
 
   final EditorModelCatalogController catalog;
   final EditorAiActionRunner runner;
+  final VoiceConsentLedger? voiceConsentLedger;
+  final String voiceProfileId;
+
+  String? _checkVoiceCloneConsent() {
+    final ledger = voiceConsentLedger;
+    if (ledger == null) return consentRequired;
+    try {
+      ledger.require(voiceProfileId, 'voiceClone');
+      return null;
+    } on StudioException catch (e) {
+      return e.code;
+    }
+  }
 
   EditorAiActionStatus _status = EditorAiActionStatus.idle;
   EditorAiActionOutcome? _outcome;
@@ -142,6 +159,25 @@ final class EditorAiActionController extends ChangeNotifier {
       );
       notifyListeners();
       return;
+    }
+    if (capabilityId == 'voiceClone') {
+      final consentRefusal = _checkVoiceCloneConsent();
+      if (consentRefusal != null) {
+        _status = EditorAiActionStatus.failed;
+        _outcome = EditorAiActionOutcome(
+          capabilityId: capabilityId,
+          status: EditorAiActionStatus.failed,
+          refusalCode: consentRefusal,
+          summary:
+              'Capability $capabilityId refused with $consentRefusal. '
+              'Manual editing stays available. No runner was invoked.',
+          licenseStatus: _licenseStatus(capabilityId),
+          licenseDisposition: _licenseDisposition(capabilityId),
+          runnerInvoked: false,
+        );
+        notifyListeners();
+        return;
+      }
     }
     final preflight = catalog.preflight(capabilityId);
     if (!preflight.ready) {
