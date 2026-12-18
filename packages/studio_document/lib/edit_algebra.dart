@@ -415,6 +415,38 @@ final class RemoveClockWipeTransition extends EditOperation {
   };
 }
 
+final class SetZoomTransition extends EditOperation {
+  const SetZoomTransition(
+    this.leftClipId,
+    this.rightClipId,
+    this.before,
+    this.after, {
+    this.mode = zoomTransitionDefaultMode,
+  });
+  final String leftClipId, rightClipId;
+  final Q before, after;
+  final String mode;
+  @override
+  Map<String, Object?> toJson() => {
+    'kind': 'setZoomTransition',
+    'leftClipId': leftClipId,
+    'rightClipId': rightClipId,
+    'before': before.toJson(),
+    'after': after.toJson(),
+    'mode': mode,
+  };
+}
+
+final class RemoveZoomTransition extends EditOperation {
+  const RemoveZoomTransition(this.effectId);
+  final String effectId;
+  @override
+  Map<String, Object?> toJson() => {
+    'kind': 'removeZoomTransition',
+    'effectId': effectId,
+  };
+}
+
 final class SetSpeedCurve extends EditOperation {
   const SetSpeedCurve(this.clipId, this.points);
   final String clipId;
@@ -1151,6 +1183,103 @@ ProjectDocument _clockWipeTransitionEdit(
   return result;
 }
 
+ProjectDocument _zoomTransitionEdit(
+  ProjectDocument before,
+  EditOperation op,
+  VersionAllocator version,
+  IdAllocator id,
+) {
+  final d = before.toJson(), seq = d['sequences'][0];
+  final effects = d['effects'] as List;
+  final tracks = seq['tracks'] as List;
+  if (op is RemoveZoomTransition) {
+    final found = effects.where((e) => e['id'] == op.effectId).toList();
+    if (found.isEmpty || !isZoomTransitionEffect(found.single as Map)) {
+      throw const StudioException('NOT_FOUND');
+    }
+    final p = found.single['parameters'] as Map;
+    final matches = tracks.where((t) => t['id'] == p['trackId']).toList();
+    if (matches.length != 1) throw const StudioException('NOT_FOUND');
+    _requireLumaTargetsUnlocked(matches.single, [
+      p['leftClipId'] as String,
+      p['rightClipId'] as String,
+    ]);
+    effects.removeWhere((e) => e['id'] == op.effectId);
+  } else {
+    final x = op as SetZoomTransition;
+    final mode = requireValidZoomMode(x.mode);
+    final matches = tracks
+        .where((t) => (t['items'] as List).any((c) => c['id'] == x.leftClipId))
+        .toList();
+    if (matches.length != 1) throw const StudioException('CLIP_NOT_FOUND');
+    final track = matches.single;
+    _requireLumaTargetsUnlocked(track, [x.leftClipId, x.rightClipId]);
+    final items = track['items'] as List;
+    if (!items.any((c) => c['id'] == x.rightClipId)) {
+      throw const StudioException('CLIP_NOT_FOUND');
+    }
+    final left = items.singleWhere((c) => c['id'] == x.leftClipId);
+    final cut =
+        Q.fromJson(left['timelineRange']['start']) +
+        Q.fromJson(left['timelineRange']['duration']);
+    final old = effects
+        .where(
+          (e) =>
+              isZoomTransitionEffect(e as Map) &&
+              e['parameters']['leftClipId'] == x.leftClipId &&
+              e['parameters']['rightClipId'] == x.rightClipId,
+        )
+        .toList();
+    if (old.isNotEmpty &&
+        Q.fromJson(old.single['parameters']['before']) == x.before &&
+        Q.fromJson(old.single['parameters']['after']) == x.after &&
+        old.single['parameters']['mode'] == mode &&
+        old.single['enabled'] == true) {
+      return before;
+    }
+    final eid = old.isEmpty ? id() : old.single['id'] as String;
+    effects.removeWhere((e) => e['id'] == eid);
+    effects.add({
+      'id': eid,
+      'version': version(eid),
+      'owner': {'kind': 'sequence', 'id': seq['id']},
+      'pluginVersion': zoomTransitionPluginVersion,
+      'enabled': true,
+      'keyframes': [],
+      'extensions': <String, dynamic>{},
+      'type': zoomTransitionEffectType,
+      'parameters': {
+        'sequenceId': seq['id'],
+        'trackId': track['id'],
+        'leftClipId': x.leftClipId,
+        'rightClipId': x.rightClipId,
+        'cut': cut.toJson(),
+        'before': x.before.toJson(),
+        'after': x.after.toJson(),
+        'mode': mode,
+      },
+    });
+  }
+  if (hasZoomTransitionEffects(d)) {
+    final features = List<String>.from(d['requiredFeatures'] as List);
+    if (!features.contains(zoomTransitionRequiredFeature)) {
+      d['requiredFeatures'] = [
+        ...features,
+        zoomTransitionRequiredFeature,
+      ];
+    }
+  } else {
+    d['requiredFeatures'] = [
+      for (final f in d['requiredFeatures'] as List)
+        if (f != zoomTransitionRequiredFeature) f,
+    ];
+  }
+  seq['version'] = version(seq['id']);
+  final result = ProjectDocument.fromJson(d);
+  requireLocalEditingWritable(result);
+  return result;
+}
+
 ProjectDocument _speedCurveEdit(
   ProjectDocument before,
   EditOperation op,
@@ -1248,7 +1377,8 @@ ProjectDocument _speedCurveEdit(
           type != wipeTransitionEffectType &&
           type != dipToColorTransitionEffectType &&
           type != irisWipeTransitionEffectType &&
-          type != clockWipeTransitionEffectType) {
+          type != clockWipeTransitionEffectType &&
+          type != zoomTransitionEffectType) {
         continue;
       }
       final p = e['parameters'] as Map?;
@@ -2293,6 +2423,10 @@ ProjectDocument applyEdit(
       operation is RemoveClockWipeTransition) {
     return _clockWipeTransitionEdit(before, operation, nextVersion, newId);
   }
+  if (operation is SetZoomTransition ||
+      operation is RemoveZoomTransition) {
+    return _zoomTransitionEdit(before, operation, nextVersion, newId);
+  }
   if (operation is SetSpeedCurve || operation is RemoveSpeedCurve) {
     return _speedCurveEdit(before, operation, nextVersion, newId);
   }
@@ -2744,6 +2878,8 @@ ProjectDocument applyEdit(
     case RemoveIrisWipeTransition():
     case SetClockWipeTransition():
     case RemoveClockWipeTransition():
+    case SetZoomTransition():
+    case RemoveZoomTransition():
     case SetSpeedCurve():
     case RemoveSpeedCurve():
     case SetFileLut():

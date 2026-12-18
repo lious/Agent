@@ -153,7 +153,8 @@ void requireWipeTransitionProfile(Map<String, dynamic> d) {
           !isWipeTransitionEffect(e) &&
           e['type'] != 'studio.fx/dipToColorTransition' &&
           e['type'] != 'studio.fx/irisWipeTransition' &&
-          e['type'] != 'studio.fx/clockWipeTransition') {
+          e['type'] != 'studio.fx/clockWipeTransition' &&
+          e['type'] != 'studio.fx/zoomTransition') {
         continue;
       }
       final op = e['parameters'] as Map?;

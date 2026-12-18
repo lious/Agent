@@ -163,7 +163,8 @@ void requirePushTransitionProfile(Map<String, dynamic> d) {
           type != 'studio.fx/wipeTransition' &&
           type != 'studio.fx/dipToColorTransition' &&
           type != 'studio.fx/irisWipeTransition' &&
-          type != 'studio.fx/clockWipeTransition') {
+          type != 'studio.fx/clockWipeTransition' &&
+          type != 'studio.fx/zoomTransition') {
         continue;
       }
       final op = e['parameters'] as Map?;

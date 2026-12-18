@@ -189,6 +189,15 @@ Map<String, dynamic> projectJsonWithSingleVideoTrack({
           if (f != 'studio.craft.clock-wipe-transition.v1') f,
       ];
     }
+    final hasZoom = remainingEffects.any(
+      (e) => e is Map && e['type'] == 'studio.fx/zoomTransition',
+    );
+    if (!hasZoom && d['requiredFeatures'] is List) {
+      d['requiredFeatures'] = [
+        for (final f in d['requiredFeatures'] as List)
+          if (f != 'studio.craft.zoom-transition.v1') f,
+      ];
+    }
     // G3: same for speed-curve effects owned by clips on removed video tracks.
     final hasSpeedCurve = remainingEffects.any(
       (e) => e is Map && e['type'] == 'studio.fx/speedCurve',
@@ -221,7 +230,8 @@ bool _keepEffectOnSingleVideoTrackCopy(
       raw['type'] == 'studio.fx/wipeTransition' ||
       raw['type'] == 'studio.fx/dipToColorTransition' ||
       raw['type'] == 'studio.fx/irisWipeTransition' ||
-      raw['type'] == 'studio.fx/clockWipeTransition') {
+      raw['type'] == 'studio.fx/clockWipeTransition' ||
+      raw['type'] == 'studio.fx/zoomTransition') {
     final params = raw['parameters'];
     if (params is Map &&
         keptVideoTrackId != null &&

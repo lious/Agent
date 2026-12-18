@@ -25,6 +25,7 @@ final class TimelineVideoPoint {
     this.dipToColor,
     this.irisWipe,
     this.clockWipe,
+    this.zoom,
   ]);
   final String clipId;
   final String? assetId, sourceVersion;
@@ -41,6 +42,7 @@ final class TimelineVideoPoint {
   final DipToColorTransitionSample? dipToColor;
   final IrisWipeTransitionSample? irisWipe;
   final ClockWipeTransitionSample? clockWipe;
+  final ZoomTransitionSample? zoom;
   bool get isGap => assetId == null;
 }
 
@@ -339,6 +341,16 @@ final class TimelineVideoGraph {
         boundaries.add(cut + after);
       }
     }
+    for (final e in zoomTransitionEffects(_document)) {
+      if (e['enabled'] == true) {
+        final p = e['parameters'] as Map;
+        final cut = zoomParamTime(p, 'cut'),
+            before = zoomParamTime(p, 'before'),
+            after = zoomParamTime(p, 'after');
+        boundaries.add(cut - before);
+        boundaries.add(cut + after);
+      }
+    }
     final times = boundaries.toList()..sort();
     Map<String, dynamic> node(TimelineVideoPoint p, Q time, int count) {
       final clip = _items.singleWhere((c) => c['id'] == p.clipId),
@@ -388,7 +400,28 @@ final class TimelineVideoGraph {
       };
       if (point.secondary != null) {
         recipe['secondary'] = node(point.secondary!, time, count);
-        if (point.clockWipe != null) {
+        if (point.zoom != null) {
+          final effect = zoomTransitionEffects(_document).singleWhere(
+            (e) =>
+                e['enabled'] == true &&
+                e['parameters']['leftClipId'] == point.clipId &&
+                e['parameters']['rightClipId'] == point.secondary!.clipId,
+          );
+          final p = effect['parameters'] as Map;
+          // Never emit mixFramesQ16 / lumaWipe / push / slide / wipe / dipToColor / irisWipe / clockWipe with zoom.
+          recipe['zoom'] = {
+            'mode': requireValidZoomMode(p['mode']),
+            'progress': [
+              for (var f = 0; f < count; f++)
+                zoomTransitionProgress(
+                  time + _frameRate.frameTime(BigInt.from(f)),
+                  zoomParamTime(p, 'cut'),
+                  zoomParamTime(p, 'before'),
+                  zoomParamTime(p, 'after'),
+                ).toJson(),
+            ],
+          };
+        } else if (point.clockWipe != null) {
           final effect = clockWipeTransitionEffects(_document).singleWhere(
             (e) =>
                 e['enabled'] == true &&
@@ -801,6 +834,41 @@ final class TimelineVideoGraph {
           ClockWipeTransitionSample(
             progress: clockWipeTransitionProgress(time, cut, before, after),
             direction: requireValidClockWipeDirection(p['direction']),
+          ),
+        );
+      }
+    }
+    for (final e in zoomTransitionEffects(_document)) {
+      if (e['enabled'] != true) continue;
+      final p = e['parameters'] as Map;
+      final cut = zoomParamTime(p, 'cut'),
+          before = zoomParamTime(p, 'before'),
+          after = zoomParamTime(p, 'after');
+      final begin = cut - before, length = before + after;
+      if (time >= begin && time < begin + length) {
+        final left = _items.singleWhere((c) => c['id'] == p['leftClipId']),
+            right = _items.singleWhere((c) => c['id'] == p['rightClipId']);
+        final a = _clipPoint(left, time), b = _clipPoint(right, time);
+        return TimelineVideoPoint(
+          a.clipId,
+          a.assetId,
+          a.sourceVersion,
+          a.sourceTime,
+          a.opacityQ16,
+          a.transform2d,
+          b,
+          0,
+          a.rasterEffects,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          ZoomTransitionSample(
+            progress: zoomTransitionProgress(time, cut, before, after),
+            mode: requireValidZoomMode(p['mode']),
           ),
         );
       }

@@ -35,6 +35,7 @@ void admitS2ProgramEffects({
   bool hasDipToColorTransition = false,
   bool hasIrisWipeTransition = false,
   bool hasClockWipeTransition = false,
+  bool hasZoomTransition = false,
 }) {
   for (final t in effectTypes) {
     // Types that start with "lut" but are not the admitted names still refuse.
@@ -94,6 +95,11 @@ void admitS2ProgramEffectsFromProjectJson(Map<String, dynamic> project) {
     'clockWipeTransition',
     'clock_wipe_transition',
   };
+  const zoomIds = {
+    'studio.fx/zoomTransition',
+    'zoomTransition',
+    'zoom_transition',
+  };
   final visual = <String>[
     for (final t in types)
       if (t == 'crop' ||
@@ -110,7 +116,8 @@ void admitS2ProgramEffectsFromProjectJson(Map<String, dynamic> project) {
           wipeIds.contains(t) ||
           dipToColorIds.contains(t) ||
           irisWipeIds.contains(t) ||
-          clockWipeIds.contains(t))
+          clockWipeIds.contains(t) ||
+          zoomIds.contains(t))
         t,
   ];
   final forAdmit = [
@@ -121,7 +128,8 @@ void admitS2ProgramEffectsFromProjectJson(Map<String, dynamic> project) {
           !wipeIds.contains(t) &&
           !dipToColorIds.contains(t) &&
           !irisWipeIds.contains(t) &&
-          !clockWipeIds.contains(t))
+          !clockWipeIds.contains(t) &&
+          !zoomIds.contains(t))
         t,
   ];
   final kinds = <String>[
@@ -135,6 +143,7 @@ void admitS2ProgramEffectsFromProjectJson(Map<String, dynamic> project) {
   final hasDipToColor = visual.any(dipToColorIds.contains);
   final hasIrisWipe = visual.any(irisWipeIds.contains);
   final hasClockWipe = visual.any(clockWipeIds.contains);
+  final hasZoom = visual.any(zoomIds.contains);
   admitS2ProgramEffects(
     effectTypes: forAdmit,
     transitionKinds: kinds,
@@ -145,5 +154,6 @@ void admitS2ProgramEffectsFromProjectJson(Map<String, dynamic> project) {
     hasDipToColorTransition: hasDipToColor,
     hasIrisWipeTransition: hasIrisWipe,
     hasClockWipeTransition: hasClockWipe,
+    hasZoomTransition: hasZoom,
   );
 }

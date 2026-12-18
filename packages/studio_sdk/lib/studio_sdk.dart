@@ -781,6 +781,7 @@ final class StudioWorkspace {
         dipToColor: point.dipToColor,
         irisWipe: point.irisWipe,
         clockWipe: point.clockWipe,
+        zoom: point.zoom,
         // Playback may use a sampling copy in _playbackSnapshot.
         assetDocument: _playbackSnapshot,
       );
@@ -852,6 +853,7 @@ final class StudioWorkspace {
     DipToColorTransitionSample? dipToColor,
     IrisWipeTransitionSample? irisWipe,
     ClockWipeTransitionSample? clockWipe,
+    ZoomTransitionSample? zoom,
     ProjectDocument? assetDocument,
   }) async {
     _requireMedia();
@@ -888,6 +890,7 @@ final class StudioWorkspace {
               dipToColor == null &&
               irisWipe == null &&
               clockWipe == null &&
+              zoom == null &&
               (mixQ16 < 0 || mixQ16 > 65536))) {
         throw const StudioException('DISSOLVE_POINT_INVALID');
       }
@@ -899,6 +902,7 @@ final class StudioWorkspace {
         if (dipToColor != null) 1,
         if (irisWipe != null) 1,
         if (clockWipe != null) 1,
+        if (zoom != null) 1,
       ].length;
       if (transitionCount > 1) {
         throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
@@ -946,6 +950,12 @@ final class StudioWorkspace {
           throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
         }
       }
+      if (zoom != null) {
+        requireValidZoomMode(zoom.mode);
+        if (zoom.progress < Q.of(0) || zoom.progress > Q.of(1)) {
+          throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+        }
+      }
       otherAsset = Map<String, dynamic>.from(
         (assetLookup.toJson()['assets'] as List).singleWhere(
           (a) => a['id'] == secondary.assetId,
@@ -976,7 +986,8 @@ final class StudioWorkspace {
           wipe == null &&
           dipToColor == null &&
           irisWipe == null &&
-          clockWipe == null)
+          clockWipe == null &&
+          zoom == null)
         'dissolve-v1': {
           'blob': otherAsset!['originalBlobHash'],
           'time': secondary.sourceTime.toJson(),
@@ -1048,6 +1059,15 @@ final class StudioWorkspace {
           'rasterEffects': otherRaster,
           ...clockWipe.toRecipe(),
         },
+      if (secondary != null && zoom != null)
+        'zoom-transition-cpu-v1': {
+          'blob': otherAsset!['originalBlobHash'],
+          'time': secondary.sourceTime.toJson(),
+          'opacityQ16': secondary.opacityQ16,
+          'transform2d': otherTransform,
+          'rasterEffects': otherRaster,
+          ...zoom.toRecipe(),
+        },
     });
     final cached = sourcePreviewCache.get(key);
     if (cached != null) return cached;
@@ -1100,7 +1120,8 @@ final class StudioWorkspace {
                   wipe == null &&
                   dipToColor == null &&
                   irisWipe == null &&
-                  clockWipe == null)
+                  clockWipe == null &&
+                  zoom == null)
               ? mixQ16
               : 0,
           lumaWipe: lumaWipe?.toRecipe(),
@@ -1110,6 +1131,7 @@ final class StudioWorkspace {
           dipToColor: dipToColor?.toRecipe(),
           irisWipe: irisWipe?.toRecipe(),
           clockWipe: clockWipe?.toRecipe(),
+          zoom: zoom?.toRecipe(),
         ),
       );
       if (epoch != _previewEpoch || _closed) {
@@ -1548,6 +1570,7 @@ final class StudioWorkspace {
       dipToColor: point.dipToColor,
       irisWipe: point.irisWipe,
       clockWipe: point.clockWipe,
+      zoom: point.zoom,
     );
     if (trackLiveProject && current.hash != liveAtStart.hash) {
       throw const StudioException('PREVIEW_PROJECT_CHANGED');
@@ -1794,6 +1817,38 @@ final class StudioWorkspace {
     expectedRevision: expectedRevision,
   );
 
+  ProjectDocument setZoomTransition(
+    String leftClipId,
+    String rightClipId,
+    Q before,
+    Q after, {
+    String mode = zoomTransitionDefaultMode,
+    required BigInt expectedRevision,
+  }) {
+    _requireMedia();
+    if (_media!.capabilities['zoomTransitionCpuV1'] != true) {
+      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+    }
+    return edit(
+      SetZoomTransition(
+        leftClipId,
+        rightClipId,
+        before,
+        after,
+        mode: mode,
+      ),
+      expectedRevision: expectedRevision,
+    );
+  }
+
+  ProjectDocument removeZoomTransition(
+    String effectId, {
+    required BigInt expectedRevision,
+  }) => edit(
+    RemoveZoomTransition(effectId),
+    expectedRevision: expectedRevision,
+  );
+
   /// G3: clip-owned speed curve (plan 2026-12-17). Pure Dart — no native
   /// capability gate. Syncs linear average-rate contract on the clip.
   ProjectDocument setSpeedCurve(
@@ -1954,6 +2009,10 @@ final class StudioWorkspace {
     }
     if (hasClockWipeTransitionEffects(document.toJson()) &&
         _media?.capabilities['clockWipeTransitionCpuV1'] != true) {
+      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+    }
+    if (hasZoomTransitionEffects(document.toJson()) &&
+        _media?.capabilities['zoomTransitionCpuV1'] != true) {
       throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
     }
 
@@ -2815,6 +2874,55 @@ final class StudioWorkspace {
                 'rasterEffects': right.rasterEffects,
             },
             clockWipe: point.clockWipe!.toRecipe(),
+          );
+          check();
+        }
+        for (final e in zoomTransitionEffects(definition)) {
+          if (e['enabled'] != true) continue;
+          if (qualifiedNodes.length >= 64) {
+            throw const StudioException('RESOURCE_EFFECT_QUALIFICATION_LIMIT');
+          }
+          if (_media!.capabilities['zoomTransitionCpuV1'] != true) {
+            throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+          }
+          qualifiedNodes.add('zoomTransition:${e['id']}');
+          final p = e['parameters'] as Map;
+          final midpoint =
+              zoomParamTime(p, 'cut') +
+              (zoomParamTime(p, 'after') - zoomParamTime(p, 'before')) /
+                  Q.of(2);
+          final point = graph.sampleFrame(midpoint), right = point.secondary!;
+          if (point.zoom == null) {
+            throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+          }
+          final primaryAsset = (definition['assets'] as List).singleWhere(
+                (v) => v['id'] == point.assetId,
+              ),
+              otherAsset = (definition['assets'] as List).singleWhere(
+                (v) => v['id'] == right.assetId,
+              );
+          final primary = await _blobs!.resolve(
+            primaryAsset['originalBlobHash'],
+          );
+          check();
+          final other = await _blobs!.resolve(otherAsset['originalBlobHash']);
+          check();
+          await engine.previewAsync(
+            primary,
+            point.sourceTime,
+            opacityQ16: point.opacityQ16,
+            transform2d: point.transform2d,
+            rasterEffects: point.rasterEffects,
+            secondary: {
+              'path': other.absolute.path,
+              'time': right.sourceTime.toJson(),
+              'indexed': true,
+              'opacityQ16': right.opacityQ16,
+              if (right.transform2d != null) 'transform2d': right.transform2d,
+              if (right.rasterEffects != null)
+                'rasterEffects': right.rasterEffects,
+            },
+            zoom: point.zoom!.toRecipe(),
           );
           check();
         }
