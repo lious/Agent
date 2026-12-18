@@ -3462,7 +3462,8 @@ final class StudioWorkspace {
     if (Q.fromJson(s['canvas']['pixelAspect']) != Q.of(1) ||
         s['workingColor'] != 'linear-rec709' ||
         s['outputColor'] != 'rec709' ||
-        contentHash(s['backgroundRGBA']) != contentHash([0, 0, 0, 1])) {
+        parseOpaqueSequenceBackgroundRgba(s['backgroundRGBA']) == null) {
+      // PEC G15: opaque [r, g, b, 1] admitted; transparent / invalid refused.
       throw const StudioException('CANVAS_RENDER_POLICY_NOT_IMPLEMENTED');
     }
     if (captureFrames.length > 4 ||

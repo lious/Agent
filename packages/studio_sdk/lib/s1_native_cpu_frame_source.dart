@@ -138,7 +138,7 @@ final class S1NativeCpuFrameSource {
         ),
         width: width,
         height: height,
-        rgba: opaqueBlackProgramRgba(width, height),
+        rgba: _backgroundFill(seq0, width, height),
       );
     }
 
@@ -192,6 +192,76 @@ final class S1NativeCpuFrameSource {
         }
       }
     }
+    final singleBackground = parseOpaqueSequenceBackgroundRgba(
+      seq['backgroundRGBA'],
+    );
+    if (singleBackground == null) {
+      throw const StudioException('TIMELINE_BACKGROUND_UNSUPPORTED');
+    }
+    if (!_isOpaqueBlack(singleBackground)) {
+      // PEC G15: gaps fill the canvas background; visible clips are sampled as
+      // straight-color + coverage layers (opacity applied once in the linear
+      // light stack) and composited over the opaque background cloth, so
+      // opacity < 1, crop, scale and letterbox reveal the background exactly
+      // as encodeS1 export does.
+      if (point.isGap) {
+        rgba = opaqueProgramBackgroundRgba(
+          graph.previewWidth,
+          graph.previewHeight,
+          singleBackground,
+        );
+        width = graph.previewWidth;
+        height = graph.previewHeight;
+      } else {
+        final layerSample = previewLayerDocumentAt;
+        if (layerSample == null) {
+          // Without coverage sampling the clip is already blended onto black;
+          // refuse rather than silently show black where background shows.
+          throw const StudioException('CANVAS_RENDER_POLICY_NOT_IMPLEMENTED');
+        }
+        final ProjectDocument layerDoc;
+        if (point.opacityQ16 == 65536) {
+          layerDoc = doc;
+        } else {
+          layerDoc = ProjectDocument.fromJson(
+            projectJsonWithFullOpacityForTrackStack(
+              Map<String, dynamic>.from(doc.toJson()),
+              clipId: point.clipId,
+            ),
+          );
+        }
+        final layer = await layerSample(layerDoc, time);
+        var lw = layer.width;
+        var lh = layer.height;
+        var lrgba = Uint8List.fromList(layer.rgba);
+        final cw = graph.previewWidth;
+        final ch = graph.previewHeight;
+        if (lw != cw || lh != ch) {
+          final fitted = fitProgramRgbaIntoOutput(
+            sourceWidth: lw,
+            sourceHeight: lh,
+            sourceRgba: lrgba,
+            outputWidth: cw,
+            outputHeight: ch,
+            padAlpha: 0,
+          );
+          lw = fitted.width;
+          lh = fitted.height;
+          lrgba = fitted.rgba;
+        }
+        if (lw != cw || lh != ch || lrgba.length != cw * ch * 4) {
+          throw const StudioException('S5_TRACK_STACK_SIZE_MISMATCH');
+        }
+        rgba = await _stackOverBackground(
+          width: cw,
+          height: ch,
+          backgroundRgba8: singleBackground,
+          layers: [(rgba: lrgba, opacityQ16: point.opacityQ16)],
+        );
+        width = cw;
+        height = ch;
+      }
+    }
     return ProgramFramePixels(
       frame: ProgramFrame(
         deliveryFrameIndex: input.deliveryFrameIndex,
@@ -201,6 +271,54 @@ final class S1NativeCpuFrameSource {
       width: width,
       height: height,
       rgba: rgba,
+    );
+  }
+
+  static bool _isOpaqueBlack(List<int> bg) =>
+      bg[0] == 0 && bg[1] == 0 && bg[2] == 0;
+
+  /// PEC G15: background fill for frames without visible video. Opaque black
+  /// keeps the legacy buffer; invalid backgrounds refuse fail-closed.
+  static Uint8List _backgroundFill(Map seq, int width, int height) {
+    final bg = parseOpaqueSequenceBackgroundRgba(seq['backgroundRGBA']);
+    if (bg == null) {
+      throw const StudioException('CANVAS_RENDER_POLICY_NOT_IMPLEMENTED');
+    }
+    if (_isOpaqueBlack(bg)) return opaqueBlackProgramRgba(width, height);
+    return opaqueProgramBackgroundRgba(width, height, bg);
+  }
+
+  /// PEC G15: stack [layers] bottom-to-top over an opaque [backgroundRgba8]
+  /// cloth. A fully opaque background layer is prepended so the native G12
+  /// linear-light stack (which starts from black) yields the same result as
+  /// the pure-Dart reference initialized with the background.
+  Future<Uint8List> _stackOverBackground({
+    required int width,
+    required int height,
+    required List<int> backgroundRgba8,
+    required List<({Uint8List rgba, int opacityQ16})> layers,
+  }) async {
+    final nativeCompose = composeVideoTrackStack;
+    if (nativeCompose != null) {
+      final bgLayer = opaqueProgramBackgroundRgba(
+        width,
+        height,
+        backgroundRgba8,
+      );
+      return nativeCompose(
+        width: width,
+        height: height,
+        layers: [(rgba: bgLayer, opacityQ16: 65536), ...layers],
+      );
+    }
+    return composeVideoTrackStackLinearLightReference(
+      width: width,
+      height: height,
+      layers: [
+        for (final l in layers)
+          LinearTrackStackLayer(rgba: l.rgba, opacityQ16: l.opacityQ16),
+      ],
+      backgroundRgba8: backgroundRgba8,
     );
   }
 
@@ -313,14 +431,24 @@ final class S1NativeCpuFrameSource {
       layers.add((rgba: rgba, opacityQ16: point.opacityQ16));
     }
 
+    final stackBackground = parseOpaqueSequenceBackgroundRgba(
+      seq['backgroundRGBA'],
+    );
+    if (stackBackground == null) {
+      throw const StudioException('TIMELINE_BACKGROUND_UNSUPPORTED');
+    }
     final Uint8List acc;
     final nativeCompose = composeVideoTrackStack;
-    if (nativeCompose != null) {
-      acc = await nativeCompose(
+    if (!_isOpaqueBlack(stackBackground)) {
+      // PEC G15: opaque non-black canvas background under the G12 stack.
+      acc = await _stackOverBackground(
         width: width,
         height: height,
+        backgroundRgba8: stackBackground,
         layers: layers,
       );
+    } else if (nativeCompose != null) {
+      acc = await nativeCompose(width: width, height: height, layers: layers);
     } else {
       acc = composeVideoTrackStackLinearLightReference(
         width: width,

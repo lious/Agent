@@ -67,14 +67,15 @@ final class TimelineVideoGraph {
       throw const StudioException('CAPTION_RENDER_POLICY_NOT_IMPLEMENTED');
     }
     duration = Q.fromJson(s['duration']);
-    final bg = s['backgroundRGBA'] as List;
-    if (bg.length != 4 ||
-        bg[0] != 0 ||
-        bg[1] != 0 ||
-        bg[2] != 0 ||
-        bg[3] != 1) {
+    // PEC G15: any opaque [r, g, b, 1] canvas background is admitted;
+    // transparent (a != 1), out-of-range or non-finite values stay refused.
+    final parsedBackground = parseOpaqueSequenceBackgroundRgba(
+      s['backgroundRGBA'],
+    );
+    if (parsedBackground == null) {
       throw const StudioException('TIMELINE_BACKGROUND_UNSUPPORTED');
     }
+    backgroundRgba8 = parsedBackground;
     final canvas = s['canvas'];
     if (Q.fromJson(canvas['pixelAspect']) != Q.of(1)) {
       throw const StudioException('TIMELINE_PIXEL_ASPECT_UNSUPPORTED');
@@ -150,6 +151,9 @@ final class TimelineVideoGraph {
   late final Map<String, dynamic> _document;
   late final FrameRate _frameRate;
   late final int previewWidth, previewHeight;
+
+  /// PEC G15: quantized opaque canvas background `[R, G, B, 255]`.
+  late final List<int> backgroundRgba8;
   late final List<Map<String, dynamic>> _items;
 
   /// G13: the whole-segment encoder writes one static rasterEffects per clip,
