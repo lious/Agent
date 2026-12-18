@@ -94,6 +94,20 @@ bool upperTrackIrisWipeAdmitted({
       trackId: trackId,
     );
 
+/// PEC G23: Returns true iff [trackId] is a non-bottom visible video track
+/// carrying a clockWipe transition (routed through the pure-Dart
+/// coverage-preserving hard-edge polar sector path).
+bool upperTrackClockWipeAdmitted({
+  required List<Map<String, dynamic>> visibleVideoTracks,
+  required String trackId,
+  required bool isClockWipeTransition,
+}) =>
+    isClockWipeTransition &&
+    !isBottomVisibleVideoTrack(
+      visibleVideoTracks: visibleVideoTracks,
+      trackId: trackId,
+    );
+
 /// PEC G12 §3.6 + G17 §2.1: non-dissolve transitions on non-bottom visible
 /// video tracks are refused identically on preview and export with
 /// S5_MULTITRACK_UPPER_TRANSITION_UNSUPPORTED.
@@ -111,6 +125,7 @@ void admitMultiTrackLayerTransition({
   bool isSlideTransition = false,
   bool isDipToColorTransition = false,
   bool isIrisWipeTransition = false,
+  bool isClockWipeTransition = false,
 }) {
   if (!hasTransition) return;
   if (isCrossDissolve) return;
@@ -119,6 +134,7 @@ void admitMultiTrackLayerTransition({
   if (isSlideTransition) return;
   if (isDipToColorTransition) return;
   if (isIrisWipeTransition) return;
+  if (isClockWipeTransition) return;
   if (!isBottomVisibleVideoTrack(
     visibleVideoTracks: visibleVideoTracks,
     trackId: trackId,

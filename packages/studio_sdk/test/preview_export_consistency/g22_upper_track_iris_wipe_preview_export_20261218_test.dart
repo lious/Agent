@@ -603,7 +603,7 @@ void main() {
       }
     });
 
-    test('S7: upper zoom / clockWipe still fail closed on preview & export; upper irisWipe admitted with preview == export', () async {
+    test('S7: upper zoom still fails closed on preview & export; upper clockWipe (G23) & irisWipe admitted with preview == export', () async {
       if (lib == null) fail('native libstudio_media.so required');
       final m = await media('s7');
       final w = await _imported(m.root, lib, 'g22-s7-zoom', [m.red, m.blue, m.green]);
@@ -614,13 +614,15 @@ void main() {
       await expectLater(() => _preview(w, 15), _unsupported);
       await expectLater(() => _exportCaptures(w, m.root, 's7-zoom-out', [15]), _unsupported);
 
+      // PEC G23 admitted upper-track clockWipe; verify preview == export.
       final wc = await _imported(m.root, lib, 'g22-s7-clock', [m.red, m.blue, m.green]);
       addTearDown(wc.close);
       final bc = _setupTwoTrackUpper(wc);
       wc.edit(SetClockWipeTransition(bc.upperLeftId, bc.upperRightId, _sixth, _sixth),
           expectedRevision: wc.current.revision);
-      await expectLater(() => _preview(wc, 15), _unsupported);
-      await expectLater(() => _exportCaptures(wc, m.root, 's7-clock-out', [15]), _unsupported);
+      final pc = await _preview(wc, 15);
+      final ec = (await _exportCaptures(wc, m.root, 's7-clock-out', [15]))[15]!;
+      expect(_bytesEqual(pc, ec), isTrue, reason: 'G23 upper clockWipe preview == export');
 
       // Upper lumaWipe: record the observed refusal code honestly (plan lists
       // lumaWipe among the still-rejected upper transitions "where constructible").
