@@ -109,3 +109,105 @@ Uint8List composeStillAlphaBlackComposite({
   }
   return out;
 }
+
+/// PEC G28: true when the sampled clip may take the joint "G27 still alpha x
+/// G26 clip mask" path. Document-level facts only (image asset, no sampled
+/// transform2d / crop / colorBasic, not in a transition window, and the clip
+/// carries an admitted G26 mask). PNG header subset checks are done by the
+/// SDK decoder. Does not change [stillImageAlphaEligible].
+bool stillImageAlphaMaskEligible({
+  required Map<String, dynamic> project,
+  required String clipId,
+  required String assetId,
+  Map<String, double>? transform2d,
+  Map<String, Map<String, double>>? rasterEffects,
+  bool inTransitionWindow = false,
+}) {
+  final asset = _assetById(project, assetId);
+  if (asset == null || asset['kind'] != 'image') return false;
+  if (transform2d != null || rasterEffects != null || inTransitionWindow) {
+    return false;
+  }
+  return clipMaskSpec(project, clipId) != null;
+}
+
+void _checkMask(
+  Uint8List rgba,
+  int width,
+  int height,
+  Uint8List maskGray,
+  int maskWidth,
+  int maskHeight,
+) {
+  _check(rgba, width, height);
+  if (maskWidth != width ||
+      maskHeight != height ||
+      maskGray.length != width * height) {
+    _refuse();
+  }
+}
+
+/// Coverage frame: C' = round(A * m), straight RGB kept, C' == 0 clears RGB.
+/// m = g / 255 (1 - g / 255 when [invert]). Opacity is applied once later.
+Uint8List composeStillAlphaMaskCoverageLayer({
+  required Uint8List rgba,
+  required int width,
+  required int height,
+  required Uint8List maskGray,
+  required int maskWidth,
+  required int maskHeight,
+  bool invert = false,
+}) {
+  _checkMask(rgba, width, height, maskGray, maskWidth, maskHeight);
+  final out = Uint8List.fromList(rgba);
+  for (var i = 0; i < width * height; i++) {
+    final o = i * 4;
+    final g = maskGray[i];
+    final c = invert
+        ? (rgba[o + 3] * (255 - g) / 255).round()
+        : (rgba[o + 3] * g / 255).round();
+    out[o + 3] = c;
+    if (c == 0) {
+      out[o] = 0;
+      out[o + 1] = 0;
+      out[o + 2] = 0;
+    }
+  }
+  return out;
+}
+
+/// Black-composite frame: a_eff = (A / 255) * m * (opacityQ16 / 65536);
+/// each channel encodeBt709(decodeBt709(v) * a_eff); alpha 255.
+Uint8List composeStillAlphaMaskBlackComposite({
+  required Uint8List rgba,
+  required int width,
+  required int height,
+  required Uint8List maskGray,
+  required int maskWidth,
+  required int maskHeight,
+  required int opacityQ16,
+  bool invert = false,
+}) {
+  _checkMask(rgba, width, height, maskGray, maskWidth, maskHeight);
+  if (opacityQ16 < 0 || opacityQ16 > 65536) _refuse();
+  final out = Uint8List(rgba.length);
+  final opacity = opacityQ16 / 65536;
+  for (var i = 0; i < width * height; i++) {
+    final o = i * 4;
+    final g = maskGray[i];
+    final m = (invert ? 255 - g : g) / 255;
+    final a = rgba[o + 3];
+    out[o + 3] = 255;
+    if (a == 255 && m == 1 && opacityQ16 == 65536) {
+      out[o] = rgba[o];
+      out[o + 1] = rgba[o + 1];
+      out[o + 2] = rgba[o + 2];
+      continue;
+    }
+    final aEff = (a / 255) * m * opacity;
+    for (var ch = 0; ch < 3; ch++) {
+      out[o + ch] = aEff == 0 ? 0 : encodeBt709(decodeBt709(rgba[o + ch]) * aEff);
+    }
+  }
+  return out;
+}

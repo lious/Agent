@@ -1383,6 +1383,10 @@ final class StudioWorkspace {
   /// means the blob is outside the G27 subset (keep the native frame).
   final Map<String, StillRgbaImage?> _stillAlphaCache = {};
 
+  /// PEC G28: the most recent frame produced by the joint still-alpha x clip
+  /// mask step; [_applyClipMaskIfAny] skips it so the mask is not applied twice.
+  SourcePreviewFrame? _g28HandledFrame;
+
   /// PEC G27: replace the native frame of an admitted still image (8-bit
   /// non-interlaced RGBA / gray+alpha PNG, even size, some alpha < 255, no
   /// transform2d / crop / colorBasic / transition / G26 mask) with the Dart
@@ -1407,7 +1411,14 @@ final class StudioWorkspace {
       rasterEffects: point.rasterEffects,
       inTransitionWindow: point.secondary != null,
     )) {
-      return frame;
+      return _applyStillAlphaMaskIfAny(
+        json,
+        assetDocument,
+        point,
+        frame,
+        assetId,
+        layerCoverage: layerCoverage,
+      );
     }
     Map? asset;
     for (final a in assetDocument.toJson()['assets'] as List) {
@@ -1451,6 +1462,90 @@ final class StudioWorkspace {
     });
   }
 
+  /// PEC G28: transparent still (G27 header subset, even size, some alpha
+  /// < 255, no transform2d / crop / colorBasic / transition) that carries an
+  /// admitted G26 clip mask. Replaces the native frame with the Dart-decoded
+  /// straight RGBA and multiplies the still alpha by the mask coverage in the
+  /// same step. Out-of-subset stills keep the native frame (G26 then applies
+  /// the mask unchanged); corrupt in-subset PNGs fail closed.
+  Future<SourcePreviewFrame> _applyStillAlphaMaskIfAny(
+    Map<String, dynamic> json,
+    ProjectDocument assetDocument,
+    TimelineVideoPoint point,
+    SourcePreviewFrame frame,
+    String assetId, {
+    required bool layerCoverage,
+  }) async {
+    if (!stillImageAlphaMaskEligible(
+      project: json,
+      clipId: point.clipId,
+      assetId: assetId,
+      transform2d: point.transform2d,
+      rasterEffects: point.rasterEffects,
+      inTransitionWindow: point.secondary != null,
+    )) {
+      return frame;
+    }
+    Map? asset;
+    for (final a in assetDocument.toJson()['assets'] as List) {
+      if (a is Map && a['id'] == assetId) {
+        asset = a;
+        break;
+      }
+    }
+    final hash = asset?['originalBlobHash'];
+    if (hash is! String) return frame;
+    StillRgbaImage? img;
+    if (_stillAlphaCache.containsKey(hash)) {
+      img = _stillAlphaCache[hash];
+    } else {
+      final file = await resolveBlob(hash);
+      img = decodeStillAlphaPng(await file.readAsBytes());
+      _stillAlphaCache[hash] = img;
+    }
+    if (img == null || !img.hasTransparency) return frame;
+    if (img.width != frame.width || img.height != frame.height) return frame;
+    final spec = clipMaskSpec(json, point.clipId);
+    if (spec == null) return frame;
+    var mask = _clipMaskCache[spec.blobHash];
+    if (mask == null) {
+      final file = await resolveBlob(spec.blobHash);
+      mask = decodeMaskGrayPng(await file.readAsBytes());
+      _clipMaskCache[spec.blobHash] = mask;
+    }
+    final rgba = layerCoverage
+        ? composeStillAlphaMaskCoverageLayer(
+            rgba: img.rgba,
+            width: img.width,
+            height: img.height,
+            maskGray: mask.gray,
+            maskWidth: mask.width,
+            maskHeight: mask.height,
+            invert: spec.invert,
+          )
+        : composeStillAlphaMaskBlackComposite(
+            rgba: img.rgba,
+            width: img.width,
+            height: img.height,
+            maskGray: mask.gray,
+            maskWidth: mask.width,
+            maskHeight: mask.height,
+            opacityQ16: point.opacityQ16,
+            invert: spec.invert,
+          );
+    final replaced = SourcePreviewFrame({
+      'width': frame.width,
+      'height': frame.height,
+      'rgba': rgba,
+      'pts': frame.pts.toString(),
+      'startPts': frame.startPts.toString(),
+      'timeBase': frame.timeBase.toJson(),
+      'packetsRead': frame.packetsRead,
+    });
+    _g28HandledFrame = replaced;
+    return replaced;
+  }
+
   /// PEC G26: apply the sampled clip's admitted mask (if any) to a frame
   /// produced by the shared preview/export sampling path.
   Future<SourcePreviewFrame> _applyClipMaskIfAny(
@@ -1459,6 +1554,11 @@ final class StudioWorkspace {
     SourcePreviewFrame frame, {
     required bool layerCoverage,
   }) async {
+    final handled = _g28HandledFrame;
+    if (handled != null && identical(handled, frame)) {
+      _g28HandledFrame = null;
+      return frame;
+    }
     final json = document.toJson();
     final spec = clipMaskSpec(json, point.clipId);
     if (spec == null) return frame;
