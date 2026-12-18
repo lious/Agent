@@ -66,6 +66,20 @@ bool upperTrackSlideAdmitted({
       trackId: trackId,
     );
 
+/// PEC G21: Returns true iff [trackId] is a non-bottom visible video track
+/// carrying a dipToColor transition (routed through the pure-Dart
+/// coverage-preserving two-phase dip-to-color path).
+bool upperTrackDipToColorAdmitted({
+  required List<Map<String, dynamic>> visibleVideoTracks,
+  required String trackId,
+  required bool isDipToColorTransition,
+}) =>
+    isDipToColorTransition &&
+    !isBottomVisibleVideoTrack(
+      visibleVideoTracks: visibleVideoTracks,
+      trackId: trackId,
+    );
+
 /// PEC G12 §3.6 + G17 §2.1: non-dissolve transitions on non-bottom visible
 /// video tracks are refused identically on preview and export with
 /// S5_MULTITRACK_UPPER_TRANSITION_UNSUPPORTED.
@@ -81,12 +95,14 @@ void admitMultiTrackLayerTransition({
   bool isWipeTransition = false,
   bool isPushTransition = false,
   bool isSlideTransition = false,
+  bool isDipToColorTransition = false,
 }) {
   if (!hasTransition) return;
   if (isCrossDissolve) return;
   if (isWipeTransition) return;
   if (isPushTransition) return;
   if (isSlideTransition) return;
+  if (isDipToColorTransition) return;
   if (!isBottomVisibleVideoTrack(
     visibleVideoTracks: visibleVideoTracks,
     trackId: trackId,
