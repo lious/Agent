@@ -218,13 +218,16 @@ List<Map> admittedClipEffects(Map<String, dynamic> project, Map clip) {
       validatedTransformPoints(e, clip);
     }
     if (type == 'crop' || type == 'colorBasic') {
-      if ((e['keyframes'] as List).isNotEmpty) {
-        throw const StudioException('RASTER_ANIMATION_NOT_IMPLEMENTED');
-      }
+      // G13: admitted hold/linear crop / colorBasic keyframes are sampled per
+      // delivery frame by clipRasterEffects; frame-by-frame paths no longer
+      // refuse them. The whole-segment encoderSegment path still refuses.
       validateStaticRaster(
         type,
         Map<String, dynamic>.from(e['parameters'] as Map),
       );
+      if ((e['keyframes'] as List).isNotEmpty) {
+        validatedRasterPoints(project, e, clip);
+      }
     }
     result.add(e);
   }
@@ -559,18 +562,157 @@ Map<String, Map<String, double>> captureRasterEffects(
   );
 }
 
-Map<String, Map<String, double>>? clipRasterEffects(
+/// G13: validates crop / colorBasic keyframes (hold / linear only).
+List<Map> validatedRasterPoints(
   Map<String, dynamic> project,
+  Map effect,
   Map clip,
 ) {
+  final type = effect['type'] as String;
+  final defaults = switch (type) {
+    'crop' => identityCrop,
+    'colorBasic' => identityColorBasic,
+    _ => throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE'),
+  };
+  validateStaticRaster(
+    type,
+    Map<String, dynamic>.from(effect['parameters'] as Map),
+  );
+  final points = List<Map>.from(effect['keyframes']);
+  if (points.length > 256) {
+    throw const StudioException('RASTER_KEYFRAME_LIMIT');
+  }
+  final rate = project['sequences'][0]['frameRate'];
+  final fps = FrameRate(rate['n'], rate['d']);
+  final seen = <String>{};
+  final duration = Q.fromJson(clip['timelineRange']['duration']);
+  for (final k in points) {
+    final param = k['param'];
+    if (param is! String || !defaults.containsKey(param)) {
+      throw const StudioException('RASTER_PARAMETERS_UNSUPPORTED');
+    }
+    if (k['easing'] != null ||
+        !['hold', 'linear'].contains(k['interpolation'])) {
+      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+    }
+    final value = k['value'];
+    if (value is! num || !value.isFinite) {
+      throw const StudioException('RASTER_PARAMETERS_UNSUPPORTED');
+    }
+    validateStaticRaster(type, {
+      for (final e in (effect['parameters'] as Map).entries)
+        e.key as String: (e.value as num).toDouble(),
+      param: value.toDouble(),
+    });
+    final t = Q.fromJson(k['localTime']);
+    if (t < Q.of(0) || t > duration) {
+      throw const StudioException('KEYFRAME_OUT_OF_RANGE');
+    }
+    if (!seen.add('$param:${t.toJson()}')) {
+      throw const StudioException('DUPLICATE_KEYFRAME');
+    }
+    if (fps.quantize(t, Rounding.tiesToEven) != t) {
+      throw const StudioException('KEYFRAME_NOT_ON_FRAME');
+    }
+  }
+  points.sort((a, b) {
+    final c = Q.fromJson(a['localTime']).compareTo(Q.fromJson(b['localTime']));
+    if (c != 0) return c;
+    return (a['param'] as String).compareTo(b['param'] as String);
+  });
+  return points;
+}
+
+/// G13: per-parameter hold/linear evaluation with exactly the same semantics
+/// as [transformValueAt] (clip-local time, endpoint hold, half-open [a,b)).
+double rasterValueAt(Map effect, String param, Q time, {List<Map>? points}) {
+  final type = effect['type'];
+  final defaults = type == 'crop'
+      ? identityCrop
+      : type == 'colorBasic'
+      ? identityColorBasic
+      : throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+  if (!defaults.containsKey(param)) {
+    throw const StudioException('RASTER_PARAMETERS_UNSUPPORTED');
+  }
+  final keys =
+      (points ?? List<Map>.from(effect['keyframes']))
+          .where((k) => k['param'] == param)
+          .toList()
+        ..sort(
+          (a, b) =>
+              Q.fromJson(a['localTime']).compareTo(Q.fromJson(b['localTime'])),
+        );
+  if (keys.isEmpty) {
+    return (effect['parameters'][param] as num).toDouble();
+  }
+  if (time <= Q.fromJson(keys.first['localTime'])) {
+    return (keys.first['value'] as num).toDouble();
+  }
+  var lo = 1, hi = keys.length;
+  while (lo < hi) {
+    final mid = (lo + hi) ~/ 2;
+    if (time < Q.fromJson(keys[mid]['localTime'])) {
+      hi = mid;
+    } else {
+      lo = mid + 1;
+    }
+  }
+  if (lo == keys.length) return (keys.last['value'] as num).toDouble();
+  final left = keys[lo - 1],
+      right = keys[lo],
+      a = Q.fromJson(left['localTime']),
+      b = Q.fromJson(right['localTime']);
+  final v = (left['value'] as num).toDouble();
+  if (left['interpolation'] == 'hold') return v;
+  final alpha = (time - a) / (b - a);
+  return v +
+      ((right['value'] as num).toDouble() - v) *
+          (alpha.n.toDouble() / alpha.d.toDouble());
+}
+
+/// True when an enabled crop / colorBasic effect on [clip] carries keyframes.
+bool clipHasAnimatedRaster(Map<String, dynamic> project, Map clip) {
+  for (final e in admittedClipEffects(project, clip)) {
+    if (['crop', 'colorBasic'].contains(e['type']) &&
+        e['enabled'] != false &&
+        (e['keyframes'] as List).isNotEmpty) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/// Static crop / colorBasic for [clip]; with [localTime] (clip-local project
+/// seconds) animated effects are sampled at that time. Without [localTime]
+/// animated effects are sampled at clip-local 0 (eligibility checks only).
+Map<String, Map<String, double>>? clipRasterEffects(
+  Map<String, dynamic> project,
+  Map clip, [
+  Q? localTime,
+]) {
   final result = <String, Map<String, double>>{};
   for (final e in admittedClipEffects(project, clip)) {
     if (!['crop', 'colorBasic'].contains(e['type']) || e['enabled'] == false) {
       continue;
     }
-    final p = (e['parameters'] as Map).map(
-      (k, v) => MapEntry(k as String, (v as num).toDouble()),
-    );
+    Map<String, double> p;
+    if ((e['keyframes'] as List).isNotEmpty) {
+      final points = validatedRasterPoints(project, e, clip);
+      final defaults = e['type'] == 'crop' ? identityCrop : identityColorBasic;
+      final t = localTime ?? Q.of(0);
+      p = {
+        for (final k in defaults.keys)
+          k: rasterValueAt(e, k, t, points: points),
+      };
+      // Independent curves may cross after interpolation: fail closed, never
+      // clamp or swap, identically for preview and export.
+      validateStaticRaster(e['type'] as String, Map<String, dynamic>.from(p));
+    } else {
+      p = (e['parameters'] as Map).map(
+        (k, v) => MapEntry(k as String, (v as num).toDouble()),
+      );
+    }
     final defaults = e['type'] == 'crop' ? identityCrop : identityColorBasic;
     if (defaults.keys.any((k) => p[k] != defaults[k])) {
       result[e['type'] as String] = p;

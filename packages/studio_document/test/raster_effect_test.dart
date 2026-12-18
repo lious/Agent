@@ -111,8 +111,32 @@ void main() {
       },
     ];
     final preservedAnimation = ProjectDocument.fromJson(unknown);
+    // G13: admitted hold/linear crop keyframes are now sampled per delivery
+    // frame, so admission passes (capability lift, not a relaxed assertion);
+    // the document is still preserved. encoderSegment keeps refusing.
+    final beforeAnimation = preservedAnimation.toJson();
     expect(
       () => requireLocalEditingWritable(preservedAnimation),
+      returnsNormally,
+    );
+    expect(preservedAnimation.toJson(), beforeAnimation);
+    final animatedClip = preservedAnimation
+        .toJson()['sequences'][0]['tracks'][0]['items'][0];
+    expect(
+      clipRasterEffects(
+        preservedAnimation.toJson(),
+        animatedClip as Map,
+        Q.of(1, 2),
+      )!['crop']!['left'],
+      .25,
+    );
+    expect(
+      () => TimelineVideoGraph(preservedAnimation).encoderSegment(
+        'dissolve-left',
+        originalPath: '/a',
+        streamIndex: 0,
+        frameRate: FrameRate(30, 1),
+      ),
       throwsA(
         isA<StudioException>().having(
           (e) => e.code,
