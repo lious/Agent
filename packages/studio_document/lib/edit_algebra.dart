@@ -16,6 +16,7 @@ part 'audio_routes.dart';
 part 'clip_gain_edit.dart';
 part 'transform_edit.dart';
 part 'raster_keyframe_edit.dart';
+part 'sequence_background_edit.dart';
 part 'nest_edit.dart';
 
 typedef VersionAllocator = String Function(String entityId);
@@ -2401,6 +2402,9 @@ ProjectDocument applyEdit(
       operation is RemoveRasterEffectKeyframe) {
     return _rasterKeyframeEdit(before, operation, nextVersion, newId);
   }
+  if (operation is SetSequenceBackgroundRgba) {
+    return _setSequenceBackgroundRgba(before, operation, nextVersion);
+  }
   if (operation is SetDissolve || operation is RemoveDissolve) {
     return _dissolveEdit(before, operation, nextVersion, newId);
   }
@@ -2904,6 +2908,8 @@ ProjectDocument applyEdit(
     case RemoveTransformKeyframe():
     case SetRasterEffectKeyframe():
     case RemoveRasterEffectKeyframe():
+    case SetSequenceBackgroundRgba():
+      throw StateError('Handled sequence background edit');
     case SetMasterAudio():
     case SetAudioBusRoutes():
       throw StateError('Handled master audio edit');
