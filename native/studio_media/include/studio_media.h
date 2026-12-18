@@ -30,6 +30,12 @@ char *sm_program_yuv420_preview_pixels(uint64_t handle, const char *ns,
                                        const char *recipe_json);
 /* Actual local Pulse service playback; no wall-clock interpolation. */
 char *sm_playback(uint64_t handle, const char *ns, const char *recipe);
+/* PEC G12: straight BT.709 RGB + 8-bit geometric coverage alpha C (rejects opacityQ16). */
+char *sm_preview_layer_coverage(uint64_t handle, const char *ns,
+                                const char *closed_recipe_json);
+/* PEC G12: CPU FP32 linear-light premultiplied source-over stack. */
+char *sm_compose_video_track_stack(uint64_t handle, const char *ns,
+                                   const char *recipe_json);
 void sm_string_free(char *text);
 #ifdef __cplusplus
 }

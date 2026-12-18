@@ -453,10 +453,15 @@ Transform2d transform2d(const J &recipe) {
 // timeline preview and the actual encoder frame. FP32 reference, not GPU FP16.
 void render_opacity_frame(AVFrame *dst, AVFrame *source, int opacity,
                           SwsContext *&scaler,
-                          const std::function<void()> &check, const Transform2d &transform = {}, std::vector<float> *linear_capture=nullptr) {
+                          const std::function<void()> &check, const Transform2d &transform = {}, std::vector<float> *linear_capture=nullptr,
+                          std::vector<uint8_t> *layer_rgba_out = nullptr) {
   const bool transformed=!transform.matrix_identity();
-  ok(av_frame_make_writable(dst));
+  if (!layer_rgba_out) ok(av_frame_make_writable(dst));
   if (!source) {
+    if (layer_rgba_out) {
+      layer_rgba_out->assign(static_cast<size_t>(dst->width) * dst->height * 4, 0);
+      return;
+    }
     for (int p = 0; p < 3; ++p)
       for (int y = 0; y < (p ? dst->height / 2 : dst->height); ++y)
         std::memset(dst->data[p] + y * dst->linesize[p], p ? 128 : 16,
@@ -472,7 +477,7 @@ void render_opacity_frame(AVFrame *dst, AVFrame *source, int opacity,
     throw Error("COLOR_POLICY_REQUIRED");
   if (opacity < 0 || opacity > 65536) throw Error("OPACITY_RANGE");
   const int *cs = sws_getCoefficients(SWS_CS_ITU709);
-  if (opacity == 65536 && transform.identity() && !linear_capture) {
+  if (opacity == 65536 && transform.identity() && !linear_capture && !layer_rgba_out) {
     scaler = sws_getCachedContext(scaler, source->width, source->height,
       static_cast<AVPixelFormat>(source->format), dst->width, dst->height,
       AV_PIX_FMT_YUV420P, SWS_BILINEAR, nullptr, nullptr, nullptr);
@@ -510,6 +515,7 @@ void render_opacity_frame(AVFrame *dst, AVFrame *source, int opacity,
                 static_cast<size_t>(source->width)*4);
   }
   if(linear_capture)linear_capture->assign(static_cast<size_t>(source->width)*source->height*3,0.f);
+  if(layer_rgba_out)layer_rgba_out->assign(static_cast<size_t>(source->width)*source->height*4,0);
   std::array<float,256> linear_lut{};
   std::array<uint8_t,256> lut{};
   auto encode=[](float linear){const float v=linear<.018f?4.5f*linear:1.099f*std::pow(linear,.45f)-.099f;return static_cast<uint8_t>(std::clamp(std::lround(v*255.f),0L,255L));};
@@ -550,16 +556,23 @@ void render_opacity_frame(AVFrame *dst, AVFrame *source, int opacity,
             for(int c=0;c<3;c++)rgb[c]+=linear_lut[input[(static_cast<size_t>(py)*source->width+px)*4+c]]*w;
           }
         }
+        const size_t at=(static_cast<size_t>(y)*source->width+x)*4;
         if(alpha>0){
           // Colour is straight LINEAR within covered content. Contrast must not
           // create colour outside transparent crop/transform coverage.
           for(auto &c:rgb)c=((c/alpha)*exposure-.18)*transform.contrast+.18;
           const double luma=.2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];
-          for(auto &c:rgb)c=(luma+transform.saturation*(c-luma))*alpha*(opacity/65536.0);
+          if (layer_rgba_out) {
+            for(int c=0;c<3;c++)(*layer_rgba_out)[at+c]=encode(static_cast<float>(luma+transform.saturation*(rgb[c]-luma)));
+            (*layer_rgba_out)[at+3]=static_cast<uint8_t>(std::clamp(std::lround(alpha*255.0),0L,255L));
+          } else {
+            for(auto &c:rgb)c=(luma+transform.saturation*(c-luma))*alpha*(opacity/65536.0);
+          }
         }
-        const size_t at=(static_cast<size_t>(y)*source->width+x)*4;
-        for(int c=0;c<3;c++){if(linear_capture)(*linear_capture)[at/4*3+c]=static_cast<float>(rgb[c]);else rgba[at+c]=encode(static_cast<float>(rgb[c]));}
-        rgba[at+3]=255;
+        if (!layer_rgba_out) {
+          for(int c=0;c<3;c++){if(linear_capture)(*linear_capture)[at/4*3+c]=static_cast<float>(rgb[c]);else rgba[at+c]=encode(static_cast<float>(rgb[c]));}
+          rgba[at+3]=255;
+        }
       }
     }
   } else {
@@ -568,35 +581,61 @@ void render_opacity_frame(AVFrame *dst, AVFrame *source, int opacity,
     for(int x=0;x<source->width;++x) {
       const size_t at=(static_cast<size_t>(y)*source->width+x)*4;
       if(!transformed) {
-        for(int c=0;c<3;++c){if(linear_capture)(*linear_capture)[at/4*3+c]=linear_lut[rgba[at+c]]*(opacity/65536.f);rgba[at+c]=lut[rgba[at+c]];}
+        if (layer_rgba_out) {
+          for(int c=0;c<3;++c)(*layer_rgba_out)[at+c]=rgba[at+c];
+          (*layer_rgba_out)[at+3]=255;
+        } else {
+          for(int c=0;c<3;++c){if(linear_capture)(*linear_capture)[at/4*3+c]=linear_lut[rgba[at+c]]*(opacity/65536.f);rgba[at+c]=lut[rgba[at+c]];}
+        }
       } else {
         const double dx=x+.5-transform.tx-ax,dy=y+.5-transform.ty-ay;
         const double u=(cosine*dx+sine*dy)/transform.sx+ax-.5;
         const double v=(-sine*dx+cosine*dy)/transform.sy+ay-.5;
         // Reject huge outside coordinates before integer conversion; no clamping
         // to edge texels (that would turn transparent borders into smear).
-        for(int c=0;c<3;++c)rgba[at+c]=0;
-        if(u>-1 && v>-1 && u<source->width && v<source->height) {
-          const int ix=static_cast<int>(std::floor(u)),iy=static_cast<int>(std::floor(v));
-          const double fx=u-ix,fy=v-iy;
-          for(int c=0;c<3;++c) {
-            double value=0;
+        if (layer_rgba_out) {
+          double rgb[3]={0,0,0},alpha=0;
+          if(u>-1 && v>-1 && u<source->width && v<source->height) {
+            const int ix=static_cast<int>(std::floor(u)),iy=static_cast<int>(std::floor(v));
+            const double fx=u-ix,fy=v-iy;
             for(int j=0;j<2;++j)for(int i=0;i<2;++i) {
               const int px=ix+i,py=iy+j;
-              if(px>=0 && py>=0 && px<source->width && py<source->height)
-                value+=linear_lut[input[(static_cast<size_t>(py)*source->width+px)*4+c]]*(i?fx:1-fx)*(j?fy:1-fy);
+              if(px>=0 && py>=0 && px<source->width && py<source->height) {
+                const double w=(i?fx:1-fx)*(j?fy:1-fy);
+                alpha+=w;
+                for(int c=0;c<3;++c)
+                  rgb[c]+=linear_lut[input[(static_cast<size_t>(py)*source->width+px)*4+c]]*w;
+              }
             }
-            const float linear=static_cast<float>(value)*(opacity/65536.f);
-            if(linear_capture)(*linear_capture)[at/4*3+c]=linear;
-            rgba[at+c]=encode(linear);
+          }
+          if (alpha > 0) {
+            for(int c=0;c<3;++c)(*layer_rgba_out)[at+c]=encode(static_cast<float>(rgb[c]/alpha));
+            (*layer_rgba_out)[at+3]=static_cast<uint8_t>(std::clamp(std::lround(alpha*255.0),0L,255L));
+          }
+        } else {
+          for(int c=0;c<3;++c)rgba[at+c]=0;
+          if(u>-1 && v>-1 && u<source->width && v<source->height) {
+            const int ix=static_cast<int>(std::floor(u)),iy=static_cast<int>(std::floor(v));
+            const double fx=u-ix,fy=v-iy;
+            for(int c=0;c<3;++c) {
+              double value=0;
+              for(int j=0;j<2;++j)for(int i=0;i<2;++i) {
+                const int px=ix+i,py=iy+j;
+                if(px>=0 && py>=0 && px<source->width && py<source->height)
+                  value+=linear_lut[input[(static_cast<size_t>(py)*source->width+px)*4+c]]*(i?fx:1-fx)*(j?fy:1-fy);
+              }
+              const float linear=static_cast<float>(value)*(opacity/65536.f);
+              if(linear_capture)(*linear_capture)[at/4*3+c]=linear;
+              rgba[at+c]=encode(linear);
+            }
           }
         }
       }
-      rgba[at+3]=255;
+      if (!layer_rgba_out) rgba[at+3]=255;
     }
   }
   }
-  if(linear_capture)return; // keep scene-linear values, NOT intermediate YUV
+  if(linear_capture || layer_rgba_out)return; // keep scene-linear / straight coverage RGBA, NOT intermediate YUV
   const uint8_t *rgb_source[] = {rgba.data(),nullptr,nullptr,nullptr};
   const int rgb_stride[] = {source->width*4,0,0,0};
   if(sws_scale(to_yuv.get(),rgb_source,rgb_stride,0,source->height,dst->data,dst->linesize)!=dst->height)
@@ -1782,6 +1821,278 @@ J preview(Engine &engine, const J &recipe) {
            {"packetsRead", in.packets},
            {"indexed", recipe["indexed"]}};
 }
+J preview_layer_coverage(Engine &engine, const J &recipe) {
+  if (recipe.contains("opacityQ16"))
+    throw Error("RECIPE_TYPE");
+  auto previewBase = recipe;
+  previewBase.erase("transform2d");
+  previewBase.erase("rasterEffects");
+  previewBase.erase("secondary");
+  previewBase.erase("mixQ16");
+  previewBase.erase("lumaWipe");
+  previewBase.erase("push");
+  previewBase.erase("slide");
+  previewBase.erase("wipe");
+  previewBase.erase("dipToColor");
+  previewBase.erase("irisWipe");
+  previewBase.erase("clockWipe");
+  previewBase.erase("zoom");
+  keys(previewBase, {"path", "time", "indexed"});
+  const auto transform = transform2d(recipe);
+  if (!recipe["path"].is_string() || !recipe["indexed"].is_boolean())
+    throw Error("RECIPE_TYPE");
+  Input in;
+  const auto epoch = engine.epoch.load();
+  in.check = [&engine, epoch] {
+    if (engine.epoch.load() != epoch)
+      throw Error("CANCELED");
+  };
+  AVFrame *frame = prepare_preview_frame(in, recipe);
+  std::unique_ptr<AVFrame, void(*)(AVFrame*)> normalized(nullptr, [](AVFrame *p) { owned_frame_free(&p); });
+  frame = ensure_yuv420p_bt709_limited(frame, normalized, in.check);
+  auto *stream = in.format->streams[in.video];
+  Input other;
+  other.check = in.check;
+  AVFrame *second = nullptr;
+  Transform2d second_transform;
+  int second_opacity = 65536, mix = 0;
+  LumaWipe preview_luma;
+  bool preview_is_luma = false;
+  PushTransition preview_push;
+  bool preview_is_push = false;
+  SlideTransition preview_slide;
+  bool preview_is_slide = false;
+  WipeTransition preview_wipe;
+  bool preview_is_wipe = false;
+  DipToColorTransition preview_dip;
+  bool preview_is_dip = false;
+  IrisWipeTransition preview_iris;
+  bool preview_is_iris = false;
+  ClockWipeTransition preview_clock;
+  bool preview_is_clock = false;
+  ZoomTransition preview_zoom;
+  bool preview_is_zoom = false;
+  std::unique_ptr<AVFrame, void(*)(AVFrame*)> second_normalized(nullptr, [](AVFrame *p) { owned_frame_free(&p); });
+  if (recipe.contains("secondary")) {
+    auto base = recipe["secondary"];
+    base.erase("opacityQ16");
+    base.erase("transform2d");
+    base.erase("rasterEffects");
+    keys(base, {"path", "time", "indexed"});
+    second_transform = transform2d(recipe["secondary"]);
+    second_opacity = recipe["secondary"].contains("opacityQ16")
+                         ? integer(recipe["secondary"], "opacityQ16", 0, 65536)
+                         : 65536;
+    if (recipe.contains("zoom")) {
+      if (recipe.contains("mixQ16") || recipe.contains("lumaWipe") || recipe.contains("push") || recipe.contains("slide") || recipe.contains("wipe") || recipe.contains("dipToColor") || recipe.contains("irisWipe") || recipe.contains("clockWipe"))
+        throw Error("UNSUPPORTED_EDIT_TECHNIQUE");
+      preview_zoom = parse_zoom_transition(recipe["zoom"]);
+      preview_is_zoom = true;
+    } else if (recipe.contains("clockWipe")) {
+      if (recipe.contains("mixQ16") || recipe.contains("lumaWipe") || recipe.contains("push") || recipe.contains("slide") || recipe.contains("wipe") || recipe.contains("dipToColor") || recipe.contains("irisWipe"))
+        throw Error("UNSUPPORTED_EDIT_TECHNIQUE");
+      preview_clock = parse_clock_wipe_transition(recipe["clockWipe"]);
+      preview_is_clock = true;
+    } else if (recipe.contains("irisWipe")) {
+      if (recipe.contains("mixQ16") || recipe.contains("lumaWipe") || recipe.contains("push") || recipe.contains("slide") || recipe.contains("wipe") || recipe.contains("dipToColor"))
+        throw Error("UNSUPPORTED_EDIT_TECHNIQUE");
+      preview_iris = parse_iris_wipe_transition(recipe["irisWipe"]);
+      preview_is_iris = true;
+    } else if (recipe.contains("dipToColor")) {
+      if (recipe.contains("mixQ16") || recipe.contains("lumaWipe") || recipe.contains("push") || recipe.contains("slide") || recipe.contains("wipe"))
+        throw Error("UNSUPPORTED_EDIT_TECHNIQUE");
+      preview_dip = parse_dip_to_color_transition(recipe["dipToColor"]);
+      preview_is_dip = true;
+    } else if (recipe.contains("wipe")) {
+      if (recipe.contains("mixQ16") || recipe.contains("lumaWipe") || recipe.contains("push") || recipe.contains("slide"))
+        throw Error("UNSUPPORTED_EDIT_TECHNIQUE");
+      preview_wipe = parse_wipe_transition(recipe["wipe"]);
+      preview_is_wipe = true;
+    } else if (recipe.contains("slide")) {
+      if (recipe.contains("mixQ16") || recipe.contains("lumaWipe") || recipe.contains("push"))
+        throw Error("UNSUPPORTED_EDIT_TECHNIQUE");
+      preview_slide = parse_slide_transition(recipe["slide"]);
+      preview_is_slide = true;
+    } else if (recipe.contains("push")) {
+      if (recipe.contains("mixQ16") || recipe.contains("lumaWipe"))
+        throw Error("UNSUPPORTED_EDIT_TECHNIQUE");
+      preview_push = parse_push_transition(recipe["push"]);
+      preview_is_push = true;
+    } else if (recipe.contains("lumaWipe")) {
+      if (recipe.contains("mixQ16"))
+        throw Error("UNSUPPORTED_EDIT_TECHNIQUE");
+      preview_luma = parse_luma_wipe(recipe["lumaWipe"]);
+      preview_is_luma = true;
+    } else {
+      mix = integer(recipe, "mixQ16", 0, 65536);
+    }
+    second = prepare_preview_frame(other, recipe["secondary"]);
+    second = ensure_yuv420p_bt709_limited(second, second_normalized, in.check);
+  } else if (recipe.contains("mixQ16") || recipe.contains("lumaWipe") || recipe.contains("push") || recipe.contains("slide") || recipe.contains("wipe") || recipe.contains("dipToColor") || recipe.contains("irisWipe") || recipe.contains("clockWipe") || recipe.contains("zoom")) {
+    throw Error("DISSOLVE_RECIPE_FIELDS");
+  }
+
+  int64_t frame_pts = 0;
+  int64_t start_pts = stream->start_time == AV_NOPTS_VALUE ? 0 : stream->start_time;
+  if (still_image_format(in.format)) {
+    frame_pts = frame->best_effort_timestamp == AV_NOPTS_VALUE ? 0 : frame->best_effort_timestamp;
+  } else {
+    frame_pts = in.pts(frame);
+  }
+  const int tb_n = stream->time_base.num > 0 ? stream->time_base.num : 1;
+  const int tb_d = stream->time_base.den > 0 ? stream->time_base.den : 1;
+
+  if (second) {
+    // Bottom-track transition: opaque C = 255 via existing transition + preview_pixels.
+    std::unique_ptr<AVFrame, void(*)(AVFrame*)> effected(owned_frame_alloc(), [](AVFrame *p) { owned_frame_free(&p); });
+    if (!effected) throw Error("ALLOCATION_FAILED");
+    effected->format = AV_PIX_FMT_YUV420P;
+    effected->width = frame->width;
+    effected->height = frame->height;
+    ok(av_frame_copy_props(effected.get(), frame));
+    ok(av_frame_get_buffer(effected.get(), 32));
+    SwsContext *scaler = nullptr;
+    try {
+      if (preview_is_zoom) render_zoom_frame(effected.get(), frame, second, 65536, second_opacity, transform, second_transform, preview_zoom, scaler, in.check);
+      else if (preview_is_clock) render_clock_wipe_frame(effected.get(), frame, second, 65536, second_opacity, transform, second_transform, preview_clock, scaler, in.check);
+      else if (preview_is_iris) render_iris_wipe_frame(effected.get(), frame, second, 65536, second_opacity, transform, second_transform, preview_iris, scaler, in.check);
+      else if (preview_is_dip) render_dip_to_color_frame(effected.get(), frame, second, 65536, second_opacity, transform, second_transform, preview_dip, scaler, in.check);
+      else if (preview_is_wipe) render_wipe_frame(effected.get(), frame, second, 65536, second_opacity, transform, second_transform, preview_wipe, scaler, in.check);
+      else if (preview_is_slide) render_slide_frame(effected.get(), frame, second, 65536, second_opacity, transform, second_transform, preview_slide, scaler, in.check);
+      else if (preview_is_push) render_push_frame(effected.get(), frame, second, 65536, second_opacity, transform, second_transform, preview_push, scaler, in.check);
+      else if (preview_is_luma) render_luma_wipe_frame(effected.get(), frame, second, 65536, second_opacity, transform, second_transform, preview_luma, scaler, in.check);
+      else render_dissolve_frame(effected.get(), frame, second, 65536, second_opacity, transform, second_transform, mix, scaler, in.check);
+    } catch (...) {
+      sws_freeContext(scaler);
+      throw;
+    }
+    sws_freeContext(scaler);
+    auto pixels = preview_pixels(effected.get());
+    in.check();
+    return J{{"width", pixels.width},
+             {"height", pixels.height},
+             {"rgba", pixels.pixels},
+             {"pts", std::to_string(frame_pts)},
+             {"startPts", std::to_string(start_pts)},
+             {"timeBase", {{"n", std::to_string(tb_n)}, {"d", tb_d}}},
+             {"packetsRead", in.packets},
+             {"indexed", recipe["indexed"]}};
+  }
+
+  if (transform.identity()) {
+    // Identity layer: C = 255 and RGB byte-identical to sm_preview.
+    auto pixels = preview_pixels(frame);
+    in.check();
+    return J{{"width", pixels.width},
+             {"height", pixels.height},
+             {"rgba", pixels.pixels},
+             {"pts", std::to_string(frame_pts)},
+             {"startPts", std::to_string(start_pts)},
+             {"timeBase", {{"n", std::to_string(tb_n)}, {"d", tb_d}}},
+             {"packetsRead", in.packets},
+             {"indexed", recipe["indexed"]}};
+  }
+
+  // Non-identity transform2d / crop / raster: output straight encoded RGB + coverage C.
+  std::unique_ptr<AVFrame, void(*)(AVFrame*)> dummy_dst(owned_frame_alloc(), [](AVFrame *p) { owned_frame_free(&p); });
+  if (!dummy_dst) throw Error("ALLOCATION_FAILED");
+  dummy_dst->format = AV_PIX_FMT_YUV420P;
+  dummy_dst->width = frame->width;
+  dummy_dst->height = frame->height;
+  std::vector<uint8_t> layer_rgba;
+  SwsContext *scaler = nullptr;
+  try {
+    render_opacity_frame(dummy_dst.get(), frame, 65536, scaler, in.check, transform, nullptr, &layer_rgba);
+  } catch (...) {
+    sws_freeContext(scaler);
+    throw;
+  }
+  sws_freeContext(scaler);
+  in.check();
+  return J{{"width", frame->width},
+           {"height", frame->height},
+           {"rgba", layer_rgba},
+           {"pts", std::to_string(frame_pts)},
+           {"startPts", std::to_string(start_pts)},
+           {"timeBase", {{"n", std::to_string(tb_n)}, {"d", tb_d}}},
+           {"packetsRead", in.packets},
+           {"indexed", recipe["indexed"]}};
+}
+J compose_video_track_stack(const J &recipe) {
+  keys(recipe, {"width", "height", "layers"});
+  const int width = static_cast<int>(integer(recipe, "width", 1, kMaxFrameEdge));
+  const int height = static_cast<int>(integer(recipe, "height", 1, kMaxFrameEdge));
+  if (!recipe["layers"].is_array())
+    throw Error("RECIPE_TYPE");
+  const size_t pixel_count = static_cast<size_t>(width) * static_cast<size_t>(height);
+  const size_t expected_bytes = pixel_count * 4;
+
+  std::array<float, 256> linear_lut{};
+  for (int i = 0; i < 256; ++i) {
+    const float encoded = i / 255.0f;
+    linear_lut[i] = encoded < .081f
+                        ? encoded / 4.5f
+                        : std::pow((encoded + .099f) / 1.099f, 1.f / .45f);
+  }
+  auto encode = [](float linear) -> uint8_t {
+    const float l = std::clamp(linear, 0.f, 1.f);
+    const float v = l < .018f ? 4.5f * l : 1.099f * std::pow(l, .45f) - .099f;
+    return static_cast<uint8_t>(std::clamp(std::lround(v * 255.f), 0L, 255L));
+  };
+
+  std::vector<float> acc(pixel_count * 3, 0.0f);
+  std::vector<uint8_t> layer_bytes(expected_bytes);
+
+  for (const auto &layer : recipe["layers"]) {
+    if (!layer.is_object())
+      throw Error("RECIPE_TYPE");
+    keys(layer, {"rgbaPath", "opacityQ16"});
+    if (!layer["rgbaPath"].is_string())
+      throw Error("RECIPE_TYPE");
+    const int opacity_q16 = static_cast<int>(integer(layer, "opacityQ16", 0, 65536));
+    const std::string rgba_path = layer["rgbaPath"].get<std::string>();
+    std::ifstream in(rgba_path, std::ios::binary | std::ios::ate);
+    if (!in)
+      throw Error("LOCAL_FILE_REQUIRED");
+    const auto file_size = in.tellg();
+    if (file_size < 0 || static_cast<size_t>(file_size) != expected_bytes)
+      throw Error("S5_TRACK_STACK_SIZE_MISMATCH");
+    in.seekg(0, std::ios::beg);
+    in.read(reinterpret_cast<char *>(layer_bytes.data()),
+            static_cast<std::streamsize>(expected_bytes));
+    if (static_cast<size_t>(in.gcount()) != expected_bytes)
+      throw Error("S5_TRACK_STACK_SIZE_MISMATCH");
+
+    if (opacity_q16 <= 0)
+      continue;
+    const float opacity = static_cast<float>(opacity_q16) / 65536.0f;
+    for (size_t p = 0; p < pixel_count; ++p) {
+      const size_t bi = p * 4;
+      const uint8_t c = layer_bytes[bi + 3];
+      if (c == 0)
+        continue;
+      const float a = (static_cast<float>(c) / 255.0f) * opacity;
+      if (a <= 0.0f)
+        continue;
+      const float inv_a = 1.0f - a;
+      const size_t ai = p * 3;
+      acc[ai] = linear_lut[layer_bytes[bi]] * a + acc[ai] * inv_a;
+      acc[ai + 1] = linear_lut[layer_bytes[bi + 1]] * a + acc[ai + 1] * inv_a;
+      acc[ai + 2] = linear_lut[layer_bytes[bi + 2]] * a + acc[ai + 2] * inv_a;
+    }
+  }
+
+  std::vector<uint8_t> out(expected_bytes);
+  for (size_t p = 0; p < pixel_count; ++p) {
+    const size_t bi = p * 4;
+    const size_t ai = p * 3;
+    out[bi] = encode(acc[ai]);
+    out[bi + 1] = encode(acc[ai + 1]);
+    out[bi + 2] = encode(acc[ai + 2]);
+    out[bi + 3] = 255;
+  }
+  return J{{"width", width}, {"height", height}, {"rgba", out}};
+}
 J render(Engine &engine, const J &recipe) {
   auto contract=recipe;contract.erase("captureFrames");
   if (recipe.contains("audio"))
@@ -2360,6 +2671,8 @@ char *sm_capabilities(void) {
         {"irisWipeTransitionCpuV1", true},
         {"clockWipeTransitionCpuV1", true},
         {"zoomTransitionCpuV1", true},
+        {"videoTrackLayerCoverageV1", true},
+        {"videoTrackStackLinearSourceOverV1", true},
         {"staticRasterV1", true},
         {"staticTransform2dV1", true},
         {"linearTransform2dKeyframesV1", true},
@@ -2533,6 +2846,30 @@ char *sm_program_yuv420_preview_pixels(uint64_t h, const char *ns,
     if (!text || std::strlen(text) > 4 * 1024 * 1024)
       throw Error("RECIPE_LIMIT");
     return program_yuv420_preview_pixels(parse_recipe(text));
+  });
+}
+char *sm_preview_layer_coverage(uint64_t h, const char *ns,
+                                const char *recipe) {
+  return boundary([&] {
+    auto e = engine(h, ns);
+    std::unique_lock lock(e->busy, std::try_to_lock);
+    if (!lock.owns_lock())
+      throw Error("RESOURCE_BUSY");
+    if (!recipe || std::strlen(recipe) > 4096)
+      throw Error("RECIPE_LIMIT");
+    return preview_layer_coverage(*e, parse_recipe(recipe));
+  });
+}
+char *sm_compose_video_track_stack(uint64_t h, const char *ns,
+                                   const char *text) {
+  return boundary([&] {
+    auto e = engine(h, ns);
+    std::unique_lock lock(e->busy, std::try_to_lock);
+    if (!lock.owns_lock())
+      throw Error("RESOURCE_BUSY");
+    if (!text || std::strlen(text) > 4 * 1024 * 1024)
+      throw Error("RECIPE_LIMIT");
+    return compose_video_track_stack(parse_recipe(text));
   });
 }
 void sm_string_free(char *text) { std::free(text); }

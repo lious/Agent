@@ -855,6 +855,7 @@ final class StudioWorkspace {
     ClockWipeTransitionSample? clockWipe,
     ZoomTransitionSample? zoom,
     ProjectDocument? assetDocument,
+    bool layerCoverage = false,
   }) async {
     _requireMedia();
     if (time < Q.of(0)) throw const StudioException('PREVIEW_TIME_INVALID');
@@ -975,8 +976,8 @@ final class StudioWorkspace {
       'ns': project.namespace.toJson(),
       'blob': hash,
       'time': time.toJson(),
-      'preview': 'source-rgba128-1',
-      'opacity-linear709-v1-q16': ?opacityQ16,
+      'preview': layerCoverage ? 'layer-coverage-rgba-v1' : 'source-rgba128-1',
+      'opacity-linear709-v1-q16': layerCoverage ? null : opacityQ16,
       'static-transform2d-linear709-v1': ?transform2d,
       'static-raster-linear709-v1': ?rasterEffects,
       if (secondary != null &&
@@ -1106,33 +1107,51 @@ final class StudioWorkspace {
           'rasterEffects': ?otherRaster,
         };
       }
+      final resolvedMixQ16 = (lumaWipe == null &&
+              push == null &&
+              slide == null &&
+              wipe == null &&
+              dipToColor == null &&
+              irisWipe == null &&
+              clockWipe == null &&
+              zoom == null)
+          ? mixQ16
+          : 0;
       final frame = SourcePreviewFrame(
-        await _previewMedia!.previewAsync(
-          file,
-          time,
-          opacityQ16: opacityQ16,
-          transform2d: transform2d,
-          rasterEffects: rasterEffects,
-          secondary: rightRecipe,
-          mixQ16: (lumaWipe == null &&
-                  push == null &&
-                  slide == null &&
-                  wipe == null &&
-                  dipToColor == null &&
-                  irisWipe == null &&
-                  clockWipe == null &&
-                  zoom == null)
-              ? mixQ16
-              : 0,
-          lumaWipe: lumaWipe?.toRecipe(),
-          push: push?.toRecipe(),
-          slide: slide?.toRecipe(),
-          wipe: wipe?.toRecipe(),
-          dipToColor: dipToColor?.toRecipe(),
-          irisWipe: irisWipe?.toRecipe(),
-          clockWipe: clockWipe?.toRecipe(),
-          zoom: zoom?.toRecipe(),
-        ),
+        layerCoverage
+            ? await _previewMedia!.previewLayerCoverageAsync(
+                file,
+                time,
+                transform2d: transform2d,
+                rasterEffects: rasterEffects,
+                secondary: rightRecipe,
+                mixQ16: resolvedMixQ16,
+                lumaWipe: lumaWipe?.toRecipe(),
+                push: push?.toRecipe(),
+                slide: slide?.toRecipe(),
+                wipe: wipe?.toRecipe(),
+                dipToColor: dipToColor?.toRecipe(),
+                irisWipe: irisWipe?.toRecipe(),
+                clockWipe: clockWipe?.toRecipe(),
+                zoom: zoom?.toRecipe(),
+              )
+            : await _previewMedia!.previewAsync(
+                file,
+                time,
+                opacityQ16: opacityQ16,
+                transform2d: transform2d,
+                rasterEffects: rasterEffects,
+                secondary: rightRecipe,
+                mixQ16: resolvedMixQ16,
+                lumaWipe: lumaWipe?.toRecipe(),
+                push: push?.toRecipe(),
+                slide: slide?.toRecipe(),
+                wipe: wipe?.toRecipe(),
+                dipToColor: dipToColor?.toRecipe(),
+                irisWipe: irisWipe?.toRecipe(),
+                clockWipe: clockWipe?.toRecipe(),
+                zoom: zoom?.toRecipe(),
+              ),
       );
       if (epoch != _previewEpoch || _closed) {
         throw const StudioException('PREVIEW_SUPERSEDED');
@@ -1218,6 +1237,15 @@ final class StudioWorkspace {
         assetDocument: doc,
         allowSourceCanvasMismatch: true,
       ),
+      previewLayerDocumentAt: (doc, time) => _previewTimelineDocument(
+        doc,
+        time,
+        trackLiveProject: false,
+        assetDocument: doc,
+        allowSourceCanvasMismatch: true,
+        layerCoverage: true,
+      ),
+      composeVideoTrackStack: _media!.composeVideoTrackStackAsync,
       admitPictureSamplingDocument: admitWorkbenchMediaForPictureSampling,
     );
     final compositor = S1ProgramCompositor(
@@ -1473,6 +1501,27 @@ final class StudioWorkspace {
     );
   }
 
+  /// PEC G12: sample a single-track copy as straight BT.709 RGB + geometric
+  /// coverage alpha C for multi-video track stacking.
+  Future<SourcePreviewFrame> previewTimelineLayerDocumentAt(
+    ProjectDocument document,
+    Q time,
+  ) async {
+    _requireMedia();
+    final liveAtStart = current;
+    final trackLive = document.hash == liveAtStart.hash;
+    final sampled = await admitWorkbenchMediaForPictureSampling(document);
+    return _previewTimelineDocument(
+      sampled,
+      time,
+      trackLiveProject: trackLive,
+      liveProjectAtStart: liveAtStart,
+      assetDocument: sampled,
+      allowSourceCanvasMismatch: true,
+      layerCoverage: true,
+    );
+  }
+
   Future<SourcePreviewFrame> _previewTimelineDocument(
     ProjectDocument document,
     Q time, {
@@ -1482,6 +1531,7 @@ final class StudioWorkspace {
     ProjectDocument? liveProjectAtStart,
     ProjectDocument? assetDocument,
     bool allowSourceCanvasMismatch = false,
+    bool layerCoverage = false,
   }) async {
     _requireMedia();
     _requireTransformAdapter(document);
@@ -1571,6 +1621,7 @@ final class StudioWorkspace {
       irisWipe: point.irisWipe,
       clockWipe: point.clockWipe,
       zoom: point.zoom,
+      layerCoverage: layerCoverage,
     );
     if (trackLiveProject && current.hash != liveAtStart.hash) {
       throw const StudioException('PREVIEW_PROJECT_CHANGED');
@@ -3757,6 +3808,8 @@ final class StudioWorkspace {
           nativeFrameSource: S1NativeCpuFrameSource(
             liveDocument: () => sampled,
             previewDocumentAt: previewTimelineDocumentAt,
+            previewLayerDocumentAt: previewTimelineLayerDocumentAt,
+            composeVideoTrackStack: _media!.composeVideoTrackStackAsync,
             admitPictureSamplingDocument: admitWorkbenchMediaForPictureSampling,
           ).call,
           rgbaToYuv420: _media!.convertProgramRgbaToYuv420,
