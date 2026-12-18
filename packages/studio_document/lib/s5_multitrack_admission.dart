@@ -80,6 +80,20 @@ bool upperTrackDipToColorAdmitted({
       trackId: trackId,
     );
 
+/// PEC G22: Returns true iff [trackId] is a non-bottom visible video track
+/// carrying an irisWipe transition (routed through the pure-Dart
+/// coverage-preserving hard-edge circular iris path).
+bool upperTrackIrisWipeAdmitted({
+  required List<Map<String, dynamic>> visibleVideoTracks,
+  required String trackId,
+  required bool isIrisWipeTransition,
+}) =>
+    isIrisWipeTransition &&
+    !isBottomVisibleVideoTrack(
+      visibleVideoTracks: visibleVideoTracks,
+      trackId: trackId,
+    );
+
 /// PEC G12 §3.6 + G17 §2.1: non-dissolve transitions on non-bottom visible
 /// video tracks are refused identically on preview and export with
 /// S5_MULTITRACK_UPPER_TRANSITION_UNSUPPORTED.
@@ -96,6 +110,7 @@ void admitMultiTrackLayerTransition({
   bool isPushTransition = false,
   bool isSlideTransition = false,
   bool isDipToColorTransition = false,
+  bool isIrisWipeTransition = false,
 }) {
   if (!hasTransition) return;
   if (isCrossDissolve) return;
@@ -103,6 +118,7 @@ void admitMultiTrackLayerTransition({
   if (isPushTransition) return;
   if (isSlideTransition) return;
   if (isDipToColorTransition) return;
+  if (isIrisWipeTransition) return;
   if (!isBottomVisibleVideoTrack(
     visibleVideoTracks: visibleVideoTracks,
     trackId: trackId,
