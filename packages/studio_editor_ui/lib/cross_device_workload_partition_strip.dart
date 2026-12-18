@@ -8,6 +8,7 @@
 library;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_peer_ui/compute_capability_router.dart';
 import 'package:studio_peer_ui/compute_schedule_view_model.dart';
 import 'package:studio_peer_ui/compute_workload_partition_planner.dart';
@@ -37,15 +38,15 @@ class CrossDeviceWorkloadPartitionStrip extends StatefulWidget {
 
 class _CrossDeviceWorkloadPartitionStripState
     extends State<CrossDeviceWorkloadPartitionStrip> {
-  static const Color _bgSurface = Color(0xFF12151C);
-  static const Color _bgCard = Color(0xFF1B202B);
-  static const Color _borderColor = Color(0xFF2B3344);
-  static const Color _accentSelected = Color(0xFF38BDF8);
-  static const Color _accentPeer = Color(0xFF25C2A0);
-  static const Color _accentWarn = Color(0xFFF59E0B);
-  static const Color _accentBlocked = Color(0xFFEF4444);
-  static const Color _textPrimary = Color(0xFFF1F5F9);
-  static const Color _textMuted = Color(0xFF94A3B8);
+  static const Color _bgSurface = Color(EditingBayTokens.canvas);
+  static const Color _bgCard = Color(EditingBayTokens.surface);
+  static const Color _borderColor = Color(EditingBayTokens.hairline);
+  static const Color _accentSelected = Color(EditingBayTokens.accent);
+  static const Color _accentPeer = Color(EditingBayTokens.statusOk);
+  static const Color _accentWarn = Color(EditingBayTokens.statusWarn);
+  static const Color _accentBlocked = Color(EditingBayTokens.statusError);
+  static const Color _textPrimary = Color(EditingBayTokens.textPrimary);
+  static const Color _textMuted = Color(EditingBayTokens.textSecondary);
 
   late ComputeWorkloadKind _selectedKind;
   late ComputeSessionRole _selectedRole;
