@@ -20,6 +20,7 @@ const _trackHeadWidth = 220.0;
 const _trackHeight = 78.0;
 const _rulerHeight = 32.0;
 
+@Deprecated('Use DesktopWorkbenchShell / ProfessionalTimeline instead. Retained temporarily for backward-compatible tests.')
 class WorkbenchTimeline extends StatelessWidget {
   const WorkbenchTimeline({
     super.key,
@@ -88,6 +89,7 @@ class WorkbenchTimeline extends StatelessWidget {
   }
 }
 
+@Deprecated('Use DesktopWorkbenchShell / ProfessionalTimeline instead. Retained temporarily for backward-compatible tests.')
 class WorkbenchTimelineToolbar extends StatelessWidget {
   const WorkbenchTimelineToolbar({super.key, required this.controller});
 

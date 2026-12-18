@@ -11,6 +11,7 @@ import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_editor_ui/workbench_visual_language.dart';
 import 'package:studio_prefab_assets/studio_prefab_assets.dart';
 
+@Deprecated('Use DesktopWorkbenchShell / _MediaPane instead. Retained temporarily for backward-compatible tests.')
 class WorkbenchMediaRail extends StatelessWidget {
   const WorkbenchMediaRail({
     super.key,
@@ -103,6 +104,7 @@ class _IconColumn extends StatelessWidget {
   }
 }
 
+@Deprecated('Use DesktopWorkbenchShell / _MediaPane instead. Retained temporarily for backward-compatible tests.')
 class WorkbenchRailContent extends StatelessWidget {
   const WorkbenchRailContent({
     super.key,
