@@ -807,8 +807,26 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
         return '${(int.tryParse('${e['version']}') ?? 0) + 1}';
       }
     }
+    for (final t in seq['tracks'] as List? ?? const []) {
+      for (final item in (t as Map)['items'] as List? ?? const []) {
+        if ((item as Map)['id'] == id) {
+          return '${(int.tryParse('${item['version']}') ?? 0) + 1}';
+        }
+      }
+    }
     return '1';
   }
+
+  InspectorEditOutcome applyDocumentEditOperation(
+    doc.EditOperation op, {
+    String okMessage = '已应用文档编辑',
+    String idPrefix = 'pro-p0c',
+  }) => _runInspectorEdit(
+    op,
+    okMessage,
+    (code) => '文档编辑被拒绝（$code）',
+    idPrefix,
+  );
 
   InspectorEditOutcome _runInspectorEdit(
     doc.EditOperation op,
