@@ -1,0 +1,253 @@
+import 'dart:typed_data';
+
+import 'package:studio_contracts/studio_contracts.dart';
+
+import 'effect_registry.dart';
+import 's5_video_track_stack.dart';
+
+/// PEC G26: bounded clip-owned `mask` effect (static, identity mask transform,
+/// identity/absent crop / transform2d / colorBasic on the same clip).
+/// Pure Dart, Web-safe: no dart:io / dart:ffi / package:flutter.
+final class ClipMaskSpec {
+  const ClipMaskSpec({required this.blobHash, required this.invert});
+
+  /// Content hash of the `role: 'mask'` PNG blob.
+  final String blobHash;
+
+  /// When true, coverage is `1 - g / 255`.
+  final bool invert;
+}
+
+const _identityMaskTransform = <num>[1, 0, 0, 1, 0, 0];
+const _maskParameterKeys = {'blobHash', 'transform', 'invert'};
+
+Never _refuse() => throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+
+Map? _findClip(Map<String, dynamic> project, String clipId) {
+  for (final seq in project['sequences'] as List) {
+    for (final t in (seq as Map)['tracks'] as List) {
+      for (final c in (t as Map)['items'] as List) {
+        if (c is Map && c['id'] == clipId) return c;
+      }
+    }
+  }
+  return null;
+}
+
+bool _isIdentityParams(Map p, Map<String, double> identity) {
+  if (p.length != identity.length) return false;
+  for (final e in identity.entries) {
+    final v = p[e.key];
+    if (v is! num || v != e.value) return false;
+  }
+  return true;
+}
+
+/// Returns the admitted clip mask for [clipId], or null when the clip has no
+/// mask or its mask is disabled. Out-of-subset masks fail closed.
+ClipMaskSpec? clipMaskSpec(Map<String, dynamic> project, String clipId) {
+  final clip = _findClip(project, clipId);
+  if (clip == null) return null;
+  final effects = project['effects'] as List;
+  final masks = <Map>[];
+  for (final id in clip['effectIds'] as List) {
+    for (final e in effects) {
+      if (e is Map && e['id'] == id && e['type'] == 'mask') masks.add(e);
+    }
+  }
+  if (masks.isEmpty) return null;
+  if (masks.length > 1) _refuse();
+  final m = masks.single;
+  if (m['enabled'] == false) return null;
+  final owner = m['owner'];
+  if (m['pluginVersion'] != '1.0.0' ||
+      owner is! Map ||
+      owner['kind'] != 'clip' ||
+      owner['id'] != clipId ||
+      m['extensions'] is! Map ||
+      (m['extensions'] as Map).isNotEmpty ||
+      m['keyframes'] is! List ||
+      (m['keyframes'] as List).isNotEmpty) {
+    _refuse();
+  }
+  final params = m['parameters'];
+  if (params is! Map ||
+      params.length != _maskParameterKeys.length ||
+      !_maskParameterKeys.every(params.containsKey) ||
+      params['invert'] is! bool ||
+      params['blobHash'] is! String) {
+    _refuse();
+  }
+  final t = params['transform'];
+  if (t is! List || t.length != 6) _refuse();
+  for (var i = 0; i < 6; i++) {
+    final v = t[i];
+    if (v is! num || v != _identityMaskTransform[i]) _refuse();
+  }
+  final blobHash = params['blobHash'] as String;
+  Map? blob;
+  for (final b in project['blobs'] as List) {
+    if (b is Map && b['hash'] == blobHash) {
+      blob = b;
+      break;
+    }
+  }
+  if (blob == null) throw const StudioException('REF_NOT_FOUND');
+  if (blob['role'] != 'mask') {
+    throw const StudioException('RESOURCE_ROLE_MISMATCH');
+  }
+  // Same-clip crop / transform2d / colorBasic must be absent, disabled or
+  // identity and static: mask applies in source coordinates before them.
+  for (final id in clip['effectIds'] as List) {
+    for (final e in effects) {
+      if (e is! Map || e['id'] != id || e['enabled'] == false) continue;
+      final type = e['type'];
+      if (type != 'crop' && type != 'transform2d' && type != 'colorBasic') {
+        continue;
+      }
+      if ((e['keyframes'] as List).isNotEmpty) _refuse();
+      final identity = switch (type) {
+        'crop' => identityCrop,
+        'transform2d' => identityTransform2d,
+        _ => identityColorBasic,
+      };
+      if (!_isIdentityParams(e['parameters'] as Map, identity)) _refuse();
+    }
+  }
+  return ClipMaskSpec(blobHash: blobHash, invert: params['invert'] as bool);
+}
+
+/// True when [effect] is a clip `mask` that [admittedClipEffects] skips: a
+/// disabled mask, or one inside the admitted subset. Invalid masks return
+/// false so the existing UNSUPPORTED_EDIT_TECHNIQUE path refuses them;
+/// REF_NOT_FOUND / RESOURCE_ROLE_MISMATCH propagate.
+bool isSkippableClipMask(
+  Map<String, dynamic> project,
+  Map clip,
+  Map effect,
+) {
+  if (effect['type'] != 'mask') return false;
+  final owner = effect['owner'];
+  if (owner is! Map || owner['kind'] != 'clip' || owner['id'] != clip['id']) {
+    return false;
+  }
+  if (effect['enabled'] == false) {
+    // Still refuse a second mask on the same clip.
+    var count = 0;
+    for (final id in clip['effectIds'] as List) {
+      for (final e in project['effects'] as List) {
+        if (e is Map && e['id'] == id && e['type'] == 'mask') count++;
+      }
+    }
+    return count == 1;
+  }
+  try {
+    return clipMaskSpec(project, clip['id'] as String) != null;
+  } on StudioException catch (e) {
+    if (e.code == 'UNSUPPORTED_EDIT_TECHNIQUE') return false;
+    rethrow;
+  }
+}
+
+/// Blob hashes referenced by clip-attached `mask` effects (any clip).
+Set<String> clipMaskReferencedBlobHashes(Map<String, dynamic> project) {
+  final effects = {
+    for (final e in project['effects'] as List)
+      if (e is Map) e['id']: e,
+  };
+  final out = <String>{};
+  for (final seq in project['sequences'] as List) {
+    for (final t in (seq as Map)['tracks'] as List) {
+      for (final c in (t as Map)['items'] as List) {
+        if (c is! Map || c['source'] == null) continue;
+        for (final id in c['effectIds'] as List) {
+          final e = effects[id];
+          if (e == null || e['type'] != 'mask') continue;
+          final h = (e['parameters'] as Map?)?['blobHash'];
+          if (h is String) out.add(h);
+        }
+      }
+    }
+  }
+  return out;
+}
+
+void _checkBuffers(
+  Uint8List rgba,
+  int width,
+  int height,
+  Uint8List maskGray,
+  int maskWidth,
+  int maskHeight,
+) {
+  if (width < 1 ||
+      height < 1 ||
+      rgba.length != width * height * 4 ||
+      maskGray.length != maskWidth * maskHeight) {
+    throw const StudioException('PREVIEW_FRAME_INVALID');
+  }
+  if (maskWidth != width || maskHeight != height) _refuse();
+}
+
+double _coverage(int g, bool invert) =>
+    invert ? 1.0 - g / 255.0 : g / 255.0;
+
+/// Coverage frame (straight RGB + geometric coverage C in alpha):
+/// `C' = round(C * m)`; RGB unchanged unless `C' == 0`, then RGB cleared.
+Uint8List applyClipMaskToCoverageLayer({
+  required Uint8List rgba,
+  required int width,
+  required int height,
+  required Uint8List maskGray,
+  required int maskWidth,
+  required int maskHeight,
+  required bool invert,
+}) {
+  _checkBuffers(rgba, width, height, maskGray, maskWidth, maskHeight);
+  final out = Uint8List.fromList(rgba);
+  for (var i = 0; i < width * height; i++) {
+    final g = maskGray[i];
+    if ((!invert && g == 255) || (invert && g == 0)) continue;
+    final m = _coverage(g, invert);
+    final o = i * 4;
+    final c = (rgba[o + 3] * m).round().clamp(0, 255);
+    out[o + 3] = c;
+    if (c == 0) {
+      out[o] = 0;
+      out[o + 1] = 0;
+      out[o + 2] = 0;
+    }
+  }
+  return out;
+}
+
+/// Black-composite frame (already composited over black, alpha 255):
+/// each channel `encodeBt709(decodeBt709(v) * m)` in linear light.
+Uint8List applyClipMaskToBlackComposite({
+  required Uint8List rgba,
+  required int width,
+  required int height,
+  required Uint8List maskGray,
+  required int maskWidth,
+  required int maskHeight,
+  required bool invert,
+}) {
+  _checkBuffers(rgba, width, height, maskGray, maskWidth, maskHeight);
+  final out = Uint8List.fromList(rgba);
+  for (var i = 0; i < width * height; i++) {
+    final g = maskGray[i];
+    if ((!invert && g == 255) || (invert && g == 0)) continue;
+    final o = i * 4;
+    if ((!invert && g == 0) || (invert && g == 255)) {
+      out[o] = 0;
+      out[o + 1] = 0;
+      out[o + 2] = 0;
+      continue;
+    }
+    final m = _coverage(g, invert);
+    for (var ch = 0; ch < 3; ch++) {
+      out[o + ch] = encodeBt709(decodeBt709(rgba[o + ch]) * m);
+    }
+  }
+  return out;
+}

@@ -275,6 +275,34 @@ Map<String, dynamic> projectJsonWithSingleVideoTrack({
             raw,
       ];
     }
+    // PEC G26: drop role 'mask' blobs whose mask effects were all owned by
+    // clips on removed video tracks; otherwise this sampling copy would
+    // refuse them as PROXY_RESOURCE_UNREFERENCED. Sampling copy only.
+    if (d['blobs'] is List && rawEffects is List) {
+      final keptMaskHashes = <String>{
+        for (final e in (d['effects'] as List? ?? const []))
+          if (e is Map &&
+              e['type'] == 'mask' &&
+              (e['parameters'] as Map?)?['blobHash'] is String)
+            (e['parameters'] as Map)['blobHash'] as String,
+      };
+      final removedMaskHashes = <String>{
+        for (final e in rawEffects)
+          if (e is Map &&
+              e['type'] == 'mask' &&
+              (e['parameters'] as Map?)?['blobHash'] is String)
+            (e['parameters'] as Map)['blobHash'] as String,
+      }..removeAll(keptMaskHashes);
+      if (removedMaskHashes.isNotEmpty) {
+        d['blobs'] = [
+          for (final b in d['blobs'] as List)
+            if (!(b is Map &&
+                b['role'] == 'mask' &&
+                removedMaskHashes.contains(b['hash'])))
+              b,
+        ];
+      }
+    }
     // G3: same for speed-curve effects owned by clips on removed video tracks.
     final hasSpeedCurve = remainingEffects.any(
       (e) => e is Map && e['type'] == 'studio.fx/speedCurve',

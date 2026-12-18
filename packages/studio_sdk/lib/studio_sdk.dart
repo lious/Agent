@@ -14,6 +14,7 @@ import 'caption_shaper_coverage.dart';
 export 'explicit_source_caption_crop_preview.dart';
 import 'explicit_source_caption_crop_preview.dart';
 import 's1_native_cpu_frame_source.dart';
+import 's5_mask_png_decoder.dart';
 export 'product_shell_program_audio_evaluator.dart';
 export 'src/audio/i023_pulse_underrun_phase_classifier.dart';
 export 'src/audio/i023_pulse_multi_run_soak_evaluator.dart';
@@ -1374,6 +1375,61 @@ final class StudioWorkspace {
   /// `source.streamId` references stay valid. Nothing is persisted.
   final Map<String, int> _samplingStreamIndexByStreamId = {};
 
+  /// PEC G26: decoded clip mask PNGs by blob content hash.
+  final Map<String, MaskGrayImage> _clipMaskCache = {};
+
+  /// PEC G26: apply the sampled clip's admitted mask (if any) to a frame
+  /// produced by the shared preview/export sampling path.
+  Future<SourcePreviewFrame> _applyClipMaskIfAny(
+    ProjectDocument document,
+    TimelineVideoPoint point,
+    SourcePreviewFrame frame, {
+    required bool layerCoverage,
+  }) async {
+    final json = document.toJson();
+    final spec = clipMaskSpec(json, point.clipId);
+    if (spec == null) return frame;
+    // Transition windows (either leg) need per-leg masking before blending;
+    // outside this slice.
+    if (point.secondary != null) {
+      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+    }
+    var mask = _clipMaskCache[spec.blobHash];
+    if (mask == null) {
+      final file = await resolveBlob(spec.blobHash);
+      mask = decodeMaskGrayPng(await file.readAsBytes());
+      _clipMaskCache[spec.blobHash] = mask;
+    }
+    final rgba = layerCoverage
+        ? applyClipMaskToCoverageLayer(
+            rgba: frame.rgba,
+            width: frame.width,
+            height: frame.height,
+            maskGray: mask.gray,
+            maskWidth: mask.width,
+            maskHeight: mask.height,
+            invert: spec.invert,
+          )
+        : applyClipMaskToBlackComposite(
+            rgba: frame.rgba,
+            width: frame.width,
+            height: frame.height,
+            maskGray: mask.gray,
+            maskWidth: mask.width,
+            maskHeight: mask.height,
+            invert: spec.invert,
+          );
+    return SourcePreviewFrame({
+      'width': frame.width,
+      'height': frame.height,
+      'rgba': rgba,
+      'pts': frame.pts.toString(),
+      'startPts': frame.startPts.toString(),
+      'timeBase': frame.timeBase.toJson(),
+      'packetsRead': frame.packetsRead,
+    });
+  }
+
   Future<void> _refreshWorkbenchPlaceholderStreams(
     Map asset,
     File file,
@@ -1625,10 +1681,16 @@ final class StudioWorkspace {
       zoom: point.zoom,
       layerCoverage: layerCoverage,
     );
+    final masked = await _applyClipMaskIfAny(
+      document,
+      point,
+      result,
+      layerCoverage: layerCoverage,
+    );
     if (trackLiveProject && current.hash != liveAtStart.hash) {
       throw const StudioException('PREVIEW_PROJECT_CHANGED');
     }
-    return result;
+    return masked;
   }
 
   ProjectDocument setDissolve(
