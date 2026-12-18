@@ -67,3 +67,5 @@ export 'src/apad/apad.dart';
 export 'src/finisher_bake/finisher_bake.dart';
 export 'src/limiter/v024_limiter_qualification.dart';
 export 'src/limiter/v024_bus_mix_preview_export_parity.dart';
+
+export 'src/limiter/v024_automation_manual_gain_parity.dart';
