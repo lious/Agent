@@ -34,6 +34,9 @@ List<Map> admittedAudioClipEffects(Map<String, dynamic> project, Map clip) {
     final type = e['type'];
     // G3: clip-owned speedCurve is not an audio gain node.
     if (type == 'studio.fx/speedCurve') continue;
+    // PEC G26: clip-owned visual mask is not an audio gain node; it is
+    // validated by clipMaskSpec / admittedClipEffects on the picture path.
+    if (type == 'mask') continue;
     if (type != 'gain' ||
         !types.add(type as String) ||
         e['pluginVersion'] != '1.0.0' ||

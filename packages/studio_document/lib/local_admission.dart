@@ -92,7 +92,7 @@ void requireLocalEditingWritable(ProjectDocument project) {
     }
   }
   for (final blob in blobs.values) {
-    if (!{'original', 'proxy', 'ptsMap', 'snapshot'}.contains(blob['role']) ||
+    if (!{'original', 'proxy', 'ptsMap', 'snapshot', 'mask'}.contains(blob['role']) ||
         (blob['role'] == 'original' &&
             blob['packagePath'] !=
                 'originals/${(blob['hash'] as String).substring(7)}') ||
@@ -172,7 +172,9 @@ void requireLocalEditingWritable(ProjectDocument project) {
       r['definitionBlobHash'] as String,
       for (final h in r['dependencyBlobHashes'] as List) h as String,
     ],
-  };
+    // PEC G26: mask blobs referenced by clip-attached mask effects are used
+  // derived resources; unreferenced mask blobs stay PROXY_RESOURCE_UNREFERENCED.
+  }..addAll(clipMaskReferencedBlobHashes(d));
   for (final b in blobs.values) {
     if (b['role'] != 'original' && !usedDerived.contains(b['hash'])) {
       throw const StudioException('PROXY_RESOURCE_UNREFERENCED');

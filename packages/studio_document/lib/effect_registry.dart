@@ -1,5 +1,6 @@
 import 'package:studio_contracts/studio_contracts.dart';
 
+import 's5_clip_mask.dart';
 import 'time.dart';
 
 /// One actually consumed node, not the full EffectRegistry/keyframe contract.
@@ -202,6 +203,10 @@ List<Map> admittedClipEffects(Map<String, dynamic> project, Map clip) {
     // time mapping / audio chains. Skip it here without widening the
     // project_semantics owner invariant.
     if (type == 'studio.fx/speedCurve') continue;
+    // PEC G26: admitted (or disabled) clip mask is consumed by the shared
+    // preview/export sampling path, not a raster node. Out-of-subset masks
+    // fall through to the UNSUPPORTED_EDIT_TECHNIQUE refusal below.
+    if (type == 'mask' && isSkippableClipMask(project, clip, e)) continue;
     if (!visualEffectOrder.contains(type) ||
         !types.add(type as String) ||
         e['pluginVersion'] != '1.0.0' ||
