@@ -14,6 +14,7 @@ import 'package:studio_editor_ui/workbench_session.dart';
 import 'package:studio_editor_ui/desktop_interaction.dart';
 import 'package:studio_editor_ui/pro_timeline_editor.dart';
 import 'package:studio_editor_ui/default_workbench_live_preview.dart';
+import 'package:studio_editor_ui/program_compositor_monitor.dart';
 import 'package:studio_editor_ui/workbench_motion_language.dart';
 
 void main() {
@@ -252,9 +253,18 @@ void main() {
       );
       s.setKeyframe(AdmittedKeyframeChannel.opacity, .8);
       await tester.pumpAndSettle();
-      expect(find.byType(LiveFilterPreviewCanvas), findsOneWidget);
-      expect(find.byType(LiveTransitionPreviewCanvas), findsOneWidget);
-      expect(find.byType(LiveCaptionOverlay), findsOneWidget);
+      // Aligned with c5010d38 (t506u): center preview hosts ProgramCompositorMonitor
+      // only, while DefaultWorkbenchLivePreview(controls: true) stays in the sidebar.
+      expect(find.byType(LiveFilterPreviewCanvas), findsNothing);
+      expect(find.byType(LiveTransitionPreviewCanvas), findsNothing);
+      expect(find.byType(LiveCaptionOverlay), findsNothing);
+      expect(find.byType(ProgramCompositorMonitor), findsOneWidget);
+      final livePreviewFinder = find.byType(DefaultWorkbenchLivePreview);
+      expect(livePreviewFinder, findsOneWidget);
+      expect(
+        tester.widget<DefaultWorkbenchLivePreview>(livePreviewFinder).controls,
+        isTrue,
+      );
       expect(find.byType(KeyframeCurveMiniGraph), findsNWidgets(3));
       final graph = tester.widget<KeyframeCurveMiniGraph>(
         find.byType(KeyframeCurveMiniGraph).first,
