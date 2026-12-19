@@ -1433,7 +1433,10 @@ final class StudioWorkspace {
         try {
           clipMaskWithSameClipEffectsSpec(json, point.clipId);
         } on StudioException {
-          throw e;
+          // PEC G38: non-identity mask transform + non-identity static
+          // effects; let the frame reach _applyClipMaskIfAny, which applies
+          // G38 for video / opaque stills and refuses transparent stills.
+          if (!_clipMaskTransformEffectsAdmitted(json, point.clipId)) throw e;
         }
       }
     }
@@ -1460,7 +1463,8 @@ final class StudioWorkspace {
       // PEC G36: see above.
       if (e.code != 'UNSUPPORTED_EDIT_TECHNIQUE' ||
           point.secondary != null ||
-          !_clipMaskTransformAdmitted(json, point.clipId)) {
+          (!_clipMaskTransformAdmitted(json, point.clipId) &&
+              !_clipMaskTransformEffectsAdmitted(json, point.clipId))) {
         rethrow;
       }
     }
@@ -1601,7 +1605,8 @@ final class StudioWorkspace {
       // frame unchanged so _applyClipMaskIfAny applies (or refuses) it.
       if (e.code != 'UNSUPPORTED_EDIT_TECHNIQUE' ||
           point.secondary != null ||
-          !_clipMaskTransformAdmitted(json, point.clipId)) {
+          (!_clipMaskTransformAdmitted(json, point.clipId) &&
+              !_clipMaskTransformEffectsAdmitted(json, point.clipId))) {
         rethrow;
       }
       return frame;
@@ -1741,7 +1746,32 @@ final class StudioWorkspace {
     }
     // PEC G36: mask with non-identity invertible static transform, same-clip
     // effects identity/absent, outside transition windows.
-    final g36Spec = clipMaskTransformSpec(json, point.clipId);
+    ClipMaskTransformSpec? g36Spec;
+    try {
+      g36Spec = clipMaskTransformSpec(json, point.clipId);
+    } on StudioException catch (e) {
+      if (e.code != 'UNSUPPORTED_EDIT_TECHNIQUE') rethrow;
+      // PEC G38: non-identity mask transform + non-identity static same-clip
+      // effects outside transition windows.
+      ClipMaskTransformEffectsSpec? g38Spec;
+      try {
+        g38Spec = clipMaskTransformWithSameClipEffectsSpec(json, point.clipId);
+      } on StudioException {
+        throw e;
+      }
+      if (g38Spec != null &&
+          clipMaskSameClipEffectsActive(json, point.clipId)) {
+        return _applyTransformedClipMaskWithEffectsIfAny(
+          json,
+          assetDocument ?? document,
+          point,
+          frame,
+          g38Spec,
+          layerCoverage: layerCoverage,
+        );
+      }
+      rethrow;
+    }
     if (g36Spec != null) {
       return _applyTransformedClipMaskIfAny(
         json,
@@ -1869,6 +1899,120 @@ final class StudioWorkspace {
     } on StudioException {
       return false;
     }
+  }
+
+  /// PEC G38: true when [clipId] carries an admitted non-identity-transform
+  /// mask together with non-identity static same-clip effects; refusals and
+  /// other error codes count as not admitted here.
+  bool _clipMaskTransformEffectsAdmitted(
+    Map<String, dynamic> json,
+    String clipId,
+  ) {
+    try {
+      return clipMaskTransformWithSameClipEffectsSpec(json, clipId) != null &&
+          clipMaskSameClipEffectsActive(json, clipId);
+    } on StudioException {
+      return false;
+    }
+  }
+
+  /// PEC G38: non-identity invertible static mask transform [spec] combined
+  /// with non-identity static same-clip crop / transform2d / colorBasic on a
+  /// video or opaque still, outside transition windows. Samples the pre-effect
+  /// source frame (coverage mode, no effects), evaluates the transformed mask
+  /// coverage in source coordinates (G36 inverse-mapped bilinear) and
+  /// resamples with the G34 math. Transparent or undeterminable stills (G35)
+  /// stay refused with UNSUPPORTED_EDIT_TECHNIQUE.
+  Future<SourcePreviewFrame> _applyTransformedClipMaskWithEffectsIfAny(
+    Map<String, dynamic> json,
+    ProjectDocument assetDocument,
+    TimelineVideoPoint point,
+    SourcePreviewFrame frame,
+    ClipMaskTransformEffectsSpec spec, {
+    required bool layerCoverage,
+  }) async {
+    final assetId = point.assetId;
+    if (assetId == null) return frame;
+    Map? asset;
+    for (final a in assetDocument.toJson()['assets'] as List) {
+      if (a is Map && a['id'] == assetId) {
+        asset = a;
+        break;
+      }
+    }
+    if (asset == null) return frame;
+    if (asset['kind'] == 'image') {
+      final hash = asset['originalBlobHash'];
+      if (hash is! String) {
+        throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+      }
+      final bytes = await (await resolveBlob(hash)).readAsBytes();
+      final img = decodeStillAlphaPng(bytes);
+      final opaque = img != null
+          ? !img.hasTransparency
+          : _isOpaqueNoTrnsPng(bytes);
+      if (!opaque) {
+        throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+      }
+    }
+    var mask = _clipMaskCache[spec.blobHash];
+    if (mask == null) {
+      final file = await resolveBlob(spec.blobHash);
+      mask = decodeMaskGrayPng(await file.readAsBytes());
+      _clipMaskCache[spec.blobHash] = mask;
+    }
+    if (mask.width != frame.width || mask.height != frame.height) {
+      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+    }
+    final source = await previewAssetSource(
+      assetId,
+      point.sourceTime,
+      assetDocument: assetDocument,
+      layerCoverage: true,
+    );
+    if (source.width != frame.width || source.height != frame.height) {
+      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+    }
+    final rgba = resampleMaskedSourceWithEffects(
+      sourceRgba: source.rgba,
+      maskGray: mask.gray,
+      maskWidth: mask.width,
+      maskHeight: mask.height,
+      invert: spec.invert,
+      width: frame.width,
+      height: frame.height,
+      transform2d: point.transform2d,
+      rasterEffects: point.rasterEffects,
+      opacityQ16: point.opacityQ16,
+      layerCoverage: layerCoverage,
+      maskTransform: spec.transform,
+    );
+    var out = rgba;
+    // Same black-composite RGBA -> YUV420P -> RGBA round trip as G34.
+    final media = _media;
+    if (!layerCoverage && media != null) {
+      final yuv = media.convertProgramRgbaToYuv420(
+        ProgramFramePixels(
+          frame: const ProgramFrame(
+            deliveryFrameIndex: 0,
+            effectEvaluationId: 'pec-g38-mask-transform-effects',
+          ),
+          width: frame.width,
+          height: frame.height,
+          rgba: rgba,
+        ),
+      );
+      out = Uint8List.fromList(media.previewProgramYuv420(yuv).rgba);
+    }
+    return SourcePreviewFrame({
+      'width': frame.width,
+      'height': frame.height,
+      'rgba': out,
+      'pts': frame.pts.toString(),
+      'startPts': frame.startPts.toString(),
+      'timeBase': frame.timeBase.toJson(),
+      'packetsRead': frame.packetsRead,
+    });
   }
 
   /// PEC G36: apply [spec] (non-identity mask transform) by inverse-mapped
