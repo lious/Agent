@@ -1403,6 +1403,22 @@ final class StudioWorkspace {
     final assetId = point.assetId;
     if (assetId == null) return frame;
     final json = document.toJson();
+    if (stillImageAlphaEffectsEligible(
+      project: json,
+      clipId: point.clipId,
+      assetId: assetId,
+      transform2d: point.transform2d,
+      rasterEffects: point.rasterEffects,
+      inTransitionWindow: point.secondary != null,
+    )) {
+      return _applyStillAlphaEffectsIfAny(
+        assetDocument,
+        point,
+        frame,
+        assetId,
+        layerCoverage: layerCoverage,
+      );
+    }
     if (!stillImageAlphaEligible(
       project: json,
       clipId: point.clipId,
@@ -1447,6 +1463,62 @@ final class StudioWorkspace {
           )
         : composeStillAlphaBlackComposite(
             rgba: img.rgba,
+            width: img.width,
+            height: img.height,
+            opacityQ16: point.opacityQ16,
+          );
+    return SourcePreviewFrame({
+      'width': frame.width,
+      'height': frame.height,
+      'rgba': rgba,
+      'pts': frame.pts.toString(),
+      'startPts': frame.startPts.toString(),
+      'timeBase': frame.timeBase.toJson(),
+      'packetsRead': frame.packetsRead,
+    });
+  }
+
+  /// PEC G33: transparent still (G27/G29/G31 header subset, even size, some
+  /// alpha < 255) with non-identity crop / colorBasic / transform2d (no
+  /// transition, no G26 mask). Resamples the Dart-decoded straight RGBA in
+  /// BT.709 scene-linear light with source alpha in the interpolation weight.
+  Future<SourcePreviewFrame> _applyStillAlphaEffectsIfAny(
+    ProjectDocument assetDocument,
+    TimelineVideoPoint point,
+    SourcePreviewFrame frame,
+    String assetId, {
+    required bool layerCoverage,
+  }) async {
+    Map? asset;
+    for (final a in assetDocument.toJson()['assets'] as List) {
+      if (a is Map && a['id'] == assetId) {
+        asset = a;
+        break;
+      }
+    }
+    final hash = asset?['originalBlobHash'];
+    if (hash is! String) return frame;
+    StillRgbaImage? img;
+    if (_stillAlphaCache.containsKey(hash)) {
+      img = _stillAlphaCache[hash];
+    } else {
+      final file = await resolveBlob(hash);
+      img = decodeStillAlphaPng(await file.readAsBytes());
+      _stillAlphaCache[hash] = img;
+    }
+    if (img == null || !img.hasTransparency) return frame;
+    if (img.width != frame.width || img.height != frame.height) return frame;
+    final coverage = resampleStillAlphaWithEffects(
+      rgba: img.rgba,
+      width: img.width,
+      height: img.height,
+      transform2d: point.transform2d,
+      rasterEffects: point.rasterEffects,
+    );
+    final rgba = layerCoverage
+        ? coverage
+        : composeStillAlphaBlackComposite(
+            rgba: coverage,
             width: img.width,
             height: img.height,
             opacityQ16: point.opacityQ16,
@@ -4627,3 +4699,4 @@ final class StudioWorkspace {
     }
   }
 }
+

@@ -739,6 +739,8 @@ void main() {
     's6-gray-trns': 'sha256:99a06a167fb9ff1a0b642edbd374abcd860bb7e72c6da24e6ec565b9ca830b9b',
     's6-rgb-trns': 'sha256:79af23edc0e2801de87cf630fa3ce24afecf44ff59663c3a3546c7d1121a5319',
     // G31: since G31 this format's colour key takes effect; constant kept as history only.
+    // G33: palette + tRNS transparent still + non-identity transform2d now
+    // preserves self alpha; pre-G33 baseline kept as history only (Plan §3.8).
     's6-transform': 'sha256:9a5625260f9086ebd94be56ff17af1f850546981180b742b3c0429ea4d4973c1',
 
   };
@@ -989,7 +991,21 @@ void main() {
         final pt = await bothSides(wt, m.root, 's6-tf');
         // ignore: avoid_print
         print('S6 transform px=' + _rgbaAt(pt, m.cw, m.cw ~/ 4, m.ch ~/ 2).toString() + ' ' + _hashOf(pt));
-        expectBaseline('s6-transform', pt);
+        // G33 migration (Plan §3.8): palette + tRNS left idx 0 transparent,
+        // right idx 1 opaque [230, 40, 60] with scale 0.5 preserves alpha.
+        final y = m.ch ~/ 2;
+        expect(_rgbaAt(pt, m.cw, 4, y), [0, 0, 0, 255]);
+        expect(_rgbaAt(pt, m.cw, m.cw - 4, y), [0, 0, 0, 255]);
+        for (final x in [36, 48, 58]) {
+          expect(_rgbaAt(pt, m.cw, x, y), [0, 0, 0, 255]);
+        }
+        for (final x in [68, 80, 92]) {
+          final px = _rgbaAt(pt, m.cw, x, y);
+          expect(px[3], 255);
+          expect((px[0] - 230).abs(), lessThanOrEqualTo(1));
+          expect((px[1] - 40).abs(), lessThanOrEqualTo(1));
+          expect((px[2] - 60).abs(), lessThanOrEqualTo(1));
+        }
       } else {
         final ec = await _codeOf(() => _exportCaptures(wt, m.root, 's6-tf', [1]));
         // ignore: avoid_print
@@ -1100,3 +1116,4 @@ void main() {
     });
   });
 }
+
