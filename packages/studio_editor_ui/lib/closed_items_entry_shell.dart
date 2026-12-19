@@ -51,6 +51,8 @@ extension ClosedItemsPlatformX on ClosedItemsPlatform {
     switch (kind) {
       case StudioPlatformUxKind.macOSDesktop:
         return ClosedItemsPlatform.macOS;
+      case StudioPlatformUxKind.windowsDesktop:
+        return ClosedItemsPlatform.windows;
       case StudioPlatformUxKind.webDesktop:
         return ClosedItemsPlatform.web;
       case StudioPlatformUxKind.linuxDesktop:
@@ -89,6 +91,7 @@ extension ClosedItemsPlatformX on ClosedItemsPlatform {
       resolve(
         kind: profile.kind,
         interaction: profile.interactionPlatform,
+        isWeb: profile.isWebHost,
       );
 }
 

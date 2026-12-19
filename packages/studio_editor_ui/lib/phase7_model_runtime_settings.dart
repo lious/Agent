@@ -11,6 +11,7 @@ import 'studio_platform_ux.dart';
 runtime.StudioPlatform studioPlatformForUx(StudioPlatformUxKind kind) {
   return switch (kind) {
     StudioPlatformUxKind.macOSDesktop => runtime.StudioPlatform.macos,
+    StudioPlatformUxKind.windowsDesktop => runtime.StudioPlatform.windows,
     StudioPlatformUxKind.linuxDesktop => runtime.StudioPlatform.linux,
     StudioPlatformUxKind.webDesktop => runtime.StudioPlatform.web,
     StudioPlatformUxKind.mobileCompact => runtime.StudioPlatform.android,

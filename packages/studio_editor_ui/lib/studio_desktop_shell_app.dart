@@ -40,6 +40,7 @@ import 'package:studio_editor_ui/collab_peer_sync_bridge.dart';
 import 'package:studio_editor_ui/ai_project_writeback.dart';
 import 'package:studio_editor_ui/model_pack_transfer.dart';
 import 'package:studio_editor_ui/studio_platform_ux.dart';
+import 'package:studio_editor_ui/web_responsive_status_banner.dart';
 import 'package:studio_editor_ui/timeline_touch_gesture_coordinator.dart';
 import 'package:studio_editor_ui/touch_trim_preview_controller.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
@@ -966,6 +967,11 @@ playHost = null;
                               saveStatus,
                               key: const Key('draft-save-status'),
                             ),
+                            if (profile.showWebBrowserDraftBanner)
+                              WebResponsiveStatusBanner(
+                                profile: profile,
+                                viewportWidth: width,
+                              ),
                             Expanded(child: stack),
                           ],
                         ),
