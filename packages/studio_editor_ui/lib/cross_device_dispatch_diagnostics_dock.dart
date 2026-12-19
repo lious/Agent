@@ -29,6 +29,7 @@ import 'package:studio_peer_ui/compute_session_diagnostics_fleet_remediation_exe
 import 'package:studio_peer_ui/compute_session_fleet_audit_trail.dart';
 import 'package:studio_peer_ui/compute_session_fleet_control_loop.dart';
 import 'package:studio_peer_ui/compute_session_fleet_live_transport_bridge.dart';
+import 'package:studio_peer_ui/compute_session_fleet_wire_mesh.dart';
 import 'package:studio_peer_ui/compute_session_fleet_remediation_coordinator_bridge.dart';
 import 'package:studio_peer_ui/compute_session_lease_watchdog.dart';
 import 'package:studio_peer_ui/compute_session_multi_workload_scheduler.dart';
@@ -67,6 +68,7 @@ class CrossDeviceDiagnosticsData {
     this.controlLoopSnapshot,
     this.liveTransportBridge,
     this.auditTrail,
+    this.wireMesh,
   });
 
   final ComputeSessionRole initialRole;
@@ -94,6 +96,7 @@ class CrossDeviceDiagnosticsData {
   final ComputeSessionFleetControlLoopSnapshot? controlLoopSnapshot;
   final ComputeSessionFleetLiveTransportBridge? liveTransportBridge;
   final ComputeSessionFleetAuditTrail? auditTrail;
+  final ComputeSessionFleetWireMesh? wireMesh;
 
   bool get hasAnyArtifact =>
       partitionRequest != null ||
@@ -109,7 +112,8 @@ class CrossDeviceDiagnosticsData {
       fleetCoordinatorSyncReport != null ||
       controlLoopSnapshot != null ||
       liveTransportBridge != null ||
-      auditTrail != null;
+      auditTrail != null ||
+      wireMesh != null;
 
   static const ComputePeerQuarantinePolicy _defaultQuarantinePolicy =
       ComputePeerQuarantinePolicy(
@@ -617,7 +621,8 @@ class _CrossDeviceDispatchDiagnosticsDockState
                             d.fleetCoordinatorSyncReport != null ||
                             d.controlLoopSnapshot != null ||
                             d.liveTransportBridge != null ||
-                            d.auditTrail != null) ...[
+                            d.auditTrail != null ||
+                            d.wireMesh != null) ...[
                           CrossDeviceFleetDiagnosticsStrip(
                             summary:
                                 d.fleetSummary ??
@@ -642,6 +647,7 @@ class _CrossDeviceDispatchDiagnosticsDockState
                             controlLoopSnapshot: d.controlLoopSnapshot,
                             liveTransportBridge: d.liveTransportBridge,
                             auditTrail: d.auditTrail,
+                            wireMesh: d.wireMesh,
                           ),
                           const SizedBox(height: 8),
                         ],

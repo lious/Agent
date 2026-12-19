@@ -15,6 +15,7 @@ import 'package:studio_peer_ui/compute_session_diagnostics_fleet_remediation_exe
 import 'package:studio_peer_ui/compute_session_fleet_audit_trail.dart';
 import 'package:studio_peer_ui/compute_session_fleet_control_loop.dart';
 import 'package:studio_peer_ui/compute_session_fleet_live_transport_bridge.dart';
+import 'package:studio_peer_ui/compute_session_fleet_wire_mesh.dart';
 import 'package:studio_peer_ui/compute_session_fleet_remediation_coordinator_bridge.dart';
 
 enum _FleetPeerFilter { all, anomalies }
@@ -47,6 +48,8 @@ class CrossDeviceFleetDiagnosticsStrip extends StatefulWidget {
     this.initiallyTransportExpanded = false,
     this.auditTrail,
     this.initiallyAuditTrailExpanded = false,
+    this.wireMesh,
+    this.initiallyWireMeshExpanded = false,
     super.key,
   });
 
@@ -105,6 +108,12 @@ class CrossDeviceFleetDiagnosticsStrip extends StatefulWidget {
   static const Key auditTrailToggleKey = Key(
     'cross-device-fleet-audit-trail-toggle',
   );
+  static const Key wireMeshSectionKey = Key(
+    'cross-device-fleet-wire-mesh-section',
+  );
+  static const Key wireMeshToggleKey = Key(
+    'cross-device-fleet-wire-mesh-toggle',
+  );
   static const Key syncFilterAllKey = Key(
     'cross-device-fleet-sync-filter-all',
   );
@@ -134,6 +143,8 @@ class CrossDeviceFleetDiagnosticsStrip extends StatefulWidget {
   final bool initiallyTransportExpanded;
   final ComputeSessionFleetAuditTrail? auditTrail;
   final bool initiallyAuditTrailExpanded;
+  final ComputeSessionFleetWireMesh? wireMesh;
+  final bool initiallyWireMeshExpanded;
 
   @override
   State<CrossDeviceFleetDiagnosticsStrip> createState() =>
@@ -154,6 +165,7 @@ class _CrossDeviceFleetDiagnosticsStripState
       _transportSubscription;
   late bool _auditTrailExpanded;
   StreamSubscription<ComputeSessionFleetAuditEntry>? _auditTrailSubscription;
+  late bool _wireMeshExpanded;
   _FleetPeerFilter _filter = _FleetPeerFilter.all;
   _RemediationSeverityFilter _remediationFilter =
       _RemediationSeverityFilter.all;
@@ -169,6 +181,7 @@ class _CrossDeviceFleetDiagnosticsStripState
     _syncExpanded = widget.initiallySyncExpanded;
     _transportExpanded = widget.initiallyTransportExpanded;
     _auditTrailExpanded = widget.initiallyAuditTrailExpanded;
+    _wireMeshExpanded = widget.initiallyWireMeshExpanded;
     _attachTransportSubscription(widget.liveTransportBridge);
     _attachAuditTrailSubscription(widget.auditTrail);
   }
@@ -223,6 +236,10 @@ class _CrossDeviceFleetDiagnosticsStripState
     if (oldWidget.initiallyAuditTrailExpanded !=
         widget.initiallyAuditTrailExpanded) {
       _auditTrailExpanded = widget.initiallyAuditTrailExpanded;
+    }
+    if (oldWidget.initiallyWireMeshExpanded !=
+        widget.initiallyWireMeshExpanded) {
+      _wireMeshExpanded = widget.initiallyWireMeshExpanded;
     }
     if (!identical(oldWidget.liveTransportBridge, widget.liveTransportBridge)) {
       _attachTransportSubscription(widget.liveTransportBridge);
@@ -352,12 +369,15 @@ class _CrossDeviceFleetDiagnosticsStripState
             Icon(icon, size: 13, color: color),
             const SizedBox(width: 4),
           ],
-          Text(
-            label,
-            style: TextStyle(
-              color: color,
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
+          Flexible(
+            child: Text(
+              label,
+              softWrap: true,
+              style: TextStyle(
+                color: color,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],
@@ -1632,7 +1652,8 @@ class _CrossDeviceFleetDiagnosticsStripState
               syncReport == null &&
               widget.controlLoopSnapshot == null &&
               widget.liveTransportBridge == null &&
-              widget.auditTrail == null)
+              widget.auditTrail == null &&
+              widget.wireMesh == null)
             const WorkbenchStateView.empty(
               title: '暂无多端车队诊断摘要',
               detail: '尚未接收到远端节点诊断信封；未伪造任何在线节点或心跳数据',
@@ -1818,6 +1839,8 @@ class _CrossDeviceFleetDiagnosticsStripState
             ),
           if (widget.auditTrail != null)
             _buildAuditTrailSection(widget.auditTrail!),
+          if (widget.wireMesh != null)
+            _buildWireMeshSection(widget.wireMesh!),
         ],
       ),
     );
@@ -2131,6 +2154,176 @@ class _CrossDeviceFleetDiagnosticsStripState
                     ),
                 ],
               ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildWireMeshSection(ComputeSessionFleetWireMesh mesh) {
+    final attachedPeers = mesh.attachedPeerIds;
+    final isolatedSet = mesh.isolatedPeerIds.toSet();
+    final partitionedRoutes = mesh.partitionedRoutes;
+    final heldRoutes = mesh.heldRoutes;
+    final hasFaults =
+        isolatedSet.isNotEmpty ||
+        partitionedRoutes.isNotEmpty ||
+        heldRoutes.isNotEmpty ||
+        mesh.droppedByPartitionCount > 0 ||
+        mesh.droppedByHoldOverflowCount > 0;
+    final statusColor = mesh.isClosed
+        ? const Color(EditingBayTokens.textSecondary)
+        : hasFaults
+            ? const Color(EditingBayTokens.statusWarn)
+            : const Color(EditingBayTokens.statusOk);
+    final statusLabel = mesh.isClosed
+        ? '已关闭'
+        : hasFaults
+            ? '故障注入中'
+            : '路由正常';
+
+    return Container(
+      key: CrossDeviceFleetDiagnosticsStrip.wireMeshSectionKey,
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(EditingBayTokens.surfaceRaised),
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+        border: Border.all(color: const Color(EditingBayTokens.hairline)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              const Text(
+                '车队线缆路由与故障注入',
+                style: TextStyle(
+                  color: Color(EditingBayTokens.textPrimary),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              _badge(
+                label: statusLabel,
+                color: statusColor,
+                icon: mesh.isClosed
+                    ? Icons.lock_outline
+                    : hasFaults
+                        ? Icons.warning_amber_outlined
+                        : Icons.hub_outlined,
+              ),
+              _metricPill('节点 ${attachedPeers.length}'),
+              _metricPill('Mesh ${_shortDigest(mesh.meshDigest)}'),
+              if (isolatedSet.isNotEmpty)
+                _badge(
+                  label: '隔离 ${isolatedSet.length}',
+                  color: const Color(EditingBayTokens.statusError),
+                  icon: Icons.block_outlined,
+                ),
+              if (partitionedRoutes.isNotEmpty)
+                _badge(
+                  label: '分区路由 ${partitionedRoutes.length}',
+                  color: const Color(EditingBayTokens.statusError),
+                  icon: Icons.link_off_outlined,
+                ),
+              if (mesh.heldFrameCount > 0)
+                _badge(
+                  label: '暂存帧 ${mesh.heldFrameCount}',
+                  color: const Color(EditingBayTokens.statusWarn),
+                  icon: Icons.pause_circle_outline,
+                ),
+              if (mesh.reorderedFlushCount > 0)
+                _metricPill('乱序冲刷 ${mesh.reorderedFlushCount}'),
+              SizedBox(
+                key: CrossDeviceFleetDiagnosticsStrip.wireMeshToggleKey,
+                height: EditingBayTokens.minTouch,
+                child: TextButton.icon(
+                  onPressed: () {
+                    setState(() {
+                      _wireMeshExpanded = !_wireMeshExpanded;
+                    });
+                  },
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(
+                      EditingBayTokens.minTouch,
+                      EditingBayTokens.minTouch,
+                    ),
+                    foregroundColor: const Color(EditingBayTokens.accent),
+                  ),
+                  icon: Icon(
+                    _wireMeshExpanded ? Icons.expand_less : Icons.expand_more,
+                    size: 16,
+                  ),
+                  label: Text(
+                    _wireMeshExpanded ? '收起线缆拓扑' : '展开线缆拓扑',
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (_wireMeshExpanded) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                _metricPill('已路由 ${mesh.routedFrameCount}'),
+                _metricPill('已投递 ${mesh.deliveredFrameCount}'),
+                _metricPill('暂存上限/路由 ${mesh.maxHeldPerRoute}'),
+                _metricPill('分区丢弃 ${mesh.droppedByPartitionCount}'),
+                _metricPill('溢流丢弃 ${mesh.droppedByHoldOverflowCount}'),
+                _metricPill('乱序冲刷 ${mesh.reorderedFlushCount}'),
+              ],
+            ),
+            const SizedBox(height: 8),
+            if (attachedPeers.isEmpty)
+              const WorkbenchStateView.empty(
+                title: '暂无挂载线缆节点',
+                detail: '当前线缆路由网未挂载同会话节点；未伪造任何连接拓扑',
+                compact: true,
+              )
+            else
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final peerId in attachedPeers)
+                    isolatedSet.contains(peerId)
+                        ? _badge(
+                            label: '$peerId · 已隔离',
+                            color: const Color(EditingBayTokens.statusError),
+                            icon: Icons.block_outlined,
+                          )
+                        : _metricPill(peerId),
+                ],
+              ),
+            if (partitionedRoutes.isNotEmpty || heldRoutes.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final route in partitionedRoutes)
+                    _badge(
+                      label: '${route.fromPeerId} → ${route.toPeerId} · 单向分区',
+                      color: const Color(EditingBayTokens.statusError),
+                      icon: Icons.link_off_outlined,
+                    ),
+                  for (final route in heldRoutes)
+                    _badge(
+                      label: '${route.fromPeerId} → ${route.toPeerId} · 暂存队列',
+                      color: const Color(EditingBayTokens.statusWarn),
+                      icon: Icons.pause_circle_outline,
+                    ),
+                ],
+              ),
+            ],
           ],
         ],
       ),
