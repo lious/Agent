@@ -172,10 +172,7 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
         0,
         s.timelineDurationUs,
       );
-      return Column(
-        key: const Key('pro-timeline-editor'),
-        children: [
-          SingleChildScrollView(
+      final toolbar = SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
@@ -217,10 +214,10 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
                 TextButton(onPressed: s.redo, child: const Text('重做')),
               ],
             ),
-          ),
-          Row(
-            children: [
-              const SizedBox(width: headerWidth),
+      );
+      final ruler = Row(
+        children: [
+          const SizedBox(width: headerWidth),
               Expanded(
                 child: GestureDetector(
                   key: const Key('workbench-ruler'),
@@ -242,12 +239,9 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
                 ),
               ),
             ],
-          ),
-          if (s.editMessage != null) Text(s.editMessage!, maxLines: 1),
-          Expanded(
-            child: ListView(
-              children: [
-                for (final track in s.tracks)
+      );
+      final trackRows = <Widget>[
+        for (final track in s.tracks)
                   SizedBox(
                     height: 78,
                     child: Row(
@@ -421,9 +415,28 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
                       ],
                     ),
                   ),
-              ],
-            ),
+      ];
+      if (box.maxHeight < 96) {
+        return SingleChildScrollView(
+          key: const Key('pro-timeline-editor'),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              toolbar,
+              ruler,
+              if (s.editMessage != null) Text(s.editMessage!, maxLines: 1),
+              ...trackRows,
+            ],
           ),
+        );
+      }
+      return Column(
+        key: const Key('pro-timeline-editor'),
+        children: [
+          toolbar,
+          ruler,
+          if (s.editMessage != null) Text(s.editMessage!, maxLines: 1),
+          Expanded(child: ListView(children: trackRows)),
         ],
       );
     },
