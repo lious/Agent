@@ -738,6 +738,7 @@ void main() {
     's6-odd-16': 'sha256:390585ed15102a7574659ee0c033693aa48aed8cd0b16a87ddca671e867ed925',
     's6-gray-trns': 'sha256:99a06a167fb9ff1a0b642edbd374abcd860bb7e72c6da24e6ec565b9ca830b9b',
     's6-rgb-trns': 'sha256:79af23edc0e2801de87cf630fa3ce24afecf44ff59663c3a3546c7d1121a5319',
+    // G31: since G31 this format's colour key takes effect; constant kept as history only.
     's6-transform': 'sha256:9a5625260f9086ebd94be56ff17af1f850546981180b742b3c0429ea4d4973c1',
 
   };
@@ -960,6 +961,19 @@ void main() {
         final pre = await bothSides(w, m.root, 's6-' + e.key);
         // ignore: avoid_print
         print('S6 ' + e.key + ' px=' + _rgbaAt(pre, m.cw, 4, 4).toString() + ' ' + _hashOf(pre));
+        if (e.key == 'rgb-trns') {
+          // G31 migration (G31 plan §3.8, 4/4 confirmed): every pixel hits the
+          // colour key, so the single-track black-background output is all black.
+          for (var y = 0; y < m.ch; y++) {
+            for (var x = 0; x < m.cw; x++) {
+              expect(_rgbaAt(pre, m.cw, x, y), [0, 0, 0, 255], reason: 'rgb-trns all black');
+            }
+          }
+          continue;
+        }
+        // 'gray-trns': G31 migration (G31 plan §3.8) - in the subset since G31,
+        // but no pixel hits the colour key, hasTransparency == false, native
+        // frame kept, output equals the baseline.
         expectBaseline('s6-' + e.key, pre);
       }
       // Palette + tRNS still with non-identity transform2d: stays on the old path.

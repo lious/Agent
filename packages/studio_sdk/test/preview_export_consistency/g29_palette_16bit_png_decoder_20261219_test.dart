@@ -313,12 +313,12 @@ void main() {
       });
     });
 
+    // G31 migration (G31 plan §3.8, 4/4 confirmed): colour type 0 / 2 + tRNS are
+    // in the still-alpha subset since G31; checked separately below.
     test('U6: out-of-subset inputs return null', () {
       final idx = _idxGrid(w, h, 4);
       final s16 = <int>[for (var i = 0; i < w * h * 4; i++) (i * 131) & 0xffff];
       final out = <String, Uint8List>{
-        'colour type 0 + tRNS': pngOf(w, h, 8, 0, List<int>.filled(w * h, 7), bpp: 1, chunks: [('tRNS', [0, 0])]),
-        'colour type 2 + tRNS': pngOf(w, h, 8, 2, List<int>.filled(w * h * 3, 7), bpp: 3, chunks: [('tRNS', [0, 0, 0, 0, 0, 0])]),
         'colour type 3 bit depth 16 (illegal)': pngOf(w, h, 16, 3, List<int>.filled(w * h * 2, 0), bpp: 2, chunks: [('PLTE', _pal)]),
         'interlaced palette': pngOf(w, h, 8, 3, idx, bpp: 1, chunks: [('PLTE', _pal), ('tRNS', [0])], interlace: 1),
         'interlaced 16-bit': pngOf(w, h, 16, 6, be16(s16), bpp: 8, interlace: 1),
@@ -335,6 +335,20 @@ void main() {
         }
         expect(decodeStillAlphaPng(png), isNull, reason: name);
       });
+    });
+
+    test('U6 (G31 migration): colour type 0 / 2 + tRNS are in the subset since G31; samples all 7, key 0 -> no hit, opaque', () {
+      final g0 = pngOf(w, h, 8, 0, List<int>.filled(w * h, 7), bpp: 1, chunks: [('tRNS', [0, 0])]);
+      final r2 = pngOf(w, h, 8, 2, List<int>.filled(w * h * 3, 7), bpp: 3, chunks: [('tRNS', [0, 0, 0, 0, 0, 0])]);
+      for (final e in {'colour type 0 + tRNS': g0, 'colour type 2 + tRNS': r2}.entries) {
+        expect(isStillAlphaPngSubsetHeader(e.value), isTrue, reason: e.key + ' header');
+        final img = decodeStillAlphaPng(e.value);
+        expect(img, isNotNull, reason: e.key);
+        expect(img!.hasTransparency, isFalse, reason: e.key);
+        for (var i = 0; i < w * h; i++) {
+          expect(img.rgba.sublist(i * 4, i * 4 + 4), [7, 7, 7, 255], reason: e.key);
+        }
+      }
     });
 
     test('U7: regression: 8-bit colour type 6 / 4 unchanged; 8-bit 6 / 4 with tRNS still corrupt', () {

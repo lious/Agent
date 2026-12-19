@@ -14,6 +14,13 @@ import 'package:studio_contracts/studio_contracts.dart';
 ///   each sample reduced by min(255, (v16 + 128) >> 8).
 /// Both are returned as the same 8-bit straight RGBA [StillRgbaImage].
 ///
+/// PEC G31 extends the subset with grayscale (colour type 0, bit depth
+/// 1 / 2 / 4 / 8 / 16) and RGB truecolour (colour type 2, bit depth 8 / 16)
+/// PNGs that carry a tRNS colour key: a pixel whose raw sample (compared
+/// before any bit-depth rescaling) equals the key gets alpha 0, every other
+/// pixel alpha 255. Colour type 0 / 2 PNGs without a tRNS chunk stay outside
+/// the subset and return `null` (native frame kept, even if otherwise corrupt).
+///
 /// Classification:
 /// - not a PNG, or header outside the subset (other colour type / bit depth,
 ///   interlaced, odd size, out-of-range size, APNG `acTL`) -> `null`
@@ -68,7 +75,12 @@ int _paeth(int a, int b, int c) {
 
 /// Cheap header probe: true when the PNG signature and IHDR put the file
 /// inside the G27 v1 subset (8-bit, colour type 6 or 4, compression 0,
-/// filter 0, non-interlaced, even width/height within 1..8192).
+/// filter 0, non-interlaced, even width/height within 1..8192), the G29
+/// extension (palette 1/2/4/8-bit, 16-bit colour type 6 / 4), or the G31
+/// colour-key candidates (colour type 0 at 1/2/4/8/16-bit, colour type 2 at
+/// 8/16-bit). For G31 candidates the probe only reads IHDR, so `true` means
+/// "possibly in the subset": whether a tRNS chunk exists is decided by
+/// [decodeStillAlphaPng].
 bool isStillAlphaPngSubsetHeader(List<int> bytes) {
   final b = bytes is Uint8List ? bytes : Uint8List.fromList(bytes);
   if (b.length < 8 + 25) return false;
@@ -96,7 +108,15 @@ bool isStillAlphaPngSubsetHeader(List<int> bytes) {
       colorType == 3 &&
       (bitDepth == 1 || bitDepth == 2 || bitDepth == 4 || bitDepth == 8);
   final g29Sixteen = bitDepth == 16 && (colorType == 6 || colorType == 4);
-  if (!g27 && !g29Palette && !g29Sixteen) return false;
+  // G31: grayscale / RGB truecolour colour-key candidates.
+  final g31Gray = colorType == 0 &&
+      (bitDepth == 1 ||
+          bitDepth == 2 ||
+          bitDepth == 4 ||
+          bitDepth == 8 ||
+          bitDepth == 16);
+  final g31Rgb = colorType == 2 && (bitDepth == 8 || bitDepth == 16);
+  if (!g27 && !g29Palette && !g29Sixteen && !g31Gray && !g31Rgb) return false;
   if (compression != 0 || filter != 0 || interlace != 0) return false;
   return true;
 }
@@ -107,6 +127,13 @@ bool isStillAlphaPngSubsetHeader(List<int> bytes) {
 StillRgbaImage? decodeStillAlphaPng(List<int> bytes) {
   if (!isStillAlphaPngSubsetHeader(bytes)) return null;
   final b = bytes is Uint8List ? bytes : Uint8List.fromList(bytes);
+  final headerColorType = b[25];
+  final colorKeyCandidate = headerColorType == 0 || headerColorType == 2;
+  if (colorKeyCandidate && !_hasTrnsChunk(b)) {
+    // G31 §3.2: colour type 0 / 2 without tRNS keep the native opaque path,
+    // even when the rest of the file is corrupt.
+    return null;
+  }
   var o = 8;
   var seenIhdr = false, seenIdat = false, idatClosed = false, seenIend = false;
   var width = 0, height = 0, colorType = 6, bitDepth = 8;
@@ -156,12 +183,29 @@ StillRgbaImage? decodeStillAlphaPng(List<int> bytes) {
           if (!seenPlte || seenTrns || seenIdat) _corrupt();
           seenTrns = true;
           trns = Uint8List.sublistView(b, dataStart, dataEnd);
+        } else if (colorType == 0 || colorType == 2) {
+          // G31: colour-key tRNS must precede IDAT, be unique, and follow
+          // PLTE when a PLTE is present.
+          if (seenTrns || seenIdat) _corrupt();
+          if (colorType == 0 && seenPlte) _corrupt();
+          if (len != (colorType == 0 ? 2 : 6)) _corrupt();
+          seenTrns = true;
+          trns = Uint8List.sublistView(b, dataStart, dataEnd);
         } else {
           // tRNS is not permitted for colour types 4 / 6.
           _corrupt();
         }
       case 'PLTE':
         if (seenIdat) _corrupt();
+        if (colorType == 0) {
+          // G31: PLTE is not permitted for grayscale.
+          _corrupt();
+        }
+        if (colorType == 2) {
+          // G31: suggested palette allowed for RGB, at most one, before tRNS.
+          if (seenPlte || seenTrns) _corrupt();
+          seenPlte = true;
+        }
         if (colorType == 3) {
           if (seenPlte) _corrupt();
           seenPlte = true;
@@ -187,10 +231,13 @@ StillRgbaImage? decodeStillAlphaPng(List<int> bytes) {
     if (paletteCount > (1 << bitDepth)) _corrupt();
     if (trns != null && trns.length > paletteCount) _corrupt();
   }
-  final channels = colorType == 6 ? 4 : (colorType == 4 ? 2 : 1);
+  if (colorKeyCandidate && !seenTrns) return null;
+  final channels = colorType == 6
+      ? 4
+      : (colorType == 4 ? 2 : (colorType == 2 ? 3 : 1));
   final int rowBytes;
   final int bpp;
-  if (palette) {
+  if (palette || (colorType == 0 && bitDepth < 8)) {
     rowBytes = (width * bitDepth + 7) ~/ 8;
     bpp = 1;
   } else if (sixteen) {
@@ -236,7 +283,71 @@ StillRgbaImage? decodeStillAlphaPng(List<int> bytes) {
   final n = width * height;
   final rgba = Uint8List(n * 4);
   var transparent = false;
-  if (palette) {
+  if (colorKeyCandidate) {
+    final keyBytes = trns!;
+    int d(int v16) {
+      final v = (v16 + 128) >> 8;
+      return v > 255 ? 255 : v;
+    }
+
+    if (colorType == 0) {
+      var key = (keyBytes[0] << 8) | keyBytes[1];
+      if (bitDepth < 16) key &= (1 << bitDepth) - 1;
+      final perByte = 8 ~/ bitDepth;
+      final mask = (1 << bitDepth) - 1;
+      for (var y = 0; y < height; y++) {
+        final row = y * rowBytes;
+        for (var x = 0; x < width; x++) {
+          final int s;
+          final int g;
+          if (bitDepth < 8) {
+            final shift = 8 - bitDepth * ((x % perByte) + 1);
+            s = (samples[row + x ~/ perByte] >> shift) & mask;
+            g = s * 255 ~/ mask;
+          } else if (bitDepth == 8) {
+            s = samples[row + x];
+            g = s;
+          } else {
+            s = (samples[row + 2 * x] << 8) | samples[row + 2 * x + 1];
+            g = d(s);
+          }
+          final o = (y * width + x) * 4;
+          rgba[o] = g;
+          rgba[o + 1] = g;
+          rgba[o + 2] = g;
+          final hit = s == key;
+          rgba[o + 3] = hit ? 0 : 255;
+          if (hit) transparent = true;
+        }
+      }
+    } else {
+      final kmask = sixteen ? 0xffff : 0xff;
+      final keyR = ((keyBytes[0] << 8) | keyBytes[1]) & kmask;
+      final keyG = ((keyBytes[2] << 8) | keyBytes[3]) & kmask;
+      final keyB = ((keyBytes[4] << 8) | keyBytes[5]) & kmask;
+      final step = sixteen ? 2 : 1;
+      for (var i = 0; i < n; i++) {
+        final s = i * 3 * step;
+        final int r, g, bl;
+        if (sixteen) {
+          r = (samples[s] << 8) | samples[s + 1];
+          g = (samples[s + 2] << 8) | samples[s + 3];
+          bl = (samples[s + 4] << 8) | samples[s + 5];
+        } else {
+          r = samples[s];
+          g = samples[s + 1];
+          bl = samples[s + 2];
+        }
+        final o = i * 4;
+        rgba[o] = sixteen ? d(r) : r;
+        rgba[o + 1] = sixteen ? d(g) : g;
+        rgba[o + 2] = sixteen ? d(bl) : bl;
+        final hit = r == keyR && g == keyG && bl == keyB;
+        rgba[o + 3] = hit ? 0 : 255;
+        if (hit) transparent = true;
+      }
+    }
+  } else if (palette) {
     final pal = plte!;
     final alpha = trns;
     final mask = (1 << bitDepth) - 1;
@@ -306,4 +417,25 @@ StillRgbaImage? decodeStillAlphaPng(List<int> bytes) {
     }
   }
   return StillRgbaImage(width, height, rgba, transparent);
+}
+
+/// G31 read-only chunk-type scan for colour type 0 / 2 candidates: walks
+/// chunks by length only (bounds checked) and reports whether a `tRNS` chunk
+/// type is present. Any structural problem ends the scan with `false`, so the
+/// candidate stays on the native path exactly as before G31.
+bool _hasTrnsChunk(Uint8List b) {
+  var o = 8;
+  while (o + 12 <= b.length) {
+    final len = _be32(b, o);
+    if (len > b.length || o + 12 + len > b.length) return false;
+    final t = o + 4;
+    if (b[t] == 0x74 && b[t + 1] == 0x52 && b[t + 2] == 0x4e && b[t + 3] == 0x53) {
+      return true;
+    }
+    if (b[t] == 0x49 && b[t + 1] == 0x45 && b[t + 2] == 0x4e && b[t + 3] == 0x44) {
+      return false;
+    }
+    o += 12 + len;
+  }
+  return false;
 }
