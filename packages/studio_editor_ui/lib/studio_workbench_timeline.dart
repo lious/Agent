@@ -307,7 +307,7 @@ class _Ruler extends StatelessWidget {
                       playhead: controller.playheadFrame,
                       tickColor: theme.dividerColor,
                       labelColor: theme.colorScheme.onSurface,
-                      playheadColor: const Color(0xFFFF9A94),
+                      playheadColor: const Color(EditingBayTokens.statusError),
                     ),
                     child: Align(
                       alignment: Alignment(
@@ -766,7 +766,7 @@ class _PlayheadHairline extends StatelessWidget {
       bottom: 0,
       child: const IgnorePointer(
         child: ColoredBox(
-          color: Color(0xFFFF9A94),
+          color: Color(EditingBayTokens.statusError),
           child: SizedBox(width: 2),
         ),
       ),
