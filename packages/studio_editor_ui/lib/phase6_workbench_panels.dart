@@ -8,6 +8,7 @@ import 'package:studio_motion_fx/studio_motion_fx.dart' as motion;
 import 'package:studio_prefab_assets/studio_prefab_assets.dart' as prefab;
 
 import 'professional_workbench_controller.dart';
+import 'workbench_editing_bay_theme.dart';
 
 Widget _p6SelectChip({
   required Key key,
@@ -26,12 +27,14 @@ Widget _p6SelectChip({
         onTap: onTap,
         child: Ink(
           decoration: BoxDecoration(
-            color: selected ? const Color(0xFF3A4A6A) : const Color(0xFF1E2433),
+            color: selected
+                ? const Color(EditingBayTokens.accent).withValues(alpha: 0.24)
+                : const Color(EditingBayTokens.surfaceRaised),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: selected
-                  ? const Color(0xFF7EA2FF)
-                  : const Color(0xFF3A4155),
+                  ? const Color(EditingBayTokens.accent)
+                  : const Color(EditingBayTokens.hairline),
             ),
           ),
           child: Padding(

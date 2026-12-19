@@ -221,18 +221,18 @@ final class _WireframePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final background = Paint()..color = const Color(0xFF111318);
+    final background = Paint()..color = const Color(EditingBayTokens.canvas);
     canvas.drawRect(Offset.zero & size, background);
     final current = frame;
     if (current == null) return;
     final sx = current.width == 0 ? 1.0 : size.width / current.width;
     final sy = current.height == 0 ? 1.0 : size.height / current.height;
     final boundsPaint = Paint()
-      ..color = const Color(0xFF5B8DEF)
+      ..color = const Color(EditingBayTokens.statusInfo)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1;
     final meshPaint = Paint()
-      ..color = const Color(0xFFE8EEF7)
+      ..color = const Color(EditingBayTokens.textPrimary)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1;
     void draw(List<ProjectedLine> lines, Paint paint) {

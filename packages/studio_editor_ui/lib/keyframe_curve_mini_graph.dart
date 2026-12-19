@@ -139,7 +139,10 @@ class KeyframeCurvePainter extends CustomPainter {
     final grid = Paint()
       ..color = axis.withValues(alpha: 0.35)
       ..strokeWidth = 1;
-    canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0x22000000));
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()..color = const Color(EditingBayTokens.canvas).withValues(alpha: 0.35),
+    );
     for (var i = 1; i < 4; i++) {
       final y = size.height * (i / 4);
       canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
@@ -202,13 +205,13 @@ class KeyframeCurvePainter extends CustomPainter {
       Offset(playX, 0),
       Offset(playX, size.height),
       Paint()
-        ..color = const Color(0xFFFF5A5A)
+        ..color = const Color(EditingBayTokens.statusError)
         ..strokeWidth = 1.5,
     );
     canvas.drawCircle(
       Offset(playX, _y(currentValue, size)),
       3.5,
-      Paint()..color = const Color(0xFFFF5A5A),
+      Paint()..color = const Color(EditingBayTokens.statusError),
     );
   }
 

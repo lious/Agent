@@ -3,6 +3,8 @@
 library;
 
 import 'package:material_ui/material_ui.dart';
+
+import 'workbench_editing_bay_theme.dart';
 import 'package:studio_editor_ui/live_preview_math.dart';
 import 'package:studio_editor_ui/studio_workbench_models.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_components.dart';
@@ -89,7 +91,7 @@ class LiveFilterPreviewPainter extends CustomPainter {
         Offset(x, 0),
         Offset(x, size.height),
         Paint()
-          ..color = const Color(0xFFF4F6FA)
+          ..color = const Color(EditingBayTokens.textPrimary)
           ..strokeWidth = 1.5,
       );
     }
