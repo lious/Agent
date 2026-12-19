@@ -18,6 +18,7 @@ import 'professional_workbench_panels.dart';
 import 'closed_items_entry_shell.dart';
 import 'phase6_workbench_panels.dart';
 import 'default_workbench_live_preview.dart';
+import 'preview_transform_handle_overlay.dart';
 import 'program_compositor_monitor.dart';
 import 'mounted_cast_panel.dart';
 
@@ -785,13 +786,21 @@ class _MediaPane extends StatelessWidget {
   }
 }
 
-class _Preview extends StatelessWidget {
+class _Preview extends StatefulWidget {
   const _Preview({required this.session});
 
   final DesktopWorkbenchSession session;
 
   @override
+  State<_Preview> createState() => _PreviewState();
+}
+
+class _PreviewState extends State<_Preview> {
+  bool _showTransformHandles = false;
+
+  @override
   Widget build(BuildContext context) {
+    final session = widget.session;
     return LayoutBuilder(
       builder: (context, constraints) {
         return Column(
@@ -807,13 +816,52 @@ class _Preview extends StatelessWidget {
                         child: SingleChildScrollView(
                           child: Column(
                             children: [
-                              Phase6MonitorOverlayBar(
-                                controller: session.professional,
+                              Wrap(
+                                alignment: WrapAlignment.center,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                spacing: 8,
+                                children: [
+                                  Phase6MonitorOverlayBar(
+                                    controller: session.professional,
+                                  ),
+                                  ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      minWidth: 48,
+                                      minHeight: 48,
+                                    ),
+                                    child: TextButton.icon(
+                                      key: const Key(
+                                        'monitor-transform-handles-toggle',
+                                      ),
+                                      onPressed: () => setState(
+                                        () => _showTransformHandles =
+                                            !_showTransformHandles,
+                                      ),
+                                      style: TextButton.styleFrom(
+                                        foregroundColor: Color(
+                                          _showTransformHandles
+                                              ? EditingBayTokens.accent
+                                              : EditingBayTokens.textSecondary,
+                                        ),
+                                        minimumSize: const Size(48, 48),
+                                      ),
+                                      icon: const Icon(
+                                        Icons.transform,
+                                        size: EditingBayTokens.iconSize,
+                                      ),
+                                      label: const Text('画布变换手柄'),
+                                    ),
+                                  ),
+                                ],
                               ),
-                              ProgramCompositorMonitor(
-                                session: session,
-                                compositor:
-                                    session.professional.programCompositor,
+                              PreviewTransformHandleOverlay(
+                                controller: session.professional,
+                                enabled: _showTransformHandles,
+                                child: ProgramCompositorMonitor(
+                                  session: session,
+                                  compositor:
+                                      session.professional.programCompositor,
+                                ),
                               ),
                               // User t506u: center program preview shows only the
                               // program compositor monitor (NLE via compositor).
