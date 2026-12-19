@@ -41,6 +41,7 @@ import 'package:studio_editor_ui/ai_project_writeback.dart';
 import 'package:studio_editor_ui/model_pack_transfer.dart';
 import 'package:studio_editor_ui/studio_platform_ux.dart';
 import 'package:studio_editor_ui/web_responsive_status_banner.dart';
+import 'package:studio_editor_ui/workbench_state_view.dart';
 import 'package:studio_editor_ui/timeline_touch_gesture_coordinator.dart';
 import 'package:studio_editor_ui/touch_trim_preview_controller.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
@@ -960,7 +961,10 @@ playHost = null;
                 child: Listener(
                   onPointerSignal: (event) => onPointerSignal(event, profile),
                   child: _loading
-                      ? const Center(child: CircularProgressIndicator())
+                      ? const WorkbenchStateView.loading(
+                          title: '正在加载工作台与草稿…',
+                          showSkeleton: true,
+                        )
                       : Column(
                           children: [
                             Text(

@@ -16,6 +16,7 @@ import 'professional_nle_adapter.dart';
 import 'professional_workbench_controller.dart';
 import 'workbench_editing_bay_theme.dart';
 import 'workbench_motion_language.dart';
+import 'workbench_state_view.dart';
 
 /// Generic responsive dark-workbench thumbnail grid with hover & long-press
 /// read-only preview and >= 48x48dp touch targets.
@@ -135,6 +136,13 @@ class PresetThumbnailPreviewGrid<T> extends StatelessWidget {
                 72.0,
                 (available - spacing * (columns - 1)) / columns,
               );
+              if (items.isEmpty) {
+                return const WorkbenchStateView.empty(
+                  title: '暂无可用预设',
+                  detail: '当前分类没有可展示的缩略图预设',
+                  compact: true,
+                );
+              }
               return Wrap(
                 spacing: spacing,
                 runSpacing: spacing,
