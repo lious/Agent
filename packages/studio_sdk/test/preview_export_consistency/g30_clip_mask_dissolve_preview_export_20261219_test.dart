@@ -799,9 +799,14 @@ void main() {
       }
     });
 
-    test('S7: non-dissolve (wipe) + any leg mask fails closed identically; record outside-window export; no-mask baselines unchanged', () async {
+    // Migrated in PEC G32 (§3.8, 4/4 peer-confirmed): wipe + any leg mask now
+    // succeeds with preview == export byte-for-byte (both in-window f15 and
+    // out-of-window f2).
+    test('S7: since G32 wipe + any leg mask succeeds with preview == export (f15 & outside f2); no-mask baselines unchanged', () async {
       if (lib == null) fail('native libstudio_media.so required');
       final m = await media('s7');
+      final wpBase = await _singleTrackTransition(m.root, lib, 'g30-s7-wipe-base', m.red, m.green, wipe: true);
+      addTearDown(wpBase.close);
       for (final mode in ['left', 'right', 'both']) {
         var w = await _singleTrackTransition(m.root, lib, 'g30-s7-wipe-$mode', m.red, m.green, wipe: true);
         final ids = _trackClipIds(_videoTracks(w).first);
@@ -813,8 +818,22 @@ void main() {
         final pc2 = await _codeOf(() => _preview(w, 2));
         final ec2 = await _codeOf(() => _exportCaptures(w, m.root, 's7-wipe-$mode-out2', [2]));
         print('G30 S7 wipe+$mode f15 preview=$pc export=$ec; outside f2 preview=$pc2 export=$ec2');
-        expect(pc, 'UNSUPPORTED_EDIT_TECHNIQUE', reason: 'wipe+$mode preview');
-        expect(ec, 'UNSUPPORTED_EDIT_TECHNIQUE', reason: 'wipe+$mode export');
+        expect(pc, 'NO_ERROR', reason: 'wipe+$mode preview');
+        expect(ec, 'NO_ERROR', reason: 'wipe+$mode export');
+        expect(pc2, 'NO_ERROR', reason: 'wipe+$mode f2 preview');
+        expect(ec2, 'NO_ERROR', reason: 'wipe+$mode f2 export');
+        final exps = await _exportCaptures(w, m.root, 's7-wipe-$mode-eq', [2, 15]);
+        final pre15 = await _preview(w, 15);
+        final pre2 = await _preview(w, 2);
+        expect(_bytesEqual(pre15, exps[15]!), isTrue, reason: 'wipe+$mode f15 preview==export');
+        expect(_bytesEqual(pre2, exps[2]!), isTrue, reason: 'wipe+$mode f2 preview==export');
+        if (mode == 'left') {
+          // For wipe direction='left', at f13 (boundary=38) x=48 selects left leg where half-mask is 0.
+          final pre13 = await _preview(w, 13);
+          final base13 = await _preview(wpBase, 13);
+          expect(_rgbaAt(pre13, _w, 48, 30).sublist(0, 3), [0, 0, 0]);
+          expect(_rgbaAt(pre13, _w, 48, 30), isNot(equals(_rgbaAt(base13, _w, 48, 30))));
+        }
       }
 
       // No-mask baselines: dissolve and wipe preview == export.

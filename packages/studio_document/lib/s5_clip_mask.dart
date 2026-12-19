@@ -286,3 +286,39 @@ Uint8List composeClipMaskDissolveBlackComposite({
   }
   return out;
 }
+
+/// PEC G32: composite a straight-encoded BT.709 RGB + 8-bit coverage layer
+/// over opaque black in linear light: out = encodeBt709(decodeBt709(rgb) * C/255),
+/// alpha 255. C == 255 keeps the byte unchanged; C == 0 yields black.
+Uint8List composeCoverageLayerOverBlack({
+  required Uint8List rgba,
+  required int width,
+  required int height,
+}) {
+  if (width < 1 || height < 1) {
+    throw const StudioException('FRAME_SIZE_LIMIT');
+  }
+  final expectedBytes = width * height * 4;
+  if (rgba.length != expectedBytes) {
+    throw const StudioException('S5_TRACK_STACK_SIZE_MISMATCH');
+  }
+  final out = Uint8List(expectedBytes);
+  for (var i = 0; i < expectedBytes; i += 4) {
+    final c = rgba[i + 3];
+    if (c == 255) {
+      out[i] = rgba[i];
+      out[i + 1] = rgba[i + 1];
+      out[i + 2] = rgba[i + 2];
+      out[i + 3] = 255;
+    } else if (c == 0) {
+      out[i + 3] = 255;
+    } else {
+      final factor = c / 255.0;
+      out[i] = encodeBt709(decodeBt709(rgba[i]) * factor);
+      out[i + 1] = encodeBt709(decodeBt709(rgba[i + 1]) * factor);
+      out[i + 2] = encodeBt709(decodeBt709(rgba[i + 2]) * factor);
+      out[i + 3] = 255;
+    }
+  }
+  return out;
+}

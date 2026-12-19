@@ -1568,12 +1568,21 @@ final class StudioWorkspace {
       final leftSpec = clipMaskSpec(json, point.clipId);
       final rightSpec = clipMaskSpec(json, point.secondary!.clipId);
       if (leftSpec == null && rightSpec == null) return frame;
-      if (!isCrossDissolvePoint(point) || time == null) {
-        // Non-dissolve transitions with a mask on either leg fail closed
-        // identically on preview and export (incl. right-leg-only masks).
+      if (time == null) {
         throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
       }
-      return _composeMaskedDissolveLegs(
+      if (isCrossDissolvePoint(point)) {
+        return _composeMaskedDissolveLegs(
+          document,
+          point,
+          frame,
+          time: time,
+          assetDocument: assetDocument ?? document,
+          allowSourceCanvasMismatch: allowSourceCanvasMismatch,
+          layerCoverage: layerCoverage,
+        );
+      }
+      return _composeMaskedNonDissolveLegs(
         document,
         point,
         frame,
@@ -1638,22 +1647,22 @@ final class StudioWorkspace {
   }) async {
     final json = document.toJson();
     final rightPoint = point.secondary!;
-    Future<SourcePreviewFrame> sampleLeg(TimelineVideoPoint leg) {
-      final legDoc = ProjectDocument.fromJson(
-        projectJsonWithIsolatedTransitionLeg(json, leg: leg, time: time),
-      );
-      return _previewTimelineDocument(
-        legDoc,
-        time,
-        trackLiveProject: false,
-        assetDocument: assetDocument,
-        allowSourceCanvasMismatch: allowSourceCanvasMismatch,
-        layerCoverage: layerCoverage,
-      );
-    }
-
-    final left = await sampleLeg(point);
-    final right = await sampleLeg(rightPoint);
+    final left = await _sampleIsolatedTransitionLeg(
+      json,
+      point,
+      time: time,
+      assetDocument: assetDocument,
+      allowSourceCanvasMismatch: allowSourceCanvasMismatch,
+      layerCoverage: layerCoverage,
+    );
+    final right = await _sampleIsolatedTransitionLeg(
+      json,
+      rightPoint,
+      time: time,
+      assetDocument: assetDocument,
+      allowSourceCanvasMismatch: allowSourceCanvasMismatch,
+      layerCoverage: layerCoverage,
+    );
     if (left.width != right.width || left.height != right.height) {
       throw const StudioException('DISSOLVE_SOURCE_MISMATCH');
     }
@@ -1693,6 +1702,196 @@ final class StudioWorkspace {
     return SourcePreviewFrame({
       'width': left.width,
       'height': left.height,
+      'rgba': rgba,
+      'pts': frame.pts.toString(),
+      'startPts': frame.startPts.toString(),
+      'timeBase': frame.timeBase.toJson(),
+      'packetsRead': frame.packetsRead,
+    });
+  }
+
+  Future<SourcePreviewFrame> _sampleIsolatedTransitionLeg(
+    Map<String, dynamic> projectJson,
+    TimelineVideoPoint leg, {
+    required Q time,
+    required ProjectDocument assetDocument,
+    required bool allowSourceCanvasMismatch,
+    required bool layerCoverage,
+  }) {
+    final legDoc = ProjectDocument.fromJson(
+      projectJsonWithIsolatedTransitionLeg(projectJson, leg: leg, time: time),
+    );
+    return _previewTimelineDocument(
+      legDoc,
+      time,
+      trackLiveProject: false,
+      assetDocument: assetDocument,
+      allowSourceCanvasMismatch: allowSourceCanvasMismatch,
+      layerCoverage: layerCoverage,
+    );
+  }
+
+  /// PEC G32 §3.3: non-dissolve transition window (wipe / push / slide /
+  /// dipToColor / irisWipe / clockWipe / lumaWipe / zoom) with an admitted
+  /// G26 mask on either leg. Both legs are sampled in isolation with
+  /// layerCoverage: true so G26 mask is applied once per leg, dispatched to
+  /// the shared G18-G25 coverage compositor, and composited over black via
+  /// [composeCoverageLayerOverBlack] when the caller requested black-composite.
+  Future<SourcePreviewFrame> _composeMaskedNonDissolveLegs(
+    ProjectDocument document,
+    TimelineVideoPoint point,
+    SourcePreviewFrame frame, {
+    required Q time,
+    required ProjectDocument assetDocument,
+    required bool allowSourceCanvasMismatch,
+    required bool layerCoverage,
+  }) async {
+    final json = document.toJson();
+    final rightPoint = point.secondary!;
+    final left = await _sampleIsolatedTransitionLeg(
+      json,
+      point,
+      time: time,
+      assetDocument: assetDocument,
+      allowSourceCanvasMismatch: allowSourceCanvasMismatch,
+      layerCoverage: true,
+    );
+    final right = await _sampleIsolatedTransitionLeg(
+      json,
+      rightPoint,
+      time: time,
+      assetDocument: assetDocument,
+      allowSourceCanvasMismatch: allowSourceCanvasMismatch,
+      layerCoverage: true,
+    );
+    if (left.width != right.width || left.height != right.height) {
+      throw const StudioException('DISSOLVE_SOURCE_MISMATCH');
+    }
+    final w = left.width;
+    final h = left.height;
+    // In single-track black-composite mode (layerCoverage == false), native
+    // transition renderers apply point.opacityQ16 to the left leg only
+    // (studio_media.cpp:1794), whereas coverage mode leaves left-leg opacity
+    // at 65536 for the caller (studio_media.cpp:1956). Isolated legs are
+    // sampled at opacity 1.0, so attenuate left coverage once here when
+    // !layerCoverage && point.opacityQ16 != 65536.
+    var leftRgba = left.rgba;
+    if (!layerCoverage && point.opacityQ16 != 65536) {
+      final oL = point.opacityQ16.clamp(0, 65536) / 65536.0;
+      leftRgba = Uint8List.fromList(leftRgba);
+      for (var i = 0; i < leftRgba.length; i += 4) {
+        final c = (leftRgba[i + 3] * oL).round().clamp(0, 255);
+        leftRgba[i + 3] = c;
+        if (c == 0) {
+          leftRgba[i] = 0;
+          leftRgba[i + 1] = 0;
+          leftRgba[i + 2] = 0;
+        }
+      }
+    }
+    final Uint8List coverage;
+    if (point.wipe != null) {
+      final wipe = point.wipe!;
+      coverage = composeWipeCoverageLayer(
+        width: w,
+        height: h,
+        left: leftRgba,
+        right: right.rgba,
+        progress: wipeSampleProgressAsDouble(wipe),
+        direction: wipe.direction,
+        rightOpacityQ16: rightPoint.opacityQ16,
+      );
+    } else if (point.push != null) {
+      final push = point.push!;
+      coverage = composePushCoverageLayer(
+        width: w,
+        height: h,
+        left: leftRgba,
+        right: right.rgba,
+        progress: pushSampleProgressAsDouble(push),
+        direction: push.direction,
+        rightOpacityQ16: rightPoint.opacityQ16,
+      );
+    } else if (point.slide != null) {
+      final slide = point.slide!;
+      coverage = composeSlideCoverageLayer(
+        width: w,
+        height: h,
+        outgoing: leftRgba,
+        incoming: right.rgba,
+        progress: slideSampleProgressAsDouble(slide),
+        direction: slide.direction,
+        incomingOpacityQ16: rightPoint.opacityQ16,
+      );
+    } else if (point.dipToColor != null) {
+      final dip = point.dipToColor!;
+      coverage = composeDipToColorCoverageLayer(
+        width: w,
+        height: h,
+        left: leftRgba,
+        right: right.rgba,
+        progress: dipToColorSampleProgressAsDouble(dip),
+        colorRgb: dip.colorRgb,
+        rightOpacityQ16: rightPoint.opacityQ16,
+      );
+    } else if (point.irisWipe != null) {
+      final iris = point.irisWipe!;
+      coverage = composeIrisWipeCoverageLayer(
+        width: w,
+        height: h,
+        left: leftRgba,
+        right: right.rgba,
+        progress: irisWipeSampleProgressAsDouble(iris),
+        mode: iris.mode,
+        rightOpacityQ16: rightPoint.opacityQ16,
+      );
+    } else if (point.clockWipe != null) {
+      final clock = point.clockWipe!;
+      coverage = composeClockWipeCoverageLayer(
+        width: w,
+        height: h,
+        left: leftRgba,
+        right: right.rgba,
+        progress: clockWipeSampleProgressAsDouble(clock),
+        direction: clock.direction,
+        rightOpacityQ16: rightPoint.opacityQ16,
+      );
+    } else if (point.lumaWipe != null) {
+      final luma = point.lumaWipe!;
+      coverage = composeLumaWipeCoverageLayer(
+        width: w,
+        height: h,
+        left: leftRgba,
+        right: right.rgba,
+        progress: lumaWipeSampleProgressAsDouble(luma),
+        softness: luma.softness,
+        invert: luma.invert,
+        rightOpacityQ16: rightPoint.opacityQ16,
+      );
+    } else if (point.zoom != null) {
+      final zoom = point.zoom!;
+      coverage = composeZoomCoverageLayer(
+        width: w,
+        height: h,
+        left: leftRgba,
+        right: right.rgba,
+        progress: zoomSampleProgressAsDouble(zoom),
+        mode: zoom.mode,
+        rightOpacityQ16: rightPoint.opacityQ16,
+      );
+    } else {
+      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+    }
+    final rgba = layerCoverage
+        ? coverage
+        : composeCoverageLayerOverBlack(
+            rgba: coverage,
+            width: w,
+            height: h,
+          );
+    return SourcePreviewFrame({
+      'width': w,
+      'height': h,
       'rgba': rgba,
       'pts': frame.pts.toString(),
       'startPts': frame.startPts.toString(),
