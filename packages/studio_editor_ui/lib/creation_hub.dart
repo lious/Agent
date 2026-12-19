@@ -10,7 +10,9 @@ import 'package:studio_editor_ui/prefab_shell_wiring.dart';
 import 'package:studio_editor_ui/workbench_visual_language.dart';
 import 'package:studio_prefab_assets/studio_prefab_assets.dart';
 
-class CreationHubScreen extends StatelessWidget {
+enum _DraftInlineMode { none, menu, rename, confirmDelete }
+
+class CreationHubScreen extends StatefulWidget {
   const CreationHubScreen({
     super.key,
     required this.drafts,
@@ -35,6 +37,91 @@ class CreationHubScreen extends StatelessWidget {
   final PrefabAssetLoader? prefabLoader;
   final PrefabRegistry? prefabRegistry;
   final Widget? mediaToolbar;
+
+  @override
+  State<CreationHubScreen> createState() => _CreationHubScreenState();
+}
+
+class _CreationHubScreenState extends State<CreationHubScreen> {
+  String? _activeDraftId;
+  _DraftInlineMode _inlineMode = _DraftInlineMode.none;
+  final TextEditingController _renameController = TextEditingController();
+  final GlobalKey _inlinePanelKey = GlobalKey();
+
+  CreationDraftsController get drafts => widget.drafts;
+  StudioPlatformUxProfile get profile => widget.profile;
+  ValueChanged<CreationDraft> get onOpenDraft => widget.onOpenDraft;
+  ValueChanged<StudioFeatureEntry> get onHubAction => widget.onHubAction;
+  VoidCallback get onOpenSettings => widget.onOpenSettings;
+  VoidCallback? get onOpenHandoff => widget.onOpenHandoff;
+  ValueChanged<PrefabAsset>? get onUseTemplate => widget.onUseTemplate;
+  PrefabAssetLoader? get prefabLoader => widget.prefabLoader;
+  PrefabRegistry? get prefabRegistry => widget.prefabRegistry;
+  Widget? get mediaToolbar => widget.mediaToolbar;
+
+  @override
+  void dispose() {
+    _renameController.dispose();
+    super.dispose();
+  }
+
+  void _scrollInlinePanelIntoView() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final panelContext = _inlinePanelKey.currentContext;
+      if (panelContext != null) {
+        Scrollable.ensureVisible(
+          panelContext,
+          alignment: 0.5,
+          duration: Duration.zero,
+        );
+      }
+    });
+  }
+
+  void _toggleDraftInlineMenu(CreationDraft draft) {
+    final opening =
+        !(_activeDraftId == draft.id && _inlineMode == _DraftInlineMode.menu);
+    setState(() {
+      if (!opening) {
+        _activeDraftId = null;
+        _inlineMode = _DraftInlineMode.none;
+      } else {
+        _activeDraftId = draft.id;
+        _inlineMode = _DraftInlineMode.menu;
+      }
+    });
+    if (opening) _scrollInlinePanelIntoView();
+  }
+
+  void _closeInlinePanel() {
+    setState(() {
+      _activeDraftId = null;
+      _inlineMode = _DraftInlineMode.none;
+    });
+  }
+
+  void _startInlineRename(CreationDraft draft) {
+    _renameController.text = draft.title;
+    setState(() {
+      _activeDraftId = draft.id;
+      _inlineMode = _DraftInlineMode.rename;
+    });
+    _scrollInlinePanelIntoView();
+  }
+
+  void _commitInlineRename(CreationDraft draft) {
+    drafts.rename(draft.id, _renameController.text);
+    _closeInlinePanel();
+  }
+
+  void _startInlineDeleteConfirm(CreationDraft draft) {
+    setState(() {
+      _activeDraftId = draft.id;
+      _inlineMode = _DraftInlineMode.confirmDelete;
+    });
+    _scrollInlinePanelIntoView();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -461,122 +548,195 @@ key: const Key('creation-hub-image-edit'),
   }
 
   Widget _draftCard(BuildContext context, CreationDraft draft) {
+    final showInlinePanel =
+        _activeDraftId == draft.id && _inlineMode != _DraftInlineMode.none;
     return MouseRegion(
       cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        onDoubleTap: () => onOpenDraft(draft),
-        onSecondaryTapDown: (details) =>
-            _showDraftMenu(context, draft, details.globalPosition),
-        child: Card(
-          key: Key('creation-hub-draft-${draft.id}'),
-          child: ListTile(
-            title: Text(draft.title),
-            subtitle: Text(
-              '${draftKindLabel(draft.kind)} · ${_stamp(draft.updatedAt)}',
+      child: Card(
+        key: Key('creation-hub-draft-${draft.id}'),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onDoubleTap: () => onOpenDraft(draft),
+                    onSecondaryTapDown: (_) => _toggleDraftInlineMenu(draft),
+                    child: ListTile(
+                      title: Text(draft.title),
+                      subtitle: Text(
+                        '${draftKindLabel(draft.kind)} · ${_stamp(draft.updatedAt)}',
+                      ),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: IconButton(
+                    key: Key('creation-hub-draft-menu-${draft.id}'),
+                    tooltip: '草稿菜单',
+                    constraints: const BoxConstraints(
+                      minWidth: EditingBayTokens.minTouch,
+                      minHeight: EditingBayTokens.minTouch,
+                    ),
+                    icon: const Icon(Icons.more_vert),
+                    onPressed: () => _toggleDraftInlineMenu(draft),
+                  ),
+                ),
+              ],
             ),
-            onTap: () {},
-            trailing: IconButton(
-              key: Key('creation-hub-draft-menu-${draft.id}'),
-              tooltip: '草稿菜单',
-              icon: const Icon(Icons.more_vert),
-              onPressed: () =>
-                  _showDraftMenu(context, draft, Offset.zero, useCenter: true),
-            ),
-          ),
+            if (showInlinePanel) _inlineDraftActionPanel(context, draft),
+          ],
         ),
       ),
     );
   }
 
-  Future<void> _showDraftMenu(
-    BuildContext context,
-    CreationDraft draft,
-    Offset globalPosition, {
-    bool useCenter = false,
-  }) async {
-    final action = await showDialog<String>(
-      context: context,
-      builder: (context) => SimpleDialog(
-        title: const Text('草稿菜单'),
-        children: [
-          SimpleDialogOption(
-            key: const Key('draft-menu-open'),
-            onPressed: () => Navigator.pop(context, 'open'),
-            child: const Text('打开'),
-          ),
-          SimpleDialogOption(
-            key: const Key('draft-menu-rename'),
-            onPressed: () => Navigator.pop(context, 'rename'),
-            child: const Text('重命名'),
-          ),
-          SimpleDialogOption(
-            key: const Key('draft-menu-duplicate'),
-            onPressed: () => Navigator.pop(context, 'duplicate'),
-            child: const Text('复制'),
-          ),
-          SimpleDialogOption(
-            key: const Key('draft-menu-delete'),
-            onPressed: () => Navigator.pop(context, 'delete'),
-            child: const Text('删除'),
-          ),
-        ],
-      ),
+  Widget _inlineDraftActionPanel(BuildContext context, CreationDraft draft) {
+    final minTouch = const Size(
+      EditingBayTokens.minTouch,
+      EditingBayTokens.minTouch,
     );
-    if (!context.mounted || action == null) return;
-    switch (action) {
-      case 'open':
-        onOpenDraft(draft);
-      case 'rename':
-        final next = await _promptRename(context, draft.title);
-        if (next != null) drafts.rename(draft.id, next);
-      case 'duplicate':
-        drafts.duplicate(draft.id);
-      case 'delete':
-        final ok = await showDialog<bool>(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: const Text('删除草稿？'),
-            content: Text('确定删除「${draft.title}」？'),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('取消'),
-              ),
-              FilledButton(
-                key: const Key('creation-hub-confirm-delete'),
-                onPressed: () => Navigator.pop(context, true),
-                child: const Text('删除'),
-              ),
-            ],
-          ),
-        );
-        if (ok == true) drafts.delete(draft.id);
-    }
-  }
-
-  Future<String?> _promptRename(BuildContext context, String current) {
-    final controller = TextEditingController(text: current);
-    return showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('重命名草稿'),
-        content: TextField(
-          key: const Key('creation-hub-rename-field'),
-          controller: controller,
-          autofocus: true,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            key: const Key('creation-hub-rename-confirm'),
-            onPressed: () => Navigator.pop(context, controller.text),
-            child: const Text('确定'),
-          ),
-        ],
+    return KeyedSubtree(
+      key: _inlinePanelKey,
+      child: Container(
+        key: Key('creation-hub-inline-draft-panel-${draft.id}'),
+      margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(EditingBayTokens.surfaceRaised),
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+        border: Border.all(color: const Color(EditingBayTokens.hairline)),
       ),
+      child: switch (_inlineMode) {
+        _DraftInlineMode.none => const SizedBox.shrink(),
+        _DraftInlineMode.menu => Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            FilledButton(
+              key: const Key('draft-menu-open'),
+              style: FilledButton.styleFrom(minimumSize: minTouch),
+              onPressed: () {
+                _closeInlinePanel();
+                onOpenDraft(draft);
+              },
+              child: const Text('打开'),
+            ),
+            OutlinedButton(
+              key: const Key('draft-menu-rename'),
+              style: OutlinedButton.styleFrom(minimumSize: minTouch),
+              onPressed: () => _startInlineRename(draft),
+              child: const Text('重命名'),
+            ),
+            OutlinedButton(
+              key: const Key('draft-menu-duplicate'),
+              style: OutlinedButton.styleFrom(minimumSize: minTouch),
+              onPressed: () {
+                drafts.duplicate(draft.id);
+                _closeInlinePanel();
+              },
+              child: const Text('复制'),
+            ),
+            OutlinedButton(
+              key: const Key('draft-menu-delete'),
+              style: OutlinedButton.styleFrom(
+                minimumSize: minTouch,
+                foregroundColor: const Color(EditingBayTokens.statusError),
+              ),
+              onPressed: () => _startInlineDeleteConfirm(draft),
+              child: const Text('删除'),
+            ),
+            TextButton(
+              key: const Key('creation-hub-inline-cancel'),
+              style: TextButton.styleFrom(minimumSize: minTouch),
+              onPressed: _closeInlinePanel,
+              child: const Text('取消'),
+            ),
+          ],
+        ),
+        _DraftInlineMode.rename => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              '重命名草稿',
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                color: const Color(EditingBayTokens.textPrimary),
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              key: const Key('creation-hub-rename-field'),
+              controller: _renameController,
+              autofocus: true,
+              decoration: const InputDecoration(
+                isDense: true,
+                hintText: '输入新草稿名称',
+              ),
+              onSubmitted: (_) => _commitInlineRename(draft),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton(
+                  key: const Key('creation-hub-rename-confirm'),
+                  style: FilledButton.styleFrom(minimumSize: minTouch),
+                  onPressed: () => _commitInlineRename(draft),
+                  child: const Text('确定'),
+                ),
+                TextButton(
+                  key: const Key('creation-hub-inline-cancel'),
+                  style: TextButton.styleFrom(minimumSize: minTouch),
+                  onPressed: _closeInlinePanel,
+                  child: const Text('取消'),
+                ),
+              ],
+            ),
+          ],
+        ),
+        _DraftInlineMode.confirmDelete => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              '确定删除「${draft.title}」？',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: const Color(EditingBayTokens.statusError),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton(
+                  key: const Key('creation-hub-confirm-delete'),
+                  style: FilledButton.styleFrom(
+                    minimumSize: minTouch,
+                    backgroundColor: const Color(EditingBayTokens.statusError),
+                    foregroundColor: const Color(EditingBayTokens.onAccent),
+                  ),
+                  onPressed: () {
+                    drafts.delete(draft.id);
+                    _closeInlinePanel();
+                  },
+                  child: const Text('删除'),
+                ),
+                TextButton(
+                  key: const Key('creation-hub-inline-cancel'),
+                  style: TextButton.styleFrom(minimumSize: minTouch),
+                  onPressed: _closeInlinePanel,
+                  child: const Text('取消'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      },
+    ),
     );
   }
 
