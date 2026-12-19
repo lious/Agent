@@ -25,7 +25,8 @@ class PrefabAssetLibraryPanel extends StatelessWidget {
       subtitle: const Text('Original packable LUTs, transitions, stickers, captions, and starter looks'),
       children: [
         SizedBox(
-          height: 720,
+          key: const Key('prefab-asset-browser-box'),
+          height: (MediaQuery.sizeOf(context).height * 0.55).clamp(240.0, 720.0),
           child: PrefabAssetBrowser(loader: loader, registry: registry),
         ),
       ],

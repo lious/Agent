@@ -39,6 +39,7 @@ import 'package:studio_editor_ui/playback_perf_hud_strip.dart';
 import 'package:studio_editor_ui/export_rail_taskbar.dart';
 import 'package:studio_editor_ui/touch_trim_preview_controller.dart';
 import 'package:studio_editor_ui/touch_trim_preview_overlay.dart';
+import 'package:studio_editor_ui/compact_workbench_drawer.dart';
 import 'package:studio_prefab_assets/studio_prefab_assets.dart';
 
 class DesktopWorkbenchShell extends StatelessWidget {
@@ -161,7 +162,10 @@ class DesktopWorkbenchShell extends StatelessWidget {
             // Keep a usable preview stage: the dock used to size only its
             // editor and then grow by HUD / proxy / scheduler chrome, which
             // could crush _Preview to ~68px and overflow by one chip row.
-            final reservedTop = 56.0 + (mediaToolbar != null ? 48.0 : 0.0);
+            final reservedTop =
+                56.0 +
+                (mediaToolbar != null ? 48.0 : 0.0) +
+                (compactLayout ? 56.0 : 0.0);
             final reservedUpper = (constraints.maxHeight * 0.28).clamp(
               120.0,
               280.0,
@@ -175,11 +179,22 @@ class DesktopWorkbenchShell extends StatelessWidget {
               constraints.maxHeight * minTimelineFraction,
               dockMax,
             );
-            return Stack(
-              key: const Key('desktop-workbench-shell'),
-              children: [
-                Column(
-                  children: [
+            return CompactWorkbenchDrawerHost(
+              compactLayout: compactLayout,
+              maxHeight: constraints.maxHeight,
+              onOpenExport: () => session.openExportRail(),
+              onOpenSettings: onOpenSettings,
+              drawerBuilder: (context) => _RightRailHost(
+                session: session,
+                controllers: controllers,
+                profile: profile,
+                fileLutCubeTextPicker: fileLutCubeTextPicker,
+              ),
+              builder: (context, compactBottomBar) => Stack(
+                key: const Key('desktop-workbench-shell'),
+                children: [
+                  Column(
+                    children: [
                     _TopBar(
                       session: session,
                       drafts: drafts,
@@ -220,6 +235,7 @@ class DesktopWorkbenchShell extends StatelessWidget {
                         onCommitTouchTrim: onCommitTouchTrim,
                       ),
                     ),
+                    ?compactBottomBar,
                   ],
                 ),
                 if (session.cheatsheetOpen)
@@ -252,6 +268,7 @@ class DesktopWorkbenchShell extends StatelessWidget {
                     ),
                   ),
               ],
+            ),
             );
           },
         );
@@ -590,7 +607,9 @@ class _UpperStage extends StatelessWidget {
     return Row(
       children: [
         SizedBox(
-          width: left.clamp(160, width * 0.4),
+          width: layout == WorkbenchLayoutWidth.medium
+              ? left.clamp(140, width * 0.32)
+              : left.clamp(160, width * 0.4),
           child: _MediaPane(
             session: session,
             loader: prefabLoader,
@@ -614,7 +633,9 @@ class _UpperStage extends StatelessWidget {
           onReset: session.resetLayout,
         ),
         SizedBox(
-          width: right.clamp(200, width * 0.45),
+          width: layout == WorkbenchLayoutWidth.medium
+              ? right.clamp(180, width * 0.36)
+              : right.clamp(200, width * 0.45),
           child: _RightRailHost(
             session: session,
             controllers: controllers,
