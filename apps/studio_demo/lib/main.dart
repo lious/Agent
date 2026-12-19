@@ -11,6 +11,7 @@ import 'package:flutter/widgets.dart';
 import 'package:studio_sdk/s1_native_cpu_frame_source.dart';
 import 'package:studio_sdk/caption_shaper_coverage.dart';
 import 'package:studio_sdk/studio_sdk.dart';
+import 'package:studio_editor_ui/audio_diagnostics_host_adapter.dart';
 import 'package:studio_editor_ui/studio_desktop_shell_app.dart';
 import 'package:studio_editor_ui/studio_editor_ui.dart';
 import 'package:studio_editor_ui/collab_session_bind.dart';
@@ -216,6 +217,8 @@ Future<void> main(List<String> args) async {
     bool.fromEnvironment('STUDIO_SIGNED_IMPORT_PREVIEW')
         ? SkillImportHost(workspace: workspace)
         : StudioDesktopShellApp(
+            audioDiagnostics:
+                AudioDiagnosticsHostAdapter.buildLinuxDesktopHostBundle(),
             nativePeerPanel: PeerPanel(
               storageScope: workspace.peerStorageScope,
               lockPath: workspace.peerIdentityLockPath,
