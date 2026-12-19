@@ -1855,6 +1855,17 @@ final class StudioWorkspace {
         admittedEffects = false;
       }
       if (admittedEffects) return _TransitionLegMaskState.g34Effects;
+      // PEC G39: fall back to G36 non-identity invertible static mask.transform
+      // (same-clip effects identity / absent). The isolated leg runs through
+      // _applyTransformedClipMaskIfAny, which enforces opaque-still and
+      // mask-size-match fail-closed guards.
+      try {
+        if (clipMaskTransformSpec(json, clipId) != null) {
+          return _TransitionLegMaskState.g36Transform;
+        }
+      } on StudioException catch (g36Error) {
+        if (g36Error.code != 'UNSUPPORTED_EDIT_TECHNIQUE') rethrow;
+      }
       rethrow;
     }
     return spec == null
@@ -5290,5 +5301,5 @@ final class StudioWorkspace {
 }
 
 
-/// PEC G37: transition leg mask classification.
-enum _TransitionLegMaskState { none, g26, g34Effects }
+/// PEC G37 / G39: transition leg mask classification.
+enum _TransitionLegMaskState { none, g26, g34Effects, g36Transform }
