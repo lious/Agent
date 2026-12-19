@@ -1403,14 +1403,34 @@ final class StudioWorkspace {
     final assetId = point.assetId;
     if (assetId == null) return frame;
     final json = document.toJson();
-    if (stillImageAlphaEffectsEligible(
-      project: json,
-      clipId: point.clipId,
-      assetId: assetId,
-      transform2d: point.transform2d,
-      rasterEffects: point.rasterEffects,
-      inTransitionWindow: point.secondary != null,
-    )) {
+    // PEC G34: stillImageAlphaEffectsEligible calls clipMaskSpec, which
+    // refuses a mask combined with non-identity same-clip effects. Outside
+    // transition windows, let that combination reach _applyClipMaskIfAny,
+    // which applies G34 for video / opaque stills and keeps transparent
+    // stills refused. Other clipMaskSpec refusals still propagate.
+    var g33Eligible = false;
+    try {
+      g33Eligible = stillImageAlphaEffectsEligible(
+        project: json,
+        clipId: point.clipId,
+        assetId: assetId,
+        transform2d: point.transform2d,
+        rasterEffects: point.rasterEffects,
+        inTransitionWindow: point.secondary != null,
+      );
+    } on StudioException catch (e) {
+      if (e.code != 'UNSUPPORTED_EDIT_TECHNIQUE' ||
+          point.secondary != null ||
+          !clipMaskSameClipEffectsActive(json, point.clipId)) {
+        rethrow;
+      }
+      try {
+        clipMaskWithSameClipEffectsSpec(json, point.clipId);
+      } on StudioException {
+        throw e;
+      }
+    }
+    if (g33Eligible) {
       return _applyStillAlphaEffectsIfAny(
         assetDocument,
         point,
@@ -1664,6 +1684,17 @@ final class StudioWorkspace {
         layerCoverage: layerCoverage,
       );
     }
+    // PEC G34: mask + non-identity static same-clip crop / transform2d /
+    // colorBasic outside transition windows.
+    if (clipMaskSameClipEffectsActive(json, point.clipId)) {
+      return _applyClipMaskWithEffectsIfAny(
+        json,
+        assetDocument ?? document,
+        point,
+        frame,
+        layerCoverage: layerCoverage,
+      );
+    }
     final spec = clipMaskSpec(json, point.clipId);
     if (spec == null) return frame;
     var mask = _clipMaskCache[spec.blobHash];
@@ -1700,6 +1731,139 @@ final class StudioWorkspace {
       'timeBase': frame.timeBase.toJson(),
       'packetsRead': frame.packetsRead,
     });
+  }
+
+  /// PEC G34: admitted G26 mask on a video or opaque still whose same-clip
+  /// crop / transform2d / colorBasic is non-identity and static. Samples the
+  /// pre-effect source frame (coverage mode, no effects), applies the mask in
+  /// source coordinates and resamples with the native render_opacity_frame
+  /// math. Transparent or undeterminable stills stay refused.
+  Future<SourcePreviewFrame> _applyClipMaskWithEffectsIfAny(
+    Map<String, dynamic> json,
+    ProjectDocument assetDocument,
+    TimelineVideoPoint point,
+    SourcePreviewFrame frame, {
+    required bool layerCoverage,
+  }) async {
+    final spec = clipMaskWithSameClipEffectsSpec(json, point.clipId);
+    if (spec == null) return frame;
+    final assetId = point.assetId;
+    if (assetId == null) return frame;
+    Map? asset;
+    for (final a in assetDocument.toJson()['assets'] as List) {
+      if (a is Map && a['id'] == assetId) {
+        asset = a;
+        break;
+      }
+    }
+    if (asset == null) return frame;
+    if (asset['kind'] == 'image') {
+      final hash = asset['originalBlobHash'];
+      if (hash is! String) {
+        throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+      }
+      final bytes = await (await resolveBlob(hash)).readAsBytes();
+      final img = decodeStillAlphaPng(bytes);
+      final opaque = img != null
+          ? !img.hasTransparency
+          : _isOpaqueNoTrnsPng(bytes);
+      if (!opaque) {
+        throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+      }
+    }
+    var mask = _clipMaskCache[spec.blobHash];
+    if (mask == null) {
+      final file = await resolveBlob(spec.blobHash);
+      mask = decodeMaskGrayPng(await file.readAsBytes());
+      _clipMaskCache[spec.blobHash] = mask;
+    }
+    if (mask.width != frame.width || mask.height != frame.height) {
+      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+    }
+    final source = await previewAssetSource(
+      assetId,
+      point.sourceTime,
+      assetDocument: assetDocument,
+      layerCoverage: true,
+    );
+    if (source.width != frame.width || source.height != frame.height) {
+      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+    }
+    final rgba = resampleMaskedSourceWithEffects(
+      sourceRgba: source.rgba,
+      maskGray: mask.gray,
+      maskWidth: mask.width,
+      maskHeight: mask.height,
+      invert: spec.invert,
+      width: frame.width,
+      height: frame.height,
+      transform2d: point.transform2d,
+      rasterEffects: point.rasterEffects,
+      opacityQ16: point.opacityQ16,
+      layerCoverage: layerCoverage,
+    );
+    var out = rgba;
+    // PEC G34: in single-track black-composite mode native render_opacity_frame
+    // writes YUV420P (studio_media.cpp:639-641) and preview_pixels converts it
+    // back to RGBA. Apply the same RGBA -> YUV420P -> RGBA round trip so the
+    // masked result matches the no-mask native output. Coverage mode returns
+    // straight RGBA natively, so no round trip there.
+    final media = _media;
+    if (!layerCoverage && media != null) {
+      final yuv = media.convertProgramRgbaToYuv420(
+        ProgramFramePixels(
+          frame: const ProgramFrame(
+            deliveryFrameIndex: 0,
+            effectEvaluationId: 'pec-g34-clip-mask-effects',
+          ),
+          width: frame.width,
+          height: frame.height,
+          rgba: rgba,
+        ),
+      );
+      out = Uint8List.fromList(media.previewProgramYuv420(yuv).rgba);
+    }
+    return SourcePreviewFrame({
+      'width': frame.width,
+      'height': frame.height,
+      'rgba': out,
+      'pts': frame.pts.toString(),
+      'startPts': frame.startPts.toString(),
+      'timeBase': frame.timeBase.toJson(),
+      'packetsRead': frame.packetsRead,
+    });
+  }
+
+  /// PEC G34: true for a PNG with colour type 0 or 2 and no tRNS chunk (the
+  /// native opaque still path). Other formats are not determinable.
+  static bool _isOpaqueNoTrnsPng(List<int> bytes) {
+    const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+    if (bytes.length < 33) return false;
+    for (var i = 0; i < 8; i++) {
+      if (bytes[i] != sig[i]) return false;
+    }
+    if (bytes[12] != 0x49 ||
+        bytes[13] != 0x48 ||
+        bytes[14] != 0x44 ||
+        bytes[15] != 0x52) {
+      return false;
+    }
+    final colorType = bytes[25];
+    if (colorType != 0 && colorType != 2) return false;
+    var o = 8;
+    while (o + 12 <= bytes.length) {
+      final len = (bytes[o] << 24) |
+          (bytes[o + 1] << 16) |
+          (bytes[o + 2] << 8) |
+          bytes[o + 3];
+      if (len < 0 || o + 12 + len > bytes.length) return false;
+      final t = o + 4;
+      final type = String.fromCharCodes(bytes.sublist(t, t + 4));
+      if (type == 'tRNS') return false;
+      if (type == 'IEND') return true;
+      o += 12 + len;
+    }
+    return false;
   }
 
   /// PEC G30 §3.3: dissolve window with an admitted G26 mask on either leg.

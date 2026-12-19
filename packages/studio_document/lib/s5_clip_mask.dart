@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:studio_contracts/studio_contracts.dart';
 
 import 'effect_registry.dart';
+import 's5_clip_mask_effects.dart';
 import 's5_video_track_stack.dart';
 
 /// PEC G26: bounded clip-owned `mask` effect (static, identity mask transform,
@@ -144,7 +145,21 @@ bool isSkippableClipMask(
   try {
     return clipMaskSpec(project, clip['id'] as String) != null;
   } on StudioException catch (e) {
-    if (e.code == 'UNSUPPORTED_EDIT_TECHNIQUE') return false;
+    if (e.code == 'UNSUPPORTED_EDIT_TECHNIQUE') {
+      // PEC G34: mask + non-identity static same-clip crop / transform2d /
+      // colorBasic is admitted; the shared sampling path applies the mask in
+      // source coordinates before those effects.
+      try {
+        return clipMaskWithSameClipEffectsSpec(
+              project,
+              clip['id'] as String,
+            ) !=
+            null;
+      } on StudioException catch (e2) {
+        if (e2.code == 'UNSUPPORTED_EDIT_TECHNIQUE') return false;
+        rethrow;
+      }
+    }
     rethrow;
   }
 }
