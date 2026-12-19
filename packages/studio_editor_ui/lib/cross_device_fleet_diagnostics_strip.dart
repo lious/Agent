@@ -10,12 +10,15 @@ import 'package:studio_editor_ui/workbench_state_view.dart';
 import 'package:studio_peer_ui/compute_session_diagnostics_fleet_aggregator.dart';
 import 'package:studio_peer_ui/compute_session_diagnostics_fleet_remediation_planner.dart';
 import 'package:studio_peer_ui/compute_session_diagnostics_fleet_remediation_executor.dart';
+import 'package:studio_peer_ui/compute_session_fleet_remediation_coordinator_bridge.dart';
 
 enum _FleetPeerFilter { all, anomalies }
 
 enum _RemediationSeverityFilter { all, critical, warning }
 
 enum _ExecutionOutcomeFilter { all, applied, pending }
+
+enum _SyncRecordFilter { all, rebalanced, fallback }
 
 /// High-contrast dark workbench strip displaying multi-device compute session
 /// fleet health, liveness counts, policy violation fail-closed cues, inline
@@ -31,6 +34,9 @@ class CrossDeviceFleetDiagnosticsStrip extends StatefulWidget {
     this.executionReport,
     this.initiallyExecutionExpanded = false,
     this.onReleaseQuarantine,
+    this.coordinatorSyncReport,
+    this.initiallySyncExpanded = false,
+    this.onInspectJob,
     super.key,
   });
 
@@ -75,6 +81,18 @@ class CrossDeviceFleetDiagnosticsStrip extends StatefulWidget {
     'cross-device-fleet-execution-filter-pending',
   );
 
+  static const Key syncSectionKey = Key('cross-device-fleet-sync-section');
+  static const Key syncToggleKey = Key('cross-device-fleet-sync-toggle');
+  static const Key syncFilterAllKey = Key(
+    'cross-device-fleet-sync-filter-all',
+  );
+  static const Key syncFilterRebalancedKey = Key(
+    'cross-device-fleet-sync-filter-rebalanced',
+  );
+  static const Key syncFilterFallbackKey = Key(
+    'cross-device-fleet-sync-filter-fallback',
+  );
+
   static const String directRtcLockLabel = '直接 RTC 不可用（托管网络策略）';
   static const String linuxScopeLockLabel = '仅限云端 Linux 本机验证';
 
@@ -86,6 +104,9 @@ class CrossDeviceFleetDiagnosticsStrip extends StatefulWidget {
   final ComputeSessionFleetRemediationExecutionReport? executionReport;
   final bool initiallyExecutionExpanded;
   final ValueChanged<String>? onReleaseQuarantine;
+  final ComputeSessionFleetCoordinatorSyncReport? coordinatorSyncReport;
+  final bool initiallySyncExpanded;
+  final ValueChanged<String>? onInspectJob;
 
   @override
   State<CrossDeviceFleetDiagnosticsStrip> createState() =>
@@ -100,10 +121,12 @@ class _CrossDeviceFleetDiagnosticsStripState
   late bool _expanded;
   late bool _remediationExpanded;
   late bool _executionExpanded;
+  late bool _syncExpanded;
   _FleetPeerFilter _filter = _FleetPeerFilter.all;
   _RemediationSeverityFilter _remediationFilter =
       _RemediationSeverityFilter.all;
   _ExecutionOutcomeFilter _executionFilter = _ExecutionOutcomeFilter.all;
+  _SyncRecordFilter _syncFilter = _SyncRecordFilter.all;
 
   @override
   void initState() {
@@ -111,6 +134,7 @@ class _CrossDeviceFleetDiagnosticsStripState
     _expanded = widget.initiallyExpanded;
     _remediationExpanded = widget.initiallyRemediationExpanded;
     _executionExpanded = widget.initiallyExecutionExpanded;
+    _syncExpanded = widget.initiallySyncExpanded;
   }
 
   @override
@@ -126,6 +150,9 @@ class _CrossDeviceFleetDiagnosticsStripState
     if (oldWidget.initiallyExecutionExpanded !=
         widget.initiallyExecutionExpanded) {
       _executionExpanded = widget.initiallyExecutionExpanded;
+    }
+    if (oldWidget.initiallySyncExpanded != widget.initiallySyncExpanded) {
+      _syncExpanded = widget.initiallySyncExpanded;
     }
   }
 
@@ -1087,11 +1114,366 @@ class _CrossDeviceFleetDiagnosticsStripState
     );
   }
 
+
+  String _syncTriggerLabel(ComputeCoordinatorOfflineTrigger trigger) {
+    return switch (trigger) {
+      ComputeCoordinatorOfflineTrigger.quarantined => '隔离触发',
+      ComputeCoordinatorOfflineTrigger.evictedStale => '过期驱逐',
+    };
+  }
+
+  (String, Color, IconData) _syncOutcomeMeta(
+    ComputeCoordinatorSyncOutcome outcome,
+  ) {
+    return switch (outcome) {
+      ComputeCoordinatorSyncOutcome.markedOfflineAndRebalanced => (
+        '已下线并重平衡',
+        const Color(EditingBayTokens.statusOk),
+        Icons.swap_horiz_outlined,
+      ),
+      ComputeCoordinatorSyncOutcome.markedOfflineNoActiveJobs => (
+        '已下线（无在途作业）',
+        const Color(EditingBayTokens.statusInfo),
+        Icons.power_settings_new_outlined,
+      ),
+      ComputeCoordinatorSyncOutcome.alreadyOffline => (
+        '原本已离线',
+        const Color(EditingBayTokens.textSecondary),
+        Icons.cloud_off_outlined,
+      ),
+      ComputeCoordinatorSyncOutcome.peerNotInCoordinator => (
+        '调度器未登记',
+        const Color(EditingBayTokens.statusWarn),
+        Icons.help_outline,
+      ),
+    };
+  }
+
+  Widget _buildSyncJobChip({
+    required String jobId,
+    required String prefix,
+    required Color accentColor,
+  }) {
+    final onInspect = widget.onInspectJob;
+    if (onInspect == null) {
+      return _badge(label: '$prefix $jobId', color: accentColor);
+    }
+    return ConstrainedBox(
+      constraints: const BoxConstraints(
+        minWidth: EditingBayTokens.minTouch,
+        minHeight: EditingBayTokens.minTouch,
+      ),
+      child: InkWell(
+        key: Key('cross-device-fleet-sync-inspect-job-$jobId'),
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+        onTap: () => onInspect(jobId),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+          decoration: BoxDecoration(
+            color: const Color(EditingBayTokens.surface),
+            borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+            border: Border.all(color: accentColor),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.manage_search_outlined, size: 14, color: accentColor),
+              const SizedBox(width: 4),
+              Text(
+                '$prefix $jobId',
+                style: TextStyle(
+                  color: accentColor,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSyncRecordRow(ComputeCoordinatorPeerSyncRecord record) {
+    final (outcomeLabel, outcomeColor, outcomeIcon) = _syncOutcomeMeta(
+      record.outcome,
+    );
+    return Container(
+      key: Key('cross-device-fleet-sync-record-${record.peerId}'),
+      margin: const EdgeInsets.only(top: 6),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(EditingBayTokens.surfaceRaised),
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+        border: Border.all(color: outcomeColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                record.peerId,
+                style: const TextStyle(
+                  color: Color(EditingBayTokens.textPrimary),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              _badge(
+                label: _syncTriggerLabel(record.trigger),
+                color: const Color(EditingBayTokens.statusInfo),
+              ),
+              _badge(
+                label: outcomeLabel,
+                color: outcomeColor,
+                icon: outcomeIcon,
+              ),
+            ],
+          ),
+          if (record.rebalancedJobIds.isNotEmpty ||
+              record.fallbackToLocalJobIds.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final jobId in record.rebalancedJobIds)
+                  _buildSyncJobChip(
+                    jobId: jobId,
+                    prefix: '重平衡',
+                    accentColor: const Color(EditingBayTokens.statusOk),
+                  ),
+                for (final jobId in record.fallbackToLocalJobIds)
+                  _buildSyncJobChip(
+                    jobId: jobId,
+                    prefix: '本地回退',
+                    accentColor: const Color(EditingBayTokens.statusWarn),
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCoordinatorSyncSection({
+    required ComputeSessionFleetCoordinatorSyncReport syncReport,
+    required bool reportDigestMismatch,
+    required bool planDigestMismatch,
+    required bool summaryDigestMismatch,
+    required bool standaloneView,
+  }) {
+    final rebalancedRecords = syncReport.records
+        .where((r) => r.rebalancedJobIds.isNotEmpty)
+        .toList(growable: false);
+    final fallbackRecords = syncReport.records
+        .where((r) => r.fallbackToLocalJobIds.isNotEmpty)
+        .toList(growable: false);
+    final visibleRecords = switch (_syncFilter) {
+      _SyncRecordFilter.all => syncReport.records,
+      _SyncRecordFilter.rebalanced => rebalancedRecords,
+      _SyncRecordFilter.fallback => fallbackRecords,
+    };
+
+    return Container(
+      key: CrossDeviceFleetDiagnosticsStrip.syncSectionKey,
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(EditingBayTokens.surface),
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+        border: Border.all(
+          color: syncReport.sessionRebuildRequired
+              ? const Color(EditingBayTokens.statusError)
+              : const Color(EditingBayTokens.hairline),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              const Text(
+                '调度器同步结果',
+                style: TextStyle(
+                  color: Color(EditingBayTokens.textPrimary),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              if (standaloneView)
+                _badge(
+                  label: '仅调度同步视图',
+                  color: const Color(EditingBayTokens.statusInfo),
+                  icon: Icons.visibility_outlined,
+                ),
+              if (syncReport.sessionRebuildRequired)
+                _badge(
+                  label: '调度会话需重建（未静默清空）',
+                  color: const Color(EditingBayTokens.statusError),
+                  icon: Icons.restart_alt_outlined,
+                ),
+              if (reportDigestMismatch)
+                _badge(
+                  label: '执行报告摘要不匹配（非当前执行报告）',
+                  color: const Color(EditingBayTokens.statusError),
+                  icon: Icons.sync_problem_outlined,
+                ),
+              if (planDigestMismatch)
+                _badge(
+                  label: '计划摘要不匹配（非当前处置计划）',
+                  color: const Color(EditingBayTokens.statusError),
+                  icon: Icons.sync_problem_outlined,
+                ),
+              if (summaryDigestMismatch)
+                _badge(
+                  label: '摘要不匹配（非当前车队快照）',
+                  color: const Color(EditingBayTokens.statusError),
+                  icon: Icons.sync_problem_outlined,
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              _metricPill('新下线: ${syncReport.offlinedPeerCount}'),
+              _metricPill('已离线: ${syncReport.alreadyOfflinePeerCount}'),
+              _metricPill('未注册: ${syncReport.unknownPeerCount}'),
+              _metricPill('重平衡作业: ${syncReport.totalRebalancedJobCount}'),
+              _metricPill('本地回退: ${syncReport.totalLocalFallbackJobCount}'),
+              _metricPill('同步摘要 ${_shortDigest(syncReport.syncDigest)}'),
+              if (syncReport.activeQuarantinedPeerIds.isNotEmpty)
+                _metricPill(
+                  '生效隔离节点: ${syncReport.activeQuarantinedPeerIds.join(', ')}',
+                ),
+            ],
+          ),
+          if (syncReport.records.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            ConstrainedBox(
+              constraints: const BoxConstraints(
+                minWidth: EditingBayTokens.minTouch,
+                minHeight: EditingBayTokens.minTouch,
+              ),
+              child: InkWell(
+                key: CrossDeviceFleetDiagnosticsStrip.syncToggleKey,
+                borderRadius: BorderRadius.circular(
+                  EditingBayTokens.cardRadius,
+                ),
+                onTap: () => setState(() => _syncExpanded = !_syncExpanded),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(EditingBayTokens.surfaceRaised),
+                    borderRadius: BorderRadius.circular(
+                      EditingBayTokens.cardRadius,
+                    ),
+                    border: Border.all(
+                      color: const Color(EditingBayTokens.hairline),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        _syncExpanded
+                            ? Icons.expand_less_outlined
+                            : Icons.expand_more_outlined,
+                        size: 16,
+                        color: const Color(EditingBayTokens.textPrimary),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        _syncExpanded
+                            ? '收起调度同步明细（${syncReport.records.length}）'
+                            : '展开调度同步明细（${syncReport.records.length}）',
+                        style: const TextStyle(
+                          color: Color(EditingBayTokens.textPrimary),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            if (_syncExpanded) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _filterButton(
+                    key: CrossDeviceFleetDiagnosticsStrip.syncFilterAllKey,
+                    label: '全部（${syncReport.records.length}）',
+                    selected: _syncFilter == _SyncRecordFilter.all,
+                    onTap: () => setState(
+                      () => _syncFilter = _SyncRecordFilter.all,
+                    ),
+                  ),
+                  _filterButton(
+                    key:
+                        CrossDeviceFleetDiagnosticsStrip.syncFilterRebalancedKey,
+                    label: '含重平衡（${rebalancedRecords.length}）',
+                    selected: _syncFilter == _SyncRecordFilter.rebalanced,
+                    onTap: () => setState(
+                      () => _syncFilter = _SyncRecordFilter.rebalanced,
+                    ),
+                  ),
+                  _filterButton(
+                    key: CrossDeviceFleetDiagnosticsStrip.syncFilterFallbackKey,
+                    label: '含本地回退（${fallbackRecords.length}）',
+                    selected: _syncFilter == _SyncRecordFilter.fallback,
+                    onTap: () => setState(
+                      () => _syncFilter = _SyncRecordFilter.fallback,
+                    ),
+                  ),
+                ],
+              ),
+              if (visibleRecords.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: WorkbenchStateView.empty(
+                    title: '当前筛选无匹配同步记录',
+                    detail: '可切换至「全部」查看其余确定性节点同步明细',
+                    compact: true,
+                  ),
+                )
+              else
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final record in visibleRecords)
+                      _buildSyncRecordRow(record),
+                  ],
+                ),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = widget.summary;
     final explicitPlan = widget.remediationPlan;
     final execReport = widget.executionReport;
+    final syncReport = widget.coordinatorSyncReport;
     final ComputeSessionFleetRemediationPlan? effectivePlan =
         explicitPlan ?? (s != null ? _planner.plan(s) : null);
     final digestMismatch = s != null &&
@@ -1103,6 +1485,15 @@ class _CrossDeviceFleetDiagnosticsStripState
     final execSummaryDigestMismatch = execReport != null &&
         s != null &&
         execReport.sourceSummaryDigest != s.summaryDigest;
+    final syncReportDigestMismatch = syncReport != null &&
+        execReport != null &&
+        syncReport.sourceReportDigest != execReport.reportDigest;
+    final syncPlanDigestMismatch = syncReport != null &&
+        effectivePlan != null &&
+        syncReport.sourcePlanDigest != effectivePlan.planDigest;
+    final syncSummaryDigestMismatch = syncReport != null &&
+        s != null &&
+        syncReport.sourceSummaryDigest != s.summaryDigest;
 
     final isSummaryEmpty =
         s == null || s.fleetHealth == ComputeSessionFleetHealth.empty;
@@ -1150,7 +1541,10 @@ class _CrossDeviceFleetDiagnosticsStripState
             ],
           ),
           const SizedBox(height: 8),
-          if (isSummaryEmpty && explicitPlan == null && execReport == null)
+          if (isSummaryEmpty &&
+              explicitPlan == null &&
+              execReport == null &&
+              syncReport == null)
             const WorkbenchStateView.empty(
               title: '暂无多端车队诊断摘要',
               detail: '尚未接收到远端节点诊断信封；未伪造任何在线节点或心跳数据',
@@ -1316,6 +1710,15 @@ class _CrossDeviceFleetDiagnosticsStripState
               planDigestMismatch: execPlanDigestMismatch,
               summaryDigestMismatch: execSummaryDigestMismatch,
               standaloneView: s == null && explicitPlan == null,
+            ),
+          if (syncReport != null)
+            _buildCoordinatorSyncSection(
+              syncReport: syncReport,
+              reportDigestMismatch: syncReportDigestMismatch,
+              planDigestMismatch: syncPlanDigestMismatch,
+              summaryDigestMismatch: syncSummaryDigestMismatch,
+              standaloneView:
+                  s == null && explicitPlan == null && execReport == null,
             ),
         ],
       ),
