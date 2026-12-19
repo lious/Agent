@@ -44,7 +44,7 @@ Future<void> showProfessionalKeymaps(
       return AlertDialog(
         title: const Text('快捷键方案'),
         content: SizedBox(
-          width: 600,
+          width: (MediaQuery.sizeOf(context).width - 64).clamp(240.0, 600.0),
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
