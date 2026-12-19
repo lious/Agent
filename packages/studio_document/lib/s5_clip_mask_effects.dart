@@ -5,6 +5,7 @@ import 'package:studio_contracts/studio_contracts.dart';
 
 import 'effect_registry.dart';
 import 's5_clip_mask.dart';
+import 's5_clip_mask_transform.dart';
 import 's5_video_track_stack.dart';
 
 /// PEC G34: G26 clip mask combined with same-clip non-identity static
@@ -186,7 +187,19 @@ Uint8List resampleMaskedSourceWithEffects({
   Map<String, Map<String, double>>? rasterEffects,
   int opacityQ16 = 65536,
   bool layerCoverage = true,
+  List<num>? maskTransform,
 }) {
+  // PEC G38: optional non-null mask transform; null keeps the G34 / G35 path
+  // byte-identical.
+  if (maskTransform != null) {
+    if (maskTransform.length != 6) _refuse();
+    for (final v in maskTransform) {
+      if (!v.toDouble().isFinite) _refuse();
+    }
+    final det = maskTransform[0].toDouble() * maskTransform[3].toDouble() -
+        maskTransform[1].toDouble() * maskTransform[2].toDouble();
+    if (!det.isFinite || det.abs() <= 1e-12) _refuse();
+  }
   if (width < 1 ||
       height < 1 ||
       sourceRgba.length != width * height * 4 ||
@@ -262,6 +275,10 @@ Uint8List resampleMaskedSourceWithEffects({
   final out = Uint8List(width * height * 4);
 
   double maskAt(int px, int py) {
+    if (maskTransform != null) {
+      return clipMaskCoverageAt(
+          maskGray, maskWidth, maskHeight, maskTransform, invert, px, py);
+    }
     final g = maskGray[py * width + px];
     return invert ? 1.0 - g / 255.0 : g / 255.0;
   }
@@ -270,7 +287,10 @@ Uint8List resampleMaskedSourceWithEffects({
   if (!transformed && !rasterBranch) {
     for (var i = 0; i < width * height; i++) {
       final o = i * 4;
-      final m = invert ? 1.0 - maskGray[i] / 255.0 : maskGray[i] / 255.0;
+      final m = maskTransform != null
+          ? clipMaskCoverageAt(maskGray, maskWidth, maskHeight, maskTransform,
+              invert, i % width, i ~/ width)
+          : (invert ? 1.0 - maskGray[i] / 255.0 : maskGray[i] / 255.0);
       if (layerCoverage) {
         final c = (255.0 * m).round().clamp(0, 255);
         if (c == 0) continue;

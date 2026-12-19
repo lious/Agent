@@ -851,12 +851,29 @@ void main() {
           },
         ];
       }));
-      await refused('s7-crop', await videoCase(m, 'g36-s7-crop', maskPng: halfPng,
-          transform: [1, 0, 0, 1, 4, 0], edits: (w, c) => cropLeft(w, c)));
-      await refused('s7-scale', await videoCase(m, 'g36-s7-scale', maskPng: halfPng,
-          transform: [1, 0, 0, 1, 4, 0], edits: (w, c) => scaleHalf(w, c)));
-      await refused('s7-exposure', await videoCase(m, 'g36-s7-exposure', maskPng: halfPng,
-          transform: [1, 0, 0, 1, 4, 0], edits: (w, c) => exposure(w, c)));
+      // PEC G38 migration (plan §3.8 #3): non-identity mask transform
+      // [1, 0, 0, 1, 4, 0] + non-identity static crop / scale / exposure now
+      // succeeds on both sides with preview == export, and equals the G34
+      // output of the same effect with the half mask shifted by +4 px.
+      final shiftedHalf = encodePng(_w, _h, [
+        for (var y = 0; y < _h; y++)
+          for (var x = 0; x < _w; x++)
+            ((x - 4) < 0 || (x - 4) >= _w) ? 0 : ((x - 4) < _w ~/ 2 ? 0 : 255),
+      ]);
+      for (final c in <(String, void Function(StudioWorkspace, String))>[
+        ('s7-crop', (w, c) => cropLeft(w, c)),
+        ('s7-scale', (w, c) => scaleHalf(w, c)),
+        ('s7-exposure', (w, c) => exposure(w, c)),
+      ]) {
+        final wt = await videoCase(m, 'g36-${c.$1}', maskPng: halfPng,
+            transform: [1, 0, 0, 1, 4, 0], edits: c.$2);
+        final pt = await bothSides(wt, m.root, c.$1);
+        final ws = await videoCase(m, 'g36-${c.$1}-shifted', maskPng: shiftedHalf,
+            edits: c.$2);
+        final ps = await bothSides(ws, m.root, '${c.$1}-shifted');
+        expect(_bytesEqual(pt, ps), isTrue,
+            reason: '${c.$1} translated mask == G34 shifted mask');
+      }
       await refused('s7-size', await videoCase(m, 'g36-s7-size',
           maskPng: encodePng(64, 36, halfMask(64, 36)), transform: [1, 0, 0, 1, 4, 0]));
 

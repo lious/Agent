@@ -351,8 +351,13 @@ void main() {
         final d = _withEffect(_base(), op);
         expect(() => clipMaskTransformSpec(d, cid), _code('UNSUPPORTED_EDIT_TECHNIQUE'),
             reason: '\${op.runtimeType}');
-        expect(() => admittedClipEffects(d, _clip(d)), _code('UNSUPPORTED_EDIT_TECHNIQUE'),
-            reason: '\${op.runtimeType}');
+        // PEC G38 migration (plan §3.8 #2): admittedClipEffects now admits
+        // non-identity mask transform + non-identity static effect;
+        // clipMaskTransformSpec (G36) still refuses it (above).
+        expect(isSkippableClipMask(d, _clip(d), _maskOf(d)), isTrue,
+            reason: '\${op.runtimeType} (G38 admitted)');
+        expect(() => admittedClipEffects(d, _clip(d)), returnsNormally,
+            reason: '\${op.runtimeType} (G38 admitted)');
       }
       final miss = _withMask(_base(), addBlob: false,
           effect: _maskEffect(cid, transform: [1, 0, 0, 1, 4, 0]));

@@ -300,7 +300,7 @@ void main() {
 
       final nt = _attachMask(_leg('wipe', _left, _exposure, mask: false), _left,
           transform: [2, 0, 0, 1, 0, 0]);
-      refused(nt, _left, 'non-identity mask transform + effect');
+      refused(nt, _left, 'non-identity mask transform + effect', admissionRefused: false);
       final nt2 = _attachMask(_leg('dissolve', _right, _none, mask: false),
           _right,
           transform: [2, 0, 0, 1, 0, 0]);

@@ -304,11 +304,20 @@ void main() {
       }
 
       final p = _edit(ProjectDocument.fromJson(_base()), crop);
-      refused(
-          _withMask(p.toJson(),
-              effect: _maskEffect(cid, transform: [1, 0, 0, 1, 3, 0])),
-          'UNSUPPORTED_EDIT_TECHNIQUE',
-          'non-identity mask transform');
+      // PEC G38 migration (plan §3.8 #1): non-identity mask transform +
+      // non-identity static crop is now admitted at document admission;
+      // clipMaskWithSameClipEffectsSpec (G34) still refuses it.
+      final nt = _withMask(p.toJson(),
+          effect: _maskEffect(cid, transform: [1, 0, 0, 1, 3, 0]));
+      expect(() => clipMaskWithSameClipEffectsSpec(nt, cid),
+          _code('UNSUPPORTED_EDIT_TECHNIQUE'),
+          reason: 'non-identity mask transform');
+      expect(isSkippableClipMask(nt, _clip(nt), _maskOf(nt)), isTrue,
+          reason: 'non-identity mask transform (G38 admitted)');
+      expect(() => admittedClipEffects(nt, _clip(nt)), returnsNormally,
+          reason: 'non-identity mask transform (G38 admitted)');
+      expect(clipMaskTransformWithSameClipEffectsSpec(nt, cid), isNotNull,
+          reason: 'non-identity mask transform (G38 admitted)');
       refused(
           _withMask(p.toJson(),
               effect: _maskEffect(cid, keyframes: [
