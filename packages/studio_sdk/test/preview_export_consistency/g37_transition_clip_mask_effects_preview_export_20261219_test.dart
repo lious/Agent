@@ -932,14 +932,21 @@ void main() {
         final c = await bothCodes(w, root, id, 15);
         // ignore: avoid_print
         print('G37 S7 transparent $kind f15 preview=${c.$1} export=${c.$2}');
-        // Dissolve is refused by the G37 transparent-still guard; wipe keeps
-        // its pre-existing HANDLE_UNAVAILABLE refusal. Both sides must fail
-        // with the same exact code.
-        final expected = kind == 'dissolve'
-            ? 'UNSUPPORTED_EDIT_TECHNIQUE'
-            : 'HANDLE_UNAVAILABLE';
-        expect(c.$1, expected, reason: '$id preview');
-        expect(c.$2, expected, reason: '$id export');
+        // PEC G43 migration: dissolve now admits the decodable transparent
+        // still + identity mask + non-identity effect leg (f15 both sides
+        // NO_ERROR, preview == export; out-of-window f2 / f28 succeed and
+        // match). Wipe keeps its pre-existing HANDLE_UNAVAILABLE refusal;
+        // both sides must fail with the same exact code.
+        if (kind == 'dissolve') {
+          expect(c.$1, 'NO_ERROR', reason: '$id preview');
+          expect(c.$2, 'NO_ERROR', reason: '$id export');
+          await bothSides(w, root, '$id-eq15', 15);
+          await outsideOk(w, root, id);
+        } else {
+          const expected = 'HANDLE_UNAVAILABLE';
+          expect(c.$1, expected, reason: '$id preview');
+          expect(c.$2, expected, reason: '$id export');
+        }
       }
 
       // Non-identity mask transform (+ non-identity effect) inside window ->
