@@ -15,6 +15,7 @@ import 'package:studio_peer_ui/compute_session_diagnostics_fleet_remediation_exe
 import 'package:studio_peer_ui/compute_session_fleet_audit_trail.dart';
 import 'package:studio_peer_ui/compute_session_fleet_control_loop.dart';
 import 'package:studio_peer_ui/compute_session_fleet_live_transport_bridge.dart';
+import 'package:studio_peer_ui/compute_session_fleet_chaos_scenario_runner.dart';
 import 'package:studio_peer_ui/compute_session_fleet_wire_mesh.dart';
 import 'package:studio_peer_ui/compute_session_fleet_remediation_coordinator_bridge.dart';
 
@@ -50,6 +51,8 @@ class CrossDeviceFleetDiagnosticsStrip extends StatefulWidget {
     this.initiallyAuditTrailExpanded = false,
     this.wireMesh,
     this.initiallyWireMeshExpanded = false,
+    this.chaosReport,
+    this.initiallyChaosReportExpanded = false,
     super.key,
   });
 
@@ -114,6 +117,12 @@ class CrossDeviceFleetDiagnosticsStrip extends StatefulWidget {
   static const Key wireMeshToggleKey = Key(
     'cross-device-fleet-wire-mesh-toggle',
   );
+  static const Key chaosReportSectionKey = Key(
+    'cross-device-fleet-chaos-report-section',
+  );
+  static const Key chaosReportToggleKey = Key(
+    'cross-device-fleet-chaos-report-toggle',
+  );
   static const Key syncFilterAllKey = Key(
     'cross-device-fleet-sync-filter-all',
   );
@@ -145,6 +154,8 @@ class CrossDeviceFleetDiagnosticsStrip extends StatefulWidget {
   final bool initiallyAuditTrailExpanded;
   final ComputeSessionFleetWireMesh? wireMesh;
   final bool initiallyWireMeshExpanded;
+  final ComputeSessionFleetChaosReport? chaosReport;
+  final bool initiallyChaosReportExpanded;
 
   @override
   State<CrossDeviceFleetDiagnosticsStrip> createState() =>
@@ -166,6 +177,7 @@ class _CrossDeviceFleetDiagnosticsStripState
   late bool _auditTrailExpanded;
   StreamSubscription<ComputeSessionFleetAuditEntry>? _auditTrailSubscription;
   late bool _wireMeshExpanded;
+  late bool _chaosReportExpanded;
   _FleetPeerFilter _filter = _FleetPeerFilter.all;
   _RemediationSeverityFilter _remediationFilter =
       _RemediationSeverityFilter.all;
@@ -182,6 +194,7 @@ class _CrossDeviceFleetDiagnosticsStripState
     _transportExpanded = widget.initiallyTransportExpanded;
     _auditTrailExpanded = widget.initiallyAuditTrailExpanded;
     _wireMeshExpanded = widget.initiallyWireMeshExpanded;
+    _chaosReportExpanded = widget.initiallyChaosReportExpanded;
     _attachTransportSubscription(widget.liveTransportBridge);
     _attachAuditTrailSubscription(widget.auditTrail);
   }
@@ -240,6 +253,10 @@ class _CrossDeviceFleetDiagnosticsStripState
     if (oldWidget.initiallyWireMeshExpanded !=
         widget.initiallyWireMeshExpanded) {
       _wireMeshExpanded = widget.initiallyWireMeshExpanded;
+    }
+    if (oldWidget.initiallyChaosReportExpanded !=
+        widget.initiallyChaosReportExpanded) {
+      _chaosReportExpanded = widget.initiallyChaosReportExpanded;
     }
     if (!identical(oldWidget.liveTransportBridge, widget.liveTransportBridge)) {
       _attachTransportSubscription(widget.liveTransportBridge);
@@ -1653,7 +1670,8 @@ class _CrossDeviceFleetDiagnosticsStripState
               widget.controlLoopSnapshot == null &&
               widget.liveTransportBridge == null &&
               widget.auditTrail == null &&
-              widget.wireMesh == null)
+              widget.wireMesh == null &&
+              widget.chaosReport == null)
             const WorkbenchStateView.empty(
               title: '暂无多端车队诊断摘要',
               detail: '尚未接收到远端节点诊断信封；未伪造任何在线节点或心跳数据',
@@ -1841,6 +1859,8 @@ class _CrossDeviceFleetDiagnosticsStripState
             _buildAuditTrailSection(widget.auditTrail!),
           if (widget.wireMesh != null)
             _buildWireMeshSection(widget.wireMesh!),
+          if (widget.chaosReport != null)
+            _buildChaosReportSection(widget.chaosReport!),
         ],
       ),
     );
@@ -2324,6 +2344,144 @@ class _CrossDeviceFleetDiagnosticsStripState
                 ],
               ),
             ],
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildChaosReportSection(ComputeSessionFleetChaosReport report) {
+    final totalSteps = report.stepResults.length;
+    final succeededSteps = report.stepResults.where((s) => s.succeeded).length;
+    final allSucceeded = succeededSteps == totalSteps;
+    final statusColor = allSucceeded
+        ? const Color(EditingBayTokens.statusOk)
+        : const Color(EditingBayTokens.statusWarn);
+    final statusLabel = allSucceeded ? '演练通过' : '存在失败步进';
+
+    return Container(
+      key: CrossDeviceFleetDiagnosticsStrip.chaosReportSectionKey,
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(EditingBayTokens.surfaceRaised),
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+        border: Border.all(color: const Color(EditingBayTokens.hairline)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              const Text(
+                '车队混沌演练审计报告',
+                style: TextStyle(
+                  color: Color(EditingBayTokens.textPrimary),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              _badge(
+                label: statusLabel,
+                color: statusColor,
+                icon: allSucceeded
+                    ? Icons.check_circle_outline
+                    : Icons.warning_amber_outlined,
+              ),
+              _metricPill(report.scenarioId),
+              _metricPill('步进 $succeededSteps/$totalSteps'),
+              _metricPill('报告 ${_shortDigest(report.reportDigest)}'),
+              _badge(
+                label: report.meshClosedAfterRun ? '网已回收' : '网未关闭',
+                color: report.meshClosedAfterRun
+                    ? const Color(EditingBayTokens.statusOk)
+                    : const Color(EditingBayTokens.statusError),
+                icon: report.meshClosedAfterRun
+                    ? Icons.lock_outline
+                    : Icons.lock_open_outlined,
+              ),
+              SizedBox(
+                key: CrossDeviceFleetDiagnosticsStrip.chaosReportToggleKey,
+                height: EditingBayTokens.minTouch,
+                child: TextButton.icon(
+                  onPressed: () {
+                    setState(() {
+                      _chaosReportExpanded = !_chaosReportExpanded;
+                    });
+                  },
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(
+                      EditingBayTokens.minTouch,
+                      EditingBayTokens.minTouch,
+                    ),
+                    foregroundColor: const Color(EditingBayTokens.accent),
+                  ),
+                  icon: Icon(
+                    _chaosReportExpanded
+                        ? Icons.expand_less
+                        : Icons.expand_more,
+                    size: 16,
+                  ),
+                  label: Text(
+                    _chaosReportExpanded ? '收起演练明细' : '展开演练明细',
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (_chaosReportExpanded) ...[
+            const SizedBox(height: 8),
+            if (report.peerSummaries.isEmpty)
+              const WorkbenchStateView.empty(
+                title: '暂无节点演练汇总',
+                detail: '当前混沌报告未包含任何节点汇总数据',
+                compact: true,
+              )
+            else
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final peer in report.peerSummaries)
+                    _badge(
+                      label:
+                          '${peer.peerId} · 收${peer.acceptedInboundFrameCount}/拒${peer.rejectedInboundFrameCount} · 审${peer.auditTotalRecordedCount}(汰${peer.auditEvictedCount}) · ${_shortDigest(peer.auditTrailDigest)}',
+                      color: peer.rejectedInboundFrameCount > 0
+                          ? const Color(EditingBayTokens.statusWarn)
+                          : const Color(EditingBayTokens.statusInfo),
+                    ),
+                ],
+              ),
+            const SizedBox(height: 8),
+            if (report.stepResults.isEmpty)
+              const WorkbenchStateView.empty(
+                title: '暂无演练步进记录',
+                detail: '当前混沌报告未包含任何步进执行明细',
+                compact: true,
+              )
+            else
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final step in report.stepResults)
+                    _badge(
+                      label:
+                          '#${step.stepIndex} ${step.kind.name} (${step.affectedCount})${step.note.isEmpty ? '' : ' · ${step.note}'}',
+                      color: step.succeeded
+                          ? const Color(EditingBayTokens.statusOk)
+                          : const Color(EditingBayTokens.statusError),
+                      icon: step.succeeded
+                          ? Icons.check_outlined
+                          : Icons.error_outline,
+                    ),
+                ],
+              ),
           ],
         ],
       ),

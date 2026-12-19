@@ -29,6 +29,7 @@ import 'package:studio_peer_ui/compute_session_diagnostics_fleet_remediation_exe
 import 'package:studio_peer_ui/compute_session_fleet_audit_trail.dart';
 import 'package:studio_peer_ui/compute_session_fleet_control_loop.dart';
 import 'package:studio_peer_ui/compute_session_fleet_live_transport_bridge.dart';
+import 'package:studio_peer_ui/compute_session_fleet_chaos_scenario_runner.dart';
 import 'package:studio_peer_ui/compute_session_fleet_wire_mesh.dart';
 import 'package:studio_peer_ui/compute_session_fleet_remediation_coordinator_bridge.dart';
 import 'package:studio_peer_ui/compute_session_lease_watchdog.dart';
@@ -69,6 +70,7 @@ class CrossDeviceDiagnosticsData {
     this.liveTransportBridge,
     this.auditTrail,
     this.wireMesh,
+    this.chaosReport,
   });
 
   final ComputeSessionRole initialRole;
@@ -97,6 +99,7 @@ class CrossDeviceDiagnosticsData {
   final ComputeSessionFleetLiveTransportBridge? liveTransportBridge;
   final ComputeSessionFleetAuditTrail? auditTrail;
   final ComputeSessionFleetWireMesh? wireMesh;
+  final ComputeSessionFleetChaosReport? chaosReport;
 
   bool get hasAnyArtifact =>
       partitionRequest != null ||
@@ -113,7 +116,8 @@ class CrossDeviceDiagnosticsData {
       controlLoopSnapshot != null ||
       liveTransportBridge != null ||
       auditTrail != null ||
-      wireMesh != null;
+      wireMesh != null ||
+      chaosReport != null;
 
   static const ComputePeerQuarantinePolicy _defaultQuarantinePolicy =
       ComputePeerQuarantinePolicy(
@@ -622,7 +626,8 @@ class _CrossDeviceDispatchDiagnosticsDockState
                             d.controlLoopSnapshot != null ||
                             d.liveTransportBridge != null ||
                             d.auditTrail != null ||
-                            d.wireMesh != null) ...[
+                            d.wireMesh != null ||
+                            d.chaosReport != null) ...[
                           CrossDeviceFleetDiagnosticsStrip(
                             summary:
                                 d.fleetSummary ??
@@ -648,6 +653,7 @@ class _CrossDeviceDispatchDiagnosticsDockState
                             liveTransportBridge: d.liveTransportBridge,
                             auditTrail: d.auditTrail,
                             wireMesh: d.wireMesh,
+                            chaosReport: d.chaosReport,
                           ),
                           const SizedBox(height: 8),
                         ],
