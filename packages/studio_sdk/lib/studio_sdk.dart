@@ -1249,6 +1249,15 @@ final class StudioWorkspace {
         allowSourceCanvasMismatch: true,
         layerCoverage: true,
       ),
+      previewIsolatedTransitionLegAt: (doc, time) => _previewTimelineDocument(
+        doc,
+        time,
+        trackLiveProject: false,
+        assetDocument: doc,
+        allowSourceCanvasMismatch: true,
+        layerCoverage: true,
+        allowTransparentStillMaskTransform: false,
+      ),
       composeVideoTrackStack: _media!.composeVideoTrackStackAsync,
       admitPictureSamplingDocument: admitWorkbenchMediaForPictureSampling,
     );
@@ -1684,6 +1693,7 @@ final class StudioWorkspace {
     Q? time,
     ProjectDocument? assetDocument,
     bool allowSourceCanvasMismatch = false,
+    bool allowTransparentStill = false,
   }) async {
     final handled = _g28HandledFrame;
     if (handled != null && identical(handled, frame)) {
@@ -1780,6 +1790,7 @@ final class StudioWorkspace {
         frame,
         g36Spec,
         layerCoverage: layerCoverage,
+        allowTransparentStill: allowTransparentStill,
       );
     }
     // PEC G34: mask + non-identity static same-clip crop / transform2d /
@@ -2026,6 +2037,72 @@ final class StudioWorkspace {
     });
   }
 
+  /// PEC G40: true when [clipId] is the left or right leg of any transition
+  /// stored in the project document.
+  bool _clipIsTransitionLeg(Map<String, dynamic> json, String clipId) {
+    final transitions = json['transitions'];
+    if (transitions is! List) return false;
+    for (final t in transitions) {
+      if (t is Map &&
+          (t['leftClipId'] == clipId || t['rightClipId'] == clipId)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// PEC G40: transparent still + non-identity mask transform. Uses the
+  /// Dart-decoded straight RGBA (native drops still alpha) and applies the
+  /// transformed mask coverage in the same step.
+  Future<SourcePreviewFrame> _applyStillAlphaTransformedMask(
+    ClipMaskTransformSpec spec,
+    StillRgbaImage img,
+    TimelineVideoPoint point,
+    SourcePreviewFrame frame, {
+    required bool layerCoverage,
+  }) async {
+    var mask = _clipMaskCache[spec.blobHash];
+    if (mask == null) {
+      final file = await resolveBlob(spec.blobHash);
+      mask = decodeMaskGrayPng(await file.readAsBytes());
+      _clipMaskCache[spec.blobHash] = mask;
+    }
+    if (mask.width != frame.width || mask.height != frame.height) {
+      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+    }
+    final rgba = layerCoverage
+        ? composeStillAlphaTransformedMaskCoverageLayer(
+            rgba: img.rgba,
+            width: img.width,
+            height: img.height,
+            maskGray: mask.gray,
+            maskWidth: mask.width,
+            maskHeight: mask.height,
+            transform: spec.transform,
+            invert: spec.invert,
+          )
+        : composeStillAlphaTransformedMaskBlackComposite(
+            rgba: img.rgba,
+            width: img.width,
+            height: img.height,
+            maskGray: mask.gray,
+            maskWidth: mask.width,
+            maskHeight: mask.height,
+            transform: spec.transform,
+            opacityQ16: point.opacityQ16,
+            invert: spec.invert,
+          );
+    return SourcePreviewFrame({
+      'width': frame.width,
+      'height': frame.height,
+      'rgba': rgba,
+      'pts': frame.pts.toString(),
+      'startPts': frame.startPts.toString(),
+      'timeBase': frame.timeBase.toJson(),
+      'packetsRead': frame.packetsRead,
+    });
+  }
+
   /// PEC G36: apply [spec] (non-identity mask transform) by inverse-mapped
   /// bilinear sampling in source coordinates. Video and opaque stills only;
   /// transparent or undeterminable stills and mask size mismatch stay
@@ -2037,6 +2114,7 @@ final class StudioWorkspace {
     SourcePreviewFrame frame,
     ClipMaskTransformSpec spec, {
     required bool layerCoverage,
+    bool allowTransparentStill = false,
   }) async {
     final assetId = point.assetId;
     if (assetId != null) {
@@ -2058,6 +2136,24 @@ final class StudioWorkspace {
             ? !img.hasTransparency
             : _isOpaqueNoTrnsPng(bytes);
         if (!opaque) {
+          // PEC G40: transparent still (G27/G29/G31 decode subset) +
+          // non-identity mask transform, only outside isolated transition
+          // legs ([allowTransparentStill]) and only when the clip is not a
+          // leg of any transition in the project.
+          if (allowTransparentStill &&
+              img != null &&
+              img.hasTransparency &&
+              img.width == frame.width &&
+              img.height == frame.height &&
+              !_clipIsTransitionLeg(json, point.clipId)) {
+            return _applyStillAlphaTransformedMask(
+              spec,
+              img,
+              point,
+              frame,
+              layerCoverage: layerCoverage,
+            );
+          }
           throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
         }
       }
@@ -2400,6 +2496,7 @@ final class StudioWorkspace {
       assetDocument: assetDocument,
       allowSourceCanvasMismatch: allowSourceCanvasMismatch,
       layerCoverage: layerCoverage,
+      allowTransparentStillMaskTransform: false,
     );
   }
 
@@ -2732,6 +2829,9 @@ final class StudioWorkspace {
     ProjectDocument? assetDocument,
     bool allowSourceCanvasMismatch = false,
     bool layerCoverage = false,
+    /// PEC G40: false for isolated transition legs (transparent still +
+    /// non-identity mask transform stays refused there).
+    bool allowTransparentStillMaskTransform = true,
   }) async {
     _requireMedia();
     _requireTransformAdapter(document);
@@ -2838,6 +2938,7 @@ final class StudioWorkspace {
       time: time,
       assetDocument: assetDocument ?? document,
       allowSourceCanvasMismatch: allowSourceCanvasMismatch,
+      allowTransparentStill: allowTransparentStillMaskTransform,
     );
     if (trackLiveProject && current.hash != liveAtStart.hash) {
       throw const StudioException('PREVIEW_PROJECT_CHANGED');
@@ -5036,6 +5137,23 @@ final class StudioWorkspace {
             liveDocument: () => sampled,
             previewDocumentAt: previewTimelineDocumentAt,
             previewLayerDocumentAt: previewTimelineLayerDocumentAt,
+            previewIsolatedTransitionLegAt: (doc, time) async {
+              _requireMedia();
+              final liveAtStart = current;
+              final trackLive = doc.hash == liveAtStart.hash;
+              final sampled =
+                  await admitWorkbenchMediaForPictureSampling(doc);
+              return _previewTimelineDocument(
+                sampled,
+                time,
+                trackLiveProject: trackLive,
+                liveProjectAtStart: liveAtStart,
+                assetDocument: sampled,
+                allowSourceCanvasMismatch: true,
+                layerCoverage: true,
+                allowTransparentStillMaskTransform: false,
+              );
+            },
             composeVideoTrackStack: _media!.composeVideoTrackStackAsync,
             admitPictureSamplingDocument: admitWorkbenchMediaForPictureSampling,
           ).call,

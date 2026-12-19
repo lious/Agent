@@ -31,6 +31,7 @@ final class S1NativeCpuFrameSource {
     required this.liveDocument,
     required this.previewDocumentAt,
     this.previewLayerDocumentAt,
+    this.previewIsolatedTransitionLegAt,
     this.composeVideoTrackStack,
     this.admitPictureSamplingDocument,
   });
@@ -49,6 +50,14 @@ final class S1NativeCpuFrameSource {
   /// stacking samples layers via native sm_preview_layer_coverage.
   final Future<SourcePreviewFrame> Function(ProjectDocument document, Q time)?
   previewLayerDocumentAt;
+
+  /// PEC G40: optional sampler for isolated upper-track transition legs.
+  /// Same signature as [previewLayerDocumentAt]. StudioWorkspace supplies a
+  /// sampler that keeps transparent still + non-identity mask transform
+  /// refused on isolated legs. When null, falls back to
+  /// [previewLayerDocumentAt] (known limitation for external callers).
+  final Future<SourcePreviewFrame> Function(ProjectDocument document, Q time)?
+  previewIsolatedTransitionLegAt;
 
   /// PEC G12: native FP32 linear-light premultiplied source-over stack composer.
   /// When null (synthetic pure-Dart tests without NativeMedia), falls back to
@@ -398,7 +407,8 @@ final class S1NativeCpuFrameSource {
         trackId: trackId,
         isCrossDissolve: isCrossDissolve,
       )) {
-        final coverageSampler = previewLayerDocumentAt;
+        final coverageSampler =
+            previewIsolatedTransitionLegAt ?? previewLayerDocumentAt;
         if (coverageSampler == null) {
           throw const StudioException('S5_TRACK_STACK_ADAPTER_UNAVAILABLE');
         }
@@ -482,7 +492,8 @@ final class S1NativeCpuFrameSource {
         trackId: trackId,
         isWipeTransition: isWipeTransitionPoint(point),
       )) {
-        final coverageSampler = previewLayerDocumentAt;
+        final coverageSampler =
+            previewIsolatedTransitionLegAt ?? previewLayerDocumentAt;
         if (coverageSampler == null) {
           throw const StudioException('S5_TRACK_STACK_ADAPTER_UNAVAILABLE');
         }
@@ -569,7 +580,8 @@ final class S1NativeCpuFrameSource {
         trackId: trackId,
         isPushTransition: isPushTransitionPoint(point),
       )) {
-        final coverageSampler = previewLayerDocumentAt;
+        final coverageSampler =
+            previewIsolatedTransitionLegAt ?? previewLayerDocumentAt;
         if (coverageSampler == null) {
           throw const StudioException('S5_TRACK_STACK_ADAPTER_UNAVAILABLE');
         }
@@ -655,7 +667,8 @@ final class S1NativeCpuFrameSource {
         trackId: trackId,
         isSlideTransition: isSlideTransitionPoint(point),
       )) {
-        final coverageSampler = previewLayerDocumentAt;
+        final coverageSampler =
+            previewIsolatedTransitionLegAt ?? previewLayerDocumentAt;
         if (coverageSampler == null) {
           throw const StudioException('S5_TRACK_STACK_ADAPTER_UNAVAILABLE');
         }
@@ -742,7 +755,8 @@ final class S1NativeCpuFrameSource {
         trackId: trackId,
         isDipToColorTransition: isDipToColorTransitionPoint(point),
       )) {
-        final coverageSampler = previewLayerDocumentAt;
+        final coverageSampler =
+            previewIsolatedTransitionLegAt ?? previewLayerDocumentAt;
         if (coverageSampler == null) {
           throw const StudioException('S5_TRACK_STACK_ADAPTER_UNAVAILABLE');
         }
@@ -829,7 +843,8 @@ final class S1NativeCpuFrameSource {
         trackId: trackId,
         isIrisWipeTransition: isIrisWipeTransitionPoint(point),
       )) {
-        final coverageSampler = previewLayerDocumentAt;
+        final coverageSampler =
+            previewIsolatedTransitionLegAt ?? previewLayerDocumentAt;
         if (coverageSampler == null) {
           throw const StudioException('S5_TRACK_STACK_ADAPTER_UNAVAILABLE');
         }
@@ -917,7 +932,8 @@ final class S1NativeCpuFrameSource {
         trackId: trackId,
         isClockWipeTransition: isClockWipeTransitionPoint(point),
       )) {
-        final coverageSampler = previewLayerDocumentAt;
+        final coverageSampler =
+            previewIsolatedTransitionLegAt ?? previewLayerDocumentAt;
         if (coverageSampler == null) {
           throw const StudioException('S5_TRACK_STACK_ADAPTER_UNAVAILABLE');
         }
@@ -1003,7 +1019,8 @@ final class S1NativeCpuFrameSource {
         trackId: trackId,
         isLumaWipeTransition: isLumaWipeTransitionPoint(point),
       )) {
-        final coverageSampler = previewLayerDocumentAt;
+        final coverageSampler =
+            previewIsolatedTransitionLegAt ?? previewLayerDocumentAt;
         if (coverageSampler == null) {
           throw const StudioException('S5_TRACK_STACK_ADAPTER_UNAVAILABLE');
         }
@@ -1090,7 +1107,8 @@ final class S1NativeCpuFrameSource {
         trackId: trackId,
         isZoomTransition: isZoomTransitionPoint(point),
       )) {
-        final coverageSampler = previewLayerDocumentAt;
+        final coverageSampler =
+            previewIsolatedTransitionLegAt ?? previewLayerDocumentAt;
         if (coverageSampler == null) {
           throw const StudioException('S5_TRACK_STACK_ADAPTER_UNAVAILABLE');
         }
