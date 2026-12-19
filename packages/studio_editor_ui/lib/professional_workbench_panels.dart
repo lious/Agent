@@ -24,6 +24,7 @@ import 'inspector_remaining_transitions_controls.dart';
 import 'inspector_speed_curve_editor.dart';
 import 'inspector_basic_color_mix_controls.dart';
 import 'inspector_section_accordion.dart';
+import 'preset_thumbnail_preview_grid.dart';
 import 'studio_platform_ux.dart';
 
 class ProfessionalEditingToolbar extends StatelessWidget {
@@ -216,6 +217,7 @@ class ProfessionalInspector extends StatelessWidget {
                     title: '转场控制',
                     keywords: const ['转场', '推拉', '滑动', '擦除', '闪黑', '光圈', 'transition', 'push', 'slide', 'wipe', 'dip', 'iris'],
                     children: [
+                      TransitionPresetThumbnailGrid(controller: c),
                       ...phase15CameraTransitionWidgets(c),
                       ...phase24EditTransitionWidgets(c),
                       InspectorPushTransitionControls(controller: c),
@@ -230,6 +232,7 @@ class ProfessionalInspector extends StatelessWidget {
               ),
             ],
             '调色' => [
+              FilterPresetThumbnailGrid(controller: c),
               ..._color(c),
               InspectorBasicColorControls(controller: c),
               InspectorRasterKeyframeControls(
@@ -575,6 +578,7 @@ class ProfessionalInspector extends StatelessWidget {
           decoration: InputDecoration(labelText: entry.$2),
           onChanged: (v) => c.set(entry.$1, v),
         ),
+      CaptionStyleThumbnailGrid(controller: c),
       _choice(c, 'captionStyle', '动态花字', [
         'karaoke',
         'bounce',
