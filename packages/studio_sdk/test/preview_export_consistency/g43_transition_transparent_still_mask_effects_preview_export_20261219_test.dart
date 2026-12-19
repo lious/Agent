@@ -983,18 +983,13 @@ void main() {
           expect(maskedHalves, greaterThan(0),
               reason:
                   'masked path preserves still alpha in-window leg=$leg f15');
-          // Pre-existing gap, NOT caused by G43: inside the dissolve window
-          // the no-mask dissolve path drops the transparent still's alpha
-          // (the still-transparent half is rendered like the opaque half),
-          // so all-255 non-invert mask != no mask at f15. This no-mask
-          // still-alpha gap is tracked as a separate follow-up PEC slice.
-          // G43 must NOT break the masked path's alpha preservation just to
-          // make the masked path match the lossy no-mask path.
-          expect(d, greaterThan(0),
-              reason: 'pre-existing no-mask in-window still-alpha gap '
-                  'leg=$leg f15 (tracked as separate follow-up PEC slice)');
-          expect(noMaskHalves, lessThan(maskedHalves),
-              reason: 'no-mask path drops still alpha in-window leg=$leg f15');
+          // PEC G44 (Plan §5 migration): no-mask dissolve now routes decodable
+          // transparent still legs through _composeMaskedDissolveLegs, so
+          // all-255 non-invert mask == no mask at in-window f15 as well.
+          expect(d, 0,
+              reason: 'in-window: all-255 mask == no mask leg=$leg f15 (PEC G44)');
+          expect(noMaskHalves, maskedHalves,
+              reason: 'no-mask path preserves still alpha in-window leg=$leg f15 (PEC G44)');
         }
         final wi = await legProject(root, 'g43-s6-idfx-$leg', 'dissolve', leg,
             still: transPng, maskPng: halfPng,

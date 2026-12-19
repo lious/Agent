@@ -1711,7 +1711,26 @@ final class StudioWorkspace {
           _transitionLegMaskState(json, point.secondary!.clipId);
       if (leftState == _TransitionLegMaskState.none &&
           rightState == _TransitionLegMaskState.none) {
-        return frame;
+        // PEC G44: on a dissolve window (single-track or multi-track base
+        // track — upper-track dissolves are already split into isolated legs
+        // by S1NativeCpuFrameSource), if at least one leg is a decodable
+        // transparent still (G27 / G29 / G31), route through
+        // _composeMaskedDissolveLegs so the isolated legs preserve still
+        // alpha. Opaque stills, pure video, non-dissolve transitions, and
+        // undeterminable/corrupt stills keep the existing path unchanged.
+        final g44Route = isCrossDissolvePoint(point) &&
+            time != null &&
+            (await _isDecodableTransparentStillTransitionLeg(
+                  assetDocument ?? document,
+                  point.assetId,
+                ) ||
+                await _isDecodableTransparentStillTransitionLeg(
+                  assetDocument ?? document,
+                  point.secondary!.assetId,
+                ));
+        if (!g44Route) {
+          return frame;
+        }
       }
       if (leftState == _TransitionLegMaskState.g34Effects ||
           rightState == _TransitionLegMaskState.g34Effects ||
@@ -1985,6 +2004,31 @@ final class StudioWorkspace {
     if (decodeStillAlphaPng(bytes) == null && !_isOpaqueNoTrnsPng(bytes)) {
       throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
     }
+  }
+
+  /// PEC G44: true when [assetId] is an image asset in [assetDocument] whose
+  /// blob is a decodable transparent PNG (G27 / G29 / G31 subset:
+  /// decodeStillAlphaPng non-null and hasTransparency == true). Non-image
+  /// assets, opaque stills, and undeterminable/corrupt stills return false so
+  /// they stay on the existing native path with their original error codes.
+  Future<bool> _isDecodableTransparentStillTransitionLeg(
+    ProjectDocument assetDocument,
+    String? assetId,
+  ) async {
+    if (assetId == null) return false;
+    Map? asset;
+    for (final a in assetDocument.toJson()['assets'] as List) {
+      if (a is Map && a['id'] == assetId) {
+        asset = a;
+        break;
+      }
+    }
+    if (asset == null || asset['kind'] != 'image') return false;
+    final hash = asset['originalBlobHash'];
+    if (hash is! String) return false;
+    final bytes = await (await resolveBlob(hash)).readAsBytes();
+    final img = decodeStillAlphaPng(bytes);
+    return img != null && img.hasTransparency;
   }
 
   /// PEC G36: true when [clipId] carries an admitted non-identity-transform
