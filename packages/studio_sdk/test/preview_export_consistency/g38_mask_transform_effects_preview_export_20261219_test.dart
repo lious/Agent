@@ -920,7 +920,11 @@ void main() {
       }
 
       await refused('s7-trans-crop', await stillCase('g38-s7-trans-crop', halfAlpha()));
-      await refused('s7-trans', await stillCase('g38-s7-trans', halfAlpha(), crop: false));
+      // PEC G40 migration (plan §3.8 #2): transparent still + non-identity
+      // transform without same-clip effects now succeeds on both sides with
+      // preview == export.
+      await bothSides(
+          await stillCase('g38-s7-trans', halfAlpha(), crop: false), m.root, 's7-trans');
 
       // PEC G39 migration (plan §3.8 #2): fixture has no same-clip effects, so
       // dissolve with non-identity transform mask now succeeds on both sides

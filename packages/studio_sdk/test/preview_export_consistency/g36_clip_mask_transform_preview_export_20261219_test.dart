@@ -758,7 +758,7 @@ void main() {
       expect(_rgbaAt(pi, m.cw, 100, y).sublist(0, 3), [0, 0, 0]);
     });
 
-    test('S5: opaque still + non-identity transform: preview == export; transparent still + non-identity transform refused both sides', () async {
+    test('S5: opaque still + non-identity transform: preview == export; transparent still + non-identity transform succeeds both sides (PEC G40 migration)', () async {
       if (lib == null) fail('native libstudio_media.so required');
       final m = await media('s5');
       var w = await _importedStills(m.root, lib, 'g36-s5-opaque', [m.red],
@@ -778,9 +778,17 @@ void main() {
       wt = await _attachMask(wt, m.root, lib, 'g36-s5-trans', [_firstClip(wt)], halfPng,
           transform: [1, 0, 0, 1, 4, 0]);
       addTearDown(wt.close);
-      final ct = await bothCodes(wt, m.root, 's5-trans');
-      expect(ct.$1, 'UNSUPPORTED_EDIT_TECHNIQUE');
-      expect(ct.$2, ct.$1);
+      // PEC G40 migration (plan §3.8 #1): transparent still + non-identity
+      // mask transform outside transitions now succeeds on both sides with
+      // preview == export. Still-transparent half and mask-0 area are black;
+      // visible area keeps the still colour.
+      final pt = await bothSides(wt, m.root, 's5-trans');
+      for (final x in [4, 36, 66]) {
+        expect(_rgbaAt(pt, m.cw, x, y).sublist(0, 3), [0, 0, 0],
+            reason: 'transparent still masked/transparent x=$x');
+      }
+      expect(_rgbaAt(pt, m.cw, 100, y)[0], greaterThan(150),
+          reason: 'transparent still visible');
     });
 
     test('S6: PiP upper video + non-identity transform mask + opacity 0.5: preview == export; opacity once; masked area shows lower', () async {
