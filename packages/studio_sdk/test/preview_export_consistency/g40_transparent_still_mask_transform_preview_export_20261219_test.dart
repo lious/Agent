@@ -1025,10 +1025,21 @@ void main() {
         }
       }
 
-      // 3. Transparent still + mt + non-identity crop stays refused.
-      await refused('s7-trans-crop',
-          await stillCase(m.root, 'g40-s7-trans-crop', [m.red], _png(transPng),
-              maskPng: halfPng, beforeStills: (w) => cropLeft(w, _firstClip(w))));
+      // 3. PEC G42 migration (plan §3.8 #2): transparent still + mt +
+      // non-identity crop now succeeds on both sides with preview == export.
+      {
+        final p = await bothSides(
+            await stillCase(m.root, 'g40-s7-trans-crop', [m.red], _png(transPng),
+                maskPng: halfPng, beforeStills: (w) => cropLeft(w, _firstClip(w))),
+            m.root, 's7-trans-crop');
+        final y = m.ch ~/ 2;
+        for (final x in [4, 40, 66]) {
+          expect(_rgbaAt(p, m.cw, x, y).sublist(0, 3), [0, 0, 0],
+              reason: 's7-trans-crop black x=$x');
+        }
+        expect(_rgbaAt(p, m.cw, 100, y)[0], greaterThan(150),
+            reason: 's7-trans-crop visible still colour');
+      }
 
       // 4. Mask size mismatch.
       await refused('s7-size',
