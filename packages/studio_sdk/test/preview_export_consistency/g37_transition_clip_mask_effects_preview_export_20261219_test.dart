@@ -942,7 +942,9 @@ void main() {
         expect(c.$2, expected, reason: '$id export');
       }
 
-      // Non-identity mask transform (+ non-identity effect) inside window.
+      // Non-identity mask transform (+ non-identity effect) inside window ->
+      // admitted by PEC G41: frame 15 and outside frames succeed on both sides
+      // and preview == export byte-for-byte.
       for (final kind in ['dissolve', 'wipe', 'lumaWipe']) {
         final id = 's7-mt-$kind';
         var w = await _singleTrackTransition(root, lib, id, redClip, greenClip, kind);
@@ -951,9 +953,9 @@ void main() {
         w = await _attachMaskT(w, root, lib, id, [ids[0]], halfPng,
             transform: const [2, 0, 0, 1, 0, 0]);
         addTearDown(w.close);
-        final c = await bothCodes(w, root, id, 15);
-        expect(c.$1, 'UNSUPPORTED_EDIT_TECHNIQUE', reason: id);
-        expect(c.$2, c.$1, reason: id);
+        for (final f in [15, 2, 28]) {
+          await bothSides(w, root, '$id-f$f', f);
+        }
       }
 
       // Effect keyframes + mask inside window.

@@ -1714,16 +1714,20 @@ final class StudioWorkspace {
         return frame;
       }
       if (leftState == _TransitionLegMaskState.g34Effects ||
-          rightState == _TransitionLegMaskState.g34Effects) {
+          rightState == _TransitionLegMaskState.g34Effects ||
+          leftState == _TransitionLegMaskState.g38TransformEffects ||
+          rightState == _TransitionLegMaskState.g38TransformEffects) {
         // G37 v1 excludes transparent / undeterminable stills, which the
         // isolated leg would otherwise render through G35.
-        if (leftState == _TransitionLegMaskState.g34Effects) {
+        if (leftState == _TransitionLegMaskState.g34Effects ||
+            leftState == _TransitionLegMaskState.g38TransformEffects) {
           await _refuseNonOpaqueStillTransitionLeg(
             assetDocument ?? document,
             point.assetId,
           );
         }
-        if (rightState == _TransitionLegMaskState.g34Effects) {
+        if (rightState == _TransitionLegMaskState.g34Effects ||
+            rightState == _TransitionLegMaskState.g38TransformEffects) {
           await _refuseNonOpaqueStillTransitionLeg(
             assetDocument ?? document,
             point.secondary!.assetId,
@@ -1876,6 +1880,19 @@ final class StudioWorkspace {
         }
       } on StudioException catch (g36Error) {
         if (g36Error.code != 'UNSUPPORTED_EDIT_TECHNIQUE') rethrow;
+      }
+      // PEC G41: fall back to G38 non-identity invertible static mask.transform
+      // + non-identity static same-clip crop / transform2d / colorBasic. The
+      // isolated leg runs through _applyTransformedClipMaskWithEffectsIfAny,
+      // which refuses transparent / undeterminable stills and mask-size
+      // mismatch; the transparent-still guard above is kept as for G37.
+      try {
+        if (clipMaskTransformWithSameClipEffectsSpec(json, clipId) != null &&
+            clipMaskSameClipEffectsActive(json, clipId)) {
+          return _TransitionLegMaskState.g38TransformEffects;
+        }
+      } on StudioException catch (g38Error) {
+        if (g38Error.code != 'UNSUPPORTED_EDIT_TECHNIQUE') rethrow;
       }
       rethrow;
     }
@@ -5420,4 +5437,4 @@ final class StudioWorkspace {
 
 
 /// PEC G37 / G39: transition leg mask classification.
-enum _TransitionLegMaskState { none, g26, g34Effects, g36Transform }
+enum _TransitionLegMaskState { none, g26, g34Effects, g36Transform, g38TransformEffects }
