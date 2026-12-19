@@ -14,6 +14,8 @@ import 'package:studio_editor_ui/ai_project_writeback.dart';
 import 'package:studio_editor_ui/ai_workbench_actions.dart';
 import 'package:studio_editor_ui/audio_diagnostics_dock.dart';
 import 'package:studio_editor_ui/audio_loudness_limiter_panel.dart';
+import 'package:studio_editor_ui/caption_delivery_diagnostics_builder.dart';
+import 'package:studio_editor_ui/workbench_session.dart';
 import 'package:studio_editor_ui/caption_delivery_diagnostics_dock.dart';
 import 'package:studio_editor_ui/cross_device_dispatch_diagnostics_dock.dart';
 import 'package:studio_editor_ui/cloud_jobs_quota_panel.dart';
@@ -54,6 +56,7 @@ final class ShellPanelControllers {
     String voiceProfileId = 'profile-local-user',
     this.audioDiagnostics,
     this.captionDeliveryDiagnostics,
+    this.captionDeliveryDiagnosticsResolver,
     this.crossDeviceDiagnostics,
     ComputeSessionTelemetryInputs? computeTelemetry,
     Stream<ComputeSessionTelemetryInputs?>? computeTelemetryEvents,
@@ -347,6 +350,11 @@ final class ShellPanelControllers {
   HwPortDiagnosticsReport? hwPortReport;
   final AudioDiagnosticsBundleData? audioDiagnostics;
   final CaptionDeliveryDiagnosticsData? captionDeliveryDiagnostics;
+  final CaptionDeliveryDiagnosticsResolver? captionDeliveryDiagnosticsResolver;
+
+  CaptionDeliveryDiagnosticsData? resolveCaptionDeliveryDiagnostics(
+    DesktopWorkbenchSession session,
+  ) => captionDeliveryDiagnostics ?? captionDeliveryDiagnosticsResolver?.call(session);
   final CrossDeviceDiagnosticsData? crossDeviceDiagnostics;
 
   /// Rebind collab to the current workspace project port.

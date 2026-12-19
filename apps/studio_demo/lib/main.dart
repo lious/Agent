@@ -12,6 +12,7 @@ import 'package:studio_sdk/s1_native_cpu_frame_source.dart';
 import 'package:studio_sdk/caption_shaper_coverage.dart';
 import 'package:studio_sdk/studio_sdk.dart';
 import 'package:studio_editor_ui/audio_diagnostics_host_adapter.dart';
+import 'package:studio_editor_ui/caption_delivery_diagnostics_builder.dart';
 import 'package:studio_editor_ui/studio_desktop_shell_app.dart';
 import 'package:studio_peer_ui/compute_session_shell_telemetry_factory.dart';
 import 'package:studio_editor_ui/studio_editor_ui.dart';
@@ -220,6 +221,8 @@ Future<void> main(List<String> args) async {
         : StudioDesktopShellApp(
             audioDiagnostics:
                 AudioDiagnosticsHostAdapter.buildLinuxDesktopHostBundle(),
+            captionDeliveryDiagnosticsResolver:
+                CaptionDeliveryDiagnosticsBuilder.resolveForSession,
             computeTelemetry: ComputeSessionShellTelemetryFactory.buildForHost(
               hostKind: ComputeShellHostKind.desktopDemo,
               pairedPeerIds: const <String>[],
