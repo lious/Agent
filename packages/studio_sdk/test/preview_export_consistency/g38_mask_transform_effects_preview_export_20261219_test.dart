@@ -922,13 +922,17 @@ void main() {
       await refused('s7-trans-crop', await stillCase('g38-s7-trans-crop', halfAlpha()));
       await refused('s7-trans', await stillCase('g38-s7-trans', halfAlpha(), crop: false));
 
-      // Transition window with non-identity transform (+ effects).
+      // PEC G39 migration (plan §3.8 #2): fixture has no same-clip effects, so
+      // dissolve with non-identity transform mask now succeeds on both sides
+      // with preview == export at f15 and outside-window frames 2 / 28.
       var wx = await _singleTrackTransitionForG34(m.root, lib, 'g38-s7-dissolve', m.red, m.green);
       final ids = _trackClipIds(_videoTracks(wx).first);
       wx = await _attachMask(wx, m.root, lib, 'g38-s7-dissolve', [ids[0]], halfPng,
           transform: [1, 0, 0, 1, 4, 0]);
       addTearDown(wx.close);
-      await refused('s7-dissolve', wx, 15);
+      for (final f in [2, 15, 28]) {
+        await bothSides(wx, m.root, 's7-dissolve-f$f', f);
+      }
 
       await refused('s7-effectkf',
           await videoCase(m, 'g38-s7-effectkf', maskPng: halfPng,

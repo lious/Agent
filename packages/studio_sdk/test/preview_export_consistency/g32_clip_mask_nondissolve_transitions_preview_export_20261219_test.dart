@@ -761,7 +761,9 @@ void main() {
       if (lib == null) fail('native libstudio_media.so required');
       final root = await tempDir('s8');
 
-      // Out-of-subset mask (non-identity mask transform) inside wipe & lumaWipe fails closed identically.
+      // PEC G39 migration (plan §3.8 #3): non-identity mask transform inside
+      // wipe & lumaWipe (no same-clip effects) now succeeds on both sides with
+      // preview == export at f15 and outside-window frames 2 / 28.
       for (final kind in ['wipe', 'lumaWipe']) {
         var w = await _singleTrackTransition(root, lib, 's8-bad-$kind', redClip, greenClip, kind);
         final ids = _trackClipIds(_videoTracks(w).first);
@@ -774,10 +776,11 @@ void main() {
           transform: const [2, 0, 0, 1, 0, 0],
         );
         addTearDown(w.close);
-        final pc = await _codeOf(() => _preview(w, 15));
-        final ec = await _codeOf(() => _exportCaptures(w, root, 's8-bad-$kind-out', [15]));
-        expect(pc, 'UNSUPPORTED_EDIT_TECHNIQUE', reason: 'S8 bad mask $kind preview');
-        expect(ec, 'UNSUPPORTED_EDIT_TECHNIQUE', reason: 'S8 bad mask $kind export');
+        for (final f in [2, 15, 28]) {
+          final pre = await _preview(w, f);
+          final exp = (await _exportCaptures(w, root, 's8-bad-$kind-out-f$f', [f]))[f]!;
+          expect(_bytesEqual(pre, exp), isTrue, reason: 'S8 G39 $kind f$f');
+        }
       }
 
       // Baselines: no-mask wipe/lumaWipe and G30 dissolve+mask still preview == export.
