@@ -1719,15 +1719,44 @@ final class StudioWorkspace {
           rightState == _TransitionLegMaskState.g38TransformEffects) {
         // G37 v1 excludes transparent / undeterminable stills, which the
         // isolated leg would otherwise render through G35.
-        if (leftState == _TransitionLegMaskState.g34Effects ||
-            leftState == _TransitionLegMaskState.g38TransformEffects) {
+        // PEC G43: a g34Effects leg (identity-transform static mask +
+        // non-identity static same-clip effects) on a single-track dissolve
+        // may be a decodable transparent still; it is rendered by the
+        // isolated leg through the shared G35 path. Only stills whose
+        // opacity cannot be determined stay refused. Non-dissolve legs keep
+        // the G37 guard (still legs fail later with HANDLE_UNAVAILABLE).
+        final g43AllowTransparentStill = isCrossDissolvePoint(point);
+        if (leftState == _TransitionLegMaskState.g34Effects) {
+          if (g43AllowTransparentStill) {
+            await _refuseUndeterminableStillTransitionLeg(
+              assetDocument ?? document,
+              point.assetId,
+            );
+          } else {
+            await _refuseNonOpaqueStillTransitionLeg(
+              assetDocument ?? document,
+              point.assetId,
+            );
+          }
+        } else if (leftState == _TransitionLegMaskState.g38TransformEffects) {
           await _refuseNonOpaqueStillTransitionLeg(
             assetDocument ?? document,
             point.assetId,
           );
         }
-        if (rightState == _TransitionLegMaskState.g34Effects ||
-            rightState == _TransitionLegMaskState.g38TransformEffects) {
+        if (rightState == _TransitionLegMaskState.g34Effects) {
+          if (g43AllowTransparentStill) {
+            await _refuseUndeterminableStillTransitionLeg(
+              assetDocument ?? document,
+              point.secondary!.assetId,
+            );
+          } else {
+            await _refuseNonOpaqueStillTransitionLeg(
+              assetDocument ?? document,
+              point.secondary!.assetId,
+            );
+          }
+        } else if (rightState == _TransitionLegMaskState.g38TransformEffects) {
           await _refuseNonOpaqueStillTransitionLeg(
             assetDocument ?? document,
             point.secondary!.assetId,
@@ -1926,6 +1955,34 @@ final class StudioWorkspace {
     final img = decodeStillAlphaPng(bytes);
     final opaque = img != null ? !img.hasTransparency : _isOpaqueNoTrnsPng(bytes);
     if (!opaque) {
+      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+    }
+  }
+
+  /// PEC G43: a g34Effects dissolve leg may be video, an opaque still or a
+  /// decodable transparent still (decodeStillAlphaPng non-null). Image
+  /// assets whose opacity cannot be determined (decodeStillAlphaPng null and
+  /// not an opaque no-tRNS PNG) or whose originalBlobHash is missing are
+  /// refused with UNSUPPORTED_EDIT_TECHNIQUE.
+  Future<void> _refuseUndeterminableStillTransitionLeg(
+    ProjectDocument assetDocument,
+    String? assetId,
+  ) async {
+    if (assetId == null) return;
+    Map? asset;
+    for (final a in assetDocument.toJson()['assets'] as List) {
+      if (a is Map && a['id'] == assetId) {
+        asset = a;
+        break;
+      }
+    }
+    if (asset == null || asset['kind'] != 'image') return;
+    final hash = asset['originalBlobHash'];
+    if (hash is! String) {
+      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+    }
+    final bytes = await (await resolveBlob(hash)).readAsBytes();
+    if (decodeStillAlphaPng(bytes) == null && !_isOpaqueNoTrnsPng(bytes)) {
       throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
     }
   }
