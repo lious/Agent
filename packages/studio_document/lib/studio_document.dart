@@ -113,6 +113,7 @@ export 's5_still_image_alpha.dart';
 export 's5_still_alpha_effects.dart';
 export 's5_still_alpha_mask_effects.dart';
 export 's5_still_alpha_mask_transform.dart';
+export 's5_still_alpha_mask_transform_effects.dart';
 export 'effect_availability_display.dart';
 export 'speed_mapping_display.dart';
 export 'track_edit_availability_display.dart';

@@ -919,7 +919,20 @@ void main() {
         return w;
       }
 
-      await refused('s7-trans-crop', await stillCase('g38-s7-trans-crop', halfAlpha()));
+      // PEC G42 migration (plan §3.8 #1): transparent still + non-identity
+      // mask.transform + same-clip crop now succeeds on both sides with
+      // preview == export.
+      {
+        final p = await bothSides(
+            await stillCase('g38-s7-trans-crop', halfAlpha()), m.root, 's7-trans-crop');
+        final y = m.ch ~/ 2;
+        for (final x in [4, 40, 66]) {
+          expect(_rgbaAt(p, m.cw, x, y).sublist(0, 3), [0, 0, 0],
+              reason: 's7-trans-crop black x=$x');
+        }
+        expect(_rgbaAt(p, m.cw, 100, y)[0], greaterThan(150),
+            reason: 's7-trans-crop visible still colour');
+      }
       // PEC G40 migration (plan §3.8 #2): transparent still + non-identity
       // transform without same-clip effects now succeeds on both sides with
       // preview == export.

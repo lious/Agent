@@ -892,14 +892,23 @@ void main() {
           m.root, 's7-masksize');
       expect(sz.$1, 'UNSUPPORTED_EDIT_TECHNIQUE');
       expect(sz.$2, sz.$1);
-      // Non-identity mask transform.
-      final mt = await bothCodes(
-          await still(m.root, 'g35-s7-masktf', [m.seed], {0: _png(halfAlphaPng)},
-              mask: leftHalfMaskPng, maskTransform: [1, 0, 0, 1, 4, 0],
-              beforeStills: (w) => cropLeft(w, firstClip(w))),
-          m.root, 's7-masktf');
-      expect(mt.$1, isNot('NO_ERROR'));
-      expect(mt.$2, mt.$1);
+      // PEC G42 migration (plan §3.8 #3): transparent still + non-identity
+      // mask transform + crop now succeeds on both sides with preview == export.
+      {
+        final wmt = await still(m.root, 'g35-s7-masktf', [m.seed], {0: _png(halfAlphaPng)},
+            mask: leftHalfMaskPng, maskTransform: [1, 0, 0, 1, 4, 0],
+            beforeStills: (w) => cropLeft(w, firstClip(w)));
+        final p = await bothSides(wmt, m.root, 's7-masktf');
+        final y = m.ch ~/ 2;
+        // cropLeft 0.25 (x < 32), halfAlpha (x < 64), and leftHalfMask (0 for x < 64)
+        // shifted right by +4 (0 for x < 68) are black; x = 100 is visible red.
+        for (final x in [4, 40, 66]) {
+          expect(_rgbaAt(p, m.cw, x, y).sublist(0, 3), [0, 0, 0],
+              reason: 's7-masktf black x=$x');
+        }
+        expect(_rgbaAt(p, m.cw, 100, y)[0], greaterThan(150),
+            reason: 's7-masktf visible x=100');
+      }
       // Keyframed crop + mask on transparent still.
       var wk = await still(m.root, 'g35-s7-kf', [m.seed], {0: _png(halfAlphaPng)},
           beforeStills: (w) => cropLeft(w, firstClip(w)));

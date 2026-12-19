@@ -1782,6 +1782,7 @@ final class StudioWorkspace {
           frame,
           g38Spec,
           layerCoverage: layerCoverage,
+          allowTransparentStill: allowTransparentStill,
         );
       }
       rethrow;
@@ -1969,6 +1970,7 @@ final class StudioWorkspace {
     SourcePreviewFrame frame,
     ClipMaskTransformEffectsSpec spec, {
     required bool layerCoverage,
+    bool allowTransparentStill = false,
   }) async {
     final assetId = point.assetId;
     if (assetId == null) return frame;
@@ -1991,6 +1993,25 @@ final class StudioWorkspace {
           ? !img.hasTransparency
           : _isOpaqueNoTrnsPng(bytes);
       if (!opaque) {
+        // PEC G42: transparent still (G27/G29/G31 decode subset) +
+        // non-identity invertible static mask.transform + same-clip
+        // non-identity static effects, only outside isolated transition legs
+        // ([allowTransparentStill]) and only when the clip is not a leg of
+        // any transition in the project.
+        if (allowTransparentStill &&
+            img != null &&
+            img.hasTransparency &&
+            img.width == frame.width &&
+            img.height == frame.height &&
+            !_clipIsTransitionLeg(json, point.clipId)) {
+          return _applyStillAlphaTransformedMaskWithEffectsIfAny(
+            spec,
+            img,
+            point,
+            frame,
+            layerCoverage: layerCoverage,
+          );
+        }
         throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
       }
     }
@@ -2047,6 +2068,57 @@ final class StudioWorkspace {
       'width': frame.width,
       'height': frame.height,
       'rgba': out,
+      'pts': frame.pts.toString(),
+      'startPts': frame.startPts.toString(),
+      'timeBase': frame.timeBase.toJson(),
+      'packetsRead': frame.packetsRead,
+    });
+  }
+
+  /// PEC G42: transparent still + non-identity invertible static
+  /// mask.transform + same-clip non-identity static effects (outside
+  /// transition windows). Uses Dart-decoded straight RGBA (native drops still
+  /// alpha) and resamples with [resampleStillAlphaTransformedMaskWithEffects].
+  Future<SourcePreviewFrame> _applyStillAlphaTransformedMaskWithEffectsIfAny(
+    ClipMaskTransformEffectsSpec spec,
+    StillRgbaImage img,
+    TimelineVideoPoint point,
+    SourcePreviewFrame frame, {
+    required bool layerCoverage,
+  }) async {
+    var mask = _clipMaskCache[spec.blobHash];
+    if (mask == null) {
+      final file = await resolveBlob(spec.blobHash);
+      mask = decodeMaskGrayPng(await file.readAsBytes());
+      _clipMaskCache[spec.blobHash] = mask;
+    }
+    if (mask.width != frame.width || mask.height != frame.height) {
+      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+    }
+    final coverage = resampleStillAlphaTransformedMaskWithEffects(
+      rgba: img.rgba,
+      width: img.width,
+      height: img.height,
+      maskGray: mask.gray,
+      maskWidth: mask.width,
+      maskHeight: mask.height,
+      maskTransform: spec.transform,
+      invert: spec.invert,
+      transform2d: point.transform2d,
+      rasterEffects: point.rasterEffects,
+    );
+    final rgba = layerCoverage
+        ? coverage
+        : composeStillAlphaBlackComposite(
+            rgba: coverage,
+            width: img.width,
+            height: img.height,
+            opacityQ16: point.opacityQ16,
+          );
+    return SourcePreviewFrame({
+      'width': frame.width,
+      'height': frame.height,
+      'rgba': rgba,
       'pts': frame.pts.toString(),
       'startPts': frame.startPts.toString(),
       'timeBase': frame.timeBase.toJson(),
