@@ -25,6 +25,7 @@ import 'package:studio_peer_ui/compute_session_audit_bundle_builder.dart';
 import 'package:studio_peer_ui/compute_session_diagnostics_adapter.dart';
 import 'package:studio_peer_ui/compute_session_diagnostics_fleet_aggregator.dart';
 import 'package:studio_peer_ui/compute_session_diagnostics_fleet_remediation_planner.dart';
+import 'package:studio_peer_ui/compute_session_diagnostics_fleet_remediation_executor.dart';
 import 'package:studio_peer_ui/compute_session_lease_watchdog.dart';
 import 'package:studio_peer_ui/compute_session_multi_workload_scheduler.dart';
 import 'package:studio_peer_ui/compute_session_peer_quarantine_planner.dart';
@@ -57,6 +58,7 @@ class CrossDeviceDiagnosticsData {
     this.quarantinePolicy,
     this.fleetSummary,
     this.fleetRemediationPlan,
+    this.fleetExecutionReport,
   });
 
   final ComputeSessionRole initialRole;
@@ -79,6 +81,7 @@ class CrossDeviceDiagnosticsData {
   final ComputePeerQuarantinePolicy? quarantinePolicy;
   final ComputeSessionDiagnosticsFleetSummary? fleetSummary;
   final ComputeSessionFleetRemediationPlan? fleetRemediationPlan;
+  final ComputeSessionFleetRemediationExecutionReport? fleetExecutionReport;
 
   bool get hasAnyArtifact =>
       partitionRequest != null ||
@@ -89,7 +92,8 @@ class CrossDeviceDiagnosticsData {
       (baselineAuditBundle != null && candidateAuditBundle != null) ||
       (watchdogReport != null && quarantinePolicy != null) ||
       fleetSummary != null ||
-      fleetRemediationPlan != null;
+      fleetRemediationPlan != null ||
+      fleetExecutionReport != null;
 
   static const ComputePeerQuarantinePolicy _defaultQuarantinePolicy =
       ComputePeerQuarantinePolicy(
@@ -592,10 +596,12 @@ class _CrossDeviceDispatchDiagnosticsDockState
                           const SizedBox(height: 8),
                         ],
                         if (d.fleetSummary != null ||
-                            d.fleetRemediationPlan != null) ...[
+                            d.fleetRemediationPlan != null ||
+                            d.fleetExecutionReport != null) ...[
                           CrossDeviceFleetDiagnosticsStrip(
                             summary: d.fleetSummary,
                             remediationPlan: d.fleetRemediationPlan,
+                            executionReport: d.fleetExecutionReport,
                           ),
                           const SizedBox(height: 8),
                         ],
