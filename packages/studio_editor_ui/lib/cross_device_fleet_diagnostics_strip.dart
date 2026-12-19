@@ -9,10 +9,13 @@ import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_editor_ui/workbench_state_view.dart';
 import 'package:studio_peer_ui/compute_session_diagnostics_fleet_aggregator.dart';
 import 'package:studio_peer_ui/compute_session_diagnostics_fleet_remediation_planner.dart';
+import 'package:studio_peer_ui/compute_session_diagnostics_fleet_remediation_executor.dart';
 
 enum _FleetPeerFilter { all, anomalies }
 
 enum _RemediationSeverityFilter { all, critical, warning }
+
+enum _ExecutionOutcomeFilter { all, applied, pending }
 
 /// High-contrast dark workbench strip displaying multi-device compute session
 /// fleet health, liveness counts, policy violation fail-closed cues, inline
@@ -25,6 +28,9 @@ class CrossDeviceFleetDiagnosticsStrip extends StatefulWidget {
     this.remediationPlan,
     this.initiallyRemediationExpanded = false,
     this.onSelectAction,
+    this.executionReport,
+    this.initiallyExecutionExpanded = false,
+    this.onReleaseQuarantine,
     super.key,
   });
 
@@ -53,6 +59,22 @@ class CrossDeviceFleetDiagnosticsStrip extends StatefulWidget {
     'cross-device-fleet-remediation-filter-warning',
   );
 
+  static const Key executionSectionKey = Key(
+    'cross-device-fleet-execution-section',
+  );
+  static const Key executionToggleKey = Key(
+    'cross-device-fleet-execution-toggle',
+  );
+  static const Key executionFilterAllKey = Key(
+    'cross-device-fleet-execution-filter-all',
+  );
+  static const Key executionFilterAppliedKey = Key(
+    'cross-device-fleet-execution-filter-applied',
+  );
+  static const Key executionFilterPendingKey = Key(
+    'cross-device-fleet-execution-filter-pending',
+  );
+
   static const String directRtcLockLabel = '直接 RTC 不可用（托管网络策略）';
   static const String linuxScopeLockLabel = '仅限云端 Linux 本机验证';
 
@@ -61,6 +83,9 @@ class CrossDeviceFleetDiagnosticsStrip extends StatefulWidget {
   final ComputeSessionFleetRemediationPlan? remediationPlan;
   final bool initiallyRemediationExpanded;
   final ValueChanged<ComputeFleetRemediationAction>? onSelectAction;
+  final ComputeSessionFleetRemediationExecutionReport? executionReport;
+  final bool initiallyExecutionExpanded;
+  final ValueChanged<String>? onReleaseQuarantine;
 
   @override
   State<CrossDeviceFleetDiagnosticsStrip> createState() =>
@@ -74,15 +99,18 @@ class _CrossDeviceFleetDiagnosticsStripState
 
   late bool _expanded;
   late bool _remediationExpanded;
+  late bool _executionExpanded;
   _FleetPeerFilter _filter = _FleetPeerFilter.all;
   _RemediationSeverityFilter _remediationFilter =
       _RemediationSeverityFilter.all;
+  _ExecutionOutcomeFilter _executionFilter = _ExecutionOutcomeFilter.all;
 
   @override
   void initState() {
     super.initState();
     _expanded = widget.initiallyExpanded;
     _remediationExpanded = widget.initiallyRemediationExpanded;
+    _executionExpanded = widget.initiallyExecutionExpanded;
   }
 
   @override
@@ -94,6 +122,10 @@ class _CrossDeviceFleetDiagnosticsStripState
     if (oldWidget.initiallyRemediationExpanded !=
         widget.initiallyRemediationExpanded) {
       _remediationExpanded = widget.initiallyRemediationExpanded;
+    }
+    if (oldWidget.initiallyExecutionExpanded !=
+        widget.initiallyExecutionExpanded) {
+      _executionExpanded = widget.initiallyExecutionExpanded;
     }
   }
 
@@ -680,15 +712,397 @@ class _CrossDeviceFleetDiagnosticsStripState
     );
   }
 
+  (String, Color, IconData) _outcomeMeta(
+    ComputeRemediationActionOutcome outcome,
+  ) {
+    return switch (outcome) {
+      ComputeRemediationActionOutcome.applied => (
+        '已执行',
+        const Color(EditingBayTokens.statusOk),
+        Icons.check_circle_outline,
+      ),
+      ComputeRemediationActionOutcome.skippedAlreadyApplied => (
+        '已跳过（重复）',
+        const Color(EditingBayTokens.textSecondary),
+        Icons.fast_forward_outlined,
+      ),
+      ComputeRemediationActionOutcome.deferred => (
+        '已延后',
+        const Color(EditingBayTokens.statusWarn),
+        Icons.schedule_outlined,
+      ),
+      ComputeRemediationActionOutcome.advisoryOnly => (
+        '仅建议',
+        const Color(EditingBayTokens.statusInfo),
+        Icons.info_outline,
+      ),
+      ComputeRemediationActionOutcome.requiresSessionRebuild => (
+        '需重建接收器',
+        const Color(EditingBayTokens.statusError),
+        Icons.restart_alt_outlined,
+      ),
+    };
+  }
+
+  bool _isPendingOutcome(ComputeRemediationActionOutcome outcome) {
+    return outcome == ComputeRemediationActionOutcome.deferred ||
+        outcome == ComputeRemediationActionOutcome.advisoryOnly ||
+        outcome == ComputeRemediationActionOutcome.requiresSessionRebuild;
+  }
+
+  Widget _buildExecutionRecordRow(
+    ComputeFleetRemediationExecutionRecord record,
+  ) {
+    final (outLabel, outColor, outIcon) = _outcomeMeta(record.outcome);
+    final scopeLabel =
+        record.targetPeerId == null ? '会话级' : '节点: ${record.targetPeerId}';
+
+    return Container(
+      margin: const EdgeInsets.only(top: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: const Color(EditingBayTokens.surface),
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius / 2),
+        border: Border.all(
+          color: record.outcome ==
+                  ComputeRemediationActionOutcome.requiresSessionRebuild
+              ? const Color(EditingBayTokens.statusError)
+              : const Color(EditingBayTokens.hairline),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              _badge(label: outLabel, color: outColor, icon: outIcon),
+              Text(
+                _actionKindLabel(record.actionKind),
+                style: const TextStyle(
+                  color: Color(EditingBayTokens.textPrimary),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              _metricPill(scopeLabel),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              Text(
+                record.reasonCode,
+                style: TextStyle(
+                  color: outColor,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              if (record.evictedFromReceiver) _metricPill('已从接收器驱逐'),
+              if (record.replayWatermarkPreserved) _metricPill('保留防重放水位'),
+              if (record.quarantined)
+                _badge(
+                  label: '已隔离',
+                  color: const Color(EditingBayTokens.statusError),
+                  icon: Icons.gpp_bad_outlined,
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildExecutionSection({
+    required ComputeSessionFleetRemediationExecutionReport report,
+    required bool planDigestMismatch,
+    required bool summaryDigestMismatch,
+    required bool standaloneView,
+  }) {
+    final appliedRecords = report.records
+        .where((r) => r.outcome == ComputeRemediationActionOutcome.applied)
+        .toList(growable: false);
+    final pendingRecords = report.records
+        .where((r) => _isPendingOutcome(r.outcome))
+        .toList(growable: false);
+    final visibleRecords = switch (_executionFilter) {
+      _ExecutionOutcomeFilter.all => report.records,
+      _ExecutionOutcomeFilter.applied => appliedRecords,
+      _ExecutionOutcomeFilter.pending => pendingRecords,
+    };
+    final onRelease = widget.onReleaseQuarantine;
+
+    return Container(
+      key: CrossDeviceFleetDiagnosticsStrip.executionSectionKey,
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(EditingBayTokens.surfaceRaised),
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius / 2),
+        border: Border.all(
+          color: report.requiresRebuildCount > 0
+              ? const Color(EditingBayTokens.statusError)
+              : const Color(EditingBayTokens.hairline),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              const Text(
+                '处置执行报告',
+                style: TextStyle(
+                  color: Color(EditingBayTokens.textPrimary),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              if (report.requiresRebuildCount > 0)
+                _badge(
+                  label: '需要重建会话接收器',
+                  color: const Color(EditingBayTokens.statusError),
+                  icon: Icons.restart_alt_outlined,
+                ),
+              if (standaloneView)
+                _badge(
+                  label: '仅执行报告视图',
+                  color: const Color(EditingBayTokens.statusInfo),
+                  icon: Icons.visibility_outlined,
+                ),
+              if (planDigestMismatch)
+                _badge(
+                  label: '计划摘要不匹配（非当前处置计划）',
+                  color: const Color(EditingBayTokens.statusWarn),
+                  icon: Icons.sync_problem_outlined,
+                ),
+              if (summaryDigestMismatch)
+                _badge(
+                  label: '摘要不匹配（非当前车队快照）',
+                  color: const Color(EditingBayTokens.statusWarn),
+                  icon: Icons.sync_problem_outlined,
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              _metricPill('已执行: ${report.appliedCount}'),
+              _metricPill('已跳过: ${report.skippedCount}'),
+              _metricPill('已延后: ${report.deferredCount}'),
+              _metricPill('仅建议: ${report.advisoryCount}'),
+              _metricPill('需重建: ${report.requiresRebuildCount}'),
+              _metricPill(
+                '自动驱逐过期: ${report.allowAutoEvictStale ? '开启' : '关闭'}',
+              ),
+              _metricPill('报告摘要 ${_shortDigest(report.reportDigest)}'),
+            ],
+          ),
+          if (report.quarantinedPeerIds.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                const Text(
+                  '隔离节点清单',
+                  style: TextStyle(
+                    color: Color(EditingBayTokens.textSecondary),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                for (final peerId in report.quarantinedPeerIds) ...[
+                  _metricPill(peerId),
+                  _badge(
+                    label: '已隔离',
+                    color: const Color(EditingBayTokens.statusError),
+                    icon: Icons.gpp_bad_outlined,
+                  ),
+                  if (onRelease != null)
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minWidth: EditingBayTokens.minTouch,
+                        minHeight: EditingBayTokens.minTouch,
+                      ),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(
+                          EditingBayTokens.cardRadius,
+                        ),
+                        onTap: () => onRelease(peerId),
+                        child: Container(
+                          alignment: Alignment.center,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 12,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(EditingBayTokens.surface),
+                            borderRadius: BorderRadius.circular(
+                              EditingBayTokens.cardRadius,
+                            ),
+                            border: Border.all(
+                              color: const Color(EditingBayTokens.accent),
+                            ),
+                          ),
+                          child: const Text(
+                            '解除隔离',
+                            style: TextStyle(
+                              color: Color(EditingBayTokens.accent),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ],
+            ),
+          ],
+          if (report.records.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            ConstrainedBox(
+              constraints: const BoxConstraints(
+                minWidth: EditingBayTokens.minTouch,
+                minHeight: EditingBayTokens.minTouch,
+              ),
+              child: InkWell(
+                key: CrossDeviceFleetDiagnosticsStrip.executionToggleKey,
+                borderRadius: BorderRadius.circular(
+                  EditingBayTokens.cardRadius,
+                ),
+                onTap: () => setState(
+                  () => _executionExpanded = !_executionExpanded,
+                ),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(EditingBayTokens.surface),
+                    borderRadius: BorderRadius.circular(
+                      EditingBayTokens.cardRadius,
+                    ),
+                    border: Border.all(
+                      color: const Color(EditingBayTokens.hairline),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        _executionExpanded
+                            ? Icons.expand_less_outlined
+                            : Icons.expand_more_outlined,
+                        size: 16,
+                        color: const Color(EditingBayTokens.textPrimary),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        _executionExpanded
+                            ? '收起执行明细（${report.records.length}）'
+                            : '展开执行明细（${report.records.length}）',
+                        style: const TextStyle(
+                          color: Color(EditingBayTokens.textPrimary),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            if (_executionExpanded) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _filterButton(
+                    key: CrossDeviceFleetDiagnosticsStrip.executionFilterAllKey,
+                    label: '全部（${report.records.length}）',
+                    selected: _executionFilter == _ExecutionOutcomeFilter.all,
+                    onTap: () => setState(
+                      () => _executionFilter = _ExecutionOutcomeFilter.all,
+                    ),
+                  ),
+                  _filterButton(
+                    key: CrossDeviceFleetDiagnosticsStrip
+                        .executionFilterAppliedKey,
+                    label: '已执行（${appliedRecords.length}）',
+                    selected:
+                        _executionFilter == _ExecutionOutcomeFilter.applied,
+                    onTap: () => setState(
+                      () => _executionFilter = _ExecutionOutcomeFilter.applied,
+                    ),
+                  ),
+                  _filterButton(
+                    key: CrossDeviceFleetDiagnosticsStrip
+                        .executionFilterPendingKey,
+                    label: '待处理（${pendingRecords.length}）',
+                    selected:
+                        _executionFilter == _ExecutionOutcomeFilter.pending,
+                    onTap: () => setState(
+                      () => _executionFilter = _ExecutionOutcomeFilter.pending,
+                    ),
+                  ),
+                ],
+              ),
+              if (visibleRecords.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: WorkbenchStateView.empty(
+                    title: '当前筛选无匹配执行记录',
+                    detail: '可切换至「全部」查看其余确定性执行明细',
+                    compact: true,
+                  ),
+                )
+              else
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final record in visibleRecords)
+                      _buildExecutionRecordRow(record),
+                  ],
+                ),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = widget.summary;
     final explicitPlan = widget.remediationPlan;
+    final execReport = widget.executionReport;
     final ComputeSessionFleetRemediationPlan? effectivePlan =
         explicitPlan ?? (s != null ? _planner.plan(s) : null);
     final digestMismatch = s != null &&
         explicitPlan != null &&
         explicitPlan.sourceSummaryDigest != s.summaryDigest;
+    final execPlanDigestMismatch = execReport != null &&
+        effectivePlan != null &&
+        execReport.sourcePlanDigest != effectivePlan.planDigest;
+    final execSummaryDigestMismatch = execReport != null &&
+        s != null &&
+        execReport.sourceSummaryDigest != s.summaryDigest;
 
     final isSummaryEmpty =
         s == null || s.fleetHealth == ComputeSessionFleetHealth.empty;
@@ -736,7 +1150,7 @@ class _CrossDeviceFleetDiagnosticsStripState
             ],
           ),
           const SizedBox(height: 8),
-          if (isSummaryEmpty && explicitPlan == null)
+          if (isSummaryEmpty && explicitPlan == null && execReport == null)
             const WorkbenchStateView.empty(
               title: '暂无多端车队诊断摘要',
               detail: '尚未接收到远端节点诊断信封；未伪造任何在线节点或心跳数据',
@@ -895,6 +1309,13 @@ class _CrossDeviceFleetDiagnosticsStripState
               plan: effectivePlan,
               digestMismatch: digestMismatch,
               standaloneView: s == null && explicitPlan != null,
+            ),
+          if (execReport != null)
+            _buildExecutionSection(
+              report: execReport,
+              planDigestMismatch: execPlanDigestMismatch,
+              summaryDigestMismatch: execSummaryDigestMismatch,
+              standaloneView: s == null && explicitPlan == null,
             ),
         ],
       ),
