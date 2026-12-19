@@ -125,6 +125,7 @@ class StudioDesktopShellApp extends StatefulWidget {
     this.captionDeliveryDiagnostics,
     this.crossDeviceDiagnostics,
     this.computeTelemetry,
+    this.computeTelemetryEvents,
   });
 
   final StudioPlatformUxKind? kindOverride;
@@ -207,6 +208,7 @@ class StudioDesktopShellApp extends StatefulWidget {
   final CaptionDeliveryDiagnosticsData? captionDeliveryDiagnostics;
   final CrossDeviceDiagnosticsData? crossDeviceDiagnostics;
   final ComputeSessionTelemetryInputs? computeTelemetry;
+  final Stream<ComputeSessionTelemetryInputs?>? computeTelemetryEvents;
   final Stream<Map<String, Object?>>? computeLiveEvents;
 
   @override
@@ -389,6 +391,7 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
       captionDeliveryDiagnostics: widget.captionDeliveryDiagnostics,
       crossDeviceDiagnostics: widget.crossDeviceDiagnostics,
       computeTelemetry: widget.computeTelemetry,
+      computeTelemetryEvents: widget.computeTelemetryEvents,
     );
     prefabLoader = widget.prefabLoader ?? PrefabAssetLoader();
     prefabRegistry = widget.prefabRegistry;

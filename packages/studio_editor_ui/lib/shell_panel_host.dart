@@ -56,6 +56,7 @@ final class ShellPanelControllers {
     this.captionDeliveryDiagnostics,
     this.crossDeviceDiagnostics,
     ComputeSessionTelemetryInputs? computeTelemetry,
+    Stream<ComputeSessionTelemetryInputs?>? computeTelemetryEvents,
   }) {
     catalog = EditorModelCatalogController();
     aiActions = EditorAiActionController(
@@ -133,6 +134,12 @@ final class ShellPanelControllers {
         onError: _onComputeLiveStreamError,
       );
     }
+    if (computeTelemetryEvents != null) {
+      _computeTelemetrySubscription = computeTelemetryEvents.listen(
+        _onComputeTelemetryEvent,
+        onError: _onComputeTelemetryStreamError,
+      );
+    }
   }
 
   late final EditorModelCatalogController catalog;
@@ -165,6 +172,8 @@ final class ShellPanelControllers {
 
   Listenable? _computeScheduleTrigger;
   StreamSubscription<Map<String, Object?>>? _computeLiveSubscription;
+  StreamSubscription<ComputeSessionTelemetryInputs?>?
+      _computeTelemetrySubscription;
   StudioException? _lastComputeLiveError;
   int _rejectedComputeEventCount = 0;
   final ValueNotifier<ComputeLiveDiagnosticsState>
@@ -313,6 +322,20 @@ final class ShellPanelControllers {
     _publishComputeLiveDiagnostics();
   }
 
+  void _onComputeTelemetryEvent(ComputeSessionTelemetryInputs? telemetry) {
+    if (_disposed) return;
+    updateComputeTelemetry(telemetry);
+  }
+
+  void _onComputeTelemetryStreamError(Object error, StackTrace _) {
+    if (_disposed) return;
+    _lastComputeLiveError = error is StudioException
+        ? error
+        : StudioException('COMPUTE_TELEMETRY_STREAM_ERROR', error.toString());
+    _rejectedComputeEventCount += 1;
+    _publishComputeLiveDiagnostics();
+  }
+
   void refreshComputeSchedule({String? customFallbackReason}) {
     if (_disposed) return;
     _activeLiveScheduleOverride = null;
@@ -405,6 +428,11 @@ final class ShellPanelControllers {
     _computeLiveSubscription = null;
     if (sub != null) {
       unawaited(sub.cancel());
+    }
+    final telemetrySub = _computeTelemetrySubscription;
+    _computeTelemetrySubscription = null;
+    if (telemetrySub != null) {
+      unawaited(telemetrySub.cancel());
     }
     catalog.dispose();
     aiActions.dispose();
