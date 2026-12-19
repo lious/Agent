@@ -56,14 +56,30 @@ final Float64List _bt709LinearLut = () {
 ///
 /// Output is straight BT.709-encoded RGB + coverage alpha C in 0..255;
 /// pixels with C == 0 have RGB cleared to 0.
+///
+/// PEC G35: when [maskGray] is non-null (mask size must equal the frame),
+/// each source sample weight is additionally multiplied by the mask coverage
+/// m = g / 255 (1 - g / 255 when [invert]) in source coordinates. When
+/// [maskGray] is null the result is identical to G33.
 Uint8List resampleStillAlphaWithEffects({
   required Uint8List rgba,
   required int width,
   required int height,
   Map<String, double>? transform2d,
   Map<String, Map<String, double>>? rasterEffects,
+  Uint8List? maskGray,
+  int? maskWidth,
+  int? maskHeight,
+  bool invert = false,
 }) {
   if (width < 1 || height < 1 || rgba.length != width * height * 4) _refuse();
+  // PEC G35: optional source-coordinate mask; null keeps G33 unchanged.
+  if (maskGray != null &&
+      (maskWidth != width ||
+          maskHeight != height ||
+          maskGray.length != width * height)) {
+    _refuse();
+  }
 
   final tx = transform2d?['translateX'] ?? 0.0;
   final ty = transform2d?['translateY'] ?? 0.0;
@@ -122,10 +138,17 @@ Uint8List resampleStillAlphaWithEffects({
       final o = i * 4;
       final a = rgba[o + 3];
       if (a == 0) continue;
+      // PEC G35: identity geometry -> G28 C' = round(A * m).
+      final c = maskGray == null
+          ? a
+          : invert
+              ? (a * (255 - maskGray[i]) / 255).round()
+              : (a * maskGray[i] / 255).round();
+      if (c == 0) continue;
       out[o] = rgba[o];
       out[o + 1] = rgba[o + 1];
       out[o + 2] = rgba[o + 2];
-      out[o + 3] = a;
+      out[o + 3] = c;
     }
     return out;
   }
@@ -193,7 +216,14 @@ Uint8List resampleStillAlphaWithEffects({
             final srcOff = (py * width + px) * 4;
             final srcA = rgba[srcOff + 3];
             if (srcA == 0) continue;
-            final w = cov * wx * wy * (srcA / 255.0);
+            var w = cov * wx * wy * (srcA / 255.0);
+            if (maskGray != null) {
+              // PEC G35: source-coordinate mask coverage in the weight.
+              final g = maskGray[py * width + px];
+              final m = invert ? 1.0 - g / 255.0 : g / 255.0;
+              if (m == 0.0) continue;
+              w *= m;
+            }
             alphaAcc += w;
             rAcc += _bt709LinearLut[rgba[srcOff]] * w;
             gAcc += _bt709LinearLut[rgba[srcOff + 1]] * w;
