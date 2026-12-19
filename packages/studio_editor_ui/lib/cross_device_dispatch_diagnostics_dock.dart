@@ -26,6 +26,8 @@ import 'package:studio_peer_ui/compute_session_diagnostics_adapter.dart';
 import 'package:studio_peer_ui/compute_session_diagnostics_fleet_aggregator.dart';
 import 'package:studio_peer_ui/compute_session_diagnostics_fleet_remediation_planner.dart';
 import 'package:studio_peer_ui/compute_session_diagnostics_fleet_remediation_executor.dart';
+import 'package:studio_peer_ui/compute_session_fleet_control_loop.dart';
+import 'package:studio_peer_ui/compute_session_fleet_live_transport_bridge.dart';
 import 'package:studio_peer_ui/compute_session_fleet_remediation_coordinator_bridge.dart';
 import 'package:studio_peer_ui/compute_session_lease_watchdog.dart';
 import 'package:studio_peer_ui/compute_session_multi_workload_scheduler.dart';
@@ -61,6 +63,8 @@ class CrossDeviceDiagnosticsData {
     this.fleetRemediationPlan,
     this.fleetExecutionReport,
     this.fleetCoordinatorSyncReport,
+    this.controlLoopSnapshot,
+    this.liveTransportBridge,
   });
 
   final ComputeSessionRole initialRole;
@@ -85,6 +89,8 @@ class CrossDeviceDiagnosticsData {
   final ComputeSessionFleetRemediationPlan? fleetRemediationPlan;
   final ComputeSessionFleetRemediationExecutionReport? fleetExecutionReport;
   final ComputeSessionFleetCoordinatorSyncReport? fleetCoordinatorSyncReport;
+  final ComputeSessionFleetControlLoopSnapshot? controlLoopSnapshot;
+  final ComputeSessionFleetLiveTransportBridge? liveTransportBridge;
 
   bool get hasAnyArtifact =>
       partitionRequest != null ||
@@ -97,7 +103,9 @@ class CrossDeviceDiagnosticsData {
       fleetSummary != null ||
       fleetRemediationPlan != null ||
       fleetExecutionReport != null ||
-      fleetCoordinatorSyncReport != null;
+      fleetCoordinatorSyncReport != null ||
+      controlLoopSnapshot != null ||
+      liveTransportBridge != null;
 
   static const ComputePeerQuarantinePolicy _defaultQuarantinePolicy =
       ComputePeerQuarantinePolicy(
@@ -602,12 +610,32 @@ class _CrossDeviceDispatchDiagnosticsDockState
                         if (d.fleetSummary != null ||
                             d.fleetRemediationPlan != null ||
                             d.fleetExecutionReport != null ||
-                            d.fleetCoordinatorSyncReport != null) ...[
+                            d.fleetCoordinatorSyncReport != null ||
+                            d.controlLoopSnapshot != null ||
+                            d.liveTransportBridge != null) ...[
                           CrossDeviceFleetDiagnosticsStrip(
-                            summary: d.fleetSummary,
-                            remediationPlan: d.fleetRemediationPlan,
-                            executionReport: d.fleetExecutionReport,
-                            coordinatorSyncReport: d.fleetCoordinatorSyncReport,
+                            summary:
+                                d.fleetSummary ??
+                                (d.controlLoopSnapshot ??
+                                        d.liveTransportBridge?.lastSnapshot)
+                                    ?.summary,
+                            remediationPlan:
+                                d.fleetRemediationPlan ??
+                                (d.controlLoopSnapshot ??
+                                        d.liveTransportBridge?.lastSnapshot)
+                                    ?.remediationPlan,
+                            executionReport:
+                                d.fleetExecutionReport ??
+                                (d.controlLoopSnapshot ??
+                                        d.liveTransportBridge?.lastSnapshot)
+                                    ?.executionReport,
+                            coordinatorSyncReport:
+                                d.fleetCoordinatorSyncReport ??
+                                (d.controlLoopSnapshot ??
+                                        d.liveTransportBridge?.lastSnapshot)
+                                    ?.coordinatorSyncReport,
+                            controlLoopSnapshot: d.controlLoopSnapshot,
+                            liveTransportBridge: d.liveTransportBridge,
                           ),
                           const SizedBox(height: 8),
                         ],

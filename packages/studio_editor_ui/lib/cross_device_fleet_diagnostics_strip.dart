@@ -4,12 +4,16 @@
 /// Pure Flutter + EditingBayTokens; web-safe, zero modal popups, zero timers.
 library;
 
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_editor_ui/workbench_state_view.dart';
 import 'package:studio_peer_ui/compute_session_diagnostics_fleet_aggregator.dart';
 import 'package:studio_peer_ui/compute_session_diagnostics_fleet_remediation_planner.dart';
 import 'package:studio_peer_ui/compute_session_diagnostics_fleet_remediation_executor.dart';
+import 'package:studio_peer_ui/compute_session_fleet_control_loop.dart';
+import 'package:studio_peer_ui/compute_session_fleet_live_transport_bridge.dart';
 import 'package:studio_peer_ui/compute_session_fleet_remediation_coordinator_bridge.dart';
 
 enum _FleetPeerFilter { all, anomalies }
@@ -37,6 +41,9 @@ class CrossDeviceFleetDiagnosticsStrip extends StatefulWidget {
     this.coordinatorSyncReport,
     this.initiallySyncExpanded = false,
     this.onInspectJob,
+    this.controlLoopSnapshot,
+    this.liveTransportBridge,
+    this.initiallyTransportExpanded = false,
     super.key,
   });
 
@@ -83,6 +90,12 @@ class CrossDeviceFleetDiagnosticsStrip extends StatefulWidget {
 
   static const Key syncSectionKey = Key('cross-device-fleet-sync-section');
   static const Key syncToggleKey = Key('cross-device-fleet-sync-toggle');
+  static const Key transportSectionKey = Key(
+    'cross-device-fleet-transport-section',
+  );
+  static const Key transportToggleKey = Key(
+    'cross-device-fleet-transport-toggle',
+  );
   static const Key syncFilterAllKey = Key(
     'cross-device-fleet-sync-filter-all',
   );
@@ -107,6 +120,9 @@ class CrossDeviceFleetDiagnosticsStrip extends StatefulWidget {
   final ComputeSessionFleetCoordinatorSyncReport? coordinatorSyncReport;
   final bool initiallySyncExpanded;
   final ValueChanged<String>? onInspectJob;
+  final ComputeSessionFleetControlLoopSnapshot? controlLoopSnapshot;
+  final ComputeSessionFleetLiveTransportBridge? liveTransportBridge;
+  final bool initiallyTransportExpanded;
 
   @override
   State<CrossDeviceFleetDiagnosticsStrip> createState() =>
@@ -122,6 +138,9 @@ class _CrossDeviceFleetDiagnosticsStripState
   late bool _remediationExpanded;
   late bool _executionExpanded;
   late bool _syncExpanded;
+  late bool _transportExpanded;
+  StreamSubscription<ComputeSessionFleetControlLoopSnapshot>?
+      _transportSubscription;
   _FleetPeerFilter _filter = _FleetPeerFilter.all;
   _RemediationSeverityFilter _remediationFilter =
       _RemediationSeverityFilter.all;
@@ -135,6 +154,21 @@ class _CrossDeviceFleetDiagnosticsStripState
     _remediationExpanded = widget.initiallyRemediationExpanded;
     _executionExpanded = widget.initiallyExecutionExpanded;
     _syncExpanded = widget.initiallySyncExpanded;
+    _transportExpanded = widget.initiallyTransportExpanded;
+    _attachTransportSubscription(widget.liveTransportBridge);
+  }
+
+  void _attachTransportSubscription(
+    ComputeSessionFleetLiveTransportBridge? bridge,
+  ) {
+    _transportSubscription?.cancel();
+    _transportSubscription = null;
+    if (bridge == null) return;
+    _transportSubscription = bridge.snapshots.listen((_) {
+      if (mounted) {
+        setState(() {});
+      }
+    });
   }
 
   @override
@@ -154,6 +188,20 @@ class _CrossDeviceFleetDiagnosticsStripState
     if (oldWidget.initiallySyncExpanded != widget.initiallySyncExpanded) {
       _syncExpanded = widget.initiallySyncExpanded;
     }
+    if (oldWidget.initiallyTransportExpanded !=
+        widget.initiallyTransportExpanded) {
+      _transportExpanded = widget.initiallyTransportExpanded;
+    }
+    if (!identical(oldWidget.liveTransportBridge, widget.liveTransportBridge)) {
+      _attachTransportSubscription(widget.liveTransportBridge);
+    }
+  }
+
+  @override
+  void dispose() {
+    _transportSubscription?.cancel();
+    _transportSubscription = null;
+    super.dispose();
   }
 
   String _shortDigest(String digest) {
@@ -1544,7 +1592,9 @@ class _CrossDeviceFleetDiagnosticsStripState
           if (isSummaryEmpty &&
               explicitPlan == null &&
               execReport == null &&
-              syncReport == null)
+              syncReport == null &&
+              widget.controlLoopSnapshot == null &&
+              widget.liveTransportBridge == null)
             const WorkbenchStateView.empty(
               title: '暂无多端车队诊断摘要',
               detail: '尚未接收到远端节点诊断信封；未伪造任何在线节点或心跳数据',
@@ -1720,6 +1770,153 @@ class _CrossDeviceFleetDiagnosticsStripState
               standaloneView:
                   s == null && explicitPlan == null && execReport == null,
             ),
+          if (widget.controlLoopSnapshot != null ||
+              widget.liveTransportBridge != null)
+            _buildControlLoopAndTransportSection(
+              snapshot:
+                  widget.controlLoopSnapshot ??
+                  widget.liveTransportBridge?.lastSnapshot,
+              bridge: widget.liveTransportBridge,
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildControlLoopAndTransportSection({
+    required ComputeSessionFleetControlLoopSnapshot? snapshot,
+    required ComputeSessionFleetLiveTransportBridge? bridge,
+  }) {
+    final decodeResult = bridge?.lastInboundDecodeResult;
+    final decodeError = decodeResult?.errorCode;
+    final quarantined =
+        snapshot?.quarantinedPeerIds ??
+        bridge?.quarantinedPeerIds ??
+        const <String>[];
+
+    return Container(
+      key: CrossDeviceFleetDiagnosticsStrip.transportSectionKey,
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(EditingBayTokens.surfaceRaised),
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+        border: Border.all(color: const Color(EditingBayTokens.hairline)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              const Text(
+                '控制循环与传输桥',
+                style: TextStyle(
+                  color: Color(EditingBayTokens.textPrimary),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              if (bridge != null)
+                _badge(
+                  label: bridge.isClosed ? '桥接已关闭' : '桥接运行中',
+                  color: Color(
+                    bridge.isClosed
+                        ? EditingBayTokens.statusError
+                        : EditingBayTokens.statusOk,
+                  ),
+                  icon:
+                      bridge.isClosed
+                          ? Icons.link_off_outlined
+                          : Icons.hub_outlined,
+                ),
+              if (snapshot != null)
+                _badge(
+                  label: snapshot.receiverClosed ? '接收端已关闭' : '接收端正常',
+                  color: Color(
+                    snapshot.receiverClosed
+                        ? EditingBayTokens.statusError
+                        : EditingBayTokens.statusOk,
+                  ),
+                  icon:
+                      snapshot.receiverClosed
+                          ? Icons.portable_wifi_off_outlined
+                          : Icons.check_circle_outline,
+                ),
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minWidth: EditingBayTokens.minTouch,
+                  minHeight: EditingBayTokens.minTouch,
+                ),
+                child: TextButton(
+                  key: CrossDeviceFleetDiagnosticsStrip.transportToggleKey,
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(
+                      EditingBayTokens.minTouch,
+                      EditingBayTokens.minTouch,
+                    ),
+                  ),
+                  onPressed: () {
+                    setState(() {
+                      _transportExpanded = !_transportExpanded;
+                    });
+                  },
+                  child: Text(_transportExpanded ? '收起传输桥' : '展开传输桥'),
+                ),
+              ),
+            ],
+          ),
+          if (_transportExpanded) ...[
+            const SizedBox(height: 8),
+            if (snapshot == null)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 6),
+                child: Text(
+                  '尚无控制循环快照（等待首次 runCycle；不伪造快照数据）',
+                  style: TextStyle(
+                    color: Color(EditingBayTokens.textSecondary),
+                    fontSize: 12,
+                  ),
+                ),
+              )
+            else
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    _metricPill('Cycle #${snapshot.cycleSequence}'),
+                    _metricPill('Gen #${snapshot.receiverGeneration}'),
+                    _metricPill('隔离节点 ${quarantined.length}'),
+                    _metricPill(
+                      'Loop ${_shortDigest(snapshot.loopDigest)}',
+                    ),
+                  ],
+                ),
+              ),
+            if (bridge != null)
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  _metricPill('本端 ${bridge.localPeerId}'),
+                  _metricPill('已发帧 ${bridge.publishedFrameCount}'),
+                  _metricPill('入站接收 ${bridge.acceptedInboundFrameCount}'),
+                  _metricPill('入站拒绝 ${bridge.rejectedInboundFrameCount}'),
+                  _metricPill('入站流数 ${bridge.attachedInboundStreamCount}'),
+                  if (decodeError != null)
+                    _badge(
+                      label: '最近拒绝: $decodeError',
+                      color: const Color(EditingBayTokens.statusWarn),
+                      icon: Icons.warning_amber_outlined,
+                    ),
+                ],
+              ),
+          ],
         ],
       ),
     );
