@@ -928,9 +928,15 @@ void main() {
           expectedRevision: wx.current.revision);
       wx = await _attachMask(wx, m.root, lib, 'g34-s8-dissolve', [ids[0]], halfPng);
       addTearDown(wx.close);
-      final cx = await bothCodes(wx, m.root, 's8-dissolve', 15);
-      expect(cx.$1, 'UNSUPPORTED_EDIT_TECHNIQUE');
-      expect(cx.$2, cx.$1);
+      // PEC G37 migration (G37 plan §3.8 #1): transition-window leg mask +
+      // non-identity crop now succeeds on both sides, preview == export,
+      // inside the window (frame 15) and outside it (frames 2 / 28).
+      for (final f in [15, 2, 28]) {
+        final cx = await bothCodes(wx, m.root, 's8-dissolve-f$f', f);
+        expect(cx.$1, 'NO_ERROR', reason: 'G37 migrated s8-dissolve f$f preview');
+        expect(cx.$2, 'NO_ERROR', reason: 'G37 migrated s8-dissolve f$f export');
+        await bothSides(wx, m.root, 's8-dissolve-eq$f', f);
+      }
 
       // Keyframed crop + mask.
       var wk = await _videoProject(m.root, lib, 'g34-s8-kf', [m.red],

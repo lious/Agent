@@ -1688,9 +1688,33 @@ final class StudioWorkspace {
     final json = document.toJson();
     // PEC G30 §3.2: inside a transition window check BOTH legs' masks.
     if (point.secondary != null) {
-      final leftSpec = clipMaskSpec(json, point.clipId);
-      final rightSpec = clipMaskSpec(json, point.secondary!.clipId);
-      if (leftSpec == null && rightSpec == null) return frame;
+      // PEC G37: a leg may carry a G26 mask or a G34 mask + non-identity
+      // static same-clip effect; the latter is rendered by the isolated leg
+      // through the shared G34 path.
+      final leftState = _transitionLegMaskState(json, point.clipId);
+      final rightState =
+          _transitionLegMaskState(json, point.secondary!.clipId);
+      if (leftState == _TransitionLegMaskState.none &&
+          rightState == _TransitionLegMaskState.none) {
+        return frame;
+      }
+      if (leftState == _TransitionLegMaskState.g34Effects ||
+          rightState == _TransitionLegMaskState.g34Effects) {
+        // G37 v1 excludes transparent / undeterminable stills, which the
+        // isolated leg would otherwise render through G35.
+        if (leftState == _TransitionLegMaskState.g34Effects) {
+          await _refuseNonOpaqueStillTransitionLeg(
+            assetDocument ?? document,
+            point.assetId,
+          );
+        }
+        if (rightState == _TransitionLegMaskState.g34Effects) {
+          await _refuseNonOpaqueStillTransitionLeg(
+            assetDocument ?? document,
+            point.secondary!.assetId,
+          );
+        }
+      }
       if (time == null) {
         throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
       }
@@ -1775,6 +1799,65 @@ final class StudioWorkspace {
       'timeBase': frame.timeBase.toJson(),
       'packetsRead': frame.packetsRead,
     });
+  }
+
+  /// PEC G37: classify a transition leg's mask.
+  ///
+  /// - no mask / disabled mask -> none; admitted G26 mask -> g26;
+  /// - clipMaskSpec refuses with UNSUPPORTED_EDIT_TECHNIQUE and the leg is an
+  ///   admitted G34 mask + non-identity static same-clip effect -> g34Effects;
+  /// - any other refusal is rethrown unchanged.
+  _TransitionLegMaskState _transitionLegMaskState(
+    Map<String, dynamic> json,
+    String clipId,
+  ) {
+    ClipMaskSpec? spec;
+    try {
+      spec = clipMaskSpec(json, clipId);
+    } on StudioException catch (e) {
+      if (e.code != 'UNSUPPORTED_EDIT_TECHNIQUE') rethrow;
+      var admittedEffects = false;
+      try {
+        final effectsSpec = clipMaskWithSameClipEffectsSpec(json, clipId);
+        admittedEffects =
+            effectsSpec != null && clipMaskSameClipEffectsActive(json, clipId);
+      } on StudioException {
+        admittedEffects = false;
+      }
+      if (admittedEffects) return _TransitionLegMaskState.g34Effects;
+      rethrow;
+    }
+    return spec == null
+        ? _TransitionLegMaskState.none
+        : _TransitionLegMaskState.g26;
+  }
+
+  /// PEC G37 v1: a g34Effects transition leg must be video or an opaque
+  /// still. Transparent stills and stills whose opacity cannot be determined
+  /// are refused with UNSUPPORTED_EDIT_TECHNIQUE (same judgement as G34).
+  Future<void> _refuseNonOpaqueStillTransitionLeg(
+    ProjectDocument assetDocument,
+    String? assetId,
+  ) async {
+    if (assetId == null) return;
+    Map? asset;
+    for (final a in assetDocument.toJson()['assets'] as List) {
+      if (a is Map && a['id'] == assetId) {
+        asset = a;
+        break;
+      }
+    }
+    if (asset == null || asset['kind'] != 'image') return;
+    final hash = asset['originalBlobHash'];
+    if (hash is! String) {
+      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+    }
+    final bytes = await (await resolveBlob(hash)).readAsBytes();
+    final img = decodeStillAlphaPng(bytes);
+    final opaque = img != null ? !img.hasTransparency : _isOpaqueNoTrnsPng(bytes);
+    if (!opaque) {
+      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+    }
   }
 
   /// PEC G36: true when [clipId] carries an admitted non-identity-transform
@@ -5062,3 +5145,6 @@ final class StudioWorkspace {
   }
 }
 
+
+/// PEC G37: transition leg mask classification.
+enum _TransitionLegMaskState { none, g26, g34Effects }
