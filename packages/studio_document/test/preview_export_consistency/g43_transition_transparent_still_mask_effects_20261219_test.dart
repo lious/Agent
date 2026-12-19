@@ -281,8 +281,17 @@ void main() {
           'easing': null,
         },
       ];
-      expect(() => clipMaskWithSameClipEffectsSpec(kc, _left),
-          _code('UNSUPPORTED_EDIT_TECHNIQUE'), reason: 'crop keyframes');
+      // PEC G47 migration (G47 plan §4.2, G46 leftover): the document layer
+      // admits an identity mask + G13 keyframed same-clip crop (G46 model);
+      // transition-leg refusal is enforced by the SDK outer-document guards
+      // (see the G43 SDK suite, which keeps refusing transition legs).
+      expect(clipMaskWithSameClipEffectsSpec(kc, _left), isNotNull,
+          reason: 'G47 migrated crop keyframes: document layer admits');
+      expect(clipMaskHasAnimatedSameClipEffects(kc, _left), isTrue,
+          reason: 'G47 migrated crop keyframes: animated flag set');
+      expect(isSkippableClipMask(kc, _clipById(kc, _left), _maskOf(kc, _left)),
+          isTrue,
+          reason: 'G47 migrated crop keyframes skippable at document layer');
 
       final km = _attachMask(_leg('dissolve', _right, _exposure, mask: false), _right,
           keyframes: [

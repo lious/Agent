@@ -1457,7 +1457,13 @@ final class StudioWorkspace {
           // PEC G38: non-identity mask transform + non-identity static
           // effects; let the frame reach _applyClipMaskIfAny, which applies
           // G38 for video / opaque stills and refuses transparent stills.
-          if (!_clipMaskTransformEffectsAdmitted(json, point.clipId)) throw e;
+          if (!_clipMaskTransformEffectsAdmitted(
+            json,
+            assetDocument,
+            point.clipId,
+          )) {
+            throw e;
+          }
         }
       }
     }
@@ -1485,7 +1491,11 @@ final class StudioWorkspace {
       if (e.code != 'UNSUPPORTED_EDIT_TECHNIQUE' ||
           point.secondary != null ||
           (!_clipMaskTransformAdmitted(json, point.clipId) &&
-              !_clipMaskTransformEffectsAdmitted(json, point.clipId) &&
+              !_clipMaskTransformEffectsAdmitted(
+                json,
+                assetDocument,
+                point.clipId,
+              ) &&
               !_clipMaskEffectsAdmittedOutsideTransitions(
                 json,
                 assetDocument,
@@ -1633,7 +1643,11 @@ final class StudioWorkspace {
       if (e.code != 'UNSUPPORTED_EDIT_TECHNIQUE' ||
           point.secondary != null ||
           (!_clipMaskTransformAdmitted(json, point.clipId) &&
-              !_clipMaskTransformEffectsAdmitted(json, point.clipId) &&
+              !_clipMaskTransformEffectsAdmitted(
+                json,
+                assetDocument,
+                point.clipId,
+              ) &&
               !_clipMaskEffectsAdmittedOutsideTransitions(
                 json,
                 assetDocument,
@@ -1975,8 +1989,11 @@ final class StudioWorkspace {
       // which refuses transparent / undeterminable stills and mask-size
       // mismatch; the transparent-still guard above is kept as for G37.
       try {
+        // PEC G47: animated same-clip effect keyframes on a non-identity
+        // mask.transform leg stay refused (G41 covers static effects only).
         if (clipMaskTransformWithSameClipEffectsSpec(json, clipId) != null &&
-            clipMaskSameClipEffectsActive(json, clipId)) {
+            clipMaskSameClipEffectsActive(json, clipId) &&
+            !clipMaskHasAnimatedSameClipEffects(json, clipId)) {
           return _TransitionLegMaskState.g38TransformEffects;
         }
       } on StudioException catch (g38Error) {
@@ -2109,13 +2126,26 @@ final class StudioWorkspace {
     }
   }
 
+  /// PEC G47: when the same-clip effects are animated, the clip must not be a
+  /// leg of any transition in the outer full project document [assetDocument].
   bool _clipMaskTransformEffectsAdmitted(
     Map<String, dynamic> json,
+    ProjectDocument assetDocument,
     String clipId,
   ) {
     try {
-      return clipMaskTransformWithSameClipEffectsSpec(json, clipId) != null &&
+      final admitted =
+          clipMaskTransformWithSameClipEffectsSpec(json, clipId) != null &&
           clipMaskSameClipEffectsActive(json, clipId);
+      if (!admitted) return false;
+      if (clipMaskHasAnimatedSameClipEffects(json, clipId)) {
+        final outerJson = assetDocument.toJson();
+        if (_clipIsTransitionLeg(outerJson, clipId) ||
+            _clipIsNonDissolveTransitionLeg(outerJson, clipId)) {
+          return false;
+        }
+      }
+      return true;
     } on StudioException {
       return false;
     }
@@ -2137,6 +2167,16 @@ final class StudioWorkspace {
     required bool layerCoverage,
     bool allowTransparentStill = false,
   }) async {
+    // PEC G47: keep transition legs with non-identity mask.transform +
+    // animated same-clip effects fail-closed using the outer full project
+    // document (isolated leg documents strip the track's transitions).
+    if (clipMaskHasAnimatedSameClipEffects(json, point.clipId)) {
+      final outerJson = assetDocument.toJson();
+      if (_clipIsTransitionLeg(outerJson, point.clipId) ||
+          _clipIsNonDissolveTransitionLeg(outerJson, point.clipId)) {
+        throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+      }
+    }
     final assetId = point.assetId;
     if (assetId == null) return frame;
     Map? asset;

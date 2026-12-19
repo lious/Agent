@@ -393,11 +393,16 @@ void main() {
           'easing': null,
         },
       ];
-      expect(
-          () => clipMaskTransformWithSameClipEffectsSpec(
-              _attachMask(ekf, _left, transform: m), _left),
-          _code('UNSUPPORTED_EDIT_TECHNIQUE'),
-          reason: 'effect keyframes');
+      // PEC G47 migration (discovered during G47 regression; same model as
+      // G47 plan §4.2): the document-layer G38 query does not know about
+      // transitions and now admits non-identity mask.transform + keyframed
+      // crop. Transition-leg refusal stays enforced by the SDK (G41 SDK
+      // suite keeps refusing).
+      final ekfDoc = _attachMask(ekf, _left, transform: m);
+      expect(clipMaskTransformWithSameClipEffectsSpec(ekfDoc, _left), isNotNull,
+          reason: 'G47 migrated effect keyframes: document layer admits');
+      expect(clipMaskHasAnimatedSameClipEffects(ekfDoc, _left), isTrue,
+          reason: 'G47 migrated effect keyframes: animated flag set');
 
       expect(
         () => clipMaskTransformWithSameClipEffectsSpec(

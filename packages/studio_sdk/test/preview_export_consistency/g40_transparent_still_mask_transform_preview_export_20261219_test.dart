@@ -1068,7 +1068,10 @@ void main() {
       }));
 
       // 7. Effect keyframes (crop keyframed).
-      await refused('s7-effectkf',
+      // PEC G47 migration (G47 plan §4.1 #6): fixture is a single-track
+      // transparent still (no transition) with non-identity mask.transform +
+      // keyframed crop; now succeeds on both sides with preview == export.
+      await bothSides(
           await stillCase(m.root, 'g40-s7-effectkf', [m.red], _png(transPng),
               maskPng: halfPng, beforeStills: (w) => cropLeft(w, _firstClip(w)),
               mutate: (d) {
@@ -1083,7 +1086,9 @@ void main() {
             'easing': null,
           },
         ];
-      }));
+      }),
+          m.root,
+          's7-effectkf');
 
       // 8. Corrupt mask: same code both sides, not success.
       {

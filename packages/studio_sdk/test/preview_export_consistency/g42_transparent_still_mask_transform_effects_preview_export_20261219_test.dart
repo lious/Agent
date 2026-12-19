@@ -1009,7 +1009,10 @@ void main() {
       }));
 
       // 3. Effect keyframes refused.
-      await refused('s7-effectkf',
+      // PEC G47 migration (G47 plan §4.1 #5): fixture is a single-track
+      // transparent still (no transition) with non-identity mask.transform +
+      // keyframed crop; now succeeds on both sides with preview == export.
+      await bothSides(
           await stillCase(m.root, 'g42-s7-effectkf', [m.red], _png(transPng),
               maskPng: halfPng,
               beforeStills: (w) => cropLeft(w, _firstClip(w)),
@@ -1025,7 +1028,9 @@ void main() {
             'easing': null,
           },
         ];
-      }));
+      }),
+          m.root,
+          's7-effectkf');
 
       // 4. Singular matrix refused.
       await refused('s7-singular',
