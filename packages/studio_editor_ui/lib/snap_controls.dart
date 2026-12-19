@@ -85,12 +85,15 @@ extension _SnapControls on _FoundationAppState {
           'Target ${p.decision.target?.kind.name ?? "none"} · ${p.decision.target?.id ?? "none"} @ ${p.decision.target?.time}; raw Δ ${p.decision.requestedDelta}; snap Δ ${p.decision.snappedDelta}; final Δ ${p.decision.delta}; distance ${p.decision.distancePixels} logical px; residual ${p.decision.residual}; participating tracks ${p.trackIds}',
           key: const Key('snap-decision'),
         ),
-        SizedBox(
-          height: 64,
-          width: 600,
-          child: CustomPaint(
-            key: const Key('snap-ruler'),
-            painter: _SnapRuler(p),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 600),
+          child: SizedBox(
+            height: 64,
+            width: double.infinity,
+            child: CustomPaint(
+              key: const Key('snap-ruler'),
+              painter: _SnapRuler(p),
+            ),
           ),
         ),
       ],
