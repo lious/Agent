@@ -107,21 +107,49 @@ ClipMaskSpec? clipMaskWithSameClipEffectsSpec(
   if (blob['role'] != 'mask') {
     throw const StudioException('RESOURCE_ROLE_MISMATCH');
   }
-  // Same-clip crop / transform2d / colorBasic may be non-identity, but must
-  // be static (keyframes stay refused).
+  // PEC G46: same-clip crop / transform2d / colorBasic may be non-identity
+  // static or carry G13-admitted hold / linear keyframes. Invalid keyframes
+  // preserve their G13 error codes.
   for (final id in clip['effectIds'] as List) {
     for (final e in effects) {
       if (e is! Map || e['id'] != id || e['enabled'] == false) continue;
-      if (!_isSameClipVisual(e['type'])) continue;
+      final type = e['type'];
+      if (!_isSameClipVisual(type)) continue;
       final kf = e['keyframes'];
-      if (kf is List && kf.isNotEmpty) _refuse();
+      if (kf is! List) _refuse();
+      if (kf.isEmpty) continue;
+      if (type == 'transform2d') {
+        validatedTransformPoints(e, clip);
+      } else {
+        validatedRasterPoints(project, e, clip);
+      }
     }
   }
   return ClipMaskSpec(blobHash: blobHash, invert: params['invert'] as bool);
 }
 
+/// PEC G46: true when an enabled same-clip crop / transform2d / colorBasic
+/// carries non-empty keyframes.
+bool clipMaskHasAnimatedSameClipEffects(
+  Map<String, dynamic> project,
+  String clipId,
+) {
+  final clip = _findClip(project, clipId);
+  if (clip == null) return false;
+  final effects = project['effects'] as List;
+  for (final id in clip['effectIds'] as List) {
+    for (final e in effects) {
+      if (e is! Map || e['id'] != id || e['enabled'] == false) continue;
+      if (!_isSameClipVisual(e['type'])) continue;
+      final kf = e['keyframes'];
+      if (kf is List && kf.isNotEmpty) return true;
+    }
+  }
+  return false;
+}
+
 /// True when an enabled same-clip crop / transform2d / colorBasic has
-/// non-identity parameters.
+/// non-identity parameters or non-empty keyframes (PEC G46).
 bool clipMaskSameClipEffectsActive(
   Map<String, dynamic> project,
   String clipId,
@@ -134,6 +162,8 @@ bool clipMaskSameClipEffectsActive(
       if (e is! Map || e['id'] != id || e['enabled'] == false) continue;
       final type = e['type'];
       if (!_isSameClipVisual(type)) continue;
+      final kf = e['keyframes'];
+      if (kf is List && kf.isNotEmpty) return true;
       final p = e['parameters'];
       if (p is! Map || !_isIdentityParams(p, _identityOf(type))) return true;
     }

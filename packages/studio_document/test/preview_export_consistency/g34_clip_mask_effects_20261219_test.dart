@@ -341,7 +341,8 @@ void main() {
       refused(_withMask(p.toJson(), role: 'original'), 'RESOURCE_ROLE_MISMATCH',
           'role');
 
-      // Keyframed crop / transform2d on the masked clip stay refused.
+      // PEC G46 migration (G46 plan §4 #1): static identity mask + G13
+      // keyframed crop / transform2d is now admitted by G34 spec and skippable.
       final kc = _maskedWith((c) => [crop]);
       final cropEff = (kc['effects'] as List)
           .cast<Map>()
@@ -356,7 +357,11 @@ void main() {
           'easing': null,
         },
       ];
-      refused(kc, 'UNSUPPORTED_EDIT_TECHNIQUE', 'crop keyframes');
+      expect(clipMaskWithSameClipEffectsSpec(kc, _clipId(kc)), isNotNull,
+          reason: 'G46 migrated crop keyframes spec');
+      expect(isSkippableClipMask(kc, _clip(kc), _maskOf(kc)), isTrue,
+          reason: 'G46 migrated crop keyframes skippable');
+      expect(() => admittedClipEffects(kc, _clip(kc)), returnsNormally);
 
       final kt = _maskedWith((c) => [
             SetClipTransform(c, {...identityTransform2d, 'scaleX': 0.5}),
@@ -374,7 +379,11 @@ void main() {
           'easing': null,
         },
       ];
-      refused(kt, 'UNSUPPORTED_EDIT_TECHNIQUE', 'transform keyframes');
+      expect(clipMaskWithSameClipEffectsSpec(kt, _clipId(kt)), isNotNull,
+          reason: 'G46 migrated transform keyframes spec');
+      expect(isSkippableClipMask(kt, _clip(kt), _maskOf(kt)), isTrue,
+          reason: 'G46 migrated transform keyframes skippable');
+      expect(() => admittedClipEffects(kt, _clip(kt)), returnsNormally);
     });
 
     test('D4: all-255 mask + scale 0.5 / crop left 0.25 / exposure +1 / rotation 30 matches native-formula oracle', () {

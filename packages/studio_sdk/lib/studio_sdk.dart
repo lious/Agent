@@ -1441,8 +1441,19 @@ final class StudioWorkspace {
           rethrow;
         }
         try {
-          clipMaskWithSameClipEffectsSpec(json, point.clipId);
-        } on StudioException {
+          final g46Spec = clipMaskWithSameClipEffectsSpec(json, point.clipId);
+          // PEC G46: keep transition legs with mask + animated same-clip
+          // effects fail-closed using the outer full project document.
+          if (g46Spec != null &&
+              clipMaskHasAnimatedSameClipEffects(json, point.clipId)) {
+            final outerJson = assetDocument.toJson();
+            if (_clipIsTransitionLeg(outerJson, point.clipId) ||
+                _clipIsNonDissolveTransitionLeg(outerJson, point.clipId)) {
+              rethrow;
+            }
+          }
+        } on StudioException catch (specErr) {
+          if (specErr.code != 'UNSUPPORTED_EDIT_TECHNIQUE') rethrow;
           // PEC G38: non-identity mask transform + non-identity static
           // effects; let the frame reach _applyClipMaskIfAny, which applies
           // G38 for video / opaque stills and refuses transparent stills.
@@ -1470,11 +1481,16 @@ final class StudioWorkspace {
         inTransitionWindow: point.secondary != null,
       );
     } on StudioException catch (e) {
-      // PEC G36: see above.
+      // PEC G36 / G46: see above.
       if (e.code != 'UNSUPPORTED_EDIT_TECHNIQUE' ||
           point.secondary != null ||
           (!_clipMaskTransformAdmitted(json, point.clipId) &&
-              !_clipMaskTransformEffectsAdmitted(json, point.clipId))) {
+              !_clipMaskTransformEffectsAdmitted(json, point.clipId) &&
+              !_clipMaskEffectsAdmittedOutsideTransitions(
+                json,
+                assetDocument,
+                point.clipId,
+              ))) {
         rethrow;
       }
     }
@@ -1611,12 +1627,18 @@ final class StudioWorkspace {
         inTransitionWindow: point.secondary != null,
       );
     } on StudioException catch (e) {
-      // PEC G36: a non-identity mask transform is not a G28 mask; return the
-      // frame unchanged so _applyClipMaskIfAny applies (or refuses) it.
+      // PEC G36 / G46: a non-identity mask transform or G34/G46 mask+effects
+      // clip is not a G28 mask; return the frame unchanged so
+      // _applyClipMaskIfAny applies (or refuses) it.
       if (e.code != 'UNSUPPORTED_EDIT_TECHNIQUE' ||
           point.secondary != null ||
           (!_clipMaskTransformAdmitted(json, point.clipId) &&
-              !_clipMaskTransformEffectsAdmitted(json, point.clipId))) {
+              !_clipMaskTransformEffectsAdmitted(json, point.clipId) &&
+              !_clipMaskEffectsAdmittedOutsideTransitions(
+                json,
+                assetDocument,
+                point.clipId,
+              ))) {
         rethrow;
       }
       return frame;
@@ -1929,7 +1951,9 @@ final class StudioWorkspace {
       try {
         final effectsSpec = clipMaskWithSameClipEffectsSpec(json, clipId);
         admittedEffects =
-            effectsSpec != null && clipMaskSameClipEffectsActive(json, clipId);
+            effectsSpec != null &&
+            clipMaskSameClipEffectsActive(json, clipId) &&
+            !clipMaskHasAnimatedSameClipEffects(json, clipId);
       } on StudioException {
         admittedEffects = false;
       }
@@ -2060,6 +2084,31 @@ final class StudioWorkspace {
   /// PEC G38: true when [clipId] carries an admitted non-identity-transform
   /// mask together with non-identity static same-clip effects; refusals and
   /// other error codes count as not admitted here.
+  /// PEC G46: true when [clipId] carries an admitted static identity mask +
+  /// same-clip effects (static or animated), and if animated is not a leg of
+  /// any transition in the outer full project document [assetDocument].
+  bool _clipMaskEffectsAdmittedOutsideTransitions(
+    Map<String, dynamic> json,
+    ProjectDocument assetDocument,
+    String clipId,
+  ) {
+    if (!clipMaskSameClipEffectsActive(json, clipId)) return false;
+    try {
+      final spec = clipMaskWithSameClipEffectsSpec(json, clipId);
+      if (spec == null) return false;
+      if (clipMaskHasAnimatedSameClipEffects(json, clipId)) {
+        final outerJson = assetDocument.toJson();
+        if (_clipIsTransitionLeg(outerJson, clipId) ||
+            _clipIsNonDissolveTransitionLeg(outerJson, clipId)) {
+          return false;
+        }
+      }
+      return true;
+    } on StudioException {
+      return false;
+    }
+  }
+
   bool _clipMaskTransformEffectsAdmitted(
     Map<String, dynamic> json,
     String clipId,
@@ -2519,6 +2568,16 @@ final class StudioWorkspace {
   }) async {
     final spec = clipMaskWithSameClipEffectsSpec(json, point.clipId);
     if (spec == null) return frame;
+    // PEC G46: keep transition legs with mask + animated same-clip effects
+    // fail-closed using the outer full project document (isolated leg documents
+    // strip the track's transitions).
+    if (clipMaskHasAnimatedSameClipEffects(json, point.clipId)) {
+      final outerJson = assetDocument.toJson();
+      if (_clipIsTransitionLeg(outerJson, point.clipId) ||
+          _clipIsNonDissolveTransitionLeg(outerJson, point.clipId)) {
+        throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+      }
+    }
     final assetId = point.assetId;
     if (assetId == null) return frame;
     Map? asset;
