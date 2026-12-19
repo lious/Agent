@@ -9,6 +9,7 @@ import 'package:studio_editor_ui/desktop_interaction.dart' as ix;
 /// Product UX kinds the shell is designed for.
 enum StudioPlatformUxKind {
   macOSDesktop,
+  windowsDesktop,
   linuxDesktop,
   webDesktop,
   mobileCompact,
@@ -169,6 +170,7 @@ final class StudioPlatformUxProfile {
     required this.showCrossDeviceHandoff,
     required this.stowNativeOnlyCapabilitiesInSettings,
     required this.draftStorageLabel,
+    this.isWebHost = false,
   });
 
   final StudioPlatformUxKind kind;
@@ -184,8 +186,23 @@ final class StudioPlatformUxProfile {
   final bool showCrossDeviceHandoff;
   final bool stowNativeOnlyCapabilitiesInSettings;
   final String draftStorageLabel;
+  final bool isWebHost;
 
   String get primaryModifierLabel => usesMetaModifier ? '⌘' : 'Ctrl';
+
+  /// Windows / Linux / Web place window controls on the trailing edge;
+  /// macOS places them on the leading edge.
+  bool get windowControlsOnTrailingEdge =>
+      kind != StudioPlatformUxKind.macOSDesktop;
+
+  String get platformDisplayLabel => switch (kind) {
+    StudioPlatformUxKind.macOSDesktop => 'macOS 桌面',
+    StudioPlatformUxKind.windowsDesktop => 'Windows 桌面',
+    StudioPlatformUxKind.linuxDesktop => 'Linux 桌面',
+    StudioPlatformUxKind.webDesktop => 'Web 桌面',
+    StudioPlatformUxKind.mobileCompact =>
+      isWebHost ? 'Web 紧凑视口' : '移动端紧凑视口',
+  };
 
   /// Resolves a profile from the host, optional test overrides, and width.
   /// A width below [mobileCompactBreakpoint] (or iOS / Android) always
@@ -216,13 +233,20 @@ final class StudioPlatformUxProfile {
             ? StudioPlatformUxKind.webDesktop
             : target == TargetPlatform.macOS
             ? StudioPlatformUxKind.macOSDesktop
+            : target == TargetPlatform.windows
+            ? StudioPlatformUxKind.windowsDesktop
             : StudioPlatformUxKind.linuxDesktop);
-    return StudioPlatformUxProfile.forKind(kind, interaction: interaction);
+    return StudioPlatformUxProfile.forKind(
+      kind,
+      interaction: interaction,
+      isWebHost: web,
+    );
   }
 
   factory StudioPlatformUxProfile.forKind(
     StudioPlatformUxKind kind, {
     ix.DesktopInteractionPlatform? interaction,
+    bool? isWebHost,
   }) {
     switch (kind) {
       case StudioPlatformUxKind.macOSDesktop:
@@ -241,6 +265,24 @@ final class StudioPlatformUxProfile {
           showCrossDeviceHandoff: true,
           stowNativeOnlyCapabilitiesInSettings: false,
           draftStorageLabel: '本地草稿目录',
+        );
+      case StudioPlatformUxKind.windowsDesktop:
+        return StudioPlatformUxProfile(
+          kind: kind,
+          interactionPlatform:
+              interaction ?? ix.DesktopInteractionPlatform.windows,
+          usesMetaModifier: false,
+          showDesktopPointerSplitters: true,
+          showShortcutBadges: true,
+          showBottomNavigation: false,
+          useLargeTouchCtas: false,
+          showLocalDraftDirectory: true,
+          showLocalModelAndHardwareCapabilities: true,
+          showWebBrowserDraftBanner: false,
+          showCrossDeviceHandoff: true,
+          stowNativeOnlyCapabilitiesInSettings: false,
+          draftStorageLabel: '本地草稿目录',
+          isWebHost: false,
         );
       case StudioPlatformUxKind.linuxDesktop:
         return StudioPlatformUxProfile(
@@ -276,10 +318,12 @@ final class StudioPlatformUxProfile {
           showCrossDeviceHandoff: true,
           stowNativeOnlyCapabilitiesInSettings: true,
           draftStorageLabel: '浏览器草稿（IndexedDB）',
+          isWebHost: true,
         );
       case StudioPlatformUxKind.mobileCompact:
         final platform =
             interaction ?? ix.DesktopInteractionPlatform.webLinux;
+        final webHost = isWebHost ?? false;
         return StudioPlatformUxProfile(
           kind: kind,
           interactionPlatform: platform,
@@ -290,10 +334,11 @@ final class StudioPlatformUxProfile {
           useLargeTouchCtas: true,
           showLocalDraftDirectory: false,
           showLocalModelAndHardwareCapabilities: false,
-          showWebBrowserDraftBanner: false,
+          showWebBrowserDraftBanner: webHost,
           showCrossDeviceHandoff: false,
           stowNativeOnlyCapabilitiesInSettings: true,
-          draftStorageLabel: '本机草稿',
+          draftStorageLabel: webHost ? '浏览器草稿（IndexedDB）' : '本机草稿',
+          isWebHost: webHost,
         );
     }
   }
