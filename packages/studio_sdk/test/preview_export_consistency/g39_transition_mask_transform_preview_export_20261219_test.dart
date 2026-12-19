@@ -873,16 +873,20 @@ void main() {
         await expectRefused('s7-trans-f2', w, 2, 'UNSUPPORTED_EDIT_TECHNIQUE');
       }
 
-      // 2. Non-identity mask.transform + same-clip non-identity effect (inside window, G40)
+      // 2. Non-identity mask.transform + same-clip non-identity effect (inside
+      // window) -> admitted by PEC G41: frame 15 and outside frames 2 / 28
+      // succeed on both sides and preview == export byte-for-byte.
       {
         var w = await _singleTrackTransition(
-            root, lib, 's7-g40', redClip, greenClip, 'dissolve');
+            root, lib, 's7-g41', redClip, greenClip, 'dissolve');
         final ids = _trackClipIds(_videoTracks(w).first);
         cropLeft(w, ids[0]);
-        w = await _attachMaskT(w, root, lib, 's7-g40', [ids[0]], halfPng,
+        w = await _attachMaskT(w, root, lib, 's7-g41', [ids[0]], halfPng,
             transform: const [1, 0, 0, 1, 4, 0]);
         addTearDown(w.close);
-        await expectRefused('s7-g40-f15', w, 15, 'UNSUPPORTED_EDIT_TECHNIQUE');
+        for (final f in [15, 2, 28]) {
+          await bothSides(w, root, 's7-g41-f$f', f);
+        }
       }
 
       // 3. Non-dissolve still leg -> HANDLE_UNAVAILABLE on both sides
