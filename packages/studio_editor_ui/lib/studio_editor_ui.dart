@@ -15,6 +15,7 @@ import 'preview_3d_panel.dart';
 import 'hw_codec_diagnostics_panel.dart';
 import 'qa_erase_workbench_panel.dart';
 import 'os_clipboard.dart';
+import 'workbench_editing_bay_theme.dart';
 export 'professional_workbench_controller.dart';
 export 'professional_nle_adapter.dart';
 export 'professional_workbench_panels.dart';

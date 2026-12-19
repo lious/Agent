@@ -105,7 +105,7 @@ final class _SnapRuler extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
       ..strokeWidth = 2
-      ..color = const Color(0xff777777);
+      ..color = const Color(EditingBayTokens.hairline);
     canvas.drawLine(Offset(0, 32), Offset(size.width, 32), paint);
     void line(Q time, Color color, double y) {
       // Clip in exact time BEFORE multiplying by zoom: far-away targets in an
@@ -128,13 +128,13 @@ final class _SnapRuler extends CustomPainter {
 
     line(
       plan.referenceTime + plan.decision.requestedDelta,
-      const Color(0xffcc5555),
+      const Color(EditingBayTokens.statusError),
       4,
     );
     if (plan.decision.target case final target?) {
-      line(target.time, const Color(0xffccaa00), 12);
+      line(target.time, const Color(EditingBayTokens.statusWarn), 12);
     }
-    line(plan.referenceTime + plan.decision.delta, const Color(0xff4477cc), 20);
+    line(plan.referenceTime + plan.decision.delta, const Color(EditingBayTokens.accent), 20);
   }
 
   @override

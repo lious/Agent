@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'workbench_session.dart';
 import 'workbench_motion_language.dart';
+import 'workbench_editing_bay_theme.dart';
 import 'professional_nle_adapter.dart';
 import 'timeline_touch_gesture_coordinator.dart';
 
@@ -50,8 +51,8 @@ class FilmstripPainter extends CustomPainter {
         rect,
         Paint()
           ..color = Color.lerp(
-            const Color(0xff17405b),
-            const Color(0xff567963),
+            const Color(EditingBayTokens.surface),
+            const Color(EditingBayTokens.surfaceRaised),
             (i % 7) / 6,
           )!,
       );
@@ -63,7 +64,7 @@ class FilmstripPainter extends CustomPainter {
       canvas.drawPath(
         path,
         Paint()
-          ..color = const Color(0xffb3cbd2)
+          ..color = const Color(EditingBayTokens.hairline)
           ..style = PaintingStyle.stroke,
       );
     }
@@ -106,10 +107,10 @@ class AudioWaveformPainter extends CustomPainter {
         Paint()
           ..strokeWidth = 2
           ..color = muted
-              ? const Color(0xff777777)
+              ? const Color(EditingBayTokens.disabled)
               : peak >= .98
-              ? const Color(0xffff705e)
-              : const Color(0xff61dba1),
+              ? const Color(EditingBayTokens.statusError)
+              : const Color(EditingBayTokens.statusOk),
       );
     }
   }
@@ -377,13 +378,13 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
                                             vertical: 2,
                                           ),
                                           decoration: BoxDecoration(
-                                            color: const Color(0xcc3d5a80),
+                                            color: const Color(EditingBayTokens.surfaceRaised),
                                             borderRadius: BorderRadius.circular(8),
                                           ),
                                           child: const Text(
                                             '切点',
                                             style: TextStyle(
-                                              color: Color(0xffffffff),
+                                              color: Color(EditingBayTokens.textPrimary),
                                               fontSize: 10,
                                             ),
                                           ),
@@ -410,7 +411,7 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
                                     child: Container(
                                       key: const Key('timeline-snap-guide'),
                                       width: 2,
-                                      color: const Color(0xffffffff),
+                                      color: const Color(EditingBayTokens.focusRing),
                                     ),
                                   ),
                               ],
@@ -758,13 +759,13 @@ class ProRulerPainter extends CustomPainter {
       canvas.drawLine(
         Offset(x, 24),
         Offset(x, i % 5 == 0 ? 4 : 16),
-        Paint()..color = const Color(0xffb5c5ce),
+        Paint()..color = const Color(EditingBayTokens.hairline),
       );
       if (i % 5 == 0) {
         final text = TextPainter(
           text: TextSpan(
             text: '${(i * step).toStringAsFixed(1)}s',
-            style: const TextStyle(fontSize: 10, color: Color(0xffeeeeee)),
+            style: const TextStyle(fontSize: 10, color: Color(EditingBayTokens.textSecondary)),
           ),
           textDirection: TextDirection.ltr,
         )..layout();
@@ -777,7 +778,7 @@ class ProRulerPainter extends CustomPainter {
         Offset(x, 0),
         Offset(x, 24),
         Paint()
-          ..color = const Color(0xffffd66b)
+          ..color = const Color(EditingBayTokens.statusWarn)
           ..strokeWidth = 2,
       );
     }
