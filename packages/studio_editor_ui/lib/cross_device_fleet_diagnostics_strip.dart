@@ -12,6 +12,7 @@ import 'package:studio_editor_ui/workbench_state_view.dart';
 import 'package:studio_peer_ui/compute_session_diagnostics_fleet_aggregator.dart';
 import 'package:studio_peer_ui/compute_session_diagnostics_fleet_remediation_planner.dart';
 import 'package:studio_peer_ui/compute_session_diagnostics_fleet_remediation_executor.dart';
+import 'package:studio_peer_ui/compute_session_fleet_audit_trail.dart';
 import 'package:studio_peer_ui/compute_session_fleet_control_loop.dart';
 import 'package:studio_peer_ui/compute_session_fleet_live_transport_bridge.dart';
 import 'package:studio_peer_ui/compute_session_fleet_remediation_coordinator_bridge.dart';
@@ -44,6 +45,8 @@ class CrossDeviceFleetDiagnosticsStrip extends StatefulWidget {
     this.controlLoopSnapshot,
     this.liveTransportBridge,
     this.initiallyTransportExpanded = false,
+    this.auditTrail,
+    this.initiallyAuditTrailExpanded = false,
     super.key,
   });
 
@@ -96,6 +99,12 @@ class CrossDeviceFleetDiagnosticsStrip extends StatefulWidget {
   static const Key transportToggleKey = Key(
     'cross-device-fleet-transport-toggle',
   );
+  static const Key auditTrailSectionKey = Key(
+    'cross-device-fleet-audit-trail-section',
+  );
+  static const Key auditTrailToggleKey = Key(
+    'cross-device-fleet-audit-trail-toggle',
+  );
   static const Key syncFilterAllKey = Key(
     'cross-device-fleet-sync-filter-all',
   );
@@ -123,6 +132,8 @@ class CrossDeviceFleetDiagnosticsStrip extends StatefulWidget {
   final ComputeSessionFleetControlLoopSnapshot? controlLoopSnapshot;
   final ComputeSessionFleetLiveTransportBridge? liveTransportBridge;
   final bool initiallyTransportExpanded;
+  final ComputeSessionFleetAuditTrail? auditTrail;
+  final bool initiallyAuditTrailExpanded;
 
   @override
   State<CrossDeviceFleetDiagnosticsStrip> createState() =>
@@ -141,6 +152,8 @@ class _CrossDeviceFleetDiagnosticsStripState
   late bool _transportExpanded;
   StreamSubscription<ComputeSessionFleetControlLoopSnapshot>?
       _transportSubscription;
+  late bool _auditTrailExpanded;
+  StreamSubscription<ComputeSessionFleetAuditEntry>? _auditTrailSubscription;
   _FleetPeerFilter _filter = _FleetPeerFilter.all;
   _RemediationSeverityFilter _remediationFilter =
       _RemediationSeverityFilter.all;
@@ -155,7 +168,9 @@ class _CrossDeviceFleetDiagnosticsStripState
     _executionExpanded = widget.initiallyExecutionExpanded;
     _syncExpanded = widget.initiallySyncExpanded;
     _transportExpanded = widget.initiallyTransportExpanded;
+    _auditTrailExpanded = widget.initiallyAuditTrailExpanded;
     _attachTransportSubscription(widget.liveTransportBridge);
+    _attachAuditTrailSubscription(widget.auditTrail);
   }
 
   void _attachTransportSubscription(
@@ -165,6 +180,19 @@ class _CrossDeviceFleetDiagnosticsStripState
     _transportSubscription = null;
     if (bridge == null) return;
     _transportSubscription = bridge.snapshots.listen((_) {
+      if (mounted) {
+        setState(() {});
+      }
+    });
+  }
+
+  void _attachAuditTrailSubscription(
+    ComputeSessionFleetAuditTrail? trail,
+  ) {
+    _auditTrailSubscription?.cancel();
+    _auditTrailSubscription = null;
+    if (trail == null) return;
+    _auditTrailSubscription = trail.onEntryRecorded.listen((_) {
       if (mounted) {
         setState(() {});
       }
@@ -192,8 +220,15 @@ class _CrossDeviceFleetDiagnosticsStripState
         widget.initiallyTransportExpanded) {
       _transportExpanded = widget.initiallyTransportExpanded;
     }
+    if (oldWidget.initiallyAuditTrailExpanded !=
+        widget.initiallyAuditTrailExpanded) {
+      _auditTrailExpanded = widget.initiallyAuditTrailExpanded;
+    }
     if (!identical(oldWidget.liveTransportBridge, widget.liveTransportBridge)) {
       _attachTransportSubscription(widget.liveTransportBridge);
+    }
+    if (!identical(oldWidget.auditTrail, widget.auditTrail)) {
+      _attachAuditTrailSubscription(widget.auditTrail);
     }
   }
 
@@ -201,6 +236,8 @@ class _CrossDeviceFleetDiagnosticsStripState
   void dispose() {
     _transportSubscription?.cancel();
     _transportSubscription = null;
+    _auditTrailSubscription?.cancel();
+    _auditTrailSubscription = null;
     super.dispose();
   }
 
@@ -1594,7 +1631,8 @@ class _CrossDeviceFleetDiagnosticsStripState
               execReport == null &&
               syncReport == null &&
               widget.controlLoopSnapshot == null &&
-              widget.liveTransportBridge == null)
+              widget.liveTransportBridge == null &&
+              widget.auditTrail == null)
             const WorkbenchStateView.empty(
               title: '暂无多端车队诊断摘要',
               detail: '尚未接收到远端节点诊断信封；未伪造任何在线节点或心跳数据',
@@ -1778,6 +1816,8 @@ class _CrossDeviceFleetDiagnosticsStripState
                   widget.liveTransportBridge?.lastSnapshot,
               bridge: widget.liveTransportBridge,
             ),
+          if (widget.auditTrail != null)
+            _buildAuditTrailSection(widget.auditTrail!),
         ],
       ),
     );
@@ -1913,6 +1953,181 @@ class _CrossDeviceFleetDiagnosticsStripState
                       label: '最近拒绝: $decodeError',
                       color: const Color(EditingBayTokens.statusWarn),
                       icon: Icons.warning_amber_outlined,
+                    ),
+                ],
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAuditTrailSection(ComputeSessionFleetAuditTrail trail) {
+    final entries = trail.entries;
+    final statusColor = trail.isClosed
+        ? const Color(EditingBayTokens.textSecondary)
+        : (trail.rejectedSessionMismatchCount > 0 ||
+                  trail.nonMonotonicCycleCount > 0)
+            ? const Color(EditingBayTokens.statusWarn)
+            : const Color(EditingBayTokens.statusOk);
+    final statusLabel = trail.isClosed ? '已关闭' : '记录中';
+
+    return Container(
+      key: CrossDeviceFleetDiagnosticsStrip.auditTrailSectionKey,
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(EditingBayTokens.surfaceRaised),
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+        border: Border.all(color: const Color(EditingBayTokens.hairline)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              const Text(
+                '车队审计历史时间线',
+                style: TextStyle(
+                  color: Color(EditingBayTokens.textPrimary),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              _badge(
+                label: statusLabel,
+                color: statusColor,
+                icon: trail.isClosed
+                    ? Icons.lock_outline
+                    : Icons.history_outlined,
+              ),
+              _metricPill('${entries.length} / ${trail.maxEntries}'),
+              _metricPill('Trail ${_shortDigest(trail.trailDigest)}'),
+              if (trail.evictedCount > 0)
+                _metricPill('已淘汰 ${trail.evictedCount}'),
+              if (trail.rejectedSessionMismatchCount > 0)
+                _badge(
+                  label: '跨会话拒绝 ${trail.rejectedSessionMismatchCount}',
+                  color: const Color(EditingBayTokens.statusWarn),
+                  icon: Icons.warning_amber_outlined,
+                ),
+              if (trail.nonMonotonicCycleCount > 0)
+                _badge(
+                  label: '乱序周期 ${trail.nonMonotonicCycleCount}',
+                  color: const Color(EditingBayTokens.statusWarn),
+                  icon: Icons.swap_vert_outlined,
+                ),
+              SizedBox(
+                key: CrossDeviceFleetDiagnosticsStrip.auditTrailToggleKey,
+                height: EditingBayTokens.minTouch,
+                child: TextButton.icon(
+                  onPressed: () {
+                    setState(() {
+                      _auditTrailExpanded = !_auditTrailExpanded;
+                    });
+                  },
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(
+                      EditingBayTokens.minTouch,
+                      EditingBayTokens.minTouch,
+                    ),
+                    foregroundColor: const Color(EditingBayTokens.accent),
+                  ),
+                  icon: Icon(
+                    _auditTrailExpanded
+                        ? Icons.expand_less
+                        : Icons.expand_more,
+                    size: 16,
+                  ),
+                  label: Text(
+                    _auditTrailExpanded ? '收起审计历史' : '展开审计历史',
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (_auditTrailExpanded) ...[
+            const SizedBox(height: 8),
+            if (entries.isEmpty)
+              const WorkbenchStateView.empty(
+                title: '暂无审计周期记录',
+                detail: '尚未录得车队控制循环快照；未伪造任何历史周期',
+                compact: true,
+              )
+            else
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final entry in entries.reversed)
+                    Container(
+                      width: double.infinity,
+                      margin: const EdgeInsets.only(bottom: 6),
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: const Color(EditingBayTokens.surface),
+                        borderRadius: BorderRadius.circular(
+                          EditingBayTokens.cardRadius,
+                        ),
+                        border: Border.all(
+                          color: const Color(EditingBayTokens.hairline),
+                        ),
+                      ),
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          _metricPill('#${entry.sequenceIndex}'),
+                          _metricPill(
+                            'Cycle #${entry.snapshot.cycleSequence}',
+                          ),
+                          if (entry.delta.isBaseline)
+                            _badge(
+                              label: '基线',
+                              color: const Color(EditingBayTokens.statusInfo),
+                              icon: Icons.flag_outlined,
+                            ),
+                          if (!entry.delta.cycleSequenceMonotonic)
+                            _badge(
+                              label: '非单调',
+                              color: const Color(EditingBayTokens.statusWarn),
+                              icon: Icons.warning_amber_outlined,
+                            ),
+                          if (entry.delta.newlyQuarantinedPeerIds.isNotEmpty)
+                            _badge(
+                              label:
+                                  '新增隔离 ${entry.delta.newlyQuarantinedPeerIds.join(", ")}',
+                              color: const Color(EditingBayTokens.statusError),
+                              icon: Icons.block_outlined,
+                            ),
+                          if (entry.delta.clearedQuarantinedPeerIds.isNotEmpty)
+                            _badge(
+                              label:
+                                  '解除隔离 ${entry.delta.clearedQuarantinedPeerIds.join(", ")}',
+                              color: const Color(EditingBayTokens.statusOk),
+                              icon: Icons.verified_outlined,
+                            ),
+                          if (entry.delta.remediationActionCountDelta != 0)
+                            _metricPill(
+                              '动作差 ${entry.delta.remediationActionCountDelta > 0 ? "+" : ""}${entry.delta.remediationActionCountDelta}',
+                            ),
+                          if (entry.delta.receiverClosedTransition)
+                            _badge(
+                              label: '接收端关闭跃迁',
+                              color: const Color(EditingBayTokens.statusWarn),
+                              icon: Icons.portable_wifi_off_outlined,
+                            ),
+                          if (entry.delta.loopDigestChanged)
+                            _metricPill(
+                              'Loop ${_shortDigest(entry.snapshot.loopDigest)}',
+                            ),
+                        ],
+                      ),
                     ),
                 ],
               ),
