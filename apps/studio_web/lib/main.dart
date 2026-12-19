@@ -28,6 +28,7 @@ import 'package:studio_editor_ui/hw_codec_diagnostics_panel.dart';
 import 'package:studio_editor_ui/qa_erase_workbench_panel.dart';
 import 'package:studio_editor_ui/audio_diagnostics_host_adapter.dart';
 import 'package:studio_editor_ui/studio_desktop_shell_app.dart';
+import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_peer_ui/compute_session_shell_telemetry_factory.dart';
 
 import 'dart:async';
@@ -648,9 +649,9 @@ class _WebStudioState extends State<WebStudioApp> {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    theme: _localeA11y != null && _localeA11y!.highContrast
-        ? _localeA11y!.themeOr(ThemeData(colorSchemeSeed: Colors.indigo))
-        : null,
+    theme:
+        _localeA11y?.themeOr(EditingBayTokens.themeData()) ??
+        EditingBayTokens.themeData(),
     builder: (context, child) {
       final localeA11y = _localeA11y;
       if (localeA11y == null) return child ?? const SizedBox.shrink();

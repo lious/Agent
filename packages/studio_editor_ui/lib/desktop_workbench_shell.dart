@@ -1032,14 +1032,55 @@ class _RightRailHost extends StatelessWidget {
       case WorkbenchRightRailKind.smartCaptions:
         return Material(
           key: const Key('shell-smart-captions-rail'),
-          child: ListTile(
-            title: const Text('智能字幕'),
-            trailing: IconButton(
-              key: const Key('shell-smart-captions-rail-close'),
-              icon: const Icon(Icons.close),
-              onPressed: session.closeRightRail,
-            ),
-            subtitle: const Text('字幕条目面占位；不映射 qaErase。'),
+          color: const Color(EditingBayTokens.surface),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 4, 4),
+                child: Row(
+                  children: [
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '智能字幕',
+                            style: TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          Text(
+                            '实时字幕检视与导出诊断（不映射 qaErase，非 ASR 自动覆盖）',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Color(EditingBayTokens.textSecondary),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      key: const Key('shell-smart-captions-rail-close'),
+                      tooltip: '关闭智能字幕栏',
+                      constraints: const BoxConstraints(
+                        minWidth: EditingBayTokens.minTouch,
+                        minHeight: EditingBayTokens.minTouch,
+                      ),
+                      icon: const Icon(Icons.close),
+                      onPressed: session.closeRightRail,
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1),
+              Expanded(
+                child: ProfessionalInspector(
+                  controller: session.professional,
+                  tab: '动态字幕',
+                  captionDeliveryDiagnostics:
+                      controllers.captionDeliveryDiagnostics,
+                ),
+              ),
+            ],
           ),
         );
       case WorkbenchRightRailKind.interchange:

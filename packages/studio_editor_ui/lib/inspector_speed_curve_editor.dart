@@ -5,6 +5,8 @@
 library;
 
 import 'package:material_ui/material_ui.dart';
+
+import 'workbench_editing_bay_theme.dart';
 import 'package:studio_document/studio_document.dart' as doc;
 
 import 'professional_nle_adapter.dart';
@@ -475,7 +477,7 @@ class _SpeedCurvePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final bg = Paint()..color = const Color(0xFF1A1D23);
+    final bg = Paint()..color = const Color(EditingBayTokens.surface);
     canvas.drawRRect(
       RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(8)),
       bg,
@@ -497,14 +499,14 @@ class _SpeedCurvePainter extends CustomPainter {
     }
 
     final grid = Paint()
-      ..color = const Color(0xFF2E3440)
+      ..color = const Color(EditingBayTokens.hairline)
       ..strokeWidth = 1;
     for (var i = 1; i < 4; i++) {
       final y = size.height * i / 4;
       canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
     }
     final line = Paint()
-      ..color = const Color(0xFF6CB6FF)
+      ..color = const Color(EditingBayTokens.statusInfo)
       ..strokeWidth = 2
       ..style = PaintingStyle.stroke;
     final first = mapPoint(points.first);
@@ -514,7 +516,7 @@ class _SpeedCurvePainter extends CustomPainter {
       path.lineTo(o.dx, o.dy);
     }
     canvas.drawPath(path, line);
-    final dot = Paint()..color = const Color(0xFFFFC857);
+    final dot = Paint()..color = const Color(EditingBayTokens.statusWarn);
     for (final p in points) {
       canvas.drawCircle(mapPoint(p), 4, dot);
     }

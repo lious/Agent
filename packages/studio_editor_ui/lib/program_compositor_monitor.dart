@@ -7,6 +7,8 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
+
+import 'workbench_editing_bay_theme.dart';
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/program_compositor_contract.dart';
 import 'package:studio_document/program_frame_pixels.dart';
@@ -695,7 +697,7 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
       height: widget.height,
       width: double.infinity,
       child: ColoredBox(
-        color: const Color(0xFF101218),
+        color: const Color(EditingBayTokens.canvas),
         child: _display != null
             // Layout fit only: the child keeps the program frame's pixel
             // aspect; FittedBox scales it to the panel, centered.
@@ -707,7 +709,7 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
                   height: _display!.height.toDouble(),
                   child: _image != null
                       ? RawImage(image: _image, fit: BoxFit.fill)
-                      : const ColoredBox(color: Color(0xFF202228)),
+                      : const ColoredBox(color: Color(EditingBayTokens.surface)),
                 ),
               )
             : Center(
