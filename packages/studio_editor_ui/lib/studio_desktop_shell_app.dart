@@ -24,6 +24,7 @@ import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_editor_ui/art_reachability_surfaces.dart';
 import 'package:studio_editor_ui/audio_diagnostics_dock.dart';
+import 'package:studio_editor_ui/caption_delivery_diagnostics_builder.dart';
 import 'package:studio_editor_ui/caption_delivery_diagnostics_dock.dart';
 import 'package:studio_editor_ui/cross_device_dispatch_diagnostics_dock.dart';
 import 'package:studio_editor_ui/creation_drafts.dart';
@@ -125,6 +126,7 @@ class StudioDesktopShellApp extends StatefulWidget {
     this.computeLiveEvents,
     this.audioDiagnostics,
     this.captionDeliveryDiagnostics,
+    this.captionDeliveryDiagnosticsResolver,
     this.crossDeviceDiagnostics,
     this.computeTelemetry,
     this.computeTelemetryEvents,
@@ -208,6 +210,7 @@ class StudioDesktopShellApp extends StatefulWidget {
   final Listenable? computeScheduleTrigger;
   final AudioDiagnosticsBundleData? audioDiagnostics;
   final CaptionDeliveryDiagnosticsData? captionDeliveryDiagnostics;
+  final CaptionDeliveryDiagnosticsResolver? captionDeliveryDiagnosticsResolver;
   final CrossDeviceDiagnosticsData? crossDeviceDiagnostics;
   final ComputeSessionTelemetryInputs? computeTelemetry;
   final Stream<ComputeSessionTelemetryInputs?>? computeTelemetryEvents;
@@ -391,6 +394,8 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
       voiceProfileId: voiceCloneSurface.voiceProfileId,
       audioDiagnostics: widget.audioDiagnostics,
       captionDeliveryDiagnostics: widget.captionDeliveryDiagnostics,
+      captionDeliveryDiagnosticsResolver:
+          widget.captionDeliveryDiagnosticsResolver,
       crossDeviceDiagnostics: widget.crossDeviceDiagnostics,
       computeTelemetry: widget.computeTelemetry,
       computeTelemetryEvents: widget.computeTelemetryEvents,

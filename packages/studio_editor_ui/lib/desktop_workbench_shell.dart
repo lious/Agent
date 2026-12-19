@@ -1077,7 +1077,7 @@ class _RightRailHost extends StatelessWidget {
                   controller: session.professional,
                   tab: '动态字幕',
                   captionDeliveryDiagnostics:
-                      controllers.captionDeliveryDiagnostics,
+                      controllers.resolveCaptionDeliveryDiagnostics(session),
                 ),
               ),
             ],
@@ -1183,7 +1183,7 @@ class _DrawerPane extends StatelessWidget {
                     fileLutCubeTextPicker: fileLutCubeTextPicker,
                     audioDiagnostics: controllers.audioDiagnostics,
                     captionDeliveryDiagnostics:
-                        controllers.captionDeliveryDiagnostics,
+                        controllers.resolveCaptionDeliveryDiagnostics(session),
                   )
                 : session.drawerTool == null
                 ? SingleChildScrollView(
