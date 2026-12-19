@@ -26,6 +26,7 @@ import 'package:studio_peer_ui/compute_session_diagnostics_adapter.dart';
 import 'package:studio_peer_ui/compute_session_diagnostics_fleet_aggregator.dart';
 import 'package:studio_peer_ui/compute_session_diagnostics_fleet_remediation_planner.dart';
 import 'package:studio_peer_ui/compute_session_diagnostics_fleet_remediation_executor.dart';
+import 'package:studio_peer_ui/compute_session_fleet_audit_trail.dart';
 import 'package:studio_peer_ui/compute_session_fleet_control_loop.dart';
 import 'package:studio_peer_ui/compute_session_fleet_live_transport_bridge.dart';
 import 'package:studio_peer_ui/compute_session_fleet_remediation_coordinator_bridge.dart';
@@ -65,6 +66,7 @@ class CrossDeviceDiagnosticsData {
     this.fleetCoordinatorSyncReport,
     this.controlLoopSnapshot,
     this.liveTransportBridge,
+    this.auditTrail,
   });
 
   final ComputeSessionRole initialRole;
@@ -91,6 +93,7 @@ class CrossDeviceDiagnosticsData {
   final ComputeSessionFleetCoordinatorSyncReport? fleetCoordinatorSyncReport;
   final ComputeSessionFleetControlLoopSnapshot? controlLoopSnapshot;
   final ComputeSessionFleetLiveTransportBridge? liveTransportBridge;
+  final ComputeSessionFleetAuditTrail? auditTrail;
 
   bool get hasAnyArtifact =>
       partitionRequest != null ||
@@ -105,7 +108,8 @@ class CrossDeviceDiagnosticsData {
       fleetExecutionReport != null ||
       fleetCoordinatorSyncReport != null ||
       controlLoopSnapshot != null ||
-      liveTransportBridge != null;
+      liveTransportBridge != null ||
+      auditTrail != null;
 
   static const ComputePeerQuarantinePolicy _defaultQuarantinePolicy =
       ComputePeerQuarantinePolicy(
@@ -612,7 +616,8 @@ class _CrossDeviceDispatchDiagnosticsDockState
                             d.fleetExecutionReport != null ||
                             d.fleetCoordinatorSyncReport != null ||
                             d.controlLoopSnapshot != null ||
-                            d.liveTransportBridge != null) ...[
+                            d.liveTransportBridge != null ||
+                            d.auditTrail != null) ...[
                           CrossDeviceFleetDiagnosticsStrip(
                             summary:
                                 d.fleetSummary ??
@@ -636,6 +641,7 @@ class _CrossDeviceDispatchDiagnosticsDockState
                                     ?.coordinatorSyncReport,
                             controlLoopSnapshot: d.controlLoopSnapshot,
                             liveTransportBridge: d.liveTransportBridge,
+                            auditTrail: d.auditTrail,
                           ),
                           const SizedBox(height: 8),
                         ],
