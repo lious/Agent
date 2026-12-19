@@ -7,6 +7,7 @@ import 'package:studio_document/studio_document.dart' as doc;
 import 'package:studio_interchange/studio_interchange.dart' as exchange;
 
 import 'professional_workbench_controller.dart';
+import 'workbench_editing_bay_theme.dart';
 import 'professional_nle_adapter.dart';
 import 'motion_fx_inspector_panel.dart';
 import 'audio_diagnostics_dock.dart';
@@ -612,23 +613,7 @@ class ProfessionalInspector extends StatelessWidget {
         c.caption(secondary: true).text,
         key: const Key('pro-caption-secondary'),
       ),
-      for (final format in doc.CaptionFormat.values)
-        OutlinedButton(
-          key: Key('pro-caption-export-${format.name}'),
-          onPressed: () => showDialog<void>(
-            context: context,
-            builder: (context) => AlertDialog(
-              title: Text('${format.name.toUpperCase()} 导出预览'),
-              content: SizedBox(
-                width: 600,
-                child: SingleChildScrollView(
-                  child: SelectableText(_captionPreview(c, format)),
-                ),
-              ),
-            ),
-          ),
-          child: Text('${format.name.toUpperCase()} 预览'),
-        ),
+      _CaptionExportInlineSection(controller: c),
     ];
   }
 }
@@ -740,98 +725,90 @@ Future<void> showProfessionalInterchange(
   c.session.openInterchangeRail();
 }
 
-class _InterchangeDialog extends StatefulWidget {
-  const _InterchangeDialog({required this.controller});
+
+class _CaptionExportInlineSection extends StatefulWidget {
+  const _CaptionExportInlineSection({required this.controller});
   final ProfessionalWorkbenchController controller;
+
   @override
-  State<_InterchangeDialog> createState() => _InterchangeDialogState();
+  State<_CaptionExportInlineSection> createState() =>
+      _CaptionExportInlineSectionState();
 }
 
-class _InterchangeDialogState extends State<_InterchangeDialog> {
-  String format = 'OTIO', message = '';
-  final input = TextEditingController();
-  exchange.InterchangeTimeline? imported;
-  @override
-  void dispose() {
-    input.dispose();
-    super.dispose();
-  }
+class _CaptionExportInlineSectionState
+    extends State<_CaptionExportInlineSection> {
+  doc.CaptionFormat? _activeFormat;
 
   @override
   Widget build(BuildContext context) {
-    final result = widget.controller.exportProject(format);
-    return AlertDialog(
-      title: const Text('工程互通 OTIO / FCPXML / EDL'),
-      content: SizedBox(
-        width: 650,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text('中立时间线元数据互通；未映射的动效/混音/字幕、离线媒体及特效可能损失，不代表媒体打包。'),
-              DropdownButton<String>(
-                value: format,
-                items: [
-                  for (final v in ['OTIO', 'FCPXML', 'EDL'])
-                    DropdownMenuItem(value: v, child: Text(v)),
-                ],
-                onChanged: (v) => setState(() {
-                  format = v!;
-                  imported = null;
-                }),
+    final c = widget.controller;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final format in doc.CaptionFormat.values)
+              OutlinedButton(
+                key: Key('pro-caption-export-${format.name}'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(
+                    EditingBayTokens.minTouch,
+                    EditingBayTokens.minTouch,
+                  ),
+                ),
+                onPressed: () => setState(() => _activeFormat = format),
+                child: Text('${format.name.toUpperCase()} 预览'),
               ),
-              SelectableText(
-                result.document,
-                key: const Key('pro-interchange-export'),
+          ],
+        ),
+        if (_activeFormat case final fmt?)
+          Container(
+            key: const Key('pro-caption-export-preview-inline'),
+            margin: const EdgeInsets.only(top: 8),
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: const Color(EditingBayTokens.surfaceRaised),
+              border: Border.all(
+                color: const Color(EditingBayTokens.hairline),
               ),
-              for (final w in result.warnings) Text('${w.code}: ${w.message}'),
-              TextField(
-                key: const Key('pro-interchange-input'),
-                controller: input,
-                maxLines: 4,
-                decoration: const InputDecoration(labelText: '粘贴工程文本'),
-              ),
-              TextButton(
-                key: const Key('pro-interchange-roundtrip'),
-                onPressed: () => setState(() {
-                  try {
-                    final r = widget.controller.importPreview(
-                      format,
-                      input.text.isEmpty ? result.document : input.text,
-                    );
-                    imported = r.timeline;
-                    message =
-                        '导入预览：${r.timeline?.tracks.length ?? 0} 轨\n${r.warnings.map((w) => '${w.code}: ${w.message}').join('\n')}';
-                  } catch (e) {
-                    imported = null;
-                    message = '解析失败：$e';
-                  }
-                }),
-                child: const Text('往返预览'),
-              ),
-              Text(message, key: const Key('pro-interchange-result')),
-              ...phase10ProjectArchiveWidgets(widget.controller),
-              ...phase12RoundtripWidgets(widget.controller),
-              ...phase13SnapshotRecoveryWidgets(widget.controller),
-              TextButton(
-                key: const Key('pro-interchange-apply'),
-                onPressed: imported == null
-                    ? null
-                    : () {
-                        widget.controller.importTimeline(imported!);
-                        Navigator.pop(context);
-                      },
-                child: const Text('应用导入（可撤销，媒体需重连）'),
-              ),
-            ],
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${fmt.name.toUpperCase()} 导出预览',
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    IconButton(
+                      key: const Key('pro-caption-export-preview-close'),
+                      constraints: const BoxConstraints(
+                        minWidth: EditingBayTokens.minTouch,
+                        minHeight: EditingBayTokens.minTouch,
+                      ),
+                      tooltip: '关闭预览',
+                      onPressed: () => setState(() => _activeFormat = null),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 220),
+                  child: SingleChildScrollView(
+                    child: SelectableText(_captionPreview(c, fmt)),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('关闭'),
-        ),
       ],
     );
   }
@@ -867,7 +844,7 @@ Future<void> showProfessionalQueue(
         return AlertDialog(
           title: const Text('渲染队列'),
           content: SizedBox(
-            width: 650,
+            width: (MediaQuery.sizeOf(context).width - 64).clamp(240.0, 650.0),
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -901,6 +878,7 @@ Future<void> showProfessionalQueue(
                   ...phase11HardwareCodecWidgets(c),
                   const SizedBox(height: 8),
                   DropdownButtonFormField<String>(
+                    isExpanded: true,
                     key: const Key('export-resolution'),
                     value: exportResolutionKey,
                     decoration: const InputDecoration(
@@ -950,6 +928,7 @@ Future<void> showProfessionalQueue(
                     ),
                   ],
                   DropdownButtonFormField<String>(
+                    isExpanded: true,
                     key: const Key('export-frame-rate'),
                     value: exportFrameRateKey,
                     decoration: const InputDecoration(
@@ -971,6 +950,7 @@ Future<void> showProfessionalQueue(
                     }),
                   ),
                   DropdownButtonFormField<String>(
+                    isExpanded: true,
                     key: const Key('export-audio-sample-rate'),
                     value: exportAudioSampleRateKey,
                     decoration: const InputDecoration(
@@ -992,6 +972,7 @@ Future<void> showProfessionalQueue(
                     }),
                   ),
                   DropdownButtonFormField<String>(
+                    isExpanded: true,
                     key: const Key('export-video-bitrate-tier'),
                     value: exportVideoBitrateTierKey.isEmpty
                         ? ''

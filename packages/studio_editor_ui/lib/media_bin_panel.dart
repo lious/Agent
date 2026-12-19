@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_media_cache/studio_media_cache.dart';
 
+import 'workbench_editing_bay_theme.dart';
 import 'workbench_session.dart';
 
 class MediaProxyToolbar extends StatelessWidget {
@@ -114,11 +117,43 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
     }
   }
 
+  final _pathInput = TextEditingController();
+  Completer<String?>? _pathCompleter;
+  String? _pendingPathTitle;
+
+  @override
+  void dispose() {
+    if (_pathCompleter != null && !_pathCompleter!.isCompleted) {
+      _pathCompleter!.complete(null);
+    }
+    _pathInput.dispose();
+    super.dispose();
+  }
+
+  void _finishPathPrompt(String? value) {
+    final completer = _pathCompleter;
+    _pathCompleter = null;
+    if (mounted) {
+      setState(() => _pendingPathTitle = null);
+    } else {
+      _pendingPathTitle = null;
+    }
+    if (completer != null && !completer.isCompleted) {
+      completer.complete(value);
+    }
+  }
+
   Future<String?> _path(String title) async {
-    final value = await showDialog<String>(
-      context: context,
-      builder: (context) => _MediaPathDialog(title: title),
-    );
+    if (_pathCompleter != null && !_pathCompleter!.isCompleted) {
+      _pathCompleter!.complete(null);
+    }
+    final completer = Completer<String?>();
+    _pathInput.clear();
+    setState(() {
+      _pendingPathTitle = title;
+      _pathCompleter = completer;
+    });
+    final value = await completer.future;
     return value?.trim().isEmpty == true ? null : value;
   }
 
@@ -242,6 +277,66 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
           if (message != null)
             Text(message!, key: const Key('media-bin-message')),
           if (busy) const Text('处理中 / generating'),
+          if (_pendingPathTitle != null)
+            Container(
+              key: const Key('media-path-inline-card'),
+              margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(EditingBayTokens.surfaceRaised),
+                border: Border.all(
+                  color: const Color(EditingBayTokens.hairline),
+                ),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    _pendingPathTitle!,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 6),
+                  TextField(
+                    key: const Key('media-path-field'),
+                    controller: _pathInput,
+                    decoration: const InputDecoration(
+                      labelText: '本地文件路径 / 适配器 URI',
+                    ),
+                    onSubmitted: _finishPathPrompt,
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    alignment: WrapAlignment.end,
+                    spacing: 8,
+                    children: [
+                      TextButton(
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(
+                            EditingBayTokens.minTouch,
+                            EditingBayTokens.minTouch,
+                          ),
+                        ),
+                        onPressed: () => _finishPathPrompt(null),
+                        child: const Text('取消'),
+                      ),
+                      FilledButton(
+                        key: const Key('media-path-confirm'),
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(
+                            EditingBayTokens.minTouch,
+                            EditingBayTokens.minTouch,
+                          ),
+                        ),
+                        onPressed: () => _finishPathPrompt(_pathInput.text),
+                        child: const Text('确认'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
           Expanded(
             child: ListView(
               children: [
@@ -339,39 +434,4 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
   );
 }
 
-class _MediaPathDialog extends StatefulWidget {
-  const _MediaPathDialog({required this.title});
-  final String title;
-  @override
-  State<_MediaPathDialog> createState() => _MediaPathDialogState();
-}
 
-class _MediaPathDialogState extends State<_MediaPathDialog> {
-  final input = TextEditingController();
-  @override
-  void dispose() {
-    input.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(widget.title),
-    content: TextField(
-      key: const Key('media-path-field'),
-      controller: input,
-      decoration: const InputDecoration(labelText: '本地文件路径 / 适配器 URI'),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('取消'),
-      ),
-      TextButton(
-        key: const Key('media-path-confirm'),
-        onPressed: () => Navigator.pop(context, input.text),
-        child: const Text('确认'),
-      ),
-    ],
-  );
-}
