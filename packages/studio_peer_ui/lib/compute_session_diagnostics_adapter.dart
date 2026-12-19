@@ -26,6 +26,16 @@ import 'compute_session_dispatcher.dart';
 import 'compute_session_lease_watchdog.dart';
 import 'compute_session_multi_workload_scheduler.dart';
 import 'compute_workload_chunk_assembler.dart';
+import 'compute_session_diagnostics_fleet_aggregator.dart';
+import 'compute_session_diagnostics_fleet_remediation_executor.dart';
+import 'compute_session_diagnostics_fleet_remediation_planner.dart';
+import 'compute_session_fleet_audit_trail.dart';
+import 'compute_session_fleet_chaos_regression_suite.dart';
+import 'compute_session_fleet_chaos_scenario_runner.dart';
+import 'compute_session_fleet_control_loop.dart';
+import 'compute_session_fleet_live_transport_bridge.dart';
+import 'compute_session_fleet_remediation_coordinator_bridge.dart';
+import 'compute_session_fleet_wire_mesh.dart';
 import 'compute_workload_execution_finalizer.dart';
 import 'compute_workload_partition_planner.dart';
 
@@ -85,6 +95,17 @@ final class ComputeSessionTelemetryInputs {
     this.finalizationReceipts,
     this.baselineAuditBundle,
     this.snapshotAtMs,
+    this.fleetSummary,
+    this.fleetRemediationPlan,
+    this.fleetExecutionReport,
+    this.fleetCoordinatorSyncReport,
+    this.controlLoopSnapshot,
+    this.liveTransportBridge,
+    this.auditTrail,
+    this.wireMesh,
+    this.chaosReport,
+    this.chaosSuiteReport,
+    this.chaosSuiteDiff,
   });
 
   final ComputeWorkloadPartitionPlan? activePartitionPlan;
@@ -95,6 +116,17 @@ final class ComputeSessionTelemetryInputs {
   final List<ComputeWorkloadFinalizationReceipt>? finalizationReceipts;
   final ComputeSessionAuditBundle? baselineAuditBundle;
   final int? snapshotAtMs;
+  final ComputeSessionDiagnosticsFleetSummary? fleetSummary;
+  final ComputeSessionFleetRemediationPlan? fleetRemediationPlan;
+  final ComputeSessionFleetRemediationExecutionReport? fleetExecutionReport;
+  final ComputeSessionFleetCoordinatorSyncReport? fleetCoordinatorSyncReport;
+  final ComputeSessionFleetControlLoopSnapshot? controlLoopSnapshot;
+  final ComputeSessionFleetLiveTransportBridge? liveTransportBridge;
+  final ComputeSessionFleetAuditTrail? auditTrail;
+  final ComputeSessionFleetWireMesh? wireMesh;
+  final ComputeSessionFleetChaosReport? chaosReport;
+  final ComputeSessionFleetChaosSuiteReport? chaosSuiteReport;
+  final ComputeSessionFleetChaosSuiteDiff? chaosSuiteDiff;
 }
 
 /// Immutable read-only XD10 session diagnostics projection for main-shell UI.

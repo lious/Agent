@@ -28,6 +28,7 @@ import 'package:studio_editor_ui/hw_codec_diagnostics_panel.dart';
 import 'package:studio_editor_ui/qa_erase_workbench_panel.dart';
 import 'package:studio_editor_ui/audio_diagnostics_host_adapter.dart';
 import 'package:studio_editor_ui/studio_desktop_shell_app.dart';
+import 'package:studio_peer_ui/compute_session_shell_telemetry_factory.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -121,6 +122,10 @@ Future<void> main() async {
     StudioDesktopShellApp(
       pairingIsWeb: true,
       audioDiagnostics: AudioDiagnosticsHostAdapter.buildWebHostBundle(),
+      computeTelemetry: ComputeSessionShellTelemetryFactory.buildForHost(
+        hostKind: ComputeShellHostKind.webShell,
+        pairedPeerIds: const <String>[],
+      ).telemetry,
       nativePeerPanel: store == null
           ? null
           : WebPeerPanel(
