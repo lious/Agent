@@ -627,13 +627,33 @@ void main() {
       }
 
 
-      await check('transform', (w, id) async {
-        // keep single clip: delete second imported clip
+      // PEC G36 (§3.8 #2 migration): non-identity mask transform
+      // [1, 0, 0, 1, 4, 0] is admitted; both sides succeed, preview == export,
+      // and the result equals G26 with halfMask shifted +4 px (outside -> 0).
+      {
+        var w = await _imported(m.root, lib, 'g26-s6-transform', [m.red, m.green]);
         final ids = _trackClipIds(_videoTracks(w).first);
         w.edit(DeleteClip(ids[1], ripple: true), expectedRevision: w.current.revision);
-        return _attachMask(w, m.root, lib, id, [ids[0]], encodePng(_w, _h, halfMask()),
-            transform: [1, 0, 0, 1, 4, 0]);
-      }, 'UNSUPPORTED_EDIT_TECHNIQUE');
+        w = await _attachMask(w, m.root, lib, 'g26-s6-transform', [ids[0]],
+            encodePng(_w, _h, halfMask()), transform: [1, 0, 0, 1, 4, 0]);
+        addTearDown(w.close);
+        final pre = await _preview(w, 10);
+        final exp = (await _exportCaptures(w, m.root, 's6-transform-out', [10]))[10]!;
+        expect(_bytesEqual(pre, exp), isTrue, reason: 'transform preview != export');
+        var ws = await _imported(m.root, lib, 'g26-s6-transform-shifted', [m.red, m.green]);
+        final idsS = _trackClipIds(_videoTracks(ws).first);
+        ws.edit(DeleteClip(idsS[1], ripple: true), expectedRevision: ws.current.revision);
+        final shifted = encodePng(_w, _h, [
+          for (var y = 0; y < _h; y++)
+            for (var x = 0; x < _w; x++) (x - 4) < _w ~/ 2 ? 0 : 255,
+        ]);
+        ws = await _attachMask(ws, m.root, lib, 'g26-s6-transform-shifted', [idsS[0]], shifted);
+        addTearDown(ws.close);
+        final ps = await _preview(ws, 10);
+        expect(_bytesEqual(pre, ps), isTrue,
+            reason: 'transform +4 equals G26 shifted mask');
+        print('G26 S6 transform preview=NO_ERROR export=NO_ERROR (G36 migrated)');
+      }
 
       await check('non-gray', (w, id) async {
         final ids = _trackClipIds(_videoTracks(w).first);

@@ -1419,15 +1419,22 @@ final class StudioWorkspace {
         inTransitionWindow: point.secondary != null,
       );
     } on StudioException catch (e) {
-      if (e.code != 'UNSUPPORTED_EDIT_TECHNIQUE' ||
-          point.secondary != null ||
-          !clipMaskSameClipEffectsActive(json, point.clipId)) {
-        rethrow;
-      }
-      try {
-        clipMaskWithSameClipEffectsSpec(json, point.clipId);
-      } on StudioException {
-        throw e;
+      // PEC G36: non-identity mask transform outside transitions is handled
+      // later by _applyClipMaskIfAny; let the frame through.
+      final g36 = e.code == 'UNSUPPORTED_EDIT_TECHNIQUE' &&
+          point.secondary == null &&
+          _clipMaskTransformAdmitted(json, point.clipId);
+      if (!g36) {
+        if (e.code != 'UNSUPPORTED_EDIT_TECHNIQUE' ||
+            point.secondary != null ||
+            !clipMaskSameClipEffectsActive(json, point.clipId)) {
+          rethrow;
+        }
+        try {
+          clipMaskWithSameClipEffectsSpec(json, point.clipId);
+        } on StudioException {
+          throw e;
+        }
       }
     }
     if (g33Eligible) {
@@ -1439,14 +1446,25 @@ final class StudioWorkspace {
         layerCoverage: layerCoverage,
       );
     }
-    if (!stillImageAlphaEligible(
-      project: json,
-      clipId: point.clipId,
-      assetId: assetId,
-      transform2d: point.transform2d,
-      rasterEffects: point.rasterEffects,
-      inTransitionWindow: point.secondary != null,
-    )) {
+    var g27Eligible = false;
+    try {
+      g27Eligible = stillImageAlphaEligible(
+        project: json,
+        clipId: point.clipId,
+        assetId: assetId,
+        transform2d: point.transform2d,
+        rasterEffects: point.rasterEffects,
+        inTransitionWindow: point.secondary != null,
+      );
+    } on StudioException catch (e) {
+      // PEC G36: see above.
+      if (e.code != 'UNSUPPORTED_EDIT_TECHNIQUE' ||
+          point.secondary != null ||
+          !_clipMaskTransformAdmitted(json, point.clipId)) {
+        rethrow;
+      }
+    }
+    if (!g27Eligible) {
       return _applyStillAlphaMaskIfAny(
         json,
         assetDocument,
@@ -1568,14 +1586,27 @@ final class StudioWorkspace {
     String assetId, {
     required bool layerCoverage,
   }) async {
-    if (!stillImageAlphaMaskEligible(
-      project: json,
-      clipId: point.clipId,
-      assetId: assetId,
-      transform2d: point.transform2d,
-      rasterEffects: point.rasterEffects,
-      inTransitionWindow: point.secondary != null,
-    )) {
+    var g28Eligible = false;
+    try {
+      g28Eligible = stillImageAlphaMaskEligible(
+        project: json,
+        clipId: point.clipId,
+        assetId: assetId,
+        transform2d: point.transform2d,
+        rasterEffects: point.rasterEffects,
+        inTransitionWindow: point.secondary != null,
+      );
+    } on StudioException catch (e) {
+      // PEC G36: a non-identity mask transform is not a G28 mask; return the
+      // frame unchanged so _applyClipMaskIfAny applies (or refuses) it.
+      if (e.code != 'UNSUPPORTED_EDIT_TECHNIQUE' ||
+          point.secondary != null ||
+          !_clipMaskTransformAdmitted(json, point.clipId)) {
+        rethrow;
+      }
+      return frame;
+    }
+    if (!g28Eligible) {
       return frame;
     }
     Map? asset;
@@ -1684,6 +1715,19 @@ final class StudioWorkspace {
         layerCoverage: layerCoverage,
       );
     }
+    // PEC G36: mask with non-identity invertible static transform, same-clip
+    // effects identity/absent, outside transition windows.
+    final g36Spec = clipMaskTransformSpec(json, point.clipId);
+    if (g36Spec != null) {
+      return _applyTransformedClipMaskIfAny(
+        json,
+        assetDocument ?? document,
+        point,
+        frame,
+        g36Spec,
+        layerCoverage: layerCoverage,
+      );
+    }
     // PEC G34: mask + non-identity static same-clip crop / transform2d /
     // colorBasic outside transition windows.
     if (clipMaskSameClipEffectsActive(json, point.clipId)) {
@@ -1720,6 +1764,94 @@ final class StudioWorkspace {
             maskGray: mask.gray,
             maskWidth: mask.width,
             maskHeight: mask.height,
+            invert: spec.invert,
+          );
+    return SourcePreviewFrame({
+      'width': frame.width,
+      'height': frame.height,
+      'rgba': rgba,
+      'pts': frame.pts.toString(),
+      'startPts': frame.startPts.toString(),
+      'timeBase': frame.timeBase.toJson(),
+      'packetsRead': frame.packetsRead,
+    });
+  }
+
+  /// PEC G36: true when [clipId] carries an admitted non-identity-transform
+  /// mask; refusals and other error codes count as not admitted here (they
+  /// are raised by the normal path).
+  bool _clipMaskTransformAdmitted(Map<String, dynamic> json, String clipId) {
+    try {
+      return clipMaskTransformSpec(json, clipId) != null;
+    } on StudioException {
+      return false;
+    }
+  }
+
+  /// PEC G36: apply [spec] (non-identity mask transform) by inverse-mapped
+  /// bilinear sampling in source coordinates. Video and opaque stills only;
+  /// transparent or undeterminable stills and mask size mismatch stay
+  /// refused with UNSUPPORTED_EDIT_TECHNIQUE.
+  Future<SourcePreviewFrame> _applyTransformedClipMaskIfAny(
+    Map<String, dynamic> json,
+    ProjectDocument assetDocument,
+    TimelineVideoPoint point,
+    SourcePreviewFrame frame,
+    ClipMaskTransformSpec spec, {
+    required bool layerCoverage,
+  }) async {
+    final assetId = point.assetId;
+    if (assetId != null) {
+      Map? asset;
+      for (final a in assetDocument.toJson()['assets'] as List) {
+        if (a is Map && a['id'] == assetId) {
+          asset = a;
+          break;
+        }
+      }
+      if (asset != null && asset['kind'] == 'image') {
+        final hash = asset['originalBlobHash'];
+        if (hash is! String) {
+          throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+        }
+        final bytes = await (await resolveBlob(hash)).readAsBytes();
+        final img = decodeStillAlphaPng(bytes);
+        final opaque = img != null
+            ? !img.hasTransparency
+            : _isOpaqueNoTrnsPng(bytes);
+        if (!opaque) {
+          throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+        }
+      }
+    }
+    var mask = _clipMaskCache[spec.blobHash];
+    if (mask == null) {
+      final file = await resolveBlob(spec.blobHash);
+      mask = decodeMaskGrayPng(await file.readAsBytes());
+      _clipMaskCache[spec.blobHash] = mask;
+    }
+    if (mask.width != frame.width || mask.height != frame.height) {
+      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+    }
+    final rgba = layerCoverage
+        ? applyTransformedClipMaskToCoverageLayer(
+            rgba: frame.rgba,
+            width: frame.width,
+            height: frame.height,
+            maskGray: mask.gray,
+            maskWidth: mask.width,
+            maskHeight: mask.height,
+            transform: spec.transform,
+            invert: spec.invert,
+          )
+        : applyTransformedClipMaskToBlackComposite(
+            rgba: frame.rgba,
+            width: frame.width,
+            height: frame.height,
+            maskGray: mask.gray,
+            maskWidth: mask.width,
+            maskHeight: mask.height,
+            transform: spec.transform,
             invert: spec.invert,
           );
     return SourcePreviewFrame({

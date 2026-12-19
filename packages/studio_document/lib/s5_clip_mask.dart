@@ -4,6 +4,7 @@ import 'package:studio_contracts/studio_contracts.dart';
 
 import 'effect_registry.dart';
 import 's5_clip_mask_effects.dart';
+import 's5_clip_mask_transform.dart';
 import 's5_video_track_stack.dart';
 
 /// PEC G26: bounded clip-owned `mask` effect (static, identity mask transform,
@@ -156,7 +157,16 @@ bool isSkippableClipMask(
             ) !=
             null;
       } on StudioException catch (e2) {
-        if (e2.code == 'UNSUPPORTED_EDIT_TECHNIQUE') return false;
+        if (e2.code == 'UNSUPPORTED_EDIT_TECHNIQUE') {
+          // PEC G36: mask with non-identity invertible static transform and
+          // identity/absent same-clip effects is admitted.
+          try {
+            return clipMaskTransformSpec(project, clip['id'] as String) != null;
+          } on StudioException catch (e3) {
+            if (e3.code == 'UNSUPPORTED_EDIT_TECHNIQUE') return false;
+            rethrow;
+          }
+        }
         rethrow;
       }
     }

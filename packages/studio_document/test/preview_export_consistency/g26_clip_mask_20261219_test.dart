@@ -156,6 +156,19 @@ void main() {
         expect(() => clipMaskSpec(doc, _clipId(doc)),
             _code('UNSUPPORTED_EDIT_TECHNIQUE'),
             reason: name);
+        if (name == 'non-identity transform') {
+          // PEC G36 (§3.8 #1 migration): non-identity invertible mask
+          // transform is admitted by clipMaskTransformSpec; clipMaskSpec
+          // above still refuses it.
+          expect(() => admittedClipEffects(doc, _clip(doc)), returnsNormally,
+              reason: name);
+          final mask = (doc['effects'] as List)
+              .cast<Map>()
+              .singleWhere((e) => e['type'] == 'mask');
+          expect(isSkippableClipMask(doc, _clip(doc), mask), isTrue,
+              reason: name);
+          return;
+        }
         expect(() => admittedClipEffects(doc, _clip(doc)),
             _code('UNSUPPORTED_EDIT_TECHNIQUE'),
             reason: name);
