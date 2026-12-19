@@ -9,6 +9,7 @@ import 'package:studio_editor_ui/cross_device_audit_handoff_comparator_strip.dar
 import 'package:studio_editor_ui/cross_device_chunk_assembly_strip.dart';
 import 'package:studio_editor_ui/cross_device_chunk_retry_orchestrator_strip.dart';
 import 'package:studio_editor_ui/cross_device_execution_finalizer_strip.dart';
+import 'package:studio_editor_ui/cross_device_fleet_diagnostics_strip.dart';
 import 'package:studio_editor_ui/cross_device_lease_watchdog_strip.dart';
 import 'package:studio_editor_ui/cross_device_multi_workload_scheduler_strip.dart';
 import 'package:studio_editor_ui/cross_device_peer_drain_strip.dart';
@@ -22,6 +23,7 @@ import 'package:studio_peer_ui/compute_chunk_retry_orchestrator.dart';
 import 'package:studio_peer_ui/compute_schedule_view_model.dart';
 import 'package:studio_peer_ui/compute_session_audit_bundle_builder.dart';
 import 'package:studio_peer_ui/compute_session_diagnostics_adapter.dart';
+import 'package:studio_peer_ui/compute_session_diagnostics_fleet_aggregator.dart';
 import 'package:studio_peer_ui/compute_session_lease_watchdog.dart';
 import 'package:studio_peer_ui/compute_session_multi_workload_scheduler.dart';
 import 'package:studio_peer_ui/compute_session_peer_quarantine_planner.dart';
@@ -52,6 +54,7 @@ class CrossDeviceDiagnosticsData {
     this.candidateAuditBundle,
     this.watchdogReport,
     this.quarantinePolicy,
+    this.fleetSummary,
   });
 
   final ComputeSessionRole initialRole;
@@ -72,6 +75,7 @@ class CrossDeviceDiagnosticsData {
   final ComputeSessionAuditBundle? candidateAuditBundle;
   final ComputeSessionLeaseWatchdogReport? watchdogReport;
   final ComputePeerQuarantinePolicy? quarantinePolicy;
+  final ComputeSessionDiagnosticsFleetSummary? fleetSummary;
 
   bool get hasAnyArtifact =>
       partitionRequest != null ||
@@ -80,7 +84,8 @@ class CrossDeviceDiagnosticsData {
       (multiWorkloads != null && multiWorkloads!.isNotEmpty) ||
       (finalizationReceipts != null && finalizationReceipts!.isNotEmpty) ||
       (baselineAuditBundle != null && candidateAuditBundle != null) ||
-      (watchdogReport != null && quarantinePolicy != null);
+      (watchdogReport != null && quarantinePolicy != null) ||
+      fleetSummary != null;
 
   static const ComputePeerQuarantinePolicy _defaultQuarantinePolicy =
       ComputePeerQuarantinePolicy(
@@ -579,6 +584,12 @@ class _CrossDeviceDispatchDiagnosticsDockState
                           CrossDeviceAuditHandoffComparatorStrip(
                             baseline: d.baselineAuditBundle!,
                             candidate: d.candidateAuditBundle!,
+                          ),
+                          const SizedBox(height: 8),
+                        ],
+                        if (d.fleetSummary != null) ...[
+                          CrossDeviceFleetDiagnosticsStrip(
+                            summary: d.fleetSummary,
                           ),
                           const SizedBox(height: 8),
                         ],
