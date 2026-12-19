@@ -308,6 +308,10 @@ class _TopBar extends StatelessWidget {
             IconButton(
               key: const Key('workbench-back-to-hub'),
               tooltip: '返回创作首页',
+              constraints: const BoxConstraints(
+                minWidth: EditingBayTokens.minTouch,
+                minHeight: EditingBayTokens.minTouch,
+              ),
               onPressed: onBackToHub,
               icon: const Icon(Icons.arrow_back),
             ),
@@ -423,6 +427,10 @@ class _TopBar extends StatelessWidget {
                         IconButton(
                           key: const Key('workbench-cheatsheet-toggle'),
                           tooltip: '快捷键速查',
+                          constraints: const BoxConstraints(
+                            minWidth: EditingBayTokens.minTouch,
+                            minHeight: EditingBayTokens.minTouch,
+                          ),
                           onPressed: () => session.handleShortcut(
                             DesktopShortcutId.toggleCheatsheet,
                           ),
@@ -433,6 +441,10 @@ class _TopBar extends StatelessWidget {
                       IconButton(
                         key: const Key('workbench-settings'),
                         tooltip: '设置与能力',
+                        constraints: const BoxConstraints(
+                          minWidth: EditingBayTokens.minTouch,
+                          minHeight: EditingBayTokens.minTouch,
+                        ),
                         onPressed: onOpenSettings,
                         icon: const Icon(Icons.settings_outlined),
                       ),
@@ -456,6 +468,10 @@ class _TopBar extends StatelessWidget {
     return IconButton(
       key: Key(key),
       tooltip: tooltip,
+      constraints: const BoxConstraints(
+        minWidth: EditingBayTokens.minTouch,
+        minHeight: EditingBayTokens.minTouch,
+      ),
       onPressed: onPressed,
       icon: Icon(icon),
     );
@@ -1406,34 +1422,82 @@ class _Cheatsheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Positioned.fill(
-      child: GestureDetector(
-        onTap: () => session.handleShortcut(DesktopShortcutId.toggleCheatsheet),
-        child: ColoredBox(
-          color: const Color(0x88000000),
-          child: Center(
-            child: Material(
-              key: const Key('workbench-cheatsheet'),
-              color: Theme.of(context).colorScheme.surface,
-              child: SizedBox(
-                width: 420,
-                height: 520,
-                child: ListView(
-                  children: [
-                    const ListTile(title: Text('快捷键速查')),
-                    for (final spec in officialDesktopShortcutSpecs)
-                      ListTile(
-                        dense: true,
-                        title: Text(spec.label),
-                        trailing: Text(
-                          spec.hintFor(profile.interactionPlatform),
-                        ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final cardWidth = (constraints.maxWidth - 24).clamp(240.0, 420.0);
+          final cardHeight = (constraints.maxHeight - 24).clamp(220.0, 520.0);
+          return GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () =>
+                session.handleShortcut(DesktopShortcutId.toggleCheatsheet),
+            child: ColoredBox(
+              color: const Color(
+                EditingBayTokens.canvas,
+              ).withValues(alpha: 0.72),
+              child: Center(
+                child: GestureDetector(
+                  onTap: () {},
+                  child: Material(
+                    key: const Key('workbench-cheatsheet'),
+                    color: Theme.of(context).colorScheme.surface,
+                    child: SizedBox(
+                      width: cardWidth,
+                      height: cardHeight,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
+                            child: Row(
+                              children: [
+                                const Expanded(
+                                  child: Text(
+                                    '快捷键速查',
+                                    style: TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                                IconButton(
+                                  key: const Key('workbench-cheatsheet-close'),
+                                  tooltip: '关闭快捷键速查',
+                                  constraints: const BoxConstraints(
+                                    minWidth: EditingBayTokens.minTouch,
+                                    minHeight: EditingBayTokens.minTouch,
+                                  ),
+                                  icon: const Icon(Icons.close),
+                                  onPressed: () => session.handleShortcut(
+                                    DesktopShortcutId.toggleCheatsheet,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Divider(height: 1),
+                          Expanded(
+                            child: ListView(
+                              children: [
+                                for (final spec in officialDesktopShortcutSpecs)
+                                  ListTile(
+                                    dense: true,
+                                    title: Text(spec.label),
+                                    trailing: Text(
+                                      spec.hintFor(profile.interactionPlatform),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
-                  ],
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
