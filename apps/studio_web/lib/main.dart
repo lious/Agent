@@ -26,6 +26,7 @@ import 'package:studio_editor_ui/hdr_color_capability_panel.dart';
 import 'package:studio_editor_ui/preview_3d_panel.dart';
 import 'package:studio_editor_ui/hw_codec_diagnostics_panel.dart';
 import 'package:studio_editor_ui/qa_erase_workbench_panel.dart';
+import 'package:studio_editor_ui/audio_diagnostics_host_adapter.dart';
 import 'package:studio_editor_ui/studio_desktop_shell_app.dart';
 
 import 'dart:async';
@@ -119,6 +120,7 @@ Future<void> main() async {
   runApp(
     StudioDesktopShellApp(
       pairingIsWeb: true,
+      audioDiagnostics: AudioDiagnosticsHostAdapter.buildWebHostBundle(),
       nativePeerPanel: store == null
           ? null
           : WebPeerPanel(
