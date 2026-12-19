@@ -23,6 +23,7 @@ import 'inspector_iris_wipe_controls.dart';
 import 'inspector_remaining_transitions_controls.dart';
 import 'inspector_speed_curve_editor.dart';
 import 'inspector_basic_color_mix_controls.dart';
+import 'inspector_section_accordion.dart';
 import 'studio_platform_ux.dart';
 
 class ProfessionalEditingToolbar extends StatelessWidget {
@@ -147,40 +148,86 @@ class ProfessionalInspector extends StatelessWidget {
               ),
             ],
             '动效' => [
-              ..._motion(c),
-              ...phase6ReframeWidgets(c),
-              ...phase8MattingWidgets(c),
-              ...phase9SceneCutWidgets(c),
-              ...phase13VectorMaskWidgets(c),
-              ...phase13KeyframeCurveWidgets(c),
-              ...phase15CameraTransitionWidgets(c),
-              ...phase16ThumbnailWidgets(c),
-              ...phase17DataGraphicWidgets(c),
-              ...phase18StabilizationWidgets(c),
-              ...phase19HighlightReelWidgets(c),
-              ...phase20SceneCutWidgets(c),
-              ...phase21BrollInsertWidgets(c),
-              ...phase22FillerCutWidgets(c),
-              ...phase23SpeakerEnergyWidgets(c),
-              ...phase24EditTransitionWidgets(c),
-              ...phase24SplitEditHandleWidgets(c),
-              ...phase25SocialFitWidgets(c),
-              ...phase26DeinterlaceWidgets(c),
-              ...phase27BookendFadeWidgets(c),
-              ...phase28FreezeHoldWidgets(c),
-              ...phase29DeskewRotateWidgets(c),
-              ...phase30ExpandRotateWidgets(c),
-              ...phase31KeystonePerspectiveWidgets(c),
-              ...phase32InverseTelecineWidgets(c),
-              ...phase33FrameShearWidgets(c),
-              ...phase34DirectionalBlurWidgets(c),
-              ...phase35SmartBlurWidgets(c),
-              InspectorPushTransitionControls(controller: c),
-              InspectorSlideTransitionControls(controller: c),
-              InspectorWipeTransitionControls(controller: c),
-              InspectorDipToColorTransitionControls(controller: c),
-              InspectorIrisWipeTransitionControls(controller: c),
-              InspectorRemainingTransitionsControls(controller: c),
+              InspectorSectionAccordion(
+                groups: [
+                  InspectorSectionGroup(
+                    id: 'motion-core',
+                    title: '基础动效与关键帧',
+                    keywords: const ['动效', '关键帧', '曲线', '定格', '淡入淡出', 'motion', 'keyframe', 'curve', 'freeze', 'fade'],
+                    children: [
+                      ..._motion(c),
+                      ...phase13KeyframeCurveWidgets(c),
+                      ...phase28FreezeHoldWidgets(c),
+                      ...phase27BookendFadeWidgets(c),
+                    ],
+                  ),
+                  InspectorSectionGroup(
+                    id: 'matting-mask',
+                    title: '抠像、蒙版与图文',
+                    keywords: const ['抠像', '蒙版', '矢量', '缩略图', '数据图形', 'matting', 'mask', 'vector', 'thumbnail', 'graphic'],
+                    children: [
+                      ...phase8MattingWidgets(c),
+                      ...phase13VectorMaskWidgets(c),
+                      ...phase16ThumbnailWidgets(c),
+                      ...phase17DataGraphicWidgets(c),
+                    ],
+                  ),
+                  InspectorSectionGroup(
+                    id: 'edit-assist',
+                    title: '智能剪辑与镜头辅助',
+                    keywords: const ['构图', '切镜', '防抖', '高光', '空镜', '语气词', '社交', 'reframe', 'scene', 'stabilization', 'broll', 'social'],
+                    children: [
+                      ...phase6ReframeWidgets(c),
+                      ...phase9SceneCutWidgets(c),
+                      ...phase18StabilizationWidgets(c),
+                      ...phase19HighlightReelWidgets(c),
+                      ...phase20SceneCutWidgets(c),
+                      ...phase21BrollInsertWidgets(c),
+                      ...phase22FillerCutWidgets(c),
+                      ...phase23SpeakerEnergyWidgets(c),
+                      ...phase24SplitEditHandleWidgets(c),
+                      ...phase25SocialFitWidgets(c),
+                    ],
+                  ),
+                  InspectorSectionGroup(
+                    id: 'geometry-perspective',
+                    title: '几何、旋转与透视',
+                    keywords: const ['几何', '去隔行', '纠偏', '旋转', '透视', '切变', 'deinterlace', 'deskew', 'rotate', 'keystone', 'perspective', 'shear'],
+                    children: [
+                      ...phase26DeinterlaceWidgets(c),
+                      ...phase29DeskewRotateWidgets(c),
+                      ...phase30ExpandRotateWidgets(c),
+                      ...phase31KeystonePerspectiveWidgets(c),
+                      ...phase32InverseTelecineWidgets(c),
+                      ...phase33FrameShearWidgets(c),
+                    ],
+                  ),
+                  InspectorSectionGroup(
+                    id: 'blur-filter',
+                    title: '模糊与画面处理',
+                    keywords: const ['模糊', '方向模糊', '智能模糊', '滤镜', 'blur', 'directional', 'smart', 'filter'],
+                    children: [
+                      ...phase34DirectionalBlurWidgets(c),
+                      ...phase35SmartBlurWidgets(c),
+                    ],
+                  ),
+                  InspectorSectionGroup(
+                    id: 'transitions',
+                    title: '转场控制',
+                    keywords: const ['转场', '推拉', '滑动', '擦除', '闪黑', '光圈', 'transition', 'push', 'slide', 'wipe', 'dip', 'iris'],
+                    children: [
+                      ...phase15CameraTransitionWidgets(c),
+                      ...phase24EditTransitionWidgets(c),
+                      InspectorPushTransitionControls(controller: c),
+                      InspectorSlideTransitionControls(controller: c),
+                      InspectorWipeTransitionControls(controller: c),
+                      InspectorDipToColorTransitionControls(controller: c),
+                      InspectorIrisWipeTransitionControls(controller: c),
+                      InspectorRemainingTransitionsControls(controller: c),
+                    ],
+                  ),
+                ],
+              ),
             ],
             '调色' => [
               ..._color(c),
@@ -511,22 +558,22 @@ class ProfessionalInspector extends StatelessWidget {
         );
     return [
       const Text('手工文字 / 均分字级时间戳；非 ASR、非自动翻译'),
-      for (final key in [
-        'primaryText',
-        'secondaryText',
-        'primaryLanguage',
-        'secondaryLanguage',
+      for (final entry in const <(String, String)>[
+        ('primaryText', '主字幕文本'),
+        ('secondaryText', '副字幕文本（双语）'),
+        ('primaryLanguage', '主字幕语言代码（如 zh）'),
+        ('secondaryLanguage', '副字幕语言代码（如 en）'),
       ])
         TextFormField(
-          key: ValueKey('${c.clipId}-$key'),
+          key: ValueKey('${c.clipId}-${entry.$1}'),
           initialValue: c.text(
-            key,
-            key.endsWith('Language')
-                ? (key.startsWith('primary') ? 'zh' : 'en')
+            entry.$1,
+            entry.$1.endsWith('Language')
+                ? (entry.$1.startsWith('primary') ? 'zh' : 'en')
                 : '',
           ),
-          decoration: InputDecoration(labelText: key),
-          onChanged: (v) => c.set(key, v),
+          decoration: InputDecoration(labelText: entry.$2),
+          onChanged: (v) => c.set(entry.$1, v),
         ),
       _choice(c, 'captionStyle', '动态花字', [
         'karaoke',
