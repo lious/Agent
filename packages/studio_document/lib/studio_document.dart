@@ -107,6 +107,7 @@ export 'zoom_transition.dart';
 export 'speed_curve.dart';
 export 's5_clip_mask.dart';
 export 's5_clip_mask_effects.dart';
+export 's5_clip_mask_transform.dart';
 export 's5_still_image_alpha.dart';
 export 's5_still_alpha_effects.dart';
 export 's5_still_alpha_mask_effects.dart';
