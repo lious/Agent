@@ -648,7 +648,7 @@ class _PointerPainter extends CustomPainter {
     final p = TextPainter(
       text: TextSpan(
         text: text,
-        style: const TextStyle(color: Color(0xffffffff), fontSize: 11),
+        style: const TextStyle(color: Color(EditingBayTokens.textPrimary), fontSize: 11),
       ),
       textDirection: TextDirection.ltr,
       maxLines: 1,
@@ -662,14 +662,14 @@ class _PointerPainter extends CustomPainter {
     canvas.clipRect(Offset.zero & size);
     canvas.drawRect(
       Offset.zero & size,
-      Paint()..color = const Color(0xff172231),
+      Paint()..color = const Color(EditingBayTokens.canvas),
     );
     for (double x = 0; x < size.width; x += 100) {
       _text(canvas, '${viewport.timeAt(_pointerQ(x))}s', Offset(x + 2, 2), 98);
       canvas.drawLine(
         Offset(x, 22),
         Offset(x, size.height),
-        Paint()..color = const Color(0xff344454),
+        Paint()..color = const Color(EditingBayTokens.hairline),
       );
     }
     void drawTracks(List rows, bool isGhost) {
@@ -707,10 +707,10 @@ class _PointerPainter extends CustomPainter {
             rect,
             Paint()
               ..color = isGhost
-                  ? const Color(0xff00ffff)
+                  ? const Color(EditingBayTokens.focusRing)
                   : selection.contains(c['id'])
-                  ? const Color(0xff497cc1)
-                  : const Color(0xff37536f)
+                  ? const Color(EditingBayTokens.accent)
+                  : const Color(EditingBayTokens.surfaceRaised)
               ..style = isGhost ? PaintingStyle.stroke : PaintingStyle.fill
               ..strokeWidth = 2,
           );
@@ -738,7 +738,7 @@ class _PointerPainter extends CustomPainter {
           Offset(x, 0),
           Offset(x, size.height),
           Paint()
-            ..color = const Color(0xffffc107)
+            ..color = const Color(EditingBayTokens.statusWarn)
             ..strokeWidth = 2,
         );
       }
