@@ -12,6 +12,7 @@ import 'package:studio_sdk/s1_native_cpu_frame_source.dart';
 import 'package:studio_sdk/caption_shaper_coverage.dart';
 import 'package:studio_sdk/studio_sdk.dart';
 import 'package:studio_editor_ui/studio_desktop_shell_app.dart';
+import 'package:studio_peer_ui/compute_session_shell_telemetry_factory.dart';
 import 'package:studio_editor_ui/studio_editor_ui.dart';
 import 'package:studio_editor_ui/collab_session_bind.dart';
 import 'package:studio_editor_ui/collab_peer_sync_bridge.dart';
@@ -216,6 +217,10 @@ Future<void> main(List<String> args) async {
     bool.fromEnvironment('STUDIO_SIGNED_IMPORT_PREVIEW')
         ? SkillImportHost(workspace: workspace)
         : StudioDesktopShellApp(
+            computeTelemetry: ComputeSessionShellTelemetryFactory.buildForHost(
+              hostKind: ComputeShellHostKind.desktopDemo,
+              pairedPeerIds: const <String>[],
+            ).telemetry,
             nativePeerPanel: PeerPanel(
               storageScope: workspace.peerStorageScope,
               lockPath: workspace.peerIdentityLockPath,

@@ -221,6 +221,15 @@ class CrossDeviceDiagnosticsData {
       candidateAuditBundle: candidateBundle,
       watchdogReport: watchdogReport,
       quarantinePolicy: quarantinePolicy,
+      fleetSummary: telemetry.fleetSummary,
+      fleetRemediationPlan: telemetry.fleetRemediationPlan,
+      fleetExecutionReport: telemetry.fleetExecutionReport,
+      fleetCoordinatorSyncReport: telemetry.fleetCoordinatorSyncReport,
+      controlLoopSnapshot: telemetry.controlLoopSnapshot,
+      liveTransportBridge: telemetry.liveTransportBridge,
+      auditTrail: telemetry.auditTrail,
+      wireMesh: telemetry.wireMesh,
+      chaosReport: telemetry.chaosReport,
     );
     return projected.hasAnyArtifact ? projected : null;
   }

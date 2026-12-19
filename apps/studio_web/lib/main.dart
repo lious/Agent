@@ -27,6 +27,7 @@ import 'package:studio_editor_ui/preview_3d_panel.dart';
 import 'package:studio_editor_ui/hw_codec_diagnostics_panel.dart';
 import 'package:studio_editor_ui/qa_erase_workbench_panel.dart';
 import 'package:studio_editor_ui/studio_desktop_shell_app.dart';
+import 'package:studio_peer_ui/compute_session_shell_telemetry_factory.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -119,6 +120,10 @@ Future<void> main() async {
   runApp(
     StudioDesktopShellApp(
       pairingIsWeb: true,
+      computeTelemetry: ComputeSessionShellTelemetryFactory.buildForHost(
+        hostKind: ComputeShellHostKind.webShell,
+        pairedPeerIds: const <String>[],
+      ).telemetry,
       nativePeerPanel: store == null
           ? null
           : WebPeerPanel(
