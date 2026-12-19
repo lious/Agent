@@ -1039,7 +1039,9 @@ void main() {
         }
       }
 
-      // 1. Transparent still + non-identity mt (+ effects) transition leg.
+      // 1. PEC G45 migration (plan §4): transparent still + non-identity mt
+      // (± effects) on dissolve left/right legs now succeeds on f2 / f15 / f28
+      // on all three paths with preview == export byte-for-byte.
       for (final leg in [0, 1]) {
         for (final fx in [false, true]) {
           final id = 'g43-s7-mt-$leg-$fx';
@@ -1047,19 +1049,13 @@ void main() {
               still: transPng, maskPng: halfPng,
               transform: const [2, 0, 0, 1, 0, 0],
               effect: fx ? (w, c) => cropLeft(w, c, 0.25) : null);
-          // In-window f15 is refused with the same code on both sides.
-          await refusedSame(w, id, [15]);
-          // The edited leg's own out-of-window frame (f2 left / f28 right)
-          // is refused with the same code on both sides.
-          await refusedSame(w, id, [leg == 0 ? 2 : 28]);
-          // Plan section 0 / 3.5: on the opposite out-of-window frame the
-          // pre-existing divergence remains (preview NO_ERROR, export
-          // UNSUPPORTED_EDIT_TECHNIQUE); recorded, left for a later slice.
-          final opp = leg == 0 ? 28 : 2;
-          final c = await allCodes(w, root, id, opp);
-          expect(c.$1, 'NO_ERROR', reason: '$id f$opp preview (known divergence)');
-          expect(c.$3, 'NO_ERROR', reason: '$id f$opp previewTimelineAt (known divergence)');
-          expect(c.$2, 'UNSUPPORTED_EDIT_TECHNIQUE', reason: '$id f$opp export refused');
+          final exp = await _exportCaptures(w, root, id, [2, 15, 28]);
+          for (final f in [2, 15, 28]) {
+            final pre = await _preview(w, f);
+            final tl = await w.previewTimelineAt(_q(f, 30));
+            expect(_bytesEqual(pre, exp[f]!), isTrue, reason: '$id f$f preview == export');
+            expect(_bytesEqual(tl.rgba, exp[f]!), isTrue, reason: '$id f$f previewTimelineAt == export');
+          }
         }
       }
 
