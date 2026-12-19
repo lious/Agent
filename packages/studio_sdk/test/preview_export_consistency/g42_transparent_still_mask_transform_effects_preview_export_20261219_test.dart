@@ -953,8 +953,8 @@ void main() {
         expect(c.$2, c.$1, reason: '$tag export');
       }
 
-      // 1. Transition project transparent still leg + mt + crop: in-window f15 & out-of-window f2 refused;
-      // f28 (opposite leg outside window) keeps status quo (no new divergence).
+      // 1. PEC G45 migration (plan §4): single-track dissolve transparent still
+      // leg + mt + crop now succeeds on f2 / f15 / f28 with preview == export.
       {
         var wt = await _singleTrackDissolve(m.root, lib, 'g42-s7-dissolve', m.red, m.green);
         final ids = _trackClipIds(_videoTracks(wt).first);
@@ -963,12 +963,17 @@ void main() {
         wt = await _attachMask(wt, m.root, lib, 'g42-s7-dissolve', [ids[0]], halfPng,
             transform: const [1, 0, 0, 1, 4, 0]);
         addTearDown(wt.close);
-        for (final f in [2, 15]) {
-          await refused('s7-dissolve-f$f', wt, f);
+        final exp = await _exportCaptures(wt, m.root, 's7-dissolve-g45', [2, 15, 28]);
+        for (final f in [2, 15, 28]) {
+          final pre = await _preview(wt, f);
+          final tl = await wt.previewTimelineAt(_q(f, 30));
+          expect(_bytesEqual(pre, exp[f]!), isTrue, reason: 'g42 s7-dissolve f$f preview == export');
+          expect(_bytesEqual(tl.rgba, exp[f]!), isTrue, reason: 'g42 s7-dissolve f$f previewTimelineAt == export');
         }
       }
-      // 1b. Multi-track upper-track dissolve (isolated transition leg callback)
-      // with transparent still + mt + crop: f2 and f15 refused both sides.
+      // 1b. PEC G45 migration (plan §4): multi-track upper-track dissolve with
+      // transparent still + mt + crop now succeeds on f2 / f15 / f28 with
+      // previewTimelineAt == export.
       {
         var wu = await _videoProject(m.root, lib, 'g42-s7-upper-dissolve', [m.blue, m.red, m.green]);
         final u = _setupUpperDissolve(wu);
@@ -977,11 +982,10 @@ void main() {
         wu = await _attachMask(wu, m.root, lib, 'g42-s7-upper-dissolve', [u.upperLeftId], halfPng,
             transform: const [1, 0, 0, 1, 4, 0]);
         addTearDown(wu.close);
-        for (final f in [2, 15]) {
-          final tp = await _codeOf(() => wu.previewTimelineAt(_q(f, 30)));
-          final ex = await _codeOf(() => _exportCaptures(wu, m.root, 's7-upper-f$f', [f]));
-          expect(tp, 'UNSUPPORTED_EDIT_TECHNIQUE', reason: 'upper dissolve f$f previewTimelineAt');
-          expect(ex, tp, reason: 'upper dissolve f$f export');
+        final exp = await _exportCaptures(wu, m.root, 's7-upper-g45', [2, 15, 28]);
+        for (final f in [2, 15, 28]) {
+          final tl = await wu.previewTimelineAt(_q(f, 30));
+          expect(_bytesEqual(tl.rgba, exp[f]!), isTrue, reason: 'g42 upper dissolve f$f previewTimelineAt == export');
         }
       }
 

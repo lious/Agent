@@ -977,9 +977,9 @@ void main() {
         expect(c.$2, c.$1, reason: '$tag export');
       }
 
-      // 1. Single-track dissolve, left leg transparent still + mt: f15 and f2
-      // refused both sides; f28 (right leg, outside window) keeps the current
-      // preview NO_ERROR / export UNSUPPORTED_EDIT_TECHNIQUE status.
+      // 1. PEC G45 migration (plan §4): single-track dissolve, left leg
+      // transparent still + mt now succeeds on f2 / f15 / f28 with
+      // preview == export byte-for-byte.
       {
         var w = await _singleTrackTransitionForG34(m.root, lib, 'g40-s7-trans', m.red, m.green);
         var ids = _trackClipIds(_videoTracks(w).first);
@@ -988,16 +988,18 @@ void main() {
         w = await _attachMask(w, m.root, lib, 'g40-s7-trans', [ids[0]], halfPng,
             transform: [1, 0, 0, 1, 4, 0]);
         addTearDown(w.close);
-        await refused('s7-trans-f15', w, 15);
-        await refused('s7-trans-f2', w, 2);
-        final c28 = await bothCodes(w, m.root, 's7-trans-f28', 28);
-        expect(c28.$1, 'NO_ERROR', reason: 'f28 preview keeps current status');
-        expect(c28.$2, 'UNSUPPORTED_EDIT_TECHNIQUE', reason: 'f28 export keeps current status');
+        final exp = await _exportCaptures(w, m.root, 's7-trans-g45', [2, 15, 28]);
+        for (final f in [2, 15, 28]) {
+          final pre = await _preview(w, f);
+          final tl = await w.previewTimelineAt(_q(f, 30));
+          expect(_bytesEqual(pre, exp[f]!), isTrue, reason: 'g40 s7-trans f$f preview == export');
+          expect(_bytesEqual(tl.rgba, exp[f]!), isTrue, reason: 'g40 s7-trans f$f previewTimelineAt == export');
+        }
       }
 
-      // 2. Multi-track upper-track dissolve / wipe, upper left leg transparent
-      // still + mt. Product preview path: w.previewTimelineAt (StudioWorkspace
-      // constructs S1NativeCpuFrameSource with the isolated-leg callback).
+      // 2. PEC G45 migration (plan §4): multi-track upper-track dissolve now
+      // succeeds on f2 / f15 / f28 with previewTimelineAt == export; upper
+      // wipe stays HANDLE_UNAVAILABLE on both sides.
       for (final kind in ['dissolve', 'wipe']) {
         var w = await _videoProject(m.root, lib, 'g40-s7-upper-$kind', [m.blue, m.red, m.green]);
         final u = _setupUpperTransition(w, kind);
@@ -1005,22 +1007,19 @@ void main() {
         w = await _attachMask(w, m.root, lib, 'g40-s7-upper-$kind', [u.upperLeftId], halfPng,
             transform: [1, 0, 0, 1, 4, 0]);
         addTearDown(w.close);
-        for (final f in [2, 15, 28]) {
-          final tp = await _codeOf(() => w.previewTimelineAt(_q(f, 30)));
-          final ex = await _codeOf(() => _exportCaptures(w, m.root, 's7-upper-$kind-f$f', [f]));
-          final cp = await _codeOf(() => _preview(w, f));
-          // ignore: avoid_print
-          print('G40 s7-upper-$kind f$f previewTimelineAt=$tp export=$ex compositorPreview=$cp');
-          if (kind == 'wipe') {
+        if (kind == 'wipe') {
+          for (final f in [2, 15, 28]) {
+            final tp = await _codeOf(() => w.previewTimelineAt(_q(f, 30)));
+            final ex = await _codeOf(() => _exportCaptures(w, m.root, 's7-upper-$kind-f$f', [f]));
             expect(tp, 'HANDLE_UNAVAILABLE', reason: 'upper wipe f$f previewTimelineAt');
             expect(ex, tp, reason: 'upper wipe f$f export');
-          } else if (f == 28) {
-            // Outside-window opposite-leg frame keeps the current status quo.
-            expect(tp, 'NO_ERROR', reason: 'upper dissolve f28 previewTimelineAt keeps current status');
-            expect(ex, 'UNSUPPORTED_EDIT_TECHNIQUE', reason: 'upper dissolve f28 export keeps current status');
-          } else {
-            expect(tp, 'UNSUPPORTED_EDIT_TECHNIQUE', reason: 'upper dissolve f$f previewTimelineAt refused');
-            expect(ex, tp, reason: 'upper dissolve f$f export');
+          }
+        } else {
+          final exp = await _exportCaptures(w, m.root, 's7-upper-dissolve-g45', [2, 15, 28]);
+          for (final f in [2, 15, 28]) {
+            final tl = await w.previewTimelineAt(_q(f, 30));
+            expect(_bytesEqual(tl.rgba, exp[f]!), isTrue,
+                reason: 'upper dissolve f$f previewTimelineAt == export');
           }
         }
       }

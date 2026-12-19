@@ -1256,7 +1256,8 @@ final class StudioWorkspace {
         assetDocument: doc,
         allowSourceCanvasMismatch: true,
         layerCoverage: true,
-        allowTransparentStillMaskTransform: false,
+        allowTransparentStillMaskTransform:
+            _isolatedLegIsDissolveOnly(document.toJson(), doc, time),
       ),
       composeVideoTrackStack: _media!.composeVideoTrackStackAsync,
       admitPictureSamplingDocument: admitWorkbenchMediaForPictureSampling,
@@ -1758,10 +1759,17 @@ final class StudioWorkspace {
             );
           }
         } else if (leftState == _TransitionLegMaskState.g38TransformEffects) {
-          await _refuseNonOpaqueStillTransitionLeg(
-            assetDocument ?? document,
-            point.assetId,
-          );
+          if (g43AllowTransparentStill) {
+            await _refuseUndeterminableStillTransitionLeg(
+              assetDocument ?? document,
+              point.assetId,
+            );
+          } else {
+            await _refuseNonOpaqueStillTransitionLeg(
+              assetDocument ?? document,
+              point.assetId,
+            );
+          }
         }
         if (rightState == _TransitionLegMaskState.g34Effects) {
           if (g43AllowTransparentStill) {
@@ -1776,10 +1784,17 @@ final class StudioWorkspace {
             );
           }
         } else if (rightState == _TransitionLegMaskState.g38TransformEffects) {
-          await _refuseNonOpaqueStillTransitionLeg(
-            assetDocument ?? document,
-            point.secondary!.assetId,
-          );
+          if (g43AllowTransparentStill) {
+            await _refuseUndeterminableStillTransitionLeg(
+              assetDocument ?? document,
+              point.secondary!.assetId,
+            );
+          } else {
+            await _refuseNonOpaqueStillTransitionLeg(
+              assetDocument ?? document,
+              point.secondary!.assetId,
+            );
+          }
         }
       }
       if (time == null) {
@@ -2104,7 +2119,7 @@ final class StudioWorkspace {
             img.hasTransparency &&
             img.width == frame.width &&
             img.height == frame.height &&
-            !_clipIsTransitionLeg(json, point.clipId)) {
+            _clipAllowsTransparentStillMaskTransform(json, point.clipId)) {
           return _applyStillAlphaTransformedMaskWithEffectsIfAny(
             spec,
             img,
@@ -2241,6 +2256,107 @@ final class StudioWorkspace {
     return false;
   }
 
+  /// PEC G45: true when [clipId] participates in any non-dissolve transition
+  /// (either a non-'dissolve' entry in transitions or any of the 8 effect-based
+  /// non-dissolve transition types).
+  bool _clipIsNonDissolveTransitionLeg(
+    Map<String, dynamic> json,
+    String clipId,
+  ) {
+    final transitions = json['transitions'];
+    if (transitions is List) {
+      for (final t in transitions) {
+        if (t is Map &&
+            t['kind'] != 'dissolve' &&
+            (t['leftClipId'] == clipId || t['rightClipId'] == clipId)) {
+          return true;
+        }
+      }
+    }
+    for (final list in [
+      lumaWipeEffects(json),
+      pushTransitionEffects(json),
+      slideTransitionEffects(json),
+      wipeTransitionEffects(json),
+      dipToColorTransitionEffects(json),
+      irisWipeTransitionEffects(json),
+      clockWipeTransitionEffects(json),
+      zoomTransitionEffects(json),
+    ]) {
+      for (final e in list) {
+        final p = e['parameters'];
+        if (p is Map &&
+            (p['leftClipId'] == clipId || p['rightClipId'] == clipId)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /// PEC G45: true when [clipId] is a leg of a 'dissolve' transition and not
+  /// a leg of any non-dissolve transition.
+  bool _clipIsDissolveOnlyTransitionLeg(
+    Map<String, dynamic> json,
+    String clipId,
+  ) {
+    if (_clipIsNonDissolveTransitionLeg(json, clipId)) return false;
+    final transitions = json['transitions'];
+    if (transitions is! List) return false;
+    for (final t in transitions) {
+      if (t is Map &&
+          t['kind'] == 'dissolve' &&
+          (t['leftClipId'] == clipId || t['rightClipId'] == clipId)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// PEC G45: admits non-transition clips and dissolve-only transition legs
+  /// for transparent still + non-identity mask.transform; keeps non-dissolve
+  /// transition legs refused.
+  bool _clipAllowsTransparentStillMaskTransform(
+    Map<String, dynamic> json,
+    String clipId,
+  ) {
+    if (_clipIsNonDissolveTransitionLeg(json, clipId)) return false;
+    return !_clipIsTransitionLeg(json, clipId) ||
+        _clipIsDissolveOnlyTransitionLeg(json, clipId);
+  }
+
+  /// PEC G45: determines from the outer project JSON whether the active clip
+  /// in [isolatedLegDoc] at [time] belongs strictly to a dissolve transition.
+  bool _isolatedLegIsDissolveOnly(
+    Map<String, dynamic> outerJson,
+    ProjectDocument isolatedLegDoc,
+    Q time,
+  ) {
+    final seqs = isolatedLegDoc.toJson()['sequences'];
+    if (seqs is! List || seqs.isEmpty) return false;
+    final tracks = (seqs.first as Map)['tracks'];
+    if (tracks is! List) return false;
+    final videoTracks = tracks
+        .whereType<Map>()
+        .where((t) => t['kind'] == 'video')
+        .toList();
+    if (videoTracks.length != 1) return false;
+    final items = videoTracks.single['items'];
+    if (items is! List) return false;
+    for (final item in items.whereType<Map>()) {
+      if (item['source'] == null) continue;
+      final range = item['timelineRange'];
+      if (range is! Map) continue;
+      final start = Q.fromJson(Map<String, dynamic>.from(range['start'] as Map));
+      final dur = Q.fromJson(Map<String, dynamic>.from(range['duration'] as Map));
+      if (time >= start && time < start + dur) {
+        final id = item['id'];
+        return id is String && _clipIsDissolveOnlyTransitionLeg(outerJson, id);
+      }
+    }
+    return false;
+  }
+
   /// PEC G40: transparent still + non-identity mask transform. Uses the
   /// Dart-decoded straight RGBA (native drops still alpha) and applies the
   /// transformed mask coverage in the same step.
@@ -2335,7 +2451,7 @@ final class StudioWorkspace {
               img.hasTransparency &&
               img.width == frame.width &&
               img.height == frame.height &&
-              !_clipIsTransitionLeg(json, point.clipId)) {
+              _clipAllowsTransparentStillMaskTransform(json, point.clipId)) {
             return _applyStillAlphaTransformedMask(
               spec,
               img,
@@ -2612,6 +2728,7 @@ final class StudioWorkspace {
       assetDocument: assetDocument,
       allowSourceCanvasMismatch: allowSourceCanvasMismatch,
       layerCoverage: layerCoverage,
+      allowTransparentStillMaskTransform: true,
     );
     final right = await _sampleIsolatedTransitionLeg(
       json,
@@ -2620,6 +2737,7 @@ final class StudioWorkspace {
       assetDocument: assetDocument,
       allowSourceCanvasMismatch: allowSourceCanvasMismatch,
       layerCoverage: layerCoverage,
+      allowTransparentStillMaskTransform: true,
     );
     if (left.width != right.width || left.height != right.height) {
       throw const StudioException('DISSOLVE_SOURCE_MISMATCH');
@@ -2675,6 +2793,7 @@ final class StudioWorkspace {
     required ProjectDocument assetDocument,
     required bool allowSourceCanvasMismatch,
     required bool layerCoverage,
+    bool allowTransparentStillMaskTransform = false,
   }) {
     final legDoc = ProjectDocument.fromJson(
       projectJsonWithIsolatedTransitionLeg(projectJson, leg: leg, time: time),
@@ -2686,7 +2805,7 @@ final class StudioWorkspace {
       assetDocument: assetDocument,
       allowSourceCanvasMismatch: allowSourceCanvasMismatch,
       layerCoverage: layerCoverage,
-      allowTransparentStillMaskTransform: false,
+      allowTransparentStillMaskTransform: allowTransparentStillMaskTransform,
     );
   }
 
@@ -5331,17 +5450,21 @@ final class StudioWorkspace {
               _requireMedia();
               final liveAtStart = current;
               final trackLive = doc.hash == liveAtStart.hash;
-              final sampled =
+              final sampledLeg =
                   await admitWorkbenchMediaForPictureSampling(doc);
               return _previewTimelineDocument(
-                sampled,
+                sampledLeg,
                 time,
                 trackLiveProject: trackLive,
                 liveProjectAtStart: liveAtStart,
-                assetDocument: sampled,
+                assetDocument: sampledLeg,
                 allowSourceCanvasMismatch: true,
                 layerCoverage: true,
-                allowTransparentStillMaskTransform: false,
+                allowTransparentStillMaskTransform: _isolatedLegIsDissolveOnly(
+                  sampled.toJson(),
+                  sampledLeg,
+                  time,
+                ),
               );
             },
             composeVideoTrackStack: _media!.composeVideoTrackStackAsync,

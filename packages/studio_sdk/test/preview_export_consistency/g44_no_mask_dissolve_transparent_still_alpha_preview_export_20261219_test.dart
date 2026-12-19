@@ -1096,11 +1096,19 @@ void main() {
         await refusedSame(w, 's7-wipe-$leg', [2, 15, 28], code: 'HANDLE_UNAVAILABLE');
       }
 
-      // 2. Non-identity mask.transform on transparent still dissolve leg stays refused.
+      // 2. PEC G45 migration (G44 merged after G45 R1 baseline 4116170e):
+      // non-identity mask.transform on transparent still dissolve leg now
+      // succeeds on f2 / f15 / f28 with preview == export byte-for-byte.
       {
         final w = await legProject(root, 'g44-s7-xform', 'dissolve', 0,
             still: transPng, maskPng: halfPng, transform: const [1, 0, 0, 1, 0.25, 0]);
-        await refusedSame(w, 's7-xform', [2, 15], code: 'UNSUPPORTED_EDIT_TECHNIQUE');
+        final exp = await _exportCaptures(w, root, 's7-xform-g45', [2, 15, 28]);
+        for (final f in [2, 15, 28]) {
+          final pre = await _preview(w, f);
+          final tl = await w.previewTimelineAt(_q(f, 30));
+          expect(_bytesEqual(pre, exp[f]!), isTrue, reason: 'g44 s7-xform f$f preview == export');
+          expect(_bytesEqual(tl.rgba, exp[f]!), isTrue, reason: 'g44 s7-xform f$f previewTimelineAt == export');
+        }
       }
 
       // 3. Keyframed effect with mask on transparent still dissolve leg stays refused.

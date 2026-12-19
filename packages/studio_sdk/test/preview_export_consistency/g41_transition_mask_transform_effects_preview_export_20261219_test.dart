@@ -893,7 +893,9 @@ void main() {
         expect(c.$2, want, reason: '$tag export');
       }
 
-      // 1. Transparent still + mt + non-identity effects (dissolve inside & outside window)
+      // 1. PEC G45 migration (plan §4): transparent still + mt + non-identity
+      // effects on dissolve now succeeds inside & outside window (f2 / f15 / f28)
+      // with preview == export byte-for-byte.
       {
         final trans = encodeRgbaPng(_w, _h, halfAlpha());
         var w = await _singleTrackTransition(
@@ -905,8 +907,13 @@ void main() {
         w = await _attachMaskT(w, root, lib, 's7-trans', [ids[0]], halfPng,
             transform: mt);
         addTearDown(w.close);
-        await expectRefused('s7-trans-f15', w, 15, 'UNSUPPORTED_EDIT_TECHNIQUE');
-        await expectRefused('s7-trans-f2', w, 2, 'UNSUPPORTED_EDIT_TECHNIQUE');
+        final exp = await _exportCaptures(w, root, 's7-trans-g45', [2, 15, 28]);
+        for (final f in [2, 15, 28]) {
+          final pre = await _preview(w, f);
+          final tl = await w.previewTimelineAt(_q(f, 30));
+          expect(_bytesEqual(pre, exp[f]!), isTrue, reason: 'g41 s7-trans f$f preview == export');
+          expect(_bytesEqual(tl.rgba, exp[f]!), isTrue, reason: 'g41 s7-trans f$f previewTimelineAt == export');
+        }
       }
 
       // 2. Non-dissolve still leg + mt + effects -> HANDLE_UNAVAILABLE on both sides
