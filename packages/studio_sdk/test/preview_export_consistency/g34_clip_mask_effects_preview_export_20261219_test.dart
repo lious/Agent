@@ -955,9 +955,12 @@ void main() {
       });
       wk = await _attachMask(wk, m.root, lib, 'g34-s8-kf', [_firstClip(wk)], halfPng);
       addTearDown(wk.close);
+      // PEC G46 migration (G46 plan §4 #2): static identity mask + keyframed
+      // crop now succeeds on both sides with preview == export parity.
       final ck = await bothCodes(wk, m.root, 's8-kf');
-      expect(ck.$1, isNot('NO_ERROR'));
-      expect(ck.$2, ck.$1);
+      expect(ck.$1, 'NO_ERROR', reason: 'G46 migrated s8-kf preview');
+      expect(ck.$2, 'NO_ERROR', reason: 'G46 migrated s8-kf export');
+      await bothSides(wk, m.root, 's8-kf-eq');
 
       // Mask size mismatch (C3c): video + 64x36 mask + crop.
       var ws = await _videoProject(m.root, lib, 'g34-s8-size', [m.red],

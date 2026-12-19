@@ -932,9 +932,12 @@ void main() {
         wk = await _attachMask(wk, m.root, lib, 'g35-s7-kf', [firstClip(wk)], leftHalfMaskPng);
         addTearDown(wk.close);
       }
+      // PEC G46 migration (G46 plan §4 #3): static identity mask + keyframed
+      // crop on decodable transparent still now succeeds with preview == export.
       final kf = await bothCodes(wk, m.root, 's7-kf');
-      expect(kf.$1, isNot('NO_ERROR'));
-      expect(kf.$2, kf.$1);
+      expect(kf.$1, 'NO_ERROR', reason: 'G46 migrated s7-kf preview');
+      expect(kf.$2, 'NO_ERROR', reason: 'G46 migrated s7-kf export');
+      await bothSides(wk, m.root, 's7-kf-eq');
       // Transition window: dissolve, left leg transparent still + mask + scale.
       final seed2 = await _colorClip(m.root, 'seed2', 'blue');
       var wt = await still(m.root, 'g35-s7-tr', [m.seed, seed2], {0: _png(halfAlphaPng)},
