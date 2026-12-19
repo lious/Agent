@@ -603,6 +603,8 @@ void main() {
     // 's6-palette':
     //     'sha256:71240e4ede79c9322c0f37f134021dd0486345d6e461f9c44b9172363ffb2da6',
     's6-odd': 'sha256:b4e5f4bc22d53c1c78a9803d0a91b54884f6849bc1c281d339540baaafeff35d',
+    // G33: transparent still + non-identity transform2d now preserves self alpha;
+    // pre-G33 baseline kept as history only (Plan §3.8).
     's6-transform':
         'sha256:b4bd294ee9cf3ecd5d5f80f469053243ff6b8053a4e8a87fcebe7ae11d8c8dc7',
   };
@@ -828,7 +830,21 @@ void main() {
         // ignore: avoid_print
         print('S6 transform left=' + _rgbaAt(pt, m.cw, m.cw ~/ 4, m.ch ~/ 2).toString());
         expect(_bytesEqual(pt, et), isTrue);
-        expectBaseline('s6-transform', pt);
+        // G33 migration (Plan §3.8): transparent still + scale 0.5 now
+        // preserves self alpha from straight PNG RGBA.
+        final y = m.ch ~/ 2;
+        expect(_rgbaAt(pt, m.cw, 4, y), [0, 0, 0, 255]);
+        expect(_rgbaAt(pt, m.cw, m.cw - 4, y), [0, 0, 0, 255]);
+        for (final x in [36, 48, 58]) {
+          expect(_rgbaAt(pt, m.cw, x, y), [0, 0, 0, 255]);
+        }
+        for (final x in [68, 80, 92]) {
+          final px = _rgbaAt(pt, m.cw, x, y);
+          expect(px[3], 255);
+          expect((px[0] - 230).abs(), lessThanOrEqualTo(1));
+          expect((px[1] - 40).abs(), lessThanOrEqualTo(1));
+          expect((px[2] - 60).abs(), lessThanOrEqualTo(1));
+        }
       } else {
         final ec = await _codeOf(() => _exportCaptures(wt, m.root, 's6-tf', [1]));
         // ignore: avoid_print
@@ -905,3 +921,4 @@ void main() {
     });
   });
 }
+

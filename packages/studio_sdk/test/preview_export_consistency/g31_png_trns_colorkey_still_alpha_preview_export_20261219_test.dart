@@ -868,6 +868,8 @@ void main() {
     's6-interlaced-rgb': 'sha256:bc709dbd07ec21dc25f6d35afecbac49249ea28bb768bac1686351e19df75ecb',
     's6-odd-gray': 'sha256:ee6c77e9b3e853f1c871db7976f12e1f20094d77ab667819f26efad6973d4167',
     's6-odd-rgb': 'sha256:2724d28b7439f2e0f4afd04f7e46b3bc87792316e32ad4f5887b67521a234862',
+    // G33: RGB + tRNS transparent still + non-identity transform2d now
+    // preserves self alpha; pre-G33 baseline kept as history only (Plan §3.8).
     's6-transform': 'sha256:51e02d3e6d550f5c6331479221d3a574561f5e90afb32f07c5ebb7686a78a179',
 
   };
@@ -1073,7 +1075,22 @@ void main() {
         w.edit(SetClipTransform(ct, {...identityTransform2d, 'scaleX': 0.5, 'scaleY': 0.5}),
             expectedRevision: w.current.revision);
       });
-      await checkBaselineOrCode(wt, m.root, 's6-transform');
+      // G33 migration (Plan §3.8): RGB + tRNS left half hits colour key
+      // (transparent), right half opaque _otherRgb [20, 180, 90] with scale 0.5.
+      final pt = await bothSides(wt, m.root, 's6-transform');
+      final ty = m.ch ~/ 2;
+      expect(_rgbaAt(pt, m.cw, 4, ty), [0, 0, 0, 255]);
+      expect(_rgbaAt(pt, m.cw, m.cw - 4, ty), [0, 0, 0, 255]);
+      for (final x in [36, 48, 58]) {
+        expect(_rgbaAt(pt, m.cw, x, ty), [0, 0, 0, 255]);
+      }
+      for (final x in [68, 80, 92]) {
+        final px = _rgbaAt(pt, m.cw, x, ty);
+        expect(px[3], 255);
+        expect((px[0] - _otherRgb[0]).abs(), lessThanOrEqualTo(1));
+        expect((px[1] - _otherRgb[1]).abs(), lessThanOrEqualTo(1));
+        expect((px[2] - _otherRgb[2]).abs(), lessThanOrEqualTo(1));
+      }
 
       final corrupt = <String, Uint8List>{
         'rgb-trns-len5': rgbPng(_w, _h, 8, rgbLeftKey(), before: [('tRNS', [0, 230, 0, 40, 0])]),
@@ -1125,3 +1142,4 @@ void main() {
     });
   });
 }
+
