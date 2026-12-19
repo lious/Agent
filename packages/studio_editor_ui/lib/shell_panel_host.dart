@@ -120,6 +120,11 @@ final class ShellPanelControllers {
         ),
       ),
     );
+    crossDeviceDiagnosticsNotifier = ValueNotifier<CrossDeviceDiagnosticsData?>(
+      _projectCrossDeviceDiagnosticsOrFallback(
+        fallback: crossDeviceDiagnostics,
+      ),
+    );
     _computeScheduleTrigger = computeScheduleTrigger;
     _computeScheduleTrigger?.addListener(_onComputeScheduleTrigger);
     if (computeLiveEvents != null) {
@@ -153,6 +158,8 @@ final class ShellPanelControllers {
   late final ValueNotifier<ComputeSessionScheduleSnapshot> computeScheduleNotifier;
   late final ValueNotifier<ComputeSessionDiagnosticsSnapshot>
       computeDiagnosticsNotifier;
+  late final ValueNotifier<CrossDeviceDiagnosticsData?>
+      crossDeviceDiagnosticsNotifier;
   ComputeSessionTelemetryInputs? _computeTelemetry;
   ComputeSessionScheduleSnapshot? _activeLiveScheduleOverride;
 
@@ -196,12 +203,40 @@ final class ShellPanelControllers {
     }
   }
 
+  CrossDeviceDiagnosticsData? _projectCrossDeviceDiagnosticsOrFallback({
+    required CrossDeviceDiagnosticsData? fallback,
+  }) {
+    if (crossDeviceDiagnostics != null) {
+      return crossDeviceDiagnostics;
+    }
+    try {
+      return CrossDeviceDiagnosticsData.fromSessionTelemetry(
+        sessionId: computeCoordinator.sessionId,
+        localRole: computeCoordinator.localRole,
+        peers: computeCoordinator.peers,
+        telemetry: _computeTelemetry,
+      );
+    } on ArgumentError catch (error) {
+      _lastComputeLiveError = StudioException(
+        'COMPUTE_DIAGNOSTICS_PROJECTION_REJECTED',
+        error.toString(),
+      );
+      _rejectedComputeEventCount += 1;
+      return fallback;
+    }
+  }
+
   void _recomputeComputeDiagnostics() {
     if (_disposed) return;
     final previous = computeDiagnosticsNotifier.value;
+    final previousCrossDevice = crossDeviceDiagnosticsNotifier.value;
     final previousRejected = _rejectedComputeEventCount;
     final next = _projectComputeDiagnosticsOrFallback(fallback: previous);
     computeDiagnosticsNotifier.value = next;
+    crossDeviceDiagnosticsNotifier.value =
+        _projectCrossDeviceDiagnosticsOrFallback(
+          fallback: previousCrossDevice,
+        );
     if (_rejectedComputeEventCount != previousRejected) {
       computeLiveDiagnosticsNotifier.value = ComputeLiveDiagnosticsState(
         lastErrorCode: _lastComputeLiveError?.code,
@@ -336,6 +371,7 @@ final class ShellPanelControllers {
           onClearComputeLiveError: clearComputeLiveError,
           onRefreshComputeSchedule: refreshComputeSchedule,
           crossDeviceDiagnostics: crossDeviceDiagnostics,
+          crossDeviceDiagnosticsListenable: crossDeviceDiagnosticsNotifier,
           computeDiagnosticsListenable: computeDiagnosticsNotifier,
         );
       case StudioFeatureEntry.modelPacks:
@@ -386,6 +422,7 @@ final class ShellPanelControllers {
     packTransfer.dispose();
     computeScheduleNotifier.dispose();
     computeDiagnosticsNotifier.dispose();
+    crossDeviceDiagnosticsNotifier.dispose();
     computeLiveDiagnosticsNotifier.dispose();
   }
 }

@@ -81,6 +81,112 @@ class CrossDeviceDiagnosticsData {
       (finalizationReceipts != null && finalizationReceipts!.isNotEmpty) ||
       (baselineAuditBundle != null && candidateAuditBundle != null) ||
       (watchdogReport != null && quarantinePolicy != null);
+
+  static const ComputePeerQuarantinePolicy _defaultQuarantinePolicy =
+      ComputePeerQuarantinePolicy(
+        baseCooldownMs: 5000,
+        maxCooldownMs: 60000,
+        requiredHealthyHeartbeatsForReadmission: 2,
+        maxEvacuationsBeforeManualHold: 3,
+        probationMaxConcurrentJobs: 1,
+      );
+
+  /// Purely projects real [ComputeSessionTelemetryInputs] into a
+  /// [CrossDeviceDiagnosticsData] for the main-shell 11-strip dock.
+  ///
+  /// Returns `null` when [telemetry] is `null` or contains no real renderable
+  /// artifact (preserving the honest empty state). Deterministic only: never
+  /// reads wall-clock time or creates timers. Throws [ArgumentError] on
+  /// malformed telemetry so callers can fail closed.
+  static CrossDeviceDiagnosticsData? fromSessionTelemetry({
+    required String sessionId,
+    required ComputeSessionRole localRole,
+    required List<ComputePeerCapabilityProfile> peers,
+    required ComputeSessionTelemetryInputs? telemetry,
+    int heartbeatTimeoutMs = 5000,
+    int chunkLeaseTtlMs = 15000,
+  }) {
+    if (telemetry == null) return null;
+
+    final plan = telemetry.activePartitionPlan;
+    final assembly = telemetry.activeAssemblyReport;
+    final heartbeats =
+        telemetry.peerHeartbeats ?? const <ComputePeerHeartbeatSample>[];
+    final leases =
+        telemetry.activeLeases ?? const <ComputeChunkLeaseSample>[];
+    final nowMs = telemetry.snapshotAtMs;
+    final workloads =
+        telemetry.prioritizedWorkloads ??
+        const <ComputePrioritizedWorkloadSpec>[];
+    final receipts =
+        telemetry.finalizationReceipts ??
+        const <ComputeWorkloadFinalizationReceipt>[];
+    final baselineBundle = telemetry.baselineAuditBundle;
+
+    if (nowMs != null && nowMs < 0) {
+      throw ArgumentError.value(
+        nowMs,
+        'snapshotAtMs',
+        'snapshotAtMs must be non-negative',
+      );
+    }
+
+    ComputeSessionLeaseWatchdogReport? watchdogReport;
+    ComputePeerQuarantinePolicy? quarantinePolicy;
+    if (plan != null &&
+        assembly != null &&
+        heartbeats.isNotEmpty &&
+        leases.isNotEmpty &&
+        nowMs != null) {
+      watchdogReport = ComputeSessionLeaseWatchdog.evaluate(
+        partitionPlan: plan,
+        assemblyReport: assembly,
+        peers: peers,
+        heartbeats: heartbeats,
+        activeLeases: leases,
+        nowMs: nowMs,
+        heartbeatTimeoutMs: heartbeatTimeoutMs,
+        chunkLeaseTtlMs: chunkLeaseTtlMs,
+        localRoleOverride: localRole,
+      );
+      quarantinePolicy = _defaultQuarantinePolicy;
+    }
+
+    ComputeSessionAuditBundle? candidateBundle;
+    if (receipts.isNotEmpty && baselineBundle != null) {
+      candidateBundle = ComputeSessionAuditBundleBuilder.build(
+        sessionId: sessionId,
+        finalizationReceipts: receipts,
+      );
+    }
+
+    final projected = CrossDeviceDiagnosticsData(
+      initialRole: localRole,
+      peers: List<ComputePeerCapabilityProfile>.unmodifiable(peers),
+      partitionPlan: plan,
+      assemblyReport: assembly,
+      heartbeats: heartbeats.isEmpty
+          ? null
+          : List<ComputePeerHeartbeatSample>.unmodifiable(heartbeats),
+      activeLeases: leases.isEmpty
+          ? null
+          : List<ComputeChunkLeaseSample>.unmodifiable(leases),
+      watchdogNowMs: nowMs,
+      heartbeatTimeoutMs: heartbeatTimeoutMs,
+      chunkLeaseTtlMs: chunkLeaseTtlMs,
+      multiWorkloads: workloads.isEmpty
+          ? null
+          : List<ComputePrioritizedWorkloadSpec>.unmodifiable(workloads),
+      finalizationReceipts: receipts.isEmpty
+          ? null
+          : List<ComputeWorkloadFinalizationReceipt>.unmodifiable(receipts),
+      baselineAuditBundle: baselineBundle,
+      candidateAuditBundle: candidateBundle,
+      watchdogReport: watchdogReport,
+      quarantinePolicy: quarantinePolicy,
+    );
+    return projected.hasAnyArtifact ? projected : null;
+  }
 }
 
 /// Inline collapsible cross-device dispatch & audit host mounted inside
