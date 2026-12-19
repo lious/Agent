@@ -23,6 +23,7 @@ class DevicePairingPanel extends StatelessWidget {
     this.onClearComputeLiveError,
     this.onRefreshComputeSchedule,
     this.crossDeviceDiagnostics,
+    this.crossDeviceDiagnosticsListenable,
     this.computeDiagnosticsSnapshot,
     this.computeDiagnosticsListenable,
   });
@@ -41,6 +42,8 @@ class DevicePairingPanel extends StatelessWidget {
   final VoidCallback? onClearComputeLiveError;
   final VoidCallback? onRefreshComputeSchedule;
   final CrossDeviceDiagnosticsData? crossDeviceDiagnostics;
+  final ValueListenable<CrossDeviceDiagnosticsData?>?
+      crossDeviceDiagnosticsListenable;
   final ComputeSessionDiagnosticsSnapshot? computeDiagnosticsSnapshot;
   final ValueListenable<ComputeSessionDiagnosticsSnapshot>?
       computeDiagnosticsListenable;
@@ -58,13 +61,29 @@ class DevicePairingPanel extends StatelessWidget {
     Widget buildDock(
       ComputeSessionScheduleSnapshot snapshot,
       ComputeSessionDiagnosticsSnapshot? diagnosticsSnapshot,
-    ) => CrossDeviceDispatchDiagnosticsDock(
-      sessionId: snapshot.sessionId,
-      localRole: snapshot.localRole,
-      connectedPeerCount: snapshot.connectedPeerCount,
-      data: crossDeviceDiagnostics,
-      diagnosticsSnapshot: diagnosticsSnapshot,
-    );
+    ) {
+      if (crossDeviceDiagnostics != null ||
+          crossDeviceDiagnosticsListenable == null) {
+        return CrossDeviceDispatchDiagnosticsDock(
+          sessionId: snapshot.sessionId,
+          localRole: snapshot.localRole,
+          connectedPeerCount: snapshot.connectedPeerCount,
+          data: crossDeviceDiagnostics,
+          diagnosticsSnapshot: diagnosticsSnapshot,
+        );
+      }
+      return ValueListenableBuilder<CrossDeviceDiagnosticsData?>(
+        valueListenable: crossDeviceDiagnosticsListenable!,
+        builder: (context, projectedData, _) =>
+            CrossDeviceDispatchDiagnosticsDock(
+              sessionId: snapshot.sessionId,
+              localRole: snapshot.localRole,
+              connectedPeerCount: snapshot.connectedPeerCount,
+              data: projectedData,
+              diagnosticsSnapshot: diagnosticsSnapshot,
+            ),
+      );
+    }
 
     Widget buildCard(
       ComputeSessionScheduleSnapshot snapshot,
