@@ -1768,6 +1768,17 @@ final class StudioWorkspace {
           ? !img.hasTransparency
           : _isOpaqueNoTrnsPng(bytes);
       if (!opaque) {
+        // PEC G35: transparent still (G27/G29/G31 decode subset, some
+        // alpha < 255) + mask + non-identity static effects.
+        if (img != null && img.hasTransparency) {
+          return _applyStillAlphaMaskWithEffectsIfAny(
+            spec,
+            img,
+            point,
+            frame,
+            layerCoverage: layerCoverage,
+          );
+        }
         throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
       }
     }
@@ -1827,6 +1838,61 @@ final class StudioWorkspace {
       'width': frame.width,
       'height': frame.height,
       'rgba': out,
+      'pts': frame.pts.toString(),
+      'startPts': frame.startPts.toString(),
+      'timeBase': frame.timeBase.toJson(),
+      'packetsRead': frame.packetsRead,
+    });
+  }
+
+  /// PEC G35: transparent still (decoded straight RGBA [img], some alpha
+  /// < 255) with an admitted G26 mask [spec] and non-identity static
+  /// same-clip crop / transform2d / colorBasic. Multiplies the still alpha by
+  /// the mask coverage in source coordinates and resamples with the G33
+  /// premultiplied math; coverage mode returns straight RGB + coverage, black
+  /// mode composites over black with opacity applied once (G27).
+  Future<SourcePreviewFrame> _applyStillAlphaMaskWithEffectsIfAny(
+    ClipMaskSpec spec,
+    StillRgbaImage img,
+    TimelineVideoPoint point,
+    SourcePreviewFrame frame, {
+    required bool layerCoverage,
+  }) async {
+    if (img.width != frame.width || img.height != frame.height) {
+      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+    }
+    var mask = _clipMaskCache[spec.blobHash];
+    if (mask == null) {
+      final file = await resolveBlob(spec.blobHash);
+      mask = decodeMaskGrayPng(await file.readAsBytes());
+      _clipMaskCache[spec.blobHash] = mask;
+    }
+    if (mask.width != frame.width || mask.height != frame.height) {
+      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+    }
+    final coverage = resampleStillAlphaMaskWithEffects(
+      rgba: img.rgba,
+      width: img.width,
+      height: img.height,
+      maskGray: mask.gray,
+      maskWidth: mask.width,
+      maskHeight: mask.height,
+      invert: spec.invert,
+      transform2d: point.transform2d,
+      rasterEffects: point.rasterEffects,
+    );
+    final rgba = layerCoverage
+        ? coverage
+        : composeStillAlphaBlackComposite(
+            rgba: coverage,
+            width: img.width,
+            height: img.height,
+            opacityQ16: point.opacityQ16,
+          );
+    return SourcePreviewFrame({
+      'width': frame.width,
+      'height': frame.height,
+      'rgba': rgba,
       'pts': frame.pts.toString(),
       'startPts': frame.startPts.toString(),
       'timeBase': frame.timeBase.toJson(),

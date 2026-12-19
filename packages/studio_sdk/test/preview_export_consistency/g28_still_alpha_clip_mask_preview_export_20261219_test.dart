@@ -904,8 +904,29 @@ void main() {
       final ec = await _codeOf(() => _exportCaptures(wc, m.root, 's6-crop', [1]));
       // ignore: avoid_print
       print('S6 crop preview=' + pc + ' export=' + ec);
-      expect(pc, 'UNSUPPORTED_EDIT_TECHNIQUE');
+      // PEC G35 migration (G35 plan §3.8 #1): transparent still + top mask +
+      // non-identity crop left 0.1 now succeeds on both sides, preview == export.
+      expect(pc, 'NO_ERROR');
       expect(ec, pc);
+      final preCrop = await _preview(wc, 1);
+      final expCrop = (await _exportCaptures(wc, m.root, 's6-crop-eq', [1]))[1]!;
+      expect(_bytesEqual(preCrop, expCrop), isTrue, reason: 'G35 migrated S6 preview != export');
+      for (var y = 0; y < m.ch; y += 3) {
+        for (var x = 0; x < m.cw; x += 5) {
+          final hidden = x < m.cw ~/ 2 || y < m.ch ~/ 2;
+          if (hidden) {
+            expect(_rgbaAt(preCrop, m.cw, x, y), [0, 0, 0, 255],
+                reason: 'G35 migrated S6 black x=$x y=$y');
+          } else {
+            final px = _rgbaAt(preCrop, m.cw, x, y);
+            expect(px[3], 255);
+            for (var c = 0; c < 3; c++) {
+              expect((px[c] - [230, 40, 60][c]).abs(), lessThanOrEqualTo(1),
+                  reason: 'G35 migrated S6 visible x=$x y=$y $px');
+            }
+          }
+        }
+      }
 
       for (final variant in ['crc', 'idat']) {
         final bad = encodeG27Png(_w, _h, halfAlpha(), colorType: 6,

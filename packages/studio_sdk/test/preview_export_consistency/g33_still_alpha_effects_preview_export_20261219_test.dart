@@ -967,7 +967,8 @@ void main() {
       final wpEc = await _codeOf(() => _exportCaptures(wWebp, m.root, 's8-webp', [1]));
       expect(wpEc, wpPc);
 
-      // Mask + crop -> both sides UNSUPPORTED_EDIT_TECHNIQUE (G28 boundary preserved)
+      // Mask + crop -> PEC G35 migration (G35 plan §3.8 #2): both sides succeed,
+      // preview == export; cropped / still-transparent / mask-0 areas black.
       var wMask = await still(
         m.root,
         'g33-s8-mask',
@@ -991,11 +992,16 @@ void main() {
         encodePng(_w, _h, halfMask()),
       );
       addTearDown(wMask.close);
-      expect(await _codeOf(() => _preview(wMask, 1)), 'UNSUPPORTED_EDIT_TECHNIQUE');
-      expect(
-        await _codeOf(() => _exportCaptures(wMask, m.root, 's8-mask', [1])),
-        'UNSUPPORTED_EDIT_TECHNIQUE',
-      );
+      final preMask = await _preview(wMask, 1);
+      final expMask = (await _exportCaptures(wMask, m.root, 's8-mask', [1]))[1]!;
+      expect(_bytesEqual(preMask, expMask), isTrue, reason: 'G35 migrated S8 preview != export');
+      final ym = m.ch ~/ 2;
+      for (final x in [4, 36, 60]) {
+        expect(_rgbaAt(preMask, m.cw, x, ym), [0, 0, 0, 255], reason: 'G35 migrated S8 black x=$x');
+      }
+      for (final x in [68, 96, 120]) {
+        _expectCloseRgb(_rgbaAt(preMask, m.cw, x, ym), [230, 40, 60], tol: 1, reason: 'G35 migrated S8 visible x=$x');
+      }
 
       // In-subset corrupt PNG + effect -> both sides fail closed with same non-NO_ERROR code
       final badPng = encodeG27Png(_w, _h, halfAlpha(), colorType: 6, corruptCrc: true);

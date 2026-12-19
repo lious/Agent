@@ -900,15 +900,26 @@ void main() {
       if (lib == null) fail('native libstudio_media.so required');
       final m = await media('s8');
 
-      // Transparent still + mask + crop (C1g / G28 S6).
+      // Transparent still + mask + crop (C1g / G28 S6): PEC G35 migration
+      // (G35 plan §3.8 #3): both sides succeed, preview == export.
       var wt = await _importedStills(m.root, lib, 'g34-s8-trans', [m.red],
           {0: _png(encodeG27Png(_w, _h, halfAlpha(), colorType: 6))},
           beforeStills: (w) => cropLeft(w, _firstClip(w), 0.1));
       wt = await _attachMask(wt, m.root, lib, 'g34-s8-trans', [_firstClip(wt)], halfPng);
       addTearDown(wt.close);
-      final ct = await bothCodes(wt, m.root, 's8-trans');
-      expect(ct.$1, 'UNSUPPORTED_EDIT_TECHNIQUE');
-      expect(ct.$2, ct.$1);
+      final preT = await bothSides(wt, m.root, 's8-trans');
+      final yt = m.ch ~/ 2;
+      for (final x in [4, 36, 60]) {
+        expect(_rgbaAt(preT, m.cw, x, yt), [0, 0, 0, 255], reason: 'G35 migrated S8 black x=$x');
+      }
+      for (final x in [68, 96, 120]) {
+        final px = _rgbaAt(preT, m.cw, x, yt);
+        expect(px[3], 255);
+        for (var c = 0; c < 3; c++) {
+          expect((px[c] - [230, 40, 60][c]).abs(), lessThanOrEqualTo(1),
+              reason: 'G35 migrated S8 visible x=$x $px');
+        }
+      }
 
       // Transition window: dissolve between two clips, left leg mask + crop.
       var wx = await _singleTrackTransitionForG34(m.root, lib, 'g34-s8-dissolve', m.red, m.green);
