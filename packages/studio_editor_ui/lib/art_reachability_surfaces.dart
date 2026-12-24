@@ -4,6 +4,9 @@
 library;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_agent/agent_harness.dart';
+import 'package:studio_agent/timeline_capability_router.dart';
+import 'package:studio_editor_ui/agent_approval_diff_card.dart';
 import 'package:studio_editor_ui/creation_drafts.dart';
 import 'package:studio_editor_ui/nerf_3dgs_l1_inspection_panel.dart';
 import 'package:studio_editor_ui/preview_3d_panel.dart';
@@ -140,17 +143,33 @@ class _EmptyState extends StatelessWidget {
 }
 
 /// B. Agent conversation — sessions / proposals / confirm·reject shell.
+///
+/// When [harness] is provided, wires [AgentHarness.previewTimelinePlan],
+/// [AgentHarness.approveTimelinePlan], [AgentHarness.applyTimelinePlan],
+/// [AgentHarness.pendingTimelinePreviews], and [AgentHarness.undoTimeline]
+/// through [AgentTimelinePlanApprovalCard] (inline diff + structured errors +
+/// `REVISION_CONFLICT` recovery). When [harness] is omitted, preserves the
+/// lightweight text proposal shell for backwards compatibility.
 class AgentConversationPage extends StatefulWidget {
   const AgentConversationPage({
     super.key,
     required this.onBack,
     required this.onOpenWorkbench,
     this.compact = false,
+    this.harness,
+    this.initialPlan,
+    this.planBuilder,
+    this.onPlanApplied,
   });
 
   final VoidCallback onBack;
   final VoidCallback onOpenWorkbench;
   final bool compact;
+  final AgentHarness? harness;
+  final TimelineEditPlan? initialPlan;
+  final TimelineEditPlan Function(String prompt, BigInt expectedRevision)?
+  planBuilder;
+  final void Function(TimelinePlanResult result)? onPlanApplied;
 
   @override
   State<AgentConversationPage> createState() => _AgentConversationPageState();
@@ -163,15 +182,157 @@ class _AgentConversationPageState extends State<AgentConversationPage> {
   bool _confirmed = false;
   final _input = TextEditingController();
 
+  TimelineEditPlan? _activePlan;
+  TimelinePlanResult? _activeResult;
+  bool _planBusy = false;
+  bool _planApplied = false;
+  bool _planRejected = false;
+  bool _planUndone = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _hydrateFromHarness();
+  }
+
+  void _hydrateFromHarness() {
+    final harness = widget.harness;
+    if (harness == null) return;
+    if (widget.initialPlan != null) {
+      _runDryRunPreview(widget.initialPlan!);
+      return;
+    }
+    if (harness.pendingTimelinePreviews.isNotEmpty) {
+      final latestPlanId = harness.pendingTimelinePreviews.keys.last;
+      final preview = harness.pendingTimelinePreviews[latestPlanId];
+      final plan = harness.pendingTimelinePlans[latestPlanId];
+      if (plan != null && preview != null) {
+        _activePlan = plan;
+        _activeResult = preview;
+        _proposal = (plan.label != null && plan.label!.isNotEmpty) ? plan.label! : plan.planId;
+      }
+    }
+  }
+
   @override
   void dispose() {
     _input.dispose();
     super.dispose();
   }
 
+  Future<void> _runDryRunPreview(TimelineEditPlan plan) async {
+    final harness = widget.harness;
+    if (harness == null) return;
+    setState(() {
+      _planBusy = true;
+      _activePlan = plan;
+      _proposal = (plan.label != null && plan.label!.isNotEmpty) ? plan.label! : plan.planId;
+      _planApplied = false;
+      _planRejected = false;
+      _planUndone = false;
+      _confirmed = false;
+    });
+    final res = await harness.previewTimelinePlan(plan);
+    if (!mounted) return;
+    setState(() {
+      _planBusy = false;
+      _activeResult = res;
+    });
+  }
+
+  Future<void> _confirmAndApplyPlan() async {
+    final harness = widget.harness;
+    final plan = _activePlan;
+    final currentResult = _activeResult;
+    if (harness == null || plan == null || currentResult == null) return;
+    setState(() => _planBusy = true);
+    final token = harness.pendingTimelinePlans.containsKey(plan.planId)
+        ? harness.approveTimelinePlan(plan.planId)
+        : harness.approveTimelinePlanDirect(plan);
+    final applied = await harness.applyTimelinePlan(plan, approvalToken: token);
+    if (!mounted) return;
+    setState(() {
+      _planBusy = false;
+      _activeResult = applied;
+      if (applied.ok) {
+        _planApplied = true;
+        _planRejected = false;
+        _planUndone = false;
+        _confirmed = true;
+      }
+    });
+    if (applied.ok) {
+      widget.onPlanApplied?.call(applied);
+    }
+  }
+
+  void _rejectPlan() {
+    final harness = widget.harness;
+    final plan = _activePlan;
+    if (harness != null && plan != null) {
+      harness.pendingTimelinePlans.remove(plan.planId);
+      harness.pendingTimelinePreviews.remove(plan.planId);
+      harness.approvedTimelineTokens.remove(plan.planId);
+    }
+    setState(() {
+      _planRejected = true;
+      _planApplied = false;
+      _planUndone = false;
+      _confirmed = false;
+    });
+  }
+
+  Future<void> _replanAtLatestRevision() async {
+    final harness = widget.harness;
+    final prev = _activePlan;
+    if (harness == null || prev == null) return;
+    final latestRev = harness.timelineRouter?.port.revision ?? prev.expectedRevision;
+    final rebuilt = widget.planBuilder != null
+        ? widget.planBuilder!(
+            _input.text.trim().isNotEmpty ? _input.text.trim() : (prev.label ?? prev.planId),
+            latestRev,
+          )
+        : TimelineEditPlan(
+            planId: prev.planId,
+            expectedRevision: latestRev,
+            mode: TimelinePlanMode.dryRun,
+            steps: prev.steps,
+            label: prev.label,
+          );
+    await _runDryRunPreview(rebuilt);
+  }
+
+  Future<void> _undoAppliedPlan() async {
+    final harness = widget.harness;
+    if (harness == null || !_planApplied || _planUndone) return;
+    setState(() => _planBusy = true);
+    await harness.undoTimeline();
+    if (!mounted) return;
+    setState(() {
+      _planBusy = false;
+      _planUndone = true;
+    });
+  }
+
+  int _fallbackPlanSeq = 0;
+
   void _stageProposal() {
     final text = _input.text.trim();
     if (text.isEmpty) return;
+    final harness = widget.harness;
+    if (harness != null) {
+      final port = harness.timelineRouter?.port;
+      final rev = port?.revision ?? BigInt.zero;
+      final plan = widget.planBuilder != null
+          ? widget.planBuilder!(text, rev)
+          : buildAgentTimelinePlanFromIntent(
+              prompt: text,
+              document: port!.current,
+              sequence: ++_fallbackPlanSeq,
+            );
+      _runDryRunPreview(plan);
+      return;
+    }
     setState(() {
       _proposal = text;
       _confirmed = false;
@@ -185,17 +346,19 @@ class _AgentConversationPageState extends State<AgentConversationPage> {
     final briefPane = _briefPane();
 
     final body = widget.compact
-        ? Column(
+        ? ListView(
+            padding: const EdgeInsets.only(bottom: 12),
             children: [
-              Expanded(child: dialoguePane),
-              Material(
-                elevation: 2,
-                child: SafeArea(
-                  top: false,
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: briefPane,
+              dialoguePane,
+              const Divider(height: 1),
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
                   ),
+                  child: briefPane,
                 ),
               ),
             ],
@@ -241,6 +404,11 @@ class _AgentConversationPageState extends State<AgentConversationPage> {
             _selected = _sessions.length - 1;
             _proposal = null;
             _confirmed = false;
+            _activePlan = null;
+            _activeResult = null;
+            _planApplied = false;
+            _planRejected = false;
+            _planUndone = false;
           }),
         ),
       ],
@@ -248,105 +416,150 @@ class _AgentConversationPageState extends State<AgentConversationPage> {
   }
 
   Widget _dialoguePane() {
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('对话与提案', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
+    final proposalContent = _buildProposalBody();
+    final inner = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: widget.compact ? MainAxisSize.min : MainAxisSize.max,
+      children: [
+        Text('对话与提案', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        if (widget.compact)
+          proposalContent
+        else
           Expanded(
-            child: _proposal == null
-                ? const _EmptyState(
-                    icon: Icons.forum_outlined,
-                    title: '还没有提案',
-                    body: '输入意图后点「放入候选」。确认前不会写入时间线。',
-                  )
-                : Card(
-                    key: const Key('agent-proposal-card'),
-                    child: ListTile(
-                      title: const Text('候选提案'),
-                      subtitle: Text(_proposal!),
-                      trailing: Text(_confirmed ? '已确认' : '待确认'),
-                    ),
-                  ),
+            child: SingleChildScrollView(child: proposalContent),
           ),
-          const SizedBox(height: 8),
-          TextField(
-            key: const Key('agent-input'),
-            controller: _input,
-            decoration: const InputDecoration(
-              hintText: '描述想改的剪辑意图…',
-              border: OutlineInputBorder(),
-              isDense: true,
+        const SizedBox(height: 8),
+        TextField(
+          key: const Key('agent-input'),
+          controller: _input,
+          decoration: const InputDecoration(
+            hintText: '描述想改的剪辑意图…',
+            border: OutlineInputBorder(),
+            isDense: true,
+          ),
+          minLines: 1,
+          maxLines: 3,
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: minTouchLogicalPx,
+                minWidth: 120,
+              ),
+              child: OutlinedButton(
+                key: const Key('shell-agent-stage-demo'),
+                onPressed: _planBusy ? null : _stageProposal,
+                child: const Text('放入候选'),
+              ),
             ),
-            minLines: 1,
-            maxLines: 3,
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minHeight: minTouchLogicalPx,
-                  minWidth: 120,
-                ),
-                child: OutlinedButton(
-                  key: const Key('shell-agent-stage-demo'),
-                  onPressed: _stageProposal,
-                  child: const Text('放入候选'),
-                ),
+            ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: minTouchLogicalPx,
+                minWidth: 120,
               ),
-              ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minHeight: minTouchLogicalPx,
-                  minWidth: 120,
-                ),
-                child: OutlinedButton(
-                  key: const Key('shell-agent-confirm'),
-                  onPressed: _proposal == null || _confirmed
-                      ? null
-                      : () => setState(() => _confirmed = true),
-                  child: const Text('确认'),
-                ),
+              child: OutlinedButton(
+                key: const Key('shell-agent-confirm'),
+                onPressed: _activePlan != null && _activeResult != null
+                    ? (!_planBusy &&
+                              !_planApplied &&
+                              !_planRejected &&
+                              _activeResult!.ok
+                          ? _confirmAndApplyPlan
+                          : null)
+                    : (_proposal == null || _confirmed
+                          ? null
+                          : () => setState(() => _confirmed = true)),
+                child: const Text('确认'),
               ),
-              ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minHeight: minTouchLogicalPx,
-                  minWidth: 120,
-                ),
-                child: OutlinedButton(
-                  key: const Key('shell-agent-reject'),
-                  onPressed: _proposal == null
-                      ? null
-                      : () => setState(() {
-                          _proposal = null;
-                          _confirmed = false;
-                        }),
-                  child: const Text('拒绝'),
-                ),
+            ),
+            ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: minTouchLogicalPx,
+                minWidth: 120,
               ),
-            ],
-          ),
-        ],
+              child: OutlinedButton(
+                key: const Key('shell-agent-reject'),
+                onPressed: _activePlan != null && _activeResult != null
+                    ? (!_planBusy && !_planApplied && !_planRejected
+                          ? _rejectPlan
+                          : null)
+                    : (_proposal == null
+                          ? null
+                          : () => setState(() {
+                              _proposal = null;
+                              _confirmed = false;
+                            })),
+                child: const Text('拒绝'),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+    return Padding(padding: const EdgeInsets.all(16), child: inner);
+  }
+
+  Widget _buildProposalBody() {
+    if (_activePlan != null && _activeResult != null) {
+      return AgentTimelinePlanApprovalCard(
+        plan: _activePlan!,
+        result: _activeResult!,
+        isBusy: _planBusy,
+        isApplied: _planApplied,
+        isRejected: _planRejected,
+        isUndone: _planUndone,
+        onConfirm: _confirmAndApplyPlan,
+        onReject: _rejectPlan,
+        onReplan: _replanAtLatestRevision,
+        onUndo: _undoAppliedPlan,
+      );
+    }
+    if (_proposal == null) {
+      return const _EmptyState(
+        icon: Icons.forum_outlined,
+        title: '还没有提案',
+        body: '输入意图后点「放入候选」。确认前不会写入时间线。',
+      );
+    }
+    return Card(
+      key: const Key('agent-proposal-card'),
+      child: ListTile(
+        title: const Text('候选提案'),
+        subtitle: Text(_proposal!),
+        trailing: Text(_confirmed ? '已确认' : '待确认'),
       ),
     );
   }
 
   Widget _briefPane() {
+    final String policyText;
+    if (_activeResult != null && _activeResult!.error != null) {
+      policyText = _activeResult!.error!.code == revisionConflict
+          ? '检测到时间线版本冲突，请按最新修订重预览后再确认。'
+          : '预演校验未通过，请查看结构化错误提示。';
+    } else if (_planRejected) {
+      policyText = '已拒绝当前提案，未写入时间线。';
+    } else if (_planUndone) {
+      policyText = '已一步撤销最近应用的 Agent 变更。';
+    } else if (_proposal == null) {
+      policyText = '确认后可带到剪辑台精修。本页不自动应用。';
+    } else {
+      policyText = _confirmed ? '已确认，可带到剪辑台。' : '请先确认或拒绝提案。';
+    }
+
     return ListView(
-      padding: const EdgeInsets.all(16),
+      shrinkWrap: widget.compact,
+      physics: widget.compact ? const NeverScrollableScrollPhysics() : null,
+      padding: EdgeInsets.all(widget.compact ? 4 : 16),
       children: [
         Text('Brief / 候选', style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 8),
-        Text(
-          _proposal == null
-              ? '确认后可带到剪辑台精修。本页不自动应用。'
-              : (_confirmed ? '已确认，可带到剪辑台。' : '请先确认或拒绝提案。'),
-          key: const Key('shell-agent-policy'),
-        ),
+        Text(policyText, key: const Key('shell-agent-policy')),
         const SizedBox(height: 16),
         ConstrainedBox(
           constraints: const BoxConstraints(
