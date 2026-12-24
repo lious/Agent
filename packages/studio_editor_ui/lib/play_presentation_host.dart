@@ -4,6 +4,7 @@
 library;
 
 import 'package:material_ui/material_ui.dart';
+import 'workbench_editing_bay_theme.dart';
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_play/studio_play.dart';
 
@@ -262,6 +263,11 @@ class PlayPresentationHostPage extends StatelessWidget {
                   ),
                   leading: IconButton(
                     key: const Key('play-host-back'),
+                    tooltip: '返回',
+                    constraints: const BoxConstraints(
+                      minWidth: EditingBayTokens.minTouch,
+                      minHeight: EditingBayTokens.minTouch,
+                    ),
                     onPressed: onBack,
                     icon: const Icon(Icons.arrow_back),
                   ),

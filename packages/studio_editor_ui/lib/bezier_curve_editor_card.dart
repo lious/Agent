@@ -4,6 +4,7 @@ library;
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+import 'workbench_editing_bay_theme.dart';
 import 'package:studio_motion_fx/studio_motion_fx.dart';
 
 class BezierCurveEditorCard extends StatefulWidget {
@@ -180,12 +181,20 @@ class _BezierCurveEditorCardState extends State<BezierCurveEditorCard> {
                 IconButton(
                   key: const Key('motion-undo'),
                   tooltip: '撤销曲线编辑',
+                  constraints: const BoxConstraints(
+                    minWidth: EditingBayTokens.minTouch,
+                    minHeight: EditingBayTokens.minTouch,
+                  ),
                   onPressed: _undo.isEmpty ? null : () => _history(false),
                   icon: const Icon(Icons.undo),
                 ),
                 IconButton(
                   key: const Key('motion-redo'),
                   tooltip: '重做曲线编辑',
+                  constraints: const BoxConstraints(
+                    minWidth: EditingBayTokens.minTouch,
+                    minHeight: EditingBayTokens.minTouch,
+                  ),
                   onPressed: _redo.isEmpty ? null : () => _history(true),
                   icon: const Icon(Icons.redo),
                 ),
