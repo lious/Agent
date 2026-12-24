@@ -469,10 +469,7 @@ class _ProfessionalTaskBarState extends State<ProfessionalTaskBar> {
           children: [
             if (_expanded)
               ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight:
-                      MediaQuery.sizeOf(context).height < 480 ? 220 : 420,
-                ),
+                constraints: const BoxConstraints(maxHeight: 330),
                 child: SingleChildScrollView(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
