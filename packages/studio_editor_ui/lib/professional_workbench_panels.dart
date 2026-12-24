@@ -28,6 +28,8 @@ import 'inspector_section_accordion.dart';
 import 'preset_thumbnail_preview_grid.dart';
 import 'panel_edit_session_bar.dart';
 import 'studio_platform_ux.dart';
+import 'inspector_caption_style_controls.dart';
+import 'inspector_effect_enabled_controls.dart';
 
 class ProfessionalEditingToolbar extends StatelessWidget {
   const ProfessionalEditingToolbar({super.key, required this.controller});
@@ -163,6 +165,7 @@ class ProfessionalInspector extends StatelessWidget {
               ),
             ],
             '动效' => [
+              InspectorEffectEnabledControls(controller: c),
               InspectorSectionAccordion(
                 groups: [
                   InspectorSectionGroup(
@@ -310,6 +313,7 @@ class ProfessionalInspector extends StatelessWidget {
             ],
             '动态字幕' => [
               ..._caption(context, c),
+              InspectorCaptionStyleControls(controller: c),
               CaptionDeliveryDiagnosticsDock(
                 data: captionDeliveryDiagnostics,
               ),
