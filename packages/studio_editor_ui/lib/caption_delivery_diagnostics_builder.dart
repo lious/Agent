@@ -51,6 +51,12 @@ final class CaptionDeliveryDiagnosticsBuilder {
     AssFontLayoutPolicy? fontPolicy,
     String? baseName,
     bool includeMotion = true,
+    BilingualSubtitleTrack? bilingualTrack,
+    BilingualStack bilingualStack = BilingualStack.secondaryBelow,
+    BilingualLayoutRequest? bilingualLayoutRequest,
+    String? importPreviewSidecarText,
+    List<CaptionAsrCandidateCue>? asrCandidates,
+    bool allowRemoveMissingUnprotectedAsr = false,
   }) {
     final docJson = document.toJson();
     final rawCaptions = docJson['captions'];
@@ -182,9 +188,52 @@ final class CaptionDeliveryDiagnosticsBuilder {
       includeMotion: includeMotion,
     );
 
+    final bilingualAudits = bilingualTrack == null
+        ? const <BilingualCaptionSidecarAuditReport>[]
+        : effectiveFormats
+              .map(
+                (format) => auditBilingualCaptionSidecar(
+                  bilingualTrack,
+                  format,
+                  stack: bilingualStack,
+                  fontPolicy: fontPolicy,
+                  layoutRequest: bilingualLayoutRequest,
+                ),
+              )
+              .toList(growable: false);
+
+    final hasImportPreviewText =
+        importPreviewSidecarText != null &&
+        importPreviewSidecarText.trim().isNotEmpty;
+
+    final List<CaptionAsrFieldCueSnapshot>? asrExistingCues =
+        asrCandidates == null
+        ? null
+        : cues
+              .map(
+                (cue) => CaptionAsrFieldCueSnapshot(
+                  cueId: cue.id,
+                  startUs: _qToMicros(cue.range.start),
+                  endUs: _qToMicros(cue.range.end),
+                  text: cue.text,
+                  manualFields: cue.manualFields,
+                ),
+              )
+              .toList(growable: false);
+
+    final CaptionAsrFieldMergePlan? asrMergePlan = asrCandidates == null
+        ? null
+        : planCaptionAsrFieldMerge(
+            existingCues: asrExistingCues!,
+            asrCandidates: asrCandidates,
+            allowRemoveMissingUnprotected: allowRemoveMissingUnprotectedAsr,
+          );
+
     final deliveryManifest = buildCaptionSidecarDeliveryManifest(
       deliveryLabel: readinessLabel,
       readinessGate: readinessGate,
+      bilingualAudits: bilingualAudits,
+      asrMergePlan: asrMergePlan,
     );
 
     final preassembledPackage = deliveryManifest.manifestSha256 == null
@@ -203,11 +252,21 @@ final class CaptionDeliveryDiagnosticsBuilder {
       bundleDocument: document,
       deliveryManifestLabel: readinessLabel,
       readinessGate: readinessGate,
+      bilingualAudits: bilingualAudits,
+      asrMergePlan: asrMergePlan,
       deliveryPackageBaseName: effectiveBaseName,
       deliveryManifest: deliveryManifest,
       deliveryBundle: deliveryBundle,
       preassembledPackage: preassembledPackage,
       roundtripDocument: document,
+      bilingualTrack: bilingualTrack,
+      importDiagnosticsInitialText: hasImportPreviewText
+          ? importPreviewSidecarText
+          : null,
+      importDiagnosticsTargetDocument: hasImportPreviewText ? document : null,
+      importMergeDocument: document,
+      asrExistingCues: asrExistingCues,
+      asrCandidates: asrCandidates,
     );
   }
 
