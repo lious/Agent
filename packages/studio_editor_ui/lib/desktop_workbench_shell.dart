@@ -337,6 +337,10 @@ class _TopBar extends StatelessWidget {
                         IconButton(
                           key: const Key('pro-interchange'),
                           tooltip: '工程互通',
+                          constraints: const BoxConstraints(
+                            minWidth: EditingBayTokens.minTouch,
+                            minHeight: EditingBayTokens.minTouch,
+                          ),
                           icon: const Icon(Icons.swap_horiz),
                           onPressed: () => session.openInterchangeRail(),
                         ),
@@ -344,6 +348,10 @@ class _TopBar extends StatelessWidget {
                         IconButton(
                           key: const Key('pro-render-queue'),
                           tooltip: '渲染队列',
+                          constraints: const BoxConstraints(
+                            minWidth: EditingBayTokens.minTouch,
+                            minHeight: EditingBayTokens.minTouch,
+                          ),
                           icon: const Icon(Icons.queue),
                           onPressed: () => session.openExportRail(
                             includeDeliveryHost: true,
@@ -353,6 +361,10 @@ class _TopBar extends StatelessWidget {
                         IconButton(
                           key: const Key('p6-review-open'),
                           tooltip: '审片与快照',
+                          constraints: const BoxConstraints(
+                            minWidth: EditingBayTokens.minTouch,
+                            minHeight: EditingBayTokens.minTouch,
+                          ),
                           icon: const Icon(Icons.rate_review_outlined),
                           onPressed: () => session.openReviewRail(),
                         ),
@@ -946,6 +958,10 @@ class _PreviewState extends State<_Preview> {
                             IconButton(
                               key: const Key('workbench-frame-back'),
                               tooltip: '上一帧',
+                              constraints: const BoxConstraints(
+                                minWidth: EditingBayTokens.minTouch,
+                                minHeight: EditingBayTokens.minTouch,
+                              ),
                               onPressed: () => session.handleShortcut(
                                 DesktopShortcutId.frameBack,
                               ),
@@ -954,6 +970,10 @@ class _PreviewState extends State<_Preview> {
                             IconButton(
                               key: const Key('workbench-play'),
                               tooltip: session.isPlaying ? '暂停' : '播放',
+                              constraints: const BoxConstraints(
+                                minWidth: EditingBayTokens.minTouch,
+                                minHeight: EditingBayTokens.minTouch,
+                              ),
                               onPressed: () => session.handleShortcut(
                                 DesktopShortcutId.playPause,
                               ),
@@ -966,6 +986,10 @@ class _PreviewState extends State<_Preview> {
                             IconButton(
                               key: const Key('workbench-frame-forward'),
                               tooltip: '下一帧',
+                              constraints: const BoxConstraints(
+                                minWidth: EditingBayTokens.minTouch,
+                                minHeight: EditingBayTokens.minTouch,
+                              ),
                               onPressed: () => session.handleShortcut(
                                 DesktopShortcutId.frameForward,
                               ),

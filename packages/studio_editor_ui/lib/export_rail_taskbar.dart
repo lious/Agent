@@ -5,6 +5,7 @@ library;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
+import 'workbench_editing_bay_theme.dart';
 import 'package:studio_editor_ui/phase6_workbench_panels.dart';
 import 'package:studio_editor_ui/professional_workbench_controller.dart';
 import 'package:studio_interchange/studio_interchange.dart' as exchange;
@@ -211,6 +212,11 @@ class ProfessionalExportRail extends StatelessWidget {
             subtitle: const Text('页内右侧栏 · 渲染队列'),
             trailing: IconButton(
               key: const Key('pro-export-rail-close'),
+              tooltip: '关闭导出栏',
+              constraints: const BoxConstraints(
+                minWidth: EditingBayTokens.minTouch,
+                minHeight: EditingBayTokens.minTouch,
+              ),
               icon: const Icon(Icons.close),
               onPressed: onClose,
             ),
@@ -353,6 +359,10 @@ class ProfessionalDeliveryCheckPanel extends StatelessWidget {
             leading: IconButton(
               key: const Key('pro-delivery-check-back'),
               tooltip: '返回导出',
+              constraints: const BoxConstraints(
+                minWidth: EditingBayTokens.minTouch,
+                minHeight: EditingBayTokens.minTouch,
+              ),
               icon: const Icon(Icons.arrow_back),
               onPressed: onBackToExport,
             ),
@@ -360,6 +370,11 @@ class ProfessionalDeliveryCheckPanel extends StatelessWidget {
             subtitle: const Text('返回导出'),
             trailing: IconButton(
               key: const Key('pro-delivery-check-close'),
+              tooltip: '关闭交付检查',
+              constraints: const BoxConstraints(
+                minWidth: EditingBayTokens.minTouch,
+                minHeight: EditingBayTokens.minTouch,
+              ),
               icon: const Icon(Icons.close),
               onPressed: onClose,
             ),
@@ -506,6 +521,11 @@ class _ProfessionalInterchangeRailState extends State<ProfessionalInterchangeRai
             title: const Text('工程互通'),
             trailing: IconButton(
               key: const Key('pro-interchange-rail-close'),
+              tooltip: '关闭工程互通栏',
+              constraints: const BoxConstraints(
+                minWidth: EditingBayTokens.minTouch,
+                minHeight: EditingBayTokens.minTouch,
+              ),
               icon: const Icon(Icons.close),
               onPressed: widget.onClose,
             ),
@@ -603,6 +623,11 @@ class ProfessionalReviewRail extends StatelessWidget {
             title: const Text('审片与快照'),
             trailing: IconButton(
               key: const Key('pro-review-rail-close'),
+              tooltip: '关闭审片与快照栏',
+              constraints: const BoxConstraints(
+                minWidth: EditingBayTokens.minTouch,
+                minHeight: EditingBayTokens.minTouch,
+              ),
               icon: const Icon(Icons.close),
               onPressed: onClose,
             ),
