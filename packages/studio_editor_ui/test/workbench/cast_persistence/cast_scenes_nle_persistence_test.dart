@@ -175,6 +175,7 @@ void main() {
         type: 'playProp',
       );
       state.session.insertClip(label: '持久片段');
+      await state.flushSave();
       await tester.pumpAndSettle();
       expect(storage.value, contains('持久片段'));
       await tester.pumpWidget(const SizedBox());

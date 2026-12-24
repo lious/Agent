@@ -18,7 +18,10 @@ import 'package:studio_color_hdr/studio_color_hdr.dart' as color;
 
 import 'dart:async';
 
+import 'dart:convert';
 import 'creation_drafts_storage.dart';
+import 'draft_json_encoder.dart';
+import 'draft_save_scheduler.dart';
 
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
@@ -132,6 +135,9 @@ class StudioDesktopShellApp extends StatefulWidget {
     this.crossDeviceDiagnostics,
     this.computeTelemetry,
     this.computeTelemetryEvents,
+    this.saveDebounceIdle = const Duration(seconds: 1),
+    this.saveDebounceMax = const Duration(seconds: 10),
+    this.useBackgroundJsonEncode = true,
   });
 
   final StudioPlatformUxKind? kindOverride;
@@ -163,6 +169,9 @@ class StudioDesktopShellApp extends StatefulWidget {
   final Future<bool> Function(String)? mediaExists;
   final String Function(String draftId)? projectRootForDraft;
   final String? Function(String sourceHash, String directory)? findAssetByHash;
+  final Duration saveDebounceIdle;
+  final Duration saveDebounceMax;
+  final bool useBackgroundJsonEncode;
   final ProxyTranscoderPort? proxyTranscoder;
   final PreRenderExecutorPort? preRenderExecutor;
   final ModelPackTransferDelegate? packTransferDelegate;
@@ -254,7 +263,7 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
   bool _storageBlocked = false;
   String saveStatus = '尚未保存';
   final Map<String, Map<String, dynamic>> legacyDraftBackups = <String, Map<String, dynamic>>{};
-  Future<void> _writes = Future.value();
+  late final DraftSaveScheduler _saveScheduler;
 
   Future<void> _load() async {
     try {
@@ -274,24 +283,59 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
     }
   }
 
-  void _save() {
-    if (_syncing || _loading) return;
+  DraftSaveSnapshot? _buildCommittedSaveSnapshot() {
+    if (_syncing || _loading) return null;
+    if (session.hasUncommittedEditSession ||
+        touchTrimPreviewController.snapshot.isPreviewing) {
+      return null;
+    }
     _syncing = true;
     final id = session.boundDraftId;
     if (id != null && route == StudioDesktopRoute.workbench) {
       drafts.saveProject(id, session.toProjectJson());
     }
     _syncing = false;
-    if (widget.storage == null || _storageBlocked) return;
-    final json = CreationDraftsCodec.encode(drafts.drafts);
-    _writes = _writes.then((_) async {
-      try {
-        await widget.storage!.write(json);
-        if (mounted) setState(() => saveStatus = '草稿已保存');
-      } catch (_) {
-        if (mounted) setState(() => saveStatus = '保存失败；编辑仍在内存');
-      }
-    });
+
+    final envelope = <String, dynamic>{
+      'schema': 1,
+      'drafts': [
+        for (final d in drafts.drafts)
+          {
+            'id': d.id,
+            'title': d.title,
+            'kind': d.kind.name,
+            'updatedAt': d.updatedAt.toUtc().toIso8601String(),
+            'prefabId': d.prefabId,
+            'prefabLabel': d.prefabLabel,
+            'project': d.project,
+          },
+      ],
+    };
+    final fingerprintDrafts = [
+      for (final d in drafts.drafts)
+        {
+          'id': d.id,
+          'title': d.title,
+          'kind': d.kind.name,
+          'prefabId': d.prefabId,
+          'prefabLabel': d.prefabLabel,
+          'project': computeCommittedProjectFingerprint(d.project),
+        },
+    ];
+    return DraftSaveSnapshot(
+      fingerprint: jsonEncode(fingerprintDrafts),
+      payload: envelope,
+    );
+  }
+
+  /// Explicitly flushes any pending debounced draft save immediately.
+  Future<void> flushSave() => _saveScheduler.flush();
+
+  DraftSaveScheduler get saveScheduler => _saveScheduler;
+
+  void _save() {
+    if (_syncing || _loading) return;
+    _saveScheduler.markChanged();
   }
 
 
@@ -408,6 +452,35 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
     prefabLoader = widget.prefabLoader ?? PrefabAssetLoader();
     prefabRegistry = widget.prefabRegistry;
     route = widget.initialRoute;
+    _saveScheduler = DraftSaveScheduler(
+      idle: widget.saveDebounceIdle,
+      maximum: widget.saveDebounceMax,
+      snapshotDocument: _buildCommittedSaveSnapshot,
+      encodePayload: (payload) async {
+        final map = payload as Map<String, dynamic>;
+        if (widget.useBackgroundJsonEncode) {
+          return encodeDraftsJsonAsync(map);
+        }
+        return jsonEncode(map);
+      },
+      writeEncoded: (json) async {
+        if (widget.storage == null || _storageBlocked) return;
+        await widget.storage!.write(json);
+      },
+      onStatusChanged: (status, _) {
+        if (!mounted) return;
+        final next = switch (status) {
+          DraftSaveStatus.idle => saveStatus,
+          DraftSaveStatus.dirty => '草稿有未保存变更',
+          DraftSaveStatus.saving => '正在保存草稿…',
+          DraftSaveStatus.saved => '草稿已保存',
+          DraftSaveStatus.error => '保存失败；编辑仍在内存',
+        };
+        if (next != saveStatus) {
+          setState(() => saveStatus = next);
+        }
+      },
+    );
     drafts.addListener(_onChange);
     session.addListener(_onChange);
     WidgetsBinding.instance.addObserver(this);
@@ -502,6 +575,13 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached ||
+        state == AppLifecycleState.hidden) {
+      unawaited(flushSave());
+      return;
+    }
     if (state != AppLifecycleState.resumed) return;
     // Foreground return: one catch-up, not a polling loop.
     final catchUp = widget.peerSyncBridge?.requestGapCatchUp;
@@ -513,6 +593,7 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _saveScheduler.dispose();
     drafts.removeListener(_onChange);
     session.removeListener(_onChange);
     if (_ownedDrafts) drafts.dispose();
@@ -538,7 +619,8 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
   }
 
   void openHub() {
-    _save();
+    _saveScheduler.markChanged();
+    unawaited(_saveScheduler.flush());
     drafts.close();
     session.closeSettings();
     session.cheatsheetOpen = false;
@@ -556,7 +638,9 @@ playHost = null;
   }
 
   Future<void> openWorkbench(CreationDraft draft) async {
-    _save();
+    if (_saveScheduler.isDirty) {
+      unawaited(_saveScheduler.flush());
+    }
     _syncing = true;
     drafts.open(draft.id);
     session.bindDraft(
@@ -580,6 +664,9 @@ playHost = null;
     }
     _syncing = false;
     setState(() => route = StudioDesktopRoute.workbench);
+    _saveScheduler.setBaselineFingerprint(
+      _buildCommittedSaveSnapshot()?.fingerprint,
+    );
     if (widget.mediaExists != null &&
         (session.media.isNotEmpty || session.captionSidecars.isNotEmpty)) {
       await session.detectOfflineMedia(widget.mediaExists!);

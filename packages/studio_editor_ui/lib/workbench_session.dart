@@ -435,6 +435,11 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   /// Runtime-only sandbox root injected by the host. Never written to draft JSON.
   String? projectRoot;
 
+  /// Set true while an uncommitted edit session / panel preview is active
+  /// (e.g. U1/U2 WorkspaceEditSession preview). Debounced autosave never
+  /// persists uncommitted preview state.
+  bool hasUncommittedEditSession = false;
+
   /// Pure-Dart path resolver for portable relative-path serialization.
   ProjectAssetResolver assetResolver = const ProjectAssetResolver();
 
