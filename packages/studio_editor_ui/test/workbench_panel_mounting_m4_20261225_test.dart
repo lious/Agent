@@ -9,6 +9,7 @@ import 'package:studio_editor_ui/background_task_center_panel.dart';
 import 'package:studio_editor_ui/background_task_pipeline_panel.dart';
 import 'package:studio_editor_ui/caption_batch_diagnostics_panel.dart';
 import 'package:studio_peer_ui/compute_schedule_view_model.dart';
+import 'package:studio_peer_ui/compute_session_diagnostics_adapter.dart';
 import 'package:studio_editor_ui/cross_device_project_handoff_panel.dart';
 import 'package:studio_editor_ui/export_rail_taskbar.dart';
 import 'package:studio_editor_ui/professional_workbench_controller.dart';
@@ -304,6 +305,8 @@ void main() {
         ],
       );
       controllers.computeScheduleNotifier.value = snapshotV1;
+      controllers.computeDiagnosticsNotifier.value =
+          ComputeSessionDiagnosticsAdapter.project(schedule: snapshotV1);
 
       await tester.pumpWidget(
         _wrap(
@@ -322,9 +325,22 @@ void main() {
       await tester.tap(find.byKey(const Key('m4-mount-x2-toggle')));
       await tester.pumpAndSettle();
 
-      expect(find.byType(CrossDeviceProjectHandoffPanel), findsOneWidget);
-      expect(find.textContaining('sess-live-m4-v1'), findsWidgets);
-      expect(find.textContaining('local-standalone'), findsNothing);
+      final x2Finder = find.byType(CrossDeviceProjectHandoffPanel);
+      expect(x2Finder, findsOneWidget);
+      expect(
+        find.descendant(
+          of: x2Finder,
+          matching: find.textContaining('sess-live-m4-v1'),
+        ),
+        findsWidgets,
+      );
+      expect(
+        find.descendant(
+          of: x2Finder,
+          matching: find.textContaining('local-standalone'),
+        ),
+        findsNothing,
+      );
 
       final snapshotV2 = ComputeSessionScheduleSnapshot.fromJobs(
         sessionId: 'sess-live-m4-v2',
@@ -341,10 +357,24 @@ void main() {
         ],
       );
       controllers.computeScheduleNotifier.value = snapshotV2;
+      controllers.computeDiagnosticsNotifier.value =
+          ComputeSessionDiagnosticsAdapter.project(schedule: snapshotV2);
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('sess-live-m4-v2'), findsWidgets);
-      expect(find.textContaining('local-standalone'), findsNothing);
+      expect(
+        find.descendant(
+          of: x2Finder,
+          matching: find.textContaining('sess-live-m4-v2'),
+        ),
+        findsWidgets,
+      );
+      expect(
+        find.descendant(
+          of: x2Finder,
+          matching: find.textContaining('local-standalone'),
+        ),
+        findsNothing,
+      );
       expect(tester.takeException(), isNull);
     },
   );
