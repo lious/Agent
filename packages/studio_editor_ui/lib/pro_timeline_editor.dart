@@ -551,7 +551,12 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
           color: c.selected
               ? Theme.of(context).colorScheme.primaryContainer
               : Theme.of(context).colorScheme.surfaceContainerHighest,
-          border: Border.all(color: Theme.of(context).colorScheme.outline),
+          border: s.isClipMediaOffline(c)
+              ? Border.all(
+                  color: const Color(EditingBayTokens.statusError),
+                  width: 2,
+                )
+              : Border.all(color: Theme.of(context).colorScheme.outline),
         ),
         child: Stack(
           children: [
@@ -625,6 +630,32 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
                 ),
               ),
             ),
+            if (s.isClipMediaOffline(c))
+              Positioned(
+                left: 10,
+                top: 2,
+                child: IgnorePointer(
+                  child: Container(
+                    key: Key('clip-offline-${c.id}'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 1,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(EditingBayTokens.statusError),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: const Text(
+                      '离线',
+                      style: TextStyle(
+                        color: Color(EditingBayTokens.canvas),
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             Align(
               alignment: Alignment.centerLeft,
               child: _handle(c, pps, 'left'),

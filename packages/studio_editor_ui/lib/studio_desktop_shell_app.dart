@@ -22,6 +22,9 @@ import 'dart:convert';
 import 'creation_drafts_storage.dart';
 import 'draft_json_encoder.dart';
 import 'draft_save_scheduler.dart';
+import 'draft_save_status_pill.dart';
+import 'offline_media_relink_panel.dart';
+import 'streaming_archive_panel.dart';
 
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
@@ -102,6 +105,12 @@ class StudioDesktopShellApp extends StatefulWidget {
     this.proxyGenerator,
     this.mediaExists,
     this.projectRootForDraft,
+    this.listDirectoryFiles,
+    this.archivePort,
+    this.defaultArchivePath,
+    this.defaultUnpackDirectory,
+    this.onArchiveUnpacked,
+    this.saveClock,
     this.findAssetByHash,
     this.proxyTranscoder,
     this.preRenderExecutor,
@@ -168,6 +177,18 @@ class StudioDesktopShellApp extends StatefulWidget {
   final ProxyGeneratorPort? proxyGenerator;
   final Future<bool> Function(String)? mediaExists;
   final String Function(String draftId)? projectRootForDraft;
+
+  /// Host directory lister used by the media bin 批量同目录重链.
+  final DirectoryFileLister? listDirectoryFiles;
+
+  /// Host real streaming archive service used by the media bin archive panel.
+  final WorkbenchArchivePort? archivePort;
+  final String? defaultArchivePath;
+  final String? defaultUnpackDirectory;
+  final void Function(WorkbenchArchiveUiOutcome outcome)? onArchiveUnpacked;
+
+  /// Clock for the last-saved time shown in the save status strip.
+  final DateTime Function()? saveClock;
   final String? Function(String sourceHash, String directory)? findAssetByHash;
   final Duration saveDebounceIdle;
   final Duration saveDebounceMax;
@@ -262,6 +283,8 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
   bool _loading = false;
   bool _storageBlocked = false;
   String saveStatus = '尚未保存';
+  DraftSavePillState savePillState = DraftSavePillState.idle;
+  DateTime? lastSavedAt;
   final Map<String, Map<String, dynamic>> legacyDraftBackups = <String, Map<String, dynamic>>{};
   late final DraftSaveScheduler _saveScheduler;
 
@@ -476,8 +499,15 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
           DraftSaveStatus.saved => '草稿已保存',
           DraftSaveStatus.error => '保存失败；编辑仍在内存',
         };
-        if (next != saveStatus) {
-          setState(() => saveStatus = next);
+        final pill = draftSavePillStateFor(status);
+        if (status == DraftSaveStatus.saved) {
+          lastSavedAt = (widget.saveClock ?? DateTime.now)();
+        }
+        if (next != saveStatus || pill != savePillState) {
+          setState(() {
+            saveStatus = next;
+            if (status != DraftSaveStatus.idle) savePillState = pill;
+          });
         }
       },
     );
@@ -906,6 +936,11 @@ playHost = null;
             probe: widget.mediaProbe,
             generator: widget.proxyGenerator,
             exists: widget.mediaExists,
+            listDirectoryFiles: widget.listDirectoryFiles,
+            archivePort: widget.archivePort,
+            defaultArchivePath: widget.defaultArchivePath,
+            defaultUnpackDirectory: widget.defaultUnpackDirectory,
+            onArchiveUnpacked: widget.onArchiveUnpacked,
             onInsert: () =>
                 setState(() => route = StudioDesktopRoute.workbench),
           );
@@ -1078,9 +1113,13 @@ playHost = null;
                         )
                       : Column(
                           children: [
-                            Text(
-                              saveStatus,
-                              key: const Key('draft-save-status'),
+                            DraftSaveStatusPill(
+                              state: savePillState == DraftSavePillState.idle
+                                  ? draftSavePillStateForText(saveStatus)
+                                  : savePillState,
+                              detail: saveStatus,
+                              lastSavedAt: lastSavedAt,
+                              onRetry: () => unawaited(flushSave()),
                             ),
                             if (profile.showWebBrowserDraftBanner)
                               WebResponsiveStatusBanner(
