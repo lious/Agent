@@ -464,6 +464,7 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
         );
     controllers = ShellPanelControllers(
       packTransferDelegate: widget.packTransferDelegate,
+      workbenchSession: session,
       nativePeerPanel: widget.nativePeerPanel,
       pairingIsWeb: widget.pairingIsWeb,
       computeSchedule: widget.computeSchedule,

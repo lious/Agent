@@ -6,6 +6,7 @@ library;
 import 'compute_schedule_status_card.dart';
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_voice/voice_consent.dart';
@@ -30,7 +31,9 @@ import 'package:studio_editor_ui/preview_3d_panel.dart';
 import 'package:studio_editor_ui/qa_erase_workbench_panel.dart';
 import 'package:studio_editor_ui/release_compliance_panel.dart';
 import 'package:studio_editor_ui/studio_platform_ux.dart';
+import 'package:studio_editor_ui/cross_device_project_handoff_panel.dart';
 import 'package:studio_editor_ui/device_pairing_panel.dart';
+import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_hw_codec_ports/studio_hw_codec_ports.dart';
 import 'package:studio_peer_ui/compute_live_bridge_adapter.dart';
 import 'package:studio_peer_ui/compute_schedule_view_model.dart';
@@ -45,6 +48,7 @@ final class ShellPanelControllers {
     CollabProjectPort? collabPort,
     ProjectCommandPort? projectPort,
     this.nativePeerPanel,
+    this.workbenchSession,
     this.pairingIsWeb = false,
     this.computeSchedule,
     peer_compute.ComputeSessionCoordinator? computeCoordinator,
@@ -160,6 +164,7 @@ final class ShellPanelControllers {
   late bool usesMemoryCollabPort;
   bool collabPersisted;
   Widget? nativePeerPanel;
+  DesktopWorkbenchSession? workbenchSession;
   late bool pairingIsWeb;
   ComputeSessionScheduleSnapshot? computeSchedule;
   late final peer_compute.ComputeSessionCoordinator computeCoordinator;
@@ -402,6 +407,14 @@ final class ShellPanelControllers {
           crossDeviceDiagnostics: crossDeviceDiagnostics,
           crossDeviceDiagnosticsListenable: crossDeviceDiagnosticsNotifier,
           computeDiagnosticsListenable: computeDiagnosticsNotifier,
+          projectHandoffPanel: workbenchSession == null
+              ? null
+              : _CollapsibleCrossDeviceHandoffMount(
+                  session: workbenchSession!,
+                  computeSchedule: computeSchedule,
+                  computeDiagnosticsListenable: computeDiagnosticsNotifier,
+                  onRefreshComputeSchedule: refreshComputeSchedule,
+                ),
         );
       case StudioFeatureEntry.modelPacks:
         return ModelPackManagerPanel(
@@ -458,5 +471,99 @@ final class ShellPanelControllers {
     computeDiagnosticsNotifier.dispose();
     crossDeviceDiagnosticsNotifier.dispose();
     computeLiveDiagnosticsNotifier.dispose();
+  }
+}
+
+
+class _CollapsibleCrossDeviceHandoffMount extends StatefulWidget {
+  const _CollapsibleCrossDeviceHandoffMount({
+    required this.session,
+    this.computeSchedule,
+    this.computeDiagnosticsListenable,
+    this.onRefreshComputeSchedule,
+  });
+
+  final DesktopWorkbenchSession session;
+  final ComputeSessionScheduleSnapshot? computeSchedule;
+  final ValueListenable<ComputeSessionDiagnosticsSnapshot?>?
+      computeDiagnosticsListenable;
+  final VoidCallback? onRefreshComputeSchedule;
+
+  @override
+  State<_CollapsibleCrossDeviceHandoffMount> createState() =>
+      _CollapsibleCrossDeviceHandoffMountState();
+}
+
+class _CollapsibleCrossDeviceHandoffMountState
+    extends State<_CollapsibleCrossDeviceHandoffMount> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: const Color(EditingBayTokens.surfaceRaised),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: const Color(EditingBayTokens.hairline)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Semantics(
+            button: true,
+            label: '同会话跨端算力与工程打包交接（X2）',
+            child: InkWell(
+              key: const Key('m4-mount-x2-toggle'),
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => setState(() => _expanded = !_expanded),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minWidth: EditingBayTokens.minTouch,
+                  minHeight: EditingBayTokens.minTouch,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
+                  child: Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          '同会话跨端算力与工程打包交接（X2）',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: Color(EditingBayTokens.textPrimary),
+                          ),
+                        ),
+                      ),
+                      Icon(
+                        _expanded ? Icons.expand_less : Icons.expand_more,
+                        size: 18,
+                        color: const Color(EditingBayTokens.textSecondary),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          if (_expanded)
+            Padding(
+              key: const Key('m4-mount-x2-body'),
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+              child: CrossDeviceProjectHandoffPanel(
+                session: widget.session,
+                computeSchedule: widget.computeSchedule,
+                computeDiagnostics:
+                    widget.computeDiagnosticsListenable?.value,
+                onRefreshComputeSchedule: widget.onRefreshComputeSchedule,
+              ),
+            ),
+        ],
+      ),
+    );
   }
 }
