@@ -240,10 +240,15 @@ final class WorkbenchPlaybackClock {
   }
 
   /// Advance playback clock using the latest read-only [audioStatus] (if any).
+  /// [playbackRate] is the J-K-L picture rate (L3/G56 rule 6): the picture
+  /// advances at rate x clock time; negative rates move the picture back.
+  /// Audio speed is not changed here.
   PlaybackClockTick sample({
     PlaybackAudioStatus? audioStatus,
     bool allowMonotonicFallback = true,
+    int playbackRate = 1,
   }) {
+    final rate = playbackRate == 0 ? 1 : playbackRate;
     if (!_active) {
       return PlaybackClockTick(
         playheadUs: _lastPlayheadUs,
@@ -271,7 +276,7 @@ final class WorkbenchPlaybackClock {
       final deltaSamples = audioStatus.presentedSample - _audioAnchorSample;
       final nonNegSamples = deltaSamples < 0 ? 0 : deltaSamples;
       final deltaUs = (nonNegSamples * 1000000) ~/ audioStatus.sampleRate;
-      candidateUs = _audioAnchorPlayheadUs + deltaUs;
+      candidateUs = _audioAnchorPlayheadUs + deltaUs * rate;
     } else if (!allowMonotonicFallback) {
       // Program audio is active/expected: hold position until native confirms
       // presentedSample (never interpolate or race ahead in Dart).
@@ -286,15 +291,22 @@ final class WorkbenchPlaybackClock {
       }
       final elapsedUs = _monotonicNowUs() - _monotonicAnchorUs;
       final nonNegElapsed = elapsedUs < 0 ? 0 : elapsedUs;
-      candidateUs = _monotonicAnchorPlayheadUs + nonNegElapsed;
+      candidateUs = _monotonicAnchorPlayheadUs + nonNegElapsed * rate;
     }
 
-    // Strictly monotonic advancement during forward playback.
-    final nextUs =
-        candidateUs < _lastPlayheadUs ? _lastPlayheadUs : candidateUs;
-    final reachedEnd = _durationUs > 0 && nextUs >= _durationUs;
-    final clampedUs =
-        reachedEnd ? _durationUs : nextUs.clamp(0, _durationUs);
+    // Strictly monotonic advancement during forward playback; reverse
+    // shuttle (negative rate) is strictly non-increasing.
+    int nextUs;
+    if (rate < 0) {
+      nextUs = candidateUs > _lastPlayheadUs ? _lastPlayheadUs : candidateUs;
+    } else {
+      nextUs = candidateUs < _lastPlayheadUs ? _lastPlayheadUs : candidateUs;
+    }
+    final reachedEnd = (_durationUs > 0 && nextUs >= _durationUs) ||
+        (rate < 0 && nextUs <= 0);
+    final clampedUs = reachedEnd
+        ? (rate < 0 ? 0 : _durationUs)
+        : nextUs.clamp(0, _durationUs);
     _lastPlayheadUs = clampedUs;
     if (reachedEnd) {
       _active = false;

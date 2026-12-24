@@ -808,9 +808,15 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     }
   }
 
+  /// L3/G56: the playback signal handed to [backgroundScheduler];
+  /// always equals the real [isPlaying].
+  bool get backgroundSchedulerPlaybackSignal => isPlaying;
+
   void seedDemoBackgroundSchedulerJobs() {
     final now = backgroundSchedulerClock().toUtc();
-    final effectivePlaying = isPlaying || backgroundSchedulerSimPlaying;
+    // L3/G56: playback signal is the real transport state only.
+    final effectivePlaying = isPlaying;
+    backgroundSchedulerSimPlaying = isPlaying;
     final lastActivity = effectivePlaying
         ? now
         : (_backgroundSchedulerLastActivityAt ??
@@ -861,8 +867,9 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
 
   void refreshBackgroundSchedulerStatus({bool notify = true}) {
     final now = backgroundSchedulerClock().toUtc();
-    final effectivePlaying = isPlaying || backgroundSchedulerSimPlaying;
-    backgroundSchedulerSimPlaying = effectivePlaying;
+    // L3/G56: playback signal is the real transport state only.
+    final effectivePlaying = isPlaying;
+    backgroundSchedulerSimPlaying = isPlaying;
     final lastActivity = effectivePlaying
         ? now
         : (_backgroundSchedulerLastActivityAt ??
@@ -1288,30 +1295,76 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     refreshPlaybackBudget();
   }
 
-  /// Re-run the budget engine and prefetcher from the current shuttle / FPS.
-  ///
-  /// High J-K-L rates inject over-budget dropped-frame samples so quality
-  /// steps down; pause / 1x inject in-budget samples after a reset.
+  /// L3/G56: real monitor composite-duration samples (never synthetic).
+  final List<PlaybackFrameSample> _compositeSamples = <PlaybackFrameSample>[];
+
+  /// Samples recorded while the transport was actually playing. Only these
+  /// drive adaptive quality: a paused first-open / scrub composite (cold
+  /// caches, JIT) is a real duration for the HUD but is not a playback drop,
+  /// so paused preview and scrub keep full-resolution program frames.
+  final List<PlaybackFrameSample> _playbackCompositeSamples =
+      <PlaybackFrameSample>[];
+  int playbackDroppedDeliveryFramesTotal = 0;
+  double? playbackLastCompositeMs;
+  static const int _maxCompositeSamples = 120;
+
+  int get playbackCompositeSampleCount => _compositeSamples.length;
+
+  bool _budgetOnlyNotification = false;
+
+  /// True while the latest [notifyListeners] came only from recording a real
+  /// composite sample, so the monitor does not recompose because of it.
+  bool get budgetOnlyNotification => _budgetOnlyNotification;
+
+  /// Record one REAL composite duration measured by the program monitor.
+  void recordCompositeDurationSample({
+    required int frameIndex,
+    required int durationUs,
+    required int droppedDeliveryFrames,
+  }) {
+    final ms = durationUs < 0 ? 0.0 : durationUs / 1000.0;
+    playbackLastCompositeMs = ms;
+    if (droppedDeliveryFrames > 0) {
+      playbackDroppedDeliveryFramesTotal += droppedDeliveryFrames;
+    }
+    _compositeSamples.add(
+      PlaybackFrameSample(
+        frameIndex: frameIndex < 0 ? 0 : frameIndex,
+        frameTimeMs: ms,
+        dropped: droppedDeliveryFrames > 0 ? true : null,
+        activeOverlayTracks: 1,
+        hasPrerenderCache: preRenderValidCount > 0,
+        hasProxySource: highResProxyReady,
+        playbackRate: shuttleRate == 0 ? 1.0 : shuttleRate.toDouble(),
+      ),
+    );
+    if (_compositeSamples.length > _maxCompositeSamples) {
+      _compositeSamples.removeAt(0);
+    }
+    if (isPlaying) {
+      _playbackCompositeSamples.add(_compositeSamples.last);
+      if (_playbackCompositeSamples.length > _maxCompositeSamples) {
+        _playbackCompositeSamples.removeAt(0);
+      }
+    }
+    _budgetOnlyNotification = true;
+    try {
+      refreshPlaybackBudget();
+    } finally {
+      _budgetOnlyNotification = false;
+    }
+  }
+
+  /// Re-run the budget engine and prefetcher over the REAL composite-duration
+  /// samples recorded by the program monitor (L3/G56). No fixed 8 ms / 80 ms
+  /// synthetic samples are injected; with no samples the HUD says so.
   void refreshPlaybackBudget({bool notify = true}) {
     playbackBudgetEngine.setTargetFramesPerSecond(previewTargetFps);
     playbackBudgetEngine.reset();
     final rate = shuttleRate.toDouble();
-    final stressed = shuttleRate.abs() >= 2;
-    final frameTimeMs = stressed ? 80.0 : 8.0;
-    final sampleCount = stressed ? 4 : 3;
     PlaybackFrameDecision? last;
-    for (var i = 0; i < sampleCount; i++) {
-      last = playbackBudgetEngine.recordFrame(
-        PlaybackFrameSample(
-          frameIndex: i,
-          frameTimeMs: frameTimeMs,
-          dropped: stressed,
-          activeOverlayTracks: stressed ? 5 : 1,
-          hasPrerenderCache: preRenderValidCount > 0,
-          hasProxySource: highResProxyReady,
-          playbackRate: rate,
-        ),
-      );
+    for (final sample in _playbackCompositeSamples) {
+      last = playbackBudgetEngine.recordFrame(sample);
     }
     playbackPreviewQuality = playbackBudgetEngine.quality;
     playbackDroppedStreak = playbackBudgetEngine
@@ -1349,12 +1402,80 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       qualityOverride: quality,
     );
     playbackPrefetchCount = plan.entries.length;
-    final skip = playbackShouldSkip ? '建议跳帧' : '无需跳帧';
-    playbackBudgetNote =
-        '画质=${quality.wireName} · 掉帧连击=$playbackDroppedStreak · '
-        '$skip · 前瞻=${plan.entries.length}';
+    if (_compositeSamples.isEmpty) {
+      playbackBudgetNote = '暂无真实合成样本 · 前瞻=${plan.entries.length}';
+    } else {
+      final skip = playbackShouldSkip ? '建议跳帧' : '无需跳帧';
+      final lastMs = playbackLastCompositeMs ?? 0;
+      playbackBudgetNote =
+          '画质=${quality.wireName} · 掉帧连击=$playbackDroppedStreak · '
+          '累计跳过交付帧=$playbackDroppedDeliveryFramesTotal · '
+          '最近合成=${lastMs.toStringAsFixed(1)}ms · '
+          '真实样本=${_compositeSamples.length} · '
+          '$skip · 前瞻=${plan.entries.length}';
+    }
     if (notify) notifyListeners();
   }
+
+  /// L3/G56 rules 2/3: post-composite proportional display downscale only.
+  /// Returns 0 for full resolution. Never changes effect evaluation and never
+  /// affects export (export always encodes the master program frame).
+  int monitorDisplayMaxLongEdge({required int fullLongEdge}) {
+    if (fullLongEdge <= 1) return 0;
+    var edge = 0;
+    final decision = currentPlaybackDecision();
+    if (decision.usingProxy) {
+      edge = fullLongEdge ~/ 2;
+    }
+    var qDiv = 1;
+    switch (playbackPreviewQuality) {
+      case AdaptivePreviewQuality.full:
+        qDiv = 1;
+      case AdaptivePreviewQuality.half:
+        qDiv = 2;
+      case AdaptivePreviewQuality.quarter:
+        qDiv = 4;
+      case AdaptivePreviewQuality.draft:
+        qDiv = 8;
+    }
+    if (qDiv > 1) {
+      final qEdge = fullLongEdge ~/ qDiv;
+      edge = edge == 0 ? qEdge : (qEdge < edge ? qEdge : edge);
+    }
+    if (edge <= 0 || edge >= fullLongEdge) return 0;
+    return edge;
+  }
+
+  /// L3/G56 HUD label for the playback picture source (inline, no dialog).
+  String get playbackSourceHudLabel {
+    final decision = currentPlaybackDecision();
+    if (decision.usingProxy) {
+      return '代理预览（仅降低清晰度，效果与成片一致）';
+    }
+    if (decision.fellBackToMaster) {
+      return '原始母版（代理未就绪，已回退母版）';
+    }
+    return '原始母版';
+  }
+
+  /// L3/G56 rule 4: a pre-rendered frame may be shown only when its segment is
+  /// valid and its content fingerprint equals the current timeline content.
+  bool canDisplayPreRenderedFrame({
+    required String segmentId,
+    required String renderedContentFingerprint,
+  }) {
+    for (final seg in preRenderSegments) {
+      if (seg.id != segmentId) continue;
+      return seg.status == TimelinePreRenderStatus.valid &&
+          seg.contentFingerprint == renderedContentFingerprint;
+    }
+    return false;
+  }
+
+  /// L3/G56 rule 6: J-K-L changes picture rate only; variable-speed audio is
+  /// not confirmed by the audio side, so the HUD never claims it.
+  String get shuttlePictureOnlyHudNote =>
+      shuttleRate.abs() > 1 ? '仅画面变速，声音保持原速' : '';
 
   String get shuttleRateHudLabel {
     if (shuttleRate == 0) return '暂停';
@@ -1706,6 +1827,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     final tick = playbackClock.sample(
       audioStatus: status,
       allowMonotonicFallback: allowMonotonicFallback,
+      playbackRate: shuttleRate == 0 ? 1 : shuttleRate,
     );
     final frameChanged =
         tick.deliveryFrameIndex != _lastClockDeliveryFrameIndex;

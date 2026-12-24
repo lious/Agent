@@ -34,15 +34,23 @@ class PlaybackPerfHudStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final decision = session.currentPlaybackDecision();
-    final sourceLabel = decision.usingProxy ? '代理' : '原始母版';
+    // L3/G56: real composite samples arrive as session notifications; the HUD
+    // listens itself so dropped / quality text updates inline wherever hosted.
+    return ListenableBuilder(
+      listenable: session,
+      builder: (context, _) => _buildStrip(context),
+    );
+  }
+
+  Widget _buildStrip(BuildContext context) {
+    final sourceLabel = session.playbackSourceHudLabel;
     final totalSeg = session.preRenderValidCount + session.preRenderStaleCount;
     final hitPct = totalSeg == 0
         ? 0
         : ((session.preRenderValidCount / totalSeg) * 100).round();
     final schedulerShort = session.backgroundSchedulerNote == null
         ? '调度未初始化'
-        : (session.backgroundSchedulerSimPlaying ? '播放中暂停' : '空闲可跑');
+        : (session.backgroundSchedulerPlaybackSignal ? '播放中暂停' : '空闲可跑');
     final theme = Theme.of(context);
 
     return Material(
@@ -99,8 +107,11 @@ class PlaybackPerfHudStrip extends StatelessWidget {
                 const SizedBox(width: 8),
                 Text(
                   key: const Key('playback-perf-hud-budget'),
-                  '掉帧 ${session.playbackDroppedStreak}'
-                  '${session.playbackShouldSkip ? " 跳帧" : " 稳"}',
+                  session.playbackCompositeSampleCount == 0
+                      ? '掉帧 暂无真实合成样本'
+                      : '掉帧 ${session.playbackDroppedStreak}'
+                          ' · 跳过 ${session.playbackDroppedDeliveryFramesTotal}'
+                          '${session.playbackShouldSkip ? " 跳帧" : " 稳"}',
                   style: theme.textTheme.bodySmall,
                 ),
                 Text(
@@ -130,7 +141,9 @@ class PlaybackPerfHudStrip extends StatelessWidget {
                   ),
                 Text(
                   key: const Key('playback-perf-hud-rate-status'),
-                  '当前：${session.shuttleRateHudLabel}',
+                  session.shuttlePictureOnlyHudNote.isEmpty
+                      ? '当前：${session.shuttleRateHudLabel}'
+                      : '当前：${session.shuttleRateHudLabel}（${session.shuttlePictureOnlyHudNote}）',
                   style: theme.textTheme.bodySmall,
                 ),
                 const SizedBox(width: 8),

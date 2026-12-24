@@ -11,7 +11,8 @@ import 'package:material_ui/material_ui.dart';
 import 'workbench_editing_bay_theme.dart';
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/program_compositor_contract.dart';
-import 'package:studio_document/program_frame_pixels.dart';
+import 'package:studio_document/program_frame_pixels.dart'
+    show ProgramFramePixels, scaleProgramFrameProportionally;
 import 'package:studio_document/product_shell_program_audio.dart';
 import 'package:studio_document/clip_gain.dart';
 import 'package:studio_document/caption_s1_compose.dart';
@@ -232,6 +233,9 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
   int? _lastProgramAudioSeekSample;
   Timer? _playbackPollTimer;
   int? _lastDeliveredFrameIndex;
+  ProgramFramePixels? _fullProgram;
+  int _droppedDeliveryFrames = 0;
+  final Stopwatch _compositeStopwatch = Stopwatch();
   bool _lastAudioPrepareFailed = false;
 
   /// Last delivery frame index composed and displayed (for L1/G54 & L2/G55 tests).
@@ -242,6 +246,13 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
 
   /// Number of single-flight compose runs actually started (L2/G55).
   int get debugStartedRefreshCount => _refreshCoalescer.startedCount;
+
+  /// L3/G56: delivery frames skipped because compositing fell behind the clock.
+  int get debugDroppedDeliveryFrameCount => _droppedDeliveryFrames;
+
+  /// L3/G56: full-resolution post-compose program frame before any
+  /// proportional display downscale (proxy / adaptive quality).
+  ProgramFramePixels? get debugLastFullProgramPixels => _fullProgram;
 
   /// Last post-compose display buffer (for wiring tests).
   ProgramFramePixels? get debugLastDisplayPixels => _display;
@@ -296,7 +307,10 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
       _playbackPollTimer ??= Timer.periodic(
         const Duration(milliseconds: 16),
         (_) {
-          if (_refreshCoalescer.isInFlight) return;
+          // L3/G56: the clock keeps advancing while a composite is in
+          // flight (audio never waits for video). The single-flight
+          // coalescer then settles on the delivery frame the clock points
+          // at now, skipping intermediate delivery frames.
           pollPlaybackClock();
         },
       );
@@ -330,6 +344,10 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
   }
 
   void _onSession() {
+    if (widget.session.budgetOnlyNotification) {
+      // L3/G56: HUD budget update only; picture inputs unchanged.
+      return;
+    }
     _syncPlaybackPollTimer();
     _applyProgramAudioTransportEdge();
     // Seek includes picture: always recompose at the new playhead.
@@ -669,6 +687,9 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
     }
 
     try {
+      _compositeStopwatch
+        ..reset()
+        ..start();
       final plan = _planForSession();
       final bounds = _sequenceBounds();
       final delivery = _deliveryFrameIndex();
@@ -697,6 +718,8 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
         if (!mounted || !_refreshCoalescer.isCurrent(id)) return;
         full = displayConvert(yuv, maxLongEdge: 0);
       }
+      _compositeStopwatch.stop();
+      final compositeUs = _compositeStopwatch.elapsedMicroseconds;
       Object? audioError;
       try {
         await _syncProgramAudio(plan, requestId: id);
@@ -710,15 +733,40 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
         _lastAudioEvaluation = null;
       }
       if (!mounted || !_refreshCoalescer.isCurrent(id)) return;
+      // L3/G56 rules 2/3: quality / proxy downgrade is ONLY a post-composite
+      // proportional downscale of the already-composed program frame.
+      final longest = full.width > full.height ? full.width : full.height;
+      final maxEdge =
+          widget.session.monitorDisplayMaxLongEdge(fullLongEdge: longest);
+      final shown = maxEdge > 0
+          ? scaleProgramFrameProportionally(full, maxLongEdge: maxEdge)
+          : full;
+      // Real dropped-frame accounting: delivery frames between the previous
+      // displayed frame and this one that were never displayed.
+      var dropped = 0;
+      final prev = _lastDeliveredFrameIndex;
+      if (widget.session.isPlaying &&
+          delivery != null &&
+          prev != null &&
+          (delivery - prev).abs() > 1) {
+        dropped = (delivery - prev).abs() - 1;
+        _droppedDeliveryFrames += dropped;
+      }
+      widget.session.recordCompositeDurationSample(
+        frameIndex: delivery ?? 0,
+        durationUs: compositeUs,
+        droppedDeliveryFrames: dropped,
+      );
       setState(() {
-        _display = full;
+        _fullProgram = full;
+        _display = shown;
         _lastDeliveredFrameIndex = delivery;
         _programAudioPlan = plan;
         _status = audioError == null
             ? null
             : '节目帧已合成；节目声音求值失败：$audioError';
       });
-      unawaited(_decodeAndApply(full, id));
+      unawaited(_decodeAndApply(shown, id));
     } on StudioException catch (e) {
       if (!mounted || !_refreshCoalescer.isCurrent(id)) return;
       _image?.dispose();
