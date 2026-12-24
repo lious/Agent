@@ -458,15 +458,35 @@ Map<String, dynamic> writeCaptionMotion(
 /// [kCaptionMotionSchemaV2] document (pure integer parameters, zero external
 /// blob/resource edges). Throws [StudioException] with [kCaptionMotionInvalid]
 /// if the [kCaptionMotionSchemaV2] payload is malformed.
+const String _kAdmittedCaptionStyleExtensionKey = 'studio.caption_style.v1';
+
 bool hasOnlyAdmittedCaptionMotionExtension(Map<String, dynamic> docJson) {
   final ext = docJson['extensions'];
   if (ext is! Map || ext.isEmpty) return true;
-  if (ext.length != 1 || !ext.containsKey(kCaptionMotionExtensionKey)) {
-    return false;
+  for (final key in ext.keys) {
+    if (key == kCaptionMotionExtensionKey) {
+      final raw = ext[key];
+      if (raw is! Map) _invalid(kCaptionMotionSchemaV2);
+      CaptionMotionDocument.fromJson(Map<String, dynamic>.from(raw));
+    } else if (key == _kAdmittedCaptionStyleExtensionKey) {
+      final raw = ext[key];
+      if (raw is! Map ||
+          raw['schema'] != _kAdmittedCaptionStyleExtensionKey ||
+          raw['byCaptionId'] is! Map) {
+        return false;
+      }
+      final byId = raw['byCaptionId'] as Map;
+      for (final entry in byId.values) {
+        if (entry is! Map ||
+            entry['enabled'] is! bool ||
+            entry['parameters'] is! Map) {
+          return false;
+        }
+      }
+    } else {
+      return false;
+    }
   }
-  final raw = ext[kCaptionMotionExtensionKey];
-  if (raw is! Map) _invalid(kCaptionMotionSchemaV2);
-  CaptionMotionDocument.fromJson(Map<String, dynamic>.from(raw));
   return true;
 }
 
