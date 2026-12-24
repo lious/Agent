@@ -118,6 +118,12 @@ final class MemoryTimelineEditPort implements TimelineEditPort {
     void scan(Object? x) {
       if (x is Map) {
         final id = x['id'];
+        if (id is String && id.startsWith('mem-id-')) {
+          final parsedId = int.tryParse(id.substring('mem-id-'.length));
+          if (parsedId != null && parsedId > _nextId) {
+            _nextId = parsedId;
+          }
+        }
         final ver = x['version'];
         if (id is String && ver is String) {
           final parsed = BigInt.tryParse(ver);

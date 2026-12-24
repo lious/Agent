@@ -566,8 +566,23 @@ void main() {
 
     test('R8 pendingU3 and exempt capabilities return exact codes', () async {
       final port = MemoryTimelineEditPort(buildMultiTrackFixture());
+      final catalog = TimelineCapabilityCatalog.defaults()
+        ..register(
+          TimelineCapabilityDescriptor(
+            capabilityId: 'timeline.test.pendingStub',
+            domain: TimelineCapabilityDomain.effect,
+            title: 'Pending stub',
+            summary: 'Verifies CAPABILITY_PENDING status handling after U3 promotion.',
+            sideEffect: TimelineSideEffect.reversibleEdit,
+            supportStatus: TimelineSupportStatus.pendingU3,
+            paramsSchema: TimelineParamSchema.object(
+              properties: {'clipId': TimelineParamSchema.id()},
+              required: const ['clipId'],
+            ),
+          ),
+        );
       final router = TimelineCapabilityRouter(
-        catalog: TimelineCapabilityCatalog.defaults(),
+        catalog: catalog,
         port: port,
       );
 
@@ -579,7 +594,7 @@ void main() {
           steps: const [
             TimelinePlanStep(
               stepId: 's1',
-              capabilityId: 'timeline.mask.set',
+              capabilityId: 'timeline.test.pendingStub',
               args: {'clipId': 'clip-v1'},
             ),
           ],

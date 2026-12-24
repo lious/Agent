@@ -6,6 +6,7 @@ import 'package:studio_document/studio_document.dart';
 
 import 'agent_codes.dart';
 import 'timeline_a2_capabilities.dart';
+import 'timeline_a3_capabilities.dart';
 import 'timeline_route_types.dart';
 import 'tool_registry.dart';
 
@@ -132,6 +133,10 @@ String capCutTrackRole(
 
 final class TimelineCapabilityCatalog {
   TimelineCapabilityCatalog();
+
+  /// EditOperation kinds reserved as internal transaction containers (not
+  /// directly callable as standalone Agent capabilities).
+  static const Set<String> transactionContainerKinds = {'compoundEdit'};
 
   final Map<String, TimelineCapabilityDescriptor> _entries = {};
 
@@ -263,54 +268,8 @@ final class TimelineCapabilityCatalog {
     // --- A2 High-frequency edit capabilities (24 routed EditOperations) ---
     registerA2TimelineCapabilities(catalog);
 
-    // --- Honest pendingU3 entries (awaiting Undo R1 U3 EditOperations) ---
-    catalog.register(
-      TimelineCapabilityDescriptor(
-        capabilityId: 'timeline.mask.set',
-        domain: TimelineCapabilityDomain.mask,
-        title: '设置片段蒙版（待 U3）',
-        summary: '片段遮罩增删改与变换（等待 Undo R1 U3 文档操作补齐）',
-        sideEffect: TimelineSideEffect.reversibleEdit,
-        supportStatus: TimelineSupportStatus.pendingU3,
-        paramsSchema: TimelineParamSchema.object(
-          properties: {'clipId': TimelineParamSchema.id()},
-          required: const ['clipId'],
-        ),
-      ),
-    );
-
-    catalog.register(
-      TimelineCapabilityDescriptor(
-        capabilityId: 'timeline.caption.setStyle',
-        domain: TimelineCapabilityDomain.caption,
-        title: '设置字幕样式（待 U3）',
-        summary: '修改字幕文本样式（等待 Undo R1 U3 文档操作补齐）',
-        sideEffect: TimelineSideEffect.reversibleEdit,
-        supportStatus: TimelineSupportStatus.pendingU3,
-        paramsSchema: TimelineParamSchema.object(
-          properties: {'captionId': TimelineParamSchema.id()},
-          required: const ['captionId'],
-        ),
-      ),
-    );
-
-    catalog.register(
-      TimelineCapabilityDescriptor(
-        capabilityId: 'timeline.effect.setEnabled',
-        domain: TimelineCapabilityDomain.effect,
-        title: '开关片段效果（待 U3）',
-        summary: '通用效果启停（等待 Undo R1 U3 文档操作补齐）',
-        sideEffect: TimelineSideEffect.reversibleEdit,
-        supportStatus: TimelineSupportStatus.pendingU3,
-        paramsSchema: TimelineParamSchema.object(
-          properties: {
-            'effectId': TimelineParamSchema.id(),
-            'enabled': TimelineParamSchema.boolean(),
-          },
-          required: const ['effectId', 'enabled'],
-        ),
-      ),
-    );
+    // --- A3 Full EditOperation coverage (52 routed EditOperations, incl. U3 promoted) ---
+    registerA3TimelineCapabilities(catalog);
 
     // --- Explicit exempt entries (preserve existing admission refusals) ---
     catalog.register(
@@ -692,5 +651,7 @@ Map<String, Object?> _handleQueryCapabilities(TimelineQueryContext ctx) {
     'catalogHash': ctx.catalog.hash,
     'count': list.length,
     'capabilities': list,
+    'transactionContainerKinds':
+        TimelineCapabilityCatalog.transactionContainerKinds.toList()..sort(),
   };
 }
