@@ -1262,16 +1262,21 @@ void main() {
       ),
     );
 
-    // 6. mask size mismatch
-    await expectBothRefused(
-      's6_size',
-      await stillClip(
+    // 6. PEC G53 migration: canvas-size transparent still + 64x36 keyframed
+    // mask admitted; three-way preview == export.
+    {
+      final w = await stillClip(
         's6_size',
         _halfAlphaStill(),
         mask: _rectMaskPng(64, 36, x0: 8, y0: 4, x1: 40, y1: 24),
         keyframes: _kfTranslate,
-      ),
-    );
+      );
+      try {
+        await _assertThreeWayParity(w, root, 's6_size_parity', [0, 10, 29]);
+      } finally {
+        w.close();
+      }
+    }
 
     // 7. corrupt mask
     await expectBothRefused(

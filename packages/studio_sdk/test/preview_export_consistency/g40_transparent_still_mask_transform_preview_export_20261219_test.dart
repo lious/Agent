@@ -1041,9 +1041,12 @@ void main() {
       }
 
       // 4. Mask size mismatch.
-      await refused('s7-size',
+      // PEC G53 migration: transparent still + 64x36 non-identity mask admitted;
+      // preview == export.
+      await bothSides(
           await stillCase(m.root, 'g40-s7-size', [m.red], _png(transPng),
-              maskPng: encodePng(64, 36, halfMask(64, 36))));
+              maskPng: encodePng(64, 36, halfMask(64, 36))),
+          m.root, 's7-size-parity');
 
       // 5. Singular matrix.
       await refused('s7-singular',

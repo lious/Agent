@@ -250,15 +250,49 @@ void _checkBuffers(
 ) {
   if (width < 1 ||
       height < 1 ||
+      maskWidth < 1 ||
+      maskHeight < 1 ||
       rgba.length != width * height * 4 ||
       maskGray.length != maskWidth * maskHeight) {
     throw const StudioException('PREVIEW_FRAME_INVALID');
   }
-  if (maskWidth != width || maskHeight != height) _refuse();
 }
 
 double _coverage(int g, bool invert) =>
     invert ? 1.0 - g / 255.0 : g / 255.0;
+
+/// PEC G53 (R1 §3.2 A): bilinear + clamp-to-edge sampling of an identity
+/// clip mask stretched to frame dimensions ([frameWidth] x [frameHeight]).
+/// Half-pixel centers: u = (x + 0.5) * maskWidth / frameWidth - 0.5.
+double clipMaskCoverageScaledIdentityAt(
+  Uint8List maskGray,
+  int maskWidth,
+  int maskHeight,
+  int frameWidth,
+  int frameHeight,
+  bool invert,
+  int x,
+  int y,
+) {
+  final u = (x + 0.5) * maskWidth / frameWidth - 0.5;
+  final v = (y + 0.5) * maskHeight / frameHeight - 0.5;
+  final u0 = u.floor();
+  final v0 = v.floor();
+  final fu = u - u0;
+  final fv = v - v0;
+  double s(int i, int j) {
+    final ci = i < 0 ? 0 : (i >= maskWidth ? maskWidth - 1 : i);
+    final cj = j < 0 ? 0 : (j >= maskHeight ? maskHeight - 1 : j);
+    return maskGray[cj * maskWidth + ci].toDouble();
+  }
+
+  final g = (1.0 - fu) * (1.0 - fv) * s(u0, v0) +
+      fu * (1.0 - fv) * s(u0 + 1, v0) +
+      (1.0 - fu) * fv * s(u0, v0 + 1) +
+      fu * fv * s(u0 + 1, v0 + 1);
+  final cov = (g / 255.0).clamp(0.0, 1.0);
+  return invert ? 1.0 - cov : cov;
+}
 
 /// Coverage frame (straight RGB + geometric coverage C in alpha):
 /// `C' = round(C * m)`; RGB unchanged unless `C' == 0`, then RGB cleared.
@@ -273,17 +307,43 @@ Uint8List applyClipMaskToCoverageLayer({
 }) {
   _checkBuffers(rgba, width, height, maskGray, maskWidth, maskHeight);
   final out = Uint8List.fromList(rgba);
-  for (var i = 0; i < width * height; i++) {
-    final g = maskGray[i];
-    if ((!invert && g == 255) || (invert && g == 0)) continue;
-    final m = _coverage(g, invert);
-    final o = i * 4;
-    final c = (rgba[o + 3] * m).round().clamp(0, 255);
-    out[o + 3] = c;
-    if (c == 0) {
-      out[o] = 0;
-      out[o + 1] = 0;
-      out[o + 2] = 0;
+  if (maskWidth == width && maskHeight == height) {
+    for (var i = 0; i < width * height; i++) {
+      final g = maskGray[i];
+      if ((!invert && g == 255) || (invert && g == 0)) continue;
+      final m = _coverage(g, invert);
+      final o = i * 4;
+      final c = (rgba[o + 3] * m).round().clamp(0, 255);
+      out[o + 3] = c;
+      if (c == 0) {
+        out[o] = 0;
+        out[o + 1] = 0;
+        out[o + 2] = 0;
+      }
+    }
+    return out;
+  }
+  for (var y = 0; y < height; y++) {
+    for (var x = 0; x < width; x++) {
+      final m = clipMaskCoverageScaledIdentityAt(
+        maskGray,
+        maskWidth,
+        maskHeight,
+        width,
+        height,
+        invert,
+        x,
+        y,
+      );
+      if (m == 1.0) continue;
+      final o = (y * width + x) * 4;
+      final c = (rgba[o + 3] * m).round().clamp(0, 255);
+      out[o + 3] = c;
+      if (c == 0) {
+        out[o] = 0;
+        out[o + 1] = 0;
+        out[o + 2] = 0;
+      }
     }
   }
   return out;
@@ -302,19 +362,47 @@ Uint8List applyClipMaskToBlackComposite({
 }) {
   _checkBuffers(rgba, width, height, maskGray, maskWidth, maskHeight);
   final out = Uint8List.fromList(rgba);
-  for (var i = 0; i < width * height; i++) {
-    final g = maskGray[i];
-    if ((!invert && g == 255) || (invert && g == 0)) continue;
-    final o = i * 4;
-    if ((!invert && g == 0) || (invert && g == 255)) {
-      out[o] = 0;
-      out[o + 1] = 0;
-      out[o + 2] = 0;
-      continue;
+  if (maskWidth == width && maskHeight == height) {
+    for (var i = 0; i < width * height; i++) {
+      final g = maskGray[i];
+      if ((!invert && g == 255) || (invert && g == 0)) continue;
+      final o = i * 4;
+      if ((!invert && g == 0) || (invert && g == 255)) {
+        out[o] = 0;
+        out[o + 1] = 0;
+        out[o + 2] = 0;
+        continue;
+      }
+      final m = _coverage(g, invert);
+      for (var ch = 0; ch < 3; ch++) {
+        out[o + ch] = encodeBt709(decodeBt709(rgba[o + ch]) * m);
+      }
     }
-    final m = _coverage(g, invert);
-    for (var ch = 0; ch < 3; ch++) {
-      out[o + ch] = encodeBt709(decodeBt709(rgba[o + ch]) * m);
+    return out;
+  }
+  for (var y = 0; y < height; y++) {
+    for (var x = 0; x < width; x++) {
+      final m = clipMaskCoverageScaledIdentityAt(
+        maskGray,
+        maskWidth,
+        maskHeight,
+        width,
+        height,
+        invert,
+        x,
+        y,
+      );
+      if (m == 1.0) continue;
+      final o = (y * width + x) * 4;
+      if (m == 0.0) {
+        out[o] = 0;
+        out[o + 1] = 0;
+        out[o + 2] = 0;
+        continue;
+      }
+      for (var ch = 0; ch < 3; ch++) {
+        out[o + ch] = encodeBt709(decodeBt709(rgba[o + ch]) * m);
+      }
     }
   }
   return out;

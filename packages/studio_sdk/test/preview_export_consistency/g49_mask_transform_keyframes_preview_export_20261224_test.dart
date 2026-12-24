@@ -801,7 +801,13 @@ void main() {
         _mkf('k1', 1, 1, [1, 0, 0, 1, 8, 0]),
       ],
     );
-    await expectBothRefused('s6_size', w3);
+    // PEC G53 migration: 64x36 keyframed mask admitted; three-way
+    // preview == export.
+    try {
+      await _assertThreeWayParity(w3, root, 's6_size_parity', [0, 10, 29]);
+    } finally {
+      w3.close();
+    }
 
     // 4. corrupt mask PNG
     var w4 = await _importVideos(root, lib, 's6_corrupt', [redMp4]);

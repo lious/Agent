@@ -140,9 +140,9 @@ void _checkMask(
   int maskHeight,
 ) {
   _check(rgba, width, height);
-  if (maskWidth != width ||
-      maskHeight != height ||
-      maskGray.length != width * height) {
+  if (maskWidth < 1 ||
+      maskHeight < 1 ||
+      maskGray.length != maskWidth * maskHeight) {
     _refuse();
   }
 }
@@ -160,17 +160,42 @@ Uint8List composeStillAlphaMaskCoverageLayer({
 }) {
   _checkMask(rgba, width, height, maskGray, maskWidth, maskHeight);
   final out = Uint8List.fromList(rgba);
-  for (var i = 0; i < width * height; i++) {
-    final o = i * 4;
-    final g = maskGray[i];
-    final c = invert
-        ? (rgba[o + 3] * (255 - g) / 255).round()
-        : (rgba[o + 3] * g / 255).round();
-    out[o + 3] = c;
-    if (c == 0) {
-      out[o] = 0;
-      out[o + 1] = 0;
-      out[o + 2] = 0;
+  if (maskWidth == width && maskHeight == height) {
+    for (var i = 0; i < width * height; i++) {
+      final o = i * 4;
+      final g = maskGray[i];
+      final c = invert
+          ? (rgba[o + 3] * (255 - g) / 255).round()
+          : (rgba[o + 3] * g / 255).round();
+      out[o + 3] = c;
+      if (c == 0) {
+        out[o] = 0;
+        out[o + 1] = 0;
+        out[o + 2] = 0;
+      }
+    }
+    return out;
+  }
+  for (var y = 0; y < height; y++) {
+    for (var x = 0; x < width; x++) {
+      final o = (y * width + x) * 4;
+      final m = clipMaskCoverageScaledIdentityAt(
+        maskGray,
+        maskWidth,
+        maskHeight,
+        width,
+        height,
+        invert,
+        x,
+        y,
+      );
+      final c = (rgba[o + 3] * m).round().clamp(0, 255);
+      out[o + 3] = c;
+      if (c == 0) {
+        out[o] = 0;
+        out[o + 1] = 0;
+        out[o + 2] = 0;
+      }
     }
   }
   return out;
@@ -192,21 +217,53 @@ Uint8List composeStillAlphaMaskBlackComposite({
   if (opacityQ16 < 0 || opacityQ16 > 65536) _refuse();
   final out = Uint8List(rgba.length);
   final opacity = opacityQ16 / 65536;
-  for (var i = 0; i < width * height; i++) {
-    final o = i * 4;
-    final g = maskGray[i];
-    final m = (invert ? 255 - g : g) / 255;
-    final a = rgba[o + 3];
-    out[o + 3] = 255;
-    if (a == 255 && m == 1 && opacityQ16 == 65536) {
-      out[o] = rgba[o];
-      out[o + 1] = rgba[o + 1];
-      out[o + 2] = rgba[o + 2];
-      continue;
+  if (maskWidth == width && maskHeight == height) {
+    for (var i = 0; i < width * height; i++) {
+      final o = i * 4;
+      final g = maskGray[i];
+      final m = (invert ? 255 - g : g) / 255;
+      final a = rgba[o + 3];
+      out[o + 3] = 255;
+      if (a == 255 && m == 1 && opacityQ16 == 65536) {
+        out[o] = rgba[o];
+        out[o + 1] = rgba[o + 1];
+        out[o + 2] = rgba[o + 2];
+        continue;
+      }
+      final aEff = (a / 255) * m * opacity;
+      for (var ch = 0; ch < 3; ch++) {
+        out[o + ch] =
+            aEff == 0 ? 0 : encodeBt709(decodeBt709(rgba[o + ch]) * aEff);
+      }
     }
-    final aEff = (a / 255) * m * opacity;
-    for (var ch = 0; ch < 3; ch++) {
-      out[o + ch] = aEff == 0 ? 0 : encodeBt709(decodeBt709(rgba[o + ch]) * aEff);
+    return out;
+  }
+  for (var y = 0; y < height; y++) {
+    for (var x = 0; x < width; x++) {
+      final o = (y * width + x) * 4;
+      final m = clipMaskCoverageScaledIdentityAt(
+        maskGray,
+        maskWidth,
+        maskHeight,
+        width,
+        height,
+        invert,
+        x,
+        y,
+      );
+      final a = rgba[o + 3];
+      out[o + 3] = 255;
+      if (a == 255 && m == 1.0 && opacityQ16 == 65536) {
+        out[o] = rgba[o];
+        out[o + 1] = rgba[o + 1];
+        out[o + 2] = rgba[o + 2];
+        continue;
+      }
+      final aEff = (a / 255) * m * opacity;
+      for (var ch = 0; ch < 3; ch++) {
+        out[o + ch] =
+            aEff == 0 ? 0 : encodeBt709(decodeBt709(rgba[o + ch]) * aEff);
+      }
     }
   }
   return out;

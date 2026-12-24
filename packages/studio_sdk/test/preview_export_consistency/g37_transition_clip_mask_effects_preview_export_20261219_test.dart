@@ -1002,9 +1002,12 @@ void main() {
         w = await _attachMaskT(w, root, lib, 's7-size', [ids[1]],
             encodePng(64, 36, halfMask(64, 36)));
         addTearDown(w.close);
+        // PEC G53 migration: 64x36 mask on transition leg admitted;
+        // preview == export.
         final c = await bothCodes(w, root, 's7-size', 15);
-        expect(c.$1, 'UNSUPPORTED_EDIT_TECHNIQUE');
-        expect(c.$2, c.$1);
+        expect(c.$1, 'NO_ERROR');
+        expect(c.$2, 'NO_ERROR');
+        await bothSides(w, root, 's7-size-parity', 15);
       }
 
       // Corrupt mask PNG + crop inside window: both sides same code, not success.

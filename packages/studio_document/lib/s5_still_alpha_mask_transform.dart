@@ -26,10 +26,10 @@ void _check(
 ) {
   if (width < 1 || height < 1 || rgba.length != width * height * 4) _refuse();
   if (transform.length != 6) _refuse();
-  // Same rule as G28 _checkMask.
-  if (maskWidth != width ||
-      maskHeight != height ||
-      maskGray.length != width * height) {
+  // Same rule as G28 _checkMask (PEC G53 allows maskWidth/maskHeight != frame).
+  if (maskWidth < 1 ||
+      maskHeight < 1 ||
+      maskGray.length != maskWidth * maskHeight) {
     _refuse();
   }
 }
@@ -69,10 +69,14 @@ Uint8List composeStillAlphaTransformedMaskCoverageLayer({
     );
   }
   final out = Uint8List.fromList(rgba);
+  final sameSize = maskWidth == width && maskHeight == height;
   for (var y = 0; y < height; y++) {
     for (var x = 0; x < width; x++) {
-      final m = clipMaskCoverageAt(
-          maskGray, maskWidth, maskHeight, transform, invert, x, y);
+      final m = sameSize
+          ? clipMaskCoverageAt(
+              maskGray, maskWidth, maskHeight, transform, invert, x, y)
+          : clipMaskCoverageScaledAt(maskGray, maskWidth, maskHeight, width,
+              height, transform, invert, x, y);
       final o = (y * width + x) * 4;
       final c = (rgba[o + 3] * m).round().clamp(0, 255);
       out[o + 3] = c;
@@ -116,10 +120,14 @@ Uint8List composeStillAlphaTransformedMaskBlackComposite({
   }
   final out = Uint8List(rgba.length);
   final opacity = opacityQ16 / 65536;
+  final sameSize = maskWidth == width && maskHeight == height;
   for (var y = 0; y < height; y++) {
     for (var x = 0; x < width; x++) {
-      final m = clipMaskCoverageAt(
-          maskGray, maskWidth, maskHeight, transform, invert, x, y);
+      final m = sameSize
+          ? clipMaskCoverageAt(
+              maskGray, maskWidth, maskHeight, transform, invert, x, y)
+          : clipMaskCoverageScaledAt(maskGray, maskWidth, maskHeight, width,
+              height, transform, invert, x, y);
       final o = (y * width + x) * 4;
       final a = rgba[o + 3];
       out[o + 3] = 255;

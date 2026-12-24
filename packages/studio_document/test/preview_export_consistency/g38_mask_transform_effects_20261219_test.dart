@@ -631,17 +631,19 @@ void main() {
       final src = _src(w, h);
       final half = _gray(w, h, (x, y) => x < w ~/ 2 ? 0 : 255);
       final crop = {'crop': {...identityCrop, 'left': 0.25}};
-      for (final f in <void Function()>[ 
-        () => resampleMaskedSourceWithEffects(
-            sourceRgba: src,
-            maskGray: Uint8List(8 * 4),
-            maskWidth: 8,
-            maskHeight: 4,
-            invert: false,
-            width: w,
-            height: h,
-            rasterEffects: crop,
-            maskTransform: const [1, 0, 0, 1, 4, 0]),
+      // PEC G53 migration: mask size != frame size now admitted (M1 bilinear scaled).
+      final scaledG38 = resampleMaskedSourceWithEffects(
+          sourceRgba: src,
+          maskGray: Uint8List(8 * 4),
+          maskWidth: 8,
+          maskHeight: 4,
+          invert: false,
+          width: w,
+          height: h,
+          rasterEffects: crop,
+          maskTransform: const [1, 0, 0, 1, 4, 0]);
+      expect(scaledG38, orderedEquals(Uint8List(w * h * 4)));
+      for (final f in <void Function()>[
         () => resampleMaskedSourceWithEffects(
             sourceRgba: Uint8List(3),
             maskGray: half,

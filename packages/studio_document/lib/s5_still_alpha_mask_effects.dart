@@ -31,8 +31,8 @@ Uint8List resampleStillAlphaMaskWithEffects({
   Map<String, Map<String, double>>? rasterEffects,
 }) {
   if (width < 1 || height < 1 || rgba.length != width * height * 4) _refuse();
-  if (maskWidth != width ||
-      maskHeight != height ||
+  if (maskWidth < 1 ||
+      maskHeight < 1 ||
       maskGray.length != maskWidth * maskHeight) {
     _refuse();
   }

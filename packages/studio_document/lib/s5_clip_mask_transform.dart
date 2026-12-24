@@ -157,12 +157,13 @@ void _checkBuffers(
 ) {
   if (width < 1 ||
       height < 1 ||
+      maskWidth < 1 ||
+      maskHeight < 1 ||
       rgba.length != width * height * 4 ||
       maskGray.length != maskWidth * maskHeight ||
       transform.length != 6) {
     _refuse();
   }
-  if (maskWidth != width || maskHeight != height) _refuse();
 }
 
 /// Coverage of source pixel ([x], [y]) under mask [transform]: the source
@@ -194,6 +195,48 @@ double clipMaskCoverageAt(
   double s(int i, int j) => (i < 0 || j < 0 || i >= maskWidth || j >= maskHeight)
       ? 0.0
       : maskGray[j * maskWidth + i].toDouble();
+  final g = (1 - fu) * (1 - fv) * s(u0, v0) +
+      fu * (1 - fv) * s(u0 + 1, v0) +
+      (1 - fu) * fv * s(u0, v0 + 1) +
+      fu * fv * s(u0 + 1, v0 + 1);
+  final cov = (g / 255.0).clamp(0.0, 1.0);
+  return invert ? 1.0 - cov : cov;
+}
+
+/// PEC G53 (R1 §3.2 B): coverage of source pixel ([x], [y]) under non-identity
+/// mask [transform] when mask dimensions ([maskWidth] x [maskHeight]) differ
+/// from frame dimensions ([frameWidth] x [frameHeight]). Inverse-maps pixel
+/// centre (x + 0.5, y + 0.5) by T^-1 first, then scales to mask indices and
+/// samples bilinearly (out-of-bounds neighbours = 0).
+double clipMaskCoverageScaledAt(
+  Uint8List maskGray,
+  int maskWidth,
+  int maskHeight,
+  int frameWidth,
+  int frameHeight,
+  List<num> transform,
+  bool invert,
+  int x,
+  int y,
+) {
+  final a = transform[0].toDouble();
+  final b = transform[1].toDouble();
+  final c = transform[2].toDouble();
+  final d = transform[3].toDouble();
+  final e = transform[4].toDouble();
+  final f = transform[5].toDouble();
+  final det = a * d - b * c;
+  final xp = x + 0.5, yp = y + 0.5;
+  final mx = (d * (xp - e) - c * (yp - f)) / det;
+  final my = (-b * (xp - e) + a * (yp - f)) / det;
+  final u = mx * maskWidth / frameWidth - 0.5;
+  final v = my * maskHeight / frameHeight - 0.5;
+  final u0 = u.floor(), v0 = v.floor();
+  final fu = u - u0, fv = v - v0;
+  double s(int i, int j) =>
+      (i < 0 || j < 0 || i >= maskWidth || j >= maskHeight)
+          ? 0.0
+          : maskGray[j * maskWidth + i].toDouble();
   final g = (1 - fu) * (1 - fv) * s(u0, v0) +
       fu * (1 - fv) * s(u0 + 1, v0) +
       (1 - fu) * fv * s(u0, v0 + 1) +
@@ -236,10 +279,14 @@ Uint8List applyTransformedClipMaskToCoverageLayer({
     );
   }
   final out = Uint8List.fromList(rgba);
+  final sameSize = maskWidth == width && maskHeight == height;
   for (var y = 0; y < height; y++) {
     for (var x = 0; x < width; x++) {
-      final m = clipMaskCoverageAt(
-          maskGray, maskWidth, maskHeight, transform, invert, x, y);
+      final m = sameSize
+          ? clipMaskCoverageAt(
+              maskGray, maskWidth, maskHeight, transform, invert, x, y)
+          : clipMaskCoverageScaledAt(maskGray, maskWidth, maskHeight, width,
+              height, transform, invert, x, y);
       if (m == 1.0) continue;
       final o = (y * width + x) * 4;
       final c = (rgba[o + 3] * m).round().clamp(0, 255);
@@ -279,10 +326,14 @@ Uint8List applyTransformedClipMaskToBlackComposite({
     );
   }
   final out = Uint8List.fromList(rgba);
+  final sameSize = maskWidth == width && maskHeight == height;
   for (var y = 0; y < height; y++) {
     for (var x = 0; x < width; x++) {
-      final m = clipMaskCoverageAt(
-          maskGray, maskWidth, maskHeight, transform, invert, x, y);
+      final m = sameSize
+          ? clipMaskCoverageAt(
+              maskGray, maskWidth, maskHeight, transform, invert, x, y)
+          : clipMaskCoverageScaledAt(maskGray, maskWidth, maskHeight, width,
+              height, transform, invert, x, y);
       if (m == 1.0) continue;
       final o = (y * width + x) * 4;
       if (m == 0.0) {

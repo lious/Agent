@@ -232,11 +232,12 @@ Uint8List resampleMaskedSourceWithEffects({
   }
   if (width < 1 ||
       height < 1 ||
+      maskWidth < 1 ||
+      maskHeight < 1 ||
       sourceRgba.length != width * height * 4 ||
       maskGray.length != maskWidth * maskHeight) {
     _refuse();
   }
-  if (maskWidth != width || maskHeight != height) _refuse();
 
   final tx = transform2d?['translateX'] ?? 0.0;
   final ty = transform2d?['translateY'] ?? 0.0;
@@ -303,24 +304,45 @@ Uint8List resampleMaskedSourceWithEffects({
       exposureStops != 0.0 || contrast != 1.0 || saturation != 1.0;
 
   final out = Uint8List(width * height * 4);
+  final sameMaskSize = maskWidth == width && maskHeight == height;
+  var maskTfIdentity = maskTransform == null;
+  if (maskTransform != null) {
+    maskTfIdentity = true;
+    for (var i = 0; i < 6; i++) {
+      if (maskTransform[i] != _identityMaskTransform[i]) {
+        maskTfIdentity = false;
+        break;
+      }
+    }
+  }
 
   double maskAt(int px, int py) {
-    if (maskTransform != null) {
-      return clipMaskCoverageAt(
-          maskGray, maskWidth, maskHeight, maskTransform, invert, px, py);
+    if (sameMaskSize) {
+      if (maskTransform != null) {
+        return clipMaskCoverageAt(
+            maskGray, maskWidth, maskHeight, maskTransform, invert, px, py);
+      }
+      final g = maskGray[py * width + px];
+      return invert ? 1.0 - g / 255.0 : g / 255.0;
     }
-    final g = maskGray[py * width + px];
-    return invert ? 1.0 - g / 255.0 : g / 255.0;
+    if (maskTransform != null && !maskTfIdentity) {
+      return clipMaskCoverageScaledAt(maskGray, maskWidth, maskHeight, width,
+          height, maskTransform, invert, px, py);
+    }
+    return clipMaskCoverageScaledIdentityAt(
+        maskGray, maskWidth, maskHeight, width, height, invert, px, py);
   }
 
   // Geometry and colour identity: G26-equivalent per-pixel mask.
   if (!transformed && !rasterBranch) {
     for (var i = 0; i < width * height; i++) {
       final o = i * 4;
-      final m = maskTransform != null
-          ? clipMaskCoverageAt(maskGray, maskWidth, maskHeight, maskTransform,
-              invert, i % width, i ~/ width)
-          : (invert ? 1.0 - maskGray[i] / 255.0 : maskGray[i] / 255.0);
+      final m = sameMaskSize
+          ? (maskTransform != null
+              ? clipMaskCoverageAt(maskGray, maskWidth, maskHeight,
+                  maskTransform, invert, i % width, i ~/ width)
+              : (invert ? 1.0 - maskGray[i] / 255.0 : maskGray[i] / 255.0))
+          : maskAt(i % width, i ~/ width);
       if (layerCoverage) {
         final c = (255.0 * m).round().clamp(0, 255);
         if (c == 0) continue;

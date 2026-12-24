@@ -998,7 +998,9 @@ void main() {
           transform: const [1, 0, 0, 1, 4, 0],
         );
         addTearDown(w.close);
-        await expectRefused('s7-size', w, 15, 'UNSUPPORTED_EDIT_TECHNIQUE');
+        // PEC G53 migration: 64x36 mask on transition leg admitted;
+        // preview == export.
+        await bothSides(w, root, 's7-size-parity', 15);
       }
 
       // 8. Corrupt mask PNG -> same non-NO_ERROR code on both sides

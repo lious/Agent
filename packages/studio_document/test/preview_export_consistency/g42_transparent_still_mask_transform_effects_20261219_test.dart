@@ -495,13 +495,12 @@ void main() {
         ),
         _code('UNSUPPORTED_EDIT_TECHNIQUE'),
       );
-      expect(
-        () => resampleStillAlphaTransformedMaskWithEffects(
-          rgba: still, width: _w, height: _h,
-          maskGray: Uint8List(4 * 4), maskWidth: 4, maskHeight: 4, maskTransform: tr,
-        ),
-        _code('UNSUPPORTED_EDIT_TECHNIQUE'),
+      // PEC G53 migration: mask size != frame size now admitted (M1 bilinear scaled).
+      final scaledG42 = resampleStillAlphaTransformedMaskWithEffects(
+        rgba: still, width: _w, height: _h,
+        maskGray: Uint8List(4 * 4), maskWidth: 4, maskHeight: 4, maskTransform: tr,
       );
+      expect(scaledG42, orderedEquals(Uint8List(_w * _h * 4)));
       expect(
         () => resampleStillAlphaTransformedMaskWithEffects(
           rgba: still, width: _w, height: _h,

@@ -1039,11 +1039,13 @@ void main() {
               transform: const [1, 2, 2, 4, 0, 0],
               beforeStills: (w) => cropLeft(w, _firstClip(w))));
 
-      // 5. Mask size mismatch refused.
-      await refused('s7-size',
+      // 5. PEC G53 migration: transparent still + 64x36 mask + crop admitted;
+      // preview == export.
+      await bothSides(
           await stillCase(m.root, 'g42-s7-size', [m.red], _png(transPng),
               maskPng: encodePng(64, 36, halfMask(64, 36)),
-              beforeStills: (w) => cropLeft(w, _firstClip(w))));
+              beforeStills: (w) => cropLeft(w, _firstClip(w))),
+          m.root, 's7-size-parity');
 
       // 6. Undeterminable transparency still (interlaced PNG -> decodeStillAlphaPng == null
       // and not opaque no-tRNS? Use colorType 6 interlaced -> decodeStillAlphaPng returns null

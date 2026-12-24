@@ -527,18 +527,17 @@ void main() {
     test('D6: mask size mismatch / bad buffer -> UNSUPPORTED_EDIT_TECHNIQUE; invert semantics', () {
       const w = 8, h = 4;
       final src = _fill(w, h, (x, y) => [90, 140, 210, 255]);
-      expect(
-        () => resampleMaskedSourceWithEffects(
-          sourceRgba: src,
-          maskGray: Uint8List(4 * 4),
-          maskWidth: 4,
-          maskHeight: 4,
-          invert: false,
-          width: w,
-          height: h,
-        ),
-        _code('UNSUPPORTED_EDIT_TECHNIQUE'),
+      // PEC G53 migration: mask size != frame size now admitted (M1 bilinear clamp).
+      final scaledG34 = resampleMaskedSourceWithEffects(
+        sourceRgba: src,
+        maskGray: Uint8List(4 * 4),
+        maskWidth: 4,
+        maskHeight: 4,
+        invert: false,
+        width: w,
+        height: h,
       );
+      expect(scaledG34, orderedEquals(Uint8List(w * h * 4)));
       expect(
         () => resampleMaskedSourceWithEffects(
           sourceRgba: Uint8List(3),

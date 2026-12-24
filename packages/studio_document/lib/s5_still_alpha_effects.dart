@@ -73,11 +73,13 @@ Uint8List resampleStillAlphaWithEffects({
   bool invert = false,
 }) {
   if (width < 1 || height < 1 || rgba.length != width * height * 4) _refuse();
-  // PEC G35: optional source-coordinate mask; null keeps G33 unchanged.
+  // PEC G35 / G53: optional source-coordinate mask; null keeps G33 unchanged.
   if (maskGray != null &&
-      (maskWidth != width ||
-          maskHeight != height ||
-          maskGray.length != width * height)) {
+      (maskWidth == null ||
+          maskHeight == null ||
+          maskWidth < 1 ||
+          maskHeight < 1 ||
+          maskGray.length != maskWidth * maskHeight)) {
     _refuse();
   }
 
@@ -133,22 +135,50 @@ Uint8List resampleStillAlphaWithEffects({
       exposureStops != 0.0 || contrast != 1.0 || saturation != 1.0;
 
   final out = Uint8List(width * height * 4);
+  final sameMaskSize =
+      maskGray == null || (maskWidth == width && maskHeight == height);
   if (!transformed && !hasCrop && !hasColor) {
-    for (var i = 0; i < width * height; i++) {
-      final o = i * 4;
-      final a = rgba[o + 3];
-      if (a == 0) continue;
-      // PEC G35: identity geometry -> G28 C' = round(A * m).
-      final c = maskGray == null
-          ? a
-          : invert
-              ? (a * (255 - maskGray[i]) / 255).round()
-              : (a * maskGray[i] / 255).round();
-      if (c == 0) continue;
-      out[o] = rgba[o];
-      out[o + 1] = rgba[o + 1];
-      out[o + 2] = rgba[o + 2];
-      out[o + 3] = c;
+    if (sameMaskSize) {
+      for (var i = 0; i < width * height; i++) {
+        final o = i * 4;
+        final a = rgba[o + 3];
+        if (a == 0) continue;
+        // PEC G35: identity geometry -> G28 C' = round(A * m).
+        final c = maskGray == null
+            ? a
+            : invert
+                ? (a * (255 - maskGray[i]) / 255).round()
+                : (a * maskGray[i] / 255).round();
+        if (c == 0) continue;
+        out[o] = rgba[o];
+        out[o + 1] = rgba[o + 1];
+        out[o + 2] = rgba[o + 2];
+        out[o + 3] = c;
+      }
+      return out;
+    }
+    for (var y = 0; y < height; y++) {
+      for (var x = 0; x < width; x++) {
+        final o = (y * width + x) * 4;
+        final a = rgba[o + 3];
+        if (a == 0) continue;
+        final m = clipMaskCoverageScaledIdentityAt(
+          maskGray,
+          maskWidth!,
+          maskHeight!,
+          width,
+          height,
+          invert,
+          x,
+          y,
+        );
+        final c = (a * m).round().clamp(0, 255);
+        if (c == 0) continue;
+        out[o] = rgba[o];
+        out[o + 1] = rgba[o + 1];
+        out[o + 2] = rgba[o + 2];
+        out[o + 3] = c;
+      }
     }
     return out;
   }
@@ -218,9 +248,23 @@ Uint8List resampleStillAlphaWithEffects({
             if (srcA == 0) continue;
             var w = cov * wx * wy * (srcA / 255.0);
             if (maskGray != null) {
-              // PEC G35: source-coordinate mask coverage in the weight.
-              final g = maskGray[py * width + px];
-              final m = invert ? 1.0 - g / 255.0 : g / 255.0;
+              // PEC G35 / G53: source-coordinate mask coverage in the weight.
+              final double m;
+              if (sameMaskSize) {
+                final g = maskGray[py * width + px];
+                m = invert ? 1.0 - g / 255.0 : g / 255.0;
+              } else {
+                m = clipMaskCoverageScaledIdentityAt(
+                  maskGray,
+                  maskWidth!,
+                  maskHeight!,
+                  width,
+                  height,
+                  invert,
+                  px,
+                  py,
+                );
+              }
               if (m == 0.0) continue;
               w *= m;
             }

@@ -70,9 +70,9 @@ Uint8List resampleStillAlphaTransformedMaskWithEffects({
   Map<String, Map<String, double>>? rasterEffects,
 }) {
   if (width < 1 || height < 1 || rgba.length != width * height * 4) _refuse();
-  if (maskWidth != width ||
-      maskHeight != height ||
-      maskGray.length != width * height) {
+  if (maskWidth < 1 ||
+      maskHeight < 1 ||
+      maskGray.length != maskWidth * maskHeight) {
     _refuse();
   }
   _checkMaskTransform(maskTransform);
@@ -156,6 +156,7 @@ Uint8List resampleStillAlphaTransformedMaskWithEffects({
   }
 
   final out = Uint8List(width * height * 4);
+  final sameMaskSize = maskWidth == width && maskHeight == height;
   final angle = deg.remainder(360.0) * math.pi / 180.0;
   final cosine = math.cos(angle);
   final sine = math.sin(angle);
@@ -219,15 +220,27 @@ Uint8List resampleStillAlphaTransformedMaskWithEffects({
             final srcOff = (py * width + px) * 4;
             final srcA = rgba[srcOff + 3];
             if (srcA == 0) continue;
-            final m = clipMaskCoverageAt(
-              maskGray,
-              maskWidth,
-              maskHeight,
-              maskTransform,
-              invert,
-              px,
-              py,
-            );
+            final m = sameMaskSize
+                ? clipMaskCoverageAt(
+                    maskGray,
+                    maskWidth,
+                    maskHeight,
+                    maskTransform,
+                    invert,
+                    px,
+                    py,
+                  )
+                : clipMaskCoverageScaledAt(
+                    maskGray,
+                    maskWidth,
+                    maskHeight,
+                    width,
+                    height,
+                    maskTransform,
+                    invert,
+                    px,
+                    py,
+                  );
             if (m == 0.0) continue;
             final w = cov * wx * wy * (srcA / 255.0) * m;
             alphaAcc += w;

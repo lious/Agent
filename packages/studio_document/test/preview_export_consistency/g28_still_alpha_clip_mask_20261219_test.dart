@@ -376,6 +376,16 @@ void main() {
       ),
       _code('UNSUPPORTED_EDIT_TECHNIQUE'),
     );
+    // PEC G53 migration: valid mask size != frame size now admitted (M1 bilinear clamp).
+    final scaledCov = composeStillAlphaMaskCoverageLayer(
+      rgba: ok,
+      width: 2,
+      height: 1,
+      maskGray: _mask([255]),
+      maskWidth: 1,
+      maskHeight: 1,
+    );
+    expect(scaledCov, orderedEquals(ok));
     for (final q in [-1, 65537]) {
       expect(
         () => composeStillAlphaMaskBlackComposite(

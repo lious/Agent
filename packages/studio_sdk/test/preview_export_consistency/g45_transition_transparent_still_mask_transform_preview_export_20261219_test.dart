@@ -913,7 +913,9 @@ void main() {
       ids = _trackClipIds(_videoTracks(w).first);
       w = await _attachMaskT(w, root, lib, id, [ids[0]], smallMask, transform: mt);
       addTearDown(w.close);
-      await expectBoth(w, id, 15, 'UNSUPPORTED_EDIT_TECHNIQUE');
+      // PEC G53 migration: transition leg transparent still + 64x36 mask
+      // admitted; three-way preview == export.
+      await assertThreeWayParity(w, id, [15]);
     }
 
     {

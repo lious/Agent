@@ -920,9 +920,12 @@ void main() {
         _encodeGrayPng(64, 36, _halfMask(64, 36)),
       );
       addTearDown(wSz.close);
+      // PEC G53 migration: 64x36 mask + animated crop admitted; three-way
+      // preview == export.
       final cSz = await _bothCodes(wSz, m.root, 's7-sz', 5);
-      expect(cSz.$1, 'UNSUPPORTED_EDIT_TECHNIQUE');
-      expect(cSz.$2, cSz.$1);
+      expect(cSz.$1, 'NO_ERROR');
+      expect(cSz.$2, 'NO_ERROR');
+      await _assertThreeWayParity(wSz, m.root, 's7-sz-parity', [5]);
 
       // 6) Undeterminable still (valid JPEG, decodable by FFmpeg, undeterminable opacity in Dart) + mask + animated crop
       final jpgFile = File('${m.root.path}/undet.jpg');
