@@ -26,6 +26,7 @@ import 'inspector_speed_curve_editor.dart';
 import 'inspector_basic_color_mix_controls.dart';
 import 'inspector_section_accordion.dart';
 import 'preset_thumbnail_preview_grid.dart';
+import 'panel_edit_session_bar.dart';
 import 'studio_platform_ux.dart';
 
 class ProfessionalEditingToolbar extends StatelessWidget {
@@ -123,12 +124,24 @@ class ProfessionalInspector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = controller;
-    return SingleChildScrollView(
+    final compact = MediaQuery.sizeOf(context).width < 600;
+    final showSessionBar = c.session.hasActivePanelSession;
+    Widget buildSessionBar({required bool isCompact}) => PanelEditSessionBar(
+          label: c.session.activePanelSessionLabel ?? tab,
+          opCount: c.session.activePanelSessionOpCount,
+          hasChanges: c.session.activePanelSessionHasChanges,
+          compact: isCompact,
+          pendingTabLabel: c.pendingInspectorTab,
+          onCancel: c.cancelPanelSessionAndContinue,
+          onApply: c.applyPanelSessionAndContinue,
+        );
+    final scrollBody = SingleChildScrollView(
       key: Key('pro-inspector-$tab'),
       padding: const EdgeInsets.all(8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (showSessionBar && !compact) buildSessionBar(isCompact: false),
           Text(
             '片段：${c.clip?.label ?? "未选择"}',
             key: const Key('pro-selected-clip'),
@@ -320,6 +333,16 @@ class ProfessionalInspector extends StatelessWidget {
         ],
       ),
     );
+    if (showSessionBar && compact) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: scrollBody),
+          buildSessionBar(isCompact: true),
+        ],
+      );
+    }
+    return scrollBody;
   }
 
   Widget _choice(
@@ -363,7 +386,9 @@ class ProfessionalInspector extends StatelessWidget {
         min: min,
         max: max,
         value: c.number(key, fallback).clamp(min, max),
+        onChangeStart: (_) => c.beginSliderGesture(key),
         onChanged: (v) => c.set(key, v),
+        onChangeEnd: (_) => c.endSliderGesture(),
       ),
     ],
   );

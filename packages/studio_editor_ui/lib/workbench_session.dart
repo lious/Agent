@@ -16,6 +16,7 @@ import 'professional_nle_adapter.dart';
 import 'live_preview_math.dart';
 
 import 'package:flutter/foundation.dart';
+import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_editor_ui/desktop_interaction.dart';
 import 'package:studio_editor_ui/studio_platform_ux.dart';
 
@@ -213,6 +214,19 @@ final class AppliedPrefab {
   AppliedPrefabKind get kind => appliedPrefabKindFor(type);
 }
 
+final class _PanelSessionState {
+  _PanelSessionState({
+    required this.label,
+    required this.base,
+    required this.baseFingerprint,
+  });
+
+  final String label;
+  final _Snapshot base;
+  final String baseFingerprint;
+  int opCount = 0;
+}
+
 final class _Snapshot {
   const _Snapshot({
     required this.clips,
@@ -328,6 +342,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
 
   final _undo = <_Snapshot>[];
   final _redo = <_Snapshot>[];
+  _PanelSessionState? _panelSession;
   late List<WorkbenchClip> _clips;
   late List<WorkbenchTrack> _tracks;
   List<AppliedPrefab> _appliedPrefabs = const [];
@@ -1077,6 +1092,55 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   List<AppliedPrefab> get appliedPrefabs => List.unmodifiable(_appliedPrefabs);
   bool get canUndo => _undo.isNotEmpty;
   bool get canRedo => _redo.isNotEmpty;
+  int get undoDepth => _undo.length;
+  int get redoDepth => _redo.length;
+
+  bool get hasActivePanelSession => _panelSession != null;
+  String? get activePanelSessionLabel => _panelSession?.label;
+  int get activePanelSessionOpCount => _panelSession?.opCount ?? 0;
+  bool get activePanelSessionHasChanges =>
+      _panelSession != null &&
+      jsonEncode(toProjectJson()) != _panelSession!.baseFingerprint;
+
+  /// Open a transactional panel edit session (CapCut-aligned).
+  /// Mutations while active preview live without touching undo/redo stacks.
+  void beginPanelSession({String label = ''}) {
+    if (_panelSession != null) {
+      throw const StudioException('EDIT_SESSION_IN_PROGRESS');
+    }
+    _panelSession = _PanelSessionState(
+      label: label,
+      base: _snap(),
+      baseFingerprint: jsonEncode(toProjectJson()),
+    );
+    notifyListeners();
+  }
+
+  /// Roll back seamlessly to exact pre-panel state; undo/redo stacks stay intact.
+  void cancelPanelSession() {
+    final active = _panelSession;
+    if (active == null) return;
+    _panelSession = null;
+    _restore(active.base);
+    notifyListeners();
+  }
+
+  /// Commit all staged panel edits as ONE atomic undo step.
+  /// Net no-op returns false and does not pollute undo/redo history.
+  bool applyPanelSession() {
+    final active = _panelSession;
+    if (active == null) return false;
+    _panelSession = null;
+    final currentFingerprint = jsonEncode(toProjectJson());
+    if (currentFingerprint == active.baseFingerprint) {
+      notifyListeners();
+      return false;
+    }
+    _undo.add(active.base);
+    _redo.clear();
+    notifyListeners();
+    return true;
+  }
   Iterable<WorkbenchClip> get selected => _clips.where((c) => c.selected);
   int get timelineDurationUs {
     var maxEnd = secondDurationUs * 10;
@@ -2035,6 +2099,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       _prefabSeq = seq;
       mountedTemplateId = template;
       mountedTemplateLabel = templateLabel;
+      _panelSession = null;
       _undo.clear();
       _redo.clear();
       notifyListeners();
@@ -2250,14 +2315,14 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   }
 
   void undo() {
-    if (_undo.isEmpty) return;
+    if (_panelSession != null || _undo.isEmpty) return;
     _redo.add(_snap());
     _restore(_undo.removeLast());
     notifyListeners();
   }
 
   void redo() {
-    if (_redo.isEmpty) return;
+    if (_panelSession != null || _redo.isEmpty) return;
     _undo.add(_snap());
     _restore(_redo.removeLast());
     notifyListeners();
@@ -2290,6 +2355,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     outPointUs = null;
     boundDraftId = draftId;
     _appliedPrefabs = const [];
+    _panelSession = null;
     _undo.clear();
     _redo.clear();
     _prefabSeq = 0;
@@ -2469,6 +2535,11 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   }
 
   void _pushUndo() {
+    final active = _panelSession;
+    if (active != null) {
+      active.opCount += 1;
+      return;
+    }
     _undo.add(_snap());
     _redo.clear();
   }

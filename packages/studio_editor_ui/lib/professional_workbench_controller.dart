@@ -203,9 +203,68 @@ class ProfessionalWorkbenchController {
   }
 
   String inspectorTab = "";
+  String? pendingInspectorTab;
+  bool _sliderOwnsSession = false;
+
   void selectInspector(String tab) {
+    if (session.hasActivePanelSession &&
+        session.activePanelSessionHasChanges &&
+        tab != inspectorTab) {
+      pendingInspectorTab = tab;
+      status('切换至「$tab」前请先应用或取消当前面板修改');
+      return;
+    }
+    pendingInspectorTab = null;
     inspectorTab = tab;
     status("检查器：$tab");
+  }
+
+  /// Open an inspector tab with an active CapCut-aligned panel edit session.
+  void openPanelSession(String tab) {
+    pendingInspectorTab = null;
+    inspectorTab = tab;
+    if (!session.hasActivePanelSession) {
+      session.beginPanelSession(label: tab);
+    } else {
+      status("检查器：$tab");
+    }
+  }
+
+  bool applyPanelSessionAndContinue() {
+    _sliderOwnsSession = false;
+    final committed = session.applyPanelSession();
+    final next = pendingInspectorTab;
+    pendingInspectorTab = null;
+    if (next != null) {
+      inspectorTab = next;
+      status("检查器：$next");
+    }
+    return committed;
+  }
+
+  void cancelPanelSessionAndContinue() {
+    _sliderOwnsSession = false;
+    session.cancelPanelSession();
+    final next = pendingInspectorTab;
+    pendingInspectorTab = null;
+    if (next != null) {
+      inspectorTab = next;
+      status("检查器：$next");
+    }
+  }
+
+  void beginSliderGesture(String key) {
+    if (!session.hasActivePanelSession) {
+      session.beginPanelSession(label: 'slider:$key');
+      _sliderOwnsSession = true;
+    }
+  }
+
+  void endSliderGesture() {
+    if (_sliderOwnsSession) {
+      _sliderOwnsSession = false;
+      session.applyPanelSession();
+    }
   }
 
   FilmstripCachePort? filmstripCache;

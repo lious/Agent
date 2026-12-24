@@ -291,6 +291,13 @@ final class WorkbenchTransform {
   }
 }
 
+final class _WorkbenchPanelSession {
+  _WorkbenchPanelSession({required this.label, required this.base});
+  final String label;
+  final _Snapshot base;
+  int opCount = 0;
+}
+
 class _Snapshot {
   const _Snapshot({
     required this.tracks,
@@ -463,6 +470,7 @@ final class StudioWorkbenchController extends ChangeNotifier {
   List<WorkbenchTrack> _tracks;
   final List<_Snapshot> _undo = [];
   final List<_Snapshot> _redo = [];
+  _WorkbenchPanelSession? _panelSession;
   int _revision = 0;
 
   WorkbenchWorkspacePreset get preset => _preset;
@@ -488,6 +496,44 @@ final class StudioWorkbenchController extends ChangeNotifier {
   List<WorkbenchTrack> get tracks => List.unmodifiable(_tracks);
   bool get canUndo => _undo.isNotEmpty;
   bool get canRedo => _redo.isNotEmpty;
+  int get undoDepth => _undo.length;
+  int get redoDepth => _redo.length;
+  bool get hasActivePanelSession => _panelSession != null;
+  String? get activePanelSessionLabel => _panelSession?.label;
+  int get activePanelSessionOpCount => _panelSession?.opCount ?? 0;
+  bool get activePanelSessionHasChanges =>
+      _panelSession != null && _panelSession!.opCount > 0;
+
+  void beginPanelSession({String label = ''}) {
+    if (_panelSession != null) {
+      throw StateError('EDIT_SESSION_IN_PROGRESS');
+    }
+    _panelSession = _WorkbenchPanelSession(label: label, base: _capture());
+    notifyListeners();
+  }
+
+  void cancelPanelSession() {
+    final active = _panelSession;
+    if (active == null) return;
+    _panelSession = null;
+    _restore(active.base);
+    notifyListeners();
+  }
+
+  bool applyPanelSession() {
+    final active = _panelSession;
+    if (active == null) return false;
+    _panelSession = null;
+    if (active.opCount == 0) {
+      notifyListeners();
+      return false;
+    }
+    _undo.add(active.base);
+    _redo.clear();
+    _revision += 1;
+    notifyListeners();
+    return true;
+  }
   int get revision => _revision;
   String get timecode =>
       formatTimecode(frame: _playheadFrame, frameRate: frameRate);
@@ -1195,14 +1241,14 @@ final class StudioWorkbenchController extends ChangeNotifier {
   }
 
   void undo() {
-    if (_undo.isEmpty) return;
+    if (_panelSession != null || _undo.isEmpty) return;
     _redo.add(_capture());
     _restore(_undo.removeLast());
     notifyListeners();
   }
 
   void redo() {
-    if (_redo.isEmpty) return;
+    if (_panelSession != null || _redo.isEmpty) return;
     _undo.add(_capture());
     _restore(_redo.removeLast());
     notifyListeners();
@@ -1285,6 +1331,11 @@ final class StudioWorkbenchController extends ChangeNotifier {
   }
 
   void _push() {
+    final active = _panelSession;
+    if (active != null) {
+      active.opCount += 1;
+      return;
+    }
     _undo.add(_capture());
     _redo.clear();
     _revision += 1;
