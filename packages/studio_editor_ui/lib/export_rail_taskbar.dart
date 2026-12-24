@@ -467,83 +467,105 @@ class _ProfessionalTaskBarState extends State<ProfessionalTaskBar> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (_expanded) ...[
-              DecoratedBox(
-                key: const Key('m4-taskbar-view-switcher'),
-                decoration: const BoxDecoration(
-                  color: Color(EditingBayTokens.surface),
-                  border: Border(
-                    top: BorderSide(color: Color(EditingBayTokens.hairline)),
-                  ),
+            if (_expanded)
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight:
+                      MediaQuery.sizeOf(context).height < 480 ? 220 : 420,
                 ),
                 child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  child: Row(
+                  child: Column(
                     mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          minWidth: EditingBayTokens.minTouch,
-                          minHeight: EditingBayTokens.minTouch,
-                        ),
-                        child: TextButton(
-                          key: const Key('m4-taskbar-tab-summary'),
-                          style: TextButton.styleFrom(
-                            backgroundColor: !_showPipelineView
-                                ? const Color(EditingBayTokens.accent)
-                                : const Color(EditingBayTokens.surfaceRaised),
-                            foregroundColor: !_showPipelineView
-                                ? const Color(EditingBayTokens.onAccent)
-                                : const Color(EditingBayTokens.textPrimary),
+                      DecoratedBox(
+                        key: const Key('m4-taskbar-view-switcher'),
+                        decoration: const BoxDecoration(
+                          color: Color(EditingBayTokens.surface),
+                          border: Border(
+                            top: BorderSide(
+                              color: Color(EditingBayTokens.hairline),
+                            ),
                           ),
-                          onPressed: () =>
-                              setState(() => _showPipelineView = false),
-                          child: const Text('队列摘要'),
+                        ),
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minWidth: EditingBayTokens.minTouch,
+                                  minHeight: EditingBayTokens.minTouch,
+                                ),
+                                child: TextButton(
+                                  key: const Key('m4-taskbar-tab-summary'),
+                                  style: TextButton.styleFrom(
+                                    backgroundColor: !_showPipelineView
+                                        ? const Color(EditingBayTokens.accent)
+                                        : const Color(
+                                            EditingBayTokens.surfaceRaised,
+                                          ),
+                                    foregroundColor: !_showPipelineView
+                                        ? const Color(EditingBayTokens.onAccent)
+                                        : const Color(
+                                            EditingBayTokens.textPrimary,
+                                          ),
+                                  ),
+                                  onPressed: () =>
+                                      setState(() => _showPipelineView = false),
+                                  child: const Text('队列摘要'),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minWidth: EditingBayTokens.minTouch,
+                                  minHeight: EditingBayTokens.minTouch,
+                                ),
+                                child: TextButton(
+                                  key: const Key('m4-taskbar-tab-pipeline'),
+                                  style: TextButton.styleFrom(
+                                    backgroundColor: _showPipelineView
+                                        ? const Color(EditingBayTokens.accent)
+                                        : const Color(
+                                            EditingBayTokens.surfaceRaised,
+                                          ),
+                                    foregroundColor: _showPipelineView
+                                        ? const Color(EditingBayTokens.onAccent)
+                                        : const Color(
+                                            EditingBayTokens.textPrimary,
+                                          ),
+                                  ),
+                                  onPressed: () =>
+                                      setState(() => _showPipelineView = true),
+                                  child: const Text('管线依赖详情'),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          minWidth: EditingBayTokens.minTouch,
-                          minHeight: EditingBayTokens.minTouch,
-                        ),
-                        child: TextButton(
-                          key: const Key('m4-taskbar-tab-pipeline'),
-                          style: TextButton.styleFrom(
-                            backgroundColor: _showPipelineView
-                                ? const Color(EditingBayTokens.accent)
-                                : const Color(EditingBayTokens.surfaceRaised),
-                            foregroundColor: _showPipelineView
-                                ? const Color(EditingBayTokens.onAccent)
-                                : const Color(EditingBayTokens.textPrimary),
+                      if (!_showPipelineView)
+                        BackgroundTaskCenterPanel(
+                          controller: controller,
+                          onClose: () => setState(() => _expanded = false),
+                        )
+                      else
+                        Container(
+                          key: const Key('m4-taskbar-pipeline-host'),
+                          child: BackgroundTaskPipelinePanel(
+                            controller: controller,
                           ),
-                          onPressed: () =>
-                              setState(() => _showPipelineView = true),
-                          child: const Text('管线依赖详情'),
                         ),
-                      ),
                     ],
                   ),
                 ),
               ),
-              if (!_showPipelineView)
-                BackgroundTaskCenterPanel(
-                  controller: controller,
-                  onClose: () => setState(() => _expanded = false),
-                )
-              else
-                ConstrainedBox(
-                  key: const Key('m4-taskbar-pipeline-host'),
-                  constraints: const BoxConstraints(maxHeight: 360),
-                  child: SingleChildScrollView(
-                    child: BackgroundTaskPipelinePanel(controller: controller),
-                  ),
-                ),
-            ],
             Material(
               key: const Key('pro-task-bar'),
               elevation: 2,
