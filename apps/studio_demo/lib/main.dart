@@ -15,6 +15,7 @@ import 'package:studio_editor_ui/audio_diagnostics_host_adapter.dart';
 import 'package:studio_editor_ui/caption_delivery_diagnostics_builder.dart';
 import 'package:studio_editor_ui/studio_desktop_shell_app.dart';
 import 'package:studio_peer_ui/compute_session_shell_telemetry_factory.dart';
+import 'package:studio_peer_ui/compute_session_shell_telemetry_stream_bridge.dart';
 import 'package:studio_editor_ui/studio_editor_ui.dart';
 import 'package:studio_editor_ui/collab_session_bind.dart';
 import 'package:studio_editor_ui/collab_peer_sync_bridge.dart';
@@ -215,6 +216,10 @@ Future<void> main(List<String> args) async {
     );
   }
 
+  final computeTelemetryBridge = ComputeSessionShellTelemetryStreamBridge(
+    hostKind: ComputeShellHostKind.desktopDemo,
+  );
+
   runApp(
     bool.fromEnvironment('STUDIO_SIGNED_IMPORT_PREVIEW')
         ? SkillImportHost(workspace: workspace)
@@ -223,10 +228,8 @@ Future<void> main(List<String> args) async {
                 AudioDiagnosticsHostAdapter.buildLinuxDesktopHostBundle(),
             captionDeliveryDiagnosticsResolver:
                 CaptionDeliveryDiagnosticsBuilder.resolveForSession,
-            computeTelemetry: ComputeSessionShellTelemetryFactory.buildForHost(
-              hostKind: ComputeShellHostKind.desktopDemo,
-              pairedPeerIds: const <String>[],
-            ).telemetry,
+            computeTelemetry: computeTelemetryBridge.latestTelemetry,
+            computeTelemetryEvents: computeTelemetryBridge.events,
             nativePeerPanel: PeerPanel(
               storageScope: workspace.peerStorageScope,
               lockPath: workspace.peerIdentityLockPath,
