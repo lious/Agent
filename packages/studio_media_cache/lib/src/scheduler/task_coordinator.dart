@@ -123,6 +123,22 @@ final class BackgroundTaskCoordinator {
 
   final Map<String, _InFlightTask> _inFlight = {};
   final Set<Future<void>> _pendingFutures = {};
+  final List<void Function(BackgroundMediaJob job, BackgroundTaskRunResult result)>
+      _completionListeners = [];
+
+  void addCompletionListener(
+    void Function(BackgroundMediaJob job, BackgroundTaskRunResult result)
+    listener,
+  ) {
+    _completionListeners.add(listener);
+  }
+
+  void removeCompletionListener(
+    void Function(BackgroundMediaJob job, BackgroundTaskRunResult result)
+    listener,
+  ) {
+    _completionListeners.remove(listener);
+  }
 
   void registerRunner(BackgroundTaskKind kind, BackgroundTaskRunner runner) {
     _runners[kind] = runner;
@@ -265,14 +281,17 @@ final class BackgroundTaskCoordinator {
     late final Future<void> future;
     future = () async {
       try {
-        await runner.run(context);
+        final runResult = await runner.run(context);
         if (token.isCanceled) {
           return;
         }
         final current = scheduler.job(job.jobId);
         if (current != null &&
             current.status == BackgroundMediaJobStatus.running) {
-          scheduler.complete(job.jobId);
+          final completed = scheduler.complete(job.jobId);
+          for (final listener in List.of(_completionListeners)) {
+            listener(completed, runResult);
+          }
         }
       } catch (error) {
         if (token.isCanceled) {

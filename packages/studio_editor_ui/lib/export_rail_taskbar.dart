@@ -82,7 +82,37 @@ class ProfessionalRenderQueueCore extends StatelessWidget {
                   key: c.session.staleExportJobIds.contains(job.id)
                       ? Key('pro-queue-job-stale-${job.id}')
                       : Key('pro-queue-job-label-${job.id}'),
+                  style: c.session.staleExportJobIds.contains(job.id)
+                      ? const TextStyle(color: Color(EditingBayTokens.statusWarn))
+                      : null,
                 ),
+                if (c.session.staleExportJobIds.contains(job.id))
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Semantics(
+                      button: true,
+                      label: '重新入队导出任务 ${job.outputName}',
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minWidth: EditingBayTokens.minTouch,
+                          minHeight: EditingBayTokens.minTouch,
+                        ),
+                        child: TextButton(
+                          key: Key('pro-queue-job-reenqueue-${job.id}'),
+                          onPressed: () {
+                            c.reEnqueueStaleExport(job.id);
+                            onChanged();
+                          },
+                          child: const Text(
+                            '重新入队',
+                            style: TextStyle(
+                              color: Color(EditingBayTokens.statusWarn),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 if (c.jobResults[job.id] != null)
                   Text(
                     '输出：${c.jobResults[job.id]!.outputPath}',
@@ -423,25 +453,36 @@ class ProfessionalTaskBar extends StatelessWidget {
           elevation: 2,
           color: Theme.of(context).colorScheme.surfaceContainerHighest,
           child: SizedBox(
-            height: 40,
+            height: EditingBayTokens.minTouch + 4,
             child: ListView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 8),
               children: [
-                TextButton(
-                  key: const Key('pro-task-bar-open-export'),
-                  onPressed: onOpenExport,
-                  child: Text('任务 ${jobs.length}'),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minWidth: EditingBayTokens.minTouch,
+                    minHeight: EditingBayTokens.minTouch,
+                  ),
+                  child: TextButton(
+                    key: const Key('pro-task-bar-open-export'),
+                    onPressed: onOpenExport,
+                    child: Text('任务 ${jobs.length}'),
+                  ),
                 ),
-                for (final job in jobs)
+                for (final job in jobs) ...[
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 4),
                     child: InputChip(
                       key: Key('pro-task-bar-job-${job.id}'),
                       label: Text(
                         '${job.outputName} ${(job.progress * 100).round()}%'
-                        '${controller.session.staleExportJobIds.contains(job.id) ? " ·需重入队" : ""}'
+                        '${controller.session.staleExportJobIds.contains(job.id) ? " · 工程已改，需重新入队" : ""}'
                         '${job.status.name == "failed" ? " ·失败" : ""}',
+                        style: controller.session.staleExportJobIds.contains(job.id)
+                            ? const TextStyle(
+                                color: Color(EditingBayTokens.statusWarn),
+                              )
+                            : null,
                       ),
                       onPressed: onOpenExport,
                       onDeleted: () async {
@@ -462,6 +503,30 @@ class ProfessionalTaskBar extends StatelessWidget {
                       ),
                     ),
                   ),
+                  if (controller.session.staleExportJobIds.contains(job.id))
+                    Semantics(
+                      button: true,
+                      label: '重新入队导出任务 ${job.outputName}',
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minWidth: EditingBayTokens.minTouch,
+                          minHeight: EditingBayTokens.minTouch,
+                        ),
+                        child: TextButton(
+                          key: Key('pro-task-bar-reenqueue-${job.id}'),
+                          onPressed: () {
+                            controller.reEnqueueStaleExport(job.id);
+                          },
+                          child: const Text(
+                            '重新入队',
+                            style: TextStyle(
+                              color: Color(EditingBayTokens.statusWarn),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ],
             ),
           ),

@@ -67,9 +67,49 @@ typedef ExportFontSnapshotCopier = Map<String, String> Function(
 );
 
 class ProfessionalWorkbenchController {
-  ProfessionalWorkbenchController(this.session);
+  ProfessionalWorkbenchController(this.session) {
+    backgroundCoordinator = BackgroundTaskCoordinator(
+      scheduler: session.backgroundScheduler,
+      clock: () => session.backgroundSchedulerClock(),
+    );
+    invalidationBridge = ProjectInvalidationBridge(
+      coordinator: backgroundCoordinator,
+      smartRenderCache: cache,
+      renderQueue: queue,
+      staleExportJobIds: session.staleExportJobIds,
+    );
+    session.addProjectChangeListener(_onSessionProjectChanged);
+  }
 
   final DesktopWorkbenchSession session;
+  late final BackgroundTaskCoordinator backgroundCoordinator;
+  late final ProjectInvalidationBridge invalidationBridge;
+
+  void _onSessionProjectChanged(ProjectChangeInput change) {
+    invalidationBridge.propagateChange(change);
+  }
+
+  /// One-click re-enqueue for a stale export job: enqueues a fresh job with the
+  /// same preset & outputSelection and clears stale markers without dialogs.
+  String reEnqueueStaleExport(String staleJobId) {
+    final oldJob = queue.job(staleJobId);
+    final preset = oldJob?.preset ?? exchange.ExportPreset.h264;
+    final selection =
+        oldJob?.outputSelection ?? const exchange.ExportOutputSelection.raw();
+    final newId = enqueue(preset, outputSelection: selection);
+    invalidationBridge.markExportReenqueued(
+      replacedJobId: staleJobId,
+      newJobId: newId,
+    );
+    session.refreshUi();
+    return newId;
+  }
+
+  /// Dismiss a stale export marker without re-enqueuing.
+  void dismissStaleExport(String staleJobId) {
+    invalidationBridge.dismissStaleExport(staleJobId);
+    session.refreshUi();
+  }
 
   /// Optional enqueue-time snapshot copier. Null: pin the live media-bin URI
   /// map when [requireExportMediaSnapshot] is false. Web sets the require flag
