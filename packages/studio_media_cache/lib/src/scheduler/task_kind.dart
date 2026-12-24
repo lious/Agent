@@ -146,6 +146,13 @@ enum BackgroundTaskKind {
       TaskResourceSlot.diskIo,
     },
   ),
+  projectArchive(
+    displayNameZh: '工程归档',
+    defaultPriority: MediaJobPriority.projectBackgroundProxy,
+    priorityWeight: 42,
+    costTier: BackgroundTaskCostTier.medium,
+    defaultResources: {TaskResourceSlot.diskIo},
+  ),
   remotePrerender(
     displayNameZh: '远端预渲染',
     defaultPriority: MediaJobPriority.remotePrerender,

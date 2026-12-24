@@ -133,6 +133,9 @@ final class BackgroundMediaJobScheduler {
   SchedulerRuntimeSignals? _signals;
   ThrottleDecision? _lastDecision;
   var _budgetBlocked = false;
+  var _manuallyPaused = false;
+
+  bool get isManuallyPaused => _manuallyPaused;
 
   IdleThrottlePolicy get policy => _policy;
   ResourcePool get resourcePool => _resourcePool;
@@ -387,6 +390,71 @@ final class BackgroundMediaJobScheduler {
       }
     }
     return List<BackgroundMediaJob>.unmodifiable(canceled);
+  }
+
+  /// Manually pause all active scheduling until [resumeScheduler] is called.
+  void pauseScheduler() {
+    if (_manuallyPaused) {
+      return;
+    }
+    _manuallyPaused = true;
+    _rebalance();
+  }
+
+  /// Resume scheduling after [pauseScheduler].
+  void resumeScheduler() {
+    if (!_manuallyPaused) {
+      return;
+    }
+    _manuallyPaused = false;
+    _rebalance();
+  }
+
+  /// Retry a failed or dependency-blocked job by moving it back into active scheduling.
+  BackgroundMediaJob retryFailed(String jobId) {
+    final current = _require(jobId);
+    if (current.status != BackgroundMediaJobStatus.failed &&
+        current.status != BackgroundMediaJobStatus.blockedByDependency) {
+      throw BackgroundSchedulerException(
+        BackgroundSchedulerErrorCode.jobNotFailed,
+        'Job $jobId is ${current.status.wireName}, not failed',
+      );
+    }
+    final updated = current.copyWith(
+      status: BackgroundMediaJobStatus.queued,
+      progress: 0.0,
+      clearError: true,
+      pauseReasons: const [],
+      clearWaitReason: true,
+      clearNextRetryAt: true,
+    );
+    _jobs[jobId] = updated;
+    _activeByFingerprint.putIfAbsent(current.fingerprint, () => jobId);
+    _rebalance();
+    return _jobs[jobId]!;
+  }
+
+  /// Remove completed and canceled jobs that are not referenced as an upstream
+  /// dependency by any remaining active job. Returns the number of jobs removed.
+  int clearFinished() {
+    final protectedIds = <String>{};
+    for (final job in _jobs.values) {
+      if (job.status.isActive) {
+        protectedIds.addAll(job.dependsOn);
+      }
+    }
+    final toRemove = <String>[];
+    for (final job in _jobs.values) {
+      if ((job.status == BackgroundMediaJobStatus.completed ||
+              job.status == BackgroundMediaJobStatus.canceled) &&
+          !protectedIds.contains(job.jobId)) {
+        toRemove.add(job.jobId);
+      }
+    }
+    for (final id in toRemove) {
+      _jobs.remove(id);
+    }
+    return toRemove.length;
   }
 
   /// Mark a single job as stale.
@@ -814,7 +882,7 @@ final class BackgroundMediaJobScheduler {
     final waitReasons = <String, String>{};
     var runningReserved = 0;
 
-    if (decision.allowedConcurrency > 0) {
+    if (!_manuallyPaused && decision.allowedConcurrency > 0) {
       for (final job in active) {
         // 1. Check retry backoff window
         if (job.nextRetryAt != null && signals.now.isBefore(job.nextRetryAt!)) {
@@ -884,6 +952,16 @@ final class BackgroundMediaJobScheduler {
             clearError: true,
             clearWaitReason: true,
             clearNextRetryAt: true,
+          );
+        }
+      } else if (_manuallyPaused) {
+        if (job.status != BackgroundMediaJobStatus.paused ||
+            !_sameReasons(job.pauseReasons, decision.reasons) ||
+            job.waitReason != 'MANUALLY_PAUSED') {
+          _jobs[job.jobId] = job.copyWith(
+            status: BackgroundMediaJobStatus.paused,
+            pauseReasons: decision.reasons,
+            waitReason: 'MANUALLY_PAUSED',
           );
         }
       } else if (decision.reasons.isNotEmpty) {

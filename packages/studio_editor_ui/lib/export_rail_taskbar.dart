@@ -5,6 +5,7 @@ library;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
+import 'background_task_center_panel.dart';
 import 'workbench_editing_bay_theme.dart';
 import 'package:studio_editor_ui/phase6_workbench_panels.dart';
 import 'package:studio_editor_ui/professional_workbench_controller.dart';
@@ -428,108 +429,162 @@ class ProfessionalDeliveryCheckPanel extends StatelessWidget {
   }
 }
 
-/// Phase-1 task bar: render queue progress only. Editing stays unblocked.
-class ProfessionalTaskBar extends StatelessWidget {
+/// Unified compact status pill & expandable in-page Background Task Center bar.
+/// Editing stays unblocked; zero modal dialogs; all touch targets >= 48x48dp.
+class ProfessionalTaskBar extends StatefulWidget {
   const ProfessionalTaskBar({
     super.key,
     required this.controller,
     required this.onOpenExport,
+    this.initiallyExpanded = false,
   });
 
   final ProfessionalWorkbenchController controller;
   final VoidCallback onOpenExport;
+  final bool initiallyExpanded;
+
+  @override
+  State<ProfessionalTaskBar> createState() => _ProfessionalTaskBarState();
+}
+
+class _ProfessionalTaskBarState extends State<ProfessionalTaskBar> {
+  late bool _expanded = widget.initiallyExpanded;
 
   @override
   Widget build(BuildContext context) {
+    final controller = widget.controller;
     return AnimatedBuilder(
       animation: controller.session,
       builder: (context, _) {
         final jobs = controller.queue.jobs;
-        if (jobs.isEmpty) {
+        final summary = buildTaskCenterSummary(controller);
+        if (summary.totalCount == 0 && !_expanded) {
           return const SizedBox.shrink(key: Key('pro-task-bar-empty'));
         }
-        return Material(
-          key: const Key('pro-task-bar'),
-          elevation: 2,
-          color: Theme.of(context).colorScheme.surfaceContainerHighest,
-          child: SizedBox(
-            height: EditingBayTokens.minTouch + 4,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              children: [
-                ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    minWidth: EditingBayTokens.minTouch,
-                    minHeight: EditingBayTokens.minTouch,
-                  ),
-                  child: TextButton(
-                    key: const Key('pro-task-bar-open-export'),
-                    onPressed: onOpenExport,
-                    child: Text('任务 ${jobs.length}'),
-                  ),
-                ),
-                for (final job in jobs) ...[
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: InputChip(
-                      key: Key('pro-task-bar-job-${job.id}'),
-                      label: Text(
-                        '${job.outputName} ${(job.progress * 100).round()}%'
-                        '${controller.session.staleExportJobIds.contains(job.id) ? " · 工程已改，需重新入队" : ""}'
-                        '${job.status.name == "failed" ? " ·失败" : ""}',
-                        style: controller.session.staleExportJobIds.contains(job.id)
-                            ? const TextStyle(
-                                color: Color(EditingBayTokens.statusWarn),
-                              )
-                            : null,
-                      ),
-                      onPressed: onOpenExport,
-                      onDeleted: () async {
-                        if (job.status.name == 'failed') {
-                          try {
-                            controller.queue.retry(job.id);
-                          } catch (_) {
-                            await controller.cancelRender(job.id);
-                          }
-                        } else {
-                          await controller.cancelRender(job.id);
-                        }
-                        controller.session.refreshUi();
-                      },
-                      deleteIcon: Icon(
-                        job.status.name == 'failed' ? Icons.refresh : Icons.close,
-                        size: 16,
-                      ),
-                    ),
-                  ),
-                  if (controller.session.staleExportJobIds.contains(job.id))
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (_expanded)
+              BackgroundTaskCenterPanel(
+                controller: controller,
+                onClose: () => setState(() => _expanded = false),
+              ),
+            Material(
+              key: const Key('pro-task-bar'),
+              elevation: 2,
+              color: const Color(EditingBayTokens.surfaceRaised),
+              child: SizedBox(
+                height: EditingBayTokens.minTouch + 4,
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Row(
+                    children: [
                     Semantics(
                       button: true,
-                      label: '重新入队导出任务 ${job.outputName}',
+                      label: _expanded ? '收起后台任务中心' : '展开后台任务中心',
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(
                           minWidth: EditingBayTokens.minTouch,
                           minHeight: EditingBayTokens.minTouch,
                         ),
                         child: TextButton(
-                          key: Key('pro-task-bar-reenqueue-${job.id}'),
-                          onPressed: () {
-                            controller.reEnqueueStaleExport(job.id);
-                          },
-                          child: const Text(
-                            '重新入队',
+                          key: const Key('pro-task-bar-toggle-center'),
+                          onPressed: () => setState(() => _expanded = !_expanded),
+                          child: Text(
+                            formatTaskBarPillSummary(summary),
                             style: TextStyle(
-                              color: Color(EditingBayTokens.statusWarn),
+                              color: summary.failedCount > 0
+                                  ? const Color(EditingBayTokens.statusError)
+                                  : (summary.isPlaybackPaused ||
+                                          summary.staleExportCount > 0
+                                      ? const Color(EditingBayTokens.statusWarn)
+                                      : const Color(EditingBayTokens.accent)),
                             ),
                           ),
                         ),
                       ),
                     ),
-                ],
-              ],
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minWidth: EditingBayTokens.minTouch,
+                        minHeight: EditingBayTokens.minTouch,
+                      ),
+                      child: TextButton(
+                        key: const Key('pro-task-bar-open-export'),
+                        onPressed: widget.onOpenExport,
+                        child: Text('导出 ${jobs.length}'),
+                      ),
+                    ),
+                    for (final job in jobs) ...[
+                      if (controller.session.staleExportJobIds.contains(job.id))
+                        Semantics(
+                          button: true,
+                          label: '重新入队导出任务 ${job.outputName}',
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              minWidth: EditingBayTokens.minTouch,
+                              minHeight: EditingBayTokens.minTouch,
+                            ),
+                            child: TextButton(
+                              key: Key('pro-task-bar-reenqueue-${job.id}'),
+                              onPressed: () {
+                                controller.reEnqueueStaleExport(job.id);
+                              },
+                              child: const Text(
+                                '重新入队',
+                                style: TextStyle(
+                                  color: Color(EditingBayTokens.statusWarn),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: InputChip(
+                          key: Key('pro-task-bar-job-${job.id}'),
+                          label: Text(
+                            '${job.outputName} ${(job.progress * 100).round()}%'
+                            '${controller.session.staleExportJobIds.contains(job.id) ? " · 工程已改，需重新入队" : ""}'
+                            '${job.status.name == "failed" ? " ·失败" : ""}',
+                            style: controller.session.staleExportJobIds.contains(
+                                  job.id,
+                                )
+                                ? const TextStyle(
+                                    color: Color(EditingBayTokens.statusWarn),
+                                  )
+                                : null,
+                          ),
+                          onPressed: widget.onOpenExport,
+                          onDeleted: () async {
+                            if (job.status.name == 'failed') {
+                              try {
+                                controller.queue.retry(job.id);
+                              } catch (_) {
+                                await controller.cancelRender(job.id);
+                              }
+                            } else {
+                              await controller.cancelRender(job.id);
+                            }
+                            controller.session.refreshUi();
+                          },
+                          deleteIcon: Icon(
+                            job.status.name == 'failed'
+                                ? Icons.refresh
+                                : Icons.close,
+                            size: 16,
+                          ),
+                        ),
+                      ),
+                    ],
+                    ],
+                  ),
+                ),
+              ),
             ),
-          ),
+          ],
         );
       },
     );
