@@ -1258,6 +1258,7 @@ final class StudioWorkspace {
         layerCoverage: true,
         allowTransparentStillMaskTransform:
             _isolatedLegIsDissolveOnly(document.toJson(), doc, time),
+        isIsolatedTransitionLeg: true,
       ),
       composeVideoTrackStack: _media!.composeVideoTrackStackAsync,
       admitPictureSamplingDocument: admitWorkbenchMediaForPictureSampling,
@@ -1409,6 +1410,7 @@ final class StudioWorkspace {
     TimelineVideoPoint point,
     SourcePreviewFrame frame, {
     required bool layerCoverage,
+    bool isIsolatedTransitionLeg = false,
   }) async {
     final assetId = point.assetId;
     if (assetId == null) return frame;
@@ -1429,11 +1431,17 @@ final class StudioWorkspace {
         inTransitionWindow: point.secondary != null,
       );
     } on StudioException catch (e) {
-      // PEC G36: non-identity mask transform outside transitions is handled
-      // later by _applyClipMaskIfAny; let the frame through.
+      // PEC G36 / G49: non-identity mask transform or transform keyframes
+      // outside transitions is handled later by _applyClipMaskIfAny.
       final g36 = e.code == 'UNSUPPORTED_EDIT_TECHNIQUE' &&
           point.secondary == null &&
-          _clipMaskTransformAdmitted(json, point.clipId);
+          (_clipMaskTransformAdmitted(json, point.clipId) ||
+              _clipMaskTransformKeyframesAdmitted(
+                json,
+                assetDocument,
+                point.clipId,
+                isIsolatedTransitionLeg: isIsolatedTransitionLeg,
+              ));
       if (!g36) {
         if (e.code != 'UNSUPPORTED_EDIT_TECHNIQUE' ||
             point.secondary != null ||
@@ -1479,10 +1487,16 @@ final class StudioWorkspace {
         inTransitionWindow: point.secondary != null,
       );
     } on StudioException catch (e) {
-      // PEC G36 / G46: see above.
+      // PEC G36 / G46 / G49: see above.
       if (e.code != 'UNSUPPORTED_EDIT_TECHNIQUE' ||
           point.secondary != null ||
           (!_clipMaskTransformAdmitted(json, point.clipId) &&
+              !_clipMaskTransformKeyframesAdmitted(
+                json,
+                assetDocument,
+                point.clipId,
+                isIsolatedTransitionLeg: isIsolatedTransitionLeg,
+              ) &&
               !_clipMaskTransformEffectsAdmitted(
                 json,
                 assetDocument,
@@ -1504,6 +1518,7 @@ final class StudioWorkspace {
         frame,
         assetId,
         layerCoverage: layerCoverage,
+        isIsolatedTransitionLeg: isIsolatedTransitionLeg,
       );
     }
     Map? asset;
@@ -1617,6 +1632,7 @@ final class StudioWorkspace {
     SourcePreviewFrame frame,
     String assetId, {
     required bool layerCoverage,
+    bool isIsolatedTransitionLeg = false,
   }) async {
     var g28Eligible = false;
     try {
@@ -1629,12 +1645,18 @@ final class StudioWorkspace {
         inTransitionWindow: point.secondary != null,
       );
     } on StudioException catch (e) {
-      // PEC G36 / G46: a non-identity mask transform or G34/G46 mask+effects
-      // clip is not a G28 mask; return the frame unchanged so
-      // _applyClipMaskIfAny applies (or refuses) it.
+      // PEC G36 / G46 / G49: a non-identity mask transform, transform
+      // keyframes, or G34/G46 mask+effects clip is not a G28 mask; return the
+      // frame unchanged so _applyClipMaskIfAny applies (or refuses) it.
       if (e.code != 'UNSUPPORTED_EDIT_TECHNIQUE' ||
           point.secondary != null ||
           (!_clipMaskTransformAdmitted(json, point.clipId) &&
+              !_clipMaskTransformKeyframesAdmitted(
+                json,
+                assetDocument,
+                point.clipId,
+                isIsolatedTransitionLeg: isIsolatedTransitionLeg,
+              ) &&
               !_clipMaskTransformEffectsAdmitted(
                 json,
                 assetDocument,
@@ -1723,6 +1745,7 @@ final class StudioWorkspace {
     ProjectDocument? assetDocument,
     bool allowSourceCanvasMismatch = false,
     bool allowTransparentStill = false,
+    bool isIsolatedTransitionLeg = false,
   }) async {
     final handled = _g28HandledFrame;
     if (handled != null && identical(handled, frame)) {
@@ -1847,6 +1870,22 @@ final class StudioWorkspace {
         assetDocument: assetDocument ?? document,
         allowSourceCanvasMismatch: allowSourceCanvasMismatch,
         layerCoverage: layerCoverage,
+      );
+    }
+    // PEC G49: clip mask with own transform keyframes (hold / linear),
+    // non-transition legs, video or opaque still, identity/absent same-clip
+    // effects.
+    final g49Spec = clipMaskTransformKeyframesSpec(json, point.clipId);
+    if (g49Spec != null) {
+      return _applyKeyframedClipMaskIfAny(
+        json,
+        assetDocument ?? document,
+        point,
+        frame,
+        g49Spec,
+        time: time,
+        layerCoverage: layerCoverage,
+        isIsolatedTransitionLeg: isIsolatedTransitionLeg,
       );
     }
     // PEC G36: mask with non-identity invertible static transform, same-clip
@@ -2087,6 +2126,172 @@ final class StudioWorkspace {
     } on StudioException {
       return false;
     }
+  }
+
+  /// PEC G49: true when [clipId] carries an admitted transform-keyframed mask
+  /// on a non-transition leg (never an isolated transition leg).
+  bool _clipMaskTransformKeyframesAdmitted(
+    Map<String, dynamic> json,
+    ProjectDocument assetDocument,
+    String clipId, {
+    required bool isIsolatedTransitionLeg,
+  }) {
+    if (isIsolatedTransitionLeg) return false;
+    if (_clipIsTransitionLeg(json, clipId) ||
+        _clipIsNonDissolveTransitionLeg(json, clipId)) {
+      return false;
+    }
+    final assetJson = assetDocument.toJson();
+    if (_clipIsTransitionLeg(assetJson, clipId) ||
+        _clipIsNonDissolveTransitionLeg(assetJson, clipId)) {
+      return false;
+    }
+    try {
+      return clipMaskTransformKeyframesSpec(json, clipId) != null;
+    } on StudioException {
+      return false;
+    }
+  }
+
+  /// PEC G49: apply a transform-keyframed clip mask at the quantized delivery
+  /// frame time, reusing the G26 pixel path when the evaluated transform is
+  /// identity and the G36 pixel path otherwise. Transition legs (both in-window
+  /// and out-of-window, including isolated legs) and transparent /
+  /// undeterminable stills fail closed with UNSUPPORTED_EDIT_TECHNIQUE.
+  Future<SourcePreviewFrame> _applyKeyframedClipMaskIfAny(
+    Map<String, dynamic> json,
+    ProjectDocument assetDocument,
+    TimelineVideoPoint point,
+    SourcePreviewFrame frame,
+    ClipMaskKeyframesSpec spec, {
+    required Q? time,
+    required bool layerCoverage,
+    required bool isIsolatedTransitionLeg,
+  }) async {
+    final assetJson = assetDocument.toJson();
+    if (isIsolatedTransitionLeg ||
+        time == null ||
+        _clipIsTransitionLeg(json, point.clipId) ||
+        _clipIsNonDissolveTransitionLeg(json, point.clipId) ||
+        _clipIsTransitionLeg(assetJson, point.clipId) ||
+        _clipIsNonDissolveTransitionLeg(assetJson, point.clipId)) {
+      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+    }
+    final assetId = point.assetId;
+    if (assetId != null) {
+      Map? asset;
+      for (final a in assetJson['assets'] as List) {
+        if (a is Map && a['id'] == assetId) {
+          asset = a;
+          break;
+        }
+      }
+      if (asset != null && asset['kind'] == 'image') {
+        final hash = asset['originalBlobHash'];
+        if (hash is! String) {
+          throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+        }
+        final bytes = await (await resolveBlob(hash)).readAsBytes();
+        final img = decodeStillAlphaPng(bytes);
+        final opaque = img != null
+            ? !img.hasTransparency
+            : _isOpaqueNoTrnsPng(bytes);
+        if (!opaque) {
+          throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+        }
+      }
+    }
+    Map? clip;
+    Map? seq;
+    for (final s in json['sequences'] as List) {
+      if (s is! Map) continue;
+      for (final t in s['tracks'] as List) {
+        if (t is! Map) continue;
+        for (final c in t['items'] as List) {
+          if (c is Map && c['id'] == point.clipId) {
+            clip = c;
+            seq = s;
+            break;
+          }
+        }
+        if (clip != null) break;
+      }
+      if (clip != null) break;
+    }
+    if (clip == null || seq == null) {
+      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+    }
+    final fr = seq['frameRate'] as Map;
+    final fps = FrameRate(fr['n'] as int, fr['d'] as int);
+    final deliveryTime = fps.quantize(time, Rounding.floor);
+    final clipStart = Q.fromJson(clip['timelineRange']['start']);
+    final transform = clipMaskTransformAt(spec, deliveryTime - clipStart);
+    final det = transform[0] * transform[3] - transform[1] * transform[2];
+    if (!det.isFinite || det.abs() <= 1e-12) {
+      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+    }
+    var mask = _clipMaskCache[spec.blobHash];
+    if (mask == null) {
+      final file = await resolveBlob(spec.blobHash);
+      mask = decodeMaskGrayPng(await file.readAsBytes());
+      _clipMaskCache[spec.blobHash] = mask;
+    }
+    if (mask.width != frame.width || mask.height != frame.height) {
+      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+    }
+    final Uint8List rgba;
+    if (isIdentityMaskTransform(transform)) {
+      rgba = layerCoverage
+          ? applyClipMaskToCoverageLayer(
+              rgba: frame.rgba,
+              width: frame.width,
+              height: frame.height,
+              maskGray: mask.gray,
+              maskWidth: mask.width,
+              maskHeight: mask.height,
+              invert: spec.invert,
+            )
+          : applyClipMaskToBlackComposite(
+              rgba: frame.rgba,
+              width: frame.width,
+              height: frame.height,
+              maskGray: mask.gray,
+              maskWidth: mask.width,
+              maskHeight: mask.height,
+              invert: spec.invert,
+            );
+    } else {
+      rgba = layerCoverage
+          ? applyTransformedClipMaskToCoverageLayer(
+              rgba: frame.rgba,
+              width: frame.width,
+              height: frame.height,
+              maskGray: mask.gray,
+              maskWidth: mask.width,
+              maskHeight: mask.height,
+              transform: transform,
+              invert: spec.invert,
+            )
+          : applyTransformedClipMaskToBlackComposite(
+              rgba: frame.rgba,
+              width: frame.width,
+              height: frame.height,
+              maskGray: mask.gray,
+              maskWidth: mask.width,
+              maskHeight: mask.height,
+              transform: transform,
+              invert: spec.invert,
+            );
+    }
+    return SourcePreviewFrame({
+      'width': frame.width,
+      'height': frame.height,
+      'rgba': rgba,
+      'pts': frame.pts.toString(),
+      'startPts': frame.startPts.toString(),
+      'timeBase': frame.timeBase.toJson(),
+      'packetsRead': frame.packetsRead,
+    });
   }
 
   /// PEC G38: true when [clipId] carries an admitted non-identity-transform
@@ -2862,6 +3067,7 @@ final class StudioWorkspace {
       allowSourceCanvasMismatch: allowSourceCanvasMismatch,
       layerCoverage: layerCoverage,
       allowTransparentStillMaskTransform: allowTransparentStillMaskTransform,
+      isIsolatedTransitionLeg: true,
     );
   }
 
@@ -3197,6 +3403,9 @@ final class StudioWorkspace {
     /// PEC G40: false for isolated transition legs (transparent still +
     /// non-identity mask transform stays refused there).
     bool allowTransparentStillMaskTransform = true,
+    /// PEC G49: true when sampling an isolated transition leg whose document
+    /// has stripped track transitions; keeps G49 refused on transition legs.
+    bool isIsolatedTransitionLeg = false,
   }) async {
     _requireMedia();
     _requireTransformAdapter(document);
@@ -3294,6 +3503,7 @@ final class StudioWorkspace {
       point,
       result,
       layerCoverage: layerCoverage,
+      isIsolatedTransitionLeg: isIsolatedTransitionLeg,
     );
     final masked = await _applyClipMaskIfAny(
       document,
@@ -3304,6 +3514,7 @@ final class StudioWorkspace {
       assetDocument: assetDocument ?? document,
       allowSourceCanvasMismatch: allowSourceCanvasMismatch,
       allowTransparentStill: allowTransparentStillMaskTransform,
+      isIsolatedTransitionLeg: isIsolatedTransitionLeg,
     );
     if (trackLiveProject && current.hash != liveAtStart.hash) {
       throw const StudioException('PREVIEW_PROJECT_CHANGED');
@@ -5521,6 +5732,7 @@ final class StudioWorkspace {
                   sampledLeg,
                   time,
                 ),
+                isIsolatedTransitionLeg: true,
               );
             },
             composeVideoTrackStack: _media!.composeVideoTrackStackAsync,

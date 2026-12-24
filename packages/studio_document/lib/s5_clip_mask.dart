@@ -5,6 +5,7 @@ import 'package:studio_contracts/studio_contracts.dart';
 import 'effect_registry.dart';
 import 's5_clip_mask_effects.dart';
 import 's5_clip_mask_transform.dart';
+import 's5_clip_mask_keyframes.dart';
 import 's5_clip_mask_transform_effects.dart';
 import 's5_video_track_stack.dart';
 
@@ -173,7 +174,20 @@ bool isSkippableClipMask(
                         null &&
                     clipMaskSameClipEffectsActive(project, id);
               } on StudioException catch (e4) {
-                if (e4.code == 'UNSUPPORTED_EDIT_TECHNIQUE') return false;
+                if (e4.code == 'UNSUPPORTED_EDIT_TECHNIQUE') {
+                  // PEC G49: clip mask with own transform keyframes
+                  // (hold / linear) and identity/absent same-clip effects.
+                  try {
+                    return clipMaskTransformKeyframesSpec(
+                          project,
+                          clip['id'] as String,
+                        ) !=
+                        null;
+                  } on StudioException catch (e5) {
+                    if (e5.code == 'UNSUPPORTED_EDIT_TECHNIQUE') return false;
+                    rethrow;
+                  }
+                }
                 rethrow;
               }
             }
