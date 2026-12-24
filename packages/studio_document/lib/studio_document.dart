@@ -1,3 +1,4 @@
+export 'project_asset_resolver.dart';
 export 'timeline_snap.dart';
 export 'effect_registry.dart';
 export 'definition_fingerprint.dart';

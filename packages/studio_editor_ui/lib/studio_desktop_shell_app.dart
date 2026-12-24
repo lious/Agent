@@ -98,6 +98,8 @@ class StudioDesktopShellApp extends StatefulWidget {
     this.mediaProbe,
     this.proxyGenerator,
     this.mediaExists,
+    this.projectRootForDraft,
+    this.findAssetByHash,
     this.proxyTranscoder,
     this.preRenderExecutor,
     this.packTransferDelegate,
@@ -159,6 +161,8 @@ class StudioDesktopShellApp extends StatefulWidget {
   final MediaProbe? mediaProbe;
   final ProxyGeneratorPort? proxyGenerator;
   final Future<bool> Function(String)? mediaExists;
+  final String Function(String draftId)? projectRootForDraft;
+  final String? Function(String sourceHash, String directory)? findAssetByHash;
   final ProxyTranscoderPort? proxyTranscoder;
   final PreRenderExecutorPort? preRenderExecutor;
   final ModelPackTransferDelegate? packTransferDelegate;
@@ -249,6 +253,7 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
   bool _loading = false;
   bool _storageBlocked = false;
   String saveStatus = '尚未保存';
+  final Map<String, Map<String, dynamic>> legacyDraftBackups = <String, Map<String, dynamic>>{};
   Future<void> _writes = Future.value();
 
   Future<void> _load() async {
@@ -559,12 +564,26 @@ playHost = null;
       prefabId: draft.prefabId,
       prefabLabel: draft.prefabLabel,
     );
-    if (draft.project.isNotEmpty &&
-        !session.restoreProjectJson(draft.project)) {
-      saveStatus = '工程快照损坏；已回退内存工程';
+    if (widget.projectRootForDraft != null) {
+      session.projectRoot = widget.projectRootForDraft!(draft.id);
+    }
+    if (draft.project.isNotEmpty) {
+      if (!session.restoreProjectJson(
+        draft.project,
+        findByHash: widget.findAssetByHash,
+      )) {
+        saveStatus = '工程快照损坏；已回退内存工程';
+      } else if (session.lastMigrationReport?.hadLegacyAbsolutePaths == true &&
+          !legacyDraftBackups.containsKey(draft.id)) {
+        legacyDraftBackups[draft.id] = Map<String, dynamic>.from(draft.project);
+      }
     }
     _syncing = false;
     setState(() => route = StudioDesktopRoute.workbench);
+    if (widget.mediaExists != null &&
+        (session.media.isNotEmpty || session.captionSidecars.isNotEmpty)) {
+      await session.detectOfflineMedia(widget.mediaExists!);
+    }
     await _rebindCollabToOpenDraft(draft);
     if (mounted) setState(() {});
   }

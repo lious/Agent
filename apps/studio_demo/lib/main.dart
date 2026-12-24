@@ -278,6 +278,7 @@ Future<void> main(List<String> args) async {
             },
             mediaProbe: FfmpegMediaProbe().inspect,
             mediaExists: (uri) => File(uri).exists(),
+            projectRootForDraft: (draftId) => '$root/projects/$draftId',
             proxyGenerator: FfmpegProxyGenerator(
               cacheDirectory: '$root/media-cache/proxies',
             ),

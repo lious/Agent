@@ -3,6 +3,7 @@
 /// This library does not import dart:io and can be used by Linux and Web.
 library;
 
+import 'package:studio_document/project_asset_resolver.dart';
 import 'package:studio_media_cache/studio_media_cache.dart';
 
 import 'workbench_motion_language.dart';
@@ -82,6 +83,67 @@ final class WorkbenchClip {
     sourceInUs: sourceInUs ?? this.sourceInUs,
     assetId: assetId,
   );
+}
+
+
+/// Portable subtitle sidecar reference stored under `projectRoot/captions/`.
+final class WorkbenchCaptionSidecar {
+  const WorkbenchCaptionSidecar({
+    required this.id,
+    required this.uri,
+    required this.format,
+    required this.hash,
+    this.offline = false,
+  });
+
+  final String id;
+  final String uri;
+  final String format;
+  final String hash;
+  final bool offline;
+
+  WorkbenchCaptionSidecar copyWith({String? uri, bool? offline}) =>
+      WorkbenchCaptionSidecar(
+        id: id,
+        uri: uri ?? this.uri,
+        format: format,
+        hash: hash,
+        offline: offline ?? this.offline,
+      );
+
+  Map<String, dynamic> toJson({String? serializedUri}) => {
+    'id': id,
+    'uri': serializedUri ?? uri,
+    'format': format,
+    'hash': hash,
+    'offline': offline,
+  };
+
+  factory WorkbenchCaptionSidecar.fromJson(Map<String, dynamic> d) =>
+      WorkbenchCaptionSidecar(
+        id: d['id'] as String,
+        uri: d['uri'] as String,
+        format: d['format'] as String? ?? 'srt',
+        hash: d['hash'] as String? ?? '',
+        offline: d['offline'] as bool? ?? false,
+      );
+}
+
+/// Summary of legacy absolute-path migration performed during [restoreProjectJson].
+final class ProjectAssetMigrationReport {
+  const ProjectAssetMigrationReport({
+    required this.hadLegacyAbsolutePaths,
+    required this.migratedCount,
+    required this.offlineEntryIds,
+    required this.missingFontRefs,
+    required this.droppedUnresolvedProxies,
+  });
+
+  final bool hadLegacyAbsolutePaths;
+  final int migratedCount;
+  final List<String> offlineEntryIds;
+  final List<String> missingFontRefs;
+  final int droppedUnresolvedProxies;
 }
 
 final class WorkbenchTrack {
@@ -369,6 +431,95 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   /// Media-bin original file URIs keyed by media-bin id. Unlike
   /// [mediaSources] this ignores proxyMode / proxyOverride, so program audio
   /// reads the same original file that product picture sampling uses.
+
+  /// Runtime-only sandbox root injected by the host. Never written to draft JSON.
+  String? projectRoot;
+
+  /// Pure-Dart path resolver for portable relative-path serialization.
+  ProjectAssetResolver assetResolver = const ProjectAssetResolver();
+
+  /// Migration summary from the most recent [restoreProjectJson] call.
+  ProjectAssetMigrationReport? lastMigrationReport;
+
+  List<WorkbenchCaptionSidecar> _captionSidecars = const [];
+  Map<String, String> _fontRefUris = const {};
+
+  List<WorkbenchCaptionSidecar> get captionSidecars =>
+      List.unmodifiable(_captionSidecars);
+
+  Map<String, String> get fontRefUriById => Map.unmodifiable(_fontRefUris);
+
+  void putCaptionSidecar(WorkbenchCaptionSidecar sidecar) {
+    _pushUndo();
+    _captionSidecars = [
+      ..._captionSidecars.where((s) => s.id != sidecar.id),
+      sidecar,
+    ];
+    notifyListeners();
+  }
+
+  void putFontRefUri(String fontRef, String uri) {
+    _pushUndo();
+    _fontRefUris = {..._fontRefUris, fontRef: uri};
+    notifyListeners();
+  }
+
+  /// Active offline detection (CapCut / 剪映 semantics): called immediately on
+  /// draft open so missing media displays the inline offline banner & Relink.
+  Future<void> detectOfflineMedia(Future<bool> Function(String uri) exists) async {
+    if (_media.isNotEmpty) {
+      final before = _media;
+      final detected = await const OfflineRelinkService().detect(before, exists);
+      if (identical(_media, before)) {
+        refreshMediaStatus(detected);
+      }
+    }
+    if (_captionSidecars.isNotEmpty) {
+      final updated = <WorkbenchCaptionSidecar>[];
+      var changed = false;
+      for (final sidecar in _captionSidecars) {
+        final online = await exists(sidecar.uri);
+        if (sidecar.offline != !online) changed = true;
+        updated.add(sidecar.copyWith(offline: !online));
+      }
+      if (changed) {
+        _captionSidecars = updated;
+        notifyListeners();
+      }
+    }
+  }
+
+  String _serializePortableUri(String uri, {required String fallbackRelative}) {
+    final root = projectRoot;
+    if (root == null || root.isEmpty) return uri;
+    try {
+      return assetResolver.toRelative(uri, projectRoot: root);
+    } on ProjectAssetPathException {
+      return assetResolver.normalizeRelative(fallbackRelative);
+    }
+  }
+
+  Map<String, dynamic> _serializeMediaEntry(MediaBinEntry entry) {
+    final root = projectRoot;
+    if (root == null || root.isEmpty) return entry.toJson();
+    final json = entry.toJson();
+    json['uri'] = _serializePortableUri(
+      entry.source.uri,
+      fallbackRelative: 'originals/${entry.source.sourceHash}',
+    );
+    json['proxies'] = [
+      for (final p in entry.proxies)
+        {
+          ...p.toJson(),
+          'uri': _serializePortableUri(
+            p.uri,
+            fallbackRelative: 'proxies/${p.sourceHash}-${p.mode.name}.mkv',
+          ),
+        },
+    ];
+    return json;
+  }
+
   Map<String, String> get originalMediaBinUriByAssetId => {
     for (final entry in _media) entry.id: entry.source.uri,
   };
@@ -1490,7 +1641,25 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
 
   Map<String, dynamic> toProjectJson() => {
     'professional': professionalData,
-    'media': [for (final e in _media) e.toJson()],
+    'media': [for (final e in _media) _serializeMediaEntry(e)],
+    if (_captionSidecars.isNotEmpty)
+      'captionSidecars': [
+        for (final c in _captionSidecars)
+          c.toJson(
+            serializedUri: _serializePortableUri(
+              c.uri,
+              fallbackRelative: 'captions/${c.id}.${c.format}',
+            ),
+          ),
+      ],
+    if (_fontRefUris.isNotEmpty)
+      'fontRefUris': {
+        for (final e in _fontRefUris.entries)
+          e.key: _serializePortableUri(
+            e.value,
+            fallbackRelative: 'fonts/${e.key}.ttf',
+          ),
+      },
     'proxyMode': proxyMode.name,
     'playheadUs': playheadUs,
     'inPointUs': inPointUs,
@@ -1551,7 +1720,11 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     ],
   };
 
-  bool restoreProjectJson(Map<String, dynamic> json) {
+  bool restoreProjectJson(
+    Map<String, dynamic> json, {
+    String? previousProjectRoot,
+    String? Function(String sourceHash, String directory)? findByHash,
+  }) {
     try {
       final clips = [
         for (final c in json['clips'] as List)
@@ -1655,10 +1828,177 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
           tracks.any((t) => !t.gainDb.isFinite)) {
         return false;
       }
-      final loadedMedia = [
+      var hadLegacyAbsolutePaths = false;
+      var migratedCount = 0;
+      final offlineEntryIds = <String>[];
+      final missingFontRefs = <String>[];
+      var droppedUnresolvedProxies = 0;
+      final root = projectRoot;
+
+      final rawMedia = [
         for (final e in json['media'] as List? ?? [])
           MediaBinEntry.fromJson(Map<String, dynamic>.from(e as Map)),
       ];
+      final loadedMedia = <MediaBinEntry>[];
+      for (final entry in rawMedia) {
+        if (root == null || root.isEmpty) {
+          loadedMedia.add(entry);
+          continue;
+        }
+        String resolvedUri = entry.source.uri;
+        bool isOffline = entry.offline;
+        final kind = assetResolver.classifyLegacy(entry.source.uri);
+        if (kind == LegacyAssetPathKind.relative) {
+          resolvedUri = assetResolver.resolve(
+            entry.source.uri,
+            projectRoot: root,
+          );
+        } else {
+          hadLegacyAbsolutePaths = true;
+          final extracted =
+              assetResolver.tryExtractLegacyRelative(
+                entry.source.uri,
+                previousProjectRoot: previousProjectRoot,
+              ) ??
+              findByHash?.call(entry.source.sourceHash, 'originals');
+          if (extracted != null) {
+            resolvedUri = assetResolver.resolve(extracted, projectRoot: root);
+            migratedCount++;
+          } else {
+            isOffline = true;
+            offlineEntryIds.add(entry.id);
+          }
+        }
+
+        final resolvedProxies = <ProxyArtifact>[];
+        for (final proxy in entry.proxies) {
+          final pKind = assetResolver.classifyLegacy(proxy.uri);
+          if (pKind == LegacyAssetPathKind.relative) {
+            resolvedProxies.add(
+              ProxyArtifact(
+                uri: assetResolver.resolve(proxy.uri, projectRoot: root),
+                sourceHash: proxy.sourceHash,
+                hash: proxy.hash,
+                mode: proxy.mode,
+                width: proxy.width,
+                height: proxy.height,
+              ),
+            );
+          } else {
+            hadLegacyAbsolutePaths = true;
+            final pExtracted =
+                assetResolver.tryExtractLegacyRelative(
+                  proxy.uri,
+                  previousProjectRoot: previousProjectRoot,
+                ) ??
+                findByHash?.call(proxy.sourceHash, 'proxies');
+            if (pExtracted != null) {
+              resolvedProxies.add(
+                ProxyArtifact(
+                  uri: assetResolver.resolve(pExtracted, projectRoot: root),
+                  sourceHash: proxy.sourceHash,
+                  hash: proxy.hash,
+                  mode: proxy.mode,
+                  width: proxy.width,
+                  height: proxy.height,
+                ),
+              );
+              migratedCount++;
+            } else {
+              // Proxies are regenerable cache; drop unresolved legacy path.
+              droppedUnresolvedProxies++;
+            }
+          }
+        }
+
+        loadedMedia.add(
+          entry.copyWith(
+            source: MediaCacheSource(
+              assetId: entry.source.assetId,
+              sourceHash: entry.source.sourceHash,
+              uri: resolvedUri,
+              durationUs: entry.source.durationUs,
+              sampleRate: entry.source.sampleRate,
+              channels: entry.source.channels,
+            ),
+            offline: isOffline,
+            proxies: resolvedProxies,
+          ),
+        );
+      }
+
+      final rawCaptions = [
+        for (final c in json['captionSidecars'] as List? ?? [])
+          WorkbenchCaptionSidecar.fromJson(Map<String, dynamic>.from(c as Map)),
+      ];
+      final loadedCaptions = <WorkbenchCaptionSidecar>[];
+      for (final cap in rawCaptions) {
+        if (root == null || root.isEmpty) {
+          loadedCaptions.add(cap);
+          continue;
+        }
+        final cKind = assetResolver.classifyLegacy(cap.uri);
+        if (cKind == LegacyAssetPathKind.relative) {
+          loadedCaptions.add(
+            cap.copyWith(
+              uri: assetResolver.resolve(cap.uri, projectRoot: root),
+            ),
+          );
+        } else {
+          hadLegacyAbsolutePaths = true;
+          final cExtracted =
+              assetResolver.tryExtractLegacyRelative(
+                cap.uri,
+                previousProjectRoot: previousProjectRoot,
+              ) ??
+              (cap.hash.isNotEmpty
+                  ? findByHash?.call(cap.hash, 'captions')
+                  : null);
+          if (cExtracted != null) {
+            loadedCaptions.add(
+              cap.copyWith(
+                uri: assetResolver.resolve(cExtracted, projectRoot: root),
+              ),
+            );
+            migratedCount++;
+          } else {
+            loadedCaptions.add(cap.copyWith(offline: true));
+            offlineEntryIds.add(cap.id);
+          }
+        }
+      }
+
+      final rawFonts = json['fontRefUris'] as Map? ?? const {};
+      final loadedFonts = <String, String>{};
+      for (final entry in rawFonts.entries) {
+        final key = entry.key as String;
+        final val = entry.value as String;
+        if (root == null || root.isEmpty) {
+          loadedFonts[key] = val;
+          continue;
+        }
+        final fKind = assetResolver.classifyLegacy(val);
+        if (fKind == LegacyAssetPathKind.relative) {
+          loadedFonts[key] = assetResolver.resolve(val, projectRoot: root);
+        } else {
+          hadLegacyAbsolutePaths = true;
+          final fExtracted =
+              assetResolver.tryExtractLegacyRelative(
+                val,
+                previousProjectRoot: previousProjectRoot,
+              ) ??
+              findByHash?.call(key, 'fonts');
+          if (fExtracted != null) {
+            loadedFonts[key] = assetResolver.resolve(
+              fExtracted,
+              projectRoot: root,
+            );
+            migratedCount++;
+          } else {
+            missingFontRefs.add(key);
+          }
+        }
+      }
       final loadedMode = ProxyMode.values.byName(
         json['proxyMode'] as String? ?? 'original',
       );
@@ -1672,6 +2012,17 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       keyframes = loadedKeys;
       previewStrength = loadedStrength;
       _media = loadedMedia;
+      _captionSidecars = loadedCaptions;
+      _fontRefUris = loadedFonts;
+      lastMigrationReport = root == null || root.isEmpty
+          ? null
+          : ProjectAssetMigrationReport(
+              hadLegacyAbsolutePaths: hadLegacyAbsolutePaths,
+              migratedCount: migratedCount,
+              offlineEntryIds: List.unmodifiable(offlineEntryIds),
+              missingFontRefs: List.unmodifiable(missingFontRefs),
+              droppedUnresolvedProxies: droppedUnresolvedProxies,
+            );
       proxyMode = loadedMode;
       _clips = clips;
       markers = loadedMarkers;

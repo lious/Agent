@@ -1164,3 +1164,119 @@ final class _EncoderChoice {
   final String note;
 }
 
+
+/// Desktop/IO helper that copies imported media and auxiliary project assets
+/// (captions, fonts, LUTs, masks) into the draft's `projectRoot` using
+/// streaming IO so drafts never depend on host-specific external absolute paths.
+final class ProjectSandboxMediaStore {
+  ProjectSandboxMediaStore({required this.projectRoot});
+
+  final String projectRoot;
+
+  static const Set<String> _allowedDirs = <String>{
+    'assets',
+    'originals',
+    'fonts',
+    'proxies',
+    'thumbnails',
+    'captions',
+    'renders',
+  };
+
+  /// Streams [entry.source.uri] into `projectRoot/originals/<sourceHash><ext>`
+  /// and returns an updated [MediaBinEntry] pointing to the sandboxed file.
+  Future<MediaBinEntry> importMediaEntry(MediaBinEntry entry) async {
+    final sourceFile = File(entry.source.uri);
+    if (!await sourceFile.exists()) {
+      throw MediaCacheException('MEDIA_SOURCE_MISSING: ${entry.source.uri}');
+    }
+    final ext = _safeExtension(entry.source.uri);
+    final relPath = 'originals/${entry.source.sourceHash}$ext';
+    final targetPath = await _streamCopyIfNeeded(sourceFile, relPath);
+    return entry.copyWith(
+      source: MediaCacheSource(
+        assetId: entry.source.assetId,
+        sourceHash: entry.source.sourceHash,
+        uri: targetPath,
+        durationUs: entry.source.durationUs,
+        sampleRate: entry.source.sampleRate,
+        channels: entry.source.channels,
+      ),
+      offline: false,
+    );
+  }
+
+  /// Streams an auxiliary file (e.g. SRT/VTT/ASS caption sidecar or TTF/OTF
+  /// font) into `projectRoot/<directory>/<sha256><ext>` and returns its
+  /// relative POSIX path.
+  Future<String> importAuxiliaryFile(
+    String sourcePath, {
+    required String directory,
+  }) async {
+    if (!_allowedDirs.contains(directory)) {
+      throw MediaCacheException('ASSET_DIRECTORY_INVALID: $directory');
+    }
+    final sourceFile = File(sourcePath);
+    if (!await sourceFile.exists()) {
+      throw MediaCacheException('ASSET_SOURCE_MISSING: $sourcePath');
+    }
+    final hash = (await sha256.bind(sourceFile.openRead()).first).toString();
+    final ext = _safeExtension(sourcePath);
+    final relPath = '$directory/$hash$ext';
+    await _streamCopyIfNeeded(sourceFile, relPath);
+    return relPath;
+  }
+
+  /// Searches `projectRoot/<directory>` for a file whose basename starts with
+  /// [hash] and returns its relative POSIX path, or `null` if not found.
+  String? findRelativeByHash(String hash, String directory) {
+    if (hash.isEmpty || !_allowedDirs.contains(directory)) return null;
+    final dir = Directory('$projectRoot/$directory');
+    if (!dir.existsSync()) return null;
+    for (final entity in dir.listSync(followLinks: false)) {
+      if (entity is! File) continue;
+      final name = entity.uri.pathSegments.last;
+      if (name.startsWith(hash)) {
+        return '$directory/$name';
+      }
+    }
+    return null;
+  }
+
+  Future<String> _streamCopyIfNeeded(File source, String relativePath) async {
+    final target = File('$projectRoot/$relativePath');
+    await target.parent.create(recursive: true);
+    if (source.absolute.path == target.absolute.path) {
+      return target.path;
+    }
+    if (await target.exists() && await target.length() == await source.length()) {
+      return target.path;
+    }
+    final stage = File('${target.path}.staging.${DateTime.now().microsecondsSinceEpoch}');
+    final sink = stage.openWrite();
+    try {
+      await sink.addStream(source.openRead());
+      await sink.flush();
+      await sink.close();
+      await stage.rename(target.path);
+    } catch (_) {
+      await sink.close();
+      if (await stage.exists()) {
+        await stage.delete();
+      }
+      rethrow;
+    }
+    return target.path;
+  }
+
+  static String _safeExtension(String path) {
+    final slash = path.lastIndexOf('/');
+    final back = path.lastIndexOf(r'\');
+    final sep = slash > back ? slash : back;
+    final name = sep >= 0 ? path.substring(sep + 1) : path;
+    final dot = name.lastIndexOf('.');
+    if (dot <= 0 || dot == name.length - 1) return '';
+    final ext = name.substring(dot).toLowerCase();
+    return RegExp(r'^\.[a-z0-9]{1,12}$').hasMatch(ext) ? ext : '';
+  }
+}
