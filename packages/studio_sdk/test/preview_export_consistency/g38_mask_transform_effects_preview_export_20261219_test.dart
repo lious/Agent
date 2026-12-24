@@ -951,7 +951,10 @@ void main() {
         await bothSides(wx, m.root, 's7-dissolve-f$f', f);
       }
 
-      await refused('s7-effectkf',
+      // PEC G47 migration (G47 plan §4.1 #3): single-track video with
+      // non-identity mask.transform + keyframed crop now succeeds on both
+      // sides with preview == export.
+      await bothSides(
           await videoCase(m, 'g38-s7-effectkf', maskPng: halfPng,
               transform: [1, 0, 0, 1, 4, 0],
               edits: (w, c) => cropLeft(w, c),
@@ -969,7 +972,9 @@ void main() {
             'easing': null,
           },
         ];
-      }));
+      }),
+          m.root,
+          's7-effectkf');
       await refused('s7-maskkf',
           await videoCase(m, 'g38-s7-maskkf', maskPng: halfPng,
               transform: [1, 0, 0, 1, 4, 0],

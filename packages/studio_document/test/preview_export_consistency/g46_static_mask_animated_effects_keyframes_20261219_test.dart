@@ -253,10 +253,15 @@ void main() {
         () => clipMaskWithSameClipEffectsSpec(nonIdTf, _clipId(nonIdTf)),
         _code('UNSUPPORTED_EDIT_TECHNIQUE'),
       );
-      expect(
-        () => clipMaskTransformWithSameClipEffectsSpec(nonIdTf, _clipId(nonIdTf)),
-        _code('UNSUPPORTED_EDIT_TECHNIQUE'),
-      );
+      // PEC G47 migration (G47 plan §4.1 #2): non-identity mask.transform +
+      // animated crop is admitted by the G38/G47 query (G46 query still
+      // returns its own refusal above).
+      final g47Spec =
+          clipMaskTransformWithSameClipEffectsSpec(nonIdTf, _clipId(nonIdTf));
+      expect(g47Spec, isNotNull, reason: 'G47 migrated non-identity + animated');
+      expect(g47Spec!.transform, [1.0, 0.0, 0.0, 1.0, 10.0, 0.0]);
+      expect(isSkippableClipMask(nonIdTf, _clip(nonIdTf), _maskOf(nonIdTf)),
+          isTrue);
 
       // Two masks
       final two = _maskedWith(

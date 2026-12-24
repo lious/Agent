@@ -1,5 +1,6 @@
 import 'package:studio_contracts/studio_contracts.dart';
 
+import 'effect_registry.dart';
 import 's5_clip_mask_effects.dart';
 
 /// PEC G38: clip-owned mask whose own transform is non-identity, invertible
@@ -111,14 +112,23 @@ ClipMaskTransformEffectsSpec? clipMaskTransformWithSameClipEffectsSpec(
   if (blob['role'] != 'mask') {
     throw const StudioException('RESOURCE_ROLE_MISMATCH');
   }
-  // Same-clip crop / transform2d / colorBasic may be non-identity, but must
-  // be static (keyframes stay refused).
+  // PEC G47: same-clip crop / transform2d / colorBasic may be non-identity
+  // static or carry G13-admitted hold / linear keyframes (same validation as
+  // G46). Invalid keyframes preserve their G13 error codes. The mask's own
+  // keyframes stay refused above.
   for (final id in clip['effectIds'] as List) {
     for (final e in effects) {
       if (e is! Map || e['id'] != id || e['enabled'] == false) continue;
-      if (!_isSameClipVisual(e['type'])) continue;
+      final type = e['type'];
+      if (!_isSameClipVisual(type)) continue;
       final kf = e['keyframes'];
-      if (kf is List && kf.isNotEmpty) _refuse();
+      if (kf is! List) _refuse();
+      if (kf.isEmpty) continue;
+      if (type == 'transform2d') {
+        validatedTransformPoints(e, clip);
+      } else {
+        validatedRasterPoints(project, e, clip);
+      }
     }
   }
   return ClipMaskTransformEffectsSpec(

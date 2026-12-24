@@ -854,8 +854,11 @@ void main() {
       );
       addTearDown(wTf.close);
       final cTf = await _bothCodes(wTf, m.root, 's7-tf', 5);
-      expect(cTf.$1, 'UNSUPPORTED_EDIT_TECHNIQUE');
-      expect(cTf.$2, cTf.$1);
+      // PEC G47 migration (G47 plan §4.1 #4): non-identity mask.transform +
+      // animated crop now succeeds on both sides with preview == export.
+      expect(cTf.$1, 'NO_ERROR');
+      expect(cTf.$2, 'NO_ERROR');
+      await _assertThreeWayParity(wTf, m.root, 's7-tf-g47', [5]);
 
       // 2) Mask own keyframes + animated crop
       var wMkf = await _projectWithStills(

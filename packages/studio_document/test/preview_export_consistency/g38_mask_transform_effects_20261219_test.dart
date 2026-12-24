@@ -604,10 +604,13 @@ void main() {
           'easing': null,
         },
       ];
-      expect(() => clipMaskTransformWithSameClipEffectsSpec(kc, cid),
-          _code('UNSUPPORTED_EDIT_TECHNIQUE'),
-          reason: 'crop keyframes');
-      expect(isSkippableClipMask(kc, _clip(kc), _maskOf(kc)), isFalse);
+      // PEC G47 migration (G47 plan §4.1 #1): non-identity mask.transform +
+      // G13 keyframed crop is now admitted by the G38 query and skippable.
+      expect(clipMaskTransformWithSameClipEffectsSpec(kc, cid), isNotNull,
+          reason: 'G47 migrated crop keyframes spec');
+      expect(isSkippableClipMask(kc, _clip(kc), _maskOf(kc)), isTrue,
+          reason: 'G47 migrated crop keyframes skippable');
+      expect(() => admittedClipEffects(kc, _clip(kc)), returnsNormally);
 
       final miss = _combo(_crop, addBlob: false);
       expect(() => clipMaskTransformWithSameClipEffectsSpec(miss, cid),
