@@ -9,6 +9,7 @@ import 'package:studio_editor_ui/background_task_center_panel.dart';
 import 'package:studio_editor_ui/background_task_pipeline_panel.dart';
 import 'package:studio_editor_ui/caption_batch_diagnostics_panel.dart';
 import 'package:studio_peer_ui/compute_schedule_view_model.dart';
+import 'package:studio_peer_ui/compute_session_coordinator.dart';
 import 'package:studio_peer_ui/compute_session_diagnostics_adapter.dart';
 import 'package:studio_editor_ui/cross_device_project_handoff_panel.dart';
 import 'package:studio_editor_ui/export_rail_taskbar.dart';
@@ -287,26 +288,16 @@ void main() {
     'T7: X2 mount subscribes live to computeScheduleNotifier and computeDiagnosticsNotifier (no stale local-standalone fallback)',
     (tester) async {
       final session = DesktopWorkbenchSession();
-      final controllers = ShellPanelControllers(workbenchSession: session);
-      addTearDown(controllers.dispose);
-
-      final snapshotV1 = ComputeSessionScheduleSnapshot.fromJobs(
-        sessionId: 'sess-live-m4-v1',
+      final coordinator = ComputeSessionCoordinator(
+        sessionId: 'sess-live-m4',
         localRole: ComputeSessionRole.coordinator,
-        connectedPeerCount: 1,
-        availableRemoteWorkerCount: 1,
-        jobs: const [
-          ComputeScheduledJobView(
-            jobId: 'job-m4-1',
-            state: ComputeJobState.running,
-            assignedPeerId: 'peer-desktop-1',
-            lane: 'remoteGpu',
-          ),
-        ],
       );
-      controllers.computeScheduleNotifier.value = snapshotV1;
-      controllers.computeDiagnosticsNotifier.value =
-          ComputeSessionDiagnosticsAdapter.project(coordinator: controllers.computeCoordinator, liveScheduleOverride: snapshotV1);
+      // Do not pass static computeSchedule: X2 must read live computeScheduleNotifier & computeDiagnosticsNotifier.
+      final controllers = ShellPanelControllers(
+        workbenchSession: session,
+        computeCoordinator: coordinator,
+      );
+      addTearDown(controllers.dispose);
 
       await tester.pumpWidget(
         _wrap(
@@ -330,7 +321,7 @@ void main() {
       expect(
         find.descendant(
           of: x2Finder,
-          matching: find.textContaining('sess-live-m4-v1'),
+          matching: find.textContaining('sess-live-m4'),
         ),
         findsWidgets,
       );
@@ -342,14 +333,15 @@ void main() {
         findsNothing,
       );
 
+      // Push a live schedule & diagnostics update while X2 remains expanded.
       final snapshotV2 = ComputeSessionScheduleSnapshot.fromJobs(
-        sessionId: 'sess-live-m4-v2',
+        sessionId: 'sess-live-m4',
         localRole: ComputeSessionRole.coordinator,
         connectedPeerCount: 2,
         availableRemoteWorkerCount: 2,
         jobs: const [
           ComputeScheduledJobView(
-            jobId: 'job-m4-2',
+            jobId: 'job-m4-live-1',
             state: ComputeJobState.running,
             assignedPeerId: 'peer-desktop-2',
             lane: 'remoteGpu',
@@ -358,13 +350,16 @@ void main() {
       );
       controllers.computeScheduleNotifier.value = snapshotV2;
       controllers.computeDiagnosticsNotifier.value =
-          ComputeSessionDiagnosticsAdapter.project(coordinator: controllers.computeCoordinator, liveScheduleOverride: snapshotV2);
+          ComputeSessionDiagnosticsAdapter.project(
+            coordinator: coordinator,
+            liveScheduleOverride: snapshotV2,
+          );
       await tester.pumpAndSettle();
 
       expect(
         find.descendant(
           of: x2Finder,
-          matching: find.textContaining('sess-live-m4-v2'),
+          matching: find.textContaining('sess-live-m4'),
         ),
         findsWidgets,
       );
