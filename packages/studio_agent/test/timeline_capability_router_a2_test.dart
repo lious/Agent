@@ -533,15 +533,15 @@ void main() {
         expect(routedIds, contains(id), reason: 'Missing A2 capability $id');
       }
 
-      // Honest pendingU3 preserved
-      for (final pendingId in const [
+      // U3 capabilities promoted from pendingU3 to routed in A3
+      for (final promotedId in const [
         'timeline.mask.set',
         'timeline.caption.setStyle',
         'timeline.effect.setEnabled',
       ]) {
         expect(
-          catalog.lookup(pendingId)?.supportStatus,
-          TimelineSupportStatus.pendingU3,
+          catalog.lookup(promotedId)?.supportStatus,
+          TimelineSupportStatus.routed,
         );
       }
 
