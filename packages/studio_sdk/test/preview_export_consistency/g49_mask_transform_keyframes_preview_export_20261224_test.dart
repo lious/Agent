@@ -901,22 +901,28 @@ void main() {
     }
   }, skip: skipReason);
 
-  test('S7: transition legs fail closed BOTH in-window AND out-of-window (single-track, bottom, upper)', () async {
+  test('S7: PEC G52 migration: transition legs with mask transform keyframes render with 3-way parity (single-track, bottom, upper)', () async {
     final kfs = [
       _mkf('k0', 0, 1, [1, 0, 0, 1, 0, 0]),
       _mkf('k1', 1, 2, [1, 0, 0, 1, 10, 0]),
     ];
 
-    Future<void> checkTrans(String tag, StudioWorkspace w) async {
+    // PEC G52 migration: mask transform keyframes on transition legs are now
+    // baked per isolated leg (plan R1, option A2). Previously these 5 groups
+    // asserted UNSUPPORTED_EDIT_TECHNIQUE on out-of-window preview, in-window
+    // preview and export; they now assert 3-way byte-for-byte parity
+    // (compositor preview == previewTimelineAt == export preEncoderRgba) on
+    // out-of-window frames 2/28 and in-window frames 11/15/18, plus that the
+    // in-window result changes between frames as the mask keyframes advance.
+    Future<void> checkTrans(String tag, StudioWorkspace w,
+        {bool expectVaries = true}) async {
       try {
-        final pOut = await _captureCode(() async => w.previewTimelineAt(_q(2, 30)));
-        final pIn = await _captureCode(() async => w.previewTimelineAt(_q(15, 30)));
-        final exp = await _captureCode(() async => w.exportVideo(File('${root.path}/$tag.mp4')));
-        // ignore: avoid_print
-        print('G49_S7_${tag.toUpperCase()}=out:$pOut/in:$pIn/exp:$exp');
-        expect(pOut, 'UNSUPPORTED_EDIT_TECHNIQUE', reason: '$tag out-of-window preview');
-        expect(pIn, 'UNSUPPORTED_EDIT_TECHNIQUE', reason: '$tag in-window preview');
-        expect(exp, 'UNSUPPORTED_EDIT_TECHNIQUE', reason: '$tag export');
+        final frames =
+            await _assertThreeWayParity(w, root, tag, [2, 11, 15, 18, 28]);
+        if (expectVaries) {
+          expect(_bytesEqual(frames[11]!, frames[18]!), isFalse,
+              reason: '$tag in-window result changes with mask keyframes');
+        }
       } finally {
         w.close();
       }
@@ -936,15 +942,18 @@ void main() {
     var w3 = await _importVideos(root, lib, 's7_mt_bot', [redMp4, blueMp4, greenMp4]);
     final b3 = _setupBaseTransition(w3, 'dissolve');
     w3 = await _attachMask(w3, root, lib, 's7_mt_bot', b3.baseLeftId, maskPng, keyframes: kfs);
-    await checkTrans('mt_bottom_dissolve', w3);
+    // The bottom track is fully covered by the opaque upper clip of this
+    // fixture, so its in-window frames need not differ; 3-way parity is the
+    // assertion here.
+    await checkTrans('mt_bottom_dissolve', w3, expectVaries: false);
 
-    // 4. Multi-track upper dissolve leg (tests isolated-leg guard!)
+    // 4. Multi-track upper dissolve leg (isolated-leg guard; PEC G52 migration)
     var w4 = await _importVideos(root, lib, 's7_mt_up_dis', [redMp4, blueMp4, greenMp4]);
     final u4 = _setupUpperTransition(w4, 'dissolve');
     w4 = await _attachMask(w4, root, lib, 's7_mt_up_dis', u4.upperLeftId, maskPng, keyframes: kfs);
     await checkTrans('mt_upper_dissolve', w4);
 
-    // 5. Multi-track upper wipe leg (tests isolated-leg guard!)
+    // 5. Multi-track upper wipe leg (isolated-leg guard; PEC G52 migration)
     var w5 = await _importVideos(root, lib, 's7_mt_up_wipe', [redMp4, blueMp4, greenMp4]);
     final u5 = _setupUpperTransition(w5, 'wipe');
     w5 = await _attachMask(w5, root, lib, 's7_mt_up_wipe', u5.upperLeftId, maskPng, keyframes: kfs);

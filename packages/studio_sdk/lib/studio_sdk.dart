@@ -2069,6 +2069,32 @@ final class StudioWorkspace {
       } on StudioException catch (g38Error) {
         if (g38Error.code != 'UNSUPPORTED_EDIT_TECHNIQUE') rethrow;
       }
+      // PEC G52: a leg carrying admitted G49 / G50 mask transform keyframes is
+      // classified by its baked static form (the isolated leg builder bakes the
+      // keyframes into a static parameters.transform). Same-clip effects active
+      // -> g34Effects; otherwise non-identity static transform -> g36Transform;
+      // identity -> g26.
+      ClipMaskKeyframesSpec? kfSpec;
+      try {
+        kfSpec = clipMaskTransformKeyframesSpec(json, clipId);
+      } on StudioException catch (g49Error) {
+        if (g49Error.code != 'UNSUPPORTED_EDIT_TECHNIQUE') rethrow;
+      }
+      var kfEffectsActive = false;
+      if (kfSpec == null) {
+        try {
+          kfSpec = clipMaskTransformKeyframesWithEffectsSpec(json, clipId);
+          kfEffectsActive = kfSpec != null;
+        } on StudioException catch (g50Error) {
+          if (g50Error.code != 'UNSUPPORTED_EDIT_TECHNIQUE') rethrow;
+        }
+      }
+      if (kfSpec != null) {
+        if (kfEffectsActive) return _TransitionLegMaskState.g34Effects;
+        return isIdentityMaskTransform(kfSpec.baseTransform)
+            ? _TransitionLegMaskState.g26
+            : _TransitionLegMaskState.g36Transform;
+      }
       rethrow;
     }
     return spec == null
@@ -2180,15 +2206,8 @@ final class StudioWorkspace {
     required bool isIsolatedTransitionLeg,
   }) {
     if (isIsolatedTransitionLeg) return false;
-    if (_clipIsTransitionLeg(json, clipId) ||
-        _clipIsNonDissolveTransitionLeg(json, clipId)) {
-      return false;
-    }
-    final assetJson = assetDocument.toJson();
-    if (_clipIsTransitionLeg(assetJson, clipId) ||
-        _clipIsNonDissolveTransitionLeg(assetJson, clipId)) {
-      return false;
-    }
+    // PEC G52: out-of-window frames of a transition leg are sampled as an
+    // ordinary single clip (no range extension), so they are admitted here.
     try {
       return clipMaskTransformKeyframesWithEffectsSpec(json, clipId) != null;
     } on StudioException {
@@ -2213,16 +2232,12 @@ final class StudioWorkspace {
     required bool layerCoverage,
     required bool isIsolatedTransitionLeg,
   }) async {
-    final assetJson = assetDocument.toJson();
-    if (isIsolatedTransitionLeg ||
-        point.secondary != null ||
-        time == null ||
-        _clipIsTransitionLeg(json, point.clipId) ||
-        _clipIsNonDissolveTransitionLeg(json, point.clipId) ||
-        _clipIsTransitionLeg(assetJson, point.clipId) ||
-        _clipIsNonDissolveTransitionLeg(assetJson, point.clipId)) {
+    // PEC G52: non-isolated out-of-window frames of a transition leg reuse
+    // the non-transition pixel path; isolated legs stay refused.
+    if (isIsolatedTransitionLeg || point.secondary != null || time == null) {
       throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
     }
+    final assetJson = assetDocument.toJson();
     final assetId = point.assetId;
     if (assetId == null) {
       throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
@@ -2392,15 +2407,7 @@ final class StudioWorkspace {
     required bool isIsolatedTransitionLeg,
   }) {
     if (isIsolatedTransitionLeg) return false;
-    if (_clipIsTransitionLeg(json, clipId) ||
-        _clipIsNonDissolveTransitionLeg(json, clipId)) {
-      return false;
-    }
-    final assetJson = assetDocument.toJson();
-    if (_clipIsTransitionLeg(assetJson, clipId) ||
-        _clipIsNonDissolveTransitionLeg(assetJson, clipId)) {
-      return false;
-    }
+    // PEC G52: out-of-window transition-leg frames are admitted (see G50).
     try {
       return clipMaskTransformKeyframesSpec(json, clipId) != null;
     } on StudioException {
@@ -2423,15 +2430,12 @@ final class StudioWorkspace {
     required bool layerCoverage,
     required bool isIsolatedTransitionLeg,
   }) async {
-    final assetJson = assetDocument.toJson();
-    if (isIsolatedTransitionLeg ||
-        time == null ||
-        _clipIsTransitionLeg(json, point.clipId) ||
-        _clipIsNonDissolveTransitionLeg(json, point.clipId) ||
-        _clipIsTransitionLeg(assetJson, point.clipId) ||
-        _clipIsNonDissolveTransitionLeg(assetJson, point.clipId)) {
+    // PEC G52: non-isolated out-of-window frames of a transition leg reuse
+    // the non-transition pixel path; isolated legs stay refused.
+    if (isIsolatedTransitionLeg || time == null) {
       throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
     }
+    final assetJson = assetDocument.toJson();
     final assetId = point.assetId;
     StillRgbaImage? transparentStill;
     if (assetId != null) {
