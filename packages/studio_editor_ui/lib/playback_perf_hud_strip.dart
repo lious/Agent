@@ -3,6 +3,7 @@
 library;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_editor_ui/workbench_session.dart';
 
 /// Compact strip between the preview stage and timeline dock.
@@ -64,7 +65,7 @@ class PlaybackPerfHudStrip extends StatelessWidget {
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
-                Icon(Icons.speed, size: 18, color: Colors.teal.shade700),
+                Icon(Icons.speed, size: 18, color: const Color(EditingBayTokens.accent)),
                 const SizedBox(width: 6),
                 Text(
                   key: const Key('playback-perf-hud-fps'),
@@ -142,7 +143,7 @@ class PlaybackPerfHudStrip extends StatelessWidget {
                 Text(
                   key: const Key('playback-perf-hud-prerender'),
                   '预渲染：绿 ${session.preRenderValidCount}/$totalSeg（$hitPct%）',
-                  style: TextStyle(color: Colors.green.shade700, fontSize: 12),
+                  style: TextStyle(color: const Color(EditingBayTokens.statusOk), fontSize: 12),
                 ),
                 Text(
                   key: const Key('playback-perf-hud-scheduler'),
