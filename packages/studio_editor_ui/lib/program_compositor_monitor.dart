@@ -221,7 +221,8 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
   ProgramFramePixels? _display;
   String? _status;
   ui.Image? _image;
-  int _requestId = 0;
+  final SingleFlightLatestCoalescer _refreshCoalescer =
+      SingleFlightLatestCoalescer();
   ProductShellProgramAudioPlan? _programAudioPlan;
   ProductShellProgramAudioEvaluation? _lastAudioEvaluation;
   bool _playedProgramAudio = false;
@@ -231,11 +232,16 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
   int? _lastProgramAudioSeekSample;
   Timer? _playbackPollTimer;
   int? _lastDeliveredFrameIndex;
-  bool _refreshInFlight = false;
   bool _lastAudioPrepareFailed = false;
 
-  /// Last delivery frame index composed and displayed (for L1/G54 tests).
+  /// Last delivery frame index composed and displayed (for L1/G54 & L2/G55 tests).
   int? get debugLastDeliveredFrameIndex => _lastDeliveredFrameIndex;
+
+  /// Number of superseded refresh requests coalesced while a compose was in flight (L2/G55).
+  int get debugCoalescedRefreshCount => _refreshCoalescer.coalescedCount;
+
+  /// Number of single-flight compose runs actually started (L2/G55).
+  int get debugStartedRefreshCount => _refreshCoalescer.startedCount;
 
   /// Last post-compose display buffer (for wiring tests).
   ProgramFramePixels? get debugLastDisplayPixels => _display;
@@ -290,7 +296,7 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
       _playbackPollTimer ??= Timer.periodic(
         const Duration(milliseconds: 16),
         (_) {
-          if (_refreshInFlight) return;
+          if (_refreshCoalescer.isInFlight) return;
           pollPlaybackClock();
         },
       );
@@ -611,7 +617,7 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
       limiterChoice: plan.limiterChoice,
       directory: dir,
     );
-    if (!mounted || requestId != _requestId || !widget.session.isPlaying) {
+    if (!mounted || !_refreshCoalescer.isCurrent(requestId) || !widget.session.isPlaying) {
       return;
     }
     if (_programAudioTransportActive) return;
@@ -633,16 +639,11 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
     widget.session.professional.lastProgramAudioEvaluation = evaluation;
   }
 
-  Future<void> _refresh() async {
-    final id = ++_requestId;
-    _refreshInFlight = true;
-    try {
-      await _refreshBody(id);
-    } finally {
-      if (id == _requestId) {
-        _refreshInFlight = false;
-      }
-    }
+  void _refresh() {
+    _refreshCoalescer.request(
+      _refreshBody,
+      canContinue: () => mounted,
+    );
   }
 
   Future<void> _refreshBody(int id) async {
@@ -654,7 +655,7 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
       }
       _programAudioTransportActive = false;
       _lastProgramAudioSeekSample = null;
-      if (!mounted || id != _requestId) return;
+      if (!mounted || !_refreshCoalescer.isCurrent(id)) return;
       setState(() {
         _display = null;
         _image = null;
@@ -693,6 +694,7 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
           throw const StudioException('S1_PROGRAM_YUV420_CONVERSION_UNAVAILABLE');
         }
         final yuv = await compositor.composeProgramYuv420(input);
+        if (!mounted || !_refreshCoalescer.isCurrent(id)) return;
         full = displayConvert(yuv, maxLongEdge: 0);
       }
       Object? audioError;
@@ -707,7 +709,7 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
         _lastProgramAudioSeekSample = null;
         _lastAudioEvaluation = null;
       }
-      if (!mounted || id != _requestId) return;
+      if (!mounted || !_refreshCoalescer.isCurrent(id)) return;
       setState(() {
         _display = full;
         _lastDeliveredFrameIndex = delivery;
@@ -716,17 +718,9 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
             ? null
             : '节目帧已合成；节目声音求值失败：$audioError';
       });
-      final decoded = await _decode(full);
-      if (!mounted || id != _requestId) {
-        decoded.dispose();
-        return;
-      }
-      _image?.dispose();
-      setState(() {
-        _image = decoded;
-      });
+      unawaited(_decodeAndApply(full, id));
     } on StudioException catch (e) {
-      if (!mounted || id != _requestId) return;
+      if (!mounted || !_refreshCoalescer.isCurrent(id)) return;
       _image?.dispose();
       setState(() {
         _display = null;
@@ -735,7 +729,7 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
         _status = '节目合成拒绝：${e.code}（诚实失败，不是节目帧）';
       });
     } catch (e) {
-      if (!mounted || id != _requestId) return;
+      if (!mounted || !_refreshCoalescer.isCurrent(id)) return;
       _image?.dispose();
       setState(() {
         _display = null;
@@ -744,6 +738,18 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
         _status = '节目合成失败：$e';
       });
     }
+  }
+
+  Future<void> _decodeAndApply(ProgramFramePixels full, int id) async {
+    final decoded = await _decode(full);
+    if (!mounted || !_refreshCoalescer.isCurrent(id)) {
+      decoded.dispose();
+      return;
+    }
+    _image?.dispose();
+    setState(() {
+      _image = decoded;
+    });
   }
 
   Future<ui.Image> _decode(ProgramFramePixels pixels) async {
