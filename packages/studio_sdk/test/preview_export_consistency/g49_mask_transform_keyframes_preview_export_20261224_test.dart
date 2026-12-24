@@ -759,7 +759,7 @@ void main() {
     }
   }, skip: skipReason);
 
-  test('S6: fail-closed matrix (invert/blobHash kf, size mismatch, corrupt mask, transparent still, animated crop)', () async {
+  test('S6: fail-closed matrix (invert/blobHash kf, size mismatch, corrupt mask, transparent still; PEC G50 migration: animated crop admitted)', () async {
     Future<void> expectBothRefused(
       String tag,
       StudioWorkspace w, {
@@ -830,7 +830,8 @@ void main() {
     );
     await expectBothRefused('s6_tstill', w5);
 
-    // 6. same-clip animated crop + mask transform keyframes
+    // 6. PEC G50 migration: same-clip animated crop + mask transform keyframes
+    // is now admitted by PEC G50; assert 3-way byte-for-byte parity & time variation.
     var w6 = await _importVideos(root, lib, 's6_crop', [redMp4]);
     final c6 = _trackClipIds(_videoTracks(w6).first).single;
     w6.edit(
@@ -867,7 +868,12 @@ void main() {
         },
       ];
     });
-    await expectBothRefused('s6_crop', w6);
+    try {
+      final f6 = await _assertThreeWayParity(w6, root, 's6_crop', [0, 10, 20]);
+      expect(_bytesEqual(f6[0]!, f6[20]!), isFalse);
+    } finally {
+      w6.close();
+    }
   }, skip: skipReason);
 
   test('S7: transition legs fail closed BOTH in-window AND out-of-window (single-track, bottom, upper)', () async {

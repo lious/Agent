@@ -184,7 +184,23 @@ bool isSkippableClipMask(
                         ) !=
                         null;
                   } on StudioException catch (e5) {
-                    if (e5.code == 'UNSUPPORTED_EDIT_TECHNIQUE') return false;
+                    if (e5.code == 'UNSUPPORTED_EDIT_TECHNIQUE') {
+                      // PEC G50: clip mask with own transform keyframes
+                      // (hold / linear) + active static or G13-animated
+                      // same-clip crop / transform2d / colorBasic.
+                      try {
+                        return clipMaskTransformKeyframesWithEffectsSpec(
+                              project,
+                              clip['id'] as String,
+                            ) !=
+                            null;
+                      } on StudioException catch (e6) {
+                        if (e6.code == 'UNSUPPORTED_EDIT_TECHNIQUE') {
+                          return false;
+                        }
+                        rethrow;
+                      }
+                    }
                     rethrow;
                   }
                 }

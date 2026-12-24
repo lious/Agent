@@ -1441,6 +1441,12 @@ final class StudioWorkspace {
                 assetDocument,
                 point.clipId,
                 isIsolatedTransitionLeg: isIsolatedTransitionLeg,
+              ) ||
+              _clipMaskTransformKeyframesWithEffectsAdmitted(
+                json,
+                assetDocument,
+                point.clipId,
+                isIsolatedTransitionLeg: isIsolatedTransitionLeg,
               ));
       if (!g36) {
         if (e.code != 'UNSUPPORTED_EDIT_TECHNIQUE' ||
@@ -1487,11 +1493,17 @@ final class StudioWorkspace {
         inTransitionWindow: point.secondary != null,
       );
     } on StudioException catch (e) {
-      // PEC G36 / G46 / G49: see above.
+      // PEC G36 / G46 / G49 / G50: see above.
       if (e.code != 'UNSUPPORTED_EDIT_TECHNIQUE' ||
           point.secondary != null ||
           (!_clipMaskTransformAdmitted(json, point.clipId) &&
               !_clipMaskTransformKeyframesAdmitted(
+                json,
+                assetDocument,
+                point.clipId,
+                isIsolatedTransitionLeg: isIsolatedTransitionLeg,
+              ) &&
+              !_clipMaskTransformKeyframesWithEffectsAdmitted(
                 json,
                 assetDocument,
                 point.clipId,
@@ -1645,13 +1657,19 @@ final class StudioWorkspace {
         inTransitionWindow: point.secondary != null,
       );
     } on StudioException catch (e) {
-      // PEC G36 / G46 / G49: a non-identity mask transform, transform
-      // keyframes, or G34/G46 mask+effects clip is not a G28 mask; return the
-      // frame unchanged so _applyClipMaskIfAny applies (or refuses) it.
+      // PEC G36 / G46 / G49 / G50: a non-identity mask transform, transform
+      // keyframes, or G34/G46/G50 mask+effects clip is not a G28 mask; return
+      // the frame unchanged so _applyClipMaskIfAny applies (or refuses) it.
       if (e.code != 'UNSUPPORTED_EDIT_TECHNIQUE' ||
           point.secondary != null ||
           (!_clipMaskTransformAdmitted(json, point.clipId) &&
               !_clipMaskTransformKeyframesAdmitted(
+                json,
+                assetDocument,
+                point.clipId,
+                isIsolatedTransitionLeg: isIsolatedTransitionLeg,
+              ) &&
+              !_clipMaskTransformKeyframesWithEffectsAdmitted(
                 json,
                 assetDocument,
                 point.clipId,
@@ -1870,6 +1888,28 @@ final class StudioWorkspace {
         assetDocument: assetDocument ?? document,
         allowSourceCanvasMismatch: allowSourceCanvasMismatch,
         layerCoverage: layerCoverage,
+      );
+    }
+    // PEC G50: clip mask with own transform keyframes (hold / linear) +
+    // active static or G13-animated same-clip crop / transform2d / colorBasic,
+    // non-transition legs, video or opaque still. Must precede G49 because
+    // clipMaskTransformKeyframesSpec refuses active same-clip effects.
+    ClipMaskKeyframesSpec? g50Spec;
+    try {
+      g50Spec = clipMaskTransformKeyframesWithEffectsSpec(json, point.clipId);
+    } on StudioException catch (e) {
+      if (e.code != 'UNSUPPORTED_EDIT_TECHNIQUE') rethrow;
+    }
+    if (g50Spec != null) {
+      return _applyKeyframedClipMaskWithEffectsIfAny(
+        json,
+        assetDocument ?? document,
+        point,
+        frame,
+        g50Spec,
+        time: time,
+        layerCoverage: layerCoverage,
+        isIsolatedTransitionLeg: isIsolatedTransitionLeg,
       );
     }
     // PEC G49: clip mask with own transform keyframes (hold / linear),
@@ -2126,6 +2166,175 @@ final class StudioWorkspace {
     } on StudioException {
       return false;
     }
+  }
+
+
+  /// PEC G50: true when [clipId] carries an admitted transform-keyframed mask
+  /// together with active static or G13-animated same-clip crop / transform2d
+  /// / colorBasic effects on a non-transition leg (never an isolated
+  /// transition leg).
+  bool _clipMaskTransformKeyframesWithEffectsAdmitted(
+    Map<String, dynamic> json,
+    ProjectDocument assetDocument,
+    String clipId, {
+    required bool isIsolatedTransitionLeg,
+  }) {
+    if (isIsolatedTransitionLeg) return false;
+    if (_clipIsTransitionLeg(json, clipId) ||
+        _clipIsNonDissolveTransitionLeg(json, clipId)) {
+      return false;
+    }
+    final assetJson = assetDocument.toJson();
+    if (_clipIsTransitionLeg(assetJson, clipId) ||
+        _clipIsNonDissolveTransitionLeg(assetJson, clipId)) {
+      return false;
+    }
+    try {
+      return clipMaskTransformKeyframesWithEffectsSpec(json, clipId) != null;
+    } on StudioException {
+      return false;
+    }
+  }
+
+  /// PEC G50: apply a transform-keyframed clip mask together with active
+  /// static or G13-animated same-clip crop / transform2d / colorBasic at the
+  /// quantized delivery frame time, reusing the G38/G47 source-coordinate
+  /// resampling path (and passing maskTransform: null on identity frames to
+  /// reuse the G34 per-pixel path). Transition legs (both in-window and
+  /// out-of-window, including isolated legs) and transparent / undeterminable
+  /// stills fail closed with UNSUPPORTED_EDIT_TECHNIQUE.
+  Future<SourcePreviewFrame> _applyKeyframedClipMaskWithEffectsIfAny(
+    Map<String, dynamic> json,
+    ProjectDocument assetDocument,
+    TimelineVideoPoint point,
+    SourcePreviewFrame frame,
+    ClipMaskKeyframesSpec spec, {
+    required Q? time,
+    required bool layerCoverage,
+    required bool isIsolatedTransitionLeg,
+  }) async {
+    final assetJson = assetDocument.toJson();
+    if (isIsolatedTransitionLeg ||
+        point.secondary != null ||
+        time == null ||
+        _clipIsTransitionLeg(json, point.clipId) ||
+        _clipIsNonDissolveTransitionLeg(json, point.clipId) ||
+        _clipIsTransitionLeg(assetJson, point.clipId) ||
+        _clipIsNonDissolveTransitionLeg(assetJson, point.clipId)) {
+      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+    }
+    final assetId = point.assetId;
+    if (assetId == null) {
+      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+    }
+    Map? asset;
+    for (final a in assetJson['assets'] as List) {
+      if (a is Map && a['id'] == assetId) {
+        asset = a;
+        break;
+      }
+    }
+    if (asset != null && asset['kind'] == 'image') {
+      final hash = asset['originalBlobHash'];
+      if (hash is! String) {
+        throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+      }
+      final bytes = await (await resolveBlob(hash)).readAsBytes();
+      final img = decodeStillAlphaPng(bytes);
+      final opaque = img != null
+          ? !img.hasTransparency
+          : _isOpaqueNoTrnsPng(bytes);
+      if (!opaque) {
+        throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+      }
+    }
+    Map? clip;
+    Map? seq;
+    for (final s in json['sequences'] as List) {
+      if (s is! Map) continue;
+      for (final t in s['tracks'] as List) {
+        if (t is! Map) continue;
+        for (final c in t['items'] as List) {
+          if (c is Map && c['id'] == point.clipId) {
+            clip = c;
+            seq = s;
+            break;
+          }
+        }
+        if (clip != null) break;
+      }
+      if (clip != null) break;
+    }
+    if (clip == null || seq == null) {
+      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+    }
+    final fr = seq['frameRate'] as Map;
+    final fps = FrameRate(fr['n'] as int, fr['d'] as int);
+    final deliveryTime = fps.quantize(time, Rounding.floor);
+    final clipStart = Q.fromJson(clip['timelineRange']['start']);
+    final transform = clipMaskTransformAt(spec, deliveryTime - clipStart);
+    final det = transform[0] * transform[3] - transform[1] * transform[2];
+    if (!det.isFinite || det.abs() <= 1e-12) {
+      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+    }
+    var mask = _clipMaskCache[spec.blobHash];
+    if (mask == null) {
+      final file = await resolveBlob(spec.blobHash);
+      mask = decodeMaskGrayPng(await file.readAsBytes());
+      _clipMaskCache[spec.blobHash] = mask;
+    }
+    if (mask.width != frame.width || mask.height != frame.height) {
+      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+    }
+    final source = await previewAssetSource(
+      assetId,
+      point.sourceTime,
+      assetDocument: assetDocument,
+      layerCoverage: true,
+    );
+    if (source.width != frame.width || source.height != frame.height) {
+      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+    }
+    final rgba = resampleMaskedSourceWithEffects(
+      sourceRgba: source.rgba,
+      maskGray: mask.gray,
+      maskWidth: mask.width,
+      maskHeight: mask.height,
+      invert: spec.invert,
+      width: frame.width,
+      height: frame.height,
+      transform2d: point.transform2d,
+      rasterEffects: point.rasterEffects,
+      opacityQ16: point.opacityQ16,
+      layerCoverage: layerCoverage,
+      maskTransform: isIdentityMaskTransform(transform) ? null : transform,
+    );
+    var out = rgba;
+    // Same black-composite RGBA -> YUV420P -> RGBA round trip as G34 / G38.
+    final media = _media;
+    if (!layerCoverage && media != null) {
+      final yuv = media.convertProgramRgbaToYuv420(
+        ProgramFramePixels(
+          frame: const ProgramFrame(
+            deliveryFrameIndex: 0,
+            effectEvaluationId: 'pec-g50-mask-keyframes-effects',
+          ),
+          width: frame.width,
+          height: frame.height,
+          rgba: rgba,
+        ),
+      );
+      out = Uint8List.fromList(media.previewProgramYuv420(yuv).rgba);
+    }
+    return SourcePreviewFrame({
+      'width': frame.width,
+      'height': frame.height,
+      'rgba': out,
+      'pts': frame.pts.toString(),
+      'startPts': frame.startPts.toString(),
+      'timeBase': frame.timeBase.toJson(),
+      'packetsRead': frame.packetsRead,
+    });
   }
 
   /// PEC G49: true when [clipId] carries an admitted transform-keyframed mask
