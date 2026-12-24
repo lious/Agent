@@ -11,7 +11,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/studio_document.dart';
 
+import 'package:studio_agent/timeline_capability_router.dart';
+
 import 'ai_workbench_actions.dart';
+import 'command_port_timeline_edit_port.dart';
+
+export 'command_port_timeline_edit_port.dart';
 
 const aiWritebackNotApplied = 'AI_WRITEBACK_NOT_APPLIED';
 const aiWritebackManualCaptionProtected = 'AI_WRITEBACK_MANUAL_CAPTION_PROTECTED';
@@ -272,16 +277,30 @@ final class AiIndexedAttachment {
   final Q? time;
 }
 
-/// Applies a succeeded [EditorAiActionOutcome] as one official
-/// [EditOperation] (SetCaptions or SetMarkers) and records undo/redo.
+/// Applies a succeeded [EditorAiActionOutcome] or structured [TimelineEditPlan]
+/// through [TimelineCapabilityRouter] onto the official project document
+/// command / undo stack and records undo/redo.
 final class EditorAiWritebackController extends ChangeNotifier {
-  EditorAiWritebackController({required this.port});
+  EditorAiWritebackController({
+    required this.port,
+    TimelineCapabilityRouter? router,
+    TimelineCapabilityCatalog? catalog,
+  }) : _router = router ??
+           TimelineCapabilityRouter(
+             catalog: catalog ?? TimelineCapabilityCatalog.defaults(),
+             port: CommandPortTimelineEditPort(port),
+           );
 
   final ProjectCommandPort port;
+  final TimelineCapabilityRouter _router;
+  TimelineCapabilityRouter get router => _router;
 
   var appliedCount = 0;
   String? lastErrorCode;
   String lastStatus = 'idle';
+  TimelinePlanResult? lastPlanResult;
+  var _writebackSeq = 0;
+
   bool get manualEditingAvailable => true;
   bool get canUndo => port.canUndo;
   bool get canRedo => port.canRedo;
@@ -303,6 +322,64 @@ final class EditorAiWritebackController extends ChangeNotifier {
       if (marker.label.startsWith(aiWritebackMarkerPrefix)) marker,
   ];
 
+  /// Preview a structured [TimelineEditPlan] in dry-run mode without mutating
+  /// the underlying command port or undo stack.
+  Future<TimelinePlanResult> previewTimelinePlan(
+    TimelineEditPlan plan,
+  ) async {
+    lastErrorCode = null;
+    final dryRunPlan = TimelineEditPlan(
+      planId: plan.planId,
+      expectedRevision: plan.expectedRevision,
+      mode: TimelinePlanMode.dryRun,
+      steps: plan.steps,
+      label: plan.label,
+      approvalToken: plan.approvalToken,
+    );
+    final result = await _router.execute(dryRunPlan);
+    lastPlanResult = result;
+    if (result.ok) {
+      lastStatus = 'previewed';
+    } else {
+      lastErrorCode = result.error?.code ?? aiWritebackInvalid;
+      lastStatus = 'refused';
+    }
+    notifyListeners();
+    return result;
+  }
+
+  /// Apply a structured [TimelineEditPlan] through [TimelineCapabilityRouter].
+  /// Multi-step plans commit atomically as a single [CompoundEditOperation].
+  Future<TimelinePlanResult> applyTimelinePlan(
+    TimelineEditPlan plan, {
+    String? approvalToken,
+  }) async {
+    lastErrorCode = null;
+    final beforeRevision = port.current.revision;
+    final applyPlan = TimelineEditPlan(
+      planId: plan.planId,
+      expectedRevision: plan.expectedRevision,
+      mode: TimelinePlanMode.apply,
+      steps: plan.steps,
+      label: plan.label,
+      approvalToken: approvalToken ?? plan.approvalToken,
+    );
+    final result = await _router.execute(applyPlan);
+    lastPlanResult = result;
+    if (!result.ok) {
+      lastErrorCode = result.error?.code ?? aiWritebackInvalid;
+      lastStatus = 'refused';
+    } else if (result.noDocumentChange ||
+        port.current.revision == beforeRevision) {
+      lastStatus = 'noop';
+    } else {
+      appliedCount++;
+      lastStatus = 'applied';
+    }
+    notifyListeners();
+    return result;
+  }
+
   Future<void> applySucceededOutcome(
     EditorAiActionOutcome outcome, {
     List<CaptionCue>? captions,
@@ -319,17 +396,22 @@ final class EditorAiWritebackController extends ChangeNotifier {
       if (outcome.capabilityId == 'localSfxGated') {
         throw const StudioException(aiWritebackGatedRefused);
       }
-      final operation = _operation(
+      final plan = _planForOutcome(
         before,
         outcome,
+        beforeRevision: beforeRevision,
         captions: captions,
         attachments: attachments,
       );
-      final next = await port.edit(
-        operation,
-        expectedRevision: beforeRevision,
-      );
-      if (next.revision == beforeRevision) {
+      final result = await _router.execute(plan);
+      lastPlanResult = result;
+      if (!result.ok) {
+        throw StudioException(
+          result.error?.code ?? aiWritebackInvalid,
+          result.error?.path ?? '',
+        );
+      }
+      if (result.noDocumentChange || port.current.revision == beforeRevision) {
         throw const StudioException(aiWritebackInvalid);
       }
       appliedCount++;
@@ -386,17 +468,83 @@ final class EditorAiWritebackController extends ChangeNotifier {
     notifyListeners();
   }
 
-  EditOperation _operation(
+  TimelineEditPlan _planForOutcome(
     ProjectDocument before,
     EditorAiActionOutcome outcome, {
+    required BigInt beforeRevision,
     List<CaptionCue>? captions,
     List<AiIndexedAttachment>? attachments,
   }) {
+    final seq = ++_writebackSeq;
     if (outcome.capabilityId == 'asrSubtitles') {
-      return _captionsOperation(before, outcome, captions);
+      final op = _captionsOperation(before, outcome, captions);
+      return TimelineEditPlan(
+        planId: 'ai-wb-caption-$seq',
+        expectedRevision: beforeRevision,
+        mode: TimelinePlanMode.apply,
+        label: 'ai-writeback:asrSubtitles',
+        steps: [
+          TimelinePlanStep(
+            stepId: 'set-captions',
+            capabilityId: 'timeline.caption.set',
+            args: {
+              'automatic': op.automatic,
+              'cues': [
+                for (final cue in op.cues) _captionCueArgs(cue),
+              ],
+            },
+          ),
+        ],
+      );
     }
-    return _markersOperation(before, outcome, attachments);
+    final op = _markersOperation(before, outcome, attachments);
+    return TimelineEditPlan(
+      planId: 'ai-wb-marker-$seq',
+      expectedRevision: beforeRevision,
+      mode: TimelinePlanMode.apply,
+      label: 'ai-writeback:${outcome.capabilityId}',
+      steps: [
+        TimelinePlanStep(
+          stepId: 'set-markers',
+          capabilityId: 'timeline.marker.set',
+          args: {
+            'markers': [
+              for (final marker in op.markers) _markerArgs(marker),
+            ],
+          },
+        ),
+      ],
+    );
   }
+
+  Map<String, Object?> _captionCueArgs(CaptionCue cue) => {
+    'id': cue.id,
+    'start': cue.range.start.toJson(),
+    'duration': cue.range.duration.toJson(),
+    'text': cue.text,
+    'language': cue.language,
+    if (cue.manualFields.isNotEmpty)
+      'manualFields': cue.manualFields.toList()..sort(),
+    'anchorKind': cue.anchorKind,
+    if (cue.anchorClipId != null) 'anchorClipId': cue.anchorClipId,
+    if (cue.anchorRange != null)
+      'anchorRange': {
+        'start': cue.anchorRange!.start.toJson(),
+        'duration': cue.anchorRange!.duration.toJson(),
+      },
+  };
+
+  Map<String, Object?> _markerArgs(TimelineMarker marker) => {
+    'id': marker.id,
+    'sequenceId': marker.sequenceId,
+    'label': marker.label,
+    'time': marker.time.toJson(),
+    'duration': marker.duration.toJson(),
+    'ripple': marker.ripple,
+    'anchorKind': marker.anchorKind,
+    if (marker.anchorClipId != null) 'anchorClipId': marker.anchorClipId,
+    'colorRGBA': marker.colorRGBA,
+  };
 
   SetCaptions _captionsOperation(
     ProjectDocument before,

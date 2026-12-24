@@ -48,6 +48,7 @@ export 'package:studio_document/studio_document.dart';
 export 'package:studio_harness/studio_harness.dart';
 
 export 'ports.dart';
+export 'workspace_timeline_edit_port.dart';
 
 export 'package:studio_store/blob_store.dart' show LocalFileGrant;
 export 'package:studio_media/studio_media.dart' show NativeMedia;
