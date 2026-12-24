@@ -44,3 +44,7 @@
 | R1 规划 | `@音频` / `@跨端` | 快捷芯片「音频降噪压低」实际走 `timeline.audio.setClipGain`，建议改称「压低音频增益」保持文案诚实 | 已采纳，芯片文案定为「压低音频增益」 |
 | R1 规划 | `@字幕导出` | 确认 `播放头加字幕` 精确 `Q` 落点、`automatic: true` 与零烧录边界 | 已保持 `automatic: true`、零烧录与零自动应用 |
 | R1 结论 | 4/4 通过 | 啾啾 ✅、音频 ✅、字幕导出 ✅、跨端 ✅ | 解锁基于 `fb30c01b` 独立工作区 RED→GREEN TDD |
+
+## M3 收口补充说明（采纳 @啾啾 M2 复测非阻塞备注）
+- 代码中实际调用既有 `harness.undoTimeline()` 按当前 revision 执行 1 步撤销（与本规划 R1 中简写 `undoTimelineEdit` 一致，未新增多余方法）。
+- Slice M3 已将 `AgentAppliedHistoryStrip` 提升至审批卡片外独立渲染（审批卡片关闭后仍可 1 步撤销），并在「新建会话」时同步清空 `_appliedHistory`。

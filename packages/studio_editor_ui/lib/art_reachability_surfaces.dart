@@ -496,6 +496,8 @@ class _AgentConversationPageState extends State<AgentConversationPage> {
             _planApplied = false;
             _planRejected = false;
             _planUndone = false;
+            _appliedHistory.clear();
+            _historyUndoError = null;
           }),
         ),
       ],
@@ -614,48 +616,51 @@ class _AgentConversationPageState extends State<AgentConversationPage> {
   }
 
   Widget _buildProposalBody() {
+    final Widget primary;
     if (_activePlan != null && _activeResult != null) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          AgentTimelinePlanApprovalCard(
-            plan: _activePlan!,
-            result: _activeResult!,
-            isBusy: _planBusy,
-            isApplied: _planApplied,
-            isRejected: _planRejected,
-            isUndone: _planUndone,
-            onConfirm: _confirmAndApplyPlan,
-            onReject: _rejectPlan,
-            onReplan: _replanAtLatestRevision,
-            onUndo: _undoAppliedPlan,
-          ),
-          if (_appliedHistory.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            AgentAppliedHistoryStrip(
-              entries: _appliedHistory,
-              busy: _planBusy,
-              onUndoLatest: _undoLatestFromHistory,
-              inlineError: _historyUndoError,
-            ),
-          ],
-        ],
+      primary = AgentTimelinePlanApprovalCard(
+        plan: _activePlan!,
+        result: _activeResult!,
+        isBusy: _planBusy,
+        isApplied: _planApplied,
+        isRejected: _planRejected,
+        isUndone: _planUndone,
+        onConfirm: _confirmAndApplyPlan,
+        onReject: _rejectPlan,
+        onReplan: _replanAtLatestRevision,
+        onUndo: _undoAppliedPlan,
       );
-    }
-    if (_proposal == null) {
-      return const _EmptyState(
+    } else if (_proposal == null) {
+      primary = const _EmptyState(
         icon: Icons.forum_outlined,
         title: '还没有提案',
         body: '输入意图后点「放入候选」。确认前不会写入时间线。',
       );
+    } else {
+      primary = Card(
+        key: const Key('agent-proposal-card'),
+        child: ListTile(
+          title: const Text('候选提案'),
+          subtitle: Text(_proposal!),
+          trailing: Text(_confirmed ? '已确认' : '待确认'),
+        ),
+      );
     }
-    return Card(
-      key: const Key('agent-proposal-card'),
-      child: ListTile(
-        title: const Text('候选提案'),
-        subtitle: Text(_proposal!),
-        trailing: Text(_confirmed ? '已确认' : '待确认'),
-      ),
+    if (_appliedHistory.isEmpty) {
+      return primary;
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        primary,
+        const SizedBox(height: 12),
+        AgentAppliedHistoryStrip(
+          entries: _appliedHistory,
+          busy: _planBusy,
+          onUndoLatest: _undoLatestFromHistory,
+          inlineError: _historyUndoError,
+        ),
+      ],
     );
   }
 
