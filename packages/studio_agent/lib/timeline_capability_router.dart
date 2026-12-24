@@ -345,6 +345,7 @@ final class TimelineCapabilityRouter {
 
     // Multi-step apply guard: NEVER degrade to sequential per-step commits
     // when U1 CompoundEditOperation is unavailable.
+    final EditOperation opToCommit;
     if (compiledOps.length > 1) {
       if (!port.supportsCompound) {
         return TimelinePlanResult(
@@ -364,27 +365,18 @@ final class TimelineCapabilityRouter {
           ),
         );
       }
-      // U1 CompoundEditOperation will be constructed here once merged in A2.
-      return TimelinePlanResult(
-        ok: false,
-        baseRevision: baseRevision,
-        predictedRevision: predictedRev,
-        steps: stepResults,
-        diff: overallDiff,
-        approvalRequired: needsApproval,
-        error: const TimelineRouteError(
-          code: transactionUnavailable,
-          path: 'steps',
-          message: 'CompoundEditOperation packaging lands in Slice A2 after U1.',
-          recoverable: false,
-        ),
+      opToCommit = CompoundEditOperation(
+        compiledOps,
+        label: plan.label ?? plan.planId,
       );
+    } else {
+      opToCommit = compiledOps.single;
     }
 
-    // Single-step apply: commit atomically with expectedRevision CAS.
+    // Single-step or multi-step CompoundEditOperation apply with expectedRevision CAS.
     try {
       final committed = await port.commit(
-        compiledOps.single,
+        opToCommit,
         expectedRevision: plan.expectedRevision,
       );
       return TimelinePlanResult(
