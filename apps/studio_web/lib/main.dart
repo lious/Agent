@@ -31,6 +31,7 @@ import 'package:studio_editor_ui/caption_delivery_diagnostics_builder.dart';
 import 'package:studio_editor_ui/studio_desktop_shell_app.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_peer_ui/compute_session_shell_telemetry_factory.dart';
+import 'package:studio_peer_ui/compute_session_shell_telemetry_stream_bridge.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -120,16 +121,17 @@ Future<void> main() async {
       resolveAssetUri: (assetId) => resolveAssetUri?.call(assetId),
     );
   }
+  final computeTelemetryBridge = ComputeSessionShellTelemetryStreamBridge(
+    hostKind: ComputeShellHostKind.webShell,
+  );
   runApp(
     StudioDesktopShellApp(
       pairingIsWeb: true,
       audioDiagnostics: AudioDiagnosticsHostAdapter.buildWebHostBundle(),
       captionDeliveryDiagnosticsResolver:
           CaptionDeliveryDiagnosticsBuilder.resolveForSession,
-      computeTelemetry: ComputeSessionShellTelemetryFactory.buildForHost(
-        hostKind: ComputeShellHostKind.webShell,
-        pairedPeerIds: const <String>[],
-      ).telemetry,
+      computeTelemetry: computeTelemetryBridge.latestTelemetry,
+      computeTelemetryEvents: computeTelemetryBridge.events,
       nativePeerPanel: store == null
           ? null
           : WebPeerPanel(
