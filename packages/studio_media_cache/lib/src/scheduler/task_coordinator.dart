@@ -226,6 +226,14 @@ final class BackgroundTaskCoordinator {
     return result;
   }
 
+  /// Reconcile in-flight runners with the scheduler state after the scheduler
+  /// was driven directly (e.g. workbench playback/idle signals calling
+  /// [BackgroundMediaJobScheduler.applySignals]): runners whose job is no longer
+  /// `running` are canceled so they yield, and newly `running` jobs get launched.
+  void reconcileWithScheduler() {
+    _syncWithScheduler();
+  }
+
   /// Wait until all currently executing and cascading downstream tasks settle.
   Future<void> waitForIdle() async {
     while (_pendingFutures.isNotEmpty) {

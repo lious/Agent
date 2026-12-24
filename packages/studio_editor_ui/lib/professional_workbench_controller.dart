@@ -79,6 +79,59 @@ class ProfessionalWorkbenchController {
       staleExportJobIds: session.staleExportJobIds,
     );
     session.addProjectChangeListener(_onSessionProjectChanged);
+    session.addBackgroundSchedulerReconciler(
+      backgroundCoordinator.reconcileWithScheduler,
+    );
+    session.addHistoryRestoreListener(_onSessionHistoryRestored);
+    backgroundCoordinator.addCompletionListener(_onBackgroundJobCompleted);
+  }
+
+  /// B4: timeline content fingerprint captured when each background job
+  /// completed, used to decide whether an Undo/Redo back to a prior state can
+  /// reuse that job's cached artifact.
+  final Map<String, String> _backgroundJobContentAtCompletion = {};
+  final Map<String, String> _exportContentAtEnqueue = {};
+
+  void _onBackgroundJobCompleted(
+    BackgroundMediaJob job,
+    BackgroundTaskRunResult result,
+  ) {
+    _backgroundJobContentAtCompletion[job.jobId] =
+        session.backgroundContentFingerprint();
+  }
+
+  /// B4: after Undo/Redo, reuse cached background artifacts whose completion
+  /// content matches the restored timeline (clears `stale`), and re-mark jobs
+  /// whose completion content differs from the restored timeline. Exports are
+  /// never auto re-rendered; only their stale marker follows the content.
+  void _onSessionHistoryRestored() {
+    final current = session.backgroundContentFingerprint();
+    final scheduler = session.backgroundScheduler;
+    final restore = <String, String>{};
+    for (final job in scheduler.snapshot().jobs) {
+      final at = _backgroundJobContentAtCompletion[job.jobId];
+      if (at == null) continue;
+      if (at == current) {
+        if (job.stale && invalidationBridge.hasCachedArtifact(job.fingerprint)) {
+          restore[job.jobId] = job.fingerprint;
+        }
+      } else if (!job.stale &&
+          job.status != BackgroundMediaJobStatus.canceled) {
+        scheduler.markStale(job.jobId, reason: 'HISTORY_RESTORE_CONTENT_MISMATCH');
+      }
+    }
+    if (restore.isNotEmpty) {
+      invalidationBridge.restoreMatchingFingerprints(restore);
+    }
+    for (final export in queue.jobs) {
+      final at = _exportContentAtEnqueue[export.id];
+      if (at == null) continue;
+      if (at == current) {
+        session.staleExportJobIds.remove(export.id);
+      } else {
+        session.staleExportJobIds.add(export.id);
+      }
+    }
   }
 
   final DesktopWorkbenchSession session;
@@ -1925,6 +1978,7 @@ class ProfessionalWorkbenchController {
       outputSelection: outputSelection,
     );
     jobCache[id] = cache.query(fingerprint: fingerprint, range: renderRange);
+    _exportContentAtEnqueue[id] = session.backgroundContentFingerprint();
     return id;
   }
 
