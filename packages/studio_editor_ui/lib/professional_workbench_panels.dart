@@ -19,6 +19,7 @@ import 'audio_envelope_loudness_strip.dart';
 import 'audio_loudness_limiter_panel.dart';
 import 'audio_mixer_keyframes_strip.dart';
 import 'caption_batch_diagnostics_panel.dart';
+import 'caption_motion_import_panel.dart';
 import 'caption_delivery_diagnostics_dock.dart';
 import 'phase6_workbench_panels.dart';
 import 'closed_items_entry_shell.dart';
@@ -348,6 +349,13 @@ class ProfessionalInspector extends StatelessWidget {
                 title: '批量字幕编辑与 I-010 诊断（C2）',
                 subtitle: '重叠检测 · 零烧录 · 手改保护 · SRT/VTT/ASS',
                 child: CaptionBatchDiagnosticsPanel(controller: c),
+              ),
+              _CollapsibleMountedPanelSection(
+                toggleKey: const Key('m5-mount-c3-toggle'),
+                bodyKey: const Key('m5-mount-c3-body'),
+                title: '字幕动效预设与外部导入/ASR 合并（C3）',
+                subtitle: '动效预设 · SRT/VTT/ASS 导入 · ASR 手改保护 · 零烧录',
+                child: CaptionMotionImportPanel(controller: c),
               ),
               CaptionDeliveryDiagnosticsDock(
                 data: captionDeliveryDiagnostics,
