@@ -8,6 +8,7 @@ import 'package:studio_interchange/studio_interchange.dart' as exchange;
 
 import 'professional_workbench_controller.dart';
 import 'workbench_editing_bay_theme.dart';
+import 'compact_workbench_drawer.dart';
 import 'professional_nle_adapter.dart';
 import 'motion_fx_inspector_panel.dart';
 import 'audio_diagnostics_dock.dart';
@@ -26,7 +27,6 @@ import 'inspector_speed_curve_editor.dart';
 import 'inspector_basic_color_mix_controls.dart';
 import 'inspector_section_accordion.dart';
 import 'preset_thumbnail_preview_grid.dart';
-import 'panel_edit_session_bar.dart';
 import 'studio_platform_ux.dart';
 import 'inspector_caption_style_controls.dart';
 import 'inspector_effect_enabled_controls.dart';
@@ -128,14 +128,14 @@ class ProfessionalInspector extends StatelessWidget {
     final c = controller;
     final compact = MediaQuery.sizeOf(context).width < 600;
     final showSessionBar = c.session.hasActivePanelSession;
-    Widget buildSessionBar({required bool isCompact}) => PanelEditSessionBar(
-          label: c.session.activePanelSessionLabel ?? tab,
-          opCount: c.session.activePanelSessionOpCount,
-          hasChanges: c.session.activePanelSessionHasChanges,
+    // Slice U5: CapCut-aligned inline session bar (token-aligned; compact
+    // PopScope back == cancel) — delegates to the same controller APIs.
+    Widget buildSessionBar({required bool isCompact}) =>
+        U5PanelEditSessionControls(
+          controller: c,
+          tab: tab,
           compact: isCompact,
-          pendingTabLabel: c.pendingInspectorTab,
-          onCancel: c.cancelPanelSessionAndContinue,
-          onApply: c.applyPanelSessionAndContinue,
+          active: true,
         );
     final scrollBody = SingleChildScrollView(
       key: Key('pro-inspector-$tab'),
@@ -144,6 +144,13 @@ class ProfessionalInspector extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (showSessionBar && !compact) buildSessionBar(isCompact: false),
+          if (!showSessionBar)
+            U5PanelEditSessionControls(
+              controller: c,
+              tab: tab,
+              compact: compact,
+              active: false,
+            ),
           Text(
             '片段：${c.clip?.label ?? "未选择"}',
             key: const Key('pro-selected-clip'),
@@ -166,6 +173,7 @@ class ProfessionalInspector extends StatelessWidget {
             ],
             '动效' => [
               InspectorEffectEnabledControls(controller: c),
+              InspectorClipMaskControls(controller: c),
               InspectorSectionAccordion(
                 groups: [
                   InspectorSectionGroup(
@@ -528,7 +536,10 @@ class ProfessionalInspector extends StatelessWidget {
               key == 'gain' ? -60.0 : -1.0,
               key == 'gain' ? 12.0 : 1.0,
             ),
+            onChangeStart: (_) =>
+                c.beginSliderGesture('mixer-${track.id}-$key'),
             onChanged: (v) => c.setMixer(track.id, key, v),
+            onChangeEnd: (_) => c.endSliderGesture(),
           ),
         );
       }
@@ -1224,5 +1235,463 @@ String _captionPreview(
     return c.captionExport(format);
   } catch (e) {
     return '导出约束：$e；ASS 需注入实际字体准入策略，未伪造字体可用性。';
+  }
+}
+
+/// Slice U5: CapCut-aligned inline panel edit session controls.
+///
+/// - No active session: an inline "面板编辑" entry that opens one through
+///   [ProfessionalWorkbenchController.openPanelSession].
+/// - Active session: inline ✕ 取消 / ✓ 应用 bar (desktop banner or compact
+///   bottom bar) wired to the controller's real session APIs
+///   ([ProfessionalWorkbenchController.cancelPanelSessionAndContinue] /
+///   [ProfessionalWorkbenchController.applyPanelSessionAndContinue]).
+/// - Compact layout: wraps in [PopScope] so system back equals ✕ 取消.
+class U5PanelEditSessionControls extends StatelessWidget {
+  const U5PanelEditSessionControls({
+    super.key,
+    required this.controller,
+    required this.tab,
+    required this.compact,
+    required this.active,
+  });
+
+  final ProfessionalWorkbenchController controller;
+  final String tab;
+  final bool compact;
+
+  /// true renders the active-session ✕ 取消 / ✓ 应用 bar; false renders the
+  /// inline entry button.
+  final bool active;
+
+  void _cancelFromBack() {
+    if (!controller.session.hasActivePanelSession) return;
+    controller.cancelPanelSessionAndContinue();
+  }
+
+  Widget _button({
+    required Key buttonKey,
+    required String text,
+    required String semanticLabel,
+    required Color foreground,
+    required Color background,
+    required Color borderColor,
+    required VoidCallback onPressed,
+  }) {
+    return Semantics(
+      button: true,
+      label: semanticLabel,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minWidth: EditingBayTokens.minTouch,
+          minHeight: EditingBayTokens.minTouch,
+        ),
+        child: Material(
+          color: background,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+            side: BorderSide(color: borderColor),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            key: buttonKey,
+            onTap: onPressed,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              child: Center(
+                child: Text(
+                  text,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: foreground,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _pill() => Container(
+    key: const Key('u5-panel-session-indicator-pill'),
+    width: 8,
+    height: 8,
+    decoration: const BoxDecoration(
+      color: Color(EditingBayTokens.statusInfo),
+      shape: BoxShape.circle,
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final c = controller;
+    if (!active) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Align(
+          alignment: Alignment.centerRight,
+          child: _button(
+            buttonKey: const Key('u5-panel-session-open-btn'),
+            text: '面板编辑',
+            semanticLabel: '开始面板编辑：修改后可 ✕ 取消 或 ✓ 应用',
+            foreground: const Color(EditingBayTokens.textPrimary),
+            background: const Color(EditingBayTokens.surfaceRaised),
+            borderColor: const Color(EditingBayTokens.hairline),
+            onPressed: () => c.openPanelSession(tab),
+          ),
+        ),
+      );
+    }
+
+    final label = c.session.activePanelSessionLabel ?? tab;
+    final displayLabel = label.isEmpty ? '面板编辑' : '$label面板';
+    final pending = c.pendingInspectorTab;
+    final String statusText;
+    if (pending != null && pending.isNotEmpty) {
+      statusText = '切换至「$pending」前请先应用或取消当前修改';
+    } else if (c.session.activePanelSessionHasChanges) {
+      statusText =
+          '$displayLabel · 未应用修改（${c.session.activePanelSessionOpCount} 项预览）';
+    } else {
+      statusText = '$displayLabel · 实时预览中';
+    }
+
+    final cancelBtn = _button(
+      buttonKey: const Key('panel-session-cancel-btn'),
+      text: '✕ 取消',
+      semanticLabel: '取消$displayLabel修改',
+      foreground: const Color(EditingBayTokens.textPrimary),
+      background: const Color(EditingBayTokens.surfaceRaised),
+      borderColor: const Color(EditingBayTokens.hairline),
+      onPressed: c.cancelPanelSessionAndContinue,
+    );
+    final applyBtn = _button(
+      buttonKey: const Key('panel-session-apply-btn'),
+      text: '✓ 应用',
+      semanticLabel: '应用$displayLabel修改',
+      foreground: const Color(EditingBayTokens.onAccent),
+      background: const Color(EditingBayTokens.accent),
+      borderColor: const Color(EditingBayTokens.accent),
+      onPressed: () => c.applyPanelSessionAndContinue(),
+    );
+
+    final Widget bar;
+    if (compact) {
+      bar = Material(
+        key: const Key('panel-session-mobile-bar'),
+        color: const Color(EditingBayTokens.surfaceRaised),
+        child: Container(
+          decoration: const BoxDecoration(
+            border: Border(
+              top: BorderSide(color: Color(EditingBayTokens.hairline)),
+            ),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          child: Row(
+            children: [
+              cancelBtn,
+              const SizedBox(width: 8),
+              _pill(),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  statusText,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Color(EditingBayTokens.textSecondary),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              applyBtn,
+            ],
+          ),
+        ),
+      );
+    } else {
+      bar = Container(
+        key: const Key('panel-session-desktop-banner'),
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: const Color(EditingBayTokens.surfaceRaised),
+          borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+          border: Border.all(
+            color: const Color(
+              EditingBayTokens.statusInfo,
+            ).withValues(alpha: 0.65),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                _pill(),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    statusText,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: Color(EditingBayTokens.textPrimary),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                cancelBtn,
+                const SizedBox(width: 8),
+                applyBtn,
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+
+    final size = MediaQuery.sizeOf(context);
+    final mobileBack =
+        compact || (size.width > size.height && size.height <= 480);
+    if (!mobileBack) return bar;
+    // Mobile: system back / back gesture == ✕ 取消 (no history entry).
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        _cancelFromBack();
+        const CompactPanelSessionBackNotification().dispatch(context);
+      },
+      child: bar,
+    );
+  }
+}
+
+/// Slice U5: inline clip mask section backed by the real U3 document algebra
+/// ([doc.SetClipMask] / [doc.RemoveClipMask]) through
+/// [ProfessionalWorkbenchController.applyDocumentEditOperation]. Edits made
+/// while a panel session is active stay previews until ✕ 取消 / ✓ 应用.
+class InspectorClipMaskControls extends StatefulWidget {
+  const InspectorClipMaskControls({super.key, required this.controller});
+
+  final ProfessionalWorkbenchController controller;
+
+  @override
+  State<InspectorClipMaskControls> createState() =>
+      _InspectorClipMaskControlsState();
+}
+
+class _InspectorClipMaskControlsState extends State<InspectorClipMaskControls> {
+  InspectorEditOutcome? _lastOutcome;
+
+  /// Local placeholder mask resource metadata registered atomically by
+  /// SetClipMask when the project has no role:'mask' blob yet. Metadata only;
+  /// no mask raster is claimed to be rendered here.
+  static const _placeholderMaskBlob = <String, Object?>{
+    'hash':
+        'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    'bytes': '256',
+    'mime': 'image/png',
+    'packagePath': 'assets/mask-a.png',
+    'role': 'mask',
+  };
+
+  Map<String, dynamic>? _currentMask(String clipId) {
+    final json = widget.controller.nleDocument.toJson();
+    final seq = (json['sequences'] as List).first as Map;
+    List? effectIds;
+    for (final t in seq['tracks'] as List) {
+      for (final item in (t as Map)['items'] as List) {
+        if (item is Map && item['id'] == clipId) {
+          effectIds = item['effectIds'] as List?;
+        }
+      }
+    }
+    if (effectIds == null) return null;
+    for (final e in json['effects'] as List? ?? const []) {
+      if (e is Map && e['type'] == 'mask' && effectIds.contains(e['id'])) {
+        return Map<String, dynamic>.from(e);
+      }
+    }
+    return null;
+  }
+
+  String? _existingMaskBlobHash() {
+    final json = widget.controller.nleDocument.toJson();
+    for (final b in json['blobs'] as List? ?? const []) {
+      if (b is Map && b['role'] == 'mask' && b['hash'] is String) {
+        return b['hash'] as String;
+      }
+    }
+    return null;
+  }
+
+  void _commit(doc.EditOperation op, String okMessage) {
+    final outcome = widget.controller.applyDocumentEditOperation(
+      op,
+      okMessage: okMessage,
+      idPrefix: 'pro-u5-mask',
+    );
+    setState(() => _lastOutcome = outcome);
+  }
+
+  void _setMask(String clipId, {required bool invert, required bool enabled}) {
+    final current = _currentMask(clipId);
+    final currentHash = current == null
+        ? null
+        : (current['parameters'] as Map?)?['blobHash'] as String?;
+    final existing = _existingMaskBlobHash();
+    if (currentHash != null) {
+      _commit(
+        doc.SetClipMask(
+          clipId,
+          blobHash: currentHash,
+          invert: invert,
+          enabled: enabled,
+        ),
+        '已更新片段蒙版',
+      );
+    } else if (existing != null) {
+      _commit(
+        doc.SetClipMask(
+          clipId,
+          blobHash: existing,
+          invert: invert,
+          enabled: enabled,
+        ),
+        '已添加片段蒙版',
+      );
+    } else {
+      _commit(
+        doc.SetClipMask(
+          clipId,
+          blobHash: _placeholderMaskBlob['hash']! as String,
+          blob: _placeholderMaskBlob,
+          invert: invert,
+          enabled: enabled,
+        ),
+        '已添加片段蒙版',
+      );
+    }
+  }
+
+  ButtonStyle _style({bool primary = false}) => OutlinedButton.styleFrom(
+    minimumSize: const Size(
+      EditingBayTokens.minTouch,
+      EditingBayTokens.minTouch,
+    ),
+    backgroundColor: primary ? const Color(EditingBayTokens.accent) : null,
+    foregroundColor: Color(
+      primary ? EditingBayTokens.onAccent : EditingBayTokens.textPrimary,
+    ),
+    side: BorderSide(
+      color: Color(
+        primary ? EditingBayTokens.accent : EditingBayTokens.hairline,
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.controller;
+    final clipId = c.clipId;
+    final mask = clipId == 'none' ? null : _currentMask(clipId);
+    final params = mask?['parameters'] as Map?;
+    final invert = params?['invert'] == true;
+    final enabled = mask != null && mask['enabled'] != false;
+    final outcome = _lastOutcome;
+
+    return Container(
+      key: const Key('u5-clip-mask-section'),
+      margin: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: const Color(EditingBayTokens.surface),
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+        border: Border.all(color: const Color(EditingBayTokens.hairline)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            mask == null ? '片段蒙版 · 未添加' : '片段蒙版 · 已添加',
+            key: const Key('u5-clip-mask-status'),
+            style: const TextStyle(
+              color: Color(EditingBayTokens.textPrimary),
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (mask == null)
+                OutlinedButton(
+                  key: const Key('u5-clip-mask-add-btn'),
+                  style: _style(primary: true),
+                  onPressed: clipId == 'none'
+                      ? null
+                      : () => _setMask(clipId, invert: false, enabled: true),
+                  child: const Text('添加蒙版'),
+                )
+              else ...[
+                OutlinedButton(
+                  key: const Key('u5-clip-mask-invert-toggle'),
+                  style: _style(primary: invert),
+                  onPressed: () =>
+                      _setMask(clipId, invert: !invert, enabled: enabled),
+                  child: Text(invert ? '反转：开' : '反转：关'),
+                ),
+                OutlinedButton(
+                  key: const Key('u5-clip-mask-enabled-toggle'),
+                  style: _style(primary: enabled),
+                  onPressed: () =>
+                      _setMask(clipId, invert: invert, enabled: !enabled),
+                  child: Text(enabled ? '蒙版：启用' : '蒙版：停用'),
+                ),
+                OutlinedButton(
+                  key: const Key('u5-clip-mask-remove-btn'),
+                  style: _style(),
+                  onPressed: () => _commit(
+                    doc.RemoveClipMask(clipId),
+                    '已移除片段蒙版',
+                  ),
+                  child: const Text('移除蒙版'),
+                ),
+              ],
+            ],
+          ),
+          if (outcome != null && !outcome.ok)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                outcome.message,
+                key: const Key('u5-clip-mask-refusal'),
+                style: const TextStyle(
+                  color: Color(EditingBayTokens.statusError),
+                  fontSize: 12,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 }
