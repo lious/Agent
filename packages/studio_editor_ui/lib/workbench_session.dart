@@ -89,6 +89,17 @@ final class WorkbenchClip {
 }
 
 
+/// Result of [DesktopWorkbenchSession.batchRelinkOfflineMedia].
+final class BatchRelinkReport {
+  const BatchRelinkReport({
+    required this.relinkedIds,
+    required this.unresolvedIds,
+  });
+
+  final List<String> relinkedIds;
+  final List<String> unresolvedIds;
+}
+
 /// Portable subtitle sidecar reference stored under `projectRoot/captions/`.
 final class WorkbenchCaptionSidecar {
   const WorkbenchCaptionSidecar({
@@ -635,6 +646,124 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     final old = _media.where((e) => e.id == id).first;
     final next = const OfflineRelinkService().relink(old, candidate);
     putMedia(next);
+  }
+
+
+  /// Offline media-bin ids (CapCut style: clips using these are marked offline on the timeline).
+  Set<String> get offlineMediaIds => {
+    for (final e in _media)
+      if (e.offline) e.id,
+  };
+
+  /// True when [clip] references an offline media-bin entry.
+  bool isClipMediaOffline(WorkbenchClip clip) {
+    final id = clip.assetId;
+    if (id == null) return false;
+    for (final e in _media) {
+      if (e.offline && (e.id == id || e.source.assetId == id)) return true;
+    }
+    return false;
+  }
+
+  /// Replace media (CapCut replace): swaps the source file of media-bin [id]
+  /// while keeping the bin id, so every timeline clip referencing it keeps its
+  /// position, track and edit structure. Type must match; a shorter replacement
+  /// is rejected when any referencing clip would read past its end.
+  void replaceMedia(String id, MediaBinEntry candidate) {
+    final old = _media.firstWhere(
+      (e) => e.id == id,
+      orElse: () => throw const MediaCacheException('MEDIA_NOT_FOUND'),
+    );
+    if (candidate.offline) {
+      throw const MediaCacheException('REPLACE_SOURCE_OFFLINE');
+    }
+    if (candidate.type != old.type) {
+      throw const MediaCacheException('REPLACE_TYPE_MISMATCH');
+    }
+    final newDuration = candidate.source.durationUs;
+    for (final c in _clips) {
+      if (c.assetId != id) continue;
+      final needed = c.sourceInUs + (c.durationUs * c.rate).round();
+      if (needed > newDuration) {
+        throw const MediaCacheException('REPLACE_SOURCE_TOO_SHORT');
+      }
+    }
+    putMedia(
+      old.copyWith(
+        offline: false,
+        proxies: const [],
+        source: MediaCacheSource(
+          assetId: old.id,
+          sourceHash: candidate.source.sourceHash,
+          uri: candidate.source.uri,
+          durationUs: newDuration,
+          sampleRate: candidate.source.sampleRate,
+          channels: candidate.source.channels,
+        ),
+      ),
+    );
+  }
+
+  /// Batch directory relink: for every offline entry, look for a same-named
+  /// file among [candidatePaths] (files found in the directory the user picked)
+  /// and relink only when identity matches (hash / type / duration).
+  /// One undo step. Unmatched entries stay offline and are reported.
+  Future<BatchRelinkReport> batchRelinkOfflineMedia({
+    required List<String> candidatePaths,
+    required MediaProbe probe,
+  }) async {
+    String baseName(String path) {
+      final n = path.replaceAll(String.fromCharCode(92), '/');
+      final i = n.lastIndexOf('/');
+      return i < 0 ? n : n.substring(i + 1);
+    }
+
+    final byName = <String, List<String>>{};
+    for (final path in candidatePaths) {
+      byName.putIfAbsent(baseName(path), () => <String>[]).add(path);
+    }
+    final draft = boundDraftId;
+    final offlineBefore = [for (final e in _media) if (e.offline) e];
+    final relinked = <String>[];
+    final unresolved = <String>[];
+    final replacements = <String, MediaBinEntry>{};
+    for (final entry in offlineBefore) {
+      final names = <String>{entry.name, baseName(entry.source.uri)};
+      final paths = <String>[
+        for (final n in names) ...?byName[n],
+      ];
+      MediaBinEntry? match;
+      for (final path in paths) {
+        try {
+          final candidate = await probe(path);
+          match = const OfflineRelinkService().relink(entry, candidate);
+          break;
+        } catch (_) {
+          // Try the next same-named candidate; never relink on mismatch.
+        }
+      }
+      if (match == null) {
+        unresolved.add(entry.id);
+      } else {
+        replacements[entry.id] = match;
+        relinked.add(entry.id);
+      }
+    }
+    if (replacements.isNotEmpty && boundDraftId == draft) {
+      _pushUndo();
+      _media = [
+        for (final e in _media) replacements[e.id] ?? e,
+      ];
+      notifyProjectChanged(
+        domain: ChangeDomain.sourceMedia,
+        reason: 'media_batch_relinked:${relinked.length}',
+      );
+      notifyListeners();
+    }
+    return BatchRelinkReport(
+      relinkedIds: List.unmodifiable(relinked),
+      unresolvedIds: List.unmodifiable(unresolved),
+    );
   }
 
   void refreshMediaStatus(List<MediaBinEntry> entries) {

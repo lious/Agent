@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:studio_media_cache/studio_media_cache.dart';
 
 import 'workbench_editing_bay_theme.dart';
+import 'offline_media_relink_panel.dart';
+import 'streaming_archive_panel.dart';
 import 'workbench_session.dart';
 
 class MediaProxyToolbar extends StatelessWidget {
@@ -64,12 +66,26 @@ class MediaBinPanel extends StatefulWidget {
     this.generator,
     this.exists,
     this.onInsert,
+    this.listDirectoryFiles,
+    this.archivePort,
+    this.defaultArchivePath,
+    this.defaultUnpackDirectory,
+    this.onArchiveUnpacked,
   });
   final DesktopWorkbenchSession session;
   final MediaProbe? probe;
   final ProxyGeneratorPort? generator;
   final Future<bool> Function(String)? exists;
   final VoidCallback? onInsert;
+
+  /// Host directory lister for 批量同目录重链 (keeps UI free of dart:io).
+  final DirectoryFileLister? listDirectoryFiles;
+
+  /// Host real streaming archive service; null shows an unavailable note.
+  final WorkbenchArchivePort? archivePort;
+  final String? defaultArchivePath;
+  final String? defaultUnpackDirectory;
+  final void Function(WorkbenchArchiveUiOutcome outcome)? onArchiveUnpacked;
   @override
   State<MediaBinPanel> createState() => _MediaBinPanelState();
 }
@@ -340,6 +356,18 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
           Expanded(
             child: ListView(
               children: [
+                OfflineMediaRelinkPanel(
+                  session: widget.session,
+                  probe: widget.probe,
+                  listDirectoryFiles: widget.listDirectoryFiles,
+                ),
+                StreamingArchivePanel(
+                  session: widget.session,
+                  port: widget.archivePort,
+                  defaultArchivePath: widget.defaultArchivePath,
+                  defaultUnpackDirectory: widget.defaultUnpackDirectory,
+                  onUnpacked: widget.onArchiveUnpacked,
+                ),
                 for (final e in filter.filter(widget.session.media).where((e) {
                   final q = widget.session.railQuery.trim().toLowerCase();
                   if (q.isEmpty) return true;
