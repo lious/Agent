@@ -28,4 +28,8 @@ abstract final class BackgroundSchedulerErrorCode {
   static const jobAlreadyTerminal = 'JOB_ALREADY_TERMINAL';
   static const jobIdConflict = 'JOB_ID_CONFLICT';
   static const missingCreatedAt = 'MISSING_CREATED_AT';
+  static const taskDependencyCycle = 'TASK_DEPENDENCY_CYCLE';
+  static const dependencyNotFound = 'DEPENDENCY_NOT_FOUND';
+  static const jobNotStale = 'JOB_NOT_STALE';
+  static const jobBlockedByDependency = 'JOB_BLOCKED_BY_DEPENDENCY';
 }
