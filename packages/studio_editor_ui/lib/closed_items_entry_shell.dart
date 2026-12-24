@@ -501,6 +501,7 @@ class CutPointTransitionPanel extends StatelessWidget {
                   constraints: BoxConstraints(minHeight: min, minWidth: min),
                   child: IconButton(
                     key: const Key('closed-cut-transition-close'),
+                    tooltip: '关闭页内转场区',
                     onPressed: onClose,
                     icon: const Icon(Icons.close),
                   ),

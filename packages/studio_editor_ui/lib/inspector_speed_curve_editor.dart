@@ -411,6 +411,7 @@ class _InspectorSpeedCurveEditorState extends State<InspectorSpeedCurveEditor> {
                 height: 48,
                 child: IconButton(
                   key: Key('inspector-speed-curve-point-$i-delete'),
+                  tooltip: '删除控制点',
                   onPressed: locked || _points.length <= 2
                       ? null
                       : () => setState(() {
