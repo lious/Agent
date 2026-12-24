@@ -4,6 +4,7 @@
 library;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_agent/agent_harness.dart';
 import 'package:studio_agent/timeline_capability_router.dart';
 import 'package:studio_editor_ui/agent_approval_diff_card.dart';
@@ -185,6 +186,8 @@ class _AgentConversationPageState extends State<AgentConversationPage> {
   TimelineEditPlan? _activePlan;
   TimelinePlanResult? _activeResult;
   bool _planBusy = false;
+  final List<AgentAppliedHistoryEntry> _appliedHistory = [];
+  String? _historyUndoError;
   bool _planApplied = false;
   bool _planRejected = false;
   bool _planUndone = false;
@@ -259,6 +262,23 @@ class _AgentConversationPageState extends State<AgentConversationPage> {
         _planRejected = false;
         _planUndone = false;
         _confirmed = true;
+        _historyUndoError = null;
+        final capSummary = plan.steps.map((s) => s.capabilityId).join(', ');
+        _appliedHistory.insert(
+          0,
+          AgentAppliedHistoryEntry(
+            planId: plan.planId,
+            title: (plan.label != null && plan.label!.trim().isNotEmpty)
+                ? plan.label!.trim()
+                : capSummary,
+            capabilitySummary: capSummary,
+            affectedEntityCount: applied.diff == null ? 0 : applied.diff!.added.length + applied.diff!.removed.length + applied.diff!.modified.length,
+            appliedRevision: applied.predictedRevision,
+          ),
+        );
+        if (_appliedHistory.length > 10) {
+          _appliedHistory.removeRange(10, _appliedHistory.length);
+        }
       }
     });
     if (applied.ok) {
@@ -302,17 +322,84 @@ class _AgentConversationPageState extends State<AgentConversationPage> {
     await _runDryRunPreview(rebuilt);
   }
 
+  static String _formatUndoFailure(Object error) {
+    if (error is StudioException) {
+      return switch (error.code) {
+        'PANEL_SESSION_ACTIVE' =>
+          '工作台面板会话正在编辑中（PANEL_SESSION_ACTIVE），请先应用或取消面板后再撤销。',
+        'NOTHING_TO_UNDO' => '当前没有可撤销的历史记录（NOTHING_TO_UNDO）。',
+        _ => '撤销被拒绝（${error.code}），工程未改动。',
+      };
+    }
+    return '撤销未完成，工程未改动。';
+  }
+
   Future<void> _undoAppliedPlan() async {
     final harness = widget.harness;
-    if (harness == null || !_planApplied || _planUndone) return;
-    setState(() => _planBusy = true);
-    await harness.undoTimeline();
-    if (!mounted) return;
+    if (harness == null || !_planApplied || _planUndone || _planBusy) return;
     setState(() {
-      _planBusy = false;
-      _planUndone = true;
+      _planBusy = true;
+      _historyUndoError = null;
     });
+    try {
+      await harness.undoTimeline();
+      if (!mounted) return;
+      setState(() {
+        _planBusy = false;
+        _planUndone = true;
+        if (_appliedHistory.isNotEmpty && !_appliedHistory.first.undone) {
+          _appliedHistory[0] = _appliedHistory[0].copyWith(undone: true);
+        }
+      });
+    } catch (err) {
+      if (!mounted) return;
+      setState(() {
+        _planBusy = false;
+        _historyUndoError = _formatUndoFailure(err);
+      });
+    }
   }
+
+  Future<void> _undoLatestFromHistory() async {
+    final harness = widget.harness;
+    if (harness == null || _planBusy || _appliedHistory.isEmpty) return;
+    final latest = _appliedHistory.first;
+    if (latest.undone) return;
+    setState(() {
+      _planBusy = true;
+      _historyUndoError = null;
+    });
+    try {
+      await harness.undoTimeline();
+      if (!mounted) return;
+      setState(() {
+        _planBusy = false;
+        _appliedHistory[0] = latest.copyWith(undone: true);
+        if (_activePlan?.planId == latest.planId) {
+          _planUndone = true;
+        }
+      });
+    } catch (err) {
+      if (!mounted) return;
+      setState(() {
+        _planBusy = false;
+        _historyUndoError = _formatUndoFailure(err);
+      });
+    }
+  }
+
+  void _triggerQuickIntent(String prompt) {
+    _input.text = prompt;
+    _stageProposal();
+  }
+
+  static const _quickIntents = <({String keyId, String label, String prompt})>[
+    (keyId: 'caption', label: '播放头加字幕', prompt: '加一条字幕：开场字幕'),
+    (keyId: 'marker', label: '播放头打点', prompt: '在播放头打点标记：转场点'),
+    (keyId: 'split', label: '切分首个片段', prompt: '切分首个视频片段'),
+    (keyId: 'gain', label: '压低音频增益', prompt: '降低音频增益'),
+    (keyId: 'rename', label: '重命名工程', prompt: '重命名工程：剪辑成片'),
+  ];
 
   int _fallbackPlanSeq = 0;
 
@@ -430,6 +517,28 @@ class _AgentConversationPageState extends State<AgentConversationPage> {
             child: SingleChildScrollView(child: proposalContent),
           ),
         const SizedBox(height: 8),
+        Wrap(
+          key: const Key('agent-quick-intents-bar'),
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final item in _quickIntents)
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: minTouchLogicalPx,
+                  minWidth: minTouchLogicalPx,
+                ),
+                child: OutlinedButton(
+                  key: Key('agent-quick-intent-${item.keyId}'),
+                  onPressed: _planBusy
+                      ? null
+                      : () => _triggerQuickIntent(item.prompt),
+                  child: Text(item.label),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
         TextField(
           key: const Key('agent-input'),
           controller: _input,
@@ -506,17 +615,31 @@ class _AgentConversationPageState extends State<AgentConversationPage> {
 
   Widget _buildProposalBody() {
     if (_activePlan != null && _activeResult != null) {
-      return AgentTimelinePlanApprovalCard(
-        plan: _activePlan!,
-        result: _activeResult!,
-        isBusy: _planBusy,
-        isApplied: _planApplied,
-        isRejected: _planRejected,
-        isUndone: _planUndone,
-        onConfirm: _confirmAndApplyPlan,
-        onReject: _rejectPlan,
-        onReplan: _replanAtLatestRevision,
-        onUndo: _undoAppliedPlan,
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AgentTimelinePlanApprovalCard(
+            plan: _activePlan!,
+            result: _activeResult!,
+            isBusy: _planBusy,
+            isApplied: _planApplied,
+            isRejected: _planRejected,
+            isUndone: _planUndone,
+            onConfirm: _confirmAndApplyPlan,
+            onReject: _rejectPlan,
+            onReplan: _replanAtLatestRevision,
+            onUndo: _undoAppliedPlan,
+          ),
+          if (_appliedHistory.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            AgentAppliedHistoryStrip(
+              entries: _appliedHistory,
+              busy: _planBusy,
+              onUndoLatest: _undoLatestFromHistory,
+              inlineError: _historyUndoError,
+            ),
+          ],
+        ],
       );
     }
     if (_proposal == null) {
