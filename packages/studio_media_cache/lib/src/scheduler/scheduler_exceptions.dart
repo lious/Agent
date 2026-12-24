@@ -31,5 +31,6 @@ abstract final class BackgroundSchedulerErrorCode {
   static const taskDependencyCycle = 'TASK_DEPENDENCY_CYCLE';
   static const dependencyNotFound = 'DEPENDENCY_NOT_FOUND';
   static const jobNotStale = 'JOB_NOT_STALE';
+  static const jobNotFailed = 'JOB_NOT_FAILED';
   static const jobBlockedByDependency = 'JOB_BLOCKED_BY_DEPENDENCY';
 }

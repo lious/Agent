@@ -162,6 +162,26 @@ final class BackgroundTaskCoordinator {
     _syncWithScheduler();
   }
 
+  bool get isManuallyPaused => scheduler.isManuallyPaused;
+
+  void pauseAll() {
+    scheduler.pauseScheduler();
+    _syncWithScheduler();
+  }
+
+  void resumeAll() {
+    scheduler.resumeScheduler();
+    _syncWithScheduler();
+  }
+
+  BackgroundMediaJob retryFailed(String jobId) {
+    final job = scheduler.retryFailed(jobId);
+    _syncWithScheduler();
+    return job;
+  }
+
+  int clearFinished() => scheduler.clearFinished();
+
   BackgroundMediaJob cancel(String jobId) {
     final active = _inFlight.remove(jobId);
     active?.token.cancel('CANCELED');
