@@ -116,6 +116,7 @@ ProfessionalWorkbenchController _controllerWith(doc.ProjectDocument document) {
 Widget _wrapPanel(
   ProfessionalWorkbenchController controller, {
   doc.AssFontLayoutPolicy? assFontPolicy,
+  List<doc.CaptionCue>? diagnosticCuesOverride,
 }) {
   return MaterialApp(
     theme: EditingBayTokens.themeData(),
@@ -124,6 +125,7 @@ Widget _wrapPanel(
         child: CaptionBatchDiagnosticsPanel(
           controller: controller,
           assFontPolicy: assFontPolicy,
+          diagnosticCuesOverride: diagnosticCuesOverride,
         ),
       ),
     ),
@@ -248,6 +250,36 @@ void main() {
         expect(
           overlaps.first.overlapDuration,
           doc.Q(BigInt.from(1), BigInt.from(2)),
+        );
+
+        // Verify overlap badge renders in UI when overlapping cues are passed for non-destructive diagnostics.
+        await tester.pumpWidget(
+          _wrapPanel(
+            controller,
+            diagnosticCuesOverride: [
+              doc.CaptionCue(
+                'ov-1',
+                doc.TimeRange(doc.Q.of(1), doc.Q.of(2)),
+                'A',
+              ),
+              doc.CaptionCue(
+                'ov-2',
+                doc.TimeRange(
+                  doc.Q(BigInt.from(5), BigInt.from(2)),
+                  doc.Q.of(1),
+                ),
+                'B',
+              ),
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('caption-diag-overlap')),
+            matching: find.textContaining('发现 1 处重叠'),
+          ),
+          findsOneWidget,
         );
       },
     );
@@ -380,5 +412,45 @@ void main() {
         );
       }
     });
+
+    testWidgets(
+      'T7: unsaved draft survives playhead step/seek notifications, and undo restores text field to undone saved text',
+      (tester) async {
+        final controller = _controllerWith(_loadBaseDocument());
+        final session = controller.session;
+
+        await tester.pumpWidget(_wrapPanel(controller));
+        await tester.pumpAndSettle();
+
+        const draftText = '正在输入一半的未保存草稿 🎬';
+        await tester.enterText(
+          find.byKey(const Key('caption-batch-text-field')),
+          draftText,
+        );
+        await tester.pump();
+
+        // Trigger playhead step notifications on session (must NOT clobber unsaved draft).
+        session.stepForwardFrame();
+        await tester.pump();
+        session.stepBackwardFrame();
+        await tester.pump();
+
+        final fieldAfterStep = tester.widget<TextField>(
+          find.byKey(const Key('caption-batch-text-field')),
+        );
+        expect(fieldAfterStep.controller?.text, draftText);
+
+        // Save manual edit, then Undo -> text field must update to undone saved text.
+        await tester.tap(find.byKey(const Key('caption-batch-save-manual')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('caption-batch-undo')));
+        await tester.pumpAndSettle();
+
+        final fieldAfterUndo = tester.widget<TextField>(
+          find.byKey(const Key('caption-batch-text-field')),
+        );
+        expect(fieldAfterUndo.controller?.text, '第一句 🎬\n第二行');
+      },
+    );
   });
 }

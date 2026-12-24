@@ -42,10 +42,15 @@ class CaptionBatchDiagnosticsPanel extends StatefulWidget {
     super.key,
     required this.controller,
     this.assFontPolicy,
+    this.diagnosticCuesOverride,
   });
 
   final ProfessionalWorkbenchController controller;
   final doc.AssFontLayoutPolicy? assFontPolicy;
+
+  /// Optional non-destructive cue list override for overlap diagnostics badge
+  /// rendering without weakening [doc.CaptionStore]'s fail-closed admission.
+  final List<doc.CaptionCue>? diagnosticCuesOverride;
 
   @override
   State<CaptionBatchDiagnosticsPanel> createState() =>
@@ -56,6 +61,7 @@ class _CaptionBatchDiagnosticsPanelState
     extends State<CaptionBatchDiagnosticsPanel> {
   final TextEditingController _textController = TextEditingController();
   String? _selectedCueId;
+  String? _lastSyncedCueText;
   CaptionSidecarPreviewMode _previewMode = CaptionSidecarPreviewMode.srt;
   String? _statusMessage;
   bool _statusIsError = false;
@@ -101,13 +107,17 @@ class _CaptionBatchDiagnosticsPanelState
     final cues = _readCues(widget.controller.nleDocument.toJson());
     if (cues.isEmpty) {
       _selectedCueId = null;
+      _lastSyncedCueText = null;
       _textController.text = '';
       return;
     }
     final existing = cues.where((c) => c.id == _selectedCueId).toList();
     final target = existing.isNotEmpty ? existing.first : cues.first;
+    final selectionChanged = target.id != _selectedCueId;
+    final savedTextChanged = target.text != _lastSyncedCueText;
     _selectedCueId = target.id;
-    if (_textController.text != target.text) {
+    _lastSyncedCueText = target.text;
+    if (selectionChanged || savedTextChanged) {
       _textController.text = target.text;
     }
   }
@@ -115,6 +125,7 @@ class _CaptionBatchDiagnosticsPanelState
   void _selectCue(doc.CaptionCue cue) {
     setState(() {
       _selectedCueId = cue.id;
+      _lastSyncedCueText = cue.text;
       _textController.text = cue.text;
       _statusMessage = null;
       _statusIsError = false;
@@ -316,7 +327,7 @@ class _CaptionBatchDiagnosticsPanelState
     final document = widget.controller.nleDocument;
     final docJson = document.toJson();
     final cues = _readCues(docJson);
-    final overlaps = doc.diagnoseCaptionOverlaps(cues);
+    final overlaps = doc.diagnoseCaptionOverlaps(widget.diagnosticCuesOverride ?? cues);
     final fps = _readSequenceFrameRate(docJson);
     final zeroBurnIn = _allStylesZeroBurnIn(docJson);
     final preview = _computeSidecarPreview(document);
