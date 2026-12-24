@@ -336,7 +336,7 @@ class PlayPresentationHostPage extends StatelessWidget {
                             ? null
                             : () {
                                 controller.registerPairedPeerAsPlayDevice(
-                                  deviceId: deviceId!,
+                                  deviceId: deviceId,
                                   personId: personId,
                                 );
                                 onPairedPeerRegistered?.call();

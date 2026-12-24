@@ -1307,7 +1307,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
             ? c.copyWith(sourceInUs: c.sourceInUs + sourceDeltaUs)
             : c,
     ];
-    editMessage = '滑移 Slip：源窗口偏移 ${sourceDeltaUs}µs（时间线位置不变）';
+    editMessage = '滑移 Slip：源窗口偏移 $sourceDeltaUsµs（时间线位置不变）';
     notifyListeners();
   }
 
@@ -1365,7 +1365,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
         else
           c,
     ];
-    editMessage = '滑动 Slide：中段时间线偏移 ${timelineDeltaUs}µs（源窗口不变）';
+    editMessage = '滑动 Slide：中段时间线偏移 $timelineDeltaUsµs（源窗口不变）';
     notifyListeners();
   }
 
