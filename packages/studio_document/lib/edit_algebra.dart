@@ -18,6 +18,7 @@ part 'transform_edit.dart';
 part 'raster_keyframe_edit.dart';
 part 'sequence_background_edit.dart';
 part 'nest_edit.dart';
+part 'compound_edit.dart';
 
 typedef VersionAllocator = String Function(String entityId);
 typedef IdAllocator = String Function();
@@ -2349,6 +2350,9 @@ ProjectDocument applyEdit(
   required IdAllocator newId,
 }) {
   requireLocalEditingWritable(before);
+  if (operation is CompoundEditOperation) {
+    return _applyCompoundEdit(before, operation, nextVersion, newId);
+  }
   if (operation is MakeCompound) {
     return _makeCompound(before, operation, nextVersion, newId);
   }
@@ -2932,6 +2936,7 @@ ProjectDocument applyEdit(
       throw StateError('Handled append audio asset');
     case RenameProject():
       throw StateError('Handled before sequence edit');
+    case CompoundEditOperation():
     case MakeCompound():
       throw StateError('Handled compound edit');
     case UpgradeNest():

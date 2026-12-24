@@ -74,6 +74,9 @@ extension WorkspaceGestures on StudioWorkspace {
     if (_closed || _writer == null) {
       throw const StudioException('PROJECT_NOT_OPEN');
     }
+    if (_editSession != null) {
+      throw const StudioException('EDIT_SESSION_IN_PROGRESS');
+    }
     if (_editGesture != null) {
       throw const StudioException('GESTURE_IN_PROGRESS');
     }
