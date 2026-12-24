@@ -19,6 +19,9 @@ part 'raster_keyframe_edit.dart';
 part 'sequence_background_edit.dart';
 part 'nest_edit.dart';
 part 'compound_edit.dart';
+part 'clip_mask_edit.dart';
+part 'caption_style_edit.dart';
+part 'effect_state_edit.dart';
 
 typedef VersionAllocator = String Function(String entityId);
 typedef IdAllocator = String Function();
@@ -2518,6 +2521,28 @@ ProjectDocument applyEdit(
   if (operation is SetClipGain) {
     return _setClipGain(before, operation, nextVersion, newId);
   }
+  if (operation is SetClipMask) {
+    return _setClipMask(before, operation, nextVersion, newId);
+  }
+  if (operation is RemoveClipMask) {
+    return _removeClipMask(before, operation, nextVersion);
+  }
+  if (operation is SetClipMaskTransform) {
+    return _setClipMaskTransform(before, operation, nextVersion);
+  }
+  if (operation is SetClipMaskTransformKeyframe ||
+      operation is RemoveClipMaskTransformKeyframe) {
+    return _clipMaskTransformKeyframeEdit(before, operation, nextVersion, newId);
+  }
+  if (operation is SetCaptionStyle) {
+    return _setCaptionStyle(before, operation, nextVersion, newId);
+  }
+  if (operation is RemoveCaptionStyle) {
+    return _removeCaptionStyle(before, operation, nextVersion);
+  }
+  if (operation is SetEffectEnabled) {
+    return _setEffectEnabled(before, operation, nextVersion);
+  }
   if (operation is DiscardPreviewProxies) {
     return _discardPreviewProxies(before, operation, nextVersion);
   }
@@ -2923,6 +2948,17 @@ ProjectDocument applyEdit(
       throw StateError('Handled explicit source caption crop');
     case SetCaptionMotion():
       throw StateError('Handled caption motion edit');
+    case SetClipMask():
+    case RemoveClipMask():
+    case SetClipMaskTransform():
+    case SetClipMaskTransformKeyframe():
+    case RemoveClipMaskTransformKeyframe():
+      throw StateError('Handled clip mask edit');
+    case SetCaptionStyle():
+    case RemoveCaptionStyle():
+      throw StateError('Handled caption style edit');
+    case SetEffectEnabled():
+      throw StateError('Handled effect enabled edit');
     case SetMarkers():
       throw StateError('Handled marker edit');
     case SetTrackState():
