@@ -330,8 +330,12 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
       return null;
     }
     final plan = _programAudioPlan ?? _planForSession();
+    // L3b: during non-1x shuttle the program audio is paused, so the picture
+    // clock advances on the monotonic clock at the shuttle rate.
     final allowFallback =
-        !plan.previewCanPlayProgramAudio || _lastAudioPrepareFailed;
+        !plan.previewCanPlayProgramAudio ||
+        _lastAudioPrepareFailed ||
+        widget.session.shuttleSilencesProgramAudio;
     final bounds = _sequenceBounds();
     final durationUs = bounds.durationUs > 0
         ? bounds.durationUs
@@ -353,6 +357,9 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
     // Seek includes picture: always recompose at the new playhead.
     _refresh();
   }
+
+  /// L3b: program audio was paused because the shuttle rate is not 1x.
+  bool _programAudioPausedByShuttle = false;
 
   /// True after a scrub that paused because it started while playing.
   /// Keeps the native playback open and paused, so a later explicit stop is
@@ -409,6 +416,31 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
       // User started play again after a scrub pause. Reopen at the playhead.
       _programAudioHeldPausedByScrub = false;
       _programAudioTransportActive = false;
+    }
+    if (widget.session.shuttleSilencesProgramAudio) {
+      // L3b: non-1x shuttle (reverse / fast-forward). Pause program audio
+      // (native pause, not stop) so 1x audio does not play over the
+      // reversed / sped-up picture. The picture clock keeps running.
+      if (evaluator != null &&
+          _programAudioTransportActive &&
+          !_programAudioPausedByShuttle) {
+        evaluator.pauseProgramAudio();
+      }
+      if (_programAudioTransportActive) _programAudioPausedByShuttle = true;
+      return;
+    }
+    if (_programAudioPausedByShuttle) {
+      // L3b: back to 1x while still playing. Reopen at the current playhead
+      // through the normal prepare/play path (user clip/track mutes kept).
+      _programAudioPausedByShuttle = false;
+      if (_programAudioTransportActive || _playedProgramAudio) {
+        evaluator?.stopProgramAudio();
+      }
+      _programAudioTransportActive = false;
+      _playedProgramAudio = false;
+      _lastProgramAudioSeekSample = null;
+      _lastProgramAudioPrepareFingerprint = null;
+      return;
     }
     if (!_programAudioTransportActive || evaluator == null) return;
     if (widget.session.isAdvancingPlayheadFromClock) return;
@@ -541,7 +573,21 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
     final evaluator = widget.session.professional.programAudioEvaluator;
     final dir = widget.session.professional.programAudioScratchDirectory;
 
+    if (widget.session.isPlaying &&
+        widget.session.shuttleSilencesProgramAudio) {
+      // L3b: never open/start program audio during non-1x shuttle. If audio
+      // was already open (shuttle entered from 1x play), pause it once.
+      if (evaluator != null &&
+          _programAudioTransportActive &&
+          !_programAudioPausedByShuttle) {
+        evaluator.pauseProgramAudio();
+        _programAudioPausedByShuttle = true;
+      }
+      return;
+    }
+
     if (!widget.session.isPlaying) {
+      _programAudioPausedByShuttle = false;
       if (_programAudioHeldPausedByScrub ||
           widget.session.pauseProgramAudioBeforeSeek) {
         return;
@@ -635,7 +681,12 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
       limiterChoice: plan.limiterChoice,
       directory: dir,
     );
-    if (!mounted || !_refreshCoalescer.isCurrent(requestId) || !widget.session.isPlaying) {
+    if (!mounted ||
+        !_refreshCoalescer.isCurrent(requestId) ||
+        !widget.session.isPlaying ||
+        widget.session.shuttleSilencesProgramAudio) {
+      // L3b: the transport left 1x while prepare was in flight; do not start
+      // normal-speed program audio under a reverse / fast-forward picture.
       return;
     }
     if (_programAudioTransportActive) return;
