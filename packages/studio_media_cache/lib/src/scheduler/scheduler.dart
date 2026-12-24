@@ -13,3 +13,4 @@ export 'retry_policy.dart';
 export 'scheduler_exceptions.dart';
 export 'task_coordinator.dart';
 export 'task_kind.dart';
+export 'project_invalidation_bridge.dart';

@@ -436,6 +436,10 @@ final class BackgroundMediaJobScheduler {
 
     // Propagate downstream through DAG edges (respecting zero-burn-in for captionTextOrStyle).
     final allAffected = <String>{...directlyAffected};
+    final propagationSeeds = <String>{
+      ...directlyAffected,
+      ...event.upstreamChangedJobIds,
+    };
     if (event.domain != ChangeDomain.captionTextOrStyle) {
       var changed = true;
       while (changed) {
@@ -443,8 +447,9 @@ final class BackgroundMediaJobScheduler {
         for (final job in _jobs.values) {
           if (allAffected.contains(job.jobId)) continue;
           if (job.status == BackgroundMediaJobStatus.canceled) continue;
-          if (job.dependsOn.any(allAffected.contains)) {
+          if (job.dependsOn.any(propagationSeeds.contains)) {
             allAffected.add(job.jobId);
+            propagationSeeds.add(job.jobId);
             changed = true;
           }
         }

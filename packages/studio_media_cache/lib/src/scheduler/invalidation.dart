@@ -36,6 +36,7 @@ final class ChangeEvent {
   const ChangeEvent({
     required this.domain,
     this.affectedClipIds = const {},
+    this.upstreamChangedJobIds = const {},
     this.reason,
   });
 
@@ -43,6 +44,11 @@ final class ChangeEvent {
 
   /// Affected clip identifiers. Empty set means project-wide change.
   final Set<String> affectedClipIds;
+
+  /// Upstream job IDs whose output artifact changed (e.g. AI stem-split / ASR /
+  /// matting replacement). Downstream DAG dependents of these jobs are marked
+  /// stale even if their clip scope differs.
+  final Set<String> upstreamChangedJobIds;
   final String? reason;
 }
 
