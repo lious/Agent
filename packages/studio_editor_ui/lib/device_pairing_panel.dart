@@ -26,6 +26,7 @@ class DevicePairingPanel extends StatelessWidget {
     this.crossDeviceDiagnosticsListenable,
     this.computeDiagnosticsSnapshot,
     this.computeDiagnosticsListenable,
+    this.projectHandoffPanel,
   });
 
   /// When non-null, shown as the native / web peer host (PeerPanel or WebPeerPanel).
@@ -47,6 +48,9 @@ class DevicePairingPanel extends StatelessWidget {
   final ComputeSessionDiagnosticsSnapshot? computeDiagnosticsSnapshot;
   final ValueListenable<ComputeSessionDiagnosticsSnapshot>?
       computeDiagnosticsListenable;
+
+  /// Optional inline cross-device session & project handoff wizard (Slice X2).
+  final Widget? projectHandoffPanel;
 
   static ComputeSessionScheduleSnapshot defaultStandaloneSnapshot() =>
       ComputeSessionScheduleSnapshot.fromJobs(
@@ -150,7 +154,14 @@ class DevicePairingPanel extends StatelessWidget {
     if (nativePeerPanel == null) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [honesty, scheduleCard],
+        children: [
+          honesty,
+          scheduleCard,
+          if (projectHandoffPanel != null) ...[
+            const SizedBox(height: 8),
+            projectHandoffPanel!,
+          ],
+        ],
       );
     }
     // Hosted inside a SingleChildScrollView — do not use Expanded.
@@ -163,6 +174,10 @@ class DevicePairingPanel extends StatelessWidget {
           child: nativePeerPanel!,
         ),
         scheduleCard,
+        if (projectHandoffPanel != null) ...[
+          const SizedBox(height: 8),
+          projectHandoffPanel!,
+        ],
       ],
     );
   }
