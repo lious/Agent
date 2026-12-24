@@ -306,7 +306,7 @@ void main() {
       );
       controllers.computeScheduleNotifier.value = snapshotV1;
       controllers.computeDiagnosticsNotifier.value =
-          ComputeSessionDiagnosticsAdapter.project(schedule: snapshotV1);
+          ComputeSessionDiagnosticsAdapter.project(coordinator: controllers.computeCoordinator, liveScheduleOverride: snapshotV1);
 
       await tester.pumpWidget(
         _wrap(
@@ -358,7 +358,7 @@ void main() {
       );
       controllers.computeScheduleNotifier.value = snapshotV2;
       controllers.computeDiagnosticsNotifier.value =
-          ComputeSessionDiagnosticsAdapter.project(schedule: snapshotV2);
+          ComputeSessionDiagnosticsAdapter.project(coordinator: controllers.computeCoordinator, liveScheduleOverride: snapshotV2);
       await tester.pumpAndSettle();
 
       expect(
