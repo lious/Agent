@@ -75,6 +75,9 @@ final class _PulseOff implements ProductShellProgramAudioEvaluator {
   void pauseProgramAudio() {}
   @override
   void stopProgramAudio() {}
+
+  @override
+  PlaybackAudioStatus readStatus() => PlaybackAudioStatus.unavailable;
 }
 
 final class _PulseOn implements ProductShellProgramAudioEvaluator {
@@ -100,4 +103,7 @@ final class _PulseOn implements ProductShellProgramAudioEvaluator {
   void pauseProgramAudio() {}
   @override
   void stopProgramAudio() {}
+
+  @override
+  PlaybackAudioStatus readStatus() => PlaybackAudioStatus.unavailable;
 }

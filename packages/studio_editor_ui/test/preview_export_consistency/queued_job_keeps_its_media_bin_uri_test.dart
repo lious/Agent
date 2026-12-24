@@ -53,6 +53,9 @@ final class _RecordingEvaluator implements ProductShellProgramAudioEvaluator {
 
   @override
   void stopProgramAudio() {}
+
+  @override
+  PlaybackAudioStatus readStatus() => PlaybackAudioStatus.unavailable;
 }
 
 final class _LocalEncodeOk implements RenderJobExecutor {

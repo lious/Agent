@@ -4,6 +4,8 @@
 library;
 
 import 'package:studio_document/project_asset_resolver.dart';
+import 'package:studio_document/product_shell_program_audio.dart';
+import 'workbench_playback_clock.dart';
 import 'package:studio_media_cache/studio_media_cache.dart';
 
 import 'workbench_motion_language.dart';
@@ -277,7 +279,10 @@ enum WorkbenchRightRailKind {
 
 /// Editing-bay workbench state the shell binds shortcuts and pointers to.
 final class DesktopWorkbenchSession extends ChangeNotifier {
-  DesktopWorkbenchSession() {
+  DesktopWorkbenchSession({int Function()? playbackMonotonicClockUs})
+      : playbackClock = WorkbenchPlaybackClock(
+          monotonicNowUs: playbackMonotonicClockUs,
+        ) {
     _clips = [
       const WorkbenchClip(
         id: 'clip-v1',
@@ -313,6 +318,21 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   Map<String, dynamic> get professionalData =>
       jsonDecode(jsonEncode(_professional)) as Map<String, dynamic>;
   late final professional = ProfessionalWorkbenchController(this);
+  /// Pure-Dart Web-safe playback clock (PEC Slice L1 / G54).
+  final WorkbenchPlaybackClock playbackClock;
+  bool _advancingPlayheadFromClock = false;
+  int? _lastClockDeliveryFrameIndex;
+
+  /// True only while [tickPlaybackClock] is notifying listeners of a
+  /// clock-driven playhead advance (so the monitor does not issue audio seeks).
+  bool get isAdvancingPlayheadFromClock => _advancingPlayheadFromClock;
+
+  /// Active playback clock source (`audioPresentedSample` vs `monotonicFallback`).
+  PlaybackClockSource get playbackClockSource => playbackClock.source;
+
+  /// Honest status label (`无节目声音时钟` when in monotonic fallback, null when
+  /// driven by native-confirmed Pulse `presentedSample`).
+  String? get playbackClockStatusLabel => playbackClock.statusLabel;
   /// Slice A honest entry / read-only nested surface (not persistable edit).
   final closedItems = ClosedItemsEntryController();
   void commitProfessional(
@@ -1318,6 +1338,10 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       case DesktopShortcutId.playPause:
         isPlaying = !isPlaying;
         shuttleRate = isPlaying ? 1 : 0;
+        if (!isPlaying) {
+          playbackClock.stop();
+          _lastClockDeliveryFrameIndex = null;
+        }
         _syncPlaybackToBackgroundScheduler();
       case DesktopShortcutId.shuttleReverse:
         shuttleRate = shuttleRate > 0 || shuttleRate == 0
@@ -1328,6 +1352,8 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       case DesktopShortcutId.shuttlePause:
         isPlaying = false;
         shuttleRate = 0;
+        playbackClock.stop();
+        _lastClockDeliveryFrameIndex = null;
         _syncPlaybackToBackgroundScheduler();
       case DesktopShortcutId.shuttleForward:
         shuttleRate = shuttleRate < 0 || shuttleRate == 0
@@ -1336,9 +1362,11 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
         isPlaying = true;
         _syncPlaybackToBackgroundScheduler();
       case DesktopShortcutId.frameBack:
-        _nudgePlayhead(-frameDurationUs);
+        stepBackwardFrame();
+        return;
       case DesktopShortcutId.frameForward:
-        _nudgePlayhead(frameDurationUs);
+        stepForwardFrame();
+        return;
       case DesktopShortcutId.skipBack1s:
         _nudgePlayhead(-secondDurationUs);
       case DesktopShortcutId.skipForward1s:
@@ -1346,9 +1374,13 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       case DesktopShortcutId.goStart:
         playheadUs = 0;
         isPlaying = false;
+        playbackClock.stop();
+        _lastClockDeliveryFrameIndex = null;
       case DesktopShortcutId.goEnd:
         playheadUs = timelineDurationUs;
         isPlaying = false;
+        playbackClock.stop();
+        _lastClockDeliveryFrameIndex = null;
       case DesktopShortcutId.markIn:
         inPointUs = playheadUs;
       case DesktopShortcutId.markOut:
@@ -1459,8 +1491,111 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       shuttleRate = 0;
       pauseProgramAudioBeforeSeek = true;
     }
+    playbackClock.stop();
+    _lastClockDeliveryFrameIndex = null;
     playheadUs = us.clamp(0, timelineDurationUs);
     notifyListeners();
+  }
+
+  /// Step forward by exactly 1 frame on the sequence frame-rate grid
+  /// (`fpsNum / fpsDen`), without writing to undo history.
+  void stepForwardFrame() {
+    final fps = professional.sequenceFrameRate;
+    playbackClock.stop();
+    _lastClockDeliveryFrameIndex = null;
+    isPlaying = false;
+    shuttleRate = 0;
+    _syncPlaybackToBackgroundScheduler();
+    playheadUs = stepForwardFrameUs(
+      currentPlayheadUs: playheadUs,
+      fpsNum: fps.numerator,
+      fpsDen: fps.denominator,
+      durationUs: timelineDurationUs,
+    );
+    notifyListeners();
+  }
+
+  /// Step backward by exactly 1 frame on the sequence frame-rate grid
+  /// (`fpsNum / fpsDen`), without writing to undo history.
+  void stepBackwardFrame() {
+    final fps = professional.sequenceFrameRate;
+    playbackClock.stop();
+    _lastClockDeliveryFrameIndex = null;
+    isPlaying = false;
+    shuttleRate = 0;
+    _syncPlaybackToBackgroundScheduler();
+    playheadUs = stepBackwardFrameUs(
+      currentPlayheadUs: playheadUs,
+      fpsNum: fps.numerator,
+      fpsDen: fps.denominator,
+      durationUs: timelineDurationUs,
+    );
+    notifyListeners();
+  }
+
+  /// Advance [playheadUs] during active playback using [WorkbenchPlaybackClock].
+  ///
+  /// Does not write to undo/redo history. Auto-stops cleanly at [durationUs]
+  /// (defaults to [timelineDurationUs]).
+  PlaybackClockTick? tickPlaybackClock({
+    PlaybackAudioStatus? audioStatus,
+    int? durationUs,
+    bool allowMonotonicFallback = true,
+  }) {
+    if (!isPlaying) {
+      playbackClock.stop();
+      _lastClockDeliveryFrameIndex = null;
+      return null;
+    }
+    final fps = professional.sequenceFrameRate;
+    final effectiveDurationUs =
+        (durationUs != null && durationUs > 0) ? durationUs : timelineDurationUs;
+    final status =
+        audioStatus ?? professional.programAudioEvaluator?.readStatus();
+    if (!playbackClock.isActive) {
+      playbackClock.start(
+        startPlayheadUs: playheadUs,
+        durationUs: effectiveDurationUs,
+        fpsNum: fps.numerator,
+        fpsDen: fps.denominator,
+        initialAudioStatus: status,
+        allowMonotonicFallback: allowMonotonicFallback,
+      );
+      _lastClockDeliveryFrameIndex = deliveryFrameIndexForPlaybackUs(
+        playheadUs: playheadUs,
+        durationUs: effectiveDurationUs,
+        fpsNum: fps.numerator,
+        fpsDen: fps.denominator,
+      );
+    }
+    final prevSource = playbackClock.source;
+    final tick = playbackClock.sample(
+      audioStatus: status,
+      allowMonotonicFallback: allowMonotonicFallback,
+    );
+    final frameChanged =
+        tick.deliveryFrameIndex != _lastClockDeliveryFrameIndex;
+    final sourceChanged = tick.source != prevSource;
+    playheadUs = tick.playheadUs;
+    _lastClockDeliveryFrameIndex = tick.deliveryFrameIndex;
+
+    if (tick.reachedEnd) {
+      isPlaying = false;
+      shuttleRate = 0;
+      _lastClockDeliveryFrameIndex = null;
+      _syncPlaybackToBackgroundScheduler();
+      notifyListeners();
+      return tick;
+    }
+    if (frameChanged || sourceChanged) {
+      _advancingPlayheadFromClock = true;
+      try {
+        notifyListeners();
+      } finally {
+        _advancingPlayheadFromClock = false;
+      }
+    }
+    return tick;
   }
 
   void selectClip(String id, {bool additive = false}) {
@@ -2759,6 +2894,8 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   }
 
   void _nudgePlayhead(int delta) {
+    playbackClock.stop();
+    _lastClockDeliveryFrameIndex = null;
     playheadUs = (playheadUs + delta).clamp(0, timelineDurationUs);
     isPlaying = false;
   }

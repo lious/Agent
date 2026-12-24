@@ -21,6 +21,7 @@ import 'package:studio_document/time.dart';
 
 import 'professional_nle_adapter.dart';
 import 'workbench_session.dart';
+import 'workbench_playback_clock.dart';
 
 /// Center host keyed `program-compositor-frame`.
 ///
@@ -228,6 +229,13 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
   bool _programAudioTransportActive = false;
   String? _lastProgramAudioPrepareFingerprint;
   int? _lastProgramAudioSeekSample;
+  Timer? _playbackPollTimer;
+  int? _lastDeliveredFrameIndex;
+  bool _refreshInFlight = false;
+  bool _lastAudioPrepareFailed = false;
+
+  /// Last delivery frame index composed and displayed (for L1/G54 tests).
+  int? get debugLastDeliveredFrameIndex => _lastDeliveredFrameIndex;
 
   /// Last post-compose display buffer (for wiring tests).
   ProgramFramePixels? get debugLastDisplayPixels => _display;
@@ -246,6 +254,7 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
   void initState() {
     super.initState();
     widget.session.addListener(_onSession);
+    _syncPlaybackPollTimer();
     _refresh();
   }
 
@@ -256,6 +265,7 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
       oldWidget.session.removeListener(_onSession);
       widget.session.addListener(_onSession);
     }
+    _syncPlaybackPollTimer();
     if (oldWidget.compositor != widget.compositor ||
         oldWidget.session != widget.session) {
       _refresh();
@@ -264,6 +274,8 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
 
   @override
   void dispose() {
+    _playbackPollTimer?.cancel();
+    _playbackPollTimer = null;
     widget.session.removeListener(_onSession);
     widget.session.professional.programAudioEvaluator?.stopProgramAudio();
     _programAudioTransportActive = false;
@@ -273,7 +285,46 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
     super.dispose();
   }
 
+  void _syncPlaybackPollTimer() {
+    if (widget.session.isPlaying) {
+      _playbackPollTimer ??= Timer.periodic(
+        const Duration(milliseconds: 16),
+        (_) {
+          if (_refreshInFlight) return;
+          pollPlaybackClock();
+        },
+      );
+    } else {
+      _playbackPollTimer?.cancel();
+      _playbackPollTimer = null;
+      _lastAudioPrepareFailed = false;
+    }
+  }
+
+  /// Poll the active playback clock once and advance [DesktopWorkbenchSession]
+  /// playhead / delivery frame if needed.
+  PlaybackClockTick? pollPlaybackClock({PlaybackAudioStatus? audioStatus}) {
+    if (!mounted || !widget.session.isPlaying) {
+      _playbackPollTimer?.cancel();
+      _playbackPollTimer = null;
+      return null;
+    }
+    final plan = _programAudioPlan ?? _planForSession();
+    final allowFallback =
+        !plan.previewCanPlayProgramAudio || _lastAudioPrepareFailed;
+    final bounds = _sequenceBounds();
+    final durationUs = bounds.durationUs > 0
+        ? bounds.durationUs
+        : widget.session.timelineDurationUs;
+    return widget.session.tickPlaybackClock(
+      audioStatus: audioStatus,
+      durationUs: durationUs,
+      allowMonotonicFallback: allowFallback,
+    );
+  }
+
   void _onSession() {
+    _syncPlaybackPollTimer();
     _applyProgramAudioTransportEdge();
     // Seek includes picture: always recompose at the new playhead.
     _refresh();
@@ -336,6 +387,7 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
       _programAudioTransportActive = false;
     }
     if (!_programAudioTransportActive || evaluator == null) return;
+    if (widget.session.isAdvancingPlayheadFromClock) return;
     final sample = _clampedPlayheadSample(
       sampleCount: _lastAudioEvaluation?.sampleCount,
     );
@@ -551,6 +603,7 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
       project,
       mutedClipIds: mutedClipIds,
     );
+    final startPlayheadUs = widget.session.playheadUs;
     final evaluation = await evaluator.prepareProgramAudio(
       projectDocument: project,
       includeEmbeddedAudioInProgramAudio:
@@ -562,9 +615,11 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
       return;
     }
     if (_programAudioTransportActive) return;
-    final startSample = _clampedPlayheadSample(
-      sampleCount: evaluation.sampleCount,
-    );
+    final rawStartSample =
+        startPlayheadUs <= 0 ? 0 : (startPlayheadUs * 48000) ~/ 1000000;
+    final startSample = evaluation.sampleCount <= 0
+        ? rawStartSample
+        : rawStartSample.clamp(0, evaluation.sampleCount - 1);
     // Start play = open + startSample. Never seek-to-start.
     evaluator.playProgramAudio(
       evaluation: evaluation,
@@ -580,6 +635,17 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
 
   Future<void> _refresh() async {
     final id = ++_requestId;
+    _refreshInFlight = true;
+    try {
+      await _refreshBody(id);
+    } finally {
+      if (id == _requestId) {
+        _refreshInFlight = false;
+      }
+    }
+  }
+
+  Future<void> _refreshBody(int id) async {
     final compositor = widget.compositor;
     if (compositor == null || compositor.nativeFrameSource == null) {
       _image?.dispose();
@@ -632,8 +698,10 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
       Object? audioError;
       try {
         await _syncProgramAudio(plan, requestId: id);
+        _lastAudioPrepareFailed = false;
       } catch (e) {
         audioError = e;
+        _lastAudioPrepareFailed = true;
         _playedProgramAudio = false;
         _programAudioTransportActive = false;
         _lastProgramAudioSeekSample = null;
@@ -642,6 +710,7 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
       if (!mounted || id != _requestId) return;
       setState(() {
         _display = full;
+        _lastDeliveredFrameIndex = delivery;
         _programAudioPlan = plan;
         _status = audioError == null
             ? null
@@ -698,10 +767,13 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
       width: double.infinity,
       child: ColoredBox(
         color: const Color(EditingBayTokens.canvas),
-        child: _display != null
-            // Layout fit only: the child keeps the program frame's pixel
-            // aspect; FittedBox scales it to the panel, centered.
-            ? FittedBox(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (_display != null)
+              // Layout fit only: the child keeps the program frame's pixel
+              // aspect; FittedBox scales it to the panel, centered.
+              FittedBox(
                 key: const Key('program-compositor-scaled'),
                 fit: BoxFit.contain,
                 child: SizedBox(
@@ -712,7 +784,8 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
                       : const ColoredBox(color: Color(EditingBayTokens.surface)),
                 ),
               )
-            : Center(
+            else
+              Center(
                 child: Padding(
                   padding: const EdgeInsets.all(12),
                   child: Text(
@@ -723,6 +796,38 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
                   ),
                 ),
               ),
+            if (widget.session.isPlaying &&
+                (!(_programAudioPlan?.previewCanPlayProgramAudio ?? false) ||
+                    _lastAudioPrepareFailed) &&
+                widget.session.playbackClockStatusLabel != null)
+              Positioned(
+                top: 8,
+                right: 8,
+                child: DecoratedBox(
+                  key: const Key('program-compositor-clock-source-badge'),
+                  decoration: BoxDecoration(
+                    color: const Color(EditingBayTokens.surface),
+                    border: Border.all(
+                      color: const Color(EditingBayTokens.statusWarn),
+                    ),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    child: Text(
+                      widget.session.playbackClockStatusLabel!,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: const Color(EditingBayTokens.statusWarn),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

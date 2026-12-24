@@ -303,6 +303,38 @@ final class NativeProductShellProgramAudioEvaluator
     _playbackOpen = false;
   }
 
+  @override
+  PlaybackAudioStatus readStatus() {
+    if (!pulsePlaybackAvailable || !_playbackOpen) {
+      return PlaybackAudioStatus.unavailable;
+    }
+    try {
+      final raw = media.playback({'op': 'status'});
+      final presented = (raw['presentedSample'] as num?)?.toInt();
+      if (presented == null || presented < 0) {
+        return PlaybackAudioStatus.unavailable;
+      }
+      final rawRate = (raw['sampleRate'] as num?)?.toInt();
+      final sampleRate = (rawRate != null && rawRate > 0) ? rawRate : 48000;
+      final clockSource =
+          raw['clockSource'] is String ? raw['clockSource'] as String : '';
+      final state = raw['state'] is String ? raw['state'] as String : '';
+      final playing = raw['playing'] == true || state == 'playing';
+      final paused = raw['paused'] == true || state == 'paused';
+      return PlaybackAudioStatus(
+        available: true,
+        playing: playing,
+        paused: paused,
+        presentedSample: presented,
+        sampleRate: sampleRate,
+        clockSource: clockSource,
+        physicalPresentationVerified: false,
+      );
+    } catch (_) {
+      return PlaybackAudioStatus.unavailable;
+    }
+  }
+
   Future<File> _resolveFile(Map<String, dynamic> asset) async {
     final hash = asset['originalBlobHash'];
     if (hash is String && hash.isNotEmpty && resolveBlobFile != null) {

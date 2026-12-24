@@ -66,6 +66,9 @@ final class _SilentProgramAudioForDuration
 
   @override
   void stopProgramAudio() {}
+
+  @override
+  doc.PlaybackAudioStatus readStatus() => doc.PlaybackAudioStatus.unavailable;
 }
 
 void main() {

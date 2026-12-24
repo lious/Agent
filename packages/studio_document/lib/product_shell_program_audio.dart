@@ -92,11 +92,57 @@ final class ProductShellProgramAudioEvaluation {
   final double peak;
 }
 
+/// Read-only snapshot of native program-audio playback status from existing
+/// `media.playback({'op': 'status'})`.
+///
+/// Only native-confirmed `presentedSample` with
+/// `clockSource == "pulse-service-noninterpolated"` is trusted as an audio
+/// clock source. Dart never interpolates or fabricates audio timestamps.
+final class PlaybackAudioStatus {
+  const PlaybackAudioStatus({
+    required this.available,
+    this.playing = false,
+    this.paused = false,
+    this.presentedSample = 0,
+    this.sampleRate = 48000,
+    this.clockSource = '',
+    this.physicalPresentationVerified = false,
+  });
+
+  static const PlaybackAudioStatus unavailable = PlaybackAudioStatus(
+    available: false,
+  );
+
+  /// Expected native Pulse non-interpolated clock source identifier.
+  static const String expectedPulseClockSource =
+      'pulse-service-noninterpolated';
+
+  final bool available;
+  final bool playing;
+  final bool paused;
+  final int presentedSample;
+  final int sampleRate;
+  final String clockSource;
+
+  /// Honest status flag: remains false without physical speaker verification.
+  final bool physicalPresentationVerified;
+
+  /// True only when native reports an active, confirmed non-interpolated
+  /// Pulse `presentedSample` clock.
+  bool get hasConfirmedAudioClock =>
+      available &&
+      playing &&
+      !paused &&
+      presentedSample >= 0 &&
+      sampleRate > 0 &&
+      clockSource == expectedPulseClockSource;
+}
+
 /// Bound prepareAudio + Pulse playback for the product shell.
 ///
 /// Implementations call the same NativeMedia prepareAudioAsync / playback path
 /// Foundation uses. Web-safe interface: no dart:io here.
-abstract interface class ProductShellProgramAudioEvaluator {
+abstract class ProductShellProgramAudioEvaluator {
   /// True when Pulse playback adapter is available (capabilities).
   bool get pulsePlaybackAvailable;
 
@@ -132,6 +178,11 @@ abstract interface class ProductShellProgramAudioEvaluator {
   void pauseProgramAudio();
 
   void stopProgramAudio();
+
+  /// Read-only playback status query via existing native `op: 'status'`.
+  ///
+  /// Never mutates native playback state or touches `prepare/poll/dispatch`.
+  PlaybackAudioStatus readStatus() => PlaybackAudioStatus.unavailable;
 }
 
 /// [previewCanPlayProgramAudio] is true only when an evaluator is bound and
