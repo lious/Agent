@@ -759,7 +759,7 @@ void main() {
     }
   }, skip: skipReason);
 
-  test('S6: fail-closed matrix (invert/blobHash kf, size mismatch, corrupt mask, transparent still; PEC G50 migration: animated crop admitted)', () async {
+  test('S6: fail-closed matrix (invert/blobHash kf, size mismatch, corrupt mask; PEC G50 migration: animated crop admitted; PEC G51 migration: transparent still admitted)', () async {
     Future<void> expectBothRefused(
       String tag,
       StudioWorkspace w, {
@@ -815,7 +815,11 @@ void main() {
     );
     await expectBothRefused('s6_corrupt', w4, code: 'MASK_MEDIA_UNSUPPORTED');
 
-    // 5. transparent still + mask transform keyframes
+    // 5. PEC G51 migration: transparent still + mask transform keyframes is now
+    // admitted by PEC G51 (decodable transparent still, decoded size == frame
+    // size, non-transition leg); assert 3-way byte-for-byte parity, time
+    // variation, and that the still alpha is preserved (differs from the same
+    // fixture with an opaque still).
     var w5 = await _importVideos(root, lib, 's6_tstill', [redMp4]);
     final c5 = _trackClipIds(_videoTracks(w5).first).single;
     w5 = await _replaceClipsWithStills(w5, root, lib, 's6_tstill', {
@@ -828,7 +832,28 @@ void main() {
         _mkf('k1', 1, 1, [1, 0, 0, 1, 8, 0]),
       ],
     );
-    await expectBothRefused('s6_tstill', w5);
+    var w5o = await _importVideos(root, lib, 's6_tstill_opaque', [redMp4]);
+    final c5o = _trackClipIds(_videoTracks(w5o).first).single;
+    w5o = await _replaceClipsWithStills(w5o, root, lib, 's6_tstill_opaque', {
+      c5o: _stillPng(200, 80, 40),
+    });
+    w5o = await _attachMask(
+      w5o, root, lib, 's6_tstill_opaque', c5o, maskPng,
+      keyframes: [
+        _mkf('k0', 0, 1, [1, 0, 0, 1, 0, 0]),
+        _mkf('k1', 1, 1, [1, 0, 0, 1, 8, 0]),
+      ],
+    );
+    try {
+      final f5 = await _assertThreeWayParity(w5, root, 's6_tstill', [0, 10, 25]);
+      expect(_bytesEqual(f5[0]!, f5[25]!), isFalse);
+      final f5o = await _assertThreeWayParity(w5o, root, 's6_tstill_opaque', [10]);
+      expect(_bytesEqual(f5[10]!, f5o[10]!), isFalse,
+          reason: 'transparent still keeps its alpha (differs from opaque still)');
+    } finally {
+      w5.close();
+      w5o.close();
+    }
 
     // 6. PEC G50 migration: same-clip animated crop + mask transform keyframes
     // is now admitted by PEC G50; assert 3-way byte-for-byte parity & time variation.

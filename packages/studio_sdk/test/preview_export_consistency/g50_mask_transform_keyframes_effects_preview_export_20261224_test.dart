@@ -885,7 +885,7 @@ void main() {
     }
   }, skip: skipReason);
 
-  test('S6: fail-closed matrix (transparent still, invert/blobHash kf, singular mid-frame, size mismatch, corrupt mask, invalid effect kf)', () async {
+  test('S6: fail-closed matrix (invert/blobHash kf, singular mid-frame, size mismatch, corrupt mask, invalid effect kf; PEC G51 migration: transparent still admitted)', () async {
     Future<void> expectBothRefused(
       String tag,
       StudioWorkspace w, {
@@ -901,7 +901,11 @@ void main() {
       }
     }
 
-    // 1. transparent still + mask transform keyframes + static crop
+    // 1. PEC G51 migration: transparent still + static crop + mask transform
+    // keyframes is now admitted by PEC G51 (decodable transparent still, decoded
+    // size == frame size, non-transition leg); assert 3-way byte-for-byte parity,
+    // time variation, and that the still alpha is preserved (differs from the
+    // same fixture with an opaque still).
     var w1 = await _importVideos(root, lib!, 's6_tstill', [redMp4]);
     final c1 = _trackClipIds(_videoTracks(w1).first).single;
     w1.edit(SetClipCrop(c1, {...identityCrop, 'left': 0.1}), expectedRevision: w1.current.revision);
@@ -915,7 +919,29 @@ void main() {
         _mkf('k1', 1, 1, [1, 0, 0, 1, 8, 0]),
       ],
     );
-    await expectBothRefused('s6_tstill', w1);
+    var w1o = await _importVideos(root, lib, 's6_tstill_opaque', [redMp4]);
+    final c1o = _trackClipIds(_videoTracks(w1o).first).single;
+    w1o.edit(SetClipCrop(c1o, {...identityCrop, 'left': 0.1}), expectedRevision: w1o.current.revision);
+    w1o = await _replaceClipsWithStills(w1o, root, lib, 's6_tstill_opaque', {
+      c1o: _stillPng(200, 80, 40),
+    });
+    w1o = await _attachMask(
+      w1o, root, lib, 's6_tstill_opaque', c1o, maskPng,
+      keyframes: [
+        _mkf('k0', 0, 1, [1, 0, 0, 1, 0, 0]),
+        _mkf('k1', 1, 1, [1, 0, 0, 1, 8, 0]),
+      ],
+    );
+    try {
+      final f1 = await _assertThreeWayParity(w1, root, 's6_tstill', [0, 10, 25]);
+      expect(_bytesEqual(f1[0]!, f1[25]!), isFalse);
+      final f1o = await _assertThreeWayParity(w1o, root, 's6_tstill_opaque', [10]);
+      expect(_bytesEqual(f1[10]!, f1o[10]!), isFalse,
+          reason: 'transparent still keeps its alpha (differs from opaque still)');
+    } finally {
+      w1.close();
+      w1o.close();
+    }
 
     // 2. invert keyframe + static crop
     var w2 = await _importVideos(root, lib, 's6_inv', [redMp4]);
