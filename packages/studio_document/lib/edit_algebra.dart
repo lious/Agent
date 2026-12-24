@@ -1326,6 +1326,10 @@ ProjectDocument _speedCurveEdit(
           for (final i in c['effectIds'] as List)
             if (i != op.effectId) i,
         ];
+        // Immutable entity versions: the owning clip changed (effectIds),
+        // so its version must advance or the store rejects the commit with
+        // IMMUTABLE_VERSION_CONFLICT.
+        c['version'] = version(ownerId);
       }
     }
   } else {
