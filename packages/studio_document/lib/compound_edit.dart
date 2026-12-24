@@ -17,7 +17,9 @@ dynamic _stripDocumentClocks(dynamic node) {
 
 /// Canonical content hash of [document] ignoring revision and entity version clocks.
 String documentContentHashWithoutClocks(ProjectDocument document) =>
-    contentHash(_stripDocumentClocks(document.toJson()));
+    contentHash(
+      _stripDocumentClocks(internalDecodedCache[document] ?? document.toJson()),
+    );
 
 List<EditOperation> _flattenCompoundOperations(List<EditOperation> ops) {
   final out = <EditOperation>[];
@@ -66,17 +68,24 @@ ProjectDocument _applyCompoundEdit(
 ) {
   if (operation.operations.isEmpty) return before;
   var current = before;
-  for (final step in operation.operations) {
-    current = applyEdit(
-      current,
-      step,
-      nextVersion: nextVersion,
-      newId: newId,
-    );
-  }
-  if (documentContentHashWithoutClocks(current) ==
+  final raw = runCompoundBatch(() {
+    for (final step in operation.operations) {
+      current = applyEdit(
+        current,
+        step,
+        nextVersion: nextVersion,
+        newId: newId,
+      );
+    }
+    return current;
+  });
+  if (identical(raw, before)) return before;
+  final finalized = internalDeferredFlag[raw] == true
+      ? ProjectDocument.fromJson(internalDecodedCache[raw] ?? raw.toJson())
+      : raw;
+  if (documentContentHashWithoutClocks(finalized) ==
       documentContentHashWithoutClocks(before)) {
     return before;
   }
-  return current;
+  return finalized;
 }

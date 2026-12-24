@@ -17,12 +17,177 @@ final class ValidationIssue {
   String toString() => '$phase:$code:$path';
 }
 
+enum _JsonType { any, object, array, string, integer, number, boolean, nullType, invalid }
+
+final class _CompiledSchema {
+  _CompiledSchema();
+
+  bool? boolSchema;
+  bool unsupportedRef = false;
+  _CompiledSchema? refTarget;
+  bool hasConst = false;
+  dynamic constValue;
+  List<dynamic>? enumValues;
+  List<_CompiledSchema>? anyOf;
+  List<_CompiledSchema>? oneOf;
+  _JsonType type = _JsonType.any;
+  List<String>? required;
+  int? maxProperties;
+  _CompiledSchema? propertyNames;
+  Map<String, _CompiledSchema>? properties;
+  bool disallowAdditional = false;
+  int? minItems;
+  int? maxItems;
+  _CompiledSchema? items;
+  int? minLength;
+  int? maxLength;
+  RegExp? pattern;
+  bool isDateTime = false;
+  num? minimum;
+  num? maximum;
+  num? exclusiveMinimum;
+  num? multipleOf;
+}
+
 /// Closed, local-schema evaluator for the vocabulary used by Project 2.0.0.
 /// Not a general-purpose Draft202012 implementation; no remote ref fetching.
 final class DocumentValidator {
-  DocumentValidator()
-    : _schema = jsonDecode(projectSchemaJson) as Map<String, dynamic>;
-  final Map<String, dynamic> _schema;
+  factory DocumentValidator() => _sharedInstance;
+  DocumentValidator._();
+
+  static final Map<String, dynamic> _sharedSchema =
+      jsonDecode(projectSchemaJson) as Map<String, dynamic>;
+  static final Map<String, dynamic> _sharedDefs =
+      _sharedSchema[r'$defs'] as Map<String, dynamic>;
+  static final Map<String, RegExp> _regexCache = <String, RegExp>{};
+  static final RegExp _u64Pattern = RegExp(r'^[0-9]+$');
+  static final RegExp _dateTimeTzPattern = RegExp(
+    r'(Z|[+-][0-9]{2}:[0-9]{2})$',
+  );
+  static final _CompiledSchema _compiledRoot = _compileRoot();
+  static final DocumentValidator _sharedInstance = DocumentValidator._();
+
+  static RegExp _regexp(String pattern) =>
+      _regexCache.putIfAbsent(pattern, () => RegExp(pattern));
+
+  static _CompiledSchema _compileRoot() {
+    final defs = <String, _CompiledSchema>{};
+    for (final name in _sharedDefs.keys) {
+      defs[name] = _CompiledSchema();
+    }
+    _CompiledSchema compileNode(dynamic raw, [_CompiledSchema? target]) {
+      final node = target ?? _CompiledSchema();
+      if (raw is bool) {
+        node.boolSchema = raw;
+        return node;
+      }
+      final s = raw as Map;
+      final ref = s[r'$ref'];
+      if (ref != null) {
+        final refStr = ref as String;
+        if (!refStr.startsWith(r'#/$defs/')) {
+          node.unsupportedRef = true;
+        } else {
+          node.refTarget = defs[refStr.substring(8)];
+        }
+        return node;
+      }
+      if (s.containsKey('const')) {
+        node.hasConst = true;
+        node.constValue = s['const'];
+      }
+      if (s['enum'] is List) {
+        node.enumValues = s['enum'] as List;
+      }
+      if (s['anyOf'] is List) {
+        node.anyOf = [
+          for (final x in s['anyOf'] as List) compileNode(x),
+        ];
+      }
+      if (s['oneOf'] is List) {
+        node.oneOf = [
+          for (final x in s['oneOf'] as List) compileNode(x),
+        ];
+      }
+      node.type = switch (s['type']) {
+        null => _JsonType.any,
+        'object' => _JsonType.object,
+        'array' => _JsonType.array,
+        'string' => _JsonType.string,
+        'integer' => _JsonType.integer,
+        'number' => _JsonType.number,
+        'boolean' => _JsonType.boolean,
+        'null' => _JsonType.nullType,
+        _ => _JsonType.invalid,
+      };
+      if (s['required'] is List) {
+        node.required = (s['required'] as List).cast<String>();
+      }
+      node.maxProperties = s['maxProperties'] as int?;
+      if (s['propertyNames'] != null) {
+        node.propertyNames = compileNode(s['propertyNames']);
+      }
+      if (s['properties'] is Map) {
+        final rawProps = s['properties'] as Map;
+        node.properties = {
+          for (final e in rawProps.entries)
+            e.key as String: compileNode(e.value),
+        };
+      }
+      node.disallowAdditional = s['additionalProperties'] == false;
+      node.minItems = s['minItems'] as int?;
+      node.maxItems = s['maxItems'] as int?;
+      if (s['items'] != null) {
+        node.items = compileNode(s['items']);
+      }
+      node.minLength = s['minLength'] as int?;
+      node.maxLength = s['maxLength'] as int?;
+      if (s['pattern'] != null) {
+        node.pattern = _regexp(s['pattern'] as String);
+      }
+      node.isDateTime = s['format'] == 'date-time';
+      node.minimum = s['minimum'] as num?;
+      node.maximum = s['maximum'] as num?;
+      node.exclusiveMinimum = s['exclusiveMinimum'] as num?;
+      node.multipleOf = s['multipleOf'] as num?;
+      return node;
+    }
+
+    for (final e in _sharedDefs.entries) {
+      compileNode(e.value, defs[e.key]);
+    }
+    return compileNode(_sharedSchema);
+  }
+
+  static bool _jsonEqual(dynamic a, dynamic b) {
+    if (a is Map || a is List || b is Map || b is List) {
+      return canonicalize(a) == canonicalize(b);
+    }
+    return a == b;
+  }
+
+  static String _formatPath(List<Object> stack, [String? extra]) {
+    if (stack.isEmpty && extra == null) return '';
+    final buf = StringBuffer();
+    for (final seg in stack) {
+      buf.write('/');
+      if (seg is String) {
+        if (seg.contains('~') || seg.contains('/')) {
+          buf.write(seg.replaceAll('~', '~0').replaceAll('/', '~1'));
+        } else {
+          buf.write(seg);
+        }
+      } else {
+        buf.write(seg);
+      }
+    }
+    if (extra != null) {
+      buf.write('/');
+      buf.write(extra);
+    }
+    return buf.toString();
+  }
+
   List<ValidationIssue> validate(Map<String, dynamic> document) {
     var count = 0;
     ValidationIssue? invalid;
@@ -56,7 +221,9 @@ final class DocumentValidator {
 
     preflight(document, 0);
     if (invalid != null) return [invalid!];
-    final structural = _check(_schema, document, '');
+    final structural = <ValidationIssue>[];
+    final pathStack = <Object>[];
+    _checkInto(_compiledRoot, document, pathStack, structural);
     if (structural.isNotEmpty) return structural;
     final issues = <ValidationIssue>[];
     void issue(String code, String path) =>
@@ -96,55 +263,63 @@ final class DocumentValidator {
         entity(layer as Map, '/imageDocuments/layers');
       }
     }
-    void checkTimes(dynamic x, String path) {
+
+    final timePath = <Object>[];
+    void checkTimesAndU64(dynamic x) {
       if (x is Map) {
         if (x.length == 2 &&
             x.containsKey('n') &&
             x.containsKey('d') &&
             x['n'] is String) {
           try {
-            Q.fromJson(Map<String, dynamic>.from(x));
+            Q.fromJson(
+              x is Map<String, dynamic> ? x : Map<String, dynamic>.from(x),
+            );
           } on StudioException catch (e) {
-            issue(e.code, path);
+            issue(e.code, _formatPath(timePath));
           }
         }
         for (final e in x.entries) {
-          if (e.key != 'extensions' && e.key != 'parameters') {
-            checkTimes(e.value, '$path/${e.key}');
+          final k = e.key;
+          final v = e.value;
+          if ((k == 'revision' || k == 'version') &&
+              v is String &&
+              _u64Pattern.hasMatch(v) &&
+              BigInt.parse(v) > maxI64) {
+            issue('TIME_OVERFLOW', _formatPath(timePath, k as String));
+          }
+          if (k != 'extensions' && k != 'parameters') {
+            timePath.add(k as Object);
+            checkTimesAndU64(v);
+            timePath.removeLast();
           }
         }
       } else if (x is List) {
         for (var i = 0; i < x.length; i++) {
-          checkTimes(x[i], '$path/$i');
+          timePath.add(i);
+          checkTimesAndU64(x[i]);
+          timePath.removeLast();
         }
       }
     }
 
     // Extensions are opaque data: never interpret an extension's n/d or ID.
-    for (final e in document.entries.where((e) => e.key != 'extensions')) {
-      checkTimes(e.value, '/${e.key}');
-    }
-    void checkU64(dynamic x, String path) {
-      if (x is Map) {
-        for (final e in x.entries) {
-          if ((e.key == 'revision' || e.key == 'version') &&
-              e.value is String &&
-              RegExp(r'^[0-9]+$').hasMatch(e.value as String) &&
-              BigInt.parse(e.value as String) > maxI64) {
-            issue('TIME_OVERFLOW', '$path/${e.key}');
-          }
-          if (e.key != 'extensions' && e.key != 'parameters') {
-            checkU64(e.value, '$path/${e.key}');
-          }
-        }
-      } else if (x is List) {
-        for (var i = 0; i < x.length; i++) {
-          checkU64(x[i], '$path/$i');
-        }
+    for (final e in document.entries) {
+      final k = e.key;
+      final v = e.value;
+      if ((k == 'revision' || k == 'version') &&
+          v is String &&
+          _u64Pattern.hasMatch(v) &&
+          BigInt.parse(v) > maxI64) {
+        issue('TIME_OVERFLOW', '/$k');
+      }
+      if (k != 'extensions') {
+        timePath.add(k);
+        checkTimesAndU64(v);
+        timePath.removeLast();
       }
     }
 
-    checkU64(document, '');
     final sequences = document['sequences'] as List;
     final buses = {for (final b in document['audioBuses'] as List) b['id']: b};
     if (!sequences.any((s) => s['id'] == document['rootSequenceId'])) {
@@ -267,128 +442,270 @@ final class DocumentValidator {
     return issues;
   }
 
-  List<ValidationIssue> _check(
-    dynamic schema,
+  static bool _typeMatches(_JsonType type, dynamic v) => switch (type) {
+    _JsonType.any => true,
+    _JsonType.object => v is Map<String, dynamic>,
+    _JsonType.array => v is List,
+    _JsonType.string => v is String,
+    _JsonType.integer => v is num && v.isFinite && v == v.roundToDouble(),
+    _JsonType.number => v is num && v.isFinite,
+    _JsonType.boolean => v is bool,
+    _JsonType.nullType => v == null,
+    _JsonType.invalid => false,
+  };
+
+  /// Fail-fast boolean matcher for `anyOf` / `oneOf` union branches.
+  /// Semantically identical to checking `_checkInto(...).isEmpty`, without
+  /// allocating issue lists or path strings.
+  bool _matches(_CompiledSchema s, dynamic v, int depth) {
+    if (depth > 64) return false;
+    final bs = s.boolSchema;
+    if (bs != null) return bs;
+    if (s.unsupportedRef) return false;
+    final ref = s.refTarget;
+    if (ref != null) return _matches(ref, v, depth + 1);
+    if (s.hasConst && !_jsonEqual(v, s.constValue)) return false;
+    final enumList = s.enumValues;
+    if (enumList != null && !enumList.any((x) => _jsonEqual(x, v))) {
+      return false;
+    }
+    final anyOf = s.anyOf;
+    if (anyOf != null) {
+      var ok = false;
+      for (final x in anyOf) {
+        if (_matches(x, v, depth + 1)) {
+          ok = true;
+          break;
+        }
+      }
+      if (!ok) return false;
+    }
+    final oneOf = s.oneOf;
+    if (oneOf != null) {
+      var matches = 0;
+      for (final x in oneOf) {
+        if (_matches(x, v, depth + 1)) {
+          matches++;
+          if (matches > 1) return false;
+        }
+      }
+      if (matches != 1) return false;
+    }
+    if (!_typeMatches(s.type, v)) return false;
+    if (v is Map<String, dynamic>) {
+      final req = s.required;
+      if (req != null) {
+        for (final name in req) {
+          if (!v.containsKey(name)) return false;
+        }
+      }
+      final maxProps = s.maxProperties;
+      if (maxProps != null && v.length > maxProps) return false;
+      final propNames = s.propertyNames;
+      final props = s.properties;
+      final disallow = s.disallowAdditional;
+      for (final e in v.entries) {
+        final key = e.key;
+        if (propNames != null && !_matches(propNames, key, depth + 1)) {
+          return false;
+        }
+        final propSchema = props?[key];
+        if (propSchema != null) {
+          if (!_matches(propSchema, e.value, depth + 1)) return false;
+        } else if (disallow) {
+          return false;
+        }
+      }
+    } else if (v is List) {
+      final minItems = s.minItems;
+      final maxItems = s.maxItems;
+      if ((minItems != null && v.length < minItems) ||
+          (maxItems != null && v.length > maxItems)) {
+        return false;
+      }
+      final items = s.items;
+      if (items != null) {
+        for (var i = 0; i < v.length; i++) {
+          if (!_matches(items, v[i], depth + 1)) return false;
+        }
+      }
+    } else if (v is String) {
+      final minLen = s.minLength;
+      final maxLen = s.maxLength;
+      if (minLen != null || maxLen != null) {
+        final length = v.runes.length;
+        if ((minLen != null && length < minLen) ||
+            (maxLen != null && length > maxLen)) {
+          return false;
+        }
+      }
+      final pat = s.pattern;
+      if (pat != null && !pat.hasMatch(v)) return false;
+      if (s.isDateTime &&
+          (DateTime.tryParse(v) == null || !_dateTimeTzPattern.hasMatch(v))) {
+        return false;
+      }
+    } else if (v is num) {
+      final minVal = s.minimum;
+      final maxVal = s.maximum;
+      final exMin = s.exclusiveMinimum;
+      final multOf = s.multipleOf;
+      if ((minVal != null && v < minVal) ||
+          (maxVal != null && v > maxVal) ||
+          (exMin != null && v <= exMin) ||
+          (multOf != null && v % multOf != 0)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  void _checkInto(
+    _CompiledSchema s,
     dynamic v,
-    String path, [
+    List<Object> pathStack,
+    List<ValidationIssue> issues, [
     int depth = 0,
   ]) {
-    final issues = <ValidationIssue>[];
     void fail(String code) =>
-        issues.add(ValidationIssue('structural', code, path));
+        issues.add(ValidationIssue('structural', code, _formatPath(pathStack)));
     if (depth > 64) {
       fail('SCHEMA_DEPTH');
-      return issues;
+      return;
     }
-    if (schema is bool) {
-      if (!schema) fail('SCHEMA_FALSE');
-      return issues;
+    final bs = s.boolSchema;
+    if (bs != null) {
+      if (!bs) fail('SCHEMA_FALSE');
+      return;
     }
-    final s = schema as Map;
-    if (s.containsKey(r'$ref')) {
-      final ref = s[r'$ref'] as String;
-      if (!ref.startsWith(r'#/$defs/')) {
-        fail('UNSUPPORTED_SCHEMA_REF');
-        return issues;
-      }
-      return _check(
-        (_schema[r'$defs'] as Map)[ref.substring(8)],
-        v,
-        path,
-        depth + 1,
-      );
+    if (s.unsupportedRef) {
+      fail('UNSUPPORTED_SCHEMA_REF');
+      return;
     }
-    bool equal(dynamic a, dynamic b) => canonicalize(a) == canonicalize(b);
-    if (s.containsKey('const') && !equal(v, s['const'])) fail('SCHEMA_CONST');
-    if (s['enum'] is List && !(s['enum'] as List).any((x) => equal(x, v))) {
+    final ref = s.refTarget;
+    if (ref != null) {
+      _checkInto(ref, v, pathStack, issues, depth + 1);
+      return;
+    }
+    if (s.hasConst && !_jsonEqual(v, s.constValue)) {
+      fail('SCHEMA_CONST');
+    }
+    final enumList = s.enumValues;
+    if (enumList != null && !enumList.any((x) => _jsonEqual(x, v))) {
       fail('SCHEMA_ENUM');
     }
-    for (final union in ['anyOf', 'oneOf']) {
-      if (s[union] is List) {
-        final matches = (s[union] as List)
-            .where((x) => _check(x, v, path, depth + 1).isEmpty)
-            .length;
-        if (matches == 0 || (union == 'oneOf' && matches != 1)) {
-          fail('SCHEMA_UNION');
+    final anyOf = s.anyOf;
+    if (anyOf != null) {
+      var matched = false;
+      for (final x in anyOf) {
+        if (_matches(x, v, depth + 1)) {
+          matched = true;
+          break;
         }
       }
+      if (!matched) fail('SCHEMA_UNION');
     }
-    final type = s['type'];
-    final typeOk = switch (type) {
-      null => true,
-      'object' => v is Map<String, dynamic>,
-      'array' => v is List,
-      'string' => v is String,
-      'integer' => v is num && v.isFinite && v == v.roundToDouble(),
-      'number' => v is num && v.isFinite,
-      'boolean' => v is bool,
-      'null' => v == null,
-      _ => false,
-    };
-    if (!typeOk) {
+    final oneOf = s.oneOf;
+    if (oneOf != null) {
+      var matches = 0;
+      for (final x in oneOf) {
+        if (_matches(x, v, depth + 1)) {
+          matches++;
+          if (matches > 1) break;
+        }
+      }
+      if (matches != 1) fail('SCHEMA_UNION');
+    }
+    if (!_typeMatches(s.type, v)) {
       fail('SCHEMA_TYPE');
-      return issues;
+      return;
     }
     if (v is Map<String, dynamic>) {
-      final props = s['properties'] as Map? ?? {};
-      for (final name in s['required'] as List? ?? []) {
-        if (!v.containsKey(name)) {
+      final req = s.required;
+      if (req != null) {
+        for (final name in req) {
+          if (!v.containsKey(name)) {
+            issues.add(
+              ValidationIssue(
+                'structural',
+                'SCHEMA_REQUIRED',
+                _formatPath(pathStack, name),
+              ),
+            );
+          }
+        }
+      }
+      final maxProps = s.maxProperties;
+      if (maxProps != null && v.length > maxProps) {
+        fail('SCHEMA_SIZE');
+      }
+      final propNames = s.propertyNames;
+      final props = s.properties;
+      final disallow = s.disallowAdditional;
+      for (final e in v.entries) {
+        final key = e.key;
+        pathStack.add(key);
+        if (propNames != null) {
+          _checkInto(propNames, key, pathStack, issues, depth + 1);
+        }
+        final propSchema = props?[key];
+        if (propSchema != null) {
+          _checkInto(propSchema, e.value, pathStack, issues, depth + 1);
+        } else if (disallow) {
           issues.add(
-            ValidationIssue('structural', 'SCHEMA_REQUIRED', '$path/$name'),
+            ValidationIssue(
+              'structural',
+              'SCHEMA_UNKNOWN_FIELD',
+              _formatPath(pathStack),
+            ),
           );
         }
+        pathStack.removeLast();
       }
-      if (s['maxProperties'] != null &&
-          v.length > (s['maxProperties'] as int)) {
+    } else if (v is List) {
+      final minItems = s.minItems;
+      final maxItems = s.maxItems;
+      if ((minItems != null && v.length < minItems) ||
+          (maxItems != null && v.length > maxItems)) {
         fail('SCHEMA_SIZE');
       }
-      for (final e in v.entries) {
-        final p = '$path/${e.key.replaceAll('~', '~0').replaceAll('/', '~1')}';
-        if (s['propertyNames'] != null) {
-          issues.addAll(_check(s['propertyNames'], e.key, p, depth + 1));
-        }
-        if (props.containsKey(e.key)) {
-          issues.addAll(_check(props[e.key], e.value, p, depth + 1));
-        } else if (s['additionalProperties'] == false) {
-          issues.add(ValidationIssue('structural', 'SCHEMA_UNKNOWN_FIELD', p));
-        }
-      }
-    }
-    if (v is List) {
-      if ((s['minItems'] != null && v.length < (s['minItems'] as int)) ||
-          (s['maxItems'] != null && v.length > (s['maxItems'] as int))) {
-        fail('SCHEMA_SIZE');
-      }
-      if (s['items'] != null) {
+      final items = s.items;
+      if (items != null) {
         for (var i = 0; i < v.length; i++) {
-          issues.addAll(_check(s['items'], v[i], '$path/$i', depth + 1));
+          pathStack.add(i);
+          _checkInto(items, v[i], pathStack, issues, depth + 1);
+          pathStack.removeLast();
         }
       }
-    }
-    if (v is String) {
-      final length = v.runes.length;
-      if ((s['minLength'] != null && length < (s['minLength'] as int)) ||
-          (s['maxLength'] != null && length > (s['maxLength'] as int))) {
-        fail('SCHEMA_SIZE');
+    } else if (v is String) {
+      final minLen = s.minLength;
+      final maxLen = s.maxLength;
+      if (minLen != null || maxLen != null) {
+        final length = v.runes.length;
+        if ((minLen != null && length < minLen) ||
+            (maxLen != null && length > maxLen)) {
+          fail('SCHEMA_SIZE');
+        }
       }
-      if (s['pattern'] != null && !RegExp(s['pattern'] as String).hasMatch(v)) {
+      final pat = s.pattern;
+      if (pat != null && !pat.hasMatch(v)) {
         fail('SCHEMA_PATTERN');
       }
-      if (s['format'] == 'date-time' &&
-          (DateTime.tryParse(v) == null ||
-              !RegExp(r'(Z|[+-][0-9]{2}:[0-9]{2})$').hasMatch(v))) {
+      if (s.isDateTime &&
+          (DateTime.tryParse(v) == null || !_dateTimeTzPattern.hasMatch(v))) {
         fail('SCHEMA_FORMAT');
       }
-    }
-    if (v is num) {
-      if ((s['minimum'] != null && v < (s['minimum'] as num)) ||
-          (s['maximum'] != null && v > (s['maximum'] as num)) ||
-          (s['exclusiveMinimum'] != null &&
-              v <= (s['exclusiveMinimum'] as num)) ||
-          (s['multipleOf'] != null && v % (s['multipleOf'] as num) != 0)) {
+    } else if (v is num) {
+      final minVal = s.minimum;
+      final maxVal = s.maximum;
+      final exMin = s.exclusiveMinimum;
+      final multOf = s.multipleOf;
+      if ((minVal != null && v < minVal) ||
+          (maxVal != null && v > maxVal) ||
+          (exMin != null && v <= exMin) ||
+          (multOf != null && v % multOf != 0)) {
         fail('SCHEMA_RANGE');
       }
     }
-    return issues;
   }
 }

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:studio_contracts/studio_contracts.dart';
 
+import 'src/document_internal.dart';
 import 'studio_document.dart';
 
 part 'persistent_audio.dart';
@@ -1503,7 +1504,7 @@ ProjectDocument _fileLutEdit(
   if (op is RemoveFileLut) {
     final existing = [
       for (final e in effects)
-        if (_isSequenceFileLutEffect(e as Map, sequenceId)) e as Map,
+        if (_isSequenceFileLutEffect(e as Map, sequenceId)) e,
     ];
     if (existing.isEmpty) throw const StudioException('NOT_FOUND');
     if (op.effectId != null) {
@@ -1519,7 +1520,7 @@ ProjectDocument _fileLutEdit(
     validateS2FileLutCubeTextForWrite(x.cubeText);
     final existing = [
       for (final e in effects)
-        if (_isSequenceFileLutEffect(e as Map, sequenceId)) e as Map,
+        if (_isSequenceFileLutEffect(e as Map, sequenceId)) e,
     ];
     final eid = existing.isEmpty ? id() : existing.first['id'] as String;
     // Replace: remove all sequence file LUTs, then add one.
@@ -2356,7 +2357,9 @@ ProjectDocument applyEdit(
   required VersionAllocator nextVersion,
   required IdAllocator newId,
 }) {
-  requireLocalEditingWritable(before);
+  if (!isInCompoundBatch) {
+    requireLocalEditingWritable(before);
+  }
   if (operation is CompoundEditOperation) {
     return _applyCompoundEdit(before, operation, nextVersion, newId);
   }

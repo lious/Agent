@@ -58,7 +58,7 @@ void _projectSemantics(
     }
   }
 
-  Q q(dynamic x) => Q.fromJson(Map<String, dynamic>.from(x as Map));
+  Q q(dynamic x) => Q.fromJson(x is Map<String, dynamic> ? x : Map<String, dynamic>.from(x as Map));
   Q start(dynamic c) => q(c['timelineRange']['start']);
   Q duration(dynamic c) => q(c['timelineRange']['duration']);
   Q end(dynamic c) => start(c) + duration(c);
