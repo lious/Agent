@@ -3,6 +3,7 @@
 library;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_editor_ui/workbench_session.dart';
 
 /// Compact top-bar control: prefer proxy for edit preview.
@@ -76,20 +77,20 @@ class SmartPreRenderStatusBar extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         child: Row(
           children: [
-            Icon(Icons.bolt, size: 18, color: Colors.green.shade700),
+            Icon(Icons.bolt, size: 18, color: const Color(EditingBayTokens.statusOk)),
             const SizedBox(width: 6),
             Text(
               key: const Key('smart-prerender-valid-count'),
               '绿 $valid',
-              style: TextStyle(color: Colors.green.shade700),
+              style: TextStyle(color: const Color(EditingBayTokens.statusOk)),
             ),
             const SizedBox(width: 12),
-            Icon(Icons.warning_amber, size: 18, color: Colors.red.shade700),
+            Icon(Icons.warning_amber, size: 18, color: const Color(EditingBayTokens.statusError)),
             const SizedBox(width: 6),
             Text(
               key: const Key('smart-prerender-stale-count'),
               '红 $stale',
-              style: TextStyle(color: Colors.red.shade700),
+              style: TextStyle(color: const Color(EditingBayTokens.statusError)),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -136,7 +137,7 @@ class BackgroundIdleSchedulerStatusBar extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         child: Row(
           children: [
-            Icon(Icons.schedule, size: 18, color: Colors.blue.shade700),
+            Icon(Icons.schedule, size: 18, color: const Color(EditingBayTokens.statusInfo)),
             const SizedBox(width: 6),
             Expanded(
               child: Text(
