@@ -1441,17 +1441,9 @@ final class StudioWorkspace {
           rethrow;
         }
         try {
-          final g46Spec = clipMaskWithSameClipEffectsSpec(json, point.clipId);
-          // PEC G46: keep transition legs with mask + animated same-clip
-          // effects fail-closed using the outer full project document.
-          if (g46Spec != null &&
-              clipMaskHasAnimatedSameClipEffects(json, point.clipId)) {
-            final outerJson = assetDocument.toJson();
-            if (_clipIsTransitionLeg(outerJson, point.clipId) ||
-                _clipIsNonDissolveTransitionLeg(outerJson, point.clipId)) {
-              rethrow;
-            }
-          }
+          // PEC G48: transition legs with static mask + animated same-clip
+          // effect keyframes are admitted (per-frame isolated leg baking).
+          clipMaskWithSameClipEffectsSpec(json, point.clipId);
         } on StudioException catch (specErr) {
           if (specErr.code != 'UNSUPPORTED_EDIT_TECHNIQUE') rethrow;
           // PEC G38: non-identity mask transform + non-identity static
@@ -1964,10 +1956,10 @@ final class StudioWorkspace {
       var admittedEffects = false;
       try {
         final effectsSpec = clipMaskWithSameClipEffectsSpec(json, clipId);
+        // PEC G48: admit animated same-clip effect keyframes on transition legs.
         admittedEffects =
             effectsSpec != null &&
-            clipMaskSameClipEffectsActive(json, clipId) &&
-            !clipMaskHasAnimatedSameClipEffects(json, clipId);
+            clipMaskSameClipEffectsActive(json, clipId);
       } on StudioException {
         admittedEffects = false;
       }
@@ -1989,11 +1981,10 @@ final class StudioWorkspace {
       // which refuses transparent / undeterminable stills and mask-size
       // mismatch; the transparent-still guard above is kept as for G37.
       try {
-        // PEC G47: animated same-clip effect keyframes on a non-identity
-        // mask.transform leg stay refused (G41 covers static effects only).
+        // PEC G48: admit animated same-clip effect keyframes on a non-identity
+        // mask.transform transition leg (per-frame isolated leg baking).
         if (clipMaskTransformWithSameClipEffectsSpec(json, clipId) != null &&
-            clipMaskSameClipEffectsActive(json, clipId) &&
-            !clipMaskHasAnimatedSameClipEffects(json, clipId)) {
+            clipMaskSameClipEffectsActive(json, clipId)) {
           return _TransitionLegMaskState.g38TransformEffects;
         }
       } on StudioException catch (g38Error) {
@@ -2112,15 +2103,9 @@ final class StudioWorkspace {
     if (!clipMaskSameClipEffectsActive(json, clipId)) return false;
     try {
       final spec = clipMaskWithSameClipEffectsSpec(json, clipId);
-      if (spec == null) return false;
-      if (clipMaskHasAnimatedSameClipEffects(json, clipId)) {
-        final outerJson = assetDocument.toJson();
-        if (_clipIsTransitionLeg(outerJson, clipId) ||
-            _clipIsNonDissolveTransitionLeg(outerJson, clipId)) {
-          return false;
-        }
-      }
-      return true;
+      // PEC G48: transition legs with static mask + animated same-clip effects
+      // are admitted (per-frame isolated leg baking).
+      return spec != null;
     } on StudioException {
       return false;
     }
@@ -2134,18 +2119,10 @@ final class StudioWorkspace {
     String clipId,
   ) {
     try {
-      final admitted =
-          clipMaskTransformWithSameClipEffectsSpec(json, clipId) != null &&
+      // PEC G48: transition legs with non-identity static mask.transform +
+      // animated same-clip effects are admitted (per-frame isolated leg baking).
+      return clipMaskTransformWithSameClipEffectsSpec(json, clipId) != null &&
           clipMaskSameClipEffectsActive(json, clipId);
-      if (!admitted) return false;
-      if (clipMaskHasAnimatedSameClipEffects(json, clipId)) {
-        final outerJson = assetDocument.toJson();
-        if (_clipIsTransitionLeg(outerJson, clipId) ||
-            _clipIsNonDissolveTransitionLeg(outerJson, clipId)) {
-          return false;
-        }
-      }
-      return true;
     } on StudioException {
       return false;
     }
@@ -2167,16 +2144,6 @@ final class StudioWorkspace {
     required bool layerCoverage,
     bool allowTransparentStill = false,
   }) async {
-    // PEC G47: keep transition legs with non-identity mask.transform +
-    // animated same-clip effects fail-closed using the outer full project
-    // document (isolated leg documents strip the track's transitions).
-    if (clipMaskHasAnimatedSameClipEffects(json, point.clipId)) {
-      final outerJson = assetDocument.toJson();
-      if (_clipIsTransitionLeg(outerJson, point.clipId) ||
-          _clipIsNonDissolveTransitionLeg(outerJson, point.clipId)) {
-        throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
-      }
-    }
     final assetId = point.assetId;
     if (assetId == null) return frame;
     Map? asset;
@@ -2608,16 +2575,6 @@ final class StudioWorkspace {
   }) async {
     final spec = clipMaskWithSameClipEffectsSpec(json, point.clipId);
     if (spec == null) return frame;
-    // PEC G46: keep transition legs with mask + animated same-clip effects
-    // fail-closed using the outer full project document (isolated leg documents
-    // strip the track's transitions).
-    if (clipMaskHasAnimatedSameClipEffects(json, point.clipId)) {
-      final outerJson = assetDocument.toJson();
-      if (_clipIsTransitionLeg(outerJson, point.clipId) ||
-          _clipIsNonDissolveTransitionLeg(outerJson, point.clipId)) {
-        throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
-      }
-    }
     final assetId = point.assetId;
     if (assetId == null) return frame;
     Map? asset;

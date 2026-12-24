@@ -883,33 +883,23 @@ void main() {
       expect(cMkf.$1, 'UNSUPPORTED_EDIT_TECHNIQUE');
       expect(cMkf.$2, cMkf.$1);
 
-      // 3) Dissolve transition leg with mask + animated crop (inside f=15 & outside f=2)
+      // 3) PEC G48 migration: dissolve transition leg with static mask +
+      // animated crop (inside f=15 & outside f=2) is now admitted with parity.
       var wDis = await _singleTrackTransition(
           m.root, lib, 'g46-s7-dis', m.red, m.green, kind: 'dissolve');
       wDis = await _attachMask(
           wDis, m.root, lib, 'g46-s7-dis', [_firstClip(wDis)], halfPng);
       addTearDown(wDis.close);
-      for (final f in [15, 2]) {
-        final cDis = await _bothCodes(wDis, m.root, 's7-dis-f$f', f);
-        expect(cDis.$1, 'UNSUPPORTED_EDIT_TECHNIQUE',
-            reason: 'dissolve leg f=$f preview refused');
-        expect(cDis.$2, 'UNSUPPORTED_EDIT_TECHNIQUE',
-            reason: 'dissolve leg f=$f export refused');
-      }
+      await _assertThreeWayParity(wDis, m.root, 's7-dis', [15, 2]);
 
-      // 4) Wipe transition leg with mask + animated crop (inside f=15 & outside f=2)
+      // 4) PEC G48 migration: wipe transition leg with static mask + animated
+      // crop (inside f=15 & outside f=2) is now admitted with parity.
       var wWipe = await _singleTrackTransition(
           m.root, lib, 'g46-s7-wipe', m.red, m.green, kind: 'wipe');
       wWipe = await _attachMask(
           wWipe, m.root, lib, 'g46-s7-wipe', [_firstClip(wWipe)], halfPng);
       addTearDown(wWipe.close);
-      for (final f in [15, 2]) {
-        final cWipe = await _bothCodes(wWipe, m.root, 's7-wipe-f$f', f);
-        expect(cWipe.$1, isNot('NO_ERROR'),
-            reason: 'wipe leg f=$f preview refused');
-        expect(cWipe.$2, cWipe.$1,
-            reason: 'wipe leg f=$f preview/export same error code');
-      }
+      await _assertThreeWayParity(wWipe, m.root, 's7-wipe', [15, 2]);
 
       // 5) Mask size mismatch (64x36 mask on 128x72 video) + animated crop
       var wSz = await _projectWithStills(
