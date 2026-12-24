@@ -1111,7 +1111,8 @@ void main() {
         }
       }
 
-      // 3. Keyframed effect with mask on transparent still dissolve leg stays refused.
+      // 3. PEC G48 migration: keyframed effect with static mask on transparent
+      // still dissolve leg is now admitted with preview == export parity.
       {
         final w = await legProject(root, 'g44-s7-kf', 'dissolve', 0,
             still: transPng, maskPng: halfPng, effect: (w, c) => cropLeft(w, c, 0.25));
@@ -1131,7 +1132,11 @@ void main() {
         _rewriteStoredSnapshot('${root.path}/db', doc);
         final wk = _open(root, lib, 'g44-s7-kf')..openDemo();
         addTearDown(wk.close);
-        await refusedSame(wk, 's7-kf', [15]);
+        final exp = await _exportCaptures(wk, root, 's7-kf', [15]);
+        final pre = await _preview(wk, 15);
+        final tl = await wk.previewTimelineAt(_q(15, 30));
+        expect(_bytesEqual(pre, exp[15]!), isTrue, reason: 'g44 s7-kf f15 preview == export');
+        expect(_bytesEqual(tl.rgba, exp[15]!), isTrue, reason: 'g44 s7-kf f15 previewTimelineAt == export');
       }
 
       // 4. Corrupt / undeterminable PNG in no-mask dissolve stays refused identically.

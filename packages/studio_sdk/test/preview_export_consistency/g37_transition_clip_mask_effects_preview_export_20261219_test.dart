@@ -965,7 +965,8 @@ void main() {
         }
       }
 
-      // Effect keyframes + mask inside window.
+      // PEC G48 migration: effect keyframes + static mask on transition leg
+      // is now admitted with preview == export parity.
       {
         var w = await _singleTrackTransition(root, lib, 's7-kf', redClip, greenClip, 'dissolve');
         final ids = _trackClipIds(_videoTracks(w).first);
@@ -988,8 +989,9 @@ void main() {
         w = _open(root, lib, 's7-kf')..openDemo();
         addTearDown(w.close);
         final c = await bothCodes(w, root, 's7-kf', 15);
-        expect(c.$1, isNot('NO_ERROR'));
-        expect(c.$2, c.$1);
+        expect(c.$1, 'NO_ERROR');
+        expect(c.$2, 'NO_ERROR');
+        await bothSides(w, root, 's7-kf-parity', 15);
       }
 
       // Mask size mismatch (64x36) + crop inside window.

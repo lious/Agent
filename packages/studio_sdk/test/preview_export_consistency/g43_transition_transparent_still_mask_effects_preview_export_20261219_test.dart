@@ -1068,7 +1068,8 @@ void main() {
         await refusedSame(w, id, [15], code: 'HANDLE_UNAVAILABLE');
       }
 
-      // 3. Effect keyframes.
+      // 3. PEC G48 migration: effect keyframes + static mask on transparent
+      // still dissolve leg is now admitted with preview == export parity.
       {
         final id = 'g43-s7-kf';
         var w = await legProject(root, id, 'dissolve', 0,
@@ -1090,7 +1091,11 @@ void main() {
         _rewriteStoredSnapshot('${root.path}/db', doc);
         w = _open(root, lib, id)..openDemo();
         addTearDown(w.close);
-        await refusedSame(w, id, [15]);
+        final exp = await _exportCaptures(w, root, id, [15]);
+        final pre = await _preview(w, 15);
+        final tl = await w.previewTimelineAt(_q(15, 30));
+        expect(_bytesEqual(pre, exp[15]!), isTrue, reason: 'g43 s7-kf f15 preview == export');
+        expect(_bytesEqual(tl.rgba, exp[15]!), isTrue, reason: 'g43 s7-kf f15 previewTimelineAt == export');
       }
 
       // 4. Mask size mismatch.

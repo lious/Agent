@@ -973,7 +973,8 @@ void main() {
         await expectRefused('s7-mkf', w, 15, 'UNSUPPORTED_EDIT_TECHNIQUE');
       }
 
-      // 5. Effect keyframes + mt
+      // 5. PEC G48 migration: effect keyframes + non-identity mask.transform
+      // on transition leg is now admitted with preview == export parity.
       {
         var w = await _singleTrackTransition(
             root, lib, 's7-ekf', redClip, greenClip, 'dissolve');
@@ -1000,8 +1001,9 @@ void main() {
         w = _open(root, lib, 's7-ekf')..openDemo();
         addTearDown(w.close);
         final c = await bothCodes(w, root, 's7-ekf', 15);
-        expect(c.$1, isNot('NO_ERROR'));
-        expect(c.$2, c.$1);
+        expect(c.$1, 'NO_ERROR');
+        expect(c.$2, 'NO_ERROR');
+        await bothSides(w, root, 's7-ekf-parity', 15);
       }
 
       // 6. Mask size mismatch (64x36) + crop
