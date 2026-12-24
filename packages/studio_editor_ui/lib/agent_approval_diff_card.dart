@@ -575,6 +575,12 @@ final class WorkbenchTimelineEditPort implements TimelineEditPort {
   @override
   Future<ProjectDocument> undo({required BigInt expectedRevision}) async {
     _syncExternalEdits();
+    if (session.hasActivePanelSession) {
+      throw const StudioException('PANEL_SESSION_ACTIVE', 'panelSession');
+    }
+    if (!session.canUndo) {
+      throw const StudioException('NOTHING_TO_UNDO', 'undoStack');
+    }
     if (_revision != expectedRevision) {
       throw const StudioException(revisionConflict);
     }
@@ -589,6 +595,12 @@ final class WorkbenchTimelineEditPort implements TimelineEditPort {
   @override
   Future<ProjectDocument> redo({required BigInt expectedRevision}) async {
     _syncExternalEdits();
+    if (session.hasActivePanelSession) {
+      throw const StudioException('PANEL_SESSION_ACTIVE', 'panelSession');
+    }
+    if (!session.canRedo) {
+      throw const StudioException('NOTHING_TO_REDO', 'undoStack');
+    }
     if (_revision != expectedRevision) {
       throw const StudioException(revisionConflict);
     }
@@ -631,7 +643,9 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
   required String prompt,
   required ProjectDocument document,
   int sequence = 1,
+  Q? playhead,
 }) {
+  final anchor = playhead ?? Q.of(0);
   final trimmed = prompt.trim();
   final lower = trimmed.toLowerCase();
   final planId = 'agent-plan-$sequence';
@@ -661,7 +675,7 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
     final cueText = _extractPayloadAfterColon(trimmed) ?? trimmed;
     existing.add({
       'id': 'agent-cue-$sequence',
-      'start': Q.of(0).toJson(),
+      'start': anchor.toJson(),
       'duration': Q.of(3).toJson(),
       'text': cueText,
       'language': 'zh',
@@ -702,7 +716,7 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
       'id': 'agent-marker-$sequence',
       'sequenceId': ?seqId,
       'label': markerLabel,
-      'time': Q.of(0).toJson(),
+      'time': anchor.toJson(),
       'duration': Q.of(0).toJson(),
     });
     return TimelineEditPlan(
@@ -856,4 +870,179 @@ Map<String, Object?> _captionMapToCapabilityArg(Map raw) {
       'language': raw['language'],
     if (raw['manualFields'] is List) 'manualFields': raw['manualFields'],
   };
+}
+
+
+/// Immutable record of one approved & applied Agent timeline edit in the
+/// current session, rendered by [AgentAppliedHistoryStrip].
+@immutable
+final class AgentAppliedHistoryEntry {
+  const AgentAppliedHistoryEntry({
+    required this.planId,
+    required this.title,
+    required this.capabilitySummary,
+    required this.affectedEntityCount,
+    required this.appliedRevision,
+    this.undone = false,
+  });
+
+  final String planId;
+  final String title;
+  final String capabilitySummary;
+  final int affectedEntityCount;
+  final BigInt appliedRevision;
+  final bool undone;
+
+  AgentAppliedHistoryEntry copyWith({bool? undone}) => AgentAppliedHistoryEntry(
+    planId: planId,
+    title: title,
+    capabilitySummary: capabilitySummary,
+    affectedEntityCount: affectedEntityCount,
+    appliedRevision: appliedRevision,
+    undone: undone ?? this.undone,
+  );
+}
+
+/// Inline history & 1-step rollback strip for recently applied Agent edits.
+/// Pure Flutter/Dart Web-safe, 100% [EditingBayTokens], `>=48x48dp` targets.
+final class AgentAppliedHistoryStrip extends StatelessWidget {
+  const AgentAppliedHistoryStrip({
+    super.key,
+    required this.entries,
+    required this.busy,
+    this.onUndoLatest,
+    this.inlineError,
+  });
+
+  final List<AgentAppliedHistoryEntry> entries;
+  final bool busy;
+  final VoidCallback? onUndoLatest;
+  final String? inlineError;
+
+  @override
+  Widget build(BuildContext context) {
+    if (entries.isEmpty) return const SizedBox.shrink();
+    final surface = const Color(EditingBayTokens.surface);
+    final surfaceRaised = const Color(EditingBayTokens.surfaceRaised);
+    final hairline = const Color(EditingBayTokens.hairline);
+    final textPrimary = const Color(EditingBayTokens.textPrimary);
+    final textSecondary = const Color(EditingBayTokens.textSecondary);
+    final statusOk = const Color(EditingBayTokens.statusOk);
+    final statusWarn = const Color(EditingBayTokens.statusWarn);
+    final statusError = const Color(EditingBayTokens.statusError);
+
+    return Container(
+      key: const Key('agent-applied-history-strip'),
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: hairline),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            alignment: WrapAlignment.spaceBetween,
+            children: [
+              Text(
+                '已应用操作记录（最近 ${entries.length} 条）',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: textPrimary,
+                ),
+              ),
+              if (entries.first.undone == false)
+                ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: EditingBayTokens.minTouch,
+                    minWidth: 132,
+                  ),
+                  child: OutlinedButton(
+                    key: const Key('agent-applied-strip-undo'),
+                    onPressed: busy ? null : onUndoLatest,
+                    child: const Text('一键撤销此步'),
+                  ),
+                ),
+            ],
+          ),
+          if (inlineError != null && inlineError!.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Container(
+              key: const Key('agent-applied-strip-error'),
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: surfaceRaised,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: statusError),
+              ),
+              child: Text(
+                inlineError!,
+                style: TextStyle(fontSize: 12, color: statusError),
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
+          for (var i = 0; i < entries.length; i++) ...[
+            if (i > 0) const SizedBox(height: 6),
+            Container(
+              key: Key('agent-applied-history-item-$i'),
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: surfaceRaised,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: hairline),
+              ),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(
+                        color: entries[i].undone ? statusWarn : statusOk,
+                      ),
+                    ),
+                    child: Text(
+                      entries[i].undone ? '已撤销' : '已应用',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: entries[i].undone ? statusWarn : statusOk,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    entries[i].title,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: textPrimary,
+                    ),
+                  ),
+                  Text(
+                    '${entries[i].capabilitySummary} · 影响 ${entries[i].affectedEntityCount} 项 · rev ${entries[i].appliedRevision}',
+                    style: TextStyle(fontSize: 12, color: textSecondary),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 }

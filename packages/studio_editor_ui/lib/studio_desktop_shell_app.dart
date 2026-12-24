@@ -29,6 +29,7 @@ import 'streaming_archive_panel.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_agent/agent_harness.dart';
+import 'package:studio_document/studio_document.dart';
 import 'package:studio_editor_ui/agent_approval_diff_card.dart';
 import 'package:studio_editor_ui/art_reachability_surfaces.dart';
 import 'package:studio_editor_ui/audio_diagnostics_dock.dart';
@@ -1047,6 +1048,10 @@ playHost = null;
                   prompt: prompt,
                   document: agentHarness.timelineRouter!.port.current,
                   sequence: ++_agentPlanSeq,
+                  playhead: Q(
+                    BigInt.from(session.playheadUs),
+                    BigInt.from(1000000),
+                  ),
                 ),
                 onBack: openHub,
                 compact: compact,
