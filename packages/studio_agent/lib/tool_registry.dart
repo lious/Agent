@@ -47,17 +47,45 @@ final class RegisteredTool {
       }
       final value = values[spec.name];
       if (value == null) continue;
-      if (spec.kind == 'string' && value is! String) {
-        throw StudioException(toolSchemaInvalid, spec.name);
-      }
-      if (value is String) {
-        if (value.length > spec.maxLength) {
-          throw StudioException(toolSchemaInvalid, spec.name);
-        }
-        requireId(value);
-        if (spec.allowed != null && !spec.allowed!.contains(value)) {
-          throw StudioException(toolSchemaInvalid, spec.name);
-        }
+      switch (spec.kind) {
+        case 'id':
+          if (value is! String || value.length > spec.maxLength) {
+            throw StudioException(toolSchemaInvalid, spec.name);
+          }
+          requireId(value);
+          if (spec.allowed != null && !spec.allowed!.contains(value)) {
+            throw StudioException(toolSchemaInvalid, spec.name);
+          }
+        case 'string':
+          if (value is! String ||
+              value.length > spec.maxLength ||
+              value.contains('\u0000')) {
+            throw StudioException(toolSchemaInvalid, spec.name);
+          }
+          if (spec.allowed != null && !spec.allowed!.contains(value)) {
+            throw StudioException(toolSchemaInvalid, spec.name);
+          }
+        case 'integer':
+          if (value is! int) {
+            throw StudioException(toolSchemaInvalid, spec.name);
+          }
+        case 'number':
+          if (value is! num || !value.isFinite) {
+            throw StudioException(toolSchemaInvalid, spec.name);
+          }
+        case 'boolean':
+          if (value is! bool) {
+            throw StudioException(toolSchemaInvalid, spec.name);
+          }
+        default:
+          if (value is String) {
+            if (value.length > spec.maxLength || value.contains('\u0000')) {
+              throw StudioException(toolSchemaInvalid, spec.name);
+            }
+            if (spec.allowed != null && !spec.allowed!.contains(value)) {
+              throw StudioException(toolSchemaInvalid, spec.name);
+            }
+          }
       }
     }
     for (final key in values.keys) {

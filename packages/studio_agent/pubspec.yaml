@@ -11,6 +11,9 @@
     "studio_contracts": {
       "path": "../studio_contracts"
     },
+    "studio_document": {
+      "path": "../studio_document"
+    },
     "crypto": "^3.0.7",
     "studio_model_install": {
       "path": "../studio_model_install"
