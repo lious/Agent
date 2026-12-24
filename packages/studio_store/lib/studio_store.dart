@@ -601,9 +601,11 @@ final class DocumentRepository {
       previous: previous,
       restoringHistory: restoringHistory,
     );
+    // U6: hoist project.projectId (a full canonical JSON decode per access).
+    final projectId = project.projectId;
     for (final entity in legacy) {
       _registerVersion(
-        project.projectId,
+        projectId,
         entity['id'],
         entity['version'],
         entity['_legacyHash'],
@@ -642,11 +644,16 @@ final class DocumentRepository {
   }
 
   void _pinBlobs(ProjectDocument project) {
-    for (final b in project.toJson()['blobs'] as List) {
+    final blobs = project.toJson()['blobs'] as List;
+    if (blobs.isEmpty) return;
+    // U6: decode projectId/revision once instead of once per blob edge.
+    final projectId = project.projectId;
+    final revision = project.revision.toInt();
+    for (final b in blobs) {
       _db.execute('INSERT OR IGNORE INTO blob_edges VALUES(?,?,?,?)', [
         _ns,
-        project.projectId,
-        project.revision.toInt(),
+        projectId,
+        revision,
         b['hash'],
       ]);
     }
@@ -771,45 +778,41 @@ final class DocumentRepository {
               ).single['next_seq']
               as int) -
           1;
-      final inverse = {'kind': 'restoreSnapshot', 'snapshotHash': before.hash};
+      // U6: before.hash / after.hash / after.revision each decode the whole
+      // canonical JSON; decode each document once and reuse the maps.
+      final beforeJson = before.toJson();
+      final afterJson = after.toJson();
+      final beforeHash = contentHash(beforeJson);
+      final afterRevision = BigInt.parse(afterJson['revision'] as String);
+      final afterHash = contentHash(afterJson);
+      final inverse = {'kind': 'restoreSnapshot', 'snapshotHash': beforeHash};
       final inverseHash = contentHash(inverse);
+      final beforeSequences = beforeJson['sequences'] as List;
+      final afterSequences = afterJson['sequences'] as List;
       final result = {
         'disposition': changed ? 'applied' : 'noDocumentChange',
         'commandId': commandId,
         'previousRevision': expectedRevision.toString(),
-        'revision': after.revision.toString(),
+        'revision': afterRevision.toString(),
         'eventSeq': (changed ? previousSeq + 1 : previousSeq).toString(),
-        'beforeImageRef': before.hash,
-        'afterImageRef': after.hash,
+        'beforeImageRef': beforeHash,
+        'afterImageRef': afterHash,
         'inversePatchRef': changed ? inverseHash : null,
         'invalidatedRanges':
             changed &&
-                contentHash(before.toJson()['sequences']) !=
-                    contentHash(after.toJson()['sequences']) &&
-                (Q.fromJson(before.toJson()['sequences'][0]['duration']) >
-                        Q.of(0) ||
-                    Q.fromJson(after.toJson()['sequences'][0]['duration']) >
-                        Q.of(0))
+                contentHash(beforeSequences) != contentHash(afterSequences) &&
+                (Q.fromJson(beforeSequences[0]['duration']) > Q.of(0) ||
+                    Q.fromJson(afterSequences[0]['duration']) > Q.of(0))
             ? [
                 {
-                  'sequenceId': after.toJson()['rootSequenceId'],
+                  'sequenceId': afterJson['rootSequenceId'],
                   'range': {
                     'start': Q.of(0).toJson(),
                     'duration':
-                        (Q.fromJson(
-                                      before
-                                          .toJson()['sequences'][0]['duration'],
-                                    ) >
-                                    Q.fromJson(
-                                      after
-                                          .toJson()['sequences'][0]['duration'],
-                                    )
-                                ? Q.fromJson(
-                                    before.toJson()['sequences'][0]['duration'],
-                                  )
-                                : Q.fromJson(
-                                    after.toJson()['sequences'][0]['duration'],
-                                  ))
+                        (Q.fromJson(beforeSequences[0]['duration']) >
+                                    Q.fromJson(afterSequences[0]['duration'])
+                                ? Q.fromJson(beforeSequences[0]['duration'])
+                                : Q.fromJson(afterSequences[0]['duration']))
                             .toJson(),
                   },
                 },
@@ -819,7 +822,7 @@ final class DocumentRepository {
       };
       if (changed) {
         if (operation != null) verifyDefinitionTransition(before, after);
-        _put(after.hash, after.canonicalJson);
+        _put(afterHash, after.canonicalJson);
         _registerDefinitions(
           after,
           previous: before,
@@ -830,8 +833,8 @@ final class DocumentRepository {
         _db.execute(
           'UPDATE project_heads SET revision=?,snapshot_hash=? WHERE ns=? AND project_id=? AND revision=? AND owner=? AND fence=?',
           [
-            after.revision.toInt(),
-            after.hash,
+            afterRevision.toInt(),
+            afterHash,
             _ns,
             writer.projectId,
             expectedRevision.toInt(),
@@ -848,17 +851,17 @@ final class DocumentRepository {
           writer.projectId,
           inputHash,
           expectedRevision.toInt(),
-          before.hash,
-          after.hash,
+          beforeHash,
+          afterHash,
           inverseHash,
           jsonEncode(payload),
         ]);
         _db.execute('INSERT INTO revisions VALUES(?,?,?,?,?,?)', [
           _ns,
           writer.projectId,
-          after.revision.toInt(),
+          afterRevision.toInt(),
           expectedRevision.toInt(),
-          after.hash,
+          afterHash,
           commandId,
         ]);
         _db.execute(
@@ -870,11 +873,11 @@ final class DocumentRepository {
           writer.projectId,
           previousSeq + 1,
           commandId,
-          after.hash,
+          afterHash,
         ]);
         _db.execute(
           "INSERT INTO outbox VALUES(?,?,'projection.documentChanged',?,'pending')",
-          [_ns, commandId, after.hash],
+          [_ns, commandId, afterHash],
         );
       }
       final encoded = jsonEncode(result);

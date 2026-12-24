@@ -169,15 +169,27 @@ extension DefinitionHistory on DocumentRepository {
     final stored = <String, String?>{};
     // Typed IDs/versions come from the already resolved projection. Never split
     // arbitrary IDs at a delimiter or re-resolve the complete candidate twice.
-    for (final entry in proof.entries) {
-      final d = entry.value;
-      final rows = _db.select(
-        'SELECT content_hash FROM entity_versions WHERE ns=? AND project_id=? AND entity_id=? AND version=?',
-        [_ns, candidate.projectId, d.id, int.parse(d.version!)],
-      );
-      stored[entry.key] = rows.isEmpty
-          ? null
-          : rows.single['content_hash'] as String;
+    // U6: candidate.projectId decodes the whole canonical JSON on every access;
+    // hoist it (and reuse one prepared statement) out of the per-entity loop.
+    final candidateProjectId = candidate.projectId;
+    final lookup = _db.prepare(
+      'SELECT content_hash FROM entity_versions WHERE ns=? AND project_id=? AND entity_id=? AND version=?',
+    );
+    try {
+      for (final entry in proof.entries) {
+        final d = entry.value;
+        final rows = lookup.select([
+          _ns,
+          candidateProjectId,
+          d.id,
+          int.parse(d.version!),
+        ]);
+        stored[entry.key] = rows.isEmpty
+            ? null
+            : rows.single['content_hash'] as String;
+      }
+    } finally {
+      lookup.dispose();
     }
     final matches = {for (final key in proof.keys) key: _DefinitionMatch()};
     final ledger = _definitionLedger!;

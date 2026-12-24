@@ -175,12 +175,19 @@ extension CommandHistory on DocumentRepository {
     final revision = row['expected_revision'] as int;
     final savedBefore = image('before_ref', revision);
     final savedAfter = image('after_ref', revision + 1);
-    String contents(ProjectDocument p) =>
-        contentHash(p.toJson()..remove('revision'));
-    if (contents(before) != contents(savedAfter)) {
+    // U6: decode each document once; contents() previously decoded twice more.
+    String contentsOf(Map<String, dynamic> json) =>
+        contentHash(json..remove('revision'));
+    final beforeJson = before.toJson();
+    final beforeRevision = BigInt.parse(beforeJson['revision'] as String);
+    if (contentsOf(beforeJson) != contentsOf(savedAfter.toJson())) {
       throw const StudioException('UNDO_CONFLICT');
     }
-    return savedBefore.withTitle(savedBefore.title, before.revision);
+    final savedBeforeJson = savedBefore.toJson();
+    return savedBefore.withTitle(
+      savedBeforeJson['title'] as String,
+      beforeRevision,
+    );
   }
 
   /// Named field-aware invert of a prior command that is not the undo tip.
@@ -294,10 +301,12 @@ extension CommandHistory on DocumentRepository {
     if (changes.isEmpty) {
       throw const StudioException('UNDO_CONFLICT');
     }
-    if (fieldInvertConflicts(current.toJson(), changes)) {
+    // U6: current.toJson() decodes the whole canonical JSON on every call.
+    final currentJson = current.toJson();
+    if (fieldInvertConflicts(currentJson, changes)) {
       throw const StudioException('UNDO_CONFLICT');
     }
-    var next = applyFieldInvert(current.toJson(), changes);
+    var next = applyFieldInvert(currentJson, changes);
     String bump(String id) {
       final max =
           _db.select(
@@ -354,7 +363,7 @@ extension CommandHistory on DocumentRepository {
     }
 
     String clocksOff(dynamic node) => contentHash(stripClocks(node));
-    final beforeIndex = index(current.toJson());
+    final beforeIndex = index(currentJson);
     final afterIndex = index(next);
     final bumpIds = <String>{};
     for (final e in afterIndex.entries) {
@@ -367,15 +376,12 @@ extension CommandHistory on DocumentRepository {
     // clip-owned effects, and the resolved audio bus that live outside the
     // sequence object. Invert must mint a new sequence version when those
     // children change, same as later marker or caption text edits.
-    if (clocksOff(current.toJson()['captions']) !=
-            clocksOff(next['captions']) ||
-        clocksOff(current.toJson()['markers']) != clocksOff(next['markers']) ||
-        clocksOff(current.toJson()['transitions']) !=
+    if (clocksOff(currentJson['captions']) != clocksOff(next['captions']) ||
+        clocksOff(currentJson['markers']) != clocksOff(next['markers']) ||
+        clocksOff(currentJson['transitions']) !=
             clocksOff(next['transitions']) ||
-        clocksOff(current.toJson()['effects']) !=
-            clocksOff(next['effects']) ||
-        clocksOff(current.toJson()['audioBuses']) !=
-            clocksOff(next['audioBuses'])) {
+        clocksOff(currentJson['effects']) != clocksOff(next['effects']) ||
+        clocksOff(currentJson['audioBuses']) != clocksOff(next['audioBuses'])) {
       for (final sequence in next['sequences'] as List) {
         if (sequence is Map && sequence['id'] is String) {
           bumpIds.add(sequence['id'] as String);
@@ -392,7 +398,9 @@ extension CommandHistory on DocumentRepository {
         if (track is! Map) continue;
         for (final clip in track['items'] as List) {
           if (clip is! Map || clip['id'] is! String) continue;
-          final ids = List<dynamic>.from(clip['effectIds'] as List? ?? const []);
+          final ids = List<dynamic>.from(
+            clip['effectIds'] as List? ?? const [],
+          );
           if (ids.any(bumpIds.contains)) {
             bumpIds.add(clip['id'] as String);
             if (sequence['id'] is String) {
@@ -424,6 +432,9 @@ extension CommandHistory on DocumentRepository {
     bumpIn(next);
     final result = ProjectDocument.fromJson(next);
     requireLocalEditingWritable(result);
-    return result.withTitle(result.title, current.revision);
+    return result.withTitle(
+      result.toJson()['title'] as String,
+      BigInt.parse(currentJson['revision'] as String),
+    );
   }
 }
