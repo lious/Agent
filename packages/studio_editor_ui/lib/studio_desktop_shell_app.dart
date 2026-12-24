@@ -28,6 +28,8 @@ import 'streaming_archive_panel.dart';
 
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_agent/agent_harness.dart';
+import 'package:studio_editor_ui/agent_approval_diff_card.dart';
 import 'package:studio_editor_ui/art_reachability_surfaces.dart';
 import 'package:studio_editor_ui/audio_diagnostics_dock.dart';
 import 'package:studio_editor_ui/caption_delivery_diagnostics_builder.dart';
@@ -259,6 +261,8 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
   late final CreationDraftsController drafts;
   late final DesktopWorkbenchSession session;
   late final VoiceCloneSurface voiceCloneSurface;
+  late final AgentHarness agentHarness;
+  int _agentPlanSeq = 0;
   late final ShellPanelControllers controllers;
   peer_compute.ComputeSessionCoordinator get computeCoordinator =>
       controllers.computeCoordinator;
@@ -442,6 +446,11 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
     if (widget.preRenderExecutor != null) {
       session.preRenderExecutor = widget.preRenderExecutor!;
     }
+    agentHarness = createWorkbenchAgentHarness(
+      port: widget.projectPort != null
+          ? CommandPortTimelineEditPort(widget.projectPort!)
+          : WorkbenchTimelineEditPort(session),
+    );
     voiceCloneSurface =
         widget.voiceCloneSurface ??
         VoiceCloneSurface(
@@ -1033,6 +1042,12 @@ playHost = null;
               );
             case StudioDesktopRoute.agent:
               body = AgentConversationPage(
+                harness: agentHarness,
+                planBuilder: (prompt, _) => buildAgentTimelinePlanFromIntent(
+                  prompt: prompt,
+                  document: agentHarness.timelineRouter!.port.current,
+                  sequence: ++_agentPlanSeq,
+                ),
                 onBack: openHub,
                 compact: compact,
                 onOpenWorkbench: () {

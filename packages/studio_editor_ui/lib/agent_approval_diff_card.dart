@@ -9,9 +9,12 @@
 library;
 
 import 'package:material_ui/material_ui.dart';
-import 'package:studio_agent/timeline_capability_router.dart';
+import 'package:studio_agent/studio_agent.dart';
+import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/studio_document.dart';
 
+import 'professional_nle_adapter.dart';
+import 'workbench_session.dart';
 import 'workbench_editing_bay_theme.dart';
 
 /// Deterministic `MM:SS.cc` formatter for non-negative rational seconds [Q].
@@ -489,4 +492,368 @@ class AgentTimelinePlanApprovalCard extends StatelessWidget {
       ),
     );
   }
+}
+
+
+/// Web-safe [TimelineEditPort] bound directly to the live workbench
+/// [DesktopWorkbenchSession] so approved Agent plans mutate `nleDocument`
+/// and share the official 1-step Undo/Redo stack.
+final class WorkbenchTimelineEditPort implements TimelineEditPort {
+  WorkbenchTimelineEditPort(
+    this.session, {
+    this.supportsCompound = true,
+  }) : _revision = session.professional.nleDocument.revision,
+       _lastKnownContentHash = _contentHashIgnoringRevision(
+         session.professional.nleDocument,
+       );
+
+  final DesktopWorkbenchSession session;
+  BigInt _revision;
+  String _lastKnownContentHash;
+
+  @override
+  final bool supportsCompound;
+
+  static String _contentHashIgnoringRevision(ProjectDocument doc) {
+    final json = doc.toJson()..['revision'] = '0';
+    return ProjectDocument.fromJson(json).canonicalJson;
+  }
+
+  void _syncExternalEdits() {
+    final raw = session.professional.nleDocument;
+    final hash = _contentHashIgnoringRevision(raw);
+    if (hash != _lastKnownContentHash) {
+      _revision = _revision + BigInt.one;
+      _lastKnownContentHash = hash;
+    }
+  }
+
+  ProjectDocument _withRevision(ProjectDocument doc) {
+    final json = doc.toJson()..['revision'] = _revision.toString();
+    return ProjectDocument.fromJson(json);
+  }
+
+  @override
+  ProjectDocument get current {
+    _syncExternalEdits();
+    return _withRevision(session.professional.nleDocument);
+  }
+
+  @override
+  BigInt get revision {
+    _syncExternalEdits();
+    return _revision;
+  }
+
+  @override
+  Future<ProjectDocument> commit(
+    EditOperation op, {
+    required BigInt expectedRevision,
+  }) async {
+    _syncExternalEdits();
+    if (_revision != expectedRevision) {
+      throw const StudioException(revisionConflict);
+    }
+    final outcome = session.professional.applyDocumentEditOperation(
+      op,
+      okMessage: '已应用 Agent 时间线变更',
+      idPrefix: 'agent-m1',
+    );
+    if (!outcome.ok) {
+      throw StudioException(
+        outcome.code ?? 'EDIT_FAILED',
+        outcome.path,
+      );
+    }
+    _revision = _revision + BigInt.one;
+    _lastKnownContentHash = _contentHashIgnoringRevision(
+      session.professional.nleDocument,
+    );
+    return _withRevision(session.professional.nleDocument);
+  }
+
+  @override
+  Future<ProjectDocument> undo({required BigInt expectedRevision}) async {
+    _syncExternalEdits();
+    if (_revision != expectedRevision) {
+      throw const StudioException(revisionConflict);
+    }
+    session.undo();
+    _revision = _revision + BigInt.one;
+    _lastKnownContentHash = _contentHashIgnoringRevision(
+      session.professional.nleDocument,
+    );
+    return _withRevision(session.professional.nleDocument);
+  }
+
+  @override
+  Future<ProjectDocument> redo({required BigInt expectedRevision}) async {
+    _syncExternalEdits();
+    if (_revision != expectedRevision) {
+      throw const StudioException(revisionConflict);
+    }
+    session.redo();
+    _revision = _revision + BigInt.one;
+    _lastKnownContentHash = _contentHashIgnoringRevision(
+      session.professional.nleDocument,
+    );
+    return _withRevision(session.professional.nleDocument);
+  }
+}
+
+/// Constructs a Web-safe [AgentHarness] wired to [TimelineCapabilityRouter]
+/// over [port] for the product Agent route (`StudioDesktopRoute.agent`).
+AgentHarness createWorkbenchAgentHarness({
+  required TimelineEditPort port,
+  TimelineCapabilityCatalog? catalog,
+}) {
+  final router = TimelineCapabilityRouter(
+    catalog: catalog ?? TimelineCapabilityCatalog.defaults(),
+    port: port,
+  );
+  return AgentHarness(
+    runtime: FakeLlmRuntime(),
+    registry: ToolRegistry.officialDefaults(sideEffectCounts: {}),
+    packRegistry: ModelPackRegistry(trustedSignatures: const {}),
+    timelineRouter: router,
+  );
+}
+
+/// Maps a user's natural-language editing intent into a dry-run
+/// [TimelineEditPlan] targeting registered capabilities in
+/// [TimelineCapabilityCatalog.defaults].
+///
+/// Unrecognized intents intentionally emit an unregistered capability ID
+/// (`timeline.intent.unrecognized`) so [TimelineCapabilityRouter] produces a
+/// structured `CAPABILITY_UNKNOWN` error inline instead of silently falling
+/// back to a plain-text proposal card.
+TimelineEditPlan buildAgentTimelinePlanFromIntent({
+  required String prompt,
+  required ProjectDocument document,
+  int sequence = 1,
+}) {
+  final trimmed = prompt.trim();
+  final lower = trimmed.toLowerCase();
+  final planId = 'agent-plan-$sequence';
+  final rev = document.revision;
+  final json = document.toJson();
+  final sequences = (json['sequences'] as List? ?? const []).cast<Map>();
+  final firstSeq = sequences.isNotEmpty ? sequences.first : null;
+  final seqId = firstSeq?['id'] as String?;
+  final tracks = (firstSeq?['tracks'] as List? ?? const []).cast<Map>();
+
+  Map? firstClipOfKind(String kind) {
+    for (final t in tracks) {
+      if (t['kind'] != kind) continue;
+      final items = (t['items'] as List? ?? const []).cast<Map>();
+      if (items.isNotEmpty) return items.first;
+    }
+    return null;
+  }
+
+  // 1. Caption intent -> timeline.caption.set (preserves existing captions,
+  //    automatic: true protects manual fields, zero burn-in).
+  if (trimmed.contains('字幕') || lower.contains('caption') || lower.contains('subtitle')) {
+    final existing = <Map<String, Object?>>[
+      for (final raw in (json['captions'] as List? ?? const []).cast<Map>())
+        _captionMapToCapabilityArg(raw),
+    ];
+    final cueText = _extractPayloadAfterColon(trimmed) ?? trimmed;
+    existing.add({
+      'id': 'agent-cue-$sequence',
+      'start': Q.of(0).toJson(),
+      'duration': Q.of(3).toJson(),
+      'text': cueText,
+      'language': 'zh',
+    });
+    return TimelineEditPlan(
+      planId: planId,
+      expectedRevision: rev,
+      mode: TimelinePlanMode.dryRun,
+      label: trimmed,
+      steps: [
+        TimelinePlanStep(
+          stepId: 's1-caption',
+          capabilityId: 'timeline.caption.set',
+          args: {
+            'automatic': true,
+            'cues': existing,
+          },
+        ),
+      ],
+    );
+  }
+
+  // 2. Marker intent -> timeline.marker.set (preserves existing markers).
+  if (trimmed.contains('标记') || trimmed.contains('打点') || lower.contains('marker')) {
+    final existing = <Map<String, Object?>>[
+      for (final raw in (json['markers'] as List? ?? const []).cast<Map>())
+        {
+          if (raw['id'] != null) 'id': raw['id'],
+          if (raw['sequenceId'] != null) 'sequenceId': raw['sequenceId'],
+          'label': raw['label'] ?? '标记',
+          'time': raw['time'] ?? Q.of(0).toJson(),
+          if (raw['duration'] != null) 'duration': raw['duration'],
+          if (raw['ripple'] != null) 'ripple': raw['ripple'],
+        },
+    ];
+    final markerLabel = _extractPayloadAfterColon(trimmed) ?? trimmed;
+    existing.add({
+      'id': 'agent-marker-$sequence',
+      'sequenceId': ?seqId,
+      'label': markerLabel,
+      'time': Q.of(0).toJson(),
+      'duration': Q.of(0).toJson(),
+    });
+    return TimelineEditPlan(
+      planId: planId,
+      expectedRevision: rev,
+      mode: TimelinePlanMode.dryRun,
+      label: trimmed,
+      steps: [
+        TimelinePlanStep(
+          stepId: 's1-marker',
+          capabilityId: 'timeline.marker.set',
+          args: {'markers': existing},
+        ),
+      ],
+    );
+  }
+
+  // 3. Split intent -> timeline.clip.split on first video clip midpoint.
+  if (trimmed.contains('切分') ||
+      trimmed.contains('分割') ||
+      trimmed.contains('剪开') ||
+      lower.contains('split') ||
+      lower.contains('cut')) {
+    final clip = firstClipOfKind('video');
+    if (clip != null) {
+      final range = clip['timelineRange'] as Map;
+      final start = Q.fromJson(Map<String, dynamic>.from(range['start'] as Map));
+      final dur = Q.fromJson(Map<String, dynamic>.from(range['duration'] as Map));
+      final mid = Q(start.n * dur.d * BigInt.two + dur.n * start.d, start.d * dur.d * BigInt.two);
+      return TimelineEditPlan(
+        planId: planId,
+        expectedRevision: rev,
+        mode: TimelinePlanMode.dryRun,
+        label: trimmed,
+        steps: [
+          TimelinePlanStep(
+            stepId: 's1-split',
+            capabilityId: 'timeline.clip.split',
+            args: {
+              'clipId': clip['id'],
+              'at': mid.toJson(),
+              'rightClipId': '${clip['id']}-r$sequence',
+            },
+          ),
+        ],
+      );
+    }
+  }
+
+  // 4. Delete intent -> timeline.clip.delete on first video clip (requires approval).
+  if (trimmed.contains('删除') ||
+      trimmed.contains('删掉') ||
+      lower.contains('delete') ||
+      lower.contains('remove')) {
+    final clip = firstClipOfKind('video');
+    if (clip != null) {
+      return TimelineEditPlan(
+        planId: planId,
+        expectedRevision: rev,
+        mode: TimelinePlanMode.dryRun,
+        label: trimmed,
+        steps: [
+          TimelinePlanStep(
+            stepId: 's1-delete',
+            capabilityId: 'timeline.clip.delete',
+            args: {'clipId': clip['id']},
+          ),
+        ],
+      );
+    }
+  }
+
+  // 5. Audio gain intent -> timeline.audio.setClipGain on first audio clip.
+  if (trimmed.contains('音量') ||
+      trimmed.contains('增益') ||
+      trimmed.contains('降音') ||
+      lower.contains('gain') ||
+      lower.contains('audio')) {
+    final clip = firstClipOfKind('audio');
+    if (clip != null) {
+      return TimelineEditPlan(
+        planId: planId,
+        expectedRevision: rev,
+        mode: TimelinePlanMode.dryRun,
+        label: trimmed,
+        steps: [
+          TimelinePlanStep(
+            stepId: 's1-gain',
+            capabilityId: 'timeline.audio.setClipGain',
+            args: {'clipId': clip['id'], 'gainDb': -6.0},
+          ),
+        ],
+      );
+    }
+  }
+
+  // 6. Rename project intent -> timeline.project.rename.
+  if (trimmed.contains('重命名') || trimmed.contains('改名') || lower.contains('rename')) {
+    final nextTitle = _extractPayloadAfterColon(trimmed) ?? trimmed;
+    return TimelineEditPlan(
+      planId: planId,
+      expectedRevision: rev,
+      mode: TimelinePlanMode.dryRun,
+      label: trimmed,
+      steps: [
+        TimelinePlanStep(
+          stepId: 's1-rename',
+          capabilityId: 'timeline.project.rename',
+          args: {'title': nextTitle},
+        ),
+      ],
+    );
+  }
+
+  // 7. Unrecognized intent -> route through TimelineCapabilityRouter so it
+  //    produces a structured CAPABILITY_UNKNOWN error inline (never silent text).
+  return TimelineEditPlan(
+    planId: planId,
+    expectedRevision: rev,
+    mode: TimelinePlanMode.dryRun,
+    label: trimmed,
+    steps: const [
+      TimelinePlanStep(
+        stepId: 's1-unrecognized',
+        capabilityId: 'timeline.intent.unrecognized',
+        args: {},
+      ),
+    ],
+  );
+}
+
+String? _extractPayloadAfterColon(String input) {
+  final idxZh = input.indexOf('：');
+  final idxEn = input.indexOf(':');
+  final idx = idxZh >= 0 && idxEn >= 0
+      ? (idxZh < idxEn ? idxZh : idxEn)
+      : (idxZh >= 0 ? idxZh : idxEn);
+  if (idx < 0 || idx + 1 >= input.length) return null;
+  final tail = input.substring(idx + 1).trim();
+  return tail.isEmpty ? null : tail;
+}
+
+Map<String, Object?> _captionMapToCapabilityArg(Map raw) {
+  final range = raw['range'] as Map?;
+  return {
+    if (raw['id'] != null) 'id': raw['id'],
+    'start': range?['start'] ?? Q.of(0).toJson(),
+    'duration': range?['duration'] ?? Q.of(1).toJson(),
+    'text': raw['text'] ?? '',
+    if (raw['language'] is String && (raw['language'] as String).length >= 2)
+      'language': raw['language'],
+    if (raw['manualFields'] is List) 'manualFields': raw['manualFields'],
+  };
 }

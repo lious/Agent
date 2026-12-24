@@ -314,13 +314,22 @@ class _AgentConversationPageState extends State<AgentConversationPage> {
     });
   }
 
+  int _fallbackPlanSeq = 0;
+
   void _stageProposal() {
     final text = _input.text.trim();
     if (text.isEmpty) return;
     final harness = widget.harness;
-    if (harness != null && widget.planBuilder != null) {
-      final rev = harness.timelineRouter?.port.revision ?? BigInt.zero;
-      final plan = widget.planBuilder!(text, rev);
+    if (harness != null) {
+      final port = harness.timelineRouter?.port;
+      final rev = port?.revision ?? BigInt.zero;
+      final plan = widget.planBuilder != null
+          ? widget.planBuilder!(text, rev)
+          : buildAgentTimelinePlanFromIntent(
+              prompt: text,
+              document: port!.current,
+              sequence: ++_fallbackPlanSeq,
+            );
       _runDryRunPreview(plan);
       return;
     }
@@ -448,37 +457,46 @@ class _AgentConversationPageState extends State<AgentConversationPage> {
                 child: const Text('放入候选'),
               ),
             ),
-            if (_activePlan == null || _activeResult == null) ...[
-              ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minHeight: minTouchLogicalPx,
-                  minWidth: 120,
-                ),
-                child: OutlinedButton(
-                  key: const Key('shell-agent-confirm'),
-                  onPressed: _proposal == null || _confirmed
-                      ? null
-                      : () => setState(() => _confirmed = true),
-                  child: const Text('确认'),
-                ),
+            ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: minTouchLogicalPx,
+                minWidth: 120,
               ),
-              ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minHeight: minTouchLogicalPx,
-                  minWidth: 120,
-                ),
-                child: OutlinedButton(
-                  key: const Key('shell-agent-reject'),
-                  onPressed: _proposal == null
-                      ? null
-                      : () => setState(() {
-                          _proposal = null;
-                          _confirmed = false;
-                        }),
-                  child: const Text('拒绝'),
-                ),
+              child: OutlinedButton(
+                key: const Key('shell-agent-confirm'),
+                onPressed: _activePlan != null && _activeResult != null
+                    ? (!_planBusy &&
+                              !_planApplied &&
+                              !_planRejected &&
+                              _activeResult!.ok
+                          ? _confirmAndApplyPlan
+                          : null)
+                    : (_proposal == null || _confirmed
+                          ? null
+                          : () => setState(() => _confirmed = true)),
+                child: const Text('确认'),
               ),
-            ],
+            ),
+            ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: minTouchLogicalPx,
+                minWidth: 120,
+              ),
+              child: OutlinedButton(
+                key: const Key('shell-agent-reject'),
+                onPressed: _activePlan != null && _activeResult != null
+                    ? (!_planBusy && !_planApplied && !_planRejected
+                          ? _rejectPlan
+                          : null)
+                    : (_proposal == null
+                          ? null
+                          : () => setState(() {
+                              _proposal = null;
+                              _confirmed = false;
+                            })),
+                child: const Text('拒绝'),
+              ),
+            ),
           ],
         ),
       ],

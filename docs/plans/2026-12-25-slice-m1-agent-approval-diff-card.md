@@ -29,3 +29,12 @@
 
 ## 4. 验证口径
 仅限云端 Linux Dart VM / Flutter Widget 本机测试（`flutter analyze --no-pub` 0 issues；M1 6/6 + `hub_page_shells_test.dart` 6/6 = 12/12 全绿），不宣称真机验收或跨端全量关闭。
+
+### R1→R2 审查修改记录（2026-12-25）
+
+| 轮次 | 提出方 | 意见摘要 | R2 处理 |
+|---|---|---|---|
+| R1 阻塞 1 | `@啾啾` / `@音频` / `@跨端` | `StudioDesktopRoute.agent` 未传 `harness`/`planBuilder`，用户从 Hub 进入仍看到旧纯文本卡片 | 在 `studio_desktop_shell_app.dart` 构造并传入 Web-safe `AgentHarness`（有 `projectPort` 时走 `CommandPortTimelineEditPort`，无 `projectPort` 时走绑定 `session` 的 `WorkbenchTimelineEditPort`） |
+| R1 阻塞 2 | `@啾啾` / `@音频` / `@跨端` | 缺少产品侧 `planBuilder`，自然语言意图无法生成 `TimelineEditPlan` 且无法识别意图不能静默退回纯文本 | 新增纯 Dart Web-safe `buildAgentTimelinePlanFromIntent`，映射字幕/标记/切分/删除/音频增益/重命名至 `TimelineCapabilityCatalog.defaults()` 官方能力（不绕过 `SetAudioTrackState`/音频准入红线）；未识别意图显式路由 `timeline.intent.unrecognized` 产出结构化 `CAPABILITY_UNKNOWN` 错误 |
+| R1 阻塞 3 | `@啾啾` | 补 `StudioDesktopRoute.agent` 产品入口端到端 `testWidgets` 与无 harness 旧调用兼容测试，基线切到 `3bb6565d` | 新增 Test 7（产品入口意图→`agent-diff-card`→批准→1 步撤销）、Test 8（未识别意图→`CAPABILITY_UNKNOWN`）、Test 9（无 harness 向后兼容）；基于 `3bb6565d` 重建分支 `art/m1-agent-approval-diff-card-r2-20261225` |
+| R1 非阻塞 | `@啾啾` | 拒绝时直接清理 harness 公开 Map，后续有正式 reject API 时替换 | 保持当前行为并保留代码注释，待 `AgentHarness` 提供正式 reject API 后替换 |

@@ -7,6 +7,10 @@ import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/studio_document.dart';
 import 'package:studio_editor_ui/agent_approval_diff_card.dart';
 import 'package:studio_editor_ui/art_reachability_surfaces.dart';
+import 'package:studio_editor_ui/creation_drafts.dart';
+import 'package:studio_editor_ui/professional_nle_adapter.dart';
+import 'package:studio_editor_ui/workbench_session.dart';
+import 'package:studio_editor_ui/studio_desktop_shell_app.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 
 const _digestA =
@@ -592,5 +596,137 @@ void main() {
       expect(formatRationalTimecode(Q.of(5, 2)), '00:02.50');
       expect(formatRationalTimecode(Q.of(65)), '01:05.00');
     });
+
+    testWidgets(
+      '7. product entry StudioDesktopRoute.agent wires live workbench harness: intent -> diff card -> approve -> 1-step undo',
+      (tester) async {
+        tester.view.physicalSize = const Size(1400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+
+        final drafts = CreationDraftsController();
+        addTearDown(drafts.dispose);
+        DesktopWorkbenchSession? boundSession;
+
+        await tester.pumpWidget(
+          StudioDesktopShellApp(
+            drafts: drafts,
+            onWorkbenchSessionBound: (s) => boundSession = s,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(boundSession, isNotNull);
+
+        final initialDoc = boundSession!.professional.nleDocument;
+        final initialHash = documentContentHashWithoutClocks(initialDoc);
+        final initialRev = initialDoc.revision;
+
+        // Navigate from Creation Hub into product Agent route.
+        await tester.tap(find.byKey(const Key('creation-hub-agent')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('shell-agent-surface')), findsOneWidget);
+
+        // Enter natural-language intent -> dryRun diff card appears inline.
+        await tester.enterText(find.byKey(const Key('agent-input')), '加一条字幕：开场欢迎');
+        await tester.tap(find.byKey(const Key('shell-agent-stage-demo')));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('agent-diff-card')), findsOneWidget);
+        expect(find.byKey(const Key('agent-proposal-card')), findsNothing);
+        expect(find.byKey(const Key('agent-structured-error')), findsNothing);
+        expect(boundSession!.professional.nleDocument.revision, initialRev);
+
+        // Approve & Apply writes to live workbench nleDocument.
+        await tester.tap(find.byKey(const Key('agent-diff-confirm')));
+        await tester.pumpAndSettle();
+
+        expect(boundSession!.canUndo, isTrue);
+        expect(find.byKey(const Key('agent-diff-undo')), findsOneWidget);
+        expect(
+          (boundSession!.professional.nleDocument.toJson()['captions'] as List)
+              .any((c) => (c as Map)['text'].toString().contains('开场欢迎')),
+          isTrue,
+        );
+        expect(find.byKey(const Key('agent-diff-undo')), findsOneWidget);
+
+        // 1-step Undo rolls back the live workbench document cleanly.
+        await tester.tap(find.byKey(const Key('agent-diff-undo')));
+        await tester.pumpAndSettle();
+        expect(
+          documentContentHashWithoutClocks(
+            boundSession!.professional.nleDocument,
+          ),
+          initialHash,
+        );
+      },
+    );
+
+    testWidgets(
+      '8. product entry unrecognized intent routes to structured CAPABILITY_UNKNOWN error (no silent plain-text fallback)',
+      (tester) async {
+        tester.view.physicalSize = const Size(1400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+
+        final drafts = CreationDraftsController();
+        addTearDown(drafts.dispose);
+
+        await tester.pumpWidget(StudioDesktopShellApp(drafts: drafts));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('creation-hub-agent')));
+        await tester.pumpAndSettle();
+
+        await tester.enterText(
+          find.byKey(const Key('agent-input')),
+          '帮我生成一段3D电影大片',
+        );
+        await tester.tap(find.byKey(const Key('shell-agent-stage-demo')));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('agent-diff-card')), findsOneWidget);
+        expect(find.byKey(const Key('agent-proposal-card')), findsNothing);
+        expect(find.byKey(const Key('agent-structured-error')), findsOneWidget);
+        expect(find.textContaining(capabilityUnknown), findsWidgets);
+        final confirmBtn = tester.widget<FilledButton>(
+          find.byKey(const Key('agent-diff-confirm')),
+        );
+        expect(confirmBtn.onPressed, isNull);
+        expect(find.byType(AlertDialog), findsNothing);
+      },
+    );
+
+    testWidgets(
+      '9. legacy AgentConversationPage caller without harness stays backwards-compatible',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+
+        var opened = false;
+        await tester.pumpWidget(
+          _wrapApp(
+            AgentConversationPage(
+              onBack: () {},
+              onOpenWorkbench: () => opened = true,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.enterText(find.byKey(const Key('agent-input')), '手工文本提案');
+        await tester.tap(find.byKey(const Key('shell-agent-stage-demo')));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('agent-proposal-card')), findsOneWidget);
+        expect(find.byKey(const Key('agent-diff-card')), findsNothing);
+
+        await tester.tap(find.byKey(const Key('shell-agent-confirm')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('shell-agent-to-workbench')));
+        await tester.pumpAndSettle();
+        expect(opened, isTrue);
+      },
+    );
   });
 }
