@@ -1,9 +1,28 @@
-// P1-4 UI Batch 31 (2026-12-19):
-// Compact/mobile bottom toolbar and inline non-modal inspector drawer.
+// P1-4 UI Batch 31 (2026-12-19) & Slice X1 (2026-12-25):
+// CapCut-aligned mobile bottom category toolbar, portrait/landscape adaptation,
+// and inline non-modal inspector drawer.
 // Pure Flutter/Dart, EditingBayTokens, >= 48x48dp touch targets, zero popups.
 import 'package:material_ui/material_ui.dart';
 
 import 'workbench_editing_bay_theme.dart';
+
+/// CapCut-aligned mobile bottom toolbar categories.
+enum CompactBottomCategory {
+  edit('edit', '剪辑', Icons.content_cut),
+  audio('audio', '音频', Icons.graphic_eq),
+  text('text', '文字', Icons.subtitles),
+  sticker('sticker', '贴纸', Icons.auto_awesome_mosaic),
+  effects('effects', '特效', Icons.auto_fix_high),
+  transitions('transitions', '转场', Icons.compare);
+
+  const CompactBottomCategory(this.id, this.label, this.icon);
+
+  final String id;
+  final String label;
+  final IconData icon;
+
+  String get keyName => 'compact-bottom-cat-$id';
+}
 
 class CompactWorkbenchBottomBar extends StatelessWidget {
   const CompactWorkbenchBottomBar({
@@ -12,12 +31,18 @@ class CompactWorkbenchBottomBar extends StatelessWidget {
     required this.onToggleInspector,
     required this.onOpenExport,
     required this.onOpenSettings,
+    this.selectedCategory,
+    this.onSelectCategory,
+    this.landscapeCompact = false,
   });
 
   final bool inspectorOpen;
   final VoidCallback onToggleInspector;
   final VoidCallback onOpenExport;
   final VoidCallback onOpenSettings;
+  final CompactBottomCategory? selectedCategory;
+  final ValueChanged<CompactBottomCategory>? onSelectCategory;
+  final bool landscapeCompact;
 
   @override
   Widget build(BuildContext context) {
@@ -30,32 +55,68 @@ class CompactWorkbenchBottomBar extends StatelessWidget {
             top: BorderSide(color: Color(EditingBayTokens.hairline)),
           ),
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: [
-            _BottomAction(
-              buttonKey: const Key('compact-bottom-inspector-drawer-btn'),
-              icon: Icons.tune,
-              label: '检查器',
-              active: inspectorOpen,
-              onPressed: onToggleInspector,
-            ),
-            _BottomAction(
-              buttonKey: const Key('compact-bottom-export-btn'),
-              icon: Icons.ios_share,
-              label: '导出',
-              active: false,
-              onPressed: onOpenExport,
-            ),
-            _BottomAction(
-              buttonKey: const Key('compact-bottom-settings-btn'),
-              icon: Icons.settings,
-              label: '设置',
-              active: false,
-              onPressed: onOpenSettings,
-            ),
-          ],
+        padding: EdgeInsets.symmetric(
+          horizontal: 6,
+          vertical: landscapeCompact ? 1 : 2,
+        ),
+        child: SingleChildScrollView(
+          key: const Key('compact-bottom-category-scroll'),
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final category in CompactBottomCategory.values)
+                _BottomAction(
+                  buttonKey: Key(category.keyName),
+                  icon: category.icon,
+                  label: category.label,
+                  active: inspectorOpen && selectedCategory == category,
+                  stacked: !landscapeCompact,
+                  onPressed: () {
+                    final handler = onSelectCategory;
+                    if (handler != null) {
+                      handler(category);
+                    } else {
+                      onToggleInspector();
+                    }
+                  },
+                ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: SizedBox(
+                  width: 1,
+                  height: landscapeCompact ? 24 : 30,
+                  child: const ColoredBox(
+                    color: Color(EditingBayTokens.hairline),
+                  ),
+                ),
+              ),
+              _BottomAction(
+                buttonKey: const Key('compact-bottom-inspector-drawer-btn'),
+                icon: Icons.tune,
+                label: '检查器',
+                active: inspectorOpen && selectedCategory == null,
+                stacked: !landscapeCompact,
+                onPressed: onToggleInspector,
+              ),
+              _BottomAction(
+                buttonKey: const Key('compact-bottom-export-btn'),
+                icon: Icons.ios_share,
+                label: '导出',
+                active: false,
+                stacked: !landscapeCompact,
+                onPressed: onOpenExport,
+              ),
+              _BottomAction(
+                buttonKey: const Key('compact-bottom-settings-btn'),
+                icon: Icons.settings,
+                label: '设置',
+                active: false,
+                stacked: !landscapeCompact,
+                onPressed: onOpenSettings,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -68,6 +129,7 @@ class _BottomAction extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.active,
+    required this.stacked,
     required this.onPressed,
   });
 
@@ -75,6 +137,7 @@ class _BottomAction extends StatelessWidget {
   final IconData icon;
   final String label;
   final bool active;
+  final bool stacked;
   final VoidCallback onPressed;
 
   @override
@@ -82,6 +145,38 @@ class _BottomAction extends StatelessWidget {
     final fg = active
         ? const Color(EditingBayTokens.accent)
         : const Color(EditingBayTokens.textPrimary);
+    if (stacked) {
+      return ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 54, minHeight: 50),
+        child: TextButton(
+          key: buttonKey,
+          onPressed: onPressed,
+          style: TextButton.styleFrom(
+            foregroundColor: fg,
+            minimumSize: const Size(54, 50),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: EditingBayTokens.iconSize, color: fg),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: fg,
+                  fontSize: 11,
+                  fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     return ConstrainedBox(
       constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
       child: TextButton.icon(
@@ -95,6 +190,8 @@ class _BottomAction extends StatelessWidget {
         icon: Icon(icon, size: EditingBayTokens.iconSize, color: fg),
         label: Text(
           label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
             color: fg,
             fontSize: 12,
@@ -112,20 +209,32 @@ class CompactInspectorDrawer extends StatelessWidget {
     required this.maxHeight,
     required this.onClose,
     required this.child,
+    this.title = '检查器',
+    this.landscapeCompact = false,
+    this.bottomInset = 0.0,
   });
 
   final double maxHeight;
   final VoidCallback onClose;
   final Widget child;
+  final String title;
+  final bool landscapeCompact;
+  final double bottomInset;
 
   @override
   Widget build(BuildContext context) {
-    final drawerHeight = (maxHeight * 0.52).clamp(200.0, 440.0);
+    final availableHeight = (maxHeight - bottomInset).clamp(0.0, maxHeight);
+    final drawerHeight = landscapeCompact
+        ? (maxHeight * 0.62).clamp(160.0, 260.0)
+        : (maxHeight * 0.52).clamp(200.0, 440.0);
+    final safeHeight = drawerHeight > availableHeight
+        ? availableHeight
+        : drawerHeight;
     return Positioned(
       left: 0,
       right: 0,
-      bottom: 0,
-      height: drawerHeight,
+      bottom: bottomInset,
+      height: safeHeight,
       child: Material(
         key: const Key('compact-inspector-drawer'),
         color: const Color(EditingBayTokens.surface),
@@ -156,10 +265,12 @@ class CompactInspectorDrawer extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 10),
-                    const Expanded(
+                    Expanded(
                       child: Text(
-                        '检查器',
-                        style: TextStyle(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
                           color: Color(EditingBayTokens.textPrimary),
                           fontWeight: FontWeight.w600,
                           fontSize: 13,
@@ -206,12 +317,16 @@ class CompactWorkbenchDrawerHost extends StatefulWidget {
     required this.onOpenSettings,
     required this.drawerBuilder,
     required this.builder,
+    this.maxWidth,
+    this.onSelectCategory,
   });
 
   final bool compactLayout;
   final double maxHeight;
+  final double? maxWidth;
   final VoidCallback onOpenExport;
   final VoidCallback onOpenSettings;
+  final ValueChanged<CompactBottomCategory>? onSelectCategory;
   final WidgetBuilder drawerBuilder;
   final Widget Function(BuildContext context, Widget? bottomBar) builder;
 
@@ -223,17 +338,54 @@ class CompactWorkbenchDrawerHost extends StatefulWidget {
 class _CompactWorkbenchDrawerHostState
     extends State<CompactWorkbenchDrawerHost> {
   bool _drawerOpen = false;
+  CompactBottomCategory? _selectedCategory;
 
-  void _toggleDrawer() => setState(() => _drawerOpen = !_drawerOpen);
+  void _toggleDrawer() {
+    setState(() {
+      _drawerOpen = !_drawerOpen;
+      if (!_drawerOpen) {
+        _selectedCategory = null;
+      }
+    });
+  }
+
   void _closeDrawer() {
-    if (_drawerOpen) setState(() => _drawerOpen = false);
+    if (_drawerOpen || _selectedCategory != null) {
+      setState(() {
+        _drawerOpen = false;
+        _selectedCategory = null;
+      });
+    }
+  }
+
+  void _handleSelectCategory(CompactBottomCategory category) {
+    if (_drawerOpen && _selectedCategory == category) {
+      _closeDrawer();
+      return;
+    }
+    setState(() {
+      _selectedCategory = category;
+      _drawerOpen = true;
+    });
+    widget.onSelectCategory?.call(category);
   }
 
   @override
   Widget build(BuildContext context) {
+    final effectiveWidth =
+        widget.maxWidth ?? MediaQuery.maybeSizeOf(context)?.width ?? 0.0;
+    final landscapeCompact =
+        effectiveWidth > widget.maxHeight && widget.maxHeight <= 480.0;
+    final drawerTitle = _selectedCategory != null
+        ? '检查器 · ${_selectedCategory!.label}'
+        : '检查器';
+
     final bottomBar = widget.compactLayout
         ? CompactWorkbenchBottomBar(
             inspectorOpen: _drawerOpen,
+            selectedCategory: _selectedCategory,
+            landscapeCompact: landscapeCompact,
+            onSelectCategory: _handleSelectCategory,
             onToggleInspector: _toggleDrawer,
             onOpenExport: () {
               _closeDrawer();
@@ -252,6 +404,9 @@ class _CompactWorkbenchDrawerHostState
         if (widget.compactLayout && _drawerOpen)
           CompactInspectorDrawer(
             maxHeight: widget.maxHeight,
+            title: drawerTitle,
+            landscapeCompact: landscapeCompact,
+            bottomInset: landscapeCompact ? 51.0 : 55.0,
             onClose: _closeDrawer,
             child: widget.drawerBuilder(context),
           ),
