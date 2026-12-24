@@ -968,9 +968,11 @@ void main() {
       ws = await _attachMask(ws, m.root, lib, 'g34-s8-size', [_firstClip(ws)],
           encodePng(64, 36, halfMask(64, 36)));
       addTearDown(ws.close);
+      // PEC G53 migration: 64x36 mask admitted; preview == export.
       final cs = await bothCodes(ws, m.root, 's8-size');
-      expect(cs.$1, 'UNSUPPORTED_EDIT_TECHNIQUE');
-      expect(cs.$2, cs.$1);
+      expect(cs.$1, 'NO_ERROR');
+      expect(cs.$2, 'NO_ERROR');
+      await bothSides(ws, m.root, 's8-size-parity');
 
       // Mask + identity crop (C1h) == mask only.
       final wi = await videoCase(m, 'g34-s8-ident',

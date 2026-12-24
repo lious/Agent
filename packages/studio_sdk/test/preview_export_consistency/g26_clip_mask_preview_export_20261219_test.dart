@@ -661,11 +661,19 @@ void main() {
         return _attachMask(w, m.root, lib, id, [ids[0]], encodePng(_w, _h, halfMask(), colorType: 2));
       }, 'MASK_MEDIA_UNSUPPORTED');
 
-      await check('size', (w, id) async {
+      // PEC G53 migration: 64x36 mask on 128x72 video is admitted (scaled
+      // alignment); preview == export byte-exact.
+      {
+        var w = await _imported(m.root, lib, 'g26-s6-size', [m.red, m.green]);
         final ids = _trackClipIds(_videoTracks(w).first);
         w.edit(DeleteClip(ids[1], ripple: true), expectedRevision: w.current.revision);
-        return _attachMask(w, m.root, lib, id, [ids[0]], encodePng(64, 36, halfMask(64, 36)));
-      }, 'UNSUPPORTED_EDIT_TECHNIQUE');
+        w = await _attachMask(w, m.root, lib, 'g26-s6-size', [ids[0]], encodePng(64, 36, halfMask(64, 36)));
+        addTearDown(w.close);
+        final pre = await _preview(w, 10);
+        final exp = (await _exportCaptures(w, m.root, 's6-size-out', [10]))[10]!;
+        expect(_bytesEqual(pre, exp), isTrue, reason: 'size preview != export');
+        print('G26 S6 size preview=NO_ERROR export=NO_ERROR (G53 migrated)');
+      }
 
       await check('role-original', (w, id) async {
         final ids = _trackClipIds(_videoTracks(w).first);

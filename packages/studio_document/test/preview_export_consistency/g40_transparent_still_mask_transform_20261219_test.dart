@@ -289,22 +289,19 @@ void main() {
     });
 
     test('D5: input checks: mask size mismatch and buffer length mismatch refused with UNSUPPORTED_EDIT_TECHNIQUE', () {
+      // PEC G53 migration: mask size != frame size now admitted (M1 bilinear scaled).
       final small = _gray(8, 4, (x, y) => 255);
-      expect(
-        () => composeStillAlphaTransformedMaskCoverageLayer(
-          rgba: still, width: _w, height: _h,
-          maskGray: small, maskWidth: 8, maskHeight: 4, transform: tr,
-        ),
-        _code('UNSUPPORTED_EDIT_TECHNIQUE'),
+      final scaledCov = composeStillAlphaTransformedMaskCoverageLayer(
+        rgba: still, width: _w, height: _h,
+        maskGray: small, maskWidth: 8, maskHeight: 4, transform: tr,
       );
-      expect(
-        () => composeStillAlphaTransformedMaskBlackComposite(
-          rgba: still, width: _w, height: _h,
-          maskGray: small, maskWidth: 8, maskHeight: 4,
-          transform: tr, opacityQ16: 65536,
-        ),
-        _code('UNSUPPORTED_EDIT_TECHNIQUE'),
+      expect(scaledCov.length, still.length);
+      final scaledBlk = composeStillAlphaTransformedMaskBlackComposite(
+        rgba: still, width: _w, height: _h,
+        maskGray: small, maskWidth: 8, maskHeight: 4,
+        transform: tr, opacityQ16: 65536,
       );
+      expect(scaledBlk.length, still.length);
       expect(
         () => composeStillAlphaTransformedMaskCoverageLayer(
           rgba: still.sublist(0, still.length - 4), width: _w, height: _h,

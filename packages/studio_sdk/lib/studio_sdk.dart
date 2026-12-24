@@ -2314,6 +2314,17 @@ final class StudioWorkspace {
     if (clip == null || seq == null) {
       throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
     }
+    if (transparentStill != null) {
+      // PEC G53: a transparent still whose decoded size differs from the
+      // canvas stays fail-closed even when the mask size differs from the
+      // still frame size (previously refused by the mask-size check).
+      final canvas = seq['canvas'];
+      if (canvas is Map &&
+          (transparentStill.width != canvas['width'] ||
+              transparentStill.height != canvas['height'])) {
+        throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+      }
+    }
     final fr = seq['frameRate'] as Map;
     final fps = FrameRate(fr['n'] as int, fr['d'] as int);
     final deliveryTime = fps.quantize(time, Rounding.floor);
@@ -2328,9 +2339,6 @@ final class StudioWorkspace {
       final file = await resolveBlob(spec.blobHash);
       mask = decodeMaskGrayPng(await file.readAsBytes());
       _clipMaskCache[spec.blobHash] = mask;
-    }
-    if (mask.width != frame.width || mask.height != frame.height) {
-      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
     }
     if (transparentStill != null) {
       // PEC G51 (G50 subset): Dart-decoded straight RGBA (native drops still
@@ -2511,6 +2519,17 @@ final class StudioWorkspace {
     if (clip == null || seq == null) {
       throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
     }
+    if (transparentStill != null) {
+      // PEC G53: a transparent still whose decoded size differs from the
+      // canvas stays fail-closed even when the mask size differs from the
+      // still frame size (previously refused by the mask-size check).
+      final canvas = seq['canvas'];
+      if (canvas is Map &&
+          (transparentStill.width != canvas['width'] ||
+              transparentStill.height != canvas['height'])) {
+        throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+      }
+    }
     final fr = seq['frameRate'] as Map;
     final fps = FrameRate(fr['n'] as int, fr['d'] as int);
     final deliveryTime = fps.quantize(time, Rounding.floor);
@@ -2525,9 +2544,6 @@ final class StudioWorkspace {
       final file = await resolveBlob(spec.blobHash);
       mask = decodeMaskGrayPng(await file.readAsBytes());
       _clipMaskCache[spec.blobHash] = mask;
-    }
-    if (mask.width != frame.width || mask.height != frame.height) {
-      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
     }
     if (transparentStill != null) {
       // PEC G51 (G49 subset): Dart-decoded straight RGBA (native drops still
@@ -2724,9 +2740,6 @@ final class StudioWorkspace {
       mask = decodeMaskGrayPng(await file.readAsBytes());
       _clipMaskCache[spec.blobHash] = mask;
     }
-    if (mask.width != frame.width || mask.height != frame.height) {
-      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
-    }
     final source = await previewAssetSource(
       assetId,
       point.sourceTime,
@@ -2794,9 +2807,6 @@ final class StudioWorkspace {
       final file = await resolveBlob(spec.blobHash);
       mask = decodeMaskGrayPng(await file.readAsBytes());
       _clipMaskCache[spec.blobHash] = mask;
-    }
-    if (mask.width != frame.width || mask.height != frame.height) {
-      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
     }
     final coverage = resampleStillAlphaTransformedMaskWithEffects(
       rgba: img.rgba,
@@ -2960,9 +2970,6 @@ final class StudioWorkspace {
       mask = decodeMaskGrayPng(await file.readAsBytes());
       _clipMaskCache[spec.blobHash] = mask;
     }
-    if (mask.width != frame.width || mask.height != frame.height) {
-      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
-    }
     final rgba = layerCoverage
         ? composeStillAlphaTransformedMaskCoverageLayer(
             rgba: img.rgba,
@@ -3057,9 +3064,6 @@ final class StudioWorkspace {
       mask = decodeMaskGrayPng(await file.readAsBytes());
       _clipMaskCache[spec.blobHash] = mask;
     }
-    if (mask.width != frame.width || mask.height != frame.height) {
-      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
-    }
     final rgba = layerCoverage
         ? applyTransformedClipMaskToCoverageLayer(
             rgba: frame.rgba,
@@ -3147,9 +3151,6 @@ final class StudioWorkspace {
       mask = decodeMaskGrayPng(await file.readAsBytes());
       _clipMaskCache[spec.blobHash] = mask;
     }
-    if (mask.width != frame.width || mask.height != frame.height) {
-      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
-    }
     final source = await previewAssetSource(
       assetId,
       point.sourceTime,
@@ -3225,9 +3226,6 @@ final class StudioWorkspace {
       final file = await resolveBlob(spec.blobHash);
       mask = decodeMaskGrayPng(await file.readAsBytes());
       _clipMaskCache[spec.blobHash] = mask;
-    }
-    if (mask.width != frame.width || mask.height != frame.height) {
-      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
     }
     final coverage = resampleStillAlphaMaskWithEffects(
       rgba: img.rgba,

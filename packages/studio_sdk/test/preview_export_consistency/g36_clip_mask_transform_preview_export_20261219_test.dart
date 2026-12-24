@@ -882,8 +882,12 @@ void main() {
         expect(_bytesEqual(pt, ps), isTrue,
             reason: '${c.$1} translated mask == G34 shifted mask');
       }
-      await refused('s7-size', await videoCase(m, 'g36-s7-size',
-          maskPng: encodePng(64, 36, halfMask(64, 36)), transform: [1, 0, 0, 1, 4, 0]));
+      // PEC G53 migration: 64x36 mask + non-identity transform admitted;
+      // preview == export.
+      await bothSides(
+          await videoCase(m, 'g36-s7-size',
+              maskPng: encodePng(64, 36, halfMask(64, 36)), transform: [1, 0, 0, 1, 4, 0]),
+          m.root, 's7-size-parity');
 
       // PEC G39 migration (plan §3.8 #1): dissolve, left leg with non-identity
       // transform mask (no same-clip effects) now succeeds on both sides with

@@ -294,18 +294,17 @@ void main() {
 
     test('D8: size/buffer mismatch fail-closed; unreferenced mask effect still UNSUPPORTED_EDIT_TECHNIQUE', () {
       final src = _ramp(4, 1);
-      expect(
-        () => applyClipMaskToCoverageLayer(
-          rgba: src,
-          width: 4,
-          height: 1,
-          maskGray: Uint8List(8),
-          maskWidth: 8,
-          maskHeight: 1,
-          invert: false,
-        ),
-        _code('UNSUPPORTED_EDIT_TECHNIQUE'),
+      // PEC G53 migration: mask size != frame size now admitted (M1 bilinear clamp).
+      final scaledOut = applyClipMaskToCoverageLayer(
+        rgba: src,
+        width: 4,
+        height: 1,
+        maskGray: Uint8List(8),
+        maskWidth: 8,
+        maskHeight: 1,
+        invert: false,
       );
+      expect(scaledOut, orderedEquals(Uint8List(16)));
       expect(
         () => applyClipMaskToBlackComposite(
           rgba: src,

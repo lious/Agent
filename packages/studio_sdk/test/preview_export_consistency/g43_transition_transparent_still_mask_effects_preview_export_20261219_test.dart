@@ -1098,13 +1098,16 @@ void main() {
         expect(_bytesEqual(tl.rgba, exp[15]!), isTrue, reason: 'g43 s7-kf f15 previewTimelineAt == export');
       }
 
-      // 4. Mask size mismatch.
+      // 4. PEC G53 migration: transition leg transparent still + 64x36 mask
+      // admitted; preview == export.
       {
         final id = 'g43-s7-size';
         final w = await legProject(root, id, 'dissolve', 0,
             still: transPng, maskPng: encodePng(64, 36, halfMask(64, 36)),
             effect: (w, c) => cropLeft(w, c, 0.25));
-        await refusedSame(w, id, [15]);
+        final pre = await _preview(w, 15);
+        final exp = (await _exportCaptures(w, root, id, [15]))[15]!;
+        expect(_bytesEqual(pre, exp), isTrue, reason: 'g43 s7-size f15 preview == export');
       }
 
       // 5. Undeterminable-alpha still (interlaced RGBA).

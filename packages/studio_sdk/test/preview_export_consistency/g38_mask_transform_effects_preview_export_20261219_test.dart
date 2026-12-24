@@ -997,11 +997,14 @@ void main() {
       await refused('s7-singular',
           await videoCase(m, 'g38-s7-singular', maskPng: halfPng,
               transform: [1, 2, 2, 4, 0, 0], edits: (w, c) => cropLeft(w, c)));
-      await refused('s7-size',
+      // PEC G53 migration: 64x36 mask + non-identity transform + crop admitted;
+      // preview == export.
+      await bothSides(
           await videoCase(m, 'g38-s7-size',
               maskPng: encodePng(64, 36, halfMask(64, 36)),
               transform: [1, 0, 0, 1, 4, 0],
-              edits: (w, c) => cropLeft(w, c)));
+              edits: (w, c) => cropLeft(w, c)),
+          m.root, 's7-size-parity');
 
       final wc = await videoCase(m, 'g38-s7-corrupt',
           maskPng: encodePng(_w, _h, halfMask(), corruptCrc: true),

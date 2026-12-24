@@ -933,7 +933,8 @@ void main() {
           expect(c.$2, c.$1);
         }
 
-        // 2) Mask size mismatch (64x36 on 128x72)
+        // 2) PEC G53 migration: 64x36 mask on 128x72 transition leg admitted;
+        // three-way preview == export.
         {
           const id = 'g48-s7-size';
           var w = await _singleTrackTransition(
@@ -950,8 +951,9 @@ void main() {
           );
           addTearDown(w.close);
           final c = await _bothCodes(w, root, id, 15);
-          expect(c.$1, 'UNSUPPORTED_EDIT_TECHNIQUE');
-          expect(c.$2, c.$1);
+          expect(c.$1, 'NO_ERROR');
+          expect(c.$2, 'NO_ERROR');
+          await _assertThreeWayParity(w, root, 'g48-s7-size-parity', [15, 2]);
         }
 
         // 3) Corrupt mask PNG (bad CRC)

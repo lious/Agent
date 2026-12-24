@@ -886,12 +886,14 @@ void main() {
               mask: encodePng(64, 36, halfMask(64, 36)), beforeStills: (w) => cropLeft(w, firstClip(w))),
           's7-canvas');
       // Mask size mismatch.
-      final sz = await bothCodes(
-          await still(m.root, 'g35-s7-masksize', [m.seed], {0: _png(halfAlphaPng)},
-              mask: encodePng(64, 36, halfMask(64, 36)), beforeStills: (w) => cropLeft(w, firstClip(w))),
-          m.root, 's7-masksize');
-      expect(sz.$1, 'UNSUPPORTED_EDIT_TECHNIQUE');
-      expect(sz.$2, sz.$1);
+      // PEC G53 migration: 64x36 mask on canvas-size transparent still admitted;
+      // preview == export.
+      final wsz = await still(m.root, 'g35-s7-masksize', [m.seed], {0: _png(halfAlphaPng)},
+          mask: encodePng(64, 36, halfMask(64, 36)), beforeStills: (w) => cropLeft(w, firstClip(w)));
+      final sz = await bothCodes(wsz, m.root, 's7-masksize');
+      expect(sz.$1, 'NO_ERROR');
+      expect(sz.$2, 'NO_ERROR');
+      await bothSides(wsz, m.root, 's7-masksize-parity');
       // PEC G42 migration (plan §3.8 #3): transparent still + non-identity
       // mask transform + crop now succeeds on both sides with preview == export.
       {

@@ -1105,9 +1105,16 @@ void main() {
       }
     }
 
-    await refused('s6_size',
-        await single('s6_size', 'dissolve', mask: _rectMaskPng(64, 36, x0: 8, y0: 4, x1: 40, y1: 24)),
-        code: 'UNSUPPORTED_EDIT_TECHNIQUE');
+    // PEC G53 migration: 64x36 keyframed mask on transition leg admitted;
+    // three-way preview == export.
+    {
+      final w = await single('s6_size', 'dissolve', mask: _rectMaskPng(64, 36, x0: 8, y0: 4, x1: 40, y1: 24));
+      try {
+        await _assertThreeWayParity(w, root, 's6_size_parity', [2, 15, 28]);
+      } finally {
+        w.close();
+      }
+    }
     await refused('s6_corrupt',
         await single('s6_corrupt', 'dissolve', mask: _rectMaskPng(_w, _h, corruptCrc: true)));
     await refused('s6_invert_kf',

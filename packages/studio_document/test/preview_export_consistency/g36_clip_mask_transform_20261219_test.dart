@@ -404,10 +404,12 @@ void main() {
           }
         }
       }
+      // PEC G53 migration: mask size != frame size now admitted (M1 bilinear scaled).
+      final scaledG36 = applyTransformedClipMaskToCoverageLayer(
+          rgba: src, width: w, height: h, maskGray: Uint8List(8 * h),
+          maskWidth: 8, maskHeight: h, transform: t, invert: false);
+      expect(scaledG36, orderedEquals(Uint8List(w * h * 4)));
       for (final f in [
-        () => applyTransformedClipMaskToCoverageLayer(
-            rgba: src, width: w, height: h, maskGray: Uint8List(8 * h),
-            maskWidth: 8, maskHeight: h, transform: t, invert: false),
         () => applyTransformedClipMaskToBlackComposite(
             rgba: black, width: w, height: h, maskGray: Uint8List(w * h - 1),
             maskWidth: w, maskHeight: h, transform: t, invert: false),
