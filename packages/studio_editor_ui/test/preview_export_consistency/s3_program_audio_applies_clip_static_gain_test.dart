@@ -61,6 +61,9 @@ final class _RecordingEvaluator implements ProductShellProgramAudioEvaluator {
 
   @override
   void stopProgramAudio() {}
+
+  @override
+  PlaybackAudioStatus readStatus() => PlaybackAudioStatus.unavailable;
 }
 
 Map<String, dynamic> _cloneProject(Map<String, dynamic> project) {

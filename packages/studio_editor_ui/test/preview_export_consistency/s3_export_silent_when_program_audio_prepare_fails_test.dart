@@ -66,6 +66,9 @@ final class _ThrowingPrepareEvaluator
 
   @override
   void stopProgramAudio() {}
+
+  @override
+  PlaybackAudioStatus readStatus() => PlaybackAudioStatus.unavailable;
 }
 
 Future<String> _runS1Export({

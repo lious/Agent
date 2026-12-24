@@ -77,6 +77,9 @@ final class _ProgramPcmEvaluator implements ProductShellProgramAudioEvaluator {
 
   @override
   void stopProgramAudio() {}
+
+  @override
+  PlaybackAudioStatus readStatus() => PlaybackAudioStatus.unavailable;
 }
 
 Uint8List _writeTonePcm({

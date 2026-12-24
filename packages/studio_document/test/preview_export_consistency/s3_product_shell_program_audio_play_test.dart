@@ -106,4 +106,7 @@ final class _FakeEvaluator implements ProductShellProgramAudioEvaluator {
 
   @override
   void stopProgramAudio() {}
+
+  @override
+  PlaybackAudioStatus readStatus() => PlaybackAudioStatus.unavailable;
 }

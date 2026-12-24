@@ -81,6 +81,9 @@ final class _FakePlayEvaluator implements ProductShellProgramAudioEvaluator {
     stopCount++;
     ops.add('stop');
   }
+
+  @override
+  PlaybackAudioStatus readStatus() => PlaybackAudioStatus.unavailable;
 }
 
 final class _EmptyContribEvaluator implements ProductShellProgramAudioEvaluator {
@@ -123,6 +126,9 @@ final class _EmptyContribEvaluator implements ProductShellProgramAudioEvaluator 
 
   @override
   void stopProgramAudio() {}
+
+  @override
+  PlaybackAudioStatus readStatus() => PlaybackAudioStatus.unavailable;
 }
 
 Future<void> _waitUntil(
