@@ -1,9 +1,9 @@
 import 'dart:convert';
 
 import 'package:studio_contracts/studio_contracts.dart';
+import 'package:studio_document/studio_document.dart';
 
 import 'agent_availability.dart';
-import 'agent_codes.dart';
 import 'agent_journal.dart';
 import 'budget_controller.dart';
 import 'context_builder.dart';
@@ -12,6 +12,7 @@ import 'format_repair.dart';
 import 'message_protocol.dart';
 import 'model_pack.dart';
 import 'plan_validator.dart';
+import 'timeline_capability_router.dart';
 import 'tool_registry.dart';
 
 typedef Hook = void Function(String phase, Map<String, Object?> ctx);
@@ -61,12 +62,14 @@ final class AgentHarness {
     required this.runtime,
     required this.registry,
     required this.packRegistry,
+    this.timelineRouter,
     List<Hook>? hooks,
   }) : hooks = List.unmodifiable(hooks ?? const []);
 
   final LlmRuntimeAdapter runtime;
   final ToolRegistry registry;
   final ModelPackRegistry packRegistry;
+  final TimelineCapabilityRouter? timelineRouter;
   final List<Hook> hooks;
   final MessageLog messages = MessageLog();
   final AgentJournal journal = AgentJournal();
@@ -77,6 +80,10 @@ final class AgentHarness {
   final Map<String, String> pendingText = {};
   String? pendingSteer;
   final Map<String, void Function()> _repairGuards = {};
+  final Map<String, TimelineEditPlan> pendingTimelinePlans = {};
+  final Map<String, TimelinePlanResult> pendingTimelinePreviews = {};
+  final Map<String, String> approvedTimelineTokens = {};
+  int _timelineJournalSeq = 0;
 
   void _runHooks(String phase, Map<String, Object?> ctx) {
     for (final hook in hooks) {
@@ -362,5 +369,219 @@ final class AgentHarness {
     if (resultRevision != current) {
       throw StudioException(lateResultDropped, projectId);
     }
+  }
+
+  TimelineCapabilityRouter _requireTimelineRouter() {
+    final router = timelineRouter;
+    if (router == null) {
+      throw const StudioException(capabilityPending, 'timelineRouter');
+    }
+    return router;
+  }
+
+  /// Inspect the real timeline document through [TimelineCapabilityRouter].
+  Future<TimelinePlanResult> inspectTimeline({
+    Map<String, Object?> args = const {},
+    String planId = 'inspect',
+    DateTime Function()? now,
+  }) async {
+    budget.requireOpen();
+    final router = _requireTimelineRouter();
+    final stamp = (now ?? DateTime.now)().toUtc();
+    final seq = ++_timelineJournalSeq;
+    final result = await router.execute(
+      TimelineEditPlan(
+        planId: planId,
+        expectedRevision: router.port.revision,
+        mode: TimelinePlanMode.dryRun,
+        steps: [
+          TimelinePlanStep(
+            stepId: 'inspect',
+            capabilityId: 'timeline.query.inspect',
+            args: args,
+          ),
+        ],
+      ),
+    );
+    journal.append(
+      id: 'j-tl-inspect-$seq',
+      kind: 'timelineInspect',
+      commandId: '$planId-inspect-$seq',
+      payload: {
+        'planId': planId,
+        'ok': result.ok,
+        'baseRevision': result.baseRevision.toString(),
+      },
+      at: stamp,
+    );
+    return result;
+  }
+
+  /// Preview a multi-step [TimelineEditPlan] in dry-run mode without mutating
+  /// the document, revision, or undo stack.
+  Future<TimelinePlanResult> previewTimelinePlan(
+    TimelineEditPlan plan, {
+    DateTime Function()? now,
+  }) async {
+    budget.requireOpen();
+    final router = _requireTimelineRouter();
+    final stamp = (now ?? DateTime.now)().toUtc();
+    final seq = ++_timelineJournalSeq;
+    final dryRunPlan = TimelineEditPlan(
+      planId: plan.planId,
+      expectedRevision: plan.expectedRevision,
+      mode: TimelinePlanMode.dryRun,
+      steps: plan.steps,
+      label: plan.label,
+      approvalToken: plan.approvalToken,
+    );
+    final result = await router.execute(dryRunPlan);
+    if (result.ok) {
+      pendingTimelinePlans[plan.planId] = dryRunPlan;
+      pendingTimelinePreviews[plan.planId] = result;
+    }
+    journal.append(
+      id: 'j-tl-dryrun-$seq',
+      kind: 'timelineDryRun',
+      commandId: '${plan.planId}-dryrun-$seq',
+      payload: {
+        'planId': plan.planId,
+        'ok': result.ok,
+        'approvalRequired': result.approvalRequired,
+        'baseRevision': result.baseRevision.toString(),
+        'predictedRevision': result.predictedRevision.toString(),
+        if (result.error != null) 'errorCode': result.error!.code,
+      },
+      at: stamp,
+    );
+    return result;
+  }
+
+  /// Issue a bound approval token for a previously previewed timeline plan.
+  String approveTimelinePlan(String planId, {DateTime Function()? now}) {
+    requireId(planId);
+    final plan = pendingTimelinePlans[planId];
+    if (plan == null) {
+      throw StudioException(planInvalid, planId);
+    }
+    return approveTimelinePlanDirect(plan, now: now);
+  }
+
+  /// Issue a bound approval token directly for [plan] (bound to plan content,
+  /// catalog hash, and expectedRevision).
+  String approveTimelinePlanDirect(
+    TimelineEditPlan plan, {
+    DateTime Function()? now,
+  }) {
+    final router = _requireTimelineRouter();
+    final token = router.approvalTokenFor(plan);
+    approvedTimelineTokens[plan.planId] = token;
+    final seq = ++_timelineJournalSeq;
+    journal.append(
+      id: 'j-tl-approve-$seq',
+      kind: 'timelineApproved',
+      commandId: '${plan.planId}-approve-$seq',
+      payload: {
+        'planId': plan.planId,
+        'expectedRevision': plan.expectedRevision.toString(),
+      },
+      at: (now ?? DateTime.now)().toUtc(),
+    );
+    return token;
+  }
+
+  /// Apply a multi-step [TimelineEditPlan] through [TimelineCapabilityRouter],
+  /// enforcing approval tokens, atomic compound commits, and optimistic
+  /// [expectedRevision] conflict detection against concurrent user edits.
+  Future<TimelinePlanResult> applyTimelinePlan(
+    TimelineEditPlan plan, {
+    String? approvalToken,
+    DateTime Function()? now,
+  }) async {
+    budget.requireOpen();
+    final router = _requireTimelineRouter();
+    final stamp = (now ?? DateTime.now)().toUtc();
+    _runHooks('beforeTimelineApply', {
+      'planId': plan.planId,
+      'stepCount': plan.steps.length,
+    });
+    final effectiveToken =
+        approvalToken ??
+        plan.approvalToken ??
+        approvedTimelineTokens[plan.planId];
+    final applyPlan = TimelineEditPlan(
+      planId: plan.planId,
+      expectedRevision: plan.expectedRevision,
+      mode: TimelinePlanMode.apply,
+      steps: plan.steps,
+      label: plan.label,
+      approvalToken: effectiveToken,
+    );
+    final result = await router.execute(applyPlan);
+    final seq = ++_timelineJournalSeq;
+    if (result.ok) {
+      pendingTimelinePlans.remove(plan.planId);
+      pendingTimelinePreviews.remove(plan.planId);
+      approvedTimelineTokens.remove(plan.planId);
+      journal.append(
+        id: 'j-tl-apply-$seq',
+        kind: 'timelineApply',
+        commandId: '${plan.planId}-apply-$seq',
+        payload: {
+          'planId': plan.planId,
+          'baseRevision': result.baseRevision.toString(),
+          'predictedRevision': result.predictedRevision.toString(),
+          'noDocumentChange': result.noDocumentChange,
+        },
+        at: stamp,
+      );
+    } else {
+      journal.append(
+        id: 'j-tl-err-$seq',
+        kind: 'timelineError',
+        commandId: '${plan.planId}-err-$seq',
+        payload: {
+          'planId': plan.planId,
+          'code': result.error?.code,
+          'path': result.error?.path,
+          if (result.error?.currentRevision != null)
+            'currentRevision': result.error!.currentRevision,
+        },
+        at: stamp,
+      );
+    }
+    return result;
+  }
+
+  /// Undo the latest committed command on the routed timeline port in one step.
+  Future<ProjectDocument> undoTimeline({DateTime Function()? now}) async {
+    budget.requireOpen();
+    final router = _requireTimelineRouter();
+    final doc = await router.port.undo(expectedRevision: router.port.revision);
+    final seq = ++_timelineJournalSeq;
+    journal.append(
+      id: 'j-tl-undo-$seq',
+      kind: 'timelineUndo',
+      commandId: 'timeline-undo-$seq',
+      payload: {'revision': doc.revision.toString()},
+      at: (now ?? DateTime.now)().toUtc(),
+    );
+    return doc;
+  }
+
+  /// Redo the latest undone command on the routed timeline port in one step.
+  Future<ProjectDocument> redoTimeline({DateTime Function()? now}) async {
+    budget.requireOpen();
+    final router = _requireTimelineRouter();
+    final doc = await router.port.redo(expectedRevision: router.port.revision);
+    final seq = ++_timelineJournalSeq;
+    journal.append(
+      id: 'j-tl-redo-$seq',
+      kind: 'timelineRedo',
+      commandId: 'timeline-redo-$seq',
+      payload: {'revision': doc.revision.toString()},
+      at: (now ?? DateTime.now)().toUtc(),
+    );
+    return doc;
   }
 }

@@ -79,6 +79,9 @@
     },
     "studio_voice": {
       "path": "../studio_voice"
+    },
+    "studio_agent": {
+      "path": "../studio_agent"
     }
   },
   "dev_dependencies": {
