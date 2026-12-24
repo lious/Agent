@@ -113,6 +113,9 @@ Map<String, dynamic> projectJsonWithIsolatedTransitionLeg(
     Map<String, dynamic>.from(clip['timelineRange']['duration'] as Map),
   );
   final tlEnd = tlStart + tlDur;
+  // PEC G52: original clip start before any left-handle extension; this is
+  // the clip-local time origin for baking mask transform keyframes.
+  final originalStart = tlStart;
   var srcStart = Q.fromJson(
     Map<String, dynamic>.from(clip['sourceRange']['start'] as Map),
   );
@@ -381,9 +384,56 @@ Map<String, dynamic> projectJsonWithIsolatedTransitionLeg(
     }
   }
 
+  // PEC G52: bake admitted G49 / G50 clip mask transform keyframes on the
+  // isolated transition leg into a static parameters.transform evaluated at the
+  // delivery frame's clip-local time relative to the ORIGINAL clip start
+  // (negative local times in the left-handle zone hold the first keyframe).
+  // Non-admitted masks (invert / blobHash keyframes, invalid / singular
+  // keyframes, double masks, ...) are left untouched and keep failing closed.
+  _bakeIsolatedLegMaskTransformKeyframes(d, leg.clipId, fps, time, originalStart);
+
   // Fail-closed schema + semantic validation.
   ProjectDocument.fromJson(d);
   return d;
+}
+
+void _bakeIsolatedLegMaskTransformKeyframes(
+  Map<String, dynamic> d,
+  String clipId,
+  FrameRate fps,
+  Q time,
+  Q originalStart,
+) {
+  ClipMaskKeyframesSpec? spec;
+  try {
+    spec = clipMaskTransformKeyframesSpec(d, clipId);
+  } on StudioException catch (e) {
+    if (e.code != 'UNSUPPORTED_EDIT_TECHNIQUE') rethrow;
+  }
+  if (spec == null) {
+    try {
+      spec = clipMaskTransformKeyframesWithEffectsSpec(d, clipId);
+    } on StudioException catch (e) {
+      if (e.code != 'UNSUPPORTED_EDIT_TECHNIQUE') rethrow;
+    }
+  }
+  if (spec == null || spec.keyframes.isEmpty) return;
+  final localTime = fps.quantize(time, Rounding.floor) - originalStart;
+  final m = clipMaskTransformAt(spec, localTime);
+  if (m.length != 6 || m.any((v) => !v.isFinite)) return;
+  final det = m[0] * m[3] - m[1] * m[2];
+  if (!det.isFinite || det.abs() <= 1e-12) return;
+  for (final e in (d['effects'] as List? ?? const [])) {
+    if (e is! Map || e['type'] != 'mask') continue;
+    final owner = e['owner'];
+    if (owner is! Map || owner['kind'] != 'clip' || owner['id'] != clipId) {
+      continue;
+    }
+    final params = e['parameters'];
+    if (params is! Map) continue;
+    params['transform'] = <double>[for (final v in m) v];
+    e['keyframes'] = <dynamic>[];
+  }
 }
 
 /// PEC G17 §2.3: Pure-Dart linear-light cross-dissolve of two straight-encoded

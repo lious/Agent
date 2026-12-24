@@ -1332,7 +1332,7 @@ void main() {
     }
   }, skip: skipReason);
 
-  test('S7: transparent still transition legs fail closed BOTH in-window AND out-of-window (single-track, bottom, upper; G49 & G50 subsets)', () async {
+  test('S7: PEC G52 migration: transparent still dissolve transition legs 3-way parity; non-dissolve still wipe legs fail closed HANDLE_UNAVAILABLE (single-track, bottom, upper; G49 & G50 subsets)', () async {
     Future<StudioWorkspace> toStill(
       StudioWorkspace w,
       String id,
@@ -1370,7 +1370,31 @@ void main() {
       expectedRevision: w.current.revision,
     );
 
-    // 1. Single-track dissolve leg (G49 subset)
+    // PEC G52 migration: transparent still (alpha 128) dissolve transition legs
+    // with mask transform keyframes are now baked per isolated leg (plan R1,
+    // option A2). Previously the 3 dissolve groups asserted
+    // UNSUPPORTED_EDIT_TECHNIQUE on out-of-window preview, in-window preview
+    // and export; they now assert 3-way byte-for-byte parity (compositor
+    // preview == previewTimelineAt == export preEncoderRgba) on out-of-window
+    // frames 2/28 and in-window frames 11/15/18, and that the still's
+    // transparency is kept (transparent left half of the still shows black on
+    // the single-track black canvas / the bottom track on multi-track).
+    // The 2 non-dissolve transparent still wipe legs keep HANDLE_UNAVAILABLE.
+    Future<void> checkParity(String tag, StudioWorkspace w) async {
+      try {
+        final frames =
+            await _assertThreeWayParity(w, root, tag, [2, 11, 15, 18, 28]);
+        for (final f in [2, 11, 15, 18, 28]) {
+          expect(frames[f]!.length, _w * _h * 4);
+          expect(_px(frames[f]!, 2, 2)[3], 255,
+              reason: '$tag f$f composite alpha');
+        }
+      } finally {
+        w.close();
+      }
+    }
+
+    // 1. Single-track dissolve leg (G49 subset; PEC G52 migration)
     var w1 = await _singleTrackTransition(
       root,
       lib!,
@@ -1390,7 +1414,7 @@ void main() {
       maskPng,
       keyframes: _kfTransition,
     );
-    await checkTrans('st_dissolve', w1);
+    await checkParity('st_dissolve', w1);
 
     // 2. Single-track wipe leg (G50 subset: static crop)
     var w2 = await _singleTrackTransition(
@@ -1418,7 +1442,7 @@ void main() {
     // both sides, in-window and out-of-window.
     await checkTrans('st_wipe', w2, code: 'HANDLE_UNAVAILABLE');
 
-    // 3. Multi-track bottom dissolve leg
+    // 3. Multi-track bottom dissolve leg (PEC G52 migration)
     var w3 = await _importVideos(root, lib, 's7_mt_bot', [
       redMp4,
       blueMp4,
@@ -1435,9 +1459,9 @@ void main() {
       maskPng,
       keyframes: _kfTransition,
     );
-    await checkTrans('mt_bottom_dissolve', w3);
+    await checkParity('mt_bottom_dissolve', w3);
 
-    // 4. Multi-track upper dissolve leg (isolated-leg guard, G50 subset)
+    // 4. Multi-track upper dissolve leg (isolated-leg guard, G50 subset; PEC G52 migration)
     var w4 = await _importVideos(root, lib, 's7_mt_up_dis', [
       redMp4,
       blueMp4,
@@ -1455,7 +1479,7 @@ void main() {
       maskPng,
       keyframes: _kfTransition,
     );
-    await checkTrans('mt_upper_dissolve', w4);
+    await checkParity('mt_upper_dissolve', w4);
 
     // 5. Multi-track upper wipe leg (isolated-leg guard)
     var w5 = await _importVideos(root, lib, 's7_mt_up_wipe', [
