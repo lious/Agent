@@ -28,3 +28,12 @@ const recoverableTimeout = 'RECOVERABLE_TIMEOUT';
 const jobNotFound = 'JOB_NOT_FOUND';
 const queueEmpty = 'QUEUE_EMPTY';
 const jobBusy = 'JOB_BUSY';
+
+// Timeline capability routing codes (Slice A1).
+const capabilityUnknown = 'CAPABILITY_UNKNOWN';
+const capabilityPending = 'CAPABILITY_PENDING';
+const capabilityExempt = 'CAPABILITY_EXEMPT';
+const refNotFound = 'REF_NOT_FOUND';
+const timeOutOfRange = 'TIME_OUT_OF_RANGE';
+const revisionConflict = 'REVISION_CONFLICT';
+const transactionUnavailable = 'TRANSACTION_UNAVAILABLE';

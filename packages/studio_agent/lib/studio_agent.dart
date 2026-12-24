@@ -14,5 +14,6 @@ export 'llm_runtime.dart';
 export 'message_protocol.dart';
 export 'model_pack.dart';
 export 'plan_validator.dart';
+export 'timeline_capability_router.dart';
 export 'tool_registry.dart';
 export 'edit_agent.dart';
