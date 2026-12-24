@@ -182,6 +182,18 @@ class DesktopWorkbenchShell extends StatelessWidget {
             return CompactWorkbenchDrawerHost(
               compactLayout: compactLayout,
               maxHeight: constraints.maxHeight,
+              maxWidth: width,
+              onSelectCategory: (category) {
+                final tab = switch (category) {
+                  CompactBottomCategory.edit => '',
+                  CompactBottomCategory.audio => '混音',
+                  CompactBottomCategory.text => '动态字幕',
+                  CompactBottomCategory.sticker => '品牌',
+                  CompactBottomCategory.effects => '调色',
+                  CompactBottomCategory.transitions => '动效',
+                };
+                session.professional.selectInspector(tab);
+              },
               onOpenExport: () => session.openExportRail(),
               onOpenSettings: onOpenSettings,
               drawerBuilder: (context) => _RightRailHost(
