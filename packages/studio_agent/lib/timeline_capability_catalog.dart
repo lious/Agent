@@ -5,6 +5,7 @@ import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/studio_document.dart';
 
 import 'agent_codes.dart';
+import 'timeline_a2_capabilities.dart';
 import 'timeline_route_types.dart';
 import 'tool_registry.dart';
 
@@ -258,6 +259,9 @@ final class TimelineCapabilityCatalog {
         readHandler: _handleQueryCapabilities,
       ),
     );
+
+    // --- A2 High-frequency edit capabilities (24 routed EditOperations) ---
+    registerA2TimelineCapabilities(catalog);
 
     // --- Honest pendingU3 entries (awaiting Undo R1 U3 EditOperations) ---
     catalog.register(
