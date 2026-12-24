@@ -1,11 +1,13 @@
 import 'package:studio_contracts/studio_contracts.dart';
 
+import 'src/document_internal.dart';
 import 'studio_document.dart';
 
 /// Complete business admission for the explicitly supported single-video-track
 /// local slice. Other valid project features remain preserved/readable, not writable.
 void requireLocalEditingWritable(ProjectDocument project) {
-  final d = project.toJson();
+  if (internalLocalWritableVerified[project] == true) return;
+  final d = internalDecodedCache[project] ?? project.toJson();
   requireDissolveProfile(d);
   for (final table in [
     'imageDocuments',
@@ -58,14 +60,14 @@ void requireLocalEditingWritable(ProjectDocument project) {
     (e) =>
         !consumed.contains(e['id']) &&
         !isAdmittedSequenceLumaWipe(d, e as Map) &&
-        !isAdmittedSequencePushTransition(d, e as Map) &&
-        !isAdmittedSequenceSlideTransition(d, e as Map) &&
+        !isAdmittedSequencePushTransition(d, e) &&
+        !isAdmittedSequenceSlideTransition(d, e) &&
         !isAdmittedSequenceWipeTransition(d, e) &&
         !isAdmittedSequenceDipToColorTransition(d, e) &&
         !isAdmittedSequenceIrisWipeTransition(d, e) &&
         !isAdmittedSequenceClockWipeTransition(d, e) &&
               !isAdmittedSequenceZoomTransition(d, e) &&
-        !isAdmittedSequenceFileLut(d, e as Map),
+        !isAdmittedSequenceFileLut(d, e),
   )) {
     throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
   }
@@ -285,7 +287,7 @@ void requireLocalEditingWritable(ProjectDocument project) {
         }
       } else {
         // piecewise: same RetimeMap parser as compositor / program audio.
-        final map = RetimeMap.fromClipTimeMap(c as Map);
+        final map = RetimeMap.fromClipTimeMap(c);
         final trDur = Q.fromJson(tr['duration']);
         if (map.duration != trDur || map.sourceDuration != duration) {
           throw const StudioException('TIME_MAP_MISMATCH');
@@ -339,6 +341,7 @@ void requireLocalEditingWritable(ProjectDocument project) {
       }
     }
   }
+  internalLocalWritableVerified[project] = true;
 }
 
 /// Narrow executable transition profile. Schema/semantic validation still owns

@@ -13,6 +13,7 @@ import 'package:json_canonicalizer/json_canonicalizer.dart';
 import 'package:studio_contracts/studio_contracts.dart';
 
 import 'time.dart';
+import 'src/document_internal.dart';
 import 'validator.dart';
 export 'time.dart';
 export 'retime.dart';
@@ -128,8 +129,23 @@ String contentHash(Object? value) =>
 /// Validated immutable JSON value. Callers receive detached copies, never live state.
 /// Validation is not full media/resource/capability admission (see ADR-0001).
 final class ProjectDocument {
-  ProjectDocument._(this._canonical);
+  ProjectDocument._(String canonical, Map<String, dynamic> decoded)
+    : _canonical = canonical,
+      _decoded = decoded {
+    internalDecodedCache[this] = decoded;
+  }
+
+  ProjectDocument._deferred(Map<String, dynamic> decoded)
+    : _canonical = null,
+      _decoded = decoded {
+    internalDecodedCache[this] = decoded;
+    internalDeferredFlag[this] = true;
+  }
+
   factory ProjectDocument.fromJson(Map<String, dynamic> value) {
+    if (isInCompoundBatch) {
+      return ProjectDocument._deferred(deepCopyJsonMap(value));
+    }
     var count = 0;
     void bounded(dynamic x, int depth) {
       if (depth > 64 || ++count > 1000000) {
@@ -149,7 +165,10 @@ final class ProjectDocument {
 
     bounded(value, 0);
     final canonical = canonicalize(value);
-    if (utf8.encode(canonical).length > 32 * 1024 * 1024) {
+    const maxDocumentBytes = 32 * 1024 * 1024;
+    if (canonical.length > maxDocumentBytes ||
+        (canonical.length > maxDocumentBytes ~/ 3 &&
+            utf8.encode(canonical).length > maxDocumentBytes)) {
       throw const StudioException('DOCUMENT_LIMIT');
     }
     final copy = jsonDecode(canonical) as Map<String, dynamic>;
@@ -157,7 +176,7 @@ final class ProjectDocument {
     if (issues.isNotEmpty) {
       throw StudioException(issues.first.code, issues.first.path);
     }
-    return ProjectDocument._(canonical);
+    return ProjectDocument._(canonical, copy);
   }
   factory ProjectDocument.empty({
     required Namespace namespace,
@@ -231,23 +250,40 @@ final class ProjectDocument {
       'extensions': {},
     });
   }
-  final String _canonical;
-  String get canonicalJson => _canonical;
-  Map<String, dynamic> toJson() =>
-      jsonDecode(_canonical) as Map<String, dynamic>;
-  String get projectId => toJson()['projectId'] as String;
-  String get title => toJson()['title'] as String;
-  BigInt get revision => BigInt.parse(toJson()['revision'] as String);
+
+  String? _canonical;
+  Map<String, dynamic>? _decoded;
+  String? _projectId;
+  String? _title;
+  BigInt? _revision;
+  Namespace? _namespace;
+  String? _hash;
+
+  Map<String, dynamic> get _root =>
+      _decoded ??= jsonDecode(_canonical!) as Map<String, dynamic>;
+
+  String get canonicalJson => _canonical ??= canonicalize(_root);
+
+  Map<String, dynamic> toJson() => deepCopyJsonMap(_root);
+
+  String get projectId => _projectId ??= _root['projectId'] as String;
+  String get title => _title ??= _root['title'] as String;
+  BigInt get revision =>
+      _revision ??= BigInt.parse(_root['revision'] as String);
   Namespace get namespace {
-    final n = toJson()['namespace'];
-    return Namespace(
+    final cached = _namespace;
+    if (cached != null) return cached;
+    final n = _root['namespace'] as Map;
+    return _namespace = Namespace(
       n['appId'] as String,
       n['tenantId'] as String,
       n['workspaceId'] as String,
     );
   }
 
-  String get hash => contentHash(toJson());
+  String get hash =>
+      _hash ??= 'sha256:${sha256.convert(utf8.encode(canonicalJson))}';
+
   ProjectDocument withTitle(String title, BigInt revision) {
     if (revision.isNegative || revision > maxI64) {
       throw const StudioException('REVISION_OVERFLOW');
