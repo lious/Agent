@@ -463,6 +463,61 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   int backgroundSchedulerPendingCount = 0;
   int backgroundSchedulerRunningCount = 0;
   bool backgroundSchedulerSeeded = false;
+
+  /// B4: reconcilers invoked after the session drives
+  /// [backgroundScheduler.applySignals] directly (playback pause / idle resume),
+  /// so coordinator-launched runners yield during playback and relaunch on idle.
+  final List<void Function()> _backgroundSchedulerReconcilers = [];
+
+  void addBackgroundSchedulerReconciler(void Function() reconciler) {
+    _backgroundSchedulerReconcilers.add(reconciler);
+  }
+
+  void removeBackgroundSchedulerReconciler(void Function() reconciler) {
+    _backgroundSchedulerReconcilers.remove(reconciler);
+  }
+
+  /// B4: listeners invoked after [undo] / [redo] restores a prior timeline
+  /// state, so background-task caches can be reused by fingerprint.
+  final List<void Function()> _historyRestoreListeners = [];
+
+  void addHistoryRestoreListener(void Function() listener) {
+    _historyRestoreListeners.add(listener);
+  }
+
+  void removeHistoryRestoreListener(void Function() listener) {
+    _historyRestoreListeners.remove(listener);
+  }
+
+  void _notifyHistoryRestored() {
+    for (final listener in List.of(_historyRestoreListeners)) {
+      listener();
+    }
+  }
+
+  /// Deterministic fingerprint of the current timeline content that affects
+  /// rendered background artifacts (clips, prefabs, keyframes, preview
+  /// strength). Independent of playhead, selection and panel state.
+  String backgroundContentFingerprint() {
+    final parts = <String>[
+      for (final c in _clips)
+        [
+          c.id,
+          c.trackId,
+          c.assetId,
+          c.startUs,
+          c.endUs,
+          c.rate,
+          c.gainDb,
+          c.muted,
+          c.sourceInUs,
+        ].join('|'),
+      'prefabs:${([for (final p in _appliedPrefabs) '${p.assetId}@${p.clipId}']..sort()).join(',')}',
+      'keyframes:${keyframes.length}',
+      'previewStrength:$previewStrength',
+    ];
+    return parts.join(';');
+  }
   int projectRevision = 0;
   final Map<String, TimelinePreRenderSegment> _validPreRenderByFingerprint = {};
   final List<void Function(ProjectChangeInput change)>
@@ -878,6 +933,9 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
         availableDiskBudgetBytes: 8 * 1024 * 1024 * 1024,
       ),
     );
+    for (final reconciler in List.of(_backgroundSchedulerReconcilers)) {
+      reconciler();
+    }
     final snap = backgroundScheduler.snapshot();
     backgroundSchedulerPendingCount =
         snap.countOf(BackgroundMediaJobStatus.queued) +
@@ -2788,6 +2846,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     if (preRenderSegments.isNotEmpty) {
       syncPreRenderSegmentsFromTimeline(notify: false);
     }
+    _notifyHistoryRestored();
     notifyListeners();
   }
 
@@ -2798,6 +2857,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     if (preRenderSegments.isNotEmpty) {
       syncPreRenderSegmentsFromTimeline(notify: false);
     }
+    _notifyHistoryRestored();
     notifyListeners();
   }
 
