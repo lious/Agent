@@ -398,8 +398,16 @@ class _CompactWorkbenchDrawerHostState
           )
         : null;
 
-    return Stack(
-      children: [
+    // Slice U5: the inspector inside the drawer cancels an active panel
+    // edit session on system back (PopScope) and notifies this host so the
+    // drawer dismisses back to the pre-panel state.
+    return NotificationListener<CompactPanelSessionBackNotification>(
+      onNotification: (_) {
+        _closeDrawer();
+        return true;
+      },
+      child: Stack(
+        children: [
         widget.builder(context, bottomBar),
         if (widget.compactLayout && _drawerOpen)
           CompactInspectorDrawer(
@@ -410,7 +418,15 @@ class _CompactWorkbenchDrawerHostState
             onClose: _closeDrawer,
             child: widget.drawerBuilder(context),
           ),
-      ],
+        ],
+      ),
     );
   }
+}
+
+/// Slice U5 (2026-12-25): notification sent by the inspector when a mobile
+/// system back / gesture cancels an active panel edit session, so an enclosing
+/// [CompactWorkbenchDrawerHost] can dismiss its inline drawer.
+class CompactPanelSessionBackNotification extends Notification {
+  const CompactPanelSessionBackNotification();
 }
