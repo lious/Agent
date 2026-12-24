@@ -362,8 +362,25 @@ abstract interface class TimelineEditPort {
 
 ---
 
-## 8. 修改记录（R1）
+---
+
+## 9. R2 补全：剪映交互与行为对齐明细（2026-12-24）
+
+依据用户 `[t623u]` 与 `[t624u]` 要求（所有功能规划与编码均须对齐剪映交互逻辑与行为习惯），在不改 `schemas/project.schema.json`、不打破红线的前提下，将以下剪映对齐细则固化为 A2–A4 验收标准：
+
+| 维度 | 剪映行为习惯 | 本路由规划对应细则 |
+| --- | --- | --- |
+| 轨道角色模型 | 明确区分「主轨（磁吸/连续）」「画中画（叠层自由定位）」「音频轨」「字幕/文本轨」 | `timeline.query.inspect` 对每条轨道输出确定性 `role`（`mainVideo` / `pipVideo` / `audio` / `caption`），首条视频轨默认 `mainVideo`，其余视频轨为 `pipVideo`；Agent 规划与预览卡片均按中文轨道角色展示 |
+| 主轨删除与裁剪 | 主轨删片段/修剪后默认波纹闭合不留黑场，画中画删除只删本段不动主轨 | 区分 `timeline.clip.delete`（留空）与 `timeline.clip.rippleDelete`（波纹闭合）、`trim` 与 `rippleTrim`；A4 Agent 规划提示默认主轨删除优先选 `rippleDelete`、画中画优先选 `delete`，且破坏性删除均强制绑定 `approvalToken` |
+| 分割与连续编排 | 在播放头/指定点分割后立即选中后半段并可接续加转场、变速或删除 | `timeline.clip.split` 确定性产出 `leftClipId` / `rightId` / `rightClipId`，后续步骤通过 `$stepId.rightClipId` 衔接，无需二次查询 |
+| 局部属性修改 | 在剪映属性面板只调缩放或旋转时，位置/锚点等未改动参数原样保留 | `timeline.clip.setTransform` 与 `timeline.audio.setMaster` 均为局部增量合并（patch），未传键保留既有值或标准默认单位变换，严禁整包覆盖清零 |
+| 字幕自动生成与手改保护 | 剪映智能字幕识别/批量改字不随意覆盖用户精修文本，且字幕与画面可独立开关 | `timeline.caption.set` 默认 `automatic: true` 守住 `MANUAL_FIELD_LOCKED` 保护，零烧录进 MP4/预览；样式独立能力待 U3 落地后由 `pendingU3` 晋升 |
+| 多步 AI 剪辑撤销粒度 | 一次 AI 粗剪/批处理操作在用户点「撤销」时整组一次退回，不碎成十几步 | 多步计划强制通过 U1 `CompoundEditOperation` 打包为 1 条命令、1 次 revision 递增、1 步 Undo/Redo，中途任一步失败全量原子回滚 |
+| 审批与预览体验 | 剪映 AI 操作先给可见预览/改动摘要再确认执行，无弹窗打断 | `dryRun` 返回与 `apply` 同构的实体增删改与受影响区间摘要，A4 接入页内审批卡片（遵循 `EditingBayTokens`、触控 `>= 48×48dp`、零弹窗） |
+
+## 8. 修改记录（R1–R2）
 
 | 日期 | 版本 | 修改内容 | 依据 |
 | --- | --- | --- | --- |
 | 2026-12-24 | R1 | 新建本文：核对 `7c7a5eca` 实码（`ToolRegistry.officialDefaults` 桩、`ToolArgumentSchema` 仅 id 字符串、`ToolCallPlan` 单调用、`AgentHarness` 按 clipId 键的 int revision 旁路、`EditAgentSession` 只建议 `cmd.cut.suggest`、`EditorAiWritebackController` 仅 `SetCaptions` / `SetMarkers`、72 个 `EditOperation` 且无反序列化入口、`StudioWorkspace.edit` 受控导入拒绝），设计能力目录、`TimelineCapabilityRouter`、只读观测、`TimelineEditPort` 双端桥接，规划 A1～A4、测试矩阵、红线与四方审阅问题 | 用户 `[t619u]` 第 2 项 |
+| 2026-12-24 | R2 | 增补 §9「剪映交互与行为对齐明细」，将轨道角色（主轨/画中画/音频/字幕）、主轨波纹与画中画非波纹语义、分割后确定性接续 ID、变换/主总线局部更新、字幕手改保护、多步 AI 剪辑一步撤销及页内审批预览对齐剪映固化为规划验收标准 | 用户 `[t623u]`、`[t624u]` |
