@@ -2,11 +2,14 @@
 /// Web-safe: this library does not import the dart IO library.
 library;
 
-import 'canonical_json.dart';
 import 'background_job.dart';
+import 'canonical_json.dart';
 import 'idle_throttle_policy.dart';
+import 'invalidation.dart';
 import 'json_fields.dart';
+import 'resource_pool.dart';
 import 'scheduler_exceptions.dart';
+import 'task_kind.dart';
 
 /// Canonical schema token for a persisted scheduler document.
 const String kBackgroundSchedulerSchema =
@@ -57,6 +60,31 @@ final class BackgroundSchedulerSnapshot {
 
   int countOf(BackgroundMediaJobStatus status) => counts[status] ?? 0;
 
+  /// Primary active throttle reason, or [SchedulerThrottleReason.none] when ready.
+  SchedulerThrottleReason get primaryThrottleReason {
+    final decisionReason = throttle?.primaryReason;
+    if (decisionReason != null &&
+        decisionReason != SchedulerThrottleReason.none) {
+      return decisionReason;
+    }
+    if (budgetBlockedReasons.isNotEmpty) {
+      return budgetBlockedReasons.first;
+    }
+    return SchedulerThrottleReason.none;
+  }
+
+  /// Concise one-line Chinese HUD summary for the active throttle reason,
+  /// or `null` when the scheduler is not throttled.
+  String? get hudThrottleSummaryZh => switch (primaryThrottleReason) {
+        SchedulerThrottleReason.none => null,
+        SchedulerThrottleReason.playbackActive => '播放中已暂停后台任务',
+        SchedulerThrottleReason.waitingIdleWindow => '等待空闲后恢复后台任务',
+        SchedulerThrottleReason.lowBattery => '电量较低已暂停后台任务',
+        SchedulerThrottleReason.thermalThrottled => '设备过热已暂停后台任务',
+        SchedulerThrottleReason.thermalFairReduced => '设备较热已降低后台并发',
+        SchedulerThrottleReason.insufficientDiskBudget => '磁盘空间不足已暂停后台任务',
+      };
+
   Map<String, Object?> toJson() => {
         'availableDiskBudgetBytes': availableDiskBudgetBytes,
         'budgetBlockedReasons': [
@@ -76,16 +104,28 @@ final class BackgroundSchedulerSnapshot {
       };
 }
 
-/// In-memory background media job scheduler.
+/// In-memory background media job scheduler with DAG dependencies,
+/// resource mutual exclusion, per-clip write locks, retry backoff,
+/// and change-domain invalidation.
 ///
-/// The scheduler never reads a wall clock or the filesystem; every
-/// decision is a function of the last applied [SchedulerRuntimeSignals]
-/// and the immutable [IdleThrottlePolicy].
+/// The scheduler never reads a wall clock or the filesystem directly;
+/// time comes from [SchedulerRuntimeSignals.now] or an explicitly
+/// injected [clock] callback.
 final class BackgroundMediaJobScheduler {
-  BackgroundMediaJobScheduler({IdleThrottlePolicy? policy})
-      : _policy = policy ?? IdleThrottlePolicy.defaults;
+  BackgroundMediaJobScheduler({
+    IdleThrottlePolicy? policy,
+    ResourcePoolConfig? resourcePoolConfig,
+    InvalidationPolicy? invalidationPolicy,
+    this.clock,
+  }) : _policy = policy ?? IdleThrottlePolicy.defaults,
+       _resourcePool = ResourcePool(config: resourcePoolConfig),
+       _invalidationPolicy = invalidationPolicy ?? InvalidationPolicy.defaults;
 
   IdleThrottlePolicy _policy;
+  final ResourcePool _resourcePool;
+  final InvalidationPolicy _invalidationPolicy;
+  final DateTime Function()? clock;
+
   final Map<String, BackgroundMediaJob> _jobs = {};
   final Map<String, String> _activeByFingerprint = {};
   var _nextEnqueueSeq = 0;
@@ -95,6 +135,8 @@ final class BackgroundMediaJobScheduler {
   var _budgetBlocked = false;
 
   IdleThrottlePolicy get policy => _policy;
+  ResourcePool get resourcePool => _resourcePool;
+  InvalidationPolicy get invalidationPolicy => _invalidationPolicy;
   SchedulerRuntimeSignals? get signals => _signals;
   ThrottleDecision? get lastThrottleDecision => _lastDecision;
 
@@ -119,12 +161,46 @@ final class BackgroundMediaJobScheduler {
     return _lastDecision!;
   }
 
+  /// Add a dependency edge (`jobId` waits for `upstreamJobId`).
+  /// Rejects missing jobs or any cycle with [BackgroundSchedulerErrorCode.taskDependencyCycle].
+  BackgroundMediaJob addDependency(String jobId, String upstreamJobId) {
+    final job = _require(jobId);
+    if (jobId == upstreamJobId) {
+      throw BackgroundSchedulerException(
+        BackgroundSchedulerErrorCode.taskDependencyCycle,
+        'Job $jobId cannot depend on itself',
+      );
+    }
+    if (!_jobs.containsKey(upstreamJobId)) {
+      throw BackgroundSchedulerException(
+        BackgroundSchedulerErrorCode.dependencyNotFound,
+        'Unknown upstream job $upstreamJobId',
+      );
+    }
+    if (job.dependsOn.contains(upstreamJobId)) {
+      return job;
+    }
+    if (_wouldCreateCycle(jobId, upstreamJobId)) {
+      throw BackgroundSchedulerException(
+        BackgroundSchedulerErrorCode.taskDependencyCycle,
+        'Adding dependency $jobId -> $upstreamJobId creates a cycle',
+      );
+    }
+    final updated = job.copyWith(
+      dependsOn: [...job.dependsOn, upstreamJobId],
+    );
+    _jobs[jobId] = updated;
+    _rebalance();
+    return _jobs[jobId]!;
+  }
+
   /// Enqueue a new job, or merge it into the active job that already
   /// carries the same [BackgroundMediaJobRequest.fingerprint].
   EnqueueResult enqueue(BackgroundMediaJobRequest request) {
     final existingId = _activeByFingerprint[request.fingerprint];
     if (existingId != null) {
       final existing = _jobs[existingId]!;
+      _validateDependencies(existingId, request.dependsOn);
       final promoted = request.priority.isHigherThan(existing.priority);
       final merged = _merge(existing, request);
       _jobs[existingId] = merged;
@@ -143,11 +219,13 @@ final class BackgroundMediaJobScheduler {
         'Job id $jobId already exists',
       );
     }
-    final createdAt = request.createdAt ?? _signals?.now;
+    _validateDependencies(jobId, request.dependsOn);
+
+    final createdAt = request.createdAt ?? _signals?.now ?? clock?.call();
     if (createdAt == null) {
       throw const BackgroundSchedulerException(
         BackgroundSchedulerErrorCode.missingCreatedAt,
-        'createdAt is required when no runtime signals have been applied',
+        'createdAt is required when no runtime signals or clock have been provided',
       );
     }
     if (request.jobId == null) {
@@ -174,6 +252,12 @@ final class BackgroundMediaJobScheduler {
       progress: 0.0,
       mergeOrigins: origins,
       metadata: request.metadata,
+      kind: request.kind,
+      dependsOn: request.dependsOn,
+      requiredResources: request.requiredResources,
+      writeLocks: request.writeLocks,
+      targetClipId: request.targetClipId,
+      userConfirmedWriteback: request.userConfirmedWriteback,
     );
     _nextEnqueueSeq += 1;
     _jobs[jobId] = job;
@@ -201,7 +285,7 @@ final class BackgroundMediaJobScheduler {
     return updated;
   }
 
-  /// Mark a running job as completed and release its reserved budget.
+  /// Mark a running job as completed and release its reserved budget and slots.
   BackgroundMediaJob complete(String jobId) {
     final current = _requireRunning(jobId);
     final updated = current.copyWith(
@@ -209,6 +293,8 @@ final class BackgroundMediaJobScheduler {
       progress: 1.0,
       pauseReasons: const [],
       clearError: true,
+      clearWaitReason: true,
+      clearNextRetryAt: true,
     );
     _jobs[jobId] = updated;
     _activeByFingerprint.remove(current.fingerprint);
@@ -216,13 +302,37 @@ final class BackgroundMediaJobScheduler {
     return _jobs[jobId]!;
   }
 
-  /// Mark a running job as failed and release its reserved budget.
+  /// Move a failed running job back into `queued` with exponential backoff.
+  BackgroundMediaJob scheduleRetry(
+    String jobId, {
+    required DateTime nextRetryAt,
+    required String errorMessage,
+  }) {
+    final current = _requireRunning(jobId);
+    final updated = current.copyWith(
+      status: BackgroundMediaJobStatus.queued,
+      attempt: current.attempt + 1,
+      progress: 0.0,
+      errorMessage: errorMessage,
+      pauseReasons: const [],
+      waitReason: 'RETRY_BACKOFF',
+      nextRetryAt: nextRetryAt.toUtc(),
+    );
+    _jobs[jobId] = updated;
+    _rebalance();
+    return _jobs[jobId]!;
+  }
+
+  /// Mark a running job as failed and propagate `blockedByDependency` downstream.
   BackgroundMediaJob fail(String jobId, String errorMessage) {
     final current = _requireRunning(jobId);
     final updated = current.copyWith(
       status: BackgroundMediaJobStatus.failed,
+      attempt: current.attempt + 1,
       errorMessage: errorMessage,
       pauseReasons: const [],
+      clearWaitReason: true,
+      clearNextRetryAt: true,
     );
     _jobs[jobId] = updated;
     _activeByFingerprint.remove(current.fingerprint);
@@ -236,8 +346,7 @@ final class BackgroundMediaJobScheduler {
     if (current.status == BackgroundMediaJobStatus.canceled) {
       return current;
     }
-    if (current.status == BackgroundMediaJobStatus.completed ||
-        current.status == BackgroundMediaJobStatus.failed) {
+    if (current.status.isTerminal) {
       throw BackgroundSchedulerException(
         BackgroundSchedulerErrorCode.jobAlreadyTerminal,
         'Job $jobId is already ${current.status.wireName}',
@@ -246,6 +355,8 @@ final class BackgroundMediaJobScheduler {
     _jobs[jobId] = current.copyWith(
       status: BackgroundMediaJobStatus.canceled,
       pauseReasons: const [],
+      clearWaitReason: true,
+      clearNextRetryAt: true,
     );
     _activeByFingerprint.remove(current.fingerprint);
     _rebalance();
@@ -271,9 +382,149 @@ final class BackgroundMediaJobScheduler {
       ..sort(compareBackgroundMediaJobs);
     final canceled = <BackgroundMediaJob>[];
     for (final job in active) {
-      canceled.add(cancel(job.jobId));
+      if (_jobs[job.jobId]!.status.isActive) {
+        canceled.add(cancel(job.jobId));
+      }
     }
     return List<BackgroundMediaJob>.unmodifiable(canceled);
+  }
+
+  /// Mark a single job as stale.
+  BackgroundMediaJob markStale(String jobId, {String? reason}) {
+    final current = _require(jobId);
+    final updated = current.copyWith(
+      stale: true,
+      staleReason: reason ?? current.staleReason,
+    );
+    _jobs[jobId] = updated;
+    return updated;
+  }
+
+  /// Clear stale state on a job (e.g. after undo restores matching fingerprint).
+  BackgroundMediaJob clearStale(String jobId) {
+    final current = _require(jobId);
+    final updated = current.copyWith(
+      stale: false,
+      clearStaleReason: true,
+    );
+    _jobs[jobId] = updated;
+    return updated;
+  }
+
+  /// Propagate a [ChangeEvent] across jobs matching the domain & clip scope,
+  /// plus their transitive DAG dependents.
+  InvalidationReport invalidateByDomain(ChangeEvent event) {
+    final directlyAffected = <String>{};
+    for (final job in _jobs.values) {
+      if (job.status == BackgroundMediaJobStatus.canceled) {
+        continue;
+      }
+      final kind = job.kind;
+      if (kind == null) {
+        continue;
+      }
+      if (!InvalidationPolicy.doesDomainAffectKind(event.domain, kind)) {
+        continue;
+      }
+      if (event.affectedClipIds.isNotEmpty &&
+          job.targetClipId != null &&
+          !event.affectedClipIds.contains(job.targetClipId)) {
+        continue;
+      }
+      directlyAffected.add(job.jobId);
+    }
+
+    // Propagate downstream through DAG edges (respecting zero-burn-in for captionTextOrStyle).
+    final allAffected = <String>{...directlyAffected};
+    if (event.domain != ChangeDomain.captionTextOrStyle) {
+      var changed = true;
+      while (changed) {
+        changed = false;
+        for (final job in _jobs.values) {
+          if (allAffected.contains(job.jobId)) continue;
+          if (job.status == BackgroundMediaJobStatus.canceled) continue;
+          if (job.dependsOn.any(allAffected.contains)) {
+            allAffected.add(job.jobId);
+            changed = true;
+          }
+        }
+      }
+    }
+
+    final sortedIds = allAffected.toList()..sort();
+    final staleIds = <String>[];
+    final lightweightCancelAndRequeue = <String>[];
+    final autoReschedule = <String>[];
+    final exportStale = <String>[];
+
+    final reason = event.reason ?? 'CHANGE_DOMAIN:${event.domain.wireName}';
+    for (final id in sortedIds) {
+      final job = _jobs[id]!;
+      _jobs[id] = job.copyWith(stale: true, staleReason: reason);
+      staleIds.add(id);
+
+      final tier = job.kind?.costTier ?? BackgroundTaskCostTier.medium;
+      switch (tier) {
+        case BackgroundTaskCostTier.lightweight:
+          if (_invalidationPolicy.lightweightAutoCancelAndRequeue) {
+            lightweightCancelAndRequeue.add(id);
+          }
+        case BackgroundTaskCostTier.medium:
+          if (_invalidationPolicy.autoRescheduleMediumOnIdle &&
+              !job.userConfirmedWriteback) {
+            autoReschedule.add(id);
+          }
+        case BackgroundTaskCostTier.highCostExport:
+          exportStale.add(id);
+      }
+    }
+
+    return InvalidationReport(
+      domain: event.domain,
+      staleJobIds: staleIds,
+      lightweightCancelAndRequeueJobIds: lightweightCancelAndRequeue,
+      autoRescheduleJobIds: autoReschedule,
+      exportStaleJobIds: exportStale,
+    );
+  }
+
+  /// One-click rerun for a stale job: clears stale on the old job and enqueues
+  /// a fresh job with [newFingerprint] (or a deterministic rerun fingerprint).
+  EnqueueResult rerunStaleJob(
+    String jobId, {
+    String? newFingerprint,
+    DateTime? now,
+  }) {
+    final original = _require(jobId);
+    if (!original.stale) {
+      throw BackgroundSchedulerException(
+        BackgroundSchedulerErrorCode.jobNotStale,
+        'Job $jobId is not marked stale',
+      );
+    }
+    if (original.status.isActive) {
+      cancel(jobId);
+    }
+    clearStale(jobId);
+
+    final rerunFp =
+        newFingerprint ?? '${original.fingerprint}#rerun-${_nextJobNumber + 1}';
+    return enqueue(
+      BackgroundMediaJobRequest(
+        fingerprint: rerunFp,
+        priority: original.priority,
+        estimatedBytes: original.estimatedBytes,
+        distanceToPlayheadMs: original.distanceToPlayheadMs,
+        createdAt: now ?? _signals?.now ?? clock?.call(),
+        metadata: original.metadata,
+        kind: original.kind,
+        dependsOn: original.dependsOn,
+        requiredResources: original.requiredResources,
+        writeLocks: original.writeLocks,
+        targetClipId: original.targetClipId,
+        userConfirmedWriteback: original.userConfirmedWriteback,
+      ),
+    );
   }
 
   /// Immutable queue snapshot, including throttle state and counts.
@@ -384,6 +635,84 @@ final class BackgroundMediaJobScheduler {
     return BackgroundMediaJobScheduler.fromJson(decoded);
   }
 
+  void _validateDependencies(String jobId, List<String> dependsOn) {
+    for (final dep in dependsOn) {
+      if (dep == jobId) {
+        throw BackgroundSchedulerException(
+          BackgroundSchedulerErrorCode.taskDependencyCycle,
+          'Job $jobId cannot depend on itself',
+        );
+      }
+      if (!_jobs.containsKey(dep)) {
+        throw BackgroundSchedulerException(
+          BackgroundSchedulerErrorCode.dependencyNotFound,
+          'Unknown upstream job $dep',
+        );
+      }
+      if (_wouldCreateCycle(jobId, dep)) {
+        throw BackgroundSchedulerException(
+          BackgroundSchedulerErrorCode.taskDependencyCycle,
+          'Dependency $jobId -> $dep creates a cycle',
+        );
+      }
+    }
+  }
+
+  /// True if adding edge `jobId -> upstreamJobId` creates a directed cycle
+  /// (i.e. `jobId` is already reachable from `upstreamJobId`).
+  bool _wouldCreateCycle(String jobId, String upstreamJobId) {
+    final visited = <String>{};
+    final stack = <String>[upstreamJobId];
+    while (stack.isNotEmpty) {
+      final current = stack.removeLast();
+      if (current == jobId) {
+        return true;
+      }
+      if (!visited.add(current)) {
+        continue;
+      }
+      final node = _jobs[current];
+      if (node != null) {
+        stack.addAll(node.dependsOn);
+      }
+    }
+    return false;
+  }
+
+  void _propagateDependencyBlocks() {
+    var changed = true;
+    while (changed) {
+      changed = false;
+      for (final job in _jobs.values.toList()) {
+        if (!job.status.isActive || job.dependsOn.isEmpty) {
+          continue;
+        }
+        String? failedUpstream;
+        for (final depId in job.dependsOn) {
+          final upstream = _jobs[depId];
+          if (upstream != null &&
+              (upstream.status == BackgroundMediaJobStatus.failed ||
+                  upstream.status == BackgroundMediaJobStatus.canceled ||
+                  upstream.status ==
+                      BackgroundMediaJobStatus.blockedByDependency)) {
+            failedUpstream = depId;
+            break;
+          }
+        }
+        if (failedUpstream != null) {
+          _jobs[job.jobId] = job.copyWith(
+            status: BackgroundMediaJobStatus.blockedByDependency,
+            pauseReasons: const [],
+            waitReason: 'BLOCKED_BY_DEPENDENCY:$failedUpstream',
+            clearNextRetryAt: true,
+          );
+          _activeByFingerprint.remove(job.fingerprint);
+          changed = true;
+        }
+      }
+    }
+  }
+
   BackgroundMediaJob _require(String jobId) {
     final job = _jobs[jobId];
     if (job == null) {
@@ -430,6 +759,17 @@ final class BackgroundMediaJobScheduler {
     if (request.sourceId != null && !origins.contains(request.sourceId)) {
       origins.add(request.sourceId!);
     }
+    final mergedDeps = <String>[...existing.dependsOn];
+    for (final dep in request.dependsOn) {
+      if (!mergedDeps.contains(dep)) {
+        mergedDeps.add(dep);
+      }
+    }
+    final mergedLocks = <String>{...existing.writeLocks, ...request.writeLocks};
+    final mergedResources = <TaskResourceSlot>{
+      ...existing.requiredResources,
+      ...request.requiredResources,
+    };
     return existing.copyWith(
       priority: priority,
       estimatedBytes: estimated,
@@ -439,11 +779,21 @@ final class BackgroundMediaJobScheduler {
           : false,
       metadata: metadata,
       mergeOrigins: origins,
+      kind: existing.kind ?? request.kind,
+      dependsOn: mergedDeps,
+      requiredResources: mergedResources,
+      writeLocks: mergedLocks,
+      targetClipId: existing.targetClipId ?? request.targetClipId,
+      userConfirmedWriteback:
+          existing.userConfirmedWriteback || request.userConfirmedWriteback,
     );
   }
 
   void _rebalance() {
     _budgetBlocked = false;
+    _resourcePool.reset();
+    _propagateDependencyBlocks();
+
     final signals = _signals;
     if (signals == null) {
       _lastDecision = null;
@@ -456,47 +806,103 @@ final class BackgroundMediaJobScheduler {
       ..sort(compareBackgroundMediaJobs);
 
     final selected = <String>{};
+    final waitReasons = <String, String>{};
     var runningReserved = 0;
+
     if (decision.allowedConcurrency > 0) {
       for (final job in active) {
-        if (selected.length >= decision.allowedConcurrency) {
-          break;
-        }
-        final remaining =
-            signals.availableDiskBudgetBytes - runningReserved;
-        if (job.estimatedBytes > remaining) {
-          _budgetBlocked = true;
+        // 1. Check retry backoff window
+        if (job.nextRetryAt != null && signals.now.isBefore(job.nextRetryAt!)) {
+          waitReasons[job.jobId] = 'RETRY_BACKOFF';
           continue;
         }
+
+        // 2. Check DAG dependencies
+        String? unmetDep;
+        for (final depId in job.dependsOn) {
+          final upstream = _jobs[depId];
+          if (upstream == null ||
+              upstream.status != BackgroundMediaJobStatus.completed) {
+            unmetDep = depId;
+            break;
+          }
+        }
+        if (unmetDep != null) {
+          waitReasons[job.jobId] = 'WAITING_DEPENDENCY:$unmetDep';
+          continue;
+        }
+
+        // 3. Check global concurrency
+        if (selected.length >= decision.allowedConcurrency) {
+          continue;
+        }
+
+        // 4. Check resource slots & per-clip write locks
+        final resourceCheck = _resourcePool.canAcquire(
+          slots: job.requiredResources,
+          writeLocks: job.writeLocks,
+          priority: job.priority,
+          isExportJob: job.kind == BackgroundTaskKind.exportRender,
+        );
+        if (!resourceCheck.allowed) {
+          waitReasons[job.jobId] = resourceCheck.blockedReason!;
+          continue;
+        }
+
+        // 5. Check disk budget
+        final remaining = signals.availableDiskBudgetBytes - runningReserved;
+        if (job.estimatedBytes > remaining) {
+          _budgetBlocked = true;
+          waitReasons[job.jobId] = 'INSUFFICIENT_DISK_BUDGET';
+          continue;
+        }
+
         selected.add(job.jobId);
         runningReserved += job.estimatedBytes;
+        _resourcePool.acquire(
+          job.jobId,
+          slots: job.requiredResources,
+          writeLocks: job.writeLocks,
+        );
       }
     }
 
     for (final job in active) {
       if (selected.contains(job.jobId)) {
         if (job.status != BackgroundMediaJobStatus.running ||
-            job.pauseReasons.isNotEmpty) {
+            job.pauseReasons.isNotEmpty ||
+            job.waitReason != null ||
+            job.nextRetryAt != null) {
           _jobs[job.jobId] = job.copyWith(
             status: BackgroundMediaJobStatus.running,
             pauseReasons: const [],
             clearError: true,
+            clearWaitReason: true,
+            clearNextRetryAt: true,
           );
         }
       } else if (decision.reasons.isNotEmpty) {
         if (job.status != BackgroundMediaJobStatus.paused ||
-            !_sameReasons(job.pauseReasons, decision.reasons)) {
+            !_sameReasons(job.pauseReasons, decision.reasons) ||
+            job.waitReason != null) {
           _jobs[job.jobId] = job.copyWith(
             status: BackgroundMediaJobStatus.paused,
             pauseReasons: decision.reasons,
+            clearWaitReason: true,
           );
         }
-      } else if (job.status != BackgroundMediaJobStatus.queued ||
-          job.pauseReasons.isNotEmpty) {
-        _jobs[job.jobId] = job.copyWith(
-          status: BackgroundMediaJobStatus.queued,
-          pauseReasons: const [],
-        );
+      } else {
+        final reason = waitReasons[job.jobId];
+        if (job.status != BackgroundMediaJobStatus.queued ||
+            job.pauseReasons.isNotEmpty ||
+            job.waitReason != reason) {
+          _jobs[job.jobId] = job.copyWith(
+            status: BackgroundMediaJobStatus.queued,
+            pauseReasons: const [],
+            waitReason: reason,
+            clearWaitReason: reason == null,
+          );
+        }
       }
     }
   }
@@ -524,4 +930,3 @@ final class BackgroundMediaJobScheduler {
     return int.tryParse(jobId.substring(prefix.length));
   }
 }
-
