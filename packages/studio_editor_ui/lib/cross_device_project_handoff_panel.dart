@@ -1,0 +1,597 @@
+/// Slice X2: CapCut-style inline cross-device session & project handoff wizard.
+/// Combines XD10 same-session compute scheduling status, P1-P3 portable path
+/// migration & offline media relink, and P4 streaming project archive/verify.
+/// Pure Flutter Web-safe; uses EditingBayTokens; zero dialogs or wall-clock
+/// timers; permanently displays 3 non-dismissible honesty lock badges.
+library;
+
+import 'package:material_ui/material_ui.dart';
+import 'package:studio_editor_ui/offline_media_relink_panel.dart';
+import 'package:studio_editor_ui/streaming_archive_panel.dart';
+import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
+import 'package:studio_editor_ui/workbench_session.dart';
+import 'package:studio_media_cache/studio_media_cache.dart';
+import 'package:studio_peer_ui/compute_schedule_view_model.dart';
+import 'package:studio_peer_ui/compute_session_diagnostics_adapter.dart';
+
+/// Three progressive steps of the CapCut-style cross-device handoff wizard.
+enum CrossDeviceHandoffStep {
+  compute('1. 同会话算力', Icons.hub_outlined),
+  relink('2. 路径与重连', Icons.link_outlined),
+  archive('3. 归档与校验', Icons.inventory_2_outlined);
+
+  const CrossDeviceHandoffStep(this.label, this.icon);
+  final String label;
+  final IconData icon;
+}
+
+/// Pure Flutter Web-safe inline wizard for XD10 compute scheduling status +
+/// P1-P3 portable path/relink + P4 streaming archive handoff.
+class CrossDeviceProjectHandoffPanel extends StatefulWidget {
+  const CrossDeviceProjectHandoffPanel({
+    super.key,
+    required this.session,
+    this.computeSchedule,
+    this.computeDiagnostics,
+    this.onRefreshComputeSchedule,
+    this.mediaProbe,
+    this.listDirectoryFiles,
+    this.archivePort,
+    this.defaultArchivePath,
+    this.defaultUnpackDirectory,
+    this.onUnpacked,
+    this.initialStep = CrossDeviceHandoffStep.compute,
+  });
+
+  static const panelKey = Key('cross-device-project-handoff-panel');
+  static const readinessBannerKey = Key('cross-device-handoff-readiness');
+  static const refreshKey = Key('cross-device-handoff-refresh');
+
+  static Key stepTabKey(CrossDeviceHandoffStep step) =>
+      Key('cross-device-handoff-tab-${step.name}');
+
+  static Key stepCardKey(CrossDeviceHandoffStep step) =>
+      Key('cross-device-handoff-card-${step.name}');
+
+  /// Non-dismissible honesty locks required across all cross-device surfaces.
+  static const List<String> honestyLocks = <String>[
+    'directRtcAvailable == false（直连 RTC 受托管网络策略不可用）',
+    'sixPlatformVerified == false（仅云端 Linux 口径，非六端/真机验收）',
+    'previewExportConsistent == false（预览与导出整体尚未一致）',
+  ];
+
+  final DesktopWorkbenchSession session;
+  final ComputeSessionScheduleSnapshot? computeSchedule;
+  final ComputeSessionDiagnosticsSnapshot? computeDiagnostics;
+  final VoidCallback? onRefreshComputeSchedule;
+  final MediaProbe? mediaProbe;
+  final DirectoryFileLister? listDirectoryFiles;
+  final WorkbenchArchivePort? archivePort;
+  final String? defaultArchivePath;
+  final String? defaultUnpackDirectory;
+  final void Function(WorkbenchArchiveUiOutcome outcome)? onUnpacked;
+  final CrossDeviceHandoffStep initialStep;
+
+  @override
+  State<CrossDeviceProjectHandoffPanel> createState() =>
+      _CrossDeviceProjectHandoffPanelState();
+}
+
+class _CrossDeviceProjectHandoffPanelState
+    extends State<CrossDeviceProjectHandoffPanel> {
+  late CrossDeviceHandoffStep _activeStep = widget.initialStep;
+
+  ComputeSessionScheduleSnapshot get _effectiveSchedule =>
+      widget.computeSchedule ??
+      ComputeSessionScheduleSnapshot.fromJobs(
+        sessionId: 'local-standalone',
+        localRole: ComputeSessionRole.standalone,
+        connectedPeerCount: 0,
+        jobs: const [],
+      );
+
+  String _roleLabel(ComputeSessionRole role) => switch (role) {
+    ComputeSessionRole.coordinator => '主控协调端（Coordinator）',
+    ComputeSessionRole.worker => '协算工作端（Worker）',
+    ComputeSessionRole.standalone => '单机本地（Standalone）',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: widget.session,
+      builder: (context, _) {
+        final schedule = _effectiveSchedule;
+        final offlineMediaCount = widget.session.offlineMediaIds.length;
+        final offlineCaptionCount = widget.session.captionSidecars
+            .where((c) => c.offline)
+            .length;
+        final migration = widget.session.lastMigrationReport;
+        final missingFontCount = migration?.missingFontRefs.length ?? 0;
+        final totalOffline = offlineMediaCount + offlineCaptionCount;
+
+        return Container(
+          key: CrossDeviceProjectHandoffPanel.panelKey,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: const Color(EditingBayTokens.surface),
+            borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+            border: Border.all(color: const Color(EditingBayTokens.hairline)),
+          ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final wide = constraints.maxWidth >= 960;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _buildHeader(schedule),
+                  const SizedBox(height: 8),
+                  _buildReadinessBanner(
+                    schedule: schedule,
+                    offlineMediaCount: offlineMediaCount,
+                    offlineCaptionCount: offlineCaptionCount,
+                    missingFontCount: missingFontCount,
+                    totalOffline: totalOffline,
+                  ),
+                  const SizedBox(height: 10),
+                  if (wide)
+                    _buildDesktopOverview(schedule, migration)
+                  else
+                    _buildCompactWizard(schedule, migration),
+                ],
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildHeader(ComputeSessionScheduleSnapshot schedule) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: const [
+            Icon(
+              Icons.devices_other,
+              size: EditingBayTokens.iconSizePanel,
+              color: Color(EditingBayTokens.accent),
+            ),
+            SizedBox(width: 8),
+            Text(
+              '跨端同会话与工程交接向导',
+              style: TextStyle(
+                color: Color(EditingBayTokens.textPrimary),
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+        if (widget.onRefreshComputeSchedule != null)
+          ConstrainedBox(
+            constraints: const BoxConstraints(
+              minWidth: EditingBayTokens.minTouch,
+              minHeight: EditingBayTokens.minTouch,
+            ),
+            child: OutlinedButton.icon(
+              key: CrossDeviceProjectHandoffPanel.refreshKey,
+              onPressed: widget.onRefreshComputeSchedule,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(EditingBayTokens.accent),
+                side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+                minimumSize: const Size(
+                  EditingBayTokens.minTouch,
+                  EditingBayTokens.minTouch,
+                ),
+              ),
+              icon: const Icon(Icons.refresh, size: EditingBayTokens.iconSize),
+              label: const Text('刷新状态'),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildReadinessBanner({
+    required ComputeSessionScheduleSnapshot schedule,
+    required int offlineMediaCount,
+    required int offlineCaptionCount,
+    required int missingFontCount,
+    required int totalOffline,
+  }) {
+    final bool hasArchivePort = widget.archivePort != null;
+    final bool allReady =
+        totalOffline == 0 && missingFontCount == 0 && hasArchivePort;
+    final Color statusColor = allReady
+        ? const Color(EditingBayTokens.statusOk)
+        : const Color(EditingBayTokens.statusWarn);
+
+    final String summaryText;
+    if (totalOffline > 0) {
+      summaryText =
+          '需先重连：$offlineMediaCount 条离线素材、$offlineCaptionCount 条离线字幕外挂'
+          '${missingFontCount > 0 ? '、$missingFontCount 个缺失字体引用' : ''}';
+    } else if (missingFontCount > 0) {
+      summaryText = '素材已在线，但存在 $missingFontCount 个缺失字体引用（可继续归档，导入端将按字体策略回退）';
+    } else if (!hasArchivePort) {
+      summaryText =
+          '全部素材已就绪（${_roleLabel(schedule.localRole)}）；当前宿主未配置归档适配器，仅可本地检查。';
+    } else {
+      summaryText =
+          '全部素材已就绪，可流式归档交接（${_roleLabel(schedule.localRole)}，在线节点 ${schedule.connectedPeerCount}）。';
+    }
+
+    return Container(
+      key: CrossDeviceProjectHandoffPanel.readinessBannerKey,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: const Color(EditingBayTokens.surfaceRaised),
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+        border: Border.all(color: statusColor),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            allReady ? Icons.check_circle_outline : Icons.warning_amber_rounded,
+            size: EditingBayTokens.iconSize,
+            color: statusColor,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              summaryText,
+              style: const TextStyle(
+                color: Color(EditingBayTokens.textPrimary),
+                fontSize: 13,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCompactWizard(
+    ComputeSessionScheduleSnapshot schedule,
+    ProjectAssetMigrationReport? migration,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            for (var i = 0; i < CrossDeviceHandoffStep.values.length; i++) ...[
+              Expanded(child: _buildStepTab(CrossDeviceHandoffStep.values[i])),
+              if (i < CrossDeviceHandoffStep.values.length - 1)
+                const SizedBox(width: 6),
+            ],
+          ],
+        ),
+        const SizedBox(height: 10),
+        switch (_activeStep) {
+          CrossDeviceHandoffStep.compute => _buildComputeStepCard(schedule),
+          CrossDeviceHandoffStep.relink => _buildRelinkStepCard(migration),
+          CrossDeviceHandoffStep.archive => _buildArchiveStepCard(),
+        },
+      ],
+    );
+  }
+
+  Widget _buildDesktopOverview(
+    ComputeSessionScheduleSnapshot schedule,
+    ProjectAssetMigrationReport? migration,
+  ) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: _buildComputeStepCard(schedule)),
+        const SizedBox(width: 10),
+        Expanded(child: _buildRelinkStepCard(migration)),
+        const SizedBox(width: 10),
+        Expanded(child: _buildArchiveStepCard()),
+      ],
+    );
+  }
+
+  Widget _buildStepTab(CrossDeviceHandoffStep step) {
+    final selected = _activeStep == step;
+    final bg = selected
+        ? const Color(EditingBayTokens.accent)
+        : const Color(EditingBayTokens.surfaceRaised);
+    final fg = selected
+        ? const Color(EditingBayTokens.onAccent)
+        : const Color(EditingBayTokens.textPrimary);
+
+    return ConstrainedBox(
+      constraints: const BoxConstraints(
+        minWidth: EditingBayTokens.minTouch,
+        minHeight: EditingBayTokens.minTouch,
+      ),
+      child: InkWell(
+        key: CrossDeviceProjectHandoffPanel.stepTabKey(step),
+        onTap: () => setState(() => _activeStep = step),
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+            border: Border.all(
+              color: selected
+                  ? const Color(EditingBayTokens.accent)
+                  : const Color(EditingBayTokens.hairline),
+            ),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(step.icon, size: 16, color: fg),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  step.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: fg,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStepShell({
+    required CrossDeviceHandoffStep step,
+    required Widget child,
+  }) {
+    return Container(
+      key: CrossDeviceProjectHandoffPanel.stepCardKey(step),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(EditingBayTokens.surfaceRaised),
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+        border: Border.all(color: const Color(EditingBayTokens.hairline)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Icon(
+                step.icon,
+                size: EditingBayTokens.iconSize,
+                color: const Color(EditingBayTokens.accent),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  step.label,
+                  style: const TextStyle(
+                    color: Color(EditingBayTokens.textPrimary),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          child,
+        ],
+      ),
+    );
+  }
+
+  Widget _buildComputeStepCard(ComputeSessionScheduleSnapshot schedule) {
+    final diag = widget.computeDiagnostics;
+    final modeLabel = schedule.executionMode == ComputeExecutionMode.peerOffload
+        ? '同会话跨设备算力分担'
+        : '本地回退执行';
+    return _buildStepShell(
+      step: CrossDeviceHandoffStep.compute,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            '会话：${schedule.sessionId} · 角色：${_roleLabel(schedule.localRole)}',
+            style: const TextStyle(
+              color: Color(EditingBayTokens.textPrimary),
+              fontSize: 12,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '模式：$modeLabel · 在线节点 ${schedule.connectedPeerCount} · '
+            '可用远端协算 ${schedule.availableRemoteWorkerCount} · '
+            '任务（排队 ${schedule.queuedJobs} / 运行 ${schedule.runningJobs} / 完成 ${schedule.completedJobs}）',
+            style: const TextStyle(
+              color: Color(EditingBayTokens.textSecondary),
+              fontSize: 12,
+            ),
+          ),
+          if (schedule.fallbackReason != null &&
+              schedule.fallbackReason!.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              '回退说明：${schedule.fallbackReason}',
+              style: const TextStyle(
+                color: Color(EditingBayTokens.statusWarn),
+                fontSize: 12,
+              ),
+            ),
+          ],
+          if (diag != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              '诊断快照：${diag.sessionId} · ${diag.executionMode.name}',
+              style: const TextStyle(
+                color: Color(EditingBayTokens.statusInfo),
+                fontSize: 12,
+              ),
+            ),
+          ],
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final lock in CrossDeviceProjectHandoffPanel.honestyLocks)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(EditingBayTokens.surface),
+                    borderRadius: BorderRadius.circular(
+                      EditingBayTokens.cardRadius,
+                    ),
+                    border: Border.all(
+                      color: const Color(EditingBayTokens.statusWarn),
+                    ),
+                  ),
+                  child: Text(
+                    lock,
+                    style: const TextStyle(
+                      color: Color(EditingBayTokens.statusWarn),
+                      fontSize: 11,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRelinkStepCard(ProjectAssetMigrationReport? migration) {
+    final root = widget.session.projectRoot;
+    final offlineCount = widget.session.offlineMediaIds.length;
+    final offlineCaptions = widget.session.captionSidecars
+        .where((c) => c.offline)
+        .length;
+
+    return _buildStepShell(
+      step: CrossDeviceHandoffStep.relink,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            root == null || root.isEmpty
+                ? '工程根目录：未绑定（序列化将按原始路径或回退相对路径保存）'
+                : '工程根目录：$root（已启用便携相对路径）',
+            style: const TextStyle(
+              color: Color(EditingBayTokens.textSecondary),
+              fontSize: 12,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '素材总数 ${widget.session.media.length} · 离线素材 $offlineCount · 离线字幕外挂 $offlineCaptions',
+            style: TextStyle(
+              color: (offlineCount + offlineCaptions) == 0
+                  ? const Color(EditingBayTokens.statusOk)
+                  : const Color(EditingBayTokens.statusWarn),
+              fontSize: 12,
+            ),
+          ),
+          if (migration != null) ...[
+            const SizedBox(height: 6),
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: const Color(EditingBayTokens.surface),
+                borderRadius: BorderRadius.circular(
+                  EditingBayTokens.cardRadius,
+                ),
+                border: Border.all(
+                  color: migration.missingFontRefs.isNotEmpty ||
+                          migration.offlineEntryIds.isNotEmpty
+                      ? const Color(EditingBayTokens.statusWarn)
+                      : const Color(EditingBayTokens.hairline),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '路径迁移记录：历史绝对路径=${migration.hadLegacyAbsolutePaths ? '是' : '否'} · '
+                    '已迁移 ${migration.migratedCount} 项 · 丢弃失效代理 ${migration.droppedUnresolvedProxies} 项',
+                    style: const TextStyle(
+                      color: Color(EditingBayTokens.textSecondary),
+                      fontSize: 11,
+                    ),
+                  ),
+                  if (migration.missingFontRefs.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        '缺失字体引用：${migration.missingFontRefs.join(', ')}',
+                        style: const TextStyle(
+                          color: Color(EditingBayTokens.statusWarn),
+                          fontSize: 11,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 8),
+          OfflineMediaRelinkPanel(
+            session: widget.session,
+            probe: widget.mediaProbe,
+            listDirectoryFiles: widget.listDirectoryFiles,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildArchiveStepCard() {
+    return _buildStepShell(
+      step: CrossDeviceHandoffStep.archive,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text(
+            '支持原素材 / 代理 / 仅链接三档流式归档，解包自动校验完整性（校验失败时 fail-closed 报错，不覆盖当前工程）。',
+            style: TextStyle(
+              color: Color(EditingBayTokens.textSecondary),
+              fontSize: 12,
+            ),
+          ),
+          const SizedBox(height: 8),
+          StreamingArchivePanel(
+            session: widget.session,
+            port: widget.archivePort,
+            defaultArchivePath: widget.defaultArchivePath,
+            defaultUnpackDirectory: widget.defaultUnpackDirectory,
+            onUnpacked: widget.onUnpacked,
+          ),
+        ],
+      ),
+    );
+  }
+}
