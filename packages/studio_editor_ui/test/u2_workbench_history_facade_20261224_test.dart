@@ -7,6 +7,7 @@ import 'package:studio_editor_ui/creation_drafts.dart';
 import 'package:studio_editor_ui/draft_bound_project_port.dart';
 import 'package:studio_editor_ui/studio_workbench_models.dart';
 import 'package:studio_editor_ui/workbench_history_facade.dart';
+import 'package:studio_editor_ui/workbench_history_facade_workspace.dart';
 import 'package:studio_editor_ui/workbench_session.dart';
 import 'package:studio_sdk/studio_sdk.dart';
 

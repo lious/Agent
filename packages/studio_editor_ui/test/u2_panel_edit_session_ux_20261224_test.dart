@@ -287,6 +287,7 @@ void main() {
         final src = file.readAsStringSync();
         expect(src, isNot(contains('package:flutter/material.dart')));
         expect(src, isNot(contains("import 'dart:io'")));
+        expect(src, isNot(contains('package:studio_sdk/studio_sdk.dart')));
         expect(src, isNot(contains('showDialog')));
         expect(src, isNot(contains('AlertDialog')));
         expect(src, isNot(contains('SimpleDialog')));
