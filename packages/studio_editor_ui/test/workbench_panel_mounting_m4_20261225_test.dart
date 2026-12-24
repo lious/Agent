@@ -8,6 +8,7 @@ import 'package:studio_editor_ui/audio_mixer_keyframes_strip.dart';
 import 'package:studio_editor_ui/background_task_center_panel.dart';
 import 'package:studio_editor_ui/background_task_pipeline_panel.dart';
 import 'package:studio_editor_ui/caption_batch_diagnostics_panel.dart';
+import 'package:studio_peer_ui/compute_schedule_view_model.dart';
 import 'package:studio_editor_ui/cross_device_project_handoff_panel.dart';
 import 'package:studio_editor_ui/export_rail_taskbar.dart';
 import 'package:studio_editor_ui/professional_workbench_controller.dart';
@@ -278,6 +279,73 @@ void main() {
             .contains('m4-mount-x2-toggle'),
         isTrue,
       );
+    },
+  );
+
+  testWidgets(
+    'T7: X2 mount subscribes live to computeScheduleNotifier and computeDiagnosticsNotifier (no stale local-standalone fallback)',
+    (tester) async {
+      final session = DesktopWorkbenchSession();
+      final controllers = ShellPanelControllers(workbenchSession: session);
+      addTearDown(controllers.dispose);
+
+      final snapshotV1 = ComputeSessionScheduleSnapshot.fromJobs(
+        sessionId: 'sess-live-m4-v1',
+        localRole: ComputeSessionRole.coordinator,
+        connectedPeerCount: 1,
+        availableRemoteWorkerCount: 1,
+        jobs: const [
+          ComputeScheduledJobView(
+            jobId: 'job-m4-1',
+            state: ComputeJobState.running,
+            assignedPeerId: 'peer-desktop-1',
+            lane: 'remoteGpu',
+          ),
+        ],
+      );
+      controllers.computeScheduleNotifier.value = snapshotV1;
+
+      await tester.pumpWidget(
+        _wrap(
+          SizedBox(
+            width: 520,
+            height: 760,
+            child: SingleChildScrollView(
+              child: controllers.buildPanel(StudioFeatureEntry.devicePairing),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.byKey(const Key('m4-mount-x2-toggle')));
+      await tester.tap(find.byKey(const Key('m4-mount-x2-toggle')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(CrossDeviceProjectHandoffPanel), findsOneWidget);
+      expect(find.textContaining('sess-live-m4-v1'), findsWidgets);
+      expect(find.textContaining('local-standalone'), findsNothing);
+
+      final snapshotV2 = ComputeSessionScheduleSnapshot.fromJobs(
+        sessionId: 'sess-live-m4-v2',
+        localRole: ComputeSessionRole.coordinator,
+        connectedPeerCount: 2,
+        availableRemoteWorkerCount: 2,
+        jobs: const [
+          ComputeScheduledJobView(
+            jobId: 'job-m4-2',
+            state: ComputeJobState.running,
+            assignedPeerId: 'peer-desktop-2',
+            lane: 'remoteGpu',
+          ),
+        ],
+      );
+      controllers.computeScheduleNotifier.value = snapshotV2;
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('sess-live-m4-v2'), findsWidgets);
+      expect(find.textContaining('local-standalone'), findsNothing);
+      expect(tester.takeException(), isNull);
     },
   );
 }

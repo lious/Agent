@@ -412,6 +412,7 @@ final class ShellPanelControllers {
               : _CollapsibleCrossDeviceHandoffMount(
                   session: workbenchSession!,
                   computeSchedule: computeSchedule,
+                  computeScheduleListenable: computeScheduleNotifier,
                   computeDiagnosticsListenable: computeDiagnosticsNotifier,
                   onRefreshComputeSchedule: refreshComputeSchedule,
                 ),
@@ -479,12 +480,15 @@ class _CollapsibleCrossDeviceHandoffMount extends StatefulWidget {
   const _CollapsibleCrossDeviceHandoffMount({
     required this.session,
     this.computeSchedule,
+    this.computeScheduleListenable,
     this.computeDiagnosticsListenable,
     this.onRefreshComputeSchedule,
   });
 
   final DesktopWorkbenchSession session;
   final ComputeSessionScheduleSnapshot? computeSchedule;
+  final ValueListenable<ComputeSessionScheduleSnapshot?>?
+      computeScheduleListenable;
   final ValueListenable<ComputeSessionDiagnosticsSnapshot?>?
       computeDiagnosticsListenable;
   final VoidCallback? onRefreshComputeSchedule;
@@ -554,16 +558,45 @@ class _CollapsibleCrossDeviceHandoffMountState
             Padding(
               key: const Key('m4-mount-x2-body'),
               padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-              child: CrossDeviceProjectHandoffPanel(
-                session: widget.session,
-                computeSchedule: widget.computeSchedule,
-                computeDiagnostics:
-                    widget.computeDiagnosticsListenable?.value,
-                onRefreshComputeSchedule: widget.onRefreshComputeSchedule,
-              ),
+              child: _buildLiveHandoffPanel(),
             ),
         ],
       ),
+    );
+  }
+
+  Widget _buildLiveHandoffPanel() {
+    final scheduleListenable = widget.computeScheduleListenable;
+    final diagnosticsListenable = widget.computeDiagnosticsListenable;
+
+    Widget buildWithSchedule(ComputeSessionScheduleSnapshot? liveSchedule) {
+      final effectiveSchedule = liveSchedule ?? widget.computeSchedule;
+      if (diagnosticsListenable == null) {
+        return CrossDeviceProjectHandoffPanel(
+          session: widget.session,
+          computeSchedule: effectiveSchedule,
+          onRefreshComputeSchedule: widget.onRefreshComputeSchedule,
+        );
+      }
+      return ValueListenableBuilder<ComputeSessionDiagnosticsSnapshot?>(
+        valueListenable: diagnosticsListenable,
+        builder: (context, liveDiagnostics, _) {
+          return CrossDeviceProjectHandoffPanel(
+            session: widget.session,
+            computeSchedule: effectiveSchedule,
+            computeDiagnostics: liveDiagnostics,
+            onRefreshComputeSchedule: widget.onRefreshComputeSchedule,
+          );
+        },
+      );
+    }
+
+    if (scheduleListenable == null) {
+      return buildWithSchedule(widget.computeSchedule);
+    }
+    return ValueListenableBuilder<ComputeSessionScheduleSnapshot?>(
+      valueListenable: scheduleListenable,
+      builder: (context, liveSchedule, _) => buildWithSchedule(liveSchedule),
     );
   }
 }
