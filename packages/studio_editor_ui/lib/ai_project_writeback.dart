@@ -57,13 +57,27 @@ abstract interface class SessionProjectCommandPort implements ProjectCommandPort
 }
 
 final class _MemoryEditSession {
-  _MemoryEditSession({required this.label, required this.base})
-      : preview = base;
+  _MemoryEditSession({
+    required this.label,
+    required ProjectDocument base,
+    required Map<String, BigInt> versions,
+    required int nextId,
+  }) : previewSession = PanelPreviewSession.open(base),
+       tempVersions = Map<String, BigInt>.from(versions),
+       tempNextId = nextId;
 
   final String label;
-  final ProjectDocument base;
-  final List<EditOperation> operations = [];
-  ProjectDocument preview;
+  final PanelPreviewSession previewSession;
+  final Map<String, BigInt> tempVersions;
+  int tempNextId;
+
+  String nextPreviewVersion(String key) {
+    final next = (tempVersions[key] ?? BigInt.zero) + BigInt.one;
+    tempVersions[key] = next;
+    return next.toString();
+  }
+
+  String newPreviewId() => 'ai-preview-id-${++tempNextId}';
 }
 
 /// In-memory command stack that uses the official [applyEdit] algebra
@@ -96,12 +110,19 @@ final class MemoryProjectCommandPort implements SessionProjectCommandPort {
   @override
   String? get activeEditSessionLabel => _session?.label;
   @override
-  int get activeEditSessionOpCount => _session?.operations.length ?? 0;
+  int get activeEditSessionOpCount => _session?.previewSession.stepCount ?? 0;
   @override
-  bool get activeEditSessionHasChanges =>
-      _session != null && _session!.preview.hash != _session!.base.hash;
+  bool get activeEditSessionHasChanges {
+    final s = _session;
+    if (s == null || !s.previewSession.hasOperations) return false;
+    final preview = s.previewSession.materialize();
+    return documentContentHashWithoutClocks(preview) !=
+        documentContentHashWithoutClocks(s.previewSession.base);
+  }
+
   @override
-  ProjectDocument get editSessionPreview => _session?.preview ?? _current;
+  ProjectDocument get editSessionPreview =>
+      _session?.previewSession.materialize() ?? _current;
   @override
   bool get manualEditingAvailable => true;
 
@@ -110,35 +131,58 @@ final class MemoryProjectCommandPort implements SessionProjectCommandPort {
     if (_session != null) {
       throw const StudioException('EDIT_SESSION_IN_PROGRESS');
     }
-    _session = _MemoryEditSession(label: label, base: _current);
+    _session = _MemoryEditSession(
+      label: label,
+      base: _current,
+      versions: _versions,
+      nextId: _nextId,
+    );
   }
 
-  @override
-  ProjectDocument previewEditSession(EditOperation operation) {
+  /// Applies a lightweight deferred preview step without immediately paying
+  /// full-document canonicalize/validate; callers read [editSessionPreview]
+  /// when a materialized [ProjectDocument] is needed.
+  void previewEditSessionStep(EditOperation operation) {
     final s = _session;
     if (s == null) {
       throw const StudioException('EDIT_SESSION_NOT_ACTIVE');
     }
-    final tempVersions = Map<String, BigInt>.from(_versions);
-    var tempId = _nextId;
-    final after = applyEdit(
-      s.preview,
-      operation,
-      nextVersion: (key) {
-        final next = (tempVersions[key] ?? BigInt.zero) + BigInt.one;
-        tempVersions[key] = next;
-        return next.toString();
-      },
-      newId: () => 'ai-preview-id-${++tempId}',
-    );
-    s.operations.add(operation);
-    s.preview = after;
-    return after;
+    final savedVersions = Map<String, BigInt>.from(s.tempVersions);
+    final savedNextId = s.tempNextId;
+    try {
+      s.previewSession.previewStep(
+        operation,
+        nextVersion: s.nextPreviewVersion,
+        newId: s.newPreviewId,
+      );
+    } catch (_) {
+      s.tempVersions
+        ..clear()
+        ..addAll(savedVersions);
+      s.tempNextId = savedNextId;
+      rethrow;
+    }
+  }
+
+  /// Backward-compatible synchronous preview step.
+  ///
+  /// Because the [SessionProjectCommandPort] contract returns a validated
+  /// [ProjectDocument] synchronously, each call triggers one cached
+  /// [PanelPreviewSession.materialize]. For high-frequency continuous slider
+  /// streams that only materialize per frame, prefer [previewEditSessionStep]
+  /// followed by reading [editSessionPreview].
+  @override
+  ProjectDocument previewEditSession(EditOperation operation) {
+    previewEditSessionStep(operation);
+    return _session!.previewSession.materialize();
   }
 
   @override
   void cancelEditSession() {
+    final s = _session;
+    if (s == null) return;
     _session = null;
+    s.previewSession.cancel();
   }
 
   @override
@@ -147,14 +191,14 @@ final class MemoryProjectCommandPort implements SessionProjectCommandPort {
     if (s == null) {
       throw const StudioException('EDIT_SESSION_NOT_ACTIVE');
     }
+    final compound = s.previewSession.buildApplyOperation(
+      label: s.label,
+      currentRevision: _current.revision,
+    );
     _session = null;
-    if (s.operations.isEmpty || s.preview.hash == s.base.hash) {
+    if (compound == null) {
       return _current;
     }
-    final compound = CompoundEditOperation(
-      s.operations,
-      label: s.label,
-    );
     return edit(compound, expectedRevision: _current.revision);
   }
 
