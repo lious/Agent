@@ -1,6 +1,7 @@
 import 'package:studio_contracts/studio_contracts.dart';
 
 import 'effect_registry.dart';
+import 's5_clip_mask_effects.dart';
 import 'time.dart';
 
 /// PEC G49: single keyframe on a clip-owned mask's `transform` parameter
@@ -220,6 +221,149 @@ ClipMaskKeyframesSpec? clipMaskTransformKeyframesSpec(
   // delivery frame overlapping this clip evaluates to a singular matrix
   // (|det| <= 1e-12), fail closed for the entire clip so preview and export
   // cannot diverge across frames.
+  final fr = seq['frameRate'];
+  if (fr is Map && fr['n'] is int && fr['d'] is int) {
+    final fps = FrameRate(fr['n'] as int, fr['d'] as int);
+    final clipStart = Q.fromJson(clip['timelineRange']['start']);
+    final clipEnd = clipStart + duration;
+    var idx = fps.frameIndex(clipStart, Rounding.floor);
+    var checked = 0;
+    while (checked < 120000) {
+      final t = fps.frameTime(idx);
+      if (t >= clipEnd) break;
+      if (t >= clipStart) {
+        final mAt = clipMaskTransformAt(spec, t - clipStart);
+        final det = mAt[0] * mAt[3] - mAt[1] * mAt[2];
+        if (!det.isFinite || det.abs() <= 1e-12) _refuse();
+        checked++;
+      }
+      idx += BigInt.one;
+    }
+  }
+
+  return spec;
+}
+
+
+/// PEC G50: returns the admitted transform-keyframed clip mask for [clipId]
+/// when same-clip crop / transform2d / colorBasic effects are active (non-
+/// identity static or G13-admitted hold / linear keyframes), or null when the
+/// clip has no mask, its mask is disabled, its mask has no keyframes, or
+/// same-clip visual effects are absent / disabled / identity & static (handled
+/// by G49). Out-of-subset masks fail closed; invalid same-clip effect
+/// keyframes preserve their G13 error codes.
+ClipMaskKeyframesSpec? clipMaskTransformKeyframesWithEffectsSpec(
+  Map<String, dynamic> project,
+  String clipId,
+) {
+  final found = _findClipAndSeq(project, clipId);
+  if (found == null) return null;
+  final clip = found.clip;
+  final seq = found.seq;
+  final effects = project['effects'] as List;
+  final masks = <Map>[];
+  for (final id in clip['effectIds'] as List) {
+    for (final e in effects) {
+      if (e is Map && e['id'] == id && e['type'] == 'mask') masks.add(e);
+    }
+  }
+  if (masks.isEmpty) return null;
+  if (masks.length > 1) _refuse();
+  final m = masks.single;
+  if (m['enabled'] == false) return null;
+  final rawKeyframes = m['keyframes'];
+  if (rawKeyframes is! List) _refuse();
+  if (rawKeyframes.isEmpty) return null;
+  final owner = m['owner'];
+  if (m['pluginVersion'] != '1.0.0' ||
+      owner is! Map ||
+      owner['kind'] != 'clip' ||
+      owner['id'] != clipId ||
+      m['extensions'] is! Map ||
+      (m['extensions'] as Map).isNotEmpty) {
+    _refuse();
+  }
+  final params = m['parameters'];
+  if (params is! Map ||
+      params.length != _maskParameterKeys.length ||
+      !_maskParameterKeys.every(params.containsKey) ||
+      params['invert'] is! bool ||
+      params['blobHash'] is! String) {
+    _refuse();
+  }
+  final baseTransform = _parseNonSingularMatrix(params['transform']);
+  final duration = Q.fromJson(clip['timelineRange']['duration']);
+  final seen = <String>{};
+  final parsed = <ClipMaskTransformKeyframe>[];
+  for (final k in rawKeyframes) {
+    if (k is! Map) _refuse();
+    if (k['param'] != 'transform') _refuse();
+    if (k['easing'] != null) _refuse();
+    final interp = k['interpolation'];
+    if (interp != 'hold' && interp != 'linear') _refuse();
+    final localTime = Q.fromJson(k['localTime']);
+    if (localTime < Q.of(0) || localTime > duration) {
+      throw const StudioException('KEYFRAME_OUT_OF_RANGE');
+    }
+    if (!seen.add('transform:${localTime.toJson()}')) {
+      throw const StudioException('DUPLICATE_KEYFRAME');
+    }
+    final value = _parseNonSingularMatrix(k['value']);
+    parsed.add(
+      ClipMaskTransformKeyframe(
+        localTime: localTime,
+        value: value,
+        interpolation: interp as String,
+      ),
+    );
+  }
+  parsed.sort((a, b) => a.localTime.compareTo(b.localTime));
+
+  final blobHash = params['blobHash'] as String;
+  Map? blob;
+  for (final b in project['blobs'] as List) {
+    if (b is Map && b['hash'] == blobHash) {
+      blob = b;
+      break;
+    }
+  }
+  if (blob == null) throw const StudioException('REF_NOT_FOUND');
+  if (blob['role'] != 'mask') {
+    throw const StudioException('RESOURCE_ROLE_MISMATCH');
+  }
+
+  // Only handle clips where same-clip crop / transform2d / colorBasic are
+  // active; absent / disabled / identity+static effects stay on G49.
+  if (!clipMaskSameClipEffectsActive(project, clipId)) return null;
+
+  // Validate same-clip visual effect keyframes using G13 / G47 rules,
+  // preserving original G13 error codes.
+  for (final id in clip['effectIds'] as List) {
+    for (final e in effects) {
+      if (e is! Map || e['id'] != id || e['enabled'] == false) continue;
+      final type = e['type'];
+      if (type != 'crop' && type != 'transform2d' && type != 'colorBasic') {
+        continue;
+      }
+      final kf = e['keyframes'];
+      if (kf is! List) _refuse();
+      if (kf.isEmpty) continue;
+      if (type == 'transform2d') {
+        validatedTransformPoints(e, clip);
+      } else {
+        validatedRasterPoints(project, e, clip);
+      }
+    }
+  }
+
+  final spec = ClipMaskKeyframesSpec(
+    blobHash: blobHash,
+    invert: params['invert'] as bool,
+    baseTransform: baseTransform,
+    keyframes: List<ClipMaskTransformKeyframe>.unmodifiable(parsed),
+  );
+
+  // Whole-range delivery-frame singularity check (same invariant as G49).
   final fr = seq['frameRate'];
   if (fr is Map && fr['n'] is int && fr['d'] is int) {
     final fps = FrameRate(fr['n'] as int, fr['d'] as int);
