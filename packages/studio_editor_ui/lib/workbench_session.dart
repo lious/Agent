@@ -1530,10 +1530,23 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     return false;
   }
 
-  /// L3/G56 rule 6: J-K-L changes picture rate only; variable-speed audio is
-  /// not confirmed by the audio side, so the HUD never claims it.
-  String get shuttlePictureOnlyHudNote =>
-      shuttleRate.abs() > 1 ? '仅画面变速，声音保持原速' : '';
+  /// L3b: while playing at a J-K-L shuttle rate other than 1x (reverse
+  /// -1x/-2x or fast-forward >= 2x), program audio is silenced; the shuttle
+  /// is picture-only. 1x playback and the paused state (0) keep the normal
+  /// audio transport.
+  bool get shuttleSilencesProgramAudio =>
+      isPlaying && shuttleRate != 0 && shuttleRate != 1;
+
+  /// L3b (audio review R1 Q2): non-1x J-K-L shuttle is picture-only and
+  /// program audio is paused until the transport returns to 1x. Covers both
+  /// reverse (< 0, including -1x) and fast-forward (>= 2x). Inline, no dialog.
+  String get shuttlePictureOnlyHudNote {
+    if (shuttleRate == 0 || shuttleRate == 1) return '';
+    if (shuttleRate < 0) {
+      return '仅画面倒放，节目声音已暂停，回到 1x 恢复声音';
+    }
+    return '仅画面快进，节目声音已暂停，回到 1x 恢复声音';
+  }
 
   String get shuttleRateHudLabel {
     if (shuttleRate == 0) return '暂停';
