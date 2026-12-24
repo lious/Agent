@@ -53,6 +53,7 @@ export 'package:studio_store/blob_store.dart' show LocalFileGrant;
 export 'package:studio_media/studio_media.dart' show NativeMedia;
 
 part 'edit_gesture.dart';
+part 'edit_session.dart';
 part 'clipboard_workspace.dart';
 
 final class CaptionSidecarWrite {
@@ -107,6 +108,7 @@ final class StudioWorkspace {
   String newEntityId() => _uuid.v7();
   WriterToken? _writer;
   EditGesture? _editGesture;
+  EditSession? _editSession;
   ClipboardPayload? _clipboard;
   BlobStore? _blobs;
   NativeMedia? _media;
@@ -207,6 +209,7 @@ final class StudioWorkspace {
 
   ProjectDocument openDemo() {
     _cancelActiveGesture();
+    _cancelActiveEditSession();
     _clipboard = null;
     clearPreviewProxies();
     _requireMetadata();
@@ -243,6 +246,7 @@ final class StudioWorkspace {
     required String title,
   }) {
     _cancelActiveGesture();
+    _cancelActiveEditSession();
     _clipboard = null;
     clearPreviewProxies();
     _requireMetadata();
@@ -278,6 +282,9 @@ final class StudioWorkspace {
   bool get canRedo =>
       _repository.commandHistory(_activeProjectId).redoUndoCommandId != null;
   ProjectDocument rename(String title, {required BigInt expectedRevision}) {
+    if (_editSession != null) {
+      throw const StudioException('EDIT_SESSION_IN_PROGRESS');
+    }
     stopTimelinePlayback();
     _requireMetadata();
     if (_writer == null) throw const StudioException('PROJECT_NOT_OPEN');
@@ -295,6 +302,9 @@ final class StudioWorkspace {
   }
 
   ProjectDocument undo({required BigInt expectedRevision}) {
+    if (_editSession != null) {
+      throw const StudioException('EDIT_SESSION_IN_PROGRESS');
+    }
     stopTimelinePlayback();
     _requireMetadata();
     if (_writer == null) throw const StudioException('PROJECT_NOT_OPEN');
@@ -322,6 +332,9 @@ final class StudioWorkspace {
     String targetCommandId, {
     required BigInt expectedRevision,
   }) {
+    if (_editSession != null) {
+      throw const StudioException('EDIT_SESSION_IN_PROGRESS');
+    }
     stopTimelinePlayback();
     _requireMetadata();
     if (_writer == null) throw const StudioException('PROJECT_NOT_OPEN');
@@ -340,6 +353,9 @@ final class StudioWorkspace {
   }
 
   ProjectDocument redo({required BigInt expectedRevision}) {
+    if (_editSession != null) {
+      throw const StudioException('EDIT_SESSION_IN_PROGRESS');
+    }
     stopTimelinePlayback();
     _requireMetadata();
     if (_writer == null) throw const StudioException('PROJECT_NOT_OPEN');
@@ -386,6 +402,9 @@ final class StudioWorkspace {
     EditOperation operation, {
     required BigInt expectedRevision,
   }) {
+    if (_editSession != null) {
+      throw const StudioException('EDIT_SESSION_IN_PROGRESS');
+    }
     stopTimelinePlayback();
     _requireMetadata();
     if (_writer == null) throw const StudioException('PROJECT_NOT_OPEN');
@@ -5193,6 +5212,7 @@ final class StudioWorkspace {
         _autosave?.dispose();
         clearPreviewProxies();
         _cancelActiveGesture();
+    _cancelActiveEditSession();
         _clipboard = null;
         _activeProjectId = imported.project.projectId;
         _writer = imported.writer;
@@ -5249,6 +5269,7 @@ final class StudioWorkspace {
     _repository.create(fork);
     _repository.selectProject(fork.projectId);
     _cancelActiveGesture();
+    _cancelActiveEditSession();
     _clipboard = null;
     _activeProjectId = fork.projectId;
     _writer = _repository.acquireWriter(
@@ -6278,6 +6299,7 @@ final class StudioWorkspace {
 
   void close() {
     _cancelActiveGesture();
+    _cancelActiveEditSession();
     _clipboard = null;
     cancelResourceImport();
     stopTimelinePlayback();

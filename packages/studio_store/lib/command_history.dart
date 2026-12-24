@@ -79,6 +79,16 @@ extension CommandHistory on DocumentRepository {
         }
         undo.add(redo.removeLast().target);
       } else {
+        if (payload['kind'] == 'compoundEdit') {
+          if (payload['transactionVersion'] != 1 ||
+              payload['label'] is! String ||
+              payload['steps'] is! List ||
+              !(payload['steps'] as List).every(
+                (s) => s is Map<String, dynamic> && s['kind'] is String,
+              )) {
+            throw const StudioException('HISTORY_FORMAT_UNSUPPORTED');
+          }
+        }
         // Legacy undoLatest is a real historical restore transition. Preserve it
         // as an undoable chronological command, NOT a fabricated modern cursor.
         undo.add(id);
