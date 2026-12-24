@@ -15,7 +15,10 @@ import 'audio_diagnostics_dock.dart';
 import 'inspector_audio_gain_keyframe_controls.dart';
 import 'inspector_raster_keyframe_controls.dart';
 import 'sequence_background_rgba_strip.dart';
+import 'audio_envelope_loudness_strip.dart';
 import 'audio_loudness_limiter_panel.dart';
+import 'audio_mixer_keyframes_strip.dart';
+import 'caption_batch_diagnostics_panel.dart';
 import 'caption_delivery_diagnostics_dock.dart';
 import 'phase6_workbench_panels.dart';
 import 'closed_items_entry_shell.dart';
@@ -291,6 +294,23 @@ class ProfessionalInspector extends StatelessWidget {
               if (loudnessController != null)
                 AudioLoudnessLimiterPanel(controller: loudnessController!),
               InspectorAudioGainKeyframeControls(controller: c),
+              _CollapsibleMountedPanelSection(
+                toggleKey: const Key('m4-mount-a5-toggle'),
+                bodyKey: const Key('m4-mount-a5-body'),
+                title: '轨道静音/独奏与音量关键帧（A5）',
+                subtitle: 'SetAudioTrackState · SetGainKeyframe · 1 步撤销',
+                child: AudioMixerKeyframesStrip(controller: c),
+              ),
+              _CollapsibleMountedPanelSection(
+                toggleKey: const Key('m4-mount-a6-toggle'),
+                bodyKey: const Key('m4-mount-a6-body'),
+                title: '淡入淡出包络、主总线与响度诊断（A6）',
+                subtitle: 'CompoundEditOperation · SetMasterAudio · 5 锁常驻',
+                child: AudioEnvelopeLoudnessStrip(
+                  controller: c,
+                  loudnessController: loudnessController,
+                ),
+              ),
               AudioDiagnosticsDock(data: audioDiagnostics),
               ...phase6LoudnessWidgets(c),
               ...phase8VoiceEnhanceWidgets(c),
@@ -322,6 +342,13 @@ class ProfessionalInspector extends StatelessWidget {
             '动态字幕' => [
               ..._caption(context, c),
               InspectorCaptionStyleControls(controller: c),
+              _CollapsibleMountedPanelSection(
+                toggleKey: const Key('m4-mount-c2-toggle'),
+                bodyKey: const Key('m4-mount-c2-body'),
+                title: '批量字幕编辑与 I-010 诊断（C2）',
+                subtitle: '重叠检测 · 零烧录 · 手改保护 · SRT/VTT/ASS',
+                child: CaptionBatchDiagnosticsPanel(controller: c),
+              ),
               CaptionDeliveryDiagnosticsDock(
                 data: captionDeliveryDiagnostics,
               ),
@@ -1691,6 +1718,112 @@ class _InspectorClipMaskControlsState extends State<InspectorClipMaskControls> {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+
+class _CollapsibleMountedPanelSection extends StatefulWidget {
+  const _CollapsibleMountedPanelSection({
+    required this.toggleKey,
+    required this.bodyKey,
+    required this.title,
+    required this.subtitle,
+    required this.child,
+  });
+
+  final Key toggleKey;
+  final Key bodyKey;
+  final String title;
+  final String subtitle;
+  final Widget child;
+
+  @override
+  State<_CollapsibleMountedPanelSection> createState() =>
+      _CollapsibleMountedPanelSectionState();
+}
+
+class _CollapsibleMountedPanelSectionState
+    extends State<_CollapsibleMountedPanelSection> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: const Color(EditingBayTokens.surfaceRaised),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: const Color(EditingBayTokens.hairline)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Semantics(
+              button: true,
+              label: widget.title,
+              child: InkWell(
+                key: widget.toggleKey,
+                borderRadius: BorderRadius.circular(8),
+                onTap: () => setState(() => _expanded = !_expanded),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minWidth: EditingBayTokens.minTouch,
+                    minHeight: EditingBayTokens.minTouch,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                widget.title,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(EditingBayTokens.textPrimary),
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                widget.subtitle,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: Color(EditingBayTokens.textSecondary),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(
+                          _expanded ? Icons.expand_less : Icons.expand_more,
+                          size: 18,
+                          color: const Color(EditingBayTokens.textSecondary),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            if (_expanded)
+              Padding(
+                key: widget.bodyKey,
+                padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                child: widget.child,
+              ),
+          ],
+        ),
       ),
     );
   }
