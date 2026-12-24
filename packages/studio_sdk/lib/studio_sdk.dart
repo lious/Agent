@@ -2234,6 +2234,7 @@ final class StudioWorkspace {
         break;
       }
     }
+    StillRgbaImage? transparentStill;
     if (asset != null && asset['kind'] == 'image') {
       final hash = asset['originalBlobHash'];
       if (hash is! String) {
@@ -2245,7 +2246,18 @@ final class StudioWorkspace {
           ? !img.hasTransparency
           : _isOpaqueNoTrnsPng(bytes);
       if (!opaque) {
-        throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+        // PEC G51: decodable transparent still whose decoded size equals the
+        // frame size is admitted on non-transition legs (handled below with the
+        // G40 / G42 still-alpha pixel paths). Undeterminable stills and
+        // decoded-size != frame-size transparent stills stay fail-closed.
+        if (img != null &&
+            img.hasTransparency &&
+            img.width == frame.width &&
+            img.height == frame.height) {
+          transparentStill = img;
+        } else {
+          throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+        }
       }
     }
     Map? clip;
@@ -2285,6 +2297,40 @@ final class StudioWorkspace {
     }
     if (mask.width != frame.width || mask.height != frame.height) {
       throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+    }
+    if (transparentStill != null) {
+      // PEC G51 (G50 subset): Dart-decoded straight RGBA (native drops still
+      // alpha), evaluated mask transform passed directly (identity included;
+      // G42 delegates identity to G35). No YUV420 round trip, as G42.
+      final coverage = resampleStillAlphaTransformedMaskWithEffects(
+        rgba: transparentStill.rgba,
+        width: transparentStill.width,
+        height: transparentStill.height,
+        maskGray: mask.gray,
+        maskWidth: mask.width,
+        maskHeight: mask.height,
+        maskTransform: transform,
+        invert: spec.invert,
+        transform2d: point.transform2d,
+        rasterEffects: point.rasterEffects,
+      );
+      final stillRgba = layerCoverage
+          ? coverage
+          : composeStillAlphaBlackComposite(
+              rgba: coverage,
+              width: transparentStill.width,
+              height: transparentStill.height,
+              opacityQ16: point.opacityQ16,
+            );
+      return SourcePreviewFrame({
+        'width': frame.width,
+        'height': frame.height,
+        'rgba': stillRgba,
+        'pts': frame.pts.toString(),
+        'startPts': frame.startPts.toString(),
+        'timeBase': frame.timeBase.toJson(),
+        'packetsRead': frame.packetsRead,
+      });
     }
     final source = await previewAssetSource(
       assetId,
@@ -2387,6 +2433,7 @@ final class StudioWorkspace {
       throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
     }
     final assetId = point.assetId;
+    StillRgbaImage? transparentStill;
     if (assetId != null) {
       Map? asset;
       for (final a in assetJson['assets'] as List) {
@@ -2406,7 +2453,18 @@ final class StudioWorkspace {
             ? !img.hasTransparency
             : _isOpaqueNoTrnsPng(bytes);
         if (!opaque) {
-          throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+          // PEC G51: decodable transparent still whose decoded size equals the
+          // frame size is admitted on non-transition legs (handled below with the
+          // G40 / G42 still-alpha pixel paths). Undeterminable stills and
+          // decoded-size != frame-size transparent stills stay fail-closed.
+          if (img != null &&
+              img.hasTransparency &&
+              img.width == frame.width &&
+              img.height == frame.height) {
+            transparentStill = img;
+          } else {
+            throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+          }
         }
       }
     }
@@ -2447,6 +2505,42 @@ final class StudioWorkspace {
     }
     if (mask.width != frame.width || mask.height != frame.height) {
       throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+    }
+    if (transparentStill != null) {
+      // PEC G51 (G49 subset): Dart-decoded straight RGBA (native drops still
+      // alpha), evaluated mask transform passed directly (identity included;
+      // G40 delegates identity to G28). No YUV420 round trip, as G40.
+      final stillRgba = layerCoverage
+          ? composeStillAlphaTransformedMaskCoverageLayer(
+              rgba: transparentStill.rgba,
+              width: transparentStill.width,
+              height: transparentStill.height,
+              maskGray: mask.gray,
+              maskWidth: mask.width,
+              maskHeight: mask.height,
+              transform: transform,
+              invert: spec.invert,
+            )
+          : composeStillAlphaTransformedMaskBlackComposite(
+              rgba: transparentStill.rgba,
+              width: transparentStill.width,
+              height: transparentStill.height,
+              maskGray: mask.gray,
+              maskWidth: mask.width,
+              maskHeight: mask.height,
+              transform: transform,
+              opacityQ16: point.opacityQ16,
+              invert: spec.invert,
+            );
+      return SourcePreviewFrame({
+        'width': frame.width,
+        'height': frame.height,
+        'rgba': stillRgba,
+        'pts': frame.pts.toString(),
+        'startPts': frame.startPts.toString(),
+        'timeBase': frame.timeBase.toJson(),
+        'packetsRead': frame.packetsRead,
+      });
     }
     final Uint8List rgba;
     if (isIdentityMaskTransform(transform)) {
