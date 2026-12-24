@@ -880,7 +880,7 @@ Future<void> showProfessionalQueue(
                   DropdownButtonFormField<String>(
                     isExpanded: true,
                     key: const Key('export-resolution'),
-                    value: exportResolutionKey,
+                    initialValue: exportResolutionKey,
                     decoration: const InputDecoration(
                       labelText: 'Export resolution (design 3.10)',
                     ),
@@ -930,7 +930,7 @@ Future<void> showProfessionalQueue(
                   DropdownButtonFormField<String>(
                     isExpanded: true,
                     key: const Key('export-frame-rate'),
-                    value: exportFrameRateKey,
+                    initialValue: exportFrameRateKey,
                     decoration: const InputDecoration(
                       labelText: 'Export frame rate',
                     ),
@@ -952,7 +952,7 @@ Future<void> showProfessionalQueue(
                   DropdownButtonFormField<String>(
                     isExpanded: true,
                     key: const Key('export-audio-sample-rate'),
-                    value: exportAudioSampleRateKey,
+                    initialValue: exportAudioSampleRateKey,
                     decoration: const InputDecoration(
                       labelText:
                           'Export audio sample rate (file; program stays 48 kHz)',
@@ -974,7 +974,7 @@ Future<void> showProfessionalQueue(
                   DropdownButtonFormField<String>(
                     isExpanded: true,
                     key: const Key('export-video-bitrate-tier'),
-                    value: exportVideoBitrateTierKey.isEmpty
+                    initialValue: exportVideoBitrateTierKey.isEmpty
                         ? ''
                         : exportVideoBitrateTierKey,
                     decoration: const InputDecoration(

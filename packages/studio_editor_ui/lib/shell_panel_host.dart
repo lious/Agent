@@ -44,8 +44,8 @@ final class ShellPanelControllers {
     ModelPackTransferDelegate? packTransferDelegate,
     CollabProjectPort? collabPort,
     ProjectCommandPort? projectPort,
-    Widget? nativePeerPanel,
-    bool pairingIsWeb = false,
+    this.nativePeerPanel,
+    this.pairingIsWeb = false,
     this.computeSchedule,
     peer_compute.ComputeSessionCoordinator? computeCoordinator,
     Listenable? computeScheduleTrigger,
@@ -90,8 +90,6 @@ final class ShellPanelControllers {
       deviceId: 'desktop-shell',
       deviceLabel: 'Desktop shell',
     );
-    this.nativePeerPanel = nativePeerPanel;
-    this.pairingIsWeb = pairingIsWeb;
     subscription = EditorSubscriptionController();
     cloud = EditorCloudGatewayController(billing: subscription.service);
     compliance = EditorComplianceController();
