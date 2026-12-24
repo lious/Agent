@@ -330,3 +330,94 @@ final class WorkbenchPlaybackClock {
     _monotonicAnchorPlayheadUs = 0;
   }
 }
+
+/// Pure-Dart single-flight "drop-old-keep-latest" coalescer for high-frequency
+/// playhead scrubbing and live parameter drags (PEC Slice L2 / G55).
+///
+/// Guarantees:
+/// - At most ONE async task runs at any instant ([maxConcurrent] <= 1).
+/// - Requests arriving while a task is in flight never launch a concurrent run;
+///   they bump [generation], increment [coalescedCount], and mark [hasPending].
+/// - As soon as the in-flight task finishes (or throws), if [hasPending] is
+///   true and [canContinue] still holds, exactly ONE follow-up run starts to
+///   settle on the latest target.
+/// - Callers check [isCurrent] after every `await` so superseded runs never
+///   overwrite state with stale frames.
+final class SingleFlightLatestCoalescer {
+  int _generation = 0;
+  bool _inFlight = false;
+  bool _pending = false;
+  int _startedCount = 0;
+  int _coalescedCount = 0;
+  int _currentConcurrent = 0;
+  int _maxConcurrent = 0;
+
+  Future<void> Function(int generation)? _latestTask;
+  bool Function()? _latestCanContinue;
+  void Function(Object error, StackTrace stackTrace)? _latestOnError;
+
+  bool get isInFlight => _inFlight;
+  bool get hasPending => _pending;
+  int get generation => _generation;
+  int get startedCount => _startedCount;
+  int get coalescedCount => _coalescedCount;
+  int get maxConcurrent => _maxConcurrent;
+
+  bool isCurrent(int generation) => generation == _generation;
+
+  void request(
+    Future<void> Function(int generation) task, {
+    bool Function()? canContinue,
+    void Function(Object error, StackTrace stackTrace)? onError,
+  }) {
+    _generation++;
+    _latestTask = task;
+    _latestCanContinue = canContinue;
+    _latestOnError = onError;
+    if (_inFlight) {
+      _pending = true;
+      _coalescedCount++;
+      return;
+    }
+    _drain();
+  }
+
+  Future<void> _drain() async {
+    if (_inFlight) return;
+    _inFlight = true;
+    try {
+      while (true) {
+        final canContinue = _latestCanContinue;
+        if (canContinue != null && !canContinue()) {
+          _pending = false;
+          break;
+        }
+        final task = _latestTask;
+        if (task == null) {
+          _pending = false;
+          break;
+        }
+        _pending = false;
+        final gen = _generation;
+        _startedCount++;
+        _currentConcurrent++;
+        if (_currentConcurrent > _maxConcurrent) {
+          _maxConcurrent = _currentConcurrent;
+        }
+        try {
+          await task(gen);
+        } catch (error, stackTrace) {
+          final handler = _latestOnError;
+          if (handler != null) {
+            handler(error, stackTrace);
+          }
+        } finally {
+          _currentConcurrent--;
+        }
+        if (!_pending) break;
+      }
+    } finally {
+      _inFlight = false;
+    }
+  }
+}

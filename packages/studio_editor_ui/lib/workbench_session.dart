@@ -1483,8 +1483,13 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   void cancelPanelSession() {
     final active = _panelSession;
     if (active == null) return;
+    final prevPlayheadUs = playheadUs;
     _panelSession = null;
     _restore(active.base);
+    if (isPlaying && playheadUs != prevPlayheadUs) {
+      playbackClock.stop();
+      _lastClockDeliveryFrameIndex = null;
+    }
     notifyListeners();
   }
 
