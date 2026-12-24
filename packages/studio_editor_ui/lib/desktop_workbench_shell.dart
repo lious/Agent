@@ -374,7 +374,7 @@ class _TopBar extends StatelessWidget {
                         tooltip: profile.showShortcutBadges
                             ? '撤销 $modifier+Z'
                             : '撤销',
-                        onPressed: session.canUndo ? session.undo : null,
+                        onPressed: (!session.hasActivePanelSession && session.canUndo) ? session.undo : null,
                       ),
                       _iconAction(
                         key: 'workbench-redo',
@@ -382,7 +382,7 @@ class _TopBar extends StatelessWidget {
                         tooltip: profile.showShortcutBadges
                             ? '重做 $modifier+Shift+Z'
                             : '重做',
-                        onPressed: session.canRedo ? session.redo : null,
+                        onPressed: (!session.hasActivePanelSession && session.canRedo) ? session.redo : null,
                       ),
                       if (!tight)
                         Text(

@@ -9,7 +9,7 @@ import 'package:studio_editor_ui/creation_drafts.dart';
 
 /// One shared [ProjectCommandPort] per open draft. Edits mutate this port and
 /// are written back into [CreationDraft.project], preserving workbench fields.
-final class DraftBoundProjectPort implements ProjectCommandPort {
+final class DraftBoundProjectPort implements SessionProjectCommandPort {
   DraftBoundProjectPort._(this.draftId, this._port, this._persist);
 
   final String draftId;
@@ -77,7 +77,42 @@ final class DraftBoundProjectPort implements ProjectCommandPort {
   @override
   bool get canRedo => _port.canRedo;
   @override
+  int get undoDepth => _port.undoDepth;
+  @override
+  int get redoDepth => _port.redoDepth;
+  @override
+  bool get hasActiveEditSession => _port.hasActiveEditSession;
+  @override
+  String? get activeEditSessionLabel => _port.activeEditSessionLabel;
+  @override
+  int get activeEditSessionOpCount => _port.activeEditSessionOpCount;
+  @override
+  bool get activeEditSessionHasChanges => _port.activeEditSessionHasChanges;
+  @override
+  ProjectDocument get editSessionPreview => _port.editSessionPreview;
+  @override
   bool get manualEditingAvailable => _port.manualEditingAvailable;
+
+  @override
+  void beginEditSession({String label = ''}) =>
+      _port.beginEditSession(label: label);
+
+  @override
+  ProjectDocument previewEditSession(EditOperation operation) =>
+      _port.previewEditSession(operation);
+
+  @override
+  void cancelEditSession() => _port.cancelEditSession();
+
+  @override
+  Future<ProjectDocument> commitEditSession() async {
+    final beforeRev = _port.current.revision;
+    final next = await _port.commitEditSession();
+    if (next.revision != beforeRev) {
+      _persist(next);
+    }
+    return next;
+  }
 
   @override
   Future<ProjectDocument> edit(

@@ -34,10 +34,37 @@ abstract class ProjectCommandPort {
   Future<ProjectDocument> redo({required BigInt expectedRevision});
 }
 
+/// Extended command-stack port supporting transactional panel EditSessions
+/// (Slice U2: MemoryProjectCommandPort & DraftBoundProjectPort).
+abstract interface class SessionProjectCommandPort implements ProjectCommandPort {
+  int get undoDepth;
+  int get redoDepth;
+  bool get hasActiveEditSession;
+  String? get activeEditSessionLabel;
+  int get activeEditSessionOpCount;
+  bool get activeEditSessionHasChanges;
+  ProjectDocument get editSessionPreview;
+
+  void beginEditSession({String label = ''});
+  ProjectDocument previewEditSession(EditOperation operation);
+  void cancelEditSession();
+  Future<ProjectDocument> commitEditSession();
+}
+
+final class _MemoryEditSession {
+  _MemoryEditSession({required this.label, required this.base})
+      : preview = base;
+
+  final String label;
+  final ProjectDocument base;
+  final List<EditOperation> operations = [];
+  ProjectDocument preview;
+}
+
 /// In-memory command stack that uses the official [applyEdit] algebra
 /// and bumps revision once per successful mutation, matching the
 /// browser store's content-hash + revision rule.
-final class MemoryProjectCommandPort implements ProjectCommandPort {
+final class MemoryProjectCommandPort implements SessionProjectCommandPort {
   MemoryProjectCommandPort(ProjectDocument seed) : _current = seed {
     _ingestVersions(seed);
   }
@@ -45,6 +72,7 @@ final class MemoryProjectCommandPort implements ProjectCommandPort {
   ProjectDocument _current;
   final _undo = <ProjectDocument>[];
   final _redo = <ProjectDocument>[];
+  _MemoryEditSession? _session;
   final _versions = <String, BigInt>{};
   var _nextId = 0;
 
@@ -55,13 +83,84 @@ final class MemoryProjectCommandPort implements ProjectCommandPort {
   @override
   bool get canRedo => _redo.isNotEmpty;
   @override
+  int get undoDepth => _undo.length;
+  @override
+  int get redoDepth => _redo.length;
+  @override
+  bool get hasActiveEditSession => _session != null;
+  @override
+  String? get activeEditSessionLabel => _session?.label;
+  @override
+  int get activeEditSessionOpCount => _session?.operations.length ?? 0;
+  @override
+  bool get activeEditSessionHasChanges =>
+      _session != null && _session!.preview.hash != _session!.base.hash;
+  @override
+  ProjectDocument get editSessionPreview => _session?.preview ?? _current;
+  @override
   bool get manualEditingAvailable => true;
+
+  @override
+  void beginEditSession({String label = ''}) {
+    if (_session != null) {
+      throw const StudioException('EDIT_SESSION_IN_PROGRESS');
+    }
+    _session = _MemoryEditSession(label: label, base: _current);
+  }
+
+  @override
+  ProjectDocument previewEditSession(EditOperation operation) {
+    final s = _session;
+    if (s == null) {
+      throw const StudioException('EDIT_SESSION_NOT_ACTIVE');
+    }
+    final tempVersions = Map<String, BigInt>.from(_versions);
+    var tempId = _nextId;
+    final after = applyEdit(
+      s.preview,
+      operation,
+      nextVersion: (key) {
+        final next = (tempVersions[key] ?? BigInt.zero) + BigInt.one;
+        tempVersions[key] = next;
+        return next.toString();
+      },
+      newId: () => 'ai-preview-id-${++tempId}',
+    );
+    s.operations.add(operation);
+    s.preview = after;
+    return after;
+  }
+
+  @override
+  void cancelEditSession() {
+    _session = null;
+  }
+
+  @override
+  Future<ProjectDocument> commitEditSession() async {
+    final s = _session;
+    if (s == null) {
+      throw const StudioException('EDIT_SESSION_NOT_ACTIVE');
+    }
+    _session = null;
+    if (s.operations.isEmpty || s.preview.hash == s.base.hash) {
+      return _current;
+    }
+    final compound = CompoundEditOperation(
+      s.operations,
+      label: s.label,
+    );
+    return edit(compound, expectedRevision: _current.revision);
+  }
 
   @override
   Future<ProjectDocument> edit(
     EditOperation operation, {
     required BigInt expectedRevision,
   }) async {
+    if (_session != null) {
+      throw const StudioException('EDIT_SESSION_IN_PROGRESS');
+    }
     if (_current.revision != expectedRevision) {
       throw const StudioException('REVISION_CONFLICT');
     }
@@ -85,6 +184,9 @@ final class MemoryProjectCommandPort implements ProjectCommandPort {
 
   @override
   Future<ProjectDocument> undo({required BigInt expectedRevision}) async {
+    if (_session != null) {
+      throw const StudioException('EDIT_SESSION_IN_PROGRESS');
+    }
     if (_current.revision != expectedRevision) {
       throw const StudioException('REVISION_CONFLICT');
     }
@@ -102,6 +204,9 @@ final class MemoryProjectCommandPort implements ProjectCommandPort {
 
   @override
   Future<ProjectDocument> redo({required BigInt expectedRevision}) async {
+    if (_session != null) {
+      throw const StudioException('EDIT_SESSION_IN_PROGRESS');
+    }
     if (_current.revision != expectedRevision) {
       throw const StudioException('REVISION_CONFLICT');
     }
