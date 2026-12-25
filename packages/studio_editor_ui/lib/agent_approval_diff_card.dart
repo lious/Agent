@@ -1329,6 +1329,19 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
   );
   if (ag12Plan != null) return ag12Plan;
 
+  // P1 (AG13). Compound clip make / nest upgrade. After O1 (AG12) and before
+  // K1 (AG8). Marker prompts that mention 复合片段 stay on marker.set.
+  final ag13Plan = _ag13BuildNestPlan(
+    trimmed: trimmed,
+    lower: lower,
+    json: json,
+    selected: ag5ValidSelected,
+    selectedClipIds: selectedClipIds,
+    step: ag6Step,
+    unrecognized: unrecognizedPlan,
+  );
+  if (ag13Plan != null) return ag13Plan;
+
   // K1 (AG8). Keyframe intent -> timeline.keyframe.* (placed after 1 caption
   // and before 2 marker, so 「关键帧打点」 never falls into marker.set and
   // 「删除…关键帧」 never falls into clip.delete). Once the prompt mentions
@@ -4157,4 +4170,155 @@ TimelineEditPlan? _ag12BuildMaskPlan({
     args['enabled'] = current['enabled'] != false;
   }
   return step('s1-mask-set', 'timeline.mask.set', args);
+}
+
+final _ag13CompoundRe = RegExp(r'复合片段|嵌套|\bcompound\b|\bnest(?:ed)?\b', caseSensitive: false);
+final _ag13WritebackRe = RegExp(r'写回|提交嵌套|writeback', caseSensitive: false);
+final _ag13KeyframeRe = RegExp(r'关键帧|keyframe', caseSensitive: false);
+final _ag13UncompoundRe = RegExp(
+  r'解除复合|取消复合|拆开复合|解散复合|分离复合|释放复合|uncompound|decompose',
+  caseSensitive: false,
+);
+final _ag13RenameRe = RegExp(r'重命名|改名|rename', caseSensitive: false);
+final _ag13UpgradeRe = RegExp(r'升级|更新版本|同步版本|upgrade', caseSensitive: false);
+final _ag13DeleteRe = RegExp(r'删除|删掉|移除|去掉|\bremove\b|\bdelete\b', caseSensitive: false);
+final _ag13CreateRe = RegExp(r'新建|创建|生成|合成|打包|合并为|做成|\bmake\b|\bcreate\b', caseSensitive: false);
+final _ag13UngroupRe = RegExp(r'取消编组');
+final _ag13NameCueRe = RegExp(
+  r'(命名为|名为|名称|叫做|叫|named|called)\s*[：:]?\s*(.*)$',
+  caseSensitive: false,
+);
+final _ag13QuoteRe = RegExp(r'「([^」]*)」|“([^”]*)”|"([^"]*)"');
+final _ag13FitRe = RegExp(r'适配|适应时长|保持时间线时长|\bfit\b', caseSensitive: false);
+final _ag13TrimPolicyRe = RegExp(r'裁剪时长|截断|\btrim\b', caseSensitive: false);
+final _ag13RippleRe = RegExp(r'波纹|推移后续|\bripple\b', caseSensitive: false);
+final _ag13TrackRe = RegExp(r'轨道|\btrack\b', caseSensitive: false);
+final _ag13VersionRe = RegExp(r'(?:版本|version)\s*[：:]?\s*([0-9]+)', caseSensitive: false);
+
+TimelineEditPlan? _ag13BuildNestPlan({
+  required String trimmed,
+  required String lower,
+  required Map<String, dynamic> json,
+  required List<({String id, String kind, Map item})> selected,
+  required List<String>? selectedClipIds,
+  required TimelineEditPlan Function(String, String, Map<String, Object?>) step,
+  required TimelineEditPlan Function() unrecognized,
+}) {
+  if (!_ag13CompoundRe.hasMatch(trimmed)) return null;
+  // Keep 「添加标记 复合片段」 on the existing marker branch.
+  if (trimmed.contains('标记') || lower.contains('marker')) return null;
+
+  bool selectionHasCaption() {
+    final captionIds = <String>{};
+    for (final raw in (json['captions'] as List? ?? const [])) {
+      if (raw is Map && raw['id'] is String) captionIds.add(raw['id'] as String);
+    }
+    if (selectedClipIds != null) {
+      for (final id in selectedClipIds) {
+        if (captionIds.contains(id)) return true;
+      }
+    }
+    for (final sel in selected) {
+      if (sel.kind == 'caption') return true;
+    }
+    return false;
+  }
+
+  bool selectionIncomplete() {
+    if (selectionHasCaption()) return true;
+    if (selectedClipIds == null) return selected.isEmpty;
+    final unique = <String>{...selectedClipIds};
+    return unique.length != selected.length;
+  }
+
+  if (_ag13WritebackRe.hasMatch(trimmed)) return unrecognized();
+  if (_ag13KeyframeRe.hasMatch(trimmed)) return unrecognized();
+  if (_ag13UncompoundRe.hasMatch(trimmed)) return unrecognized();
+  if (_ag13RenameRe.hasMatch(trimmed)) return unrecognized();
+
+  if (_ag13UpgradeRe.hasMatch(trimmed)) {
+    if (selected.isEmpty || selectionIncomplete()) return unrecognized();
+    if (_ag13TrackRe.hasMatch(trimmed)) return unrecognized();
+    final policies = <String>[
+      if (_ag13FitRe.hasMatch(trimmed)) 'fit',
+      if (_ag13TrimPolicyRe.hasMatch(trimmed)) 'trim',
+      if (_ag13RippleRe.hasMatch(trimmed)) 'ripple',
+    ];
+    if (policies.length != 1) return unrecognized();
+
+    final fromVersions = <String>{};
+    final childIds = <String>{};
+    for (final sel in selected) {
+      final source = sel.item['source'];
+      if (source is! Map || source['kind'] != 'sequence') return unrecognized();
+      final version = source['version'];
+      final id = source['id'];
+      if (version is! String || id is! String) return unrecognized();
+      fromVersions.add(version);
+      childIds.add(id);
+    }
+    if (fromVersions.length != 1 || childIds.length != 1) return unrecognized();
+    final fromVersion = fromVersions.single;
+    final childId = childIds.single;
+    final matches = <Map>[
+      for (final raw in (json['sequences'] as List? ?? const []))
+        if (raw is Map && raw['id'] == childId) raw,
+    ];
+    if (matches.length != 1) return unrecognized();
+    final toVersion = matches.single['version'];
+    if (toVersion is! String) return unrecognized();
+    if (fromVersion == toVersion) return unrecognized();
+    final explicit = _ag13VersionRe.firstMatch(trimmed);
+    if (explicit != null && explicit.group(1) != toVersion) return unrecognized();
+
+    return step('s1-nest-upgrade', 'timeline.nest.upgrade', {
+      'clipIds': [for (final sel in selected) sel.id],
+      'fromVersion': fromVersion,
+      'toVersion': toVersion,
+      'lengthPolicy': policies.single,
+    });
+  }
+
+  if (_ag13DeleteRe.hasMatch(trimmed) && !_ag13CreateRe.hasMatch(trimmed)) {
+    return unrecognized();
+  }
+  if (_ag13UngroupRe.hasMatch(trimmed)) return unrecognized();
+
+  final creates = _ag13CreateRe.hasMatch(trimmed);
+  final bareCompound = trimmed.contains('复合片段') ||
+      RegExp(r'\bcompound\b', caseSensitive: false).hasMatch(trimmed);
+  if (!creates && !bareCompound) return unrecognized();
+  // Bare 「嵌套」 without a create verb is not a make request.
+  if (!creates && !trimmed.contains('复合片段') &&
+      !RegExp(r'\bcompound\b', caseSensitive: false).hasMatch(trimmed)) {
+    return unrecognized();
+  }
+
+  if (selected.isEmpty || selectionIncomplete()) return unrecognized();
+
+  String? cueName;
+  var cuePresent = false;
+  final cue = _ag13NameCueRe.firstMatch(trimmed);
+  if (cue != null) {
+    cuePresent = true;
+    cueName = (cue.group(2) ?? '').trim();
+  }
+  String? quoteName;
+  var quotePresent = false;
+  final quote = _ag13QuoteRe.firstMatch(trimmed);
+  if (quote != null) {
+    quotePresent = true;
+    quoteName = (quote.group(1) ?? quote.group(2) ?? quote.group(3) ?? '').trim();
+  }
+  if (cuePresent && quotePresent && cueName != quoteName) return unrecognized();
+  String name = '复合片段';
+  if (cuePresent || quotePresent) {
+    name = (cuePresent ? cueName : quoteName) ?? '';
+    if (name.isEmpty || name.length > 256) return unrecognized();
+  }
+
+  return step('s1-nest-make-compound', 'timeline.nest.makeCompound', {
+    'clipIds': [for (final sel in selected) sel.id],
+    'name': name,
+  });
 }
