@@ -1,9 +1,10 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_document/caption.dart';
 import 'package:studio_document/caption_sidecar_bundle.dart';
 import 'package:studio_document/caption_sidecar_delivery_manifest.dart';
 import 'package:studio_document/caption_sidecar_delivery_package.dart';
+import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 
 enum _PackageViewFilter { all, included, excluded }
 
@@ -31,6 +32,53 @@ class CaptionSidecarDeliveryPackageStrip extends StatefulWidget {
        bundle = null,
        preassembledPackage = package;
 
+  static const List<String> permanentHonestyLocks = <String>[
+    'burnedIntoMp4OrPreview=false',
+    'claimsArbitraryAssLosslessRoundtrip=false',
+    'asrNeverOverwritesManual=true',
+    'hasAnyRealDeviceVerification=false',
+    'sixPlatformVerified=false',
+    'previewExportConsistent=false',
+    'i023Closed=false',
+  ];
+
+  /// Pure static, zero-timestamp deterministic summary of a delivery package
+  /// and its SHA-256 verification result.
+  static String buildDeterministicPackageSummaryText(
+    CaptionSidecarDeliveryPackage package,
+    CaptionSidecarPackageVerificationResult verification,
+  ) {
+    final totalBytes = package.includedFiles.fold<int>(
+      0,
+      (sum, f) => sum + f.byteLength,
+    );
+    final lines = <String>[
+      'schema=studio.captionSidecarDeliveryPackage.v1',
+      'verificationSchema=studio.captionSidecarPackageVerification.v1',
+      'deliveryLabel=${package.deliveryLabel}',
+      'baseFileName=${package.baseFileName}',
+      'integrityValid=${verification.valid}',
+      'mismatchCount=${verification.mismatchReasons.length}',
+      if (!verification.valid) ...<String>[
+        'expectedPackageSha256=${verification.expectedPackageSha256}',
+        'actualPackageSha256=${verification.actualPackageSha256}',
+        for (final reason in verification.mismatchReasons) 'mismatch=$reason',
+      ],
+      'includedCount=${package.includedFiles.length}',
+      'excludedCount=${package.excludedFormats.length}',
+      'totalUtf8Bytes=$totalBytes',
+      'packageSha256=${package.packageSha256}',
+      'manifestSha256=${package.manifestSha256}',
+      'sourceReadinessSha256=${package.sourceReadinessSha256}',
+      for (final file in package.includedFiles)
+        'included.${file.format.name}=fileName:${file.fileName}|verdict:${file.verdict.name}|bytes:${file.byteLength}|sha256:${file.contentSha256}|warnings:${file.warningCodes.join(",")}',
+      for (final excluded in package.excludedFormats)
+        'excluded.${excluded.format.name}=blocking:${excluded.blockingIssues.join(",")}',
+      ...permanentHonestyLocks,
+    ];
+    return lines.join('\n');
+  }
+
   final String? baseFileName;
   final CaptionSidecarDeliveryManifest? manifest;
   final CaptionSidecarBundleResult? bundle;
@@ -48,12 +96,26 @@ class _CaptionSidecarDeliveryPackageStripState
   static const Color _borderColor = Color(EditingBayTokens.hairline);
   static const Color _textPrimary = Color(EditingBayTokens.textPrimary);
   static const Color _textSecondary = Color(EditingBayTokens.textSecondary);
+  static const Color _accentColor = Color(EditingBayTokens.accent);
+  static const Color _onAccentColor = Color(EditingBayTokens.onAccent);
   static const Color _accentReady = Color(EditingBayTokens.statusOk);
   static const Color _accentWarn = Color(EditingBayTokens.statusWarn);
   static const Color _accentBlock = Color(EditingBayTokens.statusError);
 
   _PackageViewFilter _filter = _PackageViewFilter.all;
   final Set<CaptionFormat> _expandedPreviews = <CaptionFormat>{};
+  bool _copiedSummary = false;
+
+  @override
+  void didUpdateWidget(covariant CaptionSidecarDeliveryPackageStrip oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.baseFileName != widget.baseFileName ||
+        oldWidget.manifest != widget.manifest ||
+        oldWidget.bundle != widget.bundle ||
+        oldWidget.preassembledPackage != widget.preassembledPackage) {
+      _copiedSummary = false;
+    }
+  }
 
   (CaptionSidecarDeliveryPackage?, CaptionSidecarPackageVerificationResult?, String?)
   _resolvePackage() {
@@ -165,32 +227,37 @@ class _CaptionSidecarDeliveryPackageStripState
     required _PackageViewFilter value,
   }) {
     final selected = _filter == value;
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-      child: InkWell(
-        key: key,
-        borderRadius: BorderRadius.circular(8),
-        onTap: () {
-          setState(() {
-            _filter = value;
-          });
-        },
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: selected ? const Color(EditingBayTokens.surfaceRaised) : _cardColor,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(
-              color: selected ? const Color(EditingBayTokens.statusInfo) : _borderColor,
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+        child: InkWell(
+          key: key,
+          borderRadius: BorderRadius.circular(8),
+          onTap: () {
+            setState(() {
+              _filter = value;
+              _copiedSummary = false;
+            });
+          },
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: selected ? _accentColor : _cardColor,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: selected ? _accentColor : _borderColor,
+              ),
             ),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: selected ? _textPrimary : _textSecondary,
-              fontSize: 13,
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+            child: Text(
+              label,
+              style: TextStyle(
+                color: selected ? _onAccentColor : _textSecondary,
+                fontSize: 13,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              ),
             ),
           ),
         ),
@@ -214,16 +281,17 @@ class _CaptionSidecarDeliveryPackageStripState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Expanded(
-                child: Text(
-                  '${file.fileName}（${_formatLabel(file.format)}）',
-                  style: const TextStyle(
-                    color: _textPrimary,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                  ),
+              Text(
+                '${file.fileName}（${_formatLabel(file.format)}）',
+                style: const TextStyle(
+                  color: _textPrimary,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
               Container(
@@ -300,6 +368,7 @@ class _CaptionSidecarDeliveryPackageStripState
                   } else {
                     _expandedPreviews.add(file.format);
                   }
+                  _copiedSummary = false;
                 });
               },
               child: Container(
@@ -362,16 +431,17 @@ class _CaptionSidecarDeliveryPackageStripState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Expanded(
-                child: Text(
-                  _formatLabel(excluded.format),
-                  style: const TextStyle(
-                    color: _textPrimary,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                  ),
+              Text(
+                _formatLabel(excluded.format),
+                style: const TextStyle(
+                  color: _textPrimary,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
               Container(
@@ -419,6 +489,16 @@ class _CaptionSidecarDeliveryPackageStripState
   @override
   Widget build(BuildContext context) {
     final (pkg, verification, errorMessage) = _resolvePackage();
+    final showIncluded =
+        _filter == _PackageViewFilter.all ||
+        _filter == _PackageViewFilter.included;
+    final showExcluded =
+        _filter == _PackageViewFilter.all ||
+        _filter == _PackageViewFilter.excluded;
+    final visibleCount = pkg == null
+        ? 0
+        : (showIncluded ? pkg.includedFiles.length : 0) +
+              (showExcluded ? pkg.excludedFormats.length : 0);
 
     return Container(
       width: double.infinity,
@@ -482,16 +562,17 @@ class _CaptionSidecarDeliveryPackageStripState
             const SizedBox(height: 12),
             _buildFourHonestyBadges(),
           ] else ...[
-            Row(
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Expanded(
-                  child: Text(
-                    '${pkg.deliveryLabel} · ${pkg.baseFileName}',
-                    style: const TextStyle(
-                      color: _textPrimary,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
+                Text(
+                  '${pkg.deliveryLabel} · ${pkg.baseFileName}',
+                  style: const TextStyle(
+                    color: _textPrimary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 Container(
@@ -517,6 +598,68 @@ class _CaptionSidecarDeliveryPackageStripState
                     ),
                   ),
                 ),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minWidth: 48,
+                    minHeight: 48,
+                  ),
+                  child: InkWell(
+                    key: const Key('caption_package_copy_summary_btn'),
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () {
+                      final summary =
+                          CaptionSidecarDeliveryPackageStrip.buildDeterministicPackageSummaryText(
+                            pkg,
+                            verification,
+                          );
+                      Clipboard.setData(ClipboardData(text: summary));
+                      setState(() {
+                        _copiedSummary = true;
+                      });
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 12,
+                      ),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: _cardColor,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: _borderColor),
+                      ),
+                      child: const Text(
+                        '复制校验摘要',
+                        style: TextStyle(
+                          color: _textPrimary,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                if (_copiedSummary)
+                  Container(
+                    key: const Key('caption_package_copied_badge'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _accentReady.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: _accentReady),
+                    ),
+                    child: const Text(
+                      '已复制校验摘要',
+                      style: TextStyle(
+                        color: _accentReady,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
               ],
             ),
             const SizedBox(height: 10),
@@ -647,7 +790,8 @@ class _CaptionSidecarDeliveryPackageStripState
               children: [
                 _buildFilterChip(
                   key: const Key('caption_package_filter_all'),
-                  label: '全部 (${pkg.includedFiles.length + pkg.excludedFormats.length})',
+                  label:
+                      '全部 (${pkg.includedFiles.length + pkg.excludedFormats.length})',
                   value: _PackageViewFilter.all,
                 ),
                 _buildFilterChip(
@@ -663,15 +807,28 @@ class _CaptionSidecarDeliveryPackageStripState
               ],
             ),
             const SizedBox(height: 12),
-            if (_filter == _PackageViewFilter.all ||
-                _filter == _PackageViewFilter.included) ...[
-              for (final file in pkg.includedFiles)
-                _buildIncludedFileCard(file),
-            ],
-            if (_filter == _PackageViewFilter.all ||
-                _filter == _PackageViewFilter.excluded) ...[
-              for (final excluded in pkg.excludedFormats)
-                _buildExcludedFormatCard(excluded),
+            if (visibleCount == 0)
+              Container(
+                key: const Key('caption_package_filter_empty'),
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: _cardColor,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: _borderColor),
+                ),
+                child: const Text(
+                  '当前筛选条件下无匹配文件或格式',
+                  style: TextStyle(color: _textSecondary, fontSize: 12),
+                ),
+              )
+            else ...[
+              if (showIncluded)
+                for (final file in pkg.includedFiles)
+                  _buildIncludedFileCard(file),
+              if (showExcluded)
+                for (final excluded in pkg.excludedFormats)
+                  _buildExcludedFormatCard(excluded),
             ],
             const SizedBox(height: 8),
             _buildFourHonestyBadges(),
