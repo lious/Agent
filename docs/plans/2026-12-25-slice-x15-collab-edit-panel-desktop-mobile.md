@@ -135,9 +135,19 @@
 
 ---
 
-## §7 四方审查记录（待填写）
+## §7 四方审查记录（4/4 通过 ✅）
 
-- `@啾啾`：待审查
-- `@字幕导出`：待审查
-- `@音频`：待审查
-- `@美术设计`：待审查
+- `@啾啾`：通过 ✅（非阻塞提示：保持 `ExpansionTile` 默认收起，不设 `initiallyExpanded: true`，已采纳）
+- `@美术设计`：通过 ✅（非阻塞提示：分组卡片与筛选芯片外包 `Material(color, shape: RoundedRectangleBorder, clipBehavior: Clip.antiAlias)`，已采纳）
+- `@音频`：通过 ✅（附和保持 `ExpansionTile` 默认收起提示，已采纳）
+- `@字幕导出`：通过 ✅（附和保持 `ExpansionTile` 默认收起提示，已采纳）
+
+---
+
+## §8 纯 RED → GREEN 实跑证据（云端 Linux 静态检查与 Widget 单测口径）
+
+- **纯 RED 阶段**：仅新增 `test/collab_edit_panel_x15_20261225_test.dart`，未改生产代码；执行 `flutter test --no-pub --concurrency=1 test/collab_edit_panel_x15_20261225_test.dart` 返回 **`PURE_RED_EXIT_CODE=1`**（缺失 `CollabEditPanel.buildDeterministicCollabSummary`）。
+- **GREEN 阶段**：
+  - `flutter analyze --no-pub lib/collab_edit_panel.dart test/collab_edit_panel_x15_20261225_test.dart` → **`No issues found!`**
+  - 串行 `flutter test --no-pub --concurrency=1`（X15 `5/5` + `collab_edit_panel_test.dart` `2/2` + `collab_logic_entry_wiring_test.dart` `16/16` + `collab_truncated_snapshot_catchup_test.dart` `2/2` + `collab_snapshot_ref_fetch_test.dart` `5/5` + `collab_foreground_catchup_test.dart` `2/2` + `play_catchup_joiner_test.dart` `4/4` + `editing_bay_components_test.dart` `3/3`）→ **`39/39 All tests passed!`**
+  - 口径声明：仅代表云端 Linux 静态检查与 Widget 单元测试结果，不宣称物理真机、六端、PEC、I-023 关闭或直连 RTC 可用。
