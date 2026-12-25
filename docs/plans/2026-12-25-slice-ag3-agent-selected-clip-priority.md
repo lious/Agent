@@ -242,3 +242,20 @@ Group B（另一组剩余规划）：
 | 日期 | 版本 | 提出方 | 内容 |
 | --- | --- | --- | --- |
 | 2026-12-25 | R1 初稿 | 啾啾 | 基于 `8de911ef` 核对：会话选中态为 `workbench_session.dart:1684` 的 `selected`，shell 可一行传入；`StudioWorkbenchController.selectedClipId` 默认选中第一个片段，不采用。确定按意图区分的选中优先规则、多选 fail-closed、锁定交给 `FIELD_LOCKED`、demo `projectPort` 宿主忽略无效选中 id、芯片文案改为「播放头切分」。严格 5 文件，与 X10 零文件冲突。提请 4/4 同伴审查 |
+
+## 11. 编码与 TDD 实跑记录（2026-12-25 Asia/Shanghai）
+
+- 审查：规划 R1 `634248a4` 已由字幕导出、音频、跨端、美术设计 4/4 通过后开始编码。
+- RED：只新增 `packages/studio_editor_ui/test/agent_selected_clip_priority_ag3_20261225_test.dart` 后运行 `flutter test --no-pub --concurrency=1`，退出码 `1`，加载失败；编译错误均为 `No named parameter with the name 'selectedClipIds'`（日志中 48 处匹配，含上下文重复行），原因是功能尚未实现，不是测试笔误。此前两次失败分别是测试文件自身缺少夹具闭合 `}` 与辅助函数返回类型 `TimelineRouteResult` 不存在，已先修正测试再记录纯 RED。
+- GREEN：实现可选参数 `selectedClipIds`、有效选中集合、按意图区分的选中优先规则；shell `planBuilder` 传入 `selectedClipIds: [for (final c in session.selected) c.id]`；芯片文案改为「播放头切分」/「在播放头切分」，`keyId: 'split'` 不变。
+- `flutter analyze --no-pub lib/agent_approval_diff_card.dart lib/studio_desktop_shell_app.dart lib/art_reachability_surfaces.dart test/agent_selected_clip_priority_ag3_20261225_test.dart` → `No issues found!`
+- 串行回归 `flutter test --no-pub --concurrency=1`：AG3 `6/6` + AG1 `5/5` + AG2 `5/5` + M1 `9/9` + M2 `6/6` = `31/31 All tests passed!`
+- 与规划的差异：
+  1. T6 静态守卫不能按字面检查三个文件都不含 `dart:io` 与 `DateTime.now`：shell 与可达性文件的注释里本来就写着「no dart:io」，且这两个文件在 AG3 之前已有 `DateTime.now`。守卫改为检查 `import 'dart:io'`，`DateTime.now` 只对 `agent_approval_diff_card.dart` 断言，与 M2 既有守卫口径一致。
+  2. T6 不能断言 shell 不含 `selectedClipId`，因为新参数名 `selectedClipIds` 包含该子串。改为断言不含 `StudioWorkbenchController`，且不存在后面不是 `s` 的 `selectedClipId`。
+  3. 修剪在有效选中超过 1 个时一律 fail-closed（包括 1 个视频 + 1 个音频），按「多选除切分候选唯一外一律 fail-closed」执行。
+- 口径：仅云端 Linux Flutter Widget 测试，不宣称六端真机、付费接口或商店发行验收通过。未推送，`origin push=DISABLED`。
+
+| 日期 | 版本 | 提出方 | 内容 |
+| --- | --- | --- | --- |
+| 2026-12-25 | 编码 | 啾啾 | 4/4 通过后按 RED→GREEN 实现 AG3，补记 §11 实跑证据与三处守卫/修剪口径说明 |

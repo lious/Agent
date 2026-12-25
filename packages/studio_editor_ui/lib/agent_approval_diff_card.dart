@@ -644,6 +644,7 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
   required ProjectDocument document,
   int sequence = 1,
   Q? playhead,
+  List<String>? selectedClipIds,
 }) {
   final anchor = playhead ?? Q.of(0);
   final trimmed = prompt.trim();
@@ -695,6 +696,76 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
     }
     return (clip: null, gapId: hitGapId);
   }
+
+  // AG3: valid selection = ids present in the first sequence and not gaps,
+  // de-duplicated in input order. Only consulted when playhead != null, so an
+  // omitted selection or a null playhead keeps the AG1 behavior exactly.
+  final validSelected = <({String id, String kind, Map item})>[];
+  if (playhead != null && selectedClipIds != null && selectedClipIds.isNotEmpty) {
+    final byId = <String, ({String kind, Map item})>{};
+    for (final t in tracks) {
+      final kind = t['kind'] as String? ?? '';
+      final items = (t['items'] as List? ?? const []).cast<Map>();
+      for (final item in items) {
+        final id = item['id'] as String?;
+        if (id == null || isGapItem(item)) continue;
+        byId.putIfAbsent(id, () => (kind: kind, item: item));
+      }
+    }
+    final seen = <String>{};
+    for (final id in selectedClipIds) {
+      if (!seen.add(id)) continue;
+      final found = byId[id];
+      if (found == null) continue;
+      validSelected.add((id: id, kind: found.kind, item: found.item));
+    }
+  }
+
+  Q? itemStart(Map item) {
+    final range = item['timelineRange'];
+    if (range is! Map) return null;
+    final rawStart = range['start'];
+    if (rawStart is! Map) return null;
+    return Q.fromJson(Map<String, dynamic>.from(rawStart));
+  }
+
+  Q? itemEnd(Map item) {
+    final range = item['timelineRange'];
+    if (range is! Map) return null;
+    final rawStart = range['start'];
+    final rawDur = range['duration'];
+    if (rawStart is! Map || rawDur is! Map) return null;
+    return Q.fromJson(Map<String, dynamic>.from(rawStart)) +
+        Q.fromJson(Map<String, dynamic>.from(rawDur));
+  }
+
+  bool containsHalfOpen(Map item, Q pos) {
+    final start = itemStart(item);
+    final end = itemEnd(item);
+    if (start == null || end == null) return false;
+    return pos >= start && pos < end;
+  }
+
+  bool containsInterior(Map item, Q pos) {
+    final start = itemStart(item);
+    final end = itemEnd(item);
+    if (start == null || end == null) return false;
+    return pos > start && pos < end;
+  }
+
+  TimelineEditPlan unrecognizedPlan() => TimelineEditPlan(
+        planId: planId,
+        expectedRevision: rev,
+        mode: TimelinePlanMode.dryRun,
+        label: trimmed,
+        steps: const [
+          TimelinePlanStep(
+            stepId: 's1-unrecognized',
+            capabilityId: 'timeline.intent.unrecognized',
+            args: {},
+          ),
+        ],
+      );
 
   // 1. Caption intent -> timeline.caption.set (preserves existing captions,
   //    automatic: true protects manual fields, zero burn-in).
@@ -769,7 +840,10 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
   if (trimmed.contains('波纹删除') ||
       trimmed.contains('波纹删掉') ||
       lower.contains('ripple delete')) {
-    final targetId = playhead != null
+    if (validSelected.length >= 2) return unrecognizedPlan();
+    final targetId = validSelected.length == 1
+        ? validSelected.single.id
+        : playhead != null
         ? (() {
             final hit = resolveClipAtPlayhead('video', playhead);
             return (hit.clip?['id'] as String?) ??
@@ -804,6 +878,39 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
       trimmed.contains('删除播放头右侧') ||
       trimmed.contains('裁掉播放头到结尾');
   if (isTrimIn != isTrimOut) {
+    if (playhead != null && validSelected.isNotEmpty) {
+      final only = validSelected.length == 1 ? validSelected.single : null;
+      if (only == null ||
+          only.kind != 'video' ||
+          !containsInterior(only.item, playhead)) {
+        return unrecognizedPlan();
+      }
+      final range = only.item['timelineRange'] as Map;
+      final start =
+          Q.fromJson(Map<String, dynamic>.from(range['start'] as Map));
+      final dur =
+          Q.fromJson(Map<String, dynamic>.from(range['duration'] as Map));
+      final end = start + dur;
+      final delta = isTrimIn ? (playhead - start) : (playhead - end);
+      return TimelineEditPlan(
+        planId: planId,
+        expectedRevision: rev,
+        mode: TimelinePlanMode.dryRun,
+        label: trimmed,
+        steps: [
+          TimelinePlanStep(
+            stepId: 's1-trim',
+            capabilityId: 'timeline.clip.trim',
+            args: {
+              'clipId': only.id,
+              'edge': isTrimIn ? 'in' : 'out',
+              'delta': delta.toJson(),
+              'ripple': false,
+            },
+          ),
+        ],
+      );
+    }
     if (playhead != null) {
       final hit = resolveClipAtPlayhead('video', playhead);
       final clip = hit.clip;
@@ -857,10 +964,22 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
       lower.contains('split') ||
       lower.contains('cut')) {
     if (playhead != null) {
-      final hit = resolveClipAtPlayhead('video', playhead);
-      final targetId = (hit.clip?['id'] as String?) ??
-          hit.gapId ??
-          'agent-playhead-no-target';
+      final String targetId;
+      if (validSelected.isNotEmpty) {
+        final candidates = [
+          for (final s in validSelected)
+            if (s.kind == 'video' && containsHalfOpen(s.item, playhead)) s.id,
+        ];
+        if (candidates.length >= 2) return unrecognizedPlan();
+        targetId = candidates.length == 1
+            ? candidates.single
+            : 'agent-selection-not-at-playhead';
+      } else {
+        final hit = resolveClipAtPlayhead('video', playhead);
+        targetId = (hit.clip?['id'] as String?) ??
+            hit.gapId ??
+            'agent-playhead-no-target';
+      }
       return TimelineEditPlan(
         planId: planId,
         expectedRevision: rev,
@@ -910,7 +1029,10 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
       trimmed.contains('删掉') ||
       lower.contains('delete') ||
       lower.contains('remove')) {
-    final targetId = playhead != null
+    if (validSelected.length >= 2) return unrecognizedPlan();
+    final targetId = validSelected.length == 1
+        ? validSelected.single.id
+        : playhead != null
         ? (() {
             final hit = resolveClipAtPlayhead('video', playhead);
             return (hit.clip?['id'] as String?) ??
@@ -941,10 +1063,17 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
       trimmed.contains('降音') ||
       lower.contains('gain') ||
       lower.contains('audio')) {
-    final clip = (playhead != null
-            ? resolveClipAtPlayhead('audio', playhead).clip
-            : null) ??
-        firstClipOfKind('audio');
+    final selectedAudio = [
+      for (final s in validSelected)
+        if (s.kind == 'audio') s,
+    ];
+    if (selectedAudio.length >= 2) return unrecognizedPlan();
+    final clip = selectedAudio.length == 1
+        ? selectedAudio.single.item
+        : (playhead != null
+                ? resolveClipAtPlayhead('audio', playhead).clip
+                : null) ??
+            firstClipOfKind('audio');
     if (clip != null) {
       final gainArg = _parseGainDbArg(trimmed);
       return TimelineEditPlan(

@@ -1083,6 +1083,7 @@ playHost = null;
                     BigInt.from(session.playheadUs),
                     BigInt.from(1000000),
                   ),
+                  selectedClipIds: [for (final c in session.selected) c.id],
                 ),
                 onBack: openHub,
                 compact: compact,
