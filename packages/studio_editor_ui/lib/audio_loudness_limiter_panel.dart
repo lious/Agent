@@ -107,6 +107,41 @@ class AudioLoudnessLimiterPanel extends StatelessWidget {
 
   final EditorLoudnessMeterController controller;
 
+  ButtonStyle _panelButtonStyle({required bool active}) {
+    return OutlinedButton.styleFrom(
+      minimumSize: const Size(
+        EditingBayTokens.minTouch,
+        EditingBayTokens.minTouch,
+      ),
+      tapTargetSize: MaterialTapTargetSize.padded,
+      backgroundColor: Color(
+        active ? EditingBayTokens.accent : EditingBayTokens.surfaceRaised,
+      ),
+      foregroundColor: Color(
+        active ? EditingBayTokens.onAccent : EditingBayTokens.textPrimary,
+      ),
+      side: BorderSide(
+        color: Color(
+          active ? EditingBayTokens.accent : EditingBayTokens.hairline,
+        ),
+      ),
+    );
+  }
+
+  Widget _framedSection({required Widget child}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: const Color(EditingBayTokens.surfaceRaised),
+          border: Border.all(color: const Color(EditingBayTokens.hairline)),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: child,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -137,100 +172,132 @@ class AudioLoudnessLimiterPanel extends StatelessWidget {
                   ),
                 ),
               ),
-              ListTile(
-                key: const Key('loudness-meter-readout'),
-                title: Text(
-                  reading == null
-                      ? 'Integrated / Short-term / Momentary: —'
-                      : 'I ${reading.display(reading.integratedLufs)} · '
-                            'S ${reading.display(reading.shortTermLufs)} · '
-                            'M ${reading.display(reading.momentaryLufs)}',
-                ),
-                subtitle: Text(
-                  reading == null
-                      ? 'True-peak: — · Gain reduction: —'
-                      : 'True-peak ${reading.display(reading.truePeakDbTp, unit: 'dBTP')} · '
-                            'GR ${controller.maxGainReductionDb.toStringAsFixed(1)} dB · '
-                            'ceiling ${controller.ceilingDbTp.toStringAsFixed(1)} dBTP',
+              _framedSection(
+                child: ListTile(
+                  key: const Key('loudness-meter-readout'),
+                  title: Text(
+                    reading == null
+                        ? 'Integrated / Short-term / Momentary: —'
+                        : 'I ${reading.display(reading.integratedLufs)} · '
+                              'S ${reading.display(reading.shortTermLufs)} · '
+                              'M ${reading.display(reading.momentaryLufs)}',
+                  ),
+                  subtitle: Text(
+                    reading == null
+                        ? 'True-peak: — · Gain reduction: —'
+                        : 'True-peak ${reading.display(reading.truePeakDbTp, unit: 'dBTP')} · '
+                              'GR ${controller.maxGainReductionDb.toStringAsFixed(1)} dB · '
+                              'ceiling ${controller.ceilingDbTp.toStringAsFixed(1)} dBTP',
+                  ),
                 ),
               ),
               if (report != null)
-                ListTile(
-                  key: const Key('loudness-normalize-report'),
-                  title: Text(
-                    report.twoPass
-                        ? 'Two-pass normalizer'
-                        : 'Single-pass preview',
-                  ),
-                  subtitle: Text(
-                    'target ${report.targetLufs.toStringAsFixed(1)} LUFS · '
-                    'gain ${report.appliedNormalizerGainDb.toStringAsFixed(1)} dB · '
-                    'manual ${report.manualGainDb.toStringAsFixed(1)} dB · '
-                    'reached=${report.targetReached}',
+                _framedSection(
+                  child: ListTile(
+                    key: const Key('loudness-normalize-report'),
+                    title: Text(
+                      report.twoPass
+                          ? 'Two-pass normalizer'
+                          : 'Single-pass preview',
+                    ),
+                    subtitle: Text(
+                      'target ${report.targetLufs.toStringAsFixed(1)} LUFS · '
+                      'gain ${report.appliedNormalizerGainDb.toStringAsFixed(1)} dB · '
+                      'manual ${report.manualGainDb.toStringAsFixed(1)} dB · '
+                      'reached=${report.targetReached}',
+                    ),
                   ),
                 ),
               if (controller.lastError != null)
-                ListTile(
-                  key: const Key('loudness-last-error'),
-                  title: Text('${controller.lastError}'),
+                _framedSection(
+                  child: ListTile(
+                    key: const Key('loudness-last-error'),
+                    title: Text('${controller.lastError}'),
+                  ),
                 ),
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final preset in LoudnessPreset.catalog)
-                    OutlinedButton(
-                      key: Key('loudness-preset-${preset.id}'),
-                      onPressed: () => controller.selectPreset(preset),
-                      child: Text(
-                        '${preset.targetLufs.toStringAsFixed(0)} LUFS',
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final preset in LoudnessPreset.catalog)
+                      OutlinedButton(
+                        key: Key('loudness-preset-${preset.id}'),
+                        style: _panelButtonStyle(
+                          active: controller.preset.id == preset.id,
+                        ),
+                        onPressed: () => controller.selectPreset(preset),
+                        child: Text(
+                          '${preset.targetLufs.toStringAsFixed(0)} LUFS',
+                        ),
                       ),
-                    ),
-                  OutlinedButton(
-                    key: const Key('loudness-preset-undo'),
-                    onPressed: controller.canUndoPreset
-                        ? controller.undoPreset
-                        : null,
-                    child: const Text('Undo preset'),
-                  ),
-                  for (final ceiling in const [-0.5, -1.0, -2.0])
                     OutlinedButton(
-                      key: Key('loudness-ceiling-$ceiling'),
-                      onPressed: () => controller.setCeiling(ceiling),
-                      child: Text('${ceiling.toStringAsFixed(1)} dBTP'),
+                      key: const Key('loudness-preset-undo'),
+                      style: _panelButtonStyle(active: false),
+                      onPressed: controller.canUndoPreset
+                          ? controller.undoPreset
+                          : null,
+                      child: const Text('Undo preset'),
                     ),
-                ],
+                    OutlinedButton(
+                      key: const Key('loudness-preset-redo'),
+                      style: _panelButtonStyle(active: false),
+                      onPressed: controller.canRedoPreset
+                          ? controller.redoPreset
+                          : null,
+                      child: const Text('Redo preset'),
+                    ),
+                    for (final ceiling in const [-0.5, -1.0, -2.0])
+                      OutlinedButton(
+                        key: Key('loudness-ceiling-$ceiling'),
+                        style: _panelButtonStyle(
+                          active: (controller.ceilingDbTp - ceiling).abs() < 1e-6,
+                        ),
+                        onPressed: () => controller.setCeiling(ceiling),
+                        child: Text('${ceiling.toStringAsFixed(1)} dBTP'),
+                      ),
+                  ],
+                ),
               ),
-              Wrap(
-                spacing: 8,
-                children: [
-                  OutlinedButton(
-                    key: const Key('loudness-measure'),
-                    onPressed: () {
-                      try {
-                        controller.measure();
-                      } catch (_) {}
-                    },
-                    child: const Text('Measure'),
-                  ),
-                  OutlinedButton(
-                    key: const Key('loudness-normalize'),
-                    onPressed: () {
-                      try {
-                        controller.normalize();
-                      } catch (_) {}
-                    },
-                    child: const Text('Normalize (two-pass)'),
-                  ),
-                  OutlinedButton(
-                    key: const Key('loudness-preview-single'),
-                    onPressed: () {
-                      try {
-                        controller.normalize(twoPass: false);
-                      } catch (_) {}
-                    },
-                    child: const Text('Preview (single-pass)'),
-                  ),
-                ],
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    OutlinedButton(
+                      key: const Key('loudness-measure'),
+                      style: _panelButtonStyle(active: false),
+                      onPressed: () {
+                        try {
+                          controller.measure();
+                        } catch (_) {}
+                      },
+                      child: const Text('Measure'),
+                    ),
+                    OutlinedButton(
+                      key: const Key('loudness-normalize'),
+                      style: _panelButtonStyle(active: false),
+                      onPressed: () {
+                        try {
+                          controller.normalize();
+                        } catch (_) {}
+                      },
+                      child: const Text('Normalize (two-pass)'),
+                    ),
+                    OutlinedButton(
+                      key: const Key('loudness-preview-single'),
+                      style: _panelButtonStyle(active: false),
+                      onPressed: () {
+                        try {
+                          controller.normalize(twoPass: false);
+                        } catch (_) {}
+                      },
+                      child: const Text('Preview (single-pass)'),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
