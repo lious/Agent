@@ -22,6 +22,8 @@ import 'audio_mixer_keyframes_strip.dart';
 import 'caption_batch_diagnostics_panel.dart';
 import 'caption_motion_import_panel.dart';
 import 'caption_timeline_delivery_panel.dart';
+import 'caption_qa_autofix_panel.dart';
+import 'caption_bilingual_export_panel.dart';
 import 'caption_delivery_diagnostics_dock.dart';
 import 'phase6_workbench_panels.dart';
 import 'closed_items_entry_shell.dart';
@@ -441,6 +443,20 @@ class ProfessionalInspector extends StatelessWidget {
                 title: '字幕时间线编辑与 ASS 字体回退/交付包（C4）',
                 subtitle: '增删拆合 · ±100ms 微调 · 字体回退 · SHA-256 交付门禁',
                 child: CaptionTimelineDeliveryPanel(controller: c),
+              ),
+              _CollapsibleMountedPanelSection(
+                toggleKey: const Key('c8-mount-c6-toggle'),
+                bodyKey: const Key('c8-mount-c6-body'),
+                title: '字幕体检与一键修复（C6）',
+                subtitle: 'Netflix/YouTube/短视频三预设 · 手改锁定保护 · 一步撤销',
+                child: CaptionQaAutoFixPanel(controller: c),
+              ),
+              _CollapsibleMountedPanelSection(
+                toggleKey: const Key('c8-mount-c7-toggle'),
+                bodyKey: const Key('c8-mount-c7-body'),
+                title: '双语字幕对照与旁路导出审计（C7）',
+                subtitle: '主副排列 · RTL 安全区 · SRT/VTT/ASS 字体回退审计 · 零烧录',
+                child: CaptionBilingualExportPanel(controller: c),
               ),
               CaptionDeliveryDiagnosticsDock(
                 data: captionDeliveryDiagnostics,
