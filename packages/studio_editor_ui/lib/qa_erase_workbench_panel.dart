@@ -168,155 +168,425 @@ class QaAndEraseWorkbenchPanel extends StatefulWidget {
 }
 
 class _QaAndEraseWorkbenchPanelState extends State<QaAndEraseWorkbenchPanel> {
+  static const Size _touchSize = Size(
+    EditingBayTokens.minTouch,
+    EditingBayTokens.minTouch,
+  );
+
+  ButtonStyle _secondaryButtonStyle() => OutlinedButton.styleFrom(
+    minimumSize: _touchSize,
+    tapTargetSize: MaterialTapTargetSize.padded,
+    foregroundColor: const Color(EditingBayTokens.textPrimary),
+    side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+    ),
+  );
+
+  ButtonStyle _primaryButtonStyle() => OutlinedButton.styleFrom(
+    minimumSize: _touchSize,
+    tapTargetSize: MaterialTapTargetSize.padded,
+    backgroundColor: const Color(EditingBayTokens.accent),
+    foregroundColor: const Color(EditingBayTokens.onAccent),
+    side: const BorderSide(color: Color(EditingBayTokens.accent)),
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+    ),
+  );
+
+  ({String label, Color tone}) _resolveStatusBadge(QaReport? report) {
+    if (widget.qa.lastError != null || widget.erase.lastError != null) {
+      return (label: 'Refused', tone: const Color(EditingBayTokens.statusError));
+    }
+    if (widget.erase.engine.committed) {
+      return (
+        label: 'Erase committed',
+        tone: const Color(EditingBayTokens.statusOk),
+      );
+    }
+    if (widget.erase.engine.staged != null) {
+      if (widget.erase.engine.reviewedSideBySide) {
+        return (
+          label: 'Erase reviewed',
+          tone: const Color(EditingBayTokens.statusInfo),
+        );
+      }
+      return (
+        label: 'Erase staged',
+        tone: const Color(EditingBayTokens.statusWarn),
+      );
+    }
+    if (report != null) {
+      return (
+        label: 'QA · ${report.proposals.length} proposals',
+        tone: const Color(EditingBayTokens.statusInfo),
+      );
+    }
+    return (label: 'Idle', tone: const Color(EditingBayTokens.textSecondary));
+  }
+
+  Widget _buildSemanticFrame({
+    Key? key,
+    required Color borderColor,
+    required Color surfaceColor,
+    required Widget child,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      child: Material(
+        key: key,
+        color: surfaceColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+          side: BorderSide(color: borderColor),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: child,
+      ),
+    );
+  }
+
+  Widget _buildSectionCard({
+    required String heading,
+    required String subtitle,
+    required List<Widget> children,
+  }) {
+    return _buildSemanticFrame(
+      borderColor: const Color(EditingBayTokens.hairline),
+      surfaceColor: const Color(EditingBayTokens.surface),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              heading,
+              style: const TextStyle(
+                color: Color(EditingBayTokens.textPrimary),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              subtitle,
+              style: const TextStyle(
+                color: Color(EditingBayTokens.textSecondary),
+                fontSize: 12,
+              ),
+            ),
+            const SizedBox(height: 10),
+            ...children,
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildProposalCard(QaFixProposal proposal) {
+    final borderColor = proposal.mutatesLockedCaption
+        ? const Color(EditingBayTokens.statusWarn)
+        : const Color(EditingBayTokens.hairline);
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Material(
+        key: Key('qa-proposal-${proposal.id}'),
+        color: const Color(EditingBayTokens.surfaceRaised),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+          side: BorderSide(color: borderColor),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                proposal.summary,
+                style: const TextStyle(
+                  color: Color(EditingBayTokens.textPrimary),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                proposal.mutatesLockedCaption
+                    ? 'Locked/manual caption — accept is refused'
+                    : proposal.kind.name,
+                style: TextStyle(
+                  color: proposal.mutatesLockedCaption
+                      ? const Color(EditingBayTokens.statusWarn)
+                      : const Color(EditingBayTokens.textSecondary),
+                  fontSize: 12,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton(
+                    key: Key('qa-accept-${proposal.id}'),
+                    style: _secondaryButtonStyle(),
+                    onPressed: () => widget.qa.accept(proposal.id),
+                    child: const Text('Accept'),
+                  ),
+                  OutlinedButton(
+                    key: Key('qa-reject-${proposal.id}'),
+                    style: _secondaryButtonStyle(),
+                    onPressed: () => widget.qa.reject(proposal.id),
+                    child: const Text('Reject'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: Listenable.merge([widget.qa, widget.erase]),
       builder: (context, _) {
         final report = widget.qa.coordinator.lastReport;
+        final status = _resolveStatusBadge(report);
+        final eraseStaged = widget.erase.engine.staged;
+        final eraseReviewed = widget.erase.engine.reviewedSideBySide;
+        final eraseCommitted = widget.erase.engine.committed;
+
         return EditingBayTheme.wrap(
           panel: EditingBayPanelId.qaErase,
           child: ExpansionTile(
             leading: editingBayPanelLeading(EditingBayPanelId.qaErase),
             key: const Key('qa-erase-workbench-panel'),
-            title: const Text('QA and erase workbench'),
-            children: [
-              EditingBayHonestyFrame(
-                child: ListTile(
-                  key: Key('qa-erase-honesty-badge'),
-                  title: Text(
-                    'code-layer QA & erase wiring / I-035 planned, I-045 partial',
+            title: Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                const Text('QA and erase workbench'),
+                Material(
+                  key: const Key('qa-erase-status-badge'),
+                  color: const Color(EditingBayTokens.surfaceRaised),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(
+                      EditingBayTokens.cardRadius,
+                    ),
+                    side: BorderSide(color: status.tone),
                   ),
-                  subtitle: Text(
-                    'No auto-pass, no locked-caption rewrite, no ungated accept. I-035 stays planned. I-045 stays partial.',
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    child: Text(
+                      status.label,
+                      style: TextStyle(
+                        color: status.tone,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
                 ),
-              ),
-              Wrap(
-                spacing: 8,
-                children: [
-                  OutlinedButton(
-                    key: const Key('qa-evaluate'),
-                    onPressed: widget.qa.evaluate,
-                    child: const Text('Run QA checks'),
+              ],
+            ),
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 4,
+                ),
+                child: EditingBayHonestyFrame(
+                  child: const ListTile(
+                    key: Key('qa-erase-honesty-badge'),
+                    title: Text(
+                      'code-layer QA & erase wiring / I-035 planned, I-045 partial',
+                    ),
+                    subtitle: Text(
+                      'No auto-pass, no locked-caption rewrite, no ungated accept. I-035 stays planned. I-045 stays partial.',
+                    ),
                   ),
-                  OutlinedButton(
-                    key: const Key('qa-undo'),
-                    onPressed: widget.qa.coordinator.canUndo
-                        ? widget.qa.undo
-                        : null,
-                    child: const Text('Undo QA fix'),
-                  ),
-                ],
+                ),
               ),
               if (widget.qa.lastError != null)
-                ListTile(
-                  key: const Key('qa-error'),
-                  title: Text(widget.qa.lastError.toString()),
+                _buildSemanticFrame(
+                  borderColor: const Color(EditingBayTokens.statusError),
+                  surfaceColor: const Color(EditingBayTokens.surfaceRaised),
+                  child: ListTile(
+                    key: const Key('qa-error'),
+                    title: Text(
+                      widget.qa.lastError.toString(),
+                      style: const TextStyle(
+                        color: Color(EditingBayTokens.statusError),
+                      ),
+                    ),
+                  ),
                 ),
               if (widget.erase.lastError != null)
-                ListTile(
-                  key: const Key('erase-error'),
-                  title: Text(widget.erase.lastError.toString()),
+                _buildSemanticFrame(
+                  borderColor: const Color(EditingBayTokens.statusError),
+                  surfaceColor: const Color(EditingBayTokens.surfaceRaised),
+                  child: ListTile(
+                    key: const Key('erase-error'),
+                    title: Text(
+                      widget.erase.lastError.toString(),
+                      style: const TextStyle(
+                        color: Color(EditingBayTokens.statusError),
+                      ),
+                    ),
+                  ),
                 ),
-              if (report != null)
-                for (final proposal in report.proposals)
-                  ListTile(
-                    key: Key('qa-proposal-${proposal.id}'),
-                    title: Text(proposal.summary),
-                    subtitle: Text(
-                      proposal.mutatesLockedCaption
-                          ? 'Locked/manual caption — accept is refused'
-                          : proposal.kind.name,
-                    ),
-                    trailing: Wrap(
-                      spacing: 8,
-                      children: [
-                        OutlinedButton(
-                          key: Key('qa-accept-${proposal.id}'),
-                          onPressed: () => widget.qa.accept(proposal.id),
-                          child: const Text('Accept'),
-                        ),
-                        OutlinedButton(
-                          key: Key('qa-reject-${proposal.id}'),
-                          onPressed: () => widget.qa.reject(proposal.id),
-                          child: const Text('Reject'),
-                        ),
-                      ],
-                    ),
-                  ),
-              const ListTile(title: Text('Erase session')),
-              Wrap(
-                spacing: 8,
+              _buildSectionCard(
+                heading: 'QA check loop',
+                subtitle: 'Evaluate proposals and apply or undo fixes inline.',
                 children: [
-                  OutlinedButton(
-                    key: const Key('erase-lock'),
-                    onPressed: widget.erase.lockDemoTiles,
-                    child: const Text('Lock region'),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      OutlinedButton(
+                        key: const Key('qa-evaluate'),
+                        style: report == null
+                            ? _primaryButtonStyle()
+                            : _secondaryButtonStyle(),
+                        onPressed: widget.qa.evaluate,
+                        child: const Text('Run QA checks'),
+                      ),
+                      OutlinedButton(
+                        key: const Key('qa-undo'),
+                        style: _secondaryButtonStyle(),
+                        onPressed: widget.qa.coordinator.canUndo
+                            ? widget.qa.undo
+                            : null,
+                        child: const Text('Undo QA fix'),
+                      ),
+                    ],
                   ),
-                  OutlinedButton(
-                    key: const Key('erase-propose-brush'),
-                    onPressed: () => widget.erase.propose(
-                      EraseRegionKind.brush,
-                      tileIds: const ['tile-free'],
-                    ),
-                    child: const Text('Propose brush'),
-                  ),
-                  OutlinedButton(
-                    key: const Key('erase-propose-polygon'),
-                    onPressed: () => widget.erase.propose(
-                      EraseRegionKind.polygon,
-                      tileIds: const ['tile-free'],
-                    ),
-                    child: const Text('Propose polygon'),
-                  ),
-                  OutlinedButton(
-                    key: const Key('erase-propose-smart'),
-                    onPressed: () => widget.erase.propose(
-                      EraseRegionKind.smartMask,
-                      tileIds: const ['tile-free'],
-                    ),
-                    child: const Text('Propose smart mask'),
-                  ),
-                  OutlinedButton(
-                    key: const Key('erase-review'),
-                    onPressed: widget.erase.review,
-                    child: const Text('Review before/after'),
-                  ),
-                  OutlinedButton(
-                    key: const Key('erase-accept'),
-                    onPressed: widget.erase.accept,
-                    child: const Text('Accept erase'),
-                  ),
-                  OutlinedButton(
-                    key: const Key('erase-reject'),
-                    onPressed: widget.erase.reject,
-                    child: const Text('Reject erase'),
-                  ),
-                  OutlinedButton(
-                    key: const Key('erase-undo'),
-                    onPressed: widget.erase.undo,
-                    child: const Text('Undo erase'),
+                  if (report != null)
+                    for (final proposal in report.proposals)
+                      _buildProposalCard(proposal),
+                ],
+              ),
+              _buildSectionCard(
+                heading: 'Erase session',
+                subtitle:
+                    'Propose a region, review side-by-side, then accept in one undoable transaction.',
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      OutlinedButton(
+                        key: const Key('erase-lock'),
+                        style: _secondaryButtonStyle(),
+                        onPressed: widget.erase.lockDemoTiles,
+                        child: const Text('Lock region'),
+                      ),
+                      OutlinedButton(
+                        key: const Key('erase-propose-brush'),
+                        style: _secondaryButtonStyle(),
+                        onPressed: () => widget.erase.propose(
+                          EraseRegionKind.brush,
+                          tileIds: const ['tile-free'],
+                        ),
+                        child: const Text('Propose brush'),
+                      ),
+                      OutlinedButton(
+                        key: const Key('erase-propose-polygon'),
+                        style: _secondaryButtonStyle(),
+                        onPressed: () => widget.erase.propose(
+                          EraseRegionKind.polygon,
+                          tileIds: const ['tile-free'],
+                        ),
+                        child: const Text('Propose polygon'),
+                      ),
+                      OutlinedButton(
+                        key: const Key('erase-propose-smart'),
+                        style: _secondaryButtonStyle(),
+                        onPressed: () => widget.erase.propose(
+                          EraseRegionKind.smartMask,
+                          tileIds: const ['tile-free'],
+                        ),
+                        child: const Text('Propose smart mask'),
+                      ),
+                      OutlinedButton(
+                        key: const Key('erase-review'),
+                        style: eraseStaged != null && !eraseReviewed
+                            ? _primaryButtonStyle()
+                            : _secondaryButtonStyle(),
+                        onPressed: widget.erase.review,
+                        child: const Text('Review before/after'),
+                      ),
+                      OutlinedButton(
+                        key: const Key('erase-accept'),
+                        style:
+                            eraseStaged != null &&
+                                eraseReviewed &&
+                                !eraseCommitted
+                            ? _primaryButtonStyle()
+                            : _secondaryButtonStyle(),
+                        onPressed: widget.erase.accept,
+                        child: const Text('Accept erase'),
+                      ),
+                      OutlinedButton(
+                        key: const Key('erase-reject'),
+                        style: _secondaryButtonStyle(),
+                        onPressed: widget.erase.reject,
+                        child: const Text('Reject erase'),
+                      ),
+                      OutlinedButton(
+                        key: const Key('erase-undo'),
+                        style: _secondaryButtonStyle(),
+                        onPressed: widget.erase.undo,
+                        child: const Text('Undo erase'),
+                      ),
+                    ],
                   ),
                 ],
               ),
-              if (widget.erase.engine.staged != null)
-                ListTile(
-                  key: const Key('erase-staged'),
-                  title: Text(
-                    'Staged ${widget.erase.engine.staged!.kind.name} ${widget.erase.engine.staged!.id}',
-                  ),
-                  subtitle: Text(
-                    widget.erase.engine.reviewedSideBySide
-                        ? 'Side-by-side reviewed'
-                        : 'Review required before accept',
+              if (eraseStaged != null)
+                _buildSemanticFrame(
+                  borderColor: eraseReviewed
+                      ? const Color(EditingBayTokens.statusInfo)
+                      : const Color(EditingBayTokens.statusWarn),
+                  surfaceColor: const Color(EditingBayTokens.surfaceRaised),
+                  child: ListTile(
+                    key: const Key('erase-staged'),
+                    title: Text(
+                      'Staged ${eraseStaged.kind.name} ${eraseStaged.id}',
+                      style: const TextStyle(
+                        color: Color(EditingBayTokens.textPrimary),
+                      ),
+                    ),
+                    subtitle: Text(
+                      eraseReviewed
+                          ? 'Side-by-side reviewed'
+                          : 'Review required before accept',
+                      style: TextStyle(
+                        color: eraseReviewed
+                            ? const Color(EditingBayTokens.statusInfo)
+                            : const Color(EditingBayTokens.statusWarn),
+                      ),
+                    ),
                   ),
                 ),
-              if (widget.erase.engine.committed)
-                const ListTile(
-                  key: Key('erase-committed'),
-                  title: Text('Erase committed in one undoable transaction'),
+              if (eraseCommitted)
+                _buildSemanticFrame(
+                  borderColor: const Color(EditingBayTokens.statusOk),
+                  surfaceColor: const Color(EditingBayTokens.surfaceRaised),
+                  child: const ListTile(
+                    key: Key('erase-committed'),
+                    title: Text(
+                      'Erase committed in one undoable transaction',
+                      style: TextStyle(color: Color(EditingBayTokens.statusOk)),
+                    ),
+                  ),
                 ),
+              const SizedBox(height: 8),
             ],
           ),
         );
