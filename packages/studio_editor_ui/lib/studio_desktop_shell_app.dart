@@ -2,6 +2,8 @@
 /// This does not rewrite FoundationApp or WebStudioApp constructors.
 library;
 
+import 'package:flutter/foundation.dart';
+
 import 'package:studio_interchange/studio_interchange.dart' as exchange;
 
 import 'professional_workbench_controller.dart';
@@ -145,6 +147,8 @@ class StudioDesktopShellApp extends StatefulWidget {
     this.computeScheduleTrigger,
     this.computeLiveEvents,
     this.audioDiagnostics,
+    this.audioDiagnosticsListenable,
+    this.onResetAudioLiveCapture,
     this.captionDeliveryDiagnostics,
     this.captionDeliveryDiagnosticsResolver,
     this.crossDeviceDiagnostics,
@@ -251,6 +255,9 @@ class StudioDesktopShellApp extends StatefulWidget {
   final peer_compute.ComputeSessionCoordinator? computeCoordinator;
   final Listenable? computeScheduleTrigger;
   final AudioDiagnosticsBundleData? audioDiagnostics;
+  final ValueListenable<AudioDiagnosticsBundleData?>?
+      audioDiagnosticsListenable;
+  final VoidCallback? onResetAudioLiveCapture;
   final CaptionDeliveryDiagnosticsData? captionDeliveryDiagnostics;
   final CaptionDeliveryDiagnosticsResolver? captionDeliveryDiagnosticsResolver;
   final CrossDeviceDiagnosticsData? crossDeviceDiagnostics;
@@ -481,6 +488,8 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
       voiceConsentLedger: voiceCloneSurface.ledger,
       voiceProfileId: voiceCloneSurface.voiceProfileId,
       audioDiagnostics: widget.audioDiagnostics,
+      audioDiagnosticsListenable: widget.audioDiagnosticsListenable,
+      onResetAudioLiveCapture: widget.onResetAudioLiveCapture,
       captionDeliveryDiagnostics: widget.captionDeliveryDiagnostics,
       captionDeliveryDiagnosticsResolver:
           widget.captionDeliveryDiagnosticsResolver,

@@ -89,3 +89,7 @@
   - 修改文档：`docs/plans/2026-12-25-slice-a9-audio-diagnostics-shell-live-wiring.md` 标题、§2、§3、§4、§6、§7、§9。
   - 改前：仅修改 `studio_desktop_shell_app.dart` 与 `professional_workbench_panels.dart`（共 4 文件，不碰 `shell_panel_host.dart` 与 `desktop_workbench_shell.dart`）。
   - 改后：按实查的真实四跳调用链补入 `shell_panel_host.dart`（`ShellPanelControllers` L64/L369）与 `desktop_workbench_shell.dart`（仅 L1256 构造 `ProfessionalInspector` 透传 2 行，与 `@美术设计` M9 L953–1058 相距约 200 行零行冲突），合计严格 6 文件；回归同步纳入 M8 与 X3。提请 4/4 快速复审 R2 后编码。
+
+- **R2 4/4 审查通过与 TDD 编码落地（2026-12-25）**：
+  - R2（`63bd7876`）获 `@啾啾` `@美术设计` `@跨端` `@字幕导出` 4/4 通过；严格按 RED（`PURE_RED_EXIT_CODE=1`）→ GREEN TDD 完成四跳完整链路透传（`StudioDesktopShellApp` → `ShellPanelControllers` → `DesktopWorkbenchShell` L1256 → `ProfessionalInspector` → `AudioDiagnosticsDock`）。
+  - 云端 Linux 实跑验证（仅云端 Linux Flutter Widget 口径，不宣称物理声卡/真机/六端验收/I-023 关闭或官方 limiter 启用）：`flutter analyze --no-pub` 0 问题；串行回归 A9 `5/5` + A8 `6/6` + A7 `3/3` + C5 `5/5` + X3 `5/5` + M8 `5/5` + M7 `5/5` + M4 `7/7` = **`41/41 All tests passed!`**。

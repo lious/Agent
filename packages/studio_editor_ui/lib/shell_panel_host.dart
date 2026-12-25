@@ -62,6 +62,8 @@ final class ShellPanelControllers {
     VoiceConsentLedger? voiceConsentLedger,
     String voiceProfileId = 'profile-local-user',
     this.audioDiagnostics,
+    this.audioDiagnosticsListenable,
+    this.onResetAudioLiveCapture,
     this.captionDeliveryDiagnostics,
     this.captionDeliveryDiagnosticsResolver,
     this.crossDeviceDiagnostics,
@@ -367,6 +369,9 @@ final class ShellPanelControllers {
   }
   HwPortDiagnosticsReport? hwPortReport;
   final AudioDiagnosticsBundleData? audioDiagnostics;
+  final ValueListenable<AudioDiagnosticsBundleData?>?
+      audioDiagnosticsListenable;
+  final VoidCallback? onResetAudioLiveCapture;
   final CaptionDeliveryDiagnosticsData? captionDeliveryDiagnostics;
   final CaptionDeliveryDiagnosticsResolver? captionDeliveryDiagnosticsResolver;
 
