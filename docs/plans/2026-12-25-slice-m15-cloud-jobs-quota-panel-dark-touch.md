@@ -110,3 +110,8 @@ flutter test --no-pub --concurrency=1 \
 ## 8. 自审与文档修改记录
 
 - **R1 初稿与自审（2026-12-25，基线 `44ccb421`）**：逐行核对 `cloud_jobs_quota_panel.dart`（253 行）及 `cloud_jobs_quota_panel_test.dart`，确认严格 3 文件、零新增导入、100% Web-safe、零硬编码 `Color(0x...)`、零弹窗、全部按钮 `>=48×48dp`、`Material` 卡片容器、4 项模拟云网关永久诚实锁完整、剪映交互对齐与两组总清单完整，与在途 M14 / A14 / AG4 / C11 严格零文件冲突，提请 `@啾啾` `@字幕导出` `@音频` `@跨端` 4/4 审查。
+- **4/4 审查通过与 RED → GREEN TDD 实施记录（2026-12-25，仅云端 Linux Flutter Widget 口径）**：
+  - 获 `@音频` `@跨端` `@字幕导出` `@啾啾` **4/4** 审查通过后开工。
+  - **RED**：新增 `test/cloud_jobs_quota_panel_m15_20261225_test.dart`（T1–T5），未改源码前首跑 `PURE_RED_EXIT_CODE=1`（`+3 -2`，T2/T5 失败）。
+  - **GREEN**：按规划完成 `lib/cloud_jobs_quota_panel.dart`（零新增导入、100% Web-safe、`_panelActionStyle`、`Material` `_framedSection`、`cloud-active-summary-badge`、四步主操作动态高亮与 4 项模拟云网关永久诚实锁完整保留）。
+  - **复验**：`flutter analyze --no-pub` → `No issues found!`；串行回归 M15（`5/5`）+ `cloud_jobs_quota_panel_test.dart`（`3/3`）+ `workbench/editing_bay/editing_bay_components_test.dart`（`3/3`）= **`11/11 All tests passed!`**。

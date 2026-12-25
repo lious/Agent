@@ -125,6 +125,90 @@ class CloudJobsQuotaPanel extends StatelessWidget {
 
   final EditorCloudGatewayController controller;
 
+  static ButtonStyle _panelActionStyle({required bool active}) {
+    return OutlinedButton.styleFrom(
+      minimumSize: const Size(
+        EditingBayTokens.minTouch,
+        EditingBayTokens.minTouch,
+      ),
+      tapTargetSize: MaterialTapTargetSize.padded,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      backgroundColor: Color(
+        active ? EditingBayTokens.accent : EditingBayTokens.surfaceRaised,
+      ),
+      foregroundColor: Color(
+        active ? EditingBayTokens.onAccent : EditingBayTokens.textPrimary,
+      ),
+      disabledForegroundColor: const Color(EditingBayTokens.disabled),
+      side: BorderSide(
+        color: Color(
+          active ? EditingBayTokens.accent : EditingBayTokens.hairline,
+        ),
+      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+    );
+  }
+
+  static Widget _framedSection({
+    required Widget child,
+    int borderToken = EditingBayTokens.hairline,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      child: Material(
+        color: const Color(EditingBayTokens.surfaceRaised),
+        shape: RoundedRectangleBorder(
+          side: BorderSide(color: Color(borderToken)),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: child,
+      ),
+    );
+  }
+
+  static String _nextStepLabel(EditorCloudGatewayController controller) {
+    if (controller.lastQuote == null) return 'Quote';
+    if (controller.lastConfirmation == null) return 'Confirm';
+    if (controller.lastJob == null) return 'Submit';
+    return 'Dispatch';
+  }
+
+  static Widget _summaryBadge(EditorCloudGatewayController controller) {
+    final nextStep = _nextStepLabel(controller);
+    final circuitLabel = controller.circuitOpen ? 'Open' : 'Closed';
+    final borderToken = controller.circuitOpen
+        ? EditingBayTokens.statusError
+        : (controller.lastJob != null
+              ? EditingBayTokens.statusOk
+              : EditingBayTokens.statusInfo);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: DecoratedBox(
+          key: const Key('cloud-active-summary-badge'),
+          decoration: BoxDecoration(
+            color: const Color(EditingBayTokens.surfaceRaised),
+            border: Border.all(color: Color(borderToken)),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            child: Text(
+              'Credits: ${controller.remainingCredits} · Circuit: $circuitLabel · Next: $nextStep',
+              style: const TextStyle(
+                color: Color(EditingBayTokens.textPrimary),
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -132,6 +216,7 @@ class CloudJobsQuotaPanel extends StatelessWidget {
       builder: (context, _) {
         final quote = controller.lastQuote;
         final job = controller.lastJob;
+        final nextStep = _nextStepLabel(controller);
         return EditingBayTheme.wrap(
           panel: EditingBayPanelId.cloudQuota,
           child: ExpansionTile(
@@ -157,92 +242,126 @@ class CloudJobsQuotaPanel extends StatelessWidget {
                   ),
                 ),
               ),
-              ListTile(
-                key: const Key('cloud-budget-indicator'),
-                title: Text(
-                  controller.circuitOpen
-                      ? 'Circuit breaker open'
-                      : 'Circuit breaker closed',
-                ),
-                subtitle: Text(
-                  'Credits remaining: ${controller.remainingCredits}'
-                  ' · liveNetworkCalls=${controller.liveNetworkCalls}'
-                  ' · paidApiSpendUsd=${controller.paidApiSpendUsd}',
+              _summaryBadge(controller),
+              _framedSection(
+                borderToken: controller.circuitOpen
+                    ? EditingBayTokens.statusError
+                    : EditingBayTokens.hairline,
+                child: ListTile(
+                  key: const Key('cloud-budget-indicator'),
+                  title: Text(
+                    controller.circuitOpen
+                        ? 'Circuit breaker open'
+                        : 'Circuit breaker closed',
+                  ),
+                  subtitle: Text(
+                    'Credits remaining: ${controller.remainingCredits}'
+                    ' · liveNetworkCalls=${controller.liveNetworkCalls}'
+                    ' · paidApiSpendUsd=${controller.paidApiSpendUsd}',
+                  ),
                 ),
               ),
               if (quote != null)
-                ListTile(
-                  key: const Key('cloud-quote-preview'),
-                  title: Text(
-                    'Quote ${quote.quoteId}: ${quote.creditCost} credits / ${quote.estimatedMicroUsd} µUSD',
-                  ),
-                  subtitle: Text(
-                    '${quote.capabilityId} · ${quote.mode}'
-                    '${quote.localPackMissing ? ' · local pack missing, confirmation required' : ''}',
+                _framedSection(
+                  borderToken: EditingBayTokens.statusInfo,
+                  child: ListTile(
+                    key: const Key('cloud-quote-preview'),
+                    title: Text(
+                      'Quote ${quote.quoteId}: ${quote.creditCost} credits / ${quote.estimatedMicroUsd} µUSD',
+                    ),
+                    subtitle: Text(
+                      '${quote.capabilityId} · ${quote.mode}'
+                      '${quote.localPackMissing ? ' · local pack missing, confirmation required' : ''}',
+                    ),
                   ),
                 ),
               if (controller.lastConfirmation != null)
-                ListTile(
-                  key: const Key('cloud-confirmation'),
-                  title: const Text('Quote confirmed'),
-                  subtitle: Text(controller.lastConfirmation!.token),
+                _framedSection(
+                  borderToken: EditingBayTokens.statusOk,
+                  child: ListTile(
+                    key: const Key('cloud-confirmation'),
+                    title: const Text('Quote confirmed'),
+                    subtitle: Text(controller.lastConfirmation!.token),
+                  ),
                 ),
               if (job != null)
-                ListTile(
-                  key: const Key('cloud-outbox-status'),
-                  title: Text('Outbox: ${job.state.name}'),
-                  subtitle: Text(
-                    'attempts ${job.attemptCount} · ${job.detail}',
+                _framedSection(
+                  borderToken: EditingBayTokens.statusOk,
+                  child: ListTile(
+                    key: const Key('cloud-outbox-status'),
+                    title: Text('Outbox: ${job.state.name}'),
+                    subtitle: Text(
+                      'attempts ${job.attemptCount} · ${job.detail}',
+                    ),
                   ),
                 ),
               if (controller.lastError != null)
-                ListTile(
-                  key: const Key('cloud-last-error'),
-                  title: Text('${controller.lastError}'),
+                _framedSection(
+                  borderToken: EditingBayTokens.statusError,
+                  child: ListTile(
+                    key: const Key('cloud-last-error'),
+                    title: Text('${controller.lastError}'),
+                  ),
                 ),
-              Wrap(
-                spacing: 8,
-                children: [
-                  OutlinedButton(
-                    key: const Key('cloud-quote-image'),
-                    onPressed: () {
-                      try {
-                        controller.quote('cloud-image-gen', 'text-to-image');
-                      } catch (_) {}
-                    },
-                    child: const Text('Quote image job'),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      OutlinedButton(
+                        key: const Key('cloud-quote-image'),
+                        style: _panelActionStyle(active: nextStep == 'Quote'),
+                        onPressed: () {
+                          try {
+                            controller.quote(
+                              'cloud-image-gen',
+                              'text-to-image',
+                            );
+                          } catch (_) {}
+                        },
+                        child: const Text('Quote image job'),
+                      ),
+                      OutlinedButton(
+                        key: const Key('cloud-confirm-quote'),
+                        style: _panelActionStyle(active: nextStep == 'Confirm'),
+                        onPressed: controller.lastQuote == null
+                            ? null
+                            : controller.confirmQuote,
+                        child: const Text('Confirm quote'),
+                      ),
+                      OutlinedButton(
+                        key: const Key('cloud-submit-job'),
+                        style: _panelActionStyle(active: nextStep == 'Submit'),
+                        onPressed: () async {
+                          try {
+                            await controller.submit(
+                              idempotencyKey:
+                                  'ui-${controller.lastQuote?.quoteId ?? 'none'}',
+                            );
+                          } catch (_) {}
+                        },
+                        child: const Text('Submit job'),
+                      ),
+                      OutlinedButton(
+                        key: const Key('cloud-dispatch-job'),
+                        style: _panelActionStyle(
+                          active: nextStep == 'Dispatch',
+                        ),
+                        onPressed: controller.lastJob == null
+                            ? null
+                            : () {
+                                try {
+                                  controller.dispatchCurrent();
+                                } catch (_) {}
+                              },
+                        child: const Text('Dispatch job'),
+                      ),
+                    ],
                   ),
-                  OutlinedButton(
-                    key: const Key('cloud-confirm-quote'),
-                    onPressed: controller.lastQuote == null
-                        ? null
-                        : controller.confirmQuote,
-                    child: const Text('Confirm quote'),
-                  ),
-                  OutlinedButton(
-                    key: const Key('cloud-submit-job'),
-                    onPressed: () async {
-                      try {
-                        await controller.submit(
-                          idempotencyKey:
-                              'ui-${controller.lastQuote?.quoteId ?? 'none'}',
-                        );
-                      } catch (_) {}
-                    },
-                    child: const Text('Submit job'),
-                  ),
-                  OutlinedButton(
-                    key: const Key('cloud-dispatch-job'),
-                    onPressed: controller.lastJob == null
-                        ? null
-                        : () {
-                            try {
-                              controller.dispatchCurrent();
-                            } catch (_) {}
-                          },
-                    child: const Text('Dispatch job'),
-                  ),
-                ],
+                ),
               ),
             ],
           ),
