@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_peer_ui/compute_chunk_retry_orchestrator.dart';
@@ -20,6 +21,55 @@ class CrossDeviceExecutionFinalizerStrip extends StatefulWidget {
     this.retryPlan,
   });
 
+  /// Five non-dismissible honesty locks pinned in every deterministic summary.
+  static const List<String> permanentHonestyLocks = <String>[
+    'directRtcAvailable=false',
+    'sixPlatformVerified=false',
+    'previewExportConsistent=false',
+    'i023Closed=false',
+    'physicalDeviceVerified=false',
+  ];
+
+  /// Pure deterministic zero-clock plain-text finalization summary for archival
+  /// and peer review copy-out.
+  static String buildDeterministicFinalizationSummary(
+    ComputeWorkloadFinalizationReceipt receipt,
+  ) {
+    final buffer = StringBuffer()
+      ..writeln('schema=${ComputeWorkloadFinalizationReceipt.schemaId}')
+      ..writeln('workloadId=${receipt.workloadId}')
+      ..writeln('status=${receipt.status.name}')
+      ..writeln('canCommitOutput=${receipt.canCommitOutput}')
+      ..writeln('manifestSha256=${receipt.manifestSha256 ?? "null"}')
+      ..writeln(
+        'chunks=completed:${receipt.completedChunkCount}/'
+        'total:${receipt.totalChunkCount},'
+        'remote:${receipt.remoteCompletedChunkCount},'
+        'localFallback:${receipt.localFallbackCompletedChunkCount},'
+        'scheduledRetry:${receipt.scheduledRetryChunkCount}',
+      )
+      ..writeln(
+        'blockingReasons=${receipt.blockingReasons.isEmpty ? "none" : receipt.blockingReasons.join("; ")}',
+      )
+      ..writeln(
+        'permanentlyBlockedChunkIds=${receipt.permanentlyBlockedChunkIds.isEmpty ? "none" : receipt.permanentlyBlockedChunkIds.join(",")}',
+      );
+    for (final entry in receipt.orderedEntries) {
+      final executor = entry.executedViaLocalFallback
+          ? 'localFallback'
+          : (entry.producedByPeerId ?? 'remote');
+      buffer.writeln(
+        'entry[${entry.chunkIndex}]=jobId:${entry.jobId}|'
+        'executor:$executor|digest:${entry.artifactDigest}|'
+        'attempts:${entry.attemptCount}',
+      );
+    }
+    for (final lock in permanentHonestyLocks) {
+      buffer.writeln('lock=$lock');
+    }
+    return buffer.toString().trimRight();
+  }
+
   final ComputeWorkloadPartitionPlan partitionPlan;
   final ComputeWorkloadAssemblyReport assemblyReport;
   final ComputeChunkRetryPlan? retryPlan;
@@ -33,14 +83,30 @@ class _CrossDeviceExecutionFinalizerStripState
     extends State<CrossDeviceExecutionFinalizerStrip> {
   static const Color _surfaceColor = Color(EditingBayTokens.canvas);
   static const Color _cardColor = Color(EditingBayTokens.surface);
+  static const Color _cardRaisedColor = Color(EditingBayTokens.surfaceRaised);
   static const Color _borderColor = Color(EditingBayTokens.hairline);
+  static const Color _accentColor = Color(EditingBayTokens.accent);
+  static const Color _onAccentColor = Color(EditingBayTokens.onAccent);
   static const Color _textPrimary = Color(EditingBayTokens.textPrimary);
   static const Color _textSecondary = Color(EditingBayTokens.textSecondary);
   static const Color _accentReady = Color(EditingBayTokens.statusOk);
   static const Color _accentWarn = Color(EditingBayTokens.statusWarn);
   static const Color _accentBlock = Color(EditingBayTokens.statusError);
+  static const double _minTouch = EditingBayTokens.minTouch;
+  static const double _cardRadius = EditingBayTokens.cardRadius;
 
   _FinalizerEntryFilter _filter = _FinalizerEntryFilter.all;
+  bool _copied = false;
+
+  @override
+  void didUpdateWidget(covariant CrossDeviceExecutionFinalizerStrip oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.partitionPlan != widget.partitionPlan ||
+        oldWidget.assemblyReport != widget.assemblyReport ||
+        oldWidget.retryPlan != widget.retryPlan) {
+      _copied = false;
+    }
+  }
 
   (ComputeWorkloadFinalizationReceipt?, String?) _computeReceipt() {
     try {
@@ -68,6 +134,18 @@ class _CrossDeviceExecutionFinalizerStripState
     }
   }
 
+  Future<void> _copySummary(ComputeWorkloadFinalizationReceipt receipt) async {
+    final text =
+        CrossDeviceExecutionFinalizerStrip.buildDeterministicFinalizationSummary(
+          receipt,
+        );
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) {
+      return;
+    }
+    setState(() => _copied = true);
+  }
+
   @override
   Widget build(BuildContext context) {
     final (receipt, error) = _computeReceipt();
@@ -77,19 +155,27 @@ class _CrossDeviceExecutionFinalizerStripState
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: _cardColor,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(_cardRadius),
           border: Border.all(color: _accentBlock),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              '跨端交付门禁 · 输入校验失败（Fail-Closed）',
-              style: TextStyle(
-                color: _accentBlock,
-                fontWeight: FontWeight.w700,
-                fontSize: 13,
-              ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                const Text(
+                  '跨端交付门禁 · 输入校验失败（Fail-Closed）',
+                  style: TextStyle(
+                    color: _accentBlock,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                  ),
+                ),
+                _statusBadge('校验阻断', _accentBlock),
+              ],
             ),
             const SizedBox(height: 6),
             Text(
@@ -117,41 +203,26 @@ class _CrossDeviceExecutionFinalizerStripState
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: _surfaceColor,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(_cardRadius),
         border: Border.all(color: _borderColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              const Expanded(
-                child: Text(
-                  '跨端分片交付门禁（studio.computeWorkloadFinalizationReceipt.v1）',
-                  style: TextStyle(
-                    color: _textPrimary,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 13,
-                  ),
+              const Text(
+                '跨端分片交付门禁（studio.computeWorkloadFinalizationReceipt.v1）',
+                style: TextStyle(
+                  color: _textPrimary,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
                 ),
               ),
-              Container(
-                key: const Key('xd10_finalizer_status_badge'),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: statusColor.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: statusColor),
-                ),
-                child: Text(
-                  statusLabel,
-                  style: TextStyle(
-                    color: statusColor,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 11,
-                  ),
-                ),
-              ),
+              _statusBadge(statusLabel, statusColor),
             ],
           ),
           const SizedBox(height: 10),
@@ -173,7 +244,7 @@ class _CrossDeviceExecutionFinalizerStripState
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
               color: _cardColor,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(_cardRadius),
               border: Border.all(
                 color: receipt.canCommitOutput ? _accentReady : _borderColor,
               ),
@@ -204,6 +275,7 @@ class _CrossDeviceExecutionFinalizerStripState
           Wrap(
             spacing: 8,
             runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               _metricPill(
                 '已完成：${receipt.completedChunkCount}/${receipt.totalChunkCount}',
@@ -218,6 +290,25 @@ class _CrossDeviceExecutionFinalizerStripState
                 '已排期重试：${receipt.scheduledRetryChunkCount}',
                 _textSecondary,
               ),
+              _copySummaryButton(receipt),
+              if (_copied)
+                Container(
+                  key: const Key('xd10_finalizer_copied_badge'),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: _accentReady.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: _accentReady),
+                  ),
+                  child: const Text(
+                    '已复制交付封印摘要',
+                    style: TextStyle(
+                      color: _accentReady,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
             ],
           ),
           if (receipt.blockingReasons.isNotEmpty) ...[
@@ -228,7 +319,7 @@ class _CrossDeviceExecutionFinalizerStripState
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
                 color: _cardColor,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(_cardRadius),
                 border: Border.all(color: _accentBlock),
               ),
               child: Text(
@@ -267,23 +358,95 @@ class _CrossDeviceExecutionFinalizerStripState
             ],
           ),
           const SizedBox(height: 10),
-          for (final entry in filteredEntries)
+          if (filteredEntries.isEmpty)
             Container(
-              margin: const EdgeInsets.only(bottom: 6),
-              padding: const EdgeInsets.all(10),
+              key: const Key('xd10_finalizer_filter_empty'),
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: _cardColor,
-                borderRadius: BorderRadius.circular(8),
+                color: _cardRaisedColor,
+                borderRadius: BorderRadius.circular(_cardRadius),
                 border: Border.all(color: _borderColor),
               ),
+              child: const Text(
+                '当前筛选条件下暂无分片回执',
+                style: TextStyle(color: _textSecondary, fontSize: 12),
+              ),
+            )
+          else
+            for (final entry in filteredEntries)
+              Container(
+                margin: const EdgeInsets.only(bottom: 6),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: _cardColor,
+                  borderRadius: BorderRadius.circular(_cardRadius),
+                  border: Border.all(color: _borderColor),
+                ),
+                child: Text(
+                  '#${entry.chunkIndex} · ${entry.jobId} · '
+                  '${entry.executedViaLocalFallback ? "localFallback" : (entry.producedByPeerId ?? "remote")} · '
+                  '${entry.artifactDigest} · attempts=${entry.attemptCount}',
+                  style: const TextStyle(color: _textPrimary, fontSize: 11),
+                ),
+              ),
+        ],
+      ),
+    );
+  }
+
+  Widget _statusBadge(String label, Color color) {
+    return Container(
+      key: const Key('xd10_finalizer_status_badge'),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: color),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: color,
+          fontWeight: FontWeight.w700,
+          fontSize: 11,
+        ),
+      ),
+    );
+  }
+
+  Widget _copySummaryButton(ComputeWorkloadFinalizationReceipt receipt) {
+    return Semantics(
+      button: true,
+      label: '复制交付封印摘要',
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minWidth: _minTouch,
+          minHeight: _minTouch,
+        ),
+        child: Material(
+          color: _cardRaisedColor,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(_cardRadius),
+            side: const BorderSide(color: _borderColor),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            key: const Key('xd10_finalizer_copy_summary'),
+            onTap: () => _copySummary(receipt),
+            child: const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 12, vertical: 14),
               child: Text(
-                '#${entry.chunkIndex} · ${entry.jobId} · '
-                '${entry.executedViaLocalFallback ? "localFallback" : (entry.producedByPeerId ?? "remote")} · '
-                '${entry.artifactDigest} · attempts=${entry.attemptCount}',
-                style: const TextStyle(color: _textPrimary, fontSize: 11),
+                '复制交付封印摘要',
+                style: TextStyle(
+                  color: _textPrimary,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
-        ],
+          ),
+        ),
       ),
     );
   }
@@ -294,25 +457,37 @@ class _CrossDeviceExecutionFinalizerStripState
     required _FinalizerEntryFilter target,
   }) {
     final active = _filter == target;
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-      child: InkWell(
-        key: key,
-        onTap: () => setState(() => _filter = target),
-        borderRadius: BorderRadius.circular(8),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-          decoration: BoxDecoration(
-            color: active ? _accentReady.withValues(alpha: 0.16) : _cardColor,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: active ? _accentReady : _borderColor),
+    return Semantics(
+      button: true,
+      selected: active,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minWidth: _minTouch,
+          minHeight: _minTouch,
+        ),
+        child: Material(
+          color: active ? _accentColor : _cardColor,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(_cardRadius),
+            side: BorderSide(color: active ? _accentColor : _borderColor),
           ),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: active ? _accentReady : _textPrimary,
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            key: key,
+            onTap: () => setState(() {
+              _filter = target;
+              _copied = false;
+            }),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: active ? _onAccentColor : _textPrimary,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
           ),
         ),
@@ -325,7 +500,7 @@ class _CrossDeviceExecutionFinalizerStripState
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: _cardColor,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(_cardRadius),
         border: Border.all(color: _borderColor),
       ),
       child: Text(
