@@ -200,3 +200,15 @@ U3 小刀：
 9. 六端全量可视化交互测试（每端 ≥10000 条；按 2026-12-08 要求，等其他功能工作完成后再继续编写）
 
 U8a 之后 B-1 / B-2 / B-3 初始延迟门槛仍未达标，继续留在 Undo/Redo 项下。U8b-wire-4 `e36f19ba` 已在共享分支以 `ee49c94a` 合入；本规划分支仍基于 `28c1978d`。U3 C3 白名单缺口入库后单独收口。
+
+### R1 互审通过与采纳的非阻塞修改记录（2026-12-25）
+
+- 4/4 互审通过：跨端、美术设计、音频、字幕导出均审查通过。
+- 采纳 `@跨端` 非阻塞意见：
+  1. `studio_document` 中的 `withTitle` 快路径保持 100% 纯 Dart Web-safe；仅当 `title` 不变且仅变更 `revision` 时走快路径，`title` 变化或源文档为 deferred 时一律回退全量 `fromJson`，确保 `canonicalJson` / `hash` 逐字节一致且无转义偏差。
+  2. 深历史缓存保持严格有界上限（不随长会话无限增长），维持 U8a 的 `canonicalJson` / `namespace` / `projectId` / `hash` / `revision` 全字段逐字节命中校验。
+- 采纳 `@音频` 非阻塞意见：
+  1. 深历史缓存保留明确硬上限，避免长会话内存无界增长。
+  2. 编码回归验证纳入 `studio_document` 音频关键帧/复合编辑测试及 `packages/studio_store/test/persistent_audio_transaction_test.dart`，确认 I-009 / `CompoundEditOperation` / `SetAudioTrackState` / `SetMasterAudio` 在 `withTitle` 快路径下逐字节一致。
+- 采纳 `@字幕导出` 非阻塞意见：
+  1. 在 `withTitle` 快路径、有界深历史缓存与 `CompoundEditOperation` 中保持锁轨 `FIELD_LOCKED` 与 ASR 手改 `MANUAL_FIELD_LOCKED` 在原准入点拒绝，不放宽任何校验。
