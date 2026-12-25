@@ -396,7 +396,7 @@ class _AgentConversationPageState extends State<AgentConversationPage> {
   static const _quickIntents = <({String keyId, String label, String prompt})>[
     (keyId: 'caption', label: '播放头加字幕', prompt: '加一条字幕：开场字幕'),
     (keyId: 'marker', label: '播放头打点', prompt: '在播放头打点标记：转场点'),
-    (keyId: 'split', label: '切分首个片段', prompt: '切分首个视频片段'),
+    (keyId: 'split', label: '播放头切分', prompt: '在播放头切分'),
     (keyId: 'gain', label: '压低音频增益', prompt: '降低音频增益'),
     (keyId: 'rename', label: '重命名工程', prompt: '重命名工程：剪辑成片'),
   ];
