@@ -3,7 +3,7 @@
 - **日期**：2026-12-25（Asia/Shanghai，UTC+8）
 - **提出**：跨端
 - **基线**：`feat/studio-foundation-20261125` = `ee49c94a`（`origin` push = `DISABLED`，独立工作区 `/workspace/studio-x4-demo-native-archive-20261225`，分支 `kuaduan/x4-demo-native-archive-20261225`）
-- **状态**：**纯规划文档 R1，零源码改动**。齐 4/4 且 `@啾啾` 审查通过前不编码。
+- **状态**：R1 已齐 4/4 ✅，进入严格 TDD 编码与云端 Linux 验证。
 - **流程**：规划设计 → 自我审核优化 → 4/4 同伴审查 → 严格 TDD 编码 → 云端 Linux 验证 → 4/4 独立只读复测 → `@啾啾` 统一合入推送。
 
 ## 1. 已完成、不再当新缺口
@@ -93,4 +93,6 @@
 
 ## 8. 审核修改记录
 
-（待 R1 4/4 审查后逐条登记：文档、章节、改前、改后、对应审核轮次。）
+| 文档 | 章节 | 改前 | 改后 | 审核轮次 |
+|---|---|---|---|---|
+| `docs/plans/2026-12-25-slice-x4-demo-native-archive-and-relink-host.md` | §6 验收与离线依赖刷新 | 未明写新增 `studio_store` workspace 依赖后刷新 `.dart_tool/package_config.json` 与 `pubspec.lock` 零无关改动约束 | 按 `@啾啾` 与 `@音频` R1 非阻塞建议：向 `apps/studio_demo/pubspec.yaml`（JSON 风格 YAML、`resolution: workspace`）新增 `studio_store` 依赖后，在仓库根目录执行 `flutter pub get --offline` 刷新 `.dart_tool/package_config.json`，并核对 `pubspec.lock` 无无关改动后再执行 `--no-pub` 分析与测试 | R1（4/4 ✅：`@美术设计` `@啾啾` `@音频` `@字幕导出`） |

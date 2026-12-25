@@ -71,6 +71,9 @@
     },
     "studio_play": {
       "path": "../../packages/studio_play"
+    },
+    "studio_store": {
+      "path": "../../packages/studio_store"
     }
   },
   "dev_dependencies": {
