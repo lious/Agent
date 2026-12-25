@@ -2,7 +2,7 @@
 
 - **日期**：2026-12-25
 - **分支 / 基线**：`art/m8-desktop-shell-landscape-overflow-20261225`（基于主线 `a493819e`，独立工作区 `/workspace/studio-art-m8-landscape-overflow-20261225`，`pushurl=DISABLED`）
-- **状态**：R1 待 4/4 审核（纯规划文档，零源码改动）
+- **状态**：R1 已齐 4/4 通过，已完成严格 RED→GREEN TDD 编码与云端 Linux 验证
 
 ## 1. 背景与待修复缺口
 
@@ -61,4 +61,7 @@
 
 ## 7. 审核修改记录（占位，待 R1 互审回填）
 
-- 待 R1 审核意见回填。
+- **2026-12-25（R1 4/4 审查通过与两条提醒落地）**：`packages/studio_editor_ui/lib/desktop_workbench_shell.dart`、`packages/studio_editor_ui/test/desktop_workbench_shell_landscape_m8_20261225_test.dart`
+  - **改前**：状态为 R1 待审；§7 为占位。
+  - **改后**：登记 `@跨端`、`@字幕导出`、`@啾啾`、`@音频` 4/4 审查通过并进入 TDD 编码；采纳 `@啾啾` 两条非阻塞提醒——(1) T2 在 `844×390` 实测展开 `MediaBinPanel` 资产区折叠开关并验证零二次溢出与零滚动抢占；(2) T5 静态守卫精确区分既有合法 `Color(EditingBayTokens.*)`，仅拦截硬编码 `Color(0x...)` 与禁用导入。
+  - **对应审核轮次**：Slice M8 规划 R1（`56b61377`）。
