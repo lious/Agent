@@ -174,20 +174,21 @@ extension CommandHistory on DocumentRepository {
     final revision = row['expected_revision'] as int;
     final savedBefore = image('before_ref', revision);
     final savedAfter = image('after_ref', revision + 1);
-    // U6: decode each document once; contents() previously decoded twice more.
-    String contentsOf(Map<String, dynamic> json) =>
-        contentHash(json..remove('revision'));
-    final beforeJson = before.toJson();
-    final beforeRevision = BigInt.parse(beforeJson['revision'] as String);
-    if (contentsOf(beforeJson) != contentsOf(savedAfter.toJson())) {
+    // U8d: the saved after-image carries revision expected_revision + 1, and the
+    // current head carries before.revision. Re-stamping only the revision of the
+    // saved after-image through the U8c withTitle fast path yields a canonical
+    // JSON that equals `before.canonicalJson` iff every non-revision field
+    // (including title) is byte-for-byte identical, i.e. exactly the previous
+    // `contentHash(json..remove('revision'))` comparison, without two full
+    // toJson() copies and two full canonical hashes.
+    final beforeRevision = before.revision;
+    if (savedAfter.title != before.title ||
+        savedAfter.withTitle(savedAfter.title, beforeRevision).canonicalJson !=
+            before.canonicalJson) {
       throw const StudioException('UNDO_CONFLICT');
     }
-    final savedBeforeJson = savedBefore.toJson();
     return (
-      savedBefore.withTitle(
-        savedBeforeJson['title'] as String,
-        beforeRevision,
-      ),
+      savedBefore.withTitle(savedBefore.title, beforeRevision),
       savedBefore,
     );
   }

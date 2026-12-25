@@ -899,17 +899,15 @@ final class DocumentRepository {
               ).single['next_seq']
               as int) -
           1;
-      // U6: before.hash / after.hash / after.revision each decode the whole
-      // canonical JSON; decode each document once and reuse the maps.
-      final beforeJson = before.toJson();
-      final afterJson = after.toJson();
+      // U8d: sequence change detection and root metadata are read directly from
+      // the validated decoded trees (hasSameSequencesAs is exactly equivalent to
+      // contentHash(before sequences) != contentHash(after sequences)), so the
+      // two full toJson() deep copies are no longer needed here.
       final beforeHash = before.hash;
       final afterRevision = after.revision;
       final afterHash = after.hash;
       final inverse = {'kind': 'restoreSnapshot', 'snapshotHash': beforeHash};
       final inverseHash = contentHash(inverse);
-      final beforeSequences = beforeJson['sequences'] as List;
-      final afterSequences = afterJson['sequences'] as List;
       final result = {
         'disposition': changed ? 'applied' : 'noDocumentChange',
         'commandId': commandId,
@@ -921,19 +919,19 @@ final class DocumentRepository {
         'inversePatchRef': changed ? inverseHash : null,
         'invalidatedRanges':
             changed &&
-                contentHash(beforeSequences) != contentHash(afterSequences) &&
-                (Q.fromJson(beforeSequences[0]['duration']) > Q.of(0) ||
-                    Q.fromJson(afterSequences[0]['duration']) > Q.of(0))
+                !before.hasSameSequencesAs(after) &&
+                (before.rootSequenceDuration > Q.of(0) ||
+                    after.rootSequenceDuration > Q.of(0))
             ? [
                 {
-                  'sequenceId': afterJson['rootSequenceId'],
+                  'sequenceId': after.rootSequenceId,
                   'range': {
                     'start': Q.of(0).toJson(),
                     'duration':
-                        (Q.fromJson(beforeSequences[0]['duration']) >
-                                    Q.fromJson(afterSequences[0]['duration'])
-                                ? Q.fromJson(beforeSequences[0]['duration'])
-                                : Q.fromJson(afterSequences[0]['duration']))
+                        (before.rootSequenceDuration >
+                                    after.rootSequenceDuration
+                                ? before.rootSequenceDuration
+                                : after.rootSequenceDuration)
                             .toJson(),
                   },
                 },
