@@ -113,3 +113,8 @@ flutter test --no-pub --concurrency=1 \
 ## 8. 自审与文档修改记录
 
 - **R1 初稿与自审（2026-12-25，基线 `8de911ef`）**：逐行核对 `hdr_color_capability_panel.dart`（201 行）及 `hdr_color_capability_panel_test.dart`，确认严格 3 文件、零新增导入、100% Web-safe、零硬编码 `Color(0x...)`、零弹窗、全部 7 个按钮 `>=48×48dp`、4 项 HDR 永久诚实锁完整、剪映高对比交互对齐与两组总清单完整，与在途 AG3 / X10 严格零文件冲突，提请 `@啾啾` `@字幕导出` `@音频` `@跨端` 4/4 审查。
+- **编码与实跑验证（2026-12-25，4/4 审查通过后严格 RED→GREEN TDD）**：
+  - 4/4 同伴审查通过：`@啾啾`、`@音频`、`@字幕导出`、`@跨端`。
+  - 纯 RED：`flutter test --no-pub --concurrency=1 test/hdr_color_capability_panel_m13_20261225_test.dart` → `PURE_RED_EXIT_CODE=1`（缺少 `hdr-active-summary-badge` 等新契约）。
+  - GREEN 实现：`hdr_color_capability_panel.dart` 新增 `_panelActionStyle`（全部 7 个按钮 `>=48×48dp` + `accent`/`onAccent` 激活高亮）、`_framedSection`（`Material` + `surfaceRaised` + 语义边框，兼容 `SwitchListTile`/`ListTile` 水波纹绘制）、`hdr-active-summary-badge` 及 `statusError`/`statusOk` 语义卡片；零新增导入、零硬编码 `Color(0x...)`、零弹窗、4 项 HDR 永久诚实锁与全部既有 `Key` 完整保留。
+  - 云端 Linux 实跑复验（仅云端 Linux Flutter Widget 口径）：`flutter analyze --no-pub` **`No issues found!`**；串行回归 M13（`5/5`）+ `hdr_color_capability_panel_test.dart`（`4/4`）+ `editing_bay_components_test.dart`（`3/3`）= **`12/12 All tests passed!`**。
