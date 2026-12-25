@@ -32,6 +32,9 @@ import 'package:studio_editor_ui/qa_erase_workbench_panel.dart';
 import 'package:studio_editor_ui/release_compliance_panel.dart';
 import 'package:studio_editor_ui/studio_platform_ux.dart';
 import 'package:studio_editor_ui/cross_device_project_handoff_panel.dart';
+import 'package:studio_editor_ui/offline_media_relink_panel.dart';
+import 'package:studio_editor_ui/streaming_archive_panel.dart';
+import 'package:studio_media_cache/studio_media_cache.dart';
 import 'package:studio_editor_ui/device_pairing_panel.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_hw_codec_ports/studio_hw_codec_ports.dart';
@@ -64,6 +67,12 @@ final class ShellPanelControllers {
     this.crossDeviceDiagnostics,
     ComputeSessionTelemetryInputs? computeTelemetry,
     Stream<ComputeSessionTelemetryInputs?>? computeTelemetryEvents,
+    this.handoffMediaProbe,
+    this.handoffListDirectoryFiles,
+    this.handoffArchivePort,
+    this.handoffDefaultArchivePath,
+    this.handoffDefaultUnpackDirectory,
+    this.onHandoffArchiveUnpacked,
   }) {
     catalog = EditorModelCatalogController();
     aiActions = EditorAiActionController(
@@ -165,6 +174,12 @@ final class ShellPanelControllers {
   bool collabPersisted;
   Widget? nativePeerPanel;
   DesktopWorkbenchSession? workbenchSession;
+  final MediaProbe? handoffMediaProbe;
+  final DirectoryFileLister? handoffListDirectoryFiles;
+  final WorkbenchArchivePort? handoffArchivePort;
+  final String? handoffDefaultArchivePath;
+  final String? handoffDefaultUnpackDirectory;
+  final ValueChanged<WorkbenchArchiveUiOutcome>? onHandoffArchiveUnpacked;
   late bool pairingIsWeb;
   ComputeSessionScheduleSnapshot? computeSchedule;
   late final peer_compute.ComputeSessionCoordinator computeCoordinator;
@@ -415,6 +430,12 @@ final class ShellPanelControllers {
                   computeScheduleListenable: computeScheduleNotifier,
                   computeDiagnosticsListenable: computeDiagnosticsNotifier,
                   onRefreshComputeSchedule: refreshComputeSchedule,
+                  mediaProbe: handoffMediaProbe,
+                  listDirectoryFiles: handoffListDirectoryFiles,
+                  archivePort: handoffArchivePort,
+                  defaultArchivePath: handoffDefaultArchivePath,
+                  defaultUnpackDirectory: handoffDefaultUnpackDirectory,
+                  onArchiveUnpacked: onHandoffArchiveUnpacked,
                 ),
         );
       case StudioFeatureEntry.modelPacks:
@@ -483,6 +504,12 @@ class _CollapsibleCrossDeviceHandoffMount extends StatefulWidget {
     this.computeScheduleListenable,
     this.computeDiagnosticsListenable,
     this.onRefreshComputeSchedule,
+    this.mediaProbe,
+    this.listDirectoryFiles,
+    this.archivePort,
+    this.defaultArchivePath,
+    this.defaultUnpackDirectory,
+    this.onArchiveUnpacked,
   });
 
   final DesktopWorkbenchSession session;
@@ -492,6 +519,12 @@ class _CollapsibleCrossDeviceHandoffMount extends StatefulWidget {
   final ValueListenable<ComputeSessionDiagnosticsSnapshot?>?
       computeDiagnosticsListenable;
   final VoidCallback? onRefreshComputeSchedule;
+  final MediaProbe? mediaProbe;
+  final DirectoryFileLister? listDirectoryFiles;
+  final WorkbenchArchivePort? archivePort;
+  final String? defaultArchivePath;
+  final String? defaultUnpackDirectory;
+  final ValueChanged<WorkbenchArchiveUiOutcome>? onArchiveUnpacked;
 
   @override
   State<_CollapsibleCrossDeviceHandoffMount> createState() =>
@@ -576,6 +609,12 @@ class _CollapsibleCrossDeviceHandoffMountState
           session: widget.session,
           computeSchedule: effectiveSchedule,
           onRefreshComputeSchedule: widget.onRefreshComputeSchedule,
+          mediaProbe: widget.mediaProbe,
+          listDirectoryFiles: widget.listDirectoryFiles,
+          archivePort: widget.archivePort,
+          defaultArchivePath: widget.defaultArchivePath,
+          defaultUnpackDirectory: widget.defaultUnpackDirectory,
+          onUnpacked: widget.onArchiveUnpacked,
         );
       }
       return ValueListenableBuilder<ComputeSessionDiagnosticsSnapshot?>(
@@ -586,6 +625,12 @@ class _CollapsibleCrossDeviceHandoffMountState
             computeSchedule: effectiveSchedule,
             computeDiagnostics: liveDiagnostics,
             onRefreshComputeSchedule: widget.onRefreshComputeSchedule,
+            mediaProbe: widget.mediaProbe,
+            listDirectoryFiles: widget.listDirectoryFiles,
+            archivePort: widget.archivePort,
+            defaultArchivePath: widget.defaultArchivePath,
+            defaultUnpackDirectory: widget.defaultUnpackDirectory,
+            onUnpacked: widget.onArchiveUnpacked,
           );
         },
       );

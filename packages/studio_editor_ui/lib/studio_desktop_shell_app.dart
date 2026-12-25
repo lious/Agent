@@ -482,6 +482,12 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
       crossDeviceDiagnostics: widget.crossDeviceDiagnostics,
       computeTelemetry: widget.computeTelemetry,
       computeTelemetryEvents: widget.computeTelemetryEvents,
+      handoffMediaProbe: widget.mediaProbe,
+      handoffListDirectoryFiles: widget.listDirectoryFiles,
+      handoffArchivePort: widget.archivePort,
+      handoffDefaultArchivePath: widget.defaultArchivePath,
+      handoffDefaultUnpackDirectory: widget.defaultUnpackDirectory,
+      onHandoffArchiveUnpacked: widget.onArchiveUnpacked,
     );
     prefabLoader = widget.prefabLoader ?? PrefabAssetLoader();
     prefabRegistry = widget.prefabRegistry;
