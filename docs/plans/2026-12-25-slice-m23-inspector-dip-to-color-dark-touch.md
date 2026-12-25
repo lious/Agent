@@ -84,3 +84,19 @@
 - [x] 逐项写明剪映桌面/移动端交互逻辑对齐（深色分层、状态徽标、色卡语义、`>=48×48dp` 触控、原位零弹窗）
 - [x] 严格 3 文件，100% Web-safe，与在途 M22 / C16 / AG10 零文件冲突
 - [x] 100% 保留公开构造签名与全部 15 个既有 Key，未触碰任何已关闭项与红线
+
+---
+
+## 6. 规划 4/4 审查与纯 RED → GREEN 实跑证据
+
+### 6.1 规划 R1（`6c2f81cb`）4/4 审查记录
+- **啾啾**：通过 ✅
+- **跨端**：通过 ✅
+- **音频**：通过 ✅
+- **字幕导出**：通过 ✅
+
+### 6.2 云端 Linux 纯 RED → GREEN 实跑证据
+- **纯 RED**：仅新增 `test/inspector_dip_to_color_controls_m23_20261225_test.dart` 运行 `flutter test --no-pub --concurrency=1` → **`+1 -4`（`PURE_RED_EXIT_CODE=1`）**，复现缺少 `Material(EditingBayTokens.surface)`、`inspector-dip-status-badge` 与注释字面禁用词。
+- **GREEN 静态检查**：`flutter analyze --no-pub lib/inspector_dip_to_color_controls.dart test/inspector_dip_to_color_controls_m23_20261225_test.dart` → **`No issues found!`**。
+- **GREEN 串行回归**：`flutter test --no-pub --concurrency=1`（M23 `5/5` + `professional/inspector_dip_to_color_controls_20261218_test.dart` `4/4` + `strip_editing_bay_tokens_conformance_20261219_test.dart` `3/3`）→ **`12/12 All tests passed!`**。
+- **诚实范围重申**：仅限云端 Linux 静态检查与 Flutter Widget 单测口径，不宣称物理真机、六端全量、PEC、I-023 关闭、默认导出启用 limiter、直接 RTC 可用或任意 ASS 无损往返。
