@@ -9,6 +9,8 @@ library;
 
 import 'dart:async';
 
+import 'package:flutter/services.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_hw_codec_ports/studio_hw_codec_ports.dart';
@@ -390,15 +392,73 @@ class HwCodecDiagnosticsPanel extends StatefulWidget {
   final EditorHwCodecController controller;
   final HwPortDiagnosticsReport? portReport;
 
+  static const List<String> permanentHonestyLocks = <String>[
+    'i016ToI019PlannedOnly=true',
+    'commercialCompliancePassed=false',
+    'hasAnyRealDeviceVerification=false',
+    'sixPlatformVerified=false',
+    'previewExportConsistent=false',
+    'i023Closed=false',
+  ];
+
+  /// Pure deterministic diagnostics summary with zero wall-clock timestamps
+  /// and six non-negotiable honesty locks.
+  static String buildDeterministicDiagnosticsSummary({
+    required EditorHwCodecController controller,
+    required HwPortDiagnosticsReport report,
+  }) {
+    final probe = controller.lastProbe;
+    final selection = controller.lastSelection;
+    final diagnostic = controller.lastDiagnostic;
+    final lines = <String>[
+      'studio.hwCodecDiagnostics.v1',
+      'requireLgplOnly=${controller.requireLgplOnly}',
+      'devOnlyMode=${controller.devOnlyMode}',
+      'selectedPlatform=${controller.selectedPlatform.name}',
+      'requestedEncoder=${controller.requestedEncoder}',
+      'hostLabel=${probe?.hostLabel ?? "unprobed"}',
+      'gplEnabled=${probe?.gplEnabled ?? false}',
+      'vaapiUsableOnThisHost=${probe?.vaapiUsableOnThisHost ?? false}',
+      'lastErrorCode=${controller.lastErrorCode ?? "none"}',
+      'lastSelection=${selection != null ? "${selection.encoder}:${selection.executionPath.name}" : "none"}',
+      'lastBridgeDiagnostic=${diagnostic != null ? "${diagnostic.platform.name}:${diagnostic.encoder}:${diagnostic.executionPath.name}:leaks=${diagnostic.liveHandlesAfterClose}" : "none"}',
+      'totalActiveHandles=${report.totalActiveHandles}',
+      'totalDoubleReleaseAttempts=${report.totalDoubleReleaseAttempts}',
+    ];
+    for (final platform in HwPortPlatform.values) {
+      HwPortPlatformStatus? match;
+      for (final status in report.platforms) {
+        if (status.platform == platform) {
+          match = status;
+          break;
+        }
+      }
+      if (match != null) {
+        lines.add(
+          'platform.${platform.name}=verdict:${match.lgplPolicyVerdict.name}'
+          '|maturity:${match.maturity.name}'
+          '|encoder:${match.selectedEncoder ?? "none"}'
+          '|refusal:${match.refusalCode ?? "none"}'
+          '|activeHandles:${match.activeHandles}',
+        );
+      }
+    }
+    lines.add('honestyLocks=${permanentHonestyLocks.join(";")}');
+    return lines.join('\n');
+  }
+
   @override
   State<HwCodecDiagnosticsPanel> createState() =>
       _HwCodecDiagnosticsPanelState();
 }
 
 class _HwCodecDiagnosticsPanelState extends State<HwCodecDiagnosticsPanel> {
+  bool _copiedSummary = false;
+
   @override
   void initState() {
     super.initState();
+    widget.controller.addListener(_handleControllerChanged);
     // Defer probe so notifyListeners does not setState during build.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -409,6 +469,123 @@ class _HwCodecDiagnosticsPanelState extends State<HwCodecDiagnosticsPanel> {
   }
 
   @override
+  void didUpdateWidget(covariant HwCodecDiagnosticsPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_handleControllerChanged);
+      widget.controller.addListener(_handleControllerChanged);
+      if (_copiedSummary) {
+        _copiedSummary = false;
+      }
+    } else if (oldWidget.portReport != widget.portReport && _copiedSummary) {
+      _copiedSummary = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_handleControllerChanged);
+    super.dispose();
+  }
+
+  void _handleControllerChanged() {
+    if (_copiedSummary && mounted) {
+      setState(() {
+        _copiedSummary = false;
+      });
+    }
+  }
+
+  Future<void> _copyDiagnosticsSummary(HwPortDiagnosticsReport report) async {
+    final summary =
+        HwCodecDiagnosticsPanel.buildDeterministicDiagnosticsSummary(
+          controller: widget.controller,
+          report: report,
+        );
+    await Clipboard.setData(ClipboardData(text: summary));
+    if (!mounted) return;
+    setState(() {
+      _copiedSummary = true;
+    });
+  }
+
+  ({String label, Color tone}) _statusBadgeMeta(
+    EditorHwCodecController controller,
+  ) {
+    if (controller.lastErrorCode != null) {
+      return (
+        label: '策略阻断 · ${controller.lastErrorCode!}',
+        tone: const Color(EditingBayTokens.statusError),
+      );
+    }
+    if (controller.devOnlyMode) {
+      return (
+        label: '开发模式 · 非商用',
+        tone: const Color(EditingBayTokens.statusWarn),
+      );
+    }
+    if (controller.lastSelection != null) {
+      return (
+        label: '已选 · ${controller.lastSelection!.encoder}',
+        tone: const Color(EditingBayTokens.statusOk),
+      );
+    }
+    return (
+      label: 'LGPL 门禁生效',
+      tone: const Color(EditingBayTokens.statusInfo),
+    );
+  }
+
+  Widget _sectionCard({
+    required Widget child,
+    Color? backgroundColor,
+    Color? borderColor,
+    EdgeInsetsGeometry margin = const EdgeInsets.symmetric(
+      horizontal: 12,
+      vertical: 6,
+    ),
+  }) {
+    return Padding(
+      padding: margin,
+      child: Material(
+        color: backgroundColor ?? const Color(EditingBayTokens.surface),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+          side: BorderSide(
+            color: borderColor ?? const Color(EditingBayTokens.hairline),
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: child,
+      ),
+    );
+  }
+
+  Widget _semanticPill({
+    Key? key,
+    required String label,
+    required Color tone,
+  }) {
+    return Container(
+      key: key,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: tone.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+        border: Border.all(color: tone.withValues(alpha: 0.72)),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: tone,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: widget.controller,
@@ -416,132 +593,367 @@ class _HwCodecDiagnosticsPanelState extends State<HwCodecDiagnosticsPanel> {
         final controller = widget.controller;
         final probe = controller.lastProbe;
         final diagnostic = controller.lastDiagnostic;
+        final report =
+            widget.portReport ?? controller.buildPortDiagnosticsReport();
+        final badge = _statusBadgeMeta(controller);
+        final cardShape = RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+        );
+        const touchSize = Size(
+          EditingBayTokens.minTouch,
+          EditingBayTokens.minTouch,
+        );
+
         return EditingBayTheme.wrap(
           panel: EditingBayPanelId.hwCodec,
           child: ExpansionTile(
             leading: editingBayPanelLeading(EditingBayPanelId.hwCodec),
             key: const Key('hw-codec-diagnostics-panel'),
-            title: const Text('Hardware codec ports'),
-            children: [
-              EditingBayHonestyFrame(
-                child: ListTile(
-                  key: Key('hw-codec-honesty-badge'),
-                  title: Text(
-                    'code-layer HW codec ports / I-016..I-019 remain planned',
+            title: Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                const Text(
+                  'Hardware codec ports',
+                  style: TextStyle(
+                    color: Color(EditingBayTokens.textPrimary),
+                    fontWeight: FontWeight.w600,
                   ),
-                  subtitle: Text(
-                    'Contract diagnostics only. This panel never marks I-016–I-019 or commercial LGPL compliance as passed.',
+                ),
+                _semanticPill(
+                  key: const Key('hw-codec-status-badge'),
+                  label: badge.label,
+                  tone: badge.tone,
+                ),
+              ],
+            ),
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 6),
+                child: EditingBayHonestyFrame(
+                  child: const ListTile(
+                    key: Key('hw-codec-honesty-badge'),
+                    title: Text(
+                      'code-layer HW codec ports / I-016..I-019 remain planned',
+                    ),
+                    subtitle: Text(
+                      'Contract diagnostics only. This panel never marks I-016–I-019 or commercial LGPL compliance as passed.',
+                    ),
                   ),
                 ),
               ),
-              SwitchListTile(
-                key: const Key('hw-codec-lgpl-gate'),
-                title: const Text(
-                  'Require LGPL-only (commercial distribution gate)',
+              _sectionCard(
+                child: SwitchListTile(
+                  key: const Key('hw-codec-lgpl-gate'),
+                  activeThumbColor: const Color(EditingBayTokens.accent),
+                  title: const Text(
+                    'Require LGPL-only (commercial distribution gate)',
+                    style: TextStyle(
+                      color: Color(EditingBayTokens.textPrimary),
+                    ),
+                  ),
+                  value: controller.requireLgplOnly,
+                  onChanged: controller.setRequireLgplOnly,
                 ),
-                value: controller.requireLgplOnly,
-                onChanged: controller.setRequireLgplOnly,
               ),
               if (controller.devOnlyMode)
-                const ListTile(
-                  key: Key('hw-codec-dev-only-banner'),
-                  title: Text('dev-only / non-commercial'),
-                  subtitle: Text(
-                    'The LGPL commercial gate is off for this session. This is a development warning only and is not a commercial compliance pass.',
-                  ),
-                ),
-              ListTile(
-                key: const Key('hw-codec-probe-host'),
-                title: Text(probe?.hostLabel ?? 'Host probe not yet run'),
-                subtitle: Text(
-                  [
-                    if (probe?.versionLine != null) probe!.versionLine!,
-                    if (probe?.gplEnabled == true) 'GPL-configured FFmpeg',
-                    if (probe != null)
-                      'VAAPI usable on this host: ${probe.vaapiUsableOnThisHost}',
-                    if (probe != null)
-                      'commercialCompliancePassed: ${probe.commercialCompliancePassed}',
-                  ].join(' · '),
-                ),
-              ),
-              if (controller.lastErrorCode != null)
-                ListTile(
-                  key: const Key('hw-codec-policy-error'),
-                  title: Text(controller.lastErrorCode!),
-                ),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final platform in HwPortPlatform.values)
-                    OutlinedButton(
-                      key: Key('hw-codec-platform-${platform.name}'),
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(48, 48),
+                _sectionCard(
+                  backgroundColor: const Color(
+                    EditingBayTokens.statusWarn,
+                  ).withValues(alpha: 0.12),
+                  borderColor: const Color(EditingBayTokens.statusWarn),
+                  child: const ListTile(
+                    key: Key('hw-codec-dev-only-banner'),
+                    title: Text(
+                      'dev-only / non-commercial',
+                      style: TextStyle(
+                        color: Color(EditingBayTokens.statusWarn),
+                        fontWeight: FontWeight.w600,
                       ),
-                      onPressed: () => controller.selectPlatform(platform),
-                      child: Text(switch (platform) {
-                        HwPortPlatform.apple => 'Apple (I-016)',
-                        HwPortPlatform.android => 'Android (I-017)',
-                        HwPortPlatform.windows => 'Windows (I-018)',
-                        HwPortPlatform.linux => 'Linux (I-019)',
-                      }),
                     ),
-                  for (final encoder
-                      in EditorHwCodecController.officialEncoders)
-                    OutlinedButton(
-                      key: Key('hw-codec-encoder-$encoder'),
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(48, 48),
+                    subtitle: Text(
+                      'The LGPL commercial gate is off for this session. This is a development warning only and is not a commercial compliance pass.',
+                      style: TextStyle(
+                        color: Color(EditingBayTokens.textPrimary),
                       ),
-                      onPressed: () =>
-                          controller.selectRequestedEncoder(encoder),
-                      child: Text(encoder),
                     ),
-                  OutlinedButton(
-                    key: const Key('hw-codec-apply-policy'),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(48, 48),
-                    ),
-                    onPressed: controller.applyPolicySelection,
-                    child: const Text('Apply LGPL policy'),
-                  ),
-                  OutlinedButton(
-                    key: const Key('hw-codec-inspect-bridge'),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(48, 48),
-                    ),
-                    onPressed: controller.inspectSelectedBridge,
-                    child: const Text('Inspect bridge'),
-                  ),
-                ],
-              ),
-              _HwPortDiagnosticsReportCard(
-                report:
-                    widget.portReport ?? controller.buildPortDiagnosticsReport(),
-              ),
-              if (controller.lastSelection != null)
-                ListTile(
-                  key: const Key('hw-codec-selection'),
-                  title: Text(
-                    'Selected ${controller.lastSelection!.encoder} (${controller.lastSelection!.executionPath.name})',
-                  ),
-                  subtitle: Text(
-                    controller.lastSelection!.fallbackReason ?? 'hardware path',
                   ),
                 ),
-              if (diagnostic != null)
-                ListTile(
-                  key: const Key('hw-codec-bridge-diagnostic'),
+              _sectionCard(
+                child: ListTile(
+                  key: const Key('hw-codec-probe-host'),
                   title: Text(
-                    '${diagnostic.platform.name}: ${diagnostic.encoder} / ${diagnostic.executionPath.name}',
+                    probe?.hostLabel ?? 'Host probe not yet run',
+                    style: const TextStyle(
+                      color: Color(EditingBayTokens.textPrimary),
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   subtitle: Text(
                     [
-                      if (diagnostic.fallbackReason != null)
-                        diagnostic.fallbackReason!,
-                      'ledger leaks ${diagnostic.liveHandlesAfterClose}',
+                      if (probe?.versionLine != null) probe!.versionLine!,
+                      if (probe?.gplEnabled == true) 'GPL-configured FFmpeg',
+                      if (probe != null)
+                        'VAAPI usable on this host: ${probe.vaapiUsableOnThisHost}',
+                      if (probe != null)
+                        'commercialCompliancePassed: ${probe.commercialCompliancePassed}',
                     ].join(' · '),
+                    style: const TextStyle(
+                      color: Color(EditingBayTokens.textSecondary),
+                    ),
+                  ),
+                ),
+              ),
+              if (controller.lastErrorCode != null)
+                _sectionCard(
+                  backgroundColor: const Color(
+                    EditingBayTokens.statusError,
+                  ).withValues(alpha: 0.12),
+                  borderColor: const Color(EditingBayTokens.statusError),
+                  child: ListTile(
+                    key: const Key('hw-codec-policy-error'),
+                    title: Text(
+                      controller.lastErrorCode!,
+                      style: const TextStyle(
+                        color: Color(EditingBayTokens.statusError),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              _sectionCard(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text(
+                        '目标平台契约（仅代码层诊断，不代表真机验收）',
+                        style: TextStyle(
+                          color: Color(EditingBayTokens.textSecondary),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final platform in HwPortPlatform.values)
+                            OutlinedButton(
+                              key: Key('hw-codec-platform-${platform.name}'),
+                                style: OutlinedButton.styleFrom(
+                                  minimumSize: touchSize,
+                                  shape: cardShape,
+                                  backgroundColor:
+                                      controller.selectedPlatform == platform
+                                      ? const Color(
+                                          EditingBayTokens.accent,
+                                        ).withValues(alpha: 0.18)
+                                      : const Color(
+                                          EditingBayTokens.surfaceRaised,
+                                        ),
+                                  foregroundColor:
+                                      controller.selectedPlatform == platform
+                                      ? const Color(EditingBayTokens.accent)
+                                      : const Color(
+                                          EditingBayTokens.textPrimary,
+                                        ),
+                                  side: BorderSide(
+                                    color:
+                                        controller.selectedPlatform == platform
+                                        ? const Color(EditingBayTokens.accent)
+                                        : const Color(
+                                            EditingBayTokens.hairline,
+                                          ),
+                                  ),
+                                ),
+                                onPressed: () =>
+                                    controller.selectPlatform(platform),
+                                child: Semantics(
+                                  selected:
+                                      controller.selectedPlatform == platform,
+                                  child: Text(switch (platform) {
+                                    HwPortPlatform.apple => 'Apple (I-016)',
+                                    HwPortPlatform.android => 'Android (I-017)',
+                                    HwPortPlatform.windows => 'Windows (I-018)',
+                                    HwPortPlatform.linux => 'Linux (I-019)',
+                                  }),
+                                ),
+                              ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        '目标编码器候选',
+                        style: TextStyle(
+                          color: Color(EditingBayTokens.textSecondary),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final encoder
+                              in EditorHwCodecController.officialEncoders)
+                            OutlinedButton(
+                              key: Key('hw-codec-encoder-$encoder'),
+                                style: OutlinedButton.styleFrom(
+                                  minimumSize: touchSize,
+                                  shape: cardShape,
+                                  backgroundColor:
+                                      controller.requestedEncoder == encoder
+                                      ? const Color(
+                                          EditingBayTokens.accent,
+                                        ).withValues(alpha: 0.18)
+                                      : const Color(
+                                          EditingBayTokens.surfaceRaised,
+                                        ),
+                                  foregroundColor:
+                                      controller.requestedEncoder == encoder
+                                      ? const Color(EditingBayTokens.accent)
+                                      : const Color(
+                                          EditingBayTokens.textPrimary,
+                                        ),
+                                  side: BorderSide(
+                                    color:
+                                        controller.requestedEncoder == encoder
+                                        ? const Color(EditingBayTokens.accent)
+                                        : const Color(
+                                            EditingBayTokens.hairline,
+                                          ),
+                                  ),
+                                ),
+                                onPressed: () =>
+                                    controller.selectRequestedEncoder(encoder),
+                                child: Semantics(
+                                  selected:
+                                      controller.requestedEncoder == encoder,
+                                  child: Text(encoder),
+                                ),
+                              ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          FilledButton(
+                            key: const Key('hw-codec-apply-policy'),
+                            style: FilledButton.styleFrom(
+                              minimumSize: touchSize,
+                              shape: cardShape,
+                              backgroundColor: const Color(
+                                EditingBayTokens.accent,
+                              ),
+                              foregroundColor: const Color(
+                                EditingBayTokens.onAccent,
+                              ),
+                            ),
+                            onPressed: controller.applyPolicySelection,
+                            child: const Text('Apply LGPL policy'),
+                          ),
+                          OutlinedButton(
+                            key: const Key('hw-codec-inspect-bridge'),
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: touchSize,
+                              shape: cardShape,
+                              backgroundColor: const Color(
+                                EditingBayTokens.surfaceRaised,
+                              ),
+                              foregroundColor: const Color(
+                                EditingBayTokens.textPrimary,
+                              ),
+                              side: const BorderSide(
+                                color: Color(EditingBayTokens.hairline),
+                              ),
+                            ),
+                            onPressed: controller.inspectSelectedBridge,
+                            child: const Text('Inspect bridge'),
+                          ),
+                          OutlinedButton(
+                            key: const Key('hw-codec-copy-summary'),
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: touchSize,
+                              shape: cardShape,
+                              backgroundColor: const Color(
+                                EditingBayTokens.surfaceRaised,
+                              ),
+                              foregroundColor: const Color(
+                                EditingBayTokens.textPrimary,
+                              ),
+                              side: const BorderSide(
+                                color: Color(EditingBayTokens.hairline),
+                              ),
+                            ),
+                            onPressed: () => _copyDiagnosticsSummary(report),
+                            child: const Text('Copy diagnostics'),
+                          ),
+                          if (_copiedSummary)
+                            _semanticPill(
+                              key: const Key('hw-codec-copied-badge'),
+                              label: '已复制确定性诊断摘要',
+                              tone: const Color(EditingBayTokens.statusOk),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              _HwPortDiagnosticsReportCard(report: report),
+              if (controller.lastSelection != null)
+                _sectionCard(
+                  backgroundColor: const Color(EditingBayTokens.surfaceRaised),
+                  borderColor: const Color(EditingBayTokens.statusOk),
+                  child: ListTile(
+                    key: const Key('hw-codec-selection'),
+                    title: Text(
+                      'Selected ${controller.lastSelection!.encoder} (${controller.lastSelection!.executionPath.name})',
+                      style: const TextStyle(
+                        color: Color(EditingBayTokens.textPrimary),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    subtitle: Text(
+                      controller.lastSelection!.fallbackReason ??
+                          'hardware path',
+                      style: const TextStyle(
+                        color: Color(EditingBayTokens.textSecondary),
+                      ),
+                    ),
+                  ),
+                ),
+              if (diagnostic != null)
+                _sectionCard(
+                  backgroundColor: const Color(EditingBayTokens.surfaceRaised),
+                  borderColor: const Color(EditingBayTokens.statusInfo),
+                  child: ListTile(
+                    key: const Key('hw-codec-bridge-diagnostic'),
+                    title: Text(
+                      '${diagnostic.platform.name}: ${diagnostic.encoder} / ${diagnostic.executionPath.name}',
+                      style: const TextStyle(
+                        color: Color(EditingBayTokens.textPrimary),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    subtitle: Text(
+                      [
+                        if (diagnostic.fallbackReason != null)
+                          diagnostic.fallbackReason!,
+                        'ledger leaks ${diagnostic.liveHandlesAfterClose}',
+                      ].join(' · '),
+                      style: const TextStyle(
+                        color: Color(EditingBayTokens.textSecondary),
+                      ),
+                    ),
                   ),
                 ),
             ],
@@ -551,7 +963,6 @@ class _HwCodecDiagnosticsPanelState extends State<HwCodecDiagnosticsPanel> {
     );
   }
 }
-
 
 class _HwPortDiagnosticsReportCard extends StatelessWidget {
   const _HwPortDiagnosticsReportCard({required this.report});
@@ -581,115 +992,161 @@ class _HwPortDiagnosticsReportCard extends StatelessWidget {
     HwLgplPolicyVerdict.notProbed => 'notProbed',
   };
 
+  Color _verdictTone(HwLgplPolicyVerdict verdict) => switch (verdict) {
+    HwLgplPolicyVerdict.lgplHardware => const Color(EditingBayTokens.statusOk),
+    HwLgplPolicyVerdict.lgplCpuFallback => const Color(
+      EditingBayTokens.statusInfo,
+    ),
+    HwLgplPolicyVerdict.gplForbidden => const Color(
+      EditingBayTokens.statusError,
+    ),
+    HwLgplPolicyVerdict.codecNotAvailable ||
+    HwLgplPolicyVerdict.notProbed => const Color(EditingBayTokens.statusWarn),
+  };
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Card(
-      key: const Key('hw-codec-port-report-card'),
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
-        side: BorderSide(color: scheme.outlineVariant),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              '四平台硬件编解码端口只读诊断报告',
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 6),
-            KeyedSubtree(
-              key: const Key('hw-codec-port-report-summary'),
-              child: Text(
-                'hasAnyRealDeviceVerification: false · '
-                'activeHandles: ${report.totalActiveHandles} · '
-                'doubleReleaseAttempts: ${report.totalDoubleReleaseAttempts}',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      child: Material(
+        key: const Key('hw-codec-port-report-card'),
+        color: const Color(EditingBayTokens.surface),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+          side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                '四平台硬件编解码端口只读诊断报告',
+                style: TextStyle(
+                  color: Color(EditingBayTokens.textPrimary),
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-            ),
-            const SizedBox(height: 8),
-            for (final status in report.platforms)
-              Container(
-                key: Key('hw-codec-port-row-${status.platform.name}'),
-                margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerHighest.withValues(alpha: 0.45),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: scheme.outlineVariant),
+              const SizedBox(height: 6),
+              KeyedSubtree(
+                key: const Key('hw-codec-port-report-summary'),
+                child: Text(
+                  'hasAnyRealDeviceVerification: false · '
+                  'activeHandles: ${report.totalActiveHandles} · '
+                  'doubleReleaseAttempts: ${report.totalDoubleReleaseAttempts}',
+                  style: const TextStyle(
+                    color: Color(EditingBayTokens.textSecondary),
+                    fontSize: 12,
+                  ),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            _platformTitle(status.platform),
-                            style: theme.textTheme.labelLarge?.copyWith(
-                              fontWeight: FontWeight.w600,
+              ),
+              const SizedBox(height: 8),
+              for (final status in report.platforms)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Material(
+                    key: Key('hw-codec-port-row-${status.platform.name}'),
+                    color: const Color(EditingBayTokens.surfaceRaised),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(
+                        EditingBayTokens.cardRadius,
+                      ),
+                      side: const BorderSide(
+                        color: Color(EditingBayTokens.hairline),
+                      ),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Padding(
+                      padding: const EdgeInsets.all(10),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 6,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                _platformTitle(status.platform),
+                                style: const TextStyle(
+                                  color: Color(EditingBayTokens.textPrimary),
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              Container(
+                                key: Key(
+                                  'hw-codec-port-verdict-${status.platform.name}',
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: _verdictTone(
+                                    status.lgplPolicyVerdict,
+                                  ).withValues(alpha: 0.16),
+                                  borderRadius: BorderRadius.circular(
+                                    EditingBayTokens.cardRadius,
+                                  ),
+                                  border: Border.all(
+                                    color: _verdictTone(
+                                      status.lgplPolicyVerdict,
+                                    ).withValues(alpha: 0.72),
+                                  ),
+                                ),
+                                child: Text(
+                                  _verdictLabel(status.lgplPolicyVerdict),
+                                  style: TextStyle(
+                                    color: _verdictTone(
+                                      status.lgplPolicyVerdict,
+                                    ),
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          KeyedSubtree(
+                            key: Key(
+                              'hw-codec-port-maturity-${status.platform.name}',
+                            ),
+                            child: Text(
+                              '成熟度: ${_maturityLabel(status.maturity)}',
+                              style: const TextStyle(
+                                color: Color(EditingBayTokens.textPrimary),
+                                fontSize: 12,
+                              ),
                             ),
                           ),
-                        ),
-                        Container(
-                          key: Key(
-                            'hw-codec-port-verdict-${status.platform.name}',
+                          const SizedBox(height: 2),
+                          Text(
+                            [
+                              if (status.selectedEncoder != null)
+                                'encoder: ${status.selectedEncoder}',
+                              if (status.refusalCode != null)
+                                'refusal: ${status.refusalCode}',
+                              'activeHandles: ${status.activeHandles}',
+                              if (status.doubleReleaseAttempts > 0)
+                                'doubleReleaseAttempts: ${status.doubleReleaseAttempts}',
+                              if (status.fallbackReason != null)
+                                status.fallbackReason!,
+                            ].join(' · '),
+                            style: const TextStyle(
+                              color: Color(EditingBayTokens.textSecondary),
+                              fontSize: 12,
+                            ),
                           ),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: scheme.surfaceContainerLow,
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: scheme.outlineVariant),
-                          ),
-                          child: Text(
-                            _verdictLabel(status.lgplPolicyVerdict),
-                            style: theme.textTheme.labelSmall,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    KeyedSubtree(
-                      key: Key(
-                        'hw-codec-port-maturity-${status.platform.name}',
-                      ),
-                      child: Text(
-                        '成熟度: ${_maturityLabel(status.maturity)}',
-                        style: theme.textTheme.bodySmall,
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      [
-                        if (status.selectedEncoder != null)
-                          'encoder: ${status.selectedEncoder}',
-                        if (status.refusalCode != null)
-                          'refusal: ${status.refusalCode}',
-                        'activeHandles: ${status.activeHandles}',
-                        if (status.doubleReleaseAttempts > 0)
-                          'doubleReleaseAttempts: ${status.doubleReleaseAttempts}',
-                        if (status.fallbackReason != null)
-                          status.fallbackReason!,
-                      ].join(' · '),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );

@@ -73,3 +73,21 @@
 - **T5（静态 Web-safe 与红线守卫）**：扫描 `hw_codec_diagnostics_panel.dart`，确认零 `Color(0x...)`、零禁用 import、零弹窗、零 `DateTime.now`/`Timer.`。
 
 *(本切片所有验收均严格限定为云端 Linux 静态检查与 Flutter Widget 单元测试口径，不宣称真机、六端、PEC、I-016..I-019 实机达标或商业 LGPL 合规通过。)*
+
+---
+
+## §6 4/4 规划互审与开工确认
+- `啾啾` ✅、`字幕导出` ✅、`音频` ✅、`跨端` ✅（4/4 通过，零阻塞修改意见）。
+
+---
+
+## §7 纯 RED → GREEN TDD 实跑证据（云端 Linux 静态检查与 Widget 单测口径）
+- **RED**：未改生产代码前先写 `test/hw_codec_diagnostics_panel_m19_20261225_test.dart`，`flutter test --no-pub --concurrency=1` 失败（`PURE_RED_EXIT_CODE=1`，缺 `buildDeterministicDiagnosticsSummary` 等新增能力）。
+- **GREEN**：
+  - `flutter analyze --no-pub lib/hw_codec_diagnostics_panel.dart test/hw_codec_diagnostics_panel_m19_20261225_test.dart test/hw_codec_diagnostics_panel_test.dart test/cross_platform/hw_port_and_compute_schedule_ui_20261218_test.dart` → **`No issues found!`**；
+  - 串行回归：
+    - `test/hw_codec_diagnostics_panel_m19_20261225_test.dart`：**`5/5`**；
+    - `test/hw_codec_diagnostics_panel_test.dart`：**`6/6`**；
+    - `test/workbench/editing_bay/editing_bay_components_test.dart`：**`3/3`**；
+    - `test/cross_platform/hw_port_and_compute_schedule_ui_20261218_test.dart --name "HwCodecDiagnosticsPanel"`：**`2/2`**；
+    - 合计 **`16/16 All tests passed!`**（注：`hw_port_and_compute_schedule_ui_20261218_test.dart` 内另一组 `ComputeScheduleStatusCard + DevicePairingPanel` 用例 `sess-shell-wired` 出现 2 次为既有跨端卡片测试问题，与 `HwCodecDiagnosticsPanel` 无关）。
