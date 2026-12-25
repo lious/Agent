@@ -1,5 +1,6 @@
-/// Slice A6: Jianying-aligned inline audio fade envelope, master bus mixer,
-/// and read-only loudness diagnostics strip.
+/// Slice A6 + A15: Jianying-aligned inline audio fade envelope, master bus
+/// mixer, selected audio clip priority (with multi-select fail-closed), and
+/// read-only loudness diagnostics strip with deterministic summary copy.
 ///
 /// Pure Web-safe widget built strictly with EditingBayTokens and official
 /// document operations:
@@ -13,6 +14,7 @@
 ///   `i023Closed == false`, `physicalPresentationVerified == false`).
 library;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_document/studio_document.dart' as doc;
 import 'package:studio_editor_ui/audio_loudness_limiter_panel.dart';
@@ -47,6 +49,10 @@ class AudioEnvelopeLoudnessStrip extends StatefulWidget {
   static const masterMuteKey = Key('a6-master-mute');
   static const masterSoloKey = Key('a6-master-solo');
 
+  static const targetBadgeKey = Key('a15-envelope-target-badge');
+  static const copySummaryKey = Key('a15-copy-audio-summary');
+  static const copiedBadgeKey = Key('a15-copied-audio-summary-badge');
+
   static Key trackChipKey(String trackId) => Key('a6-track-chip-$trackId');
 
   static const List<String> permanentHonestyLocks = <String>[
@@ -57,9 +63,69 @@ class AudioEnvelopeLoudnessStrip extends StatefulWidget {
     'physicalPresentationVerified == false',
   ];
 
+  /// Pure deterministic audio diagnostics summary (zero timestamps, zero I/O).
+  static String buildDeterministicDiagnosticsSummary({
+    required String trackId,
+    required String trackName,
+    required String trackKind,
+    required bool syncLock,
+    required String? targetClipId,
+    required String? targetClipName,
+    required bool ambiguousSelection,
+    required int selectedAudioClipCount,
+    required int keyframeCount,
+    required double masterGainDb,
+    required double masterPan,
+    required bool masterMuted,
+    required bool masterSolo,
+    double? integratedLufs,
+    double? truePeakDbTp,
+    double? maxGainReductionDb,
+  }) {
+    final targetLine = ambiguousSelection
+        ? 'AMBIGUOUS_AUDIO_SELECTION (selectedAudioClipCount=$selectedAudioClipCount)'
+        : '${targetClipName ?? 'none'} (id=${targetClipId ?? 'none'})';
+    final loudnessLine = integratedLufs == null && truePeakDbTp == null
+        ? 'unmeasured'
+        : 'integratedLufs=${integratedLufs?.toStringAsFixed(1) ?? '--'}; '
+            'truePeakDbTp=${truePeakDbTp?.toStringAsFixed(1) ?? '--'}; '
+            'maxGainReductionDb=${(maxGainReductionDb ?? 0.0).toStringAsFixed(1)}';
+    final buffer = StringBuffer()
+      ..writeln('Studio Audio Envelope & Loudness Diagnostics (Slice A15)')
+      ..writeln(
+        'track: $trackName (id=$trackId, kind=$trackKind, syncLock=$syncLock)',
+      )
+      ..writeln(
+        'targetClip: $targetLine; gainKeyframes=$keyframeCount',
+      )
+      ..writeln(
+        'masterBus: gainDb=${masterGainDb.toStringAsFixed(1)}, '
+        'pan=${masterPan.toStringAsFixed(1)}, '
+        'muted=$masterMuted, solo=$masterSolo',
+      )
+      ..writeln('loudness: $loudnessLine')
+      ..writeln('honestyLocks: ${permanentHonestyLocks.join('; ')}')
+      ..write('syncLockUntouched=true; sixPlatformVerified=false');
+    return buffer.toString();
+  }
+
   @override
   State<AudioEnvelopeLoudnessStrip> createState() =>
       _AudioEnvelopeLoudnessStripState();
+}
+
+class _ResolvedAudioTarget {
+  const _ResolvedAudioTarget({
+    required this.effectiveTrack,
+    required this.clip,
+    required this.ambiguousSelection,
+    required this.selectedAudioClipCount,
+  });
+
+  final Map<String, dynamic> effectiveTrack;
+  final Map<String, dynamic>? clip;
+  final bool ambiguousSelection;
+  final int selectedAudioClipCount;
 }
 
 class _AudioEnvelopeLoudnessStripState
@@ -67,6 +133,7 @@ class _AudioEnvelopeLoudnessStripState
   String? _selectedTrackId;
   String? _feedbackText;
   bool _feedbackIsError = false;
+  bool _copiedSummary = false;
 
   @override
   void didUpdateWidget(covariant AudioEnvelopeLoudnessStrip oldWidget) {
@@ -75,6 +142,7 @@ class _AudioEnvelopeLoudnessStripState
       _selectedTrackId = null;
       _feedbackText = null;
       _feedbackIsError = false;
+      _copiedSummary = false;
     }
   }
 
@@ -82,6 +150,7 @@ class _AudioEnvelopeLoudnessStripState
     setState(() {
       _feedbackText = message;
       _feedbackIsError = isError;
+      _copiedSummary = false;
     });
   }
 
@@ -115,6 +184,70 @@ class _AudioEnvelopeLoudnessStripState
       }
     }
     return null;
+  }
+
+  _ResolvedAudioTarget _resolveAudioTarget(
+    List<Map<String, dynamic>> tracks,
+    Map<String, dynamic> selectedTrack,
+  ) {
+    final kind = selectedTrack['kind'] as String? ?? '';
+    if (kind != 'audio') {
+      return _ResolvedAudioTarget(
+        effectiveTrack: selectedTrack,
+        clip: _firstClipOfTrack(selectedTrack),
+        ambiguousSelection: false,
+        selectedAudioClipCount: 0,
+      );
+    }
+
+    final audioClipById =
+        <String, ({Map<String, dynamic> track, Map<String, dynamic> clip})>{};
+    for (final track in tracks) {
+      if (track['kind'] != 'audio') continue;
+      final items = (track['items'] as List?) ?? const [];
+      for (final item in items) {
+        if (item is Map && item['id'] is String) {
+          final clipMap = Map<String, dynamic>.from(item);
+          audioClipById[clipMap['id'] as String] = (
+            track: track,
+            clip: clipMap,
+          );
+        }
+      }
+    }
+
+    final matched =
+        <({Map<String, dynamic> track, Map<String, dynamic> clip})>[];
+    final seenIds = <String>{};
+    for (final selectedClip in widget.controller.session.selected) {
+      final entry = audioClipById[selectedClip.id];
+      if (entry != null && seenIds.add(selectedClip.id)) {
+        matched.add(entry);
+      }
+    }
+
+    if (matched.length > 1) {
+      return _ResolvedAudioTarget(
+        effectiveTrack: selectedTrack,
+        clip: null,
+        ambiguousSelection: true,
+        selectedAudioClipCount: matched.length,
+      );
+    }
+    if (matched.length == 1) {
+      return _ResolvedAudioTarget(
+        effectiveTrack: matched.first.track,
+        clip: matched.first.clip,
+        ambiguousSelection: false,
+        selectedAudioClipCount: 1,
+      );
+    }
+    return _ResolvedAudioTarget(
+      effectiveTrack: selectedTrack,
+      clip: _firstClipOfTrack(selectedTrack),
+      ambiguousSelection: false,
+      selectedAudioClipCount: 0,
+    );
   }
 
   doc.Q _qInt(int n, [int d = 1]) => doc.Q(BigInt.from(n), BigInt.from(d));
@@ -183,6 +316,7 @@ class _AudioEnvelopeLoudnessStripState
 
   void _applyFadePreset({
     required doc.ProjectDocument document,
+    required List<Map<String, dynamic>> tracks,
     required Map<String, dynamic> track,
     required bool isFadeIn,
     required int durationMs,
@@ -195,14 +329,22 @@ class _AudioEnvelopeLoudnessStripState
       );
       return;
     }
-    if (track['locked'] == true) {
+    final resolved = _resolveAudioTarget(tracks, track);
+    if (resolved.ambiguousSelection) {
+      _setFeedback(
+        'AMBIGUOUS_AUDIO_SELECTION：当前多选了 ${resolved.selectedAudioClipCount} 条音频片段，请先单选 1 条音频片段后再应用淡入淡出，未写入文档',
+        isError: true,
+      );
+      return;
+    }
+    if (resolved.effectiveTrack['locked'] == true) {
       _setFeedback(
         'FIELD_LOCKED：音频轨已锁定，拒绝写入淡入淡出关键帧',
         isError: true,
       );
       return;
     }
-    final clip = _firstClipOfTrack(track);
+    final clip = resolved.clip;
     if (clip == null) {
       _setFeedback('当前音频轨无片段，无法写入淡入淡出关键帧', isError: true);
       return;
@@ -228,7 +370,9 @@ class _AudioEnvelopeLoudnessStripState
       v1 = 0.0;
     } else {
       final fadeStart = duration - clamped;
-      t0 = doc.quantizeAudioSample(fadeStart > localStart ? fadeStart : localStart);
+      t0 = doc.quantizeAudioSample(
+        fadeStart > localStart ? fadeStart : localStart,
+      );
       t1 = doc.quantizeAudioSample(duration);
       v0 = 0.0;
       v1 = -60.0;
@@ -251,6 +395,7 @@ class _AudioEnvelopeLoudnessStripState
 
   void _clearBoundaryKeyframes({
     required doc.ProjectDocument document,
+    required List<Map<String, dynamic>> tracks,
     required Map<String, dynamic> track,
   }) {
     final kind = track['kind'] as String? ?? '';
@@ -261,14 +406,22 @@ class _AudioEnvelopeLoudnessStripState
       );
       return;
     }
-    if (track['locked'] == true) {
+    final resolved = _resolveAudioTarget(tracks, track);
+    if (resolved.ambiguousSelection) {
+      _setFeedback(
+        'AMBIGUOUS_AUDIO_SELECTION：当前多选了 ${resolved.selectedAudioClipCount} 条音频片段，请先单选 1 条音频片段后再清除包络，未写入文档',
+        isError: true,
+      );
+      return;
+    }
+    if (resolved.effectiveTrack['locked'] == true) {
       _setFeedback(
         'FIELD_LOCKED：音频轨已锁定，拒绝清除音量关键帧',
         isError: true,
       );
       return;
     }
-    final clip = _firstClipOfTrack(track);
+    final clip = resolved.clip;
     if (clip == null) {
       _setFeedback('当前音频轨无片段，无需清除', isError: false);
       return;
@@ -283,7 +436,9 @@ class _AudioEnvelopeLoudnessStripState
       for (final kf in keyframes)
         doc.RemoveGainKeyframe(
           clipId,
-          _parseQ(((kf['localTime'] ?? kf['time']) as Map?)?.cast<String, dynamic>()),
+          _parseQ(
+            ((kf['localTime'] ?? kf['time']) as Map?)?.cast<String, dynamic>(),
+          ),
         ),
     ];
     _applyAtomicOperation(
@@ -321,6 +476,14 @@ class _AudioEnvelopeLoudnessStripState
       okMessage: okMessage,
       idPrefix: 'a6-master',
     );
+  }
+
+  Future<void> _copyDiagnosticsSummary(String summaryText) async {
+    await Clipboard.setData(ClipboardData(text: summaryText));
+    if (!mounted) return;
+    setState(() {
+      _copiedSummary = true;
+    });
   }
 
   Widget _touchButton({
@@ -364,8 +527,9 @@ class _AudioEnvelopeLoudnessStripState
     );
   }
 
-  Widget _badge(String text, {required int colorToken}) {
+  Widget _badge(String text, {Key? key, required int colorToken}) {
     return Container(
+      key: key,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: const Color(EditingBayTokens.surfaceRaised),
@@ -382,7 +546,7 @@ class _AudioEnvelopeLoudnessStripState
     );
   }
 
-  Widget _buildLoudnessCard() {
+  Widget _buildLoudnessCard({required String diagnosticsSummary}) {
     final lc = widget.loudnessController;
     final reading = lc?.lastReading;
     final report = lc?.lastReport;
@@ -402,13 +566,31 @@ class _AudioEnvelopeLoudnessStripState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            '只读响度诊断与诚实锁（云端 Linux 本机口径，非真机/导出门禁）',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: Color(EditingBayTokens.textPrimary),
-            ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              const Text(
+                '只读响度诊断与诚实锁（云端 Linux 本机口径，非真机/导出门禁）',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: Color(EditingBayTokens.textPrimary),
+                ),
+              ),
+              _touchButton(
+                key: AudioEnvelopeLoudnessStrip.copySummaryKey,
+                label: '复制音频摘要',
+                onPressed: () => _copyDiagnosticsSummary(diagnosticsSummary),
+              ),
+              if (_copiedSummary)
+                _badge(
+                  '已复制确定性音频摘要',
+                  key: AudioEnvelopeLoudnessStrip.copiedBadgeKey,
+                  colorToken: EditingBayTokens.statusOk,
+                ),
+            ],
           ),
           const SizedBox(height: 6),
           Text(
@@ -445,11 +627,18 @@ class _AudioEnvelopeLoudnessStripState
         final document = widget.controller.nleDocument;
         final tracks = _tracks(document);
         final selectedTrack = _resolveSelectedTrack(tracks);
-        final selectedClip =
-            selectedTrack == null ? null : _firstClipOfTrack(selectedTrack);
-        final keyframeCount = selectedClip == null
+        final resolved = selectedTrack == null
+            ? null
+            : _resolveAudioTarget(tracks, selectedTrack);
+        final effectiveTrack = resolved?.effectiveTrack ?? selectedTrack;
+        final targetClip = resolved?.clip;
+        final targetClipId = targetClip?['id'] as String?;
+        final targetClipName = targetClip?['name'] as String?;
+        final ambiguousSelection = resolved?.ambiguousSelection ?? false;
+        final selectedAudioClipCount = resolved?.selectedAudioClipCount ?? 0;
+        final keyframeCount = targetClipId == null
             ? 0
-            : _gainKeyframes(document, selectedClip['id'] as String).length;
+            : _gainKeyframes(document, targetClipId).length;
         final masterBus = _masterBus(document);
         final masterGainDb =
             masterBus == null ? 0.0 : (masterBus['gainDb'] as num).toDouble();
@@ -459,6 +648,34 @@ class _AudioEnvelopeLoudnessStripState
             masterBus == null ? false : (masterBus['muted'] as bool);
         final masterSolo =
             masterBus == null ? false : (masterBus['solo'] as bool);
+
+        final lc = widget.loudnessController;
+        final diagnosticsSummary =
+            AudioEnvelopeLoudnessStrip.buildDeterministicDiagnosticsSummary(
+          trackId: effectiveTrack?['id'] as String? ?? 'none',
+          trackName: effectiveTrack?['name'] as String? ?? 'none',
+          trackKind: effectiveTrack?['kind'] as String? ?? 'none',
+          syncLock: effectiveTrack?['syncLock'] == true,
+          targetClipId: targetClipId,
+          targetClipName: targetClipName,
+          ambiguousSelection: ambiguousSelection,
+          selectedAudioClipCount: selectedAudioClipCount,
+          keyframeCount: keyframeCount,
+          masterGainDb: masterGainDb,
+          masterPan: masterPan,
+          masterMuted: masterMuted,
+          masterSolo: masterSolo,
+          integratedLufs: lc?.lastReading?.integratedLufs,
+          truePeakDbTp: lc?.lastReading?.truePeakDbTp,
+          maxGainReductionDb: lc?.lastReport?.maxGainReductionDb,
+        );
+
+        final badgeLabel = ambiguousSelection
+            ? '多选歧义（$selectedAudioClipCount 条音频片段）· 请单选 · 主总线 ${masterGainDb.toStringAsFixed(1)} dB'
+            : '目标片段：${targetClipName ?? '无'} · $keyframeCount 个关键帧 · 主总线 ${masterGainDb.toStringAsFixed(1)} dB';
+        final badgeColorToken = ambiguousSelection
+            ? EditingBayTokens.statusError
+            : EditingBayTokens.accent;
 
         return Container(
           padding: const EdgeInsets.all(12),
@@ -470,13 +687,25 @@ class _AudioEnvelopeLoudnessStripState
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                '音频淡入淡出包络 · 主总线混音 · 只读响度诊断（Slice A6）',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  color: Color(EditingBayTokens.textPrimary),
-                ),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  const Text(
+                    '音频淡入淡出包络 · 主总线混音 · 只读响度诊断（Slice A6/A15）',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: Color(EditingBayTokens.textPrimary),
+                    ),
+                  ),
+                  _badge(
+                    badgeLabel,
+                    key: AudioEnvelopeLoudnessStrip.targetBadgeKey,
+                    colorToken: badgeColorToken,
+                  ),
+                ],
               ),
               const SizedBox(height: 8),
               Wrap(
@@ -495,6 +724,7 @@ class _AudioEnvelopeLoudnessStripState
                       onPressed: () {
                         setState(() {
                           _selectedTrackId = track['id'] as String;
+                          _copiedSummary = false;
                         });
                       },
                     ),
@@ -502,9 +732,11 @@ class _AudioEnvelopeLoudnessStripState
               ),
               const SizedBox(height: 10),
               Text(
-                selectedTrack == null
+                effectiveTrack == null
                     ? '当前无可用轨道'
-                    : '包络目标：${selectedTrack['name']} · 音量关键帧数：$keyframeCount · syncLock=${selectedTrack['syncLock']}（只读不改写）',
+                    : ambiguousSelection
+                        ? '包络目标：AMBIGUOUS_AUDIO_SELECTION（多选了 $selectedAudioClipCount 条音频片段）· syncLock=${effectiveTrack['syncLock']}（只读不改写）'
+                        : '包络目标：${effectiveTrack['name']} / ${targetClipName ?? '无片段'} · 音量关键帧数：$keyframeCount · syncLock=${effectiveTrack['syncLock']}（只读不改写）',
                 style: const TextStyle(
                   fontSize: 12,
                   color: Color(EditingBayTokens.textSecondary),
@@ -521,6 +753,7 @@ class _AudioEnvelopeLoudnessStripState
                       label: '淡入 0.5s',
                       onPressed: () => _applyFadePreset(
                         document: document,
+                        tracks: tracks,
                         track: selectedTrack,
                         isFadeIn: true,
                         durationMs: 500,
@@ -531,6 +764,7 @@ class _AudioEnvelopeLoudnessStripState
                       label: '淡入 1.0s',
                       onPressed: () => _applyFadePreset(
                         document: document,
+                        tracks: tracks,
                         track: selectedTrack,
                         isFadeIn: true,
                         durationMs: 1000,
@@ -541,6 +775,7 @@ class _AudioEnvelopeLoudnessStripState
                       label: '淡入 2.0s',
                       onPressed: () => _applyFadePreset(
                         document: document,
+                        tracks: tracks,
                         track: selectedTrack,
                         isFadeIn: true,
                         durationMs: 2000,
@@ -551,6 +786,7 @@ class _AudioEnvelopeLoudnessStripState
                       label: '淡出 0.5s',
                       onPressed: () => _applyFadePreset(
                         document: document,
+                        tracks: tracks,
                         track: selectedTrack,
                         isFadeIn: false,
                         durationMs: 500,
@@ -561,6 +797,7 @@ class _AudioEnvelopeLoudnessStripState
                       label: '淡出 1.0s',
                       onPressed: () => _applyFadePreset(
                         document: document,
+                        tracks: tracks,
                         track: selectedTrack,
                         isFadeIn: false,
                         durationMs: 1000,
@@ -571,6 +808,7 @@ class _AudioEnvelopeLoudnessStripState
                       label: '淡出 2.0s',
                       onPressed: () => _applyFadePreset(
                         document: document,
+                        tracks: tracks,
                         track: selectedTrack,
                         isFadeIn: false,
                         durationMs: 2000,
@@ -582,6 +820,7 @@ class _AudioEnvelopeLoudnessStripState
                       danger: keyframeCount > 0,
                       onPressed: () => _clearBoundaryKeyframes(
                         document: document,
+                        tracks: tracks,
                         track: selectedTrack,
                       ),
                     ),
@@ -609,7 +848,8 @@ class _AudioEnvelopeLoudnessStripState
                     onPressed: () => _updateMasterBus(
                       document,
                       gainDb: masterGainDb - 3.0,
-                      okMessage: '主总线增益已调至 ${(masterGainDb - 3.0).clamp(-96.0, 12.0).toStringAsFixed(1)} dB',
+                      okMessage:
+                          '主总线增益已调至 ${(masterGainDb - 3.0).clamp(-96.0, 12.0).toStringAsFixed(1)} dB',
                     ),
                   ),
                   _touchButton(
@@ -628,7 +868,8 @@ class _AudioEnvelopeLoudnessStripState
                     onPressed: () => _updateMasterBus(
                       document,
                       gainDb: masterGainDb + 3.0,
-                      okMessage: '主总线增益已调至 ${(masterGainDb + 3.0).clamp(-96.0, 12.0).toStringAsFixed(1)} dB',
+                      okMessage:
+                          '主总线增益已调至 ${(masterGainDb + 3.0).clamp(-96.0, 12.0).toStringAsFixed(1)} dB',
                     ),
                   ),
                   _touchButton(
@@ -717,7 +958,7 @@ class _AudioEnvelopeLoudnessStripState
                 ),
               ],
               const SizedBox(height: 12),
-              _buildLoudnessCard(),
+              _buildLoudnessCard(diagnosticsSummary: diagnosticsSummary),
             ],
           ),
         );
