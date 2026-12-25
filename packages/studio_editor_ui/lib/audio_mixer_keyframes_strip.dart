@@ -1,7 +1,9 @@
-/// Slice A5: Jianying/CapCut-aligned multi-track audio mixer & I-009 volume
-/// keyframes strip.
+/// Slice A5 + Slice A16: Jianying/CapCut-aligned multi-track audio mixer & I-009
+/// volume keyframes strip with timeline selection sync, multi-select fail-closed
+/// guard, track category filter chips, and deterministic mixer summary copy.
 ///
-/// Pure Web-safe Flutter widget using only `material_ui` + `EditingBayTokens`.
+/// Pure Web-safe Flutter widget using only `material_ui`, `flutter/services`,
+/// and `EditingBayTokens`.
 /// Single source of truth is `ProfessionalWorkbenchController.nleDocument`.
 /// Audio mute/solo routes through `SetAudioTrackState`; video/caption track
 /// mute/solo is refused inline at admission with `FEATURE_NOT_IMPLEMENTED`
@@ -9,12 +11,15 @@
 /// limiter admission (`defaultExportUsesLimiter == false`) is untouched.
 library;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_document/studio_document.dart' as doc;
 
 import 'package:studio_editor_ui/professional_nle_adapter.dart';
 import 'package:studio_editor_ui/professional_workbench_controller.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
+
+enum _MixerTrackFilter { all, audio, visual }
 
 class _MixerTrackRow {
   const _MixerTrackRow({
@@ -64,6 +69,18 @@ class _GainKeyframeEntry {
   final String interpolation;
 }
 
+class _ResolvedMixerTarget {
+  const _ResolvedMixerTarget({
+    required this.clip,
+    required this.ambiguousSelection,
+    required this.selectedAudioClipIds,
+  });
+
+  final _AudioClipEntry? clip;
+  final bool ambiguousSelection;
+  final List<String> selectedAudioClipIds;
+}
+
 /// Standalone multi-track audio mixer & I-009 volume keyframe control strip.
 class AudioMixerKeyframesStrip extends StatefulWidget {
   const AudioMixerKeyframesStrip({
@@ -76,6 +93,17 @@ class AudioMixerKeyframesStrip extends StatefulWidget {
   static const Key stripKey = ValueKey<String>('audio-mixer-keyframes-strip');
   static const Key feedbackBannerKey =
       ValueKey<String>('audio-mixer-feedback-banner');
+  static const Key statusBadgeKey =
+      ValueKey<String>('a16-mixer-status-badge');
+  static const Key copySummaryKey =
+      ValueKey<String>('a16-copy-mixer-summary');
+  static const Key copiedBadgeKey =
+      ValueKey<String>('a16-copied-mixer-summary-badge');
+  static const Key filterAllKey = ValueKey<String>('a16-mixer-filter-all');
+  static const Key filterAudioKey = ValueKey<String>('a16-mixer-filter-audio');
+  static const Key filterVisualKey =
+      ValueKey<String>('a16-mixer-filter-visual');
+  static const Key filterEmptyKey = ValueKey<String>('a16-mixer-filter-empty');
   static const Key addKeyframeKey =
       ValueKey<String>('audio-mixer-kf-add');
   static const Key removeKeyframeKey =
@@ -93,6 +121,14 @@ class AudioMixerKeyframesStrip extends StatefulWidget {
   static const Key interpHoldKey =
       ValueKey<String>('audio-mixer-kf-interp-hold');
 
+  static const List<String> permanentHonestyLocks = <String>[
+    'defaultExportUsesLimiter == false',
+    'v024OfficialGateFlipped == false',
+    'i060Claimed == false',
+    'i023Closed == false',
+    'physicalPresentationVerified == false',
+  ];
+
   static Key muteKey(String trackId) =>
       ValueKey<String>('audio-mixer-mute-$trackId');
   static Key soloKey(String trackId) =>
@@ -104,6 +140,36 @@ class AudioMixerKeyframesStrip extends StatefulWidget {
   static Key keyframeChipKey(int index) =>
       ValueKey<String>('audio-mixer-kf-chip-$index');
 
+  /// Pure deterministic audio mixer summary (zero timestamps, zero I/O).
+  static String buildDeterministicMixerSummary({
+    required int audioTrackCount,
+    required int mutedAudioTrackCount,
+    required int soloAudioTrackCount,
+    required int visualCaptionTrackCount,
+    required String activeFilterLabel,
+    required String? targetClipLabel,
+    required bool ambiguousSelection,
+    required double? staticGainDb,
+    required int keyframeCount,
+  }) {
+    final targetDesc = ambiguousSelection
+        ? 'AMBIGUOUS_AUDIO_SELECTION'
+        : (targetClipLabel ?? 'none');
+    final gainDesc =
+        staticGainDb == null ? 'n/a' : '${staticGainDb.toStringAsFixed(1)} dB';
+    final buffer = StringBuffer()
+      ..writeln('Studio Audio Mixer Summary (Slice A16)')
+      ..writeln(
+        'tracks: audio=$audioTrackCount (muted=$mutedAudioTrackCount, solo=$soloAudioTrackCount), visualCaption=$visualCaptionTrackCount, filter=$activeFilterLabel',
+      )
+      ..writeln(
+        'targetClip: $targetDesc, staticGain=$gainDesc, keyframes=$keyframeCount',
+      )
+      ..writeln('honestyLocks: ${permanentHonestyLocks.join('; ')}')
+      ..write('syncLockUntouched=true; sixPlatformVerified=false');
+    return buffer.toString();
+  }
+
   @override
   State<AudioMixerKeyframesStrip> createState() =>
       _AudioMixerKeyframesStripState();
@@ -111,15 +177,24 @@ class AudioMixerKeyframesStrip extends StatefulWidget {
 
 class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
   String? _selectedClipId;
+  String _lastSelectionSignature = '';
+  _MixerTrackFilter _trackFilter = _MixerTrackFilter.all;
   doc.Q _keyframeTime = doc.Q.of(0);
   double _keyframeGainDb = 0.0;
   String _interpolation = 'linear';
   String? _feedbackMessage;
   bool _feedbackIsError = false;
+  bool _copiedSummary = false;
+
+  String _selectionSignatureOf(ProfessionalWorkbenchController controller) {
+    final ids = controller.session.selected.map((c) => c.id).toList()..sort();
+    return ids.join(',');
+  }
 
   @override
   void initState() {
     super.initState();
+    _lastSelectionSignature = _selectionSignatureOf(widget.controller);
     widget.controller.session.addListener(_onControllerChanged);
   }
 
@@ -128,6 +203,9 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller != widget.controller) {
       oldWidget.controller.session.removeListener(_onControllerChanged);
+      _lastSelectionSignature = _selectionSignatureOf(widget.controller);
+      _selectedClipId = null;
+      _copiedSummary = false;
       widget.controller.session.addListener(_onControllerChanged);
     }
   }
@@ -139,9 +217,16 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
   }
 
   void _onControllerChanged() {
-    if (mounted) {
-      setState(() {});
-    }
+    if (!mounted) return;
+    final nextSig = _selectionSignatureOf(widget.controller);
+    final selectionChanged = nextSig != _lastSelectionSignature;
+    setState(() {
+      if (selectionChanged) {
+        _lastSelectionSignature = nextSig;
+        _selectedClipId = null;
+        _copiedSummary = false;
+      }
+    });
   }
 
   List<_MixerTrackRow> _readTracks(doc.ProjectDocument document) {
@@ -180,8 +265,9 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
         final clipId = clip['id'] as String? ?? '';
         final timelineRange = clip['timelineRange'] as Map?;
         final durationJson = timelineRange?['duration'] as Map?;
-        final duration =
-            durationJson != null ? doc.Q.fromJson(Map<String, dynamic>.from(durationJson)) : doc.Q.of(0);
+        final duration = durationJson != null
+            ? doc.Q.fromJson(Map<String, dynamic>.from(durationJson))
+            : doc.Q.of(0);
 
         double staticGainDb = 0.0;
         final keyframes = <_GainKeyframeEntry>[];
@@ -226,10 +312,76 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
     return clips;
   }
 
+  _ResolvedMixerTarget _resolveTarget(List<_AudioClipEntry> audioClips) {
+    if (audioClips.isEmpty) {
+      return const _ResolvedMixerTarget(
+        clip: null,
+        ambiguousSelection: false,
+        selectedAudioClipIds: <String>[],
+      );
+    }
+
+    if (_selectedClipId != null) {
+      for (final clip in audioClips) {
+        if (clip.id == _selectedClipId) {
+          return _ResolvedMixerTarget(
+            clip: clip,
+            ambiguousSelection: false,
+            selectedAudioClipIds: <String>[clip.id],
+          );
+        }
+      }
+    }
+
+    final selectedIds = widget.controller.session.selected.map((c) => c.id).toSet();
+    final matched = <_AudioClipEntry>[
+      for (final clip in audioClips)
+        if (selectedIds.contains(clip.id)) clip,
+    ];
+
+    if (matched.length > 1) {
+      return _ResolvedMixerTarget(
+        clip: matched.first,
+        ambiguousSelection: true,
+        selectedAudioClipIds: <String>[for (final c in matched) c.id],
+      );
+    }
+    if (matched.length == 1) {
+      return _ResolvedMixerTarget(
+        clip: matched.first,
+        ambiguousSelection: false,
+        selectedAudioClipIds: <String>[matched.first.id],
+      );
+    }
+
+    return _ResolvedMixerTarget(
+      clip: audioClips.first,
+      ambiguousSelection: false,
+      selectedAudioClipIds: const <String>[],
+    );
+  }
+
+  String _filterLabel(_MixerTrackFilter filter) => switch (filter) {
+        _MixerTrackFilter.all => '全部',
+        _MixerTrackFilter.audio => '音频轨',
+        _MixerTrackFilter.visual => '视频与字幕轨',
+      };
+
+  List<_MixerTrackRow> _applyTrackFilter(List<_MixerTrackRow> tracks) {
+    return switch (_trackFilter) {
+      _MixerTrackFilter.all => tracks,
+      _MixerTrackFilter.audio =>
+        tracks.where((t) => t.kind == 'audio').toList(),
+      _MixerTrackFilter.visual =>
+        tracks.where((t) => t.kind != 'audio').toList(),
+    };
+  }
+
   void _setFeedback(String message, {required bool isError}) {
     setState(() {
       _feedbackMessage = message;
       _feedbackIsError = isError;
+      _copiedSummary = false;
     });
   }
 
@@ -260,10 +412,20 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
     _setFeedback(outcome.message, isError: !outcome.ok);
   }
 
-  void _applyStaticGain(String clipId, double gainDb) {
+  void _applyStaticGain(
+    _ResolvedMixerTarget target,
+    double gainDb,
+  ) {
+    if (target.ambiguousSelection || target.clip == null) {
+      _setFeedback(
+        'AMBIGUOUS_AUDIO_SELECTION：当前多选了 ${target.selectedAudioClipIds.length} 条音频片段，请先单选或在下方点选唯一目标片段。',
+        isError: true,
+      );
+      return;
+    }
     final clamped = gainDb.clamp(-96.0, 12.0);
     final outcome = widget.controller.applyDocumentEditOperation(
-      doc.SetClipGain(clipId, clamped),
+      doc.SetClipGain(target.clip!.id, clamped),
       okMessage: '已设置片段增益 ${clamped.toStringAsFixed(1)} dB',
       idPrefix: 'a5-clip-gain',
     );
@@ -284,16 +446,26 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
     final step = doc.Q(BigInt.from(halfSecondDelta), BigInt.from(2));
     setState(() {
       _keyframeTime = _clampedQuantizedTime(_keyframeTime + step, maxDuration);
+      _copiedSummary = false;
     });
   }
 
   void _stepGain(double deltaDb) {
     setState(() {
       _keyframeGainDb = (_keyframeGainDb + deltaDb).clamp(-96.0, 12.0);
+      _copiedSummary = false;
     });
   }
 
-  void _addOrUpdateKeyframe(_AudioClipEntry clip) {
+  void _addOrUpdateKeyframe(_ResolvedMixerTarget target) {
+    if (target.ambiguousSelection || target.clip == null) {
+      _setFeedback(
+        'AMBIGUOUS_AUDIO_SELECTION：当前多选了 ${target.selectedAudioClipIds.length} 条音频片段，拒绝静默写入关键帧。',
+        isError: true,
+      );
+      return;
+    }
+    final clip = target.clip!;
     final quantized = _clampedQuantizedTime(_keyframeTime, clip.duration);
     final outcome = widget.controller.applyDocumentEditOperation(
       doc.SetGainKeyframe(
@@ -310,10 +482,19 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
       _keyframeTime = quantized;
       _feedbackMessage = outcome.message;
       _feedbackIsError = !outcome.ok;
+      _copiedSummary = false;
     });
   }
 
-  void _removeKeyframe(_AudioClipEntry clip) {
+  void _removeKeyframe(_ResolvedMixerTarget target) {
+    if (target.ambiguousSelection || target.clip == null) {
+      _setFeedback(
+        'AMBIGUOUS_AUDIO_SELECTION：当前多选了 ${target.selectedAudioClipIds.length} 条音频片段，拒绝静默删除关键帧。',
+        isError: true,
+      );
+      return;
+    }
+    final clip = target.clip!;
     final quantized = _clampedQuantizedTime(_keyframeTime, clip.duration);
     final outcome = widget.controller.applyDocumentEditOperation(
       doc.RemoveGainKeyframe(clip.id, quantized),
@@ -321,6 +502,14 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
       idPrefix: 'a5-kf-del',
     );
     _setFeedback(outcome.message, isError: !outcome.ok);
+  }
+
+  Future<void> _copyMixerSummary(String summaryText) async {
+    await Clipboard.setData(ClipboardData(text: summaryText));
+    if (!mounted) return;
+    setState(() {
+      _copiedSummary = true;
+    });
   }
 
   String _formatQSeconds(doc.Q q) {
@@ -334,6 +523,30 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
         'caption' => '字幕轨',
         _ => kind,
       };
+
+  Widget _badge({
+    Key? key,
+    required String label,
+    required int colorToken,
+  }) {
+    return Container(
+      key: key,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: const Color(EditingBayTokens.surfaceRaised),
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: Color(colorToken)),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: Color(colorToken),
+          fontSize: 11,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+    );
+  }
 
   Widget _touchButton({
     required Key key,
@@ -372,15 +585,38 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
   Widget build(BuildContext context) {
     final document = widget.controller.nleDocument;
     final tracks = _readTracks(document);
+    final visibleTracks = _applyTrackFilter(tracks);
     final audioClips = _readAudioClips(document);
+    final target = _resolveTarget(audioClips);
+    final selectedClip = target.clip;
 
-    _AudioClipEntry? selectedClip;
-    if (audioClips.isNotEmpty) {
-      selectedClip = audioClips.firstWhere(
-        (c) => c.id == _selectedClipId,
-        orElse: () => audioClips.first,
-      );
-    }
+    final audioTrackCount = tracks.where((t) => t.kind == 'audio').length;
+    final mutedAudioCount =
+        tracks.where((t) => t.kind == 'audio' && t.muted).length;
+    final soloAudioCount =
+        tracks.where((t) => t.kind == 'audio' && t.solo).length;
+    final visualCaptionCount = tracks.length - audioTrackCount;
+
+    final statusSummary = target.ambiguousSelection
+        ? '音频轨 M$mutedAudioCount/S$soloAudioCount · 多选歧义 (${target.selectedAudioClipIds.length})'
+        : selectedClip == null
+            ? '音频轨 M$mutedAudioCount/S$soloAudioCount · 无音频片段'
+            : '音频轨 M$mutedAudioCount/S$soloAudioCount · ${selectedClip.label} · ${selectedClip.keyframes.length} 关键帧';
+
+    final deterministicSummary =
+        AudioMixerKeyframesStrip.buildDeterministicMixerSummary(
+      audioTrackCount: audioTrackCount,
+      mutedAudioTrackCount: mutedAudioCount,
+      soloAudioTrackCount: soloAudioCount,
+      visualCaptionTrackCount: visualCaptionCount,
+      activeFilterLabel: _filterLabel(_trackFilter),
+      targetClipLabel: selectedClip?.label,
+      ambiguousSelection: target.ambiguousSelection,
+      staticGainDb: target.ambiguousSelection ? null : selectedClip?.staticGainDb,
+      keyframeCount: target.ambiguousSelection
+          ? 0
+          : (selectedClip?.keyframes.length ?? 0),
+    );
 
     return Container(
       key: AudioMixerKeyframesStrip.stripKey,
@@ -395,13 +631,40 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Text(
-            '多轨混音与音量关键帧',
-            style: TextStyle(
-              color: Color(EditingBayTokens.textPrimary),
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-            ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              const Text(
+                '多轨混音与音量关键帧',
+                style: TextStyle(
+                  color: Color(EditingBayTokens.textPrimary),
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              _badge(
+                key: AudioMixerKeyframesStrip.statusBadgeKey,
+                label: statusSummary,
+                colorToken: target.ambiguousSelection
+                    ? EditingBayTokens.statusWarn
+                    : EditingBayTokens.statusInfo,
+              ),
+              _touchButton(
+                key: AudioMixerKeyframesStrip.copySummaryKey,
+                label: '复制混音摘要',
+                onPressed: () => _copyMixerSummary(deterministicSummary),
+                background: const Color(EditingBayTokens.surfaceRaised),
+                foreground: const Color(EditingBayTokens.textPrimary),
+              ),
+              if (_copiedSummary)
+                _badge(
+                  key: AudioMixerKeyframesStrip.copiedBadgeKey,
+                  label: '已复制混音摘要',
+                  colorToken: EditingBayTokens.statusOk,
+                ),
+            ],
           ),
           const SizedBox(height: 4),
           const Text(
@@ -443,94 +706,156 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
             ),
           ],
           const SizedBox(height: 12),
-          const Text(
-            '轨道混音（M 静音 / S 独奏）',
-            style: TextStyle(
-              color: Color(EditingBayTokens.textPrimary),
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-            ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              const Text(
+                '轨道混音（M 静音 / S 独奏）',
+                style: TextStyle(
+                  color: Color(EditingBayTokens.textPrimary),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              for (final entry in const <(_MixerTrackFilter, Key, String)>[
+                (_MixerTrackFilter.all, AudioMixerKeyframesStrip.filterAllKey, '全部'),
+                (
+                  _MixerTrackFilter.audio,
+                  AudioMixerKeyframesStrip.filterAudioKey,
+                  '音频轨',
+                ),
+                (
+                  _MixerTrackFilter.visual,
+                  AudioMixerKeyframesStrip.filterVisualKey,
+                  '视频与字幕轨',
+                ),
+              ])
+                _touchButton(
+                  key: entry.$2,
+                  label: entry.$3,
+                  onPressed: () {
+                    setState(() {
+                      _trackFilter = entry.$1;
+                      _copiedSummary = false;
+                    });
+                  },
+                  background: _trackFilter == entry.$1
+                      ? const Color(EditingBayTokens.accent)
+                      : const Color(EditingBayTokens.surfaceRaised),
+                  foreground: _trackFilter == entry.$1
+                      ? const Color(EditingBayTokens.onAccent)
+                      : const Color(EditingBayTokens.textPrimary),
+                  borderColor: _trackFilter == entry.$1
+                      ? const Color(EditingBayTokens.accent)
+                      : const Color(EditingBayTokens.hairline),
+                ),
+            ],
           ),
           const SizedBox(height: 8),
-          for (final track in tracks) ...[
+          if (visibleTracks.isEmpty)
             Container(
+              key: AudioMixerKeyframesStrip.filterEmptyKey,
               width: double.infinity,
-              margin: const EdgeInsets.only(bottom: 8),
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
                 color: const Color(EditingBayTokens.surfaceRaised),
                 borderRadius:
                     BorderRadius.circular(EditingBayTokens.cardRadius),
-                border:
-                    Border.all(color: const Color(EditingBayTokens.hairline)),
+                border: Border.all(
+                  color: const Color(EditingBayTokens.hairline),
+                ),
               ),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text(
-                    '${track.name} · ${_kindLabel(track.kind)}',
-                    style: const TextStyle(
-                      color: Color(EditingBayTokens.textPrimary),
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                    ),
+              child: Text(
+                '当前筛选「${_filterLabel(_trackFilter)}」下暂无轨道。',
+                style: const TextStyle(
+                  color: Color(EditingBayTokens.textSecondary),
+                  fontSize: 12,
+                ),
+              ),
+            )
+          else
+            for (final track in visibleTracks) ...[
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(EditingBayTokens.surfaceRaised),
+                  borderRadius:
+                      BorderRadius.circular(EditingBayTokens.cardRadius),
+                  border: Border.all(
+                    color: const Color(EditingBayTokens.hairline),
                   ),
-                  if (track.locked)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
+                ),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      '${track.name} · ${_kindLabel(track.kind)}',
+                      style: const TextStyle(
+                        color: Color(EditingBayTokens.textPrimary),
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
                       ),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(4),
-                        border: Border.all(
-                          color: const Color(EditingBayTokens.statusWarn),
+                    ),
+                    if (track.locked)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(4),
+                          border: Border.all(
+                            color: const Color(EditingBayTokens.statusWarn),
+                          ),
+                        ),
+                        child: const Text(
+                          '已锁定',
+                          style: TextStyle(
+                            color: Color(EditingBayTokens.statusWarn),
+                            fontSize: 11,
+                          ),
                         ),
                       ),
-                      child: const Text(
-                        '已锁定',
-                        style: TextStyle(
-                          color: Color(EditingBayTokens.statusWarn),
-                          fontSize: 11,
-                        ),
-                      ),
+                    _touchButton(
+                      key: AudioMixerKeyframesStrip.muteKey(track.id),
+                      label: track.muted ? 'M 静音中' : 'M 静音',
+                      onPressed: () =>
+                          _toggleTrackMuteSolo(track, toggleMute: true),
+                      background: track.muted
+                          ? const Color(EditingBayTokens.statusWarn)
+                          : const Color(EditingBayTokens.surface),
+                      foreground: track.muted
+                          ? const Color(EditingBayTokens.onAccent)
+                          : const Color(EditingBayTokens.textPrimary),
+                      borderColor: track.muted
+                          ? const Color(EditingBayTokens.statusWarn)
+                          : const Color(EditingBayTokens.hairline),
                     ),
-                  _touchButton(
-                    key: AudioMixerKeyframesStrip.muteKey(track.id),
-                    label: track.muted ? 'M 静音中' : 'M 静音',
-                    onPressed: () =>
-                        _toggleTrackMuteSolo(track, toggleMute: true),
-                    background: track.muted
-                        ? const Color(EditingBayTokens.statusWarn)
-                        : const Color(EditingBayTokens.surface),
-                    foreground: track.muted
-                        ? const Color(EditingBayTokens.onAccent)
-                        : const Color(EditingBayTokens.textPrimary),
-                    borderColor: track.muted
-                        ? const Color(EditingBayTokens.statusWarn)
-                        : const Color(EditingBayTokens.hairline),
-                  ),
-                  _touchButton(
-                    key: AudioMixerKeyframesStrip.soloKey(track.id),
-                    label: track.solo ? 'S 独奏中' : 'S 独奏',
-                    onPressed: () =>
-                        _toggleTrackMuteSolo(track, toggleMute: false),
-                    background: track.solo
-                        ? const Color(EditingBayTokens.accent)
-                        : const Color(EditingBayTokens.surface),
-                    foreground: track.solo
-                        ? const Color(EditingBayTokens.onAccent)
-                        : const Color(EditingBayTokens.textPrimary),
-                    borderColor: track.solo
-                        ? const Color(EditingBayTokens.accent)
-                        : const Color(EditingBayTokens.hairline),
-                  ),
-                ],
+                    _touchButton(
+                      key: AudioMixerKeyframesStrip.soloKey(track.id),
+                      label: track.solo ? 'S 独奏中' : 'S 独奏',
+                      onPressed: () =>
+                          _toggleTrackMuteSolo(track, toggleMute: false),
+                      background: track.solo
+                          ? const Color(EditingBayTokens.accent)
+                          : const Color(EditingBayTokens.surface),
+                      foreground: track.solo
+                          ? const Color(EditingBayTokens.onAccent)
+                          : const Color(EditingBayTokens.textPrimary),
+                      borderColor: track.solo
+                          ? const Color(EditingBayTokens.accent)
+                          : const Color(EditingBayTokens.hairline),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
           const SizedBox(height: 8),
           const Text(
             '音频片段增益与 I-009 音量关键帧',
@@ -561,16 +886,19 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                     onPressed: () {
                       setState(() {
                         _selectedClipId = clip.id;
+                        _copiedSummary = false;
                         _keyframeTime = _clampedQuantizedTime(
                           _keyframeTime,
                           clip.duration,
                         );
                       });
                     },
-                    background: clip.id == selectedClip.id
+                    background: !target.ambiguousSelection &&
+                            clip.id == selectedClip.id
                         ? const Color(EditingBayTokens.accent)
                         : const Color(EditingBayTokens.surfaceRaised),
-                    foreground: clip.id == selectedClip.id
+                    foreground: !target.ambiguousSelection &&
+                            clip.id == selectedClip.id
                         ? const Color(EditingBayTokens.onAccent)
                         : const Color(EditingBayTokens.textPrimary),
                   ),
@@ -578,9 +906,15 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
             ),
             const SizedBox(height: 8),
             Text(
-              '静态片段增益：${selectedClip.staticGainDb.toStringAsFixed(1)} dB（时长 ${_formatQSeconds(selectedClip.duration)}）',
-              style: const TextStyle(
-                color: Color(EditingBayTokens.textSecondary),
+              target.ambiguousSelection
+                  ? 'AMBIGUOUS_AUDIO_SELECTION：已多选 ${target.selectedAudioClipIds.length} 条音频片段，请单选或点击上方片段芯片指定目标。'
+                  : '静态片段增益：${selectedClip.staticGainDb.toStringAsFixed(1)} dB（时长 ${_formatQSeconds(selectedClip.duration)}）',
+              style: TextStyle(
+                color: Color(
+                  target.ambiguousSelection
+                      ? EditingBayTokens.statusWarn
+                      : EditingBayTokens.textSecondary,
+                ),
                 fontSize: 12,
               ),
             ),
@@ -594,7 +928,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                     key: AudioMixerKeyframesStrip.gainPresetKey(preset),
                     label: '${preset >= 0 ? '+' : ''}$preset dB',
                     onPressed: () =>
-                        _applyStaticGain(selectedClip!.id, preset.toDouble()),
+                        _applyStaticGain(target, preset.toDouble()),
                     background: const Color(EditingBayTokens.surfaceRaised),
                     foreground: const Color(EditingBayTokens.textPrimary),
                   ),
@@ -616,14 +950,14 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                 _touchButton(
                   key: AudioMixerKeyframesStrip.timeStepMinusKey,
                   label: '时间 -0.5s',
-                  onPressed: () => _stepTime(-1, selectedClip!.duration),
+                  onPressed: () => _stepTime(-1, selectedClip.duration),
                   background: const Color(EditingBayTokens.surfaceRaised),
                   foreground: const Color(EditingBayTokens.textPrimary),
                 ),
                 _touchButton(
                   key: AudioMixerKeyframesStrip.timeStepPlusKey,
                   label: '时间 +0.5s',
-                  onPressed: () => _stepTime(1, selectedClip!.duration),
+                  onPressed: () => _stepTime(1, selectedClip.duration),
                   background: const Color(EditingBayTokens.surfaceRaised),
                   foreground: const Color(EditingBayTokens.textPrimary),
                 ),
@@ -644,7 +978,10 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                 _touchButton(
                   key: AudioMixerKeyframesStrip.interpLinearKey,
                   label: '线性 linear',
-                  onPressed: () => setState(() => _interpolation = 'linear'),
+                  onPressed: () => setState(() {
+                    _interpolation = 'linear';
+                    _copiedSummary = false;
+                  }),
                   background: _interpolation == 'linear'
                       ? const Color(EditingBayTokens.accent)
                       : const Color(EditingBayTokens.surfaceRaised),
@@ -655,7 +992,10 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                 _touchButton(
                   key: AudioMixerKeyframesStrip.interpHoldKey,
                   label: '保持 hold',
-                  onPressed: () => setState(() => _interpolation = 'hold'),
+                  onPressed: () => setState(() {
+                    _interpolation = 'hold';
+                    _copiedSummary = false;
+                  }),
                   background: _interpolation == 'hold'
                       ? const Color(EditingBayTokens.accent)
                       : const Color(EditingBayTokens.surfaceRaised),
@@ -673,7 +1013,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                 _touchButton(
                   key: AudioMixerKeyframesStrip.addKeyframeKey,
                   label: '◆ 添加/更新关键帧',
-                  onPressed: () => _addOrUpdateKeyframe(selectedClip!),
+                  onPressed: () => _addOrUpdateKeyframe(target),
                   background: const Color(EditingBayTokens.accent),
                   foreground: const Color(EditingBayTokens.onAccent),
                   borderColor: const Color(EditingBayTokens.accent),
@@ -681,7 +1021,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                 _touchButton(
                   key: AudioMixerKeyframesStrip.removeKeyframeKey,
                   label: '移除当前关键帧',
-                  onPressed: () => _removeKeyframe(selectedClip!),
+                  onPressed: () => _removeKeyframe(target),
                   background: const Color(EditingBayTokens.surfaceRaised),
                   foreground: const Color(EditingBayTokens.textPrimary),
                 ),
@@ -704,7 +1044,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                   for (var i = 0; i < selectedClip.keyframes.length; i++)
                     Builder(
                       builder: (context) {
-                        final kf = selectedClip!.keyframes[i];
+                        final kf = selectedClip.keyframes[i];
                         final isSelected = kf.localTime == _keyframeTime;
                         return _touchButton(
                           key: AudioMixerKeyframesStrip.keyframeChipKey(i),
@@ -715,6 +1055,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                               _keyframeTime = kf.localTime;
                               _keyframeGainDb = kf.valueDb;
                               _interpolation = kf.interpolation;
+                              _copiedSummary = false;
                             });
                           },
                           background: isSelected
