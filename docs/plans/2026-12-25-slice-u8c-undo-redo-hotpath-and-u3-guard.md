@@ -14,7 +14,7 @@
 | U8b-wire | `f42f05f7` | `MemoryProjectCommandPort` 接入 `PanelPreviewSession` | 已合入 |
 | U8b-wire-2 | `c44bfb28` | `DraftBoundProjectPort` 与 `MemoryPortHistoryFacade.previewEditSessionStep` 透传 | 已合入 |
 | U8b-wire-3 | `28c1978d` | `DesktopWorkbenchSession` 面板会话内检查器滑杆预览跳过整份专业 JSON 往返 | 已合入 |
-| U8b-wire-4 | `e36f19ba` | `WorkspaceWorkbenchHistoryFacade.previewEditStep` 轻量预览步进 | 代码已提交，互审中，**未合入** `28c1978d` |
+| U8b-wire-4 | `e36f19ba` | `WorkspaceWorkbenchHistoryFacade.previewEditStep` 轻量预览步进 | 规划基线 `28c1978d` 时仍在互审。随后共享分支在 2026-12-25 10:14（UTC+8）以 `ee49c94a` 合入该切片。`ee49c94a` 相对 `28c1978d` 只多 wire-4 的 3 个文件，未改 U3 白名单、`studio_document`、`studio_store`，本规划的热点与白名单结论不受影响 |
 
 U8a 之后的云端 Linux 官方口径（`docs/studio/undo-redo/benchmark-u8a-20261225.md`，`--warmup=5 --samples=50`，工具未改）：
 
@@ -158,7 +158,7 @@ U3 小刀：
 - 不改 `syncLock`。视频/字幕轨静音与 solo 仍在准入时拒绝 `FEATURE_NOT_IMPLEMENTED`；音频静音/solo 仍走 `SetAudioTrackState`。
 - 快照哈希、`STORE_INTEGRITY`、`HASH_COLLISION`、定义历史冲突判定不放宽。
 - 不把云端 Linux 结果写成真机、六端、付费接口或商店发行验收通过。
-- 不推送，不合入 `main`。U8b-wire-4 `e36f19ba` 仍待互审，本切片不代替它入库。
+- 不推送，不合入 `main`。本规划分支停在 `28c1978d`，不把后来的 `ee49c94a` 并进来。
 
 ## 6. 剪映交互对齐（规划细节，不只编码）
 
@@ -199,4 +199,4 @@ U3 小刀：
 8. 音频 / 字幕 / 跨端三条专项线收口
 9. 六端全量可视化交互测试（每端 ≥10000 条；按 2026-12-08 要求，等其他功能工作完成后再继续编写）
 
-U8a 之后 B-1 / B-2 / B-3 初始延迟门槛仍未达标，继续留在 Undo/Redo 项下。U8b-wire-4 `e36f19ba` 仍在互审，入库前不从清单划掉。U3 C3 白名单缺口入库后单独收口。
+U8a 之后 B-1 / B-2 / B-3 初始延迟门槛仍未达标，继续留在 Undo/Redo 项下。U8b-wire-4 `e36f19ba` 已在共享分支以 `ee49c94a` 合入；本规划分支仍基于 `28c1978d`。U3 C3 白名单缺口入库后单独收口。
