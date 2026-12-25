@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_peer_ui/compute_capability_router.dart';
@@ -9,7 +10,7 @@ import 'package:studio_peer_ui/compute_session_multi_workload_scheduler.dart';
 /// (`studio.computeSessionMultiWorkloadSchedule.v1`).
 ///
 /// Pure Flutter/Dart, Web-safe: zero platform I/O, zero FFI, zero modal
-/// popups, and zero direct-RTC toggles.
+/// popups, zero wall-clock timestamps, and zero direct-RTC toggles.
 class CrossDeviceMultiWorkloadSchedulerStrip extends StatefulWidget {
   const CrossDeviceMultiWorkloadSchedulerStrip({
     super.key,
@@ -19,6 +20,49 @@ class CrossDeviceMultiWorkloadSchedulerStrip extends StatefulWidget {
     required this.workloads,
     this.onScheduleChanged,
   });
+
+  /// Non-dismissible honesty locks carried by both the strip UI and the
+  /// deterministic clipboard summary.
+  static const List<String> permanentHonestyLocks = <String>[
+    'directRtcAvailable=false',
+    'sixPlatformVerified=false',
+    'previewExportConsistent=false',
+    'i023Closed=false',
+    'physicalDeviceVerified=false',
+  ];
+
+  /// Pure deterministic schedule summary without any wall-clock timestamp.
+  static String buildDeterministicScheduleSummary(
+    ComputeSessionMultiWorkloadSchedule schedule,
+  ) {
+    final sortedPeerIds = schedule.peerSlotUsageByPeerId.keys.toList()..sort();
+    final peerUsage = sortedPeerIds.isEmpty
+        ? 'none'
+        : sortedPeerIds
+            .map((id) => '$id=${schedule.peerSlotUsageByPeerId[id]}')
+            .join(',');
+    final rankedWorkloads = schedule.scheduledWorkloads
+        .map(
+          (entry) =>
+              '#${entry.dispatchRank}:${entry.partitionPlan.workloadId}'
+              '(${entry.priority.name},remote=${entry.remoteChunkCount},local=${entry.localFallbackChunkCount})',
+        )
+        .join(';');
+    final lines = <String>[
+      'schema=studio.computeSessionMultiWorkloadSchedule.v1',
+      'sessionId=${schedule.sessionId}',
+      'localRole=${schedule.localRole.name}',
+      'workloads=${schedule.totalWorkloadCount}',
+      'chunks=${schedule.totalChunkCount}',
+      'remoteChunks=${schedule.totalRemoteChunkCount}',
+      'localFallbackChunks=${schedule.totalLocalFallbackChunkCount}',
+      'peerSlots=$peerUsage',
+      'rankedWorkloads=${rankedWorkloads.isEmpty ? 'none' : rankedWorkloads}',
+      'scheduleSha256=${schedule.scheduleSha256}',
+      ...permanentHonestyLocks,
+    ];
+    return lines.join('\n');
+  }
 
   final String sessionId;
   final ComputeSessionRole initialLocalRole;
@@ -35,16 +79,19 @@ class _CrossDeviceMultiWorkloadSchedulerStripState
     extends State<CrossDeviceMultiWorkloadSchedulerStrip> {
   static const Color _surfaceColor = Color(EditingBayTokens.canvas);
   static const Color _cardColor = Color(EditingBayTokens.surface);
+  static const Color _raisedColor = Color(EditingBayTokens.surfaceRaised);
   static const Color _borderColor = Color(EditingBayTokens.hairline);
   static const Color _textPrimary = Color(EditingBayTokens.textPrimary);
   static const Color _textSecondary = Color(EditingBayTokens.textSecondary);
   static const Color _accentInfo = Color(EditingBayTokens.accent);
+  static const Color _onAccent = Color(EditingBayTokens.onAccent);
   static const Color _accentReady = Color(EditingBayTokens.statusOk);
   static const Color _accentWarn = Color(EditingBayTokens.statusWarn);
   static const Color _accentBlock = Color(EditingBayTokens.statusError);
 
   late ComputeSessionRole _localRole;
   ComputeWorkloadPriority? _priorityFilter;
+  bool _copiedSummary = false;
 
   @override
   void initState() {
@@ -59,6 +106,12 @@ class _CrossDeviceMultiWorkloadSchedulerStripState
     super.didUpdateWidget(oldWidget);
     if (oldWidget.initialLocalRole != widget.initialLocalRole) {
       _localRole = widget.initialLocalRole;
+    }
+    if (oldWidget.sessionId != widget.sessionId ||
+        oldWidget.initialLocalRole != widget.initialLocalRole ||
+        oldWidget.peers != widget.peers ||
+        oldWidget.workloads != widget.workloads) {
+      _copiedSummary = false;
     }
   }
 
@@ -82,11 +135,45 @@ class _CrossDeviceMultiWorkloadSchedulerStripState
     }
     setState(() {
       _localRole = role;
+      _copiedSummary = false;
     });
     final (schedule, error) = _computeSchedule();
     if (error == null && schedule != null) {
       widget.onScheduleChanged?.call(schedule);
     }
+  }
+
+  void _selectPriorityFilter(ComputeWorkloadPriority? priority) {
+    setState(() {
+      _priorityFilter = priority;
+      _copiedSummary = false;
+    });
+  }
+
+  void _copySummary(ComputeSessionMultiWorkloadSchedule schedule) {
+    final text = CrossDeviceMultiWorkloadSchedulerStrip
+        .buildDeterministicScheduleSummary(schedule);
+    Clipboard.setData(ClipboardData(text: text));
+    setState(() {
+      _copiedSummary = true;
+    });
+  }
+
+  (String, Color) _resolveScheduleStatus(
+    ComputeSessionMultiWorkloadSchedule schedule,
+  ) {
+    if (schedule.localRole == ComputeSessionRole.standalone) {
+      return ('单机本地', _accentWarn);
+    }
+    if (schedule.totalRemoteChunkCount > 0 &&
+        schedule.totalLocalFallbackChunkCount == 0) {
+      return ('全远端并行', _accentReady);
+    }
+    if (schedule.totalRemoteChunkCount > 0 &&
+        schedule.totalLocalFallbackChunkCount > 0) {
+      return ('混合调度', _accentInfo);
+    }
+    return ('单机本地', _accentWarn);
   }
 
   Color _priorityColor(ComputeWorkloadPriority priority) {
@@ -111,19 +198,27 @@ class _CrossDeviceMultiWorkloadSchedulerStripState
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: _cardColor,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
           border: Border.all(color: _accentBlock),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              '跨端多作业优先级与全局槽位调度 · 输入校验失败（Fail-Closed）',
-              style: TextStyle(
-                color: _accentBlock,
-                fontWeight: FontWeight.w700,
-                fontSize: 13,
-              ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                const Text(
+                  '跨端多作业优先级与全局槽位调度 · 输入校验失败（Fail-Closed）',
+                  style: TextStyle(
+                    color: _accentBlock,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                  ),
+                ),
+                _statusBadge(label: '校验阻断', color: _accentBlock),
+              ],
             ),
             const SizedBox(height: 6),
             Text(
@@ -142,29 +237,32 @@ class _CrossDeviceMultiWorkloadSchedulerStripState
             .toList(growable: false);
 
     final sortedPeerIds = schedule.peerSlotUsageByPeerId.keys.toList()..sort();
+    final (statusLabel, statusColor) = _resolveScheduleStatus(schedule);
 
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: _surfaceColor,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
         border: Border.all(color: _borderColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              const Expanded(
-                child: Text(
-                  '跨端多作业优先级与全局槽位调度（studio.computeSessionMultiWorkloadSchedule.v1）',
-                  style: TextStyle(
-                    color: _textPrimary,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 13,
-                  ),
+              const Text(
+                '跨端多作业优先级与全局槽位调度（studio.computeSessionMultiWorkloadSchedule.v1）',
+                style: TextStyle(
+                  color: _textPrimary,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
                 ),
               ),
+              _statusBadge(label: statusLabel, color: statusColor),
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
@@ -172,7 +270,9 @@ class _CrossDeviceMultiWorkloadSchedulerStripState
                 ),
                 decoration: BoxDecoration(
                   color: _accentInfo.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(999),
+                  borderRadius: BorderRadius.circular(
+                    EditingBayTokens.cardRadius,
+                  ),
                   border: Border.all(color: _accentInfo),
                 ),
                 child: Text(
@@ -184,6 +284,34 @@ class _CrossDeviceMultiWorkloadSchedulerStripState
                   ),
                 ),
               ),
+              _actionButton(
+                key: const Key('xd10_multi_copy_summary'),
+                label: '复制调度摘要',
+                onTap: () => _copySummary(schedule),
+              ),
+              if (_copiedSummary)
+                Container(
+                  key: const Key('xd10_multi_copied_badge'),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: _accentReady.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(
+                      EditingBayTokens.cardRadius,
+                    ),
+                    border: Border.all(color: _accentReady),
+                  ),
+                  child: const Text(
+                    '已复制确定性调度摘要',
+                    style: TextStyle(
+                      color: _accentReady,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 11,
+                    ),
+                  ),
+                ),
             ],
           ),
           const SizedBox(height: 10),
@@ -210,7 +338,7 @@ class _CrossDeviceMultiWorkloadSchedulerStripState
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
               color: _cardColor,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
               border: Border.all(color: _borderColor),
             ),
             child: Column(
@@ -290,14 +418,12 @@ class _CrossDeviceMultiWorkloadSchedulerStripState
                 key: const Key('xd10_multi_role_coordinator'),
                 label: '协同调度 (coordinator)',
                 selected: _localRole == ComputeSessionRole.coordinator,
-                accentColor: _accentReady,
                 onTap: () => _selectRole(ComputeSessionRole.coordinator),
               ),
               _touchChip(
                 key: const Key('xd10_multi_role_standalone'),
                 label: '单机回落 (standalone)',
                 selected: _localRole == ComputeSessionRole.standalone,
-                accentColor: _accentWarn,
                 onTap: () => _selectRole(ComputeSessionRole.standalone),
               ),
             ],
@@ -312,8 +438,7 @@ class _CrossDeviceMultiWorkloadSchedulerStripState
                 key: const Key('xd10_multi_filter_all'),
                 label: '全部 (${schedule.scheduledWorkloads.length})',
                 selected: _priorityFilter == null,
-                accentColor: _accentInfo,
-                onTap: () => setState(() => _priorityFilter = null),
+                onTap: () => _selectPriorityFilter(null),
               ),
               ...ComputeWorkloadPriority.values.map((priority) {
                 final count = schedule.scheduledWorkloads
@@ -323,8 +448,7 @@ class _CrossDeviceMultiWorkloadSchedulerStripState
                   key: Key('xd10_multi_filter_${priority.name}'),
                   label: '${priority.name} ($count)',
                   selected: _priorityFilter == priority,
-                  accentColor: _priorityColor(priority),
-                  onTap: () => setState(() => _priorityFilter = priority),
+                  onTap: () => _selectPriorityFilter(priority),
                 );
               }),
             ],
@@ -332,11 +456,14 @@ class _CrossDeviceMultiWorkloadSchedulerStripState
           const SizedBox(height: 10),
           if (filteredWorkloads.isEmpty)
             Container(
+              key: const Key('xd10_multi_filter_empty'),
               width: double.infinity,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: _cardColor,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(
+                  EditingBayTokens.cardRadius,
+                ),
                 border: Border.all(color: _borderColor),
               ),
               child: const Text(
@@ -365,29 +492,32 @@ class _CrossDeviceMultiWorkloadSchedulerStripState
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: _cardColor,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
         border: Border.all(color: _borderColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Expanded(
-                child: Text(
-                  '#${entry.dispatchRank} · ${entry.partitionPlan.workloadId} · ${entry.partitionPlan.kind.name}',
-                  style: const TextStyle(
-                    color: _textPrimary,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 12,
-                  ),
+              Text(
+                '#${entry.dispatchRank} · ${entry.partitionPlan.workloadId} · ${entry.partitionPlan.kind.name}',
+                style: const TextStyle(
+                  color: _textPrimary,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 12,
                 ),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
                   color: priorityColor.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(999),
+                  borderRadius: BorderRadius.circular(
+                    EditingBayTokens.cardRadius,
+                  ),
                   border: Border.all(color: priorityColor),
                 ),
                 child: Text(
@@ -412,12 +542,32 @@ class _CrossDeviceMultiWorkloadSchedulerStripState
     );
   }
 
+  Widget _statusBadge({required String label, required Color color}) {
+    return Container(
+      key: const Key('xd10_multi_status_badge'),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+        border: Border.all(color: color),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: color,
+          fontWeight: FontWeight.w700,
+          fontSize: 11,
+        ),
+      ),
+    );
+  }
+
   Widget _honestyBadge(String label) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: _cardColor,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
         border: Border.all(color: _borderColor),
       ),
       child: Text(
@@ -442,7 +592,7 @@ class _CrossDeviceMultiWorkloadSchedulerStripState
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
         border: Border.all(color: color.withValues(alpha: 0.6)),
       ),
       child: Text(
@@ -456,39 +606,88 @@ class _CrossDeviceMultiWorkloadSchedulerStripState
     );
   }
 
+  Widget _actionButton({
+    required Key key,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return Semantics(
+      button: true,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          key: key,
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minWidth: EditingBayTokens.minTouch,
+              minHeight: EditingBayTokens.minTouch,
+            ),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: _raisedColor,
+                borderRadius: BorderRadius.circular(
+                  EditingBayTokens.cardRadius,
+                ),
+                border: Border.all(color: _accentInfo),
+              ),
+              child: Text(
+                label,
+                style: const TextStyle(
+                  color: _textPrimary,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _touchChip({
     required Key key,
     required String label,
     required bool selected,
-    required Color accentColor,
     required VoidCallback onTap,
   }) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        key: key,
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: selected
-                  ? accentColor.withValues(alpha: 0.18)
-                  : _cardColor,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(
-                color: selected ? accentColor : _borderColor,
-              ),
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          key: key,
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minWidth: EditingBayTokens.minTouch,
+              minHeight: EditingBayTokens.minTouch,
             ),
-            child: Text(
-              label,
-              style: TextStyle(
-                color: selected ? accentColor : _textPrimary,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: selected ? _accentInfo : _cardColor,
+                borderRadius: BorderRadius.circular(
+                  EditingBayTokens.cardRadius,
+                ),
+                border: Border.all(
+                  color: selected ? _accentInfo : _borderColor,
+                ),
+              ),
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: selected ? _onAccent : _textPrimary,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ),
