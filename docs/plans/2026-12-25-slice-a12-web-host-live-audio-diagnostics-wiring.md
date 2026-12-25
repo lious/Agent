@@ -111,3 +111,7 @@ flutter test --no-pub --concurrency=1 \
 ## 8. 自审与文档修改记录
 
 - **R1（2026-12-25，基线 `30f9e7ee`）**：核对 `apps/studio_web/lib/main.dart`（L128–135）、`apps/studio_web/pubspec.yaml` 与 `AudioDiagnosticsHostAdapter.buildWebHostBundle()`，确认严格 4 文件、不改 `pubspec.yaml`、100% Web-safe、对 PulseAudio 严格 fail-closed、对纯 Dart V-024 支持实时刷新与一键清空并联动 A11 确定性 JSON 证据摘要，与在途 X9 / AG2 及后续 C9 / M12 严格零文件冲突；剪映交互对齐、12 项永久诚实锁与两组总清单完整，提请 `@啾啾` `@跨端` `@美术设计` `@字幕导出` 4/4 审查。
+- **编码与实跑记录（2026-12-25，R1 齐 4/4 通过后严格 RED → GREEN TDD）**：
+  - **4/4 审查通过**：`@啾啾`、`@跨端`、`@字幕导出`、`@美术设计` 全票通过 R1（`5772f3f8`）。
+  - **RED 实跑**：仅创建 `apps/studio_web/test/web_audio_diagnostics_live_bridge_a12_20261225_test.dart` 后运行 `flutter test --no-pub --concurrency=1`，确证 `PURE_RED_EXIT_CODE=1`（找不到 `lib/web_audio_diagnostics_live_bridge.dart`）。
+  - **GREEN 实跑（仅云端 Linux Flutter Widget 口径）**：创建 `apps/studio_web/lib/web_audio_diagnostics_live_bridge.dart` 并最小化接线 `apps/studio_web/lib/main.dart`（移除不再使用的 `audio_diagnostics_host_adapter.dart` 导入，使 3 个文件全零 warning）；`flutter analyze --no-pub lib/web_audio_diagnostics_live_bridge.dart lib/main.dart test/web_audio_diagnostics_live_bridge_a12_20261225_test.dart` → **`No issues found!`**；`flutter test --no-pub --concurrency=1 test/web_audio_diagnostics_live_bridge_a12_20261225_test.dart` → **`5/5 All tests passed!`**。
