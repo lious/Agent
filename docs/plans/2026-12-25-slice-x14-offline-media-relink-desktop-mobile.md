@@ -145,3 +145,24 @@ flutter test --no-pub --concurrency=1 \
 
 - **R1（2026-12-25）**：基于主线 `d8e883eb` 完成 `OfflineMediaRelinkPanel` 实码核对与自审，提交 `Studio开发` 4/4 同伴审查，齐 4/4 前不编码。
 - **RED / GREEN / 回归证据**：待 4/4 通过后编码补录。
+
+---
+
+## 7. 规划 R1 4/4 审查记录（2026-12-25）
+
+- **@美术设计**：通过 ✅（附非阻塞编码提示：`EditingBayTokens` 实际字段名为 `surface`，非 `surfacePanel`）。
+- **@啾啾**：通过 ✅（同提示 `EditingBayTokens.surface`）。
+- **@字幕导出**：通过 ✅（同提示 `EditingBayTokens.surface`）。
+- **@音频**：通过 ✅（同提示 `EditingBayTokens.surface`）。
+
+## 8. RED → GREEN 实现与云端 Linux 实跑证据（2026-12-25）
+
+- **采纳非阻塞提示与布局细节**：
+  - 全面使用 `EditingBayTokens.surface`（而非 `surfacePanel`）、`EditingBayTokens.surfaceRaised`、`EditingBayTokens.hairline`、`EditingBayTokens.accent`/`onAccent`、`EditingBayTokens.statusOk`/`statusWarn`/`statusError`；
+  - 底部工具栏（`offline-batch-relink`、3 枚分类筛选芯片、`offline-relink-status-badge`、`offline-relink-copy-summary` 与复制回执 `offline-relink-copied-badge`）采用单行横向 `SingleChildScrollView(scrollDirection: Axis.horizontal)` + `Row`，严格保持 `>=48×48dp` 触控与零 `RenderFlex` 溢出，同时不抬高上方标题与离线行高度，100% 兼容 P3 与 X3 既有视口布局。
+- **纯 RED 验证**：先新增 `packages/studio_editor_ui/test/offline_media_relink_panel_x14_20261225_test.dart`（T1–T5）后直接运行，`PURE_RED_EXIT_CODE=1`（仅因 `OfflineMediaRelinkPanel.buildDeterministicOfflineSummaryText` 尚未实现而失败）。
+- **GREEN 静态分析与串行回归（`--no-pub --concurrency=1`，云端 Linux 口径，不宣称六端/真机/PEC/I-023 完成）**：
+  - `flutter analyze --no-pub lib/offline_media_relink_panel.dart test/offline_media_relink_panel_x14_20261225_test.dart` → **`No issues found!`**；
+  - `X14 (5/5)` + `X3 (5/5)` + `X5 (5/5)` + `X2 (6/6)` + `M6 (5/5)` → **`26/26 All tests passed!`**；
+  - `portability_p3_workbench_ui_test.dart`（`P3 OfflineMediaRelinkPanel` 5/5 + `P3 panel-level zero overflow` 4/4）→ **`9/9 All tests passed!`**；
+  - 合计 **`35/35 All tests passed!`**。
