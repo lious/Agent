@@ -90,3 +90,11 @@
 9. 六端全量可视化交互测试（每端 ≥10000 条；功能与界面工作完成前暂停编写，避免返工）
 
 本切片只推进第 1 项里产品检查器滑杆的连续预览减负。其后仍有 `WorkspaceWorkbenchHistoryFacade` 轻量步进，以及上述其余项。
+
+## 8. 审核记录（R1 → 采纳，2026-12-25）
+
+4/4 通过：音频、字幕导出、跨端、美术设计。以下非阻塞意见全部采纳，写入编码约束：
+
+1. 音频、字幕导出：会话内跳过整份 JSON 往返时，`beginPanelSession` 的基线快照必须与会话内可变 `_professional`（含嵌套 map/list）无引用别名。`_snap()` 经 `professionalData` 深拷贝，基线本身独立；编码时仍只替换被改的嵌套子 Map（`clips[clipId]`、`mixer[track]`），不原地改可能被基线或调用方共享的子对象。
+2. 跨端、美术设计：`set()` 每 tick 实际是 3 次整份 JSON 往返（`final d = data`、`config` 再次读 `data`、`commitProfessional`）。会话内 `set` / `setMixer` 直接走 session 侧轻量更新，不先经过 `data` / `config`，把这些往返降为 0。
+3. 回归带跑 A5、A6、M4，以及 M5、C3、C2、C1。
