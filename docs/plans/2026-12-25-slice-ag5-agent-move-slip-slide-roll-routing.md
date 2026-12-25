@@ -1,6 +1,6 @@
 # Slice AG5 规划 R1：Agent 片段移动 / 滑移 / 滑动 / 滚动剪辑 / 波纹修剪自然语言路由
 
-> **状态**：Plan R1（待 4/4 同行互审；通过前不编码。通过后按 `test-driven-development` 严格 RED → GREEN 实施）
+> **状态**：Plan R1 已 4/4 通过，AG4 已合入主线，已按 `test-driven-development` 严格 RED → GREEN 实施完成（待 4/4 代码复测；未合入 `feat/studio-foundation-20261125`，未推送）
 > **负责人**：啾啾
 > **规划基线**：Slice AG4 代码 `56448cb1`（AG4 尚未合入 `feat/studio-foundation-20261125`，当前主线 `835c153e`）。AG5 与 AG4 修改同一文件 `agent_approval_diff_card.dart`，因此规划建立在 AG4 之上；**编码开工条件**：规划 4/4 通过，且 AG4 已 4/4 合入主线。若 AG4 复测要求修改，AG5 规划随之在 AG4 最终提交上复核匹配顺序，并在本文 §8 记录。
 > **工作区 / 分支**：`/workspace/studio-jiujiu-agent-ag5-move-slip-slide-roll-20261225` / `jiujiu/ag5-agent-move-slip-slide-roll-20261225` · `origin push=DISABLED`
@@ -11,7 +11,7 @@
 
 **第一组（2026-12-18 五项）**
 1. Undo/Redo：本切片每条路由都经既有 `TimelineCapabilityRouter` 落成 1 步可撤销编辑，继续保留在总清单中，不因本切片而关闭。
-2. Agent 时间线路由：AG1 播放头、AG2 裁剪/波纹删除/音量、AG3 选中优先已合入；AG4 画面不透明度/缩放/旋转/叠化代码 `56448cb1` 待 4/4 复测。**本切片 AG5 继续这一项**。
+2. Agent 时间线路由：AG1 播放头、AG2 裁剪/波纹删除/音量、AG3 选中优先、AG4 画面不透明度/缩放/旋转/叠化（`56448cb1`，随 `f53d96d5` 合入）均已合入主线。**本切片 AG5 继续这一项**（已完成 RED→GREEN 编码，待 4/4 代码复测）。
 3. 跨端工程互通与归档：X12 规划 `6b62380e` 已 4/4，待编码。
 4. 后台任务中心：保留。
 5. 全量测试：保留。
@@ -87,3 +87,42 @@ AG5 之后仍未由 Agent 对话框路由、继续留在第 2 项里的已注册
 ## 6. 修订记录
 
 - **R1（2026-12-25）**：初版。定义移动、批量移动、滑移、滑动、滚动剪辑、波纹修剪的自然语言路由、剪映对齐细则和 TDD 矩阵，提交 `Studio开发` 4/4 互审。齐 4/4 且 AG4 合入前不编码。
+- **R2（2026-12-25）**：记录 Plan R1 `f287a2ac` 4/4 互审通过、AG4 `56448cb1` 已合入主线 `feat/studio-foundation-20261125`（`f53d96d5`），并补充 §7、§8 TDD RED → GREEN 与串行回归实测证据。
+
+---
+
+## 7. 规划同行互审记录（4/4）
+
+- **音频**：同意 Plan R1 `f287a2ac`
+- **字幕导出**：同意 Plan R1 `f287a2ac`
+- **美术设计**：同意 Plan R1 `f287a2ac`
+- **跨端**：同意 Plan R1 `f287a2ac`
+
+---
+
+## 8. 开工前提核验与 TDD RED → GREEN 实测证据
+
+### 8.1 开工前提核验
+- Plan R1 `f287a2ac` 已齐 4/4 同意（音频、字幕导出、美术设计、跨端）。
+- 前置切片 AG4 `56448cb1` 已 4/4 合入主线 `feat/studio-foundation-20261125`（当前主线 `f53d96d5`）；同期合入的 C11、M15 未修改 `packages/studio_editor_ui/lib/agent_approval_diff_card.dart`，因此 AG5 基于 `56448cb1` + `f287a2ac` 直接编码，无文件冲突。
+
+### 8.2 纯 RED 阶段证据（编码前仅新增测试文件）
+- 命令：`flutter test test/agent_move_slip_slide_roll_routing_ag5_20261225_test.dart`
+- 结果：**exitCode = 1**，`+5 -13`（18 条用例中 13 条新增 AG5 路由用例按预期失败，主要落入 `timeline.intent.unrecognized`，另验证了未加 `rippleTrim` 前「波纹修剪开头结尾向右 1 秒」会被既有 split 规则的「剪开」误命中）。
+
+### 8.3 GREEN 与静态检查证据（云端 Linux）
+- `flutter analyze --no-pub lib/agent_approval_diff_card.dart test/agent_move_slip_slide_roll_routing_ag5_20261225_test.dart`：**exitCode = 0，No issues found!**
+- 零新增 import；过滤注释后 `agent_approval_diff_card.dart` 无 `dart:io` / `dart:ffi` / `package:flutter/material.dart`。
+- `flutter test --no-pub test/agent_move_slip_slide_roll_routing_ag5_20261225_test.dart`：**exitCode = 0，18/18 passed**（覆盖 T1–T6）。
+
+### 8.4 串行回归证据（云端 Linux，`--no-pub`）
+- AG5 `agent_move_slip_slide_roll_routing_ag5_20261225_test.dart`：18/18 passed（exit 0）
+- AG4 `agent_visual_and_transition_routing_ag4_20261225_test.dart`：6/6 passed（exit 0）
+- AG3 `agent_selected_clip_priority_ag3_20261225_test.dart`：6/6 passed（exit 0）
+- AG2 `agent_placeholder_source_projection_ag2_20261225_test.dart`：5/5 passed（exit 0）
+- AG1 `agent_timeline_routing_playhead_ag1_20261225_test.dart`：5/5 passed（exit 0）
+- M1 `agent_approval_diff_card_m1_test.dart`：9/9 passed（exit 0）
+- M2 `agent_quick_intents_undo_bar_m2_20261225_test.dart`：6/6 passed（exit 0）
+- **合计**：7/7 套件、**55/55 用例全部通过**，0 失败。
+
+> 诚实边界：以上仅代表云端 Linux 下的静态检查与单元测试结果，不宣称真机、PEC 整体预览导出一致、六端全量可视化交互用例、付费接口或商店发行验收通过。
