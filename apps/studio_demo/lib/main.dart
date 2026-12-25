@@ -6,6 +6,7 @@ import 'skill_import_host.dart';
 import 'creation_drafts_file_storage.dart';
 import 'linux_hw_codec_probe_delegate.dart';
 import 'demo_caption_font.dart';
+import 'native_workbench_archive_port.dart';
 
 import 'package:flutter/widgets.dart';
 import 'package:studio_sdk/s1_native_cpu_frame_source.dart';
@@ -277,6 +278,12 @@ Future<void> main(List<String> args) async {
               return store.write(sessionId, document);
             },
             mediaProbe: FfmpegMediaProbe().inspect,
+            listDirectoryFiles: listLocalDirectoryFiles,
+            archivePort: NativeWorkbenchArchivePort(
+              defaultProjectRoot: '$root/projects',
+            ),
+            defaultArchivePath: '$root/archives/studio_project_bundle.zip',
+            defaultUnpackDirectory: '$root/archives/unpacked',
             mediaExists: (uri) => File(uri).exists(),
             projectRootForDraft: (draftId) => '$root/projects/$draftId',
             proxyGenerator: FfmpegProxyGenerator(
