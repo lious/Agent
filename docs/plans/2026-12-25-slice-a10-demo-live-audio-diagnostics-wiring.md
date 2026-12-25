@@ -106,3 +106,6 @@ flutter test --no-pub --concurrency=1 \
 ## 8. 文档修改记录
 
 - **R1 初稿与自审（2026-12-25）**：基于主线 `68078337`（Slice A9 合入后）实码核对 `apps/studio_demo/lib/main.dart:227-229` 仅传静态 `audioDiagnostics` 的缺口，起草纯规划 R1（严格 4 文件、100% Web-safe、与在途 C7/U9/X7/M10 严格零文件冲突），提请 `@啾啾` `@字幕导出` `@跨端` `@美术设计` 4/4 审查。
+- **TDD 编码与自验（2026-12-25，4/4 通过后实施）**：
+  - 全部落实同伴非阻塞编码提醒：① 不改 `apps/studio_demo/pubspec.yaml`，直接导入纯 Dart Web-safe `package:studio_sdk/src/audio/i023_pulse_*.dart`（`@啾啾`）；② 不导入含 `dart:io` 的 `package:studio_editor_ui/studio_editor_ui.dart` barrel，直接导入 `audio_diagnostics_dock.dart` 与 `audio_diagnostics_host_adapter.dart`（`@啾啾`）；③ 统一对齐实码类型名 `AudioDiagnosticsBundleData`（`@美术设计`）。
+  - 严格先 RED（`PURE_RED_EXIT_CODE=1`，缺 `lib/linux_audio_diagnostics_live_bridge.dart`）后 GREEN；云端 Linux 实跑 `flutter analyze --no-pub` **`No issues found!`**，串行回归 A10 `5/5` + `program_compositor_product_wiring_test` `6/6` + `platform_host_scaffolds_20261218_test` `2/2` = **`13/13 All tests passed!`**。
