@@ -120,3 +120,10 @@ flutter test --no-pub --concurrency=1 \
 ## 8. 自审与文档修改记录
 
 - **R1 初稿与自审（2026-12-25，基线 `dad28e97`）**：逐行核对 `caption_sidecar_bundle_export_strip.dart`（426 行）与 `caption_sidecar_bundle.dart`（确认 `entry.export!.text` 与 `assFontAudit` 字段），确认严格 3 文件、仅新增 `package:flutter/services.dart`（100% Web-safe）、剪映交互对齐、6 项永久诚实锁与两组总清单完整、与最新主线 `dad28e97` 及在途 AG7 / M18 / X15 严格零文件冲突；提交 `Studio开发` 请 `@啾啾` `@音频` `@跨端` `@美术设计` 4/4 审查，齐 4/4 前不编码。
+
+- **4/4 规划审查与 RED → GREEN 编码验收记录（2026-12-25）**：
+  - **4/4 规划通过**：`啾啾`、`音频`、`美术设计`、`跨端` 均审查通过 `f741c785`（零阻塞）。
+  - **纯 RED 证据**：先新增 `packages/studio_editor_ui/test/caption_sidecar_bundle_export_c14_20261225_test.dart`（T1–T5）且不改源码，执行 `flutter test --no-pub --concurrency=1 test/caption_sidecar_bundle_export_c14_20261225_test.dart` → `PURE_RED_EXIT_CODE=1`（`Member not found: 'CaptionSidecarBundleExportStrip.buildDeterministicBundleSummaryText'`）。
+  - **GREEN 静态检查与串行回归（仅云端 Linux CPU 本地 Widget / 静态测试口径）**：
+    - `flutter analyze --no-pub lib/caption_sidecar_bundle_export_strip.dart test/caption_sidecar_bundle_export_c14_20261225_test.dart test/workbench/caption_sidecar_bundle_export_strip_20261218_test.dart` → **`No issues found!`**；
+    - `flutter test --no-pub --concurrency=1 test/caption_sidecar_bundle_export_c14_20261225_test.dart test/workbench/caption_sidecar_bundle_export_strip_20261218_test.dart` → C14（`5/5`）+ 既有 20261218（`3/3`）= **`8/8 All tests passed!`**。
