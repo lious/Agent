@@ -73,3 +73,12 @@
 9. 六端全量可视化交互测试（每端 ≥10000 条；功能与界面工作完成前暂停编写）
 
 U8a 之后 B-1/B-2/B-3 初始延迟门槛仍未达标，继续留在 Undo/Redo 项下。
+
+## 8. 审核记录（R1 → 采纳，2026-12-25）
+
+4/4 通过：美术设计、字幕导出、跨端、音频。以下非阻塞意见全部采纳：
+
+1. 全员（美术设计、字幕导出、跨端、音频）：纯 `previewEditStep` 期间 `activePanelSessionOpCount` 与 `activePanelSessionHasChanges` 以门面内 `PanelPreviewSession` 为准（步数取 `stepCount`，变更判定空操作快返 `false`，否则用去时钟内容哈希对比 `base`），避免读底层 `workspace` 看到 `0` / `false`。
+2. 美术设计、跨端：引入已同步游标 `_flushedToWorkspaceCount`。混用 `previewEditStep` 与旧 `previewEdit` 时，先按序把未冲刷尾部交回 `workspace.previewEditSession` 再走旧 `previewEdit`，确保零重复、零丢失。
+3. 字幕导出、音频：`applyPanelSession` 先用 `PanelPreviewSession.buildApplyOperation(currentRevision: workspace.current.revision, label: s.label)` 判定；净无变更直接走 `workspace.cancelEditSession(s)` 返回 `false`，省掉回放、零写库且保 Redo；有净变更时把未冲刷尾部合为单次 `CompoundEditOperation` 交给 `workspace.previewEditSession` 再 `commitEditSession`。
+4. `previewEditStep` 同步保留 `CONTROLLED_IMPORT_REQUIRED` 准入拒绝，与 `StudioWorkspace.previewEditSession` 一致。
