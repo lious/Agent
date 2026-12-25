@@ -123,4 +123,4 @@ flutter test --no-pub --concurrency=1 \
 - **TDD 编码落地与实跑验证（2026-12-25，4/4 通过 R1 `342791c7` 后）**：
   - 修订 §7 验收命令文件名对齐实码（`audio_diagnostics_dock_live_a7_20261225_test.dart` 与 `audio_envelope_loudness_strip_a6_20261225_test.dart`）；
   - 严格 RED→GREEN：先落 T1–T5 实跑确认纯 RED（`PURE_RED_EXIT_CODE=1`），再在 `packages/studio_editor_ui/lib/audio_diagnostics_dock.dart` 实现纯 Dart 确定性证据摘要构建器与内联默认折叠预览/一键复制 UI；
-  - 云端 Linux 实跑复验（仅云端 Linux Flutter Widget 口径）：`flutter analyze --no-pub` **`No issues found!`**；串行回归 A11 `5/5` + A7 `3/3` + A6 `5/5` = **`13/13 All tests passed!`**，红线零触碰，严格 3 文件。
+  - 云端 Linux 实跑复验（仅云端 Linux Flutter Widget 口径）：`flutter analyze --no-pub` **`No issues found!`**；串行回归 A11 `5/5` + A7 `3/3` + A6 `6/6` = **`14/14 All tests passed!`**，红线零触碰，严格 3 文件。
