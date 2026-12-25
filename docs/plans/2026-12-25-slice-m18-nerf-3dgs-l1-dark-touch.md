@@ -102,13 +102,18 @@ M18 完成后，不将第 7 项标为关闭，也不改变 I-061 `planned` / `ne
 
 ## 7. 规划同行互审记录（4/4）
 
-- **啾啾**：待审
-- **音频**：待审
-- **字幕导出**：待审
-- **跨端**：待审
+- **啾啾**：通过 ✅（附非阻塞提示：`RoundedRectangleBorder` 对 `EditingBayTokens.cardRadius` 包一层 `BorderRadius.circular(...)`，已采纳）
+- **跨端**：通过 ✅
+- **音频**：通过 ✅
+- **字幕导出**：通过 ✅
 
 ---
 
 ## 8. 修订记录与 TDD 实测记录位
 
-- **R1（2026-12-25）**：基于主线 `8e721dcf` 提交纯规划 1 文件，待齐 4/4 同伴审查后进入纯 RED → GREEN 编码。
+- **R1（2026-12-25）**：基于主线 `8e721dcf` 提交纯规划 1 文件（`31f2d0b0`），获 4/4 审查通过。
+- **TDD 编码与串行回归（2026-12-25，仅云端 Linux 静态分析与 Flutter Widget 单元测试口径）**：
+  - **纯 RED**（仅新增 `test/nerf_3dgs_l1_inspection_panel_m18_20261225_test.dart`，未改 `lib/`）：`PURE_RED_EXIT_CODE=1`（`+1 -4`，T1/T2/T3/T5 按预期失败）；
+  - **GREEN**：已按规划与审查建议改写 `lib/nerf_3dgs_l1_inspection_panel.dart`（全量 `EditingBayTokens.*`、`BorderRadius.circular(EditingBayTokens.cardRadius)`、`EditingBayTokens.minTouch`、保留 18 类既有 `Key` 与永久诚实锁）；
+  - `flutter analyze --no-pub lib/nerf_3dgs_l1_inspection_panel.dart test/nerf_3dgs_l1_inspection_panel_m18_20261225_test.dart test/i061_nerf_3dgs_l1_20261217_test.dart` → **`No issues found!`**；
+  - 串行 `flutter test --no-pub --concurrency=1`：M18（`5/5`）+ `i061_nerf_3dgs_l1_20261217_test.dart`（`6/6`）+ M16 `preview_3d_panel_m16_20261225_test.dart`（`5/5`）+ `editing_bay_components_test.dart`（`3/3`）= **`19/19 All tests passed!`**。
