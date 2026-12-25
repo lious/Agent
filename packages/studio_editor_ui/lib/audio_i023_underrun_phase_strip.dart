@@ -7,11 +7,18 @@
 /// on forged telemetry samples.
 library;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 // Intentional direct pure-Dart subpath import to keep Web-safety without pulling native runtime barrels.
 // ignore: implementation_imports
 import 'package:studio_sdk/src/audio/i023_pulse_underrun_phase_classifier.dart';
+
+enum _PhaseFilter {
+  all,
+  issues,
+  clean,
+}
 
 class AudioI023UnderrunPhaseStrip extends StatefulWidget {
   const AudioI023UnderrunPhaseStrip({
@@ -23,6 +30,43 @@ class AudioI023UnderrunPhaseStrip extends StatefulWidget {
   final List<I023PulsePhaseSample> samples;
   final int maxRecoveryWindowMs;
 
+  /// Permanent non-negotiable honesty invariants locked on every summary.
+  static const List<String> permanentHonestyLocks = <String>[
+    'clockSource=pulse-service-noninterpolated',
+    'physicalPresentationVerified=false',
+    'i023Closed=false',
+    'verifiedOnLinuxNullSinkOnly=true',
+    'singleRunPassIsSufficient=false',
+  ];
+
+  /// Pure deterministic zero-timestamp plain-text phase diagnostic summary.
+  static String buildDeterministicPhaseSummary(
+    I023PulseUnderrunPhaseReport report,
+  ) {
+    final StringBuffer buffer = StringBuffer()
+      ..writeln('I-023 PulseAudio Underrun Phase Diagnostic Summary')
+      ..writeln('passed=${report.passed}')
+      ..writeln('totalSamples=${report.totalSamples}')
+      ..writeln('totalNewUnderruns=${report.totalNewUnderruns}')
+      ..writeln('maxRecoveryWindowMs=${report.maxRecoveryWindowMs}')
+      ..writeln('unrecoveredStallDetected=${report.unrecoveredStallDetected}');
+    for (final phase in I023PulseLifecyclePhase.values) {
+      final I023PulsePhaseBucket bucket = report.bucketFor(phase);
+      buffer.writeln(
+        'phase.${phase.name}: '
+        'samples=${bucket.sampleCount}, '
+        'underrunEvents=${bucket.underrunEvents}, '
+        'unrecoveredStalls=${bucket.unrecoveredStalls}, '
+        'maxRecoveryMs=${bucket.maxRecoveryMs}',
+      );
+    }
+    buffer.writeln('pumpPolicy=pulse-event-poll-max2000us');
+    for (final lock in permanentHonestyLocks) {
+      buffer.writeln(lock);
+    }
+    return buffer.toString().trimRight();
+  }
+
   @override
   State<AudioI023UnderrunPhaseStrip> createState() =>
       _AudioI023UnderrunPhaseStripState();
@@ -33,6 +77,8 @@ class _AudioI023UnderrunPhaseStripState
   static const Color _bgSurface = Color(EditingBayTokens.canvas);
   static const Color _bgCard = Color(EditingBayTokens.surface);
   static const Color _borderColor = Color(EditingBayTokens.hairline);
+  static const Color _accentColor = Color(EditingBayTokens.accent);
+  static const Color _onAccentColor = Color(EditingBayTokens.onAccent);
   static const Color _accentReady = Color(EditingBayTokens.statusOk);
   static const Color _accentWarn = Color(EditingBayTokens.statusWarn);
   static const Color _accentBlocked = Color(EditingBayTokens.statusError);
@@ -41,6 +87,8 @@ class _AudioI023UnderrunPhaseStripState
 
   I023PulseUnderrunPhaseReport? _report;
   String? _rejectionMessage;
+  _PhaseFilter _filter = _PhaseFilter.all;
+  bool _copied = false;
 
   @override
   void initState() {
@@ -66,18 +114,48 @@ class _AudioI023UnderrunPhaseStripState
       setState(() {
         _report = report;
         _rejectionMessage = null;
+        _copied = false;
       });
     } on ArgumentError catch (e) {
       setState(() {
         _report = null;
         _rejectionMessage = '样本校验已拒绝：${e.message ?? e.toString()}';
+        _copied = false;
       });
     } on StateError catch (e) {
       setState(() {
         _report = null;
         _rejectionMessage = '样本状态已拒绝：${e.message}';
+        _copied = false;
       });
     }
+  }
+
+  void _selectFilter(_PhaseFilter next) {
+    setState(() {
+      _filter = next;
+      _copied = false;
+    });
+  }
+
+  Future<void> _copySummary() async {
+    final report = _report;
+    if (report == null) {
+      return;
+    }
+    final summary =
+        AudioI023UnderrunPhaseStrip.buildDeterministicPhaseSummary(report);
+    await Clipboard.setData(ClipboardData(text: summary));
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _copied = true;
+    });
+  }
+
+  bool _bucketHasIssue(I023PulsePhaseBucket bucket) {
+    return bucket.unrecoveredStalls > 0 || bucket.underrunEvents > 0;
   }
 
   String _phaseLabel(I023PulseLifecyclePhase phase) {
@@ -99,6 +177,23 @@ class _AudioI023UnderrunPhaseStripState
   Widget build(BuildContext context) {
     final report = _report;
     final rejection = _rejectionMessage;
+
+    final List<I023PulsePhaseBucket> allBuckets = report == null
+        ? const <I023PulsePhaseBucket>[]
+        : <I023PulsePhaseBucket>[
+            for (final phase in I023PulseLifecyclePhase.values)
+              report.bucketFor(phase),
+          ];
+    final int issueCount =
+        allBuckets.where(_bucketHasIssue).length;
+    final int cleanCount = allBuckets.length - issueCount;
+
+    final List<I023PulsePhaseBucket> visibleBuckets = switch (_filter) {
+      _PhaseFilter.all => allBuckets,
+      _PhaseFilter.issues => allBuckets.where(_bucketHasIssue).toList(),
+      _PhaseFilter.clean =>
+        allBuckets.where((b) => !_bucketHasIssue(b)).toList(),
+    };
 
     return Container(
       decoration: BoxDecoration(
@@ -160,19 +255,55 @@ class _AudioI023UnderrunPhaseStripState
             children: <Widget>[
               SizedBox(
                 key: const ValueKey<String>('i023_phase_reevaluate_button'),
-                height: 48,
+                height: EditingBayTokens.minTouch,
                 child: ElevatedButton(
                   onPressed: _evaluateSamples,
                   style: ElevatedButton.styleFrom(
-                    minimumSize: const Size(152, 48),
-                    backgroundColor: const Color(EditingBayTokens.accent),
-                    foregroundColor: _textPrimary,
+                    minimumSize: const Size(152, EditingBayTokens.minTouch),
+                    backgroundColor: _accentColor,
+                    foregroundColor: _onAccentColor,
                   ),
                   child: const Text('重新评估分阶段样本'),
                 ),
               ),
               if (report != null)
+                SizedBox(
+                  key: const Key('a21-i023-phase-copy-summary'),
+                  height: EditingBayTokens.minTouch,
+                  child: OutlinedButton(
+                    onPressed: _copySummary,
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(128, EditingBayTokens.minTouch),
+                      foregroundColor: _textPrimary,
+                      side: const BorderSide(color: _borderColor),
+                    ),
+                    child: const Text('复制阶段摘要'),
+                  ),
+                ),
+              if (report != null && _copied)
                 Container(
+                  key: const Key('a21-i023-phase-copied-badge'),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: _accentReady.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: _accentReady),
+                  ),
+                  child: const Text(
+                    '已复制阶段摘要',
+                    style: TextStyle(
+                      color: _accentReady,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              if (report != null)
+                Container(
+                  key: const Key('a21-i023-phase-status-badge'),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
                     vertical: 6,
@@ -216,23 +347,102 @@ class _AudioI023UnderrunPhaseStripState
             ),
           ],
           if (report != null) ...<Widget>[
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             Wrap(
-              spacing: 10,
-              runSpacing: 10,
+              spacing: 8,
+              runSpacing: 8,
               children: <Widget>[
-                for (final phase in I023PulseLifecyclePhase.values)
-                  _buildBucketCard(report.bucketFor(phase)),
+                _buildFilterChip(
+                  chipKey: const Key('a21-i023-phase-filter-all'),
+                  label: '全部阶段 (${allBuckets.length})',
+                  target: _PhaseFilter.all,
+                ),
+                _buildFilterChip(
+                  chipKey: const Key('a21-i023-phase-filter-issues'),
+                  label: '仅告警 ($issueCount)',
+                  target: _PhaseFilter.issues,
+                ),
+                _buildFilterChip(
+                  chipKey: const Key('a21-i023-phase-filter-clean'),
+                  label: '仅洁净 ($cleanCount)',
+                  target: _PhaseFilter.clean,
+                ),
               ],
             ),
+            const SizedBox(height: 12),
+            if (visibleBuckets.isEmpty)
+              Container(
+                key: const Key('a21-i023-phase-filter-empty'),
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: _bgCard,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: _borderColor),
+                ),
+                child: const Text(
+                  '当前筛选条件下暂无匹配的生命周期阶段',
+                  style: TextStyle(color: _textMuted, fontSize: 12),
+                ),
+              )
+            else
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: <Widget>[
+                  for (final bucket in visibleBuckets) _buildBucketCard(bucket),
+                ],
+              ),
           ],
         ],
       ),
     );
   }
 
+  Widget _buildFilterChip({
+    required Key chipKey,
+    required String label,
+    required _PhaseFilter target,
+  }) {
+    final bool selected = _filter == target;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkWell(
+        key: chipKey,
+        onTap: () => _selectFilter(target),
+        borderRadius: BorderRadius.circular(8),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minWidth: EditingBayTokens.minTouch,
+            minHeight: EditingBayTokens.minTouch,
+          ),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: selected ? _accentColor : _bgCard,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: selected ? _accentColor : _borderColor,
+              ),
+            ),
+            child: Text(
+              label,
+              style: TextStyle(
+                color: selected ? _onAccentColor : _textPrimary,
+                fontSize: 12,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildBucketCard(I023PulsePhaseBucket bucket) {
-    final hasIssue = bucket.unrecoveredStalls > 0 || bucket.underrunEvents > 0;
+    final hasIssue = _bucketHasIssue(bucket);
     final accent = bucket.unrecoveredStalls > 0
         ? _accentBlocked
         : (hasIssue ? _accentWarn : _accentReady);
