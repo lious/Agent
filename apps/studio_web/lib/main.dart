@@ -26,7 +26,6 @@ import 'package:studio_editor_ui/hdr_color_capability_panel.dart';
 import 'package:studio_editor_ui/preview_3d_panel.dart';
 import 'package:studio_editor_ui/hw_codec_diagnostics_panel.dart';
 import 'package:studio_editor_ui/qa_erase_workbench_panel.dart';
-import 'package:studio_editor_ui/audio_diagnostics_host_adapter.dart';
 import 'package:studio_editor_ui/caption_delivery_diagnostics_builder.dart';
 import 'package:studio_editor_ui/studio_desktop_shell_app.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
@@ -52,6 +51,7 @@ import 'skill_import_panel.dart';
 import 'skill_source_web.dart';
 import 'peer_panel.dart';
 import 'web_sidecars.dart';
+import 'web_audio_diagnostics_live_bridge.dart';
 import 'package:studio_collab_edit/studio_collab_edit.dart';
 import 'package:studio_editor_ui/collab_session_bind.dart';
 import 'package:studio_editor_ui/creation_drafts.dart';
@@ -124,10 +124,13 @@ Future<void> main() async {
   final computeTelemetryBridge = ComputeSessionShellTelemetryStreamBridge(
     hostKind: ComputeShellHostKind.webShell,
   );
+  final audioLiveBridge = WebAudioDiagnosticsLiveBridge();
   runApp(
     StudioDesktopShellApp(
       pairingIsWeb: true,
-      audioDiagnostics: AudioDiagnosticsHostAdapter.buildWebHostBundle(),
+      audioDiagnostics: audioLiveBridge.bundleListenable.value,
+      audioDiagnosticsListenable: audioLiveBridge.bundleListenable,
+      onResetAudioLiveCapture: audioLiveBridge.resetLiveCapture,
       captionDeliveryDiagnosticsResolver:
           CaptionDeliveryDiagnosticsBuilder.resolveForSession,
       computeTelemetry: computeTelemetryBridge.latestTelemetry,
