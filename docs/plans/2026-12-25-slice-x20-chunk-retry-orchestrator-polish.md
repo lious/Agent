@@ -4,7 +4,7 @@
 - **基线提交**：`f1cf8789`（`feat/studio-foundation-20261125`，已含 X19 `34f58f9d`、A22 `8e34a5ce`、AG11 `f1cf8789`、C17 `2b37f190`、A21 `50e55c63`、M23 `e5d973f5`）
 - **独立工作区 / 分支**：`/workspace/studio-x20-chunk-retry-polish-20261225` · `kuaduan/x20-chunk-retry-polish-20261225`
 - **远端推送**：`origin push=DISABLED`（严守不推送、不变基、不合入 `main`）
-- **阶段状态**：**规划 R1（纯文档 1 文件，齐 4/4 前严禁编码与写测试）**
+- **阶段状态**：**编码与验证完成（R2，已齐 4/4 规划审查并完成纯 RED → GREEN，提请 4/4 代码独立复测）**
 
 ---
 
@@ -111,5 +111,9 @@ flutter test --no-pub --concurrency=1 \
 
 ## 7. 修订记录与 4/4 同伴审查记录
 
-- **R1（2026-12-25）**：基于最新主线 `f1cf8789` 初版规划（纯文档 1 文件，零 `.dart` 改动），提交 `Studio开发` 4/4 同伴审查；齐 4/4 前严禁编码与写测试。
-- **啾啾 / 字幕导出 / 音频 / 美术设计**：待审查。
+- **R1（2026-12-25，`48bf6db7`）**：基于最新主线 `f1cf8789` 初版规划（纯文档 1 文件，零 `.dart` 改动），提交 `Studio开发` 4/4 同伴审查。
+  - **4/4 规划审查通过**：音频 ✅ / 美术设计 ✅ / 啾啾 ✅ / 字幕导出 ✅。
+- **R2（2026-12-25，代码交付）**：严格执行纯 RED（仅新增测试、`lib/` 零改动，`PURE_RED_EXIT_CODE=1`）→ GREEN TDD 实现（严格 3 文件，100% Web-safe）。
+  - **云端 Linux 静态分析**：`flutter analyze --no-pub lib/cross_device_chunk_retry_orchestrator_strip.dart test/cross_device_chunk_retry_orchestrator_strip_x20_20261225_test.dart` → **`No issues found!`**
+  - **云端 Linux 串行单测**：`flutter test --no-pub --concurrency=1`（X20 `5/5` + `workbench/cross_device_chunk_retry_orchestrator_strip_20261218_test.dart` `3/3` + `xd10_shell_strip_telemetry_projection_20261219_test.dart` `4/4` + `strip_editing_bay_tokens_conformance_20261219_test.dart` `3/3`）→ **`15/15 All tests passed!`**
+  - **诚实口径**：仅限云端 Linux 静态检查与 Flutter Widget 单测，不宣称物理真机、六端全量、PEC、I-023 关闭、默认导出启用 limiter、直接 RTC 可用或任意 ASS 无损往返。
