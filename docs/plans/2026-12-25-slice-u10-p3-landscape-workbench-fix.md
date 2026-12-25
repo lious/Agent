@@ -1,6 +1,6 @@
 # Slice U10 规划 R1：P3 手机横屏（844×390）工作台集成测试可达性修复
 
-> **状态**：Plan R1 初版，待 Studio开发 4/4 同伴审查（音频、字幕导出、跨端、美术设计）。**齐 4/4 前不编码、不写测试。**
+> **状态**：Plan R1 已齐 4/4 同伴审查通过（音频、字幕导出、美术设计、跨端）；RED→GREEN 编码完成，待代码 4/4 同伴复测，未合入。
 > **负责人**：啾啾
 > **规划基线**：feat/studio-foundation-20261125 当前主线 d8e883eb（已含 M16、C12、X13）。
 > **工作区 / 分支**：/workspace/studio-jiujiu-p3-landscape-fix-20261225 / jiujiu/p3-landscape-844x390-fix-20261225 · origin push=DISABLED
@@ -216,10 +216,10 @@ DesktopWorkbenchShell 目前是 StatelessWidget，紧凑 DefaultTabController �
 
 ## 7. 规划同行互审记录（4/4）
 
-- **音频**：待审 Plan R1
-- **字幕导出**：待审 Plan R1
-- **跨端**：待审 Plan R1
-- **美术设计**：待审 Plan R1
+- **音频**：Plan R1 审查通过。
+- **字幕导出**：Plan R1 审查通过。
+- **跨端**：Plan R1 审查通过。
+- **美术设计**：Plan R1 审查通过，并给出不阻塞的编码提示：短横屏素材页签收回 mediaToolbar、时间线 dock、compactBottomBar 后，`_MediaPane` 的 `constraints.maxHeight` 升到约 254（无 DraftSaveStatusPill 时约 286），会超过 `< 220`。编码时进入 `workbench-left-media-compact-scroll` 并隐藏 headerWidgets 的条件应为 `constraints.maxHeight < 220 || shortLandscapeMediaFocus`，以保住 M8 T2 对 compact scroll 的断言，并避免搜索头（约 56px）重新占走素材箱列表视口。**已采纳**：`_MediaPane` 新增同名布尔参数 `shortLandscapeMediaFocus`，短高度分支条件为 `constraints.maxHeight < 220 || shortLandscapeMediaFocus`，该分支不插入 headerWidgets，并用贴合视口的高度替代固定 280px。
 
 ---
 
@@ -227,12 +227,13 @@ DesktopWorkbenchShell 目前是 StatelessWidget，紧凑 DefaultTabController �
 
 ### 8.1 修订记录
 
+- **编码（2026-12-25）**：Plan R1 齐 4/4 后按 RED→GREEN 完成。采纳美术设计的 `constraints.maxHeight < 220 || shortLandscapeMediaFocus`。另因 P3 在 ensureVisible 后立即点击 relink，短横屏素材页签同时收回 56px 顶栏。代码待 4/4 同伴复测，未合入、未推送。
 - **R1（2026-12-25）**：初版。在主线 d8e883eb 复现 P3 landscape 844x390 失败（+23 -1，断言 :713，streaming-archive-panel 找不到）。根因是 desktop_workbench_shell.dart:782-793 在约 77px 视口内放入固定 280px 素材区，且 media-bin-panel 高度仍为 232，旧的高度为 0 豁免不再生效。M8 已消除溢出，但没有让 P3 的真实点击和拖动可达。提交 Studio开发 4/4 互审，齐 4/4 前不编码。
 
 ### 8.2 开工前提核验（待填）
 
-- Plan R1 是否齐 4/4：待记录。
-- 编码起点主线 commit：待记录。
+- Plan R1 是否齐 4/4：是。音频、字幕导出、美术设计、跨端均审查通过。
+- 编码起点主线 commit：d8e883eb。分支 jiujiu/p3-landscape-844x390-fix-20261225，origin push=DISABLED。
 
 ### 8.3 纯 RED 阶段证据（待填）
 
@@ -240,7 +241,8 @@ DesktopWorkbenchShell 目前是 StatelessWidget，紧凑 DefaultTabController �
 
 - 命令：flutter test --no-pub --concurrency=1 test/p3_landscape_workbench_u10_20261225_test.dart
 - 同时保留基线复现：flutter test --no-pub --concurrency=1 test/portability/portability_p3_workbench_ui_test.dart，预期仍为 landscape 844x390 在 :713 失败。
-- 结果：待记录。
+- 结果：纯 RED 已记录。先只新增测试文件，未改 lib/desktop_workbench_shell.dart。第一次运行因测试缺少 streaming_archive_panel.dart 导入而编译失败，补上该测试导入后重跑。随后 T6 把文件头注释里的 “no dart:io” 误判为禁用 import，改为只检查 `import 'dart:io'` 等导入语句后再跑。最终纯 RED：`PURE_RED_EXIT_CODE=1`，**+2 -4**。T1 失败：media-bin-tab 不可命中。T2 失败：短高度分支仍显示 workbench-rail-search。T3 失败：media-bin-panel 内竖向列表拖动点在 844×390 之外。T4 失败：streaming-archive-toggle 不可命中。T5（1280×800 与 390×844）与 T6（静态守卫）通过。
+- 基线 P3：`test/portability/portability_p3_workbench_ui_test.dart` 在编码前仍为 **+23 -1**，失败用例为 landscape 844x390，断言仍是 streaming-archive-panel 找不到。
 
 拟定新增用例：
 
@@ -251,12 +253,35 @@ DesktopWorkbenchShell 目前是 StatelessWidget，紧凑 DefaultTabController �
 - **T5**：1280×800 与 390×844 不出现布局回归，零溢出。
 - **T6**：静态守卫：desktop_workbench_shell.dart 无新增禁用 import，无 Color(0x，仍使用 EditingBayTokens。
 
-### 8.4 GREEN 与静态检查证据（待填）
+### 8.4 GREEN 与静态检查证据
 
-- 待记录。
-- 预期：U10 新测试通过，且既有 P3 文件全绿（含 landscape 844x390）。
+- `flutter analyze --no-pub lib/desktop_workbench_shell.dart test/p3_landscape_workbench_u10_20261225_test.dart` → **No issues found!**
+- `flutter test --no-pub --concurrency=1 test/p3_landscape_workbench_u10_20261225_test.dart` → **+6 All tests passed!**（T1–T6）
+- `flutter test --no-pub --concurrency=1 test/portability/portability_p3_workbench_ui_test.dart` → 由基线 **+23 -1** 变为 **+24 All tests passed!**（含 landscape 844x390）。
+- 实现补充（仍只改 desktop_workbench_shell.dart）：收回工具条、时间线 dock、底栏后，归档展开与打包已经可达，但 P3 在 `ensureVisible(offline-relink-m1)` 之后立刻 `tap`，不等待滚动动画结束。当时 relink 按钮中心约在 y=403，低于 390 屏底，点击落空，随后 `enterText` 因路径框未出现而失败。按 §4.2「优先再压缩本文件内的短横屏顶栏占位」，短横屏且素材页签选中时同时不把 56px `_TopBar` 作为占高子节点。回到「预览」或切到「检查器」后顶栏恢复。未改 P3 测试，未改 media_bin_panel.dart。
+- 紧凑页签控制器提升到壳 Column 外层，父级按 index==1 决定是否收回竖向占位。零新增 import。
 
-### 8.5 串行回归证据（待填，仅云端 Linux）
+### 8.5 串行回归证据（仅云端 Linux）
+
+串行 `--concurrency=1` 实跑：
+
+- test/p3_landscape_workbench_u10_20261225_test.dart → **6/6 All tests passed!**
+- test/portability/portability_p3_workbench_ui_test.dart → **24/24 All tests passed!**
+- test/desktop_workbench_shell_landscape_m8_20261225_test.dart → **5/5 All tests passed!**（含 T2 对 workbench-left-media-compact-scroll 的断言）
+- test/workbench/ui_batch48_short_landscape_timeline_overflow_20261219_test.dart → **3/3 All tests passed!**
+- test/desktop_workbench_shell_transport_m9_20261225_test.dart → **5/5 All tests passed!**
+- test/compact_bottom_category_bar_x1_20261225_test.dart → **4/4 All tests passed!**
+- test/compact_responsive_drawer_20261219_test.dart → **4/4 All tests passed!**
+- test/u2_panel_edit_session_ux_20261224_test.dart → **6/6 All tests passed!**
+- test/workbench/audio_diagnostics_shell_live_wiring_a9_20261225_test.dart → **5/5 All tests passed!**
+- test/workbench/touch_trim_preview_overlay_20261218_test.dart → **5/5 All tests passed!**
+- test/workbench/ui_batch46_theme_tokens_and_smart_captions_rail_20261219_test.dart → **4/4 All tests passed!**
+- test/workbench/ui_batch47_cheatsheet_responsive_and_topbar_touch_20261219_test.dart → **3/3 All tests passed!**
+- test/workbench/ui_batch49_shell_transport_and_export_rail_touch_20261220_test.dart → **3/3 All tests passed!**
+- test/caption_delivery_diagnostics_builder_20261219_test.dart → **6/6 All tests passed!**
+- test/workbench/shell_project_lifecycle_and_compute_autofresh_20261218_test.dart → **+2 -1**。失败为 T3，期望 `sess-live-stream`、实际 `sess-autofresh`。在未改库文件的基线上同样 **+2 -1**，不是本切片引入。
+
+以上命令清单仍保留：
 
     flutter analyze --no-pub lib/desktop_workbench_shell.dart test/p3_landscape_workbench_u10_20261225_test.dart
     flutter test --no-pub --concurrency=1 test/p3_landscape_workbench_u10_20261225_test.dart
