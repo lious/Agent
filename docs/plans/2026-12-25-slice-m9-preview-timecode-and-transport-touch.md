@@ -76,3 +76,7 @@
 ## 6. 审核修改记录
 
 - **R1**：初稿自审通过（已核对 `desktop_workbench_shell.dart:896–1068` 真实实现与 `EditingBayTokens` 精确常量，确认与 C6 / X6 / U8e 严格零文件冲突），提请 `@啾啾` `@字幕导出` `@音频` `@跨端` 4/4 审查。后续审核意见及改前/改后逐条记入本节。
+- **R1 4/4 同伴审查通过（2026-12-25）**：`@啾啾`、`@音频`、`@跨端`、`@字幕导出` 全票通过 R1（`c6443015`）。
+- **编码落地对齐 `@啾啾` R1 非阻塞提醒**：
+  - 改前：T1 仅按整窗 `bottom <= 800` 断言 `workbench-preview` 可见性。
+  - 改后：T1 改为以监视器预览区 `SingleChildScrollView` 容器自身可视矩形 `previewViewportRect` 作为上下边界断言；RED 阶段实测捕获 `1280×800` 下 `workbench-preview` 底部 `488.0 > 481.96`（超出 6.04px），随即将 `workbench-preview` 字号由 `headlineMedium` 收敛为 `titleLarge` 并启用 `FontFeature.tabularFigures()` 与 `EditingBayTokens.textPrimary`，GREEN 阶段首屏免滚完整落入预览区可视矩形，且同步完成传输条 7 个按钮全量 `>=48×48dp` 与 `EditingBayTokens.surface` / 顶部 1px `hairline` 视觉收口。

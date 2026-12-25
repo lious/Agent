@@ -951,7 +951,16 @@ class _PreviewState extends State<_Preview> {
                               Text(
                                 _timecode(session.playheadUs),
                                 key: const Key('workbench-preview'),
-                                style: Theme.of(context).textTheme.headlineMedium,
+                                style: (Theme.of(context).textTheme.titleLarge ??
+                                        const TextStyle(fontSize: 20))
+                                    .copyWith(
+                                      color: const Color(
+                                        EditingBayTokens.textPrimary,
+                                      ),
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
                               ),
                             ],
                           ),
@@ -981,81 +990,134 @@ class _PreviewState extends State<_Preview> {
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ),
-                    Material(
-                      color: Theme.of(context).colorScheme.surface,
-                      child: SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: [
-                            IconButton(
-                              key: const Key('workbench-frame-back'),
-                              tooltip: '上一帧',
-                              constraints: const BoxConstraints(
-                                minWidth: EditingBayTokens.minTouch,
-                                minHeight: EditingBayTokens.minTouch,
+                    DecoratedBox(
+                      key: const Key('workbench-transport-bar'),
+                      decoration: const BoxDecoration(
+                        color: Color(EditingBayTokens.surface),
+                        border: Border(
+                          top: BorderSide(
+                            color: Color(EditingBayTokens.hairline),
+                            width: 1.0,
+                          ),
+                        ),
+                      ),
+                      child: Material(
+                        color: Colors.transparent,
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: [
+                              IconButton(
+                                key: const Key('workbench-frame-back'),
+                                tooltip: '上一帧',
+                                constraints: const BoxConstraints(
+                                  minWidth: EditingBayTokens.minTouch,
+                                  minHeight: EditingBayTokens.minTouch,
+                                ),
+                                onPressed: () => session.handleShortcut(
+                                  DesktopShortcutId.frameBack,
+                                ),
+                                icon: const Icon(Icons.skip_previous),
                               ),
-                              onPressed: () => session.handleShortcut(
-                                DesktopShortcutId.frameBack,
+                              IconButton(
+                                key: const Key('workbench-play'),
+                                tooltip: session.isPlaying ? '暂停' : '播放',
+                                constraints: const BoxConstraints(
+                                  minWidth: EditingBayTokens.minTouch,
+                                  minHeight: EditingBayTokens.minTouch,
+                                ),
+                                onPressed: () => session.handleShortcut(
+                                  DesktopShortcutId.playPause,
+                                ),
+                                icon: Icon(
+                                  session.isPlaying
+                                      ? Icons.pause
+                                      : Icons.play_arrow,
+                                ),
                               ),
-                              icon: const Icon(Icons.skip_previous),
-                            ),
-                            IconButton(
-                              key: const Key('workbench-play'),
-                              tooltip: session.isPlaying ? '暂停' : '播放',
-                              constraints: const BoxConstraints(
-                                minWidth: EditingBayTokens.minTouch,
-                                minHeight: EditingBayTokens.minTouch,
+                              IconButton(
+                                key: const Key('workbench-frame-forward'),
+                                tooltip: '下一帧',
+                                constraints: const BoxConstraints(
+                                  minWidth: EditingBayTokens.minTouch,
+                                  minHeight: EditingBayTokens.minTouch,
+                                ),
+                                onPressed: () => session.handleShortcut(
+                                  DesktopShortcutId.frameForward,
+                                ),
+                                icon: const Icon(Icons.skip_next),
                               ),
-                              onPressed: () => session.handleShortcut(
-                                DesktopShortcutId.playPause,
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                ),
+                                child: Text(
+                                  _timecode(session.playheadUs),
+                                  key: const Key('workbench-timecode'),
+                                  style: (Theme.of(context)
+                                              .textTheme
+                                              .titleSmall ??
+                                          const TextStyle(fontSize: 14))
+                                      .copyWith(
+                                        color: const Color(
+                                          EditingBayTokens.textPrimary,
+                                        ),
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                ),
                               ),
-                              icon: Icon(
-                                session.isPlaying
-                                    ? Icons.pause
-                                    : Icons.play_arrow,
+                              TextButton(
+                                key: const Key('workbench-mark-in'),
+                                style: TextButton.styleFrom(
+                                  minimumSize: const Size(
+                                    EditingBayTokens.minTouch,
+                                    EditingBayTokens.minTouch,
+                                  ),
+                                ),
+                                onPressed: () => session.handleShortcut(
+                                  DesktopShortcutId.markIn,
+                                ),
+                                child: Text('入点 ${session.inPointUs ?? '—'}'),
                               ),
-                            ),
-                            IconButton(
-                              key: const Key('workbench-frame-forward'),
-                              tooltip: '下一帧',
-                              constraints: const BoxConstraints(
-                                minWidth: EditingBayTokens.minTouch,
-                                minHeight: EditingBayTokens.minTouch,
+                              TextButton(
+                                key: const Key('workbench-mark-out'),
+                                style: TextButton.styleFrom(
+                                  minimumSize: const Size(
+                                    EditingBayTokens.minTouch,
+                                    EditingBayTokens.minTouch,
+                                  ),
+                                ),
+                                onPressed: () => session.handleShortcut(
+                                  DesktopShortcutId.markOut,
+                                ),
+                                child: Text('出点 ${session.outPointUs ?? '—'}'),
                               ),
-                              onPressed: () => session.handleShortcut(
-                                DesktopShortcutId.frameForward,
+                              OutlinedButton(
+                                key: const Key('slip'),
+                                style: OutlinedButton.styleFrom(
+                                  minimumSize: const Size(
+                                    EditingBayTokens.minTouch,
+                                    EditingBayTokens.minTouch,
+                                  ),
+                                ),
+                                onPressed: () => session.slipSelected(),
+                                child: const Text('Slip'),
                               ),
-                              icon: const Icon(Icons.skip_next),
-                            ),
-                            Text(
-                              _timecode(session.playheadUs),
-                              key: const Key('workbench-timecode'),
-                            ),
-                            TextButton(
-                              key: const Key('workbench-mark-in'),
-                              onPressed: () => session.handleShortcut(
-                                DesktopShortcutId.markIn,
+                              OutlinedButton(
+                                key: const Key('slide'),
+                                style: OutlinedButton.styleFrom(
+                                  minimumSize: const Size(
+                                    EditingBayTokens.minTouch,
+                                    EditingBayTokens.minTouch,
+                                  ),
+                                ),
+                                onPressed: () => session.slideSelected(),
+                                child: const Text('Slide'),
                               ),
-                              child: Text('入点 ${session.inPointUs ?? '—'}'),
-                            ),
-                            TextButton(
-                              key: const Key('workbench-mark-out'),
-                              onPressed: () => session.handleShortcut(
-                                DesktopShortcutId.markOut,
-                              ),
-                              child: Text('出点 ${session.outPointUs ?? '—'}'),
-                            ),
-                            OutlinedButton(
-                              key: const Key('slip'),
-                              onPressed: () => session.slipSelected(),
-                              child: const Text('Slip'),
-                            ),
-                            OutlinedButton(
-                              key: const Key('slide'),
-                              onPressed: () => session.slideSelected(),
-                              child: const Text('Slide'),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
