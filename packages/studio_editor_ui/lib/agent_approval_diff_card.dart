@@ -1310,6 +1310,25 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
   );
   if (ag11Plan != null) return ag11Plan;
 
+  // O1 (AG12). Clip mask set / remove, mask transform and mask transform
+  // keyframe add / remove (placed after N1 AG11 and before K1 AG8, so mask
+  // keyframe wording is handled here instead of failing closed inside K1,
+  // and before 2 marker, 4 trim and 6 delete, so 「删除蒙版」 never falls into
+  // clip.delete). Only mask words take over; once taken over, a non-unique
+  // target, an unresolved mask blob, missing or ambiguous parameters, shape
+  // or feather words and conflicting flags fail closed here and never fall
+  // through to later branches.
+  final ag12Plan = _ag12BuildMaskPlan(
+    trimmed: trimmed,
+    lower: lower,
+    json: json,
+    selected: ag5ValidSelected,
+    playhead: playhead,
+    step: ag6Step,
+    unrecognized: unrecognizedPlan,
+  );
+  if (ag12Plan != null) return ag12Plan;
+
   // K1 (AG8). Keyframe intent -> timeline.keyframe.* (placed after 1 caption
   // and before 2 marker, so 「关键帧打点」 never falls into marker.set and
   // 「删除…关键帧」 never falls into clip.delete). Once the prompt mentions
@@ -3889,4 +3908,253 @@ TimelineEditPlan? _ag11BuildCropColorPlan({
   args['value'] = value;
   if (wantsHold) args['interpolation'] = 'hold';
   return step('s1-keyframe-set-raster', 'timeline.keyframe.setRasterEffect', args);
+}
+
+// ---------------------------------------------------------------------------
+// O1 (AG12): clip mask set / remove, mask transform and mask transform
+// keyframe routing. Taken over only by mask words; once taken over, a
+// non-unique target, an unresolved blobHash, missing or ambiguous matrix
+// components, shape / feather words, open / close ambiguity or conflicting
+// invert / enabled flags fail closed and never fall through to K1,
+// marker.set, clip.trim, clip.delete or later branches. Marker wording
+// (标记 / marker, or 打点 without 关键帧 / keyframe) is left to 2 marker.
+// ---------------------------------------------------------------------------
+
+final RegExp _ag12MaskWordRe = RegExp(r'蒙版|\bmasks?\b', caseSensitive: false);
+final RegExp _ag12OtherEffectRe = RegExp(
+  r'裁剪|调色|曝光|对比度|饱和度|LUT|滤镜|曲线变速|变速曲线|\bcrop\b|\blut\b|speed\s*curve',
+  caseSensitive: false,
+);
+final RegExp _ag12KeyframeRe = RegExp(r'关键帧|\bkeyframes?\b', caseSensitive: false);
+final RegExp _ag12DeleteRe = RegExp(
+  r'删除|删掉|移除|去掉|\bremove\b|\bdelete\b',
+  caseSensitive: false,
+);
+final RegExp _ag12TransformWordRe = RegExp(
+  r'蒙版变换|蒙版矩阵|蒙版位置|蒙版平移|蒙版缩放|蒙版旋转|蒙版大小|\bmask\s+transform\b|\bmask\s+matrix\b',
+  caseSensitive: false,
+);
+final RegExp _ag12ShapeRe = RegExp(
+  r'圆形|矩形|方形|镜面|椭圆|星形|心形|多边形|羽化|\bcircle\b|\brectangle\b|\bellipse\b|\bstar\b|\bpolygon\b|\bfeather\b',
+  caseSensitive: false,
+);
+final RegExp _ag12LinearRe = RegExp(r'线性|\blinear\b', caseSensitive: false);
+final RegExp _ag12ShaTokenRe = RegExp(r'sha256:[0-9A-Za-z]*', caseSensitive: false);
+final RegExp _ag12ShaValidRe = RegExp(r'^sha256:[0-9a-f]{64}$');
+
+const List<double> _ag12Identity = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0];
+
+/// Mask effects referenced by [clip].
+List<Map> _ag12ClipMasks(Map<String, dynamic> json, Map clip) {
+  final ids = (clip['effectIds'] as List? ?? const []).toSet();
+  return [
+    for (final e in (json['effects'] as List? ?? const []))
+      if (e is Map && e['type'] == 'mask' && ids.contains(e['id'])) e,
+  ];
+}
+
+/// Distinct `role: 'mask'` blob hashes in the project.
+List<String> _ag12ProjectMaskBlobHashes(Map<String, dynamic> json) {
+  final out = <String>[];
+  for (final b in (json['blobs'] as List? ?? const [])) {
+    if (b is Map && b['role'] == 'mask' && b['hash'] is String) {
+      final h = b['hash'] as String;
+      if (!out.contains(h)) out.add(h);
+    }
+  }
+  return out;
+}
+
+class _Ag12Matrix {
+  _Ag12Matrix(this.values);
+  final List<double>? values;
+}
+
+/// Parses the 6-component matrix from [text] (time text and hashes already
+/// removed). Returns null to fail closed. A reset request writes the identity
+/// matrix and must not carry numbers.
+_Ag12Matrix? _ag12ParseMatrix(String text, String lower, {required bool required}) {
+  final reset = _ag8Has(text, lower, ['重置蒙版变换', '恢复蒙版变换', '蒙版变换复位']);
+  final nums = <double>[];
+  for (final m in _ag8NumberRe.allMatches(text)) {
+    final after = text.substring(m.end);
+    if (RegExp(r'^\s*%').hasMatch(after)) return null;
+    final n = double.tryParse(m.group(1)!);
+    if (n == null || !n.isFinite) return null;
+    nums.add(n);
+  }
+  if (reset) {
+    if (nums.isNotEmpty) return null;
+    return _Ag12Matrix(List<double>.of(_ag12Identity));
+  }
+  if (nums.length == 6) return _Ag12Matrix(nums);
+  if (!required && nums.isEmpty) return _Ag12Matrix(null);
+  return null;
+}
+
+/// Returns null when O1 does not take over; otherwise the routed plan or the
+/// unrecognized plan (fail closed).
+TimelineEditPlan? _ag12BuildMaskPlan({
+  required String trimmed,
+  required String lower,
+  required Map<String, dynamic> json,
+  required List<({String id, String kind, Map item})> selected,
+  required Q? playhead,
+  required TimelineEditPlan Function(String, String, Map<String, Object?>) step,
+  required TimelineEditPlan Function() unrecognized,
+}) {
+  if (!_ag12MaskWordRe.hasMatch(trimmed)) return null;
+
+  final isKeyframe = _ag12KeyframeRe.hasMatch(trimmed);
+  // Marker exception: keep 2 marker behaviour.
+  if (trimmed.contains('标记') || lower.contains('marker')) return null;
+  if (!isKeyframe && trimmed.contains('打点')) return null;
+
+  if (_ag12OtherEffectRe.hasMatch(trimmed)) return unrecognized();
+
+  // Shape / feather words are not parameters of timeline.mask.*.
+  if (_ag12ShapeRe.hasMatch(trimmed)) return unrecognized();
+  // 「线性」 is a shape word outside the keyframe path and an interpolation
+  // word inside it.
+  if (!isKeyframe && _ag12LinearRe.hasMatch(trimmed)) return unrecognized();
+
+  // 「关闭蒙版」 / 「打开蒙版」 are ambiguous between disable/remove and enable/add.
+  if (trimmed.contains('关闭蒙版') || trimmed.contains('打开蒙版')) {
+    return unrecognized();
+  }
+
+  // Target: exactly one valid selected video clip with a source.
+  if (selected.length != 1) return unrecognized();
+  final target = selected.single;
+  if (target.kind != 'video' || target.item['source'] == null) {
+    return unrecognized();
+  }
+  final clipId = target.id;
+  final isRemove = _ag12DeleteRe.hasMatch(trimmed);
+
+  final fps = _rootSequenceFrameRate(json);
+  final scan = _ag8ScanTimes(trimmed, fps);
+  final hashless = scan.stripped.replaceAll(_ag12ShaTokenRe, ' ');
+  final numberCount = _ag8Numbers(hashless).length;
+  final hasTransformWord = _ag12TransformWordRe.hasMatch(trimmed);
+
+  if (isKeyframe) {
+    // Interpolation (add only).
+    final wantsHold = _ag8Has(trimmed, lower, ['保持', '阶跃', 'hold']);
+    final wantsLinear = _ag12LinearRe.hasMatch(trimmed);
+    final wantsEase = _ag8Has(trimmed, lower, ['缓动', '缓入', '缓出', 'ease', 'easing']);
+    if (!isRemove) {
+      if (wantsEase) return unrecognized();
+      if (wantsHold && wantsLinear) return unrecognized();
+    }
+
+    if (scan.malformed) return unrecognized();
+    final markedLocal = _ag8Has(trimmed, lower, ['片段内', '局部', 'local']);
+    Q localTime;
+    if (scan.times.isNotEmpty) {
+      if (!markedLocal) return unrecognized();
+      if (scan.times.length != 1) return unrecognized();
+      localTime = scan.times.single;
+    } else {
+      if (playhead == null) return unrecognized();
+      final range = target.item['timelineRange'];
+      if (range is! Map) return unrecognized();
+      final rawStart = range['start'];
+      final rawDur = range['duration'];
+      if (rawStart is! Map || rawDur is! Map) return unrecognized();
+      final start = Q.fromJson(Map<String, dynamic>.from(rawStart));
+      final dur = Q.fromJson(Map<String, dynamic>.from(rawDur));
+      final end = start + dur;
+      if (playhead < start || playhead > end) return unrecognized();
+      localTime = playhead - start;
+    }
+
+    final args = <String, Object?>{
+      'clipId': clipId,
+      'localTime': localTime.toJson(),
+    };
+    if (isRemove) {
+      return step(
+        's1-mask-remove-transform-keyframe',
+        'timeline.mask.removeTransformKeyframe',
+        args,
+      );
+    }
+    final matrix = _ag12ParseMatrix(hashless, hashless.toLowerCase(), required: true);
+    if (matrix == null || matrix.values == null) return unrecognized();
+    args['transform'] = matrix.values;
+    if (wantsHold) args['interpolation'] = 'hold';
+    return step(
+      's1-mask-set-transform-keyframe',
+      'timeline.mask.setTransformKeyframe',
+      args,
+    );
+  }
+
+  // Static paths.
+  if (isRemove && hasTransformWord) return unrecognized();
+  if (isRemove) {
+    return step('s1-mask-remove', 'timeline.mask.remove', {'clipId': clipId});
+  }
+  if (hasTransformWord || numberCount == 6) {
+    if (scan.malformed) return unrecognized();
+    final matrix = _ag12ParseMatrix(hashless, hashless.toLowerCase(), required: true);
+    if (matrix == null || matrix.values == null) return unrecognized();
+    return step('s1-mask-set-transform', 'timeline.mask.setTransform', {
+      'clipId': clipId,
+      'transform': matrix.values,
+    });
+  }
+
+  // timeline.mask.set
+  final masks = _ag12ClipMasks(json, target.item);
+  final current = masks.length == 1 ? masks.single : null;
+
+  // blobHash: explicit hash, else current mask, else the unique project mask blob.
+  final tokens = [for (final m in _ag12ShaTokenRe.allMatches(trimmed)) m.group(0)!];
+  String? blobHash;
+  if (tokens.isNotEmpty) {
+    final distinct = <String>[];
+    for (final t in tokens) {
+      if (!_ag12ShaValidRe.hasMatch(t)) return unrecognized();
+      if (!distinct.contains(t)) distinct.add(t);
+    }
+    if (distinct.length != 1) return unrecognized();
+    blobHash = distinct.single;
+  } else if (current != null) {
+    final params = current['parameters'];
+    if (params is! Map || params['blobHash'] is! String) return unrecognized();
+    blobHash = params['blobHash'] as String;
+  } else {
+    final projectMasks = _ag12ProjectMaskBlobHashes(json);
+    if (projectMasks.length != 1) return unrecognized();
+    blobHash = projectMasks.single;
+  }
+
+  final cancelInvert = _ag8Has(trimmed, lower, ['取消反转', '不反转', '关闭反转']);
+  final wantsInvert = trimmed.contains('反转') || lower.contains('invert');
+  if (cancelInvert && trimmed.replaceAll('取消反转', '').replaceAll('不反转', '').replaceAll('关闭反转', '').contains('反转')) {
+    return unrecognized();
+  }
+  final disable = _ag8Has(trimmed, lower, ['停用', '禁用', 'disable']);
+  final enable = _ag8Has(trimmed, lower, ['启用', 'enable']);
+  if (disable && enable) return unrecognized();
+
+  final args = <String, Object?>{'clipId': clipId, 'blobHash': blobHash};
+  if (cancelInvert) {
+    args['invert'] = false;
+  } else if (wantsInvert) {
+    args['invert'] = true;
+  } else if (current != null) {
+    final params = current['parameters'];
+    args['invert'] = params is Map && params['invert'] == true;
+  }
+  if (disable) {
+    args['enabled'] = false;
+  } else if (enable) {
+    args['enabled'] = true;
+  } else if (current != null) {
+    args['enabled'] = current['enabled'] != false;
+  }
+  return step('s1-mask-set', 'timeline.mask.set', args);
 }
