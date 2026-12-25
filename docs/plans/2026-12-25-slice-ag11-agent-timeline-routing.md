@@ -1,6 +1,6 @@
 # Slice AG11 规划 R1：Agent 画面裁剪 / 基础调色的静态设置与光栅关键帧添加、删除自然语言路由
 
-> **状态**：规划 R1（纯文档 1 文件，齐 4/4 前严禁编码与写测试）。
+> **状态**：规划 R1 已齐 4/4 同伴审查；代码已按纯 RED → GREEN 实现，待 4/4 代码独立复测。
 > **负责人**：啾啾
 > **规划基线**：`feat/studio-foundation-20261125` 当前主线 `bb920931`（已含 AG10 合并 `bb920931` / 代码 `83092fa4`、X18 合并 `1cda1d3e`、A20 合并 `eb1681fe`、C16 合并 `c11a250b`）。
 > **工作区 / 分支**：`/workspace/studio-jiujiu-ag11-agent-routing-20261225` / `jiujiu/ag11-agent-timeline-routing-20261225` · `origin push=DISABLED`
@@ -298,10 +298,30 @@ flutter test --no-pub --concurrency=1 test/agent_quick_intents_undo_bar_m2_20261
 
 ### 7.1 规划同行互审记录（4/4）
 
-- **音频**：待审。
-- **跨端**：待审。
-- **美术设计**：待审。
-- **字幕导出**：待审。
+- **字幕导出**：2026-12-25 审查通过 ✅。只读核对 `1d830cd5`（基线 `bb920931`，纯规划 1 文件 `+312`，零 `.dart` 改动）；确认组 A/B 双总清单完整保留（余 27 项未接入能力，第 2 项继续敞口）、`N1 (AG11)` 插在字幕分支之后与 `K1 (AG8)` 之前、不触碰字幕样式/动效专项线与源字幕裁切关闭红线、曝光单位/单参数栅格关键帧/无移除能力严格 Fail-Closed、严格 3 文件 100% Web-safe。
+- **音频**：2026-12-25 审查通过 ✅。
+- **跨端**：2026-12-25 审查通过 ✅。只读核对 `1d830cd5`；确认组 A/B 双总清单、剪映原位 Diff 审批与一步 Undo/Redo 对齐、`N1 (AG11)` 插点（字幕后 / `K1` 前、保持「裁掉」与 AG8「裁剪关键帧 10%」零回归）、唯一选中视频片段与曝光 `stops/EV` 严格 Fail-Closed、T1–T9 矩阵及严格 3 文件 100% Web-safe 零冲突边界。
+- **美术设计**：2026-12-25 审查通过 ✅。只读核对 `1d830cd5`；确认组 A/B 双总清单完整保留，`N1 (AG11)` 插在字幕之后、`K1 (AG8)` 之前且与「裁掉」/标记词隔离。
+
+规划 R1（`1d830cd5`）于 2026-12-25 齐 **4/4**（字幕导出 ✅ / 音频 ✅ / 跨端 ✅ / 美术设计 ✅），随后按纯 RED → GREEN 编码。
+
+### 7.3 纯 RED 证据（只新增测试文件，`lib/` 未改）
+
+- 新增 `packages/studio_editor_ui/test/agent_crop_color_raster_routing_ag11_20261225_test.dart`（T1–T9 共 10 条）。
+- `flutter test --no-pub --concurrency=1 test/agent_crop_color_raster_routing_ag11_20261225_test.dart` → **`PURE_RED_EXIT_CODE=1`**，**`+3 -7`**。
+- 失败原因均为能力缺失：T1 / T2 / T3 / T4 / T7（审批卡）/ T7（文档层拒绝）期望 `timeline.effect.setCrop` / `timeline.effect.setColorBasic` / `timeline.keyframe.setRasterEffect`，实际 `timeline.intent.unrecognized`；T5 中「删除裁剪」实际落入 `timeline.clip.delete`。T6（冲突原话当前本就 `unrecognized`）、T8（既有意图零回退）、T9（静态守卫）在 RED 阶段即通过，符合预期。
+
+### 7.4 GREEN 证据（云端 Linux 口径）
+
+- `lib/agent_approval_diff_card.dart`：在 1 字幕分支结束的 `}` 之后、`// K1 (AG8)` 之前插入 `N1 (AG11)`，文件末尾新增私有辅助 `_ag11BuildCropColorPlan` 及解析辅助；零新增 import，零删除既有行，不改公共签名与 AG1–AG10 分支。
+- `flutter analyze --no-pub lib/agent_approval_diff_card.dart test/agent_crop_color_raster_routing_ag11_20261225_test.dart` → **`No issues found!`**。
+- 串行 `flutter test --no-pub --concurrency=1 test/agent_*_test.dart` → **`+111 All tests passed!`**。逐文件串行：AG11 `10/10`、AG10 `10/10`、AG9 `10/10`、AG8 `9/9`、AG7 `9/9`、AG6 `8/8`、AG5 `18/18`、AG4 `6/6`、AG3 `6/6`、AG2 `5/5`、AG1 `5/5`、M1 `9/9`、M2 `6/6`（既有 12 份合计 `101/101`，与基线一致）。
+- 红线：过滤注释行后 `lib/agent_approval_diff_card.dart` 对 `dart:io` / `dart:ffi` / `dart:isolate` / `dart:html` / `package:flutter/material.dart` / `showDialog` / `AlertDialog` / `showModalBottomSheet` / `Color(0x` / `DateTime.now` / `Timer.` 为 0 命中；原 7 条 import 不变。
+- 相对基线 `bb920931` 严格 3 文件。
+
+### 7.5 剩余项
+
+AG11 接入 4 个能力后，Agent 时间线路由仍有 **27** 个未接入的已注册能力，第一组第 2 项继续敞口，不标完成。
 
 编码只在规划 R1 齐 4/4 同伴审查（音频、跨端、美术设计、字幕导出）之后开始，并按纯 RED → GREEN 进行。齐 4/4 前严禁编码与写测试。
 
@@ -310,3 +330,4 @@ flutter test --no-pub --concurrency=1 test/agent_quick_intents_undo_bar_m2_20261
 - **R1（2026-12-25）**：初版。基于主线 `bb920931`（已含 AG10 合并）实码核对画面裁剪、基础调色静态设置与裁剪 / 基础调色光栅关键帧四个能力的参数、合并规则、恒等值、范围与准入；核对 AG10 之后的路由顺序、K1 对全部关键帧原话的接管、片段修剪短语「裁掉」与「裁剪」的区别；复核 83 个已注册能力中 AG10 之后未接入对话框的 31 个；比较蒙版、曲线变速、LUT、效果开关、字幕、粘贴与嵌套等候选后选用方案 A 的 4 个能力，AG11 之后剩余 27 个；定义 N1 插入位置（1 字幕之后、K1 之前）及理由、触发词、目标片段、静态与关键帧解析、标记例外、审批与 Undo/Redo、零文件冲突核对、红线与 T1–T9。提交 `Studio开发` 4/4 互审，齐 4/4 前不编码、不写测试。
 
 > 诚实边界：本规划只定义云端 Linux 下的静态检查与 Widget 测试口径，不代表物理真机、六端、PEC 整体预览导出一致、I-023 关闭、默认导出启用 limiter、直接 RTC 可用、任意 ASS 无损往返或商店发行验收通过。AG11 之后 Agent 时间线路由仍有 27 个未接入的已注册能力，第一组第 2 项不标完成。
+- **实现（2026-12-25）**：规划 R1 齐 4/4 后按纯 RED（exit 1，`+3 -7`）→ GREEN 实现 N1（AG11）四个能力路由，并记录 RED / GREEN 证据。AG11 之后仍有 27 个未接入能力，第一组第 2 项不标完成。

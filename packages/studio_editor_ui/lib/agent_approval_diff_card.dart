@@ -1292,6 +1292,24 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
     );
   }
 
+  // N1 (AG11). Static crop / basic color and crop / basic color raster
+  // keyframe add and remove (placed after 1 caption and before K1 AG8, so
+  // crop / color keyframe wording is handled here instead of failing closed
+  // inside K1, and before 2 marker, 4 trim and 6 delete). Only crop /
+  // basic-color words take over; once taken over, ambiguous type, non-unique
+  // target, missing or ambiguous parameters and static delete verbs fail
+  // closed here and never fall through to later branches.
+  final ag11Plan = _ag11BuildCropColorPlan(
+    trimmed: trimmed,
+    lower: lower,
+    json: json,
+    selected: ag5ValidSelected,
+    playhead: playhead,
+    step: ag6Step,
+    unrecognized: unrecognizedPlan,
+  );
+  if (ag11Plan != null) return ag11Plan;
+
   // K1 (AG8). Keyframe intent -> timeline.keyframe.* (placed after 1 caption
   // and before 2 marker, so 「关键帧打点」 never falls into marker.set and
   // 「删除…关键帧」 never falls into clip.delete). Once the prompt mentions
@@ -3600,4 +3618,275 @@ TimelineEditPlan? _ag10BuildRemainingWipePlan({
   if (softness != null) args['softness'] = softness;
   if (invert != null) args['invert'] = invert;
   return step('s1-set-$kind-wipe', _ag10SetCapabilities[kind]!, args);
+}
+
+// ---------------------------------------------------------------------------
+// N1 (AG11): static crop / basic color and crop / basic color raster
+// keyframe routing. Taken over only by crop / basic-color words; once taken
+// over, an ambiguous type, a non-unique target, a missing or ambiguous
+// parameter, or a static delete verb fails closed and never falls through to
+// K1, marker.set, clip.trim, clip.delete or later branches. Marker wording
+// (标记 / marker, or 打点 without 关键帧 / keyframe) is left to 2 marker.
+// ---------------------------------------------------------------------------
+
+final RegExp _ag11CropWordRe = RegExp(r'裁剪|\bcrop\b', caseSensitive: false);
+final RegExp _ag11ColorWordRe = RegExp(
+  r'调色|曝光|对比度|饱和度|\bexposure\b|\bcontrast\b|\bsaturation\b|\bcolor\s+basic\b',
+  caseSensitive: false,
+);
+final RegExp _ag11OtherEffectRe = RegExp(
+  r'\blut\b|滤镜|蒙版|\bmask\b|曲线变速|变速曲线|speed\s*curve',
+  caseSensitive: false,
+);
+final RegExp _ag11KeyframeRe = RegExp(r'关键帧|\bkeyframes?\b', caseSensitive: false);
+final RegExp _ag11DeleteRe = RegExp(
+  r'删除|删掉|移除|去掉|\bremove\b|\bdelete\b',
+  caseSensitive: false,
+);
+
+const Map<String, String> _ag11CropEdges = {
+  'left': r'(?:左边|左侧|\bleft\b)',
+  'right': r'(?:右边|右侧|\bright\b)',
+  'top': r'(?:上边|上侧|顶部|\btop\b)',
+  'bottom': r'(?:下边|下侧|底部|\bbottom\b)',
+};
+const Map<String, String> _ag11ColorParams = {
+  'exposureStops': r'(?:曝光|\bexposure\b)',
+  'contrast': r'(?:对比度|\bcontrast\b)',
+  'saturation': r'(?:饱和度|\bsaturation\b)',
+};
+const String _ag11Sep = r'\s*(?:[:：=]|设为|为|到)?\s*';
+const String _ag11Num = r'([+-]?\d+(?:\.\d+)?)';
+
+class _Ag11Value {
+  _Ag11Value(this.value, this.percent, this.start, this.end);
+  final double value;
+  final bool percent;
+  final int start;
+  final int end;
+}
+
+/// Finds every occurrence of [word] and the single number that follows it
+/// (after allowed separators). Returns null when an occurrence is not
+/// followed by a number.
+List<_Ag11Value>? _ag11ValuesAfter(String text, String word) {
+  final out = <_Ag11Value>[];
+  for (final m in RegExp(word, caseSensitive: false).allMatches(text)) {
+    final tail = text.substring(m.end);
+    final vm = RegExp('^$_ag11Sep$_ag11Num\\s*(%?)').firstMatch(tail);
+    if (vm == null) return null;
+    final n = double.tryParse(vm.group(1)!);
+    if (n == null || !n.isFinite) return null;
+    out.add(_Ag11Value(n, vm.group(2) == '%', m.start, m.end + vm.end));
+  }
+  return out;
+}
+
+int _ag11Count(String text, String word) =>
+    RegExp(word, caseSensitive: false).allMatches(text).length;
+
+bool _ag11HasDigit(String text) => RegExp(r'\d').hasMatch(text);
+
+/// Converts a crop edge value: percent / 100, otherwise a 0..1 normalized
+/// value. Returns null (fail closed) for negatives or bare values above 1.
+double? _ag11CropValue(_Ag11Value v) {
+  if (v.value < 0) return null;
+  if (v.percent) return v.value / 100.0;
+  if (v.value > 1.0) return null;
+  return v.value;
+}
+
+/// Converts a basic-color value. Exposure never accepts percent; contrast and
+/// saturation accept percent / 100 or a non-negative multiplier.
+double? _ag11ColorValue(String param, _Ag11Value v, String tail) {
+  if (param == 'exposureStops') {
+    if (v.percent) return null;
+    return v.value;
+  }
+  if (v.value < 0) return null;
+  if (v.percent) return v.value / 100.0;
+  return v.value;
+}
+
+/// Returns null when N1 does not take over; otherwise the routed plan or the
+/// unrecognized plan (fail closed).
+TimelineEditPlan? _ag11BuildCropColorPlan({
+  required String trimmed,
+  required String lower,
+  required Map<String, dynamic> json,
+  required List<({String id, String kind, Map item})> selected,
+  required Q? playhead,
+  required TimelineEditPlan Function(String, String, Map<String, Object?>) step,
+  required TimelineEditPlan Function() unrecognized,
+}) {
+  final isCrop = _ag11CropWordRe.hasMatch(trimmed);
+  final isColor = _ag11ColorWordRe.hasMatch(trimmed);
+  if (!isCrop && !isColor) return null;
+
+  final isKeyframe = _ag11KeyframeRe.hasMatch(trimmed);
+  // Marker exception: keep 2 marker behaviour.
+  if (trimmed.contains('标记') || lower.contains('marker')) return null;
+  if (!isKeyframe && trimmed.contains('打点')) return null;
+
+  if (isCrop && isColor) return unrecognized();
+  if (_ag11OtherEffectRe.hasMatch(trimmed)) return unrecognized();
+
+  // Target: exactly one valid selected video clip with a source.
+  if (selected.length != 1) return unrecognized();
+  final target = selected.single;
+  if (target.kind != 'video' || target.item['source'] == null) {
+    return unrecognized();
+  }
+  final clipId = target.id;
+  final isRemove = _ag11DeleteRe.hasMatch(trimmed);
+
+  if (!isKeyframe) {
+    if (isRemove) return unrecognized();
+    if (isCrop) {
+      final reset = _ag8Has(trimmed, lower, ['无裁剪', '重置裁剪', '恢复裁剪']);
+      final args = <String, Object?>{'clipId': clipId};
+      var mentions = 0;
+      var rest = trimmed;
+      for (final entry in _ag11CropEdges.entries) {
+        final count = _ag11Count(trimmed, entry.value);
+        if (count == 0) continue;
+        mentions += count;
+        if (count > 1) return unrecognized();
+        final vals = _ag11ValuesAfter(trimmed, entry.value);
+        if (vals == null || vals.length != 1) return unrecognized();
+        final v = _ag11CropValue(vals.single);
+        if (v == null) return unrecognized();
+        args[entry.key] = v;
+        final m = RegExp(entry.value, caseSensitive: false).firstMatch(rest);
+        if (m != null) {
+          final tail = rest.substring(m.end);
+          final vm = RegExp('^$_ag11Sep$_ag11Num\\s*%?').firstMatch(tail)!;
+          rest = rest.replaceRange(m.start, m.end + vm.end, ' ');
+        }
+      }
+      if (reset) {
+        if (mentions > 0) return unrecognized();
+        args['left'] = 0.0;
+        args['top'] = 0.0;
+        args['right'] = 1.0;
+        args['bottom'] = 1.0;
+        return step('s1-effect-set-crop', 'timeline.effect.setCrop', args);
+      }
+      if (mentions == 0) return unrecognized();
+      if (_ag11HasDigit(rest)) return unrecognized();
+      return step('s1-effect-set-crop', 'timeline.effect.setCrop', args);
+    }
+
+    final reset = _ag8Has(trimmed, lower, ['重置调色', '恢复默认调色']);
+    final args = <String, Object?>{'clipId': clipId};
+    var mentions = 0;
+    var rest = trimmed;
+    for (final entry in _ag11ColorParams.entries) {
+      final count = _ag11Count(trimmed, entry.value);
+      if (count == 0) continue;
+      mentions += count;
+      if (count > 1) return unrecognized();
+      final vals = _ag11ValuesAfter(trimmed, entry.value);
+      if (vals == null || vals.length != 1) return unrecognized();
+      final v = _ag11ColorValue(entry.key, vals.single, '');
+      if (v == null) return unrecognized();
+      args[entry.key] = v;
+      final m = RegExp(entry.value, caseSensitive: false).firstMatch(rest);
+      if (m != null) {
+        final tail = rest.substring(m.end);
+        final vm = RegExp('^$_ag11Sep$_ag11Num\\s*(?:%|档|EV|ev)?').firstMatch(tail)!;
+        rest = rest.replaceRange(m.start, m.end + vm.end, ' ');
+      }
+    }
+    if (reset) {
+      if (mentions > 0) return unrecognized();
+      args['exposureStops'] = 0.0;
+      args['contrast'] = 1.0;
+      args['saturation'] = 1.0;
+      return step('s1-effect-set-color-basic', 'timeline.effect.setColorBasic', args);
+    }
+    if (mentions == 0) return unrecognized();
+    if (_ag11HasDigit(rest)) return unrecognized();
+    return step('s1-effect-set-color-basic', 'timeline.effect.setColorBasic', args);
+  }
+
+  // Keyframe path: exactly one parameter word.
+  final hits = <({String param, String effect})>[];
+  var occurrences = 0;
+  for (final entry in _ag11CropEdges.entries) {
+    final c = _ag11Count(trimmed, entry.value);
+    if (c > 0) {
+      occurrences += c;
+      hits.add((param: entry.key, effect: 'crop'));
+    }
+  }
+  for (final entry in _ag11ColorParams.entries) {
+    final c = _ag11Count(trimmed, entry.value);
+    if (c > 0) {
+      occurrences += c;
+      hits.add((param: entry.key, effect: 'colorBasic'));
+    }
+  }
+  if (hits.length != 1 || occurrences != 1) return unrecognized();
+  final hit = hits.single;
+  if (isCrop && hit.effect != 'crop') return unrecognized();
+  if (isColor && hit.effect != 'colorBasic') return unrecognized();
+
+  // Interpolation (add only).
+  final wantsHold = _ag8Has(trimmed, lower, ['保持', '阶跃', 'hold']);
+  final wantsLinear = _ag8Has(trimmed, lower, ['线性', 'linear']);
+  final wantsEase = _ag8Has(trimmed, lower, ['缓动', '缓入', '缓出', 'ease', 'easing']);
+  if (!isRemove) {
+    if (wantsEase) return unrecognized();
+    if (wantsHold && wantsLinear) return unrecognized();
+  }
+
+  // Time (AG8 rules).
+  final fps = _rootSequenceFrameRate(json);
+  final scan = _ag8ScanTimes(trimmed, fps);
+  if (scan.malformed) return unrecognized();
+  final markedLocal = _ag8Has(trimmed, lower, ['片段内', '局部', 'local']);
+  Q localTime;
+  if (scan.times.isNotEmpty) {
+    if (!markedLocal) return unrecognized();
+    if (scan.times.length != 1) return unrecognized();
+    localTime = scan.times.single;
+  } else {
+    if (playhead == null) return unrecognized();
+    final range = target.item['timelineRange'];
+    if (range is! Map) return unrecognized();
+    final rawStart = range['start'];
+    final rawDur = range['duration'];
+    if (rawStart is! Map || rawDur is! Map) return unrecognized();
+    final start = Q.fromJson(Map<String, dynamic>.from(rawStart));
+    final dur = Q.fromJson(Map<String, dynamic>.from(rawDur));
+    final end = start + dur;
+    if (playhead < start || playhead > end) return unrecognized();
+    localTime = playhead - start;
+  }
+
+  final args = <String, Object?>{
+    'clipId': clipId,
+    'effectType': hit.effect,
+    'localTime': localTime.toJson(),
+    'param': hit.param,
+  };
+  if (isRemove) {
+    return step('s1-keyframe-remove-raster', 'timeline.keyframe.removeRasterEffect', args);
+  }
+
+  final text = scan.stripped;
+  final nums = _ag8Numbers(text);
+  if (nums.length != 1) return unrecognized();
+  final nm = _ag8NumberRe.firstMatch(text)!;
+  final after = text.substring(nm.end);
+  final percent = RegExp(r'^\s*%').hasMatch(after);
+  final n = double.tryParse(nums.single);
+  if (n == null || !n.isFinite) return unrecognized();
+  final v = _Ag11Value(n, percent, nm.start, nm.end);
+  final value = hit.effect == 'crop' ? _ag11CropValue(v) : _ag11ColorValue(hit.param, v, after);
+  if (value == null) return unrecognized();
+  args['value'] = value;
+  if (wantsHold) args['interpolation'] = 'hold';
+  return step('s1-keyframe-set-raster', 'timeline.keyframe.setRasterEffect', args);
 }
