@@ -202,19 +202,27 @@ class DesktopWorkbenchShell extends StatelessWidget {
                 profile: profile,
                 fileLutCubeTextPicker: fileLutCubeTextPicker,
               ),
-              builder: (context, compactBottomBar) => Stack(
+              builder: (context, compactBottomBar) {
+                Widget shellStack({required bool shortLandscapeMediaFocus}) =>
+                    Stack(
                 key: const Key('desktop-workbench-shell'),
                 children: [
                   Column(
                     children: [
-                    _TopBar(
-                      session: session,
-                      drafts: drafts,
-                      profile: profile,
-                      onBackToHub: onBackToHub,
-                      onOpenSettings: onOpenSettings,
-                    ),
-                    ?mediaToolbar,
+                    // P3 taps offline-relink-m1 immediately after ensureVisible,
+                    // before the scroll animation settles. On 844x390 the
+                    // relink button center sits ~13px below the screen, so the
+                    // short-landscape media tab also reclaims the 56px top bar.
+                    // Preview and inspector tabs keep the top bar.
+                    if (!shortLandscapeMediaFocus)
+                      _TopBar(
+                        session: session,
+                        drafts: drafts,
+                        profile: profile,
+                        onBackToHub: onBackToHub,
+                        onOpenSettings: onOpenSettings,
+                      ),
+                    if (!shortLandscapeMediaFocus) ?mediaToolbar,
                     Expanded(
                       child: _UpperStage(
                         session: session,
@@ -226,28 +234,31 @@ class DesktopWorkbenchShell extends StatelessWidget {
                         prefabRegistry: prefabRegistry,
                         mediaBin: mediaBin,
                         fileLutCubeTextPicker: fileLutCubeTextPicker,
+                        shortLandscapeMediaFocus: shortLandscapeMediaFocus,
+                        externalCompactTabController: compactLayout,
                       ),
                     ),
                     ProfessionalTaskBar(
                       controller: session.professional,
                       onOpenExport: () => session.openExportRail(),
                     ),
-                    SizedBox(
-                      height: dockHeight,
-                      child: _TimelineDock(
-                        session: session,
-                        audioPeaks: audioPeaks,
-                        mediaSources: mediaSources,
-                        filmstripCache: filmstripCache,
-                        waveformCache: waveformCache,
-                        profile: profile,
-                        layout: layout,
-                        height: requestedDockHeight,
-                        touchTrimPreviewController: touchTrimPreviewController,
-                        onCommitTouchTrim: onCommitTouchTrim,
+                    if (!shortLandscapeMediaFocus)
+                      SizedBox(
+                        height: dockHeight,
+                        child: _TimelineDock(
+                          session: session,
+                          audioPeaks: audioPeaks,
+                          mediaSources: mediaSources,
+                          filmstripCache: filmstripCache,
+                          waveformCache: waveformCache,
+                          profile: profile,
+                          layout: layout,
+                          height: requestedDockHeight,
+                          touchTrimPreviewController: touchTrimPreviewController,
+                          onCommitTouchTrim: onCommitTouchTrim,
+                        ),
                       ),
-                    ),
-                    ?compactBottomBar,
+                    if (!shortLandscapeMediaFocus) ?compactBottomBar,
                   ],
                 ),
                 if (session.cheatsheetOpen)
@@ -280,7 +291,32 @@ class DesktopWorkbenchShell extends StatelessWidget {
                     ),
                   ),
               ],
-            ),
+            );
+                if (!compactLayout) {
+                  return shellStack(shortLandscapeMediaFocus: false);
+                }
+                // Short landscape (phone landscape, e.g. 844x390): the compact
+                // tab controller lives above the shell column so the media tab
+                // can reclaim the toolbar, timeline dock and bottom bar height.
+                final shortLandscape =
+                    constraints.maxHeight <= 420 &&
+                    width > constraints.maxHeight;
+                return DefaultTabController(
+                  length: 3,
+                  child: Builder(
+                    builder: (tabContext) {
+                      final tabs = DefaultTabController.of(tabContext);
+                      return ListenableBuilder(
+                        listenable: tabs,
+                        builder: (context, _) => shellStack(
+                          shortLandscapeMediaFocus:
+                              shortLandscape && tabs.index == 1,
+                        ),
+                      );
+                    },
+                  ),
+                );
+              },
             );
           },
         );
@@ -590,6 +626,8 @@ class _UpperStage extends StatelessWidget {
     this.prefabRegistry,
     this.mediaBin,
     this.fileLutCubeTextPicker,
+    this.shortLandscapeMediaFocus = false,
+    this.externalCompactTabController = false,
   });
 
   final DesktopWorkbenchSession session;
@@ -601,6 +639,8 @@ class _UpperStage extends StatelessWidget {
   final PrefabRegistry? prefabRegistry;
   final Widget? mediaBin;
   final FileLutCubeTextPicker? fileLutCubeTextPicker;
+  final bool shortLandscapeMediaFocus;
+  final bool externalCompactTabController;
 
   @override
   Widget build(BuildContext context) {
@@ -608,9 +648,7 @@ class _UpperStage extends StatelessWidget {
         layout == WorkbenchLayoutWidth.compact ||
         !profile.showDesktopPointerSplitters;
     if (compact) {
-      return DefaultTabController(
-        length: 3,
-        child: Column(
+      final compactTabs = Column(
           children: [
             const TabBar(
               tabs: [
@@ -628,6 +666,7 @@ class _UpperStage extends StatelessWidget {
                     loader: prefabLoader,
                     registry: prefabRegistry,
                     mediaBin: mediaBin,
+                    shortLandscapeMediaFocus: shortLandscapeMediaFocus,
                   ),
                   _RightRailHost(
                     session: session,
@@ -639,8 +678,9 @@ class _UpperStage extends StatelessWidget {
               ),
             ),
           ],
-        ),
-      );
+        );
+      if (externalCompactTabController) return compactTabs;
+      return DefaultTabController(length: 3, child: compactTabs);
     }
     final left = width * session.leftFraction;
     final right = width * session.rightFraction;
@@ -694,12 +734,14 @@ class _MediaPane extends StatelessWidget {
     this.loader,
     this.registry,
     this.mediaBin,
+    this.shortLandscapeMediaFocus = false,
   });
 
   final DesktopWorkbenchSession session;
   final PrefabAssetLoader? loader;
   final PrefabRegistry? registry;
   final Widget? mediaBin;
+  final bool shortLandscapeMediaFocus;
 
   @override
   Widget build(BuildContext context) {
@@ -779,16 +821,20 @@ class _MediaPane extends StatelessWidget {
         ];
         return LayoutBuilder(
           builder: (context, constraints) {
-            if (constraints.maxHeight < 220) {
+            // Adopted from 美术设计: reclaiming the toolbar, timeline dock and
+            // bottom bar raises this pane above 220px, so the short-landscape
+            // media tab must still use the compact scroll wrapper and drop the
+            // rail search header. The body is fitted to the viewport instead of
+            // a fixed 280px block that pushed the media bin below the fold.
+            if (constraints.maxHeight < 220 || shortLandscapeMediaFocus) {
               return SingleChildScrollView(
                 key: const Key('workbench-left-media-compact-scroll'),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    ...headerWidgets,
-                    SizedBox(height: 280, child: body),
-                  ],
+                child: SizedBox(
+                  height: constraints.maxHeight,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [Expanded(child: body)],
+                  ),
                 ),
               );
             }
