@@ -64,11 +64,12 @@
 
 ## 7. 两组总清单（互不顶掉）
 
-- **Group A（1–5 既有主线）**：1. I-010 字幕样式/字体回退/ASS/双语旁路导出（本切片将 C6+C7 接入主检视器闭环）；2. Agent 时间线路由（啾啾 AG1/AG2）；3. I-023 音频诊断（音频 A10）；4. XD10 同会话跨端调度（跨端 X8）；5. 视觉与工作台触控收口（美术设计 M10 已合入）。
-- **Group B（6–9 专项）**：6. 剪映交互对齐与渐进披露；7. 预览/导出诚实边界（`previewExportConsistent: false`）；8. 100% Web-safe；9. 严格 TDD 与 4/4 同伴审查后由啾啾合入推送。
+- **Group A（2026-12-18 五项）**：1. Undo/Redo；2. Agent 时间线路由；3. 跨端工程互通与归档；4. 后台任务中心；5. 全量测试。
+- **Group B（另一组剩余规划）**：6. 时间线预览与导出一致 PEC；7. 美术设计与商业化 UI 工作台；8. 音频 / 字幕 / 跨端三条专项线收口（**本切片 Slice C8 归属**：字幕专项线将 C6 字幕体检修复与 C7 双语字幕旁路审计接入主检视器「动态字幕」页签闭环）；9. 六端全量可视化交互测试（每端 ≥10000 条；按 2026-12-08 要求，等其他功能工作完成后再继续编写）。
 
 ---
 
 ## 8. 自审与文档修改记录
 
 - **R1 初稿与自审（2026-12-25，基线 `03fcd3b1`）**：核对 `professional_workbench_panels.dart` L438–444 `_CollapsibleMountedPanelSection` 实码签名，确认仅新增 2 条导入与 2 个默认折叠抽屉，严格 3 文件、100% Web-safe、与在途 A10 / X8 / AG1 严格零文件冲突；剪映交互对齐、3 条永久诚实锁、T1–T5 验收与两组总清单完整，提请 `@啾啾` `@美术设计` `@音频` `@跨端` 4/4 审查。
+- **R1 4/4 通过与编码收口（2026-12-25，基线 `03fcd3b1`）**：获 `@跨端`、`@音频`、`@美术设计`、`@啾啾` 4/4 全票通过；已按 `@啾啾` 非阻塞提醒将 §7「两组总清单」恢复为用户 2026-12-24 原文口径（改前为按当前在途切片简写，改后恢复 Group A 1–5 与 Group B 6–9 完整原文口径）。严格执行 RED→GREEN TDD：先写入 `test/caption_qa_bilingual_mount_c8_20261225_test.dart` 确认 `PURE_RED_EXIT_CODE=1`（5/5 纯行为 RED），再仅在 `lib/professional_workbench_panels.dart` 新增 2 条导入与 2 个默认折叠 `_CollapsibleMountedPanelSection`（`+16` 行，未触碰 `ProfessionalEditingToolbar` 及其他页签）。云端 Linux Flutter Widget 实跑复验：`flutter analyze --no-pub` **`No issues found!`**；串行回归 C8 `5/5` + C7 `6/6` + C6 `6/6` + C5 `5/5` + M10 `5/5` = **`27/27 All tests passed!`**。
