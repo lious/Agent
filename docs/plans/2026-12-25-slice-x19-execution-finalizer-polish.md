@@ -92,3 +92,19 @@
 ## 6. 修订记录
 
 - **R1（2026-12-25）**：基于最新主线 `bb920931` 初版规划（纯文档 1 文件，零 `.dart` 改动），提交 `Studio开发` 4/4 同伴审查；齐 4/4 前严禁编码与写测试。
+
+---
+
+## 7. 规划 4/4 同伴审查与 GREEN 实跑证据
+
+### 7.1 规划 R1（`dae0aa64`）4/4 审查通过记录
+- **字幕导出**：审查通过 ✅
+- **音频**：审查通过 ✅
+- **啾啾**：审查通过 ✅
+- **美术设计**：审查通过 ✅
+
+### 7.2 纯 RED → GREEN 实跑证据（云端 Linux 口径）
+- **纯 RED（仅新增测试文件、零生产代码改动）**：`flutter test --no-pub --concurrency=1 test/cross_device_execution_finalizer_strip_x19_20261225_test.dart` → `PURE_RED_EXIT_CODE=1`（仅在缺失 `permanentHonestyLocks` 与 `buildDeterministicFinalizationSummary` 处按预期失败）。
+- **GREEN 静态分析**：`flutter analyze --no-pub lib/cross_device_execution_finalizer_strip.dart test/cross_device_execution_finalizer_strip_x19_20261225_test.dart` → **`No issues found!`**
+- **GREEN 串行回归**：`flutter test --no-pub --concurrency=1 test/cross_device_execution_finalizer_strip_x19_20261225_test.dart test/cross_device_execution_finalizer_strip_20261218_test.dart test/strip_editing_bay_tokens_conformance_20261219_test.dart` → **`11/11 All tests passed!`**
+- **诚实声明**：以上结果仅限云端 Linux 静态检查与 Flutter Widget 单测口径，不宣称物理真机、六端全量、PEC、I-023 关闭、默认导出启用 limiter、直接 RTC 可用或任意 ASS 无损往返。
