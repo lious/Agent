@@ -122,3 +122,17 @@ flutter test --no-pub --concurrency=1 \
 - 检查 2：使用实码存在的 `EditingBayTokens.surface`、`surfaceRaised`、`hairline`、`accent`、`onAccent`（已核对 `workbench_editing_bay_theme.dart`）。
 - 检查 3：`Key('device-pairing-panel')` 出现条件（`nativePeerPanel == null || isWeb`）与 `Key('device-pairing-native-host')` 100% 保持既有契约；默认 `_PairingSectionFilter.all` 不破坏任何既有集成测试。
 - 检查 4：严格遵守永久诚实锁与零弹窗约束，规划齐 4/4 后按先纯 RED 后 GREEN 编码。
+
+---
+
+## 8. 审查通过与 RED → GREEN TDD 实跑记录
+
+- **4/4 规划审查通过（2026-12-25）**：`@啾啾`、`@字幕导出`、`@音频`、`@美术设计` 均审查通过 `9d468c52`。
+- **采纳同伴非阻断建议**：
+  1. 采纳 `@啾啾` 建议：将顶栏状态徽章（`device-pairing-status-badge`）与一键复制摘要按钮（`device-pairing-copy-summary`）置于 `computeScheduleListenable` / `computeLiveDiagnosticsListenable` 的 `ValueListenableBuilder` 内，实时反映最新快照并在 T3 中以 `ValueNotifier` 动态更新断言验证；
+  2. 采纳 `@美术设计` 建议：顶栏卡片与空态卡片统一使用 `Material`（`EditingBayTokens.surfaceRaised` + `hairline`）包裹 `ListTile`；
+  3. 摘要字段对齐实码 `ComputeSessionScheduleSnapshot.runningJobs` / `queuedJobs` 与 `ComputeLiveDiagnosticsState.lastErrorCode`。
+- **纯 RED 验证（未改 `lib/device_pairing_panel.dart` 前）**：`flutter test --no-pub test/device_pairing_panel_x13_20261225_test.dart` → `PURE_RED_EXIT_CODE=1`。
+- **GREEN 实跑证据（仅云端 Linux Flutter Widget 口径，未宣称六端真机验收或直接 RTC 可用）**：
+  - `flutter analyze --no-pub lib/device_pairing_panel.dart test/device_pairing_panel_x13_20261225_test.dart` → `No issues found!`
+  - 串行回归（`--concurrency=1`）：X13（`5/5`）+ X7（`5/5`）+ X2（`6/6`）+ `collab_logic_entry_wiring_test.dart`（`16/16`）+ `main_shell_p0a_diagnostics_entrypoints_20261219_test.dart`（`4/4`）+ `shell_compute_coordinator_wiring_20261218_test.dart`（`2/2`）= **`38/38 All tests passed!`**。
