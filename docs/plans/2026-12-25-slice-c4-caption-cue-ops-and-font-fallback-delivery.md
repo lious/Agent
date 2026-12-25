@@ -105,3 +105,7 @@
   - 文档与章节：`docs/plans/2026-12-25-slice-c4-caption-cue-ops-and-font-fallback-delivery.md` §3 B（`crossScriptFallback` 的 `scriptCoverage`）
   - 改前：正文描述为 `latin`、`cjk`、`arabic`、`emoji`。
   - 改后：对齐 `packages/studio_document/lib/caption.dart` `_assScriptTags` 实际常量，使用 `'Latn'`、`'Han'`、`'Arab'`、`'Zsye'`。
+- **R1 审核修订 4（编码核对 `AssFontLayoutPolicy` 真实异常码）**
+  - 文档与章节：`docs/plans/2026-12-25-slice-c4-caption-cue-ops-and-font-fallback-delivery.md` §3 B（`missingRequested` 失败码）
+  - 改前：正文误写为 `ASS_FONT_FALLBACK_UNAVAILABLE`。
+  - 改后：对齐 `packages/studio_document/lib/caption.dart` `AssFontLayoutPolicy._resolveNamed()` 实际抛出的 `ASS_FONT_UNAVAILABLE`。
