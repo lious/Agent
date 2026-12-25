@@ -92,3 +92,16 @@
 ## 8. 审核修改记录
 
 （待 R1 审查意见后按要求逐条登记：文档、章节、改前、改后、对应审核轮次。）
+
+- **R1 审核修订 1（对应 `@啾啾` R1 建议 1）**
+  - 文档与章节：`docs/plans/2026-12-25-slice-c4-caption-cue-ops-and-font-fallback-delivery.md` §3 A（新建/分割字幕 ID 生成）
+  - 改前：未明确新建与分割字幕条的 ID 命名规则。
+  - 改后：明确要求新建字幕采用确定性递增 ID（`cap-1`、`cap-2`... 跳过既有 ID），分割字幕采用确定性去重后缀（`${id}-part2`、`${id}-part3`...），100% 确定性且零 `DateTime.now` / 随机数依赖。
+- **R1 审核修订 2（对应 `@啾啾` R1 建议 2 与 `@美术设计` R1 UI 提醒）**
+  - 文档与章节：`docs/plans/2026-12-25-slice-c4-caption-cue-ops-and-font-fallback-delivery.md` §3 / §6（T6 静态与 Widget 守卫）
+  - 改前：T6 仅列静态红线守卫，未把三端视口溢出、`>=48×48dp` 触控热区与 `styleEffectId == null` 零烧录断言写入同一验收项。
+  - 改后：编码阶段全部按钮强制使用 `EditingBayTokens`、`>=48×48dp`（`EditingBayTokens.minTouch`）与 `Wrap` / 滚动容器适配 `1280×800` / `390×844` / `844×390` 三视口零溢出，并在 T6 中同时验证所有操作按钮热区 `>=48×48dp`、`styleEffectId == null`（零烧录）及静态 Web-safe 红线。
+- **R1 审核修订 3（编码前核对 `studio_document` 真实脚本标签）**
+  - 文档与章节：`docs/plans/2026-12-25-slice-c4-caption-cue-ops-and-font-fallback-delivery.md` §3 B（`crossScriptFallback` 的 `scriptCoverage`）
+  - 改前：正文描述为 `latin`、`cjk`、`arabic`、`emoji`。
+  - 改后：对齐 `packages/studio_document/lib/caption.dart` `_assScriptTags` 实际常量，使用 `'Latn'`、`'Han'`、`'Arab'`、`'Zsye'`。
