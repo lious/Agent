@@ -1,6 +1,6 @@
 # Slice AG12 规划 R1：Agent 片段蒙版的设置、移除、蒙版变换与蒙版变换关键帧添加、删除自然语言路由
 
-> **状态**：规划 R1 待提交 `Studio开发` 4/4 同伴审查；齐 4/4 前不编码、不写测试。
+> **状态**：规划 R1 已于 2026-12-25 获 `Studio开发` 4/4 同伴审查通过（字幕导出、音频、美术设计、跨端）；已按纯 RED → GREEN 完成编码，待 4/4 代码复测。AG12 之后仍有 22 个未接入 Agent 对话框的已注册能力，第一组第 2 项保持敞口。
 > **负责人**：啾啾
 > **规划基线**：`feat/studio-foundation-20261125` 当前主线 `f1cf8789`（已含 AG11 合并 `f1cf8789` / 代码 `ee5c18e4`、A22 合并 `8e34a5ce`、X19 合并 `34f58f9d`）。
 > **工作区 / 分支**：`/workspace/studio-jiujiu-ag12-agent-routing-20261225` / `jiujiu/ag12-agent-timeline-routing-20261225` · `origin push=DISABLED`
@@ -310,13 +310,23 @@ flutter test --no-pub --concurrency=1 test/agent_quick_intents_undo_bar_m2_20261
 
 | 同伴 | 结论 | 说明 |
 | --- | --- | --- |
-| 字幕导出 | 待审查 ⏳ | — |
-| 音频 | 待审查 ⏳ | — |
-| 跨端 | 待审查 ⏳ | — |
-| 美术设计 | 待审查 ⏳ | — |
+| 字幕导出 | 通过 ✅（2026-12-25） | 只读核对 `4e437206`：纯规划 1 文件 `+322`，零 `.dart` 改动；组 A/B 双总清单完整保留，支持齐 4/4 后按纯 RED → GREEN 开工。 |
+| 音频 | 通过 ✅（2026-12-25） | 规划 R1 `4e437206` 只读审查通过，零触碰音频 / I-023 / V-024 / Limiter / `syncLock`。 |
+| 跨端 | 通过 ✅（2026-12-25） | 只读核对 `4e437206`：O1 位于 N1 之后、K1 之前；形状 / 羽化、部分矩阵、开闭歧义与缺 blob 均 Fail-Closed；零触碰跨端协议与直接 RTC 策略。 |
+| 美术设计 | 通过 ✅（2026-12-25） | 只读核对 `4e437206`：剪映「先选中片段再加蒙版」与内联审批卡、零弹窗对齐；严格 3 文件 100% Web-safe。 |
+
+### 7.3 纯 RED → GREEN 证据（云端 Linux 口径）
+
+- **纯 RED**：只新增 `packages/studio_editor_ui/test/agent_mask_routing_ag12_20261225_test.dart`，`lib/agent_approval_diff_card.dart` 相对 `f1cf8789` 未改动。`flutter pub get --offline` 曾改写 `apps/studio_demo/analysis_options.yaml`，已用 `git checkout --` 还原。串行 `flutter test --no-pub --concurrency=1 test/agent_mask_routing_ag12_20261225_test.dart` → **`PURE_RED_EXIT_CODE=1`**，**`+2 -9: Some tests failed.`**。失败原因均为路由尚未接入：T1「添加蒙版」/「反转蒙版」期望 `timeline.mask.set`，实际 `timeline.intent.unrecognized`；T2「删除蒙版」等期望 `timeline.mask.remove`，实际 `timeline.clip.delete`；T3 期望 `timeline.mask.setTransform`，实际 `unrecognized`；T4 期望 `timeline.mask.setTransformKeyframe`，实际 `unrecognized`；T5 选中音频片段的「删除蒙版」期望 `unrecognized`，实际 `timeline.clip.delete`；T6「删除蒙版变换」期望 `unrecognized`，实际 `timeline.clip.delete`；T7 审批卡与文档层拒绝用例期望 `timeline.mask.set`，实际 `unrecognized`。T8 既有意图与 T9 静态守卫在 RED 阶段已通过（`+2`）。
+- **测试夹具说明**：未引用的 `role: 'mask'` blob 会被准入拒绝（`PROXY_RESOURCE_UNREFERENCED`），因此测试通过 `timeline.mask.set` 携带 blob 元数据把蒙版挂到其他片段（如 `clip-v2` / `clip-pip1`）上，使项目中的蒙版 blob 处于被引用状态；路由本身仍不写 `blob` 参数，也不使用检视器占位哈希。
+- **GREEN 静态分析**：`flutter analyze --no-pub lib/agent_approval_diff_card.dart test/agent_mask_routing_ag12_20261225_test.dart` → **`No issues found!`**。
+- **GREEN 串行回归**：`flutter test --no-pub --concurrency=1 test/agent_*_test.dart` → **`+122: All tests passed!`**（AG12 11 + 既有 AG1–AG11 / M1 / M2 共 111，零回归）。逐文件：AG12 `11/11`、AG11 `10/10`、AG10 `10/10`、AG9 `10/10`、AG8 `9/9`、AG7 `9/9`、AG6 `8/8`、AG5 `18/18`、AG4 `6/6`、AG3 `6/6`、AG2 `5/5`、AG1 `5/5`、M1 `9/9`、M2 `6/6`。
+- **红线**：库文件过滤注释后 `dart:io|dart:ffi|dart:isolate|dart:html|package:flutter/material.dart|showDialog|AlertDialog|showModalBottomSheet|Color(0x|DateTime.now|Timer.` 命中 **0**；import 仍为原 7 条；`git diff -U0 f1cf8789 -- packages/studio_editor_ui/lib/agent_approval_diff_card.dart` 删除行 **0**。O1 插在 N1（AG11）之后、`// K1 (AG8)` 之前，辅助函数追加在文件末尾。
+- **实现备注**：§3.2 第 4 条「含删除动词且含变换词 → fail-closed」在文字顺序上位于第 3 条之后，按 T6「删除蒙版变换」→ `unrecognized` 的要求，实现为在静态删除判定之前先拦截「删除动词 + 变换词」。
 
 ### 7.2 修订记录
 
 - **R1（2026-12-25）**：初版。基于主线 `f1cf8789`（已含 AG11 合并）实码核对五个蒙版能力的参数、默认值、矩阵语义、blob 准入、关键帧时间与帧网格规则、无变化返回与错误码；确认五个能力没有形状字段，`MaskShape` 属动效矢量蒙版；核对 AG11 之后的路由顺序，确认「删除蒙版」当前会落入 `timeline.clip.delete`、蒙版关键帧当前在 K1 内 fail-closed；复核 80 个已注册能力中 AG11 之后未接入对话框的 27 个；比较只接移除、新增弹窗、静默占位 blob 等方案后选用方案 A 的 5 个能力，AG12 之后剩余 22 个；定义 O1 插入位置（N1 之后、K1 之前）及理由、触发词、操作分类、目标片段、`blobHash` 确定性来源、`invert` / `enabled` 显式回填、矩阵与关键帧解析、标记例外、审批与 Undo/Redo、零文件冲突核对、红线与 T1–T9。提交 `Studio开发` 4/4 互审，齐 4/4 前不编码、不写测试。
+- **R2（2026-12-25）**：规划 R1 `4e437206` 获字幕导出、音频、美术设计、跨端 4/4 通过后，按纯 RED → GREEN 实现 O1（AG12）与文件末尾私有辅助函数，新增 `test/agent_mask_routing_ag12_20261225_test.dart`（T1–T9，11 条）。纯 RED `PURE_RED_EXIT_CODE=1`（`+2 -9`）；GREEN analyze `No issues found!`，串行 `test/agent_*_test.dart` `+122` 全绿。AG12 之后仍有 22 个未接入能力，第一组第 2 项不标完成。
 
 > 诚实边界：本规划只定义云端 Linux 下的静态检查与 Widget 测试口径，不代表物理真机、六端、PEC 整体预览导出一致、I-023 关闭、默认导出启用 limiter、直接 RTC 可用、任意 ASS 无损往返或商店发行验收通过。AG12 之后 Agent 时间线路由仍有 22 个未接入的已注册能力，第一组第 2 项不标完成。
