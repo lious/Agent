@@ -4,7 +4,7 @@
 - **基线提交**：`f1cf8789`（`feat/studio-foundation-20261125`，已含 AG11 `f1cf8789`、A22 `8e34a5ce`、X19 `34f58f9d`、C17 `2b37f190`、A21 `50e55c63`、M23 `e5d973f5`）
 - **独立工作区 / 分支**：`/workspace/studio-caption-c19-20261225` · `caption/c19-sidecar-import-merge-polish-20261225`
 - **远端推送**：`origin push=DISABLED`（严守不推送、不变基、不合入 `main`）
-- **阶段状态**：**规划 R1（纯文档 1 文件，齐 4/4 前严禁编码与写测试）**
+- **阶段状态**：**R2 已完成纯 RED → GREEN 编码与串行回归（待 4/4 代码独立复测）**
 
 ---
 
@@ -122,9 +122,15 @@ flutter test --no-pub --concurrency=1 test/caption_sidecar_import_merge_c19_2026
 - **R1（2026-12-25）**：初版规划。基于最新主线 `f1cf8789` 实码核对 `caption_sidecar_import_merge_strip.dart`（458 行、16 项既有 Key），定义顶栏三态徽标与预案卡头部 `Row` 升 `Wrap`、格式/模式与主按钮深色编辑台高对比度对齐、原位清空与三态问题筛选空态、公开 7 项 `permanentHonestyLocks` 与纯静态零时间戳 `buildDeterministicMergePlanSummaryText` + 多路无 `Timer` 自动复位复制回执、T1–T5 矩阵与红线守卫；纯文档 1 文件提交 `Studio开发` 4/4 同伴审查，齐 4/4 前严禁编码与写测试。
 
 ### 7.2 规划 4/4 同伴审查记录
-- **啾啾**：待审查
-- **音频**：待审查
-- **跨端**：待审查
-- **美术设计**：待审查
+- **美术设计**：2026-12-25 审查通过 ✅（第 1 票）
+- **跨端**：2026-12-25 审查通过 ✅（第 2 票）
+- **啾啾**：2026-12-25 审查通过 ✅（第 3 票）
+- **音频**：2026-12-25 审查通过 ✅（第 4 票，齐 4/4）
+
+### 7.3 R2 变更记录与纯 RED → GREEN 实跑证据（云端 Linux 口径）
+- **R2（2026-12-25）**：齐 4/4 规划通过后，严格按纯 RED → GREEN 完成 `packages/studio_editor_ui/lib/caption_sidecar_import_merge_strip.dart` 与 `packages/studio_editor_ui/test/caption_sidecar_import_merge_c19_20261225_test.dart`（T1–T5）实现；顶栏状态徽标采用独立文案（`状态：未生成预案` / `状态：预案就绪` / `状态：预案已阻断`）与预案卡原有 `可安全合并` / `已阻断 fail-closed` 零碰撞。
+- **纯 RED（仅新增测试、`lib/` 零改动）**：`flutter test --no-pub --concurrency=1 test/caption_sidecar_import_merge_c19_20261225_test.dart` → `PURE_RED_EXIT_CODE=1`（编译未找到 `permanentHonestyLocks` 与 `buildDeterministicMergePlanSummaryText`）。
+- **GREEN 静态分析**：`flutter analyze --no-pub lib/caption_sidecar_import_merge_strip.dart test/caption_sidecar_import_merge_c19_20261225_test.dart` → **`No issues found!`**。
+- **GREEN 串行回归**：`flutter test --no-pub --concurrency=1 test/caption_sidecar_import_merge_c19_20261225_test.dart test/workbench/caption_sidecar_import_merge_strip_20261218_test.dart test/strip_editing_bay_tokens_conformance_20261219_test.dart` → **`11/11 All tests passed!`**（C19 `5/5` + 既有合并面板 `3/3` + EditingBayTokens `3/3`）。
 
 > 诚实边界：本规划与后续验证仅限云端 Linux 静态检查与 Flutter Widget 单测口径，不宣称物理真机、六端全量、PEC 预览导出一致、I-023 关闭、默认导出启用 limiter、直接 RTC 可用或任意 ASS 无损往返。
