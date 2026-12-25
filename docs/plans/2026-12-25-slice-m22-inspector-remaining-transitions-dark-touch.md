@@ -95,3 +95,19 @@
 - [x] 根因定位准确（第 349 行 `_sectionCard` 刚性 `Row` 导致 `inspector-zoom-section` 10px 溢出）
 - [x] 严格 3 文件，100% Web-safe，与在途 M21 / X17 / AG9 / A19 零文件冲突
 - [x] 100% 保留公开构造签名与全部既有 Key，未触碰任何已关闭项与红线
+
+---
+
+## 6. 4/4 规划放行与云端 Linux RED → GREEN 实跑证据
+- **4/4 规划审查放行**：啾啾、音频、字幕导出、跨端均已独立只读审查通过 `79696397`。
+- **纯 RED（未改源码前）**：`flutter test --no-pub --concurrency=1 test/inspector_remaining_transitions_controls_m22_20261225_test.dart` 实测复现第 349 行 `inspector-clock-section`（`5.3px`）与 `inspector-zoom-section`（`42px`）右侧 `RenderFlex` 溢出及 T1 `EditingBayTokens.surface` 断言失败（`PURE_RED_EXIT_CODE=1`）。
+- **GREEN 静态分析**：`flutter analyze --no-pub lib/inspector_remaining_transitions_controls.dart test/inspector_remaining_transitions_controls_m22_20261225_test.dart` → **`No issues found!`**。
+- **GREEN 串行回归（`flutter test --no-pub --concurrency=1`）**：
+  - `test/inspector_remaining_transitions_controls_m22_20261225_test.dart`：**`5/5`**
+  - `test/workbench/inspector_slide_transition_and_shell_lut_picker_20261218_test.dart`：**`7/7`**（由主线 `6/7` 恢复全绿）
+  - `test/undo_redo/u5_panel_session_and_mask_ui_20261225_test.dart`：**`9/9`**
+  - `test/strip_editing_bay_tokens_conformance_20261219_test.dart`：**`3/3`**
+  - 合计：**`24/24 All tests passed!`**。
+
+## 7. 完工诚实范围声明
+上述实跑证据严格限定在云端 Linux 环境的 `flutter analyze --no-pub` 与 Flutter Widget 单测，不宣称物理真机、六端全量、PEC、I-023 关闭、默认导出启用 limiter、直接 RTC 可用或任意 ASS 无损往返。
