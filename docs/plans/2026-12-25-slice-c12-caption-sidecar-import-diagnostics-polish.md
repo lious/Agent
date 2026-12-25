@@ -117,3 +117,11 @@ flutter test --no-pub --concurrency=1 \
 ## 8. 自审与文档修改记录
 
 - **R1 初稿与自审（2026-12-25，基线 `f53d96d5`）**：逐行核对 `caption_sidecar_import_diagnostics_strip.dart`（408 行）及既有单测，确认严格 3 文件、100% Web-safe、仅新增 `package:flutter/services.dart` 与同包 `workbench_editing_bay_theme.dart`、采用实码 `EditingBayTokens.surfaceRaised` 与 `Material`/`InkWell` 冲突行、T5 过滤 `//` 注释行、保留全部既有 16 个 `Key` 与 6 项永久诚实锁、剪映交互对齐与两组总清单完整，与最新主线 `f53d96d5` 及在途 X12 / AG5 严格零文件冲突；提交 `Studio开发` 请 `@啾啾` `@音频` `@跨端` `@美术设计` 4/4 审查，通过前不编码。
+- **R1 4/4 审查通过与编码实现记录（2026-12-25，计划 `02adfdbd`）**：
+  - **审阅采纳**：本计划获 `@跨端`、`@啾啾`、`@音频`、`@美术设计` 4/4 通过；按 `@啾啾`/`@音频`/`@美术设计` 提示在 `packages/studio_editor_ui/lib/caption_sidecar_import_diagnostics_strip.dart` 内采用同包相对导入 `import 'workbench_editing_bay_theme.dart';`。
+  - **冲突行 Key 去重微调（§3.3 / §6）**：改前为 `Key('caption-manual-conflict-${conflict.existingCueId}')`；改后为 `Key('caption-manual-conflict-${conflict.importedCueIndex}-${conflict.existingCueId}')`，原因在于同一既有手改条目可能与多条导入字幕同时发生重叠（如既有回归 `20261218` T2），加 `importedCueIndex` 可避免 Flutter 同级重复 `Key` 冲突，同时仍保持回调传回 `conflict.existingCueId`。
+  - **严格 TDD 实测证据（仅云端 Linux CPU 本地 Widget / 静态测试）**：
+    1. 纯 RED：`flutter test --no-pub --concurrency=1 test/caption_sidecar_import_diagnostics_c12_20261225_test.dart`（改动实现前）→ `PURE_RED_EXIT_CODE=1`（缺少 `onSelectConflictCueId` 与 `buildDeterministicImportSummaryText`）。
+    2. 静态分析：`flutter analyze --no-pub lib/caption_sidecar_import_diagnostics_strip.dart test/caption_sidecar_import_diagnostics_c12_20261225_test.dart test/workbench/caption_sidecar_import_diagnostics_strip_20261218_test.dart` → **No issues found!**
+    3. 串行回归：`flutter test --no-pub --concurrency=1 test/caption_sidecar_import_diagnostics_c12_20261225_test.dart test/workbench/caption_sidecar_import_diagnostics_strip_20261218_test.dart` → **8/8 全部通过**（新增 C12 T1–T5 `5/5` + 既有 `20261218` T1–T3 `3/3`）。
+    4. 仅宣称云端 Linux CPU 本地 Widget / 静态测试通过；不宣称 6 端真机验收、任意 ASS 无损往返、或总体预览与导出一致（`previewExportConsistent=false`）。
