@@ -2051,9 +2051,16 @@ ProjectDocument _setOpacity(
   if (!op.value.isFinite || op.value < 0 || op.value > 1) {
     throw const StudioException('OPACITY_RANGE');
   }
-  final d = before.toJson(), s = d['sequences'][0];
-  for (final t in s['tracks']) {
-    for (final c in t['items']) {
+  final cached = isInCompoundBatch ? internalDecodedCache[before] : null;
+  final usePathCopy = cached != null;
+  final d = usePathCopy ? cached : before.toJson();
+  final s = d['sequences'][0];
+  final tracks = s['tracks'] as List;
+  for (var trackIdx = 0; trackIdx < tracks.length; trackIdx++) {
+    final t = tracks[trackIdx];
+    final items = t['items'] as List;
+    for (var clipIdx = 0; clipIdx < items.length; clipIdx++) {
+      final c = items[clipIdx];
       if (c['id'] != op.clipId || c['source'] == null) continue;
       if (t['kind'] != 'video') {
         throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
@@ -2095,7 +2102,7 @@ ProjectDocument _setOpacity(
         return before;
       }
       final eid = existing?['id'] as String? ?? id();
-      final e = {
+      final e = <String, dynamic>{
         'id': eid,
         'version': version(eid),
         'owner': {'kind': 'clip', 'id': c['id']},
@@ -2106,19 +2113,35 @@ ProjectDocument _setOpacity(
         'keyframes': <dynamic>[],
         'extensions': <String, dynamic>{},
       };
-      d['effects'] = [
-        for (final old in d['effects'])
-          if (old['id'] != eid) old,
-        e,
-      ];
-      c['effectIds'] = [
-        for (final i in allIds)
-          if (i != eid) i,
-        eid,
-      ];
-      c['version'] = version(c['id']);
-      s['version'] = version(s['id']);
-      final result = ProjectDocument.fromJson(d);
+      final nextClipVersion = version(c['id']);
+      final nextSeqVersion = version(s['id']);
+      final Map<String, dynamic> nextRoot;
+      if (usePathCopy) {
+        nextRoot = pathCopyClipOpacityRoot(
+          sourceRoot: d,
+          trackIndex: trackIdx,
+          clipIndex: clipIdx,
+          effectId: eid,
+          nextEffect: e,
+          nextClipVersion: nextClipVersion,
+          nextSequenceVersion: nextSeqVersion,
+        );
+      } else {
+        d['effects'] = [
+          for (final old in d['effects'])
+            if (old['id'] != eid) old,
+          e,
+        ];
+        c['effectIds'] = [
+          for (final i in allIds)
+            if (i != eid) i,
+          eid,
+        ];
+        c['version'] = nextClipVersion;
+        s['version'] = nextSeqVersion;
+        nextRoot = d;
+      }
+      final result = ProjectDocument.fromJson(nextRoot);
       requireLocalEditingWritable(result);
       return result;
     }

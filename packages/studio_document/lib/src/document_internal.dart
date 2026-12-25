@@ -196,3 +196,89 @@ double _canonicalDouble(num value) {
   }
   return d;
 }
+
+// ---------------------------------------------------------------------------
+// U8e: Compound batch exclusive path-copy & batch-owned map reuse helpers.
+// ---------------------------------------------------------------------------
+
+final Expando<bool> _batchOwnedMaps = Expando<bool>('CompoundBatch.ownedMap');
+
+int _u8eSetOpacityPathCopies = 0;
+int _u8eBatchOwnedMapSkips = 0;
+
+int get u8eSetOpacityPathCopies => _u8eSetOpacityPathCopies;
+int get u8eBatchOwnedMapSkips => _u8eBatchOwnedMapSkips;
+
+void resetU8eHotpathDiagnostics() {
+  _u8eSetOpacityPathCopies = 0;
+  _u8eBatchOwnedMapSkips = 0;
+}
+
+void markBatchOwnedMap(Map<String, dynamic> map) {
+  if (isInCompoundBatch) {
+    _batchOwnedMaps[map] = true;
+  }
+}
+
+bool consumeBatchOwnedMap(Map<String, dynamic> map) {
+  if (isInCompoundBatch && _batchOwnedMaps[map] == true) {
+    _batchOwnedMaps[map] = null;
+    _u8eBatchOwnedMapSkips++;
+    return true;
+  }
+  return false;
+}
+
+/// Copy-on-write spine copy for SetClipOpacity inside a compound batch.
+///
+/// Never mutates [sourceRoot] or any nested container reachable from it;
+/// only the modified spine (root, sequences, sequences[0], tracks, track,
+/// items, clip, clip.effectIds, root.effects) is shallow-copied and updated.
+/// Marks the returned root map as batch-owned so `ProjectDocument.fromJson`
+/// inside `isInCompoundBatch` skips the redundant second deep copy.
+Map<String, dynamic> pathCopyClipOpacityRoot({
+  required Map<String, dynamic> sourceRoot,
+  required int trackIndex,
+  required int clipIndex,
+  required String effectId,
+  required Map<String, dynamic> nextEffect,
+  required String nextClipVersion,
+  required String nextSequenceVersion,
+}) {
+  final nextRoot = Map<String, dynamic>.of(sourceRoot);
+  final srcSequences = sourceRoot['sequences'] as List;
+  final nextSequences = List<dynamic>.of(srcSequences);
+  final srcSeq = Map<String, dynamic>.of(srcSequences[0] as Map<String, dynamic>);
+  final srcTracks = srcSeq['tracks'] as List;
+  final nextTracks = List<dynamic>.of(srcTracks);
+  final nextTrack = Map<String, dynamic>.of(srcTracks[trackIndex] as Map<String, dynamic>);
+  final srcItems = nextTrack['items'] as List;
+  final nextItems = List<dynamic>.of(srcItems);
+  final nextClip = Map<String, dynamic>.of(srcItems[clipIndex] as Map<String, dynamic>);
+
+  final oldEffectIds = nextClip['effectIds'] as List;
+  nextClip['effectIds'] = <dynamic>[
+    for (final i in oldEffectIds)
+      if (i != effectId) i,
+    effectId,
+  ];
+  nextClip['version'] = nextClipVersion;
+  nextItems[clipIndex] = nextClip;
+  nextTrack['items'] = nextItems;
+  nextTracks[trackIndex] = nextTrack;
+  srcSeq['tracks'] = nextTracks;
+  srcSeq['version'] = nextSequenceVersion;
+  nextSequences[0] = srcSeq;
+  nextRoot['sequences'] = nextSequences;
+
+  final oldEffects = sourceRoot['effects'] as List;
+  nextRoot['effects'] = <dynamic>[
+    for (final old in oldEffects)
+      if ((old as Map)['id'] != effectId) old,
+    nextEffect,
+  ];
+
+  _u8eSetOpacityPathCopies++;
+  markBatchOwnedMap(nextRoot);
+  return nextRoot;
+}
