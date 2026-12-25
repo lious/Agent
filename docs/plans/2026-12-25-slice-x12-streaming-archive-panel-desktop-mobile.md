@@ -33,10 +33,10 @@
 2. **响应式 `Wrap` 头部 + 实时状态摘要徽章**：
    - 将顶部单行 `Align` 改为 `Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center)`，包含原 `Key('streaming-archive-toggle')`（`>=48×48dp`）及新增内联状态摘要徽章 `Key('streaming-archive-status-badge')`，展示当前模式、阶段或离线素材数量（例如 `完整原件 · 待命` / `完整原件 · 离线 2` / `归档完成` / `已取消` / `归档失败`）。
 3. **`>=48×48dp` 模式触控按钮 + `EditingBayTokens.accent`/`onAccent` 选中态高亮 + 内联模式说明**：
-   - 将 3 枚模式选择器改为 `>=48×48dp`（`EditingBayTokens.minTouch`）触控按钮，严格保留原 `Key('streaming-archive-mode-originals')`、`Key('streaming-archive-mode-proxies')`、`Key('streaming-archive-mode-linked')`；选中态使用 `EditingBayTokens.accent` 背景 + `EditingBayTokens.onAccent` 前景，未选态使用 `EditingBayTokens.surfaceMuted` + `EditingBayTokens.hairline` 边框。
+   - 将 3 枚模式选择器改为 `>=48×48dp`（`EditingBayTokens.minTouch`）触控按钮，严格保留原 `Key('streaming-archive-mode-originals')`、`Key('streaming-archive-mode-proxies')`、`Key('streaming-archive-mode-linked')`；选中态使用 `EditingBayTokens.accent` 背景 + `EditingBayTokens.onAccent` 前景，未选态使用 `EditingBayTokens.surface` + `EditingBayTokens.hairline` 边框。
    - 新增内联模式提示 `Key('streaming-archive-mode-hint')`，直观说明三种模式打包范围（完整原件：打包全部本地素材；代理：打包轻量代理便于移动/跨端接力；仅链接：仅保存工程与外部引用清单）。
 4. **语义分层状态卡片**：
-   - 为离线告警（`statusWarn`）、取消提示（`surfaceMuted`）、失败告警（`statusError`）、归档/解包成功（`statusOk`）与缺件/外部引用清单（`statusWarn`）统一包裹 `EditingBayTokens` 深色语义边框容器；原样保留所有既有 `Key`（`streaming-archive-panel`、`streaming-archive-toggle`、`streaming-archive-unavailable`、`streaming-archive-mode-*`、`streaming-archive-path-field`、`streaming-archive-unpack-dir-field`、`streaming-archive-offline-warning`、`streaming-archive-pack`、`streaming-archive-unpack`、`streaming-archive-cancel`、`streaming-archive-progress`、`streaming-archive-progress-text`、`streaming-archive-cancelled`、`streaming-archive-error`、`streaming-archive-result`、`streaming-archive-missing-list`、`streaming-archive-missing-<ref>`）。
+   - 为离线告警（`statusWarn`）、取消提示（`hairline`）、失败告警（`statusError`）、归档/解包成功（`statusOk`）与缺件/外部引用清单（`statusWarn`）统一包裹 `EditingBayTokens` 深色语义边框容器；原样保留所有既有 `Key`（`streaming-archive-panel`、`streaming-archive-toggle`、`streaming-archive-unavailable`、`streaming-archive-mode-*`、`streaming-archive-path-field`、`streaming-archive-unpack-dir-field`、`streaming-archive-offline-warning`、`streaming-archive-pack`、`streaming-archive-unpack`、`streaming-archive-cancel`、`streaming-archive-progress`、`streaming-archive-progress-text`、`streaming-archive-cancelled`、`streaming-archive-error`、`streaming-archive-result`、`streaming-archive-missing-list`、`streaming-archive-missing-<ref>`）。
 5. **一键复制确定性归档摘要（零弹窗、零磁盘 I/O）**：
    - 在 `StreamingArchivePanel` 提供静态纯函数 `buildDeterministicSummaryText({required WorkbenchArchiveUiMode mode, required String archivePath, required String unpackDirectory, required int offlineCount, required String phase, WorkbenchArchiveUiOutcome? outcome})`：
      - 确定性输出模式、路径、离线数、当前阶段、结果状态（ok/outputPath/deduplicatedCount/errorCode）、排序后的 `missingExternalRefs` 及永久诚实声明（`partialArchiveReportedComplete=false; cloudSyncClaimed=false; sixPlatformVerified=false`），零时间戳、零随机数。
@@ -94,4 +94,8 @@
 
 ## 8. 审查与 TDD 执行记录
 
-- **R1 规划提交**：待 4/4 同伴审查通过后补录 RED → GREEN 实跑证据。
+- **R1 规划审查（`6b62380e`）**：4/4 通过（`@音频`、`@美术设计`、`@字幕导出`、`@啾啾`）；采纳 `@美术设计`/`@啾啾` 非阻断提示，将实码背景 token 对齐为 `EditingBayTokens.surface` / `EditingBayTokens.surfaceRaised` 与 `EditingBayTokens.hairline`。
+- **RED 阶段**：未改动实现代码先跑 `streaming_archive_panel_x12_20261225_test.dart`，确认纯 RED（`PURE_RED_EXIT_CODE=1`）。
+- **GREEN 阶段（仅云端 Linux Flutter Widget 口径）**：
+  - `flutter analyze --no-pub lib/streaming_archive_panel.dart test/streaming_archive_panel_x12_20261225_test.dart` → `No issues found!`；
+  - 串行回归（`--concurrency=1`）：X12（`5/5`）+ X2（`6/6`）+ M6（`5/5`）+ P3 `StreamingArchivePanel` 与 `panel-level` 零溢出（`10/10`）= **`26/26 All tests passed!`**。
