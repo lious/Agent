@@ -67,6 +67,8 @@ final class ShellPanelControllers {
     this.captionDeliveryDiagnostics,
     this.captionDeliveryDiagnosticsResolver,
     this.crossDeviceDiagnostics,
+    this.crossDeviceLiveBundleListenable,
+    this.onResetCrossDeviceLiveTelemetry,
     ComputeSessionTelemetryInputs? computeTelemetry,
     Stream<ComputeSessionTelemetryInputs?>? computeTelemetryEvents,
     this.handoffMediaProbe,
@@ -379,6 +381,9 @@ final class ShellPanelControllers {
     DesktopWorkbenchSession session,
   ) => captionDeliveryDiagnostics ?? captionDeliveryDiagnosticsResolver?.call(session);
   final CrossDeviceDiagnosticsData? crossDeviceDiagnostics;
+  final ValueListenable<CrossDeviceDispatchLiveBundle?>?
+      crossDeviceLiveBundleListenable;
+  final VoidCallback? onResetCrossDeviceLiveTelemetry;
 
   /// Rebind collab to the current workspace project port.
   void rebindCollab(
@@ -426,6 +431,11 @@ final class ShellPanelControllers {
           onRefreshComputeSchedule: refreshComputeSchedule,
           crossDeviceDiagnostics: crossDeviceDiagnostics,
           crossDeviceDiagnosticsListenable: crossDeviceDiagnosticsNotifier,
+          crossDeviceLiveBundleListenable: crossDeviceLiveBundleListenable,
+          onResetCrossDeviceLiveTelemetry:
+              crossDeviceLiveBundleListenable == null
+                  ? null
+                  : onResetCrossDeviceLiveTelemetry,
           computeDiagnosticsListenable: computeDiagnosticsNotifier,
           projectHandoffPanel: workbenchSession == null
               ? null
