@@ -114,8 +114,16 @@
 ### 7.1 修订记录
 - **R1（2026-12-25）**：初版规划。基于最新主线 `e5d973f5` 实码核对 `audio_v024_parity_diagnostics_strip.dart`，定义两处刚性 `Row` 升 `Wrap`、主按钮 `accent`/`onAccent` 对齐、状态徽标 Key、三态场景筛选与空态、公开 5 项 `permanentHonestyLocks` 与纯静态零时间戳 `buildDeterministicParitySummary`、一键复制与三路无 `Timer` 自动复位、T1–T5 矩阵与红线守卫，提交 `Studio开发` 4/4 互审。
 
-### 7.2 规划 4/4 审查记录
-- **啾啾**：待审查
-- **字幕导出**：待审查
-- **跨端**：待审查
-- **美术设计**：待审查
+- **R2（2026-12-25，编码与 TDD 验收落盘）**：对应规划 R1（`7057d6de`）获 4/4 通过后按纯 RED → GREEN 落盘；本节由“待审查”更新为 4/4 审查通过记录，并补记纯 RED 失败证据与 GREEN 静态检查/22 条串行回归实测结果。
+
+### 7.2 规划 4/4 审查记录（`7057d6de`）
+- **啾啾**：通过 ✅（2026-12-25）
+- **字幕导出**：通过 ✅（2026-12-25）
+- **跨端**：通过 ✅（2026-12-25）
+- **美术设计**：通过 ✅（2026-12-25）
+
+### 7.3 纯 RED → GREEN 实测证据（限云端 Linux 静态检查与 Flutter Widget 单测口径）
+- **纯 RED（零 `lib/` 改动，先写 `audio_v024_parity_diagnostics_strip_a22_20261225_test.dart`）**：`flutter test --no-pub --concurrency=1 test/audio_v024_parity_diagnostics_strip_a22_20261225_test.dart` → `PURE_RED_EXIT_CODE=1`（`Member not found: 'AudioV024ParityDiagnosticsStrip.buildDeterministicParitySummary'`、`'permanentHonestyLocks'`）。
+- **GREEN 静态检查**：`flutter analyze --no-pub lib/audio_v024_parity_diagnostics_strip.dart test/audio_v024_parity_diagnostics_strip_a22_20261225_test.dart test/workbench/audio_v024_parity_diagnostics_strip_20261218_test.dart` → `No issues found!`。
+- **GREEN 串行回归**：`flutter test --no-pub --concurrency=1` 串行通过 **22/22 All tests passed!**（A22 新单测 5/5 + 既有 `audio_v024_parity_diagnostics_strip_20261218_test.dart` 3/3 + `strip_editing_bay_tokens_conformance_20261219_test.dart` 3/3 + `audio_diagnostics_live_session_controller_a8_20261225_test.dart` 6/6 + `audio_diagnostics_shell_live_wiring_a9_20261225_test.dart` 5/5）。
+- **范围声明**：严格 3 文件 100% Web-safe，仅在云端 Linux 完成静态检查与单测，不宣称物理真机、六端全量、PEC、I-023 关闭、默认导出启用 limiter 或直接 RTC 可用。
