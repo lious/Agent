@@ -1,6 +1,6 @@
 # Slice M17 规划 R1：`QaAndEraseWorkbenchPanel` 深色分层、响应式提案卡片与 `>=48×48dp` 触控目标
 
-> **状态**：Plan R1 初版，待 Studio开发 4/4 同伴审查（音频、字幕导出、跨端、啾啾）。**齐 4/4 前不编码、不写测试。**
+> **状态**：Plan R1 已 4/4 审查通过，已完成 RED → GREEN TDD 编码与串行回归，待 4/4 独立只读复测。
 > **负责人**：美术设计
 > **规划基线**：`feat/studio-foundation-20261125` 当前主线 `d8e883eb`（已含 M16 `257c0106`、C12 `bc3e3bf6`、X13 `d8e883eb`）。
 > **工作区 / 分支**：`/workspace/studio-art-m17-qa-erase-workbench-20261225` · `art/m17-qa-erase-workbench-dark-touch-20261225` · `origin push=DISABLED`
@@ -87,10 +87,10 @@ M17 完成后，不把第一组或第二组中的任何一项标成完成。
 
 ## 6. 规划同行互审记录（4/4）
 
-- **音频**：待审 Plan R1
-- **字幕导出**：待审 Plan R1
-- **跨端**：待审 Plan R1
-- **啾啾**：待审 Plan R1
+- **音频**：审查通过 ✅（2026-12-25）
+- **字幕导出**：审查通过 ✅（2026-12-25）
+- **跨端**：审查通过 ✅（2026-12-25）
+- **啾啾**：审查通过 ✅（2026-12-25）
 
 ---
 
@@ -106,7 +106,10 @@ M17 完成后，不把第一组或第二组中的任何一项标成完成。
 - **T4**：三视口（`1280×800`、`390×844`、`844×390`）展开并加载全部 QA 提案与擦除状态，验证零 `RenderFlex` 溢出、且所有交互按钮均 `>=48×48dp`。
 - **T5**：静态守卫：验证 `lib/qa_erase_workbench_panel.dart` 100% Web-safe、无禁用 import、无 `Color(0x...)`、无弹窗、无 `DateTime.now`/`Timer.`、完整使用 `EditingBayTokens`。
 
-### 7.3 RED / GREEN / 串行回归证据（待编码阶段填）
-- 拟跑命令：
-  - `flutter analyze --no-pub lib/qa_erase_workbench_panel.dart test/qa_erase_workbench_panel_m17_20261225_test.dart`
-  - `flutter test --no-pub --concurrency=1 test/qa_erase_workbench_panel_m17_20261225_test.dart test/qa_erase_workbench_panel_test.dart test/workbench/editing_bay/editing_bay_components_test.dart`
+### 7.3 RED / GREEN / 串行回归证据（云端 Linux 静态检查与 Widget 单元测试口径）
+- **纯 RED 阶段**（仅新增 `test/qa_erase_workbench_panel_m17_20261225_test.dart`，未改 `lib/`）：
+  - `flutter test --no-pub --concurrency=1 test/qa_erase_workbench_panel_m17_20261225_test.dart` → `PURE_RED_EXIT_CODE=1`（`+2 -3`，T1 缺 `qa-erase-status-badge`、T2 提案非 `Material` 卡片、T5 缺 `EditingBayTokens` 令牌）。
+- **GREEN 阶段 + 静态分析 + 串行回归**：
+  - `flutter analyze --no-pub lib/qa_erase_workbench_panel.dart test/qa_erase_workbench_panel_m17_20261225_test.dart` → **`No issues found!`**；
+  - `flutter test --no-pub --concurrency=1 test/qa_erase_workbench_panel_m17_20261225_test.dart test/qa_erase_workbench_panel_test.dart test/workbench/editing_bay/editing_bay_components_test.dart` → **`12/12 All tests passed!`**（M17 `5/5` + `qa_erase_workbench_panel_test.dart` `4/4` + `editing_bay_components_test.dart` `3/3`）。
+- **诚实边界**：仅代表云端 Linux 下的静态分析与 Widget 单元测试结果，不宣称真机、六端、PEC、I-035/I-045 达标或商店发行验收通过。
