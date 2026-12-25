@@ -45,6 +45,7 @@ import 'package:studio_editor_ui/settings_capability_center.dart';
 import 'package:studio_editor_ui/shell_destination_wiring.dart';
 import 'package:studio_editor_ui/shell_panel_host.dart';
 import 'package:studio_editor_ui/play_presentation_host.dart';
+import 'package:studio_editor_ui/project_asset_lifecycle_controls.dart';
 import 'package:studio_editor_ui/collab_session_bind.dart';
 import 'package:studio_editor_ui/collab_peer_sync_bridge.dart';
 import 'package:studio_editor_ui/ai_project_writeback.dart';
@@ -113,6 +114,8 @@ class StudioDesktopShellApp extends StatefulWidget {
     this.defaultArchivePath,
     this.defaultUnpackDirectory,
     this.onArchiveUnpacked,
+    this.onRequestAppendVideoAsset,
+    this.onRequestAttachPreviewProxies,
     this.saveClock,
     this.findAssetByHash,
     this.proxyTranscoder,
@@ -189,6 +192,8 @@ class StudioDesktopShellApp extends StatefulWidget {
   final String? defaultArchivePath;
   final String? defaultUnpackDirectory;
   final void Function(WorkbenchArchiveUiOutcome outcome)? onArchiveUnpacked;
+  final AppendVideoAssetCallback? onRequestAppendVideoAsset;
+  final AttachPreviewProxiesCallback? onRequestAttachPreviewProxies;
 
   /// Clock for the last-saved time shown in the save status strip.
   final DateTime Function()? saveClock;
@@ -958,6 +963,9 @@ playHost = null;
             defaultArchivePath: widget.defaultArchivePath,
             defaultUnpackDirectory: widget.defaultUnpackDirectory,
             onArchiveUnpacked: widget.onArchiveUnpacked,
+            onRequestAppendVideoAsset: widget.onRequestAppendVideoAsset,
+            onRequestAttachPreviewProxies:
+                widget.onRequestAttachPreviewProxies,
             onInsert: () =>
                 setState(() => route = StudioDesktopRoute.workbench),
           );
