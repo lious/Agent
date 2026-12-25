@@ -94,3 +94,12 @@
 
 ## 5. 诚实范围声明
 本切片仅在云端 Linux 环境以 `flutter analyze --no-pub` 与串行 `flutter test --no-pub --concurrency=1` 验证静态检查与 Flutter Widget 单测，不宣称物理真机、六端全量、PEC、I-023 关闭、默认导出启用 limiter、直接 RTC 可用或任意 ASS 无损往返。
+
+## 6. 规划 R1 4/4 审查与纯 RED → GREEN 实施实测记录（2026-12-25）
+
+- **规划 R1（`167ece94`）4/4 通过**：音频、啾啾、美术设计、字幕导出均完成独立只读审查通过 ✅（已落实美术设计提示：选中芯片使用 `EditingBayTokens.accent` / `EditingBayTokens.onAccent` 保证对比度 `>= 4.5:1`，圆角统一 `BorderRadius.circular(EditingBayTokens.cardRadius)`，补齐 `Semantics(button: true, selected: selected)`）。
+- **纯 RED 验证**：先落盘 `test/cross_device_multi_workload_scheduler_strip_x18_20261225_test.dart`（T1–T5），未改实现前执行 `flutter test --no-pub test/cross_device_multi_workload_scheduler_strip_x18_20261225_test.dart` 返回 `PURE_RED_EXIT_CODE=1`（缺失 `buildDeterministicScheduleSummary` / `permanentHonestyLocks`）。
+- **GREEN 验证（云端 Linux 静态检查与 Widget 单测口径）**：
+  - `flutter analyze --no-pub lib/cross_device_multi_workload_scheduler_strip.dart test/cross_device_multi_workload_scheduler_strip_x18_20261225_test.dart test/cross_device_multi_workload_scheduler_strip_20261219_test.dart` → **No issues found!**
+  - `flutter test --no-pub --concurrency=1 test/cross_device_multi_workload_scheduler_strip_x18_20261225_test.dart test/cross_device_multi_workload_scheduler_strip_20261219_test.dart test/strip_editing_bay_tokens_conformance_20261219_test.dart` → **11/11 All tests passed!**
+- **范围与诚实口径**：严格 3 文件改动（`cross_device_multi_workload_scheduler_strip.dart`、`cross_device_multi_workload_scheduler_strip_x18_20261225_test.dart`、本规划文档），仅新增 `package:flutter/services.dart` 导入，100% Web-safe；仅代表云端 Linux 静态检查与 Widget 单测通过，不宣称物理真机、六端、PEC、I-023 关闭、默认导出启用 limiter、直接 RTC 可用或任意 ASS 无损往返。
