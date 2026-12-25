@@ -1,10 +1,11 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_document/caption.dart';
 import 'package:studio_document/caption_asr_field_merge_planner.dart';
 import 'package:studio_document/caption_bilingual_sidecar_audit.dart';
 import 'package:studio_document/caption_export_readiness_gate.dart';
 import 'package:studio_document/caption_sidecar_delivery_manifest.dart';
+import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 
 enum _DeliveryEntryFilter { all, deliverable, warning, blocked }
 
@@ -23,6 +24,57 @@ class CaptionSidecarDeliveryManifestStrip extends StatefulWidget {
     this.asrMergePlan,
   });
 
+  /// Permanent anti-greenwashing honesty locks embedded in deterministic
+  /// delivery manifest summaries.
+  static const List<String> permanentHonestyLocks = <String>[
+    'burnedIntoMp4OrPreview=false',
+    'claimsArbitraryAssLosslessRoundtrip=false',
+    'asrNeverOverwritesManual=true',
+    'hasAnyRealDeviceVerification=false',
+    'sixPlatformVerified=false',
+    'previewExportConsistent=false',
+    'i023Closed=false',
+  ];
+
+  /// Pure, deterministic, zero-timestamp plain-text summary of [manifest]
+  /// suitable for clipboard export and offline audit logs.
+  static String buildDeterministicManifestSummaryText(
+    CaptionSidecarDeliveryManifest manifest,
+  ) {
+    final lines = <String>[
+      'schema=${manifest.schema}',
+      'deliveryLabel=${manifest.deliveryLabel}',
+      'allRequestedDeliverable=${manifest.allRequestedDeliverable}',
+      'deliverableFormats=${manifest.deliverableFormats.isEmpty ? "none" : manifest.deliverableFormats.map((f) => f.name).join(",")}',
+      'blockedFormats=${manifest.blockedFormats.isEmpty ? "none" : manifest.blockedFormats.map((f) => f.name).join(",")}',
+      'sourceReadinessSha256=${manifest.sourceReadinessSha256}',
+      'manifestSha256=${manifest.manifestSha256 ?? "null"}',
+    ];
+    for (final entry in manifest.entries) {
+      final warnings = entry.warningCodes.isEmpty
+          ? 'none'
+          : entry.warningCodes.join('|');
+      final blocking = entry.blockingIssues.isEmpty
+          ? 'none'
+          : entry.blockingIssues.join('|');
+      lines.add(
+        'entry.${entry.format.name}='
+        'verdict:${entry.verdict.name},'
+        'deliverable:${entry.deliverable},'
+        'bilingualAudited:${entry.bilingualAudited},'
+        'hasRtl:${entry.hasRtl},'
+        'hasEmoji:${entry.hasEmoji},'
+        'fallbackFontUsed:${entry.fallbackFontUsed},'
+        'asrProtectionApplied:${entry.asrProtectionApplied},'
+        'protectedManualFieldCount:${entry.protectedManualFieldCount},'
+        'warnings:$warnings,'
+        'blocking:$blocking',
+      );
+    }
+    lines.addAll(permanentHonestyLocks);
+    return lines.join('\n');
+  }
+
   final String deliveryLabel;
   final CaptionExportReadinessGateReport readinessGate;
   final List<BilingualCaptionSidecarAuditReport> bilingualAudits;
@@ -40,11 +92,27 @@ class _CaptionSidecarDeliveryManifestStripState
   static const Color _borderColor = Color(EditingBayTokens.hairline);
   static const Color _textPrimary = Color(EditingBayTokens.textPrimary);
   static const Color _textSecondary = Color(EditingBayTokens.textSecondary);
+  static const Color _accentColor = Color(EditingBayTokens.accent);
+  static const Color _onAccentColor = Color(EditingBayTokens.onAccent);
   static const Color _accentReady = Color(EditingBayTokens.statusOk);
   static const Color _accentWarn = Color(EditingBayTokens.statusWarn);
   static const Color _accentBlock = Color(EditingBayTokens.statusError);
 
   _DeliveryEntryFilter _filter = _DeliveryEntryFilter.all;
+  bool _copiedSummary = false;
+
+  @override
+  void didUpdateWidget(
+    covariant CaptionSidecarDeliveryManifestStrip oldWidget,
+  ) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.deliveryLabel != widget.deliveryLabel ||
+        oldWidget.readinessGate != widget.readinessGate ||
+        oldWidget.bilingualAudits != widget.bilingualAudits ||
+        oldWidget.asrMergePlan != widget.asrMergePlan) {
+      _copiedSummary = false;
+    }
+  }
 
   (CaptionSidecarDeliveryManifest?, String?) _computeManifest() {
     try {
@@ -82,6 +150,26 @@ class _CaptionSidecarDeliveryManifestStripState
     }
   }
 
+  (String, Color) _headerStatusStyle(
+    CaptionSidecarDeliveryManifest? manifest,
+    String? error,
+  ) {
+    if (error != null || manifest == null) {
+      return ('校验阻断', _accentBlock);
+    }
+    if (!manifest.allRequestedDeliverable) {
+      return ('部分/全部阻塞', _accentBlock);
+    }
+    final hasWarnings = manifest.entries.any(
+      (entry) =>
+          entry.verdict == CaptionSidecarDeliveryVerdict.readyWithWarnings,
+    );
+    if (hasWarnings) {
+      return ('含警告可交付', _accentWarn);
+    }
+    return ('全格式可交付', _accentReady);
+  }
+
   bool _matchesFilter(CaptionSidecarDeliveryEntry entry) {
     switch (_filter) {
       case _DeliveryEntryFilter.all:
@@ -93,6 +181,22 @@ class _CaptionSidecarDeliveryManifestStripState
       case _DeliveryEntryFilter.blocked:
         return entry.verdict == CaptionSidecarDeliveryVerdict.blocked;
     }
+  }
+
+  void _selectFilter(_DeliveryEntryFilter value) {
+    setState(() {
+      _filter = value;
+      _copiedSummary = false;
+    });
+  }
+
+  void _copySummary(CaptionSidecarDeliveryManifest manifest) {
+    final text = CaptionSidecarDeliveryManifestStrip
+        .buildDeterministicManifestSummaryText(manifest);
+    Clipboard.setData(ClipboardData(text: text));
+    setState(() {
+      _copiedSummary = true;
+    });
   }
 
   Widget _buildHonestyBadge(String text) {
@@ -114,6 +218,65 @@ class _CaptionSidecarDeliveryManifestStripState
     );
   }
 
+  Widget _buildStatusPill({
+    required Key key,
+    required String text,
+    required Color color,
+  }) {
+    return Container(
+      key: key,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: color),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          color: color,
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCopyButton(CaptionSidecarDeliveryManifest manifest) {
+    return Semantics(
+      button: true,
+      label: '复制交付摘要',
+      child: InkWell(
+        key: const Key('caption_delivery_copy_summary_btn'),
+        onTap: () => _copySummary(manifest),
+        borderRadius: BorderRadius.circular(8),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minWidth: EditingBayTokens.minTouch,
+            minHeight: EditingBayTokens.minTouch,
+          ),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: _cardColor,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: _accentColor),
+            ),
+            child: const Text(
+              '复制交付摘要',
+              style: TextStyle(
+                color: _textPrimary,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildFilterChip({
     required Key key,
     required String label,
@@ -126,24 +289,27 @@ class _CaptionSidecarDeliveryManifestStripState
       label: label,
       child: InkWell(
         key: key,
-        onTap: () => setState(() => _filter = value),
+        onTap: () => _selectFilter(value),
         borderRadius: BorderRadius.circular(8),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          constraints: const BoxConstraints(
+            minWidth: EditingBayTokens.minTouch,
+            minHeight: EditingBayTokens.minTouch,
+          ),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: selected ? const Color(EditingBayTokens.surfaceRaised) : _cardColor,
+              color: selected ? _accentColor : _cardColor,
               borderRadius: BorderRadius.circular(8),
               border: Border.all(
-                color: selected ? const Color(EditingBayTokens.statusInfo) : _borderColor,
+                color: selected ? _accentColor : _borderColor,
               ),
             ),
             child: Text(
               label,
               style: TextStyle(
-                color: selected ? _textPrimary : _textSecondary,
+                color: selected ? _onAccentColor : _textSecondary,
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
               ),
@@ -167,7 +333,10 @@ class _CaptionSidecarDeliveryManifestStripState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Wrap(
+            spacing: 10,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
                 _formatLabel(entry.format),
@@ -177,7 +346,6 @@ class _CaptionSidecarDeliveryManifestStripState
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              const SizedBox(width: 10),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
@@ -252,9 +420,26 @@ class _CaptionSidecarDeliveryManifestStripState
   @override
   Widget build(BuildContext context) {
     final (manifest, error) = _computeManifest();
+    final (statusText, statusColor) = _headerStatusStyle(manifest, error);
     final filtered = manifest == null
         ? const <CaptionSidecarDeliveryEntry>[]
         : manifest.entries.where(_matchesFilter).toList(growable: false);
+    final deliverableCount = manifest == null
+        ? 0
+        : manifest.entries.where((e) => e.deliverable).length;
+    final warningCount = manifest == null
+        ? 0
+        : manifest.entries
+            .where(
+              (e) =>
+                  e.verdict == CaptionSidecarDeliveryVerdict.readyWithWarnings,
+            )
+            .length;
+    final blockedCount = manifest == null
+        ? 0
+        : manifest.entries
+            .where((e) => e.verdict == CaptionSidecarDeliveryVerdict.blocked)
+            .length;
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -266,29 +451,24 @@ class _CaptionSidecarDeliveryManifestStripState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Expanded(
-                child: Text(
-                  '外挂字幕交付清单 (只读) · ${manifest?.deliveryLabel ?? widget.deliveryLabel}',
-                  style: const TextStyle(
-                    color: _textPrimary,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                  ),
+              Text(
+                '外挂字幕交付清单 (只读) · ${manifest?.deliveryLabel ?? widget.deliveryLabel}',
+                style: const TextStyle(
+                  color: _textPrimary,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-              if (manifest != null)
-                Text(
-                  manifest.allRequestedDeliverable ? '全格式可交付' : '部分/全部阻塞',
-                  style: TextStyle(
-                    color: manifest.allRequestedDeliverable
-                        ? _accentReady
-                        : _accentBlock,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
+              _buildStatusPill(
+                key: const Key('caption_delivery_status_badge'),
+                text: statusText,
+                color: statusColor,
+              ),
             ],
           ),
           const SizedBox(height: 8),
@@ -309,6 +489,21 @@ class _CaptionSidecarDeliveryManifestStripState
               style: const TextStyle(color: _accentBlock, fontSize: 12),
             ),
           ] else if (manifest != null) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                _buildCopyButton(manifest),
+                if (_copiedSummary)
+                  _buildStatusPill(
+                    key: const Key('caption_delivery_copied_badge'),
+                    text: '已复制交付摘要',
+                    color: _accentReady,
+                  ),
+              ],
+            ),
             const SizedBox(height: 10),
             Container(
               width: double.infinity,
@@ -359,28 +554,29 @@ class _CaptionSidecarDeliveryManifestStripState
               children: [
                 _buildFilterChip(
                   key: const Key('caption_delivery_filter_all'),
-                  label: '全部',
+                  label: '全部 (${manifest.entries.length})',
                   value: _DeliveryEntryFilter.all,
                 ),
                 _buildFilterChip(
                   key: const Key('caption_delivery_filter_deliverable'),
-                  label: '可交付',
+                  label: '可交付 ($deliverableCount)',
                   value: _DeliveryEntryFilter.deliverable,
                 ),
                 _buildFilterChip(
                   key: const Key('caption_delivery_filter_warning'),
-                  label: '含警告',
+                  label: '含警告 ($warningCount)',
                   value: _DeliveryEntryFilter.warning,
                 ),
                 _buildFilterChip(
                   key: const Key('caption_delivery_filter_blocked'),
-                  label: '已阻塞',
+                  label: '已阻塞 ($blockedCount)',
                   value: _DeliveryEntryFilter.blocked,
                 ),
               ],
             ),
             if (filtered.isEmpty)
               const Padding(
+                key: Key('caption_delivery_filter_empty'),
                 padding: EdgeInsets.only(top: 12),
                 child: Text(
                   '当前筛选条件下无匹配格式',
