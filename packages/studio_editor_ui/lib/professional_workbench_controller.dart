@@ -1276,6 +1276,25 @@ class ProfessionalWorkbenchController {
   String text(String key, String fallback) =>
       config[key] is String ? config[key] as String : fallback;
   void set(String key, Object? value) {
+    if (session.hasActivePanelSession) {
+      final live = session.professionalPanelPreview;
+      final clipsSrc = live['clips'];
+      final all = clipsSrc is Map
+          ? Map<String, dynamic>.from(clipsSrc)
+          : <String, dynamic>{};
+      final current = all[clipId];
+      final clipMap = current is Map
+          ? Map<String, dynamic>.from(current)
+          : <String, dynamic>{};
+      clipMap[key] = value;
+      all[clipId] = clipMap;
+      live['clips'] = all;
+      session.commitProfessionalPanelPreview(
+        live,
+        message: '已更新 $key · ${clip?.label ?? "无片段"}',
+      );
+      return;
+    }
     final d = data, all = Map<String, dynamic>.from(d['clips'] as Map? ?? {});
     all[clipId] = {...config, key: value};
     d['clips'] = all;
@@ -1571,6 +1590,25 @@ class ProfessionalWorkbenchController {
   }
 
   void setMixer(String track, String key, Object value) {
+    if (session.hasActivePanelSession) {
+      final live = session.professionalPanelPreview;
+      final mixerSrc = live['mixer'];
+      final m = mixerSrc is Map
+          ? Map<String, dynamic>.from(mixerSrc)
+          : <String, dynamic>{};
+      final trackSrc = m[track];
+      final row = trackSrc is Map
+          ? Map<String, dynamic>.from(trackSrc)
+          : <String, dynamic>{};
+      row[key] = value;
+      m[track] = row;
+      live['mixer'] = m;
+      session.commitProfessionalPanelPreview(
+        live,
+        message: '已更新混音 $track / $key',
+      );
+      return;
+    }
     final d = data,
         m = Map<String, dynamic>.from(d['mixer'] as Map? ?? {}),
         t = Map<String, dynamic>.from(m[track] as Map? ?? {});
