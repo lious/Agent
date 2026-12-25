@@ -26,6 +26,8 @@ class DevicePairingPanel extends StatelessWidget {
     this.crossDeviceDiagnosticsListenable,
     this.computeDiagnosticsSnapshot,
     this.computeDiagnosticsListenable,
+    this.crossDeviceLiveBundleListenable,
+    this.onResetCrossDeviceLiveTelemetry,
     this.projectHandoffPanel,
   });
 
@@ -49,6 +51,17 @@ class DevicePairingPanel extends StatelessWidget {
   final ValueListenable<ComputeSessionDiagnosticsSnapshot>?
       computeDiagnosticsListenable;
 
+  /// Optional X6 live cross-device dispatch subscription. When non-null,
+  /// forwarded directly to [CrossDeviceDispatchDiagnosticsDock.bundleListenable]
+  /// (strictly overriding static data/snapshots and short-circuiting legacy
+  /// [crossDeviceDiagnosticsListenable]).
+  final ValueListenable<CrossDeviceDispatchLiveBundle?>?
+      crossDeviceLiveBundleListenable;
+
+  /// Optional inline reset callback forwarded only when
+  /// [crossDeviceLiveBundleListenable] is non-null.
+  final VoidCallback? onResetCrossDeviceLiveTelemetry;
+
   /// Optional inline cross-device session & project handoff wizard (Slice X2).
   final Widget? projectHandoffPanel;
 
@@ -66,6 +79,17 @@ class DevicePairingPanel extends StatelessWidget {
       ComputeSessionScheduleSnapshot snapshot,
       ComputeSessionDiagnosticsSnapshot? diagnosticsSnapshot,
     ) {
+      if (crossDeviceLiveBundleListenable != null) {
+        return CrossDeviceDispatchDiagnosticsDock(
+          sessionId: snapshot.sessionId,
+          localRole: snapshot.localRole,
+          connectedPeerCount: snapshot.connectedPeerCount,
+          data: crossDeviceDiagnostics,
+          diagnosticsSnapshot: diagnosticsSnapshot,
+          bundleListenable: crossDeviceLiveBundleListenable,
+          onResetLiveTelemetry: onResetCrossDeviceLiveTelemetry,
+        );
+      }
       if (crossDeviceDiagnostics != null ||
           crossDeviceDiagnosticsListenable == null) {
         return CrossDeviceDispatchDiagnosticsDock(

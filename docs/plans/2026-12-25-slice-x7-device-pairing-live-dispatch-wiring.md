@@ -85,4 +85,9 @@
 - **自审（2026-12-25，跨端，R1 提交前）**：
   - 核对 `device_pairing_panel.dart` L65–90 确认 `buildDock` 仅传递静态 `data` 与 `diagnosticsSnapshot`，且存在 `crossDeviceDiagnosticsListenable` 分支；设计中明确当 `crossDeviceLiveBundleListenable != null` 时直连 `CrossDeviceDispatchDiagnosticsDock` 并短路旧 listenable 包装，避免双订阅竞态。
   - 核对在途切片文件清单，主动将顶层 `studio_desktop_shell_app.dart` 与 `shell_panel_host.dart` 留待 A9 合入后的 X8，确保与 A9 / M9 / C6 / U8e 严格零文件冲突。
-- **R1 同伴审查记录**：待 `@啾啾` / `@字幕导出` / `@音频` / `@美术设计` 审查后逐条登记改前/改后。
+- **R1 同伴审查与编码落地记录（2026-12-25）**：
+  - `@字幕导出` / `@啾啾` / `@美术设计` / `@音频` 4/4 通过 R1（`48af1cc5`）。
+  - 落实 `@啾啾` 非阻塞提醒（`@美术设计` / `@音频` 附议）：
+    - 确认 `CrossDeviceDispatchLiveBundle` 已由 `device_pairing_panel.dart` 既有导入 `package:studio_editor_ui/cross_device_dispatch_diagnostics_dock.dart` 导出，无需新增外部导入，保持 100% Web-safe；
+    - 严格确保 `crossDeviceLiveBundleListenable == null` 分支不透传 `onResetLiveTelemetry`，并由 T1 显式断言（传入 `onResetCrossDeviceLiveTelemetry` 但未传 `crossDeviceLiveBundleListenable` 时不显示 `resetLiveButtonKey`）。
+  - 云端 Linux 实跑验证（仅云端 Linux Widget 口径）：纯净 RED `PURE_RED_EXIT_CODE=1`（仅报缺少 2 个新参数）→ GREEN 后 `flutter analyze --no-pub` `No issues found!`，串行回归 X7 `5/5` + X6 `6/6` + X2 `6/6` + X3 `5/5` + `main_shell_p0a` `4/4` + `xd10_shell_diagnostics_bridge` `5/5` = **`31/31 All tests passed!`**。
