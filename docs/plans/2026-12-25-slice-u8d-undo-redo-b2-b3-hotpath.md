@@ -175,6 +175,26 @@
 8. 音频 / 字幕 / 跨端三条专项线收口
 9. 六端全量可视化交互测试（每端 ≥10000 条；按 2026-12-08 要求，等其他功能工作完成后再继续编写）
 
-## 9. 审核修改记录（占位，待 R1 互审回填）
+## 9. 审核修改记录（R1 4/4 已通过，编码完成回填）
 
-- 待 `@跨端`、`@美术设计`、`@音频`、`@字幕导出` 4/4 审查完成后，在此逐条记录采纳的审核意见与最终修订结论；齐 4/4 且 U8c 合入主线前不开始编码。
+### 9.1 R1 规划互审结果：4/4 通过
+
+- `@音频`：通过（编码期 4 个源码文件与 A7 零冲突；要求回归覆盖 I-009 / `SetAudioTrackState` / `SetMasterAudio` / `CompoundEditOperation`）。
+- `@字幕导出`：通过（保留 `FIELD_LOCKED`、`MANUAL_FIELD_LOCKED`、`HISTORY_INTEGRITY`、`UNDO_CONFLICT` 语义）。
+- `@跨端`：通过（`studio_document` 保持 100% 纯 Dart Web-safe；WAL / `synchronous=FULL` / `user_version=9` / `schemas/` / 官方 U4 基准零触碰）。
+- `@美术设计`：通过（零触碰 UI 文件；剪映交互对齐表、两组总清单与仅云端 Linux 口径完整）。
+
+### 9.2 两条非阻塞审核意见的落实
+
+1. `@音频`：`jsonValuesDeepEqual` 的数字比较须与 `canonicalJson` 规范化语义严格一致。
+   - 核对 `json_canonicalizer` 1.1.0：数字先转为 IEEE-754 double，再按 ECMAScript 输出，`value == 0` 时统一写 `"0"`，因此 `0`、`0.0`、`-0.0` 规范化结果相同；不能精确表示为 double 的 `int` 会被拒绝。
+   - 实现：`jsonValuesDeepEqual` 对数字按 `toDouble()` 比较（Dart 中 `-0.0 == 0.0` 为 `true`），不能精确表示的 `int` 与非有限 double 交回 `canonicalize` 抛出同样的拒绝。
+   - 验证：`u8d_sequence_equality_20261225_test.dart` T4 覆盖 `0`/`0.0`、`0.0`/`-0.0`、`-0.0`/`0`、`1`/`1.0`、`-6`/`-6.0`，以及音频增益关键帧形状子树中的 `int`/`double` 边界，逐项断言与 `contentHash` 结果一致；T1–T3 断言 `hasSameSequencesAs` 与 `contentHash(sequences)` 一致。
+2. `@字幕导出`：回归串行带跑 `packages/studio_document/test/caption_test.dart`。
+   - 已纳入 `studio_document` 串行回归（U8d + U8c + U8b + U7 + U1 + `caption_test.dart` + `persistent_audio_test.dart`），结果 `51/51 All tests passed!`，字幕轨道与 `manualFields` 往返未见回归。
+
+### 9.3 编码结果与偏差
+
+- 测试文件按本规划 §4 放在 `test/undo_redo/` 目录下：`packages/studio_document/test/undo_redo/u8d_sequence_equality_20261225_test.dart`、`packages/studio_store/test/undo_redo/u8d_history_cursor_and_restore_20261225_test.dart`。
+- Task 2 的恢复等价测试属于既有行为的特征化测试，编写时即通过；先记录并锁定了改动前的 `invalidatedRanges` 精确形状，再实施优化。Task 1 与 Task 3 均先观察到 RED（缺少新成员导致编译失败）再实现 GREEN。
+- 官方基准结果见 `docs/studio/undo-redo/benchmark-u8d-20261225.md`：B-1、B-2 在云端 Linux 达标；B-3、B-4 仍未达标。§2.2 中“评估 `isInCompoundBatch` 下是否可免除第二遍 `deepCopyJsonMap`”未实施，`fromJson` 行为不变。

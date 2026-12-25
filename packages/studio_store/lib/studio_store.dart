@@ -331,6 +331,18 @@ final class DocumentRepository {
   String? _definitionProject;
   int? _definitionDataVersion;
   _DefinitionLedger? _definitionLedger;
+  // U8d: rebuildable acceleration for commandHistory() ONLY. The immutable
+  // revisions/commands journal remains authority; any doubt falls back to the
+  // original full scan with identical validation.
+  _CommandHistoryCache? _commandHistoryCache;
+  int _commandHistoryFullScans = 0;
+
+  /// U8d read-only diagnostic: number of full command-history journal scans.
+  int get commandHistoryFullScans => _commandHistoryFullScans;
+  void _clearCommandHistoryCache() {
+    _commandHistoryCache = null;
+  }
+
   void _clearDefinitionHistory() {
     _definitionProject = null;
     _definitionDataVersion = null;
@@ -429,6 +441,7 @@ final class DocumentRepository {
         return result;
       } catch (_) {
         _clearDefinitionHistory();
+        _clearCommandHistoryCache();
         if (depth == 0) {
           _db.execute('ROLLBACK');
         } else {
@@ -444,6 +457,7 @@ final class DocumentRepository {
 
   void close() {
     if (!_closed) {
+      _clearCommandHistoryCache();
       _closed = true;
       _db.dispose();
     }

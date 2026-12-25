@@ -196,4 +196,139 @@ void main() {
       }
     });
   });
+
+  group('U8d Task 3: PRAGMA data_version + project_heads incremental cursor cache', () {
+    test('T4: 200 edits -> 200 undos -> 200 redos need at most 1 full scan', () {
+      final clipId = repo.read('proj-u8d')!.toJson()['sequences'][0]['tracks'][0]['items'][0]['id'] as String;
+      final before = repo.commandHistoryFullScans;
+      for (var i = 1; i <= 200; i++) {
+        edit(SetClipOpacity(clipId, 0.05 + i * 0.004));
+        expect(repo.commandHistory('proj-u8d').undoDepth, i);
+      }
+      for (var i = 199; i >= 0; i--) {
+        undo();
+        expect(repo.commandHistory('proj-u8d').undoDepth, i);
+      }
+      for (var i = 1; i <= 200; i++) {
+        redo();
+        final c = repo.commandHistory('proj-u8d');
+        expect(c.undoDepth, i);
+        expect(c.redoDepth, 200 - i);
+      }
+      expect(repo.commandHistoryFullScans - before, lessThanOrEqualTo(1));
+    });
+
+    test('T5: external tamper of commands.input_hash invalidates cache and throws HISTORY_INTEGRITY', () {
+      final clipId = repo.read('proj-u8d')!.toJson()['sequences'][0]['tracks'][0]['items'][0]['id'] as String;
+      edit(SetClipOpacity(clipId, 0.3));
+      edit(SetClipOpacity(clipId, 0.6));
+      expect(repo.commandHistory('proj-u8d').undoDepth, 2);
+      final scans = repo.commandHistoryFullScans;
+      final raw = sqlite3.open(dbPath);
+      try {
+        raw.execute("UPDATE commands SET input_hash = 'sha256:tampered' WHERE project_id = 'proj-u8d'");
+      } finally {
+        raw.dispose();
+      }
+      expect(() => repo.commandHistory('proj-u8d'), _throwsCode('HISTORY_INTEGRITY'));
+      expect(repo.commandHistoryFullScans - scans, 1);
+    });
+
+    test('T6: external tamper of commands.payload_json throws HISTORY_FORMAT_UNSUPPORTED', () {
+      final clipId = repo.read('proj-u8d')!.toJson()['sequences'][0]['tracks'][0]['items'][0]['id'] as String;
+      edit(SetClipOpacity(clipId, 0.3));
+      repo.commandHistory('proj-u8d');
+      final raw = sqlite3.open(dbPath);
+      try {
+        raw.execute("UPDATE commands SET payload_json = '{not json' WHERE project_id = 'proj-u8d'");
+      } finally {
+        raw.dispose();
+      }
+      expect(() => repo.commandHistory('proj-u8d'), _throwsCode('HISTORY_FORMAT_UNSUPPORTED'));
+    });
+
+    test('T7: failed transaction rollback clears the cache and never returns a dirty cursor', () {
+      final clipId = repo.read('proj-u8d')!.toJson()['sequences'][0]['tracks'][0]['items'][0]['id'] as String;
+      edit(SetClipOpacity(clipId, 0.3));
+      expect(repo.commandHistory('proj-u8d').undoDepth, 1);
+      final head = repo.read('proj-u8d')!.canonicalJson;
+      final id = next();
+      expect(
+        () => repo.undoCommand(
+          writer: writer,
+          commandId: id,
+          receiptKey: id,
+          expectedRevision: repo.read('proj-u8d')!.revision,
+          targetCommandId: 'wrong-target',
+        ),
+        _throwsCode('UNDO_CONFLICT'),
+      );
+      expect(repo.read('proj-u8d')!.canonicalJson, head);
+      final scans = repo.commandHistoryFullScans;
+      final c = repo.commandHistory('proj-u8d');
+      expect(c.undoDepth, 1);
+      expect(c.redoDepth, 0);
+      expect(repo.commandHistoryFullScans - scans, 1, reason: 'rollback clears cache');
+      undo();
+      expect(repo.commandHistory('proj-u8d').redoDepth, 1);
+    });
+
+    test('T8: switching projectId never cross-contaminates cursors', () {
+      final clipId = repo.read('proj-u8d')!.toJson()['sequences'][0]['tracks'][0]['items'][0]['id'] as String;
+      edit(SetClipOpacity(clipId, 0.3));
+      edit(SetClipOpacity(clipId, 0.6));
+      repo.create(_seedDoc(ns, 'proj-other'));
+      final w2 = repo.acquireWriter('proj-other', 'owner-2', expectedEpoch: 0);
+      expect(repo.commandHistory('proj-u8d').undoDepth, 2);
+      expect(repo.commandHistory('proj-other').undoDepth, 0);
+      edit(const RenameProject('other'), projectId: 'proj-other', w: w2);
+      expect(repo.commandHistory('proj-other').undoDepth, 1);
+      final c = repo.commandHistory('proj-u8d');
+      expect(c.undoDepth, 2);
+      undo();
+      expect(repo.commandHistory('proj-u8d').undoDepth, 1);
+      expect(repo.commandHistory('proj-other').undoDepth, 1);
+      expect(() => repo.commandHistory('missing-project'), _throwsCode('PROJECT_NOT_FOUND'));
+      expect(repo.commandHistory('proj-u8d').undoDepth, 1);
+    });
+
+    test('T9: external committed append is picked up and branch edit clears redo exactly', () {
+      final clipId = repo.read('proj-u8d')!.toJson()['sequences'][0]['tracks'][0]['items'][0]['id'] as String;
+      edit(SetClipOpacity(clipId, 0.3));
+      edit(SetClipOpacity(clipId, 0.6));
+      undo();
+      var c = repo.commandHistory('proj-u8d');
+      expect(c.undoDepth, 1);
+      expect(c.redoDepth, 1);
+      edit(SetClipOpacity(clipId, 0.8));
+      c = repo.commandHistory('proj-u8d');
+      expect(c.undoDepth, 2);
+      expect(c.redoDepth, 0);
+      // Second repository on the same file (external connection) commits.
+      final other = DocumentRepository.open(dbPath, ns);
+      try {
+        final w2 = other.acquireWriter('proj-u8d', 'owner-ext', expectedEpoch: writer.epoch);
+        final id = next();
+        other.edit(
+          writer: w2,
+          commandId: id,
+          receiptKey: id,
+          expectedRevision: other.read('proj-u8d')!.revision,
+          operation: SetClipOpacity(clipId, 0.2),
+        );
+        c = repo.commandHistory('proj-u8d');
+        expect(c.undoDepth, 3);
+        expect(c.undoCommandId, id);
+      } finally {
+        other.close();
+      }
+    });
+
+    test('T10: static redline guard - WAL, synchronous=FULL, user_version=9 intact', () {
+      final src = _lib('studio_store.dart').readAsStringSync();
+      expect(src.contains('PRAGMA journal_mode=WAL'), isTrue);
+      expect(src.contains('PRAGMA synchronous=FULL'), isTrue);
+      expect(src.contains('if (version > 9)'), isTrue);
+    });
+  });
 }
