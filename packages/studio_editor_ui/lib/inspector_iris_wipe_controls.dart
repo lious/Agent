@@ -1,16 +1,18 @@
-// Batch 4 Slice 1: inline "圆形虹膜擦除" (G9 irisWipe) Inspector controls.
-// Web-safe pure Flutter/Dart UI: zero dart:io, zero dart:ffi, zero modals.
+// Batch 4 Slice 1 / Slice M25: inline "圆形虹膜擦除" (G9 irisWipe) Inspector controls.
+// Pure Flutter/Dart Web-safe UI: EditingBayTokens dark bay, geometric preview, >=48dp touch, zero modals.
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_document/studio_document.dart' as doc;
 
 import 'professional_nle_adapter.dart';
 import 'professional_workbench_controller.dart';
+import 'workbench_editing_bay_theme.dart';
 
-const _touch = Size(48, 48);
-final _touchStyle = OutlinedButton.styleFrom(minimumSize: _touch);
+const _touch = Size(EditingBayTokens.minTouch, EditingBayTokens.minTouch);
 
 String _modeLabel(String mode) =>
     mode == 'close' ? '中心收合（close）' : '中心展开（open）';
+
+String _modeShortLabel(String mode) => mode == 'close' ? '中心收合' : '中心展开';
 
 class InspectorIrisWipeTransitionControls extends StatefulWidget {
   const InspectorIrisWipeTransitionControls({
@@ -69,6 +71,13 @@ class _InspectorIrisWipeTransitionControlsState
     _after.text = '${frames('after')}';
   }
 
+  void _applyPreset(int frames) {
+    setState(() {
+      _before.text = '$frames';
+      _after.text = '$frames';
+    });
+  }
+
   void _apply() {
     final leftId = _leftId;
     if (leftId == null) {
@@ -111,10 +120,160 @@ class _InspectorIrisWipeTransitionControlsState
     });
   }
 
+  Widget _buildStatusBadge(String? appliedMode) {
+    final active = appliedMode != null;
+    final label = active ? '已启用 · ${_modeShortLabel(appliedMode)}' : '未添加';
+    return Container(
+      key: const Key('inspector-iris-status-badge'),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: Color(
+          active ? EditingBayTokens.accent : EditingBayTokens.surfaceRaised,
+        ),
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+        border: Border.all(
+          color: Color(
+            active ? EditingBayTokens.accent : EditingBayTokens.hairline,
+          ),
+        ),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: Color(
+            active ? EditingBayTokens.onAccent : EditingBayTokens.textSecondary,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAperturePreview() {
+    final b = int.tryParse(_before.text.trim());
+    final a = int.tryParse(_after.text.trim());
+    final validRange = b != null && a != null && b >= 0 && a >= 0 && (b + a) > 0;
+    final isClose = _mode == 'close';
+    final durationText = validRange
+        ? '前 ${b}f + 后 ${a}f = 共 ${b + a}f'
+        : '前后帧数须为非负整数且不能同时为 0';
+
+    return Container(
+      key: const Key('inspector-iris-preview'),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(EditingBayTokens.surfaceRaised),
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+        border: Border.all(
+          color: Color(
+            validRange ? EditingBayTokens.hairline : EditingBayTokens.statusWarn,
+          ),
+        ),
+      ),
+      child: Wrap(
+        spacing: 10,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Container(
+            width: 44,
+            height: 32,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: const Color(EditingBayTokens.canvas),
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(
+                color: Color(
+                  isClose ? EditingBayTokens.accent : EditingBayTokens.hairline,
+                ),
+                width: isClose ? 2 : 1,
+              ),
+            ),
+            child: Container(
+              width: isClose ? 14 : 24,
+              height: isClose ? 14 : 24,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Color(
+                  isClose
+                      ? EditingBayTokens.surfaceRaised
+                      : EditingBayTokens.accent,
+                ),
+                border: Border.all(
+                  color: const Color(EditingBayTokens.accent),
+                  width: 2,
+                ),
+              ),
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                '方向示意：${_modeLabel(_mode)}',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: Color(EditingBayTokens.textPrimary),
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                durationText,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Color(
+                    validRange
+                        ? EditingBayTokens.textSecondary
+                        : EditingBayTokens.statusWarn,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _presetButton(int frames, String keyName) {
+    final b = int.tryParse(_before.text.trim());
+    final a = int.tryParse(_after.text.trim());
+    final selected = b == frames && a == frames;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: OutlinedButton(
+        key: Key(keyName),
+        onPressed: () => _applyPreset(frames),
+        style: OutlinedButton.styleFrom(
+          minimumSize: _touch,
+          backgroundColor: Color(
+            selected ? EditingBayTokens.accent : EditingBayTokens.surfaceRaised,
+          ),
+          foregroundColor: Color(
+            selected ? EditingBayTokens.onAccent : EditingBayTokens.textPrimary,
+          ),
+          side: BorderSide(
+            color: Color(
+              selected ? EditingBayTokens.accent : EditingBayTokens.hairline,
+            ),
+            width: selected ? 2 : 1,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+          ),
+        ),
+        child: Text('$frames+${frames}f'),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = widget.controller;
-    final scheme = Theme.of(context).colorScheme;
     final leftId = _leftId;
     _syncFromDocument(leftId);
     final existing =
@@ -124,22 +283,81 @@ class _InspectorIrisWipeTransitionControlsState
         ? null
         : (existing['parameters'] as Map)['mode'] as String?;
     final last = _last;
+    final cardBorderColor = Color(
+      appliedMode != null ? EditingBayTokens.accent : EditingBayTokens.hairline,
+    );
 
     Widget modeButton(String mode, String keyName, String label) {
       final selected = _mode == mode;
       final applied = appliedMode == mode;
-      return OutlinedButton(
-        key: Key(keyName),
-        onPressed: () => setState(() => _mode = mode),
-        style: OutlinedButton.styleFrom(
-          minimumSize: _touch,
-          backgroundColor: selected ? scheme.primaryContainer : null,
-          side: BorderSide(
-            width: selected ? 2 : 1,
-            color: selected ? scheme.primary : scheme.outline,
+      return Semantics(
+        button: true,
+        selected: selected,
+        child: OutlinedButton(
+          key: Key(keyName),
+          onPressed: () => setState(() => _mode = mode),
+          style: OutlinedButton.styleFrom(
+            minimumSize: _touch,
+            backgroundColor: Color(
+              selected
+                  ? EditingBayTokens.accent
+                  : EditingBayTokens.surfaceRaised,
+            ),
+            foregroundColor: Color(
+              selected
+                  ? EditingBayTokens.onAccent
+                  : EditingBayTokens.textPrimary,
+            ),
+            side: BorderSide(
+              width: selected ? 2 : 1,
+              color: Color(
+                selected ? EditingBayTokens.accent : EditingBayTokens.hairline,
+              ),
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+            ),
           ),
+          child: Text('$label${applied ? ' ●' : ''}'),
         ),
-        child: Text('$label${applied ? ' ●' : ''}'),
+      );
+    }
+
+    Widget buildFrameInputs() {
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final beforeField = TextField(
+            key: const Key('inspector-iris-before'),
+            controller: _before,
+            keyboardType: TextInputType.number,
+            onChanged: (_) => setState(() {}),
+            decoration: const InputDecoration(labelText: '切点前（工程帧）'),
+          );
+          final afterField = TextField(
+            key: const Key('inspector-iris-after'),
+            controller: _after,
+            keyboardType: TextInputType.number,
+            onChanged: (_) => setState(() {}),
+            decoration: const InputDecoration(labelText: '切点后（工程帧）'),
+          );
+          if (constraints.maxWidth < 260) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                beforeField,
+                const SizedBox(height: 8),
+                afterField,
+              ],
+            );
+          }
+          return Row(
+            children: [
+              Expanded(child: beforeField),
+              const SizedBox(width: 8),
+              Expanded(child: afterField),
+            ],
+          );
+        },
       );
     }
 
@@ -147,81 +365,171 @@ class _InspectorIrisWipeTransitionControlsState
       key: const Key('inspector-iris-section'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Divider(),
-        const Text(
-          '圆形虹膜擦除（Iris Wipe）studio.fx/irisWipeTransition@1.0.0',
-          style: TextStyle(fontWeight: FontWeight.w600),
-        ),
-        Text(
-          leftId == null
-              ? '未选中片段'
-              : '左片段：$leftId → 右片段：${rightId ?? "无相邻片段"}',
-          key: const Key('inspector-iris-pair'),
-        ),
-        Text(
-          appliedMode != null
-              ? '当前切点：圆形虹膜擦除 · ${_modeLabel(appliedMode)}'
-              : '当前切点：无圆形虹膜擦除转场',
-          key: const Key('inspector-iris-state'),
-        ),
-        Wrap(
-          spacing: 6,
-          runSpacing: 4,
-          children: [
-            modeButton('open', 'inspector-iris-mode-open', '中心展开（open）'),
-            modeButton('close', 'inspector-iris-mode-close', '中心收合（close）'),
-          ],
-        ),
-        Row(
-          children: [
-            Expanded(
-              child: TextField(
-                key: const Key('inspector-iris-before'),
-                controller: _before,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: '切点前（工程帧）'),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: TextField(
-                key: const Key('inspector-iris-after'),
-                controller: _after,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: '切点后（工程帧）'),
-              ),
-            ),
-          ],
-        ),
-        Wrap(
-          spacing: 8,
-          runSpacing: 4,
-          children: [
-            FilledButton(
-              key: const Key('inspector-iris-apply'),
-              style: FilledButton.styleFrom(minimumSize: _touch),
-              onPressed: _apply,
-              child: const Text('应用虹膜擦除'),
-            ),
-            OutlinedButton(
-              key: const Key('inspector-iris-remove'),
-              style: _touchStyle,
-              onPressed: existing == null ? null : _remove,
-              child: const Text('移除 Iris'),
-            ),
-          ],
-        ),
-        const Text(
-          '支持中心展开（open）/ 中心收合（close）两态切换，零弹窗；与其他转场或变速曲线互斥时显示拒绝码。不附加转场音频淡化。',
-          style: TextStyle(fontSize: 12),
-        ),
-        if (last != null)
-          Text(
-            last.message,
-            key: Key(
-              last.ok ? 'inspector-iris-status' : 'inspector-iris-error',
+        const SizedBox(height: 8),
+        Material(
+          color: const Color(EditingBayTokens.surface),
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+            side: BorderSide(color: cardBorderColor),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    const Text(
+                      '圆形虹膜擦除（Iris Wipe）studio.fx/irisWipeTransition@1.0.0',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: Color(EditingBayTokens.textPrimary),
+                      ),
+                    ),
+                    _buildStatusBadge(appliedMode),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  leftId == null
+                      ? '未选中片段'
+                      : '左片段：$leftId → 右片段：${rightId ?? "无相邻片段"}',
+                  key: const Key('inspector-iris-pair'),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Color(EditingBayTokens.textSecondary),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  appliedMode != null
+                      ? '当前切点：圆形虹膜擦除 · ${_modeLabel(appliedMode)}'
+                      : '当前切点：无圆形虹膜擦除转场',
+                  key: const Key('inspector-iris-state'),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Color(EditingBayTokens.textPrimary),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                _buildAperturePreview(),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    modeButton('open', 'inspector-iris-mode-open', '中心展开（open）'),
+                    modeButton('close', 'inspector-iris-mode-close', '中心收合（close）'),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    _presetButton(4, 'inspector-iris-preset-4'),
+                    _presetButton(6, 'inspector-iris-preset-6'),
+                    _presetButton(12, 'inspector-iris-preset-12'),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                buildFrameInputs(),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    FilledButton(
+                      key: const Key('inspector-iris-apply'),
+                      style: FilledButton.styleFrom(
+                        minimumSize: _touch,
+                        backgroundColor: const Color(EditingBayTokens.accent),
+                        foregroundColor: const Color(EditingBayTokens.onAccent),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(
+                            EditingBayTokens.cardRadius,
+                          ),
+                        ),
+                      ),
+                      onPressed: _apply,
+                      child: const Text('应用虹膜擦除'),
+                    ),
+                    OutlinedButton(
+                      key: const Key('inspector-iris-remove'),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: _touch,
+                        foregroundColor: const Color(
+                          EditingBayTokens.textPrimary,
+                        ),
+                        side: const BorderSide(
+                          color: Color(EditingBayTokens.hairline),
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(
+                            EditingBayTokens.cardRadius,
+                          ),
+                        ),
+                      ),
+                      onPressed: existing == null ? null : _remove,
+                      child: const Text('移除 Iris'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  '支持中心展开（open）/ 中心收合（close）两态切换，零弹窗；与其他转场或变速曲线互斥时显示拒绝码。不附加转场音频淡化。',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Color(EditingBayTokens.textSecondary),
+                  ),
+                ),
+                if (last != null) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(EditingBayTokens.surfaceRaised),
+                      borderRadius: BorderRadius.circular(
+                        EditingBayTokens.cardRadius,
+                      ),
+                      border: Border.all(
+                        color: Color(
+                          last.ok
+                              ? EditingBayTokens.statusOk
+                              : EditingBayTokens.statusError,
+                        ),
+                      ),
+                    ),
+                    child: Text(
+                      last.message,
+                      key: Key(
+                        last.ok
+                            ? 'inspector-iris-status'
+                            : 'inspector-iris-error',
+                      ),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Color(
+                          last.ok
+                              ? EditingBayTokens.statusOk
+                              : EditingBayTokens.statusError,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
+        ),
       ],
     );
   }
