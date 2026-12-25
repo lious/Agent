@@ -1,11 +1,13 @@
-// P0 UI Batch 6 Slice 1 (2026-12-18):
+// P0 UI Batch 6 Slice 1 (2026-12-18) + Slice M22 (2026-12-25):
 // Inline Inspector controls for Dissolve, LumaWipe, ClockWipe (G10), and ZoomTransition (G11).
-// Pure Flutter/Dart (zero dart:io/dart:ffi), de-formified Sliders & ChoiceChips, >= 48x48 dp targets.
+// Pure Web-safe Flutter/Dart, EditingBayTokens dark cards, responsive headers,
+// >= 48x48 dp touch targets, inline feedback with zero dialogs.
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_document/studio_document.dart' as doc;
 
 import 'professional_nle_adapter.dart';
 import 'professional_workbench_controller.dart';
+import 'workbench_editing_bay_theme.dart';
 
 class InspectorRemainingTransitionsControls extends StatefulWidget {
   const InspectorRemainingTransitionsControls({
@@ -59,7 +61,6 @@ class _InspectorRemainingTransitionsControlsState
       _zoomError = null;
     }
 
-    final scheme = Theme.of(context).colorScheme;
     final dissolve = c.dissolveForLeftClip(clipId);
     final luma = c.lumaWipeForLeftClip(clipId);
     final clock = c.clockWipeTransitionForLeftClip(clipId);
@@ -69,22 +70,21 @@ class _InspectorRemainingTransitionsControlsState
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _sectionCard(
-          scheme: scheme,
           key: const Key('inspector-dissolve-section'),
+          statusBadgeKey: const Key('inspector-dissolve-status-badge'),
           title: '交叉叠化转场（Dissolve）',
           active: dissolve != null,
+          activeDetail: '${_dissolveBefore}f/${_dissolveAfter}f',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _frameSlider(
-                scheme: scheme,
                 key: const Key('inspector-dissolve-before-slider'),
                 label: '前段帧数',
                 value: _dissolveBefore,
                 onChanged: (v) => setState(() => _dissolveBefore = v),
               ),
               _frameSlider(
-                scheme: scheme,
                 key: const Key('inspector-dissolve-after-slider'),
                 label: '后段帧数',
                 value: _dissolveAfter,
@@ -109,7 +109,6 @@ class _InspectorRemainingTransitionsControlsState
               ),
               if (_dissolveError != null)
                 _errorBanner(
-                  scheme,
                   const Key('inspector-dissolve-error'),
                   _dissolveError!,
                 ),
@@ -118,22 +117,21 @@ class _InspectorRemainingTransitionsControlsState
         ),
         const SizedBox(height: 8),
         _sectionCard(
-          scheme: scheme,
           key: const Key('inspector-luma-section'),
+          statusBadgeKey: const Key('inspector-luma-status-badge'),
           title: '亮度划像转场（Luma Wipe）',
           active: luma != null,
+          activeDetail: '柔边 ${_lumaSoftness.toStringAsFixed(2)}',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _frameSlider(
-                scheme: scheme,
                 key: const Key('inspector-luma-before-slider'),
                 label: '前段帧数',
                 value: _lumaBefore,
                 onChanged: (v) => setState(() => _lumaBefore = v),
               ),
               _frameSlider(
-                scheme: scheme,
                 key: const Key('inspector-luma-after-slider'),
                 label: '后段帧数',
                 value: _lumaAfter,
@@ -143,7 +141,10 @@ class _InspectorRemainingTransitionsControlsState
                 children: [
                   Text(
                     '柔边 ${_lumaSoftness.toStringAsFixed(2)}',
-                    style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: Color(EditingBayTokens.textSecondary),
+                    ),
                   ),
                   Expanded(
                     child: Slider(
@@ -157,17 +158,29 @@ class _InspectorRemainingTransitionsControlsState
                   ),
                 ],
               ),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 4,
                 children: [
-                  Text(
+                  const Text(
                     '反转亮度方向',
-                    style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: Color(EditingBayTokens.textSecondary),
+                    ),
                   ),
-                  Switch(
-                    key: const Key('inspector-luma-invert-switch'),
-                    value: _lumaInvert,
-                    onChanged: (v) => setState(() => _lumaInvert = v),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: EditingBayTokens.minTouch,
+                      minHeight: EditingBayTokens.minTouch,
+                    ),
+                    child: Switch(
+                      key: const Key('inspector-luma-invert-switch'),
+                      value: _lumaInvert,
+                      onChanged: (v) => setState(() => _lumaInvert = v),
+                    ),
                   ),
                 ],
               ),
@@ -191,16 +204,17 @@ class _InspectorRemainingTransitionsControlsState
                 },
               ),
               if (_lumaError != null)
-                _errorBanner(scheme, const Key('inspector-luma-error'), _lumaError!),
+                _errorBanner(const Key('inspector-luma-error'), _lumaError!),
             ],
           ),
         ),
         const SizedBox(height: 8),
         _sectionCard(
-          scheme: scheme,
           key: const Key('inspector-clock-section'),
+          statusBadgeKey: const Key('inspector-clock-status-badge'),
           title: '时钟划像转场（G10 Clock Wipe）',
           active: clock != null,
+          activeDetail: _clockDirection == 'clockwise' ? '顺时针' : '逆时针',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -209,26 +223,38 @@ class _InspectorRemainingTransitionsControlsState
                 runSpacing: 8,
                 children: [
                   for (final dir in doc.clockWipeTransitionDirections)
-                    SizedBox(
-                      height: 48,
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minWidth: EditingBayTokens.minTouch,
+                        minHeight: EditingBayTokens.minTouch,
+                      ),
                       child: ChoiceChip(
                         key: Key('inspector-clock-dir-$dir'),
                         label: Text(dir == 'clockwise' ? '顺时针' : '逆时针'),
                         selected: _clockDirection == dir,
-                        onSelected: (_) => setState(() => _clockDirection = dir),
+                        selectedColor: const Color(EditingBayTokens.accent),
+                        backgroundColor: const Color(
+                          EditingBayTokens.surfaceRaised,
+                        ),
+                        labelStyle: TextStyle(
+                          fontSize: 12,
+                          color: _clockDirection == dir
+                              ? const Color(EditingBayTokens.onAccent)
+                              : const Color(EditingBayTokens.textPrimary),
+                        ),
+                        onSelected: (_) =>
+                            setState(() => _clockDirection = dir),
                       ),
                     ),
                 ],
               ),
               _frameSlider(
-                scheme: scheme,
                 key: const Key('inspector-clock-before-slider'),
                 label: '前段帧数',
                 value: _clockBefore,
                 onChanged: (v) => setState(() => _clockBefore = v),
               ),
               _frameSlider(
-                scheme: scheme,
                 key: const Key('inspector-clock-after-slider'),
                 label: '后段帧数',
                 value: _clockAfter,
@@ -254,7 +280,6 @@ class _InspectorRemainingTransitionsControlsState
               ),
               if (_clockError != null)
                 _errorBanner(
-                  scheme,
                   const Key('inspector-clock-error'),
                   _clockError!,
                 ),
@@ -263,10 +288,11 @@ class _InspectorRemainingTransitionsControlsState
         ),
         const SizedBox(height: 8),
         _sectionCard(
-          scheme: scheme,
           key: const Key('inspector-zoom-section'),
+          statusBadgeKey: const Key('inspector-zoom-status-badge'),
           title: '缩放转场（G11 Zoom Transition）',
           active: zoom != null,
+          activeDetail: _zoomMode == 'zoomIn' ? '拉近放大' : '拉远缩小',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -275,26 +301,37 @@ class _InspectorRemainingTransitionsControlsState
                 runSpacing: 8,
                 children: [
                   for (final mode in doc.zoomTransitionModes)
-                    SizedBox(
-                      height: 48,
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minWidth: EditingBayTokens.minTouch,
+                        minHeight: EditingBayTokens.minTouch,
+                      ),
                       child: ChoiceChip(
                         key: Key('inspector-zoom-mode-$mode'),
                         label: Text(mode == 'zoomIn' ? '拉近放大' : '拉远缩小'),
                         selected: _zoomMode == mode,
+                        selectedColor: const Color(EditingBayTokens.accent),
+                        backgroundColor: const Color(
+                          EditingBayTokens.surfaceRaised,
+                        ),
+                        labelStyle: TextStyle(
+                          fontSize: 12,
+                          color: _zoomMode == mode
+                              ? const Color(EditingBayTokens.onAccent)
+                              : const Color(EditingBayTokens.textPrimary),
+                        ),
                         onSelected: (_) => setState(() => _zoomMode = mode),
                       ),
                     ),
                 ],
               ),
               _frameSlider(
-                scheme: scheme,
                 key: const Key('inspector-zoom-before-slider'),
                 label: '前段帧数',
                 value: _zoomBefore,
                 onChanged: (v) => setState(() => _zoomBefore = v),
               ),
               _frameSlider(
-                scheme: scheme,
                 key: const Key('inspector-zoom-after-slider'),
                 label: '后段帧数',
                 value: _zoomAfter,
@@ -319,7 +356,7 @@ class _InspectorRemainingTransitionsControlsState
                 },
               ),
               if (_zoomError != null)
-                _errorBanner(scheme, const Key('inspector-zoom-error'), _zoomError!),
+                _errorBanner(const Key('inspector-zoom-error'), _zoomError!),
             ],
           ),
         ),
@@ -328,52 +365,91 @@ class _InspectorRemainingTransitionsControlsState
   }
 
   Widget _sectionCard({
-    required ColorScheme scheme,
     required Key key,
+    required Key statusBadgeKey,
     required String title,
     required bool active,
+    required String activeDetail,
     required Widget child,
   }) => Container(
     key: key,
-    padding: const EdgeInsets.all(10),
-    decoration: BoxDecoration(
-      color: scheme.surfaceContainerHighest,
-      borderRadius: BorderRadius.circular(8),
-      border: Border.all(
-        color: active ? scheme.primary : scheme.outlineVariant,
+    child: Material(
+      color: const Color(EditingBayTokens.surface),
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+        side: BorderSide(
+          color: Color(
+            active ? EditingBayTokens.accent : EditingBayTokens.hairline,
+          ),
+        ),
       ),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              title,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: scheme.onSurface,
-              ),
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: Color(EditingBayTokens.textPrimary),
+                  ),
+                ),
+                Container(
+                  key: statusBadgeKey,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Color(
+                      active
+                          ? EditingBayTokens.accent
+                          : EditingBayTokens.surfaceRaised,
+                    ),
+                    borderRadius: BorderRadius.circular(
+                      EditingBayTokens.cardRadius,
+                    ),
+                    border: Border.all(
+                      color: Color(
+                        active
+                            ? EditingBayTokens.accent
+                            : EditingBayTokens.hairline,
+                      ),
+                    ),
+                  ),
+                  child: Text(
+                    active ? '已启用 · $activeDetail' : '未添加',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: Color(
+                        active
+                            ? EditingBayTokens.onAccent
+                            : EditingBayTokens.textSecondary,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
-            Text(
-              active ? '已启用' : '未添加',
-              style: TextStyle(
-                fontSize: 11,
-                color: active ? scheme.primary : scheme.onSurfaceVariant,
-              ),
-            ),
+            const SizedBox(height: 6),
+            child,
           ],
         ),
-        const SizedBox(height: 6),
-        child,
-      ],
+      ),
     ),
   );
 
   Widget _frameSlider({
-    required ColorScheme scheme,
     required Key key,
     required String label,
     required int value,
@@ -382,7 +458,10 @@ class _InspectorRemainingTransitionsControlsState
     children: [
       Text(
         '$label ${value}f',
-        style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+        style: const TextStyle(
+          fontSize: 11,
+          color: Color(EditingBayTokens.textSecondary),
+        ),
       ),
       Expanded(
         child: Slider(
@@ -406,8 +485,11 @@ class _InspectorRemainingTransitionsControlsState
   }) => Row(
     children: [
       Expanded(
-        child: SizedBox(
-          height: 48,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minWidth: EditingBayTokens.minTouch,
+            minHeight: EditingBayTokens.minTouch,
+          ),
           child: FilledButton(
             key: applyKey,
             onPressed: onApply,
@@ -417,8 +499,11 @@ class _InspectorRemainingTransitionsControlsState
       ),
       const SizedBox(width: 8),
       Expanded(
-        child: SizedBox(
-          height: 48,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minWidth: EditingBayTokens.minTouch,
+            minHeight: EditingBayTokens.minTouch,
+          ),
           child: OutlinedButton(
             key: removeKey,
             onPressed: hasExisting ? onRemove : null,
@@ -429,12 +514,23 @@ class _InspectorRemainingTransitionsControlsState
     ],
   );
 
-  Widget _errorBanner(ColorScheme scheme, Key key, String message) => Padding(
+  Widget _errorBanner(Key key, String message) => Padding(
     padding: const EdgeInsets.only(top: 6),
-    child: Text(
-      message,
-      key: key,
-      style: TextStyle(fontSize: 11, color: scheme.error),
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      decoration: BoxDecoration(
+        color: const Color(EditingBayTokens.surfaceRaised),
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+        border: Border.all(color: const Color(EditingBayTokens.statusError)),
+      ),
+      child: Text(
+        message,
+        key: key,
+        style: const TextStyle(
+          fontSize: 11,
+          color: Color(EditingBayTokens.statusError),
+        ),
+      ),
     ),
   );
 }
