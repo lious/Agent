@@ -656,13 +656,44 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
   final seqId = firstSeq?['id'] as String?;
   final tracks = (firstSeq?['tracks'] as List? ?? const []).cast<Map>();
 
+  bool isGapItem(Map item) =>
+      (item['id'] as String? ?? '').startsWith('pro-gap-');
+
   Map? firstClipOfKind(String kind) {
     for (final t in tracks) {
       if (t['kind'] != kind) continue;
       final items = (t['items'] as List? ?? const []).cast<Map>();
-      if (items.isNotEmpty) return items.first;
+      for (final item in items) {
+        if (!isGapItem(item)) return item;
+      }
     }
     return null;
+  }
+
+  ({Map? clip, String? gapId}) resolveClipAtPlayhead(String kind, Q pos) {
+    String? hitGapId;
+    for (final t in tracks) {
+      if (t['kind'] != kind) continue;
+      final items = (t['items'] as List? ?? const []).cast<Map>();
+      for (final item in items) {
+        final range = item['timelineRange'];
+        if (range is! Map) continue;
+        final rawStart = range['start'];
+        final rawDur = range['duration'];
+        if (rawStart is! Map || rawDur is! Map) continue;
+        final start = Q.fromJson(Map<String, dynamic>.from(rawStart));
+        final dur = Q.fromJson(Map<String, dynamic>.from(rawDur));
+        final end = start + dur;
+        if (pos >= start && pos < end) {
+          if (isGapItem(item)) {
+            hitGapId ??= item['id'] as String?;
+          } else {
+            return (clip: item, gapId: null);
+          }
+        }
+      }
+    }
+    return (clip: null, gapId: hitGapId);
   }
 
   // 1. Caption intent -> timeline.caption.set (preserves existing captions,
@@ -734,12 +765,120 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
     );
   }
 
-  // 3. Split intent -> timeline.clip.split on first video clip midpoint.
+  // 3. Ripple delete intent -> timeline.clip.rippleDelete (must match before normal delete).
+  if (trimmed.contains('波纹删除') ||
+      trimmed.contains('波纹删掉') ||
+      lower.contains('ripple delete')) {
+    final targetId = playhead != null
+        ? (() {
+            final hit = resolveClipAtPlayhead('video', playhead);
+            return (hit.clip?['id'] as String?) ??
+                hit.gapId ??
+                'agent-playhead-no-target';
+          })()
+        : (firstClipOfKind('video')?['id'] as String?);
+    if (targetId != null) {
+      return TimelineEditPlan(
+        planId: planId,
+        expectedRevision: rev,
+        mode: TimelinePlanMode.dryRun,
+        label: trimmed,
+        steps: [
+          TimelinePlanStep(
+            stepId: 's1-ripple-delete',
+            capabilityId: 'timeline.clip.rippleDelete',
+            args: {
+              'clipIds': [targetId],
+            },
+          ),
+        ],
+      );
+    }
+  }
+
+  // 4. Trim intent -> timeline.clip.trim (requires explicit front/back direction and playhead hit).
+  final isTrimIn = trimmed.contains('剪掉前半段') ||
+      trimmed.contains('删除播放头左侧') ||
+      trimmed.contains('裁掉开头到播放头');
+  final isTrimOut = trimmed.contains('剪掉后半段') ||
+      trimmed.contains('删除播放头右侧') ||
+      trimmed.contains('裁掉播放头到结尾');
+  if (isTrimIn != isTrimOut) {
+    if (playhead != null) {
+      final hit = resolveClipAtPlayhead('video', playhead);
+      final clip = hit.clip;
+      if (clip != null) {
+        final range = clip['timelineRange'] as Map;
+        final start =
+            Q.fromJson(Map<String, dynamic>.from(range['start'] as Map));
+        final dur =
+            Q.fromJson(Map<String, dynamic>.from(range['duration'] as Map));
+        final end = start + dur;
+        final delta = isTrimIn ? (playhead - start) : (playhead - end);
+        return TimelineEditPlan(
+          planId: planId,
+          expectedRevision: rev,
+          mode: TimelinePlanMode.dryRun,
+          label: trimmed,
+          steps: [
+            TimelinePlanStep(
+              stepId: 's1-trim',
+              capabilityId: 'timeline.clip.trim',
+              args: {
+                'clipId': clip['id'],
+                'edge': isTrimIn ? 'in' : 'out',
+                'delta': delta.toJson(),
+                'ripple': false,
+              },
+            ),
+          ],
+        );
+      }
+    }
+    return TimelineEditPlan(
+      planId: planId,
+      expectedRevision: rev,
+      mode: TimelinePlanMode.dryRun,
+      label: trimmed,
+      steps: const [
+        TimelinePlanStep(
+          stepId: 's1-unrecognized',
+          capabilityId: 'timeline.intent.unrecognized',
+          args: {},
+        ),
+      ],
+    );
+  }
+
+  // 5. Split intent -> timeline.clip.split (playhead hit when playhead != null; legacy midpoint when null).
   if (trimmed.contains('切分') ||
       trimmed.contains('分割') ||
       trimmed.contains('剪开') ||
       lower.contains('split') ||
       lower.contains('cut')) {
+    if (playhead != null) {
+      final hit = resolveClipAtPlayhead('video', playhead);
+      final targetId = (hit.clip?['id'] as String?) ??
+          hit.gapId ??
+          'agent-playhead-no-target';
+      return TimelineEditPlan(
+        planId: planId,
+        expectedRevision: rev,
+        mode: TimelinePlanMode.dryRun,
+        label: trimmed,
+        steps: [
+          TimelinePlanStep(
+            stepId: 's1-split',
+            capabilityId: 'timeline.clip.split',
+            args: {
+              'clipId': targetId,
+              'at': playhead.toJson(),
+              'rightClipId': '$targetId-r$sequence',
+            },
+          ),
+        ],
+      );
+    }
     final clip = firstClipOfKind('video');
     if (clip != null) {
       final range = clip['timelineRange'] as Map;
@@ -766,13 +905,20 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
     }
   }
 
-  // 4. Delete intent -> timeline.clip.delete on first video clip (requires approval).
+  // 6. Delete intent -> timeline.clip.delete (requires approval; playhead hit when playhead != null).
   if (trimmed.contains('删除') ||
       trimmed.contains('删掉') ||
       lower.contains('delete') ||
       lower.contains('remove')) {
-    final clip = firstClipOfKind('video');
-    if (clip != null) {
+    final targetId = playhead != null
+        ? (() {
+            final hit = resolveClipAtPlayhead('video', playhead);
+            return (hit.clip?['id'] as String?) ??
+                hit.gapId ??
+                'agent-playhead-no-target';
+          })()
+        : (firstClipOfKind('video')?['id'] as String?);
+    if (targetId != null) {
       return TimelineEditPlan(
         planId: planId,
         expectedRevision: rev,
@@ -782,21 +928,25 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
           TimelinePlanStep(
             stepId: 's1-delete',
             capabilityId: 'timeline.clip.delete',
-            args: {'clipId': clip['id']},
+            args: {'clipId': targetId},
           ),
         ],
       );
     }
   }
 
-  // 5. Audio gain intent -> timeline.audio.setClipGain on first audio clip.
+  // 7. Audio gain intent -> timeline.audio.setClipGain (playhead audio clip with safe fallback, +-N dB parsing).
   if (trimmed.contains('音量') ||
       trimmed.contains('增益') ||
       trimmed.contains('降音') ||
       lower.contains('gain') ||
       lower.contains('audio')) {
-    final clip = firstClipOfKind('audio');
+    final clip = (playhead != null
+            ? resolveClipAtPlayhead('audio', playhead).clip
+            : null) ??
+        firstClipOfKind('audio');
     if (clip != null) {
+      final gainArg = _parseGainDbArg(trimmed);
       return TimelineEditPlan(
         planId: planId,
         expectedRevision: rev,
@@ -806,7 +956,7 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
           TimelinePlanStep(
             stepId: 's1-gain',
             capabilityId: 'timeline.audio.setClipGain',
-            args: {'clipId': clip['id'], 'gainDb': -6.0},
+            args: {'clipId': clip['id'], 'gainDb': gainArg},
           ),
         ],
       );
@@ -846,6 +996,34 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
       ),
     ],
   );
+}
+
+Object _parseGainDbArg(String input) {
+  final match = RegExp(
+    r'([+-]?\d+(?:\.\d+)?)\s*(?:dB|db|DB|分贝)',
+  ).firstMatch(input);
+  if (match == null) return -6.0;
+  final raw = match.group(1)!;
+  var value = double.tryParse(raw);
+  if (value == null || !value.isFinite) return raw;
+  final hasExplicitSign = raw.startsWith('+') || raw.startsWith('-');
+  if (!hasExplicitSign) {
+    if (input.contains('降低') ||
+        input.contains('压低') ||
+        input.contains('减小') ||
+        input.contains('调低') ||
+        input.contains('降音')) {
+      value = -value;
+    } else if (input.contains('提高') ||
+        input.contains('增大') ||
+        input.contains('调高')) {
+      value = value.abs();
+    }
+  }
+  if (value < -60.0 || value > 20.0) {
+    return raw;
+  }
+  return value;
 }
 
 String? _extractPayloadAfterColon(String input) {
