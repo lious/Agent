@@ -83,3 +83,11 @@
 - **诚实范围声明**：本切片仅覆盖云端 Linux 静态检查（`flutter analyze --no-pub`）与 Flutter Widget 串行单测，不宣称物理真机、六端交互、PEC 闭环、I-023 关闭、默认导出启用 limiter 或直接 RTC 可用。
 - **修改记录**：
   - `2026-12-25 R1`（基线 `f7ae815d`）：初版纯规划文档，经自审确认两组总清单、剪映交互对齐、3 文件零冲突边界与 T1–T5 矩阵完整，提交 `Studio开发` 提请 4/4 审查，齐 4/4 前不编码。
+
+## 六、4/4 评审与云端 Linux RED → GREEN 实跑证据
+
+- **规划 R1 4/4 放行**：`12e1754f` 已获 `@啾啾`、`@字幕导出`、`@音频`、`@美术设计` 4/4 审查通过后开工。
+- **纯 RED 验证**：先落 `test/cross_device_project_handoff_panel_x17_20261225_test.dart`，未改生产代码前运行 `flutter test --no-pub test/cross_device_project_handoff_panel_x17_20261225_test.dart`，实测失败 `PURE_RED_EXIT_CODE=1`（缺少 `statusBadgeKey` / `quickJumpKey` / `copySummaryKey` / `copiedBadgeKey` / `buildDeterministicHandoffSummary`）。
+- **GREEN 静态检查**：`flutter analyze --no-pub lib/cross_device_project_handoff_panel.dart test/cross_device_project_handoff_panel_x17_20261225_test.dart` → `No issues found!`。
+- **GREEN 串行回归**：`flutter test --no-pub --concurrency=1` 串行通过 X17 `5/5` + X2 `6/6` + X3 `5/5` + X5 `5/5` + M4 `7/7` = **`28/28 All tests passed!`**。
+- **诚实口径**：以上证据仅限云端 Linux 静态检查与 Flutter Widget 单测，不宣称物理真机、六端全量、PEC、I-023 关闭、默认导出启用 limiter、直接 RTC 可用或任意 ASS 无损往返。
