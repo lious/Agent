@@ -5,6 +5,8 @@
 /// view MUST NEVER mutate it.
 library;
 
+import 'package:json_canonicalizer/json_canonicalizer.dart';
+
 final Expando<Map<String, dynamic>> internalDecodedCache =
     Expando<Map<String, dynamic>>('ProjectDocument.decoded');
 
@@ -144,4 +146,53 @@ String? replaceTopLevelAsciiStringField(
     }
   }
   return null;
+}
+
+/// U8d: structural deep equality of two decoded JSON values whose result is
+/// exactly `canonicalize(a) == canonicalize(b)` (RFC 8785), without building
+/// either canonical string.
+///
+/// Numbers follow the canonicalizer's ECMAScript normalization: `int` and
+/// `double` compare by IEEE-754 double value, `+0`/`-0` are equal, and an `int`
+/// that is not exactly representable as a double is rejected exactly as
+/// [canonicalize] rejects it. Map key order is irrelevant; List order matters.
+bool jsonValuesDeepEqual(dynamic a, dynamic b) {
+  if (identical(a, b)) return true;
+  if (a is Map) {
+    if (b is! Map || a.length != b.length) return false;
+    for (final entry in a.entries) {
+      final key = entry.key;
+      if (!b.containsKey(key)) return false;
+      if (!jsonValuesDeepEqual(entry.value, b[key])) return false;
+    }
+    return true;
+  }
+  if (a is List) {
+    if (b is! List || a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!jsonValuesDeepEqual(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  if (a is num) {
+    if (b is! num) return false;
+    final da = _canonicalDouble(a);
+    final db = _canonicalDouble(b);
+    // `==` treats +0 and -0 as equal, matching the canonical "0".
+    return da == db;
+  }
+  if (b is Map || b is List || b is num) return false;
+  return a == b;
+}
+
+double _canonicalDouble(num value) {
+  final d = value.toDouble();
+  if (value is int && (!d.isFinite || d.toInt() != value)) {
+    // Delegate to the canonicalizer so the exact same rejection is raised.
+    canonicalize(value);
+  }
+  if (!d.isFinite) {
+    canonicalize(value);
+  }
+  return d;
 }

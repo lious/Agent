@@ -297,6 +297,24 @@ final class ProjectDocument {
   String get hash =>
       _hash ??= 'sha256:${sha256.convert(utf8.encode(canonicalJson))}';
 
+  /// U8d: read-only structural comparison of `sequences` that is exactly
+  /// equivalent to `contentHash(toJson()['sequences']) ==
+  /// contentHash(other.toJson()['sequences'])`, without `toJson()` copies or
+  /// canonical hashing. Never exposes the internal decoded tree.
+  bool hasSameSequencesAs(ProjectDocument other) =>
+      jsonValuesDeepEqual(_root['sequences'], other._root['sequences']);
+
+  /// U8d: read-only `rootSequenceId` (equal to `toJson()['rootSequenceId']`).
+  String get rootSequenceId => _root['rootSequenceId'] as String;
+
+  /// U8d: read-only duration of `sequences[0]` (equal to
+  /// `Q.fromJson(toJson()['sequences'][0]['duration'])`).
+  Q get rootSequenceDuration => Q.fromJson(
+    Map<String, dynamic>.from(
+      (_root['sequences'] as List).first['duration'] as Map,
+    ),
+  );
+
   ProjectDocument withTitle(String title, BigInt revision) {
     if (revision.isNegative || revision > maxI64) {
       throw const StudioException('REVISION_OVERFLOW');
