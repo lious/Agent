@@ -46,6 +46,13 @@ class CrossDeviceProjectHandoffPanel extends StatefulWidget {
   static const panelKey = Key('cross-device-project-handoff-panel');
   static const readinessBannerKey = Key('cross-device-handoff-readiness');
   static const refreshKey = Key('cross-device-handoff-refresh');
+  static const applyUnpackedButtonKey = Key('x5-apply-unpacked-project-button');
+  static const dismissUnpackedButtonKey = Key(
+    'x5-dismiss-unpacked-project-button',
+  );
+  static const applyUnpackedSuccessKey = Key('x5-apply-unpacked-success');
+  static const applyUnpackedErrorKey = Key('x5-apply-unpacked-error');
+  static const jumpToRelinkButtonKey = Key('x5-jump-to-relink-button');
 
   static Key stepTabKey(CrossDeviceHandoffStep step) =>
       Key('cross-device-handoff-tab-${step.name}');
@@ -80,6 +87,67 @@ class CrossDeviceProjectHandoffPanel extends StatefulWidget {
 class _CrossDeviceProjectHandoffPanelState
     extends State<CrossDeviceProjectHandoffPanel> {
   late CrossDeviceHandoffStep _activeStep = widget.initialStep;
+  WorkbenchArchiveUiOutcome? _pendingUnpackedOutcome;
+  String? _lastAppliedSummary;
+  String? _applyUnpackedError;
+
+  void _handleArchiveUnpacked(WorkbenchArchiveUiOutcome outcome) {
+    widget.onUnpacked?.call(outcome);
+    if (!mounted) return;
+    if (outcome.ok && outcome.projectJson != null) {
+      setState(() {
+        _pendingUnpackedOutcome = outcome;
+        _lastAppliedSummary = null;
+        _applyUnpackedError = null;
+      });
+    }
+  }
+
+  void _dismissPendingUnpacked() {
+    setState(() {
+      _pendingUnpackedOutcome = null;
+      _applyUnpackedError = null;
+    });
+  }
+
+  void _applyPendingUnpacked() {
+    final pending = _pendingUnpackedOutcome;
+    final projectJson = pending?.projectJson;
+    if (pending == null || projectJson == null) return;
+
+    final previousRoot = widget.session.projectRoot;
+    final nextRoot = pending.outputPath?.trim();
+    if (nextRoot != null && nextRoot.isNotEmpty) {
+      widget.session.projectRoot = nextRoot;
+    }
+
+    final restored = widget.session.restoreProjectJson(
+      projectJson,
+      previousProjectRoot: previousRoot,
+    );
+    if (!restored) {
+      widget.session.projectRoot = previousRoot;
+      setState(() {
+        _lastAppliedSummary = null;
+        _applyUnpackedError =
+            '解包工程 JSON 校验失败，已按 fail-closed 回滚并保留当前工作台状态。';
+      });
+      return;
+    }
+
+    final clipsCount = widget.session.clips.length;
+    final migratedCount = widget.session.lastMigrationReport?.migratedCount ?? 0;
+    final offlineMedia = widget.session.offlineMediaIds.length;
+    final offlineCaptions = widget.session.captionSidecars
+        .where((c) => c.offline)
+        .length;
+    setState(() {
+      _pendingUnpackedOutcome = null;
+      _applyUnpackedError = null;
+      _lastAppliedSummary =
+          '已载入解包工程：$clipsCount 条片段、迁移 $migratedCount 条路径、离线素材 $offlineMedia 条、离线字幕 $offlineCaptions 条。';
+    });
+  }
 
   ComputeSessionScheduleSnapshot get _effectiveSchedule =>
       widget.computeSchedule ??
@@ -588,8 +656,183 @@ class _CrossDeviceProjectHandoffPanelState
             port: widget.archivePort,
             defaultArchivePath: widget.defaultArchivePath,
             defaultUnpackDirectory: widget.defaultUnpackDirectory,
-            onUnpacked: widget.onUnpacked,
+            onUnpacked: _handleArchiveUnpacked,
           ),
+          if (_pendingUnpackedOutcome != null) ...[
+            const SizedBox(height: 8),
+            _buildPendingUnpackedCard(_pendingUnpackedOutcome!),
+          ],
+          if (_applyUnpackedError != null) ...[
+            const SizedBox(height: 8),
+            _buildApplyUnpackedErrorBanner(_applyUnpackedError!),
+          ],
+          if (_lastAppliedSummary != null) ...[
+            const SizedBox(height: 8),
+            _buildAppliedSuccessBanner(_lastAppliedSummary!),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPendingUnpackedCard(WorkbenchArchiveUiOutcome outcome) {
+    final targetDir = outcome.outputPath?.trim();
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(EditingBayTokens.surface),
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+        border: Border.all(color: const Color(EditingBayTokens.accent)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text(
+            '已解包工程就绪',
+            style: TextStyle(
+              color: Color(EditingBayTokens.textPrimary),
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          if (targetDir != null && targetDir.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              '解包目录：$targetDir',
+              style: const TextStyle(
+                color: Color(EditingBayTokens.textSecondary),
+                fontSize: 11,
+              ),
+            ),
+          ],
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minWidth: EditingBayTokens.minTouch,
+                  minHeight: EditingBayTokens.minTouch,
+                ),
+                child: FilledButton(
+                  key: CrossDeviceProjectHandoffPanel.applyUnpackedButtonKey,
+                  onPressed: _applyPendingUnpacked,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(EditingBayTokens.accent),
+                    foregroundColor: const Color(EditingBayTokens.onAccent),
+                    minimumSize: const Size(
+                      EditingBayTokens.minTouch,
+                      EditingBayTokens.minTouch,
+                    ),
+                  ),
+                  child: const Text('载入到当前工作台'),
+                ),
+              ),
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minWidth: EditingBayTokens.minTouch,
+                  minHeight: EditingBayTokens.minTouch,
+                ),
+                child: OutlinedButton(
+                  key: CrossDeviceProjectHandoffPanel.dismissUnpackedButtonKey,
+                  onPressed: _dismissPendingUnpacked,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(EditingBayTokens.textPrimary),
+                    side: const BorderSide(
+                      color: Color(EditingBayTokens.hairline),
+                    ),
+                    minimumSize: const Size(
+                      EditingBayTokens.minTouch,
+                      EditingBayTokens.minTouch,
+                    ),
+                  ),
+                  child: const Text('暂不载入'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildApplyUnpackedErrorBanner(String message) {
+    return Container(
+      key: CrossDeviceProjectHandoffPanel.applyUnpackedErrorKey,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(EditingBayTokens.surface),
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+        border: Border.all(color: const Color(EditingBayTokens.statusError)),
+      ),
+      child: Text(
+        message,
+        style: const TextStyle(
+          color: Color(EditingBayTokens.statusError),
+          fontSize: 12,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAppliedSuccessBanner(String summary) {
+    final offlineTotal =
+        widget.session.offlineMediaIds.length +
+        widget.session.captionSidecars.where((c) => c.offline).length;
+    return Container(
+      key: CrossDeviceProjectHandoffPanel.applyUnpackedSuccessKey,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(EditingBayTokens.surface),
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+        border: Border.all(color: const Color(EditingBayTokens.statusOk)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            summary,
+            style: const TextStyle(
+              color: Color(EditingBayTokens.textPrimary),
+              fontSize: 12,
+            ),
+          ),
+          if (offlineTotal > 0) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minWidth: EditingBayTokens.minTouch,
+                  minHeight: EditingBayTokens.minTouch,
+                ),
+                child: OutlinedButton.icon(
+                  key: CrossDeviceProjectHandoffPanel.jumpToRelinkButtonKey,
+                  onPressed: () => setState(
+                    () => _activeStep = CrossDeviceHandoffStep.relink,
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(EditingBayTokens.accent),
+                    side: const BorderSide(
+                      color: Color(EditingBayTokens.accent),
+                    ),
+                    minimumSize: const Size(
+                      EditingBayTokens.minTouch,
+                      EditingBayTokens.minTouch,
+                    ),
+                  ),
+                  icon: const Icon(
+                    Icons.link_outlined,
+                    size: EditingBayTokens.iconSize,
+                  ),
+                  label: const Text('去重连离线素材'),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
