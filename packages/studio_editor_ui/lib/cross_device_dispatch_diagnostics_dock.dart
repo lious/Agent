@@ -4,6 +4,9 @@
 /// standalone/uncollected empty state when no live session telemetry exists.
 library;
 
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_editor_ui/cross_device_audit_handoff_comparator_strip.dart';
 import 'package:studio_editor_ui/cross_device_chunk_assembly_strip.dart';
@@ -35,6 +38,7 @@ import 'package:studio_peer_ui/compute_session_fleet_remediation_coordinator_bri
 import 'package:studio_peer_ui/compute_session_lease_watchdog.dart';
 import 'package:studio_peer_ui/compute_session_multi_workload_scheduler.dart';
 import 'package:studio_peer_ui/compute_session_peer_quarantine_planner.dart';
+import 'package:studio_peer_ui/compute_session_shell_telemetry_stream_bridge.dart';
 import 'package:studio_peer_ui/compute_workload_chunk_assembler.dart';
 import 'package:studio_peer_ui/compute_workload_execution_finalizer.dart';
 import 'package:studio_peer_ui/compute_workload_partition_planner.dart';
@@ -235,6 +239,200 @@ class CrossDeviceDiagnosticsData {
   }
 }
 
+/// Immutable reactive telemetry bundle consumed by
+/// [CrossDeviceDispatchDiagnosticsDock.bundleListenable].
+final class CrossDeviceDispatchLiveBundle {
+  const CrossDeviceDispatchLiveBundle({
+    this.data,
+    this.diagnosticsSnapshot,
+    this.connectedPeerCountOverride,
+    this.localRoleOverride,
+    this.lastErrorCode,
+    this.rejectedUpdateCount = 0,
+  });
+
+  final CrossDeviceDiagnosticsData? data;
+  final ComputeSessionDiagnosticsSnapshot? diagnosticsSnapshot;
+  final int? connectedPeerCountOverride;
+  final ComputeSessionRole? localRoleOverride;
+  final String? lastErrorCode;
+  final int rejectedUpdateCount;
+
+  // Hard-locked honesty invariants (never overridable).
+  bool get directRtcAvailable => false;
+  bool get sixPlatformVerified => false;
+  bool get previewExportConsistent => false;
+  bool get verifiedOnLinuxOnly => true;
+}
+
+/// 100% Web-safe fail-closed live session controller bridging real host
+/// [ComputeSessionTelemetryInputs] (or [ComputeSessionShellTelemetryStreamBridge])
+/// into [CrossDeviceDispatchDiagnosticsDock.bundleListenable].
+final class CrossDeviceDispatchLiveSessionController {
+  CrossDeviceDispatchLiveSessionController({
+    required this.sessionId,
+    this.initialRole = ComputeSessionRole.standalone,
+    this.heartbeatTimeoutMs = 5000,
+    this.chunkLeaseTtlMs = 15000,
+  });
+
+  final String sessionId;
+  final ComputeSessionRole initialRole;
+  final int heartbeatTimeoutMs;
+  final int chunkLeaseTtlMs;
+
+  final ValueNotifier<CrossDeviceDispatchLiveBundle?> _notifier =
+      ValueNotifier<CrossDeviceDispatchLiveBundle?>(null);
+  StreamSubscription<ComputeSessionTelemetryInputs?>? _streamSubscription;
+
+  int _acceptedUpdateCount = 0;
+  int _rejectedUpdateCount = 0;
+  String? _lastErrorCode;
+  bool _disposed = false;
+
+  ValueListenable<CrossDeviceDispatchLiveBundle?> get bundleListenable =>
+      _notifier;
+  int get acceptedUpdateCount => _acceptedUpdateCount;
+  int get rejectedUpdateCount => _rejectedUpdateCount;
+  String? get lastErrorCode => _lastErrorCode;
+  bool get isDisposed => _disposed;
+
+  // Hard-locked honesty invariants (never overridable).
+  bool get directRtcAvailable => false;
+  bool get sixPlatformVerified => false;
+  bool get previewExportConsistent => false;
+  bool get verifiedOnLinuxOnly => true;
+
+  /// Projects real host [telemetry] into [bundleListenable].
+  ///
+  /// Fail-closed:
+  /// - If [isDisposed], records `CONTROLLER_DISPOSED` and returns `false`.
+  /// - If projection throws [ArgumentError] (e.g., negative `snapshotAtMs`),
+  ///   preserves the previous valid bundle without dirty notifications,
+  ///   increments [rejectedUpdateCount], records `INVALID_TELEMETRY`, and
+  ///   returns `false`.
+  /// - If [telemetry] is `null` or produces no real artifact and
+  ///   [diagnosticsSnapshot] is `null`, emits `null` (honest standalone empty).
+  bool publishTelemetry({
+    required List<ComputePeerCapabilityProfile> peers,
+    required ComputeSessionTelemetryInputs? telemetry,
+    ComputeSessionRole? localRole,
+    ComputeSessionDiagnosticsSnapshot? diagnosticsSnapshot,
+  }) {
+    if (_disposed) {
+      _lastErrorCode = 'CONTROLLER_DISPOSED';
+      return false;
+    }
+
+    final effectiveRole = localRole ?? initialRole;
+    final CrossDeviceDiagnosticsData? projected;
+    try {
+      projected = CrossDeviceDiagnosticsData.fromSessionTelemetry(
+        sessionId: sessionId,
+        localRole: effectiveRole,
+        peers: peers,
+        telemetry: telemetry,
+        heartbeatTimeoutMs: heartbeatTimeoutMs,
+        chunkLeaseTtlMs: chunkLeaseTtlMs,
+      );
+    } on ArgumentError {
+      _rejectedUpdateCount += 1;
+      _lastErrorCode = 'INVALID_TELEMETRY';
+      return false;
+    }
+
+    _acceptedUpdateCount += 1;
+    _lastErrorCode = null;
+    if (projected == null && diagnosticsSnapshot == null) {
+      _notifier.value = null;
+      return true;
+    }
+
+    _notifier.value = CrossDeviceDispatchLiveBundle(
+      data: projected,
+      diagnosticsSnapshot: diagnosticsSnapshot,
+      connectedPeerCountOverride: peers.length,
+      localRoleOverride: effectiveRole,
+      lastErrorCode: null,
+      rejectedUpdateCount: _rejectedUpdateCount,
+    );
+    return true;
+  }
+
+  /// Subscribes to a [ComputeSessionShellTelemetryStreamBridge], projecting its
+  /// current [ComputeSessionShellTelemetryStreamBridge.latestTelemetry] once
+  /// and forwarding subsequent events (with fail-closed `onError` containment).
+  bool attachStreamBridge(
+    ComputeSessionShellTelemetryStreamBridge bridge, {
+    required List<ComputePeerCapabilityProfile> peers,
+    ComputeSessionRole? localRole,
+  }) {
+    if (_disposed) {
+      _lastErrorCode = 'CONTROLLER_DISPOSED';
+      return false;
+    }
+    publishTelemetry(
+      peers: peers,
+      telemetry: bridge.latestTelemetry,
+      localRole: localRole,
+    );
+    return attachTelemetryStream(
+      bridge.events,
+      peers: peers,
+      localRole: localRole,
+    );
+  }
+
+  /// Subscribes to a raw [ComputeSessionTelemetryInputs] stream with
+  /// fail-closed `onError` containment so stream faults never bubble to UI.
+  bool attachTelemetryStream(
+    Stream<ComputeSessionTelemetryInputs?> stream, {
+    required List<ComputePeerCapabilityProfile> peers,
+    ComputeSessionRole? localRole,
+  }) {
+    if (_disposed) {
+      _lastErrorCode = 'CONTROLLER_DISPOSED';
+      return false;
+    }
+    _streamSubscription?.cancel();
+    final frozenPeers = List<ComputePeerCapabilityProfile>.unmodifiable(peers);
+    _streamSubscription = stream.listen(
+      (ComputeSessionTelemetryInputs? telemetry) {
+        if (_disposed) return;
+        publishTelemetry(
+          peers: frozenPeers,
+          telemetry: telemetry,
+          localRole: localRole,
+        );
+      },
+      onError: (Object _, StackTrace _) {
+        if (_disposed) return;
+        _rejectedUpdateCount += 1;
+        _lastErrorCode = 'STREAM_ERROR';
+      },
+    );
+    return true;
+  }
+
+  /// Resets live telemetry back to honest standalone empty state (`null`).
+  /// Safe no-op after [dispose].
+  void resetToStandalone() {
+    if (_disposed) return;
+    _lastErrorCode = null;
+    _notifier.value = null;
+  }
+
+  /// Idempotent cleanup: cancels any stream subscription and disposes the
+  /// internal notifier exactly once.
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    _streamSubscription?.cancel();
+    _streamSubscription = null;
+    _notifier.dispose();
+  }
+}
+
 /// Inline collapsible cross-device dispatch & audit host mounted inside
 /// `DevicePairingPanel`.
 class CrossDeviceDispatchDiagnosticsDock extends StatefulWidget {
@@ -245,6 +443,8 @@ class CrossDeviceDispatchDiagnosticsDock extends StatefulWidget {
     required this.connectedPeerCount,
     this.data,
     this.diagnosticsSnapshot,
+    this.bundleListenable,
+    this.onResetLiveTelemetry,
     this.initiallyExpanded = false,
   });
 
@@ -262,6 +462,9 @@ class CrossDeviceDispatchDiagnosticsDock extends StatefulWidget {
   static const Key digestToggleKey = Key(
     'cross-device-diagnostics-digest-toggle',
   );
+  static const Key resetLiveButtonKey = Key(
+    'cross-device-dispatch-live-reset-button',
+  );
 
   static const List<String> honestyLocks = <String>[
     '直接 RTC 不可用（托管网络策略）',
@@ -274,6 +477,8 @@ class CrossDeviceDispatchDiagnosticsDock extends StatefulWidget {
   final int connectedPeerCount;
   final CrossDeviceDiagnosticsData? data;
   final ComputeSessionDiagnosticsSnapshot? diagnosticsSnapshot;
+  final ValueListenable<CrossDeviceDispatchLiveBundle?>? bundleListenable;
+  final VoidCallback? onResetLiveTelemetry;
   final bool initiallyExpanded;
 
   @override
@@ -417,7 +622,39 @@ class _CrossDeviceDispatchDiagnosticsDockState
 
   @override
   Widget build(BuildContext context) {
-    final d = widget.data;
+    final listenable = widget.bundleListenable;
+    if (listenable != null) {
+      return ValueListenableBuilder<CrossDeviceDispatchLiveBundle?>(
+        valueListenable: listenable,
+        builder: (
+          BuildContext context,
+          CrossDeviceDispatchLiveBundle? bundle,
+          Widget? _,
+        ) {
+          return _buildDockContent(
+            d: bundle?.data,
+            diagnosticsSnapshot: bundle?.diagnosticsSnapshot,
+            effectiveRole: bundle?.localRoleOverride ?? widget.localRole,
+            effectivePeerCount:
+                bundle?.connectedPeerCountOverride ?? widget.connectedPeerCount,
+          );
+        },
+      );
+    }
+    return _buildDockContent(
+      d: widget.data,
+      diagnosticsSnapshot: widget.diagnosticsSnapshot,
+      effectiveRole: widget.localRole,
+      effectivePeerCount: widget.connectedPeerCount,
+    );
+  }
+
+  Widget _buildDockContent({
+    required CrossDeviceDiagnosticsData? d,
+    required ComputeSessionDiagnosticsSnapshot? diagnosticsSnapshot,
+    required ComputeSessionRole effectiveRole,
+    required int effectivePeerCount,
+  }) {
     final hasAny = d != null && d.hasAnyArtifact;
     return Container(
       key: CrossDeviceDispatchDiagnosticsDock.dockKey,
@@ -463,7 +700,7 @@ class _CrossDeviceDispatchDiagnosticsDockState
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            '会话 ${widget.sessionId} · 角色 ${widget.localRole.name} · 在线远端节点 ${widget.connectedPeerCount}',
+                            '会话 ${widget.sessionId} · 角色 ${effectiveRole.name} · 在线远端节点 $effectivePeerCount',
                             style: const TextStyle(
                               fontSize: 11,
                               color: Color(EditingBayTokens.textSecondary),
@@ -517,8 +754,62 @@ class _CrossDeviceDispatchDiagnosticsDockState
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (widget.diagnosticsSnapshot != null)
-                    _buildReadinessCard(widget.diagnosticsSnapshot!),
+                  if (widget.onResetLiveTelemetry != null &&
+                      (hasAny || diagnosticsSnapshot != null))
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: InkWell(
+                          key: CrossDeviceDispatchDiagnosticsDock
+                              .resetLiveButtonKey,
+                          onTap: widget.onResetLiveTelemetry,
+                          borderRadius: BorderRadius.circular(6),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              minHeight: 48,
+                              minWidth: 48,
+                            ),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(EditingBayTokens.surface),
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(
+                                  color: const Color(EditingBayTokens.hairline),
+                                ),
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.refresh,
+                                    size: 16,
+                                    color: Color(EditingBayTokens.textPrimary),
+                                  ),
+                                  SizedBox(width: 6),
+                                  Text(
+                                    '清空实况',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(
+                                        EditingBayTokens.textPrimary,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (diagnosticsSnapshot != null)
+                    _buildReadinessCard(diagnosticsSnapshot),
                   !hasAny
                   ? Container(
                       key: CrossDeviceDispatchDiagnosticsDock.emptyStateKey,
