@@ -3,6 +3,9 @@
 /// merge strips. Pure Flutter Web-safe; zero burn-in; honest empty state.
 library;
 
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_document/caption_asr_field_merge_planner.dart';
 import 'package:studio_document/caption_bilingual_sidecar_audit.dart';
@@ -85,6 +88,17 @@ class CaptionDeliveryDiagnosticsData {
       importDiagnosticsInitialText != null ||
       importMergeDocument != null ||
       (asrExistingCues != null && asrCandidates != null);
+
+  /// Deterministic read-only evidence summary map for this diagnostics snapshot.
+  Map<String, Object?> toDeterministicEvidenceMap() =>
+      CaptionDeliveryDiagnosticsDock.buildDeterministicEvidenceMap(this);
+
+  /// Deterministic read-only JSON evidence summary string for this snapshot.
+  String toDeterministicEvidenceJson({bool pretty = true}) =>
+      CaptionDeliveryDiagnosticsDock.buildDeterministicEvidenceJson(
+        this,
+        pretty: pretty,
+      );
 }
 
 /// Inline collapsible caption delivery & sidecar audit host mounted inside
@@ -94,6 +108,7 @@ class CaptionDeliveryDiagnosticsDock extends StatefulWidget {
     super.key,
     this.data,
     this.initiallyExpanded = false,
+    this.onEvidenceJsonCopied,
   });
 
   static const int supportedStripCount = 9;
@@ -104,9 +119,105 @@ class CaptionDeliveryDiagnosticsDock extends StatefulWidget {
   static const Key emptyStateKey = Key(
     'caption-delivery-diagnostics-dock-empty',
   );
+  static const Key toggleEvidenceJsonKey = Key(
+    'caption-delivery-diagnostics-dock-toggle-json',
+  );
+  static const Key copyEvidenceJsonKey = Key(
+    'caption-delivery-diagnostics-dock-copy-json',
+  );
+  static const Key evidenceJsonPreviewKey = Key(
+    'caption-delivery-diagnostics-dock-json-preview',
+  );
+  static const Key copiedNoticeKey = Key(
+    'caption-delivery-diagnostics-dock-copied-notice',
+  );
 
   final CaptionDeliveryDiagnosticsData? data;
   final bool initiallyExpanded;
+  final ValueChanged<String>? onEvidenceJsonCopied;
+
+  /// Pure-Dart byte-deterministic read-only evidence summary map for the
+  /// current caption delivery & audit artifacts. Never fabricates passing data
+  /// and permanently locks all 6 sidecar caption honesty invariants.
+  static Map<String, Object?> buildDeterministicEvidenceMap(
+    CaptionDeliveryDiagnosticsData? data,
+  ) {
+    final d = data;
+    final hasExportReadinessGate =
+        d != null &&
+        d.readinessLabel != null &&
+        d.styleAudit != null &&
+        d.fpsAudit != null;
+    final hasSidecarBundleExport = d != null && d.bundleDocument != null;
+    final hasSidecarDeliveryManifest =
+        d != null &&
+        d.deliveryManifestLabel != null &&
+        d.readinessGate != null;
+    final hasSidecarDeliveryPackage =
+        d != null &&
+        (d.preassembledPackage != null ||
+            (d.deliveryPackageBaseName != null &&
+                d.deliveryManifest != null &&
+                d.deliveryBundle != null));
+    final hasSidecarRoundtripAudit = d != null && d.roundtripDocument != null;
+    final hasBilingualSidecarAudit = d != null && d.bilingualTrack != null;
+    final hasSidecarImportDiagnostics =
+        d != null && d.importDiagnosticsInitialText != null;
+    final hasSidecarImportMerge = d != null && d.importMergeDocument != null;
+    final hasAsrFieldMerge =
+        d != null && d.asrExistingCues != null && d.asrCandidates != null;
+
+    final activeStrips = <String, bool>{
+      'exportReadinessGate': hasExportReadinessGate,
+      'sidecarBundleExport': hasSidecarBundleExport,
+      'sidecarDeliveryManifest': hasSidecarDeliveryManifest,
+      'sidecarDeliveryPackage': hasSidecarDeliveryPackage,
+      'sidecarRoundtripAudit': hasSidecarRoundtripAudit,
+      'bilingualSidecarAudit': hasBilingualSidecarAudit,
+      'sidecarImportDiagnostics': hasSidecarImportDiagnostics,
+      'sidecarImportMerge': hasSidecarImportMerge,
+      'asrFieldMerge': hasAsrFieldMerge,
+    };
+    final activeStripCount = activeStrips.values.where((v) => v).length;
+    final hasAnyArtifact = d != null && d.hasAnyArtifact;
+
+    return <String, Object?>{
+      'schema': 'studio.caption.delivery.evidence.v1',
+      'supportedStripCount': supportedStripCount,
+      'activeStripCount': activeStripCount,
+      'hasAnyArtifact': hasAnyArtifact,
+      'activeStrips': activeStrips,
+      'counts': <String, Object?>{
+        'bilingualAuditCount': d?.bilingualAudits.length ?? 0,
+        'asrExistingCueCount': d?.asrExistingCues?.length ?? 0,
+        'asrCandidateCount': d?.asrCandidates?.length ?? 0,
+        'hasPreassembledPackage': d?.preassembledPackage != null,
+        'hasImportDiagnosticsText': d?.importDiagnosticsInitialText != null,
+        'hasReadinessGate': d?.readinessGate != null,
+      },
+      'captionHonestyLocks': const <String, Object?>{
+        'sidecarOnlyZeroBurnIn': true,
+        'burnInToMp4OrPreview': false,
+        'asrOverwritesManualEdits': false,
+        'arbitraryAssLosslessRoundtrip': false,
+        'previewExportConsistent': false,
+        'verifiedOnCloudLinuxOnly': true,
+      },
+    };
+  }
+
+  /// Pure-Dart byte-deterministic JSON string encoding of
+  /// [buildDeterministicEvidenceMap].
+  static String buildDeterministicEvidenceJson(
+    CaptionDeliveryDiagnosticsData? data, {
+    bool pretty = true,
+  }) {
+    final map = buildDeterministicEvidenceMap(data);
+    if (pretty) {
+      return const JsonEncoder.withIndent('  ').convert(map);
+    }
+    return jsonEncode(map);
+  }
 
   @override
   State<CaptionDeliveryDiagnosticsDock> createState() =>
@@ -116,11 +227,24 @@ class CaptionDeliveryDiagnosticsDock extends StatefulWidget {
 class _CaptionDeliveryDiagnosticsDockState
     extends State<CaptionDeliveryDiagnosticsDock> {
   late bool _expanded = widget.initiallyExpanded;
+  bool _showEvidenceJson = false;
+  bool _copiedNoticeVisible = false;
+
+  Future<void> _copyEvidenceJson(String json) async {
+    await Clipboard.setData(ClipboardData(text: json));
+    widget.onEvidenceJsonCopied?.call(json);
+    if (!mounted) {
+      return;
+    }
+    setState(() => _copiedNoticeVisible = true);
+  }
 
   @override
   Widget build(BuildContext context) {
     final d = widget.data;
     final hasAny = d != null && d.hasAnyArtifact;
+    final evidenceJson = CaptionDeliveryDiagnosticsDock
+        .buildDeterministicEvidenceJson(d);
     return Container(
       key: CaptionDeliveryDiagnosticsDock.dockKey,
       margin: const EdgeInsets.only(top: 10),
@@ -186,8 +310,109 @@ class _CaptionDeliveryDiagnosticsDockState
           if (_expanded)
             Padding(
               padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-              child: !hasAny
-                  ? Container(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    alignment: WrapAlignment.end,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (_copiedNoticeVisible)
+                        Container(
+                          key: CaptionDeliveryDiagnosticsDock.copiedNoticeKey,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(EditingBayTokens.surface),
+                            borderRadius: BorderRadius.circular(4),
+                            border: Border.all(
+                              color: const Color(EditingBayTokens.accent),
+                            ),
+                          ),
+                          child: const Text(
+                            '已复制 JSON 摘要',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Color(EditingBayTokens.textPrimary),
+                            ),
+                          ),
+                        ),
+                      OutlinedButton(
+                        key: CaptionDeliveryDiagnosticsDock
+                            .toggleEvidenceJsonKey,
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(
+                            EditingBayTokens.minTouch,
+                            EditingBayTokens.minTouch,
+                          ),
+                          backgroundColor: const Color(
+                            EditingBayTokens.surface,
+                          ),
+                          foregroundColor: const Color(
+                            EditingBayTokens.textPrimary,
+                          ),
+                          side: const BorderSide(
+                            color: Color(EditingBayTokens.hairline),
+                          ),
+                        ),
+                        onPressed: () => setState(
+                          () => _showEvidenceJson = !_showEvidenceJson,
+                        ),
+                        child: Text(
+                          _showEvidenceJson ? '收起 JSON 摘要' : '查看 JSON 摘要',
+                        ),
+                      ),
+                      OutlinedButton(
+                        key: CaptionDeliveryDiagnosticsDock.copyEvidenceJsonKey,
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(
+                            EditingBayTokens.minTouch,
+                            EditingBayTokens.minTouch,
+                          ),
+                          backgroundColor: const Color(
+                            EditingBayTokens.surface,
+                          ),
+                          foregroundColor: const Color(
+                            EditingBayTokens.accent,
+                          ),
+                          side: const BorderSide(
+                            color: Color(EditingBayTokens.accent),
+                          ),
+                        ),
+                        onPressed: () => _copyEvidenceJson(evidenceJson),
+                        child: const Text('复制 JSON 摘要'),
+                      ),
+                    ],
+                  ),
+                  if (_showEvidenceJson) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      key: CaptionDeliveryDiagnosticsDock.evidenceJsonPreviewKey,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: const Color(EditingBayTokens.surface),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(
+                          color: const Color(EditingBayTokens.hairline),
+                        ),
+                      ),
+                      child: SelectableText(
+                        evidenceJson,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontFamily: 'monospace',
+                          color: Color(EditingBayTokens.textPrimary),
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 8),
+                  if (!hasAny)
+                    Container(
                       key: CaptionDeliveryDiagnosticsDock.emptyStateKey,
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
@@ -205,7 +430,8 @@ class _CaptionDeliveryDiagnosticsDockState
                         ),
                       ),
                     )
-                  : Column(
+                  else
+                    Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         if (d.readinessLabel != null &&
@@ -283,6 +509,8 @@ class _CaptionDeliveryDiagnosticsDockState
                           ),
                       ],
                     ),
+                ],
+              ),
             ),
         ],
       ),
