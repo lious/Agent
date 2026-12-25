@@ -8,9 +8,12 @@
 /// arbitrary ASS lossless roundtrip.
 library;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_document/studio_document.dart' as doc;
+import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
+
+enum _RoundtripCueDiffFilter { all, drifted, exact }
 
 class CaptionSidecarRoundtripAuditStrip extends StatefulWidget {
   const CaptionSidecarRoundtripAuditStrip({
@@ -28,6 +31,38 @@ class CaptionSidecarRoundtripAuditStrip extends StatefulWidget {
   final bool includeMotion;
   final ValueChanged<doc.CaptionSidecarRoundtripAuditReport>? onReportUpdated;
 
+  /// Pure deterministic audit summary text (zero timestamps, zero side effects)
+  /// carrying all 6 permanent honesty locks.
+  static String buildDeterministicAuditSummaryText(
+    doc.CaptionSidecarRoundtripAuditReport report,
+  ) {
+    final blockingCodes = report.blockingIssues.isEmpty
+        ? 'none'
+        : report.blockingIssues.map((e) => e.code).join(',');
+    return <String>[
+      'caption_sidecar_roundtrip_audit_summary',
+      'format=${report.format.name}',
+      'ready=${report.ready}',
+      'lossless=${report.lossless}',
+      'sourceCueCount=${report.sourceCueCount}',
+      'roundtrippedCueCount=${report.roundtrippedCueCount}',
+      'exactTextMatch=${report.exactTextMatch}',
+      'exactTimingMatch=${report.exactTimingMatch}',
+      'maxStartDriftMs=${report.maxStartDriftMs.toStringAsFixed(3)}',
+      'maxEndDriftMs=${report.maxEndDriftMs.toStringAsFixed(3)}',
+      'quantizedCueCount=${report.quantizedCueIds.length}',
+      'blockingIssueCodes=$blockingCodes',
+      'exportWarningCount=${report.exportWarnings.length}',
+      'importWarningCount=${report.importWarnings.length}',
+      'burnedIntoMp4OrPreview=false',
+      'claimsArbitraryAssLosslessRoundtrip=false',
+      'hasAnyRealDeviceVerification=false',
+      'sixPlatformVerified=false',
+      'previewExportConsistent=false',
+      'i023Closed=false',
+    ].join('\n');
+  }
+
   @override
   State<CaptionSidecarRoundtripAuditStrip> createState() =>
       _CaptionSidecarRoundtripAuditStripState();
@@ -37,7 +72,10 @@ class _CaptionSidecarRoundtripAuditStripState
     extends State<CaptionSidecarRoundtripAuditStrip> {
   static const Color _bgSurface = Color(EditingBayTokens.canvas);
   static const Color _bgCard = Color(EditingBayTokens.surface);
+  static const Color _bgRaised = Color(EditingBayTokens.surfaceRaised);
   static const Color _borderColor = Color(EditingBayTokens.hairline);
+  static const Color _accentPrimary = Color(EditingBayTokens.accent);
+  static const Color _onAccent = Color(EditingBayTokens.onAccent);
   static const Color _accentReady = Color(EditingBayTokens.statusOk);
   static const Color _accentWarn = Color(EditingBayTokens.statusWarn);
   static const Color _accentBlocked = Color(EditingBayTokens.statusError);
@@ -46,6 +84,8 @@ class _CaptionSidecarRoundtripAuditStripState
 
   late doc.CaptionFormat _format;
   late doc.CaptionSidecarRoundtripAuditReport _report;
+  _RoundtripCueDiffFilter _diffFilter = _RoundtripCueDiffFilter.all;
+  bool _copiedSummary = false;
 
   @override
   void initState() {
@@ -66,6 +106,7 @@ class _CaptionSidecarRoundtripAuditStripState
         oldWidget.fontPolicy != widget.fontPolicy ||
         oldWidget.includeMotion != widget.includeMotion) {
       _report = _evaluate();
+      _copiedSummary = false;
       widget.onReportUpdated?.call(_report);
     }
   }
@@ -83,6 +124,7 @@ class _CaptionSidecarRoundtripAuditStripState
     setState(() {
       _format = next;
       _report = _evaluate();
+      _copiedSummary = false;
     });
     widget.onReportUpdated?.call(_report);
   }
@@ -90,8 +132,33 @@ class _CaptionSidecarRoundtripAuditStripState
   void _rerunAudit() {
     setState(() {
       _report = _evaluate();
+      _copiedSummary = false;
     });
     widget.onReportUpdated?.call(_report);
+  }
+
+  Future<void> _copyDeterministicSummary() async {
+    final summary =
+        CaptionSidecarRoundtripAuditStrip.buildDeterministicAuditSummaryText(
+      _report,
+    );
+    await Clipboard.setData(ClipboardData(text: summary));
+    if (!mounted) return;
+    setState(() {
+      _copiedSummary = true;
+    });
+  }
+
+  void _selectFilter(_RoundtripCueDiffFilter next) {
+    setState(() {
+      _diffFilter = next;
+    });
+  }
+
+  bool _isDrifted(doc.CaptionRoundtripCueDiff diff, Set<String> quantizedSet) {
+    return !diff.textExact ||
+        !diff.timingExact ||
+        quantizedSet.contains(diff.cueId);
   }
 
   String _formatLabel(doc.CaptionFormat format) {
@@ -132,11 +199,72 @@ class _CaptionSidecarRoundtripAuditStripState
     return _accentWarn;
   }
 
+  Widget _buildFilterChip({
+    required Key key,
+    required String label,
+    required _RoundtripCueDiffFilter filter,
+  }) {
+    final selected = _diffFilter == filter;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minWidth: EditingBayTokens.minTouch,
+          minHeight: EditingBayTokens.minTouch,
+        ),
+        child: Material(
+          color: selected ? _accentPrimary : _bgRaised,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+            side: BorderSide(
+              color: selected ? _accentPrimary : _borderColor,
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            key: key,
+            onTap: () => _selectFilter(filter),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              child: Center(
+                widthFactor: 1,
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    color: selected ? _onAccent : _textPrimary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final report = _report;
     final statusColor = _statusColor(report);
     final quantizedSet = report.quantizedCueIds.toSet();
+    final driftedDiffs = report.cueDiffs
+        .where((d) => _isDrifted(d, quantizedSet))
+        .toList(growable: false);
+    final exactDiffs = report.cueDiffs
+        .where((d) => !_isDrifted(d, quantizedSet))
+        .toList(growable: false);
+    final List<doc.CaptionRoundtripCueDiff> visibleDiffs;
+    switch (_diffFilter) {
+      case _RoundtripCueDiffFilter.all:
+        visibleDiffs = report.cueDiffs;
+      case _RoundtripCueDiffFilter.drifted:
+        visibleDiffs = driftedDiffs;
+      case _RoundtripCueDiffFilter.exact:
+        visibleDiffs = exactDiffs;
+    }
 
     return Container(
       decoration: BoxDecoration(
@@ -148,36 +276,67 @@ class _CaptionSidecarRoundtripAuditStripState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            alignment: WrapAlignment.spaceBetween,
             children: [
-              const Expanded(
-                child: Text(
-                  '字幕边车往返保真度审计',
-                  style: TextStyle(
-                    color: _textPrimary,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                  ),
+              const Text(
+                '字幕边车往返保真度审计',
+                style: TextStyle(
+                  color: _textPrimary,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: statusColor.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: statusColor),
-                ),
-                child: Text(
-                  _statusHeadline(report),
-                  style: TextStyle(
-                    color: statusColor,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Container(
+                    key: const Key('roundtrip-status-badge'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: statusColor.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: statusColor),
+                    ),
+                    child: Text(
+                      _statusHeadline(report),
+                      style: TextStyle(
+                        color: statusColor,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
-                ),
+                  if (_copiedSummary)
+                    Container(
+                      key: const Key('roundtrip-copied-badge'),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _accentReady.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: _accentReady),
+                      ),
+                      child: const Text(
+                        '已复制往返审计摘要',
+                        style: TextStyle(
+                          color: _accentReady,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ],
           ),
@@ -188,56 +347,97 @@ class _CaptionSidecarRoundtripAuditStripState
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               for (final format in doc.CaptionFormat.values)
-                ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    minWidth: 64,
-                    minHeight: 48,
-                  ),
-                  child: InkWell(
-                    key: Key('roundtrip-format-chip-${_formatKeySuffix(format)}'),
-                    borderRadius: BorderRadius.circular(8),
-                    onTap: () => _selectFormat(format),
-                    child: Container(
-                      alignment: Alignment.center,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 12,
-                      ),
-                      decoration: BoxDecoration(
-                        color: _format == format
-                            ? _accentReady.withValues(alpha: 0.18)
-                            : _bgCard,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: _format == format ? _accentReady : _borderColor,
+                Semantics(
+                  button: true,
+                  selected: _format == format,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: 64,
+                      minHeight: EditingBayTokens.minTouch,
+                    ),
+                    child: Material(
+                      color: _format == format ? _accentPrimary : _bgCard,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(
+                          EditingBayTokens.cardRadius,
+                        ),
+                        side: BorderSide(
+                          color: _format == format
+                              ? _accentPrimary
+                              : _borderColor,
                         ),
                       ),
-                      child: Text(
-                        _formatLabel(format),
-                        style: TextStyle(
-                          color: _format == format ? _accentReady : _textPrimary,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        key: Key(
+                          'roundtrip-format-chip-${_formatKeySuffix(format)}',
+                        ),
+                        onTap: () => _selectFormat(format),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
+                          child: Center(
+                            widthFactor: 1,
+                            child: Text(
+                              _formatLabel(format),
+                              style: TextStyle(
+                                color: _format == format
+                                    ? _onAccent
+                                    : _textPrimary,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
               ConstrainedBox(
-                constraints: const BoxConstraints(minWidth: 120, minHeight: 48),
+                constraints: const BoxConstraints(
+                  minWidth: 120,
+                  minHeight: EditingBayTokens.minTouch,
+                ),
                 child: ElevatedButton(
                   key: const Key('roundtrip-rerun-btn'),
                   onPressed: _rerunAudit,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: _bgCard,
                     foregroundColor: _textPrimary,
-                    minimumSize: const Size(120, 48),
+                    minimumSize: const Size(120, EditingBayTokens.minTouch),
                     side: const BorderSide(color: _borderColor),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(
+                        EditingBayTokens.cardRadius,
+                      ),
                     ),
                   ),
                   child: const Text('重新审计往返保真度'),
+                ),
+              ),
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minWidth: 120,
+                  minHeight: EditingBayTokens.minTouch,
+                ),
+                child: OutlinedButton(
+                  key: const Key('roundtrip-copy-summary-btn'),
+                  onPressed: _copyDeterministicSummary,
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: _bgRaised,
+                    foregroundColor: _textPrimary,
+                    minimumSize: const Size(120, EditingBayTokens.minTouch),
+                    side: const BorderSide(color: _borderColor),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(
+                        EditingBayTokens.cardRadius,
+                      ),
+                    ),
+                  ),
+                  child: const Text('复制审计摘要'),
                 ),
               ),
             ],
@@ -247,7 +447,7 @@ class _CaptionSidecarRoundtripAuditStripState
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
               color: _bgCard,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
               border: Border.all(color: _borderColor),
             ),
             child: Wrap(
@@ -295,7 +495,9 @@ class _CaptionSidecarRoundtripAuditStripState
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
                 color: _accentBlocked.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(
+                  EditingBayTokens.cardRadius,
+                ),
                 border: Border.all(color: _accentBlocked),
               ),
               child: Column(
@@ -331,7 +533,9 @@ class _CaptionSidecarRoundtripAuditStripState
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
                 color: _bgCard,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(
+                  EditingBayTokens.cardRadius,
+                ),
                 border: Border.all(color: _borderColor),
               ),
               child: Column(
@@ -345,36 +549,95 @@ class _CaptionSidecarRoundtripAuditStripState
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  for (final diff in report.cueDiffs)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              '${diff.cueId} · 文本${diff.textExact ? "一致" : "差异"} · 时间${diff.timingExact ? "一致" : "量化漂移"}',
-                              style: TextStyle(
-                                color: quantizedSet.contains(diff.cueId)
-                                    ? _accentWarn
-                                    : _textPrimary,
-                                fontSize: 12,
-                                fontWeight: quantizedSet.contains(diff.cueId)
-                                    ? FontWeight.w600
-                                    : FontWeight.w400,
-                              ),
-                            ),
-                          ),
-                          Text(
-                            '起 ${diff.startDriftMs.toStringAsFixed(3)}ms / 止 ${diff.endDriftMs.toStringAsFixed(3)}ms',
-                            style: const TextStyle(
-                              color: _textMuted,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ],
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      _buildFilterChip(
+                        key: const Key('roundtrip-filter-all'),
+                        label: '全部 (${report.cueDiffs.length})',
+                        filter: _RoundtripCueDiffFilter.all,
                       ),
-                    ),
+                      _buildFilterChip(
+                        key: const Key('roundtrip-filter-drifted'),
+                        label: '仅漂移/差异 (${driftedDiffs.length})',
+                        filter: _RoundtripCueDiffFilter.drifted,
+                      ),
+                      _buildFilterChip(
+                        key: const Key('roundtrip-filter-exact'),
+                        label: '精确无损 (${exactDiffs.length})',
+                        filter: _RoundtripCueDiffFilter.exact,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  if (visibleDiffs.isEmpty)
+                    Container(
+                      key: const Key('roundtrip-filter-empty'),
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: _bgRaised,
+                        borderRadius: BorderRadius.circular(
+                          EditingBayTokens.cardRadius,
+                        ),
+                        border: Border.all(color: _borderColor),
+                      ),
+                      child: const Text(
+                        '当前筛选条件下无匹配字幕条目。',
+                        style: TextStyle(color: _textMuted, fontSize: 12),
+                      ),
+                    )
+                  else
+                    for (final diff in visibleDiffs)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: _bgRaised,
+                            borderRadius: BorderRadius.circular(
+                              EditingBayTokens.cardRadius,
+                            ),
+                            border: Border.all(
+                              color: _isDrifted(diff, quantizedSet)
+                                  ? _accentWarn.withValues(alpha: 0.55)
+                                  : _borderColor,
+                            ),
+                          ),
+                          child: Wrap(
+                            spacing: 10,
+                            runSpacing: 4,
+                            alignment: WrapAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                '${diff.cueId} · 文本${diff.textExact ? "一致" : "差异"} · 时间${diff.timingExact ? "一致" : "量化漂移"}',
+                                style: TextStyle(
+                                  color: quantizedSet.contains(diff.cueId)
+                                      ? _accentWarn
+                                      : _textPrimary,
+                                  fontSize: 12,
+                                  fontWeight: quantizedSet.contains(diff.cueId)
+                                      ? FontWeight.w600
+                                      : FontWeight.w400,
+                                ),
+                              ),
+                              Text(
+                                '起 ${diff.startDriftMs.toStringAsFixed(3)}ms / 止 ${diff.endDriftMs.toStringAsFixed(3)}ms',
+                                style: const TextStyle(
+                                  color: _textMuted,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                 ],
               ),
             ),
@@ -385,7 +648,9 @@ class _CaptionSidecarRoundtripAuditStripState
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
                 color: _accentWarn.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(
+                  EditingBayTokens.cardRadius,
+                ),
                 border: Border.all(color: _accentWarn.withValues(alpha: 0.6)),
               ),
               child: Column(

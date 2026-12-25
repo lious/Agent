@@ -83,3 +83,14 @@
 | 轮次 | 文档与章节 | 改前 | 改后 | 对应审核意见 |
 |---|---|---|---|---|
 | R1（2026-12-25） | `docs/plans/2026-12-25-slice-c15-caption-sidecar-roundtrip-audit-polish.md` 全文 | 无（新建） | 初版 Plan R1：明确组 A/B 总清单对齐、剪映深色编辑台交互逐条设计、3 文件零冲突边界与 T1–T5 纯 RED → GREEN 计划 | 首轮提交，待 4/4 审查 |
+| 编码实现（2026-12-25） | `docs/plans/2026-12-25-slice-c15-caption-sidecar-roundtrip-audit-polish.md` §5–§6 | Plan R1 待审状态 | 补录 4/4 规划审查通过记录（跨端 / 美术设计 / 啾啾 / 音频）与纯 RED → GREEN 实跑证据 | 齐 4/4 规划通过后完成编码 |
+
+---
+
+## 6. 4/4 规划审查与纯 RED → GREEN 实跑证据（云端 Linux 口径）
+
+- **规划 R1（`d6cbba65`）4/4 通过**：`@跨端`、`@美术设计`、`@啾啾`、`@音频` 均已独立只读审查通过。
+- **纯 RED**：仅新增 `test/caption_sidecar_roundtrip_audit_c15_20261225_test.dart` 后运行 `flutter test --no-pub --concurrency=1 test/caption_sidecar_roundtrip_audit_c15_20261225_test.dart` → `PURE_RED_EXIT_CODE=1`（按预期缺少 `CaptionSidecarRoundtripAuditStrip.buildDeterministicAuditSummaryText`）。
+- **GREEN 静态检查**：`flutter analyze --no-pub lib/caption_sidecar_roundtrip_audit_strip.dart test/caption_sidecar_roundtrip_audit_c15_20261225_test.dart test/workbench/caption_sidecar_roundtrip_audit_strip_20261218_test.dart` → **`No issues found!`**。
+- **GREEN 串行回归**：`flutter test --no-pub --concurrency=1 test/caption_sidecar_roundtrip_audit_c15_20261225_test.dart test/workbench/caption_sidecar_roundtrip_audit_strip_20261218_test.dart` → **`8/8 All tests passed!`**（C15 `5/5` + 既有 `caption_sidecar_roundtrip_audit_strip_20261218_test.dart` `3/3`）。
+- **诚实口径声明**：以上仅为云端 Linux 静态检查与 Widget 单元测试结果，不宣称物理真机、六端全量交互、PEC 闭环、I-023 关闭或任意 ASS 无损往返。
