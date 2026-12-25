@@ -7,9 +7,12 @@
 /// frames, and without claiming arbitrary ASS lossless roundtrip.
 library;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_document/studio_document.dart' as doc;
+import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
+
+enum _BilingualIssueFilter { all, blocking, warnings }
 
 class CaptionBilingualSidecarAuditStrip extends StatefulWidget {
   const CaptionBilingualSidecarAuditStrip({
@@ -21,6 +24,55 @@ class CaptionBilingualSidecarAuditStrip extends StatefulWidget {
     this.layoutRequest,
     this.onReportUpdated,
   });
+
+  static const List<String> permanentHonestyLocks = <String>[
+    'captionBurnInEnabled=false',
+    'arbitraryAssLosslessRoundtrip=false',
+    'asrCanOverwriteManualEdits=false',
+    'sourceCaptionCropClosed=true',
+    'previewExportConsistent=false',
+    'sixPlatformVerified=false',
+    'verifiedOnLinuxCpuOnly=true',
+  ];
+
+  static String buildDeterministicBilingualAuditSummaryText(
+    doc.BilingualCaptionSidecarAuditReport report,
+  ) {
+    String joinList(List<String> items) =>
+        items.isEmpty ? 'none' : items.join(',');
+
+    final lines = <String>[
+      'schema=studio.bilingualCaptionSidecarAuditSummary.v1',
+      'format=${report.format.name}',
+      'stack=${report.stack.name}',
+      'ready=${report.ready}',
+      'lossless=${report.lossless}',
+      'roundtrippedCues=${report.roundtrippedCueCount}/${report.cueCount}',
+      'primaryScripts=${joinList(report.primaryScripts)}',
+      'secondaryScripts=${joinList(report.secondaryScripts)}',
+      'combinedScripts=${joinList(report.combinedScripts)}',
+      'missingScripts=${joinList(report.missingScripts)}',
+      'resolvedAssFontFamily=${report.resolvedAssFontFamily ?? 'none'}',
+      'fallbackFontUsed=${report.fallbackFontUsed}',
+      'hasRtl=${report.hasRtl}',
+      'hasEmoji=${report.hasEmoji}',
+      'layoutChecked=${report.layoutChecked}',
+      'layoutCompressed=${report.layoutCompressed}',
+      'layoutClamped=${report.layoutClamped}',
+      'exactTextMatch=${report.exactTextMatch}',
+      'exactTimingMatch=${report.exactTimingMatch}',
+      'maxStartDriftMs=${report.maxStartDriftMs.toStringAsFixed(2)}',
+      'maxEndDriftMs=${report.maxEndDriftMs.toStringAsFixed(2)}',
+      'quantizedCueIds=${joinList(report.quantizedCueIds)}',
+      'blockingIssueCount=${report.blockingIssues.length}',
+      'warningCount=${report.warningDescriptions.length}',
+      for (final issue in report.blockingIssues)
+        'blocking=${issue.code}:${issue.description}',
+      for (final warning in report.warningDescriptions) 'warning=$warning',
+      ...permanentHonestyLocks,
+    ];
+    return lines.join('\n');
+  }
 
   final doc.BilingualSubtitleTrack track;
   final doc.CaptionFormat initialFormat;
@@ -38,17 +90,21 @@ class _CaptionBilingualSidecarAuditStripState
     extends State<CaptionBilingualSidecarAuditStrip> {
   static const Color _bgSurface = Color(EditingBayTokens.canvas);
   static const Color _bgCard = Color(EditingBayTokens.surface);
+  static const Color _bgRaised = Color(EditingBayTokens.surfaceRaised);
   static const Color _borderColor = Color(EditingBayTokens.hairline);
+  static const Color _accentPrimary = Color(EditingBayTokens.accent);
+  static const Color _onAccent = Color(EditingBayTokens.onAccent);
   static const Color _accentReady = Color(EditingBayTokens.statusOk);
   static const Color _accentWarn = Color(EditingBayTokens.statusWarn);
   static const Color _accentBlocked = Color(EditingBayTokens.statusError);
-  static const Color _accentInfo = Color(EditingBayTokens.accent);
   static const Color _textPrimary = Color(EditingBayTokens.textPrimary);
   static const Color _textMuted = Color(EditingBayTokens.textSecondary);
 
   late doc.CaptionFormat _format;
   late doc.BilingualStack _stack;
   late doc.BilingualCaptionSidecarAuditReport _report;
+  _BilingualIssueFilter _issueFilter = _BilingualIssueFilter.all;
+  bool _copiedSummary = false;
 
   @override
   void initState() {
@@ -72,6 +128,7 @@ class _CaptionBilingualSidecarAuditStripState
         oldWidget.fontPolicy != widget.fontPolicy ||
         oldWidget.layoutRequest != widget.layoutRequest) {
       _report = _evaluate();
+      _copiedSummary = false;
       widget.onReportUpdated?.call(_report);
     }
   }
@@ -90,6 +147,7 @@ class _CaptionBilingualSidecarAuditStripState
     setState(() {
       _format = next;
       _report = _evaluate();
+      _copiedSummary = false;
     });
     widget.onReportUpdated?.call(_report);
   }
@@ -98,6 +156,7 @@ class _CaptionBilingualSidecarAuditStripState
     setState(() {
       _stack = next;
       _report = _evaluate();
+      _copiedSummary = false;
     });
     widget.onReportUpdated?.call(_report);
   }
@@ -105,8 +164,28 @@ class _CaptionBilingualSidecarAuditStripState
   void _rerunAudit() {
     setState(() {
       _report = _evaluate();
+      _copiedSummary = false;
     });
     widget.onReportUpdated?.call(_report);
+  }
+
+  void _selectIssueFilter(_BilingualIssueFilter next) {
+    setState(() {
+      _issueFilter = next;
+      _copiedSummary = false;
+    });
+  }
+
+  Future<void> _copySummary() async {
+    final summary = CaptionBilingualSidecarAuditStrip
+        .buildDeterministicBilingualAuditSummaryText(_report);
+    await Clipboard.setData(ClipboardData(text: summary));
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _copiedSummary = true;
+    });
   }
 
   String _formatLabel(doc.CaptionFormat format) {
@@ -175,30 +254,42 @@ class _CaptionBilingualSidecarAuditStripState
     required bool selected,
     required VoidCallback onPressed,
   }) {
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-      child: OutlinedButton(
-        key: key,
-        onPressed: onPressed,
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size(48, 48),
-          backgroundColor: selected
-              ? _accentReady.withValues(alpha: 0.16)
-              : _bgCard,
-          foregroundColor: selected ? _accentReady : _textPrimary,
-          side: BorderSide(
-            color: selected ? _accentReady : _borderColor,
-            width: selected ? 1.5 : 1,
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minWidth: EditingBayTokens.minTouch,
+          minHeight: EditingBayTokens.minTouch,
         ),
-        child: Text(label),
+        child: OutlinedButton(
+          key: key,
+          onPressed: onPressed,
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size(
+              EditingBayTokens.minTouch,
+              EditingBayTokens.minTouch,
+            ),
+            backgroundColor: selected ? _accentPrimary : _bgCard,
+            foregroundColor: selected ? _onAccent : _textPrimary,
+            side: BorderSide(
+              color: selected ? _accentPrimary : _borderColor,
+              width: selected ? 1.5 : 1,
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          ),
+          child: Text(label),
+        ),
       ),
     );
   }
 
-  Widget _buildBadge(String text, Color color) {
+  Widget _buildBadge(String text, Color color, {Key? key}) {
     return Container(
+      key: key,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.14),
@@ -221,7 +312,7 @@ class _CaptionBilingualSidecarAuditStripState
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
         color: _bgCard,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
         border: Border.all(color: _borderColor),
       ),
       child: Column(
@@ -250,6 +341,19 @@ class _CaptionBilingualSidecarAuditStripState
   Widget build(BuildContext context) {
     final report = _report;
     final accent = _statusAccent(report);
+    final blockingCount = report.blockingIssues.length;
+    final warningCount = report.warningDescriptions.length;
+    final totalIssueCount = blockingCount + warningCount;
+
+    final showBlocking =
+        (_issueFilter == _BilingualIssueFilter.all ||
+            _issueFilter == _BilingualIssueFilter.blocking) &&
+        blockingCount > 0;
+    final showWarnings =
+        (_issueFilter == _BilingualIssueFilter.all ||
+            _issueFilter == _BilingualIssueFilter.warnings) &&
+        warningCount > 0;
+    final showEmptyFilterState = !showBlocking && !showWarnings;
 
     return Container(
       key: const Key('bilingual_caption_audit_strip'),
@@ -263,19 +367,30 @@ class _CaptionBilingualSidecarAuditStripState
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              const Expanded(
-                child: Text(
-                  '双语字幕边车预检与字形/安全区/往返审计',
-                  style: TextStyle(
-                    color: _textPrimary,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                  ),
+              const Text(
+                '双语字幕边车预检与字形/安全区/往返审计',
+                style: TextStyle(
+                  color: _textPrimary,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-              _buildBadge(_statusHeadline(report), accent),
+              _buildBadge(
+                _statusHeadline(report),
+                accent,
+                key: const Key('bilingual_caption_status_badge'),
+              ),
+              if (_copiedSummary)
+                _buildBadge(
+                  '已复制双语审计摘要',
+                  _accentReady,
+                  key: const Key('bilingual_caption_copied_badge'),
+                ),
             ],
           ),
           const SizedBox(height: 10),
@@ -303,21 +418,60 @@ class _CaptionBilingualSidecarAuditStripState
                   onPressed: () => _selectStack(stack),
                 ),
               ConstrainedBox(
-                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                constraints: const BoxConstraints(
+                  minWidth: EditingBayTokens.minTouch,
+                  minHeight: EditingBayTokens.minTouch,
+                ),
                 child: ElevatedButton(
                   key: const Key('bilingual_caption_rerun_audit_btn'),
                   onPressed: _rerunAudit,
                   style: ElevatedButton.styleFrom(
-                    minimumSize: const Size(48, 48),
-                    backgroundColor: _bgCard,
-                    foregroundColor: _textPrimary,
-                    side: const BorderSide(color: _borderColor),
+                    minimumSize: const Size(
+                      EditingBayTokens.minTouch,
+                      EditingBayTokens.minTouch,
+                    ),
+                    backgroundColor: _accentPrimary,
+                    foregroundColor: _onAccent,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(
+                        EditingBayTokens.cardRadius,
+                      ),
+                    ),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 14,
                       vertical: 12,
                     ),
                   ),
                   child: const Text('重新审计双语边车'),
+                ),
+              ),
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minWidth: EditingBayTokens.minTouch,
+                  minHeight: EditingBayTokens.minTouch,
+                ),
+                child: OutlinedButton(
+                  key: const Key('bilingual_caption_copy_summary_btn'),
+                  onPressed: _copySummary,
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(
+                      EditingBayTokens.minTouch,
+                      EditingBayTokens.minTouch,
+                    ),
+                    backgroundColor: _bgRaised,
+                    foregroundColor: _textPrimary,
+                    side: const BorderSide(color: _borderColor),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(
+                        EditingBayTokens.cardRadius,
+                      ),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                  ),
+                  child: const Text('复制双语审计摘要'),
                 ),
               ),
             ],
@@ -332,8 +486,8 @@ class _CaptionBilingualSidecarAuditStripState
                 'lossless: ${report.lossless}',
                 report.lossless ? _accentReady : _accentWarn,
               ),
-              if (report.hasRtl) _buildBadge('含 RTL 双向脚本', _accentInfo),
-              if (report.hasEmoji) _buildBadge('含 Emoji 字形', _accentInfo),
+              if (report.hasRtl) _buildBadge('含 RTL 双向脚本', _accentPrimary),
+              if (report.hasEmoji) _buildBadge('含 Emoji 字形', _accentPrimary),
               if (report.fallbackFontUsed)
                 _buildBadge('ASS 字体已回退', _accentWarn),
             ],
@@ -386,14 +540,67 @@ class _CaptionBilingualSidecarAuditStripState
               ),
             ],
           ),
-          if (report.blockingIssues.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              _buildToggleButton(
+                key: const Key('bilingual_caption_filter_all'),
+                label: '全部问题 ($totalIssueCount)',
+                selected: _issueFilter == _BilingualIssueFilter.all,
+                onPressed: () => _selectIssueFilter(_BilingualIssueFilter.all),
+              ),
+              _buildToggleButton(
+                key: const Key('bilingual_caption_filter_blocking'),
+                label: '仅阻断 ($blockingCount)',
+                selected: _issueFilter == _BilingualIssueFilter.blocking,
+                onPressed: () =>
+                    _selectIssueFilter(_BilingualIssueFilter.blocking),
+              ),
+              _buildToggleButton(
+                key: const Key('bilingual_caption_filter_warnings'),
+                label: '仅告警 ($warningCount)',
+                selected: _issueFilter == _BilingualIssueFilter.warnings,
+                onPressed: () =>
+                    _selectIssueFilter(_BilingualIssueFilter.warnings),
+              ),
+            ],
+          ),
+          if (showEmptyFilterState) ...[
+            const SizedBox(height: 10),
+            Container(
+              key: const Key('bilingual_caption_filter_empty'),
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: _bgRaised,
+                borderRadius: BorderRadius.circular(
+                  EditingBayTokens.cardRadius,
+                ),
+                border: Border.all(color: _borderColor),
+              ),
+              child: Text(
+                _issueFilter == _BilingualIssueFilter.blocking
+                    ? '当前筛选下无 Fail-Closed 阻断项。'
+                    : _issueFilter == _BilingualIssueFilter.warnings
+                        ? '当前筛选下无导出/导入告警。'
+                        : '当前双语边车审计无阻断或告警项。',
+                style: const TextStyle(color: _textMuted, fontSize: 12),
+              ),
+            ),
+          ],
+          if (showBlocking) ...[
             const SizedBox(height: 12),
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
                 color: _accentBlocked.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(
+                  EditingBayTokens.cardRadius,
+                ),
                 border: Border.all(
                   color: _accentBlocked.withValues(alpha: 0.5),
                 ),
@@ -425,14 +632,16 @@ class _CaptionBilingualSidecarAuditStripState
               ),
             ),
           ],
-          if (report.warningDescriptions.isNotEmpty) ...[
+          if (showWarnings) ...[
             const SizedBox(height: 10),
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
                 color: _bgCard,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(
+                  EditingBayTokens.cardRadius,
+                ),
                 border: Border.all(color: _borderColor),
               ),
               child: Column(
@@ -468,7 +677,7 @@ class _CaptionBilingualSidecarAuditStripState
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
               color: _bgCard,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
               border: Border.all(color: _borderColor),
             ),
             child: const Text(
