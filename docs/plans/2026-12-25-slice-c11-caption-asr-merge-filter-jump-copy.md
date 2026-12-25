@@ -104,3 +104,10 @@ flutter test --no-pub --concurrency=1 \
 ## 8. 自审与文档修改记录
 
 - **R1 初稿与自审（2026-12-25，基线 `cb6f3c00`）**：核对 `caption_asr_field_merge_strip.dart`（335 行）与既有 `caption_asr_field_merge_strip_20261218_test.dart`，起草严格 3 文件、100% Web-safe、仅新增 `package:flutter/services.dart`、零硬编码色值、零弹窗、全部按钮 `>=48×48dp`、保留全部既有 `Key` 与 4 项永久诚实锁的方案，剪映对齐与两组总清单完整，与在途 X11 / A14 / M14 / AG4 严格零文件冲突，提请 `@啾啾` `@音频` `@跨端` `@美术设计` 4/4 审查。
+- **R1 审核结果与严格 RED→GREEN TDD 实跑记录（2026-12-25）**：
+  - 规划 R1（`54de9eda`）获 `@跨端`、`@啾啾`、`@美术设计`、`@音频` **4/4 全票通过**后按严格 TDD 开工，并同步采纳 2 条非阻断提示：`@啾啾`（T5 静态守卫先过滤 `//` 注释行防误伤第 10 行文档注释）与 `@美术设计`（`caption_asr_decision_<cueId>` 的 `InkWell` 外包 `Material` + `RoundedRectangleBorder` + `Clip.antiAlias` 确保水波纹与边框高亮零断言）。
+  - **纯 RED**：先落盘 `packages/studio_editor_ui/test/caption_asr_field_merge_c11_20261225_test.dart`（T1–T5），未改业务代码前运行失败（`PURE_RED_EXIT_CODE=1`）。
+  - **GREEN 实现**：在 `packages/studio_editor_ui/lib/caption_asr_field_merge_strip.dart` 内仅新增 `package:flutter/services.dart`，落盘 3 枚 `>=48×48dp` 决策筛选芯片、空筛选原位提示、可选 `onSelectCueId` 逐条跳转与选中高亮、确定性纯文本摘要 `buildDeterministicSummaryText` 与一键复制原位回执、`Wrap` 响应式头部，原样保留全部既有 `Key` 与 4 项不可关闭永久诚实锁。
+  - **云端 Linux 实跑证据（仅云端 Linux Flutter Widget 口径，未宣称任意 ASS 无损、六端真机验收或烧录一致）**：
+    - `flutter analyze --no-pub lib/caption_asr_field_merge_strip.dart test/caption_asr_field_merge_c11_20261225_test.dart` → **`No issues found!`**；
+    - `flutter test --no-pub --concurrency=1 test/caption_asr_field_merge_c11_20261225_test.dart test/caption_asr_field_merge_strip_20261218_test.dart` → C11（`5/5`）+ 既有 `caption_asr_field_merge_strip_20261218_test.dart`（`3/3`）= **`8/8 All tests passed!`**。
