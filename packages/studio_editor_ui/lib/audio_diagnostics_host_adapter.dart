@@ -12,8 +12,11 @@
 ///   telemetry).
 library;
 
+import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier;
 import 'package:studio_audio_dsp/studio_audio_dsp.dart' as dsp;
 import 'package:studio_editor_ui/audio_diagnostics_dock.dart';
+// ignore: implementation_imports
+import 'package:studio_sdk/src/audio/i023_pulse_live_telemetry_collector.dart';
 // ignore: implementation_imports
 import 'package:studio_sdk/src/audio/i023_pulse_multi_run_soak_evaluator.dart';
 // ignore: implementation_imports
@@ -196,5 +199,210 @@ final class AudioDiagnosticsHostAdapter {
       v024ParityReport: parity,
       v024QualificationRecords: resolvedQualificationRecords,
     );
+  }
+}
+
+
+/// Slice A8: 100% Web-safe live session controller bridging
+/// [I023PulseLiveTelemetryCollector] and cached real V-024 DSP baselines to
+/// [AudioDiagnosticsDock] via [ValueListenable].
+///
+/// Honesty invariants:
+/// - Evaluates real V-024 DSP parity (and optional 4-slice qualification
+///   records) lazily at most once per session instead of re-running DSP on
+///   every PulseAudio snapshot.
+/// - On Web hosts (`isWebHost == true`), fail-closed rejects all PulseAudio
+///   snapshots with `WEB_HOST_PULSE_UNAVAILABLE` and keeps I-023 fields `null`.
+/// - After `dispose()`, all mutations fail closed safely without throwing.
+/// - Preserves all permanent I-023 & V-024 honesty locks.
+final class AudioDiagnosticsLiveSessionController {
+  AudioDiagnosticsLiveSessionController({
+    this.isWebHost = false,
+    double v024DurationSeconds =
+        AudioDiagnosticsHostAdapter.defaultV024DurationSeconds,
+    this.includeV024QualificationBundle = false,
+    List<I023PulseSoakRunInput>? baselineSoakRuns,
+    int maxActiveSamples =
+        I023PulseLiveTelemetryCollector.defaultMaxActiveSamples,
+    int maxCompletedRuns =
+        I023PulseLiveTelemetryCollector.defaultMaxCompletedRuns,
+  })  : _v024DurationSeconds =
+            AudioDiagnosticsHostAdapter._validateDurationSeconds(
+          v024DurationSeconds,
+        ),
+        _baselineSoakRuns = baselineSoakRuns == null || baselineSoakRuns.isEmpty
+            ? null
+            : List<I023PulseSoakRunInput>.unmodifiable(baselineSoakRuns),
+        _collector = I023PulseLiveTelemetryCollector(
+          maxActiveSamples: maxActiveSamples,
+          maxCompletedRuns: maxCompletedRuns,
+        );
+
+  final bool isWebHost;
+  final double _v024DurationSeconds;
+  final bool includeV024QualificationBundle;
+  final List<I023PulseSoakRunInput>? _baselineSoakRuns;
+  final I023PulseLiveTelemetryCollector _collector;
+  final ValueNotifier<AudioDiagnosticsBundleData?> _bundleNotifier =
+      ValueNotifier<AudioDiagnosticsBundleData?>(null);
+
+  dsp.V024AutomationManualGainParityReport? _cachedV024ParityReport;
+  List<dsp.V024SliceEvidenceRecord>? _cachedV024QualificationRecords;
+  int _v024EvaluationCount = 0;
+  bool _disposed = false;
+
+  /// Live listenable consumed by `AudioDiagnosticsDock(dataListenable: ...)`.
+  ValueListenable<AudioDiagnosticsBundleData?> get bundleListenable =>
+      _bundleNotifier;
+
+  /// Latest published snapshot, or `null` when empty/reset.
+  AudioDiagnosticsBundleData? get currentBundle => _bundleNotifier.value;
+
+  /// Underlying bounded fail-closed I-023 telemetry collector.
+  I023PulseLiveTelemetryCollector get collector => _collector;
+
+  /// Number of times real V-024 DSP verification was executed in this session
+  /// (0 before first accepted live capture; 1 thereafter).
+  int get v024EvaluationCount => _v024EvaluationCount;
+
+  // Permanent I-023 & V-024 honesty locks.
+  bool get i023Closed => false;
+  bool get canCloseI023 => false;
+  bool get singleRunPassIsSufficient => false;
+  bool get verifiedOnLinuxNullSinkOnly => true;
+  bool get provesPhysicalHardwareFix => false;
+  bool get defaultExportUsesLimiter => false;
+  bool get v024OfficialGateFlipped => false;
+
+  void _ensureV024BaselineCached() {
+    if (_cachedV024ParityReport != null) {
+      return;
+    }
+    final parity = AudioDiagnosticsHostAdapter._runRealV024Parity(
+      _v024DurationSeconds,
+    );
+    _cachedV024ParityReport = parity;
+    if (includeV024QualificationBundle) {
+      _cachedV024QualificationRecords =
+          AudioDiagnosticsHostAdapter._buildAllFourV024Records(
+        validatedDurationSeconds: _v024DurationSeconds,
+        slice3Report: parity,
+      );
+    }
+    _v024EvaluationCount += 1;
+  }
+
+  void _publishLiveSnapshot() {
+    _ensureV024BaselineCached();
+
+    final completedRuns = _collector.completedRuns;
+    final activeSamples = _collector.activeSamples;
+    final allSamples = <I023PulsePhaseSample>[
+      for (final run in completedRuns) ...run.samples,
+      ...activeSamples,
+    ];
+
+    I023PulseMultiRunSoakReport? closureSoakReport;
+    I023PulseMultiRunSoakReport? trendBaseline;
+    I023PulseMultiRunSoakReport? trendCandidate;
+    I023PulseSoakTrendComparisonReport? closureTrendReport;
+
+    if (completedRuns.isNotEmpty) {
+      final evaluatedCandidate = I023PulseMultiRunSoakEvaluator.evaluate(
+        completedRuns,
+      );
+      closureSoakReport = evaluatedCandidate;
+      if (_baselineSoakRuns != null && _baselineSoakRuns.isNotEmpty) {
+        trendBaseline = I023PulseMultiRunSoakEvaluator.evaluate(
+          _baselineSoakRuns,
+        );
+        trendCandidate = evaluatedCandidate;
+        closureTrendReport = I023PulseSoakTrendComparator.compare(
+          baseline: trendBaseline,
+          candidate: trendCandidate,
+        );
+      }
+    }
+
+    _bundleNotifier.value = AudioDiagnosticsBundleData(
+      underrunSamples: allSamples.isEmpty
+          ? null
+          : List<I023PulsePhaseSample>.unmodifiable(allSamples),
+      soakRuns: completedRuns.isEmpty ? null : completedRuns,
+      trendBaseline: trendBaseline,
+      trendCandidate: trendCandidate,
+      closureSoakReport: closureSoakReport,
+      closureTrendReport: closureTrendReport,
+      v024ParityReport: _cachedV024ParityReport,
+      v024QualificationRecords: _cachedV024QualificationRecords,
+    );
+  }
+
+  /// Validates and records one `PulsePlayback::publish` JSON snapshot.
+  ///
+  /// Fail-closed: rejects after `dispose()` (`CONTROLLER_DISPOSED`), on Web
+  /// hosts (`WEB_HOST_PULSE_UNAVAILABLE`), or on any invalid/forged Pulse
+  /// payload without emitting dirty notifications.
+  I023PulseSnapshotIngestResult recordPulseStatusJson(
+    Map<String, Object?> statusJson, {
+    required I023PulseLifecyclePhase phase,
+    required int timestampMs,
+  }) {
+    if (_disposed) {
+      return const I023PulseSnapshotIngestResult.rejected(
+        'CONTROLLER_DISPOSED',
+      );
+    }
+    if (isWebHost) {
+      return const I023PulseSnapshotIngestResult.rejected(
+        'WEB_HOST_PULSE_UNAVAILABLE',
+      );
+    }
+    final result = _collector.ingestPulseStatusJson(
+      statusJson,
+      phase: phase,
+      timestampMs: timestampMs,
+    );
+    if (result.accepted) {
+      _publishLiveSnapshot();
+    }
+    return result;
+  }
+
+  /// Seals the current non-empty active Pulse samples into a bounded soak run
+  /// and republishes derived I-023 soak/trend reports alongside cached V-024.
+  ///
+  /// Returns `null` fail-closed after `dispose()`, on Web hosts, or when the
+  /// active buffer is empty / `runId` is blank.
+  I023PulseSoakRunInput? completeRun({required String runId}) {
+    if (_disposed || isWebHost) {
+      return null;
+    }
+    final completed = _collector.finalizeCurrentRun(runId: runId);
+    if (completed == null) {
+      return null;
+    }
+    _publishLiveSnapshot();
+    return completed;
+  }
+
+  /// Clears captured live samples/runs and pushes `null` so
+  /// [AudioDiagnosticsDock] immediately returns to its honest empty state.
+  void resetLiveCapture() {
+    if (_disposed) {
+      return;
+    }
+    _collector.reset();
+    _bundleNotifier.value = null;
+  }
+
+  /// Idempotently disposes internal listeners. Post-dispose mutations fail
+  /// closed safely without throwing.
+  void dispose() {
+    if (_disposed) {
+      return;
+    }
+    _disposed = true;
+    _bundleNotifier.dispose();
   }
 }
