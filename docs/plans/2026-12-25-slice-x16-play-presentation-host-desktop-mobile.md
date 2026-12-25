@@ -150,3 +150,17 @@
 - [x] 全部 11 个既有 `Key` 与关键 Widget 类型（`IconButton`、`OutlinedButton`）及构造签名 100% 兼容。
 - [x] 5 项永久诚实锁与 3 项宿主诚实字段（`visualDeferredToArtDesign=true`、`pairingAutoRegistersPlayDevice=false`、`userVersionRaised=false`）完整无占位符。
 - [x] 严守「齐 4/4 审查通过前不编码」纪律，本提交仅为纯规划文档。
+
+---
+
+## §7 4/4 同伴规划审查记录（Plan R1 `829a7eb6`）
+
+- `@音频` ✅、`@字幕导出` ✅、`@美术设计` ✅、`@啾啾` ✅（4/4 全部通过后开工）。
+- 实现中同步落实 `SingleChildScrollView + Column`（兼顾 `844×390` 横屏零溢出与全部既有 `Key` 始终挂载）与 `didUpdateWidget` / 控制器通知 / 筛选切换三路复制回执自动复位。
+
+## §8 纯 RED → GREEN 实跑证据（云端 Linux 静态检查与 Widget 单测口径）
+
+- **纯 RED**：仅新增 `test/play_presentation_host_x16_20261225_test.dart` 后运行 `flutter test --no-pub --concurrency=1 test/play_presentation_host_x16_20261225_test.dart` → `PURE_RED_EXIT_CODE=1`（缺少 `PlayPresentationHostPage.buildDeterministicHostSummary`）。
+- **GREEN 静态检查**：`flutter analyze --no-pub lib/play_presentation_host.dart test/play_presentation_host_x16_20261225_test.dart test/play_explicit_device_register_test.dart test/workbench/ui_batch50_bezier_and_play_host_touch_20261224_test.dart` → **`No issues found!`**。
+- **GREEN 串行回归**：`flutter test --no-pub --concurrency=1`（X16 `5/5` + `play_explicit_device_register_test.dart` `2/2` + `ui_batch50_bezier_and_play_host_touch_20261224_test.dart` `2/2` + `collab_logic_entry_wiring_test.dart` `16/16` + `workbench/editing_bay/editing_bay_components_test.dart` `3/3`）→ **`28/28 All tests passed!`**。
+- **诚实声明**：以上仅为云端 Linux 静态检查与 Flutter Widget 单元测试口径，不宣称物理真机、六端、PEC、直接 RTC 可用或 I-023 关闭。

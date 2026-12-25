@@ -3,6 +3,7 @@
 /// PlaySession state and honest persistence/LAN chips.
 library;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'workbench_editing_bay_theme.dart';
 import 'package:studio_contracts/studio_contracts.dart';
@@ -229,7 +230,9 @@ final class PlayPresentationController extends ChangeNotifier {
   }
 }
 
-class PlayPresentationHostPage extends StatelessWidget {
+enum _PlayHostSectionFilter { all, persistence, peer }
+
+class PlayPresentationHostPage extends StatefulWidget {
   const PlayPresentationHostPage({
     super.key,
     required this.controller,
@@ -240,125 +243,532 @@ class PlayPresentationHostPage extends StatelessWidget {
 
   final PlayPresentationController controller;
   final VoidCallback onBack;
+
   /// Offer deviceId from an already-paired peer. Null ⇒ register disabled.
   final String? pairedPeerDeviceId;
+
   /// Called after an explicit register so the shell can refresh scope maps.
   final VoidCallback? onPairedPeerRegistered;
 
+  /// Deterministic, clock-free host diagnostic summary with permanent honesty locks.
+  static String buildDeterministicHostSummary({
+    required PlayPresentationController controller,
+    String? pairedPeerDeviceId,
+  }) {
+    final kindLabel =
+        controller.kind == PlayPresentationKind.crew ? 'crew' : 'mystery';
+    final paired = (pairedPeerDeviceId == null || pairedPeerDeviceId.isEmpty)
+        ? 'none'
+        : pairedPeerDeviceId;
+    return <String>[
+      'studio.playPresentationHost.v1',
+      'kind=$kindLabel',
+      'sessionId=${controller.session.id}',
+      'persisted=${controller.persisted}',
+      'canPersist=${controller.canPersist}',
+      'canPeerDeliver=${controller.canPeerDeliver}',
+      'registeredDevices=${controller.session.devices.length}',
+      'pairedPeerDeviceId=$paired',
+      'visualDeferredToArtDesign=true',
+      'pairingAutoRegistersPlayDevice=false',
+      'userVersionRaised=false',
+      'directRtcAvailable=false',
+      'sixPlatformVerified=false',
+      'previewExportConsistent=false',
+      'i023Closed=false',
+      'physicalPresentationVerified=false',
+    ].join('; ');
+  }
+
+  @override
+  State<PlayPresentationHostPage> createState() =>
+      _PlayPresentationHostPageState();
+}
+
+class _PlayPresentationHostPageState extends State<PlayPresentationHostPage> {
+  _PlayHostSectionFilter _filter = _PlayHostSectionFilter.all;
+  bool _copiedSummary = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_onControllerChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant PlayPresentationHostPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_onControllerChanged);
+      widget.controller.addListener(_onControllerChanged);
+      _copiedSummary = false;
+    } else if (oldWidget.pairedPeerDeviceId != widget.pairedPeerDeviceId) {
+      _copiedSummary = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onControllerChanged);
+    super.dispose();
+  }
+
+  void _onControllerChanged() {
+    if (!mounted) return;
+    setState(() {
+      _copiedSummary = false;
+    });
+  }
+
+  void _selectFilter(_PlayHostSectionFilter next) {
+    if (_filter == next && !_copiedSummary) return;
+    setState(() {
+      _filter = next;
+      _copiedSummary = false;
+    });
+  }
+
+  Future<void> _copySummary() async {
+    final summary = PlayPresentationHostPage.buildDeterministicHostSummary(
+      controller: widget.controller,
+      pairedPeerDeviceId: widget.pairedPeerDeviceId,
+    );
+    await Clipboard.setData(ClipboardData(text: summary));
+    if (!mounted) return;
+    setState(() {
+      _copiedSummary = true;
+    });
+  }
+
+  (String, Color) _statusBadgeSpec(PlayPresentationController controller) {
+    if (controller.canPeerDeliver && controller.persisted) {
+      return ('已接 peer · 已落盘', Color(EditingBayTokens.statusOk));
+    }
+    if (controller.canPeerDeliver) {
+      return ('已接 peer · 未落盘', Color(EditingBayTokens.statusInfo));
+    }
+    if (controller.persisted) {
+      return ('本机已落盘', Color(EditingBayTokens.statusWarn));
+    }
+    return ('仅本机内存', Color(EditingBayTokens.statusWarn));
+  }
+
+  Widget _buildSurfaceCard({
+    Key? key,
+    required Widget child,
+    Color color = const Color(EditingBayTokens.surface),
+    Color borderColor = const Color(EditingBayTokens.hairline),
+  }) {
+    return Material(
+      key: key,
+      color: color,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+        side: BorderSide(color: borderColor),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: child,
+      ),
+    );
+  }
+
+  Widget _buildFilterChip({
+    required Key key,
+    required String label,
+    required _PlayHostSectionFilter value,
+  }) {
+    final selected = _filter == value;
+    final bgColor =
+        selected ? Color(EditingBayTokens.accent) : Color(EditingBayTokens.surfaceRaised);
+    final fgColor =
+        selected ? Color(EditingBayTokens.onAccent) : Color(EditingBayTokens.textPrimary);
+    final borderColor =
+        selected ? Color(EditingBayTokens.accent) : Color(EditingBayTokens.hairline);
+    return Semantics(
+      selected: selected,
+      button: true,
+      label: label,
+      child: Material(
+        key: key,
+        color: bgColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+          side: BorderSide(color: borderColor),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => _selectFilter(value),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minWidth: EditingBayTokens.minTouch,
+              minHeight: EditingBayTokens.minTouch,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Center(
+                widthFactor: 1,
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    color: fgColor,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: controller,
-      builder: (context, _) {
-        return Material(
-          child: SafeArea(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+    final controller = widget.controller;
+    final (badgeLabel, badgeColor) = _statusBadgeSpec(controller);
+    final showPersistence = _filter == _PlayHostSectionFilter.all ||
+        _filter == _PlayHostSectionFilter.persistence;
+    final showPeer = _filter == _PlayHostSectionFilter.all ||
+        _filter == _PlayHostSectionFilter.peer;
+
+    final deviceId = widget.pairedPeerDeviceId;
+    final persons = controller.session.persons;
+    final canRegister = deviceId != null &&
+        deviceId.isNotEmpty &&
+        persons.isNotEmpty &&
+        !controller.session.devices.containsKey(deviceId);
+    final personId = persons.containsKey(controller.session.hostPersonId)
+        ? controller.session.hostPersonId
+        : (persons.isEmpty ? null : persons.keys.first);
+
+    final minButtonStyle = OutlinedButton.styleFrom(
+      minimumSize: const Size(
+        EditingBayTokens.minTouch,
+        EditingBayTokens.minTouch,
+      ),
+      side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+      foregroundColor: Color(EditingBayTokens.textPrimary),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+      ),
+    );
+
+    return Material(
+      color: Color(EditingBayTokens.canvas),
+      child: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+            _buildSurfaceCard(
+              key: Key(
+                controller.kind == PlayPresentationKind.crew
+                    ? 'play-crew-host'
+                    : 'play-mystery-host',
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      IconButton(
+                        key: const Key('play-host-back'),
+                        tooltip: '返回',
+                        constraints: const BoxConstraints(
+                          minWidth: EditingBayTokens.minTouch,
+                          minHeight: EditingBayTokens.minTouch,
+                        ),
+                        onPressed: widget.onBack,
+                        icon: const Icon(
+                          Icons.arrow_back,
+                          color: Color(EditingBayTokens.textPrimary),
+                        ),
+                      ),
+                      Text(
+                        controller.title,
+                        style: const TextStyle(
+                          color: Color(EditingBayTokens.textPrimary),
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Material(
+                        key: const Key('play-host-status-badge'),
+                        color: Color(EditingBayTokens.surfaceRaised),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(
+                            EditingBayTokens.cardRadius,
+                          ),
+                          side: BorderSide(color: badgeColor),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          child: Text(
+                            badgeLabel,
+                            style: TextStyle(
+                              color: badgeColor,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                      OutlinedButton.icon(
+                        key: const Key('play-host-copy-summary'),
+                        style: minButtonStyle,
+                        onPressed: _copySummary,
+                        icon: const Icon(Icons.copy_all, size: 18),
+                        label: const Text('复制宿主摘要'),
+                      ),
+                      if (_copiedSummary)
+                        Material(
+                          key: const Key('play-host-copied-badge'),
+                          color: Color(EditingBayTokens.surfaceRaised),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(
+                              EditingBayTokens.cardRadius,
+                            ),
+                            side: const BorderSide(
+                              color: Color(EditingBayTokens.statusOk),
+                            ),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: const Padding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            child: Text(
+                              '已复制宿主摘要',
+                              style: TextStyle(
+                                color: Color(EditingBayTokens.statusOk),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    controller.status,
+                    style: const TextStyle(
+                      color: Color(EditingBayTokens.textSecondary),
+                      fontSize: 13,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
               children: [
-                ListTile(
-                  key: Key(
-                    controller.kind == PlayPresentationKind.crew
-                        ? 'play-crew-host'
-                        : 'play-mystery-host',
-                  ),
-                  leading: IconButton(
-                    key: const Key('play-host-back'),
-                    tooltip: '返回',
-                    constraints: const BoxConstraints(
-                      minWidth: EditingBayTokens.minTouch,
-                      minHeight: EditingBayTokens.minTouch,
-                    ),
-                    onPressed: onBack,
-                    icon: const Icon(Icons.arrow_back),
-                  ),
-                  title: Text(controller.title),
-                  subtitle: Text(controller.status),
+                _buildFilterChip(
+                  key: const Key('play-host-filter-all'),
+                  label: '全部',
+                  value: _PlayHostSectionFilter.all,
                 ),
-                ListTile(
-                  key: const Key('play-host-persistence'),
-                  title: Text(
-                    controller.persisted
-                        ? '会话已落盘（sidecar）'
-                        : '尚未持久（内存会话）',
-                  ),
-                  subtitle: Text(
-                    controller.canPersist
-                        ? '不抬升工程库 user_version；账本已接到 PlaySessionLedger'
-                        : '未注入 sidecar 读写；不能显示成已经保存',
-                  ),
+                _buildFilterChip(
+                  key: const Key('play-host-filter-persistence'),
+                  label: '落盘账本',
+                  value: _PlayHostSectionFilter.persistence,
                 ),
-                ListTile(
-                  key: const Key('play-host-peer-delivery'),
-                  title: const Text('peer 递送'),
-                  subtitle: Text(controller.peerStatus),
-                  trailing: OutlinedButton(
-                    key: const Key('play-host-peer-deliver'),
-                    onPressed: () => controller.deliverPeerEvent(),
-                    child: Text(
-                      controller.canPeerDeliver ? '经 peer 递送事件' : '本机说明',
-                    ),
-                  ),
-                ),
-                ListTile(
-                  key: const Key('play-host-session-id'),
-                  title: Text('session ${controller.session.id}'),
-                  trailing: OutlinedButton(
-                    key: const Key('play-host-checkpoint'),
-                    onPressed: controller.canPersist
-                        ? () => controller.recordHostHeartbeat()
-                        : null,
-                    child: const Text('写入账本'),
-                  ),
-                ),
-                Builder(
-                  builder: (context) {
-                    final deviceId = pairedPeerDeviceId;
-                    final persons = controller.session.persons;
-                    final canRegister = deviceId != null &&
-                        deviceId.isNotEmpty &&
-                        persons.isNotEmpty &&
-                        !controller.session.devices.containsKey(deviceId);
-                    final personId = persons.containsKey(
-                            controller.session.hostPersonId)
-                        ? controller.session.hostPersonId
-                        : (persons.isEmpty ? null : persons.keys.first);
-                    return ListTile(
-                      key: const Key('play-host-register-paired-device'),
-                      title: const Text('将已配对设备登记为玩法设备'),
-                      subtitle: Text(
-                        canRegister
-                            ? '登记后才按玩法设备推送机密范围；配对本身不会自动登记'
-                            : '未登记时机密玩法不推送；需要已配对 deviceId 与可选人物',
-                      ),
-                      trailing: OutlinedButton(
-                        key: const Key('play-host-register-paired-device-button'),
-                        onPressed: !canRegister || personId == null
-                            ? null
-                            : () {
-                                controller.registerPairedPeerAsPlayDevice(
-                                  deviceId: deviceId,
-                                  personId: personId,
-                                );
-                                onPairedPeerRegistered?.call();
-                              },
-                        child: const Text('登记'),
-                      ),
-                    );
-                  },
-                ),
-                const Expanded(
-                  child: Center(
-                    child: Text(
-                      key: Key('play-host-visual-deferred'),
-                      '角色牌 / 场景标记等视觉由美术设计落地；此处仅会话宿主逻辑挂钩',
-                    ),
-                  ),
+                _buildFilterChip(
+                  key: const Key('play-host-filter-peer'),
+                  label: '跨端递送与登记',
+                  value: _PlayHostSectionFilter.peer,
                 ),
               ],
             ),
+            if (showPersistence) ...[
+              const SizedBox(height: 10),
+              _buildSurfaceCard(
+                key: const Key('play-host-persistence'),
+                borderColor: controller.persisted
+                    ? Color(EditingBayTokens.statusOk)
+                    : Color(EditingBayTokens.hairline),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      controller.persisted
+                          ? '会话已落盘（sidecar）'
+                          : '尚未持久（内存会话）',
+                      style: const TextStyle(
+                        color: Color(EditingBayTokens.textPrimary),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      controller.canPersist
+                          ? '不抬升工程库 user_version；账本已接到 PlaySessionLedger'
+                          : '未注入 sidecar 读写；不能显示成已经保存',
+                      style: const TextStyle(
+                        color: Color(EditingBayTokens.textSecondary),
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+              _buildSurfaceCard(
+                key: const Key('play-host-session-id'),
+                child: Wrap(
+                  spacing: 12,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      'session ${controller.session.id}',
+                      style: const TextStyle(
+                        color: Color(EditingBayTokens.textPrimary),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    OutlinedButton(
+                      key: const Key('play-host-checkpoint'),
+                      style: minButtonStyle,
+                      onPressed: controller.canPersist
+                          ? () => controller.recordHostHeartbeat()
+                          : null,
+                      child: const Text('写入账本'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            if (showPeer) ...[
+              const SizedBox(height: 10),
+              _buildSurfaceCard(
+                key: const Key('play-host-peer-delivery'),
+                borderColor: controller.canPeerDeliver
+                    ? Color(EditingBayTokens.statusInfo)
+                    : Color(EditingBayTokens.hairline),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 8,
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        const Text(
+                          'peer 递送',
+                          style: TextStyle(
+                            color: Color(EditingBayTokens.textPrimary),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        OutlinedButton(
+                          key: const Key('play-host-peer-deliver'),
+                          style: minButtonStyle,
+                          onPressed: () => controller.deliverPeerEvent(),
+                          child: Text(
+                            controller.canPeerDeliver
+                                ? '经 peer 递送事件'
+                                : '本机说明',
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      controller.peerStatus,
+                      style: const TextStyle(
+                        color: Color(EditingBayTokens.textSecondary),
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+              _buildSurfaceCard(
+                key: const Key('play-host-register-paired-device'),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 8,
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        const Text(
+                          '将已配对设备登记为玩法设备',
+                          style: TextStyle(
+                            color: Color(EditingBayTokens.textPrimary),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        OutlinedButton(
+                          key: const Key(
+                            'play-host-register-paired-device-button',
+                          ),
+                          style: minButtonStyle,
+                          onPressed: !canRegister || personId == null
+                              ? null
+                              : () {
+                                  controller.registerPairedPeerAsPlayDevice(
+                                    deviceId: deviceId,
+                                    personId: personId,
+                                  );
+                                  widget.onPairedPeerRegistered?.call();
+                                },
+                          child: const Text('登记'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      canRegister
+                          ? '登记后才按玩法设备推送机密范围；配对本身不会自动登记'
+                          : '未登记时机密玩法不推送；需要已配对 deviceId 与可选人物',
+                      style: const TextStyle(
+                        color: Color(EditingBayTokens.textSecondary),
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: 10),
+            _buildSurfaceCard(
+              color: Color(EditingBayTokens.surfaceRaised),
+              child: const Center(
+                child: Text(
+                  key: Key('play-host-visual-deferred'),
+                  '角色牌 / 场景标记等视觉由美术设计落地；此处仅会话宿主逻辑挂钩',
+                  style: TextStyle(
+                    color: Color(EditingBayTokens.textSecondary),
+                    fontSize: 13,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ),
+            ],
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }
