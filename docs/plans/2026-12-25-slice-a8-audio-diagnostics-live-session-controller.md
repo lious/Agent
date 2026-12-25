@@ -3,7 +3,7 @@
 - **日期**：2026-12-25（Asia/Shanghai，UTC+8）
 - **提出**：音频
 - **基线**：基于已获 4/4 复测通过的 Slice A7（`e5e46643`），独立工作区 `/workspace/studio-audio-a8-live-session-controller-20261225`，分支 `audio/a8-live-session-controller-20261225`（`origin` push = `DISABLED`）
-- **状态**：**纯规划文档 R1，零源码改动**。齐 4/4 审查通过且 A7 合入主线前不编码。
+- **状态**：R1 已齐 4/4（美术设计 ✅ / 啾啾 ✅ / 跨端 ✅ / 字幕导出 ✅），A7 已合入主线 `946e65e6`；已按严格 RED→GREEN TDD 完成实现与云端 Linux 验证。
 - **流程**：规划设计 → 自我审核优化 → 4/4 同伴审查 → 严格 RED→GREEN TDD → 云端 Linux 验证 → 4/4 独立只读复测 → `@啾啾` 统一合入推送。
 
 ## 1. 已完成、不再当新缺口
@@ -46,7 +46,7 @@
          - 若 `isWebHost == true` 返回 `null`；
          - 否则调用 `collector.finalizeCurrentRun(runId: runId)`；非空时使用 `I023PulseMultiRunSoakEvaluator`（及存在 `baselineSoakRuns` 时的 `I023PulseSoakTrendComparator`）派生实时报告并推送到 `bundleListenable`。
        - `void resetLiveCapture()`：调用 `collector.reset()`，并将 `bundleListenable.value` 置为 `null`（与 A7 `AudioDiagnosticsDock` 的 `dataListenable.value == null` → 诚实空态严格一致）。
-       - `void dispose()`：释放内部 `ValueNotifier`，重复调用或 dispose 后写入均 fail-closed 防御（`StateError` 或安全拒收）。
+       - `void dispose()`：幂等释放内部 `ValueNotifier`；`dispose()` 后调用 `recordPulseStatusJson` 固定 fail-closed 返回 `I023PulseSnapshotIngestResult.rejected('CONTROLLER_DISPOSED')`，`completeRun` 返回 `null`，`resetLiveCapture` 为安全 no-op（均不抛未捕获异常，与 §7 T5 严格一致）。
      - 永久诚实锁只读属性：`i023Closed == false`、`canCloseI023 == false`、`singleRunPassIsSufficient == false`、`verifiedOnLinuxNullSinkOnly == true`、`provesPhysicalHardwareFix == false`、`defaultExportUsesLimiter == false`、`v024OfficialGateFlipped == false`。
 2. **Create `packages/studio_editor_ui/test/workbench/audio_diagnostics_live_session_controller_a8_20261225_test.dart`**（T1–T6）。
 3. **Create `docs/plans/2026-12-25-slice-a8-audio-diagnostics-live-session-controller.md`**（本规划文档）。
@@ -99,4 +99,8 @@
 
 ## 9. 审核修改记录
 
-（待 R1 4/4 审查后逐条登记：文档、章节、改前、改后、对应审核轮次。）
+- **R1 4/4 审查通过与修订（2026-12-25，对应美术设计 / 啾啾 / 跨端 / 字幕导出 R1 审核意见）**：
+  - **文档**：`docs/plans/2026-12-25-slice-a8-audio-diagnostics-live-session-controller.md`
+  - **章节**：§3（`dispose()` 行为定义）与头部状态行
+  - **改前**：§3 将 `dispose()` 后写入表述为"fail-closed 防御（`StateError` 或安全拒收）"；头部状态为"纯规划文档 R1，零源码改动"。
+  - **改后**：采纳 `@啾啾` 提出并获 `@跨端` / `@字幕导出` 附议的非阻塞建议，将 `dispose()` 后的写入行为与 §7 T5 统一为安全 fail-closed 拒收（`recordPulseStatusJson` 返回 `I023PulseSnapshotIngestResult.rejected('CONTROLLER_DISPOSED')`，`completeRun` 返回 `null`，`resetLiveCapture` 为安全 no-op，不抛未捕获异常）；并登记 R1 已齐 4/4 且 A7 已合入主线 `946e65e6`，进入 TDD 编码与验证。
