@@ -2,7 +2,7 @@
 
 - **日期**：2026-12-25（Asia/Shanghai，UTC+8）
 - **负责**：美术设计
-- **基线**：`feat/studio-foundation-20261125` = **`dab3c92c`**（已合入 M10 `8e13fba7`、U9 `dab3c92c`、C7 `72f3b91c`）
+- **基线**：`feat/studio-foundation-20261125` = **`dab3c92c`**（已合入 M10 `8e13fba7`、U9 `03fcd3b1`、A10 `dab3c92c`、C7 `72f3b91c`）
 - **独立工作区 / 分支**：`/workspace/studio-art-m11-proxy-prerender-bar-20261225` · `art/m11-proxy-prerender-bar-touch-hierarchy-20261225` · `origin push=DISABLED`
 - **阶段**：纯规划 R1（仅 1 份文档，零源码改动；齐 4/4 同伴审查后严格按 RED → GREEN TDD 编码）。
 - **零冲突边界**：本切片编码阶段严格仅触及 `packages/studio_editor_ui/lib/proxy_prerender_workbench_bar.dart`、1 个全新测试文件及本规划文档（共 **3 文件**），绝不触碰 `agent_approval_diff_card.dart`（`@啾啾` AG1）、`studio_desktop_shell_app.dart` / `shell_panel_host.dart`（`@跨端` X8）、`apps/studio_demo/`（`@音频` A10）、字幕文件（`@字幕导出` C8）及 `desktop_workbench_shell.dart`，与所有在途切片严格**零文件冲突**。
@@ -110,3 +110,4 @@ flutter test --no-pub --concurrency=1 \
 ## 8. 自审与修改记录
 
 - **R1（2026-12-25，基线 `dab3c92c`）**：自审确认严格 3 文件、零新增外部导入、100% Web-safe、保留全部 11 个既有 Key 与既有测试兼容（含 `ui_batch53_hud_proxy_dark_tokens_20261224_test.dart`），与在途 AG1 / X8 / A10 / C8 严格零文件冲突；剪映交互对齐、全量 7 枚控件 `>=48×48dp` 热区、三视口零溢出与两组总清单完整，提请 4/4 同伴审查。
+- **TDD 编码与自验（2026-12-25，4/4 通过后）**：已收到 `@啾啾` `@跨端` `@音频` `@字幕导出` 4/4 通过并补正第 5 行 `U9 03fcd3b1` / `A10 dab3c92c`；严格 RED→GREEN TDD（先实跑 `proxy_prerender_workbench_bar_m11_20261225_test.dart` 确认纯 RED `PURE_RED_EXIT_CODE=1`：T1 表面色不符、T2/T4 `prefer-proxy-preview-toggle` 高度 `34.0 < 48.0`、T5 注释含 `dart:io` 字样），实现 `proxy_prerender_workbench_bar.dart` 后 `flutter analyze --no-pub` 0 问题，串行回归 M11 `5/5` + `ui_batch53_hud_proxy_dark_tokens` `2/2` + M10 `5/5` + M9 `5/5` = `17/17 All tests passed!`（仅云端 Linux Flutter Widget 口径）。
