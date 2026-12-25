@@ -1,5 +1,31 @@
 part of 'studio_store.dart';
 
+/// U8d: validated command-history cursor state for one project on this
+/// connection, keyed by PRAGMA data_version and project_heads.
+final class _CommandHistoryCache {
+  _CommandHistoryCache(
+    this.projectId,
+    this.dataVersion,
+    this.revision,
+    this.lastHash,
+    this.undo,
+    this.redo,
+  );
+  final String projectId;
+  final int dataVersion;
+  final int revision;
+  final String? lastHash;
+  final List<String> undo;
+  final List<({String target, String undoId})> redo;
+
+  CommandHistoryCursor cursor() => CommandHistoryCursor(
+    undo.lastOrNull,
+    redo.lastOrNull?.undoId,
+    undo.length,
+    redo.length,
+  );
+}
+
 /// Rebuildable cursor over immutable committed commands, never an in-memory truth.
 final class CommandHistoryCursor {
   const CommandHistoryCursor(
@@ -15,6 +41,84 @@ final class CommandHistoryCursor {
 extension CommandHistory on DocumentRepository {
   CommandHistoryCursor commandHistory(String projectId) {
     requireId(projectId);
+    // U8d: PRAGMA data_version changes iff ANOTHER connection committed. Writes
+    // on this connection are detected through project_heads instead.
+    final dataVersion =
+        _db.select('PRAGMA data_version').single.values.single as int;
+    final cache = _commandHistoryCache;
+    if (cache != null &&
+        cache.projectId == projectId &&
+        cache.dataVersion == dataVersion) {
+      final head = _db.select(
+        'SELECT revision,snapshot_hash FROM project_heads WHERE ns=? AND project_id=?',
+        [_ns, projectId],
+      );
+      if (head.length != 1) {
+        _clearCommandHistoryCache();
+        throw const StudioException('PROJECT_NOT_FOUND');
+      }
+      final headRevision = head.single['revision'] as int;
+      final headHash = head.single['snapshot_hash'] as String;
+      if (headRevision == cache.revision &&
+          (cache.revision == 0 || headHash == cache.lastHash)) {
+        return cache.cursor();
+      }
+      if (headRevision > cache.revision) {
+        // Only rows appended after the cached revision, same columns as the
+        // full scan, validated with exactly the same rules.
+        final rows = _db.select(
+          """
+      SELECT h.revision AS head_revision,h.snapshot_hash AS head_hash,
+       r.revision,r.parent_revision,r.snapshot_hash,c.id,c.expected_revision,
+       c.before_ref,c.after_ref,c.payload_json,c.input_hash
+      FROM project_heads h JOIN revisions r
+       ON r.ns=h.ns AND r.project_id=h.project_id
+      LEFT JOIN commands c ON c.ns=r.ns AND c.id=r.command_id
+       AND c.project_id=h.project_id
+      WHERE h.ns=? AND h.project_id=? AND r.revision>? ORDER BY r.revision
+    """,
+          [_ns, projectId, cache.revision],
+        );
+        final undo = List<String>.of(cache.undo);
+        final redo = List<({String target, String undoId})>.of(cache.redo);
+        try {
+          if (rows.isEmpty ||
+              rows.first['revision'] != cache.revision + 1 ||
+              rows.first['head_revision'] != headRevision ||
+              rows.first['head_hash'] != headHash ||
+              (cache.lastHash != null &&
+                  rows.first['before_ref'] != cache.lastHash)) {
+            throw const StudioException('HISTORY_INTEGRITY');
+          }
+          final state = _replayCommandHistoryRows(
+            projectId,
+            rows,
+            undo,
+            redo,
+            cache.revision,
+            cache.lastHash,
+          );
+          _commandHistoryCache = _CommandHistoryCache(
+            projectId,
+            dataVersion,
+            state.$1,
+            state.$2,
+            undo,
+            redo,
+          );
+          return _commandHistoryCache!.cursor();
+        } catch (_) {
+          // Never serve or extend a cursor that failed validation.
+          _clearCommandHistoryCache();
+          rethrow;
+        }
+      }
+      // Head moved backwards (rollback / external rewrite): rebuild.
+      _clearCommandHistoryCache();
+    } else if (cache != null) {
+      _clearCommandHistoryCache();
+    }
+    _commandHistoryFullScans++;
     // One SQL statement: head and journal see the SAME SQLite read snapshot,
     // including outside a writer transaction. No read path acquires a writer.
     final rows = _db.select(
@@ -32,8 +136,37 @@ extension CommandHistory on DocumentRepository {
     );
     if (rows.isEmpty) throw const StudioException('PROJECT_NOT_FOUND');
     final undo = <String>[], redo = <({String target, String undoId})>[];
-    var revision = 0;
-    String? lastHash;
+    final state = _replayCommandHistoryRows(
+      projectId,
+      rows,
+      undo,
+      redo,
+      0,
+      null,
+    );
+    final entry = _CommandHistoryCache(
+      projectId,
+      dataVersion,
+      state.$1,
+      state.$2,
+      undo,
+      redo,
+    );
+    _commandHistoryCache = entry;
+    return entry.cursor();
+  }
+
+  /// Replays journal [rows] onto [undo]/[redo] with the original validation.
+  (int, String?) _replayCommandHistoryRows(
+    String projectId,
+    List<Row> rows,
+    List<String> undo,
+    List<({String target, String undoId})> redo,
+    int startRevision,
+    String? startHash,
+  ) {
+    var revision = startRevision;
+    String? lastHash = startHash;
     for (final row in rows) {
       if (row['revision'] == null) continue;
       if (row['revision'] != revision + 1 ||
@@ -101,12 +234,7 @@ extension CommandHistory on DocumentRepository {
         (lastHash != null && lastHash != rows.first['head_hash'])) {
       throw const StudioException('HISTORY_INTEGRITY');
     }
-    return CommandHistoryCursor(
-      undo.lastOrNull,
-      redo.lastOrNull?.undoId,
-      undo.length,
-      redo.length,
-    );
+    return (revision, lastHash);
   }
 
   CommitReceipt undoCommand({
@@ -174,20 +302,21 @@ extension CommandHistory on DocumentRepository {
     final revision = row['expected_revision'] as int;
     final savedBefore = image('before_ref', revision);
     final savedAfter = image('after_ref', revision + 1);
-    // U6: decode each document once; contents() previously decoded twice more.
-    String contentsOf(Map<String, dynamic> json) =>
-        contentHash(json..remove('revision'));
-    final beforeJson = before.toJson();
-    final beforeRevision = BigInt.parse(beforeJson['revision'] as String);
-    if (contentsOf(beforeJson) != contentsOf(savedAfter.toJson())) {
+    // U8d: the saved after-image carries revision expected_revision + 1, and the
+    // current head carries before.revision. Re-stamping only the revision of the
+    // saved after-image through the U8c withTitle fast path yields a canonical
+    // JSON that equals `before.canonicalJson` iff every non-revision field
+    // (including title) is byte-for-byte identical, i.e. exactly the previous
+    // `contentHash(json..remove('revision'))` comparison, without two full
+    // toJson() copies and two full canonical hashes.
+    final beforeRevision = before.revision;
+    if (savedAfter.title != before.title ||
+        savedAfter.withTitle(savedAfter.title, beforeRevision).canonicalJson !=
+            before.canonicalJson) {
       throw const StudioException('UNDO_CONFLICT');
     }
-    final savedBeforeJson = savedBefore.toJson();
     return (
-      savedBefore.withTitle(
-        savedBeforeJson['title'] as String,
-        beforeRevision,
-      ),
+      savedBefore.withTitle(savedBefore.title, beforeRevision),
       savedBefore,
     );
   }
