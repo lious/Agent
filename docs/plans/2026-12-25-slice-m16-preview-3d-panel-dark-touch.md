@@ -98,4 +98,8 @@
 
 ## 8. 审查与 TDD 执行记录
 
-- （待 4/4 同伴审查通过后补录 RED → GREEN 实跑证据）
+- **R1 规划审查（`f8032fbf`）**：4/4 通过（`@啾啾`、`@音频`、`@字幕导出`、`@跨端`）；采纳 `@啾啾` 提示，视口采用 `maxWidth: 320` + `4:3` 比例约束并保持 `preview_3d_panel_test.dart` 全绿。
+- **RED 阶段**：未改动 `lib/preview_3d_panel.dart` 前先跑 `test/preview_3d_panel_m16_20261225_test.dart`，确认纯 RED（`PURE_RED_EXIT_CODE=1`，`+2 -3`）。
+- **GREEN 阶段（仅云端 Linux Flutter 静态检查与 Widget 单元测试口径）**：
+  - `flutter analyze --no-pub lib/preview_3d_panel.dart test/preview_3d_panel_m16_20261225_test.dart` → **`No issues found!`**；
+  - 串行回归（`--concurrency=1`）：M16（`5/5`）+ `preview_3d_panel_test.dart`（`4/4`）+ `workbench/editing_bay/editing_bay_components_test.dart`（`3/3`）= **`12/12 All tests passed!`**。
