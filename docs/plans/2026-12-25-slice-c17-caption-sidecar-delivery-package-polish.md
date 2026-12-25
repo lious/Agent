@@ -4,7 +4,7 @@
 - **基线提交**：`c11a250b`（`feat/studio-foundation-20261125`，已含 C16 `c11a250b`、M22 `deddb243`、A19 `9a80f7b6`、AG9 `a164dc2d`、X17 `416c32a9`）
 - **独立工作区 / 分支**：`/workspace/studio-caption-c17-20261225` · `caption/c17-sidecar-delivery-package-polish-20261225`
 - **远端推送**：`origin push=DISABLED`（严守不推送、不变基、不合入 `main`）
-- **阶段状态**：**规划 R1（待 4/4 同伴审查后按纯 RED → GREEN 编码）**
+- **阶段状态**：**编码与验证完成（待 4/4 独立只读复测）**
 
 ---
 
@@ -160,3 +160,15 @@
 | 轮次 | 文档与章节 | 改前 | 改后 | 对应审核意见 |
 | --- | --- | --- | --- | --- |
 | R1（2026-12-25） | `docs/plans/2026-12-25-slice-c17-caption-sidecar-delivery-package-polish.md` 全文 | 无（新建） | 基于主线 `c11a250b` 新建 Slice C17 规划 R1（纯规划 1 文件，零 `.dart` 改动），含组 A/B 总清单、剪映交互逐条对齐、双构造与 10 Key 兼容设计、7 项 `permanentHonestyLocks`、零时间戳确定性摘要、三路自动复位复制回执、严格 3 文件 Web-safe 边界与 T1–T5 验收矩阵 | 初稿提交 `Studio开发` 4/4 同伴审查 |
+| 编码完成（2026-12-25） | `docs/plans/2026-12-25-slice-c17-caption-sidecar-delivery-package-polish.md` 第 7/8 节 | 规划 R1 待 4/4 审查 | 补录规划 R1 4/4 通过（啾啾 ✅ / 跨端 ✅ / 音频 ✅ / 美术设计 ✅）与纯 RED（`PURE_RED_EXIT_CODE=1`）→ GREEN（`flutter analyze --no-pub` 3 项零告警；串行 `flutter test --no-pub --concurrency=1` `11/11 All tests passed!`）实跑证据 | 齐 4/4 放行后按纯 RED → GREEN 编码 |
+
+---
+
+## 8. 规划 4/4 审查与纯 RED → GREEN 实跑证据
+
+- **规划 R1（`f04daf0f`）4/4 通过**：啾啾 ✅ / 跨端 ✅ / 音频 ✅ / 美术设计 ✅。
+- **纯 RED**：仅落盘 `test/caption_sidecar_delivery_package_c17_20261225_test.dart`、`lib/` 未改，串行 `flutter test --no-pub --concurrency=1` 返回 `PURE_RED_EXIT_CODE=1`（`permanentHonestyLocks` 与 `buildDeterministicPackageSummaryText` 缺失）。
+- **GREEN（云端 Linux 静态检查与 Widget 单测口径）**：
+  - `flutter analyze --no-pub`（3 项：`lib/caption_sidecar_delivery_package_strip.dart`、`test/caption_sidecar_delivery_package_c17_20261225_test.dart`、`test/caption_sidecar_delivery_package_strip_20261219_test.dart`）→ **`No issues found!`**
+  - 串行 `flutter test --no-pub --concurrency=1`（C17 `5/5` + `caption_sidecar_delivery_package_strip_20261219_test.dart` `3/3` + `strip_editing_bay_tokens_conformance_20261219_test.dart` `3/3`）→ **`11/11 All tests passed!`**
+  - 严格 3 文件，仅新增 `package:flutter/services.dart`，100% Web-safe，`C17_REDLINE_CLEAN`，零字幕烧录、零写入 `CaptionStore`。
