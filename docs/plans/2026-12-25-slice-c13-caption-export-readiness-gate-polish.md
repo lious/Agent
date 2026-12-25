@@ -1,6 +1,6 @@
 # Slice C13 规划 R1：`CaptionExportReadinessGateStrip` 响应式门禁头部、逐格式导出入口与确定性摘要复制
 
-> **状态**：Plan R1 初版，待 `Studio开发` 4/4 同伴审查（`@啾啾` `@音频` `@跨端` `@美术设计`）。**齐 4/4 前不编码、不写测试。**
+> **状态**：Plan R1 已齐 4/4 审查通过；已按严格先纯 RED 后 GREEN TDD 完成代码实现与本地回归，待 `Studio开发` 4/4 同伴独立只读复测。
 > **负责人**：字幕导出
 > **规划基线**：`feat/studio-foundation-20261125` 当前主线 `d8e883eb`（已含 M16 `257c0106`、C12 `bc3e3bf6`、X13 `d8e883eb`）。
 > **工作区 / 分支**：`/workspace/studio-caption-c13-20261225` · `caption/c13-export-readiness-gate-polish-20261225` · `origin push=DISABLED`
@@ -50,7 +50,7 @@ C13 完成后，不把第一组或第二组中的任何一项标成完成。
      - 仅当 `item.canExport == true` 时可点击并回调 `widget.onExportFormat!(item.format)`（`EditingBayTokens.accent` / `onAccent` 高亮）；
      - 当 `item.canExport == false`（如存在重叠冲突且 `blockOnOverlapConflicts == true` 或样式/量化阻塞）时严格置灰禁用（`onPressed: null`），**绝不静默放行、绝不烧录到 MP4 或预览、绝不写入 `CaptionStore`**。
 3. **确定性门禁摘要一键复制**：
-   - 新增纯静态方法 `static String buildDeterministicReadinessSummaryText(CaptionExportReadinessGateReport report)`：输出稳定单行纯文本，包含 `label`、`readinessSha256`、`blockOnOverlapConflicts`、`allRequestedFormatsExportable`、`ready`/`warning`/`blocked` 计数、按固定顺序（`srt`/`vtt`/`ass`）输出各格式 verdict/canExport/warnings/blockingIssues 计数，以及 6 项永久诚实锁（`sidecarOnly=true; burnedIntoMp4=false; burnedIntoPreview=false; arbitraryAssLosslessClaimed=false; previewExportConsistent=false; silentOverwriteManualEdits=false`），零 `DateTime.now()`。
+   - 新增纯静态方法 `static String buildDeterministicReadinessSummaryText(CaptionExportReadinessGateReport report, {required bool blockOnOverlapConflicts})`（采纳 4/4 规划审查中 `@啾啾` `@跨端` `@音频` `@美术设计` 提示，将 `blockOnOverlapConflicts` 作为显式命名参数传入）：输出稳定单行纯文本，包含 `label`、`readinessSha256`、`blockOnOverlapConflicts`、`allRequestedFormatsExportable`、`ready`/`warning`/`blocked` 计数、按固定顺序（`srt`/`vtt`/`ass`）输出各格式 verdict/canExport/warnings/blockingIssues 计数，以及 6 项永久诚实锁（`sidecarOnly=true; burnedIntoMp4=false; burnedIntoPreview=false; arbitraryAssLosslessClaimed=false; previewExportConsistent=false; silentOverwriteManualEdits=false`），零 `DateTime.now()`。
    - 当 `report != null` 时，在控制行提供 `>=48×48dp` `OutlinedButton.icon`（`Key('caption_readiness_copy_summary')`，`复制门禁摘要`），调用 `Clipboard.setData` 并原位点亮 `caption_readiness_copied_badge`。
 4. **`Material` 语义分层与 `>=48×48dp` 触控目标**：
    - 筛选芯片（`全部` / `可导出` / `含警告` / `已阻塞`）与重叠冲突开关统一使用 `Material` + `RoundedRectangleBorder(borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius))` + `Clip.antiAlias` + `InkWell`，选中筛选芯片使用 `EditingBayTokens.accent` 背景与 `EditingBayTokens.onAccent` 前景，所有交互控件严格 `>=48×48dp`（`EditingBayTokens.minTouch`）。
@@ -78,10 +78,10 @@ C13 完成后，不把第一组或第二组中的任何一项标成完成。
 
 ## 6. 规划同行互审记录（4/4）
 
-- **啾啾**：待审 Plan R1
-- **音频**：待审 Plan R1
-- **跨端**：待审 Plan R1
-- **美术设计**：待审 Plan R1
+- **啾啾**：✅ 审查通过（2026-12-25，提示 `CaptionExportReadinessGateReport` 无 `blockOnOverlapConflicts` 字段，编码时显式传参，已采纳）
+- **跨端**：✅ 审查通过（2026-12-25，附和显式传参提示，已采纳）
+- **音频**：✅ 审查通过（2026-12-25，附和显式传参提示，已采纳）
+- **美术设计**：✅ 审查通过（2026-12-25，附和显式传参提示，已采纳）
 
 ---
 
@@ -115,3 +115,14 @@ flutter test --no-pub --concurrency=1 \
 ## 8. 自审与文档修改记录
 
 - **R1 初稿与自审（2026-12-25，基线 `d8e883eb`）**：逐行核对 `caption_export_readiness_gate_strip.dart`（437 行）实码与既有单测，确认严格 3 文件、仅新增 `package:flutter/services.dart`（100% Web-safe）、剪映交互对齐、6 项永久诚实锁与两组总清单完整、与最新主线 `d8e883eb` 及在途 A15 / AG6 / U10 / M17 严格零文件冲突；提交 `Studio开发` 请 `@啾啾` `@音频` `@跨端` `@美术设计` 4/4 审查，齐 4/4 前不编码。
+
+- **代码实现与 RED → GREEN 实跑记录（2026-12-25，对应 Plan R1 4/4 审查意见）**：
+  - 涉及文档与章节：本文档顶部状态、§3 第 3 条、§6、§8。
+  - 改前：Plan R1 阶段为待审草稿，§3 第 3 条签名仅列 `buildDeterministicReadinessSummaryText(CaptionExportReadinessGateReport report)`，尚未编写代码与测试。
+  - 改后：
+    1. 按 4/4 审查非阻塞提示，将静态摘要方法签名调整为 `buildDeterministicReadinessSummaryText(CaptionExportReadinessGateReport report, {required bool blockOnOverlapConflicts})`；
+    2. 严格执行纯 RED → GREEN TDD：先新建 `test/caption_export_readiness_gate_c13_20261225_test.dart`（T1–T5），未改实现前实跑确认 **`PURE_RED_EXIT_CODE=1`**（编译缺失 `onExportFormat` 与 `buildDeterministicReadinessSummaryText`）；
+    3. 再修改 `lib/caption_export_readiness_gate_strip.dart`（仅新增 1 条 Web-safe `import 'package:flutter/services.dart';`），落实响应式 `Wrap` 头部、`caption_readiness_status_badge` / `caption_readiness_copied_badge`、fail-closed 逐格式导出按钮 `caption_readiness_export_*`、`Material` + `InkWell` + `accent`/`onAccent` 筛选芯片与确定性摘要复制；
+    4. 云端 Linux 本地静态分析与串行回归实跑结果（仅限云端 Linux CPU 本地 Widget/静态测试口径，不宣称真机、六端、任意 ASS 无损或 PEC）：
+       - `flutter analyze --no-pub lib/caption_export_readiness_gate_strip.dart test/caption_export_readiness_gate_c13_20261225_test.dart test/caption_export_readiness_gate_strip_20261218_test.dart test/caption_export_readiness_gate_strip_compact_20261224_test.dart` → **`No issues found!`**；
+       - `flutter test --no-pub --concurrency=1 test/caption_export_readiness_gate_c13_20261225_test.dart test/caption_export_readiness_gate_strip_20261218_test.dart test/caption_export_readiness_gate_strip_compact_20261224_test.dart` → **`10/10 All tests passed!`**（C13 `5/5` + `20261218` `3/3` + `compact_20261224` `2/2`）。
