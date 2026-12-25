@@ -44,6 +44,27 @@ bool _tryFastAdmitSetClipOpacity(
   return true;
 }
 
+/// AG2 honest missing placeholder sentinel: an all-zero, non-media fingerprint.
+const honestPlaceholderFingerprint =
+    'sha256:0000000000000000000000000000000000000000000000000000000000000000';
+
+/// True only when [a] satisfies all 7 honest missing placeholder invariants.
+bool _isHonestMissingPlaceholder(Map a, Map rights) {
+  final id = a['id'];
+  final rightsId = a['rightsId'];
+  final proxyRefs = a['proxyRefs'];
+  return a['status'] == 'missing' &&
+      id is String &&
+      id.startsWith('asset-placeholder-') &&
+      a['originalBlobHash'] == null &&
+      a['externalLocator'] == null &&
+      proxyRefs is List &&
+      proxyRefs.isEmpty &&
+      a['contentFingerprint'] == honestPlaceholderFingerprint &&
+      rights.containsKey(rightsId) &&
+      (rights[rightsId] as Map)['verified'] == false;
+}
+
 void requireLocalEditingWritable(ProjectDocument project) {
   recordU8eAdmissionCall();
   if (internalLocalWritableVerified[project] == true) return;
@@ -170,10 +191,14 @@ void requireLocalEditingWritable(ProjectDocument project) {
     // Video stream lookup and VIDEO_STREAM_REQUIRED must not refuse them.
     // This is not a rewrite of StillImageClipAdmission, Increment 2.98
     // semantics, or frozen I-008 suites.
+    // AG2: an honest missing placeholder asset (all 7 invariants) is admitted
+    // for timeline structural edits only. It never claims physical bytes:
+    // status stays 'missing' and originalBlobHash stays null.
+    final honestPlaceholder = _isHonestMissingPlaceholder(a, rights);
     if ((a['kind'] != 'video' &&
             a['kind'] != 'audio' &&
             a['kind'] != 'image') ||
-        a['status'] != 'ready' ||
+        (a['status'] != 'ready' && !honestPlaceholder) ||
         a['externalLocator'] != null) {
       throw const StudioException('FEATURE_NOT_IMPLEMENTED');
     }
@@ -187,17 +212,19 @@ void requireLocalEditingWritable(ProjectDocument project) {
     for (final p in a['proxyRefs']) {
       validatePreviewProxyMetadata(a, p, blobs);
     }
-    if (blobs[a['originalBlobHash']]?['role'] != 'original') {
+    if (!honestPlaceholder &&
+        blobs[a['originalBlobHash']]?['role'] != 'original') {
       throw const StudioException('PROXY_METADATA_INVALID');
     }
     if (!rights.containsKey(a['rightsId']) ||
-        !blobs.containsKey(a['originalBlobHash'])) {
+        (!honestPlaceholder && !blobs.containsKey(a['originalBlobHash']))) {
       throw const StudioException('REF_NOT_FOUND');
     }
     if (!(rights[a['rightsId']]['assetIds'] as List).contains(a['id'])) {
       throw const StudioException('RIGHTS_REFERENCE_MISMATCH');
     }
-    if (a['originalBlobHash'] != a['contentFingerprint']) {
+    if (!honestPlaceholder &&
+        a['originalBlobHash'] != a['contentFingerprint']) {
       throw const StudioException('ASSET_FINGERPRINT_MISMATCH');
     }
     final streams = a['streams'] as List;
