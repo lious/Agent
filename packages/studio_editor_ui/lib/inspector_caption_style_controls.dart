@@ -233,6 +233,132 @@ class _InspectorCaptionStyleControlsState
     );
   }
 
+  void _setOutlineWidth(
+    String captionId,
+    int outlineWidth,
+    Map<String, dynamic>? currentStyle,
+  ) {
+    final existingParams = currentStyle?['parameters'] is Map
+        ? Map<String, Object?>.from(currentStyle!['parameters'] as Map)
+        : Map<String, Object?>.from(_kCaptionStylePresets.first.parameters);
+    existingParams['outlineWidth'] = outlineWidth;
+    if (outlineWidth > 0 && existingParams['outlineColor'] is! String) {
+      existingParams['outlineColor'] = '#000000';
+    }
+    final enabled = currentStyle?['enabled'] is bool
+        ? currentStyle!['enabled'] as bool
+        : true;
+    _commit(
+      doc.SetCaptionStyle(
+        captionId: captionId,
+        parameters: existingParams,
+        enabled: enabled,
+      ),
+      okMessage: outlineWidth == 0
+          ? '已关闭字幕描边'
+          : '已调整字幕描边宽度至 ${outlineWidth}px',
+    );
+  }
+
+  void _toggleBackground(
+    String captionId,
+    Map<String, dynamic>? currentStyle,
+  ) {
+    final existingParams = currentStyle?['parameters'] is Map
+        ? Map<String, Object?>.from(currentStyle!['parameters'] as Map)
+        : Map<String, Object?>.from(_kCaptionStylePresets.first.parameters);
+    final currentOpacity = existingParams['backgroundOpacity'] is num
+        ? (existingParams['backgroundOpacity'] as num).toDouble()
+        : 0.0;
+    final enableBg = currentOpacity <= 0.0;
+    existingParams['backgroundOpacity'] = enableBg ? 0.72 : 0.0;
+    if (enableBg && existingParams['backgroundColor'] is! String) {
+      existingParams['backgroundColor'] = '#000000';
+    }
+    final enabled = currentStyle?['enabled'] is bool
+        ? currentStyle!['enabled'] as bool
+        : true;
+    _commit(
+      doc.SetCaptionStyle(
+        captionId: captionId,
+        parameters: existingParams,
+        enabled: enabled,
+      ),
+      okMessage: enableBg ? '已开启字幕半透明底色' : '已关闭字幕底色',
+    );
+  }
+
+  void _applyStyleToAll(
+    List<Map<String, dynamic>> captions,
+    Set<String> lockedTrackIds,
+    Map<String, dynamic>? currentStyle,
+  ) {
+    final unlockedIds = <String>[];
+    var skippedLocked = 0;
+    for (final cap in captions) {
+      final id = cap['id'];
+      if (id is! String) continue;
+      final trackId = cap['trackId'] as String?;
+      if (trackId != null && lockedTrackIds.contains(trackId)) {
+        skippedLocked++;
+      } else {
+        unlockedIds.add(id);
+      }
+    }
+    if (unlockedIds.isEmpty) return;
+    final baseParams = currentStyle?['parameters'] is Map
+        ? Map<String, Object?>.from(currentStyle!['parameters'] as Map)
+        : Map<String, Object?>.from(_kCaptionStylePresets.first.parameters);
+    final enabled = currentStyle?['enabled'] is bool
+        ? currentStyle!['enabled'] as bool
+        : true;
+    final ops = <doc.EditOperation>[
+      for (final id in unlockedIds)
+        doc.SetCaptionStyle(
+          captionId: id,
+          parameters: Map<String, Object?>.from(baseParams),
+          enabled: enabled,
+        ),
+    ];
+    final skippedNote =
+        skippedLocked > 0 ? '（跳过 $skippedLocked 条锁定轨字幕）' : '';
+    _commit(
+      doc.CompoundEditOperation(ops),
+      okMessage: '已应用样式到 ${unlockedIds.length} 条字幕$skippedNote',
+    );
+  }
+
+  void _removeStyleFromAll(
+    List<Map<String, dynamic>> captions,
+    Set<String> lockedTrackIds,
+    Map<String, dynamic> projectJson,
+  ) {
+    final targetIds = <String>[];
+    var skippedLocked = 0;
+    for (final cap in captions) {
+      final id = cap['id'];
+      if (id is! String) continue;
+      final trackId = cap['trackId'] as String?;
+      if (trackId != null && lockedTrackIds.contains(trackId)) {
+        skippedLocked++;
+        continue;
+      }
+      if (doc.readProjectCaptionStyle(projectJson, id) != null) {
+        targetIds.add(id);
+      }
+    }
+    if (targetIds.isEmpty) return;
+    final ops = <doc.EditOperation>[
+      for (final id in targetIds) doc.RemoveCaptionStyle(captionId: id),
+    ];
+    final skippedNote =
+        skippedLocked > 0 ? '（跳过 $skippedLocked 条锁定轨字幕）' : '';
+    _commit(
+      doc.CompoundEditOperation(ops),
+      okMessage: '已重置 ${targetIds.length} 条字幕为默认样式$skippedNote',
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -283,6 +409,32 @@ class _InspectorCaptionStyleControlsState
         final activeFontSize = styleParams['fontSize'] is num
             ? (styleParams['fontSize'] as num).round()
             : _kDefaultFontSize;
+        final activeOutlineWidth = styleParams['outlineWidth'] is num
+            ? (styleParams['outlineWidth'] as num).round()
+            : 2;
+        final hasBackground = (styleParams['backgroundOpacity'] is num
+                ? (styleParams['backgroundOpacity'] as num).toDouble()
+                : 0.0) >
+            0.0;
+        final lockedCaptionTrackIds = <String>{
+          for (final t in tracks)
+            if (t['kind'] == 'caption' &&
+                t['locked'] == true &&
+                t['id'] is String)
+              t['id'] as String,
+        };
+        var unlockedCaptionCount = 0;
+        var styledUnlockedCount = 0;
+        for (final cap in captions) {
+          final id = cap['id'];
+          if (id is! String) continue;
+          final tid = cap['trackId'] as String?;
+          if (tid != null && lockedCaptionTrackIds.contains(tid)) continue;
+          unlockedCaptionCount++;
+          if (doc.readProjectCaptionStyle(projectJson, id) != null) {
+            styledUnlockedCount++;
+          }
+        }
 
         final last = _lastOutcome;
 
@@ -436,6 +588,78 @@ class _InspectorCaptionStyleControlsState
                       style: _buttonStyle,
                       onPressed: () => _removeStyle(activeId!),
                       child: const Text('恢复默认样式'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  '描边与底色',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Color(EditingBayTokens.textSecondary),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final entry in const [
+                      (0, '无描边'),
+                      (2, '细描边'),
+                      (4, '粗描边'),
+                    ])
+                      OutlinedButton(
+                        key: Key('inspector-caption-style-outline-${entry.$1}'),
+                        style: activeOutlineWidth == entry.$1 && styleEnabled
+                            ? _selectedButtonStyle
+                            : _buttonStyle,
+                        onPressed: () => _setOutlineWidth(
+                          activeId!,
+                          entry.$1,
+                          currentStyle,
+                        ),
+                        child: Text(entry.$2),
+                      ),
+                    OutlinedButton(
+                      key: const Key('inspector-caption-style-bg-toggle'),
+                      style: hasBackground && styleEnabled
+                          ? _selectedButtonStyle
+                          : _buttonStyle,
+                      onPressed: () =>
+                          _toggleBackground(activeId!, currentStyle),
+                      child: Text(hasBackground ? '底色：开' : '底色：关'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    OutlinedButton(
+                      key: const Key('inspector-caption-style-apply-all'),
+                      style: _buttonStyle,
+                      onPressed: unlockedCaptionCount > 0
+                          ? () => _applyStyleToAll(
+                                captions,
+                                lockedCaptionTrackIds,
+                                currentStyle,
+                              )
+                          : null,
+                      child: const Text('应用到全部字幕'),
+                    ),
+                    OutlinedButton(
+                      key: const Key('inspector-caption-style-remove-all'),
+                      style: _buttonStyle,
+                      onPressed: styledUnlockedCount > 0
+                          ? () => _removeStyleFromAll(
+                                captions,
+                                lockedCaptionTrackIds,
+                                projectJson,
+                              )
+                          : null,
+                      child: const Text('重置全部样式'),
                     ),
                   ],
                 ),

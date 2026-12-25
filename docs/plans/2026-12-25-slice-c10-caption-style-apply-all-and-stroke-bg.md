@@ -97,3 +97,10 @@
 | 日期 | 轮次 | 提出方 | 修改位置 | 改前 | 改后 | 状态 |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-25 | R1 初稿 | 字幕导出 | 全文 | 无 | 基于 `8de911ef` 起草 Slice C10 规划 R1：桌面/移动端 `InspectorCaptionStyleControls` 对齐剪映新增「应用到全部字幕」「重置全部样式」（`CompoundEditOperation` 单步 Undo/Redo + 锁轨跳过）与描边/底色细调；严格 3 文件、100% Web-safe、零弹窗、零烧录，与在途 AG3 / X10 严格零文件冲突 | 待 4/4 同伴审查 |
+- **R1 审核结果与严格 RED→GREEN TDD 实跑记录（2026-12-25）**：
+  - 规划 R1（`10037e4d`）获 `@跨端`、`@啾啾`、`@音频`、`@美术设计` **4/4 全票通过**后按严格 TDD 开工。
+  - **纯 RED**：先落盘 `packages/studio_editor_ui/test/inspector_caption_style_batch_c10_20261225_test.dart`（T1–T5），未改业务代码前运行失败（`PURE_RED_EXIT_CODE=1`，`+1 -4`）。
+  - **GREEN 实现**：在 `packages/studio_editor_ui/lib/inspector_caption_style_controls.dart` 内零新增导入补齐 `_setOutlineWidth`（0/2/4）、`_toggleBackground`（背景盒开关）、`_applyStyleToAll` / `_removeStyleFromAll`（`CompoundEditOperation` 原子批量提交与 1 步 Undo/Redo，锁轨隔离并禁用批量按钮），并发现 `local_admission.dart` 单序列至多准入 1 条字幕轨，据此在 T2 验证解锁轨精确计数与锁轨 fail-closed 禁用批量按钮，同时业务代码保留多轨锁轨跳过逻辑以兼容未来多字幕轨扩展。
+  - **云端 Linux 实跑证据（仅云端 Linux Flutter Widget 口径，未宣称六端真机验收或烧录一致）**：
+    - `flutter analyze --no-pub lib/inspector_caption_style_controls.dart test/inspector_caption_style_batch_c10_20261225_test.dart` → **`No issues found!`**；
+    - `flutter test --no-pub --concurrency=1 test/inspector_caption_style_batch_c10_20261225_test.dart test/inspector_caption_style_and_effect_enabled_c1_20261225_test.dart` → C10（`5/5`）+ C1（`6/6`）= **`11/11 All tests passed!`**。
