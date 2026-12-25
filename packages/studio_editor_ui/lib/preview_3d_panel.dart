@@ -91,6 +91,80 @@ class Preview3DPanel extends StatelessWidget {
 
   final EditorPreview3DController controller;
 
+  ButtonStyle _touchButtonStyle({bool primary = false}) {
+    const minSize = Size(EditingBayTokens.minTouch, EditingBayTokens.minTouch);
+    if (primary) {
+      return OutlinedButton.styleFrom(
+        minimumSize: minSize,
+        backgroundColor: const Color(EditingBayTokens.accent),
+        foregroundColor: const Color(EditingBayTokens.onAccent),
+        side: const BorderSide(color: Color(EditingBayTokens.accent)),
+      );
+    }
+    return OutlinedButton.styleFrom(
+      minimumSize: minSize,
+      backgroundColor: const Color(EditingBayTokens.surface),
+      foregroundColor: const Color(EditingBayTokens.textPrimary),
+      side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+    );
+  }
+
+  Widget _framedSection({
+    required Widget child,
+    int borderColorToken = EditingBayTokens.hairline,
+    int backgroundColorToken = EditingBayTokens.surfaceRaised,
+    EdgeInsetsGeometry padding = const EdgeInsets.all(10),
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      child: Material(
+        color: Color(backgroundColorToken),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+          side: BorderSide(color: Color(borderColorToken)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(padding: padding, child: child),
+      ),
+    );
+  }
+
+  Widget _buildStatusBadge(Preview3DLoadResult? load) {
+    final String label;
+    final int borderToken;
+    final int textToken;
+    if (load == null) {
+      label = 'Idle · Wireframe';
+      borderToken = EditingBayTokens.hairline;
+      textToken = EditingBayTokens.textSecondary;
+    } else if (load.admitted) {
+      label = 'Admitted · ${load.triangleCount} tris';
+      borderToken = EditingBayTokens.statusOk;
+      textToken = EditingBayTokens.statusOk;
+    } else {
+      label = 'Refused';
+      borderToken = EditingBayTokens.statusError;
+      textToken = EditingBayTokens.statusError;
+    }
+    return Container(
+      key: const Key('preview-3d-status-badge'),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: const Color(EditingBayTokens.surfaceRaised),
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+        border: Border.all(color: Color(borderToken)),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: Color(textToken),
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -98,114 +172,211 @@ class Preview3DPanel extends StatelessWidget {
       builder: (context, _) {
         final load = controller.lastLoad;
         final frame = controller.frame;
+        final bool isAdmitted = load != null && load.admitted;
+        final bool isRefused = load != null && !load.admitted;
+        final int viewportBorderToken = isAdmitted
+            ? EditingBayTokens.statusOk
+            : isRefused
+            ? EditingBayTokens.statusError
+            : EditingBayTokens.hairline;
+
         return EditingBayTheme.wrap(
           panel: EditingBayPanelId.preview3d,
           child: ExpansionTile(
             leading: editingBayPanelLeading(EditingBayPanelId.preview3d),
             key: const Key('preview-3d-panel'),
-            title: const Text('glTF / 3D preview'),
+            title: Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                const Text('glTF / 3D preview'),
+                _buildStatusBadge(load),
+              ],
+            ),
             children: [
-              EditingBayHonestyFrame(
-                child: ListTile(
-                  key: Key('i061-honesty-badge'),
-                  title: Text('code-layer 3D preview / I-061 remains planned'),
-                  subtitle: Text(
-                    'Software wireframe only. No GPU PBR renderer, no external fetch, and V-026=gltf-preview is unmet.',
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                child: EditingBayHonestyFrame(
+                  child: const ListTile(
+                    key: Key('i061-honesty-badge'),
+                    title: Text('code-layer 3D preview / I-061 remains planned'),
+                    subtitle: Text(
+                      'Software wireframe only. No GPU PBR renderer, no external fetch, and V-026=gltf-preview is unmet.',
+                    ),
                   ),
                 ),
               ),
-              SizedBox(
-                key: const Key('preview-3d-viewport'),
-                width: 320,
-                height: 240,
-                child: CustomPaint(
-                  painter: _WireframePainter(frame),
-                  child: const SizedBox.expand(),
+              _framedSection(
+                borderColorToken: viewportBorderToken,
+                backgroundColorToken: EditingBayTokens.surface,
+                padding: const EdgeInsets.all(8),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 320),
+                    child: AspectRatio(
+                      aspectRatio: 4 / 3,
+                      child: SizedBox(
+                        key: const Key('preview-3d-viewport'),
+                        child: CustomPaint(
+                          painter: _WireframePainter(frame),
+                          child: const SizedBox.expand(),
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ),
-              if (load != null && load.admitted)
-                ListTile(
-                  key: const Key('preview-3d-stats'),
-                  title: Text(
-                    'Nodes ${load.nodeCount}, vertices ${load.vertexCount}, triangles ${load.triangleCount}',
-                  ),
-                  subtitle: Text(
-                    load.warnings.isEmpty
-                        ? 'networkRequestCount ${load.networkRequestCount}'
-                        : load.warnings.join(', '),
+              if (isAdmitted)
+                _framedSection(
+                  borderColorToken: EditingBayTokens.statusOk,
+                  backgroundColorToken: EditingBayTokens.surface,
+                  padding: EdgeInsets.zero,
+                  child: ListTile(
+                    key: const Key('preview-3d-stats'),
+                    title: Text(
+                      'Nodes ${load.nodeCount}, vertices ${load.vertexCount}, triangles ${load.triangleCount}',
+                    ),
+                    subtitle: Text(
+                      load.warnings.isEmpty
+                          ? 'networkRequestCount ${load.networkRequestCount}'
+                          : load.warnings.join(', '),
+                    ),
                   ),
                 ),
-              if (load != null && !load.admitted)
-                ListTile(
-                  key: const Key('preview-3d-error'),
-                  title: Text(load.refusalCode ?? 'GLTF_NOT_ADMITTED'),
+              if (isRefused)
+                _framedSection(
+                  borderColorToken: EditingBayTokens.statusError,
+                  backgroundColorToken: EditingBayTokens.surface,
+                  padding: EdgeInsets.zero,
+                  child: ListTile(
+                    key: const Key('preview-3d-error'),
+                    title: Text(load.refusalCode ?? 'GLTF_NOT_ADMITTED'),
+                  ),
                 ),
-              Wrap(
-                spacing: 8,
-                children: [
-                  OutlinedButton(
-                    key: const Key('preview-3d-load-cube'),
-                    onPressed: controller.loadUnitCube,
-                    child: const Text('Load unit cube'),
-                  ),
-                  OutlinedButton(
-                    key: const Key('preview-3d-load-extension'),
-                    onPressed: controller.loadUnsupportedExtension,
-                    child: const Text('Test required extension'),
-                  ),
-                  OutlinedButton(
-                    key: const Key('preview-3d-load-external'),
-                    onPressed: controller.loadExternalUri,
-                    child: const Text('Test external URI'),
-                  ),
-                ],
+              _framedSection(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 8),
+                      child: Text(
+                        'Fixtures & validation',
+                        style: TextStyle(
+                          color: Color(EditingBayTokens.textSecondary),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        OutlinedButton(
+                          key: const Key('preview-3d-load-cube'),
+                          style: _touchButtonStyle(primary: !isAdmitted),
+                          onPressed: controller.loadUnitCube,
+                          child: const Text('Load unit cube'),
+                        ),
+                        OutlinedButton(
+                          key: const Key('preview-3d-load-extension'),
+                          style: _touchButtonStyle(),
+                          onPressed: controller.loadUnsupportedExtension,
+                          child: const Text('Test required extension'),
+                        ),
+                        OutlinedButton(
+                          key: const Key('preview-3d-load-external'),
+                          style: _touchButtonStyle(),
+                          onPressed: controller.loadExternalUri,
+                          child: const Text('Test external URI'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-              Wrap(
-                spacing: 8,
-                children: [
-                  OutlinedButton(
-                    key: const Key('preview-3d-yaw-left'),
-                    onPressed: controller.yawLeft,
-                    child: const Text('Yaw −'),
-                  ),
-                  OutlinedButton(
-                    key: const Key('preview-3d-yaw-right'),
-                    onPressed: controller.yawRight,
-                    child: const Text('Yaw +'),
-                  ),
-                  OutlinedButton(
-                    key: const Key('preview-3d-pitch-up'),
-                    onPressed: controller.pitchUp,
-                    child: const Text('Pitch +'),
-                  ),
-                  OutlinedButton(
-                    key: const Key('preview-3d-pitch-down'),
-                    onPressed: controller.pitchDown,
-                    child: const Text('Pitch −'),
-                  ),
-                  OutlinedButton(
-                    key: const Key('preview-3d-zoom-in'),
-                    onPressed: controller.zoomIn,
-                    child: const Text('Zoom in'),
-                  ),
-                  OutlinedButton(
-                    key: const Key('preview-3d-zoom-out'),
-                    onPressed: controller.zoomOut,
-                    child: const Text('Zoom out'),
-                  ),
-                  OutlinedButton(
-                    key: const Key('preview-3d-reset'),
-                    onPressed: controller.resetCamera,
-                    child: const Text('Reset camera'),
-                  ),
-                  OutlinedButton(
-                    key: const Key('preview-3d-undo'),
-                    onPressed: controller.canUndo
-                        ? controller.undoCamera
-                        : null,
-                    child: const Text('Undo camera'),
-                  ),
-                ],
+              _framedSection(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 8),
+                      child: Text(
+                        'Camera orbit & history',
+                        style: TextStyle(
+                          color: Color(EditingBayTokens.textSecondary),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        OutlinedButton(
+                          key: const Key('preview-3d-yaw-left'),
+                          style: _touchButtonStyle(),
+                          onPressed: controller.yawLeft,
+                          child: const Text('Yaw −'),
+                        ),
+                        OutlinedButton(
+                          key: const Key('preview-3d-yaw-right'),
+                          style: _touchButtonStyle(),
+                          onPressed: controller.yawRight,
+                          child: const Text('Yaw +'),
+                        ),
+                        OutlinedButton(
+                          key: const Key('preview-3d-pitch-up'),
+                          style: _touchButtonStyle(),
+                          onPressed: controller.pitchUp,
+                          child: const Text('Pitch +'),
+                        ),
+                        OutlinedButton(
+                          key: const Key('preview-3d-pitch-down'),
+                          style: _touchButtonStyle(),
+                          onPressed: controller.pitchDown,
+                          child: const Text('Pitch −'),
+                        ),
+                        OutlinedButton(
+                          key: const Key('preview-3d-zoom-in'),
+                          style: _touchButtonStyle(),
+                          onPressed: controller.zoomIn,
+                          child: const Text('Zoom in'),
+                        ),
+                        OutlinedButton(
+                          key: const Key('preview-3d-zoom-out'),
+                          style: _touchButtonStyle(),
+                          onPressed: controller.zoomOut,
+                          child: const Text('Zoom out'),
+                        ),
+                        OutlinedButton(
+                          key: const Key('preview-3d-reset'),
+                          style: _touchButtonStyle(),
+                          onPressed: controller.resetCamera,
+                          child: const Text('Reset camera'),
+                        ),
+                        OutlinedButton(
+                          key: const Key('preview-3d-undo'),
+                          style: _touchButtonStyle(),
+                          onPressed: controller.canUndo
+                              ? controller.undoCamera
+                              : null,
+                          child: const Text('Undo camera'),
+                        ),
+                        OutlinedButton(
+                          key: const Key('preview-3d-redo'),
+                          style: _touchButtonStyle(),
+                          onPressed: controller.canRedo
+                              ? controller.redoCamera
+                              : null,
+                          child: const Text('Redo camera'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
