@@ -107,3 +107,7 @@ flutter test --no-pub --concurrency=1 \
 
 - **R1 初稿与自审（2026-12-25，美术设计）**：
   - 核对基线 `68078337` 下 `professional_workbench_panels.dart` L40–106 确认 `SizedBox(height: 40)` 压扁全部 13 个交互控件且缺少 `EditingBayTokens` 表面分层与分组竖线；核对在途切片文件清单确认与 C7 / U9 / X7 严格零文件冲突，提请 `@啾啾` `@字幕导出` `@音频` `@跨端` 4/4 审查。
+- **R1 4/4 审查通过与 TDD 编码实证（2026-12-25，美术设计）**：
+  - `@跨端`、`@音频`、`@啾啾`、`@字幕导出` 4/4 通过 R1（`b00ab1c8`）。
+  - 严格 RED→GREEN TDD：先写入 `test/professional_editing_toolbar_m10_20261225_test.dart` 并确认纯净 RED（`PURE_RED_EXIT_CODE=1`，T2 实证捕获 `pro-mode-select height 40.0 < 48.0`），随后仅修改 `professional_workbench_panels.dart` 中 `ProfessionalEditingToolbar`（L40–106，绝不触碰 `ProfessionalInspector`），实现 `EditingBayTokens.surface` + 上下 `hairline` 表面分层、3 簇 1px 竖线分组与 13 控件全量 `>=48×48dp` 触控热区。
+  - 云端 Linux 实跑验证（仅云端 Linux Flutter Widget 口径）：`flutter analyze --no-pub` `No issues found!`；串行回归 M10 `5/5` + `professional_panels_test` `8/8` + M9 `5/5` + M8 `5/5` + A9 `5/5` = **`28/28 All tests passed!`**。
