@@ -40,66 +40,133 @@ import 'inspector_effect_enabled_controls.dart';
 class ProfessionalEditingToolbar extends StatelessWidget {
   const ProfessionalEditingToolbar({super.key, required this.controller});
   final ProfessionalWorkbenchController controller;
+
+  Widget _toolbarDivider(String keyName) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 6),
+    child: SizedBox(
+      key: Key(keyName),
+      width: 1,
+      height: 24,
+      child: const ColoredBox(color: Color(EditingBayTokens.hairline)),
+    ),
+  );
+
+  Widget _actionButton({
+    required String keyName,
+    required String label,
+    required VoidCallback onPressed,
+  }) => TextButton(
+    key: Key(keyName),
+    style: TextButton.styleFrom(
+      minimumSize: const Size(
+        EditingBayTokens.minTouch,
+        EditingBayTokens.minTouch,
+      ),
+      tapTargetSize: MaterialTapTargetSize.padded,
+      foregroundColor: const Color(EditingBayTokens.textPrimary),
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+    ),
+    onPressed: onPressed,
+    child: Text(label),
+  );
+
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 40,
-    child: SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          for (final mode in ProfessionalEditMode.values)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 2),
-              child: ChoiceChip(
-                key: Key('pro-mode-${mode.name}'),
-                label: Text(switch (mode) {
-                  ProfessionalEditMode.select => '选择',
-                  ProfessionalEditMode.ripple => '波纹 Ripple',
-                  ProfessionalEditMode.roll => '滚动 Roll',
-                  ProfessionalEditMode.slip => '滑移 Slip',
-                  ProfessionalEditMode.slide => '滑动 Slide',
-                }),
-                selected: controller.mode == mode,
-                onSelected: (_) => controller.setMode(mode),
+  Widget build(BuildContext context) => DecoratedBox(
+    key: const Key('pro-editing-toolbar'),
+    decoration: const BoxDecoration(
+      color: Color(EditingBayTokens.surface),
+      border: Border(
+        top: BorderSide(color: Color(EditingBayTokens.hairline)),
+        bottom: BorderSide(color: Color(EditingBayTokens.hairline)),
+      ),
+    ),
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: EditingBayTokens.minTouch),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (final mode in ProfessionalEditMode.values)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: EditingBayTokens.minTouch,
+                      minHeight: EditingBayTokens.minTouch,
+                    ),
+                    child: ChoiceChip(
+                      key: Key('pro-mode-${mode.name}'),
+                      materialTapTargetSize: MaterialTapTargetSize.padded,
+                      selectedColor: const Color(EditingBayTokens.accent),
+                      backgroundColor:
+                          const Color(EditingBayTokens.surfaceRaised),
+                      side: const BorderSide(
+                        color: Color(EditingBayTokens.hairline),
+                      ),
+                      labelStyle: TextStyle(
+                        color: controller.mode == mode
+                            ? const Color(EditingBayTokens.onAccent)
+                            : const Color(EditingBayTokens.textPrimary),
+                      ),
+                      label: Text(switch (mode) {
+                        ProfessionalEditMode.select => '选择',
+                        ProfessionalEditMode.ripple => '波纹 Ripple',
+                        ProfessionalEditMode.roll => '滚动 Roll',
+                        ProfessionalEditMode.slip => '滑移 Slip',
+                        ProfessionalEditMode.slide => '滑动 Slide',
+                      }),
+                      selected: controller.mode == mode,
+                      onSelected: (_) => controller.setMode(mode),
+                    ),
+                  ),
+                ),
+              _toolbarDivider('pro-toolbar-divider-modes'),
+              _actionButton(
+                keyName: 'pro-step-back',
+                label: '−1帧',
+                onPressed: () => controller.stepProfessional(-1),
               ),
-            ),
-          TextButton(
-            onPressed: () => controller.stepProfessional(-1),
-            child: const Text('−1帧'),
+              _actionButton(
+                keyName: 'pro-step',
+                label: '+1帧',
+                onPressed: () => controller.stepProfessional(1),
+              ),
+              _toolbarDivider('pro-toolbar-divider-steps'),
+              _actionButton(
+                keyName: 'pro-detach',
+                label: '音画分离',
+                onPressed: controller.detach,
+              ),
+              _actionButton(
+                keyName: 'pro-relink',
+                label: '音画重连',
+                onPressed: () => controller.linkOrCut(),
+              ),
+              _actionButton(
+                keyName: 'pro-jcut',
+                label: 'J-cut',
+                onPressed: () => controller.linkOrCut(cut: true),
+              ),
+              _actionButton(
+                keyName: 'pro-lcut',
+                label: 'L-cut',
+                onPressed: () => controller.linkOrCut(cut: true, out: true),
+              ),
+              _actionButton(
+                keyName: 'pro-compound',
+                label: '创建复合片段',
+                onPressed: controller.compound,
+              ),
+              _actionButton(
+                keyName: 'pro-sync',
+                label: '多机位音频对齐',
+                onPressed: controller.syncAudio,
+              ),
+            ],
           ),
-          TextButton(
-            key: const Key('pro-step'),
-            onPressed: () => controller.stepProfessional(1),
-            child: const Text('+1帧'),
-          ),
-          TextButton(
-            key: const Key('pro-detach'),
-            onPressed: controller.detach,
-            child: const Text('音画分离'),
-          ),
-          TextButton(
-            onPressed: () => controller.linkOrCut(),
-            child: const Text('音画重连'),
-          ),
-          TextButton(
-            onPressed: () => controller.linkOrCut(cut: true),
-            child: const Text('J-cut'),
-          ),
-          TextButton(
-            onPressed: () => controller.linkOrCut(cut: true, out: true),
-            child: const Text('L-cut'),
-          ),
-          TextButton(
-            key: const Key('pro-compound'),
-            onPressed: controller.compound,
-            child: const Text('创建复合片段'),
-          ),
-          TextButton(
-            key: const Key('pro-sync'),
-            onPressed: controller.syncAudio,
-            child: const Text('多机位音频对齐'),
-          ),
-        ],
+        ),
       ),
     ),
   );
