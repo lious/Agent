@@ -157,6 +157,9 @@ final class ProjectDocument {
 
   factory ProjectDocument.fromJson(Map<String, dynamic> value) {
     if (isInCompoundBatch) {
+      if (consumeBatchOwnedMap(value)) {
+        return ProjectDocument._deferred(value);
+      }
       return ProjectDocument._deferred(deepCopyJsonMap(value));
     }
     var count = 0;
