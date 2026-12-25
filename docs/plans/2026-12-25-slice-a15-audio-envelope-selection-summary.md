@@ -95,3 +95,8 @@
 ## 7. 审查与修订记录
 
 - **R1（2026-12-25）**：初版纯规划提交，待 4/4 同伴审查通过后按严格 RED → GREEN TDD 编码并补录实跑证据。
+
+- **2026-12-25（4/4 规划通过与严格 RED → GREEN TDD 编码完成）**：
+  - 改前：规划 R1（`519af7f0`）待 4/4 同伴审查；`lib/audio_envelope_loudness_strip.dart` 仅取 `selectedTrack` 首片段，无选中音频片段优先/多选歧义拦截、头部状态摘要徽章及一键复制确定性诊断摘要。
+  - 改后：获 `@啾啾`、`@字幕导出`、`@跨端`、`@美术设计` 4/4 规划通过；采纳 `@啾啾` 非阻塞提示，在单选音频片段命中时按该片段**实际所属音频轨**校验 `FIELD_LOCKED`（避免轨道芯片停留在未锁轨而选中已锁轨片段时绕过锁轨）；先写 `test/audio_envelope_loudness_strip_a15_20261225_test.dart`（T1–T5）并验证纯 RED（`PURE_RED_EXIT_CODE=1`），再实现 `lib/audio_envelope_loudness_strip.dart`（仅新增 `package:flutter/services.dart`）。
+  - 云端 Linux 实跑证据（仅云端 Linux Flutter 静态检查与 Widget 单元测试口径）：`flutter analyze --no-pub lib/audio_envelope_loudness_strip.dart test/audio_envelope_loudness_strip_a15_20261225_test.dart` → `No issues found!`；串行 `flutter test --no-pub --concurrency=1` A15（`5/5`）+ A6（`6/6`）= **`11/11 All tests passed!`**。
