@@ -1,20 +1,23 @@
 // ignore_for_file: implementation_imports
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_sdk/src/audio/i023_pulse_multi_run_soak_evaluator.dart';
 import 'package:studio_sdk/src/audio/i023_pulse_soak_trend_comparator.dart';
 import 'package:studio_sdk/src/audio/i023_pulse_underrun_phase_classifier.dart';
 
+enum _TrendPhaseFilter { all, regressed, improved, unchanged }
+
 /// Pure Flutter/Dart read-only inline strip for I-023 Slice 6 multi-run
-/// PulseAudio soak trend comparison.
+/// PulseAudio soak trend comparison (polished in Slice A20).
 ///
 /// - Imports pure-Dart `studio_sdk/src/audio/*` sub-libraries directly without
 ///   importing the `studio_sdk.dart` barrel (zero platform I/O or FFI).
 /// - Displays a permanent, non-dismissible 6-invariant honesty banner.
 /// - Strictly read-only (zero write toggles/sliders), zero modal overlays,
 ///   all interactive touch targets `>= 48x48dp`.
-class AudioI023SoakTrendStrip extends StatelessWidget {
+class AudioI023SoakTrendStrip extends StatefulWidget {
   const AudioI023SoakTrendStrip({
     super.key,
     required this.baseline,
@@ -29,15 +32,62 @@ class AudioI023SoakTrendStrip extends StatelessWidget {
   static const Key recheckButtonKey = Key('audio_i023_soak_trend_recheck_button');
   static const Key failClosedBlockKey = Key('audio_i023_soak_trend_fail_closed');
 
-  static const Color _surfaceBg = Color(EditingBayTokens.canvas);
-  static const Color _cardBg = Color(EditingBayTokens.surface);
-  static const Color _borderColor = Color(EditingBayTokens.hairline);
-  static const Color _textPrimary = Color(EditingBayTokens.textPrimary);
-  static const Color _textSecondary = Color(EditingBayTokens.textSecondary);
-  static const Color _accentAmber = Color(EditingBayTokens.statusWarn);
-  static const Color _accentGreen = Color(EditingBayTokens.statusOk);
-  static const Color _accentRed = Color(EditingBayTokens.statusError);
-  static const Color _accentBlue = Color(EditingBayTokens.statusInfo);
+  static const Key copySummaryButtonKey = Key('a20-i023-trend-copy-summary');
+  static const Key copiedBadgeKey = Key('a20-i023-trend-copied-badge');
+  static const Key filterAllKey = Key('a20-i023-trend-filter-all');
+  static const Key filterRegressedKey = Key('a20-i023-trend-filter-regressed');
+  static const Key filterImprovedKey = Key('a20-i023-trend-filter-improved');
+  static const Key filterUnchangedKey = Key('a20-i023-trend-filter-unchanged');
+  static const Key filterEmptyKey = Key('a20-i023-trend-filter-empty');
+
+  static const List<String> permanentHonestyLocks = <String>[
+    'clockSource=pulse-service-noninterpolated',
+    'physicalPresentationVerified=false',
+    'i023Closed=false',
+    'verifiedOnLinuxNullSinkOnly=true',
+    'singleRunPassIsSufficient=false',
+    'provesPhysicalHardwareFix=false',
+  ];
+
+  static String buildDeterministicTrendSummary(
+    I023PulseSoakTrendComparisonReport report,
+  ) {
+    final buffer = StringBuffer()
+      ..writeln('I-023 PulseAudio Multi-Run Soak Trend Summary (Read-Only)')
+      ..writeln('schema=${report.schema}')
+      ..writeln('verdict=${report.verdict.name}')
+      ..writeln(
+        'comparison=${report.baselineLabel}(${report.baselineTotalRuns} runs, '
+        '${(report.baselineIntermittencyRate * 100).toStringAsFixed(1)}%) -> '
+        '${report.candidateLabel}(${report.candidateTotalRuns} runs, '
+        '${(report.candidateIntermittencyRate * 100).toStringAsFixed(1)}%, '
+        'delta=${(report.deltaIntermittencyRate * 100).toStringAsFixed(1)}%)',
+      )
+      ..writeln(
+        'regressedPhases=${report.regressedPhases.isEmpty ? 'none' : report.regressedPhases.map((p) => p.name).join(',')}',
+      )
+      ..writeln(
+        'improvedPhases=${report.improvedPhases.isEmpty ? 'none' : report.improvedPhases.map((p) => p.name).join(',')}',
+      )
+      ..writeln(
+        'blockingReasons=${report.blockingReasons.isEmpty ? 'none' : report.blockingReasons.join('|')}',
+      );
+    for (final delta in report.phaseDeltas) {
+      final status = delta.regressed
+          ? 'REGRESSED'
+          : (delta.improved ? 'IMPROVED' : 'UNCHANGED');
+      buffer.writeln(
+        'phase.${delta.phase.name}: status=$status, '
+        'affectedRuns=${delta.baselineAffectedRunCount}->${delta.candidateAffectedRunCount}(delta=${delta.deltaAffectedRunCount}), '
+        'totalUnderruns=${delta.baselineTotalUnderruns}->${delta.candidateTotalUnderruns}(delta=${delta.deltaTotalUnderruns}), '
+        'maxSingleRun=${delta.baselineMaxSingleRunUnderruns}->${delta.candidateMaxSingleRunUnderruns}',
+      );
+    }
+    buffer
+      ..writeln('pumpPolicy=pulse-event-poll-max2000us')
+      ..writeln('honestyLocks=${permanentHonestyLocks.join('; ')}');
+    return buffer.toString().trimRight();
+  }
 
   final I023PulseMultiRunSoakReport baseline;
   final I023PulseMultiRunSoakReport candidate;
@@ -46,15 +96,73 @@ class AudioI023SoakTrendStrip extends StatelessWidget {
   final VoidCallback? onRecheckRequested;
 
   @override
+  State<AudioI023SoakTrendStrip> createState() => _AudioI023SoakTrendStripState();
+}
+
+class _AudioI023SoakTrendStripState extends State<AudioI023SoakTrendStrip> {
+  static const Color _surfaceBg = Color(EditingBayTokens.canvas);
+  static const Color _cardBg = Color(EditingBayTokens.surface);
+  static const Color _borderColor = Color(EditingBayTokens.hairline);
+  static const Color _textPrimary = Color(EditingBayTokens.textPrimary);
+  static const Color _textSecondary = Color(EditingBayTokens.textSecondary);
+  static const Color _accentColor = Color(EditingBayTokens.accent);
+  static const Color _onAccentColor = Color(EditingBayTokens.onAccent);
+  static const Color _accentAmber = Color(EditingBayTokens.statusWarn);
+  static const Color _accentGreen = Color(EditingBayTokens.statusOk);
+  static const Color _accentRed = Color(EditingBayTokens.statusError);
+  static const Color _accentBlue = Color(EditingBayTokens.statusInfo);
+
+  _TrendPhaseFilter _filter = _TrendPhaseFilter.all;
+  bool _copiedSummary = false;
+
+  @override
+  void didUpdateWidget(covariant AudioI023SoakTrendStrip oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.baseline != widget.baseline ||
+        oldWidget.candidate != widget.candidate ||
+        oldWidget.baselineLabel != widget.baselineLabel ||
+        oldWidget.candidateLabel != widget.candidateLabel) {
+      _copiedSummary = false;
+    }
+  }
+
+  void _selectFilter(_TrendPhaseFilter next) {
+    setState(() {
+      _filter = next;
+      _copiedSummary = false;
+    });
+  }
+
+  void _handleRecheck() {
+    if (_copiedSummary) {
+      setState(() {
+        _copiedSummary = false;
+      });
+    }
+    widget.onRecheckRequested?.call();
+  }
+
+  Future<void> _copySummary(I023PulseSoakTrendComparisonReport report) async {
+    final text = AudioI023SoakTrendStrip.buildDeterministicTrendSummary(report);
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _copiedSummary = true;
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     I023PulseSoakTrendComparisonReport? report;
     String? failClosedError;
     try {
       report = I023PulseSoakTrendComparator.compare(
-        baseline: baseline,
-        candidate: candidate,
-        baselineLabel: baselineLabel,
-        candidateLabel: candidateLabel,
+        baseline: widget.baseline,
+        candidate: widget.candidate,
+        baselineLabel: widget.baselineLabel,
+        candidateLabel: widget.candidateLabel,
       );
     } on ArgumentError catch (e) {
       failClosedError = e.toString();
@@ -75,33 +183,88 @@ class AudioI023SoakTrendStrip extends StatelessWidget {
         children: <Widget>[
           _buildHonestyBanner(report),
           const SizedBox(height: 12),
-          Row(
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: <Widget>[
-              const Expanded(
-                child: Text(
-                  'I-023 多轮 Pulse Soak 趋势对比审计（只读）',
-                  style: TextStyle(
-                    color: _textPrimary,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                  ),
+              const Text(
+                'I-023 多轮 Pulse Soak 趋势对比审计（只读）',
+                style: TextStyle(
+                  color: _textPrimary,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-              if (onRecheckRequested != null)
+              if (widget.onRecheckRequested != null)
                 ConstrainedBox(
-                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                  constraints: const BoxConstraints(
+                    minWidth: EditingBayTokens.minTouch,
+                    minHeight: EditingBayTokens.minTouch,
+                  ),
                   child: OutlinedButton.icon(
-                    key: recheckButtonKey,
-                    onPressed: onRecheckRequested,
+                    key: AudioI023SoakTrendStrip.recheckButtonKey,
+                    onPressed: _handleRecheck,
                     style: OutlinedButton.styleFrom(
                       foregroundColor: _textPrimary,
                       side: const BorderSide(color: _borderColor),
                       backgroundColor: _cardBg,
-                      minimumSize: const Size(48, 48),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      minimumSize: const Size(
+                        EditingBayTokens.minTouch,
+                        EditingBayTokens.minTouch,
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
                     ),
                     icon: const Icon(Icons.refresh, size: 18),
                     label: const Text('重新对比趋势'),
+                  ),
+                ),
+              if (failClosedError == null && report != null)
+                ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minWidth: EditingBayTokens.minTouch,
+                    minHeight: EditingBayTokens.minTouch,
+                  ),
+                  child: OutlinedButton.icon(
+                    key: AudioI023SoakTrendStrip.copySummaryButtonKey,
+                    onPressed: () => _copySummary(report!),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: _textPrimary,
+                      side: const BorderSide(color: _borderColor),
+                      backgroundColor: _cardBg,
+                      minimumSize: const Size(
+                        EditingBayTokens.minTouch,
+                        EditingBayTokens.minTouch,
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                    ),
+                    icon: const Icon(Icons.copy_all_outlined, size: 18),
+                    label: const Text('复制趋势证据摘要'),
+                  ),
+                ),
+              if (failClosedError == null && report != null && _copiedSummary)
+                Container(
+                  key: AudioI023SoakTrendStrip.copiedBadgeKey,
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: _accentGreen.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: _accentGreen),
+                  ),
+                  child: const Text(
+                    '已复制趋势摘要',
+                    style: TextStyle(
+                      color: _accentGreen,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
             ],
@@ -125,11 +288,11 @@ class AudioI023SoakTrendStrip extends StatelessWidget {
     final provesHw = report?.provesPhysicalHardwareFix ?? false;
 
     return Container(
-      key: honestyBannerKey,
+      key: AudioI023SoakTrendStrip.honestyBannerKey,
       width: double.infinity,
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.statusWarn).withValues(alpha: 0.12),
+        color: _accentAmber.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: _accentAmber.withValues(alpha: 0.55)),
       ),
@@ -153,11 +316,11 @@ class AudioI023SoakTrendStrip extends StatelessWidget {
 
   Widget _buildFailClosedCard(String errorText) {
     return Container(
-      key: failClosedBlockKey,
+      key: AudioI023SoakTrendStrip.failClosedBlockKey,
       width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.statusError).withValues(alpha: 0.12),
+        color: _accentRed.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: _accentRed.withValues(alpha: 0.7)),
       ),
@@ -191,8 +354,61 @@ class AudioI023SoakTrendStrip extends StatelessWidget {
     };
   }
 
+  Widget _buildFilterChip({
+    required Key key,
+    required String label,
+    required _TrendPhaseFilter value,
+  }) {
+    final selected = _filter == value;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minWidth: EditingBayTokens.minTouch,
+          minHeight: EditingBayTokens.minTouch,
+        ),
+        child: OutlinedButton(
+          key: key,
+          onPressed: () => _selectFilter(value),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: selected ? _onAccentColor : _textPrimary,
+            backgroundColor: selected ? _accentColor : _cardBg,
+            side: BorderSide(color: selected ? _accentColor : _borderColor),
+            minimumSize: const Size(
+              EditingBayTokens.minTouch,
+              EditingBayTokens.minTouch,
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildReportBody(I023PulseSoakTrendComparisonReport report) {
     final badgeColor = _verdictColor(report.verdict);
+    final totalCount = report.phaseDeltas.length;
+    final regressedCount = report.phaseDeltas.where((d) => d.regressed).length;
+    final improvedCount = report.phaseDeltas.where((d) => !d.regressed && d.improved).length;
+    final unchangedCount = totalCount - regressedCount - improvedCount;
+
+    final visibleDeltas = report.phaseDeltas.where((delta) {
+      return switch (_filter) {
+        _TrendPhaseFilter.all => true,
+        _TrendPhaseFilter.regressed => delta.regressed,
+        _TrendPhaseFilter.improved => !delta.regressed && delta.improved,
+        _TrendPhaseFilter.unchanged => !delta.regressed && !delta.improved,
+      };
+    }).toList(growable: false);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -213,7 +429,7 @@ class AudioI023SoakTrendStrip extends StatelessWidget {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: <Widget>[
                   Container(
-                    key: verdictBadgeKey,
+                    key: AudioI023SoakTrendStrip.verdictBadgeKey,
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
                       color: badgeColor.withValues(alpha: 0.18),
@@ -293,7 +509,50 @@ class AudioI023SoakTrendStrip extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 8),
-              for (final delta in report.phaseDeltas) _buildPhaseRow(delta),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: <Widget>[
+                  _buildFilterChip(
+                    key: AudioI023SoakTrendStrip.filterAllKey,
+                    label: '全部阶段 ($totalCount)',
+                    value: _TrendPhaseFilter.all,
+                  ),
+                  _buildFilterChip(
+                    key: AudioI023SoakTrendStrip.filterRegressedKey,
+                    label: '仅退化 ($regressedCount)',
+                    value: _TrendPhaseFilter.regressed,
+                  ),
+                  _buildFilterChip(
+                    key: AudioI023SoakTrendStrip.filterImprovedKey,
+                    label: '仅改善 ($improvedCount)',
+                    value: _TrendPhaseFilter.improved,
+                  ),
+                  _buildFilterChip(
+                    key: AudioI023SoakTrendStrip.filterUnchangedKey,
+                    label: '仅持平 ($unchangedCount)',
+                    value: _TrendPhaseFilter.unchanged,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              if (visibleDeltas.isEmpty)
+                Container(
+                  key: AudioI023SoakTrendStrip.filterEmptyKey,
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: _surfaceBg,
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: _borderColor),
+                  ),
+                  child: const Text(
+                    '当前筛选条件下无匹配阶段',
+                    style: TextStyle(color: _textSecondary, fontSize: 12),
+                  ),
+                )
+              else
+                for (final delta in visibleDeltas) _buildPhaseCard(delta),
             ],
           ),
         ),
@@ -301,39 +560,45 @@ class AudioI023SoakTrendStrip extends StatelessWidget {
     );
   }
 
-  Widget _buildPhaseRow(I023PhaseTrendDelta delta) {
+  Widget _buildPhaseCard(I023PhaseTrendDelta delta) {
     final rowColor = delta.regressed
         ? _accentRed
         : (delta.improved ? _accentGreen : _textSecondary);
     final statusLabel = delta.regressed
         ? 'REGRESSED'
         : (delta.improved ? 'IMPROVED' : 'UNCHANGED');
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
+    return Container(
+      key: Key('a20-i023-trend-phase-${delta.phase.name}'),
+      width: double.infinity,
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: _surfaceBg,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: _borderColor),
+      ),
+      child: Wrap(
+        spacing: 10,
+        runSpacing: 4,
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: <Widget>[
-          SizedBox(
-            width: 112,
-            child: Text(
-              delta.phase.name,
-              style: TextStyle(
-                color: rowColor,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
+          Text(
+            delta.phase.name,
+            style: TextStyle(
+              color: rowColor,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
             ),
           ),
-          Expanded(
-            child: Text(
-              '受影响轮次 ${delta.baselineAffectedRunCount}→${delta.candidateAffectedRunCount} '
-              '(Δ${delta.deltaAffectedRunCount}) · '
-              '总 underrun ${delta.baselineTotalUnderruns}→${delta.candidateTotalUnderruns} '
-              '(Δ${delta.deltaTotalUnderruns}) · '
-              '单轮峰值 ${delta.baselineMaxSingleRunUnderruns}→${delta.candidateMaxSingleRunUnderruns}',
-              style: const TextStyle(color: _textSecondary, fontSize: 12),
-            ),
+          Text(
+            '受影响轮次 ${delta.baselineAffectedRunCount}→${delta.candidateAffectedRunCount} '
+            '(Δ${delta.deltaAffectedRunCount}) · '
+            '总 underrun ${delta.baselineTotalUnderruns}→${delta.candidateTotalUnderruns} '
+            '(Δ${delta.deltaTotalUnderruns}) · '
+            '单轮峰值 ${delta.baselineMaxSingleRunUnderruns}→${delta.candidateMaxSingleRunUnderruns}',
+            style: const TextStyle(color: _textSecondary, fontSize: 12),
           ),
-          const SizedBox(width: 8),
           Text(
             statusLabel,
             style: TextStyle(
