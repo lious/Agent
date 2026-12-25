@@ -82,16 +82,112 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
         Map<String, dynamic>? item = old is Map && old['source'] != null
             ? Map<String, dynamic>.from(old)
             : null;
+        // AG2: a stored honest placeholder source is dropped once real media
+        // bytes are bound, so the clip is rebuilt on the physical asset path.
+        if (item != null &&
+            item['source'] is Map &&
+            item['source']['id'] is String &&
+            (item['source']['id'] as String).startsWith('asset-placeholder-') &&
+            sourceFor(c) != null) {
+          item = null;
+        }
         if (item == null) {
           final source = sourceFor(c);
           if (source == null) {
-            items.add({
+            // AG2: project an honest missing placeholder source so Agent
+            // timeline routing can address this unbound workbench clip.
+            // No physical bytes are claimed: status stays 'missing',
+            // originalBlobHash stays null, and sourceFor(c) stays null.
+            final placeholderKey = c.assetId ?? c.id;
+            final assetId = 'asset-placeholder-$placeholderKey',
+                streamId = '$assetId-${audio ? "audio" : "video"}',
+                rightId = 'right-placeholder-$placeholderKey';
+            final neededUs = c.sourceInUs + (c.durationUs * c.rate).round();
+            Map? asset =
+                assets.where((a) => a['id'] == assetId).firstOrNull as Map?;
+            if (asset == null) {
+              asset = {
+                'id': assetId,
+                'version': '1',
+                'name': c.label,
+                'kind': audio ? 'audio' : 'video',
+                'originalBlobHash': null,
+                'externalLocator': null,
+                'contentFingerprint':
+                    'sha256:0000000000000000000000000000000000000000000000000000000000000000',
+                'proxyRefs': [],
+                'rightsId': rightId,
+                'status': 'missing',
+                'streams': [],
+              };
+              assets.add(asset);
+              if (!rights.any((r) => r['id'] == rightId)) {
+                rights.add({
+                  'id': rightId,
+                  'kind': 'license',
+                  'holder': 'unknown',
+                  'statement':
+                      'Timeline placeholder metadata only; no physical media bytes or commercial rights admitted.',
+                  'assetIds': [assetId],
+                  'allowedUses': [],
+                  'territories': [],
+                  'expiresAt': null,
+                  'evidenceBlobHash': null,
+                  'consentId': null,
+                  'providerTermsRef': null,
+                  'verified': false,
+                });
+              }
+            }
+            final streams = asset['streams'] as List;
+            final existingStream =
+                streams.where((s) => s['id'] == streamId).firstOrNull as Map?;
+            if (existingStream == null) {
+              streams.add({
+                'id': streamId,
+                'type': audio ? 'audio' : 'video',
+                'codec': 'unknown',
+                'profile': null,
+                'timeBase': doc.Q.of(1, audio ? 48000 : 1000000).toJson(),
+                'startPTS': '0',
+                'duration': doc.Q
+                    .of(neededUs > 0 ? neededUs : c.durationUs, 1000000)
+                    .toJson(),
+                'variableFrameRate': false,
+                'rotationDeg': 0,
+                'nominalFrameRate': null,
+                'width': null,
+                'height': null,
+                'pixelFormat': null,
+                'color': null,
+                'sampleRate': audio ? 48000 : null,
+                'channels': audio ? 1 : null,
+                'channelLayout': audio ? 'unknown' : null,
+              });
+            } else if (_us(existingStream['duration']) < neededUs) {
+              existingStream['duration'] = doc.Q.of(neededUs, 1000000).toJson();
+            }
+            item = {
               'id': c.id,
+              'version': '1',
+              'name': c.label,
               'trackId': t.id,
-              'timelineRange': _range(c.startUs, c.durationUs),
-            });
-            continue;
-          }
+              'source': {
+                'kind': 'asset',
+                'id': assetId,
+                'version': '1',
+                'streamId': streamId,
+              },
+              'effectIds': [],
+              'enabled': true,
+              'linkGroupId': null,
+              'selectionGroupId': null,
+              'shotId': null,
+              'candidateId': null,
+              'provenanceId': null,
+              'lockedFields': [],
+            };
+          } else {
           final assetId = 'asset-${source.assetId}',
               streamId = '$assetId-${audio ? "audio" : "video"}',
               rightId = 'right-${source.assetId}';
@@ -171,6 +267,7 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
             'provenanceId': null,
             'lockedFields': [],
           };
+          }
         }
         item['timelineRange'] = _range(c.startUs, c.durationUs);
         item['sourceRange'] = _range(
