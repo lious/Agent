@@ -94,4 +94,5 @@
 ## 8. 审核修改记录
 
 - **自审（2026-12-25，跨端，R1 提交前）**：已逐项核对无 `TBD`/`TODO`/占位符、已将 T6 硬编码颜色守卫精确限定为 `Color(0x`（不误伤既有 `Color(EditingBayTokens...)`）、已提前纳入 `dispose()` 幂等与释放后统一 fail-closed 安全拒收（`CONTROLLER_DISPOSED`），并确认与 M8/A8/U8d/C5 零文件冲突。
-- **R1 同伴审查记录**：待 `@啾啾` / `@字幕导出` / `@音频` / `@美术设计` 审查后逐条登记改前/改后。
+- **R1 4/4 审查结论（2026-12-25，`@啾啾` / `@美术设计` / `@音频` / `@字幕导出` 全票通过 ✅）**：
+  1. `docs/plans/2026-12-25-slice-x6-cross-device-dispatch-live-session-dock.md` §3（`@啾啾` R1 非阻塞提醒，`@音频`/`@字幕导出` 附议）：**改前** `attachStreamBridge` 仅说明订阅 `bridge.events` 转发给 `publishTelemetry`；**改后** 拆分出 `attachTelemetryStream` 并在 `stream.listen` 中增加 fail-closed `onError` 拦截（计入 `rejectedUpdateCount++`、`lastErrorCode = 'STREAM_ERROR'`、保持既有有效态不覆写且绝不让未捕获异常冒到界面），T4 补齐流异常注入单测覆盖。
