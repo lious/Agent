@@ -15,6 +15,35 @@ dynamic _stripDocumentClocks(dynamic node) {
   return node;
 }
 
+bool _equalsWithoutClocks(dynamic a, dynamic b) {
+  if (identical(a, b)) return true;
+  if (a is Map && b is Map) {
+    var countA = 0;
+    for (final entry in a.entries) {
+      final k = entry.key;
+      if (k == 'version' || k == 'revision') continue;
+      countA++;
+      if (!b.containsKey(k) || !_equalsWithoutClocks(entry.value, b[k])) {
+        return false;
+      }
+    }
+    var countB = 0;
+    for (final k in b.keys) {
+      if (k == 'version' || k == 'revision') continue;
+      countB++;
+    }
+    return countA == countB;
+  }
+  if (a is List && b is List) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!_equalsWithoutClocks(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  return a == b;
+}
+
 /// Canonical content hash of [document] ignoring revision and entity version clocks.
 String documentContentHashWithoutClocks(ProjectDocument document) =>
     contentHash(
@@ -83,8 +112,10 @@ ProjectDocument _applyCompoundEdit(
   final finalized = internalDeferredFlag[raw] == true
       ? ProjectDocument.fromJson(internalDecodedCache[raw] ?? raw.toJson())
       : raw;
-  if (documentContentHashWithoutClocks(finalized) ==
-      documentContentHashWithoutClocks(before)) {
+  if (_equalsWithoutClocks(
+    internalDecodedCache[finalized] ?? finalized.toJson(),
+    internalDecodedCache[before] ?? before.toJson(),
+  )) {
     return before;
   }
   return finalized;

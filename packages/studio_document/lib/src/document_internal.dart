@@ -54,3 +54,94 @@ Map<String, dynamic> deepCopyJsonMap(Map<String, dynamic> map) {
   });
   return out;
 }
+
+/// Replaces a single top-level ASCII string field in an RFC-8785 canonical JSON
+/// object string without re-canonicalizing the rest of the document.
+///
+/// Both [oldValue] and [newValue] must be plain unescaped ASCII (e.g. decimal
+/// revision digits). Returns `null` if the field is not found at depth 1 or
+/// does not match [oldValue] verbatim, allowing the caller to fall back to
+/// full `ProjectDocument.fromJson`.
+String? replaceTopLevelAsciiStringField(
+  String canonical,
+  String key,
+  String oldValue,
+  String newValue,
+) {
+  final len = canonical.length;
+  if (len < 2 || canonical.codeUnitAt(0) != 0x7B || canonical.codeUnitAt(len - 1) != 0x7D) {
+    return null;
+  }
+  int skipString(int start) {
+    var j = start + 1;
+    while (j < len) {
+      final c = canonical.codeUnitAt(j);
+      if (c == 0x5C) {
+        j += 2;
+        continue;
+      }
+      if (c == 0x22) return j + 1;
+      j++;
+    }
+    return -1;
+  }
+
+  var i = 1;
+  while (i < len - 1) {
+    if (canonical.codeUnitAt(i) != 0x22) return null;
+    final keyEnd = skipString(i);
+    if (keyEnd < 0 || keyEnd >= len || canonical.codeUnitAt(keyEnd) != 0x3A) {
+      return null;
+    }
+    final keyMatches =
+        (keyEnd - i - 2) == key.length && canonical.startsWith(key, i + 1);
+    final valStart = keyEnd + 1;
+    if (valStart >= len) return null;
+    if (keyMatches) {
+      if (canonical.codeUnitAt(valStart) != 0x22) return null;
+      final valEnd = skipString(valStart);
+      if (valEnd < 0) return null;
+      if ((valEnd - valStart - 2) != oldValue.length ||
+          !canonical.startsWith(oldValue, valStart + 1)) {
+        return null;
+      }
+      return '${canonical.substring(0, valStart + 1)}$newValue${canonical.substring(valEnd - 1)}';
+    }
+    final vc = canonical.codeUnitAt(valStart);
+    var next = valStart;
+    if (vc == 0x22) {
+      next = skipString(valStart);
+      if (next < 0) return null;
+    } else if (vc == 0x7B || vc == 0x5B) {
+      var depth = 1;
+      next = valStart + 1;
+      while (next < len && depth > 0) {
+        final c = canonical.codeUnitAt(next);
+        if (c == 0x22) {
+          next = skipString(next);
+          if (next < 0) return null;
+          continue;
+        }
+        if (c == 0x7B || c == 0x5B) {
+          depth++;
+        } else if (c == 0x7D || c == 0x5D) {
+          depth--;
+        }
+        next++;
+      }
+      if (depth != 0) return null;
+    } else {
+      while (next < len) {
+        final c = canonical.codeUnitAt(next);
+        if (c == 0x2C || c == 0x7D) break;
+        next++;
+      }
+    }
+    if (next < len && canonical.codeUnitAt(next) == 0x2C) {
+      i = next + 1;
+    } else {
+      break;
+    }
+  }
+  return null;
+}

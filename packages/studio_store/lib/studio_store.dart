@@ -320,9 +320,14 @@ final class DocumentRepository {
   final int _snapshotLimit;
   final int _definitionProofLimit;
   final _snapshotCache = <String, ProjectDocument>{};
+  final _snapshotEvictFirst = <String>{};
   final _definitionProofCache = <String, _CachedDefinitionProof>{};
+  final _definitionProofEvictFirst = <String>{};
+  int _snapshotCacheMisses = 0;
+  List<String>? _historyRestoreDecoded;
   int get snapshotCacheSize => _snapshotCache.length;
   int get definitionProofCacheSize => _definitionProofCache.length;
+  int get snapshotCacheMisses => _snapshotCacheMisses;
   String? _definitionProject;
   int? _definitionDataVersion;
   _DefinitionLedger? _definitionLedger;
@@ -332,13 +337,31 @@ final class DocumentRepository {
     _definitionLedger = null;
   }
 
+  void _demoteConsumedSnapshot(String hash) {
+    if (_snapshotLimit > 0 && _snapshotCache.containsKey(hash)) {
+      _snapshotEvictFirst.add(hash);
+    }
+    if (_definitionProofLimit > 0 && _definitionProofCache.containsKey(hash)) {
+      _definitionProofEvictFirst.add(hash);
+    }
+  }
+
   void _cacheSnapshot(ProjectDocument p) {
     if (_snapshotLimit <= 0) return;
     final key = p.hash;
+    _snapshotEvictFirst.remove(key);
     _snapshotCache.remove(key);
     _snapshotCache[key] = p;
     while (_snapshotCache.length > _snapshotLimit) {
-      _snapshotCache.remove(_snapshotCache.keys.first);
+      String victim;
+      if (_snapshotEvictFirst.isNotEmpty) {
+        victim = _snapshotEvictFirst.first;
+        _snapshotEvictFirst.remove(victim);
+        if (!_snapshotCache.containsKey(victim)) continue;
+      } else {
+        victim = _snapshotCache.keys.first;
+      }
+      _snapshotCache.remove(victim);
     }
   }
 
@@ -348,9 +371,11 @@ final class DocumentRepository {
     required String projectId,
     required BigInt revision,
   }) {
+    _historyRestoreDecoded?.add(storedHash);
     if (_snapshotLimit > 0) {
       final cached = _snapshotCache.remove(storedHash);
       if (cached != null) {
+        _snapshotEvictFirst.remove(storedHash);
         _snapshotCache[storedHash] = cached;
         if (cached.canonicalJson == storedJson &&
             cached.namespace == namespace &&
@@ -361,6 +386,7 @@ final class DocumentRepository {
         }
       }
     }
+    _snapshotCacheMisses++;
     final p = ProjectDocument.fromJson(
       jsonDecode(storedJson) as Map<String, dynamic>,
     );
@@ -376,10 +402,19 @@ final class DocumentRepository {
 
   void _cacheDefinitionProof(String hash, _CachedDefinitionProof entry) {
     if (_definitionProofLimit <= 0) return;
+    _definitionProofEvictFirst.remove(hash);
     _definitionProofCache.remove(hash);
     _definitionProofCache[hash] = entry;
     while (_definitionProofCache.length > _definitionProofLimit) {
-      _definitionProofCache.remove(_definitionProofCache.keys.first);
+      String victim;
+      if (_definitionProofEvictFirst.isNotEmpty) {
+        victim = _definitionProofEvictFirst.first;
+        _definitionProofEvictFirst.remove(victim);
+        if (!_definitionProofCache.containsKey(victim)) continue;
+      } else {
+        victim = _definitionProofCache.keys.first;
+      }
+      _definitionProofCache.remove(victim);
     }
   }
 
@@ -754,6 +789,7 @@ final class DocumentRepository {
       'payload': payload,
     });
     ProjectDocument? committedAfter;
+    String? consumedHistoryAfterHash;
     final receipt = _transaction(() {
       final prior = _db.select(
         'SELECT input_hash,result_json FROM receipts WHERE ns=? AND receipt_key=?',
@@ -806,9 +842,19 @@ final class DocumentRepository {
           newId: () => const Uuid().v7(),
         );
       } else if (payload['kind'] == 'undo' || payload['kind'] == 'redo') {
-        final restored = _restoreCommandHistory(before, payload);
+        final decodedHashes = <String>[];
+        _historyRestoreDecoded = decodedHashes;
+        final (ProjectDocument, ProjectDocument) restored;
+        try {
+          restored = _restoreCommandHistory(before, payload);
+        } finally {
+          _historyRestoreDecoded = null;
+        }
         candidate = restored.$1;
         restoredSource = restored.$2;
+        if (decodedHashes.length == 2 && decodedHashes[1] != before.hash) {
+          consumedHistoryAfterHash = decodedHashes[1];
+        }
       } else if (payload['kind'] == 'invertCommand') {
         candidate = _invertCommand(before, payload);
       } else {
@@ -967,6 +1013,9 @@ final class DocumentRepository {
       if (changed) committedAfter = after;
       return CommitReceipt._(encoded);
     });
+    if (consumedHistoryAfterHash != null) {
+      _demoteConsumedSnapshot(consumedHistoryAfterHash!);
+    }
     if (committedAfter != null) _cacheSnapshot(committedAfter!);
     return receipt;
   }
