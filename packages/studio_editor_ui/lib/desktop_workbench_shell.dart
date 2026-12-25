@@ -733,53 +733,73 @@ class _MediaPane extends StatelessWidget {
         final mediaHits = session.railMatchingMedia.toList();
         final clipHits = session.railMatchingClips.toList();
         final searching = session.railQuery.trim().isNotEmpty;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-              child: TextField(
-                key: const Key('workbench-rail-search'),
-                decoration: const InputDecoration(
-                  isDense: true,
-                  hintText: '搜索素材轨 / 时间线片段',
-                  prefixIcon: Icon(Icons.search, size: 20),
-                ),
-                onChanged: session.setRailQuery,
+        final headerWidgets = <Widget>[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+            child: TextField(
+              key: const Key('workbench-rail-search'),
+              decoration: const InputDecoration(
+                isDense: true,
+                hintText: '搜索素材轨 / 时间线片段',
+                prefixIcon: Icon(Icons.search, size: 20),
+              ),
+              onChanged: session.setRailQuery,
+            ),
+          ),
+          if (searching)
+            SizedBox(
+              height: 96,
+              child: ListView(
+                key: const Key('workbench-rail-search-results'),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                children: [
+                  if (mediaHits.isEmpty && clipHits.isEmpty)
+                    const Text(
+                      '无匹配',
+                      key: Key('workbench-rail-search-empty'),
+                    ),
+                  for (final e in mediaHits)
+                    ListTile(
+                      dense: true,
+                      key: Key('workbench-rail-hit-media-${e.id}'),
+                      title: Text(e.name),
+                      subtitle: Text(e.type.name),
+                    ),
+                  for (final c in clipHits)
+                    ListTile(
+                      dense: true,
+                      key: Key('workbench-rail-hit-clip-${c.id}'),
+                      title: Text(c.label),
+                      subtitle: Text(c.trackId),
+                      onTap: () => session.selectClip(c.id),
+                    ),
+                ],
               ),
             ),
-            if (searching)
-              SizedBox(
-                height: 96,
-                child: ListView(
-                  key: const Key('workbench-rail-search-results'),
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
+        ];
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxHeight < 220) {
+              return SingleChildScrollView(
+                key: const Key('workbench-left-media-compact-scroll'),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (mediaHits.isEmpty && clipHits.isEmpty)
-                      const Text(
-                        '无匹配',
-                        key: Key('workbench-rail-search-empty'),
-                      ),
-                    for (final e in mediaHits)
-                      ListTile(
-                        dense: true,
-                        key: Key('workbench-rail-hit-media-${e.id}'),
-                        title: Text(e.name),
-                        subtitle: Text(e.type.name),
-                      ),
-                    for (final c in clipHits)
-                      ListTile(
-                        dense: true,
-                        key: Key('workbench-rail-hit-clip-${c.id}'),
-                        title: Text(c.label),
-                        subtitle: Text(c.trackId),
-                        onTap: () => session.selectClip(c.id),
-                      ),
+                    ...headerWidgets,
+                    SizedBox(height: 280, child: body),
                   ],
                 ),
-              ),
-            Expanded(child: body),
-          ],
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ...headerWidgets,
+                Expanded(child: body),
+              ],
+            );
+          },
         );
       },
     );
@@ -928,14 +948,14 @@ class _PreviewState extends State<_Preview> {
                               // program compositor monitor (NLE via compositor).
                               // No appliedPrefabs schematic, no MountedCastPanel
                               // 「原创 2D 占位」. Sidebar controls:true instances stay.
+                              Text(
+                                _timecode(session.playheadUs),
+                                key: const Key('workbench-preview'),
+                                style: Theme.of(context).textTheme.headlineMedium,
+                              ),
                             ],
                           ),
                         ),
-                      ),
-                      Text(
-                        _timecode(session.playheadUs),
-                        key: const Key('workbench-preview'),
-                        style: Theme.of(context).textTheme.headlineMedium,
                       ),
                     ],
                   ),
