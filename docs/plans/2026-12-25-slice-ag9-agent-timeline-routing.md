@@ -1,6 +1,6 @@
 # Slice AG9 规划 R1：Agent 推入 / 滑动 / 闪黑闪白 / 缩放转场的添加与删除自然语言路由
 
-> **状态**：规划 R1 初稿，待提交 `Studio开发` 4/4 同伴审查；齐 4/4 前不编码、不写测试。
+> **状态**：规划 R1 已齐 4/4 同伴审查（字幕导出、跨端、音频、美术设计）；已按纯 RED → GREEN 完成编码与串行回归，待提交代码 4/4 复测。
 > **负责人**：啾啾
 > **规划基线**：`feat/studio-foundation-20261125` 当前主线 `f7ae815d`（已含 AG8 合并 `79cffe88` 与 X16 合并 `f7ae815d`）。AG8 已合入，AG9 直接建立在主线之上，编码时 K1 已在基线中，不需要再等待或变基 AG8。
 > **工作区 / 分支**：`/workspace/studio-jiujiu-ag9-agent-routing-20261225` / `jiujiu/ag9-agent-timeline-routing-20261225` · `origin` = 本地 `/workspace/agent-foundation-20261125` · `origin push=DISABLED`
@@ -281,12 +281,12 @@ flutter test --no-pub --concurrency=1 test/agent_quick_intents_undo_bar_m2_20261
 
 ## 7. 规划同行互审记录（4/4）
 
-- **字幕导出**：待审查。
-- **音频**：待审查。
-- **跨端**：待审查。
-- **美术设计**：待审查。
+- **字幕导出**：通过 ✅（AG9 规划 R1 `0cd842de`；新增 L1 位于字幕分支与 K1 关键帧之后，仅明确转场类型词接管）。
+- **音频**：通过 ✅（AG9 规划 R1 `0cd842de`；L1 对 AG8 音频增益关键帧零冲突，不传/不改/不打开 `syncLock`，保留 `i023Closed=false`）。
+- **跨端**：通过 ✅（AG9 规划 R1 `0cd842de`；L1 位序、缺时长 Fail-Closed、严格 3 文件、零新增 import）。
+- **美术设计**：通过 ✅（AG9 规划 R1 `0cd842de`，规划齐 4/4，可按纯 RED → GREEN 开工）。
 
-规划 R1 齐 4/4 之前不编码、不写测试。
+规划 R1 已齐 4/4，进入编码。
 
 ---
 
@@ -296,18 +296,44 @@ flutter test --no-pub --concurrency=1 test/agent_quick_intents_undo_bar_m2_20261
 - **R1（2026-12-25）**：初版。基于主线 `f7ae815d`（已含 AG8 `79cffe88`）实码核对 8 个转场能力的参数、默认值与准入错误码，以及删除时按 `effects` 类型与切点查找 effectId 的方式；列出 83 个已注册能力中 AG8 之后未接入对话框的 45 个，其中 AG9 覆盖 8 个，AG9 之后剩余 37 个；说明不选亮度擦除（`softness` 必填且无默认值）与效果组（LUT 需要外部 .cube 文本、曲线变速需要控制点）的原因；定义 L1 插入位置（K1 之后、2 标记之前）、明确类型词、切点判定、显式时长、方向 / 颜色 / 模式解析、删除查找、剪映对齐细则、零文件冲突核对、红线与 T1–T9。提交 `Studio开发` 4/4 互审，齐 4/4 前不编码、不写测试。
 
 ### 8.2 开工前提核验
-待规划 4/4 后填写。
+- 规划 R1 `0cd842de` 齐 4/4 后开工。分支 `jiujiu/ag9-agent-timeline-routing-20261225` 基于 `f7ae815d`。
+- 主线此后推进到 `caa5eed8`（M20、A18、C15 合入）。`git diff --name-only f7ae815d caa5eed8` 共 9 个文件，与 AG9 的 3 个文件零交集，因此未变基。
+- 新工作区缺少 `.dart_tool`，先执行 `flutter pub get`；该命令顺带改写了 `apps/studio_demo/analysis_options.yaml`，已 `git checkout` 还原，不计入变更。
 
 ### 8.3 纯 RED 阶段证据
-待编码阶段填写。
+- 只新增 `packages/studio_editor_ui/test/agent_transition_routing_ag9_20261225_test.dart`，库文件未改。
+- `flutter test --no-pub --concurrency=1 test/agent_transition_routing_ag9_20261225_test.dart` → **`PURE_RED_EXIT_CODE=1`**，**`+2 -8`**：T1–T7 共 8 条失败（T7 含 2 条），T8、T9 通过。
+- 失败原因均为功能缺失：T1/T2/T3/T4/T7 期望 `setPush` / `setSlide` / `setDipToColor` / `setZoom`，实际 `timeline.intent.unrecognized`；T5 应用添加计划时 `CAPABILITY_UNKNOWN Unknown capability timeline.intent.unrecognized`；T6 在播放头位于 4 秒切点时「添加推入转场 1 秒」实际落入 `timeline.transition.setDissolve`。
+- 首次 RED 中 T8 把「在播放头添加缩放关键帧 120%」期望为 `keyframe.setTransform`，但 AG8 对不带「水平 / 垂直」的「缩放关键帧」本就按通道歧义 fail-closed（`unrecognized`）。已改为断言该句不被 AG9 接管且保持 `unrecognized`，并补「在播放头添加水平缩放关键帧 120%」→ `timeline.keyframe.setTransform`，随后重跑 RED，结果同上。
 
 ### 8.4 GREEN 与静态检查证据
-待编码阶段填写。
+- 在 `buildAgentTimelinePlanFromIntent` 中 K1 之后、2 标记之前插入 L1；文件末尾新增私有辅助 `_ag9TransitionKind`、`_ag9DipColor`、`_ag9ZoomMode`、`_ag9BuildTransitionPlan` 与类型 / 能力映射常量。库文件只增不删（`+208/-0`），公共签名不变，零新增 import，AG1–AG8 既有分支未改。
+- GREEN 过程中修正两处测试期望（均非实现缺陷）：
+  - T2「滑动 10 帧」：AG5 `clip.slide` 需要明确方向，无方向时 AG5 本就返回 `unrecognized`。改为「向右滑动 10 帧」「slide right 10 frames」→ `timeline.clip.slide`，并断言无方向的「滑动 10 帧」不被 AG9 接管。
+  - T6「缩放擦除转场 1 秒」不含连续类型词「缩放转场」，按 §3.2 不触发 L1，仍由 G1 处理为 `setWipe`。改为含类型词的「缩放转场擦除 1 秒」，断言 fail-closed。
+- `flutter test --no-pub --concurrency=1 test/agent_transition_routing_ag9_20261225_test.dart` → **`+10 All tests passed!`**。
+- `flutter analyze --no-pub lib/agent_approval_diff_card.dart test/agent_transition_routing_ag9_20261225_test.dart` → **`No issues found!`**（先出现的字符串拼接 / 多余花括号 info 已修正）。
+- 静态守卫：库文件 import 列表与基线一致（7 条），过滤注释后无 `dart:io` / `dart:ffi` / `dart:html` / `package:flutter/material.dart`。
 
 ### 8.5 串行回归证据（仅云端 Linux）
-待编码阶段填写。
+`flutter test --no-pub --concurrency=1`，逐个文件串行：
+
+| 文件 | 结果 |
+| --- | --- |
+| `test/agent_keyframe_routing_ag8_20261225_test.dart` | 9/9 |
+| `test/agent_group_lift_audio_link_background_routing_ag7_20261225_test.dart` | 9/9 |
+| `test/agent_track_master_wipe_routing_ag6_20261225_test.dart` | 8/8 |
+| `test/agent_move_slip_slide_roll_routing_ag5_20261225_test.dart` | 18/18 |
+| `test/agent_visual_and_transition_routing_ag4_20261225_test.dart` | 6/6 |
+| `test/agent_selected_clip_priority_ag3_20261225_test.dart` | 6/6 |
+| `test/agent_placeholder_source_projection_ag2_20261225_test.dart` | 5/5 |
+| `test/agent_timeline_routing_playhead_ag1_20261225_test.dart` | 5/5 |
+| `test/agent_approval_diff_card_m1_test.dart` | 9/9 |
+| `test/agent_quick_intents_undo_bar_m2_20261225_test.dart` | 6/6 |
+
+合计 **81/81** 全绿，另加 AG9 自身 10/10。
 
 ### 8.6 最终提交说明
-待编码阶段填写。AG9 之后 Agent 对话框仍有 37 个已注册能力未接入，第一组第 2 项不标完成；两组总清单全部保留。
+编码提交仅含 3 个文件：`packages/studio_editor_ui/lib/agent_approval_diff_card.dart`、`packages/studio_editor_ui/test/agent_transition_routing_ag9_20261225_test.dart`、本规划文档。未推送，`origin push=DISABLED`，未合入 `feat/studio-foundation-20261125`，待代码 4/4 复测。AG9 之后 Agent 对话框仍有 37 个已注册能力未接入，第一组第 2 项不标完成；两组总清单全部保留。
 
 > 诚实边界：本规划只定义云端 Linux 下的静态检查与 Widget 测试口径，不代表真机、PEC 整体预览导出一致、六端全量可视化交互用例、付费接口或商店发行验收通过。
