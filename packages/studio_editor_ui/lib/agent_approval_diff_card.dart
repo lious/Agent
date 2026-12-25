@@ -803,6 +803,164 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
         ],
       );
 
+
+  TimelineEditPlan ag6Step(String stepId, String capabilityId, Map<String, Object?> args) =>
+      TimelineEditPlan(
+        planId: planId,
+        expectedRevision: rev,
+        mode: TimelinePlanMode.dryRun,
+        label: trimmed,
+        steps: [
+          TimelinePlanStep(stepId: stepId, capabilityId: capabilityId, args: args),
+        ],
+      );
+
+  bool ag6MentionsTrack() =>
+      trimmed.contains('轨') || lower.contains('track');
+
+  Map? ag6ResolveTrack() {
+    final named = <Map>[];
+    for (final t in tracks) {
+      final id = t['id'] as String? ?? '';
+      final name = t['name'] as String? ?? '';
+      if ((id.isNotEmpty && trimmed.contains(id)) ||
+          (name.isNotEmpty && trimmed.contains(name))) {
+        named.add(t);
+      }
+    }
+    if (named.length > 1) return null;
+    if (named.length == 1) return named.single;
+
+    final ordinal = RegExp(r'第\s*(\d+)\s*条\s*(音频轨|视频轨|画中画|字幕轨)').firstMatch(trimmed) ??
+        RegExp(r'(音频轨|视频轨|字幕轨)\s*(\d+)').firstMatch(trimmed);
+    if (ordinal != null) {
+      final a = ordinal.group(1)!;
+      final b = ordinal.group(2)!;
+      final digits = RegExp(r'^\d+$').hasMatch(a) ? a : b;
+      final kindWord = RegExp(r'^\d+$').hasMatch(a) ? b : a;
+      final index = int.parse(digits);
+      final kind = kindWord.contains('音频')
+          ? 'audio'
+          : kindWord.contains('字幕')
+              ? 'caption'
+              : 'video';
+      final same = [for (final t in tracks) if (t['kind'] == kind) t];
+      if (index < 1 || index > same.length) return null;
+      return same[index - 1];
+    }
+
+    if (trimmed.contains('主轨') || trimmed.contains('主视频轨') || trimmed.contains('主轨道')) {
+      if (tracks.isNotEmpty && tracks.first['kind'] == 'video') return tracks.first;
+      return null;
+    }
+
+    if (ag5ValidSelected.isNotEmpty) {
+      final trackIds = <String>{};
+      for (final sel in ag5ValidSelected) {
+        for (final t in tracks) {
+          final items = (t['items'] as List? ?? const []).cast<Map>();
+          if (items.any((item) => item['id'] == sel.id)) {
+            final id = t['id'] as String?;
+            if (id != null) trackIds.add(id);
+          }
+        }
+      }
+      if (trackIds.length > 1) return null;
+      if (trackIds.length == 1) {
+        for (final t in tracks) {
+          if (t['id'] == trackIds.single) return t;
+        }
+      }
+    }
+
+    final wantsAudio = trimmed.contains('音频轨') || lower.contains('audio track');
+    final wantsCaption = trimmed.contains('字幕轨');
+    final wantsVideo = trimmed.contains('视频轨') ||
+        trimmed.contains('画中画') ||
+        lower.contains('video track');
+    final kinds = <String>[
+      if (wantsAudio) 'audio',
+      if (wantsVideo) 'video',
+      if (wantsCaption) 'caption',
+    ];
+    if (kinds.length != 1) return null;
+    final same = [for (final t in tracks) if (t['kind'] == kinds.single) t];
+    if (same.length == 1) return same.single;
+    return null;
+  }
+
+  bool ag6SyncLockPhrase() =>
+      trimmed.contains('同步锁定') ||
+      trimmed.contains('同步锁') ||
+      lower.contains('sync lock') ||
+      lower.contains('sync-lock');
+
+  bool ag6HidePhrase() =>
+      trimmed.contains('隐藏') || trimmed.contains('显示轨道');
+
+  // G0. Caption-track guard before caption writes, plus adding a caption track.
+  final ag6AddWords = trimmed.contains('新增') ||
+      trimmed.contains('添加') ||
+      trimmed.contains('新建') ||
+      trimmed.contains('加一条') ||
+      trimmed.contains('加一个') ||
+      RegExp(r'\b(add|new)\s+track\b').hasMatch(lower);
+  if (trimmed.contains('字幕轨') && ag6AddWords) {
+    return unrecognizedPlan();
+  }
+  final ag6G0Verb = trimmed.contains('锁定') ||
+      trimmed.contains('解锁') ||
+      trimmed.contains('删除') ||
+      trimmed.contains('删掉') ||
+      trimmed.contains('静音') ||
+      trimmed.contains('独奏') ||
+      trimmed.contains('隐藏') ||
+      lower.contains('lock') ||
+      lower.contains('unlock') ||
+      lower.contains('mute') ||
+      lower.contains('solo');
+  if (trimmed.contains('字幕轨') && ag6G0Verb) {
+    if (ag6HidePhrase() || ag6SyncLockPhrase()) return unrecognizedPlan();
+    final target = ag6ResolveTrack();
+    if (target == null) return unrecognizedPlan();
+    final trackId = target['id'] as String?;
+    if (trackId == null) return unrecognizedPlan();
+    final isDelete = trimmed.contains('删除') ||
+        trimmed.contains('删掉') ||
+        trimmed.contains('移除') ||
+        lower.contains('delete') ||
+        lower.contains('remove');
+    if (isDelete) {
+      final args = <String, Object?>{'trackId': trackId};
+      if (trimmed.contains('连同内容') ||
+          trimmed.contains('包括轨道内容') ||
+          trimmed.contains('连同轨道上的片段') ||
+          trimmed.contains('强制删除')) {
+        args['contentPolicy'] = 'removeContents';
+      }
+      return ag6Step('s1-track-remove', 'timeline.track.remove', args);
+    }
+    final unlock = trimmed.contains('解锁') ||
+        trimmed.contains('取消锁定') ||
+        lower.contains('unlock');
+    final lock = trimmed.contains('锁定') || lower.contains('lock');
+    if (unlock || lock) {
+      if (unlock && trimmed.contains('锁定') && !trimmed.contains('取消锁定') && !trimmed.contains('解锁')) {
+        return unrecognizedPlan();
+      }
+      if (unlock && lock && !trimmed.contains('解锁') && !trimmed.contains('取消锁定')) {
+        return unrecognizedPlan();
+      }
+      return ag6Step('s1-track-state', 'timeline.track.setState', {
+        'trackId': trackId,
+        'locked': !unlock,
+      });
+    }
+    return ag6Step('s1-visual-mute-solo', 'timeline.track.setVisualMuteSolo', {
+      'trackId': trackId,
+    });
+  }
+
   // 1. Caption intent -> timeline.caption.set (preserves existing captions,
   //    automatic: true protects manual fields, zero burn-in).
   if (trimmed.contains('字幕') || lower.contains('caption') || lower.contains('subtitle')) {
@@ -870,6 +1028,88 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
         ),
       ],
     );
+  }
+
+
+  // G1. Wipe transition, before dissolve because "擦除转场" contains "转场".
+  final ag6WipeWord = trimmed.contains('擦除') || lower.contains('wipe');
+  final ag6OtherWipe = trimmed.contains('亮度') ||
+      lower.contains('luma') ||
+      trimmed.contains('圆形') ||
+      trimmed.contains('光圈') ||
+      lower.contains('iris') ||
+      trimmed.contains('时钟') ||
+      lower.contains('clock');
+  if (ag6WipeWord && !ag6OtherWipe) {
+    final isRemove = trimmed.contains('删除') ||
+        trimmed.contains('移除') ||
+        trimmed.contains('去掉') ||
+        trimmed.contains('取消') ||
+        lower.contains('remove') ||
+        lower.contains('delete');
+    if (isRemove) {
+      final effects = [
+        for (final e in (json['effects'] as List? ?? const []))
+          if (e is Map && e['type'] == 'studio.fx/wipeTransition') e,
+      ];
+      String? effectId;
+      final selectedIds = [for (final sel in ag5ValidSelected) sel.id];
+      if (selectedIds.length == 2) {
+        final sel = selectedIds.toSet();
+        final matched = [
+          for (final e in effects)
+            if (e['parameters'] is Map &&
+                sel.contains((e['parameters'] as Map)['leftClipId']) &&
+                sel.contains((e['parameters'] as Map)['rightClipId']))
+              e,
+        ];
+        if (matched.length == 1) {
+          effectId = matched.single['id'] as String?;
+        } else {
+          return unrecognizedPlan();
+        }
+      } else if (effects.length == 1) {
+        effectId = effects.single['id'] as String?;
+      } else if (playhead != null) {
+        final atCut = [
+          for (final e in effects)
+            if (e['parameters'] is Map &&
+                (e['parameters'] as Map)['cut'] is Map &&
+                Q.fromJson(Map<String, dynamic>.from((e['parameters'] as Map)['cut'] as Map)) == playhead)
+              e,
+        ];
+        if (atCut.length == 1) effectId = atCut.single['id'] as String?;
+      }
+      if (effectId == null) return unrecognizedPlan();
+      return ag6Step('s1-remove-wipe', 'timeline.transition.removeWipe', {
+        'effectId': effectId,
+      });
+    }
+    if (trimmed.contains('羽化') || trimmed.contains('柔化') || trimmed.contains('软边')) {
+      return unrecognizedPlan();
+    }
+    final direction = _ag6WipeDirection(trimmed);
+    if (direction == '') return unrecognizedPlan();
+    final total = _ag6WipeTotal(trimmed, _rootSequenceFrameRate(json));
+    if (total == null || total <= Q.of(0)) return unrecognizedPlan();
+    final fps = _rootSequenceFrameRate(json);
+    final before = fps.quantize(total / Q.of(2), Rounding.tiesToEven);
+    final after = total - before;
+    if (before + after <= Q.of(0)) return unrecognizedPlan();
+    final pair = _resolveAdjacentVideoClipPair(
+      json: json,
+      playhead: playhead,
+      selectedClipIds: [for (final sel in ag5ValidSelected) sel.id],
+    );
+    if (pair == null) return unrecognizedPlan();
+    final args = <String, Object?>{
+      'leftClipId': pair.leftClipId,
+      'rightClipId': pair.rightClipId,
+      'before': before.toJson(),
+      'after': after.toJson(),
+    };
+    if (direction != null) args['direction'] = direction;
+    return ag6Step('s1-set-wipe', 'timeline.transition.setWipe', args);
   }
 
   // 2b. Dissolve transition intents -> timeline.transition.removeDissolve / setDissolve
@@ -1150,6 +1390,66 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
     );
   }
 
+
+  // G2. Track add / remove / lock, before ripple delete and clip.delete.
+  final ag6TrackWord = ag6MentionsTrack();
+  final ag6IsAdd = ag6TrackWord && ag6AddWords;
+  final ag6IsRemove = ag6TrackWord &&
+      (trimmed.contains('删除') ||
+          trimmed.contains('删掉') ||
+          trimmed.contains('移除') ||
+          lower.contains('remove') ||
+          lower.contains('delete'));
+  final ag6IsLock = ag6TrackWord &&
+      (trimmed.contains('锁定') ||
+          trimmed.contains('解锁') ||
+          lower.contains('lock') ||
+          lower.contains('unlock'));
+  final ag6IsHide = ag6TrackWord && (trimmed.contains('隐藏') || trimmed.contains('显示'));
+  if (ag6IsHide && !ag6IsAdd) return unrecognizedPlan();
+  if (ag6IsAdd || ag6IsRemove || ag6IsLock) {
+    if (ag6SyncLockPhrase()) return unrecognizedPlan();
+    if (ag6IsAdd) {
+      final audio = trimmed.contains('音频') || lower.contains('audio');
+      final video = trimmed.contains('视频') ||
+          trimmed.contains('画中画') ||
+          lower.contains('video');
+      if (trimmed.contains('字幕') || audio == video) return unrecognizedPlan();
+      final args = <String, Object?>{'kind': audio ? 'audio' : 'video'};
+      final nameMatch = RegExp(r'(?:命名为|名叫|叫做|名称[:：])\s*(\S+)').firstMatch(trimmed);
+      if (nameMatch != null) args['name'] = nameMatch.group(1);
+      return ag6Step('s1-track-add', 'timeline.track.add', args);
+    }
+    final target = ag6ResolveTrack();
+    if (target == null) return unrecognizedPlan();
+    final trackId = target['id'] as String?;
+    if (trackId == null) return unrecognizedPlan();
+    if (ag6IsRemove) {
+      final args = <String, Object?>{'trackId': trackId};
+      if (trimmed.contains('连同内容') ||
+          trimmed.contains('包括轨道内容') ||
+          trimmed.contains('连同轨道上的片段') ||
+          trimmed.contains('强制删除')) {
+        args['contentPolicy'] = 'removeContents';
+      }
+      return ag6Step('s1-track-remove', 'timeline.track.remove', args);
+    }
+    final unlock = trimmed.contains('解锁') ||
+        trimmed.contains('取消锁定') ||
+        lower.contains('unlock');
+    final lockOnly = (trimmed.contains('锁定') || lower.contains('lock')) && !unlock;
+    if (unlock == lockOnly && unlock) {
+      // both? unlock phrase contains 锁定 sometimes: 取消锁定
+    }
+    if (unlock && trimmed.contains('锁定') && !trimmed.contains('取消锁定')) {
+      return unrecognizedPlan();
+    }
+    return ag6Step('s1-track-state', 'timeline.track.setState', {
+      'trackId': trackId,
+      'locked': !unlock,
+    });
+  }
+
   // 3. Ripple delete intent -> timeline.clip.rippleDelete (must match before normal delete).
   if (trimmed.contains('波纹删除') ||
       trimmed.contains('波纹删掉') ||
@@ -1427,6 +1727,130 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
     );
   }
 
+
+  // G3. Master bus, before clip gain.
+  final ag6Master = trimmed.contains('主总线') ||
+      trimmed.contains('主音量') ||
+      trimmed.contains('全局音量') ||
+      trimmed.contains('总音量') ||
+      trimmed.contains('主轨音量') ||
+      lower.contains('master') ||
+      ((trimmed.contains('主轨') || trimmed.contains('全局') || trimmed.contains('全部')) &&
+          (trimmed.contains('静音') || trimmed.contains('声像') || trimmed.contains('独奏')));
+  if (ag6Master) {
+    final args = <String, Object?>{};
+    num currentGain = 0;
+    final masterId = firstSeq?['masterBusId'];
+    for (final bus in (json['audioBuses'] as List? ?? const []).cast<Map>()) {
+      if (bus['id'] == masterId && bus['gainDb'] is num) {
+        currentGain = bus['gainDb'] as num;
+      }
+    }
+    final dbMatch = RegExp(r'([+-]?\d+(?:\.\d+)?)\s*(?:dB|db|分贝)').firstMatch(trimmed);
+    if (dbMatch != null) {
+      final raw = dbMatch.group(1)!;
+      final value = _ag6Decimal(raw);
+      if (value == null) return unrecognizedPlan();
+      final absoluteVerb = trimmed.contains('设为') ||
+          trimmed.contains('设置为') ||
+          trimmed.contains('调到') ||
+          trimmed.contains('调整为') ||
+          trimmed.contains('设成');
+      final up = trimmed.contains('提高') ||
+          trimmed.contains('调高') ||
+          trimmed.contains('增大') ||
+          trimmed.contains('加大');
+      final down = trimmed.contains('降低') ||
+          trimmed.contains('调低') ||
+          trimmed.contains('减小') ||
+          trimmed.contains('压低');
+      num next;
+      if (absoluteVerb) {
+        next = value;
+      } else if (up && !down) {
+        next = currentGain + value.abs();
+      } else if (down && !up) {
+        next = currentGain - value.abs();
+      } else if (raw.startsWith('+') || raw.startsWith('-')) {
+        next = value;
+      } else {
+        return unrecognizedPlan();
+      }
+      if (next < -96 || next > 12) return unrecognizedPlan();
+      args['gainDb'] = next;
+    } else if (trimmed.contains('音量') &&
+        !trimmed.contains('静音') &&
+        !trimmed.contains('声像') &&
+        !trimmed.contains('独奏')) {
+      return unrecognizedPlan();
+    }
+
+    final unmute = trimmed.contains('取消静音') || trimmed.contains('解除静音') || lower.contains('unmute');
+    if (unmute) {
+      args['muted'] = false;
+    } else if (trimmed.contains('静音') || lower.contains('mute')) {
+      args['muted'] = true;
+    }
+    final unsolo = trimmed.contains('取消独奏');
+    if (unsolo) {
+      args['solo'] = false;
+    } else if (trimmed.contains('独奏') || lower.contains('solo')) {
+      args['solo'] = true;
+    }
+
+    if (trimmed.contains('声像') || trimmed.contains('平衡') || lower.contains('pan')) {
+      if (trimmed.contains('居中') || trimmed.contains('重置声像')) {
+        args['pan'] = 0;
+      } else {
+        final left = trimmed.contains('偏左') || trimmed.contains('左');
+        final right = trimmed.contains('偏右') || trimmed.contains('右');
+        if (left == right) return unrecognizedPlan();
+        final panMatch = RegExp(r'(\d+(?:\.\d+)?)\s*(%)?').firstMatch(trimmed);
+        if (panMatch == null) return unrecognizedPlan();
+        var pan = _ag6Decimal(panMatch.group(1)!);
+        if (pan == null) return unrecognizedPlan();
+        if (panMatch.group(2) == '%') pan = pan / 100;
+        if (pan > 1) return unrecognizedPlan();
+        args['pan'] = left ? -pan : pan;
+      }
+    }
+    if (args.isEmpty) return unrecognizedPlan();
+    return ag6Step('s1-master', 'timeline.audio.setMaster', args);
+  }
+
+  // G4. Audio track mute/solo, visual tracks stay on the exempt capability.
+  final ag6MuteSolo = trimmed.contains('静音') ||
+      trimmed.contains('独奏') ||
+      lower.contains('mute') ||
+      lower.contains('solo');
+  if (ag6MuteSolo && ag6MentionsTrack() && !ag6Master) {
+    final target = ag6ResolveTrack();
+    if (target == null) return unrecognizedPlan();
+    final trackId = target['id'] as String?;
+    if (trackId == null) return unrecognizedPlan();
+    final kind = target['kind'];
+    if (kind == 'video' || kind == 'caption') {
+      return ag6Step('s1-visual-mute-solo', 'timeline.track.setVisualMuteSolo', {
+        'trackId': trackId,
+      });
+    }
+    if (kind != 'audio') return unrecognizedPlan();
+    final cancelWord = trimmed.contains('取消') || trimmed.contains('解除') || lower.contains('unmute');
+    final unmute = cancelWord && (trimmed.contains('静音') || lower.contains('mute') || lower.contains('unmute'));
+    final mute = (trimmed.contains('静音') || lower.contains('mute')) && !unmute;
+    final unsolo = cancelWord && (trimmed.contains('独奏') || lower.contains('solo'));
+    final solo = (trimmed.contains('独奏') || lower.contains('solo')) && !unsolo;
+    if ((mute || unmute) && (solo || unsolo)) return unrecognizedPlan();
+    if (!mute && !unmute && !solo && !unsolo) return unrecognizedPlan();
+    final currentMuted = target['muted'] == true;
+    final currentSolo = target['solo'] == true;
+    return ag6Step('s1-audio-track-state', 'timeline.track.setAudioState', {
+      'trackId': trackId,
+      'muted': unmute ? false : (mute ? true : currentMuted),
+      'solo': unsolo ? false : (solo ? true : currentSolo),
+    });
+  }
+
   // 7. Audio gain intent -> timeline.audio.setClipGain (playhead audio clip with safe fallback, +-N dB parsing).
   if (trimmed.contains('音量') ||
       trimmed.contains('增益') ||
@@ -1495,6 +1919,80 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
       ),
     ],
   );
+}
+
+
+num? _ag6Decimal(String raw) {
+  final q = _decimalStringToNonNegativeQ(raw);
+  if (q == null) return null;
+  final sign = raw.startsWith('-') ? -1 : 1;
+  return sign * (q.n.toDouble() / q.d.toDouble());
+}
+
+Q? _ag6WipeTotal(String input, FrameRate fps) {
+  final frameMatch = RegExp(
+    r'(?<![\d.])(\d+)\s*(?:帧|frames?\b)',
+    caseSensitive: false,
+  ).firstMatch(input);
+  if (frameMatch != null) {
+    final count = BigInt.tryParse(frameMatch.group(1)!);
+    if (count == null || count == BigInt.zero) return null;
+    return fps.frameTime(count);
+  }
+  final msMatch = RegExp(
+    r'(\d+(?:\.\d+)?)\s*(?:ms|毫秒)',
+    caseSensitive: false,
+  ).firstMatch(input);
+  if (msMatch != null) {
+    final mag = _decimalStringToNonNegativeQ(msMatch.group(1)!, divideBy: BigInt.from(1000));
+    if (mag == null || mag == Q.of(0)) return null;
+    final quantized = fps.quantize(mag, Rounding.tiesToEven);
+    return quantized == Q.of(0) ? null : quantized;
+  }
+  final secMatch = RegExp(
+    r'(\d+(?:\.\d+)?)\s*(?:秒|sec(?:ond)?s?\b|s\b)',
+    caseSensitive: false,
+  ).firstMatch(input);
+  if (secMatch != null) {
+    final mag = _decimalStringToNonNegativeQ(secMatch.group(1)!);
+    if (mag == null || mag == Q.of(0)) return null;
+    final quantized = fps.quantize(mag, Rounding.tiesToEven);
+    return quantized == Q.of(0) ? null : quantized;
+  }
+  return null;
+}
+
+String? _ag6WipeDirection(String input) {
+  var rest = input;
+  final found = <String>{};
+  const compounds = <String, String>{
+    '从右向左': 'left',
+    '从左向右': 'right',
+    '从下向上': 'up',
+    '从上向下': 'down',
+  };
+  for (final entry in compounds.entries) {
+    if (rest.contains(entry.key)) {
+      found.add(entry.value);
+      rest = rest.replaceAll(entry.key, ' ');
+    }
+  }
+  final lower = rest.toLowerCase();
+  if (rest.contains('向左') || rest.contains('往左') || RegExp(r'\bleft\b').hasMatch(lower)) {
+    found.add('left');
+  }
+  if (rest.contains('向右') || rest.contains('往右') || RegExp(r'\bright\b').hasMatch(lower)) {
+    found.add('right');
+  }
+  if (rest.contains('向上') || rest.contains('往上') || RegExp(r'\bup\b').hasMatch(lower)) {
+    found.add('up');
+  }
+  if (rest.contains('向下') || rest.contains('往下') || RegExp(r'\bdown\b').hasMatch(lower)) {
+    found.add('down');
+  }
+  if (found.length > 1) return '';
+  if (found.length == 1) return found.single;
+  return null;
 }
 
 FrameRate _rootSequenceFrameRate(Map<String, dynamic> json) {

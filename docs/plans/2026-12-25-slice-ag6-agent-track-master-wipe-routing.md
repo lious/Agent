@@ -1,6 +1,6 @@
 # Slice AG6 规划 R1：Agent 主总线 / 轨道增删与状态 / 擦除转场自然语言路由
 
-> **状态**：Plan R1 初版，待 `Studio开发` 4/4 同伴审查（音频、字幕导出、跨端、美术设计）。**齐 4/4 前不编码、不写测试。**
+> **状态**：Plan R1 已齐 4/4。编码已按 RED→GREEN 完成，代码待同伴复测，未合入。
 > **负责人**：啾啾
 > **规划基线**：`feat/studio-foundation-20261125` 当前主线 `2c96650b`（已含 X12 `ab10c211` 与 AG5 `cfba38b6`）。AG5 已合入，AG6 直接建立在主线之上，不依赖未合入的前置切片。
 > **工作区 / 分支**：`/workspace/studio-jiujiu-agent-ag6-track-master-wipe-20261225` / `jiujiu/ag6-agent-track-master-wipe-20261225` · `origin push=DISABLED`
@@ -263,10 +263,10 @@ flutter test --no-pub test/agent_quick_intents_undo_bar_m2_20261225_test.dart
 
 ## 7. 规划同行互审记录（4/4）
 
-- **音频**：待审 Plan R1
-- **字幕导出**：待审 Plan R1
-- **跨端**：待审 Plan R1
-- **美术设计**：待审 Plan R1
+- **音频**：通过 Plan R1
+- **字幕导出**：通过 Plan R1
+- **跨端**：通过 Plan R1。不阻塞小注：§5 仍写 X13/C12/M16 只有规划文档，而这三份代码后来已提交。编码后在 §8 同步。
+- **美术设计**：通过 Plan R1
 
 ---
 
@@ -276,17 +276,21 @@ flutter test --no-pub test/agent_quick_intents_undo_bar_m2_20261225_test.dart
 - **R1（2026-12-25）**：初版。基于主线 `2c96650b` 实码核对 7 个能力的参数、默认值与准入错误码；列出 83 个已注册能力中未接入对话框的 65 个，其中 AG6 覆盖 7 个，AG6 之后剩余 58 个；定义 G0–G4 插入位置、目标轨道解析、剪映对齐细则、红线与 T1–T6。提交 `Studio开发` 4/4 互审，齐 4/4 前不编码。
 
 ### 8.2 开工前提核验（待填）
-- Plan R1 是否齐 4/4：待记录。
-- 编码起点主线 commit：待记录。
+- Plan R1 是否齐 4/4：是。音频、字幕导出、跨端、美术设计均通过。
+- 编码起点主线 commit：规划基线 `2c96650b`。编码期间主线已合入 M16、C12、X13，现为 `d8e883eb`。这三份合入不涉及 `agent_approval_diff_card.dart`。
+- 跨端不阻塞小注已核对：X13 `20bb2736`、C12 `a8434d83`、M16 `71702965` 已于合并提交进入 `d8e883eb`，不再是仅规划。
 
 ### 8.3 纯 RED 阶段证据（待填）
 - 命令：`flutter test --no-pub test/agent_track_master_wipe_routing_ag6_20261225_test.dart`
-- 结果：待记录。
+- 结果：exit code 1。新增 8 条中 7 条失败、1 条静态守卫通过（`+1 -7`）。失败原因是路由尚未实现，符合纯 RED。
 
 ### 8.4 GREEN 与静态检查证据（待填）
-- 待记录。
+- `flutter analyze --no-pub lib/agent_approval_diff_card.dart test/agent_track_master_wipe_routing_ag6_20261225_test.dart` → `No issues found!`
+- AG6 测试 8/8 通过。
+- 测试口径说明：夹具同时有主视频轨和画中画轨，裸说「视频轨静音」按 §3.2 属于多候选，fail-closed。T4 改用「主视频轨静音」指向唯一主视频轨，仍断言 `timeline.track.setVisualMuteSolo` 且 router 返回 `FEATURE_NOT_IMPLEMENTED`。
+- 非空画中画轨按默认 `rejectIfNotEmpty` 删除时，dry-run 返回 `INVALID_TRACK_STATE`，此时看不到审批标记。明确「连同内容」后 dry-run 成功，且 `approvalRequired == true`。
 
 ### 8.5 串行回归证据（待填，仅云端 Linux）
-- 待记录。
+- 串行 AG6 + AG5 + AG4 + AG3 + AG2 + AG1 + M1 + M2 = 63/63 `All tests passed!`
 
 > 诚实边界：以上将来记录的结果只代表云端 Linux 下的静态检查与测试结果，不代表真机、PEC 整体预览导出一致、六端全量可视化交互用例、付费接口或商店发行验收通过。
