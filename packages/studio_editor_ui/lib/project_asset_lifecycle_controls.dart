@@ -1,10 +1,12 @@
 /// Inline project/asset lifecycle controls wiring AppendVideoAsset,
-/// AttachPreviewProxies, and DiscardPreviewProxies with zero modals and
-/// >=48x48dp touch targets. Pure Flutter/Dart; zero dart:io or dart:ffi.
+/// AttachPreviewProxies, and DiscardPreviewProxies with zero modals,
+/// EditingBayTokens dark hierarchy, and >=48x48dp touch targets.
+/// Pure Flutter/Dart and 100% Web-safe.
 library;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_editor_ui/professional_nle_adapter.dart';
+import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_editor_ui/workbench_session.dart';
 
 /// Host-supplied metadata bundle for appending a validated video asset into
@@ -149,6 +151,22 @@ class _ProjectAssetLifecycleStripState
 
   @override
   Widget build(BuildContext context) {
+    const surface = Color(EditingBayTokens.surface);
+    const surfaceRaised = Color(EditingBayTokens.surfaceRaised);
+    const hairline = Color(EditingBayTokens.hairline);
+    const accent = Color(EditingBayTokens.accent);
+    const onAccent = Color(EditingBayTokens.onAccent);
+    const textPrimary = Color(EditingBayTokens.textPrimary);
+    const textSecondary = Color(EditingBayTokens.textSecondary);
+    const statusOk = Color(EditingBayTokens.statusOk);
+    const statusError = Color(EditingBayTokens.statusError);
+    const disabled = Color(EditingBayTokens.disabled);
+    final radius = BorderRadius.circular(EditingBayTokens.cardRadius);
+    const minTouchSize = Size(
+      EditingBayTokens.minTouch,
+      EditingBayTokens.minTouch,
+    );
+
     return AnimatedBuilder(
       animation: widget.session,
       builder: (context, _) {
@@ -158,101 +176,229 @@ class _ProjectAssetLifecycleStripState
         final proxyCount = selected == null
             ? 0
             : (selected['proxyRefs'] as List? ?? const []).length;
-        final scheme = Theme.of(context).colorScheme;
+        var totalProxyCount = 0;
+        for (final asset in assets) {
+          totalProxyCount += (asset['proxyRefs'] as List? ?? const []).length;
+        }
+        final hasProxies = totalProxyCount > 0;
+        final badgeLabel = assets.isEmpty
+            ? '视频素材 0'
+            : '视频素材 ${assets.length} · 代理 $totalProxyCount';
 
-        return Container(
+        return Material(
           key: const Key('project-asset-lifecycle-strip'),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: scheme.surfaceContainerLow,
-            border: Border(
-              bottom: BorderSide(color: scheme.outlineVariant),
-            ),
+          color: surface,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: radius,
+            side: const BorderSide(color: hairline),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  SizedBox(
-                    height: 48,
-                    child: FilledButton.tonalIcon(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    const Text(
+                      '视频素材与预览代理',
+                      style: TextStyle(
+                        color: textPrimary,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Container(
+                      key: const Key('lifecycle-status-badge'),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: surfaceRaised,
+                        borderRadius: radius,
+                        border: Border.all(
+                          color: hasProxies ? statusOk : hairline,
+                        ),
+                      ),
+                      child: Text(
+                        badgeLabel,
+                        style: TextStyle(
+                          color: hasProxies ? statusOk : textSecondary,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    FilledButton.icon(
                       key: const Key('lifecycle-append-video-asset'),
                       onPressed: _busy ? null : _handleAppendVideoAsset,
-                      icon: const Icon(Icons.video_call_outlined, size: 18),
+                      style: FilledButton.styleFrom(
+                        minimumSize: minTouchSize,
+                        backgroundColor: accent,
+                        foregroundColor: onAccent,
+                        disabledBackgroundColor: surfaceRaised,
+                        disabledForegroundColor: disabled,
+                        shape: RoundedRectangleBorder(borderRadius: radius),
+                      ),
+                      icon: const Icon(
+                        Icons.video_call_outlined,
+                        size: EditingBayTokens.iconSize,
+                      ),
                       label: const Text('登记视频素材'),
                     ),
-                  ),
-                  SizedBox(
-                    height: 48,
-                    child: OutlinedButton.icon(
+                    OutlinedButton.icon(
                       key: const Key('lifecycle-attach-proxies'),
                       onPressed: (_busy || selected == null)
                           ? null
                           : () => _handleAttachProxies(selected),
-                      icon: const Icon(Icons.link, size: 18),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: minTouchSize,
+                        foregroundColor: textPrimary,
+                        disabledForegroundColor: disabled,
+                        side: BorderSide(
+                          color: (_busy || selected == null)
+                              ? disabled
+                              : hairline,
+                        ),
+                        shape: RoundedRectangleBorder(borderRadius: radius),
+                      ),
+                      icon: const Icon(
+                        Icons.link,
+                        size: EditingBayTokens.iconSize,
+                      ),
                       label: const Text('挂接预览代理'),
                     ),
-                  ),
-                  SizedBox(
-                    height: 48,
-                    child: OutlinedButton.icon(
+                    OutlinedButton.icon(
                       key: const Key('lifecycle-discard-proxies'),
                       onPressed: (_busy || selected == null || proxyCount == 0)
                           ? null
                           : () => _handleDiscardProxies(selected),
-                      icon: const Icon(Icons.link_off, size: 18),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: minTouchSize,
+                        foregroundColor: textPrimary,
+                        disabledForegroundColor: disabled,
+                        side: BorderSide(
+                          color: (_busy || selected == null || proxyCount == 0)
+                              ? disabled
+                              : hairline,
+                        ),
+                        shape: RoundedRectangleBorder(borderRadius: radius),
+                      ),
+                      icon: const Icon(
+                        Icons.link_off,
+                        size: EditingBayTokens.iconSize,
+                      ),
                       label: Text(
                         proxyCount > 0 ? '解绑预览代理 ($proxyCount)' : '解绑预览代理',
                       ),
                     ),
-                  ),
-                ],
-              ),
-              if (assets.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final asset in assets)
-                      Builder(
-                        builder: (context) {
-                          final id = asset['id'] as String? ?? '';
-                          final count =
-                              (asset['proxyRefs'] as List? ?? const []).length;
-                          return ChoiceChip(
-                            key: Key('lifecycle-asset-chip-$id'),
-                            selected: id == selectedId,
-                            label: Text(
-                              count > 0 ? '$id · 代理×$count' : '$id · 仅母版',
-                            ),
-                            onSelected: (_) => setState(() {
-                              _selectedAssetId = id;
-                            }),
-                          );
-                        },
-                      ),
                   ],
                 ),
-              ],
-              if (_feedback != null) ...[
-                const SizedBox(height: 6),
-                Text(
-                  _feedback!,
-                  key: const Key('lifecycle-inline-feedback'),
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: _feedbackIsError
-                        ? scheme.error
-                        : scheme.onSurfaceVariant,
+                const SizedBox(height: 8),
+                if (assets.isEmpty)
+                  Container(
+                    key: const Key('lifecycle-empty-hint'),
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: surfaceRaised,
+                      borderRadius: radius,
+                      border: Border.all(color: hairline),
+                    ),
+                    child: const Text(
+                      '尚未登记视频素材，点击上方「登记视频素材」接入宿主素材元数据后再挂接预览代理。',
+                      style: TextStyle(color: textSecondary, fontSize: 12),
+                    ),
+                  )
+                else
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final asset in assets)
+                        Builder(
+                          builder: (context) {
+                            final id = asset['id'] as String? ?? '';
+                            final count =
+                                (asset['proxyRefs'] as List? ?? const [])
+                                    .length;
+                            final isSelected = id == selectedId;
+                            return Semantics(
+                              button: true,
+                              selected: isSelected,
+                              child: OutlinedButton(
+                                key: Key('lifecycle-asset-chip-$id'),
+                                onPressed: () => setState(() {
+                                  _selectedAssetId = id;
+                                }),
+                                style: OutlinedButton.styleFrom(
+                                  minimumSize: minTouchSize,
+                                  backgroundColor: isSelected
+                                      ? accent
+                                      : surfaceRaised,
+                                  foregroundColor: isSelected
+                                      ? onAccent
+                                      : textPrimary,
+                                  side: BorderSide(
+                                    color: isSelected ? accent : hairline,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: radius,
+                                  ),
+                                ),
+                                child: Text(
+                                  count > 0 ? '$id · 代理×$count' : '$id · 仅母版',
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                    ],
                   ),
-                ),
+                if (_feedback != null) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: surfaceRaised,
+                      borderRadius: radius,
+                      border: Border.all(
+                        color: _feedbackIsError ? statusError : statusOk,
+                      ),
+                    ),
+                    child: Text(
+                      _feedback!,
+                      key: const Key('lifecycle-inline-feedback'),
+                      style: TextStyle(
+                        color: _feedbackIsError ? statusError : textPrimary,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         );
       },

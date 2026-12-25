@@ -89,3 +89,21 @@
 - [x] 逐项写明剪映桌面/移动端交互逻辑对齐（深色卡片层级、状态徽标、高对比主 CTA、全控件 `>=48×48dp` 触控、原位空态与语义回执、零弹窗）
 - [x] 严格 3 文件，100% Web-safe，与最新主线 `3ca030ff` 及在途 M25 / X20 / C19 / AG12 零文件冲突
 - [x] 100% 保留全部公开签名与 6 项既有 Key 及组件类型契约，未触碰任何已关闭项与红线
+
+---
+
+## 6. 4/4 规划审查记录与纯 RED → GREEN 实跑证据（云端 Linux 口径）
+
+### 6.1 规划 R1（`cec95f18`）4/4 同伴审查
+- **啾啾**：通过 ✅
+- **字幕导出**：通过 ✅
+- **音频**：通过 ✅
+- **跨端**：通过 ✅
+
+### 6.2 纯 RED → GREEN 实跑证据
+- **纯 RED**（仅新增 `test/project_asset_lifecycle_controls_m26_20261225_test.dart`，`lib/` 零改动）：`PURE_RED_EXIT_CODE=1`（`+2 -3`：T1 报 `Container` 非 `Material`、T4 未命中目标态、T5 命中顶部注释 `dart:io` 与缺失 `EditingBayTokens`）。
+- **GREEN 静态检查**：
+  - `flutter analyze --no-pub lib/project_asset_lifecycle_controls.dart test/project_asset_lifecycle_controls_m26_20261225_test.dart` → **`No issues found!`**
+- **GREEN 串行回归**：
+  - `flutter test --no-pub --concurrency=1 test/project_asset_lifecycle_controls_m26_20261225_test.dart test/media_bin_asset_lifecycle_m6_20261225_test.dart test/shell_asset_lifecycle_passthrough_m7_20261225_test.dart test/strip_editing_bay_tokens_conformance_20261219_test.dart` → **`18/18 All tests passed!`**（M26 `5/5` + M6 `5/5` + M7 `5/5` + conformance `3/3`）。
+  - `flutter test --no-pub --concurrency=1 --plain-name "ProjectAssetLifecycleStrip" test/workbench/shell_project_lifecycle_and_compute_autofresh_20261218_test.dart` → **`1/1 All tests passed!`**（注：该文件 T3 `ComputeScheduleStatusCard` 行 394 `Expected: 'sess-live-stream', Actual: 'sess-autofresh'` 在未改动主线 `/workspace/agent-foundation-20261125` 上已先验失败 `MAINLINE_EC=1`，与 `ProjectAssetLifecycleStrip` 无关，本切片严守 3 文件边界未越界修改）。
