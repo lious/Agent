@@ -961,6 +961,69 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
     });
   }
 
+
+  // AG7 H6. Canvas background color, after G0 and before 1. caption.
+  // Prompts mentioning 字幕 / caption / subtitle or rename are not taken over.
+  final ag7MentionsCaption = trimmed.contains('字幕') ||
+      lower.contains('caption') ||
+      lower.contains('subtitle');
+  final ag7MentionsRename =
+      trimmed.contains('重命名') || trimmed.contains('改名') || lower.contains('rename');
+  final ag7BackgroundPhrase = trimmed.contains('背景色') ||
+      trimmed.contains('背景颜色') ||
+      trimmed.contains('画布背景') ||
+      trimmed.contains('画布颜色') ||
+      lower.contains('background color') ||
+      lower.contains('canvas background');
+  if (ag7BackgroundPhrase && !ag7MentionsCaption && !ag7MentionsRename) {
+    List<num>? rgba;
+    var ambiguous = false;
+    final hex = RegExp(r'#([0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![0-9a-fA-F])')
+        .firstMatch(trimmed);
+    if (hex != null) {
+      var h = hex.group(1)!;
+      if (h.length == 3) {
+        h = '${h[0]}${h[0]}${h[1]}${h[1]}${h[2]}${h[2]}';
+      }
+      final r = int.parse(h.substring(0, 2), radix: 16) / 255;
+      final g = int.parse(h.substring(2, 4), radix: 16) / 255;
+      final b = int.parse(h.substring(4, 6), radix: 16) / 255;
+      num a = 1;
+      if (h.length == 8) {
+        final aa = int.parse(h.substring(6, 8), radix: 16);
+        if (aa != 0xFF) a = aa / 255;
+      }
+      rgba = [r, g, b, a];
+    } else {
+      final names = <List<String>, List<num>>{
+        ['黑', 'black']: [0, 0, 0, 1],
+        ['白', 'white']: [1, 1, 1, 1],
+        ['红', 'red']: [1, 0, 0, 1],
+        ['绿', 'green']: [0, 1, 0, 1],
+        ['蓝', 'blue']: [0, 0, 1, 1],
+        ['黄', 'yellow']: [1, 1, 0, 1],
+        ['灰', 'gray', 'grey']: [0.5, 0.5, 0.5, 1],
+      };
+      final hits = <List<num>>[];
+      names.forEach((words, value) {
+        if (words.any((w) => lower.contains(w))) hits.add(value);
+      });
+      if (hits.length >= 2) {
+        ambiguous = true;
+      } else if (hits.length == 1) {
+        rgba = hits.single;
+      } else if (trimmed.contains('透明') || lower.contains('transparent')) {
+        // Transparent is routed as-is; the document layer rejects it with
+        // TIMELINE_BACKGROUND_UNSUPPORTED, shown inline on the approval card.
+        rgba = [0, 0, 0, 0];
+      }
+    }
+    if (ambiguous || rgba == null) return unrecognizedPlan();
+    return ag6Step('s1-background-rgba', 'timeline.project.setBackgroundRgba', {
+      'rgba': rgba,
+    });
+  }
+
   // 1. Caption intent -> timeline.caption.set (preserves existing captions,
   //    automatic: true protects manual fields, zero burn-in).
   if (trimmed.contains('字幕') || lower.contains('caption') || lower.contains('subtitle')) {
@@ -1447,6 +1510,158 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
     return ag6Step('s1-track-state', 'timeline.track.setState', {
       'trackId': trackId,
       'locked': !unlock,
+    });
+  }
+
+
+  // AG7 H1-H5. Group / ungroup, lift (leave-gap delete), unlink, extract audio,
+  // link. Placed after G2 and before 3. ripple delete, so phrases containing
+  // 删除 or audio never fall into clip.delete / clip.rippleDelete / setClipGain.
+  // Selection uses the AG5口径 (read even when playhead == null).
+  bool ag7SelectionHasCaption() {
+    final captionIds = <String>{};
+    for (final raw in (json['captions'] as List? ?? const [])) {
+      if (raw is Map && raw['id'] is String) captionIds.add(raw['id'] as String);
+    }
+    if (selectedClipIds != null) {
+      for (final id in selectedClipIds) {
+        if (captionIds.contains(id)) return true;
+      }
+    }
+    for (final s in ag5ValidSelected) {
+      if (s.kind == 'caption') return true;
+    }
+    return false;
+  }
+
+  final ag7DeleteWord = trimmed.contains('删除') || trimmed.contains('删掉');
+  final ag7Ungroup = trimmed.contains('取消编组') ||
+      trimmed.contains('解除编组') ||
+      trimmed.contains('取消组合') ||
+      trimmed.contains('解除组合') ||
+      trimmed.contains('拆分组合') ||
+      lower.contains('ungroup') ||
+      (ag7DeleteWord && (trimmed.contains('组合') || trimmed.contains('编组')));
+  if (ag7Ungroup) {
+    final groupIds = <String>{};
+    for (final s in ag5ValidSelected) {
+      final g = s.item['selectionGroupId'];
+      if (g is String && g.isNotEmpty) groupIds.add(g);
+    }
+    if (groupIds.isEmpty) return unrecognizedPlan();
+    final sorted = groupIds.toList()..sort();
+    return ag6Step('s1-ungroup', 'timeline.clip.ungroup', {'groupIds': sorted});
+  }
+  final ag7GroupWord = trimmed.contains('编组') ||
+      trimmed.contains('组合') ||
+      trimmed.contains('组成一组') ||
+      trimmed.contains('建组') ||
+      lower.contains('group');
+  final ag7Compound = trimmed.contains('复合片段') ||
+      trimmed.contains('嵌套') ||
+      lower.contains('compound');
+  if (ag7GroupWord && !ag7Compound) {
+    if (ag5ValidSelected.length < 2) return unrecognizedPlan();
+    if (ag7SelectionHasCaption()) return unrecognizedPlan();
+    return ag6Step('s1-group', 'timeline.clip.group', {
+      'clipIds': [for (final s in ag5ValidSelected) s.id],
+    });
+  }
+
+  // H2. Lift.
+  final ag7Lift = trimmed.contains('留空删除') ||
+      trimmed.contains('删除并保留空隙') ||
+      trimmed.contains('删除并留下空隙') ||
+      trimmed.contains('留下空隙删除') ||
+      trimmed.contains('提取删除') ||
+      lower.contains('lift');
+  if (ag7Lift && !(trimmed.contains('波纹') || lower.contains('ripple'))) {
+    if (ag5ValidSelected.isEmpty) return unrecognizedPlan();
+    return ag6Step('s1-lift', 'timeline.clip.lift', {
+      'clipIds': [for (final s in ag5ValidSelected) s.id],
+    });
+  }
+
+  // H3. Unlink.
+  final ag7Unlink = trimmed.contains('取消链接') ||
+      trimmed.contains('解除链接') ||
+      trimmed.contains('断开链接') ||
+      trimmed.contains('分离音画') ||
+      trimmed.contains('取消音画同步') ||
+      lower.contains('unlink');
+  if (ag7Unlink) {
+    final linkIds = <String>{};
+    for (final s in ag5ValidSelected) {
+      final g = s.item['linkGroupId'];
+      if (g is String && g.isNotEmpty) linkIds.add(g);
+    }
+    if (linkIds.length != 1) return unrecognizedPlan();
+    return ag6Step('s1-unlink', 'timeline.audio.unlink', {'groupId': linkIds.single});
+  }
+
+  // H4. Extract audio.
+  final ag7Extract = trimmed.contains('提取音频') ||
+      trimmed.contains('分离音频') ||
+      trimmed.contains('音频分离') ||
+      lower.contains('extract audio') ||
+      lower.contains('separate audio');
+  if (ag7Extract) {
+    final videos = [for (final s in ag5ValidSelected) if (s.kind == 'video') s];
+    if (videos.length != 1) return unrecognizedPlan();
+    final video = videos.single.item;
+    final source = video['source'];
+    if (source is! Map) return unrecognizedPlan();
+    final assetId = source['id'];
+    final audioStreams = <String>[];
+    for (final raw in (json['assets'] as List? ?? const [])) {
+      if (raw is! Map || raw['id'] != assetId) continue;
+      for (final st in (raw['streams'] as List? ?? const [])) {
+        if (st is Map && st['type'] == 'audio' && st['id'] is String) {
+          audioStreams.add(st['id'] as String);
+        }
+      }
+    }
+    String? streamId;
+    if (audioStreams.length == 1) {
+      streamId = audioStreams.single;
+    } else if (audioStreams.length > 1) {
+      final mentioned = [for (final id in audioStreams) if (trimmed.contains(id)) id];
+      // A full id that is only present as a prefix of another mentioned full id
+      // (e.g. stream-v1-audio inside stream-v1-audio-2) is not a separate hit.
+      final named = [
+        for (final id in mentioned)
+          if (!mentioned.any((other) => other != id && other.contains(id))) id,
+      ];
+      if (named.length != 1) return unrecognizedPlan();
+      streamId = named.single;
+    } else {
+      // No audio stream: route anyway so the document layer returns
+      // AUDIO_STREAM_REQUIRED inline.
+      final fallback = source['streamId'];
+      if (fallback is! String) return unrecognizedPlan();
+      streamId = fallback;
+    }
+    return ag6Step('s1-audio-extract', 'timeline.audio.extract', {
+      'videoClipId': videos.single.id,
+      'audioStreamId': streamId,
+    });
+  }
+
+  // H5. Link.
+  final ag7Link = trimmed.contains('链接') ||
+      trimmed.contains('建立链接') ||
+      trimmed.contains('音画链接') ||
+      trimmed.contains('绑定音画') ||
+      lower.contains('link');
+  if (ag7Link) {
+    if (ag7SelectionHasCaption()) return unrecognizedPlan();
+    if (ag5ValidSelected.length != 2) return unrecognizedPlan();
+    final videos = [for (final s in ag5ValidSelected) if (s.kind == 'video') s];
+    final audios = [for (final s in ag5ValidSelected) if (s.kind == 'audio') s];
+    if (videos.length != 1 || audios.length != 1) return unrecognizedPlan();
+    return ag6Step('s1-audio-link', 'timeline.audio.link', {
+      'videoClipId': videos.single.id,
+      'audioClipId': audios.single.id,
     });
   }
 

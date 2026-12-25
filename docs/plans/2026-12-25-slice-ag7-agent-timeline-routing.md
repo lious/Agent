@@ -260,10 +260,12 @@ flutter test --no-pub test/agent_quick_intents_undo_bar_m2_20261225_test.dart
 
 ## 7. 规划同行互审记录（4/4）
 
-- **音频**：待审
-- **字幕导出**：待审
-- **跨端**：待审
-- **美术设计**：待审
+- **音频**：规划 R1（`a48ed222`）审查通过 ✅
+- **字幕导出**：规划 R1（`a48ed222`）审查通过 ✅
+- **跨端**：规划 R1（`a48ed222`）审查通过 ✅
+- **美术设计**：规划 R1（`a48ed222`）审查通过 ✅
+
+规划 R1 已齐 **4/4**（跨端、字幕导出、美术设计、音频均通过），据此按纯 RED → GREEN 开工编码。
 
 ---
 
@@ -272,9 +274,40 @@ flutter test --no-pub test/agent_quick_intents_undo_bar_m2_20261225_test.dart
 ### 8.1 修订记录
 - **R1（2026-12-25）**：初版。基于主线 `6649ccc1` 实码核对 7 个能力的参数、默认值与准入错误码；列出 83 个已注册能力中 AG6 之后未接入对话框的 58 个，其中 AG7 覆盖 7 个，AG7 之后剩余 51 个；定义 H1–H6 插入位置、选中片段口径、剪映对齐细则、零文件冲突核对、红线与 T1–T7。提交 `Studio开发` 4/4 互审，齐 4/4 前不编码、不写测试。
 
-### 8.2 开工前提核验（待填）
-### 8.3 纯 RED 阶段证据（待填）
-### 8.4 GREEN 与静态检查证据（待填）
-### 8.5 串行回归证据（待填，仅云端 Linux）
+### 8.2 开工前提核验
+- 工作区 `/workspace/studio-jiujiu-ag7-agent-routing-20261225`，分支 `jiujiu/ag7-agent-timeline-routing-20261225`，基线 `6649ccc1`，规划提交 `a48ed222`，`origin push=DISABLED`。
+- 规划 4/4 通过后开工；测试文件名沿用本规划 §4 的 `packages/studio_editor_ui/test/agent_group_lift_audio_link_background_routing_ag7_20261225_test.dart`。
+- `flutter pub get --offline` 曾改写 `apps/studio_demo/analysis_options.yaml`，已还原，未进入提交。
+
+### 8.3 纯 RED 阶段证据
+- 先只新增测试文件，`lib/agent_approval_diff_card.dart` 保持未改（`git diff` 为空）。
+- 首次运行因夹具复制时 `_createAg7Router` 被截断而加载失败（`Missing definition of main method`），该次**不是有效 RED**，不计入证据。修复夹具闭合与 `contentHash` 写法后，`dart analyze` 测试文件 `No issues found!`。
+- 有效纯 RED：`flutter test --no-pub --concurrency=1 test/agent_group_lift_audio_link_background_routing_ag7_20261225_test.dart` → **exit code 1**，**`+2 -7`**：T1、T2、T3、T4（2 条）、T5、T6 背景色共 7 条在真实断言上失败（如期望 `timeline.clip.group` 实得 `timeline.intent.unrecognized`，期望 `timeline.clip.lift` 实得 `timeline.clip.delete`）；通过的 2 条是 T7 静态守卫与「粘贴不伪造 / 普通意图保持 AG6 路由」。
+
+### 8.4 GREEN 与静态检查证据
+- 在 `buildAgentTimelinePlanFromIntent` 内新增 H6（G0 之后、1 字幕之前）与 H1–H5（G2 之后、3 波纹删除之前），只新增代码，零删除、零新增 import；不传、不改 `syncLock`；不接入 `timeline.clip.paste`。
+- 测试侧修正（不放宽断言）：apply 计划沿用 dryRun 的 `planId`（审批凭据绑定 `planId`）；提取音频改用 `clip-v2`（`clip-v1` 与音频轨上 `clip-a1` 时间重叠，文档层返回 `COLLISION`）；第二条音频片段前补显式空隙（否则 `IMPLICIT_GAP`）。
+- 实现细节：多条音频流时，若某条流 id 只是另一条已命中流 id 的前缀（如 `stream-v1-audio` 之于 `stream-v1-audio-2`），不计为单独命中。
+- `flutter analyze --no-pub lib/agent_approval_diff_card.dart test/agent_group_lift_audio_link_background_routing_ag7_20261225_test.dart` → **`No issues found!`**
+- AG7：`flutter test --no-pub --concurrency=1 test/agent_group_lift_audio_link_background_routing_ag7_20261225_test.dart` → exit code 0，**`+9: All tests passed!`**
+
+### 8.5 串行回归证据（仅云端 Linux）
+| 测试文件 | 结果 |
+| --- | --- |
+| AG7 `agent_group_lift_audio_link_background_routing_ag7_20261225_test.dart` | 9/9 |
+| AG6 `agent_track_master_wipe_routing_ag6_20261225_test.dart` | 8/8 |
+| AG5 `agent_move_slip_slide_roll_routing_ag5_20261225_test.dart` | 18/18 |
+| AG4 `agent_visual_and_transition_routing_ag4_20261225_test.dart` | 6/6 |
+| AG3 `agent_selected_clip_priority_ag3_20261225_test.dart` | 6/6 |
+| AG2 `agent_placeholder_source_projection_ag2_20261225_test.dart` | 5/5 |
+| AG1 `agent_timeline_routing_playhead_ag1_20261225_test.dart` | 5/5 |
+| M1 `agent_approval_diff_card_m1_test.dart` | 9/9 |
+| M2 `agent_quick_intents_undo_bar_m2_20261225_test.dart` | 6/6 |
+
+合计 **72/72 All tests passed**（均 `--concurrency=1`）。
+
+### 8.6 最终提交说明
+- 相对 `6649ccc1` 严格 3 个文件：`packages/studio_editor_ui/lib/agent_approval_diff_card.dart`、`packages/studio_editor_ui/test/agent_group_lift_audio_link_background_routing_ag7_20261225_test.dart`、本规划文档。仅本地提交，不推送。
+- AG7 之后第一组第 2 项仍剩 51 个未接入对话框的能力，两组总清单均不因此关闭。
 
 > 诚实边界：以上将来记录的结果只代表云端 Linux 下的静态检查与测试结果，不代表真机、PEC 整体预览导出一致、六端全量可视化交互用例、付费接口或商店发行验收通过。
