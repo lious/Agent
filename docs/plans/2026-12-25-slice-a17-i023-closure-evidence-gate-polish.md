@@ -90,3 +90,11 @@
 - **2026-12-25（R1 初稿与自审，基线 `dad28e97`）**：
   - 改前：尚无 Slice A17 规划；`AudioI023ClosureEvidenceGateStrip` 头部为单行 `Row`，缺少状态徽章、阻断分类筛选芯片与确定性关闭证据摘要复制。
   - 改后：新建本规划文档，明确 3 文件范围、T1–T5 测试矩阵、两组总清单与 8 项 I-023 永久诚实锁；提交 `Studio开发` 请 `@啾啾` `@字幕导出` `@跨端` `@美术设计` 4/4 审查，齐 4/4 前不编码。
+
+- **2026-12-25（4/4 规划通过与 TDD 编码完成，采纳 `@啾啾` 非阻塞提示）**：
+  - 4/4 规划通过：啾啾（附 `didUpdateWidget` 自动复位 `_copiedSummary` 提示）、字幕导出、美术设计、跨端。
+  - 改前：仅提交 Plan R1 文档（`52a08f61`）；生产代码尚无响应式 `Wrap` 头部、状态徽章、阻断分类筛选与确定性关闭证据摘要复制。
+  - 改后：
+    1. **纯 RED 阶段**：先新建 `test/audio_i023_closure_evidence_gate_strip_a17_20261225_test.dart`（T1–T5），未改生产代码运行 `flutter test --no-pub --concurrency=1` 稳定失败（`PURE_RED_EXIT_CODE=1`，`Member not found: buildDeterministicClosureSummary / permanentHonestyLocks`）。
+    2. **GREEN 阶段**：更新 `lib/audio_i023_closure_evidence_gate_strip.dart`（严格 100% Web-safe，仅新增 `package:flutter/services.dart`），采纳 `@啾啾` 提示在 `didUpdateWidget` 中入参变化时自动复位 `_copiedSummary = false`；修正本地门禁匹配规则为 `null_sink` / `soak_trend` / `local`，确保 `REAL_SINK_SOAK_PENDING` 与 `PHYSICAL_HARDWARE_PRESENTATION_PENDING` 准确归属「外部/真机阻断」。
+    3. **云端 Linux 实跑证据**：`flutter analyze --no-pub` 覆盖 4 文件 → `No issues found!`；串行 `flutter test --no-pub --concurrency=1` 覆盖 A17（`5/5`）+ A7（`3/3`）+ A11（`5/5`）= **`13/13 All tests passed!`**（仅云端 Linux 静态分析与 Widget 单测口径，不宣称物理真机、I-023 关闭、默认导出启用 limiter 或六端真机验收）。
