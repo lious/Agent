@@ -214,6 +214,7 @@ const _allowlist = <String, int>{
   'workbench_session.dart|bindDraft': 3,
   'workbench_session.dart|clearSelection': 1,
   'workbench_session.dart|commitProfessional': 4,
+  'workbench_session.dart|commitProfessionalPanelPreview': 2,
   'workbench_session.dart|deleteSelected': 1,
   'workbench_session.dart|duplicateSelected': 1,
   'workbench_session.dart|editClip': 1,
