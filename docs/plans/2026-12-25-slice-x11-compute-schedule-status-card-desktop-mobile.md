@@ -44,7 +44,17 @@
 
 ---
 
-## 4. 两组总清单对齐（完整保留）
+## 4. 两组总清单对齐（标准原文完整保留）
 
-- **Group A（产品主链）**：1. 工作台基础剪辑主链 · 2. Agent 时间线路由（AG1–AG3） · 3. 桌面/移动端响应式与暗色剪辑台统一（本切片 X11） · 4. 音频/字幕/美术交互对齐剪映 · 5. 诚实边界与可回退事务。
-- **Group B（专项与验收）**：6. 字幕样式/ASS/零烧录（C8–C10） · 7. 音频 I-023/V-024/I-060 诚实面板与 DSP（A11–A13） · 8. 跨端 XD10 算力调度与主壳/卡片收口（X6–X11，本切片） · 9. 美术暗色分层与触控收口（M11–M13） · 10. 六端真机验收留待真实硬件环境（未提前宣称）。
+- **Group A**：Undo/Redo、Agent 时间线路由、跨端工程互通与归档、后台任务中心、全量测试。
+- **Group B**：PEC 预览与导出一致、美术设计与商业化 UI 工作台、音频/字幕/跨端三条专项线收口（本切片 X11）、六端全量可视化交互测试。
+
+---
+
+## 8. TDD 验证记录（2026-12-25 Asia/Shanghai，仅云端 Linux 口径）
+
+- **RED 阶段**：先新增 `packages/studio_editor_ui/test/compute_schedule_status_card_x11_20261225_test.dart`（T1–T5），未改源码运行 `flutter test --no-pub --concurrency=1 test/compute_schedule_status_card_x11_20261225_test.dart`，确认纯 RED 失败（`PURE_RED_EXIT_CODE=1`）。
+- **GREEN 阶段**：在 `packages/studio_editor_ui/lib/compute_schedule_status_card.dart` 仅新增 `package:flutter/services.dart` 与 `workbench_editing_bay_theme.dart`，统一 `EditingBayTokens` 暗色层级与响应式 `Wrap` 头部、常态可达唯一 `compute-live-refresh-button`、新增 `buildDeterministicSummaryText` 与 `>=48×48dp` 一键复制按钮及内联回执（零弹窗、零磁盘 I/O、零硬编码 `Color(0x...)`，保留全部 8 个既有静态 `Key` 与常驻 `directRtcAvailable: false` 策略声明）。T5 静态守卫按 M2/AG3 口径扫描 `import 'dart:io'`/`import 'dart:ffi'` 等，避免误伤原文件第 3 行注释中的 `without importing dart:io`。
+- **静态分析**：`flutter analyze --no-pub lib/compute_schedule_status_card.dart test/compute_schedule_status_card_x11_20261225_test.dart` → **`No issues found!`**。
+- **串行回归（`--concurrency=1`）**：X11（`5/5`）+ X7 `device_pairing_live_dispatch_wiring_x7_20261225_test.dart`（`5/5`）+ X8 `cross_device_dispatch_shell_live_wiring_x8_20261225_test.dart`（`5/5`）= **`15/15 All tests passed!`**。
+- **诚实边界**：仅限云端 Linux 本机 Flutter Widget 验证；直接 RTC 候选因托管网络策略不可用（`directRtcAvailable == false`），未宣称六端真机验收或预览/导出一致。
