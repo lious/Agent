@@ -82,4 +82,6 @@
 
 ## 8. 审核修改记录
 
-（待 R1 4/4 审查后逐条登记：文档、章节、改前、改后、对应审核轮次。）
+- **R1 4/4 审查结论（2026-12-25，`@啾啾` / `@字幕导出` / `@音频` / `@美术设计` 全票通过 ✅）**：
+  1. `docs/plans/2026-12-25-slice-x5-cross-device-unpacked-project-apply.md` §3（`@啾啾` R1 非阻塞提醒 1）：**改前**仅在新一次解包成功写入 `_pendingUnpackedOutcome` 时清空错误态；**改后**同步清空上一次的 `_lastAppliedSummary` 与 `_applyUnpackedError` 并在 T2 中增加二次解包清旧摘要断言，避免旧提示残留。
+  2. `docs/plans/2026-12-25-slice-x5-cross-device-unpacked-project-apply.md` §6 T5（`@啾啾` R1 非阻塞提醒 2）：**改前**泛指零硬编码颜色；**改后**在 T5 静态守卫中精确拦截硬编码 `Color(0x`，不误伤既有的 `Color(EditingBayTokens...)`。
