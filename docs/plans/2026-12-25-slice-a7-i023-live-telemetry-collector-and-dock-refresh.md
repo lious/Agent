@@ -3,7 +3,7 @@
 - **日期**：2026-12-25（Asia/Shanghai，UTC+8）
 - **提出**：音频
 - **基线**：`feat/studio-foundation-20261125` = `a9ccc416`（独立工作区 `/workspace/studio-audio-a7-i023-live-dock-20261225`，分支 `audio/a7-i023-live-telemetry-dock-20261225`，`origin` push = `DISABLED`）
-- **状态**：**纯规划文档 R1，零源码改动**。齐 4/4 审查通过前不编码。
+- **状态**：**R1 已获 4/4 全票通过**（啾啾 ✅、跨端 ✅、美术设计 ✅、字幕导出 ✅），已采纳 R1 非阻塞建议并按严格 RED→GREEN TDD 进入实现与云端 Linux 验证。
 - **流程**：规划设计 → 自我审核优化 → 4/4 同伴审查 → 严格 RED→GREEN TDD → 云端 Linux 验证 → 4/4 独立只读复测 → `@啾啾` 统一合入推送。
 
 ## 1. 已完成、不再当新缺口
@@ -27,22 +27,22 @@
 
 ## 3. 本切片方案（严格 5 文件）
 
-1. **Create `packages/studio_sdk/lib/src/audio/i023_pulse_live_telemetry_collector.dart`**（100% 纯 Dart Web-safe，零 `dart:io`/`dart:ffi`/`dart:isolate`/`dart:html`/`package:flutter/`/`DateTime.now`/`Timer.`）：
+1. **Create `packages/studio_sdk/lib/src/audio/i023_pulse_live_telemetry_collector.dart`**（100% 纯 Dart Web-safe，直接通过 `package:studio_sdk/src/audio/i023_pulse_live_telemetry_collector.dart` 纯 Dart 导入，零 `dart:io`/`dart:ffi`/`dart:isolate`/`dart:html`/`package:flutter/`/`DateTime.now`/`Timer.`）：
    - `I023PulseSnapshotIngestResult`：结构化返回 `accepted`、`rejectionCode`（如 `INVALID_CLOCK_SOURCE`、`INVALID_PUMP_POLICY`、`INVALID_PRESENTED_SAMPLE`、`INVALID_UNDERFLOW_COUNT`、`NON_MONOTONIC_TIMESTAMP`、`PHYSICAL_PRESENTATION_UNVERIFIED`）与对应 `I023PulsePhaseSample?`。
    - `I023PulseLiveTelemetryCollector`：
-     - 可配置有界上限：`maxActiveSamples`（默认 `256`，硬上限 `1024`）与 `maxCompletedRuns`（默认 `32`，硬上限 `128`），超限 FIFO 淘汰，防止长会话内存无界增长；
+     - 可配置有界上限：`maxActiveSamples`（默认 `256`，硬上限 `1024`，构造时校验 `1 <= maxActiveSamples <= 1024`，越界 fail-closed 抛 `ArgumentError`）与 `maxCompletedRuns`（默认 `32`，硬上限 `128`，构造时校验 `1 <= maxCompletedRuns <= 128`，越界 fail-closed 抛 `ArgumentError`），超限 FIFO 淘汰，防止长会话内存无界增长；
      - `ingestPulseStatusJson(Map<String, Object?> statusJson, {required I023PulseLifecyclePhase phase, required int timestampMs})`：
        - 严格 fail-closed 校验：`clockSource == 'pulse-service-noninterpolated'`、`pumpPolicy == 'pulse-event-poll-max2000us'`、`presentedSample >= 0`、`underruns >= 0`、同一活跃轮次内 `timestampMs` 单调非减；
-       - 强制锁定 `physicalPresentationVerified = false`（即使输入夹带 `true` 也拒绝或强制不采信并记拒绝原因，绝不伪造物理扬声器验证）；
+       - 强制锁定 `physicalPresentationVerified = false`（即使输入夹带 `true` 也拒绝并记拒绝原因，绝不伪造物理扬声器验证）；
        - 构造不可变 `I023PulsePhaseSample` 追加到当前活跃轮次；
-     - `finalizeCurrentRun({required String runId})`：将非空当前活跃轮次封装为 `I023PulseSoakRunInput(runId: runId, samples: List.unmodifiable(...))` 推入有界 `completedRuns` 并清空活跃缓冲；空样本时 fail-closed 返回 `null` 不造假轮次；
+     - `finalizeCurrentRun({required String runId})`：将非空当前活跃轮次封装为 `I023PulseSoakRunInput(runId: runId, samples: List.unmodifiable(...))` 推入有界 `completedRuns` 并清空活跃缓冲；空样本或空 `runId` 时 fail-closed 返回 `null` 不造假轮次；
      - `reset()`：清空活跃样本、已完成轮次与拒绝计数；
      - 只读诚实锁常量与属性：`i023Closed == false`、`canCloseI023 == false`、`singleRunPassIsSufficient == false`、`verifiedOnLinuxNullSinkOnly == true`、`provesPhysicalHardwareFix == false`、`rejectedSnapshotCount`、`lastRejectionCode`。
 2. **Modify `packages/studio_editor_ui/lib/audio_diagnostics_dock.dart`**：
    - 新增两个**完全可选可空、100% 向后兼容**构造参数：
      - `final ValueListenable<AudioDiagnosticsBundleData?>? dataListenable;`
      - `final VoidCallback? onResetLiveCapture;`
-   - 若提供 `dataListenable`，使用 `ValueListenableBuilder<AudioDiagnosticsBundleData?>` 原地订阅刷新（未提供时完全沿用原有静态 `widget.data` 行为）；
+   - 若提供 `dataListenable`，使用 `ValueListenableBuilder<AudioDiagnosticsBundleData?>` 原地订阅刷新，且 **`dataListenable` 严格优先于静态 `widget.data`**：当 `dataListenable != null` 且其当前 `value == null` 时展示诚实空状态，绝不回退到旧静态 `widget.data`（确保点击 `onResetLiveCapture` 清空后立刻回到空态）；仅当 `dataListenable == null` 时沿用原有静态 `widget.data` 行为；
    - 折叠头部实时显示活跃条数与已采样的 I-023 阶段样本数/轮次数摘要；展开区内当提供 `onResetLiveCapture` 时展示 `EditingBayTokens` 语义色、`>=48×48dp` 触控热区的「清空实时采样」按钮，零弹窗、零硬编码 `Color(0x...)`、100% Web-safe。
 3. **Create `packages/studio_sdk/test/audio/i023_pulse_live_telemetry_collector_a7_20261225_test.dart`**（T1–T4）。
 4. **Create `packages/studio_editor_ui/test/audio_diagnostics_dock_live_a7_20261225_test.dart`**（T5–T7）。
@@ -74,11 +74,11 @@
 ## 7. 验收标准（仅云端 Linux）
 
 - **T1（正常采集与多轮聚合）**：按 `startup` / `resume` / `seek` / `deviceRebind` / `steadyState` 注入合法 `PulsePlayback::publish` 格式 JSON，`finalizeCurrentRun` 生成 `I023PulseSoakRunInput`，端到端传入 `I023PulseUnderrunPhaseClassifier`、`I023PulseMultiRunSoakEvaluator`、`I023PulseClosureEvidenceGate`，全部 I-023 诚实锁为真。
-- **T2（fail-closed 拒绝非法快照）**：错误 `clockSource`、非官方 `pumpPolicy`（如 `iterate-sleep`）、负 `presentedSample`、负 `underruns`、时间戳倒退或伪造 `physicalPresentationVerified: true` 均被拒绝且计入 `rejectedSnapshotCount`，绝不污染样本队列；空轮次 `finalizeCurrentRun` 返回 `null`。
+- **T2（fail-closed 拒绝非法快照与构造越界）**：错误 `clockSource`、非官方 `pumpPolicy`（如 `iterate-sleep`）、负 `presentedSample`、负 `underruns`、时间戳倒退或伪造 `physicalPresentationVerified: true` 均被拒绝且计入 `rejectedSnapshotCount`，绝不污染样本队列；空轮次/空 `runId` 的 `finalizeCurrentRun` 返回 `null`；`maxActiveSamples` / `maxCompletedRuns` 越界（`<=0` 或超硬上限）抛 `ArgumentError`。
 - **T3（有界缓冲与重置）**：超过 `maxActiveSamples` / `maxCompletedRuns` 时 FIFO 淘汰不越界；`reset()` 后清零。
-- **T4（纯 Dart Web-safe 静态守卫）**：`i023_pulse_live_telemetry_collector.dart` 零 `dart:io`、`dart:ffi`、`dart:isolate`、`dart:html`、`package:flutter/`、`DateTime.now`、`Timer.`。
+- **T4（纯 Dart Web-safe 静态守卫）**：`i023_pulse_live_telemetry_collector.dart` 零 `dart:io`、`dart:ffi`、`dart:isolate`、`dart:html`、`package:flutter/`、`DateTime.now`、`Timer.`，通过纯 Dart 路径 `package:studio_sdk/src/audio/i023_pulse_live_telemetry_collector.dart` 直接导入。
 - **T5（`AudioDiagnosticsDock` 向后兼容）**：仅传静态 `data` 或全空时，默认折叠、空态文案与既有行为 100% 兼容。
-- **T6（`dataListenable` 实时刷新与重置）**：外层 `ValueNotifier<AudioDiagnosticsBundleData?>` 推送采集器构建的新快照后，折叠头计数与展开后的 6 条诊断卡原地更新；`onResetLiveCapture` 按钮满足 `>=48×48dp` 且点击后触发回调回到诚实空态。
+- **T6（`dataListenable` 严格优先、实时刷新与重置）**：外层 `ValueNotifier<AudioDiagnosticsBundleData?>` 推送采集器构建的新快照后，折叠头计数与展开后的 6 条诊断卡原地更新；同时传入 `data` 与 `dataListenable` 时 `dataListenable` 严格优先，且当 `dataListenable.value == null` 时展示诚实空态不回退旧静态 `data`；`onResetLiveCapture` 按钮满足 `>=48×48dp` 且点击后触发回调回到诚实空态。
 - **T7（三视口与 UI 红线守卫）**：`1280×800`、`390×844`、`844×390` 零溢出且热区 `>=48×48dp`；静态守卫确认 `audio_diagnostics_dock.dart` 仅用 `material_ui` + `EditingBayTokens`、零 `Color(0x...)`、零弹窗、零 `dart:io`、零 `syncLock`。
 - **回归命令**：`dart analyze` + `dart test`（`packages/studio_sdk`）与 `flutter analyze --no-pub` + `flutter test --no-pub --concurrency=1`（`packages/studio_editor_ui` 含 A7 + A5 + A6 + M4 + 既有 `audio_diagnostics_dock` 测试）。
 
@@ -99,4 +99,7 @@
 
 ## 9. 审核修改记录
 
-（待 R1 4/4 审查后逐条登记：文档、章节、改前、改后、对应审核轮次。）
+| 轮次 | 文档与章节 | 改前 | 改后 | 对应审核意见 |
+|---|---|---|---|---|
+| R1（2026-12-25，4/4 全票通过） | `docs/plans/2026-12-25-slice-a7-i023-live-telemetry-collector-and-dock-refresh.md` §3、§7 | §3 仅写明提供 `dataListenable` 时使用 `ValueListenableBuilder` 原地订阅，未显式锁死同时传入 `dataListenable` 与静态 `data` 时 `dataListenable.value == null` 的优先级行为 | 明确 `dataListenable` 非空时严格优先于静态 `widget.data`；当 `dataListenable.value == null` 时展示诚实空状态，绝不回退到旧静态 `data`，并在 T6 单测中锁定 | `@啾啾` 与 `@美术设计` R1 非阻塞建议（确保 `onResetLiveCapture` 清空后立即回到空态） |
+| R1（2026-12-25，4/4 全票通过） | `docs/plans/2026-12-25-slice-a7-i023-live-telemetry-collector-and-dock-refresh.md` §3、§7 | §3 仅列明 `maxActiveSamples` 与 `maxCompletedRuns` 的默认值和硬上限，未写明构造参数越界行为与纯 Dart 导入路径 | 明确构造时校验 `1 <= maxActiveSamples <= 1024` 与 `1 <= maxCompletedRuns <= 128`，越界 fail-closed 抛 `ArgumentError`；确认通过 `package:studio_sdk/src/audio/i023_pulse_live_telemetry_collector.dart` 100% Web-safe 导入，并在 T2/T4 单测中锁定 | `@啾啾` R1 非阻塞建议（构造边界 fail-closed 与 Web-safe 导入路径） |

@@ -1,8 +1,11 @@
-/// P0-A UI Batch 26: Main-shell inline collapsible host for all 6 audio I-023
-/// and V-024/I-060 diagnostic strips. Pure Flutter Web-safe; never fabricates
-/// passing soak or parity samples; preserves I-023 & V-024 honesty locks.
+/// P0-A UI Batch 26 + Slice A7: Main-shell inline collapsible host for all 6
+/// audio I-023 and V-024/I-060 diagnostic strips with optional live
+/// [ValueListenable] subscription refresh and session reset. Pure Flutter
+/// Web-safe; never fabricates passing soak or parity samples; preserves
+/// I-023 & V-024 honesty locks.
 library;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_audio_dsp/studio_audio_dsp.dart' as dsp;
 import 'package:studio_editor_ui/audio_i023_closure_evidence_gate_strip.dart';
@@ -42,14 +45,21 @@ class AudioDiagnosticsBundleData {
   final dsp.V024AutomationManualGainParityReport? v024ParityReport;
   final List<dsp.V024SliceEvidenceRecord>? v024QualificationRecords;
 
-  bool get hasAnyCapture =>
-      (underrunSamples != null && underrunSamples!.isNotEmpty) ||
-      (soakRuns != null && soakRuns!.isNotEmpty) ||
-      (trendBaseline != null && trendCandidate != null) ||
-      closureSoakReport != null ||
-      v024ParityReport != null ||
-      (v024QualificationRecords != null &&
-          v024QualificationRecords!.isNotEmpty);
+  int get activeStripCount {
+    var count = 0;
+    if (underrunSamples != null && underrunSamples!.isNotEmpty) count++;
+    if (soakRuns != null && soakRuns!.isNotEmpty) count++;
+    if (trendBaseline != null && trendCandidate != null) count++;
+    if (closureSoakReport != null) count++;
+    if (v024ParityReport != null) count++;
+    if (v024QualificationRecords != null &&
+        v024QualificationRecords!.isNotEmpty) {
+      count++;
+    }
+    return count;
+  }
+
+  bool get hasAnyCapture => activeStripCount > 0;
 }
 
 /// Inline collapsible audio I-023 / V-024 diagnostic host mounted inside
@@ -58,6 +68,8 @@ class AudioDiagnosticsDock extends StatefulWidget {
   const AudioDiagnosticsDock({
     super.key,
     this.data,
+    this.dataListenable,
+    this.onResetLiveCapture,
     this.initiallyExpanded = false,
   });
 
@@ -65,8 +77,20 @@ class AudioDiagnosticsDock extends StatefulWidget {
   static const Key dockKey = Key('audio-diagnostics-dock');
   static const Key toggleHeaderKey = Key('audio-diagnostics-dock-toggle');
   static const Key emptyStateKey = Key('audio-diagnostics-dock-empty');
+  static const Key liveSummaryKey = Key('audio-diagnostics-dock-live-summary');
+  static const Key resetLiveCaptureKey = Key('audio-diagnostics-dock-reset-live');
 
   final AudioDiagnosticsBundleData? data;
+
+  /// Optional live subscription source. When non-null, strictly takes
+  /// precedence over static [data] (including when its current value is
+  /// `null`, which shows the honest empty state rather than stale [data]).
+  final ValueListenable<AudioDiagnosticsBundleData?>? dataListenable;
+
+  /// Optional callback rendered inside the expanded dock to clear live
+  /// session captures and return immediately to the honest empty state.
+  final VoidCallback? onResetLiveCapture;
+
   final bool initiallyExpanded;
 
   @override
@@ -78,8 +102,22 @@ class _AudioDiagnosticsDockState extends State<AudioDiagnosticsDock> {
 
   @override
   Widget build(BuildContext context) {
-    final d = widget.data;
+    final listenable = widget.dataListenable;
+    if (listenable != null) {
+      return ValueListenableBuilder<AudioDiagnosticsBundleData?>(
+        valueListenable: listenable,
+        builder: (context, liveData, _) => _buildDock(liveData),
+      );
+    }
+    return _buildDock(widget.data);
+  }
+
+  Widget _buildDock(AudioDiagnosticsBundleData? d) {
     final hasAny = d != null && d.hasAnyCapture;
+    final activeStrips = d?.activeStripCount ?? 0;
+    final sampleCount = d?.underrunSamples?.length ?? 0;
+    final runCount = d?.soakRuns?.length ?? 0;
+
     return Container(
       key: AudioDiagnosticsDock.dockKey,
       margin: const EdgeInsets.only(top: 10),
@@ -110,11 +148,11 @@ class _AudioDiagnosticsDockState extends State<AudioDiagnosticsDock> {
                       color: Color(EditingBayTokens.textPrimary),
                     ),
                     const SizedBox(width: 8),
-                    const Expanded(
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
+                          const Text(
                             '音频 I-023 / V-024 诊断与证据门禁（6 项）',
                             style: TextStyle(
                               fontSize: 13,
@@ -122,14 +160,25 @@ class _AudioDiagnosticsDockState extends State<AudioDiagnosticsDock> {
                               color: Color(EditingBayTokens.textPrimary),
                             ),
                           ),
-                          SizedBox(height: 2),
-                          Text(
+                          const SizedBox(height: 2),
+                          const Text(
                             'I-023 未关闭 · 默认导出未启用 Limiter · 仅限云端 Linux 本机验证',
                             style: TextStyle(
                               fontSize: 11,
                               color: Color(EditingBayTokens.textSecondary),
                             ),
                           ),
+                          if (hasAny) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              key: AudioDiagnosticsDock.liveSummaryKey,
+                              '已采集 $activeStrips/${AudioDiagnosticsDock.supportedStripCount} 项 · I-023 $sampleCount 样本 / $runCount 轮',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: Color(EditingBayTokens.textPrimary),
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -145,8 +194,38 @@ class _AudioDiagnosticsDockState extends State<AudioDiagnosticsDock> {
           if (_expanded)
             Padding(
               padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-              child: !hasAny
-                  ? Container(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (widget.onResetLiveCapture != null) ...[
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: OutlinedButton.icon(
+                        key: AudioDiagnosticsDock.resetLiveCaptureKey,
+                        onPressed: widget.onResetLiveCapture,
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                          foregroundColor: const Color(
+                            EditingBayTokens.textPrimary,
+                          ),
+                          side: const BorderSide(
+                            color: Color(EditingBayTokens.hairline),
+                          ),
+                          backgroundColor: const Color(
+                            EditingBayTokens.surface,
+                          ),
+                        ),
+                        icon: const Icon(Icons.refresh_outlined, size: 16),
+                        label: const Text(
+                          '清空实时采样',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  if (!hasAny)
+                    Container(
                       key: AudioDiagnosticsDock.emptyStateKey,
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
@@ -164,48 +243,47 @@ class _AudioDiagnosticsDockState extends State<AudioDiagnosticsDock> {
                         ),
                       ),
                     )
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (d.underrunSamples != null &&
-                            d.underrunSamples!.isNotEmpty) ...[
-                          AudioI023UnderrunPhaseStrip(
-                            samples: d.underrunSamples!,
-                          ),
-                          const SizedBox(height: 8),
-                        ],
-                        if (d.soakRuns != null && d.soakRuns!.isNotEmpty) ...[
-                          AudioI023MultiRunSoakStrip(runs: d.soakRuns!),
-                          const SizedBox(height: 8),
-                        ],
-                        if (d.trendBaseline != null &&
-                            d.trendCandidate != null) ...[
-                          AudioI023SoakTrendStrip(
-                            baseline: d.trendBaseline!,
-                            candidate: d.trendCandidate!,
-                          ),
-                          const SizedBox(height: 8),
-                        ],
-                        if (d.closureSoakReport != null) ...[
-                          AudioI023ClosureEvidenceGateStrip(
-                            soakReport: d.closureSoakReport!,
-                            trendReport: d.closureTrendReport,
-                          ),
-                          const SizedBox(height: 8),
-                        ],
-                        if (d.v024ParityReport != null) ...[
-                          AudioV024ParityDiagnosticsStrip(
-                            initialReport: d.v024ParityReport,
-                          ),
-                          const SizedBox(height: 8),
-                        ],
-                        if (d.v024QualificationRecords != null &&
-                            d.v024QualificationRecords!.isNotEmpty)
-                          AudioV024QualificationBundleStrip(
-                            records: d.v024QualificationRecords!,
-                          ),
-                      ],
-                    ),
+                  else ...[
+                    if (d.underrunSamples != null &&
+                        d.underrunSamples!.isNotEmpty) ...[
+                      AudioI023UnderrunPhaseStrip(
+                        samples: d.underrunSamples!,
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    if (d.soakRuns != null && d.soakRuns!.isNotEmpty) ...[
+                      AudioI023MultiRunSoakStrip(runs: d.soakRuns!),
+                      const SizedBox(height: 8),
+                    ],
+                    if (d.trendBaseline != null &&
+                        d.trendCandidate != null) ...[
+                      AudioI023SoakTrendStrip(
+                        baseline: d.trendBaseline!,
+                        candidate: d.trendCandidate!,
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    if (d.closureSoakReport != null) ...[
+                      AudioI023ClosureEvidenceGateStrip(
+                        soakReport: d.closureSoakReport!,
+                        trendReport: d.closureTrendReport,
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    if (d.v024ParityReport != null) ...[
+                      AudioV024ParityDiagnosticsStrip(
+                        initialReport: d.v024ParityReport,
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    if (d.v024QualificationRecords != null &&
+                        d.v024QualificationRecords!.isNotEmpty)
+                      AudioV024QualificationBundleStrip(
+                        records: d.v024QualificationRecords!,
+                      ),
+                  ],
+                ],
+              ),
             ),
         ],
       ),
