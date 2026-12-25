@@ -721,6 +721,42 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
     }
   }
 
+  // AG5: valid selection for move/slip/slide/roll/rippleTrim, consulted even
+  // when playhead == null (e.g. roll with 1 selected clip and null playhead
+  // must see both adjacent cuts and fail closed). AG1-AG4 continue using
+  // validSelected unchanged.
+  final ag5ValidSelected = <({String id, String kind, Map item})>[];
+  if (selectedClipIds != null && selectedClipIds.isNotEmpty) {
+    final byId = <String, ({String kind, Map item})>{};
+    for (final t in tracks) {
+      final kind = t['kind'] as String? ?? '';
+      final items = (t['items'] as List? ?? const []).cast<Map>();
+      for (final item in items) {
+        final id = item['id'] as String?;
+        if (id == null || isGapItem(item)) continue;
+        byId.putIfAbsent(id, () => (kind: kind, item: item));
+      }
+    }
+    final seen = <String>{};
+    for (final id in selectedClipIds) {
+      if (!seen.add(id)) continue;
+      final found = byId[id];
+      if (found == null) continue;
+      ag5ValidSelected.add((id: id, kind: found.kind, item: found.item));
+    }
+  }
+
+  String? resolveAg5SingleTargetId() {
+    if (ag5ValidSelected.length >= 2) return null;
+    if (ag5ValidSelected.length == 1) return ag5ValidSelected.single.id;
+    if (playhead != null) {
+      return (resolveClipAtPlayhead('video', playhead).clip?['id'] as String?) ??
+          (resolveClipAtPlayhead('audio', playhead).clip?['id'] as String?);
+    }
+    return (firstClipOfKind('video')?['id'] as String?) ??
+        (firstClipOfKind('audio')?['id'] as String?);
+  }
+
   Q? itemStart(Map item) {
     final range = item['timelineRange'];
     if (range is! Map) return null;
@@ -998,6 +1034,122 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
     );
   }
 
+  // 2e. Slip intent -> timeline.clip.slip (before slide so "滑移" is never misclassified).
+  if (trimmed.contains('滑移') || RegExp(r'\bslip\b').hasMatch(lower)) {
+    final sourceDelta =
+        _parseAg5SignedDelta(trimmed, _rootSequenceFrameRate(json));
+    final targetId = resolveAg5SingleTargetId();
+    if (sourceDelta == null || targetId == null) return unrecognizedPlan();
+    return TimelineEditPlan(
+      planId: planId,
+      expectedRevision: rev,
+      mode: TimelinePlanMode.dryRun,
+      label: trimmed,
+      steps: [
+        TimelinePlanStep(
+          stepId: 's1-slip',
+          capabilityId: 'timeline.clip.slip',
+          args: {
+            'clipId': targetId,
+            'sourceDelta': sourceDelta.toJson(),
+          },
+        ),
+      ],
+    );
+  }
+
+  // 2f. Slide intent -> timeline.clip.slide (requires touching left & right neighbors on same track).
+  if (trimmed.contains('滑动') || RegExp(r'\bslide\b').hasMatch(lower)) {
+    final delta = _parseAg5SignedDelta(trimmed, _rootSequenceFrameRate(json));
+    final targetId = resolveAg5SingleTargetId();
+    if (delta == null || targetId == null) return unrecognizedPlan();
+    final triple = _resolveSlideTriple(json: json, clipId: targetId);
+    if (triple == null) return unrecognizedPlan();
+    return TimelineEditPlan(
+      planId: planId,
+      expectedRevision: rev,
+      mode: TimelinePlanMode.dryRun,
+      label: trimmed,
+      steps: [
+        TimelinePlanStep(
+          stepId: 's1-slide',
+          capabilityId: 'timeline.clip.slide',
+          args: {
+            'leftClipId': triple.leftClipId,
+            'clipId': targetId,
+            'rightClipId': triple.rightClipId,
+            'delta': delta.toJson(),
+          },
+        ),
+      ],
+    );
+  }
+
+  // 2g. Roll intent -> timeline.clip.roll (moves shared cut between adjacent clips; total duration unchanged).
+  if (trimmed.contains('滚动剪辑') ||
+      trimmed.contains('滚动编辑') ||
+      RegExp(r'\broll\b').hasMatch(lower)) {
+    final delta = _parseAg5SignedDelta(trimmed, _rootSequenceFrameRate(json));
+    if (delta == null) return unrecognizedPlan();
+    final pair = _resolveRollClipPair(
+      json: json,
+      playhead: playhead,
+      selectedClipIds: [for (final s in ag5ValidSelected) s.id],
+    );
+    if (pair == null) return unrecognizedPlan();
+    return TimelineEditPlan(
+      planId: planId,
+      expectedRevision: rev,
+      mode: TimelinePlanMode.dryRun,
+      label: trimmed,
+      steps: [
+        TimelinePlanStep(
+          stepId: 's1-roll',
+          capabilityId: 'timeline.clip.roll',
+          args: {
+            'leftClipId': pair.leftClipId,
+            'rightClipId': pair.rightClipId,
+            'delta': delta.toJson(),
+          },
+        ),
+      ],
+    );
+  }
+
+  // 2h. Ripple trim intent -> timeline.clip.rippleTrim (before rippleDelete & normal trim).
+  if (trimmed.contains('波纹修剪') ||
+      RegExp(r'\bripple\s+trim\b').hasMatch(lower)) {
+    final isIn = trimmed.contains('开头') ||
+        trimmed.contains('入点') ||
+        trimmed.contains('左侧') ||
+        RegExp(r'\bin\b').hasMatch(lower);
+    final isOut = trimmed.contains('结尾') ||
+        trimmed.contains('出点') ||
+        trimmed.contains('右侧') ||
+        RegExp(r'\bout\b').hasMatch(lower);
+    if (isIn == isOut) return unrecognizedPlan();
+    final delta = _parseAg5SignedDelta(trimmed, _rootSequenceFrameRate(json));
+    final targetId = resolveAg5SingleTargetId();
+    if (delta == null || targetId == null) return unrecognizedPlan();
+    return TimelineEditPlan(
+      planId: planId,
+      expectedRevision: rev,
+      mode: TimelinePlanMode.dryRun,
+      label: trimmed,
+      steps: [
+        TimelinePlanStep(
+          stepId: 's1-ripple-trim',
+          capabilityId: 'timeline.clip.rippleTrim',
+          args: {
+            'clipId': targetId,
+            'edge': isIn ? 'in' : 'out',
+            'delta': delta.toJson(),
+          },
+        ),
+      ],
+    );
+  }
+
   // 3. Ripple delete intent -> timeline.clip.rippleDelete (must match before normal delete).
   if (trimmed.contains('波纹删除') ||
       trimmed.contains('波纹删掉') ||
@@ -1219,6 +1371,62 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
     }
   }
 
+  // 6b. Move / MoveMany intent -> timeline.clip.move / timeline.clip.moveMany.
+  if (trimmed.contains('移动') ||
+      trimmed.contains('挪动') ||
+      trimmed.contains('前移') ||
+      trimmed.contains('后移') ||
+      trimmed.contains('左移') ||
+      trimmed.contains('右移') ||
+      RegExp(r'\bmove\b').hasMatch(lower)) {
+    final delta = _parseAg5SignedDelta(trimmed, _rootSequenceFrameRate(json));
+    if (delta == null) return unrecognizedPlan();
+    final hasOverwrite =
+        trimmed.contains('覆盖') || RegExp(r'\boverwrite\b').hasMatch(lower);
+    final hasInsert =
+        trimmed.contains('插入') || RegExp(r'\binsert\b').hasMatch(lower);
+    if (hasOverwrite && hasInsert) return unrecognizedPlan();
+    if (ag5ValidSelected.length >= 2) {
+      final mode = hasOverwrite ? 'overwrite' : (hasInsert ? 'insert' : 'reject');
+      return TimelineEditPlan(
+        planId: planId,
+        expectedRevision: rev,
+        mode: TimelinePlanMode.dryRun,
+        label: trimmed,
+        steps: [
+          TimelinePlanStep(
+            stepId: 's1-move-many',
+            capabilityId: 'timeline.clip.moveMany',
+            args: {
+              'clipIds': [for (final s in ag5ValidSelected) s.id],
+              'delta': delta.toJson(),
+              'mode': mode,
+              'includeLinks': true,
+            },
+          ),
+        ],
+      );
+    }
+    final targetId = resolveAg5SingleTargetId();
+    if (targetId == null) return unrecognizedPlan();
+    return TimelineEditPlan(
+      planId: planId,
+      expectedRevision: rev,
+      mode: TimelinePlanMode.dryRun,
+      label: trimmed,
+      steps: [
+        TimelinePlanStep(
+          stepId: 's1-move',
+          capabilityId: 'timeline.clip.move',
+          args: {
+            'clipId': targetId,
+            'delta': delta.toJson(),
+          },
+        ),
+      ],
+    );
+  }
+
   // 7. Audio gain intent -> timeline.audio.setClipGain (playhead audio clip with safe fallback, +-N dB parsing).
   if (trimmed.contains('音量') ||
       trimmed.contains('增益') ||
@@ -1314,6 +1522,243 @@ FrameRate _rootSequenceFrameRate(Map<String, dynamic> json) {
 Q _doubleSecondsToQ(double seconds) {
   final micros = (seconds * 1000000.0).round();
   return Q(BigInt.from(micros), BigInt.from(1000000));
+}
+
+Q? _decimalStringToNonNegativeQ(String raw, {BigInt? divideBy}) {
+  final cleaned =
+      (raw.startsWith('+') || raw.startsWith('-')) ? raw.substring(1) : raw;
+  final parts = cleaned.split('.');
+  if (parts.length > 2) return null;
+  final whole = BigInt.tryParse(parts[0]);
+  if (whole == null) return null;
+  var num = whole;
+  var den = BigInt.one;
+  if (parts.length == 2 && parts[1].isNotEmpty) {
+    final frac = BigInt.tryParse(parts[1]);
+    if (frac == null) return null;
+    final scale = BigInt.from(10).pow(parts[1].length);
+    num = num * scale + frac;
+    den = scale;
+  }
+  if (divideBy != null) {
+    den = den * divideBy;
+  }
+  return Q(num, den);
+}
+
+Q? _parseAg5SignedDelta(String input, FrameRate fps) {
+  final hasPosDir = input.contains('向右') ||
+      input.contains('往右') ||
+      input.contains('右移') ||
+      input.contains('向后') ||
+      input.contains('往后') ||
+      input.contains('后移') ||
+      RegExp(r'\b(right|later|forward)\b', caseSensitive: false)
+          .hasMatch(input);
+  final hasNegDir = input.contains('向左') ||
+      input.contains('往左') ||
+      input.contains('左移') ||
+      input.contains('向前') ||
+      input.contains('往前') ||
+      input.contains('前移') ||
+      RegExp(r'\b(left|earlier|backward)\b', caseSensitive: false)
+          .hasMatch(input);
+  if (hasPosDir && hasNegDir) return null;
+
+  int? resolveSign(String rawNum) {
+    final explicitPos = rawNum.startsWith('+');
+    final explicitNeg = rawNum.startsWith('-');
+    if (explicitPos && hasNegDir) return null;
+    if (explicitNeg && hasPosDir) return null;
+    if (explicitNeg || hasNegDir) return -1;
+    if (explicitPos || hasPosDir) return 1;
+    return null;
+  }
+
+  final frameMatch = RegExp(
+    r'(?<![\d.])([+-]?\d+)\s*(?:帧|frames?\b|f\b)',
+    caseSensitive: false,
+  ).firstMatch(input);
+  if (frameMatch != null) {
+    final raw = frameMatch.group(1)!;
+    final sign = resolveSign(raw);
+    final count = BigInt.tryParse(raw);
+    if (sign == null || count == null || count == BigInt.zero) return null;
+    final signedFrames = count.abs() * BigInt.from(sign);
+    return fps.frameTime(signedFrames);
+  }
+
+  final msMatch = RegExp(
+    r'([+-]?\d+(?:\.\d+)?)\s*(?:ms|毫秒)',
+    caseSensitive: false,
+  ).firstMatch(input);
+  if (msMatch != null) {
+    final raw = msMatch.group(1)!;
+    final sign = resolveSign(raw);
+    if (sign == null) return null;
+    final mag = _decimalStringToNonNegativeQ(raw, divideBy: BigInt.from(1000));
+    if (mag == null || mag == Q.of(0)) return null;
+    final signed = sign < 0 ? Q(-mag.n, mag.d) : mag;
+    final quantized = fps.quantize(signed, Rounding.tiesToEven);
+    return quantized == Q.of(0) ? null : quantized;
+  }
+
+  final secMatch = RegExp(
+    r'([+-]?\d+(?:\.\d+)?)\s*(?:秒|sec(?:ond)?s?\b|s\b)',
+    caseSensitive: false,
+  ).firstMatch(input);
+  if (secMatch != null) {
+    final raw = secMatch.group(1)!;
+    final sign = resolveSign(raw);
+    if (sign == null) return null;
+    final mag = _decimalStringToNonNegativeQ(raw);
+    if (mag == null || mag == Q.of(0)) return null;
+    final signed = sign < 0 ? Q(-mag.n, mag.d) : mag;
+    final quantized = fps.quantize(signed, Rounding.tiesToEven);
+    return quantized == Q.of(0) ? null : quantized;
+  }
+
+  return null;
+}
+
+({String leftClipId, String rightClipId})? _resolveSlideTriple({
+  required Map<String, dynamic> json,
+  required String clipId,
+}) {
+  final rootSeqId = json['rootSequenceId'] as String?;
+  final sequences = (json['sequences'] as List? ?? const []).cast<Map>();
+  Map? seq;
+  for (final s in sequences) {
+    if (s['id'] == rootSeqId) {
+      seq = s;
+      break;
+    }
+  }
+  seq ??= sequences.isNotEmpty ? sequences.first : null;
+  if (seq == null) return null;
+
+  for (final track in (seq['tracks'] as List? ?? const []).cast<Map>()) {
+    final clips = <({String id, Q start, Q end})>[];
+    for (final raw in (track['items'] as List? ?? const []).cast<Map>()) {
+      if (!raw.containsKey('source')) continue;
+      final id = raw['id'] as String?;
+      final range = raw['timelineRange'] as Map?;
+      if (id == null || range == null) continue;
+      final start = Q.fromJson(Map<String, dynamic>.from(range['start'] as Map));
+      final dur = Q.fromJson(Map<String, dynamic>.from(range['duration'] as Map));
+      clips.add((id: id, start: start, end: start + dur));
+    }
+    clips.sort((a, b) => a.start.compareTo(b.start));
+    for (var i = 0; i < clips.length; i++) {
+      if (clips[i].id != clipId) continue;
+      if (i == 0 || i + 1 >= clips.length) return null;
+      if (clips[i - 1].end == clips[i].start &&
+          clips[i].end == clips[i + 1].start) {
+        return (leftClipId: clips[i - 1].id, rightClipId: clips[i + 1].id);
+      }
+      return null;
+    }
+  }
+  return null;
+}
+
+({String leftClipId, String rightClipId})? _resolveRollClipPair({
+  required Map<String, dynamic> json,
+  required Q? playhead,
+  required List<String> selectedClipIds,
+}) {
+  final rootSeqId = json['rootSequenceId'] as String?;
+  final sequences = (json['sequences'] as List? ?? const []).cast<Map>();
+  Map? seq;
+  for (final s in sequences) {
+    if (s['id'] == rootSeqId) {
+      seq = s;
+      break;
+    }
+  }
+  seq ??= sequences.isNotEmpty ? sequences.first : null;
+  if (seq == null) return null;
+
+  final pairs = <({String leftId, String rightId, Q cut})>[];
+  for (final track in (seq['tracks'] as List? ?? const []).cast<Map>()) {
+    final clips = <({String id, Q start, Q end})>[];
+    for (final raw in (track['items'] as List? ?? const []).cast<Map>()) {
+      if (!raw.containsKey('source')) continue;
+      final id = raw['id'] as String?;
+      final range = raw['timelineRange'] as Map?;
+      if (id == null || range == null) continue;
+      final start = Q.fromJson(Map<String, dynamic>.from(range['start'] as Map));
+      final dur = Q.fromJson(Map<String, dynamic>.from(range['duration'] as Map));
+      clips.add((id: id, start: start, end: start + dur));
+    }
+    clips.sort((a, b) => a.start.compareTo(b.start));
+    for (var i = 0; i + 1 < clips.length; i++) {
+      if (clips[i].end == clips[i + 1].start) {
+        pairs.add((
+          leftId: clips[i].id,
+          rightId: clips[i + 1].id,
+          cut: clips[i].end,
+        ));
+      }
+    }
+  }
+  if (pairs.isEmpty) return null;
+
+  ({String leftClipId, String rightClipId})? pickNearest(
+    List<({String leftId, String rightId, Q cut})> candidates,
+    Q pos,
+  ) {
+    if (candidates.isEmpty) return null;
+    Q? bestDist;
+    var best = <({String leftId, String rightId, Q cut})>[];
+    for (final p in candidates) {
+      final diff = pos - p.cut;
+      final dist = Q(diff.n.abs(), diff.d);
+      if (bestDist == null || dist < bestDist) {
+        bestDist = dist;
+        best = [p];
+      } else if (dist == bestDist) {
+        best.add(p);
+      }
+    }
+    if (best.length != 1) return null;
+    return (leftClipId: best.single.leftId, rightClipId: best.single.rightId);
+  }
+
+  if (selectedClipIds.length > 2) return null;
+  if (selectedClipIds.length == 2) {
+    final selSet = selectedClipIds.toSet();
+    final matched = [
+      for (final p in pairs)
+        if (selSet.contains(p.leftId) && selSet.contains(p.rightId)) p,
+    ];
+    if (matched.length == 1) {
+      return (leftClipId: matched.single.leftId, rightClipId: matched.single.rightId);
+    }
+    return null;
+  }
+
+  if (selectedClipIds.length == 1) {
+    final selId = selectedClipIds.single;
+    final touching = [
+      for (final p in pairs)
+        if (p.leftId == selId || p.rightId == selId) p,
+    ];
+    if (touching.isEmpty) return null;
+    if (touching.length == 1) {
+      return (leftClipId: touching.single.leftId, rightClipId: touching.single.rightId);
+    }
+    if (playhead == null) return null;
+    return pickNearest(touching, playhead);
+  }
+
+  if (playhead != null) {
+    return pickNearest(pairs, playhead);
+  }
+  if (pairs.length == 1) {
+    return (leftClipId: pairs.single.leftId, rightClipId: pairs.single.rightId);
+  }
+  return null;
 }
 
 double? _parseOpacityValue(String input) {
