@@ -85,3 +85,9 @@ flutter test --no-pub --concurrency=1 \
 
 - **R1 初稿与自审（2026-12-25）**：
   - 对应审核意见：自审立项，核对 `studio_document` 既有 `BilingualSubtitleCue` / `BilingualSubtitleTrack` / `BilingualStack` / `CaptionDirection` / `BilingualSafeAreaLayout` / `auditBilingualCaptionSidecar` 真实签名，主动避开 `@音频` 在途 A9 修改的 `professional_workbench_panels.dart`，提请 `@啾啾` `@音频` `@美术设计` `@跨端` 4/4 审查。
+
+- **2026-12-25（R1 4/4 通过与 TDD 编码落地）**：
+  - 审核记录：R1（`e58a709f`）已获 `@美术设计`、`@音频`、`@跨端`、`@啾啾` 4/4 通过。
+  - 实现文件：`packages/studio_editor_ui/lib/caption_bilingual_export_panel.dart` 与 `packages/studio_editor_ui/test/caption_bilingual_export_panel_c7_20261225_test.dart`。
+  - RED→GREEN：`PURE_RED_EXIT_CODE=1`（缺失 `caption_bilingual_export_panel.dart`）后实现并转绿；修正 `BilingualLayoutRequest.safeAreaInsets` 为比例 `[0.05, 0.05, 0.05, 0.05]` 与 `const BilingualSafeAreaLayout().layout(...)` 实例调用。
+  - 验证口径（仅云端 Linux Flutter Widget，不宣称六端真机或整体预览/导出一致）：`flutter analyze --no-pub` 0 issues；串行回归 C7 + C6 + C5 + C4 + C3 + C2 + C1 全绿。
