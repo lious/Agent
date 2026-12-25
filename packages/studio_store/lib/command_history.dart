@@ -133,7 +133,7 @@ extension CommandHistory on DocumentRepository {
     'undoCommandId': undoCommandId,
   });
 
-  ProjectDocument _restoreCommandHistory(
+  (ProjectDocument, ProjectDocument) _restoreCommandHistory(
     ProjectDocument before,
     Map<String, Object?> payload,
   ) {
@@ -159,15 +159,14 @@ extension CommandHistory on DocumentRepository {
         [_ns, ref],
       );
       if (rows.length != 1) throw const StudioException('STORE_INTEGRITY');
-      final p = ProjectDocument.fromJson(
-        jsonDecode(rows.single['json'] as String) as Map<String, dynamic>,
+      final storedJson = rows.single['json'];
+      if (storedJson is! String) throw const StudioException('STORE_INTEGRITY');
+      final p = _decodeValidatedSnapshot(
+        ref as String,
+        storedJson,
+        projectId: before.projectId,
+        revision: BigInt.from(revision),
       );
-      if (p.hash != ref ||
-          p.namespace != namespace ||
-          p.projectId != before.projectId ||
-          p.revision != BigInt.from(revision)) {
-        throw const StudioException('STORE_INTEGRITY');
-      }
       requireLocalEditingWritable(p);
       return p;
     }
@@ -184,9 +183,12 @@ extension CommandHistory on DocumentRepository {
       throw const StudioException('UNDO_CONFLICT');
     }
     final savedBeforeJson = savedBefore.toJson();
-    return savedBefore.withTitle(
-      savedBeforeJson['title'] as String,
-      beforeRevision,
+    return (
+      savedBefore.withTitle(
+        savedBeforeJson['title'] as String,
+        beforeRevision,
+      ),
+      savedBefore,
     );
   }
 

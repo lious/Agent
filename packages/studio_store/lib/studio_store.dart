@@ -151,11 +151,21 @@ final class DocumentRepository {
     this.namespace, {
     bool allowUnqualifiedSqliteForDevelopment = false,
     int definitionHistoryCacheLimit = 16384,
+    int snapshotCacheLimit = 256,
+    int definitionProofCacheLimit = 256,
   }) : _db = sqlite3.open(path),
-       _definitionHistoryLimit = definitionHistoryCacheLimit {
+       _definitionHistoryLimit = definitionHistoryCacheLimit,
+       _snapshotLimit = snapshotCacheLimit,
+       _definitionProofLimit = definitionProofCacheLimit {
     try {
       if (_definitionHistoryLimit < 0 || _definitionHistoryLimit > 16384) {
         throw const StudioException('DEFINITION_CACHE_LIMIT_INVALID');
+      }
+      if (_snapshotLimit < 0 || _snapshotLimit > 4096) {
+        throw const StudioException('SNAPSHOT_CACHE_LIMIT_INVALID');
+      }
+      if (_definitionProofLimit < 0 || _definitionProofLimit > 4096) {
+        throw const StudioException('DEFINITION_PROOF_CACHE_LIMIT_INVALID');
       }
       if (!allowUnqualifiedSqliteForDevelopment) {
         final runtime = _db
@@ -307,6 +317,12 @@ final class DocumentRepository {
   bool _closed = false;
   int _transactionDepth = 0;
   final int _definitionHistoryLimit;
+  final int _snapshotLimit;
+  final int _definitionProofLimit;
+  final _snapshotCache = <String, ProjectDocument>{};
+  final _definitionProofCache = <String, _CachedDefinitionProof>{};
+  int get snapshotCacheSize => _snapshotCache.length;
+  int get definitionProofCacheSize => _definitionProofCache.length;
   String? _definitionProject;
   int? _definitionDataVersion;
   _DefinitionLedger? _definitionLedger;
@@ -314,6 +330,57 @@ final class DocumentRepository {
     _definitionProject = null;
     _definitionDataVersion = null;
     _definitionLedger = null;
+  }
+
+  void _cacheSnapshot(ProjectDocument p) {
+    if (_snapshotLimit <= 0) return;
+    final key = p.hash;
+    _snapshotCache.remove(key);
+    _snapshotCache[key] = p;
+    while (_snapshotCache.length > _snapshotLimit) {
+      _snapshotCache.remove(_snapshotCache.keys.first);
+    }
+  }
+
+  ProjectDocument _decodeValidatedSnapshot(
+    String storedHash,
+    String storedJson, {
+    required String projectId,
+    required BigInt revision,
+  }) {
+    if (_snapshotLimit > 0) {
+      final cached = _snapshotCache.remove(storedHash);
+      if (cached != null) {
+        _snapshotCache[storedHash] = cached;
+        if (cached.canonicalJson == storedJson &&
+            cached.namespace == namespace &&
+            cached.projectId == projectId &&
+            cached.hash == storedHash &&
+            cached.revision == revision) {
+          return cached;
+        }
+      }
+    }
+    final p = ProjectDocument.fromJson(
+      jsonDecode(storedJson) as Map<String, dynamic>,
+    );
+    if (p.namespace != namespace ||
+        p.projectId != projectId ||
+        p.hash != storedHash ||
+        p.revision != revision) {
+      throw const StudioException('STORE_INTEGRITY');
+    }
+    _cacheSnapshot(p);
+    return p;
+  }
+
+  void _cacheDefinitionProof(String hash, _CachedDefinitionProof entry) {
+    if (_definitionProofLimit <= 0) return;
+    _definitionProofCache.remove(hash);
+    _definitionProofCache[hash] = entry;
+    while (_definitionProofCache.length > _definitionProofLimit) {
+      _definitionProofCache.remove(_definitionProofCache.keys.first);
+    }
   }
 
   T _transaction<T>(T Function() action) {
@@ -353,6 +420,7 @@ final class DocumentRepository {
       hash,
       json,
     ]);
+    if (_db.updatedRows == 1) return;
     final stored = _db.select(
       'SELECT json FROM snapshots WHERE ns=? AND hash=?',
       [_ns, hash],
@@ -377,19 +445,16 @@ final class DocumentRepository {
       [_ns, projectId],
     );
     if (rows.isEmpty) return null;
-    if (rows.single['json'] is! String) {
+    final storedJson = rows.single['json'];
+    if (storedJson is! String) {
       throw const StudioException('STORE_INTEGRITY');
     }
-    final p = ProjectDocument.fromJson(
-      jsonDecode(rows.single['json'] as String) as Map<String, dynamic>,
+    return _decodeValidatedSnapshot(
+      rows.single['hash'] as String,
+      storedJson,
+      projectId: projectId,
+      revision: BigInt.from(rows.single['revision'] as int),
     );
-    if (p.namespace != namespace ||
-        p.projectId != projectId ||
-        p.hash != rows.single['hash'] ||
-        p.revision != BigInt.from(rows.single['revision'] as int)) {
-      throw const StudioException('STORE_INTEGRITY');
-    }
-    return p;
   }
 
   void create(ProjectDocument project) {
@@ -416,6 +481,7 @@ final class DocumentRepository {
       _registerDefinitions(project);
       _pinBlobs(project);
     });
+    _cacheSnapshot(project);
   }
 
   String? get selectedProjectId {
@@ -592,9 +658,14 @@ final class DocumentRepository {
     ProjectDocument project, {
     ProjectDocument? previous,
     bool restoringHistory = false,
+    ProjectDocument? equivalentContentSource,
   }) {
-    final legacy = _legacyDefinitions(project);
-    final proof = _definitionProof(project, legacy);
+    final entry = _cachedDefinitionsAndProof(
+      project,
+      equivalentContentSource: equivalentContentSource,
+    );
+    final legacy = entry.legacy;
+    final proof = entry.proof;
     final compatible = _verifyDefinitionHistory(
       project,
       proof,
@@ -682,7 +753,8 @@ final class DocumentRepository {
       'expectedRevision': expectedRevision.toString(),
       'payload': payload,
     });
-    return _transaction(() {
+    ProjectDocument? committedAfter;
+    final receipt = _transaction(() {
       final prior = _db.select(
         'SELECT input_hash,result_json FROM receipts WHERE ns=? AND receipt_key=?',
         [_ns, receiptKey],
@@ -713,6 +785,7 @@ final class DocumentRepository {
         throw const StudioException('WRITER_FENCED');
       }
       ProjectDocument candidate;
+      ProjectDocument? restoredSource;
       if (operation != null) {
         final allocations = <String, String>{};
         String nextVersion(String id) => allocations.putIfAbsent(id, () {
@@ -733,7 +806,9 @@ final class DocumentRepository {
           newId: () => const Uuid().v7(),
         );
       } else if (payload['kind'] == 'undo' || payload['kind'] == 'redo') {
-        candidate = _restoreCommandHistory(before, payload);
+        final restored = _restoreCommandHistory(before, payload);
+        candidate = restored.$1;
+        restoredSource = restored.$2;
       } else if (payload['kind'] == 'invertCommand') {
         candidate = _invertCommand(before, payload);
       } else {
@@ -782,9 +857,9 @@ final class DocumentRepository {
       // canonical JSON; decode each document once and reuse the maps.
       final beforeJson = before.toJson();
       final afterJson = after.toJson();
-      final beforeHash = contentHash(beforeJson);
-      final afterRevision = BigInt.parse(afterJson['revision'] as String);
-      final afterHash = contentHash(afterJson);
+      final beforeHash = before.hash;
+      final afterRevision = after.revision;
+      final afterHash = after.hash;
       final inverse = {'kind': 'restoreSnapshot', 'snapshotHash': beforeHash};
       final inverseHash = contentHash(inverse);
       final beforeSequences = beforeJson['sequences'] as List;
@@ -827,6 +902,7 @@ final class DocumentRepository {
           after,
           previous: before,
           restoringHistory: operation == null,
+          equivalentContentSource: restoredSource,
         );
         _pinBlobs(after);
         _put(inverseHash, jsonEncode(inverse));
@@ -888,8 +964,11 @@ final class DocumentRepository {
         inputHash,
         encoded,
       ]);
+      if (changed) committedAfter = after;
       return CommitReceipt._(encoded);
     });
+    if (committedAfter != null) _cacheSnapshot(committedAfter!);
+    return receipt;
   }
 
   void createSession(String id, String title) {
