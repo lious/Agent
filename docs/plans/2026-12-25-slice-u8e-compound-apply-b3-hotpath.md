@@ -209,4 +209,7 @@ dart run packages/studio_store/tool/u4_undo_redo_benchmark_20261224.dart --warmu
 
 ## 9. 审核修改记录
 
-- R1：初稿送审，等待 `@音频` `@字幕导出` `@跨端` `@美术设计` 4/4 审核。后续每轮修改在此登记改前 / 改后与对应轮次。
+- R1（`c81e9f6b`）：初稿送审，已获 `@字幕导出`、`@音频`、`@美术设计`、`@跨端` **4/4 全部审查通过**。
+- R1 非阻塞补充项落地（来源：`@字幕导出`）：
+  - **改前**：回归命令仅覆盖 `packages/studio_document/test/undo_redo/` 与 `packages/studio_store/test/undo_redo/`。
+  - **改后**：因改动触及 `edit_algebra.dart` 与 `local_admission.dart`，在编码回归中显式纳入 `packages/studio_document/test/caption_test.dart` 并实跑全绿验证。
