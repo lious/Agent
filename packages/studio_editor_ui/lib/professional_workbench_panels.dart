@@ -20,6 +20,7 @@ import 'audio_loudness_limiter_panel.dart';
 import 'audio_mixer_keyframes_strip.dart';
 import 'caption_batch_diagnostics_panel.dart';
 import 'caption_motion_import_panel.dart';
+import 'caption_timeline_delivery_panel.dart';
 import 'caption_delivery_diagnostics_dock.dart';
 import 'phase6_workbench_panels.dart';
 import 'closed_items_entry_shell.dart';
@@ -356,6 +357,13 @@ class ProfessionalInspector extends StatelessWidget {
                 title: '字幕动效预设与外部导入/ASR 合并（C3）',
                 subtitle: '动效预设 · SRT/VTT/ASS 导入 · ASR 手改保护 · 零烧录',
                 child: CaptionMotionImportPanel(controller: c),
+              ),
+              _CollapsibleMountedPanelSection(
+                toggleKey: const Key('c5-mount-c4-toggle'),
+                bodyKey: const Key('c5-mount-c4-body'),
+                title: '字幕时间线编辑与 ASS 字体回退/交付包（C4）',
+                subtitle: '增删拆合 · ±100ms 微调 · 字体回退 · SHA-256 交付门禁',
+                child: CaptionTimelineDeliveryPanel(controller: c),
               ),
               CaptionDeliveryDiagnosticsDock(
                 data: captionDeliveryDiagnostics,

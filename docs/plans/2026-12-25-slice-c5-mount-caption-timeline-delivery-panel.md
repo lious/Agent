@@ -76,4 +76,7 @@
 
 ## 8. 审核修改记录
 
-（待 R1 4/4 审查后逐条登记：文档、章节、改前、改后、对应审核轮次。）
+- **R1 4/4 审查通过与修订 1（`@啾啾` / `@跨端` 非阻塞意见）**
+  - 文档与章节：`docs/plans/2026-12-25-slice-c5-mount-caption-timeline-delivery-panel.md` §5 T5（静态红线守卫）
+  - 改前：T5 仅泛称拦截 `Color(0x`，未明确说明放行 `_CollapsibleMountedPanelSection` 既有的 `Color(EditingBayTokens...)`。
+  - 改后：明确 T5 静态守卫仅拦截新增硬编码十六进制颜色字面量（`Color(0x...`），不误伤既有的 `Color(EditingBayTokens...)` 语义色；同步记录 R1 已获 `@啾啾` / `@跨端` / `@音频` / `@美术设计` 4/4 审查通过。
