@@ -1309,6 +1309,27 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
     return ag8Plan ?? unrecognizedPlan();
   }
 
+  // M1 (AG10). Iris / clock / luma wipe transition add and remove (placed
+  // after K1 keyframe and before L1 AG9, so 「光圈推入转场」 is taken over here
+  // and fails closed instead of being rewritten as setPush by L1, and before
+  // 2 marker, G1 wipe and 2b dissolve). Only explicit remaining-wipe type
+  // words take over; once taken over, missing duration, missing or
+  // out-of-range explicit luma softness, ambiguous cut or conflicting types
+  // fail closed here and never fall through to later branches.
+  final ag10Kind = _ag10RemainingWipeKind(trimmed, lower);
+  if (ag10Kind != null) {
+    final ag10Plan = _ag10BuildRemainingWipePlan(
+      kind: ag10Kind,
+      trimmed: trimmed,
+      lower: lower,
+      json: json,
+      selected: ag5ValidSelected,
+      playhead: playhead,
+      step: ag6Step,
+    );
+    return ag10Plan ?? unrecognizedPlan();
+  }
+
   // L1 (AG9). Push / slide / dip-to-color / zoom transition add and remove
   // (placed after K1 keyframe and before 2 marker, and therefore before G1
   // wipe, 2b dissolve, 2d transform, 2f slide and 6 delete). Only explicit
@@ -3338,4 +3359,245 @@ TimelineEditPlan? _ag9BuildTransitionPlan({
   if (color != null && color.isNotEmpty) args['colorRgb'] = color;
   if (mode != null && mode.isNotEmpty) args['mode'] = mode;
   return step('s1-set-$kind-transition', _ag9SetCapabilities[kind]!, args);
+}
+
+// AG10 M1: iris / clock / luma wipe transition routing (remaining wipes).
+// Returns null when the prompt has no explicit AG10 wipe-type word, so the
+// caller leaves L1 and every later branch untouched. Returns 'ambiguous' when
+// M1 takes over but must fail closed (two AG10 types, or an AG10 type mixed
+// with AG9 push / slide / dip / zoom wording or dissolve wording).
+String? _ag10RemainingWipeKind(String trimmed, String lower) {
+  final kinds = <String>{};
+  final enContext = RegExp(r'\b(wipe|transition)s?\b').hasMatch(lower);
+  if (trimmed.contains('光圈') ||
+      trimmed.contains('虹膜') ||
+      trimmed.contains('圆形擦除') ||
+      trimmed.contains('圆形划像') ||
+      (RegExp(r'\biris\b').hasMatch(lower) && enContext)) {
+    kinds.add('iris');
+  }
+  if (trimmed.contains('时钟擦除') ||
+      trimmed.contains('时钟划像') ||
+      trimmed.contains('时钟转场') ||
+      (RegExp(r'\bclock\b').hasMatch(lower) && enContext)) {
+    kinds.add('clock');
+  }
+  if (trimmed.contains('亮度擦除') ||
+      trimmed.contains('亮度划像') ||
+      trimmed.contains('亮度转场') ||
+      (RegExp(r'\bluma\b').hasMatch(lower) && enContext)) {
+    kinds.add('luma');
+  }
+  if (kinds.isEmpty) return null;
+  if (kinds.length > 1) return 'ambiguous';
+  final ag9Word = trimmed.contains('推入') ||
+      trimmed.contains('滑动转场') ||
+      trimmed.contains('闪黑') ||
+      trimmed.contains('闪白') ||
+      trimmed.contains('缩放转场') ||
+      RegExp(r'\bpush\s+transition\b').hasMatch(lower) ||
+      RegExp(r'\bslide\s+transition\b').hasMatch(lower) ||
+      RegExp(r'\bdip\s+to\s+colou?r\b').hasMatch(lower) ||
+      RegExp(r'\bzoom\s+transition\b').hasMatch(lower);
+  if (ag9Word || trimmed.contains('叠化') || lower.contains('dissolve')) {
+    return 'ambiguous';
+  }
+  return kinds.single;
+}
+
+/// Iris mode: 'open', 'close', '' = compiler default (open), null = both.
+String? _ag10IrisMode(String trimmed, String lower) {
+  final open = trimmed.contains('展开') ||
+      trimmed.contains('张开') ||
+      trimmed.contains('打开') ||
+      trimmed.contains('由中心向外') ||
+      RegExp(r'\b(iris\s+open|open\s+iris)\b').hasMatch(lower);
+  final close = trimmed.contains('收合') ||
+      trimmed.contains('闭合') ||
+      trimmed.contains('收缩') ||
+      trimmed.contains('关闭') ||
+      trimmed.contains('由外向中心') ||
+      RegExp(r'\b(iris\s+close|close\s+iris)\b').hasMatch(lower);
+  if (open && close) return null;
+  if (open) return 'open';
+  if (close) return 'close';
+  return '';
+}
+
+/// Clock direction: 'clockwise', 'counterClockwise', '' = compiler default
+/// (clockwise), null = conflicting directions or a linear direction word.
+String? _ag10ClockDirection(String trimmed, String lower) {
+  final linear = _ag6WipeDirection(trimmed);
+  if (linear != null) return null;
+  var rest = lower;
+  var ccw = trimmed.contains('逆时针');
+  for (final form in ['counterclockwise', 'counter-clockwise', 'counter clockwise']) {
+    if (rest.contains(form)) {
+      ccw = true;
+      rest = rest.replaceAll(form, ' ');
+    }
+  }
+  rest = rest.replaceAll('逆时针', ' ');
+  final cw = rest.contains('顺时针') || RegExp(r'\bclockwise\b').hasMatch(rest);
+  if (cw && ccw) return null;
+  if (ccw) return 'counterClockwise';
+  if (cw) return 'clockwise';
+  return '';
+}
+
+final _ag10TimeUnitAfter = RegExp(
+  r'^\s*(?:帧|frames?\b|毫秒|ms\b|秒|sec(?:ond)?s?\b|s\b)',
+  caseSensitive: false,
+);
+
+/// Luma softness: must be given explicitly after exactly one softness word
+/// (柔化 / 柔边 / 羽化 / 软边 / softness) as exactly one decimal in
+/// 0.001..0.5. Returns null (fail closed) otherwise; never invents a default.
+double? _ag10LumaSoftness(String trimmed, String lower) {
+  final wordRe = RegExp(r'柔化|柔边|羽化|软边|softness');
+  final words = wordRe.allMatches(lower).toList();
+  if (words.length != 1) return null;
+  final tail = lower.substring(words.single.end);
+  final valueMatch = RegExp(r'^\s*[:：=为是]?\s*(\d+(?:\.\d+)?|\.\d+)').firstMatch(tail);
+  if (valueMatch == null) return null;
+  final after = tail.substring(valueMatch.end);
+  if (after.startsWith('%') || after.startsWith('％')) return null;
+  if (_ag10TimeUnitAfter.hasMatch(after)) return null;
+  final raw = valueMatch.group(1)!;
+  final normalized = raw.startsWith('.') ? '0$raw' : raw;
+  final value = _decimalStringToNonNegativeQ(normalized);
+  if (value == null) return null;
+  if (value < Q(BigInt.one, BigInt.from(1000)) || value > Q(BigInt.one, BigInt.two)) {
+    return null;
+  }
+  // Exactly one softness value: any other bare number (not a duration with a
+  // time unit) in the prompt counts as a second softness value.
+  final valueStart = words.single.end + valueMatch.start + valueMatch.group(0)!.lastIndexOf(raw);
+  final valueEnd = valueStart + raw.length;
+  for (final m in RegExp(r'\d+(?:\.\d+)?|\.\d+').allMatches(lower)) {
+    if (m.start >= valueStart && m.end <= valueEnd) continue;
+    if (m.start > 0 && lower[m.start - 1] == '.') continue;
+    if (_ag10TimeUnitAfter.hasMatch(lower.substring(m.end))) continue;
+    return null;
+  }
+  return double.parse(normalized);
+}
+
+const _ag10EffectTypes = <String, String>{
+  'iris': 'studio.fx/irisWipeTransition',
+  'clock': 'studio.fx/clockWipeTransition',
+  'luma': 'studio.fx/lumaWipe',
+};
+
+const _ag10RemoveCapabilities = <String, String>{
+  'iris': 'timeline.transition.removeIrisWipe',
+  'clock': 'timeline.transition.removeClockWipe',
+  'luma': 'timeline.transition.removeLumaWipe',
+};
+
+const _ag10SetCapabilities = <String, String>{
+  'iris': 'timeline.transition.setIrisWipe',
+  'clock': 'timeline.transition.setClockWipe',
+  'luma': 'timeline.transition.setLumaWipe',
+};
+
+TimelineEditPlan? _ag10BuildRemainingWipePlan({
+  required String kind,
+  required String trimmed,
+  required String lower,
+  required Map<String, dynamic> json,
+  required List<({String id, String kind, Map item})> selected,
+  required Q? playhead,
+  required TimelineEditPlan Function(String, String, Map<String, Object?>) step,
+}) {
+  if (kind == 'ambiguous') return null;
+  final isRemove = trimmed.contains('删除') ||
+      trimmed.contains('删掉') ||
+      trimmed.contains('移除') ||
+      trimmed.contains('去掉') ||
+      trimmed.contains('取消') ||
+      lower.contains('remove') ||
+      lower.contains('delete');
+  final selectedIds = [for (final sel in selected) sel.id];
+  if (isRemove) {
+    final type = _ag10EffectTypes[kind];
+    final effects = [
+      for (final e in (json['effects'] as List? ?? const []))
+        if (e is Map && e['type'] == type) e,
+    ];
+    String? effectId;
+    if (selectedIds.length == 2) {
+      final sel = selectedIds.toSet();
+      final matched = [
+        for (final e in effects)
+          if (e['parameters'] is Map &&
+              sel.contains((e['parameters'] as Map)['leftClipId']) &&
+              sel.contains((e['parameters'] as Map)['rightClipId']))
+            e,
+      ];
+      if (matched.length != 1) return null;
+      effectId = matched.single['id'] as String?;
+    } else if (effects.length == 1) {
+      effectId = effects.single['id'] as String?;
+    } else if (playhead != null) {
+      final atCut = [
+        for (final e in effects)
+          if (e['parameters'] is Map &&
+              (e['parameters'] as Map)['cut'] is Map &&
+              Q.fromJson(Map<String, dynamic>.from((e['parameters'] as Map)['cut'] as Map)) ==
+                  playhead)
+            e,
+      ];
+      if (atCut.length == 1) effectId = atCut.single['id'] as String?;
+    }
+    if (effectId == null) return null;
+    return step('s1-remove-$kind-wipe', _ag10RemoveCapabilities[kind]!, {
+      'effectId': effectId,
+    });
+  }
+
+  String? mode;
+  if (kind == 'iris') {
+    mode = _ag10IrisMode(trimmed, lower);
+    if (mode == null) return null;
+  }
+  String? direction;
+  if (kind == 'clock') {
+    direction = _ag10ClockDirection(trimmed, lower);
+    if (direction == null) return null;
+  }
+  double? softness;
+  bool? invert;
+  if (kind == 'luma') {
+    softness = _ag10LumaSoftness(trimmed, lower);
+    if (softness == null) return null;
+    if (trimmed.contains('不反转')) {
+      invert = false;
+    } else if (trimmed.contains('反转') || lower.contains('invert')) {
+      invert = true;
+    }
+  }
+  final fps = _rootSequenceFrameRate(json);
+  final total = _ag6WipeTotal(trimmed, fps);
+  if (total == null || total <= Q.of(0)) return null;
+  final before = fps.quantize(total / Q.of(2), Rounding.tiesToEven);
+  final after = total - before;
+  if (before + after <= Q.of(0)) return null;
+  final pair = _resolveAdjacentVideoClipPair(
+    json: json,
+    playhead: playhead,
+    selectedClipIds: selectedIds,
+  );
+  if (pair == null) return null;
+  final args = <String, Object?>{
+    'leftClipId': pair.leftClipId,
+    'rightClipId': pair.rightClipId,
+    'before': before.toJson(),
+    'after': after.toJson(),
+  };
+  if (mode != null && mode.isNotEmpty) args['mode'] = mode;
+  if (direction != null && direction.isNotEmpty) args['direction'] = direction;
+  if (softness != null) args['softness'] = softness;
+  if (invert != null) args['invert'] = invert;
+  return step('s1-set-$kind-wipe', _ag10SetCapabilities[kind]!, args);
 }

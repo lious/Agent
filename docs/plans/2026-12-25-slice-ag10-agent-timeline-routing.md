@@ -1,6 +1,6 @@
 # Slice AG10 规划 R1：Agent 光圈 / 时钟 / 亮度擦除转场的添加与删除自然语言路由
 
-> **状态**：规划 R1（本提交）。待提交 `Studio开发` 4/4 同伴审查（字幕导出、音频、跨端、美术设计）。齐 4/4 前不编码、不写测试。
+> **状态**：规划 R1（`04981976`）已通过 `Studio开发` 4/4 同伴审查（音频 ✅、跨端 ✅、美术设计 ✅、字幕导出 ✅，2026-12-25）。已按纯 RED → GREEN 完成编码，待提交 4/4 代码复测。
 > **负责人**：啾啾
 > **规划基线**：`feat/studio-foundation-20261125` 当前主线 `9a80f7b6`（已含 AG9 合并 `a164dc2d` / 代码 `3bac8e90`、X17 合并 `416c32a9`、A19 合并 `9a80f7b6`、M21 合并 `84466dd8`）。
 > **工作区 / 分支**：`/workspace/studio-jiujiu-ag10-agent-routing-20261225` / `jiujiu/ag10-agent-timeline-routing-20261225` · `origin push=DISABLED`
@@ -334,10 +334,12 @@ flutter test --no-pub --concurrency=1 test/agent_quick_intents_undo_bar_m2_20261
 
 ## 7. 规划同行互审记录（4/4）
 
-- **字幕导出**：待审。
-- **音频**：待审。
-- **跨端**：待审。
-- **美术设计**：待审。
+- **字幕导出**：通过 ✅（2026-12-25，规划 R1 `04981976`）。
+- **音频**：通过 ✅（2026-12-25，规划 R1 `04981976`）。
+- **跨端**：通过 ✅（2026-12-25，规划 R1 `04981976`）。
+- **美术设计**：通过 ✅（2026-12-25，规划 R1 `04981976`）。
+
+规划 R1 已齐 4/4，随后按纯 RED → GREEN 编码。
 
 编码只在规划 R1 齐 4/4 同伴审查（字幕导出、音频、跨端、美术设计）之后开始，并按纯 RED → GREEN 进行。
 
@@ -348,3 +350,29 @@ flutter test --no-pub --concurrency=1 test/agent_quick_intents_undo_bar_m2_20261
 - **R1（2026-12-25）**：初版。基于主线 `9a80f7b6`（已含 AG9 `a164dc2d`）实码核对光圈、时钟、亮度擦除六个能力的参数、默认值与必填项；核对 AG9 之后的路由顺序、L1 位置与类型词检测、G1 对三类擦除的排除、时长解析、相邻切点判定与按效果类型删除的查找方式；复核 83 个已注册能力中 AG9 之后未接入对话框的 37 个；定义亮度擦除「必须显式给出 0.001–0.5 范围内柔化值，否则 `unrecognized` 且不向后落入」的规则，因此 AG10 覆盖全部 6 个剩余擦除能力，AG10 之后剩余 31 个；定义 M1 插入位置（K1 之后、L1 之前）及理由、类型词、模式 / 方向 / 柔化 / 反转解析、删除查找、剪映对齐细则、零文件冲突核对、红线与 T1–T9。提交 `Studio开发` 4/4 互审，齐 4/4 前不编码、不写测试。
 
 > 诚实边界：本规划只定义云端 Linux 下的静态检查与 Widget 测试口径，不代表真机、PEC 整体预览导出一致、六端全量可视化交互用例、付费接口或商店发行验收通过。
+
+---
+
+## 9. 编码记录（纯 RED → GREEN，2026-12-25）
+
+- **变更范围**：相对基线 `9a80f7b6` 严格 3 文件：`packages/studio_editor_ui/lib/agent_approval_diff_card.dart`（仅新增：K1 之后、L1 之前插入 M1 分支，文件末尾新增私有辅助函数 `_ag10RemainingWipeKind` / `_ag10IrisMode` / `_ag10ClockDirection` / `_ag10LumaSoftness` / `_ag10BuildRemainingWipePlan`；零删除、零新增 import、公共签名不变）、新建 `packages/studio_editor_ui/test/agent_remaining_wipe_routing_ag10_20261225_test.dart`（T1–T9，共 10 条用例）、本规划文档。
+- **纯 RED**：只新增测试文件、未改 `lib/`，在 `packages/studio_editor_ui` 运行 `flutter test --no-pub --concurrency=1 test/agent_remaining_wipe_routing_ag10_20261225_test.dart` → `PURE_RED_EXIT_CODE=1`，`+2 -8`：T1、T2、T3、T4、T5、T6、T7（2 条）共 8 条失败（例如「添加光圈擦除转场 1 秒」实际 `timeline.intent.unrecognized`、「添加光圈擦除转场 1 秒」播放头在切点时实际落入 `timeline.transition.setDissolve`、「光圈推入转场 1 秒」实际被 L1 路由为 `timeline.transition.setPush`）；T8 既有意图零回退与 T9 静态守卫 2 条按设计在基线上即通过。
+- **GREEN**：实现 M1 后 `flutter analyze --no-pub lib/agent_approval_diff_card.dart test/agent_remaining_wipe_routing_ag10_20261225_test.dart` → `No issues found!`。
+- **GREEN 串行回归**（`flutter test --no-pub --concurrency=1`，逐文件）：
+  - AG10 `agent_remaining_wipe_routing_ag10_20261225_test.dart`：10/10
+  - AG9 `agent_transition_routing_ag9_20261225_test.dart`：10/10
+  - AG8 `agent_keyframe_routing_ag8_20261225_test.dart`：9/9
+  - AG7 `agent_group_lift_audio_link_background_routing_ag7_20261225_test.dart`：9/9
+  - AG6 `agent_track_master_wipe_routing_ag6_20261225_test.dart`：8/8
+  - AG5 `agent_move_slip_slide_roll_routing_ag5_20261225_test.dart`：18/18
+  - AG4 `agent_visual_and_transition_routing_ag4_20261225_test.dart`：6/6
+  - AG3 `agent_selected_clip_priority_ag3_20261225_test.dart`：6/6
+  - AG2 `agent_placeholder_source_projection_ag2_20261225_test.dart`：5/5
+  - AG1 `agent_timeline_routing_playhead_ag1_20261225_test.dart`：5/5
+  - M1 `agent_approval_diff_card_m1_test.dart`：9/9
+  - M2 `agent_quick_intents_undo_bar_m2_20261225_test.dart`：6/6
+  - 合计 **101/101 全部通过**。
+- **红线**：库文件过滤注释后 `dart:io` / `dart:ffi` / `dart:isolate` / `dart:html` / `package:flutter/material.dart` / `showDialog` / `AlertDialog` / `showModalBottomSheet` / `Color(0x` / `DateTime.now` / `Timer.` 均为 0；import 仍为原 7 条；`origin push=DISABLED`；未推送、未合并、未变基。
+- **实现口径补充**：「删除擦除转场」在文档中已有普通擦除时仍为 `timeline.transition.removeWipe`（无普通擦除时 G1 既有口径为 `unrecognized`），T8 按前者断言。亮度擦除柔化值：恰好一个柔化词、其后紧跟恰好一个十进制数、不带 `%` 或时间单位、落在 0.001–0.5；原话中另有不带时间单位的裸数字视为多个柔化值而 fail-closed；不使用任何默认柔化值。
+
+> 诚实边界：以上仅为云端 Linux 的 `flutter analyze --no-pub` 与串行 `flutter test` 口径，不代表物理真机、六端、PEC 预览导出一致、I-023 关闭、默认导出启用 limiter、直接 RTC 可用、任意 ASS 无损往返或商店发行验收通过。AG10 之后 Agent 时间线路由仍有 31 个未接入的已注册能力，第一组第 2 项不标完成。
