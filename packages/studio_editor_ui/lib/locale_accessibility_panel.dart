@@ -196,6 +196,40 @@ class LocaleAccessibilityPanel extends StatelessWidget {
     );
   }
 
+  static ButtonStyle _panelActionStyle({required bool active}) {
+    return OutlinedButton.styleFrom(
+      minimumSize: const Size(
+        EditingBayTokens.minTouch,
+        EditingBayTokens.minTouch,
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      backgroundColor: Color(
+        active ? EditingBayTokens.accent : EditingBayTokens.surfaceRaised,
+      ),
+      foregroundColor: Color(
+        active ? EditingBayTokens.onAccent : EditingBayTokens.textPrimary,
+      ),
+      side: BorderSide(
+        color: Color(
+          active ? EditingBayTokens.accent : EditingBayTokens.hairline,
+        ),
+      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+    );
+  }
+
+  static Widget _framedSection({required Widget child}) {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      decoration: BoxDecoration(
+        color: const Color(EditingBayTokens.surfaceRaised),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: const Color(EditingBayTokens.hairline)),
+      ),
+      child: child,
+    );
+  }
+
   Widget _panelBody(EditorLocaleA11yController controller) {
     final announcement = controller.liveAnnouncement;
     return EditingBayTheme.wrap(
@@ -231,34 +265,79 @@ class LocaleAccessibilityPanel extends StatelessWidget {
                 controller.isRtl ? 'rtl.indicatorOn' : 'rtl.indicatorOff',
               ),
             ),
-            trailing: Text(controller.isRtl ? 'RTL' : 'LTR'),
+            trailing: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: Color(
+                  controller.isRtl
+                      ? EditingBayTokens.accent
+                      : EditingBayTokens.surfaceRaised,
+                ),
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(
+                  color: Color(
+                    controller.isRtl
+                        ? EditingBayTokens.accent
+                        : EditingBayTokens.hairline,
+                  ),
+                ),
+              ),
+              child: Text(
+                controller.isRtl ? 'RTL' : 'LTR',
+                style: TextStyle(
+                  color: Color(
+                    controller.isRtl
+                        ? EditingBayTokens.onAccent
+                        : EditingBayTokens.textSecondary,
+                  ),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
           ),
           Semantics(
             liveRegion: true,
             container: true,
             label: announcement ?? '',
-            child: ListTile(
-              key: const Key('a11y-live-region'),
-              title: Text(announcement ?? '—'),
+            child: _framedSection(
+              child: ListTile(
+                key: const Key('a11y-live-region'),
+                title: Text(
+                  announcement ?? '—',
+                  style: const TextStyle(
+                    color: Color(EditingBayTokens.textPrimary),
+                  ),
+                ),
+              ),
             ),
           ),
-          Wrap(
-            spacing: 8,
-            children: [
-              for (final locale in StudioUiLocale.values)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final locale in StudioUiLocale.values)
+                  OutlinedButton(
+                    key: Key('i055-locale-${locale.bcp47}'),
+                    style: _panelActionStyle(
+                      active: controller.locale == locale,
+                    ),
+                    onPressed: () => controller.selectLocale(locale),
+                    child: Text(controller.t('locale.${_localeKey(locale)}')),
+                  ),
                 OutlinedButton(
-                  key: Key('i055-locale-${locale.bcp47}'),
-                  onPressed: () => controller.selectLocale(locale),
-                  child: Text(controller.t('locale.${_localeKey(locale)}')),
+                  key: const Key('i055-rtl-preview'),
+                  style: _panelActionStyle(
+                    active: controller.coordinator.forceRtlPreview,
+                  ),
+                  onPressed: () => controller.setForceRtlPreview(
+                    !controller.coordinator.forceRtlPreview,
+                  ),
+                  child: Text(controller.t('rtl.previewToggle')),
                 ),
-              OutlinedButton(
-                key: const Key('i055-rtl-preview'),
-                onPressed: () => controller.setForceRtlPreview(
-                  !controller.coordinator.forceRtlPreview,
-                ),
-                child: Text(controller.t('rtl.previewToggle')),
-              ),
-            ],
+              ],
+            ),
           ),
           SwitchListTile(
             key: const Key('i055-high-contrast'),
@@ -272,40 +351,63 @@ class LocaleAccessibilityPanel extends StatelessWidget {
             value: controller.reduceMotion,
             onChanged: controller.setReduceMotion,
           ),
-          Wrap(
-            spacing: 8,
-            children: [
-              for (final scale in A11yPreferences.textScaleStops)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final scale in A11yPreferences.textScaleStops)
+                  OutlinedButton(
+                    key: Key('i055-text-scale-$scale'),
+                    style: _panelActionStyle(
+                      active: controller.textScale == scale,
+                    ),
+                    onPressed: () => controller.setTextScale(scale),
+                    child: Text(
+                      controller.t('a11y.textScale', {'value': scale}),
+                    ),
+                  ),
                 OutlinedButton(
-                  key: Key('i055-text-scale-$scale'),
-                  onPressed: () => controller.setTextScale(scale),
-                  child: Text(controller.t('a11y.textScale', {'value': scale})),
-                ),
-              OutlinedButton(
-                key: const Key('i055-play-pause'),
-                onPressed: controller.playPause,
-                child: Text(
-                  controller.t(
-                    controller.coordinator.playing
-                        ? 'transport.pause'
-                        : 'transport.play',
+                  key: const Key('i055-play-pause'),
+                  style: _panelActionStyle(
+                    active: controller.coordinator.playing,
+                  ),
+                  onPressed: controller.playPause,
+                  child: Text(
+                    controller.t(
+                      controller.coordinator.playing
+                          ? 'transport.pause'
+                          : 'transport.play',
+                    ),
                   ),
                 ),
-              ),
-              OutlinedButton(
-                key: const Key('i055-export-status'),
-                onPressed: () => controller.announceExport(done: true),
-                child: Text(controller.t('status.exportDone')),
-              ),
-            ],
+                OutlinedButton(
+                  key: const Key('i055-export-status'),
+                  style: _panelActionStyle(active: false),
+                  onPressed: () => controller.announceExport(done: true),
+                  child: Text(controller.t('status.exportDone')),
+                ),
+              ],
+            ),
           ),
-          ListTile(
-            key: const Key('i055-shortcut-cheatsheet'),
-            title: Text(controller.t('shortcut.cheatsheet')),
-            subtitle: Text(
-              EditorShortcutRegistry.bindings
-                  .map((binding) => controller.t(binding.messageKey))
-                  .join(' · '),
+          _framedSection(
+            child: ListTile(
+              key: const Key('i055-shortcut-cheatsheet'),
+              title: Text(
+                controller.t('shortcut.cheatsheet'),
+                style: const TextStyle(
+                  color: Color(EditingBayTokens.textPrimary),
+                ),
+              ),
+              subtitle: Text(
+                EditorShortcutRegistry.bindings
+                    .map((binding) => controller.t(binding.messageKey))
+                    .join(' · '),
+                style: const TextStyle(
+                  color: Color(EditingBayTokens.textSecondary),
+                ),
+              ),
             ),
           ),
         ],
