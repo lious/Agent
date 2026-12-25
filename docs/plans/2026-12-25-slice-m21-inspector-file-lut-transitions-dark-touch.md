@@ -64,3 +64,19 @@
 ## 5. 诚实范围声明
 
 - 本切片仅覆盖云端 Linux 静态分析（`flutter analyze --no-pub`）与 Flutter Widget 串行单测（`flutter test --no-pub --concurrency=1`），不宣称物理真机、六端全量交互、PEC 闭环、I-023 关闭、默认导出启用 limiter 或直接 RTC 可用。
+
+---
+
+## 6. 实现与验证证据（2026-12-25）
+
+- **纯 RED 阶段**：先落盘 `packages/studio_editor_ui/test/inspector_file_lut_push_controls_m21_20261225_test.dart`（T1–T5），未改源码前运行串行测试，`T1`（缺少 `inspector-file-lut-status-badge`）与 `T5`（缺少 `EditingBayTokens`）实测失败，`PURE_RED_EXIT_CODE=1`。
+- **GREEN 阶段**：改造 `packages/studio_editor_ui/lib/inspector_file_lut_push_controls.dart`（仅新增相对导入 `workbench_editing_bay_theme.dart`，100% Web-safe），4 组检视器卡片统一采用 `EditingBayTokens` + `Material(..., clipBehavior: Clip.antiAlias)` 深色编辑台层级、新增 4 个实时状态徽标、`_FourDirectionSelector` 与全部 LUT/转场按钮统一 `EditingBayTokens.minTouch`（`>=48×48dp`）及响应式 `Wrap`，100% 保留全部既有 `inspector-*` Key 与 4 个公开 Widget 构造签名。
+- **静态分析（云端 Linux）**：
+  - `flutter analyze --no-pub lib/inspector_file_lut_push_controls.dart test/inspector_file_lut_push_controls_m21_20261225_test.dart` → `No issues found!`
+- **串行 Widget 单测（云端 Linux，`--no-pub --concurrency=1`）**：
+  - `test/inspector_file_lut_push_controls_m21_20261225_test.dart`（5/5）+ `test/workbench/inspector_file_lut_and_push_transition_20261217_test.dart`（11/11）+ `test/professional/inspector_wipe_transition_controls_20261218_test.dart`（3/3）+ `test/strip_editing_bay_tokens_conformance_20261219_test.dart`（3/3）→ **`22/22 All tests passed!`**
+  - 另诚实记录：`test/workbench/inspector_slide_transition_and_shell_lut_picker_20261218_test.dart` 中 6/7 通过，唯 `passes fileLutCubeTextPicker` 因**基线既有**的 `inspector_remaining_transitions_controls.dart:349`（`inspector-zoom-section` 右侧 10px 溢出，已在未改动的共享主线复现 `MAINLINE_EXIT=1`）失败，与本切片无关，计划在后续 M22 单独收敛。
+
+## 7. 诚实范围声明
+
+- 以上仅覆盖云端 Linux 静态检查与 Flutter Widget 单测，不宣称物理真机、六端全量交互、PEC 闭环、I-023 关闭、默认导出启用 limiter 或直接 RTC 可用。
