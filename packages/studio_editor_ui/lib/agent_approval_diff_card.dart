@@ -1309,6 +1309,27 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
     return ag8Plan ?? unrecognizedPlan();
   }
 
+  // L1 (AG9). Push / slide / dip-to-color / zoom transition add and remove
+  // (placed after K1 keyframe and before 2 marker, and therefore before G1
+  // wipe, 2b dissolve, 2d transform, 2f slide and 6 delete). Only explicit
+  // transition-type words (推入 / 滑动转场 / 闪黑 / 闪白 / dip to color /
+  // 缩放转场 and the English equivalents) take over; once taken over, missing
+  // duration, ambiguous cut or conflicting parameters fail closed here and
+  // never fall through to later branches.
+  final ag9Kind = _ag9TransitionKind(trimmed, lower);
+  if (ag9Kind != null) {
+    final ag9Plan = _ag9BuildTransitionPlan(
+      kind: ag9Kind,
+      trimmed: trimmed,
+      lower: lower,
+      json: json,
+      selected: ag5ValidSelected,
+      playhead: playhead,
+      step: ag6Step,
+    );
+    return ag9Plan ?? unrecognizedPlan();
+  }
+
   // 2. Marker intent -> timeline.marker.set (preserves existing markers).
   if (trimmed.contains('标记') || trimmed.contains('打点') || lower.contains('marker')) {
     final existing = <Map<String, Object?>>[
@@ -3130,4 +3151,191 @@ final class AgentAppliedHistoryStrip extends StatelessWidget {
       ),
     );
   }
+}
+
+// AG9 L1: push / slide / dip-to-color / zoom transition routing.
+// Returns null when the prompt has no explicit AG9 transition-type word, so
+// the caller leaves every later branch untouched. Returns 'ambiguous' when L1
+// takes over but must fail closed (two types, or a type mixed with dissolve /
+// wipe wording).
+String? _ag9TransitionKind(String trimmed, String lower) {
+  final kinds = <String>{};
+  if (trimmed.contains('推入') || RegExp(r'\bpush\s+transition\b').hasMatch(lower)) {
+    kinds.add('push');
+  }
+  if (trimmed.contains('滑动转场') || RegExp(r'\bslide\s+transition\b').hasMatch(lower)) {
+    kinds.add('slide');
+  }
+  if (trimmed.contains('闪黑') ||
+      trimmed.contains('闪白') ||
+      RegExp(r'\bdip\s+to\s+colou?r\b').hasMatch(lower)) {
+    kinds.add('dip');
+  }
+  if (trimmed.contains('缩放转场') || RegExp(r'\bzoom\s+transition\b').hasMatch(lower)) {
+    kinds.add('zoom');
+  }
+  if (kinds.isEmpty) return null;
+  if (kinds.length > 1) return 'ambiguous';
+  if (trimmed.contains('叠化') ||
+      lower.contains('dissolve') ||
+      trimmed.contains('擦除') ||
+      lower.contains('wipe')) {
+    return 'ambiguous';
+  }
+  return kinds.single;
+}
+
+/// Dip-to-color colour: [0,0,0] black, [255,255,255] white, empty = compiler
+/// default (black), null = fail closed (black and white together, or another
+/// colour name that this slice does not map to RGB).
+List<int>? _ag9DipColor(String trimmed, String lower) {
+  const otherColors = ['红色', '蓝色', '绿色', '黄色', '紫色', '橙色', '粉色', '灰色'];
+  for (final c in otherColors) {
+    if (trimmed.contains(c)) return null;
+  }
+  if (RegExp(r'\b(red|blue|green|yellow|purple|orange|pink|gray|grey)\b').hasMatch(lower)) {
+    return null;
+  }
+  final black = trimmed.contains('闪黑') ||
+      trimmed.contains('黑色') ||
+      trimmed.contains('黑') ||
+      RegExp(r'\bblack\b').hasMatch(lower);
+  final white = trimmed.contains('闪白') ||
+      trimmed.contains('白色') ||
+      trimmed.contains('白') ||
+      RegExp(r'\bwhite\b').hasMatch(lower);
+  if (black && white) return null;
+  if (black) return const [0, 0, 0];
+  if (white) return const [255, 255, 255];
+  return const [];
+}
+
+/// Zoom transition mode: 'zoomIn', 'zoomOut', '' = compiler default, null =
+/// both directions mentioned.
+String? _ag9ZoomMode(String trimmed, String lower) {
+  final zin = trimmed.contains('推进') ||
+      trimmed.contains('放大') ||
+      RegExp(r'\bzoom\s*in\b').hasMatch(lower);
+  final zout = trimmed.contains('拉远') ||
+      trimmed.contains('缩小') ||
+      RegExp(r'\bzoom\s*out\b').hasMatch(lower);
+  if (zin && zout) return null;
+  if (zin) return 'zoomIn';
+  if (zout) return 'zoomOut';
+  return '';
+}
+
+const _ag9EffectTypes = <String, String>{
+  'push': 'studio.fx/pushTransition',
+  'slide': 'studio.fx/slideTransition',
+  'dip': 'studio.fx/dipToColorTransition',
+  'zoom': 'studio.fx/zoomTransition',
+};
+
+const _ag9RemoveCapabilities = <String, String>{
+  'push': 'timeline.transition.removePush',
+  'slide': 'timeline.transition.removeSlide',
+  'dip': 'timeline.transition.removeDipToColor',
+  'zoom': 'timeline.transition.removeZoom',
+};
+
+const _ag9SetCapabilities = <String, String>{
+  'push': 'timeline.transition.setPush',
+  'slide': 'timeline.transition.setSlide',
+  'dip': 'timeline.transition.setDipToColor',
+  'zoom': 'timeline.transition.setZoom',
+};
+
+TimelineEditPlan? _ag9BuildTransitionPlan({
+  required String kind,
+  required String trimmed,
+  required String lower,
+  required Map<String, dynamic> json,
+  required List<({String id, String kind, Map item})> selected,
+  required Q? playhead,
+  required TimelineEditPlan Function(String, String, Map<String, Object?>) step,
+}) {
+  if (kind == 'ambiguous') return null;
+  final isRemove = trimmed.contains('删除') ||
+      trimmed.contains('删掉') ||
+      trimmed.contains('移除') ||
+      trimmed.contains('去掉') ||
+      trimmed.contains('取消') ||
+      lower.contains('remove') ||
+      lower.contains('delete');
+  final selectedIds = [for (final sel in selected) sel.id];
+  if (isRemove) {
+    final type = _ag9EffectTypes[kind];
+    final effects = [
+      for (final e in (json['effects'] as List? ?? const []))
+        if (e is Map && e['type'] == type) e,
+    ];
+    String? effectId;
+    if (selectedIds.length == 2) {
+      final sel = selectedIds.toSet();
+      final matched = [
+        for (final e in effects)
+          if (e['parameters'] is Map &&
+              sel.contains((e['parameters'] as Map)['leftClipId']) &&
+              sel.contains((e['parameters'] as Map)['rightClipId']))
+            e,
+      ];
+      if (matched.length != 1) return null;
+      effectId = matched.single['id'] as String?;
+    } else if (effects.length == 1) {
+      effectId = effects.single['id'] as String?;
+    } else if (playhead != null) {
+      final atCut = [
+        for (final e in effects)
+          if (e['parameters'] is Map &&
+              (e['parameters'] as Map)['cut'] is Map &&
+              Q.fromJson(Map<String, dynamic>.from((e['parameters'] as Map)['cut'] as Map)) ==
+                  playhead)
+            e,
+      ];
+      if (atCut.length == 1) effectId = atCut.single['id'] as String?;
+    }
+    if (effectId == null) return null;
+    return step('s1-remove-$kind-transition', _ag9RemoveCapabilities[kind]!, {
+      'effectId': effectId,
+    });
+  }
+
+  String? direction;
+  if (kind == 'push' || kind == 'slide') {
+    direction = _ag6WipeDirection(trimmed);
+    if (direction == '') return null;
+  }
+  List<int>? color;
+  if (kind == 'dip') {
+    color = _ag9DipColor(trimmed, lower);
+    if (color == null) return null;
+  }
+  String? mode;
+  if (kind == 'zoom') {
+    mode = _ag9ZoomMode(trimmed, lower);
+    if (mode == null) return null;
+  }
+  final fps = _rootSequenceFrameRate(json);
+  final total = _ag6WipeTotal(trimmed, fps);
+  if (total == null || total <= Q.of(0)) return null;
+  final before = fps.quantize(total / Q.of(2), Rounding.tiesToEven);
+  final after = total - before;
+  if (before + after <= Q.of(0)) return null;
+  final pair = _resolveAdjacentVideoClipPair(
+    json: json,
+    playhead: playhead,
+    selectedClipIds: selectedIds,
+  );
+  if (pair == null) return null;
+  final args = <String, Object?>{
+    'leftClipId': pair.leftClipId,
+    'rightClipId': pair.rightClipId,
+    'before': before.toJson(),
+    'after': after.toJson(),
+  };
+  if (direction != null) args['direction'] = direction;
+  if (color != null && color.isNotEmpty) args['colorRgb'] = color;
+  if (mode != null && mode.isNotEmpty) args['mode'] = mode;
+  return step('s1-set-$kind-transition', _ag9SetCapabilities[kind]!, args);
 }
