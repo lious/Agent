@@ -13,6 +13,7 @@ import 'package:studio_sdk/s1_native_cpu_frame_source.dart';
 import 'package:studio_sdk/caption_shaper_coverage.dart';
 import 'package:studio_sdk/studio_sdk.dart';
 import 'linux_audio_diagnostics_live_bridge.dart';
+import 'cross_device_dispatch_live_bridge.dart';
 import 'package:studio_editor_ui/caption_delivery_diagnostics_builder.dart';
 import 'package:studio_editor_ui/studio_desktop_shell_app.dart';
 import 'package:studio_peer_ui/compute_session_shell_telemetry_factory.dart';
@@ -221,6 +222,12 @@ Future<void> main(List<String> args) async {
   final computeTelemetryBridge = ComputeSessionShellTelemetryStreamBridge(
     hostKind: ComputeShellHostKind.desktopDemo,
   );
+  final crossDeviceLiveBridge = CrossDeviceDispatchLiveBridge(
+    sessionId: workspace.current.projectId,
+  )..attachTelemetryStream(
+      computeTelemetryBridge.events,
+      peersProvider: () => const [],
+    );
 
   runApp(
     bool.fromEnvironment('STUDIO_SIGNED_IMPORT_PREVIEW')
@@ -234,6 +241,10 @@ Future<void> main(List<String> args) async {
                 CaptionDeliveryDiagnosticsBuilder.resolveForSession,
             computeTelemetry: computeTelemetryBridge.latestTelemetry,
             computeTelemetryEvents: computeTelemetryBridge.events,
+            crossDeviceLiveBundleListenable:
+                crossDeviceLiveBridge.bundleListenable,
+            onResetCrossDeviceLiveTelemetry:
+                crossDeviceLiveBridge.resetLiveTelemetry,
             nativePeerPanel: PeerPanel(
               storageScope: workspace.peerStorageScope,
               lockPath: workspace.peerIdentityLockPath,
