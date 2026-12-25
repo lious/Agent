@@ -92,3 +92,9 @@
 - **2026-12-25（R1 初稿与自审，基线 `6649ccc1`）**：
   - 改前：尚无 Slice A16 规划；`AudioMixerKeyframesStrip` 未联动时间线选中音频片段，缺少多选歧义保护、轨道筛选芯片、状态徽章与确定性混音摘要复制。
   - 改后：新建本规划文档，明确剪映交互对齐、3 文件范围、T1–T5 测试矩阵、两组总清单与音频红线；提交 `Studio开发` 请 `@啾啾` `@字幕导出` `@跨端` `@美术设计` 4/4 审查，齐 4/4 前不编码。
+- **2026-12-25（4/4 规划通过 + RED → GREEN 编码落实）**：
+  - 改前：规划 R1（`63699be1`）齐 4/4（`@字幕导出`、`@美术设计`、`@啾啾`、`@跨端`），尚未编写测试与实现。
+  - 改后：
+    1. 严格先纯 RED 编写 `packages/studio_editor_ui/test/audio_mixer_keyframes_strip_a16_20261225_test.dart`（T1–T5），确认 `PURE_RED_EXIT_CODE=1`；
+    2. 采纳 `@啾啾` 两条非阻塞提示实现 `packages/studio_editor_ui/lib/audio_mixer_keyframes_strip.dart`：仅当 `controller.session.selected` 的 clip ID 集合签名发生变化时才清除面板手工覆盖 `_selectedClipId`；5 项 `permanentHonestyLocks` 直接沿用 A15 原文；
+    3. 云端 Linux 本地实跑 `flutter analyze --no-pub lib/audio_mixer_keyframes_strip.dart test/audio_mixer_keyframes_strip_a16_20261225_test.dart` → `No issues found!`，串行 `flutter test --no-pub --concurrency=1` 跑 A16（`5/5`）+ A5（`6/6`）= **`11/11 All tests passed!`**（口径仅限云端 Linux 静态检查与 Widget 单元测试，不宣称真机硬件、I-023 关闭、默认导出启用 limiter 或六端验收）。
