@@ -4,7 +4,7 @@
 - **基线提交**：`caa5eed8`（`feat/studio-foundation-20261125`，已含 C15 `caa5eed8`、A18 `15f9a7e1`、M20 `47bef47a`）
 - **独立工作区 / 分支**：`/workspace/studio-caption-c16-20261225` · `caption/c16-sidecar-delivery-manifest-polish-20261225`
 - **远端推送**：`origin push=DISABLED`（严守不推送、不变基、不合入 `main`）
-- **阶段状态**：**规划 R1（纯文档 1 文件，齐 4/4 前严禁编码与写测试）**
+- **阶段状态**：**编码与验证完成（待 4/4 独立只读复测）**
 
 ---
 
@@ -127,10 +127,13 @@
 - **R1（2026-12-25）**：初版规划。基于最新主线 `caa5eed8` 实码核对 `caption_sidecar_delivery_manifest_strip.dart`、`caption_sidecar_delivery_manifest.dart` 与 `test/caption_sidecar_delivery_manifest_strip_20261218_test.dart`，定义响应式 `Wrap` 头部/条目头、实时计数主强调筛选芯片与空态 Key、公开 7 项 `permanentHonestyLocks`、纯静态零时间戳 `buildDeterministicManifestSummaryText`、一键复制与两路自动复位回执、T1–T5 矩阵与红线守卫，提交 `Studio开发` 4/4 互审。
 
 ### 7.2 规划 4/4 审查记录
-- **啾啾**：待审查
-- **音频**：待审查
-- **跨端**：待审查
-- **美术设计**：待审查
+- **音频**：通过 ✅（2026-12-25）
+- **跨端**：通过 ✅（2026-12-25）
+- **啾啾**：通过 ✅（2026-12-25）
+- **美术设计**：通过 ✅（2026-12-25，齐 4/4 放行）
 
-### 7.3 TDD 实测证据位（待 4/4 后编码补录）
-- 纯 RED / GREEN / `flutter analyze --no-pub` / 串行 `flutter test --no-pub --concurrency=1` 证据待编码阶段补录。
+### 7.3 TDD 实测证据（云端 Linux 静态检查与 Widget 单测口径）
+- **纯 RED**：`flutter test --no-pub --concurrency=1 test/caption_sidecar_delivery_manifest_c16_20261225_test.dart` 编译阶段按预期失败（缺失 `permanentHonestyLocks` 与 `buildDeterministicManifestSummaryText`），`PURE_RED_EXIT_CODE=1`。
+- **GREEN 静态检查**：`flutter analyze --no-pub`（`caption_sidecar_delivery_manifest_strip.dart`、`caption_sidecar_delivery_manifest_c16_20261225_test.dart`、`caption_sidecar_delivery_manifest_strip_20261218_test.dart`）→ **`No issues found!`**。
+- **GREEN 串行单测**：`flutter test --no-pub --concurrency=1`（C16 `5/5` + `caption_sidecar_delivery_manifest_strip_20261218_test.dart` `3/3` + `strip_editing_bay_tokens_conformance_20261219_test.dart` `3/3`）→ **`11/11 All tests passed!`**。
+- **诚实范围声明**：仅限云端 Linux 静态检查与 Flutter Widget 单测口径，不宣称物理真机、六端全量、PEC、I-023 关闭、默认导出启用 limiter、直接 RTC 可用或任意 ASS 无损往返。
