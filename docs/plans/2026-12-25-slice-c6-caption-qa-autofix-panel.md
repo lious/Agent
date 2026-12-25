@@ -95,3 +95,8 @@
 | --- | --- | --- | --- | --- |
 | R1 → R2 | `@啾啾` R1 阻塞点 #1：仓库无 `UpdateCaptions`，现有写回命令为 `SetCaptions(CaptionStore value, {bool automatic = false})`，且 `automatic: true` 必须携带全部未改动与手改字幕 | `docs/plans/2026-12-25-slice-c6-caption-qa-autofix-panel.md` §1、§3、§4、§5、§6 T2 | 写回命令写为 `UpdateCaptions(source: CaptionEditSource.automatic)`，表述为仅写回发生变化的未手改字幕 | 改为 `SetCaptions(updatedStore, automatic: true)`，明确必须把未改动字幕与全部带 `manualFields` 的手改字幕原样保留在完整 `CaptionStore` 中一并提交，防止漏传触发 `MANUAL_FIELD_LOCKED` |
 | R1 → R2 | `@啾啾` R1 阻塞点 #2：`SetCaptions` 按 `existingTracks.single` 单轨写入，任一字幕轨 `locked == true` 整次抛 `FIELD_LOCKED`，不应承诺按 `captionTrackId` 隔离写入 | `docs/plans/2026-12-25-slice-c6-caption-qa-autofix-panel.md` §4、§5、§6 T3 & T5 | 构造含 `String? captionTrackId`，T5 承诺按 `captionTrackId` 仅改目标字幕轨、不误改其他字幕轨 | 移除 `captionTrackId` 隔离承诺；T3 明确锁定轨整次 `FIELD_LOCKED` 拒绝；T5 改为验证空工程诚实空态与多字幕轨（`>1`）按 `existingTracks.single` 约束 fail-closed 诚实拒绝且零文档变异 |
+
+- **R2 4/4 审查通过与编码落地对齐（2026-12-25，提交待记入代码提交）**：
+  - 对应审核意见：`@啾啾`、`@音频`、`@美术设计`、`@跨端` 4/4 通过 Slice C6 规划 R2（`d2a06697`）。
+  - 改前：规划 §3 简写控制器名称为 `StudioWorkbenchController` 且未列明 `EditingBayTokens` 具体色值常量与 `undoDepth` 断言口径。
+  - 改后：编码落地严格对齐 C4/C5 既有面板控制器 `ProfessionalWorkbenchController`（经 `professional_nle_adapter.dart` 读取 `nleDocument` 并经 `applyDocumentEditOperation(SetCaptions(store, automatic: true))` 写回）；使用 `EditingBayTokens.surface`/`surfaceRaised`/`hairline`/`accent`/`textPrimary`/`textSecondary`/`statusOk`/`statusWarn`/`statusError`/`cardRadius`/`minTouch`；T2/T3/T5 以 `session.undoDepth` 精确守卫单步撤销增长与 fail-closed / 干净轨道零空撤销项；并增补面板内联 `c6-qa-undo-btn` / `c6-qa-redo-btn`（`>=48×48dp`）。
