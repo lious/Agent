@@ -261,6 +261,18 @@ flutter test --no-pub --concurrency=1 test/agent_*_test.dart
 | 跨端 | 待审 | 规划 R1 待只读审查。 |
 | 美术设计 | 待审 | 规划 R1 待只读审查。 |
 
+
+### 7.3 编码记录（R2）
+
+- 规划 R1 `828dcec9` 已由字幕导出、音频、跨端、美术设计审查通过，齐 4/4 后编码。
+- 纯 RED：仅新增 `packages/studio_editor_ui/test/agent_nest_routing_ag13_20261225_test.dart`，`lib/` 未改。`PURE_RED_EXIT_CODE=1`。T1、T2、T3、T5、T6、T7 失败；T4 在实现前因升级尚未接管而落到 `unrecognized`，T8 静态守卫在尚无 P1 注释时不强制位置。
+- GREEN：在 O1（AG12）之后、K1（AG8）之前插入 P1，并在文件末尾追加私有辅助 `_ag13BuildNestPlan`。零删除既有代码行，零新增 import。
+- 标记例外：含「标记」或 `marker` 的复合片段原话，P1 返回 `null`，以保持 T7「添加标记 复合片段」仍 → `timeline.marker.set`。这与 §3.1「含复合片段词的原话不会落入 marker.set」的字面冲突，按 T7 与 AG12 蒙版分支的既有标记例外处理。
+- T7「添加蒙版」：本夹具没有已登记的蒙版 blob，AG12 既有结果是 `timeline.intent.unrecognized`，不是 `timeline.mask.set`。用例按该既有结果断言，未改 AG12。
+- `flutter analyze --no-pub lib/agent_approval_diff_card.dart test/agent_nest_routing_ag13_20261225_test.dart` → `No issues found!`
+- 串行 `flutter test --no-pub --concurrency=1 test/agent_*_test.dart` → `130/130 All tests passed!`（基线 122 + AG13 8）。
+- 仅云端 Linux 口径。不宣称物理真机、六端、PEC、I-023 关闭、默认导出启用 limiter、直接 RTC 可用或任意 ASS 无损往返。AG13 之后仍余 20 个未接入能力，含 `timeline.nest.commitWriteback`。
+
 ### 7.2 修订记录
 
 - **R1（2026-12-25）**：初版。基于主线 `8c2b41e2`（已含 AG12 合并）实码核对嵌套三个能力的参数与文档层准入；确认 `commitWriteback` 所需的进入路径与编辑后子序列不在路由入参中；核对 AG12 之后的路由顺序，确认 AG7 把复合片段留给后续切片、「重命名复合片段」会落入 `project.rename`、「删除复合片段」会落入 `clip.delete`；复核 83 个已注册能力中 AG12 之后未接入对话框的 22 个；比较效果组、字幕样式 / 动效、只读查询、粘贴、音频与豁免项后选用方案 A 的 2 个能力，AG13 之后剩余 20 个；定义 P1 插入位置（O1 之后、K1 之前）、触发词、操作分类、目标片段、名称、版本与时长策略、审批与 Undo/Redo、零文件冲突核对、红线与 T1–T8。提交 `Studio开发` 4/4 互审，齐 4/4 前不编码、不写测试。
