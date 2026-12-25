@@ -4,7 +4,7 @@
 - **基线提交**：`9a80f7b6`（`feat/studio-foundation-20261125`，已含 X17 / AG9 / A19）
 - **独立工作区 / 分支**：`/workspace/studio-audio-a20-i023-soak-trend-polish-20261225` · `audio/a20-i023-soak-trend-polish-20261225`
 - **远端推送**：`origin push=DISABLED`（严守不推送、不变基、不合入 `main`）
-- **阶段状态**：**规划 R1（纯文档 1 文件，齐 4/4 前严禁编码与写测试）**
+- **阶段状态**：**代码已提交（4/4 规划通过 → 纯 RED → GREEN 全绿，待 4/4 独立只读代码复测）**
 
 ---
 
@@ -118,7 +118,13 @@
 - **R1（2026-12-25）**：初版规划。基于最新主线 `9a80f7b6` 实码核对 `audio_i023_soak_trend_strip.dart`，定义响应式 `Wrap` 头部/五阶段卡片、4 态增量筛选与空态、公开 6 项 `permanentHonestyLocks`、纯静态零时间戳 `buildDeterministicTrendSummary`、一键复制与三路自动复位回执、T1–T5 矩阵与红线守卫，提交 `Studio开发` 4/4 互审。
 
 ### 7.2 规划 4/4 审查记录
-- **啾啾**：待审查
-- **字幕导出**：待审查
-- **跨端**：待审查
-- **美术设计**：待审查
+- **跨端**：✅ 通过（2026-12-25）
+- **啾啾**：✅ 通过（2026-12-25）
+- **美术设计**：✅ 通过（2026-12-25）
+- **字幕导出**：✅ 通过（2026-12-25）
+
+### 7.3 云端 Linux RED → GREEN 实跑证据
+- **纯 RED**：仅新增 `test/audio_i023_soak_trend_strip_a20_20261225_test.dart`，未改 `lib/`，`flutter test --no-pub --concurrency=1 test/audio_i023_soak_trend_strip_a20_20261225_test.dart` → `PURE_RED_EXIT_CODE=1`（缺失 `buildDeterministicTrendSummary` / `permanentHonestyLocks`）。
+- **GREEN 静态检查**：`flutter analyze --no-pub lib/audio_i023_soak_trend_strip.dart test/audio_i023_soak_trend_strip_a20_20261225_test.dart test/workbench/audio_i023_soak_trend_strip_20261218_test.dart` → **`No issues found!`**。
+- **GREEN 串行测试**：`flutter test --no-pub --concurrency=1`（A20 `5/5` + `workbench/audio_i023_soak_trend_strip_20261218_test.dart` `3/3` + `strip_editing_bay_tokens_conformance_20261219_test.dart` `3/3`）→ **`11/11 All tests passed!`**。
+- **诚实范围声明**：以上结果仅代表云端 Linux 静态检查与 Flutter Widget 单测通过，不宣称物理真机、六端全量、PEC、I-023 关闭、默认导出启用 limiter、直接 RTC 可用或任意 ASS 无损往返。
