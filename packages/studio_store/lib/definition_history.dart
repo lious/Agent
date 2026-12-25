@@ -9,6 +9,12 @@ final class _DefinitionValue {
   final String? kind, id, version;
 }
 
+final class _CachedDefinitionProof {
+  _CachedDefinitionProof(this.legacy, this.proof);
+  final List<Map<String, dynamic>> legacy;
+  final Map<String, _DefinitionValue> proof;
+}
+
 // Bounded rebuildable in-memory acceleration ONLY. Existing snapshot anchors and
 // immutable bytes remain authority. No SQL migration/hash rewrite/certificate.
 final class _DefinitionLedger {
@@ -63,10 +69,47 @@ extension DefinitionHistory on DocumentRepository {
         requireLocalEditingWritable(candidate);
         _verifyDefinitionHistory(
           candidate,
-          _definitionProof(candidate, _legacyDefinitions(candidate)),
+          _cachedDefinitionsAndProof(candidate).proof,
           previous: before,
         );
       });
+
+  _CachedDefinitionProof _cachedDefinitionsAndProof(
+    ProjectDocument p, {
+    ProjectDocument? equivalentContentSource,
+  }) {
+    if (_definitionProofLimit > 0) {
+      final key = p.hash;
+      final hit = _definitionProofCache.remove(key);
+      if (hit != null) {
+        _definitionProofCache[key] = hit;
+        return hit;
+      }
+      if (equivalentContentSource != null) {
+        final srcKey = equivalentContentSource.hash;
+        final srcHit = _definitionProofCache.remove(srcKey);
+        if (srcHit != null) {
+          _definitionProofCache[srcKey] = srcHit;
+          _cacheDefinitionProof(key, srcHit);
+          return srcHit;
+        }
+      }
+    }
+    final legacy = List<Map<String, dynamic>>.unmodifiable(
+      _legacyDefinitions(p),
+    );
+    final proof = Map<String, _DefinitionValue>.unmodifiable(
+      _definitionProof(p, legacy),
+    );
+    final entry = _CachedDefinitionProof(legacy, proof);
+    if (_definitionProofLimit > 0) {
+      _cacheDefinitionProof(p.hash, entry);
+      if (equivalentContentSource != null) {
+        _cacheDefinitionProof(equivalentContentSource.hash, entry);
+      }
+    }
+    return entry;
+  }
 
   Map<String, _DefinitionValue> _definitionProof(
     ProjectDocument p,
@@ -126,16 +169,15 @@ extension DefinitionHistory on DocumentRepository {
           [_ns, row['hash']],
         );
         if (stored.length != 1) throw const StudioException('STORE_INTEGRITY');
-        final p = ProjectDocument.fromJson(
-          jsonDecode(stored.single['json'] as String) as Map<String, dynamic>,
+        final storedJson = stored.single['json'];
+        if (storedJson is! String) throw const StudioException('STORE_INTEGRITY');
+        final p = _decodeValidatedSnapshot(
+          row['hash'] as String,
+          storedJson,
+          projectId: projectId,
+          revision: BigInt.from(row['rev'] as int),
         );
-        if (p.hash != row['hash'] ||
-            p.namespace != namespace ||
-            p.projectId != projectId ||
-            p.revision != BigInt.from(row['rev'] as int)) {
-          throw const StudioException('STORE_INTEGRITY');
-        }
-        visit(_definitionProof(p, _legacyDefinitions(p)));
+        visit(_cachedDefinitionsAndProof(p).proof);
       }
       offset += rows.length;
     }
@@ -215,7 +257,7 @@ extension DefinitionHistory on DocumentRepository {
         }
       }
     }
-    final before = _definitionProof(previous, _legacyDefinitions(previous)),
+    final before = _cachedDefinitionsAndProof(previous).proof,
         compatible = <String>{};
     for (final e in proof.entries) {
       final m = matches[e.key]!, raw = stored[e.key];
