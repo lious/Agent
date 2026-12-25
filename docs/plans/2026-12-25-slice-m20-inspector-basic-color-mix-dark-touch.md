@@ -75,3 +75,19 @@
 - **T5（静态 Web-safe 与 UI Token 红线守卫）**：扫描 `inspector_basic_color_mix_controls.dart`，确认零 `Color(0x...)`、零禁用 import、零弹窗、零 `DateTime.now`/`Timer.`，且正确绑定 `EditingBayTokens`、`EditingBayTokens.minTouch` 与 `EditingBayTokens.cardRadius`。
 
 *(本切片所有验收均严格限定为云端 Linux 静态检查与 Flutter Widget 单元测试口径，不宣称物理真机、六端、PEC、I-023 关闭或商业化上线达标。)*
+
+---
+
+## 6. 实现与验证证据（2026-12-25）
+
+- **纯 RED 阶段**：先落盘 `packages/studio_editor_ui/test/inspector_basic_color_mix_controls_m20_20261225_test.dart`（T1–T5），未改源码前运行串行测试，`T1`（缺少 `inspector-transform-status-badge`）与 `T5`（缺少 `EditingBayTokens`）实测失败，`PURE_RED_EXIT_CODE=1`。
+- **GREEN 阶段**：改造 `packages/studio_editor_ui/lib/inspector_basic_color_mix_controls.dart`（仅新增相对导入 `workbench_editing_bay_theme.dart`，100% Web-safe），5 组检视器卡片统一采用 `EditingBayTokens` + `Material(..., clipBehavior: Clip.antiAlias)` 深色编辑台层级、新增 5 个实时状态徽标与数值胶囊读数、全部预设 Chip 与操作按钮统一 `EditingBayTokens.minTouch`（`>=48×48dp`）及响应式 `Wrap` 布局，100% 保留全部 26 个既有 `inspector-*` Key 与 3 个构造签名。
+- **静态分析（云端 Linux）**：
+  - `flutter analyze --no-pub lib/inspector_basic_color_mix_controls.dart test/inspector_basic_color_mix_controls_m20_20261225_test.dart` → `No issues found!`
+- **串行 Widget 单测（云端 Linux，`--no-pub --concurrency=1`）**：
+  - `test/inspector_basic_color_mix_controls_m20_20261225_test.dart`（5/5）+ `test/workbench_panel_mounting_m4_20261225_test.dart`（7/7）→ `12/12 All tests passed!`
+  - `test/inspector_basic_color_mix_controls_m20_20261225_test.dart`（5/5）+ `test/strip_editing_bay_tokens_conformance_20261219_test.dart`（3/3）+ `test/inspector_grouping_caption_i18n_20261219_test.dart`（4/4）→ `12/12 All tests passed!`（去重共 19/19 通过）。
+
+## 7. 诚实范围声明
+
+- 以上仅覆盖云端 Linux 静态检查与 Flutter Widget 单测，不宣称物理真机、六端全量交互、PEC 闭环、I-023 关闭、默认导出启用 limiter 或直接 RTC 可用。
