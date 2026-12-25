@@ -4,6 +4,7 @@ library;
 
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_collab_edit/studio_collab_edit.dart';
 import 'package:studio_contracts/studio_contracts.dart';
@@ -421,7 +422,9 @@ final class EditorCollabEditController extends ChangeNotifier {
   }
 }
 
-class CollabEditPanel extends StatelessWidget {
+enum CollabPanelFilter { all, conflicts, sync }
+
+class CollabEditPanel extends StatefulWidget {
   const CollabEditPanel({
     super.key,
     required this.controller,
@@ -433,133 +436,649 @@ class CollabEditPanel extends StatelessWidget {
   final bool persisted;
   final bool usingMemoryPort;
 
+  static const List<String> permanentHonestyLocks = <String>[
+    'directRtcAvailable=false',
+    'sixPlatformVerified=false',
+    'previewExportConsistent=false',
+    'i023Closed=false',
+    'physicalPresentationVerified=false',
+  ];
+
+  static String buildDeterministicCollabSummary({
+    required EditorCollabEditController controller,
+    required bool persisted,
+    required bool usingMemoryPort,
+    CollabPanelFilter activeFilter = CollabPanelFilter.all,
+  }) {
+    final sortedConflicts = List<ProposalRecord>.of(controller.conflicts)
+      ..sort(
+        (a, b) => a.proposal.proposalId.compareTo(b.proposal.proposalId),
+      );
+    final truncatedState = controller.truncatedCatchUpSnapshot != null
+        ? 'snapshot-loaded'
+        : (controller.truncatedCatchUpSnapshotRef != null
+            ? 'snapshot-ref-pending'
+            : 'none');
+    final lines = <String>[
+      'schema=studio.collabEditSummary.v1',
+      'deviceId=${controller.deviceId}',
+      'deviceLabel=${controller.deviceLabel}',
+      'revision=${controller.revision}',
+      'holdsWriterLease=${controller.holdsWriterLease}',
+      'manualEditingAvailable=${controller.manualEditingAvailable}',
+      'persisted=$persisted',
+      'usingMemoryPort=$usingMemoryPort',
+      'syncPath=${controller.syncPathLabel}',
+      'pendingCount=${controller.pending.length}',
+      'remoteInboxCount=${controller.remoteInbox.length}',
+      'conflictCount=${sortedConflicts.length}',
+      'truncatedSnapshot=$truncatedState',
+      'activeFilter=${activeFilter.name}',
+      for (final c in sortedConflicts)
+        'conflict=${c.proposal.proposalId}:${c.classification?.code ?? conflictUnresolved}',
+      ...permanentHonestyLocks,
+    ];
+    return lines.join('\n');
+  }
+
+  @override
+  State<CollabEditPanel> createState() => _CollabEditPanelState();
+}
+
+class _CollabEditPanelState extends State<CollabEditPanel> {
+  CollabPanelFilter _filter = CollabPanelFilter.all;
+  bool _copiedSummary = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_onControllerChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant CollabEditPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_onControllerChanged);
+      widget.controller.addListener(_onControllerChanged);
+      _copiedSummary = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onControllerChanged);
+    super.dispose();
+  }
+
+  void _onControllerChanged() {
+    if (_copiedSummary && mounted) {
+      setState(() {
+        _copiedSummary = false;
+      });
+    }
+  }
+
+  void _selectFilter(CollabPanelFilter next) {
+    if (_filter == next && !_copiedSummary) return;
+    setState(() {
+      _filter = next;
+      _copiedSummary = false;
+    });
+  }
+
+  Future<void> _copySummary() async {
+    final text = CollabEditPanel.buildDeterministicCollabSummary(
+      controller: widget.controller,
+      persisted: widget.persisted,
+      usingMemoryPort: widget.usingMemoryPort,
+      activeFilter: _filter,
+    );
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) return;
+    setState(() {
+      _copiedSummary = true;
+    });
+  }
+
+  ButtonStyle _actionButtonStyle({bool primary = false}) {
+    return OutlinedButton.styleFrom(
+      minimumSize: const Size(
+        EditingBayTokens.minTouch,
+        EditingBayTokens.minTouch,
+      ),
+      backgroundColor: primary
+          ? const Color(EditingBayTokens.accent)
+          : const Color(EditingBayTokens.surface),
+      foregroundColor: primary
+          ? const Color(EditingBayTokens.onAccent)
+          : const Color(EditingBayTokens.textPrimary),
+      side: BorderSide(
+        color: Color(
+          primary ? EditingBayTokens.accent : EditingBayTokens.hairline,
+        ),
+      ),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+    );
+  }
+
+  Widget _buildStatusBadge(List<ProposalRecord> conflicts) {
+    final String label;
+    final int tone;
+    if (conflicts.isNotEmpty) {
+      label = '有冲突 ${conflicts.length}';
+      tone = EditingBayTokens.statusError;
+    } else if (widget.controller.holdsWriterLease) {
+      label = '持有写租约';
+      tone = EditingBayTokens.statusOk;
+    } else {
+      label = '只读待租约';
+      tone = EditingBayTokens.statusWarn;
+    }
+    return Material(
+      key: const Key('collab-edit-status-badge'),
+      color: const Color(EditingBayTokens.surfaceRaised),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+        side: BorderSide(color: Color(tone)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: Color(tone),
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFilterChip({
+    required Key chipKey,
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      key: chipKey,
+      color: Color(
+        selected ? EditingBayTokens.accent : EditingBayTokens.surfaceRaised,
+      ),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+        side: BorderSide(
+          color: Color(
+            selected ? EditingBayTokens.accent : EditingBayTokens.hairline,
+          ),
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minWidth: EditingBayTokens.minTouch,
+            minHeight: EditingBayTokens.minTouch,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Center(
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: Color(
+                    selected
+                        ? EditingBayTokens.onAccent
+                        : EditingBayTokens.textPrimary,
+                  ),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCard({
+    Key? cardKey,
+    required Widget child,
+    int borderColor = EditingBayTokens.hairline,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        key: cardKey,
+        color: const Color(EditingBayTokens.surfaceRaised),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+          side: BorderSide(color: Color(borderColor)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: child,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildActionRowCard({
+    required Key rowKey,
+    required String title,
+    String? subtitle,
+    required Widget action,
+  }) {
+    return _buildCard(
+      cardKey: rowKey,
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        alignment: WrapAlignment.spaceBetween,
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  color: Color(EditingBayTokens.textPrimary),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              if (subtitle != null) ...[
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: const TextStyle(
+                    color: Color(EditingBayTokens.textSecondary),
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ],
+          ),
+          action,
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final controller = widget.controller;
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
         final conflicts = controller.conflicts;
+        final showSyncSection =
+            _filter == CollabPanelFilter.all || _filter == CollabPanelFilter.sync;
+        final showConflictsSection = _filter == CollabPanelFilter.all ||
+            _filter == CollabPanelFilter.conflicts;
         return EditingBayTheme.wrap(
           panel: EditingBayPanelId.collabConflict,
-          child: ExpansionTile(
-            leading: editingBayPanelLeading(EditingBayPanelId.collabConflict),
-            key: const Key('collab-edit-panel'),
-            title: const Text('Cross-device edit proposals'),
-            subtitle: Text(
-              'Device ${controller.deviceLabel} · revision ${controller.revision} · '
-              '${conflicts.length} conflict(s)',
+          child: Material(
+            color: const Color(EditingBayTokens.surface),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+              side: const BorderSide(color: Color(EditingBayTokens.hairline)),
             ),
-            children: [
-              ListTile(
-                key: const Key('collab-persistence-status'),
-                title: Text(
-                  persisted ? '协作账本已落盘（sidecar）' : '尚未持久（内存）',
-                ),
-                subtitle: Text(
-                  usingMemoryPort
-                      ? '当前绑定空工程夹具；工作区打开后应改绑当前工程'
-                      : '已绑定当前工程端口',
-                ),
+            clipBehavior: Clip.antiAlias,
+            child: ExpansionTile(
+              leading: editingBayPanelLeading(EditingBayPanelId.collabConflict),
+              key: const Key('collab-edit-panel'),
+              title: Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  const Text('Cross-device edit proposals'),
+                  _buildStatusBadge(conflicts),
+                ],
               ),
-              if (controller.truncatedCatchUpSnapshot != null ||
-                  controller.truncatedCatchUpSnapshotRef != null)
-                ListTile(
-                  key: const Key('collab-truncated-snapshot-status'),
-                  title: const Text('截断历史的快照'),
-                  subtitle: Text(
-                    controller.truncatedCatchUpSnapshot != null
-                        ? '这是截断前的协作状态，不是已应用的编辑。'
-                        : '正文尚未取回。这不是已应用的编辑。',
+              subtitle: Text(
+                'Device ${controller.deviceLabel} · revision ${controller.revision} · '
+                '${conflicts.length} conflict(s)',
+              ),
+              childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              children: [
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      _buildFilterChip(
+                        chipKey: const Key('collab-filter-all'),
+                        label: '全部',
+                        selected: _filter == CollabPanelFilter.all,
+                        onTap: () => _selectFilter(CollabPanelFilter.all),
+                      ),
+                      const SizedBox(width: 8),
+                      _buildFilterChip(
+                        chipKey: const Key('collab-filter-conflicts'),
+                        label: '冲突(${conflicts.length})',
+                        selected: _filter == CollabPanelFilter.conflicts,
+                        onTap: () => _selectFilter(CollabPanelFilter.conflicts),
+                      ),
+                      const SizedBox(width: 8),
+                      _buildFilterChip(
+                        chipKey: const Key('collab-filter-sync'),
+                        label: '状态与同步',
+                        selected: _filter == CollabPanelFilter.sync,
+                        onTap: () => _selectFilter(CollabPanelFilter.sync),
+                      ),
+                      const SizedBox(width: 8),
+                      OutlinedButton(
+                        key: const Key('collab-copy-summary'),
+                        style: _actionButtonStyle(),
+                        onPressed: _copySummary,
+                        child: const Text('复制协作摘要'),
+                      ),
+                    ],
                   ),
                 ),
-              ListTile(
-                key: const Key('collab-sync-path'),
-                title: const Text('同步路径'),
-                subtitle: Text(controller.syncPathLabel),
-              ),
-              ListTile(
-                key: const Key('collab-submit-local'),
-                title: const Text('提交本机提案'),
-                trailing: OutlinedButton(
-                  key: const Key('collab-submit-button'),
-                  onPressed: () => controller.submitTitleProposal(
-                    'Collaborative title ${controller.revision}',
+                if (_copiedSummary) ...[
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Material(
+                      key: const Key('collab-copied-badge'),
+                      color: const Color(EditingBayTokens.surfaceRaised),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(
+                          EditingBayTokens.cardRadius,
+                        ),
+                        side: const BorderSide(
+                          color: Color(EditingBayTokens.statusOk),
+                        ),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: const Padding(
+                        padding:
+                            EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        child: Text(
+                          '已复制协作摘要',
+                          style: TextStyle(
+                            color: Color(EditingBayTokens.statusOk),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
-                  child: const Text('提交'),
-                ),
-              ),
-              ListTile(
-                key: const Key('collab-receive-remote'),
-                title: Text('待接收远端提案: ${controller.remoteInbox.length}'),
-                trailing: OutlinedButton(
-                  key: const Key('collab-receive-button'),
-                  onPressed: controller.remoteInbox.isEmpty &&
-                          controller.catchUpFromPeer == null
-                      ? null
-                      : () => controller.receiveNextRemote(),
-                  child: const Text('接收'),
-                ),
-              ),
-              ListTile(
-                key: const Key('collab-lease-status'),
-                title: Text(
-                  controller.holdsWriterLease
-                      ? 'Writer lease held by ${controller.deviceId}'
-                      : 'Writer lease not held',
-                ),
-                trailing: OutlinedButton(
-                  key: const Key('collab-lease-toggle'),
-                  onPressed: controller.holdsWriterLease
-                      ? controller.releaseLease
-                      : controller.acquireLease,
-                  child: Text(
-                    controller.holdsWriterLease
-                        ? 'Release lease'
-                        : 'Acquire lease',
+                ],
+                const SizedBox(height: 8),
+                if (showSyncSection) ...[
+                  _buildCard(
+                    cardKey: const Key('collab-persistence-status'),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.persisted ? '协作账本已落盘（sidecar）' : '尚未持久（内存）',
+                          style: const TextStyle(
+                            color: Color(EditingBayTokens.textPrimary),
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          widget.usingMemoryPort
+                              ? '当前绑定空工程夹具；工作区打开后应改绑当前工程'
+                              : '已绑定当前工程端口',
+                          style: const TextStyle(
+                            color: Color(EditingBayTokens.textSecondary),
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ),
-              ListTile(
-                key: const Key('collab-revision'),
-                title: Text('Project revision ${controller.revision}'),
-                subtitle: Text(
-                  'Manual editing available: ${controller.manualEditingAvailable}',
-                ),
-              ),
-              ListTile(
-                key: const Key('collab-pending-count'),
-                title: Text('Pending proposals: ${controller.pending.length}'),
-                subtitle: Text('Conflicts: ${conflicts.length}'),
-              ),
-              if (controller.lastError != null)
-                ListTile(
-                  key: const Key('collab-last-error'),
-                  title: Text('${controller.lastError}'),
-                ),
-              if (controller.lastOutcome != null)
-                ListTile(
-                  key: const Key('collab-last-outcome'),
-                  title: Text(
-                    'Last outcome: ${controller.lastOutcome!.kind.name}'
-                    '${controller.lastOutcome!.code == null ? '' : ' (${controller.lastOutcome!.code})'}',
+                  if (controller.truncatedCatchUpSnapshot != null ||
+                      controller.truncatedCatchUpSnapshotRef != null)
+                    _buildCard(
+                      cardKey: const Key('collab-truncated-snapshot-status'),
+                      borderColor: EditingBayTokens.statusWarn,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            '截断历史的快照',
+                            style: TextStyle(
+                              color: Color(EditingBayTokens.statusWarn),
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            controller.truncatedCatchUpSnapshot != null
+                                ? '这是截断前的协作状态，不是已应用的编辑。'
+                                : '正文尚未取回。这不是已应用的编辑。',
+                            style: const TextStyle(
+                              color: Color(EditingBayTokens.textSecondary),
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  _buildCard(
+                    cardKey: const Key('collab-sync-path'),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          '同步路径',
+                          style: TextStyle(
+                            color: Color(EditingBayTokens.textPrimary),
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          controller.syncPathLabel,
+                          style: const TextStyle(
+                            color: Color(EditingBayTokens.textSecondary),
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  subtitle: Text(controller.lastOutcome!.detail),
-                ),
-              for (final conflict in conflicts)
-                _ConflictRow(
-                  record: conflict,
-                  onResolve: (strategy) => controller.resolve(
-                    conflict.proposal.proposalId,
-                    strategy,
+                  _buildActionRowCard(
+                    rowKey: const Key('collab-submit-local'),
+                    title: '提交本机提案',
+                    action: OutlinedButton(
+                      key: const Key('collab-submit-button'),
+                      style: _actionButtonStyle(primary: true),
+                      onPressed: () => controller.submitTitleProposal(
+                        'Collaborative title ${controller.revision}',
+                      ),
+                      child: const Text('提交'),
+                    ),
                   ),
-                ),
-              if (controller.auditTrail.isNotEmpty)
-                ListTile(
-                  key: const Key('collab-last-audit'),
-                  title: Text('Last audit: ${controller.auditTrail.last.kind}'),
-                  subtitle: Text(controller.auditTrail.last.detail),
-                ),
-            ],
+                  _buildActionRowCard(
+                    rowKey: const Key('collab-receive-remote'),
+                    title: '待接收远端提案: ${controller.remoteInbox.length}',
+                    action: OutlinedButton(
+                      key: const Key('collab-receive-button'),
+                      style: _actionButtonStyle(),
+                      onPressed: controller.remoteInbox.isEmpty &&
+                              controller.catchUpFromPeer == null
+                          ? null
+                          : () => controller.receiveNextRemote(),
+                      child: const Text('接收'),
+                    ),
+                  ),
+                  _buildActionRowCard(
+                    rowKey: const Key('collab-lease-status'),
+                    title: controller.holdsWriterLease
+                        ? 'Writer lease held by ${controller.deviceId}'
+                        : 'Writer lease not held',
+                    action: OutlinedButton(
+                      key: const Key('collab-lease-toggle'),
+                      style: _actionButtonStyle(),
+                      onPressed: controller.holdsWriterLease
+                          ? controller.releaseLease
+                          : controller.acquireLease,
+                      child: Text(
+                        controller.holdsWriterLease
+                            ? 'Release lease'
+                            : 'Acquire lease',
+                      ),
+                    ),
+                  ),
+                  _buildCard(
+                    cardKey: const Key('collab-revision'),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Project revision ${controller.revision}',
+                          style: const TextStyle(
+                            color: Color(EditingBayTokens.textPrimary),
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Manual editing available: ${controller.manualEditingAvailable}',
+                          style: const TextStyle(
+                            color: Color(EditingBayTokens.textSecondary),
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  _buildCard(
+                    cardKey: const Key('collab-pending-count'),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Pending proposals: ${controller.pending.length}',
+                          style: const TextStyle(
+                            color: Color(EditingBayTokens.textPrimary),
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Conflicts: ${conflicts.length}',
+                          style: const TextStyle(
+                            color: Color(EditingBayTokens.textSecondary),
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (controller.lastError != null)
+                    _buildCard(
+                      cardKey: const Key('collab-last-error'),
+                      borderColor: EditingBayTokens.statusError,
+                      child: Text(
+                        '${controller.lastError}',
+                        style: const TextStyle(
+                          color: Color(EditingBayTokens.statusError),
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  if (controller.lastOutcome != null)
+                    _buildCard(
+                      cardKey: const Key('collab-last-outcome'),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Last outcome: ${controller.lastOutcome!.kind.name}'
+                            '${controller.lastOutcome!.code == null ? '' : ' (${controller.lastOutcome!.code})'}',
+                            style: const TextStyle(
+                              color: Color(EditingBayTokens.textPrimary),
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            controller.lastOutcome!.detail,
+                            style: const TextStyle(
+                              color: Color(EditingBayTokens.textSecondary),
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+                if (showConflictsSection) ...[
+                  if (_filter == CollabPanelFilter.conflicts &&
+                      conflicts.isEmpty)
+                    _buildCard(
+                      cardKey: const Key('collab-filter-empty'),
+                      child: const Text(
+                        '当前无待解决冲突，可切换「全部」或「状态与同步」查看会话状态。',
+                        style: TextStyle(
+                          color: Color(EditingBayTokens.textSecondary),
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  for (final conflict in conflicts)
+                    _ConflictRow(
+                      record: conflict,
+                      onResolve: (strategy) => controller.resolve(
+                        conflict.proposal.proposalId,
+                        strategy,
+                      ),
+                    ),
+                ],
+                if (showSyncSection && controller.auditTrail.isNotEmpty)
+                  _buildCard(
+                    cardKey: const Key('collab-last-audit'),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Last audit: ${controller.auditTrail.last.kind}',
+                          style: const TextStyle(
+                            color: Color(EditingBayTokens.textPrimary),
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          controller.auditTrail.last.detail,
+                          style: const TextStyle(
+                            color: Color(EditingBayTokens.textSecondary),
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
           ),
         );
       },
@@ -573,42 +1092,84 @@ class _ConflictRow extends StatelessWidget {
   final ProposalRecord record;
   final Future<void> Function(ResolutionStrategy strategy) onResolve;
 
+  ButtonStyle _resolveButtonStyle() {
+    return OutlinedButton.styleFrom(
+      minimumSize: const Size(
+        EditingBayTokens.minTouch,
+        EditingBayTokens.minTouch,
+      ),
+      backgroundColor: const Color(EditingBayTokens.surface),
+      foregroundColor: const Color(EditingBayTokens.textPrimary),
+      side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final id = record.proposal.proposalId;
     final code = record.classification?.code ?? conflictUnresolved;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(key: Key('collab-conflict-row-$id'), 'Conflict $id · $code'),
-          Wrap(
-            spacing: 8,
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: const Color(EditingBayTokens.surfaceRaised),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+          side: const BorderSide(color: Color(EditingBayTokens.statusError)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              OutlinedButton(
-                key: Key('collab-accept-local-$id'),
-                onPressed: () => onResolve(ResolutionStrategy.acceptLocal),
-                child: const Text('Accept local'),
+              Text(
+                key: Key('collab-conflict-row-$id'),
+                'Conflict $id · $code',
+                style: const TextStyle(
+                  color: Color(EditingBayTokens.statusError),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-              OutlinedButton(
-                key: Key('collab-accept-remote-$id'),
-                onPressed: () => onResolve(ResolutionStrategy.acceptRemote),
-                child: const Text('Accept remote'),
-              ),
-              OutlinedButton(
-                key: Key('collab-rebase-$id'),
-                onPressed: () => onResolve(ResolutionStrategy.rebaseProposal),
-                child: const Text('Rebase'),
-              ),
-              OutlinedButton(
-                key: Key('collab-manual-merge-$id'),
-                onPressed: () => onResolve(ResolutionStrategy.manualMerge),
-                child: const Text('Manual merge'),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton(
+                    key: Key('collab-accept-local-$id'),
+                    style: _resolveButtonStyle(),
+                    onPressed: () => onResolve(ResolutionStrategy.acceptLocal),
+                    child: const Text('Accept local'),
+                  ),
+                  OutlinedButton(
+                    key: Key('collab-accept-remote-$id'),
+                    style: _resolveButtonStyle(),
+                    onPressed: () => onResolve(ResolutionStrategy.acceptRemote),
+                    child: const Text('Accept remote'),
+                  ),
+                  OutlinedButton(
+                    key: Key('collab-rebase-$id'),
+                    style: _resolveButtonStyle(),
+                    onPressed: () =>
+                        onResolve(ResolutionStrategy.rebaseProposal),
+                    child: const Text('Rebase'),
+                  ),
+                  OutlinedButton(
+                    key: Key('collab-manual-merge-$id'),
+                    style: _resolveButtonStyle(),
+                    onPressed: () => onResolve(ResolutionStrategy.manualMerge),
+                    child: const Text('Manual merge'),
+                  ),
+                ],
               ),
             ],
           ),
-        ],
+        ),
       ),
     );
   }
