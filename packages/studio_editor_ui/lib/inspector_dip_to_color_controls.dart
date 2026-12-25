@@ -1,13 +1,13 @@
-// Batch 3 Slice 2: inline "纯色过渡转场" (G8 dipToColor) Inspector controls.
-// Web-safe pure Flutter/Dart UI: zero dart:io, zero dart:ffi, zero modals.
+// Batch 3 Slice 2 / Slice M23: inline "纯色过渡转场" (G8 dipToColor) Inspector controls.
+// Web-safe pure Flutter/Dart UI: zero platform I/O, zero native FFI, zero modals.
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_document/studio_document.dart' as doc;
 
 import 'professional_nle_adapter.dart';
 import 'professional_workbench_controller.dart';
+import 'workbench_editing_bay_theme.dart';
 
-const _touch = Size(48, 48);
-final _touchStyle = OutlinedButton.styleFrom(minimumSize: _touch);
+const _touch = Size(EditingBayTokens.minTouch, EditingBayTokens.minTouch);
 
 class InspectorDipToColorTransitionControls extends StatefulWidget {
   const InspectorDipToColorTransitionControls({
@@ -149,10 +149,54 @@ class _InspectorDipToColorTransitionControlsState
     });
   }
 
+  ButtonStyle _presetStyle({required bool selected}) {
+    return OutlinedButton.styleFrom(
+      minimumSize: _touch,
+      backgroundColor: Color(
+        selected ? EditingBayTokens.accent : EditingBayTokens.surfaceRaised,
+      ),
+      foregroundColor: Color(
+        selected ? EditingBayTokens.onAccent : EditingBayTokens.textPrimary,
+      ),
+      side: BorderSide(
+        width: selected ? 1.5 : 1,
+        color: Color(
+          selected ? EditingBayTokens.accent : EditingBayTokens.hairline,
+        ),
+      ),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+      ),
+    );
+  }
+
+  InputDecoration _fieldDecoration(String label) {
+    return InputDecoration(
+      labelText: label,
+      isDense: true,
+      filled: true,
+      fillColor: const Color(EditingBayTokens.surfaceRaised),
+      labelStyle: const TextStyle(
+        color: Color(EditingBayTokens.textSecondary),
+        fontSize: 12,
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+        borderSide: const BorderSide(color: Color(EditingBayTokens.hairline)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+        borderSide: const BorderSide(
+          color: Color(EditingBayTokens.accent),
+          width: 1.5,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = widget.controller;
-    final scheme = Theme.of(context).colorScheme;
     final leftId = _leftId;
     _syncFromDocument(leftId);
     final existing =
@@ -161,9 +205,10 @@ class _InspectorDipToColorTransitionControlsState
     final appliedRgb = existing == null
         ? null
         : (existing['parameters'] as Map)['colorRgb'];
+    final hasAppliedRgb = appliedRgb is List && appliedRgb.length == 3;
     final currentRgb = _parsedRgb;
     final swatchColor = currentRgb == null
-        ? scheme.errorContainer
+        ? const Color(EditingBayTokens.statusError).withValues(alpha: 0.22)
         : Color.fromARGB(255, currentRgb[0], currentRgb[1], currentRgb[2]);
     final isBlackSelected = currentRgb != null &&
         doc.dipToColorRgbEquals(currentRgb, doc.dipToColorBlackRgb);
@@ -174,156 +219,305 @@ class _InspectorDipToColorTransitionControlsState
     final isWhiteApplied =
         doc.dipToColorRgbEquals(appliedRgb, doc.dipToColorWhiteRgb);
     final last = _last;
-    return Column(
-      key: const Key('inspector-dip-section'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const Divider(),
-        const Text(
-          '纯色过渡转场（Dip to Color）studio.fx/dipToColorTransition@1.0.0',
-          style: TextStyle(fontWeight: FontWeight.w600),
-        ),
-        Text(
-          leftId == null
-              ? '未选中片段'
-              : '左片段：$leftId → 右片段：${rightId ?? "无相邻片段"}',
-          key: const Key('inspector-dip-pair'),
-        ),
-        Text(
-          appliedRgb is List && appliedRgb.length == 3
-              ? '当前切点：纯色过渡 · RGB(${appliedRgb[0]}, ${appliedRgb[1]}, ${appliedRgb[2]})'
-              : '当前切点：无纯色过渡转场',
-          key: const Key('inspector-dip-state'),
-        ),
-        Wrap(
-          spacing: 6,
-          runSpacing: 4,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            OutlinedButton(
-              key: const Key('inspector-dip-preset-black'),
-              onPressed: () => _setRgb(doc.dipToColorBlackRgb),
-              style: OutlinedButton.styleFrom(
-                minimumSize: _touch,
-                backgroundColor:
-                    isBlackSelected ? scheme.primaryContainer : null,
-                side: BorderSide(
-                  width: isBlackSelected ? 2 : 1,
-                  color: isBlackSelected ? scheme.primary : scheme.outline,
-                ),
-              ),
-              child: Text('黑场过渡${isBlackApplied ? ' ●' : ''}'),
-            ),
-            OutlinedButton(
-              key: const Key('inspector-dip-preset-white'),
-              onPressed: () => _setRgb(doc.dipToColorWhiteRgb),
-              style: OutlinedButton.styleFrom(
-                minimumSize: _touch,
-                backgroundColor:
-                    isWhiteSelected ? scheme.primaryContainer : null,
-                side: BorderSide(
-                  width: isWhiteSelected ? 2 : 1,
-                  color: isWhiteSelected ? scheme.primary : scheme.outline,
-                ),
-              ),
-              child: Text('白场过渡${isWhiteApplied ? ' ●' : ''}'),
-            ),
-            Container(
-              key: const Key('inspector-dip-swatch'),
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: swatchColor,
-                border: Border.all(color: scheme.outline),
-                borderRadius: BorderRadius.circular(6),
-              ),
-            ),
-          ],
-        ),
-        Row(
-          children: [
-            Expanded(
-              child: TextField(
-                key: const Key('inspector-dip-rgb-r'),
-                controller: _r,
-                keyboardType: TextInputType.number,
-                onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(labelText: 'R (0-255)'),
-              ),
-            ),
-            const SizedBox(width: 6),
-            Expanded(
-              child: TextField(
-                key: const Key('inspector-dip-rgb-g'),
-                controller: _g,
-                keyboardType: TextInputType.number,
-                onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(labelText: 'G (0-255)'),
-              ),
-            ),
-            const SizedBox(width: 6),
-            Expanded(
-              child: TextField(
-                key: const Key('inspector-dip-rgb-b'),
-                controller: _b,
-                keyboardType: TextInputType.number,
-                onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(labelText: 'B (0-255)'),
-              ),
-            ),
-          ],
-        ),
-        Row(
-          children: [
-            Expanded(
-              child: TextField(
-                key: const Key('inspector-dip-before'),
-                controller: _before,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: '切点前（工程帧）'),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: TextField(
-                key: const Key('inspector-dip-after'),
-                controller: _after,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: '切点后（工程帧）'),
-              ),
-            ),
-          ],
-        ),
-        Wrap(
-          spacing: 8,
-          runSpacing: 4,
-          children: [
-            FilledButton(
-              key: const Key('inspector-dip-apply'),
-              style: FilledButton.styleFrom(minimumSize: _touch),
-              onPressed: _apply,
-              child: const Text('应用纯色过渡'),
-            ),
-            OutlinedButton(
-              key: const Key('inspector-dip-remove'),
-              style: _touchStyle,
-              onPressed: existing == null ? null : _remove,
-              child: const Text('移除 Dip'),
-            ),
-          ],
-        ),
-        const Text(
-          '支持黑场 / 白场预设与内联自定义 RGB（0..255），零弹窗；与其他转场或变速曲线互斥时显示拒绝码。不附加转场音频淡化。',
-          style: TextStyle(fontSize: 12),
-        ),
-        if (last != null)
-          Text(
-            last.message,
-            key: Key(
-              last.ok ? 'inspector-dip-status' : 'inspector-dip-error',
+    final badgeLabel = hasAppliedRgb
+        ? '已启用 · RGB(${appliedRgb[0]}, ${appliedRgb[1]}, ${appliedRgb[2]})'
+        : '未添加';
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Material(
+        key: const Key('inspector-dip-section'),
+        color: const Color(EditingBayTokens.surface),
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+          side: BorderSide(
+            color: Color(
+              hasAppliedRgb
+                  ? EditingBayTokens.accent
+                  : EditingBayTokens.hairline,
             ),
           ),
-      ],
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  const Text(
+                    '纯色过渡转场（Dip to Color）studio.fx/dipToColorTransition@1.0.0',
+                    style: TextStyle(
+                      color: Color(EditingBayTokens.textPrimary),
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                    ),
+                  ),
+                  Container(
+                    key: const Key('inspector-dip-status-badge'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Color(
+                        hasAppliedRgb
+                            ? EditingBayTokens.accent
+                            : EditingBayTokens.surfaceRaised,
+                      ),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: Color(
+                          hasAppliedRgb
+                              ? EditingBayTokens.accent
+                              : EditingBayTokens.hairline,
+                        ),
+                      ),
+                    ),
+                    child: Text(
+                      badgeLabel,
+                      style: TextStyle(
+                        color: Color(
+                          hasAppliedRgb
+                              ? EditingBayTokens.onAccent
+                              : EditingBayTokens.textSecondary,
+                        ),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                leftId == null
+                    ? '未选中片段'
+                    : '左片段：$leftId → 右片段：${rightId ?? "无相邻片段"}',
+                key: const Key('inspector-dip-pair'),
+                style: const TextStyle(
+                  color: Color(EditingBayTokens.textSecondary),
+                  fontSize: 12,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                hasAppliedRgb
+                    ? '当前切点：纯色过渡 · RGB(${appliedRgb[0]}, ${appliedRgb[1]}, ${appliedRgb[2]})'
+                    : '当前切点：无纯色过渡转场',
+                key: const Key('inspector-dip-state'),
+                style: const TextStyle(
+                  color: Color(EditingBayTokens.textPrimary),
+                  fontSize: 12,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  OutlinedButton(
+                    key: const Key('inspector-dip-preset-black'),
+                    onPressed: () => _setRgb(doc.dipToColorBlackRgb),
+                    style: _presetStyle(selected: isBlackSelected),
+                    child: Text('黑场过渡${isBlackApplied ? ' ●' : ''}'),
+                  ),
+                  OutlinedButton(
+                    key: const Key('inspector-dip-preset-white'),
+                    onPressed: () => _setRgb(doc.dipToColorWhiteRgb),
+                    style: _presetStyle(selected: isWhiteSelected),
+                    child: Text('白场过渡${isWhiteApplied ? ' ●' : ''}'),
+                  ),
+                  Container(
+                    key: const Key('inspector-dip-swatch'),
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: swatchColor,
+                      border: Border.all(
+                        width: currentRgb == null ? 1.5 : 1,
+                        color: Color(
+                          currentRgb == null
+                              ? EditingBayTokens.statusError
+                              : EditingBayTokens.hairline,
+                        ),
+                      ),
+                      borderRadius: BorderRadius.circular(
+                        EditingBayTokens.cardRadius,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      key: const Key('inspector-dip-rgb-r'),
+                      controller: _r,
+                      keyboardType: TextInputType.number,
+                      style: const TextStyle(
+                        color: Color(EditingBayTokens.textPrimary),
+                        fontSize: 13,
+                      ),
+                      onChanged: (_) => setState(() {}),
+                      decoration: _fieldDecoration('R (0-255)'),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: TextField(
+                      key: const Key('inspector-dip-rgb-g'),
+                      controller: _g,
+                      keyboardType: TextInputType.number,
+                      style: const TextStyle(
+                        color: Color(EditingBayTokens.textPrimary),
+                        fontSize: 13,
+                      ),
+                      onChanged: (_) => setState(() {}),
+                      decoration: _fieldDecoration('G (0-255)'),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: TextField(
+                      key: const Key('inspector-dip-rgb-b'),
+                      controller: _b,
+                      keyboardType: TextInputType.number,
+                      style: const TextStyle(
+                        color: Color(EditingBayTokens.textPrimary),
+                        fontSize: 13,
+                      ),
+                      onChanged: (_) => setState(() {}),
+                      decoration: _fieldDecoration('B (0-255)'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      key: const Key('inspector-dip-before'),
+                      controller: _before,
+                      keyboardType: TextInputType.number,
+                      style: const TextStyle(
+                        color: Color(EditingBayTokens.textPrimary),
+                        fontSize: 13,
+                      ),
+                      decoration: _fieldDecoration('切点前（工程帧）'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      key: const Key('inspector-dip-after'),
+                      controller: _after,
+                      keyboardType: TextInputType.number,
+                      style: const TextStyle(
+                        color: Color(EditingBayTokens.textPrimary),
+                        fontSize: 13,
+                      ),
+                      decoration: _fieldDecoration('切点后（工程帧）'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  FilledButton(
+                    key: const Key('inspector-dip-apply'),
+                    style: FilledButton.styleFrom(
+                      minimumSize: _touch,
+                      backgroundColor: const Color(EditingBayTokens.accent),
+                      foregroundColor: const Color(EditingBayTokens.onAccent),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(
+                          EditingBayTokens.cardRadius,
+                        ),
+                      ),
+                    ),
+                    onPressed: _apply,
+                    child: const Text('应用纯色过渡'),
+                  ),
+                  OutlinedButton(
+                    key: const Key('inspector-dip-remove'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: _touch,
+                      foregroundColor: const Color(EditingBayTokens.textPrimary),
+                      side: const BorderSide(
+                        color: Color(EditingBayTokens.hairline),
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(
+                          EditingBayTokens.cardRadius,
+                        ),
+                      ),
+                    ),
+                    onPressed: existing == null ? null : _remove,
+                    child: const Text('移除 Dip'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                '支持黑场 / 白场预设与内联自定义 RGB（0..255），零弹窗；与其他转场或变速曲线互斥时显示拒绝码。不附加转场音频淡化。',
+                style: TextStyle(
+                  color: Color(EditingBayTokens.textSecondary),
+                  fontSize: 12,
+                ),
+              ),
+              if (last != null) ...[
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Color(
+                      last.ok
+                          ? EditingBayTokens.statusOk
+                          : EditingBayTokens.statusError,
+                    ).withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(
+                      EditingBayTokens.cardRadius,
+                    ),
+                    border: Border.all(
+                      color: Color(
+                        last.ok
+                            ? EditingBayTokens.statusOk
+                            : EditingBayTokens.statusError,
+                      ),
+                    ),
+                  ),
+                  child: Text(
+                    last.message,
+                    key: Key(
+                      last.ok ? 'inspector-dip-status' : 'inspector-dip-error',
+                    ),
+                    style: const TextStyle(
+                      color: Color(EditingBayTokens.textPrimary),
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
