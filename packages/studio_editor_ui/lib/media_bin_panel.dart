@@ -5,6 +5,8 @@ import 'package:studio_media_cache/studio_media_cache.dart';
 
 import 'workbench_editing_bay_theme.dart';
 import 'offline_media_relink_panel.dart';
+import 'professional_nle_adapter.dart';
+import 'project_asset_lifecycle_controls.dart';
 import 'streaming_archive_panel.dart';
 import 'workbench_session.dart';
 
@@ -71,6 +73,8 @@ class MediaBinPanel extends StatefulWidget {
     this.defaultArchivePath,
     this.defaultUnpackDirectory,
     this.onArchiveUnpacked,
+    this.onRequestAppendVideoAsset,
+    this.onRequestAttachPreviewProxies,
   });
   final DesktopWorkbenchSession session;
   final MediaProbe? probe;
@@ -86,6 +90,14 @@ class MediaBinPanel extends StatefulWidget {
   final String? defaultArchivePath;
   final String? defaultUnpackDirectory;
   final void Function(WorkbenchArchiveUiOutcome outcome)? onArchiveUnpacked;
+
+  /// Optional host callback for registering a validated video asset into the
+  /// project via `AppendVideoAsset` (keeps UI free of dart:io).
+  final AppendVideoAssetCallback? onRequestAppendVideoAsset;
+
+  /// Optional host callback for attaching validated CAS preview proxies via
+  /// `AttachPreviewProxies` (keeps UI free of dart:io).
+  final AttachPreviewProxiesCallback? onRequestAttachPreviewProxies;
   @override
   State<MediaBinPanel> createState() => _MediaBinPanelState();
 }
@@ -95,6 +107,20 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
   late final manager = ProxyMediaManager(generator: widget.generator);
   String? message;
   bool busy = false;
+  bool _assetLifecycleExpanded = false;
+
+  int _registeredVideoAssetCount() {
+    final rawAssets =
+        widget.session.professional.nleDocument.toJson()['assets'] as List? ??
+        const [];
+    var count = 0;
+    for (final item in rawAssets) {
+      if (item is Map && item['kind'] == 'video') {
+        count++;
+      }
+    }
+    return count;
+  }
   @override
   void initState() {
     super.initState();
@@ -367,6 +393,103 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
                   defaultArchivePath: widget.defaultArchivePath,
                   defaultUnpackDirectory: widget.defaultUnpackDirectory,
                   onUnpacked: widget.onArchiveUnpacked,
+                ),
+                Builder(
+                  builder: (context) {
+                    final videoCount = _registeredVideoAssetCount();
+                    return Container(
+                      key: const Key('media-bin-asset-lifecycle-section'),
+                      margin: const EdgeInsets.symmetric(
+                        vertical: 4,
+                        horizontal: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(EditingBayTokens.surface),
+                        border: Border.all(
+                          color: const Color(EditingBayTokens.hairline),
+                        ),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Semantics(
+                            button: true,
+                            toggled: _assetLifecycleExpanded,
+                            label: '资产与预览代理，已登记 $videoCount 项',
+                            child: InkWell(
+                              key: const Key(
+                                'media-bin-asset-lifecycle-toggle',
+                              ),
+                              borderRadius: BorderRadius.circular(8),
+                              onTap: () => setState(() {
+                                _assetLifecycleExpanded =
+                                    !_assetLifecycleExpanded;
+                              }),
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minHeight: EditingBayTokens.minTouch,
+                                  minWidth: EditingBayTokens.minTouch,
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 8,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.video_settings_outlined,
+                                        size: 18,
+                                        color: Color(EditingBayTokens.accent),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          '资产与预览代理 · 已登记 $videoCount 项',
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: Color(
+                                              EditingBayTokens.textPrimary,
+                                            ),
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Icon(
+                                        _assetLifecycleExpanded
+                                            ? Icons.expand_less
+                                            : Icons.expand_more,
+                                        size: 20,
+                                        color: const Color(
+                                          EditingBayTokens.textSecondary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          if (_assetLifecycleExpanded) ...[
+                            const Divider(
+                              height: 1,
+                              color: Color(EditingBayTokens.hairline),
+                            ),
+                            ProjectAssetLifecycleStrip(
+                              session: widget.session,
+                              onRequestAppendVideoAsset:
+                                  widget.onRequestAppendVideoAsset,
+                              onRequestAttachPreviewProxies:
+                                  widget.onRequestAttachPreviewProxies,
+                            ),
+                          ],
+                        ],
+                      ),
+                    );
+                  },
                 ),
                 for (final e in filter.filter(widget.session.media).where((e) {
                   final q = widget.session.railQuery.trim().toLowerCase();
