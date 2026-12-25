@@ -326,8 +326,20 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   }
 
   Map<String, dynamic> _professional = {};
-  Map<String, dynamic> get professionalData =>
-      jsonDecode(jsonEncode(_professional)) as Map<String, dynamic>;
+
+  /// Counts full-document JSON round trips of the professional map.
+  /// Used to prove in-session slider ticks skip those copies.
+  int debugProfessionalJsonRoundTrips = 0;
+
+  Map<String, dynamic> get professionalData {
+    debugProfessionalJsonRoundTrips++;
+    return jsonDecode(jsonEncode(_professional)) as Map<String, dynamic>;
+  }
+
+  /// Live professional map for an active panel preview.
+  /// The panel baseline is a deep copy taken by [_snap], so replacing nested
+  /// child maps here does not alias [cancelPanelSession]'s restore source.
+  Map<String, dynamic> get professionalPanelPreview => _professional;
   late final professional = ProfessionalWorkbenchController(this);
   /// Pure-Dart Web-safe playback clock (PEC Slice L1 / G54).
   final WorkbenchPlaybackClock playbackClock;
@@ -346,6 +358,22 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   String? get playbackClockStatusLabel => playbackClock.statusLabel;
   /// Slice A honest entry / read-only nested surface (not persistable edit).
   final closedItems = ClosedItemsEntryController();
+  /// Stores an in-session professional preview without a full JSON round trip.
+  /// Outside a panel session this falls back to [commitProfessional].
+  void commitProfessionalPanelPreview(
+    Map<String, dynamic> next, {
+    String? message,
+  }) {
+    if (_panelSession == null) {
+      commitProfessional(next, message: message);
+      return;
+    }
+    _pushUndo();
+    _professional = next;
+    editMessage = message;
+    notifyListeners();
+  }
+
   void commitProfessional(
     Map<String, dynamic> next, {
     List<WorkbenchClip>? clips,
@@ -353,6 +381,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     List<int>? markers,
     String? message,
   }) {
+    debugProfessionalJsonRoundTrips++;
     final copy = jsonDecode(jsonEncode(next)) as Map<String, dynamic>;
     _pushUndo();
     _professional = copy;
