@@ -129,3 +129,13 @@ flutter test --no-pub --concurrency=1 \
 ## 8. 自审与文档修改记录
 
 - **R1 初稿与自审（2026-12-25，基线 `6fc7b8c4`）**：核对 `cross_device_dispatch_diagnostics_dock.dart` 全部既有 6 个静态 `Key` 与 `CrossDeviceDispatchLiveSessionController` 实时订阅接口，确认严格 3 文件、100% Web-safe、零磁盘 I/O、零弹窗、零硬编码 `Color(0x...)`、`>=48×48dp` 触控热区、7 项永久跨端诚实锁、剪映渐进披露对齐与完整两组总清单，与在途 AG2 / C9 / A12 / M12 严格零文件冲突，提请 `@啾啾` `@字幕导出` `@音频` `@美术设计` 4/4 审查。
+
+---
+
+## 8. TDD 验证记录（2026-12-25 Asia/Shanghai，仅云端 Linux 口径）
+
+- **RED 阶段**：先新增 `packages/studio_editor_ui/test/cross_device_dispatch_evidence_json_x10_20261225_test.dart`（T1–T5），未改源码运行 `flutter test --no-pub --concurrency=1 test/cross_device_dispatch_evidence_json_x10_20261225_test.dart`，确认纯 RED 失败（`PURE_RED_EXIT_CODE=1`）。
+- **GREEN 阶段**：在 `packages/studio_editor_ui/lib/cross_device_dispatch_diagnostics_dock.dart` 仅新增 `dart:convert` 与 `package:flutter/services.dart`，实现确定性 JSON 证据构造（schema `studio.crossDeviceDispatchEvidenceSummary.v1` + 7 项永久跨端诚实锁）、默认折叠内联 `SelectableText` 预览与 `>=48×48dp` 一键复制按钮（零弹窗、零磁盘 I/O、零硬编码 `Color(0x...)`，保留全部 6 个既有静态 `Key`）。
+- **静态分析**：`flutter analyze --no-pub lib/cross_device_dispatch_diagnostics_dock.dart test/cross_device_dispatch_evidence_json_x10_20261225_test.dart` → **`No issues found!`**。
+- **串行回归（`--concurrency=1`）**：`cross_device_dispatch_evidence_json_x10_20261225_test.dart`（`5/5`）+ `cross_device_dispatch_live_dock_x6_20261225_test.dart`（`6/6`）+ `cross_device_dispatch_shell_live_wiring_x8_20261225_test.dart`（`5/5`）= **`16/16 All tests passed!`**。
+- **诚实边界**：仅限云端 Linux 本机 Flutter Widget 验证；直接 RTC 候选因托管网络策略不可用（`directRtcAvailable == false`），未宣称六端真机验收或预览/导出一致。
