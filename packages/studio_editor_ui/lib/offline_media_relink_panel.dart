@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_media_cache/studio_media_cache.dart';
 
@@ -8,7 +9,8 @@ import 'workbench_session.dart';
 typedef DirectoryFileLister = Future<List<String>> Function(String directory);
 
 /// In-page offline media panel (CapCut / 剪映 style): marks offline media,
-/// offers single 重新链接, 批量同目录重链 and 替换素材, all inline (no dialogs).
+/// offers single 重新链接, 批量同目录重链, 替换素材, category filters, and
+/// deterministic offline manifest copy, all inline (no dialogs).
 class OfflineMediaRelinkPanel extends StatefulWidget {
   const OfflineMediaRelinkPanel({
     super.key,
@@ -21,6 +23,35 @@ class OfflineMediaRelinkPanel extends StatefulWidget {
   final MediaProbe? probe;
   final DirectoryFileLister? listDirectoryFiles;
 
+  static const String permanentHonestyLocks =
+      'directRtcAvailable=false; sixPlatformVerified=false; '
+      'physicalPresentationVerified=false; previewExportConsistent=false; '
+      'captionBurnIn=false';
+
+  /// Pure deterministic offline manifest summary (zero timestamps).
+  static String buildDeterministicOfflineSummaryText({
+    required List<MediaBinEntry> offlineMedia,
+    required List<WorkbenchCaptionSidecar> offlineCaptions,
+    required bool hasMediaProbe,
+    required bool hasDirectoryLister,
+    String? boundDraftId,
+    String? lastMessage,
+  }) {
+    final lines = <String>[
+      'draft=${boundDraftId ?? 'unbound'}; '
+          'offlineMedia=${offlineMedia.length}; '
+          'offlineCaptions=${offlineCaptions.length}; '
+          'hasMediaProbe=$hasMediaProbe; '
+          'hasDirectoryLister=$hasDirectoryLister',
+      for (final e in offlineMedia) 'media:${e.id}|${e.type.name}|${e.name}',
+      for (final c in offlineCaptions) 'caption:${c.id}|${c.format}',
+      if (lastMessage != null && lastMessage.isNotEmpty)
+        'lastMessage=$lastMessage',
+      permanentHonestyLocks,
+    ];
+    return lines.join('\n');
+  }
+
   @override
   State<OfflineMediaRelinkPanel> createState() =>
       _OfflineMediaRelinkPanelState();
@@ -28,11 +59,16 @@ class OfflineMediaRelinkPanel extends StatefulWidget {
 
 enum _PathAction { relink, replace, batchDirectory }
 
+enum _OfflineFilter { all, media, captions }
+
 class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
   final _input = TextEditingController();
   _PathAction? _action;
+  _OfflineFilter _filter = _OfflineFilter.all;
   String? _targetId;
   String? _message;
+  bool _messageIsError = false;
+  bool _copiedSummary = false;
   bool _busy = false;
 
   @override
@@ -41,11 +77,21 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
     super.dispose();
   }
 
+  void _setFilter(_OfflineFilter next) {
+    if (_filter == next && !_copiedSummary) return;
+    setState(() {
+      _filter = next;
+      _copiedSummary = false;
+    });
+  }
+
   void _open(_PathAction action, [String? id]) {
     setState(() {
       _action = action;
       _targetId = id;
       _message = null;
+      _messageIsError = false;
+      _copiedSummary = false;
       _input.clear();
     });
   }
@@ -54,7 +100,26 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
     setState(() {
       _action = null;
       _targetId = null;
+      _copiedSummary = false;
     });
+  }
+
+  Future<void> _copySummary({
+    required List<MediaBinEntry> offlineMedia,
+    required List<WorkbenchCaptionSidecar> offlineCaptions,
+  }) async {
+    final text = OfflineMediaRelinkPanel.buildDeterministicOfflineSummaryText(
+      offlineMedia: offlineMedia,
+      offlineCaptions: offlineCaptions,
+      hasMediaProbe: widget.probe != null,
+      hasDirectoryLister: widget.listDirectoryFiles != null,
+      boundDraftId: widget.session.boundDraftId,
+      lastMessage: _message,
+    );
+    await Clipboard.setData(ClipboardData(text: text));
+    if (mounted) {
+      setState(() => _copiedSummary = true);
+    }
   }
 
   String _describe(Object e) {
@@ -81,8 +146,12 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
     if (action == null || value.isEmpty || probe == null || _busy) return;
     final session = widget.session;
     final draft = session.boundDraftId;
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _copiedSummary = false;
+    });
     String message = '';
+    bool isError = false;
     try {
       switch (action) {
         case _PathAction.relink:
@@ -90,6 +159,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
           final candidate = await probe(value);
           if (session.boundDraftId != draft) {
             message = '草稿已切换，本次操作已取消';
+            isError = true;
             return;
           }
           session.relinkMedia(old.id, candidate);
@@ -99,6 +169,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
           final candidate = await probe(value);
           if (session.boundDraftId != draft) {
             message = '草稿已切换，本次操作已取消';
+            isError = true;
             return;
           }
           session.replaceMedia(old.id, candidate);
@@ -107,11 +178,13 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
           final lister = widget.listDirectoryFiles;
           if (lister == null) {
             message = '此平台未配置目录浏览适配器；无法批量重链';
+            isError = true;
             break;
           }
           final files = await lister(value);
           if (session.boundDraftId != draft) {
             message = '草稿已切换，本次操作已取消';
+            isError = true;
             return;
           }
           final report = await session.batchRelinkOfflineMedia(
@@ -125,11 +198,13 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
       _targetId = null;
     } catch (e) {
       message = _describe(e);
+      isError = true;
     } finally {
       if (mounted) {
         setState(() {
           _busy = false;
           _message = message;
+          _messageIsError = isError;
         });
       }
     }
@@ -140,7 +215,82 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
       EditingBayTokens.minTouch,
       EditingBayTokens.minTouch,
     ),
+    padding: const EdgeInsets.symmetric(horizontal: 8),
+    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
   );
+
+  Widget _buildBadge({
+    required Key key,
+    required String label,
+    required int borderColorValue,
+    required int textColorValue,
+  }) => Container(
+    key: key,
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+    decoration: BoxDecoration(
+      color: const Color(EditingBayTokens.surface),
+      border: Border.all(color: Color(borderColorValue)),
+      borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+    ),
+    child: Text(
+      label,
+      style: TextStyle(
+        color: Color(textColorValue),
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+      ),
+    ),
+  );
+
+  Widget _buildFilterChip({
+    required Key key,
+    required String label,
+    required _OfflineFilter value,
+  }) {
+    final selected = _filter == value;
+    return Material(
+      color: Color(
+        selected ? EditingBayTokens.accent : EditingBayTokens.surface,
+      ),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+        side: BorderSide(
+          color: Color(
+            selected ? EditingBayTokens.accent : EditingBayTokens.hairline,
+          ),
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: key,
+        onTap: () => _setFilter(value),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minWidth: EditingBayTokens.minTouch,
+            minHeight: EditingBayTokens.minTouch,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Center(
+              widthFactor: 1,
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: Color(
+                    selected
+                        ? EditingBayTokens.onAccent
+                        : EditingBayTokens.textPrimary,
+                  ),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -164,146 +314,337 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                 .where((e) => e.id == _targetId)
                 .map((e) => e.name)
                 .join();
-      return Container(
-        key: const Key('offline-relink-panel'),
-        margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
+      final totalOffline = offline.length + offlineCaptions.length;
+      final showMedia =
+          _filter == _OfflineFilter.all || _filter == _OfflineFilter.media;
+      final showCaptions =
+          _filter == _OfflineFilter.all || _filter == _OfflineFilter.captions;
+      final visibleMedia = showMedia ? offline : const <MediaBinEntry>[];
+      final visibleCaptions =
+          showCaptions ? offlineCaptions : const <WorkbenchCaptionSidecar>[];
+      final hasProbe = widget.probe != null;
+
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 4),
+        child: Material(
+          key: const Key('offline-relink-panel'),
           color: const Color(EditingBayTokens.surfaceRaised),
-          border: Border.all(color: const Color(EditingBayTokens.statusError)),
-          borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              '离线素材 ${offline.length + offlineCaptions.length} 个 · 请重新链接或替换',
-              key: const Key('offline-relink-title'),
-              style: const TextStyle(
-                color: Color(EditingBayTokens.statusError),
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            if (widget.probe == null)
-              const Text('此平台未配置媒体文件适配器；不伪造重连'),
-            for (final e in offline)
-              Wrap(
-                key: Key('offline-relink-row-${e.id}'),
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 4,
-                children: [
-                  const Icon(
-                    Icons.link_off,
-                    size: 16,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+            side: const BorderSide(color: Color(EditingBayTokens.statusError)),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: const EdgeInsets.all(6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  '离线素材 $totalOffline 个 · 请重新链接或替换',
+                  key: const Key('offline-relink-title'),
+                  style: const TextStyle(
                     color: Color(EditingBayTokens.statusError),
+                    fontWeight: FontWeight.w600,
                   ),
-                  Text(
-                    '离线 · ${e.name}',
-                    style: const TextStyle(
-                      color: Color(EditingBayTokens.statusError),
-                    ),
-                  ),
-                  TextButton(
-                    key: Key('offline-relink-${e.id}'),
-                    style: _touch,
-                    onPressed: _busy || widget.probe == null
-                        ? null
-                        : () => _open(_PathAction.relink, e.id),
-                    child: const Text('重新链接'),
-                  ),
-                  TextButton(
-                    key: Key('offline-replace-${e.id}'),
-                    style: _touch,
-                    onPressed: _busy || widget.probe == null
-                        ? null
-                        : () => _open(_PathAction.replace, e.id),
-                    child: const Text('替换素材'),
-                  ),
-                ],
-              ),
-            for (final c in offlineCaptions)
-              Text(
-                '离线字幕 · ${c.id}',
-                key: Key('offline-caption-${c.id}'),
-                style: const TextStyle(
-                  color: Color(EditingBayTokens.statusError),
                 ),
-              ),
-            if (offline.isNotEmpty)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton(
-                  key: const Key('offline-batch-relink'),
-                  style: _touch,
-                  onPressed:
-                      _busy ||
-                          widget.probe == null ||
-                          widget.listDirectoryFiles == null
-                      ? null
-                      : () => _open(_PathAction.batchDirectory),
-                  child: const Text('批量同目录重链'),
-                ),
-              ),
-            if (action != null)
-              Container(
-                key: const Key('offline-relink-inline-input'),
-                padding: const EdgeInsets.only(top: 6),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(switch (action) {
-                      _PathAction.relink => '重新链接 $targetName',
-                      _PathAction.replace => '替换素材 $targetName',
-                      _PathAction.batchDirectory => '批量同目录重链：输入素材所在目录',
-                    }),
-                    TextField(
-                      key: const Key('offline-relink-path-field'),
-                      controller: _input,
-                      decoration: InputDecoration(
-                        labelText: action == _PathAction.batchDirectory
-                            ? '目录路径'
-                            : '本地文件路径 / 适配器 URI',
+                if (!hasProbe)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 2),
+                    child: Text(
+                      '此平台未配置媒体文件适配器；不伪造重连',
+                      style: TextStyle(
+                        color: Color(EditingBayTokens.textSecondary),
                       ),
-                      onSubmitted: (_) => _confirm(),
                     ),
-                    const SizedBox(height: 6),
-                    Wrap(
-                      alignment: WrapAlignment.end,
-                      spacing: 8,
-                      children: [
-                        TextButton(
-                          key: const Key('offline-relink-cancel'),
-                          style: _touch,
-                          onPressed: _busy ? null : _cancel,
-                          child: const Text('取消'),
+                  ),
+                if (visibleMedia.isEmpty && visibleCaptions.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      '当前分类无离线项',
+                      key: const Key('offline-relink-filter-empty'),
+                      style: const TextStyle(
+                        color: Color(EditingBayTokens.textSecondary),
+                      ),
+                    ),
+                  ),
+                for (final e in visibleMedia)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Material(
+                      color: const Color(EditingBayTokens.surface),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(
+                          EditingBayTokens.cardRadius,
                         ),
-                        FilledButton(
-                          key: const Key('offline-relink-confirm'),
-                          style: FilledButton.styleFrom(
+                        side: const BorderSide(
+                          color: Color(EditingBayTokens.hairline),
+                        ),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        child: Wrap(
+                          key: Key('offline-relink-row-${e.id}'),
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 4,
+                          children: [
+                            const Icon(
+                              Icons.link_off,
+                              size: 16,
+                              color: Color(EditingBayTokens.statusError),
+                            ),
+                            Text(
+                              '离线 · ${e.name}',
+                              style: const TextStyle(
+                                color: Color(EditingBayTokens.statusError),
+                              ),
+                            ),
+                            TextButton(
+                              key: Key('offline-relink-${e.id}'),
+                              style: _touch,
+                              onPressed: _busy || !hasProbe
+                                  ? null
+                                  : () => _open(_PathAction.relink, e.id),
+                              child: const Text('重新链接'),
+                            ),
+                            TextButton(
+                              key: Key('offline-replace-${e.id}'),
+                              style: _touch,
+                              onPressed: _busy || !hasProbe
+                                  ? null
+                                  : () => _open(_PathAction.replace, e.id),
+                              child: const Text('替换素材'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                for (final c in visibleCaptions)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Material(
+                      color: const Color(EditingBayTokens.surface),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(
+                          EditingBayTokens.cardRadius,
+                        ),
+                        side: const BorderSide(
+                          color: Color(EditingBayTokens.hairline),
+                        ),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        child: Text(
+                          '离线字幕 · ${c.id}',
+                          key: Key('offline-caption-${c.id}'),
+                          style: const TextStyle(
+                            color: Color(EditingBayTokens.statusError),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                if (action != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Material(
+                      key: const Key('offline-relink-inline-input'),
+                      color: const Color(EditingBayTokens.surface),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(
+                          EditingBayTokens.cardRadius,
+                        ),
+                        side: const BorderSide(
+                          color: Color(EditingBayTokens.hairline),
+                        ),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 4,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            TextField(
+                              key: const Key('offline-relink-path-field'),
+                              controller: _input,
+                              decoration: InputDecoration(
+                                isDense: true,
+                                labelText: switch (action) {
+                                  _PathAction.relink =>
+                                    '重新链接 $targetName（本地路径 / URI）',
+                                  _PathAction.replace =>
+                                    '替换素材 $targetName（本地路径 / URI）',
+                                  _PathAction.batchDirectory =>
+                                    '批量同目录重链（目录路径）',
+                                },
+                              ),
+                              onSubmitted: (_) => _confirm(),
+                            ),
+                            const SizedBox(height: 4),
+                            Wrap(
+                              alignment: WrapAlignment.end,
+                              spacing: 6,
+                              children: [
+                                TextButton(
+                                  key: const Key('offline-relink-cancel'),
+                                  style: _touch,
+                                  onPressed: _busy ? null : _cancel,
+                                  child: const Text('取消'),
+                                ),
+                                FilledButton(
+                                  key: const Key('offline-relink-confirm'),
+                                  style: FilledButton.styleFrom(
+                                    minimumSize: const Size(
+                                      EditingBayTokens.minTouch,
+                                      EditingBayTokens.minTouch,
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                    ),
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                  onPressed: _busy ? null : _confirm,
+                                  child: const Text('确认'),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (visibleMedia.isNotEmpty) ...[
+                          TextButton(
+                            key: const Key('offline-batch-relink'),
+                            style: _touch,
+                            onPressed:
+                                _busy ||
+                                    !hasProbe ||
+                                    widget.listDirectoryFiles == null
+                                ? null
+                                : () => _open(_PathAction.batchDirectory),
+                            child: const Text('批量同目录重链'),
+                          ),
+                          const SizedBox(width: 4),
+                        ],
+                        _buildFilterChip(
+                          key: const Key('offline-relink-filter-all'),
+                          label: '全部 ($totalOffline)',
+                          value: _OfflineFilter.all,
+                        ),
+                        const SizedBox(width: 4),
+                        _buildFilterChip(
+                          key: const Key('offline-relink-filter-media'),
+                          label: '音视频 (${offline.length})',
+                          value: _OfflineFilter.media,
+                        ),
+                        const SizedBox(width: 4),
+                        _buildFilterChip(
+                          key: const Key('offline-relink-filter-captions'),
+                          label: '字幕 (${offlineCaptions.length})',
+                          value: _OfflineFilter.captions,
+                        ),
+                        const SizedBox(width: 4),
+                        _buildBadge(
+                          key: const Key('offline-relink-status-badge'),
+                          label:
+                              '媒体 ${offline.length} · 字幕 ${offlineCaptions.length} · '
+                              '${hasProbe ? '可重链' : '缺文件适配器'}',
+                          borderColorValue: hasProbe
+                              ? EditingBayTokens.statusWarn
+                              : EditingBayTokens.statusError,
+                          textColorValue: hasProbe
+                              ? EditingBayTokens.statusWarn
+                              : EditingBayTokens.statusError,
+                        ),
+                        const SizedBox(width: 4),
+                        OutlinedButton(
+                          key: const Key('offline-relink-copy-summary'),
+                          style: OutlinedButton.styleFrom(
                             minimumSize: const Size(
                               EditingBayTokens.minTouch,
                               EditingBayTokens.minTouch,
                             ),
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            side: const BorderSide(
+                              color: Color(EditingBayTokens.hairline),
+                            ),
                           ),
-                          onPressed: _busy ? null : _confirm,
-                          child: const Text('确认'),
+                          onPressed: () => _copySummary(
+                            offlineMedia: offline,
+                            offlineCaptions: offlineCaptions,
+                          ),
+                          child: const Text('复制离线清单'),
                         ),
+                        if (_copiedSummary) ...[
+                          const SizedBox(width: 4),
+                          _buildBadge(
+                            key: const Key('offline-relink-copied-badge'),
+                            label: '已复制离线清单',
+                            borderColorValue: EditingBayTokens.statusOk,
+                            textColorValue: EditingBayTokens.statusOk,
+                          ),
+                        ],
                       ],
                     ),
-                  ],
+                  ),
                 ),
-              ),
-            if (_message != null)
-              Text(
-                _message!,
-                key: const Key('offline-relink-message'),
-                style: const TextStyle(
-                  color: Color(EditingBayTokens.textSecondary),
-                ),
-              ),
-          ],
+                if (_message != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Material(
+                      color: const Color(EditingBayTokens.surface),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(
+                          EditingBayTokens.cardRadius,
+                        ),
+                        side: BorderSide(
+                          color: Color(
+                            _messageIsError
+                                ? EditingBayTokens.statusError
+                                : EditingBayTokens.statusOk,
+                          ),
+                        ),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        child: Text(
+                          _message!,
+                          key: const Key('offline-relink-message'),
+                          style: TextStyle(
+                            color: Color(
+                              _messageIsError
+                                  ? EditingBayTokens.statusError
+                                  : EditingBayTokens.statusOk,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         ),
       );
     },
