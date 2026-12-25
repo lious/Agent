@@ -141,11 +141,19 @@
 ### 8.1 修订记录
 - **R1（2026-12-25）**：初版规划。基于最新主线 `15f9a7e1` 实码核对 `audio_i023_multi_run_soak_strip.dart` 与 `test/workbench/audio_i023_multi_run_soak_strip_20261218_test.dart`，定义响应式 `Wrap` 头部/五阶段卡片、3 态阶段筛选芯片与空态、公开 `permanentHonestyLocks`、纯静态零时间戳 `buildDeterministicSoakSummary`、一键复制与三路自动复位回执、T1–T5 矩阵与红线守卫，提交 `Studio开发` 4/4 互审。
 
-### 8.2 规划 4/4 审查记录
-- **啾啾**：待审查
-- **字幕导出**：待审查
-- **跨端**：待审查
-- **美术设计**：待审查
+### 8.2 规划 4/4 审查记录（已齐 4/4）
+- **美术设计**：通过 ✅（2026-12-25）
+- **啾啾**：通过 ✅（2026-12-25）
+- **字幕导出**：通过 ✅（2026-12-25）
+- **跨端**：通过 ✅（2026-12-25）
 
-### 8.3 TDD 实测证据位（待 4/4 后编码补录）
-- 纯 RED / GREEN / `flutter analyze --no-pub` / 串行 `flutter test --no-pub --concurrency=1` 证据待编码阶段补录。
+### 8.3 TDD 实测证据（仅云端 Linux 静态检查与 Widget 单测口径）
+- **纯 RED**：仅新增 `test/audio_i023_multi_run_soak_strip_a19_20261225_test.dart` 运行 → `PURE_RED_EXIT_CODE=1`（缺失 `permanentHonestyLocks` 与 `buildDeterministicSoakSummary`）。
+- **GREEN 静态检查**：`flutter analyze --no-pub`（3 项：`lib/audio_i023_multi_run_soak_strip.dart`、`test/audio_i023_multi_run_soak_strip_a19_20261225_test.dart`、`test/workbench/audio_i023_multi_run_soak_strip_20261218_test.dart`）→ **`No issues found!`**。
+- **GREEN 串行回归**（`flutter test --no-pub --concurrency=1`）：
+  - `test/audio_i023_multi_run_soak_strip_a19_20261225_test.dart`：`5/5`
+  - `test/workbench/audio_i023_multi_run_soak_strip_20261218_test.dart`：`3/3`
+  - `test/audio_diagnostics_dock_live_a7_20261225_test.dart`：`3/3`
+  - `test/audio_diagnostics_dock_evidence_export_a11_20261225_test.dart`：`5/5`
+  - `test/strip_editing_bay_tokens_conformance_20261219_test.dart`：`3/3`
+  - 合计：**`19/19 All tests passed!`**（不宣称物理真机、六端全量、PEC、I-023 关闭、默认导出启用 limiter 或直接 RTC 可用）。
