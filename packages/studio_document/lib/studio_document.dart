@@ -136,6 +136,18 @@ final class ProjectDocument {
     internalDecodedCache[this] = decoded;
   }
 
+  ProjectDocument._withCachedFields(
+    this._canonical,
+    Map<String, dynamic> decoded,
+    this._projectId,
+    this._title,
+    this._revision,
+    this._namespace,
+    this._hash,
+  ) : _decoded = decoded {
+    internalDecodedCache[this] = decoded;
+  }
+
   ProjectDocument._deferred(Map<String, dynamic> decoded)
     : _canonical = null,
       _decoded = decoded {
@@ -288,6 +300,57 @@ final class ProjectDocument {
   ProjectDocument withTitle(String title, BigInt revision) {
     if (revision.isNegative || revision > maxI64) {
       throw const StudioException('REVISION_OVERFLOW');
+    }
+    final canonical = _canonical;
+    if (canonical != null &&
+        internalDeferredFlag[this] != true &&
+        !isInCompoundBatch &&
+        title == this.title) {
+      final oldRev = this.revision.toString();
+      final newRev = revision.toString();
+      if (oldRev == newRev) {
+        final next = ProjectDocument._withCachedFields(
+          canonical,
+          Map<String, dynamic>.of(_root),
+          _projectId,
+          _title,
+          revision,
+          _namespace,
+          _hash,
+        );
+        if (internalLocalWritableVerified[this] == true) {
+          internalLocalWritableVerified[next] = true;
+        }
+        return next;
+      }
+      final nextCanonical = replaceTopLevelAsciiStringField(
+        canonical,
+        'revision',
+        oldRev,
+        newRev,
+      );
+      if (nextCanonical != null) {
+        const maxDocumentBytes = 32 * 1024 * 1024;
+        if (nextCanonical.length > maxDocumentBytes ||
+            (nextCanonical.length > maxDocumentBytes ~/ 3 &&
+                utf8.encode(nextCanonical).length > maxDocumentBytes)) {
+          throw const StudioException('DOCUMENT_LIMIT');
+        }
+        final nextRoot = Map<String, dynamic>.of(_root)..['revision'] = newRev;
+        final next = ProjectDocument._withCachedFields(
+          nextCanonical,
+          nextRoot,
+          _projectId,
+          _title,
+          revision,
+          _namespace,
+          null,
+        );
+        if (internalLocalWritableVerified[this] == true) {
+          internalLocalWritableVerified[next] = true;
+        }
+        return next;
+      }
     }
     return ProjectDocument.fromJson(
       toJson()
