@@ -1,5 +1,6 @@
-/// Workbench UI Slice B (2026-12-17): inspector "序列文件 LUT" and
-/// "推镜转场" (studio.fx/pushTransition@1.0.0) inline controls.
+/// Workbench UI Slice B (2026-12-17) + Slice M21 (2026-12-25):
+/// inspector "序列文件 LUT" and directional transition inline controls
+/// (push / slide / wipe).
 /// Web-safe: no dart:io. The .cube text is supplied by a host-injected
 /// picker callback or pasted inline; this library never opens files.
 library;
@@ -9,13 +10,163 @@ import 'package:studio_document/studio_document.dart' as doc;
 
 import 'professional_nle_adapter.dart';
 import 'professional_workbench_controller.dart';
+import 'workbench_editing_bay_theme.dart';
 
 /// Host-injected picker returning .cube file text (null = user cancelled).
 typedef FileLutCubeTextPicker = Future<String?> Function();
 
-const _touch = Size(48, 48);
+const _touch = Size(EditingBayTokens.minTouch, EditingBayTokens.minTouch);
 
-ButtonStyle get _touchStyle => OutlinedButton.styleFrom(minimumSize: _touch);
+const _directionLabels = <String, String>{
+  'left': '向左',
+  'right': '向右',
+  'up': '向上',
+  'down': '向下',
+};
+
+ButtonStyle _primaryTouchStyle() => FilledButton.styleFrom(
+  minimumSize: _touch,
+  backgroundColor: const Color(EditingBayTokens.accent),
+  foregroundColor: const Color(EditingBayTokens.onAccent),
+  shape: RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+  ),
+);
+
+ButtonStyle _secondaryTouchStyle() => OutlinedButton.styleFrom(
+  minimumSize: _touch,
+  foregroundColor: const Color(EditingBayTokens.textPrimary),
+  side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+  shape: RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+  ),
+);
+
+Widget _m21SectionCard({
+  required Key key,
+  required String title,
+  required Key statusBadgeKey,
+  required String statusLabel,
+  required Color statusColor,
+  required Widget child,
+}) {
+  return Material(
+    key: key,
+    color: const Color(EditingBayTokens.surface),
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+      side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: Padding(
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: Color(EditingBayTokens.textPrimary),
+                ),
+              ),
+              Container(
+                key: statusBadgeKey,
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(EditingBayTokens.surfaceRaised),
+                  borderRadius: BorderRadius.circular(
+                    EditingBayTokens.cardRadius,
+                  ),
+                  border: Border.all(
+                    color: statusColor.withValues(alpha: 0.45),
+                  ),
+                ),
+                child: Text(
+                  statusLabel,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: statusColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          child,
+        ],
+      ),
+    ),
+  );
+}
+
+Widget _m21FeedbackBanner({
+  required Key key,
+  required String message,
+  required bool ok,
+}) {
+  final tone = ok
+      ? const Color(EditingBayTokens.statusOk)
+      : const Color(EditingBayTokens.statusError);
+  return Padding(
+    padding: const EdgeInsets.only(top: 8),
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: const Color(EditingBayTokens.surfaceRaised),
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+        border: Border.all(color: tone.withValues(alpha: 0.65)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            ok ? Icons.check_circle_outline : Icons.error_outline,
+            size: 16,
+            color: tone,
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              message,
+              key: key,
+              style: TextStyle(fontSize: 11, color: tone),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+Widget _m21InfoBanner({required String text, Key? key, Color? tone}) {
+  final color = tone ?? const Color(EditingBayTokens.textSecondary);
+  return Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+    decoration: BoxDecoration(
+      color: const Color(EditingBayTokens.surfaceRaised),
+      borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+      border: Border.all(
+        color: tone != null
+            ? tone.withValues(alpha: 0.55)
+            : const Color(EditingBayTokens.hairline),
+      ),
+    ),
+    child: Text(
+      text,
+      key: key,
+      style: TextStyle(fontSize: 11, color: color),
+    ),
+  );
+}
 
 /// B1: inline "序列文件 LUT" block.
 class InspectorFileLutControls extends StatefulWidget {
@@ -99,71 +250,97 @@ class _InspectorFileLutControlsState extends State<InspectorFileLutControls> {
         .where((l) => l.startsWith('LUT_3D_SIZE') || l.startsWith('LUT_1D_SIZE'))
         .firstOrNull;
     final last = _last;
-    return Column(
+    final statusLabel = locked
+        ? '已锁定'
+        : (effect == null ? '未设置' : (sizeLine ?? '已加载 LUT'));
+    final statusColor = locked
+        ? const Color(EditingBayTokens.statusWarn)
+        : (effect == null
+            ? const Color(EditingBayTokens.textSecondary)
+            : const Color(EditingBayTokens.accent));
+
+    return _m21SectionCard(
       key: const Key('inspector-file-lut-section'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const Divider(),
-        const Text(
-          '序列文件 LUT（.cube）',
-          style: TextStyle(fontWeight: FontWeight.w600),
-        ),
-        Text(
-          effect == null
-              ? '当前序列：未设置文件 LUT'
-              : '当前序列：已设置文件 LUT${sizeLine == null ? '' : ' · $sizeLine'}',
-          key: const Key('inspector-file-lut-state'),
-        ),
-        if (locked)
-          const Text(
-            '视频轨已锁定：写入/清除将被拒绝（FIELD_LOCKED）',
-            key: Key('inspector-file-lut-locked'),
+      title: '序列文件 LUT（.cube）',
+      statusBadgeKey: const Key('inspector-file-lut-status-badge'),
+      statusLabel: statusLabel,
+      statusColor: statusColor,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _m21InfoBanner(
+            key: const Key('inspector-file-lut-state'),
+            text: effect == null
+                ? '当前序列：未设置文件 LUT'
+                : '当前序列：已设置文件 LUT${sizeLine == null ? '' : ' · $sizeLine'}',
+            tone: effect == null
+                ? const Color(EditingBayTokens.textSecondary)
+                : const Color(EditingBayTokens.textPrimary),
           ),
-        if (widget.cubeTextPicker == null)
-          TextField(
-            key: const Key('inspector-file-lut-text'),
-            controller: _paste,
-            minLines: 2,
-            maxLines: 6,
-            decoration: const InputDecoration(
-              labelText: '粘贴 .cube 文本（宿主未注入文件选择器时使用）',
-            ),
-          ),
-        Wrap(
-          spacing: 8,
-          runSpacing: 4,
-          children: [
-            OutlinedButton.icon(
-              key: const Key('inspector-file-lut-pick'),
-              style: _touchStyle,
-              onPressed: _pick,
-              icon: const Icon(Icons.gradient),
-              label: Text(
-                widget.cubeTextPicker == null ? '应用 .cube 文本' : '选择 .cube',
-              ),
-            ),
-            OutlinedButton.icon(
-              key: const Key('inspector-file-lut-clear'),
-              style: _touchStyle,
-              onPressed: effect == null ? null : _clear,
-              icon: const Icon(Icons.layers_clear),
-              label: const Text('清除'),
+          if (locked) ...[
+            const SizedBox(height: 6),
+            _m21InfoBanner(
+              key: const Key('inspector-file-lut-locked'),
+              text: '视频轨已锁定：写入/清除将被拒绝（FIELD_LOCKED）',
+              tone: const Color(EditingBayTokens.statusWarn),
             ),
           ],
-        ),
-        const Text(
-          '基线 SetFileLut 仅接受 cubeText，无独立强度字段；不提供强度滑条。'
-          '预览与导出仍不一致。',
-          style: TextStyle(fontSize: 12),
-        ),
-        if (last != null)
-          Text(
-            last.message,
-            key: Key(
-              last.ok ? 'inspector-file-lut-status' : 'inspector-file-lut-error',
+          if (widget.cubeTextPicker == null) ...[
+            const SizedBox(height: 8),
+            TextField(
+              key: const Key('inspector-file-lut-text'),
+              controller: _paste,
+              minLines: 2,
+              maxLines: 6,
+              decoration: const InputDecoration(
+                labelText: '粘贴 .cube 文本（宿主未注入文件选择器时使用）',
+              ),
+            ),
+          ],
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton.icon(
+                key: const Key('inspector-file-lut-pick'),
+                style: _secondaryTouchStyle(),
+                onPressed: _pick,
+                icon: const Icon(Icons.gradient),
+                label: Text(
+                  widget.cubeTextPicker == null ? '应用 .cube 文本' : '选择 .cube',
+                ),
+              ),
+              OutlinedButton.icon(
+                key: const Key('inspector-file-lut-clear'),
+                style: _secondaryTouchStyle(),
+                onPressed: effect == null ? null : _clear,
+                icon: const Icon(Icons.layers_clear),
+                label: const Text('清除'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            '基线 SetFileLut 仅接受 cubeText，无独立强度字段；不提供强度滑条。'
+            '预览与导出仍不一致。',
+            style: TextStyle(
+              fontSize: 11,
+              color: Color(EditingBayTokens.textSecondary),
             ),
           ),
-      ],
+          if (last != null)
+            _m21FeedbackBanner(
+              key: Key(
+                last.ok
+                    ? 'inspector-file-lut-status'
+                    : 'inspector-file-lut-error',
+              ),
+              message: last.message,
+              ok: last.ok,
+            ),
+        ],
+      ),
     );
   }
 }
@@ -184,12 +361,6 @@ class _FourDirectionSelector extends StatelessWidget {
   final Object? appliedDirection;
   final ValueChanged<String> onSelect;
 
-  static const _labels = {
-    'left': '向左',
-    'right': '向右',
-    'up': '向上',
-    'down': '向下',
-  };
   static const _icons = {
     'left': Icons.arrow_back,
     'right': Icons.arrow_forward,
@@ -200,10 +371,9 @@ class _FourDirectionSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Wrap(
-      spacing: 4,
-      runSpacing: 4,
+      spacing: 8,
+      runSpacing: 8,
       children: [
         for (final dir in _order)
           if (allowedDirections.contains(dir))
@@ -216,18 +386,26 @@ class _FourDirectionSelector extends StatelessWidget {
                 style: OutlinedButton.styleFrom(
                   minimumSize: _touch,
                   backgroundColor: selectedDirection == dir
-                      ? scheme.primaryContainer
-                      : null,
+                      ? const Color(EditingBayTokens.accent)
+                      : const Color(EditingBayTokens.surfaceRaised),
+                  foregroundColor: selectedDirection == dir
+                      ? const Color(EditingBayTokens.onAccent)
+                      : const Color(EditingBayTokens.textPrimary),
                   side: BorderSide(
                     width: selectedDirection == dir ? 2 : 1,
                     color: selectedDirection == dir
-                        ? scheme.primary
-                        : scheme.outline,
+                        ? const Color(EditingBayTokens.accent)
+                        : const Color(EditingBayTokens.hairline),
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(
+                      EditingBayTokens.cardRadius,
+                    ),
                   ),
                 ),
-                icon: Icon(_icons[dir]),
+                icon: Icon(_icons[dir], size: 16),
                 label: Text(
-                  '${_labels[dir]}${appliedDirection == dir ? ' ●' : ''}',
+                  '${_directionLabels[dir]}${appliedDirection == dir ? ' ●' : ''}',
                 ),
               ),
             ),
@@ -342,82 +520,104 @@ class _InspectorPushTransitionControlsState
         ? null
         : (existing['parameters'] as Map)['direction'];
     final last = _last;
-    return Column(
+    final dirText = _directionLabels[_direction] ?? _direction;
+    final badgeLabel = existing == null ? '待应用 · $dirText' : '已启用 · $dirText';
+    final badgeColor = existing == null
+        ? const Color(EditingBayTokens.textSecondary)
+        : const Color(EditingBayTokens.accent);
+
+    return _m21SectionCard(
       key: const Key('inspector-push-section'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const Divider(),
-        const Text(
-          '推镜转场 studio.fx/pushTransition@1.0.0',
-          style: TextStyle(fontWeight: FontWeight.w600),
-        ),
-        Text(
-          leftId == null
-              ? '未选中片段'
-              : '左片段：$leftId → 右片段：${rightId ?? "无相邻片段"}',
-          key: const Key('inspector-push-pair'),
-        ),
-        Text(
-          existing == null ? '当前切点：无推镜转场' : '当前切点：推镜 · $currentDir',
-          key: const Key('inspector-push-state'),
-        ),
-        _FourDirectionSelector(
-          keyPrefix: 'inspector-push-dir',
-          allowedDirections: doc.pushTransitionDirections,
-          selectedDirection: _direction,
-          appliedDirection: currentDir,
-          onSelect: (dir) => setState(() => _direction = dir),
-        ),
-        Row(
-          children: [
-            Expanded(
-              child: TextField(
-                key: const Key('inspector-push-before'),
-                controller: _before,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: '切点前（工程帧）'),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: TextField(
-                key: const Key('inspector-push-after'),
-                controller: _after,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: '切点后（工程帧）'),
-              ),
-            ),
-          ],
-        ),
-        Wrap(
-          spacing: 8,
-          runSpacing: 4,
-          children: [
-            FilledButton(
-              key: const Key('inspector-push-apply'),
-              style: FilledButton.styleFrom(minimumSize: _touch),
-              onPressed: _apply,
-              child: const Text('应用推镜转场'),
-            ),
-            OutlinedButton(
-              key: const Key('inspector-push-remove'),
-              style: _touchStyle,
-              onPressed: existing == null ? null : _remove,
-              child: const Text('移除推镜转场'),
-            ),
-          ],
-        ),
-        const Text(
-          '选择方向后点「应用」写入；与叠化 / 亮度擦除 / 变速曲线互斥时显示拒绝码。'
-          '不附加转场音频淡化。',
-          style: TextStyle(fontSize: 12),
-        ),
-        if (last != null)
-          Text(
-            last.message,
-            key: Key(last.ok ? 'inspector-push-status' : 'inspector-push-error'),
+      title: '推镜转场 studio.fx/pushTransition@1.0.0',
+      statusBadgeKey: const Key('inspector-push-status-badge'),
+      statusLabel: badgeLabel,
+      statusColor: badgeColor,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _m21InfoBanner(
+            key: const Key('inspector-push-pair'),
+            text: leftId == null
+                ? '未选中片段'
+                : '左片段：$leftId → 右片段：${rightId ?? "无相邻片段"}',
           ),
-      ],
+          const SizedBox(height: 6),
+          Text(
+            existing == null ? '当前切点：无推镜转场' : '当前切点：推镜 · $currentDir',
+            key: const Key('inspector-push-state'),
+            style: const TextStyle(
+              fontSize: 12,
+              color: Color(EditingBayTokens.textPrimary),
+            ),
+          ),
+          const SizedBox(height: 8),
+          _FourDirectionSelector(
+            keyPrefix: 'inspector-push-dir',
+            allowedDirections: doc.pushTransitionDirections,
+            selectedDirection: _direction,
+            appliedDirection: currentDir,
+            onSelect: (dir) => setState(() => _direction = dir),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  key: const Key('inspector-push-before'),
+                  controller: _before,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: '切点前（工程帧）'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: TextField(
+                  key: const Key('inspector-push-after'),
+                  controller: _after,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: '切点后（工程帧）'),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilledButton(
+                key: const Key('inspector-push-apply'),
+                style: _primaryTouchStyle(),
+                onPressed: _apply,
+                child: const Text('应用推镜转场'),
+              ),
+              OutlinedButton(
+                key: const Key('inspector-push-remove'),
+                style: _secondaryTouchStyle(),
+                onPressed: existing == null ? null : _remove,
+                child: const Text('移除推镜转场'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            '选择方向后点「应用」写入；与叠化 / 亮度擦除 / 变速曲线互斥时显示拒绝码。'
+            '不附加转场音频淡化。',
+            style: TextStyle(
+              fontSize: 11,
+              color: Color(EditingBayTokens.textSecondary),
+            ),
+          ),
+          if (last != null)
+            _m21FeedbackBanner(
+              key: Key(
+                last.ok ? 'inspector-push-status' : 'inspector-push-error',
+              ),
+              message: last.message,
+              ok: last.ok,
+            ),
+        ],
+      ),
     );
   }
 }
@@ -529,84 +729,104 @@ class _InspectorSlideTransitionControlsState
         ? null
         : (existing['parameters'] as Map)['direction'];
     final last = _last;
-    return Column(
+    final dirText = _directionLabels[_direction] ?? _direction;
+    final badgeLabel = existing == null ? '待应用 · $dirText' : '已启用 · $dirText';
+    final badgeColor = existing == null
+        ? const Color(EditingBayTokens.textSecondary)
+        : const Color(EditingBayTokens.accent);
+
+    return _m21SectionCard(
       key: const Key('inspector-slide-section'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const Divider(),
-        const Text(
-          '滑入覆盖转场 studio.fx/slideTransition@1.0.0',
-          style: TextStyle(fontWeight: FontWeight.w600),
-        ),
-        Text(
-          leftId == null
-              ? '未选中片段'
-              : '左片段：$leftId → 右片段：${rightId ?? "无相邻片段"}',
-          key: const Key('inspector-slide-pair'),
-        ),
-        Text(
-          existing == null ? '当前切点：无滑入覆盖转场' : '当前切点：滑入覆盖 · $currentDir',
-          key: const Key('inspector-slide-state'),
-        ),
-        _FourDirectionSelector(
-          keyPrefix: 'inspector-slide-dir',
-          allowedDirections: doc.slideTransitionDirections,
-          selectedDirection: _direction,
-          appliedDirection: currentDir,
-          onSelect: (dir) => setState(() => _direction = dir),
-        ),
-        Row(
-          children: [
-            Expanded(
-              child: TextField(
-                key: const Key('inspector-slide-before'),
-                controller: _before,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: '切点前（工程帧）'),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: TextField(
-                key: const Key('inspector-slide-after'),
-                controller: _after,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: '切点后（工程帧）'),
-              ),
-            ),
-          ],
-        ),
-        Wrap(
-          spacing: 8,
-          runSpacing: 4,
-          children: [
-            FilledButton(
-              key: const Key('inspector-slide-apply'),
-              style: FilledButton.styleFrom(minimumSize: _touch),
-              onPressed: _apply,
-              child: const Text('应用滑入覆盖（Slide）'),
-            ),
-            OutlinedButton(
-              key: const Key('inspector-slide-remove'),
-              style: _touchStyle,
-              onPressed: existing == null ? null : _remove,
-              child: const Text('移除 Slide'),
-            ),
-          ],
-        ),
-        const Text(
-          '选择方向后点「应用」写入；与推镜 / 叠化 / 亮度擦除 / 变速曲线互斥时显示拒绝码。'
-          '不附加转场音频淡化。',
-          style: TextStyle(fontSize: 12),
-        ),
-        if (last != null)
+      title: '滑入覆盖转场 studio.fx/slideTransition@1.0.0',
+      statusBadgeKey: const Key('inspector-slide-status-badge'),
+      statusLabel: badgeLabel,
+      statusColor: badgeColor,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _m21InfoBanner(
+            key: const Key('inspector-slide-pair'),
+            text: leftId == null
+                ? '未选中片段'
+                : '左片段：$leftId → 右片段：${rightId ?? "无相邻片段"}',
+          ),
+          const SizedBox(height: 6),
           Text(
-            last.message,
-            key: Key(
-              last.ok ? 'inspector-slide-status' : 'inspector-slide-error',
+            existing == null ? '当前切点：无滑入覆盖转场' : '当前切点：滑入覆盖 · $currentDir',
+            key: const Key('inspector-slide-state'),
+            style: const TextStyle(
+              fontSize: 12,
+              color: Color(EditingBayTokens.textPrimary),
             ),
           ),
-      ],
+          const SizedBox(height: 8),
+          _FourDirectionSelector(
+            keyPrefix: 'inspector-slide-dir',
+            allowedDirections: doc.slideTransitionDirections,
+            selectedDirection: _direction,
+            appliedDirection: currentDir,
+            onSelect: (dir) => setState(() => _direction = dir),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  key: const Key('inspector-slide-before'),
+                  controller: _before,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: '切点前（工程帧）'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: TextField(
+                  key: const Key('inspector-slide-after'),
+                  controller: _after,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: '切点后（工程帧）'),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilledButton(
+                key: const Key('inspector-slide-apply'),
+                style: _primaryTouchStyle(),
+                onPressed: _apply,
+                child: const Text('应用滑入覆盖（Slide）'),
+              ),
+              OutlinedButton(
+                key: const Key('inspector-slide-remove'),
+                style: _secondaryTouchStyle(),
+                onPressed: existing == null ? null : _remove,
+                child: const Text('移除 Slide'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            '选择方向后点「应用」写入；与推镜 / 叠化 / 亮度擦除 / 变速曲线互斥时显示拒绝码。'
+            '不附加转场音频淡化。',
+            style: TextStyle(
+              fontSize: 11,
+              color: Color(EditingBayTokens.textSecondary),
+            ),
+          ),
+          if (last != null)
+            _m21FeedbackBanner(
+              key: Key(
+                last.ok ? 'inspector-slide-status' : 'inspector-slide-error',
+              ),
+              message: last.message,
+              ok: last.ok,
+            ),
+        ],
+      ),
     );
   }
 }
@@ -718,84 +938,104 @@ class _InspectorWipeTransitionControlsState
         ? null
         : (existing['parameters'] as Map)['direction'];
     final last = _last;
-    return Column(
+    final dirText = _directionLabels[_direction] ?? _direction;
+    final badgeLabel = existing == null ? '待应用 · $dirText' : '已启用 · $dirText';
+    final badgeColor = existing == null
+        ? const Color(EditingBayTokens.textSecondary)
+        : const Color(EditingBayTokens.accent);
+
+    return _m21SectionCard(
       key: const Key('inspector-wipe-section'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const Divider(),
-        const Text(
-          '硬边擦除转场 studio.fx/wipeTransition@1.0.0',
-          style: TextStyle(fontWeight: FontWeight.w600),
-        ),
-        Text(
-          leftId == null
-              ? '未选中片段'
-              : '左片段：$leftId → 右片段：${rightId ?? "无相邻片段"}',
-          key: const Key('inspector-wipe-pair'),
-        ),
-        Text(
-          existing == null ? '当前切点：无硬边擦除转场' : '当前切点：硬边擦除 · $currentDir',
-          key: const Key('inspector-wipe-state'),
-        ),
-        _FourDirectionSelector(
-          keyPrefix: 'inspector-wipe-dir',
-          allowedDirections: doc.wipeTransitionDirections,
-          selectedDirection: _direction,
-          appliedDirection: currentDir,
-          onSelect: (dir) => setState(() => _direction = dir),
-        ),
-        Row(
-          children: [
-            Expanded(
-              child: TextField(
-                key: const Key('inspector-wipe-before'),
-                controller: _before,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: '切点前（工程帧）'),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: TextField(
-                key: const Key('inspector-wipe-after'),
-                controller: _after,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: '切点后（工程帧）'),
-              ),
-            ),
-          ],
-        ),
-        Wrap(
-          spacing: 8,
-          runSpacing: 4,
-          children: [
-            FilledButton(
-              key: const Key('inspector-wipe-apply'),
-              style: FilledButton.styleFrom(minimumSize: _touch),
-              onPressed: _apply,
-              child: const Text('应用硬边擦除（Wipe）'),
-            ),
-            OutlinedButton(
-              key: const Key('inspector-wipe-remove'),
-              style: _touchStyle,
-              onPressed: existing == null ? null : _remove,
-              child: const Text('移除 Wipe'),
-            ),
-          ],
-        ),
-        const Text(
-          '选择方向后点「应用」写入；与推镜 / 滑入覆盖 / 纯色过渡 / 叠化 / 亮度擦除 / 变速曲线互斥时显示拒绝码。'
-          '不附加转场音频淡化。',
-          style: TextStyle(fontSize: 12),
-        ),
-        if (last != null)
+      title: '硬边擦除转场 studio.fx/wipeTransition@1.0.0',
+      statusBadgeKey: const Key('inspector-wipe-status-badge'),
+      statusLabel: badgeLabel,
+      statusColor: badgeColor,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _m21InfoBanner(
+            key: const Key('inspector-wipe-pair'),
+            text: leftId == null
+                ? '未选中片段'
+                : '左片段：$leftId → 右片段：${rightId ?? "无相邻片段"}',
+          ),
+          const SizedBox(height: 6),
           Text(
-            last.message,
-            key: Key(
-              last.ok ? 'inspector-wipe-status' : 'inspector-wipe-error',
+            existing == null ? '当前切点：无硬边擦除转场' : '当前切点：硬边擦除 · $currentDir',
+            key: const Key('inspector-wipe-state'),
+            style: const TextStyle(
+              fontSize: 12,
+              color: Color(EditingBayTokens.textPrimary),
             ),
           ),
-      ],
+          const SizedBox(height: 8),
+          _FourDirectionSelector(
+            keyPrefix: 'inspector-wipe-dir',
+            allowedDirections: doc.wipeTransitionDirections,
+            selectedDirection: _direction,
+            appliedDirection: currentDir,
+            onSelect: (dir) => setState(() => _direction = dir),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  key: const Key('inspector-wipe-before'),
+                  controller: _before,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: '切点前（工程帧）'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: TextField(
+                  key: const Key('inspector-wipe-after'),
+                  controller: _after,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: '切点后（工程帧）'),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilledButton(
+                key: const Key('inspector-wipe-apply'),
+                style: _primaryTouchStyle(),
+                onPressed: _apply,
+                child: const Text('应用硬边擦除（Wipe）'),
+              ),
+              OutlinedButton(
+                key: const Key('inspector-wipe-remove'),
+                style: _secondaryTouchStyle(),
+                onPressed: existing == null ? null : _remove,
+                child: const Text('移除 Wipe'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            '选择方向后点「应用」写入；与推镜 / 滑入覆盖 / 纯色过渡 / 叠化 / 亮度擦除 / 变速曲线互斥时显示拒绝码。'
+            '不附加转场音频淡化。',
+            style: TextStyle(
+              fontSize: 11,
+              color: Color(EditingBayTokens.textSecondary),
+            ),
+          ),
+          if (last != null)
+            _m21FeedbackBanner(
+              key: Key(
+                last.ok ? 'inspector-wipe-status' : 'inspector-wipe-error',
+              ),
+              message: last.message,
+              ok: last.ok,
+            ),
+        ],
+      ),
     );
   }
 }
