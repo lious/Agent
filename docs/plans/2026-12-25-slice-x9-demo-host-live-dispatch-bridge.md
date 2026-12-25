@@ -103,3 +103,13 @@
 ## 8. 自审与文档修改记录
 
 - **R1 初稿与自审（2026-12-25，基线 `a0a75513`）**：核对 `apps/studio_demo/lib/main.dart`（L221–240）、`linux_audio_diagnostics_live_bridge.dart` 与 `CrossDeviceDispatchLiveSessionController` 实码签名，确认严格 4 文件、100% Web-safe、不改 `pubspec.yaml`，与在途 AG1 / C8 / M11 / A11 严格零文件冲突；剪映交互对齐、4 条永久诚实锁、T1–T5 验收与两组总清单完整，提请 `@啾啾` `@字幕导出` `@音频` `@美术设计` 4/4 审查。
+
+## 8. TDD 验证记录（仅云端 Linux Flutter Widget 口径）
+- **规划 R1 4/4 通过**：`@字幕导出` / `@啾啾` / `@美术设计` / `@音频` 全票通过（`c379e2d6`）。
+- **严格 RED → GREEN**：
+  - RED：先落盘 `apps/studio_demo/test/cross_device_dispatch_live_bridge_x9_20261225_test.dart`（T1–T5），未实现桥接前 `flutter test` 编译失败（`EXIT=1`）。
+  - GREEN：新增 `apps/studio_demo/lib/cross_device_dispatch_live_bridge.dart`（100% Web-safe、`isWebHost: kIsWeb` fail-closed、幂等 `dispose()`、4 条永久诚实锁），最小化接线 `apps/studio_demo/lib/main.dart`。
+- **实跑结果（仅云端 Linux）**：
+  - `flutter analyze --no-pub lib/cross_device_dispatch_live_bridge.dart test/cross_device_dispatch_live_bridge_x9_20261225_test.dart`：`No issues found!`
+  - 串行回归 `flutter test --no-pub --concurrency=1`：X9 `5/5` + A10 `5/5` + `platform_host_scaffolds` `2/2` = **`12/12 All tests passed!`**
+  - 红线扫描：`REDLINE_HITS=0`；不宣称六平台真机完成，`directRtcAvailable == false`、`sixPlatformVerified == false`、`previewExportConsistent == false`、`verifiedOnLinuxOnly == true`。
