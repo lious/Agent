@@ -97,3 +97,8 @@ flutter test --no-pub --concurrency=1 \
 ## 8. 自审与修改记录
 
 - **R1（2026-12-25，基线 `322df4ad`）**：自审确认严格 4 文件、零新增导入、100% Web-safe、向后兼容、与在途 U9 / A10 / M10 / C7 严格零文件冲突；显式守卫 `crossDeviceLiveBundleListenable == null` 时不向 `DevicePairingPanel` 透传 `onResetCrossDeviceLiveTelemetry`；剪映交互对齐、永久诚实锁与 T1–T5 验收完整，提请 4/4 同伴审查。
+- **TDD 编码与验证实录（2026-12-25，齐 4/4 后执行：字幕导出 / 啾啾 / 美术设计 / 音频全票通过 R1 `664da110`）**：
+  - 已落实 `@啾啾` 对 T5 静态扫描的非阻塞提醒（保留 `dart:io`/`dart:ffi`/`dart:isolate`/`dart:html`/`package:studio_sdk/studio_sdk.dart`/`syncLock` 守卫）。
+  - 纯净 RED：`flutter test --no-pub --concurrency=1 test/cross_device_dispatch_shell_live_wiring_x8_20261225_test.dart` → `PURE_RED_EXIT_CODE=1`（仅报 `StudioDesktopShellApp` 与 `ShellPanelControllers` 缺少 `crossDeviceLiveBundleListenable` / `onResetCrossDeviceLiveTelemetry` 命名参数）。
+  - GREEN & 静态分析：`flutter analyze --no-pub lib/studio_desktop_shell_app.dart lib/shell_panel_host.dart test/cross_device_dispatch_shell_live_wiring_x8_20261225_test.dart` → `No issues found!`。
+  - 串行回归（仅云端 Linux Flutter Widget 口径）：X8 `5/5` + X7 `5/5` + X6 `6/6` + A9 `5/5` + `main_shell_p0a_diagnostics_entrypoints_20261219` `4/4` + `xd10_shell_diagnostics_bridge_20261219` `5/5` = `30/30 All tests passed!`。

@@ -152,6 +152,8 @@ class StudioDesktopShellApp extends StatefulWidget {
     this.captionDeliveryDiagnostics,
     this.captionDeliveryDiagnosticsResolver,
     this.crossDeviceDiagnostics,
+    this.crossDeviceLiveBundleListenable,
+    this.onResetCrossDeviceLiveTelemetry,
     this.computeTelemetry,
     this.computeTelemetryEvents,
     this.saveDebounceIdle = const Duration(seconds: 1),
@@ -261,6 +263,9 @@ class StudioDesktopShellApp extends StatefulWidget {
   final CaptionDeliveryDiagnosticsData? captionDeliveryDiagnostics;
   final CaptionDeliveryDiagnosticsResolver? captionDeliveryDiagnosticsResolver;
   final CrossDeviceDiagnosticsData? crossDeviceDiagnostics;
+  final ValueListenable<CrossDeviceDispatchLiveBundle?>?
+      crossDeviceLiveBundleListenable;
+  final VoidCallback? onResetCrossDeviceLiveTelemetry;
   final ComputeSessionTelemetryInputs? computeTelemetry;
   final Stream<ComputeSessionTelemetryInputs?>? computeTelemetryEvents;
   final Stream<Map<String, Object?>>? computeLiveEvents;
@@ -494,6 +499,8 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
       captionDeliveryDiagnosticsResolver:
           widget.captionDeliveryDiagnosticsResolver,
       crossDeviceDiagnostics: widget.crossDeviceDiagnostics,
+      crossDeviceLiveBundleListenable: widget.crossDeviceLiveBundleListenable,
+      onResetCrossDeviceLiveTelemetry: widget.onResetCrossDeviceLiveTelemetry,
       computeTelemetry: widget.computeTelemetry,
       computeTelemetryEvents: widget.computeTelemetryEvents,
       handoffMediaProbe: widget.mediaProbe,
