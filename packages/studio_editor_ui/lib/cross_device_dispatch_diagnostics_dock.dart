@@ -5,8 +5,10 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_editor_ui/cross_device_audit_handoff_comparator_strip.dart';
 import 'package:studio_editor_ui/cross_device_chunk_assembly_strip.dart';
@@ -122,6 +124,46 @@ class CrossDeviceDiagnosticsData {
       auditTrail != null ||
       wireMesh != null ||
       chaosReport != null;
+
+  List<String> get activeStripIds => <String>[
+    if (partitionRequest != null) 'workload_partition',
+    if (chunkAssembler != null) 'chunk_assembly',
+    if (partitionPlan != null && assemblyReport != null) 'chunk_retry_orchestrator',
+    if (retryPlan != null) 'workload_checkpoint_resume',
+    if (heartbeats != null || activeLeases != null) 'lease_watchdog',
+    if (multiWorkloads != null && multiWorkloads!.isNotEmpty) 'multi_workload_scheduler',
+    if (finalizationReceipts != null && finalizationReceipts!.isNotEmpty) 'execution_finalizer',
+    if (baselineAuditBundle != null && candidateAuditBundle != null) 'audit_handoff_comparator',
+    if (watchdogReport != null && quarantinePolicy != null) 'peer_quarantine',
+    if (fleetSummary != null ||
+        fleetRemediationPlan != null ||
+        fleetExecutionReport != null ||
+        fleetCoordinatorSyncReport != null ||
+        controlLoopSnapshot != null ||
+        liveTransportBridge != null ||
+        auditTrail != null ||
+        wireMesh != null ||
+        chaosReport != null)
+      'fleet_diagnostics',
+  ];
+
+  Map<String, Object?> toDeterministicEvidenceMap({
+    ComputeSessionDiagnosticsSnapshot? diagnosticsSnapshot,
+    bool liveBound = false,
+  }) => CrossDeviceDispatchDiagnosticsDock.buildDeterministicEvidenceMap(
+    this,
+    diagnosticsSnapshot: diagnosticsSnapshot,
+    liveBound: liveBound,
+  );
+
+  String toDeterministicEvidenceJson({
+    ComputeSessionDiagnosticsSnapshot? diagnosticsSnapshot,
+    bool liveBound = false,
+  }) => CrossDeviceDispatchDiagnosticsDock.buildDeterministicEvidenceJson(
+    this,
+    diagnosticsSnapshot: diagnosticsSnapshot,
+    liveBound: liveBound,
+  );
 
   static const ComputePeerQuarantinePolicy _defaultQuarantinePolicy =
       ComputePeerQuarantinePolicy(
@@ -465,6 +507,82 @@ class CrossDeviceDispatchDiagnosticsDock extends StatefulWidget {
   static const Key resetLiveButtonKey = Key(
     'cross-device-dispatch-live-reset-button',
   );
+  static const Key evidenceToggleKey = Key(
+    'cross-device-dispatch-evidence-json-toggle',
+  );
+  static const Key evidenceCopyButtonKey = Key(
+    'cross-device-dispatch-evidence-json-copy-button',
+  );
+  static const Key evidenceJsonPreviewKey = Key(
+    'cross-device-dispatch-evidence-json-preview',
+  );
+  static const Key evidenceCopiedBadgeKey = Key(
+    'cross-device-dispatch-evidence-json-copied-badge',
+  );
+
+  static const String evidenceSchemaVersion =
+      'studio.crossDeviceDispatchEvidenceSummary.v1';
+
+  static Map<String, Object?> buildDeterministicEvidenceMap(
+    CrossDeviceDiagnosticsData? data, {
+    ComputeSessionDiagnosticsSnapshot? diagnosticsSnapshot,
+    bool liveBound = false,
+  }) {
+    final peers = data?.peers ?? const <ComputePeerCapabilityProfile>[];
+    final onlinePeerCount = peers.where((p) => p.online).length;
+    final acceptsRemotePeerCount = peers
+        .where((p) => p.online && p.acceptsRemoteJobs)
+        .length;
+    return <String, Object?>{
+      'schema': evidenceSchemaVersion,
+      'liveBound': liveBound,
+      'hasAnyArtifact': data?.hasAnyArtifact ?? false,
+      'initialRole': (data?.initialRole ?? ComputeSessionRole.standalone).name,
+      'peerCount': peers.length,
+      'onlinePeerCount': onlinePeerCount,
+      'acceptsRemotePeerCount': acceptsRemotePeerCount,
+      'activeStripIds': data?.activeStripIds ?? const <String>[],
+      'diagnosticsSnapshot': diagnosticsSnapshot == null
+          ? null
+          : <String, Object?>{
+              'executionMode': diagnosticsSnapshot.executionMode.name,
+              'onlinePeerCount': diagnosticsSnapshot.onlinePeerCount,
+              'availableRemoteWorkerCount':
+                  diagnosticsSnapshot.availableRemoteWorkerCount,
+              'gplBlockedPeerCount': diagnosticsSnapshot.gplBlockedPeerCount,
+              'queuedJobs': diagnosticsSnapshot.queuedJobs,
+              'runningJobs': diagnosticsSnapshot.runningJobs,
+              'completedJobs': diagnosticsSnapshot.completedJobs,
+              'cancelledJobs': diagnosticsSnapshot.cancelledJobs,
+              'rejectedLiveEventCount':
+                  diagnosticsSnapshot.rejectedLiveEventCount,
+              'lastLiveErrorCode': diagnosticsSnapshot.lastLiveErrorCode,
+              'fallbackReason': diagnosticsSnapshot.fallbackReason,
+              'snapshotDigest': diagnosticsSnapshot.snapshotDigest,
+            },
+      'honestyLocks': const <String, Object?>{
+        'directRtcAvailable': false,
+        'sixPlatformVerified': false,
+        'previewExportConsistent': false,
+        'physicalPresentationVerified': false,
+        'verifiedOnCloudLinuxOnly': true,
+        'i016ToI019Status': 'planned',
+        'i020Status': 'partial',
+      },
+    };
+  }
+
+  static String buildDeterministicEvidenceJson(
+    CrossDeviceDiagnosticsData? data, {
+    ComputeSessionDiagnosticsSnapshot? diagnosticsSnapshot,
+    bool liveBound = false,
+  }) => const JsonEncoder.withIndent('  ').convert(
+    buildDeterministicEvidenceMap(
+      data,
+      diagnosticsSnapshot: diagnosticsSnapshot,
+      liveBound: liveBound,
+    ),
+  );
 
   static const List<String> honestyLocks = <String>[
     '直接 RTC 不可用（托管网络策略）',
@@ -490,6 +608,172 @@ class _CrossDeviceDispatchDiagnosticsDockState
     extends State<CrossDeviceDispatchDiagnosticsDock> {
   late bool _expanded = widget.initiallyExpanded;
   bool _digestExpanded = false;
+  bool _evidenceExpanded = false;
+  bool _evidenceCopied = false;
+
+  Widget _buildEvidenceSection({
+    required CrossDeviceDiagnosticsData? data,
+    required ComputeSessionDiagnosticsSnapshot? diagnosticsSnapshot,
+    required bool liveBound,
+  }) {
+    final evidenceJson =
+        CrossDeviceDispatchDiagnosticsDock.buildDeterministicEvidenceJson(
+          data,
+          diagnosticsSnapshot: diagnosticsSnapshot,
+          liveBound: liveBound,
+        );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              InkWell(
+                key: CrossDeviceDispatchDiagnosticsDock.evidenceToggleKey,
+                onTap: () => setState(() => _evidenceExpanded = !_evidenceExpanded),
+                borderRadius: BorderRadius.circular(6),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: 48,
+                    minWidth: 48,
+                  ),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(EditingBayTokens.surface),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(
+                        color: const Color(EditingBayTokens.hairline),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          _evidenceExpanded
+                              ? Icons.expand_less
+                              : Icons.data_object,
+                          size: 16,
+                          color: const Color(EditingBayTokens.textPrimary),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          _evidenceExpanded ? '收起调度证据 JSON' : '展开调度证据 JSON',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: Color(EditingBayTokens.textPrimary),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              InkWell(
+                key: CrossDeviceDispatchDiagnosticsDock.evidenceCopyButtonKey,
+                onTap: () async {
+                  await Clipboard.setData(ClipboardData(text: evidenceJson));
+                  if (!mounted) return;
+                  setState(() => _evidenceCopied = true);
+                },
+                borderRadius: BorderRadius.circular(6),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: 48,
+                    minWidth: 48,
+                  ),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(EditingBayTokens.surface),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(
+                        color: const Color(EditingBayTokens.hairline),
+                      ),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.copy,
+                          size: 16,
+                          color: Color(EditingBayTokens.textPrimary),
+                        ),
+                        SizedBox(width: 6),
+                        Text(
+                          '复制调度证据 JSON',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: Color(EditingBayTokens.textPrimary),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              if (_evidenceCopied)
+                Container(
+                  key: CrossDeviceDispatchDiagnosticsDock.evidenceCopiedBadgeKey,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(EditingBayTokens.surface),
+                    borderRadius: BorderRadius.circular(4),
+                    border: Border.all(
+                      color: const Color(EditingBayTokens.statusOk),
+                    ),
+                  ),
+                  child: const Text(
+                    '已复制 JSON',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: Color(EditingBayTokens.statusOk),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          if (_evidenceExpanded) ...[
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(EditingBayTokens.surface),
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(
+                  color: const Color(EditingBayTokens.hairline),
+                ),
+              ),
+              child: SelectableText(
+                evidenceJson,
+                key: CrossDeviceDispatchDiagnosticsDock.evidenceJsonPreviewKey,
+                style: const TextStyle(
+                  fontFamily: 'monospace',
+                  fontSize: 11,
+                  color: Color(EditingBayTokens.textPrimary),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 
   int _stateColor(ComputeDiagnosticsDataState state) => switch (state) {
     ComputeDiagnosticsDataState.live => EditingBayTokens.statusOk,
@@ -808,6 +1092,11 @@ class _CrossDeviceDispatchDiagnosticsDockState
                         ),
                       ),
                     ),
+                  _buildEvidenceSection(
+                    data: d,
+                    diagnosticsSnapshot: diagnosticsSnapshot,
+                    liveBound: widget.bundleListenable != null,
+                  ),
                   if (diagnosticsSnapshot != null)
                     _buildReadinessCard(diagnosticsSnapshot),
                   !hasAny
