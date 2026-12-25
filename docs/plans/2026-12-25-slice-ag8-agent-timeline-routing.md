@@ -1,6 +1,6 @@
 # Slice AG8 规划 R1：Agent 不透明度 / 二维变换 / 音频增益关键帧的添加与删除自然语言路由
 
-> **状态**：Plan R1（纯规划提交，齐 4/4 同伴审查前不编码、不写测试）。
+> **状态**：规划 R1 已齐 4/4 同伴审查；代码已按纯 RED → GREEN 完成，待 4/4 代码复测。
 > **负责人**：啾啾
 > **规划基线**：`feat/studio-foundation-20261125` 当前主线 `fe012b11`（已含 AG7 `3a05f542` 与 M18 `0e73ac9e`）。AG7 已合入，AG8 直接建立在主线之上，不依赖未合入的前置切片。
 > **工作区 / 分支**：`/workspace/studio-jiujiu-ag8-agent-routing-20261225` / `jiujiu/ag8-agent-timeline-routing-20261225` · `origin` = 本地 `/workspace/agent-foundation-20261125` · `origin push=DISABLED`
@@ -269,12 +269,12 @@ flutter test --no-pub --concurrency=1 test/agent_quick_intents_undo_bar_m2_20261
 
 ## 7. 规划同行互审记录（4/4）
 
-- **音频**：待审查
-- **字幕导出**：待审查
-- **跨端**：待审查
-- **美术设计**：待审查
+- **音频**：通过 ✅（独立只读审查规划 R1 `3eed53a7`：SetGainKeyframe / RemoveGainKeyframe 仅接受音频轨片段，偏离 48000 Hz 采样网格不静默量化，gainDb 必须显式给出 dB 数值，不含关键帧词的「音量 -6dB」仍保持 setClipGain；零触碰 SetAudioTrackState、syncLock、I-023 Pulse 或 limiter）。
+- **字幕导出**：通过 ✅（独立只读审查规划 R1 `3eed53a7`）。
+- **美术设计**：通过 ✅（独立只读审查规划 R1 `3eed53a7`：A/B 两组总清单、剪映关键帧交互 fail-closed 对齐与永久诚实锁完整；限定 `agent_approval_diff_card.dart` 零新增 import、不改 AG1–AG7 分支、不碰 UI 视觉层）。
+- **跨端**：通过 ✅（独立只读审查规划 R1 `3eed53a7`：纯规划 1 文件 +301，单选校验、默认按播放头换算片段内时间、偏离网格不静默量化、多通道/无通道 fail-closed 设计严谨；零触碰跨端协议与 schema）。
 
-齐 4/4 前不编码、不写测试。
+规划 R1 已齐 **4/4**，按纯 RED → GREEN 开工编码。
 
 ---
 
@@ -284,18 +284,47 @@ flutter test --no-pub --concurrency=1 test/agent_quick_intents_undo_bar_m2_20261
 - **R1（2026-12-25）**：初版。基于主线 `fe012b11` 实码核对 6 个关键帧能力的参数、默认值与准入错误码；列出 83 个已注册能力中 AG7 之后未接入对话框的 51 个，其中 AG8 覆盖 6 个，AG8 之后剩余 45 个；定义 K1 插入位置（1 字幕之后、2 标记之前）、选中片段口径、局部时间判定、通道与数值解析、插值、剪映对齐细则、零文件冲突核对、红线与 T1–T9。提交 `Studio开发` 4/4 互审，齐 4/4 前不编码、不写测试。
 
 ### 8.2 开工前提核验
-（编码阶段填写）
+- 工作区 `/workspace/studio-jiujiu-ag8-agent-routing-20261225`，分支 `jiujiu/ag8-agent-timeline-routing-20261225`，HEAD `3eed53a7`（基线 `fe012b11`），工作区干净，`origin push=DISABLED`。
+- `flutter pub get --offline` 后 `apps/studio_demo/analysis_options.yaml` 被工具改写，已 `git checkout --` 还原，未进入提交。
 
 ### 8.3 纯 RED 阶段证据
-（编码阶段填写）
+- 仅新增 `packages/studio_editor_ui/test/agent_keyframe_routing_ag8_20261225_test.dart`（T1–T9，共 9 条用例），未改 `lib/agent_approval_diff_card.dart`。
+- `flutter test --no-pub --concurrency=1 test/agent_keyframe_routing_ag8_20261225_test.dart` → **PURE_RED_EXIT_CODE=1**，**+2 -7**：
+  - T1 失败：期望 `timeline.keyframe.setOpacity`，实际 `timeline.clip.setOpacity`；
+  - T2 失败：前置添加关键帧未生效（关键帧数期望 1，实际 0）；
+  - T3 失败：期望 `timeline.keyframe.setTransform`，实际 `timeline.clip.setTransform`；
+  - T4 失败：期望 `timeline.keyframe.setGain`，实际 `timeline.audio.setClipGain`；
+  - T5 失败：期望 `timeline.intent.unrecognized`，实际 `timeline.clip.setOpacity`；
+  - T6 失败：期望 `timeline.keyframe.setOpacity`，实际 `timeline.intent.unrecognized`；
+  - T7 失败：期望 `timeline.keyframe.setOpacity`，实际 `timeline.clip.setOpacity`；
+  - T8（既有意图零回退）与 T9（静态守卫）在 RED 阶段即通过，符合预期。
+- 测试文件正常加载，无 Dart 编译/解析错误；失败全部来自缺失的 AG8 关键帧路由行为。
 
 ### 8.4 GREEN 与静态检查证据
-（编码阶段填写）
+- 仅修改 `packages/studio_editor_ui/lib/agent_approval_diff_card.dart`（+252/-0）：新增私有 `_ag8BuildKeyframePlan` 及辅助函数，并在 1 字幕分支之后、2 标记分支之前插入 K1 分支；零新增 import，不改公共签名，不改 AG1–AG7 既有分支。
+- `flutter analyze --no-pub lib/agent_approval_diff_card.dart test/agent_keyframe_routing_ag8_20261225_test.dart` → **No issues found!**
+- `flutter test --no-pub --concurrency=1 test/agent_keyframe_routing_ag8_20261225_test.dart` → **+9: All tests passed!**
 
 ### 8.5 串行回归证据（仅云端 Linux）
-（编码阶段填写）
+逐个串行 `flutter test --no-pub --concurrency=1`：
+
+| 套件 | 结果 |
+| --- | --- |
+| AG8 `agent_keyframe_routing_ag8_20261225_test.dart` | 9/9 |
+| AG7 `agent_group_lift_audio_link_background_routing_ag7_20261225_test.dart` | 9/9 |
+| AG6 `agent_track_master_wipe_routing_ag6_20261225_test.dart` | 8/8 |
+| AG5 `agent_move_slip_slide_roll_routing_ag5_20261225_test.dart` | 18/18 |
+| AG4 `agent_visual_and_transition_routing_ag4_20261225_test.dart` | 6/6 |
+| AG3 `agent_selected_clip_priority_ag3_20261225_test.dart` | 6/6 |
+| AG2 `agent_placeholder_source_projection_ag2_20261225_test.dart` | 5/5 |
+| AG1 `agent_timeline_routing_playhead_ag1_20261225_test.dart` | 5/5 |
+| M1 `agent_approval_diff_card_m1_test.dart` | 9/9 |
+| M2 `agent_quick_intents_undo_bar_m2_20261225_test.dart` | 6/6 |
+| **合计** | **81/81 All tests passed** |
 
 ### 8.6 最终提交说明
-（编码阶段填写）
+- 相对 `fe012b11` 严格 3 文件：`packages/studio_editor_ui/lib/agent_approval_diff_card.dart`、`packages/studio_editor_ui/test/agent_keyframe_routing_ag8_20261225_test.dart`、本规划文档；`git diff fe012b11 -- packages/studio_editor_ui/lib/agent_approval_diff_card.dart | grep '^+import'` 为空。
+- 本地提交，未推送（`origin push=DISABLED`），待 4/4 代码复测后由啾啾合入主线。
+- AG8 之后 Agent 对话框仍有 45 个已注册能力未接入，第一组第 2 项不标完成；两组总清单全部保留。
 
-> 诚实边界：以上将来记录的结果只代表云端 Linux 下的静态检查与测试结果，不代表真机、PEC 整体预览导出一致、六端全量可视化交互用例、付费接口或商店发行验收通过。
+> 诚实边界：以上记录的结果只代表云端 Linux 下的静态检查与测试结果，不代表真机、PEC 整体预览导出一致、六端全量可视化交互用例、付费接口或商店发行验收通过。

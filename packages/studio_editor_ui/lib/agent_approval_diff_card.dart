@@ -631,6 +631,241 @@ AgentHarness createWorkbenchAgentHarness({
   );
 }
 
+// ---------------------------------------------------------------------------
+// AG8 K1: opacity / transform (single channel) / gain keyframe routing.
+// Fail-closed: exactly one valid selected clip; keyframe time defaults to the
+// playhead converted to clip-local time (clip end allowed); explicit times are
+// accepted only when marked 片段内 / 局部 / local; off-grid times are passed
+// through unchanged so the document layer reports KEYFRAME_NOT_ON_FRAME /
+// KEYFRAME_NOT_ON_SAMPLE.
+// ---------------------------------------------------------------------------
+
+final RegExp _ag8FrameTimeRe = RegExp(
+  r'(?<![\d.])(\d+)\s*(?:帧|frames?\b)',
+  caseSensitive: false,
+);
+final RegExp _ag8MsTimeRe = RegExp(
+  r'(?<![\d.])(\d+(?:\.\d+)?)\s*(?:毫秒|ms\b)',
+  caseSensitive: false,
+);
+final RegExp _ag8SecTimeRe = RegExp(
+  r'(?<![\d.])(\d+(?:\.\d+)?)\s*(?:秒钟|秒|secs?\b|s\b)',
+  caseSensitive: false,
+);
+
+class _Ag8TimeScan {
+  _Ag8TimeScan(this.times, this.stripped, this.malformed);
+  final List<Q> times;
+  final String stripped;
+  final bool malformed;
+}
+
+_Ag8TimeScan _ag8ScanTimes(String input, FrameRate fps) {
+  final times = <Q>[];
+  var malformed = false;
+  var stripped = input;
+  stripped = stripped.replaceAllMapped(_ag8FrameTimeRe, (m) {
+    times.add(fps.frameTime(BigInt.parse(m.group(1)!)));
+    return ' ';
+  });
+  stripped = stripped.replaceAllMapped(_ag8MsTimeRe, (m) {
+    final q = _decimalStringToNonNegativeQ(m.group(1)!, divideBy: BigInt.from(1000));
+    if (q == null) {
+      malformed = true;
+    } else {
+      times.add(q);
+    }
+    return ' ';
+  });
+  stripped = stripped.replaceAllMapped(_ag8SecTimeRe, (m) {
+    final q = _decimalStringToNonNegativeQ(m.group(1)!);
+    if (q == null) {
+      malformed = true;
+    } else {
+      times.add(q);
+    }
+    return ' ';
+  });
+  return _Ag8TimeScan(times, stripped, malformed);
+}
+
+bool _ag8Has(String text, String lower, List<String> words) {
+  for (final w in words) {
+    if (text.contains(w) || lower.contains(w)) return true;
+  }
+  return false;
+}
+
+const Map<String, List<String>> _ag8TransformChannels = {
+  'translateX': ['水平位置', '横向位置', 'x 位置', 'x位置', 'position x', 'translate x', 'translatex'],
+  'translateY': ['垂直位置', '纵向位置', 'y 位置', 'y位置', 'position y', 'translate y', 'translatey'],
+  'scaleX': ['水平缩放', '横向缩放', 'scale x', 'scalex'],
+  'scaleY': ['垂直缩放', '纵向缩放', 'scale y', 'scaley'],
+  'rotationDeg': ['旋转', '角度', 'rotation', 'rotate'],
+  'anchorX': ['水平锚点', '锚点 x', '锚点x', 'anchor x', 'anchorx'],
+  'anchorY': ['垂直锚点', '锚点 y', '锚点y', 'anchor y', 'anchory'],
+};
+
+final RegExp _ag8NumberRe = RegExp(r'(?<![\d.])([+-]?\d+(?:\.\d+)?)');
+
+List<String> _ag8Numbers(String text) =>
+    [for (final m in _ag8NumberRe.allMatches(text)) m.group(1)!];
+
+/// Returns the single-step keyframe plan, or null to fail closed.
+TimelineEditPlan? _ag8BuildKeyframePlan({
+  required String trimmed,
+  required String lower,
+  required Map<String, dynamic> json,
+  required List<({String id, String kind, Map item})> selected,
+  required Q? playhead,
+  required TimelineEditPlan Function(String, String, Map<String, Object?>) step,
+}) {
+  // Target: exactly one valid selected clip (AG5 selection口径).
+  if (selected.length != 1) return null;
+  final target = selected.single;
+
+  // Interpolation.
+  final wantsHold = _ag8Has(trimmed, lower, ['保持', '阶跃', 'hold']);
+  final wantsLinear = _ag8Has(trimmed, lower, ['线性', 'linear']);
+  final wantsEase = _ag8Has(trimmed, lower, ['缓动', '缓入', '缓出', 'ease', 'easing']);
+  if (wantsEase) return null;
+  if (wantsHold && wantsLinear) return null;
+
+  // Time.
+  final fps = _rootSequenceFrameRate(json);
+  final scan = _ag8ScanTimes(trimmed, fps);
+  if (scan.malformed) return null;
+  final markedLocal = _ag8Has(trimmed, lower, ['片段内', '局部', 'local']);
+  Q? localTime;
+  if (scan.times.isNotEmpty) {
+    if (!markedLocal) return null;
+    if (scan.times.length != 1) return null;
+    localTime = scan.times.single;
+  } else {
+    if (playhead == null) return null;
+    final range = target.item['timelineRange'];
+    if (range is! Map) return null;
+    final rawStart = range['start'];
+    final rawDur = range['duration'];
+    if (rawStart is! Map || rawDur is! Map) return null;
+    final start = Q.fromJson(Map<String, dynamic>.from(rawStart));
+    final dur = Q.fromJson(Map<String, dynamic>.from(rawDur));
+    final end = start + dur;
+    if (playhead < start || playhead > end) return null;
+    localTime = playhead - start;
+  }
+
+  final text = scan.stripped;
+  final textLower = text.toLowerCase();
+
+  // Add vs remove.
+  final isRemove = _ag8Has(trimmed, lower, ['删除', '删掉', '移除', '去掉', 'remove', 'delete']);
+
+  // Channel.
+  final isOpacity = _ag8Has(text, textLower, ['不透明度', '透明度', 'opacity']);
+  final isGain = _ag8Has(text, textLower, ['音量', '增益', 'gain', '分贝', 'db']);
+  final transformHits = <String>[];
+  for (final entry in _ag8TransformChannels.entries) {
+    if (_ag8Has(text, textLower, entry.value)) transformHits.add(entry.key);
+  }
+  final bareTransform = _ag8Has(
+    text,
+    textLower,
+    ['缩放', '放大', '缩小', 'scale', '位置', '移动', 'position', '锚点', 'anchor'],
+  );
+  final isTransform = transformHits.isNotEmpty || bareTransform;
+  final categories = (isOpacity ? 1 : 0) + (isGain ? 1 : 0) + (isTransform ? 1 : 0);
+  if (categories != 1) return null;
+
+  String? param;
+  if (isTransform) {
+    if (transformHits.length != 1) return null;
+    param = transformHits.single;
+  }
+
+  final args = <String, Object?>{
+    'clipId': target.id,
+    'localTime': localTime.toJson(),
+  };
+  if (param != null) args['param'] = param;
+
+  String capabilityId;
+  String stepId;
+  if (isRemove) {
+    if (isOpacity) {
+      capabilityId = 'timeline.keyframe.removeOpacity';
+      stepId = 's1-keyframe-remove-opacity';
+    } else if (isGain) {
+      capabilityId = 'timeline.keyframe.removeGain';
+      stepId = 's1-keyframe-remove-gain';
+    } else {
+      capabilityId = 'timeline.keyframe.removeTransform';
+      stepId = 's1-keyframe-remove-transform';
+    }
+    return step(stepId, capabilityId, args);
+  }
+
+  // Values for add.
+  if (isOpacity) {
+    final pct = RegExp(r'(?<![\d.])([+-]?\d+(?:\.\d+)?)\s*%').allMatches(text).toList();
+    final nums = _ag8Numbers(text);
+    if (nums.length != 1) return null;
+    double? value;
+    if (pct.isNotEmpty) {
+      if (pct.length != 1) return null;
+      final n = double.tryParse(pct.single.group(1)!);
+      if (n == null || !n.isFinite || n < 0.0 || n > 100.0) return null;
+      value = n / 100.0;
+    } else {
+      final n = double.tryParse(nums.single);
+      if (n == null || !n.isFinite || n < 0.0 || n > 1.0) return null;
+      value = n;
+    }
+    args['value'] = value;
+    capabilityId = 'timeline.keyframe.setOpacity';
+    stepId = 's1-keyframe-set-opacity';
+  } else if (isGain) {
+    final dbMatches = RegExp(
+      r'(?<![\d.])([+-]?\d+(?:\.\d+)?)\s*(?:dB|db|DB|分贝)',
+    ).allMatches(text).toList();
+    if (dbMatches.length != 1) return null;
+    final raw = dbMatches.single.group(1)!;
+    var value = double.tryParse(raw);
+    if (value == null || !value.isFinite) return null;
+    final hasExplicitSign = raw.startsWith('+') || raw.startsWith('-');
+    if (!hasExplicitSign) {
+      if (_ag8Has(trimmed, lower, ['降低', '压低', '减小', '调低', '降音'])) {
+        value = -value;
+      } else if (_ag8Has(trimmed, lower, ['提高', '增大', '调高'])) {
+        value = value.abs();
+      }
+    }
+    // Out of [-96, 12] is routed as-is; the document layer returns
+    // AUDIO_PARAMETER_RANGE.
+    args['gainDb'] = value;
+    capabilityId = 'timeline.keyframe.setGain';
+    stepId = 's1-keyframe-set-gain';
+  } else {
+    final nums = _ag8Numbers(text);
+    if (nums.length != 1) return null;
+    final raw = nums.single;
+    final n = double.tryParse(raw);
+    if (n == null || !n.isFinite) return null;
+    double value = n;
+    if (param == 'scaleX' || param == 'scaleY') {
+      final pct = RegExp(r'(?<![\d.])([+-]?\d+(?:\.\d+)?)\s*%').firstMatch(text);
+      if (pct != null) value = n / 100.0;
+    }
+    // Range errors are left to the document layer.
+    args['value'] = value;
+    capabilityId = 'timeline.keyframe.setTransform';
+    stepId = 's1-keyframe-set-transform';
+  }
+
+  if (wantsHold) args['interpolation'] = 'hold';
+  return step(stepId, capabilityId, args);
+}
+
 /// Maps a user's natural-language editing intent into a dry-run
 /// [TimelineEditPlan] targeting registered capabilities in
 /// [TimelineCapabilityCatalog.defaults].
@@ -1055,6 +1290,23 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
         ),
       ],
     );
+  }
+
+  // K1 (AG8). Keyframe intent -> timeline.keyframe.* (placed after 1 caption
+  // and before 2 marker, so 「关键帧打点」 never falls into marker.set and
+  // 「删除…关键帧」 never falls into clip.delete). Once the prompt mentions
+  // 关键帧 / keyframe, incomplete or ambiguous requests fail closed here and
+  // never fall through to later branches.
+  if (trimmed.contains('关键帧') || lower.contains('keyframe')) {
+    final ag8Plan = _ag8BuildKeyframePlan(
+      trimmed: trimmed,
+      lower: lower,
+      json: json,
+      selected: ag5ValidSelected,
+      playhead: playhead,
+      step: ag6Step,
+    );
+    return ag8Plan ?? unrecognizedPlan();
   }
 
   // 2. Marker intent -> timeline.marker.set (preserves existing markers).
