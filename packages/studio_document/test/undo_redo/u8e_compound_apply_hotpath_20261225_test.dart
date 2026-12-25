@@ -279,4 +279,137 @@ void main() {
       expect(jsonEncode(before.toJson()), beforeSnapshot);
     });
   });
+
+  group('U8e Task 2: incremental local admission fast path & fail-closed fallback', () {
+    test('T7: 50-step compound Apply invokes requireLocalEditingWritable on every step (never skipped)', () {
+      final before = _seedDoc();
+      // Pre-verify before so we isolate the 50 compound steps.
+      requireLocalEditingWritable(before);
+      final clipId = _firstVideoClipId(before);
+      final ops = _panelOps(clipId, 50);
+
+      resetU8eHotpathDiagnostics();
+      var v = 1;
+      var id = 1;
+      final result = applyEdit(
+        before,
+        CompoundEditOperation(ops, label: 'Panel Apply'),
+        nextVersion: (_) => '${v++}',
+        newId: () => 'id-${id++}',
+      );
+
+      expect(result.hash, isNot(before.hash));
+      // 1 entry check on before (already cached) + 50 per-step calls inside _setOpacity.
+      expect(u8eAdmissionCalls, greaterThanOrEqualTo(50));
+      expect(u8eAdmissionFastPathHits, 50);
+    });
+
+    test('T8: invalid states inside compound batch match full scan error codes identically', () {
+      final base = _seedDoc();
+      requireLocalEditingWritable(base);
+
+      // 1) Non-empty modelRefs -> FEATURE_NOT_IMPLEMENTED
+      final badModelRefs = base.toJson()
+        ..['modelRefs'] = [
+          {
+            'id': 'm1',
+            'kind': 'asr',
+            'uri': 'model://test',
+            'sha256': 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+          },
+        ];
+      runCompoundBatch(() {
+        final deferred = ProjectDocument.fromJson(badModelRefs);
+        expect(
+          () => requireLocalEditingWritable(deferred),
+          _throwsCode('FEATURE_NOT_IMPLEMENTED'),
+        );
+      });
+
+      // 2) Unadmitted effect -> UNSUPPORTED_EDIT_TECHNIQUE
+      final badEffect = base.toJson();
+      (badEffect['effects'] as List).add({
+        'id': 'fx-unknown',
+        'version': '1',
+        'owner': {'kind': 'sequence', 'id': 'sequence-main'},
+        'type': 'unknown.custom.fx',
+        'pluginVersion': '1.0.0',
+        'enabled': true,
+        'parameters': <String, dynamic>{},
+        'keyframes': <dynamic>[],
+        'extensions': <String, dynamic>{},
+      });
+      runCompoundBatch(() {
+        final deferred = ProjectDocument.fromJson(badEffect);
+        expect(
+          () => requireLocalEditingWritable(deferred),
+          _throwsCode('UNSUPPORTED_EDIT_TECHNIQUE'),
+        );
+      });
+
+      // 3) Audio bus with effectIds -> AUDIO_EFFECT_NOT_IMPLEMENTED
+      final badBus = base.toJson();
+      ((badBus['audioBuses'] as List)[0] as Map)['effectIds'] = ['fx-bus'];
+      runCompoundBatch(() {
+        final deferred = ProjectDocument.fromJson(badBus);
+        expect(
+          () => requireLocalEditingWritable(deferred),
+          _throwsCode('AUDIO_EFFECT_NOT_IMPLEMENTED'),
+        );
+      });
+    });
+
+    test('T9: mixed/unknown-footprint operators fall back fail-closed to full scan', () {
+      final before = _seedDoc();
+      requireLocalEditingWritable(before);
+      final clipId = _firstVideoClipId(before);
+
+      resetU8eHotpathDiagnostics();
+      var v = 1;
+      var id = 1;
+      applyEdit(
+        before,
+        CompoundEditOperation([
+          SetClipOpacity(clipId, 0.35),
+          const SetMasterAudio(gainDb: -2.0, pan: 0, muted: false, solo: false),
+          SetClipOpacity(clipId, 0.75),
+        ]),
+        nextVersion: (_) => '${v++}',
+        newId: () => 'id-${id++}',
+      );
+
+      // SetMasterAudio has no registered footprint -> falls back to full scan.
+      expect(u8eAdmissionFullScans, greaterThanOrEqualTo(1));
+      // The two SetClipOpacity steps use the fast path.
+      expect(u8eAdmissionFastPathHits, 2);
+    });
+
+    test('T10: requireLocalEditingWritable outside compound batch never uses fast path', () {
+      final before = _seedDoc();
+      resetU8eHotpathDiagnostics();
+      requireLocalEditingWritable(before);
+      expect(u8eAdmissionCalls, 1);
+      expect(u8eAdmissionFastPathHits, 0);
+      expect(u8eAdmissionFullScans, 1);
+    });
+
+    test('T11: modified studio_document lib files remain 100% Web-safe (zero dart:io/ffi/isolate)', () {
+      final files = [
+        'lib/src/document_internal.dart',
+        'lib/studio_document.dart',
+        'lib/compound_edit.dart',
+        'lib/edit_algebra.dart',
+        'lib/local_admission.dart',
+      ];
+      for (final rel in files) {
+        final f = File(rel).existsSync()
+            ? File(rel)
+            : File('packages/studio_document/$rel');
+        final src = f.readAsStringSync();
+        expect(src.contains("import 'dart:io'"), isFalse, reason: '$rel imports dart:io');
+        expect(src.contains("import 'dart:ffi'"), isFalse, reason: '$rel imports dart:ffi');
+        expect(src.contains("import 'dart:isolate'"), isFalse, reason: '$rel imports dart:isolate');
+      }
+    });
+  });
 }

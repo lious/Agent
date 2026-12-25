@@ -203,15 +203,60 @@ double _canonicalDouble(num value) {
 
 final Expando<bool> _batchOwnedMaps = Expando<bool>('CompoundBatch.ownedMap');
 
+/// Declared mutation footprint for `SetClipOpacity` inside a compound batch,
+/// enabling `requireLocalEditingWritable` to re-verify only the modified clip
+/// and opacity effect while reusing the parent document's verified admission
+/// for all untouched subtrees. Any missing or uncertain precondition falls back
+/// fail-closed to the full scan.
+final class SetClipOpacityFootprint {
+  const SetClipOpacityFootprint({
+    required this.parent,
+    required this.trackIndex,
+    required this.clipIndex,
+    required this.clipId,
+    required this.effectId,
+  });
+
+  final Object parent;
+  final int trackIndex;
+  final int clipIndex;
+  final String clipId;
+  final String effectId;
+}
+
+final Expando<SetClipOpacityFootprint> internalOpacityFootprint =
+    Expando<SetClipOpacityFootprint>('ProjectDocument.opacityFootprint');
+
 int _u8eSetOpacityPathCopies = 0;
 int _u8eBatchOwnedMapSkips = 0;
+int _u8eAdmissionCalls = 0;
+int _u8eAdmissionFastPathHits = 0;
+int _u8eAdmissionFullScans = 0;
 
 int get u8eSetOpacityPathCopies => _u8eSetOpacityPathCopies;
 int get u8eBatchOwnedMapSkips => _u8eBatchOwnedMapSkips;
+int get u8eAdmissionCalls => _u8eAdmissionCalls;
+int get u8eAdmissionFastPathHits => _u8eAdmissionFastPathHits;
+int get u8eAdmissionFullScans => _u8eAdmissionFullScans;
+
+void recordU8eAdmissionCall() {
+  _u8eAdmissionCalls++;
+}
+
+void recordU8eAdmissionFastPathHit() {
+  _u8eAdmissionFastPathHits++;
+}
+
+void recordU8eAdmissionFullScan() {
+  _u8eAdmissionFullScans++;
+}
 
 void resetU8eHotpathDiagnostics() {
   _u8eSetOpacityPathCopies = 0;
   _u8eBatchOwnedMapSkips = 0;
+  _u8eAdmissionCalls = 0;
+  _u8eAdmissionFastPathHits = 0;
+  _u8eAdmissionFullScans = 0;
 }
 
 void markBatchOwnedMap(Map<String, dynamic> map) {

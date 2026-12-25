@@ -2142,6 +2142,20 @@ ProjectDocument _setOpacity(
         nextRoot = d;
       }
       final result = ProjectDocument.fromJson(nextRoot);
+      if (usePathCopy) {
+        final collided = existing == null &&
+            ((d['effects'] as List).any((old) => (old as Map)['id'] == eid) ||
+                allIds.contains(eid));
+        if (!collided) {
+          internalOpacityFootprint[result] = SetClipOpacityFootprint(
+            parent: before,
+            trackIndex: trackIdx,
+            clipIndex: clipIdx,
+            clipId: op.clipId,
+            effectId: eid,
+          );
+        }
+      }
       requireLocalEditingWritable(result);
       return result;
     }

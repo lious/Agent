@@ -5,8 +5,61 @@ import 'studio_document.dart';
 
 /// Complete business admission for the explicitly supported single-video-track
 /// local slice. Other valid project features remain preserved/readable, not writable.
+bool _tryFastAdmitSetClipOpacity(
+  Map<String, dynamic> d,
+  SetClipOpacityFootprint fp,
+) {
+  final sequences = d['sequences'] as List;
+  // Fail-closed on multi-sequence projects because sequences[0]['version']
+  // changed and could be referenced by another sequence's clip.
+  if (sequences.length != 1) return false;
+  final s = sequences[0] as Map;
+  final tracks = s['tracks'] as List;
+  if (fp.trackIndex < 0 || fp.trackIndex >= tracks.length) return false;
+  final t = tracks[fp.trackIndex] as Map;
+  if (t['kind'] != 'video') return false;
+  final items = t['items'] as List;
+  if (fp.clipIndex < 0 || fp.clipIndex >= items.length) return false;
+  final c = items[fp.clipIndex] as Map;
+  if (c['id'] != fp.clipId || c['source'] == null) return false;
+
+  final effectIds = c['effectIds'] as List;
+  if (!effectIds.contains(fp.effectId)) return false;
+  final effects = d['effects'] as List;
+  var matchCount = 0;
+  Map? matched;
+  for (final raw in effects) {
+    final e = raw as Map;
+    if (e['id'] == fp.effectId) {
+      matchCount++;
+      matched = e;
+    }
+  }
+  if (matchCount != 1 || matched == null || matched['type'] != 'opacity') {
+    return false;
+  }
+
+  // Re-run exact clip-level admission for the modified clip & opacity effect.
+  clipOpacityQ16(d, c);
+  return true;
+}
+
 void requireLocalEditingWritable(ProjectDocument project) {
+  recordU8eAdmissionCall();
   if (internalLocalWritableVerified[project] == true) return;
+  final footprint = isInCompoundBatch
+      ? internalOpacityFootprint[project]
+      : null;
+  if (footprint != null &&
+      internalLocalWritableVerified[footprint.parent] == true) {
+    final fastDoc = internalDecodedCache[project];
+    if (fastDoc != null && _tryFastAdmitSetClipOpacity(fastDoc, footprint)) {
+      recordU8eAdmissionFastPathHit();
+      internalLocalWritableVerified[project] = true;
+      return;
+    }
+  }
+  recordU8eAdmissionFullScan();
   final d = internalDecodedCache[project] ?? project.toJson();
   requireDissolveProfile(d);
   for (final table in [
