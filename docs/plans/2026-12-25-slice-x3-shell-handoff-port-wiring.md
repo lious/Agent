@@ -82,3 +82,11 @@
 7. 美术设计与商业化 UI 工作台
 8. 音频 / 字幕 / 跨端三条专项线收口
 9. 六端全量可视化交互测试（每端 ≥10000 条；功能与界面工作完成前暂停编写，避免返工）
+
+## 8. 4/4 规划 R1 审核采纳记录
+
+- 审核结论：`@音频` ✅、`@字幕导出` ✅、`@美术设计` ✅、`@啾啾` ✅（齐 4/4）。
+- 采纳 `@啾啾` 3 条非阻塞修正：
+  1. 实际挂载类名为 **`_CollapsibleCrossDeviceHandoffMount`**（`shell_panel_host.dart:479`），`DevicePairingPanel` 构造点在 `shell_panel_host.dart:410-418`，6 个端口加到 `_CollapsibleCrossDeviceHandoffMount` 并由 `_buildLiveHandoffPanel()` 传给 `CrossDeviceProjectHandoffPanel`。
+  2. `shell_panel_host.dart` 补齐 Web-safe import：`package:studio_media_cache/studio_media_cache.dart`（`MediaProbe`）、`package:studio_editor_ui/offline_media_relink_panel.dart`（`DirectoryFileLister`）与 `package:studio_editor_ui/streaming_archive_panel.dart`（`WorkbenchArchivePort`、`WorkbenchArchiveUiOutcome`），零引入 `dart:io`。
+  3. 诚实口径：`apps/studio_demo/lib/main.dart` 当前仅注入了 `mediaProbe`，未注入 `listDirectoryFiles`、`archivePort`、默认路径或 `onArchiveUnpacked`；因此 X3 合入后演示入口第 3 步归档仍诚实停在未接入，直至独立原生切片 X4 补齐，验收严格按 Flutter Widget 注入口径执行。
