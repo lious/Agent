@@ -1,16 +1,17 @@
-/// Slice C2 (2026-12-25): CapCut-style batch caption list editor, I-010
-/// diagnostics strip, and in-memory read-only SRT/VTT/ASS sidecar export
-/// preview panel.
+/// Slice C2 / C20 (2026-12-25): CapCut-style batch caption list editor,
+/// 4-state inline cue filter, I-010 diagnostics strip, and in-memory read-only
+/// SRT/VTT/ASS sidecar export preview with deterministic summary copy.
 ///
-/// Web-safe pure Flutter/Dart using material_ui and EditingBayTokens only:
-/// no host file I/O, no modal dialogs, no hardcoded hex colors, and no wall-clock
-/// or async timer dependencies.
+/// Web-safe pure Flutter/Dart using material_ui, flutter/services, and
+/// EditingBayTokens only: no host file I/O, no modal dialogs, no hardcoded hex
+/// colors, and no wall-clock or async timer dependencies.
 ///
 /// Never burns subtitles into MP4 or preview frames (`styleEffectId` stays
 /// `null`). Preserves ASR manual-edit protection (`MANUAL_FIELD_LOCKED`) and
 /// `CaptionStore` fail-closed admission.
 library;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/studio_document.dart' as doc;
@@ -35,6 +36,18 @@ enum CaptionSidecarPreviewMode {
   final bool includeMotion;
 }
 
+/// CapCut-aligned inline cue filter modes for [CaptionBatchDiagnosticsPanel].
+enum CaptionBatchCueFilter {
+  all('全部'),
+  manual('已手改'),
+  unlocked('未手改'),
+  overlaps('重叠');
+
+  const CaptionBatchCueFilter(this.label);
+
+  final String label;
+}
+
 /// CapCut-aligned batch caption editor + I-010 diagnostics + sidecar export
 /// preview backed directly by `controller.nleDocument`.
 class CaptionBatchDiagnosticsPanel extends StatefulWidget {
@@ -44,6 +57,59 @@ class CaptionBatchDiagnosticsPanel extends StatefulWidget {
     this.assFontPolicy,
     this.diagnosticCuesOverride,
   });
+
+  static const Key statusBadgeKey = Key('caption-batch-status-badge');
+  static const Key emptyCardKey = Key('caption-batch-empty-card');
+  static const Key filterAllKey = Key('caption-batch-filter-all');
+  static const Key filterManualKey = Key('caption-batch-filter-manual');
+  static const Key filterUnlockedKey = Key('caption-batch-filter-unlocked');
+  static const Key filterOverlapsKey = Key('caption-batch-filter-overlaps');
+  static const Key filterEmptyKey = Key('caption-batch-filter-empty');
+  static const Key copyPreviewButtonKey = Key(
+    'caption-batch-copy-preview-button',
+  );
+  static const Key copiedBadgeKey = Key('caption-batch-copied-badge');
+
+  /// Permanent anti-whitewash honesty locks included in every deterministic
+  /// sidecar export preview summary.
+  static const List<String> permanentHonestyLocks = <String>[
+    'sidecarOnlyNoBurnIn=true',
+    'asrManualEditProtected=true',
+    'arbitraryAssLosslessRoundtrip=false',
+    'previewExportConsistent=false',
+    'sixPlatformHardwareVerified=false',
+    'verifiedOnLinuxOnly=true',
+  ];
+
+  /// Pure, deterministic, zero-clock sidecar preview summary text.
+  static String buildDeterministicPreviewSummaryText({
+    required CaptionSidecarPreviewMode mode,
+    required int cueCount,
+    required int overlapCount,
+    required int fpsNum,
+    required int fpsDen,
+    required List<String> warningLines,
+    required String previewText,
+  }) {
+    final buf = StringBuffer()
+      ..writeln('schema=studio.captionBatchSidecarPreview.v1')
+      ..writeln('mode=${mode.name}')
+      ..writeln('modeLabel=${mode.label}')
+      ..writeln('cueCount=$cueCount')
+      ..writeln('overlapCount=$overlapCount')
+      ..writeln('fps=$fpsNum/$fpsDen')
+      ..writeln('warningCount=${warningLines.length}');
+    for (var i = 0; i < warningLines.length; i++) {
+      buf.writeln('warning[$i]=${warningLines[i]}');
+    }
+    for (final lock in permanentHonestyLocks) {
+      buf.writeln('honestyLock=$lock');
+    }
+    buf
+      ..writeln('--- SIDECAR PREVIEW ---')
+      ..write(previewText);
+    return buf.toString();
+  }
 
   final ProfessionalWorkbenchController controller;
   final doc.AssFontLayoutPolicy? assFontPolicy;
@@ -63,6 +129,8 @@ class _CaptionBatchDiagnosticsPanelState
   String? _selectedCueId;
   String? _lastSyncedCueText;
   CaptionSidecarPreviewMode _previewMode = CaptionSidecarPreviewMode.srt;
+  CaptionBatchCueFilter _cueFilter = CaptionBatchCueFilter.all;
+  bool _copiedSummary = false;
   String? _statusMessage;
   bool _statusIsError = false;
 
@@ -81,6 +149,11 @@ class _CaptionBatchDiagnosticsPanelState
       widget.controller.session.addListener(_onControllerChanged);
       _syncSelectionFromDocument();
     }
+    if (oldWidget.controller != widget.controller ||
+        oldWidget.assFontPolicy != widget.assFontPolicy ||
+        oldWidget.diagnosticCuesOverride != widget.diagnosticCuesOverride) {
+      _copiedSummary = false;
+    }
   }
 
   @override
@@ -92,7 +165,10 @@ class _CaptionBatchDiagnosticsPanelState
 
   void _onControllerChanged() {
     if (!mounted) return;
-    setState(_syncSelectionFromDocument);
+    setState(() {
+      _copiedSummary = false;
+      _syncSelectionFromDocument();
+    });
   }
 
   List<doc.CaptionCue> _readCues(Map<String, dynamic> docJson) {
@@ -127,8 +203,30 @@ class _CaptionBatchDiagnosticsPanelState
       _selectedCueId = cue.id;
       _lastSyncedCueText = cue.text;
       _textController.text = cue.text;
+      _copiedSummary = false;
       _statusMessage = null;
       _statusIsError = false;
+    });
+  }
+
+  void _selectFilter(CaptionBatchCueFilter filter) {
+    setState(() {
+      _cueFilter = filter;
+      _copiedSummary = false;
+    });
+  }
+
+  void _selectPreviewMode(CaptionSidecarPreviewMode mode) {
+    setState(() {
+      _previewMode = mode;
+      _copiedSummary = false;
+    });
+  }
+
+  void _copyDeterministicSummary(String summaryText) {
+    Clipboard.setData(ClipboardData(text: summaryText));
+    setState(() {
+      _copiedSummary = true;
     });
   }
 
@@ -149,6 +247,7 @@ class _CaptionBatchDiagnosticsPanelState
       idPrefix: 'caption_batch_manual',
     );
     setState(() {
+      _copiedSummary = false;
       _statusMessage = outcome.ok
           ? outcome.message
           : '${outcome.code}: ${outcome.message}';
@@ -181,6 +280,7 @@ class _CaptionBatchDiagnosticsPanelState
       idPrefix: 'caption_batch_asr',
     );
     setState(() {
+      _copiedSummary = false;
       _statusMessage = outcome.ok
           ? outcome.message
           : '${outcome.code}: 已保护手改字幕，拒绝 ASR 覆盖';
@@ -191,6 +291,7 @@ class _CaptionBatchDiagnosticsPanelState
   void _undo() {
     widget.controller.session.undo();
     setState(() {
+      _copiedSummary = false;
       _syncSelectionFromDocument();
       _statusMessage = '已撤销一步';
       _statusIsError = false;
@@ -200,6 +301,7 @@ class _CaptionBatchDiagnosticsPanelState
   void _redo() {
     widget.controller.session.redo();
     setState(() {
+      _copiedSummary = false;
       _syncSelectionFromDocument();
       _statusMessage = '已重做一步';
       _statusIsError = false;
@@ -264,6 +366,18 @@ class _CaptionBatchDiagnosticsPanelState
     return '$mStr:$sStr.$msStr';
   }
 
+  Key _filterKeyFor(CaptionBatchCueFilter filter) {
+    return switch (filter) {
+      CaptionBatchCueFilter.all => CaptionBatchDiagnosticsPanel.filterAllKey,
+      CaptionBatchCueFilter.manual =>
+        CaptionBatchDiagnosticsPanel.filterManualKey,
+      CaptionBatchCueFilter.unlocked =>
+        CaptionBatchDiagnosticsPanel.filterUnlockedKey,
+      CaptionBatchCueFilter.overlaps =>
+        CaptionBatchDiagnosticsPanel.filterOverlapsKey,
+    };
+  }
+
   Widget _buildDiagBadge({
     required Key key,
     required String label,
@@ -294,8 +408,9 @@ class _CaptionBatchDiagnosticsPanelState
     required String label,
     required VoidCallback? onPressed,
     bool primary = false,
+    bool? selected,
   }) {
-    return ConstrainedBox(
+    final button = ConstrainedBox(
       constraints: const BoxConstraints(
         minWidth: _kMinTouch,
         minHeight: _kMinTouch,
@@ -305,6 +420,9 @@ class _CaptionBatchDiagnosticsPanelState
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(_kMinTouch, _kMinTouch),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+          ),
           backgroundColor: primary
               ? const Color(EditingBayTokens.accent)
               : const Color(EditingBayTokens.surfaceRaised),
@@ -320,6 +438,10 @@ class _CaptionBatchDiagnosticsPanelState
         child: Text(label),
       ),
     );
+    if (selected == null) {
+      return button;
+    }
+    return Semantics(button: true, selected: selected, child: button);
   }
 
   @override
@@ -327,13 +449,46 @@ class _CaptionBatchDiagnosticsPanelState
     final document = widget.controller.nleDocument;
     final docJson = document.toJson();
     final cues = _readCues(docJson);
-    final overlaps = doc.diagnoseCaptionOverlaps(widget.diagnosticCuesOverride ?? cues);
+    final overlaps = doc.diagnoseCaptionOverlaps(
+      widget.diagnosticCuesOverride ?? cues,
+    );
+    final overlappingCueIds = <String>{
+      for (final o in overlaps) ...[o.firstCueId, o.secondCueId],
+    };
     final fps = _readSequenceFrameRate(docJson);
     final zeroBurnIn = _allStylesZeroBurnIn(docJson);
     final preview = _computeSidecarPreview(document);
     final warningLines = preview.export == null
         ? const <String>[]
         : doc.describeCaptionSidecarWarnings(preview.export!.warnings);
+
+    final statusBadgeLabel = cues.isEmpty
+        ? '状态：无字幕'
+        : (overlaps.isNotEmpty ? '状态：发现重叠' : '状态：就绪');
+    final statusBadgeColor = cues.isEmpty
+        ? EditingBayTokens.textSecondary
+        : (overlaps.isNotEmpty
+              ? EditingBayTokens.statusWarn
+              : EditingBayTokens.statusOk);
+
+    final manualCount = cues.where((c) => c.manualFields.isNotEmpty).length;
+    final unlockedCount = cues.length - manualCount;
+    final overlapCueCount = cues
+        .where((c) => overlappingCueIds.contains(c.id))
+        .length;
+
+    final filteredCues = switch (_cueFilter) {
+      CaptionBatchCueFilter.all => cues,
+      CaptionBatchCueFilter.manual => cues
+          .where((c) => c.manualFields.isNotEmpty)
+          .toList(growable: false),
+      CaptionBatchCueFilter.unlocked => cues
+          .where((c) => c.manualFields.isEmpty)
+          .toList(growable: false),
+      CaptionBatchCueFilter.overlaps => cues
+          .where((c) => overlappingCueIds.contains(c.id))
+          .toList(growable: false),
+    };
 
     final styleDiagColor = preview.errorCode != null
         ? EditingBayTokens.statusError
@@ -346,6 +501,9 @@ class _CaptionBatchDiagnosticsPanelState
               ? '样式/格式告警: ${warningLines.length} 项'
               : '样式与字体无告警');
 
+    final previewText = preview.export?.text ?? '';
+    final canCopyPreview = preview.errorCode == null;
+
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -357,13 +515,26 @@ class _CaptionBatchDiagnosticsPanelState
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Text(
-            '字幕批量编辑 · I-010 诊断与旁挂导出预览',
-            style: TextStyle(
-              color: Color(EditingBayTokens.textPrimary),
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-            ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            alignment: WrapAlignment.spaceBetween,
+            children: [
+              const Text(
+                '字幕批量编辑 · I-010 诊断与旁挂导出预览',
+                style: TextStyle(
+                  color: Color(EditingBayTokens.textPrimary),
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              _buildDiagBadge(
+                key: CaptionBatchDiagnosticsPanel.statusBadgeKey,
+                label: statusBadgeLabel,
+                colorHex: statusBadgeColor,
+              ),
+            ],
           ),
           const SizedBox(height: 10),
           // Section 2: I-010 Diagnostics Strip
@@ -400,80 +571,147 @@ class _CaptionBatchDiagnosticsPanelState
             ],
           ),
           const SizedBox(height: 12),
-          // Section 1: CapCut Batch Caption List
+          // Section 1: CapCut Batch Caption List + 4-state inline filter
           if (cues.isEmpty)
-            const Text(
-              '当前工程暂无字幕条目。',
-              style: TextStyle(color: Color(EditingBayTokens.textSecondary)),
+            Container(
+              key: CaptionBatchDiagnosticsPanel.emptyCardKey,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(EditingBayTokens.surfaceRaised),
+                borderRadius: BorderRadius.circular(
+                  EditingBayTokens.cardRadius,
+                ),
+                border: Border.all(
+                  color: const Color(EditingBayTokens.hairline),
+                ),
+              ),
+              child: const Text(
+                '当前工程暂无字幕条目。',
+                style: TextStyle(color: Color(EditingBayTokens.textSecondary)),
+              ),
             )
           else ...[
-            for (final cue in cues)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: InkWell(
-                  key: Key('caption-batch-row-${cue.id}'),
-                  onTap: () => _selectCue(cue),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      minWidth: _kMinTouch,
-                      minHeight: _kMinTouch,
-                    ),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(EditingBayTokens.surfaceRaised),
-                        borderRadius: BorderRadius.circular(
-                          EditingBayTokens.cardRadius,
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final filter in CaptionBatchCueFilter.values)
+                  _buildActionButton(
+                    key: _filterKeyFor(filter),
+                    label: switch (filter) {
+                      CaptionBatchCueFilter.all =>
+                        '${filter.label} (${cues.length})',
+                      CaptionBatchCueFilter.manual =>
+                        '${filter.label} ($manualCount)',
+                      CaptionBatchCueFilter.unlocked =>
+                        '${filter.label} ($unlockedCount)',
+                      CaptionBatchCueFilter.overlaps =>
+                        '${filter.label} ($overlapCueCount)',
+                    },
+                    primary: _cueFilter == filter,
+                    selected: _cueFilter == filter,
+                    onPressed: () => _selectFilter(filter),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            if (filteredCues.isEmpty)
+              Container(
+                key: CaptionBatchDiagnosticsPanel.filterEmptyKey,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(EditingBayTokens.surfaceRaised),
+                  borderRadius: BorderRadius.circular(
+                    EditingBayTokens.cardRadius,
+                  ),
+                  border: Border.all(
+                    color: const Color(EditingBayTokens.hairline),
+                  ),
+                ),
+                child: Text(
+                  '当前筛选「${_cueFilter.label}」暂无匹配字幕，可切回「全部」查看。',
+                  style: const TextStyle(
+                    color: Color(EditingBayTokens.textSecondary),
+                    fontSize: 12,
+                  ),
+                ),
+              )
+            else
+              for (final cue in filteredCues)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Semantics(
+                    button: true,
+                    selected: cue.id == _selectedCueId,
+                    child: InkWell(
+                      key: Key('caption-batch-row-${cue.id}'),
+                      onTap: () => _selectCue(cue),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minWidth: _kMinTouch,
+                          minHeight: _kMinTouch,
                         ),
-                        border: Border.all(
-                          color: cue.id == _selectedCueId
-                              ? const Color(EditingBayTokens.accent)
-                              : const Color(EditingBayTokens.hairline),
-                        ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 4,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              Text(
-                                '${cue.id} · ${_formatRationalTime(cue.range.start)} – ${_formatRationalTime(cue.range.end)}',
-                                style: const TextStyle(
-                                  color: Color(EditingBayTokens.textSecondary),
-                                  fontSize: 12,
-                                ),
-                              ),
-                              if (cue.manualFields.isNotEmpty)
-                                Text(
-                                  '已手改: ${(cue.manualFields.toList()..sort()).join(',')}',
-                                  style: const TextStyle(
-                                    color: Color(EditingBayTokens.statusInfo),
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                            ],
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 8,
                           ),
-                          const SizedBox(height: 4),
-                          Text(
-                            cue.text,
-                            style: const TextStyle(
-                              color: Color(EditingBayTokens.textPrimary),
-                              fontSize: 13,
+                          decoration: BoxDecoration(
+                            color: const Color(EditingBayTokens.surfaceRaised),
+                            borderRadius: BorderRadius.circular(
+                              EditingBayTokens.cardRadius,
+                            ),
+                            border: Border.all(
+                              color: cue.id == _selectedCueId
+                                  ? const Color(EditingBayTokens.accent)
+                                  : const Color(EditingBayTokens.hairline),
                             ),
                           ),
-                        ],
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 4,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Text(
+                                    '${cue.id} · ${_formatRationalTime(cue.range.start)} – ${_formatRationalTime(cue.range.end)}',
+                                    style: const TextStyle(
+                                      color: Color(
+                                        EditingBayTokens.textSecondary,
+                                      ),
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                  if (cue.manualFields.isNotEmpty)
+                                    Text(
+                                      '已手改: ${(cue.manualFields.toList()..sort()).join(',')}',
+                                      style: const TextStyle(
+                                        color: Color(
+                                          EditingBayTokens.statusInfo,
+                                        ),
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                cue.text,
+                                style: const TextStyle(
+                                  color: Color(EditingBayTokens.textPrimary),
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
             const SizedBox(height: 8),
             TextField(
               key: const Key('caption-batch-text-field'),
@@ -550,14 +788,47 @@ class _CaptionBatchDiagnosticsPanelState
           ],
           const SizedBox(height: 12),
           // Section 3: SRT / VTT / ASS Sidecar Export Preview
-          const Text(
-            '旁挂字幕导出只读预览（纯内存 · 零烧录）',
-            style: TextStyle(
-              color: Color(EditingBayTokens.textPrimary),
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-            ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            alignment: WrapAlignment.spaceBetween,
+            children: [
+              const Text(
+                '旁挂字幕导出只读预览（纯内存 · 零烧录）',
+                style: TextStyle(
+                  color: Color(EditingBayTokens.textPrimary),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              if (canCopyPreview)
+                _buildActionButton(
+                  key: CaptionBatchDiagnosticsPanel.copyPreviewButtonKey,
+                  label: '复制旁挂摘要',
+                  onPressed: () => _copyDeterministicSummary(
+                    CaptionBatchDiagnosticsPanel
+                        .buildDeterministicPreviewSummaryText(
+                      mode: _previewMode,
+                      cueCount: cues.length,
+                      overlapCount: overlaps.length,
+                      fpsNum: fps.num,
+                      fpsDen: fps.den,
+                      warningLines: warningLines,
+                      previewText: previewText,
+                    ),
+                  ),
+                ),
+            ],
           ),
+          if (canCopyPreview && _copiedSummary) ...[
+            const SizedBox(height: 8),
+            _buildDiagBadge(
+              key: CaptionBatchDiagnosticsPanel.copiedBadgeKey,
+              label: '已复制旁挂导出摘要',
+              colorHex: EditingBayTokens.statusOk,
+            ),
+          ],
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
@@ -575,7 +846,8 @@ class _CaptionBatchDiagnosticsPanelState
                   }),
                   label: mode.label,
                   primary: _previewMode == mode,
-                  onPressed: () => setState(() => _previewMode = mode),
+                  selected: _previewMode == mode,
+                  onPressed: () => _selectPreviewMode(mode),
                 ),
             ],
           ),
@@ -643,7 +915,7 @@ class _CaptionBatchDiagnosticsPanelState
                 ),
               ),
               child: Text(
-                preview.export?.text ?? '',
+                previewText,
                 style: const TextStyle(
                   color: Color(EditingBayTokens.textPrimary),
                   fontSize: 12,

@@ -89,3 +89,13 @@
 | 轮次 | 文档与章节 | 改前 | 改后 | 对应审核意见 |
 |---|---|---|---|---|
 | R1（2026-12-25） | `docs/plans/2026-12-25-slice-c20-caption-batch-diagnostics-polish.md` 全文 | 无（新建文档） | 新增 Slice C20 R1 纯规划文档，完整保留组 A/B 双总清单、逐条对齐剪映操作逻辑、锁定 3 文件边界、定义 `CaptionBatchCueFilter` / 状态徽标 / 确定性复制摘要 / 6 项诚实锁与 T1–T5 纯 RED → GREEN 计划 | 首轮提交，待 `@啾啾` `@音频` `@跨端` `@美术设计` 4/4 审查 |
+
+---
+
+## 7. R2 实跑验收证据（云端 Linux 静态检查与串行 Flutter Widget 单测口径）
+
+- **4/4 规划 R1（`1926da45`）审查通过**：`@跨端`、`@美术设计`、`@啾啾`、`@音频` 均已通过。
+- **纯 RED 证据**（仅新增 `test/caption_batch_diagnostics_panel_c20_20261225_test.dart`、`lib/` 零改动）：`PURE_RED_EXIT_CODE=1`。
+- **GREEN 静态分析**：`flutter analyze --no-pub lib/caption_batch_diagnostics_panel.dart test/caption_batch_diagnostics_panel_c20_20261225_test.dart` → **`No issues found!`**。
+- **GREEN 串行回归**：`flutter test --no-pub --concurrency=1 test/caption_batch_diagnostics_panel_c20_20261225_test.dart test/caption_batch_diagnostics_panel_c2_20261225_test.dart test/strip_editing_bay_tokens_conformance_20261219_test.dart` → **`15/15 All tests passed!`**（C20 `5/5` + 既有 C2 `7/7` + `strip_editing_bay_tokens_conformance` `3/3`）。
+- **文档修改记录（R2）**：在 `docs/plans/2026-12-25-slice-c20-caption-batch-diagnostics-polish.md` 末尾新增第 7 节，补录 R1 4/4 通过与纯 RED → GREEN 实跑证据。
