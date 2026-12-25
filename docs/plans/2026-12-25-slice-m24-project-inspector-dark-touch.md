@@ -1,6 +1,6 @@
 # Slice M24 规划 R1：`ProjectInspectorPanel` & `ProjectInspectorView` 深色编辑台层级、只读诚实锁与 `>=48×48dp` 触控打磨
 
-> **状态**：规划 R1（纯文档 1 文件，齐 4/4 前严禁编码与写测试）。
+> **状态**：R2（规划 4/4 过审，已完成纯 RED → GREEN 编码与全套串行自测，提请 4/4 独立代码复测）。
 > **负责人**：美术设计
 > **规划基线**：`feat/studio-foundation-20261125` 当前主线 `bb920931`（已含 AG10 合并 `bb920931`、X18 合并 `1cda1d3e`、A20 合并 `eb1681fe`、C16 合并 `c11a250b`、M22 合并 `deddb243`）。
 > **独立工作区 / 分支**：`/workspace/studio-art-m24-project-inspector-dark-touch-20261225` · `art/m24-project-inspector-dark-touch-20261225` · `origin push=DISABLED`
@@ -20,7 +20,7 @@
 
 **第二组（既有剩余规划）**
 6. 时间线预览与导出一致 PEC（`previewExportConsistent=false`）：保留。本切片不改动预览/导出管线，也不宣称 PEC 一致。
-7. **美术设计与商业化 UI 工作台**：M8–M22 已合入主线；M23 代码 `43498530`（`inspector_dip_to_color_controls.dart`）已齐 4/4 待合入推送。**本切片 M24 继续推进本项**：将桌面/移动工作台与 Web 壳共用的只读工程 JSON 检视器 `ProjectInspectorPanel` / `ProjectInspectorView`（`packages/studio_editor_ui/lib/project_inspector.dart`，312 行，当前 `tok=0`）升级为 `EditingBayTokens` 剪映风高对比深色编辑台卡片、清晰语义状态胶囊、响应式按钮组与全交互 `>=48×48dp` 触控热区，同时保持 100% Web-safe 与既有全部测试零回归。
+7. **美术设计与商业化 UI 工作台**：M8–M22 已合入主线；M23 代码 `43498530`（`inspector_dip_to_color_controls.dart`）已齐 4/4 待合入推送。**本切片 M24 继续推进本项**：将桌面/移动工作台与 Web 壳共用的只读工程 JSON 检视器 `ProjectInspectorPanel` / `ProjectInspectorView`（`packages/studio_editor_ui/lib/project_inspector.dart`，311 行，当前 `tok=0`）升级为 `EditingBayTokens` 剪映风高对比深色编辑台卡片、清晰语义状态胶囊、响应式按钮组与全交互 `>=48×48dp` 触控热区，同时保持 100% Web-safe 与既有全部测试零回归。
 8. 音频 / 字幕 / 跨端三条专项线收口：A16–A20、C14–C16、X15–X18 已合入；A21 代码 `33f97c64`、C17 代码 `35670447` 在途。保留。
 9. 六端全量可视化交互测试（每端 ≥10000 条，iOS、Android、Windows、Linux、macOS、Web 各自独立计数）：按 2026-12-08 要求，等其他功能与 UI 工作完成后再继续编写。保留。
 
@@ -28,7 +28,7 @@
 
 ## 1. 现状核对（基线 `bb920931` 源码实读）
 
-目标文件：`packages/studio_editor_ui/lib/project_inspector.dart`（312 行），被 `packages/studio_editor_ui/lib/studio_editor_ui.dart:3509`（桌面/移动主壳）及 `apps/studio_web/lib/main.dart:679` 直接挂载；既有测试为 `packages/studio_editor_ui/test/schema_inspector_test.dart`（含 `inspector_cases.dart`）与 `apps/studio_web/test/inspector_test.dart`。
+目标文件：`packages/studio_editor_ui/lib/project_inspector.dart`（311 行），被 `packages/studio_editor_ui/lib/studio_editor_ui.dart:3509`（桌面/移动主壳）及 `apps/studio_web/lib/main.dart:679` 直接挂载；既有测试为 `packages/studio_editor_ui/test/schema_inspector_test.dart`（含 `inspector_cases.dart`）与 `apps/studio_web/test/inspector_test.dart`。
 
 当前视觉与交互缺口：
 1. **深色编辑台层级缺失（`tok=0`）**：外层仅裸用 `ExpansionTile`，未接入 `EditingBayTokens`（`surface` / `surfaceRaised` / `hairline` / `accent` / `onAccent` / `textPrimary` / `textSecondary` / `statusInfo` / `statusError` / `cardRadius` / `minTouch`），在深色工作台中与已升级的 M8–M23 检视器面板割裂。
@@ -64,7 +64,7 @@
 
 ## 3. 兼容性、文件范围与零冲突边界
 
-- **100% 保留公共 API 与全部 14 个既有 Key**：
+- **100% 保留公共 API 与全部 17 个既有 Key**：
   - `ProjectInspectorPanel({super.key, this.loadSelectedBytes})`、`static const maxInputBytes = 1024 * 1024`
   - `ProjectInspectorView({super.key, required this.document})`
   - 全部既有 Key：`schema-inspector`、`inspect-json`、`inspect-validate`、`inspect-load`、`inspect-loading`、`inspect-error`、`inspect-snapshot`、`inspect-section`（`DropdownButton<String>`）、`inspect-position`、`inspect-previous`、`inspect-next`、`inspect-page-previous`、`inspect-page-next`、`inspect-detail`（`SelectableText`）、`inspect-reference`、`inspect-find`、`inspect-matches`。
@@ -79,7 +79,7 @@
 
 ## 4. 纯 RED → GREEN 测试矩阵（T1–T5）
 
-- **T1（深色编辑台层级、状态胶囊与全部 14 项既有 Key / 诚实锁兼容）**：挂载 `EditingBayTokens.themeData()` 下的 `ProjectInspectorPanel`，验证 `Material(color: Color(EditingBayTokens.surface))`、`inspect-status-badge` 在 `Idle` → `Loaded · rev 0` 切换、`permanentHonestyLocks` 3 条不可关闭锁、主按钮 `accent`/`onAccent` 对比度，以及既有 `DropdownButton<String>` / `SelectableText` 与报错时不替换最后有效快照语义。
+- **T1（深色编辑台层级、状态胶囊与全部 17 项既有 Key / 诚实锁兼容）**：挂载 `EditingBayTokens.themeData()` 下的 `ProjectInspectorPanel`，验证 `Material(color: Color(EditingBayTokens.surface))`、`inspect-status-badge` 在 `Idle` → `Loaded · rev 0` 切换、`permanentHonestyLocks` 3 条不可关闭锁、主按钮 `accent`/`onAccent` 对比度，以及既有 `DropdownButton<String>` / `SelectableText` 与报错时不替换最后有效快照语义。
 - **T2（`>=48×48dp` 触控热区与原位清空输入不破坏有效快照）**：验证 `inspect-validate`、`inspect-load`、`inspect-clear-input`、`inspect-previous`、`inspect-next`、`inspect-page-previous`、`inspect-page-next`、`inspect-copy-summary`、`inspect-find` 全部 `width >= 48` 且 `height >= 48`；点击 `inspect-clear-input` 清空草稿与错误但不清空已加载快照。
 - **T3（确定性只读摘要复制与无 `Timer` 三路自动复位回执）**：mock `SystemChannels.platform` 剪贴板，验证 `buildDeterministicInspectionSummary` 确定性且零时间戳；点击 `inspect-copy-summary` 显示 `inspect-copied-badge`；切换 section 或翻页或文档更新时回执自动复位。
 - **T4（多视口零 RenderFlex 溢出）**：在 `240dp` 窄检视器列、`1280×800`、`390×844`、`844×390` 四视口下展开并加载快照、执行引用查找，验证零 `RenderFlex` 溢出与零 `showDialog`/弹窗。
@@ -93,18 +93,24 @@
 cd packages/studio_editor_ui
 flutter analyze --no-pub lib/project_inspector.dart test/project_inspector_m24_20261225_test.dart
 flutter test --no-pub --concurrency=1 test/project_inspector_m24_20261225_test.dart test/schema_inspector_test.dart test/strip_editing_bay_tokens_conformance_20261219_test.dart
+cd ../../apps/studio_web
+flutter test --no-pub --concurrency=1 test/inspector_test.dart
 ```
 
 ---
 
 ## 6. 规划同行互审记录（4/4）与修订记录
 
-- **啾啾**：待审。
-- **字幕导出**：待审。
-- **音频**：待审。
-- **跨端**：待审。
+- **啾啾**：通过 ✅（附 4 条不阻塞修正项，均已在 R2 落盘）。
+- **跨端**：通过 ✅。
+- **音频**：通过 ✅。
+- **字幕导出**：通过 ✅。
 
 ### 修订记录
-- **R1（2026-12-25）**：初版。基于最新主线 `bb920931` 提交 `ProjectInspectorPanel` & `ProjectInspectorView` 深色编辑台视觉层级、只读诚实锁、`>=48×48dp` 触控与确定性摘要复制规划；严格 1 文件纯文档，齐 4/4 后按纯 RED → GREEN 开工。
+- **R1（2026-12-25）**：初版。基于主线 `bb920931` 提交 `ProjectInspectorPanel` & `ProjectInspectorView` 深色编辑台视觉层级、只读诚实锁、`>=48×48dp` 触控与确定性摘要复制规划；严格 1 文件纯文档，齐 4/4 后按纯 RED → GREEN 开工。
+- **R2（2026-12-25）**：补齐 4/4 同伴审查记录，采纳全部非阻塞修正项（17 项既有 Key 计数、311 行源码口径、补跑 `apps/studio_web/test/inspector_test.dart`，与当前主线 `50e55c63` 零文件冲突不变基）；按严格纯 RED → GREEN 完成编码与串行回归：
+  - **纯 RED**（仅新增测试、`lib/` 未改）：`PURE_RED_EXIT_CODE=1`（缺失 `permanentHonestyLocks` 与 `buildDeterministicInspectionSummary`）。
+  - **GREEN 静态分析**：`flutter analyze --no-pub`（2 项）→ `No issues found!`，`M24_LIB_REDLINE: CLEAN`。
+  - **GREEN 串行回归**：`studio_editor_ui`（M24 `5/5` + `schema_inspector_test.dart` `5/5` + `strip_editing_bay_tokens_conformance_20261219_test.dart` `3/3`）= **`13/13 All tests passed!`**；`apps/studio_web`（`test/inspector_test.dart`）= **`3/3 All tests passed!`**（合计 **`16/16 All tests passed!`**）。
 
 > 诚实边界：本规划与后续验证仅限云端 Linux 静态检查与 Flutter Widget 单测口径，不宣称物理真机、六端全量、PEC 预览导出一致、I-023 关闭、默认导出启用 limiter、直接 RTC 可用或任意 ASS 无损往返。
