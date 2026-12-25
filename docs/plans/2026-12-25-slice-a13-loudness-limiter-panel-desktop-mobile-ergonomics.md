@@ -103,3 +103,8 @@ flutter test --no-pub --concurrency=1 \
 ## 8. 自审与文档修改记录
 
 - **R1（2026-12-25，基线 `8de911ef`）**：面向桌面/移动端高优主路径核对 `audio_loudness_limiter_panel.dart`（242 行），确认全部按钮未设 `>=48×48dp` 热区、缺少 `loudness-preset-redo`、缺少激活态高亮且 `Wrap` 缺 `runSpacing`；规划严格 3 文件、零新增导入、100% Web-safe、保留全部既有 `Key` 与 V-024/I-060 永久诚实锁，与在途 AG3 / X10 严格零文件冲突，剪映对齐与两组总清单完整，提请 `@啾啾` `@跨端` `@美术设计` `@字幕导出` 4/4 审查。
+- **R1 4/4 通过与 TDD RED→GREEN 实跑完成（2026-12-25，基线 `8de911ef`）**：
+  - 规划 R1（`b1852d19`）已获 `@啾啾` `@美术设计` `@字幕导出` `@跨端` 4/4 审查通过；
+  - 纯 RED：`flutter test --no-pub --concurrency=1 test/audio_loudness_limiter_panel_a13_20261225_test.dart` 实测 `PURE_RED_EXIT_CODE=1`（T1 缺 `loudness-preset-redo`、T2 缺激活态 `EditingBayTokens.accent` 高亮）；
+  - GREEN：完成 `packages/studio_editor_ui/lib/audio_loudness_limiter_panel.dart`（零新增导入）与 T1–T5；
+  - 云端 Linux 实跑验收（仅云端 Linux Flutter Widget 口径）：`flutter analyze --no-pub` **`No issues found!`**；串行回归 A13（`5/5`）+ `audio_loudness_limiter_panel_test.dart`（`3/3`）= **`8/8 All tests passed!`**。
