@@ -1316,6 +1316,10 @@ class _DrawerPane extends StatelessWidget {
                         ClosedItemsPlatformX.fromProfile(profile),
                     fileLutCubeTextPicker: fileLutCubeTextPicker,
                     audioDiagnostics: controllers.audioDiagnostics,
+                    audioDiagnosticsListenable:
+                        controllers.audioDiagnosticsListenable,
+                    onResetAudioLiveCapture:
+                        controllers.onResetAudioLiveCapture,
                     captionDeliveryDiagnostics:
                         controllers.resolveCaptionDeliveryDiagnostics(session),
                   )

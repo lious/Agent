@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -114,6 +115,8 @@ class ProfessionalInspector extends StatelessWidget {
     this.closedItemsPlatform,
     this.fileLutCubeTextPicker,
     this.audioDiagnostics,
+    this.audioDiagnosticsListenable,
+    this.onResetAudioLiveCapture,
     this.captionDeliveryDiagnostics,
   });
   final ProfessionalWorkbenchController controller;
@@ -127,6 +130,9 @@ class ProfessionalInspector extends StatelessWidget {
   /// Slice B: host-injected .cube text picker (no dart:io in this package).
   final FileLutCubeTextPicker? fileLutCubeTextPicker;
   final AudioDiagnosticsBundleData? audioDiagnostics;
+  final ValueListenable<AudioDiagnosticsBundleData?>?
+      audioDiagnosticsListenable;
+  final VoidCallback? onResetAudioLiveCapture;
   final CaptionDeliveryDiagnosticsData? captionDeliveryDiagnostics;
   @override
   Widget build(BuildContext context) {
@@ -313,7 +319,11 @@ class ProfessionalInspector extends StatelessWidget {
                   loudnessController: loudnessController,
                 ),
               ),
-              AudioDiagnosticsDock(data: audioDiagnostics),
+              AudioDiagnosticsDock(
+                data: audioDiagnostics,
+                dataListenable: audioDiagnosticsListenable,
+                onResetLiveCapture: onResetAudioLiveCapture,
+              ),
               ...phase6LoudnessWidgets(c),
               ...phase8VoiceEnhanceWidgets(c),
               ...phase10BeatSyncWidgets(c),
