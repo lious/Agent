@@ -1,15 +1,37 @@
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_document/studio_document.dart';
 
+import 'workbench_editing_bay_theme.dart';
+
+ButtonStyle _secondaryTouchButtonStyle() => OutlinedButton.styleFrom(
+  foregroundColor: const Color(EditingBayTokens.textPrimary),
+  side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+  minimumSize: const Size(EditingBayTokens.minTouch, EditingBayTokens.minTouch),
+  shape: RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+  ),
+);
+
 /// Read-only metadata inspection, not project admission, resource validation or
-/// plugin execution. Deliberately has no SDK, dart:io, FFI, link or network port.
+/// plugin execution. Deliberately has no SDK, native filesystem, foreign call,
+/// link or network port.
 /// A rejected candidate never replaces the last validated inspection snapshot.
 class ProjectInspectorPanel extends StatefulWidget {
   const ProjectInspectorPanel({super.key, this.loadSelectedBytes});
+
   final Future<List<int>> Function()? loadSelectedBytes;
+
   static const maxInputBytes = 1024 * 1024;
+
+  static const List<String> permanentHonestyLocks = <String>[
+    'read-only-no-active-project-mutation',
+    'blob-bytes-and-provenance-unverified',
+    'opaque-extensions-not-executed',
+  ];
+
   @override
   State<ProjectInspectorPanel> createState() => _ProjectInspectorPanelState();
 }
@@ -52,6 +74,15 @@ class _ProjectInspectorPanelState extends State<ProjectInspectorPanel> {
     }
   }
 
+  void _clearInput() {
+    _input.clear();
+    if (_error != null) {
+      setState(() => _error = null);
+    } else {
+      setState(() {});
+    }
+  }
+
   Future<void> _load() async {
     final epoch = ++_epoch;
     setState(() => _loading = true);
@@ -72,46 +103,179 @@ class _ProjectInspectorPanelState extends State<ProjectInspectorPanel> {
     super.dispose();
   }
 
+  Widget _buildStatusBadge() {
+    final String label;
+    final Color bg;
+    final Color fg;
+    if (_loading) {
+      label = 'Loading';
+      bg = const Color(EditingBayTokens.surfaceRaised);
+      fg = const Color(EditingBayTokens.statusInfo);
+    } else if (_document != null) {
+      label = 'Loaded · rev ${_document!.revision}';
+      bg = const Color(EditingBayTokens.surfaceRaised);
+      fg = const Color(EditingBayTokens.statusOk);
+    } else if (_error != null) {
+      label = 'Error';
+      bg = const Color(EditingBayTokens.surfaceRaised);
+      fg = const Color(EditingBayTokens.statusError);
+    } else {
+      label = 'Idle';
+      bg = const Color(EditingBayTokens.surfaceRaised);
+      fg = const Color(EditingBayTokens.textSecondary);
+    }
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+        border: Border.all(color: const Color(EditingBayTokens.hairline)),
+      ),
+      child: Text(
+        label,
+        key: const Key('inspect-status-badge'),
+        style: TextStyle(
+          color: fg,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+
   @override
-  Widget build(BuildContext context) => ExpansionTile(
-    key: const Key('schema-inspector'),
-    title: const Text('Inspect project JSON (read-only)'),
-    children: [
-      const Text(
-        'Inspection only: 1 MiB JSON limit. Validates structure and current '
-        'Schema semantics, not media bytes, licenses, capabilities or plugin '
-        'behavior. Does not import, switch, edit or persist your active project. '
-        'References and locators are text only; nothing is opened or uploaded.',
+  Widget build(BuildContext context) => Material(
+    color: const Color(EditingBayTokens.surface),
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+      side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: ExpansionTile(
+      key: const Key('schema-inspector'),
+      tilePadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+      expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+      title: Wrap(
+        spacing: 8,
+        runSpacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          const Text(
+            'Inspect project JSON (read-only)',
+            style: TextStyle(
+              color: Color(EditingBayTokens.textPrimary),
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          _buildStatusBadge(),
+        ],
       ),
-      TextField(
-        key: const Key('inspect-json'),
-        controller: _input,
-        minLines: 2,
-        maxLines: 5,
-        maxLength: ProjectInspectorPanel.maxInputBytes,
-        decoration: const InputDecoration(
-          labelText: 'Paste project metadata JSON',
+      children: [
+        Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: const Color(EditingBayTokens.surfaceRaised),
+            borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+            border: Border.all(color: const Color(EditingBayTokens.statusInfo)),
+          ),
+          child: const Text(
+            'Inspection only: 1 MiB JSON limit. Validates structure and current '
+            'Schema semantics, not media bytes, licenses, capabilities or plugin '
+            'behavior. Does not import, switch, edit or persist your active project. '
+            'References and locators are text only; nothing is opened or uploaded.',
+            style: TextStyle(
+              color: Color(EditingBayTokens.textSecondary),
+              fontSize: 12,
+            ),
+          ),
         ),
-      ),
-      OutlinedButton(
-        key: const Key('inspect-validate'),
-        onPressed: _loading ? null : _paste,
-        child: const Text('Validate and inspect pasted JSON'),
-      ),
-      if (widget.loadSelectedBytes != null)
-        OutlinedButton(
-          key: const Key('inspect-load'),
-          onPressed: _loading ? null : _load,
-          child: const Text('Inspect explicitly selected local JSON path'),
+        const SizedBox(height: 10),
+        TextField(
+          key: const Key('inspect-json'),
+          controller: _input,
+          minLines: 2,
+          maxLines: 5,
+          maxLength: ProjectInspectorPanel.maxInputBytes,
+          decoration: const InputDecoration(
+            labelText: 'Paste project metadata JSON',
+          ),
         ),
-      if (_loading) const LinearProgressIndicator(key: Key('inspect-loading')),
-      if (_error != null) Text(_error!, key: const Key('inspect-error')),
-      if (_document != null)
-        ProjectInspectorView(
-          key: ValueKey(_document!.hash),
-          document: _document!,
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            FilledButton(
+              key: const Key('inspect-validate'),
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(EditingBayTokens.accent),
+                foregroundColor: const Color(EditingBayTokens.onAccent),
+                minimumSize: const Size(
+                  EditingBayTokens.minTouch,
+                  EditingBayTokens.minTouch,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(
+                    EditingBayTokens.cardRadius,
+                  ),
+                ),
+              ),
+              onPressed: _loading ? null : _paste,
+              child: const Text('Validate and inspect pasted JSON'),
+            ),
+            if (widget.loadSelectedBytes != null)
+              OutlinedButton(
+                key: const Key('inspect-load'),
+                style: _secondaryTouchButtonStyle(),
+                onPressed: _loading ? null : _load,
+                child: const Text('Inspect explicitly selected local JSON path'),
+              ),
+            OutlinedButton(
+              key: const Key('inspect-clear-input'),
+              style: _secondaryTouchButtonStyle(),
+              onPressed: _loading ? null : _clearInput,
+              child: const Text('Clear draft'),
+            ),
+          ],
         ),
-    ],
+        if (_loading) ...[
+          const SizedBox(height: 8),
+          const LinearProgressIndicator(
+            key: Key('inspect-loading'),
+            color: Color(EditingBayTokens.accent),
+            backgroundColor: Color(EditingBayTokens.surfaceRaised),
+          ),
+        ],
+        if (_error != null) ...[
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: const Color(EditingBayTokens.surfaceRaised),
+              borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+              border: Border.all(
+                color: const Color(EditingBayTokens.statusError),
+              ),
+            ),
+            child: Text(
+              _error!,
+              key: const Key('inspect-error'),
+              style: const TextStyle(
+                color: Color(EditingBayTokens.statusError),
+              ),
+            ),
+          ),
+        ],
+        if (_document != null) ...[
+          const SizedBox(height: 12),
+          ProjectInspectorView(
+            key: ValueKey(_document!.hash),
+            document: _document!,
+          ),
+        ],
+      ],
+    ),
   );
 }
 
@@ -119,7 +283,33 @@ class _ProjectInspectorPanelState extends State<ProjectInspectorPanel> {
 /// No implicit URLs, media decoders, writes, or resource availability claims.
 class ProjectInspectorView extends StatefulWidget {
   const ProjectInspectorView({super.key, required this.document});
+
   final ProjectDocument document;
+
+  static String buildDeterministicInspectionSummary(
+    ProjectDocument document, {
+    required String section,
+    required int entryIndex,
+    required int entryCount,
+    required int pageIndex,
+    required int pageCount,
+  }) {
+    final normalizedEntry = entryCount == 0 ? 0 : entryIndex + 1;
+    final normalizedPages = pageCount < 1 ? 1 : pageCount;
+    final lines = <String>[
+      'STUDIO_PROJECT_INSPECTION_SUMMARY_V1',
+      'title=${document.title}',
+      'revision=${document.revision}',
+      'hash=${document.hash}',
+      'section=$section',
+      'entry=$normalizedEntry/$entryCount',
+      'page=${pageIndex + 1}/$normalizedPages',
+      for (final lock in ProjectInspectorPanel.permanentHonestyLocks)
+        'honestyLock=$lock',
+    ];
+    return lines.join('\n');
+  }
+
   @override
   State<ProjectInspectorView> createState() => _ProjectInspectorViewState();
 }
@@ -132,6 +322,7 @@ class _ProjectInspectorViewState extends State<ProjectInspectorView> {
   String _json = '';
   final _reference = TextEditingController();
   String _matches = '';
+  bool _copied = false;
   static const _pageSize = 4096;
 
   @override
@@ -151,6 +342,7 @@ class _ProjectInspectorViewState extends State<ProjectInspectorView> {
     _sections = _value.keys.toList()..sort();
     _section = 'sequences';
     _row = 0;
+    _copied = false;
     _reference.clear();
     _matches = '';
     _select();
@@ -158,11 +350,33 @@ class _ProjectInspectorViewState extends State<ProjectInspectorView> {
 
   int get _length =>
       _value[_section] is List ? (_value[_section] as List).length : 1;
+
+  int get _pageCount {
+    final count = (_json.length + _pageSize - 1) ~/ _pageSize;
+    return count < 1 ? 1 : count;
+  }
+
   void _select() {
     _page = 0;
     final value = _value[_section];
-    _json = const JsonEncoder.withIndent('  ')
-        .convert(value is List ? (value.isEmpty ? [] : value[_row]) : value);
+    _json = const JsonEncoder.withIndent('  ').convert(
+      value is List ? (value.isEmpty ? [] : value[_row]) : value,
+    );
+  }
+
+  Future<void> _copySummary() async {
+    final summary = ProjectInspectorView.buildDeterministicInspectionSummary(
+      widget.document,
+      section: _section,
+      entryIndex: _row,
+      entryCount: _length,
+      pageIndex: _page,
+      pageCount: _pageCount,
+    );
+    await Clipboard.setData(ClipboardData(text: summary));
+    if (mounted) {
+      setState(() => _copied = true);
+    }
   }
 
   void _find() {
@@ -216,96 +430,206 @@ class _ProjectInspectorViewState extends State<ProjectInspectorView> {
         _json.codeUnitAt(i) <= 0xdfff;
     if (lo > 0 && lowSurrogate(lo)) lo--;
     if (hi < _json.length && lowSurrogate(hi)) hi--;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'READ ONLY · ${widget.document.title} · revision ${widget.document.revision}',
-          key: const Key('inspect-snapshot'),
-        ),
-        Text(
-          'Metadata hash ${widget.document.hash}. Blob bytes/provenance NOT verified.',
-        ),
-        DropdownButton<String>(
-          key: const Key('inspect-section'),
-          value: _section,
-          isExpanded: true,
-          items: [
-            for (final key in _sections)
-              DropdownMenuItem(
-                value: key,
-                child: Text(
-                  '$key${_value[key] is List ? " (${(_value[key] as List).length})" : ""}',
+    final totalPages = (_json.length + _pageSize - 1) ~/ _pageSize;
+    return Material(
+      color: const Color(EditingBayTokens.surfaceRaised),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+        side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'READ ONLY · ${widget.document.title} · revision ${widget.document.revision}',
+              key: const Key('inspect-snapshot'),
+              style: const TextStyle(
+                color: Color(EditingBayTokens.textPrimary),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Metadata hash ${widget.document.hash}. Blob bytes/provenance NOT verified.',
+              style: const TextStyle(
+                color: Color(EditingBayTokens.textSecondary),
+                fontSize: 12,
+              ),
+            ),
+            const SizedBox(height: 8),
+            DropdownButton<String>(
+              key: const Key('inspect-section'),
+              value: _section,
+              isExpanded: true,
+              dropdownColor: const Color(EditingBayTokens.surfaceRaised),
+              items: [
+                for (final key in _sections)
+                  DropdownMenuItem(
+                    value: key,
+                    child: Text(
+                      '$key${_value[key] is List ? " (${(_value[key] as List).length})" : ""}',
+                      style: const TextStyle(
+                        color: Color(EditingBayTokens.textPrimary),
+                      ),
+                    ),
+                  ),
+              ],
+              onChanged: (section) => setState(() {
+                _section = section!;
+                _row = 0;
+                _copied = false;
+                _select();
+              }),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Entry ${_length == 0 ? 0 : _row + 1}/$_length · exact JSON page ${_page + 1}/$totalPages',
+              key: const Key('inspect-position'),
+              style: const TextStyle(
+                color: Color(EditingBayTokens.textSecondary),
+                fontSize: 12,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                OutlinedButton(
+                  key: const Key('inspect-previous'),
+                  style: _secondaryTouchButtonStyle(),
+                  onPressed: _row > 0
+                      ? () => setState(() {
+                          _row--;
+                          _copied = false;
+                          _select();
+                        })
+                      : null,
+                  child: const Text('Previous entry'),
+                ),
+                OutlinedButton(
+                  key: const Key('inspect-next'),
+                  style: _secondaryTouchButtonStyle(),
+                  onPressed: _row + 1 < _length
+                      ? () => setState(() {
+                          _row++;
+                          _copied = false;
+                          _select();
+                        })
+                      : null,
+                  child: const Text('Next entry'),
+                ),
+                OutlinedButton(
+                  key: const Key('inspect-page-previous'),
+                  style: _secondaryTouchButtonStyle(),
+                  onPressed: _page > 0
+                      ? () => setState(() {
+                          _page--;
+                          _copied = false;
+                        })
+                      : null,
+                  child: const Text('Previous JSON page'),
+                ),
+                OutlinedButton(
+                  key: const Key('inspect-page-next'),
+                  style: _secondaryTouchButtonStyle(),
+                  onPressed: end < _json.length
+                      ? () => setState(() {
+                          _page++;
+                          _copied = false;
+                        })
+                      : null,
+                  child: const Text('Next JSON page'),
+                ),
+                OutlinedButton(
+                  key: const Key('inspect-copy-summary'),
+                  style: _secondaryTouchButtonStyle(),
+                  onPressed: _copySummary,
+                  child: const Text('Copy summary'),
+                ),
+                if (_copied)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(EditingBayTokens.surface),
+                      borderRadius: BorderRadius.circular(
+                        EditingBayTokens.cardRadius,
+                      ),
+                      border: Border.all(
+                        color: const Color(EditingBayTokens.statusOk),
+                      ),
+                    ),
+                    child: const Text(
+                      'Summary copied',
+                      key: Key('inspect-copied-badge'),
+                      style: TextStyle(
+                        color: Color(EditingBayTokens.statusOk),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(EditingBayTokens.canvas),
+                borderRadius: BorderRadius.circular(
+                  EditingBayTokens.cardRadius,
+                ),
+                border: Border.all(
+                  color: const Color(EditingBayTokens.hairline),
                 ),
               ),
-          ],
-          onChanged: (section) => setState(() {
-            _section = section!;
-            _row = 0;
-            _select();
-          }),
-        ),
-        Text(
-          'Entry ${_length == 0 ? 0 : _row + 1}/$_length · exact JSON page ${_page + 1}/${(_json.length + _pageSize - 1) ~/ _pageSize}',
-          key: const Key('inspect-position'),
-        ),
-        Wrap(
-          children: [
-            OutlinedButton(
-              key: const Key('inspect-previous'),
-              onPressed: _row > 0
-                  ? () => setState(() {
-                      _row--;
-                      _select();
-                    })
-                  : null,
-              child: const Text('Previous entry'),
+              child: SelectableText(
+                _json.substring(lo, hi),
+                key: const Key('inspect-detail'),
+                style: const TextStyle(
+                  fontFamily: 'monospace',
+                  color: Color(EditingBayTokens.textPrimary),
+                  fontSize: 12,
+                ),
+              ),
             ),
-            OutlinedButton(
-              key: const Key('inspect-next'),
-              onPressed: _row + 1 < _length
-                  ? () => setState(() {
-                      _row++;
-                      _select();
-                    })
-                  : null,
-              child: const Text('Next entry'),
+            const SizedBox(height: 10),
+            TextField(
+              key: const Key('inspect-reference'),
+              controller: _reference,
+              maxLength: 256,
+              decoration: const InputDecoration(
+                labelText: 'Find exact metadata id or hash',
+              ),
             ),
+            const SizedBox(height: 8),
             OutlinedButton(
-              key: const Key('inspect-page-previous'),
-              onPressed: _page > 0 ? () => setState(() => _page--) : null,
-              child: const Text('Previous JSON page'),
+              key: const Key('inspect-find'),
+              style: _secondaryTouchButtonStyle(),
+              onPressed: _find,
+              child: const Text(
+                'Find metadata definitions (not resource resolution)',
+              ),
             ),
-            OutlinedButton(
-              key: const Key('inspect-page-next'),
-              onPressed: end < _json.length
-                  ? () => setState(() => _page++)
-                  : null,
-              child: const Text('Next JSON page'),
+            const SizedBox(height: 6),
+            Text(
+              _matches,
+              key: const Key('inspect-matches'),
+              style: const TextStyle(
+                color: Color(EditingBayTokens.textSecondary),
+              ),
             ),
           ],
         ),
-        SelectableText(
-          _json.substring(lo, hi),
-          key: const Key('inspect-detail'),
-        ),
-        TextField(
-          key: const Key('inspect-reference'),
-          controller: _reference,
-          maxLength: 256,
-          decoration: const InputDecoration(
-            labelText: 'Find exact metadata id or hash',
-          ),
-        ),
-        OutlinedButton(
-          key: const Key('inspect-find'),
-          onPressed: _find,
-          child: const Text(
-            'Find metadata definitions (not resource resolution)',
-          ),
-        ),
-        Text(_matches, key: const Key('inspect-matches')),
-      ],
+      ),
     );
   }
 }
