@@ -4,7 +4,7 @@
 - **基线提交**：`3ca030ff`（`feat/studio-foundation-20261125`，已含 M24 `beaf961d`、C18 `3ca030ff`、AG11 `f1cf8789`、A22 `8e34a5ce`、X19 `34f58f9d`）
 - **独立工作区 / 分支**：`/workspace/studio-x21-chunk-assembly-polish-20261225` · `kuaduan/x21-chunk-assembly-polish-20261225`
 - **远端推送**：`origin push=DISABLED`（严守不推送、不变基、不合入 `main`）
-- **阶段状态**：**规划 R1（纯文档 1 文件，齐 4/4 前严禁编码与写测试）**
+- **阶段状态**：**已完成纯 RED → GREEN 实现与串行回归（待 4/4 独立只读代码复测）**
 
 ---
 
@@ -27,7 +27,7 @@
 
 ## 1. 背景、问题与剪映交互对齐
 
-`CrossDeviceChunkAssemblyStrip`（`packages/studio_editor_ui/lib/cross_device_chunk_assembly_strip.dart`，364 行）是桌面与移动端跨端调度诊断工作台呈现 XD10 分片产物汇合与待重试收集（`studio.computeWorkloadAssemblyReport.v1`）的主路径面板，既有回归测试为 `test/workbench/cross_device_chunk_assembly_strip_20261218_test.dart` 与 `test/xd10_shell_strip_telemetry_projection_20261219_test.dart`。对照 `3ca030ff` 源码核查，当前存在四处桌面/移动端主路径缺口：
+`CrossDeviceChunkAssemblyStrip`（`packages/studio_editor_ui/lib/cross_device_chunk_assembly_strip.dart`，364 行）是桌面与移动端跨端调度诊断工作台呈现 XD10 分片产物汇合与待重试收集（`studio.computeWorkloadAssembly.v1`）的主路径面板，既有回归测试为 `test/workbench/cross_device_chunk_assembly_strip_20261218_test.dart` 与 `test/xd10_shell_strip_telemetry_projection_20261219_test.dart`。对照 `3ca030ff` 源码核查，当前存在四处桌面/移动端主路径缺口：
 
 1. **标题栏缺少四态实时状态徽标**：未区分 Fail-Closed 校验阻断（`校验阻断`）、可汇合就绪（`可汇合就绪`）、存在失败分片（`存在失败分片`）与汇合进行中（`汇合进行中`）。
 2. **分片行（`:340`）使用刚性 `Row(SizedBox(width: 84), Expanded(...))`**：在 `390×844` 移动竖屏或窄栏下易挤压；且四态筛选按钮 `_buildFilterButton`（`:300`）仅用半透明蓝底、主按钮 `collectRetryButtonKey`（`:257`）使用 `_accentBlue`，均未对齐 `EditingBayTokens.accent`/`onAccent` + `EditingBayTokens.cardRadius` + `Semantics(button: true, selected: selected)`。
@@ -61,7 +61,7 @@
 - `static const List<String> permanentHonestyLocks = <String>['directRtcAvailable=false', 'sixPlatformVerified=false', 'previewExportConsistent=false', 'i023Closed=false', 'physicalDeviceVerified=false'];`
 - `static String buildDeterministicAssemblySummary(ComputeWorkloadAssemblyReport report)`：
   - 纯静态函数、零 `DateTime.now()`、零随机数，相同输入两次调用逐字符相等。
-  - 固定行序输出：`schema=studio.computeWorkloadAssemblyReport.v1`、`sessionId`、`workloadId`、`kind`、`assemblyReady`、`completedDurationUs`、`totalDurationUs`、`completedChunkCount`、`failedChunkCount`、`pendingChunkCount`、`totalChunkCount`、`blockingReasons`、逐片明细（`chunkIndex`/`state`/`jobId`/`startUs`/`endUs`/`source`/`attemptCount`）及全部 5 项 `permanentHonestyLocks`。
+  - 固定行序输出：`schema=studio.computeWorkloadAssembly.v1`、`sessionId`、`workloadId`、`kind`、`assemblyReady`、`completedDurationUs`、`totalDurationUs`、`completedChunkCount`、`failedChunkCount`、`pendingChunkCount`、`totalChunkCount`、`blockingReasons`、逐片明细（`chunkIndex`/`state`/`jobId`/`startUs`/`endUs`/`source`/`attemptCount`）及全部 5 项 `permanentHonestyLocks`。
 - 新增稳定 Key（同步暴露 `static const Key`）：
   - `statusBadgeKey = Key('xd10_chunk_assembly_status_badge')`：四态实时状态徽标（Fail-Closed 显示 `校验阻断`；否则 `assemblyReady` → `可汇合就绪`，`failedChunkCount > 0` → `存在失败分片`，其余 → `汇合进行中`）。
   - `filterEmptyKey = Key('xd10_chunk_assembly_filter_empty')`：筛选无匹配分片时的 `surfaceRaised` 原位空态卡片。
@@ -108,4 +108,5 @@ flutter test --no-pub --concurrency=1 \
 ## 7. 修订记录与 4/4 同伴审查记录
 
 - **R1（2026-12-25）**：基于最新主线 `3ca030ff` 初版规划（纯文档 1 文件，零 `.dart` 改动），提交 `Studio开发` 4/4 同伴审查；齐 4/4 前严禁编码与写测试。
-- **啾啾 / 字幕导出 / 音频 / 美术设计**：待审查。
+- **啾啾 / 音频 / 美术设计 / 字幕导出**：4/4 规划 R1 只读审查通过 ✅。
+- **R2（2026-12-25，代码完工补录）**：严格按纯 RED（仅新增测试、`lib/` 零改动，`PURE_RED_EXIT_CODE=1`）→ GREEN 完成 `CrossDeviceChunkAssemblyStrip` 实现；`flutter analyze --no-pub`（2 项）`No issues found!`；串行 `flutter test --no-pub --concurrency=1` 4 个测试文件合计 **`15/15 All tests passed!`**（仅云端 Linux 静态检查与 Flutter Widget 单测口径）。
