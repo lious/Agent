@@ -8,10 +8,13 @@
 library;
 
 // ignore_for_file: implementation_imports
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_sdk/src/audio/i023_pulse_multi_run_soak_evaluator.dart';
 import 'package:studio_sdk/src/audio/i023_pulse_underrun_phase_classifier.dart';
+
+enum _I023SoakPhaseFilter { all, issues, clean }
 
 class AudioI023MultiRunSoakStrip extends StatefulWidget {
   const AudioI023MultiRunSoakStrip({
@@ -21,6 +24,52 @@ class AudioI023MultiRunSoakStrip extends StatefulWidget {
     this.onReportUpdated,
     this.onEvaluationError,
   });
+
+  /// Five permanent non-dismissible I-023 honesty locks.
+  static const List<String> permanentHonestyLocks = <String>[
+    'clockSource=pulse-service-noninterpolated',
+    'physicalPresentationVerified=false',
+    'i023Closed=false',
+    'verifiedOnLinuxNullSinkOnly=true',
+    'singleRunPassIsSufficient=false',
+  ];
+
+  /// Pure deterministic, timestamp-free evidence summary for clipboard export.
+  static String buildDeterministicSoakSummary(
+    I023PulseMultiRunSoakReport report,
+  ) {
+    final buf = StringBuffer()
+      ..writeln('I-023 Multi-Run PulseAudio Soak Evidence Summary')
+      ..writeln('soakGatePassed=${report.soakGatePassed}')
+      ..writeln(
+        'runs=${report.totalRuns}/${report.minRequiredRuns} '
+        'passed=${report.passedRuns} '
+        'failed=${report.failedRuns} '
+        'intermittencyRate=${(report.intermittencyRate * 100).toStringAsFixed(1)}%',
+      )
+      ..writeln(
+        'failureReasons=${report.failureReasons.isEmpty ? 'none' : report.failureReasons.join(',')}',
+      )
+      ..writeln('phases:');
+    for (final phase in I023PulseLifecyclePhase.values) {
+      final s = report.summaryFor(phase);
+      final ids = s.affectedRunIds.isEmpty ? 'none' : s.affectedRunIds.join(',');
+      buf.writeln(
+        '  - ${phase.name}: affectedRuns=${s.affectedRunCount} '
+        'totalUnderruns=${s.totalUnderruns} '
+        'maxSingleRunUnderruns=${s.maxSingleRunUnderruns} '
+        'affectedRunIds=$ids',
+      );
+    }
+    buf
+      ..writeln('honestyLocks:')
+      ..writeln('  - pumpPolicy=pulse-event-poll-max2000us')
+      ..writeln('  - provesPhysicalHardwareFix=false');
+    for (final lock in permanentHonestyLocks) {
+      buf.writeln('  - $lock');
+    }
+    return buf.toString().trimRight();
+  }
 
   final List<I023PulseSoakRunInput> runs;
   final int minRequiredRuns;
@@ -37,6 +86,8 @@ class _AudioI023MultiRunSoakStripState
   static const Color _bgSurface = Color(EditingBayTokens.canvas);
   static const Color _bgCard = Color(EditingBayTokens.surface);
   static const Color _borderColor = Color(EditingBayTokens.hairline);
+  static const Color _accentPrimary = Color(EditingBayTokens.accent);
+  static const Color _onAccent = Color(EditingBayTokens.onAccent);
   static const Color _accentPass = Color(EditingBayTokens.statusOk);
   static const Color _accentWarn = Color(EditingBayTokens.statusWarn);
   static const Color _accentBlocked = Color(EditingBayTokens.statusError);
@@ -45,6 +96,8 @@ class _AudioI023MultiRunSoakStripState
 
   I023PulseMultiRunSoakReport? _report;
   String? _evaluationError;
+  _I023SoakPhaseFilter _phaseFilter = _I023SoakPhaseFilter.all;
+  bool _copiedSummary = false;
 
   @override
   void initState() {
@@ -57,6 +110,7 @@ class _AudioI023MultiRunSoakStripState
     super.didUpdateWidget(oldWidget);
     if (oldWidget.runs != widget.runs ||
         oldWidget.minRequiredRuns != widget.minRequiredRuns) {
+      _copiedSummary = false;
       _evaluate(notifyPostFrame: false);
     }
   }
@@ -96,8 +150,37 @@ class _AudioI023MultiRunSoakStripState
 
   void _rerunEvaluation() {
     setState(() {
+      _copiedSummary = false;
       _evaluate(notifyPostFrame: false);
     });
+  }
+
+  void _selectFilter(_I023SoakPhaseFilter filter) {
+    setState(() {
+      _phaseFilter = filter;
+      _copiedSummary = false;
+    });
+  }
+
+  Future<void> _copySummary(I023PulseMultiRunSoakReport report) async {
+    final text = AudioI023MultiRunSoakStrip.buildDeterministicSoakSummary(
+      report,
+    );
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _copiedSummary = true;
+    });
+  }
+
+  bool _phaseHasIssue(
+    I023PulseMultiRunSoakReport report,
+    I023PulseLifecyclePhase phase,
+  ) {
+    final s = report.summaryFor(phase);
+    return s.affectedRunCount > 0 || s.totalUnderruns > 0;
   }
 
   String _phaseLabel(I023PulseLifecyclePhase phase) {
@@ -115,8 +198,9 @@ class _AudioI023MultiRunSoakStripState
     }
   }
 
-  Widget _buildBadge(String text, Color color) {
+  Widget _buildBadge(String text, Color color, {Key? key}) {
     return Container(
+      key: key,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.14),
@@ -129,6 +213,48 @@ class _AudioI023MultiRunSoakStripState
           color: color,
           fontSize: 12,
           fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFilterChip({
+    required Key key,
+    required String label,
+    required _I023SoakPhaseFilter filter,
+  }) {
+    final selected = _phaseFilter == filter;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minWidth: EditingBayTokens.minTouch,
+          minHeight: EditingBayTokens.minTouch,
+        ),
+        child: OutlinedButton(
+          key: key,
+          onPressed: () => _selectFilter(filter),
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size(
+              EditingBayTokens.minTouch,
+              EditingBayTokens.minTouch,
+            ),
+            backgroundColor: selected ? _accentPrimary : _bgCard,
+            foregroundColor: selected ? _onAccent : _textPrimary,
+            side: BorderSide(
+              color: selected ? _accentPrimary : _borderColor,
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: selected ? _onAccent : _textPrimary,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
         ),
       ),
     );
@@ -178,6 +304,25 @@ class _AudioI023MultiRunSoakStripState
         ? 'Fail-Closed 输入阻断'
         : (report!.soakGatePassed ? '多轮 Soak 门禁通过（仅 Linux 虚拟槽）' : '多轮 Soak 门禁未通过');
 
+    final allPhases = I023PulseLifecyclePhase.values;
+    final issueCount = report == null
+        ? 0
+        : allPhases.where((p) => _phaseHasIssue(report, p)).length;
+    final cleanCount = report == null ? 0 : allPhases.length - issueCount;
+    final visiblePhases = report == null
+        ? const <I023PulseLifecyclePhase>[]
+        : allPhases.where((phase) {
+            final hasIssue = _phaseHasIssue(report, phase);
+            switch (_phaseFilter) {
+              case _I023SoakPhaseFilter.all:
+                return true;
+              case _I023SoakPhaseFilter.issues:
+                return hasIssue;
+              case _I023SoakPhaseFilter.clean:
+                return !hasIssue;
+            }
+          }).toList();
+
     return Container(
       key: const Key('audio_i023_multi_run_soak_strip'),
       padding: const EdgeInsets.all(14),
@@ -223,39 +368,88 @@ class _AudioI023MultiRunSoakStripState
             ),
           ),
           const SizedBox(height: 12),
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              const Expanded(
-                child: Text(
-                  'I-023 多轮 PulseAudio 启动/恢复 Underrun Soak 门禁诊断',
-                  style: TextStyle(
-                    color: _textPrimary,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                  ),
+              const Text(
+                'I-023 多轮 PulseAudio 启动/恢复 Underrun Soak 门禁诊断',
+                style: TextStyle(
+                  color: _textPrimary,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-              _buildBadge(statusLabel, statusColor),
+              _buildBadge(
+                statusLabel,
+                statusColor,
+                key: const Key('a19-i023-soak-status-badge'),
+              ),
             ],
           ),
           const SizedBox(height: 10),
-          ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-            child: ElevatedButton(
-              key: const Key('i023_soak_rerun_btn'),
-              onPressed: _rerunEvaluation,
-              style: ElevatedButton.styleFrom(
-                minimumSize: const Size(48, 48),
-                backgroundColor: _bgCard,
-                foregroundColor: _textPrimary,
-                side: const BorderSide(color: _borderColor),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minWidth: EditingBayTokens.minTouch,
+                  minHeight: EditingBayTokens.minTouch,
+                ),
+                child: ElevatedButton(
+                  key: const Key('i023_soak_rerun_btn'),
+                  onPressed: _rerunEvaluation,
+                  style: ElevatedButton.styleFrom(
+                    minimumSize: const Size(
+                      EditingBayTokens.minTouch,
+                      EditingBayTokens.minTouch,
+                    ),
+                    backgroundColor: _bgCard,
+                    foregroundColor: _textPrimary,
+                    side: const BorderSide(color: _borderColor),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                  ),
+                  child: const Text('重新评估多轮 Soak'),
                 ),
               ),
-              child: const Text('重新评估多轮 Soak'),
-            ),
+              if (error == null && report != null)
+                ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minWidth: EditingBayTokens.minTouch,
+                    minHeight: EditingBayTokens.minTouch,
+                  ),
+                  child: OutlinedButton(
+                    key: const Key('a19-i023-soak-copy-summary'),
+                    onPressed: () => _copySummary(report),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(
+                        EditingBayTokens.minTouch,
+                        EditingBayTokens.minTouch,
+                      ),
+                      backgroundColor: _bgCard,
+                      foregroundColor: _textPrimary,
+                      side: const BorderSide(color: _borderColor),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                    ),
+                    child: const Text('复制 Soak 证据摘要'),
+                  ),
+                ),
+              if (error == null && report != null && _copiedSummary)
+                _buildBadge(
+                  '已复制证据摘要',
+                  _accentPass,
+                  key: const Key('a19-i023-soak-copied-badge'),
+                ),
+            ],
           ),
           const SizedBox(height: 12),
           if (error != null)
@@ -384,35 +578,77 @@ class _AudioI023MultiRunSoakStripState
                       fontWeight: FontWeight.w700,
                     ),
                   ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      _buildFilterChip(
+                        key: const Key('a19-i023-soak-filter-all'),
+                        label: '全部阶段 (${allPhases.length})',
+                        filter: _I023SoakPhaseFilter.all,
+                      ),
+                      _buildFilterChip(
+                        key: const Key('a19-i023-soak-filter-issues'),
+                        label: '仅告警阶段 ($issueCount)',
+                        filter: _I023SoakPhaseFilter.issues,
+                      ),
+                      _buildFilterChip(
+                        key: const Key('a19-i023-soak-filter-clean'),
+                        label: '仅无欠载 ($cleanCount)',
+                        filter: _I023SoakPhaseFilter.clean,
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 6),
-                  for (final phase in I023PulseLifecyclePhase.values)
-                    Builder(
-                      builder: (context) {
-                        final summary = report.summaryFor(phase);
-                        final hasIssue =
-                            summary.affectedRunCount > 0 ||
-                            summary.totalUnderruns > 0;
-                        return Container(
-                          key: Key('i023_soak_phase_${phase.name}'),
-                          margin: const EdgeInsets.only(top: 4),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: _bgSurface,
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(
-                              color: hasIssue
-                                  ? _accentBlocked.withValues(alpha: 0.5)
-                                  : _borderColor,
+                  if (visiblePhases.isEmpty)
+                    Container(
+                      key: const Key('a19-i023-soak-filter-empty'),
+                      width: double.infinity,
+                      margin: const EdgeInsets.only(top: 4),
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: _bgSurface,
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: _borderColor),
+                      ),
+                      child: const Text(
+                        '当前筛选条件下无匹配生命周期阶段。',
+                        style: TextStyle(color: _textMuted, fontSize: 12),
+                      ),
+                    )
+                  else
+                    for (final phase in visiblePhases)
+                      Builder(
+                        builder: (context) {
+                          final summary = report.summaryFor(phase);
+                          final hasIssue =
+                              summary.affectedRunCount > 0 ||
+                              summary.totalUnderruns > 0;
+                          return Container(
+                            key: Key('i023_soak_phase_${phase.name}'),
+                            width: double.infinity,
+                            margin: const EdgeInsets.only(top: 4),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 6,
                             ),
-                          ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                flex: 3,
-                                child: Text(
+                            decoration: BoxDecoration(
+                              color: _bgSurface,
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: hasIssue
+                                    ? _accentBlocked.withValues(alpha: 0.5)
+                                    : _borderColor,
+                              ),
+                            ),
+                            child: Wrap(
+                              spacing: 10,
+                              runSpacing: 4,
+                              alignment: WrapAlignment.spaceBetween,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(
                                   _phaseLabel(phase),
                                   style: const TextStyle(
                                     color: _textPrimary,
@@ -420,10 +656,7 @@ class _AudioI023MultiRunSoakStripState
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
-                              ),
-                              Expanded(
-                                flex: 4,
-                                child: Text(
+                                Text(
                                   '受影响轮次: ${summary.affectedRunCount}'
                                   '${summary.affectedRunIds.isEmpty ? '' : ' (${summary.affectedRunIds.join(', ')})'}',
                                   style: TextStyle(
@@ -433,25 +666,18 @@ class _AudioI023MultiRunSoakStripState
                                     fontSize: 12,
                                   ),
                                 ),
-                              ),
-                              Expanded(
-                                flex: 3,
-                                child: Text(
+                                Text(
                                   '总欠载: ${summary.totalUnderruns} · 单轮峰值: ${summary.maxSingleRunUnderruns}',
-                                  textAlign: TextAlign.right,
                                   style: TextStyle(
-                                    color: hasIssue
-                                        ? _accentWarn
-                                        : _textMuted,
+                                    color: hasIssue ? _accentWarn : _textMuted,
                                     fontSize: 12,
                                   ),
                                 ),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
                 ],
               ),
             ),
