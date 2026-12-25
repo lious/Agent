@@ -97,6 +97,14 @@ final class DraftBoundProjectPort implements SessionProjectCommandPort {
   void beginEditSession({String label = ''}) =>
       _port.beginEditSession(label: label);
 
+  /// Applies a lightweight deferred preview step without persisting the draft
+  /// or paying full-document materialize; callers read [editSessionPreview]
+  /// when a validated [ProjectDocument] is needed.
+  void previewEditSessionStep(EditOperation operation) =>
+      _port.previewEditSessionStep(operation);
+
+  /// Backward-compatible synchronous preview step (triggers one cached
+  /// materialize on the underlying [PanelPreviewSession], zero draft writes).
   @override
   ProjectDocument previewEditSession(EditOperation operation) =>
       _port.previewEditSession(operation);

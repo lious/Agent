@@ -5,6 +5,7 @@ library;
 import 'package:studio_document/studio_document.dart';
 
 import 'ai_project_writeback.dart';
+import 'draft_bound_project_port.dart';
 import 'studio_workbench_models.dart';
 import 'workbench_session.dart';
 
@@ -95,6 +96,27 @@ final class MemoryPortHistoryFacade implements WorkbenchHistoryFacade {
   @override
   bool get activePanelSessionHasChanges => port.activeEditSessionHasChanges;
 
+  /// Current cached preview document for the active panel session (or baseline).
+  ProjectDocument get editSessionPreview => port.editSessionPreview;
+
+  /// Applies a lightweight deferred preview step when backed by
+  /// [MemoryProjectCommandPort] or [DraftBoundProjectPort], falling back to
+  /// [SessionProjectCommandPort.previewEditSession] for custom ports.
+  void previewEditStep(EditOperation operation) {
+    final p = port;
+    if (p is MemoryProjectCommandPort) {
+      p.previewEditSessionStep(operation);
+      return;
+    }
+    if (p is DraftBoundProjectPort) {
+      p.previewEditSessionStep(operation);
+      return;
+    }
+    p.previewEditSession(operation);
+  }
+
+  /// Backward-compatible synchronous preview step (triggers one cached
+  /// materialize on [MemoryProjectCommandPort] / [DraftBoundProjectPort]).
   ProjectDocument previewEdit(EditOperation operation) =>
       port.previewEditSession(operation);
 
