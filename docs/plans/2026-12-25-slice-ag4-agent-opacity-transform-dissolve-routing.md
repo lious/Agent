@@ -72,3 +72,10 @@
 ## 6. 修订记录
 
 - **R1（2026-12-25）**：初版规划，定义 AG4 画面不透明度/变换与叠化转场自然语言路由规格、剪映对齐细则与 TDD 验收矩阵，提交 `Studio开发` 4/4 互审。
+
+### 编码与 TDD 验收记录（2026-12-25 Asia/Shanghai）
+- **规划 4/4 通过**：跨端、字幕导出、美术设计、音频均已通过规划 R1（`fd7de1e3`）。
+- **纯 RED 验证**：先落盘 `test/agent_visual_and_transition_routing_ag4_20261225_test.dart`（T1–T6）并在未改生产代码前运行，确认 `PURE_RED_EXIT_CODE=1`（`+1 -5`，T1–T5 均因尚未路由 AG4 新意图失败）。
+- **GREEN 实跑（仅云端 Linux Flutter Widget 口径）**：
+  - `flutter analyze --no-pub lib/agent_approval_diff_card.dart test/agent_visual_and_transition_routing_ag4_20261225_test.dart` → **`No issues found!`**；
+  - 串行回归（`--concurrency=1`）：AG4（`6/6`）+ AG3（`6/6`）+ AG2（`5/5`）+ AG1（`5/5`）= **`22/22 All tests passed!`**。

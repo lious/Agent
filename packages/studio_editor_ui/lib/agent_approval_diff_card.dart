@@ -836,6 +836,168 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
     );
   }
 
+  // 2b. Dissolve transition intents -> timeline.transition.removeDissolve / setDissolve
+  //     (placed before rippleDelete/delete so "删除叠化转场" is never hijacked by clip.delete).
+  final hasTransitionKeyword = trimmed.contains('叠化') ||
+      trimmed.contains('转场') ||
+      lower.contains('dissolve');
+  if (hasTransitionKeyword) {
+    final isRemoveDissolve = trimmed.contains('删除') ||
+        trimmed.contains('移除') ||
+        trimmed.contains('去掉') ||
+        trimmed.contains('取消') ||
+        lower.contains('remove') ||
+        lower.contains('delete');
+    if (isRemoveDissolve) {
+      final transitionId = _resolveDissolveTransitionId(
+        json: json,
+        playhead: playhead,
+        selectedClipIds: [for (final s in validSelected) s.id],
+      );
+      if (transitionId == null) return unrecognizedPlan();
+      return TimelineEditPlan(
+        planId: planId,
+        expectedRevision: rev,
+        mode: TimelinePlanMode.dryRun,
+        label: trimmed,
+        steps: [
+          TimelinePlanStep(
+            stepId: 's1-remove-dissolve',
+            capabilityId: 'timeline.transition.removeDissolve',
+            args: {'transitionId': transitionId},
+          ),
+        ],
+      );
+    }
+
+    final pair = _resolveAdjacentVideoClipPair(
+      json: json,
+      playhead: playhead,
+      selectedClipIds: [
+        for (final s in validSelected)
+          if (s.kind == 'video') s.id,
+      ],
+    );
+    if (pair == null) return unrecognizedPlan();
+    final totalSec = _parseTransitionDurationSec(trimmed);
+    if (totalSec == null) return unrecognizedPlan();
+    final fps = _rootSequenceFrameRate(json);
+    final halfQ = _doubleSecondsToQ(totalSec / 2.0);
+    final oneFrame = fps.frameTime(BigInt.one);
+    var quantizedHalf = fps.quantize(halfQ, Rounding.tiesToEven);
+    if (quantizedHalf <= Q.of(0)) {
+      quantizedHalf = oneFrame;
+    }
+    return TimelineEditPlan(
+      planId: planId,
+      expectedRevision: rev,
+      mode: TimelinePlanMode.dryRun,
+      label: trimmed,
+      steps: [
+        TimelinePlanStep(
+          stepId: 's1-set-dissolve',
+          capabilityId: 'timeline.transition.setDissolve',
+          args: {
+            'leftClipId': pair.leftClipId,
+            'rightClipId': pair.rightClipId,
+            'before': quantizedHalf.toJson(),
+            'after': quantizedHalf.toJson(),
+          },
+        ),
+      ],
+    );
+  }
+
+  // 2c. Opacity intent -> timeline.clip.setOpacity (AG3 single-selection priority, fail-closed).
+  if (trimmed.contains('不透明度') ||
+      trimmed.contains('透明度') ||
+      lower.contains('opacity')) {
+    final selectedVideo = [
+      for (final s in validSelected)
+        if (s.kind == 'video') s,
+    ];
+    if (selectedVideo.length >= 2) return unrecognizedPlan();
+    final opacityValue = _parseOpacityValue(trimmed);
+    if (opacityValue == null) return unrecognizedPlan();
+    final targetId = selectedVideo.length == 1
+        ? selectedVideo.single.id
+        : (playhead != null
+                ? (resolveClipAtPlayhead('video', playhead).clip?['id'] as String?)
+                : null) ??
+            (firstClipOfKind('video')?['id'] as String?);
+    if (targetId == null) return unrecognizedPlan();
+    return TimelineEditPlan(
+      planId: planId,
+      expectedRevision: rev,
+      mode: TimelinePlanMode.dryRun,
+      label: trimmed,
+      steps: [
+        TimelinePlanStep(
+          stepId: 's1-opacity',
+          capabilityId: 'timeline.clip.setOpacity',
+          args: {'clipId': targetId, 'value': opacityValue},
+        ),
+      ],
+    );
+  }
+
+  // 2d. Transform intent -> timeline.clip.setTransform (scale / rotation / identity reset).
+  final isResetTransform = trimmed.contains('重置变换') ||
+      trimmed.contains('恢复默认画面') ||
+      trimmed.contains('恢复画面') ||
+      lower.contains('reset transform');
+  final isTransformIntent = isResetTransform ||
+      trimmed.contains('缩放') ||
+      trimmed.contains('放大') ||
+      trimmed.contains('缩小') ||
+      trimmed.contains('旋转') ||
+      lower.contains('scale') ||
+      lower.contains('rotate');
+  if (isTransformIntent) {
+    final selectedVideo = [
+      for (final s in validSelected)
+        if (s.kind == 'video') s,
+    ];
+    if (selectedVideo.length >= 2) return unrecognizedPlan();
+    final targetId = selectedVideo.length == 1
+        ? selectedVideo.single.id
+        : (playhead != null
+                ? (resolveClipAtPlayhead('video', playhead).clip?['id'] as String?)
+                : null) ??
+            (firstClipOfKind('video')?['id'] as String?);
+    if (targetId == null) return unrecognizedPlan();
+    final Map<String, Object?> args;
+    if (isResetTransform) {
+      args = {
+        'clipId': targetId,
+        'translateX': 0.0,
+        'translateY': 0.0,
+        'scaleX': 1.0,
+        'scaleY': 1.0,
+        'rotationDeg': 0.0,
+        'anchorX': 0.0,
+        'anchorY': 0.0,
+      };
+    } else {
+      final parsed = _parseTransformArgs(trimmed);
+      if (parsed == null) return unrecognizedPlan();
+      args = {'clipId': targetId, ...parsed};
+    }
+    return TimelineEditPlan(
+      planId: planId,
+      expectedRevision: rev,
+      mode: TimelinePlanMode.dryRun,
+      label: trimmed,
+      steps: [
+        TimelinePlanStep(
+          stepId: 's1-transform',
+          capabilityId: 'timeline.clip.setTransform',
+          args: args,
+        ),
+      ],
+    );
+  }
+
   // 3. Ripple delete intent -> timeline.clip.rippleDelete (must match before normal delete).
   if (trimmed.contains('波纹删除') ||
       trimmed.contains('波纹删掉') ||
@@ -1125,6 +1287,212 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
       ),
     ],
   );
+}
+
+FrameRate _rootSequenceFrameRate(Map<String, dynamic> json) {
+  final rootSeqId = json['rootSequenceId'] as String?;
+  final sequences = (json['sequences'] as List? ?? const []).cast<Map>();
+  Map? seq;
+  for (final s in sequences) {
+    if (s['id'] == rootSeqId) {
+      seq = s;
+      break;
+    }
+  }
+  seq ??= sequences.isNotEmpty ? sequences.first : null;
+  final rawFps = seq?['frameRate'];
+  if (rawFps is Map) {
+    final n = rawFps['n'];
+    final d = rawFps['d'];
+    if (n is int && d is int && n > 0 && d > 0) {
+      return FrameRate(n, d);
+    }
+  }
+  return FrameRate(30, 1);
+}
+
+Q _doubleSecondsToQ(double seconds) {
+  final micros = (seconds * 1000000.0).round();
+  return Q(BigInt.from(micros), BigInt.from(1000000));
+}
+
+double? _parseOpacityValue(String input) {
+  final pct = RegExp(r'([+-]?\d+(?:\.\d+)?)\s*%').firstMatch(input);
+  if (pct != null) {
+    final v = double.tryParse(pct.group(1)!);
+    if (v == null || !v.isFinite || v < 0.0 || v > 100.0) return null;
+    return v / 100.0;
+  }
+  final numMatch = RegExp(r'([+-]?\d+(?:\.\d+)?)').firstMatch(input);
+  if (numMatch == null) return null;
+  final v = double.tryParse(numMatch.group(1)!);
+  if (v == null || !v.isFinite || v < 0.0 || v > 1.0) return null;
+  return v;
+}
+
+Map<String, Object?>? _parseTransformArgs(String input) {
+  final lower = input.toLowerCase();
+  final isRotate = input.contains('旋转') || lower.contains('rotate');
+  final isScale = input.contains('缩放') ||
+      input.contains('放大') ||
+      input.contains('缩小') ||
+      lower.contains('scale');
+  final out = <String, Object?>{};
+  if (isScale) {
+    final pct = RegExp(r'([+-]?\d+(?:\.\d+)?)\s*%').firstMatch(input);
+    final mult = RegExp(r'([+-]?\d+(?:\.\d+)?)\s*(?:倍|x|X)').firstMatch(input);
+    final plain = RegExp(r'([+-]?\d+(?:\.\d+)?)').firstMatch(input);
+    double? scale;
+    if (pct != null) {
+      final v = double.tryParse(pct.group(1)!);
+      if (v != null && v.isFinite) scale = v / 100.0;
+    } else if (mult != null) {
+      scale = double.tryParse(mult.group(1)!);
+    } else if (plain != null && !isRotate) {
+      scale = double.tryParse(plain.group(1)!);
+    }
+    if (scale == null || !scale.isFinite || scale <= 0.0 || scale > 10.0) {
+      return null;
+    }
+    out['scaleX'] = scale;
+    out['scaleY'] = scale;
+  }
+  if (isRotate) {
+    final deg = RegExp(r'([+-]?\d+(?:\.\d+)?)\s*(?:度|°|deg)?', caseSensitive: false)
+        .firstMatch(input);
+    if (deg == null) return null;
+    final v = double.tryParse(deg.group(1)!);
+    if (v == null || !v.isFinite || v < -3600.0 || v > 3600.0) return null;
+    out['rotationDeg'] = v;
+  }
+  return out.isEmpty ? null : out;
+}
+
+double? _parseTransitionDurationSec(String input) {
+  final msMatch =
+      RegExp(r'([+-]?\d+(?:\.\d+)?)\s*(?:ms|毫秒)', caseSensitive: false)
+          .firstMatch(input);
+  if (msMatch != null) {
+    final ms = double.tryParse(msMatch.group(1)!);
+    if (ms == null || !ms.isFinite || ms <= 0.0 || ms > 10000.0) return null;
+    return ms / 1000.0;
+  }
+  final secMatch =
+      RegExp(r'([+-]?\d+(?:\.\d+)?)\s*(?:秒|s)', caseSensitive: false)
+          .firstMatch(input);
+  if (secMatch != null) {
+    final sec = double.tryParse(secMatch.group(1)!);
+    if (sec == null || !sec.isFinite || sec <= 0.0 || sec > 10.0) return null;
+    return sec;
+  }
+  return 0.5;
+}
+
+({String leftClipId, String rightClipId})? _resolveAdjacentVideoClipPair({
+  required Map<String, dynamic> json,
+  required Q? playhead,
+  required List<String> selectedClipIds,
+}) {
+  final rootSeqId = json['rootSequenceId'] as String?;
+  final sequences = (json['sequences'] as List? ?? const []).cast<Map>();
+  Map? seq;
+  for (final s in sequences) {
+    if (s['id'] == rootSeqId) {
+      seq = s;
+      break;
+    }
+  }
+  seq ??= sequences.isNotEmpty ? sequences.first : null;
+  if (seq == null) return null;
+
+  final pairs = <({String leftId, String rightId, Q cut})>[];
+  for (final track in (seq['tracks'] as List? ?? const []).cast<Map>()) {
+    if (track['kind'] != 'video') continue;
+    final clips = <({String id, Q start, Q end})>[];
+    for (final raw in (track['items'] as List? ?? const []).cast<Map>()) {
+      if (!raw.containsKey('source')) continue;
+      final id = raw['id'] as String?;
+      final range = raw['timelineRange'] as Map?;
+      if (id == null || range == null) continue;
+      final start = Q.fromJson(Map<String, dynamic>.from(range['start'] as Map));
+      final dur = Q.fromJson(Map<String, dynamic>.from(range['duration'] as Map));
+      clips.add((id: id, start: start, end: start + dur));
+    }
+    clips.sort((a, b) => a.start.compareTo(b.start));
+    for (var i = 0; i + 1 < clips.length; i++) {
+      if (clips[i].end == clips[i + 1].start) {
+        pairs.add((
+          leftId: clips[i].id,
+          rightId: clips[i + 1].id,
+          cut: clips[i].end,
+        ));
+      }
+    }
+  }
+  if (pairs.isEmpty) return null;
+
+  if (selectedClipIds.length == 2) {
+    final selSet = selectedClipIds.toSet();
+    final matched = [
+      for (final p in pairs)
+        if (selSet.contains(p.leftId) && selSet.contains(p.rightId)) p,
+    ];
+    if (matched.length == 1) {
+      return (leftClipId: matched.single.leftId, rightClipId: matched.single.rightId);
+    }
+    return null;
+  }
+  if (selectedClipIds.length > 2) return null;
+
+  if (playhead != null) {
+    final atCut = [for (final p in pairs) if (p.cut == playhead) p];
+    if (atCut.length == 1) {
+      return (leftClipId: atCut.single.leftId, rightClipId: atCut.single.rightId);
+    }
+  }
+  if (pairs.length == 1) {
+    return (leftClipId: pairs.single.leftId, rightClipId: pairs.single.rightId);
+  }
+  return null;
+}
+
+String? _resolveDissolveTransitionId({
+  required Map<String, dynamic> json,
+  required Q? playhead,
+  required List<String> selectedClipIds,
+}) {
+  final transitions = (json['transitions'] as List? ?? const []).cast<Map>();
+  if (transitions.isEmpty) return null;
+
+  if (selectedClipIds.length == 2) {
+    final selSet = selectedClipIds.toSet();
+    final matched = [
+      for (final t in transitions)
+        if (selSet.contains(t['leftClipId']) && selSet.contains(t['rightClipId']))
+          t['id'] as String,
+    ];
+    return matched.length == 1 ? matched.single : null;
+  }
+  if (transitions.length == 1) {
+    return transitions.single['id'] as String?;
+  }
+  if (playhead != null) {
+    final pair = _resolveAdjacentVideoClipPair(
+      json: json,
+      playhead: playhead,
+      selectedClipIds: const [],
+    );
+    if (pair != null) {
+      final matched = [
+        for (final t in transitions)
+          if (t['leftClipId'] == pair.leftClipId &&
+              t['rightClipId'] == pair.rightClipId)
+            t['id'] as String,
+      ];
+      return matched.length == 1 ? matched.single : null;
+    }
+  }
+  return null;
 }
 
 Object _parseGainDbArg(String input) {
