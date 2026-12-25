@@ -97,3 +97,30 @@ flutter test --no-pub --concurrency=1 \
 ## 7. 审核修改记录
 
 - **R1（2026-12-25）**：基于主线 `0626a701` 实码核对起草纯文档规划，提请 `@字幕导出` `@音频` `@跨端` `@美术设计` 4/4 审阅。
+
+---
+
+## 8. 编码与实跑记录（Stage 3 编码 / Stage 4 测试）
+
+- **审查结论**：Slice U9 规划 R1（`7268ccb3`）已获 `Studio开发` 群 `@字幕导出` `@音频` `@跨端` `@美术设计` 4/4 同伴审查通过，按严格 RED → GREEN TDD 进入编码。
+- **编码范围**：严格 3 文件——`packages/studio_editor_ui/lib/workbench_session.dart`、新建 `packages/studio_editor_ui/test/undo_redo/u9_playhead_preservation_lp10_lp11_20261225_test.dart`、本规划文档（仅本节补记）。
+- **RED（源码未改，仅新增测试）**：`flutter test --no-pub --concurrency=1 test/undo_redo/u9_playhead_preservation_lp10_lp11_20261225_test.dart` → `PURE_RED_EXIT_CODE=1`，6/6 均为断言失败（非编译错误）：
+  - T1：undo 后 `Expected: <6500000> Actual: <1000000>`（LP-10 播放头被拉回快照）；
+  - T2：undo 缩短时间线后 `Expected: <10000000> Actual: <6000000>`（播放头回到快照 6 s，而非钳到新结尾 10 s）；
+  - T3：cancel 后 `Expected: <4500000> Actual: <1000000>`（LP-11 播放头被拉回打开面板时位置）；
+  - T3b：面板内插入延长时间线后取消，`Expected: <10000000> Actual: <6000000>`；
+  - T4：仅移动播放头后 `activePanelSessionHasChanges` `Expected: false Actual: <true>`；
+  - T5：`_panelEditFingerprint()` 尚不存在。
+- **GREEN（最小源码改动）**：
+  - `_restore` 不再执行 `playheadUs = snap.playheadUs;`，改为 `playheadUs = playheadUs.clamp(0, timelineDurationUs);`（保留 `_Snapshot.playheadUs` 字段与快照构造）；
+  - 新增 `_panelEditFingerprint()`（`toProjectJson()` 副本移除顶层 `'playheadUs'` 后 `jsonEncode`），`beginPanelSession()`、`applyPanelSession()` 与 `activePanelSessionHasChanges` 改用它；`toProjectJson()` 公开序列化格式不变，仍输出 `'playheadUs'`；
+  - `undo()` / `redo()` 在 `_restore` 前记录 `prevPlayheadUs`，之后调用新增 `_reanchorClockIfPlayheadClamped(prevPlayheadUs)`：仅当 `isPlaying && playheadUs != prevPlayheadUs` 时 `playbackClock.stop(); _lastClockDeliveryFrameIndex = null;`；`cancelPanelSession()` 基线已有同等判断，行为随 `_restore` 保留播放头后自然变为「仅钳位时重锚」。
+  - 说明：`activePanelSessionHasChanges` 一并改用剥离播放头的指纹，避免仅移动播放头时面板栏误显示「未应用修改」，与 Apply 空改判定保持一致（仍在同一源码文件内）。
+- **GREEN 实跑（仅云端 Linux Flutter 口径）**：
+  - `flutter test --no-pub --concurrency=1 test/undo_redo/u9_playhead_preservation_lp10_lp11_20261225_test.dart` → U9 `6/6 All tests passed!`；
+  - `flutter analyze --no-pub lib/workbench_session.dart test/undo_redo/u9_playhead_preservation_lp10_lp11_20261225_test.dart` → `No issues found!`；
+  - 串行回归 `flutter test --no-pub --concurrency=1` U9 + `u2_panel_edit_session_ux` + `u2_workbench_history_facade` + `u3_workbench_coverage_and_bypass_guard` + `u8b_wire3_desktop_session_slider_preview` + `pec/g54_live_playback_clock_and_stepping` + `preview_export_consistency/g55_l2_scrub_coalesce` + `preview_export_consistency/g56_l3_drop_proxy_yield` → `59/59 All tests passed!`；
+  - 追加串行回归 `test/undo_redo/`（含 U4 / U5）+ U2 ×2 + U3 + U8b wire ×4 → `61/61 All tests passed!`；
+  - 包级 `flutter analyze --no-pub` 改动前后均为 `122 issues found`，问题清单逐条一致，且无一涉及 `workbench_session.dart` 或 U9 测试（均为既有其他文件问题）。
+- **红线**：零触碰 `remainingAcceptance`、`schemas/project.schema.json`、`user_version=9`、`LICENSE.core`、`docs/implementation/`、`u4_undo_redo_benchmark_20261224.dart`；`workbench_session.dart` 零 `dart:io` / `dart:ffi` / `dart:isolate` / `dart:html`。仅云端 Linux 口径，不宣称真机、六端或整体预览/导出一致通过。
+- **剩余总清单（两组完整保留）**：Group A：Undo/Redo、Agent 时间线路由、跨端工程互通与归档、后台任务中心、全量测试；Group B：时间线预览与导出一致（PEC）、美术设计与商业化 UI 工作台、音频/字幕/跨端三条专项线收口、六端全量可视化交互测试。

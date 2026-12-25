@@ -1626,7 +1626,16 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   int get activePanelSessionOpCount => _panelSession?.opCount ?? 0;
   bool get activePanelSessionHasChanges =>
       _panelSession != null &&
-      jsonEncode(toProjectJson()) != _panelSession!.baseFingerprint;
+      _panelEditFingerprint() != _panelSession!.baseFingerprint;
+
+  /// Panel edit fingerprint: the project JSON without the top-level
+  /// 'playheadUs', so moving the playhead (or playback advancing it) while a
+  /// panel session is open is never mistaken for an edit. [toProjectJson]
+  /// itself keeps serializing 'playheadUs' unchanged.
+  String _panelEditFingerprint() {
+    final json = Map<String, dynamic>.of(toProjectJson())..remove('playheadUs');
+    return jsonEncode(json);
+  }
 
   /// Open a transactional panel edit session (CapCut-aligned).
   /// Mutations while active preview live without touching undo/redo stacks.
@@ -1637,7 +1646,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     _panelSession = _PanelSessionState(
       label: label,
       base: _snap(),
-      baseFingerprint: jsonEncode(toProjectJson()),
+      baseFingerprint: _panelEditFingerprint(),
     );
     notifyListeners();
   }
@@ -1662,7 +1671,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     final active = _panelSession;
     if (active == null) return false;
     _panelSession = null;
-    final currentFingerprint = jsonEncode(toProjectJson());
+    final currentFingerprint = _panelEditFingerprint();
     if (currentFingerprint == active.baseFingerprint) {
       notifyListeners();
       return false;
@@ -3010,8 +3019,10 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
 
   void undo() {
     if (_panelSession != null || _undo.isEmpty) return;
+    final prevPlayheadUs = playheadUs;
     _redo.add(_snap());
     _restore(_undo.removeLast());
+    _reanchorClockIfPlayheadClamped(prevPlayheadUs);
     if (preRenderSegments.isNotEmpty) {
       syncPreRenderSegmentsFromTimeline(notify: false);
     }
@@ -3021,8 +3032,10 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
 
   void redo() {
     if (_panelSession != null || _redo.isEmpty) return;
+    final prevPlayheadUs = playheadUs;
     _undo.add(_snap());
     _restore(_redo.removeLast());
+    _reanchorClockIfPlayheadClamped(prevPlayheadUs);
     if (preRenderSegments.isNotEmpty) {
       syncPreRenderSegmentsFromTimeline(notify: false);
     }
@@ -3287,6 +3300,16 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     outPointUs: outPointUs,
   );
 
+  /// While playing, a restore that had to clamp the kept playhead (timeline
+  /// got shorter) re-anchors the playback clock so it restarts from the
+  /// clamped position instead of drifting from the old anchor.
+  void _reanchorClockIfPlayheadClamped(int prevPlayheadUs) {
+    if (isPlaying && playheadUs != prevPlayheadUs) {
+      playbackClock.stop();
+      _lastClockDeliveryFrameIndex = null;
+    }
+  }
+
   void _restore(_Snapshot snap) {
     _professional =
         jsonDecode(jsonEncode(snap.professional)) as Map<String, dynamic>;
@@ -3296,7 +3319,11 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     previewStrength = snap.previewStrength;
     _clips = [for (final c in snap.clips) c];
     _tracks = [for (final t in snap.tracks) t];
-    playheadUs = snap.playheadUs;
+    // LP-10 / LP-11: undo / redo / panel cancel keep the user's current
+    // playhead instead of restoring the snapshot playhead; only clamp it when
+    // the restored timeline is shorter. The snapshot still records playheadUs
+    // so snapshot construction stays unchanged.
+    playheadUs = playheadUs.clamp(0, timelineDurationUs);
     _appliedPrefabs = [for (final item in snap.appliedPrefabs) item];
     mountedTemplateId = snap.mountedTemplateId;
     mountedTemplateLabel = snap.mountedTemplateLabel;
