@@ -6,6 +6,7 @@ library;
 
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_editor_ui/workbench_state_view.dart';
@@ -133,6 +134,46 @@ class CrossDeviceFleetDiagnosticsStrip extends StatefulWidget {
     'cross-device-fleet-sync-filter-fallback',
   );
 
+  static const Key statusBadgeKey = Key(
+    'cross-device-fleet-diagnostics-status-badge',
+  );
+  static const Key copySummaryKey = Key(
+    'cross-device-fleet-diagnostics-copy-summary',
+  );
+  static const Key copiedBadgeKey = Key(
+    'cross-device-fleet-diagnostics-copied-badge',
+  );
+
+  static const List<String> permanentHonestyLocks = <String>[
+    'directRtcAvailable=false',
+    'verifiedOnCloudLinuxOnly=true',
+    'sixPlatformVerified=false',
+    'physicalDeviceVerified=false',
+    'previewExportConsistent=false',
+  ];
+
+  /// Pure static, zero-clock deterministic fleet diagnostics summary.
+  static String buildDeterministicFleetSummary(
+    ComputeSessionDiagnosticsFleetSummary summary,
+  ) {
+    final lines = <String>[
+      'XD10 Same-Session Cross-Device Fleet Diagnostics',
+      'sessionId=${summary.sessionId}',
+      'fleetHealth=${summary.fleetHealth.name} '
+          'receiverClosed=${summary.receiverClosed}',
+      'peers total=${summary.totalPeerCount} '
+          'fresh=${summary.freshPeerCount} '
+          'stale=${summary.stalePeerCount} '
+          'clockSkewed=${summary.clockSkewedPeerCount} '
+          'policyViolations=${summary.policyViolationCount}',
+      'envelopes accepted=${summary.acceptedEnvelopeCount} '
+          'rejected=${summary.rejectedEnvelopeCount}',
+      'summaryDigest=${summary.summaryDigest}',
+      'honestyLocks=${permanentHonestyLocks.join(", ")}',
+    ];
+    return lines.join('\n');
+  }
+
   static const String directRtcLockLabel = '直接 RTC 不可用（托管网络策略）';
   static const String linuxScopeLockLabel = '仅限云端 Linux 本机验证';
 
@@ -168,6 +209,7 @@ class _CrossDeviceFleetDiagnosticsStripState
       ComputeSessionDiagnosticsFleetRemediationPlanner();
 
   late bool _expanded;
+  bool _copiedSummary = false;
   late bool _remediationExpanded;
   late bool _executionExpanded;
   late bool _syncExpanded;
@@ -207,7 +249,7 @@ class _CrossDeviceFleetDiagnosticsStripState
     if (bridge == null) return;
     _transportSubscription = bridge.snapshots.listen((_) {
       if (mounted) {
-        setState(() {});
+        setState(() => _copiedSummary = false);
       }
     });
   }
@@ -220,14 +262,29 @@ class _CrossDeviceFleetDiagnosticsStripState
     if (trail == null) return;
     _auditTrailSubscription = trail.onEntryRecorded.listen((_) {
       if (mounted) {
-        setState(() {});
+        setState(() => _copiedSummary = false);
       }
     });
+  }
+
+  Future<void> _copySummary(
+    ComputeSessionDiagnosticsFleetSummary summary,
+  ) async {
+    final text =
+        CrossDeviceFleetDiagnosticsStrip.buildDeterministicFleetSummary(
+          summary,
+        );
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) return;
+    setState(() => _copiedSummary = true);
   }
 
   @override
   void didUpdateWidget(covariant CrossDeviceFleetDiagnosticsStrip oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.summary != widget.summary) {
+      _copiedSummary = false;
+    }
     if (oldWidget.initiallyExpanded != widget.initiallyExpanded) {
       _expanded = widget.initiallyExpanded;
     }
@@ -365,6 +422,81 @@ class _CrossDeviceFleetDiagnosticsStripState
     };
   }
 
+  Widget _buildFleetStatusBadge(ComputeSessionDiagnosticsFleetSummary? s) {
+    final String label;
+    final Color color;
+    if (s == null) {
+      label = '状态：暂无集群摘要';
+      color = const Color(EditingBayTokens.textSecondary);
+    } else if (s.policyViolationCount > 0) {
+      label = '状态：策略违例阻断';
+      color = const Color(EditingBayTokens.statusError);
+    } else if (s.fleetHealth == ComputeSessionFleetHealth.degraded) {
+      label = '状态：集群降级';
+      color = const Color(EditingBayTokens.statusWarn);
+    } else if (s.fleetHealth == ComputeSessionFleetHealth.healthy) {
+      label = '状态：集群健康';
+      color = const Color(EditingBayTokens.statusOk);
+    } else {
+      label = '状态：集群空载';
+      color = const Color(EditingBayTokens.textSecondary);
+    }
+    return Semantics(
+      key: CrossDeviceFleetDiagnosticsStrip.statusBadgeKey,
+      liveRegion: true,
+      child: _badge(label: label, color: color),
+    );
+  }
+
+  Widget _buildCopySummaryButton(
+    ComputeSessionDiagnosticsFleetSummary summary,
+  ) {
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        selected: _copiedSummary,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minWidth: EditingBayTokens.minTouch,
+            minHeight: EditingBayTokens.minTouch,
+          ),
+          child: InkWell(
+            key: CrossDeviceFleetDiagnosticsStrip.copySummaryKey,
+            borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+            onTap: () => _copySummary(summary),
+            child: Container(
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: _copiedSummary
+                    ? const Color(EditingBayTokens.accent)
+                    : const Color(EditingBayTokens.surfaceRaised),
+                borderRadius: BorderRadius.circular(
+                  EditingBayTokens.cardRadius,
+                ),
+                border: Border.all(
+                  color: _copiedSummary
+                      ? const Color(EditingBayTokens.accent)
+                      : const Color(EditingBayTokens.hairline),
+                ),
+              ),
+              child: Text(
+                '复制集群摘要',
+                style: TextStyle(
+                  color: _copiedSummary
+                      ? const Color(EditingBayTokens.onAccent)
+                      : const Color(EditingBayTokens.textPrimary),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _badge({
     required String label,
     required Color color,
@@ -426,15 +558,24 @@ class _CrossDeviceFleetDiagnosticsStripState
     required bool selected,
     required VoidCallback onTap,
   }) {
-    return ConstrainedBox(
-      constraints: const BoxConstraints(
-        minWidth: EditingBayTokens.minTouch,
-        minHeight: EditingBayTokens.minTouch,
-      ),
-      child: InkWell(
-        key: key,
-        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-        onTap: onTap,
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minWidth: EditingBayTokens.minTouch,
+            minHeight: EditingBayTokens.minTouch,
+          ),
+          child: InkWell(
+            key: key,
+            borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+            onTap: () {
+              if (_copiedSummary) {
+                setState(() => _copiedSummary = false);
+              }
+              onTap();
+            },
         child: Container(
           alignment: Alignment.center,
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -449,14 +590,16 @@ class _CrossDeviceFleetDiagnosticsStripState
                   : const Color(EditingBayTokens.hairline),
             ),
           ),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: selected
-                  ? const Color(EditingBayTokens.onAccent)
-                  : const Color(EditingBayTokens.textPrimary),
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: selected
+                      ? const Color(EditingBayTokens.onAccent)
+                      : const Color(EditingBayTokens.textPrimary),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
           ),
         ),
@@ -754,9 +897,10 @@ class _CrossDeviceFleetDiagnosticsStripState
                 borderRadius: BorderRadius.circular(
                   EditingBayTokens.cardRadius,
                 ),
-                onTap: () => setState(
-                  () => _remediationExpanded = !_remediationExpanded,
-                ),
+                onTap: () => setState(() {
+                  _remediationExpanded = !_remediationExpanded;
+                  _copiedSummary = false;
+                }),
                 child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
@@ -1133,9 +1277,10 @@ class _CrossDeviceFleetDiagnosticsStripState
                 borderRadius: BorderRadius.circular(
                   EditingBayTokens.cardRadius,
                 ),
-                onTap: () => setState(
-                  () => _executionExpanded = !_executionExpanded,
-                ),
+                onTap: () => setState(() {
+                  _executionExpanded = !_executionExpanded;
+                  _copiedSummary = false;
+                }),
                 child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
@@ -1492,7 +1637,10 @@ class _CrossDeviceFleetDiagnosticsStripState
                 borderRadius: BorderRadius.circular(
                   EditingBayTokens.cardRadius,
                 ),
-                onTap: () => setState(() => _syncExpanded = !_syncExpanded),
+                onTap: () => setState(() {
+                  _syncExpanded = !_syncExpanded;
+                  _copiedSummary = false;
+                }),
                 child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
@@ -1660,6 +1808,18 @@ class _CrossDeviceFleetDiagnosticsStripState
                 color: const Color(EditingBayTokens.statusInfo),
                 icon: Icons.verified_outlined,
               ),
+              _buildFleetStatusBadge(s),
+              if (s != null) _buildCopySummaryButton(s),
+              if (s != null && _copiedSummary)
+                Semantics(
+                  key: CrossDeviceFleetDiagnosticsStrip.copiedBadgeKey,
+                  liveRegion: true,
+                  child: _badge(
+                    label: '已复制集群摘要',
+                    color: const Color(EditingBayTokens.statusOk),
+                    icon: Icons.check_circle_outline,
+                  ),
+                ),
             ],
           ),
           const SizedBox(height: 8),
@@ -1730,17 +1890,24 @@ class _CrossDeviceFleetDiagnosticsStripState
               ],
             ),
             const SizedBox(height: 8),
-            ConstrainedBox(
-              constraints: const BoxConstraints(
-                minWidth: EditingBayTokens.minTouch,
-                minHeight: EditingBayTokens.minTouch,
-              ),
-              child: InkWell(
-                key: CrossDeviceFleetDiagnosticsStrip.toggleKey,
-                borderRadius: BorderRadius.circular(
-                  EditingBayTokens.cardRadius,
-                ),
-                onTap: () => setState(() => _expanded = !_expanded),
+            MergeSemantics(
+              child: Semantics(
+                button: true,
+                selected: _expanded,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minWidth: EditingBayTokens.minTouch,
+                    minHeight: EditingBayTokens.minTouch,
+                  ),
+                  child: InkWell(
+                    key: CrossDeviceFleetDiagnosticsStrip.toggleKey,
+                    borderRadius: BorderRadius.circular(
+                      EditingBayTokens.cardRadius,
+                    ),
+                    onTap: () => setState(() {
+                      _expanded = !_expanded;
+                      _copiedSummary = false;
+                    }),
                 child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
@@ -1781,6 +1948,8 @@ class _CrossDeviceFleetDiagnosticsStripState
                 ),
               ),
             ),
+          ),
+        ),
             if (_expanded) ...[
               const SizedBox(height: 8),
               Wrap(
@@ -1945,6 +2114,7 @@ class _CrossDeviceFleetDiagnosticsStripState
                   onPressed: () {
                     setState(() {
                       _transportExpanded = !_transportExpanded;
+                      _copiedSummary = false;
                     });
                   },
                   child: Text(_transportExpanded ? '收起传输桥' : '展开传输桥'),
@@ -2071,6 +2241,7 @@ class _CrossDeviceFleetDiagnosticsStripState
                   onPressed: () {
                     setState(() {
                       _auditTrailExpanded = !_auditTrailExpanded;
+                      _copiedSummary = false;
                     });
                   },
                   style: TextButton.styleFrom(
@@ -2266,6 +2437,7 @@ class _CrossDeviceFleetDiagnosticsStripState
                   onPressed: () {
                     setState(() {
                       _wireMeshExpanded = !_wireMeshExpanded;
+                      _copiedSummary = false;
                     });
                   },
                   style: TextButton.styleFrom(
@@ -2411,6 +2583,7 @@ class _CrossDeviceFleetDiagnosticsStripState
                   onPressed: () {
                     setState(() {
                       _chaosReportExpanded = !_chaosReportExpanded;
+                      _copiedSummary = false;
                     });
                   },
                   style: TextButton.styleFrom(
