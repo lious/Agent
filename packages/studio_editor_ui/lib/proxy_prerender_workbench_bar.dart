@@ -27,45 +27,72 @@ ButtonStyle _barTextButtonStyle({bool emphasize = false}) {
   );
 }
 
+Widget _barActionButton({
+  required Key buttonKey,
+  required String label,
+  required VoidCallback? onPressed,
+  bool emphasize = false,
+}) {
+  return MergeSemantics(
+    child: Semantics(
+      button: true,
+      enabled: onPressed != null,
+      child: TextButton(
+        key: buttonKey,
+        style: _barTextButtonStyle(emphasize: emphasize),
+        onPressed: onPressed,
+        child: Text(label),
+      ),
+    ),
+  );
+}
+
 Widget _editingBayFilterChip({
   required Key chipKey,
   required String label,
   required bool selected,
   required ValueChanged<bool> onSelected,
 }) {
-  return ConstrainedBox(
-    constraints: const BoxConstraints(
-      minWidth: EditingBayTokens.minTouch,
-      minHeight: EditingBayTokens.minTouch,
-    ),
-    child: Center(
-      widthFactor: 1.0,
-      child: FilterChip(
-        key: chipKey,
-        label: Text(
-          label,
-          style: TextStyle(
-            color: Color(
-              selected
-                  ? EditingBayTokens.onAccent
-                  : EditingBayTokens.textPrimary,
+  return MergeSemantics(
+    child: Semantics(
+      button: true,
+      enabled: true,
+      selected: selected,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minWidth: EditingBayTokens.minTouch,
+          minHeight: EditingBayTokens.minTouch,
+        ),
+        child: Center(
+          widthFactor: 1.0,
+          child: FilterChip(
+            key: chipKey,
+            label: Text(
+              label,
+              style: TextStyle(
+                color: Color(
+                  selected
+                      ? EditingBayTokens.onAccent
+                      : EditingBayTokens.textPrimary,
+                ),
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
             ),
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
+            selected: selected,
+            onSelected: onSelected,
+            showCheckmark: false,
+            selectedColor: const Color(EditingBayTokens.accent),
+            backgroundColor: const Color(EditingBayTokens.surfaceRaised),
+            side: BorderSide(
+              color: Color(
+                selected ? EditingBayTokens.accent : EditingBayTokens.hairline,
+              ),
+            ),
+            materialTapTargetSize: MaterialTapTargetSize.padded,
+            visualDensity: VisualDensity.standard,
           ),
         ),
-        selected: selected,
-        onSelected: onSelected,
-        showCheckmark: false,
-        selectedColor: const Color(EditingBayTokens.accent),
-        backgroundColor: const Color(EditingBayTokens.surfaceRaised),
-        side: BorderSide(
-          color: Color(
-            selected ? EditingBayTokens.accent : EditingBayTokens.hairline,
-          ),
-        ),
-        materialTapTargetSize: MaterialTapTargetSize.padded,
-        visualDensity: VisualDensity.standard,
       ),
     ),
   );
@@ -74,6 +101,11 @@ Widget _editingBayFilterChip({
 /// Compact top-bar control: prefer proxy for edit preview.
 class PreferProxyPreviewSwitch extends StatelessWidget {
   const PreferProxyPreviewSwitch({super.key, required this.session});
+
+  static const Key statusBadgeKey = Key('prefer-proxy-m38-status-badge');
+
+  static const List<String> permanentHonestyLocks =
+      SmartPreRenderStatusBar.permanentHonestyLocks;
 
   final DesktopWorkbenchSession session;
 
@@ -98,24 +130,28 @@ class PreferProxyPreviewSwitch extends StatelessWidget {
         ),
         if (!tight) ...[
           const SizedBox(width: 8),
-          Text(
-            key: const Key('prefer-proxy-playback-source'),
-            '编辑回放：$sourceLabel · 导出始终高分母版',
-            style: const TextStyle(
-              color: Color(EditingBayTokens.textSecondary),
-              fontSize: 12,
+          Semantics(
+            key: statusBadgeKey,
+            liveRegion: true,
+            child: Text(
+              key: const Key('prefer-proxy-playback-source'),
+              '编辑回放：$sourceLabel · 导出始终高分母版',
+              style: const TextStyle(
+                color: Color(EditingBayTokens.textSecondary),
+                fontSize: 12,
+              ),
             ),
           ),
         ],
         if (!tight) ...[
           const SizedBox(width: 8),
-          TextButton(
-            key: const Key('high-res-proxy-generate'),
-            style: _barTextButtonStyle(emphasize: true),
+          _barActionButton(
+            buttonKey: const Key('high-res-proxy-generate'),
+            label: session.proxyBusy ? '代理生成中…' : '生成高分代理',
+            emphasize: true,
             onPressed: session.proxyBusy
                 ? null
                 : () => session.generateDemoHighResProxy(),
-            child: Text(session.proxyBusy ? '代理生成中…' : '生成高分代理'),
           ),
         ],
       ],
@@ -126,6 +162,33 @@ class PreferProxyPreviewSwitch extends StatelessWidget {
 /// Timeline dock status bar for smart prerender cache health.
 class SmartPreRenderStatusBar extends StatelessWidget {
   const SmartPreRenderStatusBar({super.key, required this.session});
+
+  static const Key statusBadgeKey = Key('smart-prerender-m38-status-badge');
+
+  static const List<String> permanentHonestyLocks = <String>[
+    'exportAlwaysUsesHighResMaster=true',
+    'playbackPriorityPausesBackground=true',
+    'previewExportConsistent=false',
+    'sixPlatformVerified=false',
+    'physicalPresentationVerified=false',
+    'verifiedOnCloudLinuxOnly=true',
+  ];
+
+  static String buildDeterministicSummaryText(
+    DesktopWorkbenchSession session,
+  ) {
+    final decision = session.currentPlaybackDecision();
+    final source = decision.usingProxy ? 'proxy' : 'master';
+    return <String>[
+      'ProxyPrerenderWorkbenchBarSummary',
+      'preferProxy=${session.preferProxyForEdit}',
+      'playbackSource=$source',
+      'valid=${session.preRenderValidCount}',
+      'stale=${session.preRenderStaleCount}',
+      'simPlaying=${session.backgroundSchedulerSimPlaying}',
+      ...permanentHonestyLocks,
+    ].join('\n');
+  }
 
   final DesktopWorkbenchSession session;
 
@@ -189,19 +252,18 @@ class SmartPreRenderStatusBar extends StatelessWidget {
       runSpacing: 4,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        TextButton(
-          key: const Key('smart-prerender-run-dirty'),
-          style: _barTextButtonStyle(emphasize: true),
+        _barActionButton(
+          buttonKey: const Key('smart-prerender-run-dirty'),
+          label: session.prerenderBusy ? '预渲染中…' : '一键预渲染脏区',
+          emphasize: true,
           onPressed: session.prerenderBusy
               ? null
               : () => session.runDirtyPreRenders(),
-          child: Text(session.prerenderBusy ? '预渲染中…' : '一键预渲染脏区'),
         ),
-        TextButton(
-          key: const Key('smart-prerender-seed-demo'),
-          style: _barTextButtonStyle(),
+        _barActionButton(
+          buttonKey: const Key('smart-prerender-seed-demo'),
+          label: '示例区段',
           onPressed: session.seedDemoPreRenderSegments,
-          child: const Text('示例区段'),
         ),
       ],
     );
@@ -209,6 +271,7 @@ class SmartPreRenderStatusBar extends StatelessWidget {
     return Material(
       key: const Key('smart-prerender-status-bar'),
       color: const Color(EditingBayTokens.surface),
+      clipBehavior: Clip.antiAlias,
       child: DecoratedBox(
         decoration: const BoxDecoration(
           border: Border(
@@ -224,12 +287,16 @@ class SmartPreRenderStatusBar extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Row(
-                      children: [
-                        counters,
-                        const SizedBox(width: 10),
-                        Expanded(child: noteText),
-                      ],
+                    Semantics(
+                      key: statusBadgeKey,
+                      liveRegion: true,
+                      child: Row(
+                        children: [
+                          counters,
+                          const SizedBox(width: 10),
+                          Expanded(child: noteText),
+                        ],
+                      ),
                     ),
                     const SizedBox(height: 2),
                     actions,
@@ -238,9 +305,19 @@ class SmartPreRenderStatusBar extends StatelessWidget {
               }
               return Row(
                 children: [
-                  counters,
-                  const SizedBox(width: 12),
-                  Expanded(child: noteText),
+                  Expanded(
+                    child: Semantics(
+                      key: statusBadgeKey,
+                      liveRegion: true,
+                      child: Row(
+                        children: [
+                          counters,
+                          const SizedBox(width: 12),
+                          Expanded(child: noteText),
+                        ],
+                      ),
+                    ),
+                  ),
                   const SizedBox(width: 8),
                   actions,
                 ],
@@ -257,6 +334,11 @@ class SmartPreRenderStatusBar extends StatelessWidget {
 class BackgroundIdleSchedulerStatusBar extends StatelessWidget {
   const BackgroundIdleSchedulerStatusBar({super.key, required this.session});
 
+  static const Key statusBadgeKey = Key('p10-bg-scheduler-m38-status-badge');
+
+  static const List<String> permanentHonestyLocks =
+      SmartPreRenderStatusBar.permanentHonestyLocks;
+
   final DesktopWorkbenchSession session;
 
   @override
@@ -264,27 +346,31 @@ class BackgroundIdleSchedulerStatusBar extends StatelessWidget {
     final note =
         session.backgroundSchedulerNote ?? '后台空闲调度：待初始化 · 播放中自动暂停 / 空闲自动恢复';
 
-    final statusHeader = Row(
-      children: [
-        const Icon(
-          Icons.schedule,
-          size: 18,
-          color: Color(EditingBayTokens.statusInfo),
-        ),
-        const SizedBox(width: 6),
-        Expanded(
-          child: Text(
-            key: const Key('p10-bg-scheduler-note'),
-            note,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: Color(EditingBayTokens.textPrimary),
-              fontSize: 12,
+    final statusHeader = Semantics(
+      key: statusBadgeKey,
+      liveRegion: true,
+      child: Row(
+        children: [
+          const Icon(
+            Icons.schedule,
+            size: 18,
+            color: Color(EditingBayTokens.statusInfo),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              key: const Key('p10-bg-scheduler-note'),
+              note,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Color(EditingBayTokens.textPrimary),
+                fontSize: 12,
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
 
     final actions = Wrap(
@@ -298,17 +384,16 @@ class BackgroundIdleSchedulerStatusBar extends StatelessWidget {
           selected: session.backgroundSchedulerSimPlaying,
           onSelected: session.setBackgroundSchedulerSimPlaying,
         ),
-        TextButton(
-          key: const Key('p10-bg-scheduler-seed'),
-          style: _barTextButtonStyle(),
+        _barActionButton(
+          buttonKey: const Key('p10-bg-scheduler-seed'),
+          label: '示例作业',
           onPressed: session.seedDemoBackgroundSchedulerJobs,
-          child: const Text('示例作业'),
         ),
-        TextButton(
-          key: const Key('p10-bg-scheduler-refresh'),
-          style: _barTextButtonStyle(emphasize: true),
+        _barActionButton(
+          buttonKey: const Key('p10-bg-scheduler-refresh'),
+          label: '刷新调度',
+          emphasize: true,
           onPressed: session.refreshBackgroundSchedulerStatus,
-          child: const Text('刷新调度'),
         ),
       ],
     );
@@ -316,6 +401,7 @@ class BackgroundIdleSchedulerStatusBar extends StatelessWidget {
     return Material(
       key: const Key('p10-bg-scheduler-status-bar'),
       color: const Color(EditingBayTokens.surface),
+      clipBehavior: Clip.antiAlias,
       child: DecoratedBox(
         decoration: const BoxDecoration(
           border: Border(
