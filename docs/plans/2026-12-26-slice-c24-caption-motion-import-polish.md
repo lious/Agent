@@ -89,3 +89,14 @@
 | 轮次/日期 | 修改文档与章节 | 改前 | 改后 | 对应审核意见 |
 | --- | --- | --- | --- | --- |
 | 2026-12-26 R1 | `docs/plans/2026-12-26-slice-c24-caption-motion-import-polish.md` 全文 | 无 | 新建 Slice C24 规划 R1（含组 A/B 双总清单、剪映动效与外挂导入交互对齐、3 文件边界、T1–T5 矩阵与修改记录表），完成自审清零 | 初始规划 R1，提请 4/4 只读审查 |
+| 2026-12-26 | R2 编码与测试实跑收尾 | 第七节与新增第八节 | R1 纯规划尚未开工 | 补录 4/4 规划审批（啾啾、美术设计、音频、跨端）、纯 RED（`PURE_RED_EXIT_CODE=1`）→ GREEN（`didUpdateWidget` 同步复位跨控制器残留错误态）、`C24_REDLINE: CLEAN`、`flutter analyze --no-pub` 零问题、4 文件串行回归 `19/19` 全绿实跑证据 | 对应 4/4 规划审批通过后的严格纯 RED → GREEN 实现 |
+
+## 八、4/4 规划审批与纯 RED → GREEN 实跑证据（R2）
+
+- **4/4 规划审批**：Plan R1（`ff5d6e1f`）已获 `@啾啾`、`@美术设计`、`@音频`、`@跨端` 4/4 只读审查通过。
+- **纯 RED 验证**：仅新增 `packages/studio_editor_ui/test/caption_motion_import_panel_c24_20261226_test.dart`、零改动 `lib/`，执行单测确认 `PURE_RED_EXIT_CODE=1`。
+- **GREEN 实现要点**：在 `packages/studio_editor_ui/lib/caption_motion_import_panel.dart` 仅新增 `package:flutter/services.dart`（100% Web-safe），新增 `statusBadgeKey`（4 态 `Semantics(liveRegion: true)`）、`emptyCardKey`、`copySummaryButtonKey`、`copiedBadgeKey`、6 项 `permanentHonestyLocks`、`buildDeterministicMotionImportSummary`、`MergeSemantics + Semantics(button: true, selected, enabled)` 芯片包装、多路径无 `Timer` `_copiedSummary` 自动复位及 `didUpdateWidget` 跨控制器状态复位；100% 保留原有构造签名、全部 19 类既有 Key 与 3 枚诚实徽标。
+- **静态检查与串行测试（云端 Linux 口径）**：
+  - `C24_REDLINE: CLEAN`（零 `dart:io`/`dart:ffi`/`dart:html`/`package:http`/硬编码 `Color(0x...)`/弹窗/`DateTime.now`/`Timer.`）。
+  - `flutter analyze --no-pub lib/caption_motion_import_panel.dart test/caption_motion_import_panel_c24_20261226_test.dart` → **`No issues found!`**。
+  - `flutter test --no-pub --concurrency=1`（C24 `5` + C3 `6` + M5 挂载 `5` + EditingBayTokens `3`）→ **`19/19 All tests passed!`**。
