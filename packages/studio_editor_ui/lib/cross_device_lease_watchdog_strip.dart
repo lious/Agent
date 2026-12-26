@@ -1,13 +1,14 @@
-/// P0 UI Batch 23: XD10 same-session compute lease watchdog & heartbeat
-/// evacuation inline workbench strip.
+/// P0 UI Batch 23 + Slice X23: XD10 same-session compute lease watchdog &
+/// heartbeat evacuation inline workbench strip.
 ///
 /// Pure Flutter/Dart UI shell wired directly to
 /// `packages/studio_peer_ui/lib/compute_session_lease_watchdog.dart`.
 /// Strictly Web-safe, inline-only (zero popups), fail-closed on invalid inputs,
-/// with all interactive targets >= 48x48dp and 3 non-dismissible honesty lock
-/// badges.
+/// with all interactive targets >= 48x48dp, 4-state live status badge,
+/// deterministic zero-clock summary copy, and permanent honesty lock badges.
 library;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_peer_ui/compute_capability_router.dart';
@@ -46,6 +47,53 @@ class CrossDeviceLeaseWatchdogStrip extends StatefulWidget {
     this.onSelectPeer,
   });
 
+  static const Key statusBadgeKey = Key('xd10_lease_watchdog_status_badge');
+  static const Key filterEmptyKey = Key('xd10_lease_watchdog_filter_empty');
+  static const Key copySummaryKey = Key('xd10_lease_watchdog_copy_summary');
+  static const Key copiedBadgeKey = Key('xd10_lease_watchdog_copied_badge');
+
+  static const List<String> permanentHonestyLocks = <String>[
+    'directRtcAvailable=false',
+    'sixPlatformVerified=false',
+    'previewExportConsistent=false',
+    'i023Closed=false',
+    'physicalDeviceVerified=false',
+  ];
+
+  /// Pure static zero-clock deterministic summary for clipboard diagnostics.
+  static String buildDeterministicWatchdogSummary(
+    ComputeSessionLeaseWatchdogReport report,
+  ) {
+    final buffer = StringBuffer()
+      ..writeln('XD10 Lease Watchdog Summary')
+      ..writeln('sessionId=${report.sessionId}')
+      ..writeln('workloadId=${report.workloadId}')
+      ..writeln('nowMs=${report.nowMs}')
+      ..writeln('heartbeatTimeoutMs=${report.heartbeatTimeoutMs}')
+      ..writeln('chunkLeaseTtlMs=${report.chunkLeaseTtlMs}')
+      ..writeln('peerCount=${report.peerVerdicts.length}')
+      ..writeln('evacuatedPeerIds=${report.evacuatedPeerIds.join(",")}')
+      ..writeln('expiredLeaseJobIds=${report.expiredLeaseJobIds.join(",")}')
+      ..writeln(
+        'reassignedToHealthyPeerCount=${report.drainPlan.reassignedToHealthyPeerCount}',
+      )
+      ..writeln(
+        'evacuatedToLocalFallbackCount=${report.drainPlan.evacuatedToLocalFallbackCount}',
+      )
+      ..writeln('watchdogSha256=${report.watchdogSha256}')
+      ..writeln('drainPlanSha256=${report.drainPlan.planSha256}');
+
+    for (final v in report.peerVerdicts) {
+      buffer.writeln(
+        'peer=${v.peerId}|health=${v.health.name}|shouldEvacuate=${v.shouldEvacuate}|heartbeatAgeMs=${v.heartbeatAgeMs ?? "none"}|expiredJobCount=${v.expiredJobIds.length}',
+      );
+    }
+    for (final lock in permanentHonestyLocks) {
+      buffer.writeln('honestyLock=$lock');
+    }
+    return buffer.toString().trimRight();
+  }
+
   final ComputeWorkloadPartitionPlan partitionPlan;
   final ComputeWorkloadAssemblyReport assemblyReport;
   final List<ComputePeerCapabilityProfile> peers;
@@ -68,6 +116,7 @@ class _CrossDeviceLeaseWatchdogStripState
     extends State<CrossDeviceLeaseWatchdogStrip> {
   static const Color _bgSurface = Color(EditingBayTokens.canvas);
   static const Color _bgCard = Color(EditingBayTokens.surface);
+  static const Color _bgRaised = Color(EditingBayTokens.surfaceRaised);
   static const Color _border = Color(EditingBayTokens.hairline);
   static const Color _textPrimary = Color(EditingBayTokens.textPrimary);
   static const Color _textSecondary = Color(EditingBayTokens.textSecondary);
@@ -75,11 +124,13 @@ class _CrossDeviceLeaseWatchdogStripState
   static const Color _amber = Color(EditingBayTokens.statusWarn);
   static const Color _red = Color(EditingBayTokens.statusError);
   static const Color _sky = Color(EditingBayTokens.accent);
+  static const Color _onAccent = Color(EditingBayTokens.onAccent);
 
   late ComputeSessionRole _effectiveRole;
   late _ResolvedWatchdogState _resolved;
   _WatchdogFilter _filter = _WatchdogFilter.all;
   bool _showDigests = false;
+  bool _copiedSummary = false;
 
   @override
   void initState() {
@@ -105,6 +156,7 @@ class _CrossDeviceLeaseWatchdogStripState
         oldWidget.nowMs != widget.nowMs ||
         oldWidget.heartbeatTimeoutMs != widget.heartbeatTimeoutMs ||
         oldWidget.chunkLeaseTtlMs != widget.chunkLeaseTtlMs) {
+      _copiedSummary = false;
       _evaluateAndNotify();
     }
   }
@@ -140,10 +192,23 @@ class _CrossDeviceLeaseWatchdogStripState
 
   void _toggleRole() {
     setState(() {
+      _copiedSummary = false;
       _effectiveRole = _effectiveRole == ComputeSessionRole.coordinator
           ? ComputeSessionRole.worker
           : ComputeSessionRole.coordinator;
       _evaluateAndNotify();
+    });
+  }
+
+  Future<void> _copySummary(ComputeSessionLeaseWatchdogReport report) async {
+    final text =
+        CrossDeviceLeaseWatchdogStrip.buildDeterministicWatchdogSummary(report);
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _copiedSummary = true;
     });
   }
 
@@ -176,10 +241,13 @@ class _CrossDeviceLeaseWatchdogStripState
           const SizedBox(height: 10),
           if (filteredVerdicts.isEmpty)
             Container(
+              key: CrossDeviceLeaseWatchdogStrip.filterEmptyKey,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
               decoration: BoxDecoration(
-                color: _bgCard,
-                borderRadius: BorderRadius.circular(8),
+                color: _bgRaised,
+                borderRadius: BorderRadius.circular(
+                  EditingBayTokens.cardRadius,
+                ),
                 border: Border.all(color: _border),
               ),
               child: const Text(
@@ -204,6 +272,29 @@ class _CrossDeviceLeaseWatchdogStripState
     );
   }
 
+  Widget _buildStatusBadge(String label, Color color) {
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        key: CrossDeviceLeaseWatchdogStrip.statusBadgeKey,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.16),
+          borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+          border: Border.all(color: color),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: color,
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildErrorCard(String message) {
     return Container(
       key: const Key('xd10_lease_watchdog_error_card'),
@@ -221,6 +312,7 @@ class _CrossDeviceLeaseWatchdogStripState
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: <Widget>[
+              _buildStatusBadge('校验阻断', _red),
               _buildPill('租约看门狗校验阻断', _red),
               const Text(
                 'Fail-Closed 保护已触发',
@@ -236,8 +328,8 @@ class _CrossDeviceLeaseWatchdogStripState
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: _bgCard,
-              borderRadius: BorderRadius.circular(8),
+              color: _bgRaised,
+              borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
               border: Border.all(color: _border),
             ),
             child: Text(
@@ -256,6 +348,16 @@ class _CrossDeviceLeaseWatchdogStripState
     final roleLabel = _effectiveRole == ComputeSessionRole.coordinator
         ? '协调者'
         : '工作端';
+    final hasStalePeer = r.peerVerdicts.any(
+      (v) =>
+          v.health == ComputePeerLeaseHealth.staleHeartbeat ||
+          v.health == ComputePeerLeaseHealth.staleAndLeaseExpired,
+    );
+    final (statusLabel, statusColor) = hasStalePeer
+        ? ('需撤离告警', _red)
+        : (r.expiredLeaseJobIds.isNotEmpty || r.evacuatedPeerIds.isNotEmpty)
+        ? ('租约预警', _amber)
+        : ('全员健康', _green);
 
     return Wrap(
       spacing: 8,
@@ -270,36 +372,116 @@ class _CrossDeviceLeaseWatchdogStripState
             fontWeight: FontWeight.w700,
           ),
         ),
+        _buildStatusBadge(statusLabel, statusColor),
         _buildPill('会话 ${r.sessionId}', _sky),
         _buildPill('负载 ${r.workloadId}', _textSecondary),
         _buildPill(
           '时钟 ${r.nowMs}ms · 心跳≤${r.heartbeatTimeoutMs}ms · 租约≤${r.chunkLeaseTtlMs}ms',
           _amber,
         ),
-        InkWell(
-          key: const Key('xd10_lease_watchdog_role_toggle'),
-          borderRadius: BorderRadius.circular(8),
-          onTap: _toggleRole,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: _sky.withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: _sky),
+        Semantics(
+          button: true,
+          child: InkWell(
+            key: const Key('xd10_lease_watchdog_role_toggle'),
+            borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+            onTap: _toggleRole,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: EditingBayTokens.minTouch,
+                minWidth: EditingBayTokens.minTouch,
               ),
-              child: Text(
-                '当前角色：$roleLabel（点击切换）',
-                style: const TextStyle(
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
                   color: _sky,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
+                  borderRadius: BorderRadius.circular(
+                    EditingBayTokens.cardRadius,
+                  ),
+                  border: Border.all(color: _sky),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Text(
+                      '当前角色：$roleLabel（点击切换）',
+                      style: const TextStyle(
+                        color: _onAccent,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
           ),
         ),
+        Semantics(
+          button: true,
+          child: InkWell(
+            key: CrossDeviceLeaseWatchdogStrip.copySummaryKey,
+            borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+            onTap: () => _copySummary(r),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: EditingBayTokens.minTouch,
+                minWidth: EditingBayTokens.minTouch,
+              ),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: _bgRaised,
+                  borderRadius: BorderRadius.circular(
+                    EditingBayTokens.cardRadius,
+                  ),
+                  border: Border.all(color: _border),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Text(
+                      '复制看门狗摘要',
+                      style: TextStyle(
+                        color: _textPrimary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        if (_copiedSummary)
+          Semantics(
+            liveRegion: true,
+            child: Container(
+              key: CrossDeviceLeaseWatchdogStrip.copiedBadgeKey,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: _green.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(
+                  EditingBayTokens.cardRadius,
+                ),
+                border: Border.all(color: _green),
+              ),
+              child: const Text(
+                '已复制看门狗摘要',
+                style: TextStyle(
+                  color: _green,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }
@@ -339,7 +521,7 @@ class _CrossDeviceLeaseWatchdogStripState
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
         color: _bgCard,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
         border: Border.all(color: _border),
       ),
       child: Column(
@@ -372,38 +554,57 @@ class _CrossDeviceLeaseWatchdogStripState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        InkWell(
-          key: const Key('xd10_lease_watchdog_hash_toggle'),
-          borderRadius: BorderRadius.circular(8),
-          onTap: () => setState(() => _showDigests = !_showDigests),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: _bgCard,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: _border),
+        Semantics(
+          button: true,
+          child: InkWell(
+            key: const Key('xd10_lease_watchdog_hash_toggle'),
+            borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+            onTap: () => setState(() {
+              _copiedSummary = false;
+              _showDigests = !_showDigests;
+            }),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: EditingBayTokens.minTouch,
+                minWidth: EditingBayTokens.minTouch,
               ),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: <Widget>[
-                  Text(
-                    _showDigests ? '收起看门狗与撤离计划 SHA-256' : '展开看门狗与撤离计划 SHA-256',
-                    style: const TextStyle(
-                      color: _textPrimary,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: _bgCard,
+                  borderRadius: BorderRadius.circular(
+                    EditingBayTokens.cardRadius,
+                  ),
+                  border: Border.all(color: _border),
+                ),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: <Widget>[
+                    Text(
+                      _showDigests
+                          ? '收起看门狗与撤离计划 SHA-256'
+                          : '展开看门狗与撤离计划 SHA-256',
+                      style: const TextStyle(
+                        color: _textPrimary,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                  ),
-                  Text(
-                    'WD $shortWd…',
-                    style: const TextStyle(color: _textSecondary, fontSize: 12),
-                  ),
-                ],
+                    Text(
+                      'WD $shortWd…',
+                      style: const TextStyle(
+                        color: _textSecondary,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -413,8 +614,8 @@ class _CrossDeviceLeaseWatchdogStripState
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: _bgCard,
-              borderRadius: BorderRadius.circular(8),
+              color: _bgRaised,
+              borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
               border: Border.all(color: _border),
             ),
             child: Column(
@@ -517,26 +718,40 @@ class _CrossDeviceLeaseWatchdogStripState
     required _WatchdogFilter target,
   }) {
     final selected = _filter == target;
-    return InkWell(
-      key: key,
-      borderRadius: BorderRadius.circular(8),
-      onTap: () => setState(() => _filter = target),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: selected ? _sky.withValues(alpha: 0.18) : _bgCard,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: selected ? _sky : _border),
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkWell(
+        key: key,
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+        onTap: () => setState(() {
+          _copiedSummary = false;
+          _filter = target;
+        }),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: EditingBayTokens.minTouch,
+            minWidth: EditingBayTokens.minTouch,
           ),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: selected ? _sky : _textPrimary,
-              fontSize: 13,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: selected ? _sky : _bgCard,
+              borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+              border: Border.all(color: selected ? _sky : _border),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: selected ? _onAccent : _textPrimary,
+                    fontSize: 13,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -585,41 +800,47 @@ class _CrossDeviceLeaseWatchdogStripState
         ? '心跳间隔：无心跳样本'
         : '心跳间隔：${v.heartbeatAgeMs}ms';
 
-    return InkWell(
-      key: Key('xd10_lease_watchdog_peer_${v.peerId}'),
-      borderRadius: BorderRadius.circular(8),
-      onTap: () => widget.onSelectPeer?.call(v.peerId),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            color: _bgCard,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: _border),
+    return Semantics(
+      button: true,
+      child: InkWell(
+        key: Key('xd10_lease_watchdog_peer_${v.peerId}'),
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+        onTap: () => widget.onSelectPeer?.call(v.peerId),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: EditingBayTokens.minTouch,
+            minWidth: EditingBayTokens.minTouch,
           ),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: <Widget>[
-              Text(
-                v.peerId,
-                style: const TextStyle(
-                  color: _textPrimary,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: _bgCard,
+              borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+              border: Border.all(color: _border),
+            ),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: <Widget>[
+                Text(
+                  v.peerId,
+                  style: const TextStyle(
+                    color: _textPrimary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              ),
-              _buildPill(healthLabel, healthColor),
-              if (v.shouldEvacuate) _buildPill('触发撤离', _red),
-              Text(
-                ageLabel,
-                style: const TextStyle(color: _textSecondary, fontSize: 12),
-              ),
-              if (v.expiredJobIds.isNotEmpty)
-                _buildPill('过期分片 ${v.expiredJobIds.length}', _amber),
-            ],
+                _buildPill(healthLabel, healthColor),
+                if (v.shouldEvacuate) _buildPill('触发撤离', _red),
+                Text(
+                  ageLabel,
+                  style: const TextStyle(color: _textSecondary, fontSize: 12),
+                ),
+                if (v.expiredJobIds.isNotEmpty)
+                  _buildPill('过期分片 ${v.expiredJobIds.length}', _amber),
+              ],
+            ),
           ),
         ),
       ),

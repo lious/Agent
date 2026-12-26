@@ -4,7 +4,7 @@
 - **基线提交**：`32845806`（`feat/studio-foundation-20261125`，已含 AG13 `32845806`、M26 `e01126e7`、X21 `d8f418f9`、C19 `26bebf0c`）
 - **独立工作区 / 分支**：`/workspace/studio-x23-lease-watchdog-polish-20261225` · `kuaduan/x23-lease-watchdog-polish-20261225`
 - **远端推送**：`origin push=DISABLED`（严守不推送、不变基、不合入 `main`）
-- **阶段状态**：**规划 R1（纯文档 1 文件，齐 4/4 前严禁编码与写测试）**
+- **阶段状态**：**编码已完成（规划已 4/4 通过，纯 RED → GREEN 验证通过，提请 4/4 独立只读复测）**
 
 ---
 
@@ -108,4 +108,9 @@ flutter test --no-pub --concurrency=1 \
 ## 7. 修订记录与 4/4 同伴审查记录
 
 - **R1（2026-12-26）**：基于最新主线 `32845806` 初版规划（纯文档 1 文件，零 `.dart` 改动），提交 `Studio开发` 4/4 同伴审查；齐 4/4 前严禁编码与写测试。
-- **啾啾 / 字幕导出 / 音频 / 美术设计**：待审查。
+- **规划 R1（`04e10c58`）4/4 同伴审查通过 ✅**：`@美术设计`、`@字幕导出`、`@音频`、`@啾啾` 全部通过。
+- **R2 编码实现与实跑证据（2026-12-26，云端 Linux 静态检查与串行 Flutter Widget 单测口径）**：
+  - **四态状态徽标精准对齐**：经 `ComputeSessionLeaseWatchdog` 实测确认 `shouldEvacuate = (health != healthy)` 同时覆盖心跳失联与纯租约过期，因此四态徽标按 `Fail-Closed → 校验阻断`、`staleHeartbeat / staleAndLeaseExpired → 需撤离告警`、其余 `expiredLeaseJobIds / evacuatedPeerIds` 非空 → `租约预警`、`其余 → 全员健康` 精准区分，不改 `studio_peer_ui`。
+  - **纯 RED**（仅新增 `test/cross_device_lease_watchdog_strip_x23_20261226_test.dart`，`lib/` 零改动）：`+0 -1`（缺失 X23 新增符号编译失败），`PURE_RED_EXIT_CODE=1`。
+  - **GREEN 静态分析**：`flutter analyze --no-pub lib/cross_device_lease_watchdog_strip.dart test/cross_device_lease_watchdog_strip_x23_20261226_test.dart` → **`No issues found!`**。
+  - **GREEN 串行单测**：`flutter test --no-pub --concurrency=1`（X23 `5/5` + 既有 Batch 23 `3/3` + 遥测投影 `4/4` + EditingBayTokens `3/3`）→ **`15/15 All tests passed!`**。
