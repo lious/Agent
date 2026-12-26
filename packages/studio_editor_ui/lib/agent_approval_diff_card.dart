@@ -1284,6 +1284,18 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
     });
   }
 
+  // V1 (AG19). Audio track to bus routing via timeline.audio.setBusRoutes, before U1 (AG18).
+  final ag19Plan = _ag19BuildAudioBusRoutePlan(
+    trimmed: trimmed,
+    lower: lower,
+    json: json,
+    tracks: tracks,
+    selected: ag5ValidSelected,
+    step: ag6Step,
+    unrecognized: unrecognizedPlan,
+  );
+  if (ag19Plan != null) return ag19Plan;
+
   // U1 (AG18). Caption style enable / disable toggle, before S1 (AG16).
   // Only flips SetCaptionStyle.enabled and keeps existing parameters.
   final ag18Plan = _ag18BuildCaptionStyleTogglePlan(
@@ -4923,6 +4935,282 @@ Map<String, Object?>? _ag15BaseSpec(Map<String, dynamic> json, String captionId)
     },
     'wordHighlight': <String, Object?>{'mode': 'none'},
   };
+}
+
+// V1 (AG19). Audio track to bus routing via timeline.audio.setBusRoutes.
+// CapCut / Audition habit: one audio track's output is sent to one submix bus
+// (voice / music / sfx / dialogue) or straight to the master output; other
+// tracks and existing bus fields stay untouched. The full topology is copied
+// from the current document audioBuses. A standard sub-bus is appended only
+// when the prompt explicitly asks to create it. Returns null when the prompt
+// is not a bus-routing request or mixes in another audio intent.
+const List<({String key, String name, List<String> words})> _ag19StandardBuses = [
+  (key: 'voice', name: '人声', words: ['人声', '语音', 'voice']),
+  (key: 'music', name: '音乐', words: ['音乐', 'music']),
+  (key: 'sfx', name: '音效', words: ['音效', 'sfx']),
+  (key: 'dialogue', name: '对白', words: ['对白', 'dialogue']),
+];
+
+Object? _ag19DeepCopy(Object? value) {
+  if (value is Map) {
+    return <String, dynamic>{
+      for (final e in value.entries) e.key.toString(): _ag19DeepCopy(e.value),
+    };
+  }
+  if (value is List) {
+    return <Object?>[for (final v in value) _ag19DeepCopy(v)];
+  }
+  return value;
+}
+
+bool _ag19ReachesMaster(List<Map<String, dynamic>> buses, String targetId, String masterId) {
+  final byId = <String, Map<String, dynamic>>{
+    for (final b in buses)
+      if (b['id'] is String) b['id'] as String: b,
+  };
+  final seen = <String>{};
+  String? cursor = targetId;
+  while (cursor != null) {
+    if (cursor == masterId) return true;
+    if (!seen.add(cursor)) return false;
+    final bus = byId[cursor];
+    if (bus == null) return false;
+    final next = bus['outputBusId'];
+    cursor = next is String ? next : null;
+  }
+  return false;
+}
+
+bool _ag19Word(String lower, String word) =>
+    RegExp(r"(^|[^a-z])" + word + r"([^a-z]|$)").hasMatch(lower);
+
+TimelineEditPlan? _ag19BuildAudioBusRoutePlan({
+  required String trimmed,
+  required String lower,
+  required Map<String, dynamic> json,
+  required List<Map> tracks,
+  required List<({String id, String kind, Map item})> selected,
+  required TimelineEditPlan Function(String, String, Map<String, Object?>) step,
+  required TimelineEditPlan Function() unrecognized,
+}) {
+  final hasBusWord = trimmed.contains('总线') ||
+      trimmed.contains('母线') ||
+      _ag19Word(lower, 'bus') ||
+      lower.contains('submix');
+  final hasRouteVerb = trimmed.contains('路由') ||
+      trimmed.contains('输出到') ||
+      trimmed.contains('发送到') ||
+      trimmed.contains('送到') ||
+      trimmed.contains('接入') ||
+      trimmed.contains('分配到') ||
+      trimmed.contains('指派到') ||
+      trimmed.contains('改接到') ||
+      _ag19Word(lower, 'route') ||
+      lower.contains('send to') ||
+      lower.contains('assign to') ||
+      lower.contains('output to');
+  if (!hasBusWord || !hasRouteVerb) return null;
+
+  // Mixed with another audio intent: hand back to the existing branches.
+  final mixed = trimmed.contains('音量') ||
+      trimmed.contains('增益') ||
+      trimmed.contains('静音') ||
+      trimmed.contains('独奏') ||
+      trimmed.contains('声像') ||
+      trimmed.contains('平衡') ||
+      trimmed.contains('闪避') ||
+      trimmed.contains('淡入') ||
+      trimmed.contains('淡出') ||
+      trimmed.contains('限幅') ||
+      trimmed.contains('均衡') ||
+      _ag19Word(lower, 'gain') ||
+      _ag19Word(lower, 'volume') ||
+      _ag19Word(lower, 'mute') ||
+      _ag19Word(lower, 'solo') ||
+      _ag19Word(lower, 'pan') ||
+      _ag19Word(lower, 'duck') ||
+      lower.contains('fade') ||
+      _ag19Word(lower, 'limiter') ||
+      _ag19Word(lower, 'eq') ||
+      _ag19Word(lower, 'equalizer') ||
+      RegExp(r'\d\s*(db|分贝)').hasMatch(lower);
+  if (mixed) return null;
+
+  // Fail closed without falling through (caption creation, batch, deletion).
+  if (trimmed.contains('字幕') || lower.contains('caption') || lower.contains('subtitle')) {
+    return unrecognized();
+  }
+  if (trimmed.contains('全部') ||
+      trimmed.contains('所有') ||
+      trimmed.contains('每条') ||
+      _ag19Word(lower, 'all') ||
+      _ag19Word(lower, 'every')) {
+    return unrecognized();
+  }
+  if (trimmed.contains('删除') ||
+      trimmed.contains('删掉') ||
+      trimmed.contains('移除') ||
+      _ag19Word(lower, 'delete') ||
+      _ag19Word(lower, 'remove')) {
+    return unrecognized();
+  }
+
+  final sequences = (json['sequences'] as List? ?? const []).cast<Map>();
+  if (sequences.length != 1) return unrecognized();
+  final masterRaw = sequences.first['masterBusId'];
+  if (masterRaw is! String || masterRaw.isEmpty) return unrecognized();
+  final masterId = masterRaw;
+  final buses = <Map<String, dynamic>>[
+    for (final b in (json['audioBuses'] as List? ?? const []))
+      if (b is Map) Map<String, dynamic>.from(_ag19DeepCopy(b) as Map),
+  ];
+  if (!buses.any((b) => b['id'] == masterId)) return unrecognized();
+
+  // ---- target audio track ----
+  final named = <Map>[];
+  for (final t in tracks) {
+    final id = t['id'] as String? ?? '';
+    final name = t['name'] as String? ?? '';
+    if ((id.isNotEmpty && trimmed.contains(id)) || (name.isNotEmpty && trimmed.contains(name))) {
+      named.add(t);
+    }
+  }
+  Map? targetTrack;
+  if (named.length > 1) return unrecognized();
+  if (named.length == 1) {
+    if (named.single['kind'] != 'audio') return unrecognized();
+    targetTrack = named.single;
+  }
+  final audioTracks = [for (final t in tracks) if (t['kind'] == 'audio') t];
+  if (targetTrack == null) {
+    final ordinal = RegExp(r'第\s*(\d+)\s*条音频轨').firstMatch(trimmed) ??
+        RegExp(r'音频轨\s*(\d+)').firstMatch(trimmed) ??
+        RegExp(r'audio\s+track\s+(\d+)').firstMatch(lower);
+    if (ordinal != null) {
+      final n = int.parse(ordinal.group(1)!);
+      if (n < 1 || n > audioTracks.length) return unrecognized();
+      targetTrack = audioTracks[n - 1];
+    }
+  }
+  if (targetTrack == null && selected.isNotEmpty) {
+    final trackIds = <String>{};
+    for (final sel in selected) {
+      final tid = sel.item['trackId'];
+      if (tid is String) trackIds.add(tid);
+    }
+    if (trackIds.length != 1) return unrecognized();
+    final found = tracks.where((t) => t['id'] == trackIds.single).toList();
+    if (found.length != 1 || found.single['kind'] != 'audio') return unrecognized();
+    targetTrack = found.single;
+  }
+  if (targetTrack == null) {
+    final mentionsAudioTrack = trimmed.contains('音频轨') || lower.contains('audio track');
+    final namesOtherKind = trimmed.contains('视频轨') ||
+        trimmed.contains('字幕轨') ||
+        lower.contains('video track') ||
+        lower.contains('caption track');
+    if (audioTracks.length == 1 && (mentionsAudioTrack || !namesOtherKind)) {
+      targetTrack = audioTracks.single;
+    }
+  }
+  if (targetTrack == null) return unrecognized();
+  final targetTrackId = targetTrack['id'];
+  if (targetTrackId is! String) return unrecognized();
+
+  // ---- target bus ----
+  final targets = <String>{};
+  final wantsMaster = trimmed.contains('主总线') ||
+      trimmed.contains('主母线') ||
+      trimmed.contains('主输出') ||
+      lower.contains('master bus') ||
+      _ag19Word(lower, 'master') ||
+      lower.contains('main bus') ||
+      trimmed.contains('回到主输出') ||
+      trimmed.contains('恢复默认输出') ||
+      lower.contains('reset to master');
+  if (wantsMaster) targets.add(masterId);
+
+  for (final b in buses) {
+    final id = b['id'] as String? ?? '';
+    if (id == masterId || id.isEmpty) continue;
+    final name = b['name'] as String? ?? '';
+    final idHit = trimmed.contains(id) || lower.contains(id.toLowerCase());
+    final nameHit = name.isNotEmpty &&
+        name != 'Master' &&
+        (trimmed.contains(name) || lower.contains(name.toLowerCase()));
+    if (idHit || nameHit) targets.add(id);
+  }
+
+  var createStandard = false;
+  ({String key, String name, List<String> words})? standard;
+  if (targets.isEmpty) {
+    final stdHits = <({String key, String name, List<String> words})>[];
+    for (final s in _ag19StandardBuses) {
+      final hit = s.words.any((w) => trimmed.contains(w) || lower.contains(w));
+      if (hit) stdHits.add(s);
+    }
+    if (stdHits.length > 1) return unrecognized();
+    if (stdHits.length == 1) {
+      final std = stdHits.single;
+      standard = std;
+      final existing = buses.where((b) {
+        if (b['id'] == masterId) return false;
+        final name = b['name'] as String? ?? '';
+        return b['id'] == std.key || std.words.contains(name) ||
+            std.words.contains(name.toLowerCase());
+      }).toList();
+      if (existing.length > 1) return unrecognized();
+      if (existing.length == 1) {
+        targets.add(existing.single['id'] as String);
+      } else {
+        final explicitCreate = trimmed.contains('新建') ||
+            trimmed.contains('创建') ||
+            trimmed.contains('新增') ||
+            trimmed.contains('添加') ||
+            _ag19Word(lower, 'create') ||
+            _ag19Word(lower, 'add');
+        if (!explicitCreate) return unrecognized();
+        if (buses.any((b) => b['id'] == standard!.key)) return unrecognized();
+        createStandard = true;
+        targets.add(standard.key);
+      }
+    }
+  }
+  if (targets.length != 1) return unrecognized();
+  final targetBusId = targets.single;
+
+  if (createStandard && standard != null) {
+    if (buses.length + 1 > 64) return unrecognized();
+    buses.add(<String, dynamic>{
+      'id': standard.key,
+      'name': standard.name,
+      'inputBusIds': <String>[],
+      'gainDb': 0,
+      'pan': 0,
+      'effectIds': <Object?>[],
+      'muted': false,
+      'solo': false,
+      'outputBusId': masterId,
+    });
+    final master = buses.firstWhere((b) => b['id'] == masterId);
+    final inputs = master['inputBusIds'];
+    master['inputBusIds'] = <Object?>[
+      if (inputs is List) ...inputs,
+      standard.key,
+    ];
+  }
+
+  for (final b in buses) {
+    final fx = b['effectIds'];
+    if (fx is List && fx.isNotEmpty) return unrecognized();
+  }
+  if (!_ag19ReachesMaster(buses, targetBusId, masterId)) return unrecognized();
+
+  return step('s1-audio-bus-routes', 'timeline.audio.setBusRoutes', {
+    'masterId': masterId,
+    'buses': buses,
+    'trackBusIds': <String, String>{targetTrackId: targetBusId},
+  });
 }
 
 // U1 (AG18). Caption style enable / disable via timeline.caption.setStyle.
