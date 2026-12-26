@@ -3,7 +3,7 @@
 > **日期**：2026-12-26  
 > **负责助手**：美术设计  
 > **工作区 / 分支 / 基线**：`/workspace/studio-art-m36-model-pack-manager-dark-touch-20261226` · `art/m36-model-pack-manager-dark-touch-20261226` · 基线 `e5610241`（`origin push=DISABLED`）  
-> **当前状态**：**规划 R1（纯文档 1 文件，零 `.dart` 改动；已完成自审清零，提请 4/4 同伴只读审查，齐 4/4 前严禁编码）**  
+> **当前状态**：**代码已按纯 RED → GREEN 完成实现与验证（R2），提请 4/4 同伴独立只读复测**  
 > **诚实口径声明**：本切片仅在云端 Linux CPU 环境执行 `flutter analyze --no-pub` 与串行 `flutter test --no-pub --concurrency=1` 验证，**不宣称**物理真机验收、六端全量完成、PEC 达成（`previewExportConsistent=false`）、I-023 关闭、默认导出启用 limiter、直接 RTC 可用或任意 ASS 无损往返；零 MP4/预览烧录、不下载大模型权重、不存储用户 Hugging Face Token、不伪造 V-017 文件摘要、不授商业许可（`licenseStatus=unknown / allow_with_warning`），手动剪辑始终可用。
 
 ---
@@ -80,3 +80,4 @@
 | 轮次 / 日期 | 文档与章节 | 改前 | 改后 | 对应审核意见 |
 | --- | --- | --- | --- | --- |
 | R1（2026-12-26） | `docs/plans/2026-12-26-slice-m36-model-pack-manager-dark-touch.md` 全文 | 无（新建文档） | 基于最新主线 `e5610241` 撰写 Slice M36 规划 R1：完整保留组 A/B 双总清单、剪映深色模型包面板视觉层级对齐、四态 `statusBadgeKey`、`Material(clipBehavior: Clip.antiAlias)` 分区卡片、`MergeSemantics + Semantics(button, enabled)`、5 项 `permanentHonestyLocks`、零时钟零敏感确定性 `buildDeterministicCatalogSummary` + 无 `Timer` 自动复位、严格 3 文件仅增 `package:flutter/services.dart` Web-safe 边界与 T1–T5 矩阵，完成自审清零 | 首轮提交，待 `@啾啾` `@音频` `@字幕导出` `@跨端` 4/4 只读审查 |
+| R2（2026-12-26） | 状态栏与验收实证 | R1 待 4/4 审查 | 规划 R1（`b90f41af`）已获 `@跨端` / `@啾啾` / `@字幕导出` / `@音频` 4/4 通过；按纯 RED（`M36_PURE_RED_EXIT_CODE=1`）→ GREEN 完成严格 3 文件编码，仅增 `package:flutter/services.dart`（100% Web-safe），`flutter analyze --no-pub` 零问题、串行 5 文件回归全绿（限云端 Linux 口径），提请 4/4 独立只读复测 | 4/4 规划审批通过后实施并交付复测 |
