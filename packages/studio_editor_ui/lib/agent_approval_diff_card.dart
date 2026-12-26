@@ -1342,6 +1342,20 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
   );
   if (ag13Plan != null) return ag13Plan;
 
+  // Q1 (AG14). Remove speed curve, remove sequence file LUT, and effect
+  // enable / disable (placed after P1 AG13 and before K1 AG8, so
+  // 「曲线变速关键帧」 fails closed here instead of falling into K1).
+  // Mask, marker and caption wording yields to the existing branches.
+  final ag14Plan = _ag14BuildEffectPlan(
+    trimmed: trimmed,
+    lower: lower,
+    json: json,
+    selected: ag5ValidSelected,
+    step: ag6Step,
+    unrecognized: unrecognizedPlan,
+  );
+  if (ag14Plan != null) return ag14Plan;
+
   // K1 (AG8). Keyframe intent -> timeline.keyframe.* (placed after 1 caption
   // and before 2 marker, so 「关键帧打点」 never falls into marker.set and
   // 「删除…关键帧」 never falls into clip.delete). Once the prompt mentions
@@ -4321,4 +4335,269 @@ TimelineEditPlan? _ag13BuildNestPlan({
     'clipIds': [for (final sel in selected) sel.id],
     'name': name,
   });
+}
+
+
+final RegExp _ag14SpeedCurveRe = RegExp(
+  r'曲线变速|变速曲线|speed\s*curve',
+  caseSensitive: false,
+);
+final RegExp _ag14LutWordRe = RegExp(r'\blut\b|文件\s*lut', caseSensitive: false);
+final RegExp _ag14FilterWordRe = RegExp(r'滤镜');
+final RegExp _ag14MaskWordRe = RegExp(r'蒙版|\bmasks?\b', caseSensitive: false);
+final RegExp _ag14CaptionWordRe = RegExp(r'字幕|\bcaptions?\b|\bsubtitles?\b', caseSensitive: false);
+final RegExp _ag14RemoveRe = RegExp(
+  r'删除|删掉|移除|去掉|清除|\bremove\b|\bdelete\b',
+  caseSensitive: false,
+);
+final RegExp _ag14DisableRe = RegExp(
+  r'停用|禁用|旁路|\bdisable\b|\bbypass\b',
+  caseSensitive: false,
+);
+final RegExp _ag14EnableRe = RegExp(r'启用|\benable\b', caseSensitive: false);
+final RegExp _ag14KeyframeRe = RegExp(r'关键帧|keyframe', caseSensitive: false);
+final RegExp _ag14TransitionRe = RegExp(r'转场|叠化|擦除');
+final RegExp _ag14ColorWordRe = RegExp(r'裁剪|调色|曝光|对比度|饱和度');
+final RegExp _ag14SetCurveRe = RegExp(
+  r'设置曲线变速|添加曲线变速|应用曲线变速|设置变速曲线|添加变速曲线|应用变速曲线|控制点',
+);
+final RegExp _ag14SetLutRe = RegExp(
+  r'设置\s*(?:文件\s*)?lut|添加\s*(?:文件\s*)?lut|应用\s*(?:文件\s*)?lut|导入\s*(?:文件\s*)?lut|\.cube',
+  caseSensitive: false,
+);
+
+bool _ag14IsFileLutType(Object? type) {
+  if (type is! String) return false;
+  return type == 'fileLut' || type == 'lut' || type == 'lut3d' || type.startsWith('lut');
+}
+
+String? _ag14MainSequenceId(Map<String, dynamic> json) {
+  final sequences = json['sequences'];
+  if (sequences is! List || sequences.isEmpty || sequences.first is! Map) return null;
+  final id = (sequences.first as Map)['id'];
+  return id is String ? id : null;
+}
+
+List<Map> _ag14SpeedCurvesOnClip(Map<String, dynamic> json, String clipId) {
+  final out = <Map>[];
+  for (final raw in (json['effects'] as List? ?? const [])) {
+    if (raw is! Map) continue;
+    if (raw['type'] != 'studio.fx/speedCurve') continue;
+    final owner = raw['owner'];
+    if (owner is! Map || owner['kind'] != 'clip' || owner['id'] != clipId) continue;
+    out.add(raw);
+  }
+  return out;
+}
+
+List<Map> _ag14SequenceFileLuts(
+  Map<String, dynamic> json, {
+  required bool activeOnly,
+}) {
+  final sequenceId = _ag14MainSequenceId(json);
+  if (sequenceId == null) return const [];
+  final out = <Map>[];
+  for (final raw in (json['effects'] as List? ?? const [])) {
+    if (raw is! Map) continue;
+    if (activeOnly && raw['enabled'] == false) continue;
+    if (!_ag14IsFileLutType(raw['type'])) continue;
+    final owner = raw['owner'];
+    if (owner is! Map || owner['kind'] != 'sequence' || owner['id'] != sequenceId) {
+      continue;
+    }
+    out.add(raw);
+  }
+  return out;
+}
+
+List<Map> _ag14EffectsOwnedByClip(Map<String, dynamic> json, Map clip, String clipId) {
+  final ids = <String>{};
+  for (final id in (clip['effectIds'] as List? ?? const [])) {
+    if (id is String) ids.add(id);
+  }
+  final out = <Map>[];
+  final seen = <String>{};
+  for (final raw in (json['effects'] as List? ?? const [])) {
+    if (raw is! Map || raw['id'] is! String) continue;
+    final id = raw['id'] as String;
+    final owner = raw['owner'];
+    final owned = owner is Map && owner['kind'] == 'clip' && owner['id'] == clipId;
+    if (!ids.contains(id) && !owned) continue;
+    if (!seen.add(id)) continue;
+    out.add(raw);
+  }
+  return out;
+}
+
+({String id, String kind, Map item})? _ag14SingleVideo(
+  List<({String id, String kind, Map item})> selected,
+) {
+  if (selected.length != 1) return null;
+  final target = selected.single;
+  if (target.kind != 'video' || target.item['source'] == null) return null;
+  return target;
+}
+
+/// Q1 (AG14). Returns null when the prompt is not an effect request, or when
+/// mask / marker / caption wording must stay on an existing branch.
+TimelineEditPlan? _ag14BuildEffectPlan({
+  required String trimmed,
+  required String lower,
+  required Map<String, dynamic> json,
+  required List<({String id, String kind, Map item})> selected,
+  required TimelineEditPlan Function(String, String, Map<String, Object?>) step,
+  required TimelineEditPlan Function() unrecognized,
+}) {
+  if (_ag14MaskWordRe.hasMatch(trimmed)) return null;
+  if (_ag14CaptionWordRe.hasMatch(trimmed)) return null;
+  final hasMarker = trimmed.contains('标记') || lower.contains('marker');
+  final hasKeyframe = _ag14KeyframeRe.hasMatch(trimmed);
+  final hasDot = trimmed.contains('打点');
+  if (hasMarker || (hasDot && !hasKeyframe)) return null;
+
+  final hasSpeed = _ag14SpeedCurveRe.hasMatch(trimmed);
+  final explicitLut = _ag14LutWordRe.hasMatch(trimmed);
+  final filterWord = _ag14FilterWordRe.hasMatch(trimmed);
+  if (filterWord && !explicitLut && _ag14ColorWordRe.hasMatch(trimmed)) {
+    return null;
+  }
+  final hasLut = explicitLut || filterWord;
+  final hasEffectWord = trimmed.contains('效果') || lower.contains('effect');
+  final switchVerb = _ag14DisableRe.hasMatch(trimmed) ||
+      _ag14EnableRe.hasMatch(trimmed) ||
+      (trimmed.contains('打开') && hasEffectWord) ||
+      lower.contains('disable') ||
+      lower.contains('enable') ||
+      lower.contains('bypass');
+  final effectSwitch = hasEffectWord && switchVerb;
+  if (!hasSpeed && !hasLut && !effectSwitch) return null;
+
+  if (hasKeyframe) return unrecognized();
+
+  final removing = _ag14RemoveRe.hasMatch(trimmed);
+  if (!removing && hasSpeed && _ag14SetCurveRe.hasMatch(trimmed)) {
+    return unrecognized();
+  }
+  if (!removing && hasLut && _ag14SetLutRe.hasMatch(trimmed)) {
+    return unrecognized();
+  }
+
+  if (removing) {
+    if (hasSpeed && hasLut) return unrecognized();
+    if (hasSpeed) {
+      final target = _ag14SingleVideo(selected);
+      if (target == null) return unrecognized();
+      final curves = _ag14SpeedCurvesOnClip(json, target.id);
+      if (curves.length != 1 || curves.single['id'] is! String) {
+        return unrecognized();
+      }
+      return step(
+        's1-effect-remove-speed-curve',
+        'timeline.effect.removeSpeedCurve',
+        {'effectId': curves.single['id']},
+      );
+    }
+    if (hasLut) {
+      final luts = _ag14SequenceFileLuts(json, activeOnly: true);
+      if (luts.isEmpty) return unrecognized();
+      return step(
+        's1-effect-remove-file-lut',
+        'timeline.effect.removeFileLut',
+        <String, Object?>{},
+      );
+    }
+    return unrecognized();
+  }
+
+  final disable = _ag14DisableRe.hasMatch(trimmed);
+  final enable = _ag14EnableRe.hasMatch(trimmed) ||
+      (trimmed.contains('打开') && hasEffectWord);
+  if (!disable && !enable) return unrecognized();
+  if (disable && enable) return unrecognized();
+  if (_ag14TransitionRe.hasMatch(trimmed)) return unrecognized();
+  final enabled = enable;
+
+  String? effectId;
+  if (hasSpeed && hasLut) return unrecognized();
+  if (hasSpeed) {
+    final target = _ag14SingleVideo(selected);
+    if (target == null) return unrecognized();
+    final curves = _ag14SpeedCurvesOnClip(json, target.id);
+    if (curves.length != 1 || curves.single['id'] is! String) {
+      return unrecognized();
+    }
+    effectId = curves.single['id'] as String;
+  } else if (hasLut) {
+    final luts = _ag14SequenceFileLuts(json, activeOnly: false);
+    if (luts.length != 1 || luts.single['id'] is! String) {
+      return unrecognized();
+    }
+    effectId = luts.single['id'] as String;
+  } else if (trimmed.contains('基础调色') || trimmed.contains('调色')) {
+    final target = _ag14SingleVideo(selected);
+    if (target == null) return unrecognized();
+    final owned = [
+      for (final e in _ag14EffectsOwnedByClip(json, target.item, target.id))
+        if (e['type'] == 'colorBasic') e,
+    ];
+    if (owned.length != 1 || owned.single['id'] is! String) {
+      return unrecognized();
+    }
+    effectId = owned.single['id'] as String;
+  } else if (trimmed.contains('裁剪')) {
+    final target = _ag14SingleVideo(selected);
+    if (target == null) return unrecognized();
+    final owned = [
+      for (final e in _ag14EffectsOwnedByClip(json, target.item, target.id))
+        if (e['type'] == 'crop') e,
+    ];
+    if (owned.length != 1 || owned.single['id'] is! String) {
+      return unrecognized();
+    }
+    effectId = owned.single['id'] as String;
+  } else if (hasEffectWord) {
+    if (selected.length != 1) return unrecognized();
+    final target = selected.single;
+    final owned = _ag14EffectsOwnedByClip(json, target.item, target.id);
+    if (owned.length != 1 || owned.single['id'] is! String) {
+      return unrecognized();
+    }
+    effectId = owned.single['id'] as String;
+  } else {
+    return unrecognized();
+  }
+
+  // Document-layer admission boundary (read-only check of studio_document):
+  // requireSpeedCurveProfile rejects a studio.fx/speedCurve effect with
+  // enabled == false, and local admission rejects a disabled sequence file
+  // LUT (isAdmittedSequenceFileLut requires enabled != false). Disabling
+  // either one fails at apply with UNSUPPORTED_EDIT_TECHNIQUE, so Q1 fails
+  // closed instead of staging a plan that cannot be applied. Enabling stays
+  // routed (already enabled is a document-layer no-op).
+  if (!enabled && _ag14DisableRejectedByAdmission(json, effectId)) {
+    return unrecognized();
+  }
+
+  return step(
+    's1-effect-set-enabled',
+    'timeline.effect.setEnabled',
+    {'effectId': effectId, 'enabled': enabled},
+  );
+}
+
+bool _ag14DisableRejectedByAdmission(Map<String, dynamic> json, String effectId) {
+  final sequenceId = _ag14MainSequenceId(json);
+  for (final raw in (json['effects'] as List? ?? const [])) {
+    if (raw is! Map || raw['id'] != effectId) continue;
+    if (raw['type'] == 'studio.fx/speedCurve') return true;
+    final owner = raw['owner'];
+    if (_ag14IsFileLutType(raw['type']) &&
+        owner is Map &&
+        owner['kind'] == 'sequence' &&
+        owner['id'] == sequenceId) {
+      return true;
+    }
+    return false;
+  }
+  return false;
 }
