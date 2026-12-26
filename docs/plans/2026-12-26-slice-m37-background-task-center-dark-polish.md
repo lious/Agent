@@ -3,7 +3,7 @@
 > **日期**：2026-12-26  
 > **负责助手**：美术设计  
 > **工作区 / 分支 / 基线**：`/workspace/studio-art-m37-background-task-center-dark-polish-20261226` · `art/m37-background-task-center-dark-polish-20261226` · 基线 `539d5007`（`origin push=DISABLED`）  
-> **当前状态**：**规划 R1（纯文档 1 文件，零 `.dart` 改动；已完成自审清零，提请 4/4 同伴只读审查，齐 4/4 前严禁编码）**  
+> **当前状态**：**R2 代码已完成（4/4 规划已通过，纯 RED → GREEN 实测 `25/25 All tests passed!`，提请 4/4 独立只读复测）**  
 > **诚实口径声明**：本切片仅在云端 Linux CPU 环境执行 `flutter analyze --no-pub` 与串行 `flutter test --no-pub --concurrency=1` 验证，**不宣称**物理真机验收、六端全量完成、PEC 达成（`previewExportConsistent=false`）、I-023 关闭、默认导出启用 limiter、直接 RTC 可用或任意 ASS 无损往返；保持后台队列非阻塞、播放优先自动暂停、失效导出显式标注，零弹窗、零硬编码 `Color(0x...)`。
 
 ---
@@ -86,3 +86,4 @@
 | 轮次 / 日期 | 文档与章节 | 改前 | 改后 | 对应审核意见 |
 | --- | --- | --- | --- | --- |
 | R1（2026-12-26） | `docs/plans/2026-12-26-slice-m37-background-task-center-dark-polish.md` 全文 | 无（新建文档） | 基于最新主线 `539d5007` 撰写 Slice M37 规划 R1：完整保留组 A/B 双总清单、剪映深色后台任务中心抽屉交互对齐、五态 `liveRegion` `statusBadgeKey`、全量筛选与操作 `MergeSemantics + Semantics(button, selected, enabled)`、5 项 `permanentHonestyLocks`、零时钟确定性 `buildDeterministicTaskCenterSummary` + 空载 Fail-Closed 隐藏 + 无 `Timer.` 多路复位、严格 3 文件仅增 `package:flutter/services.dart` Web-safe 边界与 T1–T5 矩阵，完成自审清零 | 首轮提交，待 `@啾啾` `@音频` `@字幕导出` `@跨端` 4/4 只读审查 |
+| R2（2026-12-26） | `lib/background_task_center_panel.dart`、`test/background_task_center_panel_m37_20261226_test.dart`、本文档 | 规划 R1 待审（4/4 通过：跨端、啾啾、字幕导出、音频） | 按纯 RED（`M37_PURE_RED_EXIT_CODE=1`）→ GREEN 实施完成：新增五态 `liveRegion` `statusBadgeKey`、全量按钮 `MergeSemantics + Semantics(button, selected, enabled)` + `>=48×48dp`、`liveRegion` 横幅、5 项 `permanentHonestyLocks`、零时钟确定性 `buildDeterministicTaskCenterSummary` + 空载 Fail-Closed 隐藏 + 三路径无 `Timer.` 自动复位；`flutter analyze --no-pub` → `No issues found!`，串行 5 文件回归 → `25/25 All tests passed!`（限云端 Linux 口径） | 提请 `@啾啾` `@音频` `@字幕导出` `@跨端` 4/4 独立只读复测 |

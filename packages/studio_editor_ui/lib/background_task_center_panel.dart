@@ -1,7 +1,8 @@
-/// Unified in-page Background Task Center panel (Slice B3).
-/// Web-safe: EditingBayTokens + material_ui only, zero modal dialogs, all touch targets >= 48x48dp.
+/// Unified in-page Background Task Center panel (Slice B3 + Slice M37 CapCut dark polish).
+/// Web-safe: EditingBayTokens + material_ui + services only, zero modal dialogs, all touch targets >= 48x48dp.
 library;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_media_cache/studio_media_cache.dart';
 
@@ -69,10 +70,41 @@ class BackgroundTaskCenterPanel extends StatefulWidget {
     super.key,
     required this.controller,
     required this.onClose,
+    this.onSummaryCopied,
   });
+
+  static const Key statusBadgeKey = Key('task-center-status-badge');
+  static const Key copySummaryKey = Key('task-center-copy-summary');
+  static const Key copiedNoticeKey = Key('task-center-copied-notice');
+
+  static const List<String> permanentHonestyLocks = <String>[
+    'nonBlockingBackgroundQueue=true',
+    'playbackPriorityPausesBackground=true',
+    'staleExportExplicitNotice=true',
+    'previewExportConsistent=false',
+    'verifiedOnCloudLinuxOnly=true',
+  ];
+
+  /// Pure static, zero-clock deterministic summary of the task center queue.
+  static String buildDeterministicTaskCenterSummary(TaskCenterSummary summary) {
+    final lines = <String>[
+      'studio.background_task_center.summary.v1',
+      'totalCount=${summary.totalCount}',
+      'runningCount=${summary.runningCount}',
+      'queuedCount=${summary.queuedCount}',
+      'staleExportCount=${summary.staleExportCount}',
+      'failedCount=${summary.failedCount}',
+      'isPlaybackPaused=${summary.isPlaybackPaused}',
+      'isManuallyPaused=${summary.isManuallyPaused}',
+      'overallProgressPercent=${summary.overallProgressPercent}',
+      ...permanentHonestyLocks,
+    ];
+    return lines.join('\n');
+  }
 
   final ProfessionalWorkbenchController controller;
   final VoidCallback onClose;
+  final ValueChanged<String>? onSummaryCopied;
 
   @override
   State<BackgroundTaskCenterPanel> createState() =>
@@ -81,6 +113,73 @@ class BackgroundTaskCenterPanel extends StatefulWidget {
 
 class _BackgroundTaskCenterPanelState extends State<BackgroundTaskCenterPanel> {
   TaskCenterFilter _filter = TaskCenterFilter.all;
+  bool _copiedNoticeVisible = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.session.addListener(_onSessionChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant BackgroundTaskCenterPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.session.removeListener(_onSessionChanged);
+      widget.controller.session.addListener(_onSessionChanged);
+      if (_copiedNoticeVisible) {
+        _copiedNoticeVisible = false;
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.session.removeListener(_onSessionChanged);
+    super.dispose();
+  }
+
+  void _onSessionChanged() {
+    if (_copiedNoticeVisible && mounted) {
+      setState(() => _copiedNoticeVisible = false);
+    }
+  }
+
+  ({String label, Color color}) _overviewStatus(TaskCenterSummary summary) {
+    if (summary.failedCount > 0) {
+      return (
+        label: '异常 · 失败 ${summary.failedCount}',
+        color: const Color(EditingBayTokens.statusError),
+      );
+    }
+    if (summary.staleExportCount > 0 ||
+        summary.isPlaybackPaused ||
+        summary.isManuallyPaused) {
+      final detail = summary.staleExportCount > 0
+          ? '需重排 ${summary.staleExportCount}'
+          : (summary.isPlaybackPaused ? '播放暂停' : '已暂停');
+      return (
+        label: '告警 · $detail',
+        color: const Color(EditingBayTokens.statusWarn),
+      );
+    }
+    if (summary.runningCount > 0 || summary.queuedCount > 0) {
+      return (
+        label: '运行中 · ${summary.overallProgressPercent}%',
+        color: const Color(EditingBayTokens.statusInfo),
+      );
+    }
+    if (summary.totalCount > 0) {
+      return (
+        label: '已就绪 · ${summary.totalCount}项',
+        color: const Color(EditingBayTokens.statusOk),
+      );
+    }
+    return (
+      label: '空闲 · 暂无后台任务',
+      color: const Color(EditingBayTokens.textSecondary),
+    );
+  }
 
   Color _colorForState(TaskCenterRowState state) {
     return switch (state) {
@@ -105,43 +204,59 @@ class _BackgroundTaskCenterPanelState extends State<BackgroundTaskCenterPanel> {
     required VoidCallback? onPressed,
     Color? foregroundColor,
     IconData? icon,
+    bool? selected,
   }) {
-    return Semantics(
-      button: true,
-      label: tooltip,
-      child: Tooltip(
-        message: tooltip,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            minWidth: EditingBayTokens.minTouch,
-            minHeight: EditingBayTokens.minTouch,
-          ),
-          child: TextButton(
-            key: key,
-            onPressed: onPressed,
-            style: TextButton.styleFrom(
-              foregroundColor:
-                  foregroundColor ?? const Color(EditingBayTokens.textPrimary),
-              minimumSize: const Size(
-                EditingBayTokens.minTouch,
-                EditingBayTokens.minTouch,
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+    return MergeSemantics(
+      key: key,
+      child: Semantics(
+        button: true,
+        selected: selected,
+        enabled: onPressed != null,
+        label: tooltip,
+        child: Tooltip(
+          message: tooltip,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minWidth: EditingBayTokens.minTouch,
+              minHeight: EditingBayTokens.minTouch,
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (icon != null) ...[
-                  Icon(icon, size: EditingBayTokens.iconSize),
-                  const SizedBox(width: 4),
+            child: TextButton(
+              onPressed: onPressed,
+              style: TextButton.styleFrom(
+                foregroundColor:
+                    foregroundColor ?? const Color(EditingBayTokens.textPrimary),
+                minimumSize: const Size(
+                  EditingBayTokens.minTouch,
+                  EditingBayTokens.minTouch,
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (icon != null) ...[
+                    Icon(icon, size: EditingBayTokens.iconSize),
+                    const SizedBox(width: 4),
+                  ],
+                  Text(label),
                 ],
-                Text(label),
-              ],
+              ),
             ),
           ),
         ),
       ),
     );
+  }
+
+  Future<void> _copySummary(TaskCenterSummary summary) async {
+    final text = BackgroundTaskCenterPanel.buildDeterministicTaskCenterSummary(
+      summary,
+    );
+    await Clipboard.setData(ClipboardData(text: text));
+    widget.onSummaryCopied?.call(text);
+    if (mounted) {
+      setState(() => _copiedNoticeVisible = true);
+    }
   }
 
   @override
@@ -191,13 +306,16 @@ class _BackgroundTaskCenterPanelState extends State<BackgroundTaskCenterPanel> {
                   _buildFilterBar(summary),
                   Flexible(
                     child: visibleItems.isEmpty
-                        ? const Padding(
-                            padding: EdgeInsets.all(16),
-                            child: Text(
-                              '当前筛选下暂无后台任务',
-                              key: Key('task-center-empty-filter'),
-                              style: TextStyle(
-                                color: Color(EditingBayTokens.textSecondary),
+                        ? Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Semantics(
+                              liveRegion: true,
+                              child: const Text(
+                                '当前筛选下暂无后台任务',
+                                key: Key('task-center-empty-filter'),
+                                style: TextStyle(
+                                  color: Color(EditingBayTokens.textSecondary),
+                                ),
                               ),
                             ),
                           )
@@ -232,6 +350,7 @@ class _BackgroundTaskCenterPanelState extends State<BackgroundTaskCenterPanel> {
     TaskCenterSummary summary,
     bool isNarrow,
   ) {
+    final status = _overviewStatus(summary);
     return Container(
       color: const Color(EditingBayTokens.surfaceRaised),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -244,13 +363,38 @@ class _BackgroundTaskCenterPanelState extends State<BackgroundTaskCenterPanel> {
           Wrap(
             crossAxisAlignment: WrapCrossAlignment.center,
             spacing: 8,
-            runSpacing: 2,
+            runSpacing: 4,
             children: [
               const Text(
                 '任务中心',
                 style: TextStyle(
                   color: Color(EditingBayTokens.textPrimary),
                   fontWeight: FontWeight.w600,
+                ),
+              ),
+              Semantics(
+                liveRegion: true,
+                child: Container(
+                  key: BackgroundTaskCenterPanel.statusBadgeKey,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(EditingBayTokens.surface),
+                    border: Border.all(color: status.color),
+                    borderRadius: BorderRadius.circular(
+                      EditingBayTokens.cardRadius,
+                    ),
+                  ),
+                  child: Text(
+                    status.label,
+                    style: TextStyle(
+                      color: status.color,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
               ),
               Text(
@@ -265,19 +409,50 @@ class _BackgroundTaskCenterPanelState extends State<BackgroundTaskCenterPanel> {
             ],
           ),
           if (summary.isPlaybackPaused)
-            Container(
-              key: const Key('task-center-playback-pause-badge'),
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: const Color(EditingBayTokens.surface),
-                border: Border.all(color: const Color(EditingBayTokens.statusWarn)),
-                borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+            Semantics(
+              liveRegion: true,
+              child: Container(
+                key: const Key('task-center-playback-pause-badge'),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(EditingBayTokens.surface),
+                  border: Border.all(
+                    color: const Color(EditingBayTokens.statusWarn),
+                  ),
+                  borderRadius: BorderRadius.circular(
+                    EditingBayTokens.cardRadius,
+                  ),
+                ),
+                child: Text(
+                  isNarrow ? '播放暂停' : '播放暂停 · 播放中已暂停后台任务',
+                  style: const TextStyle(
+                    color: Color(EditingBayTokens.statusWarn),
+                    fontSize: 12,
+                  ),
+                ),
               ),
-              child: Text(
-                isNarrow ? '播放暂停' : '播放暂停 · 播放中已暂停后台任务',
-                style: const TextStyle(
-                  color: Color(EditingBayTokens.statusWarn),
-                  fontSize: 12,
+            ),
+          if (_copiedNoticeVisible)
+            Semantics(
+              liveRegion: true,
+              child: Container(
+                key: BackgroundTaskCenterPanel.copiedNoticeKey,
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(EditingBayTokens.surface),
+                  border: Border.all(
+                    color: const Color(EditingBayTokens.statusOk),
+                  ),
+                  borderRadius: BorderRadius.circular(
+                    EditingBayTokens.cardRadius,
+                  ),
+                ),
+                child: const Text(
+                  '已复制任务摘要',
+                  style: TextStyle(
+                    color: Color(EditingBayTokens.statusOk),
+                    fontSize: 12,
+                  ),
                 ),
               ),
             ),
@@ -285,6 +460,18 @@ class _BackgroundTaskCenterPanelState extends State<BackgroundTaskCenterPanel> {
             spacing: 4,
             runSpacing: 4,
             children: [
+              if (summary.totalCount > 0)
+                _touchButton(
+                  key: BackgroundTaskCenterPanel.copySummaryKey,
+                  label: '复制摘要',
+                  tooltip: '复制确定性任务队列摘要',
+                  icon: Icons.copy_outlined,
+                  foregroundColor: const Color(EditingBayTokens.accent),
+                  selected: _copiedNoticeVisible,
+                  onPressed: () {
+                    _copySummary(summary);
+                  },
+                ),
               _touchButton(
                 key: const Key('task-center-toggle-pause'),
                 label: summary.isManuallyPaused ? '恢复全部' : '暂停全部',
@@ -336,20 +523,24 @@ class _BackgroundTaskCenterPanelState extends State<BackgroundTaskCenterPanel> {
         padding: const EdgeInsets.symmetric(horizontal: 8),
         child: Row(
           children: [
-          for (final filter in TaskCenterFilter.values)
-            Padding(
-              padding: const EdgeInsets.only(right: 4),
-              child: _touchButton(
-                key: Key('task-center-filter-${filter.name}'),
-                label:
-                    '${filter.labelZh} (${summary.filteredItems(filter).length})',
-                tooltip: '筛选${filter.labelZh}任务',
-                foregroundColor: _filter == filter
-                    ? const Color(EditingBayTokens.accent)
-                    : const Color(EditingBayTokens.textSecondary),
-                onPressed: () => setState(() => _filter = filter),
+            for (final filter in TaskCenterFilter.values)
+              Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: _touchButton(
+                  key: Key('task-center-filter-${filter.name}'),
+                  label:
+                      '${filter.labelZh} (${summary.filteredItems(filter).length})',
+                  tooltip: '筛选${filter.labelZh}任务',
+                  selected: _filter == filter,
+                  foregroundColor: _filter == filter
+                      ? const Color(EditingBayTokens.accent)
+                      : const Color(EditingBayTokens.textSecondary),
+                  onPressed: () => setState(() {
+                    _filter = filter;
+                    _copiedNoticeVisible = false;
+                  }),
+                ),
               ),
-            ),
           ],
         ),
       ),
