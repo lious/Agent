@@ -9,6 +9,7 @@
 /// preview frames (`styleEffectId` stays `null`).
 library;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/studio_document.dart' as doc;
@@ -40,6 +41,44 @@ class CaptionTimelineDeliveryPanel extends StatefulWidget {
     this.initialFontPreset = CaptionFontFallbackPreset.crossScriptFallback,
   });
 
+  static const Key statusBadgeKey = Key('c4-status-badge');
+  static const Key emptyCardKey = Key('c4-empty-card');
+  static const Key copySummaryButtonKey = Key('c4-copy-delivery-summary');
+  static const Key copiedBadgeKey = Key('c4-delivery-copied-badge');
+
+  static const List<String> permanentHonestyLocks = <String>[
+    'sidecarOnlyNoBurnIn=true',
+    'asrManualEditProtected=true',
+    'arbitraryAssLosslessRoundtrip=false',
+    'previewExportConsistent=false',
+    'sixPlatformHardwareVerified=false',
+    'verifiedOnLinuxOnly=true',
+  ];
+
+  static String buildDeterministicDeliverySummary({
+    required int cueCount,
+    required CaptionFontFallbackPreset fontPreset,
+    required String includedFormats,
+    required String excludedFormats,
+    required String packageSha256,
+    required bool packageVerified,
+    required bool canRelease,
+  }) {
+    final buf = StringBuffer()
+      ..writeln('panel=CaptionTimelineDeliveryPanel')
+      ..writeln('cueCount=$cueCount')
+      ..writeln('fontPreset=${fontPreset.name}')
+      ..writeln('includedFormats=$includedFormats')
+      ..writeln('excludedFormats=${excludedFormats.isEmpty ? 'none' : excludedFormats}')
+      ..writeln('packageSha256=$packageSha256')
+      ..writeln('packageVerified=$packageVerified')
+      ..writeln('canRelease=$canRelease');
+    for (final lock in permanentHonestyLocks) {
+      buf.writeln(lock);
+    }
+    return buf.toString().trimRight();
+  }
+
   final ProfessionalWorkbenchController controller;
   final CaptionFontFallbackPreset initialFontPreset;
 
@@ -54,6 +93,7 @@ class _CaptionTimelineDeliveryPanelState
   late CaptionFontFallbackPreset _fontPreset;
   String? _statusMessage;
   bool _statusIsError = false;
+  bool _copiedSummary = false;
 
   @override
   void initState() {
@@ -68,6 +108,7 @@ class _CaptionTimelineDeliveryPanelState
     if (oldWidget.controller != widget.controller) {
       oldWidget.controller.session.removeListener(_onSessionChanged);
       widget.controller.session.addListener(_onSessionChanged);
+      _copiedSummary = false;
     }
   }
 
@@ -79,7 +120,9 @@ class _CaptionTimelineDeliveryPanelState
 
   void _onSessionChanged() {
     if (mounted) {
-      setState(() {});
+      setState(() {
+        _copiedSummary = false;
+      });
     }
   }
 
@@ -157,6 +200,7 @@ class _CaptionTimelineDeliveryPanelState
           ? outcome.message
           : '${outcome.code}: ${outcome.message}';
       _statusIsError = !outcome.ok;
+      _copiedSummary = false;
     });
   }
 
@@ -373,31 +417,49 @@ class _CaptionTimelineDeliveryPanelState
     required VoidCallback? onPressed,
     bool selected = false,
   }) {
-    return ConstrainedBox(
-      constraints: const BoxConstraints(
-        minWidth: _kMinTouch,
-        minHeight: _kMinTouch,
-      ),
-      child: OutlinedButton(
-        key: key,
-        onPressed: onPressed,
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size(_kMinTouch, _kMinTouch),
-          backgroundColor: selected
-              ? const Color(EditingBayTokens.accent)
-              : const Color(EditingBayTokens.surface),
-          foregroundColor: selected
-              ? const Color(EditingBayTokens.onAccent)
-              : const Color(EditingBayTokens.textPrimary),
-          side: BorderSide(
-            color: selected
-                ? Color(EditingBayTokens.accent)
-                : Color(EditingBayTokens.hairline),
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        enabled: onPressed != null,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minWidth: _kMinTouch,
+            minHeight: _kMinTouch,
+          ),
+          child: OutlinedButton(
+            key: key,
+            onPressed: onPressed,
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(_kMinTouch, _kMinTouch),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+              ),
+              backgroundColor: selected
+                  ? const Color(EditingBayTokens.accent)
+                  : const Color(EditingBayTokens.surface),
+              foregroundColor: selected
+                  ? const Color(EditingBayTokens.onAccent)
+                  : const Color(EditingBayTokens.textPrimary),
+              side: BorderSide(
+                color: selected
+                    ? const Color(EditingBayTokens.accent)
+                    : const Color(EditingBayTokens.hairline),
+              ),
+            ),
+            child: Text(label),
           ),
         ),
-        child: Text(label),
       ),
     );
+  }
+
+  Future<void> _copyDeterministicSummary(String summaryText) async {
+    await Clipboard.setData(ClipboardData(text: summaryText));
+    if (!mounted) return;
+    setState(() {
+      _copiedSummary = true;
+    });
   }
 
   @override
@@ -442,6 +504,10 @@ class _CaptionTimelineDeliveryPanelState
     String gateSummary =
         '放行门禁：等待字幕条目 · 零烧录（styleEffectId: null）· previewExportConsistent: false · arbitraryAssLosslessRoundtrip: false';
 
+    String statusBadgeLabel = '状态：无字幕';
+    int statusBadgeColor = EditingBayTokens.textSecondary;
+    String? deterministicSummaryToCopy;
+
     if (manifest != null && bundle != null && manifest.manifestSha256 != null) {
       final pkg = doc.assembleCaptionSidecarDeliveryPackage(
         baseFileName: baseName,
@@ -465,6 +531,23 @@ class _CaptionTimelineDeliveryPanelState
           ' · 零烧录（styleEffectId: null）'
           ' · previewExportConsistent: false'
           ' · arbitraryAssLosslessRoundtrip: false';
+      if (verify.valid && gate.canRelease) {
+        statusBadgeLabel = '状态：放行就绪';
+        statusBadgeColor = EditingBayTokens.statusOk;
+        deterministicSummaryToCopy =
+            CaptionTimelineDeliveryPanel.buildDeterministicDeliverySummary(
+          cueCount: cues.length,
+          fontPreset: _fontPreset,
+          includedFormats: included,
+          excludedFormats: excluded,
+          packageSha256: pkg.packageSha256,
+          packageVerified: verify.valid,
+          canRelease: gate.canRelease,
+        );
+      } else {
+        statusBadgeLabel = '状态：门禁阻断';
+        statusBadgeColor = EditingBayTokens.statusError;
+      }
     } else if (cues.isNotEmpty) {
       final gateReport = diag.readinessGate;
       final blocked = gateReport == null
@@ -475,33 +558,118 @@ class _CaptionTimelineDeliveryPanelState
               .join('; ');
       deliverySummary =
           '部分格式受策略拦截（${blocked.isEmpty ? '无可用交付包' : blocked}）';
+      statusBadgeLabel = '状态：策略拦截';
+      statusBadgeColor = EditingBayTokens.statusWarn;
     }
+
+    final bool canCopySummary = deterministicSummaryToCopy != null;
 
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Color(EditingBayTokens.surfaceRaised),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Color(EditingBayTokens.hairline)),
+        color: const Color(EditingBayTokens.surfaceRaised),
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+        border: Border.all(color: const Color(EditingBayTokens.hairline)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            '字幕时间轴编辑与多格式交付门禁（C4）',
-            style: TextStyle(
-              color: Color(EditingBayTokens.textPrimary),
-              fontWeight: FontWeight.w600,
-              fontSize: 13,
-            ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              const Text(
+                '字幕时间轴编辑与多格式交付门禁（C4）',
+                style: TextStyle(
+                  color: Color(EditingBayTokens.textPrimary),
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                ),
+              ),
+              Semantics(
+                liveRegion: true,
+                child: Container(
+                  key: CaptionTimelineDeliveryPanel.statusBadgeKey,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(EditingBayTokens.surface),
+                    borderRadius: BorderRadius.circular(
+                      EditingBayTokens.cardRadius,
+                    ),
+                    border: Border.all(color: Color(statusBadgeColor)),
+                  ),
+                  child: Text(
+                    statusBadgeLabel,
+                    style: TextStyle(
+                      color: Color(statusBadgeColor),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+              if (canCopySummary)
+                _actionButton(
+                  key: CaptionTimelineDeliveryPanel.copySummaryButtonKey,
+                  label: '复制交付摘要',
+                  onPressed: () =>
+                      _copyDeterministicSummary(deterministicSummaryToCopy!),
+                ),
+              if (canCopySummary && _copiedSummary)
+                Semantics(
+                  liveRegion: true,
+                  child: Container(
+                    key: CaptionTimelineDeliveryPanel.copiedBadgeKey,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(EditingBayTokens.surface),
+                      borderRadius: BorderRadius.circular(
+                        EditingBayTokens.cardRadius,
+                      ),
+                      border: Border.all(
+                        color: const Color(EditingBayTokens.statusOk),
+                      ),
+                    ),
+                    child: const Text(
+                      '已复制交付摘要',
+                      style: TextStyle(
+                        color: Color(EditingBayTokens.statusOk),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
           const SizedBox(height: 8),
           if (cues.isEmpty)
-            const Text(
-              '当前无字幕条目，点击「新建字幕」在播放头插入。',
-              style: TextStyle(
-                color: Color(EditingBayTokens.textSecondary),
-                fontSize: 12,
+            Container(
+              key: CaptionTimelineDeliveryPanel.emptyCardKey,
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(EditingBayTokens.surface),
+                borderRadius: BorderRadius.circular(
+                  EditingBayTokens.cardRadius,
+                ),
+                border: Border.all(
+                  color: const Color(EditingBayTokens.hairline),
+                ),
+              ),
+              child: const Text(
+                '当前无字幕条目，点击「新建字幕」在播放头插入。',
+                style: TextStyle(
+                  color: Color(EditingBayTokens.textSecondary),
+                  fontSize: 12,
+                ),
               ),
             )
           else
@@ -520,6 +688,7 @@ class _CaptionTimelineDeliveryPanelState
                         _selectedCueId = cue.id;
                         _statusMessage = null;
                         _statusIsError = false;
+                        _copiedSummary = false;
                       });
                     },
                   ),
@@ -565,6 +734,7 @@ class _CaptionTimelineDeliveryPanelState
                         setState(() {
                           _statusMessage = '已撤销一步';
                           _statusIsError = false;
+                          _copiedSummary = false;
                         });
                       }
                     : null,
@@ -578,6 +748,7 @@ class _CaptionTimelineDeliveryPanelState
                         setState(() {
                           _statusMessage = '已重做一步';
                           _statusIsError = false;
+                          _copiedSummary = false;
                         });
                       }
                     : null,
@@ -674,6 +845,7 @@ class _CaptionTimelineDeliveryPanelState
                   onPressed: () {
                     setState(() {
                       _fontPreset = preset;
+                      _copiedSummary = false;
                     });
                   },
                 ),

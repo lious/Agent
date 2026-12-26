@@ -111,3 +111,13 @@ flutter test --no-pub --concurrency=1 \
 | 轮次 | 文档与章节 | 改前 | 改后 | 对应审核意见 |
 | --- | --- | --- | --- | --- |
 | R1（2026-12-26） | `docs/plans/2026-12-26-slice-c21-caption-timeline-delivery-polish.md` 全文 | 无（新建文档） | 基于最新主线 `5aae38f7` 完成 `CaptionTimelineDeliveryPanel` 剪映式响应式状态头、深色空态卡片、无障碍语义与确定性交付摘要复制规划，保留双总清单、严守 3 文件边界与 T1–T5 矩阵。 | 首轮提交，待 `@啾啾` `@音频` `@跨端` `@美术设计` 4/4 审查 |
+## 6. R2 实现与 RED → GREEN 验证记录（2026-12-26，仅云端 Linux 口径）
+
+- **4/4 规划审批齐备**：规划 R1（`b962713b`）已获 `@跨端`、`@美术设计`、`@啾啾`、`@音频` 四方只读审查通过（并采纳 `@啾啾` 建议，将 `caption_qa_bilingual_mount_c8_20261225_test.dart` 纳入串行回归清单）。
+- **纯 RED 验证**：先写 5 项测试 `packages/studio_editor_ui/test/caption_timeline_delivery_panel_c21_20261226_test.dart`，在未改 `lib/caption_timeline_delivery_panel.dart` 前运行 `flutter test --no-pub --concurrency=1 test/caption_timeline_delivery_panel_c21_20261226_test.dart` 确认编译失败（`PURE_RED_EXIT_CODE=1`），定位缺失公开符号 `statusBadgeKey` / `emptyCardKey` / `copySummaryButtonKey` / `copiedBadgeKey` / `permanentHonestyLocks` / `buildDeterministicDeliverySummary`。
+- **GREEN 实现与红线核验**：
+  - 仅改 `packages/studio_editor_ui/lib/caption_timeline_delivery_panel.dart`（仅新增 `package:flutter/services.dart` 剪贴板导入，100% Web-safe），新增响应式 `Wrap` 标题栏 + 四态 `statusBadgeKey`（`Semantics(liveRegion: true)`）、`emptyCardKey` 深色空态卡片、`MergeSemantics + Semantics(button: true, selected, enabled)` 条目/字体回退/动作按钮、6 项 `permanentHonestyLocks`、纯静态零时钟 `buildDeterministicDeliverySummary` 及多路无 `Timer` 自动复位一键复制（Fail-Closed 隐藏）；100% 保留构造签名与全部 16 类既有 Key。
+  - 红线扫描：`C21_REDLINE: CLEAN`（零 `material.dart`/`dart:io`/`dart:ffi`/`dart:isolate`/`dart:html`/`studio_sdk.dart`/弹窗/`Color(0x...)`/`DateTime.now`/`Timer.`）。
+  - 静态分析：`flutter analyze --no-pub lib/caption_timeline_delivery_panel.dart test/caption_timeline_delivery_panel_c21_20261226_test.dart` → **`No issues found!`**。
+  - 串行回归：`flutter test --no-pub --concurrency=1`（C21 `5` + C4 `6` + C5 `5` + C8 `5` + EditingBayTokens `3`）→ **`24/24 All tests passed!`**。
+- **诚实口径声明**：本验证仅限云端 Linux CPU 静态检查与串行 Flutter Widget 单测，不宣称物理真机验收、六端全量完成、PEC（`previewExportConsistent=false`）、任意 ASS 无损往返（`arbitraryAssLosslessRoundtrip=false`）、零烧录以外的烧录能力（`sidecarOnlyNoBurnIn=true`）或 ASR 覆盖手改（`asrManualEditProtected=true`）。
