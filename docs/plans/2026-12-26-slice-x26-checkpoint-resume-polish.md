@@ -84,3 +84,15 @@
 | 轮次/日期 | 修改文档与章节 | 改前 | 改后 | 对应审核意见 |
 | --- | --- | --- | --- | --- |
 | 2026-12-26 R1 | `docs/plans/2026-12-26-slice-x26-checkpoint-resume-polish.md` 全文 | 无 | 新建 Slice X26 规划 R1（含组 A/B 双总清单、剪映交互对齐、严格 3 文件边界、五态徽标、零时钟摘要与 T1–T5 矩阵），完成自审清零 | 初始规划 R1，提请 4/4 只读审查 |
+| 2026-12-26 R2 | §5–§6（本规划文档） | 规划 R1 待审 | 补录 4/4 同伴审批（字幕导出 / 啾啾 / 音频 / 美术设计）与纯 RED → GREEN 实跑证据 | 编码落地并提请 4/4 代码复测 |
+
+---
+
+## 6. 4/4 审批与纯 RED → GREEN 实跑证据（云端 Linux 静态检查与串行单测口径）
+
+- **规划 4/4 审批**：字幕导出 ✅、啾啾 ✅、音频 ✅、美术设计 ✅（基线 `e0e863fa`，规划提交 `1d71fb8c`）。
+- **纯 RED**：仅新增 `test/cross_device_workload_checkpoint_resume_strip_x26_20261226_test.dart`（零改 `lib/`）运行 `flutter test --no-pub --concurrency=1` → **`PURE_RED_EXIT_CODE=1`**（缺失 `statusBadgeKey` / `copySummaryKey` / `copiedBadgeKey` / `filterEmptyKey` / `permanentHonestyLocks` / `buildDeterministicCheckpointSummary` 按预期失败）。
+- **GREEN 验证**：
+  - `X26_REDLINE: CLEAN`（100% Web-safe，零硬编码 `Color(0x...)`，零弹窗，零 `DateTime.now`/`Timer.`）
+  - `flutter analyze --no-pub lib/cross_device_workload_checkpoint_resume_strip.dart test/cross_device_workload_checkpoint_resume_strip_x26_20261226_test.dart` → **`No issues found!`**
+  - 串行 `flutter test --no-pub --concurrency=1`（X26 `5` + Batch 20 `3` + 遥测投影 `4` + EditingBayTokens `3`）→ **`15/15 All tests passed!`**
