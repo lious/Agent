@@ -7,6 +7,7 @@ library;
 
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_voice/voice_codes.dart';
@@ -306,7 +307,7 @@ final class EditorAiActionController extends ChangeNotifier {
   }
 }
 
-const _touch = Size(48, 48);
+const _touch = Size(EditingBayTokens.minTouch, EditingBayTokens.minTouch);
 
 /// Per-capability Run / Cancel workbench. Lives beside the catalog
 /// panel and shares the same [EditorModelCatalogController].
@@ -315,10 +316,52 @@ class AiWorkbenchActionPanel extends StatefulWidget {
     super.key,
     required this.controller,
     this.writeback,
+    this.onSummaryCopied,
   });
+
+  static const Key statusBadgeKey = Key('ai-workbench-action-status-badge');
+  static const Key copySummaryKey = Key('ai-workbench-action-copy-summary');
+  static const Key copiedNoticeKey = Key('ai-workbench-action-copied-notice');
+
+  static const List<String> permanentHonestyLocks = <String>[
+    'noPaidCloudAutoUpload=true',
+    'commercialLicenseGranted=false',
+    'manualEditingAlwaysAvailable=true',
+    'burnInToMp4OrPreview=false',
+    'verifiedOnCloudLinuxOnly=true',
+  ];
+
+  static String buildDeterministicActionSummary(
+    EditorAiActionController controller, {
+    EditorAiWritebackController? writeback,
+  }) {
+    final outcome = controller.outcome;
+    final lines = <String>[
+      'status=${controller.status.name}',
+      'manualEditingAvailable=${controller.manualEditingAvailable}',
+      'outcomeCapability=${outcome?.capabilityId ?? 'none'}',
+      'outcomeStatus=${outcome?.status.name ?? 'none'}',
+      'outcomeRefusalCode=${outcome?.refusalCode ?? 'none'}',
+      'outcomeElapsedMs=${outcome?.elapsedMs ?? 0}',
+      'outcomeNetworkRequestCount=${outcome?.networkRequestCount ?? 0}',
+      'outcomeLicenseStatus=${outcome?.licenseStatus ?? 'unknown'}',
+      'outcomeLicenseDisposition=${outcome?.licenseDisposition ?? 'allow_with_warning'}',
+    ];
+    if (writeback != null) {
+      lines.addAll(<String>[
+        'writebackRevision=${writeback.revision}',
+        'writebackAppliedCount=${writeback.appliedCount}',
+        'writebackLastStatus=${writeback.lastStatus}',
+        'writebackLastErrorCode=${writeback.lastErrorCode ?? 'none'}',
+      ]);
+    }
+    lines.addAll(permanentHonestyLocks);
+    return lines.join('\n');
+  }
 
   final EditorAiActionController controller;
   final EditorAiWritebackController? writeback;
+  final ValueChanged<String>? onSummaryCopied;
 
   @override
   State<AiWorkbenchActionPanel> createState() => _AiWorkbenchActionPanelState();
@@ -326,6 +369,7 @@ class AiWorkbenchActionPanel extends StatefulWidget {
 
 class _AiWorkbenchActionPanelState extends State<AiWorkbenchActionPanel> {
   final _input = TextEditingController();
+  bool _copiedNoticeVisible = false;
 
   @override
   void initState() {
@@ -337,18 +381,27 @@ class _AiWorkbenchActionPanelState extends State<AiWorkbenchActionPanel> {
   @override
   void didUpdateWidget(covariant AiWorkbenchActionPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
+    var controllerChanged = false;
     if (oldWidget.controller != widget.controller) {
       oldWidget.controller.removeListener(_onChange);
       widget.controller.addListener(_onChange);
+      controllerChanged = true;
     }
     if (oldWidget.writeback != widget.writeback) {
       oldWidget.writeback?.removeListener(_onChange);
       widget.writeback?.addListener(_onChange);
+      controllerChanged = true;
+    }
+    if (controllerChanged && _copiedNoticeVisible) {
+      _copiedNoticeVisible = false;
     }
   }
 
   void _onChange() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {
+      _copiedNoticeVisible = false;
+    });
   }
 
   @override
@@ -359,176 +412,374 @@ class _AiWorkbenchActionPanelState extends State<AiWorkbenchActionPanel> {
     super.dispose();
   }
 
-  List<Widget> _writebackControls(EditorAiActionOutcome? outcome) {
+  (String, Color) _statusBadgeSpec(
+    EditorAiActionStatus status,
+    EditorAiActionOutcome? outcome,
+  ) {
+    return switch (status) {
+      EditorAiActionStatus.idle => (
+          '待命 · 本地预检就绪',
+          const Color(EditingBayTokens.textSecondary),
+        ),
+      EditorAiActionStatus.running => (
+          '执行中 · 本地运行',
+          const Color(EditingBayTokens.statusInfo),
+        ),
+      EditorAiActionStatus.succeeded => (
+          '已完成 · 可选写回',
+          const Color(EditingBayTokens.statusOk),
+        ),
+      EditorAiActionStatus.failed => (
+          '已拒绝 · ${outcome?.refusalCode ?? 'FAILED'}',
+          const Color(EditingBayTokens.statusError),
+        ),
+      EditorAiActionStatus.canceled => (
+          '已取消 · 手动剪辑可用',
+          const Color(EditingBayTokens.statusWarn),
+        ),
+    };
+  }
+
+  Widget _semanticButton({
+    required Key key,
+    required String label,
+    required VoidCallback? onPressed,
+  }) {
+    final enabled = onPressed != null;
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        enabled: enabled,
+        label: label,
+        child: OutlinedButton(
+          key: key,
+          style: OutlinedButton.styleFrom(
+            minimumSize: _touch,
+            side: BorderSide(
+              color: Color(
+                enabled ? EditingBayTokens.accent : EditingBayTokens.hairline,
+              ),
+            ),
+            foregroundColor: Color(
+              enabled ? EditingBayTokens.textPrimary : EditingBayTokens.disabled,
+            ),
+          ),
+          onPressed: onPressed,
+          child: Text(label),
+        ),
+      ),
+    );
+  }
+
+  Widget _sectionCard({required Widget child}) {
+    return Material(
+      color: const Color(EditingBayTokens.surface),
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+        side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+      ),
+      child: child,
+    );
+  }
+
+  Future<void> _copySummary() async {
+    final summary = AiWorkbenchActionPanel.buildDeterministicActionSummary(
+      widget.controller,
+      writeback: widget.writeback,
+    );
+    await Clipboard.setData(ClipboardData(text: summary));
+    widget.onSummaryCopied?.call(summary);
+    if (!mounted) return;
+    setState(() {
+      _copiedNoticeVisible = true;
+    });
+  }
+
+  Widget _writebackCard(EditorAiActionOutcome? outcome) {
     final writeback = widget.writeback!;
     final canApply =
         outcome != null &&
         outcome.status == EditorAiActionStatus.succeeded &&
         outcome.refusalCode == null;
-    return [
-      const SizedBox(height: 8),
-      Text(
-        'Project revision: ${writeback.revision}',
-        key: const Key('ai-writeback-revision'),
+    return _sectionCard(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Project revision: ${writeback.revision}',
+              key: const Key('ai-writeback-revision'),
+              style: const TextStyle(color: Color(EditingBayTokens.textPrimary)),
+            ),
+            Text(
+              'Applied entries: ${writeback.appliedCount}',
+              key: const Key('ai-writeback-applied-count'),
+              style: const TextStyle(color: Color(EditingBayTokens.textSecondary)),
+            ),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                'Writeback: ${writeback.lastStatus}'
+                '${writeback.lastErrorCode == null ? '' : ' · ${writeback.lastErrorCode}'}',
+                key: const Key('ai-writeback-status'),
+                style: const TextStyle(color: Color(EditingBayTokens.textPrimary)),
+              ),
+            ),
+            Text(
+              'Manual editing available: ${writeback.manualEditingAvailable}',
+              key: const Key('ai-writeback-manual-edit'),
+              style: const TextStyle(color: Color(EditingBayTokens.textSecondary)),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _semanticButton(
+                  key: const Key('ai-writeback-apply'),
+                  label: 'Apply to Project',
+                  onPressed: canApply
+                      ? () => writeback.applySucceededOutcome(outcome)
+                      : null,
+                ),
+                _semanticButton(
+                  key: const Key('ai-writeback-undo'),
+                  label: 'Undo',
+                  onPressed: writeback.canUndo ? writeback.undo : null,
+                ),
+                _semanticButton(
+                  key: const Key('ai-writeback-redo'),
+                  label: 'Redo',
+                  onPressed: writeback.canRedo ? writeback.redo : null,
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
-      Text(
-        'Applied entries: ${writeback.appliedCount}',
-        key: const Key('ai-writeback-applied-count'),
-      ),
-      Text(
-        'Writeback: ${writeback.lastStatus}'
-        '${writeback.lastErrorCode == null ? '' : ' · ${writeback.lastErrorCode}'}',
-        key: const Key('ai-writeback-status'),
-      ),
-      Text(
-        'Manual editing available: ${writeback.manualEditingAvailable}',
-        key: const Key('ai-writeback-manual-edit'),
-      ),
-      const SizedBox(height: 8),
-      Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          OutlinedButton(
-            key: const Key('ai-writeback-apply'),
-            style: OutlinedButton.styleFrom(minimumSize: _touch),
-            onPressed: canApply
-                ? () => writeback.applySucceededOutcome(outcome)
-                : null,
-            child: const Text('Apply to Project'),
-          ),
-          OutlinedButton(
-            key: const Key('ai-writeback-undo'),
-            style: OutlinedButton.styleFrom(minimumSize: _touch),
-            onPressed: writeback.canUndo ? writeback.undo : null,
-            child: const Text('Undo'),
-          ),
-          OutlinedButton(
-            key: const Key('ai-writeback-redo'),
-            style: OutlinedButton.styleFrom(minimumSize: _touch),
-            onPressed: writeback.canRedo ? writeback.redo : null,
-            child: const Text('Redo'),
-          ),
-        ],
-      ),
-    ];
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final action = widget.controller;
     final outcome = action.outcome;
+    final (badgeText, badgeColor) = _statusBadgeSpec(action.status, outcome);
+
     return EditingBayTheme.wrap(
       panel: EditingBayPanelId.aiExecution,
       child: ExpansionTile(
         leading: editingBayPanelLeading(EditingBayPanelId.aiExecution),
         key: const Key('ai-workbench-action-panel'),
-        title: const Text('AI workbench actions'),
+        title: Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            const Text('AI workbench actions'),
+            Semantics(
+              liveRegion: true,
+              child: Container(
+                key: AiWorkbenchActionPanel.statusBadgeKey,
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(EditingBayTokens.surfaceRaised),
+                  borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+                  border: Border.all(color: badgeColor),
+                ),
+                child: Text(
+                  badgeText,
+                  style: TextStyle(
+                    color: badgeColor,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
         children: [
-          EditingBayHonestyFrame(
-            child: const Text(
-              'Run a local AI capability after catalog preflight. '
-              'Missing, unready, or gated packs refuse immediately. '
-              'Web and unconfigured profiles fail closed with '
-              'LOCAL_RUNTIME_UNAVAILABLE. No paid cloud job is started. '
-              'Manual editing stays available.',
-            ),
-          ),
-          const SizedBox(height: 8),
-          EditingBayHonestyFrame(
-            child: Text(
-              'License warning: unknown / allow_with_warning. '
-              'No commercial grant is minted here.',
-              key: const Key('ai-action-license-banner'),
-            ),
-          ),
-          Text(
-            'Manual editing available: ${action.manualEditingAvailable}',
-            key: const Key('ai-action-manual-edit'),
-          ),
-          Text(
-            'Status: ${action.status.name}',
-            key: const Key('ai-action-status'),
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            key: const Key('ai-action-input'),
-            controller: _input,
-            decoration: const InputDecoration(
-              labelText: 'Local input path (never uploaded)',
-            ),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              OutlinedButton(
-                key: const Key('ai-action-cancel'),
-                style: OutlinedButton.styleFrom(minimumSize: _touch),
-                onPressed: action.isRunning ? action.cancel : null,
-                child: const Text('Cancel'),
-              ),
-              OutlinedButton(
-                key: const Key('ai-action-clear'),
-                style: OutlinedButton.styleFrom(minimumSize: _touch),
-                onPressed: action.isRunning ? null : action.clear,
-                child: const Text('Clear'),
-              ),
-              OutlinedButton(
-                key: const Key('ai-action-retry'),
-                style: OutlinedButton.styleFrom(minimumSize: _touch),
-                onPressed: action.isRunning || outcome == null
-                    ? null
-                    : () => action.run(
-                        outcome.capabilityId,
-                        inputPath: _input.text,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                EditingBayHonestyFrame(
+                  child: const Text(
+                    'Run a local AI capability after catalog preflight. '
+                    'Missing, unready, or gated packs refuse immediately. '
+                    'Web and unconfigured profiles fail closed with '
+                    'LOCAL_RUNTIME_UNAVAILABLE. No paid cloud job is started. '
+                    'Manual editing stays available.',
+                  ),
+                ),
+                const SizedBox(height: 8),
+                EditingBayHonestyFrame(
+                  child: Semantics(
+                    liveRegion: true,
+                    child: const Text(
+                      'License warning: unknown / allow_with_warning. '
+                      'No commercial grant is minted here.',
+                      key: Key('ai-action-license-banner'),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      'Manual editing available: ${action.manualEditingAvailable}',
+                      key: const Key('ai-action-manual-edit'),
+                      style: const TextStyle(
+                        color: Color(EditingBayTokens.textSecondary),
                       ),
-                child: const Text('Retry'),
-              ),
-            ],
+                    ),
+                    Text(
+                      'Status: ${action.status.name}',
+                      key: const Key('ai-action-status'),
+                      style: const TextStyle(
+                        color: Color(EditingBayTokens.textPrimary),
+                      ),
+                    ),
+                    if (outcome != null)
+                      _semanticButton(
+                        key: AiWorkbenchActionPanel.copySummaryKey,
+                        label: '复制执行摘要',
+                        onPressed: _copySummary,
+                      ),
+                    if (_copiedNoticeVisible)
+                      Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          '已复制确定性执行摘要',
+                          key: AiWorkbenchActionPanel.copiedNoticeKey,
+                          style: const TextStyle(
+                            color: Color(EditingBayTokens.statusOk),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  key: const Key('ai-action-input'),
+                  controller: _input,
+                  decoration: const InputDecoration(
+                    labelText: 'Local input path (never uploaded)',
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _semanticButton(
+                      key: const Key('ai-action-cancel'),
+                      label: 'Cancel',
+                      onPressed: action.isRunning ? action.cancel : null,
+                    ),
+                    _semanticButton(
+                      key: const Key('ai-action-clear'),
+                      label: 'Clear',
+                      onPressed: action.isRunning ? null : action.clear,
+                    ),
+                    _semanticButton(
+                      key: const Key('ai-action-retry'),
+                      label: 'Retry',
+                      onPressed: action.isRunning || outcome == null
+                          ? null
+                          : () => action.run(
+                              outcome.capabilityId,
+                              inputPath: _input.text,
+                            ),
+                    ),
+                  ],
+                ),
+                if (widget.writeback != null) ...[
+                  const SizedBox(height: 8),
+                  _writebackCard(outcome),
+                ],
+                if (outcome != null) ...[
+                  const SizedBox(height: 8),
+                  _sectionCard(
+                    child: Padding(
+                      padding: const EdgeInsets.all(10),
+                      child: Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          '${outcome.status.name}'
+                          '${outcome.refusalCode == null ? '' : ' · ${outcome.refusalCode}'}'
+                          ' · ${outcome.summary}'
+                          '${outcome.artifactPath == null ? '' : ' · artifact=${outcome.artifactPath}'}'
+                          ' · elapsedMs=${outcome.elapsedMs}'
+                          ' · networkRequestCount=${outcome.networkRequestCount}'
+                          ' · licenseStatus=${outcome.licenseStatus}'
+                          ' · ${outcome.licenseDisposition}'
+                          ' · manual editing available',
+                          key: const Key('ai-action-banner'),
+                          style: const TextStyle(
+                            color: Color(EditingBayTokens.textPrimary),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 8),
+                for (final capability in officialEditorAiCapabilities) ...[
+                  Builder(
+                    builder: (context) {
+                      final preflight = action.catalog.preflight(capability.id);
+                      return _sectionCard(
+                        child: ListTile(
+                          key: Key('ai-action-row-${capability.id}'),
+                          title: Text(
+                            capability.label,
+                            style: const TextStyle(
+                              color: Color(EditingBayTokens.textPrimary),
+                            ),
+                          ),
+                          subtitle: Text(
+                            preflight.ready
+                                ? 'ready · manual editing available'
+                                : '${preflight.refusalCode} · manual editing available',
+                            key: Key('ai-action-preflight-${capability.id}'),
+                            style: TextStyle(
+                              color: Color(
+                                preflight.ready
+                                    ? EditingBayTokens.statusOk
+                                    : EditingBayTokens.statusWarn,
+                              ),
+                            ),
+                          ),
+                          trailing: _semanticButton(
+                            key: Key('ai-action-run-${capability.id}'),
+                            label: 'Run',
+                            onPressed: action.isRunning
+                                ? null
+                                : () => action.run(
+                                    capability.id,
+                                    inputPath: _input.text,
+                                  ),
+                          ),
+                          minVerticalPadding: 12,
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 6),
+                ],
+              ],
+            ),
           ),
-          if (widget.writeback != null) ..._writebackControls(outcome),
-          if (outcome != null)
-            Text(
-              '${outcome.status.name}'
-              '${outcome.refusalCode == null ? '' : ' · ${outcome.refusalCode}'}'
-              ' · ${outcome.summary}'
-              '${outcome.artifactPath == null ? '' : ' · artifact=${outcome.artifactPath}'}'
-              ' · elapsedMs=${outcome.elapsedMs}'
-              ' · networkRequestCount=${outcome.networkRequestCount}'
-              ' · licenseStatus=${outcome.licenseStatus}'
-              ' · ${outcome.licenseDisposition}'
-              ' · manual editing available',
-              key: const Key('ai-action-banner'),
-            ),
-          const SizedBox(height: 8),
-          for (final capability in officialEditorAiCapabilities)
-            Builder(
-              builder: (context) {
-                final preflight = action.catalog.preflight(capability.id);
-                return ListTile(
-                  key: Key('ai-action-row-${capability.id}'),
-                  title: Text(capability.label),
-                  subtitle: Text(
-                    preflight.ready
-                        ? 'ready · manual editing available'
-                        : '${preflight.refusalCode} · manual editing available',
-                    key: Key('ai-action-preflight-${capability.id}'),
-                  ),
-                  trailing: OutlinedButton(
-                    key: Key('ai-action-run-${capability.id}'),
-                    style: OutlinedButton.styleFrom(minimumSize: _touch),
-                    onPressed: action.isRunning
-                        ? null
-                        : () =>
-                              action.run(capability.id, inputPath: _input.text),
-                    child: const Text('Run'),
-                  ),
-                  minVerticalPadding: 12,
-                );
-              },
-            ),
         ],
       ),
     );
