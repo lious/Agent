@@ -84,3 +84,17 @@
 | 轮次/日期 | 修改文档与章节 | 改前 | 改后 | 对应审核意见 |
 | --- | --- | --- | --- | --- |
 | 2026-12-26 R1 | `docs/plans/2026-12-26-slice-c23-caption-bilingual-export-polish.md` 全文 | 无 | 新建 Slice C23 规划 R1（含组 A/B 双总清单、剪映交互对齐、3 文件边界、T1–T5 矩阵与修改记录表），完成自审清零 | 初始规划 R1，提请 4/4 只读审查 |
+| 2026-12-26 R2 | `docs/plans/2026-12-26-slice-c23-caption-bilingual-export-polish.md` 第 5–6 节 | 仅有 R1 规划 | 补充 4/4 批准记录、纯 RED→GREEN 验证证据、`C23_REDLINE: CLEAN`、`No issues found!` 与 `19/19` 串行回归结果 | Slice C23 编码完成，提请 4/4 代码审查 |
+
+---
+
+## 6. 实现与串行验证结果（R2）
+
+- **4/4 规划批准**：`啾啾`、`跨端`、`美术设计`、`音频` 均已通过规划 R1（`2ddbb244`）。
+- **纯 RED → GREEN 证据**：
+  1. 先增 `packages/studio_editor_ui/test/caption_bilingual_export_panel_c23_20261226_test.dart`（T1–T5）并串行运行，确认未改 `lib/` 前失败（`PURE_RED_EXIT_CODE=1`）。
+  2. 在 `packages/studio_editor_ui/lib/caption_bilingual_export_panel.dart` 仅新增 `package:flutter/services.dart` 导入，补齐 `statusBadgeKey` / `emptyCardKey` / `copySummaryButtonKey` / `copiedBadgeKey` / 6 项 `permanentHonestyLocks` / 零时钟 `buildDeterministicBilingualSummary`、响应式 `Wrap` 头部、`MergeSemantics + Semantics(button: true, selected, enabled)` 与无 `Timer` 多路径自动复位，100% 保留既有构造签名、`CaptionBilingualFontPreset` 与全部 20 类既有 Key。
+  3. 静态与串行回归验证（仅限云端 Linux Widget 口径，不宣称物理真机验收、六端全量完成、PEC 达成或任意 ASS 无损往返）：
+     - `C23_REDLINE: CLEAN`
+     - `flutter analyze --no-pub lib/caption_bilingual_export_panel.dart test/caption_bilingual_export_panel_c23_20261226_test.dart`：`No issues found!`
+     - 4 文件串行测试（`--concurrency=1`）：`c23`（5）+ `c7`（6）+ `c8`（5）+ `strip_editing_bay_tokens_conformance_20261219`（3）= **`19/19 All tests passed!`**。
