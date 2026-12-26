@@ -1,15 +1,17 @@
-/// P0 UI Batch 21: XD10 same-session cross-device compute audit evidence bundle
-/// & tamper-evident verification inline workbench strip.
+/// P0 UI Batch 21 + Slice X27: XD10 same-session cross-device compute audit
+/// evidence bundle & tamper-evident verification inline workbench strip.
 ///
 /// Pure Flutter/Dart UI shell wired directly to
 /// `packages/studio_peer_ui/lib/compute_session_audit_bundle_builder.dart`.
 /// Strictly Web-safe, inline-only (zero popups), fail-closed on invalid or
-/// tampered bundles, with all interactive targets >= 48x48dp and 3
-/// non-dismissible honesty lock badges.
+/// tampered bundles, with all interactive targets >= 48x48dp, liveRegion
+/// 4-state status badge, deterministic zero-clock summary copy, and permanent
+/// honesty lock badges.
 library;
 
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_peer_ui/compute_session_audit_bundle_builder.dart';
@@ -72,6 +74,42 @@ class CrossDeviceSessionAuditBundleStrip extends StatefulWidget {
        checkpoints = const <ComputeSessionWorkloadCheckpoint>[],
        resumePlans = const <ComputeSessionWorkloadResumePlan>[];
 
+  static const Key statusBadgeKey = Key('xd10_audit_bundle_status_badge');
+  static const Key filterEmptyKey = Key('xd10_audit_bundle_filter_empty');
+  static const Key copySummaryKey = Key('xd10_audit_bundle_copy_summary');
+  static const Key copiedBadgeKey = Key('xd10_audit_bundle_copied_badge');
+
+  static const List<String> permanentHonestyLocks = <String>[
+    'directRtcAvailable=false',
+    'verifiedOnLinuxOnly=true',
+    'sixPlatformVerified=false',
+    'physicalDeviceVerified=false',
+    'previewExportConsistent=false',
+  ];
+
+  /// Pure zero-clock deterministic plain-text summary of a verified XD10
+  /// session audit bundle, including its tamper-evident SHA256 digest and all
+  /// permanent honesty locks.
+  static String buildDeterministicAuditSummary({
+    required ComputeSessionAuditBundle bundle,
+    required ComputeSessionAuditVerificationResult verification,
+  }) {
+    final lines = <String>[
+      'XD10 Session Audit Bundle Summary',
+      'sessionId=${bundle.sessionId}',
+      'auditStatus=${bundle.auditStatus.name}',
+      'verified=${verification.valid}',
+      'bundleSha256=${bundle.bundleSha256}',
+      'workloads=${bundle.readyWorkloadCount}/${bundle.totalWorkloadCount} ready, blocked=${bundle.blockedWorkloadCount}',
+      'chunks=remote:${bundle.totalRemoteCompletedChunks}, localFallback:${bundle.totalLocalFallbackCompletedChunks}',
+      'drainPeers=${bundle.totalDrainedPeerCount}, drainPlans=${bundle.drainPlanSha256List.length}',
+      'resumedChunks=${bundle.totalResumedChunkCount}, checkpoints=${bundle.checkpointSha256List.length}, resumePlans=${bundle.resumePlanSha256List.length}',
+      'scheduleAttached=${bundle.scheduleSha256 != null}',
+      'honestyLocks=${permanentHonestyLocks.join(', ')}',
+    ];
+    return lines.join('\n');
+  }
+
   final String sessionId;
   final ComputeSessionMultiWorkloadSchedule? multiWorkloadSchedule;
   final List<ComputeWorkloadFinalizationReceipt> finalizationReceipts;
@@ -92,6 +130,7 @@ class _CrossDeviceSessionAuditBundleStripState
     extends State<CrossDeviceSessionAuditBundleStrip> {
   static const Color _bgSurface = Color(EditingBayTokens.canvas);
   static const Color _bgCard = Color(EditingBayTokens.surface);
+  static const Color _bgRaised = Color(EditingBayTokens.surfaceRaised);
   static const Color _border = Color(EditingBayTokens.hairline);
   static const Color _textPrimary = Color(EditingBayTokens.textPrimary);
   static const Color _textSecondary = Color(EditingBayTokens.textSecondary);
@@ -99,10 +138,12 @@ class _CrossDeviceSessionAuditBundleStripState
   static const Color _amber = Color(EditingBayTokens.statusWarn);
   static const Color _red = Color(EditingBayTokens.statusError);
   static const Color _sky = Color(EditingBayTokens.accent);
+  static const Color _onAccent = Color(EditingBayTokens.onAccent);
 
   late _ResolvedAuditState _resolved;
   _AuditWorkloadFilter _filter = _AuditWorkloadFilter.all;
   bool _showHashChain = false;
+  bool _copiedSummary = false;
 
   @override
   void initState() {
@@ -120,6 +161,7 @@ class _CrossDeviceSessionAuditBundleStripState
         oldWidget.drainPlans != widget.drainPlans ||
         oldWidget.checkpoints != widget.checkpoints ||
         oldWidget.resumePlans != widget.resumePlans) {
+      _copiedSummary = false;
       _resolveAndNotify();
     }
   }
@@ -170,6 +212,22 @@ class _CrossDeviceSessionAuditBundleStripState
     }
   }
 
+  Future<void> _copySummary(
+    ComputeSessionAuditBundle bundle,
+    ComputeSessionAuditVerificationResult verification,
+  ) async {
+    final text =
+        CrossDeviceSessionAuditBundleStrip.buildDeterministicAuditSummary(
+          bundle: bundle,
+          verification: verification,
+        );
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) {
+      return;
+    }
+    setState(() => _copiedSummary = true);
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_resolved.hasError) {
@@ -183,7 +241,7 @@ class _CrossDeviceSessionAuditBundleStripState
       key: const Key('xd10_audit_bundle_strip'),
       decoration: BoxDecoration(
         color: _bgSurface,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
         border: Border.all(color: _border),
       ),
       padding: const EdgeInsets.all(14),
@@ -200,10 +258,13 @@ class _CrossDeviceSessionAuditBundleStripState
           const SizedBox(height: 10),
           if (filteredWorkloads.isEmpty)
             Container(
+              key: CrossDeviceSessionAuditBundleStrip.filterEmptyKey,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
               decoration: BoxDecoration(
-                color: _bgCard,
-                borderRadius: BorderRadius.circular(8),
+                color: _bgRaised,
+                borderRadius: BorderRadius.circular(
+                  EditingBayTokens.cardRadius,
+                ),
                 border: Border.all(color: _border),
               ),
               child: const Text(
@@ -228,12 +289,35 @@ class _CrossDeviceSessionAuditBundleStripState
     );
   }
 
+  Widget _buildStatusBadge(String label, Color color) {
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        key: CrossDeviceSessionAuditBundleStrip.statusBadgeKey,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.16),
+          borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+          border: Border.all(color: color.withValues(alpha: 0.7)),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: color,
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildErrorCard(String message) {
     return Container(
       key: const Key('xd10_audit_bundle_error_card'),
       decoration: BoxDecoration(
         color: _bgSurface,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
         border: Border.all(color: _red.withValues(alpha: 0.7)),
       ),
       padding: const EdgeInsets.all(14),
@@ -245,6 +329,7 @@ class _CrossDeviceSessionAuditBundleStripState
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: <Widget>[
+              _buildStatusBadge('状态：校验阻断', _red),
               _buildPill('审计证据包校验阻断', _red),
               const Text(
                 'Fail-Closed 保护已触发',
@@ -260,8 +345,8 @@ class _CrossDeviceSessionAuditBundleStripState
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: _bgCard,
-              borderRadius: BorderRadius.circular(8),
+              color: _bgRaised,
+              borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
               border: Border.all(color: _border),
             ),
             child: Text(
@@ -282,6 +367,7 @@ class _CrossDeviceSessionAuditBundleStripState
   ) {
     final statusColor = _auditStatusColor(bundle.auditStatus);
     final statusLabel = _auditStatusLabel(bundle.auditStatus);
+    final liveStatusLabel = _liveStatusLabel(bundle.auditStatus);
     final shortSha = bundle.bundleSha256.length >= 12
         ? bundle.bundleSha256.substring(0, 12)
         : bundle.bundleSha256;
@@ -299,6 +385,7 @@ class _CrossDeviceSessionAuditBundleStripState
             fontWeight: FontWeight.w700,
           ),
         ),
+        _buildStatusBadge(liveStatusLabel, statusColor),
         _buildPill('会话 ${bundle.sessionId}', _sky),
         _buildPill(statusLabel, statusColor),
         _buildPill(
@@ -306,6 +393,68 @@ class _CrossDeviceSessionAuditBundleStripState
           verification.valid ? _green : _red,
         ),
         _buildPill('SHA256 $shortSha…', _textSecondary),
+        MergeSemantics(
+          child: Semantics(
+            button: true,
+            label: '复制审计摘要',
+            child: InkWell(
+              key: CrossDeviceSessionAuditBundleStrip.copySummaryKey,
+              borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+              onTap: () => _copySummary(bundle, verification),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: EditingBayTokens.minTouch,
+                  minWidth: EditingBayTokens.minTouch,
+                ),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: _bgRaised,
+                    borderRadius: BorderRadius.circular(
+                      EditingBayTokens.cardRadius,
+                    ),
+                    border: Border.all(color: _sky.withValues(alpha: 0.7)),
+                  ),
+                  child: const Text(
+                    '复制审计摘要',
+                    style: TextStyle(
+                      color: _textPrimary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        if (_copiedSummary)
+          Semantics(
+            liveRegion: true,
+            child: Container(
+              key: CrossDeviceSessionAuditBundleStrip.copiedBadgeKey,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: _green.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(
+                  EditingBayTokens.cardRadius,
+                ),
+                border: Border.all(color: _green.withValues(alpha: 0.65)),
+              ),
+              child: const Text(
+                '已复制摘要',
+                style: TextStyle(
+                  color: _green,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }
@@ -354,7 +503,7 @@ class _CrossDeviceSessionAuditBundleStripState
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
         color: _bgCard,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
         border: Border.all(color: _border),
       ),
       child: Column(
@@ -388,38 +537,58 @@ class _CrossDeviceSessionAuditBundleStripState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        InkWell(
-          key: const Key('xd10_audit_hash_chain_toggle'),
-          borderRadius: BorderRadius.circular(8),
-          onTap: () => setState(() => _showHashChain = !_showHashChain),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: _bgCard,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: _border),
-              ),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: <Widget>[
-                  Text(
-                    _showHashChain ? '收起跨批次哈希证据链' : '展开跨批次哈希证据链',
-                    style: const TextStyle(
-                      color: _textPrimary,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
+        MergeSemantics(
+          child: Semantics(
+            button: true,
+            selected: _showHashChain,
+            child: InkWell(
+              key: const Key('xd10_audit_hash_chain_toggle'),
+              borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+              onTap: () => setState(() {
+                _showHashChain = !_showHashChain;
+                _copiedSummary = false;
+              }),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: EditingBayTokens.minTouch,
+                  minWidth: EditingBayTokens.minTouch,
+                ),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: _bgRaised,
+                    borderRadius: BorderRadius.circular(
+                      EditingBayTokens.cardRadius,
                     ),
+                    border: Border.all(color: _showHashChain ? _sky : _border),
                   ),
-                  Text(
-                    '调度 ${bundle.scheduleSha256 == null ? 0 : 1} · 排空 ${bundle.drainPlanSha256List.length} · 快照 ${bundle.checkpointSha256List.length} · 恢复 ${bundle.resumePlanSha256List.length}',
-                    style: const TextStyle(color: _textSecondary, fontSize: 12),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: <Widget>[
+                      Text(
+                        _showHashChain ? '收起跨批次哈希证据链' : '展开跨批次哈希证据链',
+                        style: const TextStyle(
+                          color: _textPrimary,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        '调度 ${bundle.scheduleSha256 == null ? 0 : 1} · 排空 ${bundle.drainPlanSha256List.length} · 快照 ${bundle.checkpointSha256List.length} · 恢复 ${bundle.resumePlanSha256List.length}',
+                        style: const TextStyle(
+                          color: _textSecondary,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),
@@ -431,7 +600,7 @@ class _CrossDeviceSessionAuditBundleStripState
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
               color: _bgCard,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
               border: Border.all(color: _border),
             ),
             child: Column(
@@ -527,26 +696,40 @@ class _CrossDeviceSessionAuditBundleStripState
     required _AuditWorkloadFilter target,
   }) {
     final selected = _filter == target;
-    return InkWell(
-      key: key,
-      borderRadius: BorderRadius.circular(8),
-      onTap: () => setState(() => _filter = target),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: selected ? _sky.withValues(alpha: 0.18) : _bgCard,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: selected ? _sky : _border),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: selected ? _sky : _textPrimary,
-              fontSize: 13,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        child: InkWell(
+          key: key,
+          borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+          onTap: () => setState(() {
+            _filter = target;
+            _copiedSummary = false;
+          }),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: EditingBayTokens.minTouch,
+              minWidth: EditingBayTokens.minTouch,
+            ),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: selected ? _sky : _bgRaised,
+                borderRadius: BorderRadius.circular(
+                  EditingBayTokens.cardRadius,
+                ),
+                border: Border.all(color: selected ? _sky : _border),
+              ),
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: selected ? _onAccent : _textPrimary,
+                  fontSize: 13,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
             ),
           ),
         ),
@@ -561,56 +744,77 @@ class _CrossDeviceSessionAuditBundleStripState
         ? '未封签'
         : '${summary.manifestSha256!.substring(0, 10)}…';
 
-    return InkWell(
-      key: Key('xd10_audit_workload_${summary.workloadId}'),
-      borderRadius: BorderRadius.circular(8),
-      onTap: () => widget.onSelectWorkload?.call(summary.workloadId),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            color: _bgCard,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: _border),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                crossAxisAlignment: WrapCrossAlignment.center,
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        child: InkWell(
+          key: Key('xd10_audit_workload_${summary.workloadId}'),
+          borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+          onTap: () {
+            if (_copiedSummary) {
+              setState(() => _copiedSummary = false);
+            }
+            widget.onSelectWorkload?.call(summary.workloadId);
+          },
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: EditingBayTokens.minTouch,
+              minWidth: EditingBayTokens.minTouch,
+            ),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: _bgCard,
+                borderRadius: BorderRadius.circular(
+                  EditingBayTokens.cardRadius,
+                ),
+                border: Border.all(color: _border),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Text(
-                    summary.workloadId,
-                    style: const TextStyle(
-                      color: _textPrimary,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                    ),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: <Widget>[
+                      Text(
+                        summary.workloadId,
+                        style: const TextStyle(
+                          color: _textPrimary,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      _buildPill(_kindLabel(summary.kind), _sky),
+                      _buildPill(statusLabel, statusColor),
+                      if (summary.canCommitOutput) _buildPill('允许提交产物', _green),
+                    ],
                   ),
-                  _buildPill(_kindLabel(summary.kind), _sky),
-                  _buildPill(statusLabel, statusColor),
-                  if (summary.canCommitOutput) _buildPill('允许提交产物', _green),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 4,
+                    children: <Widget>[
+                      Text(
+                        '分片 ${summary.completedChunkCount}/${summary.totalChunkCount}（远端 ${summary.remoteCompletedChunkCount} · 本地回退 ${summary.localFallbackCompletedChunkCount}）',
+                        style: const TextStyle(
+                          color: _textSecondary,
+                          fontSize: 12,
+                        ),
+                      ),
+                      Text(
+                        '清单 $shortManifest',
+                        style: const TextStyle(
+                          color: _textSecondary,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
               ),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 12,
-                runSpacing: 4,
-                children: <Widget>[
-                  Text(
-                    '分片 ${summary.completedChunkCount}/${summary.totalChunkCount}（远端 ${summary.remoteCompletedChunkCount} · 本地回退 ${summary.localFallbackCompletedChunkCount}）',
-                    style: const TextStyle(color: _textSecondary, fontSize: 12),
-                  ),
-                  Text(
-                    '清单 $shortManifest',
-                    style: const TextStyle(color: _textSecondary, fontSize: 12),
-                  ),
-                ],
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -634,7 +838,7 @@ class _CrossDeviceSessionAuditBundleStripState
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
         border: Border.all(color: color.withValues(alpha: 0.5)),
       ),
       child: Text(
@@ -694,6 +898,14 @@ class _CrossDeviceSessionAuditBundleStripState
       ComputeSessionAuditStatus.allReadyToCommit => '全部可提交',
       ComputeSessionAuditStatus.inProgressOrRetryable => '进行中/可重试',
       ComputeSessionAuditStatus.blockedRequiresIntervention => '已阻断需介入',
+    };
+  }
+
+  static String _liveStatusLabel(ComputeSessionAuditStatus status) {
+    return switch (status) {
+      ComputeSessionAuditStatus.allReadyToCommit => '状态：全部可提交',
+      ComputeSessionAuditStatus.inProgressOrRetryable => '状态：进行中/可重试',
+      ComputeSessionAuditStatus.blockedRequiresIntervention => '状态：已阻断需介入',
     };
   }
 
