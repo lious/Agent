@@ -48,3 +48,8 @@
 
 ## 七、修改记录
 - **R1（2026-12-27）**：首次创建 `docs/plans/2026-12-27-slice-a28-i023-closure-gate-polish.md` 全文（基线 `3e4ccc41`），提请 4/4 只读审查。
+- **R2（2026-12-27，编码实证补录）**：
+  - **修改范围**：`docs/plans/2026-12-27-slice-a28-i023-closure-gate-polish.md` 第七节（改前仅含 R1 创建记录；改后补录 4/4 审批及纯 RED → GREEN 实跑证据，对应 4/4 规划通过后的实施收口）。
+  - **4/4 规划通过**：`@啾啾`、`@跨端`、`@美术设计`、`@字幕导出` 均已通过规划 R1（`4c79f4f2`）。
+  - **纯 RED 实证**：先仅新增 `test/audio_i023_closure_evidence_gate_strip_a28_20261227_test.dart`（T1–T5，零 `lib/` 改动），实跑 `flutter test --no-pub -j 1` → `A28_PURE_RED_EXIT_CODE=1`（按预期因缺失 `onSummaryCopied` 失败）。
+  - **GREEN 实证（限云端 Linux 静态检查与串行 Flutter Widget 单测口径）**：原位完成 `lib/audio_i023_closure_evidence_gate_strip.dart` 打磨（零新增 import，外层 `Material(clipBehavior: Clip.antiAlias)` 包裹保留 `EditingBayTokens.canvas` 装饰容器、5 处 `Semantics(liveRegion: true)`、5 枚交互控件 `MergeSemantics + Semantics(button, enabled, selected)` 及禁用态重检按钮），`A28_REDLINE: CLEAN`，`flutter analyze --no-pub` → `No issues found!`，串行 4 文件回归（A28 `5` + A17 `5` + A23 `5` + EditingBayTokens `3`）→ **`18/18 All tests passed!`**。
