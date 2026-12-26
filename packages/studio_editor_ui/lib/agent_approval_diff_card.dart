@@ -1259,6 +1259,19 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
     });
   }
 
+  // R1 (AG15). Caption style removal and caption motion set / clear, after
+  // AG7 H6 and before 1. Caption so style / motion wording is not treated as
+  // a new caption.
+  final ag15Plan = _ag15BuildCaptionStyleMotionPlan(
+    trimmed: trimmed,
+    lower: lower,
+    json: json,
+    selectedClipIds: selectedClipIds,
+    step: ag6Step,
+    unrecognized: unrecognizedPlan,
+  );
+  if (ag15Plan != null) return ag15Plan;
+
   // 1. Caption intent -> timeline.caption.set (preserves existing captions,
   //    automatic: true protects manual fields, zero burn-in).
   if (trimmed.contains('字幕') || lower.contains('caption') || lower.contains('subtitle')) {
@@ -4600,4 +4613,249 @@ bool _ag14DisableRejectedByAdmission(Map<String, dynamic> json, String effectId)
     return false;
   }
   return false;
+}
+
+// R1 (AG15). Caption style removal and caption motion set / clear.
+// Placed after AG7 H6 and before 1. Caption, so style / motion wording that
+// mentions 字幕 is not swallowed as a new caption by timeline.caption.set.
+// Prompts mentioning 字幕轨, 标记 / marker, or no caption word are not taken
+// over. Once taken over, ambiguous targets, style setting, partial motion
+// clears, ambiguous presets, directions or durations fail closed here.
+TimelineEditPlan? _ag15BuildCaptionStyleMotionPlan({
+  required String trimmed,
+  required String lower,
+  required Map<String, dynamic> json,
+  required List<String>? selectedClipIds,
+  required TimelineEditPlan Function(String, String, Map<String, Object?>) step,
+  required TimelineEditPlan Function() unrecognized,
+}) {
+  final hasCaptionWord = trimmed.contains('字幕') ||
+      RegExp(r'\bcaptions?\b').hasMatch(lower) ||
+      RegExp(r'\bsubtitles?\b').hasMatch(lower);
+  if (!hasCaptionWord) return null;
+  if (trimmed.contains('字幕轨')) return null;
+  if (trimmed.contains('标记') || lower.contains('marker')) return null;
+
+  final hasStyleWord = trimmed.contains('样式') || RegExp(r'\bstyle\b').hasMatch(lower);
+  final presetHits = _ag15DetectPresets(trimmed, lower);
+  final hasMotionWord = trimmed.contains('动效') ||
+      trimmed.contains('动画') ||
+      trimmed.contains('入场') ||
+      trimmed.contains('出场') ||
+      trimmed.contains('退场') ||
+      trimmed.contains('循环') ||
+      RegExp(r'\b(motion|animation)\b').hasMatch(lower) ||
+      presetHits.isNotEmpty ||
+      _ag15BareBounce(trimmed, lower);
+  if (!hasStyleWord && !hasMotionWord) return null;
+  if (hasStyleWord && hasMotionWord) return unrecognized();
+
+  final isRemove = trimmed.contains('删除') ||
+      trimmed.contains('删掉') ||
+      trimmed.contains('移除') ||
+      trimmed.contains('去掉') ||
+      trimmed.contains('清除') ||
+      trimmed.contains('恢复默认') ||
+      trimmed.contains('重置') ||
+      RegExp(r'\b(remove|delete|clear|reset)\b').hasMatch(lower);
+
+  if (hasStyleWord && !isRemove) return unrecognized();
+
+  final captionId = _ag15ResolveCaptionId(trimmed, json, selectedClipIds);
+  if (captionId == null) return unrecognized();
+
+  if (hasStyleWord) {
+    return step('s1-caption-remove-style', 'timeline.caption.removeStyle', {
+      'captionId': captionId,
+    });
+  }
+
+  if (isRemove) {
+    final namesSlot = trimmed.contains('入场') ||
+        trimmed.contains('出场') ||
+        trimmed.contains('退场') ||
+        trimmed.contains('循环') ||
+        trimmed.contains('逐字') ||
+        trimmed.contains('高亮') ||
+        presetHits.isNotEmpty ||
+        _ag15BareBounce(trimmed, lower);
+    if (namesSlot) return unrecognized();
+    return step('s1-caption-set-motion', 'timeline.caption.setMotion', {
+      'captionId': captionId,
+    });
+  }
+
+  if (_ag15BareBounce(trimmed, lower)) return unrecognized();
+  if (presetHits.length != 1) return unrecognized();
+  final hit = presetHits.single;
+
+  final directions = <String>{};
+  if (trimmed.contains('左') || RegExp(r'\bleft\b').hasMatch(lower)) directions.add('left');
+  if (trimmed.contains('右') || RegExp(r'\bright\b').hasMatch(lower)) directions.add('right');
+  if (trimmed.contains('上') || RegExp(r'\bup\b').hasMatch(lower)) directions.add('up');
+  if (trimmed.contains('下') || RegExp(r'\bdown\b').hasMatch(lower)) directions.add('down');
+  final isSlide = hit.preset == 'slideIn' || hit.preset == 'slideOut';
+  if (directions.length > 1) return unrecognized();
+  if (!isSlide && directions.isNotEmpty) return unrecognized();
+
+  final durations = _ag15ParseDurations(lower);
+  if (durations == null || durations.length > 1) return unrecognized();
+  final explicitMs = durations.isEmpty ? null : durations.single;
+  if (explicitMs != null && explicitMs < 1) return unrecognized();
+  if (explicitMs != null && hit.slot == 'wordHighlight') return unrecognized();
+
+  final spec = _ag15BaseSpec(json, captionId);
+  if (spec == null) return unrecognized();
+
+  switch (hit.slot) {
+    case 'enter':
+      final enter = <String, Object?>{
+        'preset': hit.preset,
+        'durationMs': explicitMs ?? (hit.preset == 'slideIn' ? 350 : 300),
+        'direction': isSlide ? (directions.isEmpty ? 'up' : directions.single) : null,
+        'easing': hit.preset == 'typewriter' ? 'linear' : 'easeOut',
+      };
+      spec['enter'] = enter;
+    case 'exit':
+      spec['exit'] = <String, Object?>{
+        'preset': hit.preset,
+        'durationMs': explicitMs ?? 250,
+        'direction': isSlide ? (directions.isEmpty ? 'down' : directions.single) : null,
+        'easing': 'easeIn',
+      };
+    case 'loop':
+      final defaults = <String, List<int>>{
+        'sway': [1000, 100],
+        'blink': [1000, 300],
+        'breathe': [1200, 60],
+        'perCharPulse': [800, 120],
+      };
+      final d = defaults[hit.preset]!;
+      spec['loop'] = <String, Object?>{
+        'preset': hit.preset,
+        'cycleMs': explicitMs ?? d[0],
+        'amplitudePermille': d[1],
+      };
+    default:
+      spec['wordHighlight'] = <String, Object?>{'mode': hit.preset};
+  }
+
+  return step('s1-caption-set-motion', 'timeline.caption.setMotion', {
+    'captionId': captionId,
+    'spec': spec,
+  });
+}
+
+bool _ag15BareBounce(String trimmed, String lower) {
+  final zh = trimmed.contains('弹跳') &&
+      !trimmed.contains('弹跳入场') &&
+      !trimmed.contains('逐字弹跳');
+  final en = RegExp(r'\bbounce\b').hasMatch(lower) &&
+      !RegExp(r'\bbounce\s*in\b').hasMatch(lower);
+  return zh || en;
+}
+
+List<({String slot, String preset})> _ag15DetectPresets(String trimmed, String lower) {
+  final table = <({String slot, String preset, List<String> zh, RegExp? en})>[
+    (slot: 'enter', preset: 'fadeIn', zh: ['渐显', '淡入'], en: RegExp(r'\bfade\s*in\b')),
+    (slot: 'enter', preset: 'slideIn', zh: ['滑入'], en: RegExp(r'\bslide\s*in\b')),
+    (slot: 'enter', preset: 'scaleIn', zh: ['缩放进入', '放大入场'], en: RegExp(r'\bscale\s*in\b')),
+    (slot: 'enter', preset: 'bounceIn', zh: ['弹跳入场'], en: RegExp(r'\bbounce\s*in\b')),
+    (slot: 'enter', preset: 'typewriter', zh: ['打字机'], en: RegExp(r'\btypewriter\b')),
+    (slot: 'exit', preset: 'fadeOut', zh: ['渐隐', '淡出'], en: RegExp(r'\bfade\s*out\b')),
+    (slot: 'exit', preset: 'slideOut', zh: ['滑出'], en: RegExp(r'\bslide\s*out\b')),
+    (slot: 'loop', preset: 'sway', zh: ['摇摆'], en: RegExp(r'\bsway\b')),
+    (slot: 'loop', preset: 'blink', zh: ['闪烁'], en: RegExp(r'\bblink\b')),
+    (slot: 'loop', preset: 'breathe', zh: ['呼吸'], en: RegExp(r'\bbreathe\b')),
+    (slot: 'loop', preset: 'perCharPulse', zh: ['逐字脉冲'], en: RegExp(r'\bpercharpulse\b')),
+    (slot: 'wordHighlight', preset: 'karaoke', zh: ['卡拉ok', '卡拉 ok'], en: RegExp(r'\bkaraoke\b')),
+    (slot: 'wordHighlight', preset: 'bounce', zh: ['逐字弹跳'], en: null),
+  ];
+  final hits = <({String slot, String preset})>[];
+  for (final row in table) {
+    final zhHit = row.zh.any((w) => lower.contains(w));
+    final enHit = row.en?.hasMatch(lower) ?? false;
+    if (zhHit || enHit) hits.add((slot: row.slot, preset: row.preset));
+  }
+  return hits;
+}
+
+/// Returns parsed durations in ms, or null when a duration is malformed.
+List<int>? _ag15ParseDurations(String lower) {
+  final out = <int>[];
+  final re = RegExp(r'(\d+(?:\.\d+)?)\s*(毫秒|ms|秒钟|秒|s)(?![a-z])');
+  for (final m in re.allMatches(lower)) {
+    final raw = m.group(1)!;
+    final unit = m.group(2)!;
+    final value = double.tryParse(raw);
+    if (value == null || !value.isFinite) return null;
+    final ms = (unit == '毫秒' || unit == 'ms') ? value : value * 1000;
+    if (ms != ms.roundToDouble()) return null;
+    out.add(ms.round());
+  }
+  // A bare number with an unknown unit is ambiguous.
+  if (RegExp(r'\d\s*(分钟|分|小时|帧|frames?)').hasMatch(lower)) return null;
+  return out;
+}
+
+String? _ag15ResolveCaptionId(
+  String trimmed,
+  Map<String, dynamic> json,
+  List<String>? selectedClipIds,
+) {
+  final captions = (json['captions'] as List? ?? const []).whereType<Map>().toList();
+  final ids = <String>[
+    for (final c in captions)
+      if (c['id'] is String && (c['id'] as String).isNotEmpty) c['id'] as String,
+  ];
+  final named = <String>{};
+  for (final id in ids) {
+    final re = RegExp('(?<![A-Za-z0-9_-])${RegExp.escape(id)}(?![A-Za-z0-9_-])');
+    if (re.hasMatch(trimmed)) named.add(id);
+  }
+  if (named.length == 1) return named.single;
+  if (named.length > 1) return null;
+
+  final idSet = ids.toSet();
+  final selected = <String>{};
+  for (final id in selectedClipIds ?? const <String>[]) {
+    if (idSet.contains(id)) selected.add(id);
+  }
+  if (selected.length == 1) return selected.single;
+  if (selected.length > 1) return null;
+
+  if (ids.length == 1) return ids.single;
+  return null;
+}
+
+/// Existing motion spec JSON for [captionId], or the all-none default.
+/// Returns null when the stored motion extension cannot be read.
+Map<String, Object?>? _ag15BaseSpec(Map<String, dynamic> json, String captionId) {
+  try {
+    final existing = readProjectCaptionMotion(json).byCaptionId[captionId];
+    if (existing != null) return Map<String, Object?>.from(existing.toJson());
+  } catch (_) {
+    return null;
+  }
+  return <String, Object?>{
+    'timeBase': 'captionLocalMs',
+    'enter': <String, Object?>{
+      'preset': 'none',
+      'durationMs': 0,
+      'direction': null,
+      'easing': 'linear',
+    },
+    'exit': <String, Object?>{
+      'preset': 'none',
+      'durationMs': 0,
+      'direction': null,
+      'easing': 'linear',
+    },
+    'loop': <String, Object?>{
+      'preset': 'none',
+      'cycleMs': 0,
+      'amplitudePermille': 0,
+    },
+    'wordHighlight': <String, Object?>{'mode': 'none'},
+  };
 }
