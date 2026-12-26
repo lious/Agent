@@ -86,9 +86,11 @@ class AudioMixerKeyframesStrip extends StatefulWidget {
   const AudioMixerKeyframesStrip({
     super.key,
     required this.controller,
+    this.onSummaryCopied,
   });
 
   final ProfessionalWorkbenchController controller;
+  final ValueChanged<String>? onSummaryCopied;
 
   static const Key stripKey = ValueKey<String>('audio-mixer-keyframes-strip');
   static const Key feedbackBannerKey =
@@ -221,10 +223,10 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
     final nextSig = _selectionSignatureOf(widget.controller);
     final selectionChanged = nextSig != _lastSelectionSignature;
     setState(() {
+      _copiedSummary = false;
       if (selectionChanged) {
         _lastSelectionSignature = nextSig;
         _selectedClipId = null;
-        _copiedSummary = false;
       }
     });
   }
@@ -504,9 +506,9 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
     _setFeedback(outcome.message, isError: !outcome.ok);
   }
 
-  Future<void> _copyMixerSummary(String summaryText) async {
-    await Clipboard.setData(ClipboardData(text: summaryText));
-    if (!mounted) return;
+  void _copyMixerSummary(String summaryText) {
+    Clipboard.setData(ClipboardData(text: summaryText));
+    widget.onSummaryCopied?.call(summaryText);
     setState(() {
       _copiedSummary = true;
     });
@@ -528,8 +530,9 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
     Key? key,
     required String label,
     required int colorToken,
+    bool liveRegion = false,
   }) {
-    return Container(
+    final badge = Container(
       key: key,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
@@ -546,6 +549,8 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
         ),
       ),
     );
+    if (!liveRegion) return badge;
+    return Semantics(liveRegion: true, child: badge);
   }
 
   Widget _touchButton({
@@ -555,28 +560,41 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
     required Color background,
     required Color foreground,
     Color? borderColor,
+    bool active = false,
   }) {
-    return ConstrainedBox(
-      constraints: const BoxConstraints(
-        minWidth: EditingBayTokens.minTouch,
-        minHeight: EditingBayTokens.minTouch,
-      ),
-      child: OutlinedButton(
-        key: key,
-        onPressed: onPressed,
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size(
-            EditingBayTokens.minTouch,
-            EditingBayTokens.minTouch,
+    final isSelected = active ||
+        background == const Color(EditingBayTokens.accent) ||
+        background == const Color(EditingBayTokens.statusError) ||
+        background == const Color(EditingBayTokens.statusWarn) ||
+        borderColor == const Color(EditingBayTokens.accent);
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        selected: isSelected,
+        enabled: true,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minWidth: EditingBayTokens.minTouch,
+            minHeight: EditingBayTokens.minTouch,
           ),
-          backgroundColor: background,
-          foregroundColor: foreground,
-          side: BorderSide(
-            color: borderColor ?? const Color(EditingBayTokens.hairline),
+          child: OutlinedButton(
+            key: key,
+            onPressed: onPressed,
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(
+                EditingBayTokens.minTouch,
+                EditingBayTokens.minTouch,
+              ),
+              backgroundColor: background,
+              foregroundColor: foreground,
+              side: BorderSide(
+                color: borderColor ?? const Color(EditingBayTokens.hairline),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            ),
+            child: Text(label),
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         ),
-        child: Text(label),
       ),
     );
   }
@@ -618,16 +636,19 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
           : (selectedClip?.keyframes.length ?? 0),
     );
 
-    return Container(
+    return Material(
       key: AudioMixerKeyframesStrip.stripKey,
-      width: double.infinity,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.surface),
+      color: const Color(EditingBayTokens.surface),
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-        border: Border.all(color: const Color(EditingBayTokens.hairline)),
+        side: const BorderSide(color: Color(EditingBayTokens.hairline)),
       ),
-      child: Column(
+      clipBehavior: Clip.antiAlias,
+      child: SizedBox(
+        width: double.infinity,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -650,6 +671,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                 colorToken: target.ambiguousSelection
                     ? EditingBayTokens.statusWarn
                     : EditingBayTokens.statusInfo,
+                liveRegion: true,
               ),
               _touchButton(
                 key: AudioMixerKeyframesStrip.copySummaryKey,
@@ -663,6 +685,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                   key: AudioMixerKeyframesStrip.copiedBadgeKey,
                   label: '已复制混音摘要',
                   colorToken: EditingBayTokens.statusOk,
+                  liveRegion: true,
                 ),
             ],
           ),
@@ -676,7 +699,9 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
           ),
           if (_feedbackMessage != null) ...[
             const SizedBox(height: 8),
-            Container(
+            Semantics(
+              liveRegion: true,
+              child: Container(
               key: AudioMixerKeyframesStrip.feedbackBannerKey,
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -703,6 +728,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                   fontSize: 12,
                 ),
               ),
+            ),
             ),
           ],
           const SizedBox(height: 12),
@@ -755,7 +781,9 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
           ),
           const SizedBox(height: 8),
           if (visibleTracks.isEmpty)
-            Container(
+            Semantics(
+              liveRegion: true,
+              child: Container(
               key: AudioMixerKeyframesStrip.filterEmptyKey,
               width: double.infinity,
               padding: const EdgeInsets.all(10),
@@ -774,6 +802,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                   fontSize: 12,
                 ),
               ),
+            ),
             )
           else
             for (final track in visibleTracks) ...[
@@ -1071,6 +1100,8 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
               ),
           ],
         ],
+          ),
+        ),
       ),
     );
   }

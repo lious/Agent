@@ -62,3 +62,4 @@
 | 轮次 | 涉及文档与章节 | 改前 | 改后 | 对应审核意见 |
 | --- | --- | --- | --- | --- |
 | R1 | `docs/plans/2026-12-27-slice-a27-audio-mixer-keyframes-polish.md` 全文 | 无 | 新增 Slice A27 规划 R1（`AudioMixerKeyframesStrip` 剪映式深色与无障碍打磨） | 初版提交，提请 4/4 只读审查 |
+| R2 | 第 6 节验证实证 | R1 待 4/4 审查与编码 | 补录 4/4 审批（跨端、啾啾、字幕导出、美术设计）及纯 RED → GREEN 云端 Linux 实测：`A27_PURE_RED_EXIT_CODE=1`、`A27_REDLINE: CLEAN`、`flutter analyze --no-pub` 0 issues、串行 4 文件全绿 | 留存完整 TDD 与静态红线可复核证据（限云端 Linux 口径） |
