@@ -102,3 +102,4 @@
 | 轮次 | 文档与章节 | 改前 | 改后 | 原因 / 对应意见 |
 |---|---|---|---|---|
 | R1 | 全文（初始规划） | 无 | 创建 Slice A26 规划 R1（`AudioEnvelopeLoudnessStrip` 剪映式深色包络与响度条打磨），含双总清单、剪映对齐、方案对比、严格 3 文件边界与 T1–T5 矩阵 | 基于新主线 `d4f75685` 提请 4/4 只读审查 |
+| R2 | 第 6 节验证实证 | R1 待 4/4 审查与编码 | 补录 4/4 审批（啾啾、字幕导出、跨端、美术设计）及纯 RED → GREEN 云端 Linux 实测：`A26_PURE_RED_EXIT_CODE=1`、`A26_REDLINE: CLEAN`、`flutter analyze --no-pub` 0 issues、串行 5 文件全绿 | 留存完整 TDD 与静态红线可复核证据（限云端 Linux 口径） |
