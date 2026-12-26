@@ -1,13 +1,15 @@
-/// P0 UI Batch 24: XD10 same-session compute peer quarantine backoff &
-/// probation readmission inline workbench strip.
+/// P0 UI Batch 24 + Slice X24: XD10 same-session compute peer quarantine
+/// backoff & probation readmission inline workbench strip.
 ///
 /// Pure Flutter/Dart UI shell wired directly to
 /// `packages/studio_peer_ui/lib/compute_session_peer_quarantine_planner.dart`.
 /// Strictly Web-safe, inline-only (zero popups), fail-closed on invalid inputs,
-/// with all interactive targets >= 48x48dp and 3 non-dismissible honesty lock
-/// badges.
+/// with all interactive targets >= 48x48dp, 5-state liveRegion admission badge,
+/// deterministic zero-clock summary copy with timer-free auto-reset, and
+/// non-dismissible honesty locks.
 library;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_peer_ui/compute_capability_router.dart';
@@ -39,6 +41,48 @@ class CrossDevicePeerQuarantineStrip extends StatefulWidget {
     this.onSelectPeer,
   });
 
+  static const Key statusBadgeKey = Key('xd10_peer_quarantine_status_badge');
+  static const Key filterEmptyKey = Key('xd10_peer_quarantine_filter_empty');
+  static const Key copySummaryKey = Key('xd10_peer_quarantine_copy_summary');
+  static const Key copiedBadgeKey = Key('xd10_peer_quarantine_copied_badge');
+
+  static const List<String> permanentHonestyLocks = <String>[
+    'directRtcAvailable=false',
+    'sixPlatformVerified=false',
+    'previewExportConsistent=false',
+    'i023Closed=false',
+    'physicalDeviceVerified=false',
+  ];
+
+  /// Pure static, zero-clock deterministic plain-text quarantine summary.
+  static String buildDeterministicQuarantineSummary(
+    ComputeSessionPeerQuarantineReport report,
+  ) {
+    final p = report.policy;
+    final lines = <String>[
+      'XD10 Peer Quarantine Summary',
+      'sessionId=${report.sessionId}',
+      'workloadId=${report.workloadId}',
+      'nowMs=${report.nowMs}',
+      'policy.baseCooldownMs=${p.baseCooldownMs}',
+      'policy.maxCooldownMs=${p.maxCooldownMs}',
+      'policy.requiredHealthyHeartbeatsForReadmission=${p.requiredHealthyHeartbeatsForReadmission}',
+      'policy.maxEvacuationsBeforeManualHold=${p.maxEvacuationsBeforeManualHold}',
+      'policy.probationMaxConcurrentJobs=${p.probationMaxConcurrentJobs}',
+      'schedulablePeerCount=${report.schedulablePeers.length}',
+      'eligiblePeerIds=${report.eligiblePeerIds.join(",")}',
+      'probationPeerIds=${report.probationPeerIds.join(",")}',
+      'quarantinedPeerIds=${report.quarantinedPeerIds.join(",")}',
+      'manualHoldPeerIds=${report.manualHoldPeerIds.join(",")}',
+      'quarantineSha256=${report.quarantineSha256}',
+      'sourceWatchdogSha256=${report.sourceWatchdogSha256}',
+      for (final d in report.decisions)
+        'peer=${d.peerId}|state=${d.state.name}|maxJobs=${d.effectiveMaxConcurrentJobs}|evac=${d.consecutiveEvacuations}|healthy=${d.consecutiveHealthyHeartbeats}|untilMs=${d.quarantinedUntilMs ?? "none"}|remCooldownMs=${d.remainingCooldownMs}',
+      for (final lock in permanentHonestyLocks) 'honestyLock=$lock',
+    ];
+    return lines.join('\n');
+  }
+
   final ComputeSessionLeaseWatchdogReport watchdogReport;
   final List<ComputePeerCapabilityProfile> peers;
   final List<ComputePeerQuarantineHistory> priorHistories;
@@ -56,6 +100,7 @@ class _CrossDevicePeerQuarantineStripState
     extends State<CrossDevicePeerQuarantineStrip> {
   static const Color _bgSurface = Color(EditingBayTokens.canvas);
   static const Color _bgCard = Color(EditingBayTokens.surface);
+  static const Color _bgRaised = Color(EditingBayTokens.surfaceRaised);
   static const Color _border = Color(EditingBayTokens.hairline);
   static const Color _textPrimary = Color(EditingBayTokens.textPrimary);
   static const Color _textSecondary = Color(EditingBayTokens.textSecondary);
@@ -63,10 +108,12 @@ class _CrossDevicePeerQuarantineStripState
   static const Color _amber = Color(EditingBayTokens.statusWarn);
   static const Color _red = Color(EditingBayTokens.statusError);
   static const Color _sky = Color(EditingBayTokens.accent);
+  static const Color _onAccent = Color(EditingBayTokens.onAccent);
 
   late _ResolvedQuarantineState _resolved;
   _QuarantineFilter _filter = _QuarantineFilter.all;
   bool _showDigests = false;
+  bool _summaryCopied = false;
 
   @override
   void initState() {
@@ -81,6 +128,7 @@ class _CrossDevicePeerQuarantineStripState
         oldWidget.peers != widget.peers ||
         oldWidget.priorHistories != widget.priorHistories ||
         oldWidget.policy != widget.policy) {
+      _summaryCopied = false;
       _evaluateAndNotify();
     }
   }
@@ -109,6 +157,31 @@ class _CrossDevicePeerQuarantineStripState
     }
   }
 
+  (String, Color) _resolveStatusBadge(ComputeSessionPeerQuarantineReport? r) {
+    if (r == null) {
+      return ('校验阻断', _red);
+    }
+    if (r.manualHoldPeerIds.isNotEmpty) {
+      return ('存在人工冻结', _red);
+    }
+    if (r.quarantinedPeerIds.isNotEmpty) {
+      return ('隔离退避中', _amber);
+    }
+    if (r.probationPeerIds.isNotEmpty) {
+      return ('观察期受限', _sky);
+    }
+    return ('全员可调度', _green);
+  }
+
+  Future<void> _copySummary(ComputeSessionPeerQuarantineReport r) async {
+    final text = CrossDevicePeerQuarantineStrip.buildDeterministicQuarantineSummary(
+      r,
+    );
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) return;
+    setState(() => _summaryCopied = true);
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_resolved.hasError) {
@@ -121,7 +194,7 @@ class _CrossDevicePeerQuarantineStripState
       key: const Key('xd10_peer_quarantine_strip'),
       decoration: BoxDecoration(
         color: _bgSurface,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
         border: Border.all(color: _border),
       ),
       padding: const EdgeInsets.all(14),
@@ -138,10 +211,11 @@ class _CrossDevicePeerQuarantineStripState
           const SizedBox(height: 10),
           if (filteredDecisions.isEmpty)
             Container(
+              key: CrossDevicePeerQuarantineStrip.filterEmptyKey,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
               decoration: BoxDecoration(
-                color: _bgCard,
-                borderRadius: BorderRadius.circular(8),
+                color: _bgRaised,
+                borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
                 border: Border.all(color: _border),
               ),
               child: const Text(
@@ -166,12 +240,37 @@ class _CrossDevicePeerQuarantineStripState
     );
   }
 
+  Widget _buildStatusBadge(ComputeSessionPeerQuarantineReport? r) {
+    final (label, color) = _resolveStatusBadge(r);
+    return Semantics(
+      liveRegion: true,
+      label: '节点隔离准入状态：$label',
+      child: Container(
+        key: CrossDevicePeerQuarantineStrip.statusBadgeKey,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.16),
+          borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+          border: Border.all(color: color),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: color,
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildErrorCard(String message) {
     return Container(
       key: const Key('xd10_peer_quarantine_error_card'),
       decoration: BoxDecoration(
         color: _bgSurface,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
         border: Border.all(color: _red.withValues(alpha: 0.7)),
       ),
       padding: const EdgeInsets.all(14),
@@ -183,6 +282,7 @@ class _CrossDevicePeerQuarantineStripState
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: <Widget>[
+              _buildStatusBadge(null),
               _buildPill('节点隔离准入校验阻断', _red),
               const Text(
                 'Fail-Closed 保护已触发',
@@ -199,7 +299,7 @@ class _CrossDevicePeerQuarantineStripState
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
               color: _bgCard,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
               border: Border.all(color: _border),
             ),
             child: Text(
@@ -229,6 +329,7 @@ class _CrossDevicePeerQuarantineStripState
             fontWeight: FontWeight.w700,
           ),
         ),
+        _buildStatusBadge(r),
         _buildPill('会话 ${r.sessionId}', _sky),
         _buildPill('负载 ${r.workloadId}', _textSecondary),
         _buildPill('时钟 ${r.nowMs}ms', _textSecondary),
@@ -236,6 +337,65 @@ class _CrossDevicePeerQuarantineStripState
           '退避 ${p.baseCooldownMs}–${p.maxCooldownMs}ms · 观察并发≤${p.probationMaxConcurrentJobs} · 冻结阈值 ${p.maxEvacuationsBeforeManualHold}',
           _amber,
         ),
+        Semantics(
+          button: true,
+          label: '复制隔离准入摘要',
+          child: InkWell(
+            key: CrossDevicePeerQuarantineStrip.copySummaryKey,
+            borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+            onTap: () => _copySummary(r),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: EditingBayTokens.minTouch,
+                minWidth: EditingBayTokens.minTouch,
+              ),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: _bgRaised,
+                  borderRadius: BorderRadius.circular(
+                    EditingBayTokens.cardRadius,
+                  ),
+                  border: Border.all(color: _sky),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Text(
+                      '复制隔离摘要',
+                      style: TextStyle(
+                        color: _textPrimary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        if (_summaryCopied)
+          Container(
+            key: CrossDevicePeerQuarantineStrip.copiedBadgeKey,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: _green.withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+              border: Border.all(color: _green),
+            ),
+            child: const Text(
+              '已复制隔离准入摘要',
+              style: TextStyle(
+                color: _green,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
       ],
     );
   }
@@ -271,7 +431,7 @@ class _CrossDevicePeerQuarantineStripState
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
         color: _bgCard,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
         border: Border.all(color: _border),
       ),
       child: Column(
@@ -304,40 +464,61 @@ class _CrossDevicePeerQuarantineStripState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        InkWell(
-          key: const Key('xd10_peer_quarantine_hash_toggle'),
-          borderRadius: BorderRadius.circular(8),
-          onTap: () => setState(() => _showDigests = !_showDigests),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: _bgCard,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: _border),
+        Semantics(
+          button: true,
+          toggled: _showDigests,
+          label: _showDigests
+              ? '收起隔离准入与看门狗 SHA-256'
+              : '展开隔离准入与看门狗 SHA-256',
+          child: InkWell(
+            key: const Key('xd10_peer_quarantine_hash_toggle'),
+            borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+            onTap: () => setState(() {
+              _showDigests = !_showDigests;
+              _summaryCopied = false;
+            }),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: EditingBayTokens.minTouch,
+                minWidth: EditingBayTokens.minTouch,
               ),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: <Widget>[
-                  Text(
-                    _showDigests
-                        ? '收起隔离准入与看门狗 SHA-256'
-                        : '展开隔离准入与看门狗 SHA-256',
-                    style: const TextStyle(
-                      color: _textPrimary,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: _bgCard,
+                  borderRadius: BorderRadius.circular(
+                    EditingBayTokens.cardRadius,
+                  ),
+                  border: Border.all(color: _border),
+                ),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: <Widget>[
+                    Text(
+                      _showDigests
+                          ? '收起隔离准入与看门狗 SHA-256'
+                          : '展开隔离准入与看门狗 SHA-256',
+                      style: const TextStyle(
+                        color: _textPrimary,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                  ),
-                  Text(
-                    'Q $shortQ…',
-                    style: const TextStyle(color: _textSecondary, fontSize: 12),
-                  ),
-                ],
+                    Text(
+                      'Q $shortQ…',
+                      style: const TextStyle(
+                        color: _textSecondary,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -348,7 +529,7 @@ class _CrossDevicePeerQuarantineStripState
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
               color: _bgCard,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
               border: Border.all(color: _border),
             ),
             child: Column(
@@ -431,26 +612,41 @@ class _CrossDevicePeerQuarantineStripState
     required _QuarantineFilter target,
   }) {
     final selected = _filter == target;
-    return InkWell(
-      key: key,
-      borderRadius: BorderRadius.circular(8),
-      onTap: () => setState(() => _filter = target),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: selected ? _sky.withValues(alpha: 0.18) : _bgCard,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: selected ? _sky : _border),
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: InkWell(
+        key: key,
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+        onTap: () => setState(() {
+          _filter = target;
+          _summaryCopied = false;
+        }),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: EditingBayTokens.minTouch,
+            minWidth: EditingBayTokens.minTouch,
           ),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: selected ? _sky : _textPrimary,
-              fontSize: 13,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: selected ? _sky : _bgRaised,
+              borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+              border: Border.all(color: selected ? _sky : _border),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: selected ? _onAccent : _textPrimary,
+                    fontSize: 13,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -493,43 +689,50 @@ class _CrossDevicePeerQuarantineStripState
         ? '冷却截止：无冷却截止'
         : '冷却截止：${d.quarantinedUntilMs}ms（剩余 ${d.remainingCooldownMs}ms）';
 
-    return InkWell(
-      key: Key('xd10_peer_quarantine_peer_${d.peerId}'),
-      borderRadius: BorderRadius.circular(8),
-      onTap: () => widget.onSelectPeer?.call(d.peerId),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            color: _bgCard,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: _border),
+    return Semantics(
+      button: true,
+      label: '节点 ${d.peerId} $stateLabel',
+      child: InkWell(
+        key: Key('xd10_peer_quarantine_peer_${d.peerId}'),
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+        onTap: () => widget.onSelectPeer?.call(d.peerId),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: EditingBayTokens.minTouch,
+            minWidth: EditingBayTokens.minTouch,
           ),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: <Widget>[
-              Text(
-                d.peerId,
-                style: const TextStyle(
-                  color: _textPrimary,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: _bgCard,
+              borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+              border: Border.all(color: _border),
+            ),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: <Widget>[
+                Text(
+                  d.peerId,
+                  style: const TextStyle(
+                    color: _textPrimary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              ),
-              _buildPill(stateLabel, stateColor),
-              _buildPill('有效并发上限 ${d.effectiveMaxConcurrentJobs}', _sky),
-              Text(
-                '连续撤离 ${d.consecutiveEvacuations} · 连续健康 ${d.consecutiveHealthyHeartbeats}',
-                style: const TextStyle(color: _textSecondary, fontSize: 12),
-              ),
-              Text(
-                untilLabel,
-                style: const TextStyle(color: _textSecondary, fontSize: 12),
-              ),
-            ],
+                _buildPill(stateLabel, stateColor),
+                _buildPill('有效并发上限 ${d.effectiveMaxConcurrentJobs}', _sky),
+                Text(
+                  '连续撤离 ${d.consecutiveEvacuations} · 连续健康 ${d.consecutiveHealthyHeartbeats}',
+                  style: const TextStyle(color: _textSecondary, fontSize: 12),
+                ),
+                Text(
+                  untilLabel,
+                  style: const TextStyle(color: _textSecondary, fontSize: 12),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -553,7 +756,7 @@ class _CrossDevicePeerQuarantineStripState
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
         border: Border.all(color: color.withValues(alpha: 0.5)),
       ),
       child: Text(
