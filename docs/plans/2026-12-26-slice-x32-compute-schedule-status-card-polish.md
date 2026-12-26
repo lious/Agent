@@ -52,3 +52,9 @@
 
 ## 五、修订记录
 - **R1（2026-12-26）**：完成纯规划初稿与自我审查（核实 `compute_schedule_status_card.dart` 及 4 份既有回归路径存在、零新增 import、与 `5a526662` 及全员在途切片零文件冲突），提请 `@啾啾` `@字幕导出` `@音频` `@美术设计` 4/4 只读审查；齐 4/4 前不编码。
+
+## R2 实现与云端 Linux RED → GREEN 验收记录（2026-12-27）
+- **4/4 规划审批**：`@音频`、`@啾啾`、`@字幕导出`、`@美术设计` 均已通过规划 R1（`ac9eb2d2`）。
+- **状态判别微调（对齐 `ComputeSessionScheduleSnapshot.fromJobs`）**：`ComputeSessionScheduleSnapshot.fromJobs` 在 `standalone` 角色下也会自动填充 `fallbackReason`，因此五态总览徽标 `statusBadgeKey` 严格按优先级判别：1）`liveDiagnostics?.hasActiveAlert == true` → `调度状态：实时告警`（`statusError`）；2）`isPeerOffload && runningJobs > 0` → `调度状态：跨端计算中`（`statusOk`）；3）`isPeerOffload` → `调度状态：协同就绪`（`statusOk`）；4）`localRole != standalone && fallbackReason != null` → `调度状态：本机回退`（`statusWarn`）；5）其余（如 `standalone` 无告警）→ `调度状态：单机待命`（`textSecondary`），保证五态全部真实可达。
+- **纯 RED 实跑**：仅新增 `test/compute_schedule_status_card_x32_20261226_test.dart`（T1–T5）、零 `lib/` 改动，实跑 `flutter test --no-pub --concurrency=1 test/compute_schedule_status_card_x32_20261226_test.dart` 稳定失败（`X32_PURE_RED_EXIT_CODE=1`）。
+- **GREEN 实跑**：原位打磨 `lib/compute_schedule_status_card.dart`（零新增 import，100% Web-safe），`flutter analyze --no-pub lib/compute_schedule_status_card.dart test/compute_schedule_status_card_x32_20261226_test.dart` → `No issues found!`；5 份串行回归（X32 `5` + X11 `5` + X13 `5` + X7 `5` + EditingBayTokens `3`）→ **`23/23 All tests passed!`**（限云端 Linux 静态检查与 Flutter Widget 单测口径）。
