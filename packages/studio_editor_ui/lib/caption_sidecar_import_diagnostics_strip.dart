@@ -24,7 +24,41 @@ class CaptionSidecarImportDiagnosticsStrip extends StatefulWidget {
     this.targetTrackId,
     this.onApplyVerifiedReport,
     this.onSelectConflictCueId,
+    this.onSummaryCopied,
   });
+
+  static const Key stripKey = Key('caption-import-diagnostics-strip');
+  static const Key statusBadgeKey = Key('caption-import-status-badge');
+  static const Key copiedBadgeKey = Key('caption-import-copied-badge');
+  static const Key textFieldKey = Key('caption-import-text-field');
+  static const Key inspectButtonKey = Key('caption-import-inspect-button');
+  static const Key applyButtonKey = Key('caption-import-apply-button');
+  static const Key clearButtonKey = Key('caption-import-clear-button');
+  static const Key copySummaryButtonKey = Key('caption-import-copy-summary');
+  static const Key parseErrorKey = Key('caption-import-parse-error');
+  static const Key internalOverlapsKey = Key('caption-internal-overlaps-list');
+  static const Key manualConflictsKey = Key('caption-manual-conflicts-list');
+  static const Key warningsListKey = Key('caption-import-warnings-list');
+
+  static Key formatChipKey(doc.CaptionFormat format) => switch (format) {
+    doc.CaptionFormat.srt => const Key('caption-format-srt'),
+    doc.CaptionFormat.vtt => const Key('caption-format-vtt'),
+    doc.CaptionFormat.ass => const Key('caption-format-ass'),
+  };
+
+  static Key manualConflictItemKey(
+    int importedCueIndex,
+    String existingCueId,
+  ) => Key('caption-manual-conflict-$importedCueIndex-$existingCueId');
+
+  static const List<String> permanentHonestyLocks = <String>[
+    'sidecarOnly=true',
+    'burnedIntoMp4=false',
+    'burnedIntoPreview=false',
+    'arbitraryAssLosslessClaimed=false',
+    'previewExportConsistent=false',
+    'silentOverwriteManualEdits=false',
+  ];
 
   final doc.CaptionFormat initialFormat;
   final String initialText;
@@ -33,6 +67,7 @@ class CaptionSidecarImportDiagnosticsStrip extends StatefulWidget {
   final String? targetTrackId;
   final ValueChanged<doc.CaptionSidecarImportReport>? onApplyVerifiedReport;
   final ValueChanged<String>? onSelectConflictCueId;
+  final VoidCallback? onSummaryCopied;
 
   /// Pure deterministic single-line summary for clipboard / diagnostics export.
   /// Contains no wall-clock timestamps and preserves all permanent honesty locks.
@@ -42,6 +77,7 @@ class CaptionSidecarImportDiagnosticsStrip extends StatefulWidget {
     final safeReady = report.importReady && report.manualConflicts.isEmpty;
     final sortedScripts = List<String>.from(report.detectedScripts)..sort();
     final scriptsText = sortedScripts.isEmpty ? 'none' : sortedScripts.join(',');
+    final locksSuffix = permanentHonestyLocks.join('; ');
     return 'format=${report.format.name}; '
         'importReady=$safeReady; '
         'cues=${report.cues.length}; '
@@ -53,12 +89,7 @@ class CaptionSidecarImportDiagnosticsStrip extends StatefulWidget {
         'hasMultiline=${report.hasMultiline}; '
         'hasNonIntegerTimecodes=${report.hasNonIntegerTimecodes}; '
         'scripts=$scriptsText; '
-        'sidecarOnly=true; '
-        'burnedIntoMp4=false; '
-        'burnedIntoPreview=false; '
-        'arbitraryAssLosslessClaimed=false; '
-        'previewExportConsistent=false; '
-        'silentOverwriteManualEdits=false';
+        '$locksSuffix';
   }
 
   @override
@@ -94,6 +125,10 @@ class _CaptionSidecarImportDiagnosticsStripState
         oldWidget.fontPolicy != widget.fontPolicy) {
       if (_textController.text.trim().isNotEmpty) {
         _runInspection();
+      } else if (_copiedSummary) {
+        setState(() {
+          _copiedSummary = false;
+        });
       }
     }
   }
@@ -157,6 +192,7 @@ class _CaptionSidecarImportDiagnosticsStripState
         CaptionSidecarImportDiagnosticsStrip.buildDeterministicImportSummaryText(
           report,
         );
+    widget.onSummaryCopied?.call();
     await Clipboard.setData(ClipboardData(text: summary));
     if (!mounted) {
       return;
@@ -172,14 +208,8 @@ class _CaptionSidecarImportDiagnosticsStripState
     doc.CaptionFormat.ass => 'ASS',
   };
 
-  Key _formatKey(doc.CaptionFormat format) => switch (format) {
-    doc.CaptionFormat.srt => const Key('caption-format-srt'),
-    doc.CaptionFormat.vtt => const Key('caption-format-vtt'),
-    doc.CaptionFormat.ass => const Key('caption-format-ass'),
-  };
-
   Widget _buildStatusPill({
-    required Key key,
+    Key? key,
     required String label,
     required Color color,
     required ThemeData theme,
@@ -217,6 +247,40 @@ class _CaptionSidecarImportDiagnosticsStripState
     );
   }
 
+  Widget _wrapButtonSemantics({
+    required bool enabled,
+    bool? selected,
+    required Widget child,
+  }) {
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        enabled: enabled,
+        selected: selected,
+        child: child,
+      ),
+    );
+  }
+
+  Widget _buildAntiAliasCard({
+    Key? key,
+    required Color color,
+    required Color borderColor,
+    required EdgeInsetsGeometry padding,
+    required Widget child,
+  }) {
+    return Material(
+      key: key,
+      color: color,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+        side: BorderSide(color: borderColor),
+      ),
+      child: Padding(padding: padding, child: child),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -236,15 +300,38 @@ class _CaptionSidecarImportDiagnosticsStripState
     const statusWarn = Color(EditingBayTokens.statusWarn);
     const statusError = Color(EditingBayTokens.statusError);
 
-    return Card(
-      key: const Key('caption-import-diagnostics-strip'),
-      color: surface,
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-        side: const BorderSide(color: hairline),
-      ),
-      child: Padding(
+    final Widget statusBadgeContent;
+    if (report != null) {
+      statusBadgeContent = _buildStatusPill(
+        key: isSafeReady
+            ? const Key('caption-import-ready-badge')
+            : const Key('caption-import-blocked-badge'),
+        label: isSafeReady
+            ? '可安全预检通过 · ${report.cues.length} 条'
+            : '存在阻塞冲突 · 已拦截合入',
+        color: isSafeReady ? statusOk : statusError,
+        theme: theme,
+      );
+    } else if (_parseError != null) {
+      statusBadgeContent = _buildStatusPill(
+        label: '预检未通过',
+        color: statusError,
+        theme: theme,
+      );
+    } else {
+      statusBadgeContent = _buildStatusPill(
+        label: '待预检',
+        color: textSecondary,
+        theme: theme,
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      child: _buildAntiAliasCard(
+        key: CaptionSidecarImportDiagnosticsStrip.stripKey,
+        color: surface,
+        borderColor: hairline,
         padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -280,23 +367,21 @@ class _CaptionSidecarImportDiagnosticsStripState
                   runSpacing: 6,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    if (report != null)
-                      _buildStatusPill(
-                        key: isSafeReady
-                            ? const Key('caption-import-ready-badge')
-                            : const Key('caption-import-blocked-badge'),
-                        label: isSafeReady
-                            ? '可安全预检通过 · ${report.cues.length} 条'
-                            : '存在阻塞冲突 · 已拦截合入',
-                        color: isSafeReady ? statusOk : statusError,
-                        theme: theme,
-                      ),
+                    Semantics(
+                      key: CaptionSidecarImportDiagnosticsStrip.statusBadgeKey,
+                      liveRegion: true,
+                      child: statusBadgeContent,
+                    ),
                     if (_copiedSummary)
-                      _buildStatusPill(
-                        key: const Key('caption-import-copied-badge'),
-                        label: '已复制预检摘要',
-                        color: statusOk,
-                        theme: theme,
+                      Semantics(
+                        liveRegion: true,
+                        child: _buildStatusPill(
+                          key: CaptionSidecarImportDiagnosticsStrip
+                              .copiedBadgeKey,
+                          label: '已复制预检摘要',
+                          color: statusOk,
+                          theme: theme,
+                        ),
                       ),
                   ],
                 ),
@@ -308,50 +393,56 @@ class _CaptionSidecarImportDiagnosticsStripState
               runSpacing: 8,
               children: [
                 for (final fmt in doc.CaptionFormat.values)
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      minWidth: EditingBayTokens.minTouch,
-                      minHeight: EditingBayTokens.minTouch,
-                    ),
-                    child: OutlinedButton(
-                      key: _formatKey(fmt),
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(
-                          EditingBayTokens.minTouch,
-                          EditingBayTokens.minTouch,
+                  _wrapButtonSemantics(
+                    enabled: true,
+                    selected: _format == fmt,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minWidth: EditingBayTokens.minTouch,
+                        minHeight: EditingBayTokens.minTouch,
+                      ),
+                      child: OutlinedButton(
+                        key: CaptionSidecarImportDiagnosticsStrip.formatChipKey(
+                          fmt,
                         ),
-                        backgroundColor: _format == fmt
-                            ? accent
-                            : surfaceRaised,
-                        foregroundColor: _format == fmt
-                            ? onAccent
-                            : textPrimary,
-                        side: BorderSide(
-                          color: _format == fmt ? accent : hairline,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(
-                            EditingBayTokens.cardRadius,
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(
+                            EditingBayTokens.minTouch,
+                            EditingBayTokens.minTouch,
+                          ),
+                          backgroundColor: _format == fmt
+                              ? accent
+                              : surfaceRaised,
+                          foregroundColor: _format == fmt
+                              ? onAccent
+                              : textPrimary,
+                          side: BorderSide(
+                            color: _format == fmt ? accent : hairline,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(
+                              EditingBayTokens.cardRadius,
+                            ),
                           ),
                         ),
+                        onPressed: () {
+                          setState(() {
+                            _format = fmt;
+                            _copiedSummary = false;
+                          });
+                          if (_textController.text.trim().isNotEmpty) {
+                            _runInspection();
+                          }
+                        },
+                        child: Text(_formatLabel(fmt)),
                       ),
-                      onPressed: () {
-                        setState(() {
-                          _format = fmt;
-                          _copiedSummary = false;
-                        });
-                        if (_textController.text.trim().isNotEmpty) {
-                          _runInspection();
-                        }
-                      },
-                      child: Text(_formatLabel(fmt)),
                     ),
                   ),
               ],
             ),
             const SizedBox(height: 10),
             TextField(
-              key: const Key('caption-import-text-field'),
+              key: CaptionSidecarImportDiagnosticsStrip.textFieldKey,
               controller: _textController,
               maxLines: 4,
               style: theme.textTheme.bodyMedium?.copyWith(color: textPrimary),
@@ -397,119 +488,131 @@ class _CaptionSidecarImportDiagnosticsStripState
               spacing: 10,
               runSpacing: 8,
               children: [
-                ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    minWidth: EditingBayTokens.minTouch,
-                    minHeight: EditingBayTokens.minTouch,
-                  ),
-                  child: OutlinedButton.icon(
-                    key: const Key('caption-import-inspect-button'),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(
-                        EditingBayTokens.minTouch,
-                        EditingBayTokens.minTouch,
-                      ),
-                      foregroundColor: textPrimary,
-                      side: const BorderSide(color: hairline),
-                    ),
-                    onPressed: _runInspection,
-                    icon: const Icon(
-                      Icons.fact_check_outlined,
-                      size: EditingBayTokens.iconSize,
-                    ),
-                    label: const Text('立即预检'),
-                  ),
-                ),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    minWidth: EditingBayTokens.minTouch,
-                    minHeight: EditingBayTokens.minTouch,
-                  ),
-                  child: FilledButton.icon(
-                    key: const Key('caption-import-apply-button'),
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(
-                        EditingBayTokens.minTouch,
-                        EditingBayTokens.minTouch,
-                      ),
-                      backgroundColor: accent,
-                      foregroundColor: onAccent,
-                    ),
-                    onPressed: canApply
-                        ? () => widget.onApplyVerifiedReport!(report)
-                        : null,
-                    icon: const Icon(
-                      Icons.check_circle_outline,
-                      size: EditingBayTokens.iconSize,
-                    ),
-                    label: const Text('确认合入（宿主执行）'),
-                  ),
-                ),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    minWidth: EditingBayTokens.minTouch,
-                    minHeight: EditingBayTokens.minTouch,
-                  ),
-                  child: OutlinedButton.icon(
-                    key: const Key('caption-import-clear-button'),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(
-                        EditingBayTokens.minTouch,
-                        EditingBayTokens.minTouch,
-                      ),
-                      foregroundColor: textSecondary,
-                      side: const BorderSide(color: hairline),
-                    ),
-                    onPressed: _clearAll,
-                    icon: const Icon(
-                      Icons.delete_sweep_outlined,
-                      size: EditingBayTokens.iconSize,
-                    ),
-                    label: const Text('清空'),
-                  ),
-                ),
-                if (report != null)
-                  ConstrainedBox(
+                _wrapButtonSemantics(
+                  enabled: true,
+                  child: ConstrainedBox(
                     constraints: const BoxConstraints(
                       minWidth: EditingBayTokens.minTouch,
                       minHeight: EditingBayTokens.minTouch,
                     ),
                     child: OutlinedButton.icon(
-                      key: const Key('caption-import-copy-summary'),
+                      key: CaptionSidecarImportDiagnosticsStrip
+                          .inspectButtonKey,
                       style: OutlinedButton.styleFrom(
                         minimumSize: const Size(
                           EditingBayTokens.minTouch,
                           EditingBayTokens.minTouch,
                         ),
-                        foregroundColor: accent,
+                        foregroundColor: textPrimary,
                         side: const BorderSide(color: hairline),
                       ),
-                      onPressed: () => _copySummary(report),
+                      onPressed: _runInspection,
                       icon: const Icon(
-                        Icons.copy_all_outlined,
+                        Icons.fact_check_outlined,
                         size: EditingBayTokens.iconSize,
                       ),
-                      label: const Text('复制预检摘要'),
+                      label: const Text('立即预检'),
+                    ),
+                  ),
+                ),
+                _wrapButtonSemantics(
+                  enabled: canApply,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: EditingBayTokens.minTouch,
+                      minHeight: EditingBayTokens.minTouch,
+                    ),
+                    child: FilledButton.icon(
+                      key: CaptionSidecarImportDiagnosticsStrip.applyButtonKey,
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(
+                          EditingBayTokens.minTouch,
+                          EditingBayTokens.minTouch,
+                        ),
+                        backgroundColor: accent,
+                        foregroundColor: onAccent,
+                      ),
+                      onPressed: canApply
+                          ? () => widget.onApplyVerifiedReport!(report)
+                          : null,
+                      icon: const Icon(
+                        Icons.check_circle_outline,
+                        size: EditingBayTokens.iconSize,
+                      ),
+                      label: const Text('确认合入（宿主执行）'),
+                    ),
+                  ),
+                ),
+                _wrapButtonSemantics(
+                  enabled: true,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: EditingBayTokens.minTouch,
+                      minHeight: EditingBayTokens.minTouch,
+                    ),
+                    child: OutlinedButton.icon(
+                      key: CaptionSidecarImportDiagnosticsStrip.clearButtonKey,
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(
+                          EditingBayTokens.minTouch,
+                          EditingBayTokens.minTouch,
+                        ),
+                        foregroundColor: textSecondary,
+                        side: const BorderSide(color: hairline),
+                      ),
+                      onPressed: _clearAll,
+                      icon: const Icon(
+                        Icons.delete_sweep_outlined,
+                        size: EditingBayTokens.iconSize,
+                      ),
+                      label: const Text('清空'),
+                    ),
+                  ),
+                ),
+                if (report != null)
+                  _wrapButtonSemantics(
+                    enabled: true,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minWidth: EditingBayTokens.minTouch,
+                        minHeight: EditingBayTokens.minTouch,
+                      ),
+                      child: OutlinedButton.icon(
+                        key: CaptionSidecarImportDiagnosticsStrip
+                            .copySummaryButtonKey,
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(
+                            EditingBayTokens.minTouch,
+                            EditingBayTokens.minTouch,
+                          ),
+                          foregroundColor: accent,
+                          side: const BorderSide(color: hairline),
+                        ),
+                        onPressed: () => _copySummary(report),
+                        icon: const Icon(
+                          Icons.copy_all_outlined,
+                          size: EditingBayTokens.iconSize,
+                        ),
+                        label: const Text('复制预检摘要'),
+                      ),
                     ),
                   ),
               ],
             ),
             if (_parseError != null) ...[
               const SizedBox(height: 10),
-              Container(
-                key: const Key('caption-import-parse-error'),
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
+              Semantics(
+                liveRegion: true,
+                child: _buildAntiAliasCard(
+                  key: CaptionSidecarImportDiagnosticsStrip.parseErrorKey,
                   color: surfaceRaised,
-                  borderRadius: BorderRadius.circular(
-                    EditingBayTokens.cardRadius,
-                  ),
-                  border: Border.all(color: statusError.withValues(alpha: 0.6)),
-                ),
-                child: Text(
-                  _parseError!,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: statusError,
+                  borderColor: statusError.withValues(alpha: 0.6),
+                  padding: const EdgeInsets.all(10),
+                  child: Text(
+                    _parseError!,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: statusError,
+                    ),
                   ),
                 ),
               ),
@@ -555,142 +658,138 @@ class _CaptionSidecarImportDiagnosticsStripState
               ),
               if (report.internalOverlaps.isNotEmpty) ...[
                 const SizedBox(height: 8),
-                Container(
-                  key: const Key('caption-internal-overlaps-list'),
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
+                Semantics(
+                  liveRegion: true,
+                  child: _buildAntiAliasCard(
+                    key: CaptionSidecarImportDiagnosticsStrip
+                        .internalOverlapsKey,
                     color: surfaceRaised,
-                    borderRadius: BorderRadius.circular(
-                      EditingBayTokens.cardRadius,
-                    ),
-                    border: Border.all(
-                      color: statusError.withValues(alpha: 0.6),
-                    ),
-                  ),
-                  child: Text(
-                    '导入边车内部存在 ${report.internalOverlaps.length} 处精确有理数时间重叠（CAPTION_OVERLAP），已按 fail-closed 拦截。',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: statusError,
+                    borderColor: statusError.withValues(alpha: 0.6),
+                    padding: const EdgeInsets.all(10),
+                    child: Text(
+                      '导入边车内部存在 ${report.internalOverlaps.length} 处精确有理数时间重叠（CAPTION_OVERLAP），已按 fail-closed 拦截。',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: statusError,
+                      ),
                     ),
                   ),
                 ),
               ],
               if (report.manualConflicts.isNotEmpty) ...[
                 const SizedBox(height: 8),
-                Container(
-                  key: const Key('caption-manual-conflicts-list'),
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
+                Semantics(
+                  liveRegion: true,
+                  child: _buildAntiAliasCard(
+                    key: CaptionSidecarImportDiagnosticsStrip
+                        .manualConflictsKey,
                     color: surfaceRaised,
-                    borderRadius: BorderRadius.circular(
-                      EditingBayTokens.cardRadius,
-                    ),
-                    border: Border.all(
-                      color: statusError.withValues(alpha: 0.6),
-                    ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        '手改/锁定字幕轨冲突（${report.manualConflicts.length} 处，绝不静默覆盖）：',
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: statusError,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      for (final conflict in report.manualConflicts) ...[
-                        Material(
-                          color: surface,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(
-                              EditingBayTokens.cardRadius,
-                            ),
-                            side: const BorderSide(color: hairline),
-                          ),
-                          clipBehavior: Clip.antiAlias,
-                          child: InkWell(
-                            key: Key(
-                              'caption-manual-conflict-${conflict.importedCueIndex}-${conflict.existingCueId}',
-                            ),
-                            onTap: widget.onSelectConflictCueId == null
-                                ? null
-                                : () => widget.onSelectConflictCueId!(
-                                    conflict.existingCueId,
-                                  ),
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(
-                                minWidth: EditingBayTokens.minTouch,
-                                minHeight: EditingBayTokens.minTouch,
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 8,
-                                ),
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        '• 导入 #${conflict.importedCueIndex + 1} 与现有 ${conflict.existingCueId} 冲突'
-                                        '${conflict.trackLocked ? '（锁定字幕轨）' : ''}'
-                                        '${conflict.manualFields.isNotEmpty ? '（手改字段: ${conflict.manualFields.join(', ')}）' : ''}',
-                                        style: theme.textTheme.bodySmall
-                                            ?.copyWith(color: textPrimary),
-                                      ),
-                                    ),
-                                    if (widget.onSelectConflictCueId != null)
-                                      const Icon(
-                                        Icons.my_location_outlined,
-                                        size: EditingBayTokens.iconSize,
-                                        color: accent,
-                                      ),
-                                  ],
-                                ),
-                              ),
-                            ),
+                    borderColor: statusError.withValues(alpha: 0.6),
+                    padding: const EdgeInsets.all(10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          '手改/锁定字幕轨冲突（${report.manualConflicts.length} 处，绝不静默覆盖）：',
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: statusError,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                         const SizedBox(height: 6),
+                        for (final conflict in report.manualConflicts) ...[
+                          _wrapButtonSemantics(
+                            enabled: widget.onSelectConflictCueId != null,
+                            child: Material(
+                              color: surface,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(
+                                  EditingBayTokens.cardRadius,
+                                ),
+                                side: const BorderSide(color: hairline),
+                              ),
+                              clipBehavior: Clip.antiAlias,
+                              child: InkWell(
+                                key: CaptionSidecarImportDiagnosticsStrip
+                                    .manualConflictItemKey(
+                                      conflict.importedCueIndex,
+                                      conflict.existingCueId,
+                                    ),
+                                onTap: widget.onSelectConflictCueId == null
+                                    ? null
+                                    : () => widget.onSelectConflictCueId!(
+                                        conflict.existingCueId,
+                                      ),
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    minWidth: EditingBayTokens.minTouch,
+                                    minHeight: EditingBayTokens.minTouch,
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 8,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            '• 导入 #${conflict.importedCueIndex + 1} 与现有 ${conflict.existingCueId} 冲突'
+                                            '${conflict.trackLocked ? '（锁定字幕轨）' : ''}'
+                                            '${conflict.manualFields.isNotEmpty ? '（手改字段: ${conflict.manualFields.join(', ')}）' : ''}',
+                                            style: theme.textTheme.bodySmall
+                                                ?.copyWith(color: textPrimary),
+                                          ),
+                                        ),
+                                        if (widget.onSelectConflictCueId !=
+                                            null)
+                                          const Icon(
+                                            Icons.my_location_outlined,
+                                            size: EditingBayTokens.iconSize,
+                                            color: accent,
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
               ],
               if (report.warningDescriptions.isNotEmpty) ...[
                 const SizedBox(height: 8),
-                Container(
-                  key: const Key('caption-import-warnings-list'),
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
+                Semantics(
+                  liveRegion: true,
+                  child: _buildAntiAliasCard(
+                    key: CaptionSidecarImportDiagnosticsStrip.warningsListKey,
                     color: surfaceRaised,
-                    borderRadius: BorderRadius.circular(
-                      EditingBayTokens.cardRadius,
-                    ),
-                    border: Border.all(
-                      color: statusWarn.withValues(alpha: 0.6),
-                    ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '样式/子集降级告警（${report.warningDescriptions.length} 条）：',
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: statusWarn,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      for (final desc in report.warningDescriptions)
+                    borderColor: statusWarn.withValues(alpha: 0.6),
+                    padding: const EdgeInsets.all(10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                         Text(
-                          '• $desc',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: textPrimary,
+                          '样式/子集降级告警（${report.warningDescriptions.length} 条）：',
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: statusWarn,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
-                    ],
+                        const SizedBox(height: 4),
+                        for (final desc in report.warningDescriptions)
+                          Text(
+                            '• $desc',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: textPrimary,
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ],
