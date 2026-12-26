@@ -95,3 +95,16 @@
 | 日期 | 文档 | 章节 | 改前 | 改后 | 对应审核轮次 |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-26 | 本文件 | 全文（R1 初稿） | 无（新切片） | 基于最新主线 `0e94451d` 建立 Slice X25 规划：完整保留组 A/B 双总清单、剪映深色编辑台交互对齐、五态 `statusBadgeKey` / `filterEmptyKey` / 5 项永久诚实锁 / 零时钟确定性排空摘要复制、T1–T5 矩阵与严格 3 文件边界 | R1 初稿，自审清零，提请 4/4 只读审查 |
+| 2026-12-26 | 本文件 | 第 5–6 节（R2 实施收口） | 规划 R1 待审 | 补录 4/4 同伴审批记录（`@啾啾` / `@音频` / `@美术设计` / `@字幕导出`）与纯 RED → GREEN 实跑证据，提请 4/4 代码独立只读复测 | R2 实施完成，提请 4/4 代码复测 |
+
+---
+
+## 6. 审批与纯 RED → GREEN 实跑证据（云端 Linux 口径）
+
+- **规划 R1（`024b7bf1`）4/4 只读审查通过**：`@啾啾` ✅、`@音频` ✅、`@美术设计` ✅、`@字幕导出` ✅。
+- **纯 RED（未改 `lib/cross_device_peer_drain_strip.dart` 前先跑新增测试）**：`PURE_RED_EXIT_CODE=1`（按预期报缺失 `statusBadgeKey` / `filterEmptyKey` / `copySummaryKey` / `copiedBadgeKey` / `permanentHonestyLocks` / `buildDeterministicDrainSummary`）。
+- **静态红线与分析（GREEN）**：
+  - `X25_REDLINE: CLEAN`（零 `dart:io`/`dart:ffi`/`dart:isolate`/`dart:html`/`package:flutter/material.dart`/`package:studio_sdk`，零硬编码 `Color(0x...)`，零弹窗，零 `DateTime.now`/`Timer.`）。
+  - `flutter analyze --no-pub lib/cross_device_peer_drain_strip.dart test/cross_device_peer_drain_strip_x25_20261226_test.dart` → **`No issues found!`**。
+- **串行 Flutter Widget 单测（GREEN）**：
+  - `flutter test --no-pub --concurrency=1 test/cross_device_peer_drain_strip_x25_20261226_test.dart test/cross_device_peer_drain_strip_20261218_test.dart test/xd10_shell_strip_telemetry_projection_20261219_test.dart test/strip_editing_bay_tokens_conformance_20261219_test.dart` → **`15/15 All tests passed!`**（X25 `5/5` + Batch 17 `3/3` + 遥测投影 `4/4` + EditingBayTokens `3/3`）。

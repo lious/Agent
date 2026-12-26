@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_peer_ui/compute_capability_router.dart';
@@ -12,7 +13,7 @@ enum _DrainDestinationFilter { all, reassignedToPeer, localFallback }
 /// `ComputeSessionPeerDrainPlanner` (`studio.computeSessionPeerDrainPlan.v1`).
 ///
 /// Pure Flutter/Dart, Web-safe: zero platform I/O, zero FFI, zero modal
-/// popups, and zero direct-RTC toggles.
+/// popups, zero wall-clock/Timer dependencies, and zero direct-RTC toggles.
 class CrossDevicePeerDrainStrip extends StatefulWidget {
   const CrossDevicePeerDrainStrip({
     super.key,
@@ -24,6 +25,49 @@ class CrossDevicePeerDrainStrip extends StatefulWidget {
     this.localRoleOverride,
     this.onPlanChanged,
   });
+
+  static const Key statusBadgeKey = Key('xd10-drain-status-badge');
+  static const Key filterEmptyKey = Key('xd10-drain-filter-empty');
+  static const Key copySummaryKey = Key('xd10-drain-copy-summary');
+  static const Key copiedBadgeKey = Key('xd10-drain-copied-badge');
+
+  static const List<String> permanentHonestyLocks = <String>[
+    'directRtcAvailable=false',
+    'previewExportConsistent=false',
+    'i023Closed=false',
+    'sixPlatformVerified=false',
+    'verifiedOnLinuxOnly=true',
+  ];
+
+  /// Pure static zero-clock deterministic drain summary for audit/clipboard copy.
+  static String buildDeterministicDrainSummary(
+    ComputeSessionPeerDrainPlan plan,
+  ) {
+    final sortedDrained = List<String>.from(plan.drainedPeerIds)..sort();
+    final sortedEvacs =
+        List<ComputePeerDrainEvacuation>.from(plan.evacuatedAssignments)
+          ..sort((a, b) => a.chunkIndex.compareTo(b.chunkIndex));
+    final lines = <String>[
+      'XD10 Peer Drain Summary (studio.computeSessionPeerDrainPlan.v1)',
+      'session=${plan.sessionId} workload=${plan.workloadId} kind=${plan.kind.name} role=${plan.localRole.name}',
+      'drainedPeers=${sortedDrained.isEmpty ? "none" : sortedDrained.join(",")}',
+      'counts: reassigned=${plan.reassignedToHealthyPeerCount} '
+          'localFallback=${plan.evacuatedToLocalFallbackCount} '
+          'preservedCompleted=${plan.preservedCompletedChunkCount} '
+          'unaffectedPending=${plan.unaffectedPendingChunkCount} '
+          'skippedFailed=${plan.skippedFailedChunkCount}',
+      'planSha256=${plan.planSha256}',
+      if (sortedEvacs.isEmpty)
+        'evacuations=none'
+      else
+        for (final e in sortedEvacs)
+          'evac[${e.chunkIndex}] job=${e.jobId} from=${e.sourcePeerId} '
+              'reason=${e.drainReason.name} '
+              'target=${e.decision.executionMode == ComputeExecutionMode.peerOffload ? (e.decision.selectedPeerId ?? "unknown") : "localFallback"}',
+      'honestyLocks=${permanentHonestyLocks.join("; ")}',
+    ];
+    return lines.join('\n');
+  }
 
   final ComputeWorkloadPartitionPlan partitionPlan;
   final ComputeWorkloadAssemblyReport assemblyReport;
@@ -41,17 +85,23 @@ class CrossDevicePeerDrainStrip extends StatefulWidget {
 class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
   static const Color _surfaceColor = Color(EditingBayTokens.canvas);
   static const Color _cardColor = Color(EditingBayTokens.surface);
+  static const Color _surfaceRaised = Color(EditingBayTokens.surfaceRaised);
   static const Color _borderColor = Color(EditingBayTokens.hairline);
   static const Color _textPrimary = Color(EditingBayTokens.textPrimary);
   static const Color _textSecondary = Color(EditingBayTokens.textSecondary);
+  static const Color _onAccent = Color(EditingBayTokens.onAccent);
   static const Color _accentInfo = Color(EditingBayTokens.accent);
+  static const Color _statusInfo = Color(EditingBayTokens.statusInfo);
   static const Color _accentReady = Color(EditingBayTokens.statusOk);
   static const Color _accentWarn = Color(EditingBayTokens.statusWarn);
   static const Color _accentBlock = Color(EditingBayTokens.statusError);
+  static const double _cardRadius = EditingBayTokens.cardRadius;
+  static const double _minTouch = EditingBayTokens.minTouch;
 
   late Set<String> _explicitDrainPeerIds;
   late bool _evacuateOfflineOrIneligiblePeers;
   _DrainDestinationFilter _destinationFilter = _DrainDestinationFilter.all;
+  bool _summaryCopied = false;
 
   @override
   void initState() {
@@ -64,16 +114,26 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
   @override
   void didUpdateWidget(covariant CrossDevicePeerDrainStrip oldWidget) {
     super.didUpdateWidget(oldWidget);
+    var changed = false;
     if (oldWidget.initialExplicitDrainPeerIds !=
         widget.initialExplicitDrainPeerIds) {
       _explicitDrainPeerIds = Set<String>.from(
         widget.initialExplicitDrainPeerIds,
       );
+      changed = true;
     }
     if (oldWidget.initialEvacuateOfflineOrIneligiblePeers !=
         widget.initialEvacuateOfflineOrIneligiblePeers) {
       _evacuateOfflineOrIneligiblePeers =
           widget.initialEvacuateOfflineOrIneligiblePeers;
+      changed = true;
+    }
+    if (changed ||
+        oldWidget.partitionPlan != widget.partitionPlan ||
+        oldWidget.assemblyReport != widget.assemblyReport ||
+        oldWidget.availablePeers != widget.availablePeers ||
+        oldWidget.localRoleOverride != widget.localRoleOverride) {
+      _summaryCopied = false;
     }
   }
 
@@ -103,6 +163,7 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
   void _toggleAutoEvacuate() {
     setState(() {
       _evacuateOfflineOrIneligiblePeers = !_evacuateOfflineOrIneligiblePeers;
+      _summaryCopied = false;
     });
     _notifyIfValid();
   }
@@ -114,8 +175,65 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
       } else {
         _explicitDrainPeerIds.add(peerId);
       }
+      _summaryCopied = false;
     });
     _notifyIfValid();
+  }
+
+  void _selectDestinationFilter(_DrainDestinationFilter next) {
+    setState(() {
+      _destinationFilter = next;
+      _summaryCopied = false;
+    });
+  }
+
+  Future<void> _copySummary(ComputeSessionPeerDrainPlan plan) async {
+    final text = CrossDevicePeerDrainStrip.buildDeterministicDrainSummary(plan);
+    await Clipboard.setData(ClipboardData(text: text));
+    if (mounted) {
+      setState(() {
+        _summaryCopied = true;
+      });
+    }
+  }
+
+  (String, Color) _resolveStatusBadge(ComputeSessionPeerDrainPlan? plan) {
+    if (plan == null) {
+      return ('校验阻断', _accentBlock);
+    }
+    if (plan.evacuatedToLocalFallbackCount > 0) {
+      return ('存在本地回落', _accentWarn);
+    }
+    if (plan.reassignedToHealthyPeerCount > 0) {
+      return ('全量节点转交', _accentInfo);
+    }
+    if (plan.drainedPeerIds.isNotEmpty) {
+      return ('排空已就绪', _statusInfo);
+    }
+    return ('全部稳定', _accentReady);
+  }
+
+  Widget _buildStatusBadge(String label, Color color) {
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        key: CrossDevicePeerDrainStrip.statusBadgeKey,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.16),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: color),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: color,
+            fontWeight: FontWeight.w700,
+            fontSize: 11,
+          ),
+        ),
+      ),
+    );
   }
 
   String _formatUs(int us) {
@@ -142,24 +260,33 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
   Widget build(BuildContext context) {
     final (plan, error) = _computePlan();
     if (error != null || plan == null) {
+      final (badgeLabel, badgeColor) = _resolveStatusBadge(null);
       return Container(
         key: const Key('xd10_drain_error_card'),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: _cardColor,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(_cardRadius),
           border: Border.all(color: _accentBlock),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              '跨端节点排空与疏散编排 · 输入校验失败（Fail-Closed）',
-              style: TextStyle(
-                color: _accentBlock,
-                fontWeight: FontWeight.w700,
-                fontSize: 13,
-              ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                const Text(
+                  '跨端节点排空与疏散编排 · 输入校验失败（Fail-Closed）',
+                  style: TextStyle(
+                    color: _accentBlock,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                  ),
+                ),
+                _buildStatusBadge(badgeLabel, badgeColor),
+              ],
             ),
             const SizedBox(height: 6),
             Text(
@@ -171,6 +298,7 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
       );
     }
 
+    final (badgeLabel, badgeColor) = _resolveStatusBadge(plan);
     final filteredEvacuations = plan.evacuatedAssignments.where((evac) {
       switch (_destinationFilter) {
         case _DrainDestinationFilter.all:
@@ -187,24 +315,26 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: _surfaceColor,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(_cardRadius),
         border: Border.all(color: _borderColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              const Expanded(
-                child: Text(
-                  '跨端节点排空与在途分片疏散（studio.computeSessionPeerDrainPlan.v1）',
-                  style: TextStyle(
-                    color: _textPrimary,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 13,
-                  ),
+              const Text(
+                '跨端节点排空与在途分片疏散（studio.computeSessionPeerDrainPlan.v1）',
+                style: TextStyle(
+                  color: _textPrimary,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
                 ),
               ),
+              _buildStatusBadge(badgeLabel, badgeColor),
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
@@ -238,7 +368,7 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
             ],
           ),
           const SizedBox(height: 10),
-          // 3 non-dismissible honesty badges.
+          // 3 non-dismissible honesty badges (preserved verbatim).
           Wrap(
             spacing: 6,
             runSpacing: 6,
@@ -261,7 +391,7 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
               color: _cardColor,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(_cardRadius),
               border: Border.all(color: _borderColor),
             ),
             child: Column(
@@ -333,6 +463,43 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
                   key: const Key('xd10_drain_plan_sha256'),
                   style: const TextStyle(color: _textPrimary, fontSize: 11),
                 ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    _actionButton(
+                      key: CrossDevicePeerDrainStrip.copySummaryKey,
+                      label: '复制排空摘要',
+                      onTap: () => _copySummary(plan),
+                    ),
+                    if (_summaryCopied)
+                      Semantics(
+                        liveRegion: true,
+                        child: Container(
+                          key: CrossDevicePeerDrainStrip.copiedBadgeKey,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: _accentReady.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(_cardRadius),
+                            border: Border.all(color: _accentReady),
+                          ),
+                          child: const Text(
+                            '已复制排空摘要',
+                            style: TextStyle(
+                              color: _accentReady,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ],
             ),
           ),
@@ -377,9 +544,8 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
                 label: '全部 (${plan.evacuatedAssignments.length})',
                 selected: _destinationFilter == _DrainDestinationFilter.all,
                 accentColor: _accentInfo,
-                onTap: () => setState(
-                  () => _destinationFilter = _DrainDestinationFilter.all,
-                ),
+                onTap: () =>
+                    _selectDestinationFilter(_DrainDestinationFilter.all),
               ),
               _touchChip(
                 key: const Key('xd10_drain_filter_reassigned'),
@@ -387,9 +553,8 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
                 selected: _destinationFilter ==
                     _DrainDestinationFilter.reassignedToPeer,
                 accentColor: _accentReady,
-                onTap: () => setState(
-                  () => _destinationFilter =
-                      _DrainDestinationFilter.reassignedToPeer,
+                onTap: () => _selectDestinationFilter(
+                  _DrainDestinationFilter.reassignedToPeer,
                 ),
               ),
               _touchChip(
@@ -398,9 +563,8 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
                 selected:
                     _destinationFilter == _DrainDestinationFilter.localFallback,
                 accentColor: _accentWarn,
-                onTap: () => setState(
-                  () => _destinationFilter =
-                      _DrainDestinationFilter.localFallback,
+                onTap: () => _selectDestinationFilter(
+                  _DrainDestinationFilter.localFallback,
                 ),
               ),
             ],
@@ -408,11 +572,12 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
           const SizedBox(height: 10),
           if (filteredEvacuations.isEmpty)
             Container(
+              key: CrossDevicePeerDrainStrip.filterEmptyKey,
               width: double.infinity,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: _cardColor,
-                borderRadius: BorderRadius.circular(8),
+                color: _surfaceRaised,
+                borderRadius: BorderRadius.circular(_cardRadius),
                 border: Border.all(color: _borderColor),
               ),
               child: const Text(
@@ -446,22 +611,23 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: _cardColor,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(_cardRadius),
         border: Border.all(color: _borderColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Expanded(
-                child: Text(
-                  '分片 #${evac.chunkIndex} · ${evac.jobId}',
-                  style: const TextStyle(
-                    color: _textPrimary,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 12,
-                  ),
+              Text(
+                '分片 #${evac.chunkIndex} · ${evac.jobId}',
+                style: const TextStyle(
+                  color: _textPrimary,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 12,
                 ),
               ),
               Container(
@@ -503,7 +669,7 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: _cardColor,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(_cardRadius),
         border: Border.all(color: _borderColor),
       ),
       child: Text(
@@ -528,7 +694,7 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(_cardRadius),
         border: Border.all(color: color.withValues(alpha: 0.6)),
       ),
       child: Text(
@@ -542,6 +708,56 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
     );
   }
 
+  Widget _actionButton({
+    required Key key,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            key: key,
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(_cardRadius),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minWidth: _minTouch,
+                minHeight: _minTouch,
+              ),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: _surfaceRaised,
+                  borderRadius: BorderRadius.circular(_cardRadius),
+                  border: Border.all(color: _accentInfo),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      label,
+                      style: const TextStyle(
+                        color: _textPrimary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _touchChip({
     required Key key,
     required String label,
@@ -549,32 +765,46 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
     required Color accentColor,
     required VoidCallback onTap,
   }) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        key: key,
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: selected
-                  ? accentColor.withValues(alpha: 0.18)
-                  : _cardColor,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(
-                color: selected ? accentColor : _borderColor,
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            key: key,
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(_cardRadius),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minWidth: _minTouch,
+                minHeight: _minTouch,
               ),
-            ),
-            child: Text(
-              label,
-              style: TextStyle(
-                color: selected ? accentColor : _textPrimary,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: selected ? accentColor : _surfaceRaised,
+                  borderRadius: BorderRadius.circular(_cardRadius),
+                  border: Border.all(
+                    color: selected ? accentColor : _borderColor,
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      label,
+                      style: TextStyle(
+                        color: selected ? _onAccent : _textPrimary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
