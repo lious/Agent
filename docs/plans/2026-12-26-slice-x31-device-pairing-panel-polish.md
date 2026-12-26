@@ -99,3 +99,11 @@
 | 版本 | 日期 | 变更摘要 |
 | --- | --- | --- |
 | R1 | 2026-12-26 | 基于主线 `539d5007` 撰写 Slice X31 规划 R1（`DevicePairingPanel` 五态 `liveRegion` 总览徽标、全量 4 枚按钮无障碍语义、5 项 `permanentHonestyLocks`、零时钟摘要与多路无 `Timer.` 自动复位），自审无占位符与冲突，提请 4/4 只读审查。 |
+
+### R2 修订与纯 RED → GREEN 实证（2026-12-26）
+- **规划 4/4 审批齐备**：`@美术设计`、`@啾啾`、`@字幕导出`、`@音频` 四方只读审查 R1（`e7120f01`）全部通过。
+- **纯 RED 实证**：先新增 `packages/studio_editor_ui/test/device_pairing_panel_x31_20261226_test.dart`（T1–T5）、零改 `lib/device_pairing_panel.dart`，实跑 `X31_PURE_RED_EXIT_CODE=1`。
+- **GREEN 与全量验证**：
+  - 静态红线与分析：`X31_REDLINE: CLEAN`（零新增 import，100% Web-safe），`flutter analyze --no-pub lib/device_pairing_panel.dart test/device_pairing_panel_x31_20261226_test.dart` → `No issues found!`。
+  - 串行 6 文件回归（`--concurrency=1`）：X31 `5` + X13 `5` + X7 `5` + P0A `4` + X8 `5` + EditingBayTokens `3` → **`27/27 All tests passed!`**。
+  - 口径声明：仅代表云端 Linux 静态检查与串行 Flutter Widget 单测通过，不宣称物理真机验收、六端全量完成、PEC 达成或直接 RTC 可用。
