@@ -1,9 +1,10 @@
 /// Increment 4.83 loudness meter and limiter panel.
-/// This library does not import dart:io and can be used by Linux and Web.
+/// This library has no platform file-system I/O dependency and is Web-safe.
 /// This is a code-layer DSP preview. It is not a V-024 or I-060
 /// qualification and is not enabled on the default export path.
 library;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_audio_dsp/studio_audio_dsp.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_components.dart';
@@ -102,10 +103,108 @@ final class EditorLoudnessMeterController extends ChangeNotifier {
   }
 }
 
-class AudioLoudnessLimiterPanel extends StatelessWidget {
-  const AudioLoudnessLimiterPanel({super.key, required this.controller});
+class AudioLoudnessLimiterPanel extends StatefulWidget {
+  const AudioLoudnessLimiterPanel({
+    super.key,
+    required this.controller,
+    this.onSummaryCopied,
+  });
+
+  static const Key statusBadgeKey = Key('audio-loudness-limiter-status-badge');
+  static const Key copySummaryKey = Key('audio-loudness-limiter-copy-summary');
+  static const Key copiedNoticeKey = Key(
+    'audio-loudness-limiter-copied-notice',
+  );
+  static const List<String> permanentHonestyLocks = <String>[
+    'defaultExportUsesLimiter=false',
+    'v024OfficialGateFlipped=false',
+    'verifiedOnLinuxCpuOnly=true',
+    'platformReviewAccepted=false',
+  ];
 
   final EditorLoudnessMeterController controller;
+  final ValueChanged<String>? onSummaryCopied;
+
+  static String buildDeterministicLoudnessSummary(
+    EditorLoudnessMeterController controller,
+  ) {
+    final reading = controller.lastReading;
+    final report = controller.lastReport;
+    final lines = <String>[
+      'studio.audio.loudness.summary.v1',
+      'fixtureId=${controller.fixtureId}',
+      'preset=${controller.preset.id} (${controller.preset.targetLufs.toStringAsFixed(1)} LUFS)',
+      'ceilingDbTp=${controller.ceilingDbTp.toStringAsFixed(1)}',
+      if (reading != null)
+        'reading=I:${reading.display(reading.integratedLufs)} '
+            'S:${reading.display(reading.shortTermLufs)} '
+            'M:${reading.display(reading.momentaryLufs)} '
+            'TP:${reading.display(reading.truePeakDbTp, unit: 'dBTP')} '
+            'GR:${controller.maxGainReductionDb.toStringAsFixed(1)} dB'
+      else
+        'reading=unmeasured',
+      if (report != null)
+        'report=mode=${report.twoPass ? 'two-pass' : 'single-pass'} '
+            'target=${report.targetLufs.toStringAsFixed(1)} '
+            'gain=${report.appliedNormalizerGainDb.toStringAsFixed(1)} '
+            'manual=${report.manualGainDb.toStringAsFixed(1)} '
+            'targetReached=${report.targetReached}'
+      else
+        'report=none',
+      ...permanentHonestyLocks,
+    ];
+    return lines.join('\n');
+  }
+
+  @override
+  State<AudioLoudnessLimiterPanel> createState() =>
+      _AudioLoudnessLimiterPanelState();
+}
+
+class _AudioLoudnessLimiterPanelState extends State<AudioLoudnessLimiterPanel> {
+  bool _copiedNoticeVisible = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_onControllerChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant AudioLoudnessLimiterPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_onControllerChanged);
+      widget.controller.addListener(_onControllerChanged);
+      _copiedNoticeVisible = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onControllerChanged);
+    super.dispose();
+  }
+
+  void _onControllerChanged() {
+    if (_copiedNoticeVisible && mounted) {
+      setState(() {
+        _copiedNoticeVisible = false;
+      });
+    }
+  }
+
+  Future<void> _copySummary() async {
+    final summary = AudioLoudnessLimiterPanel.buildDeterministicLoudnessSummary(
+      widget.controller,
+    );
+    await Clipboard.setData(ClipboardData(text: summary));
+    widget.onSummaryCopied?.call(summary);
+    if (!mounted) return;
+    setState(() {
+      _copiedNoticeVisible = true;
+    });
+  }
 
   ButtonStyle _panelButtonStyle({required bool active}) {
     return OutlinedButton.styleFrom(
@@ -135,25 +234,74 @@ class AudioLoudnessLimiterPanel extends StatelessWidget {
         decoration: BoxDecoration(
           color: const Color(EditingBayTokens.surfaceRaised),
           border: Border.all(color: const Color(EditingBayTokens.hairline)),
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
         ),
         child: child,
       ),
     );
   }
 
+  Widget _semanticActionButton({
+    required Key key,
+    required bool active,
+    required VoidCallback? onPressed,
+    required String label,
+  }) {
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        selected: active,
+        enabled: onPressed != null,
+        child: OutlinedButton(
+          key: key,
+          style: _panelButtonStyle(active: active),
+          onPressed: onPressed,
+          child: Text(label),
+        ),
+      ),
+    );
+  }
+
+  (String, int) _statusDescriptor(EditorLoudnessMeterController controller) {
+    if (controller.lastError != null) {
+      return ('状态：测量/归一化报错', EditingBayTokens.statusError);
+    }
+    if (controller.lastReading == null) {
+      return ('状态：未测量', EditingBayTokens.textSecondary);
+    }
+    final report = controller.lastReport;
+    if (report == null) {
+      return ('状态：已测量（未归一化）', EditingBayTokens.statusInfo);
+    }
+    return (
+      report.twoPass ? '状态：双遍归一化预览（未接默认导出）' : '状态：单遍预览（未接默认导出）',
+      EditingBayTokens.statusWarn,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final controller = widget.controller;
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
         final reading = controller.lastReading;
         final report = controller.lastReport;
+        final (statusLabel, statusColorHex) = _statusDescriptor(controller);
+        final canCopySummary =
+            controller.lastError == null && controller.lastReading != null;
         return EditingBayTheme.wrap(
           panel: EditingBayPanelId.audioLoudness,
           child: ExpansionTile(
             leading: editingBayPanelLeading(EditingBayPanelId.audioLoudness),
             key: const Key('audio-loudness-limiter-panel'),
+            onExpansionChanged: (_) {
+              if (_copiedNoticeVisible) {
+                setState(() {
+                  _copiedNoticeVisible = false;
+                });
+              }
+            },
             title: const Text('Loudness and true-peak limiter'),
             subtitle: Text(
               reading == null
@@ -161,13 +309,87 @@ class AudioLoudnessLimiterPanel extends StatelessWidget {
                   : '${reading.display(reading.integratedLufs)} · ${controller.preset.label}',
             ),
             children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 4,
+                ),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Semantics(
+                      liveRegion: true,
+                      child: DecoratedBox(
+                        key: AudioLoudnessLimiterPanel.statusBadgeKey,
+                        decoration: BoxDecoration(
+                          color: const Color(EditingBayTokens.surfaceRaised),
+                          border: Border.all(color: Color(statusColorHex)),
+                          borderRadius: BorderRadius.circular(
+                            EditingBayTokens.cardRadius,
+                          ),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          child: Text(
+                            statusLabel,
+                            style: TextStyle(
+                              color: Color(statusColorHex),
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (canCopySummary)
+                      _semanticActionButton(
+                        key: AudioLoudnessLimiterPanel.copySummaryKey,
+                        active: false,
+                        onPressed: _copySummary,
+                        label: '复制响度摘要',
+                      ),
+                    if (_copiedNoticeVisible && canCopySummary)
+                      Semantics(
+                        liveRegion: true,
+                        child: DecoratedBox(
+                          key: AudioLoudnessLimiterPanel.copiedNoticeKey,
+                          decoration: BoxDecoration(
+                            color: const Color(EditingBayTokens.surfaceRaised),
+                            border: Border.all(
+                              color: const Color(EditingBayTokens.statusOk),
+                            ),
+                            borderRadius: BorderRadius.circular(
+                              EditingBayTokens.cardRadius,
+                            ),
+                          ),
+                          child: const Padding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            child: Text(
+                              '已复制响度审计摘要',
+                              style: TextStyle(
+                                color: Color(EditingBayTokens.statusOk),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
               EditingBayHonestyFrame(
                 child: ListTile(
-                  key: Key('loudness-dsp-badge'),
-                  title: Text(
+                  key: const Key('loudness-dsp-badge'),
+                  title: const Text(
                     'code-layer DSP / V-024 and I-060 remain planned',
                   ),
-                  subtitle: Text(
+                  subtitle: const Text(
                     'This preview uses the same DSP node as export would. The limiter is not on the default export path and is not a V-024 or I-060 pass.',
                   ),
                 ),
@@ -216,85 +438,85 @@ class AudioLoudnessLimiterPanel extends StatelessWidget {
                   ),
                 ),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
                 child: Wrap(
                   spacing: 8,
                   runSpacing: 8,
                   children: [
                     for (final preset in LoudnessPreset.catalog)
-                      OutlinedButton(
+                      _semanticActionButton(
                         key: Key('loudness-preset-${preset.id}'),
-                        style: _panelButtonStyle(
-                          active: controller.preset.id == preset.id,
-                        ),
+                        active: controller.preset.id == preset.id,
                         onPressed: () => controller.selectPreset(preset),
-                        child: Text(
-                          '${preset.targetLufs.toStringAsFixed(0)} LUFS',
-                        ),
+                        label: '${preset.targetLufs.toStringAsFixed(0)} LUFS',
                       ),
-                    OutlinedButton(
+                    _semanticActionButton(
                       key: const Key('loudness-preset-undo'),
-                      style: _panelButtonStyle(active: false),
+                      active: false,
                       onPressed: controller.canUndoPreset
                           ? controller.undoPreset
                           : null,
-                      child: const Text('Undo preset'),
+                      label: 'Undo preset',
                     ),
-                    OutlinedButton(
+                    _semanticActionButton(
                       key: const Key('loudness-preset-redo'),
-                      style: _panelButtonStyle(active: false),
+                      active: false,
                       onPressed: controller.canRedoPreset
                           ? controller.redoPreset
                           : null,
-                      child: const Text('Redo preset'),
+                      label: 'Redo preset',
                     ),
                     for (final ceiling in const [-0.5, -1.0, -2.0])
-                      OutlinedButton(
+                      _semanticActionButton(
                         key: Key('loudness-ceiling-$ceiling'),
-                        style: _panelButtonStyle(
-                          active: (controller.ceilingDbTp - ceiling).abs() < 1e-6,
-                        ),
+                        active: (controller.ceilingDbTp - ceiling).abs() < 1e-6,
                         onPressed: () => controller.setCeiling(ceiling),
-                        child: Text('${ceiling.toStringAsFixed(1)} dBTP'),
+                        label: '${ceiling.toStringAsFixed(1)} dBTP',
                       ),
                   ],
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
                 child: Wrap(
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    OutlinedButton(
+                    _semanticActionButton(
                       key: const Key('loudness-measure'),
-                      style: _panelButtonStyle(active: false),
+                      active: false,
                       onPressed: () {
                         try {
                           controller.measure();
                         } catch (_) {}
                       },
-                      child: const Text('Measure'),
+                      label: 'Measure',
                     ),
-                    OutlinedButton(
+                    _semanticActionButton(
                       key: const Key('loudness-normalize'),
-                      style: _panelButtonStyle(active: false),
+                      active: false,
                       onPressed: () {
                         try {
                           controller.normalize();
                         } catch (_) {}
                       },
-                      child: const Text('Normalize (two-pass)'),
+                      label: 'Normalize (two-pass)',
                     ),
-                    OutlinedButton(
+                    _semanticActionButton(
                       key: const Key('loudness-preview-single'),
-                      style: _panelButtonStyle(active: false),
+                      active: false,
                       onPressed: () {
                         try {
                           controller.normalize(twoPass: false);
                         } catch (_) {}
                       },
-                      child: const Text('Preview (single-pass)'),
+                      label: 'Preview (single-pass)',
                     ),
                   ],
                 ),
