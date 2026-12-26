@@ -746,7 +746,8 @@ void main() {
     testWidgets('S1 does not hijack existing branches; stages 字幕样式设为黑底白字 into the inline approval card', (tester) async {
       final doc = _styled(_buildAg16Fixture(), 'cap-a', {'fontSize': 48});
       expect(_cap(_plan(doc, '移除字幕样式')), 'timeline.caption.removeStyle');
-      expect(_cap(_plan(doc, '停用字幕样式')), _unrec);
+      expect(_cap(_plan(doc, '停用字幕样式')), 'timeline.caption.setStyle');
+      expect(_args(_plan(doc, '停用字幕样式'))['enabled'], isFalse);
       expect(_cap(_plan(doc, '字幕渐显入场')), 'timeline.caption.setMotion');
       expect(_cap(_plan(doc, '添加字幕：你好', playhead: Q.of(8))), 'timeline.caption.set');
       expect(_cap(_plan(doc, '锁定字幕轨')), 'timeline.track.setState');

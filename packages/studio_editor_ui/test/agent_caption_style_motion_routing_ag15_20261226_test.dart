@@ -557,6 +557,27 @@ void main() {
         final plan = _plan(doc, prompt);
         expect(_cap(plan), _unrec, reason: prompt);
       }
+      // AG18: disabling an existing style only flips enabled and keeps parameters.
+      // A caption with no style entry still stays unrecognized on disable (AG18 T3).
+      final styledJson = _buildAg15Fixture().toJson();
+      styledJson['extensions'] = <String, Object?>{
+        'studio.caption_style.v1': {
+          'schema': 'studio.caption_style.v1',
+          'byCaptionId': {
+            'cap-a': {
+              'enabled': true,
+              'parameters': {'presetId': 'black_box', 'fontSize': 48},
+            },
+          },
+        },
+      };
+      final styledDisable = _plan(ProjectDocument.fromJson(styledJson), '停用字幕样式');
+      expect(_cap(styledDisable), 'timeline.caption.setStyle');
+      expect(_args(styledDisable)['enabled'], isFalse);
+      expect(
+        Map<String, Object?>.from(_args(styledDisable)['parameters'] as Map),
+        {'presetId': 'black_box', 'fontSize': 48},
+      );
       final env = _env(two);
       final before = _content(env.port.current);
       await _executeViaRouter(env.router, _plan(env.port.current, '移除字幕样式'));
