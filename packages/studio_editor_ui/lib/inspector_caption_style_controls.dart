@@ -7,6 +7,7 @@
 /// manual-edit protection.
 library;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_document/studio_document.dart' as doc;
 
@@ -95,9 +96,115 @@ class InspectorCaptionStyleControls extends StatefulWidget {
   const InspectorCaptionStyleControls({
     super.key,
     required this.controller,
+    this.onSummaryCopied,
   });
 
+  static const Key statusBadgeKey = Key('inspector-caption-style-status-badge');
+  static const Key copySummaryKey = Key('inspector-caption-style-copy-summary');
+  static const Key copiedNoticeKey = Key('inspector-caption-style-copied-notice');
+
+  static const List<String> permanentHonestyLocks = <String>[
+    'burnInToMp4OrPreview=false',
+    'styleEffectIdIsNull=true',
+    'asrNeverOverwritesManualEdits=true',
+    'arbitraryAssLosslessRoundtrip=false',
+    'previewExportConsistent=false',
+    'verifiedOnLinuxCpuOnly=true',
+  ];
+
   final ProfessionalWorkbenchController controller;
+  final ValueChanged<String>? onSummaryCopied;
+
+  /// Pure static, zero-clock deterministic summary of the current document
+  /// caption style state for diagnostics and clipboard export.
+  static String buildDeterministicStyleSummary(
+    Map<String, dynamic> projectJson, {
+    String? activeCaptionId,
+  }) {
+    final captions = (projectJson['captions'] as List? ?? const [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList(growable: false);
+    final sequences = projectJson['sequences'] as List? ?? const [];
+    final tracks = sequences.isNotEmpty && sequences.first is Map
+        ? ((sequences.first as Map)['tracks'] as List? ?? const [])
+              .whereType<Map>()
+              .toList(growable: false)
+        : const <Map>[];
+    final lockedTrackIds = <String>{
+      for (final t in tracks)
+        if (t['kind'] == 'caption' &&
+            t['locked'] == true &&
+            t['id'] is String)
+          t['id'] as String,
+    };
+
+    String? resolvedId = activeCaptionId;
+    if (resolvedId == null || !captions.any((c) => c['id'] == resolvedId)) {
+      resolvedId = captions.isNotEmpty ? captions.first['id'] as String? : null;
+    }
+    final activeCaption = resolvedId == null
+        ? null
+        : captions.firstWhere((c) => c['id'] == resolvedId);
+    final activeTrackId = activeCaption?['trackId'] as String?;
+    final trackLocked =
+        activeTrackId != null && lockedTrackIds.contains(activeTrackId);
+
+    final currentStyle = resolvedId == null
+        ? null
+        : doc.readProjectCaptionStyle(projectJson, resolvedId);
+    final styleEnabled = currentStyle?['enabled'] == true;
+    final styleParams = currentStyle?['parameters'] is Map
+        ? Map<String, dynamic>.from(currentStyle!['parameters'] as Map)
+        : const <String, dynamic>{};
+
+    final styleState = resolvedId == null
+        ? 'empty'
+        : currentStyle == null
+            ? 'default'
+            : (styleEnabled ? 'enabled' : 'disabled');
+    final presetId = styleParams['presetId'] as String? ?? 'none';
+    final fontSize = styleParams['fontSize'] is num
+        ? (styleParams['fontSize'] as num).round()
+        : _kDefaultFontSize;
+    final outlineWidth = styleParams['outlineWidth'] is num
+        ? (styleParams['outlineWidth'] as num).round()
+        : 2;
+    final bgOpacity = styleParams['backgroundOpacity'] is num
+        ? (styleParams['backgroundOpacity'] as num).toDouble()
+        : 0.0;
+    final fontRef = styleParams['fontRef'] as String? ?? 'default';
+
+    var unlockedCount = 0;
+    var styledUnlockedCount = 0;
+    for (final cap in captions) {
+      final id = cap['id'];
+      if (id is! String) continue;
+      final tid = cap['trackId'] as String?;
+      if (tid != null && lockedTrackIds.contains(tid)) continue;
+      unlockedCount++;
+      if (doc.readProjectCaptionStyle(projectJson, id) != null) {
+        styledUnlockedCount++;
+      }
+    }
+
+    final lines = <String>[
+      'studio.caption.style.summary.v1',
+      'activeCaptionId=${resolvedId ?? 'none'}',
+      'trackLocked=$trackLocked',
+      'styleState=$styleState',
+      'presetId=$presetId',
+      'fontSize=${fontSize}px',
+      'outlineWidth=${outlineWidth}px',
+      'backgroundOpacity=${bgOpacity.toStringAsFixed(2)}',
+      'fontRef=$fontRef',
+      'captionCount=${captions.length}',
+      'unlockedCaptionCount=$unlockedCount',
+      'styledUnlockedCount=$styledUnlockedCount',
+      ...permanentHonestyLocks,
+    ];
+    return lines.join('\n');
+  }
 
   @override
   State<InspectorCaptionStyleControls> createState() =>
@@ -108,6 +215,54 @@ class _InspectorCaptionStyleControlsState
     extends State<InspectorCaptionStyleControls> {
   String? _selectedCaptionId;
   InspectorEditOutcome? _lastOutcome;
+  bool _copiedNoticeVisible = false;
+
+  @override
+  void didUpdateWidget(covariant InspectorCaptionStyleControls oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      _selectedCaptionId = null;
+      _lastOutcome = null;
+      _copiedNoticeVisible = false;
+    }
+  }
+
+  Future<void> _copySummary(
+    Map<String, dynamic> projectJson,
+    String activeId,
+  ) async {
+    final summary = InspectorCaptionStyleControls.buildDeterministicStyleSummary(
+      projectJson,
+      activeCaptionId: activeId,
+    );
+    await Clipboard.setData(ClipboardData(text: summary));
+    widget.onSummaryCopied?.call(summary);
+    if (mounted) {
+      setState(() => _copiedNoticeVisible = true);
+    }
+  }
+
+  Widget _semanticButton({
+    required Key key,
+    required Widget child,
+    required ButtonStyle style,
+    required VoidCallback? onPressed,
+    bool selected = false,
+  }) {
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        enabled: onPressed != null,
+        child: OutlinedButton(
+          key: key,
+          style: style,
+          onPressed: onPressed,
+          child: child,
+        ),
+      ),
+    );
+  }
 
   ButtonStyle get _buttonStyle => OutlinedButton.styleFrom(
     minimumSize: const Size(_kMinTouch, _kMinTouch),
@@ -131,7 +286,10 @@ class _InspectorCaptionStyleControlsState
       okMessage: okMessage,
       idPrefix: 'pro-cap-style',
     );
-    setState(() => _lastOutcome = outcome);
+    setState(() {
+      _lastOutcome = outcome;
+      _copiedNoticeVisible = false;
+    });
   }
 
   void _applyPreset(
@@ -437,6 +595,22 @@ class _InspectorCaptionStyleControlsState
         }
 
         final last = _lastOutcome;
+        final isEmpty = captions.isEmpty || activeId == null;
+        final (String badgeText, int badgeColor) = isEmpty
+            ? ('无文档字幕', EditingBayTokens.textSecondary)
+            : isTrackLocked
+                ? ('字幕轨已锁定（FIELD_LOCKED）', EditingBayTokens.statusWarn)
+                : currentStyle == null
+                    ? ('默认样式 · 未写入', EditingBayTokens.textSecondary)
+                    : !styleEnabled
+                        ? (
+                            '样式已停用 · ${activeFontSize}px',
+                            EditingBayTokens.statusWarn,
+                          )
+                        : (
+                            '样式已启用 · ${activePresetId ?? 'custom'} · ${activeFontSize}px',
+                            EditingBayTokens.statusOk,
+                          );
 
         return Container(
           key: const Key('inspector-caption-style-section'),
@@ -450,13 +624,68 @@ class _InspectorCaptionStyleControlsState
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                '文档字幕样式（文本 → 样式）',
-                style: TextStyle(
-                  fontWeight: FontWeight.w600,
-                  color: Color(EditingBayTokens.textPrimary),
-                ),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                alignment: WrapAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    '文档字幕样式（文本 → 样式）',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: Color(EditingBayTokens.textPrimary),
+                    ),
+                  ),
+                  Semantics(
+                    liveRegion: true,
+                    container: true,
+                    child: Container(
+                      key: InspectorCaptionStyleControls.statusBadgeKey,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(EditingBayTokens.surfaceRaised),
+                        borderRadius: BorderRadius.circular(
+                          EditingBayTokens.cardRadius,
+                        ),
+                        border: Border.all(color: Color(badgeColor)),
+                      ),
+                      child: Text(
+                        badgeText,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: Color(badgeColor),
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (!isEmpty)
+                    _semanticButton(
+                      key: InspectorCaptionStyleControls.copySummaryKey,
+                      style: _buttonStyle,
+                      onPressed: () => _copySummary(projectJson, activeId!),
+                      child: const Text('复制样式摘要'),
+                    ),
+                ],
               ),
+              if (_copiedNoticeVisible) ...[
+                const SizedBox(height: 6),
+                Semantics(
+                  liveRegion: true,
+                  child: const Text(
+                    '已复制确定性字幕样式摘要',
+                    key: InspectorCaptionStyleControls.copiedNoticeKey,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Color(EditingBayTokens.statusOk),
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 4),
               const Text(
                 '仅写入独立字幕样式元数据（studio.caption_style.v1），不烧录进 MP4 或预览帧；手改字幕受保护不被 ASR 覆盖。',
@@ -467,7 +696,7 @@ class _InspectorCaptionStyleControlsState
                 ),
               ),
               const SizedBox(height: 8),
-              if (captions.isEmpty || activeId == null)
+              if (isEmpty)
                 const Text(
                   '当前工程暂无文档字幕，请先添加或导入字幕后再设置样式。',
                   key: Key('inspector-caption-style-empty'),
@@ -481,8 +710,9 @@ class _InspectorCaptionStyleControlsState
                   runSpacing: 6,
                   children: [
                     for (final cap in captions)
-                      OutlinedButton(
+                      _semanticButton(
                         key: Key('inspector-caption-style-select-${cap['id']}'),
+                        selected: cap['id'] == activeId,
                         style: cap['id'] == activeId
                             ? _selectedButtonStyle
                             : _buttonStyle,
@@ -490,6 +720,7 @@ class _InspectorCaptionStyleControlsState
                           setState(() {
                             _selectedCaptionId = cap['id'] as String?;
                             _lastOutcome = null;
+                            _copiedNoticeVisible = false;
                           });
                         },
                         child: Text(
@@ -511,11 +742,14 @@ class _InspectorCaptionStyleControlsState
                 ),
                 if (isTrackLocked) ...[
                   const SizedBox(height: 6),
-                  const Text(
-                    '字幕轨已锁定：样式修改将被内联拒绝（FIELD_LOCKED），工程未改动',
-                    key: Key('inspector-caption-style-locked-banner'),
-                    style: TextStyle(
-                      color: Color(EditingBayTokens.statusWarn),
+                  Semantics(
+                    liveRegion: true,
+                    child: const Text(
+                      '字幕轨已锁定：样式修改将被内联拒绝（FIELD_LOCKED），工程未改动',
+                      key: Key('inspector-caption-style-locked-banner'),
+                      style: TextStyle(
+                        color: Color(EditingBayTokens.statusWarn),
+                      ),
                     ),
                   ),
                 ],
@@ -533,8 +767,9 @@ class _InspectorCaptionStyleControlsState
                   runSpacing: 6,
                   children: [
                     for (final preset in _kCaptionStylePresets)
-                      OutlinedButton(
+                      _semanticButton(
                         key: Key('inspector-caption-style-preset-${preset.id}'),
+                        selected: activePresetId == preset.id && styleEnabled,
                         style: activePresetId == preset.id && styleEnabled
                             ? _selectedButtonStyle
                             : _buttonStyle,
@@ -550,7 +785,7 @@ class _InspectorCaptionStyleControlsState
                   runSpacing: 6,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    OutlinedButton(
+                    _semanticButton(
                       key: const Key('inspector-caption-style-fontsize-dec'),
                       style: _buttonStyle,
                       onPressed: () => _stepFontSize(
@@ -567,7 +802,7 @@ class _InspectorCaptionStyleControlsState
                         color: Color(EditingBayTokens.textPrimary),
                       ),
                     ),
-                    OutlinedButton(
+                    _semanticButton(
                       key: const Key('inspector-caption-style-fontsize-inc'),
                       style: _buttonStyle,
                       onPressed: () => _stepFontSize(
@@ -577,13 +812,14 @@ class _InspectorCaptionStyleControlsState
                       ),
                       child: const Text('字号 +'),
                     ),
-                    OutlinedButton(
+                    _semanticButton(
                       key: const Key('inspector-caption-style-toggle-enabled'),
+                      selected: styleEnabled,
                       style: styleEnabled ? _selectedButtonStyle : _buttonStyle,
                       onPressed: () => _toggleEnabled(activeId!, currentStyle),
                       child: Text(styleEnabled ? '停用样式' : '启用样式'),
                     ),
-                    OutlinedButton(
+                    _semanticButton(
                       key: const Key('inspector-caption-style-remove'),
                       style: _buttonStyle,
                       onPressed: () => _removeStyle(activeId!),
@@ -609,8 +845,10 @@ class _InspectorCaptionStyleControlsState
                       (2, '细描边'),
                       (4, '粗描边'),
                     ])
-                      OutlinedButton(
+                      _semanticButton(
                         key: Key('inspector-caption-style-outline-${entry.$1}'),
+                        selected:
+                            activeOutlineWidth == entry.$1 && styleEnabled,
                         style: activeOutlineWidth == entry.$1 && styleEnabled
                             ? _selectedButtonStyle
                             : _buttonStyle,
@@ -621,8 +859,9 @@ class _InspectorCaptionStyleControlsState
                         ),
                         child: Text(entry.$2),
                       ),
-                    OutlinedButton(
+                    _semanticButton(
                       key: const Key('inspector-caption-style-bg-toggle'),
+                      selected: hasBackground && styleEnabled,
                       style: hasBackground && styleEnabled
                           ? _selectedButtonStyle
                           : _buttonStyle,
@@ -637,7 +876,7 @@ class _InspectorCaptionStyleControlsState
                   spacing: 6,
                   runSpacing: 6,
                   children: [
-                    OutlinedButton(
+                    _semanticButton(
                       key: const Key('inspector-caption-style-apply-all'),
                       style: _buttonStyle,
                       onPressed: unlockedCaptionCount > 0
@@ -649,7 +888,7 @@ class _InspectorCaptionStyleControlsState
                           : null,
                       child: const Text('应用到全部字幕'),
                     ),
-                    OutlinedButton(
+                    _semanticButton(
                       key: const Key('inspector-caption-style-remove-all'),
                       style: _buttonStyle,
                       onPressed: styledUnlockedCount > 0
@@ -677,8 +916,9 @@ class _InspectorCaptionStyleControlsState
                     spacing: 6,
                     runSpacing: 6,
                     children: [
-                      OutlinedButton(
+                      _semanticButton(
                         key: const Key('inspector-caption-style-font-default'),
+                        selected: activeFontRef == null,
                         style: activeFontRef == null
                             ? _selectedButtonStyle
                             : _buttonStyle,
@@ -688,10 +928,11 @@ class _InspectorCaptionStyleControlsState
                       ),
                       for (final ref in fontRefs)
                         if (ref['id'] is String)
-                          OutlinedButton(
+                          _semanticButton(
                             key: Key(
                               'inspector-caption-style-font-${ref['id']}',
                             ),
+                            selected: activeFontRef == ref['id'],
                             style: activeFontRef == ref['id']
                                 ? _selectedButtonStyle
                                 : _buttonStyle,
@@ -710,14 +951,17 @@ class _InspectorCaptionStyleControlsState
               ],
               if (last != null) ...[
                 const SizedBox(height: 8),
-                Text(
-                  last.message,
-                  key: const Key('inspector-caption-style-outcome'),
-                  style: TextStyle(
-                    color: Color(
-                      last.ok
-                          ? EditingBayTokens.statusOk
-                          : EditingBayTokens.statusError,
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    last.message,
+                    key: const Key('inspector-caption-style-outcome'),
+                    style: TextStyle(
+                      color: Color(
+                        last.ok
+                            ? EditingBayTokens.statusOk
+                            : EditingBayTokens.statusError,
+                      ),
                     ),
                   ),
                 ),

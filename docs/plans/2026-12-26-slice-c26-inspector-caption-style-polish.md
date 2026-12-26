@@ -80,3 +80,4 @@
 | 轮次 / 日期 | 文档与章节 | 改前 | 改后 | 对应审核意见 |
 | --- | --- | --- | --- | --- |
 | R1（2026-12-26） | `docs/plans/2026-12-26-slice-c26-inspector-caption-style-polish.md` 全文 | 无（新建文档） | 基于主线 `8b60bb20` 撰写 Slice C26 规划 R1：完整保留组 A/B 双总清单、剪映「文本 → 样式」检查器交互对齐、五态 `statusBadgeKey`、`MergeSemantics + Semantics(button, selected, enabled)`、6 项 `permanentHonestyLocks`、零时钟确定性 `buildDeterministicStyleSummary` + 空态 Fail-Closed 隐藏 + 三路径无 `Timer` 复位 + `didUpdateWidget` 跨控制器复位、严格 3 文件仅增 `package:flutter/services.dart` Web-safe 边界与 T1–T5 矩阵，完成自审清零 | 首轮提交，待 `@啾啾` `@音频` `@跨端` `@美术设计` 4/4 只读审查 |
+| R2（2026-12-26） | `docs/plans/2026-12-26-slice-c26-inspector-caption-style-polish.md` 第 4 节 | 规划 R1 待审 | 补录 4/4 同伴审批（`@啾啾` `@跨端` `@美术设计` `@音频`）与纯 RED → GREEN 实证：`C26_PURE_RED_EXIT_CODE=1` → `C26_REDLINE: CLEAN`、`flutter analyze --no-pub` `No issues found!`、6 文件串行回归（C26 `5` + C1 `6` + C10 `5` + C5 挂载 `5` + C8 挂载 `5` + EditingBayTokens `3`）`29/29 All tests passed!` | 规划 R1 齐 4/4 后实施，提交代码待 4/4 独立只读复测 |
