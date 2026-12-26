@@ -887,7 +887,11 @@ class _CrossDeviceFleetDiagnosticsStripState
           ),
           if (plan.actions.isNotEmpty) ...[
             const SizedBox(height: 8),
-            ConstrainedBox(
+            MergeSemantics(
+  child: Semantics(
+    button: true,
+    selected: _remediationExpanded,
+    child: ConstrainedBox(
               constraints: const BoxConstraints(
                 minWidth: EditingBayTokens.minTouch,
                 minHeight: EditingBayTokens.minTouch,
@@ -941,6 +945,8 @@ class _CrossDeviceFleetDiagnosticsStripState
                 ),
               ),
             ),
+  ),
+),
             if (_remediationExpanded) ...[
               const SizedBox(height: 8),
               Wrap(
@@ -1267,7 +1273,11 @@ class _CrossDeviceFleetDiagnosticsStripState
           ],
           if (report.records.isNotEmpty) ...[
             const SizedBox(height: 8),
-            ConstrainedBox(
+            MergeSemantics(
+  child: Semantics(
+    button: true,
+    selected: _executionExpanded,
+    child: ConstrainedBox(
               constraints: const BoxConstraints(
                 minWidth: EditingBayTokens.minTouch,
                 minHeight: EditingBayTokens.minTouch,
@@ -1321,6 +1331,8 @@ class _CrossDeviceFleetDiagnosticsStripState
                 ),
               ),
             ),
+  ),
+),
             if (_executionExpanded) ...[
               const SizedBox(height: 8),
               Wrap(
@@ -1627,7 +1639,11 @@ class _CrossDeviceFleetDiagnosticsStripState
           ),
           if (syncReport.records.isNotEmpty) ...[
             const SizedBox(height: 8),
-            ConstrainedBox(
+            MergeSemantics(
+  child: Semantics(
+    button: true,
+    selected: _syncExpanded,
+    child: ConstrainedBox(
               constraints: const BoxConstraints(
                 minWidth: EditingBayTokens.minTouch,
                 minHeight: EditingBayTokens.minTouch,
@@ -1681,6 +1697,8 @@ class _CrossDeviceFleetDiagnosticsStripState
                 ),
               ),
             ),
+  ),
+),
             if (_syncExpanded) ...[
               const SizedBox(height: 8),
               Wrap(
@@ -2098,7 +2116,11 @@ class _CrossDeviceFleetDiagnosticsStripState
                           ? Icons.portable_wifi_off_outlined
                           : Icons.check_circle_outline,
                 ),
-              ConstrainedBox(
+              MergeSemantics(
+  child: Semantics(
+    button: true,
+    selected: _transportExpanded,
+    child: ConstrainedBox(
                 constraints: const BoxConstraints(
                   minWidth: EditingBayTokens.minTouch,
                   minHeight: EditingBayTokens.minTouch,
@@ -2120,6 +2142,8 @@ class _CrossDeviceFleetDiagnosticsStripState
                   child: Text(_transportExpanded ? '收起传输桥' : '展开传输桥'),
                 ),
               ),
+  ),
+),
             ],
           ),
           if (_transportExpanded) ...[
@@ -2234,7 +2258,11 @@ class _CrossDeviceFleetDiagnosticsStripState
                   color: const Color(EditingBayTokens.statusWarn),
                   icon: Icons.swap_vert_outlined,
                 ),
-              SizedBox(
+              MergeSemantics(
+  child: Semantics(
+    button: true,
+    selected: _auditTrailExpanded,
+    child: SizedBox(
                 key: CrossDeviceFleetDiagnosticsStrip.auditTrailToggleKey,
                 height: EditingBayTokens.minTouch,
                 child: TextButton.icon(
@@ -2263,6 +2291,8 @@ class _CrossDeviceFleetDiagnosticsStripState
                   ),
                 ),
               ),
+  ),
+),
             ],
           ),
           if (_auditTrailExpanded) ...[
@@ -2430,7 +2460,11 @@ class _CrossDeviceFleetDiagnosticsStripState
                 ),
               if (mesh.reorderedFlushCount > 0)
                 _metricPill('乱序冲刷 ${mesh.reorderedFlushCount}'),
-              SizedBox(
+              MergeSemantics(
+  child: Semantics(
+    button: true,
+    selected: _wireMeshExpanded,
+    child: SizedBox(
                 key: CrossDeviceFleetDiagnosticsStrip.wireMeshToggleKey,
                 height: EditingBayTokens.minTouch,
                 child: TextButton.icon(
@@ -2457,6 +2491,8 @@ class _CrossDeviceFleetDiagnosticsStripState
                   ),
                 ),
               ),
+  ),
+),
             ],
           ),
           if (_wireMeshExpanded) ...[
@@ -2576,7 +2612,11 @@ class _CrossDeviceFleetDiagnosticsStripState
                     ? Icons.lock_outline
                     : Icons.lock_open_outlined,
               ),
-              SizedBox(
+              MergeSemantics(
+  child: Semantics(
+    button: true,
+    selected: _chaosReportExpanded,
+    child: SizedBox(
                 key: CrossDeviceFleetDiagnosticsStrip.chaosReportToggleKey,
                 height: EditingBayTokens.minTouch,
                 child: TextButton.icon(
@@ -2605,6 +2645,8 @@ class _CrossDeviceFleetDiagnosticsStripState
                   ),
                 ),
               ),
+  ),
+),
             ],
           ),
           if (_chaosReportExpanded) ...[

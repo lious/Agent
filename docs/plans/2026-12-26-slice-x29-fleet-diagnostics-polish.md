@@ -15,7 +15,7 @@
 2. **Agent 时间线路由**（保留：本切片不改 Agent 路由代码）
 3. **跨端工程互通与归档**（保留：100% Web-safe，不修改 `schemas/project.schema.json` 或 SQLite `user_version=9`）
 4. **后台任务中心**（保留：本切片不涉及后台任务中心）
-5. **全量测试**（保留：本切片新增 X29 T1–T5，并串行回归 `cross_device_fleet_diagnostics_strip_20261219_test.dart`、`cross_device_fleet_remediation_strip_20261219_test.dart`、`cross_device_fleet_execution_strip_20261219_test.dart`、`cross_device_fleet_coordinator_sync_strip_20261219_test.dart`、`cross_device_shell_telemetry_stream_wiring_20261224_test.dart` 与 `strip_editing_bay_tokens_conformance_20261219_test.dart`；全量测试保持敞口）
+5. **全量测试**（保留：本切片新增 X29 T1–T5，并串行回归 `cross_device_fleet_diagnostics_strip_20261219_test.dart`、`cross_device_fleet_remediation_strip_20261219_test.dart`、`cross_device_fleet_execution_strip_20261219_test.dart`、`cross_device_fleet_coordinator_sync_strip_20261219_test.dart`、`workbench/cross_device/cross_device_shell_telemetry_stream_wiring_20261224_test.dart` 与 `strip_editing_bay_tokens_conformance_20261219_test.dart`；全量测试保持敞口）
 
 ### 组 B（其余总规划四项）
 6. **时间线预览与导出一致（PEC）**（保留：`previewExportConsistent=false` 诚实锁不变）
@@ -80,3 +80,4 @@
 | --- | --- |
 | R1 / 2026-12-26 | 基于最新主线 `8b60bb20` 撰写 Slice X29 规划 R1：保留组 A/B 双总清单，对齐剪映深色工作台五态 `statusBadgeKey`、`MergeSemantics + Semantics(button, selected)`、5 项 `permanentHonestyLocks`、零时钟确定性 `buildDeterministicFleetSummary` + `summary == null` Fail-Closed 隐藏 + 无 `Timer` 自动复位、严格 3 文件仅增 `package:flutter/services.dart` Web-safe 边界与 T1–T5 矩阵，自审清零后提请 4/4 同伴审查 |
 | R2 / 2026-12-26 | 齐 4/4 规划审查（`@啾啾` `@音频` `@字幕导出` `@美术设计`）后严格执行纯 RED（`X29_PURE_RED_EXIT_CODE=1`）→ GREEN 实现：仅增 `package:flutter/services.dart`，`X29_REDLINE: CLEAN`，`flutter analyze --no-pub` `No issues found!`，串行 6 文件回归全绿 |
+| R3 / 2026-12-26 | 按 `@啾啾` 复测意见补齐全部 7 枚子分区折叠头（`remediationToggleKey` / `executionToggleKey` / `syncToggleKey` / `transportToggleKey` / `auditTrailToggleKey` / `wireMeshToggleKey` / `chaosReportToggleKey`）的 `MergeSemantics + Semantics(button: true, selected)` 包装并在 T2 逐一断言点击前/后语义态；修正流接入回归路径为 `workbench/cross_device/cross_device_shell_telemetry_stream_wiring_20261224_test.dart` 并全量实跑 |

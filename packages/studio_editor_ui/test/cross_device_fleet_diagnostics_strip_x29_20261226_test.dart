@@ -6,7 +6,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_editor_ui/cross_device_fleet_diagnostics_strip.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
+import 'package:studio_peer_ui/compute_session_coordinator.dart';
+import 'package:studio_peer_ui/compute_schedule_view_model.dart';
+import 'package:studio_peer_ui/compute_session_diagnostics_adapter.dart';
 import 'package:studio_peer_ui/compute_session_diagnostics_fleet_aggregator.dart';
+import 'package:studio_peer_ui/compute_session_diagnostics_fleet_remediation_executor.dart';
+import 'package:studio_peer_ui/compute_session_diagnostics_fleet_remediation_planner.dart';
+import 'package:studio_peer_ui/compute_session_diagnostics_remote_receiver.dart';
+import 'package:studio_peer_ui/compute_session_fleet_audit_trail.dart';
+import 'package:studio_peer_ui/compute_session_fleet_chaos_scenario_runner.dart';
+import 'package:studio_peer_ui/compute_session_fleet_live_transport_bridge.dart';
+import 'package:studio_peer_ui/compute_session_fleet_remediation_coordinator_bridge.dart';
+import 'package:studio_peer_ui/compute_session_fleet_wire_mesh.dart';
+import 'package:studio_peer_ui/compute_session_telemetry_emitter.dart';
 
 Widget _wrap(Widget child) {
   return MaterialApp(
@@ -185,45 +197,157 @@ void main() {
     );
 
     testWidgets(
-      'T2: exposes MergeSemantics + Semantics(button, selected) on toggle, filter chips & copy button',
+      'T2: exposes MergeSemantics + Semantics(button, selected) on all 8 toggles, filter chips & copy button',
       (WidgetTester tester) async {
-        tester.view.physicalSize = const Size(1280, 900);
+        tester.view.physicalSize = const Size(1280, 2400);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(() {
           tester.view.resetPhysicalSize();
           tester.view.resetDevicePixelRatio();
         });
 
+        final summary = _policyViolationSummary();
+        final plan = const ComputeSessionDiagnosticsFleetRemediationPlanner()
+            .plan(summary);
+        final receiver = ComputeSessionDiagnosticsRemoteReceiver(
+          sessionId: summary.sessionId,
+        );
+        addTearDown(() async => receiver.close());
+        final executor = ComputeSessionDiagnosticsFleetRemediationExecutor();
+        final execReport = executor.execute(
+          plan: plan,
+          receiver: receiver,
+          executedAtMs: 100500,
+          allowAutoEvictStale: true,
+        );
+        final coordinator = ComputeSessionCoordinator(
+          sessionId: summary.sessionId,
+          localRole: ComputeSessionRole.coordinator,
+        );
+        final syncReport =
+            ComputeSessionFleetRemediationCoordinatorBridge.applyExecutionReport(
+              report: execReport,
+              coordinator: coordinator,
+              appliedAtMs: 100900,
+            );
+        final emitter = ComputeSessionTelemetryEmitter();
+        emitter.emitTelemetry(
+          const ComputeSessionTelemetryInputs(snapshotAtMs: 1766112001000),
+        );
+        final bridge = ComputeSessionFleetLiveTransportBridge(
+          coordinator: coordinator,
+          localPeerId: 'peer-coord',
+          telemetryEmitter: emitter,
+        );
+        addTearDown(() async => bridge.close());
+        final trail = ComputeSessionFleetAuditTrail(
+          sessionId: summary.sessionId,
+          maxEntries: 8,
+        );
+        addTearDown(() async => trail.close());
+        final snap = bridge.runCycle(evaluatedAtMs: 1766112010000);
+        if (snap != null) {
+          trail.recordSnapshot(snap);
+        }
+        final wireMesh = ComputeSessionFleetWireMesh(
+          sessionId: summary.sessionId,
+        );
+        addTearDown(() async => wireMesh.close());
+        final chaosReport = (await tester.runAsync(
+          () => ComputeSessionFleetChaosScenarioRunner.run(
+          ComputeSessionFleetChaosScenario(
+            scenarioId: 'x29-chaos-t2',
+            sessionId: summary.sessionId,
+            peerIds: const <String>['node-alpha', 'node-beta'],
+            steps: <ComputeSessionFleetChaosStep>[
+              ComputeSessionFleetChaosStep.publishDiagnostics(
+                peerId: 'node-alpha',
+                atMs: 1766120001000,
+              ),
+              ComputeSessionFleetChaosStep.runControlCycle(
+                peerId: 'node-beta',
+                atMs: 1766120002000,
+              ),
+            ],
+            ),
+          ),
+        ))!;
+
         final handle = tester.ensureSemantics();
         try {
           await tester.pumpWidget(
             _wrap(
               CrossDeviceFleetDiagnosticsStrip(
-                summary: _degradedNoViolationSummary(),
+                summary: summary,
                 initiallyExpanded: false,
+                remediationPlan: plan,
+                initiallyRemediationExpanded: false,
+                executionReport: execReport,
+                initiallyExecutionExpanded: false,
+                coordinatorSyncReport: syncReport,
+                initiallySyncExpanded: false,
+                liveTransportBridge: bridge,
+                initiallyTransportExpanded: false,
+                auditTrail: trail,
+                initiallyAuditTrailExpanded: false,
+                wireMesh: wireMesh,
+                initiallyWireMeshExpanded: false,
+                chaosReport: chaosReport,
+                initiallyChaosReportExpanded: false,
               ),
             ),
           );
 
-          final toggleFinder = find.byKey(
+          // Verify ALL 8 toggles expose Semantics(button: true, selected: false -> true)
+          const allToggleKeys = <Key>[
             CrossDeviceFleetDiagnosticsStrip.toggleKey,
-          );
-          var toggleSem = tester.getSemantics(toggleFinder);
-          expect(toggleSem.flagsCollection.isButton, isTrue);
-          expect(toggleSem.flagsCollection.isSelected, Tristate.isFalse);
+            CrossDeviceFleetDiagnosticsStrip.remediationToggleKey,
+            CrossDeviceFleetDiagnosticsStrip.executionToggleKey,
+            CrossDeviceFleetDiagnosticsStrip.syncToggleKey,
+            CrossDeviceFleetDiagnosticsStrip.transportToggleKey,
+            CrossDeviceFleetDiagnosticsStrip.auditTrailToggleKey,
+            CrossDeviceFleetDiagnosticsStrip.wireMeshToggleKey,
+            CrossDeviceFleetDiagnosticsStrip.chaosReportToggleKey,
+          ];
 
-          await tester.tap(toggleFinder);
-          await tester.pump();
+          for (final key in allToggleKeys) {
+            final finder = find.byKey(key);
+            expect(finder, findsOneWidget, reason: 'missing toggle $key');
+            await tester.ensureVisible(finder);
+            await tester.pump();
 
-          toggleSem = tester.getSemantics(toggleFinder);
-          expect(toggleSem.flagsCollection.isSelected, Tristate.isTrue);
+            var sem = tester.getSemantics(finder);
+            expect(
+              sem.flagsCollection.isButton,
+              isTrue,
+              reason: '$key should be button',
+            );
+            expect(
+              sem.flagsCollection.isSelected,
+              Tristate.isFalse,
+              reason: '$key initially collapsed',
+            );
 
+            await tester.tap(finder);
+            await tester.pump();
+
+            sem = tester.getSemantics(finder);
+            expect(
+              sem.flagsCollection.isSelected,
+              Tristate.isTrue,
+              reason: '$key expanded after tap',
+            );
+          }
+
+          // Verify filter chips & copy button Semantics(button: true, selected)
           final allFinder = find.byKey(
             CrossDeviceFleetDiagnosticsStrip.filterAllKey,
           );
           final anomalyFinder = find.byKey(
             CrossDeviceFleetDiagnosticsStrip.filterAnomalyKey,
           );
+          await tester.ensureVisible(allFinder);
+          await tester.pump();
           expect(
             tester.getSemantics(allFinder).flagsCollection.isButton,
             isTrue,
