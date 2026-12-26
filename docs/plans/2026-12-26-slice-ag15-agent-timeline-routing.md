@@ -1,6 +1,6 @@
 # Slice AG15 规划 R1：Agent 移除字幕样式与设置 / 清除字幕动效的自然语言路由
 
-> **状态**：规划 R1，待提交 `Studio开发` 4/4 同伴审查（字幕导出、音频、跨端、美术设计）。齐 4/4 之前不编码、不写测试。AG14 之后仍有 17 个未接入 Agent 对话框的已注册能力，第一组第 2 项保持敞口。
+> **状态**：规划 R1（`c75c818a`）已获 `Studio开发` 4/4 同伴审查通过（字幕导出、音频、跨端、美术设计）；R2 已按纯 RED → GREEN 完成编码与串行回归，待提交 4/4 代码独立只读复测。AG15 之后仍有 15 个未接入 Agent 对话框的已注册能力，第一组第 2 项保持敞口。
 > **负责人**：啾啾
 > **规划基线**：`feat/studio-foundation-20261125` 当前主线 `56906c2f`（AG14 合并 `56906c2f` / 代码 `c5624bca`，M27 合并 `5aae38f7`，X22 合并 `bc6063a7`，C20 合并 `e55216f6`）。
 > **工作区 / 分支**：`/workspace/studio-jiujiu-ag15-agent-routing-20261226` / `jiujiu/ag15-agent-timeline-routing-20261226` · `origin push=DISABLED`
@@ -14,13 +14,13 @@
 **第一组（2026-12-18 五项）**
 1. Undo/Redo：保留。AG15 的移除字幕样式、设置字幕动效与清除字幕动效都是单步计划，经既有 `TimelineCapabilityRouter` 落成 1 步可撤销编辑，并先在内联审批卡上确认；面板会话 Undo/Redo 的既有约束不变。
 2. Agent 时间线路由：AG1 播放头、AG2 裁剪片段/波纹删除/音量、AG3 选中优先、AG4 不透明度/变换/叠化、AG5 移动/批量移动/滑移/滑动/滚动剪辑/波纹修剪、AG6 主总线/轨道增删与锁定/音频轨静音独奏/擦除转场、AG7 编组/取消编组/留空隙删除/提取音频/音画链接/画布背景色、AG8 不透明度/二维变换/音频增益关键帧的添加与删除、AG9 推入/滑动/闪黑闪白/缩放转场的添加与删除、AG10 光圈/时钟/亮度擦除转场的添加与删除、AG11 画面裁剪/基础调色静态设置与裁剪/基础调色光栅关键帧的添加与删除、AG12 蒙版设置/移除/蒙版变换与蒙版变换关键帧的添加与删除、AG13 新建复合片段与复合片段子序列版本升级、AG14 移除曲线变速/移除序列 LUT/效果开关均已合入主线（AG14 随 `56906c2f` 合入）。**本切片 AG15 继续这一项**：移除目标字幕的独立样式，以及为目标字幕设置入场 / 出场 / 循环 / 逐字高亮动效或清除动效。AG14 之后仍有 **17** 个未接入 Agent 对话框的已注册能力；AG15 覆盖其中 2 个，完成后剩余 **15** 个（见 §1.5），第 2 项仍未完成。
-3. 跨端工程互通与归档：保留。X21、X22 已合入；X23 规划 R1 `04e10c58` 已 4/4 通过，代码 `07814d79` 在途待 4/4 复测。
+3. 跨端工程互通与归档：保留。X21、X22 已合入；X23 代码 `07814d79` 已 4/4 复测通过并合入主线，合并提交 `7a22b589`（当前主线 `7a22b589`）。
 4. 后台任务中心：保留。
 5. 全量测试：保留。
 
 **第二组（既有剩余规划）**
 6. 时间线预览与导出一致 PEC（`previewExportConsistent=false`）：保留。字幕样式与动效路由只是把既有文档命令接入 Agent 对话框，不改变 PEC 整体一致性结论，也不宣称字幕动效的预览与导出一致。
-7. 美术设计与商业化 UI 工作台：保留。M26、M27 已合入；M28 规划 R1 `2d2e7908` 已 4/4 通过，代码在途。
+7. 美术设计与商业化 UI 工作台：保留。M26、M27 已合入；M28 代码 `17dd5d54` 已 4/4 复测通过并合入主线，合并提交 `f62c4a45`（当前主线 `7a22b589`）。
 8. 音频 / 字幕 / 跨端三条专项线收口：保留。C20 已合入；C21 规划 R1 `b962713b` 在途待审查。
 9. 六端全量可视化交互测试（每端 ≥10000 条，iOS、Android、Windows、Linux、macOS、Web 各自独立计数）：按 2026-12-08 要求，等其他功能与 UI 工作完成后再继续编写。保留。
 
@@ -249,6 +249,16 @@ R1 先判断是否接管，任一条件不满足即返回 `null`，继续后续�
 
 纯 RED：只新增测试文件，`lib/` 不改，预期 T1、T3、T4、T5、T6、T7（审批部分）、T8 失败。GREEN 后：`flutter analyze --no-pub lib/agent_approval_diff_card.dart test/agent_caption_style_motion_routing_ag15_20261226_test.dart` 无问题，AG15 `8/8`。
 
+
+### 5.1 R2 实跑证据（纯 RED → GREEN，云端 Linux）
+
+- 纯 RED：只新增 `packages/studio_editor_ui/test/agent_caption_style_motion_routing_ag15_20261226_test.dart`，`lib/agent_approval_diff_card.dart` 完全未改。`flutter test --no-pub --concurrency=1 test/agent_caption_style_motion_routing_ag15_20261226_test.dart` → `+1 -8`，`PURE_RED_EXIT_CODE=1`。当时 T7 分为「既有分支」与「内联审批」两条用例共 9 条：既有分支用例通过（+1），T1、T2、T3、T4、T5、T6、T7 审批、T8 失败（-8）；失败原因均为样式 / 动效说法被 1. Caption 当成 `timeline.caption.set`，或 T8 找不到 `// R1 (AG15)`。GREEN 前把 T7 两条合并为 1 条用例，与 T1–T8 的 8 条口径一致。
+- GREEN：在 `// AG7 H6.` 之后、`// 1. Caption intent` 之前插入 R1（AG15）调用，文件末尾追加 `_ag15BuildCaptionStyleMotionPlan` 及辅助函数；零新增 import，零删除既有行。
+- `flutter analyze --no-pub lib/agent_approval_diff_card.dart test/agent_caption_style_motion_routing_ag15_20261226_test.dart` → `No issues found!`。
+- 串行 `flutter test --no-pub --concurrency=1 test/agent_caption_style_motion_routing_ag15_20261226_test.dart` → `+8: All tests passed!`（8/8）。
+- 串行回归 `flutter test --no-pub --concurrency=1 test/agent_*_test.dart`（17 个文件）→ `+146: All tests passed!`（146/146）。
+- 红线扫描：`lib/agent_approval_diff_card.dart` 非注释行零 `dart:io` / `dart:ffi` / `dart:html` / `dart:isolate` / `package:flutter/material.dart` / 弹窗 / `Color(0x` / `DateTime.now` / `Timer.`，import 仍为原 7 行 → `AG15_REDLINE: CLEAN`。
+- 口径：仅云端 Linux 静态检查与串行 Flutter Widget 单测，不宣称物理真机、六端全量、PEC、I-023 关闭、默认导出启用 limiter、直接 RTC 可用或任意 ASS 无损往返。
 ---
 
 ## 6. 诚实边界
@@ -262,3 +272,4 @@ R1 先判断是否接管，任一条件不满足即返回 `null`，继续后续�
 | 轮次 | 文档与章节 | 改前 | 改后 | 对应审核意见 |
 | --- | --- | --- | --- | --- |
 | R1（2026-12-26） | `docs/plans/2026-12-26-slice-ag15-agent-timeline-routing.md` 全文 | 无（新建文档） | 基于主线 `56906c2f` 核对 `removeStyle` / `setMotion` 参数、`local_admission.dart` 与 `caption_style_edit.dart` / `edit_algebra.dart` 的准入、锁定、无操作与零烧录边界，以及 1. Caption 分支会把样式 / 动效说法当成新增字幕的现状；记录产品入口通常不传字幕选中 id；确认 AG14 之后剩余 17 个；选用 2 个能力；定义 R1 插入在 H6 之后、1. Caption 之前，触发词、目标定位、封闭预设映射与默认值、保留其他槽位、fail-closed、审批与 Undo/Redo、3 文件边界与 T1–T8。两组总清单并行保留。 | 首轮提交，待 `@字幕导出` `@音频` `@跨端` `@美术设计` 4/4 审查 |
+| R2（2026-12-26） | 文首状态、§0 第 3 / 7 项、§5.1、§7 | 规划 R1 待 4/4；X23 代码在途待复测；M28 代码在途；无实跑证据 | 记录规划 R1 `c75c818a` 已 4/4 通过；同步 X23（合并 `7a22b589`）与 M28（合并 `f62c4a45`）已合入主线 `7a22b589`；补录纯 RED `+1 -8`（`PURE_RED_EXIT_CODE=1`）、analyze `No issues found!`、AG15 `8/8`、Agent 串行回归 `146/146` 与红线 CLEAN。两组总清单并行保留。 | 规划 R1 4/4 通过后按纯 RED → GREEN 编码，待 4/4 代码复测 |
