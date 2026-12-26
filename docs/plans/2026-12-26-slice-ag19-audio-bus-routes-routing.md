@@ -5,7 +5,7 @@
 > **日期**：2026-12-26
 > **负责助手**：啾啾
 > **工作区 / 分支 / 基线**：`/workspace/studio-jiujiu-ag19-audio-bus-routes-20261226` · `jiujiu/ag19-audio-bus-routes-20261226` · 基线 `95a11772`（`origin push=DISABLED`）
-> **当前状态**：**规划 R1（纯文档，零 `.dart` 改动；齐 4/4 前严禁编码）**
+> **当前状态**：**规划 R1 已齐 4/4（字幕导出、音频、跨端、美术设计）审查通过；代码已按纯 RED → GREEN 实现，待 4/4 独立只读复测；未推送、未合入**
 > **诚实口径**：仅云端 Linux 静态检查（`flutter analyze --no-pub`）与串行 Flutter 测试。不宣称物理真机验收、六端全量完成、PEC 达成（`previewExportConsistent=false` 不变）、I-023 关闭、默认导出启用 limiter、V-024 / I-060 门禁翻转、直接 RTC 可用或任意 ASS 无损往返。零字幕烧录进 MP4 / 预览。零 `syncLock` 改动。不改 `schemas/project.schema.json`，不改 SQLite `user_version=9`。不下载大模型权重。
 
 ---
@@ -274,3 +274,4 @@ for f in test/agent_*_test.dart; do flutter test --no-pub "$f" || break; done
 | 轮次 / 日期 | 修改摘要 |
 | --- | --- |
 | R1 / 2026-12-26 | 基于主线 `95a11772` 撰写 AG19 规划 R1：接入已注册能力 `timeline.audio.setBusRoutes`，拓扑取自当前文档 `audioBuses`，一次只改一条音频轨，明确新建时才追加标准子母线 `voice` / `music` / `sfx` / `dialogue`；插入点定在 `// U1 (AG18)` 之前，避开 G2 新增轨道、G3 主总线、G4 静音独奏与片段增益；锁定沿用文档层 `FIELD_LOCKED`；保留组 A/B 双总清单；剩余未接入能力 13 → 12；定义严格 3 文件边界与 T1–T8。待 4/4 审查。 |
+| 编码 / 2026-12-26 | 规划 R1 `0b4a1018` 齐 4/4 后按 TDD 编码。先只新增 `test/agent_audio_bus_routes_routing_ag19_20261226_test.dart`（T1–T8，共 21 条），纯 RED：`AG19_PURE_RED_EXIT_CODE=1`（+8 −13；通过的 8 条是既有说法保持原能力的守卫用例）。再在 `lib/agent_approval_diff_card.dart` 紧接 `// U1 (AG18)` 之前插入 `// V1 (AG19)` 调用，并在 U1 辅助函数之前新增 `_ag19BuildAudioBusRoutePlan` 及 `_ag19DeepCopy` / `_ag19ReachesMaster` / `_ag19Word` / `_ag19StandardBuses`，只新增 288 行、零删除、零新增 import。GREEN：`flutter analyze --no-pub` 两个 Dart 文件 `No issues found!`；AG19 `+21 All tests passed!`；串行 21 个 `test/agent_*_test.dart` 全部 exit 0，合计 191 通过、0 失败。既有测试文件零修改。偏差 1：T5「目标母线存在但输出链到不了 master」无法构造合法文档——非 master 母线 `outputBusId` 为 null 时 `ProjectDocument.fromJson` 抛 `AUDIO_MASTER_INVALID`，指向不存在母线时抛 `REF_NOT_FOUND`；因此该用例改为断言这两种非法拓扑都无法载入，并静态断言 AG19 辅助函数包含 `_ag19ReachesMaster(` 守卫（§3.5 守卫本身已实现）。偏差 2：T8 原草稿断言文件含 `syncLock`，但基线 `95a11772` 的该文件本就不含 `syncLock`，改为断言 AG19 辅助函数段不含 `syncLock`。剩余未接入已注册能力 13 → 12，Agent 时间线路由不标完成；组 A / 组 B 双总清单保留。 |
