@@ -24,6 +24,7 @@ class AudioI023ClosureEvidenceGateStrip extends StatefulWidget {
     this.trendReport,
     this.releaseCandidateLabel = 'linux-null-sink-candidate',
     this.onRecheckRequested,
+    this.onSummaryCopied,
   });
 
   static const Key honestyBannerKey = Key('audio_i023_closure_gate_honesty_banner');
@@ -80,6 +81,7 @@ class AudioI023ClosureEvidenceGateStrip extends StatefulWidget {
   final I023PulseSoakTrendComparisonReport? trendReport;
   final String releaseCandidateLabel;
   final VoidCallback? onRecheckRequested;
+  final VoidCallback? onSummaryCopied;
 
   @override
   State<AudioI023ClosureEvidenceGateStrip> createState() =>
@@ -142,6 +144,7 @@ class _AudioI023ClosureEvidenceGateStripState
     setState(() {
       _copiedSummary = true;
     });
+    widget.onSummaryCopied?.call();
   }
 
   List<String> _filteredGates(List<String> gates) {
@@ -175,15 +178,19 @@ class _AudioI023ClosureEvidenceGateStripState
       failClosedError = e.toString();
     }
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: _surfaceBg,
-        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-        border: Border.all(color: _borderColor),
-      ),
-      child: Column(
+    return Material(
+      color: _surfaceBg,
+      borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+      clipBehavior: Clip.antiAlias,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: _surfaceBg,
+          borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+          border: Border.all(color: _borderColor),
+        ),
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           _buildHonestyBanner(report),
@@ -206,7 +213,9 @@ class _AudioI023ClosureEvidenceGateStripState
                 blockingCount: report?.remainingBlockingGates.length ?? 0,
               ),
               if (_copiedSummary)
-                Container(
+                Semantics(
+                  liveRegion: true,
+                  child: Container(
                   key: AudioI023ClosureEvidenceGateStrip.copiedBadgeKey,
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
@@ -223,52 +232,67 @@ class _AudioI023ClosureEvidenceGateStripState
                     ),
                   ),
                 ),
+                ),
               if (report != null)
-                ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    minWidth: EditingBayTokens.minTouch,
-                    minHeight: EditingBayTokens.minTouch,
-                  ),
-                  child: OutlinedButton.icon(
-                    key: AudioI023ClosureEvidenceGateStrip.copySummaryButtonKey,
-                    onPressed: () => _handleCopySummary(report!),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: _textPrimary,
-                      side: const BorderSide(color: _borderColor),
-                      backgroundColor: _cardBg,
-                      minimumSize: const Size(
-                        EditingBayTokens.minTouch,
-                        EditingBayTokens.minTouch,
+                MergeSemantics(
+                  child: Semantics(
+                    button: true,
+                    enabled: true,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minWidth: EditingBayTokens.minTouch,
+                        minHeight: EditingBayTokens.minTouch,
                       ),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      child: OutlinedButton.icon(
+                        key: AudioI023ClosureEvidenceGateStrip.copySummaryButtonKey,
+                        onPressed: () => _handleCopySummary(report!),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: _textPrimary,
+                          side: const BorderSide(color: _borderColor),
+                          backgroundColor: _cardBg,
+                          minimumSize: const Size(
+                            EditingBayTokens.minTouch,
+                            EditingBayTokens.minTouch,
+                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                        ),
+                        icon: const Icon(Icons.copy_all_outlined, size: 18),
+                        label: const Text('复制证据摘要'),
+                      ),
                     ),
-                    icon: const Icon(Icons.copy_all_outlined, size: 18),
-                    label: const Text('复制证据摘要'),
                   ),
                 ),
-              if (widget.onRecheckRequested != null)
-                ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    minWidth: EditingBayTokens.minTouch,
-                    minHeight: EditingBayTokens.minTouch,
-                  ),
-                  child: OutlinedButton.icon(
-                    key: AudioI023ClosureEvidenceGateStrip.recheckButtonKey,
-                    onPressed: _handleRecheck,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: _textPrimary,
-                      side: const BorderSide(color: _borderColor),
-                      backgroundColor: _cardBg,
-                      minimumSize: const Size(
-                        EditingBayTokens.minTouch,
-                        EditingBayTokens.minTouch,
-                      ),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              MergeSemantics(
+                child: Semantics(
+                  button: true,
+                  enabled: widget.onRecheckRequested != null,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: EditingBayTokens.minTouch,
+                      minHeight: EditingBayTokens.minTouch,
                     ),
-                    icon: const Icon(Icons.verified_outlined, size: 18),
-                    label: const Text('重新校验关闭证据'),
+                    child: OutlinedButton.icon(
+                      key: AudioI023ClosureEvidenceGateStrip.recheckButtonKey,
+                      onPressed: widget.onRecheckRequested != null
+                          ? _handleRecheck
+                          : null,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: _textPrimary,
+                        disabledForegroundColor: _textSecondary,
+                        side: const BorderSide(color: _borderColor),
+                        backgroundColor: _cardBg,
+                        minimumSize: const Size(
+                          EditingBayTokens.minTouch,
+                          EditingBayTokens.minTouch,
+                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      ),
+                      icon: const Icon(Icons.verified_outlined, size: 18),
+                      label: const Text('重新校验关闭证据'),
+                    ),
                   ),
                 ),
+              ),
             ],
           ),
           const SizedBox(height: 12),
@@ -277,6 +301,7 @@ class _AudioI023ClosureEvidenceGateStripState
           else if (report != null)
             _buildReportBody(report),
         ],
+      ),
       ),
     );
   }
@@ -288,7 +313,9 @@ class _AudioI023ClosureEvidenceGateStripState
     final label = failClosed
         ? 'Fail-Closed 拦截'
         : 'I-023 不可关闭 · 阻断 $blockingCount 项';
-    return Container(
+    return Semantics(
+      liveRegion: true,
+      child: Container(
       key: AudioI023ClosureEvidenceGateStrip.statusBadgeKey,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
@@ -304,6 +331,7 @@ class _AudioI023ClosureEvidenceGateStripState
           fontWeight: FontWeight.w600,
         ),
       ),
+      ),
     );
   }
 
@@ -317,7 +345,9 @@ class _AudioI023ClosureEvidenceGateStripState
     final singleRunSufficient = report?.singleRunPassIsSufficient ?? false;
     final provesHardware = report?.provesPhysicalHardwareFix ?? false;
 
-    return Container(
+    return Semantics(
+      liveRegion: true,
+      child: Container(
       key: AudioI023ClosureEvidenceGateStrip.honestyBannerKey,
       width: double.infinity,
       padding: const EdgeInsets.all(10),
@@ -342,11 +372,14 @@ class _AudioI023ClosureEvidenceGateStripState
           fontWeight: FontWeight.w500,
         ),
       ),
+      ),
     );
   }
 
   Widget _buildFailClosedCard(String errorText) {
-    return Container(
+    return Semantics(
+      liveRegion: true,
+      child: Container(
       key: AudioI023ClosureEvidenceGateStrip.failClosedBlockKey,
       width: double.infinity,
       padding: const EdgeInsets.all(12),
@@ -373,6 +406,7 @@ class _AudioI023ClosureEvidenceGateStripState
           ),
         ],
       ),
+      ),
     );
   }
 
@@ -382,7 +416,12 @@ class _AudioI023ClosureEvidenceGateStripState
     required _I023GateFilter value,
   }) {
     final selected = _filter == value;
-    return Material(
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        enabled: true,
+        selected: selected,
+        child: Material(
       color: selected ? _accentColor : _surfaceBg,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
@@ -411,6 +450,8 @@ class _AudioI023ClosureEvidenceGateStripState
               ),
             ),
           ),
+        ),
+      ),
         ),
       ),
     );
@@ -502,7 +543,9 @@ class _AudioI023ClosureEvidenceGateStripState
               ),
               const SizedBox(height: 10),
               if (visibleGates.isEmpty)
-                Container(
+                Semantics(
+                  liveRegion: true,
+                  child: Container(
                   key: AudioI023ClosureEvidenceGateStrip.filterEmptyKey,
                   width: double.infinity,
                   padding: const EdgeInsets.all(10),
@@ -515,6 +558,7 @@ class _AudioI023ClosureEvidenceGateStripState
                     '当前筛选分类下暂无阻断门禁（仍不可关闭 I-023，请检查其他阻断分类）。',
                     style: TextStyle(color: _textSecondary, fontSize: 12),
                   ),
+                ),
                 )
               else
                 Wrap(
