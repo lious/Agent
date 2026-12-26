@@ -5,12 +5,40 @@ library;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
+
 import 'background_task_center_panel.dart';
 import 'background_task_pipeline_panel.dart';
 import 'workbench_editing_bay_theme.dart';
+
 import 'package:studio_editor_ui/phase6_workbench_panels.dart';
 import 'package:studio_editor_ui/professional_workbench_controller.dart';
 import 'package:studio_interchange/studio_interchange.dart' as exchange;
+
+/// Slice B6: merged button semantics + >=48x48dp touch target wrapper.
+/// Keeps the wrapped control's own key, label and callback untouched.
+Widget _b6MergedButton({
+  required Widget child,
+  required bool enabled,
+  bool? selected,
+}) {
+  return MergeSemantics(
+    child: Semantics(
+      button: true,
+      enabled: enabled,
+      selected: selected,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minWidth: EditingBayTokens.minTouch,
+          minHeight: EditingBayTokens.minTouch,
+        ),
+        child: child,
+      ),
+    ),
+  );
+}
+
+/// Slice B6: live-region wrapper for status / honesty text.
+Widget _b6Live(Widget child) => Semantics(liveRegion: true, child: child);
 
 /// Core queue controls: presets, enqueue, run, per-job cancel/retry.
 class ProfessionalRenderQueueCore extends StatelessWidget {
@@ -22,6 +50,38 @@ class ProfessionalRenderQueueCore extends StatelessWidget {
 
   final ProfessionalWorkbenchController controller;
   final VoidCallback onChanged;
+
+  /// Slice B6: permanent honesty locks (never claim burn-in, limiter default,
+  /// PEC, six-platform or direct RTC).
+  static const Map<String, bool> permanentHonestyLocks = <String, bool>{
+    'subtitleBurnInActive': false,
+    'defaultLimiterEnabled': false,
+    'previewExportConsistent': false,
+    'verifiedOnCloudLinuxOnly': true,
+    'sixPlatformVerified': false,
+    'directRtcAvailable': false,
+  };
+
+  /// Slice B6: pure, zero-clock deterministic summary of the export queue.
+  static String buildDeterministicSummaryText(
+    ProfessionalWorkbenchController controller,
+  ) {
+    final jobs = controller.queue.jobs;
+    final stale = controller.session.staleExportJobIds;
+    final lines = <String>[
+      'studio.export_rail_taskbar.summary.v1',
+      'totalCount=${jobs.length}',
+    ];
+    for (final status in exchange.RenderJobStatus.values) {
+      final count = jobs.where((j) => j.status == status).length;
+      lines.add('${status.name}Count=$count');
+    }
+    lines.add('staleCount=${jobs.where((j) => stale.contains(j.id)).length}');
+    for (final e in permanentHonestyLocks.entries) {
+      lines.add('${e.key}=${e.value}');
+    }
+    return lines.join('\n');
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -38,9 +98,11 @@ class ProfessionalRenderQueueCore extends StatelessWidget {
       key: const Key('pro-export-rail-queue-core'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          c.renderExecutor.capabilityNote,
-          key: const Key('pro-queue-capability'),
+        _b6Live(
+          Text(
+            c.renderExecutor.capabilityNote,
+            key: const Key('pro-queue-capability'),
+          ),
         ),
         const SizedBox(height: 8),
         Wrap(
@@ -51,132 +113,173 @@ class ProfessionalRenderQueueCore extends StatelessWidget {
               exchange.ExportPreset.webm,
               exchange.ExportPreset.audioOnly,
             ])
-              TextButton(
-                key: Key('pro-queue-enqueue-${preset.id.name}'),
-                onPressed: () {
-                  final id = c.enqueue(preset);
-                  c.session.staleExportJobIds.remove(id);
+              _b6MergedButton(
+                enabled: true,
+                selected: false,
+                child: TextButton(
+                  key: Key('pro-queue-enqueue-${preset.id.name}'),
+                  onPressed: () {
+                    final id = c.enqueue(preset);
+                    c.session.staleExportJobIds.remove(id);
+                    onChanged();
+                  },
+                  child: Text('入队 ${preset.id.name}'),
+                ),
+              ),
+            _b6MergedButton(
+              enabled: true,
+              selected: false,
+              child: TextButton(
+                key: const Key('pro-queue-run'),
+                onPressed: () async {
+                  await c.runQueuedJob(null);
                   onChanged();
                 },
-                child: Text('入队 ${preset.id.name}'),
+                child: const Text('执行队列'),
               ),
-            TextButton(
-              key: const Key('pro-queue-run'),
-              onPressed: () async {
-                await c.runQueuedJob(null);
-                onChanged();
-              },
-              child: const Text('执行队列'),
             ),
           ],
         ),
         for (final job in c.queue.jobs)
-          Card(
+          Material(
             key: Key('pro-queue-job-${job.id}'),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  '${job.outputName} · ${job.status.name} · 进度 ${(job.progress * 100).round()}%'
-                  ' · ${c.jobResults[job.id]?.cacheHit == true || c.jobCache[job.id]?.isFullHit == true ? '缓存命中' : '需真实编码'}'
-                  '${c.session.staleExportJobIds.contains(job.id) ? ' · 工程已改，需重新入队' : ''}',
-                  key: c.session.staleExportJobIds.contains(job.id)
-                      ? Key('pro-queue-job-stale-${job.id}')
-                      : Key('pro-queue-job-label-${job.id}'),
-                  style: c.session.staleExportJobIds.contains(job.id)
-                      ? const TextStyle(color: Color(EditingBayTokens.statusWarn))
-                      : null,
-                ),
-                if (c.session.staleExportJobIds.contains(job.id))
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Semantics(
-                      button: true,
-                      label: '重新入队导出任务 ${job.outputName}',
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          minWidth: EditingBayTokens.minTouch,
-                          minHeight: EditingBayTokens.minTouch,
-                        ),
-                        child: TextButton(
-                          key: Key('pro-queue-job-reenqueue-${job.id}'),
-                          onPressed: () {
-                            c.reEnqueueStaleExport(job.id);
-                            onChanged();
-                          },
-                          child: const Text(
-                            '重新入队',
-                            style: TextStyle(
+            color: const Color(EditingBayTokens.surfaceRaised),
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+              side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _b6Live(
+                    Text(
+                      '${job.outputName} · ${job.status.name} · 进度 ${(job.progress * 100).round()}%'
+                      ' · ${c.jobResults[job.id]?.cacheHit == true || c.jobCache[job.id]?.isFullHit == true ? '缓存命中' : '需真实编码'}'
+                      '${c.session.staleExportJobIds.contains(job.id) ? ' · 工程已改，需重新入队' : ''}',
+                      key: c.session.staleExportJobIds.contains(job.id)
+                          ? Key('pro-queue-job-stale-${job.id}')
+                          : Key('pro-queue-job-label-${job.id}'),
+                      style: c.session.staleExportJobIds.contains(job.id)
+                          ? const TextStyle(
                               color: Color(EditingBayTokens.statusWarn),
+                            )
+                          : null,
+                    ),
+                  ),
+                  if (c.session.staleExportJobIds.contains(job.id))
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Semantics(
+                        button: true,
+                        label: '重新入队导出任务 ${job.outputName}',
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            minWidth: EditingBayTokens.minTouch,
+                            minHeight: EditingBayTokens.minTouch,
+                          ),
+                          child: TextButton(
+                            key: Key('pro-queue-job-reenqueue-${job.id}'),
+                            onPressed: () {
+                              c.reEnqueueStaleExport(job.id);
+                              onChanged();
+                            },
+                            child: const Text(
+                              '重新入队',
+                              style: TextStyle(
+                                color: Color(EditingBayTokens.statusWarn),
+                              ),
                             ),
                           ),
                         ),
                       ),
                     ),
+                  if (c.jobResults[job.id] != null)
+                    Text(
+                      '输出：${c.jobResults[job.id]!.outputPath}',
+                      key: Key('pro-queue-output-${job.id}'),
+                    ),
+                  if (job.errorMessage != null) Text('错误：${job.errorMessage}'),
+                  Wrap(
+                    children: [
+                      _b6MergedButton(
+                        enabled: true,
+                        selected: false,
+                        child: TextButton(
+                          onPressed: () async {
+                            await c.runQueuedJob(job.id);
+                            onChanged();
+                          },
+                          child: const Text('开始'),
+                        ),
+                      ),
+                      _b6MergedButton(
+                        enabled: true,
+                        selected: false,
+                        child: TextButton(
+                          onPressed: () {
+                            try {
+                              c.queue.pause(job.id);
+                            } catch (e) {
+                              c.status('队列约束：$e');
+                            }
+                            onChanged();
+                          },
+                          child: const Text('暂停'),
+                        ),
+                      ),
+                      _b6MergedButton(
+                        enabled: true,
+                        selected: false,
+                        child: TextButton(
+                          onPressed: () {
+                            try {
+                              c.queue.resume(job.id);
+                            } catch (e) {
+                              c.status('队列约束：$e');
+                            }
+                            onChanged();
+                          },
+                          child: const Text('恢复'),
+                        ),
+                      ),
+                      _b6MergedButton(
+                        enabled: true,
+                        selected: false,
+                        child: TextButton(
+                          onPressed: () async {
+                            await c.cancelRender(job.id);
+                            onChanged();
+                          },
+                          child: const Text('取消'),
+                        ),
+                      ),
+                      _b6MergedButton(
+                        enabled: true,
+                        selected: false,
+                        child: TextButton(
+                          onPressed: () {
+                            try {
+                              c.queue.retry(job.id);
+                            } catch (e) {
+                              c.status('队列约束：$e');
+                            }
+                            onChanged();
+                          },
+                          child: const Text('重试'),
+                        ),
+                      ),
+                    ],
                   ),
-                if (c.jobResults[job.id] != null)
-                  Text(
-                    '输出：${c.jobResults[job.id]!.outputPath}',
-                    key: Key('pro-queue-output-${job.id}'),
-                  ),
-                if (job.errorMessage != null) Text('错误：${job.errorMessage}'),
-                Wrap(
-                  children: [
-                    TextButton(
-                      onPressed: () async {
-                        await c.runQueuedJob(job.id);
-                        onChanged();
-                      },
-                      child: const Text('开始'),
-                    ),
-                    TextButton(
-                      onPressed: () {
-                        try {
-                          c.queue.pause(job.id);
-                        } catch (e) {
-                          c.status('队列约束：$e');
-                        }
-                        onChanged();
-                      },
-                      child: const Text('暂停'),
-                    ),
-                    TextButton(
-                      onPressed: () {
-                        try {
-                          c.queue.resume(job.id);
-                        } catch (e) {
-                          c.status('队列约束：$e');
-                        }
-                        onChanged();
-                      },
-                      child: const Text('恢复'),
-                    ),
-                    TextButton(
-                      onPressed: () async {
-                        await c.cancelRender(job.id);
-                        onChanged();
-                      },
-                      child: const Text('取消'),
-                    ),
-                    TextButton(
-                      onPressed: () {
-                        try {
-                          c.queue.retry(job.id);
-                        } catch (e) {
-                          c.status('队列约束：$e');
-                        }
-                        onChanged();
-                      },
-                      child: const Text('重试'),
-                    ),
-                  ],
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         if (resultNote.isNotEmpty)
-          Text(resultNote, key: const Key('pro-queue-results')),
+          _b6Live(Text(resultNote, key: const Key('pro-queue-results'))),
       ],
     );
   }
@@ -236,7 +339,8 @@ class ProfessionalExportRail extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       key: const Key('pro-export-rail'),
-      color: Theme.of(context).colorScheme.surface,
+      clipBehavior: Clip.antiAlias,
+      color: const Color(EditingBayTokens.surface),
       child: Column(
         children: [
           ListTile(
@@ -262,20 +366,14 @@ class ProfessionalExportRail extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      '预设',
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
+                    Text('预设', style: Theme.of(context).textTheme.titleSmall),
                     const SizedBox(height: 4),
                     ProfessionalRenderQueueCore(
                       controller: controller,
                       onChanged: onChanged,
                     ),
                     const SizedBox(height: 12),
-                    Text(
-                      '导出范围',
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
+                    Text('导出范围', style: Theme.of(context).textTheme.titleSmall),
                     const SizedBox(height: 4),
                     SegmentedButton<bool>(
                       key: const Key('pro-export-range'),
@@ -299,10 +397,7 @@ class ProfessionalExportRail extends StatelessWidget {
                         ),
                       ),
                     const SizedBox(height: 12),
-                    Text(
-                      '字幕烧录',
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
+                    Text('字幕烧录', style: Theme.of(context).textTheme.titleSmall),
                     SwitchListTile(
                       key: const Key('pro-export-caption-burn'),
                       contentPadding: EdgeInsets.zero,
@@ -324,17 +419,29 @@ class ProfessionalExportRail extends StatelessWidget {
                         ),
                       ),
                     if (controller.session.captionBurnEnabled) ...[
-                      if (controller.session.captionBurnWebLibassMissing || kIsWeb)
-                        const Chip(
-                          key: Key('pro-export-burn-web-fail'),
-                          avatar: Icon(Icons.block, size: 16),
-                          label: Text('Web 无 libass，开启时诚实失败'),
+                      if (controller.session.captionBurnWebLibassMissing ||
+                          kIsWeb)
+                        MergeSemantics(
+                          child: _b6Live(
+                            const Chip(
+                              key: Key('pro-export-burn-web-fail'),
+                              avatar: Icon(Icons.block, size: 16),
+                              label: Text('Web 无 libass，开启时诚实失败'),
+                            ),
+                          ),
                         )
                       else if (!controller.session.captionBurnExecutionWired)
-                        const Chip(
-                          key: Key('pro-export-burn-unwired'),
-                          avatar: Icon(Icons.warning_amber_outlined, size: 16),
-                          label: Text('字幕烧录尚未接通，不会假装已烧录'),
+                        MergeSemantics(
+                          child: _b6Live(
+                            const Chip(
+                              key: Key('pro-export-burn-unwired'),
+                              avatar: Icon(
+                                Icons.warning_amber_outlined,
+                                size: 16,
+                              ),
+                              label: Text('字幕烧录尚未接通，不会假装已烧录'),
+                            ),
+                          ),
                         ),
                     ],
                     const SizedBox(height: 8),
@@ -343,10 +450,14 @@ class ProfessionalExportRail extends StatelessWidget {
                       key: Key('pro-export-stack-policy'),
                     ),
                     const SizedBox(height: 8),
-                    FilledButton.tonal(
-                      key: const Key('pro-delivery-check-open'),
-                      onPressed: onOpenDelivery,
-                      child: const Text('交付检查'),
+                    _b6MergedButton(
+                      enabled: true,
+                      selected: false,
+                      child: FilledButton.tonal(
+                        key: const Key('pro-delivery-check-open'),
+                        onPressed: onOpenDelivery,
+                        child: const Text('交付检查'),
+                      ),
                     ),
                     if (includeDeliveryHost) ...[
                       const SizedBox(height: 12),
@@ -384,7 +495,8 @@ class ProfessionalDeliveryCheckPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       key: const Key('pro-delivery-check-panel'),
-      color: Theme.of(context).colorScheme.surface,
+      clipBehavior: Clip.antiAlias,
+      color: const Color(EditingBayTokens.surface),
       child: Column(
         children: [
           ListTile(
@@ -494,53 +606,77 @@ class _ProfessionalTaskBarState extends State<ProfessionalTaskBar> {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  minWidth: EditingBayTokens.minTouch,
-                                  minHeight: EditingBayTokens.minTouch,
-                                ),
-                                child: TextButton(
-                                  key: const Key('m4-taskbar-tab-summary'),
-                                  style: TextButton.styleFrom(
-                                    backgroundColor: !_showPipelineView
-                                        ? const Color(EditingBayTokens.accent)
-                                        : const Color(
-                                            EditingBayTokens.surfaceRaised,
-                                          ),
-                                    foregroundColor: !_showPipelineView
-                                        ? const Color(EditingBayTokens.onAccent)
-                                        : const Color(
-                                            EditingBayTokens.textPrimary,
-                                          ),
+                              MergeSemantics(
+                                child: Semantics(
+                                  button: true,
+                                  enabled: true,
+                                  selected: !_showPipelineView,
+                                  child: ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      minWidth: EditingBayTokens.minTouch,
+                                      minHeight: EditingBayTokens.minTouch,
+                                    ),
+                                    child: TextButton(
+                                      key: const Key('m4-taskbar-tab-summary'),
+                                      style: TextButton.styleFrom(
+                                        backgroundColor: !_showPipelineView
+                                            ? const Color(
+                                                EditingBayTokens.accent,
+                                              )
+                                            : const Color(
+                                                EditingBayTokens.surfaceRaised,
+                                              ),
+                                        foregroundColor: !_showPipelineView
+                                            ? const Color(
+                                                EditingBayTokens.onAccent,
+                                              )
+                                            : const Color(
+                                                EditingBayTokens.textPrimary,
+                                              ),
+                                      ),
+                                      onPressed: () => setState(
+                                        () => _showPipelineView = false,
+                                      ),
+                                      child: const Text('队列摘要'),
+                                    ),
                                   ),
-                                  onPressed: () =>
-                                      setState(() => _showPipelineView = false),
-                                  child: const Text('队列摘要'),
                                 ),
                               ),
                               const SizedBox(width: 8),
-                              ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  minWidth: EditingBayTokens.minTouch,
-                                  minHeight: EditingBayTokens.minTouch,
-                                ),
-                                child: TextButton(
-                                  key: const Key('m4-taskbar-tab-pipeline'),
-                                  style: TextButton.styleFrom(
-                                    backgroundColor: _showPipelineView
-                                        ? const Color(EditingBayTokens.accent)
-                                        : const Color(
-                                            EditingBayTokens.surfaceRaised,
-                                          ),
-                                    foregroundColor: _showPipelineView
-                                        ? const Color(EditingBayTokens.onAccent)
-                                        : const Color(
-                                            EditingBayTokens.textPrimary,
-                                          ),
+                              MergeSemantics(
+                                child: Semantics(
+                                  button: true,
+                                  enabled: true,
+                                  selected: _showPipelineView,
+                                  child: ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      minWidth: EditingBayTokens.minTouch,
+                                      minHeight: EditingBayTokens.minTouch,
+                                    ),
+                                    child: TextButton(
+                                      key: const Key('m4-taskbar-tab-pipeline'),
+                                      style: TextButton.styleFrom(
+                                        backgroundColor: _showPipelineView
+                                            ? const Color(
+                                                EditingBayTokens.accent,
+                                              )
+                                            : const Color(
+                                                EditingBayTokens.surfaceRaised,
+                                              ),
+                                        foregroundColor: _showPipelineView
+                                            ? const Color(
+                                                EditingBayTokens.onAccent,
+                                              )
+                                            : const Color(
+                                                EditingBayTokens.textPrimary,
+                                              ),
+                                      ),
+                                      onPressed: () => setState(
+                                        () => _showPipelineView = true,
+                                      ),
+                                      child: const Text('管线依赖详情'),
+                                    ),
                                   ),
-                                  onPressed: () =>
-                                      setState(() => _showPipelineView = true),
-                                  child: const Text('管线依赖详情'),
                                 ),
                               ),
                             ],
@@ -565,6 +701,7 @@ class _ProfessionalTaskBarState extends State<ProfessionalTaskBar> {
               ),
             Material(
               key: const Key('pro-task-bar'),
+              clipBehavior: Clip.antiAlias,
               elevation: 2,
               color: const Color(EditingBayTokens.surfaceRaised),
               child: SizedBox(
@@ -574,104 +711,123 @@ class _ProfessionalTaskBarState extends State<ProfessionalTaskBar> {
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   child: Row(
                     children: [
-                    Semantics(
-                      button: true,
-                      label: _expanded ? '收起后台任务中心' : '展开后台任务中心',
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          minWidth: EditingBayTokens.minTouch,
-                          minHeight: EditingBayTokens.minTouch,
-                        ),
-                        child: TextButton(
-                          key: const Key('pro-task-bar-toggle-center'),
-                          onPressed: () => setState(() => _expanded = !_expanded),
-                          child: Text(
-                            formatTaskBarPillSummary(summary),
-                            style: TextStyle(
-                              color: summary.failedCount > 0
-                                  ? const Color(EditingBayTokens.statusError)
-                                  : (summary.isPlaybackPaused ||
-                                          summary.staleExportCount > 0
-                                      ? const Color(EditingBayTokens.statusWarn)
-                                      : const Color(EditingBayTokens.accent)),
+                      Semantics(
+                        button: true,
+                        label: _expanded ? '收起后台任务中心' : '展开后台任务中心',
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            minWidth: EditingBayTokens.minTouch,
+                            minHeight: EditingBayTokens.minTouch,
+                          ),
+                          child: TextButton(
+                            key: const Key('pro-task-bar-toggle-center'),
+                            onPressed: () =>
+                                setState(() => _expanded = !_expanded),
+                            child: _b6Live(
+                              Text(
+                                formatTaskBarPillSummary(summary),
+                                style: TextStyle(
+                                  color: summary.failedCount > 0
+                                      ? const Color(
+                                          EditingBayTokens.statusError,
+                                        )
+                                      : (summary.isPlaybackPaused ||
+                                                summary.staleExportCount > 0
+                                            ? const Color(
+                                                EditingBayTokens.statusWarn,
+                                              )
+                                            : const Color(
+                                                EditingBayTokens.accent,
+                                              )),
+                                ),
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        minWidth: EditingBayTokens.minTouch,
-                        minHeight: EditingBayTokens.minTouch,
-                      ),
-                      child: TextButton(
-                        key: const Key('pro-task-bar-open-export'),
-                        onPressed: widget.onOpenExport,
-                        child: Text('导出 ${jobs.length}'),
-                      ),
-                    ),
-                    for (final job in jobs) ...[
-                      if (controller.session.staleExportJobIds.contains(job.id))
-                        Semantics(
+                      MergeSemantics(
+                        child: Semantics(
                           button: true,
-                          label: '重新入队导出任务 ${job.outputName}',
+                          enabled: true,
+                          selected: false,
                           child: ConstrainedBox(
                             constraints: const BoxConstraints(
                               minWidth: EditingBayTokens.minTouch,
                               minHeight: EditingBayTokens.minTouch,
                             ),
                             child: TextButton(
-                              key: Key('pro-task-bar-reenqueue-${job.id}'),
-                              onPressed: () {
-                                controller.reEnqueueStaleExport(job.id);
-                              },
-                              child: const Text(
-                                '重新入队',
-                                style: TextStyle(
-                                  color: Color(EditingBayTokens.statusWarn),
+                              key: const Key('pro-task-bar-open-export'),
+                              onPressed: widget.onOpenExport,
+                              child: Text('导出 ${jobs.length}'),
+                            ),
+                          ),
+                        ),
+                      ),
+                      for (final job in jobs) ...[
+                        if (controller.session.staleExportJobIds.contains(
+                          job.id,
+                        ))
+                          Semantics(
+                            button: true,
+                            label: '重新入队导出任务 ${job.outputName}',
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                minWidth: EditingBayTokens.minTouch,
+                                minHeight: EditingBayTokens.minTouch,
+                              ),
+                              child: TextButton(
+                                key: Key('pro-task-bar-reenqueue-${job.id}'),
+                                onPressed: () {
+                                  controller.reEnqueueStaleExport(job.id);
+                                },
+                                child: const Text(
+                                  '重新入队',
+                                  style: TextStyle(
+                                    color: Color(EditingBayTokens.statusWarn),
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: InputChip(
-                          key: Key('pro-task-bar-job-${job.id}'),
-                          label: Text(
-                            '${job.outputName} ${(job.progress * 100).round()}%'
-                            '${controller.session.staleExportJobIds.contains(job.id) ? " · 工程已改，需重新入队" : ""}'
-                            '${job.status.name == "failed" ? " ·失败" : ""}',
-                            style: controller.session.staleExportJobIds.contains(
-                                  job.id,
-                                )
-                                ? const TextStyle(
-                                    color: Color(EditingBayTokens.statusWarn),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: InputChip(
+                            key: Key('pro-task-bar-job-${job.id}'),
+                            label: Text(
+                              '${job.outputName} ${(job.progress * 100).round()}%'
+                              '${controller.session.staleExportJobIds.contains(job.id) ? " · 工程已改，需重新入队" : ""}'
+                              '${job.status.name == "failed" ? " ·失败" : ""}',
+                              style:
+                                  controller.session.staleExportJobIds.contains(
+                                    job.id,
                                   )
-                                : null,
-                          ),
-                          onPressed: widget.onOpenExport,
-                          onDeleted: () async {
-                            if (job.status.name == 'failed') {
-                              try {
-                                controller.queue.retry(job.id);
-                              } catch (_) {
+                                  ? const TextStyle(
+                                      color: Color(EditingBayTokens.statusWarn),
+                                    )
+                                  : null,
+                            ),
+                            onPressed: widget.onOpenExport,
+                            onDeleted: () async {
+                              if (job.status.name == 'failed') {
+                                try {
+                                  controller.queue.retry(job.id);
+                                } catch (_) {
+                                  await controller.cancelRender(job.id);
+                                }
+                              } else {
                                 await controller.cancelRender(job.id);
                               }
-                            } else {
-                              await controller.cancelRender(job.id);
-                            }
-                            controller.session.refreshUi();
-                          },
-                          deleteIcon: Icon(
-                            job.status.name == 'failed'
-                                ? Icons.refresh
-                                : Icons.close,
-                            size: 16,
+                              controller.session.refreshUi();
+                            },
+                            deleteIcon: Icon(
+                              job.status.name == 'failed'
+                                  ? Icons.refresh
+                                  : Icons.close,
+                              size: 16,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
                     ],
                   ),
                 ),
@@ -692,7 +848,6 @@ void openProfessionalExportRail(
   c.session.openExportRail(includeDeliveryHost: includeDeliveryHost);
 }
 
-
 /// Page-internal interchange rail (replaces centered dialog).
 class ProfessionalInterchangeRail extends StatefulWidget {
   const ProfessionalInterchangeRail({
@@ -709,7 +864,8 @@ class ProfessionalInterchangeRail extends StatefulWidget {
       _ProfessionalInterchangeRailState();
 }
 
-class _ProfessionalInterchangeRailState extends State<ProfessionalInterchangeRail> {
+class _ProfessionalInterchangeRailState
+    extends State<ProfessionalInterchangeRail> {
   String format = 'OTIO';
   String message = '';
   final input = TextEditingController();
@@ -781,8 +937,7 @@ class _ProfessionalInterchangeRailState extends State<ProfessionalInterchangeRai
                           input.text.isEmpty ? result.document : input.text,
                         );
                         imported = r.timeline;
-                        message =
-                            '导入预览：${r.timeline?.tracks.length ?? 0} 轨';
+                        message = '导入预览：${r.timeline?.tracks.length ?? 0} 轨';
                       } catch (e) {
                         imported = null;
                         message = '解析失败：$e';

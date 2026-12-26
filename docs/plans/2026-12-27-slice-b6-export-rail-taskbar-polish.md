@@ -11,6 +11,7 @@
 | 版本 | 日期 (UTC+8) | 变更内容 |
 | --- | --- | --- |
 | R1 | 2026-12-27 | 初稿：完成 `export_rail_taskbar.dart` 剪映式深色表面、无障碍语义、`>=48×48dp` 触控热区、6 项永久诚实锁与零时钟确定性摘要设计，提交 4/4 只读审查。 |
+| R2 | 2026-12-27 | 规划 R1 `b1cb0ce2` 经音频、跨端、美术设计、字幕导出 4/4 只读审查通过后，按纯 RED → GREEN 完成编码；补录实证见文末「R2 编码实证」。令牌按 `EditingBayTokens` 真实常量名 `surface` / `surfaceRaised` / `hairline` / `cardRadius` 引用（采纳美术设计审查提示，规划正文中的 `panelSurface` / `borderSubtle` 并非真实常量名，未使用）。 |
 
 ## 双总清单完整保留（缺一不可）
 
@@ -68,3 +69,19 @@
 
 ## 验证口径声明
 本切片全部验证仅限云端 Linux 静态检查（`flutter analyze --no-pub`）与串行 Flutter Widget 单测，不宣称物理真机验收、六端全量完成、PEC 达成、I-023 关闭、默认导出启用 limiter、直接 RTC 可用或任意 ASS 无损往返。
+
+## R2 编码实证（2026-12-27，UTC+8）
+
+- **审批**：规划 R1 `b1cb0ce2` 已获 `@音频`、`@跨端`、`@美术设计`、`@字幕导出` 4/4 只读审查通过后开工。
+- **纯 RED**：仅新增 `test/export_rail_taskbar_b6_20261227_test.dart`、零改 `lib/`，`flutter test --no-pub --concurrency=1` → `B6_PURE_RED_EXIT_CODE=1`，失败原因为 `Member not found: 'permanentHonestyLocks'` / `'ProfessionalRenderQueueCore.buildDeterministicSummaryText'`。
+- **实现**：
+  - `ProfessionalRenderQueueCore` 公开 `static const Map<String, bool> permanentHonestyLocks`（6 项）与零时钟 `static String buildDeterministicSummaryText(ProfessionalWorkbenchController controller)`（`totalCount`、按 `RenderJobStatus` 各状态计数、`staleCount`、6 项诚实锁键值对）。
+  - 任务卡片 `pro-queue-job-${job.id}` 由 `Card` 改为 `Material(clipBehavior: Clip.antiAlias)`，`surfaceRaised` + `hairline` 描边 + `cardRadius`；`ProfessionalExportRail`、`ProfessionalDeliveryCheckPanel` 外壳改为 `Clip.antiAlias` + `EditingBayTokens.surface`；`pro-task-bar` 补 `Clip.antiAlias`。
+  - `pro-queue-capability`、`pro-queue-results`、`pro-queue-job-label-*` / `pro-queue-job-stale-*`、`pro-export-burn-web-fail`、`pro-export-burn-unwired`、底栏任务状态摘要补 `Semantics(liveRegion: true)`；两枚烧录诚实提示 Chip 另加 `MergeSemantics` 使 liveRegion 合并到芯片节点。
+  - 4 枚预设入队按钮、`pro-queue-run`、单任务开始/暂停/恢复/取消/重试、`pro-delivery-check-open`、`m4-taskbar-tab-summary`、`m4-taskbar-tab-pipeline`、`pro-task-bar-open-export` 补 `MergeSemantics + Semantics(button, enabled, selected)` 与 `>=48×48dp` 热区；既有构造、Key、文案与回调保持不变。
+  - `pro-export-caption-burn` 仍只切换诚实提示，不触发任何烧录。
+- **GREEN**：B6 新增测试 `+5: All tests passed!`。
+- **静态分析**：`flutter analyze --no-pub lib/export_rail_taskbar.dart test/export_rail_taskbar_b6_20261227_test.dart` → `No issues found!`。整包 `flutter analyze --no-pub` 仍有仓库既有告警（基线 130 条，本切片后 122 条，未新增）。
+- **串行回归（`--concurrency=1`）**：B6 `5` + B2 `4` + B3 `4` + B4 `6` + M4 `7` + EditingBayTokens `3` → **`29/29 All tests passed!`**。
+- **红线扫描**：库文件零 `dart:io` / `dart:ffi` / `dart:isolate` / `dart:html` / `package:flutter/material.dart` / `Color(0x` / `showDialog` / `AlertDialog` / `DateTime.now` / `Timer.`，零新增 import，继续使用 `package:material_ui/material_ui.dart`。
+- **口径**：仅限云端 Linux 静态检查与串行 Flutter Widget 单测，不宣称物理真机验收、六端全量完成、PEC 达成、I-023 关闭、默认导出启用 limiter、直接 RTC 可用或任意 ASS 无损往返。
