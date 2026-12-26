@@ -121,3 +121,4 @@
 | 轮次 / 日期 | 修改摘要 |
 | --- | --- |
 | R1 / 2026-12-26 | 基于主线 `e5610241` 撰写 Slice X30 规划 R1：对跨端最后 1 处未打磨主壳诊断总坞 `CrossDeviceDispatchDiagnosticsDock` 规划五态 `liveRegion` `statusBadgeKey`、全量 6 枚交互控件 `MergeSemantics + Semantics(button, selected)`、5 项 `permanentHonestyLocks`、零时钟确定性 `buildDeterministicDockSummary` 与无 `Timer` 多路复位；保留组 A/B 双总清单，核实 6 个串行回归路径均存在。待 4/4 只读审查。 |
+| R2 | 2026-12-26 | 规划 R1 齐 4/4 通过；采纳 `@美术设计` 提醒第 5 态使用 `EditingBayTokens.textSecondary`；按纯 RED（`X30_PURE_RED_EXIT_CODE=1`）→ GREEN 完成严格 3 文件实现；红线 `X30_REDLINE: CLEAN`，`flutter analyze --no-pub` 0 issues，6 文件串行回归全绿 |

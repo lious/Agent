@@ -519,6 +519,87 @@ class CrossDeviceDispatchDiagnosticsDock extends StatefulWidget {
   static const Key evidenceCopiedBadgeKey = Key(
     'cross-device-dispatch-evidence-json-copied-badge',
   );
+  static const Key statusBadgeKey = Key('cross-device-dock-status-badge');
+  static const Key copySummaryKey = Key('cross-device-dock-copy-summary');
+  static const Key copiedBadgeKey = Key('cross-device-dock-copied-badge');
+
+  static const List<String> permanentHonestyLocks = <String>[
+    'directRtcAvailable=false',
+    'verifiedOnCloudLinuxOnly=true',
+    'sixPlatformVerified=false',
+    'physicalDeviceVerified=false',
+    'previewExportConsistent=false',
+  ];
+
+  static String _resolveDockStatusLabel(
+    CrossDeviceDiagnosticsData? data, {
+    ComputeSessionDiagnosticsSnapshot? diagnosticsSnapshot,
+    ComputeSessionRole effectiveRole = ComputeSessionRole.standalone,
+    int effectivePeerCount = 0,
+    bool isLiveStreamBound = false,
+  }) {
+    final hasAlert =
+        (data?.fleetSummary?.policyViolationCount ?? 0) > 0 ||
+        data?.fleetSummary?.receiverClosed == true ||
+        (data?.watchdogReport?.evacuatedPeerIds.isNotEmpty ?? false) ||
+        (data?.watchdogReport?.expiredLeaseJobIds.isNotEmpty ?? false);
+    if (hasAlert) {
+      return '状态：协同告警';
+    }
+    final isLiveRunning =
+        (isLiveStreamBound &&
+            ((data?.hasAnyArtifact ?? false) || diagnosticsSnapshot != null)) ||
+        data?.controlLoopSnapshot != null;
+    if (isLiveRunning) {
+      return '状态：实时流运行';
+    }
+    final isOnline =
+        (data?.peers.isNotEmpty ?? false) ||
+        (data?.hasAnyArtifact ?? false) ||
+        effectivePeerCount > 0;
+    if (isOnline) {
+      return '状态：协同在线';
+    }
+    final isIdleReady =
+        data != null &&
+        (data.initialRole != ComputeSessionRole.standalone ||
+            effectiveRole != ComputeSessionRole.standalone ||
+            diagnosticsSnapshot != null);
+    if (isIdleReady) {
+      return '状态：空载就绪';
+    }
+    return '状态：单机未采集';
+  }
+
+  static String buildDeterministicDockSummary(
+    CrossDeviceDiagnosticsData data, {
+    required bool isLiveStreamBound,
+    required int activeStripCount,
+  }) {
+    final statusLabel = _resolveDockStatusLabel(
+      data,
+      effectiveRole: data.initialRole,
+      effectivePeerCount: data.peers.length,
+      isLiveStreamBound: isLiveStreamBound,
+    );
+    final buffer = StringBuffer()
+      ..writeln('CrossDeviceDispatchDiagnosticsDockSummary')
+      ..writeln('role=${data.initialRole.name}')
+      ..writeln('peerCount=${data.peers.length}')
+      ..writeln('activeStripCount=$activeStripCount')
+      ..writeln('hasAnyArtifact=${data.hasAnyArtifact}')
+      ..writeln('isLiveStreamBound=$isLiveStreamBound')
+      ..writeln('statusLabel=$statusLabel');
+    for (var i = 0; i < permanentHonestyLocks.length; i++) {
+      final lock = permanentHonestyLocks[i];
+      if (i == permanentHonestyLocks.length - 1) {
+        buffer.write(lock);
+      } else {
+        buffer.writeln(lock);
+      }
+    }
+    return buffer.toString();
+  }
 
   static const String evidenceSchemaVersion =
       'studio.crossDeviceDispatchEvidenceSummary.v1';
@@ -610,6 +691,39 @@ class _CrossDeviceDispatchDiagnosticsDockState
   bool _digestExpanded = false;
   bool _evidenceExpanded = false;
   bool _evidenceCopied = false;
+  bool _summaryCopied = false;
+
+  void _onLiveBundleChanged() {
+    if (_summaryCopied && mounted) {
+      setState(() => _summaryCopied = false);
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    widget.bundleListenable?.addListener(_onLiveBundleChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant CrossDeviceDispatchDiagnosticsDock oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.bundleListenable != oldWidget.bundleListenable) {
+      oldWidget.bundleListenable?.removeListener(_onLiveBundleChanged);
+      widget.bundleListenable?.addListener(_onLiveBundleChanged);
+      _summaryCopied = false;
+    }
+    if (widget.data != oldWidget.data ||
+        widget.diagnosticsSnapshot != oldWidget.diagnosticsSnapshot) {
+      _summaryCopied = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.bundleListenable?.removeListener(_onLiveBundleChanged);
+    super.dispose();
+  }
 
   Widget _buildEvidenceSection({
     required CrossDeviceDiagnosticsData? data,
@@ -632,9 +746,13 @@ class _CrossDeviceDispatchDiagnosticsDockState
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              InkWell(
+              MergeSemantics(
+  child: Semantics(
+    button: true,
+    selected: _evidenceExpanded,
+    child: InkWell(
                 key: CrossDeviceDispatchDiagnosticsDock.evidenceToggleKey,
-                onTap: () => setState(() => _evidenceExpanded = !_evidenceExpanded),
+                onTap: () => setState(() { _evidenceExpanded = !_evidenceExpanded; _summaryCopied = false; }),
                 borderRadius: BorderRadius.circular(6),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(
@@ -677,12 +795,18 @@ class _CrossDeviceDispatchDiagnosticsDockState
                   ),
                 ),
               ),
-              InkWell(
+  ),
+),
+              MergeSemantics(
+  child: Semantics(
+    button: true,
+    selected: _evidenceCopied,
+    child: InkWell(
                 key: CrossDeviceDispatchDiagnosticsDock.evidenceCopyButtonKey,
                 onTap: () async {
                   await Clipboard.setData(ClipboardData(text: evidenceJson));
                   if (!mounted) return;
-                  setState(() => _evidenceCopied = true);
+                  setState(() { _evidenceCopied = true; _summaryCopied = false; });
                 },
                 borderRadius: BorderRadius.circular(6),
                 child: ConstrainedBox(
@@ -724,8 +848,10 @@ class _CrossDeviceDispatchDiagnosticsDockState
                   ),
                 ),
               ),
+  ),
+),
               if (_evidenceCopied)
-                Container(
+                Semantics(liveRegion: true, child: Container(
                   key: CrossDeviceDispatchDiagnosticsDock.evidenceCopiedBadgeKey,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,
@@ -745,7 +871,7 @@ class _CrossDeviceDispatchDiagnosticsDockState
                       color: Color(EditingBayTokens.statusOk),
                     ),
                   ),
-                ),
+                )),
             ],
           ),
           if (_evidenceExpanded) ...[
@@ -863,9 +989,13 @@ class _CrossDeviceDispatchDiagnosticsDockState
               ),
             ),
           const SizedBox(height: 4),
-          InkWell(
+          MergeSemantics(
+  child: Semantics(
+    button: true,
+    selected: _digestExpanded,
+    child: InkWell(
             key: CrossDeviceDispatchDiagnosticsDock.digestToggleKey,
-            onTap: () => setState(() => _digestExpanded = !_digestExpanded),
+            onTap: () => setState(() { _digestExpanded = !_digestExpanded; _summaryCopied = false; }),
             borderRadius: BorderRadius.circular(4),
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
@@ -899,6 +1029,8 @@ class _CrossDeviceDispatchDiagnosticsDockState
               ),
             ),
           ),
+  ),
+),
         ],
       ),
     );
@@ -951,9 +1083,13 @@ class _CrossDeviceDispatchDiagnosticsDockState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          InkWell(
+          MergeSemantics(
+  child: Semantics(
+    button: true,
+    selected: _expanded,
+    child: InkWell(
             key: CrossDeviceDispatchDiagnosticsDock.toggleHeaderKey,
-            onTap: () => setState(() => _expanded = !_expanded),
+            onTap: () => setState(() { _expanded = !_expanded; _summaryCopied = false; }),
             borderRadius: BorderRadius.circular(8),
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
@@ -1002,6 +1138,166 @@ class _CrossDeviceDispatchDiagnosticsDockState
               ),
             ),
           ),
+  ),
+),
+          Builder(
+            builder: (BuildContext context) {
+              final isLiveBound = widget.bundleListenable != null;
+              final statusLabel =
+                  CrossDeviceDispatchDiagnosticsDock._resolveDockStatusLabel(
+                d,
+                diagnosticsSnapshot: diagnosticsSnapshot,
+                effectiveRole: effectiveRole,
+                effectivePeerCount: effectivePeerCount,
+                isLiveStreamBound: isLiveBound,
+              );
+              final statusColor = switch (statusLabel) {
+                '状态：协同告警' => EditingBayTokens.statusError,
+                '状态：实时流运行' => EditingBayTokens.statusOk,
+                '状态：协同在线' => EditingBayTokens.statusInfo,
+                '状态：空载就绪' => EditingBayTokens.statusWarn,
+                _ => EditingBayTokens.textSecondary,
+              };
+              final isStandaloneUncollected = statusLabel == '状态：单机未采集';
+              final activeStripCount = d?.activeStripIds.length ?? 0;
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Semantics(
+                      liveRegion: true,
+                      child: Container(
+                        key: CrossDeviceDispatchDiagnosticsDock.statusBadgeKey,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(EditingBayTokens.surfaceRaised),
+                          borderRadius: BorderRadius.circular(
+                            EditingBayTokens.cardRadius,
+                          ),
+                          border: Border.all(color: Color(statusColor)),
+                        ),
+                        child: Text(
+                          statusLabel,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: Color(statusColor),
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (!isStandaloneUncollected && d != null)
+                      MergeSemantics(
+                        child: Semantics(
+                          button: true,
+                          selected: _summaryCopied,
+                          child: InkWell(
+                            key: CrossDeviceDispatchDiagnosticsDock
+                                .copySummaryKey,
+                            borderRadius: BorderRadius.circular(
+                              EditingBayTokens.cardRadius,
+                            ),
+                            onTap: () async {
+                              final summaryText =
+                                  CrossDeviceDispatchDiagnosticsDock
+                                      .buildDeterministicDockSummary(
+                                d,
+                                isLiveStreamBound: isLiveBound,
+                                activeStripCount: activeStripCount,
+                              );
+                              await Clipboard.setData(
+                                ClipboardData(text: summaryText),
+                              );
+                              if (!mounted) return;
+                              setState(() => _summaryCopied = true);
+                            },
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                minWidth: EditingBayTokens.minTouch,
+                                minHeight: EditingBayTokens.minTouch,
+                              ),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 10,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(EditingBayTokens.surface),
+                                  borderRadius: BorderRadius.circular(
+                                    EditingBayTokens.cardRadius,
+                                  ),
+                                  border: Border.all(
+                                    color: const Color(
+                                      EditingBayTokens.hairline,
+                                    ),
+                                  ),
+                                ),
+                                child: const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.copy_all_outlined,
+                                      size: 16,
+                                      color: Color(
+                                        EditingBayTokens.textPrimary,
+                                      ),
+                                    ),
+                                    SizedBox(width: 6),
+                                    Text(
+                                      '复制总坞摘要',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w500,
+                                        color: Color(
+                                          EditingBayTokens.textPrimary,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (_summaryCopied)
+                      Semantics(
+                        liveRegion: true,
+                        child: Container(
+                          key: CrossDeviceDispatchDiagnosticsDock.copiedBadgeKey,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(EditingBayTokens.surface),
+                            borderRadius: BorderRadius.circular(
+                              EditingBayTokens.cardRadius,
+                            ),
+                            border: Border.all(
+                              color: const Color(EditingBayTokens.statusOk),
+                            ),
+                          ),
+                          child: const Text(
+                            '已复制摘要',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Color(EditingBayTokens.statusOk),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
             child: Wrap(
@@ -1044,10 +1340,14 @@ class _CrossDeviceDispatchDiagnosticsDockState
                       padding: const EdgeInsets.only(bottom: 8),
                       child: Align(
                         alignment: Alignment.centerRight,
-                        child: InkWell(
+                        child: MergeSemantics(
+  child: Semantics(
+    button: true,
+    selected: false,
+    child: InkWell(
                           key: CrossDeviceDispatchDiagnosticsDock
                               .resetLiveButtonKey,
-                          onTap: widget.onResetLiveTelemetry,
+                          onTap: () { if (_summaryCopied) { setState(() => _summaryCopied = false); } widget.onResetLiveTelemetry?.call(); },
                           borderRadius: BorderRadius.circular(6),
                           child: ConstrainedBox(
                             constraints: const BoxConstraints(
@@ -1090,6 +1390,8 @@ class _CrossDeviceDispatchDiagnosticsDockState
                             ),
                           ),
                         ),
+  ),
+),
                       ),
                     ),
                   _buildEvidenceSection(
