@@ -64,3 +64,20 @@
 | 版本 | 日期 | 修改内容 |
 | --- | --- | --- |
 | R1 | 2026-12-26 | 基于最新主线 `7a22b589` 初版规划提交，对齐剪映深色动效/变速/蒙版/调节层检查器与 3 文件边界，提请 4/4 只读审查 |
+
+---
+
+## 六、R2 编码实现与实跑证据（云端 Linux 口径）
+
+- **4/4 规划审批完成**：啾啾 ✅ + 跨端 ✅ + 音频 ✅ + 字幕导出 ✅（基于 `af2713a3`）。
+- **纯 RED 验证**：先新增 `test/motion_fx_inspector_panel_m30_20261226_test.dart`（不改 `lib/motion_fx_inspector_panel.dart`），串行运行返回 `+3 -2`（T1 / T5 按预期失败，`PURE_RED_EXIT_CODE=1`）。
+- **GREEN 实跑证据**：
+  - `flutter analyze --no-pub lib/motion_fx_inspector_panel.dart test/motion_fx_inspector_panel_m30_20261226_test.dart` → **`No issues found!`**
+  - 串行 `flutter test --no-pub --concurrency=1`：
+    - `test/motion_fx_inspector_panel_m30_20261226_test.dart`（`5/5`）
+    - `test/motion_fx_authoring_test.dart`（`9/9`）
+    - `test/strip_editing_bay_tokens_conformance_20261219_test.dart`（`3/3`）
+    - 合计 → **`17/17 All tests passed!`**
+  - 静态红线守卫：`M30_REDLINE: CLEAN`（100% Web-safe，零硬编码 `Color(0x...)`，零弹窗，零 `DateTime.now`/`Timer.`）。
+
+| R2 | 2026-12-26 | 齐 4/4 后完成纯 RED（`+3 -2`）→ GREEN（`flutter analyze` 无问题，串行回归 `17/17 All tests passed!`），补录实跑证据，提请 4/4 代码复测 |
