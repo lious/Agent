@@ -1,13 +1,15 @@
-/// P0 UI Batch 22: XD10 same-session cross-device compute audit handoff
-/// envelope & monotonic-safety comparator inline workbench strip.
+/// P0 UI Batch 22 + Slice X28: XD10 same-session cross-device compute audit
+/// handoff envelope & monotonic-safety comparator inline workbench strip.
 ///
 /// Pure Flutter/Dart UI shell wired directly to
 /// `packages/studio_peer_ui/lib/compute_session_audit_handoff_comparator.dart`.
 /// Strictly Web-safe, inline-only (zero popups), fail-closed on invalid or
-/// tampered envelopes/bundles, with all interactive targets >= 48x48dp and 3
-/// non-dismissible honesty lock badges.
+/// tampered envelopes/bundles, with all interactive targets >= 48x48dp,
+/// CapCut dark-workbench EditingBayTokens hierarchy, liveRegion status badge,
+/// deterministic zero-clock summary copy, and non-dismissible honesty locks.
 library;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_peer_ui/compute_session_audit_bundle_builder.dart';
@@ -72,6 +74,48 @@ class CrossDeviceAuditHandoffComparatorStrip extends StatefulWidget {
   }) : baseline = null,
        candidate = null;
 
+  static const Key statusBadgeKey = Key('xd10_handoff_comparator_status_badge');
+  static const Key filterEmptyKey = Key('xd10_handoff_comparator_filter_empty');
+  static const Key copySummaryKey = Key('xd10_handoff_comparator_copy_summary');
+  static const Key copiedBadgeKey = Key('xd10_handoff_comparator_copied_badge');
+
+  static const List<String> permanentHonestyLocks = <String>[
+    'directRtcAvailable=false',
+    'verifiedOnCloudLinuxOnly=true',
+    'sixPlatformVerified=false',
+    'physicalDeviceVerified=false',
+    'previewExportConsistent=false',
+  ];
+
+  /// Pure static, zero-clock deterministic comparison summary for clipboard copy.
+  static String buildDeterministicComparisonSummary(
+    ComputeSessionAuditHandoffComparison c,
+  ) {
+    final addedRemovedCount =
+        c.addedWorkloadIds.length + c.removedWorkloadIds.length;
+    final lines = <String>[
+      'XD10 Same-Session Audit Handoff Comparison',
+      'sessionId=${c.sessionId}',
+      'monotonicSafe=${c.isMonotonicSafe} identical=${c.identical}',
+      'statusTransition=${c.baselineStatus.name}->${c.candidateStatus.name}',
+      'deltaReady=${_signed(c.deltaReadyWorkloadCount)} '
+          'deltaBlocked=${_signed(c.deltaBlockedWorkloadCount)} '
+          'deltaRemote=${_signed(c.deltaRemoteCompletedChunks)} '
+          'deltaLocalFallback=${_signed(c.deltaLocalFallbackCompletedChunks)}',
+      'changes progressed=${c.progressedWorkloadIds.length} '
+          'regressed=${c.regressedWorkloadIds.length} '
+          'drift=${c.manifestDigestDriftWorkloadIds.length} '
+          'addedRemoved=$addedRemovedCount',
+      'comparisonSha256=${c.comparisonSha256}',
+      'baselineBundleSha256=${c.baselineBundleSha256}',
+      'candidateBundleSha256=${c.candidateBundleSha256}',
+      'honestyLocks=${permanentHonestyLocks.join(", ")}',
+    ];
+    return lines.join('\n');
+  }
+
+  static String _signed(int v) => v > 0 ? '+$v' : '$v';
+
   final ComputeSessionAuditBundle? baseline;
   final ComputeSessionAuditBundle? candidate;
   final String? baselineEnvelopeJson;
@@ -91,6 +135,7 @@ class _CrossDeviceAuditHandoffComparatorStripState
     extends State<CrossDeviceAuditHandoffComparatorStrip> {
   static const Color _bgSurface = Color(EditingBayTokens.canvas);
   static const Color _bgCard = Color(EditingBayTokens.surface);
+  static const Color _bgRaised = Color(EditingBayTokens.surfaceRaised);
   static const Color _border = Color(EditingBayTokens.hairline);
   static const Color _textPrimary = Color(EditingBayTokens.textPrimary);
   static const Color _textSecondary = Color(EditingBayTokens.textSecondary);
@@ -98,10 +143,13 @@ class _CrossDeviceAuditHandoffComparatorStripState
   static const Color _amber = Color(EditingBayTokens.statusWarn);
   static const Color _red = Color(EditingBayTokens.statusError);
   static const Color _sky = Color(EditingBayTokens.accent);
+  static const Color _onAccent = Color(EditingBayTokens.onAccent);
+  static const double _radius = EditingBayTokens.cardRadius;
 
   late _ResolvedComparisonState _resolved;
   _HandoffChangeFilter _filter = _HandoffChangeFilter.all;
   bool _showDigests = false;
+  bool _copiedSummary = false;
 
   @override
   void initState() {
@@ -122,6 +170,7 @@ class _CrossDeviceAuditHandoffComparatorStripState
             widget.expectedBaselineEnvelopeSha256 ||
         oldWidget.expectedCandidateEnvelopeSha256 !=
             widget.expectedCandidateEnvelopeSha256) {
+      _copiedSummary = false;
       _resolveAndNotify();
     }
   }
@@ -172,6 +221,16 @@ class _CrossDeviceAuditHandoffComparatorStripState
     }
   }
 
+  Future<void> _copySummary(ComputeSessionAuditHandoffComparison c) async {
+    final text =
+        CrossDeviceAuditHandoffComparatorStrip.buildDeterministicComparisonSummary(
+          c,
+        );
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) return;
+    setState(() => _copiedSummary = true);
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_resolved.hasError) {
@@ -189,7 +248,7 @@ class _CrossDeviceAuditHandoffComparatorStripState
       key: const Key('xd10_handoff_comparator_strip'),
       decoration: BoxDecoration(
         color: _bgSurface,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(_radius),
         border: Border.all(color: _border),
       ),
       padding: const EdgeInsets.all(14),
@@ -206,10 +265,11 @@ class _CrossDeviceAuditHandoffComparatorStripState
           const SizedBox(height: 10),
           if (filteredRows.isEmpty)
             Container(
+              key: CrossDeviceAuditHandoffComparatorStrip.filterEmptyKey,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
               decoration: BoxDecoration(
-                color: _bgCard,
-                borderRadius: BorderRadius.circular(8),
+                color: _bgRaised,
+                borderRadius: BorderRadius.circular(_radius),
                 border: Border.all(color: _border),
               ),
               child: Text(
@@ -236,12 +296,20 @@ class _CrossDeviceAuditHandoffComparatorStripState
     );
   }
 
+  Widget _buildStatusBadge(String label, Color color) {
+    return Semantics(
+      key: CrossDeviceAuditHandoffComparatorStrip.statusBadgeKey,
+      liveRegion: true,
+      child: _buildPill(label, color),
+    );
+  }
+
   Widget _buildErrorCard(String message) {
     return Container(
       key: const Key('xd10_handoff_comparator_error_card'),
       decoration: BoxDecoration(
         color: _bgSurface,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(_radius),
         border: Border.all(color: _red.withValues(alpha: 0.7)),
       ),
       padding: const EdgeInsets.all(14),
@@ -253,6 +321,7 @@ class _CrossDeviceAuditHandoffComparatorStripState
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: <Widget>[
+              _buildStatusBadge('状态：校验阻断', _red),
               _buildPill('审计交接校验阻断', _red),
               const Text(
                 'Fail-Closed 保护已触发',
@@ -268,8 +337,8 @@ class _CrossDeviceAuditHandoffComparatorStripState
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: _bgCard,
-              borderRadius: BorderRadius.circular(8),
+              color: _bgRaised,
+              borderRadius: BorderRadius.circular(_radius),
               border: Border.all(color: _border),
             ),
             child: Text(
@@ -290,6 +359,19 @@ class _CrossDeviceAuditHandoffComparatorStripState
     final statusTransition =
         '${_statusLabel(c.baselineStatus)} → ${_statusLabel(c.candidateStatus)}';
 
+    final String statusText;
+    final Color statusColor;
+    if (!c.isMonotonicSafe) {
+      statusText = '状态：存在回退或漂移';
+      statusColor = _red;
+    } else if (c.identical) {
+      statusText = '状态：完全一致';
+      statusColor = _textSecondary;
+    } else {
+      statusText = '状态：单调安全推进';
+      statusColor = _green;
+    }
+
     return Wrap(
       spacing: 8,
       runSpacing: 8,
@@ -303,6 +385,7 @@ class _CrossDeviceAuditHandoffComparatorStripState
             fontWeight: FontWeight.w700,
           ),
         ),
+        _buildStatusBadge(statusText, statusColor),
         _buildPill('会话 ${c.sessionId}', _sky),
         _buildPill(safeLabel, safeColor),
         _buildPill(
@@ -310,6 +393,51 @@ class _CrossDeviceAuditHandoffComparatorStripState
           c.identical ? _textSecondary : _sky,
         ),
         _buildPill(statusTransition, _amber),
+        MergeSemantics(
+          child: Semantics(
+            button: true,
+            selected: _copiedSummary,
+            child: InkWell(
+              key: CrossDeviceAuditHandoffComparatorStrip.copySummaryKey,
+              borderRadius: BorderRadius.circular(_radius),
+              onTap: () => _copySummary(c),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: EditingBayTokens.minTouch,
+                  minWidth: EditingBayTokens.minTouch,
+                ),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: _copiedSummary ? _sky : _bgRaised,
+                    borderRadius: BorderRadius.circular(_radius),
+                    border: Border.all(
+                      color: _copiedSummary ? _sky : _border,
+                    ),
+                  ),
+                  child: Text(
+                    '复制对比摘要',
+                    style: TextStyle(
+                      color: _copiedSummary ? _onAccent : _textPrimary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        if (_copiedSummary)
+          Semantics(
+            key: CrossDeviceAuditHandoffComparatorStrip.copiedBadgeKey,
+            liveRegion: true,
+            child: _buildPill('已复制对比摘要', _green),
+          ),
       ],
     );
   }
@@ -321,22 +449,30 @@ class _CrossDeviceAuditHandoffComparatorStripState
       children: <Widget>[
         _buildKpiTile(
           'Δ就绪负载',
-          _signed(c.deltaReadyWorkloadCount),
+          CrossDeviceAuditHandoffComparatorStrip._signed(
+            c.deltaReadyWorkloadCount,
+          ),
           accent: c.deltaReadyWorkloadCount >= 0 ? _green : _red,
         ),
         _buildKpiTile(
           'Δ阻断负载',
-          _signed(c.deltaBlockedWorkloadCount),
+          CrossDeviceAuditHandoffComparatorStrip._signed(
+            c.deltaBlockedWorkloadCount,
+          ),
           accent: c.deltaBlockedWorkloadCount <= 0 ? _green : _red,
         ),
         _buildKpiTile(
           'Δ远端分片',
-          _signed(c.deltaRemoteCompletedChunks),
+          CrossDeviceAuditHandoffComparatorStrip._signed(
+            c.deltaRemoteCompletedChunks,
+          ),
           accent: _sky,
         ),
         _buildKpiTile(
           'Δ本地回退分片',
-          _signed(c.deltaLocalFallbackCompletedChunks),
+          CrossDeviceAuditHandoffComparatorStrip._signed(
+            c.deltaLocalFallbackCompletedChunks,
+          ),
           accent: _amber,
         ),
       ],
@@ -349,7 +485,7 @@ class _CrossDeviceAuditHandoffComparatorStripState
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
         color: _bgCard,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(_radius),
         border: Border.all(color: _border),
       ),
       child: Column(
@@ -382,38 +518,60 @@ class _CrossDeviceAuditHandoffComparatorStripState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        InkWell(
-          key: const Key('xd10_handoff_hash_toggle'),
-          borderRadius: BorderRadius.circular(8),
-          onTap: () => setState(() => _showDigests = !_showDigests),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: _bgCard,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: _border),
-              ),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: <Widget>[
-                  Text(
-                    _showDigests ? '收起对比与双包 SHA-256 摘要' : '展开对比与双包 SHA-256 摘要',
-                    style: const TextStyle(
-                      color: _textPrimary,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
+        MergeSemantics(
+          child: Semantics(
+            button: true,
+            selected: _showDigests,
+            child: InkWell(
+              key: const Key('xd10_handoff_hash_toggle'),
+              borderRadius: BorderRadius.circular(_radius),
+              onTap: () => setState(() {
+                _showDigests = !_showDigests;
+                _copiedSummary = false;
+              }),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: EditingBayTokens.minTouch,
+                  minWidth: EditingBayTokens.minTouch,
+                ),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: _showDigests ? _bgRaised : _bgCard,
+                    borderRadius: BorderRadius.circular(_radius),
+                    border: Border.all(
+                      color: _showDigests ? _sky : _border,
                     ),
                   ),
-                  Text(
-                    'CMP $shortCmp…',
-                    style: const TextStyle(color: _textSecondary, fontSize: 12),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: <Widget>[
+                      Text(
+                        _showDigests
+                            ? '收起对比与双包 SHA-256 摘要'
+                            : '展开对比与双包 SHA-256 摘要',
+                        style: const TextStyle(
+                          color: _textPrimary,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        'CMP $shortCmp…',
+                        style: const TextStyle(
+                          color: _textSecondary,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),
@@ -423,8 +581,8 @@ class _CrossDeviceAuditHandoffComparatorStripState
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: _bgCard,
-              borderRadius: BorderRadius.circular(8),
+              color: _bgRaised,
+              borderRadius: BorderRadius.circular(_radius),
               border: Border.all(color: _border),
             ),
             child: Column(
@@ -514,26 +672,38 @@ class _CrossDeviceAuditHandoffComparatorStripState
     required _HandoffChangeFilter target,
   }) {
     final selected = _filter == target;
-    return InkWell(
-      key: key,
-      borderRadius: BorderRadius.circular(8),
-      onTap: () => setState(() => _filter = target),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: selected ? _sky.withValues(alpha: 0.18) : _bgCard,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: selected ? _sky : _border),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: selected ? _sky : _textPrimary,
-              fontSize: 13,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        child: InkWell(
+          key: key,
+          borderRadius: BorderRadius.circular(_radius),
+          onTap: () => setState(() {
+            _filter = target;
+            _copiedSummary = false;
+          }),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: EditingBayTokens.minTouch,
+              minWidth: EditingBayTokens.minTouch,
+            ),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: selected ? _sky : _bgRaised,
+                borderRadius: BorderRadius.circular(_radius),
+                border: Border.all(color: selected ? _sky : _border),
+              ),
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: selected ? _onAccent : _textPrimary,
+                  fontSize: 13,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
             ),
           ),
         ),
@@ -542,34 +712,47 @@ class _CrossDeviceAuditHandoffComparatorStripState
   }
 
   Widget _buildChangeRow(_ChangeRowItem item) {
-    return InkWell(
-      key: Key('xd10_handoff_workload_${item.workloadId}'),
-      borderRadius: BorderRadius.circular(8),
-      onTap: () => widget.onSelectWorkload?.call(item.workloadId),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            color: _bgCard,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: _border),
-          ),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: <Widget>[
-              Text(
-                item.workloadId,
-                style: const TextStyle(
-                  color: _textPrimary,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                ),
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        child: InkWell(
+          key: Key('xd10_handoff_workload_${item.workloadId}'),
+          borderRadius: BorderRadius.circular(_radius),
+          onTap: () {
+            if (_copiedSummary) {
+              setState(() => _copiedSummary = false);
+            }
+            widget.onSelectWorkload?.call(item.workloadId);
+          },
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: EditingBayTokens.minTouch,
+              minWidth: EditingBayTokens.minTouch,
+            ),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: _bgCard,
+                borderRadius: BorderRadius.circular(_radius),
+                border: Border.all(color: _border),
               ),
-              _buildPill(item.categoryLabel, item.color),
-            ],
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: <Widget>[
+                  Text(
+                    item.workloadId,
+                    style: const TextStyle(
+                      color: _textPrimary,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  _buildPill(item.categoryLabel, item.color),
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -646,8 +829,6 @@ class _CrossDeviceAuditHandoffComparatorStripState
       ),
     );
   }
-
-  static String _signed(int v) => v > 0 ? '+$v' : '$v';
 
   static String _statusLabel(ComputeSessionAuditStatus s) {
     return switch (s) {
