@@ -79,3 +79,15 @@
 - 编码阶段严格遵循纯 RED（先新增测试、`lib/` 零改动确认失败）→ GREEN；
 - GREEN 跑 `flutter analyze --no-pub` + 串行 `flutter test --no-pub --concurrency=1`（M27 `5/5` + `test/workbench/touch_trim_preview_overlay_20261218_test.dart` + `test/strip_editing_bay_tokens_conformance_20261219_test.dart`）；
 - 所有结果仅限云端 Linux 静态检查与串行 Flutter Widget 单测口径，不宣称物理真机、六端全量、PEC、I-023 关闭、默认导出启用 limiter、直接 RTC 可用或任意 ASS 无损往返。
+
+---
+
+## 十、规划 4/4 通过与纯 RED → GREEN 实跑记录（2026-12-26）
+
+1. **规划 4/4 审查通过（`90b3954d`）**：`@跨端`、`@音频`、`@啾啾`、`@字幕导出` 4/4 全部只读审查通过。
+2. **纯 RED 实跑证据**（仅新增 `test/touch_trim_preview_overlay_m27_20261225_test.dart`，`lib/touch_trim_preview_overlay.dart` 零改动）：
+   - `flutter test --no-pub --concurrency=1 test/touch_trim_preview_overlay_m27_20261225_test.dart` → **`+0 -5`（T1–T5 全部因 M27 缺失特性按预期失败），`PURE_RED_EXIT_CODE=1`**。
+3. **GREEN 静态检查与串行回归（云端 Linux 口径）**：
+   - `flutter analyze --no-pub lib/touch_trim_preview_overlay.dart test/touch_trim_preview_overlay_m27_20261225_test.dart` → **`No issues found!`**。
+   - `flutter test --no-pub --concurrency=1 test/touch_trim_preview_overlay_m27_20261225_test.dart test/workbench/touch_trim_preview_overlay_20261218_test.dart test/strip_editing_bay_tokens_conformance_20261219_test.dart` → **`13/13 All tests passed!`**（M27 `5/5` + 既有 `touch_trim_preview_overlay_20261218_test.dart` `5/5` + tokens `3/3`）。
+   - 红线检查：`M27_REDLINE: CLEAN`（零 `dart:io`/`dart:ffi`/`dart:isolate`/`dart:html`/`package:studio_sdk`/`package:flutter/material.dart`/硬编码 `Color(0x...)`/弹窗/`DateTime.now`/`Timer.`）。

@@ -1,15 +1,17 @@
 /// Pure-Dart read-only touch-trim preview overlay for timeline surfaces.
 ///
-/// Consumes [TouchTrimPreviewController] without importing `dart:io` or
-/// `dart:ffi`. Performs zero document writes during drag preview, never alters
-/// `syncLock` toggle behavior, renders read-only out-of-sync drift badges and
-/// structured refusal codes verbatim, and delegates single-op commit/cancel
-/// strictly to [TouchTrimPreviewController] with `>= 48x48 dp` touch targets.
+/// Web-safe pure Flutter/Dart: consumes [TouchTrimPreviewController] with zero
+/// document writes during drag preview, never alters `syncLock` toggle
+/// behavior, renders read-only out-of-sync drift badges and structured refusal
+/// codes verbatim, aligns with CapCut dark editing bay [EditingBayTokens], and
+/// delegates single-op commit/cancel strictly to [TouchTrimPreviewController]
+/// with `>= 48x48 dp` touch targets and zero modal popups.
 library;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_document/studio_document.dart';
 import 'package:studio_editor_ui/touch_trim_preview_controller.dart';
+import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 
 class TouchTrimPreviewOverlay extends StatelessWidget {
   const TouchTrimPreviewOverlay({
@@ -62,28 +64,73 @@ class TouchTrimPreviewOverlay extends StatelessWidget {
           return const SizedBox.shrink();
         }
 
-        final theme = Theme.of(context);
-        final scheme = theme.colorScheme;
         final isLegal = snap.isLegal;
-        final statusColor = snap.isPreviewing
-            ? (isLegal ? scheme.primary : scheme.error)
-            : scheme.error;
+        final int statusToken = snap.isPreviewing
+            ? (isLegal ? EditingBayTokens.statusOk : EditingBayTokens.statusError)
+            : EditingBayTokens.statusError;
+        final Color statusColor = Color(statusToken);
+        final String statusText = snap.isPreviewing
+            ? (isLegal ? '预览合法' : '预览受阻')
+            : '操作已拒';
+        final IconData statusIcon = snap.isPreviewing
+            ? (isLegal ? Icons.check_circle_outline : Icons.block_outlined)
+            : Icons.error_outline;
         final badges = snap.outOfSyncBadgeLabels;
 
         return Material(
           key: const Key('touch-trim-preview-overlay'),
-          color: scheme.surfaceContainerHigh,
+          color: const Color(EditingBayTokens.surface),
+          clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-            side: BorderSide(color: statusColor.withValues(alpha: 0.6)),
+            borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+            side: BorderSide(color: statusColor),
           ),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             child: Wrap(
-              spacing: 10,
+              spacing: 8,
               runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
+                Semantics(
+                  liveRegion: true,
+                  child: Container(
+                    key: const Key('touch-trim-status-badge'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: statusColor.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(
+                        EditingBayTokens.cardRadius,
+                      ),
+                      border: Border.all(color: statusColor),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          statusIcon,
+                          size: EditingBayTokens.iconSize,
+                          color: statusColor,
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            statusText,
+                            softWrap: true,
+                            style: TextStyle(
+                              color: statusColor,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
                 if (snap.isPreviewing && snap.mode != null) ...[
                   Container(
                     key: const Key('touch-trim-mode-badge'),
@@ -92,10 +139,12 @@ class TouchTrimPreviewOverlay extends StatelessWidget {
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: statusColor.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(8),
+                      color: const Color(EditingBayTokens.surfaceRaised),
+                      borderRadius: BorderRadius.circular(
+                        EditingBayTokens.cardRadius,
+                      ),
                       border: Border.all(
-                        color: statusColor.withValues(alpha: 0.55),
+                        color: const Color(EditingBayTokens.hairline),
                       ),
                     ),
                     child: Row(
@@ -105,15 +154,19 @@ class TouchTrimPreviewOverlay extends StatelessWidget {
                           isLegal
                               ? Icons.content_cut
                               : Icons.block_outlined,
-                          size: 16,
+                          size: EditingBayTokens.iconSize,
                           color: statusColor,
                         ),
                         const SizedBox(width: 6),
-                        Text(
-                          '${_modeLabel(snap.mode!)} · ${isLegal ? '合法' : '受阻'}',
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: statusColor,
-                            fontWeight: FontWeight.w600,
+                        Flexible(
+                          child: Text(
+                            '${_modeLabel(snap.mode!)} · ${isLegal ? '合法' : '受阻'}',
+                            softWrap: true,
+                            style: const TextStyle(
+                              color: Color(EditingBayTokens.textPrimary),
+                              fontWeight: FontWeight.w600,
+                              fontSize: 12,
+                            ),
                           ),
                         ),
                       ],
@@ -122,117 +175,190 @@ class TouchTrimPreviewOverlay extends StatelessWidget {
                   Container(
                     key: const Key('touch-trim-delta-label'),
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
+                      horizontal: 10,
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: scheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(6),
+                      color: const Color(EditingBayTokens.surfaceRaised),
+                      borderRadius: BorderRadius.circular(
+                        EditingBayTokens.cardRadius,
+                      ),
+                      border: Border.all(
+                        color: const Color(EditingBayTokens.hairline),
+                      ),
                     ),
                     child: Text(
                       '位移 ${_formatDelta(snap.delta)}',
-                      style: theme.textTheme.labelMedium?.copyWith(
+                      softWrap: true,
+                      style: const TextStyle(
+                        color: Color(EditingBayTokens.textPrimary),
                         fontWeight: FontWeight.w600,
+                        fontSize: 12,
                       ),
                     ),
                   ),
                 ],
                 if (badges.isNotEmpty)
-                  Wrap(
-                    key: const Key('touch-trim-out-of-sync-badges'),
-                    spacing: 6,
-                    runSpacing: 4,
-                    children: [
-                      for (var i = 0; i < badges.length; i++)
-                        Container(
-                          key: Key('touch-trim-out-of-sync-badge-$i'),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: scheme.tertiaryContainer,
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(
-                              color: scheme.tertiary.withValues(alpha: 0.5),
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.sync_problem,
-                                size: 14,
-                                color: scheme.onTertiaryContainer,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                '失步 ${badges[i]}',
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: scheme.onTertiaryContainer,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
-                if (snap.refusalCode != null)
-                  Container(
-                    key: const Key('touch-trim-refusal-chip'),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: scheme.errorContainer,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: scheme.error.withValues(alpha: 0.55),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
+                  Semantics(
+                    liveRegion: true,
+                    child: Wrap(
+                      key: const Key('touch-trim-out-of-sync-badges'),
+                      spacing: 6,
+                      runSpacing: 6,
                       children: [
-                        Icon(
-                          Icons.error_outline,
-                          size: 16,
-                          color: scheme.onErrorContainer,
-                        ),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: Text(
-                            '${snap.refusalCode!} · ${_refusalHint(snap.refusalCode!)}',
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              color: scheme.onErrorContainer,
-                              fontWeight: FontWeight.w600,
+                        for (var i = 0; i < badges.length; i++)
+                          Container(
+                            key: Key('touch-trim-out-of-sync-badge-$i'),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(EditingBayTokens.statusWarn)
+                                  .withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(
+                                EditingBayTokens.cardRadius,
+                              ),
+                              border: Border.all(
+                                color: const Color(EditingBayTokens.statusWarn),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.sync_problem,
+                                  size: EditingBayTokens.iconSize,
+                                  color: Color(EditingBayTokens.statusWarn),
+                                ),
+                                const SizedBox(width: 4),
+                                Flexible(
+                                  child: Text(
+                                    '失步 ${badges[i]}',
+                                    softWrap: true,
+                                    style: const TextStyle(
+                                      color: Color(EditingBayTokens.statusWarn),
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                        ),
                       ],
                     ),
                   ),
-                if (snap.isPreviewing)
-                  FilledButton.icon(
-                    key: const Key('touch-trim-commit-button'),
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(48, 48),
-                      tapTargetSize: MaterialTapTargetSize.padded,
+                if (snap.refusalCode != null)
+                  Semantics(
+                    liveRegion: true,
+                    child: Container(
+                      key: const Key('touch-trim-refusal-chip'),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(EditingBayTokens.statusError)
+                            .withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(
+                          EditingBayTokens.cardRadius,
+                        ),
+                        border: Border.all(
+                          color: const Color(EditingBayTokens.statusError),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.error_outline,
+                            size: EditingBayTokens.iconSize,
+                            color: Color(EditingBayTokens.statusError),
+                          ),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              '${snap.refusalCode!} · ${_refusalHint(snap.refusalCode!)}',
+                              softWrap: true,
+                              style: const TextStyle(
+                                color: Color(EditingBayTokens.statusError),
+                                fontWeight: FontWeight.w600,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    onPressed: isLegal ? _handleCommit : null,
-                    icon: const Icon(Icons.check, size: 18),
-                    label: const Text('应用修剪'),
                   ),
-                OutlinedButton.icon(
-                  key: const Key('touch-trim-cancel-button'),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(48, 48),
-                    tapTargetSize: MaterialTapTargetSize.padded,
+                if (snap.isPreviewing)
+                  Semantics(
+                    button: true,
+                    enabled: isLegal,
+                    child: FilledButton.icon(
+                      key: const Key('touch-trim-commit-button'),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(
+                          EditingBayTokens.minTouch,
+                          EditingBayTokens.minTouch,
+                        ),
+                        tapTargetSize: MaterialTapTargetSize.padded,
+                        backgroundColor: const Color(EditingBayTokens.accent),
+                        foregroundColor: const Color(EditingBayTokens.onAccent),
+                        disabledBackgroundColor: const Color(
+                          EditingBayTokens.disabled,
+                        ),
+                        disabledForegroundColor: const Color(
+                          EditingBayTokens.textSecondary,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(
+                            EditingBayTokens.cardRadius,
+                          ),
+                        ),
+                      ),
+                      onPressed: isLegal ? _handleCommit : null,
+                      icon: const Icon(
+                        Icons.check,
+                        size: EditingBayTokens.iconSize,
+                      ),
+                      label: const Text('应用修剪'),
+                    ),
                   ),
-                  onPressed: () => controller.cancelTrimPreview(),
-                  icon: const Icon(Icons.close, size: 18),
-                  label: Text(snap.isPreviewing ? '取消' : '关闭'),
+                Semantics(
+                  button: true,
+                  enabled: true,
+                  child: OutlinedButton.icon(
+                    key: const Key('touch-trim-cancel-button'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(
+                        EditingBayTokens.minTouch,
+                        EditingBayTokens.minTouch,
+                      ),
+                      tapTargetSize: MaterialTapTargetSize.padded,
+                      backgroundColor: const Color(
+                        EditingBayTokens.surfaceRaised,
+                      ),
+                      foregroundColor: const Color(
+                        EditingBayTokens.textPrimary,
+                      ),
+                      side: const BorderSide(
+                        color: Color(EditingBayTokens.hairline),
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(
+                          EditingBayTokens.cardRadius,
+                        ),
+                      ),
+                    ),
+                    onPressed: () => controller.cancelTrimPreview(),
+                    icon: const Icon(
+                      Icons.close,
+                      size: EditingBayTokens.iconSize,
+                    ),
+                    label: Text(snap.isPreviewing ? '取消' : '关闭'),
+                  ),
                 ),
               ],
             ),
