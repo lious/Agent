@@ -84,3 +84,21 @@
 | 版本 | 日期 | 修改摘要 |
 | --- | --- | --- |
 | R1 | 2026-12-26 | 基于最新主线 `bd425aa5` 撰写 Slice M31 规划初稿：完整保留组 A/B 双总清单、剪映深色编辑台交互对齐、T1–T5 矩阵与严格 3 文件边界，完成自审清零，提请 4/4 只读审查 |
+
+---
+
+## 六、R2 编码实现与实跑证据（云端 Linux 口径）
+
+- **4/4 规划审批完成**：啾啾 ✅ + 跨端 ✅ + 音频 ✅ + 字幕导出 ✅（基于 `251772c4`）。
+- **纯 RED 验证**：先新增 `test/default_workbench_live_preview_m31_20261226_test.dart`（不改 `lib/default_workbench_live_preview.dart`），串行运行返回 `+1 -4`（T1 / T2 / T3 / T5 按预期失败，`PURE_RED_EXIT_CODE=1`）。
+- **GREEN 实跑证据**：
+  - `flutter analyze --no-pub lib/default_workbench_live_preview.dart test/default_workbench_live_preview_m31_20261226_test.dart` → **`No issues found!`**
+  - 串行 `flutter test --no-pub --concurrency=1`：
+    - `test/default_workbench_live_preview_m31_20261226_test.dart`（`5/5`）
+    - `test/workbench/pro_timeline/pro_timeline_test.dart`（`17/17`）
+    - `test/preview_export_consistency/task7_center_preview_no_prefab_schematic_test.dart`（`1/1`）
+    - `test/strip_editing_bay_tokens_conformance_20261219_test.dart`（`3/3`）
+    - 合计 → **`26/26 All tests passed!`**
+  - 静态红线守卫：`M31_REDLINE: CLEAN`（100% Web-safe，零硬编码 `Color(0x...)`，零弹窗，零 `DateTime.now`/`Timer.`）。
+
+| R2 | 2026-12-26 | 齐 4/4 后完成纯 RED（`+1 -4`）→ GREEN（`flutter analyze` 无问题，串行回归 `26/26 All tests passed!`），补录实跑证据，提请 4/4 代码复测 |
