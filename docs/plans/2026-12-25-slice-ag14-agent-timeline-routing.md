@@ -1,6 +1,6 @@
 # Slice AG14 规划 R1：Agent 移除曲线变速、移除序列 LUT 与效果开关的自然语言路由
 
-> **状态**：规划 R1（2026-12-25），**待 `Studio开发` 4/4 同伴审查**（字幕导出、音频、跨端、美术设计）。齐 4/4 前不编码、不写测试。AG13 之后仍有 20 个未接入 Agent 对话框的已注册能力，第一组第 2 项保持敞口。
+> **状态**：规划 R1 `83ad5291` 已获 `Studio开发` 4/4 同伴审查通过（字幕导出、音频、跨端、美术设计）；R2（2026-12-26）记录纯 RED → GREEN 编码结果，提交 4/4 代码复测。AG13 之后仍有 20 个未接入 Agent 对话框的已注册能力，第一组第 2 项保持敞口。
 > **负责人**：啾啾
 > **规划基线**：`feat/studio-foundation-20261125` 当前主线 `32845806`（已含 AG13 合并 `32845806` / 代码 `e75b01d1`、M26 合并 `e01126e7`）。
 > **工作区 / 分支**：`/workspace/studio-jiujiu-ag14-agent-routing-20261225` / `jiujiu/ag14-agent-timeline-routing-20261225` · `origin push=DISABLED`
@@ -199,3 +199,49 @@ AG14 完成后，第 2 项仍有 17 个未接入 Agent 对话框的已注册能�
 | 轮次 | 文档与章节 | 改前 | 改后 | 对应审核意见 |
 | --- | --- | --- | --- | --- |
 | R1（2026-12-25） | `docs/plans/2026-12-25-slice-ag14-agent-timeline-routing.md` 全文 | 无（新建文档） | 基于主线 `32845806` 核对效果能力参数与 AG13 之后剩余的 20 个未接入能力；选用移除曲线变速、移除序列 LUT、效果开关 3 个；定义 Q1 插入位置、触发词、目标定位、fail-closed、审批与 Undo/Redo、3 文件边界与 T1–T8。两组总清单并行保留。 | 首轮提交，待 `@字幕导出` `@音频` `@跨端` `@美术设计` 4/4 审查 |
+| R2（2026-12-26） | 文首状态、§7 R2 编码记录 | 状态为规划 R1 待 4/4 审查；无编码记录 | 状态改为规划 R1 `83ad5291` 已 4/4 通过；新增 §7：4/4 审查记录、纯 RED `+2 -6` / `PURE_RED_EXIT_CODE=1`、GREEN analyze 无问题、AG14 `8/8`、Agent 回归 `138/138`；记录曲线变速夹具对齐 `SetSpeedCurve`；记录停用曲线变速与停用序列 LUT 被文档层准入拒绝、Q1 改为 fail-closed 的边界；记录 T8 标记定位修正 | 编码阶段实跑结果与文档层准入核对 |
+
+---
+
+## 7. R2 编码记录（2026-12-26）
+
+### 7.1 规划 4/4 审查记录
+
+| 同伴 | 结论 | 说明 |
+| --- | --- | --- |
+| 字幕导出 | 通过 | 规划 R1 `83ad5291` 只读审查通过。 |
+| 音频 | 通过 | 规划 R1 `83ad5291` 只读审查通过。 |
+| 跨端 | 通过 | 规划 R1 `83ad5291` 只读审查通过。 |
+| 美术设计 | 通过 | 规划 R1 `83ad5291` 只读审查通过（群内同步）。 |
+
+齐 4/4 后进入纯 RED → GREEN 编码。
+
+### 7.2 纯 RED
+
+- 仅新增 `packages/studio_editor_ui/test/agent_effect_routing_ag14_20261225_test.dart`，`lib/` 未改。
+- 结果：`+2 -6`，`PURE_RED_EXIT_CODE=1`。T1、T3、T4、T5、T7 在路由断言处失败；T8 因尚无 `// Q1 (AG14)` 失败；T2、T6 按预期通过（fail-closed 与既有分支用例）。
+
+### 7.3 GREEN
+
+- 在 P1（AG13）之后、K1（AG8）之前插入 Q1，文件末尾追加 `_ag14BuildEffectPlan` 及辅助函数。零新增 import，零删除既有代码行。
+- 曲线变速夹具对齐 `SetSpeedCurve` 的写入结果：控制点 `(0, ×1)` → `(4s, ×2)` 积分为 6s 源跨度，所属片段 `timeMap.rate = 3/2`、`sourceRange.duration = 6s`，`requiredFeatures` 含 `studio.craft.speed-curve.v1`。修正前夹具缺少该 requiredFeature，apply 时 `requireAdmittedRequiredFeatures` 抛 `UNSUPPORTED_EDIT_TECHNIQUE`，T1、T7 因此失败。
+- `flutter analyze --no-pub lib/agent_approval_diff_card.dart test/agent_effect_routing_ag14_20261225_test.dart` → `No issues found!`
+- 串行 `flutter test --no-pub --concurrency=1 test/agent_effect_routing_ag14_20261225_test.dart` → `8/8 All tests passed!`
+- 串行 `flutter test --no-pub --concurrency=1 test/agent_*_test.dart` → `138/138 All tests passed!`
+
+### 7.4 文档层准入边界（只读核对 `studio_document`，未修改）
+
+- `packages/studio_document/lib/speed_curve.dart` 的 `isAdmittedClipSpeedCurve` 要求 `enabled != false`，`requireSpeedCurveProfile` 对停用的曲线变速抛 `UNSUPPORTED_EDIT_TECHNIQUE`。实测「停用曲线变速」「停用效果」（唯一效果为曲线变速）生成的 `setEnabled enabled:false` 在 apply 时失败，错误码 `UNSUPPORTED_EDIT_TECHNIQUE`。
+- `packages/studio_document/lib/s2_file_lut.dart` 的 `isAdmittedSequenceFileLut` 要求 `enabled != false`；`local_admission.dart` 对未被消费且未准入的序列效果抛 `UNSUPPORTED_EDIT_TECHNIQUE`。实测「停用 LUT」生成的 `setEnabled enabled:false` 在 apply 时失败。
+- `SetEffectEnabled` 本身不区分所有者类型，拒绝来自写入后的本地准入，而不是 `SetEffectEnabled` 的所有者判断。
+- 因此 Q1 对「停用」曲线变速或主序列文件 LUT 的说法 fail-closed（`timeline.intent.unrecognized`），不生成注定失败的计划。「启用」仍路由到 `setEnabled enabled:true`；目标已启用时文档层为无操作，apply 成功。
+- 片段挂接的 `crop`、`colorBasic` 可以停用并重新启用。实测 `crop` 经「停用效果」停用、Undo / Redo、再经「启用效果」启用均成功。含「裁剪」「调色」的开关说法在到达 Q1 之前已被 N1（AG11）接管并 fail-closed，因此 T5 用通用「停用效果 / 启用效果」验证已准入的片段效果开关。
+- 与 §3.5、§5 T4 / T5 的差异：原规划写「停用曲线变速」「停用 LUT」路由到 `setEnabled enabled:false`；按文档层真实准入改为 fail-closed，并在 T4、T5 如实断言。
+
+### 7.5 T8 标记定位
+
+- P1（AG13）注释块内已有一处 `// K1 (AG8)` 字样，`indexOf('// K1 (AG8)')` 会命中该处。T8 改为从 Q1 之后查找 `// K1 (AG8). Keyframe`，断言 P1 < Q1 < K1。
+
+### 7.6 诚实边界
+
+仅云端 Linux 静态检查与串行 Flutter Widget 单测口径。不宣称物理真机、六端全量、PEC、I-023 关闭、默认导出启用 limiter、直接 RTC 可用或任意 ASS 无损往返。AG14 之后仍余 17 个未接入 Agent 对话框的已注册能力，第一组第 2 项不标完成；两组总清单全部保留。
