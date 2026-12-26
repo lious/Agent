@@ -1284,6 +1284,18 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
     });
   }
 
+  // U1 (AG18). Caption style enable / disable toggle, before S1 (AG16).
+  // Only flips SetCaptionStyle.enabled and keeps existing parameters.
+  final ag18Plan = _ag18BuildCaptionStyleTogglePlan(
+    trimmed: trimmed,
+    lower: lower,
+    json: json,
+    selectedClipIds: selectedClipIds,
+    step: ag6Step,
+    unrecognized: unrecognizedPlan,
+  );
+  if (ag18Plan != null) return ag18Plan;
+
   // S1 (AG16). Caption style set (timeline.caption.setStyle), after AG7 H6 and
   // before R1 (AG15), so style setting and style field wording is not returned
   // as unrecognized by AG15 and is not swallowed as a new caption.
@@ -4911,6 +4923,92 @@ Map<String, Object?>? _ag15BaseSpec(Map<String, dynamic> json, String captionId)
     },
     'wordHighlight': <String, Object?>{'mode': 'none'},
   };
+}
+
+// U1 (AG18). Caption style enable / disable via timeline.caption.setStyle.
+// CapCut habit: disabling keeps the stored style parameters; enabling restores
+// them. A missing entry is created only when enabling, using the inspector's
+// first closed preset. Disabling a missing entry stays unrecognized.
+TimelineEditPlan? _ag18BuildCaptionStyleTogglePlan({
+  required String trimmed,
+  required String lower,
+  required Map<String, dynamic> json,
+  required List<String>? selectedClipIds,
+  required TimelineEditPlan Function(String, String, Map<String, Object?>) step,
+  required TimelineEditPlan Function() unrecognized,
+}) {
+  final hasStyleContext = trimmed.contains('字幕样式') ||
+      lower.contains('caption style') ||
+      (trimmed.contains('字幕') && trimmed.contains('样式'));
+  if (!hasStyleContext) return null;
+  if (trimmed.contains('字幕轨')) return null;
+  if (trimmed.contains('标记') || lower.contains('marker')) return null;
+
+  final disable = trimmed.contains('停用') ||
+      trimmed.contains('禁用') ||
+      RegExp(r'\bdisable\b').hasMatch(lower);
+  final enable =
+      trimmed.contains('启用') || RegExp(r'\benable\b').hasMatch(lower);
+  if (!disable && !enable) return null;
+
+  final presetHits = _ag16PresetLabels.values.any(
+    (labels) => labels.any((label) => lower.contains(label)),
+  );
+  final mentionsFontWord = (trimmed.contains('字体') && !trimmed.contains('字体颜色')) ||
+      (RegExp(r'\bfont\b').hasMatch(lower) && !lower.contains('font color'));
+  final hasFieldWord = trimmed.contains('字号') ||
+      lower.contains('font size') ||
+      mentionsFontWord ||
+      trimmed.contains('颜色') ||
+      RegExp(r'\bcolou?r\b').hasMatch(lower) ||
+      trimmed.contains('描边') ||
+      RegExp(r'\b(outline|stroke)\b').hasMatch(lower) ||
+      trimmed.contains('底色') ||
+      trimmed.contains('背景') ||
+      trimmed.contains('加粗') ||
+      trimmed.contains('粗体') ||
+      RegExp(r'\bbold\b').hasMatch(lower) ||
+      trimmed.contains('对齐') ||
+      RegExp(r'\balign').hasMatch(lower) ||
+      trimmed.contains('位置') ||
+      RegExp(r'\bposition\b').hasMatch(lower) ||
+      presetHits;
+  if (hasFieldWord) return null;
+
+  if (disable && enable) return unrecognized();
+  if (trimmed.contains('全部') ||
+      trimmed.contains('所有') ||
+      RegExp(r'\ball\b').hasMatch(lower)) {
+    return unrecognized();
+  }
+
+  final captionId = _ag15ResolveCaptionId(trimmed, json, selectedClipIds);
+  if (captionId == null) return unrecognized();
+
+  Map<String, dynamic>? existing;
+  try {
+    existing = readProjectCaptionStyle(json, captionId);
+  } catch (_) {
+    return unrecognized();
+  }
+
+  if (existing == null) {
+    if (!enable) return unrecognized();
+    return step('u1-caption-style-toggle', 'timeline.caption.setStyle', {
+      'captionId': captionId,
+      'parameters': Map<String, Object?>.from(_ag16Presets['clean_white']!),
+      'enabled': true,
+    });
+  }
+
+  final parameters = existing['parameters'] is Map
+      ? Map<String, Object?>.from(existing['parameters'] as Map)
+      : <String, Object?>{};
+  return step('u1-caption-style-toggle', 'timeline.caption.setStyle', {
+    'captionId': captionId,
+    'parameters': parameters,
+    'enabled': enable,
+  });
 }
 
 // S1 (AG16). Caption style set via timeline.caption.setStyle.
