@@ -27,10 +27,14 @@ class AudioEnvelopeLoudnessStrip extends StatefulWidget {
     super.key,
     required this.controller,
     this.loudnessController,
+    this.onSummaryCopied,
   });
 
   final ProfessionalWorkbenchController controller;
   final EditorLoudnessMeterController? loudnessController;
+  final ValueChanged<String>? onSummaryCopied;
+
+  static const Key statusBadgeKey = Key('a26-envelope-status-badge');
 
   static const fadeIn500msKey = Key('a6-fade-in-500ms');
   static const fadeIn1000msKey = Key('a6-fade-in-1000ms');
@@ -136,13 +140,42 @@ class _AudioEnvelopeLoudnessStripState
   bool _copiedSummary = false;
 
   @override
+  void initState() {
+    super.initState();
+    widget.controller.session.addListener(_onExternalChange);
+    widget.loudnessController?.addListener(_onExternalChange);
+  }
+
+  @override
   void didUpdateWidget(covariant AudioEnvelopeLoudnessStrip oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.session.removeListener(_onExternalChange);
+      widget.controller.session.addListener(_onExternalChange);
       _selectedTrackId = null;
       _feedbackText = null;
       _feedbackIsError = false;
       _copiedSummary = false;
+    }
+    if (oldWidget.loudnessController != widget.loudnessController) {
+      oldWidget.loudnessController?.removeListener(_onExternalChange);
+      widget.loudnessController?.addListener(_onExternalChange);
+      _copiedSummary = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.session.removeListener(_onExternalChange);
+    widget.loudnessController?.removeListener(_onExternalChange);
+    super.dispose();
+  }
+
+  void _onExternalChange() {
+    if (_copiedSummary && mounted) {
+      setState(() {
+        _copiedSummary = false;
+      });
     }
   }
 
@@ -478,9 +511,9 @@ class _AudioEnvelopeLoudnessStripState
     );
   }
 
-  Future<void> _copyDiagnosticsSummary(String summaryText) async {
-    await Clipboard.setData(ClipboardData(text: summaryText));
-    if (!mounted) return;
+  void _copyDiagnosticsSummary(String summaryText) {
+    Clipboard.setData(ClipboardData(text: summaryText));
+    widget.onSummaryCopied?.call(summaryText);
     setState(() {
       _copiedSummary = true;
     });
@@ -501,34 +534,47 @@ class _AudioEnvelopeLoudnessStripState
     final fg = (active || danger)
         ? const Color(EditingBayTokens.onAccent)
         : const Color(EditingBayTokens.textPrimary);
-    return ConstrainedBox(
-      constraints: const BoxConstraints(
-        minWidth: EditingBayTokens.minTouch,
-        minHeight: EditingBayTokens.minTouch,
-      ),
-      child: TextButton(
-        key: key,
-        onPressed: onPressed,
-        style: TextButton.styleFrom(
-          backgroundColor: bg,
-          foregroundColor: fg,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          minimumSize: const Size(
-            EditingBayTokens.minTouch,
-            EditingBayTokens.minTouch,
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        selected: active,
+        enabled: true,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minWidth: EditingBayTokens.minTouch,
+            minHeight: EditingBayTokens.minTouch,
           ),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-            side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+          child: TextButton(
+            key: key,
+            onPressed: onPressed,
+            style: TextButton.styleFrom(
+              backgroundColor: bg,
+              foregroundColor: fg,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              minimumSize: const Size(
+                EditingBayTokens.minTouch,
+                EditingBayTokens.minTouch,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius:
+                    BorderRadius.circular(EditingBayTokens.cardRadius),
+                side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+              ),
+            ),
+            child: Text(label, softWrap: false),
           ),
         ),
-        child: Text(label, softWrap: false),
       ),
     );
   }
 
-  Widget _badge(String text, {Key? key, required int colorToken}) {
-    return Container(
+  Widget _badge(
+    String text, {
+    Key? key,
+    required int colorToken,
+    bool liveRegion = false,
+  }) {
+    final badge = Container(
       key: key,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
@@ -544,6 +590,8 @@ class _AudioEnvelopeLoudnessStripState
         ),
       ),
     );
+    if (!liveRegion) return badge;
+    return Semantics(liveRegion: true, child: badge);
   }
 
   Widget _buildLoudnessCard({required String diagnosticsSummary}) {
@@ -556,14 +604,16 @@ class _AudioEnvelopeLoudnessStripState
             'True Peak ${reading.truePeakDbTp?.toStringAsFixed(1) ?? '--'} dBTP · '
             'GR ${(report?.maxGainReductionDb ?? 0.0).toStringAsFixed(1)} dB';
 
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.surfaceRaised),
+    return Material(
+      color: const Color(EditingBayTokens.surfaceRaised),
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-        border: Border.all(color: const Color(EditingBayTokens.hairline)),
+        side: const BorderSide(color: Color(EditingBayTokens.hairline)),
       ),
-      child: Column(
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Wrap(
@@ -589,6 +639,7 @@ class _AudioEnvelopeLoudnessStripState
                   '已复制确定性音频摘要',
                   key: AudioEnvelopeLoudnessStrip.copiedBadgeKey,
                   colorToken: EditingBayTokens.statusOk,
+                  liveRegion: true,
                 ),
             ],
           ),
@@ -610,6 +661,7 @@ class _AudioEnvelopeLoudnessStripState
             ],
           ),
         ],
+        ),
       ),
     );
   }
@@ -677,14 +729,39 @@ class _AudioEnvelopeLoudnessStripState
             ? EditingBayTokens.statusError
             : EditingBayTokens.accent;
 
-        return Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: const Color(EditingBayTokens.surface),
+        final String statusLabel;
+        final int statusColorToken;
+        if (ambiguousSelection) {
+          statusLabel = '状态：多选歧义（请单选音频片段）';
+          statusColorToken = EditingBayTokens.statusError;
+        } else if (masterMuted) {
+          statusLabel = '状态：主总线已静音';
+          statusColorToken = EditingBayTokens.statusWarn;
+        } else if (masterGainDb > 0.0 ||
+            (lc?.lastReading?.truePeakDbTp ?? -99.0) > -1.0) {
+          statusLabel = '状态：主总线电平告警';
+          statusColorToken = EditingBayTokens.statusWarn;
+        } else if (targetClipId == null) {
+          statusLabel = '状态：无可用音频片段';
+          statusColorToken = EditingBayTokens.textSecondary;
+        } else if (keyframeCount > 0) {
+          statusLabel = '状态：已设包络 $keyframeCount 点（就绪）';
+          statusColorToken = EditingBayTokens.statusOk;
+        } else {
+          statusLabel = '状态：待设包络（就绪）';
+          statusColorToken = EditingBayTokens.statusInfo;
+        }
+
+        return Material(
+          color: const Color(EditingBayTokens.surface),
+          shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-            border: Border.all(color: const Color(EditingBayTokens.hairline)),
+            side: const BorderSide(color: Color(EditingBayTokens.hairline)),
           ),
-          child: Column(
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Wrap(
@@ -701,9 +778,16 @@ class _AudioEnvelopeLoudnessStripState
                     ),
                   ),
                   _badge(
+                    statusLabel,
+                    key: AudioEnvelopeLoudnessStrip.statusBadgeKey,
+                    colorToken: statusColorToken,
+                    liveRegion: true,
+                  ),
+                  _badge(
                     badgeLabel,
                     key: AudioEnvelopeLoudnessStrip.targetBadgeKey,
                     colorToken: badgeColorToken,
+                    liveRegion: true,
                   ),
                 ],
               ),
@@ -926,32 +1010,35 @@ class _AudioEnvelopeLoudnessStripState
               ),
               if (_feedbackText != null) ...[
                 const SizedBox(height: 10),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(EditingBayTokens.surfaceRaised),
-                    borderRadius:
-                        BorderRadius.circular(EditingBayTokens.cardRadius),
-                    border: Border.all(
-                      color: Color(
-                        _feedbackIsError
-                            ? EditingBayTokens.statusError
-                            : EditingBayTokens.statusOk,
+                Semantics(
+                  liveRegion: true,
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(EditingBayTokens.surfaceRaised),
+                      borderRadius:
+                          BorderRadius.circular(EditingBayTokens.cardRadius),
+                      border: Border.all(
+                        color: Color(
+                          _feedbackIsError
+                              ? EditingBayTokens.statusError
+                              : EditingBayTokens.statusOk,
+                        ),
                       ),
                     ),
-                  ),
-                  child: Text(
-                    _feedbackText!,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Color(
-                        _feedbackIsError
-                            ? EditingBayTokens.statusError
-                            : EditingBayTokens.statusOk,
+                    child: Text(
+                      _feedbackText!,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Color(
+                          _feedbackIsError
+                              ? EditingBayTokens.statusError
+                              : EditingBayTokens.statusOk,
+                        ),
                       ),
                     ),
                   ),
@@ -960,6 +1047,7 @@ class _AudioEnvelopeLoudnessStripState
               const SizedBox(height: 12),
               _buildLoudnessCard(diagnosticsSummary: diagnosticsSummary),
             ],
+            ),
           ),
         );
       },
