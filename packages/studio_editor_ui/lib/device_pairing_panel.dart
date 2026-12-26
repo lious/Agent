@@ -70,6 +70,47 @@ class DevicePairingPanel extends StatefulWidget {
   /// Optional inline cross-device session & project handoff wizard (Slice X2).
   final Widget? projectHandoffPanel;
 
+  static const Key panelTileKey = Key('device-pairing-panel');
+  static const Key legacyStatusBadgeKey = Key('device-pairing-status-badge');
+  static const Key statusBadgeKey = Key(
+    'device-pairing-x31-overview-status-badge',
+  );
+  static const Key copySummaryKey = Key('device-pairing-copy-summary');
+  static const Key copiedBadgeKey = Key('device-pairing-copied-badge');
+  static const Key sectionAllKey = Key('device-pairing-section-all');
+  static const Key sectionComputeKey = Key('device-pairing-section-compute');
+  static const Key sectionHandoffKey = Key('device-pairing-section-handoff');
+
+  static const List<String> permanentHonestyLocks = <String>[
+    'directRtcAvailable=false',
+    'verifiedOnCloudLinuxOnly=true',
+    'sixPlatformVerified=false',
+    'physicalPresentationVerified=false',
+    'previewExportConsistent=false',
+  ];
+
+  static String _resolveOverviewStatusLabel({
+    required bool isWeb,
+    required bool hasNativePeerPanel,
+    required bool hasProjectHandoffPanel,
+    required ComputeSessionScheduleSnapshot snapshot,
+    ComputeLiveDiagnosticsState? diagnostics,
+  }) {
+    if (diagnostics?.hasActiveAlert ?? false) {
+      return '状态：实时告警';
+    }
+    if (snapshot.connectedPeerCount > 0) {
+      return '状态：协同在线';
+    }
+    if (isWeb) {
+      return '状态：Web受限只读';
+    }
+    if (hasNativePeerPanel || hasProjectHandoffPanel) {
+      return '状态：宿主已挂载';
+    }
+    return '状态：单机本地';
+  }
+
   static ComputeSessionScheduleSnapshot defaultStandaloneSnapshot() =>
       ComputeSessionScheduleSnapshot.fromJobs(
         sessionId: 'local-standalone',
@@ -101,7 +142,9 @@ class DevicePairingPanel extends StatefulWidget {
           'liveError=$liveError',
       'honesty: directRtcAvailable=false; '
           'sixPlatformVerified=false; '
-          'physicalPresentationVerified=false',
+          'physicalPresentationVerified=false; '
+          'verifiedOnCloudLinuxOnly=true; '
+          'previewExportConsistent=false',
     ].join('\n');
   }
 
@@ -112,6 +155,63 @@ class DevicePairingPanel extends StatefulWidget {
 class _DevicePairingPanelState extends State<DevicePairingPanel> {
   _PairingSectionFilter _section = _PairingSectionFilter.all;
   bool _copied = false;
+
+  void _onExternalListenableChanged() {
+    if (_copied && mounted) {
+      setState(() => _copied = false);
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    widget.computeScheduleListenable?.addListener(_onExternalListenableChanged);
+    widget.computeLiveDiagnosticsListenable?.addListener(
+      _onExternalListenableChanged,
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant DevicePairingPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.computeScheduleListenable !=
+        oldWidget.computeScheduleListenable) {
+      oldWidget.computeScheduleListenable?.removeListener(
+        _onExternalListenableChanged,
+      );
+      widget.computeScheduleListenable?.addListener(
+        _onExternalListenableChanged,
+      );
+      _copied = false;
+    }
+    if (widget.computeLiveDiagnosticsListenable !=
+        oldWidget.computeLiveDiagnosticsListenable) {
+      oldWidget.computeLiveDiagnosticsListenable?.removeListener(
+        _onExternalListenableChanged,
+      );
+      widget.computeLiveDiagnosticsListenable?.addListener(
+        _onExternalListenableChanged,
+      );
+      _copied = false;
+    }
+    if (widget.computeSchedule != oldWidget.computeSchedule ||
+        widget.isWeb != oldWidget.isWeb ||
+        widget.nativePeerPanel != oldWidget.nativePeerPanel ||
+        widget.projectHandoffPanel != oldWidget.projectHandoffPanel) {
+      _copied = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.computeScheduleListenable?.removeListener(
+      _onExternalListenableChanged,
+    );
+    widget.computeLiveDiagnosticsListenable?.removeListener(
+      _onExternalListenableChanged,
+    );
+    super.dispose();
+  }
 
   void _selectSection(_PairingSectionFilter next) {
     if (_section == next && !_copied) return;
@@ -181,7 +281,11 @@ class _DevicePairingPanelState extends State<DevicePairingPanel> {
     required _PairingSectionFilter value,
   }) {
     final active = _section == value;
-    return OutlinedButton(
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        selected: active,
+        child: OutlinedButton(
       key: key,
       onPressed: () => _selectSection(value),
       style: OutlinedButton.styleFrom(
@@ -202,6 +306,8 @@ class _DevicePairingPanelState extends State<DevicePairingPanel> {
         ),
       ),
       child: Text(label),
+    )
+      ),
     );
   }
 
@@ -215,8 +321,10 @@ class _DevicePairingPanelState extends State<DevicePairingPanel> {
         : (snapshot.connectedPeerCount > 0
               ? const Color(EditingBayTokens.statusOk)
               : const Color(EditingBayTokens.hairline));
-    return Container(
-      key: const Key('device-pairing-status-badge'),
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+      key: DevicePairingPanel.legacyStatusBadgeKey,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: const Color(EditingBayTokens.surface),
@@ -230,6 +338,47 @@ class _DevicePairingPanelState extends State<DevicePairingPanel> {
         style: const TextStyle(
           color: Color(EditingBayTokens.textPrimary),
           fontSize: 12,
+        ),
+      ),
+    ),
+    );
+  }
+
+  Widget _buildOverviewStatusBadge(
+    ComputeSessionScheduleSnapshot snapshot,
+    ComputeLiveDiagnosticsState? diagnostics,
+  ) {
+    final label = DevicePairingPanel._resolveOverviewStatusLabel(
+      isWeb: widget.isWeb,
+      hasNativePeerPanel: widget.nativePeerPanel != null,
+      hasProjectHandoffPanel: widget.projectHandoffPanel != null,
+      snapshot: snapshot,
+      diagnostics: diagnostics,
+    );
+    final color = switch (label) {
+      '状态：实时告警' => EditingBayTokens.statusError,
+      '状态：协同在线' => EditingBayTokens.statusOk,
+      '状态：Web受限只读' => EditingBayTokens.statusWarn,
+      '状态：宿主已挂载' => EditingBayTokens.statusInfo,
+      _ => EditingBayTokens.textSecondary,
+    };
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        key: DevicePairingPanel.statusBadgeKey,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: const Color(EditingBayTokens.surfaceRaised),
+          borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+          border: Border.all(color: Color(color)),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: Color(color),
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
     );
@@ -247,45 +396,55 @@ class _DevicePairingPanelState extends State<DevicePairingPanel> {
           runSpacing: 8,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
+            _buildOverviewStatusBadge(snapshot, diagnostics),
             _buildStatusBadge(snapshot, diagnostics),
-            OutlinedButton.icon(
-              key: const Key('device-pairing-copy-summary'),
-              onPressed: () => _copySummary(snapshot, diagnostics),
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(
-                  EditingBayTokens.minTouch,
-                  EditingBayTokens.minTouch,
-                ),
-                backgroundColor: const Color(EditingBayTokens.surface),
-                foregroundColor: const Color(EditingBayTokens.textPrimary),
-                side: const BorderSide(
-                  color: Color(EditingBayTokens.hairline),
+            MergeSemantics(
+              child: Semantics(
+                button: true,
+                selected: _copied,
+                child: OutlinedButton.icon(
+                  key: DevicePairingPanel.copySummaryKey,
+                  onPressed: () => _copySummary(snapshot, diagnostics),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(
+                      EditingBayTokens.minTouch,
+                      EditingBayTokens.minTouch,
+                    ),
+                    backgroundColor: const Color(EditingBayTokens.surface),
+                    foregroundColor: const Color(EditingBayTokens.textPrimary),
+                    side: const BorderSide(
+                      color: Color(EditingBayTokens.hairline),
+                    ),
+                  ),
+                  icon: const Icon(Icons.copy, size: 16),
+                  label: const Text('复制配对摘要'),
                 ),
               ),
-              icon: const Icon(Icons.copy, size: 16),
-              label: const Text('复制配对摘要'),
             ),
             if (_copied)
-              Container(
-                key: const Key('device-pairing-copied-badge'),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(EditingBayTokens.surface),
-                  borderRadius: BorderRadius.circular(
-                    EditingBayTokens.cardRadius,
+              Semantics(
+                liveRegion: true,
+                child: Container(
+                  key: DevicePairingPanel.copiedBadgeKey,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
                   ),
-                  border: Border.all(
-                    color: const Color(EditingBayTokens.statusOk),
+                  decoration: BoxDecoration(
+                    color: const Color(EditingBayTokens.surface),
+                    borderRadius: BorderRadius.circular(
+                      EditingBayTokens.cardRadius,
+                    ),
+                    border: Border.all(
+                      color: const Color(EditingBayTokens.statusOk),
+                    ),
                   ),
-                ),
-                child: const Text(
-                  '已复制配对摘要',
-                  style: TextStyle(
-                    color: Color(EditingBayTokens.statusOk),
-                    fontSize: 12,
+                  child: const Text(
+                    '已复制配对摘要',
+                    style: TextStyle(
+                      color: Color(EditingBayTokens.statusOk),
+                      fontSize: 12,
+                    ),
                   ),
                 ),
               ),
@@ -297,17 +456,17 @@ class _DevicePairingPanelState extends State<DevicePairingPanel> {
           runSpacing: 8,
           children: [
             _buildSectionChip(
-              key: const Key('device-pairing-section-all'),
+              key: DevicePairingPanel.sectionAllKey,
               label: '全部',
               value: _PairingSectionFilter.all,
             ),
             _buildSectionChip(
-              key: const Key('device-pairing-section-compute'),
+              key: DevicePairingPanel.sectionComputeKey,
               label: '配对与调度',
               value: _PairingSectionFilter.compute,
             ),
             _buildSectionChip(
-              key: const Key('device-pairing-section-handoff'),
+              key: DevicePairingPanel.sectionHandoffKey,
               label: '工程交接',
               value: _PairingSectionFilter.handoff,
             ),
@@ -342,7 +501,7 @@ class _DevicePairingPanelState extends State<DevicePairingPanel> {
           children: [
             if (showHonestyTile)
               ListTile(
-                key: const Key('device-pairing-panel'),
+                key: DevicePairingPanel.panelTileKey,
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(
                   Icons.devices_other,
@@ -420,6 +579,7 @@ class _DevicePairingPanelState extends State<DevicePairingPanel> {
             const SizedBox(height: 8),
             Material(
               key: const Key('device-pairing-handoff-empty'),
+              clipBehavior: Clip.antiAlias,
               color: const Color(EditingBayTokens.surfaceRaised),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(
