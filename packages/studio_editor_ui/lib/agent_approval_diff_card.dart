@@ -496,15 +496,32 @@ class AgentTimelinePlanApprovalCard extends StatelessWidget {
 
 
 /// Web-safe [TimelineEditPort] bound directly to the live workbench
+
+/// Reads the live workbench document. [ProfessionalNleAdapter.nleDocument]
+/// rebuilds each clip's sourceRange / linear rate from microsecond session
+/// values, which cannot represent a speed-curve average rate such as the
+/// 英雄时刻 preset's 11/12 exactly, so reading it back after such a curve is
+/// applied throws TIME_MAP_MISMATCH. In that case fall back to the stored
+/// document JSON, which is the exact result written by applyEdit.
+ProjectDocument _ag17LiveWorkbenchDocument(DesktopWorkbenchSession session) {
+  try {
+    return session.professional.nleDocument;
+  } on StudioException {
+    final stored = session.professional.data['nleDocument'];
+    if (stored is! Map) rethrow;
+    return ProjectDocument.fromJson(Map<String, dynamic>.from(stored));
+  }
+}
+
 /// [DesktopWorkbenchSession] so approved Agent plans mutate `nleDocument`
 /// and share the official 1-step Undo/Redo stack.
 final class WorkbenchTimelineEditPort implements TimelineEditPort {
   WorkbenchTimelineEditPort(
     this.session, {
     this.supportsCompound = true,
-  }) : _revision = session.professional.nleDocument.revision,
+  }) : _revision = _ag17LiveWorkbenchDocument(session).revision,
        _lastKnownContentHash = _contentHashIgnoringRevision(
-         session.professional.nleDocument,
+         _ag17LiveWorkbenchDocument(session),
        );
 
   final DesktopWorkbenchSession session;
@@ -519,8 +536,16 @@ final class WorkbenchTimelineEditPort implements TimelineEditPort {
     return ProjectDocument.fromJson(json).canonicalJson;
   }
 
+  /// Reads the live workbench document. [ProfessionalNleAdapter.nleDocument]
+  /// rebuilds each clip's sourceRange / linear rate from microsecond session
+  /// values, which cannot represent a speed-curve average rate such as the
+  /// 英雄时刻 preset's 11/12 exactly, so reading it back after such a curve is
+  /// applied throws TIME_MAP_MISMATCH. In that case fall back to the stored
+  /// document JSON, which is the exact result written by applyEdit.
+  ProjectDocument _liveDocument() => _ag17LiveWorkbenchDocument(session);
+
   void _syncExternalEdits() {
-    final raw = session.professional.nleDocument;
+    final raw = _liveDocument();
     final hash = _contentHashIgnoringRevision(raw);
     if (hash != _lastKnownContentHash) {
       _revision = _revision + BigInt.one;
@@ -536,7 +561,7 @@ final class WorkbenchTimelineEditPort implements TimelineEditPort {
   @override
   ProjectDocument get current {
     _syncExternalEdits();
-    return _withRevision(session.professional.nleDocument);
+    return _withRevision(_liveDocument());
   }
 
   @override
@@ -567,9 +592,9 @@ final class WorkbenchTimelineEditPort implements TimelineEditPort {
     }
     _revision = _revision + BigInt.one;
     _lastKnownContentHash = _contentHashIgnoringRevision(
-      session.professional.nleDocument,
+      _liveDocument(),
     );
-    return _withRevision(session.professional.nleDocument);
+    return _withRevision(_liveDocument());
   }
 
   @override
@@ -587,9 +612,9 @@ final class WorkbenchTimelineEditPort implements TimelineEditPort {
     session.undo();
     _revision = _revision + BigInt.one;
     _lastKnownContentHash = _contentHashIgnoringRevision(
-      session.professional.nleDocument,
+      _liveDocument(),
     );
-    return _withRevision(session.professional.nleDocument);
+    return _withRevision(_liveDocument());
   }
 
   @override
@@ -607,9 +632,9 @@ final class WorkbenchTimelineEditPort implements TimelineEditPort {
     session.redo();
     _revision = _revision + BigInt.one;
     _lastKnownContentHash = _contentHashIgnoringRevision(
-      session.professional.nleDocument,
+      _liveDocument(),
     );
-    return _withRevision(session.professional.nleDocument);
+    return _withRevision(_liveDocument());
   }
 }
 
@@ -1369,6 +1394,19 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
     unrecognized: unrecognizedPlan,
   );
   if (ag13Plan != null) return ag13Plan;
+
+  // T1 (AG17). Set speed curve presets (timeline.effect.setSpeedCurve), placed
+  // after P1 (AG13) and before Q1 (AG14), so a closed preset request is routed
+  // before AG14 returns unrecognized for set-curve wording. Removal, enable /
+  // disable, keyframe, LUT and curve wording without exactly one preset yield.
+  final ag17Plan = _ag17BuildSpeedCurveSetPlan(
+    trimmed: trimmed,
+    lower: lower,
+    selected: ag5ValidSelected,
+    step: ag6Step,
+    unrecognized: unrecognizedPlan,
+  );
+  if (ag17Plan != null) return ag17Plan;
 
   // Q1 (AG14). Remove speed curve, remove sequence file LUT, and effect
   // enable / disable (placed after P1 AG13 and before K1 AG8, so
@@ -5394,4 +5432,117 @@ _Ag16Edits? _ag16ParseFields(
   }
 
   return edits;
+}
+
+// T1 (AG17). Closed speed-curve presets, copied 1:1 from the inspector table
+// speedCurvePresets (normalized u in [0, 1]). Rational Q only.
+final List<(String, List<(Q, Q)>)> _ag17SpeedCurvePresets = [
+  ('匀速', [(Q.of(0), Q.of(1)), (Q.of(1), Q.of(1))]),
+  ('缓入加速', [(Q.of(0), Q.of(1, 4)), (Q.of(1, 2), Q.of(1)), (Q.of(1), Q.of(2))]),
+  ('高潮减速', [(Q.of(0), Q.of(2)), (Q.of(2, 3), Q.of(1)), (Q.of(1), Q.of(1, 2))]),
+  (
+    '蒙太奇快切',
+    [
+      (Q.of(0), Q.of(1)),
+      (Q.of(1, 4), Q.of(3)),
+      (Q.of(1, 2), Q.of(3)),
+      (Q.of(3, 4), Q.of(1)),
+      (Q.of(1), Q.of(1)),
+    ],
+  ),
+  (
+    '英雄时刻',
+    [
+      (Q.of(0), Q.of(1)),
+      (Q.of(1, 3), Q.of(1)),
+      (Q.of(1, 2), Q.of(1, 2)),
+      (Q.of(2, 3), Q.of(1)),
+      (Q.of(1), Q.of(1)),
+    ],
+  ),
+  (
+    '子弹时间',
+    [
+      (Q.of(0), Q.of(1)),
+      (Q.of(1, 4), Q.of(1)),
+      (Q.of(1, 3), Q.of(1, 4)),
+      (Q.of(2, 3), Q.of(1, 4)),
+      (Q.of(3, 4), Q.of(1)),
+      (Q.of(1), Q.of(1)),
+    ],
+  ),
+];
+
+final RegExp _ag17SpeedCurveRe = RegExp(
+  r'曲线变速|变速曲线|speed\s*curve',
+  caseSensitive: false,
+);
+final RegExp _ag17CaptionWordRe = RegExp(
+  r'字幕|caption|subtitle',
+  caseSensitive: false,
+);
+final RegExp _ag17MarkerWordRe = RegExp(r'标记|marker', caseSensitive: false);
+final RegExp _ag17MaskWordRe = RegExp(r'蒙版|mask', caseSensitive: false);
+final RegExp _ag17RemoveRe = RegExp(
+  r'删除|删掉|移除|去掉|清除|remove|delete|clear',
+  caseSensitive: false,
+);
+final RegExp _ag17SwitchRe = RegExp(
+  r'启用|停用|禁用|旁路|打开|enable|disable|bypass',
+  caseSensitive: false,
+);
+final RegExp _ag17KeyframeRe = RegExp(r'关键帧|keyframe', caseSensitive: false);
+final RegExp _ag17LutWordRe = RegExp(r'lut|滤镜|\.cube', caseSensitive: false);
+final RegExp _ag17BatchRe = RegExp(r'全部|所有|all', caseSensitive: false);
+
+/// T1 (AG17). Returns null when the prompt is not a speed-curve preset set
+/// request, so AG14 and later branches keep their existing behavior.
+TimelineEditPlan? _ag17BuildSpeedCurveSetPlan({
+  required String trimmed,
+  required String lower,
+  required List<({String id, String kind, Map item})> selected,
+  required TimelineEditPlan Function(String, String, Map<String, Object?>) step,
+  required TimelineEditPlan Function() unrecognized,
+}) {
+  if (!_ag17SpeedCurveRe.hasMatch(trimmed)) return null;
+  if (_ag17CaptionWordRe.hasMatch(trimmed)) return null;
+  if (_ag17MarkerWordRe.hasMatch(trimmed)) return null;
+  if (_ag17MaskWordRe.hasMatch(trimmed)) return null;
+  if (_ag17RemoveRe.hasMatch(trimmed)) return null;
+  if (_ag17SwitchRe.hasMatch(trimmed)) return null;
+  if (_ag17KeyframeRe.hasMatch(trimmed)) return null;
+  if (_ag17LutWordRe.hasMatch(trimmed)) return null;
+
+  final hits = [
+    for (final preset in _ag17SpeedCurvePresets)
+      if (trimmed.contains(preset.$1)) preset,
+  ];
+  if (hits.isEmpty) return null;
+  if (hits.length >= 2) return unrecognized();
+  if (_ag17BatchRe.hasMatch(trimmed) || _ag17BatchRe.hasMatch(lower)) {
+    return unrecognized();
+  }
+
+  final target = _ag14SingleVideo(selected);
+  if (target == null) return unrecognized();
+
+  Q duration;
+  try {
+    final range = target.item['timelineRange'];
+    if (range is! Map || range['duration'] == null) return unrecognized();
+    duration = Q.fromJson(range['duration']);
+  } catch (_) {
+    return unrecognized();
+  }
+  if (duration <= Q.of(0)) return unrecognized();
+
+  final points = <Map<String, Object?>>[
+    for (final p in hits.single.$2)
+      {'u': (p.$1 * duration).toJson(), 'rate': p.$2.toJson()},
+  ];
+  return step(
+    's1-effect-set-speed-curve',
+    'timeline.effect.setSpeedCurve',
+    {'clipId': target.id, 'points': points},
+  );
 }
