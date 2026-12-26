@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_document/studio_document.dart' as doc;
 
@@ -35,6 +36,50 @@ class CaptionBilingualExportPanel extends StatefulWidget {
   final doc.CaptionDirection initialSecondaryDirection;
   final CaptionBilingualFontPreset initialFontPreset;
 
+  static const Key statusBadgeKey = Key('c7-bilingual-status-badge');
+  static const Key emptyCardKey = Key('c7-bilingual-empty-card');
+  static const Key copySummaryButtonKey = Key('c7-bilingual-copy-summary');
+  static const Key copiedBadgeKey = Key('c7-bilingual-copied-badge');
+
+  static const List<String> permanentHonestyLocks = <String>[
+    'sidecarOnlyNoBurnIn=true',
+    'timelineReadOnlyNoMutation=true',
+    'arbitraryAssLosslessRoundtrip=false',
+    'previewExportConsistent=false',
+    'sixPlatformHardwareVerified=false',
+    'verifiedOnLinuxOnly=true',
+  ];
+
+  static String buildDeterministicBilingualSummary({
+    required String primaryLanguage,
+    required String secondaryLanguage,
+    required doc.CaptionDirection secondaryDirection,
+    required doc.BilingualStack stack,
+    required CaptionBilingualFontPreset fontPreset,
+    required int cueCount,
+    required int filledSecondaryCount,
+    required int blockingCount,
+    required int warningCount,
+    required String? errorCode,
+  }) {
+    final buffer = StringBuffer()
+      ..writeln('panel=CaptionBilingualExportPanel')
+      ..writeln('primaryLanguage=$primaryLanguage')
+      ..writeln('secondaryLanguage=$secondaryLanguage')
+      ..writeln('secondaryDirection=${secondaryDirection.name}')
+      ..writeln('stack=${stack.name}')
+      ..writeln('fontPreset=${fontPreset.name}')
+      ..writeln('cueCount=$cueCount')
+      ..writeln('filledSecondaryCount=$filledSecondaryCount')
+      ..writeln('blockingCount=$blockingCount')
+      ..writeln('warningCount=$warningCount')
+      ..writeln('errorCode=${errorCode ?? "none"}');
+    for (final lock in permanentHonestyLocks) {
+      buffer.writeln(lock);
+    }
+    return buffer.toString().trimRight();
+  }
+
   @override
   State<CaptionBilingualExportPanel> createState() =>
       _CaptionBilingualExportPanelState();
@@ -49,6 +94,7 @@ class _CaptionBilingualExportPanelState
 
   final Map<String, TextEditingController> _secondaryControllers =
       <String, TextEditingController>{};
+  bool _copiedSummary = false;
 
   @override
   void initState() {
@@ -67,6 +113,7 @@ class _CaptionBilingualExportPanelState
     if (oldWidget.controller != widget.controller) {
       oldWidget.controller.session.removeListener(_onSessionChanged);
       widget.controller.session.addListener(_onSessionChanged);
+      _copiedSummary = false;
       _syncControllersWithDocument();
     }
   }
@@ -84,7 +131,9 @@ class _CaptionBilingualExportPanelState
   void _onSessionChanged() {
     if (!mounted) return;
     _syncControllersWithDocument();
-    setState(() {});
+    setState(() {
+      _copiedSummary = false;
+    });
   }
 
   List<doc.CaptionCue> _readSortedCues() {
@@ -240,22 +289,25 @@ class _CaptionBilingualExportPanelState
         secondaryDirection: _secondaryDirection,
       );
       final layoutReq = _buildLayoutRequest(cues);
-      final layoutResult = const doc.BilingualSafeAreaLayout().layout(layoutReq);
+      final layoutResult = const doc.BilingualSafeAreaLayout().layout(
+        layoutReq,
+      );
       final fontPolicy = _buildFontPolicy();
-      final reports = <doc.CaptionFormat, doc.BilingualCaptionSidecarAuditReport>{
-        for (final fmt in const <doc.CaptionFormat>[
-          doc.CaptionFormat.srt,
-          doc.CaptionFormat.vtt,
-          doc.CaptionFormat.ass,
-        ])
-          fmt: doc.auditBilingualCaptionSidecar(
-            track,
-            fmt,
-            stack: _stack,
-            fontPolicy: fontPolicy,
-            layoutRequest: layoutReq,
-          ),
-      };
+      final reports =
+          <doc.CaptionFormat, doc.BilingualCaptionSidecarAuditReport>{
+            for (final fmt in const <doc.CaptionFormat>[
+              doc.CaptionFormat.srt,
+              doc.CaptionFormat.vtt,
+              doc.CaptionFormat.ass,
+            ])
+              fmt: doc.auditBilingualCaptionSidecar(
+                track,
+                fmt,
+                stack: _stack,
+                fontPolicy: fontPolicy,
+                layoutRequest: layoutReq,
+              ),
+          };
       return _BilingualAuditBundle(
         primaryLanguage: primaryLang,
         track: track,
@@ -283,26 +335,188 @@ class _CaptionBilingualExportPanelState
     final fg = selected
         ? const Color(EditingBayTokens.onAccent)
         : const Color(EditingBayTokens.textPrimary);
-    return ConstrainedBox(
-      constraints: const BoxConstraints(
-        minWidth: EditingBayTokens.minTouch,
-        minHeight: EditingBayTokens.minTouch,
-      ),
-      child: OutlinedButton(
-        key: key,
-        onPressed: onPressed,
-        style: OutlinedButton.styleFrom(
-          backgroundColor: bg,
-          foregroundColor: fg,
-          side: BorderSide(
-            color: selected
-                ? const Color(EditingBayTokens.accent)
-                : const Color(EditingBayTokens.hairline),
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        enabled: true,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minWidth: EditingBayTokens.minTouch,
+            minHeight: EditingBayTokens.minTouch,
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: OutlinedButton(
+            key: key,
+            onPressed: onPressed,
+            style: OutlinedButton.styleFrom(
+              backgroundColor: bg,
+              foregroundColor: fg,
+              side: BorderSide(
+                color: selected
+                    ? const Color(EditingBayTokens.accent)
+                    : const Color(EditingBayTokens.hairline),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            ),
+            child: Text(label),
+          ),
         ),
-        child: Text(label),
       ),
+    );
+  }
+
+  ({int blockingCount, int warningCount}) _countAuditIssues(
+    _BilingualAuditBundle bundle,
+  ) {
+    final reports = bundle.reports;
+    if (reports == null) {
+      return (blockingCount: bundle.errorCode != null ? 1 : 0, warningCount: 0);
+    }
+    var blocking = bundle.errorCode != null ? 1 : 0;
+    var warnings = 0;
+    for (final report in reports.values) {
+      blocking += report.blockingIssues.length;
+      warnings += report.exportWarnings.length + report.importWarnings.length;
+    }
+    return (blockingCount: blocking, warningCount: warnings);
+  }
+
+  Widget _buildStatusBadge({
+    required bool isEmpty,
+    required int blockingCount,
+    required int warningCount,
+  }) {
+    final String label;
+    final int tone;
+    if (isEmpty) {
+      label = '状态：无字幕';
+      tone = EditingBayTokens.textSecondary;
+    } else if (blockingCount > 0) {
+      label = '状态：审计异常';
+      tone = EditingBayTokens.statusError;
+    } else if (warningCount > 0) {
+      label = '状态：存在警告';
+      tone = EditingBayTokens.statusWarn;
+    } else {
+      label = '状态：侧车就绪';
+      tone = EditingBayTokens.statusOk;
+    }
+
+    return Semantics(
+      liveRegion: true,
+      label: label,
+      child: Container(
+        key: CaptionBilingualExportPanel.statusBadgeKey,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: const Color(EditingBayTokens.surfaceRaised),
+          border: Border.all(color: Color(tone)),
+          borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: Color(tone),
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCopySummaryControls({
+    required List<doc.CaptionCue> cues,
+    required _BilingualAuditBundle bundle,
+    required int blockingCount,
+    required int warningCount,
+  }) {
+    var filledSecondary = 0;
+    for (final cue in cues) {
+      final ctrl = _secondaryControllers[cue.id];
+      if (ctrl != null && ctrl.text.trim().isNotEmpty) {
+        filledSecondary++;
+      }
+    }
+    final summaryText =
+        CaptionBilingualExportPanel.buildDeterministicBilingualSummary(
+          primaryLanguage: bundle.primaryLanguage,
+          secondaryLanguage: _secondaryLanguage,
+          secondaryDirection: _secondaryDirection,
+          stack: _stack,
+          fontPreset: _fontPreset,
+          cueCount: cues.length,
+          filledSecondaryCount: filledSecondary,
+          blockingCount: blockingCount,
+          warningCount: warningCount,
+          errorCode: bundle.errorCode,
+        );
+
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        MergeSemantics(
+          child: Semantics(
+            button: true,
+            enabled: true,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minWidth: EditingBayTokens.minTouch,
+                minHeight: EditingBayTokens.minTouch,
+              ),
+              child: OutlinedButton(
+                key: CaptionBilingualExportPanel.copySummaryButtonKey,
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: summaryText));
+                  setState(() {
+                    _copiedSummary = true;
+                  });
+                },
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: const Color(EditingBayTokens.surfaceRaised),
+                  foregroundColor: const Color(EditingBayTokens.textPrimary),
+                  side: const BorderSide(
+                    color: Color(EditingBayTokens.hairline),
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                ),
+                child: const Text('复制审计摘要'),
+              ),
+            ),
+          ),
+        ),
+        if (_copiedSummary)
+          Semantics(
+            liveRegion: true,
+            label: '已复制双语审计摘要',
+            child: Container(
+              key: CaptionBilingualExportPanel.copiedBadgeKey,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: const Color(EditingBayTokens.surfaceRaised),
+                border: Border.all(
+                  color: const Color(EditingBayTokens.statusOk),
+                ),
+                borderRadius: BorderRadius.circular(
+                  EditingBayTokens.cardRadius,
+                ),
+              ),
+              child: const Text(
+                '已复制',
+                style: TextStyle(
+                  color: Color(EditingBayTokens.statusOk),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 
@@ -331,6 +545,7 @@ class _CaptionBilingualExportPanelState
   Widget build(BuildContext context) {
     final cues = _readSortedCues();
     final bundle = _computeAudit(cues);
+    final counts = _countAuditIssues(bundle);
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -342,13 +557,32 @@ class _CaptionBilingualExportPanelState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            '双语字幕对照与旁路导出审计（SRT / VTT / ASS）',
-            style: TextStyle(
-              color: Color(EditingBayTokens.textPrimary),
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-            ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              const Text(
+                '双语字幕对照与旁路导出审计（SRT / VTT / ASS）',
+                style: TextStyle(
+                  color: Color(EditingBayTokens.textPrimary),
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              _buildStatusBadge(
+                isEmpty: cues.isEmpty,
+                blockingCount: counts.blockingCount,
+                warningCount: counts.warningCount,
+              ),
+              if (cues.isNotEmpty)
+                _buildCopySummaryControls(
+                  cues: cues,
+                  bundle: bundle,
+                  blockingCount: counts.blockingCount,
+                  warningCount: counts.warningCount,
+                ),
+            ],
           ),
           const SizedBox(height: 6),
           Text(
@@ -369,66 +603,82 @@ class _CaptionBilingualExportPanelState
                 key: const Key('c7-stack-secondaryBelow'),
                 label: '主上副下',
                 selected: _stack == doc.BilingualStack.secondaryBelow,
-                onPressed: () => setState(
-                  () => _stack = doc.BilingualStack.secondaryBelow,
-                ),
+                onPressed: () => setState(() {
+                  _stack = doc.BilingualStack.secondaryBelow;
+                  _copiedSummary = false;
+                }),
               ),
               _buildToggleChip(
                 key: const Key('c7-stack-primaryBelow'),
                 label: '副上主下',
                 selected: _stack == doc.BilingualStack.primaryBelow,
-                onPressed: () =>
-                    setState(() => _stack = doc.BilingualStack.primaryBelow),
+                onPressed: () => setState(() {
+                  _stack = doc.BilingualStack.primaryBelow;
+                  _copiedSummary = false;
+                }),
               ),
               _buildToggleChip(
                 key: const Key('c7-lang-en'),
                 label: '副语 EN',
                 selected: _secondaryLanguage == 'en',
-                onPressed: () => setState(() => _secondaryLanguage = 'en'),
+                onPressed: () => setState(() {
+                  _secondaryLanguage = 'en';
+                  _copiedSummary = false;
+                }),
               ),
               _buildToggleChip(
                 key: const Key('c7-lang-zh'),
                 label: '副语 ZH',
                 selected: _secondaryLanguage == 'zh',
-                onPressed: () => setState(() => _secondaryLanguage = 'zh'),
+                onPressed: () => setState(() {
+                  _secondaryLanguage = 'zh';
+                  _copiedSummary = false;
+                }),
               ),
               _buildToggleChip(
                 key: const Key('c7-lang-ar'),
                 label: '副语 AR',
                 selected: _secondaryLanguage == 'ar',
-                onPressed: () => setState(() => _secondaryLanguage = 'ar'),
+                onPressed: () => setState(() {
+                  _secondaryLanguage = 'ar';
+                  _copiedSummary = false;
+                }),
               ),
               _buildToggleChip(
                 key: const Key('c7-dir-auto'),
                 label: '方向 Auto',
                 selected: _secondaryDirection == doc.CaptionDirection.auto,
-                onPressed: () => setState(
-                  () => _secondaryDirection = doc.CaptionDirection.auto,
-                ),
+                onPressed: () => setState(() {
+                  _secondaryDirection = doc.CaptionDirection.auto;
+                  _copiedSummary = false;
+                }),
               ),
               _buildToggleChip(
                 key: const Key('c7-dir-ltr'),
                 label: '方向 LTR',
                 selected: _secondaryDirection == doc.CaptionDirection.ltr,
-                onPressed: () => setState(
-                  () => _secondaryDirection = doc.CaptionDirection.ltr,
-                ),
+                onPressed: () => setState(() {
+                  _secondaryDirection = doc.CaptionDirection.ltr;
+                  _copiedSummary = false;
+                }),
               ),
               _buildToggleChip(
                 key: const Key('c7-dir-rtl'),
                 label: '方向 RTL',
                 selected: _secondaryDirection == doc.CaptionDirection.rtl,
-                onPressed: () => setState(
-                  () => _secondaryDirection = doc.CaptionDirection.rtl,
-                ),
+                onPressed: () => setState(() {
+                  _secondaryDirection = doc.CaptionDirection.rtl;
+                  _copiedSummary = false;
+                }),
               ),
               _buildToggleChip(
                 key: const Key('c7-font-strictNone'),
                 label: 'ASS 无回退',
                 selected: _fontPreset == CaptionBilingualFontPreset.strictNone,
-                onPressed: () => setState(
-                  () => _fontPreset = CaptionBilingualFontPreset.strictNone,
-                ),
+                onPressed: () => setState(() {
+                  _fontPreset = CaptionBilingualFontPreset.strictNone;
+                  _copiedSummary = false;
+                }),
               ),
               _buildToggleChip(
                 key: const Key('c7-font-crossScriptFallback'),
@@ -436,43 +686,46 @@ class _CaptionBilingualExportPanelState
                 selected:
                     _fontPreset ==
                     CaptionBilingualFontPreset.crossScriptFallback,
-                onPressed: () => setState(
-                  () => _fontPreset =
-                      CaptionBilingualFontPreset.crossScriptFallback,
-                ),
+                onPressed: () => setState(() {
+                  _fontPreset = CaptionBilingualFontPreset.crossScriptFallback;
+                  _copiedSummary = false;
+                }),
               ),
               _buildToggleChip(
                 key: const Key('c7-font-missingRequested'),
                 label: 'ASS 缺主字体',
                 selected:
                     _fontPreset == CaptionBilingualFontPreset.missingRequested,
-                onPressed: () => setState(
-                  () =>
-                      _fontPreset = CaptionBilingualFontPreset.missingRequested,
-                ),
+                onPressed: () => setState(() {
+                  _fontPreset = CaptionBilingualFontPreset.missingRequested;
+                  _copiedSummary = false;
+                }),
               ),
             ],
           ),
           const SizedBox(height: 12),
           if (cues.isEmpty)
-            Container(
-              key: const Key('c7-empty-state'),
-              width: double.infinity,
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: const Color(EditingBayTokens.surfaceRaised),
-                border: Border.all(
-                  color: const Color(EditingBayTokens.hairline),
+            KeyedSubtree(
+              key: CaptionBilingualExportPanel.emptyCardKey,
+              child: Container(
+                key: const Key('c7-empty-state'),
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(EditingBayTokens.surfaceRaised),
+                  border: Border.all(
+                    color: const Color(EditingBayTokens.hairline),
+                  ),
+                  borderRadius: BorderRadius.circular(
+                    EditingBayTokens.cardRadius,
+                  ),
                 ),
-                borderRadius: BorderRadius.circular(
-                  EditingBayTokens.cardRadius,
-                ),
-              ),
-              child: const Text(
-                '当前时间线暂无字幕，添加字幕后可进行双语对照编辑与 SRT/VTT/ASS 旁路审计。',
-                style: TextStyle(
-                  color: Color(EditingBayTokens.textSecondary),
-                  fontSize: 12,
+                child: const Text(
+                  '当前时间线暂无字幕，添加字幕后可进行双语对照编辑与 SRT/VTT/ASS 旁路审计。',
+                  style: TextStyle(
+                    color: Color(EditingBayTokens.textSecondary),
+                    fontSize: 12,
+                  ),
                 ),
               ),
             )
@@ -630,7 +883,7 @@ class _CaptionBilingualExportPanelState
                     TextField(
                       key: Key('c7-secondary-input-${cue.id}'),
                       controller: _secondaryControllers[cue.id],
-                      onChanged: (_) => setState(() {}),
+                      onChanged: (_) => setState(() => _copiedSummary = false),
                       style: const TextStyle(
                         color: Color(EditingBayTokens.textPrimary),
                         fontSize: 12,
