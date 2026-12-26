@@ -422,7 +422,16 @@ void main() {
         await tester.pump();
         final afterAddJson = jsonEncode(session.professional.nleDocument.toJson());
         expect(afterAddJson, isNot(equals(beforeJson)));
-        expect(afterAddJson, contains('"syncLock":false'));
+        // Keyframe add must not alter any track's syncLock state
+        final beforeSyncLocks = ((jsonDecode(beforeJson)['sequences'] as List)
+                .first['tracks'] as List)
+            .map((tr) => tr['syncLock'])
+            .toList();
+        final afterSyncLocks = ((jsonDecode(afterAddJson)['sequences'] as List)
+                .first['tracks'] as List)
+            .map((tr) => tr['syncLock'])
+            .toList();
+        expect(afterSyncLocks, equals(beforeSyncLocks));
 
         session.undo();
         await tester.pump();
