@@ -65,3 +65,21 @@
 | 版本 | 日期 | 修改内容 |
 | --- | --- | --- |
 | R1 | 2026-12-26 | 初版规划提交，对齐剪映深色角色/场景装配面板、`>= 48×48dp` 触控与 3 文件边界，提请 4/4 只读审查 |
+
+---
+
+## 六、R2 编码实现与实跑证据（云端 Linux 口径）
+
+- **4/4 规划审批完成**：啾啾 ✅ + 音频 ✅ + 跨端 ✅ + 字幕导出 ✅（基于 `3c43aabc`）。
+- **纯 RED 验证**：先新增 `test/mounted_cast_panel_m29_20261226_test.dart`（不改 `lib/mounted_cast_panel.dart`），串行运行返回 `+3 -2`（T1 / T5 按预期失败，`PURE_RED_EXIT_CODE=1`）。
+- **GREEN 实跑证据**：
+  - `flutter analyze --no-pub lib/mounted_cast_panel.dart test/mounted_cast_panel_m29_20261226_test.dart` → **`No issues found!`**
+  - 串行 `flutter test --no-pub --concurrency=1`：
+    - `test/mounted_cast_panel_m29_20261226_test.dart`（`5/5`）
+    - `test/workbench/cast_persistence/cast_scenes_nle_persistence_test.dart`（`13/13`）
+    - `test/preview_export_consistency/task7_center_preview_no_cast_or_safezone_schematic_test.dart`（`2/2`）
+    - `test/strip_editing_bay_tokens_conformance_20261219_test.dart`（`3/3`）
+    - 合计 → **`23/23 All tests passed!`**
+  - 静态红线守卫：`M29_REDLINE: CLEAN`（100% Web-safe，零硬编码 `Color(0x...)`，零弹窗，零 `DateTime.now`/`Timer.`）。
+
+| R2 | 2026-12-26 | 齐 4/4 后完成纯 RED（`+3 -2`）→ GREEN（`flutter analyze` 无问题，串行回归 `23/23 All tests passed!`），补录实跑证据，提请 4/4 代码复测 |
