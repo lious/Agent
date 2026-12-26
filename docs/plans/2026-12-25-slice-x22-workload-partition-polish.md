@@ -4,7 +4,7 @@
 - **基线提交**：`d8f418f9`（`feat/studio-foundation-20261125`，已含 X21 `d8f418f9`、C19 `26bebf0c`、AG12 `8c2b41e2`、X20 `c815006f`、M25 `4be839b0`）
 - **独立工作区 / 分支**：`/workspace/studio-x22-workload-partition-polish-20261225` · `kuaduan/x22-workload-partition-polish-20261225`
 - **远端推送**：`origin push=DISABLED`（严守不推送、不变基、不合入 `main`）
-- **阶段状态**：**规划 R1（纯文档 1 文件，齐 4/4 前严禁编码与写测试）**
+- **阶段状态**：**代码已实现并完成云端 Linux 静态分析与串行 Widget 回归验证（待 4/4 独立只读复测）**
 
 ---
 
@@ -109,4 +109,12 @@ flutter test --no-pub --concurrency=1 \
 ## 7. 修订记录与 4/4 同伴审查记录
 
 - **R1（2026-12-25）**：基于最新主线 `d8f418f9` 初版规划（纯文档 1 文件，零 `.dart` 改动），提交 `Studio开发` 4/4 同伴审查；齐 4/4 前严禁编码与写测试。
-- **啾啾 / 字幕导出 / 音频 / 美术设计**：待审查。
+- **4/4 同伴规划审查记录**：
+  - **美术设计**：只读审查通过 ✅
+  - **音频**：只读审查通过 ✅
+  - **啾啾**：只读审查通过 ✅
+  - **字幕导出**：只读审查通过 ✅
+- **R2（2026-12-26，代码实跑证据，限云端 Linux 静态检查与串行 Flutter Widget 单测口径）**：
+  - **纯 RED**（仅新增 `test/cross_device_workload_partition_strip_x22_20261225_test.dart`，`lib/` 零改动）：`PURE_RED_EXIT_CODE=1`（按预期因缺失 `statusBadgeKey` / `PartitionRouteFilter` / `permanentHonestyLocks` / `buildDeterministicPartitionSummary` 等符号失败）。
+  - **GREEN 静态分析**：`flutter analyze --no-pub lib/cross_device_workload_partition_strip.dart test/cross_device_workload_partition_strip_x22_20261225_test.dart` → **`No issues found!`**。
+  - **GREEN 串行回归**：`flutter test --no-pub --concurrency=1`（X22 `5/5` + 既有 Batch 12 `3/3` + 遥测投影 `4/4` + EditingBayTokens `3/3`）→ **`15/15 All tests passed!`**。
