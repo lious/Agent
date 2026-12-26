@@ -17,6 +17,33 @@ class WorkbenchTransportBar extends StatelessWidget {
     this.onRedo,
   });
 
+  /// Permanent honesty locks for the top transport bar. UI polish only:
+  /// the undo history is not rewritten and no preview/export claim is made.
+  static const Map<String, bool> permanentHonestyLocks = <String, bool>{
+    'undoHistoryRewritten': false,
+    'previewExportConsistent': false,
+    'subtitleBurnInActive': false,
+    'verifiedOnCloudLinuxOnly': true,
+    'sixPlatformVerified': false,
+    'directRtcAvailable': false,
+  };
+
+  /// Pure static, zero-clock deterministic summary of the transport state.
+  static String buildDeterministicSummaryText(
+    StudioWorkbenchController controller,
+  ) {
+    final lines = <String>[
+      'studio.workbench_transport.summary.v1',
+      'projectTitle=${controller.projectTitle}',
+      'canUndo=${controller.canUndo}',
+      'canRedo=${controller.canRedo}',
+      'preset=${controller.preset.id}',
+      for (final entry in permanentHonestyLocks.entries)
+        '${entry.key}=${entry.value}',
+    ];
+    return lines.join('\n');
+  }
+
   final StudioWorkbenchController controller;
   final VoidCallback? onExport;
   final VoidCallback? onUndo;
@@ -27,7 +54,8 @@ class WorkbenchTransportBar extends StatelessWidget {
     final theme = Theme.of(context);
     return Material(
       key: const Key('workbench-top-transport'),
-      color: theme.colorScheme.surface,
+      color: const Color(EditingBayTokens.surface),
+      clipBehavior: Clip.antiAlias,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
         child: Column(
@@ -36,13 +64,16 @@ class WorkbenchTransportBar extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: Text(
-                    controller.projectTitle,
-                    key: const Key('workbench-project-title'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      controller.projectTitle,
+                      key: const Key('workbench-project-title'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ),
@@ -50,6 +81,7 @@ class WorkbenchTransportBar extends StatelessWidget {
                   keyName: 'workbench-undo',
                   icon: Icons.undo,
                   tooltip: 'Undo',
+                  semanticLabel: '撤销',
                   onPressed: controller.canUndo
                       ? () {
                           controller.undo();
@@ -61,6 +93,7 @@ class WorkbenchTransportBar extends StatelessWidget {
                   keyName: 'workbench-redo',
                   icon: Icons.redo,
                   tooltip: 'Redo',
+                  semanticLabel: '重做',
                   onPressed: controller.canRedo
                       ? () {
                           controller.redo();
@@ -68,11 +101,23 @@ class WorkbenchTransportBar extends StatelessWidget {
                         }
                       : null,
                 ),
-                EditingBayActionButton(
-                  key: const Key('workbench-export'),
-                  label: 'Export',
-                  primary: true,
-                  onPressed: onExport,
+                MergeSemantics(
+                  child: Semantics(
+                    button: true,
+                    enabled: onExport != null,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minWidth: minTouchLogicalPx,
+                        minHeight: minTouchLogicalPx,
+                      ),
+                      child: EditingBayActionButton(
+                        key: const Key('workbench-export'),
+                        label: 'Export',
+                        primary: true,
+                        onPressed: onExport,
+                      ),
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -96,12 +141,25 @@ class WorkbenchTransportBar extends StatelessWidget {
                   for (final preset in WorkbenchWorkspacePreset.values)
                     Padding(
                       padding: const EdgeInsets.only(right: 4),
-                      child: ChoiceChip(
-                        key: Key(preset.keyName),
-                        label: Text(preset.label),
-                        selected: controller.preset == preset,
-                        onSelected: (_) => controller.selectPreset(preset),
-                        visualDensity: VisualDensity.compact,
+                      child: MergeSemantics(
+                        child: Semantics(
+                          button: true,
+                          enabled: true,
+                          selected: controller.preset == preset,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              minWidth: minTouchLogicalPx,
+                              minHeight: minTouchLogicalPx,
+                            ),
+                            child: ChoiceChip(
+                              key: Key(preset.keyName),
+                              label: Text(preset.label),
+                              selected: controller.preset == preset,
+                              onSelected: (_) => controller.selectPreset(preset),
+                              visualDensity: VisualDensity.compact,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                 ],
@@ -120,14 +178,17 @@ class _HonestyBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return EditingBayHonestyFrame(
-      key: const Key('workbench-honesty-badge'),
-      status: EditingBayStatus.info,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(8, 4, 12, 8),
-        child: Text(
-          StudioWorkbenchController.honestyCopy,
-          style: Theme.of(context).textTheme.labelSmall,
+    return Semantics(
+      liveRegion: true,
+      child: EditingBayHonestyFrame(
+        key: const Key('workbench-honesty-badge'),
+        status: EditingBayStatus.info,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 4, 12, 8),
+          child: Text(
+            StudioWorkbenchController.honestyCopy,
+            style: Theme.of(context).textTheme.labelSmall,
+          ),
         ),
       ),
     );
@@ -160,26 +221,35 @@ class _IconAction extends StatelessWidget {
     required this.keyName,
     required this.icon,
     required this.tooltip,
+    required this.semanticLabel,
     required this.onPressed,
   });
 
   final String keyName;
   final IconData icon;
   final String tooltip;
+  final String semanticLabel;
   final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
-    return ConstrainedBox(
-      constraints: const BoxConstraints(
-        minWidth: minTouchLogicalPx,
-        minHeight: minTouchLogicalPx,
-      ),
-      child: IconButton(
-        key: Key(keyName),
-        tooltip: tooltip,
-        onPressed: onPressed,
-        icon: Icon(icon),
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        enabled: onPressed != null,
+        label: semanticLabel,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minWidth: minTouchLogicalPx,
+            minHeight: minTouchLogicalPx,
+          ),
+          child: IconButton(
+            key: Key(keyName),
+            tooltip: tooltip,
+            onPressed: onPressed,
+            icon: Icon(icon),
+          ),
+        ),
       ),
     );
   }
