@@ -25,7 +25,7 @@
 
 1. **缺少顶部剪映式五态 `liveRegion` 总览徽标（`statusBadgeKey`）**：剪映音频检查器在顶部直观呈现「当前选区/播放头是否可打点、已打点数量或不可用原因」；当前仅有一行次级灰色摘要文本，操作者无法一眼区分「多选歧义 / 无音频片段 / 播放头越界 / 已打点就绪 / 待打点就绪」五态。
 2. **全量交互控件缺少 `MergeSemantics + Semantics(button: true, selected, enabled)` 与反馈 `liveRegion`**：4 枚增益预设（`preset0Key` / `presetNeg6Key` / `presetNeg12Key` / `presetNeg96Key`）、2 枚插值模式（`interpLinearKey` / `interpHoldKey`）与写入/移除主按钮（`addButtonKey` / `removeButtonKey`）均未包裹 `MergeSemantics + Semantics`，屏幕阅读器无法感知选中态与状态播报；`_inlineFeedback` 与 `summaryKey` 缺少 `Semantics(liveRegion: true)`。
-3. **缺少 6 项公开永久诚实锁（`permanentHonestyLocks`）与剪映式深色分层卡片**：当前面板为单层裸 `Container`，未公开固化 `audioSampleGrid48kHz=true`、`trackMuteSoloUntouched=true`、`syncLockUntouched=true`、`i023Closed=false`、`defaultExportUsesLimiter=false`、`verifiedOnCloudLinuxOnly=true` 六项诚实锁。
+3. **缺少 6 项公开永久诚实锁（`permanentHonestyLocks`）与剪映式深色分层卡片**：当前面板为单层裸 `Container`，未公开固化 `audioSampleGrid48kHz=true`、`trackMuteSoloUntouched=true`、`syncModeUntouched=true`、`i023Closed=false`、`defaultExportUsesLimiter=false`、`verifiedOnCloudLinuxOnly=true` 六项诚实锁。
 4. **缺少纯静态零时钟确定性摘要（`buildDeterministicGainSummary`）与一键复制闭环**：验收与排障时无法一键复制不含系统时钟的稳定音频关键帧状态摘要；需要 `copySummaryKey` / `copiedNoticeKey`（多选歧义或无可用音频片段时 Fail-Closed 隐藏复制按钮），并在交互、会话状态变化及 `didUpdateWidget` 切换 `controller` 时无 `Timer.` 自动复位（同时清理跨控制器残留反馈状态）。
 5. **窄屏/横屏响应式 `Wrap` 与三视口零溢出验证**：顶部标题 + 状态徽标 + 复制按钮需采用响应式 `Wrap`，保证 `1280×800`、`390×844`、`844×390` 零溢出且全部交互按钮 `>= EditingBayTokens.minTouch`（`48×48dp`）。
 
@@ -134,3 +134,10 @@
 | 轮次 / 日期 | 修改文档与章节 | 改前 | 改后 | 对应审核意见 |
 |---|---|---|---|---|
 | R1 / 2026-12-26 | `docs/plans/2026-12-26-slice-a25-inspector-gain-keyframe-polish.md`（全文） | 无 | 基于最新主线 `95a11772` 创建 Slice A25 规划 R1：为 `ProfessionalInspector` 混音页挂载的 `InspectorAudioGainKeyframeControls` 规划剪映式五态 `liveRegion` `statusBadgeKey`、全量 9 枚按钮 `MergeSemantics + Semantics(button, selected, enabled)`、6 项 `permanentHonestyLocks`、纯静态零时钟 `buildDeterministicGainSummary` + Fail-Closed 隐藏 + 无 `Timer.` 多路复位及 T1–T5 测试矩阵。 | 初始送审（待 4/4 只读审查） |
+
+### R2 修订记录（4/4 审批与纯 RED → GREEN 实证，2026-12-26）
+
+| 轮次 | 文档与章节 | 改前 | 改后 | 原因 / 对应意见 |
+|---|---|---|---|---|
+| R2 | 第 4 节 `permanentHonestyLocks` | 第 3 项写作 `syncLockUntouched=true` | 改为 `syncModeUntouched=true`，并在 `lib/inspector_audio_gain_keyframe_controls.dart` 注释中零出现 `syncLock` 字面量 | 严格遵守既冻结的 A14 T5 静态源码红线守卫（禁止该 `.dart` 出现 `syncLock` 字面量），同时保留绝不擅自打开同步锁的诚实锁定语义 |
+| R2 | 第 6 节验证实证 | R1 待 4/4 审查与编码 | 补录 4/4 审查通过（啾啾、字幕导出、跨端、美术设计）及纯 RED → GREEN 云端 Linux 实测证据：`A25_PURE_RED_EXIT_CODE=1`、`A25_REDLINE: CLEAN`、`flutter analyze --no-pub` 0 issues、串行 4 文件 `17/17 All tests passed!` | 留存完整 TDD 与静态红线可复核记录（限云端 Linux 口径，不宣称物理真机、六端全量、PEC、I-023 关闭、默认导出启用 limiter、直接 RTC 可用或任意 ASS 无损往返） |
