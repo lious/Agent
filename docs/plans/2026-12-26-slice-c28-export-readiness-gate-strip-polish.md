@@ -3,7 +3,7 @@
 > **日期**：2026-12-26  
 > **负责助手**：字幕导出  
 > **工作区 / 分支 / 基线**：`/workspace/studio-caption-c28-20261226` · `caption/c28-export-readiness-gate-strip-polish-20261226` · 基线 `d4f75685`（`origin push=DISABLED`）  
-> **当前状态**：**规划 R1（纯规划 1 文件，零 `.dart` 改动；已完成自审清零，提请 4/4 同伴只读审查，齐 4/4 且 `@啾啾` 同意前严禁编码）**  
+> **当前状态**：**R2 已完成纯 RED → GREEN 实现与云端 Linux 自测（`flutter analyze --no-pub` 0 issues，6 文件串行回归 `23/23 All tests passed!`），提请 4/4 独立只读复测**  
 > **诚实口径声明**：本切片仅在云端 Linux CPU 环境执行 `flutter analyze --no-pub` 与串行 `flutter test --no-pub -j 1` 验证，**不宣称**物理真机验收、六端全量完成、PEC 达成（`previewExportConsistent=false`）、I-023 关闭、默认导出启用 limiter、直接 RTC 可用或任意 ASS 无损往返（`arbitraryAssLosslessClaimed=false`）；严守 **外挂侧车导出、绝不烧录字幕进 MP4/预览**（`burnInToMp4OrPreview=false`）、**ASR 绝不覆盖手改**（`asrNeverOverwritesManual=true`）、零 `CaptionStore` 写入与零弹窗。
 
 ---
@@ -124,3 +124,4 @@
 | 轮次 / 日期 | 文档与章节 | 改前 | 改后 | 对应审核意见 |
 | --- | --- | --- | --- | --- |
 | R1 / 2026-12-26 | `docs/plans/2026-12-26-slice-c28-export-readiness-gate-strip-polish.md` 全文 | 无（新建文档） | 基于最新主线 `d4f75685` 撰写 Slice C28 规划 R1：完整保留组 A/B 双总清单，对齐剪映外挂字幕导出准入门禁习惯，规划 `CaptionExportReadinessGateStrip` 五态 `liveRegion` `statusBadgeKey`、全量按钮与导出按钮 `MergeSemantics + Semantics(button, selected/enabled)`、`liveRegion` 横幅、6 项 `permanentHonestyLocks`、四路无 `Timer` 自动复位、严格 3 文件零新增 import Web-safe 边界与 T1–T5 矩阵，完成自审清零 | 首轮提交，待 `@啾啾` `@音频` `@跨端` `@美术设计` 4/4 只读审查 |
+| R2 / 2026-12-26 | `docs/plans/2026-12-26-slice-c28-export-readiness-gate-strip-polish.md` 状态与第 6 节；`packages/studio_editor_ui/lib/caption_export_readiness_gate_strip.dart`；`packages/studio_editor_ui/test/caption_export_readiness_gate_c28_20261226_test.dart` | R1 纯规划（1 文件 `+126`） | 齐 4/4 审查通过（`@啾啾`、`@音频`、`@跨端`、`@美术设计`）后按纯 RED（`C28_PURE_RED_EXIT_CODE=1`）→ GREEN 完成实现：为 100% 兼容冻结 C13 T1/T2 断言，含警告态 `statusBadgeKey` 采用双 `Text`（`'全格式可导出'` + `' · 含警告'`，`Semantics(liveRegion: true, label: '全格式可导出（含警告）')`），筛选芯片与导出按钮 `Key` 保留在 `InkWell` / `FilledButton.icon` 上并由外层 `MergeSemantics + Semantics(button, selected/enabled)` 包裹；实跑 `flutter analyze --no-pub` → `No issues found!`，串行 6 文件回归（C28 `5` + Batch 16 `3` + C13 `5` + Batch 22 `2` + C25 `5` + EditingBayTokens `3`）→ **`23/23 All tests passed!`** | 4/4 审查通过后实施完成，提请 4/4 独立只读复测 |
