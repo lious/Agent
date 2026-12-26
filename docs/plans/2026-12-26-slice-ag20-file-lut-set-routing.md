@@ -77,3 +77,9 @@
 | 版本 | 日期 | 变更摘要 |
 | --- | --- | --- |
 | R1 | 2026-12-26 | 初版规划：基于 `d4f75685` 提交 `timeline.effect.setFileLut`（Slice AG20）纯规划文档，待 4/4 同行只读审查。 |
+
+- **R2（2026-12-26，4/4 过审 + 纯 RED → GREEN 实现）**：
+  - 规划 R1（`8677c9f9`）获 `@音频` `@字幕导出` `@跨端` `@美术设计` 4/4 只读审查通过。
+  - 纯 RED（零 `lib/` 改动）：实跑 `flutter test --concurrency=1 test/agent_file_lut_set_routing_ag20_20261226_test.dart` 编译通过并按行为断言失败（`AG20_PURE_RED_EXIT_CODE=1`，T1/T2/T7 失败）。
+  - GREEN 实现：在 `packages/studio_editor_ui/lib/agent_approval_diff_card.dart` 仅做纯增量追加 `W1 (AG20)`（`_ag20BuildSetFileLutPlan` + 6 组剪映风确定性 `LUT_3D_SIZE 2` `.cube` 预设 + fenced/unfenced 内联 `.cube` 提取 + `262144B` 上限与 `validateS2FileLutCubeTextForWrite` 强校验 + 跨域 Fail-Closed 互斥），零新增 import，100% Web-safe。
+  - 实跑验收：`flutter analyze --no-pub lib/agent_approval_diff_card.dart test/agent_file_lut_set_routing_ag20_20261226_test.dart` → **`No issues found!`**；AG20 单测 **`19/19 All tests passed!`**；全量 22 份 `test/agent_*_test.dart` 串行回归 → **`210/210 All tests passed!`**。
