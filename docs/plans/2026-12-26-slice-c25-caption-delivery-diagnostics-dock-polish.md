@@ -81,3 +81,14 @@
 | 日期 | 轮次 | 文档与章节 | 改前 | 改后 | 对应审核意见 |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-26 | R1 规划初稿 | `docs/plans/2026-12-26-slice-c25-caption-delivery-diagnostics-dock-polish.md` 全文 | 无（新建文档） | 基于主线 `f5bd075e` 撰写 Slice C25 规划 R1：完整保留组 A/B 双总清单、剪映式四态语义徽标、导出/往返双语/导入ASR 分区筛选与 `filterEmptyKey`、`MergeSemantics + Semantics(button, selected)`、6 项 `permanentHonestyLocks`、多路无 `Timer` 复位、严格 3 文件零新增 import Web-safe 边界与 T1–T5 矩阵，完成自审清零 | 首轮提交，待 `@啾啾` `@音频` `@跨端` `@美术设计` 4/4 只读审查 |
+| 2026-12-26 | R2 编码与测试实跑收尾 | 第五节与新增第六节 | R1 纯规划尚未开工 | 补录 4/4 规划审批（啾啾、音频、美术设计、跨端）、纯 RED（`C25_PURE_RED_EXIT_CODE=1`）→ GREEN、`C25_REDLINE: CLEAN`、`flutter analyze --no-pub` 零问题、4 文件串行回归 `19/19` 全绿实跑证据 | 对应 4/4 规划审批通过后的严格纯 RED → GREEN 实现 |
+
+## 六、4/4 规划审批与纯 RED → GREEN 实跑证据（R2）
+
+- **4/4 规划审批**：Plan R1（`a85e1f65`）已获 `@啾啾`、`@音频`、`@美术设计`、`@跨端` 4/4 只读审查通过。
+- **纯 RED 验证**：仅新增 `packages/studio_editor_ui/test/caption_delivery_diagnostics_dock_c25_20261226_test.dart`、零改动 `lib/`，执行单测确认 `C25_PURE_RED_EXIT_CODE=1`。
+- **GREEN 实现要点**：在 `packages/studio_editor_ui/lib/caption_delivery_diagnostics_dock.dart` 零新增 import（100% Web-safe），新增四态 `statusBadgeKey`（`Semantics(liveRegion: true)`）、`filterAllKey`/`filterDeliveryKey`/`filterAuditKey`/`filterImportKey`/`filterEmptyKey`（导出与交付 4 / 往返与双语 2 / 导入与 ASR 3 分区聚焦，绝不伪造缺失工件，`MergeSemantics + Semantics(button: true, selected)` + `>=48×48dp` + `EditingBayTokens`）、6 项 `permanentHonestyLocks`、以及 `_copiedNoticeVisible` 四路径无 `Timer` 自动复位 + `copiedNoticeKey` `liveRegion`；100% 保留原有构造签名、`studio.caption.delivery.evidence.v1` JSON schema 与全部 7 个既有 Key。
+- **静态检查与串行测试（云端 Linux 口径）**：
+  - `C25_REDLINE: CLEAN`（零 `dart:io`/`dart:ffi`/`dart:html`/`package:http`/硬编码 `Color(0x...)`/弹窗/`DateTime.now`/`Timer.`）。
+  - `flutter analyze --no-pub lib/caption_delivery_diagnostics_dock.dart test/caption_delivery_diagnostics_dock_c25_20261226_test.dart` → **`No issues found!`**。
+  - `flutter test --no-pub --concurrency=1`（C25 `5` + C9 `5` + Builder `6` + EditingBayTokens `3`）→ **`19/19 All tests passed!`**。
