@@ -80,3 +80,4 @@
 | 版本 | 日期 | 修改摘要 |
 | --- | --- | --- |
 | R1 | 2026-12-26 | 基于最新主线 `ae9b6665` 撰写 Slice M32 规划初稿：完整保留组 A/B 双总清单、剪映深色编辑台交互对齐、T1–T5 矩阵与严格 3 文件边界，完成自审清零，提请 4/4 只读审查 |
+| R2 | 2026-12-26 | 补录 4/4 规划审批（啾啾/音频/字幕导出/跨端）、纯 RED（`+1 -4`，`PURE_RED_EXIT_CODE=1`）、GREEN 实现、`flutter analyze --no-pub`（`No issues found!`）与串行回归 `14/14 All tests passed!`（M32 `5` + M22 `5` + `task7_center_preview_no_prefab_schematic_test` `1` + EditingBayTokens `3`），提请 4/4 代码复测 |
