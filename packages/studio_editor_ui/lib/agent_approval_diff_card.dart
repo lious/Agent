@@ -1259,6 +1259,21 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
     });
   }
 
+  // S1 (AG16). Caption style set (timeline.caption.setStyle), after AG7 H6 and
+  // before R1 (AG15), so style setting and style field wording is not returned
+  // as unrecognized by AG15 and is not swallowed as a new caption.
+  // Removal wording is left to AG15 removeStyle; motion wording is left to
+  // AG15 setMotion; style enable / disable wording is not taken over.
+  final ag16Plan = _ag16BuildCaptionSetStylePlan(
+    trimmed: trimmed,
+    lower: lower,
+    json: json,
+    selectedClipIds: selectedClipIds,
+    step: ag6Step,
+    unrecognized: unrecognizedPlan,
+  );
+  if (ag16Plan != null) return ag16Plan;
+
   // R1 (AG15). Caption style removal and caption motion set / clear, after
   // AG7 H6 and before 1. Caption so style / motion wording is not treated as
   // a new caption.
@@ -4858,4 +4873,525 @@ Map<String, Object?>? _ag15BaseSpec(Map<String, dynamic> json, String captionId)
     },
     'wordHighlight': <String, Object?>{'mode': 'none'},
   };
+}
+
+// S1 (AG16). Caption style set via timeline.caption.setStyle.
+// Writes C1 inspector vocabulary (presetId, fontSize, textColor, outlineColor,
+// outlineWidth, backgroundColor, backgroundOpacity, bold, fontRef) plus the
+// TextParams alignment / layoutRect metadata. alignment and layoutRect are
+// stored as style metadata only; preview / export placement is not claimed.
+// SetCaptionStyle replaces the whole entry, so the route reads the existing
+// entry and merges before writing. styleEffectId is never touched (zero burn-in).
+const Map<String, Map<String, Object?>> _ag16Presets = {
+  'clean_white': {
+    'presetId': 'clean_white',
+    'fontSize': 44,
+    'textColor': '#FFFFFF',
+    'outlineColor': '#000000',
+    'outlineWidth': 2,
+    'backgroundOpacity': 0.0,
+    'bold': false,
+  },
+  'black_box': {
+    'presetId': 'black_box',
+    'fontSize': 44,
+    'textColor': '#FFFFFF',
+    'outlineColor': '#000000',
+    'outlineWidth': 1,
+    'backgroundColor': '#000000',
+    'backgroundOpacity': 0.72,
+    'bold': false,
+  },
+  'yellow_outline': {
+    'presetId': 'yellow_outline',
+    'fontSize': 48,
+    'textColor': '#FFE047',
+    'outlineColor': '#000000',
+    'outlineWidth': 3,
+    'backgroundOpacity': 0.0,
+    'bold': true,
+  },
+  'bold_emphasis': {
+    'presetId': 'bold_emphasis',
+    'fontSize': 52,
+    'textColor': '#FFFFFF',
+    'outlineColor': '#111827',
+    'outlineWidth': 3,
+    'backgroundColor': '#1E293B',
+    'backgroundOpacity': 0.55,
+    'bold': true,
+  },
+};
+
+const Map<String, List<String>> _ag16PresetLabels = {
+  'clean_white': ['干净白字', 'clean white', 'clean_white'],
+  'black_box': ['黑底白字', 'black box', 'black_box'],
+  'yellow_outline': ['黑描边黄字', 'yellow outline', 'yellow_outline'],
+  'bold_emphasis': ['粗体强调', 'bold emphasis', 'bold_emphasis'],
+};
+
+const Map<String, String> _ag16ColorNames = {
+  '白': '#FFFFFF',
+  '黑': '#000000',
+  '黄': '#FFE047',
+  '红': '#FF0000',
+  '绿': '#00FF00',
+  '蓝': '#0000FF',
+  'white': '#FFFFFF',
+  'black': '#000000',
+  'yellow': '#FFE047',
+  'red': '#FF0000',
+  'green': '#00FF00',
+  'blue': '#0000FF',
+};
+
+const int _ag16MinFontSize = 16;
+const int _ag16MaxFontSize = 120;
+const int _ag16DefaultFontSize = 44;
+
+TimelineEditPlan? _ag16BuildCaptionSetStylePlan({
+  required String trimmed,
+  required String lower,
+  required Map<String, dynamic> json,
+  required List<String>? selectedClipIds,
+  required TimelineEditPlan Function(String, String, Map<String, Object?>) step,
+  required TimelineEditPlan Function() unrecognized,
+}) {
+  final hasCaptionWord = trimmed.contains('字幕') ||
+      RegExp(r'\bcaptions?\b').hasMatch(lower) ||
+      RegExp(r'\bsubtitles?\b').hasMatch(lower);
+  if (!hasCaptionWord) return null;
+  if (trimmed.contains('字幕轨')) return null;
+  if (trimmed.contains('标记') || lower.contains('marker')) return null;
+
+  final hasStyleWord = trimmed.contains('样式') || RegExp(r'\bstyle\b').hasMatch(lower);
+  final presetHits = <String>[
+    for (final entry in _ag16PresetLabels.entries)
+      if (entry.value.any((label) => lower.contains(label))) entry.key,
+  ];
+  final mentionsFontWord = (trimmed.contains('字体') && !trimmed.contains('字体颜色')) ||
+      (RegExp(r'\bfont\b').hasMatch(lower) && !lower.contains('font color'));
+  final hasFieldWord = trimmed.contains('字号') ||
+      lower.contains('font size') ||
+      mentionsFontWord ||
+      trimmed.contains('颜色') ||
+      RegExp(r'\bcolou?r\b').hasMatch(lower) ||
+      trimmed.contains('描边') ||
+      RegExp(r'\b(outline|stroke)\b').hasMatch(lower) ||
+      trimmed.contains('底色') ||
+      trimmed.contains('背景') ||
+      trimmed.contains('加粗') ||
+      trimmed.contains('粗体') ||
+      RegExp(r'\bbold\b').hasMatch(lower) ||
+      trimmed.contains('对齐') ||
+      RegExp(r'\balign').hasMatch(lower) ||
+      trimmed.contains('位置') ||
+      RegExp(r'\bposition\b').hasMatch(lower) ||
+      presetHits.isNotEmpty;
+  if (!hasStyleWord && !hasFieldWord) return null;
+
+  // 「去掉底色」/「去掉描边」 are field edits, not style removal.
+  final removeProbe = trimmed
+      .replaceAll('去掉底色', '')
+      .replaceAll('去掉描边', '')
+      .toLowerCase();
+  final isRemove = removeProbe.contains('删除') ||
+      removeProbe.contains('删掉') ||
+      removeProbe.contains('移除') ||
+      removeProbe.contains('去掉') ||
+      removeProbe.contains('清除') ||
+      (removeProbe.contains('恢复默认') && !removeProbe.contains('恢复默认字体')) ||
+      removeProbe.contains('重置') ||
+      RegExp(r'\b(remove|delete|clear|reset)\b').hasMatch(removeProbe);
+  if (isRemove) return null;
+
+  final motionPresets = _ag15DetectPresets(trimmed, lower);
+  final hasMotionWord = trimmed.contains('动效') ||
+      trimmed.contains('动画') ||
+      trimmed.contains('入场') ||
+      trimmed.contains('出场') ||
+      trimmed.contains('退场') ||
+      trimmed.contains('循环') ||
+      RegExp(r'\b(motion|animation)\b').hasMatch(lower) ||
+      motionPresets.isNotEmpty ||
+      _ag15BareBounce(trimmed, lower);
+  if (hasMotionWord) return unrecognized();
+
+  if (trimmed.contains('全部') ||
+      trimmed.contains('所有') ||
+      RegExp(r'\ball\b').hasMatch(lower)) {
+    return unrecognized();
+  }
+
+  final edits = _ag16ParseFields(trimmed, lower, json, presetHits);
+  if (edits == null) return unrecognized();
+
+  final toggleWord = trimmed.contains('停用') ||
+      trimmed.contains('禁用') ||
+      trimmed.contains('启用') ||
+      RegExp(r'\b(disable|enable)\b').hasMatch(lower);
+  if (toggleWord) {
+    // Style enable / disable is not taken over by AG16 (keeps AG15 T2).
+    if (!edits.hasAnyEdit) return null;
+    return unrecognized();
+  }
+
+  // Only the style word, no preset or field: do not guess a preset.
+  if (!edits.hasAnyEdit) return unrecognized();
+
+  final captionId = _ag15ResolveCaptionId(trimmed, json, selectedClipIds);
+  if (captionId == null) return unrecognized();
+
+  Map<String, dynamic>? existing;
+  try {
+    existing = readProjectCaptionStyle(json, captionId);
+  } catch (_) {
+    return unrecognized();
+  }
+  final existingParams = existing?['parameters'] is Map
+      ? Map<String, Object?>.from(existing!['parameters'] as Map)
+      : null;
+
+  if (existingParams != null) {
+    final presetTouchesSize = edits.presetId != null;
+    if (existingParams.containsKey('fontSizePx') && (edits.editsFontSize || presetTouchesSize)) {
+      return unrecognized();
+    }
+    if (existingParams.containsKey('fillRGBA') && (edits.textColor != null || presetTouchesSize)) {
+      return unrecognized();
+    }
+    if (existingParams.containsKey('strokePx') && (edits.outlineWidth != null || presetTouchesSize)) {
+      return unrecognized();
+    }
+  }
+
+  final Map<String, Object?> parameters;
+  if (edits.presetId != null) {
+    parameters = Map<String, Object?>.from(_ag16Presets[edits.presetId]!);
+    final oldFont = existingParams?['fontRef'];
+    if (oldFont is String) parameters['fontRef'] = oldFont;
+  } else if (existingParams != null) {
+    parameters = Map<String, Object?>.from(existingParams);
+  } else {
+    parameters = Map<String, Object?>.from(_ag16Presets['clean_white']!);
+  }
+
+  if (edits.fontSize != null) {
+    parameters['fontSize'] = edits.fontSize;
+  } else if (edits.fontSizeDelta != null) {
+    final raw = parameters['fontSize'];
+    final base = raw is num ? raw.round() : _ag16DefaultFontSize;
+    parameters['fontSize'] =
+        (base + edits.fontSizeDelta!).clamp(_ag16MinFontSize, _ag16MaxFontSize);
+  }
+  if (edits.textColor != null) parameters['textColor'] = edits.textColor;
+  if (edits.outlineWidth != null) {
+    parameters['outlineWidth'] = edits.outlineWidth;
+    if (edits.outlineWidth! > 0 && parameters['outlineColor'] is! String) {
+      parameters['outlineColor'] = '#000000';
+    }
+  }
+  if (edits.outlineColor != null) parameters['outlineColor'] = edits.outlineColor;
+  if (edits.backgroundOn != null) {
+    if (edits.backgroundOn!) {
+      parameters['backgroundOpacity'] = 0.72;
+      if (parameters['backgroundColor'] is! String) {
+        parameters['backgroundColor'] = '#000000';
+      }
+    } else {
+      parameters['backgroundOpacity'] = 0.0;
+    }
+  }
+  if (edits.bold != null) parameters['bold'] = edits.bold;
+  if (edits.clearFontRef) {
+    parameters.remove('fontRef');
+  } else if (edits.fontRef != null) {
+    parameters['fontRef'] = edits.fontRef;
+  }
+  if (edits.alignment != null) parameters['alignment'] = edits.alignment;
+  if (edits.position != null) {
+    final old = parameters['layoutRect'];
+    final base = old is List && old.length == 4 && old.every((v) => v is num)
+        ? <double>[for (final v in old) (v as num).toDouble()]
+        : <double>[0.1, 0.8, 0.8, 0.15];
+    final h = base[3];
+    final double y;
+    switch (edits.position!) {
+      case 'top':
+        y = 0.05;
+      case 'middle':
+        y = (1 - h) / 2;
+      default:
+        y = 1 - h - 0.05;
+    }
+    parameters['layoutRect'] = <double>[base[0], y, base[2], base[3]];
+  }
+
+  final bool enabled;
+  if (edits.presetId != null) {
+    enabled = true;
+  } else if (existing?['enabled'] is bool) {
+    enabled = existing!['enabled'] as bool;
+  } else {
+    enabled = true;
+  }
+
+  return step('s1-caption-set-style', 'timeline.caption.setStyle', {
+    'captionId': captionId,
+    'parameters': parameters,
+    'enabled': enabled,
+  });
+}
+
+class _Ag16Edits {
+  String? presetId;
+  int? fontSize;
+  int? fontSizeDelta;
+  bool editsFontSize = false;
+  String? textColor;
+  int? outlineWidth;
+  String? outlineColor;
+  bool? backgroundOn;
+  bool? bold;
+  String? fontRef;
+  bool clearFontRef = false;
+  String? alignment;
+  String? position;
+
+  bool get hasAnyEdit =>
+      presetId != null ||
+      editsFontSize ||
+      textColor != null ||
+      outlineWidth != null ||
+      outlineColor != null ||
+      backgroundOn != null ||
+      bold != null ||
+      fontRef != null ||
+      clearFontRef ||
+      alignment != null ||
+      position != null;
+}
+
+/// Parses the color token right after [from] in [lower]. Returns the
+/// normalized uppercase hex color, or null when no closed-table color follows.
+String? _ag16ColorAfter(String lower, int from) {
+  final tail = lower.substring(from);
+  final m = RegExp(
+    r'^[\s:：=,，]*(?:改成|改为|换成|设为|设置成|变成|为|成|用)?[\s:：=,，]*(#[0-9a-f]{6}|#[0-9a-f]{3}|[\u4e00-\u9fff]+|[a-z]+)',
+  ).firstMatch(tail);
+  if (m == null) return null;
+  final token = m.group(1)!;
+  if (token.startsWith('#')) {
+    var h = token.substring(1);
+    if (h.length == 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    return '#${h.toUpperCase()}';
+  }
+  for (final entry in _ag16ColorNames.entries) {
+    if (token.startsWith(entry.key)) return entry.value;
+  }
+  return null;
+}
+
+/// Returns parsed edits, or null when any mentioned field cannot be parsed
+/// uniquely (caller fails closed).
+_Ag16Edits? _ag16ParseFields(
+  String trimmed,
+  String lower,
+  Map<String, dynamic> json,
+  List<String> presetHits,
+) {
+  final edits = _Ag16Edits();
+  if (presetHits.length > 1) return null;
+  if (presetHits.length == 1) edits.presetId = presetHits.single;
+
+  // Work on text with preset labels removed so 「粗体强调」 is not read as bold
+  // and 「黑底白字」 is not read as a background toggle.
+  var work = lower;
+  for (final labels in _ag16PresetLabels.values) {
+    for (final label in labels) {
+      work = work.replaceAll(label, ' ');
+    }
+  }
+
+  // Font size.
+  if (work.contains('字号') || work.contains('font size')) {
+    edits.editsFontSize = true;
+    if (RegExp(r'(字号|font size)\s*(加大|增大|调大|increase)').hasMatch(work)) {
+      edits.fontSizeDelta = 2;
+    } else if (RegExp(r'(字号|font size)\s*(减小|缩小|调小|decrease)').hasMatch(work)) {
+      edits.fontSizeDelta = -2;
+    } else {
+      final m = RegExp(
+        r'(?:字号|font size)\s*(?:改成|改为|设为|调到|调成|为|成|到|to|=|:|：)?\s*(\d+(?:\.\d+)?)\s*(px)?(?![0-9a-z.])',
+      ).firstMatch(work);
+      if (m == null) return null;
+      final raw = m.group(1)!;
+      if (raw.contains('.')) return null;
+      final value = int.parse(raw);
+      if (value < _ag16MinFontSize || value > _ag16MaxFontSize) return null;
+      edits.fontSize = value;
+    }
+  }
+
+  // Outline color before text color, so 「描边颜色」 is not a text color.
+  final outlineColorMatch =
+      RegExp(r'描边颜色|描边的颜色|outline colou?r|stroke colou?r').firstMatch(work);
+  if (outlineColorMatch != null) {
+    final c = _ag16ColorAfter(work, outlineColorMatch.end);
+    if (c == null) return null;
+    edits.outlineColor = c;
+    final span = outlineColorMatch.end - outlineColorMatch.start;
+    work = work.replaceRange(
+      outlineColorMatch.start,
+      outlineColorMatch.end,
+      List.filled(span, ' ').join(),
+    );
+  }
+
+  // Text color.
+  final colorMatches =
+      RegExp(r'文字颜色|字体颜色|颜色|\bcolou?rs?\b').allMatches(work).toList();
+  if (colorMatches.isNotEmpty) {
+    if (colorMatches.length > 1) return null;
+    final c = _ag16ColorAfter(work, colorMatches.single.end);
+    if (c == null) return null;
+    edits.textColor = c;
+  }
+
+  // Outline width.
+  final outlineProbe =
+      work.replaceAll(RegExp(r'描边颜色|outline colou?r|stroke colou?r'), ' ');
+  if (outlineProbe.contains('描边') ||
+      RegExp(r'\b(outline|stroke)\b').hasMatch(outlineProbe)) {
+    final widths = <int>{};
+    if (outlineProbe.contains('无描边') ||
+        outlineProbe.contains('去掉描边') ||
+        outlineProbe.contains('关闭描边')) {
+      widths.add(0);
+    }
+    if (outlineProbe.contains('细描边')) widths.add(2);
+    if (outlineProbe.contains('粗描边')) widths.add(4);
+    final m = RegExp(
+      r'(?:描边|outline|stroke)\s*(?:宽度)?\s*(?:改成|改为|设为|为|成|到)?\s*(\d+(?:\.\d+)?)',
+    ).firstMatch(outlineProbe);
+    if (m != null) {
+      final raw = m.group(1)!;
+      if (raw.contains('.')) return null;
+      widths.add(int.parse(raw));
+    }
+    if (widths.length != 1) {
+      // Outline color alone is fine.
+      if (!(widths.isEmpty && edits.outlineColor != null)) return null;
+    } else {
+      final w = widths.single;
+      if (w < 0 || w > 32) return null;
+      edits.outlineWidth = w;
+    }
+  }
+
+  // Background.
+  if (work.contains('底色') || work.contains('背景')) {
+    final off = work.contains('关闭底色') ||
+        work.contains('去掉底色') ||
+        work.contains('取消底色') ||
+        work.contains('无底色') ||
+        work.contains('关闭背景');
+    final on = work.contains('开启底色') ||
+        work.contains('打开底色') ||
+        work.contains('加底色') ||
+        work.contains('添加底色') ||
+        work.contains('加上底色') ||
+        work.contains('黑底') ||
+        work.contains('开启背景');
+    if (off == on) return null;
+    edits.backgroundOn = on;
+  }
+
+  // Bold.
+  if (work.contains('加粗') || work.contains('粗体') || RegExp(r'\bbold\b').hasMatch(work)) {
+    final off = work.contains('取消加粗') ||
+        work.contains('不加粗') ||
+        work.contains('取消粗体') ||
+        work.contains('去掉加粗') ||
+        work.contains('不粗体');
+    edits.bold = !off;
+  }
+
+  // Font.
+  final fontMention = (work.contains('字体') && !work.contains('字体颜色')) ||
+      (RegExp(r'\bfont\b').hasMatch(work) &&
+          !work.contains('font size') &&
+          !work.contains('font color'));
+  if (fontMention) {
+    if (work.contains('默认字体') || work.contains('default font')) {
+      edits.clearFontRef = true;
+    } else {
+      final refs = (json['fontRefs'] as List? ?? const []).whereType<Map>();
+      final hits = <String>{};
+      for (final ref in refs) {
+        final id = ref['id'];
+        final family = ref['family'];
+        var hit = false;
+        if (id is String && id.isNotEmpty) {
+          final re = RegExp(
+            '(?<![A-Za-z0-9_-])${RegExp.escape(id.toLowerCase())}(?![A-Za-z0-9_-])',
+          );
+          if (re.hasMatch(work)) hit = true;
+        }
+        if (!hit &&
+            family is String &&
+            family.isNotEmpty &&
+            work.contains(family.toLowerCase())) {
+          hit = true;
+        }
+        if (hit && id is String) hits.add(id);
+      }
+      if (hits.length != 1) return null;
+      edits.fontRef = hits.single;
+    }
+  }
+
+  // Alignment.
+  if (work.contains('对齐') || RegExp(r'\balign').hasMatch(work)) {
+    final found = <String>{};
+    if (work.contains('左对齐') ||
+        RegExp(r'\balign\s*left\b|\bleft\s*align').hasMatch(work)) {
+      found.add('left');
+    }
+    if (work.contains('右对齐') ||
+        RegExp(r'\balign\s*right\b|\bright\s*align').hasMatch(work)) {
+      found.add('right');
+    }
+    if (work.contains('两端对齐') || RegExp(r'\bjustify\b').hasMatch(work)) {
+      found.add('justify');
+    }
+    if ((work.contains('居中对齐') || work.contains('中间对齐')) &&
+        !work.contains('两端对齐')) {
+      found.add('center');
+    }
+    if (found.length != 1) return null;
+    edits.alignment = found.single;
+  }
+
+  // Position.
+  if (work.contains('位置') || RegExp(r'\bposition\b').hasMatch(work)) {
+    final found = <String>{};
+    if (work.contains('顶部') || work.contains('上方') || RegExp(r'\btop\b').hasMatch(work)) {
+      found.add('top');
+    }
+    if (work.contains('底部') ||
+        work.contains('下方') ||
+        RegExp(r'\bbottom\b').hasMatch(work)) {
+      found.add('bottom');
+    }
+    if (work.contains('居中位置') ||
+        work.contains('中间位置') ||
+        RegExp(r'\b(center|middle)\b').hasMatch(work)) {
+      found.add('middle');
+    }
+    if (found.length != 1) return null;
+    edits.position = found.single;
+  }
+
+  return edits;
 }
