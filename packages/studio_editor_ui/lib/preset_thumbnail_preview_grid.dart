@@ -38,7 +38,39 @@ class PresetThumbnailPreviewGrid<T> extends StatelessWidget {
     this.hoverStatusText,
     this.errorNoticeKey,
     this.errorText,
+    this.statusBadgeKey,
   });
+
+  static const List<String> permanentHonestyLocks = <String>[
+    'decodedVideoPixelsInThumbnail=false',
+    'captionBurnedIntoMp4OrPreview=false',
+    'directRtcAvailable=false',
+    'verifiedOnCloudLinuxOnly=true',
+    'sixPlatformVerified=false',
+    'previewExportConsistent=false',
+  ];
+
+  static String buildDeterministicSummaryText({
+    required String title,
+    required int itemCount,
+    String? selectedId,
+    String? hoveredId,
+    String? errorText,
+  }) {
+    final buffer = StringBuffer()
+      ..writeln('PresetThumbnailPreviewGrid Summary')
+      ..writeln('title=$title')
+      ..writeln('itemCount=$itemCount')
+      ..writeln('selectedId=${selectedId ?? 'none'}')
+      ..writeln('hoveredId=${hoveredId ?? 'none'}')
+      ..writeln(
+        'errorText=${(errorText == null || errorText.isEmpty) ? 'none' : errorText}',
+      );
+    for (final lock in permanentHonestyLocks) {
+      buffer.writeln(lock);
+    }
+    return buffer.toString().trimRight();
+  }
 
   final String title;
   final String honestyLabel;
@@ -56,6 +88,7 @@ class PresetThumbnailPreviewGrid<T> extends StatelessWidget {
   final String? hoverStatusText;
   final Key? errorNoticeKey;
   final String? errorText;
+  final Key? statusBadgeKey;
 
   @override
   Widget build(BuildContext context) {
@@ -68,62 +101,122 @@ class PresetThumbnailPreviewGrid<T> extends StatelessWidget {
     const statusError = Color(EditingBayTokens.statusError);
     const statusInfo = Color(EditingBayTokens.statusInfo);
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
+    final String statusLabel;
+    final Color statusColor;
+    if (errorText != null && errorText!.isNotEmpty) {
+      statusLabel = '异常';
+      statusColor = statusError;
+    } else if (items.isEmpty) {
+      statusLabel = '空列表';
+      statusColor = textSecondary;
+    } else if (hoveredId != null) {
+      statusLabel = '预览中';
+      statusColor = statusInfo;
+    } else if (selectedId != null && selectedId!.isNotEmpty) {
+      statusLabel = '已应用';
+      statusColor = accent;
+    } else {
+      statusLabel = '就绪';
+      statusColor = const Color(EditingBayTokens.statusOk);
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
         color: surfaceColor,
-        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-        border: Border.all(color: hairline),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            runSpacing: 4,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+          side: const BorderSide(color: hairline),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  color: textPrimary,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      color: textPrimary,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 6,
+                    runSpacing: 4,
+                    children: [
+                      if (statusBadgeKey != null)
+                        Semantics(
+                          liveRegion: true,
+                          label: '$title 状态：$statusLabel',
+                          child: Container(
+                            key: statusBadgeKey,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: surfaceRaised,
+                              borderRadius: BorderRadius.circular(4),
+                              border: Border.all(color: statusColor),
+                            ),
+                            child: Text(
+                              statusLabel,
+                              style: TextStyle(
+                                color: statusColor,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ),
+                      Text(
+                        honestyLabel,
+                        style: const TextStyle(
+                          color: textSecondary,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              if (hoverStatusText != null) ...[
+                const SizedBox(height: 6),
+                Semantics(
+                  liveRegion: true,
+                  child: Container(
+                    key: hoverBarKey,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: surfaceRaised,
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: statusInfo),
+                    ),
+                    child: Text(
+                      hoverStatusText!,
+                      style: const TextStyle(
+                        color: textPrimary,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
                 ),
-              ),
-              Text(
-                honestyLabel,
-                style: const TextStyle(
-                  color: textSecondary,
-                  fontSize: 11,
-                ),
-              ),
-            ],
-          ),
-          if (hoverStatusText != null) ...[
-            const SizedBox(height: 6),
-            Container(
-              key: hoverBarKey,
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: surfaceRaised,
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: statusInfo),
-              ),
-              child: Text(
-                hoverStatusText!,
-                style: const TextStyle(
-                  color: textPrimary,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w500,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
+              ],
           const SizedBox(height: 8),
           LayoutBuilder(
             builder: (context, constraints) {
@@ -163,24 +256,29 @@ class PresetThumbnailPreviewGrid<T> extends StatelessWidget {
           ),
           if (errorText != null && errorText!.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Container(
-              key: errorNoticeKey,
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-              decoration: BoxDecoration(
-                color: surfaceRaised,
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: statusError),
-              ),
-              child: Text(
-                errorText!,
-                style: const TextStyle(
-                  color: statusError,
-                  fontSize: 11,
+            Semantics(
+              liveRegion: true,
+              child: Container(
+                key: errorNoticeKey,
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                decoration: BoxDecoration(
+                  color: surfaceRaised,
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: statusError),
+                ),
+                child: Text(
+                  errorText!,
+                  style: const TextStyle(
+                    color: statusError,
+                    fontSize: 11,
+                  ),
                 ),
               ),
             ),
           ],
         ],
+      ),
+        ),
       ),
     );
   }
@@ -216,11 +314,20 @@ class PresetThumbnailPreviewGrid<T> extends StatelessWidget {
               onHoverChanged(null);
             }
           },
-          child: Material(
-            color: surfaceRaised,
-            borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-            child: InkWell(
-              key: Key('$cardKeyPrefix-$id'),
+          child: MergeSemantics(
+            child: Semantics(
+              button: true,
+              enabled: true,
+              selected: selected,
+              label: label,
+              child: Material(
+                color: surfaceRaised,
+                clipBehavior: Clip.antiAlias,
+                borderRadius: BorderRadius.circular(
+                  EditingBayTokens.cardRadius,
+                ),
+                child: InkWell(
+                  key: Key('$cardKeyPrefix-$id'),
               borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
               onTap: () => onSelect(item),
               child: Container(
@@ -264,6 +371,8 @@ class PresetThumbnailPreviewGrid<T> extends StatelessWidget {
                       ),
                     ),
                   ],
+                ),
+              ),
                 ),
               ),
             ),
@@ -342,6 +451,11 @@ const List<FilterThumbnailPreset> kFilterThumbnailPresets = [
 class FilterPresetThumbnailGrid extends StatefulWidget {
   const FilterPresetThumbnailGrid({super.key, required this.controller});
 
+  static const String cardKeyPrefix = 'filter-preset-card';
+  static const Key hoverBarKey = Key('filter-preset-hover-bar');
+  static const Key errorNoticeKey = Key('filter-preset-error-notice');
+  static const Key statusBadgeKey = Key('filter-preset-status-badge');
+
   final ProfessionalWorkbenchController controller;
 
   @override
@@ -400,15 +514,16 @@ class _FilterPresetThumbnailGridState extends State<FilterPresetThumbnailGrid> {
       items: kFilterThumbnailPresets,
       idOf: (p) => p.id,
       labelOf: (p) => p.label,
-      cardKeyPrefix: 'filter-preset-card',
+      cardKeyPrefix: FilterPresetThumbnailGrid.cardKeyPrefix,
       selectedId: _selectedId,
       hoveredId: _hoveredId,
       onHoverChanged: (id) => setState(() => _hoveredId = id),
       onSelect: _applyPreset,
-      hoverBarKey: const Key('filter-preset-hover-bar'),
+      hoverBarKey: FilterPresetThumbnailGrid.hoverBarKey,
       hoverStatusText: hoverStatus,
-      errorNoticeKey: const Key('filter-preset-error-notice'),
+      errorNoticeKey: FilterPresetThumbnailGrid.errorNoticeKey,
       errorText: _errorText,
+      statusBadgeKey: FilterPresetThumbnailGrid.statusBadgeKey,
       thumbnailBuilder: (context, preset, isHovered) {
         return CustomPaint(
           painter: _FilterThumbnailPainter(
@@ -536,6 +651,11 @@ const List<TransitionThumbnailPreset> kTransitionThumbnailPresets = [
 
 class TransitionPresetThumbnailGrid extends StatefulWidget {
   const TransitionPresetThumbnailGrid({super.key, required this.controller});
+
+  static const String cardKeyPrefix = 'transition-preset-card';
+  static const Key hoverBarKey = Key('transition-preset-hover-bar');
+  static const Key errorNoticeKey = Key('transition-preset-error-notice');
+  static const Key statusBadgeKey = Key('transition-preset-status-badge');
 
   final ProfessionalWorkbenchController controller;
 
@@ -677,15 +797,16 @@ class _TransitionPresetThumbnailGridState
           items: kTransitionThumbnailPresets,
           idOf: (p) => p.id,
           labelOf: (p) => p.label,
-          cardKeyPrefix: 'transition-preset-card',
+          cardKeyPrefix: TransitionPresetThumbnailGrid.cardKeyPrefix,
           selectedId: _selectedId,
           hoveredId: _hoveredId,
           onHoverChanged: _handleHoverChanged,
           onSelect: _applyTransition,
-          hoverBarKey: const Key('transition-preset-hover-bar'),
+          hoverBarKey: TransitionPresetThumbnailGrid.hoverBarKey,
           hoverStatusText: hoverStatus,
-          errorNoticeKey: const Key('transition-preset-error-notice'),
+          errorNoticeKey: TransitionPresetThumbnailGrid.errorNoticeKey,
           errorText: _errorText,
+          statusBadgeKey: TransitionPresetThumbnailGrid.statusBadgeKey,
           thumbnailBuilder: (context, preset, isHovered) {
             return CustomPaint(
               painter: _TransitionThumbnailPainter(
@@ -864,6 +985,10 @@ const List<CaptionThumbnailPreset> kCaptionThumbnailPresets = [
 class CaptionStyleThumbnailGrid extends StatefulWidget {
   const CaptionStyleThumbnailGrid({super.key, required this.controller});
 
+  static const String cardKeyPrefix = 'caption-preset-card';
+  static const Key hoverBarKey = Key('caption-preset-hover-bar');
+  static const Key statusBadgeKey = Key('caption-preset-status-badge');
+
   final ProfessionalWorkbenchController controller;
 
   @override
@@ -946,13 +1071,14 @@ class _CaptionStyleThumbnailGridState extends State<CaptionStyleThumbnailGrid>
           items: kCaptionThumbnailPresets,
           idOf: (p) => p.id,
           labelOf: (p) => p.label,
-          cardKeyPrefix: 'caption-preset-card',
+          cardKeyPrefix: CaptionStyleThumbnailGrid.cardKeyPrefix,
           selectedId: currentStyle,
           hoveredId: _hoveredId,
           onHoverChanged: _handleHoverChanged,
           onSelect: (preset) => c.set('captionStyle', preset.id),
-          hoverBarKey: const Key('caption-preset-hover-bar'),
+          hoverBarKey: CaptionStyleThumbnailGrid.hoverBarKey,
           hoverStatusText: hoverStatus,
+          statusBadgeKey: CaptionStyleThumbnailGrid.statusBadgeKey,
           thumbnailBuilder: (context, preset, isHovered) {
             final idx = isHovered ? activeWord : 1;
             return Container(
