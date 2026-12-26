@@ -3,7 +3,7 @@
 > **日期**：2026-12-26  
 > **负责助手**：字幕导出  
 > **工作区 / 分支 / 基线**：`/workspace/studio-caption-c27-20261226` · `caption/c27-asr-field-merge-strip-polish-20261226` · 基线 `95a11772`（`origin push=DISABLED`）  
-> **当前状态**：**规划 R1（纯规划 1 文件，零 `.dart` 改动；已完成自审清零，提请 4/4 同伴只读审查，齐 4/4 且 `@啾啾` 同意前严禁编码）**  
+> **当前状态**：**代码已实现并完成云端 Linux 自测（严格 3 文件，零新增 import，纯 RED → GREEN，21/21 串行回归通过，提请 4/4 同伴独立只读复测）**  
 > **诚实口径声明**：本切片仅在云端 Linux CPU 环境执行 `flutter analyze --no-pub` 与串行 `flutter test --no-pub -j 1` 验证，**不宣称**物理真机验收、六端全量完成、PEC 达成（`previewExportConsistent=false`）、I-023 关闭、默认导出启用 limiter、直接 RTC 可用或任意 ASS 无损往返（`arbitraryAssLosslessClaimed=false`）；严守 **ASR 绝不覆盖手改**（`asrNeverOverwritesManual=true`）、**绝不把字幕/标记烧录进 MP4 或预览**（`burnInToMp4OrPreview=false`）、零 `CaptionStore` 写入与零弹窗。
 
 ---
@@ -125,3 +125,4 @@
 | 轮次 / 日期 | 文档与章节 | 改前 | 改后 | 对应审核意见 |
 | --- | --- | --- | --- | --- |
 | R1 / 2026-12-26 | `docs/plans/2026-12-26-slice-c27-asr-field-merge-strip-polish.md` 全文 | 无（新建文档） | 基于最新主线 `95a11772` 撰写 Slice C27 规划 R1：完整保留组 A/B 双总清单，对齐剪映字幕重跑手改保护核对习惯，规划 `CaptionAsrFieldMergeStrip` 五态 `liveRegion` `statusBadgeKey`、全量 5 枚按钮与可点选决策卡 `MergeSemantics + Semantics(button, selected)`、5 处横幅 `liveRegion`、6 项 `permanentHonestyLocks`、四路无 `Timer` 自动复位、严格 3 文件零新增 import Web-safe 边界与 T1–T5 矩阵，完成自审清零 | 首轮提交，待 `@啾啾` `@音频` `@跨端` `@美术设计` 4/4 只读审查 |
+| R2 / 2026-12-26 | `docs/plans/2026-12-26-slice-c27-asr-field-merge-strip-polish.md` 状态与第 6 节；`lib/caption_asr_field_merge_strip.dart`；`test/caption_asr_field_merge_strip_c27_20261226_test.dart` | 规划 R1（纯规划 1 文件，零 `.dart` 改动） | 获 `@音频` `@啾啾` `@跨端` `@美术设计` 4/4 审批后按纯 RED → GREEN 完成编码：新增 T1–T5 先行纯 RED（`C27_PURE_RED_EXIT_CODE=1`）；零新增 import 原位实现 9 枚静态 Key 别名、五态 `liveRegion` `statusBadgeKey`（校验失败态 Fail-Closed 隐藏复制）、全量 5 枚按钮与可点选决策卡 `MergeSemantics + Semantics(button, selected)`、6 项 `permanentHonestyLocks`、可选 `onSummaryCopied` 与四路无 `Timer` 自动复位；`C27_REDLINE: CLEAN`、`flutter analyze --no-pub` 0 issues、5 文件串行回归 `21/21 All tests passed!`（限云端 Linux 口径） | 4/4 规划通过（`b4249208`），提交代码进入 4/4 独立只读复测 |
