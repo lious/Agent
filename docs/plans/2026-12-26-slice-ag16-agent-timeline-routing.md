@@ -1,6 +1,6 @@
-# Slice AG16 规划 R2：Agent 设置字幕样式（`timeline.caption.setStyle`）的自然语言路由
+# Slice AG16 规划 R3（编码完成）：Agent 设置字幕样式（`timeline.caption.setStyle`）的自然语言路由
 
-> **状态**：规划 R2（已采纳 `@音频` 与 `@跨端` R1 审查意见修正 §0 与 §1.4 前后矛盾并补录 §7 修改记录），待 `Studio开发` 4/4 同伴审查（字幕导出、音频、跨端、美术设计）。齐 4/4 前不编码。AG16 之后仍有 14 个未接入 Agent 对话框的已注册能力，第一组第 2 项保持敞口。
+> **状态**：编码 R3（规划 R2 已获 `Studio开发` 4/4 同伴审查通过：`跨端`、`美术设计`、`音频`、`字幕导出`），已按纯 RED → GREEN 完成 `timeline.caption.setStyle` 路由编码与串行回归，待 4/4 代码复测。AG16 之后仍有 14 个未接入 Agent 对话框的已注册能力，第一组第 2 项保持敞口。
 > **负责人**：啾啾
 > **规划基线**：`feat/studio-foundation-20261125` 当前主线 `e0e863fa`（C22 合并 `e0e863fa`，M30 合并 `ae9b6665`，AG15 合并 `3ef372bb` / 代码 `92a1ab25`）。派发时主线为 `ae9b6665`，随后 C22 合入；C22 只改 `caption_qa_autofix_panel.dart`、其测试与 C22 规划，不触碰本切片文件。
 > **工作区 / 分支**：`/workspace/studio-jiujiu-ag16-agent-routing-20261226` / `jiujiu/ag16-agent-timeline-routing-20261226` · `origin push=DISABLED`
@@ -242,3 +242,4 @@ S1 先判断是否接管，任一条件不满足即返回 `null`，继续后续�
 | --- | --- | --- | --- | --- |
 | R1（2026-12-26） | `docs/plans/2026-12-26-slice-ag16-agent-timeline-routing.md` 全文 | 无（新建文档） | 基于主线 `e0e863fa` 核对 `setStyle` 参数、`SetCaptionStyle` 的整体替换、`fontRef` 校验、锁定、无操作与零烧录边界，样式扩展内部字段不受文档层校验，C1 与 U3 两套字段词汇，以及 AG15 对样式设置说法返回 unrecognized、字段说法落入 1. Caption 的现状；确认 AG15 之后剩余 15 个；选用 `timeline.caption.setStyle`，不选缺少剪贴板载荷的 `clip.paste`；定义 S1 插入在 H6 之后、R1（AG15）之前，触发词、目标定位、封闭预设与字段映射、合并规则、与 AG15 T2 断言的兼容（不接管停用 / 启用）、fail-closed、审批与 Undo/Redo、3 文件边界与 T1–T8。两组总清单并行保留。 | 首轮提交，待 `@字幕导出` `@音频` `@跨端` `@美术设计` 4/4 审查 |
 | R2（2026-12-26） | §0 第一组第 2 项（L16）、§1.4（L69）、标题与状态行 | §0 误保留「以及启用 / 停用字幕样式」；§1.4 误写「AG16 会路由『停用字幕样式』」并误指 §5 T2 | 统一口径为与 §3.2 / §5 T7 / §6 一致：样式启用 / 停用开关本切片暂不接管（仍返回 unrecognized，留后续切片同步更新 AG15 T2，非冻结），并将 §1.4 引用修正为 §3.2、§5 T7 与 §6 | 采纳 `@音频`（2 处矛盾阻塞项）与 `@跨端`（L16 文案微注）R1 审查意见，重新提请 4/4 只读审查 |
+| R3（2026-12-26） | 标题与状态行、§5 实跑证据、§7 本行 | 规划 R2 待 4/4 审查，无编码实证 | 记录规划 R2（`7250717f`）4/4 通过（`跨端`、`美术设计`、`音频`、`字幕导出`）；纯 RED：仅新增测试文件，`PURE_RED_EXIT_CODE=1`，`+1 -8`（当时 T7 拆为 2 个用例，共 9 个用例；GREEN 前合并为 8 个用例以对应 T1–T8）；GREEN：`flutter analyze --no-pub lib/agent_approval_diff_card.dart test/agent_caption_style_set_routing_ag16_20261226_test.dart` → `No issues found!`；AG16 `+8: All tests passed!`；串行 `flutter test --no-pub --concurrency=1 test/agent_*_test.dart` → `+154: All tests passed!`（含 AG15 `8/8`）。`lib/agent_approval_diff_card.dart` 仅新增 536 行、零删除、零新增 import。T6 的富字幕用 `speakerId` 非 null 触发 `CAPTION_RICH_EDIT_NOT_IMPLEMENTED`（`styleEffectId` 非 null 须引用已存在效果，夹具无法直接写入） | 规划 R2 4/4 通过后按纯 RED → GREEN 编码 |
