@@ -1,9 +1,11 @@
-/// P0-A UI Batch 26 + Slice A7 + Slice A11: Main-shell inline collapsible host
-/// for all 6 audio I-023 and V-024/I-060 diagnostic strips with optional live
-/// [ValueListenable] subscription refresh, session reset, and read-only
-/// deterministic JSON evidence summary preview/copy. Pure Flutter Web-safe;
-/// never fabricates passing soak or parity samples; preserves I-023 & V-024
-/// honesty locks.
+/// P0-A UI Batch 26 + Slice A7 + Slice A11 + Slice A23: Main-shell inline
+/// collapsible host for all 6 audio I-023 and V-024/I-060 diagnostic strips
+/// with optional live [ValueListenable] subscription refresh, session reset,
+/// CapCut-style 5-state liveRegion overview badge, I-023 / V-024 partition
+/// filter chips, accessible touch targets, and read-only deterministic JSON
+/// evidence summary preview/copy with timer-free auto-reset. Pure Flutter
+/// Web-safe; never fabricates passing soak or parity samples; preserves all
+/// I-023 & V-024 honesty locks.
 library;
 
 import 'dart:convert' show JsonEncoder;
@@ -49,12 +51,17 @@ class AudioDiagnosticsBundleData {
   final dsp.V024AutomationManualGainParityReport? v024ParityReport;
   final List<dsp.V024SliceEvidenceRecord>? v024QualificationRecords;
 
-  int get activeStripCount {
+  int get i023ActiveStripCount {
     var count = 0;
     if (underrunSamples != null && underrunSamples!.isNotEmpty) count++;
     if (soakRuns != null && soakRuns!.isNotEmpty) count++;
     if (trendBaseline != null && trendCandidate != null) count++;
     if (closureSoakReport != null) count++;
+    return count;
+  }
+
+  int get v024ActiveStripCount {
+    var count = 0;
     if (v024ParityReport != null) count++;
     if (v024QualificationRecords != null &&
         v024QualificationRecords!.isNotEmpty) {
@@ -63,6 +70,8 @@ class AudioDiagnosticsBundleData {
     return count;
   }
 
+  int get activeStripCount => i023ActiveStripCount + v024ActiveStripCount;
+
   bool get hasAnyCapture => activeStripCount > 0;
 
   Map<String, Object?> toDeterministicEvidenceMap() =>
@@ -70,6 +79,12 @@ class AudioDiagnosticsBundleData {
 
   String toDeterministicEvidenceJson({bool pretty = true}) =>
       AudioDiagnosticsDock.buildDeterministicEvidenceJson(this, pretty: pretty);
+}
+
+enum _AudioDiagnosticsPartitionFilter {
+  all,
+  i023,
+  v024,
 }
 
 /// Inline collapsible audio I-023 / V-024 diagnostic host mounted inside
@@ -100,6 +115,26 @@ class AudioDiagnosticsDock extends StatefulWidget {
       Key('audio-diagnostics-dock-json-preview');
   static const Key copiedNoticeKey =
       Key('audio-diagnostics-dock-copied-notice');
+  static const Key statusBadgeKey = Key('audio-diagnostics-dock-status-badge');
+  static const Key filterAllKey = Key('audio-diagnostics-dock-filter-all');
+  static const Key filterI023Key = Key('audio-diagnostics-dock-filter-i023');
+  static const Key filterV024Key = Key('audio-diagnostics-dock-filter-v024');
+  static const Key filterEmptyKey = Key('audio-diagnostics-dock-filter-empty');
+
+  static const List<String> permanentHonestyLocks = <String>[
+    'clockSource=pulse-service-noninterpolated',
+    'pumpPolicy=pulse-event-poll-max2000us',
+    'physicalPresentationVerified=false',
+    'i023Closed=false',
+    'canCloseI023=false',
+    'verifiedOnLinuxNullSinkOnly=true',
+    'singleRunPassIsSufficient=false',
+    'provesPhysicalHardwareFix=false',
+    'defaultExportUsesLimiter=false',
+    'v024OfficialGateFlipped=false',
+    'verifiedOnLinuxCpuOnly=true',
+    'platformReviewAccepted=false',
+  ];
 
   static Map<String, Object?> buildDeterministicEvidenceMap(
     AudioDiagnosticsBundleData? data,
@@ -176,6 +211,40 @@ class _AudioDiagnosticsDockState extends State<AudioDiagnosticsDock> {
   late bool _expanded = widget.initiallyExpanded;
   bool _jsonExpanded = false;
   bool _copiedNoticeVisible = false;
+  _AudioDiagnosticsPartitionFilter _partitionFilter =
+      _AudioDiagnosticsPartitionFilter.all;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.dataListenable?.addListener(_handleLiveDataChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant AudioDiagnosticsDock oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.dataListenable != widget.dataListenable) {
+      oldWidget.dataListenable?.removeListener(_handleLiveDataChanged);
+      widget.dataListenable?.addListener(_handleLiveDataChanged);
+      if (_copiedNoticeVisible) {
+        _copiedNoticeVisible = false;
+      }
+    } else if (oldWidget.data != widget.data && _copiedNoticeVisible) {
+      _copiedNoticeVisible = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.dataListenable?.removeListener(_handleLiveDataChanged);
+    super.dispose();
+  }
+
+  void _handleLiveDataChanged() {
+    if (_copiedNoticeVisible && mounted) {
+      setState(() => _copiedNoticeVisible = false);
+    }
+  }
 
   Future<void> _copyEvidenceJson(AudioDiagnosticsBundleData? d) async {
     final json = AudioDiagnosticsDock.buildDeterministicEvidenceJson(d);
@@ -185,6 +254,34 @@ class _AudioDiagnosticsDockState extends State<AudioDiagnosticsDock> {
     setState(() => _copiedNoticeVisible = true);
   }
 
+  void _handleToggleExpanded() {
+    setState(() {
+      _expanded = !_expanded;
+      _copiedNoticeVisible = false;
+    });
+  }
+
+  void _handleToggleJsonPreview() {
+    setState(() {
+      _jsonExpanded = !_jsonExpanded;
+      _copiedNoticeVisible = false;
+    });
+  }
+
+  void _handleSelectFilter(_AudioDiagnosticsPartitionFilter next) {
+    setState(() {
+      _partitionFilter = next;
+      _copiedNoticeVisible = false;
+    });
+  }
+
+  void _handleResetLiveCapture() {
+    if (_copiedNoticeVisible) {
+      setState(() => _copiedNoticeVisible = false);
+    }
+    widget.onResetLiveCapture?.call();
+  }
+
   ButtonStyle _actionButtonStyle({bool highlighted = false}) {
     return OutlinedButton.styleFrom(
       minimumSize: const Size(
@@ -192,14 +289,78 @@ class _AudioDiagnosticsDockState extends State<AudioDiagnosticsDock> {
         EditingBayTokens.minTouch,
       ),
       foregroundColor: Color(
-        highlighted ? EditingBayTokens.accent : EditingBayTokens.textPrimary,
+        highlighted ? EditingBayTokens.onAccent : EditingBayTokens.textPrimary,
       ),
       side: BorderSide(
         color: Color(
           highlighted ? EditingBayTokens.accent : EditingBayTokens.hairline,
         ),
       ),
-      backgroundColor: const Color(EditingBayTokens.surface),
+      backgroundColor: Color(
+        highlighted ? EditingBayTokens.accent : EditingBayTokens.surfaceRaised,
+      ),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+      ),
+    );
+  }
+
+  ({String label, int colorHex}) _resolveStatusBadge(
+    AudioDiagnosticsBundleData? d,
+  ) {
+    final activeStrips = d?.activeStripCount ?? 0;
+    final i023Count = d?.i023ActiveStripCount ?? 0;
+    final v024Count = d?.v024ActiveStripCount ?? 0;
+    if (activeStrips == 0) {
+      return (
+        label: '状态：未采集样本',
+        colorHex: EditingBayTokens.textSecondary,
+      );
+    }
+    if (activeStrips >= AudioDiagnosticsDock.supportedStripCount) {
+      return (
+        label: '状态：6/6 已采集（门禁未翻转）',
+        colorHex: EditingBayTokens.statusInfo,
+      );
+    }
+    if (i023Count > 0 && v024Count > 0) {
+      return (
+        label: '状态：I-023 / V-024 联合采集',
+        colorHex: EditingBayTokens.statusWarn,
+      );
+    }
+    if (i023Count > 0) {
+      return (
+        label: '状态：仅 I-023 采集',
+        colorHex: EditingBayTokens.statusWarn,
+      );
+    }
+    return (
+      label: '状态：仅 V-024 采集',
+      colorHex: EditingBayTokens.statusInfo,
+    );
+  }
+
+  Widget _buildFilterChip({
+    required Key chipKey,
+    required String label,
+    required _AudioDiagnosticsPartitionFilter value,
+  }) {
+    final selected = _partitionFilter == value;
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        child: OutlinedButton(
+          key: chipKey,
+          onPressed: () => _handleSelectFilter(value),
+          style: _actionButtonStyle(highlighted: selected),
+          child: Text(
+            label,
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+          ),
+        ),
+      ),
     );
   }
 
@@ -218,81 +379,139 @@ class _AudioDiagnosticsDockState extends State<AudioDiagnosticsDock> {
   Widget _buildDock(AudioDiagnosticsBundleData? d) {
     final hasAny = d != null && d.hasAnyCapture;
     final activeStrips = d?.activeStripCount ?? 0;
+    final i023Count = d?.i023ActiveStripCount ?? 0;
+    final v024Count = d?.v024ActiveStripCount ?? 0;
     final sampleCount = d?.underrunSamples?.length ?? 0;
     final runCount = d?.soakRuns?.length ?? 0;
+    final badge = _resolveStatusBadge(d);
+
+    final showI023 =
+        _partitionFilter == _AudioDiagnosticsPartitionFilter.all ||
+            _partitionFilter == _AudioDiagnosticsPartitionFilter.i023;
+    final showV024 =
+        _partitionFilter == _AudioDiagnosticsPartitionFilter.all ||
+            _partitionFilter == _AudioDiagnosticsPartitionFilter.v024;
+    final visiblePartitionCount =
+        (showI023 ? i023Count : 0) + (showV024 ? v024Count : 0);
 
     return Container(
       key: AudioDiagnosticsDock.dockKey,
       margin: const EdgeInsets.only(top: 10),
       decoration: BoxDecoration(
         color: const Color(EditingBayTokens.canvas),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
         border: Border.all(color: const Color(EditingBayTokens.hairline)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          InkWell(
-            key: AudioDiagnosticsDock.toggleHeaderKey,
-            onTap: () => setState(() => _expanded = !_expanded),
-            borderRadius: BorderRadius.circular(8),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                minHeight: EditingBayTokens.minTouch,
-                minWidth: EditingBayTokens.minTouch,
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.graphic_eq_outlined,
-                      size: 18,
-                      color: Color(EditingBayTokens.textPrimary),
+          MergeSemantics(
+            child: Semantics(
+              button: true,
+              expanded: _expanded,
+              child: InkWell(
+                key: AudioDiagnosticsDock.toggleHeaderKey,
+                onTap: _handleToggleExpanded,
+                borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: EditingBayTokens.minTouch,
+                    minWidth: EditingBayTokens.minTouch,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            '音频 I-023 / V-024 诊断与证据门禁（6 项）',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: Color(EditingBayTokens.textPrimary),
-                            ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Padding(
+                          padding: EdgeInsets.only(top: 2),
+                          child: Icon(
+                            Icons.graphic_eq_outlined,
+                            size: 18,
+                            color: Color(EditingBayTokens.textPrimary),
                           ),
-                          const SizedBox(height: 2),
-                          const Text(
-                            'I-023 未关闭 · 默认导出未启用 Limiter · 仅限云端 Linux 本机验证',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: Color(EditingBayTokens.textSecondary),
-                            ),
-                          ),
-                          if (hasAny) ...[
-                            const SizedBox(height: 2),
-                            Text(
-                              key: AudioDiagnosticsDock.liveSummaryKey,
-                              '已采集 $activeStrips/${AudioDiagnosticsDock.supportedStripCount} 项 · I-023 $sampleCount 样本 / $runCount 轮',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                color: Color(EditingBayTokens.textPrimary),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 6,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  const Text(
+                                    '音频 I-023 / V-024 诊断与证据门禁（6 项）',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(EditingBayTokens.textPrimary),
+                                    ),
+                                  ),
+                                  Semantics(
+                                    liveRegion: true,
+                                    child: Container(
+                                      key: AudioDiagnosticsDock.statusBadgeKey,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(
+                                          EditingBayTokens.surfaceRaised,
+                                        ),
+                                        borderRadius: BorderRadius.circular(
+                                          EditingBayTokens.cardRadius,
+                                        ),
+                                        border: Border.all(
+                                          color: Color(badge.colorHex),
+                                        ),
+                                      ),
+                                      child: Text(
+                                        badge.label,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                          color: Color(badge.colorHex),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ),
-                          ],
-                        ],
-                      ),
+                              const SizedBox(height: 4),
+                              const Text(
+                                'I-023 未关闭 · 默认导出未启用 Limiter · 仅限云端 Linux 本机验证',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: Color(EditingBayTokens.textSecondary),
+                                ),
+                              ),
+                              if (hasAny) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  key: AudioDiagnosticsDock.liveSummaryKey,
+                                  '已采集 $activeStrips/${AudioDiagnosticsDock.supportedStripCount} 项 · I-023 $sampleCount 样本 / $runCount 轮',
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: Color(EditingBayTokens.textPrimary),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        Icon(
+                          _expanded ? Icons.expand_less : Icons.expand_more,
+                          color: const Color(EditingBayTokens.textSecondary),
+                        ),
+                      ],
                     ),
-                    Icon(
-                      _expanded ? Icons.expand_less : Icons.expand_more,
-                      color: const Color(EditingBayTokens.textSecondary),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -303,46 +522,88 @@ class _AudioDiagnosticsDockState extends State<AudioDiagnosticsDock> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (hasAny) ...[
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        _buildFilterChip(
+                          chipKey: AudioDiagnosticsDock.filterAllKey,
+                          label:
+                              '全部 ($activeStrips/${AudioDiagnosticsDock.supportedStripCount})',
+                          value: _AudioDiagnosticsPartitionFilter.all,
+                        ),
+                        _buildFilterChip(
+                          chipKey: AudioDiagnosticsDock.filterI023Key,
+                          label: 'I-023 ($i023Count/4)',
+                          value: _AudioDiagnosticsPartitionFilter.i023,
+                        ),
+                        _buildFilterChip(
+                          chipKey: AudioDiagnosticsDock.filterV024Key,
+                          label: 'V-024 ($v024Count/2)',
+                          value: _AudioDiagnosticsPartitionFilter.v024,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                  ],
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
                     alignment: WrapAlignment.end,
                     children: [
-                      OutlinedButton.icon(
-                        key: AudioDiagnosticsDock.toggleEvidenceJsonKey,
-                        onPressed: () =>
-                            setState(() => _jsonExpanded = !_jsonExpanded),
-                        style: _actionButtonStyle(highlighted: _jsonExpanded),
-                        icon: Icon(
-                          _jsonExpanded
-                              ? Icons.data_object
-                              : Icons.code_outlined,
-                          size: 16,
-                        ),
-                        label: Text(
-                          _jsonExpanded ? '收起 JSON 摘要' : '查看 JSON 摘要',
-                          style: const TextStyle(fontSize: 12),
+                      MergeSemantics(
+                        child: Semantics(
+                          button: true,
+                          selected: _jsonExpanded,
+                          child: OutlinedButton.icon(
+                            key: AudioDiagnosticsDock.toggleEvidenceJsonKey,
+                            onPressed: _handleToggleJsonPreview,
+                            style: _actionButtonStyle(
+                              highlighted: _jsonExpanded,
+                            ),
+                            icon: Icon(
+                              _jsonExpanded
+                                  ? Icons.data_object
+                                  : Icons.code_outlined,
+                              size: 16,
+                            ),
+                            label: Text(
+                              _jsonExpanded ? '收起 JSON 摘要' : '查看 JSON 摘要',
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                          ),
                         ),
                       ),
-                      OutlinedButton.icon(
-                        key: AudioDiagnosticsDock.copyEvidenceJsonKey,
-                        onPressed: () => _copyEvidenceJson(d),
-                        style: _actionButtonStyle(),
-                        icon: const Icon(Icons.copy_outlined, size: 16),
-                        label: const Text(
-                          '复制 JSON 摘要',
-                          style: TextStyle(fontSize: 12),
+                      MergeSemantics(
+                        child: Semantics(
+                          button: true,
+                          child: OutlinedButton.icon(
+                            key: AudioDiagnosticsDock.copyEvidenceJsonKey,
+                            onPressed: () => _copyEvidenceJson(d),
+                            style: _actionButtonStyle(),
+                            icon: const Icon(Icons.copy_outlined, size: 16),
+                            label: const Text(
+                              '复制 JSON 摘要',
+                              style: TextStyle(fontSize: 12),
+                            ),
+                          ),
                         ),
                       ),
                       if (widget.onResetLiveCapture != null)
-                        OutlinedButton.icon(
-                          key: AudioDiagnosticsDock.resetLiveCaptureKey,
-                          onPressed: widget.onResetLiveCapture,
-                          style: _actionButtonStyle(),
-                          icon: const Icon(Icons.refresh_outlined, size: 16),
-                          label: const Text(
-                            '清空实时采样',
-                            style: TextStyle(fontSize: 12),
+                        MergeSemantics(
+                          child: Semantics(
+                            button: true,
+                            child: OutlinedButton.icon(
+                              key: AudioDiagnosticsDock.resetLiveCaptureKey,
+                              onPressed: _handleResetLiveCapture,
+                              style: _actionButtonStyle(),
+                              icon: const Icon(Icons.refresh_outlined, size: 16),
+                              label: const Text(
+                                '清空实时采样',
+                                style: TextStyle(fontSize: 12),
+                              ),
+                            ),
                           ),
                         ),
                     ],
@@ -351,12 +612,15 @@ class _AudioDiagnosticsDockState extends State<AudioDiagnosticsDock> {
                     const SizedBox(height: 6),
                     Align(
                       alignment: Alignment.centerRight,
-                      child: Text(
-                        key: AudioDiagnosticsDock.copiedNoticeKey,
-                        '已复制确定性 JSON 证据摘要（含 I-023 / V-024 永久诚实锁）',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: Color(EditingBayTokens.accent),
+                      child: Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          key: AudioDiagnosticsDock.copiedNoticeKey,
+                          '已复制确定性 JSON 证据摘要（含 I-023 / V-024 永久诚实锁）',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: Color(EditingBayTokens.accent),
+                          ),
                         ),
                       ),
                     ),
@@ -368,7 +632,9 @@ class _AudioDiagnosticsDockState extends State<AudioDiagnosticsDock> {
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
                         color: const Color(EditingBayTokens.surface),
-                        borderRadius: BorderRadius.circular(6),
+                        borderRadius: BorderRadius.circular(
+                          EditingBayTokens.cardRadius,
+                        ),
                         border: Border.all(
                           color: const Color(EditingBayTokens.hairline),
                         ),
@@ -390,7 +656,9 @@ class _AudioDiagnosticsDockState extends State<AudioDiagnosticsDock> {
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
                         color: const Color(EditingBayTokens.surface),
-                        borderRadius: BorderRadius.circular(6),
+                        borderRadius: BorderRadius.circular(
+                          EditingBayTokens.cardRadius,
+                        ),
                         border: Border.all(
                           color: const Color(EditingBayTokens.hairline),
                         ),
@@ -403,19 +671,44 @@ class _AudioDiagnosticsDockState extends State<AudioDiagnosticsDock> {
                         ),
                       ),
                     )
+                  else if (visiblePartitionCount == 0)
+                    Container(
+                      key: AudioDiagnosticsDock.filterEmptyKey,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: const Color(EditingBayTokens.surfaceRaised),
+                        borderRadius: BorderRadius.circular(
+                          EditingBayTokens.cardRadius,
+                        ),
+                        border: Border.all(
+                          color: const Color(EditingBayTokens.hairline),
+                        ),
+                      ),
+                      child: const Text(
+                        '当前筛选分区尚未采集本机诊断样本（保持诚实空态，不伪造通过样例）。',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Color(EditingBayTokens.textSecondary),
+                        ),
+                      ),
+                    )
                   else ...[
-                    if (d.underrunSamples != null &&
+                    if (showI023 &&
+                        d.underrunSamples != null &&
                         d.underrunSamples!.isNotEmpty) ...[
                       AudioI023UnderrunPhaseStrip(
                         samples: d.underrunSamples!,
                       ),
                       const SizedBox(height: 8),
                     ],
-                    if (d.soakRuns != null && d.soakRuns!.isNotEmpty) ...[
+                    if (showI023 &&
+                        d.soakRuns != null &&
+                        d.soakRuns!.isNotEmpty) ...[
                       AudioI023MultiRunSoakStrip(runs: d.soakRuns!),
                       const SizedBox(height: 8),
                     ],
-                    if (d.trendBaseline != null &&
+                    if (showI023 &&
+                        d.trendBaseline != null &&
                         d.trendCandidate != null) ...[
                       AudioI023SoakTrendStrip(
                         baseline: d.trendBaseline!,
@@ -423,20 +716,21 @@ class _AudioDiagnosticsDockState extends State<AudioDiagnosticsDock> {
                       ),
                       const SizedBox(height: 8),
                     ],
-                    if (d.closureSoakReport != null) ...[
+                    if (showI023 && d.closureSoakReport != null) ...[
                       AudioI023ClosureEvidenceGateStrip(
                         soakReport: d.closureSoakReport!,
                         trendReport: d.closureTrendReport,
                       ),
                       const SizedBox(height: 8),
                     ],
-                    if (d.v024ParityReport != null) ...[
+                    if (showV024 && d.v024ParityReport != null) ...[
                       AudioV024ParityDiagnosticsStrip(
                         initialReport: d.v024ParityReport,
                       ),
                       const SizedBox(height: 8),
                     ],
-                    if (d.v024QualificationRecords != null &&
+                    if (showV024 &&
+                        d.v024QualificationRecords != null &&
                         d.v024QualificationRecords!.isNotEmpty)
                       AudioV024QualificationBundleStrip(
                         records: d.v024QualificationRecords!,
