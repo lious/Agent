@@ -94,3 +94,19 @@
 | 轮次/日期 | 修改文档与章节 | 改前 | 改后 | 对应审核意见 |
 | --- | --- | --- | --- | --- |
 | 2026-12-26 R1 | `docs/plans/2026-12-26-slice-a23-audio-diagnostics-dock-polish.md` 全文 | 无 | 新建 Slice A23 规划 R1（含组 A/B 双总清单、剪映交互对齐、五态总览徽标、I-023/V-024 分区筛选、无 `Timer` 多路复位、12 项 `permanentHonestyLocks`、严格 3 文件零新增 import 边界与 T1–T5 矩阵），完成自审清零 | 初始规划 R1，提请 4/4 只读审查 |
+
+## 10. R2 实跑验证证据（4/4 审批后纯 RED → GREEN）
+- **规划 4/4 审批记录**：`啾啾`、`字幕导出`、`美术设计`、`跨端` 全部只读审查通过（`d715f8eb`）。
+- **纯 RED**：仅新增 `packages/studio_editor_ui/test/audio_diagnostics_dock_a23_20261226_test.dart`（零改 `lib/`）运行 `flutter test --no-pub --concurrency=1` → `A23_PURE_RED_EXIT_CODE=1`（因 `statusBadgeKey` / `filter*Key` / `permanentHonestyLocks` 未实现按预期编译失败）。
+- **GREEN 实现**：仅修改 `packages/studio_editor_ui/lib/audio_diagnostics_dock.dart`（零新增 import，100% Web-safe），新增 `i023ActiveStripCount` / `v024ActiveStripCount`、五态 `statusBadgeKey`（`Semantics(liveRegion: true)`）、`filterAllKey` / `filterI023Key` / `filterV024Key` / `filterEmptyKey`（`MergeSemantics + Semantics(button: true, selected)` + `>=48×48dp`）、12 项 `permanentHonestyLocks`，以及 `_copiedNoticeVisible` 多路无 `Timer` 自动复位 + `copiedNoticeKey` `liveRegion`。
+- **静态分析与红线**：
+  - `flutter analyze --no-pub lib/audio_diagnostics_dock.dart test/audio_diagnostics_dock_a23_20261226_test.dart` → **`No issues found!`**
+  - `A23_REDLINE: CLEAN`（零 `package:flutter/material.dart`、`dart:io`、`dart:ffi`、`dart:isolate`、`dart:html`、`package:studio_sdk/studio_sdk.dart`、`Color(0x...)`、`showDialog`/`AlertDialog`/`SimpleDialog`/`showModalBottomSheet`、`DateTime.now`、`Timer.`）。
+- **串行回归测试**（`flutter test --no-pub --concurrency=1`）：
+  - `test/audio_diagnostics_dock_a23_20261226_test.dart`（5）+ `test/audio_diagnostics_dock_live_a7_20261225_test.dart`（3）+ `test/audio_diagnostics_dock_evidence_export_a11_20261225_test.dart`（5）+ `test/strip_editing_bay_tokens_conformance_20261219_test.dart`（3）→ **`16/16 All tests passed!`**
+- **诚实声明**：上述仅限云端 Linux 本机静态检查与 Flutter Widget 串行单测口径，不宣称物理真机验收、六端全量完成、PEC 达成、I-023 关闭、默认导出启用 limiter、直接 RTC 可用或任意 ASS 无损往返。
+
+## 11. 补充修改记录（R2）
+| 轮次 | 文档与章节 | 改前 | 改后 | 对应审核意见 |
+| --- | --- | --- | --- | --- |
+| R2 | `docs/plans/2026-12-26-slice-a23-audio-diagnostics-dock-polish.md` 第 10–11 节 | 仅含 R1 纯规划设计（`d715f8eb`），无编码实跑证据 | 补录 4/4 审批记录、纯 RED（`exit=1`）→ GREEN 实现、静态分析、红线扫描与 16/16 串行回归实跑证据及本轮修改记录 | R1 4/4 审查通过后按纯 RED → GREEN 收口 |
