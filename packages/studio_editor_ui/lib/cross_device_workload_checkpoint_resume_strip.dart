@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_peer_ui/compute_capability_router.dart';
@@ -32,6 +33,44 @@ class CrossDeviceWorkloadCheckpointResumeStrip extends StatefulWidget {
   }) : partitionPlan = null,
        assemblyReport = null;
 
+  static const Key statusBadgeKey = Key('xd10_checkpoint_status_badge');
+  static const Key copySummaryKey = Key('xd10_checkpoint_copy_summary');
+  static const Key copiedBadgeKey = Key('xd10_checkpoint_copied_badge');
+  static const Key filterEmptyKey = Key('xd10_checkpoint_filter_empty');
+
+  static const List<String> permanentHonestyLocks = <String>[
+    'directRtcAvailable=false',
+    'previewExportConsistent=false',
+    'sixPlatformVerified=false',
+    'physicalDeviceVerified=false',
+    'verifiedOnLinuxOnly=true',
+  ];
+
+  /// Pure synchronous, zero-clock deterministic summary of checkpoint and
+  /// resume plan state for diagnostics and clipboard handoff.
+  static String buildDeterministicCheckpointSummary({
+    required ComputeSessionWorkloadCheckpoint checkpoint,
+    required ComputeSessionWorkloadResumePlan resumePlan,
+    required ComputeSessionRole localRole,
+  }) {
+    final lines = <String>[
+      'XD10 Workload Checkpoint & Resume Summary',
+      'sessionId=${checkpoint.sessionId}',
+      'workloadId=${checkpoint.workloadId}',
+      'kind=${checkpoint.kind.name}',
+      'localRole=${localRole.name}',
+      'preservedCompleted=${resumePlan.preservedCompletedCount}',
+      'resumedRemote=${resumePlan.resumedRemoteCount}',
+      'resumedLocalFallback=${resumePlan.resumedLocalFallbackCount}',
+      'checkpointChunks=completed:${checkpoint.completedChunkCount},pending:${checkpoint.pendingChunkCount},failed:${checkpoint.failedChunkCount}',
+      'checkpointSha256=${checkpoint.checkpointSha256}',
+      'sourceCheckpointSha256=${resumePlan.sourceCheckpointSha256}',
+      'resumePlanSha256=${resumePlan.resumePlanSha256}',
+      'honestyLocks=${permanentHonestyLocks.join(",")}',
+    ];
+    return lines.join('\n');
+  }
+
   final ComputeWorkloadPartitionPlan? partitionPlan;
   final ComputeWorkloadAssemblyReport? assemblyReport;
   final Map<String, Object?>? checkpointJson;
@@ -47,16 +86,22 @@ class _CrossDeviceWorkloadCheckpointResumeStripState
     extends State<CrossDeviceWorkloadCheckpointResumeStrip> {
   static const Color _surfaceColor = Color(EditingBayTokens.canvas);
   static const Color _cardColor = Color(EditingBayTokens.surface);
+  static const Color _raisedColor = Color(EditingBayTokens.surfaceRaised);
   static const Color _borderColor = Color(EditingBayTokens.hairline);
   static const Color _textPrimary = Color(EditingBayTokens.textPrimary);
   static const Color _textSecondary = Color(EditingBayTokens.textSecondary);
   static const Color _accentInfo = Color(EditingBayTokens.accent);
+  static const Color _onAccent = Color(EditingBayTokens.onAccent);
+  static const Color _statusInfo = Color(EditingBayTokens.statusInfo);
   static const Color _accentReady = Color(EditingBayTokens.statusOk);
   static const Color _accentWarn = Color(EditingBayTokens.statusWarn);
   static const Color _accentBlock = Color(EditingBayTokens.statusError);
+  static const double _cardRadius = EditingBayTokens.cardRadius;
+  static const double _minTouch = EditingBayTokens.minTouch;
 
   late ComputeSessionRole _localRole;
   _CheckpointChunkFilter _filter = _CheckpointChunkFilter.all;
+  bool _copiedSummary = false;
 
   @override
   void initState() {
@@ -71,6 +116,13 @@ class _CrossDeviceWorkloadCheckpointResumeStripState
     super.didUpdateWidget(oldWidget);
     if (oldWidget.initialLocalRole != widget.initialLocalRole) {
       _localRole = widget.initialLocalRole;
+    }
+    if (oldWidget.partitionPlan != widget.partitionPlan ||
+        oldWidget.assemblyReport != widget.assemblyReport ||
+        oldWidget.checkpointJson != widget.checkpointJson ||
+        oldWidget.availablePeers != widget.availablePeers ||
+        oldWidget.initialLocalRole != widget.initialLocalRole) {
+      _copiedSummary = false;
     }
   }
 
@@ -123,13 +175,46 @@ class _CrossDeviceWorkloadCheckpointResumeStripState
     }
   }
 
+  ({String label, Color color}) _resolveStatusBadge({
+    required ComputeSessionWorkloadResumePlan? resumePlan,
+    required String? errorMessage,
+  }) {
+    if (errorMessage != null || resumePlan == null) {
+      return (label: '状态：校验阻断', color: _accentBlock);
+    }
+    if (resumePlan.resumedLocalFallbackCount > 0) {
+      return (label: '状态：存在本地回落', color: _accentWarn);
+    }
+    if (resumePlan.resumedRemoteCount > 0) {
+      return (label: '状态：远端续跑就绪', color: _statusInfo);
+    }
+    if (resumePlan.preservedCompletedCount > 0) {
+      return (label: '状态：全量保留完成', color: _accentReady);
+    }
+    return (label: '状态：无待恢复分片', color: _textSecondary);
+  }
+
+  void _copyDeterministicSummary(
+    ComputeSessionWorkloadCheckpoint checkpoint,
+    ComputeSessionWorkloadResumePlan resumePlan,
+  ) {
+    final summary =
+        CrossDeviceWorkloadCheckpointResumeStrip.buildDeterministicCheckpointSummary(
+          checkpoint: checkpoint,
+          resumePlan: resumePlan,
+          localRole: _localRole,
+        );
+    Clipboard.setData(ClipboardData(text: summary));
+    setState(() => _copiedSummary = true);
+  }
+
   @override
   Widget build(BuildContext context) {
     final result = _computeState();
     return Container(
       decoration: BoxDecoration(
         color: _surfaceColor,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(_cardRadius),
         border: Border.all(color: _borderColor),
       ),
       padding: const EdgeInsets.all(16),
@@ -137,7 +222,11 @@ class _CrossDeviceWorkloadCheckpointResumeStripState
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          _buildHeader(result.checkpoint, result.resumePlan),
+          _buildHeader(
+            result.checkpoint,
+            result.resumePlan,
+            result.errorMessage,
+          ),
           const SizedBox(height: 12),
           if (result.errorMessage != null)
             _buildErrorCard(
@@ -149,7 +238,7 @@ class _CrossDeviceWorkloadCheckpointResumeStripState
             const SizedBox(height: 12),
             _buildDigestPanel(result.checkpoint!, result.resumePlan!),
             const SizedBox(height: 12),
-            _buildControlsBar(),
+            _buildControlsBar(result.checkpoint!, result.resumePlan!),
             const SizedBox(height: 12),
             _buildChunkList(result.checkpoint!, result.resumePlan!),
           ],
@@ -163,33 +252,68 @@ class _CrossDeviceWorkloadCheckpointResumeStripState
   Widget _buildHeader(
     ComputeSessionWorkloadCheckpoint? checkpoint,
     ComputeSessionWorkloadResumePlan? resumePlan,
+    String? errorMessage,
   ) {
     final subtitle = checkpoint != null && resumePlan != null
         ? '会话 ${checkpoint.sessionId} · 工作负载 ${checkpoint.workloadId} · 类型 ${checkpoint.kind.name} · 当前角色：${resumePlan.localRole.name}'
         : '同会话工作负载检查点与断点恢复规划 · 当前角色：${_localRole.name}';
-    return Row(
+    final status = _resolveStatusBadge(
+      resumePlan: resumePlan,
+      errorMessage: errorMessage,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        const Icon(Icons.restore_page_outlined, color: _accentInfo, size: 20),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              const Text(
-                'XD10 工作负载检查点与断点恢复条',
-                style: TextStyle(
-                  color: _textPrimary,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: <Widget>[
+            const Icon(
+              Icons.restore_page_outlined,
+              color: _accentInfo,
+              size: 20,
+            ),
+            const Text(
+              'XD10 工作负载检查点与断点恢复条',
+              style: TextStyle(
+                color: _textPrimary,
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            Semantics(
+              liveRegion: true,
+              label: status.label,
+              child: Container(
+                key: CrossDeviceWorkloadCheckpointResumeStrip.statusBadgeKey,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: _raisedColor,
+                  borderRadius: BorderRadius.circular(_cardRadius),
+                  border: Border.all(
+                    color: status.color.withValues(alpha: 0.75),
+                  ),
+                ),
+                child: Text(
+                  status.label,
+                  style: TextStyle(
+                    color: status.color,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
-              const SizedBox(height: 2),
-              Text(
-                subtitle,
-                style: const TextStyle(color: _textSecondary, fontSize: 12),
-              ),
-            ],
-          ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          subtitle,
+          style: const TextStyle(color: _textSecondary, fontSize: 12),
         ),
       ],
     );
@@ -205,16 +329,22 @@ class _CrossDeviceWorkloadCheckpointResumeStripState
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: _cardColor,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(_cardRadius),
         border: Border.all(color: _accentBlock),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: <Widget>[
-              const Icon(Icons.gpp_bad_outlined, color: _accentBlock, size: 18),
-              const SizedBox(width: 8),
+              const Icon(
+                Icons.gpp_bad_outlined,
+                color: _accentBlock,
+                size: 18,
+              ),
               Text(
                 '检查点 / 恢复规划已 Fail-Closed 拦截（$errorType）',
                 style: const TextStyle(
@@ -269,7 +399,7 @@ class _CrossDeviceWorkloadCheckpointResumeStripState
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: _cardColor,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(_cardRadius),
         border: Border.all(color: accent.withValues(alpha: 0.55)),
       ),
       child: Text(
@@ -292,7 +422,7 @@ class _CrossDeviceWorkloadCheckpointResumeStripState
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: _cardColor,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(_cardRadius),
         border: Border.all(color: _borderColor),
       ),
       child: Column(
@@ -317,7 +447,10 @@ class _CrossDeviceWorkloadCheckpointResumeStripState
     );
   }
 
-  Widget _buildControlsBar() {
+  Widget _buildControlsBar(
+    ComputeSessionWorkloadCheckpoint checkpoint,
+    ComputeSessionWorkloadResumePlan resumePlan,
+  ) {
     return Wrap(
       spacing: 8,
       runSpacing: 8,
@@ -328,39 +461,80 @@ class _CrossDeviceWorkloadCheckpointResumeStripState
           label: 'coordinator',
           selected: _localRole == ComputeSessionRole.coordinator,
           accent: _accentInfo,
-          onTap: () =>
-              setState(() => _localRole = ComputeSessionRole.coordinator),
+          onTap: () => setState(() {
+            _localRole = ComputeSessionRole.coordinator;
+            _copiedSummary = false;
+          }),
         ),
         _actionChip(
           chipKey: const Key('xd10_checkpoint_role_standalone'),
           label: 'standalone',
           selected: _localRole == ComputeSessionRole.standalone,
           accent: _accentWarn,
-          onTap: () =>
-              setState(() => _localRole = ComputeSessionRole.standalone),
+          onTap: () => setState(() {
+            _localRole = ComputeSessionRole.standalone;
+            _copiedSummary = false;
+          }),
         ),
         _actionChip(
           chipKey: const Key('xd10_checkpoint_filter_all'),
           label: '全部',
           selected: _filter == _CheckpointChunkFilter.all,
-          accent: _textPrimary,
-          onTap: () => setState(() => _filter = _CheckpointChunkFilter.all),
+          accent: _accentInfo,
+          onTap: () => setState(() {
+            _filter = _CheckpointChunkFilter.all;
+            _copiedSummary = false;
+          }),
         ),
         _actionChip(
           chipKey: const Key('xd10_checkpoint_filter_preserved'),
           label: '保留已完成',
           selected: _filter == _CheckpointChunkFilter.preserved,
           accent: _accentReady,
-          onTap: () =>
-              setState(() => _filter = _CheckpointChunkFilter.preserved),
+          onTap: () => setState(() {
+            _filter = _CheckpointChunkFilter.preserved;
+            _copiedSummary = false;
+          }),
         ),
         _actionChip(
           chipKey: const Key('xd10_checkpoint_filter_resumed'),
           label: '重派未完成',
           selected: _filter == _CheckpointChunkFilter.resumed,
           accent: _accentWarn,
-          onTap: () => setState(() => _filter = _CheckpointChunkFilter.resumed),
+          onTap: () => setState(() {
+            _filter = _CheckpointChunkFilter.resumed;
+            _copiedSummary = false;
+          }),
         ),
+        _actionChip(
+          chipKey: CrossDeviceWorkloadCheckpointResumeStrip.copySummaryKey,
+          label: '复制检查点摘要',
+          selected: _copiedSummary,
+          accent: _statusInfo,
+          onTap: () => _copyDeterministicSummary(checkpoint, resumePlan),
+        ),
+        if (_copiedSummary)
+          Semantics(
+            liveRegion: true,
+            label: '已复制确定性检查点摘要',
+            child: Container(
+              key: CrossDeviceWorkloadCheckpointResumeStrip.copiedBadgeKey,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: _raisedColor,
+                borderRadius: BorderRadius.circular(_cardRadius),
+                border: Border.all(color: _accentReady),
+              ),
+              child: const Text(
+                '已复制检查点摘要',
+                style: TextStyle(
+                  color: _accentReady,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }
@@ -372,29 +546,39 @@ class _CrossDeviceWorkloadCheckpointResumeStripState
     required Color accent,
     required VoidCallback onTap,
   }) {
-    return InkWell(
-      key: chipKey,
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: selected ? accent.withValues(alpha: 0.18) : _cardColor,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(
-              color: selected ? accent : _borderColor,
-              width: selected ? 1.5 : 1.0,
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: label,
+        child: InkWell(
+          key: chipKey,
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(_cardRadius),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minWidth: _minTouch,
+              minHeight: _minTouch,
             ),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: selected ? accent : _textSecondary,
-              fontSize: 12,
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: selected ? accent : _raisedColor,
+                borderRadius: BorderRadius.circular(_cardRadius),
+                border: Border.all(
+                  color: selected ? accent : _borderColor,
+                  width: selected ? 1.5 : 1.0,
+                ),
+              ),
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: selected ? _onAccent : _textPrimary,
+                  fontSize: 12,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                ),
+              ),
             ),
           ),
         ),
@@ -428,11 +612,12 @@ class _CrossDeviceWorkloadCheckpointResumeStripState
 
     if (cards.isEmpty) {
       return Container(
+        key: CrossDeviceWorkloadCheckpointResumeStrip.filterEmptyKey,
         width: double.infinity,
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: _cardColor,
-          borderRadius: BorderRadius.circular(8),
+          color: _raisedColor,
+          borderRadius: BorderRadius.circular(_cardRadius),
           border: Border.all(color: _borderColor),
         ),
         child: const Text(
@@ -459,7 +644,7 @@ class _CrossDeviceWorkloadCheckpointResumeStripState
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: _cardColor,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(_cardRadius),
         border: Border.all(color: _accentReady.withValues(alpha: 0.6)),
       ),
       child: Column(
@@ -514,7 +699,7 @@ class _CrossDeviceWorkloadCheckpointResumeStripState
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: _cardColor,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(_cardRadius),
         border: Border.all(color: routeColor.withValues(alpha: 0.6)),
       ),
       child: Column(
@@ -580,7 +765,7 @@ class _CrossDeviceWorkloadCheckpointResumeStripState
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: _cardColor,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(_cardRadius),
         border: Border.all(color: color.withValues(alpha: 0.5)),
       ),
       child: Text(
