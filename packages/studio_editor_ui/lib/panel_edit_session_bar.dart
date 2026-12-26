@@ -27,6 +27,40 @@ class PanelEditSessionBar extends StatelessWidget {
   final VoidCallback onCancel;
   final VoidCallback onApply;
 
+  /// U11 three-state status badge (pending tab / unapplied changes / live preview).
+  static const Key statusBadgeKey = Key('panel-session-u11-status-badge');
+
+  /// Honest verification scope locks (cloud Linux static + serial widget tests only).
+  static const List<String> permanentHonestyLocks = <String>[
+    'sixPlatformVerified=false',
+    'physicalPresentationVerified=false',
+    'previewExportConsistent=false',
+    'verifiedOnCloudLinuxOnly=true',
+  ];
+
+  /// Pure deterministic summary of the current panel session (zero clock, zero I/O).
+  String buildDeterministicSummaryText() {
+    final pending = pendingTabLabel != null && pendingTabLabel!.isNotEmpty;
+    final lines = <String>[
+      'panelEditSession.label=$label',
+      'displayLabel=$_displayLabel',
+      'opCount=$opCount',
+      'hasChanges=$hasChanges',
+      'pendingTab=${pending ? pendingTabLabel : ''}',
+      'status=$_statusText',
+      'compact=$compact',
+      'honestyLocks: ${permanentHonestyLocks.join('; ')}',
+    ];
+    return lines.join('\n');
+  }
+
+  bool get _hasPendingTab =>
+      pendingTabLabel != null && pendingTabLabel!.isNotEmpty;
+
+  Color get _statusColor => (_hasPendingTab || hasChanges)
+      ? const Color(EditingBayTokens.statusWarn)
+      : const Color(EditingBayTokens.statusInfo);
+
   String get _displayLabel => label.isEmpty ? '面板编辑' : '$label面板';
 
   String get _statusText {
@@ -48,41 +82,66 @@ class PanelEditSessionBar extends StatelessWidget {
     required Color borderColor,
     required VoidCallback onPressed,
   }) {
-    return Semantics(
-      button: true,
-      label: semanticLabel,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(
-          minWidth: EditingBayTokens.minTouch,
-          minHeight: EditingBayTokens.minTouch,
-        ),
-        child: Material(
-          color: background,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-            side: BorderSide(color: borderColor),
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        enabled: true,
+        label: semanticLabel,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minWidth: EditingBayTokens.minTouch,
+            minHeight: EditingBayTokens.minTouch,
           ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            key: buttonKey,
-            onTap: onPressed,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-              child: Center(
-                child: Text(
-                  text,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: foreground,
+          child: Material(
+            color: background,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+              side: BorderSide(color: borderColor),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              key: buttonKey,
+              onTap: onPressed,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 12,
+                ),
+                child: Center(
+                  child: Text(
+                    text,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: foreground,
+                    ),
                   ),
                 ),
               ),
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _statusBadge({
+    required TextAlign textAlign,
+    required int maxLines,
+    required Color color,
+    required FontWeight fontWeight,
+  }) {
+    return Semantics(
+      key: statusBadgeKey,
+      liveRegion: true,
+      child: Text(
+        _statusText,
+        textAlign: textAlign,
+        maxLines: maxLines,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(fontSize: 12, fontWeight: fontWeight, color: color),
       ),
     );
   }
@@ -124,15 +183,11 @@ class PanelEditSessionBar extends StatelessWidget {
               cancelBtn,
               const SizedBox(width: 8),
               Expanded(
-                child: Text(
-                  _statusText,
+                child: _statusBadge(
                   textAlign: TextAlign.center,
                   maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: Color(EditingBayTokens.textSecondary),
-                  ),
+                  color: const Color(EditingBayTokens.textSecondary),
+                  fontWeight: FontWeight.w400,
                 ),
               ),
               const SizedBox(width: 8),
@@ -143,58 +198,53 @@ class PanelEditSessionBar extends StatelessWidget {
       );
     }
 
-    final statusColor = hasChanges
-        ? const Color(EditingBayTokens.statusWarn)
-        : const Color(EditingBayTokens.statusInfo);
+    final statusColor = _statusColor;
 
-    return Container(
-      key: const Key('panel-session-desktop-banner'),
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        key: const Key('panel-session-desktop-banner'),
         color: const Color(EditingBayTokens.surfaceRaised),
-        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-        border: Border.all(color: statusColor.withValues(alpha: 0.65)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+          side: BorderSide(color: statusColor.withValues(alpha: 0.65)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 8,
-                height: 8,
-                decoration: BoxDecoration(
-                  color: statusColor,
-                  shape: BoxShape.circle,
-                ),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  _statusText,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: Color(EditingBayTokens.textPrimary),
+              Row(
+                children: [
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: statusColor,
+                      shape: BoxShape.circle,
+                    ),
                   ),
-                ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: _statusBadge(
+                      textAlign: TextAlign.start,
+                      maxLines: 2,
+                      color: const Color(EditingBayTokens.textPrimary),
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [cancelBtn, const SizedBox(width: 8), applyBtn],
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              cancelBtn,
-              const SizedBox(width: 8),
-              applyBtn,
-            ],
-          ),
-        ],
+        ),
       ),
     );
   }
