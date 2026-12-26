@@ -5,13 +5,14 @@
 - **基线提交**：`9bce1e8e`（`feat/studio-foundation-20261125`）
 - **负责人**：`@啾啾`
 - **开发流程**：严格遵循 `docs/studio/DEVELOPMENT-PROCESS.md` 四步规范（规划设计 → 4/4 只读审核优化 → 纯 RED → GREEN TDD 编码 → 验证与 4/4 独立复测）。齐 4/4 审批前零 `.dart` 改动。
-- **状态**：规划 R1（纯文档，零 `.dart` 改动）
+- **状态**：规划 R2（4/4 审批通过，纯 RED → GREEN 编码完成，待 4/4 独立只读复测）
 
 ## 修改记录表
 
 | 版本 | 日期 (UTC+8) | 变更内容 |
 | --- | --- | --- |
 | R1 | 2026-12-27 | 初稿：规划四区编辑台顶栏 `studio_workbench_transport.dart` 的剪映式深色表面、撤销/重做与工作区预设的无障碍语义、`>=48×48dp` 触控热区、6 项永久诚实锁与零时钟确定性摘要。提交 4/4 只读审查。 |
+| R2 | 2026-12-27 | 补录：规划 R1 `f2698608` 经跨端、美术设计、音频、字幕导出 4/4 只读审查通过后编码。纯 RED：仅新增 `test/studio_workbench_transport_u12_20261227_test.dart`，因缺少 `permanentHonestyLocks` / `buildDeterministicSummaryText` 编译失败，`U12_PURE_RED_EXIT_CODE=1`。GREEN：顶栏外层 `Material` 改为 `Color(EditingBayTokens.surface)` 并补 `clipBehavior: Clip.antiAlias`；工程标题与 honesty badge 补 `Semantics(liveRegion: true)`；撤销、重做、导出与各预设 `ChoiceChip` 统一 `MergeSemantics + Semantics(button, enabled, selected)` 与 `>=48×48dp` 约束；撤销/重做无障碍标签补充「撤销」「重做」，tooltip 仍为 `Undo` / `Redo`；公开 6 项 `permanentHonestyLocks` 与零时钟 `buildDeterministicSummaryText`。`flutter analyze --no-pub` No issues found；串行回归 U12 5 + shell 14 + M9 5 + tokens 3 = 27/27 通过。测试侧说明：合并语义节点的 `tooltip` 字段为空，故 tooltip 保留改用 `find.byTooltip('Undo'/'Redo')` 断言。不宣称 Undo/Redo 全部完成、真机或六端验收通过。 |
 
 ## 双总清单完整保留（缺一不可）
 
