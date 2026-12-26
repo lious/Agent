@@ -1284,6 +1284,17 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
     });
   }
 
+  // W1 (AG20). Sequence file LUT preset / inline .cube routing via
+  // timeline.effect.setFileLut, before V1 (AG19) and AG14.
+  final ag20Plan = _ag20BuildSetFileLutPlan(
+    trimmed: trimmed,
+    lower: lower,
+    json: json,
+    step: ag6Step,
+    unrecognized: unrecognizedPlan,
+  );
+  if (ag20Plan != null) return ag20Plan;
+
   // V1 (AG19). Audio track to bus routing via timeline.audio.setBusRoutes, before U1 (AG18).
   final ag19Plan = _ag19BuildAudioBusRoutePlan(
     trimmed: trimmed,
@@ -5930,5 +5941,204 @@ TimelineEditPlan? _ag17BuildSpeedCurveSetPlan({
     's1-effect-set-speed-curve',
     'timeline.effect.setSpeedCurve',
     {'clipId': target.id, 'points': points},
+  );
+}
+
+
+/// W1 (AG20). Sequence file LUT preset and inline `.cube` routing via
+/// `timeline.effect.setFileLut` (CapCut-aligned 6 built-in presets + inline
+/// `.cube` strict validation, Fail-Closed on bare/ambiguous/invalid inputs).
+final RegExp _ag20InlineCubeFenceRe = RegExp(
+  r'```(?:cube|lut|text)?\s*\r?\n([\s\S]*?)```',
+  caseSensitive: false,
+);
+final RegExp _ag20InlineCubeStartRe = RegExp(
+  r'(?:^|\r?\n)((?:TITLE\s+"[^\r\n]*"\r?\n)?LUT_3D_SIZE\s+[\s\S]+)$',
+);
+final RegExp _ag20BusDomainRe = RegExp(
+  r'母线|总线|路由|\bbus\b|\broute\b',
+  caseSensitive: false,
+);
+
+final List<({String id, RegExp pattern, String cubeText})> _ag20Presets = [
+  (
+    id: 'warm_film',
+    pattern: RegExp(r'暖色胶片|暖调胶片|暖色|暖调|\bwarm\s*film\b|\bwarm\b', caseSensitive: false),
+    cubeText:
+        'TITLE "Warm Film"\n'
+        'LUT_3D_SIZE 2\n'
+        '0.02 0.00 0.00\n'
+        '1.00 0.05 0.00\n'
+        '0.05 0.96 0.00\n'
+        '1.00 0.96 0.05\n'
+        '0.00 0.00 0.90\n'
+        '1.00 0.05 0.90\n'
+        '0.05 0.95 0.90\n'
+        '1.00 0.98 0.92\n',
+  ),
+  (
+    id: 'cinematic_cool',
+    pattern: RegExp(
+      r'电影冷调|冷色电影|青橙电影|青橙|冷调|\bcinematic\s*cool\b|\bteal\s*orange\b|\bcool\b',
+      caseSensitive: false,
+    ),
+    cubeText:
+        'TITLE "Cinematic Cool"\n'
+        'LUT_3D_SIZE 2\n'
+        '0.00 0.02 0.05\n'
+        '0.92 0.04 0.06\n'
+        '0.00 0.95 0.08\n'
+        '0.94 0.96 0.10\n'
+        '0.00 0.06 1.00\n'
+        '0.90 0.08 1.00\n'
+        '0.02 0.96 1.00\n'
+        '0.94 0.98 1.00\n',
+  ),
+  (
+    id: 'monochrome_film',
+    pattern: RegExp(
+      r'黑白胶片|黑白|单色|\bmonochrome\s*film\b|\bmonochrome\b|\bb&w\b|\bbw\b',
+      caseSensitive: false,
+    ),
+    cubeText:
+        'TITLE "Monochrome Film"\n'
+        'LUT_3D_SIZE 2\n'
+        '0.00 0.00 0.00\n'
+        '0.30 0.30 0.30\n'
+        '0.59 0.59 0.59\n'
+        '0.89 0.89 0.89\n'
+        '0.11 0.11 0.11\n'
+        '0.41 0.41 0.41\n'
+        '0.70 0.70 0.70\n'
+        '1.00 1.00 1.00\n',
+  ),
+  (
+    id: 'vivid',
+    pattern: RegExp(r'鲜明|鲜艳|高饱和|\bvivid\b', caseSensitive: false),
+    cubeText:
+        'TITLE "Vivid"\n'
+        'LUT_3D_SIZE 2\n'
+        '0.00 0.00 0.00\n'
+        '1.00 0.00 0.00\n'
+        '0.00 1.00 0.00\n'
+        '1.00 1.00 0.00\n'
+        '0.00 0.00 1.00\n'
+        '1.00 0.00 1.00\n'
+        '0.00 1.00 1.00\n'
+        '1.00 1.00 1.00\n',
+  ),
+  (
+    id: 'vintage',
+    pattern: RegExp(r'复古|怀旧|\bvintage\b|\bretro\b', caseSensitive: false),
+    cubeText:
+        'TITLE "Vintage"\n'
+        'LUT_3D_SIZE 2\n'
+        '0.06 0.04 0.02\n'
+        '0.92 0.12 0.08\n'
+        '0.08 0.88 0.10\n'
+        '0.94 0.90 0.16\n'
+        '0.08 0.10 0.82\n'
+        '0.90 0.16 0.82\n'
+        '0.12 0.86 0.84\n'
+        '0.95 0.92 0.86\n',
+  ),
+  (
+    id: 'identity',
+    pattern: RegExp(r'原片恒等|恒等|原片|\bidentity\b|\bneutral\b', caseSensitive: false),
+    cubeText:
+        'TITLE "Identity"\n'
+        'LUT_3D_SIZE 2\n'
+        '0.00 0.00 0.00\n'
+        '1.00 0.00 0.00\n'
+        '0.00 1.00 0.00\n'
+        '1.00 1.00 0.00\n'
+        '0.00 0.00 1.00\n'
+        '1.00 0.00 1.00\n'
+        '0.00 1.00 1.00\n'
+        '1.00 1.00 1.00\n',
+  ),
+];
+
+String? _ag20ExtractInlineCubeText(String trimmed) {
+  final fenceMatch = _ag20InlineCubeFenceRe.firstMatch(trimmed);
+  if (fenceMatch != null) {
+    final body = fenceMatch.group(1)?.trim();
+    if (body != null && body.contains('LUT_3D_SIZE')) {
+      return '$body\n';
+    }
+  }
+  final plainMatch = _ag20InlineCubeStartRe.firstMatch(trimmed);
+  if (plainMatch != null) {
+    final body = plainMatch.group(1)?.trim();
+    if (body != null && body.contains('LUT_3D_SIZE')) {
+      return '$body\n';
+    }
+  }
+  return null;
+}
+
+TimelineEditPlan? _ag20BuildSetFileLutPlan({
+  required String trimmed,
+  required String lower,
+  required Map<String, dynamic> json,
+  required TimelineEditPlan Function(
+    String stepId,
+    String capabilityId,
+    Map<String, Object?> args,
+  ) step,
+  required TimelineEditPlan Function() unrecognized,
+}) {
+  final hasInlineCubeMarker = trimmed.contains('LUT_3D_SIZE');
+  final hasExplicitLut = _ag14LutWordRe.hasMatch(trimmed);
+  if (!hasExplicitLut && !hasInlineCubeMarker) return null;
+
+  // Defer removal and enable/disable to AG14 unchanged.
+  if (_ag14RemoveRe.hasMatch(trimmed) ||
+      _ag14DisableRe.hasMatch(trimmed) ||
+      _ag14EnableRe.hasMatch(trimmed) ||
+      lower.contains('disable') ||
+      lower.contains('enable') ||
+      lower.contains('bypass')) {
+    return null;
+  }
+
+  // Fail closed on cross-domain prompts.
+  if (_ag14MaskWordRe.hasMatch(trimmed) ||
+      _ag14CaptionWordRe.hasMatch(trimmed) ||
+      _ag14SpeedCurveRe.hasMatch(trimmed) ||
+      _ag14KeyframeRe.hasMatch(trimmed) ||
+      _ag14TransitionRe.hasMatch(trimmed) ||
+      _ag14ColorWordRe.hasMatch(trimmed) ||
+      _ag20BusDomainRe.hasMatch(trimmed)) {
+    return unrecognized();
+  }
+
+  if (_ag14MainSequenceId(json) == null) return unrecognized();
+
+  String? cubeText;
+  if (hasInlineCubeMarker) {
+    final extracted = _ag20ExtractInlineCubeText(trimmed);
+    if (extracted == null) return unrecognized();
+    cubeText = extracted;
+  } else {
+    final matched = [
+      for (final preset in _ag20Presets)
+        if (preset.pattern.hasMatch(trimmed)) preset,
+    ];
+    if (matched.length != 1) return unrecognized();
+    cubeText = matched.single.cubeText;
+  }
+
+  if (cubeText.codeUnits.length > 262144) return unrecognized();
+  try {
+    validateS2FileLutCubeTextForWrite(cubeText);
+  } catch (_) {
+    return unrecognized();
+  }
+
+  return step(
+    's1-effect-set-file-lut',
+    'timeline.effect.setFileLut',
+    {'cubeText': cubeText},
   );
 }
