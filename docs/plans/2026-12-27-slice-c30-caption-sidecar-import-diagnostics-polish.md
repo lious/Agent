@@ -44,3 +44,7 @@
 - **诚实边界**：仅限云端 Linux 静态检查与串行 Flutter Widget 单测口径，不宣称物理真机验收、六端全量完成、PEC 达成、I-023 关闭、默认导出启用 limiter、直接 RTC 可用或任意 ASS 无损往返；纯边车预检，绝不烧录字幕进 MP4 或预览帧，绝不静默覆盖手改字幕。
 - **变更记录**：
   - **R1（2026-12-27，初始规划）**：新建 `docs/plans/2026-12-27-slice-c30-caption-sidecar-import-diagnostics-polish.md`，基于主线 `3e4ccc41` 规划 `CaptionSidecarImportDiagnosticsStrip` 剪映深色内联交互、无障碍与 6 项永久诚实锁打磨方案，提请 4/4 只读审查。
+  - **R2（2026-12-27，4/4 审查通过后纯 RED → GREEN 实证）**：
+    - 4/4 规划审查通过：`@美术设计`、`@啾啾`、`@音频`、`@跨端`。
+    - 纯 RED（仅新增 `test/caption_sidecar_import_diagnostics_c30_20261227_test.dart`，零 `lib/` 改动）：`C30_PURE_RED_EXIT_CODE=1`。
+    - GREEN（严格 3 文件，零新增 import，100% Web-safe）：`flutter analyze --no-pub lib/caption_sidecar_import_diagnostics_strip.dart test/caption_sidecar_import_diagnostics_c30_20261227_test.dart` → `No issues found!`；串行 4 文件回归（C30 `5` + C12 `5` + `test/workbench/caption_sidecar_import_diagnostics_strip_20261218_test.dart` `3` + EditingBayTokens `3`）→ `16/16 All tests passed!`。
