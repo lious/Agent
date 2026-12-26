@@ -62,3 +62,4 @@
 | 轮次 | 涉及文档与章节 | 改前 | 改后 | 对应审核意见 |
 | --- | --- | --- | --- | --- |
 | R1 | `docs/plans/2026-12-27-slice-c29-caption-sidecar-bundle-export-strip-polish.md` 全文 | 无 | 新增 Slice C29 规划 R1（`CaptionSidecarBundleExportStrip` 剪映式深色与无障碍打磨） | 初版提交，提请 4/4 只读审查 |
+| R2 | `docs/plans/2026-12-27-slice-c29-caption-sidecar-bundle-export-strip-polish.md` 第 6 节 | 仅含 R1 初版规划 | 补录 4/4 审批（啾啾、美术设计、跨端、音频）与纯 RED → GREEN 实证：纯 RED（零 `lib/` 改动，仅新增 `test/caption_sidecar_bundle_export_strip_c29_20261227_test.dart`）`+1 -4`、`C29_PURE_RED_EXIT_CODE=1`；GREEN 实现后 `flutter analyze --no-pub` → `No issues found!`，串行 4 文件回归（C29 `5` + C14 `5` + workbench `3` + EditingBayTokens `3`）→ `16/16 All tests passed!`（限云端 Linux 静态检查与串行 Flutter Widget 单测口径）。 | 齐 4/4 审批后完成纯 RED → GREEN 实现，提请 4/4 独立只读复测 |
