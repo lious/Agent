@@ -1,11 +1,12 @@
 /// Phase 7 settings card: six-platform model routing + LRU preview.
-/// Web-safe: no dart:io.
+/// Web-safe with no native platform I/O dependencies.
 library;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_model_runtime/studio_model_runtime.dart' as runtime;
 
 import 'studio_platform_ux.dart';
+import 'workbench_editing_bay_theme.dart';
 
 /// Maps product UX kind to the 7.03 runtime platform enum.
 runtime.StudioPlatform studioPlatformForUx(StudioPlatformUxKind kind) {
@@ -106,6 +107,45 @@ class _Phase7ModelRuntimeSettingsCardState
       runtime.PlatformModelRouter();
   late final runtime.ModelCatalog _catalog = runtime.ModelCatalog.official();
 
+  Widget _buildSectionCard({
+    required Key key,
+    required String heading,
+    required List<Widget> children,
+  }) {
+    return SizedBox(
+      width: double.infinity,
+      child: Material(
+        key: key,
+        color: const Color(EditingBayTokens.surfaceRaised),
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+          side: const BorderSide(
+            color: Color(EditingBayTokens.hairline),
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            heading,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: Color(EditingBayTokens.textPrimary),
+            ),
+          ),
+          const SizedBox(height: 8),
+          ...children,
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final platform = studioPlatformForUx(widget.profile.kind);
@@ -157,147 +197,273 @@ class _Phase7ModelRuntimeSettingsCardState
       return '${d.availability.name} · $backend · $variant$offload\n${d.reasonZh}';
     }
 
-    return Card(
-      key: const Key('p7-model-runtime-settings'),
-      margin: const EdgeInsets.all(12),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              '本地模型与跨端算力路由',
-              key: Key('p7-model-runtime-title'),
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              key: const Key('p7-model-runtime-platform'),
-              '当前平台：${platform.name}（由 UX ${widget.profile.kind.name} 映射；真机后端尚未实机验证）',
-            ),
-            SwitchListTile(
-              key: const Key('p7-model-runtime-simulate-peer'),
-              title: const Text('模拟在线桌面同伴（remotePeerOffload）'),
-              subtitle: const Text(
-                'Web 或资源不足时可查看跨端卸载路由；关闭后展示无同伴诚实降级。',
+    const bodyStyle = TextStyle(
+      fontSize: 12,
+      color: Color(EditingBayTokens.textSecondary),
+    );
+    const labelStyle = TextStyle(
+      fontSize: 12,
+      fontWeight: FontWeight.w600,
+      color: Color(EditingBayTokens.textPrimary),
+    );
+
+    return Padding(
+      padding: const EdgeInsets.all(12),
+      child: Material(
+        key: const Key('p7-model-runtime-settings'),
+        color: const Color(EditingBayTokens.surface),
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+          side: const BorderSide(
+            color: Color(EditingBayTokens.hairline),
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                '本地模型与跨端算力路由',
+                key: Key('p7-model-runtime-title'),
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: Color(EditingBayTokens.textPrimary),
+                ),
               ),
-              value: _simulatePeer,
-              onChanged: (v) => setState(() => _simulatePeer = v),
-            ),
-            const Divider(),
-            const Text('ASR 推荐路由', style: TextStyle(fontWeight: FontWeight.w600)),
-            Text(key: const Key('p7-model-runtime-asr'), summarize(asr)),
-            const SizedBox(height: 8),
-            const Text('视觉追踪推荐路由',
-                style: TextStyle(fontWeight: FontWeight.w600)),
-            Text(key: const Key('p7-model-runtime-vision'), summarize(vision)),
-            const Divider(),
-            const Text('磁盘预算 LRU 淘汰预览',
-                style: TextStyle(fontWeight: FontWeight.w600)),
-            Text(
-              key: const Key('p7-model-runtime-lru'),
-              'incoming=${incoming.id} (${incoming.sizeBytes}B) · '
-              'canProceed=${eviction.canProceed} · code=${eviction.code.wireCode}\n'
-              'evict=${eviction.evictModelIds.join(",")} · '
-              'freed=${eviction.freedBytes} · shortfall=${eviction.shortfallBytes}\n'
-              '${eviction.reasonZh}',
-            ),
-            const Divider(),
-            const Text('断点校验下载规划（8.03）',
-                style: TextStyle(fontWeight: FontWeight.w600)),
-            Builder(
-              builder: (context) {
-                final plan = const runtime.ModelDownloadPlanner().plan(
-                  variant: incoming,
-                  maxBudgetBytes: 200 * 1024 * 1024,
-                  installed: installed,
-                );
-                return Text(
-                  key: const Key('p8-model-download-plan'),
-                  'canProceed=${plan.canProceed} · chunks=${plan.chunks.length} · '
-                  'remainingBytes=${plan.remainingBytes} · '
-                  'shortfall=${plan.shortfallBytes}\n${plan.reasonZh}',
-                );
-              },
-            ),
-            const SizedBox(height: 8),
-            const Text('同会话跨端卸载租约（8.03）',
-                style: TextStyle(fontWeight: FontWeight.w600)),
-            Builder(
-              builder: (context) {
-                final now = DateTime.utc(2026, 12, 3, 9, 0, 0);
-                final coordinator = runtime.RemoteOffloadSessionCoordinator();
-                if (_simulatePeer) {
-                  coordinator.registerPeer(
-                    capability: const runtime.OnlinePeerCapability(
-                      peerId: 'peer.linux.demo',
-                      platform: runtime.StudioPlatform.linux,
-                      availableMemoryMb: 8192,
-                      availableDiskMb: 51200,
-                      supportedTasks: {
-                        runtime.ModelTaskKind.asr,
-                        runtime.ModelTaskKind.visionTracking,
-                      },
-                      supportedBackends: {runtime.ModelBackend.cpuInt8},
-                    ),
-                    now: now,
-                  );
-                }
-                final peers = coordinator.peers(now: now);
-                final summary = peers.isEmpty
-                    ? '无在线桌面同伴；本地不可用时将诚实降级（真机网络传输未验证）。'
-                    : 'peers=${peers.map((p) => "${p.peerId}:${p.alive ? "alive" : "stale"}").join(",")} · '
-                        'lease 心跳协议已就绪（真机传输未验证）。';
-                return Text(
-                  key: const Key('p8-model-offload-lease'),
-                  summary,
-                );
-              },
-            ),
-            const SizedBox(height: 8),
-            const SizedBox(height: 8),
-            const Text('跨端断点接力状态（9.04）',
-                style: TextStyle(fontWeight: FontWeight.w600)),
-            Wrap(
-              spacing: 8,
-              children: [
-                FilterChip(
-                  key: const Key('p9-handoff-simulate-peer'),
-                  label: Text(
-                    _handoffSimulatePeer ? '模拟在线同伴：开' : '模拟在线同伴：关',
+              const SizedBox(height: 8),
+              Semantics(
+                liveRegion: true,
+                child: Container(
+                  key: const Key('p7-model-runtime-honesty-badge'),
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
                   ),
-                  selected: _handoffSimulatePeer,
-                  onSelected: (v) {
-                    setState(() {
-                      _handoffSimulatePeer = v;
-                      _handoffNote = _demoHandoffNote(simulatePeer: v);
-                    });
-                  },
+                  decoration: BoxDecoration(
+                    color: const Color(EditingBayTokens.surfaceRaised),
+                    borderRadius: BorderRadius.circular(
+                      EditingBayTokens.cardRadius,
+                    ),
+                    border: Border.all(
+                      color: const Color(EditingBayTokens.statusInfo),
+                    ),
+                  ),
+                  child: const Text(
+                    '说明：此处展示 7.03/8.03/9.04 决策与调度契约；不下载权重，不声称真机 CoreML/DirectML/NNAPI 或多设备网络传输已验证。',
+                    style: bodyStyle,
+                  ),
                 ),
-                OutlinedButton(
-                  key: const Key('p9-handoff-refresh'),
-                  onPressed: () {
-                    setState(() {
-                      _handoffNote = _demoHandoffNote(
-                        simulatePeer: _handoffSimulatePeer,
+              ),
+              const SizedBox(height: 12),
+              _buildSectionCard(
+                key: const Key('p7-model-runtime-platform-card'),
+                heading: '运行平台与同伴模拟',
+                children: [
+                  Text(
+                    key: const Key('p7-model-runtime-platform'),
+                    '当前平台：${platform.name}（由 UX ${widget.profile.kind.name} 映射；真机后端尚未实机验证）',
+                    style: bodyStyle,
+                  ),
+                  const SizedBox(height: 6),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minHeight: EditingBayTokens.minTouch,
+                    ),
+                    child: SwitchListTile(
+                      key: const Key('p7-model-runtime-simulate-peer'),
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text(
+                        '模拟在线桌面同伴（remotePeerOffload）',
+                        style: labelStyle,
+                      ),
+                      subtitle: const Text(
+                        'Web 或资源不足时可查看跨端卸载路由；关闭后展示无同伴诚实降级。',
+                        style: bodyStyle,
+                      ),
+                      activeThumbColor: const Color(EditingBayTokens.accent),
+                      value: _simulatePeer,
+                      onChanged: (v) => setState(() => _simulatePeer = v),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              _buildSectionCard(
+                key: const Key('p7-model-runtime-routing-card'),
+                heading: '算力路由推荐（ASR / 视觉追踪）',
+                children: [
+                  const Text('ASR 推荐路由', style: labelStyle),
+                  const SizedBox(height: 4),
+                  Text(
+                    key: const Key('p7-model-runtime-asr'),
+                    summarize(asr),
+                    style: bodyStyle,
+                  ),
+                  const SizedBox(height: 8),
+                  const Text('视觉追踪推荐路由', style: labelStyle),
+                  const SizedBox(height: 4),
+                  Text(
+                    key: const Key('p7-model-runtime-vision'),
+                    summarize(vision),
+                    style: bodyStyle,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              _buildSectionCard(
+                key: const Key('p7-model-runtime-cache-card'),
+                heading: '缓存预算 LRU、下载规划与租约（8.03）',
+                children: [
+                  const Text('磁盘预算 LRU 淘汰预览', style: labelStyle),
+                  const SizedBox(height: 4),
+                  Text(
+                    key: const Key('p7-model-runtime-lru'),
+                    'incoming=${incoming.id} (${incoming.sizeBytes}B) · '
+                    'canProceed=${eviction.canProceed} · code=${eviction.code.wireCode}\n'
+                    'evict=${eviction.evictModelIds.join(",")} · '
+                    'freed=${eviction.freedBytes} · shortfall=${eviction.shortfallBytes}\n'
+                    '${eviction.reasonZh}',
+                    style: bodyStyle,
+                  ),
+                  const SizedBox(height: 8),
+                  const Text('断点校验下载规划（8.03）', style: labelStyle),
+                  const SizedBox(height: 4),
+                  Builder(
+                    builder: (context) {
+                      final plan = const runtime.ModelDownloadPlanner().plan(
+                        variant: incoming,
+                        maxBudgetBytes: 200 * 1024 * 1024,
+                        installed: installed,
                       );
-                    });
-                  },
-                  child: const Text('刷新断点接力状态'),
-                ),
-              ],
-            ),
-            Text(
-              key: const Key('p9-handoff-status'),
-              _handoffNote ??
-                  '尚未刷新。无在线同伴时进入 handoffPending / NO_ELIGIBLE_PEER 并保留检查点。',
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              '说明：此处展示 7.03/8.03/9.04 决策与调度契约；不下载权重，不声称真机 CoreML/DirectML/NNAPI 或多设备网络传输已验证。',
-              style: TextStyle(fontSize: 12),
-            ),
-          ],
+                      return Text(
+                        key: const Key('p8-model-download-plan'),
+                        'canProceed=${plan.canProceed} · chunks=${plan.chunks.length} · '
+                        'remainingBytes=${plan.remainingBytes} · '
+                        'shortfall=${plan.shortfallBytes}\n${plan.reasonZh}',
+                        style: bodyStyle,
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  const Text('同会话跨端卸载租约（8.03）', style: labelStyle),
+                  const SizedBox(height: 4),
+                  Builder(
+                    builder: (context) {
+                      final now = DateTime.utc(2026, 12, 3, 9, 0, 0);
+                      final coordinator =
+                          runtime.RemoteOffloadSessionCoordinator();
+                      if (_simulatePeer) {
+                        coordinator.registerPeer(
+                          capability: const runtime.OnlinePeerCapability(
+                            peerId: 'peer.linux.demo',
+                            platform: runtime.StudioPlatform.linux,
+                            availableMemoryMb: 8192,
+                            availableDiskMb: 51200,
+                            supportedTasks: {
+                              runtime.ModelTaskKind.asr,
+                              runtime.ModelTaskKind.visionTracking,
+                            },
+                            supportedBackends: {runtime.ModelBackend.cpuInt8},
+                          ),
+                          now: now,
+                        );
+                      }
+                      final peers = coordinator.peers(now: now);
+                      final summary = peers.isEmpty
+                          ? '无在线桌面同伴；本地不可用时将诚实降级（真机网络传输未验证）。'
+                          : 'peers=${peers.map((p) => "${p.peerId}:${p.alive ? "alive" : "stale"}").join(",")} · '
+                              'lease 心跳协议已就绪（真机传输未验证）。';
+                      return Text(
+                        key: const Key('p8-model-offload-lease'),
+                        summary,
+                        style: bodyStyle,
+                      );
+                    },
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              _buildSectionCard(
+                key: const Key('p7-model-runtime-handoff-card'),
+                heading: '跨端断点接力状态（9.04）',
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      FilterChip(
+                        key: const Key('p9-handoff-simulate-peer'),
+                        materialTapTargetSize: MaterialTapTargetSize.padded,
+                        backgroundColor: const Color(EditingBayTokens.surface),
+                        selectedColor: const Color(EditingBayTokens.accent),
+                        checkmarkColor: const Color(EditingBayTokens.onAccent),
+                        side: const BorderSide(
+                          color: Color(EditingBayTokens.hairline),
+                        ),
+                        label: Text(
+                          _handoffSimulatePeer ? '模拟在线同伴：开' : '模拟在线同伴：关',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Color(
+                              _handoffSimulatePeer
+                                  ? EditingBayTokens.onAccent
+                                  : EditingBayTokens.textPrimary,
+                            ),
+                          ),
+                        ),
+                        selected: _handoffSimulatePeer,
+                        onSelected: (v) {
+                          setState(() {
+                            _handoffSimulatePeer = v;
+                            _handoffNote = _demoHandoffNote(simulatePeer: v);
+                          });
+                        },
+                      ),
+                      OutlinedButton(
+                        key: const Key('p9-handoff-refresh'),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(
+                            EditingBayTokens.minTouch,
+                            EditingBayTokens.minTouch,
+                          ),
+                          foregroundColor: const Color(
+                            EditingBayTokens.textPrimary,
+                          ),
+                          side: const BorderSide(
+                            color: Color(EditingBayTokens.hairline),
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(
+                              EditingBayTokens.cardRadius,
+                            ),
+                          ),
+                        ),
+                        onPressed: () {
+                          setState(() {
+                            _handoffNote = _demoHandoffNote(
+                              simulatePeer: _handoffSimulatePeer,
+                            );
+                          });
+                        },
+                        child: const Text('刷新断点接力状态'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    key: const Key('p9-handoff-status'),
+                    _handoffNote ??
+                        '尚未刷新。无在线同伴时进入 handoffPending / NO_ELIGIBLE_PEER 并保留检查点。',
+                    style: bodyStyle,
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
