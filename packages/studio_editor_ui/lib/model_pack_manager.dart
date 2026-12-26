@@ -4,6 +4,7 @@
 /// clearance.
 library;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_model_install/studio_model_install_catalog.dart';
 
@@ -385,24 +386,63 @@ final class EditorModelCatalogController extends ChangeNotifier {
   }
 }
 
-const _touch = Size(48, 48);
+const _touch = Size(EditingBayTokens.minTouch, EditingBayTokens.minTouch);
 
 /// Workbench panel listing official packs, capability preflight, and a
 /// gated Hugging Face token field (`obscureText: true`).
 class ModelPackManagerPanel extends StatefulWidget {
-  const ModelPackManagerPanel({super.key, this.controller, this.transfer});
+  const ModelPackManagerPanel({
+    super.key,
+    this.controller,
+    this.transfer,
+    this.onSummaryCopied,
+  });
+
+  static const Key statusBadgeKey = Key('model-pack-manager-status-badge');
+  static const Key copySummaryKey = Key('model-pack-manager-copy-summary');
+  static const Key copiedNoticeKey = Key('model-pack-manager-copied-notice');
+
+  static const List<String> permanentHonestyLocks = <String>[
+    'tokenNeverStored=true',
+    'v017DigestsNotInvented=true',
+    'commercialLicenseGranted=false',
+    'manualEditingAlwaysAvailable=true',
+    'verifiedOnCloudLinuxOnly=true',
+  ];
+
+  /// Pure static, zero-clock, zero-secret catalog summary for clipboard export.
+  static String buildDeterministicCatalogSummary(
+    EditorModelCatalogController catalog, {
+    EditorModelPackTransferController? transfer,
+  }) {
+    final readyCount = catalog.packs
+        .where((pack) => pack.status == ModelPackUiStatus.ready)
+        .length;
+    final lines = <String>[
+      'packCount=${catalog.packs.length}',
+      'readyPackCount=$readyCount',
+      'gatedErrorCode=${catalog.gatedErrorCode ?? 'none'}',
+      'transferBusy=${transfer?.isBusy ?? false}',
+      'transferLastErrorCode=${transfer?.lastErrorCode ?? 'none'}',
+      'packs=${catalog.packs.map((pack) => '${pack.id}=${pack.status.name}').join(',')}',
+      ...permanentHonestyLocks,
+    ];
+    return lines.join('\n');
+  }
 
   final EditorModelCatalogController? controller;
   final EditorModelPackTransferController? transfer;
+  final ValueChanged<String>? onSummaryCopied;
 
   @override
   State<ModelPackManagerPanel> createState() => _ModelPackManagerPanelState();
 }
 
 class _ModelPackManagerPanelState extends State<ModelPackManagerPanel> {
-  late final EditorModelCatalogController _controller;
-  late final bool _owned;
+  late EditorModelCatalogController _controller;
+  late bool _owned;
   final _token = TextEditingController();
+  bool _copiedNoticeVisible = false;
 
   @override
   void initState() {
@@ -416,13 +456,27 @@ class _ModelPackManagerPanelState extends State<ModelPackManagerPanel> {
   @override
   void didUpdateWidget(covariant ModelPackManagerPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
+    var changed = false;
+    if (oldWidget.controller != widget.controller) {
+      _controller.removeListener(_onChange);
+      if (_owned) _controller.dispose();
+      _owned = widget.controller == null;
+      _controller = widget.controller ?? EditorModelCatalogController();
+      _controller.addListener(_onChange);
+      changed = true;
+    }
     if (oldWidget.transfer != widget.transfer) {
       oldWidget.transfer?.removeListener(_onChange);
       widget.transfer?.addListener(_onChange);
+      changed = true;
+    }
+    if (changed) {
+      _copiedNoticeVisible = false;
     }
   }
 
   void _onChange() {
+    _copiedNoticeVisible = false;
     if (mounted) setState(() {});
   }
 
@@ -441,10 +495,86 @@ class _ModelPackManagerPanelState extends State<ModelPackManagerPanel> {
     await _controller.submitGatedToken(value);
   }
 
+  Future<void> _copySummary() async {
+    final summary = ModelPackManagerPanel.buildDeterministicCatalogSummary(
+      _controller,
+      transfer: widget.transfer,
+    );
+    await Clipboard.setData(ClipboardData(text: summary));
+    widget.onSummaryCopied?.call(summary);
+    if (mounted) {
+      setState(() {
+        _copiedNoticeVisible = true;
+      });
+    }
+  }
+
+  Widget _darkSectionCard({Key? key, required Widget child}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        key: key,
+        color: const Color(EditingBayTokens.surface),
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+          side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+        ),
+        child: Padding(padding: const EdgeInsets.all(10), child: child),
+      ),
+    );
+  }
+
+  Widget _semanticButton({
+    required Key key,
+    required VoidCallback? onPressed,
+    required Widget child,
+  }) {
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        enabled: onPressed != null,
+        child: OutlinedButton(
+          key: key,
+          style: OutlinedButton.styleFrom(minimumSize: _touch),
+          onPressed: onPressed,
+          child: child,
+        ),
+      ),
+    );
+  }
+
+  ({String label, int colorHex}) _resolveStatusBadge(
+    EditorModelCatalogController catalog,
+    EditorModelPackTransferController? transfer,
+  ) {
+    final errCode = transfer?.lastErrorCode ?? catalog.gatedErrorCode;
+    if (errCode != null) {
+      return (label: '异常 · $errCode', colorHex: EditingBayTokens.statusError);
+    }
+    if (transfer?.isBusy ?? false) {
+      return (label: '传输中 · 本地模型包', colorHex: EditingBayTokens.statusInfo);
+    }
+    final readyCount = catalog.packs
+        .where((pack) => pack.status == ModelPackUiStatus.ready)
+        .length;
+    if (readyCount > 0) {
+      return (
+        label: '已就绪 · $readyCount/${catalog.packs.length}',
+        colorHex: EditingBayTokens.statusOk,
+      );
+    }
+    return (
+      label: '未安装 · 手动剪辑可用',
+      colorHex: EditingBayTokens.textSecondary,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final catalog = _controller;
     final error = catalog.gatedErrorCode;
+    final badge = _resolveStatusBadge(catalog, widget.transfer);
     return EditingBayTheme.wrap(
       panel: EditingBayPanelId.modelPackManager,
       child: ExpansionTile(
@@ -452,6 +582,58 @@ class _ModelPackManagerPanelState extends State<ModelPackManagerPanel> {
         key: const Key('model-pack-manager-panel'),
         title: const Text('Model packs and AI capability readiness'),
         children: [
+          _darkSectionCard(
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Semantics(
+                  liveRegion: true,
+                  container: true,
+                  child: Container(
+                    key: ModelPackManagerPanel.statusBadgeKey,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(EditingBayTokens.surfaceRaised),
+                      borderRadius: BorderRadius.circular(
+                        EditingBayTokens.cardRadius,
+                      ),
+                      border: Border.all(color: Color(badge.colorHex)),
+                    ),
+                    child: Text(
+                      badge.label,
+                      style: TextStyle(
+                        color: Color(badge.colorHex),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+                _semanticButton(
+                  key: ModelPackManagerPanel.copySummaryKey,
+                  onPressed: _copySummary,
+                  child: const Text('复制目录摘要'),
+                ),
+                if (_copiedNoticeVisible)
+                  Semantics(
+                    liveRegion: true,
+                    container: true,
+                    child: Text(
+                      '已复制确定性目录摘要',
+                      key: ModelPackManagerPanel.copiedNoticeKey,
+                      style: const TextStyle(
+                        color: Color(EditingBayTokens.statusOk),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
           EditingBayHonestyFrame(
             child: const Text(
               'Official local packs and the gated V-017 repository. '
@@ -462,71 +644,111 @@ class _ModelPackManagerPanelState extends State<ModelPackManagerPanel> {
           ),
           const SizedBox(height: 8),
           EditingBayHonestyFrame(
-            child: Text(
-              'License warning: official packs and V-017 stay '
-              'unknown / allow_with_warning unless a Studio commercial grant '
-              'is recorded. No grant is minted here.',
-              key: const Key('model-pack-license-banner'),
+            child: Semantics(
+              liveRegion: true,
+              container: true,
+              child: const Text(
+                'License warning: official packs and V-017 stay '
+                'unknown / allow_with_warning unless a Studio commercial grant '
+                'is recorded. No grant is minted here.',
+                key: Key('model-pack-license-banner'),
+              ),
             ),
           ),
-          Text(
-            'Manual editing available: ${catalog.manualEditingAvailable}',
-            key: const Key('model-pack-manual-edit-available'),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Text(
+              'Manual editing available: ${catalog.manualEditingAvailable}',
+              key: const Key('model-pack-manual-edit-available'),
+            ),
           ),
-          const SizedBox(height: 8),
           ..._diskBanner(widget.transfer),
           for (final pack in catalog.packs) _packRow(pack, widget.transfer),
           const SizedBox(height: 8),
-          const Text('Capability preflight'),
+          const Padding(
+            padding: EdgeInsets.only(bottom: 6),
+            child: Text(
+              'Capability preflight',
+              style: TextStyle(
+                color: Color(EditingBayTokens.textPrimary),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
           for (final capability in officialEditorAiCapabilities)
             Builder(
               builder: (context) {
                 final result = catalog.preflight(capability.id);
-                return ListTile(
-                  key: Key('model-pack-capability-${capability.id}'),
-                  title: Text(capability.label),
-                  subtitle: Text(
-                    result.ready
-                        ? 'ready · manual editing available'
-                        : '${result.refusalCode} · manual editing available',
-                    key: Key(
-                      'model-pack-capability-preflight-${capability.id}',
+                return _darkSectionCard(
+                  child: ListTile(
+                    key: Key('model-pack-capability-${capability.id}'),
+                    title: Text(capability.label),
+                    subtitle: Text(
+                      result.ready
+                          ? 'ready · manual editing available'
+                          : '${result.refusalCode} · manual editing available',
+                      key: Key(
+                        'model-pack-capability-preflight-${capability.id}',
+                      ),
                     ),
+                    minVerticalPadding: 12,
                   ),
-                  minVerticalPadding: 12,
                 );
               },
             ),
           const SizedBox(height: 8),
-          const Text('V-017 gated Hugging Face token'),
-          Text(
-            'Official card: ${officialV017StableAudioOpenSmallRepo.cardUrl}',
-            key: const Key('gated-card-url'),
-          ),
-          TextField(
-            key: const Key('gated-token-field'),
-            controller: _token,
-            obscureText: true,
-            autocorrect: false,
-            enableSuggestions: false,
-            decoration: const InputDecoration(
-              labelText: 'Hugging Face token (not stored)',
+          _darkSectionCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'V-017 gated Hugging Face token',
+                  style: TextStyle(
+                    color: Color(EditingBayTokens.textPrimary),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Official card: ${officialV017StableAudioOpenSmallRepo.cardUrl}',
+                  key: const Key('gated-card-url'),
+                ),
+                const SizedBox(height: 6),
+                TextField(
+                  key: const Key('gated-token-field'),
+                  controller: _token,
+                  obscureText: true,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  decoration: const InputDecoration(
+                    labelText: 'Hugging Face token (not stored)',
+                  ),
+                ),
+                const SizedBox(height: 8),
+                _semanticButton(
+                  key: const Key('gated-token-submit'),
+                  onPressed: _submit,
+                  child: const Text('Submit token for gated preflight'),
+                ),
+                if (error != null) ...[
+                  const SizedBox(height: 8),
+                  Semantics(
+                    liveRegion: true,
+                    container: true,
+                    child: Text(
+                      '$error'
+                      '${catalog.gatedCardUrl == null ? '' : ' · card=${catalog.gatedCardUrl}'}'
+                      '${catalog.gatedDiagnostics.isEmpty ? '' : ' · ${catalog.gatedDiagnostics}'}',
+                      key: const Key('gated-error'),
+                      style: const TextStyle(
+                        color: Color(EditingBayTokens.statusError),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
-          const SizedBox(height: 8),
-          OutlinedButton(
-            key: const Key('gated-token-submit'),
-            style: OutlinedButton.styleFrom(minimumSize: _touch),
-            onPressed: _submit,
-            child: const Text('Submit token for gated preflight'),
-          ),
-          if (error != null)
-            Text(
-              '$error'
-              '${catalog.gatedCardUrl == null ? '' : ' · card=${catalog.gatedCardUrl}'}'
-              '${catalog.gatedDiagnostics.isEmpty ? '' : ' · ${catalog.gatedDiagnostics}'}',
-              key: const Key('gated-error'),
-            ),
         ],
       ),
     );
@@ -537,18 +759,29 @@ class _ModelPackManagerPanelState extends State<ModelPackManagerPanel> {
     final available = transfer.lastAvailableDiskBytes;
     final reclaimed = transfer.lastReclaimedBytes;
     return [
-      Text(
-        'Disk space: '
-        '${available == null ? 'not probed' : '$available bytes available'}'
-        '${reclaimed == null ? '' : ' · reclaimed $reclaimed bytes'}'
-        '${transfer.lastErrorCode == null ? '' : ' · ${transfer.lastErrorCode}'}',
-        key: const Key('model-pack-disk-banner'),
+      _darkSectionCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Semantics(
+              liveRegion: true,
+              container: true,
+              child: Text(
+                'Disk space: '
+                '${available == null ? 'not probed' : '$available bytes available'}'
+                '${reclaimed == null ? '' : ' · reclaimed $reclaimed bytes'}'
+                '${transfer.lastErrorCode == null ? '' : ' · ${transfer.lastErrorCode}'}',
+                key: const Key('model-pack-disk-banner'),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Transfer manual editing available: ${transfer.manualEditingAvailable}',
+              key: const Key('model-pack-transfer-manual-edit'),
+            ),
+          ],
+        ),
       ),
-      Text(
-        'Transfer manual editing available: ${transfer.manualEditingAvailable}',
-        key: const Key('model-pack-transfer-manual-edit'),
-      ),
-      const SizedBox(height: 8),
     ];
   }
 
@@ -566,88 +799,90 @@ class _ModelPackManagerPanelState extends State<ModelPackManagerPanel> {
     final installed =
         pack.status == ModelPackUiStatus.ready ||
         pack.status == ModelPackUiStatus.installed;
-    return Column(
-      key: Key('model-pack-row-${pack.id}'),
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        ListTile(
-          title: Text(pack.title),
-          subtitle: Text(
-            '${pack.id} · ${pack.status.name}'
-            '${pack.sizeBytes == null ? '' : ' · ${pack.sizeBytes} bytes'}'
-            '${pack.gated ? ' · gated · pinnedDigestsReady=${pack.pinnedDigestsReady}' : ''}'
-            '\n${pack.licenseBanner}',
+    return _darkSectionCard(
+      child: Column(
+        key: Key('model-pack-row-${pack.id}'),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ListTile(
+            title: Text(pack.title),
+            subtitle: Text(
+              '${pack.id} · ${pack.status.name}'
+              '${pack.sizeBytes == null ? '' : ' · ${pack.sizeBytes} bytes'}'
+              '${pack.gated ? ' · gated · pinnedDigestsReady=${pack.pinnedDigestsReady}' : ''}'
+              '\n${pack.licenseBanner}',
+            ),
+            isThreeLine: true,
           ),
-          isThreeLine: true,
-        ),
-        if (transfer != null)
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              OutlinedButton(
-                key: Key('model-pack-install-${pack.id}'),
-                style: OutlinedButton.styleFrom(minimumSize: _touch),
-                onPressed: pack.gated || installed || transfer.isBusy
-                    ? null
-                    : () => transfer.installOrResume(pack.id),
-                child: Text(paused ? 'Resume' : 'Install'),
+          if (transfer != null)
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _semanticButton(
+                  key: Key('model-pack-install-${pack.id}'),
+                  onPressed: pack.gated || installed || transfer.isBusy
+                      ? null
+                      : () => transfer.installOrResume(pack.id),
+                  child: Text(paused ? 'Resume' : 'Install'),
+                ),
+                _semanticButton(
+                  key: Key('model-pack-resume-${pack.id}'),
+                  onPressed: pack.gated || !paused || transfer.isBusy
+                      ? null
+                      : () => transfer.installOrResume(pack.id),
+                  child: const Text('Resume'),
+                ),
+                _semanticButton(
+                  key: Key('model-pack-pause-${pack.id}'),
+                  onPressed: active ? transfer.pause : null,
+                  child: const Text('Pause'),
+                ),
+                _semanticButton(
+                  key: Key('model-pack-cancel-${pack.id}'),
+                  onPressed: active ? transfer.cancel : null,
+                  child: const Text('Cancel'),
+                ),
+                _semanticButton(
+                  key: Key('model-pack-uninstall-${pack.id}'),
+                  onPressed: pack.gated || !installed || transfer.isBusy
+                      ? null
+                      : () => transfer.uninstall(pack.id),
+                  child: const Text('Uninstall'),
+                ),
+              ],
+            ),
+          if (progress != null &&
+              (active ||
+                  paused ||
+                  phase == ModelPackTransferPhase.failed ||
+                  progress.downloadedBytes > 0 ||
+                  progress.errorCode != null)) ...[
+            const SizedBox(height: 6),
+            LinearProgressIndicator(
+              key: Key('model-pack-progress-${pack.id}'),
+              value: progress.fraction,
+              minHeight: 8,
+            ),
+            const SizedBox(height: 4),
+            Semantics(
+              liveRegion: true,
+              container: true,
+              child: Text(
+                'Transfer: ${phase.name}'
+                ' · ${progress.downloadedBytes}/${progress.totalBytes}'
+                ' · resumedFrom ${progress.resumedFromBytes}'
+                '${progress.requiredDiskBytes == null ? '' : ' · need ${progress.requiredDiskBytes}'}'
+                '${progress.availableDiskBytes == null ? '' : ' · have ${progress.availableDiskBytes}'}'
+                '${progress.reclaimedBytes == null ? '' : ' · reclaimed ${progress.reclaimedBytes}'}'
+                '${progress.errorCode == null ? '' : ' · ${progress.errorCode}'}'
+                '${progress.message.isEmpty ? '' : ' · ${progress.message}'}',
+                key: Key('model-pack-transfer-status-${pack.id}'),
               ),
-              OutlinedButton(
-                key: Key('model-pack-resume-${pack.id}'),
-                style: OutlinedButton.styleFrom(minimumSize: _touch),
-                onPressed: pack.gated || !paused || transfer.isBusy
-                    ? null
-                    : () => transfer.installOrResume(pack.id),
-                child: const Text('Resume'),
-              ),
-              OutlinedButton(
-                key: Key('model-pack-pause-${pack.id}'),
-                style: OutlinedButton.styleFrom(minimumSize: _touch),
-                onPressed: active ? transfer.pause : null,
-                child: const Text('Pause'),
-              ),
-              OutlinedButton(
-                key: Key('model-pack-cancel-${pack.id}'),
-                style: OutlinedButton.styleFrom(minimumSize: _touch),
-                onPressed: active ? transfer.cancel : null,
-                child: const Text('Cancel'),
-              ),
-              OutlinedButton(
-                key: Key('model-pack-uninstall-${pack.id}'),
-                style: OutlinedButton.styleFrom(minimumSize: _touch),
-                onPressed: pack.gated || !installed || transfer.isBusy
-                    ? null
-                    : () => transfer.uninstall(pack.id),
-                child: const Text('Uninstall'),
-              ),
-            ],
-          ),
-        if (progress != null &&
-            (active ||
-                paused ||
-                phase == ModelPackTransferPhase.failed ||
-                progress.downloadedBytes > 0 ||
-                progress.errorCode != null)) ...[
-          const SizedBox(height: 4),
-          LinearProgressIndicator(
-            key: Key('model-pack-progress-${pack.id}'),
-            value: progress.fraction,
-            minHeight: 8,
-          ),
-          Text(
-            'Transfer: ${phase.name}'
-            ' · ${progress.downloadedBytes}/${progress.totalBytes}'
-            ' · resumedFrom ${progress.resumedFromBytes}'
-            '${progress.requiredDiskBytes == null ? '' : ' · need ${progress.requiredDiskBytes}'}'
-            '${progress.availableDiskBytes == null ? '' : ' · have ${progress.availableDiskBytes}'}'
-            '${progress.reclaimedBytes == null ? '' : ' · reclaimed ${progress.reclaimedBytes}'}'
-            '${progress.errorCode == null ? '' : ' · ${progress.errorCode}'}'
-            '${progress.message.isEmpty ? '' : ' · ${progress.message}'}',
-            key: Key('model-pack-transfer-status-${pack.id}'),
-          ),
+            ),
+          ],
         ],
-      ],
+      ),
     );
   }
 }
