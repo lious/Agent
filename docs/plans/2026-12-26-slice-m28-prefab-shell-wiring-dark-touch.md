@@ -60,3 +60,24 @@
 - **T3（`AppliedPrefabStatusBar` 深色态 + 数量徽标 + 原位一键移除）**：验证空列表返回 `SizedBox.shrink()`；非空时渲染 `surfaceRaised` 容器、`workbench-applied-prefabs-count-badge`（`已应用 2 项`），芯片触控高度 `>= 48dp`，点击删除图标原位触发 `onRemove(id)` 且零弹窗。
 - **T4（四视口零溢出）**：验证 `240dp` 窄侧栏、`390×844`、`844×390`、`1280×800` 及紧凑高度（`32dp` / `60dp`）下均零 `RenderFlex` 溢出与零异常。
 - **T5（静态红线守卫）**：扫描 `lib/prefab_shell_wiring.dart` 源码，确认导入 `workbench_editing_bay_theme.dart` 且零 Web-unsafe、零 `Color(0x...)`、零弹窗、零 `DateTime.now`/`Timer.`。
+
+---
+
+## 五、规划 4/4 通过与纯 RED → GREEN 实跑记录（2026-12-26）
+
+1. **规划 4/4 审查通过（`2d2e7908`）**：`@字幕导出`、`@音频`、`@跨端`、`@啾啾` 4/4 全部只读审查通过。
+2. **纯 RED 实跑证据**（仅新增 `test/prefab_shell_wiring_m28_20261226_test.dart`，`lib/prefab_shell_wiring.dart` 零改动）：
+   - `flutter test --no-pub --concurrency=1 test/prefab_shell_wiring_m28_20261226_test.dart` → **`+1 -4`（T1/T2/T3/T5 按预期因 M28 缺失特性失败），`PURE_RED_EXIT_CODE=1`**。
+3. **GREEN 静态分析与串行回归（云端 Linux 口径）**：
+   - `flutter analyze --no-pub lib/prefab_shell_wiring.dart test/prefab_shell_wiring_m28_20261226_test.dart` → **`No issues found!`**。
+   - `flutter test --no-pub --concurrency=1 test/prefab_shell_wiring_m28_20261226_test.dart test/workbench/cast_persistence/cast_scenes_nle_persistence_test.dart test/strip_editing_bay_tokens_conformance_20261219_test.dart` → **`21/21 All tests passed!`**（M28 `5/5` + 既有 `cast_scenes_nle_persistence_test.dart` `13/13` + EditingBayTokens `3/3`）。
+   - 红线扫描：`M28_REDLINE: CLEAN`。
+
+---
+
+## 六、文档修改记录
+
+| 版本 | 日期 | 修改内容 |
+| --- | --- | --- |
+| R1 (`2d2e7908`) | 2026-12-26 | 初版规划提交，对齐剪映深色素材库交互、`>= 48×48dp` 触控与 3 文件边界，获 4/4 只读审查通过 |
+| R2 | 2026-12-26 | 补录 4/4 通过状态、纯 RED (`+1 -4`) → GREEN (`21/21`) 实跑证据与文档修改记录 |
