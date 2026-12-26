@@ -44,3 +44,10 @@
 
 ## 五、诚实边界声明
 本切片仅限云端 Linux 静态检查与串行 Flutter Widget 单测口径，不宣称物理真机验收、六端全量完成、PEC 达成、I-023 关闭、默认导出启用 limiter、直接 RTC 可用或云端同步完成。
+
+## 六、变更与实证记录
+- **R1（2026-12-27，初始规划）**：提交 `99faa1e0`，经 `@音频` `@美术设计` `@啾啾` `@字幕导出` 齐 4/4 只读审查通过。
+- **R2（2026-12-27，纯 RED → GREEN 实现与云端 Linux 验证）**：
+  - 纯 RED：`X33_PURE_RED_EXIT_CODE=1`（先增 `test/streaming_archive_panel_x33_20261227_test.dart`、零改 `lib/` 按预期因缺失 X33 公开 Key/诚实锁失败）。
+  - 静态分析：`flutter analyze --no-pub lib/streaming_archive_panel.dart test/streaming_archive_panel_x33_20261227_test.dart` → `No issues found!`。
+  - 串行 5 文件回归（`--concurrency=1`）：X33 `5` + X12 `5` + X17 `5` + X2 `6` + EditingBayTokens `3` → `24/24 All tests passed!`。

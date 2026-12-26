@@ -90,13 +90,49 @@ class StreamingArchivePanel extends StatefulWidget {
     this.defaultArchivePath,
     this.defaultUnpackDirectory,
     this.onUnpacked,
+    this.onSummaryCopied,
   });
+
+  static const Key panelKey = Key('streaming-archive-panel');
+  static const Key toggleKey = Key('streaming-archive-toggle');
+  static const Key statusBadgeKey = Key('streaming-archive-status-badge');
+  static const Key unavailableKey = Key('streaming-archive-unavailable');
+  static Key modeKey(WorkbenchArchiveUiMode mode) =>
+      Key('streaming-archive-mode-${mode.name}');
+  static const Key modeHintKey = Key('streaming-archive-mode-hint');
+  static const Key pathFieldKey = Key('streaming-archive-path-field');
+  static const Key unpackDirFieldKey = Key(
+    'streaming-archive-unpack-dir-field',
+  );
+  static const Key offlineWarningKey = Key('streaming-archive-offline-warning');
+  static const Key packButtonKey = Key('streaming-archive-pack');
+  static const Key unpackButtonKey = Key('streaming-archive-unpack');
+  static const Key copySummaryButtonKey = Key('streaming-archive-copy-summary');
+  static const Key cancelButtonKey = Key('streaming-archive-cancel');
+  static const Key copiedBadgeKey = Key('streaming-archive-copied-badge');
+  static const Key progressKey = Key('streaming-archive-progress');
+  static const Key progressTextKey = Key('streaming-archive-progress-text');
+  static const Key cancelledKey = Key('streaming-archive-cancelled');
+  static const Key errorKey = Key('streaming-archive-error');
+  static const Key resultKey = Key('streaming-archive-result');
+  static const Key missingListKey = Key('streaming-archive-missing-list');
+  static Key missingItemKey(String ref) => Key('streaming-archive-missing-$ref');
+
+  static const List<String> permanentHonestyLocks = <String>[
+    'partialArchiveReportedComplete=false',
+    'cloudSyncClaimed=false',
+    'directRtcAvailable=false',
+    'verifiedOnCloudLinuxOnly=true',
+    'sixPlatformVerified=false',
+    'previewExportConsistent=false',
+  ];
 
   final DesktopWorkbenchSession session;
   final WorkbenchArchivePort? port;
   final String? defaultArchivePath;
   final String? defaultUnpackDirectory;
   final void Function(WorkbenchArchiveUiOutcome outcome)? onUnpacked;
+  final VoidCallback? onSummaryCopied;
 
   /// Deterministic, timestamp-free archive summary for cross-device handoff
   /// and troubleshooting. Never claims partial completion, cloud sync, or
@@ -128,7 +164,7 @@ class StreamingArchivePanel extends StatefulWidget {
           'errorCode=${outcome.errorCode}',
         'missingExternalRefs(${sortedMissing.length}): ${sortedMissing.isEmpty ? 'none' : sortedMissing.join(', ')}',
       ],
-      'honesty: partialArchiveReportedComplete=false; cloudSyncClaimed=false; sixPlatformVerified=false',
+      'honesty: ${permanentHonestyLocks.join('; ')}',
     ];
     return lines.join('\n');
   }
@@ -152,6 +188,15 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
   bool _unpacking = false;
   bool _expanded = false;
   bool _copied = false;
+
+  @override
+  void didUpdateWidget(covariant StreamingArchivePanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.port, widget.port) ||
+        !identical(oldWidget.session, widget.session)) {
+      _copied = false;
+    }
+  }
 
   @override
   void dispose() {
@@ -237,6 +282,7 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
     await Clipboard.setData(ClipboardData(text: summary));
     if (!mounted) return;
     setState(() => _copied = true);
+    widget.onSummaryCopied?.call();
   }
 
   String _modeLabel(WorkbenchArchiveUiMode m) => switch (m) {
@@ -254,29 +300,35 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
       '仅链接模式：仅打包工程并将外部/离线素材列入缺件清单，不复制源媒体。',
   };
 
-  String _phaseBadgeLabel(int offlineCount) => switch (_phase) {
-    _ArchiveUiPhase.idle =>
-      offlineCount > 0
-          ? '${_modeLabel(_mode)} · 离线 $offlineCount'
-          : '${_modeLabel(_mode)} · 待命',
-    _ArchiveUiPhase.running => _unpacking ? '解包中' : '打包中',
-    _ArchiveUiPhase.cancelling => '正在取消',
-    _ArchiveUiPhase.done => _unpacking ? '解包完成' : '归档完成',
-    _ArchiveUiPhase.failed => '归档失败',
-    _ArchiveUiPhase.cancelled => '已取消',
-  };
+  String _phaseBadgeLabel(int offlineCount, {required bool hasPort}) =>
+      switch (_phase) {
+        _ArchiveUiPhase.idle =>
+          !hasPort
+              ? '${_modeLabel(_mode)} · 未配置'
+              : offlineCount > 0
+              ? '${_modeLabel(_mode)} · 离线 $offlineCount'
+              : '${_modeLabel(_mode)} · 待命',
+        _ArchiveUiPhase.running => _unpacking ? '解包中' : '打包中',
+        _ArchiveUiPhase.cancelling => '正在取消',
+        _ArchiveUiPhase.done => _unpacking ? '解包完成' : '归档完成',
+        _ArchiveUiPhase.failed => '归档失败',
+        _ArchiveUiPhase.cancelled => '已取消',
+      };
 
-  int _phaseBadgeColor(int offlineCount) => switch (_phase) {
-    _ArchiveUiPhase.idle =>
-      offlineCount > 0
-          ? EditingBayTokens.statusWarn
-          : EditingBayTokens.statusInfo,
-    _ArchiveUiPhase.running || _ArchiveUiPhase.cancelling =>
-      EditingBayTokens.statusInfo,
-    _ArchiveUiPhase.done => EditingBayTokens.statusOk,
-    _ArchiveUiPhase.failed => EditingBayTokens.statusError,
-    _ArchiveUiPhase.cancelled => EditingBayTokens.textSecondary,
-  };
+  int _phaseBadgeColor(int offlineCount, {required bool hasPort}) =>
+      switch (_phase) {
+        _ArchiveUiPhase.idle =>
+          !hasPort
+              ? EditingBayTokens.textSecondary
+              : offlineCount > 0
+              ? EditingBayTokens.statusWarn
+              : EditingBayTokens.statusInfo,
+        _ArchiveUiPhase.running || _ArchiveUiPhase.cancelling =>
+          EditingBayTokens.statusInfo,
+        _ArchiveUiPhase.done => EditingBayTokens.statusOk,
+        _ArchiveUiPhase.failed => EditingBayTokens.statusError,
+        _ArchiveUiPhase.cancelled => EditingBayTokens.textSecondary,
+      };
 
   String _failureText(WorkbenchArchiveUiOutcome o) {
     final code = o.errorCode ?? 'ARCHIVE_FAILED';
@@ -306,15 +358,17 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
     required int borderColor,
     required Widget child,
   }) {
-    return Container(
-      margin: const EdgeInsets.only(top: 8),
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Material(
         color: const Color(EditingBayTokens.surface),
-        border: Border.all(color: Color(borderColor)),
-        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          side: BorderSide(color: Color(borderColor)),
+          borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+        ),
+        child: Padding(padding: const EdgeInsets.all(8), child: child),
       ),
-      child: child,
     );
   }
 
@@ -332,288 +386,373 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
       for (final c in widget.session.captionSidecars)
         if (c.offline) c.id,
     ];
-    final badgeColor = _phaseBadgeColor(offline.length);
-    return Container(
-      key: const Key('streaming-archive-panel'),
-      margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
+    final badgeColor = _phaseBadgeColor(offline.length, hasPort: port != null);
+    final packEnabled = port != null && !running;
+    final cancelEnabled = _phase != _ArchiveUiPhase.cancelling;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+      child: Material(
+        key: StreamingArchivePanel.panelKey,
         color: const Color(EditingBayTokens.surfaceRaised),
-        border: Border.all(color: const Color(EditingBayTokens.hairline)),
-        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+          borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              TextButton.icon(
-                key: const Key('streaming-archive-toggle'),
-                style: _touch,
-                onPressed: () => setState(() => _expanded = !_expanded),
-                icon: Icon(
-                  _expanded ? Icons.expand_less : Icons.inventory_2_outlined,
-                  size: EditingBayTokens.iconSize,
-                ),
-                label: const Text('工程归档 / 解包'),
-              ),
-              Container(
-                key: const Key('streaming-archive-status-badge'),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(EditingBayTokens.surface),
-                  border: Border.all(color: Color(badgeColor)),
-                  borderRadius: BorderRadius.circular(
-                    EditingBayTokens.cardRadius,
-                  ),
-                ),
-                child: Text(
-                  _phaseBadgeLabel(offline.length),
-                  style: TextStyle(
-                    color: Color(badgeColor),
-                    fontWeight: FontWeight.w600,
-                    fontSize: 12,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          if (_expanded) ...[
-            if (port == null)
-              _semanticCard(
-                borderColor: EditingBayTokens.hairline,
-                child: const Text(
-                  '此平台未配置归档服务；不生成演示归档',
-                  key: Key('streaming-archive-unavailable'),
-                ),
-              ),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                for (final m in WorkbenchArchiveUiMode.values)
-                  OutlinedButton(
-                    key: Key('streaming-archive-mode-${m.name}'),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(
-                        EditingBayTokens.minTouch,
-                        EditingBayTokens.minTouch,
-                      ),
-                      backgroundColor: _mode == m
-                          ? const Color(EditingBayTokens.accent)
-                          : const Color(EditingBayTokens.surface),
-                      foregroundColor: _mode == m
-                          ? const Color(EditingBayTokens.onAccent)
-                          : const Color(EditingBayTokens.textPrimary),
-                      side: BorderSide(
-                        color: _mode == m
-                            ? const Color(EditingBayTokens.accent)
-                            : const Color(EditingBayTokens.hairline),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  MergeSemantics(
+                    key: StreamingArchivePanel.toggleKey,
+                    child: Semantics(
+                      button: true,
+                      enabled: true,
+                      selected: _expanded,
+                      child: TextButton.icon(
+                        style: _touch,
+                        onPressed: () => setState(() {
+                          _expanded = !_expanded;
+                          _copied = false;
+                        }),
+                        icon: Icon(
+                          _expanded
+                              ? Icons.expand_less
+                              : Icons.inventory_2_outlined,
+                          size: EditingBayTokens.iconSize,
+                        ),
+                        label: const Text('工程归档 / 解包'),
                       ),
                     ),
-                    onPressed: running
-                        ? null
-                        : () => setState(() {
-                            _mode = m;
-                            _copied = false;
-                          }),
-                    child: Text(_modeLabel(m)),
                   ),
-              ],
-            ),
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text(
-                _modeHint(_mode),
-                key: const Key('streaming-archive-mode-hint'),
-                style: const TextStyle(
-                  color: Color(EditingBayTokens.textSecondary),
-                  fontSize: 12,
-                ),
-              ),
-            ),
-            TextField(
-              key: const Key('streaming-archive-path-field'),
-              controller: _archivePath,
-              enabled: !running,
-              decoration: const InputDecoration(labelText: '归档包路径 (.zip)'),
-            ),
-            TextField(
-              key: const Key('streaming-archive-unpack-dir-field'),
-              controller: _unpackDir,
-              enabled: !running,
-              decoration: const InputDecoration(labelText: '解包到目录（新目录）'),
-            ),
-            if (offline.isNotEmpty)
-              _semanticCard(
-                borderColor: EditingBayTokens.statusWarn,
-                child: Text(
-                  '当前离线素材 ${offline.length} 个：${offline.join('、')}。完整原件模式将拒绝打包；仅链接模式会列入外部引用清单。',
-                  key: const Key('streaming-archive-offline-warning'),
-                  style: const TextStyle(
-                    color: Color(EditingBayTokens.statusWarn),
-                  ),
-                ),
-              ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                FilledButton(
-                  key: const Key('streaming-archive-pack'),
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(
-                      EditingBayTokens.minTouch,
-                      EditingBayTokens.minTouch,
-                    ),
-                  ),
-                  onPressed: port == null || running
-                      ? null
-                      : () => unawaited(_run(unpack: false)),
-                  child: const Text('一键归档'),
-                ),
-                OutlinedButton(
-                  key: const Key('streaming-archive-unpack'),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(
-                      EditingBayTokens.minTouch,
-                      EditingBayTokens.minTouch,
-                    ),
-                  ),
-                  onPressed: port == null || running
-                      ? null
-                      : () => unawaited(_run(unpack: true)),
-                  child: const Text('解包归档'),
-                ),
-                OutlinedButton.icon(
-                  key: const Key('streaming-archive-copy-summary'),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(
-                      EditingBayTokens.minTouch,
-                      EditingBayTokens.minTouch,
-                    ),
-                  ),
-                  onPressed: () => unawaited(_copySummary(offline.length)),
-                  icon: const Icon(
-                    Icons.copy_all_outlined,
-                    size: EditingBayTokens.iconSize,
-                  ),
-                  label: const Text('复制归档摘要'),
-                ),
-                if (running)
-                  TextButton(
-                    key: const Key('streaming-archive-cancel'),
-                    style: _touch,
-                    onPressed: _phase == _ArchiveUiPhase.cancelling
-                        ? null
-                        : _cancel,
-                    child: const Text('取消'),
-                  ),
-                if (_copied)
-                  Container(
-                    key: const Key('streaming-archive-copied-badge'),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
+                  Semantics(
+                    key: StreamingArchivePanel.statusBadgeKey,
+                    container: true,
+                    liveRegion: true,
+                    child: Material(
                       color: const Color(EditingBayTokens.surface),
-                      border: Border.all(
-                        color: const Color(EditingBayTokens.statusOk),
+                      clipBehavior: Clip.antiAlias,
+                      shape: RoundedRectangleBorder(
+                        side: BorderSide(color: Color(badgeColor)),
+                        borderRadius: BorderRadius.circular(
+                          EditingBayTokens.cardRadius,
+                        ),
                       ),
-                      borderRadius: BorderRadius.circular(
-                        EditingBayTokens.cardRadius,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        child: Text(
+                          _phaseBadgeLabel(
+                            offline.length,
+                            hasPort: port != null,
+                          ),
+                          style: TextStyle(
+                            color: Color(badgeColor),
+                            fontWeight: FontWeight.w600,
+                            fontSize: 12,
+                          ),
+                        ),
                       ),
                     ),
+                  ),
+                ],
+              ),
+              if (_expanded) ...[
+                if (port == null)
+                  _semanticCard(
+                    borderColor: EditingBayTokens.hairline,
                     child: const Text(
-                      '已复制归档摘要',
-                      style: TextStyle(
-                        color: Color(EditingBayTokens.statusOk),
-                        fontSize: 12,
-                      ),
+                      '此平台未配置归档服务；不生成演示归档',
+                      key: StreamingArchivePanel.unavailableKey,
                     ),
                   ),
-              ],
-            ),
-            if (running) ...[
-              const SizedBox(height: 6),
-              LinearProgressIndicator(
-                key: const Key('streaming-archive-progress'),
-                value: progress?.fraction,
-              ),
-              Text(
-                _phase == _ArchiveUiPhase.cancelling
-                    ? '正在取消并清理暂存…'
-                    : '${_unpacking ? '解包中' : '打包中'}${progress == null ? '' : ' · ${progress.phase} ${progress.entriesCompleted}/${progress.entriesTotal}'}',
-                key: const Key('streaming-archive-progress-text'),
-              ),
-            ],
-            if (_phase == _ArchiveUiPhase.cancelled)
-              _semanticCard(
-                borderColor: EditingBayTokens.hairline,
-                child: const Text(
-                  '已取消归档；未生成半成品，暂存文件已清理。',
-                  key: Key('streaming-archive-cancelled'),
-                ),
-              ),
-            if (_phase == _ArchiveUiPhase.failed && outcome != null)
-              _semanticCard(
-                borderColor: EditingBayTokens.statusError,
-                child: Text(
-                  _failureText(outcome),
-                  key: const Key('streaming-archive-error'),
-                  style: const TextStyle(
-                    color: Color(EditingBayTokens.statusError),
-                  ),
-                ),
-              ),
-            if (_phase == _ArchiveUiPhase.done && outcome != null)
-              _semanticCard(
-                borderColor: EditingBayTokens.statusOk,
-                child: Text(
-                  '${_unpacking ? '解包完成' : '归档完成'}：${outcome.outputPath ?? ''}'
-                  '${outcome.deduplicatedCount > 0 ? ' · 去重 ${outcome.deduplicatedCount} 项' : ''}',
-                  key: const Key('streaming-archive-result'),
-                  style: const TextStyle(
-                    color: Color(EditingBayTokens.statusOk),
-                  ),
-                ),
-              ),
-            if (outcome != null &&
-                outcome.missingExternalRefs.isNotEmpty &&
-                _phase != _ArchiveUiPhase.cancelled)
-              _semanticCard(
-                borderColor: EditingBayTokens.statusWarn,
-                child: Column(
-                  key: const Key('streaming-archive-missing-list'),
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Text(
-                      '缺件 / 外部引用清单（${outcome.missingExternalRefs.length}）',
-                      style: const TextStyle(
-                        color: Color(EditingBayTokens.statusWarn),
-                        fontWeight: FontWeight.w600,
+                    for (final m in WorkbenchArchiveUiMode.values)
+                      MergeSemantics(
+                        key: StreamingArchivePanel.modeKey(m),
+                        child: Semantics(
+                          button: true,
+                          enabled: !running,
+                          selected: _mode == m,
+                          child: OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size(
+                                EditingBayTokens.minTouch,
+                                EditingBayTokens.minTouch,
+                              ),
+                              backgroundColor: _mode == m
+                                  ? const Color(EditingBayTokens.accent)
+                                  : const Color(EditingBayTokens.surface),
+                              foregroundColor: _mode == m
+                                  ? const Color(EditingBayTokens.onAccent)
+                                  : const Color(EditingBayTokens.textPrimary),
+                              side: BorderSide(
+                                color: _mode == m
+                                    ? const Color(EditingBayTokens.accent)
+                                    : const Color(EditingBayTokens.hairline),
+                              ),
+                            ),
+                            onPressed: running
+                                ? null
+                                : () => setState(() {
+                                    _mode = m;
+                                    _copied = false;
+                                  }),
+                            child: Text(_modeLabel(m)),
+                          ),
+                        ),
                       ),
-                    ),
-                    for (final ref in outcome.missingExternalRefs)
-                      Text('· $ref', key: Key('streaming-archive-missing-$ref')),
                   ],
                 ),
-              ),
-          ],
-        ],
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    _modeHint(_mode),
+                    key: StreamingArchivePanel.modeHintKey,
+                    style: const TextStyle(
+                      color: Color(EditingBayTokens.textSecondary),
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                TextField(
+                  key: StreamingArchivePanel.pathFieldKey,
+                  controller: _archivePath,
+                  enabled: !running,
+                  decoration: const InputDecoration(labelText: '归档包路径 (.zip)'),
+                ),
+                TextField(
+                  key: StreamingArchivePanel.unpackDirFieldKey,
+                  controller: _unpackDir,
+                  enabled: !running,
+                  decoration: const InputDecoration(labelText: '解包到目录（新目录）'),
+                ),
+                if (offline.isNotEmpty)
+                  _semanticCard(
+                    borderColor: EditingBayTokens.statusWarn,
+                    child: Text(
+                      '当前离线素材 ${offline.length} 个：${offline.join('、')}。完整原件模式将拒绝打包；仅链接模式会列入外部引用清单。',
+                      key: StreamingArchivePanel.offlineWarningKey,
+                      style: const TextStyle(
+                        color: Color(EditingBayTokens.statusWarn),
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    MergeSemantics(
+                      key: StreamingArchivePanel.packButtonKey,
+                      child: Semantics(
+                        button: true,
+                        enabled: packEnabled,
+                        selected: running && !_unpacking,
+                        child: FilledButton(
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(
+                              EditingBayTokens.minTouch,
+                              EditingBayTokens.minTouch,
+                            ),
+                          ),
+                          onPressed: !packEnabled
+                              ? null
+                              : () => unawaited(_run(unpack: false)),
+                          child: const Text('一键归档'),
+                        ),
+                      ),
+                    ),
+                    MergeSemantics(
+                      key: StreamingArchivePanel.unpackButtonKey,
+                      child: Semantics(
+                        button: true,
+                        enabled: packEnabled,
+                        selected: running && _unpacking,
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(
+                              EditingBayTokens.minTouch,
+                              EditingBayTokens.minTouch,
+                            ),
+                          ),
+                          onPressed: !packEnabled
+                              ? null
+                              : () => unawaited(_run(unpack: true)),
+                          child: const Text('解包归档'),
+                        ),
+                      ),
+                    ),
+                    MergeSemantics(
+                      key: StreamingArchivePanel.copySummaryButtonKey,
+                      child: Semantics(
+                        button: true,
+                        enabled: true,
+                        selected: _copied,
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(
+                              EditingBayTokens.minTouch,
+                              EditingBayTokens.minTouch,
+                            ),
+                          ),
+                          onPressed: () =>
+                              unawaited(_copySummary(offline.length)),
+                          icon: const Icon(
+                            Icons.copy_all_outlined,
+                            size: EditingBayTokens.iconSize,
+                          ),
+                          label: const Text('复制归档摘要'),
+                        ),
+                      ),
+                    ),
+                    if (running)
+                      MergeSemantics(
+                        key: StreamingArchivePanel.cancelButtonKey,
+                        child: Semantics(
+                          button: true,
+                          enabled: cancelEnabled,
+                          selected: _phase == _ArchiveUiPhase.cancelling,
+                          child: TextButton(
+                            style: _touch,
+                            onPressed: cancelEnabled ? _cancel : null,
+                            child: const Text('取消'),
+                          ),
+                        ),
+                      ),
+                    if (_copied)
+                      Semantics(
+                        key: StreamingArchivePanel.copiedBadgeKey,
+                        container: true,
+                        liveRegion: true,
+                        child: Material(
+                          color: const Color(EditingBayTokens.surface),
+                          clipBehavior: Clip.antiAlias,
+                          shape: RoundedRectangleBorder(
+                            side: const BorderSide(
+                              color: Color(EditingBayTokens.statusOk),
+                            ),
+                            borderRadius: BorderRadius.circular(
+                              EditingBayTokens.cardRadius,
+                            ),
+                          ),
+                          child: const Padding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            child: Text(
+                              '已复制归档摘要',
+                              style: TextStyle(
+                                color: Color(EditingBayTokens.statusOk),
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                if (running) ...[
+                  const SizedBox(height: 6),
+                  LinearProgressIndicator(
+                    key: StreamingArchivePanel.progressKey,
+                    value: progress?.fraction,
+                  ),
+                  Text(
+                    _phase == _ArchiveUiPhase.cancelling
+                        ? '正在取消并清理暂存…'
+                        : '${_unpacking ? '解包中' : '打包中'}${progress == null ? '' : ' · ${progress.phase} ${progress.entriesCompleted}/${progress.entriesTotal}'}',
+                    key: StreamingArchivePanel.progressTextKey,
+                  ),
+                ],
+                if (_phase == _ArchiveUiPhase.cancelled)
+                  _semanticCard(
+                    borderColor: EditingBayTokens.hairline,
+                    child: Semantics(
+                      container: true,
+                      liveRegion: true,
+                      child: const Text(
+                        '已取消归档；未生成半成品，暂存文件已清理。',
+                        key: StreamingArchivePanel.cancelledKey,
+                      ),
+                    ),
+                  ),
+                if (_phase == _ArchiveUiPhase.failed && outcome != null)
+                  _semanticCard(
+                    borderColor: EditingBayTokens.statusError,
+                    child: Semantics(
+                      container: true,
+                      liveRegion: true,
+                      child: Text(
+                        _failureText(outcome),
+                        key: StreamingArchivePanel.errorKey,
+                        style: const TextStyle(
+                          color: Color(EditingBayTokens.statusError),
+                        ),
+                      ),
+                    ),
+                  ),
+                if (_phase == _ArchiveUiPhase.done && outcome != null)
+                  _semanticCard(
+                    borderColor: EditingBayTokens.statusOk,
+                    child: Semantics(
+                      container: true,
+                      liveRegion: true,
+                      child: Text(
+                        '${_unpacking ? '解包完成' : '归档完成'}：${outcome.outputPath ?? ''}'
+                        '${outcome.deduplicatedCount > 0 ? ' · 去重 ${outcome.deduplicatedCount} 项' : ''}',
+                        key: StreamingArchivePanel.resultKey,
+                        style: const TextStyle(
+                          color: Color(EditingBayTokens.statusOk),
+                        ),
+                      ),
+                    ),
+                  ),
+                if (outcome != null &&
+                    outcome.missingExternalRefs.isNotEmpty &&
+                    _phase != _ArchiveUiPhase.cancelled)
+                  _semanticCard(
+                    borderColor: EditingBayTokens.statusWarn,
+                    child: Column(
+                      key: StreamingArchivePanel.missingListKey,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '缺件 / 外部引用清单（${outcome.missingExternalRefs.length}）',
+                          style: const TextStyle(
+                            color: Color(EditingBayTokens.statusWarn),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        for (final ref in outcome.missingExternalRefs)
+                          Text(
+                            '· $ref',
+                            key: StreamingArchivePanel.missingItemKey(ref),
+                          ),
+                      ],
+                    ),
+                  ),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }
