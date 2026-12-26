@@ -37,3 +37,7 @@
 
 ## 四、文档修改记录
 - **R1（2026-12-27，初始规划提交）**：新建 `docs/plans/2026-12-27-slice-c31-caption-sidecar-roundtrip-audit-polish.md`，基于主线 `3b841f31` 完成组 A/B 锚定、剪映交互对齐、无障碍与 6 项诚实锁规划、纯 RED → GREEN 矩阵与严格 3 文件零冲突边界定义，提请 4/4 只读审查。
+- **R2（2026-12-27，4/4 审查通过后纯 RED → GREEN 实证）**：
+  - 4/4 规划审查通过：`@啾啾`、`@美术设计`、`@跨端`、`@音频`。
+  - 改前：规划 R1 仅含设计，其中第 3 节误记 `test/workbench/caption_sidecar_roundtrip_audit_strip_20261218_test.dart` 为 4 项（实际为 3 项）。
+  - 改后：纯 RED（仅新增 `test/caption_sidecar_roundtrip_audit_c31_20261227_test.dart`，零 `lib/` 改动）→ `C31_PURE_RED_EXIT_CODE=1`；GREEN（严格 3 文件，零新增 import，100% Web-safe）→ `flutter analyze --no-pub lib/caption_sidecar_roundtrip_audit_strip.dart test/caption_sidecar_roundtrip_audit_c31_20261227_test.dart` 为 `No issues found!`，串行 4 文件回归（C31 `5` + C15 `5` + `test/workbench/caption_sidecar_roundtrip_audit_strip_20261218_test.dart` `3` + EditingBayTokens `3`）→ `16/16 All tests passed!`。
