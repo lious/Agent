@@ -6,6 +6,8 @@ import 'skill_import_host.dart';
 import 'creation_drafts_file_storage.dart';
 import 'linux_hw_codec_probe_delegate.dart';
 import 'demo_caption_font.dart';
+import 'package:studio_editor_ui/workbench_session.dart';
+import 'package:studio_store/atomic_draft_storage.dart';
 import 'native_workbench_archive_port.dart';
 
 import 'package:flutter/widgets.dart';
@@ -292,6 +294,13 @@ Future<void> main(List<String> args) async {
               return store.write(sessionId, document);
             },
             mediaProbe: FfmpegMediaProbe().inspect,
+            collectMedia: (
+              entry, {
+              required String projectRoot,
+              bool Function()? isCancelled,
+            }) => ProjectSandboxMediaStore(projectRoot: projectRoot)
+                .importMediaEntry(entry, isCancelled: isCancelled),
+            recoveryStore: _NativeAutosaveRecoveryStoreAdapter(),
             listDirectoryFiles: listLocalDirectoryFiles,
             archivePort: NativeWorkbenchArchivePort(
               defaultProjectRoot: '$root/projects',
@@ -510,5 +519,43 @@ final class _FileRenderQueueStoragePort implements RenderQueueStoragePort {
     await saved.writeAsString(content);
     await temp.delete();
     return true;
+  }
+}
+
+final class _NativeAutosaveRecoveryStoreAdapter
+    implements AutosaveRecoveryStorePort {
+  _NativeAutosaveRecoveryStoreAdapter() : _store = NativeAutosaveRecoveryFileStore();
+
+  final NativeAutosaveRecoveryFileStore _store;
+
+  @override
+  Future<void> saveRecords({
+    required String draftId,
+    String? projectRoot,
+    required List<WorkbenchAutosaveRecord> records,
+  }) async {
+    if (projectRoot == null || projectRoot.trim().isEmpty) return;
+    await _store.saveRawRecords(
+      draftId: draftId,
+      projectRoot: projectRoot,
+      records: [for (final r in records) r.toJson()],
+    );
+  }
+
+  @override
+  Future<AutosaveRecoveryLoadResult> loadRecords({
+    required String draftId,
+    String? projectRoot,
+  }) async {
+    if (projectRoot == null || projectRoot.trim().isEmpty) {
+      return const AutosaveRecoveryLoadResult(records: []);
+    }
+    final raw = await _store.loadRawRecords(
+      draftId: draftId,
+      projectRoot: projectRoot,
+    );
+    return AutosaveRecoveryLoadResult(
+      records: [for (final m in raw) WorkbenchAutosaveRecord.fromJson(m)],
+    );
   }
 }

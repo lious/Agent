@@ -55,6 +55,7 @@ final class NativeWorkbenchArchivePort implements WorkbenchArchivePort {
     required WorkbenchArchiveUiMode mode,
     required WorkbenchArchiveCancelSignal cancelSignal,
     required void Function(WorkbenchArchiveUiProgress progress) onProgress,
+    Map<String, String> runtimeSourcePaths = const <String, String>{},
   }) async {
     final token = ArchiveCancelToken();
     if (cancelSignal.isCancelled) {
@@ -79,6 +80,7 @@ final class NativeWorkbenchArchivePort implements WorkbenchArchivePort {
         projectRoot: projectRoot,
         destination: File(destinationPath),
         mode: _mapMode(mode),
+        runtimeSourcePaths: runtimeSourcePaths,
         cancelToken: token,
         onProgress: (progress) {
           if (cancelSignal.isCancelled && !token.isCancelled) {
