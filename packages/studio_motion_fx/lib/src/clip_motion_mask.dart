@@ -523,3 +523,98 @@ final class ClipMotionMaskSpec {
 
   return (rgba: out, opacityFactor: opacityFactor);
 }
+
+/// Property id for clip-local audio gain curve in dB.
+const clipAudioGainPropertyId = 'audio.gainDb';
+
+bool _isAudioGainTrackIdentity(KeyframeTrack track) {
+  for (final key in track.keys) {
+    if (key.value.abs() > 1e-9) return false;
+  }
+  return true;
+}
+
+/// Parse an `audio.gainDb` Bezier curve from a professional clip config map
+/// (`{'curve': ...}`) or a direct curve bucket JSON map.
+///
+/// - Bucketed format reads `config['curve']['audio.gainDb']`.
+/// - Legacy single-track format (`config['curve']['keys'] is List`) reads only
+///   when `property == 'audio.gainDb'`.
+/// - Reuses [parseClipMotionCurveBucket] so legacy saved buckets with
+///   `schema.id == 'opacity'` are repaired in memory without mutating the
+///   persisted project map.
+/// - Returns `null` when absent or when all keyframes are 0.0 dB (`|v| <= 1e-9`).
+/// - Throws [ClipMotionMaskException] with [clipMotionCurveInvalidCode] when
+///   damaged, empty keyframes, non-monotone times, out-of-range values, or
+///   mismatched property.
+KeyframeTrack? parseClipAudioGainCurve(Object? rawConfig) {
+  if (rawConfig == null) return null;
+  if (rawConfig is! Map) {
+    throw ClipMotionMaskException(
+      clipMotionCurveInvalidCode,
+      'Audio gain curve config must be an object',
+    );
+  }
+
+  Object? bucket;
+  if (rawConfig.containsKey('curve')) {
+    final rawCurve = rawConfig['curve'];
+    if (rawCurve == null) return null;
+    if (rawCurve is! Map) {
+      throw ClipMotionMaskException(
+        clipMotionCurveInvalidCode,
+        'Curve config must be an object',
+      );
+    }
+    if (rawCurve['keys'] is List) {
+      if (rawCurve['property'] != clipAudioGainPropertyId) {
+        return null;
+      }
+      bucket = rawCurve;
+    } else {
+      if (!rawCurve.containsKey(clipAudioGainPropertyId)) return null;
+      bucket = rawCurve[clipAudioGainPropertyId];
+      if (bucket == null) return null;
+    }
+  } else if (rawConfig.containsKey('keys') ||
+      rawConfig['property'] == clipAudioGainPropertyId) {
+    bucket = rawConfig;
+  } else {
+    return null;
+  }
+
+  final track = parseClipMotionCurveBucket(
+    bucket,
+    expectedProperty: clipAudioGainPropertyId,
+    requirePropertyMatch: true,
+  );
+  if (_isAudioGainTrackIdentity(track)) return null;
+  return track;
+}
+
+/// Extract non-identity `audio.gainDb` curves from `professionalData['clips']`.
+///
+/// Calls [parseClipAudioGainCurve] for every matching clip so identity (all
+/// 0.0 dB) curves are omitted and damaged curves fail immediately with
+/// [ClipMotionMaskException] (`CLIP_MOTION_CURVE_INVALID`).
+/// Returns `null` when no clip has a non-identity `audio.gainDb` curve.
+Map<String, Map<String, dynamic>>? extractClipAudioGainCurvesByClipId(
+  Object? rawClips, {
+  Set<String>? clipIds,
+}) {
+  if (rawClips is! Map || rawClips.isEmpty) return null;
+  final out = <String, Map<String, dynamic>>{};
+  for (final entry in rawClips.entries) {
+    final key = entry.key;
+    final value = entry.value;
+    if (key is! String || value is! Map) continue;
+    if (clipIds != null && !clipIds.contains(key)) continue;
+    final track = parseClipAudioGainCurve(value);
+    if (track != null) {
+      out[key] = Map<String, dynamic>.from(
+        _deepCopyJsonValue(track.toJson()) as Map,
+      );
+    }
+  }
+  return out.isEmpty ? null : out;
+}
