@@ -2,6 +2,11 @@ import 'dart:typed_data';
 
 import 'package:studio_color_hdr/studio_color_hdr.dart'
     show ClipColorGradeSpec, applyClipColorGradeToRgba8;
+import 'package:studio_motion_fx/studio_motion_fx.dart'
+    show
+        ClipMotionMaskException,
+        ClipMotionMaskSpec,
+        applyClipMotionMaskToRgba8;
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/studio_document.dart';
 import 'package:studio_interchange/studio_interchange.dart' show fitProgramRgbaIntoOutput;
@@ -9,6 +14,8 @@ import 'package:studio_interchange/studio_interchange.dart' show fitProgramRgbaI
 import 'preview_cache.dart';
 
 export 'package:studio_color_hdr/studio_color_hdr.dart' show ClipColorGradeSpec;
+export 'package:studio_motion_fx/studio_motion_fx.dart'
+    show ClipMotionMaskException, ClipMotionMaskSpec;
 
 /// Real S1 program-frame source: [TimelineVideoGraph] sampling + native
 /// `sm_preview` CPU compose of timeline media (same node as Foundation export).
@@ -182,109 +189,203 @@ final class S1NativeCpuFrameSource {
     final point = graph.sampleFrame(time);
     if (!point.isGap && point.secondary != null) {
       _refuseNativeTransitionIfGraded(point, input.snapshot);
+      _refuseNativeTransitionIfMotionMasked(point, input.snapshot);
     }
-    final preview = await previewDocumentAt(doc, time);
-    var width = preview.width;
-    var height = preview.height;
-    var rgba = Uint8List.fromList(preview.rgba);
     final singleBackground = parseOpaqueSequenceBackgroundRgba(
       seq['backgroundRGBA'],
     );
-    if (!point.isGap &&
+    final singleMotionNonIdentity =
+        !point.isGap &&
         point.secondary == null &&
         singleBackground != null &&
-        _isOpaqueBlack(singleBackground)) {
+        _isOpaqueBlack(singleBackground) &&
+        _hasNonIdentityClipMotionMask(point.clipId, input.snapshot);
+
+    late int width;
+    late int height;
+    late Uint8List rgba;
+
+    if (singleMotionNonIdentity) {
+      // Single-track opaque black with non-identity motion/mask: resample at
+      // full opacity through previewDocumentAt when point.opacityQ16 != 65536
+      // so document opacity is not applied twice, then stack once over black.
+      final ProjectDocument sampleDoc;
+      if (point.opacityQ16 == 65536) {
+        sampleDoc = doc;
+      } else {
+        sampleDoc = ProjectDocument.fromJson(
+          projectJsonWithFullOpacityForTrackStack(
+            Map<String, dynamic>.from(doc.toJson()),
+            clipId: point.clipId,
+          ),
+        );
+      }
+      final preview = await previewDocumentAt(sampleDoc, time);
+      width = preview.width;
+      height = preview.height;
+      rgba = Uint8List.fromList(preview.rgba);
       rgba = _gradeClipRgba(rgba, point.clipId, input.snapshot);
-    }
-    // Image Asset clips have no stream size guard. Place the decoded still on
-    // the opaque-black program canvas (design 3.10 proportional fit + pad).
-    if (!point.isGap && point.assetId != null) {
-      final assets = doc.toJson()['assets'] as List;
-      final asset = assets.cast<Map>().where((a) => a['id'] == point.assetId);
-      if (asset.isNotEmpty &&
-          (asset.first['kind'] == 'image' || asset.first['kind'] == 'video')) {
-        if (width != graph.previewWidth || height != graph.previewHeight) {
-          final fitted = fitProgramRgbaIntoOutput(
-            sourceWidth: width,
-            sourceHeight: height,
-            sourceRgba: rgba,
-            outputWidth: graph.previewWidth,
-            outputHeight: graph.previewHeight,
-          );
-          width = fitted.width;
-          height = fitted.height;
-          rgba = fitted.rgba;
+      final motionResult = _applyClipMotionMaskRgba(
+        rgba: rgba,
+        width: width,
+        height: height,
+        clipId: point.clipId,
+        docJson: docJson,
+        time: time,
+        snapshot: input.snapshot,
+      );
+      rgba = motionResult.rgba;
+      final cw = graph.previewWidth;
+      final ch = graph.previewHeight;
+      if (width != cw || height != ch) {
+        final fitted = fitProgramRgbaIntoOutput(
+          sourceWidth: width,
+          sourceHeight: height,
+          sourceRgba: rgba,
+          outputWidth: cw,
+          outputHeight: ch,
+          padAlpha: 0,
+        );
+        width = fitted.width;
+        height = fitted.height;
+        rgba = fitted.rgba;
+      }
+      if (width != cw || height != ch || rgba.length != cw * ch * 4) {
+        throw const StudioException('S5_TRACK_STACK_SIZE_MISMATCH');
+      }
+      rgba = await _stackOverBackground(
+        width: cw,
+        height: ch,
+        backgroundRgba8: singleBackground,
+        layers: [
+          (
+            rgba: rgba,
+            opacityQ16: _effectiveOpacityQ16(
+              point.opacityQ16,
+              motionResult.opacityFactor,
+            ),
+          ),
+        ],
+      );
+      width = cw;
+      height = ch;
+    } else {
+      final preview = await previewDocumentAt(doc, time);
+      width = preview.width;
+      height = preview.height;
+      rgba = Uint8List.fromList(preview.rgba);
+      if (!point.isGap &&
+          point.secondary == null &&
+          singleBackground != null &&
+          _isOpaqueBlack(singleBackground)) {
+        rgba = _gradeClipRgba(rgba, point.clipId, input.snapshot);
+      }
+      // Image Asset clips have no stream size guard. Place the decoded still on
+      // the opaque-black program canvas (design 3.10 proportional fit + pad).
+      if (!point.isGap && point.assetId != null) {
+        final assets = doc.toJson()['assets'] as List;
+        final asset = assets.cast<Map>().where((a) => a['id'] == point.assetId);
+        if (asset.isNotEmpty &&
+            (asset.first['kind'] == 'image' ||
+                asset.first['kind'] == 'video')) {
+          if (width != graph.previewWidth || height != graph.previewHeight) {
+            final fitted = fitProgramRgbaIntoOutput(
+              sourceWidth: width,
+              sourceHeight: height,
+              sourceRgba: rgba,
+              outputWidth: graph.previewWidth,
+              outputHeight: graph.previewHeight,
+            );
+            width = fitted.width;
+            height = fitted.height;
+            rgba = fitted.rgba;
+          }
         }
       }
-    }
-    if (singleBackground == null) {
-      throw const StudioException('TIMELINE_BACKGROUND_UNSUPPORTED');
-    }
-    if (!_isOpaqueBlack(singleBackground)) {
-      // PEC G15: gaps fill the canvas background; visible clips are sampled as
-      // straight-color + coverage layers (opacity applied once in the linear
-      // light stack) and composited over the opaque background cloth, so
-      // opacity < 1, crop, scale and letterbox reveal the background exactly
-      // as encodeS1 export does.
-      if (point.isGap) {
-        rgba = opaqueProgramBackgroundRgba(
-          graph.previewWidth,
-          graph.previewHeight,
-          singleBackground,
-        );
-        width = graph.previewWidth;
-        height = graph.previewHeight;
-      } else {
-        final layerSample = previewLayerDocumentAt;
-        if (layerSample == null) {
-          // Without coverage sampling the clip is already blended onto black;
-          // refuse rather than silently show black where background shows.
-          throw const StudioException('CANVAS_RENDER_POLICY_NOT_IMPLEMENTED');
-        }
-        final ProjectDocument layerDoc;
-        if (point.opacityQ16 == 65536) {
-          layerDoc = doc;
+      if (singleBackground == null) {
+        throw const StudioException('TIMELINE_BACKGROUND_UNSUPPORTED');
+      }
+      if (!_isOpaqueBlack(singleBackground)) {
+        // PEC G15: gaps fill the canvas background; visible clips are sampled as
+        // straight-color + coverage layers (opacity applied once in the linear
+        // light stack) and composited over the opaque background cloth, so
+        // opacity < 1, crop, scale and letterbox reveal the background exactly
+        // as encodeS1 export does.
+        if (point.isGap) {
+          rgba = opaqueProgramBackgroundRgba(
+            graph.previewWidth,
+            graph.previewHeight,
+            singleBackground,
+          );
+          width = graph.previewWidth;
+          height = graph.previewHeight;
         } else {
-          layerDoc = ProjectDocument.fromJson(
-            projectJsonWithFullOpacityForTrackStack(
-              Map<String, dynamic>.from(doc.toJson()),
+          final layerSample = previewLayerDocumentAt;
+          if (layerSample == null) {
+            // Without coverage sampling the clip is already blended onto black;
+            // refuse rather than silently show black where background shows.
+            throw const StudioException('CANVAS_RENDER_POLICY_NOT_IMPLEMENTED');
+          }
+          final ProjectDocument layerDoc;
+          if (point.opacityQ16 == 65536) {
+            layerDoc = doc;
+          } else {
+            layerDoc = ProjectDocument.fromJson(
+              projectJsonWithFullOpacityForTrackStack(
+                Map<String, dynamic>.from(doc.toJson()),
+                clipId: point.clipId,
+              ),
+            );
+          }
+          final layer = await layerSample(layerDoc, time);
+          var lw = layer.width;
+          var lh = layer.height;
+          var lrgba = Uint8List.fromList(layer.rgba);
+          var effectiveOpacityQ16 = point.opacityQ16;
+          if (point.secondary == null) {
+            lrgba = _gradeClipRgba(lrgba, point.clipId, input.snapshot);
+            final motionResult = _applyClipMotionMaskRgba(
+              rgba: lrgba,
+              width: lw,
+              height: lh,
               clipId: point.clipId,
-            ),
+              docJson: docJson,
+              time: time,
+              snapshot: input.snapshot,
+            );
+            lrgba = motionResult.rgba;
+            effectiveOpacityQ16 = _effectiveOpacityQ16(
+              point.opacityQ16,
+              motionResult.opacityFactor,
+            );
+          }
+          final cw = graph.previewWidth;
+          final ch = graph.previewHeight;
+          if (lw != cw || lh != ch) {
+            final fitted = fitProgramRgbaIntoOutput(
+              sourceWidth: lw,
+              sourceHeight: lh,
+              sourceRgba: lrgba,
+              outputWidth: cw,
+              outputHeight: ch,
+              padAlpha: 0,
+            );
+            lw = fitted.width;
+            lh = fitted.height;
+            lrgba = fitted.rgba;
+          }
+          if (lw != cw || lh != ch || lrgba.length != cw * ch * 4) {
+            throw const StudioException('S5_TRACK_STACK_SIZE_MISMATCH');
+          }
+          rgba = await _stackOverBackground(
+            width: cw,
+            height: ch,
+            backgroundRgba8: singleBackground,
+            layers: [(rgba: lrgba, opacityQ16: effectiveOpacityQ16)],
           );
+          width = cw;
+          height = ch;
         }
-        final layer = await layerSample(layerDoc, time);
-        var lw = layer.width;
-        var lh = layer.height;
-        var lrgba = Uint8List.fromList(layer.rgba);
-        if (point.secondary == null) {
-          lrgba = _gradeClipRgba(lrgba, point.clipId, input.snapshot);
-        }
-        final cw = graph.previewWidth;
-        final ch = graph.previewHeight;
-        if (lw != cw || lh != ch) {
-          final fitted = fitProgramRgbaIntoOutput(
-            sourceWidth: lw,
-            sourceHeight: lh,
-            sourceRgba: lrgba,
-            outputWidth: cw,
-            outputHeight: ch,
-            padAlpha: 0,
-          );
-          lw = fitted.width;
-          lh = fitted.height;
-          lrgba = fitted.rgba;
-        }
-        if (lw != cw || lh != ch || lrgba.length != cw * ch * 4) {
-          throw const StudioException('S5_TRACK_STACK_SIZE_MISMATCH');
-        }
-        rgba = await _stackOverBackground(
-          width: cw,
-          height: ch,
-          backgroundRgba8: singleBackground,
-          layers: [(rgba: lrgba, opacityQ16: point.opacityQ16)],
-        );
-        width = cw;
-        height = ch;
       }
     }
     return ProgramFramePixels(
@@ -338,6 +439,114 @@ final class S1NativeCpuFrameSource {
         _hasNonIdentityClipColorGrade(secondary.clipId, snapshot)) {
       throw const StudioException('CLIP_COLOR_GRADE_TRANSITION_UNSUPPORTED');
     }
+  }
+
+  static ClipMotionMaskSpec? _clipMotionMaskSpec(
+    String clipId,
+    NormalizedTimelineSnapshot snapshot,
+  ) {
+    final masks = snapshot.clipMotionMasksByClipId;
+    if (masks == null || masks.isEmpty) return null;
+    final raw = masks[clipId];
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      return ClipMotionMaskSpec.fromProfessionalClipConfig(raw);
+    } on ClipMotionMaskException catch (error) {
+      throw StudioException(error.code);
+    }
+  }
+
+  static bool _hasNonIdentityClipMotionMask(
+    String clipId,
+    NormalizedTimelineSnapshot snapshot,
+  ) {
+    final spec = _clipMotionMaskSpec(clipId, snapshot);
+    return spec != null && !spec.isIdentity;
+  }
+
+  static void _refuseNativeTransitionIfMotionMasked(
+    TimelineVideoPoint point,
+    NormalizedTimelineSnapshot snapshot,
+  ) {
+    final secondary = point.secondary;
+    if (secondary == null) return;
+    if (_hasNonIdentityClipMotionMask(point.clipId, snapshot) ||
+        _hasNonIdentityClipMotionMask(secondary.clipId, snapshot)) {
+      throw const StudioException('CLIP_MOTION_MASK_TRANSITION_UNSUPPORTED');
+    }
+  }
+
+  static double _secondsFromQ(Q q) => q.n / q.d;
+
+  static double _clipLocalTimeSec(
+    Map<String, dynamic> docJson,
+    String clipId,
+    Q time,
+  ) {
+    final sequences = docJson['sequences'];
+    if (sequences is List) {
+      for (final rawSeq in sequences) {
+        if (rawSeq is! Map) continue;
+        final tracks = rawSeq['tracks'];
+        if (tracks is! List) continue;
+        for (final rawTrack in tracks) {
+          if (rawTrack is! Map) continue;
+          final items = rawTrack['items'];
+          if (items is! List) continue;
+          for (final rawItem in items) {
+            if (rawItem is! Map || rawItem['id'] != clipId) continue;
+            final range = rawItem['timelineRange'];
+            if (range is Map && range['start'] is Map) {
+              final clipStart = Q.fromJson(
+                Map<String, dynamic>.from(range['start'] as Map),
+              );
+              final sec = _secondsFromQ(time - clipStart);
+              return sec < 0.0 ? 0.0 : sec;
+            }
+          }
+        }
+      }
+    }
+    final fallback = _secondsFromQ(time);
+    return fallback < 0.0 ? 0.0 : fallback;
+  }
+
+  static ({Uint8List rgba, double opacityFactor}) _applyClipMotionMaskRgba({
+    required Uint8List rgba,
+    required int width,
+    required int height,
+    required String clipId,
+    required Map<String, dynamic> docJson,
+    required Q time,
+    required NormalizedTimelineSnapshot snapshot,
+  }) {
+    final spec = _clipMotionMaskSpec(clipId, snapshot);
+    if (spec == null || spec.isIdentity) {
+      return (rgba: rgba, opacityFactor: 1.0);
+    }
+    final localTimeSec = _clipLocalTimeSec(docJson, clipId, time);
+    return applyClipMotionMaskToRgba8(
+      rgba: rgba,
+      width: width,
+      height: height,
+      spec: spec,
+      localTimeSec: localTimeSec,
+    );
+  }
+
+  static int _effectiveOpacityQ16(int baseOpacityQ16, double opacityFactor) =>
+      (baseOpacityQ16 * opacityFactor).round().clamp(0, 65536);
+
+  static Uint8List _attenuateStraightRgbaAlpha(
+    Uint8List rgba,
+    double opacityFactor,
+  ) {
+    if ((opacityFactor - 1.0).abs() <= 1e-9) return rgba;
+    final out = Uint8List.fromList(rgba);
+    for (var i = 3; i < out.length; i += 4) {
+      out[i] = (out[i] * opacityFactor).round().clamp(0, 255);
+    }
+    return out;
   }
 
   static bool _isOpaqueBlack(List<int> bg) =>
@@ -497,12 +706,39 @@ final class S1NativeCpuFrameSource {
           point.clipId,
           input.snapshot,
         );
+        final lMotion = _applyClipMotionMaskRgba(
+          rgba: lRgba,
+          width: lw,
+          height: lh,
+          clipId: point.clipId,
+          docJson: docJson,
+          time: time,
+          snapshot: input.snapshot,
+        );
+        lRgba = _attenuateStraightRgbaAlpha(
+          lMotion.rgba,
+          lMotion.opacityFactor,
+        );
         var rw = rightPreview.width;
         var rh = rightPreview.height;
         var rRgba = _gradeClipRgba(
           Uint8List.fromList(rightPreview.rgba),
           rightPoint.clipId,
           input.snapshot,
+        );
+        final rMotion = _applyClipMotionMaskRgba(
+          rgba: rRgba,
+          width: rw,
+          height: rh,
+          clipId: rightPoint.clipId,
+          docJson: docJson,
+          time: time,
+          snapshot: input.snapshot,
+        );
+        rRgba = rMotion.rgba;
+        final effectiveRightOpacityQ16 = _effectiveOpacityQ16(
+          rightPoint.opacityQ16,
+          rMotion.opacityFactor,
         );
         if (lw != width || lh != height) {
           final fittedL = fitProgramRgbaIntoOutput(
@@ -542,7 +778,7 @@ final class S1NativeCpuFrameSource {
           left: lRgba,
           right: rRgba,
           mixQ16: point.mixQ16,
-          rightOpacityQ16: rightPoint.opacityQ16,
+          rightOpacityQ16: effectiveRightOpacityQ16,
         );
         layers.add((rgba: dissolved, opacityQ16: point.opacityQ16));
         continue;
@@ -591,12 +827,39 @@ final class S1NativeCpuFrameSource {
           point.clipId,
           input.snapshot,
         );
+        final lMotion = _applyClipMotionMaskRgba(
+          rgba: lRgba,
+          width: lw,
+          height: lh,
+          clipId: point.clipId,
+          docJson: docJson,
+          time: time,
+          snapshot: input.snapshot,
+        );
+        lRgba = _attenuateStraightRgbaAlpha(
+          lMotion.rgba,
+          lMotion.opacityFactor,
+        );
         var rw = rightPreview.width;
         var rh = rightPreview.height;
         var rRgba = _gradeClipRgba(
           Uint8List.fromList(rightPreview.rgba),
           rightPoint.clipId,
           input.snapshot,
+        );
+        final rMotion = _applyClipMotionMaskRgba(
+          rgba: rRgba,
+          width: rw,
+          height: rh,
+          clipId: rightPoint.clipId,
+          docJson: docJson,
+          time: time,
+          snapshot: input.snapshot,
+        );
+        rRgba = rMotion.rgba;
+        final effectiveRightOpacityQ16 = _effectiveOpacityQ16(
+          rightPoint.opacityQ16,
+          rMotion.opacityFactor,
         );
         if (lw != width || lh != height) {
           final fittedL = fitProgramRgbaIntoOutput(
@@ -637,7 +900,7 @@ final class S1NativeCpuFrameSource {
           right: rRgba,
           progress: wipeSampleProgressAsDouble(wipe),
           direction: wipe.direction,
-          rightOpacityQ16: rightPoint.opacityQ16,
+          rightOpacityQ16: effectiveRightOpacityQ16,
         );
         layers.add((rgba: wiped, opacityQ16: point.opacityQ16));
         continue;
@@ -687,12 +950,39 @@ final class S1NativeCpuFrameSource {
           point.clipId,
           input.snapshot,
         );
+        final lMotion = _applyClipMotionMaskRgba(
+          rgba: lRgba,
+          width: lw,
+          height: lh,
+          clipId: point.clipId,
+          docJson: docJson,
+          time: time,
+          snapshot: input.snapshot,
+        );
+        lRgba = _attenuateStraightRgbaAlpha(
+          lMotion.rgba,
+          lMotion.opacityFactor,
+        );
         var rw = rightPreview.width;
         var rh = rightPreview.height;
         var rRgba = _gradeClipRgba(
           Uint8List.fromList(rightPreview.rgba),
           rightPoint.clipId,
           input.snapshot,
+        );
+        final rMotion = _applyClipMotionMaskRgba(
+          rgba: rRgba,
+          width: rw,
+          height: rh,
+          clipId: rightPoint.clipId,
+          docJson: docJson,
+          time: time,
+          snapshot: input.snapshot,
+        );
+        rRgba = rMotion.rgba;
+        final effectiveRightOpacityQ16 = _effectiveOpacityQ16(
+          rightPoint.opacityQ16,
+          rMotion.opacityFactor,
         );
         if (lw != width || lh != height) {
           final fittedL = fitProgramRgbaIntoOutput(
@@ -733,7 +1023,7 @@ final class S1NativeCpuFrameSource {
           right: rRgba,
           progress: pushSampleProgressAsDouble(push),
           direction: push.direction,
-          rightOpacityQ16: rightPoint.opacityQ16,
+          rightOpacityQ16: effectiveRightOpacityQ16,
         );
         layers.add((rgba: pushed, opacityQ16: point.opacityQ16));
         continue;
@@ -782,12 +1072,39 @@ final class S1NativeCpuFrameSource {
           point.clipId,
           input.snapshot,
         );
+        final lMotion = _applyClipMotionMaskRgba(
+          rgba: lRgba,
+          width: lw,
+          height: lh,
+          clipId: point.clipId,
+          docJson: docJson,
+          time: time,
+          snapshot: input.snapshot,
+        );
+        lRgba = _attenuateStraightRgbaAlpha(
+          lMotion.rgba,
+          lMotion.opacityFactor,
+        );
         var rw = rightPreview.width;
         var rh = rightPreview.height;
         var rRgba = _gradeClipRgba(
           Uint8List.fromList(rightPreview.rgba),
           rightPoint.clipId,
           input.snapshot,
+        );
+        final rMotion = _applyClipMotionMaskRgba(
+          rgba: rRgba,
+          width: rw,
+          height: rh,
+          clipId: rightPoint.clipId,
+          docJson: docJson,
+          time: time,
+          snapshot: input.snapshot,
+        );
+        rRgba = rMotion.rgba;
+        final effectiveRightOpacityQ16 = _effectiveOpacityQ16(
+          rightPoint.opacityQ16,
+          rMotion.opacityFactor,
         );
         if (lw != width || lh != height) {
           final fittedL = fitProgramRgbaIntoOutput(
@@ -828,7 +1145,7 @@ final class S1NativeCpuFrameSource {
           incoming: rRgba,
           progress: slideSampleProgressAsDouble(slide),
           direction: slide.direction,
-          incomingOpacityQ16: rightPoint.opacityQ16,
+          incomingOpacityQ16: effectiveRightOpacityQ16,
         );
         layers.add((rgba: slid, opacityQ16: point.opacityQ16));
         continue;
@@ -878,12 +1195,39 @@ final class S1NativeCpuFrameSource {
           point.clipId,
           input.snapshot,
         );
+        final lMotion = _applyClipMotionMaskRgba(
+          rgba: lRgba,
+          width: lw,
+          height: lh,
+          clipId: point.clipId,
+          docJson: docJson,
+          time: time,
+          snapshot: input.snapshot,
+        );
+        lRgba = _attenuateStraightRgbaAlpha(
+          lMotion.rgba,
+          lMotion.opacityFactor,
+        );
         var rw = rightPreview.width;
         var rh = rightPreview.height;
         var rRgba = _gradeClipRgba(
           Uint8List.fromList(rightPreview.rgba),
           rightPoint.clipId,
           input.snapshot,
+        );
+        final rMotion = _applyClipMotionMaskRgba(
+          rgba: rRgba,
+          width: rw,
+          height: rh,
+          clipId: rightPoint.clipId,
+          docJson: docJson,
+          time: time,
+          snapshot: input.snapshot,
+        );
+        rRgba = rMotion.rgba;
+        final effectiveRightOpacityQ16 = _effectiveOpacityQ16(
+          rightPoint.opacityQ16,
+          rMotion.opacityFactor,
         );
         if (lw != width || lh != height) {
           final fittedL = fitProgramRgbaIntoOutput(
@@ -924,7 +1268,7 @@ final class S1NativeCpuFrameSource {
           right: rRgba,
           progress: dipToColorSampleProgressAsDouble(dip),
           colorRgb: dip.colorRgb,
-          rightOpacityQ16: rightPoint.opacityQ16,
+          rightOpacityQ16: effectiveRightOpacityQ16,
         );
         layers.add((rgba: dipped, opacityQ16: point.opacityQ16));
         continue;
@@ -974,12 +1318,39 @@ final class S1NativeCpuFrameSource {
           point.clipId,
           input.snapshot,
         );
+        final lMotion = _applyClipMotionMaskRgba(
+          rgba: lRgba,
+          width: lw,
+          height: lh,
+          clipId: point.clipId,
+          docJson: docJson,
+          time: time,
+          snapshot: input.snapshot,
+        );
+        lRgba = _attenuateStraightRgbaAlpha(
+          lMotion.rgba,
+          lMotion.opacityFactor,
+        );
         var rw = rightPreview.width;
         var rh = rightPreview.height;
         var rRgba = _gradeClipRgba(
           Uint8List.fromList(rightPreview.rgba),
           rightPoint.clipId,
           input.snapshot,
+        );
+        final rMotion = _applyClipMotionMaskRgba(
+          rgba: rRgba,
+          width: rw,
+          height: rh,
+          clipId: rightPoint.clipId,
+          docJson: docJson,
+          time: time,
+          snapshot: input.snapshot,
+        );
+        rRgba = rMotion.rgba;
+        final effectiveRightOpacityQ16 = _effectiveOpacityQ16(
+          rightPoint.opacityQ16,
+          rMotion.opacityFactor,
         );
         if (lw != width || lh != height) {
           final fittedL = fitProgramRgbaIntoOutput(
@@ -1020,7 +1391,7 @@ final class S1NativeCpuFrameSource {
           right: rRgba,
           progress: irisWipeSampleProgressAsDouble(iris),
           mode: iris.mode,
-          rightOpacityQ16: rightPoint.opacityQ16,
+          rightOpacityQ16: effectiveRightOpacityQ16,
         );
         layers.add((rgba: irised, opacityQ16: point.opacityQ16));
         continue;
@@ -1071,12 +1442,39 @@ final class S1NativeCpuFrameSource {
           point.clipId,
           input.snapshot,
         );
+        final lMotion = _applyClipMotionMaskRgba(
+          rgba: lRgba,
+          width: lw,
+          height: lh,
+          clipId: point.clipId,
+          docJson: docJson,
+          time: time,
+          snapshot: input.snapshot,
+        );
+        lRgba = _attenuateStraightRgbaAlpha(
+          lMotion.rgba,
+          lMotion.opacityFactor,
+        );
         var rw = rightPreview.width;
         var rh = rightPreview.height;
         var rRgba = _gradeClipRgba(
           Uint8List.fromList(rightPreview.rgba),
           rightPoint.clipId,
           input.snapshot,
+        );
+        final rMotion = _applyClipMotionMaskRgba(
+          rgba: rRgba,
+          width: rw,
+          height: rh,
+          clipId: rightPoint.clipId,
+          docJson: docJson,
+          time: time,
+          snapshot: input.snapshot,
+        );
+        rRgba = rMotion.rgba;
+        final effectiveRightOpacityQ16 = _effectiveOpacityQ16(
+          rightPoint.opacityQ16,
+          rMotion.opacityFactor,
         );
         if (lw != width || lh != height) {
           final fittedL = fitProgramRgbaIntoOutput(
@@ -1117,7 +1515,7 @@ final class S1NativeCpuFrameSource {
           right: rRgba,
           progress: clockWipeSampleProgressAsDouble(clock),
           direction: clock.direction,
-          rightOpacityQ16: rightPoint.opacityQ16,
+          rightOpacityQ16: effectiveRightOpacityQ16,
         );
         layers.add((rgba: clocked, opacityQ16: point.opacityQ16));
         continue;
@@ -1166,12 +1564,39 @@ final class S1NativeCpuFrameSource {
           point.clipId,
           input.snapshot,
         );
+        final lMotion = _applyClipMotionMaskRgba(
+          rgba: lRgba,
+          width: lw,
+          height: lh,
+          clipId: point.clipId,
+          docJson: docJson,
+          time: time,
+          snapshot: input.snapshot,
+        );
+        lRgba = _attenuateStraightRgbaAlpha(
+          lMotion.rgba,
+          lMotion.opacityFactor,
+        );
         var rw = rightPreview.width;
         var rh = rightPreview.height;
         var rRgba = _gradeClipRgba(
           Uint8List.fromList(rightPreview.rgba),
           rightPoint.clipId,
           input.snapshot,
+        );
+        final rMotion = _applyClipMotionMaskRgba(
+          rgba: rRgba,
+          width: rw,
+          height: rh,
+          clipId: rightPoint.clipId,
+          docJson: docJson,
+          time: time,
+          snapshot: input.snapshot,
+        );
+        rRgba = rMotion.rgba;
+        final effectiveRightOpacityQ16 = _effectiveOpacityQ16(
+          rightPoint.opacityQ16,
+          rMotion.opacityFactor,
         );
         if (lw != width || lh != height) {
           final fittedL = fitProgramRgbaIntoOutput(
@@ -1213,7 +1638,7 @@ final class S1NativeCpuFrameSource {
           progress: lumaWipeSampleProgressAsDouble(luma),
           softness: luma.softness,
           invert: luma.invert,
-          rightOpacityQ16: rightPoint.opacityQ16,
+          rightOpacityQ16: effectiveRightOpacityQ16,
         );
         layers.add((rgba: lumad, opacityQ16: point.opacityQ16));
         continue;
@@ -1262,12 +1687,39 @@ final class S1NativeCpuFrameSource {
           point.clipId,
           input.snapshot,
         );
+        final lMotion = _applyClipMotionMaskRgba(
+          rgba: lRgba,
+          width: lw,
+          height: lh,
+          clipId: point.clipId,
+          docJson: docJson,
+          time: time,
+          snapshot: input.snapshot,
+        );
+        lRgba = _attenuateStraightRgbaAlpha(
+          lMotion.rgba,
+          lMotion.opacityFactor,
+        );
         var rw = rightPreview.width;
         var rh = rightPreview.height;
         var rRgba = _gradeClipRgba(
           Uint8List.fromList(rightPreview.rgba),
           rightPoint.clipId,
           input.snapshot,
+        );
+        final rMotion = _applyClipMotionMaskRgba(
+          rgba: rRgba,
+          width: rw,
+          height: rh,
+          clipId: rightPoint.clipId,
+          docJson: docJson,
+          time: time,
+          snapshot: input.snapshot,
+        );
+        rRgba = rMotion.rgba;
+        final effectiveRightOpacityQ16 = _effectiveOpacityQ16(
+          rightPoint.opacityQ16,
+          rMotion.opacityFactor,
         );
         if (lw != width || lh != height) {
           final fittedL = fitProgramRgbaIntoOutput(
@@ -1308,13 +1760,14 @@ final class S1NativeCpuFrameSource {
           right: rRgba,
           progress: zoomSampleProgressAsDouble(zoom),
           mode: zoom.mode,
-          rightOpacityQ16: rightPoint.opacityQ16,
+          rightOpacityQ16: effectiveRightOpacityQ16,
         );
         layers.add((rgba: zoomed, opacityQ16: point.opacityQ16));
         continue;
       }
       if (point.secondary != null) {
         _refuseNativeTransitionIfGraded(point, input.snapshot);
+        _refuseNativeTransitionIfMotionMasked(point, input.snapshot);
       }
       // Sample layer at full opacity; apply point.opacityQ16 once in linear-light
       // source-over. Otherwise opacity is applied onto black and doubled.
@@ -1333,8 +1786,23 @@ final class S1NativeCpuFrameSource {
       var tw = preview.width;
       var th = preview.height;
       var rgba = Uint8List.fromList(preview.rgba);
+      var effectiveOpacityQ16 = point.opacityQ16;
       if (point.secondary == null) {
         rgba = _gradeClipRgba(rgba, point.clipId, input.snapshot);
+        final motionResult = _applyClipMotionMaskRgba(
+          rgba: rgba,
+          width: tw,
+          height: th,
+          clipId: point.clipId,
+          docJson: docJson,
+          time: time,
+          snapshot: input.snapshot,
+        );
+        rgba = motionResult.rgba;
+        effectiveOpacityQ16 = _effectiveOpacityQ16(
+          point.opacityQ16,
+          motionResult.opacityFactor,
+        );
       }
       if (point.assetId != null) {
         final assets = singleDoc.toJson()['assets'] as List;
@@ -1364,7 +1832,7 @@ final class S1NativeCpuFrameSource {
       if (tw != width || th != height || rgba.length != expectedBytes) {
         throw const StudioException('S5_TRACK_STACK_SIZE_MISMATCH');
       }
-      layers.add((rgba: rgba, opacityQ16: point.opacityQ16));
+      layers.add((rgba: rgba, opacityQ16: effectiveOpacityQ16));
     }
 
     final stackBackground = parseOpaqueSequenceBackgroundRgba(
