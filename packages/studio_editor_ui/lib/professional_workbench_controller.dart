@@ -25,6 +25,136 @@ typedef ProfessionalPcmLoader = Future<audio.AudioBuffer?> Function(
 
 enum ProfessionalEditMode { select, ripple, roll, slip, slide }
 
+/// One nested-timeline entry. Empty stack means the root sequence.
+final class NestedEntryFrame {
+  NestedEntryFrame({
+    required this.sequenceId,
+    required this.nestClipId,
+    required this.pinnedVersion,
+    required this.parentSequenceId,
+    required this.enteredAtRevision,
+    this.defaultLengthPolicy,
+  });
+
+  final String sequenceId;
+  final String nestClipId;
+  String pinnedVersion;
+  final String parentSequenceId;
+  String? defaultLengthPolicy;
+  final BigInt enteredAtRevision;
+}
+
+final class ColorWheelGroupSpec {
+  const ColorWheelGroupSpec({
+    required this.group,
+    required this.label,
+    required this.defaultMaster,
+    required this.min,
+    required this.max,
+    required this.chromaAmplitude,
+    this.step = 0.01,
+  });
+
+  final String group;
+  final String label;
+  final double defaultMaster;
+  final double min;
+  final double max;
+  final double chromaAmplitude;
+  final double step;
+
+  /// Fixed channel direction unit vectors (+x right, +y up; 0° along +x):
+  /// R at 90° (0, 1), G at 210° (-sqrt(3)/2, -1/2), B at 330° (sqrt(3)/2, -1/2).
+  static const double dirRx = 0.0;
+  static const double dirRy = 1.0;
+  static const double dirGx = -0.8660254037844386;
+  static const double dirGy = -0.5;
+  static const double dirBx = 0.8660254037844386;
+  static const double dirBy = -0.5;
+
+  static const ColorWheelGroupSpec lift = ColorWheelGroupSpec(
+    group: 'lift',
+    label: 'Lift',
+    defaultMaster: 0.0,
+    min: -0.2,
+    max: 0.2,
+    chromaAmplitude: 0.2,
+  );
+
+  static const ColorWheelGroupSpec gamma = ColorWheelGroupSpec(
+    group: 'gamma',
+    label: 'Gamma',
+    defaultMaster: 1.0,
+    min: 0.2,
+    max: 2.0,
+    chromaAmplitude: 0.4,
+  );
+
+  static const ColorWheelGroupSpec gain = ColorWheelGroupSpec(
+    group: 'gain',
+    label: 'Gain',
+    defaultMaster: 1.0,
+    min: 0.0,
+    max: 2.0,
+    chromaAmplitude: 0.4,
+  );
+
+  static const List<ColorWheelGroupSpec> all = [lift, gamma, gain];
+
+  static ColorWheelGroupSpec byGroup(String group) => switch (group) {
+    'lift' => lift,
+    'gamma' => gamma,
+    'gain' => gain,
+    _ => throw ArgumentError.value(group, 'group', 'Unknown color wheel group'),
+  };
+
+  /// Converts a drag vector (dx, dy) normalized to unit wheel radius
+  /// (+x right, +y up) into per-channel chroma offsets.
+  /// Exact center yields (0, 0, 0). Outside the circle clamps rho to 1.
+  ({double r, double g, double b}) offsetsFromWheelVector(
+    double dx,
+    double dy,
+  ) {
+    final len = math.sqrt(dx * dx + dy * dy);
+    if (!len.isFinite || len == 0) {
+      return (r: 0.0, g: 0.0, b: 0.0);
+    }
+    final rho = len > 1.0 ? 1.0 : len;
+    final ux = dx / len;
+    final uy = dy / len;
+    return (
+      r: rho * chromaAmplitude * (ux * dirRx + uy * dirRy),
+      g: rho * chromaAmplitude * (ux * dirGx + uy * dirGy),
+      b: rho * chromaAmplitude * (ux * dirBx + uy * dirBy),
+    );
+  }
+
+  /// Restores the wheel dot position (+x right, +y up) from stored pre-clamp
+  /// channel offsets. If restored vector length exceeds 1, clamps only the
+  /// drawn dot to the unit circle without altering stored offsets.
+  ({double x, double y}) wheelVectorFromOffsets({
+    required double r,
+    required double g,
+    required double b,
+  }) {
+    final qR = r / chromaAmplitude;
+    final qG = g / chromaAmplitude;
+    final qB = b / chromaAmplitude;
+    var vx = (2.0 / 3.0) * (qR * dirRx + qG * dirGx + qB * dirBx);
+    var vy = (2.0 / 3.0) * (qR * dirRy + qG * dirGy + qB * dirBy);
+    final len = math.sqrt(vx * vx + vy * vy);
+    if (!len.isFinite || len == 0) {
+      return (x: 0.0, y: 0.0);
+    }
+    if (len > 1.0) {
+      vx /= len;
+      vy /= len;
+    }
+    return (x: vx, y: vy);
+  }
+}
+
+
 final class ProfessionalPixels {
   ProfessionalPixels(this.width, this.height, Uint8List bytes)
     : rgba = Uint8List.fromList(bytes) {
@@ -1304,6 +1434,106 @@ class ProfessionalWorkbenchController {
     );
   }
 
+  void setMany(Map<String, Object?> updates, {String? message}) {
+    if (updates.isEmpty) return;
+    final msg =
+        message ?? '已更新 ${updates.keys.join(",")} · ${clip?.label ?? "无片段"}';
+    if (session.hasActivePanelSession) {
+      final live = session.professionalPanelPreview;
+      final clipsSrc = live['clips'];
+      final all = clipsSrc is Map
+          ? Map<String, dynamic>.from(clipsSrc)
+          : <String, dynamic>{};
+      final current = all[clipId];
+      final clipMap = current is Map
+          ? Map<String, dynamic>.from(current)
+          : <String, dynamic>{};
+      clipMap.addAll(updates);
+      all[clipId] = clipMap;
+      live['clips'] = all;
+      session.commitProfessionalPanelPreview(live, message: msg);
+      return;
+    }
+    final d = data, all = Map<String, dynamic>.from(d['clips'] as Map? ?? {});
+    all[clipId] = {...config, ...updates};
+    d['clips'] = all;
+    session.commitProfessional(d, message: msg);
+  }
+
+  double colorWheelMaster(String group) {
+    final spec = ColorWheelGroupSpec.byGroup(group);
+    return number(spec.group, spec.defaultMaster);
+  }
+
+  double colorWheelChannelOffset(String group, String channel) =>
+      number('$group$channel', 0.0);
+
+  double colorWheelChannelRawFinal(String group, String channel) =>
+      colorWheelMaster(group) + colorWheelChannelOffset(group, channel);
+
+  double colorWheelChannelFinal(String group, String channel) {
+    final spec = ColorWheelGroupSpec.byGroup(group);
+    return colorWheelChannelRawFinal(
+      group,
+      channel,
+    ).clamp(spec.min, spec.max).toDouble();
+  }
+
+  bool isColorWheelChannelClamped(String group, String channel) {
+    final spec = ColorWheelGroupSpec.byGroup(group);
+    final raw = colorWheelChannelRawFinal(group, channel);
+    return raw < spec.min - 1e-9 || raw > spec.max + 1e-9;
+  }
+
+  ({double x, double y}) colorWheelDotVector(String group) {
+    final spec = ColorWheelGroupSpec.byGroup(group);
+    return spec.wheelVectorFromOffsets(
+      r: colorWheelChannelOffset(group, 'R'),
+      g: colorWheelChannelOffset(group, 'G'),
+      b: colorWheelChannelOffset(group, 'B'),
+    );
+  }
+
+  void setColorWheelOffsets(
+    String group, {
+    required double r,
+    required double g,
+    required double b,
+  }) {
+    ColorWheelGroupSpec.byGroup(group);
+    setMany(
+      {'${group}R': r, '${group}G': g, '${group}B': b},
+      message: '已更新 $group 色轮 · ${clip?.label ?? "无片段"}',
+    );
+  }
+
+  /// Writes channel offset from a user-entered final value [inputFinalValue].
+  /// Clamps [inputFinalValue] to the group's range, stores offset = clamped - master,
+  /// and returns true if clamping occurred.
+  bool setColorWheelChannelFinalValue(
+    String group,
+    String channel,
+    double inputFinalValue,
+  ) {
+    final spec = ColorWheelGroupSpec.byGroup(group);
+    final clamped = inputFinalValue.clamp(spec.min, spec.max).toDouble();
+    final wasClamped =
+        inputFinalValue < spec.min - 1e-9 || inputFinalValue > spec.max + 1e-9;
+    final offset = clamped - colorWheelMaster(group);
+    set('$group$channel', offset);
+    return wasClamped;
+  }
+
+
+  String? selectedTrimEdge;
+  int? jlCutFrames;
+  final List<NestedEntryFrame> nestedEntryStack = [];
+  Map<String, dynamic>? nestedChildWorkingCopy;
+  String? nestedChildOriginalDuration;
+  List<String> multicamAngleClipIds = [];
+  List<String> multicamFlattenPreview = [];
+  bool multicamFlattenAwaitingConfirm = false;
+
   ProfessionalEditMode get mode => ProfessionalEditMode.values.firstWhere(
     (v) => v.name == data['editMode'],
     orElse: () => ProfessionalEditMode.select,
@@ -1316,12 +1546,94 @@ class ProfessionalWorkbenchController {
   }
 
   void status(String message) => session.professionalStatus(message);
+  static const motionPropertyIds = <String>[
+    'opacity',
+    'crop.left',
+    'crop.right',
+    'crop.top',
+    'crop.bottom',
+    'position.x',
+    'position.y',
+    'anchor.x',
+    'anchor.y',
+    'scale.x',
+    'scale.y',
+    'rotation',
+    'audio.gainDb',
+  ];
+
+  String selectedMotionProperty = 'opacity';
+
+  bool lockInspectorScrollForCurve = false;
+
+  void setCurveCanvasScrollLock(bool locked) {
+    if (lockInspectorScrollForCurve == locked) return;
+    lockInspectorScrollForCurve = locked;
+    session.bumpClosedItems();
+  }
+
+  void selectMotionProperty(String id) {
+    if (!motionPropertyIds.contains(id)) return;
+    selectedMotionProperty = id;
+    session.bumpClosedItems();
+  }
+
+  Map<String, dynamic> _motionCurveBuckets() {
+    final raw = config['curve'];
+    if (raw is! Map) return <String, dynamic>{};
+    final map = Map<String, dynamic>.from(raw);
+    if (map['keys'] is List) {
+      final prop = '${map['property'] ?? 'opacity'}';
+      return <String, dynamic>{prop: map};
+    }
+    return map;
+  }
+
+  motion.KeyframeTrack? storedMotionCurve([String? property]) {
+    final id = property ?? selectedMotionProperty;
+    final bucket = _motionCurveBuckets()[id];
+    if (bucket is! Map) return null;
+    try {
+      final track = motion.KeyframeTrack.fromJson(
+        Map<String, dynamic>.from(bucket),
+      );
+      if (track.keys.isEmpty) return null;
+      return track;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void writeMotionCurve(motion.KeyframeTrack track) {
+    final buckets = _motionCurveBuckets();
+    final json = Map<String, dynamic>.from(track.toJson());
+    json['property'] = selectedMotionProperty;
+    buckets[selectedMotionProperty] = json;
+    set('curve', buckets);
+  }
+
+  String motionPropertyStatus(String id) {
+    if (id == 'opacity') {
+      return '文档通道已接入；本页曲线仅参数，未进入节目画面';
+    }
+    if (id == 'audio.gainDb') {
+      return '文档增益关键帧已接入；本页曲线仅参数，未进入节目画面';
+    }
+    if (id.startsWith('crop.')) {
+      return '未接入节目预览与导出（仅参数），未进入节目画面';
+    }
+    return '仅参数，未进入节目画面';
+  }
+
   motion.KeyframeTrack get motionTrack {
+    final stored = storedMotionCurve();
+    if (stored != null) return stored;
     try {
       if (config['curve'] is Map) {
-        return motion.KeyframeTrack.fromJson(
-          Map<String, dynamic>.from(config['curve'] as Map),
-        );
+        final map = Map<String, dynamic>.from(config['curve'] as Map);
+        if (map['keys'] is List) {
+          return motion.KeyframeTrack.fromJson(map);
+        }
       }
     } catch (_) {
       /* safe legacy/corruption fallback */
@@ -1415,7 +1727,16 @@ class ProfessionalWorkbenchController {
     }
     final source = sourceFor(c)!, draft = session.boundDraftId;
     try {
-      final frames = await cache.read(FilmstripRequest(source, frameCount: 1));
+      final localUs = (session.playheadUs - c.startUs).clamp(0, c.durationUs);
+      final sourceTimeUs = c.sourceInUs + (localUs * c.rate).round();
+      final frames = await cache.read(
+        FilmstripRequest(
+          source,
+          frameCount: 1,
+          sourceInUs: sourceTimeUs,
+          sourceSpanUs: 1,
+        ),
+      );
       if (frames == null || frames.isEmpty) {
         status('未生成真实抽取帧');
         return;
@@ -1438,6 +1759,9 @@ class ProfessionalWorkbenchController {
               frame.image.height,
               bytes.buffer.asUint8List(),
             );
+            pixelSamplePlayheadUs[c.id] = session.playheadUs;
+            pixelSampleSourceUs[c.id] = sourceTimeUs;
+            pixelSampleClipId = c.id;
             status('已采样真实抽取帧像素（缩略图，非 GPU 实时解码）');
           }
         } finally {
@@ -1475,52 +1799,210 @@ class ProfessionalWorkbenchController {
     }
   }
 
-  ProfessionalPixels? get gradedPixels {
-    final input = pixels[clipId];
-    if (input == null) return null;
-    color.ColorLut lut(String name) => name == 'warm'
+  final pixelSamplePlayheadUs = <String, int>{};
+  final pixelSampleSourceUs = <String, int>{};
+  String? pixelSampleClipId;
+  final lutImportErrors = <String, String>{};
+
+  bool get scopesStale {
+    final id = clipId;
+    if (!pixels.containsKey(id)) return false;
+    final sampled = pixelSamplePlayheadUs[id];
+    return sampled != null && sampled != session.playheadUs;
+  }
+
+  int? get sampledSourceUs => pixelSampleSourceUs[clipId];
+
+  String? importStageCube(String stage, String cubeText) {
+    if (!const {'inputLut', 'creativeLut', 'outputLut'}.contains(stage)) {
+      return '未知 LUT 段';
+    }
+    try {
+      final parsed = prefab.CubeLut.parseText(cubeText);
+      set('${stage}Data', {
+        'name': parsed.title,
+        'size': parsed.size,
+        'cubeText': cubeText,
+      });
+      lutImportErrors.remove(stage);
+      return null;
+    } catch (error) {
+      final reason = '无法解析 .cube：$error';
+      lutImportErrors[stage] = reason;
+      return reason;
+    }
+  }
+
+  color.ColorLut _stageLut(String stage) {
+    final stored = config['${stage}Data'];
+    if (stored is Map && stored['cubeText'] is String) {
+      try {
+        final parsed = prefab.CubeLut.parseText(stored['cubeText'] as String);
+        return color.ColorLut3d(
+          size: parsed.size,
+          table: parsed.table,
+          domainMin: parsed.domainMin,
+          domainMax: parsed.domainMax,
+        );
+      } catch (_) {
+        return const color.IdentityLut();
+      }
+    }
+    return text(stage, 'identity') == 'warm'
         ? color.ColorLut1d.fromMapper(
             (r, g, b) => color.Rgb(r * 1.08, g, b * .9),
           )
         : const color.IdentityLut();
-    final pipeline = color.ThreeStageLutPipeline(
-      inputLut: lut(text('inputLut', 'identity')),
-      creativeLut: lut(text('creativeLut', 'identity')),
-      outputLut: lut(text('outputLut', 'identity')),
+  }
+
+  color.Rgb _applyStage(String stage, color.Rgb input) {
+    final bypass = config['${stage}Bypass'] == true;
+    final strength = number('${stage}Strength', 1).clamp(0.0, 1.0);
+    if (bypass || strength == 0) return input;
+    final out = _stageLut(stage).transform(input);
+    if (strength >= 1) return out;
+    return color.Rgb(
+      input.r + (out.r - input.r) * strength,
+      input.g + (out.g - input.g) * strength,
+      input.b + (out.b - input.b) * strength,
     );
-    final l = number('lift', 0),
-        g = number('gamma', 1),
-        gain = number('gain', 1);
-    final wheels = color.ColorWheelsNode(
-      lift: color.Rgb(l, l, l),
-      gamma: color.Rgb(g, g, g),
-      gain: color.Rgb(gain, gain, gain),
-    );
-    final hsl = color.HslSecondaryQualifier(hueShift: number('hue', 0));
-    final curve = color.MonotoneCubicSpline([
-      const color.CurveControlPoint(0, 0),
-      color.CurveControlPoint(
-        .5,
-        text('rgbCurve', 'linear') == 'contrast' ? .6 : .5,
-      ),
-      const color.CurveControlPoint(1, 1),
+  }
+
+  List<Map<String, double>> curvePoints(String key) {
+    final raw = config[key];
+    if (raw is List && raw.isNotEmpty) {
+      final points = <Map<String, double>>[];
+      for (final item in raw) {
+        if (item is Map && item['x'] is num && item['y'] is num) {
+          points.add({
+            'x': (item['x'] as num).toDouble(),
+            'y': (item['y'] as num).toDouble(),
+          });
+        }
+      }
+      if (points.length >= 2) {
+        points.sort((a, b) => a['x']!.compareTo(b['x']!));
+        return points;
+      }
+    }
+    if (key == 'lumaCurvePoints' && text('rgbCurve', 'linear') == 'contrast') {
+      return [
+        {'x': 0, 'y': 0},
+        {'x': 0.5, 'y': 0.6},
+        {'x': 1, 'y': 1},
+      ];
+    }
+    return [
+      {'x': 0, 'y': 0},
+      {'x': 1, 'y': 1},
+    ];
+  }
+
+  color.MonotoneCubicSpline _spline(String key) {
+    return color.MonotoneCubicSpline([
+      for (final p in curvePoints(key)) color.CurveControlPoint(p['x']!, p['y']!),
     ]);
-    final curves = color.RgbLumaCurvesNode(luma: curve);
+  }
+
+  List<Map<String, double>> clampCurvePoint(
+    String key,
+    int index,
+    double x,
+    double y,
+  ) {
+    final points = [
+      for (final p in curvePoints(key)) {'x': p['x']!, 'y': p['y']!},
+    ];
+    if (index < 0 || index >= points.length) return points;
+    final yy = y.clamp(0.0, 1.0);
+    if (index == 0 || index == points.length - 1) {
+      points[index]['y'] = yy;
+      return points;
+    }
+    final minX = points[index - 1]['x']! + 0.01;
+    final maxX = points[index + 1]['x']! - 0.01;
+    points[index]['x'] = x.clamp(minX, maxX);
+    points[index]['y'] = yy;
+    return points;
+  }
+
+  void setCurvePoint(String key, int index, double x, double y) {
+    set(key, clampCurvePoint(key, index, x, y));
+  }
+
+  double evaluateCurve(String key, double x) => _spline(key).evaluate(x);
+
+  void addCurvePoint(String key) {
+    final points = [
+      for (final p in curvePoints(key)) {'x': p['x']!, 'y': p['y']!},
+    ];
+    var best = 0;
+    var gap = 0.0;
+    for (var i = 0; i < points.length - 1; i++) {
+      final g = points[i + 1]['x']! - points[i]['x']!;
+      if (g > gap) {
+        gap = g;
+        best = i;
+      }
+    }
+    if (gap < 0.02) return;
+    final x = (points[best]['x']! + points[best + 1]['x']!) / 2;
+    final y = (points[best]['y']! + points[best + 1]['y']!) / 2;
+    points.insert(best + 1, {'x': x, 'y': y.clamp(0.0, 1.0)});
+    set(key, points);
+  }
+
+  void deleteCurvePoint(String key, int index) {
+    final points = [
+      for (final p in curvePoints(key)) {'x': p['x']!, 'y': p['y']!},
+    ];
+    if (index <= 0 || index >= points.length - 1) return;
+    points.removeAt(index);
+    set(key, points);
+  }
+
+  ProfessionalPixels? get gradedPixels {
+    final input = pixels[clipId];
+    if (input == null) return null;
+    final wheels = color.ColorWheelsNode(
+      lift: color.Rgb(
+        colorWheelChannelFinal('lift', 'R'),
+        colorWheelChannelFinal('lift', 'G'),
+        colorWheelChannelFinal('lift', 'B'),
+      ),
+      gamma: color.Rgb(
+        colorWheelChannelFinal('gamma', 'R'),
+        colorWheelChannelFinal('gamma', 'G'),
+        colorWheelChannelFinal('gamma', 'B'),
+      ),
+      gain: color.Rgb(
+        colorWheelChannelFinal('gain', 'R'),
+        colorWheelChannelFinal('gain', 'G'),
+        colorWheelChannelFinal('gain', 'B'),
+      ),
+    );
+    final hsl = color.HslSecondaryQualifier(
+      hueShift: number('hue', 0),
+      saturationGain: number('saturation', 1),
+      luminanceGain: number('lightness', 1),
+    );
+    final curves = color.RgbLumaCurvesNode(
+      luma: _spline('lumaCurvePoints'),
+      red: _spline('redCurvePoints'),
+      green: _spline('greenCurvePoints'),
+      blue: _spline('blueCurvePoints'),
+    );
     final output = Uint8List.fromList(input.rgba);
     for (var i = 0; i < output.length; i += 4) {
-      final rgb = curves.evaluate(
-        hsl.evaluate(
-          wheels.evaluate(
-            pipeline.evaluate(
-              color.Rgb(
-                output[i] / 255,
-                output[i + 1] / 255,
-                output[i + 2] / 255,
-              ),
-            ),
-          ),
-        ),
+      var rgb = color.Rgb(
+        output[i] / 255,
+        output[i + 1] / 255,
+        output[i + 2] / 255,
       );
+      rgb = _applyStage('inputLut', rgb);
+      rgb = _applyStage('creativeLut', rgb);
+      rgb = _applyStage('outputLut', rgb);
+      rgb = curves.evaluate(hsl.evaluate(wheels.evaluate(rgb)));
       output[i] = (rgb.r.clamp(0, 1) * 255).round();
       output[i + 1] = (rgb.g.clamp(0, 1) * 255).round();
       output[i + 2] = (rgb.b.clamp(0, 1) * 255).round();
@@ -3944,38 +4426,63 @@ drm
     _ => nle.MulticamSyncMode.timecode,
   };
 
-  List<nle.MulticamAngleSource> _demoMulticamAngles() => [
-    nle.MulticamAngleSource(
-      angleId: 'A',
-      label: 'A',
-      mediaRef: 'cam-a',
-      durationMs: 10000,
-      fps: 30,
-      startTimecode: '01:00:00:00',
-      audioPeakOffsetMs: 0,
-      clapMarkerMs: 1000,
-    ),
-    nle.MulticamAngleSource(
-      angleId: 'B',
-      label: 'B',
-      mediaRef: 'cam-b',
-      durationMs: 10000,
-      fps: 30,
-      startTimecode: '01:00:00:10',
-      audioPeakOffsetMs: 80,
-      clapMarkerMs: 1080,
-    ),
-    nle.MulticamAngleSource(
-      angleId: 'C',
-      label: 'C',
-      mediaRef: 'cam-c',
-      durationMs: 10000,
-      fps: 30,
-      startTimecode: '01:00:00:05',
-      audioPeakOffsetMs: 40,
-      clapMarkerMs: 1040,
-    ),
-  ];
+
+  List<WorkbenchClip> multicamCandidateClips() {
+    final ids = multicamAngleClipIds.isEmpty
+        ? session.selected.map((c) => c.id).toList()
+        : multicamAngleClipIds;
+    return [
+      for (final id in ids)
+        ...session.clips.where((c) => c.id == id),
+    ];
+  }
+
+  bool multicamHasSyncEvidence(List<WorkbenchClip> clips) {
+    if (clips.length < 2) return false;
+    return clips.every((c) => pcm[c.id] != null);
+  }
+
+  void setMulticamAngleClipIds(List<String> ids) {
+    multicamAngleClipIds = List.of(ids);
+    status('已指定多机位片段：${ids.join(', ')}');
+  }
+
+  List<nle.MulticamAngleSource> projectMulticamAngles() {
+    final clips = multicamCandidateClips();
+    final fps = sequenceFrameRate;
+    final rate = fps.denominator == 0 ? 30.0 : fps.numerator / fps.denominator;
+    final offsets = <String, int>{};
+    if (clips.length >= 2 && clips.every((c) => pcm[c.id] != null)) {
+      final ref = pcm[clips.first.id]!;
+      try {
+        final hits = nle.MulticamAudioSync(sampleRate: ref.sampleRate).align(
+          reference: ref.planes.first,
+          tracks: {
+            for (final c in clips.skip(1)) c.id: pcm[c.id]!.planes.first,
+          },
+          maxOffsetSamples: math.min(2048, ref.frames ~/ 2),
+        );
+        for (final hit in hits) {
+          offsets[hit.trackId] = (hit.seconds * 1000).round();
+        }
+      } catch (_) {
+        // Leave offsets empty; caller refuses when PCM evidence is unusable.
+      }
+    }
+    return [
+      for (final c in clips)
+        nle.MulticamAngleSource(
+          angleId: c.id,
+          label: c.label,
+          mediaRef: c.assetId ?? c.id,
+          durationMs: math.max(1, c.durationUs ~/ 1000),
+          fps: rate,
+          startTimecode: '00:00:00:00',
+          audioPeakOffsetMs: offsets[c.id] ?? 0,
+          clapMarkerMs: 0,
+        ),
+    ];
+  }
 
   void setMulticamSyncMode(String id) {
     multicamSyncModeId = id;
@@ -3995,10 +4502,19 @@ drm
   }
 
   void runMulticamSync() {
+    final chosen = multicamCandidateClips();
+    if (chosen.length < 2 || !multicamHasSyncEvidence(chosen)) {
+      multicamSyncPlan = null;
+      multicamSwitchSession = null;
+      multicamNote = '多机位对齐需要选中至少两条已有真实 PCM 的片段';
+      status(multicamNote!);
+      return;
+    }
+    final angles = projectMulticamAngles();
     final mode = _multicamSyncModeById(multicamSyncModeId);
     final plan = const nle.MulticamSyncPlanner().plan(
-      angles: _demoMulticamAngles(),
-      config: nle.MulticamSyncConfig(mode: mode, referenceAngleId: 'A'),
+      angles: angles,
+      config: nle.MulticamSyncConfig(mode: mode, referenceAngleId: angles.first.angleId),
     );
     multicamSyncPlan = plan;
     _rebuildMulticamSession(commit: false);
@@ -4014,9 +4530,50 @@ drm
       'grade': plan.quality.grade.name,
       'maxDriftMs': plan.quality.maxObservedDriftMs,
     };
-    session.commitProfessional(d, message: '已规划多机位同步');
     status(multicamNote!);
   }
+
+  void confirmMulticamFlatten() {
+    if (!multicamFlattenAwaitingConfirm || multicamFlattenedPlan == null) {
+      status('请先预览多机位展平');
+      return;
+    }
+    final flat = multicamFlattenedPlan!;
+    final angles = {for (final c in multicamCandidateClips()) c.id: c};
+    final additions = <WorkbenchClip>[];
+    for (final segment in flat.videoSegments) {
+      final source = angles[segment.angleId];
+      if (source == null) continue;
+      final startUs = segment.timelineStartMs * 1000;
+      final durationUs = math.max(1, (segment.timelineEndMs - segment.timelineStartMs) * 1000);
+      additions.add(
+        source.copyWith(
+          startUs: startUs,
+          durationUs: durationUs,
+          selected: false,
+        ),
+      );
+    }
+    if (additions.isEmpty) {
+      status('展平没有可写入的片段');
+      return;
+    }
+    // Replace matching angle clips with flattened segments in one undo step.
+    final remove = angles.keys.toSet();
+    final clips = [
+      for (final c in session.clips)
+        if (!remove.contains(c.id)) c,
+      ...additions,
+    ];
+    session.commitProfessional(
+      data,
+      clips: clips,
+      message: '已确认多机位展平并写入时间线（可撤销）',
+    );
+    multicamFlattenAwaitingConfirm = false;
+    status('已确认多机位展平并写入时间线（可撤销）');
+  }
+
 
   void _rebuildMulticamSession({bool commit = true}) {
     final plan = multicamSyncPlan;
@@ -4024,15 +4581,19 @@ drm
     final follow = multicamAudioFollowVideo;
     var sessionSwitch = const nle.MulticamAngleSwitcher().create(
       syncPlan: plan,
-      initialAngleId: 'A',
+      initialAngleId: plan.angles.isEmpty ? 'A' : plan.angles.first.angleId,
       audioMode: follow
           ? nle.MulticamAudioMode.audioFollowVideo
           : nle.MulticamAudioMode.lockedMasterAudio,
-      masterAudioAngleId: 'A',
+      masterAudioAngleId: plan.angles.isEmpty ? null : plan.angles.first.angleId,
       editStartMs: plan.quality.commonOverlapStartMs,
       editEndMs: plan.quality.commonOverlapEndMs,
     );
-    if (multicamActiveAngleId != 'A') {
+    final known = {for (final angle in plan.angles) angle.angleId};
+    if (!known.contains(multicamActiveAngleId) && plan.angles.isNotEmpty) {
+      multicamActiveAngleId = plan.angles.first.angleId;
+    }
+    if (multicamActiveAngleId != (plan.angles.isEmpty ? 'A' : plan.angles.first.angleId)) {
       final mid =
           (plan.quality.commonOverlapStartMs +
               plan.quality.commonOverlapEndMs) ~/
@@ -4054,12 +4615,17 @@ drm
       'active': multicamActiveAngleId,
       'switches': sessionSwitch.switchPoints.length,
     };
-    session.commitProfessional(d, message: '已更新多机位切换会话');
+    // Preview only: do not write undo history.
     status(multicamNote!);
   }
 
   void flattenMulticamToTimeline() {
+    if (projectMulticamAngles().isEmpty) {
+      status('当前工程没有可展平的机位片段');
+      return;
+    }
     if (multicamSwitchSession == null) runMulticamSync();
+    if (multicamSwitchSession == null) return;
     final flat = multicamSwitchSession!.flattenToTimeline();
     multicamFlattenedPlan = flat;
     multicamNote =
@@ -4073,8 +4639,15 @@ drm
       'video': flat.videoSegments.length,
       'audio': flat.audioSegments.length,
     };
-    session.commitProfessional(d, message: '已预览多机位展平（不改写时间线）');
-    status(multicamNote!);
+    // Preview only: do not write undo history.
+    multicamFlattenPreview = [
+      for (final segment in flat.videoSegments)
+        'video ${segment.angleId} ${segment.timelineStartMs}-${segment.timelineEndMs}ms',
+      for (final segment in flat.audioSegments)
+        'audio ${segment.angleId} ${segment.timelineStartMs}-${segment.timelineEndMs}ms',
+    ];
+    multicamFlattenAwaitingConfirm = true;
+    status('${multicamNote!}；确认后写入时间线');
   }
 
   doc.CompoundClipManager _demoCompoundBase() => doc.CompoundClipManager(
@@ -4128,7 +4701,7 @@ drm
       'definition': packed.definition.id,
       'envelope': packed.definition.envelopeDurationMs,
     };
-    session.commitProfessional(d, message: '已打包演示复合片段');
+    // Preview only: do not write undo history.
     status(compoundClipNote!);
   }
 
@@ -4162,7 +4735,7 @@ drm
       'revision': result.definition.revision,
       'warnings': result.warnings.length,
     };
-    session.commitProfessional(d, message: '已预览步入编辑传播');
+    // Preview only: do not write undo history.
     status(compoundClipNote!);
   }
 
@@ -4187,7 +4760,7 @@ drm
       'expanded': result.expandedItems.length,
       'timeline': result.manager.timeline.length,
     };
-    session.commitProfessional(d, message: '已预览就地分解复合片段');
+    // Preview only: do not write undo history.
     status(compoundClipNote!);
   }
 
@@ -4226,7 +4799,7 @@ drm
       'detected': compoundCycleDetected,
       'path': compoundCyclePath,
     };
-    session.commitProfessional(d, message: '已运行复合片段循环嵌套检测');
+    // Preview only: do not write undo history.
     status(compoundClipNote!);
   }
 
@@ -4292,7 +4865,6 @@ drm
   }
 
   static const _audioFxPlanner = audio.AudioFxChainPlanner();
-  static const _keyframeEvaluator = nle.KeyframeCurveEvaluator();
   static const _snapshotDiffEngine = doc.ProjectSnapshotDiffEngine();
   static const _crashRecoveryPlanner = doc.CrashRecoveryPlanner();
 
@@ -4458,7 +5030,7 @@ drm
       'followCenterX': evaluated.centerX,
       'followCenterY': evaluated.centerY,
     };
-    session.commitProfessional(d, message: '已预览矢量蒙版与主体跟随');
+    // D3: Phase 13 demo mask preview stays out of undo history.
     status(vectorMaskNote!);
   }
 
@@ -4472,51 +5044,32 @@ drm
     evaluateKeyframeCurve();
   }
 
-  nle.KeyframeEasingPreset _keyframeEasingById(String id) =>
-      nle.KeyframeEasingPreset.values.firstWhere(
-        (value) => value.name == id,
-        orElse: () => nle.KeyframeEasingPreset.linear,
-      );
-
   void evaluateKeyframeCurve() {
-    final easing = _keyframeEasingById(keyframeEasingId);
-    final track = nle.KeyframeCurveTrack(
-      propertyId: 'transform.opacity',
-      defaultValue: 0,
-      keyframes: [
-        nle.KeyframePoint(id: 'kf-start', timeUs: 0, value: 0, easing: easing),
-        nle.KeyframePoint(
-          id: 'kf-end',
-          timeUs: 1000000,
-          value: 1,
-          easing: nle.KeyframeEasingPreset.linear,
-        ),
-      ],
-    );
-    final timeUs = (keyframeProgress * 1000000).round();
-    final value = _keyframeEvaluator.evaluateTrack(track, timeUs);
-    final speedSamples = _keyframeEvaluator.sampleSpeedCurve(
-      track,
-      timeUs,
-      timeUs,
-      1,
-    );
-    keyframeCurveTrack = track;
+    final stored = storedMotionCurve();
+    if (stored == null || stored.keys.isEmpty) {
+      keyframeCurveTrack = null;
+      keyframeEvaluatedValue = null;
+      keyframeEvaluatedSpeed = null;
+      keyframeCurveNote =
+          '无关键帧：当前选中片段的 $selectedMotionProperty 没有已保存的动效曲线';
+      status(keyframeCurveNote!);
+      return;
+    }
+    final start = stored.keys.first.time;
+    final end = stored.keys.last.time;
+    final span = math.max(end - start, 0.0);
+    final time = start + span * keyframeProgress;
+    const evaluator = motion.KeyframeEvaluator();
+    final value = evaluator.evaluate(stored, time);
     keyframeEvaluatedValue = value;
-    keyframeEvaluatedSpeed = speedSamples.single.speedPerSecond;
+    keyframeEvaluatedSpeed = stored.keys.length < 2
+        ? 0
+        : evaluator.speed(stored, time);
     keyframeCurveNote =
-        '关键帧曲线：easing=${easing.name} · progress=$keyframeProgress · '
-        'timeUs=$timeUs · value=${value.toStringAsFixed(4)} · '
+        '关键帧曲线：clip=$clipId · property=$selectedMotionProperty · '
+        'keys=${stored.keys.length} · progress=$keyframeProgress · '
+        'time=${time.toStringAsFixed(4)} · value=${value.toStringAsFixed(4)} · '
         'speed=${keyframeEvaluatedSpeed!.toStringAsFixed(4)}/s';
-    final d = Map<String, dynamic>.from(data);
-    d['keyframeCurve'] = {
-      'easing': easing.name,
-      'progress': keyframeProgress,
-      'timeUs': timeUs,
-      'value': value,
-      'speedPerSecond': keyframeEvaluatedSpeed,
-    };
-    session.commitProfessional(d, message: '已求值关键帧贝塞尔曲线');
     status(keyframeCurveNote!);
   }
 
@@ -4779,7 +5332,7 @@ drm
       'videoFilterGraph': plan.videoFilterGraph,
       'audioFilterGraph': plan.audioFilterGraph,
     };
-    session.commitProfessional(d, message: '已编译变速与光流补帧规划');
+    // D3: Phase 14 demo planner stays out of undo history.
     status(retimeNote!);
   }
 

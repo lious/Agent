@@ -8,6 +8,7 @@ import 'package:studio_motion_fx/studio_motion_fx.dart' as motion;
 import 'package:studio_prefab_assets/studio_prefab_assets.dart' as prefab;
 
 import 'professional_workbench_controller.dart';
+import 'professional_nle_adapter.dart';
 import 'workbench_editing_bay_theme.dart';
 
 Widget _p6SelectChip({
@@ -752,17 +753,22 @@ List<Widget> phase12MulticamWidgets(ProfessionalWorkbenchController c) => [
   Wrap(
     spacing: 6,
     children: [
-      for (final id in const ['A', 'B', 'C'])
+      for (final clip in c.multicamCandidateClips())
         FilterChip(
-          key: Key('p12-multicam-angle-$id'),
-          label: Text('机位 $id'),
-          selected: c.multicamActiveAngleId == id,
-          onSelected: (_) => c.setMulticamActiveAngle(id),
+          key: Key('p12-multicam-angle-${clip.id}'),
+          label: Text('机位 ${clip.label}'),
+          selected: c.multicamActiveAngleId == clip.id,
+          onSelected: (_) => c.setMulticamActiveAngle(clip.id),
         ),
       OutlinedButton(
         key: const Key('p12-multicam-flatten'),
         onPressed: c.flattenMulticamToTimeline,
         child: const Text('一键展平预览'),
+      ),
+      OutlinedButton(
+        key: const Key('p12-multicam-flatten-confirm'),
+        onPressed: c.confirmMulticamFlatten,
+        child: const Text('确认展平写入时间线'),
       ),
     ],
   ),
@@ -773,6 +779,11 @@ List<Widget> phase12MulticamWidgets(ProfessionalWorkbenchController c) => [
     ),
   if (c.multicamNote != null)
     Text(c.multicamNote!, key: const Key('p12-multicam-note')),
+  if (c.multicamFlattenPreview.isNotEmpty)
+    Text(
+      '将生成的片段：${c.multicamFlattenPreview.join('；')}',
+      key: const Key('p12-multicam-flatten-preview'),
+    ),
 ];
 
 List<Widget> phase12CompoundClipWidgets(ProfessionalWorkbenchController c) => [
@@ -802,10 +813,59 @@ List<Widget> phase12CompoundClipWidgets(ProfessionalWorkbenchController c) => [
         onPressed: c.probeCompoundClipCycle,
         child: const Text('循环嵌套检测'),
       ),
+      OutlinedButton(
+        key: const Key('p12-nest-enter'),
+        onPressed: () => c.enterNestedEditable(),
+        child: const Text('进入复合片段'),
+      ),
+      OutlinedButton(
+        key: const Key('p12-nest-writeback'),
+        onPressed: c.commitNestedExit,
+        child: const Text('退出并写回父序列'),
+      ),
+      OutlinedButton(
+        key: const Key('p12-nest-discard'),
+        onPressed: c.discardNestedExit,
+        child: const Text('放弃子序列改动退出'),
+      ),
+      for (final policy in const ['clamp', 'extend', 'ripple'])
+        OutlinedButton(
+          key: Key('p12-nest-policy-$policy'),
+          onPressed: () => c.setNestedLengthPolicy(policy),
+          child: Text('时长策略 $policy'),
+        ),
     ],
   ),
   if (c.compoundClipNote != null)
     Text(c.compoundClipNote!, key: const Key('p12-compound-note')),
+  if (c.nestedEntryStack.isNotEmpty)
+    for (final row in c.nestedChildClipRows())
+      Wrap(
+        spacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(
+            '子序列片段 ${row['name']} · ${row['durationUs']}µs',
+            key: Key('p12-nest-child-${row['id']}'),
+          ),
+          OutlinedButton(
+            key: Key('p12-nest-child-shorter-${row['id']}'),
+            onPressed: () => c.trimNestedChildClip(row['id']!, -1),
+            child: const Text('子片段 −1帧'),
+          ),
+          OutlinedButton(
+            key: Key('p12-nest-child-longer-${row['id']}'),
+            onPressed: () => c.trimNestedChildClip(row['id']!, 1),
+            child: const Text('子片段 +1帧'),
+          ),
+        ],
+      ),
+  Text(
+    c.nestedEntryStack.isEmpty
+        ? '嵌套路径：根序列'
+        : '嵌套路径：${c.nestedEntryStack.map((f) => f.sequenceId).join(' / ')}',
+    key: const Key('p12-nest-stack'),
+  ),
 ];
 
 List<Widget> phase12RoundtripWidgets(ProfessionalWorkbenchController c) => [
@@ -891,6 +951,7 @@ List<Widget> phase13AudioFxChainWidgets(ProfessionalWorkbenchController c) => [
 List<Widget> phase13VectorMaskWidgets(ProfessionalWorkbenchController c) => [
   const Divider(),
   const Text('Phase 13 · 矢量蒙版与跟踪遮罩', key: Key('p13-mask-title')),
+  const Text('演示蒙版：仅演示，不写入撤销历史。', key: Key('d3-phase13-demo-mask')),
   const Text(
     'VectorMaskShape + VectorMaskStack + TrackedMaskPlanner：矩形 / 椭圆 / 三次贝塞尔路径，'
     '加 / 减 / 交布尔运算，羽化与反相，以及主体跟随预览。CPU 参考覆盖，非 GPU 栅格后端。',
@@ -970,6 +1031,7 @@ List<Widget> phase13VectorMaskWidgets(ProfessionalWorkbenchController c) => [
 List<Widget> phase13KeyframeCurveWidgets(ProfessionalWorkbenchController c) => [
   const Divider(),
   const Text('Phase 13 · 关键帧贝塞尔缓动求值', key: Key('p13-kf-title')),
+  const Text('读取当前选中片段所选属性的真实曲线；无关键帧时显示空态。', key: Key('d3-phase13-curve-source')),
   const Text(
     'KeyframeEasingPreset + KeyframeCurveEvaluator：linear / hold / easeIn / easeOut / '
     'easeInOut / overshoot / customCubicBezier，按播放头进度实时读出值曲线与速度曲线采样。',
@@ -1073,7 +1135,7 @@ List<Widget> phase14SpeedRampWidgets(ProfessionalWorkbenchController c) => [
   const Text('Phase 14 · 变速与光流补帧', key: Key('p14-retime-title')),
   const Text(
     'SpeedRampRetimePlanner：0.5× 光流补帧 / 2.0× 近邻抽帧、定格与倒放预览，'
-    '实时显示输出时长与编译后的 FFmpeg 视频 / 音频滤镜图。演示规划器，不在工作台内启动 FFmpeg。',
+    '实时显示输出时长与编译后的 FFmpeg 视频 / 音频滤镜图。演示规划器（固定 2.0 秒示例，不读取工程片段、不启动 FFmpeg）。',
   ),
   Wrap(
     spacing: 6,

@@ -1,4 +1,6 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -135,6 +137,26 @@ class ProfessionalEditingToolbar extends StatelessWidget {
                 label: '+1帧',
                 onPressed: () => controller.stepProfessional(1),
               ),
+              Text(
+                '作用边缘：${controller.toolbarTrimEdge == 'in' ? '入点' : '出点'}',
+                key: const Key('pro-step-edge'),
+              ),
+              _actionButton(
+                keyName: 'pro-edge-in',
+                label: '入点',
+                onPressed: () {
+                  controller.selectedTrimEdge = 'in';
+                  controller.status('工具栏步进作用边缘：入点');
+                },
+              ),
+              _actionButton(
+                keyName: 'pro-edge-out',
+                label: '出点',
+                onPressed: () {
+                  controller.selectedTrimEdge = 'out';
+                  controller.status('工具栏步进作用边缘：出点');
+                },
+              ),
               _toolbarDivider('pro-toolbar-divider-steps'),
               _actionButton(
                 keyName: 'pro-detach',
@@ -155,6 +177,17 @@ class ProfessionalEditingToolbar extends StatelessWidget {
                 keyName: 'pro-lcut',
                 label: 'L-cut',
                 onPressed: () => controller.linkOrCut(cut: true, out: true),
+              ),
+              SizedBox(
+                width: 72,
+                child: TextField(
+                  key: const Key('pro-jl-frames'),
+                  decoration: const InputDecoration(labelText: 'J/L 帧数'),
+                  keyboardType: TextInputType.number,
+                  onChanged: (value) {
+                    controller.jlCutFrames = int.tryParse(value.trim());
+                  },
+                ),
               ),
               _actionButton(
                 keyName: 'pro-compound',
@@ -219,6 +252,9 @@ class ProfessionalInspector extends StatelessWidget {
         );
     final scrollBody = SingleChildScrollView(
       key: Key('pro-inspector-$tab'),
+      physics: c.lockInspectorScrollForCurve
+          ? const NeverScrollableScrollPhysics()
+          : null,
       padding: const EdgeInsets.all(8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -338,7 +374,7 @@ class ProfessionalInspector extends StatelessWidget {
             ],
             '调色' => [
               FilterPresetThumbnailGrid(controller: c),
-              ..._color(c),
+              ..._color(c, fileLutCubeTextPicker),
               InspectorBasicColorControls(controller: c),
               InspectorRasterKeyframeControls(
                 controller: c,
@@ -593,9 +629,48 @@ class ProfessionalInspector extends StatelessWidget {
     _slider(c, 'feather', '羽化', 0, 1, 0),
     _toggle(c, 'maskInvert', '反转蒙版'),
     _toggle(c, 'adjustment', '调节图层'),
+    const Text(
+      '动效参数曲线（当前仅在动效页求值，未接入节目合成器）',
+      key: Key('d3-motion-curve-banner'),
+    ),
+    Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        for (final id in ProfessionalWorkbenchController.motionPropertyIds)
+          ChoiceChip(
+            key: Key('d3-motion-property-$id'),
+            label: Text(id),
+            selected: c.selectedMotionProperty == id,
+            onSelected: (_) => c.selectMotionProperty(id),
+          ),
+      ],
+    ),
+    for (final id in ProfessionalWorkbenchController.motionPropertyIds)
+      Text(
+        '$id · ${c.motionPropertyStatus(id)}',
+        key: Key('d3-motion-property-status-$id'),
+      ),
+    const Text(
+      '倒放保持禁用：本切片不实现倒放解码。定格保持禁用：本切片不实现定格。',
+      key: Key('d3-reverse-freeze-reason'),
+    ),
+    const Text(
+      '保调请求仅为元数据，需 DSP 后端，不改变输出音频。',
+      key: Key('d3-preserve-pitch-note'),
+    ),
+    const Text(
+      '形状蒙版、羽化与反转蒙版是检查器参数预览，不覆写文档级 mask 效果。文档级 mask 效果是未来节目渲染与 PEC 的权威结构。',
+      key: Key('d3-professional-mask-boundary'),
+    ),
+    const Text(
+      'AI 蒙版不可用：没有授权的本地模型权重。自动跟踪不可用。可继续使用人工关键帧路径。',
+      key: Key('d3-ai-mask-unavailable'),
+    ),
     MotionFxInspectorPanel(
       track: c.motionTrack,
-      onTrackChanged: (v) => c.set('curve', v.toJson()),
+      onTrackChanged: c.writeMotionCurve,
+      gestureController: c,
       speedRamp: c.ramp,
       masks: c.masks,
       layers: c.adjustments,
@@ -606,16 +681,45 @@ class ProfessionalInspector extends StatelessWidget {
     ),
   ];
   }
-  List<Widget> _color(ProfessionalWorkbenchController c) {
+  List<Widget> _color(
+    ProfessionalWorkbenchController c,
+    FileLutCubeTextPicker? fileLutCubeTextPicker,
+  ) {
     final scopes = c.scopes, pixels = c.gradedPixels;
     return [
-      for (final stage in ['inputLut', 'creativeLut', 'outputLut'])
+      for (final stage in ['inputLut', 'creativeLut', 'outputLut']) ...[
         _choice(c, stage, '三段 LUT · $stage', ['identity', 'warm'], 'identity'),
-      _slider(c, 'lift', 'Lift', -.2, .2, 0),
-      _slider(c, 'gamma', 'Gamma', .2, 2, 1),
-      _slider(c, 'gain', 'Gain', 0, 2, 1),
+        _StageCubeLutControls(
+          controller: c,
+          stage: stage,
+          picker: fileLutCubeTextPicker,
+        ),
+      ],
+      for (final spec in ColorWheelGroupSpec.all)
+        _ColorWheelGroupControl(
+          controller: c,
+          spec: spec,
+          masterSlider: _slider(
+            c,
+            spec.group,
+            spec.label,
+            spec.min,
+            spec.max,
+            spec.defaultMaster,
+          ),
+        ),
       _slider(c, 'hue', 'HSL 色相偏移', -180, 180, 0),
+      _slider(c, 'saturation', 'HSL 饱和度', 0, 2, 1),
+      _slider(c, 'lightness', 'HSL 亮度', 0, 2, 1),
       _choice(c, 'rgbCurve', '亮度曲线', ['linear', 'contrast'], 'linear'),
+      _CurveEditor(controller: c, curveKey: 'lumaCurvePoints', label: '自定义亮度曲线'),
+      _CurveEditor(controller: c, curveKey: 'redCurvePoints', label: '红色曲线'),
+      _CurveEditor(controller: c, curveKey: 'greenCurvePoints', label: '绿色曲线'),
+      _CurveEditor(controller: c, curveKey: 'blueCurvePoints', label: '蓝色曲线'),
+      const Text(
+        'HDR 仅元数据与 tone-map 明示；HDR 实屏、硬编与交付资格未验证。',
+        key: Key('pro-hdr-honesty'),
+      ),
       OutlinedButton(
         key: const Key('pro-read-pixels'),
         onPressed: c.readPixels,
@@ -630,7 +734,13 @@ class ProfessionalInspector extends StatelessWidget {
       if (scopes == null)
         const Text('未提供真实解码像素；不以参考帧伪造示波器', key: Key('pro-no-pixels'))
       else ...[
-        Text('真实像素 ${scopes.pixelCount} · CPU 缩略图采样，非 GPU 帧流'),
+        if (c.scopesStale)
+          const Text('示波器采样已过期，不是当前播放头帧', key: Key('pro-scopes-stale'))
+        else
+          Text(
+            '真实像素 ${scopes.pixelCount} · CPU 缩略图采样，非 GPU 帧流',
+            key: const Key('pro-scopes-current'),
+          ),
         SizedBox(
           height: 140,
           child: CustomPaint(
@@ -1765,6 +1875,10 @@ class _InspectorClipMaskControlsState extends State<InspectorClipMaskControls> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const Text(
+            '文档级 mask 效果为未来节目渲染与 PEC 的权威结构。占位元数据，未渲染遮罩。',
+            key: Key('d3-document-mask-placeholder'),
+          ),
           Text(
             mask == null ? '片段蒙版 · 未添加' : '片段蒙版 · 已添加',
             key: const Key('u5-clip-mask-status'),
@@ -1936,4 +2050,791 @@ class _CollapsibleMountedPanelSectionState
       ),
     );
   }
+}
+
+
+class _EagerWheelPanGestureRecognizer extends PanGestureRecognizer {
+  _EagerWheelPanGestureRecognizer({super.debugOwner});
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    super.addAllowedPointer(event);
+    resolve(GestureDisposition.accepted);
+  }
+}
+
+class _ColorWheelGroupControl extends StatelessWidget {
+  const _ColorWheelGroupControl({
+    required this.controller,
+    required this.spec,
+    required this.masterSlider,
+  });
+
+  final ProfessionalWorkbenchController controller;
+  final ColorWheelGroupSpec spec;
+  final Widget masterSlider;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(child: masterSlider),
+              const SizedBox(width: 8),
+              _ColorWheelPad(controller: controller, spec: spec),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              Expanded(
+                child: _ColorWheelChannelField(
+                  controller: controller,
+                  spec: spec,
+                  channel: 'R',
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: _ColorWheelChannelField(
+                  controller: controller,
+                  spec: spec,
+                  channel: 'G',
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: _ColorWheelChannelField(
+                  controller: controller,
+                  spec: spec,
+                  channel: 'B',
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ColorWheelPad extends StatefulWidget {
+  const _ColorWheelPad({required this.controller, required this.spec});
+
+  final ProfessionalWorkbenchController controller;
+  final ColorWheelGroupSpec spec;
+
+  @override
+  State<_ColorWheelPad> createState() => _ColorWheelPadState();
+}
+
+class _ColorWheelPadState extends State<_ColorWheelPad> {
+  static const double _size = 84.0;
+  static const double _padding = 6.0;
+  bool _dragging = false;
+
+  void _startDrag() {
+    if (_dragging) return;
+    _dragging = true;
+    widget.controller.beginSliderGesture('wheel-${widget.spec.group}');
+  }
+
+  void _endDrag() {
+    if (!_dragging) return;
+    _dragging = false;
+    widget.controller.endSliderGesture();
+  }
+
+  void _applyLocalPosition(Offset localPos) {
+    const center = _size / 2;
+    const radius = _size / 2 - _padding;
+    final dx = (localPos.dx - center) / radius;
+    final dy = -(localPos.dy - center) / radius;
+    final offsets = widget.spec.offsetsFromWheelVector(dx, dy);
+    widget.controller.setColorWheelOffsets(
+      widget.spec.group,
+      r: offsets.r,
+      g: offsets.g,
+      b: offsets.b,
+    );
+  }
+
+  @override
+  void dispose() {
+    _endDrag();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dot = widget.controller.colorWheelDotVector(widget.spec.group);
+    return SizedBox(
+      key: Key('pro-color-wheel-${widget.spec.group}'),
+      width: _size,
+      height: _size,
+      child: RawGestureDetector(
+        behavior: HitTestBehavior.opaque,
+        gestures: <Type, GestureRecognizerFactory>{
+          _EagerWheelPanGestureRecognizer:
+              GestureRecognizerFactoryWithHandlers<
+                _EagerWheelPanGestureRecognizer
+              >(() => _EagerWheelPanGestureRecognizer(debugOwner: this), (
+                _EagerWheelPanGestureRecognizer instance,
+              ) {
+                instance
+                  ..onDown = (details) {
+                    _startDrag();
+                    _applyLocalPosition(details.localPosition);
+                  }
+                  ..onStart = (details) {
+                    _startDrag();
+                    _applyLocalPosition(details.localPosition);
+                  }
+                  ..onUpdate = (details) {
+                    _startDrag();
+                    _applyLocalPosition(details.localPosition);
+                  }
+                  ..onEnd = (_) {
+                    _endDrag();
+                  }
+                  ..onCancel = _endDrag;
+              }),
+        },
+        child: CustomPaint(
+          painter: _ColorWheelPainter(
+            dotX: dot.x,
+            dotY: dot.y,
+            padding: _padding,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ColorWheelPainter extends CustomPainter {
+  const _ColorWheelPainter({
+    required this.dotX,
+    required this.dotY,
+    required this.padding,
+  });
+
+  final double dotX;
+  final double dotY;
+  final double padding;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = math.min(size.width, size.height) / 2 - padding;
+
+    final bgPaint = Paint()
+      ..shader = const SweepGradient(
+        startAngle: 0,
+        endAngle: math.pi * 2,
+        colors: [
+          Color(0x334080FF),
+          Color(0x3340FF80),
+          Color(0x33FF4040),
+          Color(0x334080FF),
+        ],
+      ).createShader(Rect.fromCircle(center: center, radius: radius));
+    canvas.drawCircle(center, radius, bgPaint);
+
+    final baseFill = Paint()..color = const Color(0x9916181D);
+    canvas.drawCircle(center, radius, baseFill);
+
+    final ringPaint = Paint()
+      ..color = const Color(EditingBayTokens.hairline)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2;
+    canvas.drawCircle(center, radius, ringPaint);
+
+    final crossPaint = Paint()
+      ..color = const Color(0x55FFFFFF)
+      ..strokeWidth = 1;
+    canvas.drawLine(
+      Offset(center.dx - 5, center.dy),
+      Offset(center.dx + 5, center.dy),
+      crossPaint,
+    );
+    canvas.drawLine(
+      Offset(center.dx, center.dy - 5),
+      Offset(center.dx, center.dy + 5),
+      crossPaint,
+    );
+
+    // Axis ticks for R (90°), G (210°), B (330°).
+    void drawAxisDot(double ux, double uy, Color colorValue) {
+      final p = Offset(center.dx + ux * radius, center.dy - uy * radius);
+      canvas.drawCircle(p, 2.5, Paint()..color = colorValue);
+    }
+
+    drawAxisDot(
+      ColorWheelGroupSpec.dirRx,
+      ColorWheelGroupSpec.dirRy,
+      const Color(0xFFFF5252),
+    );
+    drawAxisDot(
+      ColorWheelGroupSpec.dirGx,
+      ColorWheelGroupSpec.dirGy,
+      const Color(0xFF69F0AE),
+    );
+    drawAxisDot(
+      ColorWheelGroupSpec.dirBx,
+      ColorWheelGroupSpec.dirBy,
+      const Color(0xFF448AFF),
+    );
+
+    final handle = Offset(
+      center.dx + dotX * radius,
+      center.dy - dotY * radius,
+    );
+    canvas.drawLine(
+      center,
+      handle,
+      Paint()
+        ..color = const Color(0x99FFFFFF)
+        ..strokeWidth = 1.2,
+    );
+    canvas.drawCircle(handle, 5, Paint()..color = const Color(0xFFFFFFFF));
+    canvas.drawCircle(
+      handle,
+      5,
+      Paint()
+        ..color = const Color(0xFF111317)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _ColorWheelPainter oldDelegate) =>
+      dotX != oldDelegate.dotX ||
+      dotY != oldDelegate.dotY ||
+      padding != oldDelegate.padding;
+}
+
+class _ColorWheelChannelField extends StatefulWidget {
+  const _ColorWheelChannelField({
+    required this.controller,
+    required this.spec,
+    required this.channel,
+  });
+
+  final ProfessionalWorkbenchController controller;
+  final ColorWheelGroupSpec spec;
+  final String channel;
+
+  @override
+  State<_ColorWheelChannelField> createState() =>
+      _ColorWheelChannelFieldState();
+}
+
+class _ColorWheelChannelFieldState extends State<_ColorWheelChannelField> {
+  late final TextEditingController _textController;
+  late final FocusNode _focusNode;
+  bool _dirty = false;
+  bool _inputClamped = false;
+  double? _lastObservedFinal;
+
+  String _formatValue(double v) {
+    final clean = v.abs() < 1e-9 ? 0.0 : v;
+    if (((clean * 100).round() - clean * 100).abs() < 1e-6) {
+      return clean.toStringAsFixed(2);
+    }
+    return clean.toStringAsFixed(3);
+  }
+
+  double get _currentFinal => widget.controller.colorWheelChannelFinal(
+    widget.spec.group,
+    widget.channel,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = _currentFinal;
+    _lastObservedFinal = initial;
+    _textController = TextEditingController(text: _formatValue(initial));
+    _focusNode = FocusNode(onKeyEvent: _handleKeyEvent);
+    _focusNode.addListener(_onFocusChange);
+  }
+
+  @override
+  void dispose() {
+    _focusNode.removeListener(_onFocusChange);
+    _focusNode.dispose();
+    _textController.dispose();
+    super.dispose();
+  }
+
+  void _onFocusChange() {
+    if (!_focusNode.hasFocus) {
+      _commitText();
+    }
+  }
+
+  KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    final double? delta = switch (event.logicalKey) {
+      LogicalKeyboardKey.arrowUp => widget.spec.step,
+      LogicalKeyboardKey.arrowDown => -widget.spec.step,
+      _ => null,
+    };
+    if (delta == null) return KeyEventResult.ignored;
+
+    _dirty = false;
+    final target = _currentFinal + delta;
+    final wasClamped = widget.controller.setColorWheelChannelFinalValue(
+      widget.spec.group,
+      widget.channel,
+      target,
+    );
+    final updatedFinal = _currentFinal;
+    _lastObservedFinal = updatedFinal;
+    setState(() {
+      _inputClamped = wasClamped;
+    });
+    _textController.text = _formatValue(updatedFinal);
+    _textController.selection = TextSelection.collapsed(
+      offset: _textController.text.length,
+    );
+    return KeyEventResult.handled;
+  }
+
+  void _commitText() {
+    if (!_dirty) {
+      final formatted = _formatValue(_currentFinal);
+      if (_textController.text != formatted) {
+        _textController.text = formatted;
+      }
+      return;
+    }
+    _dirty = false;
+    final raw = _textController.text.trim();
+    final parsed = double.tryParse(raw);
+    if (raw.isEmpty || parsed == null || !parsed.isFinite) {
+      _textController.text = _formatValue(_currentFinal);
+      return;
+    }
+    final wasClamped = widget.controller.setColorWheelChannelFinalValue(
+      widget.spec.group,
+      widget.channel,
+      parsed,
+    );
+    final updatedFinal = _currentFinal;
+    _lastObservedFinal = updatedFinal;
+    if (mounted) {
+      setState(() {
+        _inputClamped = wasClamped;
+      });
+    }
+    _textController.text = _formatValue(updatedFinal);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final currentFinal = _currentFinal;
+    if (_lastObservedFinal != null &&
+        (_lastObservedFinal! - currentFinal).abs() > 1e-9) {
+      _inputClamped = false;
+    }
+    _lastObservedFinal = currentFinal;
+    if (!_focusNode.hasFocus) {
+      final formatted = _formatValue(currentFinal);
+      if (_textController.text != formatted) {
+        _textController.text = formatted;
+      }
+    }
+    final showClamped =
+        _inputClamped ||
+        widget.controller.isColorWheelChannelClamped(
+          widget.spec.group,
+          widget.channel,
+        );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text(
+              widget.channel,
+              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+            ),
+            if (showClamped) ...[
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  '已夹取',
+                  key: Key(
+                    'pro-color-clamped-${widget.spec.group}-${widget.channel}',
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 10,
+                    color: Color(0xFFFFB74D),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 2),
+        TextField(
+          key: Key('pro-color-channel-${widget.spec.group}-${widget.channel}'),
+          controller: _textController,
+          focusNode: _focusNode,
+          keyboardType: const TextInputType.numberWithOptions(
+            decimal: true,
+            signed: true,
+          ),
+          style: const TextStyle(fontSize: 12),
+          decoration: const InputDecoration(
+            isDense: true,
+            contentPadding: EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+            border: OutlineInputBorder(),
+          ),
+          onChanged: (_) {
+            _dirty = true;
+          },
+          onSubmitted: (_) => _commitText(),
+        ),
+      ],
+    );
+  }
+}
+
+class _StageCubeLutControls extends StatefulWidget {
+  const _StageCubeLutControls({
+    required this.controller,
+    required this.stage,
+    required this.picker,
+  });
+  final ProfessionalWorkbenchController controller;
+  final String stage;
+  final FileLutCubeTextPicker? picker;
+  @override
+  State<_StageCubeLutControls> createState() => _StageCubeLutControlsState();
+}
+
+class _StageCubeLutControlsState extends State<_StageCubeLutControls> {
+  final paste = TextEditingController();
+  String? error;
+
+  @override
+  void dispose() {
+    paste.dispose();
+    super.dispose();
+  }
+
+  void _apply(String text) {
+    final reason = widget.controller.importStageCube(widget.stage, text);
+    setState(() => error = reason);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.controller;
+    final stage = widget.stage;
+    final stored = c.config['${stage}Data'];
+    final name = stored is Map ? '${stored['name'] ?? ''}' : '';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        OutlinedButton(
+          key: Key('pro-$stage-pick-cube'),
+          onPressed: widget.picker == null
+              ? null
+              : () async {
+                  final text = await widget.picker!();
+                  if (text == null) return;
+                  _apply(text);
+                },
+          child: const Text('选择 .cube 文件'),
+        ),
+        if (widget.picker == null)
+          Text(
+            '此平台未配置文件选择器，请在下方粘贴 .cube 文本',
+            key: Key('pro-$stage-picker-unavailable'),
+          ),
+        TextField(
+          key: Key('pro-$stage-paste-cube'),
+          controller: paste,
+          minLines: 2,
+          maxLines: 4,
+          decoration: const InputDecoration(labelText: '粘贴 .cube 文本'),
+        ),
+        TextButton(
+          key: Key('pro-$stage-apply-cube'),
+          onPressed: () => _apply(paste.text),
+          child: const Text('应用粘贴的 .cube'),
+        ),
+        if (name.isNotEmpty) Text('已导入 $stage：$name', key: Key('pro-$stage-imported')),
+        if (error != null || c.lutImportErrors[stage] != null)
+          Text(
+            error ?? c.lutImportErrors[stage]!,
+            key: Key('pro-$stage-cube-error'),
+          ),
+        SwitchListTile(
+          key: Key('pro-$stage-bypass'),
+          title: Text('$stage 旁路'),
+          value: c.config['${stage}Bypass'] == true,
+          onChanged: (v) => c.set('${stage}Bypass', v),
+        ),
+        Text('$stage 强度 ${c.number('${stage}Strength', 1).toStringAsFixed(2)}'),
+        Slider(
+          key: Key('pro-$stage-strength'),
+          min: 0,
+          max: 1,
+          value: c.number('${stage}Strength', 1).clamp(0, 1),
+          onChangeStart: (_) => c.beginSliderGesture('$stage-strength'),
+          onChanged: (v) => c.set('${stage}Strength', v),
+          onChangeEnd: (_) => c.endSliderGesture(),
+        ),
+      ],
+    );
+  }
+}
+
+class _CurveEditor extends StatefulWidget {
+  const _CurveEditor({
+    required this.controller,
+    required this.curveKey,
+    required this.label,
+  });
+  final ProfessionalWorkbenchController controller;
+  final String curveKey;
+  final String label;
+  @override
+  State<_CurveEditor> createState() => _CurveEditorState();
+}
+
+class _CurveEditorState extends State<_CurveEditor> {
+  int selected = 0;
+  final xInput = TextEditingController();
+  final yInput = TextEditingController();
+
+  @override
+  void dispose() {
+    xInput.dispose();
+    yInput.dispose();
+    super.dispose();
+  }
+
+  void _syncInputs() {
+    final points = widget.controller.curvePoints(widget.curveKey);
+    if (selected >= points.length) selected = points.length - 1;
+    xInput.text = points[selected]['x']!.toStringAsFixed(3);
+    yInput.text = points[selected]['y']!.toStringAsFixed(3);
+  }
+
+  void _applyNumeric() {
+    final x = double.tryParse(xInput.text.trim());
+    final y = double.tryParse(yInput.text.trim());
+    if (x == null || y == null) return;
+    widget.controller.setCurvePoint(widget.curveKey, selected, x, y);
+    setState(_syncInputs);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.controller;
+    final points = c.curvePoints(widget.curveKey);
+    if (selected >= points.length) selected = points.length - 1;
+    if (xInput.text.isEmpty) _syncInputs();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(widget.label),
+        SizedBox(
+          height: 180,
+          child: LayoutBuilder(
+            builder: (context, box) {
+              return RawGestureDetector(
+                key: Key('pro-curve-${widget.curveKey}'),
+                behavior: HitTestBehavior.opaque,
+                gestures: {
+                  _CurveDragRecognizer:
+                      GestureRecognizerFactoryWithHandlers<_CurveDragRecognizer>(
+                    _CurveDragRecognizer.new,
+                    (recognizer) {
+                      recognizer.onDown = (local) {
+                        c.beginSliderGesture(widget.curveKey);
+                        _selectNearest(local, box.biggest, points);
+                        setState(_syncInputs);
+                      };
+                      recognizer.onMove = (local) {
+                        final x = (local.dx / box.biggest.width).clamp(0.0, 1.0);
+                        final y = 1 - (local.dy / box.biggest.height).clamp(0.0, 1.0);
+                        c.setCurvePoint(widget.curveKey, selected, x, y);
+                        setState(() {});
+                      };
+                      recognizer.onUp = () {
+                        c.endSliderGesture();
+                        setState(_syncInputs);
+                      };
+                    },
+                  ),
+                },
+                child: CustomPaint(
+                  painter: _CurvePainter(
+                    points,
+                    selected,
+                    (x) => c.evaluateCurve(widget.curveKey, x),
+                  ),
+                  child: const SizedBox.expand(),
+                ),
+              );
+            },
+          ),
+        ),
+        Wrap(
+          spacing: 8,
+          children: [
+            SizedBox(
+              width: 96,
+              child: TextField(
+                key: Key('pro-curve-${widget.curveKey}-x'),
+                controller: xInput,
+                decoration: const InputDecoration(labelText: 'x'),
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                onSubmitted: (_) => _applyNumeric(),
+              ),
+            ),
+            SizedBox(
+              width: 96,
+              child: TextField(
+                key: Key('pro-curve-${widget.curveKey}-y'),
+                controller: yInput,
+                decoration: const InputDecoration(labelText: 'y'),
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                onSubmitted: (_) => _applyNumeric(),
+              ),
+            ),
+            TextButton(
+              key: Key('pro-curve-${widget.curveKey}-apply'),
+              onPressed: _applyNumeric,
+              child: const Text('应用数值'),
+            ),
+            TextButton(
+              key: Key('pro-curve-${widget.curveKey}-add'),
+              onPressed: () {
+                c.addCurvePoint(widget.curveKey);
+                setState(_syncInputs);
+              },
+              child: const Text('添加点'),
+            ),
+            TextButton(
+              key: Key('pro-curve-${widget.curveKey}-delete'),
+              onPressed: () {
+                c.deleteCurvePoint(widget.curveKey, selected);
+                setState(_syncInputs);
+              },
+              child: const Text('删除点'),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  void _selectNearest(Offset local, Size size, List<Map<String, double>> points) {
+    var best = 0;
+    var bestDist = double.infinity;
+    for (var i = 0; i < points.length; i++) {
+      final dx = points[i]['x']! * size.width - local.dx;
+      final dy = (1 - points[i]['y']!) * size.height - local.dy;
+      final dist = dx * dx + dy * dy;
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = i;
+      }
+    }
+    selected = best;
+  }
+}
+
+class _CurvePainter extends CustomPainter {
+  const _CurvePainter(this.points, this.selected, this.evaluate);
+  final List<Map<String, double>> points;
+  final int selected;
+  final double Function(double x) evaluate;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final axis = Paint()
+      ..color = const Color(0xFF888888)
+      ..strokeWidth = 1;
+    canvas.drawRect(Offset.zero & size, axis..style = PaintingStyle.stroke);
+    final path = Path();
+    for (var i = 0; i <= 64; i++) {
+      final x = i / 64;
+      final y = evaluate(x).clamp(0.0, 1.0);
+      final o = Offset(x * size.width, (1 - y) * size.height);
+      if (i == 0) {
+        path.moveTo(o.dx, o.dy);
+      } else {
+        path.lineTo(o.dx, o.dy);
+      }
+    }
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = const Color(0xFF4FC3F7)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2,
+    );
+    for (var i = 0; i < points.length; i++) {
+      final o = Offset(
+        points[i]['x']! * size.width,
+        (1 - points[i]['y']!) * size.height,
+      );
+      canvas.drawCircle(
+        o,
+        i == selected ? 8 : 6,
+        Paint()..color = i == selected ? const Color(0xFFFFC107) : const Color(0xFFFFFFFF),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _CurvePainter old) => true;
+}
+
+
+class _CurveDragRecognizer extends OneSequenceGestureRecognizer {
+  void Function(Offset local)? onDown;
+  void Function(Offset local)? onMove;
+  VoidCallback? onUp;
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    startTrackingPointer(event.pointer, event.transform);
+    resolve(GestureDisposition.accepted);
+    onDown?.call(event.localPosition);
+  }
+
+  @override
+  void handleEvent(PointerEvent event) {
+    if (event is PointerMoveEvent) {
+      onMove?.call(event.localPosition);
+    } else if (event is PointerUpEvent || event is PointerCancelEvent) {
+      stopTrackingPointer(event.pointer);
+      onUp?.call();
+    }
+  }
+
+  @override
+  String get debugDescription => 'curve drag';
+
+  @override
+  void didStopTrackingLastPointer(int pointer) {}
 }

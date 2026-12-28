@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/studio_document.dart' as doc;
 import 'package:studio_nle_ops/studio_nle_ops.dart' as nle;
@@ -14,6 +15,26 @@ Map<String, dynamic> _range(int start, int duration) => {
 int _us(Object? q) =>
     (_double(doc.Q.fromJson(Map<String, dynamic>.from(q as Map))) * 1e6)
         .round();
+
+
+Map<String, dynamic> _rangePreservingStored(
+  Object? stored,
+  int startUs,
+  int durationUs, {
+  required bool video,
+}) {
+  if (stored is Map &&
+      stored['start'] is Map &&
+      stored['duration'] is Map &&
+      _us(stored['start']) == startUs &&
+      _us(stored['duration']) == durationUs) {
+    return {
+      'start': Map<String, dynamic>.from(stored['start'] as Map),
+      'duration': Map<String, dynamic>.from(stored['duration'] as Map),
+    };
+  }
+  return _range(startUs, durationUs);
+}
 
 extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
   /// Slice A: open pinned nest via openNested into the timeline area.
@@ -269,10 +290,18 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
           };
           }
         }
-        item['timelineRange'] = _range(c.startUs, c.durationUs);
-        item['sourceRange'] = _range(
+        final storedItem = old is Map ? old : null;
+        item['timelineRange'] = _rangePreservingStored(
+          storedItem == null ? null : storedItem['timelineRange'],
+          c.startUs,
+          c.durationUs,
+          video: kind == 'video',
+        );
+        item['sourceRange'] = _rangePreservingStored(
+          storedItem == null ? null : storedItem['sourceRange'],
           c.sourceInUs,
           (c.durationUs * c.rate).round(),
+          video: kind == 'video',
         );
         item['timeMap'] = {
           'kind': 'linear',
@@ -595,6 +624,13 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
     }
   }
 
+  doc.Q sequenceFrameDelta(int direction) {
+    final fps = sequenceFrameRate;
+    return doc.Q.of(direction * fps.denominator, fps.numerator);
+  }
+
+  String get toolbarTrimEdge => selectedTrimEdge ?? 'out';
+
   void stepProfessional(int direction) {
     final c = session.selected.firstOrNull;
     if (c == null) {
@@ -604,12 +640,12 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
     final row = session.clips.where((v) => v.trackId == c.trackId).toList()
       ..sort((a, b) => a.startUs.compareTo(b.startUs));
     final i = row.indexWhere((v) => v.id == c.id),
-        delta = doc.Q.of(direction, 30);
+        delta = sequenceFrameDelta(direction);
     switch (mode) {
       case ProfessionalEditMode.select:
         status('选择模式：切换到专业修剪模式后再应用一步');
       case ProfessionalEditMode.ripple:
-        applyNle(nle.RippleTrimOp(clipId: c.id, edge: 'out', delta: delta));
+        applyNle(nle.RippleTrimOp(clipId: c.id, edge: toolbarTrimEdge, delta: delta));
       case ProfessionalEditMode.slip:
         applyNle(nle.SlipClipOp(clipId: c.id, sourceDelta: delta));
       case ProfessionalEditMode.roll:
@@ -654,7 +690,9 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
               videoClipId: v.id,
               audioClipId: a.id,
               edge: out ? 'out' : 'in',
-              delta: doc.Q.of(out ? 1 : -1, 30),
+              delta: sequenceFrameDelta(
+                jlCutFrames ?? (out ? 1 : -1),
+              ),
             )
           : nle.RelinkAudioOp(
               videoClipId: v.id,
@@ -662,6 +700,542 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
               newGroupId: 'link-${_allocation++}',
             ),
     );
+  }
+
+
+  bool _jlPairSelected(String clipId) {
+    final v = session.selected.where((c) => !isAudioTrack(c.trackId)).firstOrNull;
+    final a = session.selected.where((c) => isAudioTrack(c.trackId)).firstOrNull;
+    return v != null && a != null && (clipId == v.id || clipId == a.id);
+  }
+
+  /// Edge drag commit. [side] is left/right/move. [deltaUs] is the dragged
+  /// edge movement in timeline microseconds. Returns true when this method
+  /// handled the commit, so the caller must not also call editClip.
+  bool commitProfessionalEdgeDrag({
+    required String clipId,
+    required String side,
+    required int deltaUs,
+  }) {
+    if (side == 'move') return false;
+    final edge = side == 'left' ? 'in' : 'out';
+    selectedTrimEdge = edge;
+    if (mode == ProfessionalEditMode.select && _jlPairSelected(clipId)) {
+      final v = session.selected.where((c) => !isAudioTrack(c.trackId)).firstOrNull!;
+      final a = session.selected.where((c) => isAudioTrack(c.trackId)).firstOrNull!;
+      if (deltaUs == 0) return true;
+      applyNle(
+        nle.SplitEditJLCutOp(
+          videoClipId: v.id,
+          audioClipId: a.id,
+          edge: edge,
+          delta: doc.Q.of(deltaUs, 1000000),
+          target: isAudioTrack(
+            session.clips.firstWhere((c) => c.id == clipId).trackId,
+          )
+              ? 'audio'
+              : 'video',
+        ),
+      );
+      return true;
+    }
+    if (mode == ProfessionalEditMode.select) return false;
+    if (deltaUs == 0) return true;
+    final c = session.clips.where((v) => v.id == clipId).firstOrNull;
+    if (c == null) return true;
+    final row = session.clips.where((v) => v.trackId == c.trackId).toList()
+      ..sort((a, b) => a.startUs.compareTo(b.startUs));
+    final i = row.indexWhere((v) => v.id == c.id);
+    final delta = doc.Q.of(deltaUs, 1000000);
+    switch (mode) {
+      case ProfessionalEditMode.select:
+        return false;
+      case ProfessionalEditMode.ripple:
+        applyNle(nle.RippleTrimOp(clipId: c.id, edge: edge, delta: delta));
+      case ProfessionalEditMode.slip:
+        applyNle(nle.SlipClipOp(clipId: c.id, sourceDelta: delta));
+      case ProfessionalEditMode.roll:
+        if (edge == 'out' && i + 1 < row.length) {
+          applyNle(nle.RollEditOp(leftId: c.id, rightId: row[i + 1].id, delta: delta));
+        } else if (edge == 'in' && i > 0) {
+          applyNle(nle.RollEditOp(leftId: row[i - 1].id, rightId: c.id, delta: delta));
+        } else {
+          status('滚动需要相邻片段');
+        }
+      case ProfessionalEditMode.slide:
+        if (i > 0 && i + 1 < row.length) {
+          applyNle(
+            nle.SlideClipOp(
+              leftId: row[i - 1].id,
+              clipId: c.id,
+              rightId: row[i + 1].id,
+              delta: delta,
+            ),
+          );
+        } else {
+          status('滑动需要左右相邻片段');
+        }
+    }
+    return true;
+  }
+
+  Map<String, dynamic>? _sequenceJson(String id) {
+    final raw = nleDocument.toJson();
+    for (final s in raw['sequences'] as List) {
+      if (s is Map && s['id'] == id) return Map<String, dynamic>.from(s);
+    }
+    return null;
+  }
+
+  ({String nestClipId, String childId, String version, String parentId})?
+  _nestRef(String nestClipId) {
+    final raw = nleDocument.toJson();
+    for (final sequence in raw['sequences'] as List) {
+      for (final track in (sequence as Map)['tracks'] as List) {
+        for (final item in (track as Map)['items'] as List) {
+          if (item is! Map || item['id'] != nestClipId) continue;
+          final source = item['source'];
+          if (source is Map && source['kind'] == 'sequence') {
+            return (
+              nestClipId: nestClipId,
+              childId: source['id'] as String,
+              version: '${source['version']}',
+              parentId: sequence['id'] as String,
+            );
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  String? _findNestClipId({String? prefer}) {
+    if (prefer != null && _nestRef(prefer) != null) return prefer;
+    final selected = clip?.id;
+    if (selected != null && _nestRef(selected) != null) return selected;
+    final raw = nleDocument.toJson();
+    for (final sequence in raw['sequences'] as List) {
+      for (final track in (sequence as Map)['tracks'] as List) {
+        for (final item in (track as Map)['items'] as List) {
+          if (item is Map && item['source'] is Map && item['source']['kind'] == 'sequence') {
+            return item['id'] as String;
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  bool _nestGraphHasCycle() {
+    final raw = nleDocument.toJson();
+    final edges = <String, List<doc.NestEdge>>{};
+    for (final sequence in raw['sequences'] as List) {
+      final id = sequence['id'] as String;
+      edges[id] = [
+        for (final track in sequence['tracks'] as List)
+          for (final item in track['items'] as List)
+            if (item['source'] is Map && item['source']['kind'] == 'sequence')
+              doc.NestEdge(
+                clipId: item['id'] as String,
+                childSequenceId: item['source']['id'] as String,
+                version: '${item['source']['version']}',
+              ),
+      ];
+    }
+    try {
+      doc.NestResolver(edges).validate(root: raw['rootSequenceId'] as String);
+      return false;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  void enterNestedEditable({String? nestClipId}) {
+    final id = _findNestClipId(prefer: nestClipId ?? clip?.id);
+    if (id == null) {
+      status('没有复合片段可进入');
+      return;
+    }
+    final ref = _nestRef(id)!;
+    final rootId = nleDocument.toJson()['rootSequenceId'] as String;
+    final onStack = nestedEntryStack.any((f) => f.sequenceId == ref.childId);
+    if (ref.childId == rootId || onStack || _nestGraphHasCycle()) {
+      status('NEST_CYCLE_DETECTED：循环嵌套，未进入');
+      return;
+    }
+    final child = _sequenceJson(ref.childId);
+    if (child == null) {
+      status('子序列不存在，未进入');
+      return;
+    }
+    nestedEntryStack.add(
+      NestedEntryFrame(
+        sequenceId: ref.childId,
+        nestClipId: ref.nestClipId,
+        pinnedVersion: ref.version,
+        parentSequenceId: ref.parentId,
+        enteredAtRevision: BigInt.from(session.projectRevision),
+      ),
+    );
+    nestedChildWorkingCopy = jsonDecode(jsonEncode(child)) as Map<String, dynamic>;
+    nestedChildOriginalDuration = '${child['duration']}';
+    status('已进入子时间线 ${ref.childId}，编辑作用于子序列工作副本');
+  }
+
+  void setNestedLengthPolicy(String? policy) {
+    if (nestedEntryStack.isEmpty) return;
+    nestedEntryStack.last.defaultLengthPolicy = policy;
+    status('子序列时长策略：${policy ?? '未选'}');
+  }
+
+
+  List<Map<String, String>> nestedChildClipRows() {
+    final copy = nestedChildWorkingCopy;
+    if (copy == null) return const [];
+    final rows = <Map<String, String>>[];
+    for (final track in copy['tracks'] as List? ?? const []) {
+      for (final item in (track as Map)['items'] as List? ?? const []) {
+        if (item is! Map || item['source'] == null) continue;
+        rows.add({
+          'id': '${item['id']}',
+          'name': '${item['name'] ?? item['id']}',
+          'durationUs': '${_us(item['timelineRange']['duration'])}',
+        });
+      }
+    }
+    return rows;
+  }
+
+  void trimNestedChildClip(String clipId, int deltaFrames) {
+    final copy = nestedChildWorkingCopy;
+    if (copy == null || nestedEntryStack.isEmpty) {
+      status('未进入子时间线');
+      return;
+    }
+    final fps = sequenceFrameRate;
+    final delta = doc.Q.of(deltaFrames * fps.denominator, fps.numerator);
+    Map? target;
+    for (final track in copy['tracks'] as List? ?? const []) {
+      for (final item in (track as Map)['items'] as List? ?? const []) {
+        if (item is Map && item['id'] == clipId && item['source'] != null) {
+          target = item;
+        }
+      }
+    }
+    if (target == null) {
+      status('子序列工作副本中没有该片段');
+      return;
+    }
+    final duration = doc.Q.fromJson(
+      Map<String, dynamic>.from(target['timelineRange']['duration'] as Map),
+    );
+    final next = duration + delta;
+    if (next <= doc.Q.of(0)) {
+      status('子序列片段时长无效，工作副本未改');
+      return;
+    }
+    target['timelineRange']['duration'] = next.toJson();
+    if (target['sourceRange'] is Map) {
+      target['sourceRange']['duration'] = next.toJson();
+    }
+    var covered = doc.Q.of(0);
+    for (final track in copy['tracks'] as List? ?? const []) {
+      for (final item in (track as Map)['items'] as List? ?? const []) {
+        if (item is! Map || item['timelineRange'] == null) continue;
+        final end = doc.Q.fromJson(
+              Map<String, dynamic>.from(item['timelineRange']['start'] as Map),
+            ) +
+            doc.Q.fromJson(
+              Map<String, dynamic>.from(item['timelineRange']['duration'] as Map),
+            );
+        if (end > covered) covered = end;
+      }
+    }
+    copy['duration'] = covered.toJson();
+    status('已修改子序列工作副本 $clipId，尚未写回父序列');
+  }
+
+  void editNestedChildDurationUs(int durationUs) {
+    final copy = nestedChildWorkingCopy;
+    if (copy == null || nestedEntryStack.isEmpty) {
+      status('未进入子时间线');
+      return;
+    }
+    if (durationUs <= 0) {
+      status('子序列时长无效，工作副本未改');
+      return;
+    }
+    copy['duration'] = doc.Q.of(durationUs, 1000000).toJson();
+    status('已更新子序列工作副本时长，尚未写回父序列');
+  }
+
+  void discardNestedExit() {
+    if (nestedEntryStack.isEmpty) {
+      status('当前位于根序列');
+      return;
+    }
+    nestedEntryStack.removeLast();
+    nestedChildWorkingCopy = nestedEntryStack.isEmpty
+        ? null
+        : _sequenceJson(nestedEntryStack.last.sequenceId);
+    status('已放弃子序列改动并退出，未写入文档历史');
+  }
+
+
+  doc.ProjectDocument? _extendWithoutShiftingLaterClips({
+    required doc.ProjectDocument before,
+    required doc.ProjectDocument rippled,
+    required String nestClipId,
+  }) {
+    final beforeJson = before.toJson();
+    final afterJson = jsonDecode(jsonEncode(rippled.toJson())) as Map<String, dynamic>;
+    final beforeStarts = <String, Map<String, dynamic>>{};
+    for (final sequence in beforeJson['sequences'] as List) {
+      for (final track in (sequence as Map)['tracks'] as List) {
+        for (final item in (track as Map)['items'] as List) {
+          if (item is Map && item['source'] != null && item['id'] is String) {
+            beforeStarts[item['id'] as String] = Map<String, dynamic>.from(
+              item['timelineRange'] as Map,
+            );
+          }
+        }
+      }
+    }
+    String? hostSequenceId;
+    doc.Q? nestEnd;
+    for (final sequence in beforeJson['sequences'] as List) {
+      for (final track in (sequence as Map)['tracks'] as List) {
+        for (final item in (track as Map)['items'] as List) {
+          if (item is Map && item['id'] == nestClipId) {
+            hostSequenceId = sequence['id'] as String?;
+            final range = Map<String, dynamic>.from(item['timelineRange'] as Map);
+            nestEnd =
+                doc.Q.fromJson(Map<String, dynamic>.from(range['start'] as Map)) +
+                doc.Q.fromJson(Map<String, dynamic>.from(range['duration'] as Map));
+          }
+        }
+      }
+    }
+    if (hostSequenceId == null || nestEnd == null) return null;
+    try {
+      for (final sequence in afterJson['sequences'] as List) {
+        if (sequence is! Map || sequence['id'] != hostSequenceId) continue;
+        for (final track in (sequence)['tracks'] as List) {
+          final items = (track as Map)['items'] as List;
+          for (final item in items) {
+            if (item is! Map || item['source'] == null) continue;
+            final id = item['id'];
+            if (id == nestClipId || id is! String) continue;
+            final original = beforeStarts[id];
+            if (original == null) continue;
+            final originalStart = doc.Q.fromJson(
+              Map<String, dynamic>.from(original['start'] as Map),
+            );
+            if (originalStart < nestEnd) continue;
+            item['timelineRange'] = {
+              'start': Map<String, dynamic>.from(original['start'] as Map),
+              'duration': Map<String, dynamic>.from(
+                (item['timelineRange'] as Map)['duration'] as Map,
+              ),
+            };
+          }
+        }
+      }
+      for (final sequence in afterJson['sequences'] as List) {
+        if (sequence is! Map || sequence['id'] != hostSequenceId) continue;
+        for (final track in sequence['tracks'] as List) {
+          _rebuildGapsInTrack(
+            sequence as Map<String, dynamic>,
+            track as Map<String, dynamic>,
+          );
+        }
+      }
+      return doc.ProjectDocument.fromJson(afterJson);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _rebuildGapsInTrack(Map<String, dynamic> sequence, Map<String, dynamic> track) {
+    final kept = <Map<String, dynamic>>[];
+    for (final item in track['items'] as List) {
+      if (item is Map && item['source'] != null) {
+        kept.add(Map<String, dynamic>.from(item));
+      }
+    }
+    kept.sort((a, b) {
+      final as = doc.Q.fromJson(Map<String, dynamic>.from(a['timelineRange']['start'] as Map));
+      final bs = doc.Q.fromJson(Map<String, dynamic>.from(b['timelineRange']['start'] as Map));
+      return as.compareTo(bs);
+    });
+    final rebuilt = <Map<String, dynamic>>[];
+    var cursor = doc.Q.of(0);
+    var gapIndex = 0;
+    for (final item in kept) {
+      final start = doc.Q.fromJson(
+        Map<String, dynamic>.from(item['timelineRange']['start'] as Map),
+      );
+      final duration = doc.Q.fromJson(
+        Map<String, dynamic>.from(item['timelineRange']['duration'] as Map),
+      );
+      if (start < cursor) {
+        throw StateError('extend overlap');
+      }
+      if (start > cursor) {
+        rebuilt.add({
+          'id': 'pro-extend-gap-${track['id']}-${gapIndex++}',
+          'trackId': track['id'],
+          'timelineRange': {
+            'start': cursor.toJson(),
+            'duration': (start - cursor).toJson(),
+          },
+        });
+      }
+      rebuilt.add(item);
+      cursor = start + duration;
+    }
+    final seqDuration = doc.Q.fromJson(
+      Map<String, dynamic>.from(sequence['duration'] as Map),
+    );
+    if (cursor > seqDuration) {
+      sequence['duration'] = cursor.toJson();
+    } else if (cursor < seqDuration) {
+      rebuilt.add({
+        'id': 'pro-extend-gap-${track['id']}-${gapIndex++}',
+        'trackId': track['id'],
+        'timelineRange': {
+          'start': cursor.toJson(),
+          'duration': (seqDuration - cursor).toJson(),
+        },
+      });
+    }
+    track['items'] = rebuilt;
+  }
+
+  void commitNestedExit() {
+    if (nestedEntryStack.isEmpty || nestedChildWorkingCopy == null) {
+      status('当前位于根序列，没有可写回的子序列');
+      return;
+    }
+    final frame = nestedEntryStack.last;
+    final live = _nestRef(frame.nestClipId);
+    if (live == null || live.version != frame.pinnedVersion) {
+      status('pinnedVersion 已失效，拒绝写回；工程未改动');
+      return;
+    }
+    final changed = '${nestedChildWorkingCopy!['duration']}' != nestedChildOriginalDuration;
+    final policyName = frame.defaultLengthPolicy;
+    if (changed && policyName == null) {
+      status('子序列时长已改变，请先确认 clamp / extend / ripple');
+      return;
+    }
+    final mapped = switch (policyName) {
+      'clamp' => 'trim',
+      'extend' => 'ripple',
+      'ripple' => 'ripple',
+      _ => null,
+    };
+    try {
+      final before = nleDocument;
+      var after = doc.applyEdit(
+        before,
+        doc.CommitNestedWriteback(
+          entryPath: [
+            for (final f in nestedEntryStack)
+              doc.NestPathStep(nestClipId: f.nestClipId, pinnedVersion: f.pinnedVersion),
+          ],
+          editedChildSequence: nestedChildWorkingCopy!,
+          layerPolicies: [
+            for (final f in nestedEntryStack)
+              doc.NestLayerPolicy(
+                nestClipId: f.nestClipId,
+                lengthPolicy: changed ? mapped : null,
+              ),
+          ],
+        ),
+        nextVersion: (id) => _speedCurveNextVersion(before, id),
+        newId: () => 'pro-nest-${DateTime.now().microsecondsSinceEpoch}-${_allocation++}',
+      );
+      if (changed && policyName == 'extend') {
+        final adjusted = _extendWithoutShiftingLaterClips(
+          before: before,
+          rippled: after,
+          nestClipId: frame.nestClipId,
+        );
+        if (adjusted == null) {
+          status('extend 无法应用：延长后的复合片段会与后续片段重叠；工程未改动');
+          return;
+        }
+        after = adjusted;
+      }
+      _publish(after, '已通过 CommitNestedWriteback 写回父序列（可撤销）', operation: 'CommitNestedWriteback');
+      nestedEntryStack.removeLast();
+      nestedChildWorkingCopy = null;
+    } catch (e) {
+      if (changed && policyName == 'extend') {
+        final manual = _manualExtendWriteback(
+          nestClipId: frame.nestClipId,
+          child: nestedChildWorkingCopy!,
+        );
+        if (manual != null) {
+          _publish(manual, '已写回父序列：extend 将复合片段时长设为子序列时长，速率 1，未推移后续片段（可撤销）', operation: 'CommitNestedWriteback');
+          nestedEntryStack.removeLast();
+          nestedChildWorkingCopy = null;
+          return;
+        }
+        status('extend 无法应用：核心写回未能生成不推移后续片段的结果，或延长后会重叠；工程未改动');
+        return;
+      }
+      status('嵌套写回失败：$e；工程未改动');
+    }
+  }
+
+  doc.ProjectDocument? _manualExtendWriteback({
+    required String nestClipId,
+    required Map<String, dynamic> child,
+  }) {
+    try {
+      final json = jsonDecode(jsonEncode(nleDocument.toJson())) as Map<String, dynamic>;
+      final childId = child['id'];
+      final sequences = json['sequences'] as List;
+      var replaced = false;
+      for (var i = 0; i < sequences.length; i++) {
+        if (sequences[i] is Map && sequences[i]['id'] == childId) {
+          sequences[i] = jsonDecode(jsonEncode(child));
+          replaced = true;
+        }
+      }
+      if (!replaced) return null;
+      final childDuration = doc.Q.fromJson(
+        Map<String, dynamic>.from(child['duration'] as Map),
+      );
+      for (final sequence in sequences) {
+        for (final track in (sequence as Map)['tracks'] as List) {
+          for (final item in (track as Map)['items'] as List) {
+            if (item is! Map || item['id'] != nestClipId) continue;
+            item['timelineRange']['duration'] = childDuration.toJson();
+            if (item['sourceRange'] is Map) {
+              item['sourceRange']['duration'] = childDuration.toJson();
+            }
+            item['timeMap'] = {
+              'kind': 'linear',
+              'rate': doc.Q.of(1).toJson(),
+            };
+          }
+        }
+      }
+      for (final sequence in sequences) {
+        for (final track in (sequence as Map)['tracks'] as List) {
+          _rebuildGapsInTrack(
+            sequence as Map<String, dynamic>,
+            track as Map<String, dynamic>,
+          );
+        }
+      }
+      return doc.ProjectDocument.fromJson(json);
+    } catch (_) {
+      return null;
+    }
   }
 
   void compound() {

@@ -1,6 +1,7 @@
 /// Web-safe timeline. PCM peaks are measured, not invented from clip names.
 library;
 
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:studio_media_cache/studio_media_cache.dart';
@@ -31,6 +32,25 @@ final class AudioWaveformPeaks {
     }
     return AudioWaveformPeaks(result);
   }
+}
+
+
+List<double> _sliceInjected(
+  List<double> values,
+  int sourceDurationUs,
+  int sourceInUs,
+  int sourceSpanUs,
+) {
+  if (values.isEmpty || sourceDurationUs <= 0) return values;
+  final start = (sourceInUs / sourceDurationUs * values.length).floor().clamp(
+    0,
+    values.length,
+  );
+  final end = ((sourceInUs + sourceSpanUs) / sourceDurationUs * values.length)
+      .ceil()
+      .clamp(0, values.length);
+  if (end <= start) return const [];
+  return values.sublist(start, end);
 }
 
 class FilmstripPainter extends CustomPainter {
@@ -100,6 +120,7 @@ class AudioWaveformPainter extends CustomPainter {
       for (var j = start; j < end; j++) {
         peak = math.max(peak, peaks.values[j] * gain);
       }
+      if (peak < 0) continue; // unfinished segment: blank placeholder, not a fake waveform
       final h = peak.clamp(0, 1) * size.height;
       canvas.drawLine(
         Offset(i * size.width / bars, (size.height - h) / 2),
@@ -147,7 +168,28 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
   int? dragTarget;
   double delta = 0;
   String? active;
+  bool edgeDragCanceled = false;
+  final Set<int> _edgePointers = <int>{};
   final _loads = <String, Future<(List<Uint8List>?, WaveformPeaks?)>>{};
+  final _gate = FilmstripGenerationGate();
+  final _slotIdentity = <String, String>{};
+  final _slotGeneration = <String, int>{};
+  final _acceptedFrames = <String, List<Uint8List>>{};
+  Timer? _partialTimer;
+  int _visibleStartUs = 0;
+  int _visibleEndUs = 0;
+
+  @override
+  void dispose() {
+    _partialTimer?.cancel();
+    super.dispose();
+  }
+
+  void _watchPartial() {
+    _partialTimer ??= Timer.periodic(const Duration(milliseconds: 250), (_) {
+      if (mounted) setState(() {});
+    });
+  }
   @override
   void didUpdateWidget(covariant ProTimelineEditor oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -168,6 +210,8 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
     builder: (context, box) {
       final canvasWidth = math.max(1.0, box.maxWidth - headerWidth);
       final pps = canvasWidth / (s.timelineDurationUs / 1e6) * s.zoom;
+      _visibleStartUs = (s.scrollOffset / pps * 1e6).round();
+      _visibleEndUs = ((s.scrollOffset + canvasWidth) / pps * 1e6).round();
       int us(double x) => ((x + s.scrollOffset) / pps * 1e6).round().clamp(
         0,
         s.timelineDurationUs,
@@ -496,11 +540,38 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
             : widget.filmstripCache == null)) {
       return _clipContent(context, c, track, pps);
     }
+    final spanUs = math.max(1, (c.durationUs * c.rate).round());
+    final identity = [
+      audio ? waveformKey(source) : source.assetId,
+      source.sourceHash,
+      source.uri,
+      c.sourceInUs,
+      spanUs,
+      (c.durationUs / 1e6 * pps / 64).ceil().clamp(1, 64),
+    ].join(':');
+    final requestId = '${c.id}:$identity';
     final request = FilmstripRequest(
       source,
       frameCount: (c.durationUs / 1e6 * pps / 64).ceil().clamp(1, 64),
+      sourceInUs: c.sourceInUs,
+      sourceSpanUs: spanUs,
+      requestId: requestId,
     );
-    final key = '${audio ? waveformKey(source) : request.key}:${source.uri}';
+    if (_slotIdentity[c.id] != identity) {
+      final previous = _slotIdentity[c.id];
+      if (previous != null) {
+        _gate.cancel(c.id);
+        final cache = widget.filmstripCache;
+        if (cache is FilmstripCancelPort) {
+          (cache as FilmstripCancelPort).cancelFilmstrip('${c.id}:$previous');
+        }
+      }
+      _slotGeneration[c.id] = _gate.begin(c.id, identity);
+      _slotIdentity[c.id] = identity;
+      _acceptedFrames.remove(c.id);
+    }
+    final generation = _slotGeneration[c.id] ?? 0;
+    final key = '$identity:$generation';
     if (_loads.length > 128) _loads.clear();
     final future = _loads.putIfAbsent(
       key,
@@ -508,18 +579,68 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
           ? (null, await widget.waveformCache!.read(source))
           : (await widget.filmstripCache!.read(request), null),
     );
+    if (audio && widget.waveformCache is WaveformPeakProgressPort) {
+      final progressPort = widget.waveformCache! as WaveformPeakProgressPort;
+      final local = (s.playheadUs - c.startUs).clamp(0, c.durationUs);
+      progressPort.hintPlayhead(
+        sourceHash: source.sourceHash,
+        sourceTimeUs: c.sourceInUs + (local * c.rate).round(),
+      );
+      final visStart = math.max(c.startUs, _visibleStartUs);
+      final visEnd = math.min(c.endUs, _visibleEndUs);
+      if (visEnd > visStart) {
+        progressPort.hintVisibleRange(
+          sourceHash: source.sourceHash,
+          startUs: c.sourceInUs + ((visStart - c.startUs) * c.rate).round(),
+          endUs: c.sourceInUs + ((visEnd - c.startUs) * c.rate).round(),
+        );
+      }
+      _watchPartial();
+    }
+    final liveIds = {for (final clip in s.clips) clip.id};
+    for (final slot in _slotIdentity.keys.toList()) {
+      if (!liveIds.contains(slot)) {
+        _gate.drop(slot);
+        _slotIdentity.remove(slot);
+        _acceptedFrames.remove(slot);
+      }
+    }
     return FutureBuilder<(List<Uint8List>?, WaveformPeaks?)>(
       key: ValueKey(key),
       future: future,
-      builder: (context, snap) => _clipContent(
-        context,
-        c,
-        track,
-        pps,
-        frames: snap.data?.$1,
-        cachedPeaks: snap.data?.$2,
-        cacheError: snap.hasError ? '${snap.error}' : null,
-      ),
+      builder: (context, snap) {
+        List<Uint8List>? frames = snap.data?.$1;
+        if (!audio) {
+          if (snap.connectionState == ConnectionState.done &&
+              !snap.hasError &&
+              frames != null &&
+              _gate.isCurrent(c.id, generation, identity)) {
+            _acceptedFrames[c.id] = frames;
+          }
+          frames = _gate.isCurrent(c.id, generation, identity)
+              ? _acceptedFrames[c.id]
+              : null;
+        }
+        WaveformPeaks? peaks = snap.data?.$2;
+        double? progress;
+        if (audio &&
+            peaks == null &&
+            widget.waveformCache is WaveformPeakProgressPort) {
+          final progressPort = widget.waveformCache! as WaveformPeakProgressPort;
+          peaks = progressPort.peekPartial(source);
+          progress = progressPort.progressOf(source);
+        }
+        return _clipContent(
+          context,
+          c,
+          track,
+          pps,
+          frames: frames,
+          cachedPeaks: peaks,
+          waveformProgress: progress,
+          cacheError: snap.hasError ? '${snap.error}' : null,
+        );
+      },
     );
   }
 
@@ -530,18 +651,30 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
     double pps, {
     List<Uint8List>? frames,
     WaveformPeaks? cachedPeaks,
+    double? waveformProgress,
     String? cacheError,
   }) {
     final audio = c.trackId.startsWith('A');
-    final peaks = cachedPeaks == null
-        ? widget.audioPeaks[c.assetId ?? c.id]
-        : AudioWaveformPeaks([
-            for (var i = 0; i < cachedPeaks.minimum.length; i++)
-              math.max(
-                cachedPeaks.minimum[i].abs(),
-                cachedPeaks.maximum[i].abs(),
-              ),
-          ]);
+    final source = widget.mediaSources[c.assetId ?? c.id];
+    final spanUs = math.max(1, (c.durationUs * c.rate).round());
+    AudioWaveformPeaks? peaks;
+    if (cachedPeaks != null) {
+      final level = cachedPeaks.levelForPixelsPerSecond(pps);
+      final sliced = level.sliceAbsPeaks(
+        sourceInUs: c.sourceInUs,
+        sourceSpanUs: spanUs,
+      );
+      peaks = sliced.isEmpty ? null : AudioWaveformPeaks(sliced);
+    } else {
+      final injected = widget.audioPeaks[c.assetId ?? c.id];
+      if (injected != null && source != null && source.durationUs > 0) {
+        peaks = AudioWaveformPeaks(
+          _sliceInjected(injected.values, source.durationUs, c.sourceInUs, spanUs),
+        );
+      } else {
+        peaks = injected;
+      }
+    }
     return GestureDetector(
       onTap: () => s.selectClip(c.id),
       onSecondaryTapDown: (d) => _menu(context, c, d.globalPosition),
@@ -620,7 +753,11 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
                     '${s.appliedPrefabs.where((a) => a.clipId == c.id).isNotEmpty ? '◆ ' : ''}${c.label} ${(c.durationUs / 1e6).toStringAsFixed(2)}s ${c.rate}x${c.muted ? " 静音" : ""}\n${active == c.id
                         ? "Δ ${(delta / pps).toStringAsFixed(3)}s"
                         : audio
-                        ? ""
+                        ? (peaks == null
+                              ? (waveformProgress == null
+                                    ? ""
+                                    : "波形 ${(waveformProgress * 100).round()}%")
+                              : "")
                         : frames != null && frames.isNotEmpty
                         ? "真实抽取帧"
                         : "参考帧瓦片（非解码帧）"}${cacheError == null ? '' : ' $cacheError'}',
@@ -670,12 +807,26 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
     );
   }
 
-  Widget _handle(WorkbenchClip c, double pps, String side) => MouseRegion(
+  Widget _handle(WorkbenchClip c, double pps, String side) {
+    final compact = MediaQuery.sizeOf(context).width < 600;
+    final extent = compact ? 48.0 : 8.0;
+    return MouseRegion(
     cursor: SystemMouseCursors.resizeColumn,
-    child: GestureDetector(
+    child: Listener(
+      onPointerDown: (e) {
+        _edgePointers.add(e.pointer);
+        if (_edgePointers.length >= 2 && active == c.id && dragSide != 'move') {
+          edgeDragCanceled = true;
+          _cancelDrag();
+        }
+      },
+      onPointerUp: (e) => _edgePointers.remove(e.pointer),
+      onPointerCancel: (e) => _edgePointers.remove(e.pointer),
+      child: GestureDetector(
       key: Key('trim-$side-${c.id}'),
       behavior: HitTestBehavior.opaque,
       onHorizontalDragStart: (_) => setState(() {
+        edgeDragCanceled = false;
         active = c.id;
         dragSide = side;
         dragTarget = null;
@@ -684,9 +835,15 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
       onHorizontalDragUpdate: (d) => _drag(c, pps, d.delta.dx, side),
       onHorizontalDragEnd: (_) => _commit(c, pps, side),
       onHorizontalDragCancel: _cancelDrag,
-      child: const SizedBox(width: 8, height: 70),
+      onLongPressStart: (_) {
+        edgeDragCanceled = true;
+        _cancelDrag();
+      },
+      child: SizedBox(width: extent, height: compact ? 48 : 70),
+    ),
     ),
   );
+  }
   void _drag(WorkbenchClip c, double pps, double dx, String side) {
     setState(() {
       dragSide = side;
@@ -711,6 +868,11 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
   }
 
   void _commit(WorkbenchClip c, double pps, String side) {
+    if (edgeDragCanceled) {
+      _cancelDrag();
+      edgeDragCanceled = false;
+      return;
+    }
     final raw =
         (side == 'right' ? c.endUs : c.startUs) + (delta / pps * 1e6).round();
     final target = s.snapPosition(
@@ -719,10 +881,19 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
       toleranceUs: (8 / pps * 1e6).round(),
     );
     final bounded = dragTarget ?? target;
-    if (side == 'right') {
-      s.editClip(c.id, endUs: bounded);
-    } else {
-      s.editClip(c.id, startUs: bounded, trimLeft: side == 'left');
+    final origin = side == 'right' ? c.endUs : c.startUs;
+    final handled = side != 'move' &&
+        s.professional.commitProfessionalEdgeDrag(
+          clipId: c.id,
+          side: side,
+          deltaUs: bounded - origin,
+        );
+    if (!handled) {
+      if (side == 'right') {
+        s.editClip(c.id, endUs: bounded);
+      } else {
+        s.editClip(c.id, startUs: bounded, trimLeft: side == 'left');
+      }
     }
     setState(() {
       active = null;

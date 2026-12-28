@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_media_cache/studio_media_cache.dart';
 
@@ -75,6 +77,7 @@ class MediaBinPanel extends StatefulWidget {
     this.onArchiveUnpacked,
     this.onRequestAppendVideoAsset,
     this.onRequestAttachPreviewProxies,
+    this.mediaCacheQuota,
   });
   final DesktopWorkbenchSession session;
   final MediaProbe? probe;
@@ -98,6 +101,10 @@ class MediaBinPanel extends StatefulWidget {
   /// Optional host callback for attaching validated CAS preview proxies via
   /// `AttachPreviewProxies` (keeps UI free of dart:io).
   final AttachPreviewProxiesCallback? onRequestAttachPreviewProxies;
+
+  /// Optional quota manager. When omitted, the registered local cache is used.
+  /// Web registers none and shows the unavailable reason.
+  final MediaCacheQuotaPort? mediaCacheQuota;
   @override
   State<MediaBinPanel> createState() => _MediaBinPanelState();
 }
@@ -108,6 +115,10 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
   String? message;
   bool busy = false;
   bool _assetLifecycleExpanded = false;
+  bool _mediaCacheExpanded = false;
+  MediaCacheUsage? _cacheUsage;
+  String? _cacheMessage;
+  final _quotaMb = TextEditingController();
 
   int _registeredVideoAssetCount() {
     final rawAssets =
@@ -163,12 +174,170 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
   Completer<String?>? _pathCompleter;
   String? _pendingPathTitle;
 
+
+  MediaCacheQuotaPort? get _quota =>
+      widget.mediaCacheQuota ?? MediaCacheDirectoryRegistry.manager;
+
+  Future<void> _refreshCacheUsage() async {
+    final quota = _quota;
+    if (quota == null) return;
+    quota.setProjectSourceHashes(
+      widget.session.media.map((e) => e.source.sourceHash),
+    );
+    final usage = await quota.usage();
+    if (!mounted) return;
+    setState(() {
+      _cacheUsage = usage;
+      if (_quotaMb.text.isEmpty) {
+        _quotaMb.text = (usage.quotaBytes / (1024 * 1024)).round().toString();
+      }
+    });
+  }
+
+  String _bytesLabel(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    if (bytes < 1024 * 1024 * 1024) {
+      return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+    }
+    return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
+  }
+
+  Widget _mediaCacheSection() {
+    final quota = _quota;
+    quota?.setProjectSourceHashes(
+      widget.session.media.map((entry) => entry.source.sourceHash),
+    );
+    final unavailable = quota == null;
+    return Container(
+      key: const Key('media-cache-section'),
+      width: double.infinity,
+      margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
+      decoration: BoxDecoration(
+        border: Border.all(color: const Color(EditingBayTokens.hairline)),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextButton(
+            key: const Key('media-cache-toggle'),
+            onPressed: () {
+              setState(() => _mediaCacheExpanded = !_mediaCacheExpanded);
+              if (_mediaCacheExpanded) unawaited(_refreshCacheUsage());
+            },
+            child: Text(_mediaCacheExpanded ? '媒体缓存 ▾' : '媒体缓存 ▸'),
+          ),
+          if (_mediaCacheExpanded)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+              child: unavailable
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          kIsWeb
+                              ? mediaCacheWebUnavailableMessage
+                              : '此平台未配置本地媒体缓存目录',
+                          key: const Key('media-cache-unavailable'),
+                        ),
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            TextButton(
+                              key: const Key('media-cache-lru'),
+                              onPressed: null,
+                              child: const Text('按配额清理 LRU'),
+                            ),
+                            TextButton(
+                              key: const Key('media-cache-clear'),
+                              onPressed: null,
+                              child: const Text('清空非 pin 缓存'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          'frames ${_bytesLabel(_cacheUsage?.framesBytes ?? 0)} · peaks ${_bytesLabel(_cacheUsage?.peaksBytes ?? 0)} · proxies ${_bytesLabel(_cacheUsage?.proxiesBytes ?? 0)}',
+                          key: const Key('media-cache-usage'),
+                        ),
+                        Text(
+                          '总配额 ${_bytesLabel(_cacheUsage?.quotaBytes ?? quota.quotaBytes)} · pin ${_cacheUsage?.pinnedCount ?? 0}',
+                          key: const Key('media-cache-quota'),
+                        ),
+                        TextField(
+                          key: const Key('media-cache-quota-input'),
+                          controller: _quotaMb,
+                          decoration: const InputDecoration(
+                            labelText: '总配额 MB（256–16384）',
+                          ),
+                          keyboardType: TextInputType.number,
+                          onSubmitted: (value) async {
+                            final mb = int.tryParse(value.trim());
+                            if (mb == null) return;
+                            try {
+                              await quota.setQuotaBytes(mb * 1024 * 1024);
+                              await _refreshCacheUsage();
+                            } on MediaCacheException catch (error) {
+                              if (mounted) {
+                                setState(() => _cacheMessage = error.code);
+                              }
+                            }
+                          },
+                        ),
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            TextButton(
+                              key: const Key('media-cache-lru'),
+                              onPressed: () async {
+                                final result = await quota.enforceQuota();
+                                if (!mounted) return;
+                                setState(() {
+                                  _cacheUsage = result.usage;
+                                  _cacheMessage = result.message;
+                                });
+                              },
+                              child: const Text('按配额清理 LRU'),
+                            ),
+                            TextButton(
+                              key: const Key('media-cache-clear'),
+                              onPressed: () async {
+                                final result = await quota.clearUnpinned();
+                                if (!mounted) return;
+                                setState(() {
+                                  _cacheUsage = result.usage;
+                                  _cacheMessage = result.message;
+                                });
+                              },
+                              child: const Text('清空非 pin 缓存'),
+                            ),
+                          ],
+                        ),
+                        if (_cacheMessage != null)
+                          Text(
+                            _cacheMessage!,
+                            key: const Key('media-cache-message'),
+                          ),
+                      ],
+                    ),
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   void dispose() {
     if (_pathCompleter != null && !_pathCompleter!.isCompleted) {
       _pathCompleter!.complete(null);
     }
     _pathInput.dispose();
+    _quotaMb.dispose();
     super.dispose();
   }
 
@@ -579,6 +748,7 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
               ],
             ),
           ),
+          _mediaCacheSection(),
         ],
       ),
     ),

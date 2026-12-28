@@ -902,12 +902,22 @@ playHost = null;
     final width =
         MediaQuery.maybeOf(context)?.size.width ?? widget.initialWidth ?? 1280;
     final profile = profileFor(width);
-    final action = professionalKeyAction(
+    final resolution = resolveProfessionalKey(
       session.professional,
       event,
       profile.interactionPlatform,
       textFieldFocused: isTextEditingFocus(),
     );
+    if (resolution.outcome == ProfessionalKeyOutcome.conflict) {
+      session.professionalStatus(
+        '快捷键冲突：${resolution.label}（${resolution.actions.join(' / ')}），请在快捷键方案中解决',
+      );
+      return KeyEventResult.handled;
+    }
+    if (resolution.outcome == ProfessionalKeyOutcome.suppressed) {
+      return KeyEventResult.handled;
+    }
+    final action = resolution.actionId;
     if (action != null) {
       if (action == 'openRenderQueue') {
         session.openExportRail(includeDeliveryHost: true);
