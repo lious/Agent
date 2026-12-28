@@ -54,6 +54,21 @@ NormalizedTimelineSnapshot _snapshotFromTimeline(Map<String, dynamic> timeline) 
       clipColorGrades = copy;
     }
   }
+  final motionMasksRaw = timeline['clipMotionMasksByClipId'];
+  Map<String, Map<String, dynamic>>? clipMotionMasks;
+  if (motionMasksRaw is Map && motionMasksRaw.isNotEmpty) {
+    final copy = <String, Map<String, dynamic>>{};
+    for (final e in motionMasksRaw.entries) {
+      if (e.key is String && e.value is Map) {
+        copy[e.key as String] = _deepCopyMap(
+          Map<String, dynamic>.from(e.value as Map),
+        );
+      }
+    }
+    if (copy.isNotEmpty) {
+      clipMotionMasks = copy;
+    }
+  }
   return NormalizedTimelineSnapshot(
     mediaVersionsByClipId: Map<String, String>.from(
       (timeline['mediaVersionsByClipId'] as Map).map(
@@ -71,6 +86,7 @@ NormalizedTimelineSnapshot _snapshotFromTimeline(Map<String, dynamic> timeline) 
     includeEmbeddedAudioInProgramAudio:
         timeline['includeEmbeddedAudioInProgramAudio'] == true,
     clipColorGradesByClipId: clipColorGrades,
+    clipMotionMasksByClipId: clipMotionMasks,
   );
 }
 

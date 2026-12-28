@@ -19,6 +19,7 @@ final class NormalizedTimelineSnapshot {
     this.captionSequenceFps,
     List<Map<String, dynamic>>? programEffects,
     Map<String, Map<String, dynamic>>? clipColorGradesByClipId,
+    Map<String, Map<String, dynamic>>? clipMotionMasksByClipId,
   })  : mediaVersionsByClipId = Map.unmodifiable(mediaVersionsByClipId),
         captionEntries = List.unmodifiable(
           captionEntries.map((e) => Map<String, dynamic>.unmodifiable(e)),
@@ -42,6 +43,12 @@ final class NormalizedTimelineSnapshot {
             ? null
             : Map<String, Map<String, dynamic>>.unmodifiable({
                 for (final entry in clipColorGradesByClipId.entries)
+                  entry.key: _freezeJsonMap(entry.value),
+              }),
+        clipMotionMasksByClipId = clipMotionMasksByClipId == null
+            ? null
+            : Map<String, Map<String, dynamic>>.unmodifiable({
+                for (final entry in clipMotionMasksByClipId.entries)
                   entry.key: _freezeJsonMap(entry.value),
               });
 
@@ -80,6 +87,10 @@ final class NormalizedTimelineSnapshot {
   /// Per-clip whitelisted color grading configs (LUTs, color wheels, HSL,
   /// curves) frozen at snapshot creation. Null when no clip has grading data.
   final Map<String, Map<String, dynamic>>? clipColorGradesByClipId;
+
+  /// Per-clip professional motion curves and shape mask configurations.
+  /// Null or empty when no clip carries whitelisted motion/mask parameters.
+  final Map<String, Map<String, dynamic>>? clipMotionMasksByClipId;
 }
 
 Map<String, dynamic> _freezeJsonMap(Map<String, dynamic> source) =>
