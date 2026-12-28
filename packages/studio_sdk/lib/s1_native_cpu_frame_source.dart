@@ -1,10 +1,14 @@
 import 'dart:typed_data';
 
+import 'package:studio_color_hdr/studio_color_hdr.dart'
+    show ClipColorGradeSpec, applyClipColorGradeToRgba8;
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/studio_document.dart';
 import 'package:studio_interchange/studio_interchange.dart' show fitProgramRgbaIntoOutput;
 
 import 'preview_cache.dart';
+
+export 'package:studio_color_hdr/studio_color_hdr.dart' show ClipColorGradeSpec;
 
 /// Real S1 program-frame source: [TimelineVideoGraph] sampling + native
 /// `sm_preview` CPU compose of timeline media (same node as Foundation export).
@@ -176,10 +180,22 @@ final class S1NativeCpuFrameSource {
     final time = fps.frameTime(BigInt.from(input.deliveryFrameIndex));
     // sampleFrame aligns presentation to the same delivery grid as export.
     final point = graph.sampleFrame(time);
+    if (!point.isGap && point.secondary != null) {
+      _refuseNativeTransitionIfGraded(point, input.snapshot);
+    }
     final preview = await previewDocumentAt(doc, time);
     var width = preview.width;
     var height = preview.height;
     var rgba = Uint8List.fromList(preview.rgba);
+    final singleBackground = parseOpaqueSequenceBackgroundRgba(
+      seq['backgroundRGBA'],
+    );
+    if (!point.isGap &&
+        point.secondary == null &&
+        singleBackground != null &&
+        _isOpaqueBlack(singleBackground)) {
+      rgba = _gradeClipRgba(rgba, point.clipId, input.snapshot);
+    }
     // Image Asset clips have no stream size guard. Place the decoded still on
     // the opaque-black program canvas (design 3.10 proportional fit + pad).
     if (!point.isGap && point.assetId != null) {
@@ -201,9 +217,6 @@ final class S1NativeCpuFrameSource {
         }
       }
     }
-    final singleBackground = parseOpaqueSequenceBackgroundRgba(
-      seq['backgroundRGBA'],
-    );
     if (singleBackground == null) {
       throw const StudioException('TIMELINE_BACKGROUND_UNSUPPORTED');
     }
@@ -243,6 +256,9 @@ final class S1NativeCpuFrameSource {
         var lw = layer.width;
         var lh = layer.height;
         var lrgba = Uint8List.fromList(layer.rgba);
+        if (point.secondary == null) {
+          lrgba = _gradeClipRgba(lrgba, point.clipId, input.snapshot);
+        }
         final cw = graph.previewWidth;
         final ch = graph.previewHeight;
         if (lw != cw || lh != ch) {
@@ -281,6 +297,47 @@ final class S1NativeCpuFrameSource {
       height: height,
       rgba: rgba,
     );
+  }
+
+  static ClipColorGradeSpec? _clipColorGradeSpec(
+    String clipId,
+    NormalizedTimelineSnapshot snapshot,
+  ) {
+    final grades = snapshot.clipColorGradesByClipId;
+    if (grades == null || grades.isEmpty) return null;
+    final raw = grades[clipId];
+    if (raw == null || raw.isEmpty) return null;
+    return ClipColorGradeSpec.fromProfessionalClipConfig(raw);
+  }
+
+  static bool _hasNonIdentityClipColorGrade(
+    String clipId,
+    NormalizedTimelineSnapshot snapshot,
+  ) {
+    final spec = _clipColorGradeSpec(clipId, snapshot);
+    return spec != null && !spec.isIdentity;
+  }
+
+  static Uint8List _gradeClipRgba(
+    Uint8List rgba,
+    String clipId,
+    NormalizedTimelineSnapshot snapshot,
+  ) {
+    final spec = _clipColorGradeSpec(clipId, snapshot);
+    if (spec == null || spec.isIdentity) return rgba;
+    return applyClipColorGradeToRgba8(rgba, spec);
+  }
+
+  static void _refuseNativeTransitionIfGraded(
+    TimelineVideoPoint point,
+    NormalizedTimelineSnapshot snapshot,
+  ) {
+    final secondary = point.secondary;
+    if (secondary == null) return;
+    if (_hasNonIdentityClipColorGrade(point.clipId, snapshot) ||
+        _hasNonIdentityClipColorGrade(secondary.clipId, snapshot)) {
+      throw const StudioException('CLIP_COLOR_GRADE_TRANSITION_UNSUPPORTED');
+    }
   }
 
   static bool _isOpaqueBlack(List<int> bg) =>
@@ -435,10 +492,18 @@ final class S1NativeCpuFrameSource {
         }
         var lw = leftPreview.width;
         var lh = leftPreview.height;
-        var lRgba = Uint8List.fromList(leftPreview.rgba);
+        var lRgba = _gradeClipRgba(
+          Uint8List.fromList(leftPreview.rgba),
+          point.clipId,
+          input.snapshot,
+        );
         var rw = rightPreview.width;
         var rh = rightPreview.height;
-        var rRgba = Uint8List.fromList(rightPreview.rgba);
+        var rRgba = _gradeClipRgba(
+          Uint8List.fromList(rightPreview.rgba),
+          rightPoint.clipId,
+          input.snapshot,
+        );
         if (lw != width || lh != height) {
           final fittedL = fitProgramRgbaIntoOutput(
             sourceWidth: lw,
@@ -521,10 +586,18 @@ final class S1NativeCpuFrameSource {
         }
         var lw = leftPreview.width;
         var lh = leftPreview.height;
-        var lRgba = Uint8List.fromList(leftPreview.rgba);
+        var lRgba = _gradeClipRgba(
+          Uint8List.fromList(leftPreview.rgba),
+          point.clipId,
+          input.snapshot,
+        );
         var rw = rightPreview.width;
         var rh = rightPreview.height;
-        var rRgba = Uint8List.fromList(rightPreview.rgba);
+        var rRgba = _gradeClipRgba(
+          Uint8List.fromList(rightPreview.rgba),
+          rightPoint.clipId,
+          input.snapshot,
+        );
         if (lw != width || lh != height) {
           final fittedL = fitProgramRgbaIntoOutput(
             sourceWidth: lw,
@@ -609,10 +682,18 @@ final class S1NativeCpuFrameSource {
         }
         var lw = leftPreview.width;
         var lh = leftPreview.height;
-        var lRgba = Uint8List.fromList(leftPreview.rgba);
+        var lRgba = _gradeClipRgba(
+          Uint8List.fromList(leftPreview.rgba),
+          point.clipId,
+          input.snapshot,
+        );
         var rw = rightPreview.width;
         var rh = rightPreview.height;
-        var rRgba = Uint8List.fromList(rightPreview.rgba);
+        var rRgba = _gradeClipRgba(
+          Uint8List.fromList(rightPreview.rgba),
+          rightPoint.clipId,
+          input.snapshot,
+        );
         if (lw != width || lh != height) {
           final fittedL = fitProgramRgbaIntoOutput(
             sourceWidth: lw,
@@ -696,10 +777,18 @@ final class S1NativeCpuFrameSource {
         }
         var lw = leftPreview.width;
         var lh = leftPreview.height;
-        var lRgba = Uint8List.fromList(leftPreview.rgba);
+        var lRgba = _gradeClipRgba(
+          Uint8List.fromList(leftPreview.rgba),
+          point.clipId,
+          input.snapshot,
+        );
         var rw = rightPreview.width;
         var rh = rightPreview.height;
-        var rRgba = Uint8List.fromList(rightPreview.rgba);
+        var rRgba = _gradeClipRgba(
+          Uint8List.fromList(rightPreview.rgba),
+          rightPoint.clipId,
+          input.snapshot,
+        );
         if (lw != width || lh != height) {
           final fittedL = fitProgramRgbaIntoOutput(
             sourceWidth: lw,
@@ -784,10 +873,18 @@ final class S1NativeCpuFrameSource {
         }
         var lw = leftPreview.width;
         var lh = leftPreview.height;
-        var lRgba = Uint8List.fromList(leftPreview.rgba);
+        var lRgba = _gradeClipRgba(
+          Uint8List.fromList(leftPreview.rgba),
+          point.clipId,
+          input.snapshot,
+        );
         var rw = rightPreview.width;
         var rh = rightPreview.height;
-        var rRgba = Uint8List.fromList(rightPreview.rgba);
+        var rRgba = _gradeClipRgba(
+          Uint8List.fromList(rightPreview.rgba),
+          rightPoint.clipId,
+          input.snapshot,
+        );
         if (lw != width || lh != height) {
           final fittedL = fitProgramRgbaIntoOutput(
             sourceWidth: lw,
@@ -872,10 +969,18 @@ final class S1NativeCpuFrameSource {
         }
         var lw = leftPreview.width;
         var lh = leftPreview.height;
-        var lRgba = Uint8List.fromList(leftPreview.rgba);
+        var lRgba = _gradeClipRgba(
+          Uint8List.fromList(leftPreview.rgba),
+          point.clipId,
+          input.snapshot,
+        );
         var rw = rightPreview.width;
         var rh = rightPreview.height;
-        var rRgba = Uint8List.fromList(rightPreview.rgba);
+        var rRgba = _gradeClipRgba(
+          Uint8List.fromList(rightPreview.rgba),
+          rightPoint.clipId,
+          input.snapshot,
+        );
         if (lw != width || lh != height) {
           final fittedL = fitProgramRgbaIntoOutput(
             sourceWidth: lw,
@@ -961,10 +1066,18 @@ final class S1NativeCpuFrameSource {
         }
         var lw = leftPreview.width;
         var lh = leftPreview.height;
-        var lRgba = Uint8List.fromList(leftPreview.rgba);
+        var lRgba = _gradeClipRgba(
+          Uint8List.fromList(leftPreview.rgba),
+          point.clipId,
+          input.snapshot,
+        );
         var rw = rightPreview.width;
         var rh = rightPreview.height;
-        var rRgba = Uint8List.fromList(rightPreview.rgba);
+        var rRgba = _gradeClipRgba(
+          Uint8List.fromList(rightPreview.rgba),
+          rightPoint.clipId,
+          input.snapshot,
+        );
         if (lw != width || lh != height) {
           final fittedL = fitProgramRgbaIntoOutput(
             sourceWidth: lw,
@@ -1048,10 +1161,18 @@ final class S1NativeCpuFrameSource {
         }
         var lw = leftPreview.width;
         var lh = leftPreview.height;
-        var lRgba = Uint8List.fromList(leftPreview.rgba);
+        var lRgba = _gradeClipRgba(
+          Uint8List.fromList(leftPreview.rgba),
+          point.clipId,
+          input.snapshot,
+        );
         var rw = rightPreview.width;
         var rh = rightPreview.height;
-        var rRgba = Uint8List.fromList(rightPreview.rgba);
+        var rRgba = _gradeClipRgba(
+          Uint8List.fromList(rightPreview.rgba),
+          rightPoint.clipId,
+          input.snapshot,
+        );
         if (lw != width || lh != height) {
           final fittedL = fitProgramRgbaIntoOutput(
             sourceWidth: lw,
@@ -1136,10 +1257,18 @@ final class S1NativeCpuFrameSource {
         }
         var lw = leftPreview.width;
         var lh = leftPreview.height;
-        var lRgba = Uint8List.fromList(leftPreview.rgba);
+        var lRgba = _gradeClipRgba(
+          Uint8List.fromList(leftPreview.rgba),
+          point.clipId,
+          input.snapshot,
+        );
         var rw = rightPreview.width;
         var rh = rightPreview.height;
-        var rRgba = Uint8List.fromList(rightPreview.rgba);
+        var rRgba = _gradeClipRgba(
+          Uint8List.fromList(rightPreview.rgba),
+          rightPoint.clipId,
+          input.snapshot,
+        );
         if (lw != width || lh != height) {
           final fittedL = fitProgramRgbaIntoOutput(
             sourceWidth: lw,
@@ -1184,6 +1313,9 @@ final class S1NativeCpuFrameSource {
         layers.add((rgba: zoomed, opacityQ16: point.opacityQ16));
         continue;
       }
+      if (point.secondary != null) {
+        _refuseNativeTransitionIfGraded(point, input.snapshot);
+      }
       // Sample layer at full opacity; apply point.opacityQ16 once in linear-light
       // source-over. Otherwise opacity is applied onto black and doubled.
       final ProjectDocument previewDoc;
@@ -1201,6 +1333,9 @@ final class S1NativeCpuFrameSource {
       var tw = preview.width;
       var th = preview.height;
       var rgba = Uint8List.fromList(preview.rgba);
+      if (point.secondary == null) {
+        rgba = _gradeClipRgba(rgba, point.clipId, input.snapshot);
+      }
       if (point.assetId != null) {
         final assets = singleDoc.toJson()['assets'] as List;
         final asset =
