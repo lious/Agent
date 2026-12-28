@@ -13,8 +13,8 @@ import 'package:studio_editor_ui/creation_drafts.dart';
 import 'package:studio_editor_ui/desktop_interaction.dart';
 import 'package:studio_editor_ui/desktop_workbench_shell.dart';
 import 'package:studio_editor_ui/pro_timeline_editor.dart';
-import 'package:studio_editor_ui/settings_capability_center.dart';
 import 'package:studio_editor_ui/shell_panel_host.dart';
+import 'package:studio_editor_ui/studio_desktop_shell_app.dart';
 import 'package:studio_editor_ui/studio_platform_ux.dart';
 import 'package:studio_editor_ui/studio_workbench_models.dart'
     show
@@ -694,5 +694,183 @@ void main() {
     await tester.pumpAndSettle();
     expect(layouts.activeLayout.leftRailWidth, closeTo(480, 0.001));
     expect(layouts.activeLayout.rightInspectorWidth, closeTo(480, 0.001));
+  });
+  _registerD8PersistenceTests();
+}
+
+final class _ThrowingWorkspaceLayoutStoragePort
+    implements WorkspaceLayoutStoragePort {
+  _ThrowingWorkspaceLayoutStoragePort({
+    this.throwOnRead = false,
+    this.throwOnWrite = false,
+  });
+
+  @override
+  WorkspaceLayoutStorageMode get storageMode =>
+      WorkspaceLayoutStorageMode.nativeConfigFile;
+  final bool throwOnRead;
+  final bool throwOnWrite;
+  String? raw;
+
+  @override
+  String? readRawJson() {
+    if (throwOnRead) {
+      throw StateError('simulated layout read failure');
+    }
+    return raw;
+  }
+
+  @override
+  void writeRawJson(String jsonText) {
+    if (throwOnWrite) {
+      throw StateError('simulated layout write failure');
+    }
+    raw = jsonText;
+  }
+}
+
+void _registerD8PersistenceTests() {
+  group('D8 Persistence T1 & T5: Controller I/O fallback & shell passthrough', () {
+    test('T1: readRawJson exception falls back to edit preset with honest status', () {
+      final port = _ThrowingWorkspaceLayoutStoragePort(throwOnRead: true);
+      final controller = WorkspaceLayoutController(storage: port);
+      addTearDown(controller.dispose);
+
+      expect(controller.activeLayoutId, WorkbenchWorkspacePreset.edit.id);
+      expect(controller.customLayouts, isEmpty);
+      expect(
+        controller.statusMessage,
+        '读取本机布局配置失败，已回退默认 Edit 布局',
+      );
+    });
+
+    test('T1: writeRawJson exception preserves in-memory state and overwrites status', () {
+      final port = _ThrowingWorkspaceLayoutStoragePort(throwOnWrite: true);
+      final controller = WorkspaceLayoutController(storage: port);
+      addTearDown(controller.dispose);
+
+      final saved = controller.saveCurrentLayout('离线剪辑');
+      expect(saved, isTrue);
+      expect(controller.customLayouts.map((e) => e.name), contains('离线剪辑'));
+      expect(controller.activeLayout.name, '离线剪辑');
+      expect(
+        controller.statusMessage,
+        '写入本机布局配置失败，当前改动仅在本次会话内生效',
+      );
+
+      controller.resetToDefaultLayout();
+      expect(controller.activeLayoutId, WorkbenchWorkspacePreset.edit.id);
+      expect(
+        controller.statusMessage,
+        '写入本机布局配置失败，当前改动仅在本次会话内生效',
+      );
+    });
+
+    testWidgets(
+      'T1/T3/T5: StudioDesktopShellApp passes workspaceLayoutStorage through, restores across route switch & restart, and isolates Undo/project revision',
+      (tester) async {
+        tester.view.physicalSize = const Size(1600, 1000);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final storage = InMemoryWorkspaceLayoutStoragePort(
+          storageMode: WorkspaceLayoutStorageMode.nativeConfigFile,
+        );
+        final shellKey1 = GlobalKey<StudioDesktopShellAppState>();
+        DesktopWorkbenchSession? session1;
+
+        await tester.pumpWidget(
+          StudioDesktopShellApp(
+            key: shellKey1,
+            initialRoute: StudioDesktopRoute.workbench,
+            kindOverride: StudioPlatformUxKind.linuxDesktop,
+            workspaceLayoutStorage: storage,
+            onWorkbenchSessionBound: (s) => session1 = s,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(session1, isNotNull);
+
+        final initialSaveCount = session1!.saveCount;
+        final initialUndoDepth = session1!.undoDepth;
+        expect(session1!.canUndo, isFalse);
+
+        // Adjust widths & collapse left rail, then save named layout.
+        session1!.leftFraction = 0.28;
+        session1!.rightFraction = 0.31;
+        await tester.tap(find.byKey(const Key('workbench-layout-toggle')));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('workbench-layout-storage-notice')),
+          findsOneWidget,
+        );
+        expect(find.textContaining('workspace_layouts.json'), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('workbench-layout-toggle-left')));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const Key('workbench-layout-name-input')),
+          '剪辑专席',
+        );
+        await tester.tap(find.byKey(const Key('workbench-layout-save')));
+        await tester.pumpAndSettle();
+
+        expect(storage.readRawJson(), isNotNull);
+        expect(storage.readRawJson(), contains('剪辑专席'));
+
+        // T5: layout operations do not enter timeline Undo/Redo or dirty project.
+        expect(session1!.canUndo, isFalse);
+        expect(session1!.undoDepth, initialUndoDepth);
+        expect(session1!.saveCount, initialSaveCount);
+
+        // Switch draft: local layout stays active.
+        final secondDraft = shellKey1.currentState!.drafts.create(title: '第二个工程');
+        await shellKey1.currentState!.openWorkbench(secondDraft);
+        await tester.pumpAndSettle();
+        expect(session1!.leftCollapsed, isTrue);
+
+        // Route round-trip: workbench -> hub -> workbench restores saved layout.
+        await tester.tap(find.byKey(const Key('workbench-back-to-hub')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('workbench-layout-toggle')), findsNothing);
+
+        await shellKey1.currentState!.openWorkbench(secondDraft);
+        await tester.pumpAndSettle();
+        expect(session1!.leftCollapsed, isTrue);
+        expect(session1!.leftFraction, closeTo(0.28, 0.01));
+        expect(session1!.rightFraction, closeTo(0.31, 0.01));
+
+        // Simulate full app restart with a brand new StudioDesktopShellApp.
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+
+        DesktopWorkbenchSession? session2;
+        await tester.pumpWidget(
+          StudioDesktopShellApp(
+            initialRoute: StudioDesktopRoute.workbench,
+            kindOverride: StudioPlatformUxKind.linuxDesktop,
+            workspaceLayoutStorage: storage,
+            onWorkbenchSessionBound: (s) => session2 = s,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(session2, isNotNull);
+        expect(session2!.leftCollapsed, isTrue);
+        expect(session2!.leftFraction, closeTo(0.28, 0.01));
+        expect(session2!.rightFraction, closeTo(0.31, 0.01));
+
+        await tester.tap(find.byKey(const Key('workbench-layout-toggle')));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('剪辑专席'), findsWidgets);
+        expect(find.textContaining('workspace_layouts.json'), findsOneWidget);
+
+        // Reset & delete also do not enter timeline Undo/Redo.
+        await tester.tap(find.byKey(const Key('workbench-layout-reset')));
+        await tester.pumpAndSettle();
+        expect(session2!.canUndo, isFalse);
+        expect(session2!.undoDepth, 0);
+      },
+    );
   });
 }
