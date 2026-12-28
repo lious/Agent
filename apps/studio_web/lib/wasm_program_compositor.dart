@@ -10,7 +10,11 @@ import 'package:studio_document/studio_document.dart';
 import 'package:studio_interchange/studio_interchange.dart' hide FrameRate;
 import 'package:studio_sdk/preview_cache.dart' show SourcePreviewFrame;
 import 'package:studio_sdk/s1_native_cpu_frame_source.dart'
-    show ClipColorGradeSpec, S1NativeCpuFrameSource;
+    show
+        ClipColorGradeSpec,
+        ClipMotionMaskException,
+        ClipMotionMaskSpec,
+        S1NativeCpuFrameSource;
 import 'package:studio_web_media/studio_web_media.dart';
 
 import 'export_media_snapshot_web.dart';
@@ -194,6 +198,22 @@ void registerWasmEncodeS1Override({
       for (final raw in clipColorGrades.values) {
         if (!ClipColorGradeSpec.fromProfessionalClipConfig(raw).isIdentity) {
           throw const StudioException('CLIP_COLOR_GRADE_WEB_EXPORT_UNSUPPORTED');
+        }
+      }
+    }
+    final clipMotionMasks = snapshot.clipMotionMasksByClipId;
+    if (clipMotionMasks != null) {
+      for (final raw in clipMotionMasks.values) {
+        final ClipMotionMaskSpec spec;
+        try {
+          spec = ClipMotionMaskSpec.fromProfessionalClipConfig(raw);
+        } on ClipMotionMaskException catch (error) {
+          throw StudioException(error.code);
+        }
+        if (!spec.isIdentity) {
+          throw const StudioException(
+            'CLIP_MOTION_MASK_WEB_EXPORT_UNSUPPORTED',
+          );
         }
       }
     }
