@@ -122,10 +122,13 @@ void main() {
     for (final id in ProfessionalWorkbenchController.motionPropertyIds) {
       expect(find.byKey(Key('d3-motion-property-status-$id')), findsOneWidget);
     }
-    expect(find.textContaining('仅参数，未进入节目画面'), findsWidgets);
+    expect(
+      find.textContaining('本页曲线已接入节目监视器与桌面导出'),
+      findsWidgets,
+    );
     expect(find.textContaining('文档通道已接入'), findsWidgets);
     expect(find.textContaining('文档增益关键帧已接入'), findsWidgets);
-    expect(find.textContaining('未接入节目预览与导出'), findsWidgets);
+    expect(find.textContaining('仅参数，未进入节目音频'), findsWidgets);
   });
 
   testWidgets('T4 reverse and freeze stay disabled and pitch does not claim audio change', (tester) async {

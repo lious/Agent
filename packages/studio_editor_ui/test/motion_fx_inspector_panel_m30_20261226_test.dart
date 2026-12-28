@@ -79,7 +79,9 @@ void main() {
           findsOneWidget,
         );
         expect(
-          find.text('数据/CPU 参考求值；尚未连接实时 GPU、默认预览及导出渲染管线。'),
+          find.text(
+            '纯 Dart CPU 求值：12 项视觉动效曲线与形状蒙版已接入节目监视器与桌面导出；未接 GPU、未接 Web 导出，调节图层与 AI 分割未接线。',
+          ),
           findsOneWidget,
         );
         expect(find.textContaining('变速：未挂载曲线'), findsOneWidget);
