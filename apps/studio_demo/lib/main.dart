@@ -300,6 +300,39 @@ Future<void> main(List<String> args) async {
             defaultUnpackDirectory: '$root/archives/unpacked',
             mediaExists: (uri) => File(uri).exists(),
             projectRootForDraft: (draftId) => '$root/projects/$draftId',
+            renderQueueStorage: _FileRenderQueueStoragePort(
+              unsavedQueuesDir: '$root/unsaved-queues',
+            ),
+            interchangeFileSaver: ({
+              required String suggestedFileName,
+              required String content,
+            }) async {
+              final dir = Directory('$root/interchange');
+              await dir.create(recursive: true);
+              final safeName = suggestedFileName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+              final file = File('${dir.path}/$safeName');
+              await file.writeAsString(content);
+              return file.path;
+            },
+            interchangeFileOpener: ({
+              required List<String> allowedExtensions,
+            }) async {
+              final dir = Directory('$root/interchange');
+              if (!await dir.exists()) return null;
+              final candidates = <File>[];
+              await for (final entity in dir.list()) {
+                if (entity is File) {
+                  final lower = entity.path.toLowerCase();
+                  if (allowedExtensions.isEmpty ||
+                      allowedExtensions.any((ext) => lower.endsWith('.${ext.toLowerCase()}'))) {
+                    candidates.add(entity);
+                  }
+                }
+              }
+              if (candidates.isEmpty) return null;
+              candidates.sort((a, b) => b.path.compareTo(a.path));
+              return candidates.first.readAsString();
+            },
             proxyGenerator: FfmpegProxyGenerator(
               cacheDirectory: '$root/media-cache/proxies',
             ),
@@ -408,5 +441,74 @@ Future<void> main(List<String> args) async {
       workspace.close();
       exit(0);
     });
+  }
+}
+
+final class _FileRenderQueueStoragePort implements RenderQueueStoragePort {
+  _FileRenderQueueStoragePort({required this.unsavedQueuesDir});
+
+  final String unsavedQueuesDir;
+
+  String _safeDraftId(String draftId) =>
+      draftId.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+
+  File _savedFile(String projectRoot) => File('$projectRoot/render_queue.json');
+
+  File _unsavedFile(String draftId) =>
+      File('$unsavedQueuesDir/${_safeDraftId(draftId)}.json');
+
+  @override
+  RenderQueueStorageMode storageModeFor({String? projectRoot}) {
+    if (projectRoot != null && projectRoot.isNotEmpty) {
+      return RenderQueueStorageMode.savedProjectFile;
+    }
+    return RenderQueueStorageMode.unsavedLocalTemp;
+  }
+
+  @override
+  Future<String?> readQueueJson({
+    required String draftId,
+    String? projectRoot,
+  }) async {
+    if (projectRoot != null && projectRoot.isNotEmpty) {
+      final saved = _savedFile(projectRoot);
+      if (await saved.exists()) {
+        return saved.readAsString();
+      }
+    }
+    final temp = _unsavedFile(draftId);
+    if (await temp.exists()) {
+      return temp.readAsString();
+    }
+    return null;
+  }
+
+  @override
+  Future<void> writeQueueJson({
+    required String draftId,
+    String? projectRoot,
+    required String jsonText,
+  }) async {
+    final target = (projectRoot != null && projectRoot.isNotEmpty)
+        ? _savedFile(projectRoot)
+        : _unsavedFile(draftId);
+    await target.parent.create(recursive: true);
+    await target.writeAsString(jsonText);
+  }
+
+  @override
+  Future<bool> migrateUnsavedToProject({
+    required String draftId,
+    required String projectRoot,
+  }) async {
+    if (projectRoot.isEmpty) return false;
+    final temp = _unsavedFile(draftId);
+    if (!await temp.exists()) return false;
+    final content = await temp.readAsString();
+    final saved = _savedFile(projectRoot);
+    await saved.parent.create(recursive: true);
+    await saved.writeAsString(content);
+    await temp.delete();
+    return true;
   }
 }
