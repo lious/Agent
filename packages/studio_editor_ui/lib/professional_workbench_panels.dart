@@ -821,16 +821,181 @@ class ProfessionalInspector extends StatelessWidget {
             c.status('混音约束：$e');
           }
         },
-        child: const Text('CPU 混音求值'),
+        child: const Text('试听：CPU 混音求值'),
+      ),
+    );
+    widgets.add(
+      const Text(
+        '试听：现有单片段试听求值保持不变。mixer 设置（推子、声像及效果参数）仅作用于混音页求值，不改写节目音频文档的轨道/片段增益，也不改写会话片段 gainDb。',
+        key: Key('d5-mixer-scope-note'),
+      ),
+    );
+    widgets.add(
+      OutlinedButton(
+        key: const Key('d5-timeline-mix'),
+        onPressed: () {
+          try {
+            c.evaluateTimelineMix();
+          } catch (e) {
+            c.timelineMixBuffer = null;
+            c.timelineMixAudibleTracks = [];
+            c.timelineMixNote = '时间线离线混音失败：$e';
+            c.status(c.timelineMixNote!);
+          }
+        },
+        child: const Text('时间线离线混音求值'),
+      ),
+    );
+    if (c.timelineMixNote != null)
+      widgets.add(Text(c.timelineMixNote!, key: const Key('d5-timeline-mix-note')));
+    final selectedAudioTracks = <String>{
+      for (final clip in c.session.selected)
+        if (c.isAudioTrack(clip.trackId)) clip.trackId,
+    };
+    if (selectedAudioTracks.isEmpty) {
+      final firstAudio = c.session.tracks
+          .where((t) => c.isAudioTrack(t.id))
+          .firstOrNull;
+      if (firstAudio != null) selectedAudioTracks.add(firstAudio.id);
+    }
+    for (final track in c.session.tracks.where((t) => c.isAudioTrack(t.id))) {
+      if (selectedAudioTracks.contains(track.id)) {
+      final rows = c.mixerAutomationRows(track.id);
+      widgets.add(
+        Text(
+          rows.isEmpty
+              ? '${track.id} 音量自动化：无文档增益关键帧'
+              : '${track.id} 音量自动化：' +
+                  rows.map((r) => '${r['clipId']} @${r['localTime']} ${r['value']}dB ${r['interpolation']}').join('；'),
+          key: Key('d5-automation-${track.id}'),
+        ),
+      );
+      }
+      final stored = c.data['mixer'] is Map ? (c.data['mixer'] as Map)[track.id] : null;
+      final m = stored is Map ? stored : const {};
+      for (final spec in [
+        ('eqLowFreq', 'EQ 低频 Hz', 20.0, 500.0, 100.0),
+        ('eqLowGain', 'EQ 低频 dB', -24.0, 24.0, 0.0),
+        ('eqLowQ', 'EQ 低频 Q', 0.1, 10.0, 0.707),
+        ('eqMidFreq', 'EQ 中频 Hz', 200.0, 5000.0, 1000.0),
+        ('eqMidGain', 'EQ 中频 dB', -24.0, 24.0, 0.0),
+        ('eqMidQ', 'EQ 中频 Q', 0.1, 10.0, 1.0),
+        ('eqHighFreq', 'EQ 高频 Hz', 2000.0, 16000.0, 8000.0),
+        ('eqHighGain', 'EQ 高频 dB', -24.0, 24.0, 0.0),
+        ('eqHighQ', 'EQ 高频 Q', 0.1, 10.0, 0.707),
+        ('compThreshold', '压缩阈值 dB', -60.0, 0.0, -20.0),
+        ('compRatio', '压缩比率', 1.0, 20.0, 4.0),
+        ('compAttack', '压缩启动 ms', 0.1, 200.0, 10.0),
+        ('compRelease', '压缩释放 ms', 1.0, 1000.0, 100.0),
+        ('gateThreshold', '门限阈值 dB', -80.0, 0.0, -50.0),
+      ]) {
+        final key = spec.$1;
+        final value = (m[key] as num? ?? spec.$5).toDouble().clamp(spec.$3, spec.$4);
+        widgets.add(Text('${track.id} ${spec.$2} ${value.toStringAsFixed(2)}'));
+        widgets.add(
+          Slider(
+            key: Key('d5-mixer-${track.id}-$key'),
+            min: spec.$3,
+            max: spec.$4,
+            value: value,
+            onChangeStart: (_) => c.beginSliderGesture('mixer-${track.id}-$key'),
+            onChanged: (v) => c.setMixer(track.id, key, v),
+            onChangeEnd: (_) => c.endSliderGesture(),
+          ),
+        );
+      }
+    }
+    widgets.add(
+      const Text(
+        '音频降噪不可用：当前没有可用的降噪后端，未显示已处理。',
+        key: Key('d5-denoise-unavailable'),
       ),
     );
     widgets.add(
       OutlinedButton(
         key: const Key('pro-detect-beats'),
-        onPressed: c.detectBeats,
-        child: const Text('节拍踩点检测 → 时间线标记'),
+        onPressed: c.pcmLoader == null ? null : c.proposeBeatCandidates,
+        child: const Text('节拍检测 → 页内候选'),
       ),
     );
+    if (c.pcmLoader == null)
+      widgets.add(
+        const Text(
+          '未生成 PCM，未创建任何节拍候选',
+          key: Key('d5-beat-disabled'),
+        ),
+      );
+    for (var i = 0; i < c.beatCandidates.length; i++) {
+      final row = c.beatCandidates[i];
+      widgets.add(
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              '候选 ${row['timeUs']}µs · 置信度 ${row['confidence']}',
+              key: Key('d5-beat-candidate-$i'),
+            ),
+            TextButton(
+              key: Key('d5-beat-remove-$i'),
+              onPressed: () => c.removeBeatCandidate(i),
+              child: const Text('删除候选'),
+            ),
+          ],
+        ),
+      );
+    }
+    widgets.add(
+      OutlinedButton(
+        key: const Key('d5-beat-confirm'),
+        onPressed: c.confirmBeatCandidates,
+        child: const Text('确认写入节拍标记'),
+      ),
+    );
+    widgets.add(
+      SwitchListTile(
+        key: const Key('d5-two-pass-enable'),
+        title: const Text('混音页两遍 LUFS（默认关闭）'),
+        value: c.mixerTwoPassEnabled,
+        onChanged: c.setMixerTwoPassEnabled,
+      ),
+    );
+    widgets.add(
+      Wrap(
+        spacing: 6,
+        children: [
+          for (final target in const [-14.0, -16.0, -23.0])
+            ChoiceChip(
+              key: Key('d5-two-pass-target-${target.toInt()}'),
+              label: Text('${target.toInt()} LUFS'),
+              selected: c.mixerTwoPassTargetLufs == target,
+              onSelected: (_) => c.setMixerTwoPassTarget(target),
+            ),
+        ],
+      ),
+    );
+    widgets.add(
+      OutlinedButton(
+        key: const Key('d5-two-pass-run'),
+        onPressed: () {
+          try {
+            c.runMixerTwoPassLufs();
+          } catch (e) {
+            c.mixerTwoPassBuffer = null;
+            c.mixerTwoPassNote = '混音页两遍 LUFS 失败：$e';
+            c.status(c.mixerTwoPassNote!);
+          }
+        },
+        child: const Text('分析离线混音两遍 LUFS'),
+      ),
+    );
+    widgets.add(
+      const Text(
+        '该两遍测量尚未接入节目声音导出路径，接入前不宣称 P-020 或响度交付完成。',
+        key: Key('d5-two-pass-scope'),
+      ),
+    );
+    if (c.mixerTwoPassNote != null)
+      widgets.add(Text(c.mixerTwoPassNote!, key: const Key('d5-two-pass-note')));
     return widgets;
   }
 

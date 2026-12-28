@@ -5,9 +5,9 @@
 /// Pure Web-safe Flutter widget using only `material_ui`, `flutter/services`,
 /// and `EditingBayTokens`.
 /// Single source of truth is `ProfessionalWorkbenchController.nleDocument`.
-/// Audio mute/solo routes through `SetAudioTrackState`; video/caption track
-/// mute/solo is refused inline at admission with `FEATURE_NOT_IMPLEMENTED`
-/// (zero mutation, zero dialog). `syncLock` is never enabled and official
+/// Audio, video and caption track mute/solo route through the same
+/// setTrackMuteSolo command as the track header (inline, zero dialog).
+/// syncLock is never enabled and official
 /// limiter admission (`defaultExportUsesLimiter == false`) is untouched.
 library;
 
@@ -391,27 +391,23 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
     _MixerTrackRow track, {
     required bool toggleMute,
   }) {
-    if (track.kind != 'audio') {
-      _setFeedback(
-        'FEATURE_NOT_IMPLEMENTED：视频/字幕轨静音与独奏未开放（仅音频轨支持 SetAudioTrackState）',
-        isError: true,
-      );
-      return;
-    }
-
     final nextMuted = toggleMute ? !track.muted : track.muted;
     final nextSolo = toggleMute ? track.solo : !track.solo;
-    final outcome = widget.controller.applyDocumentEditOperation(
-      doc.SetAudioTrackState(
-        track.id,
-        muted: nextMuted,
-        solo: nextSolo,
-      ),
-      okMessage:
-          '已更新 ${track.name}：静音=${nextMuted ? "开" : "关"}，独奏=${nextSolo ? "开" : "关"}',
-      idPrefix: 'a5-track-ms',
+    widget.controller.setTrackMuteSolo(
+      track.id,
+      muted: nextMuted,
+      solo: nextSolo,
     );
-    _setFeedback(outcome.message, isError: !outcome.ok);
+    final current = widget.controller.session.tracks
+        .where((t) => t.id == track.id)
+        .firstOrNull;
+    final applied = current != null &&
+        current.muted == nextMuted &&
+        current.solo == nextSolo;
+    _setFeedback(
+      widget.controller.session.editMessage ?? '已更新轨道静音或独奏',
+      isError: !applied,
+    );
   }
 
   void _applyStaticGain(

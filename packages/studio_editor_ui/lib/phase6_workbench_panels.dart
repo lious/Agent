@@ -1403,6 +1403,7 @@ List<Widget> phase14ReviewCommentsWidgets(
 List<Widget> phase15AutoDuckingWidgets(ProfessionalWorkbenchController c) => [
   const Divider(),
   const Text('Phase 15 · 音频侧链闪避', key: Key('p15-duck-title')),
+  const Text('演示规划（固定 6.0 秒示例与 1.5–3.5 秒语音区间，不读取真实片段 PCM）', key: Key('d5-phase15-demo-duck')),
   Wrap(
     children: [
       for (final preset in audio.AutoDuckingPreset.catalog)
@@ -2766,6 +2767,7 @@ List<Widget> phase21LoudnessConformWidgets(
     onPressed: c.planLoudnessConform,
     child: const Text('规划响度合规'),
   ),
+  const Text('演示测量预设（非真实 PCM 响度）', key: Key('d5-conform-demo')),
   if (c.conformPlan != null)
     Text(
       '增益 ${c.conformPlan!.requiredGainDb.toStringAsFixed(3)} dB · '

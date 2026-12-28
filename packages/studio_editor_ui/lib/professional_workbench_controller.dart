@@ -2071,6 +2071,468 @@ class ProfessionalWorkbenchController {
     ).mix(buffers).master;
   }
 
+
+  audio.AudioBuffer? timelineMixBuffer;
+  String? timelineMixNote;
+  List<String> timelineMixAudibleTracks = [];
+  final List<Map<String, Object>> beatCandidates = [];
+  bool mixerTwoPassEnabled = false;
+  double mixerTwoPassTargetLufs = -14;
+  String? mixerTwoPassNote;
+  audio.AudioBuffer? mixerTwoPassBuffer;
+
+  Map<String, dynamic>? _storedNleJson() {
+    final stored = data['nleDocument'];
+    if (stored is Map) return Map<String, dynamic>.from(stored);
+    return null;
+  }
+
+  Map? _documentClipIn(Map<String, dynamic> json, String clipId) {
+    for (final seq in json['sequences'] as List? ?? const []) {
+      if (seq is! Map) continue;
+      for (final track in seq['tracks'] as List? ?? const []) {
+        if (track is! Map) continue;
+        for (final item in track['items'] as List? ?? const []) {
+          if (item is Map && item['id'] == clipId) return item;
+        }
+      }
+    }
+    return null;
+  }
+
+  Map? _clipGainEffect(String clipId) {
+    final json = _storedNleJson();
+    if (json == null) return null;
+    return _clipGainEffectIn(json, clipId);
+  }
+
+  Map? _clipGainEffectIn(Map<String, dynamic> json, String clipId) {
+    final clip = _documentClipIn(json, clipId);
+    if (clip == null) return null;
+    final ids = clip['effectIds'];
+    if (ids is! List) return null;
+    for (final id in ids) {
+      for (final effect in json['effects'] as List? ?? const []) {
+        if (effect is Map && effect['id'] == id && effect['type'] == 'gain') {
+          return effect;
+        }
+      }
+    }
+    return null;
+  }
+
+  bool clipGainKeyframesNonEmpty(String clipId) {
+    final effect = _clipGainEffect(clipId);
+    final keys = effect == null ? null : effect['keyframes'];
+    return keys is List && keys.isNotEmpty;
+  }
+
+  double clipStaticGainDbForMixer(WorkbenchClip clip) {
+    if (clipGainKeyframesNonEmpty(clip.id)) {
+      final effect = _clipGainEffect(clip.id);
+      final params = effect?['parameters'];
+      if (params is Map && params['gainDb'] is num) {
+        return (params['gainDb'] as num).toDouble();
+      }
+    }
+    return clip.gainDb;
+  }
+
+  double clipGainDbAtLocalSeconds(WorkbenchClip clip, double localSeconds) {
+    final effect = _clipGainEffect(clip.id);
+    final keys = effect == null ? null : effect['keyframes'];
+    if (effect == null || keys is! List || keys.isEmpty) {
+      return clip.gainDb;
+    }
+    // Non-empty document keyframes never fall back to the session clip gain.
+    return doc.gainDbAt(
+      effect,
+      doc.Q.of((localSeconds * 1000000).round(), 1000000),
+    );
+  }
+
+  List<Map<String, String>> mixerAutomationRows(String trackId) {
+    final rows = <Map<String, String>>[];
+    final json = _storedNleJson();
+    if (json == null) return rows;
+    for (final clip in session.clips.where((c) => c.trackId == trackId)) {
+      final effect = _clipGainEffectIn(json, clip.id);
+      final keys = effect == null ? null : effect['keyframes'];
+      if (keys is! List || keys.isEmpty) continue;
+      for (final key in keys) {
+        if (key is! Map) continue;
+        rows.add({
+          'clipId': clip.id,
+          'localTime': _mixerLocalTime(key['localTime']),
+          'value': '${key['value']}',
+          'interpolation': '${key['interpolation'] ?? 'linear'}',
+        });
+      }
+    }
+    return rows;
+  }
+
+  String _mixerLocalTime(Object? time) {
+    if (time is Map && time['n'] != null && time['d'] is num) {
+      final n = double.tryParse('${time['n']}');
+      final d = (time['d'] as num).toDouble();
+      if (n != null && d != 0) {
+        return '片段内 ${(n / d).toStringAsFixed(3)}s';
+      }
+    }
+    return '$time';
+  }
+
+  double _mixerNumber(Map m, String key, double fallback) {
+    final v = m[key];
+    return v is num && v.isFinite ? v.toDouble() : fallback;
+  }
+
+  audio.AudioBuffer? evaluateTimelineMix() {
+    timelineMixBuffer = null;
+    timelineMixAudibleTracks = [];
+    mixerTwoPassBuffer = null;
+    mixerTwoPassNote = null;
+    if (pcmLoader == null) {
+      timelineMixNote = '当前平台未注入 PCM 解码加载器，无法执行离线混音';
+      status(timelineMixNote!);
+      return null;
+    }
+    final audioTracks = session.tracks.where((t) => isAudioTrack(t.id)).toList();
+    final loaded = <WorkbenchClip>[];
+    for (final track in audioTracks) {
+      for (final clip in session.clips.where((c) => c.trackId == track.id)) {
+        if (pcm[clip.id] != null) loaded.add(clip);
+      }
+    }
+    if (loaded.isEmpty) {
+      timelineMixNote = '无 PCM 解码委托；峰值缓存不能还原真实 PCM';
+      status(timelineMixNote!);
+      return null;
+    }
+    final document = _storedNleJson();
+    final missingPcm = <String>[];
+    for (final track in audioTracks) {
+      for (final clip in session.clips.where((c) => c.trackId == track.id)) {
+        if (pcm[clip.id] != null) continue;
+        final item = document == null ? null : _documentClipIn(document, clip.id);
+        if (item != null && item['source'] == null) continue; // timeline gap
+        missingPcm.add(clip.id);
+      }
+    }
+    final sampleRate = pcm[loaded.first.id]!.sampleRate;
+    if (loaded.any((c) => pcm[c.id]!.sampleRate != sampleRate)) {
+      timelineMixNote = 'PCM 采样率不同，需显式重采样后再混音';
+      status(timelineMixNote!);
+      return null;
+    }
+    var endUs = 0;
+    for (final clip in loaded) {
+      if (clip.endUs > endUs) endUs = clip.endUs;
+    }
+    final frames = math.max(1, (endUs * sampleRate / 1e6).round());
+    final channels = math.max(2, pcm[loaded.first.id]!.channels);
+    final planes = [
+      for (var ch = 0; ch < channels; ch++) List<double>.filled(frames, 0),
+    ];
+    final audible = <String>[];
+    final trackBuffers = <String, List<List<double>>>{};
+    for (final track in audioTracks) {
+      if (!session.trackAudible(track.id)) continue;
+      final stored = data['mixer'] is Map ? (data['mixer'] as Map)[track.id] : null;
+      final m = stored is Map ? stored : const {};
+      final faderDb = _mixerNumber(m, 'gain', track.gainDb);
+      final pan = _mixerNumber(m, 'pan', 0).clamp(-1.0, 1.0);
+      final trackPlanes = [
+        for (var ch = 0; ch < channels; ch++) List<double>.filled(frames, 0),
+      ];
+      var any = false;
+      for (final clip in loaded.where((c) => c.trackId == track.id)) {
+        final buffer = pcm[clip.id]!;
+        final startFrame = (clip.startUs * sampleRate / 1e6).round();
+        final clipFrames = math.max(0, (clip.durationUs * sampleRate / 1e6).round());
+        final sourceStart = clip.sourceInUs * sampleRate / 1e6;
+        final effect = document == null
+            ? null
+            : _clipGainEffectIn(document, clip.id);
+        final keys = effect == null ? null : effect['keyframes'];
+        final useKeys = keys is List && keys.isNotEmpty;
+        final times = <double>[];
+        final values = <double>[];
+        final holds = <bool>[];
+        if (useKeys) {
+          final parsed = <(doc.Q, Map)>[];
+          for (final raw in keys) {
+            final point = raw as Map;
+            final interpolation = point['interpolation'];
+            if (interpolation != 'linear' && interpolation != 'hold') {
+              throw StateError('片段 ${clip.id} 的增益关键帧插值不支持：$interpolation');
+            }
+            parsed.add((
+              doc.Q.fromJson(
+                Map<String, dynamic>.from(point['localTime'] as Map),
+              ),
+              point,
+            ));
+          }
+          parsed.sort((a, b) => a.$1.compareTo(b.$1));
+          for (final point in parsed) {
+            times.add(point.$1.n.toDouble() / point.$1.d.toDouble());
+            values.add((point.$2['value'] as num).toDouble());
+            holds.add(point.$2['interpolation'] == 'hold');
+          }
+        }
+        final staticGain = math.pow(10, (faderDb + clip.gainDb) / 20).toDouble();
+        var segment = 1;
+        double? previousDb;
+        var previousGain = staticGain;
+        for (var i = 0; i < clipFrames; i++) {
+          final dest = startFrame + i;
+          if (dest < 0 || dest >= frames) continue;
+          final sourceIndex = (sourceStart + i * clip.rate).round();
+          if (sourceIndex < 0 || sourceIndex >= buffer.frames) continue;
+          var gain = staticGain;
+          if (useKeys) {
+            final localSeconds =
+                ((i / sampleRate) * 1000000).round() / 1000000;
+            double clipDb;
+            if (localSeconds <= times.first) {
+              clipDb = values.first;
+            } else {
+              while (segment < times.length &&
+                  localSeconds >= times[segment]) {
+                segment++;
+              }
+              if (segment == times.length) {
+                clipDb = values.last;
+              } else if (holds[segment - 1]) {
+                clipDb = values[segment - 1];
+              } else {
+                final left = segment - 1;
+                final alpha = (localSeconds - times[left]) /
+                    (times[segment] - times[left]);
+                clipDb = values[left] +
+                    (values[segment] - values[left]) * alpha;
+              }
+            }
+            if (previousDb != clipDb) {
+              previousGain = math.pow(10, (faderDb + clipDb) / 20).toDouble();
+              previousDb = clipDb;
+            }
+            gain = previousGain;
+          }
+          final leftGain = pan <= 0 ? 1.0 : math.cos(pan * math.pi / 2);
+          final rightGain = pan >= 0 ? 1.0 : math.cos(-pan * math.pi / 2);
+          for (var ch = 0; ch < channels; ch++) {
+            final srcCh = ch < buffer.channels ? ch : buffer.channels - 1;
+            var sample = buffer.planes[srcCh][sourceIndex] * gain;
+            if (channels >= 2) {
+              if (ch == 0) sample *= leftGain;
+              if (ch == 1) sample *= rightGain;
+            }
+            trackPlanes[ch][dest] += sample;
+          }
+          any = true;
+        }
+      }
+      if (!any) continue;
+      var processed = audio.AudioBuffer(sampleRate: sampleRate, planes: trackPlanes);
+      if (m['eq'] == true) {
+        processed = audio.ThreeBandParametricEq(
+          sampleRate: sampleRate,
+          low: audio.EqBandSettings(
+            type: audio.EqBandType.lowShelf,
+            frequencyHz: _mixerNumber(m, 'eqLowFreq', 100),
+            gainDb: _mixerNumber(m, 'eqLowGain', 0),
+            q: _mixerNumber(m, 'eqLowQ', 0.707),
+          ),
+          mid: audio.EqBandSettings(
+            type: audio.EqBandType.midPeak,
+            frequencyHz: _mixerNumber(m, 'eqMidFreq', 1000),
+            gainDb: _mixerNumber(m, 'eqMidGain', 0),
+            q: _mixerNumber(m, 'eqMidQ', 1),
+          ),
+          high: audio.EqBandSettings(
+            type: audio.EqBandType.highShelf,
+            frequencyHz: _mixerNumber(m, 'eqHighFreq', 8000),
+            gainDb: _mixerNumber(m, 'eqHighGain', 0),
+            q: _mixerNumber(m, 'eqHighQ', 0.707),
+          ),
+        ).processBuffer(processed);
+      }
+      if (m['compressor'] == true) {
+        processed = audio.DynamicsCompressor(
+          sampleRate: sampleRate,
+          thresholdDb: _mixerNumber(m, 'compThreshold', -20),
+          ratio: _mixerNumber(m, 'compRatio', 4),
+          attackMs: _mixerNumber(m, 'compAttack', 10),
+          releaseMs: _mixerNumber(m, 'compRelease', 100),
+        ).processBuffer(processed);
+      }
+      if (m['gate'] == true) {
+        processed = audio.NoiseGate(
+          sampleRate: sampleRate,
+          thresholdDb: _mixerNumber(m, 'gateThreshold', -50),
+        ).processBuffer(processed);
+      }
+      trackBuffers[track.id] = processed.planes;
+      audible.add(track.id);
+    }
+    if (data['ducking'] == true && trackBuffers.length >= 2) {
+      final keys = trackBuffers.keys.toList();
+      final bed = audio.AudioBuffer(sampleRate: sampleRate, planes: trackBuffers[keys.first]!);
+      final voice = audio.AudioBuffer(sampleRate: sampleRate, planes: trackBuffers[keys[1]]!);
+      trackBuffers[keys.first] = audio.AutoDuckingProcessor(
+        sampleRate: sampleRate,
+      ).process(program: bed, sidechain: voice).$1.planes;
+    }
+    for (final planesOfTrack in trackBuffers.values) {
+      for (var ch = 0; ch < channels; ch++) {
+        final src = planesOfTrack[ch < planesOfTrack.length ? ch : planesOfTrack.length - 1];
+        for (var i = 0; i < frames && i < src.length; i++) {
+          planes[ch][i] += src[i];
+        }
+      }
+    }
+    final mixed = audio.AudioBuffer(sampleRate: sampleRate, planes: planes);
+    timelineMixBuffer = mixed;
+    timelineMixAudibleTracks = audible;
+    final reading = audio.LoudnessMeter().analyze(mixed);
+    var peak = 0.0;
+    var sumSq = 0.0;
+    var count = 0;
+    for (final plane in mixed.planes) {
+      for (final sample in plane) {
+        final a = sample.abs();
+        if (a > peak) peak = a;
+        sumSq += sample * sample;
+        count++;
+      }
+    }
+    final rms = count == 0 ? 0.0 : math.sqrt(sumSq / count);
+    timelineMixNote =
+        '时间线离线混音：时长=${(frames / sampleRate).toStringAsFixed(3)}s · '
+        '峰值=${peak.toStringAsFixed(4)} · RMS=${rms.toStringAsFixed(4)} · '
+        '积分响度=${reading.integratedLufs?.toStringAsFixed(2) ?? '无'} LUFS · '
+        '可听轨=${audible.join(',')} · '
+        '仅混音页离线求值，未连接设备播放，未进入节目预览与导出';
+    if (missingPcm.isNotEmpty) {
+      timelineMixNote = '$timelineMixNote · 未加载 PCM 的片段：'
+          '${missingPcm.join(',')}；无 PCM 解码委托；峰值缓存不能还原真实 PCM';
+    }
+    status(timelineMixNote!);
+    return mixed;
+  }
+
+  void proposeBeatCandidates() {
+    beatCandidates.clear();
+    if (pcmLoader == null) {
+      status('未生成 PCM，未创建任何节拍候选');
+      return;
+    }
+    final c = clip;
+    final b = c == null ? null : pcm[c.id];
+    if (c == null || b == null) {
+      status('未生成 PCM，未创建任何节拍候选');
+      return;
+    }
+    try {
+      final hits = audio.BeatMarkerDetector().detect(b);
+      for (final h in hits) {
+        final timeUs = c.startUs +
+            ((h.timeSeconds - c.sourceInUs / 1e6) / c.rate * 1e6).round();
+        if (timeUs < c.startUs || timeUs > c.endUs) continue;
+        beatCandidates.add({
+          'timeUs': timeUs,
+          'confidence': h.confidence,
+        });
+      }
+      status('节拍候选 ${beatCandidates.length} 个，确认前不写入标记');
+    } catch (e) {
+      status('节拍检测失败：$e');
+    }
+  }
+
+  void removeBeatCandidate(int index) {
+    if (index < 0 || index >= beatCandidates.length) return;
+    beatCandidates.removeAt(index);
+    status('已删除节拍候选，未写入标记');
+  }
+
+  void confirmBeatCandidates() {
+    if (beatCandidates.isEmpty) {
+      status('没有可确认的节拍候选，标记未改动');
+      return;
+    }
+    final detected = [
+      for (final row in beatCandidates) row['timeUs'] as int,
+    ];
+    final markers = {...session.markers, ...detected}.toList()..sort();
+    session.commitProfessional(
+      data,
+      markers: markers,
+      message: '已确认写入节拍标记：${detected.length} 个',
+    );
+    beatCandidates.clear();
+  }
+
+  void setMixerTwoPassEnabled(bool enabled) {
+    mixerTwoPassEnabled = enabled;
+    if (!enabled) {
+      mixerTwoPassNote = '混音页两遍 LUFS 已关闭，保留手工增益';
+      mixerTwoPassBuffer = null;
+    }
+    session.bumpClosedItems();
+  }
+
+  void setMixerTwoPassTarget(double target) {
+    mixerTwoPassTargetLufs = target;
+    session.bumpClosedItems();
+  }
+
+  void runMixerTwoPassLufs() {
+    if (!mixerTwoPassEnabled) {
+      mixerTwoPassNote = '混音页两遍 LUFS 默认关闭，未处理离线混音 PCM';
+      status(mixerTwoPassNote!);
+      return;
+    }
+    // Always analyze the current timeline mix, not an earlier cached result.
+    final mixed = evaluateTimelineMix();
+    if (mixed == null) {
+      mixerTwoPassNote = timelineMixNote;
+      return;
+    }
+    final meter = audio.LoudnessMeter();
+    final pass1 = meter.analyze(mixed);
+    final measured = pass1.integratedLufs;
+    if (measured == null || !measured.isFinite) {
+      mixerTwoPassNote = '离线混音积分响度不可测，未施加标准化';
+      status(mixerTwoPassNote!);
+      return;
+    }
+    final gainDb = mixerTwoPassTargetLufs - measured;
+    final gain = math.pow(10, gainDb / 20).toDouble();
+    final gained = audio.AudioBuffer(
+      sampleRate: mixed.sampleRate,
+      planes: [
+        for (final plane in mixed.planes)
+          [for (final sample in plane) sample * gain],
+      ],
+    );
+    const ceiling = -1.0;
+    final limited = audio.TruePeakLimiterNode(ceilingDbTp: ceiling).process(gained).$1;
+    final pass2 = meter.analyze(limited);
+    mixerTwoPassBuffer = limited;
+    mixerTwoPassNote =
+        '混音页两遍 LUFS：第一遍=${measured.toStringAsFixed(2)} LUFS · '
+        '目标=${mixerTwoPassTargetLufs.toStringAsFixed(1)} · '
+        '施加增益=${gainDb.toStringAsFixed(2)} dB · '
+        '第二遍=${pass2.integratedLufs?.toStringAsFixed(2) ?? '无'} LUFS · '
+        'true-peak=${pass2.truePeakDbTp?.toStringAsFixed(2) ?? '无'} dBTP · '
+        '上限=$ceiling dBTP · 尚未接入节目声音导出路径';
+    status(mixerTwoPassNote!);
+  }
+
   void setMixer(String track, String key, Object value) {
     if (session.hasActivePanelSession) {
       final live = session.professionalPanelPreview;
@@ -2105,29 +2567,7 @@ class ProfessionalWorkbenchController {
     'ducking': enabled,
   }, message: enabled ? '闪避开启：需双路真实 PCM' : '闪避关闭');
   void detectBeats() {
-    final c = clip, b = pcm[clipId];
-    if (c == null || b == null) {
-      status('未生成 PCM，未创建任何节拍标记');
-      return;
-    }
-    try {
-      final hits = audio.BeatMarkerDetector().detect(b);
-      final detected = hits
-          .map(
-            (h) =>
-                c.startUs +
-                ((h.timeSeconds - c.sourceInUs / 1e6) / c.rate * 1e6).round(),
-          )
-          .where((m) => m >= c.startUs && m <= c.endUs);
-      final markers = {...session.markers, ...detected}.toList()..sort();
-      session.commitProfessional(
-        data,
-        markers: markers,
-        message: '真实 PCM 节拍检测：${hits.length} 个候选标记（非人工节拍真值）',
-      );
-    } catch (e) {
-      status('节拍检测失败：$e');
-    }
+    proposeBeatCandidates();
   }
 
   void syncAudio() {
@@ -5741,7 +6181,7 @@ drm
     autoDuckPlan = plan;
     autoDuckAudit = audit;
     autoDuckNote =
-        '侧链闪避：preset=${preset.id} · ${preset.nameZh} · '
+        '演示规划（固定 6.0 秒示例与 1.5–3.5 秒语音区间，不读取真实片段 PCM）· 侧链闪避：preset=${preset.id} · ${preset.nameZh} · '
         'duck=${spec.duckAmountDb.toStringAsFixed(1)}dB · '
         'headroom=${audit.duckingHeadroomDb.toStringAsFixed(1)}dB · '
         'snrDucked=${audit.snrDuckedDb.toStringAsFixed(1)}dB · '
@@ -5754,7 +6194,7 @@ drm
       'status': audit.status.id,
       'sidechainFilterGraph': plan.sidechainFilterGraph,
     };
-    session.commitProfessional(d, message: '已编译音频侧链闪避规划');
+    // D5: Phase 15 demo ducking stays out of undo history.
     status(autoDuckNote!);
   }
 
@@ -7640,7 +8080,7 @@ drm
     );
     final plan = conformPlan!;
     conformNote =
-        '响度合规：preset=${plan.preset.id.id} · '
+        '演示测量预设（非真实 PCM 响度）· 响度合规：preset=${plan.preset.id.id} · '
         'gain=${plan.requiredGainDb.toStringAsFixed(3)} dB · '
         'I=${plan.estimate.estimatedIntegratedLufs.toStringAsFixed(3)} LUFS · '
         'TP=${plan.estimate.estimatedTruePeakDbTp.toStringAsFixed(3)} dBTP · '
@@ -7652,7 +8092,7 @@ drm
       'estimatedI': plan.estimate.estimatedIntegratedLufs,
       'estimatedTp': plan.estimate.estimatedTruePeakDbTp,
     };
-    session.commitProfessional(d, message: '已规划节目响度合规（未运行 FFmpeg）');
+    // D5: demo loudness preset stays out of undo history.
     status(conformNote!);
   }
 
