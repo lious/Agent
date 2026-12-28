@@ -5,6 +5,8 @@
 /// NeRF/3DGS, maskWipe, assetLuma, assetAlpha, or I-007.
 library;
 
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_editor_ui/l10n/accessibility_actions.dart';
 import 'package:studio_editor_ui/l10n/semantic_tree.dart';
@@ -1595,4 +1597,609 @@ LiveEvaluatedFrame evaluateLiveFrame({
     activeTransition: active,
     autoTransitionProgress: autoP,
   );
+}
+
+// ---------------------------------------------------------------------------
+// P-030: Named Workspace Layout Persistence (local user preference only,
+// never stored inside project files; zero dart:io).
+// ---------------------------------------------------------------------------
+
+const int kWorkspaceLayoutsSchemaVersion = 1;
+const String kNativeWorkspaceLayoutsFileName = 'workspace_layouts.json';
+const String kWebWorkspaceLayoutsStorageKey = 'studio.workspaceLayouts.v1';
+const double kDefaultWorkspaceLeftRailWidth = 280.0;
+const double kDefaultWorkspaceRightInspectorWidth = 320.0;
+
+/// Storage backend classification for local workspace layout preferences.
+enum WorkspaceLayoutStorageMode {
+  /// Native desktop (Linux / macOS / Windows): host-injected preference port
+  /// reading/writing `workspace_layouts.json` in the local app config dir.
+  nativeConfigFile,
+
+  /// Web (`apps/studio_web`): browser `localStorage` under key
+  /// `studio.workspaceLayouts.v1` (may be cleared by browser, no cross-device sync).
+  webLocalStorage,
+
+  /// No storage port injected: in-session memory only.
+  memoryOnly,
+}
+
+/// Host-injected lightweight preference storage port for named workspace
+/// layouts. This package never imports `dart:io`.
+abstract interface class WorkspaceLayoutStoragePort {
+  WorkspaceLayoutStorageMode get storageMode;
+  String? readRawJson();
+  void writeRawJson(String jsonText);
+}
+
+/// In-memory [WorkspaceLayoutStoragePort] for tests and non-IO hosts.
+final class InMemoryWorkspaceLayoutStoragePort
+    implements WorkspaceLayoutStoragePort {
+  InMemoryWorkspaceLayoutStoragePort({
+    this.storageMode = WorkspaceLayoutStorageMode.nativeConfigFile,
+    String? initialJson,
+  }) : rawJson = initialJson;
+
+  @override
+  final WorkspaceLayoutStorageMode storageMode;
+
+  String? rawJson;
+
+  @override
+  String? readRawJson() => rawJson;
+
+  @override
+  void writeRawJson(String jsonText) {
+    rawJson = jsonText;
+  }
+}
+
+/// A named workspace layout record (built-in preset or user-saved custom layout).
+final class SavedWorkspaceLayout {
+  const SavedWorkspaceLayout({
+    required this.id,
+    required this.name,
+    required this.basePreset,
+    required this.leftRailWidth,
+    required this.rightInspectorWidth,
+    required this.leftCollapsed,
+    required this.rightCollapsed,
+    this.isBuiltIn = false,
+  });
+
+  factory SavedWorkspaceLayout.builtIn(
+    WorkbenchWorkspacePreset preset, {
+    double defaultLeftRailWidth = kDefaultWorkspaceLeftRailWidth,
+    double defaultRightInspectorWidth = kDefaultWorkspaceRightInspectorWidth,
+  }) {
+    return SavedWorkspaceLayout(
+      id: preset.id,
+      name: preset.label,
+      basePreset: preset,
+      leftRailWidth: defaultLeftRailWidth,
+      rightInspectorWidth: defaultRightInspectorWidth,
+      leftCollapsed: false,
+      rightCollapsed: false,
+      isBuiltIn: true,
+    );
+  }
+
+  final String id;
+  final String name;
+  final WorkbenchWorkspacePreset basePreset;
+  final double leftRailWidth;
+  final double rightInspectorWidth;
+  final bool leftCollapsed;
+  final bool rightCollapsed;
+  final bool isBuiltIn;
+
+  SavedWorkspaceLayout copyWith({
+    String? id,
+    String? name,
+    WorkbenchWorkspacePreset? basePreset,
+    double? leftRailWidth,
+    double? rightInspectorWidth,
+    bool? leftCollapsed,
+    bool? rightCollapsed,
+    bool? isBuiltIn,
+  }) {
+    return SavedWorkspaceLayout(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      basePreset: basePreset ?? this.basePreset,
+      leftRailWidth: leftRailWidth ?? this.leftRailWidth,
+      rightInspectorWidth: rightInspectorWidth ?? this.rightInspectorWidth,
+      leftCollapsed: leftCollapsed ?? this.leftCollapsed,
+      rightCollapsed: rightCollapsed ?? this.rightCollapsed,
+      isBuiltIn: isBuiltIn ?? this.isBuiltIn,
+    );
+  }
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'id': id,
+    'name': name,
+    'basePreset': basePreset.id,
+    'leftRailWidth': leftRailWidth,
+    'rightInspectorWidth': rightInspectorWidth,
+    'leftCollapsed': leftCollapsed,
+    'rightCollapsed': rightCollapsed,
+  };
+
+  static SavedWorkspaceLayout? tryFromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final id = raw['id'];
+    final name = raw['name'];
+    final presetId = raw['basePreset'];
+    final leftW = raw['leftRailWidth'];
+    final rightW = raw['rightInspectorWidth'];
+    final leftCol = raw['leftCollapsed'];
+    final rightCol = raw['rightCollapsed'];
+    if (id is! String || id.trim().isEmpty) return null;
+    if (name is! String || name.trim().isEmpty) return null;
+    if (presetId is! String) return null;
+    if (leftW is! num || !leftW.isFinite || leftW < 0) return null;
+    if (rightW is! num || !rightW.isFinite || rightW < 0) return null;
+    if (leftCol is! bool || rightCol is! bool) return null;
+    WorkbenchWorkspacePreset? preset;
+    for (final p in WorkbenchWorkspacePreset.values) {
+      if (p.id == presetId) {
+        preset = p;
+        break;
+      }
+    }
+    if (preset == null) return null;
+    return SavedWorkspaceLayout(
+      id: id,
+      name: name,
+      basePreset: preset,
+      leftRailWidth: leftW.toDouble().clamp(120.0, 960.0),
+      rightInspectorWidth: rightW.toDouble().clamp(140.0, 960.0),
+      leftCollapsed: leftCol,
+      rightCollapsed: rightCol,
+      isBuiltIn: false,
+    );
+  }
+}
+
+/// Persisted JSON document for local workspace layouts (`schemaVersion: 1`).
+final class WorkspaceLayoutStoreDocument {
+  const WorkspaceLayoutStoreDocument({
+    this.schemaVersion = kWorkspaceLayoutsSchemaVersion,
+    this.lastActiveLayoutId = 'edit',
+    this.layouts = const [],
+  });
+
+  final int schemaVersion;
+  final String lastActiveLayoutId;
+  final List<SavedWorkspaceLayout> layouts;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'schemaVersion': schemaVersion,
+    'lastActiveLayoutId': lastActiveLayoutId,
+    'layouts': [for (final l in layouts) l.toJson()],
+  };
+
+  String encodeJson() => jsonEncode(toJson());
+
+  static ({WorkspaceLayoutStoreDocument document, String? warning}) decodeJson(
+    String rawJson,
+  ) {
+    try {
+      final decoded = jsonDecode(rawJson);
+      if (decoded is! Map) {
+        return (
+          document: const WorkspaceLayoutStoreDocument(),
+          warning: '布局配置损坏，已回退默认 Edit 布局',
+        );
+      }
+      final version = decoded['schemaVersion'];
+      if (version is! int || version != kWorkspaceLayoutsSchemaVersion) {
+        return (
+          document: const WorkspaceLayoutStoreDocument(),
+          warning:
+              '布局配置 schema 版本不兼容（期望 $kWorkspaceLayoutsSchemaVersion），已回退默认 Edit 布局',
+        );
+      }
+      final rawLayouts = decoded['layouts'];
+      if (rawLayouts is! List) {
+        return (
+          document: const WorkspaceLayoutStoreDocument(),
+          warning: '布局配置缺少有效列表，已回退默认 Edit 布局',
+        );
+      }
+      final builtInIds = {for (final p in WorkbenchWorkspacePreset.values) p.id};
+      final parsedLayouts = <SavedWorkspaceLayout>[];
+      final seenIds = <String>{};
+      for (final item in rawLayouts) {
+        final parsed = SavedWorkspaceLayout.tryFromJson(item);
+        if (parsed == null) {
+          return (
+            document: const WorkspaceLayoutStoreDocument(),
+            warning: '布局配置条目损坏，已回退默认 Edit 布局',
+          );
+        }
+        if (builtInIds.contains(parsed.id) || !seenIds.add(parsed.id)) {
+          continue;
+        }
+        parsedLayouts.add(parsed);
+      }
+      final rawActive = decoded['lastActiveLayoutId'];
+      final validIds = {...builtInIds, ...seenIds};
+      if (rawActive is! String || !validIds.contains(rawActive)) {
+        return (
+          document: WorkspaceLayoutStoreDocument(
+            schemaVersion: kWorkspaceLayoutsSchemaVersion,
+            lastActiveLayoutId: WorkbenchWorkspacePreset.edit.id,
+            layouts: parsedLayouts,
+          ),
+          warning: '上次使用的布局已不存在，已回退默认 Edit 布局',
+        );
+      }
+      return (
+        document: WorkspaceLayoutStoreDocument(
+          schemaVersion: kWorkspaceLayoutsSchemaVersion,
+          lastActiveLayoutId: rawActive,
+          layouts: parsedLayouts,
+        ),
+        warning: null,
+      );
+    } catch (_) {
+      return (
+        document: const WorkspaceLayoutStoreDocument(),
+        warning: '布局配置 JSON 损坏，已回退默认 Edit 布局',
+      );
+    }
+  }
+}
+
+/// Manages the 5 built-in presets plus user-saved named workspace layouts in
+/// local user preference storage (never following project files).
+final class WorkspaceLayoutController extends ChangeNotifier {
+  WorkspaceLayoutController({
+    this.storage,
+    this.defaultLeftRailWidth = kDefaultWorkspaceLeftRailWidth,
+    this.defaultRightInspectorWidth = kDefaultWorkspaceRightInspectorWidth,
+  }) {
+    restoreFromStorage();
+  }
+
+  final WorkspaceLayoutStoragePort? storage;
+  final double defaultLeftRailWidth;
+  final double defaultRightInspectorWidth;
+
+  final List<SavedWorkspaceLayout> _customLayouts = [];
+  String _activeLayoutId = WorkbenchWorkspacePreset.edit.id;
+  WorkbenchWorkspacePreset _basePreset = WorkbenchWorkspacePreset.edit;
+  double _leftRailWidth = kDefaultWorkspaceLeftRailWidth;
+  double _rightInspectorWidth = kDefaultWorkspaceRightInspectorWidth;
+  bool _leftCollapsed = false;
+  bool _rightCollapsed = false;
+  String? _statusMessage;
+  String? _pendingOverwriteName;
+
+  WorkspaceLayoutStorageMode get storageMode =>
+      storage?.storageMode ?? WorkspaceLayoutStorageMode.memoryOnly;
+
+  String get storageNotice => switch (storageMode) {
+    WorkspaceLayoutStorageMode.memoryOnly => '未配置本机布局存储，重开后不保留',
+    WorkspaceLayoutStorageMode.webLocalStorage =>
+      'Web 布局保存在浏览器 localStorage（$kWebWorkspaceLayoutsStorageKey），可能被浏览器清理、不跨设备同步',
+    WorkspaceLayoutStorageMode.nativeConfigFile =>
+      '本机布局保存在应用配置目录 $kNativeWorkspaceLayoutsFileName（不随工程文件保存）',
+  };
+
+  List<SavedWorkspaceLayout> get builtInLayouts => [
+    for (final p in WorkbenchWorkspacePreset.values)
+      SavedWorkspaceLayout.builtIn(
+        p,
+        defaultLeftRailWidth: defaultLeftRailWidth,
+        defaultRightInspectorWidth: defaultRightInspectorWidth,
+      ),
+  ];
+
+  List<SavedWorkspaceLayout> get customLayouts =>
+      List.unmodifiable(_customLayouts);
+
+  List<SavedWorkspaceLayout> get allLayouts => [
+    ...builtInLayouts,
+    ..._customLayouts,
+  ];
+
+  String get activeLayoutId => _activeLayoutId;
+  WorkbenchWorkspacePreset get basePreset => _basePreset;
+  double get leftRailWidth => _leftRailWidth;
+  double get rightInspectorWidth => _rightInspectorWidth;
+  bool get leftCollapsed => _leftCollapsed;
+  bool get rightCollapsed => _rightCollapsed;
+  String? get statusMessage => _statusMessage;
+  String? get pendingOverwriteName => _pendingOverwriteName;
+
+  bool isBuiltInId(String id) =>
+      WorkbenchWorkspacePreset.values.any((p) => p.id == id);
+
+  bool get isActiveBuiltIn => isBuiltInId(_activeLayoutId);
+
+  SavedWorkspaceLayout get activeLayout {
+    for (final l in allLayouts) {
+      if (l.id == _activeLayoutId) return l;
+    }
+    return SavedWorkspaceLayout.builtIn(
+      WorkbenchWorkspacePreset.edit,
+      defaultLeftRailWidth: defaultLeftRailWidth,
+      defaultRightInspectorWidth: defaultRightInspectorWidth,
+    );
+  }
+
+  SavedWorkspaceLayout? _findById(String id) {
+    for (final l in allLayouts) {
+      if (l.id == id) return l;
+    }
+    return null;
+  }
+
+  void _applyLayout(SavedWorkspaceLayout layout) {
+    _activeLayoutId = layout.id;
+    _basePreset = layout.basePreset;
+    _leftRailWidth = layout.leftRailWidth;
+    _rightInspectorWidth = layout.rightInspectorWidth;
+    _leftCollapsed = layout.leftCollapsed;
+    _rightCollapsed = layout.rightCollapsed;
+  }
+
+  void _persist() {
+    final port = storage;
+    if (port == null) return;
+    final doc = WorkspaceLayoutStoreDocument(
+      schemaVersion: kWorkspaceLayoutsSchemaVersion,
+      lastActiveLayoutId: _activeLayoutId,
+      layouts: List.unmodifiable(_customLayouts),
+    );
+    port.writeRawJson(doc.encodeJson());
+  }
+
+  /// Restores local workspace layouts and `lastActiveLayoutId` from local
+  /// preference storage. Falls back to `edit` on missing, corrupt, or
+  /// incompatible schema records.
+  void restoreFromStorage() {
+    _pendingOverwriteName = null;
+    final port = storage;
+    if (port == null) {
+      _customLayouts.clear();
+      _applyLayout(
+        SavedWorkspaceLayout.builtIn(
+          WorkbenchWorkspacePreset.edit,
+          defaultLeftRailWidth: defaultLeftRailWidth,
+          defaultRightInspectorWidth: defaultRightInspectorWidth,
+        ),
+      );
+      _statusMessage = storageNotice;
+      notifyListeners();
+      return;
+    }
+    final raw = port.readRawJson();
+    if (raw == null || raw.trim().isEmpty) {
+      _customLayouts.clear();
+      _applyLayout(
+        SavedWorkspaceLayout.builtIn(
+          WorkbenchWorkspacePreset.edit,
+          defaultLeftRailWidth: defaultLeftRailWidth,
+          defaultRightInspectorWidth: defaultRightInspectorWidth,
+        ),
+      );
+      _statusMessage = null;
+      notifyListeners();
+      return;
+    }
+    final result = WorkspaceLayoutStoreDocument.decodeJson(raw);
+    _customLayouts
+      ..clear()
+      ..addAll(result.document.layouts);
+    final target =
+        _findById(result.document.lastActiveLayoutId) ??
+        SavedWorkspaceLayout.builtIn(
+          WorkbenchWorkspacePreset.edit,
+          defaultLeftRailWidth: defaultLeftRailWidth,
+          defaultRightInspectorWidth: defaultRightInspectorWidth,
+        );
+    _applyLayout(target);
+    _statusMessage = result.warning;
+    notifyListeners();
+  }
+
+  /// Preserves local `lastActiveLayoutId` when switching projects: workspace
+  /// layouts belong to local user preferences, never to project files.
+  void onProjectSwitched(String? projectId) {
+    final target = _findById(_activeLayoutId);
+    if (target != null) {
+      _applyLayout(target);
+    } else {
+      restoreFromStorage();
+    }
+    notifyListeners();
+  }
+
+  bool selectLayout(String id) {
+    final target = _findById(id);
+    if (target == null) {
+      _applyLayout(
+        SavedWorkspaceLayout.builtIn(
+          WorkbenchWorkspacePreset.edit,
+          defaultLeftRailWidth: defaultLeftRailWidth,
+          defaultRightInspectorWidth: defaultRightInspectorWidth,
+        ),
+      );
+      _statusMessage = '布局不存在，已回退默认 Edit 布局';
+      _pendingOverwriteName = null;
+      _persist();
+      notifyListeners();
+      return false;
+    }
+    _applyLayout(target);
+    _pendingOverwriteName = null;
+    _statusMessage = '已切换布局：${target.name}';
+    _persist();
+    notifyListeners();
+    return true;
+  }
+
+  void updateLiveGeometry({
+    double? leftRailWidth,
+    double? rightInspectorWidth,
+    bool? leftCollapsed,
+    bool? rightCollapsed,
+    WorkbenchWorkspacePreset? basePreset,
+  }) {
+    var changed = false;
+    if (leftRailWidth != null &&
+        leftRailWidth.isFinite &&
+        (leftRailWidth - _leftRailWidth).abs() > 0.5) {
+      _leftRailWidth = leftRailWidth.clamp(120.0, 960.0);
+      changed = true;
+    }
+    if (rightInspectorWidth != null &&
+        rightInspectorWidth.isFinite &&
+        (rightInspectorWidth - _rightInspectorWidth).abs() > 0.5) {
+      _rightInspectorWidth = rightInspectorWidth.clamp(140.0, 960.0);
+      changed = true;
+    }
+    if (leftCollapsed != null && leftCollapsed != _leftCollapsed) {
+      _leftCollapsed = leftCollapsed;
+      changed = true;
+    }
+    if (rightCollapsed != null && rightCollapsed != _rightCollapsed) {
+      _rightCollapsed = rightCollapsed;
+      changed = true;
+    }
+    if (basePreset != null && basePreset != _basePreset) {
+      _basePreset = basePreset;
+      changed = true;
+    }
+    if (changed) notifyListeners();
+  }
+
+  SavedWorkspaceLayout? findCustomByName(String rawName) {
+    final trimmed = rawName.trim();
+    if (trimmed.isEmpty) return null;
+    for (final l in _customLayouts) {
+      if (l.name.toLowerCase() == trimmed.toLowerCase()) return l;
+    }
+    return null;
+  }
+
+  bool hasCustomLayoutNamed(String rawName) => findCustomByName(rawName) != null;
+
+  /// Saves current geometry as a named layout. If a custom layout with the
+  /// same name exists and [allowOverwrite] is false, records
+  /// [pendingOverwriteName] for inline confirmation instead of overwriting.
+  bool saveCurrentLayout(String rawName, {bool allowOverwrite = false}) {
+    final trimmed = rawName.trim();
+    if (trimmed.isEmpty) {
+      _statusMessage = '请输入布局名称';
+      notifyListeners();
+      return false;
+    }
+    for (final p in WorkbenchWorkspacePreset.values) {
+      if (p.id.toLowerCase() == trimmed.toLowerCase() ||
+          p.label.toLowerCase() == trimmed.toLowerCase()) {
+        _statusMessage = '不能覆盖内置预设名称「${p.label}」';
+        notifyListeners();
+        return false;
+      }
+    }
+    final existing = findCustomByName(trimmed);
+    if (existing != null && !allowOverwrite) {
+      _pendingOverwriteName = existing.name;
+      _statusMessage = '已存在同名布局「${existing.name}」，请确认是否覆盖';
+      notifyListeners();
+      return false;
+    }
+    final id = existing?.id ?? _makeCustomId(trimmed);
+    final saved = SavedWorkspaceLayout(
+      id: id,
+      name: trimmed,
+      basePreset: _basePreset,
+      leftRailWidth: _leftRailWidth,
+      rightInspectorWidth: _rightInspectorWidth,
+      leftCollapsed: _leftCollapsed,
+      rightCollapsed: _rightCollapsed,
+      isBuiltIn: false,
+    );
+    if (existing != null) {
+      final idx = _customLayouts.indexWhere((l) => l.id == existing.id);
+      _customLayouts[idx] = saved;
+    } else {
+      _customLayouts.add(saved);
+    }
+    _activeLayoutId = saved.id;
+    _pendingOverwriteName = null;
+    _statusMessage = existing != null
+        ? '已覆盖布局：${saved.name}'
+        : '已保存布局：${saved.name}';
+    _persist();
+    notifyListeners();
+    return true;
+  }
+
+  void cancelPendingOverwrite() {
+    if (_pendingOverwriteName == null) return;
+    _pendingOverwriteName = null;
+    _statusMessage = '已取消覆盖';
+    notifyListeners();
+  }
+
+  /// Deletes a user-saved custom layout. The 5 built-in presets cannot be deleted.
+  bool deleteLayout(String id) {
+    if (isBuiltInId(id)) {
+      _statusMessage = '内置预设不可删除';
+      notifyListeners();
+      return false;
+    }
+    final idx = _customLayouts.indexWhere((l) => l.id == id);
+    if (idx < 0) return false;
+    final removed = _customLayouts.removeAt(idx);
+    if (_activeLayoutId == id) {
+      _applyLayout(
+        SavedWorkspaceLayout.builtIn(
+          WorkbenchWorkspacePreset.edit,
+          defaultLeftRailWidth: defaultLeftRailWidth,
+          defaultRightInspectorWidth: defaultRightInspectorWidth,
+        ),
+      );
+    }
+    _pendingOverwriteName = null;
+    _statusMessage = '已删除布局：${removed.name}';
+    _persist();
+    notifyListeners();
+    return true;
+  }
+
+  /// Resets to the built-in `edit` preset and clears collapse states.
+  void resetToDefaultLayout() {
+    _applyLayout(
+      SavedWorkspaceLayout.builtIn(
+        WorkbenchWorkspacePreset.edit,
+        defaultLeftRailWidth: defaultLeftRailWidth,
+        defaultRightInspectorWidth: defaultRightInspectorWidth,
+      ),
+    );
+    _pendingOverwriteName = null;
+    _statusMessage = '已恢复默认布局（Edit）';
+    _persist();
+    notifyListeners();
+  }
+
+  String _makeCustomId(String name) {
+    final slug = name
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9\u4e00-\u9fff]+'), '-')
+        .replaceAll(RegExp(r'^-+|-+$'), '');
+    final base = slug.isEmpty ? 'layout' : 'custom-$slug';
+    var candidate = base;
+    var suffix = 2;
+    while (_findById(candidate) != null) {
+      candidate = '$base-$suffix';
+      suffix++;
+    }
+    return candidate;
+  }
 }

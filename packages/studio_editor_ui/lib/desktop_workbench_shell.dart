@@ -28,6 +28,12 @@ import 'package:studio_editor_ui/desktop_interaction.dart';
 import 'package:studio_editor_ui/settings_capability_center.dart';
 import 'package:studio_editor_ui/shell_panel_host.dart';
 import 'package:studio_editor_ui/studio_platform_ux.dart';
+import 'package:studio_editor_ui/studio_workbench_models.dart'
+    show
+        SavedWorkspaceLayout,
+        WorkbenchWorkspacePreset,
+        WorkspaceLayoutController,
+        WorkspaceLayoutStoragePort;
 import 'package:studio_editor_ui/workbench_editing_bay_components.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_editor_ui/prefab_asset_library_panel.dart';
@@ -42,7 +48,7 @@ import 'package:studio_editor_ui/touch_trim_preview_overlay.dart';
 import 'package:studio_editor_ui/compact_workbench_drawer.dart';
 import 'package:studio_prefab_assets/studio_prefab_assets.dart';
 
-class DesktopWorkbenchShell extends StatelessWidget {
+class DesktopWorkbenchShell extends StatefulWidget {
   const DesktopWorkbenchShell({
     super.key,
     required this.session,
@@ -78,6 +84,8 @@ class DesktopWorkbenchShell extends StatelessWidget {
     this.interchangeFileOpener,
     this.touchTrimPreviewController,
     this.onCommitTouchTrim,
+    this.workspaceLayoutStorage,
+    this.workspaceLayouts,
   });
 
   final DesktopWorkbenchSession session;
@@ -112,31 +120,155 @@ class DesktopWorkbenchShell extends StatelessWidget {
   final InterchangeFileOpener? interchangeFileOpener;
   final TouchTrimPreviewController? touchTrimPreviewController;
   final ValueChanged<doc.EditOperation>? onCommitTouchTrim;
+  final WorkspaceLayoutStoragePort? workspaceLayoutStorage;
+  final WorkspaceLayoutController? workspaceLayouts;
+
+  @override
+  State<DesktopWorkbenchShell> createState() => _DesktopWorkbenchShellState();
+}
+
+class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
+  WorkspaceLayoutController? _ownedLayouts;
+  bool _layoutBarOpen = false;
+  bool _initialLayoutSynced = false;
+  String? _lastOpenDraftId;
+  double _lastViewportWidth = 1280.0;
+
+  WorkspaceLayoutController get _layouts =>
+      widget.workspaceLayouts ?? _ownedLayouts!;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.workspaceLayouts == null) {
+      _ownedLayouts = WorkspaceLayoutController(
+        storage: widget.workspaceLayoutStorage,
+      );
+    }
+    _lastOpenDraftId = widget.drafts.openDraftId;
+    widget.drafts.addListener(_onDraftsChanged);
+    widget.session.leftCollapsed = _layouts.leftCollapsed;
+    if (_layouts.basePreset != WorkbenchWorkspacePreset.edit) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _applyPresetToSession(_layouts.basePreset);
+      });
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant DesktopWorkbenchShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.drafts != widget.drafts) {
+      oldWidget.drafts.removeListener(_onDraftsChanged);
+      _lastOpenDraftId = widget.drafts.openDraftId;
+      widget.drafts.addListener(_onDraftsChanged);
+    }
+    if (oldWidget.workspaceLayouts != widget.workspaceLayouts ||
+        (widget.workspaceLayouts == null &&
+            oldWidget.workspaceLayoutStorage != widget.workspaceLayoutStorage)) {
+      _ownedLayouts?.dispose();
+      _ownedLayouts = widget.workspaceLayouts == null
+          ? WorkspaceLayoutController(storage: widget.workspaceLayoutStorage)
+          : null;
+      _initialLayoutSynced = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.drafts.removeListener(_onDraftsChanged);
+    _ownedLayouts?.dispose();
+    super.dispose();
+  }
+
+  void _onDraftsChanged() {
+    final current = widget.drafts.openDraftId;
+    if (current != _lastOpenDraftId) {
+      _lastOpenDraftId = current;
+      _layouts.onProjectSwitched(current);
+      _syncSessionFromLayouts(_lastViewportWidth);
+    }
+  }
+
+  void _applyPresetToSession(WorkbenchWorkspacePreset preset) {
+    final tab = switch (preset) {
+      WorkbenchWorkspacePreset.edit => '',
+      WorkbenchWorkspacePreset.color => '调色',
+      WorkbenchWorkspacePreset.captions => '动态字幕',
+      WorkbenchWorkspacePreset.play => '动效',
+      WorkbenchWorkspacePreset.diagnostics => '',
+    };
+    widget.session.professional.selectInspector(tab);
+  }
+
+  void _syncSessionFromLayouts(double viewportWidth) {
+    widget.session.leftCollapsed = _layouts.leftCollapsed;
+    if (viewportWidth >= 600) {
+      widget.session.setLeftFraction(_layouts.leftRailWidth / viewportWidth);
+      widget.session.setRightFraction(
+        _layouts.rightInspectorWidth / viewportWidth,
+      );
+    }
+    _applyPresetToSession(_layouts.basePreset);
+  }
 
   @override
   Widget build(BuildContext context) {
+    final session = widget.session;
+    final drafts = widget.drafts;
+    final profile = widget.profile;
+    final controllers = widget.controllers;
+    final onBackToHub = widget.onBackToHub;
+    final onOpenSettings = widget.onOpenSettings;
+    final widthOverride = widget.widthOverride;
+    final prefabLoader = widget.prefabLoader;
+    final prefabRegistry = widget.prefabRegistry;
+    final audioPeaks = widget.audioPeaks;
+    final mediaSources = widget.mediaSources;
+    final filmstripCache = widget.filmstripCache;
+    final professionalPcmLoader = widget.professionalPcmLoader;
+    final renderExecutor = widget.renderExecutor;
+    final asrTranscriber = widget.asrTranscriber;
+    final visionTracker = widget.visionTracker;
+    final portraitMatter = widget.portraitMatter;
+    final voiceEnhancer = widget.voiceEnhancer;
+    final sceneCutDetector = widget.sceneCutDetector;
+    final captionTranslator = widget.captionTranslator;
+    final renderOutputDirectory = widget.renderOutputDirectory;
+    final renderPayloadExists = widget.renderPayloadExists;
+    final waveformCache = widget.waveformCache;
+    final mediaBin = widget.mediaBin;
+    final mediaToolbar = widget.mediaToolbar;
+    final programCompositor = widget.programCompositor;
+    final programAudioEvaluator = widget.programAudioEvaluator;
+    final programAudioScratchDirectory = widget.programAudioScratchDirectory;
+    final fileLutCubeTextPicker = widget.fileLutCubeTextPicker;
+    final interchangeFileSaver = widget.interchangeFileSaver;
+    final interchangeFileOpener = widget.interchangeFileOpener;
+    final touchTrimPreviewController = widget.touchTrimPreviewController;
+    final onCommitTouchTrim = widget.onCommitTouchTrim;
     session.professional.filmstripCache = filmstripCache;
     session.professional.pcmLoader = professionalPcmLoader;
     if (renderExecutor != null) {
-      session.professional.renderExecutor = renderExecutor!;
+      session.professional.renderExecutor = renderExecutor;
     }
     if (asrTranscriber != null) {
-      session.professional.asrTranscriber = asrTranscriber!;
+      session.professional.asrTranscriber = asrTranscriber;
     }
     if (visionTracker != null) {
-      session.professional.visionTracker = visionTracker!;
+      session.professional.visionTracker = visionTracker;
     }
     if (portraitMatter != null) {
-      session.professional.portraitMatter = portraitMatter!;
+      session.professional.portraitMatter = portraitMatter;
     }
     if (voiceEnhancer != null) {
-      session.professional.voiceEnhancer = voiceEnhancer!;
+      session.professional.voiceEnhancer = voiceEnhancer;
     }
     if (sceneCutDetector != null) {
-      session.professional.sceneCutDetector = sceneCutDetector!;
+      session.professional.sceneCutDetector = sceneCutDetector;
     }
     if (captionTranslator != null) {
-      session.professional.captionTranslator = captionTranslator!;
+      session.professional.captionTranslator = captionTranslator;
     }
     session.professional.renderOutputDirectory = renderOutputDirectory;
     session.professional.renderPayloadExists = renderPayloadExists;
@@ -151,11 +283,29 @@ class DesktopWorkbenchShell extends StatelessWidget {
           programAudioScratchDirectory;
     }
     return ListenableBuilder(
-      listenable: Listenable.merge([session, drafts]),
+      listenable: Listenable.merge([session, drafts, _layouts]),
       builder: (context, _) {
         return LayoutBuilder(
           builder: (context, constraints) {
             final width = widthOverride ?? constraints.maxWidth;
+            _lastViewportWidth = width;
+            if (!_initialLayoutSynced && width >= 600) {
+              _initialLayoutSynced = true;
+              if (_layouts.activeLayoutId != WorkbenchWorkspacePreset.edit.id ||
+                  _layouts.leftCollapsed ||
+                  _layouts.rightCollapsed) {
+                session.leftCollapsed = _layouts.leftCollapsed;
+                session.leftFraction = (_layouts.leftRailWidth / width).clamp(
+                  minLeftFraction,
+                  0.4,
+                );
+                session.rightFraction =
+                    (_layouts.rightInspectorWidth / width).clamp(
+                      minRightFraction,
+                      0.45,
+                    );
+              }
+            }
             final layout = layoutWidthFor(width);
             final compactLayout =
                 layout == WorkbenchLayoutWidth.compact ||
@@ -166,8 +316,13 @@ class DesktopWorkbenchShell extends StatelessWidget {
             // Keep a usable preview stage: the dock used to size only its
             // editor and then grow by HUD / proxy / scheduler chrome, which
             // could crush _Preview to ~68px and overflow by one chip row.
+            final shortViewport = constraints.maxHeight <= 420;
+            final layoutBarMaxHeight = shortViewport
+                ? 72.0
+                : (compactLayout ? 116.0 : 168.0);
             final reservedTop =
                 56.0 +
+                (_layoutBarOpen ? layoutBarMaxHeight : 0.0) +
                 (mediaToolbar != null ? 48.0 : 0.0) +
                 (compactLayout ? 56.0 : 0.0);
             final reservedUpper = (constraints.maxHeight * 0.28).clamp(
@@ -227,11 +382,41 @@ class DesktopWorkbenchShell extends StatelessWidget {
                         profile: profile,
                         onBackToHub: onBackToHub,
                         onOpenSettings: onOpenSettings,
+                        layoutBarOpen: _layoutBarOpen,
+                        onToggleLayoutBar: () =>
+                            setState(() => _layoutBarOpen = !_layoutBarOpen),
+                      ),
+                    if (!shortLandscapeMediaFocus && _layoutBarOpen)
+                      _WorkspaceLayoutInlineBar(
+                        layouts: _layouts,
+                        compactLayout: compactLayout,
+                        maxHeight: layoutBarMaxHeight,
+                        onSelectLayout: (id) {
+                          _layouts.selectLayout(id);
+                          _syncSessionFromLayouts(width);
+                        },
+                        onResetLayout: () {
+                          _layouts.resetToDefaultLayout();
+                          session.resetLayout();
+                          _applyPresetToSession(_layouts.basePreset);
+                        },
+                        onToggleLeftCollapsed: () {
+                          final next = !_layouts.leftCollapsed;
+                          _layouts.updateLiveGeometry(leftCollapsed: next);
+                          session.leftCollapsed = next;
+                        },
+                        onToggleRightCollapsed: () {
+                          _layouts.updateLiveGeometry(
+                            rightCollapsed: !_layouts.rightCollapsed,
+                          );
+                        },
+                        onClose: () => setState(() => _layoutBarOpen = false),
                       ),
                     if (!shortLandscapeMediaFocus) ?mediaToolbar,
                     Expanded(
                       child: _UpperStage(
                         session: session,
+                        layouts: _layouts,
                         profile: profile,
                         controllers: controllers,
                         layout: layout,
@@ -277,6 +462,10 @@ class DesktopWorkbenchShell extends StatelessWidget {
                       profile: profile,
                       controllers: controllers,
                       professional: session.professional,
+                      hasWaveformCache: waveformCache != null,
+                      hasInterchangeFiles:
+                          interchangeFileSaver != null ||
+                          interchangeFileOpener != null,
                       selected: session.settingsEntry,
                       onSelect: session.openSettings,
                       onClose: session.closeSettings,
@@ -342,6 +531,8 @@ class _TopBar extends StatelessWidget {
     required this.profile,
     required this.onBackToHub,
     required this.onOpenSettings,
+    required this.layoutBarOpen,
+    required this.onToggleLayoutBar,
   });
 
   final DesktopWorkbenchSession session;
@@ -349,6 +540,8 @@ class _TopBar extends StatelessWidget {
   final StudioPlatformUxProfile profile;
   final VoidCallback onBackToHub;
   final VoidCallback onOpenSettings;
+  final bool layoutBarOpen;
+  final VoidCallback onToggleLayoutBar;
 
   @override
   Widget build(BuildContext context) {
@@ -507,7 +700,21 @@ class _TopBar extends StatelessWidget {
                           icon: const Icon(Icons.help_outline),
                         ),
                       PreferProxyPreviewSwitch(session: session),
-                      const SizedBox(width: 8),
+                      IconButton(
+                        key: const Key('workbench-layout-toggle'),
+                        tooltip: '工作区布局',
+                        constraints: const BoxConstraints(
+                          minWidth: EditingBayTokens.minTouch,
+                          minHeight: EditingBayTokens.minTouch,
+                        ),
+                        onPressed: onToggleLayoutBar,
+                        icon: Icon(
+                          layoutBarOpen
+                              ? Icons.dashboard_customize
+                              : Icons.dashboard_customize_outlined,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
                       IconButton(
                         key: const Key('workbench-settings'),
                         tooltip: '设置与能力',
@@ -628,6 +835,7 @@ class _TitleFieldState extends State<_TitleField> {
 class _UpperStage extends StatelessWidget {
   const _UpperStage({
     required this.session,
+    required this.layouts,
     required this.profile,
     required this.controllers,
     required this.layout,
@@ -643,6 +851,7 @@ class _UpperStage extends StatelessWidget {
   });
 
   final DesktopWorkbenchSession session;
+  final WorkspaceLayoutController layouts;
   final StudioPlatformUxProfile profile;
   final ShellPanelControllers controllers;
   final WorkbenchLayoutWidth layout;
@@ -702,45 +911,65 @@ class _UpperStage extends StatelessWidget {
     final right = width * session.rightFraction;
     return Row(
       children: [
-        SizedBox(
-          width: layout == WorkbenchLayoutWidth.medium
-              ? left.clamp(140, width * 0.32)
-              : left.clamp(160, width * 0.4),
-          child: _MediaPane(
-            session: session,
-            loader: prefabLoader,
-            registry: prefabRegistry,
-            mediaBin: mediaBin,
+        if (!layouts.leftCollapsed) ...[
+          SizedBox(
+            key: const Key('workbench-left-pane'),
+            width: layout == WorkbenchLayoutWidth.medium
+                ? left.clamp(140, width * 0.32)
+                : left.clamp(160, width * 0.4),
+            child: _MediaPane(
+              session: session,
+              loader: prefabLoader,
+              registry: prefabRegistry,
+              mediaBin: mediaBin,
+            ),
           ),
-        ),
-        _Splitter(
-          keyName: 'workbench-splitter-left',
-          cursor: SystemMouseCursors.resizeColumn,
-          onDrag: (dx) =>
-              session.setLeftFraction(session.leftFraction + dx / width),
-          onReset: session.resetLayout,
-        ),
+          _Splitter(
+            keyName: 'workbench-splitter-left',
+            cursor: SystemMouseCursors.resizeColumn,
+            onDrag: (dx) {
+              session.setLeftFraction(session.leftFraction + dx / width);
+              layouts.updateLiveGeometry(
+                leftRailWidth: session.leftFraction * width,
+              );
+            },
+            onReset: () {
+              session.resetLayout();
+              layouts.resetToDefaultLayout();
+            },
+          ),
+        ],
         Expanded(child: _Preview(session: session)),
-        _Splitter(
-          keyName: 'workbench-splitter-right',
-          cursor: SystemMouseCursors.resizeColumn,
-          onDrag: (dx) =>
-              session.setRightFraction(session.rightFraction - dx / width),
-          onReset: session.resetLayout,
-        ),
-        SizedBox(
-          width: layout == WorkbenchLayoutWidth.medium
-              ? right.clamp(180, width * 0.36)
-              : right.clamp(200, width * 0.45),
-          child: _RightRailHost(
-            session: session,
-            controllers: controllers,
-            profile: profile,
-            fileLutCubeTextPicker: fileLutCubeTextPicker,
-            interchangeFileSaver: interchangeFileSaver,
-            interchangeFileOpener: interchangeFileOpener,
+        if (!layouts.rightCollapsed) ...[
+          _Splitter(
+            keyName: 'workbench-splitter-right',
+            cursor: SystemMouseCursors.resizeColumn,
+            onDrag: (dx) {
+              session.setRightFraction(session.rightFraction - dx / width);
+              layouts.updateLiveGeometry(
+                rightInspectorWidth: session.rightFraction * width,
+              );
+            },
+            onReset: () {
+              session.resetLayout();
+              layouts.resetToDefaultLayout();
+            },
           ),
-        ),
+          SizedBox(
+            key: const Key('workbench-right-pane'),
+            width: layout == WorkbenchLayoutWidth.medium
+                ? right.clamp(180, width * 0.36)
+                : right.clamp(200, width * 0.45),
+            child: _RightRailHost(
+              session: session,
+              controllers: controllers,
+              profile: profile,
+              fileLutCubeTextPicker: fileLutCubeTextPicker,
+              interchangeFileSaver: interchangeFileSaver,
+              interchangeFileOpener: interchangeFileOpener,
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -1537,6 +1766,9 @@ class _TimelineDock extends StatelessWidget {
                                 mediaSources: mediaSources,
                                 filmstripCache: filmstripCache,
                                 waveformCache: waveformCache,
+                                touchGestureCoordinator:
+                                    touchTrimPreviewController
+                                        ?.gestureCoordinator,
                               ),
                             ),
                             if (touchTrimPreviewController != null)
@@ -1705,4 +1937,197 @@ String _timecode(int us) {
   String two(int n) => n.toString().padLeft(2, '0');
   String three(int n) => n.toString().padLeft(3, '0');
   return '${two(h)}:${two(m)}:${two(s)}.${three(ms)}';
+}
+
+/// P-030 inline workspace layout manager (strictly in-page, zero modal dialogs).
+class _WorkspaceLayoutInlineBar extends StatefulWidget {
+  const _WorkspaceLayoutInlineBar({
+    required this.layouts,
+    required this.compactLayout,
+    required this.maxHeight,
+    required this.onSelectLayout,
+    required this.onResetLayout,
+    required this.onToggleLeftCollapsed,
+    required this.onToggleRightCollapsed,
+    required this.onClose,
+  });
+
+  final WorkspaceLayoutController layouts;
+  final bool compactLayout;
+  final double maxHeight;
+  final ValueChanged<String> onSelectLayout;
+  final VoidCallback onResetLayout;
+  final VoidCallback onToggleLeftCollapsed;
+  final VoidCallback onToggleRightCollapsed;
+  final VoidCallback onClose;
+
+  @override
+  State<_WorkspaceLayoutInlineBar> createState() =>
+      _WorkspaceLayoutInlineBarState();
+}
+
+class _WorkspaceLayoutInlineBarState extends State<_WorkspaceLayoutInlineBar> {
+  late final TextEditingController _nameController = TextEditingController();
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final layouts = widget.layouts;
+    final theme = Theme.of(context);
+    final all = layouts.allLayouts;
+    return Material(
+      key: const Key('workbench-layout-inline-bar'),
+      color: theme.colorScheme.surfaceContainerHighest,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: widget.maxHeight,
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  const Text('工作区布局'),
+                  DropdownButton<String>(
+                    key: const Key('workbench-layout-dropdown'),
+                    value: layouts.activeLayoutId,
+                    isDense: true,
+                    items: [
+                      for (final SavedWorkspaceLayout item in all)
+                        DropdownMenuItem<String>(
+                          key: Key('workbench-layout-option-${item.id}'),
+                          value: item.id,
+                          child: Text(
+                            item.isBuiltIn ? '${item.name}（内置）' : item.name,
+                          ),
+                        ),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) widget.onSelectLayout(value);
+                    },
+                  ),
+                  SizedBox(
+                    width: widget.compactLayout ? 136 : 168,
+                    child: TextField(
+                      key: const Key('workbench-layout-name-input'),
+                      controller: _nameController,
+                      decoration: const InputDecoration(
+                        isDense: true,
+                        hintText: '布局名称',
+                        border: OutlineInputBorder(),
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 6,
+                        ),
+                      ),
+                    ),
+                  ),
+                  OutlinedButton(
+                    key: const Key('workbench-layout-save'),
+                    onPressed: () {
+                      final ok = layouts.saveCurrentLayout(
+                        _nameController.text,
+                      );
+                      if (ok) _nameController.clear();
+                    },
+                    child: const Text('保存当前布局'),
+                  ),
+                  OutlinedButton(
+                    key: const Key('workbench-layout-delete'),
+                    onPressed: layouts.isActiveBuiltIn
+                        ? null
+                        : () => layouts.deleteLayout(layouts.activeLayoutId),
+                    child: const Text('删除所选自定义布局'),
+                  ),
+                  TextButton(
+                    key: const Key('workbench-layout-reset'),
+                    onPressed: widget.onResetLayout,
+                    child: const Text('恢复默认布局'),
+                  ),
+                  TextButton(
+                    key: const Key('workbench-layout-toggle-left'),
+                    onPressed: widget.onToggleLeftCollapsed,
+                    child: Text(layouts.leftCollapsed ? '展开左栏' : '折叠左栏'),
+                  ),
+                  TextButton(
+                    key: const Key('workbench-layout-toggle-right'),
+                    onPressed: widget.onToggleRightCollapsed,
+                    child: Text(layouts.rightCollapsed ? '展开右栏' : '折叠右栏'),
+                  ),
+                  IconButton(
+                    key: const Key('workbench-layout-bar-close'),
+                    tooltip: '收起布局条',
+                    onPressed: widget.onClose,
+                    icon: const Icon(Icons.close, size: 18),
+                  ),
+                ],
+              ),
+              if (layouts.pendingOverwriteName != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        '已存在同名布局「${layouts.pendingOverwriteName}」，确认覆盖？',
+                        key: const Key('workbench-layout-overwrite-prompt'),
+                      ),
+                      OutlinedButton(
+                        key: const Key('workbench-layout-overwrite-confirm'),
+                        onPressed: () {
+                          final target = layouts.pendingOverwriteName!;
+                          if (layouts.saveCurrentLayout(
+                            target,
+                            allowOverwrite: true,
+                          )) {
+                            _nameController.clear();
+                          }
+                        },
+                        child: const Text('确认覆盖'),
+                      ),
+                      TextButton(
+                        key: const Key('workbench-layout-overwrite-cancel'),
+                        onPressed: layouts.cancelPendingOverwrite,
+                        child: const Text('取消'),
+                      ),
+                    ],
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  layouts.storageNotice,
+                  key: const Key('workbench-layout-storage-notice'),
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
+              if (layouts.statusMessage != null &&
+                  layouts.statusMessage != layouts.storageNotice)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(
+                    layouts.statusMessage!,
+                    key: const Key('workbench-layout-status'),
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

@@ -8,6 +8,7 @@ import 'package:studio_media_cache/studio_media_cache.dart';
 
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'workbench_session.dart';
@@ -149,6 +150,7 @@ class ProTimelineEditor extends StatefulWidget {
     this.mediaSources = const {},
     this.filmstripCache,
     this.waveformCache,
+    this.touchGestureCoordinator,
   });
   final DesktopWorkbenchSession session;
 
@@ -157,6 +159,7 @@ class ProTimelineEditor extends StatefulWidget {
   final Map<String, MediaCacheSource> mediaSources;
   final FilmstripCachePort? filmstripCache;
   final WaveformPeakCachePort? waveformCache;
+  final TimelineTouchGestureCoordinator? touchGestureCoordinator;
   @override
   State<ProTimelineEditor> createState() => _ProTimelineEditorState();
 }
@@ -170,6 +173,37 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
   String? active;
   bool edgeDragCanceled = false;
   final Set<int> _edgePointers = <int>{};
+  final Map<int, String> _edgePointerClipIds = <int, String>{};
+  final Map<int, Offset> _canvasPointers = <int, Offset>{};
+  bool _pinchActive = false;
+  bool _pinchLockedUntilAllUp = false;
+  double _pinchStartDistance = 0.0;
+  double _pinchBaseZoom = 1.0;
+  double _pinchAnchorTimeSec = 0.0;
+
+  bool get isPinchZooming => _pinchActive;
+
+  bool _isTwoFingerSameClipEdge() {
+    if (_canvasPointers.length != 2) return false;
+    final ids = _canvasPointers.keys.toList(growable: false);
+    final c0 = _edgePointerClipIds[ids[0]];
+    final c1 = _edgePointerClipIds[ids[1]];
+    return c0 != null && c1 != null && c0 == c1;
+  }
+
+  void _applyAnchoredZoom({
+    required double nextZoom,
+    required double anchorCanvasX,
+    required double canvasWidth,
+    required double anchorTimeSec,
+  }) {
+    final clampedZoom = nextZoom.clamp(minZoom, maxZoom).toDouble();
+    final durationSec = math.max(0.001, s.timelineDurationUs / 1e6);
+    final newPps = canvasWidth / durationSec * clampedZoom;
+    final nextScroll = math.max(0.0, anchorTimeSec * newPps - anchorCanvasX);
+    s.scrollOffset = nextScroll;
+    s.zoomTimeline(clampedZoom);
+  }
   final _loads = <String, Future<(List<Uint8List>?, WaveformPeaks?)>>{};
   final _gate = FilmstripGenerationGate();
   final _slotIdentity = <String, String>{};
@@ -460,6 +494,99 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
                     ),
                   ),
       ];
+      Widget wrapPinchSurface(Widget child) {
+        return Listener(
+          key: const Key('pro-timeline-pinch-surface'),
+          behavior: HitTestBehavior.translucent,
+          onPointerDown: (e) {
+            _canvasPointers[e.pointer] = e.localPosition;
+            widget.touchGestureCoordinator?.pointerDown(e.pointer);
+            if (_canvasPointers.length >= 2 && !_isTwoFingerSameClipEdge()) {
+              if (active != null) {
+                _cancelDrag();
+              }
+              final pts = _canvasPointers.values.take(2).toList(growable: false);
+              final dist = (pts[1] - pts[0]).distance;
+              final midCanvasX =
+                  (((pts[0].dx + pts[1].dx) / 2) - headerWidth).clamp(
+                    0.0,
+                    canvasWidth,
+                  );
+              _pinchActive = true;
+              _pinchLockedUntilAllUp = true;
+              _pinchStartDistance = math.max(1.0, dist);
+              _pinchBaseZoom = s.zoom;
+              _pinchAnchorTimeSec = (midCanvasX + s.scrollOffset) / pps;
+            }
+          },
+          onPointerMove: (e) {
+            if (_canvasPointers.containsKey(e.pointer)) {
+              _canvasPointers[e.pointer] = e.localPosition;
+            }
+            if (_pinchActive && _canvasPointers.length >= 2) {
+              final pts = _canvasPointers.values.take(2).toList(growable: false);
+              final currentDist = (pts[1] - pts[0]).distance;
+              final midCanvasX =
+                  (((pts[0].dx + pts[1].dx) / 2) - headerWidth).clamp(
+                    0.0,
+                    canvasWidth,
+                  );
+              if (currentDist > 1.0 && _pinchStartDistance > 1.0) {
+                final scale = currentDist / _pinchStartDistance;
+                widget.touchGestureCoordinator?.pinchScaleUpdate(scale);
+                _applyAnchoredZoom(
+                  nextZoom: _pinchBaseZoom * scale,
+                  anchorCanvasX: midCanvasX,
+                  canvasWidth: canvasWidth,
+                  anchorTimeSec: _pinchAnchorTimeSec,
+                );
+              }
+            }
+          },
+          onPointerUp: (e) {
+            _canvasPointers.remove(e.pointer);
+            _edgePointerClipIds.remove(e.pointer);
+            widget.touchGestureCoordinator?.pointerUp(e.pointer);
+            if (_canvasPointers.length < 2) {
+              _pinchActive = false;
+            }
+            if (_canvasPointers.isEmpty) {
+              _pinchLockedUntilAllUp = false;
+            }
+          },
+          onPointerCancel: (e) {
+            _canvasPointers.remove(e.pointer);
+            _edgePointerClipIds.remove(e.pointer);
+            widget.touchGestureCoordinator?.pointerCancel(e.pointer);
+            if (_canvasPointers.length < 2) {
+              _pinchActive = false;
+            }
+            if (_canvasPointers.isEmpty) {
+              _pinchLockedUntilAllUp = false;
+            }
+          },
+          onPointerSignal: (event) {
+            if (event is PointerScaleEvent) {
+              if (active != null) {
+                _cancelDrag();
+              }
+              final anchorCanvasX =
+                  (event.localPosition.dx - headerWidth).clamp(
+                    0.0,
+                    canvasWidth,
+                  );
+              final anchorTimeSec = (anchorCanvasX + s.scrollOffset) / pps;
+              _applyAnchoredZoom(
+                nextZoom: s.zoom * event.scale,
+                anchorCanvasX: anchorCanvasX,
+                canvasWidth: canvasWidth,
+                anchorTimeSec: anchorTimeSec,
+              );
+            }
+          },
+          child: child,
+        );
+      }
       if (box.maxHeight < 96) {
         return SingleChildScrollView(
           key: const Key('pro-timeline-editor'),
@@ -469,7 +596,7 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
               toolbar,
               ruler,
               if (s.editMessage != null) Text(s.editMessage!, maxLines: 1),
-              ...trackRows,
+              wrapPinchSurface(Column(mainAxisSize: MainAxisSize.min, children: trackRows)),
             ],
           ),
         );
@@ -480,7 +607,7 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
           toolbar,
           ruler,
           if (s.editMessage != null) Text(s.editMessage!, maxLines: 1),
-          Expanded(child: ListView(children: trackRows)),
+          Expanded(child: wrapPinchSurface(ListView(children: trackRows))),
         ],
       );
     },
@@ -738,15 +865,35 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
             Positioned.fill(
               child: GestureDetector(
                 behavior: HitTestBehavior.translucent,
-                onHorizontalDragStart: (_) => setState(() {
-                  active = c.id;
-                  dragSide = 'move';
-                  dragTarget = null;
-                  delta = 0;
-                }),
-                onHorizontalDragUpdate: (d) =>
-                    _drag(c, pps, d.delta.dx, 'move'),
-                onHorizontalDragEnd: (_) => _commit(c, pps, 'move'),
+                onHorizontalDragStart: (_) {
+                  if (_pinchActive ||
+                      _pinchLockedUntilAllUp ||
+                      _canvasPointers.length >= 2) {
+                    return;
+                  }
+                  setState(() {
+                    active = c.id;
+                    dragSide = 'move';
+                    dragTarget = null;
+                    delta = 0;
+                  });
+                },
+                onHorizontalDragUpdate: (d) {
+                  if (_pinchActive ||
+                      _pinchLockedUntilAllUp ||
+                      _canvasPointers.length >= 2) {
+                    if (active != null) _cancelDrag();
+                    return;
+                  }
+                  _drag(c, pps, d.delta.dx, 'move');
+                },
+                onHorizontalDragEnd: (_) {
+                  if (_pinchActive || _pinchLockedUntilAllUp) {
+                    _cancelDrag();
+                    return;
+                  }
+                  _commit(c, pps, 'move');
+                },
                 onHorizontalDragCancel: _cancelDrag,
                 child: Center(
                   child: Text(
@@ -815,13 +962,20 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
     child: Listener(
       onPointerDown: (e) {
         _edgePointers.add(e.pointer);
+        _edgePointerClipIds[e.pointer] = c.id;
         if (_edgePointers.length >= 2 && active == c.id && dragSide != 'move') {
           edgeDragCanceled = true;
           _cancelDrag();
         }
       },
-      onPointerUp: (e) => _edgePointers.remove(e.pointer),
-      onPointerCancel: (e) => _edgePointers.remove(e.pointer),
+      onPointerUp: (e) {
+        _edgePointers.remove(e.pointer);
+        _edgePointerClipIds.remove(e.pointer);
+      },
+      onPointerCancel: (e) {
+        _edgePointers.remove(e.pointer);
+        _edgePointerClipIds.remove(e.pointer);
+      },
       child: GestureDetector(
       key: Key('trim-$side-${c.id}'),
       behavior: HitTestBehavior.opaque,
