@@ -6,6 +6,7 @@ import 'package:studio_nle_ops/studio_nle_ops.dart';
 import 'creation_drafts_web_storage.dart';
 import 'web_render_host.dart';
 import 'export_media_snapshot_web.dart';
+import 'web_media_byte_store.dart';
 import 'wasm_program_compositor.dart';
 import 'package:studio_document/studio_document.dart' as doc;
 import 'web_media_probe.dart';
@@ -124,6 +125,12 @@ Future<void> main() async {
   final computeTelemetryBridge = ComputeSessionShellTelemetryStreamBridge(
     hostKind: ComputeShellHostKind.webShell,
   );
+  IndexedDbWebMediaByteStore? webMediaByteStore;
+  try {
+    webMediaByteStore = await IndexedDbWebMediaByteStore.open();
+  } catch (_) {
+    webMediaByteStore = null;
+  }
   final audioLiveBridge = WebAudioDiagnosticsLiveBridge();
   runApp(
     StudioDesktopShellApp(
@@ -166,6 +173,46 @@ Future<void> main() async {
       sceneCutDetector: const UnavailableLocalSceneCutDetector(),
       captionTranslator: const UnavailableLocalCaptionTranslator(),
       mediaProbe: webMediaProbe,
+      collectMedia: webMediaByteStore == null
+          ? null
+          : (
+              entry, {
+              required String projectRoot,
+              bool Function()? isCancelled,
+            }) async {
+              if (isCancelled?.call() == true) {
+                throw const MediaCacheException('MEDIA_IMPORT_CANCELLED');
+              }
+              final bytes = webExportByteSnapshotStore.mediaBytes(
+                entry.source.uri,
+              );
+              if (bytes != null && bytes.isNotEmpty) {
+                final norm = entry.source.uri.replaceAll(r'\', '/');
+                final slash = norm.lastIndexOf('/');
+                final name = slash >= 0 ? norm.substring(slash + 1) : norm;
+                final dot = name.lastIndexOf('.');
+                var ext = '';
+                if (dot > 0 && dot < name.length - 1) {
+                  final candidate = name.substring(dot).toLowerCase();
+                  if (RegExp(r'^\.[a-z0-9]{1,12}$').hasMatch(candidate)) {
+                    ext = candidate;
+                  }
+                }
+                final rel = 'originals/${entry.source.sourceHash}$ext';
+                await webMediaByteStore!.putAssetBytes(
+                  draftId: projectRoot,
+                  relativePath: rel,
+                  contentHash: entry.source.sourceHash,
+                  bytes: bytes,
+                );
+                if (isCancelled?.call() == true) {
+                  throw const MediaCacheException('MEDIA_IMPORT_CANCELLED');
+                }
+              }
+              return entry;
+            },
+      webMediaByteStore: webMediaByteStore,
+      recoveryStore: webMediaByteStore ?? const UnavailableWebRecoveryStore(),
       programCompositor: programCompositor,
       onPreviewAssetUriResolverBound: (resolver) {
         resolveAssetUri = resolver;
