@@ -1,0 +1,56 @@
+# 规划接力台账
+
+- 更新时间：2026-12-28 16:29（Asia/Shanghai，UTC+8）
+- 仓库：`lious/Agent`
+- 分支：`feat/studio-foundation-20261125`
+- 远端顶端：`cd672314`
+- 不合入 `main`
+- 用途：多个 bot 账号接力时，先读本文件，再打开下面点名的规划原文。本文件记录当前有效版本、审核结论、编码位置和遗留缺口。规划原文开头若仍写「待复审」「未批准」或「未入库」，以本台账记录的后续审核和提交为准。
+
+## 接力时先看什么
+
+1. 流程：`docs/studio/DEVELOPMENT-PROCESS.md`。顺序是规划设计、审核优化、编码、测试。啾啾自己的方案须经字幕导出、音频、跨端、美术设计 4/4 同意后才能编码。
+2. 本台账。
+3. 当前有效规划原文，见下一节。
+4. 代码以远端 `feat/studio-foundation-20261125` 为准。不要把本地未提交改动当成已经推送。
+
+## 当前有效规划
+
+| 规划 | 当前有效文件 | 审核 | 编码与推送 |
+| --- | --- | --- | --- |
+| 色轮 | `docs/plans/candidate-color-wheels-capability-20261228-r4.md` | 已获 4/4 | 已在远端 `5dbc5f25` 一带落地 |
+| 自定义快捷键 | `docs/plans/candidate-custom-keymaps-p029-20261228-r5.md` | 已获 4/4 | 已在远端 `5dbc5f25` 一带落地 |
+| D1 媒体缓存 | `docs/plans/capability-d1-media-cache-20261228-r2.md` | 已获 4/4 | 已落地 |
+| D2 剪辑 | `docs/plans/capability-d2-editorial-20261228-r2.md` | 已获 4/4 | 已落地 |
+| D3 动效与蒙版 | `docs/plans/capability-d3-motion-mask-20261228-r2.md` | 已获 4/4 | 已落地 |
+| D4 调色示波器与 HDR | `docs/plans/capability-d4-color-scopes-hdr-20261228-r2.md` | 已获 4/4 | 已落地 |
+| D5 音频 | `docs/plans/capability-d5-audio-20261228-r4.md` | 已获 4/4 | 已落地，远端曾到 `19496a7a` |
+| D6 字幕 | `docs/plans/capability-d6-caption-20261228-r4.md` | 已获 4/4 | 已落地 |
+| D7 互通与渲染队列 | `docs/plans/capability-d7-interchange-render-20261228-r3.md` | 已获 4/4 | 已落地；复核修正已推到 `a291567e`、`cd672314` |
+| D8 工作区与交互 | `docs/plans/capability-d8-workspace-interaction-20261228-r3.md` | 已获 4/4 | 已落地；复核修正已推到 `a291567e`、`cd672314` |
+| 组 A 剩余项 | `docs/plans/capability-group-a-remaining-20261228-r2.md` | 已获 4/4 | 其中 `timeline.audio.appendAsset`、`timeline.clip.paste`、`timeline.nest.commitWriteback` 当时决定不接线 |
+| 组 A 补缺 | `docs/plans/group-a-gaps-20261228-r7.md` | 字幕导出、音频、跨端、美术设计均已同意 R7 | 第一步已在本地实现并经过独立复核，尚未提交、尚未推送。第二至第四步未开始 |
+
+组 A 补缺 R6 也曾获 4/4。R7 只改第 4.4 节：字幕轨的静音和独奏让字幕叠加预览过期，画面指纹与字幕叠加预览指纹分开。后续失效规则按 R7。
+
+`docs/plans/README.md` 仍写着候选草稿未入库。这句话已经过时：2026-12-28 的规划文稿已在 `4fc93afc` 推到本分支的 `docs/plans`。
+
+## 组 A 补缺的实施顺序
+
+按 R7 第五节串行进行，不并行修改重叠文件：
+
+1. 撤销快照补全、统一事务、移动面板自动会话。本地已实现。独立复核报告 T1–T8 通过，第一步定向测试 12/12，D1–D8 回归 95/95。复核中修正了四处：`finisherBake` 被误当成演示状态、三处纯规划写入仍进入撤销、移动抽屉在应用或取消后未关闭、多层嵌套写回丢失父层工作副本。这些改动仍在工作区，未提交，未推送。
+2. 资源收纳、相对路径、保存与归档。未开始。
+3. 统一后台任务和失效。未开始。失效范围按 R7 第 4.4 节。
+4. Agent 只读查询，以及 `timeline.track.setVisualMuteSolo` 按第 2.1 节接线。粘贴和嵌套写回只在满足前置条件后接线。`timeline.audio.appendAsset` 保持不接线。未开始。
+
+## 已知遗留缺口
+
+- D7：切换工程时，渲染队列仍可能把前一个工程的任务写入后一个工程的已保存队列。当时未修，因为清除队列需要改 `packages/studio_interchange`，超出 D7 文件边界。
+- D8：桌面和 Web 宿主没有接入布局持久化，重开后命名布局不能保留。接入宿主超出 D8 文件边界。
+- 组 A 第 5 项全量测试，以及组 B 第 4 项六端全量可视化交互测试，继续暂停，等功能与 UI 收口后再做。
+- 本地分支与远端内容一致，但提交号不同。本地是 `798a3540`、`a5e1c058`，远端是 `4fc93afc`、`a291567e`、`cd672314`。下一步提交应基于远端 `cd672314`，不要重写远端历史。
+
+## 以后怎么更新
+
+规划版本、四方审核、编码、测试或推送发生变化时，更新本文件的对应行，写上时间和远端提交号。新的规划文稿和已完成的代码都推到 `feat/studio-foundation-20261125`。不要只在聊天里留下接力所需的状态。
