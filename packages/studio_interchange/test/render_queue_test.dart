@@ -165,4 +165,48 @@ void main() {
     queue.complete('x');
     expect(() => queue.cancel('x'), throwsStateError);
   });
+
+  test('T1: clear() empties jobs and resets ids without emitting or dropping listeners', () {
+    final queue = RenderQueueManager();
+    final events = <String>[];
+    queue.addListener((job) => events.add('${job.id}:${job.status.name}'));
+
+    final firstId = queue.enqueue(
+      timelineId: 'tl-a',
+      outputName: 'a1.mp4',
+      preset: ExportPreset.h264,
+    );
+    final secondId = queue.enqueue(
+      timelineId: 'tl-a',
+      outputName: 'a2.mp4',
+      preset: ExportPreset.h264,
+    );
+    expect(firstId, 'rq-1');
+    expect(secondId, 'rq-2');
+
+    queue.startNext();
+    queue.updateProgress('rq-1', 0.5);
+    final countBeforeClear = events.length;
+    expect(countBeforeClear, greaterThan(0));
+
+    queue.clear();
+
+    expect(queue.jobs, isEmpty);
+    expect(queue.peekNext(), isNull);
+    expect(queue.job('rq-1'), isNull);
+    expect(queue.job('rq-2'), isNull);
+    // Must not emit during clear()
+    expect(events.length, countBeforeClear);
+
+    // Existing listener must remain subscribed and new ids restart from rq-1
+    final freshId = queue.enqueue(
+      timelineId: 'tl-b',
+      outputName: 'b1.mp4',
+      preset: ExportPreset.h264,
+    );
+    expect(freshId, 'rq-1');
+    expect(queue.jobs.length, 1);
+    expect(events.length, countBeforeClear + 1);
+    expect(events.last, 'rq-1:queued');
+  });
 }
