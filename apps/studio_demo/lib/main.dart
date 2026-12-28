@@ -514,13 +514,16 @@ final class _FileRenderQueueStoragePort implements RenderQueueStoragePort {
   Future<String?> readQueueJson({
     required String draftId,
     String? projectRoot,
+    bool savedProjectOnly = false,
   }) async {
     if (projectRoot != null && projectRoot.isNotEmpty) {
       final saved = _savedFile(projectRoot);
       if (await saved.exists()) {
         return saved.readAsString();
       }
+      if (savedProjectOnly) return null;
     }
+    if (savedProjectOnly) return null;
     final temp = _unsavedFile(draftId);
     if (await temp.exists()) {
       return temp.readAsString();
