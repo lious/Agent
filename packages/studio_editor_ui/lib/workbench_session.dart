@@ -4583,6 +4583,8 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     if (boundDraftId == draftId) return;
     _professional = {};
     professional.clearInputs();
+    professional.resetRenderQueueForProjectSwitch();
+    professional.setUnsavedQueueMigrationBlocked(false);
     _media = const [];
     proxyMode = ProxyMode.original;
     markers = [];

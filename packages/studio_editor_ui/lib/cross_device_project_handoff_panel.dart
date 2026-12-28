@@ -5,6 +5,8 @@
 /// timers; permanently displays 3 non-dismissible honesty lock badges.
 library;
 
+import 'dart:async' show unawaited;
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_editor_ui/offline_media_relink_panel.dart';
@@ -196,7 +198,14 @@ class _CrossDeviceProjectHandoffPanelState
 
     final previousRoot = widget.session.projectRoot;
     final nextRoot = pending.outputPath?.trim();
-    if (nextRoot != null && nextRoot.isNotEmpty) {
+    final willChangeRoot =
+        nextRoot != null && nextRoot.isNotEmpty && nextRoot != previousRoot;
+    final previousBlockMigration =
+        widget.session.professional.isUnsavedQueueMigrationBlocked;
+    if (willChangeRoot) {
+      widget.session.professional.setUnsavedQueueMigrationBlocked(true);
+      widget.session.projectRoot = nextRoot;
+    } else if (nextRoot != null && nextRoot.isNotEmpty) {
       widget.session.projectRoot = nextRoot;
     }
 
@@ -206,12 +215,28 @@ class _CrossDeviceProjectHandoffPanelState
     );
     if (!restored) {
       widget.session.projectRoot = previousRoot;
+      if (willChangeRoot) {
+        widget.session.professional.setUnsavedQueueMigrationBlocked(
+          previousBlockMigration,
+        );
+      }
       setState(() {
         _lastAppliedSummary = null;
         _applyUnpackedError =
             '解包工程 JSON 校验失败，已按 fail-closed 回滚并保留当前工作台状态。';
       });
       return;
+    }
+
+    if (willChangeRoot) {
+      widget.session.professional.resetRenderQueueForProjectSwitch();
+      unawaited(
+        widget.session.professional.restoreRenderQueue(
+          draftId: widget.session.boundDraftId,
+          projectRoot: nextRoot,
+          savedProjectOnly: true,
+        ),
+      );
     }
 
     final clipsCount = widget.session.clips.length;

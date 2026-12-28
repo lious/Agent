@@ -818,6 +818,7 @@ playHost = null;
       }
     }
     _syncing = true;
+    final previousDraftId = session.boundDraftId;
     drafts.open(draft.id);
     session.bindDraft(
       draftId: draft.id,
@@ -826,11 +827,14 @@ playHost = null;
     );
     session.webLogicalRelativePaths = widget.pairingIsWeb;
     session.mediaCollector = widget.collectMedia;
-    if (widget.projectRootForDraft != null) {
-      session.projectRoot = widget.projectRootForDraft!(draft.id);
-    } else {
-      session.projectRoot = null;
+    final upcomingRoot = widget.projectRootForDraft != null
+        ? widget.projectRootForDraft!(draft.id)
+        : null;
+    if (previousDraftId == draft.id && session.projectRoot != upcomingRoot) {
+      session.professional.resetRenderQueueForProjectSwitch();
+      session.professional.setUnsavedQueueMigrationBlocked(false);
     }
+    session.projectRoot = upcomingRoot;
     final recStore = widget.recoveryStore;
     if (recStore != null) {
       final targetId = draft.id;
