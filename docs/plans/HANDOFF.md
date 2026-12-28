@@ -1,9 +1,9 @@
 # 规划接力台账
 
-- 更新时间：2026-12-28 17:41（Asia/Shanghai，UTC+8）
+- 更新时间：2026-12-28 17:43（Asia/Shanghai，UTC+8）
 - 仓库：`lious/Agent`
 - 分支：`feat/studio-foundation-20261125`
-- 远端顶端：`cef78302`
+- 远端顶端：`68af5295`
 - 不合入 `main`
 - 用途：多个 bot 账号接力时，先读本文件，再打开下面点名的规划原文。本文件记录当前有效版本、审核结论、编码位置和遗留缺口。规划原文开头若仍写「待复审」「未批准」或「未入库」，以本台账记录的后续审核和提交为准。
 
@@ -29,7 +29,7 @@
 | D7 互通与渲染队列 | `docs/plans/capability-d7-interchange-render-20261228-r3.md` | 已获 4/4 | 已落地；复核修正已推到 `a291567e`、`cd672314` |
 | D8 工作区与交互 | `docs/plans/capability-d8-workspace-interaction-20261228-r3.md` | 已获 4/4 | 已落地；复核修正已推到 `a291567e`、`cd672314` |
 | 组 A 剩余项 | `docs/plans/capability-group-a-remaining-20261228-r2.md` | 已获 4/4 | 其中 `timeline.audio.appendAsset`、`timeline.clip.paste`、`timeline.nest.commitWriteback` 当时决定不接线 |
-| 组 A 补缺 | `docs/plans/group-a-gaps-20261228-r7.md` | 字幕导出、音频、跨端、美术设计均已同意 R7 | 第一步已推送：代码 `84336625`，测试 `da9cdef5`。边界补充 `docs/plans/group-a-step2-relink-boundary-20261228-r4.md` 已获字幕导出、音频、跨端、美术设计 4/4 同意。第二步已按 R4 关闭离线素材面板缺口，独立复核通过，并已推到远端，提交从 `14a85969` 到 `80bf7190`。第三步规划稿 `docs/plans/group-a-step3-background-tasks-20261228.md` 已推到远端 `1bd9d82d`，字幕导出、音频、跨端、美术设计均不同意。修订稿 `docs/plans/group-a-step3-background-tasks-20261228-r2.md` 已推到远端 `cef78302`。美术设计已同意 R2。字幕导出、音频、跨端对 R2 的结论尚未记录。未获 4/4 前不编码。第四步未开始 |
+| 组 A 补缺 | `docs/plans/group-a-gaps-20261228-r7.md` | 字幕导出、音频、跨端、美术设计均已同意 R7 | 第一步已推送：代码 `84336625`，测试 `da9cdef5`。边界补充 `docs/plans/group-a-step2-relink-boundary-20261228-r4.md` 已获字幕导出、音频、跨端、美术设计 4/4 同意。第二步已按 R4 关闭离线素材面板缺口，独立复核通过，并已推到远端，提交从 `14a85969` 到 `80bf7190`。第三步规划稿 `docs/plans/group-a-step3-background-tasks-20261228.md` 已推到远端 `1bd9d82d`，字幕导出、音频、跨端、美术设计均不同意。修订稿 `docs/plans/group-a-step3-background-tasks-20261228-r2.md` 已推到远端 `cef78302`。美术设计、字幕导出和跨端同意 R2。音频不同意 R2：带模板打开草稿时，防止重复取消的标记没有写明必须在 `prefabId` 提前返回之前记下。修订稿 `docs/plans/group-a-step3-background-tasks-20261228-r3.md` 已推到远端 `68af5295`，补上这条标记要求，并写明状态为 `paused` 的用户导出不阻挡后台派生任务。R3 待字幕导出、音频、跨端、美术设计审核。未获 4/4 前不编码。第四步未开始 |
 
 组 A 补缺 R6 也曾获 4/4。R7 只改第 4.4 节：字幕轨的静音和独奏让字幕叠加预览过期，画面指纹与字幕叠加预览指纹分开。后续失效规则按 R7。
 
@@ -41,7 +41,7 @@
 
 1. 撤销快照补全、统一事务、移动面板自动会话。本地已实现。独立复核报告 T1–T8 通过，第一步定向测试 12/12，D1–D8 回归 95/95。复核中修正了四处：`finisherBake` 被误当成演示状态、三处纯规划写入仍进入撤销、移动抽屉在应用或取消后未关闭、多层嵌套写回丢失父层工作副本。这些改动已推送：代码提交 `84336625`，测试提交 `da9cdef5`。远端树与本地第一步提交 `7e53c69e` 一致。
 2. 资源收纳、相对路径、保存与归档。本地已实现并独立复核。复核修了两处：不可恢复外部素材导致保存状态卡住，以及 Web 导入没有写入媒体字节存储。复核后第二步定向测试 23/23，第一步加 D1–D8 回归 107/107。原先缺口是 `OfflineMediaRelinkPanel` 的单个重连和替换没有先收纳。边界补充 R4 已获 4/4：单个重连先做身份校验，单个替换先做离线、类型和时长检查，通过后才收纳，并把有效工程根传给收纳端口。该缺口已在本地实现并独立复核。第二步定向测试 30/30，第一步撤销 12/12，D1–D8 回归 108/108。已推送，远端顶端 `80bf7190`。`apps/studio_demo/analysis_options.yaml` 的本地排除项未推送。
-3. 统一后台任务和失效。初稿 `docs/plans/group-a-step3-background-tasks-20261228.md` 已推到远端 `1bd9d82d`，四方均不同意。修订稿 `docs/plans/group-a-step3-background-tasks-20261228-r2.md` 已推到远端 `cef78302`。美术设计已同意 R2，并提醒实现时区分 `restoreProjectJsonUndoable`：自动保存快照恢复不取消任务、不递增代次，不能让所有 `restoreProjectJson` 都取消。字幕导出、音频、跨端对 R2 的结论尚未记录。失效范围按 R7 第 4.4 节。R2 把 `task_kind.dart`、`background_job.dart`、`task_center_view_model.dart` 纳入本步边界，改动限于第四节表格。未获 4/4 前不编码。
+3. 统一后台任务和失效。初稿 `docs/plans/group-a-step3-background-tasks-20261228.md` 已推到远端 `1bd9d82d`，四方均不同意。修订稿 `docs/plans/group-a-step3-background-tasks-20261228-r2.md` 已推到远端 `cef78302`。美术设计、字幕导出和跨端同意 R2。美术设计提醒实现时区分 `restoreProjectJsonUndoable`：自动保存快照恢复不取消任务、不递增代次，不能让所有 `restoreProjectJson` 都取消。音频不同意 R2，要求带模板打开草稿时，防止重复取消的标记也在提前返回之前记下。修订稿 `docs/plans/group-a-step3-background-tasks-20261228-r3.md` 已推到远端 `68af5295`，补上该标记，并写明 `paused` 的用户导出不阻挡后台派生任务。R3 待四方审核。失效范围按 R7 第 4.4 节。R2 把 `task_kind.dart`、`background_job.dart`、`task_center_view_model.dart` 纳入本步边界，改动限于第四节表格。未获 4/4 前不编码。
 4. Agent 只读查询，以及 `timeline.track.setVisualMuteSolo` 按第 2.1 节接线。粘贴和嵌套写回只在满足前置条件后接线。`timeline.audio.appendAsset` 保持不接线。未开始。
 
 ## 已知遗留缺口
@@ -49,7 +49,7 @@
 - D7：切换工程时，渲染队列仍可能把前一个工程的任务写入后一个工程的已保存队列。当时未修，因为清除队列需要改 `packages/studio_interchange`，超出 D7 文件边界。
 - D8：桌面和 Web 宿主没有接入布局持久化，重开后命名布局不能保留。接入宿主超出 D8 文件边界。
 - 组 A 第 5 项全量测试，以及组 B 第 4 项六端全量可视化交互测试，继续暂停，等功能与 UI 收口后再做。
-- 本地分支与远端内容一致，但提交号不同。接力台账在远端是 `c478f7ba`。第一步代码在远端是 `84336625`，测试是 `da9cdef5`。台账更新在远端是 `c63c6a21`。第二步代码在远端从 `14a85969` 到 `80bf7190`。第三步初稿在远端是 `1bd9d82d`，台账更新在远端是 `605a8a6c`，第三步 R2 在远端是 `cef78302`。后续改动以远端当前顶端的文件内容为准，不要重写远端历史。工作区里的 `apps/studio_demo/analysis_options.yaml` 只是本地分析排除项，不属于产品切片，不要推送。
+- 本地分支与远端内容一致，但提交号不同。接力台账在远端是 `c478f7ba`。第一步代码在远端是 `84336625`，测试是 `da9cdef5`。台账更新在远端是 `c63c6a21`。第二步代码在远端从 `14a85969` 到 `80bf7190`。第三步初稿在远端是 `1bd9d82d`，台账更新在远端是 `605a8a6c`，第三步 R2 在远端是 `cef78302`，其后的台账更新是 `4ec5e472`，第三步 R3 在远端是 `68af5295`。后续改动以远端当前顶端的文件内容为准，不要重写远端历史。工作区里的 `apps/studio_demo/analysis_options.yaml` 只是本地分析排除项，不属于产品切片，不要推送。
 
 ## 以后怎么更新
 
