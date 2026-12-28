@@ -933,6 +933,13 @@ class ProfessionalWorkbenchController {
   String? captionTranslateNote;
   doc.CaptionTranslationResult? captionTranslateResult;
   doc.CaptionTranslationMergeResult? captionTranslateMerge;
+  String? captionWordEditError;
+  List<Map<String, dynamic>>? pendingAsrWords;
+  String? pendingAsrWordsClipId;
+  String? pendingAsrPrimaryText;
+  String? pendingAsrPrimaryClipId;
+  String? pendingCaptionTranslation;
+  String? pendingCaptionTranslationClipId;
   String? aiPipelineCompileNote;
   exchange.AiPipelineCompileResult? aiPipelineCompileResult;
   bool handoffSimulatePeer = false;
@@ -2636,8 +2643,9 @@ class ProfessionalWorkbenchController {
           final item = rawAsr[i];
           if (item is! Map) continue;
           final m = Map<String, dynamic>.from(item);
-          final t = (m['text'] as String? ?? '').trim();
-          if (t.isEmpty) continue;
+          final rawText = m['text'] as String? ?? '';
+          if (rawText.isEmpty) continue;
+          final t = rawText.trim().isEmpty ? rawText : rawText.trim();
           final start = (m['startMs'] as num?)?.round() ?? 0;
           var end = (m['endMs'] as num?)?.round() ?? start;
           if (end < start) end = start;
@@ -2677,6 +2685,222 @@ class ProfessionalWorkbenchController {
       ],
     );
   }
+
+  int get captionClipDurationMs =>
+      math.max(1, (clip?.durationUs ?? 1000000) ~/ 1000);
+
+  bool get hasAsrWordTimings {
+    final raw = config['asrWords'];
+    return raw is List && raw.isNotEmpty;
+  }
+
+  bool get manualPrimaryEdited => flag('manualPrimaryEdited');
+
+  bool get hasPendingAsrWordConflict =>
+      pendingAsrWords != null &&
+      pendingAsrWords!.isNotEmpty &&
+      pendingAsrWordsClipId == clipId;
+
+  bool get hasPendingAsrPrimaryOverwrite =>
+      manualPrimaryEdited &&
+      pendingAsrPrimaryClipId == clipId &&
+      pendingAsrPrimaryText != null &&
+      pendingAsrPrimaryText != text('primaryText', '');
+
+  bool get hasPendingCaptionTranslation =>
+      pendingCaptionTranslation != null &&
+      pendingCaptionTranslation!.isNotEmpty &&
+      pendingCaptionTranslationClipId == clipId;
+
+  int get manualEditedWordCount {
+    final raw = config['asrWords'];
+    if (raw is! List) return 0;
+    var count = 0;
+    for (final item in raw) {
+      if (item is Map && item['manualEdited'] == true) count++;
+    }
+    return count;
+  }
+
+  List<Map<String, dynamic>> captionWordEntries() {
+    final raw = config['asrWords'];
+    if (raw is List && raw.isNotEmpty) {
+      final result = <Map<String, dynamic>>[];
+      for (final item in raw) {
+        if (item is! Map) continue;
+        final m = Map<String, dynamic>.from(item);
+        final rawText = m['text'] as String? ?? '';
+        if (rawText.isEmpty) continue;
+        final start = (m['startMs'] as num?)?.round() ?? 0;
+        var end = (m['endMs'] as num?)?.round() ?? start;
+        if (end < start) end = start;
+        result.add(<String, dynamic>{
+          ...m,
+          'text': rawText.trim().isEmpty ? rawText : rawText.trim(),
+          'startMs': start,
+          'endMs': end,
+          'manualEdited': m['manualEdited'] == true,
+        });
+      }
+      if (result.isNotEmpty) return result;
+    }
+    final cue = caption();
+    return [
+      for (final w in cue.words)
+        <String, dynamic>{
+          'text': w.text,
+          'startMs': w.startMs,
+          'endMs': w.endMs,
+          'manualEdited': false,
+        },
+    ];
+  }
+
+  bool isCaptionWordManualEdited(int index) {
+    final entries = captionWordEntries();
+    if (index < 0 || index >= entries.length) return false;
+    return entries[index]['manualEdited'] == true;
+  }
+
+  void setPrimaryCaptionText(String value) {
+    setMany(
+      {'primaryText': value, 'manualPrimaryEdited': true},
+      message: '已更新 primaryText · ${clip?.label ?? "无片段"}',
+    );
+  }
+
+  bool updateCaptionWordTiming(
+    int index, {
+    required String startText,
+    required String endText,
+  }) {
+    final entries = captionWordEntries();
+    if (index < 0 || index >= entries.length) {
+      captionWordEditError = '词条索引越界，已保留原值';
+      status(captionWordEditError!);
+      return false;
+    }
+    final startTrimmed = startText.trim();
+    final endTrimmed = endText.trim();
+    final startMs = int.tryParse(startTrimmed);
+    final endMs = int.tryParse(endTrimmed);
+    if (startTrimmed.isEmpty ||
+        endTrimmed.isEmpty ||
+        startMs == null ||
+        endMs == null) {
+      captionWordEditError =
+          '第 ${index + 1} 词：起止时间必须为有效数字（毫秒），已保留原值';
+      status(captionWordEditError!);
+      return false;
+    }
+    if (startMs >= endMs) {
+      captionWordEditError =
+          '第 ${index + 1} 词：开始时间必须严格小于结束时间（start < end），已保留原值';
+      status(captionWordEditError!);
+      return false;
+    }
+    final maxMs = captionClipDurationMs;
+    if (startMs < 0 || endMs > maxMs) {
+      captionWordEditError =
+          '第 ${index + 1} 词：时间超出字幕片段区间 [0, ${maxMs}ms]，已保留原值';
+      status(captionWordEditError!);
+      return false;
+    }
+    if (index > 0) {
+      final prevEnd = (entries[index - 1]['endMs'] as num).round();
+      if (startMs < prevEnd) {
+        captionWordEditError =
+            '第 ${index + 1} 词：开始时间（${startMs}ms）与上一词结束时间（${prevEnd}ms）重叠，已保留原值';
+        status(captionWordEditError!);
+        return false;
+      }
+    }
+    if (index + 1 < entries.length) {
+      final nextStart = (entries[index + 1]['startMs'] as num).round();
+      if (endMs > nextStart) {
+        captionWordEditError =
+            '第 ${index + 1} 词：结束时间（${endMs}ms）与下一词开始时间（${nextStart}ms）重叠，已保留原值';
+        status(captionWordEditError!);
+        return false;
+      }
+    }
+    final oldStart = (entries[index]['startMs'] as num).round();
+    final oldEnd = (entries[index]['endMs'] as num).round();
+    if (startMs == oldStart && endMs == oldEnd) {
+      captionWordEditError = null;
+      return true;
+    }
+    captionWordEditError = null;
+    final updated = <Map<String, dynamic>>[
+      for (var i = 0; i < entries.length; i++)
+        if (i == index)
+          <String, dynamic>{
+            ...entries[i],
+            'startMs': startMs,
+            'endMs': endMs,
+            'manualEdited': true,
+          }
+        else
+          Map<String, dynamic>.from(entries[i]),
+    ];
+    setMany(
+      {'asrWords': updated},
+      message: '已修订第 ${index + 1} 词起止时间（可撤销）',
+    );
+    return true;
+  }
+
+  void confirmOverwriteManualAsrWords() {
+    if (!hasPendingAsrWordConflict) return;
+    final nextWords = [
+      for (final w in pendingAsrWords!) Map<String, dynamic>.from(w),
+    ];
+    pendingAsrWords = null;
+    pendingAsrWordsClipId = null;
+    setMany(
+      {'asrWords': nextWords},
+      message: '已用新识别结果覆盖词级时间（可撤销）',
+    );
+  }
+
+  void keepManualAsrWords() {
+    if (!hasPendingAsrWordConflict) return;
+    pendingAsrWords = null;
+    pendingAsrWordsClipId = null;
+    status('已保留原人工修订词级时间');
+  }
+
+  void applyPendingAsrPrimaryText() {
+    if (!hasPendingAsrPrimaryOverwrite) return;
+    final nextPrimary = pendingAsrPrimaryText!;
+    pendingAsrPrimaryText = null;
+    pendingAsrPrimaryClipId = null;
+    setMany(
+      {'primaryText': nextPrimary, 'manualPrimaryEdited': false},
+      message: '已用识别文本覆盖主字幕文字（可撤销）',
+    );
+  }
+
+  void confirmPendingCaptionTranslation() {
+    if (!hasPendingCaptionTranslation) return;
+    final candidate = pendingCaptionTranslation!;
+    pendingCaptionTranslation = null;
+    pendingCaptionTranslationClipId = null;
+    setMany(
+      {'secondaryText': candidate},
+      message: '已确认写入翻译副字幕（可撤销）',
+    );
+  }
+
+  void dismissPendingCaptionTranslation() {
+    if (!hasPendingCaptionTranslation) return;
+    pendingCaptionTranslation = null;
+    pendingCaptionTranslationClipId = null;
+    status('已放弃待确认译文候选，保留原副字幕');
+  }
+
+  static String _normalizeWordToken(Object? value) =>
+      (value?.toString() ?? '').trim().toLowerCase();
 
   doc.BilingualSubtitleTrack get bilingual {
     final a = caption(), b = caption(secondary: true);
@@ -3491,37 +3715,117 @@ class ProfessionalWorkbenchController {
     asrResult = result;
     if (!result.isOk) {
       asrNote =
-          '本地 Whisper 失败：${result.errorCode ?? "ASR_FAILED"} — ${result.errorMessage ?? result.capabilityNote ?? ""}';
+          '本地 Whisper 失败：${result.errorCode ?? "ASR_FAILED"} — ${result.errorMessage ?? result.capabilityNote ?? ""}（保留均分时间戳）';
       status(asrNote!);
       return;
     }
     final binding = toWordLevelCaptionBinding(result, captionId: 'asr-primary');
     final joined = binding.captions.first.words.map((w) => w.text).join(' ');
+    final incomingWords = <Map<String, dynamic>>[
+      for (final w in result.words)
+        <String, dynamic>{
+          'text': w.text,
+          'startMs': w.startMs,
+          'endMs': w.endMs,
+          'confidence': w.confidence,
+          'manualEdited': false,
+        },
+    ];
+    final rawExisting = config['asrWords'];
+    final existingWords = <Map<String, dynamic>>[
+      if (rawExisting is List)
+        for (final item in rawExisting)
+          if (item is Map) Map<String, dynamic>.from(item),
+    ];
+    final hasManualWords = existingWords.any((w) => w['manualEdited'] == true);
+    List<Map<String, dynamic>> nextWords;
+    var preservedManualWords = 0;
+    var wordConflictPending = false;
+    if (!hasManualWords) {
+      nextWords = incomingWords;
+      pendingAsrWords = null;
+      pendingAsrWordsClipId = null;
+    } else {
+      var allAligned = true;
+      for (var i = 0; i < existingWords.length; i++) {
+        if (existingWords[i]['manualEdited'] != true) continue;
+        if (i >= incomingWords.length ||
+            _normalizeWordToken(incomingWords[i]['text']) !=
+                _normalizeWordToken(existingWords[i]['text'])) {
+          allAligned = false;
+          break;
+        }
+      }
+      if (allAligned) {
+        nextWords = <Map<String, dynamic>>[];
+        for (var i = 0; i < incomingWords.length; i++) {
+          final incoming = incomingWords[i];
+          if (i < existingWords.length &&
+              existingWords[i]['manualEdited'] == true &&
+              _normalizeWordToken(incoming['text']) ==
+                  _normalizeWordToken(existingWords[i]['text'])) {
+            nextWords.add(<String, dynamic>{
+              ...incoming,
+              'startMs': (existingWords[i]['startMs'] as num?)?.round() ??
+                  incoming['startMs'],
+              'endMs': (existingWords[i]['endMs'] as num?)?.round() ??
+                  incoming['endMs'],
+              'manualEdited': true,
+            });
+            preservedManualWords++;
+          } else {
+            nextWords.add(incoming);
+          }
+        }
+        pendingAsrWords = null;
+        pendingAsrWordsClipId = null;
+      } else {
+        nextWords = existingWords;
+        pendingAsrWords = incomingWords;
+        pendingAsrWordsClipId = clipId;
+        wordConflictPending = true;
+      }
+    }
+    final keepManualPrimary = manualPrimaryEdited;
+    final currentPrimary = text('primaryText', '');
+    final String nextPrimary;
+    if (keepManualPrimary) {
+      nextPrimary = currentPrimary;
+      if (joined != currentPrimary) {
+        pendingAsrPrimaryText = joined;
+        pendingAsrPrimaryClipId = clipId;
+      } else {
+        pendingAsrPrimaryText = null;
+        pendingAsrPrimaryClipId = null;
+      }
+    } else {
+      nextPrimary = joined;
+      pendingAsrPrimaryText = null;
+      pendingAsrPrimaryClipId = null;
+    }
     session.commitProfessional({
       ...data,
       'clips': {
         ...Map<String, dynamic>.from(data['clips'] as Map? ?? {}),
         clipId: {
           ...config,
-          'primaryText': joined,
+          'primaryText': nextPrimary,
+          'manualPrimaryEdited': keepManualPrimary,
           'asrLanguage': result.language ?? 'en',
           'asrMediaPath': path,
           'asrModel': result.model,
-          'asrWords': [
-            for (final w in result.words)
-              {
-                'text': w.text,
-                'startMs': w.startMs,
-                'endMs': w.endMs,
-                'confidence': w.confidence,
-              },
-          ],
+          'asrWords': nextWords,
         },
       },
     }, message: '本地 Whisper 词级字幕已写入（可撤销）');
     selectedWordIndexes.clear();
-    asrNote =
-        'Whisper ${result.model} · ${result.words.length} 词 · ${result.elapsedMs}ms · 非云端 API';
+    final notes = <String>[
+      'Whisper ${result.model} · ${result.words.length} 词 · ${result.elapsedMs}ms · 非云端 API',
+      if (preservedManualWords > 0) '已保留 $preservedManualWords 个人工修订词条',
+      if (wordConflictPending) '存在人工修订词条待页内确认',
+      if (keepManualPrimary) '已保留人工主字幕文字',
+    ];
+    asrNote = notes.join(' · ');
     status(asrNote!);
   }
 
@@ -3884,53 +4188,54 @@ class ProfessionalWorkbenchController {
   Future<void> runLocalCaptionTranslate() async {
     if (!captionTranslator.isAvailable) {
       captionTranslateNote = captionTranslator.capabilityNote;
+      pendingCaptionTranslation = null;
+      pendingCaptionTranslationClipId = null;
       status(captionTranslateNote!);
       return;
     }
+    final currentCue = caption();
+    final primaryRaw = text('primaryText', '').trim();
+    final sourceText =
+        primaryRaw.isNotEmpty ? primaryRaw : currentCue.text.trim();
+    if (sourceText.isEmpty) {
+      captionTranslateNote = '当前片段无主字幕文本，请先输入主字幕文本后再翻译';
+      pendingCaptionTranslation = null;
+      pendingCaptionTranslationClipId = null;
+      status(captionTranslateNote!);
+      return;
+    }
+    final srcLangRaw = text('primaryLanguage', 'zh').trim();
+    final dstLangRaw = text('secondaryLanguage', 'en').trim();
+    final srcLang = srcLangRaw.isEmpty ? 'zh' : srcLangRaw;
+    final dstLang = dstLangRaw.isEmpty ? 'en' : dstLangRaw;
     final segments = <doc.CaptionTranslationSegment>[
       doc.CaptionTranslationSegment(
-        id: 'c1',
-        startMs: 0,
-        endMs: 1480,
-        sourceText: 'Welcome aboard.',
-      ),
-      doc.CaptionTranslationSegment(
-        id: 'c2',
-        startMs: 1600,
-        endMs: 3125,
-        sourceText: 'Today we talk about local offline translation.',
-      ),
-      doc.CaptionTranslationSegment(
-        id: 'c3',
-        startMs: 3200,
-        endMs: 4550,
-        sourceText: 'Please keep the timestamps.',
-        protected: true,
-      ),
-      doc.CaptionTranslationSegment(
-        id: 'c4',
-        startMs: 4700,
-        endMs: 5900,
-        sourceText: 'Thank you for watching.',
+        id: clipId,
+        startMs: currentCue.startMs,
+        endMs: math.max(currentCue.endMs, currentCue.startMs + 1),
+        sourceText: sourceText,
       ),
     ];
     captionTranslateNote = '本地离线字幕翻译中…';
     status(captionTranslateNote!);
     final request = doc.CaptionTranslationRequest(
-      sourceLang: 'en',
-      targetLang: 'zh',
+      sourceLang: srcLang,
+      targetLang: dstLang,
       segments: segments,
     );
     final result = await captionTranslator.translate(request);
     captionTranslateResult = result;
     if (!result.ok) {
-      captionTranslateNote = '本地离线翻译失败：${result.errorCode} — ${result.message}';
+      captionTranslateNote =
+          '本地离线翻译失败：${result.errorCode} — ${result.message}';
+      pendingCaptionTranslation = null;
+      pendingCaptionTranslationClipId = null;
       status(captionTranslateNote!);
       return;
     }
     final track = doc.BilingualSubtitleTrack(
-      primaryLanguage: 'en',
-      secondaryLanguage: 'zh',
+      primaryLanguage: srcLang,
+      secondaryLanguage: dstLang,
       cues: [
         for (final s in segments)
           doc.BilingualSubtitleCue(
@@ -3938,19 +4243,30 @@ class ProfessionalWorkbenchController {
             startMs: s.startMs,
             endMs: s.endMs,
             primaryText: s.sourceText,
-            secondaryText: '',
-            primaryLanguage: 'en',
-            secondaryLanguage: 'zh',
+            secondaryText: text('secondaryText', ''),
+            primaryLanguage: srcLang,
+            secondaryLanguage: dstLang,
           ),
       ],
     );
     captionTranslateMerge = const doc.CaptionTranslationMerger().merge(
       track: track,
       translation: result,
-      protectedIds: {'c3'},
+      protectedIds: const {},
     );
+    final translatedText = result.segments
+        .map((s) => s.translatedText.trim())
+        .where((t) => t.isNotEmpty)
+        .join(' ');
+    if (translatedText.isNotEmpty) {
+      pendingCaptionTranslation = translatedText;
+      pendingCaptionTranslationClipId = clipId;
+    } else {
+      pendingCaptionTranslation = null;
+      pendingCaptionTranslationClipId = null;
+    }
     captionTranslateNote =
-        '本地离线翻译 OK · engine=${result.engine} · modelId=${result.modelId} · '
+        '本地离线翻译候选已生成（待确认写入副字幕） · engine=${result.engine} · modelId=${result.modelId} · '
         'performsModelInference=${result.performsModelInference} · '
         'updated=${captionTranslateMerge!.updatedCount} · '
         'protectedSkipped=${captionTranslateMerge!.skippedProtectedCount}';
@@ -11544,3 +11860,4 @@ drm
     status(finisherBakeNote!);
   }
 }
+

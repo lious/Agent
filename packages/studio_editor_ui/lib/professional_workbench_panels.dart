@@ -1011,31 +1011,102 @@ class ProfessionalInspector extends StatelessWidget {
           a,
           math.max(0, (c.session.playheadUs - (c.clip?.startUs ?? 0)) ~/ 1000),
         );
+    final programCaptionPrefabs = c.session.appliedPrefabs
+        .where((p) => p.type == 'captionStyle')
+        .map((p) => p.assetId)
+        .toList();
     return [
-      const Text('手工文字 / 均分字级时间戳；非 ASR、非自动翻译'),
-      for (final entry in const <(String, String)>[
-        ('primaryText', '主字幕文本'),
-        ('secondaryText', '副字幕文本（双语）'),
-        ('primaryLanguage', '主字幕语言代码（如 zh）'),
-        ('secondaryLanguage', '副字幕语言代码（如 en）'),
-      ])
-        TextFormField(
-          key: ValueKey('${c.clipId}-${entry.$1}'),
-          initialValue: c.text(
-            entry.$1,
-            entry.$1.endsWith('Language')
-                ? (entry.$1.startsWith('primary') ? 'zh' : 'en')
-                : '',
+      const Text('手工文字 / 均分字级时间戳；支持逐字起止数值修订与人工修订保护'),
+      Text(
+        c.hasAsrWordTimings
+            ? '时间戳来源：词级时间戳${c.manualEditedWordCount > 0 ? "（含 ${c.manualEditedWordCount} 个人工修订词条）" : ""} · 区间 0–${c.captionClipDurationMs}ms'
+            : '时间戳来源：均分（按片段时长均分字级时间戳）· 区间 0–${c.captionClipDurationMs}ms',
+        key: const Key('pro-caption-timing-source'),
+      ),
+      _SyncedCaptionTextField(
+        fieldKey: ValueKey('${c.clipId}-primaryText'),
+        label: '主字幕文本',
+        value: c.text('primaryText', ''),
+        onChanged: c.setPrimaryCaptionText,
+      ),
+      if (c.hasPendingAsrPrimaryOverwrite)
+        Padding(
+          padding: const EdgeInsets.only(top: 6, bottom: 6),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                '识别到新的主字幕文字：${c.pendingAsrPrimaryText}',
+                key: const Key('pro-caption-overwrite-primary-hint'),
+              ),
+              OutlinedButton(
+                key: const Key('pro-caption-overwrite-primary'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(
+                    EditingBayTokens.minTouch,
+                    EditingBayTokens.minTouch,
+                  ),
+                ),
+                onPressed: c.applyPendingAsrPrimaryText,
+                child: const Text('覆盖主字幕文字'),
+              ),
+            ],
           ),
-          decoration: InputDecoration(labelText: entry.$2),
-          onChanged: (v) => c.set(entry.$1, v),
         ),
+      _SyncedCaptionTextField(
+        fieldKey: ValueKey('${c.clipId}-secondaryText'),
+        label: '副字幕文本（双语）',
+        value: c.text('secondaryText', ''),
+        onChanged: (v) => c.set('secondaryText', v),
+      ),
+      _SyncedCaptionTextField(
+        fieldKey: ValueKey('${c.clipId}-primaryLanguage'),
+        label: '主字幕语言代码（如 zh）',
+        value: c.text('primaryLanguage', 'zh'),
+        onChanged: (v) => c.set('primaryLanguage', v),
+      ),
+      _SyncedCaptionTextField(
+        fieldKey: ValueKey('${c.clipId}-secondaryLanguage'),
+        label: '副字幕语言代码（如 en）',
+        value: c.text('secondaryLanguage', 'en'),
+        onChanged: (v) => c.set('secondaryLanguage', v),
+      ),
+      _CaptionWordTimingEditor(controller: c),
       CaptionStyleThumbnailGrid(controller: c),
       _choice(c, 'captionStyle', '动态花字', [
         'karaoke',
         'bounce',
         'typewriter',
       ], 'karaoke'),
+      Container(
+        key: const Key('pro-caption-style-source'),
+        margin: const EdgeInsets.symmetric(vertical: 6),
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: const Color(EditingBayTokens.surfaceRaised),
+          border: Border.all(color: const Color(EditingBayTokens.hairline)),
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('样式来源：动态字幕页预览（$style）'),
+            Text(
+              programCaptionPrefabs.isEmpty
+                  ? '差异提示：动态字幕页预览与节目监视器字幕绘制非同一套样式源（节目监视器未应用花字预设）。'
+                  : '差异提示：动态字幕页使用 $style，与节目监视器花字预设（${programCaptionPrefabs.join(", ")}）非同一套渲染管线，预览仅供参考。',
+              key: const Key('pro-caption-style-diff-notice'),
+            ),
+            if (!c.session.captionBurnExecutionWired)
+              const Text(
+                '烧录边界：字幕烧录尚未接通（captionBurnExecutionWired=false），动态字幕页预览不代表导出烧录一致。',
+                key: Key('pro-caption-burnin-boundary'),
+              ),
+          ],
+        ),
+      ),
       Text(
         '字级状态：${state.activeWordIndex}',
         key: const Key('pro-caption-state'),
@@ -1250,6 +1321,18 @@ class _CaptionExportInlineSectionState
                       icon: const Icon(Icons.close),
                     ),
                   ],
+                ),
+                Container(
+                  key: Key('pro-caption-export-loss-${fmt.name}'),
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    border: Border.all(
+                      color: const Color(EditingBayTokens.hairline),
+                    ),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(_captionFormatLossSummary(fmt)),
                 ),
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxHeight: 220),
@@ -1638,6 +1721,18 @@ Future<void> showProfessionalQueue(
   });
 }
 
+String _captionFormatLossSummary(doc.CaptionFormat format) => switch (format) {
+  doc.CaptionFormat.srt =>
+    'SRT 支持子集：起止时间轴、主/副双语纯文本分段。\n'
+        '格式损失项：丢失字级高亮/卡拉OK时间戳、动态花字（karaoke/bounce/typewriter）、字体/颜色/描边与排版位置。',
+  doc.CaptionFormat.vtt =>
+    'VTT 支持子集：WebVTT 时间轴、主/副双语文本与基础 cue 注释。\n'
+        '格式损失项：丢失字级卡拉OK动效（bounce/typewriter）、自定义字体嵌入与完整 ASS 排版样式。',
+  doc.CaptionFormat.ass =>
+    'ASS 支持子集：主/副双语样式段、\\kf 字级卡拉OK时间标签与显式字体布局策略。\n'
+        '格式损失项：丢失非卡拉OK动态花字（bounce/typewriter 动画曲线）；无显式字体准入策略时拒绝导出，不保证任意 ASS 无损往返。',
+};
+
 String _captionPreview(
   ProfessionalWorkbenchController c,
   doc.CaptionFormat format,
@@ -1646,6 +1741,292 @@ String _captionPreview(
     return c.captionExport(format);
   } catch (e) {
     return '导出约束：$e；ASS 需注入实际字体准入策略，未伪造字体可用性。';
+  }
+}
+
+class _SyncedCaptionTextField extends StatefulWidget {
+  const _SyncedCaptionTextField({
+    required this.fieldKey,
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final Key fieldKey;
+  final String label;
+  final String value;
+  final ValueChanged<String> onChanged;
+
+  @override
+  State<_SyncedCaptionTextField> createState() =>
+      _SyncedCaptionTextFieldState();
+}
+
+class _SyncedCaptionTextFieldState extends State<_SyncedCaptionTextField> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.value);
+  }
+
+  @override
+  void didUpdateWidget(covariant _SyncedCaptionTextField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_controller.text != widget.value) {
+      _controller.value = TextEditingValue(
+        text: widget.value,
+        selection: TextSelection.collapsed(offset: widget.value.length),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      key: widget.fieldKey,
+      controller: _controller,
+      decoration: InputDecoration(labelText: widget.label),
+      onChanged: widget.onChanged,
+    );
+  }
+}
+
+class _CaptionWordTimingEditor extends StatelessWidget {
+  const _CaptionWordTimingEditor({required this.controller});
+  final ProfessionalWorkbenchController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final entries = controller.captionWordEntries();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const SizedBox(height: 8),
+        Text(
+          '逐字起止时间数值编辑（毫秒，范围 0–${controller.captionClipDurationMs}ms；提交或失焦合成一步撤销）',
+          key: const Key('pro-caption-word-editor-title'),
+        ),
+        if (controller.hasPendingAsrWordConflict)
+          Container(
+            key: const Key('pro-caption-asr-words-conflict'),
+            margin: const EdgeInsets.only(top: 6, bottom: 6),
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: const Color(EditingBayTokens.surfaceRaised),
+              border: Border.all(
+                color: const Color(EditingBayTokens.hairline),
+              ),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('存在人工修订词条，新识别文本无法对齐，请选择是否覆盖词级时间（不修改主字幕文字）：'),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    OutlinedButton(
+                      key: const Key('pro-caption-asr-words-overwrite'),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(
+                          EditingBayTokens.minTouch,
+                          EditingBayTokens.minTouch,
+                        ),
+                      ),
+                      onPressed: controller.confirmOverwriteManualAsrWords,
+                      child: const Text('覆盖'),
+                    ),
+                    OutlinedButton(
+                      key: const Key('pro-caption-asr-words-keep'),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(
+                          EditingBayTokens.minTouch,
+                          EditingBayTokens.minTouch,
+                        ),
+                      ),
+                      onPressed: controller.keepManualAsrWords,
+                      child: const Text('保留原词级时间'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        if (controller.captionWordEditError != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4, bottom: 4),
+            child: Text(
+              controller.captionWordEditError!,
+              key: const Key('pro-caption-word-error'),
+              style: const TextStyle(color: Colors.redAccent),
+            ),
+          ),
+        if (entries.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 4),
+            child: Text('暂无字级词条，请先输入主字幕文本或运行本地 Whisper 识别。'),
+          )
+        else
+          for (var i = 0; i < entries.length; i++)
+            _CaptionWordTimingRow(
+              key: ValueKey('${controller.clipId}-word-row-$i'),
+              controller: controller,
+              index: i,
+              text: entries[i]['text'] as String? ?? '',
+              startMs: (entries[i]['startMs'] as num?)?.round() ?? 0,
+              endMs: (entries[i]['endMs'] as num?)?.round() ?? 0,
+              manualEdited: entries[i]['manualEdited'] == true,
+            ),
+      ],
+    );
+  }
+}
+
+class _CaptionWordTimingRow extends StatefulWidget {
+  const _CaptionWordTimingRow({
+    super.key,
+    required this.controller,
+    required this.index,
+    required this.text,
+    required this.startMs,
+    required this.endMs,
+    required this.manualEdited,
+  });
+
+  final ProfessionalWorkbenchController controller;
+  final int index;
+  final String text;
+  final int startMs;
+  final int endMs;
+  final bool manualEdited;
+
+  @override
+  State<_CaptionWordTimingRow> createState() => _CaptionWordTimingRowState();
+}
+
+class _CaptionWordTimingRowState extends State<_CaptionWordTimingRow> {
+  late final TextEditingController _startController;
+  late final TextEditingController _endController;
+  late final FocusNode _startFocus;
+  late final FocusNode _endFocus;
+
+  @override
+  void initState() {
+    super.initState();
+    _startController = TextEditingController(text: '${widget.startMs}');
+    _endController = TextEditingController(text: '${widget.endMs}');
+    _startFocus = FocusNode()..addListener(_onFocusChange);
+    _endFocus = FocusNode()..addListener(_onFocusChange);
+  }
+
+  @override
+  void didUpdateWidget(covariant _CaptionWordTimingRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final startStr = '${widget.startMs}';
+    if (!_startFocus.hasFocus && _startController.text != startStr) {
+      _startController.text = startStr;
+    }
+    final endStr = '${widget.endMs}';
+    if (!_endFocus.hasFocus && _endController.text != endStr) {
+      _endController.text = endStr;
+    }
+  }
+
+  void _onFocusChange() {
+    if (!_startFocus.hasFocus && !_endFocus.hasFocus) {
+      _commit();
+    }
+  }
+
+  void _commit() {
+    final ok = widget.controller.updateCaptionWordTiming(
+      widget.index,
+      startText: _startController.text,
+      endText: _endController.text,
+    );
+    if (!ok) {
+      _startController.text = '${widget.startMs}';
+      _endController.text = '${widget.endMs}';
+    }
+  }
+
+  @override
+  void dispose() {
+    _startFocus.removeListener(_onFocusChange);
+    _endFocus.removeListener(_onFocusChange);
+    _startFocus.dispose();
+    _endFocus.dispose();
+    _startController.dispose();
+    _endController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text('#${widget.index + 1} ${widget.text}'),
+          if (widget.manualEdited)
+            Text(
+              '人工修订',
+              key: Key('pro-caption-word-manual-${widget.index}'),
+              style: const TextStyle(color: Colors.amberAccent, fontSize: 12),
+            ),
+          ConstrainedBox(
+            constraints: const BoxConstraints(
+              minWidth: 76,
+              maxWidth: 110,
+              minHeight: EditingBayTokens.minTouch,
+            ),
+            child: TextField(
+              key: Key('pro-caption-word-start-${widget.index}'),
+              controller: _startController,
+              focusNode: _startFocus,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: '起(ms)',
+                isDense: true,
+              ),
+              onSubmitted: (_) => _commit(),
+            ),
+          ),
+          ConstrainedBox(
+            constraints: const BoxConstraints(
+              minWidth: 76,
+              maxWidth: 110,
+              minHeight: EditingBayTokens.minTouch,
+            ),
+            child: TextField(
+              key: Key('pro-caption-word-end-${widget.index}'),
+              controller: _endController,
+              focusNode: _endFocus,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: '止(ms)',
+                isDense: true,
+              ),
+              onSubmitted: (_) => _commit(),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -3003,3 +3384,4 @@ class _CurveDragRecognizer extends OneSequenceGestureRecognizer {
   @override
   void didStopTrackingLastPointer(int pointer) {}
 }
+

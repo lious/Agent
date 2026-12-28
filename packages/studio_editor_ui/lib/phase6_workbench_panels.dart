@@ -403,16 +403,25 @@ List<Widget> phase9CaptionTranslateWidgets(ProfessionalWorkbenchController c) =>
     [
       const Divider(),
       const Text(
-        'Phase 9 · 本地离线字幕翻译（en→zh）',
+        'Phase 9 · 本地离线字幕翻译',
         key: Key('p9-caption-translate-title'),
       ),
-      const Text('Argos Translate；保护已手改字幕并汇报跳过计数；Web 端诚实不可用。'),
+      const Text(
+        '读取当前片段主字幕翻译，结果页内确认后写入副字幕（可撤销）；不可用时保留手工副字幕。',
+      ),
       OutlinedButton(
         key: const Key('p9-caption-translate-run'),
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(48, 48),
+        ),
         onPressed: () {
           c.runLocalCaptionTranslate();
         },
-        child: const Text('一键本地离线翻译'),
+        child: Text(
+          c.captionTranslator.isAvailable
+              ? '翻译当前主字幕（待确认写入副字幕）'
+              : '翻译当前主字幕（当前平台不可用）',
+        ),
       ),
       Text(
         key: const Key('p9-caption-translate-note'),
@@ -420,6 +429,45 @@ List<Widget> phase9CaptionTranslateWidgets(ProfessionalWorkbenchController c) =>
             ? (c.captionTranslateNote ?? c.captionTranslator.capabilityNote)
             : c.captionTranslator.capabilityNote,
       ),
+      if (c.hasPendingCaptionTranslation)
+        Container(
+          key: const Key('p9-caption-translate-candidate'),
+          margin: const EdgeInsets.only(top: 6),
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            border: Border.all(color: Colors.white24),
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('待确认译文候选：${c.pendingCaptionTranslation}'),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  OutlinedButton(
+                    key: const Key('p9-caption-translate-confirm'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
+                    onPressed: c.confirmPendingCaptionTranslation,
+                    child: const Text('确认写入副字幕'),
+                  ),
+                  OutlinedButton(
+                    key: const Key('p9-caption-translate-dismiss'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
+                    onPressed: c.dismissPendingCaptionTranslation,
+                    child: const Text('放弃候选'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
     ];
 
 List<Widget> phase9AiPipelineCompileWidgets(
@@ -6283,3 +6331,4 @@ List<Widget> phase36FinisherBakeWidgets(ProfessionalWorkbenchController c) => [
   if (c.finisherBakeNote != null)
     Text(c.finisherBakeNote!, key: const Key('p36-bake-note')),
 ];
+
