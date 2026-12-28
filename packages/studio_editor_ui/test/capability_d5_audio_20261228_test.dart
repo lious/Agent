@@ -385,7 +385,7 @@ void main() {
     expect(c.mixerTwoPassNote, contains('默认关闭'));
     c.setMixerTwoPassEnabled(true);
     c.runMixerTwoPassLufs();
-    expect(c.mixerTwoPassNote, contains('尚未接入节目声音导出路径'));
+    expect(c.mixerTwoPassNote, contains('已接入桌面监视器与桌面导出'));
     expect(c.mixerTwoPassBuffer, isNotNull);
     final peak = audio.LoudnessMeter().analyze(c.mixerTwoPassBuffer!).truePeakDbTp;
     expect(peak, isNotNull);
