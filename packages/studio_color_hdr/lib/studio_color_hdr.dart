@@ -9,6 +9,7 @@
 /// ColorPipelineAdmission sources. ADR numbering is deferred to merge.
 library;
 
+export 'src/clip_color_grade.dart';
 export 'src/codes.dart';
 export 'src/color_lut.dart';
 export 'src/color_math.dart';
