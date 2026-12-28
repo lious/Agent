@@ -55,6 +55,8 @@ import 'package:studio_editor_ui/collab_peer_sync_bridge.dart';
 import 'package:studio_editor_ui/ai_project_writeback.dart';
 import 'package:studio_editor_ui/model_pack_transfer.dart';
 import 'package:studio_editor_ui/studio_platform_ux.dart';
+import 'package:studio_editor_ui/studio_workbench_models.dart'
+    show WorkspaceLayoutController, WorkspaceLayoutStoragePort;
 import 'package:studio_editor_ui/web_responsive_status_banner.dart';
 import 'package:studio_editor_ui/workbench_state_view.dart';
 import 'package:studio_editor_ui/timeline_touch_gesture_coordinator.dart';
@@ -148,6 +150,8 @@ class StudioDesktopShellApp extends StatefulWidget {
     this.interchangeFileSaver,
     this.interchangeFileOpener,
     this.renderQueueStorage,
+    this.workspaceLayoutStorage,
+    this.workspaceLayouts,
     this.computeSchedule,
     this.touchTrimPreviewController,
     this.onCommitTouchTrim,
@@ -265,6 +269,8 @@ class StudioDesktopShellApp extends StatefulWidget {
   final InterchangeFileSaver? interchangeFileSaver;
   final InterchangeFileOpener? interchangeFileOpener;
   final RenderQueueStoragePort? renderQueueStorage;
+  final WorkspaceLayoutStoragePort? workspaceLayoutStorage;
+  final WorkspaceLayoutController? workspaceLayouts;
   final ComputeSessionScheduleSnapshot? computeSchedule;
   final TouchTrimPreviewController? touchTrimPreviewController;
   final ValueChanged<doc.EditOperation>? onCommitTouchTrim;
@@ -1226,6 +1232,8 @@ playHost = null;
                 interchangeFileOpener: widget.interchangeFileOpener,
                 touchTrimPreviewController: touchTrimPreviewController,
                 onCommitTouchTrim: _handleCommitTouchTrim,
+                workspaceLayoutStorage: widget.workspaceLayoutStorage,
+                workspaceLayouts: widget.workspaceLayouts,
               );
             case StudioDesktopRoute.agent:
               body = AgentConversationPage(

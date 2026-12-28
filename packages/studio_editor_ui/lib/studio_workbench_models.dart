@@ -1954,7 +1954,11 @@ final class WorkspaceLayoutController extends ChangeNotifier {
       lastActiveLayoutId: _activeLayoutId,
       layouts: List.unmodifiable(_customLayouts),
     );
-    port.writeRawJson(doc.encodeJson());
+    try {
+      port.writeRawJson(doc.encodeJson());
+    } catch (_) {
+      _statusMessage = '写入本机布局配置失败，当前改动仅在本次会话内生效';
+    }
   }
 
   /// Restores local workspace layouts and `lastActiveLayoutId` from local
@@ -1976,7 +1980,22 @@ final class WorkspaceLayoutController extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    final raw = port.readRawJson();
+    final String? raw;
+    try {
+      raw = port.readRawJson();
+    } catch (_) {
+      _customLayouts.clear();
+      _applyLayout(
+        SavedWorkspaceLayout.builtIn(
+          WorkbenchWorkspacePreset.edit,
+          defaultLeftRailWidth: defaultLeftRailWidth,
+          defaultRightInspectorWidth: defaultRightInspectorWidth,
+        ),
+      );
+      _statusMessage = '读取本机布局配置失败，已回退默认 Edit 布局';
+      notifyListeners();
+      return;
+    }
     if (raw == null || raw.trim().isEmpty) {
       _customLayouts.clear();
       _applyLayout(
