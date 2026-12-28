@@ -108,7 +108,8 @@ final class S1NativeCpuFrameSource {
     if (admit != null) {
       doc = await admit(doc, input.snapshot.mediaBinUriByAssetId);
     }
-    if (hadCaptions &&
+    if (input.snapshot.burnCaptions &&
+        hadCaptions &&
         captionsVisible &&
         input.snapshot.captionEntries.isEmpty) {
       // Snapshot omitted captions while the project still has visible captions —
