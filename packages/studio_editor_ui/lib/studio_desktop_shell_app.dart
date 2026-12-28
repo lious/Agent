@@ -702,6 +702,18 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
   }
 
   void openHub() {
+    if (route == StudioDesktopRoute.workbench &&
+        session.hasActivePanelSession) {
+      session.professional.requestLeavePanelSession(
+        destinationLabel: '首页',
+        onLeave: _performOpenHub,
+      );
+      return;
+    }
+    _performOpenHub();
+  }
+
+  void _performOpenHub() {
     _saveScheduler.markChanged();
     unawaited(_saveScheduler.flush());
     drafts.close();
@@ -721,6 +733,18 @@ playHost = null;
   }
 
   Future<void> openWorkbench(CreationDraft draft) async {
+    if (route == StudioDesktopRoute.workbench &&
+        session.hasActivePanelSession) {
+      session.professional.requestLeavePanelSession(
+        destinationLabel: '切换工程',
+        onLeave: () => unawaited(_performOpenWorkbench(draft)),
+      );
+      return;
+    }
+    await _performOpenWorkbench(draft);
+  }
+
+  Future<void> _performOpenWorkbench(CreationDraft draft) async {
     if (_saveScheduler.isDirty) {
       unawaited(_saveScheduler.flush());
     }

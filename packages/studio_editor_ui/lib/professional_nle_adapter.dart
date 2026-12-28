@@ -868,6 +868,14 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
       status('子序列不存在，未进入');
       return;
     }
+    if (nestedEntryStack.isNotEmpty && nestedChildWorkingCopy != null) {
+      nestedEntryStack.last.workingCopy =
+          jsonDecode(jsonEncode(nestedChildWorkingCopy)) as Map<String, dynamic>;
+      nestedEntryStack.last.originalDuration = nestedChildOriginalDuration;
+    }
+    final workingCopy =
+        jsonDecode(jsonEncode(child)) as Map<String, dynamic>;
+    final origDur = '${child['duration']}';
     nestedEntryStack.add(
       NestedEntryFrame(
         sequenceId: ref.childId,
@@ -875,10 +883,12 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
         pinnedVersion: ref.version,
         parentSequenceId: ref.parentId,
         enteredAtRevision: BigInt.from(session.projectRevision),
+        workingCopy: workingCopy,
+        originalDuration: origDur,
       ),
     );
-    nestedChildWorkingCopy = jsonDecode(jsonEncode(child)) as Map<String, dynamic>;
-    nestedChildOriginalDuration = '${child['duration']}';
+    nestedChildWorkingCopy = workingCopy;
+    nestedChildOriginalDuration = origDur;
     status('已进入子时间线 ${ref.childId}，编辑作用于子序列工作副本');
   }
 
@@ -934,6 +944,12 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
       status('子序列片段时长无效，工作副本未改');
       return;
     }
+    if ('${next.toJson()}' == '${duration.toJson()}') return;
+    final frame = nestedEntryStack.last;
+    frame.localUndo.add(
+      jsonDecode(jsonEncode(copy)) as Map<String, dynamic>,
+    );
+    frame.localRedo.clear();
     target['timelineRange']['duration'] = next.toJson();
     if (target['sourceRange'] is Map) {
       target['sourceRange']['duration'] = next.toJson();
@@ -952,6 +968,7 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
       }
     }
     copy['duration'] = covered.toJson();
+    frame.workingCopy = copy;
     status('已修改子序列工作副本 $clipId，尚未写回父序列');
   }
 
@@ -965,8 +982,48 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
       status('子序列时长无效，工作副本未改');
       return;
     }
-    copy['duration'] = doc.Q.of(durationUs, 1000000).toJson();
+    final nextDurJson = doc.Q.of(durationUs, 1000000).toJson();
+    if ('${copy['duration']}' == '$nextDurJson') return;
+    final frame = nestedEntryStack.last;
+    frame.localUndo.add(
+      jsonDecode(jsonEncode(copy)) as Map<String, dynamic>,
+    );
+    frame.localRedo.clear();
+    copy['duration'] = nextDurJson;
+    frame.workingCopy = copy;
     status('已更新子序列工作副本时长，尚未写回父序列');
+  }
+
+  bool get canNestedLocalUndo =>
+      nestedEntryStack.isNotEmpty && nestedEntryStack.last.localUndo.isNotEmpty;
+
+  bool get canNestedLocalRedo =>
+      nestedEntryStack.isNotEmpty && nestedEntryStack.last.localRedo.isNotEmpty;
+
+  bool undoNestedLocal() {
+    if (!canNestedLocalUndo || nestedChildWorkingCopy == null) return false;
+    final frame = nestedEntryStack.last;
+    frame.localRedo.add(
+      jsonDecode(jsonEncode(nestedChildWorkingCopy)) as Map<String, dynamic>,
+    );
+    final prev = frame.localUndo.removeLast();
+    nestedChildWorkingCopy = prev;
+    frame.workingCopy = prev;
+    status('已撤销子序列局部编辑');
+    return true;
+  }
+
+  bool redoNestedLocal() {
+    if (!canNestedLocalRedo || nestedChildWorkingCopy == null) return false;
+    final frame = nestedEntryStack.last;
+    frame.localUndo.add(
+      jsonDecode(jsonEncode(nestedChildWorkingCopy)) as Map<String, dynamic>,
+    );
+    final next = frame.localRedo.removeLast();
+    nestedChildWorkingCopy = next;
+    frame.workingCopy = next;
+    status('已重做子序列局部编辑');
+    return true;
   }
 
   void discardNestedExit() {
@@ -975,9 +1032,18 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
       return;
     }
     nestedEntryStack.removeLast();
-    nestedChildWorkingCopy = nestedEntryStack.isEmpty
-        ? null
-        : _sequenceJson(nestedEntryStack.last.sequenceId);
+    if (nestedEntryStack.isEmpty) {
+      nestedChildWorkingCopy = null;
+      nestedChildOriginalDuration = null;
+    } else {
+      final parent = nestedEntryStack.last;
+      nestedChildWorkingCopy = parent.workingCopy ??
+          _sequenceJson(parent.sequenceId);
+      nestedChildOriginalDuration = parent.originalDuration ??
+          (nestedChildWorkingCopy == null
+              ? null
+              : '${nestedChildWorkingCopy!['duration']}');
+    }
     status('已放弃子序列改动并退出，未写入文档历史');
   }
 
@@ -1170,7 +1236,18 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
       }
       _publish(after, '已通过 CommitNestedWriteback 写回父序列（可撤销）', operation: 'CommitNestedWriteback');
       nestedEntryStack.removeLast();
-      nestedChildWorkingCopy = null;
+      if (nestedEntryStack.isEmpty) {
+        nestedChildWorkingCopy = null;
+        nestedChildOriginalDuration = null;
+      } else {
+        final parent = nestedEntryStack.last;
+        nestedChildWorkingCopy = parent.workingCopy ??
+            _sequenceJson(parent.sequenceId);
+        nestedChildOriginalDuration = parent.originalDuration ??
+            (nestedChildWorkingCopy == null
+                ? null
+                : '${nestedChildWorkingCopy!['duration']}');
+      }
     } catch (e) {
       if (changed && policyName == 'extend') {
         final manual = _manualExtendWriteback(
@@ -1180,7 +1257,18 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
         if (manual != null) {
           _publish(manual, '已写回父序列：extend 将复合片段时长设为子序列时长，速率 1，未推移后续片段（可撤销）', operation: 'CommitNestedWriteback');
           nestedEntryStack.removeLast();
-          nestedChildWorkingCopy = null;
+          if (nestedEntryStack.isEmpty) {
+            nestedChildWorkingCopy = null;
+            nestedChildOriginalDuration = null;
+          } else {
+            final parent = nestedEntryStack.last;
+            nestedChildWorkingCopy = parent.workingCopy ??
+                _sequenceJson(parent.sequenceId);
+            nestedChildOriginalDuration = parent.originalDuration ??
+                (nestedChildWorkingCopy == null
+                    ? null
+                    : '${nestedChildWorkingCopy!['duration']}');
+          }
           return;
         }
         status('extend 无法应用：核心写回未能生成不推移后续片段的结果，或延长后会重叠；工程未改动');

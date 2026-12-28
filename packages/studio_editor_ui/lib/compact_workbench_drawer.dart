@@ -319,6 +319,8 @@ class CompactWorkbenchDrawerHost extends StatefulWidget {
     required this.builder,
     this.maxWidth,
     this.onSelectCategory,
+    this.onDrawerOpened,
+    this.onRequestLeaveDrawer,
   });
 
   final bool compactLayout;
@@ -327,6 +329,9 @@ class CompactWorkbenchDrawerHost extends StatefulWidget {
   final VoidCallback onOpenExport;
   final VoidCallback onOpenSettings;
   final ValueChanged<CompactBottomCategory>? onSelectCategory;
+  final VoidCallback? onDrawerOpened;
+  final bool Function(String destinationLabel, VoidCallback onLeave)?
+      onRequestLeaveDrawer;
   final WidgetBuilder drawerBuilder;
   final Widget Function(BuildContext context, Widget? bottomBar) builder;
 
@@ -340,13 +345,28 @@ class _CompactWorkbenchDrawerHostState
   bool _drawerOpen = false;
   CompactBottomCategory? _selectedCategory;
 
+  void _requestLeaveAndThen(String destinationLabel, [VoidCallback? after]) {
+    void proceed() {
+      _closeDrawer();
+      after?.call();
+    }
+    final guard = widget.onRequestLeaveDrawer;
+    if (guard != null) {
+      guard(destinationLabel, proceed);
+    } else {
+      proceed();
+    }
+  }
+
   void _toggleDrawer() {
+    if (_drawerOpen) {
+      _requestLeaveAndThen('关闭面板');
+      return;
+    }
     setState(() {
-      _drawerOpen = !_drawerOpen;
-      if (!_drawerOpen) {
-        _selectedCategory = null;
-      }
+      _drawerOpen = true;
     });
+    widget.onDrawerOpened?.call();
   }
 
   void _closeDrawer() {
@@ -360,7 +380,7 @@ class _CompactWorkbenchDrawerHostState
 
   void _handleSelectCategory(CompactBottomCategory category) {
     if (_drawerOpen && _selectedCategory == category) {
-      _closeDrawer();
+      _requestLeaveAndThen('关闭面板');
       return;
     }
     setState(() {
@@ -388,12 +408,18 @@ class _CompactWorkbenchDrawerHostState
             onSelectCategory: _handleSelectCategory,
             onToggleInspector: _toggleDrawer,
             onOpenExport: () {
-              _closeDrawer();
-              widget.onOpenExport();
+              if (_drawerOpen) {
+                _requestLeaveAndThen('导出', widget.onOpenExport);
+              } else {
+                widget.onOpenExport();
+              }
             },
             onOpenSettings: () {
-              _closeDrawer();
-              widget.onOpenSettings();
+              if (_drawerOpen) {
+                _requestLeaveAndThen('设置', widget.onOpenSettings);
+              } else {
+                widget.onOpenSettings();
+              }
             },
           )
         : null;
@@ -415,7 +441,7 @@ class _CompactWorkbenchDrawerHostState
             title: drawerTitle,
             landscapeCompact: landscapeCompact,
             bottomInset: landscapeCompact ? 51.0 : 55.0,
-            onClose: _closeDrawer,
+            onClose: () => _requestLeaveAndThen('关闭面板'),
             child: widget.drawerBuilder(context),
           ),
         ],

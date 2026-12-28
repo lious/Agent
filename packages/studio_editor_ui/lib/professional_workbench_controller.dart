@@ -35,6 +35,8 @@ final class NestedEntryFrame {
     required this.parentSequenceId,
     required this.enteredAtRevision,
     this.defaultLengthPolicy,
+    this.workingCopy,
+    this.originalDuration,
   });
 
   final String sequenceId;
@@ -43,6 +45,10 @@ final class NestedEntryFrame {
   final String parentSequenceId;
   String? defaultLengthPolicy;
   final BigInt enteredAtRevision;
+  Map<String, dynamic>? workingCopy;
+  String? originalDuration;
+  final List<Map<String, dynamic>> localUndo = [];
+  final List<Map<String, dynamic>> localRedo = [];
 }
 
 final class ColorWheelGroupSpec {
@@ -531,9 +537,40 @@ class ProfessionalWorkbenchController {
 
   String inspectorTab = "";
   String? pendingInspectorTab;
+  String? pendingLeaveLabel;
+  void Function()? _pendingLeaveAction;
   bool _sliderOwnsSession = false;
+  bool _mobileDrawerSessionActive = false;
+
+  /// Pure demo / diagnostic / unexecuted planning results kept in controller
+  /// memory rather than persisted project data or Undo/Redo history.
+  final Map<String, Map<String, dynamic>> demoPlanningMemory = {};
+
+  void _storeDemoOrPlanningState(
+    String key,
+    Map<String, dynamic> payload, {
+    required String message,
+  }) {
+    demoPlanningMemory[key] = Map<String, dynamic>.from(payload);
+    session.professionalStatus(message);
+  }
+
+  bool get isMobileDrawerSessionActive =>
+      _mobileDrawerSessionActive && session.hasActivePanelSession;
+
+  bool get hasPendingPanelLeave =>
+      _pendingLeaveAction != null ||
+      (pendingInspectorTab != null && pendingInspectorTab!.isNotEmpty);
 
   void selectInspector(String tab) {
+    if (session.hasActivePanelSession && _mobileDrawerSessionActive) {
+      pendingInspectorTab = null;
+      pendingLeaveLabel = null;
+      _pendingLeaveAction = null;
+      inspectorTab = tab;
+      status("检查器：$tab");
+      return;
+    }
     if (session.hasActivePanelSession &&
         session.activePanelSessionHasChanges &&
         tab != inspectorTab) {
@@ -546,9 +583,58 @@ class ProfessionalWorkbenchController {
     status("检查器：$tab");
   }
 
+  /// Auto-start (or continue) the single outer mobile drawer panel session
+  /// from an event callback (never from build()).
+  void openMobileDrawerSession({required String tab}) {
+    pendingInspectorTab = null;
+    pendingLeaveLabel = null;
+    _pendingLeaveAction = null;
+    inspectorTab = tab;
+    if (!session.hasActivePanelSession) {
+      _mobileDrawerSessionActive = true;
+      session.beginPanelSession(label: tab.isEmpty ? '基础' : tab);
+    } else {
+      _mobileDrawerSessionActive = true;
+      status("检查器：$tab");
+    }
+  }
+
+  /// Unified leave guard for closing drawer, switching category/export/settings,
+  /// switching project, or going back to hub.
+  bool requestLeavePanelSession({
+    required String destinationLabel,
+    required void Function() onLeave,
+  }) {
+    if (!session.hasActivePanelSession) {
+      pendingLeaveLabel = null;
+      _pendingLeaveAction = null;
+      _mobileDrawerSessionActive = false;
+      onLeave();
+      return true;
+    }
+    if (!session.activePanelSessionHasChanges) {
+      _sliderOwnsSession = false;
+      _mobileDrawerSessionActive = false;
+      pendingInspectorTab = null;
+      pendingLeaveLabel = null;
+      _pendingLeaveAction = null;
+      session.cancelPanelSession();
+      onLeave();
+      return true;
+    }
+    pendingLeaveLabel = destinationLabel;
+    _pendingLeaveAction = onLeave;
+    status('离开至「$destinationLabel」前请先应用并离开或取消并离开');
+    session.refreshUi();
+    return false;
+  }
+
   /// Open an inspector tab with an active CapCut-aligned panel edit session.
   void openPanelSession(String tab) {
     pendingInspectorTab = null;
+    pendingLeaveLabel = null;
+    _pendingLeaveAction = null;
+    _mobileDrawerSessionActive = false;
     inspectorTab = tab;
     if (!session.hasActivePanelSession) {
       session.beginPanelSession(label: tab);
@@ -559,10 +645,16 @@ class ProfessionalWorkbenchController {
 
   bool applyPanelSessionAndContinue() {
     _sliderOwnsSession = false;
+    _mobileDrawerSessionActive = false;
     final committed = session.applyPanelSession();
+    final leave = _pendingLeaveAction;
+    _pendingLeaveAction = null;
+    pendingLeaveLabel = null;
     final next = pendingInspectorTab;
     pendingInspectorTab = null;
-    if (next != null) {
+    if (leave != null) {
+      leave();
+    } else if (next != null) {
       inspectorTab = next;
       status("检查器：$next");
     }
@@ -571,10 +663,16 @@ class ProfessionalWorkbenchController {
 
   void cancelPanelSessionAndContinue() {
     _sliderOwnsSession = false;
+    _mobileDrawerSessionActive = false;
     session.cancelPanelSession();
+    final leave = _pendingLeaveAction;
+    _pendingLeaveAction = null;
+    pendingLeaveLabel = null;
     final next = pendingInspectorTab;
     pendingInspectorTab = null;
-    if (next != null) {
+    if (leave != null) {
+      leave();
+    } else if (next != null) {
       inspectorTab = next;
       status("检查器：$next");
     }
@@ -584,6 +682,8 @@ class ProfessionalWorkbenchController {
     if (!session.hasActivePanelSession) {
       session.beginPanelSession(label: 'slider:$key');
       _sliderOwnsSession = true;
+    } else {
+      session.beginPanelLocalGroup();
     }
   }
 
@@ -591,6 +691,8 @@ class ProfessionalWorkbenchController {
     if (_sliderOwnsSession) {
       _sliderOwnsSession = false;
       session.applyPanelSession();
+    } else if (session.hasActivePanelSession) {
+      session.endPanelLocalGroup();
     }
   }
 
@@ -1953,15 +2055,18 @@ class ProfessionalWorkbenchController {
   List<String> multicamFlattenPreview = [];
   bool multicamFlattenAwaitingConfirm = false;
 
-  ProfessionalEditMode get mode => ProfessionalEditMode.values.firstWhere(
-    (v) => v.name == data['editMode'],
-    orElse: () => ProfessionalEditMode.select,
-  );
+  ProfessionalEditMode? _editMode;
+
+  ProfessionalEditMode get mode =>
+      _editMode ??
+      ProfessionalEditMode.values.firstWhere(
+        (v) => v.name == data['editMode'],
+        orElse: () => ProfessionalEditMode.select,
+      );
+
   void setMode(ProfessionalEditMode mode) {
-    session.commitProfessional({
-      ...data,
-      'editMode': mode.name,
-    }, message: '专业编辑模式：${mode.name}');
+    _editMode = mode;
+    status('专业编辑模式：${mode.name}');
   }
 
   void status(String message) => session.professionalStatus(message);
@@ -5564,13 +5669,11 @@ drm
         'limiterRequired=${result.plan.limiterPlan.limiterRequired} · '
         'truePeak=${result.plan.limiterPlan.masterTruePeakDbtp.toStringAsFixed(2)}dBTP · '
         'audibleBuses=$audibleBuses · audibleTracks=$audibleTracks';
-    final d = Map<String, dynamic>.from(data);
-    d['busMix'] = {
+    _storeDemoOrPlanningState('busMix', {
       'preset': preset.id,
       'ducking': result.plan.ducking.enabled,
       'limiterRequired': result.plan.limiterPlan.limiterRequired,
-    };
-    session.commitProfessional(d, message: '已预览多声道母线混音');
+    }, message: '已预览多声道母线混音');
     status(busMixNote!);
   }
 
@@ -5597,15 +5700,13 @@ drm
         'gainAdjustmentDb=${report.correction.gainAdjustmentDb.toStringAsFixed(2)} · '
         'loudnormI=${report.correction.loudnorm.fields['I']} · '
         '${report.remediationZh} / ${report.remediationEn}';
-    final d = Map<String, dynamic>.from(data);
-    d['loudnessCompliance'] = {
+    _storeDemoOrPlanningState('loudnessCompliance', {
       'preset': preset.id,
       'status': report.status,
       'compliant': report.compliant,
       'violations': report.violations.length,
       'gainAdjustmentDb': report.correction.gainAdjustmentDb,
-    };
-    session.commitProfessional(d, message: '已运行响度合规质检（演示测量值）');
+    }, message: '已运行响度合规质检（演示测量值）');
     status(loudnessComplianceNote!);
   }
 
@@ -6471,7 +6572,12 @@ drm
       status(snapshotRecoveryNote!);
       return false;
     }
-    session.restoreProjectJson(target.projectJson);
+    final ok = session.restoreProjectJsonUndoable(target.projectJson);
+    if (!ok) {
+      snapshotRecoveryNote = '自动保存快照损坏，未恢复：${target.id}';
+      status(snapshotRecoveryNote!);
+      return false;
+    }
     snapshotRecoveryNote = '已恢复自动保存快照：${target.label}（${target.id}）';
     status(snapshotRecoveryNote!);
     return true;
@@ -7471,14 +7577,12 @@ drm
         'collision=${plan.collision.isCollisionFree ? "free" : "hit"} · '
         'wcag=${plan.readability.wcagLevel.name} · '
         'contrast=${plan.readability.contrastRatio.toStringAsFixed(1)}';
-    final d = Map<String, dynamic>.from(data);
-    d['thumbnailLayout'] = {
+    _storeDemoOrPlanningState('thumbnailLayout', {
       'preset': thumbPresetId,
       'slot': plan.headline.ruleOfThirdsSlot,
       'collisionFree': plan.collision.isCollisionFree,
       'wcag': plan.readability.wcagLevel.name,
-    };
-    session.commitProfessional(d, message: '已规划跨平台封面构图');
+    }, message: '已规划跨平台封面构图');
     status(thumbNote!);
   }
 
@@ -7632,14 +7736,12 @@ drm
         'audit=${plan.audit.status.id} · risk=${plan.audit.clippingRisk.id} · '
         'ceiling=${plan.audit.masterTruePeakCeilingDbTp.toStringAsFixed(1)} · '
         'meEmpty=${plan.musicAndEffects.isEmpty}';
-    final d = Map<String, dynamic>.from(data);
-    d['stemMastering'] = {
+    _storeDemoOrPlanningState('stemMastering', {
       'template': stemTemplateId,
       'mutedDialogue': stemDialogueMuted,
       'gain': stemDialogueGainDb,
       'audit': plan.audit.status.id,
-    };
-    session.commitProfessional(d, message: '已规划多轨分轨母带与 M&E 总线');
+    }, message: '已规划多轨分轨母带与 M&E 总线');
     status(stemNote!);
   }
 
@@ -7698,13 +7800,11 @@ drm
         'deltaBefore=${report.meanColorDeltaBefore.toStringAsFixed(3)} · '
         'deltaAfter=${report.meanColorDeltaAfter.toStringAsFixed(3)} · '
         'convergence=${report.convergenceRatio.toStringAsFixed(3)}';
-    final d = Map<String, dynamic>.from(data);
-    d['batchColorSync'] = {
+    _storeDemoOrPlanningState('batchColorSync', {
       'hero': batchHeroId,
       'shots': report.totalShots,
       'convergence': report.convergenceRatio,
-    };
-    session.commitProfessional(d, message: '已规划跨镜头曝光与白平衡同步');
+    }, message: '已规划跨镜头曝光与白平衡同步');
     status(batchNote!);
   }
 
@@ -7718,13 +7818,11 @@ drm
         '已预览套用批量校正：hero=${report.heroShotId} · applied=${report.totalShots} · '
         'meanEV=${[if (report.corrections.isEmpty) 0.0 else report.corrections.map((item) => item.exposureDeltaEv).reduce((a, b) => a + b) / report.corrections.length].first.toStringAsFixed(2)} · '
         'convergence=${report.convergenceRatio.toStringAsFixed(3)}';
-    final d = Map<String, dynamic>.from(data);
-    d['batchColorSync'] = {
+    _storeDemoOrPlanningState('batchColorSync', {
       'hero': batchHeroId,
       'applied': true,
       'shots': report.totalShots,
-    };
-    session.commitProfessional(d, message: '已生成批量调色套用预览（未烘焙像素）');
+    }, message: '已生成批量调色套用预览（未烘焙像素）');
     status(batchNote!);
   }
 
@@ -7890,15 +7988,13 @@ drm
         '${manifest.summary.ambiguousCount}/'
         '${manifest.summary.missingCount}/'
         '${manifest.summary.taggedCount}';
-    final d = Map<String, dynamic>.from(data);
-    d['mediaRelink'] = {
+    _storeDemoOrPlanningState('mediaRelink', {
       'matched': plan.summary.matchedCount,
       'ambiguous': plan.summary.ambiguousCount,
       'missing': plan.summary.missingCount,
       'filter': relinkFilter,
       'hits': relinkHits.length,
-    };
-    session.commitProfessional(d, message: '已规划素材重连与标签目录');
+    }, message: '已规划素材重连与标签目录');
     status(relinkNote!);
   }
 
@@ -7931,14 +8027,12 @@ drm
         'saved=${plan.savedDurationMs.toStringAsFixed(3)} · '
         'ratio=${plan.compressionRatio.toStringAsFixed(3)} · '
         'kept=${plan.retainedSegments.length}';
-    final d = Map<String, dynamic>.from(data);
-    d['silenceJumpCut'] = {
+    _storeDemoOrPlanningState('silenceJumpCut', {
       'preset': jumpCutPresetId,
       'output': plan.outputDurationMs,
       'saved': plan.savedDurationMs,
       'kept': plan.retainedSegments.length,
-    };
-    session.commitProfessional(d, message: '已规划智能静音跳切（未执行 FFmpeg）');
+    }, message: '已规划智能静音跳切（未执行 FFmpeg）');
     status(jumpCutNote!);
   }
 
@@ -8002,14 +8096,12 @@ drm
         'verdict=${report.verdict.name} · '
         'blocker=${report.blockerCount} · warning=${report.warningCount} · '
         'info=${report.infoCount}';
-    final d = Map<String, dynamic>.from(data);
-    d['masterQc'] = {
+    _storeDemoOrPlanningState('masterQc', {
       'profile': qcProfileId,
       'verdict': report.verdict.name,
       'blockers': report.blockerCount,
       'warnings': report.warningCount,
-    };
-    session.commitProfessional(d, message: '已运行播出与平台成片质检（探针演示，未解码媒体）');
+    }, message: '已运行播出与平台成片质检（探针演示，未解码媒体）');
     status(qcNote!);
   }
 
@@ -8049,14 +8141,12 @@ drm
         'minZoom=${plan.requiredMinZoom.toStringAsFixed(3)} · '
         'applied=${plan.appliedGlobalZoom.toStringAsFixed(3)} · '
         'alerts=${plan.budgetAlertFrames.length}';
-    final d = Map<String, dynamic>.from(data);
-    d['stabilization'] = {
+    _storeDemoOrPlanningState('stabilization', {
       'preset': stabProfileId,
       'reduction': plan.jitterRmsReductionPercent,
       'minZoom': plan.requiredMinZoom,
       'alerts': plan.budgetAlertFrames.length,
-    };
-    session.commitProfessional(d, message: '已规划视频防抖平滑轨迹与裁切预算（未扭曲像素）');
+    }, message: '已规划视频防抖平滑轨迹与裁切预算（未扭曲像素）');
     status(stabNote!);
   }
 
@@ -8137,14 +8227,12 @@ drm
         'platform=${platform.platformId} valid=${platform.isValid} · '
         'title=${platform.title.length}/${platform.spec.maxTitleChars} · '
         'tracks=${music.tracks.length} · hash=${bundle.canonicalHash}';
-    final d = Map<String, dynamic>.from(data);
-    d['publishMetadata'] = {
+    _storeDemoOrPlanningState('publishMetadata', {
       'platform': publishPlatformId,
       'chaptersValid': chapters.isValid,
       'platformValid': platform.isValid,
       'tracks': music.tracks.length,
-    };
-    session.commitProfessional(d, message: '已生成创作者发布元数据套件预览');
+    }, message: '已生成创作者发布元数据套件预览');
     status(publishNote!);
   }
 
@@ -8212,13 +8300,11 @@ drm
         '${overlap.commonOverlapStartMs.toStringAsFixed(3)}-'
         '${overlap.commonOverlapEndMs.toStringAsFixed(3)} '
         '(${overlap.commonOverlapDurationMs.toStringAsFixed(3)} ms)';
-    final d = Map<String, dynamic>.from(data);
-    d['multicamSync'] = {
+    _storeDemoOrPlanningState('multicamSync', {
       'strategy': syncStrategyId,
       'reference': plan.referenceCameraId,
       'overlapMs': overlap.commonOverlapDurationMs,
-    };
-    session.commitProfessional(d, message: '已规划多机位时间码与音频对齐（未执行 FFmpeg）');
+    }, message: '已规划多机位时间码与音频对齐（未执行 FFmpeg）');
     status(syncNote!);
   }
 
@@ -8311,15 +8397,13 @@ drm
         'duration=${plan.totalReelDurationMs} · '
         'coverage=${plan.sourceCoverageRatio.toStringAsFixed(3)} · '
         'roles=$roles';
-    final d = Map<String, dynamic>.from(data);
-    d['highlightReel'] = {
+    _storeDemoOrPlanningState('highlightReel', {
       'preset': highlightPresetId,
       'pinHook': highlightPinHook,
       'duration': plan.totalReelDurationMs,
       'coverage': plan.sourceCoverageRatio,
       'segments': plan.segments.length,
-    };
-    session.commitProfessional(d, message: '已规划高光钩子剪辑（未执行 FFmpeg）');
+    }, message: '已规划高光钩子剪辑（未执行 FFmpeg）');
     status(highlightNote!);
   }
 
@@ -8490,8 +8574,7 @@ drm
         'reclaimed=${eviction.reclaimedBytes} · '
         'retained=${eviction.retainedBytes} · '
         'quota=${eviction.quotaSatisfied}';
-    final d = Map<String, dynamic>.from(data);
-    d['proxyCache'] = {
+    _storeDemoOrPlanningState('proxyCache', {
       'policy': proxyPolicyId,
       'generate': transcode.summary.generateNewCount,
       'rebuild': transcode.summary.rebuildStaleCount,
@@ -8499,8 +8582,7 @@ drm
       'skip': transcode.summary.skipNotNeededCount,
       'evicted': eviction.decisions.where((item) => item.evicted).length,
       'queue': queue,
-    };
-    session.commitProfessional(d, message: '已规划代理转码与缓存生命周期（干跑，未写盘）');
+    }, message: '已规划代理转码与缓存生命周期（干跑，未写盘）');
     status(proxyNote!);
   }
 
@@ -8542,8 +8624,7 @@ drm
         '${recommended.estimatedVmafHigh.toStringAsFixed(1)} · '
         'size=${recommended.estimatedTotalSizeMb.toStringAsFixed(2)} MB · '
         '2pass=${recommended.recommendTwoPass}';
-    final d = Map<String, dynamic>.from(data);
-    d['exportBudget'] = {
+    _storeDemoOrPlanningState('exportBudget', {
       'preset': exportPresetId,
       'scene': exportSceneId,
       'codec': recommended.codec.id,
@@ -8551,8 +8632,7 @@ drm
       'height': recommended.outputHeight,
       'fps': recommended.outputFps,
       'quality': recommended.qualityScore,
-    };
-    session.commitProfessional(d, message: '已规划导出体积预算与画质对比（未编码）');
+    }, message: '已规划导出体积预算与画质对比（未编码）');
     status(exportNote!);
   }
 
@@ -8587,14 +8667,12 @@ drm
         'sibilance=${estimate.estimatedSibilanceReductionDb.toStringAsFixed(3)} dB · '
         'lufs=${estimate.estimatedOutputLufs.toStringAsFixed(3)} · '
         'peak=${estimate.estimatedOutputTruePeakDbTp.toStringAsFixed(3)} dBTP';
-    final d = Map<String, dynamic>.from(data);
-    d['dialogueCleanup'] = {
+    _storeDemoOrPlanningState('dialogueCleanup', {
       'preset': cleanupPresetId,
       'snr': estimate.estimatedSnrImprovementDb,
       'rumble': estimate.estimatedRumbleReductionDb,
       'sibilance': estimate.estimatedSibilanceReductionDb,
-    };
-    session.commitProfessional(d, message: '已规划人声清音与修复链（未运行 FFmpeg）');
+    }, message: '已规划人声清音与修复链（未运行 FFmpeg）');
     status(cleanupNote!);
   }
 
@@ -8643,13 +8721,11 @@ drm
         '镜头切点：preset=${config.id} · cuts=${plan.cuts.length} $cuts · '
         'shots=${plan.shots.length} $shots · '
         'slices=${plan.ffmpegSliceCommands.length}';
-    final d = Map<String, dynamic>.from(data);
-    d['sceneCutDetector'] = {
+    _storeDemoOrPlanningState('sceneCutDetector', {
       'preset': detectorPresetId,
       'cutCount': plan.cuts.length,
       'shotCount': plan.shots.length,
-    };
-    session.commitProfessional(d, message: '已规划镜头切点检测与分镜切片（未运行 FFmpeg）');
+    }, message: '已规划镜头切点检测与分镜切片（未运行 FFmpeg）');
     status(detectorNote!);
   }
 
@@ -8790,14 +8866,12 @@ drm
         'i${report.stats.infoCount} · fixes=${report.fixActions.length} '
         '$kinds · manual=${report.manualReviewIssueIds.length} · '
         'preview=${preview.appliedActions.length}';
-    final d = Map<String, dynamic>.from(data);
-    d['timelineHealth'] = {
+    _storeDemoOrPlanningState('timelineHealth', {
       'score': report.healthScore,
       'grade': report.grade.name,
       'issues': report.stats.issueCount,
       'fixes': report.fixActions.length,
-    };
-    session.commitProfessional(d, message: '已规划时间线健康体检与无损修复预览');
+    }, message: '已规划时间线健康体检与无损修复预览');
     status(healthNote!);
   }
 
@@ -8826,14 +8900,12 @@ drm
         'ready=${plan.readyVariants} blocked=${plan.blockedVariants} · '
         'size=${plan.totalEstimatedSizeMb.toStringAsFixed(2)} MB · '
         'render=${plan.totalEstimatedRenderSeconds.toStringAsFixed(2)} s';
-    final d = Map<String, dynamic>.from(data);
-    d['deliverableMatrix'] = {
+    _storeDemoOrPlanningState('deliverableMatrix', {
       'preset': matrixPresetId,
       'variants': plan.totalVariants,
       'sizeMb': plan.totalEstimatedSizeMb,
       'renderSeconds': plan.totalEstimatedRenderSeconds,
-    };
-    session.commitProfessional(d, message: '已规划多版本批量交付矩阵（未编码）');
+    }, message: '已规划多版本批量交付矩阵（未编码）');
     status(matrixNote!);
   }
 
@@ -8947,13 +9019,11 @@ drm
         'B 卷插镜：preset=${config.id} · inserts=${plan.inserts.length} '
         '$windows · coverage=${plan.coverage.coverageRatio.toStringAsFixed(4)} · '
         'suppressed=${plan.suppressed.length}';
-    final d = Map<String, dynamic>.from(data);
-    d['brollInsert'] = {
+    _storeDemoOrPlanningState('brollInsert', {
       'preset': brollPresetId,
       'insertCount': plan.inserts.length,
       'coverage': plan.coverage.coverageRatio,
-    };
-    session.commitProfessional(d, message: '已规划对白驱动 B 卷插镜（未运行 FFmpeg）');
+    }, message: '已规划对白驱动 B 卷插镜（未运行 FFmpeg）');
     status(brollNote!);
   }
 
@@ -9042,14 +9112,12 @@ drm
         'open=${packet.stats.openCount} · blockers=${packet.stats.blockerOpenCount} · '
         'resolved=${packet.stats.resolvedCount} · '
         'unresolved=${packet.stats.unresolvedCount} · conflicts=$conflicts';
-    final d = Map<String, dynamic>.from(data);
-    d['clientReview'] = {
+    _storeDemoOrPlanningState('clientReview', {
       'comments': packet.comments.length,
       'open': packet.stats.openCount,
       'resolved': packet.stats.resolvedCount,
       'conflicts': conflicts,
-    };
-    session.commitProfessional(d, message: '已规划客户审片批注、决议与审片包导出');
+    }, message: '已规划客户审片批注、决议与审片包导出');
     status(clientReviewNote!);
   }
 
@@ -9086,13 +9154,11 @@ drm
         'shots=${plan.totalShots} · ev=$ev · '
         'meanEv=${plan.meanAbsExposureDelta.toStringAsFixed(3)} · '
         'clamped=${plan.clampedShotCount}';
-    final d = Map<String, dynamic>.from(data);
-    d['lookMatch'] = {
+    _storeDemoOrPlanningState('lookMatch', {
       'strength': plan.transferStrength,
       'shots': plan.totalShots,
       'meanEv': plan.meanAbsExposureDelta,
-    };
-    session.commitProfessional(d, message: '已规划镜头级调色配方迁移（未渲染）');
+    }, message: '已规划镜头级调色配方迁移（未渲染）');
     status(lookMatchNote!);
   }
 
@@ -9154,15 +9220,13 @@ drm
         'size=${fill?.cycleSamples ?? 0} · '
         'xfade=${(fill?.edgeCrossfadeSec ?? 0).toStringAsFixed(3)}/'
         '${(fill?.loopCrossfadeSec ?? 0).toStringAsFixed(3)}s';
-    final d = Map<String, dynamic>.from(data);
-    d['roomTone'] = {
+    _storeDemoOrPlanningState('roomTone', {
       'preset': roomTonePresetId,
       'canFill': plan.canFill,
       'selected': fill?.sample?.id,
       'looped': fill?.looped,
       'loopCount': fill?.loopCount,
-    };
-    session.commitProfessional(d, message: '已规划房间声填补（未运行 FFmpeg）');
+    }, message: '已规划房间声填补（未运行 FFmpeg）');
     status(roomToneNote!);
   }
 
@@ -9302,14 +9366,12 @@ drm
         'missing=${fillerCutMissingCode ?? "none"} · '
         'ok=${outcome.isOk} · cuts=${plan?.cuts.length ?? 0} $cuts · '
         'suppressed=$suppressed · remaining=${plan?.remainingDurationMs ?? 0}';
-    final d = Map<String, dynamic>.from(data);
-    d['fillerCut'] = {
+    _storeDemoOrPlanningState('fillerCut', {
       'preset': fillerCutPresetId,
       'missing': fillerCutMissingCode,
       'cutCount': plan?.cuts.length ?? 0,
       'remainingMs': plan?.remainingDurationMs,
-    };
-    session.commitProfessional(d, message: '已规划口头禅/填充词切除（未运行 FFmpeg）');
+    }, message: '已规划口头禅/填充词切除（未运行 FFmpeg）');
     status(fillerCutNote!);
   }
 
@@ -9355,13 +9417,11 @@ drm
         'safe=${box.x},${box.y},${box.width},${box.height} · '
         'highlight=${plan.typography.highlightColor.toHex()} · '
         'words=${plan.words.length} · hash=${plan.canonicalHash}';
-    final d = Map<String, dynamic>.from(data);
-    d['captionBurnin'] = {
+    _storeDemoOrPlanningState('captionBurnin', {
       'preset': captionBurninPresetId,
       'hash': plan.canonicalHash,
       'safe': '${box.x},${box.y},${box.width},${box.height}',
-    };
-    session.commitProfessional(d, message: '已规划字级高亮社交花字烧录（未运行 FFmpeg）');
+    }, message: '已规划字级高亮社交花字烧录（未运行 FFmpeg）');
     status(captionBurninNote!);
   }
 
@@ -9394,13 +9454,11 @@ drm
         'shrinkPx=${plan.edgeShrinkPixels} · '
         'export=${plan.exportPixelFormat} · '
         'preview=${plan.previewPixelFormat}';
-    final d = Map<String, dynamic>.from(data);
-    d['chromaKey'] = {
+    _storeDemoOrPlanningState('chromaKey', {
       'preset': chromaKeyPresetId,
       'edgeShrinkPixels': plan.edgeShrinkPixels,
       'exportFormat': plan.exportPixelFormat,
-    };
-    session.commitProfessional(d, message: '已规划色键抠像与溢色抑制（未运行 FFmpeg）');
+    }, message: '已规划色键抠像与溢色抑制（未运行 FFmpeg）');
     status(chromaKeyNote!);
   }
 
@@ -9439,15 +9497,13 @@ drm
         'missing=${dubConformMissingCode ?? "none"} · '
         'warnings=${[for (final warning in plan.warnings) warning.code].join(",")}'
         ' · filter=${plan.filterGraph}';
-    final d = Map<String, dynamic>.from(data);
-    d['dubConform'] = {
+    _storeDemoOrPlanningState('dubConform', {
       'preset': dubConformPresetId,
       'appliedRate': plan.appliedRate,
       'rateClamped': plan.rateClamped,
       'remainderSec': plan.remainderSec,
       'missing': dubConformMissingCode,
-    };
-    session.commitProfessional(d, message: '已规划配音/旁白时值对齐（未运行 FFmpeg）');
+    }, message: '已规划配音/旁白时值对齐（未运行 FFmpeg）');
     status(dubConformNote!);
   }
 
@@ -9503,14 +9559,12 @@ drm
         'ok=${outcome.isOk} · cuts=$cuts · shots=$shots · '
         'audioLocked=${plan?.audioTrack.lockedMaster ?? false} · '
         'audioAngle=${plan?.audioTrack.masterAngleId ?? "none"}';
-    final d = Map<String, dynamic>.from(data);
-    d['speakerEnergy'] = {
+    _storeDemoOrPlanningState('speakerEnergy', {
       'preset': speakerEnergyPresetId,
       'ok': outcome.isOk,
       'cutCount': plan?.cuts.length ?? 0,
       'audioLocked': plan?.audioTrack.lockedMaster,
-    };
-    session.commitProfessional(d, message: '已规划讲者能量多机位自动切换（未运行 FFmpeg）');
+    }, message: '已规划讲者能量多机位自动切换（未运行 FFmpeg）');
     status(speakerEnergyNote!);
   }
 
@@ -9588,15 +9642,13 @@ drm
         'ok=${plan.ok} · missing=${chapterSuggestMissingCode ?? "none"} · '
         'chapters=${plan.markers.length} · $markers · '
         'hash=${plan.canonicalHash}';
-    final d = Map<String, dynamic>.from(data);
-    d['chapterSuggest'] = {
+    _storeDemoOrPlanningState('chapterSuggest', {
       'preset': chapterSuggestPresetId,
       'ok': plan.ok,
       'missing': chapterSuggestMissingCode,
       'chapterCount': plan.markers.length,
       'hash': plan.canonicalHash,
-    };
-    session.commitProfessional(d, message: '已规划自动章节建议（未运行 FFmpeg）');
+    }, message: '已规划自动章节建议（未运行 FFmpeg）');
     status(chapterSuggestNote!);
   }
 
@@ -9642,14 +9694,12 @@ drm
         'safe=${plan.safeZone.x},${plan.safeZone.y} '
         '${plan.safeZone.width}x${plan.safeZone.height} · '
         'export=${plan.exportPixelFormat}';
-    final d = Map<String, dynamic>.from(data);
-    d['deliveryBumper'] = {
+    _storeDemoOrPlanningState('deliveryBumper', {
       'preset': deliveryBumperPresetId,
       'openEndMs': plan.openBumper.endMs,
       'endStartMs': plan.endCard.startMs,
       'exportFormat': plan.exportPixelFormat,
-    };
-    session.commitProfessional(d, message: '已规划片头板/姓名条/片尾卡交付包装（未运行 FFmpeg）');
+    }, message: '已规划片头板/姓名条/片尾卡交付包装（未运行 FFmpeg）');
     status(deliveryBumperNote!);
   }
 
@@ -9682,14 +9732,12 @@ drm
         'fade=${plan.totalAppliedCrossfadeSec}s · '
         'out=${plan.expectedOutputDurationSec}s · '
         'warnings=${warningCodes.isEmpty ? "none" : warningCodes.join(",")}';
-    final d = Map<String, dynamic>.from(data);
-    d['editJoinSmooth'] = {
+    _storeDemoOrPlanningState('editJoinSmooth', {
       'preset': editJoinSmoothPresetId,
       'canSmooth': plan.canSmooth,
       'expectedOutputDurationSec': plan.expectedOutputDurationSec,
       'filterGraph': plan.filter.filterGraph,
-    };
-    session.commitProfessional(d, message: '已规划编辑切点音频交叉淡化（未运行 FFmpeg）');
+    }, message: '已规划编辑切点音频交叉淡化（未运行 FFmpeg）');
     status(editJoinSmoothNote!);
   }
 
@@ -9723,14 +9771,12 @@ drm
         'applied=${plan.appliedDurationSeconds}s · '
         'out=${plan.outputDurationSeconds}s · '
         'export=${plan.exportPixelFormat}';
-    final d = Map<String, dynamic>.from(data);
-    d['editTransition'] = {
+    _storeDemoOrPlanningState('editTransition', {
       'preset': editTransitionPresetId,
       'appliedDurationSeconds': plan.appliedDurationSeconds,
       'outputDurationSeconds': plan.outputDurationSeconds,
       'exportFilterGraph': plan.exportFilterGraph,
-    };
-    session.commitProfessional(d, message: '已规划编辑向 xfade 转场包（未运行 FFmpeg）');
+    }, message: '已规划编辑向 xfade 转场包（未运行 FFmpeg）');
     status(editTransitionNote!);
   }
 
@@ -9795,8 +9841,7 @@ drm
           'J/L 切句柄：preset=$splitEditHandlePresetId · '
           'missing=${outcome.errorCode}';
     }
-    final d = Map<String, dynamic>.from(data);
-    d['splitEditHandle'] = {
+    _storeDemoOrPlanningState('splitEditHandle', {
       'preset': splitEditHandlePresetId,
       'ok': outcome.isOk,
       'missing': splitEditHandleMissingCode,
@@ -9806,8 +9851,7 @@ drm
               for (final h in splitEditHandlePlan!.handles)
                 '${h.atMs}:${h.kind.id}:j${h.audioLeadMs}:l${h.audioLagMs}',
             ],
-    };
-    session.commitProfessional(d, message: '已规划对白驱动 J/L 切句柄（未运行 FFmpeg）');
+    }, message: '已规划对白驱动 J/L 切句柄（未运行 FFmpeg）');
     status(splitEditHandleNote!);
   }
 
@@ -9840,16 +9884,14 @@ drm
         'gray=${plan.midGrayCode} preserved=${plan.midGrayPreserved} · '
         'hard=${plan.appliedHardLimit} · soft=${plan.appliedSoftShoulder} · '
         'diag=${[for (final d in plan.diagnostics) d.code].join(",")}';
-    final d = Map<String, dynamic>.from(data);
-    d['broadcastLegalize'] = {
+    _storeDemoOrPlanningState('broadcastLegalize', {
       'preset': broadcastLegalizePresetId,
       'legalMinCode': plan.legalMinCode,
       'legalMaxCode': plan.legalMaxCode,
       'midGrayPreserved': plan.midGrayPreserved,
       'canonicalHash': plan.canonicalHash,
       'filterGraph': plan.filterGraph,
-    };
-    session.commitProfessional(d, message: '已规划播出合法范围合法化（未运行 FFmpeg）');
+    }, message: '已规划播出合法范围合法化（未运行 FFmpeg）');
     status(broadcastLegalizeNote!);
   }
 
@@ -9876,15 +9918,13 @@ drm
         'out=${plan.width}x${plan.height} · '
         'duration=${plan.outputDurationSeconds}s · '
         'blur=${plan.appliedBlurLumaRadius}/${plan.appliedBlurLumaPower}';
-    final d = Map<String, dynamic>.from(data);
-    d['socialFit'] = {
+    _storeDemoOrPlanningState('socialFit', {
       'preset': socialFitPresetId,
       'width': plan.width,
       'height': plan.height,
       'outputDurationSeconds': plan.outputDurationSeconds,
       'exportFilterGraph': plan.exportFilterGraph,
-    };
-    session.commitProfessional(d, message: '已规划社媒画幅适配渲染（未运行 FFmpeg）');
+    }, message: '已规划社媒画幅适配渲染（未运行 FFmpeg）');
     status(socialFitNote!);
   }
 
@@ -9938,14 +9978,12 @@ drm
           '隐私遮盖：preset=$privacyBlurPresetId · '
           'missing=${privacyBlurMissingCode ?? "none"}';
     }
-    final d = Map<String, dynamic>.from(data);
-    d['privacyBlur'] = {
+    _storeDemoOrPlanningState('privacyBlur', {
       'preset': privacyBlurPresetId,
       'ok': plan.ok,
       'missing': privacyBlurMissingCode,
       'filterGraph': plan.filterGraph,
-    };
-    session.commitProfessional(d, message: '已规划隐私模糊/马赛克（未运行 FFmpeg）');
+    }, message: '已规划隐私模糊/马赛克（未运行 FFmpeg）');
     status(privacyBlurNote!);
   }
 
@@ -9972,16 +10010,14 @@ drm
         'size=${plan.size} · mode=${plan.mode.id} · '
         'applied=${plan.appliedFilter} · reportOnly=${plan.reportOnly} · '
         'unchanged=${plan.pixelsUnchanged}';
-    final d = Map<String, dynamic>.from(data);
-    d['deflicker'] = {
+    _storeDemoOrPlanningState('deflicker', {
       'preset': deflickerPresetId,
       'size': plan.size,
       'mode': plan.mode.id,
       'appliedFilter': plan.appliedFilter,
       'filterGraph': plan.filterGraph,
       'canonicalHash': plan.canonicalHash,
-    };
-    session.commitProfessional(d, message: '已规划帧间闪烁修复（未运行 FFmpeg）');
+    }, message: '已规划帧间闪烁修复（未运行 FFmpeg）');
     status(deflickerNote!);
   }
 
@@ -10004,14 +10040,12 @@ drm
         'repair=${plan.appliesRepair} · reportOnly=${plan.isReportOnly} · '
         'out=${plan.expectedOutputDurationSec}s · '
         'warnings=${warningCodes.isEmpty ? "none" : warningCodes.join(",")}';
-    final d = Map<String, dynamic>.from(data);
-    d['declick'] = {
+    _storeDemoOrPlanningState('declick', {
       'preset': declickPresetId,
       'appliesRepair': plan.appliesRepair,
       'isReportOnly': plan.isReportOnly,
       'filterGraph': plan.filterGraph,
-    };
-    session.commitProfessional(d, message: '已规划脉冲去咔嗒（未运行 FFmpeg）');
+    }, message: '已规划脉冲去咔嗒（未运行 FFmpeg）');
     status(declickNote!);
   }
 
@@ -10041,15 +10075,13 @@ drm
         'applied=${plan.appliedFilter} · reportOnly=${plan.reportOnly} · '
         'unchanged=${plan.pixelsUnchanged} · '
         'warnings=${warningCodes.isEmpty ? "none" : warningCodes.join(",")}';
-    final d = Map<String, dynamic>.from(data);
-    d['deinterlace'] = {
+    _storeDemoOrPlanningState('deinterlace', {
       'preset': deinterlacePresetId,
       'coreFilter': plan.coreFilter,
       'filterGraph': plan.filterGraph,
       'appliedFilter': plan.appliedFilter,
       'reportOnly': plan.reportOnly,
-    };
-    session.commitProfessional(d, message: '已规划解交织（未运行 FFmpeg）');
+    }, message: '已规划解交织（未运行 FFmpeg）');
     status(deinterlaceNote!);
   }
 
@@ -10089,14 +10121,12 @@ drm
           '已知黑边裁切：preset=$letterboxCropPresetId · '
           'missing=${letterboxCropMissingCode ?? "none"}';
     }
-    final d = Map<String, dynamic>.from(data);
-    d['letterboxCrop'] = {
+    _storeDemoOrPlanningState('letterboxCrop', {
       'preset': letterboxCropPresetId,
       'ok': plan.ok,
       'missing': letterboxCropMissingCode,
       'filterGraph': plan.filterGraph,
-    };
-    session.commitProfessional(d, message: '已规划已知黑边交付裁切（未运行 FFmpeg）');
+    }, message: '已规划已知黑边交付裁切（未运行 FFmpeg）');
     status(letterboxCropNote!);
   }
 
@@ -10123,15 +10153,13 @@ drm
         '视频降噪：preset=${plan.request.presetId} · '
         'kind=${plan.filterKind.id} · applied=${plan.appliedFilter} · '
         'reportOnly=${plan.reportOnly} · unchanged=${plan.pixelsUnchanged}';
-    final d = Map<String, dynamic>.from(data);
-    d['denoise'] = {
+    _storeDemoOrPlanningState('denoise', {
       'preset': denoisePresetId,
       'filterKind': plan.filterKind.id,
       'appliedFilter': plan.appliedFilter,
       'filterGraph': plan.filterGraph,
       'canonicalHash': plan.canonicalHash,
-    };
-    session.commitProfessional(d, message: '已规划视频降噪（未运行 FFmpeg）');
+    }, message: '已规划视频降噪（未运行 FFmpeg）');
     status(denoiseNote!);
   }
 
@@ -10154,14 +10182,12 @@ drm
         'repair=${plan.appliesRepair} · reportOnly=${plan.isReportOnly} · '
         'out=${plan.expectedOutputDurationSec}s · '
         'warnings=${warningCodes.isEmpty ? "none" : warningCodes.join(",")}';
-    final d = Map<String, dynamic>.from(data);
-    d['adeclip'] = {
+    _storeDemoOrPlanningState('adeclip', {
       'preset': adeclipPresetId,
       'appliesRepair': plan.appliesRepair,
       'isReportOnly': plan.isReportOnly,
       'filterGraph': plan.filterGraph,
-    };
-    session.commitProfessional(d, message: '已规划限幅修复 adeclip（未运行 FFmpeg）');
+    }, message: '已规划限幅修复 adeclip（未运行 FFmpeg）');
     status(adeclipNote!);
   }
 
@@ -10189,16 +10215,14 @@ drm
         'applied=${plan.appliedFilter} · reportOnly=${plan.reportOnly} · '
         'unchanged=${plan.pixelsUnchanged} · ok=${plan.ok} · '
         'warnings=${warningCodes.isEmpty ? "none" : warningCodes.join(",")}';
-    final d = Map<String, dynamic>.from(data);
-    d['bookendFade'] = {
+    _storeDemoOrPlanningState('bookendFade', {
       'preset': bookendFadePresetId,
       'coreFilter': plan.coreFilter,
       'filterGraph': plan.filterGraph,
       'appliedFilter': plan.appliedFilter,
       'reportOnly': plan.reportOnly,
       'ok': plan.ok,
-    };
-    session.commitProfessional(d, message: '已规划视频书签淡化（未运行 FFmpeg）');
+    }, message: '已规划视频书签淡化（未运行 FFmpeg）');
     status(bookendFadeNote!);
   }
 
@@ -10239,14 +10263,12 @@ drm
           '持久水印：preset=$deliveryWatermarkPresetId · '
           'missing=${deliveryWatermarkMissingCode ?? "none"}';
     }
-    final d = Map<String, dynamic>.from(data);
-    d['deliveryWatermark'] = {
+    _storeDemoOrPlanningState('deliveryWatermark', {
       'preset': deliveryWatermarkPresetId,
       'ok': plan.ok,
       'missing': deliveryWatermarkMissingCode,
       'filterGraph': plan.filterGraph,
-    };
-    session.commitProfessional(d, message: '已规划持久交付水印（未运行 FFmpeg）');
+    }, message: '已规划持久交付水印（未运行 FFmpeg）');
     status(deliveryWatermarkNote!);
   }
 
@@ -10274,15 +10296,13 @@ drm
         'K=${plan.temperatureKelvin} · mix=${plan.mix} · pl=${plan.pl} · '
         'applied=${plan.appliedFilter} · reportOnly=${plan.reportOnly} · '
         'unchanged=${plan.pixelsUnchanged}';
-    final d = Map<String, dynamic>.from(data);
-    d['whiteBalance'] = {
+    _storeDemoOrPlanningState('whiteBalance', {
       'preset': whiteBalancePresetId,
       'temperatureKelvin': plan.temperatureKelvin,
       'appliedFilter': plan.appliedFilter,
       'filterGraph': plan.filterGraph,
       'canonicalHash': plan.canonicalHash,
-    };
-    session.commitProfessional(d, message: '已规划开尔文白平衡（未运行 FFmpeg）');
+    }, message: '已规划开尔文白平衡（未运行 FFmpeg）');
     status(whiteBalanceNote!);
   }
 
@@ -10306,15 +10326,13 @@ drm
         'out=${plan.expectedOutputDurationSec}s · '
         'error=${plan.errorCode ?? "none"} · '
         'warnings=${warningCodes.isEmpty ? "none" : warningCodes.join(",")}';
-    final d = Map<String, dynamic>.from(data);
-    d['bookendAfade'] = {
+    _storeDemoOrPlanningState('bookendAfade', {
       'preset': bookendAfadePresetId,
       'appliesFade': plan.appliesFade,
       'isReportOnly': plan.isReportOnly,
       'filterGraph': plan.filterGraph,
       'errorCode': plan.errorCode,
-    };
-    session.commitProfessional(d, message: '已规划节目级音频书签淡化（未运行 FFmpeg）');
+    }, message: '已规划节目级音频书签淡化（未运行 FFmpeg）');
     status(bookendAfadeNote!);
   }
 
@@ -10344,8 +10362,7 @@ drm
         'out=${plan.outputDurationSeconds}s · '
         'error=${plan.errorCode?.name ?? "none"} · '
         'warnings=${warningCodes.isEmpty ? "none" : warningCodes.join(",")}';
-    final d = Map<String, dynamic>.from(data);
-    d['freezeHold'] = {
+    _storeDemoOrPlanningState('freezeHold', {
       'preset': freezeHoldPresetId,
       'coreFilter': plan.coreFilter,
       'filterGraph': plan.filterGraph,
@@ -10353,8 +10370,7 @@ drm
       'reportOnly': plan.reportOnly,
       'ok': plan.ok,
       'errorCode': plan.errorCode?.name,
-    };
-    session.commitProfessional(d, message: '已规划冻结帧 hold（未运行 FFmpeg）');
+    }, message: '已规划冻结帧 hold（未运行 FFmpeg）');
     status(freezeHoldNote!);
   }
 
@@ -10401,14 +10417,12 @@ drm
           '交付取向：preset=$presetId · '
           'missing=${deliveryOrientationMissingCode ?? "none"}';
     }
-    final d = Map<String, dynamic>.from(data);
-    d['deliveryOrientation'] = {
+    _storeDemoOrPlanningState('deliveryOrientation', {
       'preset': deliveryOrientationPresetId,
       'ok': plan.ok,
       'missing': deliveryOrientationMissingCode,
       'filterGraph': plan.filterGraph,
-    };
-    session.commitProfessional(d, message: '已规划交付取向校正（未运行 FFmpeg）');
+    }, message: '已规划交付取向校正（未运行 FFmpeg）');
     status(deliveryOrientationNote!);
   }
 
@@ -10436,15 +10450,13 @@ drm
         'la=${plan.lumaAmount} · applied=${plan.appliedFilter} · '
         'reportOnly=${plan.reportOnly} · '
         'unchanged=${plan.pixelsUnchanged}';
-    final d = Map<String, dynamic>.from(data);
-    d['sharpen'] = {
+    _storeDemoOrPlanningState('sharpen', {
       'preset': sharpenPresetId,
       'appliedFilter': plan.appliedFilter,
       'reportOnly': plan.reportOnly,
       'filterGraph': plan.filterGraph,
       'canonicalHash': plan.canonicalHash,
-    };
-    session.commitProfessional(d, message: '已规划画面锐化 unsharp（未运行 FFmpeg）');
+    }, message: '已规划画面锐化 unsharp（未运行 FFmpeg）');
     status(sharpenNote!);
   }
 
@@ -10472,15 +10484,13 @@ drm
         'out=${plan.expectedOutputDurationSec}s · '
         'error=${plan.errorCode ?? "none"} · '
         'warnings=${warningCodes.isEmpty ? "none" : warningCodes.join(",")}';
-    final d = Map<String, dynamic>.from(data);
-    d['avDelay'] = {
+    _storeDemoOrPlanningState('avDelay', {
       'preset': avDelayPresetId,
       'appliesDelay': plan.appliesDelay,
       'isReportOnly': plan.isReportOnly,
       'filterGraph': plan.filterGraph,
       'errorCode': plan.errorCode,
-    };
-    session.commitProfessional(d, message: '已规划通用音画延迟（未运行 FFmpeg）');
+    }, message: '已规划通用音画延迟（未运行 FFmpeg）');
     status(avDelayNote!);
   }
 
@@ -10508,8 +10518,7 @@ drm
         'angle=${plan.appliedAngleDegrees}deg · '
         'expr=${plan.angleExpression.isEmpty ? "empty" : plan.angleExpression} · '
         'warnings=${warningCodes.isEmpty ? "none" : warningCodes.join(",")}';
-    final d = Map<String, dynamic>.from(data);
-    d['deskewRotate'] = {
+    _storeDemoOrPlanningState('deskewRotate', {
       'preset': deskewRotatePresetId,
       'coreFilter': plan.coreFilter,
       'filterGraph': plan.filterGraph,
@@ -10518,8 +10527,7 @@ drm
       'ok': plan.ok,
       'appliedAngleDegrees': plan.appliedAngleDegrees,
       'angleExpression': plan.angleExpression,
-    };
-    session.commitProfessional(d, message: '已规划小角度水平微调（未运行 FFmpeg）');
+    }, message: '已规划小角度水平微调（未运行 FFmpeg）');
     status(deskewRotateNote!);
   }
 
@@ -10565,14 +10573,12 @@ drm
           '交付镜像：preset=$presetId · '
           'missing=${deliveryFlipMissingCode ?? "none"}';
     }
-    final d = Map<String, dynamic>.from(data);
-    d['deliveryFlip'] = {
+    _storeDemoOrPlanningState('deliveryFlip', {
       'preset': deliveryFlipPresetId,
       'ok': plan.ok,
       'missing': deliveryFlipMissingCode,
       'filterGraph': plan.filterGraph,
-    };
-    session.commitProfessional(d, message: '已规划交付镜像翻转（未运行 FFmpeg）');
+    }, message: '已规划交付镜像翻转（未运行 FFmpeg）');
     status(deliveryFlipNote!);
   }
 
@@ -10599,15 +10605,13 @@ drm
         '1thr=${plan.planeThr1} · range=${plan.range} · '
         'applied=${plan.appliedFilter} · reportOnly=${plan.reportOnly} · '
         'unchanged=${plan.pixelsUnchanged}';
-    final d = Map<String, dynamic>.from(data);
-    d['deband'] = {
+    _storeDemoOrPlanningState('deband', {
       'preset': debandPresetId,
       'appliedFilter': plan.appliedFilter,
       'reportOnly': plan.reportOnly,
       'filterGraph': plan.filterGraph,
       'canonicalHash': plan.canonicalHash,
-    };
-    session.commitProfessional(d, message: '已规划画面去带 deband（未运行 FFmpeg）');
+    }, message: '已规划画面去带 deband（未运行 FFmpeg）');
     status(debandNote!);
   }
 
@@ -10637,15 +10641,13 @@ drm
         'out=${plan.expectedOutputDurationSec}s · '
         'error=${plan.errorCode ?? "none"} · '
         'warnings=${warningCodes.isEmpty ? "none" : warningCodes.join(",")}';
-    final d = Map<String, dynamic>.from(data);
-    d['rumbleHighpass'] = {
+    _storeDemoOrPlanningState('rumbleHighpass', {
       'preset': rumbleHighpassPresetId,
       'appliesHighpass': plan.appliesHighpass,
       'isReportOnly': plan.isReportOnly,
       'filterGraph': plan.filterGraph,
       'errorCode': plan.errorCode,
-    };
-    session.commitProfessional(d, message: '已规划单独隆隆高通（未运行 FFmpeg）');
+    }, message: '已规划单独隆隆高通（未运行 FFmpeg）');
     status(rumbleHighpassNote!);
   }
 
@@ -10675,8 +10677,7 @@ drm
         'out=${plan.outputWidth}x${plan.outputHeight} · '
         'error=${plan.errorCode?.name ?? "none"} · '
         'warnings=${warningCodes.isEmpty ? "none" : warningCodes.join(",")}';
-    final d = Map<String, dynamic>.from(data);
-    d['expandRotate'] = {
+    _storeDemoOrPlanningState('expandRotate', {
       'preset': expandRotatePresetId,
       'coreFilter': plan.coreFilter,
       'filterGraph': plan.filterGraph,
@@ -10687,8 +10688,7 @@ drm
       'outputWidth': plan.outputWidth,
       'outputHeight': plan.outputHeight,
       'errorCode': plan.errorCode?.name,
-    };
-    session.commitProfessional(d, message: '已规划包围盒扩张旋转（未运行 FFmpeg）');
+    }, message: '已规划包围盒扩张旋转（未运行 FFmpeg）');
     status(expandRotateNote!);
   }
 
@@ -10738,14 +10738,12 @@ drm
           '交付观感：preset=$presetId · '
           'missing=${deliveryPhotosensitivityMissingCode ?? "none"}';
     }
-    final d = Map<String, dynamic>.from(data);
-    d['deliveryPhotosensitivity'] = {
+    _storeDemoOrPlanningState('deliveryPhotosensitivity', {
       'preset': deliveryPhotosensitivityPresetId,
       'ok': plan.ok,
       'missing': deliveryPhotosensitivityMissingCode,
       'filterGraph': plan.filterGraph,
-    };
-    session.commitProfessional(d, message: '已规划交付观感安全（未运行 FFmpeg）');
+    }, message: '已规划交付观感安全（未运行 FFmpeg）');
     status(deliveryPhotosensitivityNote!);
   }
 
@@ -10773,15 +10771,13 @@ drm
         'filter=${plan.filter.id} · block=${plan.block} · '
         'applied=${plan.appliedFilter} · reportOnly=${plan.reportOnly} · '
         'unchanged=${plan.pixelsUnchanged}';
-    final d = Map<String, dynamic>.from(data);
-    d['deblock'] = {
+    _storeDemoOrPlanningState('deblock', {
       'preset': deblockPresetId,
       'appliedFilter': plan.appliedFilter,
       'reportOnly': plan.reportOnly,
       'filterGraph': plan.filterGraph,
       'canonicalHash': plan.canonicalHash,
-    };
-    session.commitProfessional(d, message: '已规划画面去块 deblock（未运行 FFmpeg）');
+    }, message: '已规划画面去块 deblock（未运行 FFmpeg）');
     status(deblockNote!);
   }
 
@@ -10809,15 +10805,13 @@ drm
         'out=${plan.expectedOutputDurationSec}s · '
         'error=${plan.errorCode ?? "none"} · '
         'warnings=${warningCodes.isEmpty ? "none" : warningCodes.join(",")}';
-    final d = Map<String, dynamic>.from(data);
-    d['hissLowpass'] = {
+    _storeDemoOrPlanningState('hissLowpass', {
       'preset': hissLowpassPresetId,
       'appliesLowpass': plan.appliesLowpass,
       'isReportOnly': plan.isReportOnly,
       'filterGraph': plan.filterGraph,
       'errorCode': plan.errorCode,
-    };
-    session.commitProfessional(d, message: '已规划单独嘶声低通（未运行 FFmpeg）');
+    }, message: '已规划单独嘶声低通（未运行 FFmpeg）');
     status(hissLowpassNote!);
   }
 
@@ -10885,8 +10879,7 @@ drm
         'out=${plan.outputWidth}x${plan.outputHeight} · '
         'error=${plan.errorCode?.name ?? "none"} · '
         'warnings=${warningCodes.isEmpty ? "none" : warningCodes.join(",")}';
-    final d = Map<String, dynamic>.from(data);
-    d['keystonePerspective'] = {
+    _storeDemoOrPlanningState('keystonePerspective', {
       'preset': keystonePerspectivePresetId,
       'coreFilter': plan.coreFilter,
       'filterGraph': plan.filterGraph,
@@ -10896,8 +10889,7 @@ drm
       'outputWidth': plan.outputWidth,
       'outputHeight': plan.outputHeight,
       'errorCode': plan.errorCode?.name,
-    };
-    session.commitProfessional(d, message: '已规划梯形透视校正（未运行 FFmpeg）');
+    }, message: '已规划梯形透视校正（未运行 FFmpeg）');
     status(keystonePerspectiveNote!);
   }
 
@@ -10966,14 +10958,12 @@ drm
           '交付去标：preset=$deliveryDelogoPresetId · '
           'missing=${deliveryDelogoMissingCode ?? "none"}';
     }
-    final d = Map<String, dynamic>.from(data);
-    d['deliveryDelogo'] = {
+    _storeDemoOrPlanningState('deliveryDelogo', {
       'preset': deliveryDelogoPresetId,
       'ok': plan.ok,
       'missing': deliveryDelogoMissingCode,
       'filterGraph': plan.filterGraph,
-    };
-    session.commitProfessional(d, message: '已规划交付去标（未运行 FFmpeg）');
+    }, message: '已规划交付去标（未运行 FFmpeg）');
     status(deliveryDelogoNote!);
   }
 
@@ -11032,15 +11022,13 @@ drm
           '色域矩阵：preset=$colorspaceMatrixPresetId · '
           'missing=${colorspaceMatrixMissingCode ?? "none"}';
     }
-    final d = Map<String, dynamic>.from(data);
-    d['colorspaceMatrix'] = {
+    _storeDemoOrPlanningState('colorspaceMatrix', {
       'preset': colorspaceMatrixPresetId,
       'ok': plan.ok,
       'missing': colorspaceMatrixMissingCode,
       'filterGraph': plan.filterGraph,
       'errorCode': plan.errorCode,
-    };
-    session.commitProfessional(d, message: '已规划 SDR 色域矩阵转换（未运行 FFmpeg）');
+    }, message: '已规划 SDR 色域矩阵转换（未运行 FFmpeg）');
     status(colorspaceMatrixNote!);
   }
 
@@ -11071,15 +11059,13 @@ drm
         'out=${plan.expectedOutputDurationSec}s · '
         'error=${plan.errorCode ?? "none"} · '
         'warnings=${warningCodes.isEmpty ? "none" : warningCodes.join(",")}';
-    final d = Map<String, dynamic>.from(data);
-    d['mainsHumNotch'] = {
+    _storeDemoOrPlanningState('mainsHumNotch', {
       'preset': mainsHumNotchPresetId,
       'appliesBandreject': plan.appliesBandreject,
       'isReportOnly': plan.isReportOnly,
       'filterGraph': plan.filterGraph,
       'errorCode': plan.errorCode,
-    };
-    session.commitProfessional(d, message: '已规划单独市电哼声陷波（未运行 FFmpeg）');
+    }, message: '已规划单独市电哼声陷波（未运行 FFmpeg）');
     status(mainsHumNotchNote!);
   }
 
@@ -11137,8 +11123,7 @@ drm
         'fps=${plan.outputFrameRate} · '
         'error=${plan.errorCode?.name ?? "none"} · '
         'warnings=${warningCodes.isEmpty ? "none" : warningCodes.join(",")}';
-    final d = Map<String, dynamic>.from(data);
-    d['inverseTelecine'] = {
+    _storeDemoOrPlanningState('inverseTelecine', {
       'preset': inverseTelecinePresetId,
       'coreFilter': plan.coreFilter,
       'filterGraph': plan.filterGraph,
@@ -11149,8 +11134,7 @@ drm
       'outputHeight': plan.outputHeight,
       'outputFrameRate': plan.outputFrameRate,
       'errorCode': plan.errorCode?.name,
-    };
-    session.commitProfessional(d, message: '已规划 2:3 逆电编（未运行 FFmpeg）');
+    }, message: '已规划 2:3 逆电编（未运行 FFmpeg）');
     status(inverseTelecineNote!);
   }
 
@@ -11224,14 +11208,12 @@ drm
           '交付边缘填补：preset=$deliveryFillbordersPresetId · '
           'missing=${deliveryFillbordersMissingCode ?? "none"}';
     }
-    final d = Map<String, dynamic>.from(data);
-    d['deliveryFillborders'] = {
+    _storeDemoOrPlanningState('deliveryFillborders', {
       'preset': deliveryFillbordersPresetId,
       'ok': plan.ok,
       'missing': deliveryFillbordersMissingCode,
       'filterGraph': plan.filterGraph,
-    };
-    session.commitProfessional(d, message: '已规划交付边缘填补（未运行 FFmpeg）');
+    }, message: '已规划交付边缘填补（未运行 FFmpeg）');
     status(deliveryFillbordersNote!);
   }
 
@@ -11291,15 +11273,13 @@ drm
           '色度降噪：preset=$chromaNrPresetId · '
           'missing=${chromaNrMissingCode ?? "none"}';
     }
-    final d = Map<String, dynamic>.from(data);
-    d['chromaNr'] = {
+    _storeDemoOrPlanningState('chromaNr', {
       'preset': chromaNrPresetId,
       'ok': plan.ok,
       'missing': chromaNrMissingCode,
       'filterGraph': plan.filterGraph,
       'errorCode': plan.errorCode,
-    };
-    session.commitProfessional(d, message: '已规划色度降噪（未运行 FFmpeg）');
+    }, message: '已规划色度降噪（未运行 FFmpeg）');
     status(chromaNrNote!);
   }
 
@@ -11333,15 +11313,13 @@ drm
         'out=${plan.expectedOutputDurationSec}s · '
         'error=${plan.errorCode ?? "none"} · '
         'warnings=${warningCodes.isEmpty ? "none" : warningCodes.join(",")}';
-    final d = Map<String, dynamic>.from(data);
-    d['aemphasis'] = {
+    _storeDemoOrPlanningState('aemphasis', {
       'preset': aemphasisPresetId,
       'appliesAemphasis': plan.appliesAemphasis,
       'isReportOnly': plan.isReportOnly,
       'filterGraph': plan.filterGraph,
       'errorCode': plan.errorCode,
-    };
-    session.commitProfessional(d, message: '已规划去加重（未运行 FFmpeg）');
+    }, message: '已规划去加重（未运行 FFmpeg）');
     status(aemphasisNote!);
   }
 
@@ -11393,8 +11371,7 @@ drm
         'out=${plan.outputWidth}x${plan.outputHeight} · '
         'error=${plan.errorCode?.name ?? "none"} · '
         'warnings=${warningCodes.isEmpty ? "none" : warningCodes.join(",")}';
-    final d = Map<String, dynamic>.from(data);
-    d['frameShear'] = {
+    _storeDemoOrPlanningState('frameShear', {
       'preset': frameShearPresetId,
       'coreFilter': plan.coreFilter,
       'filterGraph': plan.filterGraph,
@@ -11404,8 +11381,7 @@ drm
       'outputWidth': plan.outputWidth,
       'outputHeight': plan.outputHeight,
       'errorCode': plan.errorCode?.name,
-    };
-    session.commitProfessional(d, message: '已规划保尺寸错切（未运行 FFmpeg）');
+    }, message: '已规划保尺寸错切（未运行 FFmpeg）');
     status(frameShearNote!);
   }
 
@@ -11468,14 +11444,12 @@ drm
           '交付缩放：preset=$deliveryScalePresetId · '
           'missing=${deliveryScaleMissingCode ?? "none"}';
     }
-    final d = Map<String, dynamic>.from(data);
-    d['deliveryScale'] = {
+    _storeDemoOrPlanningState('deliveryScale', {
       'preset': deliveryScalePresetId,
       'ok': plan.ok,
       'missing': deliveryScaleMissingCode,
       'filterGraph': plan.filterGraph,
-    };
-    session.commitProfessional(d, message: '已规划交付缩放（未运行 FFmpeg）');
+    }, message: '已规划交付缩放（未运行 FFmpeg）');
     status(deliveryScaleNote!);
   }
 
@@ -11533,15 +11507,13 @@ drm
           '色度位移：preset=$chromaShiftPresetId · '
           'missing=${chromaShiftMissingCode ?? "none"}';
     }
-    final d = Map<String, dynamic>.from(data);
-    d['chromaShift'] = {
+    _storeDemoOrPlanningState('chromaShift', {
       'preset': chromaShiftPresetId,
       'ok': plan.ok,
       'missing': chromaShiftMissingCode,
       'filterGraph': plan.filterGraph,
       'errorCode': plan.errorCode,
-    };
-    session.commitProfessional(d, message: '已规划色度位移（未运行 FFmpeg）');
+    }, message: '已规划色度位移（未运行 FFmpeg）');
     status(chromaShiftNote!);
   }
 
@@ -11574,15 +11546,13 @@ drm
         'out=${plan.expectedOutputDurationSec}s · '
         'error=${plan.errorCode ?? "none"} · '
         'warnings=${warningCodes.isEmpty ? "none" : warningCodes.join(",")}';
-    final d = Map<String, dynamic>.from(data);
-    d['extraStereo'] = {
+    _storeDemoOrPlanningState('extraStereo', {
       'preset': extraStereoPresetId,
       'appliesExtrastereo': plan.appliesExtrastereo,
       'isReportOnly': plan.isReportOnly,
       'filterGraph': plan.filterGraph,
       'errorCode': plan.errorCode,
-    };
-    session.commitProfessional(d, message: '已规划立体声加宽（未运行 FFmpeg）');
+    }, message: '已规划立体声加宽（未运行 FFmpeg）');
     status(extraStereoNote!);
   }
 
@@ -11635,8 +11605,7 @@ drm
         'out=${plan.outputWidth}x${plan.outputHeight} · '
         'error=${plan.errorCode?.name ?? "none"} · '
         'warnings=${warningCodes.isEmpty ? "none" : warningCodes.join(",")}';
-    final d = Map<String, dynamic>.from(data);
-    d['directionalBlur'] = {
+    _storeDemoOrPlanningState('directionalBlur', {
       'preset': directionalBlurPresetId,
       'coreFilter': plan.coreFilter,
       'filterGraph': plan.filterGraph,
@@ -11646,8 +11615,7 @@ drm
       'outputWidth': plan.outputWidth,
       'outputHeight': plan.outputHeight,
       'errorCode': plan.errorCode?.name,
-    };
-    session.commitProfessional(d, message: '已规划方向模糊（未运行 FFmpeg）');
+    }, message: '已规划方向模糊（未运行 FFmpeg）');
     status(directionalBlurNote!);
   }
 
@@ -11712,14 +11680,12 @@ drm
           '交付裁切：preset=$deliveryCropPresetId · '
           'missing=${deliveryCropMissingCode ?? "none"}';
     }
-    final d = Map<String, dynamic>.from(data);
-    d['deliveryCrop'] = {
+    _storeDemoOrPlanningState('deliveryCrop', {
       'preset': deliveryCropPresetId,
       'ok': plan.ok,
       'missing': deliveryCropMissingCode,
       'filterGraph': plan.filterGraph,
-    };
-    session.commitProfessional(d, message: '已规划交付裁切（未运行 FFmpeg）');
+    }, message: '已规划交付裁切（未运行 FFmpeg）');
     status(deliveryCropNote!);
   }
 
@@ -11777,15 +11743,13 @@ drm
           '曝光补偿：preset=$exposureCompPresetId · '
           'missing=${exposureCompMissingCode ?? "none"}';
     }
-    final d = Map<String, dynamic>.from(data);
-    d['exposureComp'] = {
+    _storeDemoOrPlanningState('exposureComp', {
       'preset': exposureCompPresetId,
       'ok': plan.ok,
       'missing': exposureCompMissingCode,
       'filterGraph': plan.filterGraph,
       'errorCode': plan.errorCode,
-    };
-    session.commitProfessional(d, message: '已规划曝光补偿（未运行 FFmpeg）');
+    }, message: '已规划曝光补偿（未运行 FFmpeg）');
     status(exposureCompNote!);
   }
 
@@ -11837,15 +11801,13 @@ drm
         'out=${plan.expectedOutputDurationSec}s · '
         'error=${plan.errorCode ?? "none"} · '
         'warnings=${warningCodes.isEmpty ? "none" : warningCodes.join(",")}';
-    final d = Map<String, dynamic>.from(data);
-    d['dynaudNorm'] = {
+    _storeDemoOrPlanningState('dynaudNorm', {
       'preset': dynaudNormPresetId,
       'appliesDynaudnorm': plan.appliesDynaudnorm,
       'isReportOnly': plan.isReportOnly,
       'filterGraph': plan.filterGraph,
       'errorCode': plan.errorCode,
-    };
-    session.commitProfessional(d, message: '已规划动态响度归一（未运行 FFmpeg）');
+    }, message: '已规划动态响度归一（未运行 FFmpeg）');
     status(dynaudNormNote!);
   }
 
@@ -11897,8 +11859,7 @@ drm
         'out=${plan.outputWidth}x${plan.outputHeight} · '
         'error=${plan.errorCode?.name ?? "none"} · '
         'warnings=${warningCodes.isEmpty ? "none" : warningCodes.join(",")}';
-    final d = Map<String, dynamic>.from(data);
-    d['smartBlur'] = {
+    _storeDemoOrPlanningState('smartBlur', {
       'preset': smartBlurPresetId,
       'coreFilter': plan.coreFilter,
       'filterGraph': plan.filterGraph,
@@ -11908,8 +11869,7 @@ drm
       'outputWidth': plan.outputWidth,
       'outputHeight': plan.outputHeight,
       'errorCode': plan.errorCode?.name,
-    };
-    session.commitProfessional(d, message: '已规划保边柔化（未运行 FFmpeg）');
+    }, message: '已规划保边柔化（未运行 FFmpeg）');
     status(smartBlurNote!);
   }
 
@@ -11976,14 +11936,12 @@ drm
           '交付黑帧垫长：preset=$deliveryBlackPadPresetId · '
           'missing=${deliveryBlackPadMissingCode ?? "none"}';
     }
-    final d = Map<String, dynamic>.from(data);
-    d['deliveryBlackPad'] = {
+    _storeDemoOrPlanningState('deliveryBlackPad', {
       'preset': deliveryBlackPadPresetId,
       'ok': plan.ok,
       'missing': deliveryBlackPadMissingCode,
       'filterGraph': plan.filterGraph,
-    };
-    session.commitProfessional(d, message: '已规划交付黑帧垫长（未运行 FFmpeg）');
+    }, message: '已规划交付黑帧垫长（未运行 FFmpeg）');
     status(deliveryBlackPadNote!);
   }
 
@@ -12041,15 +11999,13 @@ drm
           '选色保留：preset=$colorHoldPresetId · '
           'missing=${colorHoldMissingCode ?? "none"}';
     }
-    final d = Map<String, dynamic>.from(data);
-    d['colorHold'] = {
+    _storeDemoOrPlanningState('colorHold', {
       'preset': colorHoldPresetId,
       'ok': plan.ok,
       'missing': colorHoldMissingCode,
       'filterGraph': plan.filterGraph,
       'errorCode': plan.errorCode,
-    };
-    session.commitProfessional(d, message: '已规划选色保留（未运行 FFmpeg）');
+    }, message: '已规划选色保留（未运行 FFmpeg）');
     status(colorHoldNote!);
   }
 
@@ -12101,15 +12057,13 @@ drm
         'out=${plan.expectedOutputDurationSec}s · '
         'error=${plan.errorCode ?? "none"} · '
         'warnings=${warningCodes.isEmpty ? "none" : warningCodes.join(",")}';
-    final d = Map<String, dynamic>.from(data);
-    d['audioPad'] = {
+    _storeDemoOrPlanningState('audioPad', {
       'preset': audioPadPresetId,
       'appliesApad': plan.appliesApad,
       'isReportOnly': plan.isReportOnly,
       'filterGraph': plan.filterGraph,
       'errorCode': plan.errorCode,
-    };
-    session.commitProfessional(d, message: '已规划节目静音垫长（未运行 FFmpeg）');
+    }, message: '已规划节目静音垫长（未运行 FFmpeg）');
     status(audioPadNote!);
   }
 
@@ -12319,7 +12273,7 @@ drm
       'deliveryGraph': finisherBakeDeliveryPlan?.filterGraph,
       'audioGraph': finisherBakeAudioPlan?.filterGraph,
     };
-    session.commitProfessional(d, message: '已规划成片精修烘焙（未运行 FFmpeg）');
+    session.commitProfessional(d, message: '已更新成片精修烘焙参数');
     status(finisherBakeNote!);
   }
 }

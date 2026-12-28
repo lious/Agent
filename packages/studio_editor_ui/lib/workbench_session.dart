@@ -237,7 +237,52 @@ final class _PanelSessionState {
   final String label;
   final _Snapshot base;
   final String baseFingerprint;
+  final List<_Snapshot> localUndo = [];
+  final List<_Snapshot> localRedo = [];
+  bool inLocalGroup = false;
+  _Snapshot? localGroupBase;
+  String? localGroupBaseFingerprint;
   int opCount = 0;
+}
+
+Object? _deepCopyJsonValue(Object? value) {
+  if (value is Map) {
+    return <String, dynamic>{
+      for (final entry in value.entries)
+        '${entry.key}': _deepCopyJsonValue(entry.value),
+    };
+  }
+  if (value is List) {
+    return <Object?>[for (final item in value) _deepCopyJsonValue(item)];
+  }
+  return value;
+}
+
+Map<String, dynamic> _deepCopyJsonMap(Map<String, dynamic> source) =>
+    <String, dynamic>{
+      for (final entry in source.entries)
+        entry.key: _deepCopyJsonValue(entry.value),
+    };
+
+bool _jsonValueEquals(Object? a, Object? b) {
+  if (identical(a, b)) return true;
+  if (a is Map && b is Map) {
+    if (a.length != b.length) return false;
+    for (final key in a.keys) {
+      if (!b.containsKey(key) || !_jsonValueEquals(a[key], b[key])) {
+        return false;
+      }
+    }
+    return true;
+  }
+  if (a is List && b is List) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!_jsonValueEquals(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  return a == b;
 }
 
 final class _Snapshot {
@@ -252,6 +297,8 @@ final class _Snapshot {
     this.markers = const [],
     this.snapping = true,
     this.media = const [],
+    this.captionSidecars = const [],
+    this.fontRefUris = const {},
     this.proxyMode = ProxyMode.original,
     this.keyframes = const [],
     this.previewStrength = 1,
@@ -264,6 +311,8 @@ final class _Snapshot {
   final List<AdmittedKeyframeMark> keyframes;
   final double previewStrength;
   final List<MediaBinEntry> media;
+  final List<WorkbenchCaptionSidecar> captionSidecars;
+  final Map<String, String> fontRefUris;
   final ProxyMode proxyMode;
   final List<int> markers;
   final bool snapping;
@@ -276,6 +325,30 @@ final class _Snapshot {
   final int prefabSeq;
   final int? inPointUs;
   final int? outPointUs;
+
+  _Snapshot copyWith({
+    List<WorkbenchClip>? clips,
+    List<WorkbenchTrack>? tracks,
+  }) => _Snapshot(
+    professional: professional,
+    keyframes: keyframes,
+    previewStrength: previewStrength,
+    media: media,
+    captionSidecars: captionSidecars,
+    fontRefUris: fontRefUris,
+    proxyMode: proxyMode,
+    markers: markers,
+    snapping: snapping,
+    clips: clips ?? this.clips,
+    tracks: tracks ?? this.tracks,
+    playheadUs: playheadUs,
+    appliedPrefabs: appliedPrefabs,
+    mountedTemplateId: mountedTemplateId,
+    mountedTemplateLabel: mountedTemplateLabel,
+    prefabSeq: prefabSeq,
+    inPointUs: inPointUs,
+    outPointUs: outPointUs,
+  );
 }
 
 /// Right-rail modes. Export / delivery / interchange / review replace the inspector.
@@ -391,6 +464,52 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool _clipsContentEqual(List<WorkbenchClip> a, List<WorkbenchClip> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      final x = a[i];
+      final y = b[i];
+      if (x.id != y.id ||
+          x.trackId != y.trackId ||
+          x.label != y.label ||
+          x.startUs != y.startUs ||
+          x.durationUs != y.durationUs ||
+          x.sourceInUs != y.sourceInUs ||
+          x.assetId != y.assetId ||
+          x.rate != y.rate ||
+          x.gainDb != y.gainDb ||
+          x.muted != y.muted) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  bool _tracksContentEqual(List<WorkbenchTrack> a, List<WorkbenchTrack> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      final x = a[i];
+      final y = b[i];
+      if (x.id != y.id ||
+          x.locked != y.locked ||
+          x.solo != y.solo ||
+          x.visible != y.visible ||
+          x.gainDb != y.gainDb ||
+          x.muted != y.muted) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  bool _intListEqual(List<int> a, List<int> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
   void commitProfessional(
     Map<String, dynamic> next, {
     List<WorkbenchClip>? clips,
@@ -399,7 +518,19 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     String? message,
   }) {
     debugProfessionalJsonRoundTrips++;
-    final copy = jsonDecode(jsonEncode(next)) as Map<String, dynamic>;
+    final copy = _deepCopyJsonMap(next);
+    final profChanged = !_jsonValueEquals(copy, _professional);
+    final clipsChanged = clips != null && !_clipsContentEqual(clips, _clips);
+    final tracksChanged = tracks != null && !_tracksContentEqual(tracks, _tracks);
+    final markersChanged =
+        markers != null && !_intListEqual(markers, this.markers);
+    if (!profChanged && !clipsChanged && !tracksChanged && !markersChanged) {
+      if (message != null && message != editMessage) {
+        editMessage = message;
+        notifyListeners();
+      }
+      return;
+    }
     _pushUndo();
     _professional = copy;
     if (clips != null) _clips = List.of(clips);
@@ -408,6 +539,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     if (preRenderSegments.isNotEmpty) {
       syncPreRenderSegmentsFromTimeline(notify: false);
     }
+    _editVersion++;
     editMessage = message;
     notifyListeners();
   }
@@ -423,6 +555,10 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   final _undo = <_Snapshot>[];
   final _redo = <_Snapshot>[];
   _PanelSessionState? _panelSession;
+  int _editVersion = 0;
+  int _cachedPanelHasChangesVersion = -1;
+  bool _cachedPanelHasChanges = false;
+  int _transactionDepth = 0;
   late List<WorkbenchClip> _clips;
   late List<WorkbenchTrack> _tracks;
   List<AppliedPrefab> _appliedPrefabs = const [];
@@ -694,11 +830,21 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   Map<String, String> get fontRefUriById => Map.unmodifiable(_fontRefUris);
 
   void putCaptionSidecar(WorkbenchCaptionSidecar sidecar) {
+    final existing = _captionSidecars
+        .where((s) => s.id == sidecar.id)
+        .firstOrNull;
+    if (existing != null &&
+        existing.uri == sidecar.uri &&
+        existing.format == sidecar.format &&
+        existing.hash == sidecar.hash) {
+      return;
+    }
     _pushUndo();
     _captionSidecars = [
       ..._captionSidecars.where((s) => s.id != sidecar.id),
       sidecar,
     ];
+    _editVersion++;
     notifyProjectChanged(
       domain: ChangeDomain.captionTextOrStyle,
       reason: 'caption_sidecar_updated',
@@ -707,8 +853,10 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   }
 
   void putFontRefUri(String fontRef, String uri) {
+    if (_fontRefUris[fontRef] == uri) return;
     _pushUndo();
     _fontRefUris = {..._fontRefUris, fontRef: uri};
+    _editVersion++;
     notifyListeners();
   }
 
@@ -1835,17 +1983,173 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   bool get hasActivePanelSession => _panelSession != null;
   String? get activePanelSessionLabel => _panelSession?.label;
   int get activePanelSessionOpCount => _panelSession?.opCount ?? 0;
-  bool get activePanelSessionHasChanges =>
-      _panelSession != null &&
-      _panelEditFingerprint() != _panelSession!.baseFingerprint;
+  bool get activePanelSessionHasChanges {
+    final active = _panelSession;
+    if (active == null) return false;
+    if (_cachedPanelHasChangesVersion == _editVersion) {
+      return _cachedPanelHasChanges;
+    }
+    final changed = _panelEditFingerprint() != active.baseFingerprint;
+    _cachedPanelHasChangesVersion = _editVersion;
+    _cachedPanelHasChanges = changed;
+    return changed;
+  }
 
-  /// Panel edit fingerprint: the project JSON without the top-level
-  /// 'playheadUs', so moving the playhead (or playback advancing it) while a
-  /// panel session is open is never mistaken for an edit. [toProjectJson]
-  /// itself keeps serializing 'playheadUs' unchanged.
+  bool get canPanelLocalUndo =>
+      _panelSession != null && _panelSession!.localUndo.isNotEmpty;
+
+  bool get canPanelLocalRedo =>
+      _panelSession != null && _panelSession!.localRedo.isNotEmpty;
+
+  void beginPanelLocalGroup() {
+    final active = _panelSession;
+    if (active == null || active.inLocalGroup) return;
+    active.inLocalGroup = true;
+    active.localGroupBase = _snap();
+    active.localGroupBaseFingerprint = _panelEditFingerprint();
+  }
+
+  void endPanelLocalGroup() {
+    final active = _panelSession;
+    if (active == null || !active.inLocalGroup) return;
+    active.inLocalGroup = false;
+    final base = active.localGroupBase;
+    final baseFp = active.localGroupBaseFingerprint;
+    active.localGroupBase = null;
+    active.localGroupBaseFingerprint = null;
+    if (base != null && baseFp != null && _panelEditFingerprint() != baseFp) {
+      active.localUndo.add(base);
+      active.localRedo.clear();
+      active.opCount += 1;
+      _editVersion++;
+      notifyListeners();
+    }
+  }
+
+  void panelLocalUndo() {
+    final active = _panelSession;
+    if (active == null || active.localUndo.isEmpty) return;
+    final prevPlayheadUs = playheadUs;
+    active.localRedo.add(_snap());
+    _restore(active.localUndo.removeLast());
+    _reanchorClockIfPlayheadClamped(prevPlayheadUs);
+    _editVersion++;
+    notifyListeners();
+  }
+
+  void panelLocalRedo() {
+    final active = _panelSession;
+    if (active == null || active.localRedo.isEmpty) return;
+    final prevPlayheadUs = playheadUs;
+    active.localUndo.add(_snap());
+    _restore(active.localRedo.removeLast());
+    _reanchorClockIfPlayheadClamped(prevPlayheadUs);
+    _editVersion++;
+    notifyListeners();
+  }
+
+  /// Panel edit fingerprint: persisted edit content only, ignoring playhead,
+  /// snapping preference, clip selection, and runtime offline status.
   String _panelEditFingerprint() {
-    final json = Map<String, dynamic>.of(toProjectJson())..remove('playheadUs');
+    final json = Map<String, dynamic>.of(toProjectJson())
+      ..remove('playheadUs')
+      ..remove('snapping');
+    final clips = json['clips'] as List?;
+    if (clips != null) {
+      json['clips'] = [
+        for (final c in clips)
+          if (c is Map)
+            Map<String, dynamic>.of(c.cast<String, dynamic>())..remove('selected')
+          else
+            c,
+      ];
+    }
+    final media = json['media'] as List?;
+    if (media != null) {
+      json['media'] = [
+        for (final m in media)
+          if (m is Map)
+            Map<String, dynamic>.of(m.cast<String, dynamic>())..remove('offline')
+          else
+            m,
+      ];
+    }
+    final captions = json['captionSidecars'] as List?;
+    if (captions != null) {
+      json['captionSidecars'] = [
+        for (final cap in captions)
+          if (cap is Map)
+            Map<String, dynamic>.of(cap.cast<String, dynamic>())..remove('offline')
+          else
+            cap,
+      ];
+    }
     return jsonEncode(json);
+  }
+
+  /// Unified synchronous edit transaction: merges all writes inside [action]
+  /// into a single undo step if there is a net content change; rolls back
+  /// completely on error without touching undo/redo history.
+  bool runEditTransaction(String label, void Function() action) {
+    if (_transactionDepth > 0) {
+      action();
+      return true;
+    }
+    final base = _snap();
+    final baseFp = _panelEditFingerprint();
+    final undoLen = _undo.length;
+    final redoCopy = List<_Snapshot>.of(_redo);
+    _transactionDepth++;
+    try {
+      action();
+    } catch (_) {
+      _transactionDepth--;
+      _restore(base);
+      if (_undo.length > undoLen) {
+        _undo.removeRange(undoLen, _undo.length);
+      }
+      _redo
+        ..clear()
+        ..addAll(redoCopy);
+      _editVersion++;
+      notifyListeners();
+      rethrow;
+    }
+    _transactionDepth--;
+    final afterFp = _panelEditFingerprint();
+    if (afterFp == baseFp) {
+      return false;
+    }
+    final active = _panelSession;
+    if (active != null) {
+      if (!active.inLocalGroup) {
+        active.localUndo.add(base);
+        active.localRedo.clear();
+        active.opCount += 1;
+      }
+    } else {
+      _undo.add(base);
+      _redo.clear();
+    }
+    _editVersion++;
+    notifyListeners();
+    return true;
+  }
+
+  void setInPoint(int? value) {
+    if (inPointUs == value) return;
+    _pushUndo();
+    inPointUs = value;
+    _editVersion++;
+    notifyListeners();
+  }
+
+  void setOutPoint(int? value) {
+    if (outPointUs == value) return;
+    _pushUndo();
+    outPointUs = value;
+    _editVersion++;
+    notifyListeners();
   }
 
   /// Open a transactional panel edit session (CapCut-aligned).
@@ -1859,6 +2163,8 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       base: _snap(),
       baseFingerprint: _panelEditFingerprint(),
     );
+    _cachedPanelHasChangesVersion = _editVersion;
+    _cachedPanelHasChanges = false;
     notifyListeners();
   }
 
@@ -1868,11 +2174,13 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     if (active == null) return;
     final prevPlayheadUs = playheadUs;
     _panelSession = null;
+    _cachedPanelHasChangesVersion = -1;
     _restore(active.base);
     if (isPlaying && playheadUs != prevPlayheadUs) {
       playbackClock.stop();
       _lastClockDeliveryFrameIndex = null;
     }
+    _editVersion++;
     notifyListeners();
   }
 
@@ -1882,6 +2190,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     final active = _panelSession;
     if (active == null) return false;
     _panelSession = null;
+    _cachedPanelHasChangesVersion = -1;
     final currentFingerprint = _panelEditFingerprint();
     if (currentFingerprint == active.baseFingerprint) {
       notifyListeners();
@@ -1889,6 +2198,8 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     }
     _undo.add(active.base);
     _redo.clear();
+    _editVersion++;
+    _notifyHistoryRestored();
     notifyListeners();
     return true;
   }
@@ -1957,9 +2268,11 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
         playbackClock.stop();
         _lastClockDeliveryFrameIndex = null;
       case DesktopShortcutId.markIn:
-        inPointUs = playheadUs;
+        setInPoint(playheadUs);
+        return;
       case DesktopShortcutId.markOut:
-        outPointUs = playheadUs;
+        setOutPoint(playheadUs);
+        return;
       case DesktopShortcutId.undo:
         undo();
         return;
@@ -2690,10 +3003,22 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     ],
   };
 
+  bool restoreProjectJsonUndoable(
+    Map<String, dynamic> json, {
+    String? previousProjectRoot,
+    String? Function(String sourceHash, String directory)? findByHash,
+  }) => restoreProjectJson(
+    json,
+    previousProjectRoot: previousProjectRoot,
+    findByHash: findByHash,
+    undoable: true,
+  );
+
   bool restoreProjectJson(
     Map<String, dynamic> json, {
     String? previousProjectRoot,
     String? Function(String sourceHash, String directory)? findByHash,
+    bool undoable = false,
   }) {
     try {
       final clips = [
@@ -2993,10 +3318,13 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
               missingFontRefs: List.unmodifiable(missingFontRefs),
               droppedUnresolvedProxies: droppedUnresolvedProxies,
             );
+      final preRestoreSnap = undoable ? _snap() : null;
+      final preRestoreFp = undoable ? _panelEditFingerprint() : null;
+      final preservedSnapping = snapping;
       proxyMode = loadedMode;
       _clips = clips;
       markers = loadedMarkers;
-      snapping = loadedSnapping;
+      snapping = undoable ? preservedSnapping : loadedSnapping;
       _tracks = tracks;
       _appliedPrefabs = prefabs;
       playheadUs = playhead;
@@ -3005,9 +3333,28 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       _prefabSeq = seq;
       mountedTemplateId = template;
       mountedTemplateLabel = templateLabel;
-      _panelSession = null;
-      _undo.clear();
-      _redo.clear();
+      if (undoable) {
+        _editVersion++;
+        final postRestoreFp = _panelEditFingerprint();
+        if (postRestoreFp != preRestoreFp && preRestoreSnap != null) {
+          final active = _panelSession;
+          if (active != null) {
+            active.localUndo.add(preRestoreSnap);
+            active.localRedo.clear();
+            active.opCount += 1;
+          } else {
+            _undo.add(preRestoreSnap);
+            _redo.clear();
+          }
+          _notifyHistoryRestored();
+        }
+      } else {
+        _panelSession = null;
+        _cachedPanelHasChangesVersion = -1;
+        _undo.clear();
+        _redo.clear();
+        _editVersion++;
+      }
       notifyListeners();
       return true;
     } catch (_) {
@@ -3024,10 +3371,12 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       notifyListeners();
       return;
     }
+    if (c.gainDb == value) return;
     _pushUndo();
     _clips = [
       for (final c in _clips) c.id == id ? c.copyWith(gainDb: value) : c,
     ];
+    _editVersion++;
     notifyProjectChanged(
       domain: ChangeDomain.audioGain,
       affectedClipIds: {id},
@@ -3060,20 +3409,27 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     bool? visible,
     double? gainDb,
   }) {
-    if (!_tracks.any((t) => t.id == id)) return;
+    final existing = _tracks.where((t) => t.id == id).firstOrNull;
+    if (existing == null) return;
+    final updated = existing.copyWith(
+      muted: muted,
+      solo: solo,
+      locked: locked,
+      visible: visible,
+      gainDb: gainDb,
+    );
+    if (updated.muted == existing.muted &&
+        updated.solo == existing.solo &&
+        updated.locked == existing.locked &&
+        updated.visible == existing.visible &&
+        updated.gainDb == existing.gainDb) {
+      return;
+    }
     _pushUndo();
     _tracks = [
-      for (final t in _tracks)
-        t.id != id
-            ? t
-            : t.copyWith(
-                muted: muted,
-                solo: solo,
-                locked: locked,
-                visible: visible,
-                gainDb: gainDb,
-              ),
+      for (final t in _tracks) t.id != id ? t : updated,
     ];
+    _editVersion++;
     notifyListeners();
   }
 
@@ -3202,29 +3558,20 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       return;
     }
     final before = _clips;
+    final active = _panelSession;
+    final undoLenBefore = _undo.length;
+    final localUndoLenBefore = active?.localUndo.length ?? 0;
     _clips = [for (final c in _clips) c.copyWith(selected: false)];
     splitAtPlayhead();
-    // Preserve original selection in the inverse snapshot too.
-    if (_undo.isNotEmpty) {
-      final last = _undo.removeLast();
-      _undo.add(
-        _Snapshot(
-          clips: before,
-          tracks: last.tracks,
-          playheadUs: last.playheadUs,
-          appliedPrefabs: last.appliedPrefabs,
-          mountedTemplateId: last.mountedTemplateId,
-          mountedTemplateLabel: last.mountedTemplateLabel,
-          prefabSeq: last.prefabSeq,
-          markers: last.markers,
-          snapping: last.snapping,
-          media: last.media,
-          proxyMode: last.proxyMode,
-          keyframes: last.keyframes,
-          previewStrength: last.previewStrength,
-          professional: last.professional,
-        ),
-      );
+    // Preserve original selection in the inverse snapshot without mutating
+    // pre-panel undo history or dropping snapshot fields.
+    if (active != null) {
+      if (active.localUndo.length > localUndoLenBefore) {
+        active.localUndo[active.localUndo.length - 1] =
+            active.localUndo.last.copyWith(clips: before);
+      }
+    } else if (_undo.length > undoLenBefore) {
+      _undo[_undo.length - 1] = _undo.last.copyWith(clips: before);
     }
   }
 
@@ -3412,39 +3759,59 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   }
 
   void openInterchangeRail() {
-    rightRail = WorkbenchRightRailKind.interchange;
-    exportRailShowDeliveryHost = false;
-    drawerTool = null;
-    settingsOpen = false;
-    professional.selectInspector('');
-    notifyListeners();
+    professional.requestLeavePanelSession(
+      destinationLabel: '交换',
+      onLeave: () {
+        rightRail = WorkbenchRightRailKind.interchange;
+        exportRailShowDeliveryHost = false;
+        drawerTool = null;
+        settingsOpen = false;
+        professional.selectInspector('');
+        notifyListeners();
+      },
+    );
   }
 
   void openReviewRail() {
-    rightRail = WorkbenchRightRailKind.review;
-    exportRailShowDeliveryHost = false;
-    drawerTool = null;
-    settingsOpen = false;
-    professional.selectInspector('');
-    notifyListeners();
+    professional.requestLeavePanelSession(
+      destinationLabel: '审片',
+      onLeave: () {
+        rightRail = WorkbenchRightRailKind.review;
+        exportRailShowDeliveryHost = false;
+        drawerTool = null;
+        settingsOpen = false;
+        professional.selectInspector('');
+        notifyListeners();
+      },
+    );
   }
 
   void openExportRail({bool includeDeliveryHost = false}) {
-    rightRail = WorkbenchRightRailKind.export;
-    exportRailShowDeliveryHost = includeDeliveryHost;
-    drawerTool = null;
-    settingsOpen = false;
-    professional.selectInspector('');
-    notifyListeners();
+    professional.requestLeavePanelSession(
+      destinationLabel: '导出',
+      onLeave: () {
+        rightRail = WorkbenchRightRailKind.export;
+        exportRailShowDeliveryHost = includeDeliveryHost;
+        drawerTool = null;
+        settingsOpen = false;
+        professional.selectInspector('');
+        notifyListeners();
+      },
+    );
   }
 
   void openDeliveryCheckRail() {
-    rightRail = WorkbenchRightRailKind.delivery;
-    exportRailShowDeliveryHost = false;
-    drawerTool = null;
-    settingsOpen = false;
-    professional.selectInspector('');
-    notifyListeners();
+    professional.requestLeavePanelSession(
+      destinationLabel: '交付检查',
+      onLeave: () {
+        rightRail = WorkbenchRightRailKind.delivery;
+        exportRailShowDeliveryHost = false;
+        drawerTool = null;
+        settingsOpen = false;
+        professional.selectInspector('');
+        notifyListeners();
+      },
+    );
   }
 
   void closeRightRail() {
@@ -3465,9 +3832,14 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
 
   void openSettings([StudioFeatureEntry? entry]) {
     if (entry != null && !settingsCenterEntries.contains(entry)) return;
-    settingsOpen = true;
-    settingsEntry = entry;
-    notifyListeners();
+    professional.requestLeavePanelSession(
+      destinationLabel: '设置',
+      onLeave: () {
+        settingsOpen = true;
+        settingsEntry = entry;
+        notifyListeners();
+      },
+    );
   }
 
   void closeSettings() {
@@ -3484,8 +3856,13 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   }
 
   void _pushUndo() {
+    _editVersion++;
+    if (_transactionDepth > 0) return;
     final active = _panelSession;
     if (active != null) {
+      if (active.inLocalGroup) return;
+      active.localUndo.add(_snap());
+      active.localRedo.clear();
       active.opCount += 1;
       return;
     }
@@ -3494,7 +3871,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   }
 
   _Snapshot _snap() => _Snapshot(
-    professional: professionalData,
+    professional: _deepCopyJsonMap(_professional),
     clips: [for (final c in _clips) c],
     tracks: [for (final t in _tracks) t],
     playheadUs: playheadUs,
@@ -3505,6 +3882,8 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     markers: List.of(markers),
     snapping: snapping,
     media: List.of(_media),
+    captionSidecars: List.of(_captionSidecars),
+    fontRefUris: Map.of(_fontRefUris),
     proxyMode: proxyMode,
     keyframes: keyframes,
     previewStrength: previewStrength,
@@ -3523,9 +3902,10 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   }
 
   void _restore(_Snapshot snap) {
-    _professional =
-        jsonDecode(jsonEncode(snap.professional)) as Map<String, dynamic>;
+    _professional = _deepCopyJsonMap(snap.professional);
     _media = List.of(snap.media);
+    _captionSidecars = List.of(snap.captionSidecars);
+    _fontRefUris = Map.of(snap.fontRefUris);
     proxyMode = snap.proxyMode;
     keyframes = snap.keyframes;
     previewStrength = snap.previewStrength;
@@ -3541,9 +3921,10 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     mountedTemplateLabel = snap.mountedTemplateLabel;
     _prefabSeq = snap.prefabSeq;
     markers = List.of(snap.markers);
-    snapping = snap.snapping;
+    // Snapping is an edit preference: keep current snapping across undo/redo/cancel.
     inPointUs = snap.inPointUs;
     outPointUs = snap.outPointUs;
+    _editVersion++;
   }
 
   double _clampPane(double value, double min, double max) =>

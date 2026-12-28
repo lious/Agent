@@ -2142,9 +2142,12 @@ class U5PanelEditSessionControls extends StatelessWidget {
 
     final label = c.session.activePanelSessionLabel ?? tab;
     final displayLabel = label.isEmpty ? '面板编辑' : '$label面板';
+    final pendingLeave = c.pendingLeaveLabel;
     final pending = c.pendingInspectorTab;
     final String statusText;
-    if (pending != null && pending.isNotEmpty) {
+    if (pendingLeave != null && pendingLeave.isNotEmpty) {
+      statusText = '离开至「$pendingLeave」前请先应用或取消当前修改';
+    } else if (pending != null && pending.isNotEmpty) {
       statusText = '切换至「$pending」前请先应用或取消当前修改';
     } else if (c.session.activePanelSessionHasChanges) {
       statusText =
@@ -2153,23 +2156,34 @@ class U5PanelEditSessionControls extends StatelessWidget {
       statusText = '$displayLabel · 实时预览中';
     }
 
+    final isPendingLeave = pendingLeave != null && pendingLeave.isNotEmpty;
     final cancelBtn = _button(
       buttonKey: const Key('panel-session-cancel-btn'),
-      text: '✕ 取消',
-      semanticLabel: '取消$displayLabel修改',
+      text: isPendingLeave ? '取消并离开' : '✕ 取消',
+      semanticLabel: isPendingLeave ? '取消并离开$displayLabel' : '取消$displayLabel修改',
       foreground: const Color(EditingBayTokens.textPrimary),
       background: const Color(EditingBayTokens.surfaceRaised),
       borderColor: const Color(EditingBayTokens.hairline),
-      onPressed: c.cancelPanelSessionAndContinue,
+      onPressed: () {
+        c.cancelPanelSessionAndContinue();
+        if (context.mounted) {
+          const CompactPanelSessionBackNotification().dispatch(context);
+        }
+      },
     );
     final applyBtn = _button(
       buttonKey: const Key('panel-session-apply-btn'),
-      text: '✓ 应用',
-      semanticLabel: '应用$displayLabel修改',
+      text: isPendingLeave ? '应用并离开' : '✓ 应用',
+      semanticLabel: isPendingLeave ? '应用并离开$displayLabel' : '应用$displayLabel修改',
       foreground: const Color(EditingBayTokens.onAccent),
       background: const Color(EditingBayTokens.accent),
       borderColor: const Color(EditingBayTokens.accent),
-      onPressed: () => c.applyPanelSessionAndContinue(),
+      onPressed: () {
+        c.applyPanelSessionAndContinue();
+        if (context.mounted) {
+          const CompactPanelSessionBackNotification().dispatch(context);
+        }
+      },
     );
 
     final Widget bar;

@@ -342,6 +342,11 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
               compactLayout: compactLayout,
               maxHeight: constraints.maxHeight,
               maxWidth: width,
+              onDrawerOpened: () {
+                session.professional.openMobileDrawerSession(
+                  tab: session.professional.inspectorTab,
+                );
+              },
               onSelectCategory: (category) {
                 final tab = switch (category) {
                   CompactBottomCategory.edit => '',
@@ -351,8 +356,13 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
                   CompactBottomCategory.effects => '调色',
                   CompactBottomCategory.transitions => '动效',
                 };
-                session.professional.selectInspector(tab);
+                session.professional.openMobileDrawerSession(tab: tab);
               },
+              onRequestLeaveDrawer: (destinationLabel, onLeave) =>
+                  session.professional.requestLeavePanelSession(
+                destinationLabel: destinationLabel,
+                onLeave: onLeave,
+              ),
               onOpenExport: () => session.openExportRail(),
               onOpenSettings: onOpenSettings,
               drawerBuilder: (context) => _RightRailHost(
