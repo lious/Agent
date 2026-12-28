@@ -171,6 +171,7 @@ Future<void> main(List<String> args) async {
     throw const StudioException('S1_WORKBENCH_DOCUMENT_UNBOUND');
   };
   S1ProgramCompositor? programCompositor;
+  DesktopWorkbenchSession? boundSession;
   ProductShellProgramAudioEvaluator? programAudioEvaluator;
   if (workspace.media != null) {
     final seq = workspace.current.toJson()['sequences'][0] as Map;
@@ -391,6 +392,9 @@ Future<void> main(List<String> args) async {
               workspace.previewAssetUriResolver = resolver;
             },
             onWorkbenchSessionBound: (session) {
+              boundSession = session;
+              session.captionBurnExecutionWired =
+                  programCompositor?.coverageForCaption != null;
               // R4 §3.1, §3.3 & §4: route timeline filmstrip/waveform cache
               // misses through the shared workbench scheduler (single permit,
               // no nested scheduler in FfmpegWaveformPeakExtractor) and
@@ -460,6 +464,7 @@ Future<void> main(List<String> args) async {
                   );
                   if (fromRefs != null) {
                     c.coverageForCaption = fromRefs;
+                    boundSession?.captionBurnExecutionWired = true;
                     return;
                   }
                 } catch (_) {
