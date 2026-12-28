@@ -159,7 +159,7 @@ void main() {
     c.setMode(ProfessionalEditMode.ripple);
     final before = jsonEncode(s.toProjectJson());
     c.stepProfessional(-1);
-    expect(s.editMessage, contains('约束'));
+    expect(s.editMessage, contains('同步锁冲突'));
     expect(jsonEncode(s.toProjectJson()), before);
   });
   test('unbound reference refuses without inventing media', () {
