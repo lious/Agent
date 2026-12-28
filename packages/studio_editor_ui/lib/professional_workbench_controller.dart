@@ -1214,6 +1214,12 @@ class ProfessionalWorkbenchController {
             clipIds: {for (final c in clips) c.id},
           ) ??
           <String, Map<String, dynamic>>{},
+      'clipMotionMasksByClipId':
+          motion.extractClipMotionMasksByClipId(
+            session.professionalData['clips'],
+            clipIds: {for (final c in clips) c.id},
+          ) ??
+          <String, Map<String, dynamic>>{},
       'includeEmbeddedAudioInProgramAudio': includeEmbeddedAudioInProgramAudio,
       'limiterChoice': {'enabled': limiterChoice.enabled},
       // Sequence delivery grid at export start. Execution must not read a
@@ -1392,6 +1398,7 @@ class ProfessionalWorkbenchController {
       fixedProjectJson: _projectDocumentFromTimeline(timeline),
       mediaBinUriByAssetId: mediaBinUriByAssetId,
       clipColorGradesByClipId: base.clipColorGradesByClipId,
+      clipMotionMasksByClipId: base.clipMotionMasksByClipId,
     );
   }
 
@@ -1486,6 +1493,7 @@ class ProfessionalWorkbenchController {
           _projectDocumentFromTaskFixedClone() ?? _exportFixedProjectJson,
       mediaBinUriByAssetId: job == null ? null : _mediaBinUrisPinnedOnJob(job),
       clipColorGradesByClipId: base.clipColorGradesByClipId,
+      clipMotionMasksByClipId: base.clipMotionMasksByClipId,
     );
   }
 
@@ -2200,11 +2208,15 @@ class ProfessionalWorkbenchController {
 
   motion.KeyframeTrack? storedMotionCurve([String? property]) {
     final id = property ?? selectedMotionProperty;
+    final raw = config['curve'];
+    final isLegacySingleTrack = raw is Map && raw['keys'] is List;
     final bucket = _motionCurveBuckets()[id];
     if (bucket is! Map) return null;
     try {
-      final track = motion.KeyframeTrack.fromJson(
-        Map<String, dynamic>.from(bucket),
+      final track = motion.parseClipMotionCurveBucket(
+        bucket,
+        expectedProperty: id,
+        requirePropertyMatch: !isLegacySingleTrack,
       );
       if (track.keys.isEmpty) return null;
       return track;
@@ -2217,43 +2229,37 @@ class ProfessionalWorkbenchController {
     final buckets = _motionCurveBuckets();
     final json = Map<String, dynamic>.from(track.toJson());
     json['property'] = selectedMotionProperty;
+    json['schema'] = motion.AnimatedPropertySchema.registered(
+      selectedMotionProperty,
+    ).toJson();
     buckets[selectedMotionProperty] = json;
     set('curve', buckets);
   }
 
   String motionPropertyStatus(String id) {
     if (id == 'opacity') {
-      return '文档通道已接入；本页曲线仅参数，未进入节目画面';
+      return '文档通道已接入；本页曲线已接入节目监视器与桌面导出（Web 导出与单轨/底轨转场含曲线时显式拒绝）';
     }
     if (id == 'audio.gainDb') {
-      return '文档增益关键帧已接入；本页曲线仅参数，未进入节目画面';
+      return '文档增益关键帧已接入；本页曲线仅参数，未进入节目音频';
     }
-    if (id.startsWith('crop.')) {
-      return '未接入节目预览与导出（仅参数），未进入节目画面';
-    }
-    return '仅参数，未进入节目画面';
+    return '本页曲线已接入节目监视器与桌面导出（Web 导出与单轨/底轨转场含曲线时显式拒绝）';
   }
 
   motion.KeyframeTrack get motionTrack {
     final stored = storedMotionCurve();
     if (stored != null) return stored;
-    try {
-      if (config['curve'] is Map) {
-        final map = Map<String, dynamic>.from(config['curve'] as Map);
-        if (map['keys'] is List) {
-          return motion.KeyframeTrack.fromJson(map);
-        }
-      }
-    } catch (_) {
-      /* safe legacy/corruption fallback */
-    }
+    final defaultValue = motion.defaultValueForMotionProperty(
+      selectedMotionProperty,
+    );
     return motion.KeyframeTrack(
-      property: 'opacity',
+      property: selectedMotionProperty,
+      schema: motion.AnimatedPropertySchema.registered(selectedMotionProperty),
       keys: [
-        motion.BezierKeyframe(time: 0, value: 1),
+        motion.BezierKeyframe(time: 0, value: defaultValue),
         motion.BezierKeyframe(
           time: math.max(.001, (clip?.durationUs ?? 1000000) / 1e6),
-          value: 1,
+          value: defaultValue,
         ),
       ],
     );
@@ -2280,16 +2286,26 @@ class ProfessionalWorkbenchController {
   }
 
   motion.MaskStack get masks {
-    final kind = motion.MaskShape.values.firstWhere(
-      (v) => v.name == text('mask', 'rectangle'),
-      orElse: () => motion.MaskShape.rectangle,
-    );
+    final raw = text('mask', 'none');
+    if (raw.isEmpty || raw == 'none') {
+      return motion.MaskStack(const []);
+    }
+    motion.MaskShape? kind;
+    for (final v in motion.MaskShape.values) {
+      if (v.name == raw) {
+        kind = v;
+        break;
+      }
+    }
+    if (kind == null) {
+      return motion.MaskStack(const []);
+    }
     return motion.MaskStack([
       motion.MaskStackEntry(
         motion.ShapeMask(
           id: 'mask-$clipId',
           shape: kind,
-          feather: number('feather', 0),
+          feather: number('feather', 0).clamp(0.0, 1.0),
           invert: flag('maskInvert'),
           polygon: [
             motion.MotionPoint(-.5, -.5),
@@ -3939,6 +3955,7 @@ class ProfessionalWorkbenchController {
             fixedProjectJson: snapshot.fixedProjectJson,
             mediaBinUriByAssetId: snapshot.mediaBinUriByAssetId,
             clipColorGradesByClipId: snapshot.clipColorGradesByClipId,
+            clipMotionMasksByClipId: snapshot.clipMotionMasksByClipId,
           ),
           frameCount: frameCount.clamp(1, 120000),
           outputPath: outputPath,

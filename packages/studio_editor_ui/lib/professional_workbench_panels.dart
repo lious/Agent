@@ -623,14 +623,14 @@ class ProfessionalInspector extends StatelessWidget {
       c,
       'mask',
       '形状蒙版',
-      motion.MaskShape.values.map((v) => v.name).toList(),
-      'rectangle',
+      ['none', ...motion.MaskShape.values.map((v) => v.name)],
+      'none',
     ),
     _slider(c, 'feather', '羽化', 0, 1, 0),
     _toggle(c, 'maskInvert', '反转蒙版'),
     _toggle(c, 'adjustment', '调节图层'),
     const Text(
-      '动效参数曲线（当前仅在动效页求值，未接入节目合成器）',
+      '12 项视觉动效曲线（透明度、裁切、2D 变换）与形状蒙版已接入节目监视器与桌面离线导出（audio.gainDb 曲线、调节图层、倒放/定格/保调未接入；单轨/底轨转场与 Web 导出含非恒等动效/蒙版时显式拒绝）',
       key: Key('d3-motion-curve-banner'),
     ),
     Wrap(
@@ -660,7 +660,7 @@ class ProfessionalInspector extends StatelessWidget {
       key: Key('d3-preserve-pitch-note'),
     ),
     const Text(
-      '形状蒙版、羽化与反转蒙版是检查器参数预览，不覆写文档级 mask 效果。文档级 mask 效果是未来节目渲染与 PEC 的权威结构。',
+      '本页形状蒙版、羽化与反转蒙版已接入节目监视器与桌面导出，但不覆写文档级 nleDocument mask 效果；占位元数据 assets/mask-a.png 仍未渲染遮罩。',
       key: Key('d3-professional-mask-boundary'),
     ),
     const Text(
