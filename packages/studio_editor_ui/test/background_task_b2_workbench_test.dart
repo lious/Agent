@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:studio_media_cache/studio_media_cache.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_editor_ui/desktop_interaction.dart';
 import 'package:studio_editor_ui/export_rail_taskbar.dart';
@@ -39,7 +41,10 @@ void main() {
     });
 
     test('syncPreRenderSegmentsFromTimeline builds real clip segments, preserves unchanged segments, and reuses on undo', () async {
-      final s = DesktopWorkbenchSession();
+      final s = DesktopWorkbenchSession()
+        ..preRenderExecutor = _B2StubPreRenderExecutor()
+        ..demoPreRenderSourcePath = '/tmp/b2-source.mp4'
+        ..demoPreRenderOutputDir = '/tmp/b2-prerender';
       addTearDown(s.dispose);
 
       s.syncPreRenderSegmentsFromTimeline();
@@ -197,4 +202,21 @@ void main() {
       expect(find.byType(Dialog), findsNothing);
     });
   });
+}
+
+final class _B2StubPreRenderExecutor implements PreRenderExecutorPort {
+  @override
+  Future<PreRenderExecuteResult> renderSegment({
+    required String sourcePath,
+    required TimelinePreRenderSegment segment,
+    required String outputPath,
+    void Function(double progress)? onProgress,
+    FutureOr<bool> Function()? shouldCancel,
+  }) async => PreRenderExecuteResult(
+    segmentId: segment.id,
+    outputPath: outputPath,
+    cacheHit: false,
+    cancelled: false,
+    sizeBytes: 4096,
+  );
 }
