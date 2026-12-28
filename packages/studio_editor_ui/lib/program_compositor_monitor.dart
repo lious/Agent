@@ -550,6 +550,10 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
               if (e is Map) Map<String, dynamic>.from(e),
           ]
         : null;
+    final captionMotion = captionMotionByCaptionIdFromProjectJson(projectJson);
+    final captionStyles = captionStylesByCaptionIdFromProjectJson(projectJson);
+    final captionWords = captionWordsByCaptionIdFromProjectJson(projectJson);
+    widget.session.professional.syncExportCaptionsHaveMotion();
     return NormalizedTimelineSnapshot(
       mediaVersionsByClipId: {
         for (final c in clips)
@@ -557,6 +561,10 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
       },
       captionEntries: captionEntries,
       captionFonts: captionFonts,
+      burnCaptions: true,
+      captionMotionByCaptionId: captionMotion,
+      captionStylesByCaptionId: captionStyles,
+      captionWordsByCaptionId: captionWords,
       clipGainsByClipId: {
         for (final c in clips)
           c.id: OfficialClipGain(staticDb: c.gainDb),

@@ -1196,7 +1196,39 @@ class ProfessionalWorkbenchController {
   /// Optional S1 program compositor for monitor/export outlets.
   /// Product preview/export remain inconsistent until a native frame source
   /// (studio_media CPU compose + TimelineVideoGraph) is injected here.
-  doc.S1ProgramCompositor? programCompositor;
+  doc.S1ProgramCompositor? _programCompositor;
+  doc.S1ProgramCompositor? get programCompositor => _programCompositor;
+  set programCompositor(doc.S1ProgramCompositor? value) {
+    _programCompositor = value;
+    syncCaptionBurnExecutionWired();
+  }
+
+  /// Sync [DesktopWorkbenchSession.captionBurnExecutionWired] from the bound
+  /// compositor's caption glyph coverage callback.
+  void syncCaptionBurnExecutionWired() {
+    final c = _programCompositor;
+    session.captionBurnExecutionWired =
+        c != null && (c.coverageForCaption != null || c.coverageForEntry != null);
+  }
+
+  /// Sync [DesktopWorkbenchSession.exportCaptionsHaveMotion] from the stored
+  /// or live [nleDocument] when present.
+  void syncExportCaptionsHaveMotion() {
+    final raw = workbenchProgramDocument?.call().toJson() ?? _storedNleJson();
+    if (raw == null) return;
+    try {
+      final motionDoc = doc.readProjectCaptionMotion(raw);
+      session.exportCaptionsHaveMotion = motionDoc.byCaptionId.values.any(
+        (s) =>
+            s.enter.preset != 'none' ||
+            s.exit.preset != 'none' ||
+            s.loop.preset != 'none' ||
+            s.wordHighlight.mode != 'none',
+      );
+    } on StudioException {
+      // Leave prior flag untouched if document motion is corrupt; export bind refuses.
+    }
+  }
 
   /// Shared prepareAudio / mix48k + Pulse evaluator for monitor and S1 encode.
   doc.ProductShellProgramAudioEvaluator? programAudioEvaluator;
@@ -1272,6 +1304,10 @@ class ProfessionalWorkbenchController {
           },
       ],
       'captions': <Map<String, dynamic>>[],
+      'captionBurnEnabled': session.captionBurnEnabled,
+      'captionMotionByCaptionId': <String, Map<String, dynamic>>{},
+      'captionStylesByCaptionId': <String, Map<String, dynamic>>{},
+      'captionWordsByCaptionId': <String, List<Map<String, dynamic>>>{},
       'mediaVersionsByClipId': {
         for (final c in clips)
           if (c.assetId != null) c.id: c.assetId!,
@@ -1329,12 +1365,28 @@ class ProfessionalWorkbenchController {
         jsonDecode(jsonEncode(bench.toJson())) as Map,
       );
       payload['projectDocument'] = project;
-      // Carry project captions into clone timeline so encodeS1 snapshot
-      // captionEntries match fixedProjectJson (no S4_CAPTION_SNAPSHOT_MISMATCH).
-      payload['captions'] = doc.captionEntriesFromProjectJson(
-        project,
-        visibleOnly: true,
-      );
+      payload['captionBurnEnabled'] = session.captionBurnEnabled;
+      if (session.captionBurnEnabled) {
+        payload['captions'] = doc.captionEntriesFromProjectJson(
+          project,
+          visibleOnly: true,
+        );
+        payload['captionMotionByCaptionId'] =
+            doc.captionMotionByCaptionIdFromProjectJson(project) ??
+            <String, Map<String, dynamic>>{};
+        payload['captionStylesByCaptionId'] =
+            doc.captionStylesByCaptionIdFromProjectJson(project) ??
+            <String, Map<String, dynamic>>{};
+        payload['captionWordsByCaptionId'] =
+            doc.captionWordsByCaptionIdFromProjectJson(project) ??
+            <String, List<Map<String, dynamic>>>{};
+      } else {
+        payload['captions'] = <Map<String, dynamic>>[];
+        payload['captionMotionByCaptionId'] = <String, Map<String, dynamic>>{};
+        payload['captionStylesByCaptionId'] = <String, Map<String, dynamic>>{};
+        payload['captionWordsByCaptionId'] =
+            <String, List<Map<String, dynamic>>>{};
+      }
       final fonts = project['captionFonts'];
       if (fonts is List) {
         payload['captionFonts'] = [for (final f in fonts) f.toString()];
@@ -1536,6 +1588,10 @@ class ProfessionalWorkbenchController {
       clipMotionMasksByClipId: base.clipMotionMasksByClipId,
       programAudioMixerConfig: base.programAudioMixerConfig,
       clipAudioGainCurvesByClipId: base.clipAudioGainCurvesByClipId,
+      burnCaptions: base.burnCaptions,
+      captionMotionByCaptionId: base.captionMotionByCaptionId,
+      captionStylesByCaptionId: base.captionStylesByCaptionId,
+      captionWordsByCaptionId: base.captionWordsByCaptionId,
     );
   }
 
@@ -1633,6 +1689,10 @@ class ProfessionalWorkbenchController {
       clipMotionMasksByClipId: base.clipMotionMasksByClipId,
       programAudioMixerConfig: base.programAudioMixerConfig,
       clipAudioGainCurvesByClipId: base.clipAudioGainCurvesByClipId,
+      burnCaptions: base.burnCaptions,
+      captionMotionByCaptionId: base.captionMotionByCaptionId,
+      captionStylesByCaptionId: base.captionStylesByCaptionId,
+      captionWordsByCaptionId: base.captionWordsByCaptionId,
     );
   }
 
@@ -3766,6 +3826,329 @@ class ProfessionalWorkbenchController {
   int get captionClipDurationMs =>
       math.max(1, (clip?.durationUs ?? 1000000) ~/ 1000);
 
+  /// Timeline captions associated with the currently selected clip ([clipId]).
+  /// Only `clipLocal` or `source` anchors with `anchor.clipId == clipId` match;
+  /// `absolute` captions are never associated.
+  List<Map<String, dynamic>> targetTimelineCaptionsForSelectedClip() {
+    final selectedId = clipId;
+    if (selectedId.isEmpty) return const [];
+    final raw = _storedNleJson();
+    if (raw == null) return const [];
+    final caps = raw['captions'];
+    if (caps is! List) return const [];
+    final out = <Map<String, dynamic>>[];
+    for (final item in caps) {
+      if (item is! Map) continue;
+      final anchor = item['anchor'];
+      if (anchor is! Map) continue;
+      final kind = anchor['kind'];
+      if ((kind == 'clipLocal' || kind == 'source') &&
+          anchor['clipId'] == selectedId) {
+        out.add(Map<String, dynamic>.from(item));
+      }
+    }
+    return out;
+  }
+
+  /// Evaluate dynamic caption page preview using [doc.CaptionMotionSampler]
+  /// with `WordTimedCaption.startMs == 0`, reading associated timeline caption
+  /// extensions (`studio.caption_motion.v2`, `studio.caption_style.v1`,
+  /// `studio.caption_words.v1`) instead of [caption].
+  ({
+    bool hasTargetCaptions,
+    bool synced,
+    String? activeCaptionId,
+    doc.CaptionMotionFrame? motionFrame,
+    doc.CaptionProgramStyleSpec styleSpec,
+    List<doc.TimedWord> words,
+    int? activeWordIndex,
+    String styleName,
+  }) evaluateDynamicCaptionPagePreview() {
+    final styleName = text('captionStyle', 'karaoke');
+    final targets = targetTimelineCaptionsForSelectedClip();
+    if (targets.isEmpty) {
+      return (
+        hasTargetCaptions: false,
+        synced: false,
+        activeCaptionId: null,
+        motionFrame: null,
+        styleSpec: const doc.CaptionProgramStyleSpec.defaults(),
+        words: const <doc.TimedWord>[],
+        activeWordIndex: null,
+        styleName: styleName,
+      );
+    }
+    final raw = _storedNleJson()!;
+    final hostClip = _documentClipIn(raw, clipId);
+    final hostStart = hostClip != null && hostClip['timelineRange'] is Map
+        ? doc.Q.fromJson(
+            Map<String, dynamic>.from(
+              (hostClip['timelineRange'] as Map)['start'] as Map,
+            ),
+          )
+        : doc.Q(BigInt.from(clip?.startUs ?? 0), BigInt.from(1000000));
+
+    final motionDoc = doc.readProjectCaptionMotion(raw);
+    final wordsDoc = doc.readProjectCaptionWords(raw);
+    final seq0 = (raw['sequences'] as List).first as Map;
+    final canvasMap = seq0['canvas'] as Map?;
+    final canvas = doc.CaptionCanvas(
+      widthPx: (canvasMap?['width'] as int?) ?? 1920,
+      heightPx: (canvasMap?['height'] as int?) ?? 1080,
+    );
+
+    final clipLocalPlayheadMs = math.max(
+      0,
+      (session.playheadUs - (clip?.startUs ?? 0)) ~/ 1000,
+    );
+
+    var anySynced = false;
+    for (final cap in targets) {
+      final id = cap['id'] as String;
+      if (motionDoc.byCaptionId.containsKey(id) ||
+          wordsDoc.containsKey(id) ||
+          doc.readProjectCaptionStyle(raw, id) != null) {
+        anySynced = true;
+      }
+    }
+
+    for (final cap in targets) {
+      final id = cap['id'] as String;
+      final tr = cap['timelineRange'] as Map;
+      final capStart = doc.Q.fromJson(
+        Map<String, dynamic>.from(tr['start'] as Map),
+      );
+      final capDur = doc.Q.fromJson(
+        Map<String, dynamic>.from(tr['duration'] as Map),
+      );
+      final offset = capStart - hostStart;
+      final offsetMs =
+          doc.sampleIndex(offset, 1000, doc.Rounding.tiesToEven).toInt();
+      final capDurMs = math.max(
+        1,
+        doc.sampleIndex(capDur, 1000, doc.Rounding.tiesToEven).toInt(),
+      );
+      final captionLocalMs = clipLocalPlayheadMs - offsetMs;
+      if (captionLocalMs < 0 || captionLocalMs >= capDurMs) continue;
+
+      final hasMotion = motionDoc.byCaptionId.containsKey(id);
+      final hasWords = wordsDoc.containsKey(id);
+      final styleEntry = doc.readProjectCaptionStyle(raw, id);
+      final capSynced = hasMotion || hasWords || styleEntry != null;
+      if (!capSynced) {
+        return (
+          hasTargetCaptions: true,
+          synced: false,
+          activeCaptionId: id,
+          motionFrame: null,
+          styleSpec: const doc.CaptionProgramStyleSpec.defaults(),
+          words: const <doc.TimedWord>[],
+          activeWordIndex: null,
+          styleName: styleName,
+        );
+      }
+      final storedMotion = motionDoc.byCaptionId[id] ?? doc.CaptionMotionSpec();
+      final storedWords = wordsDoc[id] ?? const <doc.TimedWord>[];
+      final styleSpec = doc.CaptionProgramStyleSpec.fromStyleEntry(styleEntry);
+      final wordCaption = doc.WordTimedCaption(
+        id: id,
+        startMs: 0,
+        endMs: capDurMs,
+        text: cap['text'] as String? ?? '',
+        words: storedWords,
+      );
+      final frame = const doc.CaptionMotionSampler().sample(
+        spec: storedMotion,
+        caption: wordCaption,
+        localTimeUs: captionLocalMs * 1000,
+        captionDurationUs: capDurMs * 1000,
+        canvas: canvas,
+      );
+      int? activeIdx;
+      for (var i = 0; i < frame.units.length; i++) {
+        if (frame.units[i].colorRole == 'highlight') {
+          activeIdx = i;
+          break;
+        }
+      }
+      if (activeIdx == null && storedMotion.enter.preset == 'typewriter') {
+        for (var i = frame.units.length - 1; i >= 0; i--) {
+          if (frame.units[i].visible) {
+            activeIdx = i;
+            break;
+          }
+        }
+      }
+      return (
+        hasTargetCaptions: true,
+        synced: true,
+        activeCaptionId: id,
+        motionFrame: frame,
+        styleSpec: styleSpec,
+        words: storedWords,
+        activeWordIndex: activeIdx,
+        styleName: styleName,
+      );
+    }
+
+    return (
+      hasTargetCaptions: true,
+      synced: anySynced,
+      activeCaptionId: null,
+      motionFrame: null,
+      styleSpec: const doc.CaptionProgramStyleSpec.defaults(),
+      words: const <doc.TimedWord>[],
+      activeWordIndex: null,
+      styleName: styleName,
+    );
+  }
+
+  /// Explicitly and undoably sync the selected clip's dynamic caption preset
+  /// and clip-local word timings into associated timeline captions'
+  /// `studio.caption_motion.v2` and `studio.caption_words.v1` extensions.
+  ///
+  /// Does not create new captions, does not alter timeline caption `text`,
+  /// `timelineRange`, or `manualFields`, and preserves `asrWords`
+  /// `manualEdited` flags.
+  ({bool ok, String message}) syncDynamicCaptionToTimeline() {
+    final targets = targetTimelineCaptionsForSelectedClip();
+    if (targets.isEmpty) {
+      const msg = '当前选中片段没有关联的时间线字幕，未新建字幕（仅关联 clipLocal / source 锚定字幕）';
+      status(msg);
+      return (ok: false, message: msg);
+    }
+    final stored = _storedNleJson();
+    if (stored == null) {
+      const msg = '当前工程没有时间线文档，无法同步字幕';
+      status(msg);
+      return (ok: false, message: msg);
+    }
+    final nextJson = Map<String, dynamic>.from(
+      jsonDecode(jsonEncode(stored)) as Map,
+    );
+    final seq0 = (nextJson['sequences'] as List).first as Map;
+    final tracks = (seq0['tracks'] as List).cast<Map>();
+    for (final cap in targets) {
+      final trackId = cap['trackId'] as String?;
+      final isLocked = tracks.any(
+        (t) => t['id'] == trackId && t['kind'] == 'caption' && t['locked'] == true,
+      );
+      if (isLocked) {
+        const msg = '目标字幕轨已锁定（FIELD_LOCKED），整次同步已拒绝';
+        status(msg);
+        return (ok: false, message: msg);
+      }
+    }
+
+    final hostClip = _documentClipIn(nextJson, clipId);
+    final hostStart = hostClip != null && hostClip['timelineRange'] is Map
+        ? doc.Q.fromJson(
+            Map<String, dynamic>.from(
+              (hostClip['timelineRange'] as Map)['start'] as Map,
+            ),
+          )
+        : doc.Q(BigInt.from(clip?.startUs ?? 0), BigInt.from(1000000));
+
+    // Read clip-local words from config['asrWords'] (including manualEdited == true)
+    // without mutating or clearing manualEdited.
+    final clipWords = <({String text, int startMs, int endMs})>[];
+    final rawAsr = config['asrWords'];
+    if (rawAsr is List && rawAsr.isNotEmpty) {
+      for (final item in rawAsr) {
+        if (item is! Map) continue;
+        final wText = item['text'] as String? ?? '';
+        if (wText.isEmpty) continue;
+        final start = (item['startMs'] as num?)?.round() ?? 0;
+        var end = (item['endMs'] as num?)?.round() ?? start;
+        if (end < start) end = start;
+        clipWords.add((text: wText, startMs: start, endMs: end));
+      }
+    } else {
+      final primary = text('primaryText', '');
+      final runes = primary.runes.map(String.fromCharCode).toList();
+      final dur = captionClipDurationMs;
+      for (var i = 0; i < runes.length; i++) {
+        clipWords.add((
+          text: runes[i],
+          startMs: dur * i ~/ runes.length,
+          endMs: dur * (i + 1) ~/ runes.length,
+        ));
+      }
+    }
+
+    final styleName = text('captionStyle', 'karaoke');
+    var motionDoc = doc.readProjectCaptionMotion(nextJson);
+    final wordsMap = Map<String, List<doc.TimedWord>>.from(
+      doc.readProjectCaptionWords(nextJson),
+    );
+
+    for (final cap in targets) {
+      final capId = cap['id'] as String;
+      final tr = cap['timelineRange'] as Map;
+      final capStart = doc.Q.fromJson(
+        Map<String, dynamic>.from(tr['start'] as Map),
+      );
+      final capDur = doc.Q.fromJson(
+        Map<String, dynamic>.from(tr['duration'] as Map),
+      );
+      final offset = capStart - hostStart;
+      final offsetMs =
+          doc.sampleIndex(offset, 1000, doc.Rounding.tiesToEven).toInt();
+      final capDurMs = math.max(
+        1,
+        doc.sampleIndex(capDur, 1000, doc.Rounding.tiesToEven).toInt(),
+      );
+
+      final motionSpec = doc.mapLegacyCaptionStyle(
+        styleName,
+        captionDurationMs: capDurMs,
+      );
+      motionDoc = motionDoc.upsert(capId, motionSpec);
+
+      final converted = <doc.TimedWord>[];
+      for (final w in clipWords) {
+        final localStart = w.startMs - offsetMs;
+        final localEnd = w.endMs - offsetMs;
+        if (localStart == localEnd) {
+          if (localStart < 0 || localStart >= capDurMs) continue;
+        } else {
+          if (localEnd <= 0 || localStart >= capDurMs) continue;
+        }
+        final clampedStart = localStart.clamp(0, capDurMs);
+        final clampedEnd = localEnd.clamp(clampedStart, capDurMs);
+        converted.add(
+          doc.TimedWord(
+            text: w.text,
+            startMs: clampedStart,
+            endMs: clampedEnd,
+            index: converted.length,
+          ),
+        );
+      }
+      if (converted.isEmpty) {
+        wordsMap.remove(capId);
+      } else {
+        wordsMap[capId] = converted;
+      }
+    }
+
+    var updated = doc.writeProjectCaptionMotion(nextJson, motionDoc);
+    updated = doc.writeProjectCaptionWords(updated, wordsMap);
+    final validated = doc.ProjectDocument.fromJson(updated);
+    const okMsg = '已同步动态字幕动效与词级时间到时间线（可撤销）';
+    session.commitProfessional(
+      {
+        ...data,
+        'nleDocument': validated.toJson(),
+        'lastNleOp': 'SyncDynamicCaptionToTimeline',
+      },
+      message: okMsg,
+    );
+    syncExportCaptionsHaveMotion();
+    status(okMsg);
+    return (ok: true, message: okMsg);
+  }
+
   bool get hasAsrWordTimings {
     final raw = config['asrWords'];
     return raw is List && raw.isNotEmpty;
@@ -4498,6 +4881,10 @@ class ProfessionalWorkbenchController {
             clipMotionMasksByClipId: snapshot.clipMotionMasksByClipId,
             programAudioMixerConfig: snapshot.programAudioMixerConfig,
             clipAudioGainCurvesByClipId: snapshot.clipAudioGainCurvesByClipId,
+            burnCaptions: snapshot.burnCaptions,
+            captionMotionByCaptionId: snapshot.captionMotionByCaptionId,
+            captionStylesByCaptionId: snapshot.captionStylesByCaptionId,
+            captionWordsByCaptionId: snapshot.captionWordsByCaptionId,
           ),
           frameCount: frameCount.clamp(1, 120000),
           outputPath: outputPath,

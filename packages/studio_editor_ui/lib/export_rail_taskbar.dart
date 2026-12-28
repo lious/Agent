@@ -436,14 +436,15 @@ class ProfessionalExportRail extends StatelessWidget {
                       key: const Key('pro-export-caption-burn'),
                       contentPadding: EdgeInsets.zero,
                       title: const Text('字幕烧录'),
-                      subtitle: const Text('默认关闭 · 只烧静态字幕'),
+                      subtitle: const Text('默认关闭 · 开启后按节目合成器烧录样式与动效字幕'),
                       value: controller.session.captionBurnEnabled,
                       onChanged: (v) {
                         controller.session.captionBurnEnabled = v;
                         onChanged();
                       },
                     ),
-                    if (controller.session.exportCaptionsHaveMotion)
+                    if (controller.session.exportCaptionsHaveMotion &&
+                        !controller.session.captionBurnExecutionWired)
                       const Padding(
                         padding: EdgeInsets.only(bottom: 8),
                         child: Chip(
@@ -460,7 +461,7 @@ class ProfessionalExportRail extends StatelessWidget {
                             const Chip(
                               key: Key('pro-export-burn-web-fail'),
                               avatar: Icon(Icons.block, size: 16),
-                              label: Text('Web 无 libass，开启时诚实失败'),
+                              label: Text('Web 导出暂不支持字幕烧录（sm_export 不含字形绘制），开启时诚实拒绝'),
                             ),
                           ),
                         )

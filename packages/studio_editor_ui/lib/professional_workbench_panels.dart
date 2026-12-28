@@ -1169,14 +1169,52 @@ class ProfessionalInspector extends StatelessWidget {
     BuildContext context,
     ProfessionalWorkbenchController c,
   ) {
-    final a = c.caption(), style = c.text('captionStyle', 'karaoke');
-    final state =
-        doc.DynamicCaptionEvaluator(
-          style: doc.CaptionHighlightStyle.karaoke,
-        ).evaluate(
-          a,
-          math.max(0, (c.session.playheadUs - (c.clip?.startUs ?? 0)) ~/ 1000),
-        );
+    final style = c.text('captionStyle', 'karaoke');
+    final preview = c.evaluateDynamicCaptionPagePreview();
+    final unsyncedClipWords = <doc.TimedWord>[];
+    int? displayActiveWordIndex = preview.activeWordIndex;
+    if (!preview.synced) {
+      final rawAsr = c.config['asrWords'];
+      if (rawAsr is List && rawAsr.isNotEmpty) {
+        for (var i = 0; i < rawAsr.length; i++) {
+          final item = rawAsr[i];
+          if (item is! Map) continue;
+          final t = item['text'] as String? ?? '';
+          if (t.isEmpty) continue;
+          final s = (item['startMs'] as num?)?.round() ?? 0;
+          final e = (item['endMs'] as num?)?.round() ?? s;
+          unsyncedClipWords.add(
+            doc.TimedWord(text: t, startMs: s, endMs: e < s ? s : e, index: i),
+          );
+        }
+        if (unsyncedClipWords.isNotEmpty) {
+          final clipLocalMs = math.max(
+            0,
+            (c.session.playheadUs - (c.clip?.startUs ?? 0)) ~/ 1000,
+          );
+          final durMs = math.max(1, c.captionClipDurationMs);
+          final unsyncedFrame = const doc.CaptionMotionSampler().sample(
+            spec: doc.mapLegacyCaptionStyle(style, captionDurationMs: durMs),
+            caption: doc.WordTimedCaption(
+              id: 'unsynced-clip-words',
+              startMs: 0,
+              endMs: durMs,
+              text: unsyncedClipWords.map((w) => w.text).join(' '),
+              words: unsyncedClipWords,
+            ),
+            localTimeUs: clipLocalMs * 1000,
+            captionDurationUs: durMs * 1000,
+            canvas: const doc.CaptionCanvas(widthPx: 1920, heightPx: 1080),
+          );
+          for (var i = 0; i < unsyncedFrame.units.length; i++) {
+            if (unsyncedFrame.units[i].colorRole == 'highlight') {
+              displayActiveWordIndex = i;
+              break;
+            }
+          }
+        }
+      }
+    }
     final programCaptionPrefabs = c.session.appliedPrefabs
         .where((p) => p.type == 'captionStyle')
         .map((p) => p.assetId)
@@ -1246,6 +1284,20 @@ class ProfessionalInspector extends StatelessWidget {
         'bounce',
         'typewriter',
       ], 'karaoke'),
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: OutlinedButton(
+          key: const Key('pro-caption-sync-to-timeline'),
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size(
+              EditingBayTokens.minTouch,
+              EditingBayTokens.minTouch,
+            ),
+          ),
+          onPressed: c.syncDynamicCaptionToTimeline,
+          child: const Text('同步动态文字与词级时间到时间线字幕'),
+        ),
+      ),
       Container(
         key: const Key('pro-caption-style-source'),
         margin: const EdgeInsets.symmetric(vertical: 6),
@@ -1258,45 +1310,85 @@ class ProfessionalInspector extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('样式来源：动态字幕页预览（$style）'),
             Text(
-              programCaptionPrefabs.isEmpty
-                  ? '差异提示：动态字幕页预览与节目监视器字幕绘制非同一套样式源（节目监视器未应用花字预设）。'
-                  : '差异提示：动态字幕页使用 $style，与节目监视器花字预设（${programCaptionPrefabs.join(", ")}）非同一套渲染管线，预览仅供参考。',
+              preview.synced
+                  ? '样式来源：已同步时间线字幕扩展（CaptionMotionSampler 同源求值）'
+                  : '样式来源：片段配置（尚未写入时间线，未与监视器或导出一致）',
+            ),
+            Text(
+              preview.synced
+                  ? (programCaptionPrefabs.isEmpty
+                      ? '同步状态：已读取关联时间线字幕的 studio.caption_motion.v2 / studio.caption_style.v1 / studio.caption_words.v1。'
+                      : '同步状态：已读取关联时间线字幕扩展；工程花字预设：${programCaptionPrefabs.join(", ")}。')
+                  : '未同步提示：当前尚未写入时间线字幕扩展，页内预览仅供参考，不代表与监视器或导出一致。',
               key: const Key('pro-caption-style-diff-notice'),
             ),
-            if (!c.session.captionBurnExecutionWired)
-              const Text(
-                '烧录边界：字幕烧录尚未接通（captionBurnExecutionWired=false），动态字幕页预览不代表导出烧录一致。',
-                key: Key('pro-caption-burnin-boundary'),
-              ),
+            Text(
+              c.session.captionBurnExecutionWired
+                  ? '烧录边界：桌面端已接入合成器字幕烧录（含样式与动效，与节目监视器共用求值）；Web 端开启烧录时诚实拒绝。'
+                  : '烧录边界：字幕烧录尚未接通（captionBurnExecutionWired=false），动态字幕页预览不代表导出烧录一致。',
+              key: const Key('pro-caption-burnin-boundary'),
+            ),
           ],
         ),
       ),
       Text(
-        '字级状态：${state.activeWordIndex}',
+        '字级状态：$displayActiveWordIndex',
         key: const Key('pro-caption-state'),
       ),
-      Wrap(
-        children: [
-          for (var i = 0; i < a.words.length; i++)
-            if (style != 'typewriter' || i <= (state.activeWordIndex ?? -1))
-              Transform.scale(
-                scale: style == 'bounce' && i == state.activeWordIndex
-                    ? 1.2
-                    : 1,
-                child: Text(
-                  a.words[i].text,
-                  style: TextStyle(
-                    color: i == state.activeWordIndex
-                        ? Colors.yellow
-                        : Colors.white,
-                    backgroundColor: Colors.black,
+      if (preview.synced && preview.motionFrame != null)
+        Wrap(
+          children: [
+            for (var i = 0; i < preview.words.length; i++)
+              if (i >= preview.motionFrame!.units.length ||
+                  preview.motionFrame!.units[i].visible)
+                Transform.scale(
+                  scale: i < preview.motionFrame!.units.length
+                      ? preview.motionFrame!.units[i].scalePermille / 1000.0
+                      : 1.0,
+                  child: Text(
+                    preview.words[i].text,
+                    style: TextStyle(
+                      color: (i < preview.motionFrame!.units.length &&
+                              preview.motionFrame!.units[i].colorRole ==
+                                  'highlight')
+                          ? Color.fromRGBO(
+                              (preview.styleSpec.highlightColorRgba[0] * 255)
+                                  .round(),
+                              (preview.styleSpec.highlightColorRgba[1] * 255)
+                                  .round(),
+                              (preview.styleSpec.highlightColorRgba[2] * 255)
+                                  .round(),
+                              preview.styleSpec.highlightColorRgba[3],
+                            )
+                          : Color.fromRGBO(
+                              (preview.styleSpec.textColorRgba[0] * 255)
+                                  .round(),
+                              (preview.styleSpec.textColorRgba[1] * 255)
+                                  .round(),
+                              (preview.styleSpec.textColorRgba[2] * 255)
+                                  .round(),
+                              preview.styleSpec.textColorRgba[3],
+                            ),
+                      backgroundColor: Colors.black,
+                    ),
                   ),
                 ),
+          ],
+        )
+      else if (!preview.synced && unsyncedClipWords.isNotEmpty)
+        Wrap(
+          children: [
+            for (final w in unsyncedClipWords)
+              Text(
+                '${w.text} ',
+                style: const TextStyle(
+                  color: Colors.white70,
+                  backgroundColor: Colors.black,
+                ),
               ),
-        ],
-      ),
+          ],
+        ),
       Text(
         c.caption(secondary: true).text,
         key: const Key('pro-caption-secondary'),
