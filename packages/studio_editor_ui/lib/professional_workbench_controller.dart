@@ -6527,6 +6527,13 @@ drm
   /// D7 / P-028: reads real autosave records for the current project (no demo
   /// snap-ok entries) and does NOT write into Undo/Redo history.
   void runCrashRecoveryPlan() {
+    if (session.autosaveRecoveryUnavailable) {
+      crashRecoveryPlan = null;
+      final reason = session.autosaveRecoveryUnavailableReason ?? '浏览器站点数据已清理或存储配额不足';
+      snapshotRecoveryNote = '恢复记录不可用：$reason';
+      status(snapshotRecoveryNote!);
+      return;
+    }
     final records = session.autosaveRecords;
     if (records.isEmpty) {
       crashRecoveryPlan = null;

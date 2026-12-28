@@ -66,6 +66,7 @@ abstract interface class WorkbenchArchivePort {
     required WorkbenchArchiveUiMode mode,
     required WorkbenchArchiveCancelSignal cancelSignal,
     required void Function(WorkbenchArchiveUiProgress progress) onProgress,
+    Map<String, String> runtimeSourcePaths = const <String, String>{},
   });
 
   Future<WorkbenchArchiveUiOutcome> unpack({
@@ -209,6 +210,19 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
   Future<void> _run({required bool unpack}) async {
     final port = widget.port;
     if (port == null || _phase == _ArchiveUiPhase.running) return;
+    if (!unpack &&
+        widget.session.hasActivePanelSession &&
+        widget.session.activePanelSessionHasChanges) {
+      setState(() {
+        _phase = _ArchiveUiPhase.failed;
+        _outcome = const WorkbenchArchiveUiOutcome(
+          ok: false,
+          errorCode: 'ARCHIVE_UNAPPLIED_PANEL_SESSION',
+          errorDetail: '当前面板有未应用的修改，请先应用或取消后再开始归档。',
+        );
+      });
+      return;
+    }
     final signal = WorkbenchArchiveCancelSignal();
     setState(() {
       _signal = signal;
@@ -233,11 +247,12 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
               onProgress: onProgress,
             )
           : await port.pack(
-              projectJson: widget.session.toProjectJson(),
+              projectJson: widget.session.toCommittedProjectJson(),
               destinationPath: _archivePath.text.trim(),
               mode: _mode,
               cancelSignal: signal,
               onProgress: onProgress,
+              runtimeSourcePaths: widget.session.runtimeSourcePathsForArchive(),
             );
     } catch (e) {
       outcome = WorkbenchArchiveUiOutcome(

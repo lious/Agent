@@ -67,6 +67,7 @@ class MediaBinPanel extends StatefulWidget {
     super.key,
     required this.session,
     this.probe,
+    this.collectMedia,
     this.generator,
     this.exists,
     this.onInsert,
@@ -81,6 +82,7 @@ class MediaBinPanel extends StatefulWidget {
   });
   final DesktopWorkbenchSession session;
   final MediaProbe? probe;
+  final MediaCollector? collectMedia;
   final ProxyGeneratorPort? generator;
   final Future<bool> Function(String)? exists;
   final VoidCallback? onInsert;
@@ -368,14 +370,35 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
     return value?.trim().isEmpty == true ? null : value;
   }
 
+  Future<MediaBinEntry> _collectIfConfigured(
+    MediaBinEntry entry, {
+    required String? draft,
+  }) async {
+    final collector = widget.collectMedia ?? widget.session.mediaCollector;
+    final root = widget.session.projectRoot;
+    final effectiveRoot = (root != null && root.trim().isNotEmpty)
+        ? root
+        : (widget.session.webLogicalRelativePaths ? draft : null);
+    if (collector == null || effectiveRoot == null || effectiveRoot.trim().isEmpty) {
+      return entry;
+    }
+    return collector(
+      entry,
+      projectRoot: effectiveRoot,
+      isCancelled: () => !mounted || widget.session.boundDraftId != draft,
+    );
+  }
+
   Future<void> _import() async {
     final path = await _path('导入媒体');
     if (path == null || widget.probe == null) return;
     final draft = widget.session.boundDraftId;
     await _run(() async {
-      final entry = await widget.probe!(path);
+      final probed = await widget.probe!(path);
       if (!mounted || widget.session.boundDraftId != draft) return;
-      widget.session.putMedia(entry);
+      final collected = await _collectIfConfigured(probed, draft: draft);
+      if (!mounted || widget.session.boundDraftId != draft) return;
+      widget.session.putMedia(collected);
     });
   }
 
@@ -386,7 +409,23 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
     await _run(() async {
       final candidate = await widget.probe!(path);
       if (!mounted || widget.session.boundDraftId != draft) return;
-      widget.session.relinkMedia(old.id, candidate);
+      // Validate identity before copying bytes into projectRoot.
+      const OfflineRelinkService().relink(old, candidate);
+      final collected = await _collectIfConfigured(candidate, draft: draft);
+      if (!mounted || widget.session.boundDraftId != draft) return;
+      widget.session.relinkMedia(old.id, collected);
+    });
+  }
+
+  Future<void> _collectExternalMedia() async {
+    final collector = widget.collectMedia ?? widget.session.mediaCollector;
+    if (collector == null) return;
+    final draft = widget.session.boundDraftId;
+    await _run(() async {
+      await widget.session.collectExternalMedia(
+        collector,
+        isCancelled: () => !mounted || widget.session.boundDraftId != draft,
+      );
     });
   }
 
@@ -437,6 +476,22 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
                 onPressed: busy || widget.probe == null ? null : _import,
                 child: const Text('导入媒体'),
               ),
+              if (widget.session.hasUncollectedExternalMedia) ...[
+                const Text(
+                  '有素材未收纳',
+                  key: Key('media-bin-uncollected-notice'),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                ),
+                TextButton(
+                  key: const Key('media-bin-collect-external'),
+                  onPressed: busy ||
+                          (widget.collectMedia ?? widget.session.mediaCollector) ==
+                              null
+                      ? null
+                      : _collectExternalMedia,
+                  child: const Text('收纳工程素材'),
+                ),
+              ],
               TextButton(
                 onPressed: busy || widget.exists == null ? null : _refresh,
                 child: const Text('检测离线'),

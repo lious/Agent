@@ -5,7 +5,7 @@ import 'workbench_editing_bay_theme.dart';
 
 /// Visual state of the in-page draft save status strip (剪映 / CapCut style:
 /// silent autosave status, never a modal "save" dialog).
-enum DraftSavePillState { idle, pending, saving, saved, error }
+enum DraftSavePillState { idle, pending, saving, saved, memoryOnly, error }
 
 DraftSavePillState draftSavePillStateFor(DraftSaveStatus status) =>
     switch (status) {
@@ -13,11 +13,15 @@ DraftSavePillState draftSavePillStateFor(DraftSaveStatus status) =>
       DraftSaveStatus.dirty => DraftSavePillState.pending,
       DraftSaveStatus.saving => DraftSavePillState.saving,
       DraftSaveStatus.saved => DraftSavePillState.saved,
+      DraftSaveStatus.memoryOnly => DraftSavePillState.memoryOnly,
       DraftSaveStatus.error => DraftSavePillState.error,
     };
 
 /// Maps the shell's human-readable save status text onto a pill state.
 DraftSavePillState draftSavePillStateForText(String text) {
+  if (text.contains('仅保存在内存')) {
+    return DraftSavePillState.memoryOnly;
+  }
   if (text.contains('失败') ||
       text.contains('损坏') ||
       text.contains('不可用')) {
@@ -42,16 +46,13 @@ String formatDraftSavedClock(DateTime time) {
 }
 
 /// In-page, non-modal save status strip.
-///
-/// Shows 已保存 / 保存中 / 待保存 / 保存失败 plus the last successful save
-/// time. The last save time is retained while a later save is pending or in
-/// flight so the strip does not flicker between edits.
 class DraftSaveStatusPill extends StatelessWidget {
   const DraftSaveStatusPill({
     super.key,
     required this.state,
     this.detail,
     this.lastSavedAt,
+    this.portabilityNotice,
     this.onRetry,
   });
 
@@ -60,6 +61,9 @@ class DraftSaveStatusPill extends StatelessWidget {
   /// Optional original status text (kept for existing status assertions).
   final String? detail;
   final DateTime? lastSavedAt;
+
+  /// Optional inline portability / uncollected-media notice.
+  final String? portabilityNotice;
 
   /// Shown only in the error state; retries the save in place.
   final VoidCallback? onRetry;
@@ -87,6 +91,11 @@ class DraftSaveStatusPill extends StatelessWidget {
         Icons.cloud_done,
         EditingBayTokens.statusOk,
       ),
+      DraftSavePillState.memoryOnly => (
+        '仅保存在内存',
+        Icons.memory_outlined,
+        EditingBayTokens.statusWarn,
+      ),
       DraftSavePillState.error => (
         '保存失败',
         Icons.error_outline,
@@ -95,6 +104,7 @@ class DraftSaveStatusPill extends StatelessWidget {
     };
     final saved = lastSavedAt;
     final detailText = detail;
+    final notice = portabilityNotice;
     return Semantics(
       liveRegion: true,
       label: label,
@@ -139,6 +149,17 @@ class DraftSaveStatusPill extends StatelessWidget {
                 style: const TextStyle(
                   color: Color(EditingBayTokens.textSecondary),
                   fontSize: 12,
+                ),
+              ),
+            if (notice != null && notice.isNotEmpty)
+              Text(
+                notice,
+                key: const Key('draft-save-portability-notice'),
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Color(EditingBayTokens.statusWarn),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             if (state == DraftSavePillState.error && onRetry != null)

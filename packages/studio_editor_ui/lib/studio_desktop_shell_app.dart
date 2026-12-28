@@ -109,6 +109,9 @@ class StudioDesktopShellApp extends StatefulWidget {
     this.captionTranslator,
     this.waveformCache,
     this.mediaProbe,
+    this.collectMedia,
+    this.recoveryStore,
+    this.webMediaByteStore,
     this.proxyGenerator,
     this.mediaExists,
     this.projectRootForDraft,
@@ -190,6 +193,9 @@ class StudioDesktopShellApp extends StatefulWidget {
   final exchange.RenderPayloadExists? renderPayloadExists;
   final WaveformPeakCachePort? waveformCache;
   final MediaProbe? mediaProbe;
+  final MediaCollector? collectMedia;
+  final AutosaveRecoveryStorePort? recoveryStore;
+  final WebMediaByteStoragePort? webMediaByteStore;
   final ProxyGeneratorPort? proxyGenerator;
   final Future<bool> Function(String)? mediaExists;
   final String Function(String draftId)? projectRootForDraft;
@@ -343,16 +349,19 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
     }
     _syncing = true;
     final id = session.boundDraftId;
-    if (id != null && route == StudioDesktopRoute.workbench) {
-      final savedJson = session.toProjectJson();
-      drafts.saveProject(id, savedJson);
-      session.recordAutosaveSnapshot(projectJson: savedJson);
-      final root = session.projectRoot;
-      if (root != null && root.isNotEmpty) {
-        unawaited(session.professional.migrateRenderQueueToSavedProject(root));
+    Map<String, dynamic>? committedJson;
+    try {
+      if (id != null && route == StudioDesktopRoute.workbench) {
+        committedJson = session.toCommittedProjectJson();
+        drafts.saveProject(id, committedJson);
+        final root = session.projectRoot;
+        if (root != null && root.isNotEmpty) {
+          unawaited(session.professional.migrateRenderQueueToSavedProject(root));
+        }
       }
+    } finally {
+      _syncing = false;
     }
-    _syncing = false;
 
     final envelope = <String, dynamic>{
       'schema': 1,
@@ -383,6 +392,9 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
     return DraftSaveSnapshot(
       fingerprint: jsonEncode(fingerprintDrafts),
       payload: envelope,
+      committedDraftId: id,
+      committedDraftProjectJson: committedJson,
+      draftCount: drafts.drafts.length,
     );
   }
 
@@ -525,6 +537,8 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
       handoffDefaultUnpackDirectory: widget.defaultUnpackDirectory,
       onHandoffArchiveUnpacked: widget.onArchiveUnpacked,
     );
+    session.mediaCollector = widget.collectMedia;
+    session.webLogicalRelativePaths = widget.pairingIsWeb;
     prefabLoader = widget.prefabLoader ?? PrefabAssetLoader();
     prefabRegistry = widget.prefabRegistry;
     route = widget.initialRoute;
@@ -540,8 +554,33 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
         return jsonEncode(map);
       },
       writeEncoded: (json) async {
-        if (widget.storage == null || _storageBlocked) return;
+        if (widget.storage == null || _storageBlocked) {
+          throw const DraftStorageUnavailableException(
+            '存储不可用；当前仅保存在内存',
+          );
+        }
         await widget.storage!.write(json);
+      },
+      onWriteSucceeded: (snap, _) async {
+        final draftId = snap.committedDraftId;
+        final committed = snap.committedDraftProjectJson;
+        if (draftId != null &&
+            committed != null &&
+            session.boundDraftId == draftId) {
+          session.recordAutosaveSnapshot(projectJson: committed);
+          final recStore = widget.recoveryStore;
+          if (recStore != null) {
+            try {
+              await recStore.saveRecords(
+                draftId: draftId,
+                projectRoot: session.projectRoot,
+                records: session.autosaveRecords,
+              );
+            } catch (_) {
+              // Do not fail the already-persisted draft write if recovery sidecar fails.
+            }
+          }
+        }
       },
       onStatusChanged: (status, _) {
         if (!mounted) return;
@@ -550,6 +589,7 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
           DraftSaveStatus.dirty => '草稿有未保存变更',
           DraftSaveStatus.saving => '正在保存草稿…',
           DraftSaveStatus.saved => '草稿已保存',
+          DraftSaveStatus.memoryOnly => '存储不可用；当前仅保存在内存',
           DraftSaveStatus.error => '保存失败；编辑仍在内存',
         };
         final pill = draftSavePillStateFor(status);
@@ -745,8 +785,22 @@ playHost = null;
   }
 
   Future<void> _performOpenWorkbench(CreationDraft draft) async {
-    if (_saveScheduler.isDirty) {
-      unawaited(_saveScheduler.flush());
+    if (route == StudioDesktopRoute.workbench &&
+        session.boundDraftId != null &&
+        session.boundDraftId != draft.id) {
+      if (_saveScheduler.isDirty || _saveScheduler.isSaving) {
+        await _saveScheduler.flush();
+      }
+      if (widget.storage != null &&
+          (_saveScheduler.lastFlushFailed || _storageBlocked)) {
+        if (mounted) {
+          setState(() {
+            saveStatus = '保存失败，已留在当前草稿；请重试后再切换';
+            savePillState = DraftSavePillState.error;
+          });
+        }
+        return;
+      }
     }
     _syncing = true;
     drafts.open(draft.id);
@@ -755,8 +809,28 @@ playHost = null;
       prefabId: draft.prefabId,
       prefabLabel: draft.prefabLabel,
     );
+    session.webLogicalRelativePaths = widget.pairingIsWeb;
+    session.mediaCollector = widget.collectMedia;
     if (widget.projectRootForDraft != null) {
       session.projectRoot = widget.projectRootForDraft!(draft.id);
+    } else {
+      session.projectRoot = null;
+    }
+    final recStore = widget.recoveryStore;
+    if (recStore != null) {
+      final targetId = draft.id;
+      final targetRoot = session.projectRoot;
+      unawaited(
+        recStore.loadRecords(draftId: targetId, projectRoot: targetRoot).then((res) {
+          if (!mounted || session.boundDraftId != targetId) return;
+          session.restoreAutosaveRecords(
+            res.records,
+            unavailable: res.unavailable,
+            unavailableReason: res.unavailableReason,
+          );
+          if (mounted) setState(() {});
+        }),
+      );
     }
     unawaited(
       session.professional.restoreRenderQueue(
@@ -776,6 +850,19 @@ playHost = null;
       }
     }
     _syncing = false;
+    if (widget.pairingIsWeb && widget.webMediaByteStore != null) {
+      final targetId = draft.id;
+      unawaited(
+        session
+            .restoreWebMediaBytes(widget.webMediaByteStore!, draftId: targetId)
+            .then((report) {
+          if (!mounted || session.boundDraftId != targetId) return;
+          if (report.notice != null) {
+            setState(() => saveStatus = report.notice!);
+          }
+        }),
+      );
+    }
     setState(() => route = StudioDesktopRoute.workbench);
     _saveScheduler.setBaselineFingerprint(
       _buildCommittedSaveSnapshot()?.fingerprint,
@@ -1027,6 +1114,7 @@ playHost = null;
           Widget bin() => MediaBinPanel(
             session: session,
             probe: widget.mediaProbe,
+            collectMedia: widget.collectMedia,
             generator: widget.proxyGenerator,
             exists: widget.mediaExists,
             listDirectoryFiles: widget.listDirectoryFiles,
@@ -1228,6 +1316,16 @@ playHost = null;
                                   : savePillState,
                               detail: saveStatus,
                               lastSavedAt: lastSavedAt,
+                              portabilityNotice:
+                                  route == StudioDesktopRoute.workbench
+                                      ? (!widget.pairingIsWeb &&
+                                              (session.projectRoot == null ||
+                                                  session.projectRoot!.isEmpty)
+                                          ? '当前草稿不可跨端迁移'
+                                          : (session.hasUncollectedExternalMedia
+                                              ? '有素材未收纳'
+                                              : null))
+                                      : null,
                               onRetry: () => unawaited(flushSave()),
                             ),
                             if (profile.showWebBrowserDraftBanner)

@@ -232,11 +232,13 @@ final class _PanelSessionState {
     required this.label,
     required this.base,
     required this.baseFingerprint,
+    required this.baseProjectJson,
   });
 
   final String label;
   final _Snapshot base;
   final String baseFingerprint;
+  final Map<String, dynamic> baseProjectJson;
   final List<_Snapshot> localUndo = [];
   final List<_Snapshot> localRedo = [];
   bool inLocalGroup = false;
@@ -377,6 +379,119 @@ final class WorkbenchAutosaveRecord {
   final int savedAtMs;
   final String label;
   final Map<String, dynamic> projectJson;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'sequence': sequence,
+    'savedAtMs': savedAtMs,
+    'label': label,
+    'projectJson': projectJson,
+  };
+
+  factory WorkbenchAutosaveRecord.fromJson(Map<String, dynamic> d) =>
+      WorkbenchAutosaveRecord(
+        id: d['id'] as String? ?? 'autosave-0',
+        sequence: (d['sequence'] as num?)?.toInt() ?? 0,
+        savedAtMs: (d['savedAtMs'] as num?)?.toInt() ?? 0,
+        label: d['label'] as String? ?? '自动保存',
+        projectJson: d['projectJson'] is Map
+            ? Map<String, dynamic>.from(d['projectJson'] as Map)
+            : <String, dynamic>{},
+      );
+}
+
+/// Host-injected Web-safe media collector (e.g. backed by ProjectSandboxMediaStore).
+typedef MediaCollector = Future<MediaBinEntry> Function(
+  MediaBinEntry entry, {
+  required String projectRoot,
+  bool Function()? isCancelled,
+});
+
+/// Result of [DesktopWorkbenchSession.collectExternalMedia].
+final class ExternalMediaCollectionReport {
+  const ExternalMediaCollectionReport({
+    required this.collectedIds,
+    required this.offlineIds,
+    required this.failedIds,
+  });
+
+  final List<String> collectedIds;
+  final List<String> offlineIds;
+  final List<String> failedIds;
+}
+
+/// Thrown by [WebMediaByteStoragePort] when browser storage quota is exceeded.
+final class WebMediaStorageQuotaException implements Exception {
+  const WebMediaStorageQuotaException([
+    this.message = '浏览器存储配额不足，请清理空间后重新选择文件',
+  ]);
+
+  final String message;
+
+  @override
+  String toString() => 'WebMediaStorageQuotaException($message)';
+}
+
+/// Result of restoring Web media/caption/font bytes on draft load.
+final class WebMediaRestoreReport {
+  const WebMediaRestoreReport({
+    required this.restoredCount,
+    required this.offlineIds,
+    this.quotaExceeded = false,
+    this.notice,
+  });
+
+  final int restoredCount;
+  final List<String> offlineIds;
+  final bool quotaExceeded;
+  final String? notice;
+}
+
+/// Web-safe byte storage port (IndexedDB on Web; pure Dart interface in UI).
+abstract interface class WebMediaByteStoragePort {
+  Future<void> putAssetBytes({
+    required String draftId,
+    required String relativePath,
+    required String contentHash,
+    required Uint8List bytes,
+  });
+
+  Future<Uint8List?> getAssetBytes({
+    required String draftId,
+    required String relativePath,
+    String? contentHash,
+  });
+
+  Future<void> deleteDraftAssets(String draftId);
+
+  String createRuntimeBlobUrl(Uint8List bytes, {String? mimeType});
+}
+
+/// Result of loading persisted autosave recovery records for a draft.
+final class AutosaveRecoveryLoadResult {
+  const AutosaveRecoveryLoadResult({
+    required this.records,
+    this.unavailable = false,
+    this.unavailableReason,
+  });
+
+  final List<WorkbenchAutosaveRecord> records;
+  final bool unavailable;
+  final String? unavailableReason;
+}
+
+/// Web-safe persistence port for per-draft autosave recovery records (last 20).
+abstract interface class AutosaveRecoveryStorePort {
+  Future<void> saveRecords({
+    required String draftId,
+    String? projectRoot,
+    required List<WorkbenchAutosaveRecord> records,
+  });
+
+  Future<AutosaveRecoveryLoadResult> loadRecords({
+    required String draftId,
+    String? projectRoot,
+  });
 }
 
 final class DesktopWorkbenchSession extends ChangeNotifier {
@@ -596,9 +711,36 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     return record;
   }
 
+  bool _autosaveRecoveryUnavailable = false;
+  String? _autosaveRecoveryUnavailableReason;
+  bool get autosaveRecoveryUnavailable => _autosaveRecoveryUnavailable;
+  String? get autosaveRecoveryUnavailableReason => _autosaveRecoveryUnavailableReason;
+
+  /// Restores persisted per-draft recovery records without touching Undo/Redo.
+  void restoreAutosaveRecords(
+    List<WorkbenchAutosaveRecord> records, {
+    bool unavailable = false,
+    String? unavailableReason,
+  }) {
+    _autosaveRecords.clear();
+    _autosaveRecoveryUnavailable = unavailable;
+    _autosaveRecoveryUnavailableReason = unavailableReason;
+    final trimmed = records.length > 20
+        ? records.sublist(records.length - 20)
+        : records;
+    _autosaveRecords.addAll(trimmed);
+    var maxSeq = 0;
+    for (final r in _autosaveRecords) {
+      if (r.sequence > maxSeq) maxSeq = r.sequence;
+    }
+    _autosaveSeq = maxSeq;
+  }
+
   void clearAutosaveRecords() {
     _autosaveRecords.clear();
     _autosaveSeq = 0;
+    _autosaveRecoveryUnavailable = false;
+    _autosaveRecoveryUnavailableReason = null;
   }
   String? mountedTemplateId;
   String? mountedTemplateLabel;
@@ -885,7 +1027,89 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     }
   }
 
+  /// Host-injected Web-safe collector (copy + SHA-256 verify into projectRoot).
+  MediaCollector? mediaCollector;
+
+  /// True on Web hosts where drafts serialize POSIX logical relative paths and
+  /// persist media/caption/font bytes in IndexedDB.
+  bool webLogicalRelativePaths = false;
+
+  /// Machine-private reconnect URIs for external media not yet collected into
+  /// `projectRoot`. Never serialized into portable project JSON.
+  final Map<String, String> _privateExternalReconnectUris = <String, String>{};
+
+  Map<String, String> get privateExternalReconnectUris =>
+      Map.unmodifiable(_privateExternalReconnectUris);
+
+  bool get isPortableProjectRoot =>
+      webLogicalRelativePaths || (projectRoot != null && projectRoot!.trim().isNotEmpty);
+
+  static String _safePathExt(String uri) {
+    final norm = uri.replaceAll(r'\', '/');
+    final slash = norm.lastIndexOf('/');
+    final name = slash >= 0 ? norm.substring(slash + 1) : norm;
+    final dot = name.lastIndexOf('.');
+    if (dot <= 0 || dot == name.length - 1) return '';
+    final ext = name.substring(dot).toLowerCase();
+    return RegExp(r'^\.[a-z0-9]{1,12}$').hasMatch(ext) ? ext : '';
+  }
+
+  bool _isUriUnderProjectRoot(String uri) {
+    final root = projectRoot;
+    if (root == null || root.trim().isEmpty) return false;
+    try {
+      assetResolver.toRelative(uri, projectRoot: root);
+      return true;
+    } on ProjectAssetPathException {
+      return false;
+    }
+  }
+
+  /// Media entries whose runtime source URI is outside `projectRoot` and have
+  /// not yet been collected into the project directory.
+  List<MediaBinEntry> get uncollectedExternalMedia {
+    if (webLogicalRelativePaths) return const <MediaBinEntry>[];
+    final root = projectRoot;
+    if (root == null || root.trim().isEmpty) return const <MediaBinEntry>[];
+    final out = <MediaBinEntry>[];
+    for (final entry in _media) {
+      final uri = entry.source.uri;
+      if (uri.isEmpty) continue;
+      final kind = assetResolver.classifyLegacy(uri);
+      if (kind == LegacyAssetPathKind.relative) continue;
+      if (!_isUriUnderProjectRoot(uri)) {
+        out.add(entry);
+      }
+    }
+    return out;
+  }
+
+  bool get hasUncollectedExternalMedia => uncollectedExternalMedia.isNotEmpty;
+
+  String _fallbackMediaRelativePath(MediaBinEntry entry) {
+    final hash = entry.source.sourceHash.trim();
+    if (hash.isEmpty) {
+      throw ProjectAssetPathException(
+        ProjectAssetPathErrorCode.invalid,
+        'UNRECOVERABLE_EXTERNAL_ASSET: media ${entry.id} has no sourceHash and is outside projectRoot',
+      );
+    }
+    final ext = _safePathExt(entry.source.uri);
+    return assetResolver.normalizeRelative('originals/$hash$ext');
+  }
+
   String _serializePortableUri(String uri, {required String fallbackRelative}) {
+    if (webLogicalRelativePaths) {
+      final kind = assetResolver.classifyLegacy(uri);
+      if (kind == LegacyAssetPathKind.relative) {
+        try {
+          return assetResolver.normalizeRelative(uri);
+        } on ProjectAssetPathException {
+          return assetResolver.normalizeRelative(fallbackRelative);
+        }
+      }
+      return assetResolver.normalizeRelative(fallbackRelative);
+    }
     final root = projectRoot;
     if (root == null || root.isEmpty) return uri;
     try {
@@ -897,12 +1121,26 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
 
   Map<String, dynamic> _serializeMediaEntry(MediaBinEntry entry) {
     final root = projectRoot;
-    if (root == null || root.isEmpty) return entry.toJson();
+    if (!webLogicalRelativePaths && (root == null || root.isEmpty)) {
+      return entry.toJson();
+    }
     final json = entry.toJson();
-    json['uri'] = _serializePortableUri(
-      entry.source.uri,
-      fallbackRelative: 'originals/${entry.source.sourceHash}',
-    );
+    if (webLogicalRelativePaths) {
+      json['uri'] = _serializePortableUri(
+        entry.source.uri,
+        fallbackRelative: _fallbackMediaRelativePath(entry),
+      );
+    } else {
+      try {
+        json['uri'] = assetResolver.toRelative(entry.source.uri, projectRoot: root!);
+        _privateExternalReconnectUris.remove(entry.id);
+      } on ProjectAssetPathException {
+        final fallback = _fallbackMediaRelativePath(entry);
+        json['uri'] = fallback;
+        // Keep machine-private reconnect info strictly outside portable JSON.
+        _privateExternalReconnectUris[entry.id] = entry.source.uri;
+      }
+    }
     json['proxies'] = [
       for (final p in entry.proxies)
         {
@@ -914,6 +1152,237 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
         },
     ];
     return json;
+  }
+
+  /// Runtime-only mapping from serialized relative paths to live host paths
+  /// for archive packing (so uncollected but readable external media can be
+  /// archived without writing absolute paths into project JSON or manifest).
+  Map<String, String> runtimeSourcePathsForArchive() {
+    final out = <String, String>{};
+    final root = projectRoot;
+    if (root == null || root.trim().isEmpty) return out;
+    for (final entry in _media) {
+      if (entry.source.uri.isEmpty) continue;
+      if (!_isUriUnderProjectRoot(entry.source.uri) &&
+          assetResolver.classifyLegacy(entry.source.uri) != LegacyAssetPathKind.relative) {
+        if (entry.source.sourceHash.trim().isNotEmpty) {
+          out[_fallbackMediaRelativePath(entry)] = entry.source.uri;
+        }
+      }
+      for (final p in entry.proxies) {
+        if (!_isUriUnderProjectRoot(p.uri) &&
+            assetResolver.classifyLegacy(p.uri) != LegacyAssetPathKind.relative) {
+          out['proxies/${p.sourceHash}-${p.mode.name}.mkv'] = p.uri;
+        }
+      }
+    }
+    for (final c in _captionSidecars) {
+      if (!_isUriUnderProjectRoot(c.uri) &&
+          assetResolver.classifyLegacy(c.uri) != LegacyAssetPathKind.relative) {
+        out['captions/${c.id}.${c.format}'] = c.uri;
+      }
+    }
+    for (final e in _fontRefUris.entries) {
+      if (!_isUriUnderProjectRoot(e.value) &&
+          assetResolver.classifyLegacy(e.value) != LegacyAssetPathKind.relative) {
+        out['fonts/${e.key}.ttf'] = e.value;
+      }
+    }
+    return out;
+  }
+
+  /// Collects readable external media into `projectRoot` and marks missing
+  /// ones offline in a single undoable step.
+  Future<ExternalMediaCollectionReport> collectExternalMedia(
+    MediaCollector collector, {
+    bool Function()? isCancelled,
+  }) async {
+    final root = projectRoot;
+    if (root == null || root.trim().isEmpty) {
+      return const ExternalMediaCollectionReport(
+        collectedIds: [],
+        offlineIds: [],
+        failedIds: [],
+      );
+    }
+    final draft = boundDraftId;
+    final candidates = uncollectedExternalMedia;
+    final collectedIds = <String>[];
+    final offlineIds = <String>[];
+    final failedIds = <String>[];
+    final updates = <String, MediaBinEntry>{};
+
+    for (final entry in candidates) {
+      if (isCancelled?.call() == true || boundDraftId != draft) {
+        return ExternalMediaCollectionReport(
+          collectedIds: const [],
+          offlineIds: const [],
+          failedIds: [for (final c in candidates) c.id],
+        );
+      }
+      try {
+        final collected = await collector(
+          entry,
+          projectRoot: root,
+          isCancelled: () => (isCancelled?.call() == true) || boundDraftId != draft,
+        );
+        if (boundDraftId != draft) {
+          return const ExternalMediaCollectionReport(
+            collectedIds: [],
+            offlineIds: [],
+            failedIds: [],
+          );
+        }
+        updates[entry.id] = collected;
+        collectedIds.add(entry.id);
+      } catch (e) {
+        final msg = e.toString();
+        if (msg.contains('MISSING') || msg.contains('No such file')) {
+          updates[entry.id] = entry.copyWith(offline: true);
+          offlineIds.add(entry.id);
+        } else {
+          failedIds.add(entry.id);
+        }
+      }
+    }
+
+    if (updates.isNotEmpty && boundDraftId == draft) {
+      _pushUndo();
+      _media = [for (final e in _media) updates[e.id] ?? e];
+      for (final id in collectedIds) {
+        _privateExternalReconnectUris.remove(id);
+      }
+      notifyProjectChanged(
+        domain: ChangeDomain.sourceMedia,
+        reason: 'media_collected_external:${collectedIds.length}',
+      );
+      notifyListeners();
+    }
+    return ExternalMediaCollectionReport(
+      collectedIds: List.unmodifiable(collectedIds),
+      offlineIds: List.unmodifiable(offlineIds),
+      failedIds: List.unmodifiable(failedIds),
+    );
+  }
+
+  /// Restores Web media, caption sidecar, and font bytes from IndexedDB into
+  /// runtime blob URLs; marks missing or quota-blocked entries offline.
+  Future<WebMediaRestoreReport> restoreWebMediaBytes(
+    WebMediaByteStoragePort port, {
+    required String draftId,
+  }) async {
+    var restoredCount = 0;
+    final offlineIds = <String>[];
+    var quotaExceeded = false;
+    final nextMedia = <MediaBinEntry>[];
+
+    for (final entry in _media) {
+      final rel = entry.source.uri;
+      if (rel.startsWith('blob:')) {
+        nextMedia.add(entry);
+        continue;
+      }
+      try {
+        final bytes = await port.getAssetBytes(
+          draftId: draftId,
+          relativePath: rel,
+          contentHash: entry.source.sourceHash,
+        );
+        if (bytes != null && bytes.isNotEmpty) {
+          final blobUrl = port.createRuntimeBlobUrl(bytes);
+          nextMedia.add(
+            entry.copyWith(
+              offline: false,
+              source: MediaCacheSource(
+                assetId: entry.source.assetId,
+                sourceHash: entry.source.sourceHash,
+                uri: blobUrl,
+                durationUs: entry.source.durationUs,
+                sampleRate: entry.source.sampleRate,
+                channels: entry.source.channels,
+              ),
+            ),
+          );
+          restoredCount++;
+        } else {
+          nextMedia.add(entry.copyWith(offline: true));
+          offlineIds.add(entry.id);
+        }
+      } on WebMediaStorageQuotaException {
+        quotaExceeded = true;
+        nextMedia.add(entry.copyWith(offline: true));
+        offlineIds.add(entry.id);
+      } catch (_) {
+        nextMedia.add(entry.copyWith(offline: true));
+        offlineIds.add(entry.id);
+      }
+    }
+    _media = nextMedia;
+
+    final nextCaptions = <WorkbenchCaptionSidecar>[];
+    for (final cap in _captionSidecars) {
+      if (cap.uri.startsWith('blob:')) {
+        nextCaptions.add(cap);
+        continue;
+      }
+      try {
+        final bytes = await port.getAssetBytes(
+          draftId: draftId,
+          relativePath: cap.uri,
+          contentHash: cap.hash,
+        );
+        if (bytes != null && bytes.isNotEmpty) {
+          nextCaptions.add(cap.copyWith(uri: port.createRuntimeBlobUrl(bytes), offline: false));
+          restoredCount++;
+        } else {
+          nextCaptions.add(cap.copyWith(offline: true));
+          offlineIds.add(cap.id);
+        }
+      } on WebMediaStorageQuotaException {
+        quotaExceeded = true;
+        nextCaptions.add(cap.copyWith(offline: true));
+        offlineIds.add(cap.id);
+      } catch (_) {
+        nextCaptions.add(cap.copyWith(offline: true));
+        offlineIds.add(cap.id);
+      }
+    }
+    _captionSidecars = nextCaptions;
+
+    for (final key in _fontRefUris.keys.toList()) {
+      final rel = _fontRefUris[key]!;
+      if (rel.startsWith('blob:')) continue;
+      try {
+        final bytes = await port.getAssetBytes(
+          draftId: draftId,
+          relativePath: rel,
+        );
+        if (bytes != null && bytes.isNotEmpty) {
+          _fontRefUris[key] = port.createRuntimeBlobUrl(bytes);
+          restoredCount++;
+        } else {
+          offlineIds.add('font:$key');
+        }
+      } on WebMediaStorageQuotaException {
+        quotaExceeded = true;
+        offlineIds.add('font:$key');
+      } catch (_) {
+        offlineIds.add('font:$key');
+      }
+    }
+
+    notifyListeners();
+    final notice = offlineIds.isEmpty
+        ? null
+        : (quotaExceeded
+            ? '浏览器存储配额不足，部分素材已标为离线，请重新选择文件。'
+            : '浏览器站点数据中未找到部分素材，已标为离线，请重新选择文件。');
+    return WebMediaRestoreReport(
+      restoredCount: restoredCount,
+      offlineIds: List.unmodifiable(offlineIds),
+      quotaExceeded: quotaExceeded,
+      notice: notice,
+    );
   }
 
   Map<String, String> get originalMediaBinUriByAssetId => {
@@ -999,6 +1468,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   Future<BatchRelinkReport> batchRelinkOfflineMedia({
     required List<String> candidatePaths,
     required MediaProbe probe,
+    MediaCollector? collectMedia,
   }) async {
     String baseName(String path) {
       final n = path.replaceAll(String.fromCharCode(92), '/');
@@ -1033,6 +1503,31 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       if (match == null) {
         unresolved.add(entry.id);
       } else {
+        final collector = collectMedia ?? mediaCollector;
+        final root = projectRoot;
+        final effectiveRoot = (root != null && root.trim().isNotEmpty)
+            ? root
+            : (webLogicalRelativePaths ? draft : null);
+        if (collector != null &&
+            effectiveRoot != null &&
+            effectiveRoot.trim().isNotEmpty) {
+          try {
+            match = await collector(
+              match,
+              projectRoot: effectiveRoot,
+              isCancelled: () => boundDraftId != draft,
+            );
+          } catch (_) {
+            unresolved.add(entry.id);
+            continue;
+          }
+        }
+        if (boundDraftId != draft) {
+          return BatchRelinkReport(
+            relinkedIds: const [],
+            unresolvedIds: [for (final e in offlineBefore) e.id],
+          );
+        }
         replacements[entry.id] = match;
         relinked.add(entry.id);
       }
@@ -2162,6 +2657,8 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       label: label,
       base: _snap(),
       baseFingerprint: _panelEditFingerprint(),
+      baseProjectJson:
+          jsonDecode(jsonEncode(toProjectJson())) as Map<String, dynamic>,
     );
     _cachedPanelHasChangesVersion = _editVersion;
     _cachedPanelHasChanges = false;
@@ -2920,6 +3417,18 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
               ),
     ];
     notifyListeners();
+  }
+
+  /// Serializes only committed project state: when a panel preview session is
+  /// active, returns the pre-panel committed snapshot so autosave and archive
+  /// never persist unapplied panel previews.
+  Map<String, dynamic> toCommittedProjectJson() {
+    final active = _panelSession;
+    if (active != null) {
+      return jsonDecode(jsonEncode(active.baseProjectJson))
+          as Map<String, dynamic>;
+    }
+    return toProjectJson();
   }
 
   Map<String, dynamic> toProjectJson() => {

@@ -136,7 +136,66 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
     if (text.contains('REPLACE_SOURCE_OFFLINE')) {
       return '替换失败：所选文件不可用。';
     }
+    if (text.contains('MEDIA_IMPORT_CANCELLED')) {
+      return '收纳已取消，素材未登记。';
+    }
     return '操作失败：$text';
+  }
+
+  String? _effectiveProjectRoot(
+    DesktopWorkbenchSession session, {
+    required String? draft,
+  }) {
+    final root = session.projectRoot?.trim();
+    if (root != null && root.isNotEmpty) {
+      return root;
+    }
+    if (session.webLogicalRelativePaths) {
+      final draftId = draft?.trim();
+      if (draftId != null && draftId.isNotEmpty) {
+        return draftId;
+      }
+    }
+    return null;
+  }
+
+  Future<({MediaBinEntry entry, bool collected})> _collectIfConfigured(
+    MediaBinEntry entry, {
+    required DesktopWorkbenchSession session,
+    required String? draft,
+  }) async {
+    final collector = session.mediaCollector;
+    final effectiveRoot = _effectiveProjectRoot(session, draft: draft);
+    if (collector == null || effectiveRoot == null) {
+      return (entry: entry, collected: false);
+    }
+    final collectedEntry = await collector(
+      entry,
+      projectRoot: effectiveRoot,
+      isCancelled: () => !mounted || session.boundDraftId != draft,
+    );
+    return (entry: collectedEntry, collected: true);
+  }
+
+  void _validateReplaceCandidate(
+    DesktopWorkbenchSession session,
+    MediaBinEntry old,
+    MediaBinEntry candidate,
+  ) {
+    if (candidate.offline) {
+      throw const MediaCacheException('REPLACE_SOURCE_OFFLINE');
+    }
+    if (candidate.type != old.type) {
+      throw const MediaCacheException('REPLACE_TYPE_MISMATCH');
+    }
+    final newDuration = candidate.source.durationUs;
+    for (final c in session.clips) {
+      if (c.assetId != old.id) continue;
+      final needed = c.sourceInUs + (c.durationUs * c.rate).round();
+      if (needed > newDuration) {
+        throw const MediaCacheException('REPLACE_SOURCE_TOO_SHORT');
+      }
+    }
   }
 
   Future<void> _confirm() async {
@@ -157,23 +216,55 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
         case _PathAction.relink:
           final old = session.media.firstWhere((e) => e.id == _targetId);
           final candidate = await probe(value);
+          if (!mounted) return;
           if (session.boundDraftId != draft) {
             message = '草稿已切换，本次操作已取消';
             isError = true;
             return;
           }
-          session.relinkMedia(old.id, candidate);
-          message = '已重新链接 ${old.name}';
+          // Validate identity before copying bytes into the project.
+          const OfflineRelinkService().relink(old, candidate);
+          final collectResult = await _collectIfConfigured(
+            candidate,
+            session: session,
+            draft: draft,
+          );
+          if (!mounted) return;
+          if (session.boundDraftId != draft) {
+            message = '草稿已切换，本次操作已取消';
+            isError = true;
+            return;
+          }
+          session.relinkMedia(old.id, collectResult.entry);
+          message = collectResult.collected
+              ? '已重新链接 ${old.name}（已收纳进工程）'
+              : '已重新链接 ${old.name}';
         case _PathAction.replace:
           final old = session.media.firstWhere((e) => e.id == _targetId);
           final candidate = await probe(value);
+          if (!mounted) return;
           if (session.boundDraftId != draft) {
             message = '草稿已切换，本次操作已取消';
             isError = true;
             return;
           }
-          session.replaceMedia(old.id, candidate);
-          message = '已替换 ${old.name}，时间线片段位置与结构保持不变';
+          // Validate offline/type/duration before copying bytes into the project.
+          _validateReplaceCandidate(session, old, candidate);
+          final collectResult = await _collectIfConfigured(
+            candidate,
+            session: session,
+            draft: draft,
+          );
+          if (!mounted) return;
+          if (session.boundDraftId != draft) {
+            message = '草稿已切换，本次操作已取消';
+            isError = true;
+            return;
+          }
+          session.replaceMedia(old.id, collectResult.entry);
+          message = collectResult.collected
+              ? '已替换 ${old.name}（已收纳进工程），时间线片段位置与结构保持不变'
+              : '已替换 ${old.name}，时间线片段位置与结构保持不变';
         case _PathAction.batchDirectory:
           final lister = widget.listDirectoryFiles;
           if (lister == null) {
@@ -197,7 +288,9 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
       _action = null;
       _targetId = null;
     } catch (e) {
-      message = _describe(e);
+      message = session.boundDraftId != draft
+          ? '草稿已切换，本次操作已取消'
+          : _describe(e);
       isError = true;
     } finally {
       if (mounted) {
